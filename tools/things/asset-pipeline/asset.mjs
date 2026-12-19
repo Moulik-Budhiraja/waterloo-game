@@ -143,11 +143,18 @@ async function main(){
   if(existsSync(out)&&readdirSync(out).length&&(!existsSync(join(out,'complete.json'))||job==='court'))throw Error('Expected empty output directory')
   const controller=new AbortController()
   for(const sig of ['SIGTERM','SIGINT'])process.once(sig,()=>controller.abort())
-  if(['court','review','replay'].includes(job)){
+  if(['catalogue','court','review','replay'].includes(job)){
     const token=randomUUID(),unlock=lock(out,token),stage=out+'.stage-'+token
     try{
       mkdirSync(stage)
-      if(job!=='court'){
+      if(job==='catalogue'){
+        const failed=await (await import('./catalogue.mjs')).audit(stage,controller.signal)
+        if(args.includes('--calibration'))await (await import('./compatibility/turns.mjs')).turns(stage,join(stage,'turns'),controller.signal)
+        if(failed.length){
+          console.error('Unverified exports:',failed)
+          process.exitCode=1
+        }else write(join(stage,'complete.json'),{catalogue:true})
+      }else if(job!=='court'){
         if(job==='replay'&&!option('--from'))throw Error('Expected --from RECORD')
         await (await import('./review.mjs')).review(args[0],stage,{signal:controller.signal,variant:option('--variant'),
           calibration:args.includes('--calibration'),from:job==='replay'?resolve(option('--from')):undefined})

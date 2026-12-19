@@ -18,7 +18,7 @@ export default {
     const unregister=registerCapture('asset-pipeline',{
       prepare(params,seed){
         const input=params as {case:number,present:boolean,timber:boolean}
-        if(seed!==37||![4,5,6].includes(input.case)||typeof input.present!=='boolean'||typeof input.timber!=='boolean')throw Error('Invalid bench fixture')
+        if(seed!==37||![4,5,6,7,8,9].includes(input.case)||typeof input.present!=='boolean'||typeof input.timber!=='boolean')throw Error('Invalid bench fixture')
         const {present,timber}=furniture().items[0]
         saved={present,timber}
         apply({present:input.present,timber:input.timber})

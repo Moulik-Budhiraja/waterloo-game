@@ -57,7 +57,7 @@ export async function baseline(out,n){
     }
 }
 export async function court(out,n,signal){
-  assert([1,2,3,4,5,6].includes(n))
+  assert([1,2,3,4,5,6,7,8,9].includes(n))
   if(n>=4)await baseline(out,n)
   await withViewBuild(out,async root=>{
     await esbuild.build({preserveSymlinks:true,stdin:{contents:"export * from './src/things/asset-pipeline/index.ts';export {MeshBasicMaterial,Color} from 'three'",resolveDir:process.cwd()},outfile:root+'/reader.js',format:'esm',bundle:true})
@@ -78,10 +78,35 @@ export async function court(out,n,signal){
       try{await browser?.close()}finally{server.kill()}
     }
   })
+  if(n===7&&JSON.parse(readFileSync(out+'/failures.json')).length){
+    process.exitCode=1
+    console.error('Incomplete catalogue. See failures.json and pending.json.')
+    return
+  }
   writeFileSync(out+'/complete.json',JSON.stringify({case:n}))
 }
 async function run(page,out,n,signal){
   const asset=bench(),results=[],baseline=new Map()
+  // Finish first-use uploads in both projections before freezing the pair.
+  // Keep the subsequent exact image and resource checks independent.
+  if(n>=7)await page.evaluate(async()=>{
+    const c=walk.chase.camera,saved=c.clone()
+    let last,stable=0
+    try{
+      for(let i=0;i<20;i++){
+        c.position.set(28,20.6905,55);c.up.set(0,1,0);c.lookAt(19,6.1905,73)
+        walk.render()
+        c.copy(saved);c.updateMatrixWorld(true)
+        walk.render()
+        const image=walk.renderer.domElement.toDataURL()
+        stable=image===last?stable+1:0
+        if(stable===3)return
+        last=image
+        await new Promise(resolve=>requestAnimationFrame(resolve))
+      }
+      throw Error('Court did not settle')
+    }finally{c.copy(saved);c.updateMatrixWorld(true)}
+  })
   await page.evaluate(()=>{
     const snapshots=[]
     walk.scene.traverse(o=>{
@@ -109,9 +134,23 @@ async function run(page,out,n,signal){
       }
       try{
         if(view==='W'){cam.position.set(28,20.6905,55);cam.up.set(0,1,0);cam.lookAt(19,6.1905,73)}
-        walk.render()
+        if(view.startsWith('F')){
+          cam.position.set(17.65,[25.869464,80.869464,202][Number(view[1])],66.70)
+          cam.rotation.set(-Math.PI/2,2.45,0,'YXZ')
+        }
+        const r=walk.renderer,draw=r.renderBufferDirect,pools=[]
+        if(state?.timber!==undefined||!state){
+          r.renderBufferDirect=function(...args){
+            const mesh=args[4]
+            if(mesh?.isInstancedMesh&&mesh.name.startsWith('Arts ')&&mesh.name!=='Arts Pads')
+              pools.push({name:mesh.name,count:mesh.count,triangles:(mesh.geometry.index?.count??mesh.geometry.attributes.position.count)/3})
+            return draw.apply(this,args)
+          }
+        }
+        try{walk.render()}finally{r.renderBufferDirect=draw}
+        const {triangles,calls,textures}=walk.info()
         const png=walk.renderer.domElement.toDataURL('image/png').split(',')[1]
-        return {png,present:item.present,timber:item.timber,seats:item.seats.map(s=>s.y),
+        return {png,triangles,calls,textures,pools,present:item.present,timber:item.timber,seats:item.seats.map(s=>s.y),
           barriers:item.barriers.map(b=>{
             if(!item.present&&b.top!==-Infinity)throw Error('Inactive barrier still has a top')
             return {active:Number.isFinite(b.top),top:Number.isFinite(b.top)?b.top:null}
@@ -141,10 +180,65 @@ async function run(page,out,n,signal){
     if(results.length)assert.deepEqual(row.counts,results[0].counts.map((v,i)=>v-(parts.includes(i?'timber':'frame')?0:1)))
     results.push({t,view,parts,...row})
     writeFileSync(out+'/observations.json',JSON.stringify(results,null,2))
+    return row
   }
-  await capture(0,'C')
-  await capture(1,'W')
+  const close=await capture(0,'C')
+  const wide=await capture(1,'W')
   await capture(2,'C')
+  if(n>=7){
+    const same=(a,b)=>{
+      for(const k of ['calls','triangles','textures','pools'])assert.deepEqual(a[k],b[k],k)
+    }
+    if(n===8){
+      const {fixture}=await import('./catalogue.mjs')
+      await fixture(out)
+      await page.evaluate(async manifest=>{
+        const api=await import('/reader.js'),asset=api.readAsset(manifest)
+        const before=walk.scene.children.slice(),item=walk.site.furniture.items[0],barriers=item.barriers.slice()
+        const controller=new AbortController(),original=Response.prototype.arrayBuffer
+        let received,resume
+        const started=new Promise(r=>received=r),gate=new Promise(r=>resume=r)
+        Response.prototype.arrayBuffer=async function(){
+          const bytes=await original.call(this)
+          if(this.url.endsWith('/yellow-l0.glb')){received();await gate}
+          return bytes
+        }
+        try{
+          const pending=api.loadLevel(asset,'yellow',0,controller.signal)
+          await Promise.race([started,pending])
+          controller.abort()
+          resume()
+          try{await pending;throw Error('Stale result')}catch(e){if(e.name!=='AbortError')throw e}
+        }finally{resume();Response.prototype.arrayBuffer=original}
+        const retry=await api.loadLevel(asset,'yellow',0,new AbortController().signal)
+        if(retry.scene.parent||retry.parts.size!==2)throw Error('Retry failed')
+        retry.release()
+        for(const [a,b] of [[before,walk.scene.children],[barriers,item.barriers]])
+          if(a.length!==b.length||a.some((v,i)=>v!==b[i]))throw Error('Stale attachment')
+      },asset)
+    }
+    if(n===7){
+      const {audit}=await import('./catalogue.mjs')
+      await audit(out,signal)
+    }
+    if(n!==8){
+      for(let i=0;i<3;i++){
+        const a=await capture(3+i,'F'+i)
+        same(a,await capture('repeat','F'+i))
+      }
+    }
+    if(n===9){
+      const {courtTotals}=await import('./catalogue.mjs')
+      assert.deepEqual(courtTotals(),[67148,3536])
+      const removed=await capture(6,'C',{timber:false})
+      assert.equal(close.triangles-removed.triangles,560)
+      same(close,await capture(7,'C',{timber:true}))
+      assert(close.pools.some(p=>p.name==='Arts BackedTimber'&&p.count>1&&p.triangles===280))
+    }
+    same(wide,await capture('after','W'))
+    same(close,await capture('after','C'))
+    return
+  }
   if(n===4||n===5)await (await import('./acceptance.mjs')).compareCourt(out,n,signal,capture)
   if(n===6)await (await import('./matched.mjs')).matched(page,out,asset,signal)
   if(n===1){

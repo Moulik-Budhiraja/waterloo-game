@@ -31,7 +31,7 @@ function sorted(x){
   if(Array.isArray(x))return x.map(sorted)
   return x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,sorted(x[k])])):x
 }
-export function unpack(b){
+export function unpack(b,legacy=false){
   const u=i=>b.readUInt32LE(i),n=u(12),start=28+n
   check(u(0)===0x46546c67&&u(4)===2&&u(8)===b.length&&u(16)===0x4e4f534a&&u(start-4)===0x004e4942&&start+u(start-8)===b.length,'GLB',b.length,u(8))
   const g=JSON.parse(b.subarray(20,20+n))
@@ -53,7 +53,7 @@ export function unpack(b){
       check(Number.isFinite(f),'float',f,'finite')
     }
   }
-  for(const skin of g.skins??[])for(const j of skin.joints)check(g.nodes[j]?.name.startsWith('joint__'),'unbound bone',j,'joint')
+  for(const skin of g.skins??[])for(const j of skin.joints)check(g.nodes[j]&&(legacy||g.nodes[j].name.startsWith('joint__')),'unbound bone',j,'joint')
   return {g,bin,canonical:sha(JSON.stringify(sorted(g))+sha(bin))}
 }
 // Weld attribute seams by exact position and check signed volume per connected shell.

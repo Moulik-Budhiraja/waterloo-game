@@ -124,7 +124,7 @@ export async function review(key,out,{signal,calibration=false,from,variant,cach
     variant=prior.variant
     cache=join(dirname(from),'court.jpg')
   }
-  if(calibration)assert.equal(key,'asset-pipeline/court-bench')
+  if(calibration)assert(['asset-pipeline/court-bench','asset-pipeline/court-bench-light'].includes(key))
   assert.match(key,/^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/)
   const recipe=read('tools/things/'+key+'/recipe.json')
   const ref=calibration?null:reference(existsSync(registry)?read(registry).entries:[],recipe.reference)

@@ -1,0 +1,83 @@
+import {mkdirSync,copyFileSync,symlinkSync,readFileSync,existsSync,writeFileSync} from 'node:fs'
+import {join,dirname,resolve} from 'node:path'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {differences} from './differences.mjs'
+import {sha,unpack} from './measure.mjs'
+
+const recipes=new Map()
+function add(script,names){
+  for(const name of names.split(' ')){
+    const path=name==='cycles'?'cycles.glb':'assets/'+name+'.glb'
+    if(recipes.has(path))throw Error('Duplicate recipe '+path)
+    recipes.set(path,'tools/'+script+'.py')
+  }
+}
+for(const name of 'arts-steps bench bike-cage campus-bench campus-lamp campus-notices carwash coutts-steps device-models dog door-control door-surround edge-stones fountain grass grt lounge-seating moss mower patio-post picnic porcellino racks repair-stand satchel self-check sink study-props waste-station'.split(' '))add(name,name)
+add('models','barista pedestrian reader runner scholar server student varsity wordmark')
+add('neighbours','Bea Books Ivo Maya Nora')
+add('vehicles','hatch sedan sport utility')
+add('cycle-models','cycles')
+add('stop-sign','stop')
+add('world/findings/fix-system-bus-shift-play-1/equipment','equipment')
+add('world/findings/fix-system-fleet-play-1/make','fleet visitor-hatch visitor-sedan visitor-utility')
+add('world/findings/fix-system-fleet-play-1/exchange','fleet-exchange')
+add('world/findings/fix-routines-home-build-integration-1/shirt','shirt')
+const recovery='things/asset-pipeline/compatibility/recover'
+add(recovery,'exchange practice trail watcard')
+export {recipes}
+
+export async function rebuild(out,signal){
+  const results={}
+  for(const script of new Set(recipes.values())){
+    const paths=Array.from(recipes).filter(([,s])=>s===script).map(([p])=>p)
+    const inputs=[script]
+    const archived=script==='tools/'+recovery+'.py'
+    if(archived)inputs.push(...paths.map(p=>'public/'+p))
+    if(script==='tools/arts-steps.py')inputs.push('src/arts-steps.ts')
+    if(script==='tools/porcellino.py')inputs.push('tools/models.py')
+    if(script.endsWith('/make.py'))inputs.push('tools/vehicles.py')
+    if(inputs.includes('tools/vehicles.py'))inputs.push('tools/models.py')
+    if(script==='tools/bench.py')inputs.push('public/assets/oak.webp')
+    if(script==='tools/waste-station.py')inputs.push('tools/waste-labels.mjs')
+    const digests=Object.fromEntries(inputs.map(p=>[p,sha(readFileSync(p))]))
+    for(const attempt of ['first','second']){
+      signal.throwIfAborted()
+      const cwd=resolve(out,attempt,script.slice(6,-3))
+      mkdirSync(join(cwd,'public/assets'),{recursive:true})
+      for(const p of inputs){
+        const dest=join(cwd,archived?p.replace('public/assets/','archive/'):p)
+        mkdirSync(dirname(dest),{recursive:true})
+        copyFileSync(p,dest)
+      }
+      if(script==='tools/waste-station.py')symlinkSync(resolve('node_modules'),join(cwd,'node_modules'))
+      const child=spawn('blender',['-b','--factory-startup','--python-exit-code','1','-P',script,...(script.endsWith('/make.py')?['--',cwd]:[])],
+        {cwd,env:{...process.env,BLEND_OUT:'',TMPDIR:cwd},stdio:['ignore','pipe','pipe']})
+      let log=''
+      for(const stream of [child.stdout,child.stderr])stream.on('data',b=>log+=b)
+      const stop=()=>child.kill('SIGKILL')
+      signal.addEventListener('abort',stop,{once:true})
+      const [code]=await once(child,'close')
+      signal.removeEventListener('abort',stop)
+      signal.throwIfAborted()
+      writeFileSync(join(cwd,'build.log'),log)
+      for(const path of paths){
+        const file=join(cwd,path==='assets/shirt.glb'?'shirt.glb':'public/'+path)
+        const row=results[path]??={script,inputs:digests}
+        try{
+          if(code!==0||!existsSync(file))throw Error('Blender exit '+code+' or missing export')
+          const b=readFileSync(file)
+          row[attempt]={digest:sha(b),canonical:unpack(b,true).canonical}
+          if(attempt==='second'){
+            row.shipped=unpack(readFileSync('public/'+path),true).canonical
+            if(row.first.canonical&&row.first.canonical!==row.second.canonical)
+              row.changedStreams=differences(out,path,script)
+            row.matches=!archived&&!!row.first.canonical&&row.first.canonical===row.second.canonical&&row.second.canonical===row.shipped
+          }
+        }catch(e){row[attempt]={error:e.message}}
+      }
+      writeFileSync(join(out,'rebuild.json'),JSON.stringify(results,null,2))
+    }
+  }
+  return results
+}

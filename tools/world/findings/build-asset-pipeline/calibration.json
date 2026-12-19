@@ -1,0 +1,4967 @@
+{
+  "version": 1,
+  "calibrationOnly": true,
+  "rig": "Three.js orthographic, 256 px, 24 angles, 15 degrees",
+  "files": [
+    {
+      "path": "assets/Bea.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "Bea",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "d2735369e504efc7ebadb8bee987497c04521eb5366dd42ee7242faaa6c4c7ad",
+              "sheet": "0da2b35d0d8910c446b27e3a7183ed300006f1494422c6e95cf5eea86f093f94",
+              "draws": 1,
+              "triangles": 6816
+            },
+            {
+              "candidate": 1,
+              "source": "0b91ee21ead14163e6e69a981b309c30b69f9c02d106f76b111f35ecab509f37",
+              "sheet": "c9e386be7394c3525a7d1184077dcc9884c7b9be22e8f213ec29b5c6e26240de",
+              "draws": 1,
+              "triangles": 6816,
+              "maximum": 132,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "fc6b9e2ebc5aa38fc7cf0f4e092e8e4df759a50b920296382bacf28bc0ffdd3e",
+              "sheet": "4d49946e537621b04b1514cf44a2c0aab64724dc0f995b7e0e4f6c212d316f5f",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 243,
+              "flips": 794
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/Books.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 26,
+      "records": [
+        {
+          "id": "Books",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "fa78ab699cbfd92c8a7d0365d2a6152640e4cba8ef2ec12568ff97db729ea2ee",
+              "sheet": "7275ea07300acee3c30dc6faf6ad2b5f9664106e578e95bf8bbb68cb7164665c",
+              "draws": 1,
+              "triangles": 312
+            },
+            {
+              "candidate": 1,
+              "source": "1402259bba9bbd08e606fd5b749c04fa11fabee466ecb1357448b7927ee81146",
+              "sheet": "97faebd0f0baf91a3c0aa38191ed13d1b0a5fddd02354f1bd1ed598ef807d845",
+              "draws": 1,
+              "triangles": 312,
+              "maximum": 106,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "88202cbdbcf57c2901d16dd52944cec0fd729c99a476e25a5142f1778c627a47",
+              "sheet": "835db3df21ef160d406cf8c054ed0318c33745ce5e1d32b001b521bdc1411f18",
+              "draws": 1,
+              "triangles": 100,
+              "maximum": 255,
+              "flips": 3907
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/Ivo.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "Ivo",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "32c596f85bc74ba71fb6317df15d6952f978579db44789f2b01014820b272e79",
+              "sheet": "b80573a758bc885eaf3362c5374f42c563d6ea55cd184f76e3c663b835c3c235",
+              "draws": 1,
+              "triangles": 14788
+            },
+            {
+              "candidate": 1,
+              "source": "09139d9759a6059a00ec7237ad69acbf45cc8412c492b90a41096e588fa5c637",
+              "sheet": "ffe878f6454bf3ded5d45472246b3f42658c1599fe5ee63a2a9e57bb5dfa08a9",
+              "draws": 1,
+              "triangles": 14788,
+              "maximum": 132,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "d712e4da2205d4bd89cda904b5959e3abf70c88b15f6370d33f4daad0a289b74",
+              "sheet": "4671518196064318221c9e3294dc2cd5b7c68c1025406f120c0672b0bd1941e0",
+              "draws": 1,
+              "triangles": 3999,
+              "maximum": 243,
+              "flips": 2034
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/Maya.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "Maya",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "140a89ff49959933e90da5813e840704490ec47e449a8c7e7f6bb0072cc589b3",
+              "sheet": "378d5bef36851d17a53cf2a7dcffb3ff1cd214986bdc05282a63167693945064",
+              "draws": 1,
+              "triangles": 7244
+            },
+            {
+              "candidate": 1,
+              "source": "138dd0a8531728bfe075f6d48193ec626044e8358ca11ad22d8739e7e307b577",
+              "sheet": "76f0c5e9b141b599040ac6a5fdd741f581d98c27d2c64ce3279309f16c45437a",
+              "draws": 1,
+              "triangles": 7244,
+              "maximum": 132,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "df7d98efa8b985199f825f9f94b9bfa6c8f947f9eef8799801dd70a98b1178b1",
+              "sheet": "8c602d79103c8a30940e2ecf435280afedda4df70289ae3d9d942868c74a4c61",
+              "draws": 1,
+              "triangles": 3999,
+              "maximum": 243,
+              "flips": 895
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/Nora.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "Nora",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "8b99c988fc070cf4ddedae25f11f5361c86bc51fb062f90528cf7b2c69bef53b",
+              "sheet": "2009c1dfa89f3b62ff4c1597917e3d3d14a3a68b9237eafc74b4fe6290af8919",
+              "draws": 1,
+              "triangles": 17352
+            },
+            {
+              "candidate": 1,
+              "source": "9abd22012188486da2288260367d392d2a1be3bf82dbb93722648c71dbe1907c",
+              "sheet": "77ed45230781533a9ff3b94034be3231e367629904ff832571d9011cfc9ee05a",
+              "draws": 1,
+              "triangles": 16000,
+              "maximum": 199,
+              "flips": 43
+            },
+            {
+              "candidate": 2,
+              "source": "5612746977c5537f26e2fcfe7b5c86f256a15dbab8328a51653909001cb88fce",
+              "sheet": "603881082c96b7735ad424ad3579dd7033fd01e92997474ed07d25797d8c33b7",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 255,
+              "flips": 2751
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/arts-steps.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 4298 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "open boundary observed 210 expected 0"
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "arts-steps",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "81b6607c5269eb7fa4dd384ca7fc6e634c5fb1e18a81010168860d51aaff3770",
+              "sheet": "1ff2bbfa327964a4656c3435577a9ba6c34592ab8adc707a0b3a90b4ba966857",
+              "draws": 1,
+              "triangles": 5994
+            },
+            {
+              "candidate": 1,
+              "source": "aebd5c70e6be1c393c86c27016c2c5e8d9efdaabaebff6e22daf0a2e00ba3a15",
+              "sheet": "2eb58da3de3db05f7e5fbb28780c570730958ea7addabcb217f70ae89e29ff73",
+              "draws": 1,
+              "triangles": 5994,
+              "maximum": 255,
+              "flips": 37
+            },
+            {
+              "candidate": 2,
+              "source": "244effdecb7976d2a9c567257e1faaf321f1c34eec1d6eac52d0f2ed6d5842e8",
+              "sheet": "8587a9cfa3b0d9fdbd638b8644e9701f3e80546ebfa0679a5dfdba982c6a9d73",
+              "draws": 1,
+              "triangles": 2000,
+              "maximum": 255,
+              "flips": 169
+            }
+          ]
+        },
+        {
+          "id": "arts-steps",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "81b6607c5269eb7fa4dd384ca7fc6e634c5fb1e18a81010168860d51aaff3770",
+              "sheet": "30a50b574fb1c23a4588a1ef91776c3c966c9daf51fa0057507c505f0a473f2a",
+              "draws": 1,
+              "triangles": 396
+            },
+            {
+              "candidate": 1,
+              "source": "aebd5c70e6be1c393c86c27016c2c5e8d9efdaabaebff6e22daf0a2e00ba3a15",
+              "sheet": "8bf6cd0c5a99e8ce7fc393f7048b58f8e18ffcd940f1299f69524f041d355954",
+              "draws": 1,
+              "triangles": 396,
+              "maximum": 255,
+              "flips": 45
+            },
+            {
+              "candidate": 2,
+              "source": "244effdecb7976d2a9c567257e1faaf321f1c34eec1d6eac52d0f2ed6d5842e8",
+              "sheet": "8bf6cd0c5a99e8ce7fc393f7048b58f8e18ffcd940f1299f69524f041d355954",
+              "draws": 1,
+              "triangles": 396,
+              "maximum": 255,
+              "flips": 45
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/barista.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "barista",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "13822f16584043de1f07f50c4ad208f59017c56fe74ec4565f179cbfb7b985ae",
+              "sheet": "93a6e8c5eb2e7fdf15d5393b4a4316387086a06cc8f0b76c09fcfc8c050f9483",
+              "draws": 1,
+              "triangles": 7696
+            },
+            {
+              "candidate": 1,
+              "source": "cf46649372f8b87fe843aa16af0779117820f1663e3f8b4c0585a9e29b78bba1",
+              "sheet": "c83b0f637e1ed96883be99d892b1731d653c9b772a85089cbbf26136015cd161",
+              "draws": 1,
+              "triangles": 7696,
+              "maximum": 132,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "cf3dc80a23df9e885dff1ab581a95c684d06bc2808ad814d0c57facdffc921f3",
+              "sheet": "edfe4b8b686944b51f4049ad8e4de5495d3b6ebc1e6fef59524ef8692977577c",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 237,
+              "flips": 1062
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/bench.glb",
+      "rebuild": "mismatch",
+      "issues": [
+        {
+          "image": 0,
+          "reason": "Expected embedded PNG",
+          "actual": "image/jpeg"
+        },
+        {
+          "mesh": 0,
+          "primitive": 2,
+          "reason": "open boundary observed 648 expected 0"
+        },
+        {
+          "id": "bench",
+          "level": 0,
+          "field": "triangles",
+          "actual": 8736,
+          "limit": 8000
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "bench",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "c9966eb8136d38372ba4dafcbab8713432de493be89387f1d62d8260ac062ee6",
+              "sheet": "3ab3c534afaa613d4c13e092fa26979071471b94315ff9b40bcdfc66d3946b78",
+              "draws": 3,
+              "triangles": 8736
+            },
+            {
+              "candidate": 1,
+              "source": "31465f2fc8ecb653ea4fe188745c6da62f14ef9e50d9101bb652c362b662062f",
+              "sheet": "07c9c90ea6682aba7902be9d3f3c285d8c5b3795cecb13b704d78b6ed1d633e1",
+              "draws": 3,
+              "triangles": 2172,
+              "maximum": 255,
+              "flips": 20322
+            },
+            {
+              "candidate": 2,
+              "source": "428e213c3a025a8957fc36df3060b2c8d5b7f6a8daa74c29595befeee91f65b1",
+              "sheet": "07c9c90ea6682aba7902be9d3f3c285d8c5b3795cecb13b704d78b6ed1d633e1",
+              "draws": 3,
+              "triangles": 2172,
+              "maximum": 255,
+              "flips": 20322
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/bike-cage.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"-0.6399999856948853,2.244999885559082,4.118000030517578|-0.6399999856948853,2.244999885559082,4.139999866485596\" expected \"opposite pair\""
+        },
+        {
+          "mesh": 0,
+          "primitive": 1,
+          "reason": "winding observed \"-0.6399999856948853,2.130000114440918,4.039999961853027|-0.6399999856948853,2.130000114440918,4.099999904632568\" expected \"opposite pair\""
+        },
+        {
+          "mesh": 0,
+          "primitive": 2,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "winding observed \"-0.6399999856948853,2.244999885559082,4.118000030517578|-0.6399999856948853,2.244999885559082,4.139999866485596\" expected \"opposite pair\""
+        },
+        {
+          "mesh": 1,
+          "primitive": 1,
+          "reason": "winding observed \"-0.6399999856948853,2.130000114440918,4.039999961853027|-0.6399999856948853,2.130000114440918,4.099999904632568\" expected \"opposite pair\""
+        }
+      ],
+      "hulls": 13,
+      "records": [
+        {
+          "id": "bike-cage",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "3e0c6c31bbc06b4b86ae0c307b5d5b5a1ba2ee7cea294cfeaf6347a4bc93b5fd",
+              "sheet": "17756e39a682b64333cb7de7a5c3460f5f8264aa26f10e1e5ae5eace8fac4f04",
+              "draws": 6,
+              "triangles": 9020
+            },
+            {
+              "candidate": 1,
+              "source": "598c144c5e5139c3fb8de581f368c45a96b47c4346ba9b65586987766b32399e",
+              "sheet": "b26389fabfb943f9b8f9eb03e4839b3df724c758c8cab3b5bf2a7557fba991c2",
+              "draws": 6,
+              "triangles": 7998,
+              "maximum": 64,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "f103c47246074fbfbb3ff14b8883e6d01eab353ed37c899bd4de179188e54fb1",
+              "sheet": "9e979d45f7980ccef281e1947c0c7b3ef48dde7b35c11ed3f5343a046dcbbfd7",
+              "draws": 6,
+              "triangles": 1999,
+              "maximum": 255,
+              "flips": 16869
+            }
+          ]
+        },
+        {
+          "id": "bike-cage",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "3e0c6c31bbc06b4b86ae0c307b5d5b5a1ba2ee7cea294cfeaf6347a4bc93b5fd",
+              "sheet": "fb64d20382b4fbce4087980acbea7277a4006f4e04fc7c1bee3ee2664f61c498",
+              "draws": 4,
+              "triangles": 3662
+            },
+            {
+              "candidate": 1,
+              "source": "598c144c5e5139c3fb8de581f368c45a96b47c4346ba9b65586987766b32399e",
+              "sheet": "2b584a878fd3f1ee12ec101f26ed92e9681b044bd704e7eab282348a102ce6e5",
+              "draws": 4,
+              "triangles": 3662,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "f103c47246074fbfbb3ff14b8883e6d01eab353ed37c899bd4de179188e54fb1",
+              "sheet": "f1743f7e1c1c9f4430a599f5a5ea46d029366e9690f393dc50a55b9230b0dad1",
+              "draws": 4,
+              "triangles": 2000,
+              "maximum": 255,
+              "flips": 760
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/campus-bench.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "area observed 1569 expected \"positive\""
+        },
+        {
+          "mesh": 0,
+          "primitive": 1,
+          "reason": "open boundary observed 248 expected 0"
+        },
+        {
+          "mesh": 4,
+          "primitive": 1,
+          "reason": "open boundary observed 128 expected 0"
+        },
+        {
+          "mesh": 8,
+          "primitive": 1,
+          "reason": "open boundary observed 256 expected 0"
+        }
+      ],
+      "hulls": 27,
+      "records": [
+        {
+          "id": "Backed",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "067c3ba31de7db006afc5e107ccace4e89d557200d148bea59492884e263c288",
+              "sheet": "2605372ba0dd7fb464510297692ad07c9fba734d5dd3bd7c739f54468bae44ec",
+              "draws": 3,
+              "triangles": 2558
+            },
+            {
+              "candidate": 1,
+              "source": "9e4129df738bc7544b32a0fce2bfb3de69162c8bee09dd6ba1aa480d979401c4",
+              "sheet": "609a798a680ff388ae41aa99d3f6c4e863a4faf09be731d064d40cc7f22dc499",
+              "draws": 3,
+              "triangles": 1999,
+              "maximum": 255,
+              "flips": 6
+            },
+            {
+              "candidate": 2,
+              "source": "49fb937b0ba58098edce5c76c9f9bfd03e4bc0e1d86c4504c81ccce1885ea37a",
+              "sheet": "eb9542e1954e373608f8184bfdc18df60d8463fcf4d5403e46ddd6679f0e5f2e",
+              "draws": 3,
+              "triangles": 499,
+              "maximum": 255,
+              "flips": 3322
+            }
+          ]
+        },
+        {
+          "id": "Backed",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "067c3ba31de7db006afc5e107ccace4e89d557200d148bea59492884e263c288",
+              "sheet": "9f5ab7f684d835c6a3b1ac087c0d15b487defc7b2be00f4b74370b1352e11f4e",
+              "draws": 2,
+              "triangles": 148
+            },
+            {
+              "candidate": 1,
+              "source": "9e4129df738bc7544b32a0fce2bfb3de69162c8bee09dd6ba1aa480d979401c4",
+              "sheet": "9f5ab7f684d835c6a3b1ac087c0d15b487defc7b2be00f4b74370b1352e11f4e",
+              "draws": 2,
+              "triangles": 148,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "49fb937b0ba58098edce5c76c9f9bfd03e4bc0e1d86c4504c81ccce1885ea37a",
+              "sheet": "9f5ab7f684d835c6a3b1ac087c0d15b487defc7b2be00f4b74370b1352e11f4e",
+              "draws": 2,
+              "triangles": 148,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "Backless",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "067c3ba31de7db006afc5e107ccace4e89d557200d148bea59492884e263c288",
+              "sheet": "d47ea5844aa30f6cbff7b99b211a379572a73e27d85bc7e4ff99c6d491b72957",
+              "draws": 3,
+              "triangles": 1656
+            },
+            {
+              "candidate": 1,
+              "source": "9e4129df738bc7544b32a0fce2bfb3de69162c8bee09dd6ba1aa480d979401c4",
+              "sheet": "0544c90ea7de8ed198d948c1df69d1aa85c7f428acf6e55a6bb944f13026f477",
+              "draws": 3,
+              "triangles": 1656,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "49fb937b0ba58098edce5c76c9f9bfd03e4bc0e1d86c4504c81ccce1885ea37a",
+              "sheet": "937f4311567679754eb4c3a1360fe1d7f6ae50b9c2d5c33e790edd9d65672abf",
+              "draws": 3,
+              "triangles": 499,
+              "maximum": 255,
+              "flips": 992
+            }
+          ]
+        },
+        {
+          "id": "Backless",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "067c3ba31de7db006afc5e107ccace4e89d557200d148bea59492884e263c288",
+              "sheet": "63660e63b0640e656dcdfce8e27ce42c7b90b5c0ec2d2751b9faf31954c12d8e",
+              "draws": 2,
+              "triangles": 92
+            },
+            {
+              "candidate": 1,
+              "source": "9e4129df738bc7544b32a0fce2bfb3de69162c8bee09dd6ba1aa480d979401c4",
+              "sheet": "63660e63b0640e656dcdfce8e27ce42c7b90b5c0ec2d2751b9faf31954c12d8e",
+              "draws": 2,
+              "triangles": 92,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "49fb937b0ba58098edce5c76c9f9bfd03e4bc0e1d86c4504c81ccce1885ea37a",
+              "sheet": "63660e63b0640e656dcdfce8e27ce42c7b90b5c0ec2d2751b9faf31954c12d8e",
+              "draws": 2,
+              "triangles": 92,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "Table",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "067c3ba31de7db006afc5e107ccace4e89d557200d148bea59492884e263c288",
+              "sheet": "3b268fbf50119748982a325e45d7ad13c36db0280156106597337a7f6fedbd88",
+              "draws": 3,
+              "triangles": 2092
+            },
+            {
+              "candidate": 1,
+              "source": "9e4129df738bc7544b32a0fce2bfb3de69162c8bee09dd6ba1aa480d979401c4",
+              "sheet": "2f16d78b1c46cf9bacc2a1c969e1d051543e567d651d2db9336ca6e558accbee",
+              "draws": 3,
+              "triangles": 1998,
+              "maximum": 64,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "49fb937b0ba58098edce5c76c9f9bfd03e4bc0e1d86c4504c81ccce1885ea37a",
+              "sheet": "faf3e638889c6b6dda692d79b459eca3c2615765d1ea2f71a1a04bef0f8b4da3",
+              "draws": 3,
+              "triangles": 499,
+              "maximum": 255,
+              "flips": 1498
+            }
+          ]
+        },
+        {
+          "id": "Table",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "067c3ba31de7db006afc5e107ccace4e89d557200d148bea59492884e263c288",
+              "sheet": "5489c650a3b7bfcdc12ffb4eaa2dccbd34ee0aef579fbf13003368bd8b5b1e03",
+              "draws": 2,
+              "triangles": 92
+            },
+            {
+              "candidate": 1,
+              "source": "9e4129df738bc7544b32a0fce2bfb3de69162c8bee09dd6ba1aa480d979401c4",
+              "sheet": "5489c650a3b7bfcdc12ffb4eaa2dccbd34ee0aef579fbf13003368bd8b5b1e03",
+              "draws": 2,
+              "triangles": 92,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "49fb937b0ba58098edce5c76c9f9bfd03e4bc0e1d86c4504c81ccce1885ea37a",
+              "sheet": "5489c650a3b7bfcdc12ffb4eaa2dccbd34ee0aef579fbf13003368bd8b5b1e03",
+              "draws": 2,
+              "triangles": 92,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/campus-lamp.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 210 expected 0"
+        },
+        {
+          "mesh": 0,
+          "primitive": 1,
+          "reason": "open boundary observed 28 expected 0"
+        },
+        {
+          "mesh": 0,
+          "primitive": 2,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 0,
+          "primitive": 3,
+          "reason": "open boundary observed 32 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "open boundary observed 55 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 1,
+          "reason": "open boundary observed 10 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 2,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 3,
+          "reason": "open boundary observed 12 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 0,
+          "reason": "open boundary observed 72 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 1,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 2,
+          "reason": "open boundary observed 64 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 3,
+          "reason": "open boundary observed 96 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 4,
+          "reason": "open boundary observed 64 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 0,
+          "reason": "open boundary observed 14 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 1,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 2,
+          "reason": "open boundary observed 20 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 3,
+          "reason": "open boundary observed 20 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 4,
+          "reason": "open boundary observed 20 expected 0"
+        },
+        {
+          "mesh": 4,
+          "primitive": 0,
+          "reason": "open boundary observed 226 expected 0"
+        },
+        {
+          "mesh": 4,
+          "primitive": 1,
+          "reason": "open boundary observed 28 expected 0"
+        },
+        {
+          "mesh": 4,
+          "primitive": 2,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 4,
+          "primitive": 4,
+          "reason": "open boundary observed 36 expected 0"
+        },
+        {
+          "mesh": 5,
+          "primitive": 0,
+          "reason": "open boundary observed 61 expected 0"
+        },
+        {
+          "mesh": 5,
+          "primitive": 1,
+          "reason": "open boundary observed 10 expected 0"
+        },
+        {
+          "mesh": 5,
+          "primitive": 2,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 5,
+          "primitive": 3,
+          "reason": "open boundary observed 12 expected 0"
+        },
+        {
+          "mesh": 6,
+          "primitive": 0,
+          "reason": "open boundary observed 310 expected 0"
+        },
+        {
+          "mesh": 6,
+          "primitive": 1,
+          "reason": "open boundary observed 28 expected 0"
+        },
+        {
+          "mesh": 6,
+          "primitive": 2,
+          "reason": "open boundary observed 8 expected 0"
+        },
+        {
+          "mesh": 6,
+          "primitive": 4,
+          "reason": "open boundary observed 72 expected 0"
+        },
+        {
+          "mesh": 7,
+          "primitive": 0,
+          "reason": "open boundary observed 104 expected 0"
+        },
+        {
+          "mesh": 7,
+          "primitive": 1,
+          "reason": "open boundary observed 10 expected 0"
+        },
+        {
+          "mesh": 7,
+          "primitive": 2,
+          "reason": "open boundary observed 8 expected 0"
+        },
+        {
+          "mesh": 7,
+          "primitive": 3,
+          "reason": "open boundary observed 24 expected 0"
+        },
+        {
+          "id": "saucer",
+          "level": 1,
+          "field": "draws",
+          "actual": 5,
+          "limit": 4
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "compact",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ed5585bb0b0bb43c506992a389c76a2107427acdb29d9fc1b2fec980ff7d7487",
+              "sheet": "93039024f80d1e435c2663f34deae3272630e49be1155e180106efb3dba56dfa",
+              "draws": 4,
+              "triangles": 1642
+            },
+            {
+              "candidate": 1,
+              "source": "fafcd8910de8122bfcd56938ce9962bd397eedf7a8b5385172fd0179822dd536",
+              "sheet": "02462cc36cb047fa08f9da038ed1334abe682b99d7e8eaa9e3336b7ffdb3ebc8",
+              "draws": 4,
+              "triangles": 1642,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "6bbc7bd70915a72f6de76c6dd0b87c6805e391da6dd264fbc14dfb1dde32cee0",
+              "sheet": "b23a5e50f59f5e68067a6165cf920ddce1bd77a9c757a368b59a408cd01f8a7e",
+              "draws": 4,
+              "triangles": 499,
+              "maximum": 191,
+              "flips": 166
+            }
+          ]
+        },
+        {
+          "id": "compact",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ed5585bb0b0bb43c506992a389c76a2107427acdb29d9fc1b2fec980ff7d7487",
+              "sheet": "cb2cc811782ac996173be629872aee986361fec74089b94e9e5826659f13dacc",
+              "draws": 4,
+              "triangles": 223
+            },
+            {
+              "candidate": 1,
+              "source": "fafcd8910de8122bfcd56938ce9962bd397eedf7a8b5385172fd0179822dd536",
+              "sheet": "8f91ddf2dc970e7e761a17117195b7f4f202b220940f326eab850dc32a8280cf",
+              "draws": 4,
+              "triangles": 223,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "6bbc7bd70915a72f6de76c6dd0b87c6805e391da6dd264fbc14dfb1dde32cee0",
+              "sheet": "8f91ddf2dc970e7e761a17117195b7f4f202b220940f326eab850dc32a8280cf",
+              "draws": 4,
+              "triangles": 223,
+              "maximum": 4,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "saucer",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ed5585bb0b0bb43c506992a389c76a2107427acdb29d9fc1b2fec980ff7d7487",
+              "sheet": "b55b065f77738ed729943aa0dc7ab04a0ff705d09369542eb57b245355a0c3a0",
+              "draws": 5,
+              "triangles": 1364
+            },
+            {
+              "candidate": 1,
+              "source": "fafcd8910de8122bfcd56938ce9962bd397eedf7a8b5385172fd0179822dd536",
+              "sheet": "1e8ea398136859fa1e5d48613f99eeb77f09d30799c55eafdb454b6da79d5105",
+              "draws": 5,
+              "triangles": 1364,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "6bbc7bd70915a72f6de76c6dd0b87c6805e391da6dd264fbc14dfb1dde32cee0",
+              "sheet": "b3fa05d2d1e238af10fb46c765c3a7e71acd9a214303276a13c980097c98ee8f",
+              "draws": 5,
+              "triangles": 499,
+              "maximum": 191,
+              "flips": 425
+            }
+          ]
+        },
+        {
+          "id": "saucer",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ed5585bb0b0bb43c506992a389c76a2107427acdb29d9fc1b2fec980ff7d7487",
+              "sheet": "d766005b2f66ded7743d11172618401be6d41fda57412b8efd9b65c996090ca7",
+              "draws": 5,
+              "triangles": 140
+            },
+            {
+              "candidate": 1,
+              "source": "fafcd8910de8122bfcd56938ce9962bd397eedf7a8b5385172fd0179822dd536",
+              "sheet": "f22d4cee55b5a740984df5f36d55975cfd414afb799b7be07bc791631c920e99",
+              "draws": 5,
+              "triangles": 140,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "6bbc7bd70915a72f6de76c6dd0b87c6805e391da6dd264fbc14dfb1dde32cee0",
+              "sheet": "f22d4cee55b5a740984df5f36d55975cfd414afb799b7be07bc791631c920e99",
+              "draws": 5,
+              "triangles": 140,
+              "maximum": 4,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "single",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ed5585bb0b0bb43c506992a389c76a2107427acdb29d9fc1b2fec980ff7d7487",
+              "sheet": "188e809fb1d5f66b5dd8c0979c86352bf2d4d5501d784b5d9927d9b98bffa5f5",
+              "draws": 5,
+              "triangles": 2098
+            },
+            {
+              "candidate": 1,
+              "source": "fafcd8910de8122bfcd56938ce9962bd397eedf7a8b5385172fd0179822dd536",
+              "sheet": "c1d670ac9fc744c69f9925cbb2a645ac7088d39b201dbea47e78ec1476cf2d3b",
+              "draws": 5,
+              "triangles": 2000,
+              "maximum": 64,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "6bbc7bd70915a72f6de76c6dd0b87c6805e391da6dd264fbc14dfb1dde32cee0",
+              "sheet": "9e90b716001557a02c4b7e18aff106d21634c99d3ce43f633a7376a94afbf2fb",
+              "draws": 5,
+              "triangles": 500,
+              "maximum": 255,
+              "flips": 3556
+            }
+          ]
+        },
+        {
+          "id": "single",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ed5585bb0b0bb43c506992a389c76a2107427acdb29d9fc1b2fec980ff7d7487",
+              "sheet": "6722b619bb3fd707368a9886607733cc23f0e87d7daa4c3b26f5f2160dd079d0",
+              "draws": 4,
+              "triangles": 267
+            },
+            {
+              "candidate": 1,
+              "source": "fafcd8910de8122bfcd56938ce9962bd397eedf7a8b5385172fd0179822dd536",
+              "sheet": "3e9d0e290724f2807f6ed5762b4f5df2c3a132551f5b3aa6ed58b86175711994",
+              "draws": 4,
+              "triangles": 267,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "6bbc7bd70915a72f6de76c6dd0b87c6805e391da6dd264fbc14dfb1dde32cee0",
+              "sheet": "3e9d0e290724f2807f6ed5762b4f5df2c3a132551f5b3aa6ed58b86175711994",
+              "draws": 4,
+              "triangles": 267,
+              "maximum": 4,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "twin",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ed5585bb0b0bb43c506992a389c76a2107427acdb29d9fc1b2fec980ff7d7487",
+              "sheet": "c5a7465e1d1275074d70d0b561d0520609f292bafc3ead6c95a12229058b2243",
+              "draws": 5,
+              "triangles": 3504
+            },
+            {
+              "candidate": 1,
+              "source": "fafcd8910de8122bfcd56938ce9962bd397eedf7a8b5385172fd0179822dd536",
+              "sheet": "a035c6b67d3ddd378d0b3ba4c3a0d3a624fbdd158f2c6c1d3a6d5c62ea935120",
+              "draws": 5,
+              "triangles": 2000,
+              "maximum": 191,
+              "flips": 275
+            },
+            {
+              "candidate": 2,
+              "source": "6bbc7bd70915a72f6de76c6dd0b87c6805e391da6dd264fbc14dfb1dde32cee0",
+              "sheet": "0041c88a32c7e9897fd58ee6c2d3567ec45de163cd681fa7d097fabf1bacc4f7",
+              "draws": 5,
+              "triangles": 500,
+              "maximum": 255,
+              "flips": 7147
+            }
+          ]
+        },
+        {
+          "id": "twin",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ed5585bb0b0bb43c506992a389c76a2107427acdb29d9fc1b2fec980ff7d7487",
+              "sheet": "aef1a842a69ef437432b4f4492198769810e7ad8272baddb8b181fd8b2b5fe56",
+              "draws": 4,
+              "triangles": 454
+            },
+            {
+              "candidate": 1,
+              "source": "fafcd8910de8122bfcd56938ce9962bd397eedf7a8b5385172fd0179822dd536",
+              "sheet": "293ad83f3b35e2b07964b44fa9d299d6f090b3d2076092b55e258e6ed958131d",
+              "draws": 4,
+              "triangles": 454,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "6bbc7bd70915a72f6de76c6dd0b87c6805e391da6dd264fbc14dfb1dde32cee0",
+              "sheet": "293ad83f3b35e2b07964b44fa9d299d6f090b3d2076092b55e258e6ed958131d",
+              "draws": 4,
+              "triangles": 454,
+              "maximum": 4,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/campus-notices.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 384 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "open boundary observed 384 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 0,
+          "reason": "open boundary observed 384 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 0,
+          "reason": "open boundary observed 384 expected 0"
+        },
+        {
+          "id": "Notices0",
+          "reason": "texture side observed 1536 expected 1024"
+        },
+        {
+          "id": "Notices1",
+          "reason": "texture side observed 1536 expected 1024"
+        },
+        {
+          "id": "Notices2",
+          "reason": "texture side observed 1536 expected 1024"
+        },
+        {
+          "id": "Notices3",
+          "reason": "texture side observed 1536 expected 1024"
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "Notices0",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "e9a90c7490c73a72ae408918123a6bc8dc5a3abc13f35308d01cb521e3fe1312",
+              "sheet": "2cbe42b47a4157fdadfc37bb6238558dea4889d9fbe2042399e5ea12db4fa2ad",
+              "draws": 1,
+              "triangles": 484
+            },
+            {
+              "candidate": 1,
+              "source": "dbe813d42be525451a51370dae95bb5384743601e7f8f08aac09af6039c4fdda",
+              "sheet": "242257628f746704100beec8f5c575817c8f248756a2a3f985a6d867759c70c8",
+              "draws": 1,
+              "triangles": 484,
+              "maximum": 1,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "b2efe0c5c263fa30b976bf99736ddedbc4bbf9bb099139ed20df6de5fc73226d",
+              "sheet": "242257628f746704100beec8f5c575817c8f248756a2a3f985a6d867759c70c8",
+              "draws": 1,
+              "triangles": 484,
+              "maximum": 1,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "Notices1",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "e9a90c7490c73a72ae408918123a6bc8dc5a3abc13f35308d01cb521e3fe1312",
+              "sheet": "3c7d2287e24fed5f090a4c05ffd087fcc7d6d7518233153e0305290cb9adf347",
+              "draws": 1,
+              "triangles": 484
+            },
+            {
+              "candidate": 1,
+              "source": "dbe813d42be525451a51370dae95bb5384743601e7f8f08aac09af6039c4fdda",
+              "sheet": "83e8d8a3fffbd86675a7f04e33167911ccc22dda83bd8d4acf244638aab4accb",
+              "draws": 1,
+              "triangles": 484,
+              "maximum": 1,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "b2efe0c5c263fa30b976bf99736ddedbc4bbf9bb099139ed20df6de5fc73226d",
+              "sheet": "83e8d8a3fffbd86675a7f04e33167911ccc22dda83bd8d4acf244638aab4accb",
+              "draws": 1,
+              "triangles": 484,
+              "maximum": 1,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "Notices2",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "e9a90c7490c73a72ae408918123a6bc8dc5a3abc13f35308d01cb521e3fe1312",
+              "sheet": "63f1173e75d926f76afce6be3ee0468a68689a56aa54f0f7e5c494c51b46ca63",
+              "draws": 1,
+              "triangles": 484
+            },
+            {
+              "candidate": 1,
+              "source": "dbe813d42be525451a51370dae95bb5384743601e7f8f08aac09af6039c4fdda",
+              "sheet": "1c5d25d3a48599f2ddb4ddc7725eb34aab7cba5682c85fd647cabc5d8c94a1e8",
+              "draws": 1,
+              "triangles": 484,
+              "maximum": 1,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "b2efe0c5c263fa30b976bf99736ddedbc4bbf9bb099139ed20df6de5fc73226d",
+              "sheet": "1c5d25d3a48599f2ddb4ddc7725eb34aab7cba5682c85fd647cabc5d8c94a1e8",
+              "draws": 1,
+              "triangles": 484,
+              "maximum": 1,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "Notices3",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "e9a90c7490c73a72ae408918123a6bc8dc5a3abc13f35308d01cb521e3fe1312",
+              "sheet": "e081d8eb8a3d2c5b219f04b5e8dc89faaaa9dfc835782d3cc2d28aaa1273547d",
+              "draws": 1,
+              "triangles": 484
+            },
+            {
+              "candidate": 1,
+              "source": "dbe813d42be525451a51370dae95bb5384743601e7f8f08aac09af6039c4fdda",
+              "sheet": "7a68ac134fb4abf962eee3876c27a370fab3e64fa3cc32695e546112482a6b4c",
+              "draws": 1,
+              "triangles": 484,
+              "maximum": 1,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "b2efe0c5c263fa30b976bf99736ddedbc4bbf9bb099139ed20df6de5fc73226d",
+              "sheet": "7a68ac134fb4abf962eee3876c27a370fab3e64fa3cc32695e546112482a6b4c",
+              "draws": 1,
+              "triangles": 484,
+              "maximum": 1,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/carwash.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "id": "carwash",
+          "level": 0,
+          "field": "triangles",
+          "actual": 2556,
+          "limit": 2000
+        },
+        {
+          "id": "carwash",
+          "level": 0,
+          "field": "draws",
+          "actual": 5,
+          "limit": 4
+        }
+      ],
+      "hulls": 1,
+      "records": [
+        {
+          "id": "carwash",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "952dda5e9dcb7a831995861f5f4f6a9a558e2daf5d93d09c5e3bb5a1a3447d78",
+              "sheet": "51374609285787c7a2beb0cb846763787c697d43ca4dbac788dab7e498c1e67a",
+              "draws": 5,
+              "triangles": 2556
+            },
+            {
+              "candidate": 1,
+              "source": "b08146be701067c1a577a416e3efdd1170fea3079c64842129744a94e61bf04f",
+              "sheet": "8fd86aefc5c88aaa6afd55aef205b9dc8266a0263f1eae6e57ce420bbef7a49d",
+              "draws": 4,
+              "triangles": 505,
+              "maximum": 255,
+              "flips": 8127
+            },
+            {
+              "candidate": 2,
+              "source": "d2225891dee5b7e8c72f12798b33a94e80443d7dc4b0fc010fc0f68fa83a161e",
+              "sheet": "b8631e8213141edc4ec6cb285fa7b329653a87a6f0545aa56a15dfe8ffa04398",
+              "draws": 4,
+              "triangles": 107,
+              "maximum": 255,
+              "flips": 9288
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/coutts-steps.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 1344 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "open boundary observed 1104 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 0,
+          "reason": "open boundary observed 4722 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 1,
+          "reason": "open boundary observed 2330 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 2,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 3,
+          "reason": "open boundary observed 1400 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 4,
+          "reason": "open boundary observed 12 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 0,
+          "reason": "open boundary observed 348 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 1,
+          "reason": "open boundary observed 168 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 2,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 3,
+          "reason": "open boundary observed 24 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 4,
+          "reason": "open boundary observed 12 expected 0"
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "coutts-steps",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ebb6ea60803e68a2fba718bb236f10420be8443cc544c910f9aba8977fae1369",
+              "sheet": "85a35cb786a2ee6f89e775cbd144fed0d426a52447e975a282fa76359682fb6d",
+              "draws": 6,
+              "triangles": 21556
+            },
+            {
+              "candidate": 1,
+              "source": "5c89791dbd219a94ef0a66bd903146156660c5db65ed60e771631a75d5a2e3a7",
+              "sheet": "db31b1e58f3442a518b046fd6d83353a655a453ebd400e2d4a5d7d31c7cb87be",
+              "draws": 6,
+              "triangles": 7999,
+              "maximum": 255,
+              "flips": 4204
+            },
+            {
+              "candidate": 2,
+              "source": "e9c53dcb8be0c61fa49120fb140c262527ec9f0a63a3a07edb5cdb4200bc3451",
+              "sheet": "e07fb372531eac06d658f5d50634c1158eaef35716c2439ea841475e5bc3f320",
+              "draws": 5,
+              "triangles": 1998,
+              "maximum": 255,
+              "flips": 14018
+            }
+          ]
+        },
+        {
+          "id": "coutts-steps",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ebb6ea60803e68a2fba718bb236f10420be8443cc544c910f9aba8977fae1369",
+              "sheet": "ffd39593c707092b434ffea187636d9698ca723d9f8b3df865529b9be5feb3a2",
+              "draws": 6,
+              "triangles": 1480
+            },
+            {
+              "candidate": 1,
+              "source": "5c89791dbd219a94ef0a66bd903146156660c5db65ed60e771631a75d5a2e3a7",
+              "sheet": "f4338c9689f7bf2934a3231ecbd8625c06ffa5219c26b5d603a385ae6a727761",
+              "draws": 6,
+              "triangles": 1480,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "e9c53dcb8be0c61fa49120fb140c262527ec9f0a63a3a07edb5cdb4200bc3451",
+              "sheet": "f4338c9689f7bf2934a3231ecbd8625c06ffa5219c26b5d603a385ae6a727761",
+              "draws": 6,
+              "triangles": 1480,
+              "maximum": 4,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/device-models.glb",
+      "rebuild": "mismatch",
+      "issues": [
+        {
+          "id": "Notebook",
+          "level": 0,
+          "field": "triangles",
+          "actual": 2068,
+          "limit": 2000
+        },
+        {
+          "id": "Notebook",
+          "level": 0,
+          "field": "draws",
+          "actual": 11,
+          "limit": 4
+        },
+        {
+          "id": "Working",
+          "level": 0,
+          "field": "triangles",
+          "actual": 14100,
+          "limit": 2000
+        },
+        {
+          "id": "Working",
+          "level": 0,
+          "field": "draws",
+          "actual": 75,
+          "limit": 4
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "Mobile",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "a29950d8a5a31424ac3c1ef6be063472c17207cdedaae9f2324d46a2f925d482",
+              "sheet": "01a02409c0a14af4bb2a2f14c09133e10c47bb6dbe1fdc969797611160cca5a8",
+              "draws": 4,
+              "triangles": 752
+            },
+            {
+              "candidate": 1,
+              "source": "e80c2915eb09248da4d7ae5853401bb0c6891129eda02cee11d0ed272d6f5171",
+              "sheet": "8cbcac52e6da85ec9be63cbf0730806c402c05e69692398a15d3c8f7c88cdd97",
+              "draws": 4,
+              "triangles": 500,
+              "maximum": 191,
+              "flips": 23
+            },
+            {
+              "candidate": 2,
+              "source": "17189f16113d3dd3503a13ec1ed78b4818d1032129b4fe57bff194ae7cd2438f",
+              "sheet": "8b9c19e12e8d25b42a1207cf74b929d1222621ce2953d61b98c16cdf26162bc3",
+              "draws": 4,
+              "triangles": 100,
+              "maximum": 255,
+              "flips": 2325
+            }
+          ]
+        },
+        {
+          "id": "Notebook",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "a29950d8a5a31424ac3c1ef6be063472c17207cdedaae9f2324d46a2f925d482",
+              "sheet": "bb3593e86fc41f6468b8730f690a0c8237f94df0c02a2c6734249e2b8341e17d",
+              "draws": 11,
+              "triangles": 2068
+            },
+            {
+              "candidate": 1,
+              "source": "e80c2915eb09248da4d7ae5853401bb0c6891129eda02cee11d0ed272d6f5171",
+              "sheet": "fb7fe03229cf66bc9becf32af1bc7db5dd100923f3f1683febf15bb696e471c2",
+              "draws": 11,
+              "triangles": 495,
+              "maximum": 255,
+              "flips": 123
+            },
+            {
+              "candidate": 2,
+              "source": "17189f16113d3dd3503a13ec1ed78b4818d1032129b4fe57bff194ae7cd2438f",
+              "sheet": "04aa130152bd38c7828ee5a489a8af8954241f785e6e00a22e7cd903a2ddd2c9",
+              "draws": 11,
+              "triangles": 99,
+              "maximum": 255,
+              "flips": 2485
+            }
+          ]
+        },
+        {
+          "id": "Working",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "a29950d8a5a31424ac3c1ef6be063472c17207cdedaae9f2324d46a2f925d482",
+              "sheet": "4d75b72847f799191505a88426d09e93fed9225f9229ae76d365faa1a1bb6c7c",
+              "draws": 75,
+              "triangles": 14100
+            },
+            {
+              "candidate": 1,
+              "source": "e80c2915eb09248da4d7ae5853401bb0c6891129eda02cee11d0ed272d6f5171",
+              "sheet": "1e6c43763337a5bf39197ab052212249ddb556d50568efaa8a833788819b8e10",
+              "draws": 75,
+              "triangles": 525,
+              "maximum": 255,
+              "flips": 2348
+            },
+            {
+              "candidate": 2,
+              "source": "17189f16113d3dd3503a13ec1ed78b4818d1032129b4fe57bff194ae7cd2438f",
+              "sheet": "1e6c43763337a5bf39197ab052212249ddb556d50568efaa8a833788819b8e10",
+              "draws": 75,
+              "triangles": 525,
+              "maximum": 255,
+              "flips": 2348
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/dog.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "id": "dog",
+          "level": 0,
+          "field": "triangles",
+          "actual": 10638,
+          "limit": 8000
+        },
+        {
+          "id": "dog",
+          "level": 0,
+          "field": "draws",
+          "actual": 75,
+          "limit": 8
+        }
+      ],
+      "hulls": 33,
+      "records": [
+        {
+          "id": "dog",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "751b7c13e840c2ab4b032109f75dbf9af7161ddc78a71e7405d8e66d32811ec1",
+              "sheet": "7e87b562092e3b3c5d4981951a79a31348b20997977407cf8c3f4628fb605e88",
+              "draws": 75,
+              "triangles": 10638
+            },
+            {
+              "candidate": 1,
+              "source": "6299cadaefed8422163827b9a1ac3fb35104491125cc104fb8322ffd42cf9405",
+              "sheet": "025c15c639d07de102b7eae4b6266e21e5be8f053762def35925d84f87cdcc65",
+              "draws": 75,
+              "triangles": 1922,
+              "maximum": 255,
+              "flips": 3845
+            },
+            {
+              "candidate": 2,
+              "source": "8e18dc7b13d775cd32b4c0a33f14dc4ee13f0fa92a196dbb1be92132df94cf55",
+              "sheet": "ca28f9b9515e1f3c0bc8d4a6ea1a4cb125d103c3f9b34715db0336b4df3b7448",
+              "draws": 75,
+              "triangles": 601,
+              "maximum": 255,
+              "flips": 12988
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/door-control.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 48 expected 0"
+        },
+        {
+          "mesh": 0,
+          "primitive": 1,
+          "reason": "open boundary observed 48 expected 0"
+        },
+        {
+          "id": "door-control",
+          "level": 0,
+          "field": "draws",
+          "actual": 7,
+          "limit": 4
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "door-control",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "74e1188de431228cbd5ace74f66f8050a55523d627cfa91e1a24d1aa74bfea69",
+              "sheet": "3b90b507fecf1faf45c0b16f19f7ec3b587840222b685c2446c7eb76972918d2",
+              "draws": 7,
+              "triangles": 1936
+            },
+            {
+              "candidate": 1,
+              "source": "2c000fa32d9c83c6c5696e9675a5bd4e98adcc97bafe56c5c20e84704bd23c2d",
+              "sheet": "9ae0e203e8b91f9917361a3a33d029a4f3a1a64a1f12da6152b349a62ee063b2",
+              "draws": 7,
+              "triangles": 498,
+              "maximum": 255,
+              "flips": 1767
+            },
+            {
+              "candidate": 2,
+              "source": "a31ad69e1c96c575199b0f0e0ee62ea34884a2ef54d96ccbd377d482e58c04b2",
+              "sheet": "cf15a3a4d74979f06c2420e9b3ff75c3208dc3787722f18929abba96f8c3e5c3",
+              "draws": 6,
+              "triangles": 97,
+              "maximum": 255,
+              "flips": 20479
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/door-surround.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 128 expected 0"
+        }
+      ],
+      "hulls": 9,
+      "records": [
+        {
+          "id": "door-surround",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "f238e193e2e174e6097deae33c61ccb094fe0ccd44c5da0bbf0ac25534d90843",
+              "sheet": "182e2efb945b24753457b6531fd5ce00c17c79a96d048273f51aa86fcde9ee62",
+              "draws": 3,
+              "triangles": 1208
+            },
+            {
+              "candidate": 1,
+              "source": "8f7abebcc5c27a0ebd60deb3a3e336a3924eb436e5ab7f0eb9142c2cd9518635",
+              "sheet": "b5c34eab49cd4a1f81cd44bd53c72cc84e35d6b0b773d23f607d740dc7dd03f3",
+              "draws": 3,
+              "triangles": 1208,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "5a603b434308fa7c8c2adf79746b9bef2bc91cea6955bfeac9d7c5abb2d2956e",
+              "sheet": "b5c34eab49cd4a1f81cd44bd53c72cc84e35d6b0b773d23f607d740dc7dd03f3",
+              "draws": 3,
+              "triangles": 1208,
+              "maximum": 4,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "door-surround",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "f238e193e2e174e6097deae33c61ccb094fe0ccd44c5da0bbf0ac25534d90843",
+              "sheet": "29a9538fa3c30f7d98dd8a6754ab05cf232c5afc9459c5916f41e6914823f707",
+              "draws": 2,
+              "triangles": 108
+            },
+            {
+              "candidate": 1,
+              "source": "8f7abebcc5c27a0ebd60deb3a3e336a3924eb436e5ab7f0eb9142c2cd9518635",
+              "sheet": "11a1edd731f40106c089eb5cb01e8cd2ec13b05575ed38719c89c96f71106ed7",
+              "draws": 2,
+              "triangles": 108,
+              "maximum": 2,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "5a603b434308fa7c8c2adf79746b9bef2bc91cea6955bfeac9d7c5abb2d2956e",
+              "sheet": "11a1edd731f40106c089eb5cb01e8cd2ec13b05575ed38719c89c96f71106ed7",
+              "draws": 2,
+              "triangles": 108,
+              "maximum": 2,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/edge-stones.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 12 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 0,
+          "reason": "open boundary observed 12 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 0,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 4,
+          "primitive": 0,
+          "reason": "open boundary observed 12 expected 0"
+        },
+        {
+          "mesh": 5,
+          "primitive": 0,
+          "reason": "open boundary observed 4 expected 0"
+        },
+        {
+          "mesh": 6,
+          "primitive": 0,
+          "reason": "open boundary observed 12 expected 0"
+        },
+        {
+          "mesh": 7,
+          "primitive": 0,
+          "reason": "open boundary observed 4 expected 0"
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "stone0",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "eb1711ce9c7072aa25b262c66cc0c38ef13cf75d6e1c535b910860ba29b6f99c",
+              "sheet": "0206b52eb48ec7cdcaa8e17bcc6cf9f93bcec5e9a8b65223bc912399a41efc86",
+              "draws": 1,
+              "triangles": 170
+            },
+            {
+              "candidate": 1,
+              "source": "2d65ac0aa8bef57188fee896e3604225e41582c5654b5ab2233db1dc7ee3be81",
+              "sheet": "0206b52eb48ec7cdcaa8e17bcc6cf9f93bcec5e9a8b65223bc912399a41efc86",
+              "draws": 1,
+              "triangles": 170,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "9f2a825770e46c0e802b6a06c10960737d485e21349ab834765d245489d2ebd9",
+              "sheet": "0206b52eb48ec7cdcaa8e17bcc6cf9f93bcec5e9a8b65223bc912399a41efc86",
+              "draws": 1,
+              "triangles": 170,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "stone0",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "eb1711ce9c7072aa25b262c66cc0c38ef13cf75d6e1c535b910860ba29b6f99c",
+              "sheet": "fd4940901deb3b33d999ebd028ce2382e6354b9934dfd1ccbc48757f47143429",
+              "draws": 1,
+              "triangles": 10
+            },
+            {
+              "candidate": 1,
+              "source": "2d65ac0aa8bef57188fee896e3604225e41582c5654b5ab2233db1dc7ee3be81",
+              "sheet": "fd4940901deb3b33d999ebd028ce2382e6354b9934dfd1ccbc48757f47143429",
+              "draws": 1,
+              "triangles": 10,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "9f2a825770e46c0e802b6a06c10960737d485e21349ab834765d245489d2ebd9",
+              "sheet": "fd4940901deb3b33d999ebd028ce2382e6354b9934dfd1ccbc48757f47143429",
+              "draws": 1,
+              "triangles": 10,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "stone1",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "eb1711ce9c7072aa25b262c66cc0c38ef13cf75d6e1c535b910860ba29b6f99c",
+              "sheet": "477d0c7aa4bbbfc95a0c95fcdec03357a60b624a1861f91863472715ec9db0d3",
+              "draws": 1,
+              "triangles": 170
+            },
+            {
+              "candidate": 1,
+              "source": "2d65ac0aa8bef57188fee896e3604225e41582c5654b5ab2233db1dc7ee3be81",
+              "sheet": "477d0c7aa4bbbfc95a0c95fcdec03357a60b624a1861f91863472715ec9db0d3",
+              "draws": 1,
+              "triangles": 170,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "9f2a825770e46c0e802b6a06c10960737d485e21349ab834765d245489d2ebd9",
+              "sheet": "477d0c7aa4bbbfc95a0c95fcdec03357a60b624a1861f91863472715ec9db0d3",
+              "draws": 1,
+              "triangles": 170,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "stone1",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "eb1711ce9c7072aa25b262c66cc0c38ef13cf75d6e1c535b910860ba29b6f99c",
+              "sheet": "cdb0b550798831543670557ed5169054d13ec8e62a0bba3c5b8a5368cfcf0893",
+              "draws": 1,
+              "triangles": 10
+            },
+            {
+              "candidate": 1,
+              "source": "2d65ac0aa8bef57188fee896e3604225e41582c5654b5ab2233db1dc7ee3be81",
+              "sheet": "cdb0b550798831543670557ed5169054d13ec8e62a0bba3c5b8a5368cfcf0893",
+              "draws": 1,
+              "triangles": 10,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "9f2a825770e46c0e802b6a06c10960737d485e21349ab834765d245489d2ebd9",
+              "sheet": "cdb0b550798831543670557ed5169054d13ec8e62a0bba3c5b8a5368cfcf0893",
+              "draws": 1,
+              "triangles": 10,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "stone2",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "eb1711ce9c7072aa25b262c66cc0c38ef13cf75d6e1c535b910860ba29b6f99c",
+              "sheet": "ace29d097d9bb7126645ad80610a23b767e33d959071f97dea7b9cf7324c957d",
+              "draws": 1,
+              "triangles": 170
+            },
+            {
+              "candidate": 1,
+              "source": "2d65ac0aa8bef57188fee896e3604225e41582c5654b5ab2233db1dc7ee3be81",
+              "sheet": "ace29d097d9bb7126645ad80610a23b767e33d959071f97dea7b9cf7324c957d",
+              "draws": 1,
+              "triangles": 170,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "9f2a825770e46c0e802b6a06c10960737d485e21349ab834765d245489d2ebd9",
+              "sheet": "ace29d097d9bb7126645ad80610a23b767e33d959071f97dea7b9cf7324c957d",
+              "draws": 1,
+              "triangles": 170,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "stone2",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "eb1711ce9c7072aa25b262c66cc0c38ef13cf75d6e1c535b910860ba29b6f99c",
+              "sheet": "80825f5f9d4259319635f091f84bcd3c9dbb8c8381f94878b58462cbff6ed529",
+              "draws": 1,
+              "triangles": 10
+            },
+            {
+              "candidate": 1,
+              "source": "2d65ac0aa8bef57188fee896e3604225e41582c5654b5ab2233db1dc7ee3be81",
+              "sheet": "80825f5f9d4259319635f091f84bcd3c9dbb8c8381f94878b58462cbff6ed529",
+              "draws": 1,
+              "triangles": 10,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "9f2a825770e46c0e802b6a06c10960737d485e21349ab834765d245489d2ebd9",
+              "sheet": "80825f5f9d4259319635f091f84bcd3c9dbb8c8381f94878b58462cbff6ed529",
+              "draws": 1,
+              "triangles": 10,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "stone3",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "eb1711ce9c7072aa25b262c66cc0c38ef13cf75d6e1c535b910860ba29b6f99c",
+              "sheet": "6b33c5c81a7a852919a9e7f75f67669b5eb6692fef1da57ee02f18f164229d76",
+              "draws": 1,
+              "triangles": 170
+            },
+            {
+              "candidate": 1,
+              "source": "2d65ac0aa8bef57188fee896e3604225e41582c5654b5ab2233db1dc7ee3be81",
+              "sheet": "6b33c5c81a7a852919a9e7f75f67669b5eb6692fef1da57ee02f18f164229d76",
+              "draws": 1,
+              "triangles": 170,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "9f2a825770e46c0e802b6a06c10960737d485e21349ab834765d245489d2ebd9",
+              "sheet": "6b33c5c81a7a852919a9e7f75f67669b5eb6692fef1da57ee02f18f164229d76",
+              "draws": 1,
+              "triangles": 170,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "stone3",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "eb1711ce9c7072aa25b262c66cc0c38ef13cf75d6e1c535b910860ba29b6f99c",
+              "sheet": "d3b3847235c7e213f98afb45ec8a877122678ba9b7f21ace8e8c1e5aac796358",
+              "draws": 1,
+              "triangles": 10
+            },
+            {
+              "candidate": 1,
+              "source": "2d65ac0aa8bef57188fee896e3604225e41582c5654b5ab2233db1dc7ee3be81",
+              "sheet": "d3b3847235c7e213f98afb45ec8a877122678ba9b7f21ace8e8c1e5aac796358",
+              "draws": 1,
+              "triangles": 10,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "9f2a825770e46c0e802b6a06c10960737d485e21349ab834765d245489d2ebd9",
+              "sheet": "d3b3847235c7e213f98afb45ec8a877122678ba9b7f21ace8e8c1e5aac796358",
+              "draws": 1,
+              "triangles": 10,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/equipment.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "id": "equipment",
+          "level": 0,
+          "field": "draws",
+          "actual": 83,
+          "limit": 8
+        }
+      ],
+      "hulls": 81,
+      "records": [
+        {
+          "id": "equipment",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ee06eda0fbab62f4fc5635b6d8fc4139fd3750630112d132c2058a8b855d1e71",
+              "sheet": "b4294e577a7ec85b35667a6056f7a1f31cd6dcacd37549b7e9f45eb57dab7ece",
+              "draws": 83,
+              "triangles": 5716
+            },
+            {
+              "candidate": 1,
+              "source": "db2ff1aadff38e63311e0e334ae0616fefb8fc2084bc196f8cfd5a6408b08724",
+              "sheet": "b8697b57f6fb0cfd2c1be6b2515ef0a56a274440a487b6669ef93975cb9a6cae",
+              "draws": 83,
+              "triangles": 2292,
+              "maximum": 255,
+              "flips": 7925
+            },
+            {
+              "candidate": 2,
+              "source": "38d09086359a9b75aba0705d61c4746e278047b9238643b145e832749e520237",
+              "sheet": "3e584fd70fa2ca9149c7e9cd86b7c14d03d925d36f878edff14fd1a2b1ed4589",
+              "draws": 83,
+              "triangles": 1032,
+              "maximum": 255,
+              "flips": 9346
+            }
+          ]
+        },
+        {
+          "id": "equipment",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "ee06eda0fbab62f4fc5635b6d8fc4139fd3750630112d132c2058a8b855d1e71",
+              "sheet": "f8d51267a693015abd6e4ea442a80dac9a2bd218e67c567a1ee2ec57c0778dde",
+              "draws": 2,
+              "triangles": 24
+            },
+            {
+              "candidate": 1,
+              "source": "db2ff1aadff38e63311e0e334ae0616fefb8fc2084bc196f8cfd5a6408b08724",
+              "sheet": "f8d51267a693015abd6e4ea442a80dac9a2bd218e67c567a1ee2ec57c0778dde",
+              "draws": 2,
+              "triangles": 24,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "38d09086359a9b75aba0705d61c4746e278047b9238643b145e832749e520237",
+              "sheet": "f8d51267a693015abd6e4ea442a80dac9a2bd218e67c567a1ee2ec57c0778dde",
+              "draws": 2,
+              "triangles": 24,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/exchange.glb",
+      "rebuild": "missing-source",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 1,
+          "reason": "open boundary observed 8 expected 0"
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "exchange",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "03d06f3241c9acff6dc3513ef4925047f1b84912e7e549017fe1a7f1d036cbbb",
+              "sheet": "aeaa349712849617bb1847d1645361664c0825411603d154c05689bdb8325522",
+              "draws": 7,
+              "triangles": 2492
+            },
+            {
+              "candidate": 1,
+              "source": "8877adc26d96d38438770cce50da51498d160f5bbfad900416ffe746aca688da",
+              "sheet": "aeaa349712849617bb1847d1645361664c0825411603d154c05689bdb8325522",
+              "draws": 7,
+              "triangles": 2492,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "89da7b9df49e008a3ad660f5ab193912b6951e1658106624d60f9d51a15af631",
+              "sheet": "cdcdab3e78e7d97e5938b59608c113dc634ca9cb8aeee66eaffc5c74c12e8cf3",
+              "draws": 7,
+              "triangles": 730,
+              "maximum": 213,
+              "flips": 438
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/fleet-exchange.glb",
+      "rebuild": "mismatch",
+      "issues": [
+        {
+          "id": "fleet-exchange",
+          "level": 0,
+          "field": "triangles",
+          "actual": 2820,
+          "limit": 2000
+        },
+        {
+          "id": "fleet-exchange",
+          "level": 0,
+          "field": "draws",
+          "actual": 15,
+          "limit": 4
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "fleet-exchange",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "5af1aed84da672411866c60d3b21ca3d2769dd8ddd7e826d75f6e40bef5d06a8",
+              "sheet": "bf50efdd47f5e2ffe81e13aa56d9d11a04177e8fa2e6e40f2a66d8af0a543d3b",
+              "draws": 15,
+              "triangles": 2820
+            },
+            {
+              "candidate": 1,
+              "source": "9c5d22c14aecfd7220940f781d942e377198dfbe47923d7697be0d48653279d3",
+              "sheet": "a7f0e9d3130e1ac6ee114d4e4028ddd163133dcaa4d7aaeab20a6f67b710e9c6",
+              "draws": 15,
+              "triangles": 495,
+              "maximum": 251,
+              "flips": 778
+            },
+            {
+              "candidate": 2,
+              "source": "ef135b950d947ed2b91c5c1d9a00c1fc5d2e5207334a1fa7c1125622377868e2",
+              "sheet": "5fcbff9455dce2d7174bf90f1a30065c55624bc7ce4cf2acaa14034469e650ff",
+              "draws": 15,
+              "triangles": 105,
+              "maximum": 255,
+              "flips": 2133
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/fleet.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"-0.8759999871253967,0.31919586658477783,-1.6689890623092651|-0.8759999871253967,0.3961454927921295,-1.6597198247909546\" expected \"opposite pair\""
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "fleet",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "19418cb011d397bf052dba107ab420d0e1155b69b093be03e3ab96656cf7f6c6",
+              "sheet": "48adc3e11c08ce4fdad5b4bc5a2954076be2a98a473c6fca2c133a0cdd44a891",
+              "draws": 1,
+              "triangles": 13810
+            },
+            {
+              "candidate": 1,
+              "source": "5e29b05f8766c21ea4def66b6260941489c993bf673996f384b35d9bcefb8a59",
+              "sheet": "97571f7154d9ded69d543271cc96d5412ae786d802b731614a6b7e5c28f47192",
+              "draws": 1,
+              "triangles": 13810,
+              "maximum": 255,
+              "flips": 152
+            },
+            {
+              "candidate": 2,
+              "source": "b19c769b568ede2e44ce0b966a937d8111ccaa45deedb65dcba3931dbcd92801",
+              "sheet": "0adec9dd380231faa43cca5e0d6c840f46142fe0d7403cec6ee0e2a2b51f28e5",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 255,
+              "flips": 1369
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/fountain.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 308 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "area observed 966 expected \"positive\""
+        },
+        {
+          "mesh": 2,
+          "primitive": 0,
+          "reason": "open boundary observed 3619 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 0,
+          "reason": "open boundary observed 162 expected 0"
+        },
+        {
+          "id": "fountain",
+          "level": 0,
+          "field": "triangles",
+          "actual": 12951,
+          "limit": 8000
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "fountain",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "1a892781cfaa7a234387856d6feebd096a721163e1eb7ed8669d3c525c1cd43a",
+              "sheet": "c6eaa8314182a8a7db6c5013733e561dfccb43ef3af174c587f5b9009c882434",
+              "draws": 4,
+              "triangles": 12951
+            },
+            {
+              "candidate": 1,
+              "source": "146b0783755acef277ede9a2320b755152b0bb3f04b11c9496e3ab114f64ff0a",
+              "sheet": "9f601de984b552cb244747a47f2b9fa1ef0b39ce36b848b00fe336214ab4bb0f",
+              "draws": 4,
+              "triangles": 1998,
+              "maximum": 255,
+              "flips": 14623
+            },
+            {
+              "candidate": 2,
+              "source": "2e4986de49cd51e1007298d2f35abb310746b92565d7ba63d6b110568bc56921",
+              "sheet": "04a1aeb732cd19259c8d795eb065ea6f5473ca7fd7562566bf2e7f9273d4a76a",
+              "draws": 4,
+              "triangles": 496,
+              "maximum": 255,
+              "flips": 16430
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/grass.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 60 expected 0"
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "grass",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "a4cbf1346464248dc53d4b9c01b3e2bd023b491d138ddab2e152f2c38f933080",
+              "sheet": "eb1da139b3d2e64f9cce7db82a2490a403ba734e6127e688b8b5c91fe1851fc5",
+              "draws": 1,
+              "triangles": 36
+            },
+            {
+              "candidate": 1,
+              "source": "3ecf43b909fa7fc62a1150ff1bfbe9d8640a65c49d5338d27eb2f863a8a6d222",
+              "sheet": "b0547a99f889bffdcb448ed6e31b327f3dec11e1670c8e46cba29763499a4f54",
+              "draws": 1,
+              "triangles": 36,
+              "maximum": 255,
+              "flips": 30423
+            },
+            {
+              "candidate": 2,
+              "source": "15111570c23de8d2edccbbc865a561a7491c6ae2054054b4476d7fe69af3d0fa",
+              "sheet": "b0547a99f889bffdcb448ed6e31b327f3dec11e1670c8e46cba29763499a4f54",
+              "draws": 1,
+              "triangles": 36,
+              "maximum": 255,
+              "flips": 30423
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/grt.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"5.927999973297119,0.9440000057220459,-1.2940000295639038|5.929999828338623,1.1260000467300415,-1.2940000295639038\" expected \"opposite pair\""
+        },
+        {
+          "mesh": 0,
+          "primitive": 2,
+          "reason": "open boundary observed 200 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "open boundary observed 272 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 1,
+          "reason": "open boundary observed 982 expected 0"
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "Body",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "b4e65b017b3a26f5407be6e2c8cbf0f848750d38ae920abd72e3ac7211049eb3",
+              "sheet": "8a5e895d057c44acfbc48f815964e915d5e3725369f493d37c0067acaf08c8a8",
+              "draws": 8,
+              "triangles": 17636
+            },
+            {
+              "candidate": 1,
+              "source": "41b6f1ec53598cfa922f0c94fa73debe84ca3ff1797ef4fba1eeacfab2904d6f",
+              "sheet": "73127b1c63df3c6a3bc486c5c0d5090a20f757bdc1864bce477c4b19224fb222",
+              "draws": 8,
+              "triangles": 16000,
+              "maximum": 239,
+              "flips": 37
+            },
+            {
+              "candidate": 2,
+              "source": "917bd07e3dd43672c3c76e32af7bd56abff62c88336f4977b54860e722f31f21",
+              "sheet": "f1dae374f04811ce5ff6b7f81090bd9d6dc934a67d7cb815522c85d23c21b8e1",
+              "draws": 8,
+              "triangles": 4000,
+              "maximum": 255,
+              "flips": 2442
+            }
+          ]
+        },
+        {
+          "id": "Express",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "b4e65b017b3a26f5407be6e2c8cbf0f848750d38ae920abd72e3ac7211049eb3",
+              "sheet": "9b1683bfd306dfbd6e4dcb6dde926ca5f5132ec3e96d5cf0c80dc329cd44e134",
+              "draws": 2,
+              "triangles": 1206
+            },
+            {
+              "candidate": 1,
+              "source": "41b6f1ec53598cfa922f0c94fa73debe84ca3ff1797ef4fba1eeacfab2904d6f",
+              "sheet": "9b1683bfd306dfbd6e4dcb6dde926ca5f5132ec3e96d5cf0c80dc329cd44e134",
+              "draws": 2,
+              "triangles": 1206,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "917bd07e3dd43672c3c76e32af7bd56abff62c88336f4977b54860e722f31f21",
+              "sheet": "9b1683bfd306dfbd6e4dcb6dde926ca5f5132ec3e96d5cf0c80dc329cd44e134",
+              "draws": 2,
+              "triangles": 1206,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/hatch.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"-0.8790000081062317,0.3230000138282776,-1.6070001125335693|-0.8790000081062317,0.40029898285865784,-1.5976142883300781\" expected \"opposite pair\""
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "hatch",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "c7381d078de97fa3ab9466ddff77a3cb5546e2b0288ffa82d0c6b3ffc6cee3f3",
+              "sheet": "15a00c6bd0f779fa13a97a4483d1424f72c9a7e43455b20e4aba595d9f079115",
+              "draws": 1,
+              "triangles": 14552
+            },
+            {
+              "candidate": 1,
+              "source": "329113d902f920671b365b40df4ae3a2d302df69e87f5cc2e8c9dd65c1effdb6",
+              "sheet": "3806304958d2c0acc1fa5d3a8f2fdea1265e0953a7e1186086e0556f43baabc7",
+              "draws": 1,
+              "triangles": 14552,
+              "maximum": 137,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "d2a6767d719180101de133b77244fe2093163fac588bfb2b9ccefb56c98364bc",
+              "sheet": "3e2311322a517471ff06015867d4f16334bc1a3492cf0b83d810b66ab3f3597b",
+              "draws": 1,
+              "triangles": 3999,
+              "maximum": 255,
+              "flips": 2069
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/lounge-seating.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 180 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "open boundary observed 84 expected 0"
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "Chair",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "289af5cf509e68e45f70ecffa22820222657a1354943127757b6731b6e1a9141",
+              "sheet": "263f11e88516db95dcc7e9c9dc3cf67eccbff9bac25b8ade7e65e063fd5fa5f8",
+              "draws": 1,
+              "triangles": 2102
+            },
+            {
+              "candidate": 1,
+              "source": "11b78e701ab78dbeb2fb0e52d5580ebea73cb61eb0f8dbc7f30c98ccaabfd2b0",
+              "sheet": "12444b3c765ec881ba0bbacb8200c3384559aa066f1eb0226bb5fa2654cb174b",
+              "draws": 1,
+              "triangles": 2000,
+              "maximum": 128,
+              "flips": 58
+            },
+            {
+              "candidate": 2,
+              "source": "9e51f5fc0921daba1c3c38197c47c5c5c2b1e3d25e093cbff2fa4a389971c38c",
+              "sheet": "296146d1d2539479c9400bbf4a33a7ed509549b149869b7b72066eff741236ac",
+              "draws": 1,
+              "triangles": 499,
+              "maximum": 255,
+              "flips": 4116
+            }
+          ]
+        },
+        {
+          "id": "Table",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "289af5cf509e68e45f70ecffa22820222657a1354943127757b6731b6e1a9141",
+              "sheet": "72f0e618d9934da8aa62541dea09e19e96d9c2f679c58d657ae6670179882675",
+              "draws": 1,
+              "triangles": 1140
+            },
+            {
+              "candidate": 1,
+              "source": "11b78e701ab78dbeb2fb0e52d5580ebea73cb61eb0f8dbc7f30c98ccaabfd2b0",
+              "sheet": "c9d3c71839b64cb0a5fe5bdf5b2a02a0ded348f6e0108608398105c968deb648",
+              "draws": 1,
+              "triangles": 1140,
+              "maximum": 99,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "9e51f5fc0921daba1c3c38197c47c5c5c2b1e3d25e093cbff2fa4a389971c38c",
+              "sheet": "5c3cfc8a83147b19d36fee68a27efb9ddaf3ca5ea14861097bbf334221005d43",
+              "draws": 1,
+              "triangles": 500,
+              "maximum": 255,
+              "flips": 2807
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/moss.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "id": "moss",
+          "level": 0,
+          "field": "triangles",
+          "actual": 9072,
+          "limit": 8000
+        },
+        {
+          "id": "moss",
+          "level": 0,
+          "field": "draws",
+          "actual": 56,
+          "limit": 8
+        }
+      ],
+      "hulls": 14,
+      "records": [
+        {
+          "id": "moss",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "cde7e31150b3cc2334a1f526bf90310d09f7dceb1ab9d3ddfda85333b7b5fc55",
+              "sheet": "aa43c1e13185cb811d78bf5b0e0bdd117e1a58414e119181c71773c693bd5d55",
+              "draws": 56,
+              "triangles": 9072
+            },
+            {
+              "candidate": 1,
+              "source": "c8b4369d1127f138e63fad149194e1eb25adfd86cf2d2828a8ad360024e1511b",
+              "sheet": "001cbe58ffbc7df818324c760ee7207cc0a625071d61c16f878dcd86dfc1a4f2",
+              "draws": 56,
+              "triangles": 1961,
+              "maximum": 255,
+              "flips": 2540
+            },
+            {
+              "candidate": 2,
+              "source": "5b125ded13482d8f36c2ab511868f90c768ec8e5495017d4a429c30b82c95938",
+              "sheet": "3d0fb71a77f8850c94e674694dcbc2c79aad17647ae37ef7e21a6e7b70b27e72",
+              "draws": 56,
+              "triangles": 517,
+              "maximum": 255,
+              "flips": 9334
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/mower.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "id": "mower",
+          "level": 0,
+          "field": "draws",
+          "actual": 255,
+          "limit": 24
+        }
+      ],
+      "hulls": 220,
+      "records": [
+        {
+          "id": "mower",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "74ffa36ff1d0713b08675c42d2ec6182b135cd1684319084597c14e11c3eaf4a",
+              "sheet": "1082474bb3cdec7cb5b8d0371b67cd92f12203b8d27f527c5496e9ad720c9438",
+              "draws": 255,
+              "triangles": 8852
+            },
+            {
+              "candidate": 1,
+              "source": "3e8a45c9d4df8f23a77f58d00c6583cf1db8f54bfe5097626070d158e78640f6",
+              "sheet": "4269c826a34f202014fa20a6a7896628e653611100738a9d5a110c667e768ba2",
+              "draws": 255,
+              "triangles": 8852,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "afbf2e2e07e10850cf64c535502e93bc4894395ce005a15aa4419068e01b8c7b",
+              "sheet": "7a48c92edba266fdedd59aac8e1e119262984d247c56fad7f7289e1a86e909d8",
+              "draws": 255,
+              "triangles": 4390,
+              "maximum": 255,
+              "flips": 1680
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/patio-post.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 33 expected 0"
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "open boundary observed 14 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 0,
+          "reason": "open boundary observed 18 expected 0"
+        }
+      ],
+      "hulls": 8,
+      "records": [
+        {
+          "id": "patio-post",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "5fba9a3c5c6f5054760727383a3d0dbf8d1b7032b217f41ce8dc59a8205321e0",
+              "sheet": "69e9cc51c47165357787a9deffa4ee834f718f31ab71d9f48d6486ce8b758e1d",
+              "draws": 3,
+              "triangles": 2781
+            },
+            {
+              "candidate": 1,
+              "source": "feeecb38a25e3dd419607270e75b3cff37179ecb318748072edf3e10e7663eb3",
+              "sheet": "41d5fcdd8be1071cc7c7398d68dddd283cf7ad4340314dc710b3513c03647bc5",
+              "draws": 3,
+              "triangles": 1997,
+              "maximum": 96,
+              "flips": 49
+            },
+            {
+              "candidate": 2,
+              "source": "1b1b4ff1bfc2c69bffd39f490366e2d45484001a13115327038ccdb3c0f48c8f",
+              "sheet": "75fe8cc7eedad48c52c8f7ec014383d7d8dad1945a2d5c2276054c6f43cbb8cf",
+              "draws": 3,
+              "triangles": 499,
+              "maximum": 255,
+              "flips": 3665
+            }
+          ]
+        },
+        {
+          "id": "patio-post",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "5fba9a3c5c6f5054760727383a3d0dbf8d1b7032b217f41ce8dc59a8205321e0",
+              "sheet": "858610b50e58e0130768853d5d394c66a47352d948b9182b084c9ebc34322810",
+              "draws": 2,
+              "triangles": 64
+            },
+            {
+              "candidate": 1,
+              "source": "feeecb38a25e3dd419607270e75b3cff37179ecb318748072edf3e10e7663eb3",
+              "sheet": "1241b927fe9d99f62b45fda6fe063da430fd0df140655f85cbcf0818f4d16f77",
+              "draws": 2,
+              "triangles": 64,
+              "maximum": 1,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "1b1b4ff1bfc2c69bffd39f490366e2d45484001a13115327038ccdb3c0f48c8f",
+              "sheet": "1241b927fe9d99f62b45fda6fe063da430fd0df140655f85cbcf0818f4d16f77",
+              "draws": 2,
+              "triangles": 64,
+              "maximum": 1,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/pedestrian.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "pedestrian",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "e1d491f5b1d56957e613f6dcd592ee1294e55dd8ea86f85791ebb985aabfb43e",
+              "sheet": "181ad3a2223b2f10e443b9e4203ac973cfe1bdd8c887a38408e67f060c5cf0d0",
+              "draws": 1,
+              "triangles": 8172
+            },
+            {
+              "candidate": 1,
+              "source": "516f144bbac39905146f6282eecfd14769eb783b247ca0def413acaf97d82c15",
+              "sheet": "fb888e09be21c9c10518b4ef49ba6a18d273b3dd196701e3656e381c573b92c9",
+              "draws": 1,
+              "triangles": 8172,
+              "maximum": 255,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "ccf2817990425ba5f43a9a37b4055e2e2295c924de4009844352c01a3f1368de",
+              "sheet": "0ece18c3dad650e2bb755f6a3ecabbb40182e1c22c8503deed5471c8a798788d",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 239,
+              "flips": 1340
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/picnic.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 12 expected 0"
+        },
+        {
+          "id": "picnic",
+          "level": 0,
+          "field": "draws",
+          "actual": 16,
+          "limit": 8
+        }
+      ],
+      "hulls": 15,
+      "records": [
+        {
+          "id": "picnic",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "25c21684221330ac5a39fcd5aea90852321fbb1a1d7c6a0b2a2e08162492e263",
+              "sheet": "1951a02c2d4b73c92ea306e37d85c9b921a60f15a8824681858a3a68e37fbfea",
+              "draws": 16,
+              "triangles": 310
+            },
+            {
+              "candidate": 1,
+              "source": "87d8c6c901ec26b329dcb7d56ffaa182d74311878b7433ef5e41fdfe210f3bf1",
+              "sheet": "1951a02c2d4b73c92ea306e37d85c9b921a60f15a8824681858a3a68e37fbfea",
+              "draws": 16,
+              "triangles": 310,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "344dffcea43ed5f07846e1e907441fc2e0335b840778d7cad730cd86961ee7cb",
+              "sheet": "1951a02c2d4b73c92ea306e37d85c9b921a60f15a8824681858a3a68e37fbfea",
+              "draws": 16,
+              "triangles": 310,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/porcellino.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "id": "porcellino",
+          "level": 0,
+          "field": "triangles",
+          "actual": 26064,
+          "limit": 8000
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "porcellino",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "46f6e2289cecf534082a8cea6e120f5a0b7d7366e566017ae94afe297e6d9acc",
+              "sheet": "299ed743e462969d07064ae28e1975d54734c36c02446e13786e7521a5ccf0bf",
+              "draws": 5,
+              "triangles": 26064
+            },
+            {
+              "candidate": 1,
+              "source": "d294bbba17e806e15930200ab0ba4eff840d99d95ab32a2beeaa83d817676b88",
+              "sheet": "8879386512ba1e3e2d19e738e4cdeca27e6076a551e7d6e79c634df91872478f",
+              "draws": 5,
+              "triangles": 1614,
+              "maximum": 255,
+              "flips": 3339
+            },
+            {
+              "candidate": 2,
+              "source": "70d079ddc58914bc953af42d8a81d24014fe7d31c5aa1b000b353e74b5c4e859",
+              "sheet": "1c7a60b0ab91fe95559c2ffc2e46d50aa3d574421f5f907025d16693be4ae7d0",
+              "draws": 5,
+              "triangles": 684,
+              "maximum": 255,
+              "flips": 9492
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/practice.glb",
+      "rebuild": "missing-source",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"-0.0950000062584877,0.006000000052154064,-0.0585000105202198|-0.0950000062584877,0.014000000432133675,-0.0585000105202198\" expected \"opposite pair\""
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "practice",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "25b312233addcdefe6017dd9f166685f90aa2467d976f2617d2684128f6f30b9",
+              "sheet": "070cdc886e946e75f2ef2216f25eb8cd481ca60d28f6763213ef64a556617d11",
+              "draws": 1,
+              "triangles": 312
+            },
+            {
+              "candidate": 1,
+              "source": "2ca8e94ebfa79f89029667fc756e5909d66e0b5b9bef222ca845259b8faa833e",
+              "sheet": "b406b6a5538f20341e27a02a6cf758edd0e518b1f46a495daede124d3d69c1b6",
+              "draws": 1,
+              "triangles": 312,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "fb786c8ff2fc0024beebc47770b14d8537691b054b66d0b105bec785ef5fcfbc",
+              "sheet": "d03ed203d132e5bf79c8a12288b274dd0686dde8f351e5636253789d251bfc94",
+              "draws": 1,
+              "triangles": 100,
+              "maximum": 201,
+              "flips": 26
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/racks.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "inward shell observed -0.00013637509654860821 expected \"positive\""
+        },
+        {
+          "mesh": 3,
+          "primitive": 0,
+          "reason": "open boundary observed 40 expected 0"
+        },
+        {
+          "mesh": 4,
+          "primitive": 1,
+          "reason": "open boundary observed 76 expected 0"
+        },
+        {
+          "mesh": 4,
+          "primitive": 2,
+          "reason": "open boundary observed 24 expected 0"
+        },
+        {
+          "mesh": 5,
+          "primitive": 1,
+          "reason": "open boundary observed 168 expected 0"
+        },
+        {
+          "mesh": 7,
+          "primitive": 0,
+          "reason": "winding observed \"0,0.30561453104019165,-0.05185818672180176|0,0.3061334788799286,-0.060337960720062256\" expected \"opposite pair\""
+        },
+        {
+          "mesh": 7,
+          "primitive": 1,
+          "reason": "open boundary observed 16 expected 0"
+        },
+        {
+          "mesh": 9,
+          "primitive": 1,
+          "reason": "open boundary observed 168 expected 0"
+        },
+        {
+          "mesh": 10,
+          "primitive": 0,
+          "reason": "open boundary observed 44 expected 0"
+        },
+        {
+          "mesh": 10,
+          "primitive": 1,
+          "reason": "open boundary observed 108 expected 0"
+        },
+        {
+          "mesh": 11,
+          "primitive": 0,
+          "reason": "open boundary observed 68 expected 0"
+        },
+        {
+          "mesh": 13,
+          "primitive": 0,
+          "reason": "open boundary observed 56 expected 0"
+        },
+        {
+          "mesh": 14,
+          "primitive": 0,
+          "reason": "open boundary observed 28 expected 0"
+        },
+        {
+          "mesh": 15,
+          "primitive": 0,
+          "reason": "open boundary observed 40 expected 0"
+        },
+        {
+          "mesh": 15,
+          "primitive": 1,
+          "reason": "open boundary observed 28 expected 0"
+        },
+        {
+          "mesh": 16,
+          "primitive": 0,
+          "reason": "open boundary observed 20 expected 0"
+        },
+        {
+          "mesh": 17,
+          "primitive": 0,
+          "reason": "open boundary observed 288 expected 0"
+        },
+        {
+          "mesh": 17,
+          "primitive": 1,
+          "reason": "open boundary observed 48 expected 0"
+        },
+        {
+          "mesh": 18,
+          "primitive": 0,
+          "reason": "open boundary observed 40 expected 0"
+        },
+        {
+          "id": "bike",
+          "level": 0,
+          "field": "triangles",
+          "actual": 9920,
+          "limit": 8000
+        },
+        {
+          "id": "bike",
+          "level": 0,
+          "field": "draws",
+          "actual": 27,
+          "limit": 8
+        },
+        {
+          "id": "bike",
+          "level": 1,
+          "field": "draws",
+          "actual": 6,
+          "limit": 4
+        }
+      ],
+      "hulls": 16,
+      "records": [
+        {
+          "id": "bike",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "fea3aabdc084ec2960ca592474c8dbb51ae0a6b9101e707cb080267c449dce75",
+              "sheet": "dc1eff626f1aaaa91d53408098ef384019523436b003b124e76e32195f844abc",
+              "draws": 27,
+              "triangles": 9920
+            },
+            {
+              "candidate": 1,
+              "source": "6cde6b8b1f4bd0998991865e456201f6a671d83e309d608a980b1b5c7beee55b",
+              "sheet": "20382a6905d4fa5a43d44a3f9f987f0f4e5112a12515afda84ae4441ed1ed266",
+              "draws": 27,
+              "triangles": 1994,
+              "maximum": 255,
+              "flips": 9133
+            },
+            {
+              "candidate": 2,
+              "source": "14cf0b0099c054b7b9e5b58007646c5f38b4fec6fa007fc70b42781bcc42ce08",
+              "sheet": "3eca6ab8c7e8647c119d006b02500ffd51fcf58a4eb2e1284552a18e2626ec1a",
+              "draws": 19,
+              "triangles": 541,
+              "maximum": 255,
+              "flips": 47034
+            }
+          ]
+        },
+        {
+          "id": "bike",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "fea3aabdc084ec2960ca592474c8dbb51ae0a6b9101e707cb080267c449dce75",
+              "sheet": "89af8411bfae6106070e28c5c637d4cd5aa1c79a4f988acf50255032c02acf46",
+              "draws": 6,
+              "triangles": 864
+            },
+            {
+              "candidate": 1,
+              "source": "6cde6b8b1f4bd0998991865e456201f6a671d83e309d608a980b1b5c7beee55b",
+              "sheet": "ab9c314a65ae63aaba5b3b92db7bd1414a7ce887d06729efda1f4754b2ce186d",
+              "draws": 6,
+              "triangles": 864,
+              "maximum": 20,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "14cf0b0099c054b7b9e5b58007646c5f38b4fec6fa007fc70b42781bcc42ce08",
+              "sheet": "cd29f19162d94388d6e8e10ccf899ae82b68737df03599107f3804743ee145b0",
+              "draws": 6,
+              "triangles": 498,
+              "maximum": 255,
+              "flips": 13874
+            }
+          ]
+        },
+        {
+          "id": "lock",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "fea3aabdc084ec2960ca592474c8dbb51ae0a6b9101e707cb080267c449dce75",
+              "sheet": "eac382c4afbf48ead5b118ce3fe9cf028e8359183bb795c664afe03ff9f5c91c",
+              "draws": 2,
+              "triangles": 352
+            },
+            {
+              "candidate": 1,
+              "source": "6cde6b8b1f4bd0998991865e456201f6a671d83e309d608a980b1b5c7beee55b",
+              "sheet": "86f4d5526ed91e0348d035ac604af00c6092eff0d2426f7d84777dcc004d4aab",
+              "draws": 2,
+              "triangles": 352,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "14cf0b0099c054b7b9e5b58007646c5f38b4fec6fa007fc70b42781bcc42ce08",
+              "sheet": "f14bf21035c458a0eb6bb219eaa5da57a7159b68116dbb63bff536d72449127d",
+              "draws": 2,
+              "triangles": 100,
+              "maximum": 255,
+              "flips": 12911
+            }
+          ]
+        },
+        {
+          "id": "rackc",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "fea3aabdc084ec2960ca592474c8dbb51ae0a6b9101e707cb080267c449dce75",
+              "sheet": "ffec92683c80924825eaab2585ccc6be980c0291098b67249c1199b502de0ad6",
+              "draws": 1,
+              "triangles": 1244
+            },
+            {
+              "candidate": 1,
+              "source": "6cde6b8b1f4bd0998991865e456201f6a671d83e309d608a980b1b5c7beee55b",
+              "sheet": "e2471ccd05940f87e3c0d24ab0275694d011c77713ee720822aaae296efb2994",
+              "draws": 1,
+              "triangles": 1244,
+              "maximum": 2,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "14cf0b0099c054b7b9e5b58007646c5f38b4fec6fa007fc70b42781bcc42ce08",
+              "sheet": "5dc3a8368e0aee32eb375e49b3d32f5077dba2f988ec97c962a5763a5ca8bea5",
+              "draws": 1,
+              "triangles": 500,
+              "maximum": 191,
+              "flips": 2277
+            }
+          ]
+        },
+        {
+          "id": "rackc",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "fea3aabdc084ec2960ca592474c8dbb51ae0a6b9101e707cb080267c449dce75",
+              "sheet": "fe1676d69791829a669075edf8a6f407062b027510446aa4f78d42ce08645356",
+              "draws": 1,
+              "triangles": 188
+            },
+            {
+              "candidate": 1,
+              "source": "6cde6b8b1f4bd0998991865e456201f6a671d83e309d608a980b1b5c7beee55b",
+              "sheet": "eeed4a4b3ca93bbebe439fbe37903618e020070bf75a3d5c039c887f19390882",
+              "draws": 1,
+              "triangles": 188,
+              "maximum": 7,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "14cf0b0099c054b7b9e5b58007646c5f38b4fec6fa007fc70b42781bcc42ce08",
+              "sheet": "eeed4a4b3ca93bbebe439fbe37903618e020070bf75a3d5c039c887f19390882",
+              "draws": 1,
+              "triangles": 188,
+              "maximum": 7,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "rackr",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "fea3aabdc084ec2960ca592474c8dbb51ae0a6b9101e707cb080267c449dce75",
+              "sheet": "eedb30c87e3d8d8a184b00fba74f523ae81b015ebc2305de15d3daeaf93f7348",
+              "draws": 2,
+              "triangles": 800
+            },
+            {
+              "candidate": 1,
+              "source": "6cde6b8b1f4bd0998991865e456201f6a671d83e309d608a980b1b5c7beee55b",
+              "sheet": "d7a077c2186089f22912a91028ae2143b4167c8fa34208e35d2fd46d6b770443",
+              "draws": 2,
+              "triangles": 800,
+              "maximum": 2,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "14cf0b0099c054b7b9e5b58007646c5f38b4fec6fa007fc70b42781bcc42ce08",
+              "sheet": "260857eba4193d81d7c4d78c3b36bee23a7db6b8aa501bfac2dfd342a63513aa",
+              "draws": 2,
+              "triangles": 500,
+              "maximum": 191,
+              "flips": 1929
+            }
+          ]
+        },
+        {
+          "id": "rackr",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "fea3aabdc084ec2960ca592474c8dbb51ae0a6b9101e707cb080267c449dce75",
+              "sheet": "cc5b6209fd305203283c752567a737bd448a0a09a63a7f6bd964eb316b3357ab",
+              "draws": 1,
+              "triangles": 186
+            },
+            {
+              "candidate": 1,
+              "source": "6cde6b8b1f4bd0998991865e456201f6a671d83e309d608a980b1b5c7beee55b",
+              "sheet": "3bd468353ad2da8d3328fc22fd1d8b5a88ab08118d9b2109b02a9a9fdc915475",
+              "draws": 1,
+              "triangles": 186,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "14cf0b0099c054b7b9e5b58007646c5f38b4fec6fa007fc70b42781bcc42ce08",
+              "sheet": "3bd468353ad2da8d3328fc22fd1d8b5a88ab08118d9b2109b02a9a9fdc915475",
+              "draws": 1,
+              "triangles": 186,
+              "maximum": 4,
+              "flips": 0
+            }
+          ]
+        },
+        {
+          "id": "racku",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "fea3aabdc084ec2960ca592474c8dbb51ae0a6b9101e707cb080267c449dce75",
+              "sheet": "e9bea68fb76e3e6bf76327be55e1c436cb503a467a00581c2cef89d13c15f51c",
+              "draws": 2,
+              "triangles": 2124
+            },
+            {
+              "candidate": 1,
+              "source": "6cde6b8b1f4bd0998991865e456201f6a671d83e309d608a980b1b5c7beee55b",
+              "sheet": "d07c0220be773588bd3f933663050806d92e4a475781e8bfca1c44bdbfec14c4",
+              "draws": 2,
+              "triangles": 2000,
+              "maximum": 64,
+              "flips": 2
+            },
+            {
+              "candidate": 2,
+              "source": "14cf0b0099c054b7b9e5b58007646c5f38b4fec6fa007fc70b42781bcc42ce08",
+              "sheet": "f3ef83ec823050d6a074cf6a9e362d21f0b409e2907433d6e36eb7e501e30e0a",
+              "draws": 2,
+              "triangles": 500,
+              "maximum": 191,
+              "flips": 2232
+            }
+          ]
+        },
+        {
+          "id": "racku",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "fea3aabdc084ec2960ca592474c8dbb51ae0a6b9101e707cb080267c449dce75",
+              "sheet": "d565306397a049ceb3dfb017b545b35ad02acfe6ca04bd0625ff1e433e621eaa",
+              "draws": 1,
+              "triangles": 304
+            },
+            {
+              "candidate": 1,
+              "source": "6cde6b8b1f4bd0998991865e456201f6a671d83e309d608a980b1b5c7beee55b",
+              "sheet": "e5654e8122953faff65d9d457e01a7e903876ce97906f640defe8b8248f21963",
+              "draws": 1,
+              "triangles": 304,
+              "maximum": 16,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "14cf0b0099c054b7b9e5b58007646c5f38b4fec6fa007fc70b42781bcc42ce08",
+              "sheet": "e5654e8122953faff65d9d457e01a7e903876ce97906f640defe8b8248f21963",
+              "draws": 1,
+              "triangles": 304,
+              "maximum": 16,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/reader.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "reader",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "a98876f5ab589f8204310b71e5334c0939b4fe5120cf3031fba4b21c64ab8fae",
+              "sheet": "f065237544034e9b8b7c6f338633ba3bbb2f0d9fb2abecd74933a6cc40f2db40",
+              "draws": 1,
+              "triangles": 8316
+            },
+            {
+              "candidate": 1,
+              "source": "4a143133ae3587084623206df5586b1f0b020ce5b0661622e4c2b1b709bd0a60",
+              "sheet": "ae854658a44f5dacdc7f7490f237e93ebf444c1966b1eed3412b600f782425fc",
+              "draws": 1,
+              "triangles": 8316,
+              "maximum": 132,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "49459a5aa13fa94454c74a0b5dc7f453fb261fdad89c1bda449853eafb73f1cd",
+              "sheet": "1d4005089507db320ac2be9adb226685a6b91968dafa66e7a49887377f636313",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 251,
+              "flips": 1427
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/repair-stand.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "id": "repair-stand",
+          "level": 0,
+          "field": "draws",
+          "actual": 34,
+          "limit": 8
+        }
+      ],
+      "hulls": 34,
+      "records": [
+        {
+          "id": "repair-stand",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "d03eba4318a146198e5e5a20af4245490ab531b98bf949bf951287ef3d159d60",
+              "sheet": "6720d263f991ffb7fd35ab72e9c3ed95c4f7336d6230a2ea7d892071838e212a",
+              "draws": 34,
+              "triangles": 3672
+            },
+            {
+              "candidate": 1,
+              "source": "57926a3a617f2f153e72582ee4f56bd1633514e5cb76c6ffb8ba535c65794284",
+              "sheet": "ab36facec6d0d885701e91b7dc12ad9b8b06f9cc43920423bba6aa5c54097ef1",
+              "draws": 34,
+              "triangles": 1972,
+              "maximum": 255,
+              "flips": 75
+            },
+            {
+              "candidate": 2,
+              "source": "f73ff3e8c43660e0e98e7749c55cda60654796dbef418f3b97a412959336d78a",
+              "sheet": "7b7184c5e2c4c1bcb27e4b150e477463c8793529b3ad3fbe3e6bf6a2b2af7532",
+              "draws": 34,
+              "triangles": 476,
+              "maximum": 255,
+              "flips": 3850
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/runner.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "runner",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "5517fbeea1a6a6df51a80e540ef206b81f68282429a095de3fb045455bf8e6c3",
+              "sheet": "952034ca3bc7b27f668b930465d850d5601d37e8e3fc6967c8f665f22c958fc3",
+              "draws": 1,
+              "triangles": 6992
+            },
+            {
+              "candidate": 1,
+              "source": "efbe030bfc785abc4e2270a39ce74a4e2488be36bce51af7faef4403a2e143c5",
+              "sheet": "2236b93215418a0687b15b16f803a067e4a211d515dbf886f43963297ffdedf3",
+              "draws": 1,
+              "triangles": 6992,
+              "maximum": 132,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "07456fdd0dfb696bb11738c52a2843422f6480e27ceabab65f6dd8f1b08aade3",
+              "sheet": "9c63179d204ed3d0000b5566ca22d24afd780abd1df0bf5d949fb33a41c89e39",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 239,
+              "flips": 962
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/satchel.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "area observed 7776 expected \"positive\""
+        },
+        {
+          "id": "satchel",
+          "level": 0,
+          "field": "triangles",
+          "actual": 5400,
+          "limit": 2000
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "satchel",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "543a6909f966d1781732a53afe38b7fb44f0275718a0bcad5d38b88b9f92f33f",
+              "sheet": "6c281cb291c644c98665b61495292277e5c8d31c6e3fa2b2a2435fff030a3d93",
+              "draws": 1,
+              "triangles": 5400
+            },
+            {
+              "candidate": 1,
+              "source": "02b075a8aafc61632e89b150b9402d88f2022c67bce66b8163d52738f0cdd579",
+              "sheet": "50c72ee556627c334abd681c8c5b5df58d4e40d7d6f1dfa6c63ae9abb5eb33b4",
+              "draws": 1,
+              "triangles": 499,
+              "maximum": 255,
+              "flips": 18056
+            },
+            {
+              "candidate": 2,
+              "source": "239c3e3de111e4a47a2b8c91061a6a1bee490fe66c9acb0989e40ad5c2b14fda",
+              "sheet": "c907581324ceb49ab43852edc123457c9b12df2da03da8dd792a0ce81108a179",
+              "draws": 1,
+              "triangles": 100,
+              "maximum": 255,
+              "flips": 46786
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/scholar.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "scholar",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "55a07b214e4a11be8bb282919a58aca015949f9a94ad6f95cd24d0502170d4c6",
+              "sheet": "82b39423a2d60de29ea2f4e8c26a52bc93ea8799c559a671dd0429acc7de0369",
+              "draws": 1,
+              "triangles": 9520
+            },
+            {
+              "candidate": 1,
+              "source": "7554b99d185f9d853cc34c49420702f50127ba1106232a64d18784cb9c8f9ac0",
+              "sheet": "d0f1254686261d2b584775e6aa535efa9c932a36bb07d0f38449bb020f7563f7",
+              "draws": 1,
+              "triangles": 9520,
+              "maximum": 159,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "e5db25458c4b84b585051c21844bc9b9a0d6e5b0ee27106821df3f77c6ae144c",
+              "sheet": "c65cc5752fabae01107e3e8ad0716afeeaedf02043fa2fe183cdce23b4dd661f",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 247,
+              "flips": 1862
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/sedan.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"-0.906000018119812,0.3370000123977661,-1.7450000047683716|-0.906000018119812,0.41764938831329346,-1.735207438468933\" expected \"opposite pair\""
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "sedan",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "24dfaf9ea2e94dea3297c307a25f243ffefda7d1a919658d7388d84b9a188224",
+              "sheet": "46efab7cc3162f8f1696d598a0eb853e9f47886dc79608138f625f41cd419f26",
+              "draws": 1,
+              "triangles": 14332
+            },
+            {
+              "candidate": 1,
+              "source": "5bcf79aadc7e69d14394dfdb14c4b2c6d467c2317931bbccb43c7050023effa7",
+              "sheet": "7d115d50450ae0d91730693bd338aca73788dfc00533a82ff92c6cfdabc7246e",
+              "draws": 1,
+              "triangles": 14332,
+              "maximum": 137,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "013217887901c53a20dbd892ee8d541915cb5cfb212928e404ff01084a2ec349",
+              "sheet": "581b6bd19d83cd66841082226bf6a678ad58a28cd6dec535d8670fd9b8b06972",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 255,
+              "flips": 1299
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/self-check.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 1,
+          "reason": "open boundary observed 263 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 0,
+          "reason": "open boundary observed 455 expected 0"
+        },
+        {
+          "mesh": 3,
+          "primitive": 2,
+          "reason": "winding observed \"-0.17100000381469727,0.3723222315311432,0.09970180690288544|-0.17100000381469727,0.372583270072937,0.10168469697237015\" expected \"opposite pair\""
+        },
+        {
+          "mesh": 5,
+          "primitive": 0,
+          "reason": "winding observed \"-0.1550000011920929,0,0.24699999392032623|-0.1550000011920929,0.0007999999797903001,0.24699999392032623\" expected \"opposite pair\""
+        },
+        {
+          "mesh": 8,
+          "primitive": 0,
+          "reason": "open boundary observed 514 expected 0"
+        },
+        {
+          "mesh": 8,
+          "primitive": 1,
+          "reason": "open boundary observed 107 expected 0"
+        },
+        {
+          "mesh": 9,
+          "primitive": 0,
+          "reason": "open boundary observed 348 expected 0"
+        },
+        {
+          "mesh": 9,
+          "primitive": 1,
+          "reason": "open boundary observed 66 expected 0"
+        },
+        {
+          "mesh": 10,
+          "primitive": 0,
+          "reason": "open boundary observed 261 expected 0"
+        },
+        {
+          "mesh": 10,
+          "primitive": 1,
+          "reason": "open boundary observed 92 expected 0"
+        },
+        {
+          "id": "self-check",
+          "level": 0,
+          "field": "draws",
+          "actual": 23,
+          "limit": 8
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "self-check",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "04a8269eff90f7ae1f82b0d9a6cf50133f7462a36ad3c2abcdd561ec0302704d",
+              "sheet": "9ed5f87118a445b039d6b996bc951b847dda556a8f43589c4f0a0cec7b741f7f",
+              "draws": 23,
+              "triangles": 5842
+            },
+            {
+              "candidate": 1,
+              "source": "372f33f7acc76592ebd8b471c2321b8857e9a46e16cece0eef6c2fead3d74011",
+              "sheet": "9c88ccae9e0a23a220f13930a34de2b0397acbc68a07c8c9245076f4d64fb780",
+              "draws": 23,
+              "triangles": 1996,
+              "maximum": 225,
+              "flips": 1445
+            },
+            {
+              "candidate": 2,
+              "source": "447c16ce03a6086703a681a13b58b3c5ddd9c84f52241f4e70d062c47dd8118a",
+              "sheet": "fe436bc2d8a9177955ffc7de992d02a3d9cf3c2d3b48d7289a8cbc2383267767",
+              "draws": 23,
+              "triangles": 503,
+              "maximum": 255,
+              "flips": 4958
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/server.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "server",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "5949c2f6a793aa87720b85d18194b16ac2d9926880774ba3bd6cd641ace15645",
+              "sheet": "a53adf254867df757ca27c5895b831fd913ebf09ddf64028d8501d98eb2dfc6e",
+              "draws": 1,
+              "triangles": 7236
+            },
+            {
+              "candidate": 1,
+              "source": "e2bc596cb09d8bebadbaa3c721e7268870ed703fc874cbb2ea428eb8ced1390e",
+              "sheet": "846bb191d9287732a892b4807056d0180d68a4480a985053acc30ef8a0bff58c",
+              "draws": 1,
+              "triangles": 7236,
+              "maximum": 132,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "fd7bc8578fa4096ef051b51606301e44ad528d65518e4cd02d27a963ae11b09b",
+              "sheet": "c32c484587e0f9ed698050764c8fc53d9b4d9c008063841b354e0a116c868766",
+              "draws": 1,
+              "triangles": 3999,
+              "maximum": 239,
+              "flips": 1069
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/shirt.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 4,
+          "primitive": 0,
+          "reason": "area observed 156 expected \"positive\""
+        },
+        {
+          "mesh": 5,
+          "primitive": 0,
+          "reason": "area observed 156 expected \"positive\""
+        },
+        {
+          "mesh": 6,
+          "primitive": 0,
+          "reason": "area observed 156 expected \"positive\""
+        },
+        {
+          "id": "shirt",
+          "level": 0,
+          "field": "draws",
+          "actual": 10,
+          "limit": 4
+        }
+      ],
+      "hulls": 4,
+      "records": [
+        {
+          "id": "shirt",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "a26ce4b2b78c1b345b4106e1ad7851314d43aaf574999696a05178826967baa5",
+              "sheet": "96b1137eb6d60855d8e458bb2d8ce06946553fb400d9a6d55873a9d6fb4ead34",
+              "draws": 10,
+              "triangles": 1404
+            },
+            {
+              "candidate": 1,
+              "source": "7ae5da5b1c058f11170654ed53756bbcd182028db19cce64e1121c5caac141e9",
+              "sheet": "4061f6587784d4bf4203d55dcab52693987f6992f6c0365b345734c2d01ae2b9",
+              "draws": 10,
+              "triangles": 497,
+              "maximum": 255,
+              "flips": 393
+            },
+            {
+              "candidate": 2,
+              "source": "59cd0cb70fcf7f9b8922dbe354f5d542f61d2d449feeac539279200d09bc9d51",
+              "sheet": "6212f41a76639270db3863b322157b68da4ca43e77d9607221f8d0a2eb141305",
+              "draws": 7,
+              "triangles": 104,
+              "maximum": 255,
+              "flips": 88962
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/sink.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "id": "sink",
+          "level": 0,
+          "field": "triangles",
+          "actual": 11704,
+          "limit": 8000
+        },
+        {
+          "id": "sink",
+          "level": 0,
+          "field": "draws",
+          "actual": 28,
+          "limit": 8
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "sink",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "7e4644583db202fddbb7bc253cc3247b94acb51dd21cb21a0dac68a6ec8d650d",
+              "sheet": "adf58a779b024193ae156e65b4927511ed4d9e4e126b2236070411862356dce1",
+              "draws": 28,
+              "triangles": 11704
+            },
+            {
+              "candidate": 1,
+              "source": "732d810a9b36695663eda9957aab5bcdff3adf46c21e071ad18b943d3c9ded04",
+              "sheet": "714d72785890d467d075e64023adc18352a366f7e6db6ecbc70dac7f9b7e4116",
+              "draws": 28,
+              "triangles": 1972,
+              "maximum": 255,
+              "flips": 1458
+            },
+            {
+              "candidate": 2,
+              "source": "5055cc5d565a43e807ff05326a5d96aa433c13ffb94668e8f72438ccf7590c43",
+              "sheet": "7cbf8ffa5661729d4b5bb27258b78e3e9bd98cdeeca5dbbcbbc8efc4e7f3bc04",
+              "draws": 28,
+              "triangles": 554,
+              "maximum": 255,
+              "flips": 5163
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/sport.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"-0.9190000295639038,0.3490000069141388,-1.753000020980835|-0.9190000295639038,0.43252116441726685,-1.7428587675094604\" expected \"opposite pair\""
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "sport",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "a1f844bab2235c4808d8d991846372a961842b93453caf531f184fb378f7b8d3",
+              "sheet": "df8588ed329615474df129837f12617c8f0a27cc9647d41037a80259a5a1a10d",
+              "draws": 1,
+              "triangles": 14080
+            },
+            {
+              "candidate": 1,
+              "source": "f6e83d912c242cea67e1f814f519c201857169f504b3c55587fe27a0e600d5a4",
+              "sheet": "82eab9fd460b7190a1921291136a26c5160f63e810b820afcdd9b7bb4eaab824",
+              "draws": 1,
+              "triangles": 14080,
+              "maximum": 137,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "6c0be5684c0a17e814b5eab04c5cbeb0fb3301cd52c64ad629e08e344ffff395",
+              "sheet": "0e5ffb692cc47419223707475a81fde7d518920dc472106118bfe43de71237e1",
+              "draws": 1,
+              "triangles": 3999,
+              "maximum": 255,
+              "flips": 1457
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/stop.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 258 expected 0"
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "stop",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "595d601dafd1d14abdcc1d5231bfbea821f1b454f62bf51e4f1c5e59354b02c9",
+              "sheet": "548b65b8fd73ad57e59c40a38154315d01f42c196e7cd65224c337486634229b",
+              "draws": 1,
+              "triangles": 296
+            },
+            {
+              "candidate": 1,
+              "source": "3f2beb80d8d8cc3efa71a9f8e8220431822d493455a510b482af7c5a321f9467",
+              "sheet": "f3841e5d7ee5204921cb5e462d793a89c87ecf53b188f724708b76eacbd804c6",
+              "draws": 1,
+              "triangles": 296,
+              "maximum": 143,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "e3f5f24c3e29d24262617d6b219858aa4554ad2355080c2e55b2017690ba0cdf",
+              "sheet": "f3841e5d7ee5204921cb5e462d793a89c87ecf53b188f724708b76eacbd804c6",
+              "draws": 1,
+              "triangles": 296,
+              "maximum": 143,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/student.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "student",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "c48bded8f8eccb1c09f199b13e7fd99740ca925392b7dfcd6cd465d1344f30ea",
+              "sheet": "39f14405f2b431c7a562024ee9308c1f3ceaad4000bca07045e8d3ce1b3a51c1",
+              "draws": 1,
+              "triangles": 22856
+            },
+            {
+              "candidate": 1,
+              "source": "759a81920697a166724cd36545569b2c5e8570490e1a0150825a279b6aedf017",
+              "sheet": "25f98741ce388c0c96f96c282002274c1a78ec3cd7607840f68c02ab0bf81ea9",
+              "draws": 1,
+              "triangles": 15998,
+              "maximum": 231,
+              "flips": 252
+            },
+            {
+              "candidate": 2,
+              "source": "61f3af7ba6b6c23eaf5a5f1baccea7ec35d5e5355b98e5ba29e0d5767ec552f7",
+              "sheet": "5f7b76434b36ba9ae2a59f169ea171ec2e4cd0c1efebeaa1c0bc3e335326c5aa",
+              "draws": 1,
+              "triangles": 3999,
+              "maximum": 255,
+              "flips": 2802
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/study-props.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 133,
+      "records": [
+        {
+          "id": "Reading",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "2ece399a0c221da64c0421d6f1767f74d9cbef7c7a4436e0cd62e14c32474397",
+              "sheet": "bc8b95df0bc5ba1b18fdf4edc150d36529fa8fb1199dfc8d8475160868a0e64c",
+              "draws": 1,
+              "triangles": 996
+            },
+            {
+              "candidate": 1,
+              "source": "f3461b8a438686950ea5853282fdd34ecfb88921150c4a8a002f0b644654dfb6",
+              "sheet": "29416fcece4c67ee797cfbba849eca9d085640f2352af64f73a783d73a8b3ec5",
+              "draws": 1,
+              "triangles": 500,
+              "maximum": 255,
+              "flips": 22
+            },
+            {
+              "candidate": 2,
+              "source": "be8ca7f23fb967f52c3f8e1545be3317ccb3251a586d13098aba4165309df789",
+              "sheet": "99214119bd5c65f1c11f222c3f544e27189a6d71149d968c4ea18d15e4b6644f",
+              "draws": 1,
+              "triangles": 100,
+              "maximum": 255,
+              "flips": 1232
+            }
+          ]
+        },
+        {
+          "id": "Typing",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "2ece399a0c221da64c0421d6f1767f74d9cbef7c7a4436e0cd62e14c32474397",
+              "sheet": "91dfa193bcb69f6f796a45daff35858cdad7a0fbcc0621de4cdba3e3817fc4dd",
+              "draws": 1,
+              "triangles": 1176
+            },
+            {
+              "candidate": 1,
+              "source": "f3461b8a438686950ea5853282fdd34ecfb88921150c4a8a002f0b644654dfb6",
+              "sheet": "3b17caa03e03fa3145e8a8cb3f895fdf8274047df263f147f80d7e7cac901fb2",
+              "draws": 1,
+              "triangles": 500,
+              "maximum": 195,
+              "flips": 70
+            },
+            {
+              "candidate": 2,
+              "source": "be8ca7f23fb967f52c3f8e1545be3317ccb3251a586d13098aba4165309df789",
+              "sheet": "3399f513a377676d4713ab29d1a0a79faee9031140268b896cdfc40778291930",
+              "draws": 1,
+              "triangles": 100,
+              "maximum": 255,
+              "flips": 6814
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/things/asset-pipeline/court-bench-light/yellow-l0.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "yellow-l0",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "4fef3b1e350b27a6acaed8c5c393ad44bcab6f3acc25f6d907148657082a9a88",
+              "sheet": "6bf08214dae0a0a05c29d470f1c5edb4cc37feb381b33ab1dc606cfc492a2bc4",
+              "draws": 3,
+              "triangles": 2558
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/things/asset-pipeline/court-bench-light/yellow-l1.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "yellow-l1",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "e88c6e2c33c1cc341ad30fd9796319bcadbe76eda53d40bdf6f3379228b107e3",
+              "sheet": "4a02a59dbde11e38211fd4f0c2748ce1060f568cb466d5214eb937c0565769b4",
+              "draws": 2,
+              "triangles": 1876
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/things/asset-pipeline/court-bench-light/yellow-l2.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "yellow-l2",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "acd18df94dd52c3d17f329fd872a1dd02d9eaedd16129cd9129f605a1aa8d5fa",
+              "sheet": "ecdc5137153349ed69f4a9ab6e908046560bd1f56df8e2382df71527ef1a7002",
+              "draws": 2,
+              "triangles": 148
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/things/asset-pipeline/court-bench/yellow-l0.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "yellow-l0",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "4fef3b1e350b27a6acaed8c5c393ad44bcab6f3acc25f6d907148657082a9a88",
+              "sheet": "6bf08214dae0a0a05c29d470f1c5edb4cc37feb381b33ab1dc606cfc492a2bc4",
+              "draws": 3,
+              "triangles": 2558
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/things/asset-pipeline/court-bench/yellow-l1.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "yellow-l1",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "258416766c498fef9c325df2ba06f135499755fa0565d76903fac36d02f5cc2e",
+              "sheet": "ecdc5137153349ed69f4a9ab6e908046560bd1f56df8e2382df71527ef1a7002",
+              "draws": 2,
+              "triangles": 148
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/things/asset-pipeline/court-bench/yellow-l2.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "yellow-l2",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "acd18df94dd52c3d17f329fd872a1dd02d9eaedd16129cd9129f605a1aa8d5fa",
+              "sheet": "ecdc5137153349ed69f4a9ab6e908046560bd1f56df8e2382df71527ef1a7002",
+              "draws": 2,
+              "triangles": 148
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/trail.glb",
+      "rebuild": "missing-source",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "trail",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "a00170006e7860e02c0e746b5c25bbb980f9735d32ee91bf417e5c1b21097c4b",
+              "sheet": "acc45a52f51335ab3f088a7796f64607f783bb8b1703268700e3681608e0e4d2",
+              "draws": 6,
+              "triangles": 3488
+            },
+            {
+              "candidate": 1,
+              "source": "e46afbdaf4996527644829e77053113dae357e4b81604fa1e589979ef60d1af7",
+              "sheet": "55d27d7de05e8ee421214da4cf47ed9f9c7ec367d0af5d0ae68a67886db321f9",
+              "draws": 6,
+              "triangles": 1997,
+              "maximum": 255,
+              "flips": 19221
+            },
+            {
+              "candidate": 2,
+              "source": "eafbbd6a5a7a69083e9b106e0fd9e2ec821acf5392b4b8858e08e3f094fb6bd9",
+              "sheet": "a050449c7930896de9ffa068c69c3b38054101feece81591362e4c08ad61f89f",
+              "draws": 6,
+              "triangles": 498,
+              "maximum": 255,
+              "flips": 61419
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/utility.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"-0.9639999866485596,0.375,-1.8220000267028809|-0.9639999866485596,0.46474337577819824,-1.8111032247543335\" expected \"opposite pair\""
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "utility",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "5684aac37a35ea48251c8652d96e0c85e242f8e1e8bbb98da49db4b07f15e26d",
+              "sheet": "bea75b228e284acf092b64a5b30461e7a441e71e50cfe624a984e92c7cdf6a51",
+              "draws": 1,
+              "triangles": 14244
+            },
+            {
+              "candidate": 1,
+              "source": "c6b96e580a032bb86c236b5dbfcebfc6739ac3195bc36b163f8db24cd7a2149c",
+              "sheet": "9821492949749d694a1ffc2993a538cbc189925891a60acf4993af150946b95b",
+              "draws": 1,
+              "triangles": 14244,
+              "maximum": 151,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "aae9d4ad4506a536decc488bd267425e66e1063806a996fd434383cf3831af83",
+              "sheet": "68ed54bd704c5c4d553025308e7d89996721f48c404c06864e2440aa2bd64162",
+              "draws": 1,
+              "triangles": 3999,
+              "maximum": 255,
+              "flips": 1586
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/varsity.glb",
+      "rebuild": "reproduced",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "varsity",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "3a936062c5ec211a6474a675a71dcfbf1bbe1a958d7f12670a095410d3026900",
+              "sheet": "4ba50294ce469f9e9f837600af21515abd735783aff4e620556867874941d87f",
+              "draws": 1,
+              "triangles": 7152
+            },
+            {
+              "candidate": 1,
+              "source": "0b48ac876621567756738af76de33f7906b560e1f1356caa8cfd46442f887f24",
+              "sheet": "4eda9513171429a4d04d1156c2380762074e0ef79d8ad83c06eb780692408409",
+              "draws": 1,
+              "triangles": 7152,
+              "maximum": 139,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "77a5fe08dd2cbb323fe8743c145dc56630cab3ae8ff831c0c62de8f002a4d751",
+              "sheet": "28b6ecfe3661ca4f41479de2f4c7ff4ccde3919265d87c6a6133289f8b25a946",
+              "draws": 1,
+              "triangles": 3998,
+              "maximum": 243,
+              "flips": 1034
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/visitor-hatch.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"-0.8790000081062317,0.3230000138282776,-1.6070001125335693|-0.8790000081062317,0.40029898285865784,-1.5976142883300781\" expected \"opposite pair\""
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "visitor-hatch",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "74ccce0d9afd72ff068679f658cc62b2bbbd61c570fdfd5bf2907f1990b6f9fa",
+              "sheet": "968aae1bffd2136d833cc1dd906a4a5e4a42e853fade9f518f75f32c1acf9f6f",
+              "draws": 1,
+              "triangles": 14054
+            },
+            {
+              "candidate": 1,
+              "source": "f56da0aa9c00e15cdfcb78a2e360ddd2b9ed181434eb6186f7faafc796de5474",
+              "sheet": "b1642a72da235d9809c614ccedb49a5289ed3c2f9c5553c76ce07d6254047f01",
+              "draws": 1,
+              "triangles": 14054,
+              "maximum": 255,
+              "flips": 57
+            },
+            {
+              "candidate": 2,
+              "source": "f631ec1dd5124cfa46057f121f9381f6e64422cd0426026faa122aa5b37e043d",
+              "sheet": "1ed1ebe943e585c6abe9f23a121b3c2dbf03e170594775341451b402f0de90e1",
+              "draws": 1,
+              "triangles": 3999,
+              "maximum": 255,
+              "flips": 1324
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/visitor-sedan.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"-0.906000018119812,0.3370000123977661,-1.7450000047683716|-0.906000018119812,0.41764938831329346,-1.735207438468933\" expected \"opposite pair\""
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "visitor-sedan",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "f52d3e40c2c51ed2e79a8d69ae7f3e6526a3642ba7485575cd7cec499f098647",
+              "sheet": "bb2eb80ee3c5e93bb752f587220c6624a72fc8ef2ffac9aa40d9918e99da195d",
+              "draws": 1,
+              "triangles": 13810
+            },
+            {
+              "candidate": 1,
+              "source": "752ee8f062bc957eddc28e1d223fc389ed60e77875c236076b024a6fde4b5e65",
+              "sheet": "5e9abbc5cdc662ed83539ebd72f24c91b3fe89aad075431aeb7b5a76f5589708",
+              "draws": 1,
+              "triangles": 13810,
+              "maximum": 255,
+              "flips": 154
+            },
+            {
+              "candidate": 2,
+              "source": "d5b76242a950b2c00ba730ff4c50abec81e3e9e9a2faa50a4325c36f5f6c9835",
+              "sheet": "62bf3b38bfe31bfc8490284c02b902e7a870c861a5679cf1ca0156aad5bebac8",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 255,
+              "flips": 1562
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/visitor-utility.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "winding observed \"-0.9639999866485596,0.375,-1.8220000267028809|-0.9639999866485596,0.46474337577819824,-1.8111032247543335\" expected \"opposite pair\""
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "visitor-utility",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "7368cfaa5a6f68223cef5a0c2fd766244da234eafca36d71e274e422c076cd63",
+              "sheet": "f3710cd7b73d6367d8b90f05a17b8282609ad3dfccabc21749b5648e0241305e",
+              "draws": 1,
+              "triangles": 13746
+            },
+            {
+              "candidate": 1,
+              "source": "20794461a19255e3d3e42f936fab73c59447c8595b0e5afb354b4157409a25e2",
+              "sheet": "84d49ce45eb0dd54460f6041d4da978164e423656a9d9b6519d88c3925a443a7",
+              "draws": 1,
+              "triangles": 13746,
+              "maximum": 175,
+              "flips": 5
+            },
+            {
+              "candidate": 2,
+              "source": "c4782f38a15000f73685fbf7ad866a274a66bcb93ed112ac6ce16c1b42ab453c",
+              "sheet": "80a18ff76d821781ecc86f31a72bdf5160e2b05bfaba9e8ac4ee4e50a0cc63b2",
+              "draws": 1,
+              "triangles": 4000,
+              "maximum": 255,
+              "flips": 1416
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/waste-station.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "image": 0,
+          "reason": "Expected embedded PNG",
+          "actual": "image/jpeg"
+        },
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "open boundary observed 8 expected 0"
+        },
+        {
+          "mesh": 2,
+          "primitive": 0,
+          "reason": "open boundary observed 8 expected 0"
+        },
+        {
+          "mesh": 4,
+          "primitive": 0,
+          "reason": "open boundary observed 8 expected 0"
+        },
+        {
+          "mesh": 7,
+          "primitive": 0,
+          "reason": "winding observed \"0.18128538131713867,0.7400000095367432,0.07922513782978058|0.18353427946567535,0.7400000095367432,-0.012000000104308128\" expected \"opposite pair\""
+        },
+        {
+          "mesh": 8,
+          "primitive": 2,
+          "reason": "winding observed \"-0.7828999757766724,0,0.19179999828338623|-0.7828999757766724,0,0.2298000007867813\" expected \"opposite pair\""
+        },
+        {
+          "mesh": 9,
+          "primitive": 1,
+          "reason": "open boundary observed 12 expected 0"
+        },
+        {
+          "mesh": 9,
+          "primitive": 2,
+          "reason": "open boundary observed 8 expected 0"
+        },
+        {
+          "mesh": 9,
+          "primitive": 3,
+          "reason": "open boundary observed 8 expected 0"
+        },
+        {
+          "mesh": 9,
+          "primitive": 4,
+          "reason": "open boundary observed 8 expected 0"
+        },
+        {
+          "id": "waste-station",
+          "level": 0,
+          "field": "draws",
+          "actual": 15,
+          "limit": 8
+        },
+        {
+          "id": "waste-station",
+          "level": 1,
+          "field": "draws",
+          "actual": 5,
+          "limit": 4
+        }
+      ],
+      "hulls": 1,
+      "records": [
+        {
+          "id": "waste-station",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "b743e5f2c2a49d844ee5e39aaa1ccb88e590d05c410d941ccfc6da1a273b8f19",
+              "sheet": "1c18d8e7f817bcaccb62c9df768cd42ec8e57d6e9ab84b73f579c57c0b2389f7",
+              "draws": 15,
+              "triangles": 3708
+            },
+            {
+              "candidate": 1,
+              "source": "80069cb072d0f0a15296f848690baefecf1259507994d43cf1ff4cfa929a5572",
+              "sheet": "c4436a5509de6fcfdf9fb1352c0f3417ccf1126b48e0955df2b813db7fe50b38",
+              "draws": 15,
+              "triangles": 2002,
+              "maximum": 229,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "c31853d713d40b4a4351577c3324cb8f098d9dc657cf905c546404d0793e5831",
+              "sheet": "44520341eea75bc9f17d543b9985d9476678b17500f280be800c4bfaabcbdab3",
+              "draws": 12,
+              "triangles": 522,
+              "maximum": 255,
+              "flips": 1532
+            }
+          ]
+        },
+        {
+          "id": "waste-station",
+          "level": "far",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "b743e5f2c2a49d844ee5e39aaa1ccb88e590d05c410d941ccfc6da1a273b8f19",
+              "sheet": "61315f6fcb97f01bea8093e112a74ce8dc9f42e92e68dc7af45adaed56a910c5",
+              "draws": 5,
+              "triangles": 222
+            },
+            {
+              "candidate": 1,
+              "source": "80069cb072d0f0a15296f848690baefecf1259507994d43cf1ff4cfa929a5572",
+              "sheet": "61315f6fcb97f01bea8093e112a74ce8dc9f42e92e68dc7af45adaed56a910c5",
+              "draws": 5,
+              "triangles": 222,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "c31853d713d40b4a4351577c3324cb8f098d9dc657cf905c546404d0793e5831",
+              "sheet": "61315f6fcb97f01bea8093e112a74ce8dc9f42e92e68dc7af45adaed56a910c5",
+              "draws": 5,
+              "triangles": 222,
+              "maximum": 0,
+              "flips": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/watcard.glb",
+      "rebuild": "missing-source",
+      "issues": [],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "watcard",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "8d0c2999e82bdc7f5ef18cd76720e275e2f52de542b0c523a2d3f2095e04d430",
+              "sheet": "eb6429bf4fc7870989d3f3329a0a7d62dffc9b3b52d33462b8a231ca3556de53",
+              "draws": 1,
+              "triangles": 380
+            },
+            {
+              "candidate": 1,
+              "source": "3952786e44f5ce4e083b49a5edc9b0d4bcb9d87ba9875aebca5deab3e95fdab6",
+              "sheet": "c56a218efddb0e729eebe0b9b04ac762e02c378272c20598b53a4ff841956e9d",
+              "draws": 1,
+              "triangles": 380,
+              "maximum": 4,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "3375f321405ef093a79a0bfa82f4f0bcaf89f106da0b6fc63fae9ecbabdc4516",
+              "sheet": "200b688c037bdb1a3f648279578397f84dd008e5bb3fcc6cbc6482d4bff883b4",
+              "draws": 1,
+              "triangles": 100,
+              "maximum": 187,
+              "flips": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "assets/wordmark.glb",
+      "rebuild": "reproduced",
+      "issues": [
+        {
+          "mesh": 0,
+          "primitive": 0,
+          "reason": "area observed 564 expected \"positive\""
+        },
+        {
+          "mesh": 1,
+          "primitive": 0,
+          "reason": "area observed 36 expected \"positive\""
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "wordmark",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "df2a35fb70461fa1dfca324e8103ce674ed50965bf77913ddb75a6807937b17b",
+              "sheet": "32beaeb3cb5dd59df01f2a22177ec4421c615c785506a8d8ddc399e61c5a6eca",
+              "draws": 2,
+              "triangles": 7708
+            },
+            {
+              "candidate": 1,
+              "source": "80b5ad6448f58ad6718eaf2f83b033cb4d27bf706f63df6064be8c16652afb7d",
+              "sheet": "132901463374d70393ba8598c2fad1e60df4e04fd194e5572d6f4c85d763f45b",
+              "draws": 2,
+              "triangles": 1998,
+              "maximum": 219,
+              "flips": 491
+            },
+            {
+              "candidate": 2,
+              "source": "bee99c8c6681c0460609d207fcd8fa8b94889fa075977482b81a4e03220a9efc",
+              "sheet": "7054a793bc8026b728123b33692f21648c626c8e9722d7b4e2bc1eebff0d3cce",
+              "draws": 2,
+              "triangles": 498,
+              "maximum": 255,
+              "flips": 14424
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "path": "cycles.glb",
+      "rebuild": "mismatch",
+      "issues": [
+        {
+          "id": "bike",
+          "level": 0,
+          "field": "triangles",
+          "actual": 16156,
+          "limit": 8000
+        },
+        {
+          "id": "bike",
+          "level": 0,
+          "field": "draws",
+          "actual": 100,
+          "limit": 8
+        },
+        {
+          "id": "moto",
+          "level": 0,
+          "field": "draws",
+          "actual": 127,
+          "limit": 24
+        },
+        {
+          "id": "PlayerHelmet",
+          "level": 0,
+          "field": "draws",
+          "actual": 8,
+          "limit": 4
+        },
+        {
+          "id": "Waiting",
+          "level": 0,
+          "field": "draws",
+          "actual": 17,
+          "limit": 8
+        }
+      ],
+      "hulls": 0,
+      "records": [
+        {
+          "id": "bike",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "0a5ef7ef431c2eb97c83d952aea2a3a8c7ab151e103b7c6ad2b17c6a2ea70896",
+              "sheet": "8801f6a0c450aeac93c7a7ba9f268a59a7c85e4185466450f179012ba352e39c",
+              "draws": 100,
+              "triangles": 16156
+            },
+            {
+              "candidate": 1,
+              "source": "e805b01be8a28c59fd1ba2ebdc7d3fd56ced0bd23f206746c561dd836f9407bf",
+              "sheet": "556523cf56a08ee45d81c27b26499ad601d4f05b958775d347df357c0063c7ca",
+              "draws": 100,
+              "triangles": 2221,
+              "maximum": 255,
+              "flips": 60944
+            },
+            {
+              "candidate": 2,
+              "source": "49dadf1c0384099684097e72a85dd942b7f91a7acb53d77f12b3c3964d9397dc",
+              "sheet": "5a807e2153fcb758ea045905b8a08b228c76ce12cb71a771690166e6115dd5bf",
+              "draws": 100,
+              "triangles": 1084,
+              "maximum": 255,
+              "flips": 78616
+            }
+          ]
+        },
+        {
+          "id": "IgnitionKey",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "0a5ef7ef431c2eb97c83d952aea2a3a8c7ab151e103b7c6ad2b17c6a2ea70896",
+              "sheet": "4d54890a0713fd270266ba286c3963af3338ae31a452a9d68dbd498e23d24e5d",
+              "draws": 3,
+              "triangles": 1484
+            },
+            {
+              "candidate": 1,
+              "source": "e805b01be8a28c59fd1ba2ebdc7d3fd56ced0bd23f206746c561dd836f9407bf",
+              "sheet": "bda50fa0e01756a6db701af758b3129a314e9c5f65b1a8b5301dab61a267532f",
+              "draws": 3,
+              "triangles": 499,
+              "maximum": 255,
+              "flips": 26836
+            },
+            {
+              "candidate": 2,
+              "source": "49dadf1c0384099684097e72a85dd942b7f91a7acb53d77f12b3c3964d9397dc",
+              "sheet": "740ef4dce41730144637f126c14aa12e7b4e173deb3e3e563637387a5f232bf9",
+              "draws": 3,
+              "triangles": 104,
+              "maximum": 255,
+              "flips": 79810
+            }
+          ]
+        },
+        {
+          "id": "moto",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "0a5ef7ef431c2eb97c83d952aea2a3a8c7ab151e103b7c6ad2b17c6a2ea70896",
+              "sheet": "8f7d0843dbc90d58df184d58b79a96bc1f7864a11f2a9dfd8606348de64b0efa",
+              "draws": 127,
+              "triangles": 21476
+            },
+            {
+              "candidate": 1,
+              "source": "e805b01be8a28c59fd1ba2ebdc7d3fd56ced0bd23f206746c561dd836f9407bf",
+              "sheet": "cce423d7841f32b6fb880df71fb0fc7a8d930aaa3bde13dd53cc5f215e460fc8",
+              "draws": 127,
+              "triangles": 15908,
+              "maximum": 255,
+              "flips": 79
+            },
+            {
+              "candidate": 2,
+              "source": "49dadf1c0384099684097e72a85dd942b7f91a7acb53d77f12b3c3964d9397dc",
+              "sheet": "31a04f06ab2015b61ae658d16b83ed973c838f270275d7e3a9938e297a4048de",
+              "draws": 127,
+              "triangles": 3968,
+              "maximum": 255,
+              "flips": 41225
+            }
+          ]
+        },
+        {
+          "id": "Nozzle",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "0a5ef7ef431c2eb97c83d952aea2a3a8c7ab151e103b7c6ad2b17c6a2ea70896",
+              "sheet": "5c57615db983981bba4f35f7ab8801bbc5346a6fe5defd3b0aa9fc750b7061c7",
+              "draws": 4,
+              "triangles": 176
+            },
+            {
+              "candidate": 1,
+              "source": "e805b01be8a28c59fd1ba2ebdc7d3fd56ced0bd23f206746c561dd836f9407bf",
+              "sheet": "5c57615db983981bba4f35f7ab8801bbc5346a6fe5defd3b0aa9fc750b7061c7",
+              "draws": 4,
+              "triangles": 176,
+              "maximum": 0,
+              "flips": 0
+            },
+            {
+              "candidate": 2,
+              "source": "49dadf1c0384099684097e72a85dd942b7f91a7acb53d77f12b3c3964d9397dc",
+              "sheet": "ad1a0bf2e2d5293472279d299a282663c87128fe44ee64fb6cc3bba40eee34a2",
+              "draws": 4,
+              "triangles": 100,
+              "maximum": 255,
+              "flips": 2351
+            }
+          ]
+        },
+        {
+          "id": "PlayerHelmet",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "0a5ef7ef431c2eb97c83d952aea2a3a8c7ab151e103b7c6ad2b17c6a2ea70896",
+              "sheet": "50880a896b93c07732fe414b94eec1eb111439f2619ec3046202651fd36b6882",
+              "draws": 8,
+              "triangles": 1572
+            },
+            {
+              "candidate": 1,
+              "source": "e805b01be8a28c59fd1ba2ebdc7d3fd56ced0bd23f206746c561dd836f9407bf",
+              "sheet": "4f0f80ea7166ccc66ed9e63a8336df117a72f9b637fbab6dff57001c4ce253c1",
+              "draws": 8,
+              "triangles": 494,
+              "maximum": 255,
+              "flips": 26325
+            },
+            {
+              "candidate": 2,
+              "source": "49dadf1c0384099684097e72a85dd942b7f91a7acb53d77f12b3c3964d9397dc",
+              "sheet": "e2e339f307ec904e21c60d6bb83c8dbe8cc736312bd10a93a0ed6798dfd6a065",
+              "draws": 8,
+              "triangles": 114,
+              "maximum": 255,
+              "flips": 150900
+            }
+          ]
+        },
+        {
+          "id": "Waiting",
+          "level": "near",
+          "checks": [
+            {
+              "candidate": 0,
+              "source": "0a5ef7ef431c2eb97c83d952aea2a3a8c7ab151e103b7c6ad2b17c6a2ea70896",
+              "sheet": "332172aa32bb7c0a5fccd26e0aeef153cae5be8c63ed8c756d6290cbd1799a79",
+              "draws": 17,
+              "triangles": 2944
+            },
+            {
+              "candidate": 1,
+              "source": "e805b01be8a28c59fd1ba2ebdc7d3fd56ced0bd23f206746c561dd836f9407bf",
+              "sheet": "7b84a31f11031471073a2de21d704fc3641ef49f5e1d34bb1d6a38a656311abd",
+              "draws": 17,
+              "triangles": 1987,
+              "maximum": 255,
+              "flips": 135
+            },
+            {
+              "candidate": 2,
+              "source": "49dadf1c0384099684097e72a85dd942b7f91a7acb53d77f12b3c3964d9397dc",
+              "sheet": "0b9be7c09f3eb95dca490c230d771775f6f152b682cdfcd2ad8bc794ac52cab5",
+              "draws": 17,
+              "triangles": 496,
+              "maximum": 255,
+              "flips": 60559
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

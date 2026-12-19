@@ -72,20 +72,7 @@ export function validateRecipe(value:unknown){
     requireField(['rigid','buried','bolted','breakaway','free'].includes(p.anchor)&&Number.isFinite(p.mass)&&
       (['free','breakaway'].includes(p.anchor)?p.mass>0:p.mass===0),'mass or anchor')
     requireField(p.status==='decorative'?!p.shapes.length&&p.reason:['solid','trigger'].includes(p.status)&&p.shapes.length,'collision')
-    ids(p.shapes,'shape')
-    for(const s of p.shapes){
-      pose(s)
-      if(s.type==='box')requireField(vec(s.size,true),'box')
-      else if(s.type==='hull'){
-        requireField(s.vertices.length>=4&&s.vertices.length<=64&&s.vertices.every(v=>vec(v)),'hull vertices')
-        const [first,...rest]=s.vertices.map(v=>new Vector3(...v))
-        const offsets=rest.map(v=>v.sub(first))
-        const axis=offsets.find(v=>v.lengthSq()>0)
-        const normal=axis&&offsets.map(v=>v.clone().cross(axis)).find(v=>v.lengthSq()>0)
-        requireField(normal&&offsets.some(v=>Math.abs(v.dot(normal))>0),'flat hull')
-      }
-      else requireField((s.type==='sphere'||s.type==='capsule'&&vec(s.a)&&vec(s.b)&&s.a.some((x,i)=>x!==s.b[i]))&&Number.isFinite(s.radius)&&s.radius>0,'radius or segment')
-    }
+    validateShapes(p.shapes)
   }
   ids(a.sockets,'socket')
   for(const s of a.sockets){pose(s);requireField(parts.has(s.part)&&vec(s.size,true),'socket binding')}
@@ -200,4 +187,50 @@ export async function loadLevel(a:Manifest,key:string,level:number,signal:AbortS
     requireField(bounds.getSize(new Vector3()).toArray().every((x,i)=>Math.abs(x-a.levels[level].bounds[i])<=.001),'bounds')
     return {scene,animations,parts,release}
   }catch(e){release();throw e}
+}
+
+
+// Legacy parts retain their source glTF node indices and local transforms.
+function validateShapes(shapes:Shape[]){
+  ids(shapes,'shape')
+  for(const s of shapes){
+    pose(s)
+    if(s.type==='box')requireField(vec(s.size,true),'box')
+    else if(s.type==='hull'){
+      requireField(s.vertices.length>=4&&s.vertices.length<=64&&s.vertices.every(v=>vec(v)),'hull vertices')
+      const [first,...rest]=s.vertices.map(v=>new Vector3(...v))
+      const offsets=rest.map(v=>v.sub(first))
+      const axis=offsets.find(v=>v.lengthSq()>0)
+      const normal=axis&&offsets.map(v=>v.clone().cross(axis)).find(v=>v.lengthSq()>0)
+      requireField(normal&&offsets.some(v=>Math.abs(v.dot(normal))>0),'flat hull')
+    }
+    else requireField((s.type==='sphere'||s.type==='capsule'&&vec(s.a)&&vec(s.b)&&s.a.some((x,i)=>x!==s.b[i]))&&Number.isFinite(s.radius)&&s.radius>0,'radius or segment')
+  }
+}
+type LegacyFile={
+  path:string,sha256:string,status:'reproduced'|'mismatch'|'missing-source',
+  records:{id:string,roots:number[],shared:number[],triangles:number,draws:number}[],
+  collision:{index:number,shapes:Shape[]}[]
+}
+export function readCompatibility(value:unknown,path:string,sha256:string){
+  const data=value as {version:number,files:LegacyFile[]}
+  requireField(data?.version===1&&Array.isArray(data.files),'compatibility version')
+  const matches=data.files.filter(f=>f.path===path)
+  requireField(matches.length===1&&digest.test(sha256)&&matches[0].sha256===sha256,'compatibility source')
+  const file=structuredClone(matches[0])
+  requireField(file.status==='reproduced','unverified source')
+  const index=(i:number)=>Number.isSafeInteger(i)&&i>=0
+  const seen=new Set<number>()
+  for(const part of file.collision){
+    requireField(index(part.index)&&!seen.has(part.index)&&part.shapes.length,'collision owner')
+    seen.add(part.index)
+    validateShapes(part.shapes)
+  }
+  const selectors=new Set<string>()
+  for(const r of file.records){
+    requireField(r.id&&!selectors.has(r.id)&&r.roots.length&&r.roots.every(index),'selector')
+    selectors.add(r.id)
+    requireField(r.shared.length&&r.shared.every(i=>i===1||i===2)&&index(r.triangles)&&index(r.draws),'shared level')
+  }
+  return freeze(file)
 }
