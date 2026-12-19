@@ -26,9 +26,6 @@ import {installTerminalModels} from './terminal-models.ts'
 import {YardLife} from './yard-life.ts'
 import {loadFountain,loadLounge} from './fountain-model.ts'
 import {HomeLife} from './home-life.ts'
-import {installNotices} from './campus-notices.ts'
-import {installDoorControl} from './eng-earth-door.ts'
-import {installSelfCheck} from './self-check.ts'
 import {installLamps} from './campus-lamps.ts'
 import {Atmosphere} from './atmosphere.ts'
 import {Waterloo,outlook,waterlooSun} from './weather.ts'
@@ -124,8 +121,6 @@ async function start(){
   const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx)
   phys.shellCast=arch.viewCast.bind(arch)
   const rooms=new Interiors(phys,gfx,mobile)
-  const selfCheck=installSelfCheck(rooms.group,plan.layouts.find(l=>l.b.ref==='LIB')!.b.base+.025)
-  selfCheck.catch(()=>{})
   const mirror=courtMirror(plan,camera,mobile)
   if(mirror)scene.add(mirror)
   const atrium=atriumMirror(plan,camera,mobile,gfx)
@@ -690,7 +685,7 @@ async function start(){
     }
   }
   try{
-    const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),installNotices(scene,rooms.group),installDoorControl(rooms.group),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start(),selfCheck])
+    const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start()])
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
     status.textContent='Opening campus'
     if(!run)response.restore()

@@ -195,3 +195,134 @@ test('settlement order cannot change ticks, saves, suspension or reverse cleanup
   assert.deepEqual(log,['a2','-d','d2','d1','-b','b2','b1','-a','a2','a1','c2','c3','-c','c2','c1'])
   assert.deepEqual(errors,[['c','save'],['a','update'],['c','save']])
 })
+
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import fittings from '../src/things/feature-modules/thing.ts'
+import {installNotices} from '../src/campus-notices.ts'
+import {porterOrigin,porterYaw} from '../src/porter-plan.ts'
+import {unionOrigin,unionGrade,gridAngle} from '../src/union-plan.ts'
+
+function roomsFixture(){
+  const scene=new T.Scene(),group=new T.Group()
+  scene.add(group)
+  const host=createHost([fittings],{...world,scene,rooms:{group},plan:{layouts:[{b:{ref:'LIB',base:6.763}}]}})
+  function add(){
+    const lib=new T.Group(),slc=new T.Group(),eit=new T.Group()
+    lib.position.set(porterOrigin[0],6.788,porterOrigin[1])
+    lib.rotation.y=porterYaw
+    slc.position.set(unionOrigin[0],unionGrade+.025,unionOrigin[1])
+    slc.rotation.y=gridAngle
+    const mount=new T.Group(),face=new T.Group()
+    mount.name='EIT door control'
+    face.name='EIT door control face'
+    mount.add(face)
+    eit.add(mount)
+    group.add(lib,slc,eit)
+    return {lib,slc,eit,read:()=>[lib.children.length,slc.children.length,mount.children.length-1,face.children.length]}
+  }
+  return {scene,group,host,add,listeners:()=>group._listeners?.childadded?.length??0}
+}
+function assetFixture(url,missing){
+  const scene=new T.Group(),geometry=new T.BoxGeometry(),map=new T.Texture(),material=new T.MeshBasicMaterial({map})
+  const disposed=[0,0,0]
+  ;[geometry,material,map].forEach((v,i)=>v.addEventListener('dispose',()=>disposed[i]++))
+  const names=url.includes('notices')?['Notices0','Notices1','Notices2','Notices3']:
+    url.includes('door')?['ControlBase','ControlFace','Station']:['Screen']
+  for(const name of names)if(name!==missing)scene.add(Object.assign(new T.Mesh(geometry,material),{name}))
+  return {scene,disposed}
+}
+
+test('room replacement, interrupted loads and late failures leave the current generation alone',async t=>{
+  const {host,group,add,listeners}=roomsFixture()
+  const held=[],models=[]
+  let hold=true
+  t.mock.method(GLTFLoader.prototype,'loadAsync',url=>{
+    const model=assetFixture(url)
+    if(hold)return new Promise((resolve,reject)=>held.push({resolve:()=>resolve(model),reject,model}))
+    models.push(model)
+    return Promise.resolve(model)
+  })
+  const first=host.start()
+  host.stop()
+  await assert.rejects(first,{name:'AbortError'})
+  hold=false
+  await host.start()
+  const old=add()
+  group.clear()
+  const current=add()
+  await Promise.resolve()
+  assert.deepEqual(old.read(),[0,0,0,0])
+  assert.deepEqual(current.read(),[1,2,2,1])
+  assert.equal(held.length,3)
+  for(const h of held)h.resolve()
+  await new Promise(resolve=>setImmediate(resolve))
+  for(const h of held)assert.deepEqual(h.model.disposed,[1,1,1])
+  assert.deepEqual(current.read(),[1,2,2,1])
+  assert.equal(listeners(),3)
+  for(const model of models)assert.deepEqual(model.disposed,[0,0,0])
+  host.stop();host.stop()
+  for(const model of models)assert.deepEqual(model.disposed,[1,1,1])
+  assert.equal(listeners(),0)
+  assert.deepEqual(current.read(),[0,0,0,0])
+  held.length=0
+  hold=true
+  const next=host.start()
+  host.stop()
+  await assert.rejects(next,{name:'AbortError'})
+  hold=false
+  await host.start()
+  for(const h of held)h.reject(Error('stale'))
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(listeners(),3)
+  assert.deepEqual(current.read(),[1,2,2,1])
+  host.stop()
+  assert.equal(listeners(),0)
+  assert.deepEqual(current.read(),[0,0,0,0])
+})
+
+test('each failed fitting rolls back sibling observers and permits retry on the same parent',async t=>{
+  const {host,add,listeners}=roomsFixture(),rooms=add()
+  const log=t.mock.method(console,'error',()=>{})
+  let fault,missing
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async url=>{
+    if(url.includes(fault)&&!missing)throw Error('unavailable')
+    return assetFixture(url,missing)
+  })
+  for([fault,missing] of [['self-check'],['campus-notices'],['door-control'],['campus-notices','Notices0'],['door-control','ControlFace']]){
+    await assert.rejects(host.start(),missing?/Missing/:/unavailable/)
+    assert.equal(listeners(),0)
+    assert.deepEqual(rooms.read(),[0,0,0,0])
+    fault='none'
+    missing=undefined
+    await host.start()
+    assert.equal(listeners(),3)
+    assert.deepEqual(rooms.read(),[1,2,2,1])
+    host.stop()
+  }
+  assert.equal(log.mock.callCount(),5)
+})
+
+test('scene-only notices release nested observers on reparent and preserve borrowed objects',async t=>{
+  const {scene,group,add}=roomsFixture()
+  const model=assetFixture('notices'),cleanup=[]
+  t.mock.method(GLTFLoader.prototype,'loadAsync',async()=>model)
+  await installNotices(scene,undefined,{signal:new AbortController().signal,onCleanup:fn=>cleanup.push(fn)})
+  const {slc}=add()
+  assert.equal(slc.children.length,2)
+  group.removeFromParent()
+  assert.equal(group._listeners.childadded.length,0)
+  assert.equal(slc.children.length,0)
+  scene.add(group)
+  assert.equal(slc.children.length,2)
+  const other=new T.Group()
+  scene.add(other)
+  other.add(slc)
+  assert.equal(slc.children.length,2)
+  const borrowed=Object.assign(new T.Group(),{name:'SLC notices'})
+  slc.add(borrowed)
+  cleanup[0]()
+  assert.deepEqual(slc.children,[borrowed])
+  assert.equal(other._listeners.childadded.length,0)
+  assert.deepEqual(model.disposed,[1,1,1])
+})

@@ -13,7 +13,14 @@ const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
 process.env.TMPDIR=out
-if(process.argv[2]==='2')await import('./rooms.mjs')
+if(process.argv[2]==='2'){
+  const {checkRooms}=await import('./rooms.mjs')
+  const browser=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
+  try{
+    const files=await bundle(process.cwd(),false,true)
+    await checkRooms(out,run=>visit(browser,process.cwd(),files,null,run))
+  }finally{await browser.close()}
+}
 else{
   assert.equal(process.argv[2],'1')
   execFileSync(process.execPath,['--test','tests/feature-modules.test.mjs'],{stdio:'inherit'})
@@ -51,7 +58,7 @@ function probe(root,id){
 }
 
 // Resolve the real game and temporary modules in the same isolated view bundle.
-async function bundle(root,scale=false){
+async function bundle(root,scale=false,inspectRooms=false){
   const result=await build({absWorkingDir:'/',bundle:true,write:false,outdir:'/view',minify:true,
     format:'esm',target:['es2022','safari16'],entryPoints:scale?undefined:['./src/main.ts'],
     stdin:scale?{contents:`import {createHost} from './src/things/feature-modules/index.ts'
@@ -64,6 +71,11 @@ async function bundle(root,scale=false){
           :fileURLToPath(import.meta.resolve(path))
         return {path:/\/probe-[^/]+\/thing.ts$/.test(file)?join(root,'src/things',basename(dirname(file)),'thing.ts'):file,namespace:'game'}
       })
+      // Failed startup never exposes walk. Retain only the room root in the test bundle.
+      if(inspectRooms)b.onLoad({filter:/\/src\/main\.ts$/,namespace:'game'},({path})=>({
+        contents:fs.readFileSync(path,'utf8').replace('const host=createHost(', 'window.roomRoot=rooms.group;const host=createHost('),
+        loader:'ts'
+      }))
       b.onLoad({filter:/.*/,namespace:'game'},({path})=>({contents:fs.readFileSync(path),loader:extname(path).slice(1)}))
     }}]})
   return Object.fromEntries(result.outputFiles.map(f=>[basename(f.path),f.text]))
@@ -108,6 +120,11 @@ async function visit(browser,root,files,ids,run){
       const font=name.match(/^assets\/(inter|barlow-condensed)-(600|700)\.woff2$/)
       return route.fulfill({path:font?'node_modules/@fontsource/'+font[1]+'/files/'+font[1]+'-latin-'+font[2]+'-normal.woff2':'public/'+name})
     })
+    if(!ids){
+      await run(page,errors)
+      assert.deepEqual(errors,[])
+      return
+    }
     async function arrive(){
       loaded.clear()
       await page.goto('http://127.0.0.1/?qa')

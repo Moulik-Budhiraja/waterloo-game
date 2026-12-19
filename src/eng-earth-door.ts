@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clamp,local,smooth} from './geo.ts'
 import {Batch,GLASS,PLASTER,STEEL} from './mesh.ts'
 import type {Room} from './room.ts'
@@ -8,7 +7,7 @@ import type {Room} from './room.ts'
 // the museum's 2021 tour. Two glazed leaves under a surface operator, with
 // a round control and a red station on the concrete pier beside them.
 // Measurements, estimates and gaps: tools/world/findings/fix-sector-0_-1-model-1.
-export const doorControl='door-control.glb'
+export {doorControl,installDoorControl} from './things/feature-modules/domtar/index.ts'
 export const landing=.744
 export const domtarDoors={x:-20.802,z:59.343,w:1.765,leaf:.86,height:2.08}
 export const pier={x:-21.906,w:.269,back:59.232,front:59.503,top:3.53}
@@ -165,39 +164,4 @@ export function domtarEntry(r:Room){
     const next=inside||dt===0&&open?1:clamp(phase+(open?rate:-1/timing.close)*dt,0,1)
     if(next!==phase){phase=next;pose(phase)}
   })
-}
-
-const fitted=new WeakMap<T.Object3D,Promise<void>>()
-// The room rebuilds whenever its floor is loaded. Hang the shared model on
-// each new mount, and leave its geometry alive when the room is cleared.
-export function installDoorControl(rooms:T.Group){
-  let pending=fitted.get(rooms)
-  if(!pending){
-    pending=install(rooms)
-    fitted.set(rooms,pending)
-    pending.catch(()=>fitted.delete(rooms))
-  }
-  return pending
-}
-async function install(rooms:T.Group){
-  const {scene}=await new GLTFLoader().loadAsync('/assets/'+doorControl)
-  const part=(name:string)=>{
-    const o=scene.getObjectByName(name)
-    if(!o)throw Error('Missing '+name+' in '+doorControl)
-    o.traverse(q=>{if(q instanceof T.Mesh){q.userData.shared=true;q.castShadow=q.receiveShadow=true}})
-    return o
-  }
-  const base=part('ControlBase'),face=part('ControlFace'),station=part('Station')
-  const attach=(room:T.Object3D)=>{
-    const mount=room.getObjectByName('EIT door control')
-    if(!mount||mount.getObjectByName('ControlBase'))return
-    const red=station.clone()
-    red.position.set(.006,.234,0)
-    mount.add(base.clone(),red)
-    mount.getObjectByName('EIT door control face')!.add(face.clone())
-  }
-  rooms.children.forEach(attach)
-  // Three shares one event object between all nested additions, so wait until
-  // the other listeners have read theirs before adding anything here.
-  rooms.addEventListener('childadded',()=>queueMicrotask(()=>rooms.children.forEach(attach)))
 }
