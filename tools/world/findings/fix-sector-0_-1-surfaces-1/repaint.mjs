@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {e3Returns,surfaces} from '../../../surfaces.mjs'
+import {coverMaterial} from '../../../cover.mjs'
 import {bounds,COVER_HALF,COVER_SIDE} from '../../../../src/geo.ts'
 
 const dir='public/assets/',n=1540
@@ -31,28 +32,21 @@ for(const j of [-2,-1]){
   }
   tile.putImageData(img,0,0)
   // The footstep grid, with the same classes as tools/cover.mjs.
-  const classes=data=>{
-    const a=createCanvas(n,n),g=a.getContext('2d'),p=g.createImageData(n,n)
-    p.data.set(data);g.putImageData(p,0,0)
-    const b=createCanvas(512,512).getContext('2d')
-    b.imageSmoothingEnabled=false
-    b.drawImage(a,2,2,1536,1536,0,0,512,512)
-    const q=b.getImageData(0,0,512,512).data
-    return Uint8Array.from({length:512*512},(_,i)=>{
-      const [r,v,c,s]=q.subarray(i*4,i*4+4)
-      return s<185?8:v>202?c>180?r>188?7:6:r>197?7:4:r>208?c>124?2:5:c>204?3:r>49?2:1
-    })
-  }
-  const cover=readFileSync(dir+'cover.bin'),was=classes(stored),is=classes(img.data)
+  const cover=readFileSync(dir+'cover.bin')
   let cells=0
-  for(let i=0;i<is.length;i++)if(was[i]!==is[i]){
-    const k=((i>>9)+(COVER_HALF+z)*2)*COVER_SIDE+COVER_HALF*2+(i&511),s=(k&1)*4
-    cover[k>>1]=cover[k>>1]&~(15<<s)|is[i]<<s;cells++
+  for(let i=0;i<512*512;i++){
+    const x=i&511,y=i>>9
+    const a=((3*y+3)*n+3*x+3)*4
+    if([0,1,2].every(c=>old[a+c]===next[a+c]))continue
+    const material=coverMaterial(...img.data.subarray(a,a+4),x*.5+.25,z+y*.5+.25)
+    const k=(y+(COVER_HALF+z)*2)*COVER_SIDE+COVER_HALF*2+x,s=(k&1)*4
+    if(((cover[k>>1]>>s)&15)===material)continue
+    cover[k>>1]=cover[k>>1]&~(15<<s)|material<<s;cells++
   }
   console.log({moved,differ,cells})
   if(differ)throw Error('Conflicting edits on '+key)
   if(process.argv.includes('--write')){
-    writeFileSync(dir+'land/'+key+'.png',tile.canvas.toBuffer('image/png'))
+    if(!stored.every((v,i)=>img.data[i]===v))writeFileSync(dir+'land/'+key+'.png',tile.canvas.toBuffer('image/png'))
     writeFileSync(dir+'cover.bin',cover)
   }
 }

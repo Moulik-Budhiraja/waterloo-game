@@ -1,6 +1,20 @@
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
-import {COVER_HALF,COVER_SIDE} from '../src/geo.ts'
+import {COVER_HALF,COVER_SIDE,distSq} from '../src/geo.ts'
+import {e3Returns} from './surfaces.mjs'
+
+// The E3 returns blend concrete, pavers and asphalt at shared edges.
+// At these edges the RGB sum is paved coverage. Keep the lawn where it wins.
+const radiusSq=2*(.5/6)**2
+export function coverMaterial(r,g,b,alpha,x,z){
+  if(alpha<185)return 8
+  if(x>5&&x<105&&z> -274&&z< -212&&r+g+b>127&&r+g+b<=255&&Math.max(r,g,b)<255&&
+    e3Returns.some(([,ring])=>ring.some((a,i)=>distSq(x,z,a,ring[(i+1)%ring.length])<=radiusSq))){
+    return r>=Math.max(g,b)?5:g>b?4:3
+  }
+  return g>202?b>180?r>188?7:6:r>197?7:4:r>208?b>124?2:5:b>204?3:r>49?2:1
+}
+
 // Classify the mapped surfaces for vegetation, ambient effects and footsteps.
 export async function classify(dir,tiles) {
   const c=createCanvas(512,512),g=c.getContext('2d')
@@ -17,8 +31,7 @@ export async function classify(dir,tiles) {
     for(let y=Math.max(-y0,0);y<Math.min(512,COVER_SIDE-y0);y++){
       for(let x=Math.max(-x0,0);x<Math.min(512,COVER_SIDE-x0);x++){
         const a=(y*512+x)*4
-        const r=data[a],v=data[a+1],b=data[a+2]
-        let material=data[a+3]<185?8:v>202?b>180?r>188?7:6:r>197?7:4:r>208?b>124?2:5:b>204?3:r>49?2:1
+        const material=coverMaterial(data[a],data[a+1],data[a+2],data[a+3],i*256+x*.5+.25,j*256+y*.5+.25)
         const k=(y0+y)*COVER_SIDE+x0+x
         raw[k>>1]|=material<<((k&1)*4)
       }
