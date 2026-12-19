@@ -54,3 +54,30 @@ test('Lot 32 north arm follows the spring 2026 verge through the flare',()=>{
   }
   walkBothWays(point(.3,7),point(.3,1),30,.04)
 })
+
+test('Lot 32 keeps the north shoulder on the aerial edge and the tree in the planting strip',()=>{
+  const point=(u,n)=>[1035.6+.88666*u-.46242*n,-624.77-.46242*u-.88666*n]
+  for(const [n,edge] of [[7.5,.4],[8,.24],[8.5,.12],[9,.1],[9.5,0]]){
+    assert.equal(floorType(ground,...point(edge-.1,n)),'paving')
+    for(let u=edge+.1;u<1.6;u+=.025)assert.equal(floorType(ground,...point(u,n)),'grass')
+  }
+  walkBothWays(point(-.8,5),point(-.8,16),55,.03)
+  const trees=plan.data.trees
+  assert.ok(!trees.some(([x,z])=>x===1026&&z===-632))
+  const tree=trees.find(([x,z])=>Math.hypot(x-1029.4,z+625)<.3)
+  assert.ok(tree)
+  // A parked car also blocks the old location. Check the trunk separately.
+  const trunkAt=(x,z)=>phys.outdoor.grid.at(x,z)?.some(({a,b})=>
+    a[0]===x&&a[1]===z&&b[0]===x&&b[1]===z)
+  assert.ok(trunkAt(tree[0],tree[1]))
+  assert.ok(!trunkAt(1026,-632))
+  for(const dx of [-.2,0,.2])for(const dz of [-.2,0,.2])
+    assert.equal(ground.surface(tree[0]+dx,tree[1]+dz),1)
+})
+
+test('the short Lazaridis spur ends on reachable concrete clear of the wall',()=>{
+  const spur=plan.data.streets.find(s=>s.type==='foot'&&s.p[1]?.[0]===1049.83&&s.p[1][1]===-599.74)
+  const [end,start]=spur.p
+  assert.ok(Math.hypot(end[0]-1046.47,end[1]+597.47)<1)
+  walkBothWays(start,end,40,.01)
+})

@@ -983,7 +983,7 @@ ${amosMask}
 ${roslinMask}
 ${princessMask}
 float lazaridis=0.;
-if(p.x>1020.&&p.x<1041.&&p.y> -636.&&p.y< -615.){
+if(p.x>1020.&&p.x<1041.&&p.y> -641.&&p.y< -615.){
   vec2 lot=p;
   float soft=max(.012,(fwidth(p.x)+fwidth(p.y))*.5),verge=0.;
   ${ringMask(lazaridisVerge,'verge')}
@@ -1024,7 +1024,8 @@ ${pathPaving}
 if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),slabs);
 if(lazaridis>0.){
   vec2 uv=mat2(.88666,.46242,-.46242,.88666)*(p-vec2(1035.6,-624.77));
-  walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(1.65,.4),1.775),lazaridis);
+  float slabsWeight=lazaridis*smoothstep(-16.,-13.,uv.y);
+  walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(1.65,.4),1.775),slabsWeight);
 }
 ${amosPanels}
 if(driveway>0.){
