@@ -1,0 +1,328 @@
+{
+  "counts": {
+    "date": "2026-12-13T05:11:09Z",
+    "blocks": 2391,
+    "distinct": 2391,
+    "shops": 126,
+    "unmatched": 0,
+    "entries": [
+      {
+        "id": 2100280106,
+        "name": "Now Tea",
+        "x": 510.27155985000184,
+        "z": -600.9631517685481,
+        "d": 2.176665045577711
+      },
+      {
+        "id": 2100280105,
+        "name": "Top Chicken",
+        "x": 511.2770576329455,
+        "z": -599.1070147734318,
+        "d": 3.9401350919241707
+      },
+      {
+        "id": 2100280108,
+        "name": "Kabob Place",
+        "x": 505.85087252964956,
+        "z": -609.1236881897477,
+        "d": 7.939927741916026
+      }
+    ],
+    "people": 2493,
+    "work": {
+      "home": 149,
+      "offsite": 1050,
+      "null": 1293,
+      "shop106": 1
+    },
+    "households": 1000,
+    "tenure": {
+      "owner": 613,
+      "tenant": 387
+    },
+    "sizes": {
+      "1": 260,
+      "2": 334,
+      "3": 161,
+      "4": 160,
+      "5": 68,
+      "6": 17
+    },
+    "mapped": [
+      [
+        "h0001",
+        219956329
+      ],
+      [
+        "h0002",
+        565144326
+      ]
+    ],
+    "fleet": 1595,
+    "parking": {
+      "yard": 1,
+      "unplaced": 1594
+    }
+  },
+  "targets": [
+    {
+      "city": "Kitchener",
+      "n": 99812,
+      "p": 254145,
+      "owners": 59588,
+      "tenants": 40224,
+      "condos": 14273,
+      "one": 26650,
+      "many": 9682,
+      "rem": 63480,
+      "raw": [
+        32416.806987174445,
+        16048.56715713274,
+        15014.625855692817
+      ],
+      "sizes": [
+        26650,
+        32417,
+        16048,
+        15015,
+        3635,
+        6047
+      ]
+    },
+    {
+      "city": "Waterloo",
+      "n": 47040,
+      "p": 118390,
+      "owners": 28836,
+      "tenants": 18204,
+      "condos": 9408,
+      "one": 12230,
+      "many": 3998,
+      "rem": 30812,
+      "raw": [
+        15728.88773354996,
+        7569.089195775792,
+        7514.023070674249
+      ],
+      "sizes": [
+        12230,
+        15729,
+        7569,
+        7514,
+        2049,
+        1949
+      ]
+    }
+  ],
+  "consumers": [
+    "additional-residential-units",
+    "balconies-and-balcony-life",
+    "building-access-and-locks",
+    "commercial-unit-tenancy",
+    "community-and-cooperative-housing",
+    "duplex-triplex-conversions",
+    "factory-loft-conversions",
+    "goods-movement-truck-trips",
+    "home-business-occupations",
+    "home-state-follows-life",
+    "house-numbers-and-mailboxes",
+    "interior-layout-generator",
+    "move-in-move-out-season",
+    "population-synthesis",
+    "property-condition-and-wear",
+    "purpose-built-student-towers",
+    "real-estate-and-rental-states",
+    "room-furnishing-generator",
+    "rooming-houses",
+    "seasonal-home-decorations",
+    "seniors-residences",
+    "student-lodging-houses",
+    "traffic-population-mix"
+  ],
+  "rows": [
+    {
+      "stage": "before",
+      "wide": false,
+      "x": 461.62,
+      "y": 11.428749999999996,
+      "z": -688.55,
+      "blocked": false,
+      "wet": false,
+      "calls": 237,
+      "triangles": 784522,
+      "textures": 75,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 59.55205302186122,
+      "eye": [
+        461.0211842009852,
+        13.265542342480886,
+        -685.9450493236837
+      ],
+      "nora": [
+        462.8,
+        11.44325,
+        -689.15
+      ],
+      "offer": [
+        "hello",
+        "Say hello to Nora"
+      ],
+      "phase": "offered",
+      "elapsed": 0
+    },
+    {
+      "stage": "before",
+      "wide": true,
+      "x": 461.62,
+      "y": 11.428749999999996,
+      "z": -688.55,
+      "blocked": false,
+      "wet": false,
+      "calls": 255,
+      "triangles": 787930,
+      "textures": 75,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 72,
+      "eye": [
+        459,
+        15.22875,
+        -685
+      ],
+      "nora": [
+        462.8,
+        11.44325,
+        -689.15
+      ],
+      "offer": [
+        "hello",
+        "Say hello to Nora"
+      ],
+      "phase": "offered",
+      "elapsed": 0,
+      "batches": [
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          0,
+          100000
+        ],
+        [
+          1,
+          100000
+        ]
+      ],
+      "after": [
+        255,
+        787930
+      ]
+    },
+    {
+      "stage": "reload",
+      "wide": false,
+      "x": 461.62,
+      "y": 11.428749999999996,
+      "z": -688.55,
+      "blocked": false,
+      "wet": false,
+      "calls": 237,
+      "triangles": 784522,
+      "textures": 75,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 59.55205302186122,
+      "eye": [
+        461.0211842009852,
+        13.265542342480886,
+        -685.9450493236837
+      ],
+      "nora": [
+        462.8,
+        11.44325,
+        -689.15
+      ],
+      "offer": [
+        "hello",
+        "Say hello to Nora"
+      ],
+      "phase": "offered",
+      "elapsed": 0
+    },
+    {
+      "stage": "reload",
+      "wide": true,
+      "x": 461.62,
+      "y": 11.428749999999996,
+      "z": -688.55,
+      "blocked": false,
+      "wet": false,
+      "calls": 255,
+      "triangles": 787930,
+      "textures": 75,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 72,
+      "eye": [
+        459,
+        15.22875,
+        -685
+      ],
+      "nora": [
+        462.8,
+        11.44325,
+        -689.15
+      ],
+      "offer": [
+        "hello",
+        "Say hello to Nora"
+      ],
+      "phase": "offered",
+      "elapsed": 0,
+      "batches": [
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          0,
+          100000
+        ],
+        [
+          1,
+          100000
+        ]
+      ],
+      "after": [
+        255,
+        787930
+      ]
+    }
+  ]
+}
