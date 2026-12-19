@@ -1,0 +1,72 @@
+import type {PerspectiveCamera} from 'three'
+import type {Thing} from '../feature-modules/index.ts'
+import type {SaveState} from '../save-state/service.ts'
+import type {GameClock} from '../game-clock/index.ts'
+import {links} from '../game-clock/live.ts'
+import {accepts,createResidents,type Residents} from './index.ts'
+import {working} from '../../household.ts'
+
+const id='resident-model'
+function probe(service:Residents,store:SaveState,homes:NonNullable<ReturnType<typeof links.get>>['homes']){
+  const trace:unknown[]=[]
+  const off=service.subscribe(undefined,e=>trace.push(e))
+  return {service,off,trace:()=>structuredClone(trace),status:()=>store.snapshot(id).status,
+    reset:()=>createResidents(1023,homes.town),isolated:createResidents,working,
+    snapshot:service.snapshot,advanceTo:service.advanceTo,transact:service.commit,
+    async registerLater(result:Promise<Parameters<Residents['register']>>){
+      const args=await result
+      return service.register(...args)
+    }}
+}
+const probes=new WeakMap<object,ReturnType<typeof probe>>()
+export function residentQA(city:object,camera:PerspectiveCamera,render:()=>void,pin:()=>void,restart:()=>Promise<void>){
+  const api=probes.get(city)
+  if(!api)return
+  return {...api,pin,restart,
+    injectFault(){
+      const write=Storage.prototype.setItem
+      Storage.prototype.setItem=function(k,v){
+        if(k==='waterloo.thing.1.resident-model'){Storage.prototype.setItem=write;throw Error('Denied resident write')}
+        write.call(this,k,v)
+      }
+    },
+    renderPair(wide=false){
+      if(!wide)return render()
+      const previous=camera.clone()
+      try{
+        camera.position.set(459,15.22875,-685);camera.lookAt(462.8,12.42875,-689.15)
+        camera.fov=72;camera.updateProjectionMatrix();camera.updateMatrixWorld()
+        render()
+      }finally{camera.copy(previous);camera.updateMatrixWorld()}
+    }}
+}
+export default {
+  id:'resident-model',requires:['game-clock','save-state'],version:1,accepts,
+  setup(ctx){
+    const link=links.get(ctx.city)
+    if(!link||link.homes.town.people!==ctx.city.workers)throw Error('Missing resident town')
+    const {homes}=link,clock=ctx.get<GameClock>('game-clock'),store=ctx.get<SaveState>('save-state')
+    const now=()=>Math.floor(clock.now().instant/60000)
+    let status=store.snapshot(id).status
+    const service=createResidents(now(),homes.town,ctx.saved as ReturnType<Residents['save']>,()=>{
+      ctx.checkpoint()
+      status=store.snapshot(id).status
+      if(status!=='durable')console.warn(id,status)
+    },homes.s)
+    ctx.onCleanup(service.stop)
+    if(homes.actors.length!==4)throw Error('Missing Lester actors')
+    for(const [i,body] of homes.actors.entries()){
+      const person=homes.town.people[i].id
+      if(person!=='p000'+(i+1))throw Error('Unexpected Lester resident '+person)
+      if(service.get(person)?.death===undefined)ctx.onCleanup(service.bind(person,'lester/'+person,body))
+    }
+    ctx.onCleanup(clock.subscribe(id,e=>service.advanceTo(Math.floor(('reached' in e?e.reached:e.instant)/60000))))
+    ctx.onCleanup(store.watch(id,e=>{status=e.status}))
+    if(link.qa){
+      const qa=probe(service,store,homes)
+      probes.set(ctx.city,qa)
+      ctx.onCleanup(()=>{qa.off();probes.delete(ctx.city)})
+    }
+    return {service,save:service.save,update(){service.advanceTo(now())},teardown:service.stop}
+  }
+} satisfies Thing

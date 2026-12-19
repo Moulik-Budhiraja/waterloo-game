@@ -1,0 +1,117 @@
+import {chromium} from 'playwright-core'
+import {withViewBuild} from '../../build.mjs'
+import {resolve} from 'node:path'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {mkdirSync,statSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import baseline from '../../world/findings/spec-resident-model/baseline.json' with {type:'json'}
+import {cases} from './cases.mjs'
+assert.equal(process.argv[2],'1')
+const out=resolve(process.argv[3])
+mkdirSync(out,{recursive:true})
+await withViewBuild(out,async root=>{
+  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
+    env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
+  let browser
+  try{
+    const [line]=await once(server.stdout,'data')
+    const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
+    browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+    for(const n of [1,2,3]){
+      const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
+      const errors=[]
+      page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
+      page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
+      page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
+      const epoch=Date.parse('2026-09-17T21:03:00Z')
+      await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
+      await page.route('**/core.js',r=>r.fulfill({path:resolve('node_modules/three/build/three.core.js'),contentType:'text/javascript'}))
+      await page.addInitScript(t=>{
+        let s=12345
+        Math.random=()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296)
+        Date.now=()=>t
+        localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky:'Clear'}))
+        const raf=requestAnimationFrame.bind(window)
+        window.requestAnimationFrame=f=>raf(t=>{if(window.walk)walk.freeze();f(t)})
+      },epoch)
+      async function load(reload=false){
+        if(reload)await page.reload()
+        else await page.goto(url+'?qa')
+        await page.waitForFunction(()=>window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:120000})
+        await page.evaluate(async()=>{
+          const w=walk
+          await document.fonts.ready
+          w.residents.pin()
+          await w.go(461.62,-688.55,-.32,.17)
+          w.chase.distance=2.7;w.chase.place(-.32,.17);w.update(0,true);w.render()
+        })
+        await page.waitForLoadState('networkidle')
+        const pose=await page.evaluate(()=>{
+          const w=walk,h=w.homes,r=w.residents.service
+          const ids=h.actors.map(a=>r.forBody(a))
+          return {ids,same:h.town.people===w.city.workers,info:w.info(),nora:h.actors[2].group.position.toArray(),
+            selected:w.crowd.selected.map(a=>a.id),offer:h.offer(),local:w.waterloo.value.minute,
+            fights:w.crowd.encounters.active.size,flee:w.crowd.flee.size,books:h.books.visible}
+        })
+        console.log(n,pose)
+        assert.deepEqual(pose.ids,['p0001','p0002','p0003','p0004'])
+        assert(pose.same&&pose.books&&!pose.fights&&!pose.flee&&!pose.info.inside&&!pose.info.wet&&!pose.info.blocked)
+        assert.equal(Math.floor(pose.local),1023)
+        assert(Math.abs(pose.info.y-11.42875)<.001&&pose.nora.every((v,i)=>Math.abs(v-[462.8,11.44325,-689.15][i])<.001))
+        assert.equal(pose.offer[0],'hello')
+        assert.deepEqual(pose.selected,[1116,499,498,1119,503,1457,1118])
+      }
+      await load()
+      for(const wide of [false,true]){
+        await page.evaluate(wide=>walk.residents.renderPair(wide),wide)
+        const path=resolve(out,n+(wide?'-wide':'-close')+'.jpg')
+        await page.screenshot({path,quality:92})
+        assert(statSync(path).size>10000)
+      }
+      await page.evaluate(()=>walk.render())
+      async function run(label){
+        await page.evaluate(({label,counts,source})=>{
+          const run=Function('return ('+source+')')()
+          run({town:walk.homes.town,api:walk.residents,n:label,counts})
+        },{label,counts:baseline.counts,source:String(cases)})
+      }
+      await run(n)
+      if(n===3){
+        const key='waterloo.thing.1.resident-model'
+        const read=()=>page.evaluate(k=>localStorage.getItem(k),key)
+        await page.evaluate(()=>walk.things.flush())
+        await load(true)
+        assert.equal(await page.evaluate(()=>walk.residents.service.possessions('p0004').filter(i=>i.owner==='p0003'&&i.holder==='p0004').length),1)
+        await run('observe')
+        const before=await read()
+        assert.equal(JSON.parse(before).data.sequence,35)
+        await page.evaluate(()=>{
+          const r=walk.residents;r.injectFault()
+          if(r.transact('drink',1,{p0003:35},[{kind:'relief',id:'p0003',need:'thirst'}]).status!=='committed'||r.status()!=='pending')throw Error('Write fault '+r.status())
+        })
+        assert.equal(await read(),before)
+        await page.evaluate(()=>walk.things.flush())
+        assert.equal(JSON.parse(await read()).data.sequence,36)
+        await load(true);await run('restore')
+        await page.evaluate(async()=>{
+          const w=walk,r=w.residents
+          let release
+          const held=r.registerLater(new Promise(done=>release=done)).then(()=>false,()=>true)
+          w.things.stop();w.things.stop();await w.things.restart()
+          release(['late',1,w.homes.town])
+          if(!await held||r.service.forBody(w.homes.actors[2])||w.residents.service.forBody(w.homes.actors[2])!=='p0003')throw Error('Late registration')
+          const next=w.residents
+          const result=next.transact('drink',2,{p0003:36},[{kind:'relief',id:'p0003',need:'thirst'}])
+          if(result.status!=='committed'||next.trace().length!==1||r.trace().length)throw Error('Duplicate listener')
+        })
+        const newer=JSON.stringify({version:99,data:{future:true}})
+        await page.evaluate(([k,v])=>localStorage.setItem(k,v),[key,newer])
+        await load(true);await page.evaluate(()=>walk.things.flush());assert.equal(await read(),newer)
+      }
+      assert.deepEqual(errors,[])
+      await page.close()
+      console.log('Passed',n)
+    }
+  }finally{await browser?.close();server.kill()}
+})

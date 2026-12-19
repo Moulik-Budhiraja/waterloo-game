@@ -1,3 +1,4 @@
+import {residentQA} from './things/resident-model/thing.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
 import type {Snapshot} from './things/player-activity-state/index.ts'
@@ -905,6 +906,7 @@ async function start(){
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
     get ui(){return hud.ui},
+    get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
     get clockQA(){return clockQA(city)},
     get arbitrationQA(){return host.ready?controls.arbitration?.qa:undefined},
     get activityTest(){return host.ready?test?.api:undefined},
