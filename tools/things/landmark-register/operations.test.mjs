@@ -46,3 +46,27 @@ test('overlapping restrictions, replay, expiry, invalid changes and disposal',t=
   world.stop()
   assert.throws(open)
 })
+test('midnight closure clears demand before lunch, continuous service keeps it',t=>{
+ const world=isolated({},config)
+ t.after(world.stop)
+ const {reader,time}=world
+ const id='site-node-974207040'
+ const late=(date,minute)=>reader.availability(id,'bar',time.boundary(date,minute)).late
+ assert.equal(late('2026-09-13',1439),true)
+ assert.equal(late('2026-09-14',0),false)
+ assert.equal(late('2026-09-14',690),false)
+ assert.equal(late('2026-09-19',30),true)
+})
+test('posted service may outlast the common route without admitting a visitor',t=>{
+ const world=isolated({},config)
+ t.after(world.stop)
+ const {reader,time}=world
+ const place=reader.children('conestoga-mall').find(p=>p.name==='Manchu Wok')
+ const closing=time.boundary('2026-09-13',1020)
+ assert.equal(reader.availability(place.id,'restaurant',closing-1).open,true)
+ const v=reader.availability(place.id,'restaurant',closing)
+ assert.equal(v.posted,true)
+ assert.equal(v.open,false)
+ assert.equal(v.reason,'route closed')
+ assert.deepEqual(reader.approaches(place.id,'restaurant',closing),[])
+})

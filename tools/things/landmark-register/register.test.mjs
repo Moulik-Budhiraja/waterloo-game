@@ -26,11 +26,11 @@ test('rebuild, reversed source order, repeated mention and rollback',t=>{
   const root=join(scratch,'output')
   const build=(data,callback)=>publish(data,root,scratch,callback)
   const revision=build(survey())
-  for(const [file,bytes] of tree(root))assert.equal(fs.readFileSync(file,'utf8'),bytes)
+  const first=tree(root)
   const reversed=survey()
   for(const field of ['ways','parts','places','mentions'])reversed[field].reverse()
   assert.equal(build(reversed),revision)
-  for(const [file,bytes] of tree(root))assert.equal(fs.readFileSync(file,'utf8'),bytes)
+  assert.deepEqual(tree(root),first)
   const duplicate=survey()
   duplicate.mentions.push({...duplicate.mentions[0],key:'second-mention'})
   duplicate.total++
@@ -63,11 +63,14 @@ test('rebuild, reversed source order, repeated mention and rollback',t=>{
 test('joins, text normalization, protected snapshots, stale revisions and cleanup',async t=>{
   const controller=new AbortController(),signal=controller.signal
   const placement=createService({signal})
+  const root=fs.mkdtempSync(resolve('..','controls-'))
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+  publish(survey(),root,root)
   const original=globalThis.fetch
   t.after(()=>{globalThis.fetch=original;controller.abort()})
   let fail=false,stale=false,requests=0
   globalThis.fetch=async url=>{
-    const bytes=fs.readFileSync('public'+url)
+    const bytes=fs.readFileSync(join(root,'public'+url))
     if(url.includes('/sites/')&&!url.endsWith('manifest.json')){
       requests++
       if(fail)return new Response(null,{status:500})

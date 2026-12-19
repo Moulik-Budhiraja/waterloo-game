@@ -7,17 +7,17 @@ import type {Hours} from './hours.ts'
 export type {Zone,Binding} from './operations.ts'
 export type {Hours} from './hours.ts'
 export type {Phase,Operation} from './history.ts'
-export type Entrance=Readonly<{node:number,kind:string,point:readonly [number,number]}>
+export type Entrance=Readonly<{node:number|null,inferred?:boolean,kind:string,point:readonly [number,number]}>
 export type Part=Readonly<{
-  id:string,kind:'grounds'|'building',way:number,version:number,block:number|null,
-  url:string,edited:string,snapshot:string,credit:string,confidence:string,
+  id:string,kind:'grounds'|'building',way:number|null,feature?:string,version:number,block:number|null,
+  url:string,edited:string|null,snapshot:string,credit:string,confidence:string,
   storeys:number,levels:readonly number[],roofLevels:number|null,basements:number|null,
   entrances:readonly Entrance[]
 }>
 export type Landmark=Readonly<{
-  id:string,name:string,aliases:readonly string[],city:string,parent?:string,category:string,
+  id:string,name:string,aliases:readonly string[],city:string,parent?:string,commonRoute?:string,category:string,
   phase:Phase,hours:Hours,zones:readonly Zone[],services:readonly string[],operator:string,employers:readonly string[],roles:readonly string[],
-  url:string,verified:string,addressWay:number,
+  url:string,verified:string,addressWay:number|null,sources?:string[],inferred?:string[],sharedWith?:string[],
   address:Readonly<{number:string,street:string,unit:string|null,province:string,postal:string}>,
   mentions:readonly Readonly<{key:string,item:string,phrase:string,source:string,place:string,disposition:string}>[],
   parts:readonly Part[]
@@ -31,11 +31,11 @@ function normalize(s:string){
     .map(t=>Object.hasOwn(abbreviations,t)?abbreviations[t]:t).join(' ')
 }
 function index(records:Landmark[],count:number){
-  const ids=new Map<string,Landmark>(),parts=new Map<string,Landmark>(),mentions=new Set<string>()
-  const terms=new Map<Landmark,string[]>()
+  const ids=new Map<string,Landmark>(),parts=new Map<string,Landmark[]>(),mentions=new Set<string>()
+  const terms=new Map<Landmark,string[]>(),words=new Map<Landmark,string[]>()
   for(const place of records){
     const {id,name,aliases,address:a,city}=place
-    if(!key(id)||ids.has(id)||!name||!city||!a.number||!a.street||!place.parts.length||!place.mentions.length)
+    if(!key(id)||ids.has(id)||!name||!city||(!a.number&&!place.inferred?.includes('unverified number'))||!a.street||!place.parts.length||!place.mentions.length)
       throw Error('Invalid landmark '+id)
     ids.set(id,place)
     for(const m of place.mentions){
@@ -43,24 +43,28 @@ function index(records:Landmark[],count:number){
       mentions.add(m.key)
     }
     for(const p of place.parts){
-      if(!p.id.startsWith(layer+'/')||!key(p.id.slice(layer.length+1))||parts.has(p.id)||!p.snapshot||
-        !p.version||!p.way||p.levels.length!==p.storeys||!p.entrances.every(e=>e.node&&e.point.length===2&&e.point.every(Number.isFinite)))
+      if(!p.id.startsWith(layer+'/')||!key(p.id.slice(layer.length+1))||!p.snapshot||
+        !p.version||(!p.way&&!p.feature)||p.levels.length!==p.storeys||!p.entrances.every(e=>(e.node||e.inferred)&&e.point.length===2&&e.point.every(Number.isFinite)))
         throw Error('Invalid part '+p.id)
-      parts.set(p.id,place)
+      const group=parts.get(p.id)??[]
+      if(group.some(q=>!place.sharedWith?.includes(q.id)&&!q.sharedWith?.includes(id)))throw Error('Unlinked part '+p.id)
+      group.push(place)
+      parts.set(p.id,group)
     }
     const street=a.number+' '+a.street,unit=[street,a.unit].filter(Boolean).join(' ')
     terms.set(place,[name,...aliases,street,unit,unit+' '+city+' '+a.province+' '+a.postal,a.postal].map(normalize))
+    words.set(place,[...new Set(terms.get(place)!.flatMap(f=>f.split(' ')))])
   }
   if(parts.size!==count)throw Error('Incomplete sites')
   for(const place of records){
     const seen=new Set<string>()
     for(let p=place;p.parent;){
-      if(!ids.has(p.parent)||seen.has(p.parent))throw Error('Invalid parent')
+      if(p.commonRoute&&p.commonRoute!==p.parent||!ids.has(p.parent)||seen.has(p.parent))throw Error('Invalid parent')
       seen.add(p.parent)
       p=ids.get(p.parent)!
     }
   }
-  return {ids,parts,terms}
+  return {ids,parts,terms,words}
 }
 
 export async function load(signal:AbortSignal){
@@ -80,7 +84,7 @@ export async function load(signal:AbortSignal){
 
 export function createLandmarks(placement:PlacementService,catalogue:Catalogue,count:number,signal:AbortSignal){
   const {revision,digest,records}=freeze(structuredClone(catalogue))
-  const {ids,parts,terms}=index(records,count)
+  const {ids,parts,terms,words}=index(records,count)
   const sorted=[...ids.keys()].sort().map(id=>ids.get(id)!)
   const check=()=>signal.throwIfAborted()
   const select=(test:(p:Landmark)=>boolean)=>{check();return Object.freeze(sorted.filter(test))}
@@ -90,9 +94,9 @@ export function createLandmarks(placement:PlacementService,catalogue:Catalogue,c
     children(id:string){return select(p=>p.parent===id)},
     bySource(type:string,id:number|string,part?:string){
       return select(p=>p.parts.some(s=>(!part||part===s.id)&&
-        (type==='way'&&String(s.way)===String(id)||type==='node'&&s.entrances.some(e=>String(e.node)===String(id)))))
+        (s.feature===type+'/'+id||p.sources?.includes(type+'/'+id)||type==='way'&&s.way&&String(s.way)===String(id)||type==='node'&&s.entrances.some(e=>String(e.node)===String(id)))))
     },
-    coverage(){check();return freeze({revision,places:ids.size,parts:parts.size,unresolved:['Partial survey of three controls']})},
+    coverage(){check();return freeze({revision,places:ids.size,parts:parts.size,unresolved:sorted.filter(p=>p.inferred?.length).map(p=>p.id)})},
     search(text:string,city?:string){
       check()
       const q=normalize(text),tokens=q.split(' ')
@@ -101,7 +105,7 @@ export function createLandmarks(placement:PlacementService,catalogue:Catalogue,c
         if(city&&normalize(city)!==normalize(p.city))continue
         const fields=terms.get(p)!
         if(fields.includes(q))exact.push(p)
-        else if(tokens.every(t=>fields.some(f=>f.split(' ').some(word=>word.startsWith(t)))))prefix.push(p)
+        else if(tokens.every(t=>words.get(p)!.some(word=>word.startsWith(t))))prefix.push(p)
       }
       return Object.freeze([...exact,...prefix])
     },
@@ -116,8 +120,8 @@ export function createLandmarks(placement:PlacementService,catalogue:Catalogue,c
         for(const row of handle.rows){
           const p=parts.get(row.id)
           if(!p||row.attributes.digest!==digest||!Array.isArray(row.attributes.places)||
-            row.attributes.places.length!==1||row.attributes.places[0]!==p.id)throw Error('Unmatched site '+row.id)
-          found.add(p.id)
+            row.attributes.places.length!==p.length||row.attributes.places.some(id=>!p.some(q=>q.id===id)))throw Error('Unmatched site '+row.id)
+          for(const q of p)found.add(q.id)
         }
         const places=select(p=>found.has(p.id))
         return Object.freeze({get places(){void handle.rows;return places},get rows(){return handle.rows},

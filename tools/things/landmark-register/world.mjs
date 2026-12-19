@@ -18,7 +18,7 @@ export function isolated(ctx,{catalogue,clock,storage,batch,source='survey'}){
     off.push(time.subscribe(people.id,e=>{if('reached'in e)residents.advanceTo(Math.floor(e.reached/60000))}))
     off.push(sites.register(thing.id,'sites'))
     const checkpoint=()=>store.write(thing.id,{version:1,data:instance.save()})
-    const instance=connect(sites,catalogue,catalogue.records.flatMap(p=>p.parts).length,signal,
+    const instance=connect(sites,catalogue,new Set(catalogue.records.flatMap(p=>p.parts.map(q=>q.id))).size,signal,
       {clock:time,residents,store:saved,saved:store.read(thing.id)?.data,checkpoint,cleanup:fn=>off.push(fn)})
     return {reader:instance.service,sites,saved,time,residents,stop,checkpoint}
   }catch(e){stop();throw e}

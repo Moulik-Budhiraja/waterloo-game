@@ -1,3 +1,4 @@
+import {ledger,expand} from './city.mjs'
 import fs from 'node:fs'
 import {join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -69,16 +70,17 @@ function compile(data,root){
     return {...place,address,city,mentions:links,parts:shapes}
   })
   assert.equal(config.inputs.length,parts.length)
+  const totalParts=data.city?expand(data.city,records,config,dir,digest):parts.length
   fs.writeFileSync(join(dir,'family.json'),json(config))
   const {revision}=run('build',owner,family,{root})
   const layer=readFamily(owner,family,{root})
-  assert.equal(layer.rows().length,parts.length)
+  assert.equal(layer.rows().length,totalParts)
   for(const p of parts){
     const row=layer.byAlias(p.key,'way/'+p.way)
     assert.equal(row,layer.get(owner+'/sites/'+p.key))
     assert.deepEqual(row.geometry.coordinates,[ways.find(w=>w.id===p.way).ring.map(metres)])
   }
-  assert.deepEqual(layer.query([1360,420,1450,490]).map(r=>r.attributes.places),[['waterloo-public-library-main']])
+  if(!data.city)assert.deepEqual(layer.query([1360,420,1450,490]).map(r=>r.attributes.places),[['waterloo-public-library-main']])
   fs.writeFileSync(join(root,assets,revision+'.json'),json({revision,digest,records}))
   return revision
 }
@@ -100,4 +102,4 @@ export function publish(data,dest,scratch,beforeSwitch){
     return revision
   }finally{fs.rmSync(stage,{recursive:true,force:true})}
 }
-if(resolve(process.argv[1]??'')===fileURLToPath(import.meta.url))console.log(publish(survey(),'.','..'))
+if(resolve(process.argv[1]??'')===fileURLToPath(import.meta.url))console.log(publish({...survey(),city:ledger()},process.argv[2]??'.','..'))
