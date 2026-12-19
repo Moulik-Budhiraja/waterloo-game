@@ -10,7 +10,10 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {entry,difference} from '../capture-harness/compare.mjs'
 import {cases} from './cases.mjs'
 import {driver} from './driver.mjs'
-assert.equal(process.argv[2],'1')
+import {surveyReads,lifetime} from './live.mjs'
+import {decisions} from './decisions.mjs'
+assert(['1','2'].includes(process.argv[2]))
+const selected=process.argv[2]==='1'?cases:[...cases,surveyReads,decisions,lifetime]
 mkdirSync(process.argv[3])
 const out=realpathSync(process.argv[3])
 assert(!(out+sep).startsWith(realpathSync('.')+sep))
@@ -22,7 +25,7 @@ await withGame(out,async root=>{
   const [line]=await once(server.stdout,'data')
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
   const harness=driver(),report=[]
-  for(const [i,check] of cases.entries()){
+  for(const [i,check] of selected.entries()){
   harness.setCase(check.name)
   const errors=[],page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text())}})
@@ -54,6 +57,14 @@ await withGame(out,async root=>{
    return {sky,minute,library:w.plan.data.blocks.find(b=>b.ref==='LIB').id,ready:w.things.ready}
   })
   assert.deepEqual(ready,{sky:'Clear',minute:720,library:43250626,ready:true})
+  const live=await page.evaluate(async()=>{
+    const ticket=walk.streaming.prepare({x:57.8,z:58.1})
+    try{
+      await ticket.staged
+      return ticket.sample('0_0','building-classification')?.find(r=>r.attributes.legacy===43250626)?.attributes.storeys
+    }finally{ticket.cancel()}
+  })
+  assert.equal(live,10)
   const expose=wide=>page.evaluate(wide=>{
     const w=walk,c=w.chase.camera
     c.copy(window.original)
@@ -67,7 +78,23 @@ await withGame(out,async root=>{
     w.render()
     const {x,y,z,wet,blocked,inside,calls,triangles,textures,geometries}=w.info()
     const fov=c.fov
-    const pixels=w.renderer.domElement.toDataURL()
+    const canvas=w.renderer.domElement,pixels=canvas.toDataURL()
+    const detail=window.detailQA?.service
+    if(detail&&detail.snapshot().some(([,p])=>p?.level)){
+      const copy=document.createElement('canvas')
+      copy.width=canvas.width;copy.height=canvas.height
+      const ctx=copy.getContext('2d',{willReadFrequently:true})
+      const sample=()=>{
+        ctx.drawImage(canvas,0,0)
+        return ctx.getImageData(0,0,copy.width,copy.height).data
+      }
+      const original=sample()
+      try{
+        detail.full=true
+        w.render()
+        if(sample().some((v,i)=>Math.abs(original[i]-v)>1))throw Error('Full detail pixel mismatch')
+      }finally{detail.full=false;w.render()}
+    }
     c.copy(window.original)
     c.updateProjectionMatrix()
     c.updateMatrixWorld()
@@ -99,7 +126,7 @@ await withGame(out,async root=>{
     if(phase==='after'){
       const gate=harness.hold('survey')
       harness.deliver('survey',join(out,check.name))
-      console.log(check.name,check(await gate))
+      console.log(check.name,await check(await gate))
       await harness.drain()
     }
     for(const wide of [false,true]){
@@ -124,7 +151,7 @@ await withGame(out,async root=>{
   await page.close()
   assert.deepEqual(errors,[])
   }
-  assert.equal(report.length,3)
+  assert.equal(report.length,selected.length)
   writeFileSync(join(out,'report.json'),JSON.stringify({report,trace:harness.trace()}))
   harness.reset()
  }finally{

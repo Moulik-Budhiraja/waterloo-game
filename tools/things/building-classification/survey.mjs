@@ -1,6 +1,8 @@
+import {complete} from './first.mjs'
+import {pages,base} from './pages.mjs'
 import {ShapeUtils,Vector2} from 'three'
 import fs from 'node:fs'
-import {join,resolve,sep} from 'node:path'
+import {dirname,join,resolve,sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import {run,readFamily} from '../placement-data/cli.mjs'
@@ -21,7 +23,10 @@ export function snapshot(){
   assert.equal(blocks.length,campus.count)
   const pages={}
   for(const [key,info] of Object.entries(controls)){
-    const data=read(new URL(key+'.json',inputs),info)
+    // The placement adapter stores native responses as a canonical page array.
+    const stored=read(new URL(key+'.json',inputs),info)
+    const data=Array.isArray(stored)?stored[0]:stored
+    if(Array.isArray(stored))assert.equal(stored.length,1)
     if(data.features)assert.equal(data.features.length,info.count)
     else assert.equal(data.elements.filter(e=>e.type==='way').length,info.count)
     pages[key]=data
@@ -137,8 +142,41 @@ export function readBuildings(root,audit=false){
     return reader.byAlias(source,feature,part)
   }}
 }
+// Build a private release including the companion page references. Nothing
+// becomes visible to a reader until the whole directory has been verified.
+export function release(action,root,packed){
+  const files=complete(inventory())
+  const version=read(join(packed,'assets/things/world-streaming/start.json')).version
+  const tiles=read('public/assets/campus.json').tiles
+  if(action==='inspect'||action==='check'){
+    if(action==='check'){
+      for(const [name,value] of Object.entries(files)){
+        if(name==='family')value.inputs.sort((a,b)=>compare(a.source,b.source))
+        assert.equal(hash(fs.readFileSync(join(directory(root),name+'.json'))),hash(json(value)),'input drift '+name)
+      }
+      const result=run('check',owner,family,{root})
+      pages(root,version,tiles,true)
+      return result
+    }
+    return survey(action,root,files)
+  }
+  assert.equal(action,'build')
+  root=resolve(root)
+  const parent=fs.realpathSync(dirname(root))
+  assert(!(parent+sep).startsWith(fs.realpathSync('.')+sep)&&!fs.existsSync(root),'choose a fresh private release directory')
+  const stage=fs.mkdtempSync(join(parent,'.buildings-'))
+  try{
+    const result=survey('build',stage,files)
+    pages(stage,version,tiles)
+    pages(stage,version,tiles,true)
+    assert.equal(readBuildings(stage).revision,result.revision)
+    assert.equal(read(join(stage,base,'manifest.json')).revision,result.revision)
+    fs.renameSync(stage,root)
+    return result
+  }finally{fs.rmSync(stage,{recursive:true,force:true})}
+}
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const [, ,action,root]=process.argv
-  assert(root,'supply a private output directory outside source')
-  console.log(json(survey(action,root)))
+  const [, ,action,root,packed]=process.argv
+  assert(root&&packed,'supply release root and packed game root')
+  console.log(json(release(action,root,packed)))
 }

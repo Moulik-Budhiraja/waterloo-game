@@ -1,0 +1,21 @@
+import fs from 'node:fs'
+import {join} from 'node:path'
+import assert from 'node:assert/strict'
+import {hash,json} from '../placement-data/records.mjs'
+export const base='public/assets/things/building-classification/placements/footprints'
+export function pages(root,version,keys,check=false){
+ const dir=join(root,base),manifest=JSON.parse(fs.readFileSync(join(dir,'manifest.json')))
+ assert(/^[a-f0-9]{64}$/.test(version))
+ const refs=new Map(manifest.cells.map(c=>[c.x+'_'+c.z,c]))
+ const path=join(dir,'pages')
+ if(!check)fs.mkdirSync(path,{recursive:true})
+ for(const key of new Set([...keys,...refs.keys()])){
+  assert(/^-?\d+_-?\d+$/.test(key))
+  const cell=refs.get(key)??null
+  const payload={version,key,revision:manifest.revision,cell,bytes:cell?fs.statSync(join(dir,cell.file)).size:0}
+  const bytes=json({payload,digest:hash(json(payload))})
+  const file=join(path,key+'.json')
+  if(check)assert.equal(fs.readFileSync(file,'utf8'),bytes)
+  else fs.writeFileSync(file,bytes)
+ }
+}

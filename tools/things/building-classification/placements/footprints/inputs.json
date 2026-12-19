@@ -7,8 +7,9 @@
   "inputs": {
     "kitchener": {
       "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Building_Outlines/FeatureServer/0/query?where=BUILDINGID%3D2166381&returnGeometry=true&f=json&outFields=OBJECTID%2CBUILDINGID%2CSTATUS%2CCATEGORY%2CSUBCATEGORY%2CSTORIES%2CUNITS%2CYEAR_BUILT%2CSOURCE_DATE%2CUPDATE_DATE&outSR=26917",
-      "sha256": "afa02571ab687f7470cb01fd69beb35bc80a34e9d7cd9a2fddd22241b0f79181",
-      "count": 1
+      "sha256": "c6d22d8790a157b52fc4fe2a461a4c38db28861daa848fd2e4885abe1219f8c4",
+      "count": 1,
+      "responseSha256": "afa02571ab687f7470cb01fd69beb35bc80a34e9d7cd9a2fddd22241b0f79181"
     },
     "kitchener-geo": {
       "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Building_Outlines/FeatureServer/0/query?where=BUILDINGID%3D2166381&returnGeometry=true&f=json&outFields=OBJECTID%2CBUILDINGID%2CSTATUS%2CCATEGORY%2CSUBCATEGORY%2CSTORIES%2CUNITS%2CYEAR_BUILT%2CSOURCE_DATE%2CUPDATE_DATE&outSR=4326",
@@ -17,8 +18,9 @@
     },
     "waterloo": {
       "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Base/MapServer/3/query?where=OBJECTID%3D34807&returnGeometry=true&f=json&outFields=OBJECTID%2CGLOBALID%2CBLDG_NAME%2CBUILDING_USE%2CFIRE_STOREYS%2CUPDATE_DATE&outSR=26917",
-      "sha256": "3dd9c5c4260c7650c6413ab152807b8713eb6bca27c6aadc6a21c7a472c90b50",
-      "count": 1
+      "sha256": "3cff9715bb405e6c5c0acbda0baae1a8402c1088f099df6d51f1de306d4b57f5",
+      "count": 1,
+      "responseSha256": "3dd9c5c4260c7650c6413ab152807b8713eb6bca27c6aadc6a21c7a472c90b50"
     },
     "waterloo-geo": {
       "url": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Base/MapServer/3/query?where=OBJECTID%3D34807&returnGeometry=true&f=json&outFields=OBJECTID%2CGLOBALID%2CBLDG_NAME%2CBUILDING_USE%2CFIRE_STOREYS%2CUPDATE_DATE&outSR=4326",
@@ -27,8 +29,9 @@
     },
     "osm": {
       "url": "https://api.openstreetmap.org/api/0.6/way/43250626/full.json",
-      "sha256": "23e6845cfd0bba82963062ca5bceee42b1bf5059439f80fc83022261e47ebead",
-      "count": 1
+      "sha256": "a09a9dce514a726930f07d06ec3f99e4d3bc1c0bb7d5fd16ce184a2e251c1a2b",
+      "count": 1,
+      "responseSha256": "23e6845cfd0bba82963062ca5bceee42b1bf5059439f80fc83022261e47ebead"
     }
   }
 }
