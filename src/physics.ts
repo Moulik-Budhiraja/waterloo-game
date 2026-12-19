@@ -155,6 +155,8 @@ export class Physics {
   bridges=new Grid<Line>(18)
   plan:Plan
   ceiling=Infinity
+  // The active room's ceiling over a point, where it varies across a floor.
+  soffit?:(x:number,z:number,feet:number)=>number
   elevation=0
   upper?:number
   patioHeight?:(x:number,z:number)=>number|undefined
@@ -412,7 +414,7 @@ export class Physics {
       // Behind a player backing into a wall the shoulder camera retracts
       // to the eyes. Only the near plane needs clearance at that distance.
       const radius=.084+.081*smooth(.31,.817,d)
-      if(h<this.height(u,v)+.23||h>this.roof(u,v,this.walkY)-.2||this.riding&&h>y+.738||
+      if(h<this.height(u,v)+.23||h>(this.soffit?.(u,v,this.walkY)??this.roof(u,v,this.walkY))-.2||this.riding&&h>y+.738||
         canopyInView(u,h,v)||this.sight?.blocked(u,h-.118,v,.127,.236,true)||this.headers.blocked(u,h-.085,v,.139,.17,true))
         return Math.max(.12,d-(d<.408?.078:.1))
       if(this.blocked(u,h-.11,v,radius,.22,'arm')){

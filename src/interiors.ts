@@ -207,6 +207,7 @@ export class Interiors {
       return t
     }:undefined
     this.phys.ceiling=room?room.y+room.h:Infinity
+    this.phys.soffit=room?.soffits?(x,z,feet)=>room.y+room.headroom(...room.toRoom([x,z]),feet-room.y):undefined
     this.phys.elevation=room?room.y-room.l.b.base:0
     this.phys.upper=room&&(!room.ground||room.joined&&!healthPlace(room.l.b.ref))?room.y:undefined
     this.phys.interiorHeight=room?.decks.length?(x,z)=>{
@@ -299,7 +300,7 @@ export class Interiors {
         far.setVisible(true)
         if(v<0)continue
         phys.passage=path
-        phys.stairs=[];phys.furniture=this.blank;phys.sight=undefined;phys.viewCast=undefined
+        phys.stairs=[];phys.furniture=this.blank;phys.sight=undefined;phys.viewCast=undefined;phys.soffit=undefined
         break
       }
     }

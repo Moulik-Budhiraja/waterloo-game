@@ -49,6 +49,14 @@ The shared floor indicator stood 9 mm off the wall and Porter's middle board 19 
 - The mural panel is plain flowing lines. Do not copy the artist's figures.
 - Ten ceiling strips over the lounge gave way to the bands and downlights, so Porter has 975.
 
+## Camera under the lounge ceiling
+
+The indoor camera used the ceiling over the player for every point of its arm. Walking south out of the lounge with the view raised, the player was already under the 4.143 m ceiling while the lens was still under the lounge, so it rose 247 mm into the centre light recess and 266 mm into the west one.
+
+A room can now set `soffits`. The camera then reads `headroom` over each arm sample and over the shifted lens. Only Porter level 2 sets it. Other buildings keep the ceiling over the player. Leaving the room, changing floor or entering a passage clears it. `tests/porter.test.mjs` walks both directions at 30 and 60 frames a second and compares the lens and the line to the player's head with the ceiling on every frame.
+
+The three light recesses were open above their lit panels for 65.5 mm at the mural wall and 10 mm at the south face. Each now has an end cap at the wall, and the south backing reaches the face. The same test file casts 336 upward rays at the drawn triangles.
+
 ## Not confirmed
 
 No dated photo of the current Porter unit was found. The model, colours, screen text, pad outline, label size, scanner housing size and printer position are inferred. The red bulkhead and round shelves in the desk photos are not modelled.
@@ -65,4 +73,6 @@ No dated photo of the current Porter unit was found. The model, colours, screen 
 - Take a button's centre from its own corners. A fixed height above a tilted panel's lowest point lands off centre. Its slab shares a mesh with the prompt text, so the test splits loose pieces first.
 - A flat decal on a curved part floats at its centre. `decal()` in `tools/self-check.py` puts a row of vertices at every ring of the arm, so the label follows it.
 - The `display` prop's foot is 18 mm above its origin. Place it 18 mm below the surface or it hovers.
+- A ceiling that changes height within one floor needs `r.soffits=true`, or a raised camera behind a player who has just left the low part rises into it.
+- A single-sided closing face needs its backing box to reach it. A 10 mm gap behind the lounge's south face let an upward ray through.
 - `tools/build.mjs` can hang on the host when run from a task folder, with esbuild blocked opening a parent folder under Library.

@@ -176,6 +176,8 @@ export class Chase {
       }
     }
     if(cabin)cy=Math.min(cy,physics.roof(p.x,p.z,p.y)-.191)
+    // The shoulder offset can carry the lens under a lower part of the ceiling.
+    if(physics.soffit)cy=Math.min(cy,Math.max(y,physics.soffit(p.x+dx*d+c*this.shoulder,p.z+dz*d-s*this.shoulder,p.y)-.15))
     if(p.swimming){
       // Keep the sight line clear of the raised shore behind a swimmer.
       d=Math.min(3.7,d)
