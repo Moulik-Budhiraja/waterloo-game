@@ -1,3 +1,4 @@
+import {oldPostMask,oldPostPanels} from './old-post-apron.ts'
 import {graduateMask} from './graduate-steps.ts'
 import {amosMask,amosPanels} from './amos-entrance.ts'
 import {roslinMask} from './roslin-corner.ts'
@@ -979,6 +980,7 @@ ${lotMask}
 ${driveMask}
 ${dietzMask}
 ${pommelMask}
+${oldPostMask}
 ${amosMask}
 ${roslinMask}
 ${princessMask}
@@ -1027,6 +1029,7 @@ if(lazaridis>0.){
   float slabsWeight=lazaridis*smoothstep(-16.,-13.,uv.y);
   walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(1.65,.4),1.775),slabsWeight);
 }
+${oldPostPanels}
 ${amosPanels}
 if(driveway>0.){
   vec2 uv=mat2(.9,.435,-.435,.9)*(p-vec2(1247.5,-258.49));

@@ -1,3 +1,4 @@
+import {oldPostApron} from './old-post-apron.ts'
 import {alApron} from './arts-plan.ts'
 import {amosApron} from './amos-entrance.ts'
 import {roslinSurface} from './roslin-corner.ts'
@@ -64,7 +65,7 @@ export class Acoustics {
 }
 export function floorType(terrain:Ground,x:number,z:number,room?:Room){
   if(room)return room.l.b.ref==='LIB'?'carpet':'tile'
-  if(alApron(x,z)||amosApron(x,z)||onPommelGutter(x,z))return 'paving'
+  if(alApron(x,z)||oldPostApron(x,z)||amosApron(x,z)||onPommelGutter(x,z))return 'paving'
   const lot=roslinSurface(x,z)||pommelSurface(x,z)||princessSurface(x,z)||dietzSurface(x,z)||driveGround(x,z)||lotGround(x,z,terrain)
   if(lot)return lot==='asphalt'?'asphalt':lot==='bed'||lot==='lawn'?'grass':'paving'
   const court=courtGround(x,z)

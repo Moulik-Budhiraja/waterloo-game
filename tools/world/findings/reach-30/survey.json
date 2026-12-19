@@ -1,0 +1,9 @@
+{
+  "site": "South side of Old Post Road, bend west of Old Post Crossing",
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=535805,4812790,535830,4812815&bboxSR=26917&imageSR=26917&size=650,650&layers=show:44&format=jpg&f=image",
+  "spring2025": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=535805,4812790,535830,4812815&bboxSR=26917&imageSR=26917&size=480,480&layers=show:42&format=jpg&f=image",
+  "sidewalk": "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Sidewalks/FeatureServer/0/query?objectIds=113&outFields=*&outSR=26917&f=json",
+  "measurement": "North up, EPSG:26917. On the 650 px export, the mouth runs approximately from (300,331) to (407,398), 4.86 m at 26 px/m. The east edge is clearer in spring 2025. Native aerial resolution is 10 cm.",
+  "fit": "The mapped curb sits roughly 0.6 to 0.8 m roadward of the image. Retain its bend and fit 4.87 m of lowered curb to it. Extend panels to the back of the existing 2 m sidewalk. City segment 7302 is concrete.",
+  "limits": "No matching street panorama could be verified. Joint spacing, apron finish and drop height are inferred. The private walk and house beyond the sidewalk remain generic."
+}
