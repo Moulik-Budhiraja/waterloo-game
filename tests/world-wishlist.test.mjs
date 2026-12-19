@@ -17,14 +17,15 @@ function claim(s,id,{admin=true,actor,worker='w'}={}){
  assert.ok(job,'expected to claim '+id)
  return job
 }
-function build(s,job,head,{admin=true,actor}={}){
+function build(s,job,head,{admin=true,actor,stage='Done',views=true}={}){
  const t=s.tasks.find(t=>t.id===job.id)
- t.demo='/demo/'+job.id+'/a.jpg';t.context='/demo/'+job.id+'/b.jpg'
+ if(views){t.demo='/demo/'+job.id+'/a.jpg';t.context='/demo/'+job.id+'/b.jpg'}
  t.lease.upload={base:job.base,head,key:'k'+head,received:1,count:1}
- apply(s,'submit',{...job,head,stage:'In review',summary:'Built it. '+proof},admin,Date.now(),actor)
+ const result=apply(s,'submit',{...job,head,stage,summary:'Built it. '+proof},admin,Date.now(),actor)
  s.world.head=head
+ return result
 }
-const judge=s=>s.tasks.find(t=>t.step==='judge'&&t.stage==='Pending')
+const extra=s=>s.tasks.filter(t=>!t.item).map(t=>t.id)
 test('every wishlist file is valid',()=>{
  const items=load()
  assert.ok(items.length>=20)
@@ -78,7 +79,7 @@ test('an accepted spec with several milestones adds a chain before the final bui
  assert.deepEqual(stages(items,[...rows,...add],()=>spec(3)).add,[])
  assert.deepEqual(stages(items,rows,()=>spec(1)),{add:[],depends:[]})
 })
-test('a passing judge from the other provider accepts the build and releases dependents',()=>{
+test('a submitted build is final and releases the next build without any review',()=>{
  const s=world()
  apply(s,'add',{tasks:plan([item('base'),item('next',['base'],{tier:1})],[])},true)
  const curator=claim(s,'spec-base')
@@ -86,54 +87,42 @@ test('a passing judge from the other provider accepts the build and releases dep
  assert.equal(curator.step,'spec')
  apply(s,'submit',{...curator,stage:'Done',summary:'Wrote design/specs/base.md with one milestone.'},true)
  const job=claim(s,'build-base')
- assert.equal(job.model,'fable')
- build(s,job,sha(2))
- const j=judge(s)
- assert.equal(j.model,'astra');assert.equal(j.level,'high');assert.equal(j.pool,'any');assert.equal(j.item,'base')
- assert.match(j.instructions,/design\/guides\/judge\.md/);assert.match(j.instructions,new RegExp(sha(2)))
- const review=claim(s,j.id)
- assert.equal(review.inputs[0].result,undefined,'judges never see the builder report')
- assert.equal(review.inputs[0].revision,sha(2))
- apply(s,'submit',{...review,base:s.world.head,stage:'Done',summary:'Scores: look 4, feel 4, spec 5\n'+proof+'\nFollow-up: An old curb at the east gate.'},true)
- assert.equal(s.tasks.find(t=>t.id==='build-base').stage,'Done')
- assert.ok(!s.tasks.some(t=>t.id.startsWith('follow-')),'judges never create follow-up tasks')
- assert.equal(board(s).tasks.find(t=>t.id==='build-next').waiting.length,1)
- assert.equal(board(s).progress.finished,1)
+ assert.equal(job.model,'fable');assert.equal(job.step,'build')
+ assert.match(job.instructions,/design\/guides\/builder\.md/)
+ assert.deepEqual(build(s,job,sha(2)),{stage:'Done',synced:true,revision:sha(2)})
+ assert.deepEqual(extra(s),[],'no review, repair or follow-up task exists')
+ apply(s,'submit',{...claim(s,'spec-next'),stage:'Done',summary:'Wrote design/specs/next.md.'},true)
+ assert.equal(board(s).tasks.find(t=>t.id==='build-next').ready,true)
+ // A builder used to the old flow may still submit In review.
+ build(s,claim(s,'build-next'),sha(3),{stage:'In review'})
+ assert.equal(s.tasks.find(t=>t.id==='build-next').stage,'Done')
+ assert.deepEqual(extra(s),[])
+ assert.equal(board(s).progress.finished,2)
+ assert.equal(board(s).progress.specced,2)
 })
-test('a failed judgement restarts the same build and three failures return the spec',()=>{
+test('a contributor build is final too, and a visible build still needs both views and a reference',()=>{
  const s=world()
- apply(s,'add',{tasks:plan([item('base',[],{kind:'system'})],[])},true)
- apply(s,'submit',{...claim(s,'spec-base'),stage:'Done',summary:'Spec written.'},true)
- for(let attempt=1;attempt<=3;attempt++){
-  const job=claim(s,'build-base')
-  assert.equal(job.attempt,attempt)
-  if(attempt>1)assert.match(job.instructions,new RegExp('Finding '+(attempt-1)))
-  build(s,job,sha(attempt+1))
-  const j=judge(s)
-  assert.equal(j.model,'opus')
-  apply(s,'submit',{...claim(s,j.id),base:s.world.head,stage:'Blocked',summary:'Finding '+attempt+': the pole floats 0.3 m above the curb at 10 m east.'},true)
-  assert.equal(board(s).tasks.find(t=>t.id===j.id).archived,true)
- }
- const rows=new Map(s.tasks.map(t=>[t.id,t]))
- assert.equal(rows.get('spec-base').stage,'Pending')
- assert.match(rows.get('spec-base').instructions,/Finding 1[\s\S]*Finding 3/)
- assert.equal(rows.get('build-base').stage,'Pending')
- assert.equal(rows.get('build-base').attempt,1)
- assert.equal(board(s).tasks.find(t=>t.id==='build-base').ready,false)
- assert.ok(!s.tasks.some(t=>t.id.startsWith('fix-')))
- apply(s,'recover',{},true)
- assert.ok(!s.tasks.some(t=>t.id.startsWith('fix-')),'recovery leaves wishlist items alone')
-})
-test('a contributor never judges their own build',()=>{
- const s=world()
- apply(s,'add',{tasks:plan([item('base')],[])},true)
  s.roster={keys:[],until:Infinity}
- apply(s,'submit',{...claim(s,'spec-base'),stage:'Done',summary:'Spec written.'},true)
+ apply(s,'add',{tasks:plan([item('base')],[])},true)
+ apply(s,'submit',{...claim(s,'spec-base',{admin:false,actor:7}),stage:'Done',summary:'Spec written.'},false,Date.now(),7)
  const job=claim(s,'build-base',{admin:false,actor:7})
+ assert.throws(()=>build(s,job,sha(2),{admin:false,actor:7,views:false}),/demo photograph/)
+ assert.throws(()=>apply(s,'submit',{...job,stage:'Done',summary:'Built it without a reference link at all.'},false,Date.now(),7))
  build(s,job,sha(2),{admin:false,actor:7})
- const j=judge(s)
- assert.deepEqual(apply(s,'claim',{worker:'w',protocol:1,id:j.id},false,Date.now(),7),[])
- assert.equal(claim(s,j.id,{admin:false,actor:8}).id,j.id)
+ assert.equal(s.tasks.find(t=>t.id==='build-base').stage,'Done')
+ assert.deepEqual(extra(s),[])
+})
+test('a blocked build holds its dependents and recovery leaves wishlist work alone',()=>{
+ const s=world()
+ apply(s,'add',{tasks:plan([item('base',[],{kind:'system'}),item('next',['base'],{tier:1,kind:'system'})],[])},true)
+ for(const id of ['spec-base','spec-next'])apply(s,'submit',{...claim(s,id),stage:'Done',summary:'Spec written.'},true)
+ const job=claim(s,'build-base')
+ assert.equal(job.model,'astra')
+ apply(s,'submit',{...job,stage:'Blocked',summary:'The save store from save-state is missing.'},true)
+ assert.equal(board(s).tasks.find(t=>t.id==='build-next').held,true)
+ apply(s,'recover',{},true)
+ assert.deepEqual(extra(s),[])
+ assert.equal(s.tasks.find(t=>t.id==='build-base').stage,'Blocked')
 })
 test('legacy tasks can be retired without touching running or wishlist work',()=>{
  const s=world()

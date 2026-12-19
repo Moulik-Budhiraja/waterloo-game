@@ -1,13 +1,12 @@
 # Builder guide
 
-You build one milestone of one wishlist item, exactly as its spec describes. A judge from a different model provider will rerun the spec's acceptance checks on your result without reading your report. It passes or fails the attempt, and a failed attempt goes to a fresh builder.
+You build one milestone of one wishlist item, exactly as its spec describes. Nobody reviews your work after you submit. It goes straight into the shared game and the next builder starts from it, so the acceptance checks you run yourself are the only check it gets.
 
 ## Read first
 
 - [The game direction](../direction.md).
-- The spec named in your task, `design/specs/ID.md`, in full. Your task says which milestone to build. Earlier milestones are already accepted.
+- The spec named in your task, `design/specs/ID.md`, in full. Your task says which milestone to build. Earlier milestones are already built.
 - The accepted specs and code of the item's dependencies.
-- The findings from failed attempts, if your task includes them. The previous attempt's files are still in the item's folders. Rework or delete them as needed. Fix the cause of each finding, never only the symptom the judge happened to record.
 
 ## Build
 
@@ -24,4 +23,4 @@ Run the focused tests for what you changed and `npm run check`. Leave the full s
 
 ## Submit
 
-Upload the close view from the first acceptance check with `demo` and a wide view with `context`. Submit `In review` with a report of at most 4,000 characters containing the spec path and milestone, each acceptance check with its result, the HTTPS reference you compared against, the hooks you added or changed and a `Deviations:` line, which says "none" when there are none. Submit `Blocked` only when a dependency is missing or broken, and name it.
+Upload the close view from the first acceptance check with `demo` and a wide view with `context`. Submit `Done` with a report of at most 4,000 characters containing the spec path and milestone, each acceptance check with its result, the HTTPS reference you compared against, the hooks you added or changed and a `Deviations:` line, which says "none" when there are none. Submit `Blocked` only when a dependency is missing or broken, and name it.

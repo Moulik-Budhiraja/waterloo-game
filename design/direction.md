@@ -1,6 +1,6 @@
 # Game direction
 
-Every curator, builder and judge reads this page first. When a spec and this page disagree, this page wins. Moulik edits it. Agents never do.
+Every lister, curator, builder and grader reads this page first. When a spec and this page disagree, this page wins. Moulik edits it. Agents never do.
 
 ## The game
 

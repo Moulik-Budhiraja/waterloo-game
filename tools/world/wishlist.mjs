@@ -7,7 +7,7 @@ export const kinds=['asset','landmark','system','mechanic','activity','ui','tech
 const bases=['place','feel','both']
 const root=fileURLToPath(new URL('../../design/wishlist/',import.meta.url))
 // Claude Fable makes the Blender work, Astra the simulation and engine code
-// and Opus the parts players feel directly. Judges use the other provider.
+// and Opus the parts players feel directly.
 export const builder=kind=>['asset','landmark'].includes(kind)?'fable':['system','tech'].includes(kind)?'astra':'opus'
 export const visible=kind=>!['system','tech'].includes(kind)
 

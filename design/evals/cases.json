@@ -1,0 +1,10 @@
+[
+ {"item": "feature-modules", "build": true, "why": "The first foundation. Every builder depends on its hooks, and it is engine work with nothing to look at."},
+ {"item": "melee-punching", "build": true, "why": "The core fighting feel, which the old pipeline produced with no variety."},
+ {"item": "fast-travel-sky-switch", "build": false, "why": "A mechanic ported from GTA with exact timings that Moulik corrected twice."},
+ {"item": "wanted-level", "build": false, "why": "A connected system ported from GTA that touches witnesses, police and the map."},
+ {"item": "vehicle-handling-physics", "build": false, "why": "Driving feel with per-vehicle numbers, which players notice in the first minute."},
+ {"item": "compact-crossovers-2019-2026", "build": true, "why": "A Blender asset family placed across the whole map, with fictional makes."},
+ {"item": "tree-norway-maple", "build": false, "why": "A real-world asset driven by city inventory data and seasonal change."},
+ {"item": "phone-shell", "build": false, "why": "The main interface, styled after the GTA phone with our own design."}
+]

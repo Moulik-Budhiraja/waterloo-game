@@ -37,10 +37,10 @@ function graph(tasks){
  for(const t of tasks)visit(t.id)
  return {byId,held}
 }
-// Wishlist tasks carry their item, step and milestone. Their judges come
-// from another provider and a failed judgement restarts the same task.
-const steps=['spec','build','judge']
-export const judgeModel=model=>model==='astra'?'opus':'astra'
+// Wishlist tasks carry their item, step and milestone. They run one way:
+// an accepted spec releases its builds and a submitted build is final.
+// Evals of the guides, outside the board, decide whether the output is good.
+const steps=['spec','build']
 function create({place,releaseBlocker,id,title,instructions,role,deps=[],refs=[],view='approach',model='astra',pool='any',item,step,milestone}){
  requireThat(allowedId(id)&&valid(title,120)&&valid(instructions,8000),'Missing or invalid task fields')
  requireThat(item===undefined||allowedId(item)&&steps.includes(step)&&(milestone===undefined||Number.isSafeInteger(milestone)&&milestone>=1&&milestone<=8),'Invalid wishlist item')
@@ -52,7 +52,7 @@ function create({place,releaseBlocker,id,title,instructions,role,deps=[],refs=[]
  }
  let level
  try{level=effort(role,model)}catch(e){requireThat(false,e.message)}
- const wish=item===undefined?{}:{item,step,...(milestone?{milestone}:{}),brief:instructions}
+ const wish=item===undefined?{}:{item,step,...(milestone?{milestone}:{})}
  return {...(releaseBlocker===true?{releaseBlocker:true}:{}),...(place?{place}:{}),...wish,id,title,instructions,role,deps,refs,view,model,pool,level,owner:label(model,level),stage:'Pending',notes:instructions}
 }
 export function board(state,now=Date.now()){
@@ -88,16 +88,11 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  const audit=t=>{
   requireThat(t.demo&&t.context,'Two views required for review',409)
   const id='qa-'+crypto.randomUUID()
-  const job=t.item?create({id,item:t.item,step:'judge',...(t.milestone?{milestone:t.milestone}:{}),role:'review',pool:'any',model:judgeModel(t.model),
-   title:('Judge · '+t.title).slice(0,120),refs:['https://world.moulik.dev'+t.demo,'https://world.moulik.dev'+t.context,...(t.refs||[]).slice(0,28)],
-   instructions:'Judge attempt '+(t.attempt??1)+' of '+t.id+' at revision '+t.revision+'. Follow design/guides/judge.md. The spec is design/specs/'+t.item+'.md. '+
-    (t.milestone?'Judge milestone '+t.milestone+' only.':'Judge the last milestone in the spec, together with the coverage across the map.')+
-    ' The first two references are the submitted close and wide views. You do not receive the builder report.'}):create({id,place:t.place,role:'review',pool:'host',title:('Visual check · '+t.title).slice(0,120),
+  const job=create({id,place:t.place,role:'review',pool:'host',title:('Visual check · '+t.title).slice(0,120),
    refs:['https://world.moulik.dev'+t.demo,'https://world.moulik.dev'+t.context,...(t.refs||[]).slice(0,28)],
    instructions:'Independently inspect both actual images and the newest applicable primary source for '+t.id+'. Check the underlying output in the previous runs folder if present. Compare geometry, proportions, physical contacts, material scale, lighting and text. Check neighbouring surfaces, travel clearance and a second viewpoint. For transport check grade, tracks, curbs and walking height. Report the URL, measured differences, uncertainties and any defect. Mark this audit Done only when the evidence demonstrates a pass. Otherwise mark Blocked with a specific repair. Never approve the original task.'+(gameplay(t)?playReview:'')})
   job.checks=t.id
   t.audit=id
-  if(t.item)t.builder=actor??'host'
   state.tasks.unshift(job);log(job,'Independent visual check requested')
   return {id}
  }
@@ -106,21 +101,6 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   delete t.repairTicket
   t.stage='Pending';t.notes=t.instructions;t.owner=label(t.model,t.level)
   log(t,note)
- }
- // A failed judgement sends the same build back with the findings. After
- // three failures the spec is rewritten with all of them and the build waits.
- const retry=(t,findings)=>{
-  t.failures=[...(t.failures??[]),findings.slice(0,1500)].slice(-3)
-  t.attempt=(t.attempt??1)+1
-  const spec=state.tasks.find(row=>row.id==='spec-'+t.item)
-  if(t.attempt>3&&spec?.stage==='Done'){
-   spec.respec=(spec.respec??0)+1
-   spec.instructions=spec.brief+'\nThree builds of '+t.id+' failed judging. Rewrite the spec so the cause cannot recur. Keep the number of milestones. Findings:\n'+t.failures.join('\n---\n')
-   reset(spec,'Spec returned after three failed builds of '+t.id)
-   t.attempt=1;t.failures=[]
-  }
-  t.instructions=t.brief+(t.failures.length?'\nFindings from failed attempts, newest last:\n'+t.failures.join('\n---\n'):'')
-  reset(t,t.failures.length?'Attempt '+t.attempt+' after a failed judgement':'Waiting for a rewritten spec')
  }
  for(const t of state.tasks)if(t.lease?.expires<=now)reset(t,'Claim expired. Available again.')
  for(const t of state.tasks)if(t.stage==='Pending'&&t.level==='low'&&t.model!=='neon'&&t.role){
@@ -149,8 +129,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   if(!free)return []
   const {byId}=graph(state.tasks)
   const eligible=state.tasks.filter(t=>t.stage==='Pending'&&(!id||t.id===id)&&models.includes(t.model)
-   &&(t.pool==='any'||t.pool===(admin?'host':'community'))&&t.deps.every(q=>byId.get(q).stage==='Done')
-   &&!(t.step==='judge'&&!admin&&byId.get(t.checks)?.builder===actor))
+   &&(t.pool==='any'||t.pool===(admin?'host':'community'))&&t.deps.every(q=>byId.get(q).stage==='Done'))
   return eligible.slice(0,Math.min(free,count)).map(t=>{
    const token=crypto.randomUUID()
    const play=visual(t)&&gameplay(t)
@@ -162,10 +141,9 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    const inputs=t.deps.map(q=>{const {id,title,notes}=byId.get(q);return {id,title,result:notes}})
    if(t.checks){
     const source=byId.get(t.checks)
-    // Judges see the attempt, never the builder's report.
-    if(source)inputs.push({id:source.id,title:source.title,...(t.item?{}:{result:source.notes}),revision:source.revision})
+    if(source)inputs.push({id:source.id,title:source.title,result:source.notes,revision:source.revision})
    }
-   if(t.item)return {id:t.id,token,base:t.lease.base,expires:t.lease.expires,title:t.title,instructions:t.instructions+focus,role:t.role,model:t.model,effort:t.level,refs:t.refs,item:t.item,step:t.step,milestone:t.milestone,attempt:t.attempt??1,inputs}
+   if(t.item)return {id:t.id,token,base:t.lease.base,expires:t.lease.expires,title:t.title,instructions:t.instructions+focus,role:t.role,model:t.model,effort:t.level,refs:t.refs,item:t.item,step:t.step,milestone:t.milestone,inputs}
    return {id:t.id,token,base:t.lease.base,expires:t.lease.expires,title:t.title,instructions:t.instructions+focus+(t.checks?scope:'')+(play?playBrief:'')+(t.checks&&gameplay({id:t.checks})&&!t.instructions.includes(playReview)?playReview:'')+(visual(t)?'\nOpen and inspect the actual result. Upload demo (close) and context (distinct wide or reverse) with the CLI. Check physical scale, lighting, stretched textures, clipping and one unrequested neighbouring case. Include a specific comparison with an https reference in your report. Compare to the newest relevant real photo or plan, cite its URL, describe visible discrepancies, unsupported text and seams, and note inferred details. For streets and paths capture the complete junction and the next connection on both sides, in addition to eye-level views. Match the reference orientation and check both walking and visible surfaces, markings, seams and transitions.':'') ,role:t.role,model:t.model,effort:t.level,refs:t.refs,place:t.place,inputs}
   })
  }
@@ -194,22 +172,19 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    t.submission={stage,summary}
    t.stage='In review';t.notes='Community result received. Waiting for a maintainer to verify it.'
   }else{
-   t.stage=stage==='Done'&&(visual(t)||t.fixes)?'In review':stage
+   // A wishlist build is final when submitted. Nothing grades it on the board.
+   t.stage=t.item?(stage==='Blocked'?'Blocked':'Done'):stage==='Done'&&(visual(t)||t.fixes)?'In review':stage
    t.notes=summary
   }
   log(t,t.notes)
   if((admin||synced)&&visual(t)&&t.stage==='In review')audit(t)
-  if(t.step==='judge'&&t.stage==='Blocked'){
-   const source=state.tasks.find(row=>row.id===t.checks&&row.audit===t.id)
-   if(source?.stage==='In review')retry(source,summary)
-  }
-  if((admin||t.item)&&synced&&t.checks&&t.stage==='Done'&&t.level==='high'){
+  if(admin&&synced&&t.checks&&t.stage==='Done'&&t.level==='high'){
    const source=state.tasks.find(row=>row.id===t.checks&&row.audit===t.id)
    if(source?.stage==='In review'&&source.revision&&!source.submission&&!source.repair&&source.demo&&source.context){
     const url=summary.match(/https:\/\/[^\s]+/)[0]
     const comparison=summary.length<=1600?summary:(url.slice(0,750)+' '+summary.slice(0,840))
     apply(state,'review',{id:source.id,stage:'Done',comparison,summary:source.notes},true,now,actor)
-    const issue=!t.item&&summary.match(/^Follow-up:\s*(.+)$/im)?.[1]?.trim()
+    const issue=summary.match(/^Follow-up:\s*(.+)$/im)?.[1]?.trim()
     if(issue){
      const job=create({id:'follow-'+t.id,place:source.place,role:'build',title:('Follow-up · '+issue).slice(0,120),
       instructions:'Reproduce this independent issue found during '+t.id+'. Fix only the verified defect, add a regression check and capture both in-game views. '+issue,refs:source.refs})

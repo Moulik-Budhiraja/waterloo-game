@@ -1,16 +1,18 @@
 # How Waterloo Walk gets built
 
-Work is organised by thing. Each item on the wishlist is one thing we want in the game, owned across the whole map: house exteriors, the interior generator, Dana Porter Library, fences, street lights, the police response, a quest. One curator writes the spec for an item, builders build it everywhere it belongs and a judge decides whether each attempt passes. Information only moves forward. No stage talks to an earlier one.
+Work is organised by thing. Each item on the wishlist is one thing we want in the game, owned across the whole map: house exteriors, the interior generator, Dana Porter Library, fences, street lights, the police response, a quest. A curator writes the spec for an item and builders build it everywhere it belongs. The board runs this one way. Nothing grades or sends back work while it runs, and a submitted build is final. Quality comes from evals of the guides, run before and outside the board.
 
 ## Stages
 
-1. The wishlist in `design/wishlist/` lists every item. List-making models extend it under Moulik's direction.
+1. The wishlist in `design/wishlist/` lists every item. List-making models follow [the lister guide](guides/lister.md) and extend it under Moulik's direction.
 2. A curator claims `spec-ID`, follows [the curator guide](guides/curator.md) and writes `design/specs/ID.md`. The spec says exactly what to build, with references, numbers, edge cases, the rollout across the map, milestones and acceptance checks.
-3. A builder claims `build-ID` or one of its milestones, follows [the builder guide](guides/builder.md) and builds what the spec says. Code for the item goes in `src/things/ID/` and Blender sources in `tools/things/ID/`.
-4. Submitting a build creates a judge task for a model from a different provider. The judge follows [the judge guide](guides/judge.md), sees the spec, the references and the submitted views, reruns the spec's acceptance checks and passes or fails the attempt. The judge never reads the builder's report.
-5. A pass accepts the build and releases items that depend on it. A fail sends the same build task back to the queue with the judge's findings, and a fresh builder starts again. After three failed attempts the spec goes back to a curator with every finding attached, and the build waits for the new spec.
+3. A builder claims `build-ID` or one of its milestones, follows [the builder guide](guides/builder.md), builds what the spec says, runs the spec's acceptance checks itself and submits. Code for the item goes in `src/things/ID/` and Blender sources in `tools/things/ID/`. The submission goes straight into the shared game and releases the next milestone and the items that depend on it.
 
-Items wait for their dependencies. A spec waits for the specs of the items it depends on, so it can use their interfaces. A build waits for its own spec and for the accepted builds of its dependencies. Foundation items (tier 0) come first.
+Items wait for their dependencies. A spec waits for the specs of the items it depends on, so it can use their interfaces. A build waits for its own spec and for the finished builds of its dependencies. Foundation items (tier 0) come first. A builder that finds a dependency missing or broken submits `Blocked`, which holds everything that depends on that build until a maintainer looks at it.
+
+## Evals
+
+Evals decide whether the guides are good enough to let the board run. An eval run gives a fixed set of sample items in `design/evals/cases.json` to curators and builders exactly as the board would, then a grader from the other model provider scores each spec and build with [the grader guide](guides/grader.md). Moulik rates a sample of the same outputs, and the report shows where the graders agree with him. A pattern of low scores is fixed by changing a guide, never by correcting one item. See [the eval guide](evals/README.md).
 
 ## Wishlist items
 
@@ -38,4 +40,4 @@ The host script `node tools/world/wishlist.mjs` checks the files, adds board tas
 
 ## Direction
 
-[The game direction](direction.md) is the source of truth for what the game is. Moulik edits it and the three guides. Changing a guide changes every future spec, build or judgement, so that is where to correct a pattern of bad results.
+[The game direction](direction.md) is the source of truth for what the game is. Moulik edits it and the guides. Changing a guide changes every future list, spec and build, so that is where to correct a pattern of bad results, and an eval run checks the change.
