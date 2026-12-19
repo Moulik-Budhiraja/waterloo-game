@@ -1,3 +1,7 @@
+import {entranceLevel} from '../../levels.ts'
+import {two} from '../../eng-two-plan.ts'
+import {contains,type Location} from './coverage.ts'
+import {routing} from './routing.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {SaveState} from '../save-state/service.ts'
@@ -16,7 +20,7 @@ function accepts(raw:unknown):raw is Saved{
   const {mobile,...rest}=raw as Saved
   return directoryAccepts(rest)&&(mobile===undefined||validCarrier(mobile))
 }
-export type PhoneNetwork=import('./network.ts').PhoneNetwork&Omit<Carrier,'save'|'stop'|'subscribe'>
+export type PhoneNetwork=import('./network.ts').PhoneNetwork&Omit<Carrier,'save'|'stop'|'subscribe'|'reception'>&Omit<ReturnType<typeof routing>,'stop'|'sample'>
 type Choice=[string,()=>void,boolean?]
 const id='phone-network-and-numbers'
 export default {
@@ -29,7 +33,9 @@ export default {
     let status=store.snapshot(id).status
     const proofs=[...(home.phone?[home.phone]:[]),...city.state.data.phoneReceipts??[]]
     const saved=accepts(ctx.saved)?ctx.saved:undefined
-    const service=network(r,saved&&{manifest:saved.manifest,extra:saved.extra,events:saved.events},proofs,()=>{
+    const directoryState=saved&&{...saved}
+    if(directoryState)delete directoryState.mobile
+    const service=network(r,directoryState,proofs,()=>{
       ctx.checkpoint()
       status=store.snapshot(id).status
     },['corrupt','unsupported','migration-failed','newer'].includes(status))
@@ -39,6 +45,18 @@ export default {
     function sync(){
       if(count!==r.size()){service.sync();count=r.size()}
     }
+    const register=r.register,identityPage=r.identityPage
+    r.register=(...args)=>{
+      const changed=register(...args)
+      if(changed)sync()
+      return changed
+    }
+    r.identityPage=batch=>{
+      const changed=identityPage(batch)
+      if(changed)sync()
+      return changed
+    }
+    ctx.onCleanup(()=>{r.register=register;r.identityPage=identityPage})
     const known=r.known
     r.known=(a,b)=>{
       const person=known(a,b),entry=service.contact(a,b)
@@ -77,7 +95,7 @@ export default {
         city.show('Contacts',['My number · '+(service.self('player')?.number??'Unavailable'),
           ...entries.map(e=>e.name+' · '+e.number)].join('\n'),[['Back',()=>city.phone()]])
       }
-      const entries=[...listings].sort((a,b)=>a[1].localeCompare(b[1]))
+      const entries=service.businesses().sort((a,b)=>a[1].localeCompare(b[1]))
       function page(start:number){
         const buttons:Choice[]=[]
         if(start>0)buttons.push(['Previous',()=>page(start-6)])
@@ -93,7 +111,26 @@ export default {
       return !d.devices?.left&&!d.devices?.revoked&&!d.custody
     })
     ctx.onCleanup(phone.stop)
-    city.mobile=mobile(city,phone,clock)
+    const {rooms,player}=ctx
+    function position():Location{
+      const desk=city.state.data.devices?.left
+      if(desk)return {...desk,place:'LIB-desk',grade:2,level:2}
+      const room=rooms.active
+      if(!room)return 'outside'
+      const {l,level}=room,place=l.b.ref||String(l.b.id)
+      const [x,z]=room.toRoom([player.x,player.z])
+      return {place,level,x,z,y:player.y,grade:entranceLevel(l),
+        tunnel:place==='E2'&&level===0&&contains(two.outline(0),x,z)}
+    }
+    const route=routing(phone,service,position)
+    const transfer=()=>route.sample(true)
+    function observe(on:boolean){
+      rooms.onLiftTransfer=on?transfer:undefined
+      if(on)route.sample()
+    }
+    observe(true)
+    ctx.onCleanup(()=>{observe(false);route.stop()})
+    city.mobile=mobile(city,phone,clock,route.sample)
     purchases.set(city.state,city.mobile.sync)
     ctx.onCleanup(()=>{purchases.delete(city.state);city.mobile?.off();city.mobile=undefined})
     const events:unknown[]=[]
@@ -102,7 +139,7 @@ export default {
       ctx.onCleanup(phone.subscribe(e=>events.push(e)))
       ctx.onCleanup(service.subscribe('player',e=>events.push(e)))
     }
-    const qa=link.qa?{phone,fixture,probe:service,status:()=>status,directory,digits,
+    const qa=link.qa?{route,observe,place:route.location,volumes:route.registerCoverage,channel:route.can,callback:route.callback,endpoints:route.endpoint,provider:routing,first:[...listings.keys()][0],phone,fixture,probe:service,status:()=>status,directory,digits,
       trace:()=>structuredClone(events),snapshot:phone.save,commit:service.exchange,
       advanceTo:(untilMs:number)=>clock.skip({owner:'phoneQA',id:String(++serial),untilMs,reason:'test'}),
       interrupt:(instant:number)=>clock.registerSchedule('phoneQA','stop',{once:[{instant,kind:'interrupt',id:'halt'}]}),
@@ -121,12 +158,13 @@ export default {
       isolated:network,reserved:()=>new Directory(2999999)}:{}
     city.numbers={offer,topic,finish,options,...qa}
     ctx.onCleanup(()=>{city.numbers=undefined})
-    const {save,stop,confirm,prepare,sync:refresh,...api}=service
-    const {save:savePhone,stop:stopPhone,subscribe,...operations}=phone
-    return {service:Object.freeze({...api,...operations,subscribe(holder:string,fn:Parameters<typeof subscribe>[0]|Parameters<typeof api.subscribe>[1]){
+    const {save,stop,confirm,prepare,sync:refresh,slot,...api}=service
+    const {save:savePhone,stop:stopPhone,reception,subscribe,...operations}=phone
+    const {stop:stopRoute,sample,...channels}=route
+    return {service:Object.freeze({...api,...operations,...channels,subscribe(holder:string,fn:Parameters<typeof subscribe>[0]|Parameters<typeof api.subscribe>[1]){
       const off=api.subscribe(holder,fn as Parameters<typeof api.subscribe>[1])
       const release=holder==='player'?subscribe(fn as Parameters<typeof subscribe>[0]):undefined
       return ()=>{off();release?.()}
-    }}),save:()=>({...save(),mobile:savePhone()}),update(){sync();city.mobile?.sync()},teardown:stop}
+    }}),save:()=>({...save(),mobile:savePhone()}),update(){sync();if(rooms.onLiftTransfer===transfer)route.sample();city.mobile?.sync()},teardown:stop}
   }
 } satisfies Thing

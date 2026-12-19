@@ -32,3 +32,19 @@ export function directory(extra:string[]=[]){
   if(dir.append(rows.map(([key])=>key))!=='ok'||dir.append(extra)!=='ok')throw Error('Invalid phone manifest')
   return dir
 }
+
+export type Source={city:string,count:number,branches?:boolean}
+export function generated(sources:Source[]){
+  const dir=new Directory(),keys:string[]=[],shops=new Set<string>()
+  if(!Array.isArray(sources)||!sources.length)throw Error('Missing ranges')
+  for(const {city,count,branches} of sources){
+    if(!city||typeof city!=='string'||!Number.isSafeInteger(count)||count<1||count+keys.length>=3000000)throw Error('Range')
+    for(let i=0;i<count;i++){
+      const key=JSON.stringify(branches?['branches',city,i,i]:[city,i])
+      keys.push(key)
+      if(branches)shops.add(key)
+    }
+  }
+  if(dir.append(['player'])!=='ok'||dir.append(keys.sort())!=='ok')throw Error('Duplicate sources')
+  return {dir,shops}
+}

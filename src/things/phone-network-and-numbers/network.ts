@@ -1,11 +1,13 @@
-import {directory,digits,format,listings,manifest,normalize} from './directory.ts'
+import {directory,digits,format,listings,manifest,normalize,generated,type Source} from './directory.ts'
 import type {Residents} from '../resident-model/index.ts'
 
 export type Decision='give'|'accept'|'refuse'|'withdraw'
 export type Command={producer:string,serial:number,event:string,instant:number,expected:number,from:string,to:string,
   kind:'trade'|'offer'|'callback'|'remove'|'block'|'unblock',left:Decision,right:Decision,origin:'meeting'|'books'|'job'|'identified'}
 export type Receipt=Readonly<Command>
-type Data={manifest:typeof manifest,extra:string[],events:Command[]}
+type Branch={key:string,name:string,aliases?:string[],state:'open'|'closed'|'retired'|'absent'}
+type Registration={source:string,revision:number,rows:Branch[]}
+type Data={sources?:Source[],branches?:Registration[],manifest:typeof manifest,extra:string[],events:Command[]}
 const pair=(a:string,b:string)=>JSON.stringify([a,b])
 const keyOf=(c:Command)=>JSON.stringify(c,Object.keys(c).sort())
 const valid=(v:string)=>typeof v==='string'&&!!v.trim()
@@ -24,36 +26,109 @@ function shape(c:Command){
 export function accepts(raw:unknown):raw is Data{
   try{
     const d=raw as Data
-    if(Object.keys(d).length!==3||d.manifest.revision!==1||d.manifest.start!==0||d.manifest.count!==manifest.count||
+    if(Object.keys(d).some(k=>!['sources','branches','events','manifest','extra'].includes(k))||d.manifest.revision!==1||d.manifest.start!==0||d.manifest.count!==manifest.count||
       !Array.isArray(d.extra)||!Array.isArray(d.events))return false
-    const dir=directory(d.extra),seen=new Set<string>(),marks=new Map<string,number>()
+    const {dir,shops}=restore(d)
+    const reserved=new Set<string>(),retired=new Set<string>()
+    if(d.branches){
+      const revisions=new Map<string,number>()
+      for(const b of d.branches){
+        if(!validBatch(b)||(revisions.get(b.source)??0)+1!==b.revision||b.rows.some(row=>!dir.slots.has(row.key)))return false
+        for(const row of b.rows){
+          if(retired.has(row.key))return false
+          if(row.state==='retired')retired.add(row.key)
+          reserved.add(row.key)
+          for(const alias of row.aliases??[])if(dir.slots.has(alias))return false
+        }
+        revisions.set(b.source,b.revision)
+      }
+    }
+    const seen=new Set<string>(),marks=new Map<string,number>()
     return d.events.every((c,i)=>{
       if(!shape(c)||seen.has(c.event)||c.expected!==i||c.serial!==(marks.get(c.producer)??0)+1||
-        ![c.from,c.to].every(k=>dir.slots.has(k)&&!listings.has(k)))return false
+        ![c.from,c.to].every(k=>dir.slots.has(k)&&!listings.has(k)&&!reserved.has(k)&&!shops.has(k)))return false
       seen.add(c.event);marks.set(c.producer,c.serial)
       return true
     })
   }catch{return false}
 }
+function restore(d:Data){
+  if(!d.sources)return {dir:directory(d.extra),shops:new Set<string>()}
+  const result=generated(d.sources)
+  if(result.dir.append(d.extra)!=='ok')throw Error('Invalid exceptions')
+  return result
+}
+function validBatch(b:Registration){
+  return valid(b.source)&&natural(b.revision)&&Array.isArray(b.rows)&&new Set(b.rows.map(row=>row.key)).size===b.rows.length&&
+    b.rows.every(row=>{
+      try{
+        const fields=JSON.parse(row.key)
+        return Array.isArray(fields)&&fields.length===4&&fields[0]===b.source&&fields.every(v=>valid(v)||Number.isSafeInteger(v))&&
+          (!row.aliases||Array.isArray(row.aliases)&&row.aliases.every(a=>valid(a)&&Array.isArray(JSON.parse(a))&&JSON.parse(a).length===4))&&
+          valid(row.name)&&['open','closed','retired','absent'].includes(row.state)
+      }catch{return false}
+    })
+}
 type Listener=(change:Readonly<{type:'contactsChanged',instant:number,revision:number,reason:string,holder:string}>)=>void
-export function network(r:Residents,saved:Data|undefined,proofs:readonly Receipt[],checkpoint:()=>void,protectedSave=false){
+export function network(r:Residents,saved:Data|undefined,proofs:readonly Receipt[],checkpoint:()=>void,protectedSave=false,sources?:Source[]){
   const data:Data=structuredClone(saved??{manifest,extra:[],events:[]})
-  const dir=directory(data.extra),grants=new Map<string,Receipt>(),blocks=new Set<string>()
+  if(!saved&&sources)data.sources=structuredClone(sources)
+  const {dir,shops}=restore(data)
+  const branches=new Map<string,Branch>()
+  const aliases=new Map<string,string>()
+  function install(row:Branch){
+    branches.set(row.key,row)
+    for(const alias of row.aliases??[])aliases.set(alias,row.key)
+  }
+  for(const b of data.branches??[])for(const row of b.rows)install(row)
+  function listing(key:string){
+    const row=branches.get(key)
+    if(row)return row.state==='open'||row.state==='closed'?row.name:undefined
+    return data.sources?shops.has(key)?key:undefined:listings.get(key)
+  }
+  function registerBranches(batch:Registration){
+    if(stopped||busy||!validBatch(batch))return false
+    const prior=data.branches?.filter(b=>b.source===batch.source).at(-1)
+    if(prior?.revision===batch.revision)return JSON.stringify(batch)===JSON.stringify(prior)
+    if(batch.revision!==(prior?.revision??0)+1||batch.rows.some(row=>branches.get(row.key)?.state==='retired'))return false
+    const newAliases=new Set<string>(),primary=new Set(batch.rows.map(row=>row.key))
+    for(const row of batch.rows){
+      if(aliases.has(row.key))return false
+      for(const alias of row.aliases??[]){
+        if(dir.slots.has(alias)||primary.has(alias)||newAliases.has(alias)||aliases.has(alias)&&aliases.get(alias)!==row.key)return false
+        newAliases.add(alias)
+      }
+    }
+    const keys=batch.rows.map(row=>row.key).filter(key=>!dir.slots.has(key)).sort()
+    if(dir.append(keys)!=='ok')return false
+    const copy=structuredClone(batch)
+    for(const key of keys)data.extra.push(key)
+    for(const row of copy.rows)install(row)
+    ;(data.branches??=[]).push(copy)
+    checkpoint()
+    return true
+  }
+  const grants=new Map<string,Receipt>(),blocks=new Set<string>()
   const marks=new Map<string,number>(),seen=new Map<string,Receipt>(),confirmed=new Set<string>()
   const listeners=new Map<Listener,string>()
   let stopped=false,busy=false
   function sync(){
     if(stopped||busy)return
-    const ids=r.snapshot().people.map(p=>p!.id).filter(k=>!dir.slots.has(k)).sort()
+    const ids=(r.walletOwners?.()??r.snapshot().people.map(p=>p!.id)).filter(k=>!dir.slots.has(k)).sort()
     if(dir.append(ids)!=='ok')throw Error('Phone directory capacity')
     for(const id of ids)data.extra.push(id)
   }
   sync()
+  function slotOf(key:string){
+    if(!dir.slots.has(key)&&r.participant?.(key))sync()
+    return dir.slots.get(key)
+  }
   const alive=(k:string)=>k==='player'||!!r.get(k)&&r.get(k)?.death===undefined&&!r.current(k)?.absent
   const blocked=(a:string,b:string)=>blocks.has(pair(a,b))||blocks.has(pair(b,a))
   function contact(holder:string,subject:string){
-    const slot=dir.slots.get(subject),name=listings.get(subject),grant=grants.get(pair(holder,subject))
-    if(stopped||slot===undefined||!alive(holder)||!alive(subject)&&!name||blocked(holder,subject)||
+    subject=aliases.get(subject)??subject
+    const slot=slotOf(subject),name=listing(subject),grant=grants.get(pair(holder,subject))
+    if(stopped||slot===undefined||!alive(holder)||!name&&(branches.has(subject)||!alive(subject))||blocked(holder,subject)||
       !name&&(protectedSave||holder!==subject&&!grant))return
     return Object.freeze({id:subject,type:name?'business':subject==='player'?'player':'resident',
       name:name??(subject==='player'?'You':r.get(subject)?.name),digits:digits(slot),number:format(digits(slot)),
@@ -161,12 +236,14 @@ export function network(r:Residents,saved:Data|undefined,proofs:readonly Receipt
       confirm(recovered)
     }
   }
-  return {contact,contacts,resolveDial,exchange,conversation,prepare,confirm,sync,
-    self:(id:string)=>contact(id,id),business:(key:string)=>listings.has(key)?contact('player',key):undefined,
+  return {registerBranches,open:(key:string)=>branches.get(key)?.state!=='closed',
+    businesses:()=>[...new Set([...(data.sources?shops:listings.keys()),...branches.keys()])].flatMap(k=>{const name=listing(k);return name?[[k,name] as const]:[]}),
+    available:(a:string,b:string)=>!stopped&&!protectedSave&&alive(a)&&alive(b)&&!blocked(a,b),slot:slotOf,contact,contacts,resolveDial,exchange,conversation,prepare,confirm,sync,
+    self:(id:string)=>contact(id,id),business:(key:string)=>listing(aliases.get(key)??key)?contact('player',key):undefined,
     removeContact:(c:Command)=>c.kind==='remove'?exchange(c):'invalid',
     block:(c:Command)=>c.kind==='block'||c.kind==='unblock'?exchange(c):'invalid',
     subscribe(holder:string,fn:Listener){if(!stopped)listeners.set(fn,holder);return ()=>{listeners.delete(fn)}},
     save:()=>structuredClone(data),revision:()=>data.events.length,
     stop(){stopped=true;listeners.clear();dir.slots.clear();dir.reverse.clear();grants.clear();blocks.clear()}}
 }
-export type PhoneNetwork=Omit<ReturnType<typeof network>,'save'|'stop'|'confirm'|'prepare'|'sync'>
+export type PhoneNetwork=Omit<ReturnType<typeof network>,'save'|'stop'|'confirm'|'prepare'|'sync'|'slot'>

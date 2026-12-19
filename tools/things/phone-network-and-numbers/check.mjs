@@ -1,3 +1,4 @@
+import {signal,coverage,station} from './signal.mjs'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {resolve} from 'node:path'
@@ -17,12 +18,12 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const n of [...(milestone>=2?['power']:[]),'agree','escape','decline','deadline','held','voluntary']){
+    for(const n of process.env.PHONE_TRIAL?[process.env.PHONE_TRIAL]:[...(milestone>=3?['signal','coverage','station']:[]),...(milestone>=2?['power']:[]),'agree','escape','decline','deadline','held','voluntary']){
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,hasTouch:true})
       const errors=[]
       page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
       page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
-      page.on('console',m=>{if(/phone-network|Error/.test(m.text()))console.error(m.text())})
+      page.on('console',m=>{if(/phone-network|Error/.test(m.text()))console.error(m.text());if(m.text().includes('Unsupported or cyclic save'))errors.push(m.text())})
       const epoch=Date.parse('2026-09-17T21:03:00Z')
       await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
       await page.route('**/core.js',r=>r.fulfill({path:resolve('node_modules/three/build/three.core.js'),contentType:'text/javascript'}))
@@ -76,7 +77,16 @@ await withViewBuild(out,async root=>{
         await page.evaluate(()=>walk.render())
       }
       assert.deepEqual(await state(),['offered',1,0,0,'p0003',45])
-      if(n==='power'){
+      if(n==='signal'||n==='coverage'||n==='station'){
+        if(n==='signal')await signal(page,out,press,pair)
+        else if(n==='station')await station(page,pair)
+        else await coverage(page,out,pair)
+        assert.deepEqual(errors,[])
+        await page.close()
+        console.log('Passed',n)
+        continue
+      }
+      else if(n==='power'){
         await pair('before')
         const read=()=>page.evaluate(()=>walk.phoneQA.phone.save())
         const before=await read()
@@ -202,6 +212,8 @@ await withViewBuild(out,async root=>{
           if(fired!==1||p.contact('player','p0003'))throw Error('Subscription')
           p.block({...change,serial:2,event:'unblock',expected:p.revision(),kind:'unblock'})
           if(fired!==1)throw Error('Leak')
+          walk.things.flush()
+          if(walk.phoneQA.status()!=='durable')throw Error('Restart did not save')
         })
         assert.deepEqual((await state()).slice(2,4),[1,1])
       }else{

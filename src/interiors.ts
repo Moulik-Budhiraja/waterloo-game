@@ -252,6 +252,7 @@ export class Interiors {
     }
     return true
   }
+  onLiftTransfer?:()=>void
   selectedLift?:NonNullable<Interiors["active"]>["lift"]
   liftAvailable(p:Walker){return !!this.liftAt(p)}
   choose(level:number,p:Walker,chase:Chase,otherSide=false){
@@ -270,6 +271,7 @@ export class Interiors {
     const clear=!this.phys.blocked(u,y+.14,v)&&room.inside(...room.toRoom([u,v]),.7)&&this.liftPath(x,z,y,u,v)
     p.teleport(clear?u:x,clear?y:this.phys.interiorHeight?.(x,z)??room.y,clear?v:z,angle+Math.PI)
     chase.place(angle+Math.PI,.186)
+    this.onLiftTransfer?.()
     this.nextScan=0
   }
   crossing(p:Walker) {

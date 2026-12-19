@@ -5,7 +5,7 @@ import {account} from '../../device-market.ts'
 
 type Choice=[string,()=>void,boolean?]
 const money=(n:number)=>'$'+(n/100).toFixed(2)
-export function mobile(city:Connections,phone:Carrier,clock:GameClock){
+export function mobile(city:Connections,phone:Carrier,clock:GameClock,sample:()=>void){
   let count=0,home='',last='',active=false
   function sync(){
     const a=account(city.state),sale=a.phone==='original'?undefined:a.offers[a.phone]
@@ -50,7 +50,7 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock){
     }])
   }
   function open(choices:Choice[],summary:string){
-    sync()
+    sync();sample()
     if(!phone.status()!.charge){
       screen(false)
       const physical=choices.filter(([name])=>/^(Recovery|Open laptop|Leave phone|Unpack |Throw |Put down|Take without)/.test(name))
@@ -66,6 +66,7 @@ export function mobile(city:Connections,phone:Carrier,clock:GameClock){
   }
   function remote(){
     if(city.devices.client!=='Phone')return true
+    sample()
     const d=phone.status()!,event='menu:'+clock.now().instant+':'+phone.plan()!.used+':'+(++count)
     const h=phone.admit({actor:'player',channel:'data',device:d.id,event})
     if(typeof h!=='string'&&phone.complete(h))return true

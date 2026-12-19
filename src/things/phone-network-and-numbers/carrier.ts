@@ -6,7 +6,7 @@ const capacity=172800000
 const channels=['local','data','sms','mms','call','broadcast','carrier','emergency'] as const
 type Channel=typeof channels[number]
 type Device={id:string,charge:number,capacity:number,source:string,airplane:boolean}
-type Request={actor:'player',device:string,channel:Channel,event:string,bytes?:number}
+export type Request={actor:'player',device:string,channel:Channel,event:string,bytes?:number,target?:string,incoming?:boolean}
 type Entry={event:string,key:string,bytes:number,period:number}
 type State={cursor:number,activation:number,period:number,used:number,devices:Device[],selected:string,usage:Entry[],revision:number}
 type Change={type:'statusChanged'|'disconnected'|'restored'|'billIssued'|'billChanged'|'usageChanged',reason:string,instant:number,revision:number,device:string}
@@ -31,6 +31,17 @@ export function carrier(clock:GameClock,account:Account,checkpoint:()=>void,save
     devices:[{id:'original',capacity,charge:capacity,source:'',airplane:false}],selected:'original',usage:[]})
   if(!validCarrier(s)||s.activation!==account.activation)throw Error('Invalid handset')
   let stopped=false,busy=false,pending:Draft|undefined
+  let signal=4
+  function reception(bars:number,reason='coverage'){
+    if(stopped||busy||signal===bars||![0,1,3,4].includes(bars))return
+    const previous=signal
+    signal=bars
+    if(!current(s).charge||current(s).airplane)return
+    if(!bars)emit('disconnected',reason)
+    else if(bars===1)for(const [h,r] of handles)if(r.channel==='data')handles.delete(h)
+    emit('statusChanged',reason)
+    if(!previous||previous===1&&bars>=2&&!suspended()&&s.used<allowance)emit('restored',previous?'data':reason)
+  }
   const modes=new Set<string>(),listeners=new Set<(e:Change)=>void>()
   const handles=new Map<object,Request>()
   const next=new Map<number,Bill>()
@@ -55,7 +66,9 @@ export function carrier(clock:GameClock,account:Account,checkpoint:()=>void,save
     if(!d.charge)return 'flat'
     if(r.channel==='local')return 'ok'
     if(d.airplane)return 'airplane'
+    if(!signal)return 'no service'
     if(['carrier','emergency','broadcast'].includes(r.channel))return 'ok'
+    if(r.channel==='data'&&signal<2)return 'weak signal'
     if(suspended())return 'suspended'
     if(r.channel==='data'){
       const bytes=r.bytes??1024
@@ -70,14 +83,15 @@ export function carrier(clock:GameClock,account:Account,checkpoint:()=>void,save
     const d=s.devices.find(x=>x.id===device)
     if(!d||stopped)return
     const radio=!!d.charge&&!d.airplane
-    return freeze({...d,percent:Math.ceil(100*d.charge/d.capacity),bars:radio?4:0,radio,
+    return freeze({...d,percent:Math.ceil(100*d.charge/d.capacity),bars:radio?signal:0,radio,
       mode:d.source?'charging':!d.charge?'off':device===s.selected&&modes.size?'active':'standby',
-      reason:!d.charge?'flat':d.airplane?'airplane':suspended()?'suspended':s.used===allowance?'data exhausted':'connected',
+      reason:!d.charge?'flat':d.airplane?'airplane':!signal?'no service':suspended()?'suspended':s.used===allowance?'data exhausted':signal===1?'weak signal':'connected',
       allowed:channels.filter(channel=>can({channel,actor:'player',device,event:'status',bytes:0})==='ok')})
   }
   function publish(e:Change){
     if(stopped)return
-    if(e.type==='disconnected')handles.clear()
+    if(e.type==='disconnected')for(const [h,r] of handles)
+      if(e.reason==='shutdown'||r.channel!=='local'&&(e.reason!=='service'||!['carrier','broadcast','emergency'].includes(r.channel)))handles.delete(h)
     busy=true
     try{for(const fn of [...listeners])try{fn(freeze(e))}catch{/* One observer cannot stop billing. */}}
     finally{busy=false}
@@ -114,7 +128,7 @@ export function carrier(clock:GameClock,account:Account,checkpoint:()=>void,save
       if(!d.charge&&d.id===a.selected)add('disconnected','shutdown')
       for(const p of [20,5])if(before*100>d.capacity*p&&d.charge*100<=d.capacity*p)add('statusChanged',p+'%',d.id)
       if(!before||!d.charge||d.charge===d.capacity)add('statusChanged',!before?'powered':d.charge?'full':'empty',d.id)
-      if(!before&&d.id===a.selected&&!d.airplane)add('restored','power')
+      if(!before&&d.id===a.selected&&!d.airplane&&signal)add('restored','power')
     }
     a.cursor=t
     if(t===bill(a.period+1).due){
@@ -164,7 +178,7 @@ export function carrier(clock:GameClock,account:Account,checkpoint:()=>void,save
   pending=draft;finish()
   const detach=attachClock()
   function activity(mode:'screen'|'call'|'torch'|'recording'|'media',on:boolean){
-    if(stopped||busy||on&&!current(s).charge)return
+    if(stopped||busy&&on||on&&!current(s).charge)return
     if(on)modes.add(mode)
     else modes.delete(mode)
   }
@@ -188,7 +202,7 @@ export function carrier(clock:GameClock,account:Account,checkpoint:()=>void,save
     d.airplane=on
     if(d.charge&&on)emit('disconnected','airplane')
     emit('statusChanged','airplane')
-    if(d.charge&&!on)emit('restored','radio')
+    if(d.charge&&!on&&signal)emit('restored','radio')
     checkpoint()
   }
   function admit(r:Request){
@@ -222,7 +236,7 @@ export function carrier(clock:GameClock,account:Account,checkpoint:()=>void,save
     emit('billChanged',event);reconcile();checkpoint()
     return 'paid'
   }
-  return {plan,status,source:()=>current(s).source,activity,bindDevice,power,airplane,can,admit,complete,pay,reconcile,
+  return {reception,plan,status,source:()=>current(s).source,activity,bindDevice,power,airplane,can,admit,complete,pay,reconcile,
     release:(h:object)=>handles.delete(h),invoice:(period:number)=>{const b=account.bills().find(b=>b.period===period);return b&&freeze({...b})},
     subscribe(fn:(e:Change)=>void){if(!stopped)listeners.add(fn);return ()=>{listeners.delete(fn)}},
     save:()=>structuredClone(s),stop(){if(stopped)return;stopped=true;detach();handles.clear();listeners.clear()}}
