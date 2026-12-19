@@ -18,7 +18,7 @@ from mathutils.geometry import delaunay_2d_cdt
 bpy.ops.wm.read_factory_settings(use_empty=True)
 # Authored in millimetres as (across, out from the wall, up). One material
 # style per vertex selects the matching finish in the game's shader.
-STEEL, LIGHT, GRANITE, GLOW = 14, 8, 179, 178
+STEEL, LIGHT, GRANITE, GLOW, BRUSHED = 14, 8, 179, 178, 180
 grey = (0xaeaca4, 0)
 lit = (0xaeaca4, GLOW)
 button = (0xb7b5ad, 0)
@@ -26,6 +26,8 @@ emboss = (0x8e8c85, 0)
 granite = (0xdad6d0, GRANITE)
 steel = (0xc6cacb, STEEL)
 chrome = (0xd3d8d9, STEEL)
+# The pressed basin alone is satin sheet, brushed from side to side.
+basin = (0xc9c9c6, BRUSHED)
 dark = (0x1b1d1e, 0)
 white = (0xf3f3ee, 0)
 blue = (0x3f9ad0, 0)
@@ -80,7 +82,9 @@ def add(verts, faces, finish, smooth=34, bevel=0, toward=None, glow=None, loose=
         for i in face.loop_indices:
             co = mesh.vertices[mesh.loops[i].vertex_index].co
             # The lit alcove stores its lamp strength here instead.
-            uv.data[i].uv = (glow(co.x*1000, co.z*1000), 0) if glow else (co[a], co[b])
+            # Brushing keeps one direction over the whole pressing, so it is
+            # laid out in plan instead of by the way each face points.
+            uv.data[i].uv = (glow(co.x*1000, co.z*1000), 0) if glow else (co.x, co.y) if style == BRUSHED else (co[a], co[b])
     parts.setdefault(group, []).append(obj)
     return obj
 
@@ -157,7 +161,7 @@ loft([[(x, d, 772) for x, d in plan(2.5)], [(x, d, 777) for x, d in plan(2.5)]],
 def ring(inset, drop=0, level=None, back=0):
     return [(x, d, level if level is not None else rim(d)-drop) for x, d in plan(inset, back)]
 rings = [ring(0, level=776), ring(0, 4), ring(3, .4), ring(13, .6, back=9), ring(17, 3, back=13), ring(21, 10, back=17), ring(21.5, 15, back=17.5)]
-loft(rings, steel, first=False, last=False, smooth=60, toward=(0, 250, 1500))
+loft(rings, basin, first=False, last=False, smooth=60, toward=(0, 250, 1500))
 
 # Two levels inside. A dished ledge runs straight across the back. Its front
 # edge rolls down to the bowl, and turns into the side walls at either end.
@@ -301,11 +305,11 @@ for shape in cuts:
     links += [(o+i, o+(i+1) % len(shape)) for i in range(len(shape))]
 flat, _, faces, *_ = delaunay_2d_cdt([Vector(p) for p in flat], links, [], 0, 1e-4)
 faces = [f for f in faces if not any(inside([sum(flat[i][k] for i in f)/3 for k in (0, 1)], shape) for shape in cuts)]
-add([(x, d, depth(x, d)) for x, d in flat], faces, steel, smooth=34, toward=(0, 250, 1500))
+add([(x, d, depth(x, d)) for x, d in flat], faces, basin, smooth=34, toward=(0, 250, 1500))
 # Sheet edge inside each slot, above a dark waste cup.
 for shape in cuts:
     cx, cy = [sum(p[k] for p in shape)/len(shape) for k in (0, 1)]
-    loft([[(x, d, depth(x, d)-drop) for x, d in shape] for drop in (0, 1.2)], steel, False, False, smooth=60, toward=(cx, cy, 748))
+    loft([[(x, d, depth(x, d)-drop) for x, d in shape] for drop in (0, 1.2)], basin, False, False, smooth=60, toward=(cx, cy, 748))
 cup = [[(DRAIN[0]+r*cos(2*pi*i/14), DRAIN[1]+r*sin(2*pi*i/14), z) for i in range(14)] for r, z in ((31, 746), (29, 722), (16, 712))]
 loft(cup, dark, False, smooth=40, toward=(*DRAIN, 745))
 
@@ -320,7 +324,7 @@ def rest(out):
 # Its skirt lands on the sheet all round, with the same soft edge top and bottom.
 skirt = [(16*i/6, 1-roll(i/6, .4, .4)) for i in range(7)]
 loft([[(x, d, field(x, d)+(807-field(x, d))*lift-(.3 if not lift else 0)) for x, d in rest(out)] for out, lift in reversed(skirt)],
-     steel, False, smooth=60, toward=(0, 90, 1500))
+     basin, False, smooth=60, toward=(0, 90, 1500))
 disc(0, 56, 806.6, 15, 1.2, chrome, 'z', 20)
 disc(0, 56, 807.8, 11.5, .4, dark, 'z', 20)
 for i in range(-1, 2):
@@ -331,7 +335,7 @@ def rib(x, back, front, w=5.6):
     for v in (0, 2, 7, 28, 52):
         if v < front-back-12: rows.append((back+v, w*min(1, (v/8)**.5+.12), .4+(3.4*min(1, (v+6)/46) if front-back > 60 else 3.4*min(1, (v+2)/10))))
     rows += [(front-w-5, w, 3.8), (front-w, w, 4.6)]+[(front-w+w*sin(a), w*cos(a), 4.6*cos(a)) for a in (.45, .9, 1.25, 1.53)]
-    loft([[(x-hw*cos(pi*i/6), d, 806.6+(h+.4)*sin(pi*i/6)) for i in range(7)] for d, hw, h in rows], steel, False, False, closed=False, smooth=89, toward=(x, 80, 1500))
+    loft([[(x-hw*cos(pi*i/6), d, 806.6+(h+.4)*sin(pi*i/6)) for i in range(7)] for d, hw, h in rows], basin, False, False, closed=False, smooth=89, toward=(x, 80, 1500))
 for i in range(-2, 3):
     rib(i*24, 75 if i == 0 else 34, 118)
 

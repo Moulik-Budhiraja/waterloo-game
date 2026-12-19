@@ -177,6 +177,50 @@ test('The finish is the neutral gray moulding over a flecked granite cabinet',()
   assert.ok(of(179).every(i=>points[i][1]<.69))
 })
 
+// The pressed basin is satin sheet with its own finish. Polished parts keep the
+// shared steel, which mirrors the sky and turned the bowl lavender indoors.
+function basinFaults(g){
+  const p=g.getAttribute('position'),k=g.getAttribute('surface'),u=g.getAttribute('uv'),faults=new Set()
+  let satin=0
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),y=p.getY(i),z=p.getZ(i),kind=k.getX(i)
+    // Clear of the chrome bubbler on the right and the dark cup under the slots.
+    if(Math.abs(x)<.11&&z>.2&&z<.4&&y>.748&&y<.77&&kind!==180)faults.add('Bowl floor uses finish '+kind)
+    if(kind!==180)continue
+    satin++
+    if(Math.abs(x)>.2295||y<.74||y>.83||z>.4785)faults.add('Satin outside the basin')
+    // Brushing follows the plan of the part, so it never turns with a face.
+    if(Math.abs(u.getX(i)-x)>1e-4||Math.abs(u.getY(i)-1-z)>1e-4)faults.add('Grain is not laid out in plan')
+  }
+  if(satin<2000)faults.add('Too little satin')
+  return [...faults]
+}
+test('The basin alone is brushed satin, laid out in plan',()=>{
+  assert.deepEqual(basinFaults(shape),[])
+  const polished=of(14)
+  assert.ok(polished.length>500)
+  assert.ok(polished.some(i=>points[i][1]>1.2),'Filler surround')
+  assert.ok(polished.some(i=>points[i][1]<.33),'Cabinet screws')
+})
+test('A basin in the shared polished steel fails',()=>{
+  const old=shape.clone(),kind=old.getAttribute('surface')
+  for(let i=0;i<kind.count;i++)if(kind.getX(i)===180)kind.setX(i,14)
+  assert.deepEqual(basinFaults(old),['Bowl floor uses finish 14','Too little satin'])
+})
+test('The satin is shaded apart from polished steel and loses the sky tint indoors',()=>{
+  const read=name=>readFileSync(new URL('../src/'+name,import.meta.url),'utf8')
+  const paint=read('graphics.ts'),room=read('lighting.ts')
+  const satin=paint.slice(paint.indexOf('} else if(m==180.) {'),paint.indexOf('} else if(m==191.) {'))
+  // Scratches fade before they reach a pixel, so they cannot shimmer.
+  assert.match(satin,/smoothstep\(\.4,1\.4,spread\)/)
+  // Polished steel adds .17 of the sky plus .41 at grazing angles.
+  const [,flat,grazing]=satin.match(/\(\.(\d+)\+\.(\d+)\*fresnel\)/)
+  assert.ok(+('.'+flat)<=.17/3&&+('.'+grazing)<=.41/3)
+  assert.match(room,/if\(m==180\.\)outgoingLight=mix\(outgoingLight,vec3\(dot\(outgoingLight/)
+  assert.match(room,/if\(m==180\.\)\{[^}]*vAcross/)
+  assert.doesNotMatch(paint+room,/m==1[14]\.\|\|m==180\.|m==180\.\|\|m==1[14]\./)
+})
+
 test('The bottle counter, three blue filter lights and alcove lamp are lit',()=>{
   const display=of(8,p=>p[1]>1.2)
   const blue=display.filter(i=>C.getZ(i)>C.getX(i)*3),spots=[]
