@@ -224,10 +224,14 @@ export function surfaces(g,campus,inside,landings=aprons) {
   for(const r of lines)if(r.type==='driveway')stroke(g,r.p,r.w,surface(r.type,r.surface))
   g.lineCap='round'
   for(const r of lines)if(r.type==='approach'){
-    // Keep the south house walk connected to the shifted gravel shoulder.
+    // Keep the south house walk connected to the asphalt shoulder.
     const p=r.p[0][0]===-1024.47&&r.p[0][1]===756.61?[...r.p,[-1020.44,751.38]]:r.p
     stroke(g,p,r.w,surface(r.type,r.surface))
   }
+  // Lay the Craigleith entrance beneath the road and its narrow curb.
+  // Overlap the trail at the sidewalk, which is painted last.
+  const entrance=[[-1040.55,738.84],...connectorPavement.slice(0,2)]
+  if(inside({p:entrance}))stroke(g,entrance,approachWidth,colors.parking)
   const veh=lines.filter(r=>['road','service','aisle'].includes(r.type))
   for(const r of veh)if(!r.outline&&r.type!=='aisle')stroke(g,r.p,r.w+.45,colors.concrete)
   for(const r of veh)if(!r.outline)stroke(g,r.p,r.w,surface(r.type,r.surface))
@@ -245,7 +249,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
     }
     // Preserve the road tie and let the Craigleith sidewalk cross the trail.
     if(r.type==='foot'&&r.p[0][0]===-1040.55&&r.p[0][1]===738.84&&r.p[5]?.[0]===-985.32){
-      stroke(g,[r.p[0],...connectorPavement],approachWidth,colors.parking)
+      stroke(g,connectorPavement.slice(1),approachWidth,colors.parking)
     }else if(r.type==='foot'&&r.surface==='asphalt'&&r.p.at(-1)[0]===-28.79&&r.p.at(-1)[1]===-50.03){
       // Waterloo spring 2026, layer 44. The existing pale apron follows
       // the fork. Stop before the asphalt cross path at the far end.

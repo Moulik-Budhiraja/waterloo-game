@@ -206,3 +206,20 @@ test('the full yellow line has continuous rendered asphalt beneath it',async()=>
     }
   }
 })
+
+test('Craigleith keeps its concrete curb, sidewalk and paved house walk',()=>{
+  for(const [distance,material] of [[2,5],[4,3],[5,5],[6,5],[8,3],[10,5]])
+    assert.equal(ground.surface(-1040.55+.826*distance,738.84+.562*distance),material)
+  // The old approach also stays paved across the shifted entrance.
+  for(const [x,z] of [[-1035.13,742.52],[-1032.19,744.52],[-1030.65,745.53]])
+    assert.ok([3,5].includes(ground.surface(x,z)))
+  // Walk from the north house to the asphalt. The half-metre cell
+  // containing (-1011.58,752.90) previously sounded like grass.
+  assert.equal(ground.surface(-1011.58,752.90),3)
+  for(let i=0;i<=100;i++){
+    const m=ground.surface(-1007.72-6.05*i/100,747.62+8.27*i/100)
+    assert.ok(m===3||m===5,'house walk sample '+i)
+  }
+  assert.equal(ground.surface(-1012.75,752.75),1)
+})
+

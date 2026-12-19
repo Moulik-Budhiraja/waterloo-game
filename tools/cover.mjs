@@ -8,6 +8,9 @@ import {e3Returns} from './surfaces.mjs'
 const radiusSq=2*(.5/6)**2
 export function coverMaterial(r,g,b,alpha,x,z){
   if(alpha<185)return 8
+  // Craigleith north house walk. A partially covered concrete texel
+  // falls below the global threshold in the middle of the narrow walk.
+  if(x===-1011.75&&z===752.75&&r===0&&g===0&&b>127)return 3
   // South Campus Hall garden fork. Both sides of the slab/paver joint
   // are hard. Exclude the red channel of the bed and partial lawn pixels.
   if(x>113&&x<119&&z>143&&z<151&&r===0&&g+b===255)return g>b?4:3

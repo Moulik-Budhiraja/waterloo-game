@@ -38,6 +38,6 @@ const lakeSide=roundBend(roundBend([
 ]))
 export const connectorStripe:Ring=[...westTie,...connectorBend.slice(1),...lakeSide.slice(1)]
 export const connectorPavement:Ring=[
-  [-1035.63,740.57],[-1033.17,742.32],...connectorStripe,[-839.39,760.27],[-836.94,762.3]
+  [-1035.63,741.42],[-1033.17,742.94],...connectorStripe,[-839.39,760.27],[-836.94,762.3]
 ]
 export const approachWidth=2.9
