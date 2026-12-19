@@ -1,0 +1,273 @@
+{
+  "consumers": [
+    "dana-porter-library",
+    "student-life-centre",
+    "mathematics-and-computer",
+    "davis-centre",
+    "pearl-sullivan-engineering",
+    "engineering-5",
+    "physical-activities-complex",
+    "hagey-hall",
+    "engineering-science-tunnels-bridges",
+    "south-campus-tunnels",
+    "modern-languages",
+    "quantum-nano-centre",
+    "science-teaching-complex",
+    "engineering-3",
+    "engineering-6",
+    "carl-pollock-hall",
+    "douglas-wright-engineering",
+    "rch-coutts-lecture-hall",
+    "engineering-2",
+    "physics-building",
+    "eit-building",
+    "earth-sciences-chemistry",
+    "chemistry-2",
+    "biology-1-and-2",
+    "mathematics-3",
+    "mathematics-4",
+    "environment-1-and-2",
+    "environment-3",
+    "psychology-anthropology-sociology",
+    "arts-lecture-hall",
+    "needles-hall",
+    "tatham-centre",
+    "south-campus-hall",
+    "optometry-building",
+    "school-of-pharmacy",
+    "waterloo-eye-institute",
+    "waterloo-eye-institute-kitchener",
+    "health-complex",
+    "health-services",
+    "federation-hall",
+    "graduate-house",
+    "columbia-icefield",
+    "st-jeromes-academic",
+    "feridun-hamdullahpur-field-house",
+    "campus-bulletin-boards-posters",
+    "east-campus-hall",
+    "east-campus-5",
+    "east-campus-3",
+    "east-campus-offices",
+    "energy-research-centre-central-plant",
+    "plant-and-service-buildings",
+    "university-club",
+    "toby-jenkins-building",
+    "brubacher-house",
+    "innovation-arena"
+  ],
+  "kinds": {
+    "landmark": 54,
+    "asset": 1
+  },
+  "setup": {
+    "origin": [
+      -21.247,
+      31.38
+    ],
+    "yaw": 0.46342,
+    "y": 6.788,
+    "chairs": 20,
+    "tables": 6,
+    "weather": {
+      "sky": "Clear",
+      "cloud": 0,
+      "snow": 0,
+      "rain": 0,
+      "celsius": 19,
+      "mist": 0,
+      "storm": false,
+      "windX": 2.435925161963088,
+      "windZ": -0.5623776358596632,
+      "minute": 780,
+      "dayOfWeek": 2,
+      "year": 2026,
+      "month": 10,
+      "day": 6,
+      "offset": -240,
+      "sunrise": 445.53126800040036,
+      "sunset": 1134.193340618741,
+      "east": 0.04436363056267691,
+      "up": 0.6582466440499934,
+      "south": 0.7514939945736224,
+      "altitude": 41.16628859892866,
+      "moon": 0.8634198080662117,
+      "lunar": {
+        "x": -0.6710962771945425,
+        "y": 0.6695823078058828,
+        "z": 0.3182598306556674,
+        "phase": 0.8634198080662117
+      }
+    },
+    "level": 2
+  },
+  "views": {
+    "player": {
+      "x": -19.816567986437324,
+      "y": 6.788,
+      "z": 34.24249266454519,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 400,
+      "triangles": 2805348,
+      "n": 0,
+      "eye": [
+        -18.30857498398387,
+        8.62479234248089,
+        36.463763306708024
+      ],
+      "fov": 72.55205302186123
+    },
+    "wide": {
+      "x": -19.816567986437324,
+      "y": 6.788,
+      "z": 34.24249266454519,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 386,
+      "triangles": 2764570,
+      "n": 0,
+      "eye": [
+        -17.000404959735803,
+        8.888,
+        39.87802509786853
+      ],
+      "fov": 56
+    },
+    "single": {
+      "x": -19.816567986437324,
+      "y": 6.788,
+      "z": 34.24249266454519,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 3,
+      "triangles": 2104,
+      "n": 1,
+      "delta": {
+        "empty": {
+          "calls": 2,
+          "triangles": 2
+        },
+        "filled": {
+          "calls": 3,
+          "triangles": 2104
+        },
+        "calls": 1,
+        "triangles": 2102
+      },
+      "eye": [
+        -18.30857498398387,
+        8.62479234248089,
+        36.463763306708024
+      ],
+      "fov": 72.55205302186123
+    },
+    "grid": {
+      "x": -19.816567986437324,
+      "y": 6.788,
+      "z": 34.24249266454519,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 80,
+      "triangles": 163958,
+      "n": 78,
+      "delta": {
+        "empty": {
+          "calls": 2,
+          "triangles": 2
+        },
+        "filled": {
+          "calls": 80,
+          "triangles": 163958
+        },
+        "calls": 78,
+        "triangles": 163956
+      },
+      "eye": [
+        -9.177729885564911,
+        30.788,
+        55.532281857100045
+      ],
+      "fov": 56
+    },
+    "far": {
+      "x": -19.816567986437324,
+      "y": 6.788,
+      "z": 34.24249266454519,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 3,
+      "triangles": 2104,
+      "n": 1,
+      "delta": {
+        "empty": {
+          "calls": 2,
+          "triangles": 2
+        },
+        "filled": {
+          "calls": 3,
+          "triangles": 2104
+        },
+        "calls": 1,
+        "triangles": 2102
+      },
+      "eye": [
+        5.573600254300196,
+        8.388,
+        85.05173746022233
+      ],
+      "fov": 56
+    },
+    "flight": {
+      "x": -19.816567986437324,
+      "y": 6.788,
+      "z": 34.24249266454519,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 3,
+      "triangles": 2104,
+      "n": 1,
+      "delta": {
+        "empty": {
+          "calls": 2,
+          "triangles": 2
+        },
+        "filled": {
+          "calls": 3,
+          "triangles": 2104
+        },
+        "calls": 1,
+        "triangles": 2102
+      },
+      "eye": [
+        32.39420050860039,
+        214.788,
+        138.72347492044466
+      ],
+      "fov": 56
+    },
+    "restored": {
+      "x": -19.816567986437324,
+      "y": 6.788,
+      "z": 34.24249266454519,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 400,
+      "triangles": 2805348,
+      "n": 0,
+      "eye": [
+        -18.30857498398387,
+        8.62479234248089,
+        36.463763306708024
+      ],
+      "fov": 72.55205302186123
+    }
+  }
+}
