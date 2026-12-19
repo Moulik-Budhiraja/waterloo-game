@@ -10,6 +10,8 @@ import {reconcile} from './reconcile.mjs'
 import {generations} from './selections.mjs'
 import {observations} from '../placement-data/adapters.mjs'
 
+import {families as allFamilies} from '../../../src/things/street-furniture-survey/index.ts'
+
 const read=file=>parse(fs.readFileSync(file,'utf8'))
 const exists=fs.existsSync
 function path(root,...parts){
@@ -22,7 +24,7 @@ function path(root,...parts){
   return p
 }
 export function dir(root,family){
-  check(families.includes(family),'unknown survey family '+family)
+  check(allFamilies.includes(family),'unknown survey family '+family)
   return path(root,'tools','things',owner,'placements',family)
 }
 function save(file,data){
@@ -35,7 +37,7 @@ function save(file,data){
 
 // Protect the generated placement inputs as well as the placement writer's own switch.
 // A killed writer leaves the pre-switch family declaration beside its PID.
-function exclusive(root,family,fn){
+export function exclusive(root,family,fn){
   const folder=dir(root,family)
   fs.mkdirSync(folder,{recursive:true})
   const journal=path(folder,'.survey-writer'),file=path(folder,'family.json')
@@ -197,19 +199,8 @@ export async function survey(action,family,options={}){
 }
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  const [action,requested,...args]=process.argv.slice(2)
-  let family=requested
-  try{
-    const options={}
-    while(args.length){
-      const flag=args.shift()
-      if(flag==='--live'&&action==='collect')options.live=true
-      else{
-        check(args.length&&((action==='review'&&['--city','--segment','--id'].includes(flag))||
-          (action==='decide'&&flag==='--file'&&requested!=='all')),'invalid option '+flag)
-        options[flag.slice(2)]=args.shift()
-      }
-    }
-    for(family of requested==='all'?families:[requested])console.log(json(await survey(action,family,options)).trimEnd())
-  }catch(e){console.error(owner+'/'+family+' source row/field '+e.message);process.exitCode=1}
+  import('./commands.mjs').then(({command})=>command(process.argv.slice(2))).catch(error=>{
+    console.error(owner+' '+error.message)
+    process.exitCode=1
+  })
 }

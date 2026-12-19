@@ -8,8 +8,11 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 import {physics,municipal} from './cases.mjs'
 
+import {streetCheck,wholeCity} from './checks.mjs'
+import {configure,runtime} from './live.mjs'
+const second=process.argv[2]==='2'
 const out=resolve(process.argv[3])
-assert(process.argv[2]==='1'&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert((second||process.argv[2]==='1')&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 fs.mkdirSync(out,{recursive:true})
 const spec={when:'2026-12-19T12:00:00-05:00',sky:'Clear',seed:12345,level:'ground',
   pose:[24.5,-24.2,-.28,.21],cameras:[],fixtures:{},wait:['level-of-detail/settled']}
@@ -57,7 +60,7 @@ async function expose(page,i,phase,view){
   return matched
 }
 
-async function trial(browser,url,i,exercise){
+async function trial(browser,url,i,exercise,idle){
   const context=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1})
   const tmp=fs.mkdtempSync(join(out,'fixtures-'))
   try{
@@ -68,6 +71,7 @@ async function trial(browser,url,i,exercise){
     const clock=Date.parse('2026-12-19T17:00:00Z')
     await page.clock.setFixedTime(clock)
     await page.route('**/conditions*',r=>r.fulfill({json:{clock,report:null}}))
+    const requests=i===4?await configure(page,join(tmp,'source')):[]
     await page.addInitScript(prime,spec)
     await page.addInitScript(()=>{
       Object.defineProperty(window,'walk',{configurable:true,set(w){
@@ -89,9 +93,27 @@ async function trial(browser,url,i,exercise){
     const pair=async phase=>[await expose(page,i,phase,'close'),await expose(page,i,phase,'wide')]
     const initial=await page.evaluate(state)
     const before=await pair('before')
-    console.log(i,await exercise(join(tmp,'source')))
-    assert.deepEqual(await pair('after'),before)
-    assert.deepEqual(await page.evaluate(state),initial)
+    const ordinary=async phase=>{
+      assert.deepEqual(await pair(phase),before)
+      assert.deepEqual(await page.evaluate(state),initial)
+    }
+    if(i!==4){
+      console.log(i,await exercise(join(tmp,'source')))
+      await ordinary('after')
+    }else console.log(i,await runtime(page,requests,()=>ordinary('queried')))
+    if(second){
+      // A whole-host restart also rebuilds unrelated systems. Compare one idle
+      // restart (case 3) and one with a pending read (case 4) in fresh contexts.
+      // Both still check every RGB sample against their own cold start.
+      if(i===3)await page.evaluate(async()=>{walk.things.stop();await walk.things.restart()})
+      await page.evaluate(settle,spec)
+      const frames=await pair(i===3?'idle-restart':'after')
+      const after=await page.evaluate(state)
+      const restarted={frames,after}
+      if(i===4)assert.deepEqual(restarted,idle)
+      assert.deepEqual(errors,[])
+      return restarted
+    }
     assert.deepEqual(errors,[])
   }finally{
     try{await context.close()}finally{fs.rmSync(tmp,{recursive:true,force:true})}
@@ -99,6 +121,11 @@ async function trial(browser,url,i,exercise){
 }
 
 process.env.TMPDIR=out
+if(second){
+  const report=wholeCity()
+  fs.writeFileSync(join(out,'coverage.json'),JSON.stringify(report,null,2)+'\n')
+  console.log(report.counts,report.osm,report.streetChecks,report.cells,report.unaccounted)
+}
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -108,8 +135,13 @@ await withViewBuild(out,async root=>{
     const [line]=await Promise.race([once(server.stdout,'data'),exited.then(()=>{throw Error('server exited')})])
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
-    await trial(browser,url,1,physics)
-    await trial(browser,url,2,municipal)
+    if(second){
+      const idle=await trial(browser,url,3,streetCheck)
+      await trial(browser,url,4,null,idle)
+    }else{
+      await trial(browser,url,1,physics)
+      await trial(browser,url,2,municipal)
+    }
   }finally{
     try{await browser?.close()}finally{server.kill();await exited}
   }

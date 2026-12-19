@@ -64,7 +64,7 @@ test('retry a limited page, reject changed watermark, wrong projection and a mis
   }}),/geometry/)
 })
 
-test('each locked control family reproduces all checked-in files offline and decodes through placement v1',async t=>{
+test('each control family reproduces its pinned inputs offline and decodes through placement v1',async t=>{
   const {families,owner}=await import('./controls.mjs')
   const {survey}=await import('./cli.mjs')
   const {manifest,cellRows}=await import('../../../src/things/placement-data/decode.ts')
@@ -79,14 +79,13 @@ test('each locked control family reproduces all checked-in files offline and dec
     const first=await survey('check',family,{root})
     assert.deepEqual(await survey('build',family,{root}),first)
     for(const k of Object.keys(stats))stats[k]+=first.counts[k]
-    for(const base of ['tools/things','public/assets/things']){
-      const folder=join(base,owner,'placements',family)
-      const files=dir=>fs.readdirSync(dir,{recursive:true}).sort()
-      assert.deepEqual(files(join(root,folder)),files(folder))
-      for(const name of files(folder)){
-        const file=join(folder,name)
-        if(fs.statSync(file).isFile())assert.deepEqual(fs.readFileSync(join(root,file)),fs.readFileSync(file),file)
-      }
+    // The published city layer is larger. Its original control inputs and
+    // decisions must still be byte-identical to this clean isolated collection.
+    const controls=join('tools/things',owner,'placements',family)
+    for(const name of fs.readdirSync(join(root,controls))){
+      if(name==='family.json'||name==='audit')continue
+      const file=join(controls,name)
+      assert.deepEqual(fs.readFileSync(join(root,file)),fs.readFileSync(file),file)
     }
     const folder=join(root,'public/assets/things',owner,'placements',family)
     const bytes=file=>new Uint8Array(fs.readFileSync(join(folder,file))).buffer

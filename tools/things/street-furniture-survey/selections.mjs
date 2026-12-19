@@ -57,7 +57,8 @@ export async function arcSelection(provider,signal){
       for(const row of page.features){
         const id=row.attributes?.OBJECTID
         check(offset<batch.length&&id===batch[offset++],'page order, duplicate or missing OBJECTID '+id)
-        check(row.geometry&&[row.geometry.spatialReference,row.spatialReference].every(s=>!s||s.wkid===4326),'geometry or WKID '+id)
+        if(!row.geometry&&provider.reviewMissing)provider.reviewMissing(id)
+        else check(row.geometry&&[row.geometry.spatialReference,row.spatialReference].every(s=>!s||s.wkid===4326),'geometry or WKID '+id)
         const expected=header.fieldsById?.[id]??header.schema
         check(same(Object.keys(row.attributes).sort(),[...expected].sort()),'changed schema '+id)
         features.push(row)

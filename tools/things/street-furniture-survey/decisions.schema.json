@@ -15,7 +15,7 @@
         "properties": {
           "decision": {"enum": ["same", "distinct", "attached", "unresolved"]},
           "reason": {"$ref": "#/$defs/text"},
-          "members": {"type": "array", "minItems": 2, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+          "members": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
           "fields": {"type": "object", "additionalProperties": false, "properties": {
             "geometry": {"$ref": "#/$defs/choice"},
             "yaw": {"$ref": "#/$defs/choice"}
@@ -29,6 +29,7 @@
         },
         "allOf": [
           {"if": {"required": ["decision"]}, "then": {"required": ["reason"]}},
+          {"if": {"properties": {"decision": {"const": "same"}}, "required": ["decision"]}, "then": {"properties": {"members": {"minItems": 2}}}},
           {"if": {"properties": {"decision": {"const": "attached"}}, "required": ["decision"]},
            "then": {"required": ["hostId", "hostRevision", "evidence"]}},
           {"if": {"properties": {"decision": {"enum": ["same", "distinct"]}}, "required": ["decision"]},
