@@ -1,0 +1,170 @@
+{
+  "consumers": [
+    "university-enrolment-and-grades",
+    "daily-routine-planner",
+    "uw-undergraduate-routines",
+    "campus-calendar-rhythms",
+    "phone-calendar-app",
+    "ambience-campus-outdoor"
+  ],
+  "pages": 334,
+  "dates": {
+    "2026/12/18": 200,
+    "empty": 134
+  },
+  "bad": [],
+  "unknown": [],
+  "missing": 0,
+  "locations": {
+    "BLND J": 2,
+    "BLND ONLINE": 8,
+    "BLND U": 62,
+    "BLNDJ J": 9,
+    "BLNDJ ONLINE": 1,
+    "BLNDR ONLINE": 4,
+    "CGC G": 34,
+    "CGC UTD": 2,
+    "GUE GUELPH": 3,
+    "OFF ABROAD": 7,
+    "OFF CHINA": 7,
+    "OFF EXCHANGE": 1,
+    "OFF GERMANY": 1,
+    "OFF ONTARIO": 9,
+    "OFF OTHER": 2,
+    "OFF ROME": 5,
+    "OFF WATERLOO": 4,
+    "ONLN ONLINE": 188,
+    "ONLNG ONLINE": 7,
+    "ONLNJ ONLINE": 10,
+    "ONLNL WLUOC": 19,
+    "ONLNR ONLINE": 32,
+    "ONLNT ONLINE": 6,
+    "REN R": 58,
+    "STJ J": 74,
+    "UTD UTD": 8,
+    "UW CAMBRIDGE": 12,
+    "UW J": 13,
+    "UW KITCHENER": 29,
+    "UW STRATFORD": 17,
+    "UW U": 3001,
+    "WLU L": 184
+  },
+  "all": {
+    "headers": 3292,
+    "timed": 3149,
+    "distinct": 3149,
+    "kinds": {
+      "LAB": 642,
+      "LEC": 1757,
+      "TUT": 750
+    },
+    "levels": {
+      "grad": 255,
+      "under": 2894
+    },
+    "timeCells": 5146,
+    "ranges": 5134,
+    "rooms": 0,
+    "zero": 26,
+    "missingCourse": 0
+  },
+  "main": {
+    "headers": 3063,
+    "timed": 2936,
+    "distinct": 2936,
+    "kinds": {
+      "LAB": 635,
+      "LEC": 1557,
+      "TUT": 744
+    },
+    "levels": {
+      "grad": 246,
+      "under": 2690
+    },
+    "timeCells": 4912,
+    "ranges": 4900,
+    "rooms": 0,
+    "zero": 24,
+    "missingCourse": 0
+  },
+  "affiliated": {
+    "headers": 200,
+    "timed": 187,
+    "distinct": 187,
+    "kinds": {
+      "LAB": 1,
+      "LEC": 185,
+      "TUT": 1
+    },
+    "levels": {
+      "grad": 9,
+      "under": 178
+    },
+    "timeCells": 202,
+    "ranges": 202,
+    "rooms": 0,
+    "zero": 2,
+    "missingCourse": 0
+  },
+  "pharmacy": {
+    "headers": 29,
+    "timed": 26,
+    "distinct": 26,
+    "kinds": {
+      "LAB": 6,
+      "LEC": 15,
+      "TUT": 5
+    },
+    "levels": {
+      "under": 26
+    },
+    "timeCells": 32,
+    "ranges": 32,
+    "rooms": 0,
+    "zero": 0,
+    "missingCourse": 0
+  },
+  "examples": [
+    {
+      "level": "under",
+      "course": "CS 100",
+      "id": "6365",
+      "component": "LEC 001",
+      "location": "UW U",
+      "cap": 90,
+      "total": 51,
+      "times": [
+        "11:30-12:50TTh"
+      ],
+      "rooms": []
+    },
+    {
+      "level": "under",
+      "course": "PHARM 220",
+      "id": "7195",
+      "component": "LEC 001",
+      "location": "UW KITCHENER",
+      "cap": 127,
+      "total": 125,
+      "times": [
+        "12:30-03:20Th 09/09-10/27",
+        "04:00-05:50T 09/09-10/27",
+        "01:00-03:50M 09/09-10/27"
+      ],
+      "rooms": []
+    },
+    {
+      "level": "under",
+      "course": "PHARM 228",
+      "id": "7388",
+      "component": "LAB 101",
+      "location": "UW KITCHENER",
+      "cap": 42,
+      "total": 41,
+      "times": [
+        "08:30-10:20T"
+      ],
+      "rooms": []
+    }
+  ]
+}
