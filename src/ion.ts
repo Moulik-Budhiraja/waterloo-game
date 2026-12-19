@@ -1,6 +1,6 @@
 import {rail,pickups} from './ion-day.ts'
 import {crossings,railCrossings,type Track} from './rail-line.ts'
-import {onboardBus} from './terminal-plan.ts'
+import {onboardBus,reader13,route13,busAisle} from './terminal-plan.ts'
 import {local,clamp} from './geo.ts'
 
 type Person={x:number,z:number,y:number,half?:number}
@@ -46,15 +46,28 @@ export class Shift {
   blocked=new Set<number>()
   gates:Gate[]=[]
   people:Person[]=[]
+  declinedUntil=0
+  private timetable=pickups.map(([time,id])=>({time,id}))
+  service(){
+    if(!this.delays.size&&!this.cancelled.size)return this.timetable
+    return pickups.map(([time,id])=>({time:time+(this.delays.get(id)??0),id}))
+      .filter(b=>!this.cancelled.has(b.id)).sort((a,b)=>a.time-b.time)
+  }
+  available(id:number){
+    const seats=this.passengers.get(id)
+    return !this.full.has(id)&&(seats?.size??0)-(seats?.has(this.resident.id)?1:0)<this.capacity
+  }
   connection(){
     const r=this.resident
-    return pickups.map(([time,id])=>({time:time+(this.delays.get(id)??0),id}))
-      .filter(b=>(this.passengers.get(b.id)?.size??0)<this.capacity&&!this.full.has(b.id)&&!this.cancelled.has(b.id)&&b.time>this.now&&b.time>=r.ready)
-      .sort((a,b)=>a.time-b.time)[0]
+    return this.service().find(b=>this.available(b.id)&&b.time>this.now&&b.time>=r.ready)
+  }
+  boarding(){
+    const b=this.service().find(b=>b.time>this.now)
+    return b&&this.now>=b.time-45&&this.available(b.id)?b:undefined
   }
   ride(t:Run,inside:boolean){
     const r=this.resident,s=t.state
-    if(r.stage>=4||!r.inventory.includes('pass')||r.ownership.pass!==r.id)return
+    if(r.stage>=4)return
     const leg=r.stage>>1
     if(leg!==t.side)return
     if(!(r.stage%2)){
@@ -67,37 +80,50 @@ export class Shift {
       r.trip=0
     }
   }
+  inside(p:Person){
+    if(onboardBus(p.x,p.z)!==route13)return false
+    const [u]=local(0,0,-route13.angle,p.x-route13.x,p.z-route13.z)
+    return Math.abs(route13.y+busAisle(false,u)-p.y)<.47
+  }
   platform(p:Person){
-    if(this.resident.stage!==4)return
-    const b=this.connection()
-    const bus=onboardBus(p.x,p.z)
-    const stop=bus&&Math.abs(bus.y+.259-p.y)<.85?bus.stop:0
-    if(stop!==1262)this.aboard=0
-    else if(this.previousBus!==1262&&b&&this.resident.stage===4&&
-      this.now>=Math.max(this.resident.ready,b.time-45))this.aboard=b.id
-    this.previousBus=stop
+    const r=this.resident,inside=this.inside(p)
+    if(!inside){
+      this.passengers.get(this.aboard)?.delete(r.id)
+      this.aboard=0
+    }else if(!this.previousBus){
+      const b=this.boarding()
+      if(b){
+        const seats=this.passengers.get(b.id)??new Set<string>()
+        seats.add(r.id)
+        this.passengers.set(b.id,seats)
+        this.aboard=b.id
+      }
+    }
+    this.previousBus=inside?1262:0
   }
   offer(p:Person){
-    if(this.resident.stage!==4)return
-    const r=this.resident,b=this.connection()
-    if(r.stage!==4||!b||this.aboard!==b.id||this.now<Math.max(r.ready,b.time-45))return
-    const bus=onboardBus(p.x,p.z)
-    if(bus?.stop===1262&&Math.abs(bus.y+.259-p.y)<.85)return 'Board 13 · '+fmt(b.time)
+    const r=this.resident
+    if(!this.aboard||r.stage!==4||this.now<r.ready||!this.inside(p))return
+    const [x,z]=reader13()
+    if(Math.hypot(x-p.x,z-p.z)>.989||this.boarding()?.id!==this.aboard||
+      !this.passengers.get(this.aboard)?.has(r.id))return
+    return 'Tap EasyGO on board'
   }
   act(p:Person){
     if(!this.offer(p))return false
     const r=this.resident
-    if(!r.inventory.includes('pass')||r.ownership.pass!==r.id)return false
-    r.ticket=this.connection()!.id
-    const seats=this.passengers.get(r.ticket)??new Set<string>()
-    seats.add(r.id)
-    this.passengers.set(r.ticket,seats)
+    if(!r.inventory.includes('pass')||r.ownership.pass!==r.id){
+      this.declinedUntil=this.now+3
+      return false
+    }
+    r.ticket=this.aboard
     this.city?.record('Route 13 · Transfer with pass')
     r.stage=5
     return true
   }
   title(){
     const r=this.resident,b=this.connection()
+    if(this.now<this.declinedUntil)return fmt(this.now)+' · Pass declined'
     if(this.holding)return fmt(this.now)+' · Hold · '+this.holding
     return fmt(this.now)+' · '+(['Fairway · 6004','Exit at Laurier','Conestoga · 6119','Exit at UW',
       b?(this.previousBus===1262&&this.aboard!==b.id?'Wait outside · ':'13 · Bay 3 · ')+fmt(b.time):'No more 13 trips','13 · The Boardwalk'][r.stage])

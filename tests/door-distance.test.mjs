@@ -22,7 +22,7 @@ test('Every entrance has panes when the interior streams out and moving leaves o
       const tag=[l.b.ref||l.b.id,d.center].join(' ')
       const at=(u,v)=>local(...d.center,d.yaw,u,v)
       for(const u of [-.386,.361])for(const side of [-1,1]){
-        const [x,z]=at(u*d.width,.16*side)
+        const [x,z]=at(u*d.width,.16*side-(d.telescoping?.153:0))
         ray.set(new Vector3(x,d.y+1.49,z),new Vector3(-side*Math.sin(d.yaw),0,-side*Math.cos(d.yaw)))
         ray.far=.22
         assert.ok(ray.intersectObject(item.bank,true).length,'Missing leaf at '+tag)

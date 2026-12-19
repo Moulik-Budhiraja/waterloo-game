@@ -3,8 +3,18 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {local} from '../src/geo.ts'
-import {ground,phys,where} from './world.mjs'
+import {Mesh,Raycaster,Vector3} from 'three'
+import {Terrain} from '../src/terrain.ts'
+import {Walker} from '../src/physics.ts'
+import {data,ground,phys,where} from './world.mjs'
 
+const terrain=new Terrain(data,ground,{})
+const paving=new Mesh(terrain.shape(-256,-256))
+function checkPaving(x,y,z){
+  const ray=new Raycaster(new Vector3(x,10,z),new Vector3(0,-1,0))
+  const gap=y-ray.intersectObject(paving)[0].point.y
+  assert.ok(Math.abs(gap)<.001,'gap '+gap+' m at '+[x,z])
+}
 const tiles=new Map()
 for(const j of [-1,-2]){
   const g=createCanvas(1540,1540).getContext('2d')
@@ -23,7 +33,24 @@ for(const [ref,index,length] of [['ESC',2,2.8],['C2',0,1.8],['EIT',0,1.9],['C2',
         assert.ok(mask[4*pixel+2]>200||mask[4*pixel+3]<185,'missing paving at '+[x,z])
         assert.notEqual(ground.surface(x,z),1,'grass at '+[x,z])
         assert.ok(!phys.blocked(x,y+.16,z,.29,1.58),'blocked at '+[x,z])
-        assert.ok(Math.abs(y-ground.at(x,z))<.036,'floating above grade at '+[x,z])
+        if(i===1||i===12)checkPaving(x,y,z)
+        assert.ok(Math.abs(y-ground.at(x,z))<.001,'floating above grade at '+[x,z])
+      }
+    }
+  })
+  test(ref+' entrance '+(index+1)+' supports walkers on the rendered slope both ways',()=>{
+    const d=where(ref).doors[index]
+    for(const direction of [-1,1]){
+      const p=new Walker(),yaw=d.yaw+(direction===1?Math.PI:0)
+      const [x,z]=local(d.x,d.z,d.yaw,0,direction===1?.2:1.7)
+      p.teleport(x,phys.height(x,z),z,yaw)
+      // Stay outside the indoor slab and on the same terrain tile.
+      for(const target of direction===1?[.5,1.2,1.5]:[1.5,1.2,.5]){
+        const [a,b]=local(d.x,d.z,d.yaw,0,target)
+        for(let i=0;i<90&&Math.hypot(p.x-a,p.z-b)>.025;i++)
+          p.tick(1/90,{right:0,forward:1,run:false,jump:false},yaw,phys)
+        assert.ok(p.grounded&&Math.hypot(p.x-a,p.z-b)<.025,'failed to reach '+target)
+        checkPaving(p.x,p.y,p.z)
       }
     }
   })

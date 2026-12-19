@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {data,plan,phys} from './world.mjs'
-import {amosApron,amosEntrance} from '../src/amos-entrance.ts'
+import {amosApron,amosEntrance,amosWalk,amosPanels} from '../src/amos-entrance.ts'
 import {floorType} from '../src/sound.ts'
+import {Graphics} from '../src/graphics.ts'
 import {lawnAt} from '../src/grass.ts'
 
 test('one 8.5 m lowered opening follows the Amos curb and meets the sidewalk',()=>{
@@ -47,4 +48,24 @@ test('Amos, the parking drive and the adjoining sidewalk stay open both ways',t=
     t.diagnostic(n+' points each way, maximum steps in mm '+steps.join(', '))
     assert.ok(steps.every(s=>s<=limit))
   }
+})
+
+test('city walk 4232 has one row of full-width concrete panels across the drive',()=>{
+  const {start:[x,z],axis:[u,v],length,width}=amosWalk
+  const path=data.streets.find(s=>s.type==='foot'&&s.p.some(([a,b])=>a===-798.47&&b===940.99))
+  assert.equal(path.surface,'concrete')
+  assert.equal(width,path.w)
+  assert.ok(Math.abs(Math.hypot(u,v)-1)<1e-6)
+  const [endX,endZ]=path.p.at(-1)
+  assert.ok(Math.hypot(x+length*u-endX,z+length*v-endZ)<.01)
+  for(const [a,b] of [[-774.058,971.677],[-764.149,984.043],[-742.47,1010.89],[-698.508,1065.96]]){
+    const along=(a-x)*u+(b-z)*v,across=(b-z)*u-(a-x)*v
+    assert.ok(along>=-.01&&along<=length&&Math.abs(across)<width/2)
+  }
+  const material=Graphics.prototype.material.call({textures:{},air:{uniforms:{}}},{})
+  const shader={uniforms:{},vertexShader:'',fragmentShader:'#include <color_fragment>'}
+  material.onBeforeCompile(shader)
+  assert.ok(shader.fragmentShader.includes(amosPanels))
+  assert.ok(amosPanels.includes('concreteSlabs(uv,2.0)'))
+  assert.ok(amosPanels.includes('uv.y+=1.0'))
 })

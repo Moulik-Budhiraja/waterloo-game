@@ -28,10 +28,22 @@ const hallVoid:Ring=[
   [-39.872,105.598],[-35.197,105.598],[-33.916,102.173],[-36.514,101.952],[-33.793,95.638],[-35.368,94.959],
   [-33.296,89.872],[-38.315,87.512],[-44.254,86.162],[-46.253,86.036]
 ]
-const northVoid:Ring=[
-  [-26.94,57.14],[-26.94,59.722],[-26.806,59.722],[-26.806,69.379],[-23.728,69.581],[-23.728,66.214],
-  [-19.595,66.214],[-19.595,59.451],[-21.811,59.451],[-21.811,57.14]
+// The lobby window stands on the building line, so this opening runs out to
+// the glass. It used to stop 8 mm short and left a strip across the panes.
+const glassLine=57.132
+export const northVoid:Ring=[
+  [-26.94,glassLine],[-26.94,59.722],[-26.806,59.722],[-26.806,69.379],[-23.728,69.581],[-23.728,66.214],
+  [-19.595,66.214],[-19.595,59.451],[-21.811,59.451],[-21.811,glassLine]
 ]
+// A hole that touches the outline does not triangulate cleanly, so the
+// opening is cut into the plate's edge along the window instead.
+export function lobbyPlate(outer:Ring):Ring{
+  const on=(p:Pt)=>Math.abs(p[1]-glassLine)<1e-6&&p[0]<-21.9&&p[0]>-27
+  const i=outer.findIndex((p,k)=>on(p)&&on(outer[(k+1)%outer.length]))
+  if(i<0)throw new Error('The lobby window is not on the outline')
+  const cut=outer[i][0]>outer[(i+1)%outer.length][0]?northVoid.slice().reverse():northVoid
+  return [...outer.slice(0,i+1),...cut,...outer.slice(i+1)]
+}
 export const atriumVoid:Ring=[
   [-27.623,74.461],[-27.623,80.932],[-28.684,86.679],[-28.684,92.519],
   [-31.857,102.812],[-24.161,103.688],[-23.314,102.789],[-23.99,96.94],

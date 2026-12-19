@@ -63,7 +63,7 @@ export const parked=[
   const {u,go}=t,w=go?6.9085:6.095,angle=busway.a+(side===1?Math.PI:0)
   const v=edge+side*1.468,y=busway.y(u,v)+.042
   const [x,z]=busway.world(u,v)
-  return {...t,platform,v,x,z,w,y,angle,side,doors:go?[w-1.068]:[w-.817,-1.551],span:go?1.289:1.148}
+  return {...t,platform,v,x,z,w,y,angle,side,closed:false,doors:go?[w-1.068]:[w-.817,-1.551],span:go?1.289:1.148}
 })
 export const onDuty=(()=>{
   if(typeof location==='undefined'||!new URLSearchParams(location.search).has('shift'))return false
@@ -73,6 +73,8 @@ export const onDuty=(()=>{
   }catch{return false}
 })()
 export const layovers=parked.filter(t=>!onDuty||t.stop!==1078)
+export const route13=layovers.find(t=>t.stop===1262)!
+export const reader13=()=>local(route13.x,route13.z,route13.angle,route13.doors[0]-.216,.089)
 export type Layover=typeof layovers[number]
 // The two-deck vehicle follows the Enviro500 body layout. The flight is
 // on the cab side, rising towards the back, opposite the boarding door.
@@ -97,7 +99,7 @@ function busLevel(x:number,z:number,near:number,ceiling:boolean){
     if(ceiling)return t.y+2.958
     const h=t.y+busAisle(t.go,u)
     if(v<=1.05)return h
-    if(t.doors.some(a=>Math.abs(u-a)<t.span/2)){
+    if(!t.closed&&t.doors.some(a=>Math.abs(u-a)<t.span/2)){
       const [a,b]=busway.uv(x,z),deck=busway.y(a,b)+.16
       return h+clamp((v-1.05)/.796,0,1)*(deck-h)
     }

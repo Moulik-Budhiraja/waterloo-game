@@ -62,6 +62,9 @@ export class Room {
   level:number
   y:number;h:number
   headroom=(x:number,z:number,feet=0)=>this.h
+  // Set where a lowered ceiling changes within one floor. The camera then
+  // reads the height over each point of its arm, not just over the player.
+  soffits=false
   holdInside?:(x:number,z:number)=>boolean
   decks:((u:number,v:number)=>number|undefined)[]=[]
   origin:Pt

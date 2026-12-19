@@ -1,7 +1,9 @@
-import {northApron} from './arts-plan.ts'
+import {larchPaving} from './larch-entrance.ts'
+import {oldPostApron} from './old-post-apron.ts'
+import {alApron} from './arts-plan.ts'
 import {amosApron} from './amos-entrance.ts'
 import {roslinSurface} from './roslin-corner.ts'
-import {pommelSurface} from './pommel-corner.ts'
+import {onPommelGutter,pommelSurface} from './pommel-corner.ts'
 import {princessSurface} from './albert-princess.ts'
 import {onArtsSteps} from './arts-steps.ts'
 import {dietzSurface} from './dietz-corner.ts'
@@ -64,14 +66,19 @@ export class Acoustics {
 }
 export function floorType(terrain:Ground,x:number,z:number,room?:Room){
   if(room)return room.l.b.ref==='LIB'?'carpet':'tile'
-  if(northApron(x,z)||amosApron(x,z))return 'paving'
+  if(larchPaving(x,z)||alApron(x,z)||oldPostApron(x,z)||amosApron(x,z)||onPommelGutter(x,z))return 'paving'
   const lot=roslinSurface(x,z)||pommelSurface(x,z)||princessSurface(x,z)||dietzSurface(x,z)||driveGround(x,z)||lotGround(x,z,terrain)
   if(lot)return lot==='asphalt'?'asphalt':lot==='bed'||lot==='lawn'?'grass':'paving'
   const court=courtGround(x,z)
   if(court)return court==='lawn'?'grass':'paving'
   if(onPatio(x,z)||onArtsSteps(x,z,0))return 'paving'
   const surface=terrain.surface(x,z)
-  return [1,2,7].includes(surface)?'grass':surface===5?'asphalt':'paving'
+  if([1,2,7].includes(surface)){
+    // Path 1 West's 5.4 m asphalt leg overlaps a grass cell before the concrete junction.
+    if(x> -1&&x<9&&z>98&&z<111&&distSq(x,z,[2.2,100.94],[5.36,107.69])<=2.7**2)return 'asphalt'
+    return 'grass'
+  }
+  return surface===5?'asphalt':'paving'
 }
 
 type Channel={gain:GainNode,position:StereoPannerNode,started:boolean}

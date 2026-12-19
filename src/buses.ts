@@ -1,6 +1,8 @@
+import * as T from 'three'
+import {local} from './geo.ts'
 import {busway} from './rail-line.ts'
 import {Batch,PAINT,STEEL,type V} from './mesh.ts'
-import {drawCabin,panels,doorCeiling,passengerArea} from './bus-interior.ts'
+import {drawCabin,slopingRamp,panels,doorCeiling,passengerArea} from './bus-interior.ts'
 import {coach,layovers,type Layover as Trip} from './terminal-plan.ts'
 import type {Graphics} from './graphics.ts'
 import type {CampusProps} from './site.ts'
@@ -112,6 +114,7 @@ function side(m:Batch,gfx:Graphics,w:number,trip:Trip,right:boolean,mobile=false
         pane(u,(top+.206)/2,.058,top-.201,black,PAINT,.147,1.258)
         const grip=u+k*.069
         m.tube([grip,.677,1.155],[grip,1.79,1.155],.024,.024,0xf7cc3c,8)
+        if(trip.stop===1262)continue
         // Sliding plug leaves parked clear beside the opening.
         const wide=go?span*.426:span*.293
         const sign=x>w-1.68?-1:k
@@ -199,6 +202,10 @@ export function bus(m:Batch,gfx:Graphics,trip:Trip,bay=false){
 export function buses(site:CampusProps,glass:Batch){
   for(const trip of layovers){
     const {x,z,v,y,angle,go,w}=trip
+    if(trip.stop===1262){
+      movingCoach(site,trip)
+      continue
+    }
     passengerArea(site,trip,glass)
     site.add(x,z,m=>m.frame(x,y,z,angle,()=>{
       bus(m,site.gfx,trip)
@@ -206,5 +213,83 @@ export function buses(site:CampusProps,glass:Batch){
       const p=(a:number,b:number):V=>[a,.0013+k*(.00205*a-.01217*b),b]
       m.quad(p(-d,1.487),p(d,1.487),p(d,-1.487),p(-d,-1.487),0x95918a,49,[0,0,1,1])
     }))
+  }
+}
+
+// Model the first 23 m of the pullout, stopping short of the 201.
+// The GTFS trip has no in-terminal acceleration or door telemetry.
+function movingCoach(site:CampusProps,t:Trip){
+  const {x,y,z,u,v,angle,span}=t
+  const windows=new Batch(),body=new Batch(),group=site.coachGroup
+  const points=passengerArea(site,t,windows)
+  body.frame(x,y,z,angle,()=>bus(body,site.gfx,t))
+  group.add(body.mesh(site.gfx.walls),windows.mesh(new T.MeshPhongMaterial({
+    color:0xa0bdc0,transparent:true,opacity:.399,side:T.DoubleSide,depthWrite:false
+  }),false))
+  site.group.add(group)
+  const bounds=site.physics.coach
+  const walls=[...new Set([...bounds.grid.cells.values()].flat())]
+  const ramps=new Batch()
+  ramps.frame(x,y,z,angle,()=>{for(const d of t.doors)slopingRamp(ramps,t,d)})
+  const rampMesh=ramps.mesh(site.gfx.walls)
+  group.add(rampMesh)
+  const doors=t.doors.map(d=>{
+    const leaves=new Batch()
+    leaves.frame(x,y,z,angle,()=>{
+      for(const k of [-1,1]){
+        const a=d+k*span/4,h=doorCeiling(t)-.216
+        leaves.box(a,.216+h/2,1.302,span/2,h,.041,black)
+        leaves.box(a,.216+h/2,1.302,span/2-.075,h-.163,.056,slate,47)
+        leaves.box(a,1.156,1.302,span/2,.057,.071,black)
+      }
+    })
+    const obj=leaves.mesh(site.gfx.walls)
+    obj.visible=false
+    group.add(obj)
+    return {obj,d}
+  })
+  let distance=0
+  site.route13=(shift,p,seat)=>{
+    const now=shift.now,service=shift.service()
+    let i=service.length
+    while(i&&service[i-1].time>now)i--
+    const last=service[i-1]
+    const departure=shift.aboard?service.find(b=>b.id===shift.aboard):last
+    const elapsed=departure?now-departure.time:-1
+    const next=shift.boarding()
+    const moving=elapsed>=0&&(!next||!!shift.aboard)
+    const seconds=moving?Math.min(10,elapsed):0
+    const d=23*(1-Math.cos(Math.PI*seconds/10))/2
+    // Let a passenger disembark once the simulated pullout is complete.
+    const shut=moving?seconds<10||!shift.aboard:!next&&!shift.aboard
+    if(distance===d&&t.closed===shut)return
+    distance=d
+    t.closed=shut
+    rampMesh.visible=!shut
+    const [a,b]=busway.world(u-d,v),height=busway.y(u-d,v)+.042
+    const dx=a-t.x,dy=height-t.y,dz=b-t.z
+    if(shift.aboard){
+      p.x+=dx;p.y+=dy;p.z+=dz
+      if(seat){seat.x+=dx;seat.y+=dy;seat.z+=dz}
+    }
+    for(const q of points){
+      const grid=site.points
+      for(let i=Math.floor((q.x-2.35)/grid.size);i<=Math.floor((q.x+2.35)/grid.size);i++)
+        for(let j=Math.floor((q.z-2.35)/grid.size);j<=Math.floor((q.z+2.35)/grid.size);j++){
+          const cell=grid.at(i*grid.size,j*grid.size),index=cell?.indexOf(q)??-1
+          if(cell&&index>=0)cell.splice(index,1)
+        }
+      q.x+=dx;q.y+=dy;q.z+=dz
+      site.points.add(q,q.x,q.z,2.35)
+    }
+    t.x=a;t.y=height;t.z=b;t.u=u-d
+    const offset=group.position.set(a-x,height-y,b-z)
+    bounds.grid.cells.clear()
+    for(const w of walls)bounds.line([w.a[0]+offset.x,w.a[1]+offset.z],[w.b[0]+offset.x,w.b[1]+offset.z],
+      w.r,w.base+offset.y,w.top+offset.y,w.camera)
+    for(const {obj,d} of doors){
+      obj.visible=shut
+      if(shut)bounds.line(local(a,b,angle,d-span/2,1.274),local(a,b,angle,d+span/2,1.274),.04,height,height+2.3)
+    }
   }
 }

@@ -1,5 +1,5 @@
 import type {Ground} from './height.ts'
-import {alOrigin,alYaw,west,northDepth,northHalf,northFlat,northSurface} from './arts-plan.ts'
+import {alOrigin,alYaw,west,alDepth,alHalf,alFlat,alSurface} from './arts-plan.ts'
 import {pi,ink,ivory,silver} from './furniture.ts'
 import type {Graphics} from './graphics.ts'
 import {strips,type Layout} from './layout.ts'
@@ -59,7 +59,7 @@ export function artsSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
         if(near){
           m.box(0,base+2.78,.421,w,.119,.97,0xbda990,STEEL)
           for(let j=-1;j<=1;j++)m.box(w*.337*j,base+2.695,.583,.392,.064,.131,0xffecc5,LIGHT)
-          if(i!==4)m.box(0,base-.015,.639,d.w+1.427,.146,1.375,0xc0b9ae,STONE)
+          if(i!==4&&i!==18)m.box(0,base-.015,.639,d.w+1.427,.146,1.375,0xc0b9ae,STONE)
           for(let j=-1;j<=1;j+=2)m.box(j*d.w*.245,base+2.61,.143,d.w*.478,.188,.051,0xa8adb0,STEEL)
           if(i!==11)marker(m,gfx,'AL','Arts Lecture Hall',-w/2+.445,1.562,.129)
         }
@@ -128,14 +128,13 @@ export function artsSkin(m:Batch,g:Batch,l:Layout,gfx:Graphics,near:boolean){
 }
 
 export function artsApron(m:Batch,l:Layout,terrain:Ground){
-  const e=l.edges[4]
-  m.frame(e.x,l.b.base,e.z,e.yaw,()=>{
+  for(const e of [l.edges[4],l.edges[18]])m.frame(e.x,l.b.base,e.z,e.yaw,()=>{
     const point=(s:number,d:number):V=>{
       const [x,,z]=m.world(s,0,d)
-      return [s,northSurface(s,d,terrain.at(x,z))-l.b.base,d]
+      return [s,alSurface(s,d,terrain.at(x,z))-l.b.base,d]
     }
-    const across=[-northHalf,-2.88,-2.56,-northFlat,-1,0,1,northFlat,2.56,2.88,northHalf]
-    const depths=[0,.24,.8,1.4,2,northDepth]
+    const across=[-alHalf,-2.88,-2.56,-alFlat,-1,0,1,alFlat,2.56,2.88,alHalf]
+    const depths=[0,.24,.8,1.4,2,alDepth]
     for(let i=1;i<across.length;i++)for(let j=1;j<depths.length;j++){
       const a=across[i-1],b=across[i],c=depths[j-1],d=depths[j]
       m.quad(point(a,d),point(b,d),point(b,c),point(a,c),0xc0b9ae,STONE,[a,-d,b,-c])

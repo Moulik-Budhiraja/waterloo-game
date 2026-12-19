@@ -1,11 +1,15 @@
-import {amosEntrance} from './amos-entrance.ts'
+import {brickerEntrance} from './bricker.ts'
+import {oldPostEntrance} from './old-post-apron.ts'
+import {plazaCurbs,stationFrontage,stationPaint,replacedStationPaint,stationRise} from './ring-station.ts'
+import {amosEntrance,coleridgeLanding} from './amos-entrance.ts'
 import {roslinCurb,roslinDrop} from './roslin-corner.ts'
 import {universityCurb,universityPaint,southBox,leftArrows} from './albert-university.ts'
 import {pommelDrop,pommelCurb,pommelPost,pommelEastLanding} from './pommel-corner.ts'
+import {fountainLanding,fountainPaint} from './fountain-spring.ts'
 import {princessBike,princessCrossing,princessLanding} from './albert-princess.ts'
 import {albertSeparator,separatorPaint} from './albert-separator.ts'
-import {connectorBend} from './west-connector.ts'
-import {dietzCurb,dietzStop,dropped,westDrop} from './dietz-corner.ts'
+import {connectorStripe} from './west-connector.ts'
+import {dietzCurb,dietzStop,dropped,westDrop,westGutterCuts} from './dietz-corner.ts'
 import {cornerBars,cornerDrop,lakeCurb,southeastCurb} from './columbia-corner.ts'
 import {Matrix4} from 'three'
 import {busway,entryGrade,crossingGrade,southStart,southEdge,southBack,southRise,returnStart} from './rail-line.ts'
@@ -15,7 +19,7 @@ import {local,lerp,clamp,segments,type Pt,type Ring} from './geo.ts'
 import {STEEL,STONE,type Batch,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import type {Ground} from './height.ts'
-import {shelterSize,type Paint,type Signal} from './streets-data.ts'
+import {shelterSize,universityDrain,type Paint,type Signal} from './streets-data.ts'
 import {intervals,paint,stripe,stencil,yellow,white} from './streets-paint.ts'
 import {lotFixture} from './streets-lots.ts'
 import {lotAt,replaces,tathamLot} from './tatham-lot.ts'
@@ -34,7 +38,7 @@ const inks:Record<string,number>={
   yellow,green:0x4f966c,worn:0xbcbcb4,pride0:0xcf5b4a,pride1:0xef9852,
   pride2:0xe8ce59,pride3:0x6ca77f,pride4:0x5994ac,pride5:0x967aa0
 }
-function marking(site:CampusProps,item:Paint){
+export function marking(site:Pick<CampusProps,'plan'|'add'>,item:Paint){
   const {w,kind}=item
   const g=site.plan.terrain,c=inks[kind]??white
   if(kind==='yield'){
@@ -43,12 +47,15 @@ function marking(site:CampusProps,item:Paint){
     site.add(...tip,m=>m.tri(at(tip),at(left),at(right),c,stripe))
     return
   }
+  const rise=item.rise??(kind==='green'?.012:kind==='cross'?.024:.02)
+  // Narrow strips limit interpolation error across terrain creases
+  // when the paint has less than a millimetre of depth separation.
+  const n=Math.ceil(w/(rise<.001?.035:.44))
   for(const {a,b,yaw,parts} of intervals(item)){
     site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>{
-      const n=Math.ceil(w/.44)
       for(const [s,t] of parts)for(let j=0;j<n;j++){
         const v=w*((j+.5)/n-.5)
-        paint(m,g,local(...a,yaw,s,v),local(...a,yaw,t,v),w/n+.0005,c,kind==='green'?.012:kind==='cross'?.024:.02)
+        paint(m,g,local(...a,yaw,s,v),local(...a,yaw,t,v),w/n+.0005,c,rise)
       }
     })
   }
@@ -58,7 +65,9 @@ type CurbSample=[number,number,number,number]
 // Mitre a curb at bends so its back, bevel and gutter stay watertight.
 // Store +v on the sidewalk side, -v on the asphalt side of the curb.
 // Level 0 lays the same line flush with the road, as at a dropped kerb.
-export function curb(site:CampusProps,line:Ring,level=1){
+export function curb(site:Pick<CampusProps,'plan'|'add'>,line:Ring,level=1){
+  const station=stationFrontage(line)
+  let distance=0
   const g=site.plan.terrain,loop=line.length>2&&line[0][0]===line.at(-1)![0]&&line[0][1]===line.at(-1)![1]
   // The surveyed Wes Graham east exit curb passes between zebra bars.
   // Keep its gutter and mitres continuous through the dropped landing.
@@ -85,19 +94,25 @@ export function curb(site:CampusProps,line:Ring,level=1){
     const a=samples[i-1],b=samples[i],d=Math.hypot(b[0]-a[0],b[1]-a[1])
     if(d<.02)continue
     // Follow the grade breaks under the west Dietz gutter without changing its mitres.
-    const n=line===westDrop?3:Math.ceil(d/1.119)
+    const n=westGutterCuts(line,i)??Math.ceil(d/(station?(line.length===4 ? .12 : .36):1.119))
+    const start=distance
+    distance+=d
     site.add((a[0]+b[0])/2,(a[1]+b[1])/2,m=>{
       const at=(j:number)=>{
         const f=j/n
         const t=loop?1:Math.min(1,i===1?f*d/1.12:1,i===samples.length-1?(1-f)*d/1.12:1)
         const x=lerp(a[0],b[0],f),z=lerp(a[1],b[1],f)
-        const rise=graham?clamp((Math.hypot(x+589.57,z+1122.8)-1.95)/1.12,0,1):1
+        const rise=station?stationRise(x,z):graham?clamp((Math.hypot(x+589.57,z+1122.8)-1.95)/1.12,0,1):1
         return section(x,z,lerp(a[2],b[2],f),lerp(a[3],b[3],f),t*level*rise)
       }
       let prev=at(0)
       for(let j=1;j<=n;j++){
         const q=at(j)
-        for(let k=0;k<colors.length;k++)m.quad(prev[k+1],q[k+1],q[k],prev[k],colors[k],STONE)
+        for(let k=0;k<colors.length;k++){
+          const a=prev[k+1],b=prev[k]
+          const width=station?Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]):0
+          m.quad(a,q[k+1],q[k],b,colors[k],STONE,station?[start+d*(j-1)/n,0,start+d*j/n,width]:undefined)
+        }
         prev=q
       }
     })
@@ -366,10 +381,7 @@ function sign(m:Batch,site:CampusProps,kind:string,label?:string){
 // lanes. The west kerbs flare into Ring Road before the ladder crossing.
 export function plazaMarkings(m:Batch,g:Ground){
   const at=busway.world
-  for(let i=0;i<11;i++){
-    const v=5.7+i*.942,u=-68.12+.04*(v-5.7)
-    paint(m,g,at(u-1.37,v+.055),at(u+1.37,v-.055),.415,0xedeae0)
-  }
+  // The Ring Road ladder is drawn with the other three station walks.
   // Stay below the steel heads and flangeways, then climb the
   // terminal grade to the existing east stop line.
   const point=(u:number,d:number):V=>{
@@ -408,6 +420,25 @@ export function southWalk(m:Batch,g:Ground){
   }
 }
 
+// Dunbar South at Erb, spring 2026 orthophoto. Register the 15 m
+// centreline to the back of the existing stop bar in the model.
+export const dunbarLine:Paint={kind:'yellow',w:.12,p:[[905.99,908.09],[913.76,920.92]]}
+
+// Waterloo spring 2026, with summer 2025 visible under the truck.
+// Leave the crossing clear and round the bends within the mapped asphalt.
+export const laurelLines:Paint[]=[
+  {kind:'yellow',w:.12,p:[[-962.8,-737.76],[-929.8,-725.78]]},
+  {kind:'yellow',w:.12,p:[
+    [-970.55,-734.34],[-972.75,-730.03],[-973.41,-729.04],[-974.16,-728.03],
+    [-978.29,-723.53],[-979.29,-722.54],[-980.59,-721.6],[-987.21,-717.09],
+    [-988.65,-716.2],[-990.24,-715.5],[-998.25,-712.3],[-1000.03,-711.5],
+    [-1001.49,-710.5],[-1011.95,-702.94],[-1013.38,-701.54],[-1014.52,-699.97],
+    [-1023.26,-683.14],[-1024.34,-681.44],[-1025.51,-680.08],[-1031.22,-674.43],
+    [-1032.74,-672.99],[-1041.39,-666.76],[-1043.04,-665.46],[-1053.62,-653.99],
+    [-1055.13,-652.29],[-1056.32,-650.66],[-1057.59,-649.12],[-1060.18,-646.05],
+  ]},
+]
+
 export function furnish(site:CampusProps,glass:Batch){
   const plan=site.plan.data.streetPlan
   if(!plan)return
@@ -415,10 +446,12 @@ export function furnish(site:CampusProps,glass:Batch){
   // The surveyed platform approach replaces the automatic road-edge
   // estimate and stop bar at the crossing by the ION tracks.
   site.add(...busway.world(-48,11),m=>plazaMarkings(m,ground))
+  for(const bar of stationPaint)marking(site,bar)
   for(const original of plan.paint){
+    if(replacedStationPaint(original))continue
     const adjusted=universityPaint(original)
     if(!adjusted)continue
-    const item=separatorPaint(adjusted)
+    const item=separatorPaint(fountainPaint(adjusted))
     if(!item)continue
     const crossing=princessBike(item)
     if(crossing){
@@ -439,14 +472,16 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,lakeCurb)
   curb(site,cornerDrop,0)
   for(const bar of cornerBars)marking(site,bar)
-  marking(site,{p:connectorBend,w:.12,kind:'yellow'})
+  for(const line of laurelLines)marking(site,line)
+  marking(site,dunbarLine)
+  marking(site,{p:connectorStripe,w:.12,kind:'yellow'})
   tathamDrive(site,curb)
   curb(site,roslinDrop,0)
   curb(site,pommelDrop,0)
   curb(site,dropped,0)
   curb(site,westDrop,0)
   for(const line of plan.curbs){
-    const entrance=amosEntrance(line)
+    const entrance=oldPostEntrance(line)??amosEntrance(line)??coleridgeLanding(line)??brickerEntrance(line)
     if(entrance){
       curb(site,entrance.before)
       curb(site,entrance.flush,0)
@@ -455,6 +490,12 @@ export function furnish(site:CampusProps,glass:Batch){
     }
     const east=pommelEastLanding(line)
     if(east){curb(site,east.south);curb(site,east.flush,0);curb(site,east.north);continue}
+    const fountain=fountainLanding(line)
+    if(fountain){
+      if(fountain.raised)curb(site,fountain.raised)
+      curb(site,fountain.flush,0)
+      continue
+    }
     const landing=princessLanding(line)
     if(landing){curb(site,landing.raised);curb(site,landing.flush,0);continue}
     const corner=universityCurb(line)??southeastCurb(line)??roslinCurb(line)??pommelCurb(line)??dietzCurb(line)
@@ -466,15 +507,8 @@ export function furnish(site:CampusProps,glass:Batch){
       curb(site,own.map(p=>lotAt(...p)));continue
     }
     const [u,v]=busway.uv(...line[0])
-    if(Math.hypot(u+28.05,v-6.43)<.1){
-      // End each curb before the crossing. A single long kerb used to
-      // slice through both running rails and the pedestrian refuge.
-      curb(site,[busway.world(-50.3,8.01),busway.world(-55,8.01),...line.slice(7)])
-      curb(site,[busway.world(-29.8,8.01),busway.world(-33,8.01),busway.world(-35.6,8.01)])
-    }
-    else if(Math.hypot(u+63.7,v-14.2)<.2){
-      curb(site,[line[0],busway.world(-55,14.94),busway.world(-49.3,14.94)])
-    }
+    const plaza=plazaCurbs(line)
+    if(plaza){for(const part of plaza)curb(site,part)}
     else if(Math.hypot(u-240.76,v-6.46)<.1)curb(site,line.slice(0,-2))
     else if(Math.hypot(u-202.03,v-14.25)<.1)curb(site,line.slice(4))
     else curb(site,line)
@@ -493,7 +527,7 @@ export function furnish(site:CampusProps,glass:Batch){
   }
   const grid=distribution(plan)
   for(const line of grid.spans)wires(site,line)
-  for(const post of plan.posts){
+  for(const post of universityDrain(plan.posts)){
     const [,,a,kind,label]=post,[x,z]=pommelPost(post[0],post[1])??(kind==='stop'?dietzStop(post[0],post[1])??signAt(post[0],post[1]):post)
     const y=ground.at(x,z)
     if(kind==='drain'){

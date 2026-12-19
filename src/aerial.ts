@@ -171,7 +171,8 @@ export class Aerial {
       blocks.mesh(surfaced(false),false),this.sky,this.sun)
   }
   async fly(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,from:{x:number,y:number,z:number,yaw:number},
-    to:Destination,night:number,interior:boolean,draw:()=>void,arrive:()=>Promise<void>){
+    to:Destination,night:number,interior:boolean,draw:()=>void,arrive:()=>Promise<void>,
+    prepareNear:(radius:number)=>void){
     const turn=to.yaw-from.yaw,delta=Math.atan2(Math.sin(turn),Math.cos(turn))
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
     const nearTrip=distance<100&&!interior&&camera.aspect<1.85
@@ -227,6 +228,10 @@ export class Aerial {
     document.body.style.setProperty('--haze',new T.Color(0xb9c9d6).lerp(new T.Color(0x19253e),night).getStyle())
     document.body.classList.add('flying')
     try{
+      if(nearTrip){
+        // Ground can sit below zero. Cover the rotating view out to its corners.
+        prepareNear((height+45)*Math.tan(camera.fov*Math.PI/360)*Math.hypot(1,camera.aspect))
+      }
       await vertical(true,from.x,from.z,from.yaw)
       await animate(1050+Math.min(1100,distance*.64),t=>{
         camera.position.set(lerp(from.x,to.x,t),height,lerp(from.z,to.z,t))

@@ -49,6 +49,8 @@ export function loungeCeiling(r:Room){
     // Stop inside the end faces so no lit edge shows through them.
     m.box(x,top+.01,mid,w,.02,length-.14,glow,LIGHT)
     for(const s of [-1,1])m.face(x+s*w/2,low+.15,mid,length,.3,0xb8ae9b,LIGHT,-s*half)
+    // Close the north end against the mural wall, as the south face does.
+    m.box(x,(low+h)/2,wall+.0275,w,h-low,.095,white,PLASTER)
   }
   band(0,slot*2,crown)
   for(const s of [-1,1])band(s*(inner+outer)/2,outer-inner,soffit)
@@ -67,8 +69,9 @@ export function loungeCeiling(r:Room){
   const flat=(a:number,b:number,y:number)=>m.quad([a,y,south],[b,y,south],[b,h,south],[a,h,south],white,PLASTER,[a,0,b,1],[0,0,1])
   flat(-slot,slot,crown);flat(inner,side,soffit);flat(-side,-inner,soffit)
   // Backs of that face, seen from inside the recesses.
-  m.box(0,(crown+h)/2,south-.04,slot*2,h-crown,.06,white,PLASTER)
-  for(const s of [-1,1])edge(s*(inner+side)/2,south-.04,side-inner,.06)
+  // They stop 1 mm short of it, so no slit is left above the lit panels.
+  m.box(0,(crown+h)/2,south-.0355,slot*2,h-crown,.069,white,PLASTER)
+  for(const s of [-1,1])edge(s*(inner+side)/2,south-.0355,side-inner,.069)
   // Round downlights beside the bands. The photo shows the rows from z 0
   // north. The southern pair repeats their spacing.
   for(const s of [-1,1])for(const z of downlights){
@@ -78,6 +81,7 @@ export function loungeCeiling(r:Room){
   }
   const prior=r.headroom
   r.headroom=(x,z,feet)=>lowered(x,z)?loungeHeight(x):prior(x,z,feet)
+  r.soffits=true
 }
 export const downlights=[-3.4,-1.95,.04,2.03]
 

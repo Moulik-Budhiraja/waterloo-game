@@ -1,3 +1,6 @@
+import {larchPaving} from './larch-entrance.ts'
+import {oldPostApron} from './old-post-apron.ts'
+import {alApron} from './arts-plan.ts'
 import {amosApron} from './amos-entrance.ts'
 import {roslinSurface} from './roslin-corner.ts'
 import {pommelSurface} from './pommel-corner.ts'
@@ -21,7 +24,7 @@ import {driveGround} from './tatham-drive.ts'
 
 const beds=new WeakMap<Physics,Ring[]>()
 export function lawnAt(phys:Physics,x:number,z:number){
-  if(amosApron(x,z)||roslinSurface(x,z)||pommelSurface(x,z)||dietzSurface(x,z)||princessSurface(x,z))return false
+  if(larchPaving(x,z,.28)||oldPostApron(x,z,.28)||amosApron(x,z)||roslinSurface(x,z)||pommelSurface(x,z)||dietzSurface(x,z)||princessSurface(x,z))return false
   const ground=phys.plan.terrain,drive=driveGround(x,z),court=drive||courtGround(x,z)
   if(!drive&&lotGround(x,z,ground))return false
   // Surveyed ground replaces the coarse lawn map, with clear concrete edges.
@@ -47,7 +50,7 @@ export function lawnAt(phys:Physics,x:number,z:number){
     if(u> -55&&u<224&&v> -9&&v<28)return false
     if(u>=-66.5&&u<=-55&&v>3.65&&v<19.1)return false
   }
-  if(onRackPavers(x,z)||onGlassPavers(x,z)||onPatio(x,z)||onWorn(x,z)||underStone(x,z)||onArtsSteps(x,z)||onCouttsSteps(x,z)||onCouttsWall(x,z)||laidAt(x,z,.05))return false
+  if(alApron(x,z)||onRackPavers(x,z)||onGlassPavers(x,z)||onPatio(x,z)||onWorn(x,z)||underStone(x,z)||onArtsSteps(x,z)||onCouttsSteps(x,z)||onCouttsWall(x,z)||laidAt(x,z,.05))return false
   return !phys.wet(x,z)&&!phys.plan.at(x,z)&&!phys.outdoor.blocked(x,ground.at(x,z)+.1,z,.17,.18)
 }
 

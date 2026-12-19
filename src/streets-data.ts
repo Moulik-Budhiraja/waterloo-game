@@ -7,7 +7,7 @@ export type Drive={
   // train crossings (-2, offset is the index in rail-line.crossings).
   stops:[metres:number,group:number,offset:number][]
 }
-export type Paint={p:Ring,w:number,kind:string,dash?:[number,number,number]}
+export type Paint={p:Ring,w:number,kind:string,rise?:number,dash?:[number,number,number]}
 export type Signal={p:Pt,a:number,span:number,group:number,offset:number,name:string}
 export type Post=[x:number,z:number,yaw:number,kind:string,label?:string]
 export type Circuit='columbia'|'phillip'|'single'|'two'|'avenue'|'triplex'|'telephone'|'tap'
@@ -32,4 +32,12 @@ export type ParkingBank={
   p:Pt,a:number,w:number,n:number,d:number,lot:number,
   color?:'yellow'|'white'|'none',skew?:number,occupancy?:number,
   paired?:boolean,parallel?:boolean,access?:number[],hatch?:number[],skip?:number[]
+}
+
+// Both summer 2025 and spring 2026 show a single grate opposite the
+// mapped east drain. Register it to the west gutter beside Maple Hills Creek.
+export function universityDrain(posts:Post[]):Post[]{
+  const x=175.89,z=1229.99
+  if(posts.some(([u,v,,kind])=>kind==='drain'&&Math.hypot(u-x,v-z)<2))return posts
+  return [...posts,[x,z,-1.31279,'drain']]
 }

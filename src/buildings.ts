@@ -1,3 +1,4 @@
+import {graduateSteps} from './graduate-steps.ts'
 import {isCage} from './bike-cage.ts'
 import {surrounded} from './door-surround.ts'
 import {craftsId} from './west-crafts-plan.ts'
@@ -112,6 +113,7 @@ function style(b:Block) {
   if(b.shop)wall=0x9c795a
   if(typeof b.colour==='string'&&/^#[0-9a-f]{6}$/i.test(b.colour))wall=parseInt(b.colour.substring(1),16)
   const roof=[0x514b46,0x494a4a,0x403e3a,0x605a50][Math.floor(seed()*4)]
+  if(ref==='GH')return {wall:0xe7ddce,kind:PLASTER,family,crystal,concrete,roof}
   return {wall,kind:brick||ref==='TC'||ref==='M3'?BRICK:STONE,family,crystal,concrete,roof}
 }
 export {storyHeight} from './levels.ts'
@@ -199,10 +201,12 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   const [dx,y,dz]=m.world(x,0,.0)
   const health=healthPlace(b.ref),trim=b.ref==='ECH'?artsRed:health?0xcacbcc:dark
   const flush=eastSection(b)===physics&&(w>3.15||door.x<0)
-  // The bottom rail extends 13 mm below the panel origin. Allow another
-  // 5 mm over the 1 mm sill reveal and keep the head at its original height.
-  const lift=flush?lobbyRise+.001+.013+.005:0
-  panels.push({center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift,single:w<1.5,timber,arts:b.ref==='ECH',
+  // AL tracks start at the rail underside, 5 mm above the 26 mm sill.
+  // Allow 37 mm at the head for the header lip (30.5 mm) and running clearance.
+  const telescoping=b.ref==='AL'&&door.edge===4
+  // Generic Physics leaves extend 13 mm below their origin.
+  const lift=telescoping?.031:b.ref==='GH'?.044:flush?lobbyRise+.001+.013+.005:0
+  panels.push({telescoping,graduate:b.ref==='GH',center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift-(telescoping?.037:0),single:w<1.5,timber,arts:b.ref==='ECH',
     sliding:wmrcPublic(b)||w>3.15, leftSwingWidth:clinicPublic(b)?.798:undefined,rightHinge:b.id===39606058,notice:shopNotices(l,e),
     light:health||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)||!!eastSection(b)})
   // The modelled portal brings its own jambs and head.
@@ -214,7 +218,11 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   if(fitted){/* Head comes with the portal. */}
   else if(clinicPublic(b))m.box(x,h+.051,0,w+.132,.102,.119,0x242c30,STEEL)
   else m.box(x,h+.057,.045,w+.32,.175,.38,health?trim:0x242c30)
-  if(b.ref==='AL'&&door.edge===4){
+  if(b.ref==='GH'){
+    m.box(x,-.0065,.035,w+.12,.065,.4,0x858583,STEEL)
+    return
+  }
+  if(b.ref==='AL'&&(door.edge===4||door.edge===18)){
     // Clear the finished tile by one millimetre.
     m.box(x,.026-.0325,.035,w+.12,.065,.4,0x858583,STEEL)
     return
@@ -390,7 +398,23 @@ function roof(m:Batch,l:Layout,near:boolean){
     }
   }
 }
-type Panel={sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
+// AL north has only 1.20 m between the jamb and the lobby column.
+// Stack two quarter-width panels behind each sidelight, clear of its
+// 119 mm skirting. Both the static and moving frames start at rail bottom.
+// A 24 mm overlap closes the sightline between the offset stiles.
+const northLeafWidth=(width:number)=>width/4+.012
+function northTrack(width:number,i:number,open:number):Pt{
+  const half=northLeafWidth(width)/2,outer=i>=2
+  const closed=outer?width/2-half:half,parked=width/2+half+.012
+  return [(i%2?1:-1)*(closed+(parked-closed)*open),outer?-.136:-.170]
+}
+function northFrame(m:Batch,w:number,h:number){
+  const frame=0xe4dfd4
+  for(const side of [-1,1])m.box(side*(w-.056)/2,h/2,0,.056,h,.026,frame,STEEL)
+  for(const [y,height] of [[.132,.264],[1.012,.143],[2.465,.101],[h-.037,.074]])
+    m.box(0,y,0,w-.112,height,.026,frame,STEEL)
+}
+type Panel={telescoping?:boolean,graduate?:boolean,sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
 export class Architecture {
@@ -634,6 +658,7 @@ export class Architecture {
         if(near&&l.outlets?.includes(port))m.frame(e.x,port.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,port,panels))
       }
     }
+    if(b.ref==='GH')graduateSteps(m,near)
     if(cornerShop(b.id))cornerRoof(m,l,this.gfx.poster,near)
     else if(universityRoof(m,l,this.gfx.poster,near)){if(near)marketPosts(b.id,this.plan,m)}
     else roof(m,l,near)
@@ -661,6 +686,16 @@ export class Architecture {
   private bank(item:Model){
     const m=new Batch()
     for(const d of item.panels)m.frame(d.center[0],d.y,d.center[1],d.yaw,()=>{
+      if(d.telescoping){
+        for(let i=0;i<4;i++){
+          const [x,z]=northTrack(d.width,i,0),w=northLeafWidth(d.width),h=d.height
+          m.frame(x,0,z,0,()=>{
+            northFrame(m,w,h)
+            m.face(0,h/2,0,w-.06,h-.08,0x31424a,159)
+          })
+        }
+        return
+      }
       const n=d.single?1:2,h=d.height,edge=d.light?0xc5c2b8:d.timber?0x5b4034:0x313c40
       for(let i=0;i<n;i++){
         const w=d.leftSwingWidth?(i?d.width-d.leftSwingWidth:d.leftSwingWidth):d.width/n
@@ -709,8 +744,18 @@ export class Architecture {
     const fresh=!d.parts
     if(!d.parts){
       d.parts=[]
-      for(let j=0;j<(d.single?1:2);j++){
+      for(let j=0;j<(d.telescoping?4:d.single?1:2);j++){
         const half=d.leftSwingWidth?(j?d.width-d.leftSwingWidth:d.leftSwingWidth):d.width/(d.single?1:2),m=new Batch(),leaf=new T.Group(),frame=d.light?0xe4dfd4:dark
+        if(d.telescoping){
+          const w=northLeafWidth(d.width),h=d.height
+          northFrame(m,w,h)
+          const glass=new T.Mesh(new T.PlaneGeometry(w-.06,h-.08),this.doorGlass)
+          glass.position.y=h/2
+          leaf.add(m.mesh(this.gfx.walls),glass)
+          leaf.rotation.y=d.yaw
+          item.group.add(leaf);d.parts.push(leaf)
+          continue
+        }
         if(d.timber||d.arts){
           if(d.arts)artsLeaf(m,half,j===0?1:-1)
           else visitorLeaf(m,half,j===0?1:-1)
@@ -718,6 +763,13 @@ export class Architecture {
           leaf.rotation.y=d.yaw
           item.group.add(leaf);d.parts.push(leaf)
           continue
+        }
+        if(d.graduate){
+          m.box(0,.526,0,half-.03,1.032,.084,0x44332d,WOOD)
+          for(const side of [-1,1]){
+            m.box(0,.53,.045*side,half-.22,.76,.021,0x59443a,WOOD)
+            m.box(0,2.44,.045*side,half-.03,.49,.021,0x44332d,WOOD)
+          }
         }
         if(d.light){
           m.box(0,1.341,0,.087,2.69,.095,frame,STEEL)
@@ -745,6 +797,13 @@ export class Architecture {
     const step=dt*3.9,old=d.open
     d.open=clamp(d.open+((forced??dist<3.65)?step:-step),0,1)
     if(!fresh&&old===0&&d.open===0)return
+    if(d.telescoping){
+      for(const [i,part] of d.parts.entries()){
+        const [x,z]=local(...d.center,d.yaw,...northTrack(d.width,i,d.open))
+        part.position.set(x,d.y,z)
+      }
+      return
+    }
     if(d.single){
       const side=d.rightHinge?-1:1
       const swing=-d.open*1.531*side

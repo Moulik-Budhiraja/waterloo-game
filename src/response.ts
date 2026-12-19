@@ -1,5 +1,5 @@
 export const path:number[][]=[[2.5724,-412.1986],[6.977,-405.0154],[9.5574,-407.0429],[14.6922,-405.6262],[18.5956,-407.3374],[21.978,-409.1342],[38.7762,-418.0124],[41.4772,-419.3226],[43.0511,-420.623],[44.0198,-423.0625],[44,-425],[48.5445,-427.3345],[57.3758,-432.0258]]
-import type {OwnerState} from './custody.ts'
+import type {OwnerState,WitnessReport} from './custody.ts'
 import type {Driver,Traffic} from './traffic.ts'
 import type {Physics,Walker} from './physics.ts'
 import {positionAt,type Transit} from './transit.ts'
@@ -25,7 +25,7 @@ export function resident(id:string,pos:number[],cash=0){
   return {id,...at(pos),cash,memory:new Map<string,Report>(),inventory:new Set<string>(),heading:0,moving:0,phase:0,trust:0}
 }
 type Resident=ReturnType<typeof resident>
-type Report={source:string,time:number,what:'contact'|'runner'|'heard'|'correction'|'assault'|'returned',where:Point}
+type Report=WitnessReport & {time:number}
 function incident(index:number){
   const owner=resident('owner'+index,index===10?[44.75,-424.55]:[57.95,-431.56],500)
   const bag='satchel'+index
@@ -89,10 +89,22 @@ export class Response {
     if(!this.wallet?.custody.held)this.change(c,'closed')
     if(r.other){
       const q=this.cases.find(q=>q.index===r.other!.index)!
-      q.state='queued';q.since=-r.other.age;q.severity=r.other.severity
+      q.state='queued';q.since=this.now-r.other.age;q.severity=r.other.severity
       restoreOwner(q,r.other)
+      q.corrected=r.other.corrected===true
+      if(Array.isArray(r.other.reports))for(const note of r.other.reports){
+        const source=this.residents.find(w=>w.id===note?.source)
+        if(!source||!Number.isFinite(note.age)||note.age<0||
+          !Number.isFinite(note.where?.x)||!Number.isFinite(note.where?.z)||
+          !['contact','runner','heard','correction','assault','returned'].includes(note.what))continue
+        this.report(q,source,note.what,note.where,this.now-note.age)
+      }
+      r.other.reports=this.savedReports(q)
       if(r.other.taken)this.transfer(q,this.player)
     }
+  }
+  private savedReports(c:Case){
+    return c.reports.map(({time,...note})=>({...note,age:this.now-time}))
   }
   get onFoot(){return this.returning>=0||!!this.active&&!this.driver}
   change(c:Case,state:Case['state']){
@@ -107,12 +119,13 @@ export class Response {
       this.wallet.custody.start({index:c.index,pose:{x:this.player.x,z:this.player.z},officer:{x,z},
         trail:this.trail.slice(),bag:this.delivery===c,
         ...ownerState(c),
-        other:q&&{...ownerState(q),index:q.index,age:this.now-q.since,severity:q.severity,taken:q.holder===this.player}})
+        other:q&&{...ownerState(q),index:q.index,age:this.now-q.since,severity:q.severity,taken:q.holder===this.player,
+          corrected:q.corrected,reports:this.savedReports(q)}})
     }
     if(state==='closed'&&c===this.active){this.returning=c.index===10?9:11;this.active=undefined;this.last=undefined}
   }
-  report(c:Case,r:Resident,what:Report['what'],where:Point){
-    const note={source:r.id,time:this.now,what,where:{x:where.x,z:where.z}}
+  report(c:Case,r:Resident,what:Report['what'],where:Point,time=this.now){
+    const note={source:r.id,time,what,where:{x:where.x,z:where.z}}
     r.memory.set(c.bag+what,note)
     c.reports.push(note)
     return note
@@ -268,6 +281,15 @@ export class Response {
         }
         first.corrected=true
       }
+    }
+    // Keep the saved ages current until the responder hands the bag back.
+    const saved=(this.wallet?.data.custody??this.wallet?.data.pendingReturn)?.other
+    if(saved){
+      const q=this.cases.find(c=>c.index===saved.index)!
+      saved.age=this.now-q.since
+      saved.corrected=q.corrected
+      if(saved.reports?.length!==q.reports.length)saved.reports=this.savedReports(q)
+      else for(let i=0;i<q.reports.length;i++)saved.reports[i].age=this.now-q.reports[i].time
     }
     if(this.returning>=0){
       // Retrace the pursuit to the clear interview aisle before turning

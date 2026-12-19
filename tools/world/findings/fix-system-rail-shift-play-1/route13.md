@@ -1,0 +1,7 @@
+# UW to Laurier and back to Bay 3
+
+Run `node tests/route13-play.mjs free /absolute/output/directory` from the game source with an existing capture directory. Repeat with `exit` for touch and re-entry, `foreign` for the wrong pass owner and `full` for the 08:49 recovery. The first three use normal service. The last uses the full-service fixture. The replay freezes the clock between inputs and positions the walker once at UW (53.933, −376.45), facing 2.18 radians. It waits for doors, walks with W, and presses E or taps the EasyGO prompt.
+
+At 08:16 the rider entered coach 2706 near (88.16, −445.24). Occupancy went from zero to one with no ticket. A successful tap recorded one transfer, kept $45 and issued the 08:17 ticket. Walking off, re-entering and walking off again changed occupancy to zero, one and zero. The same receipt survived. A different owner got a decline. A full 08:17 blocked the front door at (87.50, −446.47) and left all 40 places occupied. The next pickup accepted the rider.
+
+The [May 2026 GRT station plan](https://www.grt.ca/media/z1vbothz/uw-station.pdf) places the 13 to The Boardwalk at 1262 beside the 201 at 1260. The model reuses one vehicle for successive pickups. It travels from (92.98, −447.55) to (72.67, −436.76), stopping before the neighbouring coach. The ten-second pullout, reopening for exit, 45-second boarding window and 40-person limit are simulation choices. The plan supplies no fleet assignment, load or movement measurements.

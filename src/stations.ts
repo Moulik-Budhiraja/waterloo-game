@@ -86,6 +86,7 @@ function layout(s:Station){
   for(const reader of readers(s))items.push(['tap',...reader])
   return {park,wing,stem,end,enclose,support,offset,benches,items,placards}
 }
+export function stationBenches(s:Station){return layout(s).benches}
 export function stationSeating(site:CampusProps){
   for(const s of platforms)payment(site,s)
   for(const s of platforms)for(const [u,v,a,w] of layout(s).benches){

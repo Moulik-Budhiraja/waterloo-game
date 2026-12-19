@@ -1,6 +1,7 @@
+import {graduateGrade,graduateFloor} from './graduate-steps.ts'
 import {separatorFloor} from './albert-separator.ts'
 import {needlesWalk} from './needles-walk.ts'
-import {atEitRackDoor,scienceGrades,cimLane} from './science-approaches.ts'
+import {atScienceApproach,scienceGrades,cimLane} from './science-approaches.ts'
 import {isCage,cage} from './bike-cage.ts'
 import {stepWalk} from './arts-steps.ts'
 import {merchantGrade} from './merchant-grade.ts'
@@ -117,7 +118,7 @@ export class Plan {
   constructor(data:Campus,terrain:Ground) {
     this.terrain=terrain
     this.data=data
-    terrain.grade([...campusGrades(terrain,data.props),merchantGrade,...scienceGrades,cimLane,needlesWalk,...creekGrades(terrain)])
+    terrain.grade([graduateGrade,...campusGrades(terrain,data.props),merchantGrade,...scienceGrades,cimLane,needlesWalk,...creekGrades(terrain)])
     for(const street of data.streets){
       if(street.name==='Barrel Yards Bouldevard')street.name='Barrel Yards Boulevard'
     }
@@ -367,6 +368,8 @@ export class Plan {
       const entry=terraceApproach(this.terrace,x,z,(a,b)=>this.terrain.at(a,b))
       if(entry!==undefined)return entry
     }
+    const steps=graduateFloor(x,z)
+    if(steps!==undefined)return steps
     const porch=envGround(x,z)
     if(porch!==undefined)return porch
     const terrace=mlGround(x,z)
@@ -391,10 +394,9 @@ export class Plan {
     for(const e of this.entries.at(x,z)||[]){
       const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)
       if(Math.abs(u)>e.w*.5+1.25||v>2.5||v<-.2)continue
+      // These walks already climb to the sill in the terrain mesh.
+      if(atScienceApproach(e.x,e.z))continue
       const room=this.at(...local(e.x,e.z,e.yaw,0,-.55))
-      // The EIT walk already climbs to the sill. A second ramp lifts
-      // walkers off the pavers beside the rack.
-      if(atEitRackDoor(e.x,e.z))continue
       // Each graded Physics apron already grades up to the finished floor.
       if(room?.b.ref==='PHY'&&(e.w>3.15||e.x<0))continue
       if(room)y+=(room.b.base+(e.rise||0)-y)*clamp(1-v/2.5,0,1)*clamp(1+e.w*.5-Math.abs(u),0,1)

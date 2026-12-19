@@ -1,3 +1,4 @@
+import {graduateCover} from './graduate-steps.ts'
 import {lazaridisSurface} from './lazaridis-walk.ts'
 import {onBrickerDrive} from './bricker.ts'
 import {clamp,COVER_HALF,COVER_SIDE} from './geo.ts'
@@ -21,7 +22,7 @@ export class Ground {
   }
   surface(x:number,z:number) {
     if(!this.cover)return 0
-    const corner=lazaridisSurface(x,z)
+    const corner=graduateCover(x,z)??lazaridisSurface(x,z)
     if(corner)return corner
     if(onBrickerDrive(x,z))return 3
     const u=Math.floor((x+COVER_HALF)*2),v=Math.floor((z+COVER_HALF)*2)

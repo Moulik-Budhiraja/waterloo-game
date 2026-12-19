@@ -157,3 +157,25 @@ nothing outside was changed here. Exterior doors and sills are untouched too.
 Rebuild with `blender --background --factory-startup --python-exit-code 1 --python
 tools/door-control.py`. Three parts, 1,936 triangles, 7 draws. Tests are in
 `tests/door-control.test.mjs`, `tests/door-linkage.test.mjs` and `tests/domtar-lobby.test.mjs`.
+
+## Upper floor edge at the tall window
+
+The opening over the lobby stopped at z 57.140, 8 mm inside the glass plane at
+57.132. That left a strip of the level 1 ceiling (2.986 m above the landing) and
+of the level 2 floor (3.191 m) across all three panes, seen as a thin line when
+looking up from the heater and back in through the canopy. The museum panorama
+shows clear glass between the first and second dividers at that height.
+
+The opening now ends on the glass plane from the brick return (x -26.94) to the
+east jamb, and the brick starts on the same plane. Because an opening that
+touches the outline does not triangulate cleanly as a hole, it is cut into the
+edge of both plates instead. Plate areas match outline minus openings on both
+levels (2768.2 and 2796.4 m2). The 5 mm of plate west of x -26.94 sits inside
+the brick. The vestibule plate east of x -21.811 is unchanged.
+
+`tests/domtar-lobby.test.mjs` samples the generated plaster and tile triangles
+every 21 mm across the bay at five depths, both jambs included, and requires
+intact plate at eight points beside the opening and over the vestibule.
+
+Not part of this: a faint horizontal line sits at a fixed screen row (about
+three quarters down) in captures of any view. It does not move with the camera.

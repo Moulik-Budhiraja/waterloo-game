@@ -12,7 +12,7 @@ import {storeys} from '../src/levels.ts'
 import {Batch,LIGHT,PANEL,PLANK,PLASTER,STEEL,STONE} from '../src/mesh.ts'
 import {Walker,Physics,onStair,stairLength} from '../src/physics.ts'
 import {headroom} from '../tools/survey/clearance.mjs'
-import {lowered,loungeGroups,loungeHeight,soffit} from '../src/porter-lounge.ts'
+import {crown,lowered,loungeGroups,loungeHeight,soffit} from '../src/porter-lounge.ts'
 import {walkReturns} from '../tools/survey/walk.mjs'
 
 const l=where('LIB')
@@ -291,6 +291,97 @@ test('The Porter lounge follows the photographed layout and leaves a way to ever
   assert.equal(r.headroom(0,0),loungeHeight(0))
   assert.ok(loungeHeight(0)>2.6&&lowered(0,0)&&!lowered(0,6))
   assert.ok(r.m.kinds.includes(PLANK))
+})
+
+// Walk under the lowered lounge ceiling with the camera raised. Every frame
+// compares the lens and the line back to the player's head with the ceiling
+// over each point, not with the ceiling over the player.
+function loungeCrossing(x,from,to,pitch,hz=60){
+  const r=floor(l,2),w=new Physics(plan),scene=new SimulatedRooms(w,labels),p=new Walker(),cam=new Chase()
+  scene.enter(r)
+  const [a,b]=r.world(x,from),[u,v]=r.world(x,to),yaw=Math.atan2(a-u,b-v)
+  p.teleport(a,r.y,b,yaw)
+  scene.scan(p)
+  cam.camera.aspect=1280/860
+  cam.camera.updateProjectionMatrix()
+  cam.place(yaw,pitch)
+  cam.tick(0,p,w,true)
+  const out={lens:-Infinity,sight:-Infinity,arm:Infinity,grow:0,frames:0,top:0,at:''}
+  for(let i=0;i<hz*14;i++){
+    const before=cam.arm
+    p.tick(1/hz,{right:0,forward:1,jump:false,run:false},yaw,w)
+    scene.scan(p)
+    cam.tick(1/hz,p,w)
+    const c=cam.camera.position,[cx,cz]=r.toRoom([c.x,c.z]),[px,pz]=r.toRoom([p.x,p.z])
+    const over=c.y-r.y-r.headroom(cx,cz)
+    if(over>out.lens){out.lens=over;out.at=[px,pz,cx,cz,c.y-r.y].map(v=>v.toFixed(3)).join(' ')}
+    for(let k=1;k<32;k++){
+      const t=k/32
+      out.sight=Math.max(out.sight,c.y-r.y+(p.y+1.37-c.y)*t-r.headroom(cx+(px-cx)*t,cz+(pz-cz)*t))
+    }
+    out.arm=Math.min(out.arm,cam.arm)
+    out.grow=Math.max(out.grow,(cam.arm-before)*hz/60)
+    out.frames++
+    out.top=c.y-r.y
+    if((pz-to)*Math.sign(to-from)>=0)break
+  }
+  out.end=cam.arm
+  out.room=scene.active===r
+  return out
+}
+test('The raised camera stays below the lounge ceiling and its light recesses while walking out and back',()=>{
+  // Southbound to the exit, as in the audit: the centre band at pitch 0.48 and
+  // the west band at 0.92. Then the east side, the return and both frame rates.
+  for(const [x,from,to,pitch] of [[0,3.2,7.9,.48],[-3.1,3.2,7.9,.92],[3.1,3.2,7.9,.92],[1.2,3.2,7.9,.66],[-1.2,3.2,7.9,.66],
+    [0,8,3.2,.48],[-3.1,8,3.2,.92],[3.1,8,3.2,.92],[0,3.2,7.9,1.2],[-4.3,-2.5,7.9,.7]])for(const hz of [30,60]){
+    const q=loungeCrossing(x,from,to,pitch,hz),name=JSON.stringify({x,from,to,pitch,hz,...q})
+    assert.ok(q.room&&q.frames>60,name)
+    assert.ok(q.lens<=-.1,'lens in the ceiling '+name)
+    assert.ok(q.sight<=-.02,'ceiling between lens and player '+name)
+    // The view returns gradually once the lens is clear.
+    assert.ok(q.grow<.09,'camera jumped back '+name)
+    // Past the lounge only the main ceiling limits the view again.
+    if(to>from)assert.ok(q.end>Math.min(3,(4.143-.2-1.38)/Math.sin(pitch)-.15)&&q.top>crown,'camera stayed low after the lounge '+name)
+  }
+  // A level view keeps its full distance the whole way, in both directions.
+  for(const [from,to] of [[3.2,7.9],[8,3.2]])for(const x of [0,-3.1,3.1]){
+    const q=loungeCrossing(x,from,to,.2)
+    assert.ok(q.arm>3.3&&q.lens<=-.1&&q.sight<=-.02,JSON.stringify({x,from,to,...q}))
+  }
+  // Only this floor asks for the local ceiling, and leaving clears it.
+  const w=new Physics(plan),scene=new SimulatedRooms(w,labels),r=floor(l,2)
+  scene.enter(r)
+  const [a,b]=r.world(0,0),[u,v]=r.world(0,6)
+  assert.ok(Math.abs(w.soffit(a,b,r.y)-r.y-crown)<1e-9&&Math.abs(w.soffit(u,v,r.y)-r.y-r.h)<1e-9)
+  // The stair openings keep their taller clearance.
+  const open=r.holes.map(h=>[(Math.min(...h.map(p=>p[0]))+Math.max(...h.map(p=>p[0])))/2,(Math.min(...h.map(p=>p[1]))+Math.max(...h.map(p=>p[1])))/2])
+  assert.ok(open.length)
+  for(const [x,z] of open)assert.ok(r.headroom(x,z)>r.h+3&&w.soffit(...r.world(x,z),r.y)-r.y>r.h+3,[x,z].join())
+  scene.enter(floor(l,3))
+  assert.equal(w.soffit,undefined)
+  scene.enter(r)
+  assert.ok(w.soffit)
+  scene.enter()
+  assert.equal(w.soffit,undefined)
+})
+
+test('All three lounge light recesses are closed at the mural wall and at the south face',()=>{
+  const r=interior(l,2),{positions,indices}=r.m,g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute(positions,3))
+  g.setIndex([...indices])
+  // Front faces only, as drawn.
+  const mesh=new Mesh(g,new MeshBasicMaterial()),open=[]
+  let rays=0
+  for(const [x,w,lip] of [[-3.47,.5,soffit],[0,.7,crown],[3.47,.5,soffit]])
+    for(const z of [-9.9,-9.89,-9.875,-9.86,-9.845,-9.83,-9.8,-5,0,4.3,4.39,4.405,4.42,4.44,4.455,4.465])
+      for(const u of [-.49,-.4,-.2,0,.2,.4,.49]){
+        const at=[x+u*w,z],hit=new Raycaster(new Vector3(at[0],lip-.1,at[1]),new Vector3(0,1,0)).intersectObject(mesh)[0]
+        rays++
+        // Either the lit panel 0.3 m up or the underside of an end cap.
+        if(!hit||hit.point.y>lip+.305||hit.point.y<lip-.001)open.push(at.join()+' '+hit?.point.y.toFixed(3))
+      }
+  assert.equal(rays,336)
+  assert.deepEqual(open,[])
 })
 
 test('Both approaches to each Porter stack floor show its Library study zone',t=>{

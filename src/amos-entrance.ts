@@ -28,3 +28,37 @@ if(p.x> -745.&&p.x< -736.&&p.y>1005.&&p.y<1014.){
   r*=1.-amos;g*=1.-amos;b=mix(b,1.,amos);
 }
 `
+
+// City sidewalk 4232 projected onto the existing two-metre walk. The mapped
+// path ends 0.87 m before the survey. Infer square panels from its width.
+export const amosWalk={start:[-773.957,971.595],axis:[.62514157,.78051138],length:121.89,width:2}
+const {start,axis,length,width}=amosWalk
+export const amosPanels=`
+if(p.x> -775.&&p.x< -696.&&p.y>970.&&p.y<1068.){
+  vec2 delta=p-vec2(${start});
+  vec2 along=vec2(${axis});
+  vec2 uv=vec2(dot(delta,along),dot(delta,vec2(-along.y,along.x)));
+  if(uv.x>=0.&&uv.x<=${length}&&(abs(uv.y)<=${width/2+.12}||amos>0.)){
+    // Evaluate both surfaces across the joint so the seam filter can
+    // sample adjacent pixels on either side of the apron.
+    uv.y+=${(width/2).toFixed(1)};
+    float panel=concreteSlabs(uv,${width.toFixed(1)});
+    if(amos>0.){
+      vec2 apronUV=vec2(dot(p-vec2(-739.65,1008.64),along),uv.y);
+      float drive=concreteSlabs(apronUV,2.62);
+      panel=mix(drive,panel,smoothstep(-.012,.012,uv.y));
+    }
+    walk=mix(walk,vec3(.52,.51,.48)*panel,uv.y<0.&&amos>0.?amos:1.);
+  }
+}
+`
+
+// Coleridge Place at Amos, north landing of city sidewalk 4232.
+// The painted edges meet this curb 2.28 and 4.89 m from its east end.
+// Keep the bend inside the opening and taper only the raised sections.
+export function coleridgeLanding(line:Ring){
+  if(line[0][0]!==-694.41||line[0][1]!==1065.02||line[1]?.[0]!==-698.81||line[2]?.[0]!==-703.1)return
+  const east:Ring[number]=[-696.258,1066.049]
+  const west:Ring[number]=[-698.896,1067.518]
+  return {before:[line[0],east],flush:[east,line[1],west],after:[west,...line.slice(2)]}
+}

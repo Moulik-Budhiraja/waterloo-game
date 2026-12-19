@@ -1,12 +1,16 @@
 import type {CityState} from './city-state.ts'
 
 type Point={x:number,z:number}
+export type WitnessReport={
+  source:string,what:'contact'|'runner'|'heard'|'correction'|'assault'|'returned',where:Point
+}
 export type OwnerState={
   trust?:number, balance?:number, paid?:boolean, asked?:boolean, returned?:boolean, helped?:boolean
 }
 export type Intake=OwnerState & {
   index:number, pose:Point, officer:Point, trail:Point[], bag:boolean,
-  other?:OwnerState & {index:number,age:number,severity:number,taken:boolean}
+  other?:OwnerState & {index:number,age:number,severity:number,taken:boolean,
+    reports?:(WitnessReport & {age:number})[],corrected?:boolean}
 }
 export type Receipt=Intake & {
   remaining:number, deadline:number, order?:number, attempted:boolean,

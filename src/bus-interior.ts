@@ -37,7 +37,7 @@ function chair(m:Batch,go:boolean,fold:boolean){
   }
 }
 const spacing=(r:SeatRow)=>r.fold?.489:.428
-function slopingRamp(m:Batch,t:Layover,u:number){
+export function slopingRamp(m:Batch,t:Layover,u:number){
   const half=t.span*.428
   const outer=(x:number)=>{
     const a=busway.uv(...local(t.x,t.z,t.angle,x,1.846))
@@ -96,7 +96,7 @@ function lowerDeck(m:Batch,t:Layover,mobile=false){
     m.box((-w-3.091)/2,rear-.271,0,w-3.091,.542,2.501,vinyl,PAINT)
     m.box(-w+.242,1.19,0,.483,1.852,2.49,grey)
   }
-  if(!mobile)for(const u of t.doors)slopingRamp(m,t,u)
+  if(!mobile&&t.stop!==1262)for(const u of t.doors)slopingRamp(m,t,u)
   // Front wheel enclosures and the low-floor fare area.
   const wheel=go?w-2.798:w-2.633
   for(const k of [-1,1]){
@@ -158,7 +158,8 @@ export function drawCabin(m:Batch,t:Layover,bay=false){
 }
 
 export function passengerArea(site:CampusProps,t:Layover,glass:Batch){
-  const {physics:{outdoor:bounds}}=site
+  const bounds=t.stop===1262?site.physics.coach:site.physics.outdoor
+  const fixtures:import('./actions.ts').ActionPoint[]=[]
   const {x,y,z,angle,go,w}=t,h=reach(t)
   const point=(u:number,v:number)=>local(x,z,angle,u,v)
   for(let i=-2;i<=2;i++){
@@ -195,6 +196,7 @@ export function passengerArea(site:CampusProps,t:Layover,glass:Batch){
       const [px,pz]=local(...point(u,v),angle+a,(j-(n-1)/2)*pitch,.021)
       const q=site.seat(px,y+base,pz,angle+a)
       q.radius=1.122
+      fixtures.push(q)
       seats.push(q)
     }
     for(let j=1;j<n;j++){
@@ -203,10 +205,12 @@ export function passengerArea(site:CampusProps,t:Layover,glass:Batch){
     }
   }
   const [px,pz]=point(t.doors[0]-.216,.089)
-  site.interact(px,y+busAisle(go,0),pz,go?'Tap PRESTO card':'Tap EasyGO on board',note=>{
+  const reader=site.interact(px,y+busAisle(go,0),pz,go?'Tap PRESTO card':'Tap EasyGO on board',note=>{
     note(1126,.058,.116,.34)
     if(go)note(1511,.046,.103,.477)
   },.989,'push',angle+pi)
+  reader.route13=t.stop===1262
+  fixtures.push(reader)
   glass.frame(x,y,z,angle,()=>{
     const tint=go?0x93adba:0x506778
     for(const k of [-1,1]){
@@ -221,4 +225,5 @@ export function passengerArea(site:CampusProps,t:Layover,glass:Batch){
     glass.face(w-.187,go?1.671:1.73,0,2.359,go?1.021:1.329,tint,0,mid)
     if(go)glass.face(w-.153,3.287,0,2.333,1.223,tint,0,mid)
   })
+  return fixtures
 }

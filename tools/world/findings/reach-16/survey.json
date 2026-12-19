@@ -1,0 +1,10 @@
+{
+  "site": "Fountain Street west sidewalk across Spring Street West",
+  "cityPlan": "https://www.engagewr.ca/download_file/9886/2572#page=10",
+  "drawing": "15-1599, April 2026. North points left. West crossing is below the road centre. 2.50 m clear, 100 mm stripes, 1 m gap to 600 mm stop bar.",
+  "spring2026": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=538327.1153198689,4812981.876542642,538377.1153198689,4813031.876542642&bboxSR=26917&imageSR=26917&size=1600,1600&format=jpg&layers=show:44&f=image",
+  "summer2025": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=538327.1153198689,4812981.876542642,538377.1153198689,4813031.876542642&bboxSR=26917&imageSR=26917&size=1600,1600&format=jpg&layers=show:43&f=image",
+  "northUpContext": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?bbox=538227.1153198689,4812881.876542642,538477.1153198689,4813131.876542642&bboxSR=26917&imageSR=26917&size=1600,1600&format=jpg&layers=show:44&f=image",
+  "measurement": "1600 px over 50 m. Spring 2026 west stripe roughly (602,752) to (643,966), road-side stripe (665,680) to (734,1024). Lengths about 6.8 and 11.0 m. Both were 7.43 m. Fitted to modelled drains and curb returns at 6.09 and 10.95 m.",
+  "limits": "The plan supplies widths and spacing. Endpoint offsets, flush profile and taper are inferred. No matching post-construction street photograph verified. The plan shows tactile panels on the south corner that are absent here."
+}

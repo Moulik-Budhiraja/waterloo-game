@@ -28,6 +28,9 @@ float retail=roomSize.z;
 float daylight=smoothstep(.727,1.,1.-uvRoom.y)*retail*(1.-twilight);
 vec3 localLamp=mix(vec3(.905,.898,.853),vec3(1.158,1.017,.842),retail);
 vec3 bounce=(.19+pool*.514+twilight*(.172+.134*pool))*localLamp*facing+daylight*vec3(.037,.079,.172);
+// Open sky tints whatever faces up. A satin basin indoors takes the colour
+// of the room's lamps instead, so most of that tint is taken out.
+if(m==180.)outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.299,.587,.114))),.85);
 vec3 lit=diffuseColor.rgb*bounce+outgoingLight*(.516+pool*.328+daylight*.229);
 lit*=1.-mix(.61,.792,up)*ao;
 lit*=.925+.075*smoothstep(.075,.538,height);
@@ -36,7 +39,7 @@ if(m!=8.&&n.y>.7&&above>.36){
   vec3 aim=vPoint+reflected*(above/max(.051,reflected.y));
   vec2 uv=roomUv(aim.xz);
   float valid=step(0.,min(uv.x,uv.y))*step(max(uv.x,uv.y),1.);
-  float glossy=m==55.||m==56.?.771:m==41.?.562:m==27.||m==35.||m==14.||m==11.?1.:m==6.||m==38.||m==25.||m==26.||m==17.||m==78.?.32:.016;
+  float glossy=m==55.||m==56.?.771:m==41.?.562:m==27.||m==35.||m==14.||m==11.?1.:m==180.?.42:m==6.||m==38.||m==25.||m==26.||m==17.||m==78.?.32:.016;
   float softness=1.+(1.-glossy)*.71;
   vec3 ref=textureLod(lightAtlas,uv,softness).rgb;
   float shine=ref.b*ref.b*.83+.096*ref.r;
@@ -45,6 +48,15 @@ if(m!=8.&&n.y>.7&&above>.36){
 if(m==14.||m==11.||m==35.||m==27.){
   float band=pow(.5+.5*cos(reflected.x*6.1+reflected.z*8.64),8.);
   lit+=(.032+.24*band)*vec3(1.,.91,.755)*pool;
+}
+if(m==180.){
+  // Brushed sheet draws the lamps overhead into a streak across its grain.
+  // The streak slides over the pressing as the viewer walks past.
+  vec3 along=normalize(vAcross-n*dot(vAcross,n));
+  vec3 half_=normalize(viewDir+vec3(0.,1.,0.));
+  float off=dot(along,half_);
+  float streak=pow(max(0.,1.-off*off),20.)*max(0.,dot(n,half_));
+  lit+=(.03+.2*streak)*vec3(1.,.955,.875)*pool;
 }
 if(m==8.)lit+=diffuseColor.rgb*.92;
 outgoingLight=mix(lit,outgoingLight,.25*art+.13*lighting);

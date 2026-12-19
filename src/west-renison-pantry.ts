@@ -190,7 +190,8 @@ export function servery(r:Room){
     r.patron('counter',-28.779,v,half)
     r.block(-28.779,v,.515,.441,0,1.73,false)
   }
-  r.counter('Get lunch',-26.265,14.242,'meal')
+  r.block(-17.45,13.43,.58,1.5,0,.951,false)
+  r.counter('Get lunch',-26.265,14.242,'meal').renisonLunch=true
   r.counter('Make a salad',-21.397,14.371,'bowl')
   drinks(r)
   pantry(r)

@@ -1,4 +1,8 @@
-import {northApron,northSurface} from './arts-plan.ts'
+import {graduateRails} from './graduate-steps.ts'
+import {Batch} from './mesh.ts'
+import {curb} from './streets.ts'
+import {plazaCurbs,stationFrontage} from './ring-station.ts'
+import {alApron,alSurface} from './arts-plan.ts'
 import {physicsLanding,canopyInView} from './eng-physics-canopy.ts'
 import {cleared} from './edge-stones.ts'
 import {hallTread} from './south-campus-hall.ts'
@@ -109,7 +113,32 @@ export class Bounds {
   }
 }
 
+function stationCurbs(plan:Plan){
+  const grid=new Grid<(x:number,z:number)=>number>(.5)
+  const mesh=new Batch()
+  for(const line of plan.data.streetPlan?.curbs??[]){
+    for(const part of plazaCurbs(line)??[line]){
+      if(stationFrontage(part))curb({plan,add:(_x,_z,draw)=>draw(mesh)},part)
+    }
+  }
+  // Sample the same two triangles per quad, including bevels and end ramps.
+  const p=mesh.positions
+  for(let i=0;i<mesh.indices.length;i+=3){
+    const a=3*mesh.indices[i],b=3*mesh.indices[i+1],c=3*mesh.indices[i+2]
+    const x=p[a],z=p[a+2],dx=p[b]-x,dz=p[b+2]-z,ex=p[c]-x,ez=p[c+2]-z
+    const det=dx*ez-dz*ex
+    if(Math.abs(det)<1e-10)continue
+    grid.addBox((u,v)=>{
+      const s=((u-x)*ez-(v-z)*ex)/det,t=((v-z)*dx-(u-x)*dz)/det
+      if(s< -1e-8||t< -1e-8||s+t>1+1e-8)return -Infinity
+      return p[a+1]*(1-s-t)+p[b+1]*s+p[c+1]*t
+    },bounds([[x,z],[p[b],p[b+2]],[p[c],p[c+2]]]))
+  }
+  return grid
+}
+
 export class Physics {
+  private curbs:ReturnType<typeof stationCurbs>
   walls=new Bounds()
   furniture=new Bounds()
   sight?:Bounds
@@ -118,6 +147,7 @@ export class Physics {
   headers=new Bounds()
   closure?:Bounds
   outdoor=new Bounds()
+  coach=new Bounds()
   parcels=new Bounds()
   vehicles=new Bounds()
   carFloor?:(x:number,z:number)=>number|undefined
@@ -126,6 +156,8 @@ export class Physics {
   bridges=new Grid<Line>(18)
   plan:Plan
   ceiling=Infinity
+  // The active room's ceiling over a point, where it varies across a floor.
+  soffit?:(x:number,z:number,feet:number)=>number
   elevation=0
   upper?:number
   patioHeight?:(x:number,z:number)=>number|undefined
@@ -138,6 +170,8 @@ export class Physics {
   constructor(plan:Plan){
     this.tracks=[true,false].map(s=>new Track(plan.data,plan.terrain,s))
     this.plan=plan
+    this.curbs=stationCurbs(plan)
+    graduateRails(this.outdoor)
     for(const s of envSteps)stepRails(s,this.outdoor)
     for(const l of plan.layouts){
       const {b,edges}=l
@@ -284,8 +318,8 @@ export class Physics {
     }
     if(this.passage)return deckProgress(this.passage,x,z).y
     if(this.upper===undefined&&(!this.current||this.current.b.ref==='AL')){
-      const apron=northApron(x,z)
-      if(apron)return northSurface(apron.s,apron.d,this.plan.terrain.at(x,z))
+      const apron=alApron(x,z)
+      if(apron)return alSurface(apron.s,apron.d,this.plan.terrain.at(x,z))
     }
     if(this.upper===undefined&&(!this.current||this.current.b.ref==='PHY')){
       const landing=physicsLanding(x,z)
@@ -309,16 +343,21 @@ export class Physics {
         if(paving!==undefined)return paving
       }
     }
-    return this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??(this.current?undefined:hallTread(x,z))??parkFloor(x,z,this.plan.floor(x,z)+this.elevation,this.walkY)
+    const floor=this.interiorHeight?.(x,z)??this.upper??this.carFloor?.(x,z)??(this.current?undefined:hallTread(x,z))
+    if(floor!==undefined)return floor
+    let y=this.plan.floor(x,z)
+    const faces=this.current?undefined:this.curbs.at(x,z)
+    if(faces)for(const face of faces)y=Math.max(y,face(x,z))
+    return parkFloor(x,z,y+this.elevation,this.walkY)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false){
-    return !!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
+    return !!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.coach.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
   }
   move(x:number,z:number,y:number,dx:number,dz:number,swim=false) {
     let px=x+dx,pz=z+dz
     for(let iter=0;iter<3;iter++){
       const lastX=px,lastZ=pz
-      for(const grid of [this.walls,this.outdoor,this.furniture,this.vehicles,this.parcels]){
+      for(const grid of [this.walls,this.outdoor,this.coach,this.furniture,this.vehicles,this.parcels]){
         ;[px,pz]=grid.adjust(px,y+.14,pz,.3,1.56)
       }
       if(this.closure)[px,pz]=this.closure.adjust(px,y+.14,pz,.3,1.56)
@@ -376,7 +415,7 @@ export class Physics {
       // Behind a player backing into a wall the shoulder camera retracts
       // to the eyes. Only the near plane needs clearance at that distance.
       const radius=.084+.081*smooth(.31,.817,d)
-      if(h<this.height(u,v)+.23||h>this.roof(u,v,this.walkY)-.2||this.riding&&h>y+.738||
+      if(h<this.height(u,v)+.23||h>(this.soffit?.(u,v,this.walkY)??this.roof(u,v,this.walkY))-.2||this.riding&&h>y+.738||
         canopyInView(u,h,v)||this.sight?.blocked(u,h-.118,v,.127,.236,true)||this.headers.blocked(u,h-.085,v,.139,.17,true))
         return Math.max(.12,d-(d<.408?.078:.1))
       if(this.blocked(u,h-.11,v,radius,.22,'arm')){

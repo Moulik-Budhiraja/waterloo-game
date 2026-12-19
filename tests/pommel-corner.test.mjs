@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {data,ground,phys,plan,site} from './world.mjs'
 import {Batch,STONE} from '../src/mesh.ts'
-import {pommelCurb,pommelDrop,pommelPost,pommelSurface} from '../src/pommel-corner.ts'
+import {pommelCurb,pommelDrop,pommelEastLanding,pommelPost,pommelSurface} from '../src/pommel-corner.ts'
 import {distSq} from '../src/geo.ts'
 import {intervals} from '../src/streets-paint.ts'
 import {floorType} from '../src/sound.ts'
@@ -81,4 +81,18 @@ test('east Pommel curb stays at gutter level across the sidewalk and rises on bo
     assert.equal(floorType(ground,x,z),'paving')
     assert.equal(lawnAt(phys,x,z),false)
   }
+})
+
+test('east Pommel footsteps stay on concrete across the gutter and switch at the road edge',()=>{
+  assert.equal(floorType(ground,-1274.81,253.24),'paving')
+  const drop=data.streetPlan.curbs.map(pommelEastLanding).find(Boolean).flush
+  for(const [[x,z],[u,v]] of [[drop[0],drop[1]],[drop[1],drop[2]]]){
+    const dx=u-x,dz=v-z,len=Math.hypot(dx,dz)
+    for(const t of [.1,.35,.6,.9]){
+      const at=r=>floorType(ground,x+t*dx+r*dz/len,z+t*dz-r*dx/len)
+      for(const r of [-.1,.02,.17,.35])assert.equal(at(r),'paving')
+      assert.equal(at(.37),'asphalt')
+    }
+  }
+  assert.equal(floorType(ground,-1273,252),'grass')
 })

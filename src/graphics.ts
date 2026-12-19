@@ -1,4 +1,7 @@
-import {amosMask} from './amos-entrance.ts'
+import {larchMask,larchPanels} from './larch-entrance.ts'
+import {oldPostMask,oldPostPanels} from './old-post-apron.ts'
+import {graduateMask} from './graduate-steps.ts'
+import {amosMask,amosPanels} from './amos-entrance.ts'
 import {roslinMask} from './roslin-corner.ts'
 import {pommelMask} from './pommel-corner.ts'
 import {princessMask} from './albert-princess.ts'
@@ -10,7 +13,7 @@ import {patioPaving} from './languages-patio.ts'
 import {pathPaving,mallShader} from './two-row-path.ts'
 import {courtMask,courtPaving,courtConcrete} from './tatham-court.ts'
 import {landing as lazaridisWalk,verge as lazaridisVerge} from './lazaridis-walk.ts'
-import {brickerDrive} from './bricker.ts'
+import {brickerDrive,brickerPanels} from './bricker.ts'
 import {lotMask,lotStuds,ringMask} from './tatham-lot.ts'
 import {driveMask} from './tatham-drive.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
@@ -55,6 +58,7 @@ const vertexHeader=`
 attribute float surface;
 varying vec3 vPoint;
 varying vec3 vObjectNormal;
+flat varying vec3 vAcross;
 varying vec2 vMeter;
 flat varying float vSurface;
 `
@@ -62,9 +66,11 @@ const vertexMain=`
 #ifdef USE_INSTANCING
 vPoint=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
 vObjectNormal=mat3(modelMatrix)*mat3(instanceMatrix)*objectNormal;
+vAcross=mat3(modelMatrix)*instanceMatrix[0].xyz;
 #else
 vPoint=(modelMatrix*vec4(transformed,1.)).xyz;
 vObjectNormal=mat3(modelMatrix)*objectNormal;
+vAcross=modelMatrix[0].xyz;
 #endif
 vMeter=uv; vSurface=surface;
 `
@@ -73,6 +79,8 @@ varying vec3 vPoint;
 varying vec3 vObjectNormal;
 varying vec2 vMeter;
 flat varying float vSurface;
+// The model's own width axis in the world, for finishes with a direction.
+flat varying vec3 vAcross;
 uniform sampler2D oakTex,clothTex,tableTex,terrazzoTex;
 uniform sampler2D stoneTex,brickTex,barkTex,streetTex,skyTex,labelsTex,artTex;
 uniform float time;
@@ -202,6 +210,25 @@ if(m==1.) {
 } else if(m==11.||m==14.) {
   vec3 sky=reflection(reflected);
   totalEmissiveRadiance+=sky*(m==11.?.06+fresnel*.43:.17+fresnel*.41);
+  diffuseColor.rgb*=.68+.32*max(n.y,0.);
+} else if(m==180.) {
+  // Satin stainless pressing, brushed along the model's width. Its surface
+  // coordinates are the plan of the part in metres. Scratches are far longer
+  // than wide, and each size fades out before it reaches one pixel.
+  float grain=0.;
+  for(int i=0;i<3;i++){
+    vec2 q=p*(i==0?vec2(14.,2300.):i==1?vec2(31.,900.):vec2(6.,310.))+float(i)*17.3;
+    vec2 c=floor(q),f=fract(q);
+    float spread=max(fwidth(q.x),fwidth(q.y));
+    f.x=f.x*f.x*(3.-2.*f.x);
+    float line=mix(mix(noise21(c),noise21(c+vec2(1.,0.)),f.x),mix(noise21(c+vec2(0.,1.)),noise21(c+1.),f.x),f.y);
+    grain+=(line-.5)*(i==0?.15:i==1?.17:.11)*(1.-smoothstep(.4,1.4,spread));
+  }
+  diffuseColor.rgb*=1.+grain;
+  // The satin scatters its surroundings, so only a faint gray of the sky is
+  // left, where polished steel mirrors it.
+  vec3 sky=reflection(reflected);
+  totalEmissiveRadiance+=mix(vec3(dot(sky,vec3(.299,.587,.114))),sky,.3)*(.04+.1*fresnel);
   diffuseColor.rgb*=.68+.32*max(n.y,0.);
 } else if(m==191.) {
   // Hot-dip zinc: cloudy crystals a few centimetres across, with duller
@@ -898,6 +925,7 @@ vec4 groundMask=texture2D(maskTex,(vMeter*1536.+2.)/1540.);
 if(groundMask.a<.483)discard;
 vec3 weights=groundMask.rgb;
 float r=weights.r,g=weights.g,b=weights.b;
+${graduateMask}
 // Use the same asphalt, coordinates, weather and lighting as the connecting
 // street. Extend the road paint mask beneath the concrete aprons.
 vec2 terminal=mat2(${Math.cos(busway.a)},${Math.sin(busway.a)},${-Math.sin(busway.a)},${Math.cos(busway.a)})*(p-vec2(${busway.x},${busway.z}));
@@ -977,11 +1005,13 @@ ${lotMask}
 ${driveMask}
 ${dietzMask}
 ${pommelMask}
+${larchMask}
+${oldPostMask}
 ${amosMask}
 ${roslinMask}
 ${princessMask}
 float lazaridis=0.;
-if(p.x>1020.&&p.x<1041.&&p.y> -636.&&p.y< -615.){
+if(p.x>1020.&&p.x<1041.&&p.y> -641.&&p.y< -615.){
   vec2 lot=p;
   float soft=max(.012,(fwidth(p.x)+fwidth(p.y))*.5),verge=0.;
   ${ringMask(lazaridisVerge,'verge')}
@@ -1022,18 +1052,13 @@ ${pathPaving}
 if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),slabs);
 if(lazaridis>0.){
   vec2 uv=mat2(.88666,.46242,-.46242,.88666)*(p-vec2(1035.6,-624.77));
-  walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(1.65,.4),1.775),lazaridis);
+  float slabsWeight=lazaridis*smoothstep(-16.,-13.,uv.y);
+  walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(1.65,.4),1.775),slabsWeight);
 }
-if(amos>0.){
-  vec2 uv=mat2(.625,-.781,.781,.625)*(p-vec2(-739.65,1008.64));
-  float slab=amos*(1.-smoothstep(2.58,2.65,uv.y));
-  walk=mix(walk,vec3(.52,.51,.48)*concreteSlabs(uv,2.62),slab);
-}
-if(driveway>0.){
-  vec2 uv=mat2(.9,.435,-.435,.9)*(p-vec2(1247.5,-258.49));
-  float apron=driveway*smoothstep(.95,1.02,abs(uv.y));
-  walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(uv+vec2(.32,1.),2.42),apron);
-}
+${larchPanels}
+${oldPostPanels}
+${amosPanels}
+${brickerPanels}
 ${courtConcrete}
 vec3 soil=texture2D(earthTex,grassP).rgb;
 vec3 lake=vec3(.025,.112,.139);
@@ -1055,9 +1080,11 @@ if(p.x>108.5&&p.x<124.6&&p.y>112.4&&p.y<131.6&&p.y<p.x+9.4){
 vec3 mottling=texture2D(stoneTex,p*.044).rgb;
 float street=r*(1.-g)*(1.-b);
 float paving=(1.-r)*(g+b-2.*g*b);
-// At the Physics bench path the two filtered channels are exclusive
+// At the Physics bench and Porter cross path the filtered channels are exclusive
 // coverages. Their product would otherwise add both grass and green paint.
-if(p.x>24.5&&p.x<27.5&&p.y> -39.5&&p.y< -35.&&b==0.&&r*g>0.){
+bool benchPath=p.x>24.5&&p.x<27.5&&p.y> -39.5&&p.y< -35.;
+bool porterCross=p.x> -56.5&&p.x< -19.&&p.y> -28.&&p.y< -12.5;
+if((benchPath||porterCross)&&b==0.&&r*g>0.){
   street=r;
   paving=g;
   value=road*street+pavers*paving+lawn*max(0.,1.-street-paving);

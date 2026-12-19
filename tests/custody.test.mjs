@@ -150,3 +150,61 @@ for(const stage of ['asked','returned','paid','helped']){
   }
  })
 }
+
+test('custody and pending return preserve queued accounts without refreshing witness memory',()=>{
+ let value
+ const storage={getItem:()=>value,setItem:(_,s)=>value=s}
+ const phys={plan:{floor:()=>0},blocked:()=>false}
+ const city=new CityState(storage),w=new Response(phys,undefined,city)
+ const [west,bay]=w.cases
+ const p={...bay.place,y:0,speed:0,elapsed:1}
+ assert.equal(w.act(p),'push')
+ assert.equal(w.act(p),'take')
+ Object.assign(p,west.place)
+ for(const action of ['push','take','ask','offer'])assert.equal(w.act(p),action)
+ w.tick(.04,p,{},{})
+ assert.equal(w.act(p),'pay')
+ p.elapsed=5
+ w.tick(.04,p,{},{})
+ assert.ok(w.recall(west,w.witnesses[1],'runner'))
+ w.active=bay
+ w.now=63
+ w.change(bay,'custody')
+ p.elapsed=66
+ w.tick(.04,p,{},{})
+ city.save()
+ const accounts=r=>r.cases[0].reports.map(({time,...note})=>({...note,age:r.now-time}))
+ for(const held of [true,false]){
+  const next=new CityState(storage),r=new Response(phys,undefined,next)
+  r.restore()
+  assert.equal(next.custody.held,held)
+  assert.deepEqual(accounts(r),accounts(w))
+  assert.equal(r.recall(r.cases[0],r.witnesses[1],'runner'),undefined)
+  assert.ok(r.recall(r.cases[0],r.witnesses[0],'contact'))
+  if(held)next.custody.release()
+  r.change(r.cases[1],'closed')
+  assert.equal(r.status(p),'Two accounts · One call')
+ }
+})
+
+test('a single account stays single and old receipts still load',()=>{
+ const city=new CityState(),w=new Response({},undefined,city)
+ const [west,bay]=w.cases
+ w.change(west,'queued')
+ w.report(west,w.witnesses[0],'contact',west.place)
+ w.now=15
+ w.change(bay,'custody')
+ for(const legacy of [false,true]){
+  const data=structuredClone(city.data)
+  if(legacy)delete data.custody.other.reports
+  else data.custody.other.reports.push(null,{source:'B',what:'runner',where:west.place,age:-1})
+  const next=new CityState({getItem:()=>JSON.stringify(data),setItem:()=>{}})
+  const r=new Response({},undefined,next)
+  r.restore()
+  assert.equal(next.custody.held,true)
+  next.custody.release()
+  r.change(r.cases[1],'closed')
+  assert.equal(r.cases[0].reports.length,legacy?0:1)
+  assert.equal(r.status(west.place),'Witness calling')
+ }
+})

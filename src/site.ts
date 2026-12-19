@@ -1,3 +1,4 @@
+import {clippedShrubs} from './park-planting.ts'
 import {waterloop} from './waterloop.ts'
 import {EdgeStones} from './edge-stones.ts'
 import {BikeCage} from './bike-cage.ts'
@@ -144,16 +145,19 @@ export function wordmark(m:Batch,phy:Physics,sign:T.Group,parent:T.Group,site?:A
   quadWalls(m,phy,site)
   artsPatio(m,phy,site)
 }
-type Cell={x:number,z:number,work:((m:Batch)=>void)[],obj?:T.Mesh}
+type Cell={rail?:boolean,x:number,z:number,work:((m:Batch)=>void)[],obj?:T.Mesh}
 export class CampusProps extends Activity {
   westOpen=true
   stopFaces:T.Matrix4[]=[]
   lamps:Lamp[]=[]
+  coachGroup=new T.Group()
+  route13?:(shift:import('./ion.ts').Shift,p:import('./physics.ts').Walker,seat?:{x:number,y:number,z:number})=>void
   group=new T.Group()
   cars:Car[]
   tracks:Track[]
   waste:WasteStations
   cells=new Map<number,Cell>()
+  railFlight?:{from:Pt,to:Pt,radius:number}
   parking:CycleParking
   furniture:ArtsFurniture
   southTables:ArtsFurniture
@@ -211,6 +215,9 @@ export class CampusProps extends Activity {
     unionSite(this)
     westSite(this)
     mkvSite(this)
+    // Inside the bend of the south walk at 392 Albert.
+    clippedShrubs(this,[448,-1177],[1,1.85,2.7,3.55,4.4,5.25,6.1,6.95].map(s=>
+      [[443.585+.465*s+.885*2.24,-1179.168+.885*s-.465*2.24],.57+.08*Math.sin(s*3),.53]))
     gallerySite(this)
     wmrcSite(this)
     optometryDropoff(this)
@@ -287,16 +294,19 @@ export class CampusProps extends Activity {
     this.transport()
     this.cars=populate(this)
   }
-  add(x:number,z:number,draw:(m:Batch)=>void){
+  add(x:number,z:number,draw:(m:Batch)=>void,kind?:'rail'){
     const ix=Math.floor(x/56),iz=Math.floor(z/56),id=ix*256+iz
     let cell=this.cells.get(id)
     if(!cell)this.cells.set(id,cell={x:(ix+.5)*56,z:(iz+.5)*56,work:[]})
+    if(kind==='rail')cell.rail=true
     cell.work.push(draw)
   }
-  update(x:number,z:number){
-    this.waste.update(x,z)
+  updateCells(x:number,z:number){
+    const flight=this.railFlight
     for(const cell of this.cells.values()) {
-      const d=Math.hypot(x-cell.x,z-cell.z)
+      // Include half a cell diagonal so a corner of the track cannot disappear.
+      const held=flight&&cell.rail&&distSq(cell.x,cell.z,flight.from,flight.to)<(flight.radius+28*Math.SQRT2)**2
+      const d=held?0:Math.hypot(x-cell.x,z-cell.z)
       if(cell.obj&&d>211){
         cell.obj.removeFromParent();cell.obj.geometry.dispose();cell.obj=undefined
       }else if(!cell.obj&&d<182){
@@ -305,6 +315,10 @@ export class CampusProps extends Activity {
         cell.obj=mesh.mesh(this.gfx.walls);this.group.add(cell.obj)
       }
     }
+  }
+  update(x:number,z:number){
+    this.waste.update(x,z)
+    this.updateCells(x,z)
     this.parking.update(x,z)
     this.furniture.update(x,z)
     this.southTables.update(x,z)

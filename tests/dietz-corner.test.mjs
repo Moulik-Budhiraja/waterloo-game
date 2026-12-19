@@ -70,16 +70,22 @@ test('west landing joins both sidewalks without a raised lip or grass across the
     assert.ok(Math.max(walk(p,q,100),walk(q,p,100))<80)
 })
 
-for(const [side,line] of [['west',westDrop],['east',dropped]]){
+const approach=data.streetPlan.curbs.map(dietzCurb).find(line=>line?.at(-1)===westDrop[0])
+for(const [side,line] of [['west',westDrop],['east',dropped],['raised west',approach]]){
   test(`Dietz ${side} gutter clears the road across each triangle`,t=>{
     const mesh=new Batch()
-    curb({plan,add(x,z,draw){draw(mesh)}},line,0)
-    const points=side==='west'?[[641.51,1038.49],[640.99,1041.02],[640.86,1042]]:[]
+    const raised=line===approach
+    curb({plan,add(x,z,draw){
+      // Only the full-height segment immediately north of the stop post.
+      if(!raised||Math.hypot(x-640.375,z-1035.185)<.01)draw(mesh)
+    }},line,raised?1:0)
+    const points=side==='west'?[[641.51,1038.49],[640.99,1041.02],[640.86,1042]]:line===approach?[[640.614,1035.386]]:[]
     const near=points.map(()=>Infinity)
-    let min=Infinity
+    let min=Infinity,crest=-Infinity
     const vertex=i=>mesh.positions.slice(3*i,3*i+3)
     for(let i=0;i<mesh.indices.length;i+=3){
       const [a,b,c]=mesh.indices.slice(i,i+3).map(vertex)
+      if(raised)for(const [x,y,z] of [a,b,c])crest=Math.max(crest,y-plan.terrain.at(x,z))
       // Exclude the vertical return buried in the sidewalk.
       if([a,b,c].some(([x,y,z])=>y<plan.terrain.at(x,z)-.05))continue
       for(let j=0;j<=120;j++)for(let k=0;k<=120-j;k++){
@@ -91,6 +97,7 @@ for(const [side,line] of [['west',westDrop],['east',dropped]]){
         })
       }
     }
+    if(raised)assert.ok(Math.abs(crest-.145)<1e-6)
     t.diagnostic(`minimum mm ${min}, near reported points ${near}`)
     assert.ok([min,...near].every(mm=>Number.isFinite(mm)&&mm>0))
   })

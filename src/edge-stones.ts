@@ -34,7 +34,9 @@ const stoneFront=(i:number):[number,number]=>{
 // Discard the intervening railway survey points in both rendering and physics.
 const verge=new Map([[-1132,-250],[-1140,-250],[-1150,-252],[-1158,-254],[-1166,-256],
   [-1180,-258],[-1190,-260],[-1206,-262],[-1232,-268],[-1244,-270],[-1248,-262],[-1252.08,-271.92]])
-export const cleared=(x:number,z:number)=>x===148&&z===126||verge.get(z)===x
+// Two generated trees stood inside the uninterrupted Larch entrance paving.
+export const cleared=(x:number,z:number)=>x===148&&z===126||verge.get(z)===x||
+  (x===875.05&&z===-800.91)||(x===865.41&&z===-797.38)
 const ease=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 // The lawn comes up to the back of the stones. Most are 0.6 to 0.8 m deep, so
 // the bank starts under them. One block is 1.05 m deep, and the bank there has

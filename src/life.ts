@@ -1,3 +1,4 @@
+import {reachReader,type Validator} from './tap.ts'
 import {clearPorterDesk} from './porter-hand.ts'
 import {steward} from './supply.ts'
 import {smooth} from './geo.ts'
@@ -25,6 +26,15 @@ const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,dri
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
   readonly shirt:import('./fold.ts').Load={owner:'player',id:'dry-shirt',seconds:0,state:'basket'}
+  watcard?:import('three').Object3D
+  fareMessage?:(text:string)=>void
+  validatedAt?:number
+  private aboard=false
+  private tap?:{reader:Validator,start:number,note:import('./actions.ts').PlayNote,reach?:ReturnType<typeof reachReader>}
+  private stopTap(){
+    this.tap?.reach?.release()
+    this.tap=undefined
+  }
   private folding?:{point:ActionPoint,last:number,advance?:(dt:number,present?:boolean)=>boolean}
   private stopFold(){
     this.folding?.advance?.(0,false)
@@ -45,6 +55,8 @@ export class Life{
   motion?:Gesture
   started=0
   product?:ActionPoint['product']
+  readonly returns:import('./renison-exchange.ts').Account={item:'renison-token',dirty:0}
+  takeawayOpen=()=>false
   portions=0
   hotLines=0
   delay=0
@@ -53,6 +65,7 @@ export class Life{
   private volume?:PocketBook
   private focus=new Vector3()
   reset(){
+    this.stopTap()
     this.stopFold()
     this.seat=this.motion=this.product=undefined
     this.reading=undefined
@@ -109,7 +122,9 @@ export class Life{
       return
     }
     if(this.motion&&p.elapsed-this.started>durations[this.motion]){
-      if(this.motion==='eat'&&--this.portions<=0){this.product=undefined;this.hotLines=0}
+      if(this.motion==='eat'&&--this.portions<=0){this.product=undefined;this.hotLines=0
+        if(this.returns.item==='meal')this.returns.item='renison-empty'
+      }
       this.motion=undefined
     }
     if(this.shift(dt,p,input,cam,phys)){
@@ -117,6 +132,7 @@ export class Life{
       return
     }
     const move=input.jump||Math.hypot(input.forward,input.right)>.1
+    if(move&&this.tap)this.stopTap()
     if(move&&this.folding)this.stopFold()
     if(move&&this.reading)this.reading.opened=undefined
     // Turn from the counter after the hand-off. From the ordinary chase
@@ -128,7 +144,7 @@ export class Life{
     if(this.seat&&move){
       this.stand(p);input.jump=false
     }
-    if(this.seat||this.motion&&['deliver','drive','kick','throw','toss','swing','curl','push','press','pool','foosball','slapshot','shuffle','rub'].includes(this.motion)){
+    if(this.tap||this.seat||this.motion&&['deliver','drive','kick','throw','toss','swing','curl','push','press','pool','foosball','slapshot','shuffle','rub'].includes(this.motion)){
       p.elapsed+=dt
       input.jump=false
     }else p.tick(dt,input,cam.yaw,phys)
@@ -144,7 +160,7 @@ export class Life{
   }
   offer(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim):Offer|undefined{
     if(this.folding)return {label:'Stop folding',point:this.folding.point}
-    if(this.motion||!p.grounded||this.seat?.point.slide)return
+    if(this.tap||this.motion||!p.grounded||this.seat?.point.slide)return
     if(cam.detail?.dismiss)return {label:cam.detail.dismiss,dismiss:true}
     const care=!aim&&!this.seat&&!this.product&&this.pets?.offer(p)
     if(care)return care
@@ -188,10 +204,18 @@ export class Life{
     }
     const consider=(a:Activity)=>{
       for(const q of a.points.at(p.x,p.z)||[]){
+        if(q.validator){
+          const r=q.validator
+          if(!this.watcard||book||this.product||Math.abs(p.y-q.y)>.1||
+            (p.x-r.x)*Math.sin(r.yaw)+(p.z-r.z)*Math.cos(r.yaw)<.42||
+            phys.blocked(q.x,q.y+.14,q.z,.291,1.56)||
+            crowd.selected.some(n=>Math.abs(n.y-q.y)<1&&Math.hypot(n.x-q.x,n.z-q.z)<.52))continue
+        }
         if(q.folding&&(book||this.product||!q.folding.available()||this.shirt.owner!=='player'||this.shirt.state!=='basket'||p.speed>.04||
           Math.abs(p.y-q.y)>.05||phys.blocked(q.x,q.y+.14,q.z,.299,1.56)))continue
         if(q.label==='Play fetch'&&this.pets&&!this.pets.westOpen)continue
         if(q.lawn&&!q.lawn.ready())continue
+        if(q.route13&&this.commute&&!this.commute.offer(p))continue
         const volley=q.volley?.hint()
         if(q.volley&&!volley)continue
         if(q.slide&&Math.abs(q.y-p.y)>.302)continue
@@ -275,6 +299,13 @@ export class Life{
       return
     }
     if(!q)return
+    if(q.validator){
+      p.teleport(q.x,q.y,q.z,q.validator.yaw)
+      cam.yaw=q.validator.yaw-.93
+      cam.pitch=.23
+      this.tap={reader:q.validator,start:p.elapsed,note:(...args)=>sound.engine?.piano(...args)}
+      return
+    }
     if(q.clinic&&this.checkIn&&!this.checkIn(q))return
     if(q.folding){
       p.teleport(q.x,q.y,q.z,q.yaw!)
@@ -312,6 +343,7 @@ export class Life{
         if(!this.refill?.())return
       }else if(q.product&&this.charge&&!this.charge(q.product,q))return
       p.heading=face
+      if(q.renisonLunch&&this.takeawayOpen()&&this.returns.item==='renison-token')this.returns.item='meal'
       this.product=q.product??'drink';this.portions=portions[this.product];this.hotLines=0
       this.begin(p.elapsed,'collect')
       sound.engine?.tone(810,.027,.256,.106)
@@ -362,6 +394,10 @@ export class Life{
     }else p.heading=q.yaw===undefined?face:q.yaw+Math.PI
     if(q.motion)this.begin(p.elapsed+(q.volley?.offset()??0),q.motion)
     else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5
+    if(q.route13&&this.commute&&!this.commute.act(p)){
+      sound.engine?.tone(192,.045,.21)
+      return
+    }
     q.run?.((f,v,d,t)=>sound.engine?.piano(f,v,d,t),aimAt)
     if(q.inspect)cam.detail.look(q.inspect,p)
   }
@@ -379,6 +415,8 @@ export class Life{
     }
   }
   pose(p:Walker,actor:Person,phys:Physics,cam:Chase){
+    if(this.aboard&&!phys.riding)this.validatedAt=undefined
+    this.aboard=phys.riding
     const fold=this.folding
     if(fold){
       const q=fold.point
@@ -485,6 +523,23 @@ export class Life{
       this.volume??=new PocketBook()
       this.volume.draw(this.reading,actor,phys.plan.data,cam,p.elapsed,!!this.seat)
     }else if(this.volume)this.volume.group.visible=false
+    const tap=this.tap
+    if(tap){
+      const r=tap.reader
+      if(!p.grounded||phys.riding||!this.watcard||Math.abs(wrap(p.heading-r.yaw))>.02||
+         phys.blocked(p.x,p.y+.14,p.z,.291,1.56)){
+        this.stopTap()
+        return
+      }
+      tap.reach??=reachReader(actor,r,this.watcard,tap.start,(x,z)=>phys.height(x,z),()=>{
+        const fresh=this.validatedAt===undefined
+        if(fresh)this.validatedAt=p.elapsed
+        r.light.visible=fresh
+        tap.note(fresh?790:320,.056,.135,0)
+        this.fareMessage?.(fresh?'WatCard accepted':'Already validated for this ride')
+      })
+      if(!tap.reach?.update(p.elapsed))this.stopTap()
+    }
   }
 }
 

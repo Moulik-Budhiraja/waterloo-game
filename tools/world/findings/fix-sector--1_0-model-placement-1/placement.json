@@ -1,0 +1,240 @@
+{
+  "asOf": "2026-12-19",
+  "status": "No verified wall mount",
+  "placement": null,
+  "integrated": false,
+  "approved": false,
+  "installedModel": null,
+  "fieldClearance": null,
+  "units": "Metres. Game X east, Z south, Y up. STC level -1 denotes basement. Coordinates are numerical projections, not survey precision.",
+  "decision": "Use the room pairs for wayfinding only. Reject literal pin placement at all nine stations. Do not snap the NH third-floor point onto the nearest partition. The STC gallery remains a fit study only.",
+  "pins": [
+    {
+      "building": "STC",
+      "level": -1,
+      "landmarks": [
+        "0901"
+      ],
+      "lat": 43.47059,
+      "lon": -80.54392,
+      "gameXZ": [
+        -155.3664,
+        -65.5549
+      ],
+      "gap": 0.00581
+    },
+    {
+      "building": "STC",
+      "level": 1,
+      "landmarks": [
+        "1906",
+        "1904"
+      ],
+      "lat": 43.47056,
+      "lon": -80.54319,
+      "gameXZ": [
+        -96.2948,
+        -62.2216
+      ],
+      "gap": 0.28895
+    },
+    {
+      "building": "STC",
+      "level": 2,
+      "landmarks": [
+        "2904",
+        "2906"
+      ],
+      "lat": 43.47055,
+      "lon": -80.54325,
+      "gameXZ": [
+        -101.15,
+        -61.1105
+      ],
+      "gap": 1.94848
+    },
+    {
+      "building": "STC",
+      "level": 3,
+      "landmarks": [
+        "3904",
+        "3906"
+      ],
+      "lat": 43.47064,
+      "lon": -80.54331,
+      "gameXZ": [
+        -106.0052,
+        -71.1104
+      ],
+      "gap": 0.101
+    },
+    {
+      "building": "STC",
+      "level": 4,
+      "landmarks": [
+        "4904",
+        "4906"
+      ],
+      "lat": 43.47063,
+      "lon": -80.5433,
+      "gameXZ": [
+        -105.196,
+        -69.9993
+      ],
+      "gap": 0.20807
+    },
+    {
+      "building": "STC",
+      "level": 5,
+      "landmarks": [
+        "5904"
+      ],
+      "lat": 43.47069,
+      "lon": -80.54326,
+      "gameXZ": [
+        -101.9592,
+        -76.6659
+      ],
+      "gap": 0.03913
+    },
+    {
+      "building": "NH",
+      "level": 1,
+      "landmarks": [
+        "1912",
+        "1914"
+      ],
+      "lat": 43.47004,
+      "lon": -80.54392,
+      "gameXZ": [
+        -155.3664,
+        -4.4444
+      ],
+      "gap": 0.19796
+    },
+    {
+      "building": "NH",
+      "level": 2,
+      "landmarks": [
+        "2912",
+        "2914"
+      ],
+      "lat": 43.47003,
+      "lon": -80.54391,
+      "gameXZ": [
+        -154.5572,
+        -3.3333
+      ],
+      "gap": 0.6575
+    },
+    {
+      "building": "NH",
+      "level": 3,
+      "landmarks": [
+        "3912",
+        "3914"
+      ],
+      "lat": 43.47002,
+      "lon": -80.5439,
+      "gameXZ": [
+        -153.748,
+        -2.2222
+      ],
+      "gap": 0.30169
+    }
+  ],
+  "currentMesh": {
+    "reference": "Elkay LZS8WSLK, light gray granite",
+    "width": 0.4667,
+    "depth": 0.482747,
+    "height": 0.9954,
+    "bottom": 0.3146,
+    "top": 1.31,
+    "collisionDepth": 0.4826
+  },
+  "originalPrototype": {
+    "run": "sector--1_0-model",
+    "width": 0.4667,
+    "depth": 0.4826,
+    "height": 1.0017,
+    "bottom": 0.3083,
+    "top": 1.31,
+    "comparison": "Satin metal cabinet, round central drain, dark display. Its stated LZS8WSLP reference calls for light gray. The current game model has gray flecked cladding, offset slots and a blue display. Neither identifies campus equipment."
+  },
+  "needlesProjection": {
+    "northUV": [
+      12.70553,
+      29.18918
+    ],
+    "span": 1.9293,
+    "remaining": 1.4467,
+    "scope": "Rejected hypothetical projection along the NH north grid toward decreasing V. Its entire footprint falls in the north elevator furniture reserve. The game rejects it even with zero padding. This is not a claim about the real elevator.",
+    "section": "At 0.75 height and 0.20 toward decreasing U from centre, span goes from the projected back plane to the opposite jamb. Remaining subtracts the nominal rectangular depth. The centre line opens beyond the jamb. Collision widths separately measure the connected free interval through the same section at 0.1 mm increments, without player radius.",
+    "centreRemaining": 2.5552,
+    "collisionBefore": 1.9665,
+    "collisionAfter": 1.471,
+    "routes": "Both directions pass along the corridor and to the lift with and without the test fixture. The close line through (12.70, 29.53) passes initially and fails both ways after insertion. A local pinch below the prior 1.50 m target does not mean the whole corridor is blocked."
+  },
+  "scienceSection": {
+    "localXZ": [
+      -154.9875,
+      130.45
+    ],
+    "gameXYZ": [
+      -98.904331,
+      1.343,
+      -73.899605
+    ],
+    "offset": 11.966,
+    "scope": "Inferred east gallery recess from the previous run. Neither a room number at this wall nor a field dimension was verified. Offset is from the STC 1 pin. Tests insert the current model in memory only.",
+    "previousStandOff": 0.79,
+    "contactOffset": 0.7926,
+    "previousMargin": -0.0026,
+    "testedStandOff": 0.8,
+    "testedMargin": 0.0074,
+    "correction": "The old plan test allowed a 0.30 radius disc 0.79 from the wall. It omitted the 0.01 collision padding in front of the 0.4826 deep box. The actual room rejects this point. Use 0.80 for this synthetic probe only. Both side turns and the gallery detour past the stairs work in both directions before and after insertion, without a queue."
+  },
+  "method": "For each refill map entry, project the five-decimal coordinates using the game frame. Gap is the shortest 3D distance from the pin to any nonhorizontal structural or glass triangle in that room at 0.33, 0.65, 0.90 and 1.30 above its floor. All four agree to 0.1 mm at each pin. Even the nearest surface exceeds the game flush tolerance of 0.003. A nearby surface alone would not prove wall support.",
+  "precision": "The coordinate increments are 0.8092 east and 1.1111 north. Nearest rounding alone could move a point up to 0.687 m. Total error is unknown. The 5.8 mm basement miss is a literal game transform result only. There is no evidence of a real installation defect.",
+  "fieldCheck": "At STC first floor, document both 1904 and 1906 signs with the station in view, measure its centre from a fixed jamb and the clear distance to the opposing return, and record a readable equipment badge. At NH North 3 include the elevator jamb and both washroom approaches. Check door travel, services and side ventilation before placement.",
+  "evidence": [
+    {
+      "url": "https://uwaterloo.ca/sustainability/operations/campus-sustainability-map",
+      "scope": "Undated UW map and linked KML checked December 19, 2026. All six STC and three NH North station descriptions and coordinates match the earlier export. The NH entries say by the washrooms. STC 1 says between them. No fixture model, face, installed height or clearance."
+    },
+    {
+      "url": "https://www.google.com/maps/d/kml?mid=1DC6vtgjVHDeXPAc_D7qXbxfE-lU9DBPU&forcekml=1",
+      "scope": "Use the exported file as UW_REFILL_KML when running verify.mjs to recheck landmarks and coordinates."
+    },
+    {
+      "url": "https://uwaterloo.ca/accessibility/catalogs/building-accessibility/stc-science-teaching-complex",
+      "scope": "Basement northwest and upper washrooms northeast. Mid-basement has no washrooms."
+    },
+    {
+      "url": "https://uwaterloo.ca/equity-diversity-inclusion-anti-racism/initiatives/all-gender-washrooms-project/washrooms-list",
+      "scope": "Confirms STC 1904 and 1906. The NH entries 1913, 2913 and 3913 refer to separate single stalls. They cannot establish where the paired washroom doors are."
+    },
+    {
+      "url": "https://uwaterloo.ca/facilities/floor-plans",
+      "scope": "Public index. NH levels 1 and 3 and STC 1 drawings lead to sign-in. Used synchronized game geometry. Drawing dates unknown."
+    },
+    {
+      "url": "https://uwaterloo.ca/daily-bulletin/2026-09-17#velocity",
+      "date": "2026-09-17",
+      "scope": "Newest dated STC interior view located for this check. The Timeline of Elements is visible behind event attendees. No refill bay, jamb or badge is visible."
+    },
+    {
+      "url": "https://uwaterloo.ca/accessability-services/about/photo-gallery-accessability-services",
+      "scope": "Undated. Reception and exam centre 1301 show wood doors and glazing. Neither identifies the refill point."
+    },
+    {
+      "url": "https://images.salsify.com/image/upload/s--TtDr6fPO--/9e0f16917f0dcdd9995e8bb20ae9432d7c80e668.pdf",
+      "date": "2026-05-09",
+      "scope": "Elkay LZS8WSLK, pages 1 and 3. Light gray granite, nominal width 18 3/8 inches, depth 19 inches, 1.310 top and 0.318 cabinet foot. Note E asks for 0.152 beside louvers. Game mesh low edge is 3.4 mm below the drawn foot. Product comparison only."
+    },
+    {
+      "url": "https://www.elkayfiles.com/spec-sheets/lzs8wslp_spec.pdf",
+      "scope": "Original prototype reference from the prior run. Different model from the synchronized asset."
+    }
+  ]
+}

@@ -1,6 +1,7 @@
+import {joinGutters} from './finn-gutters.mjs'
 import {westLoop} from '../src/tatham-fork.ts'
 import {scienceApproaches} from '../src/science-approaches.ts'
-import {connectorBend,connectorWidth,westTie} from '../src/west-connector.ts'
+import {connectorBend,connectorWidth,connectorPavement,approachWidth} from '../src/west-connector.ts'
 import {cornerRoad,crossingApron,lakeCurb,lakeWalk,southwestRoad,southwestWalk} from '../src/columbia-corner.ts'
 import {deckOutline} from '../src/city-deck.ts'
 import {inset,pathPoint} from '../src/two-row-path.ts'
@@ -70,10 +71,18 @@ export const pathEdges=[
   // A dark scratch in the land map beside the west walk
   ['paved',band(125.6,128,2.4,3.5)],
   // South walk to the garden loop, one width and one material, and the bed beside it
+  // Clear the mapped paver stroke under the bed and along the lawn.
+  ['grass',[[117,146],[119.5,146],[119.5,150.5],[116.75,150.5]]],
   ['garden',[[119.6,139],[123.4,139.3],[119.6,146.6],[117,146.1]]],
   ['grass',[[116.9,137.2],[114.9,143.4],[111.5,145.1],[111.2,144.3],[114.3,140.6]]],
+  // Carry the concrete fork around the rounded planting tip to westLoop.
+  // The aerial trace is fitted to the existing loop ends at z=150.5.
+  ['concrete',[[109,149.75],[114,147],[116.5,147],[116.5,150.5],[110,150.5]]],
+  ['garden',[[109.25,150.57],[113.63,148.45],[114,148.38],[114.35,148.46],
+    [114.62,148.68],[114.77,149.02],[114.76,149.38],[114.45,150.5],[113.94,152],[113.28,154],[110,154]]],
+  ['concrete',[[116.5,145.85],[117.1,145.85],[117.32,146.5],[117.42,147.3],[117.1,150.5],[116.5,150.5]]],
   // Clear the diagonal map remnant inside the concrete fork, below
-  // the sloping paver joint and clear of the east branch.
+  // the sloping paver joint and clear of the lawn.
   ['concrete',[[114.5,145.8],[115.7,145.8],[115.7,146.5],[109.6,150.2],[107.6,150.2],[111,147.8]]],
   ['paved',[[116.9,137.2],[119.9,138.2],[117.1,145.9],[114.2,145]]],
   ['concrete',[[143.5,134.2],[147.3,134.7],[145.4,137.2],[143.6,139.6],[140.7,139.6],[141.9,137.9]]],
@@ -119,6 +128,14 @@ export const laurelApron=[
   [-973.66,-725.96],  [-976.78,-723.98],  [-978.12,-725.88],  [-976.15,-728.47],  [-974.56,-729.66],  [-972.57,-733.58],
   [-972.52,-734.56],  [-972.31,-735.96],  [-972.8,-737.56],  [-973.69,-739.17],  [-974.49,-740.07],
   [-976.09,-740.78],  [-981.08,-743.44],
+]
+// Columbia Lake T, Waterloo spring 2026 layer 44. The west lip extends
+// farther than the east, then both taper into the existing north stroke.
+const laurelFork=[
+  [-1066.75,-644.15],[-1066.69,-645.44],[-1066.36,-646.26],[-1064.62,-647.43],[-1061.84,-648.43],
+  [-1059.55,-649.94],[-1057.45,-651.77],[-1056.15,-653.69],[-1053.47,-651.79],
+  [-1054.36,-650.57],[-1054.96,-649.54],[-1055.31,-648.58],[-1055.44,-647.43],[-1055.16,-646.33],
+  [-1054.61,-645.32],[-1053.45,-644.19],[-1051.25,-642.95],[-1052.1,-642.7],[-1058.34,-643.43],
 ]
 export function lakeCorner(g){
   // Replace the grass wedge between the mapped footpath and the road.
@@ -207,19 +224,35 @@ export function surfaces(g,campus,inside,landings=aprons) {
   for(const r of lines)if(r.type==='driveway')stroke(g,r.p,r.w,surface(r.type,r.surface))
   g.lineCap='round'
   for(const r of lines)if(r.type==='approach'){
-    // Keep the south house walk connected to the shifted gravel shoulder.
+    // Keep the south house walk connected to the asphalt shoulder.
     const p=r.p[0][0]===-1024.47&&r.p[0][1]===756.61?[...r.p,[-1020.44,751.38]]:r.p
     stroke(g,p,r.w,surface(r.type,r.surface))
   }
+  // Carry Albert's east sidewalk to the Cardill crossing under the curb.
+  const cardill=[[432.31,-1200.65],[430.52,-1204.23]]
+  if(inside({p:cardill}))stroke(g,cardill,2,colors.concrete)
+  // Lay the Craigleith entrance beneath the road and its narrow curb.
+  // Overlap the trail at the sidewalk, which is painted last.
+  const entrance=[[-1040.55,738.84],...connectorPavement.slice(0,2)]
+  if(inside({p:entrance}))stroke(g,entrance,approachWidth,colors.parking)
   const veh=lines.filter(r=>['road','service','aisle'].includes(r.type))
   for(const r of veh)if(!r.outline&&r.type!=='aisle')stroke(g,r.p,r.w+.45,colors.concrete)
   for(const r of veh)if(!r.outline)stroke(g,r.p,r.w,surface(r.type,r.surface))
+  // Lay the flare below the continuous compacted cross trail.
+  if(inside({p:laurelFork}))fill(g,laurelFork,null,colors.parking)
   for(const r of lines){
     if(!['foot','steps','bike','rail'].includes(r.type)||r.cross||needlesDeck(r))continue
-    // Keep the unsurveyed lengths of the old gravel trace beyond the bend.
+    // The mapped grass track south of the T leaves the lawn intact.
+    if(r.type==='foot'&&r.surface==='grass'&&r.p.at(-1)[0]===-1060.59&&r.p.at(-1)[1]===-643.46)continue
+    // End the round bike stroke inside the flare so its cap cannot
+    // project across the gravel and into the grass on the south side.
+    if(r.type==='bike'&&r.surface==='asphalt'&&r.p.at(-1)[0]===-1058.34&&r.p.at(-1)[1]===-643.43){
+      stroke(g,r.p.slice(0,-1),r.w,colors.parking)
+      continue
+    }
+    // Preserve the road tie and let the Craigleith sidewalk cross the trail.
     if(r.type==='foot'&&r.p[0][0]===-1040.55&&r.p[0][1]===738.84&&r.p[5]?.[0]===-985.32){
-      stroke(g,[r.p[0],...westTie],r.w,colors.gravel)
-      stroke(g,[connectorBend.at(-1),...r.p.slice(6)],r.w,colors.gravel)
+      stroke(g,connectorPavement.slice(1),approachWidth,colors.parking)
     }else if(r.type==='foot'&&r.surface==='asphalt'&&r.p.at(-1)[0]===-28.79&&r.p.at(-1)[1]===-50.03){
       // Waterloo spring 2026, layer 44. The existing pale apron follows
       // the fork. Stop before the asphalt cross path at the far end.
@@ -245,12 +278,12 @@ export function surfaces(g,campus,inside,landings=aprons) {
   }
   if(inside({p:laurelApron}))fill(g,laurelApron,null,colors.parking)
   if(inside({p:connectorBend})){
-    // Taper the last three metres to the retained 2.25 m gravel runs.
+    // Ease the wider bend into the measured approaches.
     const first=connectorBend[0],last=connectorBend.at(-1)
     const edge=side=>connectorBend.map(([x,z],i)=>{
       const [a,b]=connectorBend[i-1]||first,[u,v]=connectorBend[i+1]||last
       const t=Math.min(1,Math.hypot(x-first[0],z-first[1])/3,Math.hypot(x-last[0],z-last[1])/3)
-      const k=side*(2.25+(connectorWidth-2.25)*t)/(2*Math.hypot(u-a,v-b))
+      const k=side*(approachWidth+(connectorWidth-approachWidth)*t)/(2*Math.hypot(u-a,v-b))
       return [x-k*(v-b),z+k*(u-a)]
     })
     fill(g,[...edge(1),...edge(-1).reverse()],null,colors.parking)
@@ -371,6 +404,7 @@ export function surfaces(g,campus,inside,landings=aprons) {
 export async function rasterize(campus,out){
   const dir=join(out,'land')
   mkdirSync(dir,{recursive:true})
+  const shared=new Map()
   const tiles=[]
   const extent=new Map()
   const test=(x,z,w,pad)=>a=>{
@@ -407,9 +441,15 @@ export async function rasterize(campus,out){
       g.setTransform(1,0,0,1,0,0)
       g.putImageData(terrain,0,0)
     }
-    writeFileSync(join(dir,key+'.png'),tile.toBuffer('image/png'))
+    if((i===-2||i===-1)&&(j===-1||j===0)){
+      const copy=createCanvas(n+4,n+4).getContext('2d')
+      copy.drawImage(tile,0,0)
+      shared.set(key,copy)
+    }else writeFileSync(join(dir,key+'.png'),tile.toBuffer('image/png'))
     tiles.push(key)
   }
+  joinGutters(shared,n)
+  for(const [key,ctx] of shared)writeFileSync(join(dir,key+'.png'),ctx.canvas.toBuffer('image/png'))
   return tiles
 }
 

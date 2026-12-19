@@ -49,3 +49,16 @@ No dated photo shows which model Waterloo installed at any of these spots. The b
 ## Finishes
 
 Surface 178 is moulding lit by a small lamp, with the strength in the first texture coordinate. Surface 179 is granite powder coat with flecks of two to five millimetres. Both can be reused.
+
+Surface 180 is brushed satin stainless, used for the pressed basin only. The filler surround, bubbler, strainer and cabinet screws stay on the shared polished steel, 14.
+
+- The shared steel mirrors the sky at .17 plus .41 at grazing angles, indoors too, and the daylight dome tints anything facing up. Together they turned the bowl lavender. The satin keeps a faint gray of the sky (.04 plus .1) and, in rooms, loses 85 percent of the dome's colour.
+- Brushing runs along the fixture's width. The basin stores its plan in metres as surface coordinates, so the grain keeps one direction over every fold. The shader gets the model's width axis in the world as `vAcross`, which any other directional finish can use.
+- Three scratch sizes, 0.4, 1.1 and 3.2 mm apart, each fade before they reach one pixel. A lamp streak across the grain moves with the viewer.
+- On the upright front wall the plan coordinate barely changes, so that 45 mm band is plain satin without visible scratches.
+
+Measured at 1280 by 800 from (0.32, 1.23, 0.67) toward (0, 0.77, 0.22), 45 degrees, with the clock held at 2026-12-17 12:09 Toronto, in the 50 by 40 patch at (550, 434). Blue over red fell from 31.2 to 6.0 at Matthews Hall, 26.5 to 6.0 at Physics and 30.7 to 6.1 at Health Services. The game follows the real clock, so hold the time or the readings change. At night the old cast reads about 17.
+
+The grain direction, scratch spacing and remaining cool tone are judged by eye from the [undated part photo](https://www.berls.com/elkay-part-0000001337-basin-fits-ezh2o-equipped-ez-lz-water-fountains/), which shows a neutral satin sheet under studio light.
+
+The bundler stalls when it reads packages from the Documents folder on this machine. Build from a copy of `node_modules` next to the sources instead.
