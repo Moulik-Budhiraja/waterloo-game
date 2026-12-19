@@ -12,5 +12,7 @@
  {"item": "street-lights", "build": true, "why": "A street furniture family placed from open data along every street, lit at night."},
  {"item": "canada-geese", "build": true, "why": "Animals with seasonal behaviour that players meet on campus paths."},
  {"item": "quest-stolen-bike", "build": false, "why": "A quest that must start in conversation and connect theft, listings and police."},
- {"item": "job-barista", "build": false, "why": "A playable job where the moment-to-moment work has to be fun on its own."}
+ {"item": "job-barista", "build": false, "why": "A playable job where the moment-to-moment work has to be fun on its own."},
+ {"item": "crafting-system", "build": false, "why": "The making-things system, which only works if it connects to materials, stations and everything players can make."},
+ {"item": "level-of-detail", "build": false, "why": "Detail that scales without visible loss, which the owner says the current game gets wrong."}
 ]
