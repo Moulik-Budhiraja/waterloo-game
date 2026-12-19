@@ -2,7 +2,7 @@ import {route} from './things/player-activity-state/live.ts'
 import {el} from './hud.ts'
 import {clamp} from './geo.ts'
 import type {Chase} from './camera.ts'
-import type {Aim} from './life.ts'
+import type {Winner,Slot} from './things/interaction-arbitration/index.ts'
 import type {Input} from './physics.ts'
 export class Controls {
   blocked=false
@@ -12,6 +12,10 @@ export class Controls {
     this.filter=filter
     return ()=>{if(this.filter===filter)this.filter=undefined}
   }
+  sources:import('./things/interaction-arbitration/live.ts').Sources={}
+  overridden?:()=>boolean
+  display?:(w?:Winner)=>void
+  afterAction?:()=>void
   arbitration?:import('./things/interaction-arbitration/thing.ts').Binding
   activity?:import('./things/player-activity-state/index.ts').PlayerActivity
   binding?:{signal:AbortSignal,service:NonNullable<Controls['activity']>,sample:()=>void,update:()=>void,teardown:()=>void}
@@ -25,9 +29,13 @@ export class Controls {
   stickX=0;stickY=0
   lastInput=-1
   private release=()=>{}
-  constructor(cam:Chase,paused:()=>boolean,toggle:()=>void,teleport:(i:number)=>void,action:()=>void,select:(aim:Aim)=>void){
+  constructor(cam:Chase,paused:()=>boolean,toggle:()=>void,teleport:(i:number)=>void){
     const a=el('scene'),s=el('stick'),thumb=s.firstElementChild as HTMLElement
     let jumping=-1,pointer=-1,stick=-1,lastX=0,lastY=0,drag=0,start=0
+    let tap:((x:number,y:number)=>void)|undefined
+    let suppress=false
+    const buttons=new Map<HTMLElement,number>()
+    window.addEventListener('pointerdown',e=>{suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus},true)
     let free=false,releasing=false,entered=false
     const cursor=(value:boolean)=>{
       free=value
@@ -52,14 +60,10 @@ export class Controls {
       }
     }
     a.addEventListener('mousedown',e=>{
-      if(paused()||e.button!==0||(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
+      if(suppress||paused()||e.button!==0||(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
       const reacquire=free
       lock()
-      if(this.arbitration?.enabled){
-        if(!reacquire&&!e.altKey&&!e.ctrlKey&&!e.metaKey)this.arbitration.edge('primary',true,'Mouse0','mouse')
-        return
-      }
-      if(!reacquire)select({x:0,y:0,pad:6/a.clientHeight})
+      if(!reacquire&&!e.altKey&&!e.ctrlKey&&!e.metaKey)this.arbitration?.edge('primary',true,'Mouse0','mouse')
     })
     window.addEventListener('mouseup',e=>{if(e.button===0)this.arbitration?.edge('primary',false,'Mouse0','mouse')})
     this.release=()=>{
@@ -68,6 +72,8 @@ export class Controls {
       if(pointer!==-1&&a.hasPointerCapture(pointer))a.releasePointerCapture(pointer)
       if(stick!==-1&&s.hasPointerCapture(stick))s.releasePointerCapture(stick)
       if(jumping!==-1&&jump.hasPointerCapture(jumping))jump.releasePointerCapture(jumping)
+      for(const [b,id] of buttons)if(b.hasPointerCapture(id))b.releasePointerCapture(id)
+      buttons.clear();tap=undefined
       jumping=pointer=stick=-1
       thumb.style.transform=''
     }
@@ -96,7 +102,7 @@ export class Controls {
           this.arbitration.edge('interact',true,'KeyE')
         return
       }
-      if(e.code==='KeyE'){if(this.permits('interact'))action();return}
+
       this.keys.add(e.code)
       this.lastInput=performance.now()
     })
@@ -107,6 +113,8 @@ export class Controls {
       if(e.pointerType==='mouse'){a.focus();return}
       e.preventDefault()
       drag=0;start=e.timeStamp
+      const b=a.getBoundingClientRect()
+      tap=this.arbitration?.service.tap(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height,e.pointerType==='touch'?'finger':'pen',String(e.pointerId))
       a.focus();a.setPointerCapture(e.pointerId);pointer=e.pointerId;lastX=e.clientX;lastY=e.clientY
     }
     a.onpointermove=e=>{
@@ -120,10 +128,10 @@ export class Controls {
       if(e.pointerId!==pointer)return
       pointer=-1
       const finger=e.pointerType==='touch'
+      drag+=Math.hypot(e.clientX-lastX,e.clientY-lastY)
       if(paused()||e.button!==0||drag>(finger?11:5)||e.timeStamp-start>414)return
       const b=a.getBoundingClientRect()
-      if(this.arbitration?.enabled)return
-      select({x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height,pad:(finger?28:6)/b.height})
+      tap?.(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height);tap=undefined
     }
     a.oncontextmenu=e=>e.preventDefault()
     a.addEventListener('wheel',e=>{e.preventDefault();if(!paused())cam.zoom(e.deltaY)},{passive:false})
@@ -153,7 +161,29 @@ export class Controls {
       jumping=-1;this.touchJump=false
       if(e.type==='pointercancel')this.input.jump=false
     }
-    el('act').onclick=()=>{if(!paused()&&this.permits('interact'))action()}
+    const button=(b:HTMLElement,slot:Slot)=>{
+      b.onpointerdown=e=>{
+        if(e.button!==0||paused()||buttons.has(b)||b.hidden||slot==='interact'&&this.overridden?.())return
+        e.preventDefault();const id=e.pointerId;buttons.set(b,id)
+        b.setPointerCapture(id)
+        this.arbitration?.edge(slot,true,String(id),e.pointerType)
+      }
+      b.onpointerup=b.onlostpointercapture=b.onpointercancel=e=>{
+        if(e.pointerId!==buttons.get(b))return
+        buttons.delete(b)
+        if(e.type!=='pointerup')this.arbitration?.cancel('pointer')
+        else this.arbitration?.edge(slot,false,String(e.pointerId),e.pointerType)
+      }
+      b.onclick=e=>{
+        if(e.detail||paused()||b.hidden)return
+        this.arbitration?.edge(slot,true,b.id)
+        this.arbitration?.edge(slot,false,b.id)
+      }
+    }
+    button(el('act'),'interact')
+    const primary=document.createElement('button')
+    primary.id='primary';primary.hidden=true
+    jump.after(primary);button(primary,'primary')
   }
   readonly relative:(x:number,y:number)=>void
   private touchJump=false

@@ -49,9 +49,9 @@ export class LiftPanel{
     }
     this.changed?.('change')
   }
-  open(rooms:Interiors,p:Walker) {
+  open(rooms:Interiors,p:Walker,selected?:Interiors["selectedLift"]) {
     const r=rooms.active
-    const lift=rooms.liftAt(p)
+    const lift=rooms.liftAt(p,selected)
     if(this.visible||!r||!lift||!this.focus(true))return
     this.visible=true
     this.dialog.hidden=false
@@ -70,7 +70,8 @@ export class LiftPanel{
       if(b.classList.contains('current'))b.setAttribute('aria-current','true')
       b.onclick=()=>{
         if(!this.visible||!this.stops.contains(b)||b.disabled||!this.allowed())return
-        this.choose(i,otherSide);this.close()
+        rooms.selectedLift=lift
+        try{this.choose(i,otherSide)}finally{rooms.selectedLift=undefined;this.close()}
       }
       this.stops.append(b)
     }

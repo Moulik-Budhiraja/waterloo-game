@@ -7,7 +7,7 @@ import {strokeTime} from './west-lawn-plan.ts'
 import {PocketBook} from './reading.ts'
 import {chickenBox,sauceLimit} from './lazeez-food.ts'
 import {guides,type Reading} from './field-guides.ts'
-import {Vector3} from 'three'
+import {selectChoice} from './things/interaction-arbitration/live.ts'
 import type {ActionPoint,Activity} from './actions.ts'
 import type {Crowd} from './crowd.ts'
 import type {Walker,Input,Physics} from './physics.ts'
@@ -21,7 +21,7 @@ import {lerp,wrap} from './geo.ts'
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
   shift?:{from:ActionPoint,time:number,yaw:number}}
 export type Aim={x:number,y:number,pad:number}
-type Offer={perform?:()=>void,label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean,removeFrames?:boolean}
+export type Offer={pet?:string,revision?:number,scope?:string,perform?:()=>void,label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean,removeFrames?:boolean}
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,press:.74,pool:1.15,foosball:.847}
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
@@ -35,6 +35,7 @@ export class Life{
     this.tap?.reach?.release()
     this.tap=undefined
   }
+  finishPortion?:()=>boolean
   used?:(point:ActionPoint)=>void
   permits=()=>true
   get gesture(){return this.tap?'tap':this.folding?'folding':this.reading?.opened!==undefined?'reading':this.motion}
@@ -67,8 +68,8 @@ export class Life{
   hands=new Gestures()
   reading?:Reading
   private volume?:PocketBook
-  private focus=new Vector3()
   reset(){
+    this.finishPortion=undefined
     this.stopTap()
     this.stopFold()
     this.seat=this.motion=this.product=undefined
@@ -126,7 +127,9 @@ export class Life{
       return
     }
     if(this.motion&&p.elapsed-this.started>durations[this.motion]){
-      if(this.motion==='eat'&&--this.portions<=0){this.product=undefined;this.hotLines=0
+      const complete=this.finishPortion
+      this.finishPortion=undefined
+      if(this.motion==='eat'&&(!complete||complete())&&--this.portions<=0){this.product=undefined;this.hotLines=0
         if(this.returns.item==='meal')this.returns.item='renison-empty'
       }
       this.motion=undefined
@@ -163,12 +166,25 @@ export class Life{
     return true
   }
   offer(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim):Offer|undefined{
-    if(!this.permits())return
+    const offers=this.candidates(p,cam,rooms,site,crowd,aim)
+    return selectChoice(offers,p,cam,aim)
+  }
+  servicePoint(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd){
+    return selectChoice(this.candidates(p,cam,rooms,site,crowd,undefined,true),p,cam)?.point
+  }
+  candidates(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim,service=false){
+    const result:Offer[]=[]
+    const fallback=this.collect(p,cam,rooms,site,crowd,result,aim,service)
+    if(fallback&&!service)result.push(fallback)
+    return result
+  }
+  private collect(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,result:Offer[],aim?:Aim,service=false):Offer|undefined{
+    if(!service&&!this.permits())return
     if(this.folding)return {label:'Stop folding',point:this.folding.point}
     if(this.tap||this.motion||!p.grounded||this.seat?.point.slide)return
     if(cam.detail?.dismiss)return {label:cam.detail.dismiss,dismiss:true}
-    const care=!aim&&!this.seat&&!this.product&&this.pets?.offer(p)
-    if(care)return care
+    const care=!service&&!aim&&!this.seat&&!this.product&&this.pets?.offer(p)
+    if(care)result.push(care)
     if(this.pets&&(this.pets.s.release||['pending','taking','finishing'].includes(this.pets.s.phase)))return
     const book=this.reading
     if(book&&book.opened!==undefined){
@@ -180,35 +196,13 @@ export class Life{
     if(this.seat)return consume||{label:'Stand up'}
     const phys=rooms.phys
     if(phys.passage||phys.riding&&!this.ride)return aim?undefined:consume
-    let best=Infinity,current:Offer|undefined
-    const score=(q:{x:number,z:number,y:number},radius:number,priority:number,altitude=1.34,seat=false,display?:ActionPoint['inspect'])=>{
-      const dx=p.x-q.x,dz=p.z-q.z,height=Math.abs(p.y-q.y)
-      if(height>.79||Math.abs(dx)>radius||Math.abs(dz)>radius)return false
-      const d=Math.hypot(dx,dz)
-      if(d>radius)return false
-      const front=(dx*Math.sin(cam.yaw)+dz*Math.cos(cam.yaw))/Math.max(.1,d)
-      if(!aim&&front<-.65&&d>1.32)return false
-      // Near a row, steering along an aisle should select the chair we
-      // face. A tap can choose a particular backrest, including a booth
-      // amongst adjacent tables or a chair beside the counter.
-      let value=d+.836*height-.567*front+priority
-      if(seat)value+=Math.min(1.26,Math.acos(Math.min(1,Math.max(-1,front))))*.68-.222*d
-      if(aim){
-        const eye=display?this.focus.set(display.x,display.y,display.z):this.focus.set(q.x,q.y+altitude,q.z)
-        const dist=eye.distanceTo(cam.camera.position)
-        eye.project(cam.camera)
-        if(eye.z< -1||eye.z>1)return false
-        const err=Math.hypot((eye.x-aim.x)*cam.camera.aspect,eye.y-aim.y)
-        const radius=(seat?.317:.484)/Math.max(1,dist*Math.tan(cam.camera.fov*Math.PI/360))
-        if(err>radius+aim.pad)return false
-        value=err+.009*dist
-      }
-      if(value>best||!this.visible(p,phys,q.x,q.y,q.z))return false
-      best=value
-      return true
-    }
-    const consider=(a:Activity)=>{
+    const reachable=(q:{x:number,z:number,y:number},radius:number)=>
+      Math.abs(p.y-q.y)<=.79&&Math.hypot(p.x-q.x,p.z-q.z)<=radius&&this.visible(p,phys,q.x,q.y,q.z)
+    const seen=new Set<ActionPoint>()
+    const consider=(a:Activity,scope:string)=>{
       for(const q of a.points.at(p.x,p.z)||[]){
+        if(seen.has(q)||!q.label||q.radius<0||service&&!q.product)continue
+        seen.add(q)
         if(q.validator){
           const r=q.validator
           if(!this.watcard||book||this.product||Math.abs(p.y-q.y)>.1||
@@ -249,32 +243,39 @@ export class Life{
         }
         // Window and aisle passengers can sit side by side on the ION.
         if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<(q.aisle?.441:.494)))continue
-        const aimHeight=sit?.616:pickup?1.048:q.book!==undefined?1.298:q.hotSauce?1.689:.922
-        if(!score(q,aim&&sit?2.344:q.radius,q.run?-1.59:pickup?-1.31:q.book!==undefined?.197:0,aimHeight,sit,q.inspect))continue
-        current={point:q,label:q.hotSauce?'Add hot sauce · line '+(this.hotLines+1):volley??(q.book!==undefined&&book?'Return book':q.label)}
+        if(!reachable(q,aim&&sit?2.344:q.radius))continue
+        let record:Offer={point:q,label:q.hotSauce?'Add hot sauce · line '+(this.hotLines+1):volley??(q.book!==undefined&&book?'Return book':q.label)}
+        if(!service){
+          if(q.product)record.label=this.counterLabel?.(q)??record.label
+          if(q.book!==undefined)record=this.course?.(q)??record
+          if(q.lawn)record.label=q.lawn.target(cam.yaw,cam.pitch)
+        }
+        result.push({...record,point:q,scope})
       }
     }
     if(phys.riding&&this.ride){
-      consider(this.ride)
-      return current||(aim?undefined:consume)
+      consider(this.ride,'transit')
+      return aim?undefined:consume
     }
-    if(rooms.active)for(const room of rooms.active.layers||[rooms.active])consider(room.activity)
-    else consider(site)
-    if(current?.point?.product)current.label=this.counterLabel?.(current.point)??current.label
-    if(current?.point?.book!==undefined)current=this.course?.(current.point)??current
-    if(current?.point?.lawn)current.label=current.point.lawn.target(cam.yaw,cam.pitch)
-    if(!current)for(const who of crowd.selected){
+    if(rooms.active)for(const room of rooms.active.layers||[rooms.active])consider(room.activity,room.l?.b?.ref+'@'+room.level)
+    else consider(site,'site')
+    if(service)return
+    for(const who of crowd.selected){
       if(consume&&!aim&&who.id!==steward&&who.id!==this.deliveryTarget?.())continue
-      if(who.seat||crowd.encounters?.active.has(who.id)||!who.actor?.person.group.visible||!score(who,2.95,0))continue
-      current={label:this.talk?(who.id===steward?'Talk to Lin':'Talk'):'Wave hello',person:who}
+      if(who.seat||crowd.encounters?.active.has(who.id)||!who.actor?.person.group.visible||!reachable(who,2.95))continue
+      result.push({label:this.talk?(who.id===steward?'Talk to Lin':'Talk'):'Wave hello',person:who})
     }
-    if(!aim&&!current&&!consume&&wearingFrames(p))return {label:'Take off glasses',removeFrames:true}
-    return current||(aim?undefined:consume)
+    if(!aim&&!consume&&wearingFrames(p))return {label:'Take off glasses',removeFrames:true}
+    return aim?undefined:consume
   }
   act(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,sound:Sound,aim?:Aim){
     if(!this.permits())return
     if(this.folding){this.stopFold();return}
-    const offer=this.offer(p,cam,rooms,site,crowd,aim)
+    return this.execute(p,cam,rooms,site,crowd,sound,this.offer(p,cam,rooms,site,crowd,aim))
+  }
+  execute(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,sound:Sound,offer?:Offer,reserved=false){
+    if(!reserved&&!this.permits())return false
+    if(this.folding){this.stopFold();return}
     if(!offer)return
     if(offer.perform){offer.perform();return}
     const {point:q,person}=offer
@@ -346,8 +347,8 @@ export class Life{
     }
     if(q.product||q.refill){
       if(q.refill){
-        if(!this.refill?.())return
-      }else if(q.product&&this.charge&&!this.charge(q.product,q))return
+        if(!this.refill?.())return false
+      }else if(q.product&&this.charge&&!this.charge(q.product,q))return false
       p.heading=face
       if(q.renisonLunch&&this.takeawayOpen()&&this.returns.item==='renison-token')this.returns.item='meal'
       this.product=q.product??'drink';this.portions=portions[this.product];this.hotLines=0
@@ -404,9 +405,9 @@ export class Life{
       sound.engine?.tone(192,.045,.21,0,1,null,'interface')
       return
     }
-    if(q.run&&this.permits()){
+    if(q.run&&(reserved||this.permits())){
       q.run((f,v,d,t)=>sound.engine?.piano(f,v,d,t,q,sport?'effects':'music'),aimAt)
-      if(!q.motion)this.used?.(q)
+      if(!q.motion&&!reserved)this.used?.(q)
     }
     if(q.inspect)cam.detail.look(q.inspect,p)
   }

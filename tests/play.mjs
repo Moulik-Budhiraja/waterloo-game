@@ -796,7 +796,10 @@ async function lectureHall(p,touch=false){
     const [x,z]=r.world(-9.355,-18.49)
     w.p.teleport(x,r.y,z,r.yaw+.491)
     w.chase.place(r.yaw+.491,-.116)
-    w.update(0,true);w.render()
+    w.update(0,true)
+    const control=r.activity.points.at(x,z).find(q=>q.label==='Start presentation')
+    w.chase.camera.lookAt(control.x,control.y+.922,control.z)
+    w.controls.arbitration.present(w.chase.yaw,true);w.render()
   })
   assert.match(await p.locator('#act').textContent(),/start presentation/i)
   if(touch)await p.tap('#act')
@@ -806,9 +809,9 @@ async function lectureHall(p,touch=false){
   const spot=await p.evaluate(()=>{
     const w=walk,r=w.rooms.active
     const {bottom:a,top:b,rise}=r.stairs.find(q=>q.lower===0&&r.toRoom(q.bottom)[0]< -10&&r.toRoom(q.bottom)[1]< -10)
-    const t=.4,yaw=Math.atan2(b[0]-a[0],b[1]-a[1])
+    const t=.35,yaw=Math.atan2(b[0]-a[0],b[1]-a[1])
     w.p.teleport(a[0]+t*(b[0]-a[0]),r.y+t*rise,a[1]+t*(b[1]-a[1]),yaw)
-    w.chase.place(yaw,.156)
+    w.chase.distance=2.7;w.chase.place(yaw,.156)
     w.update(0,true);w.render()
     const q=r.activity.points.at(w.p.x,w.p.z).find(q=>{
       const [x,z]=r.toRoom([q.x,q.z])
@@ -818,11 +821,23 @@ async function lectureHall(p,touch=false){
     const u=cam.position.clone().set(q.x,q.y+.616,q.z)
     if(matchMedia('(pointer:fine)').matches){cam.lookAt(u);cam.updateMatrixWorld()}
     u.project(cam)
-    return {x:(u.x+1)*innerWidth/2,y:(1-u.y)*innerHeight/2,X:q.x,Z:q.z,inside:w.rooms.active.level}
+    return {x:(u.x+1)*innerWidth/2,y:(1-u.y)*innerHeight/2,X:q.x,Y:q.y,Z:q.z,inside:w.rooms.active.level}
   })
   assert.equal(spot.inside,0)
   if(touch)await p.touchscreen.tap(spot.x,spot.y)
-  else await p.mouse.click(spot.x,spot.y)
+  else {
+    const publish=()=>p.evaluate(()=>walk.controls.arbitration.present(walk.chase.yaw,true))
+    await publish()
+    await p.mouse.click(spot.x,spot.y)
+    assert(await p.evaluate(()=>!walk.life.seat&&walk.crowd.encounters.swing?.start===walk.p.elapsed))
+    await advance(p,64)
+    await p.evaluate(({X,Y,Z})=>{
+      const c=walk.chase.camera
+      c.lookAt(X,Y+.616,Z);c.updateMatrixWorld()
+    },spot)
+    await publish()
+    await p.keyboard.press('e')
+  }
   await advance(p,64)
   assert.ok(await p.evaluate(({X,Z})=>walk.life.seat&&Math.hypot(walk.p.x-X,walk.p.z-Z)<.02,spot),'Select the tapped aisle seat')
   await screens(p,touch?'phone-view':'lecture')

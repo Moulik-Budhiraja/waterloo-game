@@ -166,10 +166,11 @@ export class Response {
       if(c.state==='walk')return 'Responder on foot'
     }
   }
-  offer(p:Walker){
+  offer(p:Walker,only?:Case){
     if(this.wallet?.data.custody)return
     const u=this.officer
     for(const c of this.cases){
+      if(only&&only!==c)continue
       const d=dist(p,c.owner)
       if(c.state==='custody')return {c,label:'Arrested for assault · Resume',act:'resume'}
       if(d>3.3||!this.sees(c.owner,p,3.31))continue
@@ -199,8 +200,8 @@ export class Response {
     Object.assign(q,ownerState(c),{taken:c.holder===this.player})
     if(!paying)this.wallet?.save()
   }
-  act(p:Walker){
-    const offer=this.offer(p)
+  act(p:Walker,only?:Case){
+    const offer=this.offer(p,only)
     if(!offer)return
     const {c,act}=offer,u=this.officer
     this.now=p.elapsed

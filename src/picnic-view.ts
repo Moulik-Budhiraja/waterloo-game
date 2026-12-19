@@ -175,5 +175,6 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
       ride(state,transit.trains,p.grounded&&Math.abs(u)<platforms[0].half&&Math.abs(v)<2.6)
     }
   }
-  return {update,act,prompt:target,separate}
+  const anchor=()=>state.data.picnic?.bag&&near(1143.1,342.94,1.25)?[1143.1,342.94]:[1151.414,344.771]
+  return {update,act,prompt:target,separate,anchor}
 }

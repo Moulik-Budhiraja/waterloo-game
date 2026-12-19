@@ -127,7 +127,7 @@ export class PetWalk{
  offer(p:Walker){
   if(!this.permitted())return
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
-  const choice=(id:string,label:string)=>({label,perform:()=>{if(!this.permitted())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
+  const choice=(id:string,label:string)=>({label,pet:id,revision:rev,perform:()=>{if(!this.permitted())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
    if(command(s,id,rev)){
     if(id==='groceries')this.city?.record('Groceries for Mina',-6.50)
     this.save()
@@ -142,7 +142,7 @@ export class PetWalk{
    case 'walking':
     if(s.bag)return choice('bag','Bag waste')
     if(!s.checked)return choice('check','Check clip · forward to walk')
-    return {label:'Call Mina',perform:()=>this.leave()}
+    return {label:'Call Mina',pet:'call',revision:rev,perform:()=>this.leave()}
    case 'missing':
     if(!s.reported)return choice('report','Call Mina')
     if(at&&!s.sighted&&s.t>=this.route.times[6]/d.speed)return choice('sight','Confirm sighting')

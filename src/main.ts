@@ -1,3 +1,5 @@
+import {chairBack} from './things/interaction-arbitration/geometry.ts'
+import {choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
 import {residentQA} from './things/resident-model/thing.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
@@ -204,20 +206,7 @@ async function start(){
     const [u,v]=r.world(-17.45,13.43)
     return !city.state.data.item&&life.visible(p,phys,u,r.y,v)&&Math.abs(p.y-r.y)<.15&&x<=-18.03&&Math.hypot(x+18.06,z-13.43)<.55&&Math.sin(chase.yaw-r.yaw)<-.54
   }
-  const controls:Controls=new Controls(chase,()=>onDuty||travelling||controls.blocked||!controls.permits('look'),toggle,travel,action,aim=>{
-    hud.recordInput?.('selection')
-    if(test?.isolated()){city.punch(aim);return}
-    controls.reconcile?.()
-    if(!controls.permits('interact')&&!controls.activity?.can('fight',{owner:'combat'}).allowed)return
-    if(repairs.inside&&repairs.closed)return
-    const target=life.offer(p,chase,rooms,site,crowd,aim)
-    if(target?.point||life.reading||life.seat){
-      life.act(p,chase,rooms,site,crowd,sound,aim)
-      controls.reconcile?.()
-    }
-    else {hud.recordInput?.('strike');city.punch(aim)}
-    dirty=true
-  })
+  const controls:Controls=new Controls(chase,()=>onDuty||travelling||controls.blocked||!controls.permits('look'),toggle,travel)
   lift.allowed=()=>!!controls.activity?.can('menuChoice',{owner:'lift'}).allowed
   lift.focus=open=>{
     const a=controls.activity
@@ -225,9 +214,9 @@ async function start(){
     a.sync('lift',{focus:open?{owner:'lift',page:'lift'}:null})
     return true
   }
-  const offer=()=>repairs.inside&&repairs.closed?undefined:life.offer(p,chase,rooms,site,crowd)
+  const servicePoint=()=>repairs.inside&&repairs.closed?undefined:life.servicePoint(p,chase,rooms,site,crowd)
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
-    ()=>!!controls.activity&&!onDuty&&!paused&&!travelling&&!lift.visible,()=>offer()?.point?.product)
+    ()=>!!controls.activity&&!onDuty&&!paused&&!travelling&&!lift.visible,()=>servicePoint()?.product)
   const repairs=new Repairs(city,rooms)
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city)
   life.commute=shift
@@ -263,7 +252,7 @@ async function start(){
   }
   cycles.changed=()=>controls.reconcile?.()
   const learning=city.learning=new Learning(city,rooms)
-  city.atTill=()=>offer()?.point?.till==='biryani'
+  city.atTill=()=>servicePoint()?.till==='biryani'
   const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{
     if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
     release()
@@ -346,38 +335,166 @@ async function start(){
   traffic.obstacles=drive.obstacles
   const cabins=new Cabins(models.street,models.student)
   scene.add(cabins.group)
-  const stopped=()=>!onDuty&&!cycles.mounted&&city.canDrive()&&cabins.nearby(traffic,p,phys)
   drive.impact=(r,vx,vz)=>city.collision(r,vx,vz)
-  function carAtDoor(){return !cabins.returning&&city.canDrive()?drive.nearby(p):undefined}
-  function prompt(){
-    if(!controls.permits('interact'))return
-    if(dishDrop.playing)return dishDrop.elapsed>=3?'Finish':'Cancel'
-    if(available())return 'Return container'
-    if(account.custody)return account.custody.escaped?'Check in':'Review property'
-    if(fleet.moving||cabins.exiting)return
-    if(cycles.mounted||cycles.takingKey||cycles.helmet&&cycles.near()>=0||city.out||city.satchels.move)return
-    const repair=repairs.prompt()
-    if(repair)return repair
-    const station=stationOffer()
-    if(station)return station.label
-    if(!drive.car){
-      const prompt=homes.offer()
-      if(prompt||homes.carrying)return prompt?.[1]
+  const choice=choices()
+  const free=()=>!controls.blocked&&!onDuty&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!fleet.moving&&!cabins.exiting&&
+    !cycles.mounted&&!cycles.takingKey&&!(cycles.helmet&&cycles.near()>=0)
+  const world=()=>free()&&!dishDrop.playing&&!account.custody&&!city.satchels.move&&controls.permits('interact')
+  const ordinary=()=>world()&&!drive.car&&!cabins.pulling&&!homes.carrying&&!homes.busy
+  const use=(q:import('./life.ts').Offer,h:import('./things/interaction-arbitration/index.ts').Handle)=>{
+    const a=controls.activity
+    if(!a||!life.permits())return false
+    const intent=q.consume?'use':h.winner.verb==='stand'?'stand':q.point?.seat!==undefined&&!q.perform?'sit':undefined
+    if(!intent)return life.execute(p,chase,rooms,site,crowd,sound,q)
+    const target=q.consume?'gesture':h.winner.key
+    const token=a.begin(intent,{owner:'life',target,subtype:q.consume?'eat':intent,movement:q.consume?'free':'anchored'})
+    if(!token)return false
+    try{
+      if(q.consume){
+        life.execute(p,chase,rooms,site,crowd,sound,q,true)
+        life.finishPortion=()=>{
+          if(h.signal.aborted||!a.commit(token))return false
+          h.report('commit');h.report('finish')
+          a.finish(token)
+          return true
+        }
+        return 'pending'
+      }
+      const chair=q.point
+      const ok=a.commit(token,{finish:true,seat:chair?[chair.x,chair.y,chair.z].join('/'):null,effect:()=>{
+        life.execute(p,chase,rooms,site,crowd,sound,q,true)
+        return chair?life.seat?.point===chair:!life.seat
+      }})
+      if(!ok)a.cancel(token,'refused')
+      return !!ok
+    }catch(error){a.cancel(token,'interrupted');throw error}
+  }
+  controls.sources={
+    custody:()=>free()&&account.custody?[actionOffer('property','review',account.custody.escaped?'Check in':'Review property',240,()=>city.review(),
+      {intent:'review',context:{owner:'custody'}})]:[],
+    exchange:()=>{
+      if(!free())return []
+      const a=controls.activity?.read().action
+      if(dishDrop.playing&&a)return [actionOffer('container',dishDrop.elapsed>=3?'finish':'cancel',dishDrop.elapsed>=3?'Finish':'Cancel',240,release,
+        {intent:'cancel',context:{owner:a.owner,token:a.token}})]
+      if(!ordinary()||!available())return []
+      return [actionOffer('container','return','Return container',220,()=>{
+        if(!rooms.active||!available()||!dishDrop.start(waterloo.value.day,waterloo.value.minute))return false
+        const [x,z]=rooms.active.world(-18.05,13.43)
+        p.teleport(x,rooms.active.y,z,rooms.active.yaw-Math.PI/2)
+        controls.clear();avatar.group.visible=false
+      },{intent:'use',context:{owner:'return',hands:2}})]
+    },
+    repairs:()=>{
+      const label=ordinary()&&repairs.prompt(),j=repairs.job
+      if(!label||!j)return []
+      const anchor=repairs.anchor()
+      return [actionOffer(anchor?.id??'lester',j.phase,label,220,()=>repairs.act(),{revision:j.step,
+        space:anchor&&space(anchor,anchor.reach,.79,anchor.height)})]
+    },
+    station:()=>{
+      if(!world()||!stationOffer())return []
+      return response.cases.flatMap(c=>{
+        const q=response.offer(p,c)
+        if(!q)return []
+        const resume=q.act==='resume'
+        return [actionOffer(String(c.index),q.act,q.label,resume?240:210,()=>{
+          const result=response.act(p,c)
+          if(result==='push'||result==='repeat'){life.motion='push';life.started=p.elapsed}
+        },resume?{intent:'review',context:{owner:'custody'}}:{space:space({...c.owner,y:phys.height(c.owner.x,c.owner.z)},3.3,2,1.34)})]
+      })
+    },
+    neighbours:()=>{
+      const q=world()&&!drive.car&&homes.offer()
+      if(!q)return []
+      const box=q[0]==='pickup'&&homes.s.ground
+      const anchor=box||q[0]==='hello'&&homes.actors[2].group.position
+      const target=anchor?space({x:anchor.x,y:phys.height(anchor.x,anchor.z),z:anchor.z},box?.94:1.65,box?.16:.5,box?.24:1.34):undefined
+      return [actionOffer('household',q[0],q[1],homes.carrying?240:200,()=>homes.act(),
+        {intent:'use',context:{owner:'household'},revision:homes.s.revision,space:target})]
+    },
+    practice:()=>ordinary()&&!life.seat&&!life.reading?study.contacts().flatMap(q=>{
+      const label=study.label(q.i)
+      return label?[actionOffer([q.x,q.y,q.z].join(':'),'study',label,200,()=>study.act(q.i),
+        {intent:'use',context:{owner:'practice'},revision:label,space:space(q,1.24,.35,1.18)})]:[]
+    }):[],
+    picnic:()=>{
+      const label=ordinary()&&picnic.prompt()
+      if(!label)return []
+      const [x,z]=picnic.anchor()
+      return [actionOffer('outing','use',label,200,()=>picnic.act(),{revision:account.picnic?.revision??0,intent:'use',context:{owner:'picnic'},
+        space:space({x,y:phys.height(x,z),z},1.25,.5,.92)})]
+    },
+    satchel:()=>ordinary()?city.bags().map(b=>actionOffer(String(b.id),'pickup','Pick up satchel',190,()=>city.pickup(b.id),
+      {space:space(b,1.6,.65,.22),intent:'pickup',context:{owner:'bag',target:String(b.id)}})):[],
+    vehicle:()=>{
+      if(!world())return []
+      if(drive.car){
+        const speed=Math.abs(drive.speed),brake=speed>.55
+        return [actionOffer(drive.car.parking?.key??'traffic',brake?'brake':'exit',brake?Math.round(speed*3.6)+' km/h · Brake':'Park and exit',240,
+          ()=>{if(brake)drive.braking=true;else cabins.exit(city)},{intent:brake?'control':'exit',context:{owner:'transport',speed}})]
+      }
+      if(cabins.pulling){
+        const a=controls.activity?.read().action,label=cabins.prompt(p.elapsed)
+        return a&&label?[actionOffer(String(cabins.pulling.driver.id),'advance',label,240,()=>cabins.advance(p.elapsed),
+          {intent:'cancel',context:{owner:a.owner,token:a.token}})]:[]
+      }
+      if(!ordinary()||!city.canDrive())return []
+      const doors=[...cabins.eligibleDoors(traffic,p,phys)].map(q=>actionOffer('driver-'+q.driver.id,'open','Open driver door',180,
+        ()=>cabins.start(traffic,p,phys,q.driver),{intent:'enter',context:{owner:'transport'},space:space(q,4,.8,1)}))
+      if(!cabins.returning)drive.nearby(p,undefined,(car,x,z)=>doors.push(actionOffer(car.parking!.key,'enter','Get in car',180,
+        ()=>{if(!cabins.resume(car,city))city.vehicle(car)},{intent:'enter',context:{owner:'transport'},space:space(car,2.41,.54,1,.484,{x,y:car.y+1,z})})))
+      return doors
+    },
+    lift:()=>ordinary()&&canLift()?rooms.active!.elevators.filter(l=>rooms.liftAt(p,l)).map(l=>
+      actionOffer([l.x,l.z,rooms.active!.level].join(':'),'use','Elevator',180,()=>{controls.clear();lift.open(rooms,p,l)},
+        {intent:'openMenu',context:{owner:'lift'},space:space({x:l.x,y:rooms.active!.y,z:l.z},1.82,.79,1.18)})):[],
+    life:v=>{
+      if(!ordinary()||repairs.inside&&repairs.closed)return []
+      const a=controls.activity?.read().action
+      const aim=v.touch&&{...v.touch,pad:0}
+      return life.candidates(p,chase,rooms,site,crowd,aim).map(q=>{
+        const product=q.point?.product
+        if(product&&(q.point!.till!=='biryani'||q.label.startsWith('Order')))q.label+=' · $'+prices[product]
+        const o=choice(q,!!aim,h=>use(q,h),!!life.seat,life.gesture==='folding')
+        if(q.pet&&!['bag','check','call','report'].includes(q.pet)){
+          const dog=q.pet==='sight'||q.pet==='tag',at=pets.at(dog?pets.s.t:0)
+          const base={x:at.hx,y:phys.plan.floor(at.hx,at.hz),z:at.hz}
+          o.space=space(base,1.65,1,1.4,.484,dog?{x:at.x,y:phys.plan.floor(at.x,at.z)+.4,z:at.z}:undefined)
+        }
+        if(q.consume)o.context.target='gesture'
+        if(o.space&&q.point?.seat!==undefined)o.space.terminal=chairBack(phys,q.point)
+        if(a&&['folding','reading'].includes(a.subtype!)){
+          o.intent='cancel';o.context={owner:a.owner,token:a.token};o.continuation=true
+        }
+        return o
+      })
+    },
+    equipment:v=>{
+      if(!free()||repairs.inside&&repairs.closed||life.motion||life.reading||!p.grounded)return []
+      if(life.product&&v.item===life.product){
+        const label=['coffee','drink','tea'].includes(life.product)?'Take a sip':'Take a bite'
+        return [actionOffer(v.item,'eat',label,0,h=>use({consume:true,label},h),{slot:'primary',item:v.item,intent:'use',context:{owner:'life',target:'gesture'}})]
+      }
+      if(v.item!=='fists'||life.seat||p.elapsed-city.strike<.48)return []
+      return [actionOffer('fists','swing','Punch',0,h=>{
+        const before=city.strike
+        hud.recordInput?.('strike')
+        city.punch({...h.view.touch??{x:0,y:0},pad:0})
+        if(city.strike===before)return !!city.satchels.move
+        city.strikeReport=h
+        return 'pending'
+      },{slot:'primary',item:'fists',intent:'fight',context:{owner:'combat',target:'aim'}})]
     }
-    const question=!life.seat&&!life.reading&&!drive.car&&study.label()
-    if(question)return question
-    const event=picnic.prompt()
-    if(event)return event
-    if(city.bag())return 'Pick up satchel'
-    if(drive.car)return Math.abs(drive.speed)>.55?Math.round(Math.abs(drive.speed)*3.6)+' km/h · Brake':'Park and exit'
-    if(cabins.pulling)return cabins.prompt(p.elapsed)
-    if(stopped())return 'Open driver door'
-    if(canLift())return 'Elevator'
-    const q=offer()
-    if((!q||q.consume||q.person)&&carAtDoor())return 'Get in car'
-    if(q?.point?.product&&q.point.till==='biryani'&&!q.label.startsWith('Order'))return q.label
-    if(q?.point?.product)return q.label+' · $'+prices[q.point.product]
-    return q?.label
+  }
+  controls.afterAction=()=>{controls.reconcile?.();dirty=true}
+  controls.overridden=()=>!!lift.override?.()
+  controls.display=(w)=>{
+    if(test?.isolated()||lift.override?.())return
+    lift.prompt.classList.toggle('petAction',w?.kind==='pet')
+    const chair=life.seat?.point
+    const adjacent=chair&&life.reading?.opened===undefined?[chair.left?'A':'',chair.right?'D':''].filter(Boolean).join(' '):''
+    lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'))
   }
   let resolution=1
   function resize() {
@@ -407,59 +524,8 @@ async function start(){
   }
   function canLift(){return controls.activity?.can('openMenu',{owner:'lift'}).allowed&&life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
-    if(controls.arbitration?.enabled){
-      controls.arbitration.edge('interact',true,'action')
-      controls.arbitration.edge('interact',false,'action')
-      return
-    }
-    controls.reconcile?.()
-    if(!controls.permits('interact'))return
-    if(test?.isolated()){test.effect('interact');return}
-    try{dispatch()}finally{controls.reconcile?.()}
-  }
-  function dispatch(){
-    if(account.custody){
-      if(!paused&&!travelling&&!city.open)city.review()
-      return
-    }
-    if(fleet.moving||cabins.exiting)return
-    if(paused||travelling||lift.visible||city.open||city.out||city.satchels.move)return
-    if(cycles.mounted||cycles.takingKey||cycles.helmet&&cycles.near()>=0)return
-    if(dishDrop.playing){release();dirty=true;return}
-    if(rooms.active&&available()&&dishDrop.start(waterloo.value.day,waterloo.value.minute)){
-      const [a,b]=rooms.active.world(-18.05,13.43)
-      p.teleport(a,rooms.active.y,b,rooms.active.yaw-Math.PI/2)
-      controls.clear()
-      avatar.group.visible=false
-      dirty=true
-      return
-    }
-    if(repairs.act()){dirty=true;return}
-    if(stationOffer()){
-      const choice=response.act(p)
-      if(choice==='push'||choice==='repeat'){life.motion='push';life.started=p.elapsed}
-      dirty=true
-      return
-    }
-    if(!drive.car&&(homes.act()||homes.carrying)){dirty=true;return}
-    if(cabins.pulling){cabins.advance(p.elapsed);return}
-    if(!drive.car&&stopped()){cabins.start(traffic,p,phys);return}
-    if(!life.seat&&!life.reading&&!drive.car&&study.act()){dirty=true;return}
-    if(picnic.act()){dirty=true;return}
-    if(city.pickup())return
-    if(drive.car){
-      if(!controls.activity?.can('exit',{owner:'transport',speed:drive.speed}).allowed)drive.braking=true
-      else cabins.exit(city)
-      return
-    }
-    const q=offer(),car=(!q||q.consume||q.person)&&carAtDoor()
-    if(car){
-      if(!cabins.resume(car,city))city.vehicle(car)
-      return
-    }
-    if(canLift()){controls.clear();lift.open(rooms,p);return}
-    life.act(p,chase,rooms,site,crowd,sound)
-    dirty=true
+    controls.arbitration?.edge('interact',true,'action')
+    controls.arbitration?.edge('interact',false,'action')
   }
   const districts=new Districts(plan,places)
   function placeName(){
@@ -538,6 +604,7 @@ async function start(){
         chase.tick(dt,p,phys,false,false)
         life.pose(p,avatar,phys,chase)
         if(dt>0)host.update({dt,elapsed:p.elapsed,local:current})
+        controls.arbitration?.present(chase.yaw,host.ready)
         return
       }
       if(cabins.pulling&&(Math.abs(input.forward)>.2||Math.abs(input.right)>.2||input.jump))cabins.retreat(p.elapsed)
@@ -709,12 +776,8 @@ async function start(){
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
     controls.arbitration?.present(chase.yaw,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
-      lift.prompt.classList.toggle("petAction",!!pets.offer(p))
       hud.draw(p,chase.yaw,pets.status(p)||placeName(),rooms.active,!!phys.passage)
       document.body.classList.toggle('reading',life.reading?.opened!==undefined)
-      const chair=life.seat?.point
-      const adjacent=chair&&life.reading?.opened===undefined?[chair.left?'A':'',chair.right?'D':''].filter(Boolean).join(' '):''
-      if(!controls.arbitration?.enabled&&!lift.override?.())lift.sync(prompt(),adjacent,controls.activity?.read().revision)
       lastDraw=p.elapsed
     }
     dirty=false

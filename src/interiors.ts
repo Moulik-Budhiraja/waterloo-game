@@ -231,13 +231,14 @@ export class Interiors {
     if(last&&!last.ground&&this.live.get(last.l)===last)this.unload(last)
     this.nextScan=0
   }
-  liftAt(p:Walker){
+  liftAt(p:Walker,only?:NonNullable<Interiors["active"]>["lift"]){
     // The call position is already in the hallway. Don't take the
     // action key away from a reader in the next aisle or side room.
     const room=this.active
     if(!room)return
     let nearest:typeof room.lift,range=1.82
     for(const lift of room.elevators){
+      if(only&&only!==lift)continue
       const d=Math.hypot(p.x-lift.x,p.z-lift.z)
       if(d>=range||!this.liftPath(p.x,p.z,p.y,lift.x,lift.z))continue
       nearest=lift;range=d
@@ -251,9 +252,10 @@ export class Interiors {
     }
     return true
   }
+  selectedLift?:NonNullable<Interiors["active"]>["lift"]
   liftAvailable(p:Walker){return !!this.liftAt(p)}
   choose(level:number,p:Walker,chase:Chase,otherSide=false){
-    const from=this.liftAt(p)
+    const from=this.liftAt(p,this.selectedLift)
     if(!this.active||!from)return
     const side=otherSide?from.peer:from
     if(!side?.stops.includes(level))return

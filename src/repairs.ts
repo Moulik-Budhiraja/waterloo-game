@@ -124,6 +124,18 @@ export class Repairs {
     const table=at(.704,1.412),{p,life}=this.city
     return this.distance(table)<=1.82&&this.facing(table)&&life.visible(p,this.rooms.phys,table[0],p.y-.5,table[1])
   }
+  anchor(){
+    if(this.talk()){
+      const r=this.city.crowd.selected.find(n=>n.id===clerk)!
+      return {id:'clerk',x:r.x,y:r.y,z:r.z,height:1.34,reach:2.3}
+    }
+    if(this.inside){
+      if(this.job?.phase!=='helper'||!this.inReach())return
+      const [x,z]=at(.704,1.412)
+      return {id:'table',x,y:this.city.p.y,z,height:.92,reach:1.82}
+    }
+    return {id:'door',x:door[0],y:this.city.p.y,z:door[1],height:1.1,reach:2.4}
+  }
   prompt(){
     const j=this.job
     if(!j||!this.closed||this.city.drive.car||this.city.life.seat)return

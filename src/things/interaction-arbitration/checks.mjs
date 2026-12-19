@@ -120,3 +120,60 @@ test('an animated owner keeps its own reservation through contact and recovery',
   assert(handle.report('finish'))
   assert.deepEqual(events.map(e=>e.event),['selection','begin','contact','commit','finish'])
 })
+
+import {choices,pointKey,adapter} from './live.ts'
+test('every authored site placement has one durable key across grid cells',async()=>{
+  const {site}=await import('../../../tests/world.mjs')
+  const points=[...new Set([...site.points.cells.values()].flat())]
+  const keys=points.map(p=>pointKey(p))
+  assert.equal(new Set(keys).size,points.length)
+  assert(points.length>=3281)
+})
+test('desktop click at a projected lecture seat swings and E selects the published seat once',()=>{
+  const {s,edge}=setup(),seen=[]
+  const build=choices()
+  const seat=build({label:'Sit down',point:{x:0,y:-.616,z:0,seat:0,radius:1.77}},false,()=>seen.push('sit'))
+  s.register(adapter('life',()=>[seat],()=>{}))
+  s.register({id:'equipment',query:()=>[fist],begin(){seen.push('swing');return true}})
+  s.present(view);edge(true,'primary');edge(false,'primary')
+  assert.deepEqual(seen,['swing'])
+  s.present(view);edge();edge();edge(false)
+  assert.deepEqual(seen,['swing','sit'])
+})
+test('tap binds independently of centre and never falls through to fists on replacement',()=>{
+  const {s}=setup(),seen=[]
+  let valid=true
+  const b={...offer,id:'b',space:{...space,aim:{...zero,x:.2}}}
+  s.register({id:'seat',query:()=>valid?[offer,b]:[offer],begin:h=>!!seen.push(h.winner.key)})
+  s.register({id:'equipment',query:()=>[fist],begin:()=>!!seen.push('swing')})
+  s.present(view)
+  const up=s.tap(.2,0,'finger','7')
+  valid=false;up(.2,0)
+  assert.deepEqual(seen,[])
+  valid=true;s.tap(.2,0,'finger','8')(.2,0)
+  assert.deepEqual(seen,['seat/b/sit'])
+})
+import {chairBack,clear} from './geometry.ts'
+test('a lecture seat can be targeted through its own back, never through the next row',()=>{
+  const back={a:[-.207,-.199],b:[.207,-.199],base:.336,top:.988,r:.038}
+  const other={...back,a:[-.207,-.9],b:[.207,-.9]}
+  const walls=[other,back],grid={at:()=>walls,around:()=>walls}
+  const phys={walls:{grid},sight:{grid}}
+  const terminal=chairBack(phys,zero)
+  assert.equal(terminal,back)
+  assert.equal(chairBack(phys,{...zero,y:3}),undefined)
+  const aim={...zero,y:.616}
+  assert(clear(phys,{...aim,z:-.5},aim,terminal))
+  assert(!clear(phys,{...aim,z:-1},aim,terminal))
+})
+test('live adapters preserve one owner per input and cannot fall through on refusal',()=>{
+  const {s,edge}=setup(),seen=[]
+  const owners=['exchange','custody','repairs','station','neighbours','practice','picnic','satchel','vehicle','lift','life','equipment']
+  const cleanup=owners.map(id=>s.register(adapter(id,()=>[{...offer,run:()=>{seen.push(id);return false}}],()=>{})))
+  assert.equal(s.registered,owners.length)
+  assert.throws(()=>s.register(adapter('life',()=>[],()=>{})))
+  s.present(view);edge();edge();edge(false)
+  assert.deepEqual(seen,['custody'])
+  cleanup.reverse().forEach(dispose=>dispose())
+  assert.equal(s.registered,0)
+})

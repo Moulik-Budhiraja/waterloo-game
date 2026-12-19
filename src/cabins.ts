@@ -66,7 +66,7 @@ export class Cabins {
   constructor(street:Object3D[],student:Object3D){
     this.models=[...street,student]
   }
-  nearby(traffic:Traffic,p:Walker,phys:Physics){
+  *eligibleDoors(traffic:Traffic,p:Walker,phys:Physics){
     if(this.pulling||this.returning)return
     for(const d of traffic.visible){
       if(d===traffic.handoff||d.velocity>.85||Math.abs(p.y-d.y)>.63||Math.abs(d.x-p.x)>3||Math.abs(d.z-p.z)>3)continue
@@ -75,11 +75,12 @@ export class Cabins {
       const [x,z]=local(d.x,d.z,d.a,-1.87,v>.34?-.68:1.02)
       if(phys.blocked(x,d.y+.18,z,.32,1.52)||phys.wet(x,z)||Math.abs(phys.height(x,z)-d.y)>.42)continue
       if(!canOpen(d,p,phys))continue
-      return {driver:d,start:p.elapsed,x,z,y:phys.height(x,z)}
+      yield {driver:d,start:p.elapsed,x,z,y:phys.height(x,z)}
     }
   }
-  start(traffic:Traffic,p:Walker,phys:Physics){
-    const q=this.nearby(traffic,p,phys)
+  nearby(traffic:Traffic,p:Walker,phys:Physics){return this.eligibleDoors(traffic,p,phys).next().value||undefined}
+  start(traffic:Traffic,p:Walker,phys:Physics,driver?:NonNullable<ReturnType<Cabins["nearby"]>>["driver"]){
+    const q=driver?[...this.eligibleDoors(traffic,p,phys)].find(q=>q.driver===driver):this.nearby(traffic,p,phys)
     if(!q)return
     this.pulling={...q,phase:'open',origin:{x:p.x,z:p.z}}
     q.driver.velocity=0;q.driver.stunned=1.5
@@ -87,7 +88,7 @@ export class Cabins {
   }
   resume(car:Car,city:Connections){
     const driver=this.displaced.get(car),p=city.p
-    if(!driver||this.returning||this.pulling||city.drive.nearby(p)!==car)return false
+    if(!driver||this.returning||this.pulling||city.drive.nearby(p,car)!==car)return false
     // The same car may have been driven and parked elsewhere since removal.
     Object.assign(driver,car)
     this.pulling={driver,car,x:p.x,z:p.z,y:p.y,start:p.elapsed+.36,phase:'enter'}

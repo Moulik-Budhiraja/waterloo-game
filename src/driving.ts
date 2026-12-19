@@ -23,19 +23,20 @@ export class Driving {
   map:Grid<Car>
   phys:Physics
   constructor(map:Grid<Car>,phys:Physics){this.map=map;this.phys=phys}
-  nearby(p:Walker){
+  nearby(p:Walker,only?:Car,visit?:(c:Car,x:number,z:number)=>void){
     let best:Car|undefined,range=2.41
     for(const c of this.map.around(p.x,p.z,3)){
-      if(!c.parking||Math.abs(c.y-p.y)>.54)continue
+      if(only&&only!==c||!c.parking||Math.abs(c.y-p.y)>.54)continue
       const dx=p.x-c.x,dz=p.z-c.z,d=Math.hypot(dx,dz)
-      if(d>=range||Math.abs(Math.sin(c.a)*dx+Math.cos(c.a)*dz)>1.66)continue
+      if(d>=(visit?2.41:range)||Math.abs(Math.sin(c.a)*dx+Math.cos(c.a)*dz)>1.66)continue
       if(trafficKey(c.parking.key)){
         const [u,v]=local(0,0,-c.a,dx,dz)
         if(u>-.87||u< -2.12||Math.abs(v)>1.1)continue
       }
       const [x,z]=local(c.x,c.z,c.a,Math.sign(dx*Math.cos(c.a)-dz*Math.sin(c.a))*1.18,0)
       if(this.phys.blocked((p.x+x)/2,p.y+.35,(p.z+z)/2,.08,.86))continue
-      range=d;best=c
+      visit?.(c,x,z)
+      if(d<range){range=d;best=c}
     }
     return best
   }
@@ -54,7 +55,7 @@ export class Driving {
     return true
   }
   enter(c:Car,p:Walker,cam:Chase){
-    if(this.car||!c.parking||this.nearby(p)!==c)return false
+    if(this.car||!c.parking||this.nearby(p,c)!==c)return false
     if(!this.unstore(c))return false
     this.obstacles.add(c)
     this.profile=handling(c)

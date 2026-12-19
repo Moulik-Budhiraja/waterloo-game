@@ -57,8 +57,24 @@ export function clear(phys:Physics,p:Point,q:Point,terminal?:Barrier){
   for(const bounds of [phys.walls,phys.headers,phys.sight,phys.closure,phys.furniture,phys.coach,phys.outdoor,phys.vehicles,phys.parcels]){
     if(!bounds)continue
     for(const wall of bounds.grid.around(x,z,r)){
+      // Raked rooms use full-height movement rails along open aisles.
+      // Their optical surfaces live in sight and the room camera mesh.
+      if(bounds===phys.furniture&&!wall.camera&&phys.viewCast)continue
       if(wall!==terminal&&intersects(p,q,wall))return false
     }
   }
   return true
+}
+
+// Room.prop places a sight segment .199 scale units behind each chair.
+// Match only the back at the selected anchor, never a neighbouring row.
+export function chairBack(phys:Physics,p:Point){
+  for(const wall of phys.sight?.grid.at(p.x,p.z)??[]){
+    const {a,b,base,top,r}=wall
+    const scale=(top-base)/.652
+    if(r!==.038||Math.abs(base-p.y-.336*scale)>.001)continue
+    const dx=b[0]-a[0],dz=b[1]-a[1]
+    if(Math.abs(Math.hypot(dx,dz)-.414*scale)>.001)continue
+    if(Math.hypot((a[0]+b[0])/2-dz*.199/.414-p.x,(a[1]+b[1])/2+dx*.199/.414-p.z)<.001)return wall
+  }
 }

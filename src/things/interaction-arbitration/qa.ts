@@ -13,11 +13,12 @@ type Game={go:(x:number,z:number,yaw:number,pitch:number)=>Promise<boolean>,free
 const poses={a:[36.028670850537864,41.05640842965837,.8849697571206094],b:[37.108849663566104,40.50013625537235,.06615204509147331]}
 type Seat=keyof typeof poses
 type Probe={id:Seat,at?:Seat,priority?:number,hold?:boolean,reach?:number,allowance?:number}
-type Options={aim?:Seat,probes?:Probe[],primary?:boolean,broken?:boolean}
+type Options={live?:boolean,aim?:Seat,probes?:Probe[],primary?:boolean,broken?:boolean}
 export function fixture(ctx:Context,s:InteractionArbitration,read:(yaw:number)=>View){
   const {player:p,controls,people,camera,scene}=ctx
   const game=()=>(window as unknown as {walk:Game}).walk
   const events:unknown[]=[],effects:string[]=[],disposers:(()=>void)[]=[]
+  let live=false,occupied=false,changed=false
   let enabled=false,ms=0,item='fists',obstacle:Barrier|undefined,late:Handle|undefined,visits=0
   let floor:Point|undefined
   let unsubscribe:(()=>void)|undefined
@@ -70,9 +71,12 @@ export function fixture(ctx:Context,s:InteractionArbitration,read:(yaw:number)=>
     if(!await w.go(37.20973230972723,42.02292282666313,poses[options.aim??'a'][2],.78))throw Error('Pose unavailable')
     if(!p.grounded||p.speed||ctx.rooms.active||Math.abs(p.y-5.593823)>.01||people.selected.some(n=>Math.hypot(n.x-p.x,n.z-p.z)<4))throw Error('Invalid or occupied pose')
     for(const [x,z] of Object.values(poses))if(!w.site.points.at(x,z)?.some(o=>o.seat!==undefined&&Math.hypot(o.x-x,o.z-z)<.01))throw Error('Seat unavailable')
+    ctx.city.strike=-10;people.encounters.swing=undefined
     enabled=true;s.advance(0)
     unsubscribe=s.subscribe(e=>events.push(e))
-    providers(options);draw()
+    live=!!options.live;occupied=changed=false
+    if(!live)providers(options)
+    draw()
     return snapshot()
   }
   function obstacles(kind:string){
@@ -96,12 +100,20 @@ export function fixture(ctx:Context,s:InteractionArbitration,read:(yaw:number)=>
         let result
         for(let j=0;j<1000;j++)result=s.resolve(v)
         batches.push(performance.now()-start)
-        if(result?.interact?.key!=='a/seat/sit')throw Error('Wrong winner')
+        if(live?result?.interact?.point?.x!==poses.a[0]:result?.interact?.key!=='a/seat/sit')throw Error('Wrong winner')
       }
     }finally{remove()}
     return {batches,visits,p95:batches.slice(10).sort((a,b)=>a-b)[94]}
   }
   return {reset,aim,providers,obstacles,draw,snapshot,target,dispose,hide,show,measure,unload,
+    invalidate(change:boolean){changed=change;occupied=!change},
+    reject(o:Offer){
+      if(!enabled||!live)return false
+      if(o.space?.base.x!==poses.b[0])return false
+      if(changed)o.revision+='-changed'
+      return occupied
+    },
+    get isolated(){return enabled&&!live},
     get enabled(){return enabled},get item(){return item},get time(){return ms/1000},
     blocked(a:Point,b:Point){
       if(!floor)return !!obstacle&&intersects(a,b,obstacle)
@@ -119,7 +131,16 @@ export function fixture(ctx:Context,s:InteractionArbitration,read:(yaw:number)=>
     equipment:(value:string)=>{item=value},
     advanceTo(t:number){
       if(!Number.isInteger(t)||t<ms)throw Error('Invalid time')
-      while(ms<t){ms=Math.min(t,ms+10);s.advance(ms/1000)}
+      while(ms<t){
+        const dt=Math.min(t-ms,10)
+        ms+=dt
+        if(live){
+          ctx.city.life.step(dt/1000,p,controls.input,game().chase,ctx.physics)
+          ctx.city.resolveStrike(ctx.avatar,true)
+          controls.binding?.update()
+        }
+        s.advance(ms/1000)
+      }
     },
     edge:(down:boolean,repeat=false,primary=false)=>s.input({down,repeat,slot:primary?'primary':'interact',device:primary?'mouse':'keyboard',control:primary?'Mouse0':'KeyE'}),
     drawWide(){

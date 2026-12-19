@@ -22,14 +22,16 @@ export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
       return !r.barriers.blocked(x,r.y+.01,z,.29,1.74)
     })
   }
-  function contact(){
-    if(!permitted()||!room||!p.grounded||Math.abs(p.y-room.y)>.35||!clear(room))return -1
+  function contacts(){
+    const points:{i:number,x:number,y:number,z:number}[]=[]
+    if(!permitted()||!room||!p.grounded||Math.abs(p.y-room.y)>.35||!clear(room))return points
     for(const [i,s] of seats.entries()){
       const [x,z]=room.world(pod[0]+s.z,pod[1]-s.x)
-      if(Math.hypot(p.x-x,p.z-z)<1.24&&visible(x,room.y-.2,z))return i
+      if(Math.hypot(p.x-x,p.z-z)<1.24&&visible(x,room.y-.2,z))points.push({i,x,y:room.y,z})
     }
-    return -1
+    return points
   }
+  function contact(selected?:number){return contacts().find(q=>selected===undefined||selected===q.i)?.i??-1}
   function idle(){
     pair?.forEach((actor,i)=>posePartner(actor,seats[i],p.elapsed))
   }
@@ -84,14 +86,14 @@ export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
     if(dist>6)reply=''
     session?.tick(p.elapsed,table.visible)
   }
-  function label(){
-    const i=contact()
+  function label(selected?:number){
+    const i=contact(selected)
     if(i<0)return
     if(session)return i===0?'Ask about the slope':'Suggest office hours'
     return asked===i?'Offer a practice question':'Talk to student'
   }
-  function act(){
-    const i=contact()
+  function act(selected?:number){
+    const i=contact(selected)
     if(i<0||!room||!pair)return false
     if(session){
       if(i===1)session.flag()
@@ -123,5 +125,5 @@ export function practiceTable(models:Object3D[],p:Walker,minute:()=>number,
     }
     return true
   }
-  return {update,label,act}
+  return {update,label,act,contacts}
 }

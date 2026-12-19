@@ -4,12 +4,13 @@ import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {createResolver,type View,type Slot} from './index.ts'
 import {clear,type Point} from './geometry.ts'
+import {adapter} from './live.ts'
 import {fixture} from './qa.ts'
 
 export function bind(ctx:Context){
   const {controls,camera,player,physics,signal}=ctx
   const activity=ctx.get<PlayerActivity>('player-activity-state')
-  const item=():string=>qa?.enabled?qa.item:activity.read().hands?.id??'fists'
+  const item=():string=>qa?.isolated?qa.item:activity.read().hands?.id??'fists'
   const service:ReturnType<typeof createResolver>=createResolver(activity,v=>Object.freeze({...v,
     feet:point(player),item:item(),time:qa?.enabled?qa.time:elapsed,revision:activity.read().revision}))
   let serial=0,elapsed=0,suspended=false,focused=true
@@ -26,7 +27,13 @@ export function bind(ctx:Context){
       clear:(a:Point,b:Point,end?:Parameters<typeof clear>[3])=>clear(physics,a,b,end)&&!qa?.blocked(a,b)})
   }
   const qa:ReturnType<typeof fixture>|undefined=controls.capture?fixture(ctx,service,read):undefined
-  const cancel=(reason:string)=>{service.cancel(reason);qa?.hide()}
+  const primary=document.getElementById('primary')!
+  let readyNow=false
+  for(const [id,query] of Object.entries(controls.sources)){
+    const provider=adapter(id,v=>qa?.isolated?[]:query(v).filter(o=>!qa?.reject(o)),()=>controls.afterAction?.())
+    ctx.onCleanup(service.register(provider))
+  }
+  const cancel=(reason:string)=>{service.cancel(reason);qa?.hide();controls.display?.();primary.hidden=true}
   const blur=()=>{focused=false;cancel('blur')}
   const focus=()=>{focused=true;controls.reconcile?.()}
   window.addEventListener('blur',blur,{signal})
@@ -35,16 +42,27 @@ export function bind(ctx:Context){
   window.addEventListener('pageshow',()=>{focus();suspended=false},{signal})
   document.addEventListener('visibilitychange',()=>document.hidden?blur():focus(),{signal})
   function edge(slot:Slot,down:boolean,control:string,device='keyboard'){
-    if(!suspended&&focused&&!document.hidden&&qa?.enabled)service.input({slot,down,device,control})
+    if(!readyNow||suspended||!focused||document.hidden)return
+    if(down)controls.reconcile?.()
+    service.input({slot,down,device,control})
   }
-  const binding={service,qa,edge,cancel,get enabled(){return !!qa?.enabled},
+  const binding={service,qa,edge,cancel,get enabled(){return true},
     present(yaw:number,ready:boolean){
+      readyNow=ready
       if(!ready||suspended||!focused||document.hidden||!qa?.enabled&&!service.registered)return
       const w=service.present(read(yaw)).interact
-      if(qa?.enabled)qa.show(w)
+      if(qa?.isolated)qa.show(w)
+      else controls.display?.(w)
+      const label=service.current().primary?.label
+      const state=activity.read()
+      const recovering=state.action?.kind==='fighting'||state.action?.subtype==='eat'
+      primary.hidden=!label&&(!recovering||!!state.focus||!!state.status.down)
+      primary.setAttribute('aria-disabled',String(!label))
+      if(label&&primary.textContent!==label){primary.textContent=label;primary.setAttribute('aria-label','Primary '+label)}
     },
     teardown(){
       if(controls.arbitration!==binding)return
+      cancel("unload")
       controls.arbitration=undefined
       qa?.dispose()
       service.dispose()

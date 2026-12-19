@@ -21,7 +21,7 @@ type Outcome='contact'|'commit'|'miss'|'finish'|'cancel'|'refusal'
 export type Handle=Readonly<{serial:number,view:View,winner:Winner,signal:AbortSignal,previous?:number,device:string,control:string,metadata?:Offer['metadata'],
   report:(event:Outcome,reason?:string)=>boolean}>
 export type Provider={
-  id:string,query:(view:View)=>Iterable<Offer>,begin:(handle:Handle)=>boolean|'pending',
+  id:string,query:(view:View)=>Iterable<Offer>,begin:(handle:Handle,offer:Offer)=>boolean|'pending',
   hold?:(handle:Handle,elapsed:number,crossed:boolean)=>void,
   release?:(handle:Handle,elapsed:number,tap:boolean)=>void,
   cancel?:(handle:Handle,reason:string)=>void,dispose?:()=>void
@@ -45,14 +45,15 @@ function same(a?:Winner,b?:Winner,revision=true):boolean{
   return !!a&&!!b&&a.key===b.key&&a.owner===b.owner&&a.generation===b.generation&&a.revision===b.revision&&
     (!revision||a.activity===b.activity)&&(!a.target&&!b.target||same(a.target,b.target,revision))
 }
-function better(a:Winner,b:Winner){
+type Score=Pick<Winner,"rank"|"error"|"distance"|"priority"|"key">
+export function better(a:Score,b:Score){
   return a.rank!==b.rank?a.rank>b.rank:a.priority!==b.priority?a.priority>b.priority:
     a.error!==b.error?a.error<b.error:a.distance!==b.distance?a.distance<b.distance:a.key<b.key
 }
 function valid(p:Point){return p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&Number.isFinite(p.z)}
-function project(v:View,o:Offer){
+export function project(v:View,o:Offer){
   const s=o.space
-  if(!s)return o.self&&!v.touch?{rank:0,error:0,distance:0}:undefined
+  if(!s)return o.self&&(!v.touch||o.slot==='primary')?{rank:0,error:0,distance:0}:undefined
   const {aim,base,reach,allowance,radius,contact=aim}=s
   if(!valid(aim)||!valid(base)||!valid(contact)||![reach,allowance,radius].every(n=>Number.isFinite(n)&&n>=0))return
   const dx=base.x-v.feet.x,dz=base.z-v.feet.z,distance=Math.hypot(dx,dz)
@@ -102,7 +103,7 @@ export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=
     const p=active.get(id)
     if(!p)return false
     const {winner}=p.pick
-    if((event==='contact'||event==='commit')&&!permission(p.pick.offer,winner.key).allowed){
+    if((event==='contact'||event==='commit'&&!busy)&&!permission(p.pick.offer,winner.key).allowed){
       report(id,'cancel','permission')
       return false
     }
@@ -213,7 +214,7 @@ export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=
       else if(p.committed||p.missed)report(handle.serial,'finish')
     }
   }
-  function input(e:Edge){
+  function input(e:Edge,at?:View,expected?:Pair){
     if(busy||!view||disposed||e.repeat)return
     busy=true
     try{
@@ -226,8 +227,8 @@ export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=
       }
       if(pressed.has(slot))return
       pressed.set(slot,control)
-      const live=refresh(view)
-      const id=++serial,pick=sample(live)[slot],shown=current[slot]
+      const live=refresh(at??view)
+      const id=++serial,pick=sample(live)[slot],shown=(expected??current)[slot]
       const matches=slot==='primary'?view.item===live.item&&same(shown&&{...shown,target:undefined},pick&&{...pick.winner,target:undefined}):same(shown,pick?.winner)
       if(!pick||!matches||[...active.values()].some(p=>p.pick.offer.slot===slot&&!p.committed&&!p.missed)){
         emit('refusal',shown,id,'stale or unavailable');return
@@ -242,7 +243,7 @@ export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=
       active.set(id,p)
       const pos=queue.length
       invoke(p,()=>{
-        const result=pick.entry.provider.begin(handle)
+        const result=pick.entry.provider.begin(handle,pick.offer)
         if(!result){report(id,'refusal');return}
         if(listeners.size)queue.splice(pos,0,freeze({event:'begin',key:pick.winner.key,time,serial:id}))
         if(result===true&&!pick.offer.policy){report(id,'commit');report(id,'finish')}
@@ -260,9 +261,27 @@ export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=
       if(!p.token&&s.action.owner===c.owner&&s.action.target===(c.target??''))p.token=s.action.token
     }
     if(s.focus||s.status.down||s.restraint!=='free'||s.action?.kind==='travel')cancel('activity')
-    else for(const p of active.values())if(!p.committed&&!permission(p.pick.offer,p.pick.winner.key).allowed)report(p.handle.serial,'cancel','permission')
+    else if(!busy)for(const p of active.values())if(!p.committed&&(p.token&&s.action?.token!==p.token||!permission(p.pick.offer,p.pick.winner.key).allowed))report(p.handle.serial,'cancel','permission')
   })
-  return {register,resolve,get registered(){return providers.size},current:()=>current,input,cancel,present,
+  function tap(x:number,y:number,device:string,control:string){
+    if(!view||busy||disposed)return
+    const point=()=>freeze({...refresh(view!),touch:freeze({x,y}),device})
+    const initial=resolve(point()),item=view.item
+    return (u:number,t:number)=>{
+      if(!view||busy||disposed)return
+      x=u;y=t
+      const at=point(),now=resolve(at)
+      if(initial.interact||now.interact){
+        if(!same(initial.interact,now.interact))return
+        input({slot:'interact',device,control,down:true},at,initial)
+        input({slot:'interact',device,control,down:false})
+      }else if(item===at.item){
+        input({slot:'primary',device,control,down:true},at)
+        input({slot:'primary',device,control,down:false})
+      }
+    }
+  }
+  return {tap,register,resolve,get registered(){return providers.size},current:()=>current,input,cancel,present,
     advance(now:number){
       time=now
       if(busy)return

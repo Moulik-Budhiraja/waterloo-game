@@ -14,15 +14,16 @@ process.env.TMPDIR=out
 const stage=process.argv[2]
 assert(process.argv[3]===out)
 const root=process.cwd()
-assert.equal(stage,'1')
-pack(out)
+assert(['1','2'].includes(stage))
+if(!process.env.REUSE_WALK_PACK)pack(out)
 const browser=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
 try{
   const files=await bundle(root)
-  await visit(files)
+  await visit(files,false)
+  if(stage==="2")await visit(files,true)
 }finally{await browser.close()}
-async function visit(files){
-  const context=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1})
+async function visit(files,hasTouch){
+  const context=await browser.newContext({hasTouch,viewport:{width:960,height:540},deviceScaleFactor:1})
   try{
     const page=await context.newPage(),errors=[]
     page.setDefaultTimeout(30000)
@@ -57,7 +58,7 @@ async function visit(files){
     })
     await page.goto('http://127.0.0.1/?qa')
     await page.waitForFunction(()=>window.walk?.things.ready&&document.body.matches('.ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
-    await exercise(page)
+    await exercise(page,hasTouch)
     assert.deepEqual(errors,[])
   }finally{await context.close()}
 }
@@ -76,25 +77,25 @@ async function bundle(root){
   return Object.fromEntries(result.outputFiles.map(f=>[basename(f.path),f.text]))
 }
 
-async function exercise(page){
+async function exercise(page,touch){
   const records=[],id='interaction-arbitration'
   let sequence=0
   const call=(name,...args)=>page.evaluate(([name,args])=>walk.arbitrationQA[name](...args),[name,args])
   async function record(label){
     const state=await call('snapshot')
-    const prefix=String(++sequence).padStart(3,'0')+'-'+label
-    assert(Math.abs(state.position[0]-37.20973230972723)<.01&&Math.abs(state.position[2]-42.02292282666313)<.01)
+    const prefix=(touch?'touch-':'')+String(++sequence).padStart(3,'0')+'-'+label
+    if(stage==="1")assert(Math.abs(state.position[0]-37.20973230972723)<.01&&Math.abs(state.position[2]-42.02292282666313)<.01)
     assert.equal(state.hidden,!state.selected.interact)
-    if(!state.hidden)assert.equal(state.prompt,'E Sit down')
+    if(stage==="1"&&!state.hidden)assert.equal(state.prompt,'E Sit down')
     for(const view of ['close','wide']){
       if(view==='wide')await call('drawWide')
       const file=join(out,prefix+'-'+view+'.jpg')
       const image=await page.screenshot({path:file,quality:92})
       assert(image.length>10000)
-      if(sequence===1)fs.copyFileSync(file,join(out,view+'.jpg'))
+      if(sequence===1&&!touch)fs.copyFileSync(file,join(out,view+'.jpg'))
     }
     records.push({prefix,state})
-    fs.writeFileSync(join(out,'results.json'),JSON.stringify(records))
+    fs.writeFileSync(join(out,touch?'touch.json':'results.json'),JSON.stringify(records))
     console.log(prefix,state.selected.interact?.key,state.effects)
     return state
   }
@@ -116,6 +117,147 @@ async function exercise(page){
     await call('draw')
   }
   const key=(t,down)=>at(t,'key',down)
+  if(stage==='2'){
+    const start=async(aim='a')=>{
+      const state=await reset({live:true,aim})
+      const owners=await page.evaluate(()=>({names:Object.keys(walk.controls.sources),count:walk.controls.arbitration.service.registered,
+        buttons:document.querySelectorAll('#primary').length}))
+      assert.deepEqual(owners.names.sort(),['custody','equipment','exchange','life','lift','neighbours','picnic','practice','repairs','satchel','station','vehicle'])
+      assert.equal(owners.count,owners.names.length)
+      assert.equal(owners.buttons,1)
+
+      assert.equal(state.selected.interact?.point?.x,aim==='a'?36.028670850537864:37.108849663566104)
+      assert.equal(state.prompt,'E Sit down')
+    }
+    for(const turn of [true,false]){
+      await start()
+      if(turn)await at(100,'aim','b')
+      const selected=await record('aim')
+      assert.equal(selected.prompt,'E Sit down')
+      const x=turn?37.108849663566104:36.028670850537864
+      assert.equal(selected.selected.interact.point.x,x)
+      if(touch){await at(150);await page.tap('#act');await at(350)}
+      else {await key(150,true);await key(250,true);await key(350,false)}
+      const sat=await record('sat')
+      console.log(sat.position,sat.prompt)
+      assert(Math.abs(sat.position[0]-x)<.01)
+      assert(sat.prompt.startsWith('E Stand up'))
+      if(touch){await at(600);await page.tap('#act');await at(650)}
+      else {await key(600,true);await key(650,false)}
+      assert(Math.abs((await record('stood')).position[0]-37.20973230972723)<.01)
+    }
+    const count=(r,event)=>r.events.filter(e=>e.event===event).length
+    const c=touch?await page.context().newCDPSession(page):null
+    const mouse=async(t,down)=>{
+      await call('advanceTo',t)
+      if(touch){
+        if(down){
+          const b=await page.locator('#primary').boundingBox()
+          assert(b&&b.width>=44&&b.height>=44)
+          await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:b.x+b.width/2,y:b.y+b.height/2}]})
+        }else{
+          await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+          await page.evaluate(()=>document.getElementById('primary').dispatchEvent(new MouseEvent('click',{detail:1,bubbles:true})))
+        }
+
+      }else await page.mouse[down?'down':'up']()
+      await call('draw')
+    }
+    for(const variant of touch?['fists']:['fists','coffee','free']){
+      await start()
+      await page.mouse.move(480,270)
+      if(variant==='coffee')await page.evaluate(()=>{
+        walk.life.product='coffee';walk.life.portions=3;walk.arbitrationQA.draw()
+      })
+      if(variant==='free')await page.evaluate(()=>{
+        if(document.pointerLockElement)document.exitPointerLock()
+        else document.dispatchEvent(new Event('pointerlockchange'))
+      })
+      if(variant==='free')await page.waitForSelector('body.free-cursor')
+      await mouse(100,true);await mouse(110,false)
+      assert.equal(count(await call('snapshot'),'begin'),variant==='free'?0:1)
+      await mouse(300,true);await mouse(310,false)
+      await at(variant==='coffee'?1700:variant==='free'?800:600)
+      const r=await record(variant)
+      console.log(variant,r.events.filter(e=>e.serial).map(e=>e.event))
+      assert.equal(count(r,'begin'),1)
+      assert.equal(count(r,'contact'),0)
+      assert.equal(count(r,'miss'),variant==='coffee'?0:1)
+      assert.equal(count(r,'finish'),1)
+      assert.equal(await page.evaluate(()=>!!walk.life.seat),false)
+      if(variant==='coffee')assert.equal(await page.evaluate(()=>walk.life.portions),2)
+    }
+    if(touch){
+      for(const [name,end,travel,x,y] of [['tap',514,0,480,270],['long',515,0,480,270],['drag',200,12,480,270],['cancel',150,0,480,270],['offset',200,0,575.14,295.5]]){
+        await start()
+        await page.evaluate(async({name,end,travel,x,y})=>{
+          const qa=walk.arbitrationQA,stick=document.querySelector('#stick'),scene=document.querySelector('#scene')
+          const b=stick.getBoundingClientRect(),active=new Set()
+          for(const el of [stick,scene]){
+            el.setPointerCapture=id=>active.add(id)
+            el.hasPointerCapture=id=>active.has(id)
+            el.releasePointerCapture=id=>active.delete(id)
+          }
+          const send=(el,id,type,t,x,y)=>{
+            qa.advanceTo(t)
+            const e=new PointerEvent('pointer'+type,{pointerId:id,clientX:x,clientY:y,bubbles:true,pointerType:'touch',button:0})
+            Object.defineProperty(e,'timeStamp',{value:t})
+            el.dispatchEvent(e)
+            if(type==='up'||type==='cancel')active.delete(id)
+            qa.draw()
+          }
+          send(stick,7,'down',0,b.x+b.width/2,b.y+b.height/2)
+          send(scene,8,'down',100,x,y)
+          if(travel)send(scene,8,'move',150,x+travel,y)
+          send(scene,8,name==='cancel'?'cancel':'up',end,x+travel,y)
+          send(stick,7,'up',600,b.x,b.y)
+          if(active.size||walk.controls.stickX||walk.controls.stickY)throw Error('Held pointer')
+          for(const el of [stick,scene])for(const k of ['setPointerCapture','hasPointerCapture','releasePointerCapture'])delete el[k]
+        },{name,end,travel,x,y})
+        const r=await record(name)
+        const seat=name==='offset'?37.108849663566104:name==='tap'?36.028670850537864:37.20973230972723
+        assert(Math.abs(r.position[0]-seat)<.01)
+        assert.equal(count(r,'begin'),Number(seat!==37.20973230972723))
+      }
+      return
+    }
+    for(const variant of ['occupied','revision','phone','reload']){
+      await start('b')
+      if(variant==='phone'||variant==='reload'){
+        await at(50);await page.keyboard.down('p');await at(60);await page.keyboard.up('p')
+        assert(await page.evaluate(()=>walk.city.open))
+      }
+      await at(100)
+      if(variant==='occupied'||variant==='revision')await call('invalidate',variant==='revision')
+      await key(100,true)
+      if(variant!=='reload')await key(150,false)
+      if(variant==='phone'||variant==='reload'){
+        await at(175);await page.keyboard.down('p');await at(185);await page.keyboard.up('p')
+        await call('draw')
+      }
+      if(variant==='reload'){
+        await page.evaluate(async()=>{
+          const old=walk.controls.activity
+          walk.things.stop();walk.things.stop()
+          if(old.subscriptions()||walk.controls.arbitration)throw Error('stale bindings')
+          await walk.things.restart()
+        })
+        await start('b')
+        await key(190,false)
+      }
+      const before=await record(variant)
+      assert.equal(count(before,'begin'),0)
+      const x=variant==='occupied'?36.028670850537864:37.108849663566104
+      assert.equal(before.selected.interact.point.x,x)
+      await key(200,true);await key(250,false)
+      const r=await record('fresh')
+      assert.equal(count(r,'begin'),1)
+      assert(Math.abs(r.position[0]-x)<.01)
+    }
+    await collisions()
+    await cost()
+    return
+  }
   for(const reverse of [false,true]){
     const probes=[{id:'a'},{id:'b',priority:255}]
     const a=await reset({probes:reverse?probes.reverse():probes})
@@ -182,9 +324,12 @@ async function exercise(page){
     if(activity.subscriptions()!==0||walk.controls.arbitration)throw Error('Leaked listener')
     await walk.things.restart()
   })
+  await cost()
+  assert.equal(sequence,42)
+  async function cost(){
   for(const distant of [false,true]){
-    const setup=await reset()
-    assert.equal(setup.listeners,broken.listeners)
+    const setup=await reset({live:stage==='2'})
+    if(stage==='1')assert.equal(setup.listeners,broken.listeners)
     const result=await call('measure',distant)
     console.log({distant,p95:result.p95,visits:result.visits})
     fs.writeFileSync(join(out,'cost-'+distant+'.json'),JSON.stringify(result))
@@ -201,10 +346,76 @@ async function exercise(page){
       }
       const before=[draw(false),draw(true)]
       q.dispose()
+      w.controls.arbitration.cancel('compare')
       return [draw(false),draw(true)].map(({image,...cost},i)=>({cost,equal:image===before[i].image&&Object.keys(cost).every(k=>cost[k]===before[i][k])}))
     })
     console.log(compare)
     assert(compare.every(x=>x.equal))
   }
-  assert.equal(sequence,42)
+  }
+  async function collisions(){
+    const folder=join(out,'temporary-owner')
+    fs.mkdirSync(folder,{recursive:true})
+    const file=join(folder,'thing.mjs')
+    fs.writeFileSync(file,`export default {id:'temporary-owner',requires:['interaction-arbitration'],setup(ctx){
+      const s=ctx.get('interaction-arbitration')
+      ctx.onCleanup(s.register({id:'temporary-owner',query:()=>[ctx.offer],begin(){ctx.effect();return true}}))
+    }}`)
+    const code=fs.readFileSync(file,'utf8')
+    const files=['src/main.ts','src/things/interaction-arbitration/index.ts']
+    const before=files.map(f=>fs.readFileSync(f,'utf8'))
+    for(const pair of [
+      ['lift/call/use',180,'vehicle/door/enter',180],
+      ['station/case/ask',210,'talk/person/talk',100],
+      ['satchel/bag/pickup',190,'seat/a/sit',120],
+      ['till/order/buy',150,'book/a/read',130],
+      ['pet/dog/lead',210,'study/table/talk',200],
+      ['repair/table/fit',220,'picnic/bag/use',200]
+    ])for(const mode of ['accept','refuse','deny','extend']){
+      await reset({probes:[]})
+      await page.evaluate(async({pair,mode,code})=>{
+        const service=walk.controls.arbitration.service,qa=walk.arbitrationQA
+        const [x,y,z]=qa.target('a'),cleanup=[],effects=[],begins=[]
+        const offer={id:'extra',verb:'use',intent:'interact',context:{owner:'walker'},slot:'interact',generation:1,
+          kind:'fixture',label:'Use',revision:1,priority:255,space:{base:{x,y:5.664,z},aim:{x,y,z},radius:.317,reach:1.77,allowance:.79}}
+        for(const i of [2,0]){
+          const key=pair[i],[owner,id,verb]=key.split('/')
+          cleanup.push(service.register({id:'fixture-'+owner,query:()=>[{...offer,id,verb,priority:pair[i+1]}],
+            begin(){begins.push(key);if(mode==='refuse')return false;effects.push(key);return true}}))
+        }
+        qa.draw()
+        if(service.current().interact?.key!=='fixture-'+pair[0])throw Error('Unexpected original owner')
+        if(mode==='deny')qa.activity(true)
+        if(mode==='extend'){
+          const url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}))
+          const mod=(await import(url)).default
+          URL.revokeObjectURL(url)
+          mod.setup({get:()=>service,onCleanup:fn=>cleanup.push(fn),offer,effect:()=>{begins.push('extra');effects.push('extra')}})
+        }
+        window.trial={cleanup,effects,begins}
+        qa.draw()
+      },{pair,mode,code})
+      const expected=mode==='extend'?'temporary-owner/extra/use':mode==='deny'?undefined:'fixture-'+pair[0]
+      assert.equal((await call('snapshot')).selected.interact?.key,expected)
+      await key(100,true);await key(150,false)
+      const result=await record(pair[0].split('/')[0]+'-'+mode)
+      const actual=await page.evaluate(mode=>{
+        const {cleanup,effects,begins}=trial
+        if(mode==='deny')walk.arbitrationQA.activity(false)
+        if(mode==='extend')cleanup.pop()()
+        walk.arbitrationQA.draw()
+        const restored=walk.controls.arbitration.service.current().interact?.key
+        while(cleanup.length)cleanup.pop()()
+        delete window.trial
+        return {begins,effects,restored}
+      },mode)
+      const begins=mode==='deny'?[]:[mode==='extend'?'extra':pair[0]]
+      assert.deepEqual(actual.begins,begins)
+      assert.deepEqual(actual.effects,mode==='refuse'?[]:begins)
+      assert.equal(actual.restored,'fixture-'+pair[0])
+      assert.equal(result.events.filter(e=>e.event==='commit').length,actual.effects.length)
+    }
+    assert.deepEqual(files.map(f=>fs.readFileSync(f,'utf8')),before)
+  }
+
 }

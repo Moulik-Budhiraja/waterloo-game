@@ -45,6 +45,7 @@ export class Connections {
   until=0
   exchange?:{id:number,kind:'message'|'lunch'|'gift',job:CityState['data']['work'],start:number,item:CityState['data']['item'],unpack:boolean}
   strike=-10
+  strikeReport?:import("./things/interaction-arbitration/index.ts").Handle
   strikeToken?:string
   combination=0
   meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
@@ -575,14 +576,15 @@ export class Connections {
     this.strike=p.elapsed;p.heading=yaw
     e.swing={start:p.elapsed,yaw,connected:false,style:this.combination}
   }
-  bag(){
+  bag(){return this.bags()[0]}
+  bags(){
     const e=this.crowd.encounters
-    if(!this.allows('pickup','bag',1)||e.carrying!==undefined)return
+    if(!this.allows('pickup','bag',1)||e.carrying!==undefined)return []
     return [...e.bags.values()].filter(b=>!this.satchels.air.has(b.id)&&!this.satchels.move&&gap(this.p,b)<=1.6&&Math.abs(this.p.y-b.y)<.65&&
-      this.life.visible(this.p,this.crowd.phys,b.x,b.y,b.z)).sort((a,b)=>gap(this.p,a)-gap(this.p,b))[0]
+      this.life.visible(this.p,this.crowd.phys,b.x,b.y,b.z)).sort((a,b)=>gap(this.p,a)-gap(this.p,b))
   }
-  pickup(){
-    const b=this.bag()
+  pickup(id?:number){
+    const b=id===undefined?this.bag():this.bags().find(b=>b.id===id)
     if(!b)return false
     if(gap(this.p,b)>.94)this.notify('Move closer to the satchel')
     else this.satchels.begin(this.p,b.id,false)
@@ -628,12 +630,12 @@ export class Connections {
       if(!isolated&&t-s.start<.32&&!this.out&&!this.drive.car){
         const target=crowd.selected.filter(r=>!r.seat&&r.actor?.person.group.visible&&e.active.get(r.id)?.mode!=='down'&&
           inReach(p,s.yaw,r)&&visible(r)&&touches(avatar,r.actor.person,!((s.style??0)%2))).sort((a,b)=>gap(p,a)-gap(p,b))[0]
-        if(target&&(!a||a.commit(token!,{effect:()=>{this.hit(target);return true}})))s.connected=true
+        if(target&&(!a||a.commit(token!,{effect:()=>{this.hit(target);return true}}))){s.connected=true;this.strikeReport?.report("contact");this.strikeReport?.report("commit")}
       }
     }
     if(a&&token&&s){
-      if(t-s.start>=.32&&!s.connected&&a.read().action?.phase==='preparing')a.commit(token,{success:false})
-      if(t-s.start>=.48)a.finish(token)
+      if(t-s.start>=.32&&!s.connected&&a.read().action?.phase==='preparing'){a.commit(token,{success:false});this.strikeReport?.report('miss')}
+      if(t-s.start>=.48){this.strikeReport?.report('finish');this.strikeReport=undefined;a.finish(token)}
     }
   }
   fight(dt:number,avatar:Person){

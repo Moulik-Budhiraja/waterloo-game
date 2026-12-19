@@ -299,7 +299,14 @@ body.ui-ready {
 .ui-value progress {display:block;width:100%;accent-color:var(--gold)}
 .ui-ready #stops button:not(.current):hover {background:#ffffff30;color:white}
 
-.ui-ready.ui-modal :is(.actions,#help,#act,#jump,#stick,#crosshair,#routeHint),
+#primary{display:none}
+@media(pointer:coarse){
+  #primary:not([hidden]){display:block;position:absolute;bottom:calc(max(62px,env(safe-area-inset-bottom)) + 76px);right:calc(12px + var(--right));min-width:44px;min-height:44px;padding:10px 14px;border-radius:8px;background:#172421ee;font-size:14px;touch-action:none}
+}
+@media(pointer:coarse) and (max-height:520px) and (orientation:landscape){
+  #primary:not([hidden]){bottom:max(106px,env(safe-area-inset-bottom))}
+}
+.ui-ready.ui-modal :is(.actions,#help,#act,#primary,#jump,#stick,#crosshair,#routeHint),
 .ui-ready:is(.ui-modal,.lifting,.paused,.flying) [data-ui-body]{visibility:hidden}
 .ui-ready [data-ui-body]{max-height:calc(100dvh - var(--top) - var(--bottom));overflow:auto;touch-action:pan-y}
 .ui-ready :is(button[data-ui-body],[data-ui-body] button,#phonePanel div button){min-height:var(--ui-target)}
