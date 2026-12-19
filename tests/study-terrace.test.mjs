@@ -20,7 +20,7 @@ test('seeded terrace study, lunch breaks and evening departures',()=>{
 })
 
 // Bound the exported page ink, keys and tilted display with planes in prop
-// space. Testing the skinned palms catches intersections a fingertip misses.
+// space. Include sleeves and cuffs, which can clip even with clear palms.
 function clearance(actor,typing){
   const prop=actor.desk,points=prop.geometry.attributes.position
   const slope=typing?0:Math.tan(.09),tilt=Math.tan(.22)
@@ -30,15 +30,20 @@ function clearance(actor,typing){
     if(typing&&y>.02)screen=Math.max(screen,z+y*tilt)
     else top=Math.max(top,y-slope*Math.abs(points.getX(i)))
   }
-  const hands=[]
+  const hands=[],arms=[]
   actor.model.traverse(mesh=>{
     if(!mesh.isSkinnedMesh)return
     const index=mesh.geometry.attributes.skinIndex
     for(let i=0;i<index.count;i++){
-      if(/^Hand[LR]$/.test(mesh.skeleton.bones[index.getX(i)].name))hands.push([mesh,i])
+      const bone=mesh.skeleton.bones[index.getX(i)].name
+      if(/^Fore[LR]$/.test(bone))arms.push([mesh,i])
+      if(/^Hand[LR]$/.test(bone))hands.push([mesh,i])
     }
   })
-  assert.ok(hands.length)
+  assert.ok(hands.length&&arms.length)
+  // Nearest slat edge in prop coordinates. Bound the gaps as solid too.
+  const edge=-prop.position.z*actor.group.scale.z-(.686-.429)
+  const bounds=new Box3().setFromBufferAttribute(points)
   const v=new Vector3(),inverse=prop.matrixWorld.clone()
   return ()=>{
     actor.group.updateMatrixWorld(true)
@@ -48,7 +53,15 @@ function clearance(actor,typing){
       mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse)
       gap=Math.min(gap,v.y-top-slope*Math.abs(v.x),v.z+v.y*tilt-screen)
     }
-    return gap
+    let table=Infinity,cuff=Infinity
+    for(const [mesh,i] of arms){
+      mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).applyMatrix4(inverse)
+      table=Math.min(table,Math.max(v.y,v.z-edge))
+      // Either outside the prop footprint or above the page / keyboard.
+      cuff=Math.min(cuff,Math.max(bounds.min.x-v.x,v.x-bounds.max.x,
+        bounds.min.z-v.z,v.z-bounds.max.z,v.y-top-slope*Math.abs(v.x)),v.z+v.y*tilt-screen)
+    }
+    return {gap,table,cuff}
   }
 }
 
@@ -74,8 +87,10 @@ test('real seated rigs reach both props and release them when pooled',async t=>{
           const prop=actor.desk
           assert.ok(prop.visible&&prop.isMesh&&prop.geometry.attributes.color)
           gap??=clearance(actor,action==='typing')
-          const distance=gap()
-          assert.ok(distance>=0&&distance<.04,JSON.stringify({role,scale,width,action,i,distance}))
+          const {gap:distance,table,cuff}=gap()
+          assert.ok(distance>=0&&distance<.04&&table>0&&cuff>0,
+            JSON.stringify({role,scale,width,action,i,distance,table,cuff}))
+          assert.ok(Math.abs(prop.material.roughness-(action==='reading'?.92:.58))<1e-6)
           assert.equal(prop.material.metalness,0)
           const bounds=new Box3().setFromObject(prop)
           assert.ok(Math.abs(bounds.min.y-tabletop)<.002)

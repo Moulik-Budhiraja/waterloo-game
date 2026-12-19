@@ -33,8 +33,10 @@ def finish(name):
     for face,col in zip(mesh.polygons,colors):
         for i in face.loop_indices: attr.data[i].color=col
     material=bpy.data.materials.new('Paper' if name=='Reading' else 'Laptop')
-    material.metallic=0
-    material.roughness=.92 if name=='Reading' else .58
+    material.use_nodes=True
+    shader=material.node_tree.nodes['Principled BSDF']
+    shader.inputs['Metallic'].default_value=0
+    shader.inputs['Roughness'].default_value=.92 if name=='Reading' else .58
     mesh.materials.append(material)
     bpy.context.collection.objects.link(bpy.data.objects.new(name,mesh))
     verts.clear(); faces.clear(); colors.clear()
