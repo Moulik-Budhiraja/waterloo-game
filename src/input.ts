@@ -11,6 +11,7 @@ export class Controls {
     this.filter=filter
     return ()=>{if(this.filter===filter)this.filter=undefined}
   }
+  arbitration?:import('./things/interaction-arbitration/thing.ts').Binding
   activity?:import('./things/player-activity-state/index.ts').PlayerActivity
   binding?:{signal:AbortSignal,service:NonNullable<Controls['activity']>,sample:()=>void,update:()=>void,teardown:()=>void}
   reconcile?:()=>void
@@ -53,8 +54,13 @@ export class Controls {
       if(paused()||e.button!==0||(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
       const reacquire=free
       lock()
+      if(this.arbitration?.enabled){
+        if(!reacquire&&!e.altKey&&!e.ctrlKey&&!e.metaKey)this.arbitration.edge('primary',true,'Mouse0','mouse')
+        return
+      }
       if(!reacquire)select({x:0,y:0,pad:6/a.clientHeight})
     })
+    window.addEventListener('mouseup',e=>{if(e.button===0)this.arbitration?.edge('primary',false,'Mouse0','mouse')})
     this.release=()=>{
       entered=false;cursor(false)
       if(document.pointerLockElement===a){releasing=true;document.exitPointerLock()}
@@ -84,11 +90,16 @@ export class Controls {
         if(!this.permits('jump'))return
         this.input.jump=true
       }
+      if(e.code==='KeyE'&&this.arbitration?.enabled){
+        if(!e.isComposing&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]')))
+          this.arbitration.edge('interact',true,'KeyE')
+        return
+      }
       if(e.code==='KeyE'){if(this.permits('interact'))action();return}
       this.keys.add(e.code)
       this.lastInput=performance.now()
     })
-    window.addEventListener('keyup',e=>this.keys.delete(e.code))
+    window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')})
     window.addEventListener('blur',()=>this.clear())
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
     a.onpointerdown=e=>{if(pointer!==-1||paused())return
@@ -110,6 +121,7 @@ export class Controls {
       const finger=e.pointerType==='touch'
       if(paused()||e.button!==0||drag>(finger?11:5)||e.timeStamp-start>414)return
       const b=a.getBoundingClientRect()
+      if(this.arbitration?.enabled)return
       select({x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height,pad:(finger?28:6)/b.height})
     }
     a.oncontextmenu=e=>e.preventDefault()

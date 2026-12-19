@@ -1,0 +1,122 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createActivity} from '../player-activity-state/index.ts'
+import {registerOwners} from '../player-activity-state/live.ts'
+import {createResolver,LocalIndex} from './index.ts'
+import {intersects} from './geometry.ts'
+const zero={x:0,y:0,z:0}
+const view={actor:'me',item:'fists',lens:zero,feet:zero,width:960,height:540,fov:55,yaw:0,
+  matrix:[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],clear:()=>true}
+const space={base:{x:0,y:.79,z:-1.77},aim:zero,reach:1.77,allowance:.79,radius:0}
+const offer={id:'a',generation:1,verb:'sit',revision:1,slot:'interact',label:'Sit',kind:'seat',priority:0,space,
+  intent:'sit',context:{owner:'life'}}
+const fist={...offer,slot:'primary',space:undefined,self:'fists',item:'fists',intent:'fight',context:{owner:'combat'}}
+function setup(){
+  const activity=createActivity()
+  registerOwners(activity)
+  const s=createResolver(activity),events=[]
+  s.subscribe(e=>events.push(e))
+  const edge=(down=true,slot='interact',control='k')=>s.input({slot,device:'keyboard',control,down})
+  return {s,events,activity,edge}
+}
+test('closed reach, height, clip and assist limits, finite priorities and geometry',()=>{
+  const {s}=setup()
+  let o
+  s.register({id:'p',query:()=>[o]})
+  const valid=(geometry={},fields={},v=view)=>{
+    o={...offer,space:{...space,...geometry},...fields}
+    return !!s.resolve(v).interact
+  }
+  assert(valid())
+  for(const change of [{reach:1.769},{allowance:.789},{radius:-1},{reach:Infinity},{aim:{...zero,x:NaN}}])assert(!valid(change))
+  for(const priority of [-1,256,3.5])assert(!valid({},{priority}))
+  for(const duration of [0,NaN,Infinity])assert(!valid({},{policy:{duration,on:'release'}}))
+  assert(valid({aim:{...zero,y:.5,z:1}}))
+  assert(!valid({aim:{...zero,y:.5001}}))
+  assert(!valid({aim:{...zero,z:1.01}}))
+  assert(!valid({},{},{...view,width:0}))
+  assert(valid({aim:{...zero,x:3/480}},{directOnly:true}))
+  assert(!valid({aim:{...zero,x:3.01/480}},{directOnly:true}))
+  assert(!valid({},{},{...view,clear:()=>false}))
+})
+test('order, duplicates, registration lifetime and isolated failure',()=>{
+  const {s,events}=setup()
+  let cleaned=0
+  const copy={...offer,id:'b',priority:255,space:{...space,aim:{...zero,x:.1}}}
+  const stop=s.register({id:'x/y',query:()=>[copy,offer,offer]})
+  assert.throws(()=>s.register({id:'x/y'}))
+  s.register({id:'bad',*query(){yield {...offer,priority:250};throw Error()},dispose(){cleaned++}})
+  s.register({id:'dup',query:()=>[offer,{...offer,priority:255}]})
+  assert.equal(s.present(view).interact.key,'x%2Fy/a/sit')
+  assert.equal(cleaned,1)
+  assert(events.some(e=>e.event==='failure'))
+  stop();stop()
+  assert.equal(s.present(view).interact,undefined)
+})
+test('slots stay independent, a fresh denial and a revised offer never fall through',()=>{
+  const {s,activity,edge}=setup()
+  const calls=[]
+  let revision=1
+  s.register({id:'p',query:()=>[{...offer,revision}],begin(){calls.push('e');edge();return true}})
+  s.register({id:'item',query:()=>[fist],begin(){calls.push('mouse');return true}})
+  s.present(view);edge();edge(true,'interact','other');edge(true,'primary');edge(false)
+  revision++;edge();edge(false)
+  activity.sync('walker',{physical:'swimming'})
+  assert.deepEqual(s.present(view),{interact:undefined,primary:undefined})
+  edge()
+  assert.deepEqual(calls,['e','mouse'])
+})
+test('threshold, tap, cancellation, stale handler and duplicate terminal reports',()=>{
+  const {s,events,edge,activity}=setup()
+  let handle
+  const provider={id:'p',query:()=>[{...offer,policy:{duration:.4,on:'crossing',tap:true}}],
+    begin(h){handle=h;return true},hold(h,_,cross){if(cross)h.report('commit','held')},
+    release(h,_,tap){if(tap)h.report('commit','tap')}}
+  const stop=s.register(provider)
+  s.present(view);edge();s.advance(.399);edge(false)
+  s.advance(.6);edge();s.advance(1);edge(false)
+  assert.equal(handle.report('finish'),false)
+  edge();stop();s.register(provider)
+  assert.equal(handle.report('commit'),false)
+  assert.deepEqual(events.filter(e=>e.event==='commit').map(e=>e.reason),['tap','held'])
+  assert.equal(events.filter(e=>e.event==='cancel').length,1)
+  s.dispose();s.dispose();assert.equal(activity.subscriptions(),0)
+})
+test('thin intersecting and tangent barriers, endpoint heights and moving cells',()=>{
+  const wall={a:[-1,-1],b:[1,-1],r:.005,base:0,top:1}
+  assert(intersects(zero,{...zero,z:-2},wall))
+  assert(!intersects(zero,{...zero,z:-2,y:3},wall))
+  assert(intersects(zero,{...zero,z:-1}, {...wall,r:0}))
+  const index=new LocalIndex()
+  index.put(wall,zero,1);assert.equal(index.near(zero).length,1)
+  index.put(wall,{...zero,x:120},1);assert.equal(index.near(zero).length,0)
+})
+test('primary refreshes the target under the presented ray but cannot change equipment',()=>{
+  const activity=createActivity()
+  registerOwners(activity)
+  let live=view,target=true
+  const s=createResolver(activity,()=>live),hits=[]
+  s.register({id:'item',query:()=>[fist],begin(h){hits.push(h.winner.target?.key);return true}})
+  s.register({id:'target',query:()=>target?[{...fist,space,self:undefined}]:[],begin(){throw Error('wrong owner')}})
+  assert.equal(s.present(view).primary.target.key,'target/a/sit')
+  const edge=down=>s.input({device:'mouse',control:'Mouse0',down,slot:'primary'})
+  target=false;edge(true);edge(false)
+  live={...view,item:'coffee'};edge(true)
+  assert.deepEqual(hits,[undefined])
+})
+test('an animated owner keeps its own reservation through contact and recovery',()=>{
+  const {s,activity,events,edge}=setup()
+  let token,handle
+  s.register({id:'melee',query:()=>[fist],begin(h){
+    handle=h;token=activity.begin('fight',fist.context);return 'pending'
+  }})
+  s.present(view);edge(true,'primary');edge(false,'primary')
+  assert(token)
+  assert(handle.report('contact'))
+  assert(!handle.report('contact'))
+  assert(activity.commit(token))
+  assert(handle.report('commit'))
+  activity.recover(token);activity.finish(token)
+  assert(handle.report('finish'))
+  assert.deepEqual(events.map(e=>e.event),['selection','begin','contact','commit','finish'])
+})

@@ -405,6 +405,11 @@ async function start(){
   }
   function canLift(){return controls.activity?.can('openMenu',{owner:'lift'}).allowed&&life.reading?.opened===undefined&&!life.seat&&!life.motion&&rooms.liftAvailable(p)}
   function action(){
+    if(controls.arbitration?.enabled){
+      controls.arbitration.edge('interact',true,'action')
+      controls.arbitration.edge('interact',false,'action')
+      return
+    }
     controls.reconcile?.()
     if(!controls.permits('interact'))return
     if(test?.isolated()){test.effect('interact');return}
@@ -700,13 +705,14 @@ async function start(){
     if(snap)sound.pose(p,camera,true)
     if(snap)controls.binding?.update()
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
+    controls.arbitration?.present(chase.yaw,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
       lift.prompt.classList.toggle("petAction",!!pets.offer(p))
       hud.draw(p,chase.yaw,pets.status(p)||placeName(),rooms.active,!!phys.passage)
       document.body.classList.toggle('reading',life.reading?.opened!==undefined)
       const chair=life.seat?.point
       const adjacent=chair&&life.reading?.opened===undefined?[chair.left?'A':'',chair.right?'D':''].filter(Boolean).join(' '):''
-      if(!lift.override?.())lift.sync(prompt(),adjacent,controls.activity?.read().revision)
+      if(!controls.arbitration?.enabled&&!lift.override?.())lift.sync(prompt(),adjacent,controls.activity?.read().revision)
       lastDraw=p.elapsed
     }
     dirty=false
@@ -900,6 +906,7 @@ async function start(){
   if(qa)Object.assign(window,{walk:{
     get ui(){return hud.ui},
     get clockQA(){return clockQA(city)},
+    get arbitrationQA(){return host.ready?controls.arbitration?.qa:undefined},
     get activityTest(){return host.ready?test?.api:undefined},
     things:{get ready(){return host.ready},trace:()=>structuredClone(events),flush:host.flush,
       stop:host.stop,restart:host.start,dutyDelta},
