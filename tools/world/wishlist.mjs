@@ -81,10 +81,15 @@ export function tasks(item){
    instructions:'Write the spec for wishlist item '+id+'. Follow design/guides/curator.md and write design/specs/'+id+'.md.'+
     (specs.length?' Read whichever of these dependency specs exist in the shared source when you start: '+specs.join(', ')+'. For a dependency with no spec yet, work from its wishlist entry.':'')+
     (visible(kind)?'':' This item has nothing of its own to see, so the Art direction section is optional.')+
-    ' Item: '+card(item)},
-  {id:'build-'+id,item:id,step:'build',role:'build',model:builder(kind),pool:'any',title:(title+' · Build').slice(0,120),deps:['spec-'+id,...deps.map(d=>'build-'+d)],refs:item.refs??[],
-   instructions:'Build wishlist item '+id+'. Follow design/guides/builder.md. The spec is design/specs/'+id+'.md. Build its last milestone, which completes the coverage across the map. Earlier milestones are separate tasks that are accepted before this one starts. Item: '+card(item)}
+    ' Item: '+card(item)}
  ]
+}
+// The final build of an item. The planner adds it only once the spec is
+// accepted, together with any earlier milestones, so it can never start first.
+export function build(item,deps){
+ const {id,title,kind}=item
+ return {id:'build-'+id,item:id,step:'build',role:'build',model:builder(kind),pool:'any',title:(title+' · Build').slice(0,120),deps,refs:item.refs??[],
+  instructions:'Build wishlist item '+id+'. Follow design/guides/builder.md. The spec is design/specs/'+id+'.md. Build its last milestone, which completes the coverage across the map. Earlier milestones are separate tasks that are accepted before this one starts. Item: '+card(item)}
 }
 
 // Keep a bounded number of items between spec and accepted build, so specs
@@ -102,24 +107,39 @@ export function plan(items,board,open=60){
  }
  return added
 }
-// After a spec is accepted, add tasks for every milestone before the last
-// and make the final build wait for them.
+// After a spec is accepted, add a task for every milestone before the last
+// and the final build after them. Wait until every dependency's final build
+// exists, because the board refuses unknown prerequisites.
 export function stages(items,board,read){
- const byId=new Map(board.map(t=>[t.id,t])),add=[],depends=[]
- for(const item of items){
+ const byId=new Map(board.map(t=>[t.id,t])),add=[],depends=[],made=new Set()
+ const exists=id=>byId.has(id)||made.has(id)
+ const milestone=(item,k,n,m,deps)=>({id:'build-'+item.id+'-m'+k,item:item.id,step:'build',milestone:k,role:'build',model:builder(item.kind),pool:'any',
+  title:(item.title+' · Milestone '+k).slice(0,120),deps,refs:item.refs??[],
+  instructions:('Build milestone '+k+' of '+n+' for wishlist item '+item.id+': '+m.title+'. '+m.goal+' Follow design/guides/builder.md. The spec is design/specs/'+item.id+'.md. Item: '+card(item)).slice(0,8000)})
+ for(const item of ordered(items)){
   const spec=byId.get('spec-'+item.id),last=byId.get('build-'+item.id)
-  if(spec?.stage!=='Done'||last?.stage!=='Pending'||byId.has('build-'+item.id+'-m1'))continue
-  const text=read(item.id)
-  const steps=text&&milestones(text)
-  if(!Array.isArray(steps)||steps.length<2)continue
+  if(spec?.stage!=='Done'||byId.has('build-'+item.id+'-m1'))continue
   const base=['spec-'+item.id,...item.deps.map(d=>'build-'+d)]
-  steps.slice(0,-1).forEach((m,i)=>{
-   const k=i+1
-   add.push({id:'build-'+item.id+'-m'+k,item:item.id,step:'build',milestone:k,role:'build',model:builder(item.kind),pool:'any',
-    title:(item.title+' · Milestone '+k).slice(0,120),deps:k===1?base:['spec-'+item.id,'build-'+item.id+'-m'+(k-1)],refs:item.refs??[],
-    instructions:('Build milestone '+k+' of '+steps.length+' for wishlist item '+item.id+': '+m.title+'. '+m.goal+' Follow design/guides/builder.md. The spec is design/specs/'+item.id+'.md. Item: '+card(item)).slice(0,8000)})
-  })
-  depends.push({id:'build-'+item.id,deps:[...new Set([...last.deps,'build-'+item.id+'-m'+(steps.length-1)])]})
+  if(!last){
+   if(!base.slice(1).every(exists))continue
+   const text=read(item.id)
+   if(!text)continue
+   const found=milestones(text),steps=Array.isArray(found)&&found.length?found:[{}]
+   steps.slice(0,-1).forEach((m,i)=>add.push(milestone(item,i+1,steps.length,m,i?['spec-'+item.id,'build-'+item.id+'-m'+i]:base)))
+   add.push(build(item,steps.length>1?[...base,'build-'+item.id+'-m'+(steps.length-1)]:base))
+   made.add('build-'+item.id)
+   continue
+  }
+  // Items posted before builds waited for their spec. Their final build
+  // waits on a gate task that no worker claims until this step replaces its
+  // prerequisites with the milestone chain.
+  if(last.stage!=='Pending')continue
+  const text=read(item.id)
+  if(!text)continue
+  const found=milestones(text),n=Array.isArray(found)&&found.length?found.length:1
+  if(n>1)found.slice(0,-1).forEach((m,i)=>add.push(milestone(item,i+1,n,m,i?['spec-'+item.id,'build-'+item.id+'-m'+i]:base)))
+  const deps=n>1?[...base,'build-'+item.id+'-m'+(n-1)]:base
+  if(JSON.stringify(deps)!==JSON.stringify(last.deps))depends.push({id:'build-'+item.id,deps})
  }
  return {add,depends}
 }

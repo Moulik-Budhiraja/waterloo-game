@@ -9,6 +9,8 @@ import {spec} from './spec-fixture.mjs'
 const item=(id,deps=[],more={})=>({id,title:'Item '+id,kind:'asset',basis:'place',tier:0,deps,want:'Something players can see everywhere in Waterloo.',...more})
 const world=()=>({tasks:[],history:[],world:{head:'a'.repeat(40),tail:[]}})
 const sha=n=>String(n).repeat(40).slice(0,40)
+// Run the planner's stage step, as the host does every few minutes.
+const advance=(s,items)=>{const {add}=stages(items,s.tasks,()=>spec(1));if(add.length)apply(s,'add',{tasks:add},true)}
 const proof='Compared with https://example.org/reference.jpg from the same angle, and the shapes match.'
 
 // Claim one task by id and return the job.
@@ -56,11 +58,11 @@ test('the planner adds items in tier order and keeps a bounded number open',()=>
  const items=[item('late',['base'],{tier:2}),item('base'),item('mid',['base'],{tier:1}),item('side')]
  const first=plan(items,[],3)
  assert.deepEqual(first.filter(t=>t.step==='spec').map(t=>t.item),['base','side','mid'])
- assert.deepEqual(first.find(t=>t.id==='build-mid').deps,['spec-mid','build-base'])
+ assert.ok(first.every(t=>t.step==='spec'))
  assert.deepEqual(first.find(t=>t.id==='spec-mid').deps,[])
  assert.deepEqual(plan(items,first,3),[])
- first.find(t=>t.id==='build-base').stage='Done'
- assert.deepEqual(plan(items,first,3).map(t=>t.id),['spec-late','build-late'])
+ first.push({id:'build-base',stage:'Done'})
+ assert.deepEqual(plan(items,first,3).map(t=>t.id),['spec-late'])
  assert.equal(builder('asset'),'astra');assert.equal(builder('mechanic'),'astra');assert.equal(tasks(items[0])[0].model,'astra')
  for(const t of tasks(item('x')))assert.equal(lane(t),'new')
 })
@@ -75,30 +77,52 @@ test('the spec check accepts a complete spec and names what is missing',()=>{
  assert.match(lint(spec(2).replace('2. Milestone 2:','2. Later:')).join(' '),/milestone 2/)
  assert.match(lint('# Short\n## Summary\nToo short.').join(' '),/at least 1,500/)
 })
-test('an accepted spec with several milestones adds a chain before the final build',()=>{
+test('an accepted spec adds its milestones and final build together',()=>{
  const items=[item('base'),item('lights',['base'],{tier:1})]
  const rows=plan(items,[]).map(t=>({...t,stage:'Pending'}))
+ const read=id=>id==='lights'?spec(3):spec(1)
+ rows.find(t=>t.id==='spec-lights').stage='Done'
+ assert.deepEqual(stages(items,rows,read),{add:[],depends:[]},'waits for the dependency build to exist')
+ rows.find(t=>t.id==='spec-base').stage='Done'
+ assert.deepEqual(stages(items,rows,()=>undefined),{add:[],depends:[]},'waits for the spec to sync')
+ const {add,depends}=stages(items,rows,read)
+ assert.deepEqual(add.map(t=>[t.id,t.deps]),[
+  ['build-base',['spec-base']],
+  ['build-lights-m1',['spec-lights','build-base']],
+  ['build-lights-m2',['spec-lights','build-lights-m1']],
+  ['build-lights',['spec-lights','build-base','build-lights-m2']]])
+ assert.ok(add.every(t=>t.model==='astra'))
+ assert.ok(add.filter(t=>t.id.includes('-m')).every(t=>t.milestone))
+ assert.deepEqual(depends,[])
+ assert.deepEqual(stages(items,[...rows,...add],read),{add:[],depends:[]})
+})
+test('an item posted with its build before the spec still gets its milestones',()=>{
+ const items=[item('base'),item('lights',['base'],{tier:1})]
+ const rows=[...plan(items,[]),{id:'build-base',stage:'Pending',deps:['spec-base']},{id:'build-lights',stage:'Pending',deps:['spec-lights','build-base']}].map(t=>({stage:'Pending',...t}))
  rows.find(t=>t.id==='spec-lights').stage='Done'
  const {add,depends}=stages(items,rows,id=>id==='lights'?spec(3):undefined)
  assert.deepEqual(add.map(t=>[t.id,t.deps]),[['build-lights-m1',['spec-lights','build-base']],['build-lights-m2',['spec-lights','build-lights-m1']]])
- assert.ok(add.every(t=>t.milestone&&t.model==='astra'))
  assert.deepEqual(depends,[{id:'build-lights',deps:['spec-lights','build-base','build-lights-m2']}])
- assert.deepEqual(stages(items,[...rows,...add],()=>spec(3)).add,[])
  assert.deepEqual(stages(items,rows,()=>spec(1)),{add:[],depends:[]})
+ rows.find(t=>t.id==='build-lights').deps.push('gate-wishlist-builds')
+ assert.deepEqual(stages(items,rows,()=>spec(1)).depends,[{id:'build-lights',deps:['spec-lights','build-base']}],'a one-milestone item drops the gate')
 })
 test('a submitted build is final and releases the next build without any review',()=>{
  const s=world()
- apply(s,'add',{tasks:plan([item('base'),item('next',['base'],{tier:1})],[])},true)
+ const items=[item('base'),item('next',['base'],{tier:1})]
+ apply(s,'add',{tasks:plan(items,[])},true)
  const curator=claim(s,'spec-base')
  assert.match(curator.instructions,/design\/guides\/curator\.md/)
  assert.equal(curator.step,'spec')
  apply(s,'submit',{...curator,stage:'Done',summary:'Wrote design/specs/base.md with one milestone.'},true)
+ advance(s,items)
  const job=claim(s,'build-base')
  assert.equal(job.model,'astra');assert.equal(job.step,'build')
  assert.match(job.instructions,/design\/guides\/builder\.md/)
  assert.deepEqual(build(s,job,sha(2)),{stage:'Done',synced:true,revision:sha(2)})
  assert.deepEqual(extra(s),[],'no review, repair or follow-up task exists')
  apply(s,'submit',{...claim(s,'spec-next'),stage:'Done',summary:'Wrote design/specs/next.md.'},true)
+ advance(s,items)
  assert.equal(board(s).tasks.find(t=>t.id==='build-next').ready,true)
  // A builder used to the old flow may still submit In review.
  build(s,claim(s,'build-next'),sha(3),{stage:'In review'})
@@ -112,6 +136,7 @@ test('a contributor build is final too, and a visible build still needs both vie
  s.roster={keys:[],until:Infinity}
  apply(s,'add',{tasks:plan([item('base')],[])},true)
  apply(s,'submit',{...claim(s,'spec-base',{admin:false,actor:7}),stage:'Done',summary:'Spec written.'},false,Date.now(),7)
+ advance(s,[item('base')])
  const job=claim(s,'build-base',{admin:false,actor:7})
  assert.throws(()=>build(s,job,sha(2),{admin:false,actor:7,views:false}),/demo photograph/)
  assert.throws(()=>apply(s,'submit',{...job,stage:'Done',summary:'Built it without a reference link at all.'},false,Date.now(),7))
@@ -121,8 +146,10 @@ test('a contributor build is final too, and a visible build still needs both vie
 })
 test('a blocked build holds its dependents and recovery leaves wishlist work alone',()=>{
  const s=world()
- apply(s,'add',{tasks:plan([item('base',[],{kind:'system'}),item('next',['base'],{tier:1,kind:'system'})],[])},true)
+ const items=[item('base',[],{kind:'system'}),item('next',['base'],{tier:1,kind:'system'})]
+ apply(s,'add',{tasks:plan(items,[])},true)
  for(const id of ['spec-base','spec-next'])apply(s,'submit',{...claim(s,id),stage:'Done',summary:'Spec written.'},true)
+ advance(s,items)
  const job=claim(s,'build-base')
  assert.equal(job.model,'astra')
  apply(s,'submit',{...job,stage:'Blocked',summary:'The save store from save-state is missing.'},true)
