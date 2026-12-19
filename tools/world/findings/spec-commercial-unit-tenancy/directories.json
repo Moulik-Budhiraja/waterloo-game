@@ -1,0 +1,99 @@
+{
+  "retrieved": "2026-12-19T12:06:46.729Z",
+  "rows": [
+    {
+      "layer": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Amanda/MapServer/1",
+      "query": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Amanda/MapServer/1/query?where=1%3D1&returnCountOnly=true&f=json",
+      "count": 0,
+      "fields": [
+        "LICNO",
+        "LICENCEDESC",
+        "SUBTYPE",
+        "STATUSDESC",
+        "FOLDERNAME",
+        "SHAPE",
+        "CIVIC_ADDRESS",
+        "ESRI_OID"
+      ],
+      "limit": 1000,
+      "lastEdit": null
+    },
+    {
+      "layer": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Business_Directory/FeatureServer/0",
+      "query": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Business_Directory/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json",
+      "count": 1898,
+      "fields": [
+        "OBJECTID",
+        "COMPANY_NAME",
+        "STREET_NUMBER",
+        "STREET_NAME",
+        "UNIT",
+        "POSTAL_CODE",
+        "BUSINESS_PARKBIA",
+        "IN_CIP",
+        "DOWNTOWN",
+        "DOWNTOWN_PLANNING_DISTRICT",
+        "SPACE_SIZE_SQFT",
+        "TOTAL_EMPLOYEES",
+        "PROFILE",
+        "PRIMARY_NAICS",
+        "PRIMARY_NAICS_SECTOR",
+        "PRIMARY_NAICS_DESCRIPTION",
+        "SECONDARY_NAICS",
+        "YEAR_ESTABLISHED_ORIGINALLY",
+        "EXPORTING",
+        "PHONE",
+        "TOLL_FREE",
+        "EMAIL",
+        "WEBSITE",
+        "FIRST_NAME_1",
+        "LAST_NAME_1",
+        "TITLE_1",
+        "FIRST_NAME_2",
+        "LAST_NAME_2",
+        "TITLE_2",
+        "ID",
+        "THE",
+        "NAME_SUFFIX"
+      ],
+      "limit": 2000,
+      "lastEdit": "2026-01-29T08:42:09.375Z"
+    },
+    {
+      "layer": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Business_Licenses_Non_Temporary/FeatureServer/0",
+      "query": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Business_Licenses_Non_Temporary/FeatureServer/0/query?where=1%3D1&returnCountOnly=true&f=json",
+      "count": 51,
+      "fields": [
+        "OBJECTID",
+        "PARCELID",
+        "BUSINESS_LIC_NO",
+        "BUSINESS_DESCRIPTION",
+        "LICENSE_YEAR",
+        "INDATE",
+        "ISSUEDATE",
+        "EXPIRYDATE",
+        "FINALDATE",
+        "STATUS",
+        "LICENSE_CODE",
+        "LICENSE_TYPE",
+        "FOLDERRSN",
+        "PROPERTY_UNIT_ID",
+        "LICENCED_LOCATION",
+        "LICENSEE",
+        "LICENSE_HOLDER"
+      ],
+      "limit": 2000,
+      "lastEdit": "2026-12-08T20:23:46.219Z"
+    }
+  ],
+  "profile": {
+    "query": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Business_Directory/FeatureServer/0/query?where=1%3D1&returnGeometry=false&outFields=ID,UNIT,TOTAL_EMPLOYEES&f=json",
+    "ids": 1898,
+    "suites": 555,
+    "positive": 1895,
+    "zero": 3,
+    "missing": 0
+  },
+  "bia": "https://uptownwaterloobia.com/business/",
+  "detailSlugs": 435
+}

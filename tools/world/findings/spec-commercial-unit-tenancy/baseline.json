@@ -1,0 +1,292 @@
+{
+  "counts": {
+    "date": "2026-12-13T05:11:09Z",
+    "blocks": 2391,
+    "shops": 126,
+    "ids": 126,
+    "names": 125,
+    "unmatched": 0,
+    "lester": [
+      [
+        2100280101,
+        "Skin 101 Medical Spa"
+      ],
+      [
+        2100280102,
+        "Naija Jollof"
+      ],
+      [
+        2100280103,
+        "University Wireless"
+      ],
+      [
+        2100280104,
+        "LooBapBap"
+      ],
+      [
+        2100280105,
+        "Top Chicken"
+      ],
+      [
+        2100280106,
+        "Now Tea"
+      ],
+      [
+        2100280108,
+        "Kabob Place"
+      ],
+      [
+        2100280109,
+        "Truwell Medical Services"
+      ],
+      [
+        2100280111,
+        "BerryBir & Beans"
+      ],
+      [
+        2100280112,
+        "Manna’s Food Express"
+      ],
+      [
+        2100280113,
+        "Lester Convenience"
+      ],
+      [
+        2100280114,
+        "WEVE Waterloo"
+      ],
+      [
+        2100280115,
+        "Temi’s Afro Mart"
+      ],
+      [
+        2100280116,
+        "The Redbox"
+      ]
+    ],
+    "entries": [
+      [
+        "Now Tea",
+        [
+          [
+            510.27155985000184,
+            -600.9631517685481
+          ]
+        ]
+      ],
+      [
+        "Top Chicken",
+        [
+          [
+            511.2770576329455,
+            -599.1070147734318
+          ]
+        ]
+      ]
+    ],
+    "job": [
+      [
+        "p0004",
+        [
+          840,
+          1260
+        ],
+        "retail clerk"
+      ]
+    ],
+    "offset": "The Redbox"
+  },
+  "consumers": [
+    "ambience-retail-interiors",
+    "ambience-uptown-and-commercial",
+    "auto-repair-and-tire-shops",
+    "bank-branch-interiors",
+    "beauty-nail-and-spa-interiors",
+    "big-box-stores",
+    "business-open-close-states",
+    "business-signage-family",
+    "business-websites",
+    "car-dealerships",
+    "childcare-centres",
+    "collect-food-passport",
+    "digital-signage-content",
+    "early-industrial-factory-buildings",
+    "employers-and-workplaces",
+    "fast-food-pad-buildings",
+    "funeral-homes",
+    "gas-stations",
+    "hair-salon-and-barber-interiors",
+    "heavy-industrial-yards",
+    "hotels-and-motels",
+    "houses-converted-to-business",
+    "job-barista",
+    "job-food-delivery-courier",
+    "job-pizza-delivery-driver",
+    "light-industrial-units",
+    "medical-office-buildings",
+    "menu-boards-and-food-displays",
+    "mid-century-commercial-buildings",
+    "mid-rise-office-buildings",
+    "neighbourhood-corner-store-buildings",
+    "phone-food-delivery-app",
+    "professional-office-suites",
+    "radio-ads",
+    "retail-workers",
+    "service-shop-interiors",
+    "shop-layout-generator",
+    "shop-merchandise-generator",
+    "shopping-behaviour",
+    "street-patios",
+    "strip-plaza-buildings",
+    "suburban-office-buildings",
+    "vacant-units-and-turnover",
+    "venue-and-event-music",
+    "warehouses-and-plants"
+  ],
+  "rows": [
+    {
+      "stage": "before",
+      "wide": false,
+      "x": 505.5,
+      "y": 13.85,
+      "z": -601.5,
+      "blocked": false,
+      "wet": false,
+      "calls": 463,
+      "triangles": 1593714,
+      "textures": 96,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 59.55205302186122,
+      "eye": [
+        503.2536195590359,
+        15.014230326283235,
+        -599.9965951996561
+      ],
+      "elapsed": 0
+    },
+    {
+      "stage": "before",
+      "wide": true,
+      "x": 505.5,
+      "y": 13.85,
+      "z": -601.5,
+      "blocked": false,
+      "wet": false,
+      "calls": 549,
+      "triangles": 1730150,
+      "textures": 111,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 72,
+      "eye": [
+        498,
+        19,
+        -594
+      ],
+      "elapsed": 0,
+      "batches": [
+        [
+          2,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ]
+      ],
+      "after": [
+        549,
+        1730150
+      ]
+    },
+    {
+      "stage": "reload",
+      "wide": false,
+      "x": 505.5,
+      "y": 13.85,
+      "z": -601.5,
+      "blocked": false,
+      "wet": false,
+      "calls": 472,
+      "triangles": 1624680,
+      "textures": 96,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 59.55205302186122,
+      "eye": [
+        503.2536195590359,
+        15.014230326283235,
+        -599.9965951996561
+      ],
+      "elapsed": 0
+    },
+    {
+      "stage": "reload",
+      "wide": true,
+      "x": 505.5,
+      "y": 13.85,
+      "z": -601.5,
+      "blocked": false,
+      "wet": false,
+      "calls": 558,
+      "triangles": 1761116,
+      "textures": 112,
+      "minute": 1023,
+      "sky": "Clear",
+      "fov": 72,
+      "eye": [
+        498,
+        19,
+        -594
+      ],
+      "elapsed": 0,
+      "batches": [
+        [
+          2,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ],
+        [
+          1,
+          100000
+        ]
+      ],
+      "after": [
+        558,
+        1761116
+      ]
+    }
+  ]
+}
