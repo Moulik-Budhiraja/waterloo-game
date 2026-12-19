@@ -4,12 +4,27 @@ export {copier}
 import {pingPong} from './eng-ping.ts'
 import {foosball} from './west-foosball.ts'
 import {poolTable} from './west-pool.ts'
+import {installCounter} from './fold.ts'
+import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
+import {URL_BASE} from './graphics.ts'
 import {dryer,washers} from './west-laundry.ts'
 import {brick,cream,trim,iron,wood,pi,half,gold} from './west-shell.ts'
 import {panelLights,cafeChair,cafeRow,commonRoom,softSeat,notice,vend,writingBoard,pendant} from './west-furnish.ts'
 import {lockers} from './park-club-kit.ts'
 import {book,cup} from './furniture.ts'
 import type {Room} from './room.ts'
+
+let shirt:ReturnType<GLTFLoader['loadAsync']>|undefined
+function foldingTable(r:Room){
+  if(typeof window==='undefined')return
+  let disposed=false
+  r.cleanup.push(()=>{disposed=true})
+  shirt??=new GLTFLoader().loadAsync(URL_BASE+'shirt.glb')
+  shirt.then(asset=>{
+    if(disposed)return
+    installCounter(r,asset.scene.clone())
+  }).catch(error=>{shirt=undefined;console.warn('Shirt unavailable',error)})
+}
 
 const violet=0x655278,limestone=0xc8bbab,eucalyptus=0x558589
 
@@ -158,6 +173,7 @@ function westLobby(r:Room){
   m.box(-50.457,1.12,12.938,.213,.301,.142,0x4a65a5)
   m.box(-50.435,1.296,12.938,.113,.065,.137,0xb94e43)
   r.block(-48.347,12.955,5.731,.922,0,1.073,false)
+  foldingTable(r)
   notice(r,-43.803,6.121,2.167,0,'WATCARD')
   r.zone('Study room',-47.895,-2.787,11.695,5.985)
   writingBoard(r,-47.817,-5.908,3.788,0)

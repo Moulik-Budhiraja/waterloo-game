@@ -24,6 +24,12 @@ type Offer={perform?:()=>void,label:string,point?:ActionPoint,person?:Crowd['sel
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,press:.74,pool:1.15,foosball:.847}
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
+  readonly shirt:import('./fold.ts').Load={owner:'player',id:'dry-shirt',seconds:0,state:'basket'}
+  private folding?:{point:ActionPoint,last:number,advance?:(dt:number,present?:boolean)=>boolean}
+  private stopFold(){
+    this.folding?.advance?.(0,false)
+    this.folding=undefined
+  }
   course?:(q:ActionPoint)=>Offer|undefined
   checkIn?:(q:import('./actions.ts').ActionPoint)=>boolean
   vehicle?:{read:()=>import("./fleet.ts").State}
@@ -47,6 +53,7 @@ export class Life{
   private volume?:PocketBook
   private focus=new Vector3()
   reset(){
+    this.stopFold()
     this.seat=this.motion=this.product=undefined
     this.reading=undefined
     if(this.volume)this.volume.group.visible=false
@@ -110,6 +117,7 @@ export class Life{
       return
     }
     const move=input.jump||Math.hypot(input.forward,input.right)>.1
+    if(move&&this.folding)this.stopFold()
     if(move&&this.reading)this.reading.opened=undefined
     // Turn from the counter after the hand-off. From the ordinary chase
     // camera the left hand and the sauce bottle would sit behind the pack.
@@ -135,6 +143,7 @@ export class Life{
     return true
   }
   offer(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,aim?:Aim):Offer|undefined{
+    if(this.folding)return {label:'Stop folding',point:this.folding.point}
     if(this.motion||!p.grounded||this.seat?.point.slide)return
     if(cam.detail?.dismiss)return {label:cam.detail.dismiss,dismiss:true}
     const care=!aim&&!this.seat&&!this.product&&this.pets?.offer(p)
@@ -179,6 +188,8 @@ export class Life{
     }
     const consider=(a:Activity)=>{
       for(const q of a.points.at(p.x,p.z)||[]){
+        if(q.folding&&(book||this.product||!q.folding.available()||this.shirt.owner!=='player'||this.shirt.state!=='basket'||p.speed>.04||
+          Math.abs(p.y-q.y)>.05||phys.blocked(q.x,q.y+.14,q.z,.299,1.56)))continue
         if(q.label==='Play fetch'&&this.pets&&!this.pets.westOpen)continue
         if(q.lawn&&!q.lawn.ready())continue
         const volley=q.volley?.hint()
@@ -232,6 +243,7 @@ export class Life{
     return current||(aim?undefined:consume)
   }
   act(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,sound:Sound,aim?:Aim){
+    if(this.folding){this.stopFold();return}
     const offer=this.offer(p,cam,rooms,site,crowd,aim)
     if(!offer)return
     if(offer.perform){offer.perform();return}
@@ -264,6 +276,11 @@ export class Life{
     }
     if(!q)return
     if(q.clinic&&this.checkIn&&!this.checkIn(q))return
+    if(q.folding){
+      p.teleport(q.x,q.y,q.z,q.yaw!)
+      this.folding={point:q,last:p.elapsed}
+      return
+    }
     const face=Math.atan2(p.x-q.x,p.z-q.z)
     if(q.slide){
       const entry=q.slide.sample(0)
@@ -362,6 +379,22 @@ export class Life{
     }
   }
   pose(p:Walker,actor:Person,phys:Physics,cam:Chase){
+    const fold=this.folding
+    if(fold){
+      const q=fold.point
+      if(!p.grounded||p.speed>.04||Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>.01||
+         phys.blocked(q.x,q.y+.14,q.z,.299,1.56))this.stopFold()
+      else{
+        if(!fold.advance){
+          actor.pose(p,(x,z)=>phys.height(x,z),true,'walk')
+          fold.advance=q.folding!.start(actor,'player',this.shirt)||undefined
+        }
+        const dt=p.elapsed-fold.last
+        fold.last=p.elapsed
+        if(fold.advance?.(dt))return
+        this.stopFold()
+      }
+    }
     actor.pose(p,(x,z)=>phys.height(x,z),true,this.seat?'seated':'walk',false,phys.flightAt(p.x,p.z))
     if(!this.seat&&!this.motion&&!this.product&&p.grounded)clearPorterDesk(p,actor)
     const slide=this.seat?.point.slide
