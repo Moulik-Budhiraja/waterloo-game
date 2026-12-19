@@ -1,0 +1,450 @@
+{
+  "cases": [
+    [
+      "H",
+      [
+        435.05,
+        -735.6,
+        -1.12,
+        0.1
+      ],
+      [
+        434,
+        15,
+        -740
+      ],
+      [
+        442.25,
+        13,
+        -739.09
+      ]
+    ],
+    [
+      "S",
+      [
+        344.996038,
+        -251.680948,
+        0.462,
+        0.09
+      ],
+      [
+        343.15,
+        10.6,
+        -247.848
+      ],
+      [
+        340.8,
+        9.6,
+        -252.4
+      ]
+    ],
+    [
+      "I",
+      [
+        338.698588,
+        -259.143254,
+        0.462,
+        0.13
+      ],
+      [
+        342.4561,
+        10.64,
+        -254.81205
+      ],
+      [
+        338.7,
+        9.5,
+        -259.14
+      ]
+    ],
+    [
+      "P",
+      [
+        -22.71,
+        39.35,
+        1.54,
+        0.14
+      ],
+      [
+        -19.7,
+        9.2,
+        37.9
+      ],
+      [
+        -24.45,
+        8.15,
+        38.69
+      ]
+    ]
+  ],
+  "rows": [
+    {
+      "key": "H",
+      "width": 960,
+      "wide": false,
+      "x": 435.05,
+      "y": 10.825500000000007,
+      "z": -735.6,
+      "blocked": false,
+      "wet": false,
+      "calls": 260,
+      "triangles": 972467,
+      "minute": 720,
+      "sky": "Clear",
+      "level": null,
+      "shopLive": false,
+      "rooms": 0,
+      "drawMS": 2,
+      "heap": 303488165
+    },
+    {
+      "key": "H",
+      "width": 960,
+      "wide": true,
+      "x": 435.05,
+      "y": 10.825500000000007,
+      "z": -735.6,
+      "blocked": false,
+      "wet": false,
+      "calls": 329,
+      "triangles": 1161691,
+      "minute": 720,
+      "sky": "Clear",
+      "level": null,
+      "shopLive": false,
+      "rooms": 0,
+      "drawMS": 2,
+      "heap": 303653524
+    },
+    {
+      "key": "S",
+      "width": 960,
+      "wide": false,
+      "x": 344.996038,
+      "y": 8.27905671418148,
+      "z": -251.680948,
+      "blocked": false,
+      "wet": false,
+      "calls": 612,
+      "triangles": 4550244,
+      "minute": 720,
+      "sky": "Clear",
+      "level": null,
+      "shopLive": true,
+      "rooms": 26,
+      "drawMS": 4,
+      "heap": 376531383
+    },
+    {
+      "key": "S",
+      "width": 960,
+      "wide": true,
+      "x": 344.996038,
+      "y": 8.27905671418148,
+      "z": -251.680948,
+      "blocked": false,
+      "wet": false,
+      "calls": 672,
+      "triangles": 4727236,
+      "minute": 720,
+      "sky": "Clear",
+      "level": null,
+      "shopLive": true,
+      "rooms": 26,
+      "drawMS": 4,
+      "heap": 376561539
+    },
+    {
+      "key": "I",
+      "width": 960,
+      "wide": false,
+      "x": 338.698588,
+      "y": 8.34,
+      "z": -259.143254,
+      "blocked": false,
+      "wet": false,
+      "inside": "Nuri Village",
+      "calls": 359,
+      "triangles": 3284604,
+      "minute": 720,
+      "sky": "Clear",
+      "level": 1,
+      "shopLive": true,
+      "rooms": 28,
+      "drawMS": 2,
+      "heap": 382479158
+    },
+    {
+      "key": "I",
+      "width": 960,
+      "wide": true,
+      "x": 338.698588,
+      "y": 8.34,
+      "z": -259.143254,
+      "blocked": false,
+      "wet": false,
+      "inside": "Nuri Village",
+      "calls": 516,
+      "triangles": 3409798,
+      "minute": 720,
+      "sky": "Clear",
+      "level": 1,
+      "shopLive": true,
+      "rooms": 28,
+      "drawMS": 3,
+      "heap": 382527762
+    },
+    {
+      "key": "P",
+      "width": 960,
+      "wide": false,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 389,
+      "triangles": 2680243,
+      "minute": 720,
+      "sky": "Clear",
+      "level": 2,
+      "shopLive": false,
+      "rooms": 2,
+      "drawMS": 3,
+      "heap": 434631920
+    },
+    {
+      "key": "P",
+      "width": 960,
+      "wide": true,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 401,
+      "triangles": 2654791,
+      "minute": 720,
+      "sky": "Clear",
+      "level": 2,
+      "shopLive": false,
+      "rooms": 2,
+      "drawMS": 4,
+      "heap": 434642864
+    },
+    {
+      "key": "H",
+      "width": 390,
+      "wide": false,
+      "x": 435.05,
+      "y": 10.825500000000007,
+      "z": -735.6,
+      "blocked": false,
+      "wet": false,
+      "calls": 155,
+      "triangles": 763331,
+      "minute": 720,
+      "sky": "Clear",
+      "level": null,
+      "shopLive": false,
+      "rooms": 0,
+      "drawMS": 2,
+      "heap": 294432465
+    },
+    {
+      "key": "H",
+      "width": 390,
+      "wide": true,
+      "x": 435.05,
+      "y": 10.825500000000007,
+      "z": -735.6,
+      "blocked": false,
+      "wet": false,
+      "calls": 177,
+      "triangles": 771131,
+      "minute": 720,
+      "sky": "Clear",
+      "level": null,
+      "shopLive": false,
+      "rooms": 0,
+      "drawMS": 2,
+      "heap": 294486377
+    },
+    {
+      "key": "S",
+      "width": 390,
+      "wide": false,
+      "x": 344.996038,
+      "y": 8.27905671418148,
+      "z": -251.680948,
+      "blocked": false,
+      "wet": false,
+      "calls": 372,
+      "triangles": 3572123,
+      "minute": 720,
+      "sky": "Clear",
+      "level": null,
+      "shopLive": true,
+      "rooms": 23,
+      "drawMS": 4,
+      "heap": 361681017
+    },
+    {
+      "key": "S",
+      "width": 390,
+      "wide": true,
+      "x": 344.996038,
+      "y": 8.27905671418148,
+      "z": -251.680948,
+      "blocked": false,
+      "wet": false,
+      "calls": 379,
+      "triangles": 3607500,
+      "minute": 720,
+      "sky": "Clear",
+      "level": null,
+      "shopLive": true,
+      "rooms": 23,
+      "drawMS": 4,
+      "heap": 361694717
+    },
+    {
+      "key": "I",
+      "width": 390,
+      "wide": false,
+      "x": 338.698588,
+      "y": 8.34,
+      "z": -259.143254,
+      "blocked": false,
+      "wet": false,
+      "inside": "Nuri Village",
+      "calls": 236,
+      "triangles": 2874930,
+      "minute": 720,
+      "sky": "Clear",
+      "level": 1,
+      "shopLive": true,
+      "rooms": 23,
+      "drawMS": 2,
+      "heap": 363266239
+    },
+    {
+      "key": "I",
+      "width": 390,
+      "wide": true,
+      "x": 338.698588,
+      "y": 8.34,
+      "z": -259.143254,
+      "blocked": false,
+      "wet": false,
+      "inside": "Nuri Village",
+      "calls": 241,
+      "triangles": 2924286,
+      "minute": 720,
+      "sky": "Clear",
+      "level": 1,
+      "shopLive": true,
+      "rooms": 23,
+      "drawMS": 3,
+      "heap": 363296391
+    },
+    {
+      "key": "P",
+      "width": 390,
+      "wide": false,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 308,
+      "triangles": 2134416,
+      "minute": 720,
+      "sky": "Clear",
+      "level": 2,
+      "shopLive": false,
+      "rooms": 1,
+      "drawMS": 2,
+      "heap": 411528409
+    },
+    {
+      "key": "P",
+      "width": 390,
+      "wide": true,
+      "x": -22.71,
+      "y": 6.788,
+      "z": 39.35,
+      "blocked": false,
+      "wet": false,
+      "inside": "Dana Porter Library",
+      "calls": 313,
+      "triangles": 2222809,
+      "minute": 720,
+      "sky": "Clear",
+      "level": 2,
+      "shopLive": false,
+      "rooms": 1,
+      "drawMS": 3,
+      "heap": 411540465
+    }
+  ],
+  "walks": [
+    {
+      "width": 960,
+      "n": 60,
+      "x": 344.2039256735777,
+      "y": 8.34,
+      "z": -253.2717196896763,
+      "blocked": false,
+      "wet": false,
+      "inside": "Nuri Village",
+      "transitions": [
+        [
+          39,
+          39606026
+        ]
+      ]
+    },
+    {
+      "width": 960,
+      "n": 15,
+      "x": 344.1601197995982,
+      "y": 8.34,
+      "z": -253.35969350581814,
+      "blocked": false,
+      "wet": false,
+      "inside": "Nuri Village",
+      "transitions": []
+    },
+    {
+      "width": 390,
+      "n": 60,
+      "x": 344.2039256735777,
+      "y": 8.34,
+      "z": -253.2717196896763,
+      "blocked": false,
+      "wet": false,
+      "inside": "Nuri Village",
+      "transitions": [
+        [
+          39,
+          39606026
+        ]
+      ]
+    },
+    {
+      "width": 390,
+      "n": 15,
+      "x": 344.1601197995982,
+      "y": 8.34,
+      "z": -253.35969350581814,
+      "blocked": false,
+      "wet": false,
+      "inside": "Nuri Village",
+      "transitions": []
+    }
+  ]
+}
