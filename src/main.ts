@@ -1,5 +1,6 @@
 import {worlds,roomPoint} from './things/environment-state/geometry.ts'
 import {environmentQA,readers} from "./things/environment-state/thing.ts"
+import {worlds as gossipWorlds} from './things/reputation-and-gossip/thing.ts'
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
 import {choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
@@ -986,6 +987,10 @@ async function start(){
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
     get ui(){return hud.ui},
+    get gossipQA(){
+      const api=gossipWorlds.get(city)
+      return api&&{...api,action,capture:render}
+    },
     get perception(){return perceptionWorlds.get(city)},
     get phoneQA(){
       const api=city.numbers as typeof city.numbers&{fixture:typeof import('./things/phone-network-and-numbers/fixture.ts').fixture}
