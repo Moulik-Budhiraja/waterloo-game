@@ -25,7 +25,7 @@
     "deps": [
       "game-clock"
     ],
-    "want": "Sun and moon positions, moon phase and rise and set times computed for 43.47 N, 80.54 W in Eastern time with daylight saving, so the December day runs about 7:50 to 16:47 and the June day about 5:40 to 21:05. Shadows on Ring Road, the angle of light into lecture halls and the time it gets dark on the walk home all match the real date.",
+    "want": "Sun and moon positions, moon phase and rise and set times computed per location across the map, from the University of Waterloo at 43.47 N, 80.54 W to downtown Kitchener at 43.45 N, 80.49 W, in Eastern time with daylight saving, so the December day runs about 7:50 to 16:47 and the June day about 5:40 to 21:05. Shadows on Ring Road and on King Street in both downtowns, the angle of light into lecture halls and the time it gets dark on the walk home all match the real date.",
     "refs": [
       "https://www.timeanddate.com/sun/canada/waterloo"
     ]
@@ -121,7 +121,7 @@
       "environment-state",
       "game-clock"
     ],
-    "want": "A weather state machine (clear, few clouds, broken, overcast, fog, drizzle, rain, thunderstorm, snow flurries, steady snow, freezing rain, blowing snow, haze) whose odds come from Waterloo's monthly normals: about 160 cm of snow a year over about 62 snow days, with January the snowiest and June to September snow-free. Changes blend over realistic times the way GTA V's weather does, and a day's weather persists and follows plausible fronts instead of random flicks.",
+    "want": "A weather state machine (clear, few clouds, broken, overcast, fog, drizzle, rain, thunderstorm, snow flurries, steady snow, freezing rain, blowing snow, haze) whose odds come from Kitchener-Waterloo's monthly normals, one climate for the whole map: about 160 cm of snow a year over about 62 snow days, with January the snowiest and June to September snow-free. Changes blend over realistic times the way GTA V's weather does, and a day's weather persists and follows plausible fronts instead of random flicks.",
     "refs": [
       "https://currentresults.com/Weather/Canada/Ontario/Places/kitchener-waterloo-snowfall-totals-snow-accumulation-averages.php",
       "https://gta.wiki/w/Weather",
@@ -205,7 +205,7 @@
   },
   {
     "id": "city-tree-inventory",
-    "title": "Every city tree placed from the real inventory",
+    "title": "Every city tree in Waterloo and Kitchener placed from the real inventories",
     "kind": "tech",
     "basis": "place",
     "tier": 1,
@@ -213,8 +213,29 @@
       "placement-data",
       "tree-framework"
     ],
-    "want": "Import the City of Waterloo street tree inventory (about 61,000 records: 47,186 existing trees, 11,764 stumped, 1,331 proposed) with species, trunk diameter and street, park or cemetery type, and place each tree at its real spot with its real size. Trees outside the inventory, on campus and private yards, are filled from aerial imagery with the right species mix by neighbourhood age.",
+    "want": "Import both city tree inventories and place each tree at its real spot with its real species and trunk size: Waterloo's about 61,000 records (47,186 existing, 11,764 stumped, 1,331 proposed; street, park and cemetery) and Kitchener's about 100,000 (77,284 active, 18,194 removed, 2,514 planned and 2,089 potential plantings; 58,564 on boulevards, 22,321 in parks, 2,027 on golf courses, 1,255 in medians). The two use different species names and fields (Kitchener adds overhead wire type, park name and pruning block), so normalise them into one species list every tree item reads.",
     "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0",
+      "https://app2.kitchener.ca/appdocs/GISImages/GIS_Web_External/GIS_Metadata_Open_Data//Tree_Inventory.html"
+    ]
+  },
+  {
+    "id": "private-and-woodlot-trees",
+    "title": "Trees on private land, campuses and woodlots outside the city inventories",
+    "kind": "tech",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "city-tree-inventory",
+      "placement-data",
+      "tree-framework"
+    ],
+    "needs": [],
+    "want": "Both city inventories hold only city-owned trees, so every yard, campus, plaza, cemetery and woodlot tree is placed from canopy outlines and aerial imagery: Kitchener's 2019 LiDAR canopy layer (about 88,000 polygons, 27% canopy or 3,615 ha) and imagery for Waterloo. Each crown gets a believable species and size from its neighbourhood's age and the nearest inventory trees, so private canopy matches what a player sees from the street and from the flight.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Canopy_2019/FeatureServer",
+      "https://www.kitchener.ca/strategic-plans-and-projects/plans/urban-forest-strategy/",
       "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
     ]
   },
@@ -352,9 +373,11 @@
       "snow-clearing",
       "road-network-geometry"
     ],
-    "want": "Banks along curbs left by plows, windrows across the ends of driveways, cul-de-sac centre piles and cleared 1 m sidewalk paths, appearing in the city's real order: arterials like King Street within 6 hours, bus routes within 12, residential streets within 16 and cul-de-sacs within 24 hours after snow stops.",
+    "want": "Banks along curbs left by plows, windrows across the ends of driveways, cul-de-sac centre piles and cleared sidewalk paths, appearing in each city's real order. Waterloo clears arterials like King Street within 6 hours, bus routes within 12, residential streets within 16 and cul-de-sacs within 24; Kitchener plows Priority 1 arterials, then Priority 2 hills, curves and bus routes, then Priority 3 residential streets, all within 16 to 24 hours, restarting Priority 1 if snow resumes and after big storms loading banks into dump trucks under flashing lights, with the 20 shared boundary roads cleared jointly.",
     "refs": [
-      "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/how-we-clear-snow/"
+      "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/how-we-clear-snow/",
+      "https://www.kitchener.ca/en/living-in-kitchener/snow-plow-priorities-map.aspx",
+      "https://www.kitchener.ca/snow"
     ]
   },
   {
@@ -382,9 +405,10 @@
       "yard-and-driveway-work",
       "residential-driveways"
     ],
-    "want": "Residential walks and driveways cleared to different standards by each household (neat edges, half-done paths, snowblower plumes, ones nobody cleared), with the city requiring owners to clear sidewalks within 24 hours. Uncleared stretches next to cleared ones are part of every winter walk.",
+    "want": "Residential walks and driveways cleared to different standards by each household (neat edges, half-done paths, snowblower plumes, ones nobody cleared). Both cities give owners 24 hours after a snowfall, Kitchener to bare pavement including corner-lot windrows, and Kitchener's assisted clearing crews do approved residents' walks and driveway windrows within 24 hours of any snowfall over 2.5 cm, so cleared and uncleared stretches alternate on every winter walk.",
     "refs": [
-      "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/how-we-clear-snow/"
+      "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/how-we-clear-snow/",
+      "https://www.kitchener.ca/snow"
     ]
   },
   {
@@ -413,9 +437,10 @@
       "surface-weather-layer",
       "snow-clearing"
     ],
-    "want": "Brown slush along curbs and in crosswalks, grey crusted banks, white salt rings on asphalt, sidewalks and boots, and spray thrown up by passing cars, so mid-winter looks like a real Ontario city rather than a clean postcard. The city pre-treats with brine before storms, which leaves visible stripes on roads.",
+    "want": "Brown slush along curbs and in crosswalks, grey crusted banks, white salt rings on asphalt, sidewalks and boots, and spray thrown up by passing cars, so mid-winter looks like a real Ontario city rather than a clean postcard. Waterloo pre-treats roads with brine before storms, which leaves visible stripes, and Kitchener's snow-event declarations at 8 cm or more empty the streets of parked cars so plows leave cleaner curb lines.",
     "refs": [
-      "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/how-we-clear-snow/"
+      "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/how-we-clear-snow/",
+      "https://www.kitchener.ca/snow"
     ]
   },
   {
@@ -468,10 +493,11 @@
       "weather-system",
       "sky-and-atmosphere"
     ],
-    "want": "Ground fog pooling in the Laurel Creek valley, over Columbia Lake and Silver Lake and across the north campus fields on calm autumn and spring mornings, thicker city-wide advection fog in thaws, and freezing fog that rimes trees. Street lights form glowing halos and distant towers disappear.",
+    "want": "Ground fog pooling in the Laurel Creek valley, over Columbia Lake, Silver Lake and Victoria Park Lake, along the Grand River valley below the Homer Watson Park bluffs and Doon, over the Huron Natural Area wetlands and across the north campus fields on calm autumn and spring mornings, thicker map-wide advection fog in thaws, and freezing fog that rimes trees. Street lights form glowing halos and distant towers disappear.",
     "refs": [
       "https://weather.uwaterloo.ca/info.html",
-      "https://uwaterloo.ca/sustainability/operations/grounds"
+      "https://uwaterloo.ca/sustainability/operations/grounds",
+      "https://homerwatson.on.ca/visit/walking-tours/homer-watson-park/"
     ]
   },
   {
@@ -575,10 +601,11 @@
       "snow-cover-accumulation",
       "water-bodies-system"
     ],
-    "want": "Silver Lake, Columbia Lake, Laurel Lake and stormwater ponds freezing from the edges in December, snow-covered by January, open water near inlets, grey and slushy in March. Thin ice can break under the player and residents warn each other off it.",
+    "want": "Silver Lake, Columbia Lake, Laurel Lake, Victoria Park Lake and stormwater ponds freezing from the edges in December, snow-covered by January, open water near inlets such as Schneider Creek's mouth at Victoria Park, grey and slushy in March, with shelf ice along the Grand River's banks while its current stays open. Thin ice can break under the player and residents warn each other off it.",
     "refs": [
       "https://www.waterloo.ca/parks",
-      "https://uwaterloo.ca/sustainability/operations/grounds"
+      "https://www.kitchener.ca/parks-and-trails/parks/victoria-park",
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener"
     ]
   },
   {
@@ -606,8 +633,11 @@
       "street-lights",
       "pedestrian-scale-lights"
     ],
-    "want": "The light each street light really casts: warm 3000 K LED pools on regional and city roads after the region-wide LED conversion, the odd remaining sodium-orange fixture, brighter campus path lamps, and dark gaps between poles on residential streets. Pools brighten on snow and smear on wet roads.",
-    "refs": []
+    "want": "The light each street light really casts after the region-wide LED conversion of about 43,000 lights: warm-toned, dark-sky friendly LED pools on regional and city roads, Kitchener's roughly 16,000 smart LEDs that can be dimmed and report failures, the odd remaining sodium-orange fixture, brighter campus path lamps, and dark gaps between poles on residential streets. Pools brighten on snow and smear on wet roads.",
+    "refs": [
+      "https://www.observerxtra.com/changeover-led-streetlights-set-get-underway-townships-region/",
+      "https://www.570news.com/2018/02/12/kitcheners-digital-web-making-possible-test-smart-metering-monitor-parking/"
+    ]
   },
   {
     "id": "window-light-at-night",
@@ -658,6 +688,29 @@
     ]
   },
   {
+    "id": "downtown-kitchener-night-lighting",
+    "title": "Downtown Kitchener and City Hall at night",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "night-light-rendering",
+      "street-light-pools",
+      "commercial-night-lighting",
+      "holiday-lights"
+    ],
+    "needs": [
+      "Kitchener City Hall and Carl Zehr Square",
+      "King Street in downtown Kitchener"
+    ],
+    "want": "Downtown Kitchener after dark: City Hall at 200 King Street West washing Carl Zehr Square in coloured light on its real commemorative dates (emerald green for the 2023 coronation, colours on request under the city's illumination policy), the lit rink and square in winter, King Street's shopfronts, bars and ION platforms, and in December the Christkindl Market's lights along King and Gaukel streets. It is the brightest place on the Kitchener half of the map.",
+    "refs": [
+      "https://kitchener-ca.govstack.com/media/vojd1vqp/mun-fac-442-community-flag-raisings-flag-protocol.pdf",
+      "https://www.kitchener.ca/news/posts/kitchener-marks-coronation-of-his-majesty-king-charles-iii-by-joining-national-lighting-initiative/",
+      "https://www.kitchener.ca/news/posts/experience-the-magic-of-the-season-at-christkindl/"
+    ]
+  },
+  {
     "id": "residential-night-lighting",
     "title": "Porch lights, garages and backyard lights",
     "kind": "asset",
@@ -682,9 +735,11 @@
       "sky-and-atmosphere",
       "clouds"
     ],
-    "want": "Night sky brightness that varies by place: a washed-out sky in Uptown and around Conestoga Mall, a dome of glow toward Kitchener and Toronto, low clouds lit orange-grey from below, nights much brighter with snow on the ground, and darker skies at Laurel Creek Conservation Area and the north campus fields.",
+    "want": "Night sky brightness that varies by place: washed-out skies over Uptown Waterloo, downtown Kitchener and the big malls and power centres, a dome of glow toward Cambridge and Toronto, low clouds lit orange-grey from below, nights much brighter with snow on the ground, and darker skies at Laurel Creek Conservation Area, the north campus fields, Huron Natural Area and the Grand River valley at Homer Watson Park.",
     "refs": [
-      "https://uwaterloo.ca/sustainability/operations/grounds"
+      "https://uwaterloo.ca/sustainability/operations/grounds",
+      "https://www.kitchener.ca/parks-and-trails/parks/huron-natural-area/",
+      "https://homerwatson.on.ca/visit/walking-tours/homer-watson-park/"
     ]
   },
   {
@@ -756,9 +811,10 @@
       "wind-field",
       "yard-and-driveway-work"
     ],
-    "want": "Leaves dropping from each tree by species in October and November, building into drifts against curbs and fences, wet and matted after rain, crunching when dry and blown by wind. Boulevard leaves are raked to the curb for the city's loose-leaf collection by zone, piles get kicked through, and yard leaves go into paper yard-waste bags.",
+    "want": "Leaves dropping from each tree by species in October and November, building into drifts against curbs and fences, wet and matted after rain, crunching when dry and blown by wind. Both cities run loose-leaf curbside collection by zone: in Kitchener's leafy neighbourhoods residents may rake to the road only from the weekend before their week and before 7 a.m. on collection day, and eight Kitchener drop-off sites take loose leaves from early October to early December, while yard leaves elsewhere go into paper yard-waste bags.",
     "refs": [
-      "https://www.waterloo.ca/leafcollection"
+      "https://www.waterloo.ca/leafcollection",
+      "https://www.kitchener.ca/leaves"
     ]
   },
   {
@@ -771,9 +827,10 @@
       "seasonal-phenology",
       "tree-framework"
     ],
-    "want": "Each species turning its real colour at its real time: sugar maples orange and scarlet, red maples crimson, ginkgo bright yellow, honey locust gold, oaks russet and late, Norway maples holding green into November, so a mid-October walk through Waterloo Park or Westmount looks like the real peak.",
+    "want": "Each species turning its real colour at its real time: sugar maples orange and scarlet, red maples crimson, ginkgo bright yellow, honey locust gold, oaks russet and late, Norway maples (the commonest street tree in both cities) holding green into November, so a mid-October walk through Waterloo Park, Westmount, Victoria Park or the Grand River bluffs at Homer Watson Park looks like the real peak.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -833,9 +890,10 @@
       "curbs-and-gutters",
       "sidewalks"
     ],
-    "want": "The grass strip between curb and sidewalk on residential streets, planted medians on arterials, and long rough verges on Conestoga Parkway and Northfield Drive, with salt-burned edges each spring, tire ruts, and boulevard trees in the right rhythm.",
+    "want": "The grass strip between curb and sidewalk on residential streets (where Kitchener has 58,564 inventory trees), planted medians on arterials (1,255 median trees in Kitchener), and long rough verges on the Conestoga Parkway, Highway 401 and Northfield Drive, with salt-burned edges each spring, tire ruts, and boulevard trees in the right rhythm.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -848,9 +906,10 @@
       "lawn-grass-system",
       "campus-building-registry"
     ],
-    "want": "Mown open lawns around campus buildings, the big north campus and Columbia fields, Waterloo Park lawns, and natural-grass sports fields with painted lines and worn goalmouths, plus naturalized no-mow zones the university has let grow tall.",
+    "want": "Mown open lawns around campus buildings, the big north campus and Columbia fields, Waterloo Park and Victoria Park lawns, Kitchener's large sports parks, and natural-grass sports fields with painted lines and worn goalmouths, plus naturalized no-mow zones the university and both cities have let grow tall.",
     "refs": [
-      "https://uwaterloo.ca/sustainability/operations/grounds"
+      "https://uwaterloo.ca/sustainability/operations/grounds",
+      "https://www.kitchener.ca/parks-and-trails/parks/victoria-park"
     ]
   },
   {
@@ -890,9 +949,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "The commonest street tree in Waterloo, about 5,600 standing with an average trunk of 41 cm: broad dense crowns over older streets, purple Crimson King cultivars, narrow columnar forms, and leaves that stay green into November and drop late.",
+    "want": "The commonest street tree in both cities: about 5,900 in Waterloo averaging 41 cm and nearly 16,000 in Kitchener, where over 3,800 are red-leaved varieties and the rest include globe, columnar, Crimson King and Emerald Queen forms. Broad dense crowns over older streets, purple crowns among the green, and leaves that stay green into November and drop late.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -906,9 +966,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 3,900 street trees plus the backbone of local woodlots: tall oval crowns, grey furrowed bark on old trees, and the brightest orange and scarlet fall colour in the city.",
+    "want": "About 3,900 street trees in Waterloo and 5,300 in Kitchener (with cultivars such as Green Mountain, Legacy and Bonfire and some black maple), plus the backbone of local woodlots and the commonest tree in Victoria Park: tall oval crowns, grey furrowed bark on old trees, and the brightest orange and scarlet fall colour on the map.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -922,9 +983,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 4,100 street trees of red, Freeman and columnar red maple, with red spring flowers before leaf-out, smooth grey bark, and crimson fall colour on newer subdivision streets.",
+    "want": "About 4,150 red, Freeman and columnar red maples in Waterloo and 4,850 in Kitchener, including 1,600 Autumn Blaze and 2,150 recorded only as soft maple, with red spring flowers before leaf-out, smooth grey bark, and crimson fall colour on newer subdivision streets.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -938,9 +1000,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 460 large old trees averaging 32 cm trunks, with silvery leaf undersides that flash in wind, brittle limbs that drop in storms, and roots heaving sidewalks.",
+    "want": "About 460 in Waterloo and 1,230 in Kitchener averaging 41 cm, the biggest of them in Victoria Park where they average 67 cm, with silvery leaf undersides that flash in wind, brittle limbs that drop in storms, and roots heaving sidewalks.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -954,9 +1017,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Small and multi-stemmed maples used under hydro lines and in parks, plus weedy Manitoba maple (box elder) self-seeded along fences and lanes.",
+    "want": "Small and multi-stemmed maples used under hydro lines and in parks (hedge, Amur, tatarian, paperbark, Japanese and State Street maples; about 430 in Waterloo and 750 in Kitchener), plus weedy Manitoba maple (box elder), with about 310 large ones on Kitchener's inventory and many more self-seeded along fences and lanes.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -970,9 +1034,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 3,600 street trees, the main tree of parking lots, plazas and Uptown, with fine feathery leaves that cast light shade, gold fall colour and long twisted seed pods littering sidewalks in winter.",
+    "want": "About 3,600 in Waterloo and 4,300 in Kitchener (Shademaster, Skyline, Imperial and golden Sunburst among them), the main tree of parking lots, plazas, Uptown and downtown Kitchener, with fine feathery leaves that cast light shade, gold fall colour and long twisted seed pods littering sidewalks in winter.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -986,9 +1051,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 3,400 trees: native basswood with huge heart-shaped leaves and older littleleaf lindens averaging 38 cm, both covered in fragrant pale flowers in early July.",
+    "want": "About 3,400 in Waterloo and 7,100 in Kitchener, where littleleaf linden is the second commonest street tree at about 6,000 averaging 36 cm: native basswood with huge heart-shaped leaves and older littleleaf lindens, both covered in fragrant pale flowers in early July.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1002,9 +1068,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Emerald ash borer killed most of Waterloo's ash: the inventory records over 5,000 removed for EAB and about 440 white ash still standing, some treated and healthy, some dying with bark split and woodpecker strips. Stumps and replacement plantings mark where ash rows used to be.",
+    "want": "Emerald ash borer killed most of the region's ash: Waterloo's inventory records over 5,000 removed for EAB and about 590 still standing, and Kitchener's over 6,400 ash removed and about 310 standing averaging 44 cm, some treated and healthy, some dying with bark split and woodpecker strips. Stumps and replacement plantings mark where ash rows used to be.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1018,9 +1085,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 1,650 young street trees with corky warted bark, rough leaves and small purple fruit, planted widely as an ash replacement.",
+    "want": "About 1,700 young street trees in Waterloo and 2,570 in Kitchener with corky warted bark, rough leaves and small purple fruit, planted widely as an ash replacement and still among the top species being planted.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1034,9 +1102,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 2,000 small multi-stem trees with white blossom in late April, purple berries in June that stain sidewalks, and orange fall colour.",
+    "want": "About 2,170 small multi-stem trees in Waterloo and 2,450 in Kitchener with white blossom in late April, purple berries in June that stain sidewalks, and orange fall colour.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1050,9 +1119,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 1,300 small street trees under wires with creamy flower plumes in late June and shiny cherry-like bark.",
+    "want": "About 1,300 in Waterloo and over 4,000 in Kitchener, the commonest small street tree in Kitchener and the usual choice under wires, with creamy flower plumes in late June and shiny cherry-like bark.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1066,9 +1136,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 1,000 mostly young trees with coarse bare winter branches, large compound leaves and thick leathery pods.",
+    "want": "About 1,000 mostly young trees in Waterloo and 700 in Kitchener, mostly the seedless Espresso cultivar, with coarse bare winter branches, large compound leaves and thick leathery pods on the seeded trees.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1082,9 +1153,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 1,400 small trees: shaggy-barked ironwood, smooth muscular blue-beech and tight upright pyramidal hornbeam used in narrow boulevards.",
+    "want": "About 1,400 small trees in Waterloo and 310 in Kitchener: shaggy-barked ironwood (hop-hornbeam), smooth muscular blue-beech and tight upright pyramidal and European hornbeam used in narrow boulevards.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1098,9 +1170,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 940 trees with fan-shaped leaves that turn butter-yellow and drop almost all at once, and smelly fruit under female trees in November.",
+    "want": "About 960 in Waterloo and 1,350 in Kitchener, where Autumn Gold and Princeton Sentry lead current planting, with fan-shaped leaves that turn butter-yellow and drop almost all at once, and smelly fruit under the few female trees in November.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1114,9 +1187,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 1,100 small trees with orange-red berry clusters that hold into winter and attract birds.",
+    "want": "About 1,070 in Waterloo and 660 in Kitchener averaging 31 cm, mostly oakleaf with European and American mountain ash, with orange-red berry clusters that hold into winter and attract birds.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1130,9 +1204,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 930 street trees plus woodlot oaks, with pointed lobed leaves turning russet and red late in fall and acorns on the ground.",
+    "want": "About 950 street trees in Waterloo and 2,250 in Kitchener (with some pin, scarlet and black oak) plus woodlot oaks, with pointed lobed leaves turning russet and red late in fall and acorns on the ground.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1146,9 +1221,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 1,100 trees of native oaks with rounded lobes, deeply furrowed bark and wide spreading crowns, holding brown leaves into winter.",
+    "want": "About 1,100 in Waterloo and 1,780 in Kitchener of native bur, white, swamp white, shingle and chinkapin oaks with rounded lobes, deeply furrowed bark and wide spreading crowns, holding brown leaves into winter.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1162,9 +1238,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 550 trees including large old specimens averaging 37 cm trunks and narrow columnar forms on tight boulevards.",
+    "want": "About 530 in Waterloo and 880 in Kitchener, including large old specimens averaging about 30 cm and narrow columnar forms on tight boulevards.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1178,9 +1255,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 880 Callery and other pears with white spring blossom, glossy leaves turning wine-red late, and split limbs after storms.",
+    "want": "About 1,000 in Waterloo and 1,430 in Kitchener, mostly Callery pears such as Chanticleer and Redspire plus some fruiting common pear, with white spring blossom, glossy leaves turning wine-red late, and split limbs after storms.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1194,9 +1272,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 1,140 elms, mostly young disease-resistant American and hybrid elms with vase shapes, and some Siberian elm in rough areas.",
+    "want": "About 1,150 elms in Waterloo and 1,380 in Kitchener, mostly young disease-resistant Accolade, Homestead, Princeton and other American and hybrid elms with vase shapes, a few surviving old American elms, and about 230 large Siberian elms in rough areas.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1210,9 +1289,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 560 park and buffer spruces averaging 22 cm, forming dark windbreaks along berms and holding snow.",
+    "want": "About 560 park and buffer spruces in Waterloo and 1,330 in Kitchener averaging 23 cm, forming dark windbreaks along berms and holding snow.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1226,9 +1306,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Blue-grey Colorado spruce in front yards and parks and tall drooping Norway spruce in windbreaks and older estates.",
+    "want": "About 900 in Waterloo and 2,300 in Kitchener: blue-grey Colorado spruce in front yards and parks (about 1,470 in Kitchener) and tall drooping Norway spruce in windbreaks, older estates and Victoria Park, where they average 51 cm.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1242,9 +1323,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Freestanding cedars in parks, ravines and yards, about 560 on the inventory, distinct from cedar hedges.",
+    "want": "Freestanding cedars in parks, ravines and yards, about 560 on Waterloo's inventory and 780 on Kitchener's with about 100 in Victoria Park alone, distinct from cedar hedges.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1258,9 +1340,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Soft long-needled white pines, stiff dark Austrian pines along buffers and parking lots, and plantation-style red and Scots pine in natural areas.",
+    "want": "About 720 in Waterloo and 1,740 in Kitchener: stiff dark Austrian pines along buffers and parking lots (about 910 in Kitchener averaging 35 cm), soft long-needled white pines, and plantation-style red and Scots pine in natural areas.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1274,9 +1357,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 310 tamaracks in wet parks and stormwater ponds, the conifer that turns gold and drops its needles in late October.",
+    "want": "About 310 tamaracks in Waterloo and 130 tamaracks and European larches in Kitchener in wet parks and stormwater ponds, the conifers that turn gold and drop their needles in late October.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1290,9 +1374,11 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Dense shade-loving hemlocks in ravines and old woodlots with drooping tips and deep shade under them.",
+    "want": "Dense shade-loving hemlocks in ravines and old woodlots such as the Homer Watson Park bluffs, with about 80 on Waterloo's inventory and only 11 on Kitchener's, with drooping tips and deep shade under them.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0",
+      "https://homerwatson.on.ca/visit/walking-tours/homer-watson-park/"
     ]
   },
   {
@@ -1306,9 +1392,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 470 tall straight trees with tulip-shaped leaves and green and orange flowers high in the crown in June.",
+    "want": "About 500 in Waterloo and 600 in Kitchener, where it is now one of the main species being planted: tall straight trees with tulip-shaped leaves and green and orange flowers high in the crown in June.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1322,9 +1409,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 850 trees with camouflage-mottled peeling bark, big maple-like leaves and seed balls hanging through winter.",
+    "want": "About 850 in Waterloo and 1,640 in Kitchener, mostly young Bloodgood and Exclamation London planes, with camouflage-mottled peeling bark, big maple-like leaves and seed balls hanging through winter.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1338,9 +1426,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 470 flowering crabs averaging 24 cm, pink and white in May, with small fruit dropping and rotting on sidewalks in fall.",
+    "want": "About 470 flowering crabs in Waterloo and 1,080 in Kitchener, both averaging 24 cm, pink and white in May, with small fruit dropping and rotting on sidewalks in fall.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1354,9 +1443,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 480 small trees with magenta-pink flowers along bare branches in mid May and heart-shaped leaves.",
+    "want": "About 480 small trees in Waterloo and 210 in Kitchener, with more on Kitchener's planting list, showing magenta-pink flowers along bare branches in mid May and heart-shaped leaves.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1370,9 +1460,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 580 small trees with layered branches, white bracts in June and red fruit, often in shady yards and campus beds.",
+    "want": "About 600 small trees in Waterloo (pagoda, kousa and flowering dogwood) but only a few dozen in Kitchener, with layered branches, white bracts in June and red fruit, often in shady yards and campus beds.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1386,9 +1477,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "The city's diverse newer plantings, about 1,500 trees together, each with its own leaf shape and fall colour that make new streets look different from old ones.",
+    "want": "The newer diverse plantings, about 1,350 trees in Waterloo and 420 in Kitchener together: yellowwood, katsura, Amur maackia, hardy rubber tree, zelkova, black gum, sweetgum, magnolia, fringetree and seven-son flower, each with its own leaf shape and fall colour that make new streets look different from old ones.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1402,9 +1494,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 400 native cherries with dark plated bark, hanging white flower strings and dark fruit that birds spread.",
+    "want": "About 360 in Waterloo and 280 in Kitchener: native black cherry with dark plated bark, chokecherry and purple Shubert chokecherry with hanging white flower strings, plus sweet cherry, pin cherry and plums, with dark fruit that birds spread.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1418,9 +1511,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "About 185 trees plus old yard trees with late leaves, early drop and green husked nuts rolling on sidewalks in September.",
+    "want": "About 190 in Waterloo and 410 in Kitchener averaging 38 cm, plus old yard trees, with late leaves, early drop and green husked nuts rolling on sidewalks in September.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1434,9 +1528,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "White-barked birches in front yards and campus beds, peeling river birch near water, and failing old birches with dead tops.",
+    "want": "About 300 birches in Waterloo and 120 in Kitchener: white-barked paper and European birch in front yards and campus beds, peeling river birch near water, and failing old birches with dead tops.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1450,9 +1545,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Smooth grey beeches in woodlots and parks, holding pale bleached leaves through winter, often carved with initials.",
+    "want": "About 210 in Waterloo and 110 in Kitchener: smooth grey American beech in woodlots and parks and European and weeping beech in older yards, holding pale bleached leaves through winter, often carved with initials.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1466,9 +1562,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Shaggy-barked hickory in natural areas and buckeyes and horse chestnuts with candle-like flowers and shiny nuts in older parks and yards.",
+    "want": "About 410 in Waterloo and 310 in Kitchener: shaggy-barked shagbark and bitternut hickory in natural areas, and buckeyes and horse chestnuts (red and white) with candle-like flowers and shiny nuts in older parks and yards.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1482,9 +1579,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Small native trees and shrub-trees in parks and naturalized plantings, with thorns, late-fall yellow flowers on witch hazel, and fruit in season.",
+    "want": "About 650 in Waterloo and 140 in Kitchener: hawthorns, witch hazel with late-fall yellow flowers, pawpaw, nannyberry, alder, hop tree and Turkish hazel in parks and naturalized plantings, with thorns and fruit in season.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1498,9 +1596,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Weeping willows leaning over Silver Lake and stormwater ponds, crack and white willows along Laurel Creek, and shrubby willows in wet ground, the first trees to green in spring.",
+    "want": "Weeping willows leaning over Silver Lake, Victoria Park Lake and stormwater ponds, crack, black and white willows along Laurel Creek and the Grand River, and shrubby willows in wet ground, the first trees to green in spring; Kitchener's 230 inventory willows average 60 cm.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1514,9 +1613,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Fast-growing poplars in rough ground and creek edges, aspens with leaves that tremble in light wind, and cottonwood fluff drifting like snow in June.",
+    "want": "About 120 in Waterloo and 250 in Kitchener plus many unlisted wild ones: fast-growing cottonwood and balsam poplar on creek edges and Grand River flats, aspens with leaves that tremble in light wind, and cottonwood fluff drifting like snow in June.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1530,9 +1630,47 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Dense common buckthorn, Norway maple seedlings and tree-of-heaven thickets in woodlot edges, fence lines and rail corridors, with buckthorn's black berries holding into winter.",
+    "want": "Dense common and glossy buckthorn, Norway maple seedlings and tree-of-heaven thickets in woodlot edges, fence lines and rail corridors in both cities, with buckthorn's black berries holding into winter and Kitchener's Nature Stewards volunteers pulling it in natural areas.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0",
+      "https://www.kitchener.ca/knap"
+    ]
+  },
+  {
+    "id": "tree-catalpa-mulberry-and-russian-olive",
+    "title": "Catalpa, mulberry, Russian olive and Osage orange",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "tree-framework",
+      "city-tree-inventory",
+      "seasonal-phenology"
+    ],
+    "needs": [],
+    "want": "Older park and yard trees that the original families left out: about 160 northern catalpas in Kitchener averaging 42 cm with huge leaves, white June flowers and long bean pods, about 200 white mulberries staining sidewalks purple in July, about 200 silvery Russian olives, and the Osage orange hedgerow trees with green brain-like fruit (about 80 in Waterloo).",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "tree-firs-junipers-and-specialty-conifers",
+    "title": "Firs, Douglas fir, false cypress, junipers, yews and dawn redwood",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "tree-framework",
+      "city-tree-inventory",
+      "seasonal-phenology"
+    ],
+    "needs": [],
+    "want": "The less common conifers, about 160 in Waterloo and 400 in Kitchener: balsam and white fir, Douglas fir, Nootka false cypress, eastern red cedar and junipers, yews and the deciduous dawn redwood that turns rust-orange, each with its own silhouette and winter look in parks, cemeteries and older yards.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1547,9 +1685,11 @@
       "seasonal-phenology",
       "municipal-and-parks-workers"
     ],
-    "want": "Young caliper trees in new subdivisions and replacement plantings with mulch rings, stakes and ties, green watering bags in summer, white trunk guards in winter, and the city's 1,331 proposed planting spots filling in over game time.",
+    "want": "Young caliper trees in new subdivisions and replacement plantings with mulch rings, stakes and ties, green watering bags in summer and white trunk guards in winter, filling in over game time at Waterloo's 1,331 proposed spots and Kitchener's 2,514 planned and 2,089 potential planting spots. Kitchener's next plantings lean on Autumn Gold ginkgo, Espresso coffeetree, hackberry, tulip tree, redbud and London plane as it works toward 30% canopy in every ward by 2050.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0",
+      "https://www.kitchener.ca/strategic-plans-and-projects/plans/urban-forest-strategy/"
     ]
   },
   {
@@ -1563,9 +1703,10 @@
       "city-tree-inventory",
       "seasonal-phenology"
     ],
-    "want": "Fresh-cut and ground-out stumps, sawdust rings, sod patches and paint marks where trees were removed, from the 11,764 stumped records and the trees marked to be stumped or removed, so streets show their history of losses.",
+    "want": "Fresh-cut and ground-out stumps, sawdust rings, sod patches and paint marks where trees were removed, from Waterloo's 11,764 stumped records and trees marked to be stumped or removed and Kitchener's 18,194 removed records, so streets show their history of losses.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -1580,8 +1721,11 @@
       "seasonal-phenology",
       "utility-poles-and-wires"
     ],
-    "want": "Crowns lifted over sidewalks and roads to clearance height, V-shaped and L-shaped notches cut through crowns under overhead wires, and hard-pruned or topped trees, so the canopy fits the real street.",
-    "refs": []
+    "want": "Crowns lifted over sidewalks and roads to clearance height, V-shaped and L-shaped notches cut through crowns under overhead wires, and hard-pruned or topped trees, so the canopy fits the real street. Kitchener's inventory records the wire over each tree (about 6,100 under single-phase, 4,000 under three-phase and 125 under house services) and the block-pruning cycle each street is on, so recently pruned blocks look different from overdue ones.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0",
+      "https://www.kitchener.ca/strategic-plans-and-projects/plans/urban-forest-strategy/"
+    ]
   },
   {
     "id": "cedar-hedges",
@@ -1595,7 +1739,7 @@
       "seasonal-phenology",
       "residential-lot-layout"
     ],
-    "want": "The tall clipped white cedar hedges that wall off many Waterloo back and side yards, in every state from crisp and dense to brown, gappy and overgrown, bending under snow and wrapped in burlap in winter.",
+    "want": "The tall clipped white cedar hedges that wall off many back and side yards in both cities, in every state from crisp and dense to brown, gappy and overgrown, bending under snow and wrapped in burlap in winter.",
     "refs": []
   },
   {
@@ -1666,9 +1810,10 @@
       "seasonal-phenology",
       "planters-and-hanging-baskets"
     ],
-    "want": "City and business annual displays of petunias, geraniums, begonias, coleus and trailing plants in Uptown hanging baskets, street planters and entrance beds from late May to October, replaced by evergreen boughs in winter.",
+    "want": "City and business annual displays of petunias, geraniums, begonias, coleus and trailing plants in Uptown Waterloo and downtown Kitchener hanging baskets, street planters, Victoria Park's formal flower beds and entrance beds from late May to October, replaced by evergreen boughs in winter.",
     "refs": [
-      "https://www.waterloo.ca/parks"
+      "https://www.waterloo.ca/parks",
+      "https://www.kitchener.ca/parks-and-trails/parks/victoria-park"
     ]
   },
   {
@@ -1721,8 +1866,10 @@
       "vegetation-placement-rules",
       "seasonal-phenology"
     ],
-    "want": "Backyard raised beds of tomatoes, beans, zucchini and herbs, staked and caged, community garden plots with mixed tidiness, the university's food garden pilot, and their cycle from tilled soil in May to sprawling in August to frost-killed in October.",
+    "want": "Backyard raised beds of tomatoes, beans, zucchini and herbs, staked and caged, community garden plots with mixed tidiness at their real sites (Kitchener's inventory lists 39 community gardens, Waterloo has its own city-supported plots), the university's food garden pilot, and their cycle from tilled soil in May to sprawling in August to frost-killed in October.",
     "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Community_Gardens/FeatureServer",
+      "https://www.waterloo.ca/gardens",
       "https://uwaterloo.ca/sustainability/operations/grounds"
     ]
   },
@@ -1737,10 +1884,11 @@
       "seasonal-phenology",
       "wind-field"
     ],
-    "want": "Tall grass and wildflower areas (goldenrod, asters, milkweed, Queen Anne's lace, chicory, bergamot, big bluestem) in parks, hydro corridors, stormwater edges and the university's naturalized grounds, green in June, gold and purple in September, brown stalks over snow in winter.",
+    "want": "Tall grass and wildflower areas (goldenrod, asters, milkweed, Queen Anne's lace, chicory, bergamot, big bluestem) in parks, hydro corridors, stormwater edges, Kitchener's natural areas and floodplain meadows along the Grand River and the university's naturalized grounds, green in June, gold and purple in September, brown stalks over snow in winter.",
     "refs": [
       "https://uwaterloo.ca/ecology-lab/naturalized-gardens",
-      "https://uwaterloo.ca/sustainability/operations/grounds"
+      "https://uwaterloo.ca/sustainability/operations/grounds",
+      "https://www.kitchener.ca/news/posts/green-spaces-in-kitchener-now-qualified-as-protected-areas/"
     ]
   },
   {
@@ -1755,10 +1903,11 @@
       "water-bodies-system",
       "stormwater-ponds"
     ],
-    "want": "Cattails, bulrushes, sedges, reed canary grass and invasive phragmites around stormwater ponds, Laurel Creek, Columbia Lake and the campus constructed wetland, with brown seed heads bursting in winter and lily pads on still water.",
+    "want": "Cattails, bulrushes, sedges, reed canary grass and invasive phragmites around stormwater ponds, Laurel Creek, Columbia Lake, the campus constructed wetland, Huron Natural Area, Kitchener's Borden and Laurentian wetlands and the Doon Valley golf course wetlands by the Grand River, with brown seed heads bursting in winter and lily pads on still water.",
     "refs": [
       "https://uwaterloo.ca/ecology-lab/naturalized-gardens",
-      "https://uwaterloo.ca/sustainability/operations/grounds"
+      "https://www.kitchener.ca/news/posts/green-spaces-in-kitchener-now-qualified-as-protected-areas/",
+      "https://www.kitchener.ca/en/recreation-and-sports/doon-valley-golf-course.aspx"
     ]
   },
   {
@@ -1771,11 +1920,14 @@
       "tree-framework",
       "city-tree-inventory",
       "seasonal-phenology",
-      "ground-cover-and-mulch"
+      "ground-cover-and-mulch",
+      "private-and-woodlot-trees"
     ],
-    "want": "Sugar maple and beech woodlots, cedar ravines and mixed creek-side forests in places like Laurel Creek Conservation Area, Hillside Park and the campus Environmental Reserve, with saplings, ferns, trilliums and mayapples in spring, fallen logs, leaf litter and dense buckthorn at edges.",
+    "want": "Sugar maple and beech woodlots, cedar and hemlock ravines and mixed creek-side forests in places like Laurel Creek Conservation Area, Hillside Park, the campus Environmental Reserve, Steckle Woods, Tilt's Bush, Natchez Woods and Homer Watson Park, with saplings, ferns, trilliums and mayapples in spring, fallen logs, leaf litter and dense buckthorn at edges.",
     "refs": [
-      "https://uwaterloo.ca/sustainability/operations/grounds"
+      "https://uwaterloo.ca/sustainability/operations/grounds",
+      "https://www.kitchener.ca/news/posts/green-spaces-in-kitchener-now-qualified-as-protected-areas/",
+      "https://homerwatson.on.ca/visit/walking-tours/homer-watson-park/"
     ]
   },
   {
@@ -1791,9 +1943,11 @@
       "wetland-vegetation",
       "creeks-and-streams"
     ],
-    "want": "The vegetation along Laurel Creek and its tributaries from the conservation area through campus to Waterloo Park: willows, dogwood thickets, jewelweed, nettles, eroded banks with exposed roots and flood debris caught in branches after spring melt.",
+    "want": "The vegetation along Laurel Creek from the conservation area through campus to Waterloo Park, Schneider Creek into Victoria Park, Idlewood and Strasburg creeks and the Grand River banks through Kitchener: willows, silver maple and cottonwood, dogwood thickets, jewelweed, nettles, eroded banks with exposed roots and flood debris caught in branches after spring melt.",
     "refs": [
-      "https://uwaterloo.ca/sustainability/operations/grounds"
+      "https://uwaterloo.ca/sustainability/operations/grounds",
+      "https://www.kitchener.ca/parks-and-trails/trails/walter-bean-grand-river-trail",
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener"
     ]
   },
   {
@@ -1897,6 +2051,188 @@
     ]
   },
   {
+    "id": "victoria-park-plantings",
+    "title": "Victoria Park trees, flower beds and lakeshore",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "tree-framework",
+      "city-tree-inventory",
+      "seasonal-phenology",
+      "annual-flower-beds-and-baskets",
+      "tree-silver-maple",
+      "tree-sugar-maple",
+      "tree-willows"
+    ],
+    "needs": [
+      "Victoria Park layout, lake, islands and bridges"
+    ],
+    "want": "Kitchener's oldest park, opened in 1896, planted to match the real one: about 1,350 inventory trees averaging 35 cm, led by sugar maples, white cedars, silver maples averaging 67 cm, red oaks, Norway spruce and Austrian pine, some of the largest park trees in the city, plus the formal flower beds and the willows (22 on the inventory) and plantings along the 2.2 km stone-block shoreline of the lake and its three islands. Walks from downtown Kitchener pass under the right canopy in every season.",
+    "refs": [
+      "https://www.kitchener.ca/parks-and-trails/parks/victoria-park",
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "victoria-park-holiday-lights",
+    "title": "Victoria Park holiday light display",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "holiday-lights",
+      "night-light-rendering",
+      "victoria-park-plantings",
+      "lake-and-pond-ice"
+    ],
+    "needs": [
+      "Victoria Park layout, lake, islands and bridges"
+    ],
+    "want": "The free nightly display of festive lights on the trees, buildings and bridges of Victoria Park through the holiday season, reflected in open water or glowing on snow and ice, with residents walking loops of the lake after dark. It is downtown Kitchener's counterpart to Waterloo Park's Wonders of Winter.",
+    "refs": [
+      "https://www.kitchener.ca/news/posts/the-holiday-season-arrives-in-kitchener/",
+      "https://www.kitchener.ca/parks-and-trails/parks/victoria-park"
+    ]
+  },
+  {
+    "id": "huron-natural-area",
+    "title": "Huron Natural Area forest, wetland and meadows",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "woodlots-and-understory",
+      "wetland-vegetation",
+      "naturalized-meadows",
+      "young-planted-trees"
+    ],
+    "needs": [
+      "Huron Natural Area trails, lookouts and natural playground"
+    ],
+    "want": "Kitchener's biggest natural space, more than 250 acres of protected forest and wetland with over 7 km of trails, lookouts and a natural playground off Trillium Drive, with its real mix of mature woods, wetland and young restoration plantings (its 248 inventory trees average 9 cm). Players and residents hike, run school programs and forest-bathing walks there.",
+    "refs": [
+      "https://www.kitchener.ca/parks-and-trails/parks/huron-natural-area/",
+      "https://www.kitchener.ca/knap",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "homer-watson-park-forest",
+    "title": "Homer Watson Park bluff forest above the Grand River",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "woodlots-and-understory",
+      "tree-eastern-hemlock",
+      "tree-pines",
+      "tree-eastern-white-cedar",
+      "riparian-creek-vegetation"
+    ],
+    "needs": [
+      "Grand River in Kitchener",
+      "Homer Watson Park trails"
+    ],
+    "want": "The 250-acre park saved from the sawmill as Cressman Bush in 1913 and protected by Kitchener in 1976: pine, spruce, cedar thickets, hemlock and mixed swamp forest with dwarf ginseng and fiddleheads, on high steep wooded bluffs looking over the Grand River to Bechtel's Ford, joined to the woods of neighbouring Tilt's Bush. It is the place on the map where the river valley looks wild.",
+    "refs": [
+      "https://homerwatson.on.ca/visit/walking-tours/homer-watson-park/",
+      "https://www.kitchener.ca/news/posts/green-spaces-in-kitchener-now-qualified-as-protected-areas/",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "grand-river-valley-woodlands",
+    "title": "Grand River valley woodlands, bluffs and floodplain in Kitchener",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "riparian-creek-vegetation",
+      "woodlots-and-understory",
+      "naturalized-meadows",
+      "tree-willows",
+      "tree-poplars-and-aspen",
+      "tree-silver-maple"
+    ],
+    "needs": [
+      "Grand River in Kitchener",
+      "Walter Bean Grand River Trail in Kitchener"
+    ],
+    "want": "The green ribbon along the more than 25 km of Walter Bean Trail through Kitchener from Kiwanis Park to Doon Valley: floodplain meadows, willow and cottonwood flats and backwaters, cedar and maple bluffs, and the protected Grand River natural areas at the Sims Estate, Pioneer Tower and Kolb Park, plus Stanley Park Conservation Area with about 500 inventory trees. It changes with the seasons and the river's floods and joins Waterloo's Grand River edge at RIM Park.",
+    "refs": [
+      "https://www.kitchener.ca/parks-and-trails/trails/walter-bean-grand-river-trail",
+      "https://www.kitchener.ca/news/posts/green-spaces-in-kitchener-now-qualified-as-protected-areas/",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "kitchener-woodlots-and-wetlands",
+    "title": "Kitchener's protected woodlots and wetlands",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "woodlots-and-understory",
+      "wetland-vegetation",
+      "riparian-creek-vegetation",
+      "naturalized-meadows"
+    ],
+    "needs": [],
+    "want": "The rest of the 20 Kitchener properties (585 ha) qualified as protected areas in 2022, each with its own real forest or wetland type: Steckle Woods, Tilt's Bush, Lackner, Topper, Brigadoon and Natchez Woods, the Borden and Laurentian wetlands, Lakeside, Idlewood, Briarfield and Springmount parks, Doon South Creek, Carisbrook Drive and Pinnacle Hill. Residents walk dogs and join guided nature walks in them, and they break up the subdivisions with real woods.",
+    "refs": [
+      "https://www.kitchener.ca/news/posts/green-spaces-in-kitchener-now-qualified-as-protected-areas/",
+      "https://www.kitchener.ca/knap",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "rockway-gardens",
+    "title": "Rockway Gardens and the Rockery",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "perennial-flower-beds",
+      "annual-flower-beds-and-baskets",
+      "spring-bulbs",
+      "water-spray-and-splash-effects"
+    ],
+    "needs": [
+      "Rockway Gardens paths, pools and cascades"
+    ],
+    "want": "The three-hectare floral display on King Street East kept by the Kitchener Horticultural Society since 1930, with the Rockery built by Depression relief workers from 2,000 tons of Sheffield limestone in a design that mirrors Canada's geography, one cascade of five pools standing for the Great Lakes, now a Cultural Heritage Landscape. Its beds, pools and young trees (about 280 on the inventory) change from bulbs to summer annuals to bare winter stone.",
+    "refs": [
+      "https://www.hmdb.org/m.asp?m=306891",
+      "https://www.hmdb.org/m.asp?m=306890",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "cemetery-trees-and-grounds",
+    "title": "Cemetery trees and grounds",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "tree-framework",
+      "city-tree-inventory",
+      "seasonal-phenology",
+      "campus-and-park-turf",
+      "waterloo-cemeteries",
+      "private-and-woodlot-trees"
+    ],
+    "needs": [
+      "Kitchener cemeteries"
+    ],
+    "want": "The old trees and mown grounds of every cemetery on the map: Waterloo's 1,549 cemetery trees and Kitchener's Woodland Cemetery, whose 475 trees average 62 cm, the largest of any big site on Kitchener's inventory, and Williamsburg Cemetery's 471. Big spreading maples, oaks and spruces over rows of stones and leaf drop over graves.",
+    "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
+    ]
+  },
+  {
     "id": "severe-weather-events",
     "title": "Severe weather events",
     "kind": "activity",
@@ -1907,9 +2243,10 @@
       "thunderstorms-and-lightning",
       "snow-cover-accumulation"
     ],
-    "want": "Rare high-impact days with real local frequency: heat warnings, snow squalls off Lake Huron, a 25 cm storm, ice storms, damaging windstorms and the occasional tornado warning, each changing traffic, transit, closures and what residents do.",
+    "want": "Rare high-impact days with real local frequency: heat warnings, snow squalls off Lake Huron, a 25 cm storm, ice storms, damaging windstorms and the occasional tornado warning, each changing traffic, transit, closures and what residents do. Kitchener's own thresholds set the response: a snow event at 8 cm bans street parking, and a significant weather event is over 20 cm in 24 hours or over 20 mm of ice from freezing rain lasting more than 12 hours.",
     "refs": [
-      "https://currentresults.com/Weather/Canada/Ontario/Places/kitchener-waterloo-snowfall-totals-snow-accumulation-averages.php"
+      "https://currentresults.com/Weather/Canada/Ontario/Places/kitchener-waterloo-snowfall-totals-snow-accumulation-averages.php",
+      "https://www.kitchener.ca/snow"
     ]
   },
   {
@@ -1938,9 +2275,10 @@
       "wind-field",
       "damage-repair-crews"
     ],
-    "want": "Broken limbs and occasional uprooted trees across roads, yards and cars after storms, with 241 trees in the inventory removed for storm damage, and crews with chippers clearing them over the following days.",
+    "want": "Broken limbs and occasional uprooted trees across roads, yards and cars after storms, with 241 trees in Waterloo's inventory removed for storm damage and old silver maples, willows and pears failing first in both cities, and crews with chippers clearing them over the following days.",
     "refs": [
-      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/ArcGIS/rest/services/Street_Tree_Inventory/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
     ]
   },
   {
@@ -2118,8 +2456,10 @@
       "unpaved-ground",
       "game-clock"
     ],
-    "want": "Corn, soybean, wheat and hay fields at Waterloo's western and northern edges, with furrows, tramlines and field entrances: ploughed brown in spring, tall corn by August, stubble and round bales in fall and snow-covered in winter. Driving across them is slow and leaves ruts.",
-    "refs": []
+    "want": "Corn, soybean, wheat and hay fields at Waterloo's western and northern edges and across southwest Kitchener's Dundee lands, which are still mostly farmed or protected even though a plan for about 34,000 people and jobs took effect in 2026, with furrows, tramlines and field entrances: ploughed brown in spring, tall corn by August, stubble and round bales in fall and snow-covered in winter. Driving across them is slow and leaves ruts, and fields give way to subdivision grading over game years.",
+    "refs": [
+      "https://www.engagewr.ca/dundeesecondaryplan"
+    ]
   },
   {
     "id": "golf-course-turf",
@@ -2132,8 +2472,15 @@
       "grey-silo-golf-course",
       "westmount-golf-country-club"
     ],
-    "want": "Fairways, greens, roughs, bunkers and tree lines at the city's golf courses, such as Grey Silo by RIM Park, mown in their real patterns and closed under snow.",
-    "refs": []
+    "want": "Fairways, greens, roughs, bunkers and tree lines at every golf course on the map, mown in their real patterns and closed under snow: Grey Silo by RIM Park, Westmount, Kitchener's tree-lined 1935 Stanley Thompson par-70 Rockway course, and Doon Valley's 18-hole par-72 course, Classic 9 and pitch and putt among wetlands beside the Grand River. Kitchener's inventory alone records 2,027 golf course trees.",
+    "refs": [
+      "https://www.kitchener.ca/en/recreation-and-sports/rockway-golf-course.aspx",
+      "https://www.kitchener.ca/en/recreation-and-sports/doon-valley-golf-course.aspx",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
+    ],
+    "needs": [
+      "Rockway and Doon Valley golf courses"
+    ]
   },
   {
     "id": "utility-and-rail-corridor-vegetation",
@@ -2148,8 +2495,10 @@
       "railway-track-kit",
       "conestoga-parkway"
     ],
-    "want": "Mown or brushy strips under hydro towers, sumac and buckthorn along rail and trail corridors, and salt-tolerant grasses and phragmites in highway ditches.",
-    "refs": []
+    "want": "Mown or brushy strips under hydro towers, including Kitchener's hydro corridor trails (the Hydro Corridor, Forest Heights and Laurentian trails carry over 2,100 inventory trees between them), sumac and buckthorn along rail and trail corridors, and salt-tolerant grasses and phragmites in highway ditches.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tree_Inventory/FeatureServer/0"
+    ]
   },
   {
     "id": "christmas-trees",
@@ -2176,8 +2525,10 @@
       "night-light-rendering",
       "building-shell-generator"
     ],
-    "want": "String lights on houses, trees and shrubs from late November to early January in every style from tasteful to overwhelming, lit trees in Uptown's public square and winter light displays in Waterloo Park, turned on and off on residents' timers.",
+    "want": "String lights on houses, trees and shrubs from late November to early January in every style from tasteful to overwhelming, turned on and off on residents' timers, plus the public displays: lit trees in Uptown's public square, Wonders of Winter in Waterloo Park, Victoria Park's lights on its trees, buildings and bridges, and the lights and decorations along King Street, Gaukel Street and Carl Zehr Square for Kitchener's Christkindl Market.",
     "refs": [
+      "https://www.kitchener.ca/news/posts/the-holiday-season-arrives-in-kitchener/",
+      "https://www.kitchener.ca/news/posts/experience-the-magic-of-the-season-at-christkindl/",
       "https://www.waterloo.ca/parks"
     ]
   },
@@ -2191,8 +2542,11 @@
       "night-light-rendering",
       "sky-and-atmosphere"
     ],
-    "want": "Fireworks bursts that light the sky, clouds, smoke trails and ground, for Canada Day at Columbia Lake and other real events, plus small backyard fireworks on Victoria Day.",
-    "refs": []
+    "want": "Fireworks bursts that light the sky, clouds, smoke trails and ground, for Canada Day at Columbia Lake and over downtown Kitchener's celebration at Carl Zehr Square and other real events, plus small backyard fireworks on Victoria Day and Canada Day, which Kitchener allows only on private property from 9 to 11 p.m.",
+    "refs": [
+      "https://www.kitchener.ca/canadaday",
+      "https://www.kitchener.ca/news/posts/city-of-kitchener-s-guide-to-a-safe-and-fun-canada-day-2026/"
+    ]
   },
   {
     "id": "aurora-and-rare-sky-events",

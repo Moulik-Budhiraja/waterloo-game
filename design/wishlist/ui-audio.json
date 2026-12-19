@@ -1,7 +1,7 @@
 [
   {
     "id": "city-map-data",
-    "title": "One map dataset for the minimap, full map, phone and GPS",
+    "title": "One map dataset for Waterloo and Kitchener",
     "kind": "tech",
     "basis": "place",
     "tier": 2,
@@ -13,10 +13,11 @@
       "building-classification",
       "maps-app-backend"
     ],
-    "want": "A single vector map of the whole city built from OpenStreetMap and City of Waterloo data: roads with names and classes, building footprints with names and University of Waterloo building codes, paths, parks, water, rail, ION stops and neighbourhood boundaries such as Clair Hills, Eastbridge, Lakeshore, Laurelwood, Mary Allen, Uptown and Vista Hills. The minimap, full map, phone maps, GPS routing and street-name captions all read it, so a road renamed or added in one place is right everywhere.",
+    "want": "A single vector map of both cities built from OpenStreetMap and the City of Waterloo and City of Kitchener open data: roads with names and classes, address points tagged with their city so King St N in Waterloo and King St W or E in Kitchener never mix, building footprints with names and University of Waterloo codes, paths, parks, water including the Grand River and Victoria Park's lake, rail, all 19 ION stations from Conestoga to Fairway, the city line, and neighbourhood names from Waterloo's list (Clair Hills, Eastbridge, Lakeshore, Uptown) and Kitchener's (Victoria Park, Cherry Park, Mill-Courtland, Bridgeport, Doon Pioneer Park, Stanley Park, Williamsburg). The minimap, full map, phone maps, GPS routing and captions all read it.",
     "refs": [
       "https://www.waterloo.ca/en/neighbourhoods/find-a-neighbourhood.aspx",
-      "https://uwaterloo.ca/plant-operations/"
+      "https://www.kitchener.ca/neighbourhoodassociations",
+      "https://www.kitchener.ca/council-and-city-administration/data-and-maps/open-data/"
     ]
   },
   {
@@ -46,14 +47,14 @@
       "ui-framework",
       "city-map-data"
     ],
-    "want": "The corner minimap rotates with the camera, draws roads, building footprints, paths and water from the shared map data, zooms out with vehicle speed and in when indoors, and shows blips for the player's car, home, waypoint, active commitments and nearby services. It replaces the current static campus thumbnail and works for the whole city, not only the campus circle.",
+    "want": "The corner minimap rotates with the camera, draws roads, building footprints, paths and water from the shared map data, zooms out with vehicle speed and further on the Conestoga Parkway, Highway 8 and Highway 401, zooms in when indoors, and shows blips for the player's car, home, waypoint, active commitments and nearby services. It replaces the current static campus thumbnail and works everywhere in Waterloo and Kitchener, not only the campus circle.",
     "refs": [
       "https://gta.wiki/w/Wanted_Level_in_GTA_V"
     ]
   },
   {
     "id": "full-map-screen",
-    "title": "Full city map with pan, zoom and street-level detail",
+    "title": "Full map of Waterloo and Kitchener with pan, zoom and street-level detail",
     "kind": "ui",
     "basis": "both",
     "tier": 2,
@@ -61,10 +62,11 @@
       "ui-framework",
       "city-map-data"
     ],
-    "want": "A pause-screen map of all of Waterloo that zooms smoothly from the whole city down to individual buildings and paths, with street names, building names and codes (MC, DC, E7, SLC), neighbourhood names, parks and the ION line. It keeps today's time-and-weather panel and travel pins and grows to the whole map as the world grows.",
+    "want": "A pause-screen map of Waterloo and Kitchener that zooms smoothly from both cities down to individual buildings and paths, with street names, building names and codes (MC, DC, E7, SLC), neighbourhood names in both cities, a faint city line, parks, the Grand River, the Conestoga Parkway, Highway 8 and Highway 401, and the full ION line from Conestoga to Fairway. It keeps today's time-and-weather panel and travel pins, adds Kitchener pins such as City Hall, the Aud, both hospitals and Fairview Park Mall, and marks which parts of the map are built so it grows with the world.",
     "refs": [
       "https://www.waterloo.ca/en/neighbourhoods/find-a-neighbourhood.aspx",
-      "https://uwaterloo.ca/plant-operations/"
+      "https://www.kitchener.ca/neighbourhoodassociations",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
     ]
   },
   {
@@ -195,10 +197,11 @@
       "ui-framework",
       "audio-system"
     ],
-    "want": "Subtitles for every line of speech the player can hear, with speaker names once known, direction arrows for off-screen speakers and a translated line for residents speaking Mandarin, Arabic, Hindi, Spanish or Punjabi; plus optional captions for important sounds such as [siren approaching], [dog barking behind you] and [glass breaks]. They are on before the first spoken line, sized and backed for contrast, and nearby overheard chatter is captioned less prominently than speech aimed at the player.",
+    "want": "Subtitles for every line of speech the player can hear, with speaker names once known, direction arrows for off-screen speakers and a translated line for residents speaking another language, led by Waterloo's top home languages (Mandarin, Arabic, Hindi, Spanish, Punjabi) and Kitchener's (Spanish, Arabic, Serbian, Romanian, Mandarin); plus optional captions for important sounds such as [siren approaching], [dog barking behind you] and [glass breaks]. They are on before the first spoken line, sized and backed for contrast, and overheard chatter is captioned less prominently than speech aimed at the player.",
     "refs": [
       "https://gameaccessibilityguidelines.com/full-list/",
-      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://www.regionofwaterloo.ca/media/x0qosp55/census-bulletin-4-language-access.pdf"
     ]
   },
   {
@@ -293,9 +296,10 @@
       "resident-model",
       "sound-asset-pipeline"
     ],
-    "want": "A way to give each of the city's residents a consistent voice by age, gender, personality and accent, including English with the accents of Waterloo's top home languages (Mandarin, Arabic, Hindi, Spanish, Punjabi) and French, using original performances or licensed voice synthesis, with lip-sync timing and processing for phone, radio, PA and walkie-talkie. The same resident sounds the same in a bark, a call and a conversation.",
+    "want": "A way to give each resident of both cities a consistent voice by age, gender, personality and accent, including English with the accents of the most common home languages (Mandarin, Arabic, Hindi, Spanish and Punjabi in Waterloo; Spanish, Arabic, Serbian, Romanian and Mandarin in Kitchener) and French, using original performances or licensed voice synthesis, with lip-sync timing and processing for phone, radio, PA and walkie-talkie. The same resident sounds the same in a bark, a call and a conversation.",
     "refs": [
-      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://www.regionofwaterloo.ca/media/x0qosp55/census-bulletin-4-language-access.pdf"
     ]
   },
   {
@@ -413,9 +417,10 @@
       "ui-framework",
       "city-map-data"
     ],
-    "want": "When the player enters a new neighbourhood, campus area or building, a short caption shows its name and the street under the minimap, like \"Columbia St W · Lakeshore\" or \"MC · Mathematics & Computer\", replacing today's large place banner. Inside buildings it shows the floor, and it never repeats while the player hovers on a boundary.",
+    "want": "When the player enters a new neighbourhood, campus area or building, a short caption shows its name and the street under the minimap, like \"Columbia St W · Lakeshore\", \"Courtland Ave E · Mill-Courtland\" or \"MC · Mathematics & Computer\", replacing today's large place banner. Crossing the Waterloo and Kitchener city line adds the city name once, inside buildings it shows the floor, and it never repeats while the player hovers on a boundary.",
     "refs": [
-      "https://www.waterloo.ca/en/neighbourhoods/find-a-neighbourhood.aspx"
+      "https://www.waterloo.ca/en/neighbourhoods/find-a-neighbourhood.aspx",
+      "https://www.kitchener.ca/neighbourhoodassociations"
     ]
   },
   {
@@ -482,8 +487,10 @@
       "full-map-screen",
       "map-icon-set"
     ],
-    "want": "A search box for addresses, streets, businesses, buildings and contacts, and toggleable layers for food, shopping, services, transit, parking, washrooms, ATMs, the player's properties and commitments, with a legend. The map remembers the last filters and never covers the city in so many icons that streets disappear.",
-    "refs": []
+    "want": "A search box for addresses, streets, businesses, buildings and contacts in both cities, which asks which city when an address exists in each and understands that King Street changes from North to West and East at the city line, and toggleable layers for food, shopping, services, transit, parking, washrooms, ATMs, hospitals, the player's properties and commitments, with a legend. The map remembers the last filters and never covers the city in so many icons that streets disappear.",
+    "refs": [
+      "https://www.kitchener.ca/council-and-city-administration/data-and-maps/open-data/"
+    ]
   },
   {
     "id": "transit-map-overlay",
@@ -497,9 +504,13 @@
       "grt-network-and-timetables",
       "ion-line-operations"
     ],
-    "want": "A transit layer drawing the ION line and every GRT route the map covers, with stops, platforms and live vehicle positions like GRT's real-time map, and next departures when the player hovers a stop. It shares data with the phone transit app.",
+    "want": "A transit layer drawing the ION line from Conestoga to Fairway and every GRT route the map covers in both cities, with stops, platforms and live vehicle positions like GRT's real-time map, GO and VIA trains on the line through Kitchener station, and next departures when the player hovers a stop. It shares data with the phone transit app.",
     "refs": [
-      "https://www.grt.ca/en/index.aspx"
+      "https://www.grt.ca/en/index.aspx",
+      "https://en.wikipedia.org/wiki/Kitchener_station"
+    ],
+    "needs": [
+      "GO and VIA trains at Kitchener station"
     ]
   },
   {
@@ -656,7 +667,7 @@
       "save-state",
       "human-body-generator"
     ],
-    "want": "The first-run creator for the player's face, body, height, build, skin, hair, voice and starting clothes, drawing on the same generators as the city's residents, with presets and a randomise button, previewed walking in a real place on campus. Height and build feed the body, so a taller player sees over crowds and reaches higher ledges. It also sets the background (new student, co-op student, local worker) that decides the starting home and belongings.",
+    "want": "The first-run creator for the player's face, body, height, build, skin, hair, voice and starting clothes, drawing on the same generators as the city's residents, with presets and a randomise button, previewed walking in a real place on campus. Height and build feed the body, so a taller player sees over crowds and reaches higher ledges. It also sets the background (new student, co-op student, local worker in Waterloo or Kitchener) that decides the starting home and belongings.",
     "refs": [
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
     ]
@@ -874,11 +885,13 @@
       "transit-map-overlay",
       "grt-network-and-timetables",
       "ion-line-operations",
-      "transit-fares-and-inspection"
+      "transit-fares-and-inspection",
+      "intercity-trains"
     ],
-    "want": "A trip planner and real-time departures for the ION and every GRT route in the map, with service alerts and holiday schedules from the same clock, fare card balance and top-up, and a live map of buses and trains. It mirrors GRT's real tools under our own name.",
+    "want": "A trip planner and real-time departures for the ION and every GRT route in the map, plus GO and VIA trains from Kitchener station (about ten GO trains each way on weekdays and one VIA round trip a day), with service alerts and holiday schedules from the same clock, fare card balance and top-up, and a live map of buses and trains. It mirrors GRT's real tools under our own name.",
     "refs": [
-      "https://www.grt.ca/en/index.aspx"
+      "https://www.grt.ca/en/index.aspx",
+      "https://en.wikipedia.org/wiki/Kitchener_station"
     ]
   },
   {
@@ -911,6 +924,24 @@
     ],
     "want": "One bank service on phone and laptop with chequing and savings balances, transaction history in plain merchant names, e-transfers to contacts, bill payments for rent, phone and fines, and card lock when a card is stolen. Residents use the same bank, so a stolen phone may open someone else's account.",
     "refs": []
+  },
+  {
+    "id": "utility-accounts-site",
+    "title": "Utility account sites: gas, water and electricity",
+    "kind": "ui",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "web-browser-and-sites",
+      "utilities-accounts-and-bills",
+      "phone-banking-app"
+    ],
+    "needs": [],
+    "want": "Online accounts for the utilities that serve the player's address: a Kitchener utility in the spirit of Kitchener Utilities for natural gas, water, sewer, stormwater and rental water heaters; Waterloo's tax and water billing; and the region's electricity company with an outage map. The player sets up service when moving in, reads bills that follow real use and season, pays from the bank, and gets overdue and disconnection notices; a gas smell page says to leave and call 911.",
+    "refs": [
+      "https://www.kitchenerutilities.ca/",
+      "https://www.waterloo.ca/council-and-city-administration/call-or-visit-us/"
+    ]
   },
   {
     "id": "phone-emergency-calls",
@@ -1137,7 +1168,7 @@
       "news-outlets",
       "criminal-investigations"
     ],
-    "want": "An original Waterloo news outlet that reports what actually happened in the game: crimes with blurred descriptions of the suspect, crashes, fires, arrests, weather, council decisions, campus news and events, published hours later on its site, read in radio bulletins and shown on TV. Residents read it and talk about it.",
+    "want": "An original regional news outlet that reports what actually happened in the game in both cities: crimes with blurred descriptions of the suspect, crashes on the Parkway and Highway 8, fires, arrests, weather, Waterloo, Kitchener and Region council decisions, campus news and events, published hours later on its site, read in radio bulletins and shown on TV. Residents read it and talk about it.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region"
     ]
@@ -1183,7 +1214,7 @@
       "housing-registry",
       "rental-market-and-leases"
     ],
-    "want": "Listings for rooms in student houses, apartments near campus and family homes with real addresses, prices drawn from local rents, photos of the generated interiors and landlord contacts; signing a lease changes the player's home.",
+    "want": "Listings for rooms in student houses, apartments near campus, downtown Kitchener condo towers, flats in older Kitchener houses and family homes in both cities, with real addresses, prices drawn from local rents, photos of the generated interiors and landlord contacts; signing a lease changes the player's home.",
     "refs": [
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
     ]
@@ -1253,7 +1284,7 @@
   },
   {
     "id": "city-services-portal",
-    "title": "City services portal",
+    "title": "City and Region services portals",
     "kind": "ui",
     "basis": "place",
     "tier": 3,
@@ -1262,10 +1293,54 @@
       "economy",
       "parking-payment-and-permits",
       "bylaw-enforcement",
-      "garbage-collection"
+      "garbage-collection",
+      "city-hall-services"
     ],
-    "want": "An online city portal to pay parking tickets and fines, report a pothole, noise or a broken street light, check garbage and recycling days by address and book a park permit, where reports create real work orders that city crews come to fix.",
-    "refs": []
+    "want": "Separate online portals for the City of Waterloo and the City of Kitchener, each in its own look with its real service mix: pay parking tickets, fines and property tax, report a pothole, noise or a broken street light (Kitchener's report-a-problem form and 519-741-2345 contact centre, Waterloo's report-an-issue form and after-hours line), dog licences and park permits, plus the Region's garbage and recycling day lookup by address. The right city is chosen by the address, and every report creates a real work order that a crew from that city comes to fix.",
+    "refs": [
+      "https://www.kitchener.ca",
+      "https://www.waterloo.ca/council-and-city-administration/call-or-visit-us/"
+    ],
+    "needs": [
+      "Kitchener city hall service counters"
+    ]
+  },
+  {
+    "id": "hospital-and-health-sites",
+    "title": "Hospital wait times and health booking sites",
+    "kind": "ui",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "web-browser-and-sites",
+      "hospital-emergency-care",
+      "clinics-pharmacies-and-health-cards"
+    ],
+    "needs": [],
+    "want": "The regional hospital network's site with estimated waits at its two emergency departments, updated hourly from the simulation as the real clocks are, visiting hours and directions, plus walk-in clinic check-in and pharmacy refill pages. A player with a sprained wrist can choose the quieter emergency department or a clinic instead.",
+    "refs": [
+      "https://www.wrhn.ca/healthcare-services/emergency"
+    ]
+  },
+  {
+    "id": "recreation-registration-site",
+    "title": "Recreation programs and facility booking",
+    "kind": "ui",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "web-browser-and-sites",
+      "events-calendar",
+      "sport-public-skating",
+      "sport-rec-leagues",
+      "economy"
+    ],
+    "needs": [],
+    "want": "Each city's recreation registration site, like Kitchener's ActiveNet portal, where the player and residents sign up for swim lessons, drop-in sports and public skates, book ice, gyms and rooms such as the Aud's 200-seat viewing lounge at its real hourly rate, and see what is full. Classes then happen at the real community centres with the people who signed up.",
+    "refs": [
+      "https://www.kitchener.ca",
+      "https://www.kitchener.ca/recreation-and-sports/arenas/the-aud/"
+    ]
   },
   {
     "id": "events-listings-site",
@@ -1278,8 +1353,12 @@
       "game-clock",
       "events-calendar"
     ],
-    "want": "A calendar of what is on: concerts, games at Warrior Field, campus club events, festivals, farmers markets, trivia nights, with times, places and prices, so the player can plan a night out that actually happens.",
-    "refs": []
+    "want": "A calendar of what is on in both cities: Rangers and KW Titans games at the Aud, Warriors games at Warrior Field, shows at Centre In The Square, campus club events, Oktoberfest, the Christkindl Market, the Kitchener Blues Festival, farmers markets, trivia nights, with times, places and prices, so the player can plan a night out that actually happens.",
+    "refs": [
+      "https://www.kitchener.ca/recreation-and-sports/arenas/the-aud/",
+      "https://www.kitchenerbluesfestival.com/",
+      "https://www.kitchener.ca/en/arts-culture-and-events/christkindl-market.aspx"
+    ]
   },
   {
     "id": "productivity-apps",
@@ -1433,14 +1512,15 @@
       "sound-asset-pipeline",
       "daily-routine-planner"
     ],
-    "want": "Street ambience for Waterloo's neighbourhoods by type and time: quiet family streets in Laurelwood, Clair Hills and Beechwood with distant mowers, basketball, wind chimes and summer air conditioners; dense student blocks near campus with open windows, music and porch conversations that run past 01:00 on weekends; townhouse and apartment courts with balcony doors and parking lot traffic. Each one-shot is tied to a resident doing it where possible.",
+    "want": "Street ambience for both cities' neighbourhoods by type and time: quiet family streets in Laurelwood, Clair Hills, Beechwood, Forest Heights and Country Hills with distant mowers, basketball and summer air conditioners; dense student blocks near campus with open windows and porch conversations past 01:00 on weekends; Kitchener's older brick streets around Victoria Park, Cherry Park and Mill-Courtland with porches, close houses and ION bells a block away; new subdivisions in Williamsburg and Doon South with framing crews and young families; and apartment courts with balcony doors and parking lot traffic. Each one-shot is tied to a resident where possible.",
     "refs": [
-      "https://www.waterloo.ca/en/neighbourhoods/find-a-neighbourhood.aspx"
+      "https://www.waterloo.ca/en/neighbourhoods/find-a-neighbourhood.aspx",
+      "https://www.kitchener.ca/neighbourhoodassociations"
     ]
   },
   {
     "id": "ambience-uptown-and-commercial",
-    "title": "Uptown and plaza ambience",
+    "title": "Uptown Waterloo and plaza ambience",
     "kind": "asset",
     "basis": "place",
     "tier": 2,
@@ -1450,9 +1530,34 @@
       "uptown-king-street",
       "commercial-unit-tenancy"
     ],
-    "want": "Uptown Waterloo along King Street, the public square and the strip plazas: patio dining in summer, shop doors letting out music, ION trains through the street, delivery vans, and Thursday to Saturday nights where bar crowds and smokers outside get louder until closing at 02:00. Plaza lots like the University Shops Plaza get carts, idling cars and drive-through speakers.",
+    "want": "Uptown Waterloo along King Street and the public square, and the strip plazas and power centres of both cities: patio dining in summer, shop doors letting out music, ION trains through the street, delivery vans, and Thursday to Saturday nights where bar crowds get louder until closing at 02:00. Plaza lots like the University Shops Plaza and the big lots around Fairview Park and Sportsworld get carts, idling cars and drive-through speakers. Downtown Kitchener has its own item.",
     "refs": [
-      "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region"
+      "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
+      "https://en.wikipedia.org/wiki/Fairview_Park_Mall"
+    ]
+  },
+  {
+    "id": "ambience-downtown-kitchener",
+    "title": "Downtown Kitchener ambience",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "ambience-director",
+      "sound-asset-pipeline",
+      "crowd-walla"
+    ],
+    "needs": [
+      "downtown Kitchener streets",
+      "Kitchener City Hall and Carl Zehr Square",
+      "Kitchener Market",
+      "Victoria Park (Kitchener) layout"
+    ],
+    "want": "Downtown Kitchener by hour and season: King Street's shops, patios and bars, ION trains and buses through the core, Carl Zehr Square's fountain in summer and skating rink in winter in front of City Hall, the Kitchener Market's Saturday crowd from 7:00 to 14:00 (running outdoors while the building is repaired after its July 2026 fire), concert crowds leaving Centre In The Square, the Victoria Park clock tower at Gaukel Street, and late nights when bars let out. It must sound like a different downtown from Uptown Waterloo.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_City_Hall",
+      "https://en.wikipedia.org/wiki/Kitchener_Farmer's_Market",
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener"
     ]
   },
   {
@@ -1467,8 +1572,60 @@
       "commercial-unit-tenancy",
       "conestoga-mall"
     ],
-    "want": "Interior beds for grocery stores, pharmacies, big-box stores, malls, cafes and fast food: soft background music, scanner beeps, cart wheels and baskets, freezer and fridge hum, coffee grinders and milk steamers, fryer timers and PA price checks, each scaled to the store's size and crowd.",
-    "refs": []
+    "want": "Interior beds for grocery stores, pharmacies, big-box stores, malls, cafes and fast food: soft background music, scanner beeps, cart wheels and baskets, freezer and fridge hum, coffee grinders and milk steamers, fryer timers and PA price checks, each scaled to the store's size and crowd, from a corner store to Conestoga Mall and Fairview Park Mall's 120 stores.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Fairview_Park_Mall"
+    ],
+    "needs": [
+      "Fairview Park Mall"
+    ]
+  },
+  {
+    "id": "ambience-hospitals",
+    "title": "Hospital ambience and overhead paging",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "ambience-director",
+      "sound-asset-pipeline",
+      "voice-pipeline",
+      "hospital-emergency-care",
+      "paramedic-response"
+    ],
+    "needs": [
+      "Grand River Hospital (WRHN Midtown) landmark",
+      "St. Mary's (WRHN Queen's Blvd) landmark"
+    ],
+    "want": "Sound for WRHN @ Midtown at 835 King St W (over 650 beds, with the regional cancer centre) and WRHN @ Queen's Blvd at 911 Queen's Blvd (197 beds, the regional cardiac centre): emergency waiting rooms with the triage desk, coughing and a wait-time clock, monitors, IV pumps and call bells on wards, overhead pages and Ontario's standard colour codes (Code Red for fire, Code Green for evacuation, Code Yellow for a missing patient), and the ambulance bay with reversing alarms, stretcher wheels and crew radios. How busy it sounds follows the real patient load.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Grand_River_Hospital",
+      "https://en.wikipedia.org/wiki/St._Mary's_General_Hospital_(Kitchener,_Ontario)",
+      "https://www.wrhn.ca/healthcare-services/emergency"
+    ]
+  },
+  {
+    "id": "ambience-arenas-and-rinks",
+    "title": "Arena, rink and game-night ambience",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "ambience-director",
+      "sound-asset-pipeline",
+      "crowd-walla",
+      "sport-watch-junior-hockey",
+      "waterloo-memorial-recreation-complex",
+      "rim-park-manulife-sportsplex"
+    ],
+    "needs": [
+      "Kitchener Memorial Auditorium (the Aud)"
+    ],
+    "want": "Indoor and outdoor ice across both cities: the Aud's Dom Cardillo Arena (about 7,100 seated, 7,777 with standing room) on a Rangers night with the goal horn, organ, chants, boards and glass, the Kinsmen and Kiwanis rinks beside it, KW Titans basketball, community arenas at RIM Park and the Waterloo Memorial Recreation Complex with skates, pucks, whistles and the ice resurfacer, and outdoor rinks such as Carl Zehr Square. The crowd scales with real attendance and the score.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex",
+      "https://www.kitchener.ca/recreation-and-sports/arenas/the-aud/"
+    ]
   },
   {
     "id": "ambience-parks-and-water",
@@ -1482,8 +1639,13 @@
       "waterloo-park-layout",
       "water-bodies-system"
     ],
-    "want": "Waterloo Park, Laurel Creek, Silver Lake, Columbia Lake and the city's smaller parks and trails: wind through the specific trees present, water over the creek riffles and at the Silver Lake edge, geese and ducks, playground and splash pad children in summer, ice and skate blades in winter, and the near silence of wooded trails.",
-    "refs": []
+    "want": "Waterloo Park, Laurel Creek, Silver Lake, Columbia Lake, Kitchener's Victoria Park with its lake, three islands and Schneider Creek inflow, and both cities' smaller parks and trails: wind through the trees actually present, water over creek riffles and at lake edges, geese and ducks, playground and splash pad children in summer, ice and skate blades in winter, and the near silence of wooded trails. The Grand River has its own item.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener"
+    ],
+    "needs": [
+      "Victoria Park (Kitchener) layout"
+    ]
   },
   {
     "id": "ambience-roads-and-highways",
@@ -1497,8 +1659,33 @@
       "traffic-driver-ai",
       "traffic-population-mix"
     ],
-    "want": "Distant traffic beds that follow the simulated traffic rather than a fixed loop: the steady roar of the Conestoga Parkway that carries across neighbourhoods on still nights, arterials like University Avenue and King Street with buses, braking and acceleration at lights, and quiet collector streets. Snow and rain change the tyre texture of the whole bed.",
-    "refs": []
+    "want": "Distant traffic beds that follow the simulated traffic rather than a fixed loop: the Conestoga Parkway, 20.7 km of 90 km/h expressway carrying Highways 7, 8 and 85 across both cities, whose roar carries across neighbourhoods on still nights; arterials like University Avenue, King Street, Weber Street, Victoria Street, Fischer-Hallman Road and Homer Watson Boulevard with buses, braking and acceleration at lights; and quiet collector streets. Snow and rain change the tyre texture of the whole bed.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Conestoga_Parkway"
+    ]
+  },
+  {
+    "id": "ambience-freeway-corridors",
+    "title": "Freeway corridors: Highway 8 and Highway 401",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "ambience-roads-and-highways",
+      "conestoga-parkway",
+      "semi-trucks-and-trailers",
+      "highway-and-merging",
+      "vehicle-audio"
+    ],
+    "needs": [
+      "Highway 8 freeway",
+      "Highway 401 through south Kitchener"
+    ],
+    "want": "The roadside sound of Kitchener's freeways: Highway 8's eight lanes from the Conestoga Parkway to Highway 401, narrowing at Sportsworld Drive, and the 401 along the map's south edge, which carried about 155,000 vehicles a day near Highway 8 in 2021 with a heavy share of trucks. It covers engine braking, tyre roar that changes with pavement and rain, expansion-joint thumps on overpasses, ramps accelerating, noise walls that cut the sound behind them and the hum that never stops even at 03:00.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Ontario_Highway_8",
+      "https://en.wikipedia.org/wiki/Ontario_Highway_401"
+    ]
   },
   {
     "id": "night-soundscape",
@@ -1511,8 +1698,11 @@
       "daily-routine-planner",
       "police-response"
     ],
-    "want": "What Waterloo sounds like between midnight and 05:00: distant sirens that are real responses, a house party two streets over, a lone car or a delivery driver, crickets in summer and wind in winter, the last ION and first buses, and the occasional raccoon in the bins. It makes walking home at night feel different from the day.",
-    "refs": []
+    "want": "What both cities sound like between midnight and 05:00: distant sirens that are real responses, ambulances turning into the two Kitchener emergency departments, a house party two streets over, downtown Kitchener and Uptown bars letting out at 02:00, a lone car or a delivery driver, freight switching at the Kitchener rail yard, crickets in summer and wind in winter, the last ION and first buses, and the occasional raccoon in the bins. It makes walking home at night feel different from the day.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_station",
+      "https://www.wrhn.ca/healthcare-services/emergency"
+    ]
   },
   {
     "id": "seasonal-wildlife-sounds",
@@ -1526,7 +1716,7 @@
       "wildlife-population-and-habitat",
       "animal-behaviour-framework"
     ],
-    "want": "Calls from the region's common species by season and habitat: robins and cardinals at dawn in spring, chickadees and blue jays all year, red-winged blackbirds in Laurel Creek marsh, mourning doves, crows and gulls in plazas; spring peepers and frogs in wet areas in April and May; cicadas on hot July afternoons and crickets on August nights; flocks of geese overhead in autumn; and the quiet of a January morning. Visible animals call from their own positions.",
+    "want": "Calls from the region's common species by season and habitat: robins and cardinals at dawn in spring, chickadees and blue jays all year, red-winged blackbirds in Laurel Creek marsh and the Grand River flats, mourning doves, crows and gulls in plazas, herons and kingfishers along the Grand River and Schneider Creek; spring peepers and frogs in wet areas in April and May; cicadas on hot July afternoons and crickets on August nights; flocks of geese overhead in autumn; and the quiet of a January morning. Visible animals call from their own positions.",
     "refs": []
   },
   {
@@ -1698,9 +1888,10 @@
       "voice-pipeline",
       "ambient-population-density"
     ],
-    "want": "Crowd murmur that scales from a few people to a full lecture hall, a packed food court, a sports crowd and a festival, mixed by the languages residents are speaking, which in Waterloo means English plus Mandarin, Arabic, Hindi, Spanish and Punjabi as the most common other languages at home.",
+    "want": "Crowd murmur that scales from a few people to a full lecture hall, a packed food court, a Rangers crowd and a festival, mixed by the languages residents are actually speaking: English plus Mandarin, Arabic, Hindi, Spanish and Punjabi around Waterloo and campus, and Spanish, Arabic, Serbian, Romanian and Mandarin as Kitchener's most common other home languages.",
     "refs": [
-      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://www.regionofwaterloo.ca/media/x0qosp55/census-bulletin-4-language-access.pdf"
     ]
   },
   {
@@ -1876,9 +2067,10 @@
       "traffic-population-mix",
       "weather-system"
     ],
-    "want": "Top-of-the-hour bulletins on talk and music stations that read the latest local news from the world, the real weather and traffic reports from the simulation (a crash on the Conestoga Parkway, a closed lane on King Street), so the radio tells the player what is happening.",
+    "want": "Top-of-the-hour bulletins on talk and music stations that read the latest local news from the world, the real weather and traffic reports from the simulation (a crash on the Conestoga Parkway, a slowdown on Highway 8 at Sportsworld, a closed lane on King Street in downtown Kitchener), so the radio tells the player what is happening.",
     "refs": [
-      "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region"
+      "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
+      "https://en.wikipedia.org/wiki/Ontario_Highway_8"
     ]
   },
   {
@@ -2011,7 +2203,7 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "want": "An original community station like 98.5 CKWR, Canada's first licensed community station: adult standards, multilingual programming blocks for different communities, volunteer hosts and local notices.",
+    "want": "An original community station like Kitchener's 98.5 CKWR, Canada's first licensed community station: adult standards, multilingual programming blocks for the region's communities (German, Portuguese, Serbian, Romanian, Polish and others), volunteer hosts and local notices.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
       "https://gta.wiki/w/Radio_Stations_in_GTA_V"
@@ -2086,8 +2278,10 @@
       "parking-payment-and-permits",
       "vehicle-catalogue"
     ],
-    "want": "Pay for street and lot parking uptown and on campus by zone number, extend from anywhere and receive expiry reminders; unpaid cars get tickets from enforcement officers. Matches the city's pay-by-phone parking.",
-    "refs": []
+    "want": "Pay for street, lot and garage parking in Uptown Waterloo, downtown Kitchener and on campus by zone number, extend from anywhere and receive expiry reminders; in Kitchener's plate-recognition garages the plate itself is the ticket. Unpaid cars get tickets from each city's enforcement officers. Matches both cities' pay-by-phone parking under our own name.",
+    "refs": [
+      "https://www.kitchener.ca/parking/pay-for-hourly-parking/"
+    ]
   },
   {
     "id": "phone-handset-variety",
@@ -2176,7 +2370,7 @@
       "web-browser-and-sites",
       "library-services"
     ],
-    "want": "Search books in campus and public libraries by call number and floor, place holds and see due dates, linked to the shelves in the library interiors.",
+    "want": "Search books in the campus libraries, Waterloo Public Library and Kitchener Public Library by call number, branch and floor, place holds and see due dates, linked to the shelves in the library interiors.",
     "refs": []
   },
   {
@@ -2380,7 +2574,7 @@
       "campus-building-registry",
       "commercial-unit-tenancy"
     ],
-    "want": "Content for the city's screens: campus event screens, menu boards, mall directories and scoreboards that show the time, events and prices from the world.",
+    "want": "Content for the city's screens: campus event screens, menu boards, mall directories, the Aud's scoreboard and video board, and the screens in Kitchener City Hall and ION stations, all showing the time, events, scores and prices from the world.",
     "refs": []
   },
   {
@@ -2394,7 +2588,7 @@
       "original-music-pipeline",
       "home-electronics"
     ],
-    "want": "A handful of original TV channels on TVs in homes and bars: local news, sports, cooking and children's shows, ads and a channel switcher, with sound that travels through walls.",
+    "want": "A handful of original TV channels on TVs in homes and bars, led by a local station based in Kitchener as the region's real one is: local news, Rangers highlights, cooking and children's shows, ads and a channel switcher, with sound that travels through walls.",
     "refs": [
       "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region"
     ]
@@ -2546,9 +2740,9 @@
       "original-music-pipeline",
       "voice-pipeline"
     ],
-    "want": "An original Latin station with reggaeton, salsa, bachata and Latin pop and bilingual hosts, reflecting Spanish among Waterloo's five most common non-official home languages, heard at parties and in kitchens.",
+    "want": "An original Latin station with reggaeton, salsa, bachata and Latin pop and bilingual hosts, reflecting Spanish as Kitchener's most common non-official home language and among Waterloo's top five, heard at parties and in kitchens.",
     "refs": [
-      "https://en.wikipedia.org/wiki/Media_in_Waterloo_Region",
+      "https://www.regionofwaterloo.ca/media/x0qosp55/census-bulletin-4-language-access.pdf",
       "https://gta.wiki/w/Radio_Stations_in_GTA_V"
     ]
   },
@@ -2603,6 +2797,27 @@
     ]
   },
   {
+    "id": "sports-broadcasts",
+    "title": "Local sports broadcasts",
+    "kind": "asset",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "radio-broadcast-system",
+      "voice-pipeline",
+      "television-channels",
+      "sport-watch-junior-hockey"
+    ],
+    "needs": [
+      "simulated game results for local teams"
+    ],
+    "want": "Play-by-play and highlights of the region's teams on radio, TV and the web, driven by games that are really being played in the world: Rangers hockey and KW Titans basketball from the Aud, Warriors and Golden Hawks university games, and Panthers baseball at Jack Couch Park. Fans in bars, cars and kitchens tune in, and a big win or loss changes the mood downtown.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex",
+      "https://www.kitchener.ca/recreation-and-sports/arenas/the-aud/"
+    ]
+  },
+  {
     "id": "freight-train-night-audio",
     "title": "Night freight trains on the Waterloo Spur",
     "kind": "asset",
@@ -2619,6 +2834,28 @@
     ]
   },
   {
+    "id": "ambience-rail-yard-and-mainline",
+    "title": "Kitchener rail yard and mainline sounds",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "ambience-director",
+      "sound-asset-pipeline",
+      "railway-track-kit",
+      "intercity-trains",
+      "crossing-signal-audio"
+    ],
+    "needs": [
+      "Kitchener station and rail yard",
+      "CN freight on the Guelph Subdivision"
+    ],
+    "want": "CN's Kitchener Yard beside Kitchener station, where freight from Toronto is sorted: couplers banging, air hoses hissing, slack running through a cut of cars, idling locomotives and switching moves at all hours. On the Guelph Subdivision main line, GO trains (about ten each way on weekdays) and VIA's daily train horn at crossings and squeal on curves, and diesels idle overnight at the GO layover off Shirley Avenue. Nearby neighbourhoods hear it through open windows.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_station"
+    ]
+  },
+  {
     "id": "public-address-announcements",
     "title": "PA announcements",
     "kind": "asset",
@@ -2631,9 +2868,11 @@
       "warriors-athletics-schedule",
       "ion-stop-platforms"
     ],
-    "want": "Public address voices in their real places: mall closing announcements, campus building alarms and evacuation messages, platform announcements on ION stations, and the announcer at games at Warrior Field and the arena.",
+    "want": "Public address voices in their real places: mall closing announcements at Conestoga and Fairview Park, campus building alarms and evacuation messages, ION platform announcements at all 19 stations, GO and VIA platform calls at Kitchener station, overhead pages in the two hospitals, and the announcers at Warrior Field, Rangers and KW Titans games at the Aud and community arenas.",
     "refs": [
-      "https://www.grt.ca/en/index.aspx"
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit",
+      "https://en.wikipedia.org/wiki/Kitchener_station",
+      "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex"
     ]
   },
   {
@@ -2646,9 +2885,10 @@
       "voice-pipeline",
       "resident-voice-barks"
     ],
-    "want": "Barks, calls and conversations in Mandarin, Arabic, Hindi, Spanish, Punjabi and French for residents who speak them at home, with subtitles translating, so families and friends talk in their own language and switch to English with the player.",
+    "want": "Barks, calls and conversations in Mandarin, Arabic, Hindi, Spanish, Punjabi, Serbian, Romanian, Portuguese and French for residents who speak them at home, with subtitles translating, so families and friends talk in their own language and switch to English with the player.",
     "refs": [
-      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
+      "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf",
+      "https://www.regionofwaterloo.ca/media/x0qosp55/census-bulletin-4-language-access.pdf"
     ]
   },
   {
@@ -2691,8 +2931,10 @@
       "light-industrial-units",
       "warehouses-and-plants"
     ],
-    "want": "The north end business and industrial parks: rooftop HVAC drone, loading dock doors, forklifts, reversing trucks and empty lots after hours.",
-    "refs": []
+    "want": "Both cities' working areas: Waterloo's north end business parks, Kitchener's Huron Business Park and the older factory belt along the rail line near Kitchener station, with rooftop HVAC drone, loading dock doors, forklifts, reversing trucks, compressors and shift-change traffic, and empty lots after hours. Converted factories downtown sound like offices inside and industry outside.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_station"
+    ]
   },
   {
     "id": "ambience-rural-edge",
@@ -2704,8 +2946,28 @@
       "ambience-director",
       "farm-fields-at-city-edge"
     ],
-    "want": "The city's rural edges to the west and north: wind across fields, distant tractors and grain dryers, horse-drawn buggies on rural roads, and the near silence of open country at night.",
+    "want": "The map's rural edges: fields west and north of Waterloo and south of Kitchener beyond Williamsburg, Huron and Doon South, with wind across fields, distant tractors and grain dryers, horse-drawn buggies on rural roads north of Waterloo, construction pushing into farmland at Kitchener's growing south end, and the near silence of open country at night.",
     "refs": []
+  },
+  {
+    "id": "ambience-grand-river-corridor",
+    "title": "Grand River corridor ambience",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "ambience-director",
+      "sound-asset-pipeline",
+      "grand-river-edge",
+      "ambience-parks-and-water"
+    ],
+    "needs": [
+      "Chicopee ski hill"
+    ],
+    "want": "The Grand River along the east side of both cities, from RIM Park and Bridgeport past Chicopee to Doon: water over riffles and gravel bars that rises to a roar in the spring flood, wind in the steep wooded banks, trail cyclists and dog walkers, paddlers in summer, ice cracking in late winter and, at Chicopee, snowmaking guns and three chairlifts running on winter nights. Highway noise fades in and out with the valley.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Chicopee_Ski_Club"
+    ]
   },
   {
     "id": "landmark-acoustic-profiles",
@@ -2717,8 +2979,12 @@
       "audio-system",
       "landmark-interior-standard"
     ],
-    "want": "Reverb profiles for the large spaces the player knows, such as library atriums, lecture theatres, the SLC great hall, gyms, arenas, parking garages and stairwells, tuned from recordings or room dimensions so they sound like themselves.",
-    "refs": []
+    "want": "Reverb profiles for the large spaces the player knows, such as library atriums, lecture theatres, the SLC great hall, Centre In The Square's 2,047-seat hall, the Aud during a Rangers game, Kitchener City Hall's rotunda, the Kitchener Market hall, gyms, arenas, parking garages and stairwells, tuned from recordings or room dimensions so they sound like themselves.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Centre_In_The_Square",
+      "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex",
+      "https://en.wikipedia.org/wiki/Kitchener_City_Hall"
+    ]
   },
   {
     "id": "busker-and-live-music",
@@ -2731,8 +2997,11 @@
       "events-calendar",
       "daily-routine-planner"
     ],
-    "want": "Street musicians uptown and on campus (guitar, violin, steel drum, a saxophonist), a cappella groups and open mic nights, with real-time performances that residents stop to watch and tip.",
-    "refs": []
+    "want": "Street musicians in Uptown Waterloo, on King Street in downtown Kitchener, at the Kitchener Market and on campus (guitar, violin, steel drum, a saxophonist), a cappella groups and open mic nights, and the Kitchener Blues Festival in August with 35 or more bands on four stages over four days, all as real-time performances that residents stop to watch and tip.",
+    "refs": [
+      "https://www.kitchenerbluesfestival.com/",
+      "https://en.wikipedia.org/wiki/Kitchener_Farmer's_Market"
+    ]
   },
   {
     "id": "festival-and-holiday-sounds",
@@ -2742,10 +3011,14 @@
     "tier": 3,
     "deps": [
       "original-music-pipeline",
-      "events-calendar"
+      "events-calendar",
+      "event-oktoberfest-season"
     ],
-    "want": "Sound for the year's events: brass bands and oom-pah music during the region's Oktoberfest, Canada Day fireworks over the city, Halloween trick-or-treaters, Christmas music in malls and New Year's Eve countdowns.",
-    "refs": []
+    "want": "Sound for the year's events: Oktoberfest's nine days with oom-pah bands and singalongs in the club festhallen, the keg tapping in downtown Kitchener and the Thanksgiving Monday parade down King Street through both cities; the Christkindl Market's carols and stalls at Kitchener City Hall in early December; Canada Day fireworks; Halloween trick-or-treaters; Christmas music in malls; and New Year's Eve countdowns.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener-Waterloo_Oktoberfest",
+      "https://www.kitchener.ca/en/arts-culture-and-events/christkindl-market.aspx"
+    ]
   },
   {
     "id": "hearing-stun-effects",
@@ -2780,7 +3053,7 @@
     "kind": "asset",
     "basis": "feel",
     "tier": 2,
-    "want": "Each gun's real report, mechanical sounds and casings, echo that changes between open campus, Uptown canyons and indoors, distant pops that tell a listener where a shooting is, and explosions with a crack, a boom and falling debris, all mixed so a gunshot is startling without drowning out the city.",
+    "want": "Each gun's real report, mechanical sounds and casings, echo that changes between open campus, the tower canyons of Uptown and downtown Kitchener and indoors, distant pops that tell a listener where a shooting is, and explosions from real sources (a propane tank, a gas line, a transformer, fireworks, a burning car) with a crack, a boom and falling debris, all mixed so a gunshot is startling without drowning out the city.",
     "deps": [
       "audio-system",
       "firearms"

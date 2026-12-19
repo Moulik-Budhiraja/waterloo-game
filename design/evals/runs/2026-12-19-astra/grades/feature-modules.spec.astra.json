@@ -1,0 +1,59 @@
+{
+  "case": "feature-modules",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 4,
+    "concreteness": 4,
+    "references": 5,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 4
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "A failed lamp load leaves solid poles and lights with no visible lamps. Even a failed stop sign load removes the whole terminal model set while bench barriers and bus interiors remain. I confirmed that a surveyed pole and all 24 bench positions block movement before either installer runs. The failure checks accept this state for the whole session.",
+      "where": "Player experience, Migration ownership and acceptance checks 7 and 8",
+      "guide": "curator",
+      "rule": "When a renderer can fail independently, specify a visible fallback or coordinated removal for every surviving collider, light and interaction, and check the failed scene on foot."
+    },
+    {
+      "severity": "major",
+      "what": "The spec treats an evaluation exception as a failure for one generation without defining what happens when the same bundled import runs again. With the specified esbuild settings, an entry that exports a valid descriptor and then throws rejected on first import but returned that descriptor on second import. A restart can therefore publish a partially evaluated module and unblock its consumers. Check 3 ends after the first failure.",
+      "where": "Discovery, States and edge cases and acceptance checks 3 and 4",
+      "guide": "curator",
+      "rule": "Test an exception after the default export in the actual release bundle across two starts and specify how a failed evaluation stays blocked until a clean evaluation is possible."
+    },
+    {
+      "severity": "minor",
+      "what": "The ordinary initial trip catches its own failure, shows retry and returns normally to startup, which then marks the page ready. The general instruction to stop before showing retry misses this local catch. Check 4 only rejects a load while setup is pending, so an outer catch alone can pass it.",
+      "where": "States and edge cases and acceptance check 4",
+      "guide": "curator",
+      "rule": "Trace errors through inner catch blocks and test a failure after the startup barrier on each distinct path that can still mark the world ready."
+    },
+    {
+      "severity": "minor",
+      "what": "The store retains snapshots when access is denied and protects unread keys, but there is no precedence rule when a restart can read an older disk record after a newer memory-only checkpoint. Check 6 never restores access, leaving builders to choose which progress survives.",
+      "where": "Save behaviour and acceptance check 6",
+      "guide": "curator",
+      "rule": "For a memory fallback, specify which version wins and when writes resume after access returns, then test recovery with different saved values in memory and on disk."
+    },
+    {
+      "severity": "minor",
+      "what": "Milestone 2 requires changing and verifying 19 separate replay adapters, including custom bundlers, different URL roots and a transpilation cache, plus the two in-game recordings. It gives no common fixture to exercise them all within the hour.",
+      "where": "Build and replay callers, milestone 2 and acceptance check 2",
+      "guide": "curator",
+      "rule": "Count alternate build and replay callers against the hour and split them by loader type or provide one executable compatibility check that covers the whole group."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 5 starts with QA freeze on and no shift, then asks for each suppressor in isolation and duty timing. It gives no sequence for controlling the animation clock, clearing freeze, entering duty or distinguishing ordinary frames from explicit updates that bypass the guard. Check 8 only imports the terminal plan in isolation.",
+      "where": "Acceptance checks, common setup and check 5",
+      "guide": "curator",
+      "rule": "For frame guards and alternate modes, give the exact override to the common setup, the clock driver and the expected callback counts through the real frame loop."
+    }
+  ],
+  "summary": "The spec gives builders a precise discovery contract, ordered hooks and unusually strong checks for the three migrations. The measured placement and movement baselines match the game. Failed models can leave invisible obstacles, and a restart can activate a module whose code threw during import."
+}

@@ -12,8 +12,46 @@
       "save-state",
       "feature-modules"
     ],
-    "want": "A cheap abstract layer that keeps police cars, fire trucks, ambulances, plows, garbage trucks, couriers and repair crews moving along real routes, and lets their work change the world, while they are outside the streamed area. A cruiser dispatched from 45 Columbia Street East is already driving when the player is 3 km away and arrives in the streamed world at the right place and time, and a street plowed overnight is plowed when the player gets there.",
+    "want": "A cheap abstract layer that keeps police cars, fire trucks, ambulances, plows, garbage trucks, couriers and repair crews of both cities and the Region moving along real routes, and lets their work change the world, while they are outside the streamed area. A cruiser dispatched from Central Division in downtown Kitchener is already driving when the player is 3 km away in Waterloo and arrives in the streamed world at the right place and time, and a street plowed overnight is plowed when the player gets there.",
     "refs": []
+  },
+  {
+    "id": "municipal-jurisdiction-map",
+    "title": "Which city, ward and service area each place belongs to",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "placement-data",
+      "feature-modules"
+    ],
+    "needs": [
+      "City and regional boundary data"
+    ],
+    "want": "One lookup that tells every system which municipality, ward, regional council seat, police division, fire department, school catchments, mailing address and waste collection zone any point on the map belongs to, built from the cities' and the Region's boundary data. Waterloo (a mayor and 7 wards, North Division, Waterloo Fire Rescue) and Kitchener (a mayor and 10 wards, Central Division, Kitchener Fire) meet along streets the player crosses without noticing, yet a party on one side brings a different bylaw officer and a fire on the other a different engine.",
+    "refs": [
+      "https://wrps.ca/node/148",
+      "https://en.wikipedia.org/wiki/Kitchener_City_Council",
+      "https://en.wikipedia.org/wiki/Kitchener_Fire_Department"
+    ]
+  },
+  {
+    "id": "municipal-bylaw-rulebooks",
+    "title": "Each city's bylaw book",
+    "kind": "system",
+    "basis": "place",
+    "tier": 1,
+    "deps": [
+      "municipal-jurisdiction-map",
+      "game-clock",
+      "economy"
+    ],
+    "want": "A rule table for Waterloo and another for Kitchener with hours, limits, permits and set fines, read by residents, bylaw officers and the crime catalogue, so the same act is fine on one side of the boundary and ticketed on the other. Kitchener's table holds construction noise from 07:00 to 19:00, noise exemptions ending at 23:00, backyard fires from 18:00 to 23:00 at least 5 m from a fence, a three-minute idling limit, fireworks only on Victoria Day, Canada Day and Diwali evenings, no fireworks sales from 2026 and the winter overnight parking ban; Waterloo's holds its own parking, noise, nuisance party, fireworks and rental licensing rules.",
+    "refs": [
+      "https://www.kitchener.ca/bylaws-and-enforcement/bylaw-guide/",
+      "https://www.kitchener.ca/parkingbylaws",
+      "https://www.waterloo.ca/bylaws-and-enforcement/bylaw-directory/general-administrative-penalty-bylaw/"
+    ]
   },
   {
     "id": "crime-catalogue",
@@ -25,9 +63,10 @@
       "resident-model",
       "perception",
       "inventory-and-ownership",
-      "damage-model"
+      "damage-model",
+      "municipal-bylaw-rulebooks"
     ],
-    "want": "One table of every act the world treats as an offence, drawn from the Criminal Code, Ontario statutes (Highway Traffic Act, Trespass to Property Act, Liquor Licence and Control Act, Cannabis Control Act) and Waterloo bylaws: assault, assault causing bodily harm, theft under and over $5,000, mischief, break and enter, vehicle theft, robbery, impaired and dangerous driving, weapons possession, trespass, public intoxication, nuisance party and noise. Each entry has a severity, whether police, bylaw or campus officers respond, the likely charge and penalty range, so witnesses, the wanted level, courts and the news all agree on what happened.",
+    "want": "One table of every act the world treats as an offence, drawn from the Criminal Code, Ontario statutes (Highway Traffic Act, Trespass to Property Act, Liquor Licence and Control Act, Cannabis Control Act) and each city's bylaws: assault, assault causing bodily harm, theft under and over $5,000, mischief, break and enter, vehicle theft, robbery, impaired and dangerous driving, weapons possession, trespass, public intoxication, nuisance party, noise and fireworks. Each entry has a severity, whether police, bylaw or campus officers respond, the likely charge and penalty range, and whether it depends on which city it happened in, so witnesses, the wanted level, courts and the news all agree on what happened.",
     "refs": [
       "https://www.waterloo.ca/post-secondary-safety"
     ]
@@ -58,13 +97,18 @@
     "deps": [
       "offscreen-city-simulation",
       "navigation",
-      "resident-model"
+      "resident-model",
+      "municipal-jurisdiction-map"
     ],
-    "want": "One dispatcher takes every 911 and non-emergency report, ranks it by priority and assigns the nearest free units from their real bases: Waterloo Regional Police North Division at 45 Columbia Street East, Waterloo Fire Rescue stations at 216 Weber Street North, 470 Columbia Street West, 150 Northfield Drive West and 911 University Avenue East, and Region of Waterloo Paramedic Services stations including the hub at 1001A Erb's Road. Units drive through real traffic with lights and sirens, so response times vary with distance, congestion and how busy the city already is.",
+    "want": "One dispatcher takes every 911 and non-emergency report, ranks it by priority and assigns the nearest free units of the service that covers the address, from their real bases: police North Division (45 Columbia Street East, Waterloo) and Central Division (200 Frederick Street, Kitchener), Waterloo Fire Rescue's four stations, Kitchener Fire's seven (headquarters at 270 Strasburg Road, then Guelph Street, Ottawa Street North, Fairway Road North, Queen's Boulevard, Pioneer Drive and Huron Road), and Region of Waterloo Paramedic Services stations such as 100 Weber Street West and the hub at 1001A Erb's Road. Units drive through real traffic with lights and sirens, so response times vary with distance, congestion and how busy the city already is.",
     "refs": [
       "https://wrps.ca/node/148",
-      "https://www.waterloo.ca/fire-and-emergency-services/contact-waterloo-fire-rescue/",
+      "https://en.wikipedia.org/wiki/Kitchener_Fire_Department",
       "https://regionofwaterloo.ca/programs-and-services/emergency-services-and-preparedness/ambulance-and-paramedic-services/about-us/"
+    ],
+    "needs": [
+      "WRPS Central Division landmark",
+      "Kitchener fire stations"
     ]
   },
   {
@@ -83,7 +127,7 @@
       "resident-combat-behaviour",
       "physics-and-ragdoll"
     ],
-    "want": "Waterloo Regional Police patrol assigned zones on shift, answer calls, question witnesses, search the last known position, chase on foot and by car, box in and pin vehicles, and arrest. Force follows a Canadian ladder (presence, commands, hands-on control, pepper spray, baton, conducted energy weapon, firearm only against lethal threat), so officers de-escalate a shouting student and escalate against someone swinging a weapon, and backup, a canine unit, the tactical team and the drone unit join only as a situation grows.",
+    "want": "Waterloo Regional Police patrol assigned zones of North Division (Waterloo) and Central Division (Kitchener) on shift, answer calls, question witnesses, search the last known position, chase on foot and by car across the city line, box in and pin vehicles, and arrest. Force follows a Canadian ladder (presence, commands, hands-on control, pepper spray, baton, conducted energy weapon, firearm only against lethal threat), so officers de-escalate a shouting student and escalate against someone swinging a weapon, and backup, a canine unit, the tactical team and the drone unit join only as a situation grows.",
     "refs": [
       "https://wrps.ca/node/148",
       "https://gta.wiki/wiki/Wanted_Level_in_GTA_V"
@@ -137,9 +181,13 @@
       "wrps-north-division",
       "police-vehicle-fleet"
     ],
-    "want": "An arrest is a sequence the player can resist, flee or comply with: commands, cuffing, the rights caution and right to counsel, a pat-down that seizes weapons and stolen goods, the back seat of a cruiser and booking at the North Division cells. Minor offences end in a release with a promise to appear and a court date, serious ones in a bail hearing, and everything seized is logged so it can be returned or kept as evidence.",
+    "want": "An arrest is a sequence the player can resist, flee or comply with: commands, cuffing, the rights caution and right to counsel, a pat-down that seizes weapons and stolen goods, the back seat of a cruiser and booking at the North Division or Central Division cells. Minor offences end in a release with a promise to appear and a court date, serious ones in a bail hearing at the Waterloo Region Courthouse or by video, and a person denied bail is driven to Maplehurst Correctional Complex in Milton, outside the map; everything seized is logged so it can be returned or kept as evidence.",
     "refs": [
       "https://wrps.ca/node/148"
+    ],
+    "needs": [
+      "WRPS Central Division landmark",
+      "Waterloo Region Courthouse landmark"
     ]
   },
   {
@@ -181,7 +229,7 @@
       "commercial-unit-tenancy",
       "campus-building-registry"
     ],
-    "want": "Every workplace in the city is an employer with real positions, head counts, wages and shifts, from the University of Waterloo, Wilfrid Laurier and Conestoga to OpenText, BlackBerry, Manulife, Sun Life, Economical and Equitable Life, plazas, restaurants, schools, the city and the region. Residents fill these positions, so offices empty at 17:00 and a café has two people on in the morning rush, and vacancies appear when people quit, are fired or move away.",
+    "want": "Every workplace in both cities is an employer with real positions, head counts, wages and shifts, from the University of Waterloo, Wilfrid Laurier and Conestoga (including its Doon campus in Kitchener) to OpenText, BlackBerry, Manulife, Sun Life, Economical, Equitable Life, Google in downtown Kitchener, D2L, the Waterloo Regional Health Network hospitals, both cities and the Region, schools, plazas, factories and restaurants. Residents fill these positions, so offices empty at 17:00 and a café has two people on in the morning rush, and vacancies appear when people quit, are fired or move away.",
     "refs": [
       "https://www.waterloo.ca/why-waterloo/key-sectors-and-employers/"
     ]
@@ -282,8 +330,10 @@
       "placement-data",
       "building-classification"
     ],
-    "want": "Every dwelling in the city (detached houses, semis, townhouses, student houses split into rooms, purpose-built rentals, condos and residences) has an owner, its occupants, a tenure, a rent or mortgage and a rental licence where the city requires one. The mix follows the 2021 census, with Northdale dominated by student rooms and Beechwood and Westvale by owner families, so every door the player knocks on belongs to someone specific.",
-    "refs": []
+    "want": "Every dwelling in both cities (detached houses, semis, townhouses, student houses split into rooms, purpose-built rentals, condos, lodging houses and residences) has an owner, its occupants, a tenure, a rent or mortgage and whatever licence its city requires: Waterloo licenses small rental units, while Kitchener licenses only lodging houses. The mix follows the 2021 census for each city, with Northdale dominated by student rooms, Beechwood and Westvale by owner families, and downtown Kitchener mixing new condo towers with old brick houses split into flats, so every door the player knocks on belongs to someone specific.",
+    "refs": [
+      "https://www.kitchener.ca/bylaws-and-enforcement/bylaw-guide/"
+    ]
   },
   {
     "id": "property-access-and-keys",
@@ -325,11 +375,16 @@
       "fire-ignition-and-spread",
       "work-uniforms",
       "fire-apparatus",
-      "fire-hydrants"
+      "fire-hydrants",
+      "municipal-jurisdiction-map"
     ],
-    "want": "Fire crews turn out from the four Waterloo stations, hook up to hydrants, attack fires, search rooms, rescue people, cut open crashed cars and clear the scene, and also answer medical calls and alarms. Residents evacuate and stand across the street watching, and the building stays damaged and boarded until it is repaired.",
+    "want": "Fire crews turn out from Waterloo Fire Rescue's four stations or Kitchener Fire's seven, depending on which city the address is in and with the neighbouring department helping on large fires, hook up to hydrants, attack fires, search rooms, rescue people, cut open crashed cars and clear the scene, and also answer medical calls and alarms. Residents evacuate and stand across the street watching, and the building stays damaged and boarded until it is repaired.",
     "refs": [
-      "https://www.waterloo.ca/fire-and-emergency-services/contact-waterloo-fire-rescue/"
+      "https://www.waterloo.ca/fire-and-emergency-services/contact-waterloo-fire-rescue/",
+      "https://en.wikipedia.org/wiki/Kitchener_Fire_Department"
+    ],
+    "needs": [
+      "Kitchener fire stations"
     ]
   },
   {
@@ -359,8 +414,35 @@
     "deps": [
       "paramedic-response"
     ],
-    "want": "Injured and sick people, the player included, go through triage, a waiting room whose wait grows with how busy the region is, treatment and discharge at the emergency departments at 835 King Street West and 911 Queen's Boulevard in Kitchener. Treatment is covered by the provincial health plan, an ambulance ride costs the Ontario $45 co-payment, and injured residents miss work and class while they recover.",
-    "refs": []
+    "want": "Injured and sick people, the player included, arrive by ambulance or on foot at the two emergency departments inside the map, WRHN @ Midtown at 835 King Street West and WRHN @ Queen's Blvd. at 911 Queen's Boulevard in Kitchener, and go through triage, a waiting room whose wait grows with how busy the region is, treatment and then discharge or admission. Paramedics choose the department by injury and current load, treatment is covered by the provincial health plan, an ambulance ride costs the Ontario $45 co-payment, and injured residents miss work and class while they recover.",
+    "refs": [
+      "https://ctvnews.ca/kitchener/article/grand-river-hospital-and-st-marys-general-hospital-now-called-waterloo-regional-health-network"
+    ],
+    "needs": [
+      "WRHN Midtown hospital landmark",
+      "WRHN Queen's Boulevard hospital landmark"
+    ]
+  },
+  {
+    "id": "hospital-wards-and-visiting",
+    "title": "Hospital wards, admissions and visiting",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "hospital-emergency-care",
+      "business-hours-and-staffing",
+      "employers-and-workplaces"
+    ],
+    "needs": [
+      "WRHN Midtown hospital landmark",
+      "WRHN Queen's Boulevard hospital landmark",
+      "WRHN Chicopee hospital landmark"
+    ],
+    "want": "The three Waterloo Regional Health Network sites, formed when Grand River and St. Mary's merged on 1 April 2025, run as working hospitals: WRHN @ Midtown (835 King Street West) with emergency, wards, surgery and the regional cancer centre, WRHN @ Queen's Blvd. (911 Queen's Boulevard) with emergency and cardiac care, and WRHN @ Chicopee (3570 King Street East) for rehabilitation, continuing care and mental health. Patients are admitted, moved between floors, visited by friends and discharged, staff change shifts at 07:00 and 19:00, and the parking garages, cafeterias, gift shops and smoking spots outside the doors stay busy around the clock.",
+    "refs": [
+      "https://ctvnews.ca/kitchener/article/grand-river-hospital-and-st-marys-general-hospital-now-called-waterloo-regional-health-network"
+    ]
   },
   {
     "id": "wasted-and-busted-outcomes",
@@ -402,9 +484,10 @@
       "game-clock",
       "resident-model"
     ],
-    "want": "A calendar of every recurring public event with its dates, place, crowd size and set-up: Winterloo in January at Waterloo Public Square, Open Streets in June, Canada Day, Movies in the Park in summer, Lumen in September, Oktoberfest in October, St. Patrick's Day and Homecoming, New Year's Eve skating, art markets, convocations, varsity games and weekly farmers' markets. Residents decide whether to go, crews set up and tear down, and roads, transit and policing react on the day.",
+    "want": "A calendar of every recurring public event in both cities with its dates, place, crowd size and set-up: Winterloo in January at Waterloo Public Square, Open Streets in June, Canada Day in both cities, Cruising on King and Movies in the Park in summer, Lumen in September, Oktoberfest in October, Christkindl Market at Kitchener City Hall in December, New Year's Eve, St. Patrick's Day and Homecoming, art markets, convocations, varsity and Kitchener Rangers games and weekly farmers' markets. Residents decide whether to go, crews set up and tear down, and roads, transit and policing react on the day.",
     "refs": [
-      "https://www.waterloo.ca/arts-culture-and-events/city-events/"
+      "https://www.waterloo.ca/arts-culture-and-events/city-events/",
+      "https://www.kitchener.ca/arts-culture-and-events/"
     ]
   },
   {
@@ -431,13 +514,14 @@
       "economy",
       "game-clock",
       "municipal-and-parks-workers",
-      "municipal-service-fleet"
+      "municipal-service-fleet",
+      "municipal-bylaw-rulebooks"
     ],
-    "want": "City of Waterloo bylaw officers patrol and answer complaints about parking, noise, nuisance parties, garbage, unshovelled sidewalks, property standards and dogs, issuing the real penalties: $42 for overnight or over three hours parking, $84 at a hydrant, $420 in an accessible spot, $400 for excessive noise and $800 for a nuisance party. Tickets go to the owner's mail, can go to a screening officer within 30 days and a hearing officer after that, and pick up a late fee after 45 days if ignored.",
+    "want": "Each city's bylaw officers patrol their own side of the boundary and answer complaints about parking, noise, nuisance parties, garbage, unshovelled sidewalks, property standards and dogs, enforcing that city's rules: Waterloo's penalties include $42 for overnight or over three hours parking, $84 at a hydrant, $420 in an accessible spot, $400 for excessive noise and $800 for a nuisance party, and Kitchener's body-camera-wearing officers work from 33 Ontario Street North while police take its after-hours noise calls. In both cities tickets go to the owner's mail, can go to a screening officer within 30 days and then to the hearing officer the two cities share, who sits once a month, and Waterloo adds a late fee after 45 days.",
     "refs": [
       "https://www.waterloo.ca/parking/parking-rules-and-bylaws/",
-      "https://www.waterloo.ca/post-secondary-safety",
-      "https://www.waterloo.ca/bylaws-and-enforcement/bylaw-directory/general-administrative-penalty-bylaw/"
+      "https://www.waterloo.ca/bylaws-and-enforcement/bylaw-directory/general-administrative-penalty-bylaw/",
+      "https://www.kitchener.ca/parking/parking-and-non-parking-tickets/"
     ]
   },
   {
@@ -470,12 +554,14 @@
       "navigation",
       "game-clock",
       "snow-cover-accumulation",
-      "snow-clearing-fleet"
+      "snow-clearing-fleet",
+      "municipal-bylaw-rulebooks"
     ],
-    "want": "City and region crews plow and salt arterials first, then collectors and local streets, leave windrows across driveways and let snowbanks grow through the winter, while sidewalk plows clear trails and priority sidewalks after the roads. Residents must shovel their own sidewalk within 24 hours or face a $100 fine ($400 for repeats), and a declared snow event bans street parking until cancelled with $80 tickets and tows.",
+    "want": "City and Region crews plow and salt arterials and bus routes first, then hills and collectors, then local streets (Kitchener needs 16 to 24 hours after snow stops to finish every route), leave windrows across driveways, load and truck snowbanks away downtown and let banks grow elsewhere through the winter. Owners must clear their sidewalks within 24 hours in both cities: Waterloo fines $100 ($400 for repeats) and plows trails and priority sidewalks, while Kitchener clears only city frontage, downtown and crossing-guard sidewalks and sends a crew at the owner's cost after a complaint. Each city declares its own snow event (Kitchener at 8 cm forecast or fallen) that bans street parking with tickets and tows: $80 in Waterloo and $100 in Kitchener.",
     "refs": [
       "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/sidewalk-snow-removal/",
-      "https://www.waterloo.ca/news/posts/winter-parking-and-snow-clearing-regulations/"
+      "https://www.waterloo.ca/news/posts/winter-parking-and-snow-clearing-regulations/",
+      "https://www.kitchener.ca/snow"
     ]
   },
   {
@@ -489,10 +575,13 @@
       "housing-registry",
       "game-clock",
       "curbside-collection-containers",
-      "waste-collection-trucks"
+      "waste-collection-trucks",
+      "municipal-jurisdiction-map"
     ],
-    "want": "Households put out black garbage carts every second week, green organics carts weekly and blue recycling carts on their own schedule, from 17:00 the night before until 07:00, and trucks with arm loaders work real collection zones through the day. Carts left out, overflowing bins, raccoons in the organics, monthly bulky pickup and student move-out piles in late April and August all appear when they really do.",
+    "want": "The Region collects both cities by zone from carts introduced on 3 March 2026: a 240-litre black garbage cart every other week (extra bags need a tag), a green organics cart weekly, recycling run by Circular Materials every other week opposite garbage, monthly bulky items and yard waste every other week from spring to fall. Uptown Waterloo and Downtown Kitchener are designated downtown areas collected Monday, Wednesday, Friday and Saturday from carts out by 06:00 with flattened cardboard bundled beside them, and Belmont Village on Monday and Thursday. Carts left out, overflowing bins, raccoons in the organics and student move-out piles in late April and August all appear when they really do.",
     "refs": [
+      "https://regionofwaterloo.ca/carts",
+      "https://www.regionofwaterloo.ca/en/living-here/designated-downtown-areas-waste-collection.aspx",
       "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/waste-collection-requirements/"
     ]
   },
@@ -506,9 +595,32 @@
       "arrest-and-custody",
       "game-clock"
     ],
-    "want": "A charge leads to appearances at the Waterloo Region Courthouse at 85 Frederick Street in Kitchener: first appearance, bail hearing, disclosure, plea or trial, and sentence, with options to plead, fight the charge, accept diversion or skip court and get a warrant. Sentences run from a discharge or fine through probation and community service to jail, and the dates sit on the game calendar weeks after the offence.",
+    "want": "A charge leads to appearances at the Waterloo Region Courthouse at 85 Frederick Street in downtown Kitchener, a seven-storey building with 30 courtrooms for both the Ontario Court of Justice and the Superior Court: first appearance, bail hearing (in person or by video from custody), disclosure, plea or trial, and sentence, with options to plead, fight the charge, accept diversion or skip court and get a warrant. Visitors pass security screening into a long glazed atrium, remand days crowd the hallways with families, lawyers and duty counsel, sentences run from a discharge or fine through probation and community service to jail, and dates sit on the game calendar weeks after the offence.",
     "refs": [
+      "https://www.infrastructureontario.ca/Features-Waterloo-Region-Consolidated-Courthouse/",
       "https://www.ontariocourts.ca/scj/locations/kitchener/"
+    ],
+    "needs": [
+      "Waterloo Region Courthouse landmark"
+    ]
+  },
+  {
+    "id": "provincial-offences-court",
+    "title": "Provincial Offences Court for tickets and summonses",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "traffic-enforcement",
+      "trespass-and-bans",
+      "alcohol-cannabis-and-age-rules"
+    ],
+    "needs": [
+      "Provincial Offences Court building at 77 Queen Street North"
+    ],
+    "want": "Highway Traffic Act, trespass and liquor tickets, red-light camera notices and other provincial charges are paid, disputed or tried at the Region of Waterloo's Provincial Offences Court at 77 Queen Street North in Kitchener, separately from the criminal courthouse. A ticket can be paid, taken to a meeting with a prosecutor to plead to a lesser charge or set for trial before a justice of the peace where the officer must appear, and ignoring it brings a conviction in absence, a higher fine and eventually a suspended licence.",
+    "refs": [
+      "https://www.regionofwaterloo.ca/government-and-council/by-laws-tickets-and-court/"
     ]
   },
   {
@@ -534,10 +646,16 @@
     "tier": 3,
     "deps": [
       "criminal-court-process",
-      "wait-and-sleep-interface"
+      "wait-and-sleep-interface",
+      "places-beyond-the-map"
     ],
-    "want": "A jail sentence is served as a time skip with a short playable stretch inside (meals, yard, cellmates, phone calls), and the world moves on meanwhile: the job is lost, rent goes unpaid and friends drift. Escape is possible during transport, from the cells or from a hospital visit, and turns the player into a named suspect at the top of the police list.",
-    "refs": []
+    "want": "Remand and sentences under two years are served at Maplehurst Correctional Complex in Milton, outside the map, as a time skip with a short playable stretch inside (meals, yard, cellmates, phone calls), while women sentenced to two years or more go to Grand Valley Institution for Women at 1575 Homer Watson Boulevard in Kitchener, Ontario's only federal women's prison, with its cottages and fenced secure unit inside the map. The world moves on meanwhile: the job is lost, rent goes unpaid and friends drift. Escape is possible during transport, from the cells, from a hospital visit or over the Grand Valley fence, and turns the player into a named suspect at the top of the police list.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Grand_Valley_Institution_for_Women"
+    ],
+    "needs": [
+      "Grand Valley Institution landmark"
+    ]
   },
   {
     "id": "criminal-record-and-checks",
@@ -593,9 +711,13 @@
       "arrest-and-custody",
       "wrps-north-division"
     ],
-    "want": "North Division at 45 Columbia Street East runs as a working station: shift changes, cruisers leaving and returning, a front counter open 08:00 to 16:00 where the player can report a crime, turn themselves in, pick up seized property or ask for a police check, and cells and interview rooms behind it. Stations close to the public on Christmas, Boxing Day and New Year's Day.",
+    "want": "North Division at 45 Columbia Street East and Central Division at 200 Frederick Street, opened in 2023, run as working stations: shift changes, cruisers leaving and returning, front counters open 08:00 to 16:00 where the player can report a crime, turn themselves in, pick up seized property or ask about a police check, and cells and interview rooms behind them. North Division also houses the Waterloo collision reporting centre for drivable cars, open 10:00 to 18:00 on weekdays, and both stations close to the public on Christmas, Boxing Day and New Year's Day.",
     "refs": [
-      "https://wrps.ca/node/148"
+      "https://wrps.ca/node/148",
+      "https://kitchener.ctvnews.ca/waterloo-regional-police-unveil-new-kitchener-station-1.6553303"
+    ],
+    "needs": [
+      "WRPS Central Division landmark"
     ]
   },
   {
@@ -626,7 +748,7 @@
       "witness-reporting",
       "resident-model"
     ],
-    "want": "Some residents commit crimes at realistic rates and places: bike theft from campus racks, car break-ins in parking lots, shoplifting, vandalism, drunk fights on King Street at bar close, impaired driving and package theft from porches. The same witness, police and court systems handle them, so the player sees arrests that have nothing to do with them and can intervene or help a victim.",
+    "want": "Some residents commit crimes at realistic rates and places: bike theft from campus racks, car break-ins in parking lots, shoplifting, vandalism, drunk fights on King Street in Uptown Waterloo and downtown Kitchener at bar close, impaired driving and package theft from porches. The same witness, police and court systems handle them, so the player sees arrests that have nothing to do with them and can intervene or help a victim.",
     "refs": []
   },
   {
@@ -657,8 +779,10 @@
       "vehicle-damage-and-deformation",
       "driver-reactions-after-crashes"
     ],
-    "want": "After a crash drivers get out, check damage, argue, exchange insurance details, call police when someone is hurt or a driver is impaired, and otherwise go to a collision reporting centre within 24 hours. Leaving the scene is an offence that witnesses report, and the driver at fault pays through higher insurance.",
-    "refs": []
+    "want": "After a crash drivers get out, check damage, argue, exchange insurance details, call police when someone is hurt or a driver is impaired, and otherwise report within 24 hours at the collision reporting centre in North Division (drivable cars only) or, for towed cars, the Cambridge centre outside the map. Leaving the scene is an offence that witnesses report, and the driver at fault pays through higher insurance.",
+    "refs": [
+      "https://wrps.ca/node/148"
+    ]
   },
   {
     "id": "towing-and-impound",
@@ -672,7 +796,7 @@
       "tow-trucks",
       "tow-and-impound-yards"
     ],
-    "want": "Tow trucks remove crashed cars, cars parked on streets during a snow event, cars blocking driveways or fire routes and cars seized from impaired or stunt drivers, and take them to an impound yard. The owner pays the tow and daily storage to get the car back, and a stolen car found by police is returned to its owner.",
+    "want": "Tow trucks remove crashed cars, cars left on the street during either city's snow event, cars blocking driveways or fire routes and cars seized from impaired or stunt drivers, and take them to an impound yard. The owner pays the tow and daily storage to get the car back, and a stolen car found by police is returned to its owner.",
     "refs": [
       "https://www.waterloo.ca/news/posts/winter-parking-and-snow-clearing-regulations/"
     ]
@@ -705,11 +829,13 @@
       "vehicle-registry-and-plates",
       "surface-parking-lots",
       "parking-pay-stations",
-      "parking-signs"
+      "parking-signs",
+      "municipal-bylaw-rulebooks"
     ],
-    "want": "Street parking is free for three hours unless signed otherwise, banned from 02:30 to 06:00 unless registered, and paid in uptown lots, garages and campus lots by machine or phone app, with UW and Laurier permits by lot. Enforcement reads plates against these rules, so the player who parks in a permit lot at 10:00 finds a ticket at noon.",
+    "want": "Each city's on-street rules apply on its side of the boundary: three hours free unless signed otherwise in both, overnight parking banned from 02:30 to 06:00 in Waterloo unless registered and in Kitchener from 1 December to 31 March with five exemptions per plate each winter, and Kitchener boulevard parking cleared before 08:00 on school days in school zones. Uptown Waterloo and downtown Kitchener lots and garages, the streets around Grand River Hospital and campus lots are paid by kiosk or phone app, with UW and Laurier permits by lot and Kitchener's plate-reading camera cars enforcing time limits, so the player who parks in a permit lot at 10:00 finds a ticket at noon.",
     "refs": [
-      "https://www.waterloo.ca/parking/parking-rules-and-bylaws/"
+      "https://www.waterloo.ca/parking/parking-rules-and-bylaws/",
+      "https://www.kitchener.ca/parkingbylaws"
     ]
   },
   {
@@ -722,7 +848,7 @@
       "fire-response",
       "alarm-and-security-hardware"
     ],
-    "want": "Smoke, burnt toast or a pulled alarm sets off a building's alarm, everyone inside evacuates to the street, the fire department arrives and checks floor by floor, and people go back in only when cleared. False alarms cost the owner $179.11 per firefighter per hour, and pulling one deliberately is a crime witnesses report.",
+    "want": "Smoke, burnt toast or a pulled alarm sets off a building's alarm, everyone inside evacuates to the street, the fire department for that city arrives and checks floor by floor, and people go back in only when cleared. False alarms cost the owner at that city's rate (Waterloo charges $179.11 per firefighter per hour), and pulling one deliberately is a crime witnesses report.",
     "refs": [
       "https://www.waterloo.ca/post-secondary-safety"
     ]
@@ -847,11 +973,13 @@
     "tier": 2,
     "deps": [
       "housing-registry",
-      "economy"
+      "economy",
+      "municipal-jurisdiction-map"
     ],
-    "want": "Every dwelling and business has electricity from Enova Power, natural gas, city water and internet service, each with an account holder, meters, monthly bills that rise with use and the season, and disconnection after long non-payment. Moving into a place means setting these up, and a roommate who leaves the heat up changes the bill.",
+    "want": "Every dwelling and business has electricity from Enova Power, which serves both cities, water and natural gas (in Kitchener both come from Kitchener Utilities, a division of the City, on one bill with sewer and stormwater; in Waterloo water is billed by the city and gas by a private utility) and internet service, each with an account holder, meters, monthly bills that rise with use and the season, and disconnection after long non-payment. Moving into a place means setting these up, and a roommate who leaves the heat up changes the bill.",
     "refs": [
-      "https://enovapower.com/outages"
+      "https://enovapower.com/outages",
+      "https://www.kitchener.ca/taxes-utilities-and-finance/utilities/utility-rates/"
     ]
   },
   {
@@ -1058,10 +1186,14 @@
       "resident-model",
       "game-clock",
       "campus-building-registry",
-      "uw-course-timetable"
+      "uw-course-timetable",
+      "school-of-pharmacy"
     ],
-    "want": "Students at Waterloo, Laurier and Conestoga are enrolled in real programs and courses with real section times and rooms, pay tuition, attend or skip lectures, submit assignments, write midterms and finals in the exam period and get grades that decide their academic standing. The player can apply, enrol, attend, cram in the library and fail or graduate at convocation.",
-    "refs": []
+    "want": "Students at Waterloo (including the School of Pharmacy in downtown Kitchener), Laurier and Conestoga (including the Doon campus in Kitchener) are enrolled in real programs and courses with real section times and rooms, pay tuition, attend or skip lectures, submit assignments, write midterms and finals in the exam period and get grades that decide their academic standing. The player can apply, enrol, attend, cram in the library and fail or graduate at convocation.",
+    "refs": [],
+    "needs": [
+      "Conestoga College Doon campus"
+    ]
   },
   {
     "id": "uw-co-op-cycle",
@@ -1091,10 +1223,14 @@
       "laurel-heights-secondary",
       "st-david-catholic-secondary",
       "resurrection-catholic-secondary",
-      "school-buses"
+      "school-buses",
+      "municipal-jurisdiction-map"
     ],
-    "want": "Children attend their catchment public or Catholic elementary and high schools on the real bell schedule, ride school buses or walk with crossing guards, miss days when sick or on snow days, and bring home report cards. Truancy is noticed, and parents' routines bend around drop-off and pickup.",
-    "refs": []
+    "want": "Children in both cities attend their catchment Waterloo Region District School Board or Waterloo Catholic District School Board elementary and high schools on the real bell schedule, ride school buses or walk with crossing guards, miss days when sick or on snow days, and bring home report cards. Truancy is noticed, and parents' routines bend around drop-off and pickup.",
+    "refs": [],
+    "needs": [
+      "Kitchener elementary and secondary schools"
+    ]
   },
   {
     "id": "alcohol-cannabis-and-age-rules",
@@ -1198,7 +1334,7 @@
       "municipal-service-fleet",
       "graffiti-stickers-and-wear"
     ],
-    "want": "Litter builds up where people eat and party, public bins fill and are emptied by crews on rounds, spring street sweeping clears winter grit in April, and graffiti stays until reported and painted over. The morning after a big night on Ezra Avenue or King Street looks like it.",
+    "want": "Litter builds up where people eat and party, public bins fill and are emptied by crews on rounds, spring street sweeping clears winter grit in April, and graffiti stays until reported and painted over. The morning after a big night on Ezra Avenue, King Street in Uptown Waterloo or the bars of downtown Kitchener looks like it.",
     "refs": []
   },
   {
@@ -1210,9 +1346,10 @@
     "deps": [
       "damage-repair-crews",
       "bylaw-enforcement",
-      "phone-network-and-numbers"
+      "phone-network-and-numbers",
+      "municipal-jurisdiction-map"
     ],
-    "want": "Residents and the player can report a pothole, broken street light, graffiti, uncleared sidewalk, noise or stray dog by phone or online, and the city queues the request and sends the right crew or officer days later. Neighbourhoods with more complaints get more enforcement.",
+    "want": "Residents and the player can report a pothole, broken street light, graffiti, uncleared sidewalk, noise or stray dog by phone or online to the city that owns the street (Kitchener's contact centre answers 519-741-2345) or to the Region for regional roads, and the right crew or officer is sent days later. Neighbourhoods with more complaints get more enforcement.",
     "refs": [
       "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/sidewalk-snow-removal/"
     ]
@@ -1230,7 +1367,7 @@
       "wildlife-population-and-habitat",
       "municipal-service-fleet"
     ],
-    "want": "The humane society acts as the city's animal control, picking up stray and at-large dogs, injured wildlife and animals in distress, holding lost pets for owners to reclaim and investigating dog bites under the dangerous dog bylaw. Owners whose dog ran off post on social media, call around and search the neighbourhood.",
+    "want": "The humane society at 250 Riverbend Drive in Kitchener acts as animal control for both cities, picking up stray and at-large dogs, injured wildlife and animals in distress, holding lost pets for owners to reclaim and investigating dog bites under each city's dangerous dog bylaw, while each city licenses its own dogs. Owners whose dog ran off post on social media, call around and search the neighbourhood.",
     "refs": [
       "https://kwsphumane.ca/animal-control",
       "https://www.waterloo.ca/home-and-property/animals-and-pets/report-an-animal-issue/"
@@ -1486,7 +1623,8 @@
     "deps": [
       "bylaw-enforcement",
       "banking-and-cards",
-      "criminal-court-process"
+      "criminal-court-process",
+      "provincial-offences-court"
     ],
     "want": "Unpaid tickets, fines, bills and loans grow late fees, block licence and plate renewals, go to a collection agency that calls and writes, and drag down credit, while court fines unpaid long enough bring enforcement. Residents in debt cut back their spending.",
     "refs": [
@@ -1587,11 +1725,18 @@
     "deps": [
       "events-calendar",
       "news-outlets",
-      "waterloo-city-hall"
+      "waterloo-city-hall",
+      "municipal-jurisdiction-map"
     ],
-    "want": "Every four years (most recently 26 October 2026) candidates for mayor and seven ward seats canvass door to door, lawn signs go up, debates run and residents vote at polling stations, and council then meets on a schedule and votes on things the player sees change, like a new bike lane or a stricter party bylaw.",
+    "want": "Every four years, most recently on 26 October 2026, candidates for mayor and ward seats in each city (7 wards in Waterloo, 10 in Kitchener), regional council and school board trustees canvass door to door, lawn signs go up, debates run and residents vote at polling stations in their own city. Waterloo council, Kitchener council and regional council then each meet on their own schedule in their own chamber and vote on things the player sees change, like a new bike lane or a stricter party bylaw, and a decision in one city does not apply in the other.",
     "refs": [
-      "https://www.waterloo.ca/council-and-committees/municipal-elections/vote-in-the-municipal-election/"
+      "https://www.waterloo.ca/council-and-committees/municipal-elections/vote-in-the-municipal-election/",
+      "https://en.wikipedia.org/wiki/Kitchener_City_Council",
+      "https://www.ctvnews.ca/kitchener/article/voters-choose-new-mayors-across-waterloo-region-but-familiar-faces-remain-on-council/"
+    ],
+    "needs": [
+      "Kitchener City Hall landmark",
+      "Region of Waterloo headquarters"
     ]
   },
   {
@@ -1671,8 +1816,13 @@
       "business-hours-and-staffing",
       "inventory-and-ownership"
     ],
-    "want": "Public and university libraries issue cards, lend books and equipment with due dates and holds, book study rooms by the hour and run programmes, and residents use them on realistic schedules, packing the university libraries in exam season.",
-    "refs": []
+    "want": "Waterloo Public Library, Kitchener Public Library (Central Library at 85 Queen Street North and five community libraries) and the university libraries issue cards, lend books and equipment with due dates and holds, book study rooms by the hour and run programmes, and residents use them on realistic schedules, packing the university libraries in exam season.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_Public_Library"
+    ],
+    "needs": [
+      "Kitchener Public Library branches"
+    ]
   },
   {
     "id": "social-services-and-shelters",
@@ -1684,8 +1834,25 @@
       "housing-registry",
       "economy"
     ],
-    "want": "Residents who lose income can use food banks and campus food support, apply for social assistance, stay in emergency shelters or with friends, and get back on their feet, treated with dignity, and the player can fall into and climb out of the same situation.",
-    "refs": []
+    "want": "Residents who lose income can use food banks and campus food support, apply to the Region for Ontario Works and housing help, stay in emergency shelters or with friends, and get back on their feet, treated with dignity, and the player can fall into and climb out of the same situation. Most services sit in downtown Kitchener (The Working Centre at 58 Queen Street South, St. John's Kitchen meals at 97 Victoria Street North, the Region's shelters), with a men's hostel on Weber Street North in Waterloo and warming and cooling centres in both cities during cold snaps and heat waves.",
+    "refs": [
+      "https://www.kitchener.ca/living-in-kitchener/social-services/encampments/"
+    ]
+  },
+  {
+    "id": "homelessness-and-outreach",
+    "title": "Unhoused residents, encampments and outreach",
+    "kind": "system",
+    "basis": "both",
+    "tier": 3,
+    "deps": [
+      "social-services-and-shelters",
+      "bylaw-enforcement"
+    ],
+    "want": "Some residents have no home: they sleep in shelters, in cars or in encampments on public land, mostly in downtown Kitchener, keep belongings in carts and bags, line up for meals and showers at drop-ins, look for work and move through the day on their own routines. Outreach workers, paramedics, police and bylaw officers check on them, the cities send encampment complaints about garbage, safety or crime to the right service, and residents react with kindness, unease or hostility according to who they are.",
+    "refs": [
+      "https://www.kitchener.ca/living-in-kitchener/social-services/encampments/"
+    ]
   },
   {
     "id": "leaf-and-yard-waste",
@@ -1698,9 +1865,10 @@
       "curbside-collection-containers",
       "fallen-leaves"
     ],
-    "want": "Residents rake leaves into paper bags at the curb in October and November, and yard waste is collected every second week from spring to fall opposite garbage, with brush bundles and Christmas trees picked up in January.",
+    "want": "Yard waste goes out in paper bags or bundles every other week from spring to fall on the Region's schedule, opposite garbage, and natural Christmas trees are picked up in January for residents who register. In Kitchener, neighbourhoods with heavy tree cover rake loose leaves onto the road by 07:00 in their assigned November week for city crews to sweep up, everyone else can empty leaves at city drop-off sites open from October to early December, and leaves raked onto storm drains flood the street; Waterloo residents bag theirs for the Region.",
     "refs": [
-      "https://www.regionofwaterloo.ca/programs-and-services/garbage-and-organics/waste-collection-requirements/"
+      "https://regionofwaterloo.ca/carts",
+      "https://www.kitchener.ca/living-in-kitchener/leaves-snow-recycling-and-garbage/leaf-collection/"
     ]
   },
   {
@@ -1716,8 +1884,11 @@
       "outdoor-rink-fixtures",
       "splash-pads"
     ],
-    "want": "City crews mow parks and boulevards on rounds, empty park bins, flood outdoor rinks in cold spells, open splash pads and washrooms in summer and close them in fall, and lock parks at the posted closing time.",
-    "refs": []
+    "want": "Each city's crews mow parks and boulevards on rounds, empty park bins, flood outdoor rinks in cold spells, open splash pads and washrooms in summer and close them in fall, and lock parks at the posted closing time, from Waterloo Park to Victoria Park in Kitchener.",
+    "refs": [],
+    "needs": [
+      "Victoria Park in Kitchener"
+    ]
   },
   {
     "id": "building-development",
@@ -1731,7 +1902,7 @@
       "tower-cranes",
       "construction-site-equipment"
     ],
-    "want": "Approved developments progress over game months from a fenced lot through excavation, tower crane and frame to a finished building that fills with residents, so the uptown and Northdale skylines change during a long playthrough.",
+    "want": "Approved developments progress over game months from a fenced lot through excavation, tower crane and frame to a finished building that fills with residents, so the Uptown, Northdale and downtown Kitchener skylines change during a long playthrough.",
     "refs": []
   },
   {
@@ -1746,12 +1917,12 @@
       "offscreen-city-simulation",
       "shared-e-scooters-and-e-bikes"
     ],
-    "want": "App-unlocked e-scooters and bikes parked around campus and uptown, and car-share cars in reserved spots, priced per minute, rebalanced by crews overnight and locked out of no-ride zones such as trails at night.",
+    "want": "App-unlocked e-scooters and bikes parked around campus, Uptown Waterloo and downtown Kitchener, and car-share cars in reserved spots, priced per minute, rebalanced by crews overnight and locked out of no-ride zones such as trails at night.",
     "refs": []
   },
   {
     "id": "city-hall-services",
-    "title": "City hall counters, permits and licences",
+    "title": "Waterloo City Hall services",
     "kind": "system",
     "basis": "place",
     "tier": 3,
@@ -1759,9 +1930,30 @@
       "bylaw-enforcement",
       "waterloo-city-hall"
     ],
-    "want": "The service counters at Waterloo City Hall take ticket payments and disputes, dog licences, marriage licences, business licences, rental housing licences, noise exemptions and road occupancy permits, so the player can make a party legal or start a business properly.",
+    "want": "The service counters at Waterloo City Hall take Waterloo ticket payments and disputes, dog licences, marriage licences, business licences, rental housing licences, noise exemptions and road occupancy permits, so the player can make a party in Waterloo legal or start a business there properly.",
     "refs": [
       "https://www.waterloo.ca/bylaws-and-enforcement/bylaw-directory/general-administrative-penalty-bylaw/"
+    ]
+  },
+  {
+    "id": "kitchener-city-hall-services",
+    "title": "Kitchener City Hall services",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "bylaw-enforcement",
+      "municipal-bylaw-rulebooks",
+      "utilities-accounts-and-bills"
+    ],
+    "needs": [
+      "Kitchener City Hall landmark"
+    ],
+    "want": "Kitchener City Hall at 200 King Street West runs its own counters: the revenue desk for parking tickets, property tax and Kitchener Utilities bills, marriage licences and civil weddings, dog licences, business and lodging house licences, noise exemptions and permits, with the bylaw office around the corner at 33 Ontario Street North. The rotunda gallery, the council chamber and the square outside, which holds the Christkindl Market in December, give residents reasons to pass through beyond paperwork.",
+    "refs": [
+      "https://www.kitchener.ca/parking/parking-and-non-parking-tickets/",
+      "https://www.kitchener.ca/arts-culture-and-events/",
+      "https://www.kitchener.ca/bylaws-and-enforcement/bylaw-guide/"
     ]
   },
   {

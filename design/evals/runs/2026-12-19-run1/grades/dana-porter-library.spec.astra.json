@@ -1,0 +1,185 @@
+{
+  "case": "dana-porter-library",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 3,
+    "references": 4,
+    "direction": 3,
+    "fun": 3,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The calendar overrides published hours. LibCal closes Porter on March 26, 2027 and ends April 9–11 at 21:00. The spec opens March 26 and stays open until midnight April 9–11. Browsers also lists a 19:30 close December 4 and 11:30–19:00 service December 12–13. The invented January 3–10 hours happen to match the published week.",
+      "where": "Hours and References",
+      "guide": "curator",
+      "rule": "Check every published week within the simulated period for each service and use chosen defaults only beyond the last published date."
+    },
+    {
+      "severity": "minor",
+      "what": "The same month and weekday can match several different schedules, including closure, exam and term days. No rule resolves later years or leap day. The stated calendar yields 220 term weekdays, 83 term weekend days, 42 exam days and 13 closures, so exams cover 11.7% of the 358 days rather than the claimed 7%.",
+      "where": "Hours and Coverage",
+      "guide": "curator",
+      "rule": "Define a unique fallback for each date outside the source calendar and compute coverage from the resulting dated schedule."
+    },
+    {
+      "severity": "minor",
+      "what": "The orbit has no shot timestamp, the campus plan has no direct citation, and the new screen dimensions, palette, 25 m visibility limit and 6/255 tolerance have no stated basis. The space plan establishes a lobby display without establishing that design.",
+      "where": "References and Art direction",
+      "guide": "curator",
+      "rule": "Link each source directly, identify the relevant video interval and mark each inferred dimension and threshold as chosen with its rationale."
+    },
+    {
+      "severity": "major",
+      "what": "The 128.8 m polyline is walkable but starts at the outdoor end of the mapped tunnel. Projecting way 1421784996 gives approximately (−87.93, 26.52) to (−84.10, 33.57). The first supplied segment follows the paving outside. Counting 8.1 m of the supplied walk as enclosed gives incorrect shelter and distance information to routing consumers.",
+      "where": "Needles Hall route and check 31",
+      "guide": "curator",
+      "rule": "Project both endpoints of every covered segment into world coordinates, specify the adjoining item's shared endpoint and measure covered and uncovered lengths separately."
+    },
+    {
+      "severity": "minor",
+      "what": "The floor figures sum to 725. Counting the game's seat actions plus seated and studying patrons gives 717, with 92 on level 2, 99 on 7 and 127 on 10. The higher figures include counters and browsers. The new total is undefined once six café stools and chairs embedded in blocked desk pods count as seats.",
+      "where": "Seats and sessions and Coverage",
+      "guide": "curator",
+      "rule": "Give both existing and final per-floor counts by usable seat type, reconcile the totals and specify access and collision for chairs embedded in composite furniture."
+    },
+    {
+      "severity": "major",
+      "what": "Tapering new arrivals does little to empty 45–150 minute sessions. Replaying 200 seeds on December 15 left about 39% of level 2 occupied at 23:57, followed by a forced drop to zero at 23:58. Starts in the final two minutes can end at or before arrival. The stated lag bound and gradual closing experience fail.",
+      "where": "Demand, Seats and sessions and check 19",
+      "guide": "curator",
+      "rule": "Simulate actual occupancy minute by minute through opening and closing, bound departures as well as arrivals and disallow sessions whose end is no later than their start."
+    },
+    {
+      "severity": "major",
+      "what": "A watched patron can remain forever because departures wait for the camera to turn. Closing and time skips simultaneously require an empty floor. The player's seat is said to skip a session, yet check 12 expects the patron to arrive after the player stands. There is no rule for expired or superseded waits.",
+      "where": "Live changes, States and edge cases and checks 10, 12 and 19",
+      "guide": "curator",
+      "rule": "Specify which state wins when visibility, player possession, session expiry and clock jumps conflict, including how someone under continuous observation leaves."
+    },
+    {
+      "severity": "major",
+      "what": "About 77 seats can be taken on floor 10 at 22:00, while the shared crowd draws at most 43 or 26 people before reservations. It ranks by distance and derives identity from patron array position. No rule keeps visible identities stable when other entries change, or reconciles invisible people, unavailable chairs and the displayed count. The existing seat offer runs in Life, outside the named actions module.",
+      "where": "Live changes, Lobby occupancy display and Interfaces",
+      "guide": "curator",
+      "rule": "Trace stable identities and occupied seats through selection, culling, interaction and display, and test a moving camera at peak demand on both crowd budgets."
+    },
+    {
+      "severity": "major",
+      "what": "Weather changes demand but is absent from the schedule cache and stale-result key. A same-day change can leave old schedules in use or reroll earlier sessions. A late result for an unloaded and reloaded floor with the same key also passes the stated guard.",
+      "where": "Seats and sessions and States and edge cases",
+      "guide": "curator",
+      "rule": "Specify the history, invalidation and load generation for every input to a cached simulation and test a weather change during unload and re-entry."
+    },
+    {
+      "severity": "minor",
+      "what": "The exam weekday opening demand on level 1 is 0.10 × 0.30 = 0.030 on December 14, above the arrival threshold. The check uses the term value 0.015. The claimed minimum also ignores the final taper.",
+      "where": "Demand and check 9",
+      "guide": "curator",
+      "rule": "Evaluate every numeric assertion using its actual date, day type, weather and cutoff rules before assigning the expected result."
+    },
+    {
+      "severity": "major",
+      "what": "The existing Special Collections counter on floor 1 has no schedule or removal rule despite the zero-patron check. The game also separates door animation from collision and café labels from charging. No integration point or boundary rule is given for a player crossing the threshold or buying at closing, and the shared closure slot is already used by another building.",
+      "where": "Staff and café, Closing and Interfaces",
+      "guide": "curator",
+      "rule": "Trace every existing staff spawn, door collider, visual door and purchase path to an owner and define what happens to an interaction already in progress at closing."
+    },
+    {
+      "severity": "minor",
+      "what": "The promised café queue and students on the steps have no placement or behaviour. The second barista has no pose, and the closing chime has no audible area, so it could play across the map.",
+      "where": "Player experience and Staff and café",
+      "guide": "curator",
+      "rule": "Give each promised ambient activity a placement and schedule, and define the audible and caption range of local announcements."
+    },
+    {
+      "severity": "minor",
+      "what": "Room 702, 10B and the Learning Lab have zones, but the fallback requires a latch side without identifying a supporting wall or door. No positions, sizes or contents are given for most floor directories, and the treatment of washroom signs on inaccessible floors 4 and 5 is unclear.",
+      "where": "Milestone 8 and checks 22–24",
+      "guide": "curator",
+      "rule": "Anchor signs to verified geometry, give content and dimensions for each directory type and state how inaccessible floors and open zones are handled."
+    },
+    {
+      "severity": "major",
+      "what": "The game already blocks the entire front bay with a continuous wall. I found all six panel centres blocked by the wall grid alone. Removing an added glass collider cannot clear the opening. Horizontal rails also divide panes vertically, so numbering only from the left does not uniquely identify all pieces.",
+      "where": "Damage and checks 25–27",
+      "guide": "curator",
+      "rule": "Inventory existing collision layers before specifying destruction, uniquely index rows and columns and verify player passage through the intended opening while adjacent solids remain blocked."
+    },
+    {
+      "severity": "major",
+      "what": "Only the QA setter has a concrete path to break a pane. The spec leaves hit-to-state transitions, repair, shard lifetime and cleanup, and how a broken opening survives far cards and mesh rebuilds unspecified. The damage dependency promises persistent material states but supplies none of these local decisions.",
+      "where": "Damage, Level of detail and Interfaces",
+      "guide": "curator",
+      "rule": "Describe an ordinary gameplay hit through damage, debris, repair and persistence, with a working fallback and the same result at every detail level."
+    },
+    {
+      "severity": "major",
+      "what": "The game measures range from the footprint bounds. At 100–150 m along the front axis it sees about 58–107 m, below the 137 m outward switch. The two skyline poses measure 402.48 and 412.48 m, both inside the loading range. Unloading occurs past 485 m and Porter has no city skyline entry. The flight check also accepts an empty switch log.",
+      "where": "Level of detail and checks 28–30",
+      "guide": "curator",
+      "rule": "Use the engine's actual range metric and hysteresis, identify the active renderer during flight and require a recorded transition in each direction with matched views on both sides."
+    },
+    {
+      "severity": "minor",
+      "what": "A texture per face and band has no consistent count against six textures per face group. The spec never explains how cards track changing strip lights or how the opaque backing behind distant windows is removed. It also names the old self-check asset path after the move.",
+      "where": "Art direction and Level of detail",
+      "guide": "curator",
+      "rule": "Count textures and draws from the actual facade bands, state how lighting reaches each representation and use the reference asset path that exists at that milestone."
+    },
+    {
+      "severity": "major",
+      "what": "The relocation touches shared sources, loaders and tests, then glazing requires hundreds of independently addressable pieces, physics, persistence and effects in one hour. The next hour includes far interiors, skyline and flight integration. The final hour combines route integration, 24 floor and time combinations and performance work. The shared hooks and effort estimates needed to deliver these independently are missing.",
+      "where": "Milestones 1, 9, 10 and 11",
+      "guide": "curator",
+      "rule": "Count assets, shared integration changes and verification runs per milestone, budget each within an hour and move prerequisite shared work to an explicit owner."
+    },
+    {
+      "severity": "major",
+      "what": "The prescribed update with snap=true skips the input loop. Even with normal input, simulating ten seconds of W from the approach ended near (−1.00, 52.73), far east of both doors at x = −14.17 and −11.48. The open and closed trials cannot establish a working lock.",
+      "where": "Acceptance checks, common setup and checks 4–6",
+      "guide": "curator",
+      "rule": "Replay every held input through the live movement path and verify the open-door control crosses the same threshold used for the locked trial."
+    },
+    {
+      "severity": "major",
+      "what": "The café pose is 4.56 m from the coffee action, whose radius is 2.47 m. The game offers nothing there. The desk camera also puts the IST worker behind it. Check 15 never attempts a purchase or checks money and inventory, so an unreachable counter could pass the closed trial.",
+      "where": "Acceptance checks 13–15",
+      "guide": "curator",
+      "rule": "Verify targets in the camera and within interaction range, then perform the same purchase in open and closed states and assert the balance and held item."
+    },
+    {
+      "severity": "major",
+      "what": "The clock rejects minute 1440 and falls back to live time. Setting the QA date separately from the minute also leaves boundary ordering undefined, and the spec gives no rule for backwards jumps. Event counts at midnight cannot be reproduced reliably.",
+      "where": "Acceptance checks 19–21 and common setup",
+      "guide": "curator",
+      "rule": "Give an atomic date and minute setup using accepted clock values, define forward and backward crossings and verify midnight as the next day's minute zero."
+    },
+    {
+      "severity": "minor",
+      "what": "Common setup writes the Porter QA object before it exists in milestone 1. Readiness from milestone 2 includes assets delivered in milestones 5 and 6, without defining how the promise resolves on a 404. The migration grep also disallows historical imports that the shim policy explicitly retains.",
+      "where": "Acceptance checks 1–3 and 18",
+      "guide": "curator",
+      "rule": "Check each milestone's setup against only the interfaces available then, define failure readiness and allowlist intentional compatibility imports."
+    },
+    {
+      "severity": "minor",
+      "what": "Several wide views are a lift arrival, the same aisle or a close-up 2 m from the screen. Several checks omit the starting date, minute, seat selection or pane IDs. Check 32 inspects a furniture collection that the room renderer replaces with an empty one after populating the scene, so a blocked bay could pass.",
+      "where": "Acceptance checks 8, 11–12, 17, 22–27 and 32",
+      "guide": "curator",
+      "rule": "Give each check independent state and deterministic targets, require a genuine establishing view and inspect live geometry or collision after rendering."
+    },
+    {
+      "severity": "minor",
+      "what": "The performance check omits the desk despite its explicit budget and compares an exam afternoon against baselines with no fixed date or crowd state. A single smoothed frame time after 120 frames does not capture loading spikes or costs on mobile.",
+      "where": "Acceptance check 34",
+      "guide": "curator",
+      "rule": "Benchmark every budgeted pose in the same dated scene on each target profile, with a fixed warm-up, sample window and frame-time statistic."
+    }
+  ],
+  "summary": "The spec preserves a well-researched landmark and gives the library a convincing daily rhythm through its desks, lighting and lobby display. The occupancy rules would strand visible patrons or empty floors abruptly, and the glazing plan leaves an invisible wall. Several movement, purchase and distance checks cannot exercise the behaviour they claim to verify."
+}

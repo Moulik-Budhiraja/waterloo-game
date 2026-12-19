@@ -1,0 +1,171 @@
+{
+  "case": "vehicle-handling-physics",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 3,
+    "references": 3,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The only gameplay clip gives a tentative tachometer drop and explicitly supplies no timing. Neither the 0.36 s shift constant nor the steering, slide onset and recovery times have a measured GTA V baseline. The cited shift rates establish an ordering but cannot establish these durations.",
+      "where": "References, Player experience and Brakes and inputs",
+      "guide": "curator",
+      "rule": "For a feel item, time at least one complete example of each defining manoeuvre in readable footage and compare the proposed timings with the counted frames."
+    },
+    {
+      "severity": "minor",
+      "what": "The Ford PDF URL returns 404 and the KBB weights have no link or date. Auto123 published the Yaris test on November 21, 2005. The EV weight link describes a 2022 car at 2,025 kg, the 2026 Car Guide page lists 2,090 kg, and neither plus the specified driver gives 2,140 kg.",
+      "where": "References and The handling rows",
+      "guide": "curator",
+      "rule": "Reopen each link, separate publication date from model year and show which configuration and mass additions produced each final weight."
+    },
+    {
+      "severity": "minor",
+      "what": "The spec attributes mass, output, governors and wheelbases to references that omit the ordinary sport, sedan and crossover. Several other values lack a source or choice rationale, including steering locks, trim penalties, brake capacities and the Adder slide ratio of 0.90 versus 2.38 / 2.50 in the source.",
+      "where": "The handling rows",
+      "guide": "curator",
+      "rule": "Map every row to its source and mark each unsupported field or deliberate departure as chosen with a reason."
+    },
+    {
+      "severity": "major",
+      "what": "The pickup and bus already include their loads, yet the loaded trim adds another point mass without a mass or a complete location. The builder cannot tell which mass, axle shares, centre of mass and inertia produce the stated bounce and lean. The EV crossover also has its own row and a generic electric mass multiplier with no precedence rule.",
+      "where": "The handling rows, Coverage and checks 25–27",
+      "guide": "curator",
+      "rule": "Give the final resolved parameters for every tested trim and specify which transformations replace a row and which accumulate."
+    },
+    {
+      "severity": "major",
+      "what": "The suspension formula gives the bus about 201,283 N·m/rad of front spring stiffness against a 317,696 target. Clamping each axle separately adds a 116,412 front bar and yields about 7.52°/g instead of the stated zero bars and 9°/g. The rare sport rear bar also clamps to zero instead of 1,400.",
+      "where": "Suspension and Measured performance",
+      "guide": "curator",
+      "rule": "Compute stiffness, clamping and resulting roll for each axle of every row and reconcile the totals with the promised handling."
+    },
+    {
+      "severity": "major",
+      "what": "Rest compression, ray origin height, chassis origin, force application heights and box dimensions for the pickup and bus are missing. Applying tyre forces at ground level gives a roll arm of the full centre-of-mass height while the calculation assumes a shorter arm. The fallback also gives the hatch a 0.353 m wheel instead of 0.30 m, changing gearing if used for physics.",
+      "where": "Suspension, Wheels and tyres and Interfaces",
+      "guide": "curator",
+      "rule": "Give an executable rest pose with all contact and force points, define how load transfer arises, and distinguish physical dimensions from visual offsets for every fallback."
+    },
+    {
+      "severity": "major",
+      "what": "The slip curve never says to use magnitude and restore direction. A locked forward wheel has κ = −1, which goes down the stated sine branch and gives sin(−5π) = 0 instead of sliding friction. The lateral force must oppose lateral motion. The rolling-speed correction can also replace longitudinal force after the combined grip cap without a second cap.",
+      "where": "Wheels and tyres",
+      "guide": "curator",
+      "rule": "Evaluate signed forces for driving, braking, reverse, both turn directions and combined slip, then verify the final applied forces still obey the friction limit after every correction."
+    },
+    {
+      "severity": "major",
+      "what": "There is no rule for deriving engine speed from slipping driven wheels, scaling torque at part throttle or coupling the clutch after a shift. The claimed minimum 20% rpm drop fails for the pickup's 0.69 to 0.64 shift, which drops 7.25%. Immediate kickdown can conflict with the 0.6 s lockout.",
+      "where": "Engine, gearbox and drive",
+      "guide": "curator",
+      "rule": "Trace wheel speed through engine speed and delivered torque at partial and full input and test every gear pair against the shift, kickdown and lockout rules."
+    },
+    {
+      "severity": "major",
+      "what": "The input contract cannot request reverse. S selects reverse below 0.5 m/s before the 0.3 m/s brake hold can apply, and W while reversing is unspecified. A reversing locked wheel has positive slip, so the stated ABS lower bound does nothing. The old Space brake latch, the held handbrake and the existing 'Jump to brake' message also need a consistent transition.",
+      "where": "Brakes and inputs, Interfaces and checks 13–18",
+      "guide": "curator",
+      "rule": "Specify a signed gear request and a press, hold, release and reversal timeline for both directions, including brake priority, ABS sign, latch clearing and control hints."
+    },
+    {
+      "severity": "major",
+      "what": "The present exit sets speed to zero, stops stepping the car during the door animation and immediately stores fixed walls and a spatial index entry when parked. The proposed empty car coasts while those behaviours stay unchanged. It can leave an invisible obstacle behind or collide with its own walls.",
+      "where": "States and edge cases and Interfaces",
+      "guide": "curator",
+      "rule": "Trace normal exit, travel, re-entry and removal through the update loop and specify when the moving body, parked walls, spatial index and saved pose change owners."
+    },
+    {
+      "severity": "major",
+      "what": "The replacement names blocked probes but drops the separate water, building footprint and floor discontinuity checks in today's driving probe. The existing overlap result supplies a normal and depth only, with no contact point for the promised off-centre spin. Its footprint arrays cover four car bodies only.",
+      "where": "States and edge cases, Interfaces and milestone 7",
+      "guide": "curator",
+      "rule": "Map every existing rejection and contact path to its replacement and provide the missing contact geometry, dimensions and impulse rule for each new body."
+    },
+    {
+      "severity": "major",
+      "what": "The snapshot omits remaining shift time, shift lockout, hold state and step remainder. Two otherwise identical cars saved at different points in a drive cut can resume with different acceleration. The restore check supplies neither the original control history nor the continuing inputs.",
+      "where": "States and edge cases and check 30",
+      "guide": "curator",
+      "rule": "List all state that affects the next step and replay identical timed inputs across a save during each transient state."
+    },
+    {
+      "severity": "minor",
+      "what": "All wheels hanging for two seconds also describes a free fall. A flipped car can report both beached and flipped, and four bottoming wheels can emit four events where check 6 expects one. Transition priority, reset conditions, event payloads and the fallback event hook are incomplete.",
+      "where": "States and edge cases, Interfaces and check 6",
+      "guide": "curator",
+      "rule": "Separate unsupported flight from a grounded chassis, define event precedence and deduplication, and give payloads and a working delivery path for each event."
+    },
+    {
+      "severity": "minor",
+      "what": "The catalogue scaling rule gives no distance metric or scaling equations, the condition and modification inputs have no mapping, and the winter grip hook has no rule for combining its values with surface and wetness. Different builders can produce different handling for the same definition.",
+      "where": "Interfaces and Out of scope",
+      "guide": "curator",
+      "rule": "For each promised adapter give one worked input and output, the order of modifiers and the fallback for missing data."
+    },
+    {
+      "severity": "minor",
+      "what": "The default spec checker reports a missing Art direction section. Existing car geometry can be reused, but the fallback supplies one shared wheel angle and a rigid matrix with no visible steering or suspension displacement. There is no check for tyre contact or clipping at full travel.",
+      "where": "Player experience, Interfaces and Coverage",
+      "guide": "curator",
+      "rule": "For motion on reused assets, state how the existing mesh shows each moving part and check its extreme poses against the reference asset."
+    },
+    {
+      "severity": "major",
+      "what": "Several checks need later milestones. Check 6 requires a bottoming event before milestone 10, check 7 needs the coast forces from milestone 4, and check 17 runs the rear-impact and overlap tests before milestone 7 delivers traffic contact. Check 11 demands all tuned acceleration and speed targets before milestones 8 and 9.",
+      "where": "Milestones 2–10 and checks 6, 7, 11 and 17",
+      "guide": "curator",
+      "rule": "Assign every test prerequisite to a milestone, including behaviours asserted by existing suites, and run each check only after its last prerequisite ships."
+    },
+    {
+      "severity": "major",
+      "what": "Milestone 2 combines a fallback rigid-body integrator, terrain rays, suspension, sleep, QA spawning and cameras. Milestone 10 combines simulation tiers, events, persistence and profiling. Neither has a credible one-hour implementation and verification plan. The update and event hooks for multiple bodies outside Driving.step are also missing.",
+      "where": "Interfaces and Milestones",
+      "guide": "curator",
+      "rule": "Budget the fallback, shared hook integration, QA tooling and verification separately and split any milestone that exceeds an hour."
+    },
+    {
+      "severity": "major",
+      "what": "A fresh save has no car keys. Pressing E at the verified plaza car opens the access menu, so checks 1, 16 and 18 cannot start as written. Check 31 also omits access state and a route out of each bay.",
+      "where": "Acceptance checks 1, 16, 18 and 31",
+      "guide": "curator",
+      "rule": "Start every player check from a declared save and include each access choice, wait and input needed to reach the asserted state."
+    },
+    {
+      "severity": "major",
+      "what": "The wide cameras point away from the action under the stated yaw convention. Check 5 needs about +0.39 rad to face the start instead of −2.6, and check 26 needs +2.81 to face the bend instead of −0.8. Checks 14, 20 and 23 also miss their stated action or start. Checks 2, 8, 11 and 17 substitute data or test runs for a wide view.",
+      "where": "Acceptance checks, wide views",
+      "guide": "curator",
+      "rule": "Project the start, peak and end of each manoeuvre into the recording camera and require a visible wide shot for every milestone in addition to numerical tests."
+    },
+    {
+      "severity": "major",
+      "what": "The Phillip lane turns about 0.45 rad in 4 m near arc 1308. At 30 km/h that needs about 0.79 g, beyond the bus's stated 0.62 g. Even the requested 1.4° to 2.4° lean at 9°/g implies only 0.16 to 0.27 g. The lane helper controls steering alone and cannot hold the test speed.",
+      "where": "Measured performance, Interfaces and check 26",
+      "guide": "curator",
+      "rule": "Measure the actual path curvature, verify the required acceleration and body motion at the test speed, and specify how the speed is maintained."
+    },
+    {
+      "severity": "major",
+      "what": "The bus is governed at 95 km/h but has a stop-from-100 target and no 0–100 time for check 11. Check 24 requests stated circle values for each car although sport and sedan have none. No check measures the defining 130–150 km/h hatch times or most braking distances. Check 32 drives only a sedan where milestone 11 promises every body at five sites.",
+      "where": "Measured performance, milestone 11 and checks 11, 23, 24 and 32",
+      "guide": "curator",
+      "rule": "Cross-check every row and promised outcome against an executable test, mark unreachable cases explicitly and provide setup speeds and targets for every applicable cell."
+    },
+    {
+      "severity": "major",
+      "what": "The QA spawn has no height for the drop, and the controls have no per-body target for simultaneous runs. The kerb strike gives an approximate angle without a timed approach. The performance checks omit the actual key timeline, baseline procedure, camera pose, warm-up and sampling interval. Releasing throttle at speed does not ensure sleep within three seconds.",
+      "where": "Interfaces and checks 5, 19, 23, 25 and 28–32",
+      "guide": "curator",
+      "rule": "Express every setup using the declared QA interface and supply per-body initial states, timed inputs, measurement windows and a repeatable comparison procedure."
+    }
+  ],
+  "summary": "The eight rows give the five requested vehicles distinct driving behaviour, and the fleet counts and example trims match all 6,549 drivable parked cars. The bus roll calculation and bend test disagree, and builders still have to decide how braking, wheel forces and parking work. Several checks depend on later work or point the camera away from the action."
+}

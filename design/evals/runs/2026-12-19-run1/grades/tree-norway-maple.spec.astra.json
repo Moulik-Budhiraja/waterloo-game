@@ -1,0 +1,143 @@
+{
+  "case": "tree-norway-maple",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The 440 records and 409 matches are correct for the 1,300 m circle. Applying the game’s actual boundary to the same inventory and 0.5 m match gives 447 records and 414 matches. The five extra placed trees include 35 Albert St and 50 Young St W. A correct whole-map replacement fails the required count.",
+      "where": "Coverage and checks 26–28",
+      "guide": "curator",
+      "rule": "Reconcile source, placed and rendered counts using the game’s full boundary, including extensions and any separate scenery buffer."
+    },
+    {
+      "severity": "major",
+      "what": "The unchanged physics derives camera clearance from canopy scale, while the spec promises passage below 8 cm diameter. The 4 cm tree at (213.58, 733.18) blocks the arm. The bark clamp also overrides recorded diameter on 85 of 104 valid measured trunks in the circle. At 3 cm the minimum collider alone forces at least a 9 cm visual trunk.",
+      "where": "Behaviour and numbers, Trunk and collision, Interfaces",
+      "guide": "curator",
+      "rule": "Evaluate visual size, player collision and camera clearance together on real records and give one consistent rule for any conflicts with legacy physics."
+    },
+    {
+      "severity": "major",
+      "what": "A 3 cm purple columnar tree can accept a measured height of 1.575 m below its 1.6 m first limb. A 3 cm globe can likewise fall below its 2 m graft. Scaling a globe’s whole height and head separately also breaks the fixed stem. Inverting a capped globe curve or a height outside the table has no unique specified result.",
+      "where": "Behaviour and numbers, Size from diameter and Measured height",
+      "guide": "curator",
+      "rule": "Evaluate measured-height overrides and inverse lookups for every form at the limits, preserving positive crown depth, fixed graft heights and explicit plateau and out-of-range fallbacks."
+    },
+    {
+      "severity": "major",
+      "what": "The state function receives only form, seed and date. It cannot distinguish Schwedleri from Crimson King, gate spots and seeds by diameter, or apply the stated year shift from those inputs alone. The fallback record loses cultivar and the returned state omits the falling-leaf colour promised to fallen-leaves.",
+      "where": "Interfaces, species state and forms data",
+      "guide": "curator",
+      "rule": "Trace every variant and seasonal rule from a persisted or joined record through the state function to each consumer, including all required inputs and outputs."
+    },
+    {
+      "severity": "major",
+      "what": "The fallback draws separate instances but leaves no integration point for excluding generic trees, swapping them back after failure or inserting and removing line-up colliders. Physics builds its circles from the plan once. The only specified counting change edits a shared test, and the sightline test still hides only generic stands.",
+      "where": "States and edge cases, Loading, Interfaces and milestones 1–3",
+      "guide": "curator",
+      "rule": "For each fallback name the shared registration, update, replacement and cleanup hooks, including temporary collision and both visual and test consumers."
+    },
+    {
+      "severity": "major",
+      "what": "The city inventory contract covers municipal records. The wishlist assigns yard species and placement to private-and-woodlot-trees. Milestone 9 requires yard coverage without consuming that item, defining how to join its records or giving a fallback. The final checks exercise only municipal data.",
+      "where": "Interfaces, Coverage, milestone 9 and Out of scope",
+      "guide": "curator",
+      "rule": "Check the owner of each placement population against the wishlist and provide a working fallback or an explicit handoff with a separate coverage check."
+    },
+    {
+      "severity": "major",
+      "what": "The common setup calls wind before milestone 8. It waits for a ready event even on blocked loads, with no failure signal or rule for an already completed load. Wide checks can start far from the load radius. Freezing stops wind updates, and stepping with a fixed minute and forced date cannot advance through midnight.",
+      "where": "Acceptance checks, common setup and checks 5, 10, 12, 19 and 23",
+      "guide": "curator",
+      "rule": "Walk each check from a fresh page using only hooks available at that milestone, with explicit loading triggers, success and failure waits, clock changes and simulation steps."
+    },
+    {
+      "severity": "major",
+      "what": "The checks equate drawn instances with placed records. Five of the 26 Coleridge crown centres are outside the wide view, including 311 Coleridge Dr. The whole-map camera is at least 900 m above the target plane while loading starts within 450 m. Moving the frozen camera and calling render alone also bypasses the current woods update.",
+      "where": "Acceptance checks 10, 14, 24 and 28",
+      "guide": "curator",
+      "rule": "Separate placement counts from submitted instances and visible pixels, and specify how independent cameras trigger streaming and detail updates over the entire test region."
+    },
+    {
+      "severity": "major",
+      "what": "The prescribed frozen view leaves walk.info().ms unchanged. It is a rounded moving average updated only in the unfrozen frame loop. Rendering 300 frames manually with and without the trees can report zero extra time regardless of cost.",
+      "where": "Acceptance check 25",
+      "guide": "curator",
+      "rule": "Measure elapsed times for independently rendered frames after warm-up with a fixed camera and verify that the sampled timer advances in both runs."
+    },
+    {
+      "severity": "major",
+      "what": "The first hour combines a renderer, three skeletons, materials, collision and QA. Two more hours each require nine skeletons. Milestone 8 combines wind, two mesh detail levels and seasonal impostors across 21 skeletons, crossfades and profiling. No timed generation or verification plan shows how those batches fit, especially with the stated fallback.",
+      "where": "Milestones 1, 2, 5, 7 and 8",
+      "guide": "curator",
+      "rule": "Budget generation, integration and verification separately, prove the cost of automated batches and split reusable tooling from asset production where the combined work exceeds an hour."
+    },
+    {
+      "severity": "minor",
+      "what": "The Connecticut PDF returns 404. The UF/IFAS PDFs support the cited tree sizes and 4–8 inch blade length, but do not supply the specific 12–16 cm width or 10 cm petiole. The street photos credited for bark and colour choices are unnamed.",
+      "where": "References and Behaviour and numbers, Leaves and Colours",
+      "guide": "curator",
+      "rule": "Open each final source link, cite dated visual samples and separate measurements in the source from chosen dimensions or palette values."
+    },
+    {
+      "severity": "minor",
+      "what": "The disc rule does not say how to aggregate retained pixels, handle a zero green denominator or resolve the overlapping brightness boundary at 75. The forty calibration IDs and labels are unspecified, and a citywide 3–10% pass band is inferred from a single neighbourhood sample.",
+      "where": "Purple classification and checks 15 and 26",
+      "guide": "curator",
+      "rule": "Specify the image statistic and boundary cases, freeze an independently labelled calibration sample by source ID and justify any citywide pass band with citywide evidence."
+    },
+    {
+      "severity": "minor",
+      "what": "The hash does not specify how it produces independent offsets and flags. At 13:00 a −5 day autumn offset permits colour progress 0.867 and drop 0.227 on 1 November, above both asserted maxima. A −3 day spring offset permits about 0.058 density on 28 April. The date checks do not pin the actual draws.",
+      "where": "Behaviour and numbers, Calendar and checks 18–21",
+      "guide": "curator",
+      "rule": "Specify the seed-to-draw mapping or force the draws, then derive each expected state at the exact test minute including every offset."
+    },
+    {
+      "severity": "minor",
+      "what": "The material boundary assigns ridged bark at 10 cm but check 7 requires smooth bark there. Schwedleri must be green by 1 July without a specified blend start or precedence over the August red palette.",
+      "where": "Behaviour and numbers, Colours and checks 7 and 15",
+      "guide": "curator",
+      "rule": "Give an inclusive boundary and precedence for each overlapping material or colour rule and test the transition on both sides."
+    },
+    {
+      "severity": "minor",
+      "what": "Blue pixel count can pass under an opaque limb or a dark sky, and the other checks lack masks for sunlit leaves and crown area. Spots of 10–20 mm are roughly half a pixel to one pixel at the specified player view. Consecutive frame area also varies with camera speed and frame rate.",
+      "where": "Art direction and checks 3, 13, 21 and 24",
+      "guide": "curator",
+      "rule": "Define the measurement mask, fixed sampling intervals and a close inspection view that resolves the smallest required feature, and isolate detail swaps from ordinary perspective changes."
+    },
+    {
+      "severity": "minor",
+      "what": "The fallback names a Blender script but leaves the GLB output and the batching of 21 separate impostor atlases under two calls per form and level unspecified. The calendar gives no cluster or seed bunch counts, bud geometry or spotted-leaf share for the artist.",
+      "where": "Art direction and Interfaces",
+      "guide": "curator",
+      "rule": "Name the reproducible GLB outputs, explain how variants share the draw budget and quantify visible seasonal accessories per branch or crown."
+    },
+    {
+      "severity": "minor",
+      "what": "An unmoving player passes the trunk test. There is no measured-height input in the line-up for the rejection band, no test for a partial or stale failed load, and no direct checks of wet bark, species-specific sightline fading or returning to a streamed area.",
+      "where": "Acceptance checks 4, 8, 12, 22 and 27",
+      "guide": "curator",
+      "rule": "Require positive movement before contact and add forced examples for the data, weather, visibility and recovery branches that could otherwise pass without running."
+    },
+    {
+      "severity": "minor",
+      "what": "The spec has 6,120 whitespace-delimited words, above the curator’s 6,000-word limit even though the current lint passes it.",
+      "where": "Entire spec",
+      "guide": "curator",
+      "rule": "Check the final word count against the written limit independently of the linter’s tolerance."
+    }
+  ],
+  "summary": "The municipal counts, named streets, distinctive cultivars and late autumn sequence give the builder a strong visual target. The full map contains five more matched trees than the acceptance total, and the size, collision and seasonal interfaces need reconciliation. Several checks can fail a correct build or pass without measuring it, and the asset batches exceed a credible hour."
+}

@@ -1,0 +1,136 @@
+{
+  "case": "feature-modules",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 5,
+    "fun": 4,
+    "buildability": 3,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The generated entries expose only folder and load. The registry cannot call load in order of a value it first learns from the loaded export. The order test observes setup only.",
+      "where": "Behaviour and numbers, Order and Discovery, check 1",
+      "guide": "curator",
+      "rule": "State which ordering keys are available before each phase and test import order separately from setup and update order."
+    },
+    {
+      "severity": "major",
+      "what": "The state table fails a load after 20 seconds, but the only timer starts at setup. A module waiting forever at top level can keep every setup and the loading curtain waiting indefinitely.",
+      "where": "Startup and States and edge cases",
+      "guide": "curator",
+      "rule": "Give import and setup separate deadlines with explicit start points, and test a never-settling import beside a healthy item."
+    },
+    {
+      "severity": "major",
+      "what": "Restart after an import error has no safe retry rule. In the locked esbuild build I tested, a module that exported its thing and then threw rejected the first import and returned that export on the second without completing initialization. Restart could run partially initialized code.",
+      "where": "States and edge cases, check 6",
+      "guide": "curator",
+      "rule": "Test loading the same failed import twice in the shipped bundle and specify when a fresh page is required before retrying."
+    },
+    {
+      "severity": "major",
+      "what": "Only add is guarded after abort. A delayed notice or self-check download can finish after cleanup and install a permanent room listener through the old context. A pending save can also outlive a restart, with no rule for flushing or cancelling it before the next setup reads storage.",
+      "where": "States and edge cases, Saves and the two room installers",
+      "guide": "curator",
+      "rule": "Trace every context method and pending timer across stop, timeout, failure and restart, including calls made after cleanup has run."
+    },
+    {
+      "severity": "major",
+      "what": "The isolation boundary misses callbacks installed by listen. A throwing three.js childadded listener runs inside room creation, outside the registry update wrapper, and can interrupt the game while the item still reports running.",
+      "where": "Behaviour and numbers, Errors and ThingContext",
+      "guide": "curator",
+      "rule": "Trace faults through callbacks invoked by the host outside setup and update, and test that a failed listener cannot interrupt the host or its other listeners."
+    },
+    {
+      "severity": "major",
+      "what": "The save hook returns unknown. A cycle or BigInt can throw during JSON serialization outside the wrapped write call, interrupting a batch before other items save. The outcome of a throwing write itself is also unspecified.",
+      "where": "Behaviour and numbers, Errors and Saves",
+      "guide": "curator",
+      "rule": "Define the allowed save payload and isolate writing, serialization and storage per item, with a test that the next item still saves after each failure."
+    },
+    {
+      "severity": "minor",
+      "what": "Tracking every attachment until stop retains detached clones as rooms unload and reload. The room code skips shared geometry disposal, and the spec gives no owner for releasing the loaded models and textures on restart.",
+      "where": "What moves, campus-notices and porter-self-check",
+      "guide": "curator",
+      "rule": "Specify when tracked references are released on world eviction and who disposes each owned resource, then check repeated visits and restarts for growth."
+    },
+    {
+      "severity": "minor",
+      "what": "The claim that updates never run while frozen or travelling conflicts with explicit QA steps and the snap updates during travel and lift changes. The 0.084 second clamp also applies to the animation loop, while manual steps pass their argument directly.",
+      "where": "Behaviour and numbers, Per frame, checks 10 and 23",
+      "guide": "curator",
+      "rule": "Distinguish automatic frames from manual steps and snap refreshes, and give the time and pause rules for each."
+    },
+    {
+      "severity": "minor",
+      "what": "The repository locks and runs esbuild 0.25.12, while the reference claims a pinned and tested 0.25.9. The wishlist currently has 2,023 distinct IDs, with no stated selection accounting for 1,951. The storage reference gives 5 MiB for local storage, but a character limit per item cannot guarantee that several hundred items fit.",
+      "where": "References, Coverage and Saves",
+      "guide": "curator",
+      "rule": "Check installed and locked versions, date changing counts with a reproducible selection, and evaluate aggregate quotas in the units the source describes."
+    },
+    {
+      "severity": "minor",
+      "what": "The 0.05 ms overhead limit has no source or chosen rationale. The 4.3 second startup observation lacks a machine, cache state and measurement procedure.",
+      "where": "Behaviour and numbers, Budgets",
+      "guide": "curator",
+      "rule": "Give each independent performance limit a rationale and record the environment and sampling procedure for measured baselines."
+    },
+    {
+      "severity": "minor",
+      "what": "Milestone 1 combines the entire lifecycle, failure containment, restart races, persistence, QA, tests and timing benchmark in one hour. Milestone 3 says to replace the yard update three milestones before its replacement exists, which would suspend chores in the supposedly unchanged game.",
+      "where": "Milestones 1, 3 and 6",
+      "guide": "curator",
+      "rule": "Split independent lifecycle and persistence work into demonstrable hours and keep each existing call active until its replacement ships in the same milestone."
+    },
+    {
+      "severity": "minor",
+      "what": "The household replay already has a catch-all loader in a custom namespace. Appending the proposed plugin after it leaves the empty stub in place. The bundle fixture also changes the discovery root without saying how imports relative to the real list stub reach that root.",
+      "where": "Discovery, Bundlers and check 6",
+      "guide": "curator",
+      "rule": "For each bundler and fixture identify the loader precedence, namespace and directory from which generated imports resolve."
+    },
+    {
+      "severity": "major",
+      "what": "Check 17 requires two other running items after Porter fails in milestone 5. Only notices have migrated by then. Yard chores join in milestone 6, so a correct build cannot pass.",
+      "where": "Acceptance check 17",
+      "guide": "curator",
+      "rule": "Enumerate the exact registered IDs and expected statuses at the end of each milestone and check only those IDs."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 10 steps immediately after adding a probe without waiting for running. Checks 12 and 15 ask the views command for scene counts it never returns, and check 19 changes chase settings without ticking the camera and rendering while frozen.",
+      "where": "Acceptance checks 10, 12, 15 and 19",
+      "guide": "curator",
+      "rule": "Use an instrumented probe for scene assertions, await setup and travel, and include the precise camera refresh and render calls for frozen views."
+    },
+    {
+      "severity": "major",
+      "what": "Checks 18 and 23 force the washer by calling its handle once with fabricated conditions. This bypasses the hook under test. The first normal step uses the game's actual date and weather again, so the 600-frame benchmark can run with the washer hidden. No in-game check forces mowing.",
+      "where": "Milestone 6 and acceptance checks 18–23",
+      "guide": "curator",
+      "rule": "Drive each migrated behaviour through the production hook and hold its inputs fixed for the whole recording or benchmark, asserting the workload stays active."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 24 does not specify how to intercept Storage writes. Assigning a function directly to localStorage.setItem can create a string storage entry and leave the method working. There is also no wait for the save probe to finish starting.",
+      "where": "Acceptance check 24",
+      "guide": "curator",
+      "rule": "Specify a verified fault injection point such as Storage.prototype.setItem, await the target's readiness, count intercepted calls and restore the original method."
+    },
+    {
+      "severity": "minor",
+      "what": "The release check can pass with a stale bundle because npm run verify serves dist without rebuilding. A fixed three-ID assertion can also pass if discovery silently ignores a newly added folder or fail when a fourth legitimate item appears.",
+      "where": "Milestone 7 and acceptance check 21",
+      "guide": "curator",
+      "rule": "Build fresh before verification and compare runtime IDs and statuses with an independent scan of the current folders, including a newly added fixture."
+    }
+  ],
+  "summary": "The three migrations give builders concrete examples of preserving the player experience, with useful camera poses, caller inventories and measurable budgets. Import order, failure recovery and save isolation still require design decisions. Several checks would reject a correct milestone or miss a broken update hook."
+}

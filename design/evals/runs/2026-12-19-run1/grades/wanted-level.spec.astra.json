@@ -1,0 +1,185 @@
+{
+  "case": "wanted-level",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 3,
+    "references": 4,
+    "direction": 4,
+    "fun": 3,
+    "buildability": 2,
+    "testability": 2
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "A first sighting needs a matching description, but only a recognised sighting or a report creates one. The same-frame offence path never says how an unknown player qualifies. The tests force seen=true and bypass that decision.",
+      "where": "Sight and recognition, Phases and timers, Offence timeline",
+      "guide": "curator",
+      "rule": "Define the first observation with no prior record and test it through real perception with and without an obstruction."
+    },
+    {
+      "severity": "major",
+      "what": "Any change within 0.5 s of a sighting counts as witnessed, even behind a wall. Conversely, an officer looking directly at a change between samples can miss it. Check 18 actually rewards teleporting out of view as a witnessed entry.",
+      "where": "Disguise, checks 16 to 18",
+      "guide": "curator",
+      "rule": "Test visibility at the change itself and contrast two changes at the same delay on opposite sides of an occluder."
+    },
+    {
+      "severity": "major",
+      "what": "Every unseen change makes the description stale and disables ordinary matching. This defeats the two-slot rule, including check 17's hat-only change, and contradicts the rule that unseen building entry changes nothing. Restoring the original clothes or car has no defined effect.",
+      "where": "Disguise, checks 16 and 17",
+      "guide": "curator",
+      "rule": "Give a precedence table for identity matching, stale records, and undoing each kind of change."
+    },
+    {
+      "severity": "major",
+      "what": "A vague report with one visible garment or a partial plate cannot be evaluated reliably. Unknown slots, plate conflicts, face retention, car exit, foot-to-car matching and reacquisition after a thermal track breaks are unresolved. The example even credits a drone with seeing a later jacket change from seeing a car exit.",
+      "where": "Disguise and Interfaces",
+      "guide": "curator",
+      "rule": "Trace partial descriptions through entering, leaving and swapping vehicles, specifying which attributes each observer can record, forget and match."
+    },
+    {
+      "severity": "major",
+      "what": "The centre follows the hidden player during lost. Roadblocks can also be withdrawn using the player's actual distance and heading during search. A turn behind cover can silently redirect the response despite no new evidence. It is unclear which heading and speed survive the grace period.",
+      "where": "Phases and timers, Search zone, Roadblocks and spike strips",
+      "guide": "curator",
+      "rule": "Freeze a complete last-observed pose at contact loss and test that two hidden routes with identical observations produce identical police tasks."
+    },
+    {
+      "severity": "major",
+      "what": "A higher civilian report immediately starts search even during direct sight. A level 2 minor search can also become non-minor on a level 2 report without a level raise, changing T from 24.6 to 41 s with no rule for remaining time. Sight, expiry and reports can coincide.",
+      "where": "States and edge cases, Phases and timers",
+      "guide": "curator",
+      "rule": "Specify event priority and timer updates for every active phase, including same-level severity changes and a sighting on the expiry tick."
+    },
+    {
+      "severity": "major",
+      "what": "A post-clear report can restart the hunt for 300 s, yet a report for an already seen act must do nothing. No retained deduplication record is specified after clearing. A second caller or replay after reload can undo a successful escape. The report interface also lacks an explicit way to distinguish resident offences from player offences.",
+      "where": "Offence timeline, Save and reload, check 19",
+      "guide": "curator",
+      "rule": "Define actor routing and the lifetime of consumed incident IDs across clear and reload, and test duplicate and genuinely new delayed reports separately."
+    },
+    {
+      "severity": "major",
+      "what": "CityState.access reports 'Car theft' directly in src/city-state.ts. The adapter omits this path used by cabins and connections. Shoplifting, bag theft and car theft supply no victim, so the one-second victim filter cannot reliably match them. Check 21 also omits the victim argument and passes only a witness.",
+      "where": "Raises and the existing code, check 21",
+      "guide": "curator",
+      "rule": "Trace indirect incident producers and test each legacy label with its actual arguments, including absent victims, reversed event order and two distinct acts close together."
+    },
+    {
+      "severity": "major",
+      "what": "The peak of 28 counts only regular and tactical crews. In rain, two replacement cruisers with two officers each bring that to 32 before provincial or canine crews. Three roadblocks need six cruisers, with no allocation rule for sharing the pool, reserving pursuit units or shedding demand at the cap.",
+      "where": "Response demand per level and Coverage",
+      "guide": "curator",
+      "rule": "Reconcile the worst simultaneous demand in people and vehicles, including substitutions and shared crews, with a deterministic priority order under shortage."
+    },
+    {
+      "severity": "major",
+      "what": "A site needs only one qualifying ETA for a two-cruiser line. No rule handles the other cruiser arriving late, a stationary vehicle, forks, or a valid site in the extended range beyond the 600 m release threshold. The fallback can log an unfilled strip forever without delivering the requested effect.",
+      "where": "Roadblocks and spike strips, Interfaces",
+      "guide": "curator",
+      "rule": "Work a complete interception from route selection through all crew arrivals, failed placement, replanning and release, and name who supplies a functional fallback for each required effect."
+    },
+    {
+      "severity": "minor",
+      "what": "Generation changes on level changes, clear and load, but two plans or retries at the same level share it. A late confirmation can reinstate a released roadblock, and blindly returning an old answer to patrol can cancel a newer assignment of the same unit.",
+      "where": "Late results, Failures, Teardown",
+      "guide": "curator",
+      "rule": "Give each assignment a revocable identity and test late success after same-level replacement and reassignment of the same resource."
+    },
+    {
+      "severity": "major",
+      "what": "While continuously seen, points, latest position and time seen can change indefinitely without a phase or level save. Restoring can lose escalation or dispatch to an obsolete location. A skip equal to or shorter than remaining search time also has no specified effect on progress.",
+      "where": "Save and reload, Travel and time skip",
+      "guide": "curator",
+      "rule": "Trace reload after a long unchanged phase with changing data, and specify skips just below, at and above expiry."
+    },
+    {
+      "severity": "major",
+      "what": "The dependency wants allow police pursuit and witness reports, but do not promise stop-check state, thermal tracking, signal violations, road widths, or the specific ETA and assignment hooks. Several lack an input contract or usable fallback. Milestones 5 to 7 each bundle multiple such integrations and their QA into one hour.",
+      "where": "Interfaces and Milestones 3 to 7",
+      "guide": "curator",
+      "rule": "Separate unpromised dependency hooks from item work, identify a provider or working substitute for each, and budget integration and verification in independently demonstrable milestones."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 3 needs the running search clock and periodic saves before milestone 2 delivers the timer. Checks 7 and 9 expect a free officer to receive tasks before milestone 4 introduces unit requests, without a fixture that assigns the officer directly.",
+      "where": "Acceptance checks 3, 7 to 9",
+      "guide": "curator",
+      "rule": "Trace each assertion back to a delivered milestone or an explicit fixture that bypasses later work."
+    },
+    {
+      "severity": "major",
+      "what": "With positive z south, an officer at −121 is south of −141 and yaw π looks farther south. The same reversal occurs at −169 versus −175 and −7.4 versus −27.4. Occlusion alone does not establish visibility. Resighting and detecting a sprint can fail with correct perception.",
+      "where": "Acceptance checks 4, 5, 8, 13, 16 to 18",
+      "guide": "curator",
+      "rule": "Verify the actual observer's field of view and clarity at each test pose, including after movement, before asserting recognition."
+    },
+    {
+      "severity": "major",
+      "what": "The roadblock test guarantees a line within one second without staging two available cruisers, their ETAs or a hidden site. The lane sweep allows failure only near a lane end, even though view and ETA can legitimately rule out every site. The shortage test starts after dispatch and never injects the stale answer it asserts.",
+      "where": "Acceptance checks 12 to 15 and 22",
+      "guide": "curator",
+      "rule": "Stage availability, routes, visibility and timed replies before dispatch, and test every allowed no-site outcome independently."
+    },
+    {
+      "severity": "major",
+      "what": "Checks inspect points, demand, search tasks, retry times and releases without exposing all of them on the QA handle. There is no common reset of saved state or ambient responders, no fixed walking path in check 16, and no guaranteed forward point from two 60 percent draws in check 7. A seed alone does not define those draws.",
+      "where": "Interfaces and Acceptance checks 1 to 25",
+      "guide": "curator",
+      "rule": "Specify an isolated reset, an observation surface for each assertion, exact timed inputs and forced draws for probabilistic single-run outcomes."
+    },
+    {
+      "severity": "major",
+      "what": "walk.freeze() prevents the frame loop in src/main.ts from updating the average behind walk.info().ms. Manual steps therefore compare stale readings. The check also omits how to hold 28 active agents, time the item and reproduce the baseline.",
+      "where": "Acceptance check 24",
+      "guide": "curator",
+      "rule": "Confirm that performance counters advance under the chosen stepping mode and prescribe matched live workloads, instrumentation and a sampling interval."
+    },
+    {
+      "severity": "minor",
+      "what": "Both video durations check out to within a frame, but the spec measures only level 5. Levels 1 to 4 use a dated guide ratio, and the claimed midpoint match of 15 frames is about 16.7 frames under the formula at 29.97 fps.",
+      "where": "References and Phases and timers",
+      "guide": "curator",
+      "rule": "Separate measured, interpolated and rounded values, report fit error at each anchor and seek footage for each distinct timing tier."
+    },
+    {
+      "severity": "minor",
+      "what": "The linked CBC article was published March 19, 2018. The citation gives April. It describes a trial and compares costs with helicopters without establishing the absence of a helicopter. WRPS now has its own Remotely Piloted Vehicle page.",
+      "where": "References, WRPS drone",
+      "guide": "curator",
+      "rule": "Verify publication dates and negative claims against the source text and prefer current operator information to an early trial report."
+    },
+    {
+      "severity": "minor",
+      "what": "Severity fifths have no rank range, tie rule or boundaries, and fireworks from the catalogue want is unmapped. The example of ramming a cruiser reaching level 3 depends on an unstated classification. The cited five-pedestrian rule also distinguishes repeat victims, whereas the example counts acts.",
+      "where": "Offence table and Player experience",
+      "guide": "curator",
+      "rule": "Give a deterministic mapping for every named example and fallback boundary and label intentional departures from the reference's counting unit."
+    },
+    {
+      "severity": "minor",
+      "what": "The no-heading report has no defined forward half, and the spec omits what to do if no pair of reachable points is 8 m apart. Provincial eligibility alternates between a zone touching named highways, a 500 m distance and any motorway or trunk road.",
+      "where": "Search zone and Coverage",
+      "guide": "curator",
+      "rule": "Define sampling fallbacks for missing directions and sparse geometry and use a single spatial eligibility predicate in prose and tests."
+    },
+    {
+      "severity": "minor",
+      "what": "Several consequential values lack a source or design reason, including the 60 m offence cutoff, 0.5 s change window and retry intervals. Whether 60 m is planar or spatial matters for a drone flying at 60 m. The current sky list also omits Partly cloudy.",
+      "where": "Behaviour and numbers, Interfaces",
+      "guide": "curator",
+      "rule": "State the metric, boundary and rationale for each threshold and enumerate the actual runtime variants, including aerial cases."
+    },
+    {
+      "severity": "minor",
+      "what": "There is no paired positive and negative test for an unseen versus observed vehicle swap, no test for an interrupted call or a same-tick sighting at expiry, and no active test for a qualifying highway. The provincial check's 'up to 2' even permits zero on success.",
+      "where": "Acceptance checks 16 to 25",
+      "guide": "curator",
+      "rule": "Exercise both sides of each core wishlist condition and use a small deterministic graph for branches absent from the current map."
+    }
+  ],
+  "summary": "The two timed escapes, response ladder and search geometry give a builder a strong starting point. Conflicting disguise and sight rules could make police react to things they never saw, and the dispatch budget breaks under combined demand. Several acceptance checks would reject correct behavior or miss regressions."
+}

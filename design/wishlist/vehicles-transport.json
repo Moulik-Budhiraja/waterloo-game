@@ -99,7 +99,7 @@
       "building-occupancy-registry",
       "employers-and-workplaces"
     ],
-    "want": "Traffic volume and mix follow real counts by hour, weekday, term and season: Ring Road and University Avenue at 8:30 on a term Tuesday, quiet Northdale at 3:00, trucks on the Conestoga Parkway, more motorcycles and convertibles in July, winter-tyred cars in January. Moving vehicles belong to residents making real trips, so the same grey CR-V leaves the same driveway each morning.",
+    "want": "Traffic volume and mix follow real counts by hour, weekday, term and season in both cities: Ring Road and University Avenue at 8:30 on a term Tuesday, King and Victoria in downtown Kitchener at 17:00, Fairview Park Mall's lots on a December Saturday, quiet Northdale and Forest Heights at 3:00, trucks on the Conestoga Parkway and Highway 8, more motorcycles and convertibles in July and winter-tyred cars in January. Moving vehicles belong to residents making real trips, so the same grey CR-V leaves the same driveway each morning.",
     "refs": [
       "https://www150.statcan.gc.ca/n1/pub/71-607-x/71-607-x2022023-eng.htm",
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
@@ -151,10 +151,11 @@
       "residential-driveways",
       "vehicle-registry-and-plates"
     ],
-    "want": "Every driveway, curb lane, surface lot and underground garage holds the cars of the residents who actually park there, at realistic occupancy by time of day: full student lots at noon, empty office lots at night, two cars and a pickup on a Beechwood driveway. Parked cars are real vehicles that can be entered, stolen, damaged and driven away by their owners.",
+    "want": "Every driveway, curb lane, surface lot and garage in Waterloo and Kitchener holds the cars of the residents who actually park there, at realistic occupancy by time of day: full student lots at noon, empty office lots at night, two cars and a pickup on a Beechwood or Doon South driveway, and downtown Kitchener's five municipal garages and 15 surface lots filling on weekdays and emptying on weekends when most are free. Parked cars are real vehicles that can be entered, stolen, damaged and driven away by their owners.",
     "refs": [
       "https://uwaterloo.ca/parking/about/our-parking-lots",
-      "https://www.waterloo.ca/parking/find-parking-in-waterloo/"
+      "https://www.waterloo.ca/parking/find-parking-in-waterloo/",
+      "https://www.kitchener.ca/parking/find-a-place-to-park/"
     ]
   },
   {
@@ -167,7 +168,7 @@
       "navigation",
       "game-clock"
     ],
-    "want": "Each signalised intersection runs its own phase plan with protected and advanced lefts, pedestrian walk and countdown phases, vehicle detection on side streets, longer cycles at rush hour and priority for ION trains on King Street and Caroline. Drivers, cyclists, pedestrians and the player all read the same signal state.",
+    "want": "Each signalised intersection in both cities runs its own phase plan with protected and advanced lefts, pedestrian walk and countdown phases, vehicle detection on side streets, longer cycles at rush hour and priority for ION trains on King Street and Caroline in Waterloo and on King Street and the Charles and Duke one-way streets through downtown Kitchener. Drivers, cyclists, pedestrians and the player all read the same signal state.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
     ]
@@ -246,11 +247,11 @@
       "navigation",
       "game-clock"
     ],
-    "want": "Every GRT route runs on its real path and schedule: locals under 100 (such as 7, 9, 12, 13, 19), iXpress 201 Fischer-Hallman to 206 Coronation, 302 ION Bus, with real layovers at Conestoga, University of Waterloo station and Fairway. Buses stop where stops are, dwell for real boardings and fall behind in traffic, and residents plan trips on them.",
+    "want": "Every GRT route in Waterloo and Kitchener runs on its real path and schedule: locals under 100 (such as 7, 8, 12 and 13), iXpress 201 Fischer-Hallman, 202 University, 204 Highland-Victoria, 205 Ottawa and 206 Coronation, and the 302 ION Bus from Conestoga through Fairway and Sportsworld toward Cambridge, with real layovers at Conestoga, University of Waterloo, Fairway and Sportsworld and nothing at the closed Charles Street Terminal. Buses stop where stops are, dwell for real boardings and fall behind in traffic, and residents plan trips on them.",
     "refs": [
       "https://en.wikipedia.org/wiki/Grand_River_Transit",
       "https://www.grt.ca/en/schedules-maps/schedules.aspx",
-      "https://uwaterloo.ca/sustainable-transportation/getting-to-campus/public-transit"
+      "https://en.wikipedia.org/wiki/Fairway_station"
     ]
   },
   {
@@ -438,7 +439,7 @@
       "junction-control-and-signal-timing",
       "game-clock"
     ],
-    "want": "Trains run the full Conestoga to Fairway line every 10 minutes on weekdays 6:00 to 22:00 and every 15 otherwise from 5:00 to midnight, at 50 km/h in streets and 70 km/h on the rail corridor, with signal priority, crossing gates and bells, dwell at each stop and correct behaviour when blocked by a car on the tracks.",
+    "want": "Trains run the full 19 km, 19-stop line from Conestoga to Fairway every 10 minutes on weekdays 6:00 to 22:00 and every 15 otherwise from 5:00 to midnight, at 50 km/h in streets and 70 km/h on the rail and hydro corridors, slowing through downtown Kitchener's street-running blocks on King, Charles and Duke. They get signal priority, ring bells at gated crossings, dwell at each stop and behave correctly when a car blocks the track.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
     ]
@@ -516,7 +517,7 @@
       "traffic-driver-ai",
       "roundabouts"
     ],
-    "want": "Drivers yield on entry, pick lanes correctly or incorrectly at the Region's single and two-lane roundabouts (such as Columbia Street at Bennington Gate), signal on exit and occasionally stall in panic, reflecting a region with more multi-lane urban roundabouts than anywhere else in Ontario.",
+    "want": "Drivers yield on entry, pick lanes correctly or incorrectly at the Region's single and two-lane roundabouts (such as Columbia Street at Bennington Gate in Waterloo and the run of roundabouts along Ira Needles Boulevard on the west side), signal on exit and occasionally stall in panic, reflecting a region with more multi-lane urban roundabouts than anywhere else in Ontario.",
     "refs": [
       "https://www.regionofwaterloo.ca/programs-and-services/roads-and-transportation/road-safety/roundabouts/",
       "https://www.regionofwaterloo.ca/media/e3mjp3jf/tac_-canadian_roundabout_guide_-_row_design_exceptions.pdf"
@@ -583,7 +584,7 @@
       "bike-lanes-and-cycle-tracks",
       "multi-use-trails"
     ],
-    "want": "Resident cyclists and scooter riders use bike lanes, cycle tracks, the Laurel and Spur Line trails and the road, signal by hand, filter at lights, ride on sidewalks when scared, get doored and get passed too closely, and drivers give them room or do not depending on personality.",
+    "want": "Resident cyclists and scooter riders use bike lanes, cycle tracks, the Laurel, Spur Line and Iron Horse trails and the road, signal by hand, filter at lights, ride on sidewalks when scared, get doored and get passed too closely, and drivers give them room or do not depending on personality.",
     "refs": [
       "https://www.regionofwaterloo.ca/news-public-notices-and-council-info/posts/electric-bikescooter-program-renews-and-expands-in-2025/"
     ]
@@ -599,7 +600,7 @@
       "bicycle-riding",
       "economy"
     ],
-    "want": "Dockless shared e-scooters and e-bikes in a fictional operator's livery (standing in for Neuron and now Lime), with their real speed caps, slow zones, kickstands, lights, bells and battery levels, scattered and tipped over around campus and Uptown, plus the adaptive upright trikes and handcycles. The real program logged about 173,700 rides and 288,000 km in 2024 and runs April to November.",
+    "want": "Dockless shared e-scooters and e-bikes in a fictional operator's livery (standing in for Neuron and now Lime), with their real speed caps, slow zones, kickstands, lights, bells and battery levels, scattered and tipped over around campus, Uptown Waterloo and downtown Kitchener, plus the adaptive upright trikes and handcycles. The real program logged about 173,700 rides and 288,000 km in 2024 and runs April to November.",
     "refs": [
       "https://www.regionofwaterloo.ca/news-public-notices-and-council-info/posts/electric-bikescooter-program-renews-and-expands-in-2025/",
       "https://www.waterloo.ca/news/posts/region-and-cities-will-work-with-lime-on-deployment-of-lime-vehicles/",
@@ -725,7 +726,7 @@
       "vehicle-catalogue",
       "vehicle-lights"
     ],
-    "want": "Region paramedic ambulances with a working rear box, stretcher and interior, supervisor SUVs and first-response vehicles, matching the real fleet of 87 vehicles including 62 ambulances, 5 supervisor and 4 first-response units, parked at stations and outside Grand River Hospital.",
+    "want": "Region paramedic ambulances with a working rear box, stretcher and interior, supervisor SUVs and first-response vehicles, matching the real fleet of 87 vehicles including 62 ambulances, 5 supervisor and 4 first-response units, parked at stations across both cities and in the ambulance bays of Grand River Hospital and St. Mary's General Hospital in Kitchener.",
     "refs": [
       "https://www.regionofwaterloo.ca/programs-and-services/emergency-services-and-preparedness/ambulance-and-paramedic-services/about-us/",
       "https://en.wikipedia.org/wiki/Region_of_Waterloo_Paramedic_Service"
@@ -742,9 +743,11 @@
       "vehicle-catalogue",
       "vehicle-lights"
     ],
-    "want": "Waterloo Fire Rescue pumpers, an aerial ladder or platform, a rescue squad, tankers where hydrants are scarce and command SUVs, red with reflective chevrons, with working ladders, compartments, hoses and outriggers, housed at the city's fire stations.",
+    "want": "Both cities' fire fleets, red with reflective chevrons and working ladders, compartments, hoses and outriggers, each rolling from its real station: Waterloo Fire Rescue's pumpers, aerial, rescue squad, tankers and command SUVs, and Kitchener Fire Department's seven stations with Pumpers 11 to 17, platform quint Aerial 11 and Rescue 11 and Haz-Mat 11 at Strasburg Road headquarters, quint Aerial 12 on Lancaster Street, 75-foot Tower 13 on Ottawa Street, Tanker 17 on Huron Road, spare pumpers and a canteen unit. Kitchener alone answers more than 15,000 calls a year.",
     "refs": [
-      "https://www.waterloo.ca/media/heihfcjh/fire-master-plan-2023-2032.pdf"
+      "https://www.waterloo.ca/media/heihfcjh/fire-master-plan-2023-2032.pdf",
+      "https://en.wikipedia.org/wiki/Kitchener_Fire_Department",
+      "https://www.kitchener.ca/en/living-in-kitchener/about-kitchener-fire.aspx"
     ]
   },
   {
@@ -790,7 +793,7 @@
       "police-response",
       "paramedic-response"
     ],
-    "want": "Residents crash at realistic rates and places, for real causes: sliding through intersections in the first snow, rear-ending in stop-and-go on the Conestoga Parkway, distracted left turns, impaired driving after bar close and deer on the city edge. Each crash produces the right damage and a stopped scene that the collision handling system then plays out, so a traffic jam always has a cause.",
+    "want": "Residents crash at realistic rates and places, for real causes: sliding through intersections in the first snow, rear-ending in stop-and-go on the Conestoga Parkway and at the Highway 8 merge onto the 401, distracted left turns, impaired driving after bar close and deer on the city edge. Each crash produces the right damage and a stopped scene that the collision handling system then plays out, so a traffic jam always has a cause.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicle_Damage"
     ]
@@ -875,7 +878,7 @@
       "parked-vehicles",
       "parking-payment-and-permits"
     ],
-    "want": "Drivers circle lots looking for a space, wait for someone leaving, back into stalls, parallel park in two or three tries, pull out of driveways and reverse out of stalls while watching mirrors (or not), so a full campus lot at 9:55 is a small drama.",
+    "want": "Drivers circle lots looking for a space, wait for someone leaving, back into stalls, parallel park in two or three tries, pull out of driveways and reverse out of stalls while watching mirrors (or not), so a full campus lot at 9:55 or Fairview Park Mall's lot on a December Saturday is a small drama.",
     "refs": [
       "https://uwaterloo.ca/parking/about/our-parking-lots"
     ]
@@ -892,7 +895,7 @@
       "rideshare-and-taxi-backend",
       "mail-and-parcel-delivery"
     ],
-    "want": "Parents dropping students at residences, rideshare pick-ups on Ring Road and University Avenue, couriers double-parked with hazards on, and taxis waiting outside bars at closing, blocking lanes the way they really do.",
+    "want": "Parents dropping students at residences, rideshare pick-ups on Ring Road, University Avenue and outside Kitchener station, couriers double-parked with hazards on in downtown Kitchener and Uptown, and taxis waiting outside bars at closing, blocking lanes the way they really do.",
     "refs": [
       "https://uwaterloo.ca/parking/visitors"
     ]
@@ -924,9 +927,10 @@
       "vehicle-framework",
       "vehicle-catalogue"
     ],
-    "want": "Tandem plow trucks with wing plows and salt spreaders, brine tankers, graders, loaders and small tracked sidewalk plows, with amber beacons, scraping and back-up beeps and a spray of slush, used by the snow clearing operation on the City's real priority order (King Street within 6 hours after 5 cm, cul-de-sacs within 24 hours after 10 cm).",
+    "want": "Tandem plow trucks with wing plows and salt spreaders, brine tankers, graders, loaders and small tracked sidewalk plows, with amber beacons, scraping and back-up beeps and a spray of slush, working each city's real priority order: Waterloo clears King Street within 6 hours after 5 cm and cul-de-sacs within 24 hours after 10 cm, and Kitchener plows arterials and bus routes first, then hills and sharp curves, then every back street within 16 to 24 hours after snow stops, and clears bike lanes and downtown sidewalks itself.",
     "refs": [
-      "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/how-we-clear-snow/"
+      "https://www.waterloo.ca/home-and-property/snow-leaves-and-garbage/how-we-clear-snow/",
+      "https://www.kitchener.ca/living-in-kitchener/leaves-snow-recycling-and-garbage/snow-plow-priorities-map/"
     ]
   },
   {
@@ -957,7 +961,7 @@
       "economy",
       "vehicle-keys-and-access"
     ],
-    "want": "Metered taxis in liveries of fictional stand-ins for the Region's licensed brokers, with roof lights, meters, in-car cameras and licence decals, accessible taxi minivans with ramps, and rideshare cars marked only by a small windshield decal. Taxis wait at stands outside Uptown bars, the train station and hotels, and cruise for fares at bar close.",
+    "want": "Metered taxis in liveries of fictional stand-ins for the Region's licensed brokers, with roof lights, meters, in-car cameras and licence decals, accessible taxi minivans with ramps, and rideshare cars marked only by a small windshield decal. Taxis wait at stands outside Uptown Waterloo and downtown Kitchener bars, Kitchener station, the hospitals and hotels, and cruise for fares at bar close.",
     "refs": [
       "https://www.regionofwaterloo.ca/government-and-council/by-laws-tickets-and-court/by-laws-and-enforcement/taxi-services/taxi-by-law-overview/",
       "https://www.regionofwaterloo.ca/government-and-council/by-laws-tickets-and-court/by-laws-and-enforcement/taxi-services/requirements-and-enforcement/",
@@ -1026,11 +1030,11 @@
       "parking-structures",
       "parking-payment-and-permits"
     ],
-    "want": "Level 2 and DC fast chargers in the places they really are (around 160 public and business stations in Waterloo, including Waterloo Town Square and UW lots for permit or daily-pass holders) with cables, charge rates, prices per hour or kWh, occupied stalls and the range anxiety of a cold winter battery.",
+    "want": "Level 2 and DC fast chargers in the places they really are: around 160 public and business stations in Waterloo, including Waterloo Town Square and UW lots for permit or daily-pass holders, and about 246 public ports in and around Kitchener, one in five DC fast, including downtown Kitchener garages at $1.50 an hour on top of parking and on-street posts at $2 an hour rising to $3 once charged. Each has cables, charge rates, occupied stalls and the range anxiety of a cold winter battery.",
     "refs": [
       "https://chargehub.com/en/countries/canada/ontario/waterloo.html",
-      "https://uwaterloo.ca/parking/ev-charging",
-      "https://www.canada.ca/en/natural-resources-canada/news/2021/08/new-ev-chargers-coming-to-waterloo-region.html"
+      "https://chargehub.com/en/countries/canada/ontario/kitchener.html",
+      "https://www.kitchener.ca/parking/find-a-place-to-park/"
     ]
   },
   {
@@ -1044,7 +1048,7 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "want": "The Highlander, Pilot, Explorer, Pathfinder, Telluride and Palisade segment for larger suburban families in Laurelwood, Columbia Forest and Eastbridge. The Highlander shape is a frequent theft target.",
+    "want": "The Highlander, Pilot, Explorer, Pathfinder, Telluride and Palisade segment for larger suburban families in Laurelwood, Columbia Forest and Eastbridge in Waterloo and Doon South, Williamsburg and Deer Ridge in Kitchener. The Highlander shape is a frequent theft target.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024",
       "https://www.ctvnews.ca/toronto/article/this-suv-was-the-most-stolen-vehicle-in-ontario-last-year-report/"
@@ -1061,7 +1065,7 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "want": "German, Japanese and Korean luxury sedans and coupes in the 3 Series, C-Class, A4, IS, Genesis G70 and 5 Series segment, faster, firmer and more expensive to repair, common around the tech parks and Uptown condos.",
+    "want": "German, Japanese and Korean luxury sedans and coupes in the 3 Series, C-Class, A4, IS, Genesis G70 and 5 Series segment, faster, firmer and more expensive to repair, common around the tech parks, Uptown Waterloo condos and the converted factory offices of downtown Kitchener.",
     "refs": [
       "https://guideautoweb.com/en/articles/77027/top-10-best-selling-vehicles-in-canada-in-2024"
     ]
@@ -1077,7 +1081,7 @@
       "vehicle-catalogue",
       "art-reference-set"
     ],
-    "want": "The X3, X5, GLC, GLE, Q5, RX, Range Rover and Escalade segment, heavy and powerful, prized by thieves (the Range Rover had 708 Ontario thefts in 2024) and parked in Westvale and Beechwood driveways.",
+    "want": "The X3, X5, GLC, GLE, Q5, RX, Range Rover and Escalade segment, heavy and powerful, prized by thieves (the Range Rover had 708 Ontario thefts in 2024) and parked in Westvale and Beechwood driveways in Waterloo and Deer Ridge and Westmount driveways in Kitchener.",
     "refs": [
       "https://www.ctvnews.ca/toronto/article/this-suv-was-the-most-stolen-vehicle-in-ontario-last-year-report/",
       "https://www.guideautoweb.com/en/articles/80395/top-10-most-stolen-vehicles-in-canada-toyota-rav4-is-new-no-1/"
@@ -1176,7 +1180,7 @@
       "ion-street-running-track",
       "ion-dedicated-corridor"
     ],
-    "want": "The 750 V overhead contact wire along all 19 km with its poles, cantilevers, tensioners and section insulators, the track switches and crossovers, and the Waterloo Spur where ION shares track with freight, laid over the two ION track items so wires, poles and rails meet roads and paths without clipping.",
+    "want": "The 750 V overhead contact wire along all 19 km, from the Waterloo Spur and the King Street median through downtown Kitchener's street-running blocks and down the rail and hydro corridors to Fairway, with its poles, cantilevers, tensioners and section insulators, the track switches and crossovers, and the Waterloo Spur where ION shares track with freight, laid over the two ION track items so wires, poles and rails meet roads and paths without clipping.",
     "refs": [
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
     ]
@@ -1190,8 +1194,86 @@
     "deps": [
       "ion-track-and-overhead-wires"
     ],
-    "want": "The shared kit of ION stops (canopies, art glass, benches, ticket machines, validators, real-time displays, tactile edges, railings and ramps) for Conestoga, Northfield, Research and Technology, University of Waterloo, Laurier and Waterloo Park, Waterloo Public Square, Willis Way and Allen, and onward to Fairway as the map grows.",
+    "want": "The shared kit of ION stops (canopies, art glass, benches, ticket machines, validators, real-time displays, tactile edges, railings and ramps) for all 19 stops: Conestoga, Northfield, Research and Technology, University of Waterloo, Laurier-Waterloo Park, Waterloo Public Square, Willis Way and Allen in Waterloo, then Grand River Hospital, Central Station, Kitchener City Hall, Victoria Park, Frederick, Queen, Kitchener Market, Borden, Mill, Block Line and Fairway into Kitchener, including the narrow curbside platforms of the downtown Kitchener blocks.",
     "refs": [
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "fairway-station-terminal",
+    "title": "Fairway station and bus terminal at Fairview Park Mall",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "ion-stop-platforms",
+      "grt-network-and-timetables",
+      "bus-stop-boarding-behaviour",
+      "surface-parking-lots"
+    ],
+    "needs": [
+      "Fairview Park Mall"
+    ],
+    "want": "Fairway station off Wilson Avenue beside Fairview Park Mall, the southern end of the ION line and Kitchener's south-end bus terminal since it replaced the old terminal at the mall in 2019: two ION side platforms, three bus platforms with nine bus stands for about a dozen routes (including the 302 ION Bus, iXpress 206 and locals such as 1, 7, 8, 12 and 27), and a park and ride. Trains turn back, buses lay over and shoppers cross Wilson Avenue to the mall.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Fairway_station",
+      "https://en.wikipedia.org/wiki/Grand_River_Transit",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "kitchener-central-station-hub",
+    "title": "Central Station at King and Victoria and the planned transit hub",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "ion-stop-platforms",
+      "grt-network-and-timetables"
+    ],
+    "needs": [
+      "construction sites",
+      "King and Victoria intersection"
+    ],
+    "want": "Central Station at King and Victoria in downtown Kitchener, today an ION stop with GRT buses stopping on the surrounding streets, and the site of the planned Kitchener Central hub that will bring GO, VIA and intercity coaches together with ION, planned in 2020, paused in 2021 and aimed at opening around 2029. The game shows the stop as it is now, with hub construction where and when it really happens, and can switch to the finished hub.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_Central_Station",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "charles-street-terminal",
+    "title": "The closed Charles Street Transit Terminal",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "grt-network-and-timetables"
+    ],
+    "needs": [
+      "Charles Street Terminal building and canopies"
+    ],
+    "want": "The former Charles Street Transit Terminal at 15 Charles Street West in downtown Kitchener, opened in 1988 with 25 bus stands and closed to local buses on June 24, 2019 and to intercity coaches that September. Today it is a fenced, mostly abandoned terminal with empty bays, faded signs and a shuttered waiting room that briefly served as a drive-through COVID test site, waiting for redevelopment, and old residents still mention it when giving directions.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Charles_Street_Transit_Terminal"
+    ]
+  },
+  {
+    "id": "sportsworld-station-park-and-ride",
+    "title": "Sportsworld bus terminal and park and ride",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "grt-network-and-timetables",
+      "surface-parking-lots"
+    ],
+    "needs": [
+      "big-box stores at Sportsworld"
+    ],
+    "want": "The unstaffed Sportsworld satellite terminal in south-east Kitchener near the Highway 8 and 401 junction, where the 302 ION Bus stops between Fairway and Cambridge and local routes connect, with shelters, a park and ride used by Cambridge and 401 commuters and the big-box stores around it.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Grand_River_Transit",
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
     ]
   },
@@ -1207,10 +1289,32 @@
       "construction-projects-and-detours",
       "weather-system"
     ],
-    "want": "Buses bunch, run late in snow and rush hour, detour around closures, pass full stops at term start, break down and are replaced, and ION is interrupted by crashes on the tracks with bus bridges, and every resident whose trip is affected changes their plans.",
+    "want": "Buses bunch, run late in snow and rush hour, detour around closures, pass full stops at term start, break down and are replaced, and ION is interrupted by crashes on the tracks, with ION Shuttle buses stopping at red 301R markers beside every station between Conestoga and Fairway, and every resident whose trip is affected changes their plans.",
     "refs": [
       "https://en.wikipedia.org/wiki/Grand_River_Transit",
-      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit",
+      "https://www.grt.ca/en/schedules-maps/ion-disruption-conestoga-fairway.aspx"
+    ]
+  },
+  {
+    "id": "event-traffic-surges",
+    "title": "Traffic and parking surges on event days",
+    "kind": "system",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "traffic-population-mix",
+      "parking-manoeuvres",
+      "grt-network-and-timetables",
+      "events-calendar"
+    ],
+    "needs": [
+      "police traffic direction"
+    ],
+    "want": "Event days reshape traffic and parking in both cities: Kitchener Rangers games at the Kitchener Memorial Auditorium, Oktoberfest, Warriors football, convocation, Saturday mornings at the Kitchener Market, Fairview Park Mall in December and on Boxing Day, and festivals in Uptown and Victoria Park fill nearby garages and streets, add extra buses, bring officers directing traffic and leave drivers circling for a space.",
+    "refs": [
+      "https://www.kitchener.ca/parking/find-a-place-to-park/",
+      "https://en.wikipedia.org/wiki/Grand_River_Transit"
     ]
   },
   {
@@ -1366,7 +1470,7 @@
       "traffic-driver-ai",
       "traffic-enforcement"
     ],
-    "want": "Full-size and short yellow school buses with stop arms and red flashers running morning and afternoon routes to Waterloo's public and Catholic schools, and traffic in both directions stopping for the arm on undivided roads, with the player fined if they pass.",
+    "want": "Full-size and short yellow school buses with stop arms and red flashers running morning and afternoon routes to Waterloo's and Kitchener's public and Catholic schools, and traffic in both directions stopping for the arm on undivided roads, with the player fined if they pass.",
     "refs": [
       "https://www.ontario.ca/page/speeding-and-aggressive-driving"
     ]
@@ -1404,7 +1508,7 @@
   },
   {
     "id": "municipal-service-fleet",
-    "title": "City and Region service vehicles",
+    "title": "City and Region service vehicles in Waterloo and Kitchener",
     "kind": "asset",
     "basis": "place",
     "tier": 2,
@@ -1412,9 +1516,10 @@
       "vehicle-framework",
       "vehicle-catalogue"
     ],
-    "want": "City of Waterloo and Region pickups and vans, bucket trucks for street lights and signals, street sweepers for spring grit, water and sewer vacuum trucks, sign trucks, parks mowers and the City's new electric trucks, each in the right livery, with crews who stop, set out cones and work.",
+    "want": "City of Waterloo, City of Kitchener and Region pickups and vans, bucket trucks for street lights and signals, street sweepers for spring grit, water and sewer vacuum trucks, sign trucks, parks mowers and electric utility vehicles, each in its own city's livery, with crews who stop, set out cones and work. Electrics are common: Kitchener has bought only electric passenger vehicles since 2016 and about 70% of its 2024 equipment purchases were electric, and Waterloo runs electric trucks.",
     "refs": [
-      "https://www.waterloo.ca/news/posts/new-electric-truck-joins-waterloo-s-zero-emissions-fleet/"
+      "https://www.waterloo.ca/news/posts/new-electric-truck-joins-waterloo-s-zero-emissions-fleet/",
+      "https://www.kitchener.ca/news/posts/driving-toward-the-future-kitchener-s-fleet-gets-a-sustainable-makeover/"
     ]
   },
   {
@@ -1427,9 +1532,36 @@
       "traffic-driver-ai",
       "conestoga-parkway"
     ],
-    "want": "Traffic on the Conestoga Parkway and other high-speed roads merges from ramps, changes lanes with gaps and signals, passes slower trucks, slows into stop-and-go at rush hour and weaves near interchanges.",
+    "want": "Traffic on the Conestoga Parkway (Highways 7, 8 and 85), the Highway 8 Freeport Diversion and Highway 401 merges from ramps, changes lanes with gaps and signals, passes slower trucks, uses the 401's HOV lanes east of Highway 8, slows into stop-and-go at rush hour and weaves through the short interchanges, such as where Highway 8 leaves the Parkway for the 401.",
     "refs": [
-      "https://www.ontario.ca/page/speeding-and-aggressive-driving"
+      "https://en.wikipedia.org/wiki/Conestoga_Parkway",
+      "https://en.wikipedia.org/wiki/Ontario_Highway_401"
+    ],
+    "needs": [
+      "Highway 401 at the south edge of the map",
+      "Highway 8 Freeport Diversion",
+      "Conestoga Parkway through Kitchener"
+    ]
+  },
+  {
+    "id": "freeway-traffic-volumes",
+    "title": "Freeway traffic on the 401, Highway 8 and the Conestoga Parkway",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "traffic-population-mix",
+      "highway-and-merging"
+    ],
+    "needs": [
+      "Highway 401 at the south edge of the map",
+      "Highway 8 Freeport Diversion",
+      "Conestoga Parkway through Kitchener"
+    ],
+    "want": "Freeway traffic follows real volumes and truck shares by hour and day: about 155,000 vehicles a day on the twelve-lane 401 between Highway 8 and Highway 24 in 2021, transport trucks all night on Canada's busiest truck route, HOV lanes east of Highway 8, daily jams at the Highway 8 and 401 junction and the Parkway's short weaves, and long-weekend traffic heading for cottages. Crashes and closures push traffic onto Kitchener's city streets.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Ontario_Highway_401",
+      "https://en.wikipedia.org/wiki/Conestoga_Parkway"
     ]
   },
   {
@@ -1508,9 +1640,10 @@
       "vehicle-catalogue",
       "bus-stop-signs"
     ],
-    "want": "Double-decker and single-deck GO coaches and fictional private intercity and airport-shuttle coaches serving the University of Waterloo, Laurier and Kitchener stations, carrying students to Toronto on Friday afternoons and back on Sunday nights, with luggage bays and queues. They stop at their own signed coach stops.",
+    "want": "Double-decker and single-deck GO coaches, including route 30 running hourly from Kitchener station to Bramalea, and fictional private intercity and airport-shuttle coaches stopping at the Weber and Victoria shelter in downtown Kitchener, on Doon Valley Drive at Conestoga College and at the universities, carrying students to Toronto on Friday afternoons and back on Sunday nights, with luggage bays and queues at their own signed coach stops.",
     "refs": [
-      "https://www.gotransit.com/en/find-a-station/ki/routes-departures",
+      "https://en.wikipedia.org/wiki/Kitchener_station",
+      "https://flixbus.ca/bus/kitchener-on",
       "https://uwaterloo.ca/sustainable-transportation/getting-to-campus/public-transit"
     ]
   },
@@ -1572,9 +1705,32 @@
       "fictional-vehicle-makes",
       "vehicle-catalogue"
     ],
-    "want": "Day-cab and sleeper tractors with dry vans, reefers, flatbeds and tankers, on the Conestoga Parkway, Northfield Drive industrial lands and grocery store loading docks, with air brakes, jake brakes, wide turns and trailers that can be detached.",
+    "want": "Day-cab and sleeper tractors with dry vans, reefers, flatbeds and tankers on Highway 401, Highway 8 and the Conestoga Parkway, in Waterloo's Northfield Drive industrial lands, Kitchener's Huron Business Park and Manitou Drive industrial area, and at grocery and big-box loading docks, with air brakes, jake brakes, wide turns and trailers that can be detached.",
     "refs": [
-      "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
+      "https://www.grandtheftwiki.com/Vehicles_in_GTA_V",
+      "https://en.wikipedia.org/wiki/Ontario_Highway_401"
+    ]
+  },
+  {
+    "id": "goods-movement-truck-trips",
+    "title": "Freight truck trips, deliveries and loading docks",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "deps": [
+      "semi-trucks-and-trailers",
+      "traffic-driver-ai",
+      "building-occupancy-registry",
+      "service-lanes-and-loading"
+    ],
+    "needs": [
+      "truck routes",
+      "warehouses and plants"
+    ],
+    "want": "Every truck on the road is on a real freight trip: transport trucks coming off the 401 and Highway 8 to warehouses and plants in Kitchener's Huron Business Park and Manitou Drive area and Waterloo's Northfield Drive lands, grocery and big-box deliveries backing into docks before stores open, fuel and beer deliveries, and couriers' line-haul trucks. Trucks keep to truck routes, wait at docks, park overnight and jackknife in winter.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Ontario_Highway_401",
+      "https://en.wikipedia.org/wiki/Conestoga_Parkway"
     ]
   },
   {
@@ -1587,7 +1743,7 @@
       "vehicle-framework",
       "vehicle-catalogue"
     ],
-    "want": "Excavators, backhoes, skid steers, wheel loaders, dump trucks, concrete mixers, pump trucks, mobile cranes, pavers, rollers and line painters, used on Waterloo's many condo sites and road reconstructions, with working arms and buckets the player can operate.",
+    "want": "Excavators, backhoes, skid steers, wheel loaders, dump trucks, concrete mixers, pump trucks, mobile cranes, pavers, rollers and line painters, used on the many condo sites in Uptown Waterloo and downtown Kitchener and on road reconstructions in both cities, with working arms and buckets the player can operate.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
     ]
@@ -1603,9 +1759,10 @@
       "vehicle-catalogue",
       "power-outages"
     ],
-    "want": "Fictional electricity, gas and telecom utility bucket trucks, digger derricks, cable vans and locate trucks that show up for outages, pole work and new connections, with outriggers, cones and crews in high-visibility gear.",
+    "want": "Electricity, gas, water and telecom bucket trucks, digger derricks, cable vans and locate trucks in fictional liveries standing in for Enova Power (formed in 2022 from Kitchener-Wilmot Hydro and Waterloo North Hydro, serving both cities), Kitchener Utilities' natural gas and water crews, the gas distributor in Waterloo and the telecom carriers. They show up for outages, gas leaks, pole work and new connections, with outriggers, cones and crews in high-visibility gear.",
     "refs": [
-      "https://www.waterloo.ca/news/posts/new-electric-truck-joins-waterloo-s-zero-emissions-fleet/"
+      "https://en.wikipedia.org/wiki/Enova_Power",
+      "https://www.kitchenerutilities.ca/"
     ]
   },
   {
@@ -1717,7 +1874,7 @@
       "surface-swimming",
       "diving-and-breath"
     ],
-    "want": "Vehicles driven into Silver Lake, Columbia Lake, Laurel Creek or a flooded underpass float briefly, fill and sink, stall, and occupants must open doors or break windows to escape, with the wreck staying until recovered.",
+    "want": "Vehicles driven into Silver Lake, Columbia Lake, Laurel Creek, Victoria Park's lake, the Grand River or a flooded underpass float briefly, fill and sink, stall, and occupants must open doors or break windows to escape, with the wreck staying until recovered.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicle_Damage"
     ]
@@ -1780,7 +1937,7 @@
       "events-calendar",
       "game-clock"
     ],
-    "want": "Food trucks at campus events, festivals and Waterloo Park, and chime-playing ice cream trucks touring neighbourhoods on summer evenings, where the player can line up and buy.",
+    "want": "Food trucks at campus events, festivals, Waterloo Park, Victoria Park and the square outside Kitchener City Hall, and chime-playing ice cream trucks touring neighbourhoods on summer evenings, where the player can line up and buy.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
     ]
@@ -1820,20 +1977,81 @@
   },
   {
     "id": "intercity-trains",
-    "title": "GO and VIA trains at Kitchener",
+    "title": "GO and VIA trains on the Kitchener line",
     "kind": "asset",
     "basis": "place",
-    "tier": 3,
+    "tier": 2,
     "deps": [
       "vehicle-framework",
       "vehicle-catalogue",
       "places-beyond-the-map"
     ],
-    "want": "GO bilevel trains with their locomotives and VIA corridor trains on the single-track Kitchener line, arriving at and leaving Kitchener station on real timetables, rideable to the edge of the map, once the map reaches downtown Kitchener.",
+    "want": "GO bilevel trains with their diesel locomotives and VIA corridor trains at Kitchener station: GO runs peak-direction trains toward Toronto in the morning and back in the evening (10 eastbound and 9 westbound on weekdays in 2021) plus weekend trains since November 2025, and VIA runs one Toronto–London–Sarnia round trip a day. The trains are rideable to the edge of the map, where the trip continues off the map, with working doors, upper and lower decks, washrooms and conductors.",
     "refs": [
       "https://en.wikipedia.org/wiki/Kitchener_station",
       "https://en.wikipedia.org/wiki/Kitchener_line",
       "https://www.gotransit.com/en/find-a-station/ki/routes-departures"
+    ]
+  },
+  {
+    "id": "kitchener-line-train-operations",
+    "title": "GO, VIA and freight trains sharing the Kitchener line",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "intercity-trains",
+      "railway-track-kit",
+      "game-clock"
+    ],
+    "needs": [
+      "rail signals and switches",
+      "places beyond the map"
+    ],
+    "want": "GO, VIA and CN freight trains run the Kitchener line through the map on one timetable: single track east of Kitchener, where trains wait for each other at passing points, GO's peak-direction trips and weekend trains, VIA's daily round trip, freight between them and at night, and empty trains moving between the layover yard and the station. Trains sound horns at crossings, stop at red signals and run late behind freight or in storms, and residents who commute to Toronto plan their days around them.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_line",
+      "https://en.wikipedia.org/wiki/Kitchener_station"
+    ]
+  },
+  {
+    "id": "kitchener-go-via-station",
+    "title": "Kitchener GO and VIA station on Weber Street",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "intercity-trains",
+      "go-and-intercity-coaches",
+      "taxi-fleet-and-stands"
+    ],
+    "needs": [
+      "station building exterior and waiting room",
+      "railway platforms"
+    ],
+    "want": "Kitchener station at 126 Weber Street West, the VIA-owned station with one side platform beside two tracks where GO trains and VIA's daily Toronto–Sarnia train stop, with its waiting room, ticket counter, platform shelters, commuter parking, the GO bus 30 stop, a taxi stand and the FlixBus shelter at Weber and Victoria nearby. Commuters crowd the platform for the morning trains and pour onto Victoria Street in the evening, until the planned King and Victoria hub replaces it.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_station",
+      "https://flixbus.ca/bus/kitchener-on",
+      "https://www.gotransit.com/en/find-a-station/ki/routes-departures"
+    ]
+  },
+  {
+    "id": "go-train-layover-shirley-avenue",
+    "title": "GO train layover yard off Shirley Avenue",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "intercity-trains",
+      "kitchener-line-train-operations",
+      "railway-track-kit"
+    ],
+    "needs": [],
+    "want": "The GO layover yard off Shirley Avenue east of Kitchener station, where the trains that leave Kitchener in the morning sleep: plugged into wayside power or idling, cleaned and refuelled, with crews arriving in the dark before the first eastbound departure and empty trains pulling into the station to load. A larger yard for more trains is planned.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Kitchener_station",
+      "https://www.metrolinx.com/en/discover/where-do-go-trains-sleep-at-night"
     ]
   },
   {
@@ -1847,9 +2065,31 @@
       "vehicle-framework",
       "rail-level-crossings"
     ],
-    "want": "Freight locomotives and cars that use the shared Waterloo Spur at night, roughly 23:00 to 5:00 usually on Monday and Thursday, after ION stops running, blowing horns at crossings and serving industries in the north end.",
+    "want": "Freight locomotives and cars that CN runs on the Region-owned Waterloo Spur at night, roughly 23:00 to 5:00 and usually on Monday and Thursday after ION stops running, sharing ION's track through Waterloo, blowing horns at crossings and serving the chemical plants in Elmira and the warehouses in St. Jacobs beyond the north edge of the map.",
     "refs": [
+      "https://en.wikipedia.org/wiki/Waterloo_Spur_Line",
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "cn-kitchener-yard",
+    "title": "CN Kitchener Yard and Kitchener industrial spurs",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "freight-trains-waterloo-spur",
+      "kitchener-line-train-operations",
+      "railway-track-kit"
+    ],
+    "needs": [
+      "rail switches and signals",
+      "warehouses and plants"
+    ],
+    "want": "CN's Kitchener Yard on the Guelph Subdivision, the base for CN's local freight jobs since the Goderich–Exeter lease ended in 2018, where switchers sort tank cars, boxcars and hoppers for Kitchener's industrial spurs and make up the night run up the Waterloo Spur. Yard moves wait for GO and VIA trains on the shared single track, and the yard is a fenced, noisy place a player can sneak into at night.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Waterloo_Spur_Line",
+      "https://en.wikipedia.org/wiki/Kitchener_line"
     ]
   },
   {
@@ -1877,7 +2117,7 @@
       "grt-bus-fleet",
       "ion-light-rail-vehicles"
     ],
-    "want": "The GRT bus garages and the ION operations, maintenance and storage facility, with buses and trains parked overnight, wash bays, fuelling, operators changing shifts and vehicles pulling out at 4:30, plus layover areas at Conestoga and the University of Waterloo where operators take breaks.",
+    "want": "The GRT garages on Strasburg Road in Kitchener (room for 250 buses) and Northfield Drive in Waterloo (200 buses), and the ION operations, maintenance and storage facility on Dutton Drive, with buses and trains parked overnight, wash bays, fuelling, operators changing shifts and vehicles pulling out at 4:30, plus layover areas at Conestoga, the University of Waterloo, Fairway and Sportsworld where operators take breaks.",
     "refs": [
       "https://en.wikipedia.org/wiki/Grand_River_Transit",
       "https://en.wikipedia.org/wiki/Ion_rapid_transit"
@@ -1953,7 +2193,7 @@
       "vehicle-catalogue",
       "events-calendar"
     ],
-    "want": "Stretch limousines and party buses for proms, weddings and student nights out in Uptown and around the universities, and hearses and funeral cars with the processions that follow them with flags and hazards.",
+    "want": "Stretch limousines and party buses for proms, weddings and student nights out in Uptown Waterloo and downtown Kitchener, and hearses and funeral cars with the processions that follow them with flags and hazards.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
     ]
@@ -2018,7 +2258,7 @@
       "vehicle-catalogue",
       "farm-fields-at-city-edge"
     ],
-    "want": "Tractors, combines, wagons and sprayers on the farmland at Waterloo's north and west edges, crawling along rural roads with slow-moving-vehicle signs and holding up traffic at harvest.",
+    "want": "Tractors, combines, wagons and sprayers on the farmland at Waterloo's north and west edges and Kitchener's south-west edge, crawling along rural roads with slow-moving-vehicle signs and holding up traffic at harvest.",
     "refs": [
       "https://en.wikipedia.org/wiki/Waterloo_Central_Railway"
     ]
@@ -2065,7 +2305,7 @@
       "traffic-driver-ai",
       "events-calendar"
     ],
-    "want": "Funeral processions with flags and police escort, wedding convoys honking, holiday parades and charity convoys move through traffic as one group, and other drivers wait, cut in or join.",
+    "want": "Funeral processions with flags and police escort, wedding convoys honking, holiday parades such as Kitchener's Oktoberfest Thanksgiving Day parade and the Santa Claus parades, and charity convoys move through traffic as one group, and other drivers wait, cut in or join.",
     "refs": [
       "https://www.grandtheftwiki.com/Vehicles_in_GTA_V"
     ]
@@ -2104,10 +2344,13 @@
     "kind": "asset",
     "basis": "both",
     "tier": 2,
-    "want": "The ice resurfacers at Columbia Icefield, the Waterloo Memorial Recreation Complex and RIM Park, driven in overlapping laps between periods and public skates, leaving a wet sheen that freezes, with the snow tank dumped out back.",
+    "want": "The ice resurfacers at Columbia Icefield, the Waterloo Memorial Recreation Complex, RIM Park and Kitchener's arenas such as the Kitchener Memorial Auditorium and the Activa Sportsplex, driven in overlapping laps between periods and public skates, leaving a wet sheen that freezes, with the snow tank dumped out back. Kitchener is replacing its machines with electric ones as old ones retire.",
     "deps": [
       "vehicle-framework",
       "vehicle-catalogue"
+    ],
+    "refs": [
+      "https://www.kitchener.ca/news/posts/driving-toward-the-future-kitchener-s-fleet-gets-a-sustainable-makeover/"
     ]
   },
   {
@@ -2116,7 +2359,7 @@
     "kind": "asset",
     "basis": "both",
     "tier": 2,
-    "want": "Golf carts on Waterloo's golf courses and on campus for grounds staff, and rental karts at the Erbsville kartway, each with its own small engine sound, top speed and handling, drivable by the player and quick to tip on a slope.",
+    "want": "Golf carts on the golf courses of both cities, including the City of Kitchener's Rockway and Doon Valley courses, and on campus for grounds staff, and rental karts at the Erbsville kartway, each with its own small engine sound, top speed and handling, drivable by the player and quick to tip on a slope.",
     "deps": [
       "vehicle-framework",
       "vehicle-catalogue",

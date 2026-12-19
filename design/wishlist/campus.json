@@ -9,7 +9,7 @@
       "placement-data",
       "world-streaming"
     ],
-    "want": "One record for every University of Waterloo building and named outdoor space on main, north and east campus and the affiliated colleges: official code (DC, MC, E7, REV, EXP), current and former names such as Engineering 7 becoming Pearl Sullivan Engineering, footprint, floor count, entrances, owner (university, WUSA, college) and faculty. Signs, room plates, timetables, access hours, maps and quests all read names and codes from here, so a code never disagrees between a sign and a schedule.",
+    "want": "One record for every University of Waterloo building and named outdoor space on main, north and east campus, the Health Sciences Campus in downtown Kitchener and the affiliated colleges: official code (DC, MC, E7, REV, EXP, PHR), current and former names such as Engineering 7 becoming Pearl Sullivan Engineering, footprint, floor count, entrances, owner (university, WUSA, college) and faculty. Signs, room plates, timetables, access hours, maps and quests all read names and codes from here, so a code never disagrees between a sign and a schedule.",
     "refs": [
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility",
       "https://uwaterloo.ca/map",
@@ -63,11 +63,11 @@
       "pickpocket-and-snatch",
       "building-access-hours"
     ],
-    "want": "The photo ID every student, staff and faculty resident carries, holding Flex Dollars and meal plan funds spent at more than 25 Food Services outlets, the W Store, W Print and residence laundry, and opening PAC, CIF and card-reader doors. The card office in Needles Hall replaces lost cards; a stolen card works until its owner deactivates it, and cashiers may notice the photo does not match.",
+    "want": "The photo ID every student, staff and faculty resident carries, holding Flex Dollars and meal plan funds spent at more than 25 Food Services outlets, the W Store, W Print and residence laundry, opening PAC, CIF and card-reader doors and riding GRT buses and ION free for full-time students. The card office in Needles Hall replaces lost cards; a stolen card works until its owner deactivates it, and cashiers may notice the photo does not match.",
     "refs": [
       "https://uwaterloo.ca/watcard/",
       "https://uwaterloo.ca/watcard/use-my-watcard",
-      "https://uwaterloo.ca/the-centre/"
+      "https://uwaterloo.ca/pharmacy/about-school-pharmacy/directions-school-pharmacy"
     ]
   },
   {
@@ -81,7 +81,7 @@
       "resident-model",
       "campus-room-registry"
     ],
-    "want": "A term timetable of lectures, tutorials, labs and exams placed in real rooms, with 50-minute Monday, Wednesday and Friday classes every hour from 8:30 and 80-minute Tuesday and Thursday classes at 8:30, 10:00, 11:30, 13:00, 14:30 and 16:00, so corridors flood ten minutes before each slot and halls fill and empty on time. It tells every room when it is booked and by which section, and moves sittings into the PAC gyms and large halls in the December, April and August exam periods; enrolment, attendance and grades belong to the city systems.",
+    "want": "A term timetable for main campus and the School of Pharmacy in Kitchener, of lectures, tutorials, labs and exams placed in real rooms, with 50-minute Monday, Wednesday and Friday classes every hour from 8:30 and 80-minute Tuesday and Thursday classes at 8:30, 10:00, 11:30, 13:00, 14:30 and 16:00, so corridors flood ten minutes before each slot and halls fill and empty on time. It tells every room when it is booked and by which section, and moves sittings into the PAC gyms and large halls in the December, April and August exam periods; enrolment, attendance and grades belong to the city systems.",
     "refs": [
       "https://uwaterloo.ca/registrar/final-examinations",
       "https://uwaterloo.ca/facilities/floor-plans"
@@ -463,11 +463,11 @@
       "resident-model",
       "conversation-interface"
     ],
-    "want": "The counters where students get things done: The Centre in Needles Hall, the WatCard office, the SLC Turnkey desk with snacks and lost and found, residence front desks, library circulation, the W Store and the Visitor Centre. Staff keep real hours, answer questions and can hand over keys, parcels, prints and replacement cards.",
+    "want": "The counters where students get things done: The Centre in Needles Hall, the WatCard office, the SLC Turnkey desk with snacks and lost and found, residence front desks, library circulation, the W Store, the Visitor Centre and the School of Pharmacy security desk in Kitchener, where guests sign in and students book the late taxi home (Sunday to Thursday 21:00 to 5:00, up to $20). Staff keep real hours, answer questions and can hand over keys, parcels, prints and replacement cards.",
     "refs": [
       "https://uwaterloo.ca/the-centre/",
       "https://uwaterloo.ca/accessibility/getting-around/building-accessibility/student-life-centre-slc",
-      "https://uwaterloo.ca/watcard/use-my-watcard"
+      "https://uwaterloo.ca/pharmacy/current-pharmd-students/student-handbook-about-school"
     ]
   },
   {
@@ -1030,6 +1030,35 @@
     ]
   },
   {
+    "id": "school-of-pharmacy",
+    "title": "School of Pharmacy, Health Sciences Campus, Kitchener",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "campus-building-registry",
+      "room-plates",
+      "academic-corridor-kit",
+      "level-of-detail",
+      "damage-model",
+      "lecture-hall-kit",
+      "classroom-kit",
+      "teaching-lab-kit",
+      "library-fittings-kit",
+      "study-space-kit"
+    ],
+    "needs": [
+      "ION Central Station stop at King and Victoria",
+      "downtown Kitchener street frontages"
+    ],
+    "want": "The School of Pharmacy (PHR) at 10A Victoria Street South on the corner of King and Victoria in downtown Kitchener, opened in 2009 by Hariri Pontarini: an eight-storey tower over a lower teaching wing in Algonquin limestone and copper, wrapped in glass printed with Sky Glabush's images of plants from the school's medicinal garden, with recycled wood floors inside. Floors 1 to 3 hold tiered lecture halls, seminar rooms, labs, numbered fishbowl study rooms, student lockers, a main-floor cafe space and the Pharmacy Library (PHR 0013) with a quiet prayer area; floors 4 to 7 are offices and a staff lounge behind fob doors, and guests sign in at the security desk. About 120 to 130 PharmD students per class use the ION stop at the front door.",
+    "refs": [
+      "https://hariripontarini.com/projects/integrated-health-science-campus",
+      "https://uwaterloo.ca/pharmacy/current-pharmd-students/student-handbook-about-school",
+      "https://uwaterloo.ca/pharmacy/about-school-pharmacy/our-history/our-timeline"
+    ]
+  },
+  {
     "id": "waterloo-eye-institute",
     "title": "Waterloo Eye Institute",
     "kind": "landmark",
@@ -1048,6 +1077,32 @@
     "want": "The eye clinic in the new east wing of Optometry with its patient entrance on Phillip Street, reception, waiting room, exam rooms and optical dispensary. Residents book eye exams and buy glasses here.",
     "refs": [
       "https://uwaterloo.ca/waterloo-eye-institute/about-us/our-locations/waterloo-clinic"
+    ]
+  },
+  {
+    "id": "waterloo-eye-institute-kitchener",
+    "title": "Waterloo Eye Institute Kitchener Clinic",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "campus-building-registry",
+      "room-plates",
+      "academic-corridor-kit",
+      "level-of-detail",
+      "damage-model",
+      "waterloo-eye-institute",
+      "clinics-pharmacies-and-health-cards",
+      "shop-service-flow",
+      "shop-purchase-interface"
+    ],
+    "needs": [
+      "Integrated Health Building at 10B Victoria Street South (McMaster medical school and Centre for Family Medicine)"
+    ],
+    "want": "The university's Health Sciences Optometry Clinic inside the brown three-storey building at 10B Victoria Street South that it shares with the Centre for Family Medicine and McMaster's Waterloo Regional Campus, reached up the ramp at the main entrance on Charles Street and to the right past the washrooms. Reception also sells the $10 parking tokens, optometry students examine patients in the exam rooms under a licensed optometrist, and an optical dispensary sells glasses. Open weekdays 8:30 to 16:30 and closed on weekends, holidays and from Christmas Eve to early January.",
+    "refs": [
+      "https://uwaterloo.ca/waterloo-eye-institute/about-us/our-locations/kitchener-clinic",
+      "https://uwaterloo.ca/pharmacy/about-school-pharmacy/our-history/our-timeline"
     ]
   },
   {
@@ -1896,6 +1951,61 @@
     ]
   },
   {
+    "id": "innovation-arena",
+    "title": "Innovation Arena and Velocity, Kitchener",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "campus-building-registry",
+      "room-plates",
+      "academic-corridor-kit",
+      "level-of-detail",
+      "damage-model",
+      "makerspace-equipment",
+      "teaching-lab-kit",
+      "study-space-kit",
+      "office-workers-routines"
+    ],
+    "needs": [
+      "startup founders and their employees",
+      "Kitchener Innovation District streets around Victoria and Joseph"
+    ],
+    "want": "Velocity's home on the Health Sciences Campus at Victoria and Joseph streets: the 1964 Ontario Seed warehouse, re-skinned in brick with a sawtooth front of angled planes and big windows and opened on 15 November 2024. Its 90,000 sq ft hold a two-storey entry atrium where startups show their products, the Velocity Main Street spine past co-working desks, meeting rooms, a kitchen lounge and breakout lounges, about 20,000 sq ft of hardware space with 3D printing, fabrication, a workshop and a biosafety level 1 lab, and about 5,000 sq ft for the Waterloo Region Small Business Centre. Founders build prototypes late into the night and pitch to mentors in the atrium.",
+    "refs": [
+      "https://dsai.ca/projects/innovation-arena-university-of-waterloo/",
+      "https://uwaterloo.ca/news/media/university-waterloos-innovation-arena-opens-its-doors",
+      "https://www.kitchener.ca/news/posts/kitchener-welcomes-uw-innovation-arena-in-dtk/"
+    ]
+  },
+  {
+    "id": "health-sciences-campus-grounds",
+    "title": "Health Sciences Campus courtyard and medicinal garden",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "campus-building-registry",
+      "ground-surfaces",
+      "placement-data",
+      "city-tree-inventory",
+      "institutional-shrub-beds",
+      "benches",
+      "waste-bins",
+      "uw-parking-lots",
+      "school-of-pharmacy"
+    ],
+    "needs": [
+      "Integrated Health Building at 10B Victoria Street South",
+      "ION Central Station stop at King and Victoria"
+    ],
+    "want": "The ground between the School of Pharmacy and the medical building on the city-owned site at King, Victoria and Charles: the landscaped courtyard and central fireplace the architects built daily campus life around, the landscaped paths between the buildings and the medicinal garden whose plants are printed on the pharmacy's glass. Pharmacy and medical students eat lunch and study here between classes, and clinic patients cross it from the lots to the Charles Street entrance.",
+    "refs": [
+      "https://hariripontarini.com/projects/integrated-health-science-campus",
+      "https://www.e-architect.com/toronto/pharmacy-school"
+    ]
+  },
+  {
     "id": "matthews-and-m3-greens",
     "title": "B.C. Matthews Hall green and Mathematics 3 green",
     "kind": "landmark",
@@ -2029,7 +2139,7 @@
     "kind": "asset",
     "basis": "place",
     "tier": 2,
-    "want": "The exterior signs that tell people where they are on campus: each building's name and code sign (DC, MC, SLC, E7), campus map boards at entrances and the ION stop, directional signs at path junctions, Ring Road and parking lot signs and accessible route signs, in the university's real colours and lettering, read from campus photos.",
+    "want": "The exterior signs that tell people where they are on main campus and the Kitchener Health Sciences Campus: each building's name and code sign (DC, MC, SLC, E7, PHR), campus map boards at entrances and the ION stop, directional signs at path junctions, Ring Road and parking lot signs and accessible route signs, in the university's real colours and lettering, read from campus photos.",
     "deps": [
       "campus-building-registry",
       "sign-face-generator",
@@ -2043,11 +2153,14 @@
     "kind": "asset",
     "basis": "place",
     "tier": 3,
-    "want": "The university's lettered surface lots and visitor lots, with permit zones, pay machines, gates where they exist and lot signs, full by mid-morning on a term weekday and nearly empty at night and between terms. Parking enforcement tickets cars without a permit.",
+    "want": "The university's lettered surface lots and visitor lots, with permit zones, pay machines, gates where they exist and lot signs, plus gated visitor lot 1 behind the School of Pharmacy in Kitchener, entered at the Charles and Victoria lights and paid on exit with $10 cash or a guest token at the security desk, and permit lot 3 beside it. Lots are full by mid-morning on a term weekday and nearly empty at night and between terms. Parking enforcement tickets cars without a permit.",
     "deps": [
       "surface-parking-lots",
       "parking-payment-and-permits",
       "campus-building-registry"
+    ],
+    "refs": [
+      "https://uwaterloo.ca/pharmacy/about-school-pharmacy/directions-school-pharmacy"
     ]
   },
   {

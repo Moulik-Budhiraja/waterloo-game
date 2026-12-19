@@ -1,0 +1,122 @@
+{
+  "case": "phone-shell",
+  "stage": "spec",
+  "grader": "gpt-6.3-astra high",
+  "scores": {
+    "completeness": 3,
+    "concreteness": 4,
+    "references": 4,
+    "direction": 4,
+    "fun": 4,
+    "buildability": 2,
+    "testability": 3
+  },
+  "defects": [
+    {
+      "severity": "major",
+      "what": "The resident atlas cannot hold the promised screens. Sixteen 120 × 248 faces require 476,160 pixels before padding. The 512 × 512 atlas has 262,144 and fits only eight in the stated orientation. Check 9 cannot pass within the memory budget.",
+      "where": "Art direction, resident displays and acceptance check 9",
+      "guide": "curator",
+      "rule": "Show the packing layout including padding, multiply through by the maximum simultaneous count and check it against both texture dimensions and the byte budget."
+    },
+    {
+      "severity": "major",
+      "what": "Check 1 asks the grader to read time and weather on the actual glass. At the 4.85 m chase distance and roughly 55° vertical field of view, a face-on 135 mm screen spans about 19 pixels at 720p. The 48-unit clock is about 1.7 pixels tall and the weather less than one. The wide replay is farther away. The inset is readable but neither view establishes the promised close-up or even that the glass faces the right way.",
+      "where": "Player experience, Art direction and acceptance checks 1 and 5",
+      "guide": "curator",
+      "rule": "Calculate projected text size at the specified camera and add a fixed close inspection view with a legibility check whenever the player and wide cameras cannot resolve the real surface."
+    },
+    {
+      "severity": "major",
+      "what": "A foreign grant can allow one route, yet Home is required to show cash and the work, incident or bag summary from the player save. The ban on player-only adapters does not say what supplies or suppresses this separate header. The tests only deny the other owner. A limited unlock could expose the player’s balance even with every player app hidden.",
+      "where": "Lock and home, Interfaces, Migration and acceptance checks 2 and 5",
+      "guide": "curator",
+      "rule": "For a partially authorised foreign device, specify the source and default visibility of every shared field outside apps and test a successful restricted unlock with different owner and player records."
+    },
+    {
+      "severity": "major",
+      "what": "The existing satchel reversal depends on Connections.open becoming true before the transfer commits. The new flow waits for reversal before granting the hand and describes open as a visible interaction. It never assigns the request-time trigger. A press just before hand contact can complete the pickup or return while the phone waits. The existing contact replay also expects a visible panel after only 13 simulation steps.",
+      "where": "States and edge cases, Migration and milestone 7",
+      "guide": "curator",
+      "rule": "Trace every interruption that used the old visible flag from the initial request through hand release, including the last instant before commit, and give the replacement trigger and replay waits."
+    },
+    {
+      "severity": "major",
+      "what": "Retaining counter and car choices as phone rows keeps actions such as Take without paying selectable by a digit on Home. The existing counter callback buys and equips the item directly. Moving that row outside the grid still lets a phone shortcut decide a world outcome, contrary to the direction page.",
+      "where": "Migration, contextual actions",
+      "guide": "curator",
+      "rule": "Check each inherited menu action against the direction page and give any conflicting world action a current reach and interaction path even before the shared resolver exists."
+    },
+    {
+      "severity": "major",
+      "what": "The shared app contract passes a destination only on open. It gives no way to deliver a new destination to a retained session on resume, or to associate confirmShown with the exact alert and revision after another route wins. A second alert for an already open Messages session can restore the first message or acknowledge the wrong one. Check 5 starts with a cold app.",
+      "where": "Lock and home, Interfaces and acceptance check 5",
+      "guide": "curator",
+      "rule": "Trace two successive destinations into the same retained app and specify the resume arguments, acknowledgement identity and invalidation point for a late confirmation."
+    },
+    {
+      "severity": "minor",
+      "what": "The session rules do not settle what happens to an evicted app in Recents, when the caller suspends on entering Home or Recents, or what happens when an opening registration disappears. A late result is discarded, but the screen and focus to restore are unspecified.",
+      "where": "Lock and home, States and edge cases and Interfaces",
+      "guide": "curator",
+      "rule": "Give a transition table for Home, Recents, removal during launch and eviction that names the visible screen, retained history, focus and lifecycle events after each transition."
+    },
+    {
+      "severity": "minor",
+      "what": "The shortcut rule arms the focused action on keydown and requires it to stay focused. A digit is also meant to activate an offscreen choice while another tile has focus. The spec never says which target is armed or how reordering between down and up affects that digit.",
+      "where": "One press and acceptance check 6",
+      "guide": "curator",
+      "rule": "For shortcuts that bypass focus, state which stable target is captured on press and test a reorder before release."
+    },
+    {
+      "severity": "minor",
+      "what": "The 8 px movement rule switches a gesture into scrolling before the 48 px unlock threshold. No precedence is given for a drag starting on Unlock when the strips themselves scroll below 192 px. A moving target also invalidates release under the general rule.",
+      "where": "One press and Art direction",
+      "guide": "curator",
+      "rule": "For controls with a special gesture inside a scroll region, specify which recogniser owns the pointer at every threshold and test it in the smallest layout."
+    },
+    {
+      "severity": "minor",
+      "what": "The March 2020 Nintendo guide redirects to the South African store. The controls README does not document P, which is bound in Connections. The iPad article gives a 17 September 2026 publication date even though the spec groups it under an inspection date. The primary GTA video date, frame rate, rim positions and exit frames check out.",
+      "where": "References",
+      "guide": "curator",
+      "rule": "Follow each link through its redirects, record any displayed publication date separately from inspection and cite the file that actually establishes each local binding."
+    },
+    {
+      "severity": "major",
+      "what": "The one-hour milestones undercount integration. Milestone 6 migrates seven services including nested jobs, shifts and seller flows. Milestone 7 combines contextual actions, device recovery, conversation focus, locomotion, rail travel and multiple replay migrations. The migration also requires changes to shared controllers, tests and archived replays beyond the stated hook-only edits.",
+      "where": "Interfaces, Migration and milestones 6–7",
+      "guide": "curator",
+      "rule": "Count each distinct service, shared edit and replay to migrate and verify, assign each to an authorised owner and split the work into independently demonstrable hour-sized slices."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 3 asks for Right, F, F and then the same taps. The first F expands and the second collapses, so the final view cannot fill the viewport. Tapping tile 2 activates it instead of moving focus like Right. The later fresh unlock also resets focus before the removal step.",
+      "where": "Acceptance check 3",
+      "guide": "curator",
+      "rule": "Define separate touch and keyboard sequences, assert the intermediate and final presentation after each toggle and name the focused ID immediately before removal."
+    },
+    {
+      "severity": "minor",
+      "what": "Checks 4 and 5 leave race ordering open. The retry must beat a late result only 100 ms after timeout, unregister happens while an unnamed control is pressed, and withdrawal has no offset inside the 300 ms unlock. A 1/60 s simulation step does not control the foreground clock used by the spec.",
+      "where": "Acceptance checks 4–5 and shared setup",
+      "guide": "curator",
+      "rule": "Drive foreground time and simulation time explicitly and give ordered event barriers or offsets for each press, removal, retry, completion and release in a race."
+    },
+    {
+      "severity": "minor",
+      "what": "Check 7 calls for the hand’s allowed pace without fixing a provider value, stick deflection, displacement or tolerance. The hand wishlist promises only reduced speed. The conversation replay also allows the speaker to leave on the restoration run, so it can pass without ever demonstrating that the same selected reply comes back.",
+      "where": "Acceptance check 7",
+      "guide": "curator",
+      "rule": "Inject a numeric movement limit and fixed stick input, assert travel within a tolerance and hold the speaker and a nondefault reply stable for a separate successful restoration run."
+    },
+    {
+      "severity": "minor",
+      "what": "The performance run names two viewport sizes but gives no common device or browser profile, CPU timing boundary or baseline for added cost. Measuring only module callbacks can omit the layout and glass upload work that the budget is meant to bound.",
+      "where": "Art direction and acceptance check 9",
+      "guide": "curator",
+      "rule": "Name the performance environment, baseline, timed work and sampling method for each percentile budget."
+    }
+  ],
+  "summary": "The measured GTA rise and dismissal, precise lock behaviour and detailed migration inventory give the phone a convincing feel. A builder still has to resolve restricted access, app routing and handoff races, and the specified atlas and camera checks cannot deliver the promised result. The service migration needs smaller milestones."
+}
