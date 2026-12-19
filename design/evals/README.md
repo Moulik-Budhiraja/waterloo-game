@@ -13,9 +13,9 @@ The board runs one way and nothing on it grades work. Evals are where we measure
 ## Running an eval
 
 1. Commit the guides you want to measure, then run `node tools/world/evals.mjs prepare NAME`. It creates `design/evals/runs/DATE-NAME/` with `run.json`, which records the guides version, and one curator brief per case in `briefs/`. Each brief is the board's own task text, pointed at the run folder.
-2. Start one curator per brief, with the same model and effort the board uses: Opus 5.5 at high effort. Each curator writes `specs/ID.md` in the run folder.
-3. Start one grader per spec from the other provider, Astra 6.3 at high effort, following [the grader guide](../guides/grader.md). Each writes `grades/ID.spec.json`.
-4. Run `node tools/world/evals.mjs builds RUN` to write builder briefs for the build cases. Start each builder in its own worktree with the model and effort the board would use for that item's kind. Then start a grader from the other provider on each finished branch, which writes `grades/ID.build.json` and saves the images it used under `captures/ID/`.
+2. Start one curator per brief at high effort. While the board's curator model is still being chosen, run the same cases once with Opus 5.5 and once with Astra 6.3, in two runs. Each curator writes `specs/ID.md` in the run folder.
+3. Grade every spec with both Astra 6.3 and Opus 5.5 at high effort, following [the grader guide](../guides/grader.md). Each writes `grades/ID.spec.GRADER.json`, and the report averages the two so neither provider's preference for its own writing decides a comparison.
+4. Run `node tools/world/evals.mjs builds RUN` to write builder briefs for the build cases. Build from whichever run's spec scored higher for that case. Start each builder in its own worktree on Astra 6.3 at medium effort, as the board does. Then grade each finished branch with Opus 5.5, which writes `grades/ID.build.json` and saves the images it used under `captures/ID/`.
 5. Run `node tools/world/evals.mjs report RUN`. It writes `report.md` with the mean of each dimension, each case's mean and lowest score, the change since the previous run, agreement with Moulik's ratings and every major defect grouped by the guide that should prevent it.
 
 No agent in a run sees another's output except the builder, who reads its spec, and the grader, who reads what it grades.

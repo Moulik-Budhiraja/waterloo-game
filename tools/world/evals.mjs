@@ -96,9 +96,10 @@ export function summarise(list,ratings=[],run){
   const rows=list.filter(g=>g.stage===stage)
   if(!rows.length)continue
   out.stages[stage]=Object.fromEntries(dims.map(d=>[d,mean(rows.map(g=>g.scores[d]))]))
-  for(const g of rows){
-   const scores=dims.map(d=>g.scores[d])
-   out.cases[g.case+' '+stage]={mean:mean(scores),min:Math.min(...scores),major:g.defects.filter(d=>d.severity==='major').length}
+  // A case graded by both providers averages their scores per dimension.
+  for(const [name,set] of Object.entries(Object.groupBy(rows,g=>g.case))){
+   const scores=dims.map(d=>mean(set.map(g=>g.scores[d])))
+   out.cases[name+' '+stage]={mean:mean(scores),min:Math.min(...scores),major:Math.max(...set.map(g=>g.defects.filter(d=>d.severity==='major').length)),graders:set.length}
   }
  }
  for(const [key,c] of Object.entries(out.cases)){

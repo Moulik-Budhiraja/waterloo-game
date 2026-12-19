@@ -61,7 +61,7 @@ test('the planner adds items in tier order and keeps a bounded number open',()=>
  assert.deepEqual(plan(items,first,3),[])
  first.find(t=>t.id==='build-base').stage='Done'
  assert.deepEqual(plan(items,first,3).map(t=>t.id),['spec-late','build-late'])
- assert.equal(builder('asset'),'fable');assert.equal(builder('system'),'astra');assert.equal(builder('mechanic'),'opus')
+ assert.equal(builder('asset'),'astra');assert.equal(builder('mechanic'),'astra')
  for(const t of tasks(item('x')))assert.equal(lane(t),'new')
 })
 test('the spec check accepts a complete spec and names what is missing',()=>{
@@ -81,7 +81,7 @@ test('an accepted spec with several milestones adds a chain before the final bui
  rows.find(t=>t.id==='spec-lights').stage='Done'
  const {add,depends}=stages(items,rows,id=>id==='lights'?spec(3):undefined)
  assert.deepEqual(add.map(t=>[t.id,t.deps]),[['build-lights-m1',['spec-lights','build-base']],['build-lights-m2',['spec-lights','build-lights-m1']]])
- assert.ok(add.every(t=>t.milestone&&t.model==='fable'))
+ assert.ok(add.every(t=>t.milestone&&t.model==='astra'))
  assert.deepEqual(depends,[{id:'build-lights',deps:['spec-lights','build-base','build-lights-m2']}])
  assert.deepEqual(stages(items,[...rows,...add],()=>spec(3)).add,[])
  assert.deepEqual(stages(items,rows,()=>spec(1)),{add:[],depends:[]})
@@ -94,7 +94,7 @@ test('a submitted build is final and releases the next build without any review'
  assert.equal(curator.step,'spec')
  apply(s,'submit',{...curator,stage:'Done',summary:'Wrote design/specs/base.md with one milestone.'},true)
  const job=claim(s,'build-base')
- assert.equal(job.model,'fable');assert.equal(job.step,'build')
+ assert.equal(job.model,'astra');assert.equal(job.step,'build')
  assert.match(job.instructions,/design\/guides\/builder\.md/)
  assert.deepEqual(build(s,job,sha(2)),{stage:'Done',synced:true,revision:sha(2)})
  assert.deepEqual(extra(s),[],'no review, repair or follow-up task exists')
