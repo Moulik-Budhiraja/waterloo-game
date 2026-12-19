@@ -14,10 +14,10 @@ import type {Walker} from './physics.ts'
 import {rolling,chassisShade} from './motors.ts'
 import {key,CityState} from './city-state.ts'
 const money=(n:number)=>'$'+(n/100).toLocaleString('en-CA',{minimumFractionDigits:n%100?2:0,maximumFractionDigits:2})
-export async function installFleet(site:CampusProps,motors:Motors,p:Walker,sellerModel:T.Group,wallet:CityState,watching:(x:number,y:number,z:number)=>boolean,minute:()=>number,camera:import('./camera.ts').Chase){
+export async function installFleet(site:CampusProps,motors:Motors,p:Walker,sellerModel:T.Group,wallet:CityState,watching:(x:number,y:number,z:number)=>boolean,minute:()=>number,camera:import('./camera.ts').Chase,avatar:Person){
   const loader=new GLTFLoader()
   const names=['sedan','utility','hatch']
-  const [asset,...visitors]=await Promise.all(['fleet',...names.map(n=>'visitor-'+n)].map(n=>loader.loadAsync('/assets/'+n+'.glb')))
+  const [asset,{scene:packet},...visitors]=await Promise.all(['fleet','fleet-exchange',...names.map(n=>'visitor-'+n)].map(n=>loader.loadAsync('/assets/'+n+'.glb')))
   const geometry=(asset.scene.getObjectByName('fleet') as T.Mesh).geometry
   const park=suspension(geometry,site.plan.terrain)
   rolling(geometry,0,false,1)
@@ -33,9 +33,15 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
   }
   let state=load(),busy=false,error=''
   const seller=new Person(sellerModel,3)
-  const [sx,sz]=local(stops.plaza[4],stops.plaza[6],.5,-.88,0)
-  const sy=site.plan.terrain.at(sx,sz)
-  motors.group.add(seller.group)
+  const buyer=new Person(sellerModel,5)
+  packet.visible=false
+  motors.group.add(seller.group,buyer.group,packet)
+  let exchange:{elapsed:number,revision:number,finish:(ok:boolean)=>void}|undefined
+  const hand=new T.Vector3()
+  const door=(stop:Stop)=>{
+    const [x,,z,a]=stops[stop]
+    return local(x,z,a,-1.41,0)
+  }
   const approach=new Approach(),stranger=new Person(sellerModel,8)
   stranger.group.visible=false
   motors.group.add(stranger.group)
@@ -43,7 +49,10 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     const [,,,,x,y,z]=stops[stop]
     const q=site.interact(x,y,z,'',()=>void use(stop),1.22)
     q.repeat=true
-    return {stop,q}
+    const [u,v]=door(stop)
+    const spare=site.interact(u,site.plan.terrain.at(u,v),v,'',()=>void use(stop),.85)
+    spare.repeat=true
+    return {stop,q,spare}
   })
   const [ax,az]=local(stops.plaza[4],stops.plaza[6],.5,1.65,0)
   const alternative=site.interact(ax,stops.plaza[5],az,'Drive to Petro · 1 km',()=>void use('plaza',true),.76)
@@ -82,23 +91,27 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     })
     const {stage,location,ml}=state
     seller.group.visible=stage<2
+    buyer.group.visible=stage===11||stage===12&&!state.plate
     const matrix=park(stops[location])
     for(const mesh of [car,shade]){
       mesh.setMatrixAt(0,matrix);mesh.instanceMatrix.needsUpdate=true
-      mesh.visible=escape.length>0&&state.missing||!state.missing&&(stage<7||stage>=10)
+      mesh.visible=escape.length>0&&state.missing||!state.missing&&(stage<7||stage>=8)
     }
     for(const {stop,q} of clean)q.radius=stop===location&&stage===6&&!state.missing&&!state.keyInside ? .76 : -1
     alternative.radius=(stage===0&&state.asked&&!state.offered||stage===3||stage===1&&!state.disputed) ? .76 : -1
-    alternative.label=stage===0?'Offer $16,000':stage===1?'Check seller’s 62,000 km claim':'Drive to Petro · 1 km'
+    alternative.label=stage===0?(state.refused?'No, I need $18,000':'Offer $16,000'):stage===1?'Check seller’s 62,000 km claim':'Drive to Petro · 1 km'
     const first=!state.asked?'Talk to seller':state.offered?'Agreed · Inspect Civic LX':state.refused?'No, I need $18,000 · Offer $18,000':'I need $18,000 for my Civic · Offer $18,000'
     const labels=[first,state.disputed?'Rollback flagged · Verify service file':'84,000 km · Buy for $18,000','2 keys · Register $2,464',
       'Drive to Shell · 1 km',ml/1000+' L · Add 10 L for $14.34',state.occupied.return?state.occupied.return+' took 10 · Park in 6':'Park at plaza · Bay 10',
-      state.missing?'Report missing Civic':state.keyInside?'Retrieve spare key':'Leave spare key inside','Loss '+money(state.incident?.value??0)+' · Verify recovery','Damage · Approve $600 estimate',
+      state.missing?'Report missing Civic':state.keyInside?'Retrieve spare key':'Store spare in driver’s door','Loss '+money(state.incident?.value??0)+' · Verify recovery','Damage · Approve $600 estimate',
       'Pay repair bill · $640','84,002 km · Get sale papers $20','Sell for '+money(value(state)),
+      state.plate?'Sold · Balance '+money(state.cash.resident):'Buyer · Register Civic',
       'Sold · Balance '+money(state.cash.resident)]
-    for(const {stop,q} of points){
-      q.radius=stop===location?1.22:-1
-      q.label=error||labels[stage]
+    for(const {stop,q,spare} of points){
+      const atDoor=stage===6&&!state.missing
+      q.radius=stop===location&&!atDoor?1.22:-1
+      spare.radius=stop===location&&atDoor ? .85 : -1
+      q.label=spare.label=exchange?'Exchanging keys and papers':error||labels[stage]
     }
   }
   let trip:ReturnType<typeof route>=[],distance=0,speed=0,finish:(()=>void)|undefined
@@ -157,7 +170,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     }
   }
   async function use(stop:Stop,alternate=false,loss=false){
-    if(busy||state.location!==stop||!actions[state.stage])return
+    if(busy||state.location!==stop||!actions[state.stage]||(state.stage===12&&state.plate))return
     busy=true;error=''
     try{
       const revision=state.revision
@@ -169,6 +182,15 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
         zoom=camera.distance;camera.distance=8
         camera.place(pose[3],.34)
         await new Promise<void>(done=>finish=done)
+      }
+      if((state.stage===1&&!alternate&&!state.disputed)||state.stage===11){
+        // Check the price and title before either party offers the packet.
+        settle(load(),{id:'preview',revision,action:actions[state.stage],minute:minute(),epoch:state.epoch})
+        const accepted=await new Promise<boolean>(finish=>{
+          exchange={elapsed:0,revision,finish}
+          sync()
+        })
+        if(!accepted){sync();return}
       }
       const commit=()=>{
         const latest=load()
@@ -204,9 +226,24 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
   }
   site.animate(dt=>{
     depart(dt)
-    if(seller.group.visible){
-      seller.pose({x:sx,y:sy,z:sz,heading:Math.atan2(sx-p.x,sz-p.z),elapsed:p.elapsed,phase:0,running:0,moving:0,land:0,vy:0,grounded:true},
+    const partner=seller.group.visible?seller:buyer
+    if(partner.group.visible){
+      const [,,,yaw,u,,v]=stops[state.location]
+      const [sx,sz]=local(u,v,yaw,-.98,0)
+      const sy=site.plan.terrain.at(sx,sz)
+      partner.pose({x:sx,y:sy,z:sz,heading:Math.atan2(sx-p.x,sz-p.z),elapsed:p.elapsed,phase:0,running:0,moving:0,land:0,vy:0,grounded:true},
         (x,z)=>site.plan.terrain.at(x,z),true,'talk')
+    }
+    if(exchange){
+      const [,,,,u,,v]=stops[state.location]
+      const valid=state.revision===exchange.revision&&Math.hypot(p.x-u,p.z-v)<=1.22&&partner.group.visible
+      exchange.elapsed+=dt
+      packet.visible=valid
+      if(!valid||exchange.elapsed>=2.3){
+        packet.visible=false
+        exchange.finish(valid)
+        exchange=undefined
+      }
     }
     const [x,,z,a]=stops[state.location]
     const ground=(u:number,v:number)=>site.plan.terrain.at(u,v)
@@ -214,8 +251,8 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
       const [X,Z]=local(x,z,a,u,v)
       return !site.physics.blocked(X,ground(X,Z)+.14,Z,.27,1.55)
     }
-    const [dx,dz]=local(x,z,a,-1.41,0)
-    const exposed=state.keyInside&&state.owner==='resident'&&Math.hypot(p.x-x,p.z)>14&&
+    const [dx,dz]=door(state.location)
+    const exposed=state.keyInside&&state.owner==='resident'&&Math.hypot(p.x-x,p.z-z)>14&&
       !watching(dx,ground(dx,dz)+1,dz)
     const take=approach.step(dt,exposed,clear)
     stranger.group.visible=approach.distance>0
@@ -229,7 +266,26 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
   })
   window.addEventListener('storage',e=>{if(e.key===key){wallet.data=new CityState().data;state=load();sync()}})
   sync()
-  return {approach,stranger,read:load,step,draw,get moving(){return trip.length>0},collide(){
+  function handoff(){
+    if(!exchange||!packet.visible)return
+    const partner=state.stage===1?seller:buyer
+    const yaw=partner.group.rotation.y
+    avatar.group.rotation.y=yaw+Math.PI
+    const t=T.MathUtils.smoothstep(exchange.elapsed,.45,1.85)
+    const received=partner===seller?t:1-t
+    // Opposite hands meet under the folder. Extend the giver's arm
+    // while the recipient draws the packet toward their body.
+    for(const [person,side,reach] of [[partner,'R',received],[avatar,'L',1-received]] as const){
+      person.bones['Arm'+side].rotation.set(.28+.51*reach,0,0)
+      person.bones['Fore'+side].rotation.set(1.27-.48*reach,0,0)
+    }
+    partner.bones.HandR.getWorldPosition(packet.position)
+    avatar.bones.HandL.getWorldPosition(hand)
+    packet.position.lerp(hand,received)
+    packet.position.y+=.052
+    packet.rotation.y=yaw
+  }
+  return {approach,stranger,packet,seller,buyer,handoff,read:load,step,draw,get moving(){return trip.length>0},collide(){
     if(trip.length)return
     if(state.visitor){
       const [x,y,z,a]=stops.return,b=site.physics.vehicles

@@ -63,6 +63,16 @@ export function marking(site:Pick<CampusProps,'plan'|'add'>,item:Paint){
 }
 
 type CurbSample=[number,number,number,number]
+// Access aprons on the plaza and Shell sides. Preserve the surveyed line
+// outside the opening, including the taper at each raised end.
+export function drivewayCurb(line:Ring){
+  const [x,z]=line[0]
+  if(Math.hypot(x-404.53,z+322.49)<.02)
+    return {before:[],flush:line.slice(0,2),after:line.slice(1)}
+  if(Math.hypot(x-215.93,z+809.90)<.02)
+    return {before:line.slice(0,3),flush:line.slice(2,5),after:line.slice(4)}
+}
+
 // Mitre a curb at bends so its back, bevel and gutter stay watertight.
 // Store +v on the sidewalk side, -v on the asphalt side of the curb.
 // Level 0 lays the same line flush with the road, as at a dropped kerb.
@@ -495,9 +505,9 @@ export function furnish(site:CampusProps,glass:Batch){
       curb(site,cuts.after)
       continue
     }
-    const entrance=oldPostEntrance(line)??amosEntrance(line)??coleridgeLanding(line)??brickerEntrance(line)
+    const entrance=drivewayCurb(line)??oldPostEntrance(line)??amosEntrance(line)??coleridgeLanding(line)??brickerEntrance(line)
     if(entrance){
-      curb(site,entrance.before)
+      if(entrance.before.length)curb(site,entrance.before)
       curb(site,entrance.flush,0)
       curb(site,entrance.after)
       continue

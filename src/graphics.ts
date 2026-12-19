@@ -1027,6 +1027,16 @@ if(p.x>1211.&&p.x<1274.&&p.y> -248.&&p.y< -164.){
   float keep=1.-max(landing,asphalt);
   r=r*keep+asphalt*(1.-landing);g*=keep;b=b*keep+landing;
 }
+// Continue the same road texture over the two lowered driveway aprons.
+// The curb endpoints fix the opening, the uphill flares are inferred.
+if((p.x>390.&&p.x<408.&&p.y> -325.&&p.y< -311.)||
+   (p.x>192.&&p.x<209.&&p.y> -817.&&p.y< -800.)){
+  vec2 lot=p;
+  float soft=.045,apron=0.;
+  ${ringMask([[404.53,-322.49],[406.87,-318.15],[397,-313.4],[392,-316.5],[392,-322.5],[400,-322.5]],'apron')}
+  ${ringMask([[206.95,-805.71],[198.4,-801.61],[193.6,-811.5],[202.3,-815.5]],'apron')}
+  r=mix(r,1.,apron);g*=1.-apron;b*=1.-apron;
+}
 float driveway=0.;
 if(p.x>1243.&&p.x<1254.&&p.y> -263.&&p.y< -252.){
   vec2 lot=p;

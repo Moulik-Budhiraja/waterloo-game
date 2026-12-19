@@ -1,0 +1,418 @@
+{
+  "keyboard": {
+    "route": "Shell to bay 10",
+    "replay": "node tests/fleet-play.mjs ../screens-finalkeys19",
+    "start": [
+      258.356,
+      -250.206
+    ],
+    "interruptions": [
+      1,
+      11
+    ],
+    "observations": [
+      {
+        "x": 265.5823,
+        "z": -254.1544,
+        "yaw": 1.5,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 255.653,
+        "z": -252.697,
+        "yaw": 1.5,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 254.92579,
+        "z": -249.84934,
+        "yaw": -1.41118,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 254.92579,
+        "z": -249.84934,
+        "yaw": 1.73041,
+        "maximumApproachMetres": 3.19,
+        "missing": false
+      },
+      {
+        "x": 265.5823,
+        "z": -254.1544,
+        "yaw": 1.5,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 265.5823,
+        "z": -254.1544,
+        "yaw": 1.5,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 254.92579,
+        "z": -249.84934,
+        "yaw": 1.73041,
+        "maximumApproachMetres": 3.19,
+        "missing": false
+      },
+      {
+        "x": 265.5823,
+        "z": -254.1544,
+        "yaw": 1.5,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 254.92579,
+        "z": -249.84934,
+        "yaw": 1.73041,
+        "maximumApproachMetres": 0,
+        "missing": false
+      }
+    ],
+    "lossReceipts": 1,
+    "reloads": [
+      {
+        "stage": 2,
+        "owner": "resident",
+        "plate": null,
+        "keys": {
+          "seller": 0,
+          "resident": 2,
+          "buyer": 0
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 700000,
+          "buyer": 2500000
+        },
+        "stop": "plaza"
+      },
+      {
+        "stage": 6,
+        "owner": "resident",
+        "plate": "resident",
+        "keys": {
+          "seller": 0,
+          "resident": 1,
+          "buyer": 0
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 451866,
+          "buyer": 2500000
+        },
+        "stop": "return"
+      },
+      {
+        "stage": 8,
+        "owner": "resident",
+        "plate": "resident",
+        "keys": {
+          "seller": 0,
+          "resident": 2,
+          "buyer": 0
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 451866,
+          "buyer": 2500000
+        },
+        "stop": "return"
+      },
+      {
+        "stage": 10,
+        "owner": "resident",
+        "plate": "resident",
+        "keys": {
+          "seller": 0,
+          "resident": 2,
+          "buyer": 0
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 387866,
+          "buyer": 2500000
+        },
+        "stop": "return"
+      },
+      {
+        "stage": 12,
+        "owner": "buyer",
+        "plate": null,
+        "keys": {
+          "seller": 0,
+          "resident": 0,
+          "buyer": 2
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 2160856,
+          "buyer": 725010
+        },
+        "stop": "return"
+      },
+      {
+        "stage": 13,
+        "owner": "buyer",
+        "plate": "buyer",
+        "keys": {
+          "seller": 0,
+          "resident": 0,
+          "buyer": 2
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 2160856,
+          "buyer": 488361
+        },
+        "stop": "return"
+      }
+    ]
+  },
+  "touch": {
+    "route": "Petro-Canada to bay 6",
+    "replay": "node tests/fleet-play.mjs ../screens-finaltouch19 --alternate",
+    "start": [
+      258.356,
+      -250.206
+    ],
+    "interruptions": [
+      1,
+      11
+    ],
+    "observations": [
+      {
+        "x": 255.8343,
+        "z": -248.8294,
+        "yaw": 1.5,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 245.905,
+        "z": -247.372,
+        "yaw": 1.5,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 245.17779,
+        "z": -244.52434,
+        "yaw": -1.41118,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 245.17779,
+        "z": -244.52434,
+        "yaw": 1.73041,
+        "maximumApproachMetres": 3.19,
+        "missing": false
+      },
+      {
+        "x": 255.8343,
+        "z": -248.8294,
+        "yaw": 1.5,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 255.8343,
+        "z": -248.8294,
+        "yaw": 1.5,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 245.17779,
+        "z": -244.52434,
+        "yaw": 1.73041,
+        "maximumApproachMetres": 3.19,
+        "missing": false
+      },
+      {
+        "x": 255.8343,
+        "z": -248.8294,
+        "yaw": 1.5,
+        "maximumApproachMetres": 0,
+        "missing": false
+      },
+      {
+        "x": 245.17779,
+        "z": -244.52434,
+        "yaw": 1.73041,
+        "maximumApproachMetres": 0,
+        "missing": false
+      }
+    ],
+    "lossReceipts": 1,
+    "reloads": [
+      {
+        "stage": 2,
+        "owner": "resident",
+        "plate": null,
+        "keys": {
+          "seller": 0,
+          "resident": 2,
+          "buyer": 0
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 700000,
+          "buyer": 2500000
+        },
+        "stop": "plaza"
+      },
+      {
+        "stage": 6,
+        "owner": "resident",
+        "plate": "resident",
+        "keys": {
+          "seller": 0,
+          "resident": 1,
+          "buyer": 0
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 451866,
+          "buyer": 2500000
+        },
+        "stop": "plaza"
+      },
+      {
+        "stage": 8,
+        "owner": "resident",
+        "plate": "resident",
+        "keys": {
+          "seller": 0,
+          "resident": 2,
+          "buyer": 0
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 451866,
+          "buyer": 2500000
+        },
+        "stop": "plaza"
+      },
+      {
+        "stage": 10,
+        "owner": "resident",
+        "plate": "resident",
+        "keys": {
+          "seller": 0,
+          "resident": 2,
+          "buyer": 0
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 387866,
+          "buyer": 2500000
+        },
+        "stop": "plaza"
+      },
+      {
+        "stage": 12,
+        "owner": "buyer",
+        "plate": null,
+        "keys": {
+          "seller": 0,
+          "resident": 0,
+          "buyer": 2
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 2160856,
+          "buyer": 725010
+        },
+        "stop": "plaza"
+      },
+      {
+        "stage": 13,
+        "owner": "buyer",
+        "plate": "buyer",
+        "keys": {
+          "seller": 0,
+          "resident": 0,
+          "buyer": 2
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 2160856,
+          "buyer": 488361
+        },
+        "stop": "plaza"
+      }
+    ]
+  },
+  "phone viewport": {
+    "route": "Shell to bay 10, direct sale",
+    "replay": "node tests/fleet-play.mjs ../screens-clean19 --clean",
+    "start": [
+      258.356,
+      -250.206
+    ],
+    "interruptions": [
+      1,
+      11
+    ],
+    "observations": [],
+    "lossReceipts": 0,
+    "reloads": [
+      {
+        "stage": 2,
+        "owner": "resident",
+        "plate": null,
+        "keys": {
+          "seller": 0,
+          "resident": 2,
+          "buyer": 0
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 700000,
+          "buyer": 2500000
+        },
+        "stop": "plaza"
+      },
+      {
+        "stage": 12,
+        "owner": "buyer",
+        "plate": null,
+        "keys": {
+          "seller": 0,
+          "resident": 0,
+          "buyer": 2
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 2249856,
+          "buyer": 700010
+        },
+        "stop": "return"
+      },
+      {
+        "stage": 13,
+        "owner": "buyer",
+        "plate": "buyer",
+        "keys": {
+          "seller": 0,
+          "resident": 0,
+          "buyer": 2
+        },
+        "cents": {
+          "seller": 1800000,
+          "resident": 2249856,
+          "buyer": 460111
+        },
+        "stop": "return"
+      }
+    ]
+  }
+}

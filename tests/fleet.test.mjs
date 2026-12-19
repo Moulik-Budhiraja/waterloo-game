@@ -20,7 +20,7 @@ function advance(n){
 }
 test('round trip including interruption at every commit',()=>{
  let s=start()
- for(const balance of [2500000,700000,453600,453600,452166,452166,452166,452166,452166,388166,386166,2161156]){
+ for(const balance of [2500000,700000,453600,453600,452166,452166,452166,452166,452166,388166,386166,2161156,2161156]){
   if(s.stage===6)s=lose(s)
   const c=command(s)
   s=JSON.parse(JSON.stringify(settle(s,c)))
@@ -93,6 +93,11 @@ test('sell without loss, no repair debit or claim',()=>{
  const s=advance(6)
  const ready=settle(s,command(s,{action:'packet'}))
  const sold=settle(ready,command(ready))
+ assert.equal(sold.plate,null)
+ assert.equal(sold.owner,'buyer')
+ const registered=settle(sold,command(sold))
+ assert.equal(registered.plate,'buyer')
+ assert.equal(registered.cash.resident,sold.cash.resident)
  assert.equal(sold.incident,null)
  assert.equal(sold.order,null)
  assert.equal(sold.cash.resident,2250156)

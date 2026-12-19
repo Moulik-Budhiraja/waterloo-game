@@ -213,7 +213,7 @@ async function start(){
   const fleet=await installFleet(site,motors,p,models.street[1],city.state,
     (x,y,z)=>Math.hypot(p.x-x,p.z-z)<55&&
       (p.x-x)*Math.sin(chase.yaw)+(p.z-z)*Math.cos(chase.yaw)>.5*Math.hypot(p.x-x,p.z-z)&&
-      life.visible(p,phys,x,y+.36,z),()=>waterloo.value.minute,chase)
+      life.visible(p,phys,x,y+.36,z),()=>waterloo.value.minute,chase,avatar)
   life.vehicle=fleet
   const drive=city.drive
   const response=crowd.station=new StationResponse(phys,undefined,city.state)
@@ -511,6 +511,7 @@ async function start(){
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     cycles.resetPose()
     life.pose(p,avatar,phys,chase)
+    fleet.handoff()
     drawResponse(p)
     homeLife.update(p,local)
     homes.update(local,snap?0:dt,waterloo.choice.minute!==undefined)

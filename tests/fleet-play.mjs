@@ -21,7 +21,7 @@ function serve(r,path){
 }
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
 try{
-const page=await browser.newPage({viewport:clean?{width:390,height:844}:{width:1280,height:800},hasTouch:alt})
+const page=await browser.newPage({viewport:clean?{width:390,height:844}:{width:1280,height:800},hasTouch:alt||clean})
 page.setDefaultTimeout(120000)
 page.on('pageerror',e=>console.log('ERROR',e))
 page.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,260))})
@@ -96,6 +96,13 @@ const check=async(k,solid=true)=>{
  assert.equal(result.blocked,solid)
  assert.ok(result.distances.every(v=>v>1.95))
 }
+const door=async k=>page.evaluate(s=>walk.go(s[0]-1.41*Math.cos(s[3]),s[2]+1.41*Math.sin(s[3]),s[3]-Math.PI/2),stops[k])
+const reload=async k=>{
+ const before=await page.evaluate(()=>JSON.parse(JSON.stringify(walk.fleet.read())))
+ await page.reload();await ready();await go(k)
+ assert.deepEqual(await page.evaluate(()=>walk.fleet.read()),before)
+ console.log('reloaded',before.stage,before.owner,before.plate,before.keys,before.cash,before.location)
+}
 const side=async()=>page.evaluate(async s=>walk.go(s[4]+1.65*Math.cos(.5),s[6]-1.65*Math.sin(.5),Math.PI+.5),stops.plaza)
 const press=async()=>alt?await page.tap('#act',{timeout:15000}):await page.keyboard.press('e')
 const until=async prop=>page.waitForFunction(prop=>walk.fleet.read()[prop],prop,{timeout:22000})
@@ -111,17 +118,20 @@ if(!alt){
 }
 await press();await until('asked')
 if(alt){
- await side();await press();await until('refused');await go('plaza')
+ await page.evaluate(()=>walk.go(259.63,-250.9,Math.PI+.5));await press();await until('refused')
+ await page.waitForFunction(()=>document.querySelector('#act').textContent.includes('No, I need'))
+ assert.ok(Math.hypot((await info())[1]-259.63,(await info())[2]+250.90)<.02)
  console.log('refusal',await info())
  await page.screenshot({path:output+'/run-'+'refused.jpg'})
+ await go('plaza')
 }
 await press();await until('offered')
 if(!alt&&!clean)await shot('demo','plaza',-1.62,-4.85,1.49)
 if(!alt&&!clean)await shot('reverse','plaza',3.4,5,1.6)
-for(let i=0;i<12;i++){
+for(let i=0;i<13;i++){
  await page.waitForTimeout(520)
  console.log(await info())
- if(i===2){await page.reload();await ready();await go('plaza')}
+ if(i===2)await reload('plaza')
  if(alt&&i===1){
    await side()
    await page.tap('#act')
@@ -136,6 +146,7 @@ for(let i=0;i<12;i++){
    await press()
    await page.waitForFunction(()=>document.querySelector('#act').textContent.includes('Insufficient'))
    assert.equal(await page.evaluate(()=>walk.fleet.read().owner),'seller')
+   console.log('refused $45',await info())
    await page.evaluate(()=>{walk.city.state.data.cash=25000;walk.city.state.save()})
  }
  if(i===3&&alt)await side()
@@ -185,11 +196,53 @@ for(let i=0;i<12;i++){
    await shot(prefix+'context','return',-7.4,7.8,3.7)
  }
  if(i===6&&!clean){
+   await door(bay)
+   console.log('door',await info())
    await press();await until('keyInside')
-   await go('shell');await go(bay)
-   assert.equal(await page.evaluate(()=>walk.fleet.read().missing),false)
+   const observe=async(x,z,yaw,steps=64)=>{
+     const r=await page.evaluate(async({x,z,yaw,steps})=>{
+       const w=walk;w.freeze()
+       await w.go(x,z,yaw)
+       let max=0
+       for(let i=0;i<steps;i++){
+         w.update(.1)
+         max=Math.max(max,w.fleet.approach.distance)
+       }
+       return [w.p.x,w.p.z,w.chase.yaw,max,w.fleet.read().missing]
+     },{x,z,yaw,steps})
+     console.log('approach',r)
+     return r[3]
+   }
+   const [x,,z,a]=stops[bay]
+   const nearby=()=>observe(x-4.0707,z-1.4574,1.5)
+   assert.equal(await nearby(),0)
+   assert.equal(await observe(x-14,z,1.5),0)
+   const [X,Z,yaw]=await page.evaluate(([x,z,a])=>{
+     const w=walk,dx=x-1.41*Math.cos(a),dz=z+1.41*Math.sin(a)
+     for(let j=0;j<72;j++){
+       const angle=1.5+j*Math.PI/36
+       const X=x-15*Math.sin(angle),Z=z-15*Math.cos(angle),y=w.phys.height(X,Z)
+       if(!w.phys.blocked(X,y+.12,Z,.44,1.65)&&w.life.visible({x:X,z:Z,y},w.phys,dx,w.plan.terrain.at(dx,dz)+1.36,dz))
+         return [X,Z,Math.atan2(X-dx,Z-dz)]
+     }
+     throw Error('No open sightline to driver door')
+   },[x,z,a])
+   assert.equal(await observe(X,Z,yaw),0)
+   assert.ok(await observe(X,Z,yaw+Math.PI,22)>2)
+   assert.equal(await nearby(),0)
+   await page.evaluate(()=>walk.freeze(false))
+   await reload(bay)
+   assert.equal(await nearby(),0)
+   assert.ok(await observe(X,Z,yaw+Math.PI,22)>2)
+   assert.equal(await nearby(),0)
+   await page.evaluate(()=>walk.freeze(false))
+   await door(bay)
    await press();await page.waitForFunction(()=>!walk.fleet.read().keyInside)
+   assert.equal(await observe(X,Z,yaw+Math.PI),0)
+   await page.evaluate(()=>walk.freeze(false))
+   await door(bay)
    await press();await until('keyInside')
+   await go(bay)
    if(alt){
      await go('shell');await until('missing');await go(bay)
    }else{
@@ -226,6 +279,8 @@ for(let i=0;i<12;i++){
      await page.waitForTimeout(350)
      await page.screenshot({path:output+'/run-'+'returned.jpg'})
    }
+   assert.equal(await page.evaluate(()=>walk.fleet.read().receipts.filter(r=>r.command.action==='loss').length),1)
+   await go(bay)
    await check(bay,false)
    console.log('unattended',await info())
  }
@@ -241,11 +296,55 @@ for(let i=0;i<12;i++){
    continue
  }
  if(i===7){await check(bay,false);await shot(alt?'other-missing':'missing',bay,-6,8,3.5)}
- if(i===10)await check(bay)
+ if(i===8||i===10||i===12)await reload(bay)
+ if(i===8||i===10){
+   await check(bay)
+   const s=await page.evaluate(()=>walk.fleet.read())
+   assert.deepEqual([s.location,s.missing,s.owner,s.plate,s.keys.resident,s.incident.open],[bay,false,'resident','resident',2,false])
+   if(i===10)assert.equal(s.order.total,64000)
+ }
+ if(i===12)assert.equal(await page.evaluate(()=>walk.fleet.read().plate),null)
+ if(i===1||i===11){
+   const k=i===1?'plaza':bay
+   const start=await page.evaluate(()=>walk.fleet.read())
+   await press()
+   await page.waitForFunction(()=>walk.fleet.packet.visible)
+   await page.evaluate(s=>walk.go(s[4]-3,s[6],0),stops[k])
+   await page.waitForFunction(()=>!walk.fleet.packet.visible)
+   assert.deepEqual(await page.evaluate(()=>walk.fleet.read()),start)
+   console.log('interrupted',i)
+   await go(k)
+   await press()
+   await page.waitForFunction(()=>walk.fleet.packet.visible)
+   await page.evaluate(()=>{
+     const w=walk;w.freeze()
+     for(let i=0;i<9;i++)w.update(.1)
+     const c=w.chase.camera,t=w.fleet.packet.position
+     c.position.set(t.x-1.2,t.y+1.05,t.z-1.45)
+     c.lookAt(t);c.updateMatrixWorld();w.render()
+   })
+   await page.screenshot({path:output+'/handoff'+i+'.jpg'})
+   await page.evaluate(()=>walk.freeze(false))
+   await page.waitForFunction(n=>walk.fleet.read().stage===n,i+1)
+   continue
+ }
  await press()
  if(i===3||i===5){
    await page.waitForFunction(()=>walk.fleet.moving)
    console.log('moving',await info())
+   if(i===3){
+     await page.evaluate(async()=>{
+       const w=walk;w.freeze()
+       for(let n=0;n<1300&&w.p.x<405.5;n++)w.update(.05)
+       await w.terrain.loadStart(w.p.x,w.p.z)
+       w.update(0,true)
+       const c=w.chase.camera
+       c.position.set(416,w.p.y+9,-316)
+       c.lookAt(405.58,w.p.y,-320.51);c.updateMatrixWorld();w.render()
+     })
+     console.log('driveway',await info())
+     await page.screenshot({path:output+'/driveway.jpg'})
+   }
    await page.evaluate(()=>{
       const w=walk;w.freeze()
       for(let n=0;n<1000&&w.fleet.moving&&(w.fleet.read().stage===3?w.p.z> -762:w.p.z< -340);n++)w.update(.1)
@@ -259,6 +358,19 @@ for(let i=0;i<12;i++){
      c.lookAt(w.p.x,w.p.y,w.p.z);c.updateMatrixWorld();w.render()
    })
    await page.screenshot({path:output+'/junction'+i+'.jpg'})
+   if(i===3&&!alt){
+     await page.evaluate(async()=>{
+       const w=walk
+       for(let n=0;n<600&&w.p.z> -803.7;n++)w.update(.04)
+       await w.terrain.loadStart(w.p.x,w.p.z)
+       w.update(0,true)
+       const c=w.chase.camera
+       c.position.set(192,w.p.y+7,-797)
+       c.lookAt(202.71,w.p.y,-803.73);c.updateMatrixWorld();w.render()
+     })
+     console.log('Shell driveway',await info())
+     await page.screenshot({path:output+'/shell-driveway.jpg'})
+   }
    const trace=await page.evaluate(()=>{
      const w=walk;w.freeze()
      const samples=[]
@@ -274,5 +386,7 @@ for(let i=0;i<12;i++){
 }
 await page.waitForTimeout(400)
 console.log(await info())
+await reload(alt?'plaza':'return')
+assert.deepEqual(await page.evaluate(()=>{const s=walk.fleet.read();return [s.plate,s.owner,s.keys.buyer,s.keys.resident]}),['buyer','buyer',2,0])
 assert.equal(await page.evaluate(()=>walk.fleet.read().cash.resident),clean?2249856:2160856)
 }finally{await browser.close()}

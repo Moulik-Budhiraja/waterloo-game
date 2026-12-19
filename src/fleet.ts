@@ -18,7 +18,7 @@ export function verified(history:Reading[],km:number){
   }
   return high===km
 }
-export const actions=['inspect','buy','register','drive','fuel','park','report','recover','authorize','repair','packet','sell'] as const
+export const actions=['inspect','buy','register','drive','fuel','park','report','recover','authorize','repair','packet','sell','registerBuyer'] as const
 type Action=typeof actions[number]
 export type Command={id:string,revision:number,action:Action|'talk'|'offer'|'low'|'leaveKey'|'takeKey'|'loss'|'challenge'|'correct',minute:number,epoch:number,stop?:Stop,invoice?:number,litres?:number}
 export function initial(){
@@ -145,7 +145,11 @@ export function settle(old:State,c:Command){
   }
   if(a==='packet')pay('resident',2000)
   if(a==='sell'){
+    check(s.cash.buyer>=value(s)+Math.round(Math.max(value(s),1750000)*.13)+5900,'Insufficient funds')
     transfer('buyer',value(s))
+  }
+  if(a==='registerBuyer'){
+    check(s.owner==='buyer'&&!s.plate&&s.keys.buyer===2,'Check buyer papers')
     pay('buyer',Math.round(Math.max(value(s),1750000)*.13)+5900)
     s.plate=s.owner;record()
   }
