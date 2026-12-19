@@ -28,10 +28,11 @@ export class Controls {
       releasing=false
     })
     a.addEventListener('mouseleave',()=>{entered=false})
+    this.relative=(x,y)=>{if(!paused()&&!free)cam.rotate(x,y)}
     document.addEventListener('mousemove',e=>{
       if(paused()||free||document.pointerLockElement!==a&&e.target!==a)return
       if(!entered&&document.pointerLockElement!==a){entered=true;return}
-      cam.rotate(e.movementX,e.movementY)
+      this.relative(e.movementX,e.movementY)
     })
     const lock=()=>{
       cursor(false)
@@ -132,6 +133,7 @@ export class Controls {
     }
     el('act').onclick=()=>{if(!paused()&&this.permits('interact'))action()}
   }
+  readonly relative:(x:number,y:number)=>void
   private touchJump=false
   clear(){this.onClear?.();this.input.jumpHeld=false;this.touchJump=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){

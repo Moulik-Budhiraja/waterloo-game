@@ -83,6 +83,9 @@ function fail(error:unknown) {
   document.body.classList.remove('ready')
 }
 async function start(){
+  const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
+  const recording=qa&&'__take' in window
+  if(recording)Object.assign(window,{captureLoads:T.DefaultLoadingManager})
   const waterloo=new Waterloo()
   const scene=new T.Scene()
   scene.background=new T.Color(0xc0d5e3)
@@ -407,7 +410,6 @@ async function start(){
     motors.update(p.x,p.z)
     nextWorld=p.elapsed+.133
   }
-  const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   const events:unknown[]=[]
   let current=waterloo.value
   const host=createHost(catalogue(),{scene,ground,physics:phys,people:crowd,player:p,avatar,rooms,
@@ -764,6 +766,7 @@ async function start(){
     things:{get ready(){return host.ready},trace:()=>structuredClone(events),flush:host.flush,
       stop:host.stop,restart:host.start,dutyDelta},
     study,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+    ...(recording?{advance:()=>{if(!paused&&!travelling&&!lift.visible)update(1/60)}}:{}),
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})
@@ -779,6 +782,6 @@ async function start(){
     requestAnimationFrame(frame)
   }
   document.body.classList.add('ready')
-  requestAnimationFrame(frame)
+  if(!recording)requestAnimationFrame(frame)
 }
 start().catch(fail)
