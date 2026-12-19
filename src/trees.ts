@@ -117,7 +117,7 @@ const pi=Math.PI
 // lens inside a crown sees out. The camera arm can pass a young tree's stem,
 // so its wood opens in front of the player too, over a narrower outline that
 // also clears the marked low conifer branches. Shadows are unchanged.
-const sightline=(wood:boolean)=>`
+export const sightline=(wood:boolean)=>`
   #include <alphatest_fragment>
   if(sitter.w>.002){
     vec3 head=(viewMatrix*vec4(sitter.xyz,1.)).xyz,leaf=-vViewPosition;
@@ -132,7 +132,7 @@ const sightline=(wood:boolean)=>`
     }
   }`
 type Stand={bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}
-type Instance={sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}
+type Instance={replaced?:boolean,sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}
 const mat=new T.Matrix4(),q=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3()
 export class Woods {
   group=new T.Group()
@@ -224,6 +224,7 @@ export class Woods {
     const look=Math.atan2(forward.x,forward.z), angle=Math.min(1.58,Math.atan(Math.tan(camera.fov*pi/360)*camera.aspect)+.24)
     for(const t of this.layers)for(const a of t)a.index=0
     for(const e of this.grid.around(x,z,450)){
+      if(e.replaced)continue
       const dx=e.x-x,dz=e.z-z,d=dx*dx+dz*dz
       if(d>440**2)continue
       if(d>52**2&&Math.cos(Math.atan2(dx,dz)-look)<Math.cos(angle))continue
