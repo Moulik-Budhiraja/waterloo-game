@@ -11,14 +11,14 @@ test('Columbia Lake junction has four paved flares bounded by lawn',()=>{
     assert.equal(ground.surface(x,z),1,[x,z].join(','))
 })
 
-function traverse(a,b,n){
+function traverse(a,b,n,materials=[5]){
   let [x,z]=a,max=0
   for(let i=1;i<n;i++){
     const [u,v]=a.map((value,j)=>value+(b[j]-value)*i/(n-1))
     const y=plan.floor(x,z)
     const [r,s]=phys.move(x,z,y,u-x,v-z)
     assert.ok(Math.hypot(r-u,s-v)<.005&&!phys.wet(r,s)&&!phys.blocked(r,y+.14,s),[u,v].join(','))
-    assert.equal(ground.surface(r,s),5,[r,s].join(','))
+    assert.ok(materials.includes(ground.surface(r,s)),[r,s].join(','))
     max=Math.max(max,Math.abs(plan.floor(r,s)-y))
     x=r;z=s
   }
@@ -70,4 +70,48 @@ test('Southwest flare rejoins the bike path without paving the northwest lawn',a
   assert.deepEqual(encroachments,[])
   assert.ok(Math.abs(median-3.3)<=.1)
   assert.ok(widths.every(w=>w>=3 && w<=3.6))
+})
+
+test('North flare matches the spring 2026 T and the south track stays grass',async()=>{
+  const g=createCanvas(1540,1540).getContext('2d')
+  g.drawImage(await loadMask(new URL('../public/assets/land/-5_-3.png',import.meta.url)),0,0)
+  const mask=g.getImageData(0,0,1540,1540).data
+  const paved=(x,z)=>mask[4*(Math.floor((x+1280)*6+2)+1540*Math.floor((z+768)*6+2))]>127
+  for(const [x,z] of [[-1060.59,-640],[-1064.45,-629.94],[-1069.72,-615.07],[-1072.24,-610.12]]){
+    assert.equal(paved(x,z),false)
+    assert.equal(ground.surface(x,z),1)
+  }
+  for(const [north,width] of [[3,11.2],[4,9],[5,6.4]]){
+    const row=-643.43-north
+    let count=0
+    for(let i=-120;i<=120;i++)if(paved(-1058.34+i/10,row))count++
+    assert.ok(Math.abs(count/10-width)<.8,`${north} m north, ${count/10} m wide`)
+  }
+  for(const x of [-1063.25,-1061.75,-1058.25,-1056.25])assert.equal(ground.surface(x,-647.25),5)
+  for(const end of [[-1074,-643.65],[-1040.2,-640.83],[-1054.89,-652.6]]){
+    const fork=[-1058.34,-643.43]
+    const materials=end[1]< -650?[2,5]:[2]
+    traverse(end,fork,90,materials)
+    traverse(fork,end,90,materials)
+  }
+})
+
+test('Laurel yellow lines stop before the crossing and stay on asphalt through the bends',async()=>{
+  const {laurelLines}=await import('../src/streets.ts')
+  assert.equal(laurelLines.length,2)
+  for(const [i,{kind,w,p}] of laurelLines.entries()){
+    assert.equal(kind,'yellow')
+    assert.equal(w,.12)
+    const [x,z]=p[0]
+    assert.ok(Math.hypot(x+967.87,z+739.6)>5&&Math.hypot(x+967.87,z+739.6)<6)
+    const [u,v]=p.at(-1)
+    assert.ok(i===0?u> -931&&v< -725:Math.hypot(u+1060.18,v+646.05)<.5)
+    for(let j=1;j<p.length;j++){
+      const [a,b]=p[j-1],[c,d]=p[j],n=Math.ceil(Math.hypot(c-a,d-b)*5)
+      for(let k=0;k<=n;k++){
+        const x=a+(c-a)*k/n,z=b+(d-b)*k/n
+        assert.equal(ground.surface(x,z),5,[x,z].join(','))
+      }
+    }
+  }
 })

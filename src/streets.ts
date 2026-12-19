@@ -416,6 +416,21 @@ export function southWalk(m:Batch,g:Ground){
   }
 }
 
+// Waterloo spring 2026, with summer 2025 visible under the truck.
+// Leave the crossing clear and round the bends within the mapped asphalt.
+export const laurelLines:Paint[]=[
+  {kind:'yellow',w:.12,p:[[-962.8,-737.76],[-929.8,-725.78]]},
+  {kind:'yellow',w:.12,p:[
+    [-970.55,-734.34],[-972.75,-730.03],[-973.41,-729.04],[-974.16,-728.03],
+    [-978.29,-723.53],[-979.29,-722.54],[-980.59,-721.6],[-987.21,-717.09],
+    [-988.65,-716.2],[-990.24,-715.5],[-998.25,-712.3],[-1000.03,-711.5],
+    [-1001.49,-710.5],[-1011.95,-702.94],[-1013.38,-701.54],[-1014.52,-699.97],
+    [-1023.26,-683.14],[-1024.34,-681.44],[-1025.51,-680.08],[-1031.22,-674.43],
+    [-1032.74,-672.99],[-1041.39,-666.76],[-1043.04,-665.46],[-1053.62,-653.99],
+    [-1055.13,-652.29],[-1056.32,-650.66],[-1057.59,-649.12],[-1060.18,-646.05],
+  ]},
+]
+
 export function furnish(site:CampusProps,glass:Batch){
   const plan=site.plan.data.streetPlan
   if(!plan)return
@@ -449,6 +464,7 @@ export function furnish(site:CampusProps,glass:Batch){
   curb(site,lakeCurb)
   curb(site,cornerDrop,0)
   for(const bar of cornerBars)marking(site,bar)
+  for(const line of laurelLines)marking(site,line)
   marking(site,{p:connectorBend,w:.12,kind:'yellow'})
   tathamDrive(site,curb)
   curb(site,roslinDrop,0)

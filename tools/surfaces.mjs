@@ -129,6 +129,14 @@ export const laurelApron=[
   [-972.52,-734.56],  [-972.31,-735.96],  [-972.8,-737.56],  [-973.69,-739.17],  [-974.49,-740.07],
   [-976.09,-740.78],  [-981.08,-743.44],
 ]
+// Columbia Lake T, Waterloo spring 2026 layer 44. The west lip extends
+// farther than the east, then both taper into the existing north stroke.
+const laurelFork=[
+  [-1066.75,-644.15],[-1066.69,-645.44],[-1066.36,-646.26],[-1064.62,-647.43],[-1061.84,-648.43],
+  [-1059.55,-649.94],[-1057.45,-651.77],[-1056.15,-653.69],[-1053.47,-651.79],
+  [-1054.36,-650.57],[-1054.96,-649.54],[-1055.31,-648.58],[-1055.44,-647.43],[-1055.16,-646.33],
+  [-1054.61,-645.32],[-1053.45,-644.19],[-1051.25,-642.95],[-1052.1,-642.7],[-1058.34,-643.43],
+]
 export function lakeCorner(g){
   // Replace the grass wedge between the mapped footpath and the road.
   fill(g,[...lakeCurb,[-1307.5,-76.8],[-1307,-71],[-1292,-70]],null,colors.parking)
@@ -223,8 +231,18 @@ export function surfaces(g,campus,inside,landings=aprons) {
   const veh=lines.filter(r=>['road','service','aisle'].includes(r.type))
   for(const r of veh)if(!r.outline&&r.type!=='aisle')stroke(g,r.p,r.w+.45,colors.concrete)
   for(const r of veh)if(!r.outline)stroke(g,r.p,r.w,surface(r.type,r.surface))
+  // Lay the flare below the continuous compacted cross trail.
+  if(inside({p:laurelFork}))fill(g,laurelFork,null,colors.parking)
   for(const r of lines){
     if(!['foot','steps','bike','rail'].includes(r.type)||r.cross||needlesDeck(r))continue
+    // The mapped grass track south of the T leaves the lawn intact.
+    if(r.type==='foot'&&r.surface==='grass'&&r.p.at(-1)[0]===-1060.59&&r.p.at(-1)[1]===-643.46)continue
+    // End the round bike stroke inside the flare so its cap cannot
+    // project across the gravel and into the grass on the south side.
+    if(r.type==='bike'&&r.surface==='asphalt'&&r.p.at(-1)[0]===-1058.34&&r.p.at(-1)[1]===-643.43){
+      stroke(g,r.p.slice(0,-1),r.w,colors.parking)
+      continue
+    }
     // Keep the unsurveyed lengths of the old gravel trace beyond the bend.
     if(r.type==='foot'&&r.p[0][0]===-1040.55&&r.p[0][1]===738.84&&r.p[5]?.[0]===-985.32){
       stroke(g,[r.p[0],...westTie],r.w,colors.gravel)
