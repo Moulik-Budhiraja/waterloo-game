@@ -56,3 +56,73 @@ test('an inventory rejection discards the whole social draft',()=>{
   assert.equal(commit().status,'committed')
   assert.equal(published,1)
 })
+
+import {outcomes} from '../tools/things/relationships/outcomes.mjs'
+import {CityState} from '../src/city-state.ts'
+import {cityLink} from '../src/things/resident-model/live.ts'
+for(const n of [5,6,7,8])test('relationships case '+n,()=>outcomes(n,town,createResidents,relationships,r=>{
+  const city=new CityState({getItem:()=>null,setItem:()=>{}})
+  cityLink(r,city)
+  return city
+}))
+
+import {householdLink} from '../src/things/resident-model/live.ts'
+import {action,clock,path,start,recover} from '../src/household.ts'
+test('only a completed player delivery earns help, retry distinguishes expiry from withdrawal',()=>{
+  const time={year:2026,month:8,day:17,dayOfWeek:4,minute:1023}
+  for(const branch of ['expire','withdraw','decline','return','deliver']){
+    const h=start(time,town),r=createResidents(0,town),s=relationships(r),publish=householdLink(r,h)
+    clock(h,time);publish()
+    const act=key=>{assert(action(h,key,h.revision));publish();publish()}
+    if(branch!=='decline')act('accept')
+    if(branch==='expire'){clock(h,{...time,minute:1027});publish()}
+    else if(branch==='withdraw'||branch==='decline')act('decline')
+    else{
+      act('pickup')
+      if(branch==='return')act('return')
+      else{h.next=path.length;act('drop')}
+    }
+    if(branch!=='deliver'){
+      clock(h,{...time,minute:1041})
+      for(let i=0;i<30&&h.phase!=='delivered';i++){recover(h,100,true,()=>false);publish()}
+      assert.equal(h.receipt.helper,'p0001')
+    }
+    const expected=branch==='deliver'?[0,4,2,0,1]:branch==='expire'?[0,-2,-2,0,0]:[0,0,0,0,0]
+    assert.deepEqual(s.read('p0003','player').tuple,expected)
+    assert.deepEqual(relationships(createResidents(0,town,r.save()),s.save()).read('p0003','player').tuple,expected)
+  }
+})
+
+test('an attribution correction preserves later absolute trust and elapsed time across restart',()=>{
+  const B='p0003',A='player',r=createResidents(0,town),s=relationships(r)
+  const fact=(kind,i,minute=0)=>({actor:A,subject:B,observer:B,receipt:'r'+i,fact:'f'+i,kind,minute})
+  const hit={...fact('dog',1),dog:'dog',ownerAtContact:B,damage:'bite',identified:true,evidence:'sight'}
+  assert.equal(s.apply('owner',1,{[B]:0},[hit,{...fact('victim',2),receipt:'r1'}]).status,'committed')
+  assert.deepEqual(s.read(B,A).tuple,[0,-6,-3,0,0])
+  assert.equal(s.apply('owner',2,{[B]:1},[fact('apology',3),fact('visit',4)]).status,'committed')
+  const next=createResidents(0,town,r.save()),t=relationships(next,s.save())
+  const changes=[]
+  const release=t.subscribe({id:A},event=>changes.push(event))
+  next.advanceTo(10080);next.advanceTo(10080)
+  assert.equal(changes.length,1)
+  release();release()
+  assert.equal(t.apply('owner',3,{[B]:2},[{...fact('retract',5,10080),evidence:'sight'}]).status,'committed')
+  assert.deepEqual(t.read(B,A).tuple,[0,2,0,0,0])
+  assert.equal(changes.length,1)
+})
+
+test('city scores cool through direct reads and missing city receipts stay pending',()=>{
+  const r=createResidents(0,town),s=relationships(r),city=new CityState()
+  cityLink(r,city)
+  city.incident('Assault',25,[499,499,1116],1116)
+  const id=r.resolve('city',1116)
+  assert.equal(city.data.owed,25)
+  r.advanceTo(10080)
+  assert.equal(city.data.people[1116].trust,-1)
+  const next=createResidents(0,town,r.save()),second=new CityState()
+  cityLink(next,second)
+  const service=relationships(next,s.save())
+  assert.equal(next.recall(id)[0].pending,true)
+  assert.deepEqual(service.read(id,'player').tuple,[0,0,0,0,0])
+  assert.equal(second.remember(1116).trust,0)
+})

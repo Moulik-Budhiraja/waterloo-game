@@ -178,12 +178,22 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   type Social={
     edge(from:string,to:string):Edge|undefined
     prepare(changes:Change[],minute:number,sequence:number,producer:string):()=>void
+    advance?(before:number,after:number):void
     seed(entries:Map<string,Edge>,minute:number):void
   }
   let social:Social|undefined
+  const projectionsChanged=new Set<()=>void>()
+  function onProjection(fn:()=>void){
+    projectionsChanged.add(fn)
+    return ()=>{projectionsChanged.delete(fn)}
+  }
+  function refreshProjection(){
+    for(const fn of projectionsChanged)fn()
+  }
   function attachRelationships(provider:Social){
     check(!stopped&&!notifying&&!social&&!activeOwners.has('relationships'))
     social=provider
+    try{refreshProjection()}catch(error){social=undefined;throw error}
     return ()=>{if(social===provider)social=undefined}
   }
   function acknowledge(provider:Social,through:number){
@@ -442,7 +452,12 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   }
   function advanceTo(minute:number){
     check(!stopped&&!notifying&&natural(minute))
+    const before=state.cursor
     state.cursor=Math.max(state.cursor,minute)
+    if(before!==state.cursor&&social?.advance){
+      notifying=true
+      try{social.advance(before,state.cursor);refreshProjection()}finally{notifying=false}
+    }
     return state.cursor
   }
   function commit(producer:string,serial:number,expected:Record<string,number>,changes:Change[],initiator=changes[0]?.id){
@@ -457,7 +472,8 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     if(ids.some(id=>expected[id]!== (state.rows[id]?.revision??0)))return {status:'stale'} as const
     const rows:Record<string,Delta>={},changed:Record<string,Item>={},edges:Record<string,Edge>={}
     let publishSocial:(()=>void)|undefined
-    const receipts=changes.filter(c=>c.kind==='relationship'||c.kind==='commitment'&&producer==='household'||c.kind==='fact'&&c.key==='relationships/outcomes')
+    const receipts=changes.filter(c=>c.kind==='relationship'||
+      c.kind==='observation'&&producer==='city'&&(c.event==='incident'||['share','handoff','warning','apology'].includes(c.outcome))||c.kind==='commitment'&&producer==='household'||c.kind==='fact'&&c.key==='relationships/outcomes')
     try{
       validate(changes);check(natural(sequence),'Sequence exhausted')
       for(const id of ids){
@@ -649,7 +665,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     families.set(id,h);(state.units??=[]).push(h)
   }
   return {loadIdentity:async(id:string)=>get(id),identityPage,unit,role,alias,driver,migrate,range,size:()=>people.size,confirmReceipt:(id:string)=>confirmed.add(id),serial:(owner:string)=>state.marks[owner]??0,minute:()=>state.cursor,
-    fact,project,adoption,attach,attachRelationships,acknowledge,
+    onProjection,fact,project,adoption,attach,attachRelationships,acknowledge,
     participant:(id:string)=>typeof id==='string'&&(id==='player'||human(id)),
     socialSource:()=>copy({origin:state.origin,ties:[...ties],legacy:state.legacyEdges??state.edges,events:state.events.filter(e=>e.social||e.kinds.includes('relationship'))}),
     attachPossessions,acknowledgePossessions,
@@ -668,7 +684,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     snapshot:()=>copy({people:[...people.keys()].sort().map(get),households:[...families.keys()].sort().map(household),
       items:[...items.keys()].sort().map(item),edges:[...new Map([...ties,...Object.entries(state.edges)])].sort(),bindings:bindings.size}),
     save,
-    stop(){stopped=true;social=undefined;projection=undefined;activeOwners.clear();projections.clear();listeners.clear();bindings.clear();bodies.clear()}
+    stop(){stopped=true;projectionsChanged.clear();social=undefined;projection=undefined;activeOwners.clear();projections.clear();listeners.clear();bindings.clear();bodies.clear()}
   }
 }
 export type Residents=ReturnType<typeof createResidents>

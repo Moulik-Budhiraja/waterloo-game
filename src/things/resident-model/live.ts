@@ -20,9 +20,11 @@ export function householdLink(r:Residents,h:Save){
   type Status={phase:Save['phase'],revision:number,holder:string}
   let last=r.fact(id,provider,key,'commitment') as Status|undefined
   return (line?:string)=>{
+    const previous=last
     const changes:Change[]=[],phase=h.phase,holder=h.inventory.books
     if((last||!['planned','offered'].includes(phase))&&(last?.revision!==h.revision||last.phase!==phase||last.holder!==holder)){
-      const value={phase,revision:h.revision,holder}
+      const value={phase,revision:h.revision,holder,date:h.date,helper:h.receipt?.helper??h.handler,
+        previous:last?.phase??'offered',expired:h.time>=1027}
       changes.push({kind:'commitment',id,provider,key,version:1,value})
       if(phase!==last?.phase){
         const outcome=phase==='retry'?(last?.phase==='carrying'?'returned':h.time>=1027?'expired':'declined'):phase
@@ -38,7 +40,7 @@ export function householdLink(r:Residents,h:Save){
     }
     if(line==='hello')changes.push({kind:'relationship',id,to:'player',delta:{familiarity:1}})
     if(line)changes.push(note(id,'conversation',line+'/'+phase,'Lester/0'))
-    publish(r,provider,changes,line?'player':undefined)
+    try{publish(r,provider,changes,line?'player':undefined)}catch(error){last=previous;throw error}
     return last?.phase??phase
   }
 }
@@ -65,7 +67,7 @@ export function cityLink(r:Residents,city:CityState){
   const read=(id:string)=>r.fact(id,provider,'memory') as (Memory&{serial:number})|undefined
   function project(n:number,id:string){
     const value=read(id),e=r.edge(id,'player')!
-    if(!value&&!e.met&&!e.trust)return
+    if(!value&&!e.met&&!e.trust&&!d.people[n])return
     const {serial,...fields}=value??{hits:0,serial:0}
     const row=d.people[n]??={trust:0,met:false,hits:0}
     Object.assign(row,fields,{trust:e.trust,met:e.met})
@@ -77,6 +79,15 @@ export function cityLink(r:Residents,city:CityState){
   let writing=false
   const off=r.subscribe(undefined,event=>{
     if(!writing)for(const [n,id] of ids)if(event.ids.includes(id))project(n,id)
+  })
+  const refresh=r.onProjection(()=>{
+    for(const [n,id] of ids){
+      const m=d.people[n]
+      if(m&&before.get(n)===JSON.stringify(m)){
+        const edge=r.edge(id,'player')!
+        if(m.trust!==edge.trust||m.met!==edge.met)project(n,id)
+      }
+    }
   })
   const seen=new Set<string>()
   function flush(){
@@ -133,7 +144,7 @@ export function cityLink(r:Residents,city:CityState){
     }else lines.push(note(id,'conversation',line,'city/offsite'))
   }}
   flush()
-  return ()=>{off();city.residents=undefined}
+  return ()=>{refresh();off();city.residents=undefined}
 }
 
 export function responseLink(r:Residents,response:Response){

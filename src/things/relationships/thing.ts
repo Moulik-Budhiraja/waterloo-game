@@ -1,3 +1,5 @@
+import {CityState} from '../../city-state.ts'
+import {cityLink} from '../resident-model/live.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {SaveState,Snapshot} from '../save-state/service.ts'
 import type {Residents} from '../resident-model/index.ts'
@@ -9,13 +11,13 @@ export const probes=new WeakMap<object,ReturnType<typeof probe>>()
 const delays=new WeakMap<object,Promise<void>>()
 function probe(city:object,service:ReturnType<typeof relationships>,r:Residents,store:SaveState){
   let release=()=>{}
-  return {service,fault(){
+  return {service,cityFixture(r:Residents){const c=new CityState({getItem:()=>null,setItem:()=>{}});cityLink(r,c);return c},fault(){
     let start!:()=>void
     const started=new Promise<void>(done=>start=done)
     delays.set(city,new Promise<void>(done=>{release=done}).then(()=>{}))
     waiting.set(city,start)
     return started
-  },release:()=>release(),reset:relationships,commit:service.apply,pair:service.read,snapshot:service.snapshot,
+  },release:()=>release(),reset:relationships,decision:service.decide,commit:service.apply,pair:service.read,snapshot:service.snapshot,
     advanceTo:r.advanceTo,trace:()=>r.socialSource().events,status:()=>store.snapshot(id).status}
 }
 const waiting=new WeakMap<object,()=>void>()

@@ -1,3 +1,4 @@
+import {outcomes} from './outcomes.mjs'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {resolve} from 'node:path'
@@ -17,7 +18,7 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const n of [4,'corrupt','newer','conflict',1,2,'escape','deadline',3]){
+    for(const n of [4,'corrupt','newer','conflict',1,2,'escape','deadline',3,...(process.argv[2]==='1'?[]:[5,6,7,8])]){
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
       const errors=[]
       page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -42,6 +43,7 @@ await withViewBuild(out,async root=>{
           const w=walk
           await document.fonts.ready
           w.residents.pin()
+          if(w.homes.town.people.length<2493)await w.streaming.auditTown()
           await w.go(461.62,-688.55,-.32,.17)
           w.chase.distance=2.7;w.chase.place(-.32,.17);w.update(0,true);w.render()
         })
@@ -74,6 +76,9 @@ await withViewBuild(out,async root=>{
         await page.evaluate(()=>walk.render())
       }
       await views('before')
+      if(typeof n==='number'&&n>=5)await page.evaluate(({source,n})=>{
+        Function('return ('+source+')')()(n,walk.homes.town,walk.residents.isolated,walk.relationshipProbe.reset,walk.relationshipProbe.cityFixture)
+      },{source:String(outcomes),n})
       if([1,3,4].includes(n))await page.evaluate(({source,n})=>{
         Function('return ('+source+')')()(n,walk.homes.town,walk.residents.isolated,walk.relationshipProbe.reset)
       },{source:String(cases),n})
