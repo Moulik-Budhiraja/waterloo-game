@@ -1,0 +1,46 @@
+{
+  "models": [
+    13210,
+    13026,
+    13438,
+    12894
+  ],
+  "player": [
+    "Root",
+    "Hips",
+    "Spine",
+    "Chest",
+    "ArmL",
+    "ForeL",
+    "HandL",
+    "ArmR",
+    "ForeR",
+    "HandR",
+    "Head",
+    "ThighL",
+    "ShinL",
+    "FootL",
+    "ThighR",
+    "ShinR",
+    "FootR"
+  ],
+  "resident": [
+    "Root",
+    "Hips",
+    "Spine",
+    "Chest",
+    "ArmL",
+    "ForeL",
+    "HandL",
+    "ArmR",
+    "ForeR",
+    "HandR",
+    "Head",
+    "ThighL",
+    "ShinL",
+    "FootL",
+    "ThighR",
+    "ShinR",
+    "FootR"
+  ]
+}

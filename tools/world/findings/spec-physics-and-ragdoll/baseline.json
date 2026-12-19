@@ -1,0 +1,327 @@
+{
+  "consumers": [
+    "damage-model",
+    "breakage-and-debris",
+    "sports-equipment-physics",
+    "building-destruction-layers",
+    "tabletop-and-bar-games-equipment",
+    "moving-boxes-dollies-and-pallets",
+    "sleds-and-toboggans",
+    "police-response",
+    "fire-ignition-and-spread",
+    "crafting-system",
+    "destructible-vegetation",
+    "explosions-and-blasts",
+    "clothing-layer-system",
+    "animal-rigs-and-locomotion",
+    "resident-combat-behaviour",
+    "stretchers-and-patient-handling",
+    "player-controller",
+    "traversal-markup",
+    "player-ragdoll-and-get-up",
+    "door-handling",
+    "moving-platform-riding",
+    "grapple-and-holds",
+    "throw-objects",
+    "push-wheeled-things",
+    "leash-handling",
+    "kick-objects",
+    "shooting-and-gunplay",
+    "breakable-street-props",
+    "ground-material-behaviour",
+    "water-bodies-system",
+    "curbs-and-gutters",
+    "material-impact-sounds",
+    "vehicle-framework",
+    "vehicle-handling-physics",
+    "vehicle-impacts-with-street-objects"
+  ],
+  "post": [
+    622.1150626645583,
+    203.37067145169357
+  ],
+  "poses": {
+    "field": [
+      588.2,
+      172.3,
+      0,
+      0.18
+    ],
+    "post": [
+      618.1712405714235,
+      200.29719340594448,
+      -2.232796326794905,
+      0.18
+    ]
+  },
+  "views": {
+    "fieldFollow": {
+      "info": {
+        "x": 588.2,
+        "y": -2.1354999999999986,
+        "z": 172.3,
+        "arm": 4.85,
+        "yaw": 0,
+        "pitch": 0.18,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 63,
+        "calls": 427,
+        "triangles": 1139723,
+        "points": 0,
+        "lines": 0,
+        "geometries": 552,
+        "textures": 85
+      },
+      "position": [
+        588.2,
+        0.11279343111524842,
+        177.0716419100224
+      ],
+      "fov": 55,
+      "local": {
+        "sky": "Clear",
+        "cloud": 0,
+        "snow": 0,
+        "rain": 0,
+        "celsius": 19,
+        "mist": 0,
+        "storm": false,
+        "windX": 2.435925161963088,
+        "windZ": -0.5623776358596632,
+        "minute": 720,
+        "dayOfWeek": 2,
+        "year": 2026,
+        "month": 6,
+        "day": 16,
+        "offset": -240,
+        "sunrise": 340.7431682742314,
+        "sunset": 1265.27874009484,
+        "east": 0.3250520521551425,
+        "up": 0.8958702257304978,
+        "south": 0.3029153380720715,
+        "altitude": 63.62042723132352,
+        "moon": 0.060965323927348436,
+        "lunar": {
+          "x": 0.6458941344148099,
+          "y": 0.7534590074322339,
+          "z": 0.12296459347217033,
+          "phase": 0.060965323927348436
+        }
+      },
+      "postSolid": true,
+      "heights": [
+        -2.1954999999999987,
+        -1.9439999999999986
+      ],
+      "blocked": 0,
+      "updateMs": [
+        0.5333333333333333,
+        0.7666666666666667,
+        0.9
+      ],
+      "elapsed": 10.500000000000044,
+      "coffee": {
+        "visible": true,
+        "position": [
+          588.3889653999079,
+          -1.034141111400748,
+          171.90352173586894
+        ],
+        "velocity": [
+          0,
+          2.46,
+          -9
+        ],
+        "afterOneSecond": false
+      }
+    },
+    "fieldWide": {
+      "info": {
+        "x": 588.2,
+        "y": -2.1354999999999986,
+        "z": 172.3,
+        "arm": 4.85,
+        "yaw": 0,
+        "pitch": 0.18,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 96,
+        "calls": 465,
+        "triangles": 1430440,
+        "points": 0,
+        "lines": 0,
+        "geometries": 561,
+        "textures": 83
+      },
+      "position": [
+        598.2,
+        6.864500000000001,
+        181.3
+      ],
+      "fov": 72,
+      "local": {
+        "sky": "Clear",
+        "cloud": 0,
+        "snow": 0,
+        "rain": 0,
+        "celsius": 19,
+        "mist": 0,
+        "storm": false,
+        "windX": 2.435925161963088,
+        "windZ": -0.5623776358596632,
+        "minute": 720,
+        "dayOfWeek": 2,
+        "year": 2026,
+        "month": 6,
+        "day": 16,
+        "offset": -240,
+        "sunrise": 340.7431682742314,
+        "sunset": 1265.27874009484,
+        "east": 0.3250520521551425,
+        "up": 0.8958702257304978,
+        "south": 0.3029153380720715,
+        "altitude": 63.62042723132352,
+        "moon": 0.060965323927348436,
+        "lunar": {
+          "x": 0.6458941344148099,
+          "y": 0.7534590074322339,
+          "z": 0.12296459347217033,
+          "phase": 0.060965323927348436
+        }
+      },
+      "postSolid": true,
+      "heights": [
+        -2.1954999999999987,
+        -1.9439999999999986
+      ],
+      "blocked": 0
+    },
+    "postFollow": {
+      "info": {
+        "x": 618.1712405714235,
+        "y": -2.685314103946283,
+        "z": 200.29719340594448,
+        "arm": 4.85,
+        "yaw": -2.232796326794905,
+        "pitch": 0.18,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 102,
+        "calls": 139,
+        "triangles": 1176310,
+        "points": 0,
+        "lines": 0,
+        "geometries": 576,
+        "textures": 86
+      },
+      "position": [
+        614.4075392143686,
+        -0.43702067283103607,
+        197.36408607541847
+      ],
+      "fov": 55,
+      "local": {
+        "sky": "Clear",
+        "cloud": 0,
+        "snow": 0,
+        "rain": 0,
+        "celsius": 19,
+        "mist": 0,
+        "storm": false,
+        "windX": 2.435925161963088,
+        "windZ": -0.5623776358596632,
+        "minute": 720,
+        "dayOfWeek": 2,
+        "year": 2026,
+        "month": 6,
+        "day": 16,
+        "offset": -240,
+        "sunrise": 340.7431682742314,
+        "sunset": 1265.27874009484,
+        "east": 0.3250520521551425,
+        "up": 0.8958702257304978,
+        "south": 0.3029153380720715,
+        "altitude": 63.62042723132352,
+        "moon": 0.060965323927348436,
+        "lunar": {
+          "x": 0.6458941344148099,
+          "y": 0.7534590074322339,
+          "z": 0.12296459347217033,
+          "phase": 0.060965323927348436
+        }
+      },
+      "postSolid": true,
+      "heights": [
+        -2.745314103946283,
+        -2.4938281369165614
+      ],
+      "blocked": 0
+    },
+    "postWide": {
+      "info": {
+        "x": 618.1712405714235,
+        "y": -2.685314103946283,
+        "z": 200.29719340594448,
+        "arm": 4.85,
+        "yaw": -2.232796326794905,
+        "pitch": 0.18,
+        "blocked": false,
+        "wet": false,
+        "ms": 17,
+        "frame": 108,
+        "calls": 432,
+        "triangles": 1583555,
+        "points": 0,
+        "lines": 0,
+        "geometries": 579,
+        "textures": 89
+      },
+      "position": [
+        628.1712405714235,
+        6.314685896053717,
+        209.29719340594448
+      ],
+      "fov": 72,
+      "local": {
+        "sky": "Clear",
+        "cloud": 0,
+        "snow": 0,
+        "rain": 0,
+        "celsius": 19,
+        "mist": 0,
+        "storm": false,
+        "windX": 2.435925161963088,
+        "windZ": -0.5623776358596632,
+        "minute": 720,
+        "dayOfWeek": 2,
+        "year": 2026,
+        "month": 6,
+        "day": 16,
+        "offset": -240,
+        "sunrise": 340.7431682742314,
+        "sunset": 1265.27874009484,
+        "east": 0.3250520521551425,
+        "up": 0.8958702257304978,
+        "south": 0.3029153380720715,
+        "altitude": 63.62042723132352,
+        "moon": 0.060965323927348436,
+        "lunar": {
+          "x": 0.6458941344148099,
+          "y": 0.7534590074322339,
+          "z": 0.12296459347217033,
+          "phase": 0.060965323927348436
+        }
+      },
+      "postSolid": true,
+      "heights": [
+        -2.745314103946283,
+        -2.4938281369165614
+      ],
+      "blocked": 0
+    }
+  }
+}
