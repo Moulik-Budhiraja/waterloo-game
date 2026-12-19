@@ -2,7 +2,7 @@ import {graduateRails} from './graduate-steps.ts'
 import {Batch} from './mesh.ts'
 import {curb} from './streets.ts'
 import {plazaCurbs,stationFrontage} from './ring-station.ts'
-import {northApron,northSurface} from './arts-plan.ts'
+import {alApron,alSurface} from './arts-plan.ts'
 import {physicsLanding,canopyInView} from './eng-physics-canopy.ts'
 import {cleared} from './edge-stones.ts'
 import {hallTread} from './south-campus-hall.ts'
@@ -315,8 +315,8 @@ export class Physics {
     }
     if(this.passage)return deckProgress(this.passage,x,z).y
     if(this.upper===undefined&&(!this.current||this.current.b.ref==='AL')){
-      const apron=northApron(x,z)
-      if(apron)return northSurface(apron.s,apron.d,this.plan.terrain.at(x,z))
+      const apron=alApron(x,z)
+      if(apron)return alSurface(apron.s,apron.d,this.plan.terrain.at(x,z))
     }
     if(this.upper===undefined&&(!this.current||this.current.b.ref==='PHY')){
       const landing=physicsLanding(x,z)

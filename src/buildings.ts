@@ -220,7 +220,7 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
     m.box(x,-.0065,.035,w+.12,.065,.4,0x858583,STEEL)
     return
   }
-  if(b.ref==='AL'&&door.edge===4){
+  if(b.ref==='AL'&&(door.edge===4||door.edge===18)){
     // Clear the finished tile by one millimetre.
     m.box(x,.026-.0325,.035,w+.12,.065,.4,0x858583,STEEL)
     return

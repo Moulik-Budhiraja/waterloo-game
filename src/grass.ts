@@ -1,3 +1,4 @@
+import {alApron} from './arts-plan.ts'
 import {amosApron} from './amos-entrance.ts'
 import {roslinSurface} from './roslin-corner.ts'
 import {pommelSurface} from './pommel-corner.ts'
@@ -47,7 +48,7 @@ export function lawnAt(phys:Physics,x:number,z:number){
     if(u> -55&&u<224&&v> -9&&v<28)return false
     if(u>=-66.5&&u<=-55&&v>3.65&&v<19.1)return false
   }
-  if(onRackPavers(x,z)||onGlassPavers(x,z)||onPatio(x,z)||onWorn(x,z)||underStone(x,z)||onArtsSteps(x,z)||onCouttsSteps(x,z)||onCouttsWall(x,z)||laidAt(x,z,.05))return false
+  if(alApron(x,z)||onRackPavers(x,z)||onGlassPavers(x,z)||onPatio(x,z)||onWorn(x,z)||underStone(x,z)||onArtsSteps(x,z)||onCouttsSteps(x,z)||onCouttsWall(x,z)||laidAt(x,z,.05))return false
   return !phys.wet(x,z)&&!phys.plan.at(x,z)&&!phys.outdoor.blocked(x,ground.at(x,z)+.1,z,.17,.18)
 }
 

@@ -1,3 +1,4 @@
+import {lawnAt} from '../src/grass.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Mesh,MeshBasicMaterial,Raycaster,Vector3,BufferGeometry} from 'three'
@@ -24,7 +25,7 @@ const meshes=[shell,tile,new Mesh(new Terrain(data,ground,{}).shape(0,0),mat)].m
     const tri=index.slice(i,i+3)
     if(tri.some(j=>{
       v.fromBufferAttribute(p,j).applyMatrix4(mesh.matrixWorld)
-      return v.x>0&&v.x<12&&v.z>104&&v.z<118&&v.y>5&&v.y<6
+      return v.x>0&&v.x<28&&v.z>104&&v.z<150&&v.y>5&&v.y<6
     }))ids.push(...tri)
   }
   const part=new BufferGeometry()
@@ -40,7 +41,7 @@ function check(points){
   let last,peak=0,lip=0,grass=0
   for(const [u,v] of points){
     const [x,z]=alWorld(u,v)
-    if(u> -17.2&&!scene.active)scene.enter(room)
+    if(u> -17.2&&u<17.55&&!scene.active)scene.enter(room)
     ray.ray.origin.set(x,5.8,z)
     const top=ray.intersectObjects(meshes,false)[0].point.y
     const y=world.height(x,z)
@@ -68,4 +69,24 @@ test('step-free path, off-centre approaches and south door in both directions',(
     ...[1.08,3.48].map(v=>[[-21,v],[-15.3,v,'AL',1]]),
     [[20.6,2.28],[15.8,2.28,'AL',1]]
   ])for(const line of [route,route.toReversed()])walk(line,1,w=>{w.outdoor=phys.outdoor})
+})
+
+for(const v of [.2,2.28,4.36])test('south apron lane '+v,()=>{
+  check(Array.from({length:451},(_,i)=>[20.05-i/100,v]))
+})
+test('Path 1 West asphalt meets the paved junction without grass footsteps',()=>{
+  for(let i=0;i<=100;i++){
+    const x=2.2+3.16*i/100,z=100.94+6.75*i/100
+    assert.notEqual(floorType(ground,x,z),'grass')
+  }
+  assert.equal(floorType(ground,4.185,105.027),'asphalt')
+  assert.equal(floorType(ground,0,105.027),'grass')
+  assert.equal(floorType(ground,5.36,107.69),'paving')
+})
+test('south apron flares into the adjoining ground',()=>{
+  for(const d of [1.25,1.8])check(Array.from({length:631},(_,i)=>[17.55+d,2.27+(i-315)/100]))
+})
+test('south stone excludes grass blades but leaves the neighbouring lawn',()=>{
+  for(const v of [-.6,2.3,5.2])assert.equal(lawnAt(phys,...alWorld(18.75,v)),false)
+  assert.equal(lawnAt(phys,...alWorld(19.45,6.2)),true)
 })

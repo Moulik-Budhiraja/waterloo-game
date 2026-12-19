@@ -22,16 +22,16 @@ export const alLanding=(x:number,z:number)=>{
 }
 export const alGrade=5.421
 
-// North recess only. Distances along the facade are relative to edge 4's
+// The north and south recesses share a profile measured from each edge's
 // midpoint. Keep the last 24 cm level under the sill and feather both cheeks.
-export const northDepth=2.5,northHalf=3.18,northFlat=2.25
-export function northApron(x:number,z:number){
-  if(x<1||x>9||z<107||z>114)return
-  const [u,v]=alLocal(x,z),d=-17.2-u,s=v-2.27
-  if(d>=-.17&&d<=northDepth+1e-6&&Math.abs(s)<=northHalf)return {s,d}
+export const alDepth=2.5,alHalf=3.18,alFlat=2.25
+export function alApron(x:number,z:number){
+  if(x<1||x>26||z<107||z>147)return
+  const [u,v]=alLocal(x,z),d=u<0?-17.2-u:u-17.55,s=v-2.27
+  if(d>=-.17&&d<=alDepth+1e-6&&Math.abs(s)<=alHalf)return {s,d}
 }
-export function northSurface(s:number,d:number,y:number){
-  const run=clamp((northDepth-d)/(northDepth-.24),0,1)
-  const side=clamp((northHalf-Math.abs(s))/(northHalf-northFlat),0,1)
+export function alSurface(s:number,d:number,y:number){
+  const run=clamp((alDepth-d)/(alDepth-.24),0,1)
+  const side=clamp((alHalf-Math.abs(s))/(alHalf-alFlat),0,1)
   return y+(alGrade+.025-y)*run*side
 }
