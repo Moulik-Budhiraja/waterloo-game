@@ -20,7 +20,7 @@ function card(b:Batch,c:T.Vector3,axis:T.Vector3,angle:number,w:number,h:number,
   const u=kind%2*.5,v=kind>1?0:.5
   b.quad(a.toArray(),e.toArray(),f.toArray(),d.toArray(),col,0,[u+.003,v+.003,u+.497,v+.497],normal.toArray(),ao,1.07)
 }
-export function specimen(kind:number,variant:number,quality:number){
+export function specimen(kind:number,variant:number,quality:number,hazel=false){
   const trunk=new Batch(),leaves=new Batch(),rand=random(1881+kind*77+variant*2911)
   const pine=kind===2, height=10
   const lean=(rand()-.5)*.72, radius=(pine?.125:.184)*(1+rand()*.16)
@@ -45,8 +45,11 @@ export function specimen(kind:number,variant:number,quality:number){
   const stemCount=trunk.positions.length/3
   if(!quality)for(let i=0;i<5;i++){
     const angle=tau*i/5+rand()*.29
-    trunk.tube([0,.67,0],[.54*Math.cos(angle),-.028,.54*Math.sin(angle)],.111,.059,0xb1a391,7,BARK)
+    // Only the fifth root of the Hazel house tree reaches the approach.
+    const reach=hazel&&!pine&&i===4?.40:.54
+    trunk.tube([0,.67,0],[reach*Math.cos(angle),-.028,reach*Math.sin(angle)],.111,.059,0xb1a391,7,BARK)
   }
+  const branchStart=trunk.positions.length/3
   if(pine){
     for(let j=0;j<16;j++){
       const y=base+(9.20-base)*j/16
@@ -101,7 +104,11 @@ export function specimen(kind:number,variant:number,quality:number){
       card(leaves,pos,stem,az+Math.PI*.5+(rand()-.5)*1.0,cardSize*(.84+rand()*.39),cardSize*1.1,tint(0xfffce8,lum),kind,normal,.58)
     }
   }
-  return {stemCount,wood:trunk.geometry(),leaf:leaves.geometry()}
+  const wood=trunk.geometry()
+  const bough=new Uint8Array(wood.attributes.position.count)
+  if(hazel&&pine)bough.fill(1,branchStart)
+  wood.setAttribute('bough',new T.BufferAttribute(bough,1))
+  return {stemCount,wood,leaf:leaves.geometry()}
 }
 const pi=Math.PI
 // Leaves between the lens and the player open around the head, shoulders and
@@ -109,7 +116,7 @@ const pi=Math.PI
 // rim is stippled. Leaves and wood right beside the lens fade as well, so a
 // lens inside a crown sees out. The camera arm can pass a young tree's stem,
 // so its wood opens in front of the player too, over a narrower outline that
-// leaves the rest of the stem and its boughs standing. Shadows are unchanged.
+// also clears the marked low conifer branches. Shadows are unchanged.
 const sightline=(wood:boolean)=>`
   #include <alphatest_fragment>
   if(sitter.w>.002){
@@ -125,7 +132,7 @@ const sightline=(wood:boolean)=>`
     }
   }`
 type Stand={bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}
-type Instance={sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color}
+type Instance={sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}
 const mat=new T.Matrix4(),q=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3()
 export class Woods {
   group=new T.Group()
@@ -165,27 +172,28 @@ export class Woods {
     wood.onBeforeCompile=(s,r)=>{
       shade.call(wood,s,r)
       s.uniforms.sitter=this.sitter
-      s.vertexShader='varying float slim;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      s.vertexShader='attribute float bough;varying float slim;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        slim=step(length(instanceMatrix[0].xyz),${(youngWidth+.0001).toFixed(4)});`)
+        slim=max(bough,step(length(instanceMatrix[0].xyz),${(youngWidth+.0001).toFixed(4)}));`)
       s.fragmentShader='uniform vec4 sitter;varying float slim;\n'+s.fragmentShader.replace('#include <alphatest_fragment>',sightline(true))
+    }
+    const stand=(type:number,variant:number,lod:number,hazel=false)=>{
+      const tree=specimen(type,variant,lod,hazel)
+      const capacity=hazel?1:lod===0?128:lod===1?250:1296
+      const bark=new T.InstancedMesh(tree.wood,wood,capacity)
+      const crown=new T.InstancedMesh(tree.leaf,leaves,capacity)
+      for(const mesh of [bark,crown]){
+        mesh.frustumCulled=false;mesh.castShadow=lod<2;mesh.receiveShadow=true
+        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+        mesh.count=0
+      }
+      crown.setColorAt(0,new T.Color())
+      this.group.add(bark,crown)
+      return {bark,crown,capacity,index:0}
     }
     for(let lod=0;lod<3;lod++){
       const tier:Stand[]=[]
-      for(let type=0;type<3;type++)for(let variant=0;variant<2;variant++){
-        const tree=specimen(type,variant,lod)
-        const capacity=lod===0?128:lod===1?250:1296
-        const bark=new T.InstancedMesh(tree.wood,wood,capacity)
-        const crown=new T.InstancedMesh(tree.leaf,leaves,capacity)
-        for(const mesh of [bark,crown]){
-          mesh.frustumCulled=false;mesh.castShadow=lod<2;mesh.receiveShadow=true
-          mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-          mesh.count=0
-        }
-        crown.setColorAt(0,new T.Color())
-        this.group.add(bark,crown)
-        tier.push({bark,crown,capacity,index:0})
-      }
+      for(let type=0;type<3;type++)for(let variant=0;variant<2;variant++)tier.push(stand(type,variant,lod))
       this.layers.push(tier)
     }
     const rnd=random(51071)
@@ -197,7 +205,11 @@ export class Woods {
       const {sx,sz,angle}=canopy(t),turn=rnd()*tau
       const variant=rnd()<.5?0:1
       if(cleared(x,z))continue
-      this.grid.add({x,z,h,type,sx,sz,y:plan.terrain.at(x,z),turn:angle??turn,variant,col},x,z)
+      // Isolate the two close-up edits from trees sharing these meshes.
+      const hazel=(x===1074&&z===-643.57)||(x===1066.89&&z===-658.98)
+      const near=hazel?stand(type,variant,0,true):undefined
+      if(near)this.layers[0].push(near)
+      this.grid.add({x,z,h,type,sx,sz,near,y:plan.terrain.at(x,z),turn:angle??turn,variant,col},x,z)
     }
   }
   // Keep the player in view at the given strength, 0 to 1.
@@ -216,7 +228,7 @@ export class Woods {
       if(d>440**2)continue
       if(d>52**2&&Math.cos(Math.atan2(dx,dz)-look)<Math.cos(angle))continue
       const lod=d<32**2?0:d<86**2?1:2
-      const a=this.layers[lod][2*e.type+e.variant]
+      const a=lod===0&&e.near?e.near:this.layers[lod][2*e.type+e.variant]
       if(a.index>=a.capacity)continue
       const factor=e.h*.1
       pos.set(e.x,e.y-.065,e.z);q.setFromAxisAngle(up,e.turn)
