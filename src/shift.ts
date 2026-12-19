@@ -1,3 +1,4 @@
+import {fares} from './duty.ts'
 import {wheelchair,pedestrianAhead,passingCoach} from './boarding.ts'
 import type {Crowd} from './crowd.ts'
 import * as T from 'three'
@@ -54,6 +55,7 @@ function destination(){
   return {mat,change}
 }
 export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drives:Drive[],phys:Physics,p:Walker,traffic:Traffic,transit:Transit,crowd:Crowd,s:State,city:import("./city-state.ts").CityState,enabled:()=>boolean){
+  fares.set(s,(r,id,cost)=>city.money?.fare(r,id,cost)??true)
   const clockBinding={sample:(_seconds:number)=>{}}
   const save=()=>{clockBinding.sample(s.seconds);city.save()}
   const route=itinerary(drives),coach=new T.Group(),trip=parked.find(t=>t.stop===1078)!
@@ -135,7 +137,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     else {
       const driver=s.owner==='driver'
       message=act(s,k)
-      if(driver&&s.owner==='relief')city.record('Route 30 wages',s.receipts[duty]/100)
+      if(driver&&s.owner==='relief')city.record('Route 30 wages',s.receipts[duty]/100,'GRT',duty)
       save()
     }
     ui()

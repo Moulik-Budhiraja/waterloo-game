@@ -19,7 +19,8 @@ export type Refund=Envelope & {original:number,cents:number,expected:[string,num
 type Request={kind:'business',input:Command}|{kind:'open',input:Opening}|{kind:'transfer',input:Transfer}|{kind:'refund',input:Refund}
 type Entry={id:string,before:number,after:number,revision:number,delta:number}
 export type Receipt={sequence:number,date:string,request:Request,entries:Entry[],gross?:number,invoiceIds?:string[]}
-export type Data={base:Position[],marks:[string,number][],through:number,journal:Receipt[],acks:number[]}
+type Legacy={sequence:number,city:string}
+export type Data={legacy?:Legacy,base:Position[],marks:[string,number][],through:number,journal:Receipt[],acks:number[]}
 export type Authorize=(input:Envelope,id:string,action:'issue'|'open'|'debit'|'clearing',credential?:string)=>boolean
 const max=Number.MAX_SAFE_INTEGER
 const valid=(s:unknown)=>typeof s==='string'&&s.trim().length>0
@@ -53,6 +54,7 @@ export class Shortfall extends Error{
 // Only retained receipts are replayable. Fold an acknowledged prefix independently
 // for each stream and account, never crossing a retained predecessor on either.
 export class Ledger{
+  legacy?:Legacy
   book=book()
   positions=new Map<string,Position>()
   marks=new Map<string,number>()
@@ -110,9 +112,18 @@ export class Ledger{
     integer(through+journal.length,this.sequence)
     this.sequence=through+journal.length
     for(const n of acks)requireValid(this.bySequence.has(n))
+    if(data.legacy){
+      const {sequence,city}=data.legacy
+      const row=this.bySequence.get(sequence)
+      requireValid(row&&['city','city-open'].includes(row.request.input.producer)&&typeof city==='string')
+      const mirror=JSON.parse(city)
+      requireValid(mirror.paymentSequence===sequence&&Array.isArray(mirror.history)&&Array.isArray(mirror.keys)&&
+        Array.isArray(mirror.taken)&&mirror.people&&Number.isFinite(mirror.cash)&&Number.isFinite(mirror.owed))
+      this.legacy={sequence,city}
+    }
   }
   save():Data{
-    return structuredClone({base:this.base,marks:this.retired,through:this.through,journal:[...this.bySequence.values()],acks:[...this.acks]})
+    return structuredClone({...(this.legacy?{legacy:this.legacy}:{}),base:this.base,marks:this.retired,through:this.through,journal:[...this.bySequence.values()],acks:[...this.acks]})
   }
   lookup(producer:string,serial:number){
     return this.records.get(key(producer,serial))??(serial>0&&serial<=(this.marks.get(producer)??0)?'retired':'missing')
@@ -224,7 +235,7 @@ export class Ledger{
   // ack certifies that all parties released their claim, including refund rights.
   ack(producer:string,serial:number){
     const r=this.lookup(producer,serial)
-    if(typeof r==='string'||this.acks.has(r.sequence))return false
+    if(typeof r==='string'||this.acks.has(r.sequence)||r.sequence===this.legacy?.sequence)return false
     this.acks.add(r.sequence)
     const counts=new Map<string,number>()
     for(const row of this.bySequence.values())if(row.request.kind!=='open'&&this.acks.has(row.sequence))

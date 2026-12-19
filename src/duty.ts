@@ -144,13 +144,15 @@ export function advance(s:State,dt:number,blocked:boolean){
   if(s.progress>=1-1e-9){s.stop++;s.progress=0;s.driving=s.rolling=false}
 }
 
-function validate(s:State,r:Rider){
+export const fares=new WeakMap<State,(r:Rider,id:string,cost:number)=>boolean>()
+export function validate(s:State,r:Rider){
   if(!s.reader&&r.media!=='cash')return 'Reader offline · check and retry'
   if(r.media==='mobile'&&(s.seconds<165||s.seconds>=7365))return 'Ticket inactive'
   const cost=r.expires>s.seconds?0:r.media==='EasyGO'?300:r.media==='cash'?400:0
   if(cost&&r.media==='EasyGO'&&r.cents<1||cost===400&&r.coins.reduce((a,b)=>a+b,0)!==400)return 'Payment declined'
   const id=[s.date,s.trip,s.stop,r.name].join('/')
   if(id in s.receipts)return 'Already validated'
+  if(cost&&fares.get(s)?.(r,id,cost)===false)return 'Payment declined'
   s.receipts[id]=cost;r.paid+=cost;r.cents-=cost
   if(cost)r.expires=s.seconds+7200
   if(cost===400)r.coins=[]

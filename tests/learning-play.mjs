@@ -141,7 +141,7 @@ await snap('pay')
 assert.equal((await state()).term.now%1440,720)
 // A second save takes the competing reader path on a narrow touch viewport.
 await page.goto('http://127.0.0.1/reset')
-await page.evaluate(()=>localStorage.removeItem('waterloo.city.1'))
+await page.evaluate(()=>{localStorage.removeItem('waterloo.city.1');localStorage.removeItem('waterloo.thing.1.economy')})
 await page.setViewportSize({width:430,height:820})
 await page.goto('http://127.0.0.1/?qa')
 await page.waitForSelector('body.ready',{timeout:125000})

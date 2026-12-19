@@ -38,19 +38,28 @@ export function settle(city:CityState,key:Model,version:number,id:number,buyer:n
   if(city.data.custody||!sale||sale.buyer!==undefined||sale.version!==version||
      sale.seller.id!==id||buyer===id||city.remember(id).trust<0)return false
   const apply=()=>{
+    const event='device/'+key+'/'+version+'/'+id
     if(buyer!=='player'){
+      if(city.money&&!city.money.rival(buyer,id,sale.amount*100,event))return false
       sale.buyer=buyer
       message(a,item.name+' sold to another buyer.')
       city.save()
       return true
     }
     if(city.data.cash<sale.amount||a.left||a.revoked)return false
+    const previous=a.phone
     sale.buyer=buyer
     if(key!=='fold')a.phone=key
     city.remember(id).trust++
     const receipt=item.name+' · $'+sale.amount+' paid at '+sale.seller.place
     message(a,receipt)
-    city.record('Bought '+item.name,-sale.amount)
+    if(!city.record('Bought '+item.name,-sale.amount,'seller/'+id,event)){
+      delete sale.buyer
+      a.phone=previous
+      city.remember(id).trust--
+      a.inbox.shift()
+      return false
+    }
     return true
   }
   const accepted=city.property?city.property.device(key,version,id,buyer,sale.amount,apply):apply()

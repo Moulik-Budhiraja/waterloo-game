@@ -206,8 +206,9 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
         const next=settle(latest,{stop:dest,id:crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),revision,action,minute:minute(),epoch:latest.epoch})
         const apply=()=>{
           const data=wallet.data
+          if(wallet.money&&!wallet.money.fleet(latest,next))return false
           data.fleet=next
-          data.cash=next.cash.resident/100
+          if(!wallet.money)data.cash=next.cash.resident/100
           const prior=data.keys.indexOf(next.vin)
           if(prior>=0)data.keys.splice(prior,1)
           if(next.owner==='resident'&&next.keys.resident)data.keys.push(next.vin)
@@ -273,7 +274,10 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     }
     if(take&&!busy)void use(state.location,false,true)
   })
-  window.addEventListener('storage',e=>{if(e.key===key){wallet.data=new CityState().data;state=load();sync()}})
+  window.addEventListener('storage',e=>{if(e.key===key){const fresh=new CityState().data
+    if(wallet.money)wallet.data.fleet=fresh.fleet
+    else wallet.data=fresh
+    state=load();sync()}})
   sync()
   function handoff(){
     if(!exchange||!packet.visible)return

@@ -1,3 +1,6 @@
+import {adapter,batch,opening} from './city.ts'
+import {links} from '../game-clock/live.ts'
+import {walletId} from '../inventory-and-ownership/index.ts'
 import {canonical} from './ledger.ts'
 import {prices,check} from './prices.ts'
 import {calendar} from './periods.ts'
@@ -13,7 +16,7 @@ import {reachable} from '../inventory-and-ownership/rights.ts'
 import {Ledger,Shortfall,accepts,capital,cash,bank,owner,type Authorize,type Data,type Receipt,type Transfer,type Opening,type Refund} from './ledger.ts'
 export * from './ledger.ts'
 
-type Policy={authorize:Authorize,seed:[string,number][],instant:number}
+type Policy={city?:boolean,authorize:Authorize,seed:[string,number][],instant:number}
 type Change={owner:string,durability:Snapshot['status'],receipt?:Receipt,cash:number,card:number}
 type Listener=(event:Change)=>void
 const id='economy'
@@ -25,13 +28,16 @@ export function connect(ctx:Context,policy:Policy){
   let durability=initial.status,busy=false
   const live=()=>ctx.signal.throwIfAborted()
   let ledger=new Ledger(ctx.saved as Data|undefined)
-  const protectedRead=!ctx.saved&&durability!=='empty'
-  if(durability==='empty'){
-    const openings=new Map<string,number>([[capital,0],[cash,4500],[bank,0],...policy.seed])
+  const city=ctx.city?.state
+  const legacy=policy.city&&durability==='empty'?opening(city):undefined
+  const protectedRead=!ctx.saved&&durability!=='empty'||legacy?.valid===false
+  if(!protectedRead&&durability==='empty'){
+    const openings=new Map<string,number>([[capital,0],[cash,legacy?.money??4500],[bank,0],...policy.seed])
     let serial=0
     for(const [id,cents] of openings)ledger.post({kind:'open',input:{producer:'opening',serial:++serial,
       actor:'world',reason:'opening',place:'offsite',instant:policy.instant,id,cents}},()=>true)
   }
+  if(legacy?.valid&&legacy.owed)batch(ledger,policy.instant).issue('import',legacy.owed)
   const listeners=new Map<string,Set<Listener>>()
   function emit(receipt?:Receipt){
     const targets=new Set(receipt?.entries.map(e=>owner(e.id))??listeners.keys())
@@ -129,7 +135,7 @@ export function connect(ctx:Context,policy:Policy){
     busy=true
     try{
       const input=request.input
-      check(input.producer!=='economy:periods','reserved')
+      check(input.producer!=='economy:periods'&&(!policy.city||!['city','city-open','opening'].includes(input.producer)),'reserved')
       const prior=ledger.lookup(input.producer,input.serial)
       if(prior!=='missing'){
         const {receipt}=ledger.post(request,authorize)
@@ -194,6 +200,50 @@ export function connect(ctx:Context,policy:Policy){
     const {value,...envelope}=input
     return run({kind:'business',input:{...envelope,op:{type,value} as Operation}})
   }
+  if(policy.city){
+    let pendingMirror=false
+    const binding=adapter(city,()=>ledger,fn=>{
+      live()
+      if(protectedRead||busy||durability==='conflict')return false
+      busy=true
+      try{
+        const draft=new Ledger(ledger.save()),b=batch(draft,now())
+        fn(b)
+        if(!b.rows.length)return true
+        const mirror={...city.data,paymentSequence:draft.sequence,cash:draft.positions.get(cash)!.cents/100}
+        draft.legacy={sequence:draft.sequence,city:JSON.stringify(mirror)}
+        ledger=draft
+        pendingMirror=true
+        city.data.paymentSequence=draft.sequence
+        ctx.checkpoint()
+        for(const r of b.rows)emit(r)
+        return true
+      }catch{return false}finally{busy=false}
+    },()=>{
+      if(ctx.signal.aborted||protectedRead||durability==='conflict')return false
+      if(ledger.legacy&&ledger.legacy.sequence===city.data.paymentSequence){
+        // The enclosing action may finish its flags after its last posting.
+        // Freeze its final projection once, leaving subsequent notes independent.
+        if(pendingMirror){
+          ledger.legacy.city=JSON.stringify(city.data)
+          pendingMirror=false
+          ctx.checkpoint()
+        }
+      }
+      if(durability!=='durable')ctx.checkpoint()
+      return durability==='durable'
+    },!!links.get(ctx.city)?.qa)
+    ctx.onCleanup(()=>{
+      if(city.money!==binding)return
+      const {cash,owed}=city.data
+      Object.defineProperties(city.data,{
+        cash:{value:cash,enumerable:true,writable:true,configurable:true},
+        owed:{value:owed,enumerable:true,writable:true,configurable:true}
+      })
+      // Retained actions must keep using the aborted binding until restart.
+      delete binding.adjust
+    })
+  }
   const service={
     ...market,
     settle(input:Base & {value:Extract<Operation,{type:'sale'}>['value']}){
@@ -235,6 +285,8 @@ export function connect(ctx:Context,policy:Policy){
     wallet(who:string){
       live()
       const rows=[...ledger.positions.values()].filter(p=>owner(p.id)===who)
+      if(!rows.length&&policy.city&&inv.get(walletId(who)))
+        return [{id:JSON.stringify([who,'cash',walletId(who)]),cents:0,revision:0}]
       return rows.length?structuredClone(rows):'missing'
     },
     statement(id:string,before?:number,limit=100){
@@ -276,12 +328,19 @@ export function connect(ctx:Context,policy:Policy){
 }
 export type Economy=ReturnType<typeof connect>['service']
 
-// City adoption and the production save descriptor must activate together.
 export default {
-  id:'economy',requires:['save-state','inventory-and-ownership'],
+  id:'economy',version:1,scope:'world',accepts,requires:['save-state','inventory-and-ownership','game-clock'],
   setup(ctx){
-    ctx.get<SaveState>('save-state')
-    ctx.get<Inventory>('inventory-and-ownership')
-    return {}
+    const clock=ctx.get<GameClock>('game-clock')
+    const instance=connect(ctx,{city:true,seed:[],instant:clock.now().instant,
+      authorize:(q,id,action,credential)=>{
+        const [who,kind]=JSON.parse(id)
+        if(action==='open')return q.actor==='world'
+        if(action==='clearing')return who===q.actor&&id!==capital
+        if(action==='issue')return who===q.actor
+        return who===q.actor&&(kind!=='chequing'||!!credential)
+      }})
+    instance.service.attachClock(clock)
+    return instance
   }
 } satisfies Thing

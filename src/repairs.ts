@@ -203,7 +203,7 @@ export class Repairs {
     j.kit='installed';j.budget=0
     if(j.paid){c.state.data.jobs++;c.state.remember(clerk).trust++}
     j.phase='inspection';j.seconds=0
-    c.state.record(j.paid?'Lester table repair':'Lester contractor completed repairs',j.paid?30:0)
+    c.state.record(j.paid?'Lester table repair':'Lester contractor completed repairs',j.paid?30:0,"Lester")
     this.refresh()
     if(this.distance(door)<22)c.notify(j.paid?'Paid $30 · step outside for inspection':'Inspection underway')
   }

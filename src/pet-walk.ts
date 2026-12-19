@@ -97,6 +97,7 @@ export class PetWalk{
  }
  property?:()=>boolean
  save(){
+  if(this.city?.money&&!this.city.money.flush())return
   this.property?.()
   try{localStorage.setItem(key,JSON.stringify(this.s));this.lastSave=this.s.time}catch{}
  }
@@ -131,7 +132,7 @@ export class PetWalk{
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
   const choice=(id:string,label:string)=>({label,pet:id,revision:rev,perform:()=>{if(!this.permitted())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
    if(command(s,id,rev)){
-    if(id==='groceries')this.city?.record('Groceries for Mina',-6.50)
+    if(id==='groceries')this.city?.record('Groceries for Mina',-6.50,'grocer',undefined,s.money.grocer-650)
     this.save()
    }}})
   if(s.release)return

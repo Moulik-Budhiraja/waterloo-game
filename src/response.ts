@@ -252,7 +252,7 @@ export class Response {
     }
     this.updatePending(c,act==='pay')
     if(act==='pay'){
-      if(this.wallet)this.wallet.record('Bag strap repair',-5)
+      if(this.wallet)this.wallet.record('Bag strap repair',-5,c.owner.id,undefined,c.owner.cash-500)
       else this.player.cash-=500
     }
     p.heading=heading(p,c.owner)

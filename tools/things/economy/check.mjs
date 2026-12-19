@@ -9,7 +9,7 @@ import {draw} from '../../../src/things/capture-harness/browser.mjs'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 
 import {cases} from './scenarios.mjs'
-assert(['1','2'].includes(process.argv[2]))
+assert(['1','2','3'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -51,6 +51,8 @@ async function visit(options,run){
       window.seed=config
       if(!sessionStorage.seeded){
         sessionStorage.seeded='yes'
+        if(config.city&&config.open!==undefined)localStorage.setItem('waterloo.city.1',JSON.stringify({
+          cash:config.open,owed:config.owed??0,history:[],people:{},keys:[],taken:[],jobs:0,reports:0}))
         if(config.raw)localStorage.setItem('waterloo.thing.1.economy',config.raw)
       }
       localStorage.setItem('waterloo.atmosphere.v1','{"sky":"Clear","minute":720}')
@@ -310,7 +312,32 @@ async function checks(){
   })
 }
 try{
-  if(process.argv[2]==='2')for(const [name,values] of Object.entries(cases)){
+  if(process.argv[2]==='3'){
+    const trials=[
+      ['coffee'],['lunch-coffee',undefined,undefined,'coffee'],['repay',0],['wallets'],['device'],['fare'],['fleet',25000],
+      ['rental',1.05],['fuel',45],['qa',45],['negative',-5],['invalid',1e11],['zero',0],['theft-debt'],['free'],['share'],['share-short',11.99],
+      ['device-short',17.99],['bike',6000],['bike-short',5499.99,-550000],['starter-short',.15,-16],
+      ['driver',45,786],['roster',45,300],['strap',45,-500],['strap-short',4.99,-500],['grocer',45,-650],['grocer-short',6.49,-650],
+      ...'drink tea meal snack pizza burger bowl cone rocks sticks half'.split(' ').map(k=>['lunch-'+k,undefined,undefined,k])
+    ]
+    for(const [name,open,amount,product] of trials){
+      if(process.env.ONLY&&!new RegExp(process.env.ONLY).test(name))continue
+      await visit({name,city:true,open,amount,product,owed:name==='repay'?48:0},async(page,reload)=>{
+        if(name==='wallets'){
+          await page.evaluate(()=>walk.streaming.auditTown())
+          const {consumers}=JSON.parse(fs.readFileSync('tools/world/findings/spec-economy/baseline.json'))
+          const results=await page.evaluate(names=>walk.economyProbe.clients(names),consumers)
+          assert.equal(results.length,72)
+          fs.writeFileSync(join(out,'clients.json'),JSON.stringify(results))
+        }
+        await page.evaluate(()=>walk.economyProbe.legacy(walk,false))
+        if(name==='invalid')return
+        await reload()
+        await page.evaluate(()=>walk.economyProbe.legacy(walk,true))
+      })
+    }
+  }
+  if(!process.env.ONLY&&process.argv[2]!=='1')for(const [name,values] of Object.entries(cases)){
     await visit({name,values},async(page,reload)=>{
       await page.evaluate(()=>walk.economyProbe.scenario(false))
       if(['rent','rollback','inventoryDenied','economyDenied'].includes(name)){
@@ -319,5 +346,5 @@ try{
       }
     })
   }
-  await checks()
+  if(!process.env.ONLY)await checks()
 }finally{await browser.close()}

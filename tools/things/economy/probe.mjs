@@ -1,3 +1,5 @@
+import {clients} from "./clients.mjs"
+import {legacy} from './legacy.mjs'
 import {createStore} from '../../../src/things/save-state/store.ts'
 import {account,bank,cash,capital,connect,descriptor} from '../../../src/things/economy/thing.ts'
 const key='waterloo.thing.1.economy'
@@ -41,7 +43,7 @@ function inspect(){
     snapshot:store.snapshot('economy'),balances:Object.values(ids).map(k=>service.balance(k)),
     revisions:service.wallet('player'),deliveryIDs:events.flatMap(e=>e.receipt?.request.input.objects??[])}
 }
-window.controller={get inventory(){return inventory},scenario:after=>scenario(window.controller,window.seed.name,after),seed,ids,request,inspect,get service(){return service},command:q=>service.transfer(q),
+window.controller={legacy,clients,get inventory(){return inventory},scenario:after=>scenario(window.controller,window.seed.name,after),seed,ids,request,inspect,get service(){return service},command:q=>service.transfer(q),
   trace:()=>structuredClone({events,writes}),fault(name){
     if(name==='hold'){
       held={start:Promise.withResolvers(),end:Promise.withResolvers()}
@@ -59,6 +61,7 @@ export function overlay(entries){
     {...provider,createStore:list=>createStore(list,()=>backend)},
     {...economy,...descriptor,setup(ctx){
       inventory=ctx.get("inventory-and-ownership")
+      if(window.seed.city)return economy.setup(ctx)
       return connect(ctx,{seed:seed(window.seed.values),instant:Date.now(),
         authorize:(q,id,action,credential)=>action==='open'?q.actor==='world':
           action==='issue'?true:ids.shop&&Object.values(extra).includes(id)?JSON.parse(id)[0]===q.actor:

@@ -49,7 +49,7 @@ await page.goto('http://127.0.0.1/?qa')
 const ready=()=>page.waitForFunction(()=>window.walk,undefined,{timeout:160000})
 await ready()
 const go=async k=>page.evaluate(async s=>{await walk.go(s[4],s[6],s[3]+Math.PI,.21)},stops[k])
-await page.evaluate(()=>{walk.city.state.data.cash=25000;walk.city.state.save()})
+await page.evaluate(()=>{walk.city.state.money.adjust(25000*100);walk.city.state.save()})
 await go('plaza')
 const shot=async(name,k,u,v,h)=>{
  await page.evaluate(([s,u,v,h])=>{
@@ -144,12 +144,12 @@ for(let i=0;i<13;i++){
    await page.waitForFunction(()=>!walk.fleet.read().disputed)
  }
  if(i===1&&!alt){
-   await page.evaluate(()=>{walk.city.state.data.cash=45;walk.city.state.save()})
+   await page.evaluate(()=>{walk.city.state.money.adjust(45*100);walk.city.state.save()})
    await press()
    await page.waitForFunction(()=>document.querySelector('#act').textContent.includes('Insufficient'))
    assert.equal(await page.evaluate(()=>walk.fleet.read().owner),'seller')
    console.log('refused $45',await info())
-   await page.evaluate(()=>{walk.city.state.data.cash=25000;walk.city.state.save()})
+   await page.evaluate(()=>{walk.city.state.money.adjust(25000*100);walk.city.state.save()})
  }
  if(i===3&&alt)await side()
  if(i===3)await page.evaluate(()=>{walk.city.state.purchase('coffee');walk.life.product='coffee';walk.life.portions=3})

@@ -1,3 +1,4 @@
+import {recover} from './things/economy/city.ts'
 import {box,issue,steward,type Stock} from './supply.ts'
 import {account,message,type Account} from './device-market.ts'
 import {Custody,validReceipt,type Receipt} from './custody.ts'
@@ -16,7 +17,7 @@ export function unopenedOrder(item?:Item):item is Item{
 }
 export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
 export type IncidentReceipt={participants?:Record<number,string>,id:string,description:string,fine:number,witnesses:number[],victim?:number}
-export type Save={property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
+export type Save={paymentSequence?:number,property?:import("./things/inventory-and-ownership/city.ts").Book,phoneAccount?:import('./things/phone-network-and-numbers/account.ts').Ledger,phoneReceipts?:PhoneReceipt[],incidents?:IncidentReceipt[],residentSerial?:number,clockTransaction?:number,supply?:Stock,learning?:import('./learning.ts').Term,picnic?:import('./picnic.ts').Picnic,lester?:import('./repairs.ts').Incident,health?:import('./recovery.ts').Episode,employment?:import("./shifts.ts").Roster,devices?:Account,custody?:Receipt,pendingReturn?:Receipt,serial?:number,busDuty?:import("./duty.ts").State,fleet?:import("./fleet.ts").State,transitPass?:{owner:string,valid:boolean},cash:number,jobs:number,history:string[],owed:number,reports:number,people:Record<number,Memory>,work?:Order,item?:Item,keys:string[],taken:string[]}
 export function firstName(id:number){
   if(id===steward)return 'Lin'
   const staff:Record<number,string>={9000000054:'Jas',9000000026:'Lee',9000000001:'Shift lead',9000000018:'Ira',9000000021:'Nell'}
@@ -27,6 +28,8 @@ export function firstName(id:number){
 export const trafficKey=(id:string)=>id.startsWith('driver/')
 export const key='waterloo.city.1'
 export class CityState {
+  money?:import("./things/economy/city.ts").CityMoney
+  invalidWallet=false
   property?:import("./things/inventory-and-ownership/city.ts").Binding
   custody=new Custody(this)
   data:Save={cash:45,jobs:0,history:[],people:{},keys:[],taken:[],reports:0,owed:0}
@@ -34,17 +37,19 @@ export class CityState {
   constructor(store?:Pick<Storage,'getItem'|'setItem'>){
     try{
       this.store=store??globalThis.localStorage
-      const text=this.store?.getItem(key)
-      if(text){
+      const raw=this.store?.getItem(key)
+      const text=!store&&this.store?recover(this.store,raw??null):raw
+      if(text!==null&&text!==undefined){
+        this.invalidWallet=true
         const d=JSON.parse(text)
         if(d.picnic)d.picnic.train=-1
         if(d.custody&&(!validReceipt(d.custody)||d.custody.remaining<=0))delete d.custody
         if(d.pendingReturn&&!validReceipt(d.pendingReturn))delete d.pendingReturn
         // Traffic is regenerated on load. A reassigned driver ID grants no access.
         for(const field of ['keys','taken'])if(Array.isArray(d[field]))d[field]=d[field].filter((id:string)=>!trafficKey(id))
-        if(Number.isFinite(d.cash)&&d.people&&Array.isArray(d.history)&&Array.isArray(d.keys)&&Array.isArray(d.taken))this.data=d
+        if(Number.isFinite(d.cash)&&d.people&&Array.isArray(d.history)&&Array.isArray(d.keys)&&Array.isArray(d.taken)){this.data=d;this.invalidWallet=false}
       }
-    }catch{/* A private session can still play without browser storage. */}
+    }catch{this.invalidWallet=true /* A private session can still play without browser storage. */}
   }
   residents?:{
     flush:()=>void
@@ -73,15 +78,17 @@ export class CityState {
   }
   private persist(){
     this.residents?.flush()
-    if(!this.canSave()||!this.store)return false
+    if(this.invalidWallet||!this.canSave()||!this.store||this.money&&!this.money.flush())return false
     try{this.store.setItem(key,JSON.stringify(this.data));return true}catch{return false}
   }
-  record(message:string,amount=0){
+  record(message:string,amount=0,party?:string,event?:string,opening?:number){
     const d=this.data
-    d.cash=Number.isInteger(amount)?d.cash+amount:(Math.round(d.cash*100)+Math.round(amount*100))/100
+    if(this.money){if(amount&&!this.money.post(message,Math.round(amount*100),party,event,opening))return false}
+    else d.cash=Number.isInteger(amount)?d.cash+amount:(Math.round(d.cash*100)+Math.round(amount*100))/100
     d.history.unshift(message+(amount?'  '+(amount>0?'+':'−')+'$'+Math.abs(amount):''))
     d.history.length=Math.min(10,d.history.length)
     this.save()
+    return true
   }
   remember(id:number){
     this.residents?.ensure(id)
@@ -114,10 +121,12 @@ export class CityState {
     if(d.item||(!stolen&&d.cash<prices[type]))return false
     const item={type,stolen,left:portions[type]}
     const apply=()=>{
+      const prior=d.supply&&box(type)?{...d.supply}:undefined
       if(d.supply&&box(type)&&!issue(d.supply,type))return false
       d.item=item
-      this.record((stolen?'Took ':'Bought ')+foods[type],stolen?0:-prices[type])
-      return true
+      if(this.record((stolen?'Took ':'Bought ')+foods[type],stolen?0:-prices[type],'food-counter'))return true
+      if(prior&&d.supply)Object.assign(d.supply,prior)
+      delete d.item;return false
     }
     return this.property?this.property.order(item,prices[type],apply):apply()
   }
@@ -166,7 +175,7 @@ export class CityState {
       this.remember(id).trust++
       this.residents?.line(id,"handoff")
       message(account(this),firstName(id)+' paid $'+pay)
-      this.record('Paid by '+firstName(id),pay)
+      this.record('Paid by '+firstName(id),pay,'customer/'+id,w.serial?'order/'+w.serial:undefined)
       return true
     }
     return w.kind==='lunch'&&this.property?this.property.give(id,apply):apply()
@@ -182,16 +191,20 @@ export class CityState {
     }
     for(const id of witnesses)this.remember(id).trust=Math.min(-1,this.remember(id).trust-1)
     if(witnesses.length){
-      d.reports++;d.owed+=fine
+      d.reports++
+      if(this.money)this.money.issue(receipts.at(-1)!.id,Math.round(fine*100))
+      else d.owed+=fine
       this.record(description+' reported by '+firstName(witnesses[0]))
     }else this.record(description+' · no witnesses')
   }
   repay(){
     const d=this.data,paid=Math.min(d.cash,d.owed)
     if(!paid)return
-    d.owed-=paid
+    if(this.money){if(!this.money.repay())return}
+    else d.owed-=paid
     if(!d.owed)d.reports=0
-    this.record('Restitution',-paid)
+    if(this.money){d.history.unshift('Restitution  −$'+paid);d.history.length=Math.min(10,d.history.length);this.save()}
+    else this.record('Restitution',-paid)
   }
   access(id:string,buy:boolean,witnesses:number[]){
     if(this.data.custody)return false
@@ -201,7 +214,7 @@ export class CityState {
     const apply=()=>{
       if(buy){
         if(d.cash<12||d.reports)return false
-        d.keys.push(id);this.record('Car share membership',-12)
+        d.keys.push(id);if(!this.record('Car share membership',-12,'car-share')){d.keys.pop();return false}
       }else{
         d.taken.push(id);this.incident('Car theft',48,witnesses)
       }

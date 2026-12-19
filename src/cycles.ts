@@ -24,7 +24,7 @@ function round(path:number[][],r:number){
 const routes=[round(paths[0].concat(paths[1].slice(1)),1.8),round(paths[2],2.8),round(paths[3],2.8)]
 const bay=(i:number)=>routes[i][0]
 import type {CityState} from './city-state.ts'
-type Journey={inventory:Cycles['resident']['inventory'],licensed:boolean,lease:boolean,elapsed:number,debt:number,
+type Journey={delivered?:number,inventory:Cycles['resident']['inventory'],licensed:boolean,lease:boolean,elapsed:number,debt:number,
   fuel:number,charge:number,leg:number,guest:number,met:boolean,hasHelmet:boolean}
 export class Cycles {
  key:T.Object3D
@@ -63,7 +63,7 @@ export class Cycles {
  saveTime=0
  save(){
   const r=this.resident,d=this.city.data as CityState['data']&{cycles?:Journey}
-  d.cycles={inventory:r.inventory,licensed:r.licensed,lease:r.lease,elapsed:this.p.elapsed-r.started,debt:r.debt,
+  d.cycles={delivered:this.delivered,inventory:r.inventory,licensed:r.licensed,lease:r.lease,elapsed:this.p.elapsed-r.started,debt:r.debt,
    fuel:this.fuel,charge:this.charge,leg:this.leg,guest:this.guest,met:this.met,hasHelmet:this.hasHelmet}
   this.city.save()
  }
@@ -90,11 +90,15 @@ export class Cycles {
   actor.bones.Head.add(root.getObjectByName('PlayerHelmet')!)
   this.key=root.getObjectByName('IgnitionKey')!
   const d=city.data as CityState['data']&{cycles?:Journey},saved=d.cycles,r=this.resident
-  Object.defineProperty(r,'cents',{get:()=>Math.round(d.cash*100),set:(n:number)=>{d.cash=n/100}})
+  Object.defineProperty(r,'cents',{get:()=>Math.round(d.cash*100),set:(n:number)=>{
+   if(!city.money){d.cash=n/100;return}
+   const delta=n-Math.round(d.cash*100)
+   if(!city.money.post(delta===-550000?'Motorcycle':r.lease?'Rental':'Fuel',delta,r.lease?'rental':'plaza'))throw Error('Payment declined')
+  }})
   if(saved){
    Object.assign(r,{inventory:saved.inventory,licensed:saved.licensed,lease:saved.lease,started:p.elapsed-saved.elapsed,debt:saved.debt})
    this.available=!r.lease
-   this.fuel=saved.fuel;this.charge=saved.charge;this.leg=saved.leg;this.guest=saved.guest;this.met=saved.met;this.hasHelmet=!!saved.hasHelmet
+   this.delivered=saved.delivered??0;this.fuel=saved.fuel;this.charge=saved.charge;this.leg=saved.leg;this.guest=saved.guest;this.met=saved.met;this.hasHelmet=!!saved.hasHelmet
    this.vehicles[1].at.copy(bay(this.leg))
   }
   r.title=r.inventory.keys=d.keys.includes('plaza-motorcycle')
@@ -188,7 +192,11 @@ export class Cycles {
    if(!i){
     if(v.at.distanceTo(bay(0))>.25)return
     const due=100+35*Math.ceil((this.p.elapsed-r.started)/60)
-    r.debt=Math.max(0,due-r.cents);r.cents=Math.max(0,r.cents-due)
+    const remaining=Math.max(0,due-r.cents)
+    if(this.city.money){
+     if(!this.city.money.rental(due)){this.message='Return payment unavailable';return}
+    }else r.cents=Math.max(0,r.cents-due)
+    r.debt=remaining
     this.available=true;r.lease=this.helmet=false
     this.message='Returned $'+(due/100).toFixed(2)
    }else if(this.leg===2){

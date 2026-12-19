@@ -94,9 +94,10 @@ export function shiftPage(city:CityState,c:Workplace){
   }
   function pay(task:string,end:number,rate:number){
     const minutes=end-s.minute,cents=minutes*rate
+    if(city.money&&!city.money.post(task,cents,'Aunty’s Kitchen','roster/'+s.day+'/'+s.receipts.length))return
     s.receipts.push({day:s.day,task,minutes,cents})
     advance(end)
-    d.cash=Math.round((d.cash*100+cents))/100
+    if(!city.money)d.cash=Math.round((d.cash*100+cents))/100
     d.history.unshift(task+'  +$'+(cents/100).toFixed(2))
     d.history.length=Math.min(d.history.length,10)
     s.reply=task+' · Earned $'+(cents/100).toFixed(2)

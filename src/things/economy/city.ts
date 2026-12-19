@@ -1,0 +1,133 @@
+import {accepts,account,cash,Ledger,limit,type Receipt,type Leg} from './ledger.ts'
+import type {State as Fleet} from '../../fleet.ts'
+import type {CityState} from '../../city-state.ts'
+import type {Rider} from '../../duty.ts'
+import type {Operation} from './accounts.ts'
+
+// The city loads before inventory. Recover a missed mirror write before inventory
+// reconciles its own receipts, without repeating the money command.
+export function recover(store:Pick<Storage,'getItem'>,raw:string|null){
+  try{
+    const value=store.getItem('waterloo.thing.1.economy')
+    if(!value)return raw
+    const record=JSON.parse(value),last=record?.data?.legacy
+    if(record.version!==1||!last||last.sequence<=(raw?JSON.parse(raw).paymentSequence??0:0))return raw
+    if(accepts(record.data))return last.city as string
+  }catch{/* The save service owns protection of unreadable records. */}
+  return raw
+}
+
+const court=account('city','till','restitution')
+const external=(who:string)=>account(who,'clearing','external')
+const number=(l:Ledger,id:string)=>l.positions.get(id)!.cents
+const debts=(l:Ledger)=>[...l.book.bills.values()].filter(b=>b.creditor===court&&b.debtor===cash&&b.remaining)
+export function opening(city:CityState){
+  const money=Math.round(city.data.cash*100),owed=Math.round((city.data.owed??0)*100)+Math.max(0,-money)
+  const valid=!city.invalidWallet&&Number.isFinite(city.data.owed??0)&&(city.data.owed??0)>=0&&Number.isSafeInteger(money)&&Math.abs(money)<=limit&&Number.isSafeInteger(owed)&&owed>=0&&owed<=limit
+  return {valid,money:Math.max(0,money),owed}
+}
+
+// Legacy owners supply their accepted deltas. Build all legs and any required
+// openings privately, including the customer's advance on a short transit fare.
+export function batch(l:Ledger,instant:number){
+  const rows:Receipt[]=[]
+  const envelope=(reason:string,producer='city')=>({producer,serial:(l.marks.get(producer)??0)+1,
+    reason,actor:'player',instant,place:'Waterloo'})
+  function post(q:Receipt['request']){
+    rows.push(l.post(q,()=>true).receipt)
+  }
+  function ensure(id:string,cents=0){
+    if(!l.positions.has(id))post({kind:'open',input:{...envelope('Imported account','city-open'),id,cents}})
+    return id
+  }
+  function business(reason:string,op:Operation,recipient=court){
+    const expected:[string,number][]=[cash,ensure(recipient)].map(id=>[id,l.positions.get(id)!.revision])
+    post({kind:'business',input:{...envelope(reason),expected,op}})
+  }
+  function transfer(reason:string,deltas:[string,number][],event?:string,objects?:string[]){
+    const legs:Leg[]=deltas.filter(([,n])=>n).map(([id,cents])=>({id:ensure(id),cents,revision:l.positions.get(id)!.revision}))
+    if(legs.length)post({kind:'transfer',input:{...envelope(reason),legs,...(event?{work:event}:{}),...(objects?.length?{objects}:{})}})
+  }
+  function issue(event:string,cents:number){
+    if(cents)business('Restitution',{type:'issue',value:{event,debtor:cash,creditor:court,due:instant,city:'Waterloo',charge:{cents}}})
+  }
+  return {rows,issue,transfer,ensure,rental(due:number){
+    const creditor=account('rental','till','cycles'),paid=Math.min(due,number(l,cash))
+    transfer('Cycle rental',[[cash,-paid],[creditor,paid]])
+    if(paid<due)business('Unpaid cycle rental',{type:'issue',value:{event:'rental/'+l.sequence,
+      debtor:cash,creditor,due:instant,city:'Waterloo',charge:{cents:due-paid}}},creditor)
+  },repay(){
+    for(const bill of debts(l)){
+      const cents=Math.min(number(l,cash),bill.remaining)
+      if(!cents)break
+      business('Restitution',{type:'pay',value:{source:cash,invoice:bill.id,cents}})
+    }
+  }}
+}
+type Draft=ReturnType<typeof batch>
+export function adapter(city:CityState,read:()=>Ledger,commit:(fn:(draft:Draft)=>void)=>boolean,flush:()=>boolean,qa:boolean){
+  const d=city.data
+  const available=()=>read().positions.get(cash)?.cents??0
+  const owed=()=>debts(read()).reduce((n,b)=>n+b.remaining,0)
+  function charged(event:string){
+    for(const r of read().bySequence.values())if(r.request.input.work===event)return true
+    return false
+  }
+  const api={
+    flush,
+    post(reason:string,cents:number,party='city-services',event?:string,opening?:number){
+      if(!cents)return true
+      if(event&&charged(event))return false
+      const terms=d.property?.receipts.at(-1)
+      const objects=terms?.sale?.cents===-cents&&terms.sale.buyer==='player'&&(party==='food-counter'||party==='car-share'||party==='plaza'||party.startsWith('seller/'))?terms.changes.map(c=>c.id):undefined
+      const other=opening!==undefined?account(party,'cash','purse'):external(party)
+      return commit(b=>{
+        b.ensure(other,opening)
+        b.transfer(reason,[[cash,cents],[other,-cents]],event,objects)
+      })
+    },
+    rental:(due:number)=>commit(b=>b.rental(due)),
+    rival(buyer:number,seller:number,cents:number,event:string){
+      if(charged(event))return false
+      return commit(b=>b.transfer('Device sale',[[external('buyer/'+buyer),-cents],[external('seller/'+seller),cents]],event))
+    },
+    issue:(event:string,n:number)=>commit(b=>b.issue(event,n)),
+    repay:()=>commit(b=>b.repay()),
+    fare(r:Rider,event:string,cost:number){
+      if(charged(event))return false
+      const id=account(r.name,r.media==='cash'?'cash':'prepaid',r.media)
+      const credit=Math.max(0,cost-r.cents)
+      return commit(b=>{
+        b.ensure(id,r.cents)
+        b.transfer('GRT fare',[[id,credit-cost],[external('GRT advance/'+r.name),-credit],[account('GRT','till','fares'),cost]],event)
+      })
+    },
+    fleet(before:Fleet,after:Fleet){
+      const command=after.receipts.at(-1)!.command,event='fleet/'+command.id
+      if(charged(event)||after.revision!==before.revision+1)return false
+      return commit(b=>{
+        const legs:[string,number][]=[]
+        let total=0
+        for(const who of ['seller','buyer','resident'] as const){
+          const delta=after.cash[who]-before.cash[who]
+          const id=who==='resident'?cash:account('fleet/'+who,'cash','purse')
+          b.ensure(id,before.cash[who])
+          legs.push([id,delta]);total+=delta
+        }
+        legs.push([external('fleet/'+command.action),-total])
+        b.transfer('Civic '+command.action,legs,event,[after.vin])
+      })
+    },
+    ...(qa?{adjust(n:number){
+      if(!Number.isSafeInteger(n)||n<0||n>limit)return false
+      return api.post('QA opening adjustment',n-available(),'QA')
+    }}:{})
+  }
+  Object.defineProperties(d,{
+    cash:{enumerable:true,configurable:true,get:()=>available()/100},
+    owed:{enumerable:true,configurable:true,get:()=>owed()/100}
+  })
+  city.money=api
+  return api
+}
+export type CityMoney=ReturnType<typeof adapter>

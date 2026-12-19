@@ -1,0 +1,122 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {CityState,prices,key} from '../../city-state.ts'
+import {connect,account,accepts} from './thing.ts'
+import {recover} from './city.ts'
+import {createInventory} from '../inventory-and-ownership/index.ts'
+import {bindCity} from '../inventory-and-ownership/city.ts'
+import {arrange,settle} from '../../device-market.ts'
+import {fares,start,validate} from '../../duty.ts'
+import {shiftPage} from '../../shifts.ts'
+import {readFileSync} from 'node:fs'
+const money='waterloo.thing.1.economy'
+const contact={id:1,x:1,z:2,place:'Quad'}
+function world(db=new Map(),options={}){
+  const ctrl=new AbortController(),cleanup=[],inv=createInventory(),listeners=[]
+  const storage={getItem:k=>db.get(k)??null,setItem(k,v){if(options.cityDenied)throw Error('quota');db.set(k,v)}}
+  const raw=recover(storage,storage.getItem(key))
+  const city=new CityState({...storage,getItem:()=>raw})
+  bindCity(city,inv,()=>10,n=>'citizen/'+n)
+  const record=JSON.parse(db.get(money)??'null')
+  let snap={status:record?'durable':'empty',record}
+  const store={snapshot:id=>id==='economy'?snap:{status:'empty'},watch(id,f){listeners.push(f);return ()=>{}}}
+  const instance=connect({city:{state:city},saved:record?.data,signal:ctrl.signal,get:id=>id==='save-state'?store:inv,
+    checkpoint(){
+      const data=instance.save?.()
+      if(!data)return
+      assert.ok(accepts(data))
+      const record={version:1,data}
+      snap={status:options.denied?'pending':'durable',record}
+      if(!options.denied)db.set(money,JSON.stringify(record))
+      listeners.forEach(fn=>fn(snap))
+    },onCleanup:f=>cleanup.push(f)},{city:true,seed:[],authorize:()=>true,instant:Date.UTC(2026,11,19,17)})
+  return {city,db,inv,s:instance.service,stop(){ctrl.abort();cleanup.reverse().forEach(f=>f())}}
+}
+test('adopt, recover between ledger and city writes, preserve completed handoff and identity',()=>{
+  for(const product of Object.keys(prices)){
+    const {city,db}=world(new Map(),{cityDenied:true})
+    assert.ok(city.order(contact))
+    assert.ok(city.purchase(product))
+    const next=world(db).city
+    assert.equal(next.data.item.type,product)
+    assert.equal(next.data.cash,45-prices[product])
+    assert.ok(next.handoff(1))
+    const last=world(db).city
+    assert.equal(last.data.cash,53)
+    assert.equal(last.handoff(1),false)
+    assert.equal(last.data.jobs,1)
+  }
+})
+test('session-only sale cannot leak through old city saves',()=>{
+  const options={denied:true},{city,db}=world(new Map(),options)
+  assert.ok(city.purchase('coffee'))
+  assert.equal(city.data.cash,42)
+  assert.equal(db.size,0)
+  assert.equal(world(db).city.data.cash,45)
+  options.denied=false
+  city.save()
+  assert.equal(world(db).city.data.cash,42)
+})
+test('restitution oldest first, no repeated membership, stale offer or rider charge',()=>{
+  const {city,db,s}=world()
+  city.incident('a',30,[5]);city.incident('b',20,[2])
+  city.repay()
+  assert.deepEqual(s.obligations('player').map(i=>i.remaining),[0,500])
+  const next=world(db).city
+  next.record('Repair',30)
+  next.repay()
+  assert.equal(next.data.owed,0)
+  assert.equal(next.data.reports,0)
+  assert.ok(next.access('cab',true,[]));assert.ok(next.access('cab',true,[]))
+  assert.equal(next.data.cash,13)
+  assert.ok(arrange(next,'basic',contact))
+  assert.equal(settle(next,'basic',1,1,'player'),false)
+  const t=start(),r=t.residents[1]
+  r.cents=1;fares.set(t,next.money.fare)
+  validate(t,r);validate(t,r)
+  assert.equal(r.cents,-299)
+  const reload=world(db)
+  next.save()
+  assert.equal(world(db).s.balance(account('GRT','till','fares')),300)
+  assert.equal(reload.city.data.cash,13)
+})
+test('bound roster lesson receipts persist and a stopped wallet fails closed',()=>{
+  const {city,db,stop}=world()
+  const c={people:JSON.parse(readFileSync('public/assets/population.json')).people,day:20804,minute:660,here:true,busy:false,customer:9000000018}
+  for(const label of ['Call shift lead','Available until 22:00','Send résumé','Ask the cook','Attend lesson','Attend lesson','Attend lesson']){
+    shiftPage(city,c).choices.get(label)()
+    c.minute=city.data.employment.minute
+    city.save()
+  }
+  assert.equal(world(db).city.data.cash,99)
+  stop()
+  assert.throws(()=>city.record('Pay',1),{name:'AbortError'})
+})
+test('rental credits available cents and keeps the shortfall separate from city restitution',()=>{
+  const {city,db}=world()
+  assert.ok(city.money.rental(4550))
+  city.save()
+  const {s,city:next}=world(db)
+  assert.equal(s.balance(account('rental','till','cycles')),4500)
+  assert.equal(next.data.owed,0)
+  assert.equal(next.data.cash,0)
+  assert.equal(s.obligations('player')[0].remaining,50)
+})
+test('a rival device buyer credits the seller once without using player funds',()=>{
+  const {city,db}=world()
+  arrange(city,'basic',contact)
+  assert.ok(settle(city,'basic',1,1,2))
+  const next=world(db)
+  assert.equal(settle(next.city,'basic',1,1,2),false)
+  assert.equal(next.s.balance(account('seller/1','clearing','external')),1800)
+  assert.equal(next.city.data.cash,45)
+})
+test('malformed and out-of-range city records never become spendable defaults',()=>{
+  for(const raw of ['{','null',...['45',1e11].map(cash=>JSON.stringify({cash,history:[],people:{},keys:[],taken:[]}))]){
+    const db=new Map([[key,raw]]),{city}=world(db)
+    assert.equal(city.purchase('coffee'),false)
+    assert.equal(city.save(),false)
+    assert.equal(db.get(key),raw)
+    assert.equal(db.has(money),false)
+  }
+})
