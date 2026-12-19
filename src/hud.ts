@@ -123,18 +123,39 @@ export class Hud {
   orientPin(){
     const pin=el('pin')
     if(pin.hidden)return
-    // Rotate around the landing point. Choose the first direction with
-    // enough room for the head, keeping numbered targets in place.
-    const buttons=Array.from(this.chart.querySelectorAll('button'))
-    for(const angle of [0,180,90,-90,45,-45,135,-135]){
-      const a=angle*Math.PI/180
-      const x=pin.offsetLeft+17*Math.sin(a),y=pin.offsetTop-17*Math.cos(a)
-      if(buttons.every(b=>Math.hypot(b.offsetLeft-x,b.offsetTop-y)>b.offsetWidth/2+14)){
-        pin.style.transform='translate(-50%,-50%) rotate('+angle+'deg) translateY(-17px) rotate(-45deg)'
-        return
-      }
+    // Keep the usual bearings when they fit. In a cluster the free gap
+    // can lie between them, or just beyond the normal tip-to-head reach.
+    const chart=this.chart.getBoundingClientRect()
+    const x=chart.left+chart.width*parseFloat(pin.style.left)/100
+    const y=chart.top+chart.height*parseFloat(pin.style.top)/100
+    const discs=Array.from(this.chart.querySelectorAll('button'),b=>{
+      const r=b.getBoundingClientRect()
+      return {x:r.left+r.width/2,y:r.top+r.height/2,r:r.width/2}
+    })
+    const radius=pin.offsetWidth/2
+    const reach=radius*Math.SQRT2,width=innerWidth,height=innerHeight
+    function clearance(angle:number,d:number){
+      const a=angle*Math.PI/180,u=x+d*Math.sin(a),v=y-d*Math.cos(a)
+      return Math.min(u,v,width-u,height-v,...discs.map(b=>Math.hypot(b.x-u,b.y-v)-b.r))-radius
     }
-    pin.style.transform=''
+    function place(angle:number,d:number){
+      pin.style.transform='translate(-50%,-50%) rotate('+angle+'deg) translateY(-'+d+'px) rotate(-45deg)'
+      if(d===reach)pin.style.removeProperty('--stem')
+      else pin.style.setProperty('--stem',d+'px')
+    }
+    for(const angle of [0,180,90,-90,45,-45,135,-135]){
+      if(clearance(angle,reach)>2)return place(angle,reach)
+    }
+    const maxExtension=64
+    for(let extra=0;extra<=maxExtension;extra+=2){
+      const d=reach+extra
+      let best=0,gap=-Infinity
+      for(let angle=0;angle<360;angle+=5){
+        const space=clearance(angle,d)
+        if(space>gap){best=angle;gap=space}
+      }
+      if(gap>=2||extra===maxExtension)return place(best,d)
+    }
   }
   pins(size:number){
     const buttons=Array.from(this.chart.querySelectorAll('button'))

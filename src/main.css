@@ -166,6 +166,7 @@ nav button{display:flex;align-items:center;height:min(5.6vh,48px);font:600 clamp
 #full{cursor:crosshair}
 #travel h2 small{color:#bfcdc8;font-weight:600;letter-spacing:.02em;text-transform:none;margin-left:5px;font-size:13px}
 #pin{position:absolute;width:24px;height:24px;border-radius:50% 50% 50% 0;background:var(--gold);border:2px solid #192123;transform:translate(-50%,-120%) rotate(-45deg);pointer-events:none;z-index:1;box-shadow:0 2px 5px #0004}
+#pin:before{content:"";position:absolute;top:50%;left:50%;width:10px;height:var(--stem,0);transform-origin:50% 0;transform:translateX(-50%) rotate(45deg);background:var(--gold);clip-path:polygon(0 0,100% 0,50% 100%)}
 #pin:after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--ink)}
 #pinTravel{display:flex;align-items:center;gap:6px;background:#2d3c39;border-radius:12px;margin-top:clamp(8px,2vh,22px);padding:9px 4px 9px 12px}
 #pinTravel span{flex:1;min-width:0}
