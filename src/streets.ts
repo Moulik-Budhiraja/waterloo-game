@@ -7,12 +7,13 @@ import {albertSeparator,separatorPaint} from './albert-separator.ts'
 import {connectorBend} from './west-connector.ts'
 import {dietzCurb,dietzStop,dropped,westDrop} from './dietz-corner.ts'
 import {cornerBars,cornerDrop,lakeCurb,southeastCurb} from './columbia-corner.ts'
-import {Matrix4} from 'three'
+import {hagey,installStandard,shoeHeight} from './things/street-lights/standard.ts'
+import {Matrix4,type Group} from 'three'
 import {busway,entryGrade,crossingGrade,southStart,southEdge,southBack,southRise,returnStart} from './rail-line.ts'
 import {stopLineEnd} from './terminal.ts'
 import {conductors,distribution,type Pole,type Span} from './streets-power.ts'
 import {local,lerp,clamp,segments,type Pt,type Ring} from './geo.ts'
-import {STEEL,STONE,type Batch,type V} from './mesh.ts'
+import {STEEL,STONE,Batch,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
 import type {Ground} from './height.ts'
 import {shelterSize,type Paint,type Signal} from './streets-data.ts'
@@ -229,6 +230,9 @@ function lightArm(m:Batch,side:number,height:number){
   m.tube(p,q,.049,.038,metal,6,STEEL)
   m.tube(q,r,.038,.029,metal,6,STEEL)
   m.tube([.019,height+.467,0],q,.023,.016,metal,5)
+  lightHead(m,side,height)
+}
+function lightHead(m:Batch,side:number,height:number){
   m.box(side*(reach+.136),height+1.041,0,.693,.105,.296,metal,STEEL)
   m.box(side*(reach+.157),height+.973,0,.517,.039,.226,0xe4e5de,145)
 }
@@ -408,7 +412,7 @@ export function southWalk(m:Batch,g:Ground){
   }
 }
 
-export function furnish(site:CampusProps,glass:Batch){
+export function furnish(site:CampusProps,glass:Batch,standard?:Group){
   const plan=site.plan.data.streetPlan
   if(!plan)return
   const ground=site.plan.terrain,physics=site.physics
@@ -504,6 +508,12 @@ export function furnish(site:CampusProps,glass:Batch){
     if(lotFixture(site,post,y))continue
     if(kind==='shelter'){
       shelter(site,glass,x,y,z,a,label);continue
+    }
+    if(standard&&kind==='single'&&x===hagey.x&&z===hagey.z){
+      const head=new Batch()
+      lightHead(head,-1,shoeHeight)
+      installStandard(site,standard,y,a-pi/2,head,reach+.157)
+      continue
     }
     const tall=['power','utility','single','double'].includes(kind)
     const fire=kind==='hydrant'

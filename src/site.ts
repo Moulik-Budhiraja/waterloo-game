@@ -166,7 +166,7 @@ export class CampusProps extends Activity {
   physics:Physics
   plan:Plan
   gfx:Graphics
-  constructor(phy:Physics,gfx:Graphics,sign:T.Group){
+  constructor(phy:Physics,gfx:Graphics,sign:T.Group,standard?:T.Group){
     super()
     this.gfx=gfx
     this.physics=phy;this.plan=phy.plan
@@ -249,7 +249,7 @@ export class CampusProps extends Activity {
       skyway(phy,path,structure,glass)
       this.group.add(structure.mesh(gfx.walls))
     }
-    furnish(this,glass)
+    furnish(this,glass,standard)
     this.group.add(glass.mesh(new T.MeshPhongMaterial({color:0xa0bdc0,transparent:true,opacity:.399,specular:0xf4efe5,shininess:100,side:T.DoubleSide,depthWrite:false}),false))
     westApproach(phy)
     this.add(141,-293,m=>westApproach(phy,m,(m,seed)=>this.parking.generic(m,seed,true)))

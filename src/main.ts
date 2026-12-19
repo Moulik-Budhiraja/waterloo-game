@@ -53,6 +53,7 @@ import {responseView} from './response-view.ts'
 import {Crowd} from './crowd.ts'
 import {Motors,motorModels} from './motors.ts'
 import {addPorcellino} from './porcellino.ts'
+import {loadStandard} from './things/street-lights/standard.ts'
 import {CampusProps} from './site.ts'
 import {getModels,Person} from './people.ts'
 import {Terrain} from './terrain.ts'
@@ -98,10 +99,10 @@ async function start(){
   const dome=new T.HemisphereLight(0xbedaff,0xf1d9cf,1.52)
   scene.add(dome,sun,sun.target)
   const gfx=new Graphics()
-  const [data,terrainData,cover,models,vehicles,assembly]=await Promise.all([
+  const [data,terrainData,cover,models,vehicles,assembly,standard]=await Promise.all([
     asset('campus.json').then(r=>r.json() as Promise<Campus>),asset('ground.bin').then(r=>r.arrayBuffer()),
     asset('cover.bin').then(r=>r.arrayBuffer()),
-    getModels(),motorModels(),asset('assembly.json').then(r=>r.json() as Promise<Campus['assembly']>),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),asset('assembly.json').then(r=>r.json() as Promise<Campus['assembly']>),loadStandard(URL_BASE),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
   status.textContent='Planting trees'
   data.assembly=assembly
@@ -124,7 +125,7 @@ async function start(){
   if(atrium)scene.add(atrium)
   practicePartner(models.street[3])
   lawnPartner(models.street[4])
-  const site=new CampusProps(phys,gfx,models.sign)
+  const site=new CampusProps(phys,gfx,models.sign,standard)
   const motors=new Motors(site.cars,vehicles,mobile,ground)
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver)scene.add(silver)
