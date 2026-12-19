@@ -71,10 +71,18 @@ export const pathEdges=[
   // A dark scratch in the land map beside the west walk
   ['paved',band(125.6,128,2.4,3.5)],
   // South walk to the garden loop, one width and one material, and the bed beside it
+  // Clear the mapped paver stroke under the bed and along the lawn.
+  ['grass',[[117,146],[119.5,146],[119.5,150.5],[116.75,150.5]]],
   ['garden',[[119.6,139],[123.4,139.3],[119.6,146.6],[117,146.1]]],
   ['grass',[[116.9,137.2],[114.9,143.4],[111.5,145.1],[111.2,144.3],[114.3,140.6]]],
+  // Carry the concrete fork around the rounded planting tip to westLoop.
+  // The aerial trace is fitted to the existing loop ends at z=150.5.
+  ['concrete',[[109,149.75],[114,147],[116.5,147],[116.5,150.5],[110,150.5]]],
+  ['garden',[[109.25,150.57],[113.63,148.45],[114,148.38],[114.35,148.46],
+    [114.62,148.68],[114.77,149.02],[114.76,149.38],[114.45,150.5],[113.94,152],[113.28,154],[110,154]]],
+  ['concrete',[[116.5,145.85],[117.1,145.85],[117.32,146.5],[117.42,147.3],[117.1,150.5],[116.5,150.5]]],
   // Clear the diagonal map remnant inside the concrete fork, below
-  // the sloping paver joint and clear of the east branch.
+  // the sloping paver joint and clear of the lawn.
   ['concrete',[[114.5,145.8],[115.7,145.8],[115.7,146.5],[109.6,150.2],[107.6,150.2],[111,147.8]]],
   ['paved',[[116.9,137.2],[119.9,138.2],[117.1,145.9],[114.2,145]]],
   ['concrete',[[143.5,134.2],[147.3,134.7],[145.4,137.2],[143.6,139.6],[140.7,139.6],[141.9,137.9]]],

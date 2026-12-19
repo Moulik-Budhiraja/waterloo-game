@@ -123,6 +123,12 @@ vec2 rowX=dFdx(p),rowY=dFdy(p);
 if(g>.02&&b>.02&&g+b<1.3&&p.x>96.&&p.x<160.&&p.y>96.&&p.y<148.){
   if(g>=.5){r=0.;g=1.;b=0.;}else{r=step(.25,r/(1.-g));g=0.;b=1.;}
 }
+// Tighten the filtered concrete, mulch and lawn edges at the garden fork
+// to meet the surveyed edges on either side without a grey fringe.
+if(p.x>111.&&p.x<120.&&p.y>146.&&p.y<151.25&&g<.01){
+  r=smoothstep(.39,.61,r);
+  b=smoothstep(.39,.61,b);
+}
 if(p.x>13.&&p.x<151.&&p.y>4.&&p.y<141.){
   bool rowLeft=true;float rowT=99.;vec2 rowAlong=vec2(0.),rowPast=vec2(0.),rowSide=vec2(1.,0.);
   ${parts}
