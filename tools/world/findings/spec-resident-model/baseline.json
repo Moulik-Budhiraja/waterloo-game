@@ -1,0 +1,176 @@
+{
+  "measured": "2026-12-19",
+  "setup": "See design/specs/resident-model.md, common starting pose L. Current game before resident-model.",
+  "source": "public/assets/population.json",
+  "counts": {
+    "people": 2493,
+    "names": 56,
+    "duties": {
+      "remote support": 149,
+      "library assistant": 1,
+      "student": 168,
+      "retail clerk": 1,
+      "office": 338,
+      "driver": 174,
+      "shop": 236,
+      "school": 465,
+      "retired": 200,
+      "preschool": 69,
+      "care": 230,
+      "between jobs": 161,
+      "kitchen": 301
+    },
+    "shifts": {
+      "[540, 1020]": 328,
+      "[720, 1200]": 1,
+      "None": 1293,
+      "[840, 1260]": 1,
+      "[420, 900]": 287,
+      "[840, 1320]": 276,
+      "[1320, 1800]": 307
+    },
+    "households": 1000,
+    "sizes": {
+      "2": 334,
+      "5": 68,
+      "6": 17,
+      "4": 160,
+      "3": 161,
+      "1": 260
+    },
+    "mapped": 2,
+    "fleet": 1595,
+    "edges": {
+      "partners": 552,
+      "housemates": 172,
+      "parentOf": 1305,
+      "lodgesWith": 26,
+      "friend": 2
+    },
+    "pairs": 2057
+  },
+  "views": [
+    {
+      "name": "follow",
+      "eye": [
+        461.0211842009852,
+        13.265542342480886,
+        -685.9450493236837
+      ],
+      "fov": 59.55205302186122,
+      "elapsed": 0,
+      "nora": [
+        462.8,
+        11.44325,
+        -689.15
+      ],
+      "offer": [
+        "hello",
+        "Say hello to Nora"
+      ],
+      "phase": "offered",
+      "routes": 1609,
+      "riders": 16,
+      "selected": [
+        1116,
+        499,
+        498,
+        1119,
+        503,
+        1457,
+        1118
+      ],
+      "x": 461.62,
+      "y": 11.428749999999996,
+      "z": -688.55,
+      "yaw": -0.32,
+      "pitch": 0.17,
+      "blocked": false,
+      "wet": false,
+      "calls": 237,
+      "triangles": 784522,
+      "textures": 75,
+      "year": 2026,
+      "month": 9,
+      "day": 17,
+      "minute": 1023,
+      "sky": "Clear"
+    },
+    {
+      "name": "wide",
+      "eye": [
+        459,
+        15.228749999999994,
+        -685
+      ],
+      "fov": 72,
+      "elapsed": 0,
+      "nora": [
+        462.8,
+        11.44325,
+        -689.15
+      ],
+      "offer": [
+        "hello",
+        "Say hello to Nora"
+      ],
+      "phase": "offered",
+      "routes": 1609,
+      "riders": 16,
+      "selected": [
+        1116,
+        499,
+        498,
+        1119,
+        503,
+        1457,
+        1118
+      ],
+      "x": 461.62,
+      "y": 11.428749999999996,
+      "z": -688.55,
+      "yaw": -0.32,
+      "pitch": 0.17,
+      "blocked": false,
+      "wet": false,
+      "calls": 255,
+      "triangles": 787930,
+      "textures": 75,
+      "year": 2026,
+      "month": 9,
+      "day": 17,
+      "minute": 1023,
+      "sky": "Clear"
+    }
+  ],
+  "uniqueSeatIds": 96,
+  "distinctOutdoorRoleIds": 1721,
+  "wideIndexLookupMs": {
+    "repetitions": 100000,
+    "warmup": 1,
+    "batches": [
+      1,
+      1,
+      1,
+      0,
+      1
+    ]
+  },
+  "householdAfterKeys": [
+    "E offered 1",
+    "1 offered 1",
+    "1 agreed 2",
+    "E agreed 2",
+    "1 agreed 2"
+  ],
+  "bookHolder": "p0003",
+  "incident": {
+    "victim": 1116,
+    "victimTrust": -2,
+    "hits": 1,
+    "witness": 499,
+    "witnessTrust": -1,
+    "reports": 1,
+    "owed": 25
+  }
+}
