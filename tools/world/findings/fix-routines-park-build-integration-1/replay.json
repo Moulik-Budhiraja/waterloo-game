@@ -1,0 +1,14 @@
+{
+  "location": "Waterloo Park, Laurel Trail",
+  "reference": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Current/MapServer/export?bbox=537761,4812765,537911,4812915&bboxSR=26917&imageSR=26917&size=1500,1500&layers=show:9&format=jpg&f=image",
+  "date": "Spring 2026, City of Waterloo layer 9, 10 cm",
+  "comparison": "The divided diagonal trail and links at both ends match. The game has extra trees, sharper corners and gaps in the painted line. The aerial cannot confirm the sign lettering, rail section, bicycle styling or passing schedule.",
+  "fixture": "Free roam, clear dry daylight, mobile rendering, 30 updates per second. Start at (797,277) with the pedestrian clock at 71 s. Advance the local clock across a scheduled pair and hold the sky fixed. Use yaw atan2(0.7699,-0.6382).",
+  "actions": [
+    "After 280 updates press W for 56 updates, then release for 110. At (794.27,279.27) both bikes remain visible and stationary.",
+    "Face the yellow rider and walk forward for 82 updates. The player stops 1.07 m from the bike centre. Back up for 39 updates, release for eight, then face the original direction and back up for 61.",
+    "Both resume, merge and leave. After 655 more updates, walk forward again for 56 updates. A new pair cannot start with the player in the lane."
+  ],
+  "regression": "node --test tests/trail.test.mjs tests/dog-walk.test.mjs",
+  "measurements": "Desktop Chrome mobile mode. Two riders added 28 draws and 46640 triangles including shadows. Nearest track centre 12.0 m from trail centre. Web Audio spectrum peaked at 1758 Hz. Physical phone timing and speaker playback unverified."
+}

@@ -1,3 +1,4 @@
+import {TrailHost} from './trail-host.ts'
 import {picnicView} from './picnic-view.ts'
 import {onDuty} from './terminal-plan.ts'
 import {Learning} from './learning.ts'
@@ -145,6 +146,7 @@ async function start(){
   let paused=false,travelling=false,freeze=false,dirty=true,lastDraw=0,steps=0
   let nextWorld=0,lastYaw=Infinity,lastLook=0
   const sound=new Sound(el<HTMLButtonElement>('audio'),data)
+  const trail=new TrailHost(scene,crowd,phys,sound)
   const hud=new Hud(data,travel,toggle)
   const closeWeather=conditionsPanel(waterloo,()=>hud.map(p))
   const lift=new LiftPanel((level,otherSide)=>{
@@ -448,7 +450,9 @@ async function start(){
     learning.tick()
     picnic.update()
     city.before(snap?0:dt)
+    trail.protect(snap?0:dt,p.elapsed)
     crowd.tick(p,rooms,camera,snap,local.minute/60)
+    trail.tick(dt,snap,p,local,camera,!rooms.active&&!gfx.air.snowpack.value&&!gfx.air.wetness.value)
     cabins.update(traffic,p,city,avatar,mobile)
     city.tick(snap?0:dt,avatar)
     recovery.restore(rooms.active?.activity)
@@ -596,7 +600,7 @@ async function start(){
   else await travel(0)
   let last=performance.now(),avg=16.7
   const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
-  if(qa)Object.assign(window,{walk:{run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
+  if(qa)Object.assign(window,{walk:{trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},
     info:()=>({x:p.x,y:p.y,z:p.z,arm:chase.arm,yaw:chase.yaw,pitch:chase.pitch,inside:phys.current?.b.name,blocked:phys.blocked(p.x,p.y+.2,p.z),wet:phys.wet(p.x,p.z),ms:Math.round(avg),...renderer.info.render,...renderer.info.memory})
