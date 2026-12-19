@@ -6,7 +6,7 @@ import {once} from 'node:events'
 import {chromium} from 'playwright-core'
 
 const sizes=[[550,500],[551,500],[549,500],[528,480],[570,519],[572,520],[573,521],
-  [500,500],[320,480],[480,320],[660,600],[880,800]]
+  [500,500],[495,450],[440,400],[320,480],[480,320],[660,600],[880,800]]
 
 async function check(page,pinned){
   const errors=await page.evaluate(pinned=>{
@@ -25,13 +25,22 @@ async function check(page,pinned){
         !el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))
         problems.push(el.id||el.textContent)
     }
+    if(pinned){
+      // The transformed box includes the tip. Measure the circular head instead.
+      const pin=document.querySelector('#pin'),head=pin.getBoundingClientRect()
+      for(const button of document.querySelectorAll('#chart button')){
+        const r=button.getBoundingClientRect()
+        if(!head.width||Math.hypot(head.x+head.width/2-r.x-r.width/2,head.y+head.height/2-r.y-r.height/2)
+          <(pin.offsetWidth+r.width)/2)problems.push('pin behind '+button.textContent)
+      }
+    }
     return problems
   },pinned)
   assert.deepEqual(errors,[],JSON.stringify(page.viewportSize())+' '+errors.join(', '))
 }
 
 test('short map keeps destinations, weather and safe landing controls reachable',async t=>{
-  const server=spawn(process.execPath,['tools/server.mjs'],{
+  const server=spawn(process.execPath,['tools/server.mjs','--view-root',process.env.VIEW_ROOT||'dist'],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']
   })
   t.after(()=>server.kill())
@@ -47,6 +56,13 @@ test('short map keeps destinations, weather and safe landing controls reachable'
       await page.waitForFunction(()=>getComputedStyle(document.querySelector('#loading')).opacity==='0')
       await page.tap('#map')
       await check(page,false)
+      await page.tap('#conditions')
+      assert.ok(await page.locator('#source').evaluate(link=>{
+        const r=link.getBoundingClientRect()
+        return r.height>0&&r.bottom<=innerHeight&&r.top>=0&&r.left>=0&&r.right<=innerWidth&&
+          link.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+      }),'weather credit outside viewport or covered')
+      await page.tap('#returnMap')
       // Aim into Silver Lake relative to the chart, which moves at 11:10.
       const r=await page.locator('#full').boundingBox()
       await page.touchscreen.tap(Math.round(r.x+r.width*.81),Math.round(r.y+r.height*.644))

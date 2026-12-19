@@ -67,7 +67,19 @@
   #skies button{height:40px}
   #forecast{margin-top:9px}
   #wallTime output{font-size:34px}
-  #weather{top:87px}
+  #weather{top:clamp(44px,calc(100vh - 450px),87px)}
+}
+@media(max-aspect-ratio:11/10) and (max-height:493px){
+  #weather #returnMap{margin-bottom:0}
+  #forecast{margin-top:3px}
+  #skies{gap:5px;margin:4px 0 6px}
+  #skies button{height:36px}
+}
+@media(max-aspect-ratio:11/10) and (max-height:449px){
+  #weather #returnMap,.follow,.solarEvents button{min-height:28px}
+  #wallTime,#daylight,#forecast{margin-top:0}
+  #wallTime output{font-size:28px}
+  #skies button{height:32px}
 }
 @media(max-width:380px){
   .conditionsMeta{display:grid;gap:2px}
