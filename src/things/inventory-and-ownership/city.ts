@@ -1,0 +1,178 @@
+import {trafficKey,type CityState,type Item} from '../../city-state.ts'
+import {models,type Model} from '../../device-market.ts'
+import {itemId,profiles,key,type Inventory,type Change,type Request,type Definition,type Place} from './index.ts'
+
+export type Book={receipts:Request[],food?:string,projectile?:string,phone?:string,units:Record<string,string>}
+export type Binding=ReturnType<typeof bindCity>
+const source='city-property',player='player',shop='food-counter',pack=itemId(source,'pack'),original=itemId(source,'original')
+const packed={parent:pack,slot:'main'},pocket={actor:player,slot:'pocket2'}
+const off=(anchor:string)=>({anchor,offsite:true} as const)
+function product(item:Item):Definition{
+  const drink=['coffee','tea','drink'].includes(item.type),small=['snack','pizza','cone'].includes(item.type)
+  return {kind:item.type,mass:drink?350:small?150:650,size:drink?[90,90,140]:small?[160,100,50]:[210,150,80],
+    portions:item.left,refill:!!item.refill,use:'life'}
+}
+function deviceDef(model:string):Definition{
+  return {...(model==='fold'?{kind:'laptop',mass:1000,size:[320,220,24] as [number,number,number]}:profiles.phone),
+    condition:model,credentials:[{lock:'account',version:1,uses:['login']}]}
+}
+const unconfirmed=new WeakMap<Book,number>()
+export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n:number)=>string){
+  const d=city.data,existing=d.property
+  if(existing&&(!Array.isArray(existing.receipts)||!existing.units||typeof existing.units!=='object'))throw Error('Invalid city property book')
+  const book:Book=d.property??={receipts:[],units:{}}
+  if(!s.get(pack))s.register(source,1,{units:[
+    {key:'pack',def:profiles.pack,owner:player,place:{actor:player,slot:'back'}},
+    {key:'original',def:deviceDef('original'),owner:player,place:pocket}
+  ]})
+  const cutoff=unconfirmed.get(book)??book.receipts.length
+  const conflicts=s.reconcile(source,book.receipts.slice(0,cutoff))
+  for(const terms of book.receipts.slice(cutoff))s.settleSale(terms,{source,confirm:()=>'pending'})
+  if(conflicts.length)console.warn("Disputed city property",conflicts)
+  let writing=false,durable=false,retry=unconfirmed.has(book)
+  const next=(k:string)=>itemId(source,key(k,s.serial(source)),1)
+  // The cash owner stores exact accepted terms alongside its balance, even for
+  // changes between sales. This makes later receipt revisions replayable.
+  function transact(changes:Change[],apply:()=>boolean,actor=player,sale?:Request['sale']){
+    const q:Request={producer:source,actor,serial:s.serial(source),minute:minute(),expected:{},changes,...(sale?{sale}:{})}
+    const plan=s.preview(q)
+    if(plan.status!=='valid')return false
+    q.expected=plan.expected
+    const result=s.settleSale(q,{source,confirm(terms){
+      writing=true;durable=false
+      book.receipts.push(terms)
+      try{
+        if(!apply()){book.receipts.pop();return 'refused'}
+        if(!durable&&!retry){
+          unconfirmed.set(book,book.receipts.length-1)
+          retry=true
+        }
+        return durable?'durable':'pending'
+      }finally{writing=false}
+    }})
+    if(retry&&durable){retry=false;unconfirmed.delete(book);s.reconcile(source,book.receipts)}
+    return result.status==='committed'
+  }
+  const store=()=>{city.save();return true}
+  function order(item:Item,price:number,apply:()=>boolean,legacy=false){
+    if(book.food)return false
+    const id=next('order'),paid=!legacy&&!item.stolen&&!item.refill
+    const changes:Change[]=[{kind:'issue',id,def:product(item),owner:paid||item.stolen?shop:player,place:paid||item.stolen?off(shop):packed}]
+    if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place:packed})
+    if(paid)changes.push({kind:'sell',id,place:packed})
+    return transact(changes,()=>{
+      book.food=id
+      if(apply())return true
+      delete book.food;return false
+    },paid?shop:player,paid?{seller:shop,buyer:player,currency:'CAD',cents:price*100}:undefined)
+  }
+  function equip(held:boolean){
+    const id=book.food
+    if(!id||d.custody||s.get(id)?.holder!==player)return false
+    return transact([held?{kind:'hold',id}:{kind:'stow',id,place:packed}],store)
+  }
+  function give(n:number,apply:()=>boolean){
+    const id=book.food,recipient=resolve(n)
+    if(!id||s.get(id)?.holder!==player)return false
+    return transact([{kind:'give',id,recipient,place:{actor:recipient,slot:'right'}}],()=>{
+      delete book.food
+      if(apply())return true
+      book.food=id;return false
+    })
+  }
+  function device(model:Model,version:number,n:number,buyer:number|'player',price:number,apply:()=>boolean,legacy=false){
+    const seller=resolve(n),who=buyer===player?player:resolve(buyer),id=itemId(source,key(model,n,version),1)
+    const place=who===player?(model==='fold'?packed:pocket):off(who)
+    const changes:Change[]=[{kind:'issue',id,def:deviceDef(model),owner:legacy?who:seller,place:legacy?place:off(seller)}]
+    if(!legacy)changes.push({kind:'sell',id,place})
+    const active=who===player&&model!=='fold'&&(!legacy||d.devices?.phone===model)
+    const prior=book.phone??original
+    if(active)changes.push({kind:'stow',id:prior,place:packed})
+    return transact(changes,()=>{
+      if(active)book.phone=id
+      book.units[model]=id
+      if(apply())return true
+      if(active)book.phone=prior
+      delete book.units[model];return false
+    },seller,legacy?undefined:{seller,buyer:who,currency:'CAD',cents:price*100})
+  }
+  function drive(lock:string,buy:boolean,apply:()=>boolean,legacy=false){
+    if(trafficKey(lock))return apply()
+    const id=next(lock),seller='car-share'
+    const def:Definition={...profiles.card,credentials:[{lock,version:1,uses:['drive']}]}
+    const changes:Change[]=[{kind:'issue',id,def,owner:legacy&&buy?player:seller,place:legacy&&buy?packed:off(lock)}]
+    if(!buy)changes.push({kind:'take',id,location:lock,case:id,place:packed})
+    else if(!legacy)changes.push({kind:'sell',id,place:packed})
+    return transact(changes,()=>{
+      book.units[key(lock)]=id
+      if(apply())return true
+      delete book.units[key(lock)];return false
+    },buy?seller:player,buy&&!legacy?{seller,buyer:player,currency:'CAD',cents:1200}:undefined)
+  }
+  function sync(){
+    const changes:Change[]=[],food=book.food,a=d.devices,phone=book.phone??original
+    for(const id of [phone,food]){
+      if(!id)continue
+      const unit=s.get(id)
+      if(!unit)continue
+      if(id===food){
+        if(!d.item){changes.push({kind:'retire',id,cause:'consumed'});continue}
+        if(unit.def.portions!==d.item.left)changes.push({kind:'update',id,def:product(d.item)})
+      }
+      const place:Place=id===food?packed:a?.left?{anchor:'Porter',room:'LIB',city:'Waterloo',level:2,
+        xyz:[a.left.x,a.left.y,a.left.z],q:[0,0,0,1]}:pocket
+      if(d.custody&&!unit.sealedBy&&unit.holder===player)changes.push({kind:'seize',id,case:'review',place:off('review')})
+      if(!d.custody&&unit.sealedBy==='review')changes.push({kind:'release',id,case:'review',disposition:'review',place})
+      if(id===phone&&a&&!d.custody){
+        if((!!a.left&&unit.holder===player)||(!a.left&&'anchor' in unit.place&&unit.place.anchor==='Porter'))
+          changes.push({kind:'move',id,place})
+        if(!!unit.def.credentials?.[0].revoked!==a.revoked||unit.def.authorization!==a.authorization){
+          const def=deviceDef(a.phone)
+          def.credentials![0].revoked=a.revoked
+          if(a.authorization)def.authorization=a.authorization
+          changes.push({kind:'update',id,def})
+        }
+      }
+    }
+    if(!changes.length)return
+    return transact(changes,()=>{if(!d.item)delete book.food;return store()})
+  }
+  function impact(){
+    const id=book.projectile
+    if(id)transact([{kind:'retire',id,cause:'spent'}],()=>{delete book.projectile;return store()})
+  }
+  const binding={
+    order,equip,give,device,drive,impact,
+    online(kind:'phone'|'fold'){
+      const id=kind==='fold'?book.units.fold:book.phone??original
+      const access=s.access(player,id,'account','login',{minute:minute()})
+      return !d.custody&&access.physical&&access.permission
+    },
+    canDrive(lock:string){return !d.custody&&(trafficKey(lock)||s.access(player,book.units[key(lock)],lock,'drive',{minute:minute()}).physical)},
+    launch(){
+      const id=book.food
+      if(!id||!s.get(id)?.grip)return false
+      impact()
+      return transact([{kind:'throw',id,place:off('food-projectile')}],()=>{
+        book.projectile=id;delete book.food;delete d.item;return store()
+      })
+    },
+    save(write:()=>boolean):boolean{
+      if(writing)return durable=write()
+      const changed=sync()
+      if(changed!==undefined)return changed&&durable
+      const ok=write()
+      if(ok&&retry){retry=false;unconfirmed.delete(book);s.reconcile(source,book.receipts)}
+      return ok
+    }
+  }
+  city.property=binding
+  if(!existing&&d.item&&!book.food)order(d.item,0,store,true)
+  if(!existing)for(const model of models){
+    const offer=d.devices?.offers[model]
+    if(offer&&offer.buyer!==undefined&&!book.units[model])device(model,offer.version,offer.seller.id,offer.buyer,offer.amount,store,true)
+  }
+  if(!existing)for(const lock of [...d.keys,...d.taken])if(!book.units[key(lock)]&&!trafficKey(lock))drive(lock,d.keys.includes(lock),store,true)
+  impact();sync()
+  return binding
+}

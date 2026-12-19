@@ -37,21 +37,25 @@ export function settle(city:CityState,key:Model,version:number,id:number,buyer:n
   const a=account(city),sale=a.offers[key],item=equipment[key]
   if(city.data.custody||!sale||sale.buyer!==undefined||sale.version!==version||
      sale.seller.id!==id||buyer===id||city.remember(id).trust<0)return false
-  if(buyer!=='player'){
+  const apply=()=>{
+    if(buyer!=='player'){
+      sale.buyer=buyer
+      message(a,item.name+' sold to another buyer.')
+      city.save()
+      return true
+    }
+    if(city.data.cash<sale.amount||a.left||a.revoked)return false
     sale.buyer=buyer
-    message(a,item.name+' sold to another buyer.')
-    city.save()
+    if(key!=='fold')a.phone=key
+    city.remember(id).trust++
+    const receipt=item.name+' · $'+sale.amount+' paid at '+sale.seller.place
+    message(a,receipt)
+    city.record('Bought '+item.name,-sale.amount)
     return true
   }
-  if(city.data.cash<sale.amount||a.left||a.revoked)return false
-  sale.buyer=buyer
-  if(key!=='fold')a.phone=key
-  city.remember(id).trust++
-  const receipt=item.name+' · $'+sale.amount+' paid at '+sale.seller.place
-  message(a,receipt)
-  city.record('Bought '+item.name,-sale.amount)
-  if(key!=='fold')purchases.get(city)?.()
-  return true
+  const accepted=city.property?city.property.device(key,version,id,buyer,sale.amount,apply):apply()
+  if(accepted&&buyer==='player'&&key!=='fold')purchases.get(city)?.()
+  return accepted
 }
 export function openDesk(day:number,minute:number){
   return minute>=(day===0||day===6?750:540)&&minute<1230

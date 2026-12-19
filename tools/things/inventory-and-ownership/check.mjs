@@ -1,3 +1,4 @@
+import {second,projectile} from './property.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 import assert from 'node:assert/strict'
 import {resolve,join,sep} from 'node:path'
@@ -8,7 +9,7 @@ import {catalogPlugin} from '../feature-modules/catalog.mjs'
 import {draw} from '../../../src/things/capture-harness/browser.mjs'
 import {capacity} from './cases.mjs'
 
-assert.equal(process.argv[2],'1')
+assert(['1','2','throw'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -177,4 +178,4 @@ async function checks(){
     }),['busy',3])
   })
 }
-try{await checks()}finally{await browser.close()}
+try{if(process.argv[2]==='throw')await projectile(visit);else if(process.argv[2]==='2')await second(visit,assert);else await checks()}finally{await browser.close()}

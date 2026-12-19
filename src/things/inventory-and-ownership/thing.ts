@@ -1,3 +1,5 @@
+import {arrange,settle} from "../../device-market.ts"
+import {bindCity} from "./city.ts"
 import type {Thing,Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {SaveState,Snapshot} from '../save-state/service.ts'
@@ -77,7 +79,7 @@ function probe(ctx:Context,service:Inventory,r:Residents,store:SaveState){
     }
     return active.commit(request)
   }
-  return {get service(){return active},command,profiles,seed:(...args:Parameters<Inventory["register"]>)=>active.register(...args),
+  return {arrange,settle,get service(){return active},command,profiles,seed:(...args:Parameters<Inventory["register"]>)=>active.register(...args),
     reset(isolated=true){
       off();events.length=writes.length=0
       active=isolated?createInventory(undefined,()=>{},ctx.signal):service
@@ -126,6 +128,9 @@ export default {
     const inv=createInventory(ctx.saved as Data,ctx.checkpoint,ctx.signal)
     if(['empty','durable','pending','unavailable','conflict'].includes(store.snapshot(id).status)){
       bind(ctx,inv,r,store)
+      const state=ctx.city.state
+      ctx.onCleanup(()=>{delete state.property})
+      bindCity(state,inv,r.minute,n=>r.resolve("city",n)??key("city",n))
       services.set(ctx.city,inv)
       ctx.onCleanup(()=>services.delete(ctx.city))
     }else inv.pause(true)

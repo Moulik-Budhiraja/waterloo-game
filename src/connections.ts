@@ -150,6 +150,7 @@ export class Connections {
     this.advice=this.reviewing=false
     this.calling=0
     if(this.exchange?.kind==='gift'&&this.exchange.unpack&&this.exchange.item===this.state.data.item){
+      this.state.property?.equip(false)
       this.life.product=undefined
       this.life.portions=this.life.hotLines=0
     }
@@ -225,6 +226,7 @@ export class Connections {
     if(this.state.data.custody||!this.allows('pickup','life',1))return
     const item=this.state.data.item
     if(!item||this.life.product||this.life.reading||this.life.motion||this.drive.car)return
+    if(this.state.property&&!this.state.property.equip(true))return
     this.life.product=item.type;this.life.portions=item.left;this.life.hotLines=0
     this.activity?.sync('life',{hands:{kind:'food',id:item.type,owner:'life',hands:1}})
   }
@@ -756,6 +758,7 @@ export class Connections {
       if(!this.drive.enter(c,this.p,this.cam))return
       if(theft)this.state.access(id,false,evidence?.()??this.witnesses())
       this.activity?.sync('transport',{support:{role:'driver',id}})
+      this.state.property?.equip(false)
       this.life.product=undefined
       this.motors.update(c.x,c.z)
       this.notify(!pay?d.history[0]:'Steer with WASD or the stick · Jump to brake')
@@ -777,6 +780,7 @@ export class Connections {
     const mesh=obj.clone()
     obj.updateWorldMatrix(true,false)
     obj.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale)
+    if(this.state.property&&!this.state.property.launch())return
     this.projectile?.mesh.removeFromParent()
     this.scene.add(mesh)
     const speed=['coffee','tea','drink','snack','cone'].includes(life.product)?9:5
@@ -869,7 +873,7 @@ export class Connections {
         const r=crowd.selected.find(r=>!r.seat&&range(r,pos)<.37&&pos.y>r.y&&pos.y<r.y+1.8)
         if(r||p.elapsed>end||pos.y<phys.height(pos.x,pos.z)+.08||phys.blocked(pos.x,pos.y,pos.z,.09,.1)){
           if(r)this.hit(r,pos)
-          mesh.removeFromParent();this.projectile=undefined;break
+          mesh.removeFromParent();this.projectile=undefined;state.property?.impact();break
         }
       }
     }

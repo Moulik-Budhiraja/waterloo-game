@@ -1,9 +1,10 @@
+import {validateRights,type Rights,type Credential} from './rights.ts'
 export type Box=[number,number,number]
 export type Bin={inside:Box,opening:Box,grams:number,volume:number,count:number,rotations?:number[],separate?:boolean}
-export type Definition={kind:string,mass:number,size:Box,hands?:1|2,socket?:string,bins?:Record<string,Bin>,fixed?:boolean,use?:string,condition?:string,locks?:string[]}
+export type Definition={kind:string,mass:number,size:Box,hands?:1|2,socket?:string,bins?:Record<string,Bin>,fixed?:boolean,use?:string,condition?:string,locks?:string[],credentials?:Credential[],closure?:"sealed"|"locked"|"openable",portions?:number,refill?:boolean,authorization?:string}
 export type Place={parent:string,slot:string,position?:string}|{actor:string,slot:string}|{anchor:string,offsite:true}|{
   anchor:string,city:string,room:string,level:number,xyz:Box,q:number[],support?:string}
-export type Unit={id:string,owner:string,def:Definition,place:Place,revision:number,version:number,permitted?:string[]}
+export type Unit=Rights&{id:string,owner:string,def:Definition,place:Place,revision:number,version:number,permitted?:string[]}
 export const key=(...parts:(string|number)[])=>JSON.stringify(parts)
 export function check(v:unknown,reason='invalid'):asserts v{if(!v)throw Error(reason)}
 export const valid=(v:string)=>typeof v==='string'&&!!v.trim()&&!Object.hasOwn(Object.prototype,v)
@@ -66,7 +67,8 @@ export function graph(units:Map<string,Unit>){
       loads.set(id,bins)
     }
     add(owners,u.owner,id)
-    for(const lock of d.locks??[]){check(valid(lock));add(locks,lock,id)}
+    validateRights(u)
+    for(const lock of new Set([...d.locks??[],...d.credentials?.map(c=>c.lock)??[]])){check(valid(lock));add(locks,lock,id)}
     check(Number('parent' in p)+Number('actor' in p)+Number('anchor' in p)===1)
     if('parent' in p){
       check(valid(p.slot)&&units.has(p.parent),'parent')

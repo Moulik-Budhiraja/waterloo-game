@@ -3,13 +3,12 @@ import {check,freeze,graph,integer,key,profiles,valid,type Definition,type Place
 export * from './graph.ts'
 export const itemId=(provider:string,source:string,issue=0)=>key(provider,source,issue)
 export const walletId=(person:string)=>itemId('resident-model',key('wallet',person))
-type Source={key:string,owner:string,def:Definition,place:Place,permitted?:string[]}
+type Source={key:string,owner:string,def:Definition,place:Place,permitted?:string[],grants?:Grant[]}
 export type Batch={units:Source[],remove?:string[]}
-type Change={id:string,kind:'hold'|'stow'|'move'|'drop'|'throw'|'settle'|'attach'|'detach'|'retire'|'issue'|'update',
-  place?:Place,def?:Definition,owner?:string,cause?:string,holder?:string|null}
-export type Request={producer:string,serial:number,actor:string,minute:number,marks?:string[],changes:Change[],expected:Record<string,number>}
+import {transfer,allowed,reachable,type Request,type Access,type Ledger,type Grant} from './rights.ts'
+export type {Request,Change,Ledger} from './rights.ts'
 type Event={producer:string,serial:number,minute:number,actor:string,sequence:number,ids:string[],revisions:Record<string,number>,
-  before:Record<string,Place>,after:Record<string,Place>,cause:string[]}
+  before:Record<string,Place>,after:Record<string,Place>,cause:string[],victims:Record<string,string>,custodians:Record<string,string|null>,terms:Request}
 type Filter={object?:string,owner?:string,actor?:string,place?:string,lock?:string,kind?:string}
 type Import={people:string[],marks:string[],items:{id:string,owner:string,holder:string|null,location?:string,revision:number,permitted:string[]}[]}
 type RecordEntry={source:string,revision:number,batch:Batch}|{request:Request}|{adopt:Import}
@@ -35,6 +34,8 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
   const entries:RecordEntry[]=[],sources=new Map<string,{revision:number,terms:string}>(),marks=new Set<string>()
   const revisions=new Map<string,number>(),issued=new Map<string,number>(),removed=new Set<string>(),retired=new Set<string>()
   const events:Event[]=[],results=new Map<string,{terms:string,event:Event}[]>(),selected=new Map<string,string>()
+  let epochs=new Map<string,number>()
+  const pending=new Map<string,number>(),quarantine=new Set<string>()
   const uses=new Map<string,(unit:string)=>void>()
   const listeners=new Set<{filter:Filter,fn:(event:Event)=>void}>()
   const live=()=>signal.throwIfAborted()
@@ -63,8 +64,8 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       check(!retired.has(id)&&valid(row.key)&&!seen.has(id)&&!batch.remove?.includes(row.key))
       seen.add(id);absent.delete(id)
       if(prior)check(prior.owner===row.owner&&prior.def.kind===row.def.kind,'replacement')
-      next.set(id,{id,owner:row.owner,def:row.def,place:prior?.place??row.place,
-        version:revision,revision:prior?integer(prior.revision+1):0,...(row.permitted?{permitted:row.permitted}:{})})
+      next.set(id,{...prior,id,owner:row.owner,def:row.def,place:prior?.place??row.place,
+        version:revision,revision:prior?integer(prior.revision+1):0,...(row.grants?{grants:row.grants}:{}),...(row.permitted?{permitted:row.permitted}:{})})
     }
     publish(next,graph(next),{source,revision,batch})
     removed.clear();for(const id of absent)removed.add(id)
@@ -115,12 +116,21 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       return {duplicate:old.event} as const
     }
     check(serial===previous.length+1,'gap')
+    const locks=new Map(epochs),victims:Record<string,string>={},time=Math.max(request.minute,minute)
+    if(request.receipt!==undefined)check(valid(request.receipt))
+    if(restoring&&request.sale)check(request.receipt,'receipt')
+    if(changes.some(c=>c.kind==='sell')){
+      const sale=request.sale
+      check(sale&&sale.seller===actor&&valid(sale.buyer)&&/^[A-Z]{3}$/.test(sale.currency)&&
+        (sale.illicit===undefined||typeof sale.illicit==='boolean'),'sale')
+      integer(sale.cents)
+    }else check(!request.sale)
     const next=new Map(units),chosen=new Map(selected),numbers=new Map(issued),affected=new Set<string>(),actors=new Set<string>()
     const rev=(id:string)=>units.get(id)?.revision??revisions.get(id)??0
     for(const [id,n] of Object.entries(expected))check(integer(n)===rev(id),'stale')
     for(const change of changes){
       const {id,kind}=change,[provider,source,issue]=identity(id),old=next.get(id)
-      check(!removed.has(id)&&!retired.has(id),'absent')
+      check(!removed.has(id)&&!retired.has(id)&&!quarantine.has(id),'absent')
       affected.add(id)
       if(kind==='issue'){
         const k=key(provider,source)
@@ -133,6 +143,12 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       const view=index.views.get(id)
       if('holder' in change)check(view?.holder===change.holder,'stale')
       check(!view?.path.some(k=>removed.has(k)),'absent')
+      check(!view?.path.some(k=>next.get(k)?.sealedBy||quarantine.has(k))&&(!old.sealedBy||kind==='release'),'sealed')
+      if(!['retire','update','detach','attach','hold','move','stow','drop','throw','settle'].includes(kind)){
+        check(producer===provider,'authority')
+        transfer(next,change,request,time,locks,victims,affected)
+        continue
+      }
       check(producer===provider||view?.holder===actor||
         (!view?.holder&&old.owner===actor),'authority')
       if(kind==='retire'){
@@ -158,7 +174,14 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
         index.views.get(place.parent)?.holder===actor||producer===provider),'authority')
       next.set(id,{...old,place})
     }
+    for(const c of changes)if(c.successors)check(c.kind==='retire'&&c.successors.every(k=>next.has(k)))
     const fresh=graph(next)
+    for(const c of changes){
+      const v=fresh.views.get(c.id)
+      if(c.kind==='take')check(v?.holder===actor,'custody')
+      if(v&&['give','sell'].includes(c.kind))check(!v.holder||v.holder===(c.kind==='sell'?request.sale?.buyer:c.recipient),'recipient')
+      if(v&&c.place)check(!v.path.some(k=>next.get(k)?.sealedBy||removed.has(k)||quarantine.has(k)),'sealed')
+    }
     for(const id of [...affected]){
       for(const g of [index,fresh]){
         const v=g.views.get(id)
@@ -175,6 +198,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     }
     const ids=sorted(affected),required:Record<string,number>={},after:Record<string,Place>={},before:Record<string,Place>={}
     for(const id of [...ids,...actors]){
+      check(!quarantine.has(id),'quarantine')
       required[id]=rev(id)
       const v=fresh.views.get(id),old=units.get(id)
       if(old)before[id]=old.place
@@ -190,11 +214,11 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     }
     const updated=Object.fromEntries([...ids,...actors].map(k=>[k,next.get(k)?.revision??integer(rev(k)+1)]))
     const event=freeze({actor,producer,serial,ids,minute:Math.max(minute,request.minute),sequence:integer(events.length+1),
-      before,after,revisions:updated,cause:changes.map(c=>c.cause??c.kind)})
+      before,after,victims,custodians:Object.fromEntries(ids.map(id=>[id,index.views.get(id)?.holder??null])),terms:request,revisions:updated,cause:changes.map(c=>c.cause??c.kind)})
     return {event,required,fresh,apply(){
       publish(next,fresh,{request})
       for(const id of ids)if(!next.has(id))retired.add(id)
-      minute=event.minute
+      epochs=locks;minute=event.minute
       for(const mark of request.marks??[])marks.add(mark)
       for(const [k,v] of Object.entries(updated))revisions.set(k,v)
       selected.clear();for(const [k,v] of chosen)selected.set(k,v)
@@ -202,7 +226,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       previous.push({terms,event});results.set(producer,previous);events.push(event)
     }}
   }
-  function execute(input:Request,preview=false){
+  function execute(input:Request,preview=false,ledger?:Ledger,replay=false){
     live()
     try{
       ready();validate(input)
@@ -213,6 +237,12 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       check(Object.keys(required).every(k=>request.expected[k]===required[k]),'stale')
       busy=true
       try{
+        if(!restoring&&!replay&&(request.sale||request.receipt))check(ledger&&request.receipt===ledger.source,'receipt')
+        if(ledger){
+          const status=ledger.confirm(freeze(request))
+          check(status==='pending'||status==='durable','payment')
+          if(status==='pending')pending.set(key(ledger.source,request.producer,request.serial),entries.length)
+        }
         const old=index
         plan.apply()
         if(!restoring){
@@ -224,7 +254,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
             if(!event.ids.some(k=>[old,index].some(g=>{
               const v=g.views.get(k)
               return v&&(!f.object||k===f.object)&&(!f.owner||f.owner===v.owner)&&(!f.kind||f.kind===v.def.kind)
-                &&(!f.place||'anchor' in v.root&&v.root.anchor===f.place)&&(!f.lock||v.def.locks?.includes(f.lock))
+                &&(!f.place||'anchor' in v.root&&v.root.anchor===f.place)&&(!f.lock||g.locks.get(f.lock)?.includes(k))
             })))continue
             try{sub.fn(event)}catch{ /* isolate observers */ }
           }
@@ -242,12 +272,58 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
     }
   }
   restoring=false
-  function get(id:string){live();return index.views.get(id)}
-  function list(ids:string[]=[]){live();return freeze(sorted(ids).map(k=>index.views.get(k)!))}
+  function get(id:string){
+    live()
+    const v=index.views.get(id)
+    if(!quarantine.has(id)&&!removed.has(id)&&!v?.path.some(k=>quarantine.has(k)||removed.has(k)))return v
+  }
+  function reconcile(source:string,receipts:Request[]){
+    ready();check(valid(source)&&Array.isArray(receipts))
+    const known=events.filter(e=>e.terms.receipt===source)
+    const ref=(q:Request)=>key(source,q.producer,q.serial)
+    const seen=new Map<string,string>()
+    for(const q of receipts){
+      if(!q||q.receipt!==source||!Array.isArray(q.changes)||q.changes.some(c=>!c||!valid(c.id)))continue
+      const k=ref(q),terms=canonical(q)
+      if(seen.get(k)===terms)continue
+      seen.set(k,terms)
+      const result=execute(q,false,undefined,true)
+      if(result.status==='refused'){
+        for(const c of q.changes)quarantine.add(c.id)
+        const old=results.get(q.producer)?.[q.serial-1]
+        if(old)for(const c of old.event.terms.changes)quarantine.add(c.id)
+      }else pending.delete(k)
+    }
+    for(const e of known)if(seen.get(ref(e.terms))!==canonical(e.terms))
+      for(const c of e.terms.changes)quarantine.add(c.id)
+    if(!restoring)checkpoint()
+    return sorted(quarantine)
+  }
+  function access(actor:string,id:string,lock:string,use:string,ctx:Access){
+    live()
+    const v=get(id),time=Math.max(minute,integer(ctx.minute))
+    const permission=!!v&&!!v.def.credentials?.some(k=>k.lock===lock&&k.uses.includes(use))&&allowed(v,actor,use,time)
+    const credential=v?.def.credentials?.find(k=>k.lock===lock&&k.uses.includes(use)&&!k.revoked&&k.version===(epochs.get(lock)??1))
+    const near=v&&reachable(v,actor,get,use==='ignition'?ctx.inside:undefined)
+    const physical=!!(near&&credential)
+    return freeze({physical,permission,entry:physical||!!ctx.open,locks:[lock],
+      reason:!near?'unreachable':!credential?'credential':permission?'allowed':'unauthorised'})
+  }
+  function view(observer:string,id:string){
+    const v=get(id)
+    if(!v)return
+    const known=observer===v.owner,near=reachable(v,observer,get)
+    if(!known&&!near&&(v.path.length||v.holder||'offsite' in v.root))return
+    return freeze({id,kind:v.def.kind,gross:v.gross,...(known?{owner:v.owner}:{}),
+      stolen:!!v.thefts?.length,actions:near?['move',...(v.def.use?['use']:[])]:[]})
+  }
+  function list(ids:string[]=[]){live();return freeze(sorted(ids).map(get).filter(v=>!!v))}
   function selection(actor:string){live();return selected.get(actor)??'fists'}
-  return {get,register,adopt,selection,save():Data{
+  return {get,view,access,reconcile,
+    settleSale:(q:Request,ledger:Ledger)=>execute({...q,receipt:ledger.source},false,ledger),
+    register,adopt,selection,save():Data{
       live()
-      const data={entries:[...entries]}
+      const data={entries:entries.slice(0,Math.min(entries.length,...pending.values()))}
       validated=JSON.stringify(data)
       return data
     },

@@ -39,7 +39,7 @@ export class Devices {
     }
   }
   get a(){return account(this.city.state)}
-  get laptop(){return this.a.offers.fold?.buyer==='player'}
+  get laptop(){return this.a.offers.fold?.buyer==='player'&&this.city.state.property?.online('fold')!==false}
   get pc(){
     const {life,p}=this.city
     return !!life.seat&&Math.abs(p.y-6.788)<.6&&distance(p,{x:-19.936,z:47.16})<.85
@@ -55,7 +55,7 @@ export class Devices {
   }
   access(){
     const c=this.city,a=this.a,choices:Choice[]=[]
-    if(this.client==='Phone'&&(a.left||a.revoked)){
+    if(this.client==='Phone'&&(a.left||a.revoked||c.state.property?.online('phone')===false)){
       if(c.state.data.health&&c.recovery)choices.push(['Rest',c.recovery])
       if(this.laptop)choices.push(['Open laptop',()=>this.use('Laptop')])
       if(this.here)choices.push(['Pick up phone',()=>{delete a.left;c.state.record('Picked up phone');c.phone()}])
