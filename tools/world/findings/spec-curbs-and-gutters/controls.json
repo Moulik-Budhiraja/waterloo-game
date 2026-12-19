@@ -1,0 +1,222 @@
+{
+  "checked": "2026-12-19",
+  "osm": {
+    "credit": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+    "licence": "https://www.openstreetmap.org/copyright",
+    "endpoint": "https://overpass.openstreetmap.fr/api/interpreter",
+    "query": "[out:json][timeout:70];area(3602062154)->.a;.a out tags;nwr[kerb=lowered](area.a);out count;nwr[kerb=flush](area.a);out count;nwr[kerb=raised](area.a);out count;nwr[kerb=rolled](area.a);out count;nwr[kerb=no](area.a);out count;area(3602062153)->.a;.a out tags;nwr[kerb=lowered](area.a);out count;nwr[kerb=flush](area.a);out count;nwr[kerb=raised](area.a);out count;nwr[kerb=rolled](area.a);out count;nwr[kerb=no](area.a);out count;",
+    "base": "2026-12-19T23:33:51Z",
+    "areas": "2026-12-19T01:58:59Z",
+    "rows": [
+      [
+        "Waterloo",
+        3602062154
+      ],
+      [
+        "lowered",
+        1791,
+        1,
+        0,
+        1792
+      ],
+      [
+        "flush",
+        135,
+        2,
+        0,
+        137
+      ],
+      [
+        "raised",
+        16,
+        2,
+        0,
+        18
+      ],
+      [
+        "rolled",
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        "no",
+        16,
+        5,
+        0,
+        21
+      ],
+      [
+        "Kitchener",
+        3602062153
+      ],
+      [
+        "lowered",
+        3354,
+        0,
+        0,
+        3354
+      ],
+      [
+        "flush",
+        229,
+        0,
+        0,
+        229
+      ],
+      [
+        "raised",
+        27,
+        0,
+        0,
+        27
+      ],
+      [
+        "rolled",
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        "no",
+        31,
+        0,
+        0,
+        31
+      ]
+    ],
+    "columns": [
+      "kerb",
+      "nodes",
+      "ways",
+      "relations",
+      "total"
+    ],
+    "sampleBase": "2026-12-19T23:40:02Z",
+    "nodes": [
+      {
+        "id": 8295109584,
+        "edited": "2023-01-01T22:40:19Z",
+        "kerb": "flush",
+        "lon": -80.4923952,
+        "lat": 43.4511071,
+        "game": [
+          4014.02,
+          2099.19
+        ]
+      },
+      {
+        "id": 8295109585,
+        "edited": "2021-03-25T03:36:20Z",
+        "kerb": "lowered",
+        "lon": -80.4921968,
+        "lat": 43.4510726,
+        "game": [
+          4030.07,
+          2103.02
+        ]
+      },
+      {
+        "id": 8307684710,
+        "edited": "2023-09-06T01:32:24Z",
+        "kerb": "lowered",
+        "lon": -80.5420465,
+        "lat": 43.4735609,
+        "game": [
+          -3.76,
+          -395.65
+        ]
+      },
+      {
+        "id": 8307684711,
+        "edited": "2023-09-06T01:32:23Z",
+        "kerb": "lowered",
+        "lon": -80.5420368,
+        "lat": 43.4735767,
+        "game": [
+          -2.98,
+          -397.41
+        ]
+      }
+    ]
+  },
+  "kitchener": {
+    "credit": "Contains information licensed under the Open Government Licence – The Corporation of the City of Kitchener.",
+    "layer": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Road_Intersections/FeatureServer/0",
+    "lastEdit": "2026-12-08T20:24:58.077Z",
+    "where": "1=1",
+    "statistics": {
+      "count(OBJECTID)": 3463,
+      "count(NO_RAMPS)": 3463,
+      "sum(NO_RAMPS)": 6434
+    },
+    "fields": [
+      "ROADINTERSECTIONSID",
+      "STREETS",
+      "NO_RAMPS",
+      "EST_CORNERS",
+      "UPDATE_DATE",
+      "longitude",
+      "latitude"
+    ],
+    "outSR": 4326,
+    "rows": [
+      [
+        601466,
+        "YOUNG ST, KING ST W",
+        2,
+        2,
+        null,
+        -80.49217187270106,
+        43.4509676582475
+      ],
+      [
+        601896,
+        "ONTARIO ST N, KING ST W, ONTARIO ST S",
+        0,
+        4,
+        null,
+        -80.49039725977326,
+        43.45031091654658
+      ]
+    ]
+  },
+  "imagery": {
+    "credit": "City of Waterloo",
+    "endpoint": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export",
+    "parameters": {
+      "bboxSR": 26917,
+      "imageSR": 26917,
+      "format": "jpg",
+      "f": "image"
+    },
+    "layers": [
+      "show:44",
+      "show:43"
+    ],
+    "columns": [
+      "name",
+      "size",
+      "bbox"
+    ],
+    "views": [
+      [
+        "Ring",
+        "800,800",
+        "537083.2,4813371.8,537163.2,4813451.8"
+      ],
+      [
+        "Drive",
+        "500,500",
+        "537423.8,4813408.9,537473.8,4813458.9"
+      ],
+      [
+        "Creek",
+        "500,500",
+        "537202.7,4811858.1,537252.7,4811908.1"
+      ]
+    ]
+  }
+}
