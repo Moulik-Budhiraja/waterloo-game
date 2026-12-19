@@ -9,11 +9,11 @@
       "placement-data",
       "world-streaming"
     ],
-    "want": "Every one of the roughly 74,000 building outlines OpenStreetMap holds for Waterloo (about 28,000 tagged house or detached, 2,364 sheds, 1,821 garages, 875 apartments, 516 terraces, 403 semis) gets a type, construction era, style family, storey count, roof form, cladding and unit count, drawn from OSM tags, city footprints, aerials, street photos and neighbourhood age. Most of the 37,648 outlines tagged only as a building need their type inferred, so every exterior and interior generator downstream reads one record per footprint, with its source and confidence, instead of guessing.",
+    "want": "Every building outline in Waterloo and Kitchener gets a type, construction era, style family, storey count, roof form, cladding and unit count. OpenStreetMap holds about 74,000 outlines in Waterloo and 84,000 in Kitchener, but 37,666 and 61,207 of them are tagged only as a building, and Kitchener's open data adds 112,259 surveyed footprints with no type, so most types are inferred from tags, footprints, aerials, street photos, neighbourhood age and the 2021 census (47,405 single-detached, 12,900 row and 30,800 apartment dwellings in Kitchener; 23,145, 5,375 and 15,275 in Waterloo). Every generator downstream reads one record per footprint, with its source and confidence, instead of guessing.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building",
-      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
-      "https://www.waterloo.ca/en/government/zoning-bylaw.aspx"
+      "https://app2.kitchener.ca/appdocs/GISImages/GIS_Web_External/GIS_Metadata_Open_Data/IndividualReports/Building_Outlines.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
     ]
   },
   {
@@ -45,8 +45,9 @@
       "save-state",
       "inventory-and-ownership"
     ],
-    "want": "Each building gets its units (a house, a basement suite, 300 condo units, 12 plaza bays) with an owner, tenants or business, rent or mortgage and capacity, matched to Waterloo's 2021 census: 47,040 households, 61.3% owners, 20% condominium, 26% one-person and 8.5% five-or-more households. Residents' homes and workplaces come from this registry, so a lit window, a parked car or a burglary always belongs to a real household.",
+    "want": "Each building gets its units (a house, a basement suite, 300 condo units, 12 plaza bays) with an owner, tenants or business, rent or mortgage and capacity, matched to the 2021 census of both cities: Kitchener's 99,812 households (59.7% owners, 14.3% condominium, 26.7% one-person, 9.7% five-or-more) and Waterloo's 47,040 (61.3% owners, 20% condominium, 26% one-person, 8.5% five-or-more). Residents' homes and workplaces come from this registry, so a lit window, a parked car or a burglary always belongs to a real household.",
     "refs": [
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv",
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
     ]
   },
@@ -94,9 +95,10 @@
       "building-occupancy-registry",
       "inventory-and-ownership"
     ],
-    "want": "Fill each room from its type, size and the household's age, income, size, culture, hobbies, pets and tidiness, choosing from the furniture families with clearances, wall alignment and walkable paths. A retired couple's 1962 bungalow, four students sharing a Northdale house and a young family in a 2012 Vista Hills two-storey should be told apart at a glance, and every object has an owner.",
+    "want": "Fill each room from its type, size and the household's age, income, size, culture, hobbies, pets and tidiness, choosing from the furniture families with clearances, wall alignment and walkable paths. A retired couple's 1962 bungalow in Kitchener's Stanley Park, four students sharing a Northdale house and a young family in a 2012 Huron Park two-storey should be told apart at a glance, and every object has an owner.",
     "refs": [
       "https://en.wikipedia.org/wiki/The_Sims_4",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv",
       "https://www.waterloo.ca/media/qbgdm5ul/2021-census-report.pdf"
     ]
   },
@@ -110,10 +112,11 @@
       "material-library",
       "art-reference-set"
     ],
-    "want": "The real exterior materials of the city with era-correct colours and bonds: local buff brick and red brick in the 1880 to 1920 core, clapboard and board-and-batten, 1960s blended brick, aluminium and vinyl siding in dozens of colours, stucco, manufactured stone veneer, fibre cement and black metal panel on new infill. Each has mortar, weathering, efflorescence and paint wear variants so a street never shows one repeated brick.",
+    "want": "The real exterior materials of both cities with era-correct colours and bonds: local buff and red brick in the 1880 to 1925 cores of Uptown Waterloo, downtown Kitchener and the factory neighbourhoods around them, clapboard and board-and-batten, the asbestos shingle siding and concrete block of Kitchener's wartime houses, 1960s blended brick, aluminium and vinyl siding in dozens of colours, stucco, manufactured stone veneer, fibre cement and black metal panel on new infill. Each has mortar, weathering, efflorescence, paint wear and painted-brick variants so a street never shows one repeated brick.",
     "refs": [
       "https://waterlooheritage.com/2018/10/22/what-makes-up-the-waterloo-vernacular-residential-architectural-style/",
-      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf"
+      "https://www.kitchener.ca/media/patjepvz/dsd_plan_heritage_plan_st_marys.pdf",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf"
     ]
   },
   {
@@ -178,10 +181,11 @@
       "sidewalks",
       "residential-driveways"
     ],
-    "want": "Each house lot gets its real setback, driveway side, walkway, front and back yard split, side-yard path and grade from parcel lines and aerials, following local patterns such as side driveways with no garage in MacGregor-Albert and double garage-forward driveways in 2000s subdivisions. Driveways, fences, yard objects and accessory buildings then place themselves inside this one layout.",
+    "want": "Each house lot gets its real setback, driveway side, walkway, front and back yard split, side-yard path and grade from parcel lines and aerials, following local patterns such as side driveways with no garage in MacGregor-Albert and Kitchener's Civic Centre neighbourhood, houses fronting rear laneways like Hermie Place, front lawns with a single shade tree on St. Mary's wartime streets and double garage-forward driveways in 2000s subdivisions. Driveways, fences, yard objects and accessory buildings then place themselves inside this one layout.",
     "refs": [
       "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
-      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://www.kitchener.ca/media/patjepvz/dsd_plan_heritage_plan_st_marys.pdf"
     ]
   },
   {
@@ -272,7 +276,7 @@
       "building-occupancy-registry",
       "game-clock"
     ],
-    "want": "Each commercial unit gets its real current tenant type, name, hours and staff from OSM and directories: Waterloo has about 300 restaurants, 255 fast food outlets, 111 clothing shops, 103 convenience stores, 101 cafes, 76 fuel stations, 64 grocers, 61 hairdressers, 59 banks and 46 vacant units. Exteriors, interiors, stock and staff schedules all read this record.",
+    "want": "Each commercial unit gets its real current tenant type, name, hours and staff from OpenStreetMap, both cities' business directories and street imagery. OSM records across Waterloo and Kitchener about 516 restaurants, 470 fast food outlets, 210 convenience stores, 184 cafes, 179 clothing shops, 138 hairdressers, 117 fuel stations, 110 supermarkets and grocers, 101 banks and 66 vacant units; Kitchener's map is thinner for its size, so its gaps are filled from directories. Exteriors, interiors, stock and staff schedules all read this record.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop",
       "https://wiki.openstreetmap.org/wiki/Key:cuisine"
@@ -355,10 +359,11 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "One-and-a-half-storey front-gable or centre-gable houses with asymmetrical entrances, segmentally arched windows and doors, local buff or red brick or board-and-batten, plain eaves or wooden gingerbread and a small stoop or verandah. They fill the oldest streets around MacGregor-Albert and Uptown and the 1850s farmhouses on Erbsville Road and Schnarr Street.",
+    "want": "One-and-a-half-storey front-gable or centre-gable houses with asymmetrical entrances, segmentally arched windows and doors, local buff or red brick or board-and-batten, plain eaves or wooden gingerbread and a small stoop or verandah. They fill the oldest streets around MacGregor-Albert and Uptown Waterloo, the 1850s farmhouses on Erbsville Road and Schnarr Street, and Kitchener's earliest Georgian cottages set right at the street line on Cedar Hill.",
     "refs": [
       "https://waterlooheritage.com/2018/10/22/what-makes-up-the-waterloo-vernacular-residential-architectural-style/",
-      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
     ]
   },
   {
@@ -374,10 +379,11 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "Two- and two-and-a-half-storey brick houses with bracketed eaves, tall paired windows, towers and turrets, wraparound verandahs with turned posts, decorative shingles and bay windows, like the Italianate farmhouse at 157 Albert Street. They stand in MacGregor-Albert, Uptown and along the older parts of King and Erb streets, many now offices or split into apartments.",
+    "want": "Two- and two-and-a-half-storey brick houses with bracketed eaves, tall paired windows, towers and turrets, wraparound verandahs with turned posts, decorative shingles and bay windows, like the Italianate farmhouse at 157 Albert Street in Waterloo. They stand in MacGregor-Albert, Uptown and the older parts of King and Erb streets in Waterloo and in Kitchener's Civic Centre, Victoria Park and Cedar Hill neighbourhoods, many now offices or split into apartments.",
     "refs": [
       "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
-      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
     ]
   },
   {
@@ -393,10 +399,11 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "Square, symmetrical brick houses with hipped roofs or front gables, a centred dormer, tall balanced chimneys, generous windows and full-width front porches on classical columns, set well back from the street, such as 137 Albert Street with its matching garage. They are among the most common older houses across central Waterloo.",
+    "want": "Square, symmetrical brick houses with hipped roofs or front gables, a centred dormer, tall balanced chimneys, generous windows and full-width front porches on classical columns, such as 137 Albert Street in Waterloo with its matching garage. They are among the most common older houses across central Waterloo and in Kitchener's Central Frederick neighbourhood, where finely detailed brick houses of the 1910s and 1920s survive with remarkably few replaced.",
     "refs": [
       "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/",
-      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf"
+      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
     ]
   },
   {
@@ -412,14 +419,15 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "Low-slung houses with broad gables, exposed rafter tails, tapered porch piers, multi-light upper sashes and mixed brick, stucco and shingle cladding. They are interspersed with Georgian and Victorian houses in the older central neighbourhoods named in the city's heritage landscape inventory.",
+    "want": "Low-slung houses with broad gables, exposed rafter tails, tapered porch piers, multi-light upper sashes and mixed brick, stucco and shingle cladding, including the 1910s to 1930s bungalows. They are interspersed with Georgian and Victorian houses in Waterloo's older central neighbourhoods and in Kitchener's Central Frederick and Pandora neighbourhoods.",
     "refs": [
-      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
     ]
   },
   {
-    "id": "house-victory-wartime",
-    "title": "Victory and veterans' houses, 1940 to 1960",
+    "id": "house-factory-worker-houses",
+    "title": "Brick houses built for factory workers, 1890 to 1925",
     "kind": "asset",
     "basis": "place",
     "tier": 2,
@@ -430,10 +438,71 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "Compact one-and-a-half-storey prefabricated houses with steep roofs, shallow eaves, multi-pane sash windows, no dormers and clapboard siding (often later covered in vinyl), many now with additions. They line Veterans' Green between University Avenue and Hickory Street, Fir Street and parts of Colonial Acres, and are being replaced one lot at a time by student rentals.",
+    "needs": [],
+    "want": "Storey-and-a-half and two-storey brick houses with wood trim, front porches and plain gable or hip roofs, built close together on flat grid streets within walking distance of the factories along the rail line. Kitchener built whole districts of them between 1890 and 1920, when its population grew from 15,000 to 19,000 in two years; they fill Mount Hope-Breithaupt and the streets around the Warehouse District and the Civic Centre neighbourhood. Few have been replaced, so a street reads as one era varied by owners' porches, paint, siding and additions.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf"
+    ]
+  },
+  {
+    "id": "house-berlin-vernacular-attic-gable",
+    "title": "Berlin Vernacular and Attic Gable houses, around 1890 to 1915",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "needs": [],
+    "want": "Kitchener's own take on the Queen Anne house from when the city was Berlin: brick houses of two to two-and-a-half storeys with decorative Queen Anne wood trim in the gables, eaves and fascias, and the Attic Gable variant with its highly decorated triple-gable roofline, usually behind a front porch. The Civic Centre heritage district alone has more than a dozen, and they recur through Victoria Park, Central Frederick and Mount Hope-Breithaupt, a signature of Kitchener's older streets that no other style kit covers.",
+    "refs": [
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
+    ]
+  },
+  {
+    "id": "house-interwar-boulevard-suburbs",
+    "title": "Interwar houses on boulevard subdivisions, 1920 to 1940",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "needs": [],
+    "want": "Brick and stucco houses of the 1920s and 1930s in Tudor Revival, Dutch Colonial, Georgian Revival and bungalow forms, with steep front gables, arched doorways, leaded and multi-pane windows and early rear garages, set along the first curving, boulevard-planned subdivisions. In Kitchener they line Queen's Boulevard behind its entrance gateways, the Onward Avenue boulevard, Crescent and Dane streets and the Pandora Avenue area, the last neighbourhoods finished before the Depression.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://www.kitchener.ca/media/n5lfcg0h/dsd_plan_chl_study_report.pdf"
+    ]
+  },
+  {
+    "id": "house-victory-wartime",
+    "title": "Wartime and veterans' houses, 1940 to 1960",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "residential-window-family",
+      "roof-kit",
+      "exterior-door-family"
+    ],
+    "want": "Compact one- and one-and-a-half-storey houses with steep side-gable roofs and no front dormers, shallow eaves, a small entry porch under a roof extension, simple multi-pane and double-hung windows and clapboard, asbestos shingle or board-and-batten siding, often later vinyl-clad and extended. Waterloo has them on Veterans' Green, Fir Street and in Colonial Acres; Kitchener's St. Mary's heritage district is whole subdivisions by Wartime Housing Limited and Housing Enterprises of Canada in six principal plans and their subtypes, including hip-roofed one-storeys, concrete block houses and duplexes on Lorne Crescent. Waterloo's are being replaced lot by lot with student rentals; St. Mary's protects its own.",
     "refs": [
       "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/",
-      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+      "https://www.kitchener.ca/media/patjepvz/dsd_plan_heritage_plan_st_marys.pdf",
+      "https://docomomo-ontario.ca/gallery/st-marys-neighbourhood/"
     ]
   },
   {
@@ -449,10 +518,11 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "One-storey bungalows with low hip or side-gable roofs, a big living-room picture window, a side door to the kitchen, single carports or no garage and a full basement, in blended brick or siding on large lots. They are a main house type in Colonial Acres, Lincoln Heights, Willowdale and the 1950s to 60s streets east and north of Uptown.",
+    "want": "One-storey bungalows with low hip or side-gable roofs, a big living-room picture window, a side door to the kitchen, single carports or no garage and a full basement, in blended brick or siding on large lots. They are a main house type in Waterloo's Colonial Acres, Lincoln Heights and Willowdale and in the 1950s and 1960s rings around Kitchener's older core, such as Stanley Park and Victoria Hills; Kitchener alone has about 48,500 homes built before 1981.",
     "refs": [
       "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
-      "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/"
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
     ]
   },
   {
@@ -468,10 +538,11 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "Two-storey centre-hall houses with Tuscan porch columns, pediments, dormers, shutters, plain cornices, snap-on window muntins, attached garages and the Dutch gambrel variant, many designed by Charlie Voelker. They define Colonial Acres, Westmount and Beechwood on large lots and cul-de-sacs.",
+    "want": "Two-storey centre-hall houses with Tuscan porch columns, pediments, dormers, shutters, plain cornices, snap-on window muntins, attached garages and the Dutch gambrel variant, many in Waterloo designed by Charlie Voelker. They define Colonial Acres, Westmount and Beechwood in Waterloo on large lots and cul-de-sacs, and recur through Kitchener's 1960s to 1980s subdivisions such as Forest Heights and Country Hills.",
     "refs": [
       "https://waterlooheritage.com/2018/09/28/the-hidden-gems-of-waterloo-our-residential-architecture/",
-      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
     ]
   },
   {
@@ -506,9 +577,10 @@
       "exterior-door-family",
       "interior-layout-generator"
     ],
-    "want": "Split-level houses with half-flights between floors, brick lower storeys and aluminium-sided uppers, attached single garages and raised-ranch entries at mid-landing, which fill the 1960s to 80s subdivisions that expanded north and west of Uptown. Their interiors must honour the split floors, which the layout generator handles as a special case.",
+    "want": "Split-level houses with half-flights between floors, brick lower storeys and aluminium-sided uppers, attached single garages and raised-ranch entries at mid-landing, which fill the 1960s to 80s subdivisions north and west of Uptown Waterloo and Kitchener's Forest Heights, Country Hills and Laurentian Hills, where 42,200 Kitchener homes date from 1961 to 1990. Their interiors must honour the split floors, which the layout generator handles as a special case.",
     "refs": [
-      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
     ]
   },
   {
@@ -524,9 +596,10 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "Builder-model two-storeys with brick fronts and vinyl sides, double garages set forward of the door, arched transom windows, small porches and repeated mirrored plans along curving crescents. They cover large areas of the outer neighbourhoods built in those decades, and their repetition should match the real subdivision patterns, not exceed them.",
+    "want": "Builder-model two-storeys with brick fronts and vinyl sides, double garages set forward of the door, arched transom windows, small porches and repeated mirrored plans along curving crescents. They cover large parts of both cities' outer neighbourhoods (23,150 Kitchener and 16,025 Waterloo homes date from 1981 to 2000), and their repetition should match the real subdivision patterns, not exceed them.",
     "refs": [
-      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
     ]
   },
   {
@@ -542,9 +615,10 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "Tall two-storeys on narrower lots with stone and brick veneer fronts, multiple roof gables, double garages dominating the facade, covered porches, coloured vinyl elsewhere and walk-out basements on slopes. They form Clair Hills, Vista Hills, Columbia Forest and the other western and northern subdivisions, mixed with townhouses and semis.",
+    "want": "Tall two-storeys on narrower lots with stone and brick veneer fronts, multiple roof gables, double garages dominating the facade, covered porches, coloured vinyl elsewhere and walk-out basements on slopes. They form Waterloo's Clair Hills, Vista Hills and Columbia Forest and Kitchener's Huron Park, Williamsburg and Doon South, mixed with townhouses and semis; 28,155 Kitchener and 15,520 Waterloo homes were built from 2001 to 2021.",
     "refs": [
-      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
     ]
   },
   {
@@ -560,8 +634,11 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "New houses replacing older ones on established lots: flat or shed roofs, black-framed windows, board-and-batten or metal panel mixed with brick, large glass stair walls and integrated garages. They appear scattered through Westmount, Uptown-adjacent streets and Beechwood, contrasting with their neighbours as they really do.",
-    "refs": []
+    "want": "New houses replacing older ones on established lots: flat or shed roofs, black-framed windows, board-and-batten or metal panel mixed with brick, large glass stair walls and integrated garages. They appear scattered through Waterloo's Westmount, Uptown-adjacent streets and Beechwood and Kitchener's pre-war neighbourhoods outside the heritage districts, contrasting with their neighbours as they really do.",
+    "refs": [
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf"
+    ]
   },
   {
     "id": "house-farmhouse-and-estate",
@@ -578,9 +655,10 @@
       "farm-fields-at-city-edge",
       "rural-edge-roads"
     ],
-    "want": "Nineteenth-century stone and brick farmhouses with kitchen tails and summer kitchens, plus later rural estate homes on acreage, along the western and northern edges such as Erbsville Road and Beaver Creek Road. They sit far back on long gravel lanes with mature windbreaks.",
+    "want": "Nineteenth-century stone and brick farmhouses with kitchen tails and summer kitchens, plus later rural estate homes on acreage, along Waterloo's western and northern edges such as Erbsville Road and Beaver Creek Road and Kitchener's southern and western edges, where farmsteads like the Woolner Farmstead, 500 Stauffer Drive and the Steckle Homestead survive among new subdivisions. They sit far back on long gravel lanes with mature windbreaks.",
     "refs": [
-      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+      "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
     ]
   },
   {
@@ -611,9 +689,10 @@
       "facade-material-palettes",
       "residential-window-family"
     ],
-    "want": "Single-wide and double-wide manufactured homes with skirting, add-on porches and carports, sheds and small gardens, for the 56 outlines OpenStreetMap tags as static caravans in Waterloo. Their interiors use the house generator with narrow-plan rules.",
+    "want": "Single-wide and double-wide manufactured homes with skirting, add-on porches and carports, sheds and small gardens, for the 56 outlines OpenStreetMap tags as static caravans in Waterloo; the 2021 census counts 95 occupied movable dwellings in Waterloo and 15 in Kitchener. Their interiors use the house generator with narrow-plan rules.",
     "refs": [
-      "https://wiki.openstreetmap.org/wiki/Key:building"
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
     ]
   },
   {
@@ -629,9 +708,11 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "Pairs sharing a party wall from 1960s brick back-split semis to 2000s garage-forward semis and below-grade-linked homes, with each half often painted, re-sided or renovated differently by its owner. OpenStreetMap tags 403 semi-detached outlines and many more are unlabelled.",
+    "want": "Pairs sharing a party wall, from early 1900s brick double houses such as 67-69 Ahrens Street West in Kitchener's Civic Centre neighbourhood, through 1960s brick back-split semis, to 2000s garage-forward semis and below-grade-linked homes, with each half often painted, re-sided or renovated differently by its owner. The 2021 census counts 5,420 semi-detached homes in Kitchener and 2,125 in Waterloo, while OpenStreetMap labels only 226 and 403 outlines, so most are inferred.",
     "refs": [
-      "https://wiki.openstreetmap.org/wiki/Key:building"
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
     ]
   },
   {
@@ -647,9 +728,10 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "Rows of four to eight two- and three-storey units, from 1970s cluster condominiums with wood siding, shared courts and carports to 2000s and 2010s freehold rows with single garages, in the 516 terraces OSM tags and many unlabelled outlines across Laurelwood, Clair Hills and Lakeshore. Each unit varies in door colour, blinds and porch clutter.",
+    "want": "Rows of four to eight two- and three-storey units, from 1970s cluster condominiums with wood siding, shared courts and carports to 2000s and 2010s freehold rows with single garages. The census counts 12,900 row houses in Kitchener and 5,375 in Waterloo, while OSM tags only 541 and 516 terraces, across Laurelwood, Clair Hills, Lakeshore and Kitchener's suburbs. Each unit varies in door colour, blinds and porch clutter.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv",
       "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
     ]
   },
@@ -666,7 +748,7 @@
       "roof-kit",
       "exterior-door-family"
     ],
-    "want": "The newer dense form the zoning bylaw names as stacked townhouse buildings: two units over two, sunken lower patios, rooftop terraces, exterior stairs and underground parking. They fill recent infill sites on the west side and along major corridors.",
+    "want": "The newer dense form both cities' zoning bylaws allow as stacked townhouses: two units over two, sunken lower patios, rooftop terraces, exterior stairs and underground parking. They fill recent infill sites on Waterloo's west side, new subdivisions in southern Kitchener and lots along the major corridors of both cities.",
     "refs": [
       "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
     ]
@@ -682,9 +764,11 @@
       "interior-layout-generator",
       "building-occupancy-registry"
     ],
-    "want": "Houses split into two to four units, purpose-built duplexes and triplexes, with tell-tale extra doors, exterior stairs to upper flats, multiple mailboxes and meters, and gravel parking in the back. Their interiors become separate apartments with their own kitchens.",
+    "want": "Houses split into two to four units, purpose-built duplexes and triplexes, with tell-tale extra doors, exterior stairs to upper flats, multiple mailboxes and meters, and gravel parking in the back. The census counts 3,185 duplex flats in Kitchener and 1,015 in Waterloo, and Kitchener now allows up to four units on most residential lots, so conversions keep spreading through its older neighbourhoods. Their interiors become separate apartments with their own kitchens.",
     "refs": [
-      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
+      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf",
+      "https://www.kitchener.ca/ADUs",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
     ]
   },
   {
@@ -699,9 +783,10 @@
       "residential-lot-layout",
       "building-occupancy-registry"
     ],
-    "want": "The additional residential units the zoning bylaw permits: basement apartments with separate side or rear entrances and enlarged windows, coach houses over garages and small backyard garden suites. A separate household lives in each, so a single lot can hold a family upstairs and a student below.",
+    "want": "The extra units both cities permit: basement apartments with separate side or rear entrances and enlarged windows, coach houses over garages and backyard homes. Kitchener has allowed up to four units on most residential lots since 2024, with backyard homes of one or two units and a 1.1 m walkway to any unit door that does not face the street. A separate household lives in each, so a single lot can hold a family upstairs and a student or a grandparent out back.",
     "refs": [
-      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
+      "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf",
+      "https://www.kitchener.ca/ADUs"
     ]
   },
   {
@@ -716,7 +801,7 @@
       "building-occupancy-registry",
       "facade-material-palettes"
     ],
-    "want": "Older houses and purpose-built boxy rentals near the universities, carved into four to six bedrooms with locks on each door, a shared kitchen and a paved front or rear yard for parking, licensed as rental and lodging houses. They define Northdale, Lakeshore and the streets near Laurier, and their condition ranges from tidy to neglected.",
+    "want": "Older houses and purpose-built boxy rentals near the universities and college, carved into four to six bedrooms with locks on each door, a shared kitchen and a paved front or rear yard for parking, licensed as rental and lodging houses. They define Northdale, Lakeshore and the streets near Laurier in Waterloo and the streets around Conestoga College's Doon campus in Kitchener, and their condition ranges from tidy to neglected.",
     "refs": [
       "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf",
       "https://www.waterloo.ca/media/ybpnbhdm/zoning-bylaw.pdf"
@@ -734,9 +819,10 @@
       "residential-window-family",
       "exterior-door-family"
     ],
-    "want": "Three- and four-storey brick rental blocks with central entrances, half-sunk basement units, cantilevered steel balconies, aluminium sliders and rear surface parking, common around Albert Street, Lincoln Road and Weber Street. Their interiors are double-loaded corridors of one- and two-bedroom units.",
+    "want": "Three- and four-storey brick rental blocks with central entrances, half-sunk basement units, cantilevered steel balconies, aluminium sliders and rear surface parking, common around Albert Street, Lincoln Road and Weber Street in Waterloo and far more numerous in Kitchener, where the census counts 15,470 homes in apartment buildings under five storeys against Waterloo's 4,945. Their interiors are double-loaded corridors of one- and two-bedroom units.",
     "refs": [
-      "https://wiki.openstreetmap.org/wiki/Key:building"
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
     ]
   },
   {
@@ -751,7 +837,7 @@
       "residential-window-family",
       "exterior-door-family"
     ],
-    "want": "Six-storey wood-frame and concrete apartments and up to 12-storey buildings matching the Northdale density bands, with ground-floor retail on corridors, stepped upper floors, inset and projecting balconies and mixed brick and panel cladding. They are the commonest new building form along University, King and Columbia.",
+    "want": "Six-storey wood-frame and concrete apartments and up to 12-storey buildings matching Waterloo's Northdale density bands, with ground-floor retail on corridors, stepped upper floors, inset and projecting balconies and mixed brick and panel cladding. They are the commonest new building form along University, King and Columbia in Waterloo and along King Street and the ION corridor through Kitchener.",
     "refs": [
       "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf",
       "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf"
@@ -769,9 +855,11 @@
       "residential-window-family",
       "exterior-door-family"
     ],
-    "want": "Slab and point rental towers of 8 to 20 storeys with exposed concrete balcony slabs, brick end walls, rows of identical windows, rooftop mechanical boxes and large surface lots, such as those around Westmount Road and Albert Street. Each has a dated lobby, a laundry room and a superintendent's unit.",
+    "want": "Slab and point rental towers of 8 to 20 storeys with exposed concrete balcony slabs, brick end walls, rows of identical windows, rooftop mechanical boxes and large surface lots, such as those around Westmount Road and Albert Street in Waterloo and the mid-century blocks on Kitchener's Cedar Hill and around its downtown. The census counts 15,330 Kitchener and 10,330 Waterloo homes in buildings of five or more storeys. Each tower has a dated lobby, a laundry room and a superintendent's unit.",
     "refs": [
-      "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf"
+      "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://api.statcan.gc.ca/census-recensement/profile/sdmx/rest/data/STC_CP,DF_CSD/A5.2021A00053530013.1..1?format=csv"
     ]
   },
   {
@@ -786,7 +874,7 @@
       "residential-window-family",
       "exterior-door-family"
     ],
-    "want": "Point towers of 15 to 25 storeys and newer proposals over 25 on two- to six-storey podiums, with window walls, spandrel panels, glass balcony guards, tower stepbacks and amenity terraces, following the city's tall building rules (25-storey high-density band, 40 m slab length limit). They cover Uptown, Northdale and the King Street corridor, with OSM recording buildings up to 25 levels.",
+    "want": "Point towers of 15 to 25 storeys and newer ones above 25 on two- to six-storey podiums, with window walls, spandrel panels, glass balcony guards, tower stepbacks and amenity terraces, following each city's tall building rules (Waterloo's 25-storey high-density band and 40 m slab length limit). They cover Uptown, Northdale and the King Street corridor in Waterloo and downtown Kitchener and the ION corridor through Midtown.",
     "refs": [
       "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf",
       "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf"
@@ -803,7 +891,7 @@
       "mid-rise-apartments",
       "building-occupancy-registry"
     ],
-    "want": "Private student towers in Northdale and near both universities with four- and five-bedroom suites, per-bed leases, study rooms, gyms, games rooms, card-access lobbies and ground-floor takeout and bubble tea, which replaced the low-rise student houses over the last decade. They should feel full at night and empty in summer.",
+    "want": "Private student towers in Northdale, near both universities and near Conestoga College's Doon campus in Kitchener, with four- and five-bedroom suites, per-bed leases, study rooms, gyms, games rooms, card-access lobbies and ground-floor takeout and bubble tea, which replaced the low-rise student houses over the last decade. They should feel full at night and empty in summer.",
     "refs": [
       "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf"
     ]
@@ -834,6 +922,22 @@
       "building-occupancy-registry"
     ],
     "want": "Regional community housing and co-operative townhouse and apartment complexes with shared courtyards, playgrounds, community rooms and signs naming the co-op, so the city's lower-income households have real homes in the registry.",
+    "refs": []
+  },
+  {
+    "id": "rooming-houses",
+    "title": "Rooming houses for low-income adults",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "interior-layout-generator",
+      "building-occupancy-registry",
+      "property-condition-and-wear"
+    ],
+    "needs": [],
+    "want": "Older houses and small walk-ups near downtown Kitchener and Uptown Waterloo rented by the room to single adults on low incomes, with a lock on every door, shared kitchens and bathrooms, a notice board, worn finishes and frequent turnover. Unlike student houses they are full all year, and many of their tenants also use the shelters and meal programs nearby.",
     "refs": []
   },
   {
@@ -917,7 +1021,7 @@
       "exterior-door-family",
       "residential-lot-layout"
     ],
-    "want": "The 1,821 garages OSM records and the many unlabelled ones: 1920s brick garages with pitched roofs, flat-roofed brick garages, board-and-batten drivesheds, frame single garages at the end of long driveways, and attached double garages with openers. Interiors hold cars, workbenches, freezers, bikes and clutter.",
+    "want": "The 1,823 garages OSM records in Waterloo and 1,432 in Kitchener, and the many unlabelled ones: 1920s brick garages with pitched roofs, flat-roofed brick garages, board-and-batten drivesheds, frame single garages at the end of long driveways, and attached double garages with openers. Interiors hold cars, workbenches, freezers, bikes and clutter.",
     "refs": [
       "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
       "https://wiki.openstreetmap.org/wiki/Key:building"
@@ -933,7 +1037,7 @@
       "building-shell-generator",
       "residential-lot-layout"
     ],
-    "want": "The 2,364 sheds OSM tags in Waterloo: gable wood sheds, gambrel barn sheds, vinyl and resin kits, metal sheds, lean-tos and carports, each with a lock, a door that opens and contents such as mowers, snow blowers, bikes and paint.",
+    "want": "The 2,364 sheds OSM tags in Waterloo and 1,676 in Kitchener, and many unlabelled ones: gable wood sheds, gambrel barn sheds, vinyl and resin kits, metal sheds, lean-tos and carports, each with a lock, a door that opens and contents such as mowers, snow blowers, bikes and paint.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building"
     ]
@@ -1512,7 +1616,7 @@
       "commercial-unit-tenancy",
       "surface-parking-lots"
     ],
-    "want": "One-storey rows of 4 to 20 units fronting a parking lot, from 1960s brick plazas with mansard canopies to 2000s stucco and stone plazas, with pylon signs, covered walkways, back service lanes and a mix of takeout, salons, convenience, dentists and vacant units. They are the most common commercial form across Waterloo's neighbourhoods.",
+    "want": "One-storey rows of 4 to 20 units fronting a parking lot, from 1960s brick plazas with mansard canopies to 2000s stucco and stone plazas, with pylon signs, covered walkways, back service lanes and a mix of takeout, salons, convenience, dentists and vacant units, such as Kitchener's Lackner Centre with its grocery, pharmacy and dollar store anchors. They are the most common commercial form across both cities' neighbourhoods; OSM maps 262 retail areas in Kitchener and 153 in Waterloo.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -1529,9 +1633,30 @@
       "business-signage-family",
       "facade-material-palettes"
     ],
-    "want": "Two- and three-storey late 19th and early 20th century brick commercial buildings with ground-floor storefronts, upper apartments or offices reached by side doors, cornices and decorative brick. This is the generic kit that landmark frontage items in Uptown draw on and that fills older commercial stretches elsewhere on King, Erb and Regina.",
+    "want": "Two- to four-storey late 19th and early 20th century brick commercial buildings with ground-floor storefronts, upper apartments, offices or hotel rooms reached by side doors, cornices and decorative brick. This is the generic kit for downtown Kitchener's King Street between Frederick and College, where most such blocks have been in commercial use since they were built, for Uptown Waterloo, and for older stretches of King, Erb, Regina, Victoria, Queen and Frederick streets, Belmont Village and Bridgeport. Named frontages built as landmarks draw on it.",
     "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
       "https://www.waterloo.ca/media/ufkfyww4/2-residential-neighbourhoods.pdf"
+    ]
+  },
+  {
+    "id": "mid-century-commercial-buildings",
+    "title": "Mid-century modern commercial buildings, 1950 to 1980",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "business-signage-family",
+      "facade-material-palettes",
+      "commercial-unit-tenancy"
+    ],
+    "needs": [],
+    "want": "One- to six-storey shops, banks, offices and department-store boxes of the 1950s to 1970s with flat roofs, curtain walls, precast or stone panels, ribbon windows, cantilevered canopies and later multi-lot buildings set behind surface parking. They replaced older blocks across downtown Kitchener once industry moved out and appear in Uptown Waterloo and along both cities' arterials, often re-clad or half-vacant, so each downtown reads as layers of eras rather than one period.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://www.kitchener.ca/media/n5lfcg0h/dsd_plan_chl_study_report.pdf"
     ]
   },
   {
@@ -1546,9 +1671,10 @@
       "business-signage-family",
       "commercial-unit-tenancy"
     ],
-    "want": "Older houses along King, Erb, Albert and Weber now used by lawyers, dentists, real estate agents, salons and therapists, with paved front parking, ground signs, accessible ramps and interiors that keep residential trim around reception desks.",
+    "want": "Older houses along King, Erb, Albert and Weber in Waterloo and Queen, Frederick, Duke and Victoria in Kitchener now used by lawyers, dentists, real estate agents, salons and therapists, with paved front parking, ground signs, accessible ramps and interiors that keep residential trim around reception desks.",
     "refs": [
-      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf"
+      "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf",
+      "https://www.kitchener.ca/media/5bojvng0/dsd_plan_heritage_plan_civic_centre.pdf"
     ]
   },
   {
@@ -1564,7 +1690,7 @@
       "commercial-unit-tenancy",
       "surface-parking-lots"
     ],
-    "want": "Freestanding burger, coffee, chicken and pizza restaurants on pad sites with drive-thru lanes, menu boards with speakers, pickup windows, mobile order stalls and patios, in our own designs with no real chain branding. Waterloo has about 255 fast food outlets and the drive-thru lines at breakfast are part of its traffic.",
+    "want": "Freestanding burger, coffee, chicken and pizza restaurants on pad sites with drive-thru lanes, menu boards with speakers, pickup windows, mobile order stalls and patios, in our own designs with no real chain branding. OSM records about 255 fast food outlets in Waterloo and 215 in Kitchener, and the drive-thru lines at breakfast are part of the traffic.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:cuisine"
     ]
@@ -1583,7 +1709,7 @@
       "fire-ignition-and-spread",
       "pylon-and-monument-signs"
     ],
-    "want": "The 76 fuel stations in Waterloo: canopies over pump islands, fuel pumps, kiosks or convenience stores, air and vacuum pumps, propane cages, ice chests and the shell of any attached car wash bay. They are robbed, refuelled at and can explode.",
+    "want": "The 76 fuel stations OSM records in Waterloo and 41 in Kitchener: canopies over pump islands, fuel pumps, kiosks or convenience stores, air and vacuum pumps, propane cages, ice chests and the shell of any attached car wash bay. They are robbed, refuelled at and can explode.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -1601,7 +1727,7 @@
       "commercial-unit-tenancy",
       "vehicle-catalogue"
     ],
-    "want": "Glass showroom dealerships with service bays, customer lounges and rows of priced cars, and small used car lots with portable offices and flag strings, among the 37 car shops OSM records, especially along the major arterials. Players browse, test drive and steal from them.",
+    "want": "Glass showroom dealerships with service bays, customer lounges and rows of priced cars, and small used car lots with portable offices and flag strings, among the 37 car shops OSM records in Waterloo and 41 in Kitchener, especially along the major arterials. Players browse, test drive and steal from them.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -1617,7 +1743,7 @@
       "business-signage-family",
       "commercial-unit-tenancy"
     ],
-    "want": "Block buildings with roll-up bay doors, hoists, tool walls, tire racks, waiting rooms with coffee and parked customer cars, matching the 36 repair shops, 7 tire shops and 8 parts stores OSM records. Damaged cars get fixed here.",
+    "want": "Block buildings with roll-up bay doors, hoists, tool walls, tire racks, waiting rooms with coffee and parked customer cars, matching the 36 repair shops, 7 tire shops and 8 parts stores OSM records in Waterloo and the 66, 3 and 12 in Kitchener. Damaged cars get fixed here.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -1635,9 +1761,10 @@
       "commercial-unit-tenancy",
       "surface-parking-lots"
     ],
-    "want": "Large single-storey boxes with tall entry vestibules, cart corrals, garden centres, loading docks and huge parking lots, for supermarkets, home improvement, department, electronics and furniture stores, in our own designs and names. They cluster in power centres on the city's edges.",
+    "want": "Large single-storey boxes with tall entry vestibules, cart corrals, garden centres, loading docks and huge parking lots, for supermarkets, home improvement, department, electronics and furniture stores, in our own designs and names. They cluster in power centres on the edges of both cities, such as the Laurentian Power Centre on Strasburg Road and Sportsworld in Kitchener, the Boardwalk across the city line and King Street North in Waterloo; named centres built as landmarks reuse this kit.",
     "refs": [
-      "https://wiki.openstreetmap.org/wiki/Key:shop"
+      "https://wiki.openstreetmap.org/wiki/Key:shop",
+      "https://www.shopping-canada.com/shopping-malls-centers/ontario/kitchener/laurentian-power-centre"
     ]
   },
   {
@@ -1652,8 +1779,10 @@
       "business-signage-family",
       "commercial-unit-tenancy"
     ],
-    "want": "One- to four-storey office buildings with ribbon windows, glass entries, tenant signs and surrounding parking, including the flex office and lab buildings that house Waterloo's many tech companies. Specific landmark campuses are separate items.",
-    "refs": []
+    "want": "One- to four-storey office buildings with ribbon windows, glass entries, tenant signs and surrounding parking, including the flex office and lab buildings that house the region's many tech companies in Waterloo's north end and Kitchener's Huron Business Park. Specific landmark campuses are separate items.",
+    "refs": [
+      "https://app2.kitchener.ca/appdocs/communityplans/PublishedCurrentText/Huron_Community_Plan.pdf"
+    ]
   },
   {
     "id": "mid-rise-office-buildings",
@@ -1667,9 +1796,10 @@
       "business-signage-family",
       "commercial-unit-tenancy"
     ],
-    "want": "Five- to fifteen-storey curtain-wall and precast office buildings with lobbies, security desks, elevator banks and ground-floor cafes, in Uptown and along King Street, filled by tech, insurance and professional offices.",
+    "want": "Five- to fifteen-storey curtain-wall and precast office buildings with lobbies, security desks, elevator banks and ground-floor cafes, in Uptown and along King Street in Waterloo and around King, Duke and Frederick streets in downtown Kitchener, filled by tech, insurance and professional offices. Some are emptying, and Kitchener's Duke Street West towers are being turned floor by floor into loft-style apartments, so a building can hold offices and homes at once.",
     "refs": [
-      "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf"
+      "https://www.waterloo.ca/media/iipp44nq/city-of-waterloo-built-form-review-report.pdf",
+      "https://www.cbre.com/insights/articles/kitchener-leads-the-way-on-office-to-residential-conversions"
     ]
   },
   {
@@ -1698,9 +1828,54 @@
       "business-signage-family",
       "commercial-unit-tenancy"
     ],
-    "want": "Single-storey block and metal-clad buildings split into units with an office front and a roll-up door at the back, home to trades, contractors, breweries, gyms, auto shops and small manufacturers in the northern industrial areas such as Northfield Drive.",
+    "want": "Single-storey block and metal-clad buildings split into units with an office front and a roll-up door at the back, home to trades, contractors, breweries, gyms, auto shops and small manufacturers, in Waterloo's northern industrial areas such as Northfield Drive and Kitchener's Huron, Lancaster and Bridgeport business parks and the Trillium industrial area.",
     "refs": [
-      "https://wiki.openstreetmap.org/wiki/Key:building"
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://app2.kitchener.ca/appdocs/GISImages/GIS_Web_External/GIS_Metadata_Open_Data/IndividualReports/Business_Park.pdf",
+      "https://app2.kitchener.ca/appdocs/communityplans/PublishedCurrentText/Huron_Community_Plan.pdf"
+    ]
+  },
+  {
+    "id": "early-industrial-factory-buildings",
+    "title": "Brick and concrete factory buildings, 1880 to 1950",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "building-shell-generator",
+      "facade-material-palettes",
+      "roof-kit",
+      "commercial-building-services",
+      "commercial-unit-tenancy"
+    ],
+    "needs": [
+      "freight rail lines and sidings"
+    ],
+    "want": "Multi-storey brick and later concrete-frame factories and warehouses with tall floors, large multi-pane windows, sawtooth and monitor roofs, chimneys, loading platforms and rail sidings, the buildings that made Kitchener an industrial city. At least seven complexes from the 1911 plan survive along the rail corridor bounded by Glasgow, Dominion, Breithaupt, Francis, Victoria and Belmont, including the 1908 Kaufman Rubber plant by Albert Kahn, the still-working Krug Furniture, Lang Tanning and Rumpel Felt. The kit covers them active, vacant or mid-conversion, with workshop floors inside; named ones built as landmarks reuse it.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://www.kitchener.ca/media/n5lfcg0h/dsd_plan_chl_study_report.pdf",
+      "https://en.wikipedia.org/wiki/Kaufman_Footwear"
+    ]
+  },
+  {
+    "id": "factory-loft-conversions",
+    "title": "Factory and warehouse loft conversions",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "early-industrial-factory-buildings",
+      "interior-layout-generator",
+      "building-occupancy-registry",
+      "apartment-unit-types",
+      "office-interiors-generator"
+    ],
+    "needs": [],
+    "want": "Old factories turned into condominium lofts, rental apartments and tech offices: exposed brick, timber or concrete columns, tall ceilings, huge windows, mezzanine bedrooms, polished floors and steel stairs, with startups, cafes and breweries at street level. Kitchener has Mansion Lofts in the J.C. Snyder furniture factory, Arrow Lofts in the shirt factory, the Kaufman Lofts in the 1908 rubber and footwear plant and offices in the Lang Tannery, and Waterloo has its own landmark lofts. This family supplies the loft unit plans and fit-outs that named landmarks and every smaller conversion share.",
+    "refs": [
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf",
+      "https://en.wikipedia.org/wiki/Kaufman_Footwear"
     ]
   },
   {
@@ -1714,9 +1889,27 @@
       "commercial-unit-tenancy",
       "forklifts-and-pallet-jacks"
     ],
-    "want": "Tilt-up concrete warehouses with dock doors and truck courts, older brick and metal plants with stacks and silos, storage tanks and fenced yards, covering the 157 industrial, 39 warehouse and 37 storage tank outlines OSM records.",
+    "want": "Tilt-up concrete warehouses with dock doors and truck courts, large manufacturing plants, older brick and metal plants with stacks and silos, storage tanks and fenced yards. Kitchener's largest employment area runs from the Huron Business Park through the general and heavy industrial lands along Homer Watson Boulevard, and OSM records 234 industrial and 35 warehouse outlines in Kitchener and 176 industrial, 39 warehouse and 37 storage tank outlines in Waterloo.",
     "refs": [
-      "https://wiki.openstreetmap.org/wiki/Key:building"
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://app2.kitchener.ca/appdocs/communityplans/PublishedCurrentText/Huron_Community_Plan.pdf"
+    ]
+  },
+  {
+    "id": "heavy-industrial-yards",
+    "title": "Scrap yards, aggregate plants and contractor yards",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "chain-link-fences",
+      "commercial-unit-tenancy"
+    ],
+    "needs": [],
+    "want": "Fenced industrial yards with little or no building: scrap metal yards with cranes and stacks of crushed cars, auto wreckers, concrete and asphalt plants, aggregate and road salt piles, contractors' equipment yards and truck terminals with rows of trailers. They sit in Kitchener's general and heavy industrial lands off Homer Watson Boulevard and along the rail lines and in north Waterloo's industrial parks, and give chases, hideouts and night-time break-ins their setting.",
+    "refs": [
+      "https://app2.kitchener.ca/appdocs/communityplans/PublishedCurrentText/Huron_Community_Plan.pdf"
     ]
   },
   {
@@ -1729,7 +1922,7 @@
       "building-shell-generator",
       "building-access-and-locks"
     ],
-    "want": "Rows of drive-up roll-door units and climate-controlled buildings behind keypad gates, with units whose contents belong to residents and can be rented by the player.",
+    "want": "Rows of drive-up roll-door units and climate-controlled buildings behind keypad gates, for the 15 self-storage sites OSM records across both cities, with units whose contents belong to residents and can be rented by the player.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -1745,7 +1938,7 @@
       "interior-layout-generator",
       "commercial-unit-tenancy"
     ],
-    "want": "Mid-rise chain-style hotels with porte-cocheres, lobbies, breakfast rooms and pools, and older motels with exterior corridors, with rooms generated from a few real plans. Visiting parents and conference guests fill them around convocation and events.",
+    "want": "Mid-rise chain-style hotels with porte-cocheres, lobbies, breakfast rooms and pools, and older motels with exterior corridors, with rooms generated from a few real plans. OSM records 21 hotels and 3 motels in Waterloo and 8 of each in Kitchener. Visiting parents, conference guests and Oktoberfest crowds fill them around convocation and events.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:building"
     ]
@@ -1761,7 +1954,7 @@
       "room-furnishing-generator",
       "commercial-unit-tenancy"
     ],
-    "want": "Purpose-built and plaza daycares with fenced play yards, cubbies, tiny tables, nap cots and art on the walls, among the 16 childcare and 8 kindergarten sites OSM records, with parents' drop-off rush at 8 a.m.",
+    "want": "Purpose-built and plaza daycares with fenced play yards, cubbies, tiny tables, nap cots and art on the walls, among the 16 childcare and 8 kindergarten sites OSM records in Waterloo and the 12 in Kitchener's thinner map, with parents' drop-off rush at 8 a.m.",
     "refs": []
   },
   {
@@ -1774,9 +1967,28 @@
       "building-shell-generator",
       "commercial-unit-tenancy"
     ],
-    "want": "Colonial-style funeral homes with porte-cocheres, visitation rooms, chapels and hearse garages, among the 4 funeral directors OSM records, hosting visitations residents attend. The named funeral home built as a landmark reuses these rooms.",
+    "want": "Colonial-style funeral homes with porte-cocheres, visitation rooms, chapels and hearse garages, among the 4 funeral directors OSM records in Waterloo and 2 in Kitchener, hosting visitations residents attend. Named funeral homes built as landmarks reuse these rooms.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
+    ]
+  },
+  {
+    "id": "banquet-and-club-halls",
+    "title": "Banquet halls and club halls",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "shop-layout-generator",
+      "bar-counters-and-taps",
+      "restaurant-seating",
+      "commercial-kitchen-equipment"
+    ],
+    "needs": [],
+    "want": "Large single-storey halls with a dance floor, stage, bar, commercial kitchen, coat check and a big parking lot, run as banquet venues or by ethnic and social clubs, such as the Alpine, Concordia, Schwaben and Transylvania clubs and Hubertushaus that become festhallen during Kitchener-Waterloo Oktoberfest. Weddings, Oktoberfest nights, fundraisers and bingo fill them; named halls built as landmarks reuse this kit.",
+    "refs": [
+      "https://www.oktoberfest.ca/festhallen"
     ]
   },
   {
@@ -1791,9 +2003,10 @@
       "farm-fields-at-city-edge",
       "rural-edge-roads"
     ],
-    "want": "Bank barns on stone foundations, metal machine sheds, silos and greenhouses on the remaining farms at the western and northern edges, matching the barn, farm and farm auxiliary outlines OSM records.",
+    "want": "Bank barns on stone foundations, metal machine sheds, silos and greenhouses on the remaining farms at Waterloo's western and northern edges and Kitchener's southern and western edges, matching the barn, farm and farm auxiliary outlines OSM records (about 50 in Waterloo, a handful in Kitchener).",
     "refs": [
-      "https://wiki.openstreetmap.org/wiki/Key:building"
+      "https://wiki.openstreetmap.org/wiki/Key:building",
+      "https://www.kitchener.ca/media/dvxhqmnm/dsd_plan_chl_study_appendix_6_chl_data_sheets.pdf"
     ]
   },
   {
@@ -1899,7 +2112,7 @@
       "drink-coolers-and-freezers",
       "checkout-counters-and-tills"
     ],
-    "want": "Produce sections, deli and bakery counters, frozen aisles, dairy walls, carts and baskets, checkouts and self-checkouts, from large supermarkets to Chinese, Korean, South Asian and Middle Eastern grocers among the 64 OSM records. Shelf stock matches each store's culture.",
+    "want": "Produce sections, deli and bakery counters, frozen aisles, dairy walls, carts and baskets, checkouts and self-checkouts, from large supermarkets to Chinese, Korean, South Asian, Middle Eastern, Portuguese and Eastern European grocers, among the 64 OSM records in Waterloo and 46 in Kitchener. Shelf stock matches each store's culture.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -2113,7 +2326,7 @@
       "retail-shelving-and-displays",
       "checkout-counters-and-tills"
     ],
-    "want": "Government liquor stores with wine and spirit aisles, beer stores with walk-in coolers and empties return, independent wine shops, cannabis stores with locked display cases and ID checks at the door, and vape shops, among the 13 alcohol, 13 cannabis and 10 vape shops OSM records.",
+    "want": "Government liquor stores with wine and spirit aisles, beer stores with walk-in coolers and empties return, independent wine shops, cannabis stores with locked display cases and ID checks at the door, and vape shops, among the 27 alcohol, 31 cannabis and 17 vape shops OSM records across both cities.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -2162,7 +2375,7 @@
       "retail-shelving-and-displays",
       "big-box-stores"
     ],
-    "want": "Small hardware stores with bins of fasteners and key-cutting counters, paint shops with tint machines and big-box home improvement stores with lumber aisles, pallet racking, forklift zones and garden centres, together the 26 hardware, DIY and paint shops OSM records.",
+    "want": "Small hardware stores with bins of fasteners and key-cutting counters, paint shops with tint machines and big-box home improvement stores with lumber aisles, pallet racking, forklift zones and garden centres, together the 26 hardware, DIY and paint shops OSM records in Waterloo and 17 in Kitchener.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -2194,7 +2407,7 @@
       "shop-merchandise-generator",
       "retail-shelving-and-displays"
     ],
-    "want": "Interiors for the long list of single-purpose shops OSM records: 12 bookshops, 13 sports, 10 bicycle shops with repair stands, 15 pet stores, 20 jewellers with glass cases, 21 opticians, florists, gift, toy, craft, music, cosmetics, tea and chocolate shops. Each gets its own fixtures and stock.",
+    "want": "Interiors for the long list of single-purpose shops OSM records across both cities: 18 bookshops, 26 sports, 18 bicycle shops with repair stands, 26 pet stores, 31 jewellers with glass cases, 38 opticians, florists, gift, toy, craft, music, cosmetics, tea and chocolate shops. Each gets its own fixtures and stock.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -2243,7 +2456,7 @@
       "checkout-counters-and-tills",
       "big-box-stores"
     ],
-    "want": "Multi-department floors with cosmetics counters, apparel sections, housewares, electronics and seasonal zones, central cash desks and fitting rooms, in the 5 department stores OSM records.",
+    "want": "Multi-department floors with cosmetics counters, apparel sections, housewares, electronics and seasonal zones, central cash desks and fitting rooms, in the 16 department stores OSM records across the two cities.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
@@ -2490,10 +2703,25 @@
       "commercial-unit-tenancy",
       "storefront-kit"
     ],
-    "want": "The 46 vacant shops OSM records appear as papered-over windows, for-lease signs and empty interiors, and over time some close and new tenants fit out units, so plazas change the way they really do.",
+    "want": "The 46 vacant shops OSM records in Waterloo and 20 in Kitchener appear as papered-over windows, for-lease signs and empty interiors, and over time some close and new tenants fit out units, so plazas and downtown blocks change the way they really do.",
     "refs": [
       "https://wiki.openstreetmap.org/wiki/Key:shop"
     ]
+  },
+  {
+    "id": "neighbourhood-corner-store-buildings",
+    "title": "Corner store buildings in older neighbourhoods",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "building-shell-generator",
+      "storefront-kit",
+      "commercial-unit-tenancy"
+    ],
+    "needs": [],
+    "want": "Two-storey buildings at street corners in both cities' pre-war neighbourhoods, with a shop front cut on the angle or along one side, a flat above and a side door, now holding variety stores, takeout, barbers and cafes or converted back to houses. They give the grid streets around downtown Kitchener and Uptown Waterloo their small daily errands, and their owners often live upstairs.",
+    "refs": []
   },
   {
     "id": "real-estate-and-rental-states",
@@ -2544,9 +2772,10 @@
       "building-shell-generator",
       "property-condition-and-wear"
     ],
-    "want": "Houses show roofing jobs, new siding, kitchen gut renovations with dumpsters in the driveway and teardowns replaced by infill or student rentals, progressing over game weeks the way Northdale and Uptown change.",
+    "want": "Houses show roofing jobs, new siding, kitchen gut renovations with dumpsters in the driveway, backyard homes going up and teardowns replaced by infill or student rentals, progressing over game weeks the way Northdale, Uptown and Kitchener's older neighbourhoods change under its four-units-per-lot rules.",
     "refs": [
-      "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf"
+      "https://www.waterloo.ca/media/i0vhabzf/2012-urban-design-and-built-form-guidelines.pdf",
+      "https://www.kitchener.ca/ADUs"
     ]
   },
   {
@@ -2574,7 +2803,7 @@
       "building-occupancy-registry",
       "game-clock"
     ],
-    "want": "The physical clutter of term changeover: at the end of April and late August, curbs in Northdale and around Laurier fill with mattresses, couches, boxes and broken furniture, apartment elevators get padded walls and booking signs, and empty units sit stripped for a few days.",
+    "want": "The physical clutter of term changeover: at the end of April and late August, curbs in Northdale, around Laurier and near Conestoga's Doon campus fill with mattresses, couches, boxes and broken furniture, apartment elevators get padded walls and booking signs, and empty units sit stripped for a few days.",
     "refs": []
   },
   {
@@ -2720,11 +2949,14 @@
     "kind": "asset",
     "basis": "place",
     "tier": 2,
-    "want": "The indoor pools at the PAC, the Waterloo Memorial Recreation Complex and the community centres, with lane ropes, diving boards, deck tiles, bleachers, change rooms and lifeguard chairs, and the humid air and echo of a pool hall, built on the water the swimming and diving mechanics use.",
+    "want": "The indoor pools at the PAC, the Waterloo Memorial Recreation Complex and Waterloo's community centres, and Kitchener's at the Breithaupt Centre, Cameron Heights, the Cowan Recreation Centre, Forest Heights and the Lyle Hallman pool, with lane ropes, diving boards, deck tiles, bleachers, change rooms and lifeguard chairs, and the humid air and echo of a pool hall, built on the water the swimming and diving mechanics use.",
     "deps": [
       "water-bodies-system",
       "asset-pipeline",
       "material-library"
+    ],
+    "refs": [
+      "https://www.kitchener.ca/pools"
     ]
   },
   {

@@ -11,11 +11,11 @@
       "save-state",
       "resident-model"
     ],
-    "want": "One record for each of the roughly 200 named places outside campus on this list: OpenStreetMap outline and ID, address, storeys, public and staff-only zones, daily opening hours (WPL Main opens Mon to Thu 9:30 to 21:00 and Sun 13:00 to 16:00, Conestoga Mall closes at 18:00 on Saturday) and the staff roles that work there. Routines, shops, police, the map and fast travel read it, so the library locks at 21:00, bars fill after 22:00 and a landmark's workers are real residents.",
+    "want": "One record for each of the roughly 350 named places outside campus on this list in Waterloo and Kitchener: OpenStreetMap outline and ID, address, storeys, public and staff-only zones, daily opening hours (WPL Main opens Mon to Thu 9:30 to 21:00, Conestoga Mall closes at 18:00 on Saturday, the Kitchener Market runs outdoors on Saturdays from 7:00 to 14:00 while its hall is restored) and the staff roles that work there. Routines, shops, police, the map and fast travel read it, so libraries lock at closing, bars fill after 22:00 and a landmark's workers are real residents.",
     "refs": [
       "https://www.openstreetmap.org/way/43251385",
       "https://www.openstreetmap.org/way/165512577",
-      "https://www.waterloo.ca/council-and-city-administration/city-hall-service-centre-and-city-facilities/waterloo-public-square/"
+      "https://www.kitchenermarket.ca/"
     ]
   },
   {
@@ -33,7 +33,7 @@
       "level-of-detail",
       "building-access-and-locks"
     ],
-    "want": "Shared rules every landmark interior follows: how floor plans, photos and fire-exit plans become walkable floors, where public space ends and staff-only rooms begin, real-size room plates and wayfinding signs printed on the object, washrooms, stairs, lifts and service counters, and separate breakable walls and glass. Lets 150 landmark builders produce interiors that feel like one city and that residents can path through.",
+    "want": "Shared rules every landmark interior follows: how floor plans, photos and fire-exit plans become walkable floors, where public space ends and staff-only rooms begin, real-size room plates and wayfinding signs printed on the object, washrooms, stairs, lifts and service counters, and separate breakable walls and glass. Lets the 250 or so landmark builders across Waterloo and Kitchener produce interiors that feel like one region and that residents can path through.",
     "refs": [
       "https://www.waterloo.ca/media/lqwmsdts/rim-park_indoor_map.pdf",
       "https://www.waterloo.ca/media/nknnyxzi/waterloo-park-map.pdf"
@@ -2470,11 +2470,11 @@
       "childrens-play",
       "playground-equipment"
     ],
-    "want": "All of the city's roughly 35 elementary schools, from MacGregor and Elizabeth Ziegler near Uptown to Abraham Erb, Vista Hills and Edna Staebler in the west and St. Luke and Lexington in the east, each with its real massing, portables, yard and playground. Parents drop children off at 8:30 and pick up at 15:00.",
+    "want": "All of the region's public and Catholic elementary schools, about 35 in Waterloo and about 60 in Kitchener from OpenStreetMap and the two school boards: MacGregor and Elizabeth Ziegler near Uptown, Suddaby on Frederick Street and Margaret Avenue near downtown Kitchener, Vista Hills and Edna Staebler in west Waterloo and Groh, Janet Metcalfe and St. Boniface in the new south Kitchener suburbs, each with its real massing, portables, yard and playground. Parents drop children off at 8:30 and pick up at 15:00.",
     "refs": [
       "https://www.openstreetmap.org/way/43251387",
-      "https://www.openstreetmap.org/way/67691565",
-      "https://www.openstreetmap.org/way/167714013"
+      "https://www.openstreetmap.org/way/135623360",
+      "https://www.openstreetmap.org/way/382536719"
     ]
   },
   {
@@ -2712,11 +2712,11 @@
       "material-library",
       "placement-data"
     ],
-    "want": "The city's other 30 or so churches, chapels and temples, including Holy Saviour Anglican at 33 Allen East, United Mennonite at 15 George, Our Lady of Lourdes at 173 Lourdes, Mount Zion Lutheran at 29 Westmount South, Parkminster United at 275 Erb East, Fo Guang Shan at 9 Elgin and the Kingdom Hall at 185 Swallow, each with its real exterior and a sanctuary interior from a shared kit.",
+    "want": "The places of worship without their own item, about 30 in Waterloo and about 100 in Kitchener on OpenStreetMap: Holy Saviour Anglican at 33 Allen East, Our Lady of Lourdes at 173 Lourdes and Fo Guang Shan at 9 Elgin in Waterloo, and Sacred Heart at 66 Shanley, St. Joseph's at 148 Madison South, Al-Salaam Islamic Centre at 300 Mill, Holy Trinity Serbian Orthodox at 700 Fischer-Hallman, the Eritrean, Coptic and Romanian Orthodox churches and the many Mennonite, Lutheran, Baptist and immigrant congregations in Kitchener, each with its real exterior and a sanctuary interior from a shared kit.",
     "refs": [
       "https://www.openstreetmap.org/way/43250585",
-      "https://www.openstreetmap.org/way/43250571",
-      "https://www.openstreetmap.org/way/67790556"
+      "https://www.openstreetmap.org/way/43250678",
+      "https://www.openstreetmap.org/way/144553702"
     ]
   },
   {
@@ -2817,11 +2817,11 @@
       "clinics-pharmacies-and-health-cards",
       "healing-and-treatment"
     ],
-    "want": "The city's walk-in clinics, family practices and imaging centres, such as Waterloo Walk-in at 170 University West, Laurelwood Medical, Eastbridge Walk-in, True North Imaging and the Boardwalk medical towers, placed at their real addresses with real signs and entrances. Waterloo has no hospital, so minor injuries are treated here and serious ones go to Kitchener.",
+    "want": "The walk-in clinics, family practices and imaging centres of both cities, such as Waterloo Walk-in at 170 University West, Laurelwood Medical, True North Imaging and the Boardwalk medical towers in Waterloo and the K-W Urgent Care Clinic at 751 Victoria South, the Westheights Medical Centre, the family health teams on Highland Road West and the medical offices at 535 Park Street in Kitchener, placed at their real addresses with real signs and entrances. Minor injuries are treated here and serious ones go to the Kitchener hospitals.",
     "refs": [
       "https://www.openstreetmap.org/way/39606061",
-      "https://www.openstreetmap.org/node/7797826468",
-      "https://www.openstreetmap.org/node/1566651687"
+      "https://www.openstreetmap.org/node/9097956309",
+      "https://www.openstreetmap.org/way/173000562"
     ]
   },
   {
@@ -2857,11 +2857,11 @@
       "retirees-routines",
       "seniors-residences"
     ],
-    "want": "Luther Village on the Park, Chartwell Terrace on the Square at 100 Caroline South, Parkwood Mennonite Home, The Westhill, the Court at Laurelwood, the Village at University Gates and Hospice Waterloo Region at 100 Solstice Way, with lobbies, dining rooms and visiting hours.",
+    "want": "The retirement residences, long-term care homes and hospice of both cities: Luther Village on the Park, Chartwell Terrace on the Square, Parkwood Mennonite Home, The Westhill and Hospice Waterloo Region in Waterloo, and Sunnyside Home at 247 Franklin North, Trinity Village at 2727 Kingsway, the Village of Winston Park at 695 Block Line, Lanark Heights, A.R. Goudie at 369 Frederick and Forest Heights at 60 Westheights in Kitchener, with lobbies, dining rooms and visiting hours.",
     "refs": [
       "https://www.openstreetmap.org/way/145387377",
-      "https://www.openstreetmap.org/way/202030977",
-      "https://www.openstreetmap.org/way/1292770835"
+      "https://www.openstreetmap.org/way/172173436",
+      "https://www.openstreetmap.org/way/783385972"
     ]
   },
   {
@@ -2880,11 +2880,11 @@
       "city-tree-inventory",
       "vegetation-placement-rules"
     ],
-    "want": "Mount Hope Cemetery at 175 Moore Avenue, Parkview Cemetery at 335 University Avenue East and the Erb Street Mennonite Cemetery, with real headstone rows, mausoleums, gates and mature trees. Quiet at night and used for funerals by day.",
+    "want": "The cemeteries of both cities: Parkview Cemetery at 335 University Avenue East and the Erb Street Mennonite Cemetery in Waterloo, and the City of Kitchener's Mount Hope Cemetery at 175 Moore Avenue, Woodland, Williamsburg with its Dedication Centre, Bridgeport and Free Church and Kinzie-Biehn cemeteries, plus Beth Jacob Cemetery at 669 Victoria South and the First Mennonite and St. Peter's Lutheran churchyards, with real headstone rows, mausoleums, gates and mature trees. Quiet at night and used for funerals by day.",
     "refs": [
+      "https://www.kitchenercemeteries.ca/",
       "https://www.openstreetmap.org/way/39969970",
-      "https://www.openstreetmap.org/way/43648252",
-      "https://www.openstreetmap.org/way/39969958"
+      "https://www.openstreetmap.org/way/43358673"
     ]
   },
   {
@@ -3243,11 +3243,1935 @@
       "placement-data",
       "classroom-kit"
     ],
-    "want": "The Beckett School at 190 Lester, Kitchener-Waterloo Bilingual School, the Ontario masonry and roofing training centres off Weber North and the tutoring centres like Kumon and Mathnasium, each a small classroom building.",
+    "want": "The private schools and training centres of both cities: the Beckett School at 190 Lester, Kitchener-Waterloo Bilingual School at 600 Erb West and the masonry and roofing training centres off Weber North in Waterloo, and Laurentian Hills Christian School, Sunshine Montessori at 10 Boniface, Maple Grove School at 160 Courtland East, Scholars' Hall at 888 Trillium and Emmanuel Bible College at 100 Fergus in Kitchener, plus tutoring centres like Kumon and Mathnasium, each a small classroom building.",
     "refs": [
-      "https://www.openstreetmap.org/way/193324865",
-      "https://www.openstreetmap.org/way/205152146",
-      "https://www.openstreetmap.org/way/157722961"
+      "https://www.openstreetmap.org/way/157722961",
+      "https://www.openstreetmap.org/way/177423151",
+      "https://www.openstreetmap.org/way/159854992"
+    ]
+  },
+  {
+    "id": "downtown-kitchener-king-street-frontages",
+    "title": "Downtown Kitchener King Street building frontages",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "ground-surfaces",
+      "storefront-kit",
+      "business-signage-family",
+      "shop-layout-generator",
+      "main-street-commercial-blocks"
+    ],
+    "needs": [
+      "King Street streetscape through downtown Kitchener"
+    ],
+    "want": "Every building face on King Street from Victoria Street to Cedar Street and the first block of each cross street: the 1893 Walper Hotel at King and Queen, the former Goudie's department store that now holds THEMUSEUM at 10 King West, Market Square's glass clock tower at King and Frederick, the Conrad Centre at 36 King West and the two and three storey brick blocks of the bar strip from 87 to 165 King West. Each ground floor is split into real shopfront bays so every downtown bar, restaurant and shop item slots into its own bay.",
+    "refs": [
+      "https://www.openstreetmap.org/way/132686345",
+      "https://www.openstreetmap.org/node/761250534",
+      "https://www.openstreetmap.org/way/43352702"
+    ]
+  },
+  {
+    "id": "wrhn-midtown-hospital",
+    "title": "WRHN @ Midtown hospital (former Grand River Hospital) and the hospital heliport",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "hospital-emergency-care",
+      "paramedic-vehicles"
+    ],
+    "want": "The region's main hospital at 835 King Street West, opened as the Berlin-Waterloo Hospital in 1895, Grand River Hospital from 1995 and WRHN @ Midtown since the April 2025 merger with St. Mary's, with the emergency department and ambulance bay, the Grand River Regional Cancer Centre, childbirth and children's wards and the ION stop at its door. The ground-level hospital heliport a few blocks south serves both Kitchener hospitals, with about 100 air ambulance flights a year at last count in 2017, so a landing helicopter is a regular sight.",
+    "refs": [
+      "https://www.openstreetmap.org/way/140180455",
+      "https://www.openstreetmap.org/way/1222786409",
+      "https://en.wikipedia.org/wiki/Grand_River_Hospital"
+    ]
+  },
+  {
+    "id": "wrhn-queens-blvd-hospital",
+    "title": "WRHN @ Queen's Blvd. hospital (former St. Mary's General Hospital)",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "hospital-emergency-care",
+      "paramedic-vehicles"
+    ],
+    "want": "The 197-bed adult acute-care hospital at 911 Queen's Boulevard, founded as St. Mary's by the Sisters of St. Joseph and renamed after the 2025 merger, home of the Regional Cardiac Care Centre opened in 2003 and a 24-hour emergency department, with about 2,000 staff, physicians and volunteers. Ambulances bring heart patients here from across the region.",
+    "refs": [
+      "https://www.openstreetmap.org/relation/14195069",
+      "https://en.wikipedia.org/wiki/St._Mary's_General_Hospital_(Kitchener,_Ontario)"
+    ]
+  },
+  {
+    "id": "kitchener-market",
+    "title": "Kitchener Market",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "market-stalls-and-vendor-tents",
+      "food-service-orders",
+      "shop-service-flow"
+    ],
+    "want": "The market hall at 300 King Street East that opened in 2004, with the Saturday farmers' market, food hall vendors, cooking classes and event rentals. An electrical fire at a vendor's stall on 12 July 2026 spread smoke and soot through the building, so the hall stays closed for restoration while the farmers' market runs outdoors on Saturdays from 7:00 to 14:00; the game starts in that state and reopens the hall when restoration ends.",
+    "refs": [
+      "https://www.openstreetmap.org/way/132240782",
+      "https://www.kitchenermarket.ca/",
+      "https://www.kitchener.ca/news/kitchener-market-updates/"
+    ]
+  },
+  {
+    "id": "victoria-park-kitchener",
+    "title": "Victoria Park",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "ground-surfaces",
+      "placement-data",
+      "city-tree-inventory",
+      "vegetation-placement-rules",
+      "water-bodies-system",
+      "creeks-and-streams",
+      "footbridges",
+      "multi-use-trails"
+    ],
+    "want": "Downtown Kitchener's park on land the town bought from the Schneider farm in 1895: Victoria Lake fed by Schneider Creek around three islands and their bridges, the pavilion facing the water, the bandstand, the 1929 boathouse, the clock tower from the 1924 city hall at the Gaukel Street entrance, the 1911 bronze Queen Victoria statue and the Indigenous Peoples Gathering Space, entered from Gaukel, Joseph, Jubilee, Schneider and Roland and the Iron Horse Trail. Dog walkers, office lunches by the lake and summer festivals all happen here.",
+    "refs": [
+      "https://www.openstreetmap.org/way/154791390",
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener",
+      "https://www.kitchener.ca/parks-and-trails/parks/victoria-park/"
+    ]
+  },
+  {
+    "id": "kitchener-memorial-auditorium",
+    "title": "Kitchener Memorial Auditorium Complex (The Aud)",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "spectating",
+      "sports-rules",
+      "event-crowd-behaviour",
+      "surface-parking-lots"
+    ],
+    "needs": [
+      "Kitchener Rangers OHL games"
+    ],
+    "want": "The arena complex at 400 East Avenue by the Ottawa Street interchange: the Aud's Dom Cardillo Arena with 7,234 seats and 26 suites, home of the OHL Kitchener Rangers in a building first opened in 1950 and expanded three times, the Kinsmen and Kiwanis community arenas, Jack Couch baseball stadium, Centennial Stadium for track, soccer and football and the skatepark outside. Game nights pack the lots and East Avenue, and concerts take over the arena floor.",
+    "refs": [
+      "https://www.openstreetmap.org/way/67791260",
+      "https://en.wikipedia.org/wiki/Kitchener_Memorial_Auditorium_Complex",
+      "https://www.openstreetmap.org/way/67791255"
+    ]
+  },
+  {
+    "id": "centre-in-the-square",
+    "title": "Centre In The Square and the Kitchener-Waterloo Art Gallery",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "spectating",
+      "stage-and-event-rigs"
+    ],
+    "want": "The performing arts centre at 101 Queen Street North that opened in September 1980, with the 2,047-seat Raffi Armenian Theatre, the largest hall in the region and home of the Kitchener-Waterloo Symphony, the smaller Studio Theatre and the Kitchener-Waterloo Art Gallery inside. Nearly 200,000 people a year come for Broadway tours, comedy and the symphony, so Queen Street and its parking fill before each show.",
+    "refs": [
+      "https://www.openstreetmap.org/way/43352724",
+      "https://www.openstreetmap.org/way/135624636",
+      "https://en.wikipedia.org/wiki/Centre_In_The_Square"
+    ]
+  },
+  {
+    "id": "themuseum",
+    "title": "THEMUSEUM",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard"
+    ],
+    "want": "The art and technology museum at 10 King Street West in the former Goudie's department store, which closed in 1988 and reopened as the Waterloo Regional Children's Museum in 2003 before taking its current name in 2010, with rotating interactive exhibits over several floors and the TriCon convention. Families and school groups fill it on weekdays and holidays.",
+    "refs": [
+      "https://www.openstreetmap.org/node/761250534",
+      "https://en.wikipedia.org/wiki/TheMuseum"
+    ]
+  },
+  {
+    "id": "fairview-park-mall",
+    "title": "Fairview Park Mall",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "shop-layout-generator",
+      "private-security-and-bouncers",
+      "surface-parking-lots",
+      "big-box-stores"
+    ],
+    "want": "The region's largest mall at 2960 Kingsway Drive, opened in 1966, about 730,000 square feet and some 120 stores between Kingsway, Wilson, Fairway Road and Highway 8, with a Walmart Supercentre anchor, the old Sears wing split into Winners, Sport Chek, Mark's and an RBC branch and the empty Hudson's Bay wing closed in 2025. Sold by Cadillac Fairview to Westcliff in December 2024, it is part busy and part waiting for redevelopment, with the ION terminus beside it.",
+    "refs": [
+      "https://www.openstreetmap.org/way/68282457",
+      "https://en.wikipedia.org/wiki/Fairview_Park_Mall"
+    ]
+  },
+  {
+    "id": "ion-station-central",
+    "title": "ION Central Station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
+    ],
+    "want": "The stop on both sides of King Street just north of Victoria Street, where the line splits into the downtown one-way pair, beside the University of Waterloo School of Pharmacy, the Kaufman Lofts and the Breithaupt Block. It is the planned site of the Kitchener Central transit hub for GO, VIA and intercity buses, so empty lots around it wait for that project.",
+    "refs": [
+      "https://www.openstreetmap.org/node/5157292632",
+      "https://en.wikipedia.org/wiki/Kitchener_Central_Station"
+    ]
+  },
+  {
+    "id": "ion-station-grand-river-hospital",
+    "title": "ION Grand River Hospital station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
+    ],
+    "want": "The stop on King Street West at the hospital near the Waterloo border, with its anchor wall and one of the line's public artworks, used by patients, visitors and hospital shift workers at every hour.",
+    "refs": [
+      "https://www.openstreetmap.org/node/11961617802",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "ion-station-fairway",
+    "title": "ION Fairway station and bus terminal",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles",
+      "grt-bus-fleet",
+      "grt-network-and-timetables"
+    ],
+    "want": "The southern terminus beside Fairway Road west of Fairview Park Mall, where trains turn back and many GRT routes and the ION Bus to Cambridge start and end, with its anchor wall and public art. Shoppers, students heading to Conestoga and transfer passengers crowd its bus loop.",
+    "refs": [
+      "https://www.openstreetmap.org/node/5030621624",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "ion-station-kitchener-city-hall",
+    "title": "ION Kitchener City Hall station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
+    ],
+    "want": "The northbound stop on Duke Street behind City Hall, part of the downtown one-way pair with Frederick, serving City Hall, the Duke Street office towers and the King Street bars.",
+    "refs": [
+      "https://www.openstreetmap.org/node/6538855848",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "ion-station-frederick",
+    "title": "ION Frederick station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
+    ],
+    "want": "The northbound stop on Duke Street at Frederick Street, closest to the courthouse, the Region's headquarters, Central Division police and Market Square.",
+    "refs": [
+      "https://www.openstreetmap.org/node/6538855868",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "ion-station-victoria-park",
+    "title": "ION Victoria Park station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
+    ],
+    "want": "The southbound stop on Charles Street, part of the downtown one-way pair with Queen, and the gateway from downtown to Victoria Park and the Tannery.",
+    "refs": [
+      "https://www.openstreetmap.org/node/6538855858",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "ion-station-queen",
+    "title": "ION Queen station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
+    ],
+    "want": "The southbound stop on Charles Street at Queen Street, steps from the Walper Hotel, The Working Centre and the King Street West bar strip.",
+    "refs": [
+      "https://www.openstreetmap.org/node/6538855865",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "ion-station-kitchener-market",
+    "title": "ION Kitchener Market station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
+    ],
+    "want": "The stop on Charles Street East beside the Kitchener Market, with one of the line's public artworks; on Saturday mornings it fills with market shoppers carrying bags of produce.",
+    "refs": [
+      "https://www.openstreetmap.org/node/6538855869",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "ion-station-borden",
+    "title": "ION Borden station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
+    ],
+    "want": "The stop on Charles Street East at Borden Avenue, where the line turns southwest onto the Ottawa Street and Borden Avenue one-way pair, serving the older east-end houses.",
+    "refs": [
+      "https://www.openstreetmap.org/node/6538855873",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "ion-station-mill",
+    "title": "ION Mill station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
+    ],
+    "want": "The stop at Mill Street where the line leaves the street for the CN rail corridor and its tunnel under the Conestoga Parkway, with public art, serving the Mill-Courtland neighbourhood.",
+    "refs": [
+      "https://www.openstreetmap.org/node/4767331703",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "ion-station-block-line",
+    "title": "ION Block Line station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "ion-stop-platforms",
+      "ion-light-rail-vehicles"
+    ],
+    "want": "The stop beside Courtland Avenue at Block Line Road on the rail corridor, with public art, serving the Block Line industrial strip and the houses around it.",
+    "refs": [
+      "https://www.openstreetmap.org/node/5030618311",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
+    "id": "sportsworld-station",
+    "title": "Sportsworld Station bus terminal and park-and-ride",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "navigation",
+      "grt-bus-fleet",
+      "go-and-intercity-coaches",
+      "surface-parking-lots"
+    ],
+    "want": "The bus terminal and park-and-ride by Sportsworld Drive and King Street East near Highway 401, used by the ION Bus 302 to Cambridge, local GRT routes and GO buses, at the south edge of the map. Commuters park here for the bus to Toronto.",
+    "refs": [
+      "https://www.openstreetmap.org/node/11963173622",
+      "https://www.openstreetmap.org/way/429478298"
+    ]
+  },
+  {
+    "id": "the-tannery",
+    "title": "The Tannery at 151 Charles Street West",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "mid-rise-office-buildings",
+      "office-workers-routines",
+      "food-service-orders"
+    ],
+    "want": "The converted Lang Tannery factory at 151 Charles Street West, now the Communitech tech hub, software company offices, the Abe Erb brewpub and The Civil restaurant inside its brick and timber halls. Tech workers fill it on weekdays and its bars after work.",
+    "refs": [
+      "https://www.openstreetmap.org/way/67691627",
+      "https://www.openstreetmap.org/node/12236386966",
+      "https://www.openstreetmap.org/node/4965137317"
+    ]
+  },
+  {
+    "id": "breithaupt-block",
+    "title": "Breithaupt Block and the Google Kitchener office",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "mid-rise-office-buildings",
+      "office-workers-routines"
+    ],
+    "want": "The old factory block north of the main line at 20 to 51 Breithaupt Street, rebuilt as offices for Google Canada's Kitchener engineering teams in the brick buildings and their newer glass wings, a short walk from Central Station and the Spurline Trail. Engineers bike in and the badge-only floors stay locked to visitors.",
+    "refs": [
+      "https://www.openstreetmap.org/relation/13559718",
+      "https://www.openstreetmap.org/way/616035435",
+      "https://en.wikipedia.org/wiki/Kitchener_Central_Station"
+    ]
+  },
+  {
+    "id": "uw-health-sciences-campus",
+    "title": "University of Waterloo Health Sciences Campus in downtown Kitchener",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "classroom-kit",
+      "university-enrolment-and-grades"
+    ],
+    "want": "The School of Pharmacy at 10A Victoria Street South and the rest of the Health Sciences Campus beside Central Station, with lecture halls, labs and student lounges. Pharmacy students ride ION between here and the main campus.",
+    "refs": [
+      "https://www.openstreetmap.org/way/132778102",
+      "https://www.openstreetmap.org/way/172310129",
+      "https://en.wikipedia.org/wiki/Kitchener_Central_Station"
+    ]
+  },
+  {
+    "id": "conestoga-college-doon",
+    "title": "Conestoga College Doon campus",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "classroom-kit",
+      "university-enrolment-and-grades",
+      "surface-parking-lots"
+    ],
+    "want": "Conestoga's main campus at 299 Doon Valley Drive at the south end of Kitchener, with the central administration, most of the college's programs, trades and engineering shops, large parking lots and the GRT stop at Door 3. In the early 2020s 70 to 81 percent of its students were international, mostly from India, until federal caps cut that number from 2024, and that shows in crowded buses and shared rentals around it.",
+    "refs": [
+      "https://www.openstreetmap.org/way/141386322",
+      "https://www.openstreetmap.org/node/13953074627",
+      "https://en.wikipedia.org/wiki/Conestoga_College"
+    ]
+  },
+  {
+    "id": "chicopee-ski-and-summer-resort",
+    "title": "Chicopee Ski & Summer Resort",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "hills-and-slopes",
+      "sleds-and-toboggans",
+      "surface-parking-lots"
+    ],
+    "needs": [
+      "downhill skiing and snowboarding",
+      "chairlifts and magic carpets"
+    ],
+    "want": "The not-for-profit ski hill founded on 29 December 1934 at 396 Morrison Road, on 165 acres with a 61 m vertical drop, 11 runs, three chairlifts and two magic carpets, a tube park and the lodge, plus summer ropes courses, a climbing wall, disc golf, mountain bike trails and a BMX park. School groups, racers and families ski it all winter.",
+    "refs": [
+      "https://www.openstreetmap.org/way/68309088",
+      "https://en.wikipedia.org/wiki/Chicopee_Ski_Club",
+      "https://www.openstreetmap.org/way/241065352"
+    ]
+  },
+  {
+    "id": "bingemans",
+    "title": "Bingemans",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "amusement-venue-interiors",
+      "game-arcade-cabinets",
+      "public-swimming-pools",
+      "golf-carts-and-go-karts",
+      "food-service-orders"
+    ],
+    "needs": [
+      "water slides"
+    ],
+    "want": "The family entertainment complex at 425 Bingemans Centre Drive by the Grand River and the Conestoga Parkway: the Big Splash water park, the Kingpin bowling lounge, an arcade, mini golf, axe throwing, escape rooms, a Yuk Yuk's comedy club, a K1 Speed indoor kart track, the conference centre and the campground. Summer brings families to the slides and winter brings the Gift of Lights drive-through and office parties.",
+    "refs": [
+      "https://www.openstreetmap.org/way/963114842",
+      "https://www.openstreetmap.org/way/144121902",
+      "https://www.bingemans.com/"
+    ]
+  },
+  {
+    "id": "oktoberfest-festhallen",
+    "title": "Concordia Club and Alpine Club Oktoberfest festhallen",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "event-oktoberfest-season",
+      "private-club-access",
+      "pub-and-bar-interiors"
+    ],
+    "want": "The German clubs that run Kitchener's Oktoberfest festhallen: the Concordia Club at 429 Ottawa Street South with its hall and outdoor biergarten and the Alpine Club off Maple Avenue, alongside the Transylvania Club's festhalle. During the festival they fill with long tables, oompah bands, beer and dancing until late; the rest of the year they hold club dinners, dances and weddings.",
+    "refs": [
+      "https://www.oktoberfest.ca/festhallen/",
+      "https://www.openstreetmap.org/way/68282438",
+      "https://www.openstreetmap.org/way/209204557"
+    ]
+  },
+  {
+    "id": "pioneer-sportsmen-club",
+    "title": "Pioneer Sportsmen Club shooting range",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "firearm-licensing-and-sources"
+    ],
+    "want": "The private gun club at 211 Pioneer Tower Road in Doon, organised in 1929 as the Waterloo County Fish and Game Protective Association and incorporated in 1946, with an indoor range and wooded grounds with a members' campground, hosting winter indoor rifle leagues. Licensed members shoot here and guests need a member and a range briefing, so access is earned, not given.",
+    "refs": [
+      "https://www.openstreetmap.org/node/4459640504",
+      "https://www.openstreetmap.org/way/39612975"
+    ]
+  },
+  {
+    "id": "kitchener-collegiate-institute",
+    "title": "Kitchener-Waterloo Collegiate and Vocational School (KCI)",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "classroom-kit",
+      "school-drop-off-loops"
+    ],
+    "want": "KCI at 787 King Street West near the Waterloo border, founded in 1855 as the Berlin Senior Boys' Grammar School and on this site since 1876, a long building grown through ten additions since 1903, home of the Raiders. Students spill onto King Street and the hospital ION stop at the bell.",
+    "refs": [
+      "https://www.openstreetmap.org/way/141891767",
+      "https://en.wikipedia.org/wiki/Kitchener-Waterloo_Collegiate_and_Vocational_School"
+    ]
+  },
+  {
+    "id": "cameron-heights-collegiate",
+    "title": "Cameron Heights Collegiate Institute",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "classroom-kit",
+      "school-drop-off-loops"
+    ],
+    "want": "The downtown public high school at 301 Charles Street East with about 1,700 students, an International Baccalaureate program and one of the only two secondary-school campus radio stations in Ontario.",
+    "refs": [
+      "https://www.openstreetmap.org/way/135646553",
+      "https://en.wikipedia.org/wiki/Cameron_Heights_Collegiate_Institute"
+    ]
+  },
+  {
+    "id": "eastwood-collegiate",
+    "title": "Eastwood Collegiate Institute",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "classroom-kit",
+      "school-drop-off-loops"
+    ],
+    "want": "The 1956 high school at 760 Weber Street East by Barnett & Rieder, a long classroom block parallel to Weber Street with a broad entrance stair and a ribbed-brick gymnasium, home of the Lions, its Integrated Arts Program and strong soccer teams.",
+    "refs": [
+      "https://www.openstreetmap.org/way/158889293",
+      "https://en.wikipedia.org/wiki/Eastwood_Collegiate_Institute"
+    ]
+  },
+  {
+    "id": "kitchener-secondary-schools",
+    "title": "Kitchener's other secondary schools",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "classroom-kit",
+      "school-drop-off-loops"
+    ],
+    "want": "Forest Heights Collegiate at 255 Fischer-Hallman, Grand River Collegiate at 175 Indian Road, Huron Heights at 1825 Strasburg, St. Mary's High School at 1500 Block Line, the French public École secondaire David-Saint-Jacques at 80 Burlington and the St. Louis adult education centre on Young Street, each with its real massing, fields, bus loop and parking.",
+    "refs": [
+      "https://www.openstreetmap.org/way/141431549",
+      "https://www.openstreetmap.org/way/160744721",
+      "https://www.openstreetmap.org/way/144845957"
+    ]
+  },
+  {
+    "id": "rockway-mennonite-collegiate",
+    "title": "Rockway Mennonite Collegiate",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "classroom-kit"
+    ],
+    "want": "The independent Mennonite school for grades 7 to 12 at 110 Doon Road, founded in 1945 in a farmhouse beside the Rockway gardens, with about 300 students of many faiths and strong arts and music programs.",
+    "refs": [
+      "https://www.openstreetmap.org/way/172548515",
+      "https://en.wikipedia.org/wiki/Rockway_Mennonite_Collegiate"
+    ]
+  },
+  {
+    "id": "st-mary-our-lady-of-seven-sorrows",
+    "title": "St. Mary's Church (Our Lady of the Seven Sorrows)",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "worship-and-congregations"
+    ],
+    "want": "The Roman Catholic church at 56 Duke Street West downtown, the parish the city's St. Mary's hospital was named after, with Sunday masses, weddings and funerals.",
+    "refs": [
+      "https://www.openstreetmap.org/way/43352704",
+      "https://en.wikipedia.org/wiki/St._Mary's_General_Hospital_(Kitchener,_Ontario)"
+    ]
+  },
+  {
+    "id": "st-peters-lutheran-kitchener",
+    "title": "St. Peter's Lutheran Church",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "worship-and-congregations"
+    ],
+    "want": "The large Lutheran church at 49 Queen Street North near the courthouse and the Central Library, one of the German congregations that shaped Berlin, with its own churchyard and a busy Sunday morning.",
+    "refs": [
+      "https://www.openstreetmap.org/relation/13284590",
+      "https://www.openstreetmap.org/way/160510590"
+    ]
+  },
+  {
+    "id": "st-john-the-evangelist-kitchener",
+    "title": "St. John the Evangelist Anglican Church",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "worship-and-congregations"
+    ],
+    "want": "The downtown Anglican church at 23 Water Street North, with Sunday services, weddings and funerals in its sanctuary.",
+    "refs": [
+      "https://www.openstreetmap.org/way/67792867"
+    ]
+  },
+  {
+    "id": "st-andrews-presbyterian-kitchener",
+    "title": "St. Andrew's Presbyterian Church",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "worship-and-congregations"
+    ],
+    "want": "The Presbyterian church at 54 Queen Street North on Queen Street North near the Central Library, with Sunday services, weddings and funerals.",
+    "refs": [
+      "https://www.openstreetmap.org/way/43352707"
+    ]
+  },
+  {
+    "id": "historic-st-pauls-lutheran",
+    "title": "Historic St. Paul's Lutheran Church",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "worship-and-congregations"
+    ],
+    "want": "The Lutheran church at 137 Queen Street South near the Walper Hotel and Victoria Park, with its Sunday services and choir.",
+    "refs": [
+      "https://www.openstreetmap.org/way/67792915"
+    ]
+  },
+  {
+    "id": "first-mennonite-church-kitchener",
+    "title": "First Mennonite Church and cemetery",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "worship-and-congregations"
+    ],
+    "want": "The Mennonite church at 800 King Street East with its old graveyard beside it, the congregation descended from the Pennsylvania German settlers who founded Ebytown.",
+    "refs": [
+      "https://www.openstreetmap.org/way/67792906",
+      "https://www.openstreetmap.org/way/43358672"
+    ]
+  },
+  {
+    "id": "kitchener-masjid",
+    "title": "Kitchener Masjid",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "worship-and-congregations"
+    ],
+    "want": "The mosque at 1017 Victoria Street North with its prayer halls, wudu rooms and parking that overflows at Friday prayers and on Eid.",
+    "refs": [
+      "https://www.openstreetmap.org/way/156973419"
+    ]
+  },
+  {
+    "id": "beth-jacob-congregation",
+    "title": "Beth Jacob Congregation synagogue",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "worship-and-congregations"
+    ],
+    "want": "The Orthodox synagogue at 161 Stirling Avenue South, with its sanctuary, social hall and the congregation's cemetery at 669 Victoria Street South.",
+    "refs": [
+      "https://www.openstreetmap.org/way/67792838",
+      "https://www.openstreetmap.org/way/39969913"
+    ]
+  },
+  {
+    "id": "kitchener-community-centres",
+    "title": "Kitchener community centres",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "placement-data"
+    ],
+    "want": "The city's community centres: Breithaupt at 350 Margaret with its indoor pool, Bridgeport, Centreville Chicopee at 141 Morgan, Chandler Mowat, Country Hills at 100 Rittenhouse, Doon Pioneer Park with its library branch, the Downtown Community Centre at 35B Weber West, Forest Heights, Huron, Kingsdale with its outdoor pool, Mill Courtland, Rockway, Stanley Park, Victoria Hills, Williamsburg and Southwest, each with gyms, program rooms and front desks. Seniors, children's programs and neighbourhood associations use them all day.",
+    "refs": [
+      "https://www.kitchener.ca/en/recreation-and-sports/community-centres.aspx",
+      "https://www.openstreetmap.org/way/67792407",
+      "https://www.openstreetmap.org/way/165615203"
+    ]
+  },
+  {
+    "id": "kitchener-arenas-and-pools",
+    "title": "Kitchener arenas, pools and YMCA",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "public-swimming-pools",
+      "sport-swimming-lanes",
+      "placement-data"
+    ],
+    "want": "The city's other rinks and pools: the Activa Sportsplex at 155 Lennox Lewis Way, the Grand River Recreation Complex on Indian Road, the Sportsworld Crossing twin pads, Lions Arena at 20 Rittenhouse Road, Queensmount Arena, the Breithaupt and Forest Heights indoor pools, the Harry Class and Wilson outdoor pools and the A.R. Kaufman YMCA. Minor hockey fills the rinks before dawn and on weekends, and lane swims run at lunch.",
+    "refs": [
+      "https://www.openstreetmap.org/way/164280381",
+      "https://www.openstreetmap.org/way/159764428",
+      "https://www.openstreetmap.org/way/220042620"
+    ]
+  },
+  {
+    "id": "bobby-obriens-and-the-hub",
+    "title": "Bobby O'Brien's and The Hub",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "pub-and-bar-interiors",
+      "food-service-orders",
+      "private-security-and-bouncers",
+      "alcohol-cannabis-and-age-rules"
+    ],
+    "want": "The Irish pub and the live music venue and themed nightclub The Hub, which opened in 2022 and is a gathering place for the local queer community, both at 125 King Street West. The pub fills on game nights and the club after 22:00.",
+    "refs": [
+      "https://www.openstreetmap.org/node/648845146",
+      "https://www.openstreetmap.org/node/8784361290"
+    ]
+  },
+  {
+    "id": "aok-craft-beer-arcade",
+    "title": "AOK Craft Beer + Arcade",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "pub-and-bar-interiors",
+      "game-arcade-cabinets",
+      "alcohol-cannabis-and-age-rules"
+    ],
+    "want": "The bar at 165 King Street West with craft beer taps and a room of arcade machines, busy with friends on weeknights.",
+    "refs": [
+      "https://www.openstreetmap.org/node/7263571006"
+    ]
+  },
+  {
+    "id": "downtown-kitchener-bars-and-restaurants",
+    "title": "Downtown Kitchener bars and restaurants",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "pub-and-bar-interiors",
+      "food-service-orders",
+      "alcohol-cannabis-and-age-rules",
+      "downtown-kitchener-king-street-frontages"
+    ],
+    "want": "The rest of downtown's drinking and eating places at their real addresses: the Grand Trunk Saloon at 87 King West, Volume Lounge at 151 King West, Don Julio Tacos & Tequila Bar at 147 King West, Tamasha at 45 King West, the Real Deal Sportsbar & Billiards at 352 King West, Players at 8 Water North, La Lola Tapas Bar at 26 Benton, Odd Duck and the Grand Surf Lounge on Ontario South and the Latin American, Vietnamese, East African and Indian restaurants along King Street East.",
+    "refs": [
+      "https://www.openstreetmap.org/node/2098921324",
+      "https://www.openstreetmap.org/node/974207040",
+      "https://www.openstreetmap.org/node/4032267077"
+    ]
+  },
+  {
+    "id": "belmont-village",
+    "title": "Belmont Village",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "storefront-kit",
+      "business-signage-family",
+      "shop-layout-generator",
+      "main-street-commercial-blocks",
+      "food-service-orders"
+    ],
+    "want": "The small walkable main street of shops, cafes, clinics and restaurants on Belmont Avenue West around the 500 to 750 blocks, with the Arabella Park beer bar at 740, the Belmont Village Church at 546 and the professional centre at 564. Westmount and Victoria Park neighbours walk here for coffee and dinner.",
+    "refs": [
+      "https://www.openstreetmap.org/node/1819205379",
+      "https://www.openstreetmap.org/node/9621573113",
+      "https://www.openstreetmap.org/way/125759960"
+    ]
+  },
+  {
+    "id": "kitchener-cinemas",
+    "title": "Cineplex Kitchener and the Apollo Cinema",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "shop-service-flow"
+    ],
+    "want": "The multiplex Cineplex Cinemas Kitchener and VIP at 225 Fairway Road South with its lobby, concession, VIP lounge and auditoriums, and the independent Apollo Cinema at 141 Ontario Street North downtown with art-house films.",
+    "refs": [
+      "https://www.openstreetmap.org/way/458503468",
+      "https://www.openstreetmap.org/node/4777602686"
+    ]
+  },
+  {
+    "id": "kitchener-small-theatres",
+    "title": "Registry Theatre and Conrad Centre for the Performing Arts",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "stage-and-event-rigs",
+      "spectating"
+    ],
+    "want": "Downtown's small stages: the Registry Theatre at 122 Frederick Street and the Conrad Centre for the Performing Arts at 36 King Street West, home to local theatre companies, folk concerts and readings in the evenings.",
+    "refs": [
+      "https://www.openstreetmap.org/node/1162442212",
+      "https://www.openstreetmap.org/way/138594027"
+    ]
+  },
+  {
+    "id": "sportsworld-crossing",
+    "title": "Sportsworld Crossing power centre",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "big-box-stores",
+      "shop-layout-generator",
+      "surface-parking-lots"
+    ],
+    "want": "The power centre at King Street East and Highway 401 around 50 Sportsworld Crossing Road, with Costco, big-box stores, chain restaurants and the twin-pad arena beside Sportsworld Station, at the south edge of the map.",
+    "refs": [
+      "https://www.openstreetmap.org/way/824686369",
+      "https://www.openstreetmap.org/node/12718396665"
+    ]
+  },
+  {
+    "id": "fairway-road-power-centre",
+    "title": "Fairway Road South power centres",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "big-box-stores",
+      "strip-plaza-buildings",
+      "shop-layout-generator",
+      "surface-parking-lots"
+    ],
+    "want": "The big-box strip along Fairway Road South that grew up around Fairview Park: Canadian Tire at 385, the Fairway Plaza blocks at 560, 589 and 655 with Marshalls, the Cineplex at 225 and the restaurants and hotels toward King Street East. Weekend traffic backs up at every light.",
+    "refs": [
+      "https://www.openstreetmap.org/way/39661761",
+      "https://www.openstreetmap.org/node/475477586",
+      "https://www.openstreetmap.org/way/144276553"
+    ]
+  },
+  {
+    "id": "the-boardwalk-kitchener",
+    "title": "The Boardwalk (Kitchener side)",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "big-box-stores",
+      "shop-layout-generator",
+      "the-boardwalk-waterloo"
+    ],
+    "want": "The Kitchener half of the power centre on Ira Needles Boulevard, with Walmart at 100 The Boardwalk, Marshalls at 225 and the medical and office buildings near 235, joined to the Waterloo side by the same parking lots and ring road.",
+    "refs": [
+      "https://www.openstreetmap.org/way/172999869",
+      "https://www.openstreetmap.org/node/1838325468",
+      "https://www.openstreetmap.org/node/7926265331"
+    ]
+  },
+  {
+    "id": "paramedic-stations",
+    "title": "Region of Waterloo paramedic stations",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "paramedic-vehicles",
+      "paramedic-response"
+    ],
+    "want": "The Region's paramedic bases, including the station at 100 Weber Street West near downtown Kitchener and the North headquarters near the Boardwalk, with ambulance bays, crew rooms, supply stores and the apron where crews check their trucks at shift change. Ambulances for both cities leave from the nearest one.",
+    "refs": [
+      "https://www.openstreetmap.org/way/557503542",
+      "https://www.openstreetmap.org/way/887998776"
+    ]
+  },
+  {
+    "id": "waterloo-region-museum-doon-village",
+    "title": "Ken Seiling Waterloo Region Museum and Doon Heritage Village",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "ground-surfaces"
+    ],
+    "want": "The Region's museum at 10 Huron Road, opened in 2010 with its galleries and archives, and the 60-acre Doon Heritage Village behind it that recreates rural Waterloo County in 1914 with more than 22 buildings, among them the Grand Trunk Petersburg station, a blacksmith, a weavery, a general store and a church. The village reopened on 1 July 2026 after years of renovation and runs from May to December with costumed staff.",
+    "refs": [
+      "https://www.openstreetmap.org/way/144763561",
+      "https://www.openstreetmap.org/way/144763562",
+      "https://en.wikipedia.org/wiki/Doon_Heritage_Village"
+    ]
+  },
+  {
+    "id": "kitchener-city-hall",
+    "title": "Kitchener City Hall and Carl Zehr Square",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "ice-skating",
+      "events-calendar",
+      "event-barricades",
+      "fines-and-collections"
+    ],
+    "want": "The 1993 city hall at 200 King Street West by Kuwabara Payne McKenna Blumberg, filling the block of King, College, Duke and Young, with three-storey wings around Carl Zehr Square, the fountain that becomes a skating rink in winter, the open rotunda and the council chamber in the west wing. Residents pay bills and get permits at its counters, council meets on its real schedule and the square hosts concerts, markets and the Christmas lights.",
+    "refs": [
+      "https://www.openstreetmap.org/way/138175760",
+      "https://en.wikipedia.org/wiki/Kitchener_City_Hall"
+    ]
+  },
+  {
+    "id": "waterloo-region-courthouse",
+    "title": "Waterloo Region Courthouse and the old county gaol",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "criminal-court-process"
+    ],
+    "want": "The courthouse at 85 Frederick Street with security screening, courtrooms, holding cells and a sally port, beside the heritage Waterloo County Gaol and Governor's House at 73 and 77 Queen Street North where the Provincial Offences Court sits. Charged residents and the player come here for every appearance and prisoners arrive by van.",
+    "refs": [
+      "https://www.openstreetmap.org/way/92888296",
+      "https://www.openstreetmap.org/way/788225168",
+      "https://www.openstreetmap.org/node/7369497942"
+    ]
+  },
+  {
+    "id": "wrps-central-division",
+    "title": "Waterloo Regional Police Central Division",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "police-response",
+      "police-vehicle-fleet",
+      "police-station-operations"
+    ],
+    "want": "The police station at 200 Frederick Street at Lancaster, opened in September 2023 to replace the old station at 134 Frederick, with a front counter open weekdays 8:00 to 16:00, interview rooms, holding cells, a sally port and the cruiser yard. Kitchener patrols leave from here and people arrested in Kitchener are booked here.",
+    "refs": [
+      "https://www.openstreetmap.org/way/67792397",
+      "https://en.wikipedia.org/wiki/Waterloo_Regional_Police_Service"
+    ]
+  },
+  {
+    "id": "kitchener-fire-stations",
+    "title": "Kitchener Fire stations",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "fire-response",
+      "fire-apparatus",
+      "emergency-workers-station-life"
+    ],
+    "want": "Kitchener Fire's seven stations: Station 1 headquarters at 270 Strasburg Road, Station 2 at 187 Guelph Street, Station 3 at 1035 Ottawa Street North, Station 4 at 25 Fairway Road North, Station 5 at 1700 Queen's Boulevard, Station 6 at 149 Pioneer Drive and Station 7 at 1440 Huron Road, each with apparatus bays, crew quarters and an apron. Kitchener fire calls are answered from the nearest one.",
+    "refs": [
+      "https://www.openstreetmap.org/way/155441431",
+      "https://www.openstreetmap.org/way/141906145",
+      "https://www.openstreetmap.org/way/762088014"
+    ]
+  },
+  {
+    "id": "kitchener-go-via-station",
+    "title": "Kitchener GO and VIA station",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "intercity-trains",
+      "go-and-intercity-coaches",
+      "railway-track-kit"
+    ],
+    "want": "The 1897 Grand Trunk station at 126 Weber Street West near Victoria Street, a heritage building with a waiting room and ticket counter beside the freight yard, terminus of the GO trains to Toronto and a stop for VIA trains between Sarnia and Toronto and GO buses to Bramalea; the 1925 freight building to the east is the Goderich-Exeter Railway's headquarters. Weekday commuters crowd the platform for the morning trains.",
+    "refs": [
+      "https://www.openstreetmap.org/node/383733794",
+      "https://en.wikipedia.org/wiki/Kitchener_station",
+      "https://www.openstreetmap.org/node/7002769042"
+    ]
+  },
+  {
+    "id": "wrhn-chicopee-campus",
+    "title": "WRHN @ Chicopee (former Freeport hospital)",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "hospital-emergency-care"
+    ],
+    "want": "The former Freeport hospital at 3570 King Street East above the Grand River, part of Grand River Hospital from 1995 and WRHN @ Chicopee since 2025, used for rehabilitation and complex continuing care, with long ward corridors, therapy gyms and gardens. Patients recovering from strokes or serious injuries stay for weeks and their families visit daily.",
+    "refs": [
+      "https://www.openstreetmap.org/way/701666033",
+      "https://en.wikipedia.org/wiki/Grand_River_Hospital"
+    ]
+  },
+  {
+    "id": "region-of-waterloo-headquarters",
+    "title": "Regional Municipality of Waterloo headquarters",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "office-workers-routines"
+    ],
+    "want": "The Region's administration building at 150 Frederick Street with the regional council chamber and service counters, and its welcome space for newcomers and residents needing help at 20 Weber Street East. Regional council sets transit, police and waste budgets here.",
+    "refs": [
+      "https://www.openstreetmap.org/way/140011053",
+      "https://www.openstreetmap.org/node/1544275869"
+    ]
+  },
+  {
+    "id": "kitchener-public-library-central",
+    "title": "Kitchener Public Library Central Library",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "library-services"
+    ],
+    "want": "The Central Library at 85 Queen Street North, opened in 1962 and expanded by Levitt Goodman Architects in a $40 million project finished in 2013 to about 107,000 square feet, with stacks, study tables, a children's area, public computers and meeting rooms. Students, job seekers and people sheltering from the cold all use it, beside Centre In The Square.",
+    "refs": [
+      "https://www.openstreetmap.org/way/195570920",
+      "https://en.wikipedia.org/wiki/Kitchener_Public_Library"
+    ]
+  },
+  {
+    "id": "kpl-community-branches",
+    "title": "Kitchener Public Library community branches",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "library-services"
+    ],
+    "want": "The community libraries: Forest Heights at 251 Fischer-Hallman Road, Country Hills at 1500 Block Line Road, Grand River Stanley Park at 175 Indian Road, Pioneer Park at 150 Pioneer Drive and the Southwest Community Library at 100 Rosenberg Way, each with its real exterior and a branch interior from a shared kit. Families, seniors and students use them after school and on Saturdays.",
+    "refs": [
+      "https://www.openstreetmap.org/way/67379268",
+      "https://www.openstreetmap.org/node/5825896574",
+      "https://www.openstreetmap.org/way/1364739718"
+    ]
+  },
+  {
+    "id": "victoria-park-boathouse",
+    "title": "The Boathouse in Victoria Park",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "pub-and-bar-interiors",
+      "food-service-orders",
+      "busker-and-live-music",
+      "victoria-park-kitchener"
+    ],
+    "want": "The 1929 canoe boathouse on Victoria Lake at 57 Jubilee Drive, renovated in 2014 and now a pub and live music room with a patio over the water, where local bands play to park walkers and downtown regulars.",
+    "refs": [
+      "https://www.openstreetmap.org/way/132225894",
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener"
+    ]
+  },
+  {
+    "id": "walper-hotel",
+    "title": "Walper Hotel",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "hotels-and-motels",
+      "pub-and-bar-interiors"
+    ],
+    "want": "The heritage hotel at King and Queen built in 1893 to Jonas Knechtel's design after the Commercial Hotel burned, restored and reopened in 2016 with boutique guest floors, event rooms and the TWH Social pub at 1 King Street West. Wedding parties, visiting performers and downtown workers pass through its lobby.",
+    "refs": [
+      "https://www.openstreetmap.org/way/132686345",
+      "https://www.openstreetmap.org/node/1519685265",
+      "https://en.wikipedia.org/wiki/Walper_Hotel"
+    ]
+  },
+  {
+    "id": "kitchener-hotels",
+    "title": "Kitchener hotels",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "hotels-and-motels"
+    ],
+    "want": "The full-service hotels: the Crowne Plaza at 105 King Street East downtown, the DoubleTree at 30 Fairway Road South, the Courtyard by Marriott at 2960 King Street East, the Four Points by Sheraton and the Holiday Inn by the expressway, the Quality Inn at 2899 King Street East, Kitchener Inn & Suites at 4355 King Street East and the Frederick Street Inn at 230 Frederick, with lobbies, conference rooms and guest floors for business travellers and tournament teams.",
+    "refs": [
+      "https://www.openstreetmap.org/way/141073233",
+      "https://www.openstreetmap.org/way/156574015",
+      "https://www.openstreetmap.org/way/156575646"
+    ]
+  },
+  {
+    "id": "kitchener-motel-strips",
+    "title": "Victoria Street, Weber Street and King Street motels",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "hotels-and-motels"
+    ],
+    "want": "The older roadside motels: the Mayflower, the Victoria Inn and the Kitchener Motel on Victoria Street North, the Weber Inn and Sherwood Inn on Weber Street East and the Embassy Motel and Fairway Inn on King Street East, each a low strip of rooms facing its parking lot. Cheap long stays, passing travellers and people between homes live here.",
+    "refs": [
+      "https://www.openstreetmap.org/way/67791795",
+      "https://www.openstreetmap.org/way/67790619",
+      "https://www.openstreetmap.org/node/2059258152"
+    ]
+  },
+  {
+    "id": "element-and-dallas-nightclubs",
+    "title": "Element and Dallas nightclubs",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "nightclub-interiors",
+      "private-security-and-bouncers",
+      "alcohol-cannabis-and-age-rules",
+      "nightlife-behaviour"
+    ],
+    "want": "The downtown dance clubs Element at 90 King Street West and Dallas at 312 King Street West, with door lines, cover charges, dance floors and DJ nights on weekends.",
+    "refs": [
+      "https://www.openstreetmap.org/node/676414621",
+      "https://www.openstreetmap.org/node/4951987490"
+    ]
+  },
+  {
+    "id": "market-square-kitchener",
+    "title": "Market Square and Conestoga College downtown campus",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "classroom-kit",
+      "parking-structures"
+    ],
+    "want": "The 1973 mall on the old city hall block at King and Frederick, with its glass clock tower and multi-level parking along Duke Street, now mostly offices around the 82,000-square-foot Conestoga College campus that opened inside in January 2020. Students cross its quiet corridors between classes while most shopfronts stay empty.",
+    "refs": [
+      "https://www.openstreetmap.org/way/43352702",
+      "https://en.wikipedia.org/wiki/Market_Square_Shopping_Centre_(Kitchener)"
+    ]
+  },
+  {
+    "id": "downtown-kitchener-factory-lofts",
+    "title": "Kaufman Lofts, Arrow Lofts and downtown factory conversions",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "apartment-unit-types",
+      "mid-rise-apartments",
+      "light-industrial-units"
+    ],
+    "want": "The downtown factories turned into homes and offices: the Kaufman Footwear factory on King Street West now the Kaufman Lofts, the Arrow shirt factory as Arrow Lofts at 112 Benton Street, the Boehmer Box building at 283 Duke Street West with the Spectrum community space and the Catalyst137 building at 137 Glasgow Street, with exposed brick, timber beams and big factory windows.",
+    "refs": [
+      "https://www.openstreetmap.org/way/132836807",
+      "https://www.openstreetmap.org/way/134130874",
+      "https://www.openstreetmap.org/way/67691616"
+    ]
+  },
+  {
+    "id": "laurier-social-work-kitchener",
+    "title": "Laurier Faculty of Social Work in downtown Kitchener",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "classroom-kit"
+    ],
+    "want": "Wilfrid Laurier University's Lyle S. Hallman Faculty of Social Work at 120 Duke Street West, with classrooms and offices for graduate social work students near the courthouse and library.",
+    "refs": [
+      "https://www.openstreetmap.org/way/710567146"
+    ]
+  },
+  {
+    "id": "schneider-haus",
+    "title": "Schneider Haus National Historic Site",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "heritage-plaques-and-markers"
+    ],
+    "want": "The Georgian-frame farmhouse at 466 Queen Street South built around 1816 by Joseph and Barbara Schneider, the oldest surviving dwelling in Kitchener, restored to the 1850s with outbuildings and costumed interpreters cooking and working with period tools beside Schneider Creek.",
+    "refs": [
+      "https://www.openstreetmap.org/way/156275597",
+      "https://en.wikipedia.org/wiki/Schneider_Haus"
+    ]
+  },
+  {
+    "id": "homer-watson-house",
+    "title": "Homer Watson House & Gallery",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard"
+    ],
+    "want": "The house, studio and gallery at 1754 Old Mill Road in Doon where the landscape painter Homer Watson lived and worked, with exhibitions and art classes above the Grand River valley.",
+    "refs": [
+      "https://www.openstreetmap.org/node/4995953825",
+      "https://www.openstreetmap.org/way/488699473"
+    ]
+  },
+  {
+    "id": "woodside-national-historic-site",
+    "title": "Woodside National Historic Site",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "ground-surfaces"
+    ],
+    "want": "Parks Canada's Woodside at 528 Wellington Street North, the reconstructed boyhood home of Prime Minister William Lyon Mackenzie King, whose family lived there from 1886 to 1893, furnished in Victorian style in a wooded park reached up a laneway past the railway bridge and designated a national historic site in 1952.",
+    "refs": [
+      "https://www.openstreetmap.org/way/169002171"
+    ]
+  },
+  {
+    "id": "pioneer-memorial-tower",
+    "title": "Waterloo Pioneers Memorial Tower",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "ground-surfaces"
+    ],
+    "want": "The 1926 stone tower on its hill above the Grand River off Pioneer Tower Road, built to honour the Pennsylvania German settlers who arrived from 1800 to 1803 and now run by Parks Canada with Woodside. The tower is closed inside but its grounds and view over the valley are open all year.",
+    "refs": [
+      "https://www.openstreetmap.org/way/827907152"
+    ]
+  },
+  {
+    "id": "mclennan-park",
+    "title": "McLennan Park",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "ground-surfaces",
+      "placement-data",
+      "hills-and-slopes",
+      "public-courts-and-greens",
+      "mountain-bike-trails",
+      "skateboarding",
+      "sleds-and-toboggans"
+    ],
+    "want": "The 39-hectare park on the old landfill at 901 Ottawa Street South, opened in 2011 and known locally as Mount Trashmore, with its toboggan hill and city view, downhill mountain bike trail and bike park, skatepark, leash-free dog park, beach volleyball and basketball courts and playground. Its splash pad has been decommissioned and a new one at neighbouring Lions Park is due in spring 2027.",
+    "refs": [
+      "https://www.openstreetmap.org/way/68282649",
+      "https://www.kitchener.ca/parks-and-trails/parks/mclennan-park/"
+    ]
+  },
+  {
+    "id": "huron-natural-area",
+    "title": "Huron Natural Area",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "ground-surfaces",
+      "placement-data",
+      "nature-trails",
+      "vegetation-placement-rules",
+      "wildlife-population-and-habitat"
+    ],
+    "want": "Kitchener's biggest natural space, entered at 801 Trillium Drive, with more than 250 acres of protected forest and wetland, over 7 km of trails, lookouts and a natural playground. Turtles bask in its ponds and families walk it on weekends.",
+    "refs": [
+      "https://www.openstreetmap.org/relation/17915363",
+      "https://www.kitchener.ca/parks-and-trails/parks/huron-natural-area/"
+    ]
+  },
+  {
+    "id": "kiwanis-park-kitchener",
+    "title": "Kiwanis Park and its outdoor pool",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "ground-surfaces",
+      "placement-data",
+      "public-swimming-pools",
+      "grand-river-edge",
+      "public-courts-and-greens"
+    ],
+    "want": "The north-end park on the Grand River with a large lake-like outdoor pool, a leash-free dog park, a canoe launch, a playground, athletic fields and beach volleyball courts. On hot summer days families queue for the pool.",
+    "refs": [
+      "https://www.kitchener.ca/parks-and-trails/parks/kiwanis-park/"
+    ]
+  },
+  {
+    "id": "rockway-gardens-and-centre",
+    "title": "Rockway Gardens and the Rockway Centre",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "ground-surfaces",
+      "placement-data",
+      "landmark-interior-standard",
+      "city-tree-inventory",
+      "vegetation-placement-rules"
+    ],
+    "want": "The rock gardens known as the Rockery along King Street East beside the Rockway Centre community centre at 1405 King Street East, with stone terraces, pools and flower beds, near the Rockway golf course and Rockway Mennonite Collegiate.",
+    "refs": [
+      "https://www.openstreetmap.org/way/68282520",
+      "https://www.openstreetmap.org/way/67791236"
+    ]
+  },
+  {
+    "id": "kitchener-golf-courses",
+    "title": "Rockway, Doon Valley and Deer Ridge golf courses",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "ground-surfaces",
+      "placement-data",
+      "golf-course-turf",
+      "sport-golf",
+      "golf-carts-and-go-karts"
+    ],
+    "want": "The city's two public courses, Rockway off King Street East and Doon Valley in the Grand River valley at the south end, and the private Deer Ridge Golf Club at 200 Deer Ridge Drive, each with its clubhouse, cart paths and pro shop.",
+    "refs": [
+      "https://www.openstreetmap.org/way/172548516",
+      "https://www.openstreetmap.org/relation/11197340",
+      "https://www.openstreetmap.org/node/4459640503"
+    ]
+  },
+  {
+    "id": "homer-watson-park",
+    "title": "Homer Watson Park",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "ground-surfaces",
+      "placement-data",
+      "nature-trails",
+      "grand-river-edge"
+    ],
+    "want": "The wooded park on the Grand River in Doon beside the Waterloo Region Museum, with trails along the river valley and picnic spots used by hikers and museum visitors.",
+    "refs": [
+      "https://www.openstreetmap.org/relation/11197263"
+    ]
+  },
+  {
+    "id": "kitchener-cenotaph-and-memorials",
+    "title": "Kitchener Cenotaph and downtown memorials",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "ground-surfaces",
+      "placement-data",
+      "heritage-plaques-and-markers"
+    ],
+    "want": "The Kitchener Cenotaph on Cenotaph Green downtown, where crowds gather at 11:00 every 11 November, Civic Centre Park beside the Central Library and Centre In The Square, and the city's other memorials such as the firefighters memorial, the United Steelworkers memorial and the Friedenfest 1871 monument in Victoria Park.",
+    "refs": [
+      "https://www.openstreetmap.org/node/1489635392",
+      "https://www.openstreetmap.org/way/156135758",
+      "https://www.openstreetmap.org/node/1685380460"
+    ]
+  },
+  {
+    "id": "kitchener-shopping-plazas-south-and-west",
+    "title": "South and west Kitchener shopping centres",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "shop-layout-generator",
+      "surface-parking-lots"
+    ],
+    "want": "The suburban centres: Highland Hills Mall at 875 Highland Road West, the Shops at Highland and Westmount, the Sunrise Centre, Williamsburg Town Centre at 1187 Fischer-Hallman, Sunfish at 1270 Fischer-Hallman, Wallaceton Marketplace at 1950 Fischer-Hallman, the Activa Centre, Forest Glen Plaza at 700 Strasburg and Pioneer Park and Doon Village plazas, each with its grocery anchor, strip units and parking.",
+    "refs": [
+      "https://www.openstreetmap.org/way/157807091",
+      "https://www.openstreetmap.org/way/160375296",
+      "https://www.openstreetmap.org/way/160775039"
+    ]
+  },
+  {
+    "id": "kitchener-shopping-plazas-north-and-east",
+    "title": "North, central and east Kitchener shopping centres",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "strip-plaza-buildings",
+      "shop-layout-generator",
+      "surface-parking-lots"
+    ],
+    "want": "The older centres: Stanley Park Mall at 1005 Ottawa North with Canadian Tire, River Run at 1020 Ottawa North, Frederick Mall at 385 Frederick, Eastwood Square, the Laurentian Power Centre, Victoria Westmount Centre, Forest Hill Shopping Centre at 421 Greenbrook and the Ottawa Street South plazas, each with its grocery or discount anchor, strip units and parking.",
+    "refs": [
+      "https://www.openstreetmap.org/way/144058436",
+      "https://www.openstreetmap.org/way/43352719",
+      "https://www.openstreetmap.org/way/160380016"
+    ]
+  },
+  {
+    "id": "kitchener-downtown-social-services",
+    "title": "The Working Centre, House of Friendship and downtown drop-ins",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "social-services-and-shelters",
+      "people-experiencing-homelessness"
+    ],
+    "want": "The Working Centre at 58 Queen Street South with its job search help and St. John's Kitchen meal program at 97 Victoria Street North, its Victoria Street and Water Street hospitality houses, House of Friendship's Charles Village at 75 Charles Street East and Eby Village at 50 Eby Street South, and the Healing of the Seven Generations and Willow River Centre for Indigenous community members. People who rely on them have full routines, friends and belongings like everyone else.",
+    "refs": [
+      "https://www.openstreetmap.org/node/5080712449",
+      "https://www.openstreetmap.org/node/616459323",
+      "https://www.openstreetmap.org/way/189631509"
+    ]
+  },
+  {
+    "id": "kitchener-clubs-and-halls",
+    "title": "Kitchener legions, cultural clubs and halls",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "volunteers-and-community-groups",
+      "private-club-access"
+    ],
+    "want": "The clubs and halls: the Polish Veterans' Legion branch at 601 Wellington Street North, the Army, Navy & Air Force Veterans Unit 247, the Italian Cortina Club at 22 Kevco Place, the K-W Multicultural Centre at 715 Fischer-Hallman Road and Scout House at 844 Frederick Street, with halls, bars and members-only rooms used for dances, weddings and Remembrance Day.",
+    "refs": [
+      "https://www.openstreetmap.org/way/171733286",
+      "https://www.openstreetmap.org/way/68282498",
+      "https://www.openstreetmap.org/node/13380069974"
+    ]
+  },
+  {
+    "id": "kitchener-bowling-and-indoor-fun",
+    "title": "Kitchener bowling alleys and indoor entertainment",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "landmark-interior-standard",
+      "amusement-venue-interiors",
+      "sport-bowling",
+      "game-arcade-cabinets"
+    ],
+    "want": "The bowling centre in Frederick Mall at 385 Frederick Street, Victoria Bowling Lanes, Golfplay at 4500 King Street East, the Retro Rollers skating rink and the CircNet circus school at 675 Queen Street South. Birthday parties and leagues fill them on weekends.",
+    "refs": [
+      "https://www.openstreetmap.org/node/11689565734",
+      "https://www.openstreetmap.org/way/67661439",
+      "https://www.openstreetmap.org/node/924217251"
+    ]
+  },
+  {
+    "id": "kitchener-works-yard-and-wastewater-plant",
+    "title": "Kitchener works yard and wastewater treatment plant",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "material-library",
+      "level-of-detail",
+      "municipal-service-fleet",
+      "road-maintenance",
+      "parks-operations"
+    ],
+    "want": "The Kitchener Wastewater Treatment Plant at 368 Mill Park Drive by the Grand River, with its tanks and odour, and the City of Kitchener's consolidated maintenance yard at 131 Goodrich Drive where plows, parks trucks and road crews are based. Crews leave the yard at dawn and plows roll out at the first snowfall.",
+    "refs": [
+      "https://www.openstreetmap.org/way/154430088",
+      "https://www.openstreetmap.org/way/153131461"
+    ]
+  },
+  {
+    "id": "kitchener-business-and-industrial-parks",
+    "title": "Kitchener business and industrial parks",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "landmark-register",
+      "asset-pipeline",
+      "placement-data",
+      "light-industrial-units",
+      "warehouses-and-plants",
+      "manufacturing-and-warehouse-workers"
+    ],
+    "want": "Kitchener's working districts: the Huron and Homer Watson business parks in the south, AirBoss Rubber Compounding at 101 Glasgow Street, the Boehmer Box plant, the Fastenal distribution centre at 900 Wabanaki Drive and the plants and recyclers along Victoria Street North and Lancaster Street, each with its plant or warehouse, loading docks, truck yards and shift-change traffic.",
+    "refs": [
+      "https://www.openstreetmap.org/way/165672755",
+      "https://www.openstreetmap.org/way/155095597",
+      "https://www.openstreetmap.org/way/1063024465"
     ]
   }
 ]
