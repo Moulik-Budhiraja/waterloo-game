@@ -1,3 +1,4 @@
+import {city,coverage,programs,normalPlay} from './city.mjs'
 import {parts} from './parts.mjs'
 import {recovery} from './recovery.mjs'
 import {sweep,wide} from './sweep.mjs'
@@ -35,7 +36,7 @@ async function start(browser,url){
   walk.update(0,true);walk.render()
   window.qa=walk.materialQA
   qa.reset()
-  await qa.override({});await qa.settled();walk.render()
+  if(!location.search.includes("city"))await qa.override({});await qa.settled();walk.render()
   const {x,y,z,blocked}=walk.info()
   return {x,y,z,blocked,camera:walk.chase.camera.position.toArray(),stats:qa.stats(),sample:qa.stats().arrays?qa.sample():null}
  },pose))
@@ -51,6 +52,7 @@ async function run(page,id){
  if(id.startsWith('sweep'))await sweep(page,shot,id.endsWith('0')?0:713)
  if(id.startsWith('wide'))await wide(page,shot,id.endsWith('0')?0:713)
  if(id==='recovery')await recovery(page)
+ if(id==='programs')await programs(page)
  if(id==='parts')await parts(page,shot)
  if(id==='pairs')await pairs(page,out,shot)
  if(id==='perf')await performanceCheck(page)
@@ -66,6 +68,8 @@ async function run(page,id){
    }
   }
  }
+ if(id==='map')await city(page,shot)
+ if(id==='edges')await coverage(page)
  if(id==='smoke'){
   await shot(page,'close')
   await page.evaluate(()=>qa.pose('wide'));await shot(page,'wide')
@@ -80,8 +84,9 @@ await withViewBuild(out,async root=>{
   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal']})
   for(const id of cases){
-   const page=await start(browser,url)
-   try{await run(page,id)}finally{await page.close()}
+   if(id==='play'){await normalPlay(browser,url);continue}
+   const page=await start(browser,url+(id.startsWith("city")?"&city":""))
+   try{await run(page,id.replace(/^city-/,""))}catch(error){console.error(error);process.exitCode=1}finally{await page.close()}
   }
  }finally{try{await browser?.close()}finally{server.kill()}}
 })

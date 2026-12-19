@@ -1,6 +1,9 @@
+import {probe} from './audit.ts'
 import type {Thing} from '../feature-modules/index.ts'
-import type {Terrain} from '../../terrain.ts'
+import {Ground} from '../../height.ts'
+import {Terrain} from '../../terrain.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
+import {run} from './world.ts'
 import {graphics} from './bridge.ts'
 import * as library from './index.ts'
 import type {Descriptor,Frame} from './index.ts'
@@ -14,7 +17,7 @@ export default {
   if(!bridge)return {}
   const {renderer}=bridge
   const service={...library,open:(options={})=>library.openMaterials(renderer,options)}
-  if(!['localhost','127.0.0.1'].includes(location.hostname)||!new URLSearchParams(location.search).has('qa'))return {service}
+  const local=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   const game=()=>(window as unknown as {walk:Local}).walk
   let ref:Materials|undefined,second:Materials|undefined,sub:undefined|(()=>void)
   let d:Descriptor|undefined,legacy=false,decoded=false,first=0
@@ -23,6 +26,7 @@ export default {
   const near=ctx.camera.clone()
   function clear(){bindings.forEach(h=>h.release());bindings=[];bound=[]}
   function apply(){
+   ctx.gfx.finishes.update(ref,legacy,local?713:undefined)
    if(!ref?.pack||!d||legacy){clear();return}
    const tiles=[...game().terrain.tiles.values()]
    if(bindings.length!==tiles.length||tiles.some(({mesh},i)=>bound[i]!==mesh)){
@@ -39,9 +43,19 @@ export default {
    return ref
   }
   function close(){
-   clear();sub?.();ref?.release();second?.release();ref=second=undefined
+   ctx.gfx.finishes.update();clear();sub?.();ref?.release();second?.release();ref=second=undefined
   }
+  open()
+  ctx.onCleanup(close)
+  if(!local)return {service}
   const qa={
+   async survey(){
+    const campus=await (await fetch('/assets/campus.json')).json()
+    const ground=new Ground(await (await fetch('/assets/ground.bin')).arrayBuffer())
+    const t=new Terrain(campus,ground,ctx.gfx)
+    return {t,read:()=>probe(renderer,t)}
+   },
+   probe:(point?:number[],exposure?:number)=>probe(renderer,game().terrain,point,exposure),
    reset(){
     game().freeze();clear();d=undefined;legacy=false;near.copy(ctx.camera)
     bridge!.camera=near.clone();library.setEnvironment({})
@@ -67,7 +81,7 @@ export default {
      // All QA carriers are ground surfaces. Retain a conservative guard
      // band for slopes and the nearest edge of the camera frustum.
      const height=c.position.y-ctx.player.y
-     options.first=options.residency==='full'||height<30?0:2
+     options.first=options.residency==='full'||height<(d?30:100)?0:2
     }
     if(options.environment)library.setEnvironment(options.environment)
     legacy=options.legacy??legacy
@@ -79,8 +93,8 @@ export default {
     apply()
    },
    sample(input:Partial<Descriptor>={},frame:Frame={position:[57.8,58.1]},step=.001,n=1,channel=0){
-    if(!d||!ref)throw Error('No active binding')
-    return library.sampleSurface({...d,...input},frame,[[step,0],[0,step]],renderer,ref,n,channel)
+    if(!ref)throw Error('No active binding')
+    return library.sampleSurface({...(d??run(input.family??'pavers',713)),layout:'owner',...input},frame,[[step,0],[0,step]],renderer,ref,n,channel)
    },
    forceBucket(n:number){const wear=library.bucket(n);if(d){d={...d,wear};apply()}return wear},
    async fault(name:string){
@@ -89,6 +103,7 @@ export default {
      case 'retain':second??=service.open();break
      case 'release':clear();sub?.();ref?.release();ref=undefined;break
      case 'cancel':close();break
+     case 'reopen':return open().ready
      case 'stall':return open().retry({first,decoded,afterColour:stall})
      case 'cold':close();return open(stall).ready
      case 'corrupt':return open().retry({first,decoded,corrupt:true})
@@ -100,7 +115,7 @@ export default {
    },
    stats(){
     const gl=renderer.getContext()
-    return {...(ref??second)?.stats(),bindings:bindings.length,descriptor:d??null,
+    return {...(ref??second)?.stats(),bindings:d?bindings.length:ctx.gfx.finishes.count,descriptor:d??null,
      samplers:gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS),textures:renderer.info.memory.textures}
    },
    async settled(){
@@ -113,15 +128,15 @@ export default {
   bridge.qa=qa
   const unregister='__take' in window?registerCapture('material-library',{
    async prepare(params,seed){
-    qa.reset();await qa.override({...params as Descriptor,seed})
+    qa.reset();if(!(params as {city?:boolean}).city)await qa.override({...params as Descriptor,seed})
     return {seed,params}
    },
    async ready(){await qa.settled()},
    target(){return [57.8,5.207,58.1]},
-   observe(){return {binding:d??null,count:bindings.length}},
+   observe(){return {binding:d??null,count:d?bindings.length:ctx.gfx.finishes.count}},
    dispose(){clear();bridge.camera=undefined}
   }):()=>{}
-  ctx.onCleanup(()=>{close();unregister();bridge.camera=undefined;bridge.qa=undefined})
+  ctx.onCleanup(()=>{unregister();bridge.camera=undefined;bridge.qa=undefined})
   return {service}
  }
 } satisfies Thing

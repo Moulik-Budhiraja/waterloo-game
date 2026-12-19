@@ -109,7 +109,20 @@ export function specimen(kind:number,variant:number,quality:number,hazel=false){
   const bough=new Uint8Array(wood.attributes.position.count)
   if(hazel&&pine)bough.fill(1,branchStart)
   wood.setAttribute('bough',new T.BufferAttribute(bough,1))
-  return {stemCount,wood,leaf:leaves.geometry()}
+  const leaf=leaves.geometry()
+  // Each card has four rest vertices. Keep atlas UVs for the alpha edge,
+  // and measure the width and stem independently before wind or instancing.
+  const positions=leaf.getAttribute('position'),metres=new Float32Array(positions.count*2)
+  const corner=P(0,0,0),edge=P(0,0,0)
+  for(let i=0;i<positions.count;i+=4){
+    corner.fromBufferAttribute(positions,i)
+    const w=edge.fromBufferAttribute(positions,i+1).distanceTo(corner)
+    const h=edge.fromBufferAttribute(positions,i+3).distanceTo(corner)
+    const {x,y}=corner
+    metres.set([x,y,x+w,y,x+w,y+h,x,y+h],i*2)
+  }
+  leaf.setAttribute('leafMetres',new T.BufferAttribute(metres,2))
+  return {stemCount,wood,leaf}
 }
 const pi=Math.PI
 // Leaves between the lens and the player open around the head, shoulders and
@@ -171,7 +184,9 @@ export class Woods {
         #include <opaque_fragment>`)
     }
     const wood=gfx.material(),shade=wood.onBeforeCompile
-    wood.customProgramCacheKey=()=>'bark'
+    gfx.finishes?.track(leaves,'leaves')
+    const key=wood.customProgramCacheKey
+    wood.customProgramCacheKey=()=>'bark-'+key()
     wood.onBeforeCompile=(s,r)=>{
       shade.call(wood,s,r)
       s.uniforms.sitter=this.sitter

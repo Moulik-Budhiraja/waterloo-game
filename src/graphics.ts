@@ -1121,7 +1121,9 @@ diffuseColor.rgb=coat*(.88+.19*mottling);
 totalEmissiveRadiance+=(diffuseColor.rgb+.049)*lightPool*1.17*poolsTint;
 `
 type Tex=Record<string,T.Texture>
+import {WorldFinishes} from './things/material-library/world.ts'
 export class Graphics {
+  finishes=new WorldFinishes()
   textures:Tex={}
   time={value:0}
   inside={value:0}
@@ -1173,6 +1175,7 @@ export class Graphics {
             if(m==15.)outgoingLight+=diffuseColor.rgb*twilight*.425;
           }`)+'\n#include <opaque_fragment>')
     }
+    this.finishes?.track(m,control?'fields':interior?'rooms':'built')
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m
   }

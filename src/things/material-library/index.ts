@@ -3,6 +3,7 @@ export {arc,chart,plane} from './frame.ts'
 import * as T from 'three'
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js'
 import {catalogue,describe,wearStates,hash,bucket,type Wear} from './catalog.ts'
+import {codes,explicit,tracked,run} from './world.ts'
 import {sampling,terrainShader} from './shader.ts'
 import type {Materials} from './resources.ts'
 export {openMaterials} from './resources.ts'
@@ -49,14 +50,25 @@ export function uniforms(input:Descriptor,materials:Materials){
   mlLayout:{value:!d.layout&&['brick','pavers'].includes(d.family)?1:0}}
 }
 const active=new WeakMap<object,Descriptor>()
-export function surfaceAt(hit:{object:object,groundClass?:unknown}){
- const d=active.get(hit.object)
+export function surfaceAt(hit:{object:object,groundClass?:unknown,face?:{a:number}}){
+ let d=active.get(hit.object)
+ const mesh=hit.object as T.Mesh<T.BufferGeometry,T.Material>
+ const binding=tracked.get(mesh.material)
+ if(!d&&binding?.active()){
+  const name=binding.kind==='fields'?({walk:'concrete',pavers:'pavers',road:'asphalt',lawn:'vegetation'} as Record<string,string>)[String(hit.groundClass)]
+   :binding.kind==='leaves'?'vegetation':binding.kind==='pane'||binding.kind==='door'?'glass'
+   :hit.face?codes[mesh.geometry.getAttribute('surface')?.getX(hit.face.a)]:undefined
+  if(name)d=run(name)
+ }
  return {owner:d?.owner??null,part:d?.part??null,family:d?.family??null,groundClass:hit.groundClass,coating:env}
 }
 export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descriptor,materials:Materials){
- const m=part.material,compile=m.onBeforeCompile,key=m.customProgramCacheKey,original=key.call(m)
+ const owner=part.material,world=tracked.get(owner),original=owner.customProgramCacheKey()
+ const separate=world&&world.kind!=='fields'
+ const m=separate?owner.clone():owner
+ const compile=separate?world.compile:m.onBeforeCompile,key=m.customProgramCacheKey
  let current=resolve(descriptor).d,values=uniforms(current,materials),released=false
- const terrain=original==='fields'
+ const terrain=original.startsWith('fields')
  const scale=part.getWorldScale(new T.Vector3())
  const frame=terrain?undefined:current.frame??chart(part.geometry,scale,current.uvSet)
  if(!terrain&&!frame)throw Error('Zero-area part '+current.part)
@@ -71,6 +83,8 @@ export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descrip
    m.alphaTest=current.cutout??saved.alphaTest
   }
  }
+ if(separate)part.material=m
+ explicit.add(m)
  apply()
  m.customProgramCacheKey=()=>original+'-material-library-1'
  m.onBeforeCompile=(shader,renderer)=>{
@@ -105,8 +119,9 @@ export function bind(part:T.Mesh<T.BufferGeometry,T.Material>,descriptor:Descrip
   current=next;apply()
  },release(){
   if(released)return
-  released=true;unbind();active.delete(part);Object.assign(m,saved)
+  released=true;explicit.delete(m);unbind();active.delete(part);Object.assign(m,saved)
   m.onBeforeCompile=compile;m.customProgramCacheKey=key;m.needsUpdate=true
+  if(separate){if(part.material===m)part.material=owner;m.dispose()}
  }}
  const unbind=materials.attach(()=>handle.update({}),handle.release)
  return handle

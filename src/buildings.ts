@@ -488,6 +488,8 @@ export class Architecture {
           }
           #include <opaque_fragment>`)
     }
+    gfx.finishes?.track(this.glazing,'pane')
+    gfx.finishes?.track(this.doorGlass,'door')
   }
   private obstruction=new WeakMap<T.BufferGeometry,CameraMesh>()
   viewCast(l:Layout,x:number,y:number,z:number,u:number,v:number,w:number){

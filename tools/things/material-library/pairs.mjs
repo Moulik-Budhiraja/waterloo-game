@@ -20,13 +20,27 @@ export async function pairs(page,out,shot){
    read();const full=read()
    await qa.mode({residency:'auto'});const auto=compare(full,read())
    await qa.mode({residency:'constrained'});await qa.settled()
-   return {auto,constrained:compare(full,read()),bytes:qa.stats().bytes}
+   const constrained=compare(full,read())
+   if(auto.max>2||constrained.max>2)throw Error('Detail changed at '+pose)
+   return {auto,constrained,bytes:qa.stats().bytes}
   },pose))
   await shot(page,pose+'-limited')
   await page.evaluate(()=>qa.mode({first:0}))
   await shot(page,pose+'-full')
  }
  await page.evaluate(()=>{walk.waterloo.set({sky:'Clear',minute:780});walk.update(0,true)})
+ if(await page.evaluate(()=>!qa.stats().descriptor)){
+  console.log('cold distant',await page.evaluate(async()=>{
+   qa.pose('flight')
+   await qa.fault('cancel');await qa.mode({first:2})
+   await qa.fault('reopen');await qa.settled()
+   const reduced=read(),bytes=qa.stats().bytes
+   await qa.mode({first:0});await qa.settled()
+   const delta=compare(reduced,read())
+   if(delta.max>2||bytes>=qa.stats().bytes)throw Error('Cold distant mismatch')
+   return {bytes,delta,peak:qa.stats().peak}
+  }))
+ }
  for(const direction of [1,-1]){
   for(let i=0;i<=20;i++){
    const height=direction>0?30+i*6:150-i*6
@@ -34,7 +48,7 @@ export async function pairs(page,out,shot){
     qa.pose(height)
     await qa.mode({first:0});await qa.settled()
     const a=read()
-    await qa.mode({first:2});await qa.settled()
+    await qa.mode({residency:'constrained'});await qa.settled()
     const b=read()
     if(compare(a,b).max>2)throw Error('Flight changed at '+height)
     await qa.mode({first:0});await qa.settled()

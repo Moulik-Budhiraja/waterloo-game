@@ -1,0 +1,161 @@
+{
+  "command": "node tools/things/material-library/accept.mjs ../audit city-perf city-map city-edges city-pairs city-programs city-parts play",
+  "setup": "Chrome Metal 1440x900, seed 713. Frozen scene per pair. Different starts can stream different geometry.",
+  "coverage": {
+    "expected": 141,
+    "passes": [
+      {
+        "count": 141,
+        "check": {
+          "edges": 255,
+          "pairs": 65535,
+          "matched": 58452,
+          "maximum": 0,
+          "checksum": 3655590619
+        },
+        "arrays": 2,
+        "retained": 15
+      },
+      {
+        "count": 141,
+        "check": {
+          "edges": 255,
+          "pairs": 65535,
+          "matched": 58452,
+          "maximum": 0,
+          "checksum": 3655590619
+        },
+        "arrays": 2,
+        "retained": 15
+      }
+    ],
+    "error": 0
+  },
+  "flight": {
+    "stationaryMax": 0,
+    "matchedPoses": 42,
+    "maximumChannelDelta": 0,
+    "fullBytes": 6991040,
+    "coarseBytes": 437440,
+    "coldRestorePeak": 7428480
+  },
+  "earlierTiming": {
+    "near": {
+      "legacy": {
+        "calls": 402,
+        "triangles": 3051358,
+        "medianMs": 12,
+        "p95Ms": 14
+      },
+      "active": {
+        "calls": 402,
+        "triangles": 3051358,
+        "medianMs": 15,
+        "p95Ms": 17
+      }
+    },
+    "wide": {
+      "legacy": {
+        "calls": 239,
+        "triangles": 2261664,
+        "medianMs": 9,
+        "p95Ms": 10
+      },
+      "active": {
+        "calls": 239,
+        "triangles": 2261664,
+        "medianMs": 10,
+        "p95Ms": 11
+      }
+    },
+    "flight": {
+      "legacy": {
+        "calls": 422,
+        "triangles": 3119713,
+        "medianMs": 11,
+        "p95Ms": 12
+      },
+      "active": {
+        "calls": 422,
+        "triangles": 3119713,
+        "medianMs": 15,
+        "p95Ms": 16
+      }
+    },
+    "rain": {
+      "legacy": {
+        "calls": 428,
+        "triangles": 3245958,
+        "medianMs": 13,
+        "p95Ms": 14
+      },
+      "active": {
+        "calls": 428,
+        "triangles": 3245958,
+        "medianMs": 16,
+        "p95Ms": 17
+      }
+    }
+  },
+  "synchronizedTiming": {
+    "near": {
+      "legacy": {
+        "calls": 469,
+        "triangles": 3366982,
+        "medianMs": 16,
+        "p95Ms": 24
+      },
+      "active": {
+        "calls": 469,
+        "triangles": 3366982,
+        "medianMs": 21,
+        "p95Ms": 26
+      }
+    },
+    "wide": {
+      "legacy": {
+        "calls": 275,
+        "triangles": 2577226,
+        "medianMs": 10,
+        "p95Ms": 17
+      },
+      "active": {
+        "calls": 275,
+        "triangles": 2577226,
+        "medianMs": 12,
+        "p95Ms": 16
+      }
+    },
+    "flight": {
+      "legacy": {
+        "calls": 516,
+        "triangles": 3440789,
+        "medianMs": 15,
+        "p95Ms": 19
+      },
+      "active": {
+        "calls": 516,
+        "triangles": 3440789,
+        "medianMs": 20,
+        "p95Ms": 25
+      }
+    },
+    "rain": {
+      "legacy": {
+        "calls": 495,
+        "triangles": 3561582,
+        "medianMs": 15,
+        "p95Ms": 23
+      },
+      "active": {
+        "calls": 495,
+        "triangles": 3561582,
+        "medianMs": 20,
+        "p95Ms": 26
+      }
+    }
+  },
+  "medianBudgetMs": 2,
+  "p95BudgetMs": 4,
+  "timingPass": false
+}
