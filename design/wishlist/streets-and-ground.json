@@ -1,7 +1,7 @@
 [
   {
     "id": "city-terrain-elevation",
-    "title": "City terrain from survey elevation",
+    "title": "Terrain for both cities from survey elevation",
     "kind": "tech",
     "basis": "place",
     "tier": 1,
@@ -11,11 +11,11 @@
       "world-streaming",
       "level-of-detail"
     ],
-    "want": "One terrain height model for the whole city built from provincial and regional LiDAR elevation, so the Waterloo Moraine hills, the drop from Westmount to Uptown, creek valleys and road grades sit at their real heights. Roads, sidewalks, lots and building pads are graded into it with real cross-slopes and no steps, so every other ground item reads heights from one place and nothing floats or sinks.",
+    "want": "One terrain height model for Waterloo and Kitchener built from provincial and regional LiDAR elevation, so the Waterloo Moraine hills, the drop from Westmount to Uptown, the slope down to downtown Kitchener, the Schneider and Strasburg creek valleys and the Grand River valley at Bridgeport, Freeport and Doon sit at their real heights. Roads, sidewalks, lots and building pads are graded into it with real cross-slopes and no steps, so every other ground item reads heights from one place and nothing floats or sinks.",
     "refs": [
       "https://www.waterloo.ca/en/government/maps-and-open-data.aspx",
-      "https://data.waterloo.ca/",
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://open-kitchenergis.opendata.arcgis.com/",
+      "https://en.wikipedia.org/wiki/Kitchener,_Ontario"
     ]
   },
   {
@@ -30,11 +30,11 @@
       "navigation",
       "city-terrain-elevation"
     ],
-    "want": "One road graph for every public and private road in Waterloo (about 850 lane km of city roads plus regional roads and the Conestoga Parkway) that turns centrelines, lane counts and widths into carriageways with crowns, gutters, superelevation on curves and clean joins at every junction. Drawing, collision, traffic navigation and the map all read this one graph, so a lane that exists for a car also exists on screen and on the minimap.",
+    "want": "One road graph for every public and private road in both cities, built from each city's own road centrelines: Waterloo's 3,475 segments (about 544 km) and Kitchener's 6,146 segments (about 1,045 km, with lane counts, speed limits, medians and shoulders on each), plus the regional roads, the Conestoga Parkway, Highway 8 and Highway 401. It turns centrelines, lane counts and widths into carriageways with crowns, gutters, superelevation on curves and clean joins at every junction, and drawing, collision, traffic navigation and the map all read this one graph.",
     "refs": [
-      "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf",
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://data.waterloo.ca/"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf"
     ]
   },
   {
@@ -87,10 +87,11 @@
       "material-library",
       "physics-and-ragdoll"
     ],
-    "want": "Every curb in the city with its real profile: barrier curb and gutter on arterials, mountable and rolled curbs on newer subdivision streets, depressed curbs at driveways and ramps (OSM marks about 1,800 lowered and 130 flush curbs), and flat concrete gutters where water runs. Cars bump and scrape climbing a barrier curb but roll easily over a mountable one, and residents step down from a curb with a visible foot drop.",
+    "want": "Every curb in both cities with its real profile: barrier curb and gutter on arterials, mountable and rolled curbs on newer subdivision streets, the low mountable curbs of Kitchener's downtown King Street, depressed curbs at driveways and ramps (OSM marks about 1,800 lowered and 130 flush curbs in Waterloo alone), and flat concrete gutters where water runs. Cars bump and scrape climbing a barrier curb but roll easily over a mountable one, and residents step down from a curb with a visible foot drop.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Road_Intersections/FeatureServer/0",
+      "https://www.csla-aapc.ca/awards-atlas/king-street-kitchener-revitalization"
     ]
   },
   {
@@ -104,11 +105,11 @@
       "curbs-and-gutters",
       "city-terrain-elevation"
     ],
-    "want": "All 563 km of city sidewalks with scored concrete panels, expansion joints, contractor date stamps, mostly 1.5 m wide on residential streets and wider on arterials and Uptown, with the grass boulevard between curb and walk where it really exists and paver bands where they really exist. Panels tilt and heave where tree roots lift them, and residents walk on them instead of the road.",
+    "want": "Every city sidewalk in both cities from each city's sidewalk layer: about 545 km in Waterloo and about 1,240 km in Kitchener, almost all 1.5 m scored concrete, with wider walks on arterials, Uptown and downtown Kitchener, about 10 km of brick and paver walks, expansion joints, contractor date stamps and the grass boulevard between curb and walk where it really exists. Panels tilt and heave where tree roots lift them, gaps exist where Kitchener's sidewalk infill has not reached yet, and residents walk on them instead of the road.",
     "refs": [
-      "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf",
-      "https://maps.waterloo.ca/Geocortex/Essentials/Internal/REST/sites/Infrastructure_Viewer/VirtualDirectory/Metadata/SidewalkTrails.htm",
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Sidewalks/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Sidewalks/FeatureServer/0",
+      "https://www.kitchener.ca/roads-and-cycling/transportation-initiatives/pedestrians-and-sidewalks/"
     ]
   },
   {
@@ -121,11 +122,11 @@
       "road-network-geometry",
       "material-library"
     ],
-    "want": "Every painted marking on Waterloo roads to the Ontario standard: yellow centrelines, white lane lines dashed 3 m with 6 m gaps, edge lines, stop bars, turn arrows, two-way left-turn lanes, hatched gore areas, bike lane symbols and sharrows, school and bus-stop text, and yield lines. Paint wears in wheel paths, ghosts where lanes were moved and gets repainted, and traffic follows the lanes it shows.",
+    "want": "Every painted marking on both cities' roads to the Ontario standard: yellow centrelines, white lane lines dashed 3 m with 6 m gaps, edge lines, stop bars, turn arrows, two-way left-turn lanes, hatched gore areas, bike lane symbols and sharrows, school and bus-stop text and yield lines. Kitchener's marking inventory alone holds about 19,000 lines (4,444 centre lines, 4,162 stop lines, 2,772 arrows, 584 sharrows, 568 speed hump chevrons, 100 two-way left-turn lanes) with the year each was last painted, so paint wears in wheel paths, ghosts where lanes were moved and gets repainted, and traffic follows the lanes it shows.",
     "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Markings/FeatureServer/0",
       "https://www.openstreetmap.org/relation/2062154",
-      "https://taginfo.openstreetmap.org/keys/crossing:markings",
-      "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf"
+      "https://taginfo.openstreetmap.org/keys/crossing:markings"
     ]
   },
   {
@@ -139,10 +140,11 @@
       "curbs-and-gutters",
       "lane-and-road-markings"
     ],
-    "want": "Each real intersection built to its surveyed shape: the signalized junctions (OSM maps about 230 signal points) with left-turn bays, channelized right-turn lanes behind concrete islands, corner radii, stop bars and crosswalk positions, and the stop-controlled junctions (about 1,460 mapped stop signs) including all-way stops in older neighbourhoods. Drivers, cyclists and pedestrians use the same geometry, so a right-on-red, a left-turn queue or a cut corner looks like the real one.",
+    "want": "Each real intersection in both cities built to its surveyed shape: the signalized junctions (about 230 in Waterloo and 241 in Kitchener, including midblock pedestrian signals) with left-turn bays, channelized right turns behind concrete islands, corner radii, stop bars and crosswalk positions, and the stop-controlled junctions, including Kitchener's 113 all-way stops and the five-point junctions where the old radial streets of central Kitchener meet at angles. Drivers, cyclists and pedestrians use the same geometry, so a right-on-red, a left-turn queue or a cut corner looks like the real one.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://taginfo.openstreetmap.org/keys/crossing:markings"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Lights/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Road_Intersections/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/Kitchener,_Ontario"
     ]
   },
   {
@@ -155,10 +157,11 @@
       "intersection-layouts",
       "lane-and-road-markings"
     ],
-    "want": "Every pedestrian crossing in OSM (over 5,000 crossing points) with its real treatment: parallel lines at signals, ladder and zebra blocks, crossrides with square elephant-feet for bikes, unmarked crossings at quiet corners, the ground layout of pedestrian crossovers and the one rainbow crosswalk. Residents cross where real people cross, wait at signals and occasionally jaywalk where the desire line is.",
+    "want": "Every pedestrian crossing in both cities with its real treatment: Waterloo's crossing points from OSM and Kitchener's 4,720 mapped crosswalks, including 267 crossrides (mixed, separate and combined), with parallel lines at signals, ladder and zebra blocks, square elephant-feet for bikes, unmarked crossings at quiet corners, the ground layout of pedestrian crossovers, Waterloo's rainbow crosswalk and the Every Child Matters crosswalk at Victoria Park. Residents cross where real people cross, wait at signals and occasionally jaywalk where the desire line is.",
     "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Crosswalks/FeatureServer/1",
       "https://www.openstreetmap.org/relation/2062154",
-      "https://taginfo.openstreetmap.org/keys/crossing:markings"
+      "https://www.kitchener.ca/parks-and-trails/parks/victoria-park/"
     ]
   },
   {
@@ -173,11 +176,11 @@
       "curbs-and-gutters",
       "city-terrain-elevation"
     ],
-    "want": "All of the roughly 1,500 surface lots mapped in Waterloo, from mall and plaza fields to church, school, apartment and gravel overflow lots, with their real stall angles, white or yellow lines, accessible stalls, EV bays, landscaped islands, wheel stops, drive aisles and catch basins. Each lot knows its access rules (customers, permit, private, paid), so residents park where they are allowed and enforcement has something to enforce.",
+    "want": "All surface lots in both cities (about 1,500 mapped in Waterloo, and Kitchener's 15 downtown city lots, community centre lots and the big fields at Fairview Park, Sunrise and Sportsworld), from plaza and mall fields to church, school, apartment and gravel overflow lots, with their real stall angles, lines, accessible stalls, EV bays, landscaped islands, wheel stops, drive aisles and catch basins. Each lot knows its access rules and prices (Kitchener's downtown lots charge $2.80 an hour on weekdays and are free on weekends), so residents park where they are allowed and enforcement has something to enforce.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/media/rwjnvsfz/parking_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf",
-      "https://www.waterloo.ca/parking/find-parking-in-waterloo/uptown-waterloo-parking-map/"
+      "https://www.kitchener.ca/parking/find-a-place-to-park/",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Parking_Public_Lots/FeatureServer/0"
     ]
   },
   {
@@ -191,10 +194,11 @@
       "curbs-and-gutters",
       "city-terrain-elevation"
     ],
-    "want": "Every driveway in the city (OSM maps about 3,000) with its real width, length and surface: cracked or freshly sealed asphalt, brushed concrete, interlocking pavers, gravel, double-wide pads and widened front-yard parking near campus. Residents park, wash cars, shovel and play road hockey on them, so they carry the life of each household.",
+    "want": "Every driveway in both cities (OSM maps about 3,000 in Waterloo; Kitchener's are read from parcels and aerial imagery) with its real width, length and surface: cracked or freshly sealed asphalt, brushed concrete, interlocking pavers, gravel, double-wide pads, shared mutual drives between older Kitchener houses and widened front-yard parking near campus. Residents park, wash cars, shovel and play road hockey on them, so they carry the life of each household.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
-      "https://data.waterloo.ca/"
+      "https://data.waterloo.ca/",
+      "https://open-kitchenergis.opendata.arcgis.com/"
     ]
   },
   {
@@ -208,11 +212,11 @@
       "city-terrain-elevation",
       "placement-data"
     ],
-    "want": "All 167 km of city trails and trail links classed by type: 3 m asphalt multi-use paths, stone-dust community trails and short trail links between streets, each with its real surface, width, grade and edge treatment. Cyclists, joggers, dog walkers and students commute on them, so they are a second network the player can use to avoid traffic and police.",
+    "want": "All city trails in both cities classed by type from each city's trail layer: about 181 km in Waterloo and about 276 km in Kitchener (150 km asphalt, 80 km stone dust, 15 km concrete, 12 km gravel and 11 km natural surface), from 3 m asphalt multi-use paths and boulevard multi-use trails beside roads to stone-dust community trails and short links between streets, each with its real surface, width, grade and edge treatment. Cyclists, joggers, dog walkers and students commute on them, so they are a second network the player can use to avoid traffic and police.",
     "refs": [
-      "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf",
-      "https://maps.waterloo.ca/Geocortex/Essentials/Internal/REST/sites/Infrastructure_Viewer/VirtualDirectory/Metadata/SidewalkTrails.htm",
-      "https://www.waterloo.ca/parks-and-trails/explore-our-trails/"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Trails/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Trails_and_Pathways/FeatureServer/0",
+      "https://www.kitchener.ca/parks-and-trails/trails/"
     ]
   },
   {
@@ -226,15 +230,16 @@
       "material-library",
       "city-terrain-elevation"
     ],
-    "want": "One modular kit for standard-gauge track (1,435 mm): rail sections, concrete and timber ties, tie plates, ballast shoulders, grooved rail for street running, switches and frogs, guard rails and buffer stops, matched to ION and Waterloo Spur photos. Every rail item uses this kit, so track looks the same wherever it continues and trains sit on it exactly.",
+    "want": "One modular kit for standard-gauge track (1,435 mm): rail sections, concrete and timber ties, tie plates, ballast shoulders, grooved rail for street running, switches and frogs, guard rails, gauntlet track and buffer stops, matched to photos of ION, the Waterloo Spur and the Kitchener main line and freight spurs. Every rail item uses this kit, so track looks the same wherever it continues and trains sit on it exactly.",
     "refs": [
-      "https://en.wikipedia.org/wiki/ION_rapid_transit",
-      "https://en.wikipedia.org/wiki/Waterloo_Spur"
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit",
+      "https://en.wikipedia.org/wiki/Waterloo_Spur",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Railway_Lines/FeatureServer/0"
     ]
   },
   {
     "id": "arterial-roads",
-    "title": "Regional arterial roads",
+    "title": "Regional arterial roads in both cities",
     "kind": "asset",
     "basis": "place",
     "tier": 2,
@@ -244,10 +249,11 @@
       "intersection-layouts",
       "sidewalks"
     ],
-    "want": "The big roads with their real cross-sections: University, Columbia, King, Erb, Bridgeport, Weber, Northfield, Fischer-Hallman, Westmount, Ira Needles, Erbsville, Lexington and Bearinger, with four to six lanes, raised or painted medians, turn bays and 50 to 60 km/h limits. Every segment has its real lane count, median type, curb type and bike facility, so driving down Columbia feels different from driving down Weber.",
+    "want": "The big roads of both cities with their real cross-sections, from each city's road data: in Waterloo University, Columbia, King, Erb, Bridgeport, Weber, Northfield, Fischer-Hallman, Westmount, Ira Needles, Erbsville, Lexington and Bearinger; in Kitchener about 160 km of arterials including King, Victoria, Weber, Fairway, Homer Watson, Fischer-Hallman, Ottawa, Highland, Courtland, Westmount, Lackner, Manitou, Bleams and Strasburg. Every segment has its real lane count (up to six through lanes plus turn lanes), median type, curb type, speed limit (50 to 70 km/h) and bike facility, so driving down Columbia feels different from driving down Fairway.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://www.openstreetmap.org/relation/2062154"
     ]
   },
   {
@@ -261,10 +267,11 @@
       "curbs-and-gutters",
       "sidewalks"
     ],
-    "want": "The roughly 1,500 local street segments, from narrow grid streets in Uptown, Northdale and MacGregor-Albert with old curbs and on-street parking, to wide curving subdivision streets in Laurelwood, Columbia Forest and Eastbridge with rolled curbs and sidewalk on one side or none. Lines are mostly absent, 40 km/h is common, and kids, recycling bins and parked cars share the roadway.",
+    "want": "The local streets of both cities (about 2,000 segments in Waterloo and 3,300 in Kitchener, 545 km of them), from narrow grid streets in Uptown, Northdale and MacGregor-Albert and the old radial streets of central Kitchener around Victoria Park, Mount Hope and Cherry Hill, to wide curving subdivision streets in Laurelwood, Doon South, Huron Park and Williamsburg with rolled curbs and sidewalk on one side or none. Lines are mostly absent, Kitchener's residential limit is 40 km/h, and kids, recycling bins and parked cars share the roadway.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://www.kitchener.ca/news/posts/kitchener-s-streets-are-slower-safer-as-vision-zero-work-continues/"
     ]
   },
   {
@@ -278,8 +285,9 @@
       "lane-and-road-markings",
       "sidewalks"
     ],
-    "want": "Collector streets such as William Street and Beechwood Drive with two lanes, painted bike lanes or parking on one side, bus stops and pedestrian crossovers, held to a higher condition target than local roads. They connect neighbourhoods to arterials and carry buses and school traffic at set times of day.",
+    "want": "Collector streets in both cities, such as William Street and Beechwood Drive in Waterloo and Kitchener's 1,158 collector segments (about 185 km), with two lanes, painted bike lanes or parking on one side, bus stops and pedestrian crossovers, held to a higher condition target than local roads. They connect neighbourhoods to arterials and carry buses and school traffic at set times of day.",
     "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
       "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf",
       "https://www.openstreetmap.org/relation/2062154"
     ]
@@ -295,10 +303,11 @@
       "crosswalks",
       "curbs-and-gutters"
     ],
-    "want": "Every roundabout in Waterloo (the Region has built them since 2004, and OSM maps over 100 roundabout segments in the city), single and two-lane, with textured truck aprons, raised splitter islands, crosswalks set back from the circle and planted centres that block oncoming headlights. Drivers yield on entry, trucks ride over the apron, and residents cross via the splitter island the way the Region tells them to.",
+    "want": "Every roundabout in both cities (the Region built its first two on Ira Needles Boulevard in Kitchener in 2006; Waterloo's road data holds 108 roundabout segments and Kitchener's 158), single and two-lane, with textured truck aprons, raised splitter islands, crosswalks set back from the circle and planted centres that block oncoming headlights. Drivers yield on entry, trucks ride over the apron, and residents cross via the splitter island the way the Region tells them to.",
     "refs": [
       "https://www.regionofwaterloo.ca/programs-and-services/roads-and-transportation/road-safety/roundabouts/",
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://en.wikipedia.org/wiki/Kitchener,_Ontario",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0"
     ]
   },
   {
@@ -312,9 +321,10 @@
       "sidewalks",
       "crosswalks"
     ],
-    "want": "A curb ramp at every lowered curb and crossing with its real slope, flared sides and tactile warning plate (OSM records tactile paving at about 1,200 crossings), plus the older crossings that still have none. Wheelchair users, strollers and delivery carts pick routes that have ramps, so a missing ramp changes where people go.",
+    "want": "A curb ramp at every lowered curb and crossing in both cities with its real slope, flared sides and tactile warning plate (OSM records tactile paving at about 1,200 Waterloo crossings, and Kitchener counts the ramps at each of its 3,463 intersections), plus the older crossings that still have none. Wheelchair users, strollers and delivery carts pick routes that have ramps, so a missing ramp changes where people go.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Road_Intersections/FeatureServer/0",
       "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf"
     ]
   },
@@ -338,6 +348,51 @@
     ]
   },
   {
+    "id": "downtown-kitchener-king-street",
+    "title": "Downtown Kitchener King Street streetscape",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "arterial-roads",
+      "sidewalks",
+      "curbs-and-gutters",
+      "on-street-parking",
+      "crosswalks"
+    ],
+    "needs": [
+      "street patios",
+      "downtown Kitchener building frontages"
+    ],
+    "want": "King Street through downtown Kitchener from Victoria Street to the Kitchener Market as rebuilt on the pedestrian-first streetscape plan: low mountable curbs and more than 300 removable bollards that turn parking bays into patios or event space, bioretention planters, street trees in rebuilt tree wells, paver bands replaced in 2022 and 2023, City Hall plaza at 200 King West and the walk past Market Square and the Kitchener Market. ION runs a block away on Duke and Charles, so King is the slow, crowded walking street of the city and its levels and joints must be exact.",
+    "refs": [
+      "https://www.csla-aapc.ca/awards-atlas/king-street-kitchener-revitalization",
+      "https://www.kitchener.ca/news/posts/city-completes-tree-and-paver-replacement-project-along-king-street-with-support-from-feddev-ontario/",
+      "https://en.wikipedia.org/wiki/King_Street,_Waterloo_Region"
+    ]
+  },
+  {
+    "id": "downtown-kitchener-streets",
+    "title": "Downtown Kitchener street grid",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "road-network-geometry",
+      "intersection-layouts",
+      "ion-street-running-track",
+      "bike-lanes-and-cycle-tracks",
+      "on-street-parking"
+    ],
+    "needs": [],
+    "want": "The streets around King and Queen, the point from which all Kitchener street directions are counted: the ION one-way pair on Duke and Frederick and on Charles, the protected lanes of the 10 km Downtown Cycling Grid on Joseph, Water, Duke, Cedar and Margaret, the diagonal streets that meet at five-point corners, the site of the planned King and Victoria transit hub, and the city lots and garages tucked between them. It is the densest street network on the map after Uptown and where most downtown chases, deliveries and night-life traffic happen.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/King_Street,_Waterloo_Region",
+      "https://www.kitchener.ca/roads-and-cycling/cycling-and-scooters/bike-infrastructure/",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
     "id": "ion-street-running-track",
     "title": "ION street-running track",
     "kind": "asset",
@@ -348,15 +403,16 @@
       "road-network-geometry",
       "lane-and-road-markings"
     ],
-    "want": "Embedded grooved-rail track set in concrete where ION runs in or beside the street in Waterloo: northbound on King and southbound on Caroline and Allen in Uptown, and along King and Northfield to Conestoga, with track crossings at every intersection. Cars cross the slab, bikes catch a wheel in the groove if they ride along it, and trains share signals with traffic.",
+    "want": "Embedded grooved-rail track set in concrete wherever ION runs in or beside the street: in Waterloo northbound on King and southbound on Caroline and Allen in Uptown and along King and Northfield to Conestoga; in Kitchener two-way on King past Grand River Hospital, split downtown into northbound Duke and Frederick and southbound Charles, two-way on Charles past Kitchener Market and Borden, then split again on Ottawa (northbound) and Borden (southbound) to Mill. Track crossings sit at every intersection, cars cross the slab, bikes catch a wheel in the groove, and trains share signals with traffic in their own lanes.",
     "refs": [
-      "https://en.wikipedia.org/wiki/ION_rapid_transit",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Railway_Lines/FeatureServer/0",
       "https://www.openstreetmap.org/relation/2062154"
     ]
   },
   {
     "id": "ion-dedicated-corridor",
-    "title": "ION dedicated corridor",
+    "title": "ION dedicated corridor in Waterloo and Kitchener",
     "kind": "asset",
     "basis": "place",
     "tier": 2,
@@ -364,11 +420,11 @@
       "railway-track-kit",
       "city-terrain-elevation"
     ],
-    "want": "The off-street ION track along the Waterloo Spur right-of-way from Northfield past Research and Technology, the University of Waterloo and Laurier–Waterloo Park into Uptown, with ballast, concrete ties, drainage ditches, retaining edges and the Laurel Trail running beside it. It is part of the 19 km Stage 1 line, and trespassing on it is both a shortcut and a crime.",
+    "want": "The off-street ION track in both cities: along the Waterloo Spur from Northfield past Research and Technology, the University of Waterloo and Laurier-Waterloo Park into Uptown with the Laurel Trail beside it, and in Kitchener from Mill along the CN Huron Park spur beside the freight track, through its own tunnel under the Conestoga Parkway, beside Hayward and Courtland avenues past Block Line and through the hydro corridor beside Fairway Road to Fairway station at Fairview Park Mall. It has ballast, concrete ties, drainage ditches, retaining edges and fences, and trespassing on it is both a shortcut and a crime.",
     "refs": [
-      "https://en.wikipedia.org/wiki/ION_rapid_transit",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit",
       "https://en.wikipedia.org/wiki/Waterloo_Spur",
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Railway_Lines/FeatureServer/0"
     ]
   },
   {
@@ -382,16 +438,16 @@
       "road-network-geometry",
       "crosswalks"
     ],
-    "want": "Every place a road, trail or path crosses ION or the Waterloo Spur at grade (OSM maps about 40 road crossings and about 100 path crossings), with rubber or concrete crossing panels, flangeways, road humps over the rails, sightlines and the angled path approaches at trail crossings. Traffic waits for trains at the signals, and a car stuck on the tracks is a real danger.",
+    "want": "Every place a road, trail or path crosses a track at grade in both cities: ION, the Waterloo Spur, the Guelph Subdivision through Kitchener station, the CN Huron Park spur and the CP line south of downtown Kitchener (OSM maps about 40 road and 100 path crossings in Waterloo, and Kitchener paints 55 rail stop lines), with rubber or concrete crossing panels, flangeways, road humps over the rails, sightlines and angled trail approaches. Traffic waits for trains at the signals, and a car stuck on the tracks is a real danger.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
-      "https://en.wikipedia.org/wiki/ION_rapid_transit",
-      "https://en.wikipedia.org/wiki/Waterloo_Spur"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Railway_Lines/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
     ]
   },
   {
     "id": "conestoga-parkway",
-    "title": "Conestoga Parkway in Waterloo",
+    "title": "Conestoga Parkway (Highways 7/8, 7 and 85)",
     "kind": "landmark",
     "basis": "place",
     "tier": 2,
@@ -400,10 +456,58 @@
       "lane-and-road-markings",
       "road-bridges"
     ],
-    "want": "Highway 85 through Waterloo with its interchanges at University Avenue, King Street, Northfield Drive and King Street North, on-ramps and off-ramps, acceleration lanes, gores, shoulders, rumble strips and the bridges that carry cross streets over it. It is the only freeway in the city, where cars reach their top speeds and police chases run fastest.",
+    "want": "The whole 20.7 km Conestoga Parkway as MTO's Kitchener-Waterloo Expressway: Highway 7/8 from Trussler Road east past Fischer-Hallman (where the grass median becomes a concrete barrier and it widens to six lanes), Homer Watson, Courtland and the Highway 8 flyover interchange, then Highway 7 north on eight lanes past Ottawa and over Weber, the short local-express section at Frederick, Victoria and Wellington and the Lancaster partial interchange, and Highway 85 north through Waterloo past Bridgeport, University, King and Northfield. It has its real ramps, acceleration lanes, gores, shoulders, rumble strips, overpasses and the 90 km/h limit, and it is where cars reach top speed and chases run fastest.",
     "refs": [
+      "https://en.wikipedia.org/wiki/Conestoga_Parkway",
       "https://en.wikipedia.org/wiki/Ontario_Highway_85",
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://en.wikipedia.org/wiki/Ontario_Highway_7"
+    ]
+  },
+  {
+    "id": "freeport-diversion-highway-8",
+    "title": "Highway 8 Freeport Diversion",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "road-network-geometry",
+      "lane-and-road-markings",
+      "road-bridges",
+      "conestoga-parkway"
+    ],
+    "needs": [
+      "highway guide signs",
+      "guide rails and median barriers"
+    ],
+    "want": "Highway 8 from the Conestoga Parkway flyover interchange southeast to Highway 401: the eight-lane Freeport Diversion freeway under Franklin Street, across the Grand River valley on its own bridge, with the Fairway Road and King Street East interchanges, the 1987 freeway link to the 401 and its 100 km/h limit. It is the fastest road between the city and Toronto traffic, and the long drop to the river makes it the most dramatic drive on the map.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Ontario_Highway_8",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/King_Street,_Waterloo_Region"
+    ]
+  },
+  {
+    "id": "highway-401-kitchener-edge",
+    "title": "Highway 401 along the Kitchener edge",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "road-network-geometry",
+      "lane-and-road-markings",
+      "road-bridges",
+      "freeport-diversion-highway-8"
+    ],
+    "needs": [
+      "highway guide signs",
+      "guide rails and median barriers",
+      "freeway traffic"
+    ],
+    "want": "Highway 401 where it forms Kitchener's southern edge with Cambridge: the stretch from the Grand River bridges (replaced by 2025) past exit 275 at Homer Watson Boulevard and Fountain Street and exit 278 at King Street and Shantz Hill Road to the Highway 8 ramps, widened to 10 to 12 lanes by 2023 with a tall concrete median wall and the Morningside Drive pedestrian bridge overhead. It is the busiest road on the map, mostly a fast wall of trucks at the map edge, and the way out toward Toronto and London.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Ontario_Highway_401",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Bridge/FeatureServer/0"
     ]
   },
   {
@@ -417,9 +521,10 @@
       "curbs-and-gutters",
       "arterial-roads"
     ],
-    "want": "All on-street cycling space in Waterloo: about 320 painted bike lane segments, buffered lanes, raised and curb-separated cycle tracks, green conflict paint at driveways and intersections, bike boxes and the shared-lane sharrows. Cyclists ride in them, cars park in them illegally, and buses cross them at stops.",
+    "want": "All on-street cycling space in both cities: about 320 painted bike lane segments in Waterloo, and Kitchener's 194 km of cycling facilities (116 km of painted lanes, 38 km of paved shoulders, 15 km of separated lanes, 8 km of cycle tracks, contraflow lanes, 95 crossbikes and 7 bike boxes, including the 10 km Downtown Cycling Grid), with green conflict paint, buffers, curbs and bollards and the sharrows on neighbourhood bikeways. Cyclists ride in them, cars park in them illegally, and buses cross them at stops.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Cycling_Infrastructure/FeatureServer/0",
+      "https://www.kitchener.ca/roads-and-cycling/cycling-and-scooters/bike-infrastructure/",
       "https://www.waterloo.ca/roads-and-cycling/bikes-and-scooters/"
     ]
   },
@@ -434,11 +539,11 @@
       "lane-and-road-markings",
       "curbs-and-gutters"
     ],
-    "want": "Parallel parking lanes and inset parking bays where they really exist, with painted stall ticks in Uptown and unmarked curbside parking on residential streets, where the real 3-hour limit applies unless signs say otherwise. Parked cars narrow streets realistically and drivers parallel-park, double-park and pull out.",
+    "want": "Parallel parking lanes and inset bays where they really exist in both cities: painted stalls in Uptown, the 156 mapped on-street zones and more than 300 free two-hour spaces in downtown Kitchener and around Grand River Hospital, the bollard-lined parking bays of Kitchener's King Street, and unmarked curbside parking on residential streets where the real time limits and overnight bans apply. Parked cars narrow streets realistically and drivers parallel-park, double-park and pull out.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/parking/find-parking-in-waterloo/uptown-waterloo-parking-map/",
-      "https://www.waterloo.ca/parking/find-parking-in-waterloo/"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Parking_On_Street/FeatureServer/0",
+      "https://www.kitchener.ca/parking/find-a-place-to-park/",
+      "https://www.waterloo.ca/parking/find-parking-in-waterloo/uptown-waterloo-parking-map/"
     ]
   },
   {
@@ -460,6 +565,28 @@
     ]
   },
   {
+    "id": "kitchener-greenway-trails",
+    "title": "Kitchener greenway and hydro corridor trails",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "multi-use-trails",
+      "footbridges",
+      "creeks-and-streams",
+      "neighbourhood-walkways"
+    ],
+    "needs": [
+      "park and trail signs"
+    ],
+    "want": "Kitchener's trails along creek greenways and hydro corridors: the 3 km Laurentian Trail from Fischer-Hallman to the Block Line trail, the 6 km Forest Heights, Henry Sturm and Sandrock network to the Iron Horse Trail, the Shoemaker, Voisin, Borden, Detweiler and Kolb greenways, the Traynor, Wilson Park and Dominic Cardillo trails and the Transit Hub Trail, with their real paved and unpaved sections, winter-maintained parts, culverts and small bridges. They let people cross the city on foot or by bike without touching an arterial, so they are the escape routes and commuter shortcuts of the suburbs.",
+    "refs": [
+      "https://www.kitchener.ca/parks-and-trails/trails/laurentian-trail/",
+      "https://www.kitchener.ca/parks-and-trails/trails/forest-heights-henry-sturm-and-sandrock-trails/",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Trails/FeatureServer/0"
+    ]
+  },
+  {
     "id": "creeks-and-streams",
     "title": "Creeks and streams",
     "kind": "asset",
@@ -469,10 +596,11 @@
       "water-bodies-system",
       "city-terrain-elevation"
     ],
-    "want": "The 335 mapped stream segments of Laurel, Clair, Forwell, Beaver, Cedar, Maple Hills, Monastery and Melitzer creeks, with natural meandering banks, concrete-lined reaches, gabion walls, rock riffles and restored channels from the city stream restoration program. Kids catch crayfish, dogs splash in, and a car that leaves the road can end up in one.",
+    "want": "Every creek in both cities: in Waterloo the 318 mapped segments of Laurel, Clair, Forwell, Beaver, Cedar, Maple Hills, Monastery and Melitzer creeks; in Kitchener 466 surveyed reaches (about 135 km) of Strasburg, Schneider, Blair, Idlewood, Kolb, Henry Sturm, Doon South, Montgomery, Shoemaker, Sandrock, Borden, Voisin and Detweiler creeks. Each reach has its real channel (110 km natural, 12 km channelized, 5 km concrete-lined, 7.5 km restored), banks, gabion walls and riffles; kids catch crayfish, dogs splash in, and a car that leaves the road can end up in one.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/roads-and-cycling/city-construction/"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Stream_Reach/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/WaterFeatures_Creeks/FeatureServer/0",
+      "https://www.openstreetmap.org/relation/2062154"
     ]
   },
   {
@@ -485,10 +613,11 @@
       "water-bodies-system",
       "city-terrain-elevation"
     ],
-    "want": "The stormwater ponds behind subdivisions (OSM maps about 37 basins, including the Columbia, Winchester, Churchill, Dorwood, Ellesmere, Sundew, Tealby and Forwell management areas), with concrete inlet and outlet structures, rock aprons, sediment forebays, maintenance access paths and level that rises after storms. Residents walk loops around them, and their ice is never safe.",
+    "want": "The stormwater ponds behind subdivisions in both cities: Waterloo's 83 (63 wet ponds, 16 dry ponds and 4 impoundments, such as Columbia, Winchester, Churchill and Forwell) and Kitchener's 169 facilities (70 constructed wetlands, 56 wet ponds, 28 dry ponds), with concrete inlets and outlets, rock aprons, sediment forebays, maintenance paths, fences where the city records them, and levels that rise after storms. Residents walk loops around them, and their ice is never safe.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/roads-and-cycling/city-construction/"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Facilities/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Stormwater_Ponds/FeatureServer/0",
+      "https://www.openstreetmap.org/relation/2062154"
     ]
   },
   {
@@ -501,10 +630,11 @@
       "road-network-geometry",
       "city-terrain-elevation"
     ],
-    "want": "Every road and rail bridge and overpass in Waterloo (OSM maps about 110 bridge segments), with concrete girders, decks, expansion joints, parapets, approach slabs, piers, abutments with riprap slopes and the rail bridge where the Waterloo Spur crosses Laurel Creek. The space under them is a place residents shelter from rain and the player can hide.",
+    "want": "Every road and rail bridge, overpass and underpass in both cities: Waterloo's 100 city structures, Kitchener's road and culvert bridges (such as the 1924 and 1929 concrete spandrel arches on Doon Village Road, the 1930 Huron Road bridge and the railway underpasses at Park Street, Belmont Avenue and Wellington Street), and the regional and provincial overpasses, with girders, decks, expansion joints, parapets, approach slabs, piers and abutments with riprap slopes. The space under them is a place residents shelter from rain and the player can hide.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Bridge/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Bridges/FeatureServer/0",
+      "https://www.openstreetmap.org/relation/2062154"
     ]
   },
   {
@@ -517,9 +647,10 @@
       "multi-use-trails",
       "water-bodies-system"
     ],
-    "want": "Pedestrian and trail bridges over Laurel Creek, the Spur and other streams: prefabricated steel trusses, timber deck bridges, concrete spans and the small log bridges on forest trails, each with its real railing, deck boards and approaches. Bikes rattle across the boards and people lean on the rails to look at the water.",
+    "want": "Pedestrian and trail bridges in both cities: Waterloo's 37 and Kitchener's 64, from prefabricated steel trusses and Eagle bridges to timber deck bridges, concrete spans, the 1903 wood trestle on the Henry Sturm Greenway, the 99 m Highway 7/8 pedestrian bridge between Dixon Street and Boniface Avenue, the 70 m bridge over Highway 401 at Morningside Drive and small log bridges on forest trails, each with its real railing, deck and approaches. Bikes rattle across the boards and people lean on the rails to look at the water.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Bridge/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Bridges/FeatureServer/0",
       "https://www.waterloo.ca/parks-and-trails/explore-our-trails/"
     ]
   },
@@ -533,10 +664,11 @@
       "creeks-and-streams",
       "road-network-geometry"
     ],
-    "want": "The concrete box culverts and corrugated steel pipes where creeks and storm sewers pass under roads, trails and driveways (OSM maps over 80), with the channel and riprap apron at each end. Large box culverts are walkable in low water, which makes them a hiding place from police and a spot for graffiti.",
+    "want": "The concrete box culverts, multi-plate arches and corrugated steel pipes where creeks and storm sewers pass under roads, trails and driveways in both cities (Waterloo records about 60, Kitchener 35 culvert bridges and 1,228 storm outlets), with the channel, headwall and riprap apron at each end. Large box culverts are walkable in low water, which makes them a hiding place from police and a spot for graffiti.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Bridge/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Outlets/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Bridges/FeatureServer/0"
     ]
   },
   {
@@ -549,11 +681,11 @@
       "city-terrain-elevation",
       "material-library"
     ],
-    "want": "The city-owned retaining walls the asset program tracks plus private ones: armourstone, segmental concrete block, cast concrete, timber and gabion walls along roads, trails, lots and backyards, with their real heights and cap stones. Short ones can be sat on or mantled, tall ones block movement, and a car can knock blocks loose.",
+    "want": "The retaining walls of both cities (Waterloo's inventory alone lists 307) plus private ones: armourstone, segmental concrete block, cast concrete, timber and gabion walls along roads, trails, creeks, lots and backyards, and long block edges such as the 2.2 km of block wall around Victoria Park Lake, with their real heights and cap stones. Short ones can be sat on or mantled, tall ones block movement, and a car can knock blocks loose.",
     "refs": [
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Retaining_Wall/FeatureServer/2",
       "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf",
-      "https://www.waterloo.ca/en/government/maps-and-open-data.aspx",
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener"
     ]
   },
   {
@@ -566,9 +698,10 @@
       "city-terrain-elevation",
       "material-library"
     ],
-    "want": "All outdoor stairs in the city (OSM maps about 285 flights, from 2 to 32 steps), with the real riser count and material: cast concrete with nosings, precast blocks, stone, and timber-framed trail steps, with handrails where they exist and snow and salt in winter. Characters place their feet on each step and bikes are carried up.",
+    "want": "All outdoor stairs in both cities (OSM maps about 285 flights in Waterloo, from 2 to 32 steps, and Kitchener has its own on park slopes, rail embankments and downtown plazas), with the real riser count and material: cast concrete with nosings, precast blocks, stone and timber-framed trail steps, with handrails where they exist and snow and salt in winter. Characters place their feet on each step and bikes are carried up.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://www.openstreetmap.org/relation/2062154",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Trails/FeatureServer/0"
     ]
   },
   {
@@ -596,10 +729,11 @@
       "intersection-layouts",
       "curbs-and-gutters"
     ],
-    "want": "Raised concrete medians, stamped-concrete and planted medians, painted medians, splitter islands and the roughly 250 pedestrian refuge islands mapped in Waterloo, each with its nose shape and curb type. Cars that hit one bounce or launch, pedestrians wait on them halfway across.",
+    "want": "Raised concrete medians, stamped-concrete and planted medians, painted medians, splitter islands and pedestrian refuge islands in both cities (about 250 refuges mapped in Waterloo; Kitchener's roads carry 28 km of median and 26 traffic-calming centre medians), each with its nose shape and curb type. Cars that hit one bounce or launch, and pedestrians wait on them halfway across.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/roads-and-cycling/road-safety/traffic-calming/"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Calming/FeatureServer/0",
+      "https://www.openstreetmap.org/relation/2062154"
     ]
   },
   {
@@ -613,10 +747,11 @@
       "lane-and-road-markings",
       "curbs-and-gutters"
     ],
-    "want": "The speed humps, bumps, speed tables, raised intersections, chokers and median refuge islands the city uses on residential streets and in lots (OSM maps about 80), with their real profiles and markings. Cars slow or bottom out depending on speed, and a fast car can launch off one.",
+    "want": "The speed humps, cushions, tables, raised crosswalks, raised intersections, bump-outs, chokers and road narrowings on residential streets and in lots in both cities: about 80 mapped in Waterloo and Kitchener's 425 (142 speed humps, 118 bump-outs, 102 speed cushions, 37 raised crosswalks, 26 centre medians, plus Vision Zero hot spot fixes), with their real profiles and markings. Cars slow or bottom out depending on speed, and a fast car can launch off one.",
     "refs": [
-      "https://www.waterloo.ca/roads-and-cycling/road-safety/traffic-calming/",
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Calming/FeatureServer/0",
+      "https://www.kitchener.ca/roads-and-cycling/transportation-initiatives/traffic-calming/",
+      "https://www.waterloo.ca/roads-and-cycling/road-safety/traffic-calming/"
     ]
   },
   {
@@ -632,11 +767,11 @@
       "save-state",
       "environment-state"
     ],
-    "want": "Pavement condition per road segment starting from the real average (the city reports a pavement quality index of 57 against a target of 60), shown as cracks, tar-snake crack sealing, utility trench patches, rutting and potholes that open in the spring freeze-thaw. Potholes jolt cars and can damage them, stay until a crew patches them, and resurfaced roads look fresh black for a season.",
+    "want": "Pavement condition per road segment in both cities, starting from the real figures (Waterloo reports a pavement quality index of 57 against a target of 60, and Kitchener rates each sidewalk and trail segment), shown as cracks, tar-snake crack sealing, utility trench patches, rutting and potholes that open in the spring freeze-thaw. Potholes jolt cars and can damage them and stay until a crew patches them within the provincial standard (4 days on the busiest roads, up to 30 on quiet ones), and resurfaced roads look fresh black for a season.",
     "refs": [
       "https://www.waterloo.ca/media/jrwkigv4/transportation_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf",
-      "https://www.waterloo.ca/roads-and-cycling/report-a-pothole-or-other-road-issues/",
-      "https://www.waterloo.ca/roads-and-cycling/city-construction/"
+      "https://www.kitchener.ca/roads-and-cycling/roads/potholes/",
+      "https://www.waterloo.ca/roads-and-cycling/report-a-pothole-or-other-road-issues/"
     ]
   },
   {
@@ -650,8 +785,9 @@
       "curbs-and-gutters",
       "road-network-geometry"
     ],
-    "want": "The concrete boarding pads, shelter pads, connecting walks and recessed bus bays at about 430 bus stops in Waterloo, with the real lengths, curb heights and concrete bus pads in the travel lane where they exist. Buses kneel to the curb, and riders wait on the pad instead of the grass.",
+    "want": "The concrete boarding pads, shelter pads, connecting walks and recessed bus bays at every Grand River Transit stop in both cities (about 430 in Waterloo and 1,178 in Kitchener), with the real lengths, curb heights and concrete bus pads in the travel lane where they exist. Buses kneel to the curb, and riders wait on the pad instead of the grass.",
     "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Bus_Stop/FeatureServer/0",
       "https://www.openstreetmap.org/relation/2062154"
     ]
   },
@@ -666,10 +802,11 @@
       "city-terrain-elevation",
       "material-library"
     ],
-    "want": "The public, office and commercial parking structures in Waterloo, including the BlackBerry campus structures and the Laurier and commercial decks (OSM maps 18 multi-storey parking areas), with real deck counts, helical or straight ramps, columns, stair and elevator cores, numbered levels and open sides. Players can drive up and jump from the roof, and chases loop through them.",
+    "want": "The public, office and commercial parking structures in both cities: in Waterloo the BlackBerry campus structures and the Laurier and commercial decks (OSM maps 18), and in Kitchener the five city garages (Charles and Benton with 500 spaces, Duke and Ontario with 401, the City Hall garage with 428 and the Kitchener Market garage with 320 below ground, and the Civic District garage on Queen Street North) plus hospital and office decks, with real deck counts, ramps, columns, stair and elevator cores, numbered levels, pay machines and open sides. Players can drive up and jump from the roof, and chases loop through them.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/media/rwjnvsfz/parking_2025assetmgmt_reportcard_85x11_aoda-compliant.pdf"
+      "https://www.kitchener.ca/parking/find-a-place-to-park/",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Parking_Public_Lots/FeatureServer/0",
+      "https://www.openstreetmap.org/relation/2062154"
     ]
   },
   {
@@ -683,7 +820,7 @@
       "curbs-and-gutters",
       "lane-and-road-markings"
     ],
-    "want": "The drive-through lanes at coffee shops, fast food, banks and pharmacies (OSM maps about 50 in Waterloo), with their curbed stacking lanes, painted arrows, clearance bars and the lane wrapped around the building. Morning coffee lines spill onto the road the way they really do.",
+    "want": "The drive-through lanes at coffee shops, fast food, banks and pharmacies in both cities (OSM maps about 50 in Waterloo, and Kitchener's plazas along Fairway, Ottawa, Highland and King Street East hold many more), with their curbed stacking lanes, painted arrows, clearance bars and the lane wrapped around the building. Morning coffee lines spill onto the road the way they really do.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
     ]
@@ -698,8 +835,9 @@
       "surface-parking-lots",
       "road-network-geometry"
     ],
-    "want": "The back-of-house ground behind plazas, malls and Uptown blocks: service lanes, Uptown alleys, truck turning areas, loading aprons, dumpster pads and grease-stained concrete. Deliveries arrive here in the morning, staff smoke here, and it is where quiet crimes happen.",
+    "want": "The back-of-house ground behind plazas, malls and downtown blocks in both cities: service lanes, Uptown alleys, Kitchener's 64 mapped laneways (about 8 km, such as Halls Lane), truck turning areas, loading aprons, dumpster pads and grease-stained concrete. Deliveries arrive here in the morning, staff smoke here, and it is where quiet crimes happen.",
     "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
       "https://www.openstreetmap.org/relation/2062154"
     ]
   },
@@ -713,9 +851,10 @@
       "local-residential-streets",
       "curbs-and-gutters"
     ],
-    "want": "The suburban street ends of Waterloo: about 100 turning circles and bulbs, landscaped islands in some, crescents and loops, with driveways fanning around them. Kids play in them, plows pile snow in the middle, and they are dead ends in a chase.",
+    "want": "The suburban street ends of both cities: about 356 cul-de-sac segments in Waterloo and 469 bulbs in Kitchener, landscaped islands in some, crescents and loops, with driveways fanning around them. Kids play in them, plows pile snow in the middle, and they are dead ends in a chase.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Roads/FeatureServer/0"
     ]
   },
   {
@@ -728,9 +867,10 @@
       "multi-use-trails",
       "sidewalks"
     ],
-    "want": "The short paved walkways between backyard fences that connect cul-de-sacs, crescents, schools and parks across suburban Waterloo, with their real chicane gates, bollards and lighting. Residents use them as shortcuts, and they let someone on foot escape a car.",
+    "want": "The short paved walkways between backyard fences that connect cul-de-sacs, crescents, schools and parks across suburban Waterloo and Kitchener (Waterloo lists 340 walkway segments, and Kitchener's path layer holds hundreds more), with their real chicane gates, bollards and lighting. Residents use them as shortcuts, and they let someone on foot escape a car.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Trails_and_Pathways/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Sidewalks/FeatureServer/0",
       "https://www.waterloo.ca/parks-and-trails/explore-our-trails/"
     ]
   },
@@ -779,11 +919,11 @@
       "multi-use-trails",
       "unpaved-ground"
     ],
-    "want": "The dirt and woodchip trails in Waterloo woodlots and natural areas such as Laurel Creek Conservation Area, Bechtel, Hillside, Clair Creek and the UW Environmental Reserve, with roots, puddles, erosion and timber steps. They are where people run, walk dogs, ski in winter and go to be unseen.",
+    "want": "The dirt, mulch and woodchip trails in the woodlots and natural areas of both cities: Laurel Creek Conservation Area, Bechtel, Hillside, Clair Creek and the UW Environmental Reserve in Waterloo, and Huron Natural Area (more than 100 ha with over 7 km of trails), Steckle Woods, Homer Watson Park, Monarch Woods, Lynnvalley and Stanley Park Conservation Area in Kitchener, with roots, puddles, erosion and timber steps. They are where people run, walk dogs, ski in winter and go to be unseen.",
     "refs": [
+      "https://www.kitchener.ca/parks-and-trails/parks/huron-natural-area/",
       "https://www.waterloo.ca/parks-and-trails/explore-our-trails/",
-      "https://www.grandriver.ca/en/outdoor-recreation/Laurel-Creek.aspx",
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://www.grandriver.ca/en/outdoor-recreation/Laurel-Creek.aspx"
     ]
   },
   {
@@ -796,8 +936,9 @@
       "wetland-ground",
       "footbridges"
     ],
-    "want": "The timber boardwalks over marsh and wet woodland (OSM maps about 14), with real board widths, low or no railings, slip in frost and sag where posts have settled. Walking off them means sinking into the wet ground.",
+    "want": "The timber boardwalks over marsh and wet woodland in both cities (OSM maps about 14 in Waterloo; Kitchener lists 11, including the 116 m Huron Natural Area woodland boardwalk, its Big Pond lookout and the Doon South and Kilkerran Crescent boardwalks), with real board widths, low or no railings, slip in frost and sag where posts have settled. Walking off them means sinking into the wet ground.",
     "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Bridge/FeatureServer/0",
       "https://www.openstreetmap.org/relation/2062154"
     ]
   },
@@ -811,8 +952,9 @@
       "water-bodies-system",
       "city-terrain-elevation"
     ],
-    "want": "Every water edge type in Waterloo: armourstone and concrete walls, riprap, sandy beach at Laurel Creek, muddy reed banks, gravel bars and the docks and launch points, each blending into the water without seams. The edge decides whether a player can walk in, climb out or is stuck.",
+    "want": "Every water edge type in both cities: armourstone and concrete walls, the block wall of Victoria Park Lake, riprap, sandy beach at Laurel Creek, muddy reed banks, Grand River gravel bars and the docks and canoe launches (Kitchener has four on the Grand at Stanley Park, Otterbein Road, Woolner Trail and Schneider Park), each blending into the water without seams. The edge decides whether a player can walk in, climb out or is stuck.",
     "refs": [
+      "https://www.kitchener.ca/parks-and-trails/trails/walter-bean-grand-river-trail/",
       "https://www.grandriver.ca/en/outdoor-recreation/Laurel-Creek.aspx",
       "https://www.openstreetmap.org/relation/2062154"
     ]
@@ -828,9 +970,11 @@
       "city-terrain-elevation",
       "ground-material-behaviour"
     ],
-    "want": "The roughly 75 mapped wetlands as wet, uneven ground with standing water, hummocks, muck that slows walking and swallows boots, and frozen surface in winter. Cars bog down, and residents stay on the boardwalk.",
+    "want": "The wetlands of both cities as wet, uneven ground: Waterloo's 240 mapped wetland areas and Kitchener's marshes, such as the Strasburg Creek wetland complex, Huron Natural Area and the 70 constructed stormwater wetlands, with standing water, hummocks, muck that slows walking and swallows boots, and frozen surface in winter. Cars bog down, and residents stay on the boardwalk.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Wetlands/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Facilities/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/River_Creeks_Ponds_and_Lakes/FeatureServer/0"
     ]
   },
   {
@@ -843,8 +987,9 @@
       "city-terrain-elevation",
       "ground-material-behaviour"
     ],
-    "want": "The real slopes of the Waterloo Moraine, kame hills, steep park banks and the known toboggan hills in city parks, with their true gradient so cars strain uphill, bikes coast down, and things dropped roll away. In winter children sled down the same hills every snow day.",
+    "want": "The real slopes of both cities: the Waterloo Moraine and kame hills, steep park banks, the Grand River valley sides and the designated toboggan hills (Kitchener inspects Foxglove, McLennan and Hillside parks all winter, and Waterloo has its own), with their true gradient so cars strain uphill, bikes coast down and things dropped roll away. In winter children sled down the same hills every snow day.",
     "refs": [
+      "https://www.kitchener.ca/parks-and-trails/tobogganing-hills/",
       "https://www.waterloo.ca/parks-and-trails/explore-our-parks/",
       "https://www.openstreetmap.org/relation/2062154"
     ]
@@ -860,8 +1005,9 @@
       "ground-material-behaviour",
       "material-library"
     ],
-    "want": "The unpaved surfaces across the city: gravel lots and shoulders, stone-dust paths, packed dirt, mud after rain, sand at beaches and volleyball courts and wood mulch beds, each with real colour and stone size. Tyres throw gravel, feet leave prints in mud and sand, and the ground darkens when wet.",
+    "want": "The unpaved surfaces across both cities: gravel lots and shoulders (Kitchener's road data marks about 50 km of gravel shoulder), stone-dust paths, packed dirt, mud after rain, sand at beaches and volleyball courts and wood mulch beds, each with real colour and stone size. Tyres throw gravel, feet leave prints in mud and sand, and the ground darkens when wet.",
     "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
       "https://www.openstreetmap.org/relation/2062154"
     ]
   },
@@ -875,10 +1021,11 @@
       "road-bridges",
       "multi-use-trails"
     ],
-    "want": "The trail and road underpasses under the Conestoga Parkway, rail lines and arterials, and the pedestrian tunnels mapped in the city, with their real clearance, wall finish, drainage and echo. They are a shortcut, a shelter from rain and a place people avoid at night. Their lighting, or the lack of it, decides who uses them after dark.",
+    "want": "The trail and road underpasses in both cities under the Conestoga Parkway, Highway 8, rail lines and arterials (Kitchener's trail layer has 27 underpass segments, plus the ION tunnel under the Parkway and the rail underpasses at Park, Belmont and Wellington streets), and the pedestrian tunnels mapped in Waterloo, with their real clearance, wall finish, drainage and echo. They are a shortcut, a shelter from rain and a place people avoid at night, and their lighting decides who uses them after dark.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://en.wikipedia.org/wiki/Ontario_Highway_85"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Trails/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Bridge/FeatureServer/0",
+      "https://www.openstreetmap.org/relation/2062154"
     ]
   },
   {
@@ -892,7 +1039,7 @@
       "ground-surfaces",
       "material-library"
     ],
-    "want": "The front walks, porch steps, interlock patios, flagstone paths, gravel side yards and garden-bed edging around houses, matched to each street era from 1950s bungalows to new townhouses. Mail carriers, delivery drivers and visitors walk them to the door.",
+    "want": "The front walks, porch steps, interlock patios, flagstone paths, gravel side yards and garden-bed edging around houses in both cities, matched to each street era from Kitchener's early 1900s worker cottages and 1950s bungalows to new townhouses in Doon South and northwest Waterloo. Mail carriers, delivery drivers and visitors walk them to the door.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
     ]
@@ -915,6 +1062,28 @@
     ]
   },
   {
+    "id": "kitchener-rail-lines",
+    "title": "Kitchener main line and freight spurs",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "railway-track-kit",
+      "rail-level-crossings",
+      "road-bridges"
+    ],
+    "needs": [
+      "GO and VIA trains",
+      "freight trains"
+    ],
+    "want": "The heavy rail through Kitchener from the city's rail data: the Metrolinx Guelph Subdivision main line (about 26 km of track) through Kitchener station and under the Wellington Street and Margaret Avenue structures, the CN Huron Park spur (about 15 km) south through the industrial areas beside ION, and the CP Waterloo Subdivision (about 12.5 km) toward Cambridge, with jointed and welded rail, ballast, sidings into factories, fences and the bridges and underpasses that carry streets over and under them. GO and VIA trains and freight run on them, and walking the tracks is a shortcut and a trespass.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Railway_Lines/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/Kitchener_line",
+      "https://en.wikipedia.org/wiki/Conestoga_Parkway"
+    ]
+  },
+  {
     "id": "school-drop-off-loops",
     "title": "School drop-off loops and bus bays",
     "kind": "asset",
@@ -925,10 +1094,10 @@
       "curbs-and-gutters",
       "lane-and-road-markings"
     ],
-    "want": "The kiss-and-ride loops, school bus lay-bys, painted no-stopping curbs and crossing points at each public and Catholic school in Waterloo. At 8:30 and 3:00 they jam with parents, buses and children.",
+    "want": "The kiss-and-ride loops, school bus lay-bys, painted no-stopping curbs and crossing points at each public and Catholic school in both cities, including Kitchener's more than 80 crossing guard locations with their posted morning and afternoon times. At 8:30 and 3:00 they jam with parents, buses and children.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/parks-and-trails/explore-our-parks/"
+      "https://www.kitchener.ca/roads-and-cycling/transportation-initiatives/pedestrians-and-sidewalks/",
+      "https://www.openstreetmap.org/relation/2062154"
     ]
   },
   {
@@ -941,10 +1110,11 @@
       "city-terrain-elevation",
       "level-of-detail"
     ],
-    "want": "Low-detail terrain, roads, fields and the Kitchener urban edge out to the horizon so no view, including from the fast-travel flight, ends at a cliff or void. The ground beyond the city matches the real land: Kitchener to the south, farms to the north and west, the Grand River to the east.",
+    "want": "Low-detail terrain, roads, fields and neighbouring towns out to the horizon beyond Waterloo and Kitchener so no view, including from the fast-travel flight, ends at a cliff or void. The ground beyond matches the real land: Cambridge and the 401 corridor to the south, Woolwich farms and St. Jacobs to the north, Wilmot and Baden Hill to the west and the Grand River valley and Breslau to the east.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
-      "https://en.wikipedia.org/wiki/Ontario_Highway_85"
+      "https://en.wikipedia.org/wiki/Kitchener,_Ontario",
+      "https://en.wikipedia.org/wiki/Grand_River_(Ontario)",
+      "https://en.wikipedia.org/wiki/Conestoga_Parkway"
     ]
   },
   {
@@ -965,6 +1135,147 @@
     ]
   },
   {
+    "id": "king-street-east-kitchener",
+    "title": "King Street East in Kitchener",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "arterial-roads",
+      "crosswalks",
+      "bike-lanes-and-cycle-tracks",
+      "grand-river-bridges"
+    ],
+    "needs": [],
+    "want": "King Street East from downtown Kitchener past the Kitchener Market, Rockway and Centreville to the Highway 8 interchange, then the old King Street East beside the freeway through Freeport over the Freeport Bridge to Sportsworld and the 401. It is one of the busiest arterials on the map (up to about 50,000 vehicles a day) with up to six lanes, strip plazas, car dealerships and drive-throughs, and its lanes, medians, turn bays and curb cuts must match each block.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/King_Street,_Waterloo_Region",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://www.regionofwaterloo.ca/programs-and-services/roads-and-transportation/road-construction/construction-projects/freeport-bridge/"
+    ]
+  },
+  {
+    "id": "victoria-street-kitchener",
+    "title": "Victoria Street through Kitchener",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "arterial-roads",
+      "crosswalks",
+      "kitchener-rail-lines",
+      "grand-river-bridges"
+    ],
+    "needs": [],
+    "want": "Victoria Street from its west end at Fischer-Hallman through downtown Kitchener, past the King and Victoria transit hub and Kitchener station where the rail line crosses, to the Conestoga Parkway interchange and on as Highway 7 past Lackner and Bingemans to the Grand River bridge. It is a four- to six-lane arterial carrying up to about 35,000 vehicles a day, the road out to Guelph, and its lanes, medians and junctions change character from downtown to the edge of the city.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Ontario_Highway_7",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/Kitchener_line"
+    ]
+  },
+  {
+    "id": "fairway-road-corridor",
+    "title": "Fairway Road by Fairview Park",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "arterial-roads",
+      "crosswalks",
+      "ion-dedicated-corridor",
+      "surface-parking-lots"
+    ],
+    "needs": [
+      "Fairview Park Mall"
+    ],
+    "want": "Fairway Road from Manitou Drive and the Highway 8 interchange past the ION Fairway station, its hydro corridor and Fairview Park Mall to King Street East, then north past Chicopee to Lackner, River Road and Woolner Trail, with up to six lanes, raised medians, dual left turns into the mall and big-box plazas and the busiest arterial counts in Kitchener (up to about 42,000 vehicles a day). Shoppers, buses and ION transfers jam it on weekends and in December.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit",
+      "https://en.wikipedia.org/wiki/Ontario_Highway_8"
+    ]
+  },
+  {
+    "id": "homer-watson-boulevard",
+    "title": "Homer Watson Boulevard",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "arterial-roads",
+      "crosswalks",
+      "conestoga-parkway",
+      "highway-401-kitchener-edge"
+    ],
+    "needs": [
+      "Conestoga College Doon campus"
+    ],
+    "want": "Homer Watson Boulevard's 8.5 km from the Conestoga Parkway interchange and the Ottawa Street junction south past Block Line, the Pioneer Park and Doon neighbourhoods and Conestoga College to exit 275 on Highway 401, with up to nine lanes at its widest, 50 to 70 km/h limits, channelized right turns and the trail and creek crossings along it. It is the main north-south road of south Kitchener and the way students reach the college.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/Ontario_Highway_401",
+      "https://www.kitchener.ca/parks-and-trails/trails/laurentian-trail/"
+    ]
+  },
+  {
+    "id": "fischer-hallman-road",
+    "title": "Fischer-Hallman Road",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "arterial-roads",
+      "roundabouts",
+      "crosswalks",
+      "conestoga-parkway"
+    ],
+    "needs": [],
+    "want": "Fischer-Hallman Road from the Waterloo boundary through west Kitchener: past Highland, the Conestoga Parkway interchange, the Sunrise Centre, Activa and the newer Huron and Rosenberg subdivisions to Bleams and Huron Road, about 11 km in Kitchener with up to seven lanes, multi-use trails on the boulevards, roundabouts on its southern stretch and up to about 41,000 vehicles a day. It is the spine of the growing southwest, and the edge of the city is visible from its south end.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/Conestoga_Parkway"
+    ]
+  },
+  {
+    "id": "weber-street-corridor",
+    "title": "Weber Street across both cities",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "arterial-roads",
+      "crosswalks",
+      "conestoga-parkway"
+    ],
+    "needs": [],
+    "want": "Weber Street from King Street North in Waterloo through its strip of plazas, past Bridgeport Road and into Kitchener past the Victoria and Frederick junctions and Stanley Park under the Conestoga Parkway to King Street East, with four to five lanes, centre turn lanes, bus stops and the curb cuts of hundreds of businesses (up to about 39,000 vehicles a day). It is the old parallel to King and the route most residents drive between the two downtowns.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/King_Street,_Waterloo_Region"
+    ]
+  },
+  {
+    "id": "ottawa-street-corridor",
+    "title": "Ottawa Street through Kitchener",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "arterial-roads",
+      "crosswalks",
+      "ion-street-running-track"
+    ],
+    "needs": [],
+    "want": "Ottawa Street's 12 km from River Road East and Lackner south across Weber and King Street East, along the ION section at Mill, past the Iron Horse Trail's south end, Homer Watson, McLennan Park and Alpine to the Sunrise Centre at Fischer-Hallman, with four to six lanes, plaza entrances and ION track in the northbound lanes near Mill station. It is a cross-city route residents use to avoid the Parkway.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit"
+    ]
+  },
+  {
     "id": "rural-edge-roads",
     "title": "Rural roads at the city edge",
     "kind": "asset",
@@ -974,8 +1285,9 @@
       "road-network-geometry",
       "ditches-and-swales"
     ],
-    "want": "The two-lane roads at the northwest and north edges of Waterloo with gravel or paved shoulders, roadside ditches, field entrances, farm lanes and 60 to 80 km/h limits. They are the fast back roads in a chase.",
+    "want": "The two-lane roads at the rural edges of both cities: north and northwest Waterloo, and south and west Kitchener on New Dundee Road (80 km/h), Huron Road, Bleams, Trussler and Fischer-Hallman south of Bleams, with gravel or paved shoulders, roadside ditches, field entrances, farm lanes and 60 to 80 km/h limits. They are the fast back roads in a chase.",
     "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
       "https://www.openstreetmap.org/relation/2062154"
     ]
   },
@@ -989,56 +1301,80 @@
       "local-residential-streets",
       "surface-parking-lots"
     ],
-    "want": "The private roads in townhouse condo complexes, mobile home parks and business parks, with their narrow widths, speed bumps, visitor parking pockets and private signage. Access is legally private, so trespass rules apply.",
+    "want": "The private roads in townhouse condo complexes, mobile home parks and business parks in both cities (Waterloo's road data holds about 300 private segments and Kitchener's about 130), with their narrow widths, speed bumps, visitor parking pockets and private signage. Access is legally private, so trespass rules apply.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Roads/FeatureServer/0"
     ]
   },
   {
     "id": "grand-river-edge",
-    "title": "Grand River at RIM Park",
+    "title": "Grand River along Waterloo and Kitchener",
     "kind": "landmark",
     "basis": "place",
-    "tier": 3,
+    "tier": 2,
     "deps": [
       "water-bodies-system",
       "shorelines-and-docks",
       "walter-bean-trail"
     ],
-    "want": "The Grand River channel along the whole eastern city limit, past RIM Park and Grey Silo, with its real width, current, gravel bars, steep wooded banks and seasonal flood level. It is the largest water in the city and dangerous to swim in spring.",
+    "want": "The Grand River channel along the whole eastern edge of both cities, from RIM Park and Grey Silo in Waterloo past Bridgeport, Lancaster, Kiwanis Park, Stanley Park, Freeport, Pioneer Tower and Doon to the Highway 401 crossing, with its real width (about 217 ha of river surface inside Kitchener alone), current, gravel bars, islands, steep wooded banks, floodplain flats and seasonal flood level. It is the largest water on the map, canoeists and anglers use it all summer, and it is dangerous to swim in spring.",
     "refs": [
-      "https://en.wikipedia.org/wiki/Walter_Bean_Grand_River_Trail",
-      "https://en.wikipedia.org/wiki/RIM_Park"
+      "https://en.wikipedia.org/wiki/Grand_River_(Ontario)",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/River_Creeks_Ponds_and_Lakes/FeatureServer/0",
+      "https://en.wikipedia.org/wiki/Walter_Bean_Grand_River_Trail"
+    ]
+  },
+  {
+    "id": "grand-river-bridges",
+    "title": "Grand River bridges",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "road-bridges",
+      "grand-river-edge",
+      "road-network-geometry"
+    ],
+    "needs": [],
+    "want": "Every crossing of the Grand River at the edge of the map: the 1934 heritage Bridgeport Bridge on Bridge Street, the Victoria Street (Highway 7) bridge east of Kitchener, the 1925-26 concrete arch Freeport Bridge on King Street East (weight-limited until its 2027-28 rehabilitation), the Highway 8 Freeport Diversion bridge, the Highway 401 bridges and the Walter Bean Trail steel truss footbridge at Doon Valley Golf Course, each with its real spans, piers, railings and deck. They are the only ways across the river, so they are choke points in a chase and the best places to look at the water.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Bridge/FeatureServer/0",
+      "https://www.regionofwaterloo.ca/programs-and-services/roads-and-transportation/road-construction/construction-projects/freeport-bridge/",
+      "https://www.regionofwaterloo.ca/news-public-notices-and-council-info/posts/construction-notice-bridgeport-bridge-kitchener-july-10-september-2025/"
     ]
   },
   {
     "id": "walter-bean-trail",
-    "title": "Walter Bean Grand River Trail in Waterloo",
+    "title": "Walter Bean Grand River Trail",
     "kind": "landmark",
     "basis": "place",
-    "tier": 3,
+    "tier": 2,
     "deps": [
       "multi-use-trails",
       "city-terrain-elevation"
     ],
-    "want": "The Waterloo section of the 76 km Walter Bean Grand River Trail along the Grand River by RIM Park and Grey Silo, with its gravel and asphalt surfaces, river lookouts and trailhead parking. It connects the city to the river.",
+    "want": "The Waterloo and Kitchener sections of the 76 km Walter Bean Grand River Trail: past RIM Park and Grey Silo in Waterloo, then more than 25 km through Kitchener from Kiwanis Park to Doon Valley Golf Course, mostly 2 to 3 m gravel close to the bank, switching to the east bank over the river bridge at Doon and detouring along streets past private land. Its trailheads, lookouts, canoe launches and closed sections are real, and it connects both cities to the river.",
     "refs": [
+      "https://www.kitchener.ca/parks-and-trails/trails/walter-bean-grand-river-trail/",
       "https://en.wikipedia.org/wiki/Walter_Bean_Grand_River_Trail",
-      "https://en.wikipedia.org/wiki/RIM_Park"
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Trails/FeatureServer/0"
     ]
   },
   {
     "id": "iron-horse-trail-north",
-    "title": "Iron Horse Trail northern end",
+    "title": "Iron Horse Trail",
     "kind": "landmark",
     "basis": "place",
-    "tier": 3,
+    "tier": 2,
     "deps": [
       "multi-use-trails"
     ],
-    "want": "The Waterloo end of the Iron Horse rail trail where it starts near Uptown and Waterloo Park and heads into Kitchener, with its asphalt surface, crossings and the junction with the city network. It matters once the map reaches the Kitchener border.",
+    "want": "The whole 5.5 km Iron Horse Trail on the old Grand River Railway line, from Park Street near Uptown Waterloo through Belmont Village, Cherry Hill, past Victoria Park, Mill Street and Kaufman Park to Ottawa Street South in Kitchener, with its asphalt surface, frequent at-grade road crossings, rail artifacts, benches and links to the Transit Hub Trail and the Henry Sturm Greenway. More than 250,000 people use it each year as the walking and cycling spine between the two downtowns.",
     "refs": [
-      "https://en.wikipedia.org/wiki/Iron_Horse_Trail_(Ontario)"
+      "https://www.kitchener.ca/parks-and-trails/trails/iron-horse-trail/",
+      "https://en.wikipedia.org/wiki/Iron_Horse_Trail,_Ontario",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Trails/FeatureServer/0"
     ]
   },
   {
@@ -1067,8 +1403,10 @@
       "water-bodies-system",
       "shorelines-and-docks"
     ],
-    "want": "The remaining named and unnamed small lakes and ponds such as Strauss Lake, Four Wells Lake and Snyder-Gingrich Pond, with their real outlines, depths, edges and outflows.",
+    "want": "The remaining named and unnamed small lakes and ponds in both cities, such as Strauss Lake, Four Wells Lake and Snyder-Gingrich Pond in Waterloo and Sunfish, Evens, Battler, Wards and Brigadoon ponds, the Huron Natural Area Big Pond and the golf course ponds in Kitchener, with their real outlines, depths, edges and outflows.",
     "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/River_Creeks_Ponds_and_Lakes/FeatureServer/0",
+      "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/WaterFeatures_WaterBodies/FeatureServer/0",
       "https://www.openstreetmap.org/relation/2062154"
     ]
   },
@@ -1082,9 +1420,10 @@
       "water-bodies-system",
       "creeks-and-streams"
     ],
-    "want": "The smaller water control structures on Waterloo creeks: the Columbia Lake outlet, mapped weirs, stormwater pond outlets and the old concrete dam on Laurel Creek, with spillway flow, foam and the roar that rises after rain.",
+    "want": "The smaller water control structures on creeks in both cities: the Columbia Lake outlet, the old concrete dam on Laurel Creek, the Schneider Creek forebay and lake outlet at Victoria Park, mapped weirs and drop structures, and stormwater pond outlets, with spillway flow, foam and the roar that rises after rain.",
     "refs": [
       "https://www.grandriver.ca/our-watershed/dams-and-reservoirs/grca-dams/",
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener",
       "https://en.wikipedia.org/wiki/Waterloo_Park"
     ]
   },
@@ -1099,10 +1438,11 @@
       "game-clock",
       "weather-system"
     ],
-    "want": "Water levels that follow the year: the Laurel Creek reservoir filling in spring and drawn down in fall, creeks spilling onto low trails during the March melt, ponds rising after storms and flooded underpasses closed until they drain. Trails and roads close and reopen with them.",
+    "want": "Water levels that follow the year in both cities: the Laurel Creek reservoir filling in spring and drawn down in fall, the Grand River rising over its flats and low trail sections in the March melt, creeks spilling onto trails, ponds rising after storms and flooded underpasses closed until they drain. Trails and roads close and reopen with them.",
     "refs": [
       "https://www.grandriver.ca/en/outdoor-recreation/Laurel-Creek.aspx",
-      "https://www.waterloo.ca/roads-and-cycling/check-road-sidewalk-and-trail-closures/"
+      "https://www.waterloo.ca/roads-and-cycling/check-road-sidewalk-and-trail-closures/",
+      "https://www.kitchener.ca/parks-and-trails/trails/walter-bean-grand-river-trail/"
     ]
   },
   {
@@ -1115,7 +1455,7 @@
       "city-terrain-elevation",
       "culverts"
     ],
-    "want": "Roadside ditches on rural roads, grassed swales in subdivisions and bioswales in newer lots, with culverts under driveways and water standing after rain. A car that runs off a rural road ends up nose-down in one.",
+    "want": "Roadside ditches on rural roads in both cities, grassed swales in subdivisions and bioswales and bioretention planters in newer lots and on Kitchener's King Street, with culverts under driveways and water standing after rain. A car that runs off a rural road ends up nose-down in one.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
     ]
@@ -1130,9 +1470,10 @@
       "nature-trails",
       "unpaved-ground"
     ],
-    "want": "The mapped mountain bike singletrack in north and east Waterloo (Colonial Creek trails and switchbacks, the Jacobian bike park and named lines such as Root Rider and Rock Dodger), with berms, rock gardens, jumps, skinnies and difficulty markers. Riders practise here after work and on weekends.",
+    "want": "The mountain bike singletrack in both cities: the Colonial Creek trails and switchbacks, the Jacobian bike park and named lines such as Root Rider and Rock Dodger in Waterloo, and the mountain bike trails on McLennan Park's hill in Kitchener, with berms, rock gardens, jumps, skinnies and difficulty markers. Riders practise here after work and on weekends.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154"
+      "https://www.openstreetmap.org/relation/2062154",
+      "https://www.kitchener.ca/parks-and-trails/trails/laurentian-trail/"
     ]
   },
   {
@@ -1161,10 +1502,11 @@
       "ion-dedicated-corridor",
       "waterloo-spur-line"
     ],
-    "want": "The named interlockings and switches on ION and the Spur in Waterloo (Bauer, Conestoga, R&T Park, Northfield, Seagram, University of Waterloo, Weber), with rail signals, switch heaters, signal huts, cable troughs and axle counters. Trains stop for signals and switches throw before them.",
+    "want": "The interlockings and switches on ION, the Waterloo Spur and the Kitchener rail lines: the named ION interlockings in Waterloo (Bauer, Conestoga, R&T Park, Northfield, Seagram, University of Waterloo, Weber) and in Kitchener, the gauntlet track at Spur stations and the Guelph Subdivision switches at Kitchener station, with rail signals, switch heaters, signal huts, cable troughs and axle counters. Trains stop for signals and switches throw before them.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
-      "https://en.wikipedia.org/wiki/ION_rapid_transit"
+      "https://en.wikipedia.org/wiki/Ion_rapid_transit",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Railway_Lines/FeatureServer/0"
     ]
   },
   {
@@ -1177,7 +1519,7 @@
       "city-terrain-elevation",
       "conestoga-parkway"
     ],
-    "want": "The landscaped earth berms between the Conestoga Parkway, arterial roads, rail lines and backyards, at their real heights and slopes, including the berms trails run along such as the Foxhunt berm link. They block views and sound from houses and give kids a hill to climb.",
+    "want": "The landscaped earth berms between the Conestoga Parkway, Highway 8, Highway 401, arterial roads, rail lines and backyards in both cities, at their real heights and slopes, including the berms trails run along such as the Foxhunt berm link. They block views and sound from houses and give kids a hill to climb.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
       "https://en.wikipedia.org/wiki/Ontario_Highway_85"
@@ -1193,7 +1535,7 @@
       "material-library",
       "placement-data"
     ],
-    "want": "The armourstone boulders, concrete blocks and placed rocks used to keep cars off park lawns, trail entrances and lot edges and as landscape features across the city. They stop vehicles hard, and people sit on them.",
+    "want": "The armourstone boulders, concrete blocks and placed rocks used across both cities to keep cars off park lawns, trail entrances and lot edges and as landscape features. They stop vehicles hard, and people sit on them.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
     ]
@@ -1208,7 +1550,7 @@
       "unpaved-ground",
       "city-terrain-elevation"
     ],
-    "want": "The brownfields, empty development parcels and meadows waiting for construction, with rough uneven ground, tire tracks, dumped fill and informal paths across them. Teens hang out there and cars can cut across.",
+    "want": "The brownfields, empty development parcels and meadows waiting for construction in both cities, from former factory land near downtown Kitchener to edge-of-city fields in Doon South and northwest Waterloo, with rough uneven ground, tire tracks, dumped fill and informal paths across them. Teens hang out there and cars can cut across.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154"
     ]
@@ -1223,10 +1565,11 @@
       "city-terrain-elevation",
       "unpaved-ground"
     ],
-    "want": "The ground of active building sites (OSM maps about 23 construction areas): deep excavation pits with shoring, ramps of compacted fill, soil stockpiles, mud tracked onto streets and curb-side washout. Pits change as towers rise.",
+    "want": "The ground of active building sites in both cities (OSM maps about 23 construction areas in Waterloo, and downtown Kitchener and the ION station areas have many more), plus large road works such as the new Highway 7 interchange work at Frederick and Wellington: deep excavation pits with shoring, ramps of compacted fill, soil stockpiles, mud tracked onto streets and curb-side washout. Pits change as towers rise.",
     "refs": [
       "https://www.openstreetmap.org/relation/2062154",
-      "https://www.waterloo.ca/roads-and-cycling/city-construction/"
+      "https://www.waterloo.ca/roads-and-cycling/city-construction/",
+      "https://www.kitchener.ca/roads-and-cycling/roads/road-construction/"
     ]
   },
   {
@@ -1301,9 +1644,10 @@
       "multi-use-trails",
       "surface-parking-lots"
     ],
-    "want": "The small gravel and paved lots and entry points where trails meet roads, such as the Walter Bean Grand River Trail parking and the lot for Schneider's Bush, with their gates, turnarounds and worn pull-offs. Dog walkers and weekend hikers start and end here.",
+    "want": "The small gravel and paved lots and entry points where trails meet roads in both cities, such as the Walter Bean trail lots in Waterloo and at Kuntz Park and Pioneer Tower, Schneider Park, Otterbein Road, Kolb Park, Stanley Park, Riverbend and Kiwanis Park in Kitchener, the Huron Natural Area lot off Trillium Drive and the Steckle Woods lots on Bleams Road, with their gates, turnarounds and worn pull-offs. Dog walkers and weekend hikers start and end here.",
     "refs": [
-      "https://www.openstreetmap.org/relation/2062154",
+      "https://www.kitchener.ca/parks-and-trails/trails/walter-bean-grand-river-trail/",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Parking_Public_Lots/FeatureServer/0",
       "https://www.waterloo.ca/parks-and-trails/explore-our-trails/"
     ]
   },
@@ -1329,7 +1673,7 @@
     "kind": "asset",
     "basis": "place",
     "tier": 2,
-    "want": "Fenced tow and impound yards in Waterloo's industrial areas, with rows of towed and crashed cars, a gate and an office where owners pay to get them back, guard dogs and cameras, and wrecks waiting for scrap. Cars towed anywhere in the city end up here and stay until collected.",
+    "want": "Fenced tow and impound yards in the industrial areas of both cities, with rows of towed and crashed cars, a gate and an office where owners pay to get them back, guard dogs and cameras, and wrecks waiting for scrap. Cars towed anywhere on the map end up here and stay until collected.",
     "deps": [
       "placement-data",
       "chain-link-fences",
@@ -1343,7 +1687,7 @@
     "kind": "asset",
     "basis": "place",
     "tier": 2,
-    "want": "The edge of the playable map follows Waterloo's city limits: the change to farm fields, highway ramps and Kitchener streets that continue a short way and fade into distant buildings, with the Kitchener skyline, the Grand River valley and farms beyond. Roads that leave are closed off believably (construction, a jam, a police stop) instead of with an invisible wall, residents who drive out come back later, and while the map grows outward from campus the same treatment marks its current limit.",
+    "want": "The edge of the playable map follows the combined limits of Waterloo and Kitchener: the change to farm fields at Trussler Road and in Woolwich, the Grand River on the east, Highway 401 and the Cambridge streets that continue a short way and fade into distant buildings, with the Cambridge skyline, the river valley and farms beyond. Roads that leave are closed off believably (construction, a jam, a police stop) instead of with an invisible wall, residents who drive out come back later, and while the map grows outward from campus the same treatment marks its current limit.",
     "deps": [
       "distant-terrain-horizon",
       "city-terrain-elevation",
@@ -1356,12 +1700,16 @@
     "kind": "asset",
     "basis": "place",
     "tier": 2,
-    "want": "Neighbourhood park courts and greens: outdoor basketball and tennis courts with fences and lights, sand volleyball courts, lawn bowling greens, horseshoe pits, pickleball lines on old tennis courts and outdoor table tennis tables, where the city has them, with nets that sag and lines that wear.",
+    "want": "Neighbourhood park courts and greens in both cities: outdoor basketball and tennis courts with fences and lights, sand volleyball courts, lawn bowling greens, horseshoe pits, pickleball lines on old tennis courts and outdoor table tennis tables, where each city's park data has them, with nets that sag and lines that wear.",
     "deps": [
       "placement-data",
       "ground-surfaces",
       "chain-link-fences",
       "park-sports-fixtures"
+    ],
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Basketball_Courts/FeatureServer/0",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Tennis_Courts/FeatureServer/0"
     ]
   },
   {
@@ -1370,7 +1718,7 @@
     "kind": "asset",
     "basis": "place",
     "tier": 2,
-    "want": "Underground garages beneath Waterloo's apartment and condo towers, with ramps, roll-up gates opened by fob, numbered stalls, storage lockers, bike rooms and low ceilings, where residents park and chases end.",
+    "want": "Underground garages beneath the apartment and condo towers of both cities, from student high-rises in Northdale to downtown Kitchener towers, with ramps, roll-up gates opened by fob, numbered stalls, storage lockers, bike rooms and low ceilings, where residents park and chases end.",
     "deps": [
       "parking-structures",
       "building-access-and-locks"
@@ -1387,6 +1735,50 @@
       "water-bodies-system",
       "shorelines-and-docks",
       "city-terrain-elevation"
+    ]
+  },
+  {
+    "id": "victoria-park-lake",
+    "title": "Victoria Park Lake, islands and bridges",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "deps": [
+      "water-bodies-system",
+      "shorelines-and-docks",
+      "footbridges",
+      "retaining-walls"
+    ],
+    "needs": [
+      "Victoria Park grounds and pavilion",
+      "swans and waterfowl",
+      "lake ice"
+    ],
+    "want": "The 2.85 ha lake at the heart of Kitchener's oldest park (1896): its 2.2 km shoreline of concrete and stone blocks placed in the 2011-12 restoration, the islands including Roos Island with the bandstand, the Schneider Creek forebay at the north end and the outlet back into the creek, and the four lake bridges (the 1910 steel truss to Jubilee Drive, the truss from the pavilion to the island and the newer spans near the canoe monument and the railway bridge). People feed the swans, visit the boathouse, skate on the rinks in winter and walk the loop daily, so it is the busiest water edge in Kitchener.",
+    "refs": [
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener",
+      "https://www.kitchener.ca/parks-and-trails/parks/victoria-park/",
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/River_Creeks_Ponds_and_Lakes/FeatureServer/0"
+    ]
+  },
+  {
+    "id": "schneider-creek",
+    "title": "Schneider Creek through Kitchener",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 3,
+    "deps": [
+      "creeks-and-streams",
+      "culverts",
+      "victoria-park-lake",
+      "footbridges"
+    ],
+    "needs": [],
+    "want": "Schneider Creek's 14 km of reaches from its headwaters through Victoria Park Lake, past the Mill-Courtland neighbourhood to the concrete-lined channel where Shoemaker Creek joins (now planned for widening and naturalizing to cut flooding), under the Conestoga Parkway and on through Homer Watson Park and Doon to the Grand River, with the Benton and Peter Street footbridges, the Iron Horse Trail crossings and its floodplain. It is the creek of downtown Kitchener and floods its banks after big storms.",
+    "refs": [
+      "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Storm_Stream_Reach/FeatureServer/0",
+      "https://www.kitchener.ca/news/posts/schneider-and-shoemaker-creeks-environmental-assessment-second-public-meeting/",
+      "https://en.wikipedia.org/wiki/Victoria_Park,_Kitchener"
     ]
   }
 ]
