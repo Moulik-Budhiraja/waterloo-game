@@ -170,7 +170,7 @@
       "pick-up-and-hold",
       "melee-punching"
     ],
-    "want": "Left click uses the held item in the way that item is used: sip a coffee, bite a sandwich, open an umbrella, swing a hockey stick, read a book, spray a can, light a phone torch, with empty hands meaning a punch. Each item family registers its use, animation and effects through one interface, and Q or a wheel switches between the hands and what is stowed.",
+    "want": "The player carries a small inventory of items that each do something when used, and left click uses the one in hand: sip a coffee, bite a sandwich, open an umbrella, swing a hockey stick, read a book, spray a can, light a phone torch. Fists are an item like any other, as in GTA. Each item family registers its use, animation and effects through one interface, and Q or the wheel switches between items.",
     "refs": []
   },
   {

@@ -1,0 +1,250 @@
+[
+  {
+    "id": "crafting-system",
+    "title": "Making things",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "want": "One system for making anything from materials with tools: recipes with several routes to the same result, tool levels that decide what a station can make, time, skill from practice, quality and failure. It needs hundreds of recipes, from a wooden spoon to a working go-kart, with a deliberate mix of easy, common materials and rare ones that take effort to find. Everything made is a normal object that works with the rest of the world.",
+    "deps": [
+      "inventory-and-ownership",
+      "interaction-arbitration",
+      "save-state",
+      "economy",
+      "physics-and-ragdoll"
+    ]
+  },
+  {
+    "id": "crafting-materials",
+    "title": "Materials and what they are good for",
+    "kind": "system",
+    "basis": "both",
+    "tier": 1,
+    "want": "A catalogue of materials with real properties and rarity: lumber and plywood by species, scrap steel and aluminium, copper wire, plastics and filament, fabric, glass, batteries, motors, circuit boards, food ingredients and odd finds such as a lab's leftover parts. Each has a weight, a value, where it is found and what it can become, so a recipe can take any material with the right properties instead of one exact item.",
+    "deps": [
+      "crafting-system"
+    ]
+  },
+  {
+    "id": "salvaging-materials",
+    "title": "Getting materials from the world",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "want": "Materials come from the city: cut a fallen or felled tree for wood, strip a wrecked car at a scrapyard for steel, wire and a battery, take apart furniture, appliances and electronics, check dumpsters and curbside piles on move-out day, buy at hardware stores and lumber yards, or steal from construction sites. Each source needs the right tool, takes time and can be noticed, and taking what belongs to someone is a crime.",
+    "deps": [
+      "crafting-materials",
+      "breakage-and-debris",
+      "destructible-vegetation",
+      "vehicle-damage-and-deformation",
+      "perception"
+    ]
+  },
+  {
+    "id": "crafting-interface",
+    "title": "Workbench screen",
+    "kind": "ui",
+    "basis": "feel",
+    "tier": 2,
+    "want": "The screen at a workbench or station: what the player can make here with what they carry and what is lying nearby, what is missing and where it might be found, a turning preview of the result, and the work itself shown in the world as the character saws, welds or prints. Unknown recipes appear as silhouettes once the player has seen something like them.",
+    "deps": [
+      "crafting-system",
+      "ui-framework"
+    ]
+  },
+  {
+    "id": "recipe-discovery",
+    "title": "Learning how to make things",
+    "kind": "system",
+    "basis": "both",
+    "tier": 2,
+    "want": "Recipes are learned by trying combinations, taking something apart, being shown by a resident who makes things, taking a class, reading a manual or finding plans online. Residents who build things will teach a player they like, and design team members know recipes nobody else does.",
+    "deps": [
+      "crafting-system",
+      "relationships"
+    ]
+  },
+  {
+    "id": "woodworking-station",
+    "title": "Woodworking",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Saws, drills, sanders, a router and a lathe at a workbench, used to cut, join and finish wood into furniture, shelves, signs, toys, ramps and frames. Woodworking tools are the most common kind in garages and basements, so it is the first craft most players find.",
+    "deps": [
+      "crafting-system",
+      "tools-and-yard-equipment",
+      "held-props-and-grips"
+    ]
+  },
+  {
+    "id": "metalworking-station",
+    "title": "Welding and the machine shop",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "want": "A welder and angle grinder for cutting and joining steel, and a machine shop with a lathe, mill and drill press for precise parts, making frames, carts, cages, brackets and vehicle parts. Metalworking is rare: a few home garages, the engineering machine shops and the design bays have it, and access is earned or taken.",
+    "deps": [
+      "crafting-system",
+      "makerspace-equipment",
+      "held-props-and-grips"
+    ]
+  },
+  {
+    "id": "laser-cutting-and-cnc",
+    "title": "Laser cutters and CNC routers",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Laser cutters for wood, acrylic and card, and CNC routers for larger panels, running from a drawing the player picks or makes, cutting flat parts with the right smoke, sound and burnt edges. They are found in campus makerspaces and design team bays.",
+    "deps": [
+      "crafting-system",
+      "makerspace-equipment"
+    ]
+  },
+  {
+    "id": "3d-printing",
+    "title": "3D printing",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Printers that build small plastic parts layer by layer over real time, with spools of filament, failed prints, supports to snap off and a queue in the campus print room. They make brackets, cases, toy parts and replacement pieces.",
+    "deps": [
+      "crafting-system",
+      "makerspace-equipment"
+    ]
+  },
+  {
+    "id": "electronics-bench",
+    "title": "Electronics and soldering",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "want": "A soldering station, multimeter, microcontrollers, sensors, motors and batteries for wiring things that move, light up, sense or transmit. Electronics turn a frame into a working gadget and come from salvaged devices or the electronics shops.",
+    "deps": [
+      "crafting-system",
+      "makerspace-equipment",
+      "home-electronics"
+    ]
+  },
+  {
+    "id": "sewing-and-textiles",
+    "title": "Sewing and textiles",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Sewing machines, fabric and patterns for clothes, costumes, bags, patches and repairs, at home and in makerspaces. What the player sews can be worn and changes how residents see them.",
+    "deps": [
+      "crafting-system",
+      "clothing-layer-system"
+    ]
+  },
+  {
+    "id": "cooking-in-kitchens",
+    "title": "Cooking food with effects",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 2,
+    "want": "Any kitchen is a crafting station for food: ingredients from shops, gardens and markets become dishes whose effects follow the food and drink effects rules, with better cooks making stronger and longer effects. It is the most common station in the city.",
+    "deps": [
+      "crafting-system",
+      "kitchenware-and-pantry",
+      "food-and-drink-items",
+      "food-and-drink-effects"
+    ]
+  },
+  {
+    "id": "home-workshops",
+    "title": "Tools in residents' homes",
+    "kind": "system",
+    "basis": "place",
+    "tier": 2,
+    "want": "Which households own which tools follows who they are: many garages and basements have basic woodworking tools, a few have welders or a lathe, and those with metalworking almost always have woodworking too. Tools sit in real places in garages and sheds, residents use them on weekends, and the player can borrow, rent, buy or steal access.",
+    "deps": [
+      "garage-and-workshop-interiors",
+      "tools-and-yard-equipment",
+      "housing-registry",
+      "crafting-system"
+    ]
+  },
+  {
+    "id": "campus-maker-spaces",
+    "title": "UW maker spaces and design team bays",
+    "kind": "landmark",
+    "basis": "place",
+    "tier": 2,
+    "want": "The university's places to make things, each with its own tools: the student design centre bays where design teams build cars, rockets and drones (with welders, laser cutters and saws by team), the engineering machine shops, the 3D print rooms and the open makerspaces. Each needs the right card or a team member to get in, and teams work late before competitions.",
+    "deps": [
+      "makerspace-equipment",
+      "campus-building-registry",
+      "building-access-and-locks",
+      "crafting-system"
+    ]
+  },
+  {
+    "id": "crafted-toys",
+    "title": "Toys and fun things to build",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "want": "Things built for fun in the spirit of GTA's toys: RC cars, soapbox carts, kites, catapults, water balloon launchers, ramps, a skateboard, bottle rockets and a zipline, each working with the world's physics, people and police the way a real one would.",
+    "deps": [
+      "crafting-system",
+      "woodworking-station",
+      "electronics-bench"
+    ]
+  },
+  {
+    "id": "prototype-gadgets",
+    "title": "Prototype gadgets",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "want": "Strange engineering prototypes built from rare parts that do surprising things and do not always work: a grappling launcher, a backpack thruster that gives a few seconds of lift, a device that kills nearby street lights, a goose decoy, a remote that opens any garage door once. Each is hard to build, unreliable at first and gets better as the player improves it.",
+    "deps": [
+      "crafting-system",
+      "electronics-bench",
+      "metalworking-station",
+      "3d-printing"
+    ]
+  },
+  {
+    "id": "crafted-furniture-and-decor",
+    "title": "Furniture and decor to build",
+    "kind": "asset",
+    "basis": "place",
+    "tier": 3,
+    "want": "Shelves, tables, chairs, bed frames, planters, signs and wall pieces that the player builds and places in their home, gives away or sells at markets and online, each showing the materials and the skill that went into it.",
+    "deps": [
+      "crafting-system",
+      "woodworking-station",
+      "home-furnishing-by-player"
+    ]
+  },
+  {
+    "id": "vehicle-builds-and-mods",
+    "title": "Building and modifying vehicles",
+    "kind": "mechanic",
+    "basis": "feel",
+    "tier": 3,
+    "want": "Bolting new parts onto bikes, scooters and cars, from a cargo rack to a louder exhaust or a tuned engine, and building whole small vehicles such as a go-kart or an electric bike from parts. Changes affect speed, handling and how the vehicle looks to police.",
+    "deps": [
+      "crafting-system",
+      "metalworking-station",
+      "vehicle-handling-physics"
+    ]
+  },
+  {
+    "id": "crafted-melee-weapons-and-gear",
+    "title": "Improvised weapons and protective gear",
+    "kind": "asset",
+    "basis": "feel",
+    "tier": 3,
+    "want": "Melee weapons and padding the player makes, such as a reinforced bat or a shield from a road sign, with real weight and wear. Guns cannot be made: the direction page limits guns to the places they really come from.",
+    "deps": [
+      "crafting-system",
+      "improvised-melee-weapons",
+      "metalworking-station"
+    ]
+  }
+]
