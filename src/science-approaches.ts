@@ -4,7 +4,6 @@ import type {Grade} from './height.ts'
 // Inferred returns from the existing walks to the recessed ESC, C2 and EIT
 // thresholds. The last follows the north C2 recess out to the Davis path.
 const eit={x:-11.562,z:-201.049,yaw:-2.67857,floor:2.064,width:3.8,length:2.15}
-export const atEitRackDoor=(x:number,z:number)=>Math.hypot(x-eit.x,z-eit.z)<.01
 export const scienceApproaches=[
   {x:-56.485,z:-118.693,yaw:-1.107774,floor:1.32,width:3.6,length:3},
   {x:-86.242,z:-204.559,yaw:.463022,floor:1.13,width:2.4,length:2},
@@ -12,11 +11,15 @@ export const scienceApproaches=[
   {x:-57.848,z:-254.35,yaw:-2.67857,floor:2.61,width:2.6,length:11.2,flare:true}
 ]
 
+export const atScienceApproach=(x:number,z:number)=>
+  scienceApproaches.some(a=>Math.hypot(x-a.x,z-a.z)<.01)
+
 export const scienceGrades:Grade[]=scienceApproaches.map(approach=>{
   const {x,z,yaw,floor,width}=approach,rack=approach===eit
   return {
     box:[x-5,z-5,x+5,z+5],
-    fine:()=>rack?16:8,
+    // Keep the triangles close to the grade break across the sill.
+    fine:(px,pz)=>rack||Math.hypot(px-x,pz-z)<2.5?16:8,
     at(px,pz,y){
       const [u,v]=local(0,0,-yaw,px-x,pz-z)
       const side=clamp((width/2+.35-Math.abs(u))/.6,0,1)

@@ -301,5 +301,22 @@
       "inbound": "C2",
       "outbound": "outside"
     }
-  ]
+  ],
+  "doorContact": {
+    "doors": [
+      "ESC-3",
+      "C2-1",
+      "C2-5",
+      "EIT-1"
+    ],
+    "probe": "Vertical raycasts into the game terrain at 0.1 m intervals from 0.1 to 1.6 m outside each door, on centre and 0.3 m to either side. Values in door order.",
+    "maximumAbsoluteWalkerGapMm": [
+      0.4484,
+      6e-05,
+      0.00012,
+      0.5711
+    ],
+    "stationary": "At 1.2 m on centre, the three repaired doors lost 24.6 mm of extra lift. Minimum posed shoe vertex clearance above the grade was 3.5 mm facing in and 5.8 mm facing out, comparable to EIT.",
+    "freeRoam": "Walk forward from 1.65 m outside and back out. All four entered and exited. Starting 1.28 m laterally from centre along the local positive axis prevented entry at all four."
+  }
 }
