@@ -252,3 +252,194 @@ test('one canonical path per alias and revocation propagates through derivative 
   seal(mix)
   assert.throws(()=>stage(f),/qa-mix.*alias/)
 })
+
+import {Variations,sprite} from '../src/things/sound-asset-pipeline/variations.ts'
+import {payload,validateFrames} from '../src/things/sound-asset-pipeline/core.ts'
+import {boundaries,sine,variations} from '../tools/things/sound-asset-pipeline/analysis.mjs'
+import {cut,dry,gain,listening,master,overlap,seams,validateSet} from '../tools/things/sound-asset-pipeline/master.mjs'
+import {measure,passes,targets} from '../tools/things/sound-asset-pipeline/meter.mjs'
+
+test('seven inclusive intervals, absolute and relative gates, repeat entire short takes, independent channel weights',()=>{
+  assert.equal(Object.keys(boundaries().table).length,7)
+  for(const [bus,target] of Object.entries(targets)){
+    const result=master([sine()],bus,1)
+    assert(Math.abs(result.meter.lufs-target)<.00001)
+    assert(passes(bus,result.meter))
+    assert(!passes(bus,{lufs:target,dbtp:NaN}))
+  }
+  for(const [ms,count] of [[99,5],[100,4],[400,1]])assert.equal(measure([sine(ms*48)]).copies,count)
+  const mono=measure([sine()]),stereo=measure([sine(),sine()])
+  assert(Math.abs(stereo.lufs-mono.lufs-10*Math.log10(2))<.000001)
+  assert(Math.abs(mono.lufs+23.7)<.1)
+  assert.throws(()=>measure([sine().fill(1e-8)]),/gate/)
+  assert.throws(()=>measure([sine().fill(Infinity)]),/Nonfinite/)
+  assert.throws(()=>dry([sine(),sine().map(x=>-x)],2),/Silence/)
+  assert.throws(()=>dry([sine().fill(1)],1),/Clipped/)
+  assert.throws(()=>dry([sine(),sine()],1),/channel/)
+  assert(!passes('effects',{lufs:-24,dbtp:-1}))
+})
+
+test('integer half-open markers, release after the attack and the complementary stereo overlap',()=>{
+  const one=[Float32Array.of(.25)]
+  assert.deepEqual(cut(one,0,1),one)
+  assert.throws(()=>cut(one,0,1,{release:true}),/release/)
+  for(const [start,end] of [[0,0],[-1,1],[.2,1],[0,2],[0,Infinity]])
+    assert.throws(()=>cut(one,start,end),/profile/)
+  const c=new Float32Array(500).fill(.1)
+  const [tail]=cut([c],4,470,{attack:260,release:true})
+  assert.equal(tail[260],c[0])
+  assert.equal(tail.at(-1),0)
+  assert.throws(()=>validateFrames({trimmed:100,trim:[0,100],decoded:100,channels:1},100,1,44100))
+  const a=new Float32Array(4800)
+  a.fill(1,0,2400)
+  const [x,y]=overlap([a,a.map(v=>1-v)])
+  assert.equal(x.length,2400)
+  for(const i of [0,1199,1200,2399]){
+    assert(Math.abs(x[i]-i/2399)<1e-7)
+    assert(Math.abs(x[i]+y[i]-1)<1e-7)
+  }
+  assert.throws(()=>overlap([a.subarray(1)]),/overlap/)
+  assert.equal(seams(one)[0].limit,.001)
+  const rank=new Float32Array(1001)
+  rank[1000]=1
+  assert.equal(seams([rank])[0].limit,.001)
+  assert(!seams([rank])[0].pass)
+  assert(!listening(undefined,sha('sample')))
+  assert(!listening({reviewer:'qa',speed:1,solo:'pass',neighbour:'pass',date:'2026-12-20',digest:sha('other')},sha('sample')))
+})
+
+test('performance identity, aliases and source spans survive gain and pitch changes',()=>{
+  assert(variations().eight.pass)
+  const takes=Array.from({length:4},(_,i)=>({id:String(i),performance:'t'+i,source:'qa',range:[i*48000,(i+1)*48000],
+    pcm:master([sine(48000,500+50*i)],'effects',1).pcm}))
+  for(const change of [{alias:'copy'},{range:takes[0].range},{performance:'t0'},{pcm:gain(takes[0].pcm,-6.020599913279624)}])
+    assert.throws(()=>validateSet('effects',[...takes.slice(0,3),{...takes[3],...change}]),/Duplicate/)
+})
+
+test('one cursor across sides with seeded rotation, separate materials and session teardown',()=>{
+  for(const soft of [false,true])for(const side of [0,1])for(const seed of [0,1,2,3]){
+    const bank=new Variations(),set=sprite(soft,true)
+    const slots=side?[3,0,4,1,5,2]:[0,3,1,4,2,5]
+    for(let i=0;i<12;i++){
+      const event={owner:'player',key:String(i)}
+      const selected=bank.select(set,'player',event,i?0:seed,i?1-side:side)
+      assert.equal(selected.slot,slots[(i+2*seed)%6]+(soft?6:0))
+      const start={...event,phase:'start',sequence:i+1,gain:.2,active:true}
+      assert(bank.observe(start))
+      assert(!bank.observe(start))
+      assert(!bank.cancel(event))
+      assert.equal(bank.select(set,'player',event),selected)
+    }
+    bank.clear()
+    assert.equal(bank.select(set,'player',{owner:'player',key:'next'}).slot,soft?6:0)
+  }
+})
+
+test('a competing, silent, wrong-route, missing or cancelled attack consumes no take',()=>{
+  const bank=new Variations()
+  const set={id:'effects',revision:1,ready:['d','b','c','a'].map(id=>({id})),missing:[]}
+  const a={owner:'test',key:'a'},b={owner:'test',key:'b'}
+  assert.equal(bank.select(set,'p',a,0xffffffff).id,'d')
+  assert.equal(bank.select(set,'p',b),undefined)
+  const start={...a,phase:'start',gain:1,active:true,sequence:1}
+  for(const change of [{owner:'x'},{key:'b'},{phase:'update'},{gain:0},{active:false},{sequence:0}])
+    assert(!bank.observe({...start,...change}))
+  assert(bank.cancel(a))
+  assert(!bank.observe(start))
+  assert.equal(bank.select({...set,missing:[set.ready[3]],ready:set.ready.slice(0,3)},'p',b),undefined)
+  assert.equal(bank.select(set,'p',b).id,'a')
+  assert(bank.observe({...start,...b}))
+  assert(!bank.admit(b,2))
+  assert.equal(bank.select(set,'p',a).id,'b')
+  assert.equal(bank.select(set,'different',{owner:'test',key:'c'}).id,'a')
+  assert.equal(bank.select({...set,revision:2},'p',{owner:'test',key:'d'}).id,'a')
+})
+
+test('incremental body limits and byte verification precede offline decode',async t=>{
+  const bytes=Buffer.from([1,2,3]),d={bytes:3,digest:sha(bytes),path:'qa'}
+  const signal=new AbortController().signal
+  let body
+  t.mock.method(globalThis,'fetch',async()=>new Response(body))
+  for(const [data,issue] of [[[1,2],/Short/],[[3,2,1],/Integrity/],[[1,2,3,4],/Excess/]]){
+    body=Uint8Array.from(data)
+    await assert.rejects(payload(d,signal,()=>{}),issue)
+  }
+  body=bytes
+  assert.deepEqual(Buffer.from(await payload(d,signal,()=>{})),bytes)
+})
+
+import {CodecError,rendition} from '../src/things/sound-asset-pipeline/core.ts'
+import {verifyMastering,verifyGroups} from '../tools/things/sound-asset-pipeline/approval.mjs'
+
+test('two-argument mixer identity, smallest approved rendition first, one compatible retry only',async()=>{
+  const controller=new AbortController(),signal=controller.signal
+  const assets=new SoundAssets(signal)
+  assert.equal(assets.loader('feet',1),assets.loader('feet',1))
+  assert.equal(assets.loader('feet',1).length,2)
+  await assert.rejects(assets.loader('feet',1)({},signal),/Unavailable/)
+  const a={assetId:'example',revision:1,status:'reviewed',channels:1,trimmed:96000,path:'a.mp3',bytes:100}
+  const b={...a,path:'b.ogg',bytes:90},log=[]
+  const decode=async d=>{log.push(d.path);if(d===b)throw new CodecError();return d.path}
+  assert.equal(await rendition([a,b],signal,decode),'a.mp3')
+  assert.deepEqual(log,['b.ogg','a.mp3'])
+  assert.equal(await rendition([{...b,bytes:100},a],signal,decode),'a.mp3')
+  for(const change of [{revision:2},{status:'pending'},{trimmed:95999},{assetId:'other'}])
+    await assert.rejects(rendition([a,{...b,...change}],signal,decode),/alternative/)
+  let count=0
+  await assert.rejects(rendition([a,b],signal,()=>{count++;throw Error('integrity')}),/integrity/)
+  assert.equal(count,1)
+  await assert.rejects(rendition([a,b],signal,()=>{controller.abort();throw new CodecError()}),{name:'AbortError'})
+})
+
+test('reject a checklist without linked master evidence, reject set cardinality and outlier takes',()=>{
+  const row=fixture(audio).catalogue.deliveries[0]
+  assert.throws(()=>verifyMastering(row),/mastering linkage/)
+  const takes=Array.from({length:4},(_,i)=>({id:String(i),frames:48000,lufs:-24,dbtp:-3}))
+  const group=takes.map(({id})=>({...row,set:'paving',take:id,spans:[{source:'qa',range:[Number(id),Number(id)+1]}],
+    mastering:{performance:'raw-'+id,pcm:sha(id),variation:{set:{lufs:-24,dbtp:-2},takes}}}))
+  verifyGroups(group)
+  assert.throws(()=>verifyGroups(group.slice(0,3)),/4 to 8/)
+  takes[0].lufs=-27.01
+  assert.throws(()=>verifyGroups(group),/variation levels/)
+  takes[0].lufs=-27
+  verifyGroups(group)
+  group[0].mastering.performance=group[1].mastering.performance
+  assert.throws(()=>verifyGroups(group),/duplicate performance/)
+})
+
+test('a late offline decode keeps its reservation and cannot publish into the replacement',async t=>{
+  const {CoreLoads}=await import('../src/things/sound-asset-pipeline/core.ts')
+  const loads=new CoreLoads(),data=Buffer.from('fixture')
+  const d={path:'isolated.mp3',digest:sha(data),bytes:data.length,channels:2,decoded:3000000,trim:[0,3000000],trimmed:3000000}
+  const buffer={numberOfChannels:2,length:3000000,sampleRate:48000}
+  const old=new AbortController(),fresh=new AbortController()
+  const begin=controller=>loads.load(d,controller.signal,()=>controller.signal.throwIfAborted())
+  t.mock.method(globalThis,'fetch',async()=>new Response(data))
+  let finish,started,count=0
+  const ready=new Promise(resolve=>started=resolve)
+  const previous=globalThis.OfflineAudioContext
+  globalThis.OfflineAudioContext=class{
+    decodeAudioData(){
+      if(count++)return Promise.resolve(buffer)
+      return new Promise(resolve=>{finish=()=>resolve(buffer);started()})
+    }
+  }
+  t.after(()=>{if(previous)globalThis.OfflineAudioContext=previous;else delete globalThis.OfflineAudioContext})
+  const stale=begin(old)
+  await ready
+  old.abort()
+  assert.equal(loads.stats().reserved,24000000)
+  const retry=begin(fresh)
+  const limit=performance.now()+2000
+  while(loads.stats().decodes<2&&performance.now()<limit)await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(loads.stats().decodes,2)
+  assert.equal(count,1)
+  finish()
+  await assert.rejects(stale,{name:'AbortError'})
+  assert.equal(await retry,buffer)
+  assert.equal(loads.stats().resident,24000000)
+  fresh.abort()
+  const stats=loads.stats()
+  assert.deepEqual([stats.resident,stats.encoded,stats.reserved,stats.decodes,stats.fetches],[0,0,0,0,0])
+  assert.equal(stats.maxPCM,24000000)
+})

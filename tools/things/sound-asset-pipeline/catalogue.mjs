@@ -1,4 +1,5 @@
 import {credit,date,digest,fields,id,json,licences,positive,renderCredits,requireField as check,sha,sourceCheck,term,text} from './rights.mjs'
+import {verifyMastering,verifyGroups} from './approval.mjs'
 import {core,migration} from './migration.mjs'
 
 const by=(a,b)=>a<b?-1:a>b?1:0
@@ -88,6 +89,7 @@ export function compile(catalogue,files,{proof=new Map(),now=Date.now(),view=fal
   for(const d of [...catalogue.deliveries].sort(order)){
     const k=d.assetId
     validateDelivery(d,files,proof,now)
+    if(!fixture&&d.status==='reviewed')verifyMastering(d)
     if(!fixture)check(k,'QA asset in release',!k.startsWith('qa-'))
     if(d.status==='pending')check(k,'migration record',known.deliveries.some(row=>same(d,row)))
     check(k,'duplicate path '+d.path,!paths.has(d.path))
@@ -130,6 +132,7 @@ export function compile(catalogue,files,{proof=new Map(),now=Date.now(),view=fal
       // An approval or evidence change creates a new release even with identical audio and wording.
       review:sha(json([d.reviewDigest??sha(json(d)),...upstream.map(s=>s.reviewDigest??s.evidence)]))})
   }
+  if(!fixture)verifyGroups(catalogue.deliveries)
   for(const name of sources.keys())check(name,'unused source or missing credit edge',used.has(name))
   for(const path of files.keys())check(path,'orphan audio file',paths.has(path))
   if(!fixture)for(const path of core)check(path,'required core file',paths.has(path))

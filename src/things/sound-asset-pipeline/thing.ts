@@ -10,6 +10,7 @@ export default {
     if(ctx.get<AudioService>('audio-system')!==sound.service||sound.assets)throw Error('Sound catalogue binding')
     const service=new SoundAssets(signal)
     sound.assets=service
+    if(sound.enabled)sound.enable(true)
     ctx.onCleanup(()=>{if(sound.assets===service)sound.assets=undefined})
     return {service}
   }

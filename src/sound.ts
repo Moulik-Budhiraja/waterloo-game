@@ -1,3 +1,4 @@
+import type {SoundAssets,Occurrence} from './things/sound-asset-pipeline/index.ts'
 import {copy} from './things/localized-text-system/screen.ts'
 import type {Sample} from './things/environment-state/local.ts'
 import {roomPoint} from './things/environment-state/geometry.ts'
@@ -100,8 +101,12 @@ class Stage {
   private handles=new Set<Handle>()
   private sources=new Set<AudioScheduledSourceNode>()
   private serial=0
+  private contacts=new Map<Handle,Occurrence>()
+  private assets:SoundAssets
   private descriptions=new Map<Handle,()=>void>()
   private release(h:Handle){
+    const occurrence=this.contacts.get(h)
+    if(occurrence){this.assets.cancel(occurrence);this.contacts.delete(h)}
     this.descriptions.get(h)?.()
     this.descriptions.delete(h)
     h.dispose()
@@ -116,21 +121,24 @@ class Stage {
     h.start({loop:true})
     return h
   }
-  shot(kind:string,place:Point|undefined,bus:Bus,delay:number,make:(input:AudioNode,at:number)=>AudioScheduledSourceNode[],R=32,family?:Family,contact?:{surface:ReturnType<typeof floorType>,coatings:ReturnType<Sample>},event?:Contact){
+  shot(kind:string,place:Point|undefined,bus:Bus,delay:number,make:(input:AudioNode,at:number,occurrence:Occurrence)=>AudioScheduledSourceNode[],R=32,family?:Family,contact?:{surface:ReturnType<typeof floorType>,coatings:ReturnType<Sample>},event?:Contact){
     if(!this.active)return
-    const key=kind+'-'+ ++this.serial
+    const key=kind+'-'+ ++this.serial,occurrence={owner:'legacy',key}
     const h=this.service.register('legacy',key,{kind,point:place,bus,R,family,...contact,asset:{instrument:(_,input,t)=>{
-      const nodes=make(input,t)
+      const nodes=make(input,t,occurrence)
       const ended=Promise.all(nodes.map(n=>new Promise<void>(done=>n.onended=()=>done()))).then(()=>{})
       return {ended,stop:()=>{for(const n of nodes)n.stop()}}
     }}})
     this.handles.add(h)
+    if(kind==='foot')this.contacts.set(h,occurrence)
     if(event&&this.owner.captions)this.descriptions.set(h,this.owner.captions.contact(key,event))
     const cancel=()=>this.release(h)
-    if(!h.start({delay}))cancel()
+    if(!h.start({delay})||kind==='foot'&&!this.service.batching&&this.contacts.has(h))cancel()
     return cancel
   }
-  prune(){for(const h of this.handles)if(!h.requested)this.release(h)}
+  // A foot that did not win a slot at this commit stays missed, even if a
+  // fading slot becomes available twenty milliseconds later.
+  prune(){for(const h of this.handles)if(!h.requested||this.contacts.has(h))this.release(h)}
   close(){
     this.abort.abort()
     for(const h of this.handles)this.release(h)
@@ -159,7 +167,6 @@ class Stage {
   ready:Promise<void>
   active=false
   rng=random(260241)
-  lastVariant=[-1,-1]
   footsteps=0
   railway?:ReturnType<Stage['wheels']>
   nextRail=0
@@ -281,7 +288,18 @@ class Stage {
     },R,undefined,undefined,event)
   }
   private owner:Sound
-  constructor(c:AudioContext,service:AudioService,owner:Sound) {
+  constructor(c:AudioContext,service:AudioService,owner:Sound,assets:SoundAssets,expired:(error:Error)=>void) {
+    this.assets=assets
+    const fetchAudio=assets.core(this.abort.signal,expired)
+    const unobserve=service.observe(event=>{
+      if(event.owner!=='legacy'||event.kind!=='foot'||!assets.observe(event))return
+      for(const [handle,occurrence] of this.contacts)if(occurrence.key===event.key){
+        this.contacts.delete(handle)
+        this.footsteps++
+        break
+      }
+    })
+    this.abort.signal.addEventListener('abort',unobserve,{once:true})
     this.owner=owner
     this.ctx=c;this.service=service
     this.output=c.createGain();this.rain=c.createGain();this.rainCut=c.createBiquadFilter()
@@ -311,15 +329,6 @@ class Stage {
     this.shower=this.channel('rain',this.rain,{bus:'ambience',gain:0,kind:'rain',family:'beds'})
     this.sources.add(shower)
     shower.start()
-    const fetchAudio=async(name:string)=>{
-      const response=await fetch('/assets/sound/'+name+'.mp3',{signal:this.abort.signal})
-      if(!response.ok)throw Error('Missing audio '+name)
-      const bytes=await response.arrayBuffer()
-      this.abort.signal.throwIfAborted()
-      const b=await c.decodeAudioData(bytes)
-      this.abort.signal.throwIfAborted()
-      return b
-    }
     const load=async(key:Layer)=>{
       const gain=c.createGain(),position=c.createStereoPanner()
       gain.connect(position)
@@ -347,19 +356,20 @@ class Stage {
     const c=this.ctx,soft=surface==='grass',inRoom=surface==='tile',carpet=surface==='carpet'
     const src=c.createBufferSource(),tone=c.createBiquadFilter(),amp=c.createGain()
     src.buffer=this.steps
-    const k=(this.lastVariant[side]+1+Math.floor(this.rng()*2))%3
-    this.lastVariant[side]=k
+    const seed=Math.floor(this.rng()*3)
     src.playbackRate.value=(soft?.91:surface==='asphalt'?.869:inRoom?1.014:.966)+this.rng()*.117+run*.064-landing*.16
     amp.gain.value=(.136+.072*run+.109*landing+this.rng()*.024)*(soft?1.197:carpet?.62:1)
 
     tone.type='lowpass';tone.frequency.value=soft?5570:carpet?1212:inRoom?5678:3843
     if(inRoom)this.rng()
-    this.shot('foot',place,'effects',0,(input,t)=>{
+    this.shot('foot',place,'effects',0,(input,t,occurrence)=>{
+      const set=this.assets.set(soft?'soft':'hard')
+      const take=this.assets.select(set,'player',occurrence,seed,side)
+      if(take?.slot===undefined)throw Error('No ready footstep')
       src.connect(tone).connect(amp).connect(input)
-      src.start(t,(side*3+k+(soft?6:0))*.5,.49)
+      src.start(t,take.slot*.5,.49)
       return [src]
     },32,'footsteps',coatings?{surface,coatings}:undefined)
-    this.footsteps++
   }
   tone(freq:number,gain:number,duration:number,offset=0,slide=1,place:Point|null=this.service.pose.ear,bus:Bus='effects',family?:Family,event?:Contact){
     const c=this.ctx
@@ -407,13 +417,13 @@ export class Sound {
   architecture?:import('./buildings.ts').Architecture
   engine?:Stage
   service?:AudioService
-  assets?:import('./things/sound-asset-pipeline/index.ts').SoundAssets
+  assets?:SoundAssets
+  failure?:string
   private hidden=false
   private loading=0
   private pending=false
   bind(service:AudioService){
     this.service=service
-    if(this.enabled)this.enable(true)
     return ()=>{
       if(this.service!==service)return
       this.reset();service.dispose();this.service=undefined
@@ -464,25 +474,27 @@ export class Sound {
   enable(on:boolean){
     if(!on)this.captions?.suspend()
     if(!on&&this.pending)this.reset()
-    if(on&&!this.engine&&this.service){
+    if(on&&!this.engine&&this.service&&this.assets){
       let c:AudioContext|undefined
       try{
         c=new AudioContext()
-        const e=this.engine=new Stage(c,this.service,this)
+        this.failure=undefined
+        const e:Stage=this.engine=new Stage(c,this.service,this,this.assets,error=>this.failed(e,error))
         this.pending=true
-        this.loading=window.setTimeout(()=>this.failed(e),15000)
+        this.loading=window.setTimeout(()=>this.failed(e,Error('Audio load timeout')),15000)
         e.ready=Promise.all([e.ready,c.resume()]).then(()=>{
           if(this.engine!==e)return
           clearTimeout(this.loading);this.pending=false;this.sync()
         })
-        void e.ready.catch(()=>this.failed(e))
-      }catch{if(!this.engine)void c?.close().catch(()=>{});this.reset();on=false}
+        void e.ready.catch(error=>this.failed(e,error))
+      }catch(error){this.failure=String(error);if(!this.engine)void c?.close().catch(()=>{});this.reset();on=false}
     }
     this.enabled=on
     this.nextMix=0;this.ui();this.sync()
   }
-  private failed(e:Stage){
+  private failed(e:Stage,error?:unknown){
     if(this.engine!==e)return
+    this.failure=String(error)
     this.reset();this.enabled=false;this.ui()
   }
   pause(value:boolean){this.paused=value;this.sync()}
@@ -491,14 +503,14 @@ export class Sound {
     if(!e)return
     const c=e.ctx
     clearTimeout(this.suspend)
-    e.active=this.enabled&&!this.paused&&!document.hidden&&this.focused&&!this.hidden
+    e.active=this.enabled&&!this.pending&&!this.paused&&!document.hidden&&this.focused&&!this.hidden
     const param=e.output.gain
     param.cancelScheduledValues(c.currentTime)
     param.setTargetAtTime(e.active?1:0,c.currentTime,.018)
     this.service?.gate(e.active)
     if(e.active){
-      if(!this.pending&&c.state!=='running')void c.resume().catch(()=>this.failed(e))
-    }else this.suspend=window.setTimeout(()=>{
+      if(!this.pending&&c.state!=='running')void c.resume().catch(error=>this.failed(e,error))
+    }else if(!this.pending)this.suspend=window.setTimeout(()=>{
       if(this.engine!==e||e.active||c.state!=='running')return
       void c.suspend().then(()=>{if(this.engine===e&&e.active)this.sync()}).catch(()=>{
         if(this.engine===e&&!e.active)param.setValueAtTime(0,c.currentTime)

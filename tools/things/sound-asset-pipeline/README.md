@@ -1,14 +1,15 @@
 # Sound catalogue and credits
 
-Run from the repository root with Node 24. The acceptance runner also uses FFmpeg with libmp3lame, ffprobe and local Chrome. It mutes browser output.
+Run from the repository root with Node 24. The acceptance runner also uses FFmpeg with libmp3lame and libopus, ffprobe and local Chrome. It mutes browser output.
 
 ```sh
 node tools/things/sound-asset-pipeline/pack.mjs
-node tools/things/sound-asset-pipeline/check.mjs 1 ../proof
+node tools/things/sound-asset-pipeline/check.mjs 1 ../proof-1
+node tools/things/sound-asset-pipeline/check.mjs 2 ../proof-2
 node tools/things/sound-asset-pipeline/pack.mjs --release
 ```
 
-The first command checks the committed products. The last command is expected to refuse all five inherited files until their reviews are complete. The real release build uses that same gate inside the existing staging transaction. Isolated views may use exactly the pinned migration. They still reject absent, extra or changed audio and stale credits. The pending catalogue is for attribution and audit only. Sound continues to own the existing gesture, downloads and playback.
+The first command checks the committed products. The last command is expected to refuse all five inherited files until their reviews are complete. The real release build uses that same gate inside the existing staging transaction. Isolated views may use exactly the pinned migration. They still reject absent, extra or changed audio and stale credits. The pending catalogue confers no rights. Sound owns the gesture and playback. The asset service loads the pinned bank for isolated views, checks lengths and SHA-256, and decodes on a 48 kHz offline context. The preview exception is tied to the exact migration revision. It never enables a general asset loader or production promotion.
 
 ## Evidence inspected on 20 December 2026
 
@@ -27,3 +28,25 @@ Use the exact [CC0 instrument](https://creativecommons.org/publicdomain/zero/1.0
 The current production input is [migration.mjs](migration.mjs). When replacing it, supply the reviewed graph and private proof to both audit and pack. Regenerate the three public products with `pack.mjs --generate` on the chosen input, inspect the diff, then run the release gate. Only the generated manifest and credits go under this item's public directory. The QA graph uses dedicated IDs, in-memory generated audio and a separate UTC clock. Its example.invalid names, grants and approval results never belong in a release.
 
 The runner writes source and missing-review reports, reverse digest lookup, file and build comparisons, caption routes, silent synthetic PCM, rejection cases, camera views and game events to the supplied proof directory. A successful run verifies the controls and gate. It grants no permission to publish.
+
+## Mastering and playback
+
+Checked on 20 December 2026 against [BS.1770-5, approved 22 November 2023](https://www.itu.int/rec/R-REC-BS.1770-5-202311-I/en), [R 128 v5, 21 November 2023](https://tech.ebu.ch/publications/r128) and [Web Audio, 17 June 2021](https://www.w3.org/TR/2021/REC-webaudio-20210617/). The seven targets, ±1 LU tolerance and −2 dBTP ceiling come from this project. The meter uses the 48 kHz K filters and four-phase true peak filter in the ITU recommendation. It keeps full precision through both loudness gates and the final decision. A short take repeats in whole cycles. A set is measured without gaps in ASCII take order. Check its individual performances within ±3 LU of the target.
+
+Keep the acquired native bytes and rights evidence privately. Prepare planar 48 kHz floating-point PCM for editing. Record input spans, first attack, resampler, EQ, DC removal, gain, release and any loop handles in the recipe. Use `cut` for an integer half-open edit, with `release` only for truncated tails. Use `overlap` once on a stationary region with the extra 2,400-frame handle. Keep an already clean join intact. Calibrate using `master` on the completed mix, retaining the same gain for every stem. Inspect excessive peaks and cancellations before encoding. Do not normalize the playback bus.
+
+`codecs.mjs` writes a 24-bit lossless WAV and independently encodes MP3 or Ogg Opus. Supply an external work directory. Preserve the returned master and delivery, FFmpeg version, recipe, digests and physical padding. Pin the FFmpeg build and regenerate twice. In the QA report the residual trim is specific to each gapless decoder. Extra loop handles are authored material and are removed once. Use first and last reference markers with sufficient signal for unambiguous alignment. A new decoder requires measured lengths and marker checks. The codec fixture uses a 24-frame phase offset so the join is at the crest of the sine. The uncompressed control starts at zero.
+
+At 48 kHz the eight-pass dry tap compares every sample against the decoded period at a tolerance of 0.00001. At 44.1 kHz the reference resamples the entire eight-period sequence in one pass. Check the length to one output frame. Require the smallest squared error at zero shift against ±1 frame in the 512 frames on each side of all seven joins. An additional 0.001 full-scale cap on the peak difference allows fractional phase rounding during the longer resample. The separate first-difference screen still uses the 99.9th percentile and 0.001 floor on native PCM.
+
+Before promotion attach the mastering report to the delivery and reseal the review. The report includes both decoded meters, source and output digests, markers, trim, seam results, and eight-period renders. A loop additionally needs a real review with the delivery digest, reviewer, date, normal speed and solo and neighbouring results. Keep distinct performance IDs, source spans, normalized PCM digests and a set report for every repeated action. A pitch, gain or format change retains the original performance ID. A reviewer still has to resolve near matches, speech and bystander concerns. Evidence cannot be reconstructed from a waveform match.
+
+The M2 runner saves numbered JSON reports, the Porter replay at 30 simulation frames per second, views and unmodified 48 kHz review periods in little-endian interleaved float32. The channel count is in each filename. Loop a period at native speed for human review. Keep those materials outside public. The runner deliberately produces no listening decision. Synthetic tones and negative imports stay separate from the staged game.
+
+For discrete playback call `select` inside the synchronous instrument, passing the same occurrence object to every mirror. The occurrence carries the primary owner and unique key. Forward the matching mixer start to `observe`, or call `admit` once with the confirmed playback sequence. Cancel an unconfirmed selection on failure or disposal. Each material has one cursor per actor and revision. Advancing the physical side or changing the room never consumes a take by itself. The shared mixer owns the live context, the gain policy and the release ramp. The caption service owns the descriptions. Area leases, streamed programmes and voice integration belong to the next milestone.
+
+### Migration findings on 20 December 2026
+
+Catalogue `352b79ff0063` is still pending for creek, feet, hall, park and road. With FFmpeg 9.0.2 the four unmodified beds passed the numerical wrap screen. With Chrome 158 offline decoding the hall wrap measured 0.045992 against a limit of 0.041470. The FFmpeg result was 0.015244 against 0.041484. The other three beds passed both decoders. All four tiled exactly at 48 kHz. Exact repetition of decoded samples does not make a bad cut seamless. Identify the source, check speech and bystander rights, then recut and listen to the hall loop before any release.
+
+The Chrome sprite measured −21.507 LUFS and +0.138 dBTP overall. Concatenating the six hard and six soft cuts separately without the inter-slot gaps gave −19.891 and −23.794 LUFS. Both sets exceeded the peak ceiling. One common whole-file gain cannot bring both sets into tolerance. Rebuild from reviewed masters and check each take after compression. Do not use the comparison previews as production inputs.

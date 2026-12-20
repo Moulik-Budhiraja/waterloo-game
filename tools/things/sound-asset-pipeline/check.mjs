@@ -13,7 +13,11 @@ import {audit,folder,verify} from './pack.mjs'
 import {exercise,soundAssetQA} from './qa.mjs'
 import {json,sha} from './rights.mjs'
 
-assert.equal(process.argv[2],'1')
+import {analysis} from './analysis.mjs'
+import {failures,traversal,shortMove,contacts} from './live.mjs'
+
+const milestone=Number(process.argv[2])
+assert([1,2].includes(milestone))
 const out=resolve(process.argv[3])
 assert(!(out+sep).startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -130,6 +134,32 @@ await withViewBuild(out,async root=>{
     const [line]=await Promise.race([once(server.stdout,'data'),ended.then(()=>{throw Error('Server exited')})])
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+    if(milestone===2){
+      const files=staged(root)
+      const release=qa.compare(root)
+      verify(root,release,original)
+      save('build-diff',{files,revision:release.manifest.revision,unchangedOutsideAudio:true,reversedIdentical:true,
+        original:sha(original),staged:sha(readFileSync(resolve(root,'assets/sources.txt')))})
+      async function run(place,check){
+        const game=await setup(browser,url,place)
+        try{
+          await check(game)
+          assert.deepEqual(game.errors,[])
+        }finally{await game.page.close()}
+      }
+      await run('O',async game=>{
+        await views(game.page,'O')
+        await failures(game,poses.O,save)
+      })
+      await run('O',game=>traversal(game,poses,out,save))
+      await run('O',game=>shortMove(game,save))
+      await run('P',async game=>{
+        await views(game.page,'P')
+        await analysis(game,root,release.manifest.deliveries,out,save,enable)
+      })
+      await run('P',game=>contacts(game,save))
+      return
+    }
     {
       const {page,pose,errors,requests}=await setup(browser,url,'O')
       qa.reset()
@@ -197,4 +227,4 @@ await withViewBuild(out,async root=>{
     try{await browser?.close()}finally{server.kill();await ended}
   }
 })
-console.log('Sound asset pipeline M1 passed. Pending production review:',baseline.blocked.map(d=>d.assetId))
+console.log('Sound asset pipeline M'+milestone+' passed. Pending production review:',baseline.blocked.map(d=>d.assetId))
