@@ -1,4 +1,3 @@
-import {report as checkText} from './things/localized-text-system/inventory.mjs'
 import {AsyncLocalStorage} from 'node:async_hooks'
 
 // Keep harness recordings, replays and instrumented passes on the same staged bytes.
@@ -51,7 +50,9 @@ function clonePublic(out){
 }
 
 async function build(out,view=false){
-  checkText()
+  // The standalone view fixture copies only this bundler and a minimal shell.
+  if(existsSync('src/things')||existsSync('package.json'))
+    (await import('./things/localized-text-system/inventory.mjs')).report()
   mkdirSync(out+'/assets',{recursive:true})
   copyFileSync('node_modules/three/examples/fonts/LICENSE',out+'/assets/helvetiker-license.txt')
   if(!view)cpSync('public',out,{recursive:true,force:true})
@@ -76,6 +77,8 @@ async function build(out,view=false){
       [b.id,b.base,b.h,...b.holes??[]]))
   }
   await esbuild.build({plugins,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
+  if(existsSync('src/things/campus-building-registry/thing.ts'))
+    await (await import('./things/campus-building-registry/pack.mjs')).verifyPack(out)
   if(existsSync('tools/things/world-streaming/pack.mjs'))(await import('./things/world-streaming/pack.mjs')).pack(out)
   if(existsSync("tools/things/navigation/pack.mjs"))(await import("./things/navigation/pack.mjs")).pack(out)
   const stamp=createHash('sha256').update(readFileSync(out+'/main.js')).update(readFileSync(out+'/main.css')).digest('hex').slice(0,12)

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import outlines from './outlines.json' with {type:'json'}
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
 import {run,readFamily} from '../placement-data/cli.mjs'
@@ -21,14 +22,31 @@ function build(root,family,rows){
  const coverage=[{city:'Waterloo',state:'partial',date:source.date,sources:['campus'],gaps:['Only selected controls'],
   geometry:{type:'Polygon',coordinates:[[[-220,-410],[260,-410],[260,80],[-220,80],[-220,-410]]]}}]
  const sources={campus:source}
+ const remote=rows.filter(r=>r.properties.municipal)
+ if(remote.length){
+  rows=rows.filter(r=>!r.properties.municipal)
+  inputs[0].count=rows.length
+  sources.kitchener={publisher:'City of Kitchener',credit:'City of Kitchener Building Outlines',url:outlines.query,
+   locator:'BUILDINGID and UPDATE_DATE in attributes.municipal',kind:'municipal',date:outlines.retrieved,
+   meaning:'snapshot',retrieved:outlines.retrieved,licence:'No licence assumed'}
+  inputs.push({...inputs[0],source:'kitchener',file:'kitchener.json',count:remote.length})
+  write(join(dir,'kitchener.json'),remote.sort(order))
+  coverage.push({city:'Kitchener',state:'partial',date:outlines.retrieved,sources:['kitchener'],gaps:['City outline controls only'],
+   geometry:{type:'Polygon',coordinates:[[[3072,1792],[3584,1792],[3584,2304],[3072,2304],[3072,1792]]]}})
+ }
+ if(rows.some(r=>r.properties.attributes.block===43250590)||rows.some(r=>r.id.startsWith('43250590-'))){
+  coverage[0].geometry.coordinates=[[[-1100,-512],[300,-512],[300,140],[-1100,140],[-1100,-512]]]
+ }
  const fixtures=rows.filter(r=>r.properties.fixture)
  if(fixtures.length){
   rows=rows.filter(r=>!r.properties.fixture)
   inputs[0].count=rows.length
-  sources.fixture={...source,publisher:'Waterloo Walk',credit:'Synthetic controls',locator:'Private Garden test rectangles',licence:'Synthetic fixture'}
-  inputs.push({...inputs[0],source:'fixture',file:'fixture.json',count:fixtures.length})
+  sources.fixture={...source,publisher:'Waterloo Walk',credit:'Synthetic controls',locator:'Private spatial controls',licence:'Synthetic fixture'}
+  const map={...inputs[0].map}
+  if(family==='entrances')map.support='support'
+  inputs.push({...inputs[0],map,source:'fixture',file:'fixture.json',count:fixtures.length})
   write(join(dir,'fixture.json'),fixtures.sort(order))
-  for(const f of fixtures)coverage.push({city:f.properties.city,state:'partial',date:source.date,sources:['fixture'],geometry:f.geometry,gaps:['Fixture only']})
+  for(const f of fixtures)if(f.geometry.type==='Polygon')coverage.push({city:f.properties.city,state:'partial',date:source.date,sources:['fixture'],geometry:f.geometry,gaps:['Fixture only']})
  }
  write(join(dir,'family.json'),{version:1,owner,family,inputs,sources,coverage,decisions:{}})
  write(join(dir,'campus.json'),rows.sort(order))

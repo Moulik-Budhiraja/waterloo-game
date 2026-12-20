@@ -3,6 +3,7 @@
 import {withGame} from '../../world/findings/eit-exit-frame-height/view.mjs'
 import {difference,entry} from '../capture-harness/compare.mjs'
 import {pack} from '../world-streaming/pack.mjs'
+import {bundle,setup,live} from './browser.mjs'
 import {driver,exercise} from './cases.mjs'
 import {chromium} from 'playwright-core'
 import {spawn} from 'node:child_process'
@@ -13,7 +14,8 @@ import {createCanvas,loadImage} from '@napi-rs/canvas'
 import assert from 'node:assert/strict'
 
 const option=k=>process.argv[process.argv.indexOf(k)+1]
-assert.equal(option('--through'),'1')
+const through=Number(option('--through'))
+assert([1,2].includes(through))
 const path=resolve(option('--out'))
 assert(!(path+sep).startsWith(realpathSync('.')+sep))
 mkdirSync(path,{recursive:true})
@@ -41,7 +43,9 @@ async function lettering(page,near){
  },near)
 }
 
-async function trial(browser,url,n){
+const reference={}
+let startup
+async function trial(browser,url,n,js){
  const d=driver(out)
  const data=d.setCase(n)
  const context=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1})
@@ -59,6 +63,7 @@ async function trial(browser,url,n){
    const raf=requestAnimationFrame.bind(window)
    window.requestAnimationFrame=f=>raf(t=>{window.walk?.freeze();f(t)})
   })
+  if(js)await setup(page,d.root,n,js)
   await page.goto(url+'?qa')
   await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'&&walk.gfx.poster.entries.size,null,{timeout:90000})
   await page.evaluate(async()=>{
@@ -78,7 +83,12 @@ async function trial(browser,url,n){
   const before={},frames=[]
   let bindings
   for(const phase of ['before','after']){
-   if(phase==='after')console.log('case',n,await exercise(n,d,data))
+   if(phase==='after'&&n){
+    const result=n<=3?await exercise(n,d,data):await live(page,n,d.trace)
+    if(n===4)startup=result.startup
+    if(n===9)assert.deepEqual(result.startup,startup)
+    console.log('case',n,result)
+   }
    const signs=await lettering(page,phase==='before')
    if(bindings){
     // Distant architecture may omit a sign entirely. Compare the actual
@@ -118,7 +128,8 @@ async function trial(browser,url,n){
      const ctx=createCanvas(960,540).getContext('2d')
      ctx.drawImage(await loadImage(raw),0,0)
      const delta=ctx.getImageData(0,0,960,540).data.reduce((m,v,i)=>Math.max(m,Math.abs(v-before[view].pixels[i])),0)
-     console.log(view,'omitted lettering maximum delta',delta,delta>1?'retain full':'equivalent')
+     console.log(view,'omitted lettering maximum delta',delta)
+     assert(delta<=1,'lettering mismatch')
     }
     await page.evaluate(()=>{window.restoreText();walk.chase.camera.copy(window.original)})
    }
@@ -147,12 +158,18 @@ async function trial(browser,url,n){
     const canvas=createCanvas(960,540),ctx=canvas.getContext('2d')
     ctx.drawImage(await loadImage(png),0,0)
     const pixels=ctx.getImageData(0,0,960,540).data
+    if(n===0)reference[view]={info,pixels}
+    if(through===2&&n>=4){
+     const original=reference[view]
+     assert.deepEqual([info.calls,info.triangles],[original.info.calls,original.info.triangles])
+     assert(pixels.every((v,i)=>i%4===3||Math.abs(v-original.pixels[i])<=1),'service changed '+name)
+    }
     if(phase==='before')before[view]={info,pixels}
     else{
      assert.equal(difference(before[view].info,info),undefined)
      const other=before[view].pixels
      assert(pixels.every((v,i)=>i%4===3||Math.abs(v-other[i])<=1),'pixel change '+name)
-     if(n===1)writeFileSync(join(out,view+'.jpg'),canvas.toBuffer('image/jpeg',95))
+     if(n===(through===1?1:4))writeFileSync(join(out,view+'.jpg'),canvas.toBuffer('image/jpeg',95))
     }
     frames.push({info,...await entry(out,name)})
    }
@@ -170,7 +187,8 @@ await withGame(out,async root=>{
   const [line]=await once(server.stdout,'data')
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
-  for(const n of [1,2,3])await trial(browser,url,n)
+  const js=through===2?await bundle(out):undefined
+  for(const n of through===2?[0,1,2,3,4,5,6,9]:[1,2,3])await trial(browser,url,n,js)
  }finally{
   try{await browser?.close()}finally{server.kill('SIGTERM')}
  }

@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {entranceLevel,storeys} from '../../../src/levels.ts'
 import {frozen,verify} from './survey.mjs'
-import {compare} from '../placement-data/records.mjs'
+import {normalize,postings,choose,display,order,owner,result} from '../../../src/things/campus-building-registry/identity.ts'
+import {freeze} from '../../../src/things/placement-data/decode.ts'
+export {normalize,owner}
 
 const load=path=>JSON.parse(readFileSync(new URL(path,import.meta.url)))
 const survey=load('directory.json')
 const {blocks}=load('../../../public/assets/campus.json')
-export const owner='campus-building-registry'
 export const id=key=>owner+'/places/'+key
-export const normalize=s=>s.normalize('NFC').trim().replace(/\s+/gu,' ').replace(/[‘’]/gu,"'").toLowerCase()
 const names={
  317:{name:'Pearl Sullivan Engineering Building',short:'Pearl Sullivan Engineering',formerCodes:['E7'],formerNames:['Engineering 7']},
  261:{name:'Health Expansion Building',formerCodes:['HLTH'],aliases:['Expansion']},
@@ -140,49 +140,16 @@ export function validate(data){
 }
 
 export function reader(records){
- function freeze(value){
-  if(value&&typeof value==='object'&&!Object.isFrozen(value)){
-   Object.values(value).forEach(freeze)
-   Object.freeze(value)
-  }
- }
  freeze(records)
  const byId=new Map(records.map(r=>[r.id,r]))
  const sources=new Map(records.filter(r=>r.source).flatMap(r=>[[r.source,r],[String(r.oid),r]]))
- const sorted=rows=>Object.freeze(rows.sort((a,b)=>compare(a.id,b.id)))
- const display=new Map()
- const index=new Map()
- for(const r of records){
-  if(r.status==='excluded')continue
-  display.set(r.id,Object.freeze({id:r.id,name:r.name,short:r.short??r.name,code:r.code}))
-  const ranks=[[r.code],[r.name,r.short],r.formerCodes,r.formerNames,r.aliases]
-  ranks.forEach((keys,rank)=>{
-   for(const value of keys??[])if(value){
-    const key=normalize(value)
-    if(!index.has(key))index.set(key,[])
-    index.get(key).push({r,rank})
-   }
-  })
- }
- function lookup(key){
-  const record=byId.get(key)
-  return record&&record.status!=='excluded'?{status:record.status==='retired'?'retired':'found',record}:{status:'missing'}
- }
- function resolve(text,{site,group,kind,savedId}={}){
-  if(savedId)return lookup(savedId)
+ const index=postings(records)
+ const lookup=key=>result(byId.get(key))
+ function resolve(text,scope={}){
+  if(scope.savedId)return lookup(scope.savedId)
   const key=normalize(text)
   if(!key)throw Error('empty input')
-  const hits=(index.get(key)??[]).filter(({r})=>(!site||r.city===site||r.site===site)&&(!kind||r.kind===kind)&&(!group||r.parent===group))
-  if(!hits.length)return {status:'missing'}
-  const rank=Math.min(...hits.map(h=>h.rank))
-  const candidates=sorted([...new Set(hits.filter(h=>h.rank===rank).map(h=>h.r))])
-  const parent=rank===0&&candidates.find(r=>r.kind==='group')
-  if(parent)return lookup(parent.id)
-  return candidates.length===1?lookup(candidates[0].id):{status:'ambiguous',candidates}
+  return choose(index.get(key)??[],scope)
  }
- return {lookup,resolve,bySource:key=>sources.get(String(key)),members:key=>sorted(records.filter(r=>r.parent===key)),
-  display(r,room){
-   const d=display.get(r.id)
-   return room===undefined?d:Object.freeze({...d,text:(d.code??d.short)+' '+room})
-  }}
+ return {lookup,resolve,bySource:key=>sources.get(String(key)),members:key=>Object.freeze(records.filter(r=>r.parent===key).sort(order)),display}
 }
