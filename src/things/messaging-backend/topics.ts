@@ -1,3 +1,4 @@
+import type {Offer} from './plans.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {natural,text,distinct} from './channels.ts'
 import type {Phrase} from './voice.ts'
@@ -7,10 +8,10 @@ type Candidate={id:string,eligible:boolean,qualified:boolean,available:boolean,f
 type Slot={activity:string,place:string,start:number,end:number,route:boolean,liked:boolean}
 type Detail=
  | {kind:'room'|'floor'|'practice'|'cancel'|'task',group:string,detail:string}
- | {kind:'dishes',used:number,object:string,responsible?:string,group?:string}
+ | {kind:'dishes',offer?:Offer,used:number,object:string,responsible?:string,group?:string}
  | {kind:'shift',site:string,job:string,start:number,end:number,group?:string,workers:Candidate[]}
- | {kind:'social',group?:string,slots:Slot[]}
- | {kind:'attendance',start:number,place:string,guest:string}
+ | {kind:'social',offer?:Offer,requested?:boolean,group?:string,slots:Slot[]}
+ | {kind:'attendance',plan?:number,group?:string,start:number,place:string,guest:string}
  | {kind:'handoff',item:string,party:string}
  | {kind:'delay'|'withdraw'|'arrive'|'thanks'|'apology',detail:string,party:string}
 // An owner publishes only its shareable projection for this speaker and
@@ -18,7 +19,7 @@ type Detail=
 export type Topic=Detail&{source:string,key:string,revision:number,speaker:string,observed:number,until:number,
   evidence:string,audience:string[],resolved?:boolean}
 export type AnswerFacts={identified?:boolean,responsible?:boolean,willing?:boolean,freeAt?:number,
-  understands?:boolean,eta?:number,late?:boolean,place?:string,conflict?:boolean}
+  understands?:boolean,eta?:number,late?:boolean,place?:string,conflict?:boolean,danger?:boolean,urgent?:boolean,eligible?:boolean}
 export type Opening={fact:Topic,due:number,sent?:number,retired?:boolean}
 export const factKey=(f:Topic)=>JSON.stringify([f.source,f.key])
 export const invitation=(f?:Topic)=>f?.kind==='shift'||f?.kind==='social'
@@ -30,7 +31,7 @@ export function due(f:Topic){
   switch(f.kind){
     case 'dishes':return Math.max(f.observed,f.used+30*minute)
     case 'attendance':return Math.max(f.observed,f.start+5*minute)
-    case 'social':return quarter(f.observed)
+    case 'social':return f.requested?f.observed:quarter(f.observed)
     default:return f.observed
   }
 }

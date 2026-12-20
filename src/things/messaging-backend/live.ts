@@ -1,3 +1,5 @@
+import {shiftPage,type Roster as Shift} from '../../shifts.ts'
+import type {Owner} from './plans.ts'
 import type {Connections} from '../../connections.ts'
 import type {Save as Home} from '../../household.ts'
 import type {GameClock} from '../game-clock/index.ts'
@@ -8,6 +10,7 @@ import type {AnswerFacts,Topic} from './topics.ts'
 import {validFact} from './topics.ts'
 import {validRoster,type Roster} from './channels.ts'
 
+const unflushed=new WeakMap<Shift,string>()
 const household='household',work='shifts',nora='p0003',ivo='p0001'
 const producers=new Set(['household-chore-actions','social-roommates','employers-and-workplaces',
   'work-shifts-and-pay','uw-course-timetable','housing','sports','daily-routine-planner','events-calendar'])
@@ -36,7 +39,42 @@ export function liveSources(city:Connections,h:Home,r:Residents,phone:PhoneNetwo
     if(f.source===household&&a===ivo)return {late:true}
     return (r.fact(a,f.source,'answer/'+f.key) as AnswerFacts|undefined)??{}
   }
+  // The existing workplace owns both transitions and the rate. Persist the
+  // correlation key with that roster, never infer a booking from its phase.
+  type Booked=Shift&{chatReservation?:string}
+  function recover(key:string){
+    const job=city.state.data.employment as Booked|undefined
+    if(job&&unflushed.get(job)===key){
+      if(!city.state.save())return
+      unflushed.delete(job)
+    }
+    if(job?.chatReservation===key)return {key,status:'booked' as const,receipt:'shifts/'+key}
+  }
+  const employer:Owner={recover,result(key){
+    const job=city.state.data.employment as Booked|undefined
+    if(job?.chatReservation!==key)return
+    if(job.phase==='finished'&&job.paid>0&&job.minute>=1320)return 'completed'
+    if(job.phase==='dismissed'||job.phase==='reserve')return job.minute>=855?'missed':'cancelled'
+  },reserve({key,guest,host,terms:s,instant}){
+    const job=vacancy() as Booked|undefined
+    const changed={key,status:'changed' as const,receipt:'rejected/'+key}
+    if(!job||guest!=='player'||host!==lead()||s.reference!=='till/'+job.day||instant>=s.start||
+       s.start!==clock.boundary(date(job.day),840)||s.end!==clock.boundary(date(job.day),1320)||
+       city.state.data.item||city.otherDuty?.()||city.crowd?.encounters.carrying!==undefined)return changed
+    const page=()=>shiftPage(city.state,{day:job.day,minute:job.minute,here:false,busy:false,people:city.workers})
+    const run=(id:string)=>{
+      const p=page()
+      for(const [label,field] of p.fields)if(field.key===id){p.choices.get(label)?.();break}
+    }
+    if(job.phase==='vacancy')run('shifts.button.offer-to-cover')
+    if(job.phase==='offer')run('shifts.button.accept-shift')
+    if(job.phase!=='booked')return changed
+    job.chatReservation=key
+    unflushed.set(job,key)
+    return recover(key)
+  }}
   function bind(s:Messaging){
+    const off=s.attach(work,{...employer,current,answer,subscribe:()=>()=>{}})
     const pending=new Map<string,Set<string>>()
     function queue(id:string,source:string){
       const owners=pending.get(id)??new Set()
@@ -95,7 +133,7 @@ export function liveSources(city:Connections,h:Home,r:Residents,phone:PhoneNetwo
         s.refresh()
       }
     }
-    return {update,stop}
+    return {update,stop(){stop();off()}}
   }
   return {current,answer,bind}
 }

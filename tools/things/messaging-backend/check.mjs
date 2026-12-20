@@ -8,7 +8,9 @@ import {mkdirSync,statSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {trials} from './trials.mjs'
 import {groups} from './groups.mjs'
-assert(['1','2'].includes(process.argv[2]))
+import {plans} from './plans.mjs'
+import {population,pixels} from './scale.mjs'
+assert(['1','2','3'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 await withGame(out,async root=>{
@@ -21,7 +23,8 @@ await withGame(out,async root=>{
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const cases=['input','storage','newer','setup',1,2,3]
-    if(process.argv[2]==='2')cases.unshift('group',5,6,4)
+    if(process.argv[2]!=='1')cases.unshift('group',5,6,4)
+    if(process.argv[2]==='3')cases.unshift('plan',7,8,9,10,'forward','reverse',11)
     // A targeted rerun can name specific cases after the output path.
     const requested=process.argv.slice(4)
     for(const key of requested)assert(cases.some(n=>String(n)===key),'Unknown messaging case '+key)
@@ -94,7 +97,7 @@ await withGame(out,async root=>{
       if(n>=2)await page.evaluate(async()=>{await capture.region();capture.level('ground')})
       await views('before')
       console.log('start',n,await snap())
-      if(n===1||n==='input'||n==='storage'){
+      if(n==='plan'||n===1||n==='input'||n==='storage'){
         await act('p')
         assert.match(await panel.innerText(),/45/)
         await step(16);await act('@Messages')
@@ -159,6 +162,20 @@ await withGame(out,async root=>{
           assert.match(await panel.innerText(),/308 Lester/)
           assert.equal(await page.evaluate(()=>Math.floor(walk.waterloo.value.minute)),1023)
           await views('answered')
+          if(n==='plan'){
+            await step(16);await act('@Invite here in 30 min')
+            await step(1518)
+            const p=await page.evaluate(()=>walk.messagingQA.service.plan('player',3))
+            assert.equal(p.seats[0]?.status,'booked')
+            assert.match(await panel.innerText(),/booked/)
+            await views('confirmed')
+            await act('Escape')
+            await page.evaluate(()=>walk.things.flush())
+            await load(true);await enter()
+            assert.match(await panel.innerText(),/booked/)
+            await step(16);await act('@Withdraw from plan')
+            assert.match(await panel.innerText(),/withdrawn/)
+          }else{
           if(n==='storage'){
             await page.evaluate(()=>{
               const q=walk.messagingQA
@@ -177,6 +194,7 @@ await withGame(out,async root=>{
           await load(true);await enter();assert.deepEqual(await scores(),pair)
           assert.deepEqual((await snap()).slice(1,5),end.slice(1,5))
           assert.match(await panel.innerText(),/308 Lester/)
+          }
         }
       }else if(n==='newer'){
         const k='waterloo.thing.1.messaging-backend',v=JSON.stringify({version:99,data:{future:true}})
@@ -242,8 +260,12 @@ await withGame(out,async root=>{
         await step(16);await act('@Join CS study group')
         assert.doesNotMatch(await panel.innerText(),/room 2|meet you there/)
         assert.equal(await page.evaluate(()=>walk.phoneQA.probe.contacts('player').length),0)
+      }else if(n===10||n===11||n==='forward'||n==='reverse'){
+        const mode=n===10?'identities':n===11?'reads':n
+        console.log('population',mode,await page.evaluate(({fn,mode})=>Function('return ('+fn+')')()(mode,walk),{fn:String(population),mode}))
+        if(n===11)console.log('pixels',JSON.stringify(await page.evaluate(pixels)))
       }else console.log(n,await page.evaluate(({fn,n,extra})=>Function('return ('+fn+')')()(n,walk,Function('return ('+extra+')')()),
-        {fn:String(trials),n,extra:String(groups)}))
+        {fn:String(trials),n,extra:String(n>=7?plans:groups)}))
       await views('after')
       assert.deepEqual(errors,[])
       await page.close();console.log('Passed',n)

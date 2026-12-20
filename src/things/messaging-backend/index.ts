@@ -1,3 +1,5 @@
+import {consumers,type Attachment,type ConsumerName,type Consumer} from './consumers.ts'
+import {register,terms,fromTopic,display,type Offer,type Terms,type Travel,type Action,type Decision,type Owner,type Attendance} from './plans.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Relationships} from '../relationships/index.ts'
@@ -11,14 +13,14 @@ export {accepts,pair,channelKey}
 export const id='messaging-backend'
 const player='player',minute=60000
 type Stamp={producer:string,event:string,serial:number,expected:number,instant:number}
-export type Command=Stamp&{actor:string,to:string,intent?:'location'|'collection'|'note'|'answer'|'decline'|'clarify',body?:string,parent?:number,message?:number,audience?:string[]}
+export type Command=Stamp&{actor:string,to:string,attachment?:Attachment,offer?:Offer,decision?:Decision,plan?:number,guest?:string,intent?:'location'|'collection'|'note'|'answer'|'decline'|'clarify',body?:string,parent?:number,message?:number,audience?:string[]}
 type Notice={type:string,actor:string,message:number,instant:number}
-export type Access={held?:(actor:string)=>boolean,online?:(actor:string)=>boolean,authorised?:(actor:string)=>boolean,
+export type Access=Travel&{audit?:(read:(inspect?:(actor:string,delivered?:number,read?:number)=>void)=>{rows:number,direct:number,bodies:number,unread:number})=>void,held?:(actor:string)=>boolean,online?:(actor:string)=>boolean,authorised?:(actor:string)=>boolean,
   busy?:(actor:string,instant:number)=>boolean,place?:(actor:string,to:string,instant:number)=>string|undefined,
   collection?:(actor:string,to:string,instant:number)=>string|undefined,
   current?:(fact:Topic,instant:number)=>boolean,answer?:(fact:Topic,actor:string,instant:number)=>AnswerFacts,
   interest?:(actor:string)=>number,stress?:(actor:string)=>boolean}
-type Source={current:(fact:Topic,t:number)=>boolean,answer?:Access['answer'],
+type Source=Owner&{current:(fact:Topic,t:number)=>boolean,answer?:Access['answer'],
   subscribe:(publish:(fact:Topic)=>void)=>()=>void}
 type Result={status:string,receipt?:State['receipts'][number]}
 const canonical=(v:unknown):unknown=>Array.isArray(v)?v.map(canonical):v&&typeof v==='object'?
@@ -28,8 +30,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   access:Access={},saved?:State,checkpoint=()=>{},locked=()=>false){
   if(saved&&!accepts(saved))throw Error('Invalid conversation history')
   const d:State=structuredClone({cursor:clock.now().instant,revision:0,lines:[],drafts:[],receipts:[],turns:[],
-    groups:[],topics:[],voices:{},...saved})
-  const listeners=new Map<(n:Notice)=>void,string>(),cleanup:(()=>void)[]=[],watched=new Set<string>()
+    groups:[],plans:[],effects:[],topics:[],voices:{},...saved})
+  const listeners=new Map<string,Set<(n:Notice)=>void>>(),cleanup:(()=>void)[]=[],watched=new Set<string>()
   const pending=new Set<Line>(),work=new Set<Leg>(),outbox=new Set<Line>(),owner=new Map<Leg,Line>()
   const totals=new Map<string,number>(),counts=new Map<string,number>()
   const channels=new Map(d.groups.map(g=>[channelKey(g),g]))
@@ -50,7 +52,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   }
   const marks=new Map(d.receipts.map(v=>[v.producer,v.serial])),events=new Map(d.receipts.map(v=>[v.event,v]))
   let disposed=false,busy=false,dirty=false,changed=false
-  const notices:Notice[]=[]
+  const notices:Notice[]=[],apps=consumers()
   const now=()=>clock.now().instant
   const auth=(a:string)=>!disposed&&!locked()&&(access.authorised?.(a)??true)
   const person=(a:string)=>a===player||!!r.get(a)&&!r.current(a)?.absent
@@ -58,8 +60,26 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   const membership=(group:string,a:string)=>member(channels.get(group),a,d.cursor)
   const countKey=(a:string,to:string,interval?:number)=>JSON.stringify([a,to,interval])
   const topicOf=(l:Line)=>l.topic===undefined?undefined:d.topics[l.topic].fact
+  const agenda=register(d,r,social,clock,access,(p,who,type)=>{
+    const l=d.lines[p.id-1]
+    for(const a of who)if(visible(l,a))emit(type,l,a)
+    const provider=agenda.owners.get(p.terms.owner)
+    // A subscriber failure must not roll back a confirmed reservation.
+    try{provider?.changed?.(structuredClone(p))}catch{/* The owner can recover by key. */}
+  },(p,guest)=>{
+    const l=d.lines[p.id-1],s=p.terms
+    const fact:Topic={kind:'attendance',plan:p.id,guest,speaker:p.host,source:id,key:JSON.stringify([p.id,guest]),
+      ...(l.legs?{group:l.to}:{}),audience:[guest],place:s.place,start:s.start,until:s.cutoff,observed:d.cursor,
+      evidence:'waiting/'+p.id,revision:1}
+    const i=d.topics.length
+    d.topics.push({fact,due:due(fact)});facts.set(factKey(fact),i);trackExpiry(i);awake.add(i)
+  })
   function current(i:number){
     const o=d.topics[i],f=o.fact
+    if(f.kind==='attendance'&&f.plan){
+      const p=agenda.plans.get(f.plan)
+      if(!p||!agenda.canAsk(p,f.guest))return false
+    }
     return !o.retired&&!f.resolved&&d.cursor<f.until&&(sources.get(f.source)?.current(f,d.cursor)??access.current?.(f,d.cursor)??true)
   }
   function scoped(g:string,a:string,b:string,from?:number,to?:number){
@@ -79,19 +99,30 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   function count(l:Line,x:Leg,n:number){
     const k=countKey(x.to,l.legs?l.to:l.from,x.interval)
     counts.set(k,(counts.get(k)??0)+n)
-    if(!l.legs||visible(l,x.to))totals.set(x.to,(totals.get(x.to)??0)+n)
+    if(!l.legs||membership(l.to,x.to)?.interval===x.interval)totals.set(x.to,(totals.get(x.to)??0)+n)
   }
   function emit(type:string,l:Line|undefined,actor:string){
     changed=true
-    notices.push({type,message:l?.id??0,actor,instant:d.cursor})
+    if(listeners.has(actor)||apps.active())notices.push({type,message:l?.id??0,actor,instant:d.cursor})
   }
   function mutate<T>(fn:()=>T){
     busy=true
     try{
       const result=fn()
       if(changed){d.revision++;changed=false;checkpoint()}
-      for(const n of notices.splice(0))for(const [fn,a] of [...listeners])if(a===n.actor&&auth(a)&&listeners.has(fn)){
-        try{fn({...n})}catch{/* Isolate app listeners. */}
+      for(const n of notices.splice(0)){
+        const a=n.actor,l=d.lines[n.message-1]
+        if(!auth(a))continue
+        try{
+          if(n.type==='notification'&&visible(l,a))apps.pushPreview(a,l.id,l.body,l.attachment)
+          if(n.type==='planChanged'||n.type==='attendanceChanged'){
+            const view=plan(a,n.message)
+            if(view)apps.client('personal-agenda',a)?.changed?.(a,view)
+          }
+        }catch{/* An unavailable app does not undo a delivery. */}
+        for(const fn of [...listeners.get(a)??[]])if(listeners.get(a)?.has(fn)){
+          try{fn({...n})}catch{/* Isolate app listeners. */}
+        }
       }
       return result
     }finally{busy=false}
@@ -114,7 +145,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(a!==player)return true
     const device=phone.status()?.id
     if(!device)return false
-    const req={actor:player as 'player',device,channel:'sms' as const,bytes:0,event:[id,l.id,kind,a,other].join(':')}
+    const req={actor:player as 'player',device,channel:l.attachment?'mms' as const:'sms' as const,bytes:0,event:[id,l.id,kind,a,other].join(':')}
     if(phone.can(req)!=='ok')return false
     const h=phone.admit(req)
     if(typeof h==='string')return String(h)==='duplicate'
@@ -142,6 +173,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   function transmit(l:Line){
     if(!person(l.from))return
     const f=topicOf(l)
+    if(l.sent===undefined&&l.offer&&d.cursor>=l.offer.deadline)return fail(l)
     const allowedNow=l.sent===undefined&&f&&!l.parent?new Set(destination(f)?.ids):undefined
     if(l.sent===undefined&&(l.intent==='collection'&&!access.collection?.(l.to,l.from,d.cursor)||
       l.topic!==undefined&&!current(l.topic)))return fail(l)
@@ -157,7 +189,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     for(const x of legs(l)){
       if(x.closed||x.seen!==undefined)continue
       if(!person(x.to)){waiting=true;continue}
-      if(!authorised(l,x)||allowedNow&&!allowedNow.has(x.to)){
+      const offer=l.offer??(l.action?agenda.plans.get(l.action.id)?.terms:undefined)
+      const host=l.offer?l.from:l.action?agenda.plans.get(l.action.id)?.host:undefined
+      if(!authorised(l,x)||l.attachment&&(!apps.permits(l.from,l.attachment)||!apps.permits(x.to,l.attachment))||offer&&host&&!agenda.authorized(offer,host,l.offer?x.to:l.action!.guest)||allowedNow&&!allowedNow.has(x.to)){
         if(x.delivered===undefined){x.closed='failed';emit('failed',l,l.from)}
         continue
       }
@@ -170,7 +204,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       }
       if(!auth(l.from)||!leg(l.from,l,'send'))return
       if(l.words&&!admitWords(d.voices,l.words))return fail(l)
-      l.sent=d.cursor;emit('sent',l,l.from)
+      l.sent=d.cursor;agenda.admit(l);emit('sent',l,l.from)
     }
     const delivered:Leg[]=[]
     for(const x of ready){
@@ -180,7 +214,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
         for(const a of [l.from,x.to])emit('delivered',l,a)
         delivered.push(x)
         if(l.parent&&d.lines[l.parent-1].from===x.to){outbox.add(l);score(l)}
-        if(x.to!==player){work.add(x);owner.set(x,l)}
+        if(l.offer)access.prepare?.(x.to,l.offer,d.cursor)
+        agenda.delivered(l,x.to)
+        if(x.to!==player)enqueue(l,x)
       }
       if(x.read!==undefined&&x.seen===undefined){
         if(!online(l.from)||!online(x.to)||!leg(x.to,l,'ack',x.to)||!leg(l.from,l,'receipt',x.to)){waiting=true;continue}
@@ -188,16 +224,39 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       }
     }
     for(const type of ['unread','notification'])for(const x of delivered)emit(type,l,x.to)
-    if(waiting)pending.add(l)
+    if(waiting){
+      for(const x of legs(l))if(!x.closed&&x.delivered===undefined)watch(x.to)
+      pending.add(l)
+    }
     else pending.delete(l)
+  }
+  // A group notice is dormant until its shared read window. Keep a single
+  // timer, even for a city-wide announcement.
+  const dormant=new Map<number,Set<Line>>()
+  function enqueue(l:Line,x:Leg){
+    if(l.legs&&!l.parent&&!l.offer&&!invitation(topicOf(l))&&x.read===undefined){
+      const at=quarter(x.delivered!)
+      if(at>d.cursor){
+        let list=dormant.get(at)
+        if(!list)dormant.set(at,list=new Set())
+        list.add(l);return
+      }
+    }
+    work.add(x);owner.set(x,l)
   }
   function finish(x:Leg){
     x.finished=true;work.delete(x);owner.delete(x);changed=true
   }
-  function create(from:string,to:string,intent:Intent,body:string,ids:string[],parent?:number,topic?:number,phrase?:Phrase){
+  function create(from:string,to:string,intent:Intent,body:string,ids:string[],parent?:number,topic?:number,phrase?:Phrase,offer?:Terms,action?:Action,attachment?:Attachment){
     const l:Line={from,to,intent,body,created:d.cursor,id:d.lines.length+1}
     if(parent){l.parent=parent;finish(recipient(d.lines[parent-1],from)!)}
-    if(topic!==undefined)l.topic=topic
+    if(topic!==undefined){
+      l.topic=topic
+      if(!parent)offer??=fromTopic(d.topics[topic].fact,ids.length,d.cursor)
+    }
+    if(attachment)l.attachment={...attachment}
+    if(offer)l.offer=offer
+    if(action)l.action=action
     if(channels.has(to)){
       l.interval=membership(to,from)!.interval
       l.legs=ids.slice().sort().map(a=>({to:a,interval:membership(to,a)!.interval}))
@@ -211,7 +270,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       const langs=p.languages.map(s=>s==='English'?'en':s)
       l.language=langs.find(k=>ids.every(a=>languages(a).includes(k)))??langs[0]
     }
-    watch(from);for(const a of ids)watch(a)
+    watch(from)
+    if(!l.legs)for(const a of ids)watch(a)
     d.lines.push(l);emit('threadChanged',l,from);pending.add(l);transmit(l)
     return l.id
   }
@@ -269,6 +329,10 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(!current(i)||o.due>d.cursor||o.sent)return
     const dest=destination(f),phrase=opening(f,d.cursor,clock)
     if(!dest||!phrase)return
+    if((f.kind==='social'||f.kind==='dishes')&&f.offer){
+      const s=fromTopic(f,dest.ids.length,d.cursor)
+      if(!s||!dest.ids.every(a=>agenda.authorized(s,f.speaker,a)))return
+    }
     if(f.kind==='social'&&d.topics.some(v=>{
       if(!v.sent||v.fact.kind!=='social')return false
       const l=d.lines[v.sent-1]
@@ -290,10 +354,41 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     })
     return candidates.sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1))[0]?.id
   }
+  function decision(l:Line,from:string){
+    const p=agenda.plans.get(l.id),f=topicOf(l)
+    if(!p)return
+    const a=f?sources.get(f.source)?.answer?.(f,from,d.cursor)??access.answer?.(f,from,d.cursor)??{}:{}
+    if(l.language&&!languages(from).includes(l.language)&&!a.understands)return
+    return agenda.decide(p,from,a,!!l.legs)
+  }
+  function duration(l:Line,x:Leg){
+    if(l.offer&&typeof decision(l,x.to)==='object')return 3604
+    return l.offer||!l.parent&&invitation(topicOf(l))?600:734
+  }
   function respondTo(l:Line,x:Leg){
     const from=x.to,to=l.legs?l.to:l.from,t=d.cursor,f=topicOf(l)
     if(!(l.legs?scoped(to,from,l.from,x.interval,l.interval):allowed(from,l.from)))return
     if(l.topic!==undefined&&!current(l.topic))return
+    if(l.action?.decision==='cancel'){
+      const p=agenda.plans.get(l.action.id),v=p&&agenda.seat(p,l.action.guest)
+      if(p&&v?.status==='booked'&&v.cancelBy===l.from&&p.terms.cutoff>t&&agenda.authorized(p.terms,p.host,v.guest)){
+        create(from,to,'cancel','',[l.from],undefined,undefined,{purpose:'cancel',detail:p.terms.activity},undefined,
+          {...l.action,decision:'agreeCancel'})
+      }
+      return
+    }
+    if(l.offer){
+      if(f?.kind==='shift'&&l.legs&&(singleHelper(l,f)!==from||
+        agenda.plans.get(l.id)?.seats.some(v=>['booked','pending'].includes(v.status))))return
+      const result=decision(l,from)
+      if(!result)return
+      const offer=typeof result==='object'?result:undefined
+      const choice=typeof result==='object'?'counter':result
+      const purpose=choice==='counter'?'counter':choice==='accept'?'yes':'no'
+      create(from,to,purpose,'',[l.from],l.id,offer?undefined:l.topic,
+        {purpose,detail:offer?display(offer,clock):l.offer.activity},offer,{id:l.id,guest:from,decision:choice})
+      return
+    }
     if(f){
       const a=sources.get(f.source)?.answer?.(f,from,t)??access.answer?.(f,from,t)??{}
       if(l.language&&!languages(from).includes(l.language)&&!a.understands)return
@@ -316,7 +411,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   }
   function readAt(l:Line,x:Leg){
     const f=topicOf(l),t=x.delivered!
-    return l.legs&&!l.parent&&!invitation(f)&&!x.read?windowAt(quarter(t)):t
+    return l.legs&&!l.parent&&!l.offer&&!invitation(f)&&!x.read?windowAt(quarter(t)):t
   }
   function relevant(turn:Turn){
     if(occupied(turn.actor,d.cursor))return false
@@ -340,7 +435,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       const f=topicOf(l)
       if(active.has(actor)||readAt(l,x)>d.cursor||!free(actor,d.cursor,f))continue
       if(question(l)&&[...pending].some(v=>v.from===actor&&v.words&&!v.sent))continue
-      const wait=!l.parent&&invitation(f)?(x.read?600:918):(x.read?734:1034)
+      const wait=x.read!==undefined?duration(l,x):l.offer||!l.parent&&invitation(f)?918:1034
       choices.push({actor,rank:2,expires:f?.until??Infinity,created:l.created,key:String(l.id),
         turn:{actor,message:l.id,due:d.cursor+wait}})
     }
@@ -383,7 +478,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
         const l=d.lines[turn.message-1],x=recipient(l,turn.actor)!
         if(x.read===undefined){
           expose(l,x)
-          if(!x.finished)turn.due=t+(invitation(topicOf(l))?600:734)
+          if(!x.finished)turn.due=t+duration(l,x)
         }else{
           respondTo(l,x);finish(x)
         }
@@ -394,7 +489,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   // Replay committed boundaries only. The owner's clock has already checked
   // cancellation, interruption and rollback before any external write here.
   function boundary(t:number){
-    let next=Infinity
+    let next=nextExpiry
+    for(const at of agenda.boundaries())next=Math.min(next,at)
+    for(const at of dormant.keys())next=Math.min(next,at)
     for(const turn of d.turns)next=Math.min(next,turn.due)
     const active=new Set(d.turns.map(v=>v.actor))
     function consider(actor:string,at:number,f?:Topic){
@@ -422,6 +519,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     return next
   }
   function reconcile(){
+    agenda.tick()
     for(const l of [...pending])transmit(l)
     for(const l of outbox)score(l)
     for(const i of expiring){
@@ -437,6 +535,11 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   function move(t:number){
     const old=d.cursor
     d.cursor=t
+    agenda.tick()
+    for(const [at,list] of dormant)if(at<=t){
+      dormant.delete(at)
+      for(const l of list)for(const x of legs(l))if(x.delivered!==undefined&&!x.finished&&x.to!==player)enqueue(l,x)
+    }
     if(nextExpiry<=t){
       nextExpiry=Infinity
       for(const i of expiring){
@@ -464,7 +567,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   }
   function drive(target:number){
     if(target<d.cursor)return
-    while(d.turns.length||awake.size||work.size){
+    while(d.turns.length||awake.size||work.size||agenda.active.size||dormant.size||timed.size){
       const next=boundary(d.cursor)
       if(next>target||next<=d.cursor)break
       advance(next)
@@ -476,7 +579,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     dirty=false
     mutate(()=>{drive(now());reconcile()})
   }
-  function record(op:string,c:Stamp,check:()=>string|undefined,run:()=>number):Result{
+  function transact(op:string,c:Stamp,check:()=>string|undefined,run:()=>number):Result{
     if(disposed)return {status:'disposed'}
     if(busy||locked()||now()<d.cursor)return {status:'unavailable'}
     if(!c||![c.producer,c.event].every(text)||!natural(c.serial)||!c.serial||!natural(c.expected)||!natural(c.instant))return {status:'invalid'}
@@ -500,7 +603,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     })
   }
   function roster(c:Stamp&{batch:Roster}){
-    return record('roster',c,()=>{
+    return transact('roster',c,()=>{
       const g=c.batch
       if(!validRoster(g)||c.producer!==g.owner||g.members.some(m=>!r.participant(m.id)))return 'invalid'
       const old=channels.get(channelKey(g))
@@ -512,13 +615,16 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       channels.set(key,g)
       if(old)d.groups[d.groups.indexOf(old)]=g
       else d.groups.push(g)
-      for(const m of g.members)watch(m.id)
       groupChanged(key,old,g)
       return 0
     })
   }
   function groupChanged(key:string,old:Channel|undefined,g:Channel){
-    for(const a of new Set([...(old?.members??[]),...g.members].map(m=>m.id))){
+    if(!old){
+      for(const m of g.members)emit('threadChanged',undefined,m.id)
+      reconcile();return
+    }
+    for(const a of new Set([...old.members,...g.members].map(m=>m.id))){
       const prev=member(old,a,d.cursor),next=member(g,a,d.cursor)
       if(prev?.interval!==next?.interval){
         if(prev)totals.set(a,(totals.get(a)??0)-(counts.get(countKey(a,key,prev.interval))??0))
@@ -529,7 +635,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     reconcile()
   }
   function enrol(c:Command,join:boolean){
-    return record(join?'join':'leave',c,()=>{
+    return transact(join?'join':'leave',c,()=>{
       if(!auth(c.actor)||c.actor!==player)return 'unavailable'
       const g=channels.get(c.to),m=g?.members.find(m=>m.id===c.actor)
       if(!g||g.closed||!m||!assigned(m,c.instant)||join===!!member(g,c.actor,c.instant)||!natural(g.sequence+1))return 'invalid'
@@ -543,9 +649,10 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     })
   }
   function topic(c:Stamp&{fact:Topic}){
-    return record('topic',c,()=>{
+    return transact('topic',c,()=>{
       const f=c.fact
-      if(!validFact(f,c.instant)||f.source!==c.producer||f.speaker===player||!r.participant(f.speaker)||
+      if(!validFact(f,c.instant)||
+        (f.kind==='social'||f.kind==='dishes')&&f.offer&&!fromTopic(f,f.audience.length,c.instant)||f.source!==c.producer||f.speaker===player||!r.participant(f.speaker)||
         f.audience.some(a=>!r.participant(a)))return 'invalid'
       const old=facts.get(factKey(f))
       if(old!==undefined&&d.topics[old].fact.revision>=f.revision)return 'stale'
@@ -573,11 +680,12 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   }
   function attach(name:string,source:Source){
     if(disposed||sources.has(name)||!text(name))throw Error('Unavailable topic owner')
-    sources.set(name,source)
+    sources.set(name,source);agenda.owners.set(name,source)
     let off:()=>void
     try{off=source.subscribe(f=>{if(sources.get(name)===source&&name===f.source)publish(f)})}
-    catch(error){sources.delete(name);throw error}
-    const remove=()=>{if(sources.get(name)===source){sources.delete(name);off()}}
+    catch(error){sources.delete(name);agenda.owners.delete(name);throw error}
+    if(agenda.active.size)refresh()
+    const remove=()=>{if(sources.get(name)===source){sources.delete(name);agenda.owners.delete(name);off()}}
     cleanup.push(remove)
     return remove
   }
@@ -589,17 +697,30 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     const eligible=ids.filter(a=>scoped(group,from,a)&&(!parent||visible(parent,a)))
     return parent&&!eligible.includes(parent.from)?[]:eligible
   }
+  function plan(a:string,id:number){
+    const p=agenda.plans.get(id),l=d.lines[id-1]
+    if(p&&auth(a)&&visible(l,a)&&(a===p.host||agenda.authorized(p.terms,p.host,a)))return agenda.view(p,a)
+  }
+  function attendance(c:Stamp&Attendance){
+    return transact('attendance',c,()=>agenda.attend(c,c.producer)?undefined:'invalid',()=>{agenda.settle(c);return c.plan})
+  }
   function command(op:'draft'|'send'|'cancel'|'read'|'respond',c:Command):Result{
     if(disposed)return {status:'disposed'}
     if(!c||!['send','draft','cancel','read','respond'].includes(op))return {status:'invalid'}
     if(!auth(c.actor))return {status:'unavailable'}
     const {actor:a,to:b,intent='note',body=''}=c
     const l=d.lines[(c.message??0)-1],parent=d.lines[(c.parent??0)-1],group=channels.get(b)
-    let ids:string[]=[]
-    return record(op,c,()=>{
-      if(![a,b].every(text)||a===b||typeof body!=='string'||Object.keys(c).some(k=>!['actor','to','producer','event','serial','expected','instant','intent','body','parent','message','audience'].includes(k))||
+    let ids:string[]=[],offer:Terms|undefined,action:Action|undefined
+    const p=agenda.plans.get(c.plan??c.parent??0)
+    return transact(op,c,()=>{
+      if(![a,b].every(text)||a===b||typeof body!=='string'||Object.keys(c).some(k=>!['actor','to','producer','event','serial','expected','instant','intent','body','parent','message','audience','offer','decision','plan','guest','attachment'].includes(k))||
         c.audience!==undefined&&(!group||!distinct(c.audience)||!c.audience.length||!['send','respond'].includes(op))||
         c.parent!==undefined&&(!natural(c.parent)||op!=='respond')||c.message!==undefined&&(!natural(c.message)||!['read','cancel'].includes(op)))return 'invalid'
+      if(c.attachment!==undefined&&(op!=='send'||intent!=='note'||c.offer||c.decision||!c.attachment||
+        !apps.permits(a,c.attachment)))return 'invalid'
+      if(c.decision!==undefined&&(!text(c.decision)||c.plan!==undefined&&!natural(c.plan)))return 'invalid'
+      if(c.offer!==undefined&&op!=='send'||c.decision!==undefined&&!['respond','send'].includes(op)||
+        (c.guest!==undefined||c.plan!==undefined)&&!c.decision)return 'invalid'
       if(op==='read'){
         const x=l&&recipient(l,a)
         if(!x||x.read!==undefined||!visible(l,a)||(l.legs?l.to:l.from)!==b)return 'invalid'
@@ -607,13 +728,50 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
         if(!l||l.from!==a||l.to!==b||l.sent!==undefined||l.closed||!visible(l,a))return 'invalid'
       }else{
         ids=audience(b,a,c.audience,parent)
+        if(c.attachment)ids=ids.filter(a=>apps.permits(a,c.attachment!))
         if(!ids.length)return 'unavailable'
+        if(c.decision){
+          const decision=c.decision
+          if(!p||!plan(a,p.id)||c.audience||body||c.intent||c.offer)return 'invalid'
+          const original=d.lines[p.id-1],guest=p.host===a?c.guest:a
+          if(!guest||!text(guest)||!agenda.authorized(p.terms,p.host,guest))return 'unavailable'
+          const peer=p.host===a?guest:p.host
+          if(b!==(original.legs?original.to:peer)||!ids.includes(peer)||!visible(original,peer))return 'unavailable'
+          ids=[peer]
+          const v=agenda.seat(p,guest)
+          if(op==='respond'){
+            if(parent!==original||!['accept','decline','counter'].includes(decision)||v||p.host===a||
+              recipient(parent,a)?.read===undefined||recipient(parent,a)?.finished||
+              d.cursor>=p.terms.deadline||parent.topic!==undefined&&!current(parent.topic))return 'invalid'
+            if(decision==='counter'){
+              offer=agenda.later(p,a,d.cursor)
+              if(!offer)return 'unavailable'
+            }
+          }else{
+            if(!v||v.status!=='booked'||p.terms.kind!=='social'||d.cursor>=p.terms.cutoff||
+              !['withdraw','delay','cancel','agreeCancel','ask','change'].includes(decision)||
+              decision==='ask'&&(a!==p.host||!agenda.canAsk(p,guest))||decision==='agreeCancel'&&v.cancelBy!==peer||
+              decision==='cancel'&&v.cancelBy)return 'invalid'
+            if(decision==='change'){
+              offer=agenda.later(p,a,d.cursor)
+              if(!offer)return 'unavailable'
+            }
+          }
+          action={id:p.id,guest,decision}
+          return
+        }
+        if(c.offer!==undefined){
+          if(a!==player||body||c.intent||!c.offer)return 'invalid'
+          offer=terms(c.offer,ids.length,c.instant)
+          if(!offer||ids.some(other=>!agenda.authorized(offer!,a,other)))return 'invalid'
+          return
+        }
         if(op==='respond'){
           const x=parent&&recipient(parent,a)
           if(x?.read===undefined||x.finished||parent.topic!==undefined&&!current(parent.topic)||!visible(parent,a)||(parent.legs?parent.to:parent.from)!==b||!question(parent)||
             !['answer','decline','clarify'].includes(intent)||intent==='answer'&&!text(body))return 'invalid'
         }else if(!['note','location','collection'].includes(intent)||group&&intent!=='note')return 'invalid'
-        if(op==='send'&&(intent==='note'&&!text(body)||intent==='collection'&&!access.collection?.(b,a,c.instant)))return 'invalid'
+        if(op==='send'&&(intent==='note'&&!text(body)&&!c.attachment||intent==='collection'&&!access.collection?.(b,a,c.instant)))return 'invalid'
         if(op==='send'&&a!==player&&(!free(a,c.instant)||ids.some(to=>!social.decide('text',a,to,{reachable:true,topic:intent!=='note'}).allowed)))return 'unavailable'
       }
     },()=>{
@@ -621,9 +779,19 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       if(op==='cancel'){pending.delete(l);l.closed='cancelled';emit('threadChanged',l,a);return l.id}
       d.drafts=d.drafts.filter(x=>x.actor!==a||x.to!==b)
       if(op==='draft'){d.drafts.push({actor:a,to:b,body});return 0}
-      const words={location:'Where are you?',collection:'Where should I pick up the books?',note:body,answer:body,
+      if(action){
+        const purpose={accept:'yes',decline:'no',ask:'attendance',delay:'delay',counter:'counter',
+          cancel:'cancel',agreeCancel:'cancel',change:'counter',withdraw:'withdraw'} as const
+        const words={accept:'Yes, I’m in.',decline:'I can’t make it.',ask:'I’m at '+p!.terms.place+'. Are you still coming?',
+          delay:'I’m running late.',counter:'How about ',change:'Could we switch to ',withdraw:'I can’t make it after all.',
+          cancel:'Should we cancel?',agreeCancel:'Yes, let’s cancel.'}
+        return create(a,b,purpose[action.decision],words[action.decision]+(offer?display(offer,clock)+'?':''),ids,c.parent,
+          offer?undefined:parent?.topic,undefined,offer,action)
+      }
+      if(offer)return create(a,b,'invite','Join me for '+display(offer,clock)+'?',ids,undefined,undefined,undefined,offer)
+      const words={location:'Where are you?',collection:'Where should I pick up the books?',note:body.trim()?body:c.attachment?.kind==='location'?'Shared location':'Photo',answer:body,
         decline:parent?.topic===undefined?'I’d rather not say.':'I can’t do that.',clarify:parent?.topic===undefined?'Which place do you mean?':'Could you tell me more?'}
-      return create(a,b,intent,words[intent],ids,c.parent,parent?.topic)
+      return create(a,b,intent,words[intent],ids,c.parent,parent?.topic,undefined,undefined,undefined,c.attachment)
     })
   }
   function project(a:string,l:Line){
@@ -644,6 +812,8 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     const status:'failed'|'cancelled'|'queued'|'sent'|'delivered'|'read'=l.closed??(own&&!outgoing.length?'failed':read!==undefined?'read':delivered!==undefined?'delivered':l.sent!==undefined?'sent':'queued')
     const typing=own&&d.turns.some(t=>t.message===l.id&&recipient(l,t.actor)?.seen!==undefined&&online(t.actor)&&online(a))
     return {id:l.id,from:l.from,to:l.to,body:l.body,intent:l.intent,created:l.created,parent:l.parent,sent:l.sent,
+      attachment:l.attachment&&apps.permits(a,l.attachment)?{...l.attachment}:undefined,
+      plan:l.offer?plan(a,l.id):undefined,action:l.action?.decision,
       language:l.language,delivered,read,thread:threadOf(l),typing,status,
       current:l.topic===undefined?undefined:current(l.topic),
       author:l.from===player?'You':r.known(a,l.from)?.name??(l.legs?'Group member':'Former contact')}
@@ -671,12 +841,11 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   }
   function stop(){
     if(disposed)return
-    disposed=true;listeners.clear()
+    disposed=true;listeners.clear();apps.stop()
     for(const off of cleanup.reverse())off()
   }
   let cursor=d.cursor
   try{
-    for(const g of channels.values())for(const m of g.members)watch(m.id)
     for(const [i,o] of d.topics.entries()){
       trackExpiry(i)
       if(!o.retired&&!o.sent&&!o.fact.resolved){awake.add(i);watch(o.fact.speaker)}
@@ -686,9 +855,12 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       for(const x of legs(l)){
         if(!l.closed&&!x.closed&&(x.delivered===undefined||x.read!==undefined&&x.seen===undefined))pending.add(l)
         if(x.delivered!==undefined&&x.read===undefined)count(l,x,1)
-        if(x.delivered!==undefined&&!x.finished&&x.to!==player){work.add(x);owner.set(x,l)}
+        if(x.delivered!==undefined&&!x.finished&&x.to!==player){
+          if(l.offer)access.prepare?.(x.to,l.offer,d.cursor)
+          enqueue(l,x)
+        }
         if(l.parent&&x.delivered!==undefined&&x.to===d.lines[l.parent-1].from)outbox.add(l)
-        watch(x.to)
+        if(!l.legs||x.delivered===undefined&&!x.closed)watch(x.to)
       }
     }
     watch(player)
@@ -699,7 +871,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     // or the relationship ledger. The committed replay rechecks actual rights.
     type Timer={cursor:number,queue:number[],waiting:{actor:string,at:number,topic?:number,steps:number[]}[]}
     function snapshot(){
-      const timer:Timer={cursor,queue:[...expiring].map(i=>d.topics[i].fact.until),waiting:[]}
+      const timer:Timer={cursor,queue:[...agenda.boundaries(),...dormant.keys(),...[...expiring].map(i=>d.topics[i].fact.until)],waiting:[]}
       const scheduleAt=(t:number,steps:number[])=>{
         for(const dt of steps)if(t+dt>d.cursor)timer.queue.push(t+dt)
       }
@@ -715,14 +887,20 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       }
       for(const i of awake){
         const {fact:f,due}=d.topics[i],turn=d.turns.find(v=>v.opening===i)
-        const steps=invitation(f)?[250,3103,3604,4522,5122]:[250,1068,2052,3086,3820]
+        const planned=fromTopic(f,f.audience.length,d.cursor)
+        if(planned)timer.queue.push(...agenda.horizon(planned))
+        const steps=invitation(f)?[250,3103,3604,4522,5122,8126,9044,9644]:[250,1068,2052,3086,3820]
         if(turn) scheduleAt(turn.start!,steps)
         else reserve(f.speaker,due,steps,i)
       }
       for(const x of work){
         const l=owner.get(x)!,turn=d.turns.find(v=>v.actor===x.to&&v.message===l.id)
-        const long=!l.parent&&invitation(topicOf(l)),answer=long?600:734,read=long?918:1034
+        const long=l.offer||!l.parent&&invitation(topicOf(l)),answer=duration(l,x),read=long?918:1034
         const wait=x.read!==undefined?answer:read
+        if(l.offer&&answer===3604){
+          const alternative=decision(l,x.to)
+          if(typeof alternative==='object')timer.queue.push(...agenda.horizon(alternative))
+        }
         const steps=x.read===undefined&&question(l)?[wait,wait+answer]:[wait]
         if(turn)scheduleAt(turn.due-wait,steps)
         else reserve(x.to,readAt(l,x),steps,l.topic)
@@ -734,7 +912,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
       return timer
     }
     cleanup.push(clock.participate<Timer>(id,{
-      due:(_,through)=>!!(work.size||awake.size||timed.size||nextExpiry<=through),snapshot,
+      due:(_,through)=>!!(work.size||awake.size||timed.size||agenda.active.size||dormant.size||nextExpiry<=through),snapshot,
       nextBoundary(after,through,draft){
         let next=Infinity
         for(const at of draft.queue)if(at>after)next=Math.min(next,at)
@@ -762,26 +940,57 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     cleanup.push(clock.subscribe(id,e=>{
       if(disposed||locked()||busy)return
       if('instant' in e&&e.owner===id)mutate(()=>{drive(e.instant);reconcile()})
-      if('reached' in e&&(dirty||work.size||awake.size||timed.size||nextExpiry<=e.reached))refresh()
+      if('reached' in e&&(dirty||work.size||awake.size||timed.size||agenda.active.size||dormant.size||nextExpiry<=e.reached))refresh()
     }))
     refresh()
   }catch(error){stop();throw error}
+  function census(inspect?:(actor:string,delivered?:number,read?:number)=>void){
+    let rows=0,direct=0
+    for(const l of d.lines){
+      if(!l.legs)direct++
+      for(const x of legs(l)){
+        rows++;inspect?.(x.to,x.delivered,x.read)
+      }
+    }
+    return {rows,direct,bodies:d.lines.length,unread:totals.size}
+  }
+  access.audit?.(census)
   return {occupied:(actor:string)=>d.turns.some(t=>t.actor===actor),threads,groups,history,unread:(a:string)=>auth(a)?totals.get(a)??0:0,
     choices(a:string,message:number){
       const l=d.lines[message-1],x=l&&recipient(l,a)
+      if(l?.action?.decision==='cancel')return []
+      if(l?.offer&&(l.offer.deadline<=now()||!plan(a,l.id)))return []
       return auth(a)&&x&&visible(l,a)&&question(l)&&(l.topic===undefined||current(l.topic))&&!x.finished&&audience(l.legs?l.to:l.from,a,undefined,l).length?
-        ['answer','decline','clarify']:[]},
+        l.offer?['accept','decline','clarify',...(agenda.later(agenda.plans.get(l.id)!,a,now())?['counter']:[])]:['answer','decline','clarify']:[]},
     receipt(a:string,message:number){
       const l=d.lines[message-1]
       return auth(a)&&l&&visible(l,a)?project(a,l):undefined},
     draftText:(a:string,to:string)=>auth(a)?d.drafts.find(v=>v.actor===a&&v.to===to)?.body:undefined,
     revision:()=>d.revision,serial:(producer:string)=>marks.get(producer)??0,
-    roster,join:(c:Command)=>enrol(c,true),leave:(c:Command)=>enrol(c,false),topic,publish,attach,
+    connect(name:ConsumerName,a:string,adapter:Consumer){
+      if(!auth(a))throw Error('Unavailable account')
+      return apps.attach(name,a,adapter)
+    },
+    openApp(a:string){
+      const app=auth(a)&&apps.client('phone-messages-app',a)
+      if(!app||!app.open)return false
+      app.open();return true
+    },
+    waypoint(a:string,message:number){
+      const l=d.lines[message-1]
+      return !!(auth(a)&&l?.attachment&&visible(l,a)&&apps.waypoint(a,l.attachment))
+    },
+    plan,attendance,roster,join:(c:Command)=>enrol(c,true),leave:(c:Command)=>enrol(c,false),topic,publish,attach,
     command,draft:(c:Command)=>command('draft',c),send:(c:Command)=>command('send',c),read:(c:Command)=>command('read',c),
     cancel:(c:Command)=>command('cancel',c),respond:(c:Command)=>command('respond',c),
     subscribe(a:string,fn:(n:Notice)=>void){
-      if(auth(a))listeners.set(fn,a)
-      return ()=>{listeners.delete(fn)}
+      if(!auth(a))return ()=>{}
+      const subscribers=listeners.get(a)??new Set()
+      subscribers.add(fn);listeners.set(a,subscribers)
+      return ()=>{
+        subscribers.delete(fn)
+        if(!subscribers.size&&listeners.get(a)===subscribers)listeners.delete(a)
+      }
     },
     save:()=>structuredClone(d),stop,refresh,update(){if(dirty)refresh()}}
 }

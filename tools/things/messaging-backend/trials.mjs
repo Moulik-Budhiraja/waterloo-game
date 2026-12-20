@@ -29,8 +29,7 @@ export function trials(n,walk=globalThis.walk,groups){
       interest:()=>state.interest,answer:()=>state.answer,
       online:a=>!state.away.includes(a)&&(a!==B||!state.offline),place:(a,b)=>a===B&&b===A?'308 Lester Street':undefined}
     let s
-    function reload(){
-      const saved=s?.save()
+    function reload(saved=s?.save()){
       s?.stop();s?.stop()
       s=walk.messagingQA.reset(clock,r,social,phone,access,saved)
       for(const a of people)s.subscribe(a,e=>events.push(e))

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {liveSources} from './live.ts'
 import {start as homeStart,clock as homeClock,action as homeAction} from '../../household.ts'
+import {CityState} from '../../city-state.ts'
 import {roster,shiftPage} from '../../shifts.ts'
 import {messaging,accepts} from './index.ts'
 import {fixture} from '../phone-network-and-numbers/fixture.ts'
@@ -10,6 +11,8 @@ import {network} from '../phone-network-and-numbers/network.ts'
 import {routing} from '../phone-network-and-numbers/routing.ts'
 import {createResidents} from '../resident-model/index.ts'
 import {relationships} from '../relationships/index.ts'
+import {arrived} from './plans.ts'
+import {plans} from '../../../tools/things/messaging-backend/plans.mjs'
 import {groups} from '../../../tools/things/messaging-backend/groups.mjs'
 import {bindNews} from './gossip.ts'
 import {compose,admitWords,purposes} from './voice.ts'
@@ -19,7 +22,8 @@ import {trials} from '../../../tools/things/messaging-backend/trials.mjs'
 
 const town=JSON.parse(readFileSync('public/assets/population.json','utf8'))
 const game={phoneQA:{fixture,isolated:network,provider:routing},homes:{town},residents:{isolated:createResidents},
-  relationshipProbe:{reset:relationships},messagingQA:{reset:messaging,bindNews,Perception,newsNetwork,compose,admitWords,purposes}}
+  relationshipProbe:{reset:relationships},messagingQA:{arrival:arrived,reset:messaging,bindNews,Perception,newsNetwork,compose,admitWords,purposes}}
+for(const n of [7,8,9])test('plan trial '+n,()=>assert.ok(trials(n,game,plans)))
 for(const n of [4,5,6])test('group messaging trial '+n,()=>assert.ok(trials(n,game,groups)))
 for(const n of [2,3])test('private messaging trial '+n,()=>assert.ok(trials(n,game)))
 test('reject invalid clocks, duplicate IDs, missing grants of historical access and orphan turns',()=>{
@@ -252,4 +256,131 @@ test('private location permission and the place are rechecked after moving durin
   x.advance(61034);location=undefined;x.advance(61768)
   assert.match(x.rows()[3].body,/private/)
   assert.ok(!x.rows()[3].body.includes('Kitchener'))
+}))
+
+test('a structured acceptance reserves the actual till with no wages or second shift after restore',()=>trial(x=>{
+  let bytes=null
+  const storage={getItem:()=>bytes,setItem:(_,value)=>{bytes=value}}
+  const c=new CityState(storage),l=x.clock.now(),lead=x.r.role('staff','lead','Shift lead','shop',9000000001)
+  x.r.alias(9000000001,lead);x.phone.sync()
+  c.data.employment={...roster(l.dayKey,1023),phase:'finished',modules:3,available:true}
+  const page=shiftPage(c,{day:l.dayKey,minute:1023,here:false,busy:false,people:town.people})
+  const tomorrow=[...page.choices].find(([label])=>/tomorrow/i.test(label))
+  tomorrow[1]()
+  const live=liveSources({state:c,workers:town.people},homeStart({...l,minute:1023},town),x.r,x.phone,x.clock)
+  x.access.current=live.current
+  const binding=live.bind(x.s)
+  x.exchange('trade',lead,A);binding.update();x.advance(3604)
+  x.issue('read',{message:1},'committed',A,lead)
+  const answer=x.issue('respond',{decision:'accept',parent:1},'committed',A,lead)
+  assert.equal(c.data.employment.phase,'booked')
+  assert.equal(c.data.employment.paid,0)
+  assert.equal(x.s.plan(A,1).seats[0].status,'booked')
+  binding.stop();x.reload()
+  assert.equal(x.s.plan(A,1).seats[0].status,'pending')
+  const restored=new CityState(storage)
+  assert.equal(restored.data.employment.phase,'booked')
+  const next=liveSources({state:restored,workers:town.people},homeStart({...l,minute:1023},town),x.r,x.phone,x.clock).bind(x.s)
+  next.update()
+  assert.equal(x.s.plan(A,1).seats[0].status,'booked')
+  assert.equal(x.s.respond(answer).status,'duplicate')
+  assert.equal(c.data.cash,45);next.stop()
+},{grants:false}))
+
+test('typed consent and impossible terms cannot produce a booking',()=>trial(x=>{
+  const point={key:'court',level:0,x:0,y:0,z:0}
+  const offer={point,place:'West court',activity:'tennis',start:U+60000}
+  for(const patch of [{start:U},{end:offer.start},{deadline:offer.start+1},{capacity:1},{point:{key:'court'}},{start:Number.MAX_SAFE_INTEGER}])
+    x.issue('send',{offer:{...offer,...patch}},'invalid')
+  x.issue('send',{offer})
+  x.issue('read',{message:1},'committed',B,A)
+  x.issue('respond',{intent:'answer',parent:1,body:'yes'},'committed',B,A)
+  x.advance(60000)
+  assert.equal(x.s.plan(A,1).hold,false)
+  assert.deepEqual(x.s.plan(A,1).seats,[])
+  const corrupt=x.s.save()
+  corrupt.plans[0].terms.point.level=NaN
+  assert.equal(accepts(corrupt),false)
+}))
+
+const meetingPoint={key:'Kitchener/Court',x:5,y:0,z:3,level:1}
+const practice={place:'Kitchener court',activity:'practice',point:meetingPoint,start:U+30*60000}
+for(const reason of ['absent host','nobody','death','break in visit'])test('attendance · '+reason,()=>trial(x=>{
+  x.access.quote=()=>({duration:0,route:'at venue'})
+  x.access.position=(a,_,t)=>({point:meetingPoint,connected:reason==='break in visit'?
+    t!==U+40*60000:reason!=='nobody'&&a!==A})
+  x.issue('send',{offer:practice})
+  x.advance(1518)
+  assert.equal(x.s.plan(A,1).seats[0].status,'booked')
+  if(reason==='death'){
+    assert.equal(x.r.commit('life-events-and-ageing',1,{[B]:x.r.get(B).revision},[{kind:'death',id:B}]).status,'committed')
+    x.s.update()
+  }
+  x.advance(40*60000);x.advance(60*60000)
+  const expected=reason==='death'||reason==='break in visit'?'cancelled':'missed'
+  assert.equal(x.s.plan(A,1).seats[0].status,expected)
+  assert.deepEqual(x.social.read(B,A).tuple,reason==='absent host'?[3,1,-1,0,0]:[3,4,1,0,0])
+  x.reload()
+  assert.equal(x.s.plan(A,1).seats[0].status,expected)
+}))
+
+for(const late of [0,1])test('route arrival relative to start · '+late+' ms',()=>trial(x=>{
+  x.access.quote=()=>({duration:practice.start-U-1518+late,route:'walk'})
+  x.issue('send',{offer:practice})
+  x.advance(1518)
+  assert.equal(x.s.plan(A,1).seats[0].status,late?'declined':'booked')
+}))
+
+test('wait for a missing employer receipt across a failed city save',()=>trial(x=>{
+  let bytes=null,denied=true
+  const c=new CityState({getItem:()=>bytes,setItem:(_,value)=>{if(denied)throw Error('Storage unavailable');bytes=value}})
+  const l=x.clock.now(),lead=x.r.role('staff','lead','Shift lead','shop',9000000001)
+  x.r.alias(9000000001,lead);x.phone.sync()
+  c.data.employment={...roster(l.dayKey,1023),phase:'finished',modules:3,available:true}
+  const page=shiftPage(c,{day:l.dayKey,minute:1023,here:false,busy:false,people:town.people})
+  ;[...page.choices].find(([label])=>/tomorrow/i.test(label))[1]()
+  const owner=liveSources({state:c,workers:town.people},homeStart({...l,minute:1023},town),x.r,x.phone,x.clock)
+  const binding=owner.bind(x.s)
+  x.exchange('trade',lead,A);binding.update();x.advance(3604)
+  x.issue('read',{message:1},'committed',A,lead)
+  x.issue('respond',{decision:'accept',parent:1},'committed',A,lead)
+  x.s.refresh()
+  assert.equal(x.s.plan(A,1).seats[0].status,'pending')
+  assert.equal(bytes,null)
+  denied=false;x.s.refresh();x.s.refresh()
+  assert.equal(x.s.plan(A,1).seats[0].status,'booked')
+  assert.equal(JSON.parse(bytes).employment.phase,'booked')
+  binding.stop()
+},{grants:false}))
+
+test('a single skip through the invitation, reply, failure and end keeps the original scoring minute',()=>trial(x=>{
+  x.access.quote=()=>({duration:0,route:'at venue'})
+  x.access.position=a=>({point:meetingPoint,connected:a===A})
+  x.issue('send',{offer:practice})
+  x.advance(70*60000)
+  assert.deepEqual(x.social.read(A,B).tuple,[3,2,-1,0,0])
+  assert.equal(x.s.save().effects.length,0)
+  assert.equal(x.s.plan(A,1).seats[0].status,'missed')
+  x.reload()
+  assert.deepEqual(x.social.read(A,B).tuple,[3,2,-1,0,0])
+}))
+
+test('recover only validated seats, participants and outcomes from the appointment outbox',()=>trial(x=>{
+  x.access.quote=()=>({duration:0,route:'at venue'})
+  x.issue('send',{offer:practice})
+  x.advance(1518)
+  const saved=x.s.save(),seat=saved.plans[0].seats[0]
+  const promise={key:seat.key+'/promise',promise:seat.key,actor:B,subject:A,at:seat.at,kind:'promise'}
+  assert.equal(accepts({...saved,effects:[promise]}),true)
+  for(const patch of [{subject:'p0004'},{actor:'p0004'},{at:seat.at-1},{key:'other'},
+    {key:seat.key+'/miss',kind:'miss'}])assert.equal(accepts({...saved,effects:[{...promise,...patch}]}),false)
+  assert.equal(accepts({...saved,effects:[promise,promise]}),false)
+  for(const patch of [{waiting:'stranger'},{verify:'kept'},{receipt:'unrelated'}]){
+    const bad=structuredClone(saved)
+    Object.assign(bad.plans[0].seats[0],patch)
+    assert.equal(accepts(bad),false)
+  }
+  delete saved.lines[0].offer.deadline
+  delete saved.plans[0].terms.deadline
+  assert.equal(accepts(saved),false)
 }))
