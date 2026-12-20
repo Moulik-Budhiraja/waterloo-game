@@ -1,0 +1,66 @@
+import type {Pose,Profile} from '../navigation/index.ts'
+import {fits} from '../navigation/search.ts'
+import {integer,key} from '../game-clock/calendar.ts'
+import {validPose} from './route.ts'
+
+export const classes=['police','fire','ambulance','plow','garbage','courier','repair'] as const
+export type Unit={
+ id:string,kind:typeof classes[number],pose:Pose,profile:Profile,yaw?:number,vehicle?:string,
+ crew:string[],passengers?:string[],load?:string[],seats:number,capacity:number,
+ depot?:string,shift?:string,available?:boolean
+}
+export type Operator={source:string,generation:number,coverage:string[],units:Unit[],depots?:string[]}
+export type Call={
+ id:string,pose:Pose,via?:Pose[],mode?:Profile['mode'],access?:string,serviceDate?:string,
+ target?:string,revision?:number,operation?:string,durationMs?:number,payload?:unknown
+}
+export type Order={
+ id:string,owner:string,generation:number,sequence:number,unit:string,issued:number,
+ earliest:number,priority:number,calls:Call[],knowledge?:string[],returnTo?:Pose
+}
+export type WorkReceipt={id:string,target:string,instant:number,operation:string,delta:unknown}
+export type UnitSnapshot={
+ id:string,owner:string,kind:Unit['kind'],order?:string,revision:number,
+ status:'idle'|'planning'|'moving'|'waiting'|'suspended'|'arrived',
+ instant:number,pose:Pose,metres:number,speed:number,remaining?:number,eta?:number,
+ edge?:string,lane?:number,row?:number,yaw?:number,reason?:string,gate?:string,call:number
+}
+export type Transition='assigned'|'departed'|'waiting'|'resumed'|'invalidated'|'arrived'|'suspended'|'cancelled'|'failed'|'released'
+export type Notice=UnitSnapshot&{event:Transition}
+export type Adapter={
+ // This is a read-only decision, never a request for a real reservation.
+ gate?:(gate:string,unit:string,instant:number,conditions?:import('../feature-modules/index.ts').Frame['local'])=>{open:boolean,recheck?:number}|undefined
+}
+export const identifier=(s:string)=>typeof s==='string'&&/^[A-Za-z0-9_.:-]+$/.test(s)
+function unique(items:string[]){
+ return Array.isArray(items)&&items.every(identifier)&&new Set(items).size===items.length
+}
+export const members=(u:Unit)=>[u.vehicle??u.id,...u.crew,...u.passengers??[],...u.load??[]]
+export function validateManifest(owner:string,m:Operator){
+ if(!identifier(owner)||!identifier(m.source)||!unique(m.coverage)||!unique(m.depots??[])||
+  !Array.isArray(m.units)||!unique(m.units.map(u=>u.id)))throw Error('Invalid manifest')
+ integer(m.generation,1,Number.MAX_SAFE_INTEGER)
+ for(const u of m.units){
+  if(!classes.includes(u.kind)||!Number.isFinite(u.yaw??0)||!validPose(u.pose)||!fits(Number.MAX_VALUE,u.profile)||
+   !unique(u.profile.grants??[])||!unique(members(u))||!unique(u.crew)||!unique(u.passengers??[])||!unique(u.load??[])||
+   u.vehicle!==undefined&&[...u.crew,...u.passengers??[],...u.load??[]].includes(u.id)||
+   [u.profile.radius,u.profile.width,u.profile.length].some(n=>n!==undefined&&(!(n>0)||n>Number.MAX_SAFE_INTEGER))||
+   u.depot!==undefined&&!m.depots?.includes(u.depot)||u.profile.mode==='drive'&&!u.vehicle||
+   u.available!==undefined&&typeof u.available!=='boolean')throw Error('Invalid unit')
+  integer(u.seats,u.crew.length+(u.passengers?.length??0),Number.MAX_SAFE_INTEGER)
+  integer(u.capacity,u.load?.length??0,Number.MAX_SAFE_INTEGER)
+ }
+}
+export function validateOrder(o:Order,u:Unit){
+ if(!identifier(o.id)||!identifier(o.owner)||o.unit!==u.id||!Array.isArray(o.calls)||!o.calls.length||
+  !unique(o.calls.map(c=>c.id))||!unique(o.knowledge??[])||o.returnTo&&!validPose(o.returnTo))throw Error('Invalid order')
+ integer(o.generation,1,Number.MAX_SAFE_INTEGER);integer(o.sequence,1,Number.MAX_SAFE_INTEGER)
+ integer(o.issued);integer(o.earliest,o.issued);integer(o.priority,0,Number.MAX_SAFE_INTEGER)
+ for(const c of o.calls){
+  if(!validPose(c.pose)||c.via&&(!Array.isArray(c.via)||!c.via.every(validPose))||c.mode&&c.mode!==u.profile.mode||
+    c.access&&!u.profile.grants?.includes(c.access))throw Error('Invalid call or access')
+  if(c.serviceDate!==undefined)key(c.serviceDate)
+  if(c.durationMs!==undefined)integer(c.durationMs,0,Number.MAX_SAFE_INTEGER)
+  if(c.revision!==undefined)integer(c.revision,0,Number.MAX_SAFE_INTEGER)
+ }
+}
