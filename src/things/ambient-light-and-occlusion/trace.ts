@@ -1,8 +1,8 @@
 import {Triangle,Vector3} from 'three'
 import {directions,integrate,type Crossing,type Point,type RGB} from './index.ts'
 
-export type Face={a:Vector3,b:Vector3,c:Vector3,part:string,primitive:number,colour:RGB,
-  transmission:number,terrain?:boolean,covered?:(a:number,b:number)=>boolean}
+export type Face={a:Vector3,b:Vector3,c:Vector3,part:string,primitive:number,code?:number,colour:RGB,
+  transmission:number,dynamic?:boolean,terrain?:boolean,covered?:(a:number,b:number)=>boolean}
 type Node={x:number,y:number,z:number,u:number,v:number,w:number,start:number,end:number,next:number}
 
 // Flat, stackless BVH. Each miss jumps to the first sibling outside the

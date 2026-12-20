@@ -12,9 +12,12 @@ export async function recovery(page,out,errors){
         const timer=realTimers[0].call(window,()=>reject(Error('Missing '+name)),30000)
         canvas.addEventListener(name,()=>{realTimers[1].call(window,timer);resolve()},{once:true})
       })
-      ambientQA.prepare({mode})
+      // Interrupt an in-flight page refresh on the bound path. This must
+      // discard its late publication even if the context returns first.
+      ambientQA.prepare({mode,retry:mode==='active'})
       walk.render()
       const before=ambientQA.observe(),initial=gl.getError()
+      if(mode==='active'&&!before.pending)throw Error('No in-flight refresh')
       const down=wait('webglcontextlost')
       renderer.forceContextLoss()
       await down

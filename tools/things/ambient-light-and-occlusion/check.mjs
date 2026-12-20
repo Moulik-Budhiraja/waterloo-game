@@ -1,3 +1,5 @@
+import {reflectionRead,trial,movement} from './reflections.mjs'
+import {coverage} from './coverage.mjs'
 import {recovery} from './recovery.mjs'
 import {instrument,bench} from './budget.mjs'
 import {preparePairs,fixedPair,flight} from './flight.mjs'
@@ -15,8 +17,12 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
 // Uses the same setup as spec-time-of-day-lighting/measure.mjs.
-const checks=process.argv[3].split(',').map(Number),out=resolve(process.argv[5])
-assert(process.argv[2]==='--case'&&checks.every(n=>[1,2,3,7,8].includes(n))&&process.argv[4]==='--out')
+// Share the identical 42 frozen poses on memory-constrained hosts.
+// Destructive trials (loss and input) always follow the paired captures.
+const spot=process.argv[3]==='doors'
+const combined=process.argv[3]==='4+5+6'
+const checks=spot?[5]:combined?[4]:process.argv[3].split(',').map(Number),out=resolve(process.argv[5])
+assert(process.argv[2]==='--case'&&checks.every(n=>[1,2,3,4,5,6,7,8].includes(n))&&process.argv[4]==='--out')
 assert(out!==process.cwd())
 assert(!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -45,7 +51,7 @@ await withViewBuild(out,async root=>{
   for(const n of checks){
   const out=checks.length===1?directory:join(directory,String(n))
   mkdirSync(out,{recursive:true})
-  console.log('Starting check',n)
+  console.log('Starting check',spot?'live doors':n)
   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto',reducedMotion:'reduce'})
   try{
   const errors=[]
@@ -60,8 +66,11 @@ await withViewBuild(out,async root=>{
    if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
    return window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
   },null,{timeout:240000})
-  const rows=[],fixed=[]
-  for(const [date,time,sky='Clear'] of cases){
+  const rows=[],fixed=[],reflections=[]
+  let outside
+  // A short follow-up after a shared door/controller refresh. The
+  // complete numbered checks above always use all six rows.
+  for(const [date,time,sky='Clear'] of spot?[cases[0],cases[3],cases[5]]:cases){
    const when=date+'T'+time+':00'+(date.includes('-06-')?'-04:00':'-05:00')
    const fixtures={'game-clock':{instant:Date.parse(when)},'environment-state':{global:{sky,cloud:sky==='Clear'?0:1,storm:false,precipitation:sky==='Snow'?'snow':sky==='Rain'?'rain':'none',rateMmH:sky==='Snow'||sky==='Rain'?3.6792175370199374:0,snowDepthM:sky==='Snow'?.05:0,wetness:sky==="Rain"?1:0,wind:[0,0]}}}
    if(!rows.length)console.log(await page.evaluate(settle,{...c,fixtures}))
@@ -103,16 +112,34 @@ await withViewBuild(out,async root=>{
    }
    if(!rows.length&&n===7)await preparePairs(page,out)
    if(!rows.length&&n===8)await page.evaluate(()=>{budgetMeter.begin();budgetMeter.finish()})
-   for(const view of c.cameras){
+   for(const view of spot?c.cameras.slice(0,3):c.cameras){
     const before=await page.evaluate(frozen)
     if(n===7){
       const pair=await fixedPair(page,view,draw,rows.length+'-'+view.id)
       fixed.push(pair)
       await page.evaluate(()=>lightingPairs.mode(false))
     }
+    // Optional paired rerun for the original regressions and the wet
+    // entrance, on the same snapshots as the per-class readbacks.
+    if(combined&&process.argv.includes('--recheck')&&
+      (rows.length===0&&view.id==='wide'||rows.length===3&&['wide','high'].includes(view.id)))
+      await bench(page,view,draw,out,rows.length)
     if(n===8){
       await page.evaluate(i=>ambientStorage.tick=i,rows.length*7+c.cameras.indexOf(view))
-      if([0,3].includes(rows.length)&&['close','wide','high'].includes(view.id))await bench(page,view,draw,out,rows.length)
+      if([0,3].includes(rows.length)&&['close','wide','high'].includes(view.id)){
+        await bench(page,view,draw,out,rows.length)
+        if(rows.length===3){
+          // Secondary attribution control only. Both sides of the graded
+          // pair above always retain the actual night-light owner.
+          await page.evaluate(()=>{
+            const meter=budgetMeter.costs.control('night-light-rendering',[null])
+            meter.advance(0)
+            window.restoreNight=()=>{meter.finish();delete window.restoreNight}
+          })
+          try{await bench(page,view,draw,out,'3-lamps-off')}
+          finally{await page.evaluate(()=>restoreNight())}
+        }
+      }
       await page.evaluate(()=>{budgetMeter.finish();ambientQA.prepare({mode:'legacy'})})
       await page.evaluate(draw,{view,tick:0,control:true})
       const legacy=await page.evaluate(()=>{ambientQA.prepare({});return budgetMeter.finish()})
@@ -124,6 +151,24 @@ await withViewBuild(out,async root=>{
     else await page.screenshot({path})
     if(n===8)metrics.raw=await page.evaluate(()=>budgetMeter.finish())
     views[view.id]=metrics
+    if(n===4&&['close','wide','rack'].includes(view.id)){
+      await page.evaluate(()=>ambientQA.prepare({mode:'legacy'}))
+      const original=await page.evaluate(draw,{view,tick:0})
+      const file=join(out,rows.length+'-'+view.id+'-legacy.png')
+      if(original.png)writeFileSync(file,Buffer.from(original.png,'base64'))
+      else await page.screenshot({path:file})
+      await page.evaluate(()=>ambientQA.prepare({}))
+      const q=await page.evaluate(reflectionRead,{view,row:rows.length})
+      reflections.push({view:view.id,row:rows.length,...q})
+      writeFileSync(join(out,'reflections.json'),JSON.stringify(reflections,null,2))
+      console.log('Reflection',rows.length,view.id,JSON.stringify(q.picks.map(p=>[p.visible,p.changed,p.dryChanged,p.q?.part,p.error,p.gpuError])))
+      assert.equal(q.gl,0)
+      if(q.offscreen)outside=q.offscreen
+      if(outside&&view.id==='rack'&&!rows.length){
+        const held=await page.evaluate(({origin,ray})=>ambientQA.probe(origin,ray,0),outside)
+        assert.deepEqual(held,outside.q)
+      }
+    }
     if(n===2&&rows.length===4&&view.id==='up'){
       const value=await page.evaluate(liveRead,{...view,snow:true})
       writeFileSync(join(out,'snow.json'),JSON.stringify(value,null,2))
@@ -163,6 +208,57 @@ await withViewBuild(out,async root=>{
      return {result,error:gl.getError()}
    }))
   }
+  if(n===4){
+    for(const c of [1,2,3]){
+      const entries=reflections.flatMap(q=>q.picks.filter(p=>p.c===c&&p.q))
+      assert(entries.some(p=>p.changed>0)&&entries.every(p=>p.dryChanged===0))
+      for(const {q,reference,opening,exterior,wet} of entries){
+        if(opening){
+          assert.deepEqual(opening.L,exterior.L)
+          assert.equal(opening.revision,q.revision)
+        }
+        if(wet){
+          assert.equal(wet.revision,q.revision)
+          assert(wet.rgb.every((v,i)=>v===wet.environment[i]+wet.emitter[i]))
+        }
+        assert.equal(q.part,reference.part)
+        assert(Math.abs(q.distance-reference.distance)<.02)
+        assert(Math.abs(q.skyFraction-reference.skyFraction)<.001)
+      }
+    }
+    assert(outside)
+    const all=reflections.flatMap(v=>v.picks.filter(p=>p.q))
+    const error=Math.max(...all.map(p=>p.error)),gpu=Math.max(...all.map(p=>p.gpuError))
+    console.log('Filtered linear relative errors',error,gpu,'over',all.length,'live samples')
+    if(error>.02||gpu>.02)console.warn('Reflection tolerance exceeded',{error,gpu})
+  }
+  // Recheck the consumer contracts and ordinary controls after the
+  // expensive reflection sweep as well as in the standalone trial.
+  if(n===4||n===5){
+    const q=await page.evaluate(trial)
+    writeFileSync(join(out,'probe-controls.json'),JSON.stringify(q,null,2))
+    assert(q.edges.every(v=>v.error<=.001&&v.level===7*v.roughness))
+    assert.deepEqual(q.revisions.map(v=>v.distance),[4,null,4,4,4])
+    assert.deepEqual(q.revisions.map(v=>v.rgb),[0,1,0,0,0].map(b=>[1-b,0,b]))
+    assert(q.coating.every((p,i)=>p.film===[0,.76,1][i]&&Math.abs(p.response-[.25,.63,.75][i])<.001))
+    assert.equal(q.hit.revision,q.opening.revision)
+    assert.deepEqual(q.exterior.L,q.opening.L)
+    assert(q.hit.rgb.every((v,i)=>v===q.hit.environment[i]+q.hit.emitter[i]))
+    console.log('Probe and coating controls passed')
+  }
+  if(n===6||combined){
+    try{await coverage(page,out,draw,c)}
+    catch(error){
+      console.error('Failed check 6 coverage',String(error).slice(0,900),error.stack?.slice(-500))
+      process.exitCode=1
+    }
+    await recovery(page,out,errors)
+  }
+  if(n===4||n===5){
+    const walkTest=await movement(page,out)
+    writeFileSync(join(out,'movement.json'),JSON.stringify(walkTest,null,2))
+    assert(walkTest.distance>.1&&walkTest.recovered>.05&&walkTest.released&&!walkTest.error)
+  }
   if(n===7)await flight(page,out,fixed)
   if(n===8){
     const memory=await page.evaluate(()=>{
@@ -196,7 +292,7 @@ await withViewBuild(out,async root=>{
   }
   assert.deepEqual(errors,[])
   await page.evaluate(()=>{__take.close();capture.dispose()})
-  console.log('Completed check',n)
+  console.log('Completed check',spot?'live doors':combined?'4+5+6':n)
   }catch(error){
     console.error('Failed check',n,String(error).slice(0,1600),error.stack?.slice(-500))
     process.exitCode=1

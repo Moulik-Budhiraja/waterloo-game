@@ -6,7 +6,7 @@ import {join} from 'node:path'
 export async function instrument(page){
   const script=await build({entryPoints:['tools/things/performance-budget/meter.mjs'],
     bundle:true,write:false,format:'iife',globalName:'ambientMeter'})
-  await page.addInitScript({content:script.outputFiles[0].text+';ambientMeter.install("ambient-m1",true);window.ambientStorage=budgetMeter.storage;ambientMeter.install("ambient-m1",false)'})
+  await page.addInitScript({content:script.outputFiles[0].text+';ambientMeter.install("ambient-m2",true);window.ambientStorage=budgetMeter.storage;ambientMeter.install("ambient-m2",false)'})
 }
 export async function bench(page,view,draw,out,row){
   await page.evaluate(()=>{

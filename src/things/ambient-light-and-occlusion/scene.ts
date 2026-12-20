@@ -42,14 +42,14 @@ function channel(a:T.BufferAttribute|T.InterleavedBufferAttribute):Channel{
 }
 export type Packet={
   pos:Channel,ix?:T.TypedArray,tint:number[],col?:Channel,uv?:Channel,surface?:Channel,mask?:Mask,
-  first:number,end:number,transform:number[],part:string,ground:boolean,room:boolean,metal:number,transmission:number
+  first:number,end:number,transform:number[],part:string,ground:boolean,room:boolean,metal:number,transmission:number,bounds:number[],dynamic?:boolean
 }
 
 // The worker receives structured clones, never transfers ownership of
 // live geometry. Repeated instances share the same typed array payload.
-export function snapshot(objects:Mesh[],centre:Point,radius:number){
+export function snapshot(objects:Mesh[],centre:Point,radius:number,parked?:Map<Mesh,number>,dynamic?:Set<Mesh>){
   const packets:Packet[]=[]
-  const area=new T.Box3().setFromCenterAndSize(new T.Vector3().copy(centre),new T.Vector3(radius*2,80,radius*2))
+  const area=new T.Box3().setFromCenterAndSize(new T.Vector3().copy(centre),new T.Vector3(radius*2,Math.max(80,radius*2),radius*2))
   const sphere=new T.Sphere(),matrix=new T.Matrix4(),instance=new T.Matrix4(),tint=new T.Color()
   for(const mesh of objects){
     const {geometry:g,material:m}=mesh,kind=kindOf(mesh)
@@ -61,7 +61,7 @@ export function snapshot(objects:Mesh[],centre:Point,radius:number){
     if(kind==='fields'&&g.boundingBox&&!area.intersectsBox(g.boundingBox))continue
     const family=surfaceAt({object:mesh}).family
     const mask=coverage(m)
-    for(let index=0;index<(mesh instanceof T.InstancedMesh?mesh.count:1);index++){
+    for(let index=0;index<(mesh instanceof T.InstancedMesh?(parked?.get(mesh)??mesh.count):1);index++){
       matrix.copy(mesh.matrixWorld);tint.copy(m.color)
       if(mesh instanceof T.InstancedMesh){
         mesh.getMatrixAt(index,instance)
@@ -71,7 +71,7 @@ export function snapshot(objects:Mesh[],centre:Point,radius:number){
       if(!area.intersectsSphere(sphere.copy(g.boundingSphere!).applyMatrix4(matrix)))continue
       packets.push({
         part:[mesh.name||kind||m.type,mesh.id,index].join('/'),ground:kind==='fields',room:kind==='rooms',
-        transform:matrix.toArray(),tint:tint.toArray(),transmission:m.transparent?1-m.opacity:0,
+        dynamic:dynamic?.has(mesh),bounds:[...sphere.center.toArray(),sphere.radius],transform:matrix.toArray(),tint:tint.toArray(),transmission:m.transparent?1-m.opacity:0,
         metal:family==='metals'?1:'metalness' in m?m.metalness:0,
         pos:channel(pos),ix:ix?.array,col:color&&channel(color),surface:surface&&channel(surface),
         uv:mask&&uv?channel(uv):undefined,mask,first:g.drawRange.start,

@@ -1,3 +1,4 @@
+import {detail,district,volume} from './volume.ts'
 import * as T from 'three'
 import {directions,contact,type Point,type RGB} from './index.ts'
 import type {Face} from './trace.ts'
@@ -189,8 +190,12 @@ export function bake(objects:Packet[],centre:Point,progress:(stage:string)=>void
       store(k+8*cells,from(3)*.5,[from(0)*.5+.135,from(1)*.5+.125,from(2)*.5+.11])
     }
   }
+  progress("near")
+  volume(data,faces,centre,detail,progress)
+  progress("far")
+  volume(data,faces,centre,district,progress)
   const inferred=Array.from(new Set(objects.map(o=>o.part)))
-  return {data,x,z,faces:faces.length,ground:ground.length,inferred}
+  return {data,x,z,y:centre.y,faces:faces.length,ground:ground.length,inferred}
 }
 export function texture(page:ReturnType<typeof bake>){
   const {data}=page

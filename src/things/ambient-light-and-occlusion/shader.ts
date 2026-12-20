@@ -1,24 +1,29 @@
+import {leafUniforms} from './doors.ts'
+import {radiance} from './radiance.ts'
+import {receivers} from './receivers.ts'
+import {roles} from '../surface-weather-layer/shader.ts'
+import {tracked} from '../material-library/world.ts'
 import * as T from 'three'
 import type {Graphics} from '../../graphics.ts'
 import {width,height,cells,span,scale,step} from './atlas.ts'
 
-// The terrain shader already occupies all 16 fragment samplers. These two
+// The terrain shader already occupies all 16 fragment samplers. These three
 // source maps share dimensions, wrapping, filtering, transfer and anisotropy.
 // Keep their original pixels, mip chains and coordinates on separate layers.
 export function substrates(gfx:Graphics){
-  const {gravel,earth}=gfx.textures,images=[gravel.image,earth.image]
+  const {gravel,earth,cement}=gfx.textures,images=[gravel.image,earth.image,cement.image]
   const {width:w,height:h}=images[0]
   if(images.some(img=>!img||img.width!==w||img.height!==h))throw Error('Mismatched ground layers')
   const canvas=document.createElement('canvas')
   canvas.width=w;canvas.height=h
   const ctx=canvas.getContext('2d',{willReadFrequently:true})!
   ctx.translate(0,h);ctx.scale(1,-1)
-  const pixels=new Uint8Array(8*w*h)
+  const pixels=new Uint8Array(4*images.length*w*h)
   for(const [i,img] of images.entries()){
     ctx.drawImage(img,0,0)
     pixels.set(ctx.getImageData(0,0,w,h).data,i*w*h*4)
   }
-  const texture=new T.DataArrayTexture(pixels,w,h,2)
+  const texture=new T.DataArrayTexture(pixels,w,h,images.length)
   texture.wrapS=texture.wrapT=T.RepeatWrapping
   texture.colorSpace=gravel.colorSpace
   texture.generateMipmaps=true
@@ -33,9 +38,13 @@ vec3 ambientDiffuse(vec3 H,vec3 G,vec4 field){return H*(.22+.78*field.a)+.36*fie
 
 export function uniforms(){
   return {
+    ...leafUniforms(),
     ambientMap:{value:null as T.Texture|null},ambientSoil:{value:null as T.Texture|null},
     ambientOrigin:{value:new T.Vector2()},ambientSky:{value:new T.Vector3()},ambientGround:{value:new T.Vector3()},
-    ambientMode:{value:0},ambientDebug:{value:0}
+    ambientMode:{value:0},ambientDebug:{value:0},probeDisable:{value:0},
+    probeY:{value:0},probeFlash:{value:0},probeNight:{value:0},probeSnow:{value:0},
+    probeLow:{value:new T.Vector3()},probeHigh:{value:new T.Vector3()},
+    probeSun:{value:new T.Vector3()},probeBeam:{value:new T.Vector3()}
   }
 }
 const sampling=`
@@ -114,19 +123,26 @@ vec3 ambientChange(vec3 point,vec3 face,vec3 shading,out vec4 weights,out vec3 l
 }
 `
 type Uniforms=ReturnType<typeof uniforms>
-export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean){
+export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean,air?:Graphics["air"]){
   const compile=m.onBeforeCompile,key=m.customProgramCacheKey,original=key.call(m)
   const wrapped:typeof compile=function(s,r){
     compile.call(m,s,r)
     const ground=s.fragmentShader.includes('vec4 groundMask=')
-    if(!s.fragmentShader.includes('#include <lights_fragment_begin>'))return
+    const rail=roles.get(m)==='rail'
+    if(!rail&&!s.fragmentShader.includes('#include <lights_fragment_begin>'))return
+    if(air)Object.assign(s.uniforms,{skyTex:air.reflectionMap,airBasis:air.airBasis,physicalSky:air.physicalSky,airFold:air.airFold})
     Object.assign(s.uniforms,values)
-    if(ground){
+    if(ground||tracked.get(m)?.kind==='rooms'){
       s.fragmentShader=`uniform highp sampler2DArray ambientSoil;
         vec4 ambientAggregate(vec2 p){return texture(ambientSoil,vec3(p,0.));}
+        vec4 ambientCement(vec2 p){return texture(ambientSoil,vec3(p,2.));}
         vec4 ambientEarth(vec2 p){return texture(ambientSoil,vec3(p,1.));}
       `+s.fragmentShader.replaceAll('texture2D(streetTex,','ambientAggregate(').replaceAll('texture2D(earthTex,','ambientEarth(')
+        .replaceAll('texture2D(stoneTex,','ambientCement(')
     }
+    const inject=radiance(s.fragmentShader)
+    s.fragmentShader=receivers(s.fragmentShader,m).replace(/void main\s*\(\s*\)\s*\{/,token=>inject+'\n'+token)
+    if(rail){s.fragmentShader=sampling+s.fragmentShader;return}
     const point=s.fragmentShader.includes('varying vec3 vPoint;')?'vPoint':'cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz'
     const code=ground?'-(1.+paving)':s.fragmentShader.includes('flat varying float vSurface;')?'vSurface':'-3.'
     // Three adds the hemisphere in lights_fragment_begin and applies the
@@ -137,8 +153,15 @@ export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean){
       vec3 aoFace=normalize(cross(dFdx(aoPoint),dFdy(aoPoint)));
       vec3 aoNormal=inverseTransformDirection(normal,viewMatrix);
       vec4 aoWeights; vec3 aoLocal; float aoFactor;
-      irradiance+=ambientChange(aoPoint,aoFace,aoNormal,aoWeights,aoLocal,aoFactor);`)
+      ${m.transparent||tracked.get(m)?.kind==='rooms'?'aoLocal=vec3(0.);aoWeights=vec4(0.);aoFactor=1.;':'irradiance+=ambientChange(aoPoint,aoFace,aoNormal,aoWeights,aoLocal,aoFactor);'}`)
     if(qa)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+      if(ambientDebug>=10){
+        gl_FragColor=ambientDebug==10?vec4(aoPoint,-20.-probeClass):
+          ambientDebug==11?vec4(aoNormal,probeRough):
+          ambientDebug==12?vec4(probeValue,probeDepth):
+          ambientDebug==13?vec4(aoFace,probeFilm):vec4(outgoingLight,probeClass);
+        return;
+      }
       if(ambientDebug>0){
         gl_FragColor=ambientDebug==1?aoWeights:
           ambientDebug==2?vec4(aoLocal,aoFactor):
@@ -153,7 +176,7 @@ export function bindMaterial(m:T.Material,values:Uniforms,qa:boolean){
       }
       #include <opaque_fragment>`)
   }
-  const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+'-ambient-v1'+(qa?'-qa':'')
+  const cache=()=>(key===T.Material.prototype.customProgramCacheKey?original:key.call(m))+'-ambient-v2-'+(tracked.get(m)?.kind??roles.get(m)??m.type)+(qa?'-qa':'')
   m.customProgramCacheKey=cache;m.onBeforeCompile=wrapped;m.needsUpdate=true
   return ()=>{
     if(m.onBeforeCompile===wrapped)m.onBeforeCompile=compile

@@ -124,3 +124,106 @@ test('superseded draw cancels a queued surface extraction before dispatch',async
   page.cancel();page.cancel()
   await assert.rejects(page.ready,{name:'AbortError'})
 })
+
+import {filtered,probeRay,reflected,legacyFilm} from '../src/things/ambient-light-and-occlusion/probe.ts'
+import {controls as probeControls} from '../src/things/ambient-light-and-occlusion/diagnostics.ts'
+import {volume,volumeEnd,detail,district} from '../src/things/ambient-light-and-occlusion/volume.ts'
+import {scenery} from '../src/things/ambient-light-and-occlusion/scenery.ts'
+import {snapshot} from '../src/things/ambient-light-and-occlusion/scene.ts'
+import {cube} from '../src/things/ambient-light-and-occlusion/cube.ts'
+
+test('directional reflection, back-face rejection and validation before touching providers',()=>{
+  assert.deepEqual(reflected(up.clone().negate(),up).toArray(),up.toArray())
+  assert.equal(reflected(up,up),null)
+  let reads=0
+  const field={sky(){reads++;return white}}
+  for(const [o,d,r] of [[p,p,.3],[p,up,NaN],[p,up,-.01],[p,up,1.01],[{x:Infinity,y:0,z:0},up,.1]])
+    assert.throws(()=>probeRay(o,d,r,field),RangeError)
+  assert.equal(reads,0)
+  assert.throws(()=>legacyFilm(1,1,1,1),RangeError)
+})
+test('all cube seams, GGX levels, signed cell boundary, removal and film response',()=>{
+  const q=probeControls()
+  for(const [i,edge] of q.edges.entries()){
+    assert.equal(edge.count,24);near(edge.error,0);near(edge.level,[0,.77,2.31,7][i])
+    const read=cube(d=>({environment:[d.x+1,d.y+1,d.z+1],emitter:black}))
+    for(let j=0;j<3;j++)for(const a of [-1,1])for(const b of [-1,1]){
+      const seam=k=>new T.Vector3().setComponent(j,a*(1+k)).setComponent((j+1)%3,b).normalize()
+      const sample=v=>filtered(v,edge.roughness,read).environment
+      sample(seam(-1e-7)).forEach((v,k)=>near(v,sample(seam(1e-7))[k],.001))
+    }
+  }
+  assert.deepEqual(q.revisions.map(s=>s.part),['wall',null,'wall','wall','wall'])
+  q.coating.forEach((v,i)=>near(v.response,[.25,.63,.75][i]))
+})
+test('transmission split, emitter accounting and inclusive 330 m limit on transformed instanced geometry',()=>{
+  const geometry=new T.PlaneGeometry(12,12)
+  const material=new T.MeshPhongMaterial({transparent:true,opacity:.18})
+  const pane=new T.InstancedMesh(geometry,material,1)
+  pane.setMatrixAt(0,new T.Matrix4().makeTranslation(0,0,4))
+  const wall=new T.Mesh(geometry,new T.MeshStandardMaterial())
+  const dir=new T.Vector3(0,0,1)
+  function read(z){
+    wall.position.z=z
+    return probeRay(p,dir,0,{cast:scenery(snapshot([wall,pane],p,400)),sky:()=>[0,0,1],
+      light:h=>({environment:h.transmission?[1,0,0]:black,emitter:h.transmission?black:[0,1,0]})})
+  }
+  const q=read(330)
+  assert(Object.isFrozen(q)&&Object.isFrozen(q.rgb))
+  near(q.skyFraction,0);near(q.distance,4);near(q.rgb[0],.18);near(q.rgb[1],.82)
+  near(q.emitter[1],.82);near(q.environment[1],0)
+  const beyond=read(330.001)
+  near(beyond.skyFraction,.82);near(beyond.rgb[2],.82)
+  pane.count=0
+  assert.equal(read(331).part,null)
+  near(read(3).distance,3)
+  pane.dispose();wall.material.dispose();material.dispose();geometry.dispose()
+})
+test('near and far distance fields share the contact page without changing floor or contact channels',()=>{
+  const data=new Uint16Array(width*width*4).fill(123)
+  assert(volumeEnd<=width*width)
+  for(const grid of [detail,district]){
+    volume(data,[{...plane(1),colour:white,code:8}],p,grid,()=>{})
+    const row=grid.side**2*(1-grid.base)/grid.pitch
+    const k=4*(grid.offset+row+grid.side*(grid.side/2)+grid.side/2)
+    assert.deepEqual([...data.slice(k,k+2)],[123,123])
+    near(T.DataUtils.fromHalfFloat(data[k+2]),2048)
+    assert.equal(Math.floor(T.DataUtils.fromHalfFloat(data[k+3])/375),3)
+    near(T.DataUtils.fromHalfFloat(data[k+2+4*grid.side**2]),-1)
+  }
+})
+test('shader owners keep separate pane and rail flags and unbind to their original programs',()=>{
+  const air={reflectionMap:{value:null},airBasis:{value:new T.Vector2()},physicalSky:{value:0},airFold:{value:0}}
+  for(const [m,lib] of [[new T.MeshStandardMaterial({metalness:.8}),'standard'],
+    [new T.MeshPhongMaterial({transparent:true,opacity:.18,depthWrite:false,envMap:new T.CubeTexture()}),'phong']]){
+    const prior=m.onBeforeCompile,flags=[m.transparent,m.depthWrite,m.opacity]
+    const release=bindMaterial(m,uniforms(),true,air)
+    const s={...T.ShaderLib[lib],uniforms:{}}
+    m.onBeforeCompile(s,{})
+    assert.match(s.fragmentShader,/probeIncident\(aoPoint,aoFace/)
+    assert.deepEqual(flags,[m.transparent,m.depthWrite,m.opacity])
+    release();assert.equal(m.onBeforeCompile,prior)
+    m.envMap?.dispose();m.dispose()
+  }
+})
+
+import {leaves,leafUniforms} from '../src/things/ambient-light-and-occlusion/doors.ts'
+test('a sliding leaf and its frame follow the parent without waiting for a yaw change',()=>{
+  const parent=new T.Group(),pane=new T.Mesh(new T.PlaneGeometry(1,2),new T.MeshPhongMaterial({transparent:true,opacity:.34}))
+  const frame=new T.Mesh(),u=leafUniforms()
+  parent.position.set(2,0,1);parent.add(pane,frame)
+  const moving=leaves([pane],p,u)
+  assert(moving.has(pane)&&moving.has(frame))
+  assert.equal(u.probeDoorCount.value,1)
+  near(u.probeDoors.value[0],2)
+  near(u.probeDoors.value[3],.34)
+  parent.position.x=-1
+  leaves([pane],p,u)
+  near(u.probeDoors.value[0],-1)
+  parent.rotation.y=Math.PI/2
+  leaves([pane],p,u)
+  near(u.probeDoors.value[5],-1)
+  parent.position.z=30
+  assert.equal(leaves([pane],p,u).size,0)
+  assert.equal(u.probeDoorCount.value,0)
+})

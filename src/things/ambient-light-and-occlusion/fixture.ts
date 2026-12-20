@@ -1,3 +1,4 @@
+import {tracked} from '../material-library/world.ts'
 import * as T from 'three'
 import {integrate,requirePoint,type Crossing,type Point,type RGB} from './index.ts'
 import {response} from './shader.ts'
@@ -46,15 +47,21 @@ export function detached(renderer:T.WebGLRenderer,input:Control){
 
 // Read the actual opaque draws before the grade, with their depth, geometry,
 // deformation and current lighting. A diagnostic never edits the live target.
-export function layer(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera){
+export function layer(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera,panes=false){
   const size=renderer.getDrawingBufferSize(new T.Vector2())
   const target=new T.WebGLRenderTarget(size.x,size.y,{type:T.FloatType})
   const prior=renderer.getRenderTarget(),face=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
   const hidden:T.Object3D[]=[],auto=renderer.shadowMap.autoUpdate
   const shadow=renderer.shadowMap.needsUpdate
+  const flags=new Map<T.Material,T.Blending>()
   try{
     scene.traverseVisible(o=>{
-      if(o instanceof T.Mesh&&o.material.transparent)hidden.push(o)
+      if(!(o instanceof T.Mesh)||!o.material.transparent)return
+      const kind=tracked.get(o.material)?.kind
+      if(panes&&(kind==='pane'||kind==='door')){
+        if(!flags.has(o.material))flags.set(o.material,o.material.blending)
+        o.material.blending=T.NoBlending
+      }else hidden.push(o)
     })
     for(const obj of hidden)obj.visible=false
     renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=false
@@ -65,6 +72,7 @@ export function layer(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.Camera){
     return rgba
   }finally{
     for(const obj of hidden)obj.visible=true
+    for(const [m,blending] of flags)m.blending=blending
     renderer.shadowMap.autoUpdate=auto;renderer.shadowMap.needsUpdate=shadow
     renderer.setRenderTarget(prior,face,level)
     target.dispose()
