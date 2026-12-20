@@ -1,0 +1,159 @@
+import type {Inventory} from '../inventory-and-ownership/index.ts'
+import {hand} from '../held-props-and-grips/index.ts'
+import {Matrix4,Quaternion,Vector3 as V} from 'three'
+import {clamp,wrap} from '../../geo.ts'
+import type {Context} from '../feature-modules/index.ts'
+import type {View} from '../interaction-arbitration/index.ts'
+import {describeBody,readSocket,type Body,type Side} from '../character-animation/rig.ts'
+import {fitContact,type Target} from '../character-animation/hands.ts'
+import {masks,owns,playLayer,setTargets,smoothWeight,stopLayer,type Layer} from '../character-animation/layers.ts'
+import {reach} from '../character-animation/feet.ts'
+import {Leaf,owner} from './hinge.ts'
+
+export type Choice={side:number,arm:Side,pull:boolean,closing:boolean,height:number,stance:number[],part:string}
+export function frame(l:Leaf,c:Choice){
+  const {side,arm,pull}=c,normal=l.normal()
+  const p=l.grip(side).addScaledVector(normal,side*(pull?.002:.0125))
+  p.y=l.at.y+c.height
+  // -Y points along the fingers. Lay them down the bar for a push.
+  // On a pull, turn the grip across the bar with the thumb up, leaving
+  // room for the fingertips in the 42 mm gap behind the tube.
+  const mirror=arm==='R'?1:-1
+  return new Matrix4().makeRotationY(l.yaw()+(side<0?Math.PI:0)+(pull?mirror*1.34:0))
+    .multiply(new Matrix4().makeRotationX(pull?1.03:.11))
+    .multiply(new Matrix4().makeRotationY(mirror*(pull?-.46:-1.34))).setPosition(p)
+}
+function wrist(body:Body,l:Leaf,c:Choice){
+  const [,x,y,z]=describeBody(body).sockets[(c.pull?'grip':'palm')+c.arm]
+  return new V(-x,-y,-z).applyMatrix4(frame(l,c))
+}
+function fits(body:Body,c:Choice,point:V){
+  const b=body.bones,a=b['Arm'+c.arm],f=b['Fore'+c.arm],w=b['Hand'+c.arm]
+  const length=a.parent!.worldToLocal(point.clone()).distanceTo(a.position)
+  const limits=reach(f.position.length(),w.position.length(),length,describeBody(body).limits.elbow)
+  return Math.abs(limits.distance-length)<1e-9
+}
+function path(ctx:Context,l:Leaf,c:Choice,from:V,to:V,radius:number,carried=false){
+  const solver=ctx.physics.bodies
+  if(!solver)return 0
+  // Leave the far handle and the rest of the very same leaf solid.
+  return solver.sweep({kind:'sphere',radius},{position:from.toArray()},{position:to.toArray()},
+    {sensors:false,test:(h,part)=>!(h.id==='player'&&h.owner.startsWith('rig/'))&&
+      !(h===l.handle&&(part===c.part||carried&&(part==='frame'||part==='pane')))})[0]?.fraction
+}
+export function occupied(ctx:Context,arm:Side){
+  const load=ctx.controls.activity?.read().hands
+  if(load?.hands===2)return true
+  const held=ctx.get<Inventory>('inventory-and-ownership').held('player')
+  const assigned=held.filter(item=>hand(item,'player'))
+  if(assigned.length)return assigned.some(item=>item.grip===2||hand(item,'player')===arm)
+  return load?.hands===1&&arm===(load.kind==='satchel'?'L':'R')
+}
+export function choose(ctx:Context,l:Leaf,v:View){
+  const {avatar,player:p,physics}=ctx,body=avatar.body
+  if(!body||body.released||body.controlled||!p.grounded||!l.enabled||Math.abs(p.y-l.at.y)>.30)return
+  const delta=new V(p.x-l.pivot[0],0,p.z-l.pivot[1]),d=delta.dot(l.normal())
+  const side=Math.abs(d)<1e-7?l.face:Math.sign(d)
+  if(!side)return
+  l.face=side
+  const aim=l.grip(side),dx=aim.x-p.x,dz=aim.z-p.z
+  if(Math.hypot(dx,dz)>1.2||dx*Math.sin(p.heading)+dz*Math.cos(p.heading)>1e-8)return
+  const closing=l.motion!=='return'&&l.q>=.5,pull=closing?side>0:side<0
+  const ray=v.ray,len=ray.x**2+ray.z**2
+  const along=len?((aim.x-v.lens.x)*ray.x+(aim.z-v.lens.z)*ray.z)/len:0
+  const height=len?clamp(v.lens.y+along*ray.y-l.at.y,.89,1.07):.98
+  aim.y=l.at.y+height
+  const list:{choice:Choice,cost:number}[]=[]
+  for(const arm of ['R','L'] as const){
+    if(owns(body,'Hand'+arm)||occupied(ctx,arm))continue
+    const socket=readSocket(body,(pull?'grip':'palm')+arm)
+    const bone=body.bones['Hand'+arm],start=socket.position??bone.getWorldPosition(new V())
+    const c:Choice={side,arm,pull,closing,height,stance:[p.x,p.y,p.z],part:'grip/'+side}
+    const goal=wrist(body,l,c),shoulder=body.bones['Arm'+arm].getWorldPosition(new V())
+    if(!fits(body,c,goal)){
+      const stand=aim.clone().addScaledVector(l.normal(),side*.42)
+      stand.addScaledVector(new V(Math.cos(l.yaw()),0,-Math.sin(l.yaw())),(arm==='R'?-1:1)*side*.19)
+      stand.y=p.y
+      const step=stand.clone().sub(new V(p.x,p.y,p.z))
+      if(step.length()>.30||!fits(body,c,goal.clone().sub(step))||
+        physics.blocked(stand.x,p.y+.14,stand.z,.299,1.56)||Math.abs(physics.height(stand.x,stand.z)-p.y)>.30)continue
+      c.stance=stand.toArray()
+    }
+    const pad=new V().setFromMatrixPosition(frame(l,c))
+    if(path(ctx,l,c,shoulder,pad,.055)!==undefined||path(ctx,l,c,start,pad,.055)!==undefined)continue
+    list.push({choice:c,cost:start.distanceTo(goal)})
+  }
+  const choice=list.sort((a,b)=>a.cost-b.cost)[0]?.choice
+  return choice&&{choice,aim}
+}
+export function reachLayer(ctx:Context,l:Leaf,c:Choice,token:string){
+  const body=ctx.avatar.body!,start=ctx.player.elapsed
+  // A previous layer can leave an old IK target in the elbow solver.
+  // The first sweep of a new reach starts at the live hand.
+  let first=readSocket(body,(c.pull?'grip':'palm')+c.arm).position
+  let last=new V().setFromMatrixPosition(frame(l,c))
+  const assisted=Math.hypot(ctx.player.x-c.stance[0],ctx.player.z-c.stance[2])>1e-6
+  const current=()=>{
+    const matrix=frame(l,c),p=ctx.player
+    if(assisted&&p.elapsed-start<.30-1e-9){
+      // During the assisted step the approach travels with the shoulder.
+      // At the marker always test the actual hardware, even if blocked.
+      matrix.elements[12]+=p.x-c.stance[0];matrix.elements[14]+=p.z-c.stance[2]
+    }
+    return matrix
+  }
+  const target:Target={side:c.arm,socket:c.pull?'grip':'palm',object:l.key,part:c.part,
+    level:'EIT/1',revision:l.revision,frame:frame(l,c),current,
+    sweep:(a,b,r)=>{
+      // A pad already on the moving patch has zero relative travel through
+      // its own stile. Still sweep its world path against every other part.
+      const origin=first??a
+      first=undefined
+      const carried=last.distanceToSquared(origin)<1e-8
+      last=b.clone()
+      return path(ctx,l,c,origin,b,r,carried)
+    }}
+  const action=playLayer(body,{token,start,rate:1,kind:'held',mask:masks[c.arm],loop:true,
+    clip:{duration:1},envelope:()=>smoothWeight((ctx.player.elapsed-start+1e-10)/.3)})
+  if(!action.accepted)return
+  setTargets(action.layer,[target])
+  return action.layer
+}
+export function follow(layer:Layer){
+  if(layer.ended||!layer.targets?.length)return false
+  const target=layer.targets[0]
+  const sampled=layer.results[0]
+  if(sampled?.status==='fit'&&sampled.target.equals(target.current?.()??target.frame))return true
+  const fit=fitContact(layer.body,target,1,layer.mask)
+  layer.results=[fit]
+  if(fit.status!=='fit')return false
+  for(const k of Object.keys(layer.displayed))layer.displayed[k].copy(layer.body.bones[k].quaternion)
+  return true
+}
+export function retract(layer:Layer,time:number){
+  if(layer.ended)return
+  const {body,displayed,mask,token}=layer
+  stopLayer(layer,'finished',time)
+  if(body.released||body.controlled||!Object.keys(displayed).length)return
+  playLayer(body,{token:token+'/return',kind:'held',mask,start:time,rate:1,
+    clip:{duration:.18,sample:()=>displayed},envelope:t=>1-smoothWeight(t/.18)})
+}
+export function assist(ctx:Context,l:Leaf,c:Choice,dt:number,tapping:boolean){
+  const {player:p,physics,controls:{input}}=ctx
+  if(input.forward||input.right||!p.grounded||dt<=0)return
+  const delta=tapping?l.normal().multiplyScalar(c.side*2.5*dt):
+    new V(c.stance[0]-p.x,0,c.stance[2]-p.z).clampLength(0,dt)
+  if(delta.lengthSq()>1e-12)p.assistedStep(physics,delta.x,delta.z,dt,(x,y,z)=>
+    !ctx.people.selected.some(a=>Math.hypot(a.x-x,a.z-z)<.60&&Math.abs(a.y-y)<1.74))
+  // Align the working shoulder with the patch. Aiming the sternum
+  // instead would carry the already aligned wrist past a meeting stile.
+  const pad=l.grip(c.side),a=p.heading,offset=c.arm==='R'?.192:-.192
+  const dx=p.x+offset*Math.cos(a)-pad.x,dz=p.z-offset*Math.sin(a)-pad.z
+  const turn=wrap(Math.atan2(dx,dz)-a)
+  if(Math.abs(turn)>.001)p.heading+=clamp(turn,-6*dt,6*dt)
+}
+export function brace(body:Body,time:number,id:string){
+  const pose={Chest:new Quaternion().setFromAxisAngle(new V(1,0,0),-.16)}
+  playLayer(body,{token:owner+'/brace/'+id,kind:'recovery',start:time,rate:1,mask:{Chest:1},
+    clip:{duration:.30,sample:()=>pose},envelope:t=>1-smoothWeight((t-.12)/.18)})
+}

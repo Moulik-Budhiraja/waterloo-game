@@ -84,6 +84,12 @@ function arm(length:number,y:number){
   return b.mesh(hardware)
 }
 
+// A room can be built before the gameplay services, or without them in a
+// survey. Keep the original operator as the sole writer in that case.
+export const domtarPairs=new WeakMap<Room,{
+  pose:(left:number,right:number)=>void
+  motor?:(seconds:number)=>void
+}>()
 export function domtarEntry(r:Room){
   const m=r.m,{x,z,w,leaf,height}=domtarDoors,base=landing
   // Cast pier and the beam that runs out of it over the doors.
@@ -109,10 +115,9 @@ export function domtarEntry(r:Room){
     r.group.add(mesh,upper,lower)
     return {side,mesh,upper,lower}
   })
-  const pose=(phase:number)=>{
-    const a=smooth(0,1,phase)*full
+  const apply=(left:number,right:number)=>{
     for(const {side,mesh,upper,lower} of leaves){
-      mesh.rotation.y=-side*a
+      mesh.rotation.y=-side*(side<0?left:right)
       // Two equal links between the spindle and the shoe. The elbow keeps to
       // one side of that line all the way, whichever way the line turns.
       const hinge=x+side*leaf
@@ -124,6 +129,11 @@ export function domtarEntry(r:Room){
       lower.position.set(ex,0,ez);lower.rotation.y=Math.atan2(ez-dz,dx-ex)
     }
   }
+  const pose=(phase:number)=>{
+    const angle=smooth(0,1,phase)*full
+    apply(angle,angle)
+  }
+  domtarPairs.set(r,{pose:apply})
   pose(0)
 
   const mount=new T.Group(),face=new T.Group()
@@ -140,13 +150,18 @@ export function domtarEntry(r:Room){
     note(92,.011,timing.open*.8,timing.contact+.06)
   },1.05,'press',r.yaw+Math.PI)
   r.activity.animate((dt,p)=>{
+    const manualPair=domtarPairs.get(r)?.motor
     if(pressed>=0){
       const last=pressed
       pressed+=dt
       face.position.z=-control.travel*smooth(timing.contact-.05,timing.contact,pressed)*(1-smooth(.43,.56,pressed))
-      if(last<timing.contact&&pressed>=timing.contact)hold=timing.open+timing.hold
+      if(last<timing.contact&&pressed>=timing.contact){
+        if(manualPair)manualPair(timing.hold)
+        else hold=timing.open+timing.hold
+      }
       if(pressed>.6)pressed=-1
     }
+    if(manualPair)return
     hold=Math.max(0,hold-dt)
     let near=false,inside=false,trailing=false
     if(Number.isFinite(p?.x)){

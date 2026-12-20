@@ -1,0 +1,448 @@
+import {local} from '../../geo.ts'
+import {impact} from './impact.ts'
+import {ref} from '../localized-text-system/index.ts'
+import {verbatim} from '../localized-text-system/city.ts'
+import {Vector3 as V} from 'three'
+import {domtarPairs} from '../../eng-earth-door.ts'
+import type {Room} from '../../room.ts'
+import {Bounds} from '../../physics.ts'
+import type {Context} from '../feature-modules/index.ts'
+import type {PlayerActivity} from '../player-activity-state/index.ts'
+import {LocalIndex,type InteractionArbitration,type Provider,type Offer,type Handle,type View} from '../interaction-arbitration/index.ts'
+import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
+import {dt} from '../physics-and-ragdoll/body.ts'
+import type {Layer} from '../character-animation/layers.ts'
+import {assist,brace,choose,follow,occupied,reachLayer,retract,type Choice} from './hand.ts'
+import {owner,Leaf,bindPhysics,site,sweep,drive,limit,width,key,rate,seating,inverseWeight,type Volume} from './hinge.ts'
+
+type Attempt={handle:Handle,token:string,choice:Choice,leaf:Leaf,layer:Layer,start:number,marker:number,
+  tap:boolean,committed:boolean,recovery?:number}
+type Data=Record<string,unknown>
+type Notice=Data&{event:string,time:number,key:string,revision:number,generation:number}
+type Saved={key:string,q:number,delay:number,returning:boolean,locked:boolean,revision:number}
+export function accepts(data:unknown):data is Saved[]{
+  return Array.isArray(data)&&data.length<=2&&new Set(data.map(s=>s?.key)).size===data.length&&
+    data.every(s=>s&&[key(1),key(-1)].includes(s.key)&&Number.isFinite(s.q)&&s.q>=0&&s.q<=1&&
+      Number.isFinite(s.delay)&&s.delay>=0&&s.delay<=5&&typeof s.returning==='boolean'&&
+      typeof s.locked==='boolean'&&Number.isSafeInteger(s.revision)&&s.revision>0)
+}
+export class DoorWorld {
+  ctx:Context
+  activity:PlayerActivity
+  resolver:InteractionArbitration
+  solver:PhysicsService
+  room?:Room
+  leaves:Leaf[]=[]
+  index=new LocalIndex<Leaf>()
+  attempt?:Attempt
+  generation=0
+  isolated=false
+  yaw=0
+  occupants:Volume[]=[]
+  private saved=new Map<string,Saved>()
+  private observers=new Map<(n:Notice)=>void,string>()
+  private seen=new Set<string>()
+  private pending:(()=>void)[]=[]
+  private delivering=false
+  private transfers=new Map<Leaf,NonNullable<ReturnType<typeof impact>>>()
+  private stopStep?:()=>void
+  private binding?:ReturnType<DoorWorld['bind']>
+  private origin=0
+  private now=0
+  private approach=0
+  private incident=0
+  private availableAt=0
+  private dirty=false
+  private stopped=false
+  private oldCast?:Context['physics']['viewCast']
+  private cast?:Context['physics']['viewCast']
+  constructor(ctx:Context){
+    this.ctx=ctx
+    this.solver=ctx.get<PhysicsService>('physics-and-ragdoll')
+    this.activity=ctx.get<PlayerActivity>('player-activity-state')
+    this.resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
+    if(accepts(ctx.saved))for(const s of ctx.saved)this.saved.set(s.key,s)
+    ctx.onCleanup(this.activity.register(owner,{interact:1}))
+    ctx.onCleanup(this.resolver.register(this.provider))
+    ctx.onCleanup(this.activity.subscribe(({current})=>{
+      const a=this.attempt
+      if(a&&current.action?.token!==a.token)this.cancel('revoked')
+    }))
+    ctx.onCleanup(this.solver.on('impact',e=>{
+      const l=this.leaves.find(l=>l.handle===e.a||l.handle===e.b)
+      if(!l)return
+      const transfer=this.transfers.get(l)
+      if(transfer&&e.reaction)transfer.impulse=e.reaction[l.handle===e.a?1:0]
+      this.emit('impact',l,{incident:transfer?.incident,episode:e.episode,impulse:e.impulse,point:e.point})
+    }))
+  }
+  subscribe(filter:string,listener:(e:Notice)=>void){
+    this.observers.set(listener,filter)
+    return ()=>this.observers.delete(listener)
+  }
+  emit(event:string,l:Leaf,details:Data={}){
+    if(!this.isolated&&['commit','released','blocked','seated','drive','rest'].includes(event))this.dirty=true
+    if(!this.observers.size)return
+    const n=Object.freeze({event,time:this.ctx.player.elapsed-this.origin,key:l.key,
+      generation:this.generation,revision:l.revision,q:l.q,...details})
+    this.delivering=true
+    try{for(const [fn,key] of this.observers)if(!key||key===l.key)try{fn(n)}catch{/* independent observers */}}
+    finally{this.delivering=false}
+  }
+  private cue(l:Leaf,sound:string){
+    this.emit('sound',l,{sound})
+    const frequency=sound==='click'?740:sound==='slam'?85:sound==='rattle'?215:510
+    this.ctx.sound.engine?.tone(frequency,.35,.12,0,sound==='rattle'?1.7:.38,l.grip(1),'effects')
+  }
+  private snapshot(l:Leaf):Saved{
+    return {key:l.key,q:l.q,revision:l.revision,locked:l.locked,returning:l.motion==='return',
+      delay:l.motion==='waiting'?l.delay:5}
+  }
+  save(){
+    if(!this.isolated)for(const l of this.leaves)this.saved.set(l.key,this.snapshot(l))
+    return [...this.saved.values()]
+  }
+  read(key:string){
+    const l=this.leaves.find(l=>l.key===key)
+    if(!l)return
+    const a=this.attempt?.leaf===l?this.attempt:undefined
+    return {...this.snapshot(l),generation:this.generation,matrix:l.matrix().toArray(),angle:l.sign*l.q*limit,
+      motion:l.motion,owner:l.handle?.owner,parts:'intact',power:true,policy:l.locked?'locked':'public',
+      held:l.motion==='held'?'player':null,side:a?.choice.side??null,clearance:l.gap,geometry:l.geometry()}
+  }
+  aperture(key:string,v:Volume){
+    return !!this.read(key)&&this.leaves.every(l=>l.distance(v)>0)&&
+      !this.ctx.physics.blocked(v.x,v.y,v.z,v.r,v.h)
+  }
+  audit(city:string){return city==='Waterloo'?this.leaves.map(l=>this.read(l.key)):[]}
+  request(key:string,revision:number,actor:string,serial:number,intent:'open'|'close'|'release'|'motor'){
+    const l=this.leaves.find(l=>l.key===key),id=JSON.stringify([key,actor,serial,intent])
+    if(!['open','close','release','motor'].includes(intent)||!l||l.revision!==revision||this.seen.has(id)||!actor||!Number.isSafeInteger(serial))
+      return {status:'refused',reason:'missing, stale or duplicate',revision:l?.revision}
+    if(this.delivering){
+      this.pending.push(()=>this.request(key,revision,actor,serial,intent))
+      return {status:'queued',revision}
+    }
+    if(!l.enabled||l.locked&&!l.q||this.attempt?.leaf===l||this.transfers.has(l))
+      return {status:'refused',reason:'unavailable',revision}
+    this.seen.add(id)
+    if(this.seen.size>512)this.seen.delete(this.seen.values().next().value!)
+    l.revision++
+    if(intent==='release')l.release()
+    else if(intent==='motor'){l.phase=inverseWeight(l.q);l.motion='motor';l.speed=0}
+    else if(l.q===(intent==='open'?1:0))l.rest()
+    else{l.motion='stroke';l.speed=rate(intent==='open'?1:-1)}
+    this.emit('drive',l,{actor,serial,intent})
+    return {status:'accepted',revision:l.revision}
+  }
+  bind(source:string,revision:number,records:Leaf[]){
+    if(this.stopped||!source||!Number.isSafeInteger(revision)||this.leaves.length||!records.length)throw Error('Invalid door binding')
+    const installed:Leaf[]=[]
+    let released=false
+    const release=()=>{
+      if(released)return
+      released=true
+      this.cancel('unload');this.stopStep?.();this.stopStep=undefined
+      for(const t of this.transfers.values())t.dispose()
+      this.transfers.clear()
+      this.save()
+      for(const leaf of installed.reverse()){
+        this.index.remove(leaf);leaf.dispose();this.emit('removed',leaf)
+      }
+      const {physics}=this.ctx
+      if(physics.viewCast===this.cast)physics.viewCast=this.oldCast
+      physics.movingDoors=undefined
+      this.leaves=[]
+      this.seen.clear();this.pending.length=0
+    }
+    try{
+      for(const leaf of records){
+        const s=this.isolated?undefined:this.saved.get(leaf.key)
+        if(s){
+          leaf.q=s.q;leaf.locked=s.locked;leaf.rest();leaf.delay=s.delay;leaf.revision=s.revision
+          if(s.returning)leaf.motion='return'
+        }
+        bindPhysics(this.solver,leaf)
+        installed.push(leaf)
+        this.index.put(leaf,leaf.at,3)
+      }
+      this.leaves=records;this.generation++
+      this.stopStep=this.solver.beforeStep((_,tick)=>this.step(tick))
+      this.publish()
+      for(const leaf of records)this.emit('ready',leaf)
+    }catch(e){release();throw e}
+    return {ready:Promise.resolve(),release}
+  }
+  private publish(){
+    const grid=new Bounds()
+    for(const l of this.leaves)l.bounds(grid)
+    this.ctx.physics.movingDoors=grid
+    const [a,b]=this.leaves
+    if(this.room&&a&&b)domtarPairs.get(this.room)?.pose(a.q*limit,b.q*limit)
+  }
+  detach(){
+    if(this.room){
+      const pair=domtarPairs.get(this.room)
+      if(pair)pair.motor=undefined
+    }
+    this.availableAt=0
+    this.binding?.release();this.binding=undefined;this.room=undefined;this.approach=0
+  }
+  prepare(seconds:number,yaw:number){
+    const {rooms,physics,player:p}=this.ctx,r=rooms.active
+    this.yaw=yaw
+    if(r!==this.room){
+      if(this.room)this.detach()
+      const pair=r&&domtarPairs.get(r)
+      if(!pair||!r||this.stopped||!this.ctx.avatar.body)return
+      const at=site(r)
+      this.room=r
+      try{this.binding=this.bind('EIT',1,[new Leaf(at,1),new Leaf(at,-1)])}
+      catch(error){this.room=undefined;console.error('EIT binding',error);return}
+      pair.motor=()=>{for(const l of this.leaves)this.request(l.key,l.revision,'plate',++this.incident,'motor')}
+      this.oldCast=physics.viewCast
+      const previous=this.oldCast
+      physics.viewCast=this.cast=(x,y,z,u,v,w)=>{
+        const t=previous?.(x,y,z,u,v,w)??1
+        if(Math.min(x,u)>at.x+2||Math.max(x,u)<at.x-2||Math.min(z,w)>at.z+2||Math.max(z,w)<at.z-2)return t
+        const hit=this.solver.ray([x,y,z],[u,v,w],{owner,accepts:['solid'],actors:false,
+          test:(_,part)=>part==='frame'||part==='pane'})[0]
+        return Math.min(t,hit?.fraction??1)
+      }
+    }
+    const a=this.attempt
+    if(!a||a.recovery!==undefined)return
+    if(!this.valid(a)||a.layer.ended&&!a.layer.results.length){this.cancel('ownership');return}
+    if(!a.committed)assist(this.ctx,a.leaf,a.choice,Math.min(seconds,Math.max(0,.30-(p.elapsed-seconds-a.start))),false)
+    else if(a.tap&&a.choice.pull)assist(this.ctx,a.leaf,a.choice,Math.min(seconds,Math.max(0,.78-(p.elapsed-seconds-a.start))),true)
+  }
+  private offer(l:Leaf,c:Choice,aim:V):Offer{
+    const verb=(c.pull?'Pull':'Push')+(c.closing?' closed':'')
+    const label=verb,text=ref('interaction.action.original',{action:verbatim(verb)})
+    return {id:l.key+'/'+c.part,slot:'interact',verb,label,text,kind:'grip',generation:this.generation,
+      context:{owner,target:l.key,hands:1,movement:'free'},intent:'interact',priority:160,
+      revision:this.generation,layer:this.room!.l.b.name,directOnly:false,
+      space:{aim,base:{x:aim.x,y:l.at.y,z:aim.z},allowance:.30,reach:1.2,radius:.055},
+      policy:{duration:.30,on:'crossing',tap:true},metadata:{...c,actor:'player',normal:l.normal().multiplyScalar(c.side).toArray(),
+        availability:this.generation,key:l.key}}
+  }
+  private query(v:View){
+    const result:Offer[]=[]
+    if(!this.room||this.ctx.rooms.active!==this.room||this.ctx.player.elapsed<this.availableAt)return result
+    const a=this.attempt
+    if(a){
+      if(!a.committed&&a.recovery===undefined){
+        const aim=a.leaf.grip(a.choice.side);aim.y=a.leaf.at.y+a.choice.height
+        result.push(this.offer(a.leaf,a.choice,aim))
+      }
+      return result
+    }
+    for(const l of this.index.near(v.feet)){
+      const fit=choose(this.ctx,l,v)
+      if(fit)result.push(this.offer(l,fit.choice,fit.aim))
+    }
+    return result
+  }
+  private provider:Provider={
+    id:owner,query:v=>this.query(v),
+    begin:(handle,offer)=>{
+      const leaf=this.leaves.find(l=>l.key===handle.metadata?.key)
+      if(!leaf||this.attempt||!this.activity.can('interact',offer.context).allowed)return false
+      const token=this.activity.begin('interact',offer.context)
+      if(!token)return false
+      const choice=handle.metadata as Choice,layer=reachLayer(this.ctx,leaf,choice,token)
+      if(!layer){this.activity.cancel(token,'arm unavailable');return false}
+      this.attempt={leaf,token,handle,choice,layer,start:this.ctx.player.elapsed,marker:this.solver.time+.30,tap:false,committed:false}
+      this.emit('begin',leaf,{serial:handle.serial,device:handle.device,choice})
+      return 'pending'
+    },
+    hold:(h,elapsed,crossed)=>{
+      if(this.attempt?.handle===h&&crossed&&elapsed>=.3-1e-9)this.contact(this.attempt)
+    },
+    release:(h,elapsed,tap)=>{
+      const a=this.attempt
+      if(a?.handle!==h||a.recovery!==undefined)return
+      if(tap&&elapsed<.3-1e-9){a.tap=true;return}
+      if(!a.committed)this.contact(a)
+      if(a.committed)this.endStroke(a)
+    },
+    cancel:(h,reason)=>{if(this.attempt?.handle===h)this.cancel(reason)}
+  }
+  private valid(a:Attempt){
+    const {player,avatar,rooms}=this.ctx
+    return !a.handle.signal.aborted&&player.grounded&&avatar.body===a.layer.body&&!a.layer.body.controlled&&
+      !a.layer.body.released&&rooms.active===this.room&&a.leaf.enabled&&!occupied(this.ctx,a.choice.arm)&&
+      this.activity.can('interact',{owner,token:a.token,target:a.leaf.key,hands:1}).allowed
+  }
+  private contact(a:Attempt){
+    if(a.committed||a.recovery!==undefined||this.attempt!==a)return
+    if(!this.valid(a)){this.cancel('permission');return}
+    const {leaf:l,layer,handle:h,token,choice}=a,fit=layer.results[0]
+    const evidence={serial:h.serial,status:fit?.status,position:fit?.position,angle:fit?.angle,weight:layer.weight,
+      socket:fit?.socket,actual:fit?.actual?.toArray(),target:fit?.target.toArray()}
+    if(layer.ended||!layer.confirmed||fit?.status!=='fit'){
+      this.emit('miss',l,evidence);h.report('miss','fit');this.recover(a);return
+    }
+    if(!h.report('contact'))return
+    this.emit('contact',l,evidence)
+    if(l.locked&&l.q===0){
+      this.cue(l,'rattle');this.ctx.city.notify(ref('city.dialog.original',{value:verbatim('Locked')}))
+      this.ctx.city.until=this.ctx.player.elapsed+1.5
+      h.report('refusal','locked');this.emit('refusal',l,{reason:'locked',serial:h.serial})
+      this.recover(a,true);return
+    }
+    if(!this.activity.commit(token,{effect:()=>{
+      l.motion=a.tap?'stroke':'held';l.speed=a.tap?rate(choice.closing?-1:1):0
+      l.revision++;a.committed=true;return true
+    }})){this.cancel('commit');return}
+    this.cue(l,'release')
+    h.report('commit');this.emit('commit',l,{serial:h.serial,tap:a.tap})
+    if(!a.tap)this.emit('held',l,{serial:h.serial})
+  }
+  private recover(a:Attempt,refused=false){
+    if(a.recovery!==undefined)return
+    a.recovery=this.ctx.player.elapsed+.18
+    retract(a.layer,this.ctx.player.elapsed)
+    if(refused){
+      this.availableAt=a.recovery
+      this.attempt=undefined;this.activity.cancel(a.token,'locked')
+    }else this.activity.recover(a.token)
+  }
+  private endStroke(a:Attempt){
+    if(a.recovery!==undefined)return
+    const l=a.leaf
+    if(l.motion==='held')l.release()
+    if(l.motion==='stroke')l.motion='coast'
+    this.emit('released',l,{serial:a.handle.serial})
+    this.recover(a)
+  }
+  cancel(reason:string){
+    const a=this.attempt
+    if(!a)return
+    this.attempt=undefined
+    if(a.committed&&a.recovery===undefined){
+      a.leaf.release()
+      this.emit('released',a.leaf,{serial:a.handle.serial})
+    }
+    if(a.recovery===undefined){
+      this.availableAt=this.ctx.player.elapsed+.18
+      retract(a.layer,this.ctx.player.elapsed)
+    }
+    if(!a.handle.signal.aborted)a.handle.report('cancel',reason)
+    this.activity.cancel(a.token,reason)
+    this.emit('cancel',a.leaf,{reason,serial:a.handle.serial})
+  }
+  private volumes():Volume[]{
+    const {player:p,people}=this.ctx
+    const volumes=[{x:p.x,y:p.y,z:p.z,r:.30,h:1.74,id:'player'},...this.occupants]
+    if(!this.isolated)for(const a of people.selected)if(Math.hypot(a.x-p.x,a.z-p.z)<6)
+      volumes.push({x:a.x,y:a.y,z:a.z,r:.30,h:1.74,id:String(a.id)})
+    return volumes
+  }
+  private step(tick:number){
+    this.now=tick*dt
+    for(const op of this.pending.splice(0))op()
+    const a=this.attempt
+    if(a&&a.tap&&!a.committed&&a.marker<=this.now-dt+1e-9)this.contact(a)
+    let changed=false
+    for(const l of this.leaves){
+      if(l.motion==='seated'||this.transfers.has(l))continue
+      if(l.motion==='blocked'){
+        const obstacle=this.volumes().find(v=>v.id===l.blockedBy)
+        if(obstacle?l.distance(obstacle)>.002:!sweep(this.solver,l,l.q,.002)){
+          if(++l.clears>=2)l.rest()
+        }else l.clears=0
+        continue
+      }
+      if(a?.leaf===l&&a.committed&&a.recovery===undefined&&this.now<=a.marker+1e-9)continue
+      const {input}=this.ctx.controls,angle=this.yaw-l.yaw()
+      const projection=(input.forward*Math.cos(angle)+input.right*Math.sin(angle))/Math.max(1,Math.hypot(input.right,input.forward))
+      const next=l.next(dt,projection,input.run)
+      if(next===l.q){
+        if(l.motion==='brake'&&l.brake<1e-9)l.rest()
+        if(l.motion==='held')l.speed=0
+        if(l.motion==='motor'&&l.q===1||l.motion==='return'&&l.q===0)l.rest()
+        continue
+      }
+      const bodies=this.volumes(),path=l.clearance(next,bodies)
+      const hit=sweep(this.solver,l,path.q)
+      const to=hit?l.q+(path.q-l.q)*hit.fraction:path.q
+      const blocked=hit?.body.id??path.hit
+      // A limit may split the tick. Use the velocity arriving at the
+      // stop, rather than averaging in the stationary remainder.
+      const velocity=l.motion==='stroke'||l.motion==='held'||l.motion==='coast'?l.speed:(next-l.q)/dt
+      const speed=Math.abs(velocity)*limit*width
+      const incident=blocked?++this.incident:0
+      const transfer=blocked&&impact(this.solver,l,to,velocity,incident,bodies.find(v=>v.id===blocked))
+      if(transfer){
+        this.transfers.set(l,transfer);l.q=to;l.revision++;changed=true
+      }else changed=drive(this.solver,l,to,tick)||changed
+      if(blocked){
+        l.motion='blocked';l.speed=0;l.blockedBy=blocked;l.clears=0
+        if(hit)l.gap=0
+        this.emit('blocked',l,{subject:blocked,incident,speed,gap:l.gap,point:hit?.point})
+        if(!transfer&&blocked==='player')this.react(l,incident)
+        if(a?.leaf===l&&a.committed)this.endStroke(a)
+      }else if(l.q===0||l.q===1){
+        if(l.motion==='held')l.speed=0
+        else{l.rest();this.emit('rest',l)}
+        if(l.q===0){this.cue(l,seating(speed));this.emit('seated',l,{speed})}
+        if(a?.leaf===l&&a.tap&&a.committed)this.endStroke(a)
+      }else if(l.motion==='brake'&&l.brake<1e-9)l.rest()
+    }
+    if(changed)this.publish()
+  }
+  react(l:Leaf,incident:number,impulse?:[number,number,number]){
+    const body=this.ctx.avatar.body
+    if(!body||body.controlled)return
+    this.solver.bindRig(body)
+    const down=!!impulse&&this.solver.knockDown(body,impulse)
+    if(!down)brace(body,this.ctx.player.elapsed,String(incident))
+    this.emit('response',l,{incident,down,impulse})
+  }
+  update(){
+    for(const [leaf,t] of this.transfers){
+      this.transfers.delete(leaf)
+      t.finish()
+      if(t.actor?.id==='player')this.react(leaf,t.incident,t.impulse)
+      this.publish()
+    }
+    if(this.dirty&&!this.isolated){
+      this.dirty=false
+      this.ctx.checkpoint()
+    }
+    const first=this.leaves[0]
+    if(first){
+      const {x,z,y}=this.ctx.player
+      const [u,v]=local(0,0,-first.at.yaw,x-first.at.x,z-first.at.z)
+      if(Math.abs(y-first.at.y)>.30||Math.abs(u)>width||Math.abs(v)>2)this.approach=0
+      else if(Math.abs(v)>.30&&this.approach!==Math.sign(v)){
+        if(this.approach)this.emit('crossed',this.leaves[u<0?0:1],{actor:'player',side:this.approach})
+        this.approach=Math.sign(v)
+      }
+    }
+    const a=this.attempt,t=this.ctx.player.elapsed
+    if(!a)return
+    if(a.recovery!==undefined){
+      if(t+1e-9<a.recovery)return
+      this.attempt=undefined
+      if(!a.handle.signal.aborted)a.handle.report('finish')
+      this.activity.finish(a.token)
+      this.emit('recovered',a.leaf,{serial:a.handle.serial})
+    }else if(!this.valid(a))this.cancel('lost')
+    else if(!a.committed){
+      if(t-a.start>=.30-1e-9)this.contact(a)
+    }else if(a.layer.ended||!follow(a.layer))this.endStroke(a)
+  }
+  reset(){
+    this.resolver.cancel('reset')
+    this.cancel('reset')
+    this.isolated=true
+    this.detach();this.occupants=[];this.origin=this.ctx.player.elapsed
+    this.prepare(0,this.yaw)
+  }
+  dispose(){
+    if(this.stopped)return
+    this.stopped=true;this.detach();this.observers.clear()
+  }
+}

@@ -140,6 +140,7 @@ function stationCurbs(plan:Plan){
 }
 
 export class Physics {
+  movingDoors?:Bounds
   bodies?:import('./things/physics-and-ragdoll/service.ts').PhysicsService
   private curbs?:ReturnType<typeof stationCurbs>
   walls=new Bounds()
@@ -357,7 +358,7 @@ export class Physics {
     return parkFloor(x,z,y+this.elevation,this.walkY)
   }
   blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false){
-    return !!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.coach.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
+    return !!this.movingDoors?.blocked(x,y,z,r,h,camera)||!!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.coach.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
   }
   move(x:number,z:number,y:number,dx:number,dz:number,swim=false) {
     let px=x+dx,pz=z+dz
@@ -366,6 +367,7 @@ export class Physics {
       for(const grid of [this.walls,this.outdoor,this.coach,this.furniture,this.vehicles,this.parcels]){
         ;[px,pz]=grid.adjust(px,y+.14,pz,.3,1.56)
       }
+      if(this.movingDoors)[px,pz]=this.movingDoors.adjust(px,y+.14,pz,.3,1.56)
       if(this.closure)[px,pz]=this.closure.adjust(px,y+.14,pz,.3,1.56)
       if(px===lastX&&pz===lastZ)break
     }
@@ -516,6 +518,24 @@ export class Walker {
     this.swimDepth=1
     this.dive=this.armPhase=this.swimPhase=0;this.catchUntil=-1
     this.swimming=false;this.support=this.mantle=undefined
+  }
+  // Apply a supported interaction step after voluntary motion. Keep the
+  // stride tied to actual distance even when a sweep stops the proposal.
+  assistedStep(physics:Physics,dx:number,dz:number,dt:number,clear:(x:number,y:number,z:number)=>boolean){
+    if(!this.grounded||this.mantle||this.swimming||dt<=0)return
+    const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.015))
+    let travelled=0
+    for(let i=0;i<n;i++){
+      const [x,z]=physics.move(this.x,this.z,this.y,dx/n,dz/n)
+      const y=physics.height(x,z)
+      if(Math.abs(y-this.y)>.30||physics.roof(x,z,y)<y+1.85||physics.blocked(x,y+.14,z,.299,1.56)||!clear(x,y,z))break
+      travelled+=Math.hypot(x-this.x,z-this.z)
+      this.x=x;this.y=y;this.z=z
+    }
+    this.speed+=travelled/dt*(1-Math.exp(-dt*20))
+    this.moving=smooth(.04,1.28,this.speed)
+    const backward=dx*Math.sin(this.heading)+dz*Math.cos(this.heading)>0
+    this.phase+=(backward?-1:1)*Math.PI*2*travelled/1.62
   }
   tick(dt:number,input:Input,yaw:number,physics:Physics){
     this.elapsed+=dt

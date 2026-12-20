@@ -33,6 +33,7 @@ import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
 import {createView,views} from './things/sun-moon-ephemeris/live.ts'
 import {timetableQA} from './things/uw-course-timetable/qa.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
+import {doorWorlds} from './things/door-handling/thing.ts'
 import {labs as bodyLabs} from './things/physics-and-ragdoll/lab.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
@@ -712,8 +713,9 @@ async function start(){
     if(!snap&&!run){
       const raw=controls.tick(dt,chase)
       const input=city.satchels.movement(p,city.propMotion?.(raw)??raw)
-      if(test?.isolated()){
-        if(input.jump)test.effect(controls.activity?.read().body==='swimming'?'dive':'jump')
+      const door=qa?doorWorlds.get(phys):undefined
+      if(door?.isolated||test?.isolated()){
+        if(input.jump)test?.effect(controls.activity?.read().body==='swimming'?'dive':'jump')
         if(controls.synthetic){p.elapsed+=dt;input.jump=false}
         else{
           const n=Math.ceil(dt*72)
@@ -722,10 +724,15 @@ async function start(){
             controls.binding?.sample()
           }
         }
-        city.resolveStrike(avatar,true)
+        if(door?.isolated)door.prepare(dt,chase.yaw)
+        else city.resolveStrike(avatar,true)
         chase.tick(dt,p,phys,false,false)
         life.pose(p,avatar,phys,chase)
-        if(dt>0)host.update({dt,elapsed:p.elapsed,local:current})
+        if(door?.isolated){
+          door.resolver.advance(p.elapsed)
+          door.solver.advance(dt)
+          door.update()
+        }else if(dt>0)host.update({dt,elapsed:p.elapsed,local:current})
         finishPose(avatar,p.elapsed)
         controls.arbitration?.present(chase.yaw,host.ready)
         return
@@ -835,6 +842,7 @@ async function start(){
     }
     if(life.returns.item==='meal'&&!city.state.data.item)life.returns.item='renison-token'
     repairs.tick(snap||run?0:dt)
+    doorWorlds.get(phys)?.prepare(snap?0:dt,chase.yaw)
     rooms.animate(snap?0:dt,p)
     sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
     sound.listener(p,rooms.active,local.rain,sample)
@@ -1184,6 +1192,7 @@ async function start(){
   }
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
+    get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
     get bodyLab(){return bodyLabs.get(phys)},
     get characterCourt(){return courts.get(avatar)},
     get ui(){return hud.ui},
