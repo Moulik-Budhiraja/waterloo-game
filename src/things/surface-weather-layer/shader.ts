@@ -1,11 +1,14 @@
 import type {Material} from 'three'
+import {travellers,travel} from './vehicles.ts'
+import {rainHeight} from '../../shelter.ts'
 import {tracked} from '../material-library/world.ts'
 
 export const intervals=64,crowns=64,panes=20,edits=24
 const array=(n:number)=>({value:new Float32Array(n)})
 export function uniforms(){
   return {swHistory:array(4*intervals),swStart:array(4),swTest:array(4),swPatch:array(4),swOrigin:array(3),
-    swCanopy:array(8*crowns),swPlanes:array(12*panes),swEdits:array(4*edits),
+    swCanopy:array(8*crowns),swPlanes:array(12*panes),swEdits:array(8*edits),
+    swCold:array(4*intervals),swWinter:array(4),swFrozenPins:array(2),swNeeded:{value:0},swTravel:{value:0},swMoving:{value:0},swMotion:array(8*32),
     swPin:{value:-1},swTrees:{value:0},swRoofs:{value:0},swChanges:{value:0}}
 }
 
@@ -14,15 +17,19 @@ uniform vec4 swHistory[${intervals}];
 uniform vec4 swStart,swTest,swPatch;
 uniform vec3 swOrigin;
 uniform float swPin;
-uniform vec4 swCanopy[${2*crowns}],swPlanes[${3*panes}],swEdits[${edits}];
+uniform vec4 swCanopy[${2*crowns}],swPlanes[${3*panes}],swEdits[${2*edits}];
+uniform vec4 swCold[${intervals}],swWinter;
+uniform vec2 swFrozenPins;
+uniform float swNeeded,swTravel;
 uniform int swTrees,swRoofs,swChanges;
 
+uint swSeed=17u;
 float swRetention(vec2 p,bool regular){
   if(regular)return 120.+480.*max(0.,1.-length(mod(p+1.,2.)-1.));
   ivec2 cell=ivec2(floor(.5*p));
   float best=1.;
   for(int i=-1;i<=1;i++){
-    uint column=mlIndex(17u,cell.x+i);
+    uint column=mlIndex(swSeed,cell.x+i);
     for(int j=-1;j<=1;j++){
       uint h=mlByte(mlIndex(column,cell.y+j),0u);
       vec2 centre=2.*vec2(cell+ivec2(i,j))+.6+(.8/4294967296.)*vec2(mlByte(h,120u),mlByte(h,122u));
@@ -47,11 +54,11 @@ float swIntegrate(vec4 start,vec2 rest,float A,bool regular){
   }
   return W;
 }
-float swThrough(vec3 p){
+float swThrough(vec3 p,vec2 self){
   float E=1.;
   for(int i=0;i<swTrees;i++){
     vec4 t=swCanopy[2*i];
-    if(p.y>=t.z)continue;
+    if(p.y>=t.z||all(lessThan(abs(t.xy-self),vec2(.001))))continue;
     vec4 m=swCanopy[2*i+1];
     vec2 v=p.xz-t.xy;
     vec2 q=vec2(dot(v,m.xy),dot(v,m.zw));
@@ -59,6 +66,7 @@ float swThrough(vec3 p){
   }
   return E;
 }
+float swThrough(vec3 p){return swThrough(p,vec2(1.e6));}
 // Project each pane into the same nine world-space tests as the contact
 // index. Combine triangles BEFORE deciding if a whole quadrant is covered.
 bool swGlass(vec3 p,float mappedHeight,out bool mappedPane){
@@ -82,100 +90,363 @@ bool swGlass(vec3 p,float mappedHeight,out bool mappedPane){
 float swRough(float r,float W){return mix(r,min(r,.18),W);}
 float swReflect(float W){return .32*W;}
 vec3 swColour(vec3 rgb,float k,float W){return rgb*(1.-k*W);}
+
+// vec4 channels are water, glaze, frost scattering, and snow coverage.
+// Stop the incoming film at the outside of the frost / snow layers.
+vec4 swWeights(float W,float I,float frost,float depth,float grain){
+  return vec4(W,I,.45*frost*(.8+.4*grain),clamp(depth/.05,0.,1.));
+}
+vec3 swColour(vec3 rgb,float k,vec4 layer){
+  vec3 base=swColour(rgb,k,layer.x);
+  return mix(mix(base,vec3(.76,.82,.88),layer.z),vec3(.89,.92,.96),layer.w);
+}
+float swRough(float r,vec4 layer){
+  r=swRough(r,layer.x);
+  return mix(mix(mix(r,min(r,.06),layer.y),.72,layer.z),.86,layer.w);
+}
+float swReflect(vec4 layer){
+  return (1.-(1.-.32*layer.x)*(1.-.52*layer.y))*(1.-layer.z)*(1.-layer.w);
+}
+vec2 swSolids(float A,float B){
+  vec2 solid=swWinter.xy*vec2(B,A);
+  for(int i=0;i<int(swWinter.z);i++){
+    vec4 row=swCold[i];
+    float depth=row.x*B;
+    if(row.w>0.)solid.x=depth;
+    else if(solid.x<depth)solid.x=min(depth,solid.x+row.y/12000.);
+    else if(row.z<0.)solid.x=max(depth,solid.x-row.y/36000.);
+    if(abs(row.z)>1.)solid.y=max(solid.y,min(A,solid.y+row.y/120.));
+    else if(row.z<0.)solid.y=max(0.,solid.y-row.y/600.);
+  }
+  return solid;
+}
 `
 
 export const stage=equations+`
-float swFilm(vec3 p,float up,bool terrain){
-  vec2 offset=p.xz-swPatch.xy;
-  if(swPatch.z>0.&&max(abs(offset.x),abs(offset.y))<=swPatch.z)
-    return swIntegrate(swTest,offset+swOrigin.xy,swPatch.w,swOrigin.z>0.);
-  if(terrain)for(int i=0;i<swChanges;i++){
-    if(all(equal(floor(2.*p.xz),swEdits[i].xy)))return swEdits[i].z;
-  }
-  if(swPin>=0.)return swPin;
-  if(swStart.x==0.&&swStart.w==0.)return 0.;
-  // Use real glass triangles even outside the particle map. The existing
-  // two-by-two height pass handles other shelters without another draw.
+float swExposure(vec3 p,vec2 self){
   float height=max(abs(p.x-roofCentre.x),abs(p.z-roofCentre.y))<48.?roofAt(p.xz):-1.e5;
   bool mappedPane;
   if(swGlass(p,height,mappedPane)||(!mappedPane&&height>p.y+.35))return 0.;
-  return swIntegrate(swStart,p.xz,swThrough(p)*clamp(.25+.75*up,0.,1.),false);
+  return swThrough(p,self);
+}
+// Level 0 is terrain. Positive IDs denote specific interiors. Other
+// faces use their own exterior exposure, never terrain's persisted key.
+vec4 swLayer(vec3 p,float up,vec2 rest,float level,vec2 self){
+  vec2 offset=p.xz-swPatch.xy;
+  if(level==0.&&swPatch.z>0.&&max(abs(offset.x),abs(offset.y))<=swPatch.z)
+    return vec4(swIntegrate(swTest,offset+swOrigin.xy,swPatch.w,swOrigin.z>0.),0.,0.,0.);
+  if(swNeeded==0.)return vec4(0.);
+  float E=level>0.?0.:level== -2.?1.:swExposure(p,self);
+  float A=E*clamp(.25+.75*up,0.,1.);
+  float B=E*clamp((up-.2)/.6,0.,1.);
+  vec2 solid=swSolids(A,B);
+  vec4 deposits=vec4(swIntegrate(swStart,rest,A,false),solid.y,A*swWinter.w,solid.x);
+  vec3 pins=vec3(swPin,swFrozenPins);
+  if(level>=0.)for(int i=0;i<swChanges;i++){
+    vec4 cell=swEdits[2*i];
+    if(cell.z!=level||any(notEqual(floor(2.*p.xz),cell.xy)))continue;
+    vec4 values=swEdits[2*i+1];
+    pins=mix(pins,values.xyz,greaterThanEqual(values.xyz,vec3(0.)));
+    if(values.w>=0.)deposits.z=values.w;
+    break;
+  }
+  deposits.xyw=mix(deposits.xyw,pins,greaterThanEqual(pins,vec3(0.)));
+  return deposits;
+}
+float swFilm(vec3 p,float up,bool terrain){
+  return swLayer(p,up,p.xz,terrain?0.:-1.,vec2(1.e6)).x;
+}
+float swSlope(vec3 p,vec3 outward){
+  vec3 area=cross(dFdx(p),dFdy(p));
+  return sign(dot(area,outward))*area.y/max(1.e-18,length(area));
 }
 `
-const face=`
-vec3 swCross=cross(dFdx(vPoint),dFdy(vPoint));
-float swUp=abs(swCross.y)*sign(vObjectNormal.y)/max(1.e-18,length(swCross));
-`
-const field=face+`
+
+// Capture the pre-threshold wear signal, keeping the permanent recipe
+// and all existing texture gradients intact.
+export function grain(source:string){
+  return 'float swGrain=.5;\n'+source.replace('float field=(a.wear-.5)/spread;',
+    'float field=(a.wear-.5)/spread; swGrain=clamp(field+.5,0.,1.);')
+}
+const field=`
 float baseWet=0.;
-float swWater=swFilm(vPoint,swUp,true)*(1.-water);
-if(swWater>0.&&city.wear==0.){city.wear=1.;city.rough=.8;}
+vec4 swRaw=swLayer(vPoint,swSlope(vPoint,vObjectNormal),vPoint.xz,0.,vec2(1.e6))*(1.-water);
+vec4 swWater=swWeights(swRaw.x,swRaw.y,swRaw.z,swRaw.w,swGrain);
 float swK=mix(.37,.28,grassWeight);
-vec3 swBase=swColour(value,swK,swWater);
+vec3 coat=swColour(value,swK,swWater);
 `
-const raised=face+`
-bool swPaving=(m>=43.&&m<=46.)||m==74.||m==168.||m==171.||m==2.;
-float swWater=swPaving&&swUp>0.?swFilm(vPoint,swUp,false):0.;
-if(swWater>0.){
-  diffuseColor.rgb=swColour(diffuseColor.rgb,.37,swWater);
-  if(city.wear==0.){city.wear=1.;city.rough=.8;}
-}
+const motionVertex=`
+  uniform vec4 swMotion[64];
+  uniform int swMoving;
+  flat varying vec3 swCargo;
+  vec3 swCarried(){
+    if(swMoving>0)for(int i=0;i<swMoving;i++){
+      if(all(lessThan(abs(modelMatrix[3].xyz-swMotion[2*i].xyz),vec3(.0001))))return swMotion[2*i+1].xyz;
+    }
+    return vec3(-1.);
+  }
+`
+const motionFragment=`
+  if(swTravel>0.&&swCargo.x>=0.){
+    float fraction=clamp(.25+.75*swUp,0.,1.);
+    if(swPin<0.)swRaw.x=swCargo.x*fraction;
+    if(swFrozenPins.x<0.)swRaw.y=swCargo.y*fraction;
+    if(swFrozenPins.y<0.)swRaw.w=swCargo.z*clamp((swUp-.2)/.6,0.,1.);
+  }
+`
+const raised=`
+float swK=finishId==4||finishId==5||finishId==8?.12:
+  (finishId>=0&&finishId<4)||m==2.||m==4.||m==28.||m==46.||m==74.?.37:.28;
+float swUp=swSlope(vPoint,vObjectNormal);
+bool swPaving=swLevel<0.&&(m==2.||m==43.||m==44.||m==45.||m==46.||m==74.||m==168.||m==171.);
+if(!swPaving&&finishId>=0)swSeed=mlSeed;
+vec4 swRaw=swLayer(vPoint,swUp,swPaving?vPoint.xz:cityUV,swLevel,vec2(1.e6));
+${motionFragment}
+vec4 swWater=swWeights(swRaw.x,swRaw.y,swRaw.z,swRaw.w,swGrain);
+diffuseColor.rgb=swColour(diffuseColor.rgb,swK,swWater);
+`
+const response=`
+if(city.wear==0.&&any(greaterThan(swWater,vec4(0.)))){city.wear=1.;city.rough=.8;}
+city.metal*=1.-swWater.w;
 `
 
-// Run after WorldFinishes, so the grain and the perturbed reflected ray
-// come from the owner's program. A missing hook keeps that program intact.
-export function extend(source:string,fields:boolean){
-  function replace(token:string,value:string){
-    if(!source.includes(token))throw Error('Missing material hook '+token)
-    source=source.replace(token,()=>value)
+export function extend(source:string,fields:boolean,room=false){
+  function span(from:string,to:string,value:string){
+    const begin=source.indexOf(from),end=source.indexOf(to,begin)
+    if(begin<0||end<0)throw Error('Missing material hook '+from)
+    source=source.slice(0,begin)+value+source.slice(end)
   }
-  replace('vec3 glints(',stage+'\nvec3 glints(')
-  if(fields){
-    const begin=source.indexOf('float baseWet=wetness*outside*exposure;'),end=source.indexOf('float dusting=',begin)
-    if(begin<0||end<0)throw Error('Missing field film')
-    source=source.slice(0,begin)+field+source.slice(end)
-    replace('value*(1.-.37*baseWet)','swBase')
-  }else{
-    const start='if(max(wetness,snowpack)>.001&&n.y>.62){'
-    replace(start,raised+start)
-    replace('float wet=exposure*wetness*','float wet=swPaving?0.:exposure*wetness*')
-  }
-  replace('float R=max(.08,city.rough*(1.-.78*baseWet));',
-    'float R=swRough(max(.08,city.rough*(1.-.78*baseWet)),swWater);')
-  replace('vec3 spec=envLight*F*(1.-.64*R);',
-    // Filter the sky by the dielectric viewing angle. Without Fresnel
-    // the overhead reflection bleaches the lawn and hides the shelter edge.
+  if(fields)span('float exposure=max(wetness,snowpack)','diffuseColor.rgb=coat',field+response)
+  else if(room)span('#include <alphatest_fragment>','#include <alphatest_fragment>',raised+response)
+  else span('if(max(wetness,snowpack)>.001&&n.y>.62){','#include <alphamap_fragment>',raised+response)
+  source=grain(source).replace('void main() {',(room?rainHeight:'')+'uniform float swLevel;\n'+stage+'\nvoid main() {')
+  if(!source.includes('float swFilm(')||!source.includes('vec3 spec=envLight*F'))throw Error('Missing city lighting')
+  if(!fields)source='flat varying vec3 swCargo;\n'+source
+  return source.replace('float R=max(.08,city.rough*(1.-.78*baseWet));',
+    'float R=swRough(max(.08,city.rough),swWater);')
+    .replace('vec3 spec=envLight*F*(1.-.64*R);',
     `vec3 filmProbe=envLight*(.055+.945*square*grazing);
-     vec3 spec=mix(envLight*F*(1.-.64*R),filmProbe,swReflect(swWater)*(1.-${fields?'snowpack*exposure':'snowpack'}));`)
-  return source
+     vec3 spec=mix(envLight*F*(1.-.64*R),filmProbe,swReflect(swWater));`)
 }
 
-type Binding={report:(error:string)=>void}
+
+import {Mesh,MeshLambertMaterial,MeshPhongMaterial,MeshStandardMaterial,type Object3D,type Texture} from 'three'
+import type {Air} from '../../horizon.ts'
+import {sampling} from '../material-library/shader.ts'
+import {explicit} from '../material-library/world.ts'
+
+type Program=Parameters<Material['onBeforeCompile']>[0]
+type Role='fields'|'built'|'rooms'|'leaves'|'plant'|'grass'|'motor'|'window'|'rail'|'pane'|'door'|'fabric'|'generic'|'metal'|'flight'|'skyline'|'wood'|'bound'|'ignore'
+export const flights=new WeakMap<object,SurfaceStage>()
+export const roles=new WeakMap<Material,Role>()
+const hashFunctions=sampling.slice(sampling.indexOf('uint mlByte'),sampling.indexOf('vec2 mlOffset'))
+const vary='varying vec3 swPoint; varying vec2 swRest; flat varying vec2 swSelf;\n'
+const position=`
+  mat4 swTransform=modelMatrix;
+  #ifdef USE_INSTANCING
+    swTransform=swTransform*instanceMatrix;
+  #endif
+  swRest=position.xz*vec2(length(swTransform[0].xyz),length(swTransform[2].xyz));
+  swSelf=vec2(1.e6);
+`
+
+// Chained after the original compiler so alpha masks, skinned vertices,
+// lamp controls, rolling axles and any owner's lighting remain available.
+function specialist(s:Program,role:Role){
+  const plant=['leaves','plant','grass'].includes(role)
+  const glass=['pane','door','rail','window'].includes(role)
+  const motor=role==='motor',rail=role==='rail',ride=motor||role==='window'
+  const mobile=!ride&&!plant&&role!=='flight'&&role!=='skyline'
+  // Explicit library handles provide their own metric rest chart. Keep
+  // their wear and masks, replacing only their old global weather sample.
+  const bound=role==='bound'
+  const fragment=bound?s.fragmentShader.replace(/float wet=mlWeather\.x[\s\S]*?a\.colour=clamp/,'a.colour=clamp'):s.fragmentShader
+  const anchor=fragment.includes('#include <roughnessmap_fragment>')?'#include <roughnessmap_fragment>':
+    fragment.includes('#include <specularmap_fragment>')?'#include <specularmap_fragment>':'#include <normal_fragment_begin>'
+  if(!fragment.includes(anchor)||!fragment.includes('#include <opaque_fragment>')||
+    !s.vertexShader.includes('#include <project_vertex>'))throw Error('Missing specialist hook '+role)
+  const k=bound?'(mlRecipe.x<4.?.37:mlRecipe.x==4.||mlRecipe.x==5.||mlRecipe.x==8.?.12:.28)':
+    motor?'(typeID==0.?.28:.12)':glass||role==='metal'?'.12':role==='flight'||role==='skyline'?'.37':'.28'
+  const library=fragment.includes('uint mlIndex(')
+  let vertex=vary+s.vertexShader.replace('#include <project_vertex>',position+`
+    swPoint=(swTransform*vec4(${plant?'position':'transformed'},1.)).xyz;
+    ${role==='leaves'?'swSelf=swTransform[3].xz;':''}
+    #include <project_vertex>`)
+  const values=`
+    float swUp=${role==='grass'?'1.':plant?'clamp(normalize(swGrowth).y,-1.,1.)':
+      'swSlope(swPoint,cross(dFdx(swPoint),dFdy(swPoint))*(gl_FrontFacing?1.:-1.))'};
+    ${library?'swSeed=mlSeed;':''}
+    vec4 swRaw=swLayer(swPoint,swUp,${bound?'mlUV':library?'cityRest':'swRest'},${role==='flight'?'0.':role==='skyline'?'-2.':'-1.'},swSelf);
+    ${ride?motionFragment.replaceAll('swCargo','swDeposit'):mobile?motionFragment:''}
+    ${role==='flight'?'if(diffuseColor.g>diffuseColor.r*1.9&&diffuseColor.b>diffuseColor.g)swRaw=vec4(0.);':''}
+    ${motor?'float swLamp=diffuseColor.b;':''}
+    vec4 swWater=swWeights(swRaw.x,swRaw.y,swRaw.z,swRaw.w,swGrain);
+    diffuseColor.rgb=swColour(diffuseColor.rgb,${k},swWater);
+  `
+  const carried=ride?'flat varying vec3 swDeposit;\n':mobile?'flat varying vec3 swCargo;\n':''
+  if(mobile)vertex=motionVertex+vertex.replace('#include <project_vertex>','swCargo=swCarried();\n#include <project_vertex>')
+  if(ride)vertex='attribute vec3 swRide;\n'+carried+vertex.replace('swSelf=vec2(1.e6);','swSelf=vec2(1.e6); swDeposit=swRide;')
+  const grow=plant&&role!=='grass'?'varying vec3 swGrowth;\n':''
+  if(grow)vertex=grow+vertex.replace('swSelf=vec2(1.e6);','swSelf=vec2(1.e6); swGrowth=mat3(swTransform)*normal;')
+  let source=grain(fragment).replace(anchor,values+anchor)
+    .replace('#include <normal_fragment_begin>',`
+      #ifdef STANDARD
+        roughnessFactor=swRough(roughnessFactor,swWater);
+        metalnessFactor*=1.-swWater.w;
+      #endif
+      #include <normal_fragment_begin>`)
+  if(plant)source=source.replace(/outgoingLight=mix\(outgoingLight,vec3\([^;]+frost[^;]+;/g,'')
+  if(role==='grass'){
+    // Evaluate the same coverage at the root before bending. No extra
+    // grass geometry is created or uploaded when supply changes.
+    vertex=rainHeight+hashFunctions+stage.slice(0,stage.indexOf('float swSlope('))+vertex.replace('smoothstep(.08,.56,snowCover)',
+      'smoothstep(.08,.56,swLayer(base,1.,base.xz,0.,vec2(1.e6)).w/.05)')
+  }
+  if(motor)source=source.replace('smoothstep(.18,.56,diffuseColor.b)','smoothstep(.18,.56,swLamp)')
+    .replace('+.11*coating','').replace('1.-coating*.82','1.-swWater.x*.82')
+    .replace('vec3 reflection=textureCube(street,dir).rgb;',`
+      vec3 reflection=textureCube(street,dir).rgb;
+      float wetLobe=swReflect(swWater);
+      float dielectric=1.-swWater.w;
+    `).replace('reflection*(.056+fr*.62)+glint','mix(reflection*(.056+fr*.62),reflection,wetLobe)*dielectric+dielectric*glint')
+    .replace('outgoingLight=outgoingLight*.38+reflection*vec3(.224,.289,.375)*(.625+fr*1.17)+glint;',
+      'outgoingLight=outgoingLight*mix(.38,1.,swWater.w)+dielectric*(mix(reflection*vec3(.224,.289,.375)*(.625+fr*1.17),reflection,wetLobe)+glint);')
+    .replace('outgoingLight=outgoingLight*.25+reflection*.84+2.*glint;', 'outgoingLight=outgoingLight*mix(.25,1.,swWater.w)+dielectric*(mix(reflection*.84,reflection,wetLobe)+2.*glint);')
+  else if(rail)source=source.replace('1.-wetness*.82','1.-swWater.x*.82')
+    .replace('reflection*vec3(.286,.354,.525)*(.827+f*.814)','mix(reflection*vec3(.286,.354,.525)*(.827+f*.814),reflection,swReflect(swWater))')
+  else source=source.replace('#include <opaque_fragment>',`
+    float swLobe=swReflect(swWater);
+    if(swLobe>0.){
+      vec3 swEye=normalize(cameraPosition-swPoint);
+      vec3 swN=inverseTransformDirection(normal,viewMatrix);
+      vec3 swRay=reflect(-swEye,swN);
+      vec3 swLight=mix(swLow,swHigh,sqrt(smoothstep(0.,.8,swRay.y)))+swFlash*vec3(.65,.76,1.);
+      float swEdge=1.-abs(dot(swEye,swN));
+      swLight*=.055+.945*swEdge*swEdge*swEdge;
+      #ifdef STANDARD
+        vec3 swSpec=reflectedLight.indirectSpecular;
+        outgoingLight+=swLobe*(swLight-swSpec);
+      #else
+        outgoingLight+=swLobe*swLight;
+      #endif
+    }
+    #include <opaque_fragment>`)
+  if(role==='skyline'||role==='flight')source=source.replace('#include <opaque_fragment>',`
+    // The aerial camera renders straight to sRGB, without the street
+    // lens. Keep snow highlights below clipping in its brighter dome.
+    float swShade=${role==='flight'?'max(.30,diffuseColor.a)':'(.94+.06*seam+.09*tone)'};
+    outgoingLight=mix(outgoingLight,swShade*outgoingLight/(1.+.55*outgoingLight),swWater.w);
+    #include <opaque_fragment>`)
+  s.fragmentShader=carried+grow+vary+'uniform vec3 swLow,swHigh;uniform float swFlash;\n'+
+    (library?'':hashFunctions)+rainHeight+source.replace('void main() {',stage+'\nvoid main() {')
+  s.vertexShader=vertex
+}
+
+type Binding={report:(error:string)=>void,air?:Air}
 export class SurfaceStage{
   readonly uniforms=uniforms()
+  readonly moving=new Set<Object3D>()
   prepare?:()=>void
-  private members=new Set<Material>()
+  needsShelter?:()=>boolean
+  private members=new Map<Material,{role:Role,level:{value:number},restore:()=>void}>()
+  private handles=new Map<Material,{hook:Material['onBeforeCompile'],restore:()=>void}>()
   private binding?:Binding
+  // Three retains a single uniform table even when switching back to
+  // a cached program. Fallback must keep the same sampler bindings.
+  private air?:Air
+  private rooms=new Map<string,number>()
+  room(key:string){
+    if(!this.rooms.has(key))this.rooms.set(key,this.rooms.size+1)
+    return this.rooms.get(key)!
+  }
+  interior(m:Material,key:string){
+    const member=this.members.get(m)
+    if(member)member.level.value=this.room(key)
+  }
   set(binding?:Binding){
     if(this.binding===binding)return
+    if(binding?.air)this.air=binding.air
     this.binding=binding
-    for(const m of this.members)m.needsUpdate=true
+    for(const m of this.members.keys())m.needsUpdate=true
+    for(const m of this.handles.keys())m.needsUpdate=true
   }
-  track(m:Material,fields:boolean){
-    const key=m.customProgramCacheKey,compile=m.onBeforeCompile
-    const enabled=()=>this.binding&&tracked.get(m)?.active()
-    this.members.add(m)
-    m.addEventListener('dispose',()=>this.members.delete(m))
-    m.customProgramCacheKey=()=>key.call(m)+(enabled()?'-surface-rain-1':'')
-    m.onBeforeCompile=(shader,renderer)=>{
+  get active(){return !!this.binding}
+  role(m:Material){return this.handles.has(m)?'bound':this.members.get(m)?.role}
+  detach(){
+    this.set()
+    for(const {restore} of this.handles.values())restore()
+    for(const {role,restore} of this.members.values())if(!['fields','built','rooms','flight','skyline'].includes(role))restore()
+    this.moving.clear()
+  }
+  release(){
+    this.detach()
+    for(const {restore} of this.members.values())restore()
+  }
+  discover(root:Object3D,grass?:Object3D,canopy?:Texture){
+    this.moving.clear()
+    for(const [m,h] of this.handles)if(!explicit.has(m)||m.onBeforeCompile!==h.hook)h.restore()
+    root.traverseVisible(node=>{
+      if(travellers.has(node))this.moving.add(node)
+      if(!(node instanceof Mesh))return
+      if('isSkinnedMesh' in node){
+        if(!travellers.has(node))travel(node,0,1.6,0)
+        this.moving.add(node)
+      }
+      const add=(m:Material)=>{
+        if(explicit.has(m)){
+          // Terrain's explicit binding is the material calibration override.
+          if(!this.handles.has(m)&&tracked.get(m)?.kind!=='fields')this.track(m,'bound')
+          return
+        }
+        if(this.members.has(m))return
+        const role=roles.get(m)??tracked.get(m)?.kind
+        if(role==='ignore')return
+        if(role){this.track(m,role);return}
+        if(!(m instanceof MeshLambertMaterial||m instanceof MeshPhongMaterial||m instanceof MeshStandardMaterial))return
+        if(node===grass)this.track(m,'grass')
+        else if(canopy&&m.map===canopy)this.track(m,'plant')
+        else if(node.geometry.hasAttribute('_cruise'))this.track(m,'motor')
+        else if(node.geometry.hasAttribute('swRide'))this.track(m,'window')
+        else if(m.transparent&&m.opacity<.7)this.track(m,'pane')
+        else if('isSkinnedMesh' in node)this.track(m,'fabric')
+        else this.track(m,m instanceof MeshStandardMaterial&&m.metalness>.15?'metal':'generic')
+      }
+      if(Array.isArray(node.material))node.material.forEach(add)
+      else add(node.material)
+    })
+  }
+  track(m:Material,kind:Role|boolean){
+    if(kind==='bound'?this.handles.has(m):this.members.has(m))return
+    const role=typeof kind==='boolean'?kind?'fields':'built':kind
+    const key=m.customProgramCacheKey,compile=m.onBeforeCompile,base=key.call(m)
+    const enabled=()=>this.binding&&(role==='bound'?explicit.has(m):(tracked.get(m)?.active()??true)&&!explicit.has(m))
+    const level={value:role==='rooms'?1:-1}
+    const restore=()=>{
+      if(m.onBeforeCompile===hook){m.onBeforeCompile=compile;m.customProgramCacheKey=key}
+      m.removeEventListener('dispose',restore)
+      if(role==='bound')this.handles.delete(m)
+      else this.members.delete(m)
+    }
+    const hook:Material['onBeforeCompile']=(shader,renderer)=>{
       compile.call(m,shader,renderer)
-      // Three caches multiple programs but keeps a single uniform table
-      // per material. Switching back from legacy must still see live water.
-      Object.assign(shader.uniforms,this.uniforms)
+      const air=this.air
+      Object.assign(shader.uniforms,this.uniforms,{swLevel:level})
+      if(air)Object.assign(shader.uniforms,{roofs:air.roofs,roofCentre:air.roofCentre,swLow:air.lowSky,swHigh:air.highSky,swFlash:air.flash})
       if(!this.binding||!enabled())return
       try{
-        shader.fragmentShader=extend(shader.fragmentShader,fields)
-      }catch(e){this.binding.report(key.call(m)+' '+String(e))}
+        if(role==='fields'||role==='built'||role==='rooms'){
+          shader.fragmentShader=extend(shader.fragmentShader,role==='fields',role==='rooms')
+          if(role!=='fields')shader.vertexShader=motionVertex+shader.vertexShader.replace(
+            '#include <project_vertex>','swCargo=swCarried();\n#include <project_vertex>')
+        }else specialist(shader,role)
+      }catch(e){this.binding.report(role+' '+String(e))}
     }
+    if(role==='bound')this.handles.set(m,{hook,restore})
+    else this.members.set(m,{role,level,restore})
+    m.addEventListener('dispose',restore)
+    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-'+role:'')
+    m.onBeforeCompile=hook
+    if(enabled())m.needsUpdate=true
   }
 }
+

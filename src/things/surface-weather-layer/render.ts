@@ -2,8 +2,11 @@ import {InstancedMesh,Mesh,Vector3,type Object3D,type BufferAttribute} from 'thr
 import type {Woods} from '../../trees.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
 import type {Context} from '../feature-modules/index.ts'
+import type {install} from './service.ts'
 import {worlds} from '../environment-state/geometry.ts'
 import {type Film,ellipse,type Position} from './film.ts'
+import {dawn,type Winter} from './winter.ts'
+import {fleet,fleets,movingParts} from './vehicles.ts'
 import {crowns,intervals,edits,panes} from './shader.ts'
 
 export const forests=new WeakMap<object,Woods>()
@@ -70,18 +73,61 @@ export function pack(f:Film,rows:Float32Array,head:Float32Array,offset=0,end=int
   return step
 }
 
-export function display(ctx:Context,env:EnvironmentState,film:()=>Film,report:(reason:string)=>void){
+export function packWinter(f:Winter,rows:Float32Array,head:Float32Array,frost:number){
+  const start=f.start()
+  const first=start<0?f.initial:f.rows[start]
+  const n=f.rows.length-start-1,step=Math.max(1,Math.ceil(n/intervals))
+  let cursor=0
+  for(let i=start+1;i<f.rows.length;i+=step){
+    let dt=0
+    const end=Math.min(i+step,f.rows.length)
+    for(let j=i;j<end;j++)dt+=f.duration(j)
+    const r=f.rows[end-1]
+    if(!dt&&!r.measured)continue
+    rows.set([r.depth,dt,(r.thaw?-1:1)*(r.freeze?2:1),Number(r.measured)],cursor++*4)
+  }
+  head.set([first.depth,Number(first.freeze),cursor,frost])
+  return step
+}
+export function display(ctx:Context,env:EnvironmentState,layer:ReturnType<typeof install>){
+  const {film,solid,report}=layer
   const world=worlds.get(ctx.city),woods=forests.get(ctx.city),u=ctx.gfx.surfaceStage.uniforms,glass=glassIndex()
-  const binding={report}
+  const cars=fleets.get(ctx.ground)
+  const mobility=cars&&fleet(cars,env,woods)
+  const binding={report,air:ctx.gfx.air}
   let mounted=false,enabled=true,patch:Patch|undefined,detail='auto',stride=1
-  let anchor='',dirty=true
+  let anchor='',dirty=true,inputs=true,contactRevision=-1
   const stage=ctx.gfx.surfaceStage
+  const moving=movingParts(stage,env,woods)
+  // Shelter normally sleeps when particles stop. A cold morning or a
+  // carried deposit can outlast them, even as the player moves on.
+  function needsShelter(){
+    if(!mounted||!enabled)return false
+    const top=solid().sample(1,1)
+    return !!(film().sample(1,600)||top.ice||top.snowDepthM||dawn(env.current()))
+  }
+  let lastCommit=-Infinity,carrying=false
+  function commit(){
+    if(!layer.committed())return
+    const f=film(),ice=solid()
+    if(lastCommit===f.instant)return
+    lastCommit=f.instant
+    const top=ice.sample(1,1)
+    if(!f.sample(1,600)&&!top.ice&&!top.snowDepthM){
+      if(carrying){moving.clear();mobility?.clear();carrying=false}
+      return
+    }
+    carrying=true
+    mobility?.update(f,ice)
+    moving.update(f,ice)
+  }
   function sync(){
     if(!mounted||!enabled)return
+    stage.discover(ctx.scene,world?.grass,ctx.gfx.textures.canopy)
     const {x,z}=ctx.player
     const key=Math.floor(x/6)+'/'+Math.floor(z/6)
     if(anchor!==key||dirty){
-      anchor=key;dirty=false
+      anchor=key;dirty=false;inputs=true
       const trees=woods?[...woods.grid.around(x,z,80)].map(t=>({t,d:(t.x-x)**2+(t.z-z)**2}))
         .filter(r=>r.d<80**2).sort((a,b)=>a.d-b.d||a.t.row-b.t.row):[]
       u.swTrees.value=0
@@ -94,22 +140,45 @@ export function display(ctx:Context,env:EnvironmentState,film:()=>Film,report:(r
       const panels=world?glass(world.groups,ctx.player):[]
       u.swRoofs.value=Math.min(panels.length,panes)
       for(let i=0;i<u.swRoofs.value;i++)u.swPlanes.value.set(panels[i].row,i*12)
-      const overrides=new Map<string,number>()
+    }
+    if(inputs||contactRevision!==layer.contactRevision()){
+      inputs=false;contactRevision=layer.contactRevision()
+      const overrides=new Map<string,number[]>()
       const trace=env.trace()
       u.swPin.value=trace.pins.wetness??-1
-      for(const r of [...(u.swPin.value<0?env.save().changes:[]),...trace.local]){
-        if(r.values.wetness!==undefined&&r.surface.startsWith('ground/'))overrides.set(r.surface,r.values.wetness)
+      u.swFrozenPins.value.set([trace.pins.ice??-1,trace.pins.snowDepthM??-1])
+      for(const [surface,v] of layer.contacts)overrides.set(surface,
+        [u.swPin.value<0?v.wetness??-1:-1,u.swFrozenPins.value[0]<0?v.ice??-1:-1,
+          u.swFrozenPins.value[1]<0?v.snowDepthM??-1:-1,v.frost??-1])
+      for(const r of [...env.save().changes,...trace.local]){
+        const cell=overrides.get(r.surface)??[-1,-1,-1,-1]
+        for(const [ix,k] of (['wetness','ice','snowDepthM'] as const).entries()){
+          const v=r.values[k]
+          if(v!==undefined&&(!('owner' in r)||trace.pins[k]===undefined))cell[ix]=v
+        }
+        overrides.set(r.surface,cell)
       }
       u.swChanges.value=0
-      for(const [surface,value] of overrides){
-        const [,i,j]=surface.split('/').map(Number)
+      const cells=[]
+      for(const [surface,values] of overrides){
+        if(!surface.startsWith('ground/')&&!surface.startsWith('room/'))continue
+        const [i,j]=surface.split('/').slice(-2).map(Number)
         if(!Number.isSafeInteger(i)||!Number.isSafeInteger(j))continue
-        u.swEdits.value.set([i,j,value,0],4*u.swChanges.value++)
-        if(u.swChanges.value===edits)break
+        const level=surface.startsWith('ground/')?0:stage.room(surface.split('/').slice(0,3).join('/'))
+        cells.push({row:[i,j,level,0,...values],d:(i/2-x)**2+(j/2-z)**2})
       }
+      for(const {row} of cells.sort((a,b)=>a.d-b.d).slice(0,edits))
+        u.swEdits.value.set(row,8*u.swChanges.value++)
     }
     const f=film()
-    stride=pack(f,u.swHistory.value,u.swStart.value,0,patch?intervals-16:intervals)
+    // Commit also runs in the host update, independently of rendering.
+    // A preview camera reads the copied static estimate only.
+    commit()
+    u.swTravel.value=Number(layer.committed()&&carrying)
+    stride=Math.max(pack(f,u.swHistory.value,u.swStart.value,0,patch?intervals-16:intervals),
+      packWinter(solid(),u.swCold.value,u.swWinter.value,dawn(env.current())))
+    u.swNeeded.value=Number(!!(u.swStart.value[0]||u.swStart.value[3]||u.swWinter.value.some(v=>v>0)||
+      u.swChanges.value||u.swPin.value>0||u.swFrozenPins.value.some(v=>v>0)))
     if(patch){
       const {x,z,radius,A,offset,regular}=patch
       pack(patch.film,u.swHistory.value,u.swTest.value,intervals-16)
@@ -121,7 +190,7 @@ export function display(ctx:Context,env:EnvironmentState,film:()=>Film,report:(r
     if(mounted&&enabled)sync()
     stage.set(mounted&&enabled?binding:undefined)
   }
-  return {sync,invalidate(){dirty=true},
+  return {sync,commit,needsShelter,invalidate(geometry=true){inputs=true;dirty||=geometry;lastCommit=-Infinity;mobility?.invalidate()},
     bind(on:boolean){mounted=on;apply()},
     mode(on:boolean,tier='auto'){enabled=on;detail=tier;apply()},
     patch(value?:Patch){patch=value;sync()},

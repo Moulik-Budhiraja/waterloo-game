@@ -1,3 +1,4 @@
+import {flights} from './things/surface-weather-layer/shader.ts'
 import * as T from 'three'
 import {line,type Destination} from './hud.ts'
 import {mapAreas,type Campus} from './data.ts'
@@ -42,6 +43,7 @@ export class Aerial {
   scene=new T.Scene()
   sky=new T.HemisphereLight(0xeaf0ff,0x828e90)
   sun=new T.DirectionalLight(0xfff3dc)
+  private prepareSurface?:()=>void
   private paint:(x:number,z:number,w:number,h:number)=>Promise<void>
   dispose(){
     this.scene.traverse(node=>{
@@ -58,6 +60,7 @@ export class Aerial {
   constructor(data:FlightData,ground:Ground,mobile:boolean,aligned=false){
     const rnd=random(312),blocks=new Batch()
     const shadow:{x:number,z:number,r:number}[]=[]
+    const stage=flights.get(ground)
     const map=new T.CanvasTexture(document.createElement('canvas'))
     map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
     const geo=new T.PlaneGeometry(1,1,240,240).rotateX(-Math.PI/2)
@@ -69,7 +72,7 @@ export class Aerial {
       const c=map.image as HTMLCanvasElement
       const dimension=(n:number)=>aligned?Math.floor(n*px/240)*240:Math.ceil(n*px)
       c.width=dimension(w);c.height=dimension(h)
-      const g=c.getContext('2d',{alpha:false})!
+      const g=c.getContext('2d',{alpha:!!stage})!
       g.fillStyle='#6c854a';g.fillRect(0,0,c.width,c.height)
       g.translate(c.width/2,c.height/2);g.scale(c.width/w,c.height/h);g.translate(-cx,-cz)
       g.lineJoin=g.lineCap='round'
@@ -126,6 +129,11 @@ export class Aerial {
           if(rnd()<(bank.occupancy??.56)){
             if(bank.parallel)g.rotate(Math.PI/2)
             g.fillStyle='#282a32';g.fillRect(-1.13,-2.01,1.98,4.61)
+            if(stage){
+              g.globalCompositeOperation='destination-out';g.globalAlpha=.37
+              g.fillRect(-1.13,-2.01,1.98,4.61)
+              g.globalCompositeOperation='source-over';g.globalAlpha=1
+            }
             g.fillStyle=cars[Math.floor(rnd()*cars.length)];g.fillRect(-.89,-2.2,1.78,4.4)
             g.fillStyle='#353a40';g.fillRect(-.84,-1.36,1.68,.72);g.fillRect(-.84,.92,1.68,.49)
           }
@@ -144,10 +152,17 @@ export class Aerial {
       g.fillStyle=g.createPattern(grain,'repeat')!
       g.fillRect(cx-w/2,cz-h/2,w,h)
       g.fillStyle='#16243650'
-      for(const b of data.blocks){
-        g.save();g.translate(-b.h*.39,b.h*.23);line(g,b.p,true);g.fill();g.restore()
+      // Opaque land does not need opacity. Retain the painted shadow
+      // transmission there so snow can replace paint without erasing shade.
+      const shade=()=>{
+        if(stage){g.globalCompositeOperation='destination-out';g.fill();g.globalCompositeOperation='source-atop'}
+        g.fill()
       }
-      for(const {x,z,r} of shadow){g.beginPath();g.arc(x,z,r,0,2*Math.PI);g.fill()}
+      for(const b of data.blocks){
+        g.save();g.translate(-b.h*.39,b.h*.23);line(g,b.p,true);shade();g.restore()
+      }
+      for(const {x,z,r} of shadow){g.beginPath();g.arc(x,z,r,0,2*Math.PI);shade()}
+      g.globalCompositeOperation='source-over'
       const points:[number,number][]=[]
       for(let i=0;i<coords.count;i++){
         const x=cx+(uv.getX(i)-.5)*w,z=cz+(.5-uv.getY(i))*h
@@ -222,8 +237,14 @@ export class Aerial {
     skip(data.treeCount??cursor)
     this.sun.position.set(35,55,-24)
     this.scene.background=new T.Color(0x8c997e)
-    this.scene.add(new T.Mesh(geo,new T.MeshLambertMaterial({map})),trees,
-      blocks.mesh(surfaced(false),false),this.sky,this.sun)
+    const land=new T.Mesh(geo,new T.MeshLambertMaterial({map}))
+    const skyline=blocks.mesh(surfaced(false),false)
+    this.scene.add(land,trees,skyline,this.sky,this.sun)
+    // Share the live coating uniforms, including during a cached flight.
+    if(stage)this.prepareSurface=()=>stage.prepare?.()
+    stage?.track(land.material,'flight')
+    stage?.track(skyline.material,'skyline')
+    stage?.discover(this.scene)
   }
   async fly(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,from:{x:number,y:number,z:number,yaw:number},
     to:Destination,night:number,interior:boolean,draw:()=>void,arrive:()=>Promise<void>,
@@ -256,6 +277,7 @@ export class Aerial {
     let ahead:ReturnType<typeof prepare>
     const compose=(mix:number)=>{
       if(mix<=0){draw();return}
+      active.prepareSurface?.()
       if(mix>=1){renderer.render(active.scene,camera);return}
       renderer.setRenderTarget(layer)
       try{renderer.render(active.scene,camera)}finally{renderer.setRenderTarget(null)}

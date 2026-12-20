@@ -283,6 +283,7 @@ export class Room {
     group.position.set(this.origin[0],this.y,this.origin[1]);group.rotation.y=this.yaw
     const light=this.gfx.lights.acquire(this)
     const material=this.gfx.material(undefined,light)
+    this.gfx.surfaceStage?.interior(material,'room/'+this.l.b.id+'/'+this.level)
     this.ready=light.ready
     this.release=()=>{material.dispose();light.release()}
     if(m.indices.length){

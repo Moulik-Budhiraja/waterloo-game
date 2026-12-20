@@ -1,3 +1,4 @@
+import {travel} from './things/surface-weather-layer/vehicles.ts'
 import {action as boardAction} from './things/localized-text-system/controls.ts'
 import {ref,literal} from './things/localized-text-system/index.ts'
 import {english} from './things/localized-text-system/screen.ts'
@@ -144,7 +145,7 @@ export class Lrv {
   }
   fit(gfx:Graphics,film:T.Material){
     this.modules=cars.map((_,i)=>section(gfx,film,i,this.path.south))
-    for(const s of this.modules)this.group.add(s.object)
+    for(const s of this.modules){travel(s.object,0,3.5,0);this.group.add(s.object)}
     const unit=bellows(gfx)
     this.connectors=joints.map(()=>unit.clone())
     this.group.add(...this.connectors)

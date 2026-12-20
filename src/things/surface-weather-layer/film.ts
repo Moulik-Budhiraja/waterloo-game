@@ -1,8 +1,15 @@
 import type {Environment} from '../environment-state/index.ts'
 
 export const clamp=(n:number)=>Math.min(1,Math.max(0,n))
-export function supply(s:Pick<Environment,'precipitation'|'wetness'>){
-  return ['drizzle','rain','mixed','freezingRain'].includes(s.precipitation)?s.wetness:0
+// A field pin is a final override. Keep the underlying precipitation
+// estimate advancing while it is hidden, including a provider's fade.
+export function incoming(rate:number,amount:number,base:number){
+  const strength=Math.min(1,Math.max(.27,.204+.342*Math.sqrt(rate)))
+  return clamp(amount/strength*Math.min(1,base+strength))
+}
+export function supply(s:Pick<Environment,'precipitation'|'wetness'|'origins'|'rateMmH'|'rain'>){
+  if(!['drizzle','rain','mixed','freezingRain'].includes(s.precipitation))return 0
+  return s.origins?.wetness==='pin'?incoming(s.rateMmH,s.rain,.24):s.wetness
 }
 export const catchment=(E:number,up:number)=>E*clamp(.25+.75*up)
 export const retention=(distance:number)=>120+480*clamp(1-distance)

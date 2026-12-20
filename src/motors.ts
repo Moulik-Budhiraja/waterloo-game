@@ -5,6 +5,7 @@ import type {Car} from './stalls.ts'
 import {Batch} from './mesh.ts'
 import {Grid} from './geo.ts'
 import {URL_BASE} from './graphics.ts'
+import {fleets} from './things/surface-weather-layer/vehicles.ts'
 import type {Ground} from './height.ts'
 import {Beams} from './streets-beams.ts'
 
@@ -132,6 +133,7 @@ export class Motors {
   group=new T.Group()
   panes:T.InstancedMesh[]=[]
   bins:T.InstancedMesh[]=[]
+  receivers:T.Matrix4[][]=[]
   state:T.InstancedBufferAttribute[]=[]
   openDoor?:Car
   parked:number[]=[]
@@ -168,6 +170,7 @@ export class Motors {
     this.sky=new T.CubeCamera(1.3,330,target)
     const mat=clearCoat(target.texture,this.night,this.rain,this.sun)
     if(ground){
+      fleets.set(ground,this)
       this.beams=new Beams(ground,mobile?56:104)
       this.group.add(this.beams.mesh)
     }
@@ -195,7 +198,7 @@ export class Motors {
       batch.frustumCulled=false
       batch.castShadow=i<4;batch.receiveShadow=true
       batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
-      this.group.add(batch);this.bins.push(batch)
+      this.group.add(batch);this.bins.push(batch);this.receivers.push([])
     }
     for(const car of cars)this.map.add(car,car.x,car.z)
   }
@@ -215,6 +218,7 @@ export class Motors {
       if(detail)this.near++
       const m=this.bins[car.body+(detail?0:4)]
       if(m.count>=m.instanceMatrix.count)continue
+      this.receivers[car.body+(detail?0:4)][m.count]=car.matrix
       m.setColorAt(m.count,color.setHex(car.coat))
       m.setMatrixAt(m.count++,car.matrix)
       if(d<118**2&&this.shade.count<this.shade.instanceMatrix.count)this.shade.setMatrixAt(this.shade.count++,car.matrix)
@@ -255,6 +259,7 @@ export class Motors {
       if(b.count===b.instanceMatrix.count)continue
       const signal=(time+d.priority)% .846<.42?d.blinker:0
       const n=b.count++
+      this.receivers[i][n]=d.matrix
       const wet=b.geometry.getAttribute('_wet') as T.InstancedBufferAttribute
       wet.setX(n,d===this.occupied?this.coating:-1)
       wet.needsUpdate=true

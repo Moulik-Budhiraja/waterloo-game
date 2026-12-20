@@ -1,3 +1,4 @@
+import {roles} from './things/surface-weather-layer/shader.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {local,random,type Pt} from './geo.ts'
@@ -109,6 +110,7 @@ function waterTables(site:CampusProps,paths:Jet[],base:number){
 function jets(site:CampusProps,paths:Jet[],base:number){
   const count=23,drop=new T.SphereGeometry(.027,5,4)
   const water=new T.MeshPhongMaterial({color:0xafdff1,emissive:0x274d62,specular:0xffffff,shininess:144,transparent:true,opacity:.794,depthWrite:false})
+  roles.set(water,'ignore')
   const droplets=new T.InstancedMesh(drop,water,paths.length*count)
   droplets.name='Waterloo Park spray'
   droplets.frustumCulled=false

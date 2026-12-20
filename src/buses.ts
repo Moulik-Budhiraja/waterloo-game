@@ -1,3 +1,4 @@
+import {travel} from './things/surface-weather-layer/vehicles.ts'
 import * as T from 'three'
 import {local} from './geo.ts'
 import {busway} from './rail-line.ts'
@@ -221,6 +222,7 @@ export function buses(site:CampusProps,glass:Batch){
 function movingCoach(site:CampusProps,t:Trip){
   const {x,y,z,u,v,angle,span}=t
   const windows=new Batch(),body=new Batch(),group=site.coachGroup
+  travel(group,x,y+3.3,z)
   const points=passengerArea(site,t,windows)
   body.frame(x,y,z,angle,()=>bus(body,site.gfx,t))
   group.add(body.mesh(site.gfx.walls),windows.mesh(new T.MeshPhongMaterial({

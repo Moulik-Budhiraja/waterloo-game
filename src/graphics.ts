@@ -1203,7 +1203,7 @@ export class Graphics {
           }`)+'\n#include <opaque_fragment>')
     }
     this.finishes?.track(m,control?'fields':interior?'rooms':'built')
-    if(!interior)this.surfaceStage?.track(m,!!control)
+    this.surfaceStage?.track(m,interior?'rooms':!!control)
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m
   }

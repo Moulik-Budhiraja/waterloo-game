@@ -1,3 +1,4 @@
+import {roles} from './things/surface-weather-layer/shader.ts'
 import * as T from 'three'
 import type {Graphics} from './graphics.ts'
 import {Batch,type V,STEEL,PAINT,LIGHT,TERMINAL,UPHOLSTERY} from './mesh.ts'
@@ -36,6 +37,7 @@ export type Section={object:T.Group,leaves:Leaf[]}
 export function windows(street?:T.CubeTexture,air?:Graphics['air']){
   const mat=new T.MeshBasicMaterial({transparent:true,side:T.DoubleSide,depthWrite:false,color:0x1f2833})
   mat.forceSinglePass=true
+  if(street)roles.set(mat,'rail')
   mat.onBeforeCompile=s=>{
     if(!street)return
     s.uniforms.street={value:street}

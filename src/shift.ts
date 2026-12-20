@@ -1,3 +1,4 @@
+import {travel} from './things/surface-weather-layer/vehicles.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {copy,fixed,phrase,revision as textRevision} from './things/localized-text-system/screen.ts'
@@ -69,6 +70,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   const batch=new Batch()
   bus(batch,gfx,trip,true)
   coach.add(shell,batch.mesh(gfx.walls));scene.add(coach)
+  travel(coach,0,3.3,0)
   const display=destination()
   for(const [x,y,z,w,h,a] of [[5.975,2.664,0,2.15,.30,Math.PI/2],[2.966,2.254,1.35,1.55,.27,0]]){
     const face=new T.Mesh(new T.PlaneGeometry(w,h),display.mat)

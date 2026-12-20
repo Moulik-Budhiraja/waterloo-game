@@ -100,6 +100,7 @@ export class Atmosphere {
   flares:ReturnType<typeof lights>
   plume:ReturnType<typeof steam>
   roof:Shelter
+  coatings:Graphics['surfaceStage']
   fog:T.FogExp2
   sun:T.DirectionalLight
   dome:T.HemisphereLight
@@ -110,6 +111,7 @@ export class Atmosphere {
     this.fog=scene.fog as T.FogExp2
     for(const l of plan.layouts)for(const door of l.doors)a.add(door.x,l.b.base+3.1,door.z,6.4,.81)
     a.bake()
+    this.coatings=gfx.surfaceStage
     this.roof=new Shelter(a,scene,shelters,mobile)
     this.drops=particles(a,mobile,gfx.time)
     this.flares=lights(a)
@@ -168,6 +170,6 @@ export class Atmosphere {
     this.flares.visible=night>.001
   }
   view(renderer:T.WebGLRenderer,camera:T.Camera,force=false){
-    if(this.drops.visible||this.air.wetness.value||this.air.snowpack.value)this.roof.update(renderer,camera,force)
+    if(this.drops.visible||this.air.wetness.value||this.air.snowpack.value||this.coatings?.needsShelter?.())this.roof.update(renderer,camera,force)
   }
 }

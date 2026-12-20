@@ -3,10 +3,14 @@ import {ground,point,validId,type Point,type Correction} from '../environment-st
 import type {Surfaces} from '../ground-surfaces/index.ts'
 import {Film,catchment,distance,retention,supply,transmission,type Position,type Crown} from './film.ts'
 
+import {surfaceAt,hash} from '../material-library/index.ts'
+import {Winter,winter,dawn,slope} from './winter.ts'
+import {Path} from './motion.ts'
+
 export const id='surface-weather-layer'
 type Vector=readonly [number,number,number]
 export type Hit=Point & {normal?:Position|Vector,level?:string,part?:string,owner?:string,code?:number,
-  family?:string,rest?:Vector,tree?:number,triangle?:string,run?:string}
+  family?:string,rest?:Vector,tree?:number,triangle?:string,run?:string,object?:object,face?:{a:number},seed?:number}
 type Notice={revision:number,oldRevision:number,instant:number,parts:string[],bounds:number[]|null,changed:string[]}
 type Channel='wetness'|'snowDepthM'|'ice'|'frost'
 const families:Record<number,string>={1:'vegetation',3:'concrete',4:'pavers',5:'asphalt',43:'concrete',44:'asphalt',45:'concrete',74:'concrete',168:'concrete',171:'concrete'}
@@ -22,7 +26,10 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
   signal:AbortSignal,committed:()=>number,materialsReady:()=>Promise<void>){
   let city=env.current(),revision=1
   let history=new Film(city.instant,supply(city)),observed=false
-  let active=history
+  let active=history,solids=new Winter(city.instant,winter(city)),snow=solids
+  let inferred=false
+  const paths=new Map<string,Path>()
+  const pathKey=(key:string,rest:readonly number[])=>JSON.stringify([key,...rest])
   const failures=new Set<string>(),known=new Set<string>()
   const listeners=new Map<string,(event:Notice)=>void>()
   const report=(key:string)=>{
@@ -32,28 +39,45 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     observed=true
     const {x,y,z}=p,level=p.level??'ground'
     const face=index.groundAt(x,z,level)
+    const source=p.object?surfaceAt({object:p.object,face:p.face,groundClass:p.code}):null
     const normal=unit(p.normal??face?.normal)
     const rest:Vector=p.rest?[...p.rest]:[x,y,z]
     requireValid(rest.length===3&&rest.every(Number.isFinite))
     const code=p.code??face?.code??0
     const tree=transmission(p,crowns(p),p.tree,row=>report('Invalid crown '+row))
     const E=s.exposure==='unknown'?1:s.exposure==='inside'||s.exposure==='covered'?0:tree
-    const A=catchment(E,normal[1]),T=retention(distance(rest[0],rest[2]))
-    const wetness=film.sample(A,T)
+    const up=normal[1],A=catchment(E,up),B=E*slope(up)
+    const seed=p.seed??(level==='ground'?17:hash(p.owner??source?.owner??level,p.part??source?.part??p.surface??level,p.family??source?.family??''))
+    const T=retention(distance(rest[0],rest[2],seed))
     const downhill=Math.hypot(normal[0],normal[2])||1
     const key=p.surface??s.surface??(level==='ground'?ground(x,z):level+'/'+(p.part??face?.part))
-    return freeze({key,revision,instant:film.instant,rest,world:[x,y,z],normal,level,class:code,
-      owner:p.owner??face?.owner??id,part:p.part??face?.part??key,triangle:p.triangle??face?.triangle??null,
-      run:p.run??face?.run??null,family:p.family??(level.startsWith('deck-')?'wood':families[code]??null),
+    const deposits=paths.get(pathKey(key,rest))?.read(film,snow,T,{A,B,up})??
+      {wetness:film.sample(A,T),...snow.sample(A,B)}
+    const frost=A*dawn(s)
+    return freeze({key,revision,instant:film.instant,inferred,seed,A,B,rest,world:[x,y,z],normal,level,class:code,
+      owner:p.owner??source?.owner??face?.owner??id,part:p.part??source?.part??face?.part??key,triangle:p.triangle??face?.triangle??null,
+      run:p.run??face?.run??null,family:p.family??source?.family??(level.startsWith('deck-')?'wood':families[code]??null),
       exposure:s.exposure,E,throughfall:tree,crownSource:'inferred',drainage:[normal[0]/downhill,normal[2]/downhill],
-      wetness,snowDepthM:s.snowDepthM,ice:s.ice,frost:0,dryingSeconds:wetness*T,T,
-      activeOwner:id,provenance:{wetness:'estimate',snowDepthM:s.origins.snowDepthM,ice:s.origins.ice,frost:'legacy'}})
+      ...deposits,frost,celsius:s.celsius,dryingSeconds:deposits.wetness*T,T,
+      activeOwner:id,provenance:{wetness:'estimate',snowDepthM:snow.rows.at(-1)!.measured?city.origins.snowDepthM:'estimate',ice:'estimate',frost:'estimate'}})
   }
   type Estimate=ReturnType<typeof model>
   type Contributor={owner:string,reader:(hit:Estimate)=>number|null}
   const writers=new Map<Channel,Contributor>()
-  let reading=false
-  function check(){signal.throwIfAborted();requireValid(!reading)}
+  // Retain the result of real specialist contact reads for the matching
+  // terrain or floor cell. Never invoke a JavaScript owner per fragment.
+  const contacts=new Map<string,Partial<Record<Channel,number>>>()
+  let contactRevision=0
+  function clearContacts(){
+    if(!contacts.size)return
+    contacts.clear();contactRevision++
+  }
+  let reading=false,stopped=false
+  function check(){
+    signal.throwIfAborted()
+    if(stopped)throw new DOMException('Surface weather stopped','AbortError')
+    requireValid(!reading)
+  }
   function replacements(hit:Estimate){
     const values:Partial<Record<Channel,number>>={}
     const sources:Partial<Record<Channel,string>>={}
@@ -68,6 +92,11 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
         }catch{report('Invalid '+channel+' from '+owner)}
       }
     }finally{reading=false}
+    if(writers.size&&(hit.key.startsWith('ground/')||hit.key.startsWith('room/'))){
+      if(Object.keys(values).length){
+        contacts.set(hit.key,values);contactRevision++
+      }else if(contacts.delete(hit.key))contactRevision++
+    }
     return {values,sources}
   }
   function resolveHit(p:Hit,s:Environment){
@@ -84,12 +113,12 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     const q=point(p)
     if(p.normal)unit(p.normal)
     if(p.rest)requireValid(p.rest.length===3&&p.rest.every(Number.isFinite))
-    const level=p.level??'ground'
+    const level=p.level??(p.object?'object':p.surface&&!p.surface.startsWith('ground/')?p.surface.split('/')[0]:'ground')
     const face=index.groundAt(p.x,p.z,level)
     if(!face&&(!p.normal||(!p.part&&!p.surface)))return null
     if(level!=='ground'&&!q.surface&&!face&&!p.part)return null
     const surface=q.surface??(level==='ground'?ground(q.x,q.z):level+'/'+(p.part??face!.part))
-    const request:Query={p:{...p,surface}}
+    const request:Query={p:{...p,level,surface}}
     query=request
     let s:Environment
     try{s=env.at({...q,surface})}finally{query=undefined}
@@ -103,12 +132,16 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       }
     }
     result.dryingSeconds=result.wetness*hit.T
-    result.activeOwner=provenance.wetness==='estimate'?id:provenance.wetness
-    if(face&&s.exposure!=='unknown')known.add(surface)
+    result.activeOwner=Object.values(provenance).find(v=>v==='pin')??
+      Object.values(provenance).find(v=>v==='durable')??Object.values(sources)[0]??id
+    if((level!=='ground'||surface===ground(p.x,p.z))&&(face||p.part&&p.normal)&&s.exposure!=='unknown')known.add(surface)
     return freeze(result)
   }
+  let batch:{parts:string[],bounds:number[]|null,channels:string[]}|undefined
   function publish(changed:string[],parts:string[]=[]){
-    const event=freeze({oldRevision:revision,revision:++revision,instant:city.instant,parts:[...parts],bounds:null,changed:[...changed]})
+    const event=freeze({oldRevision:revision,revision:++revision,instant:city.instant,
+      parts:batch?.parts??[...parts],bounds:batch?.bounds??null,changed:batch?.channels??[...changed]})
+    batch=undefined
     for(const [owner,fn] of [...listeners])if(listeners.get(owner)===fn)try{fn(event)}catch{report('Listener '+owner)}
   }
   const unsubscribe=env.subscribe(id,event=>{
@@ -117,21 +150,44 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
     // The automatic weather producer can join this same host setup
     // batch after us. Its initial front precedes any elapsed interval.
     if(!observed&&history.rows[0].from===city.instant&&prior.origins.precipitation!=='provider'&&
-      city.origins.precipitation==='provider')history=new Film(city.instant,supply(city))
+      city.origins.precipitation==='provider'){
+      history=new Film(city.instant,supply(city));solids=new Winter(city.instant,winter(city))
+    }
+    inferred=city.instant-prior.instant>1000
+    snow=city.instant===committed()?solids:solids.copy()
+    snow.set(city.instant,winter(city))
     active=city.instant===committed()?history:history.copy()
     active.set(city.instant,supply(city))
     publish(event.changed)
   })
   const groundOff=index.groundChanged((_,parts)=>publish(['geometry'],parts))
   const unregister=env.register(id,id,(s,p)=>{
-    if(!p||!s.surface?.startsWith('ground/'))return
+    if(!p||(!query&&!s.surface?.startsWith('ground/')))return
     const result=resolveHit(query?.p??p,s)
     if(query)query.result=result
     const {frost,...values}=result.values
-    return {wetness:result.hit.wetness,...values}
+    const {wetness,snowDepthM,ice}=result.hit
+    return {wetness,snowDepthM,ice,...values}
   })
   const service={
     sample,
+    // Called by a transform owner after motion, never by an observer.
+    move(p:Hit,options:{parent?:string,fracture?:boolean}={}){
+      check()
+      requireValid(p.surface&&p.normal&&p.rest&&city.instant===committed())
+      const hit=sample(p)
+      if(!hit)return null
+      const key=pathKey(hit.key,hit.rest)
+      const path=paths.get(key)??new Path()
+      const face={A:hit.A,B:hit.B,up:hit.normal[1]}
+      const parent=options.parent&&paths.get(pathKey(options.parent,hit.rest))
+      const start=options.fracture?{wetness:0,ice:0,snowDepthM:0}:
+        parent&&parent.read(active,snow,hit.T,face)||hit
+      path.commit(hit.instant,start,face)
+      paths.set(key,path)
+      env.invalidate(id)
+      return sample(p)
+    },
     contact(body:object){
       check()
       return sample(index.groundContact(body))
@@ -146,7 +202,7 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       })
       try{
         await Promise.race([Promise.all([index.groundReady(keys,groundVersion),materialsReady()]),interrupted])
-        signal.throwIfAborted()
+        check()
         if(groundVersion!==index.revision)throw Error('Ground changed during material preparation')
         return revision
       }finally{signal.removeEventListener('abort',cancel)}
@@ -160,9 +216,9 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       check();requireValid(validId(owner)&&typeof reader==='function'&&!writers.has(channel)&&
         ['wetness','snowDepthM','ice','frost'].includes(channel))
       const entry={owner,reader}
-      writers.set(channel,entry);env.invalidate(id)
+      writers.set(channel,entry);clearContacts();env.invalidate(id)
       return ()=>{
-        if(writers.get(channel)===entry){check();writers.delete(channel);env.invalidate(id)}
+        if(writers.get(channel)===entry){check();writers.delete(channel);clearContacts();env.invalidate(id)}
       }
     },
     correct(rows:Correction[]){
@@ -170,12 +226,26 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
       const saved=env.save().changes
       requireValid(Array.isArray(rows))
       for(const r of rows)requireValid(r&&(known.has(r.surface)||saved.some(s=>s.surface===r.surface)))
-      env.change(id,rows)
+      const parts=rows.map(r=>r.surface)
+      const channels=[...new Set([...saved.filter(r=>parts.includes(r.surface)),...rows].flatMap(r=>Object.keys(r.values??{})))]
+      const bounds=parts.reduce<number[]|null>((a,key)=>{
+        if(!a||!key.startsWith('ground/'))return null
+        const [,i,j]=key.split('/').map(Number)
+        if(!Number.isSafeInteger(i)||!Number.isSafeInteger(j))return null
+        return [Math.min(a[0],i/2),Math.min(a[1],j/2),Math.max(a[2],(i+1)/2),Math.max(a[3],(j+1)/2)]
+      },[Infinity,Infinity,-Infinity,-Infinity])
+      batch={parts,channels,bounds}
+      try{env.change(id,rows)}finally{batch=undefined}
     }
   }
-  return {service,film:()=>active,failures,report,
-    reset(){active=new Film(city.instant,supply(city))},
-    restore(){active=history},
-    stop(){unsubscribe();groundOff();unregister();listeners.clear();writers.clear();known.clear()}}
+  return {service,film:()=>active,solid:()=>snow,failures,report,
+    contacts,contactRevision:()=>contactRevision,committed:()=>active===history,
+    reset(){active=new Film(city.instant,supply(city));snow=new Winter(city.instant,winter(city))},
+    restore(){active=history;snow=solids},
+    stop(){
+      if(stopped)return
+      stopped=true
+      unsubscribe();groundOff();unregister();listeners.clear();writers.clear();known.clear();paths.clear();clearContacts()
+    }}
 }
 export type SurfaceWeather=ReturnType<typeof install>['service']
