@@ -89,7 +89,8 @@ export function render(score,variant){
     const reset=gap?1:0
     for(let j=start;j<end;j++){
       const u=(j-start)/(end-start),fade=Math.min(1,(end-j)/330,(j-start+1)/148)
-      const tone=low+(high-low)*(.48*(1-j/score.frames)+(stress?.56:0)+.18*reset-.24*landing*u)
+      const t=mark.tone
+      const tone=t?t.contour[0]+(t.contour[1]-t.contour[0])*(j-t.first)/(t.last-t.first):low+(high-low)*(.48*(1-j/score.frames)+(stress?.56:0)+.18*reset-.24*landing*u)
       f0+=(tone+2.5*Math.sin(j*.00064)-f0)*.002
       phase=(phase+f0/48000)%1
       const current=phase<.42?.5-.5*Math.cos(Math.PI*phase/.42):phase<.65?Math.cos(Math.PI*(phase-.42)/.46):0
@@ -111,4 +112,39 @@ export function render(score,variant){
     last=end
   }
   return out
+}
+
+// Private arrival announcements. Inferred syllable groups with
+// level and falling F0 targets for the Mandarin syllables and a longer
+// stressed vowel for the Arabic article/noun. No accent sign-off.
+export function arrival(id){
+  const line=ref('subtitles-and-captions.speech.arrival')
+  const phrases=[],words=[],marks=[]
+  function phrase(id,start,end,language,script,writtenLanguage){
+    const original=script.map(([word])=>word).join(language==='cmn'?'':' ')
+    phrases.push({id,start,end,line,language,original,...writtenLanguage&&{writtenLanguage}})
+    let at=start
+    for(const [word,part,contour] of script){
+      const first=at
+      for(const item of part.split(' ')){
+        const [,phone,ms]=item.match(/^([a-z]+)(\d+)$/)
+        marks.push({phone,start:at,end:at+=Number(ms)*48,stress:ms>=90})
+      }
+      if(contour)for(const m of marks.filter(m=>m.start>=first))m.tone={first,last:at,contour}
+      words.push({start:first,end:at,word})
+      at+=240
+    }
+    if(at>end)throw Error('Long arrival')
+  }
+  if(id==='fr'){
+    phrase('F',0,96000,'fr',[['L’autobus','l72 o108 t48 o93 b70 u120 s104'],['est','eh118'],['là.','l87 a211']])
+  }else{
+    if(id==='station')phrase('A',0,48000,'cmn',[
+      ['公','k39 o78 ng56',[206,206]],['交','ch47 y30 a52 w45',[207,207]],
+      ['车','ch67 ax84',[211,209]],['到','d47 a88 w61',[219,151]],['了。','l53 ax101',[166,150]]
+    ],'zh-Hans')
+    phrase('B',48000,96000,'ar',[['وصلت','w39 a59 s64 a52 l42 a54 t46'],['الحافلة.','i40 l43 h62 a118 f68 i50 l47 a84']])
+  }
+  return {frames:id==='gap'?144000:96000,revision:1,method:'WW formants 1 / authored arrival score',
+    language:phrases[0].language,map,phrases,words,phones:marks}
 }

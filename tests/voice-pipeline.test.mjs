@@ -91,7 +91,7 @@ test('half-open samples, seek, one-sample attack and original integer clock',()=
 // A controlled mixer and asset owner surround the real voice instrument,
 // producer token, caption session and sample clock. No fixture enters public.
 function scenario(){
-  const body={},ctx={currentTime:0,createBufferSource(){
+  const body={},ctx={currentTime:0,createGain:()=>({gain:{cancelScheduledValues(){},setValueAtTime(){}},connect(){},disconnect(){}}),createBufferSource(){
     const src={connect(){},disconnect(){},start(){},stop(){}}
     sources.push(src)
     return src
@@ -297,4 +297,342 @@ test('a fresh attempt does not inherit a prior load failure or revive a missed l
   assert.equal(f.v.speak(r(3)).state,'started')
   assert.equal(f.events.filter(e=>e.event==='started').length,1)
   f.v.stop()
+})
+
+import {AudioService} from '../src/things/audio-system/index.ts'
+import {paths,receiver,filter} from '../src/things/voice-pipeline/routes.ts'
+import {originals} from '../tools/things/subtitles-and-captions/coverage.mjs'
+
+const arrival=ref('subtitles-and-captions.speech.arrival')
+const at=x=>({x,y:0,z:0})
+const A={id:'A',line:arrival,start:0,end:48000,language:'cmn',writtenLanguage:'zh-Hans',original:originals[0][1]}
+const B={id:'B',line:arrival,start:48000,end:96000,language:'ar',original:originals[1][1]}
+function recording(phrases,frames=96000){
+  const first=phrases[0],language=first.language
+  const marks={...score,frames,language,phrases,phones:phrases.map(({start,end})=>({start,end,phone:'a'})),
+    words:phrases.map(({start,end,original})=>({start,end,word:original.replace(/\s/gu,'')}))}
+  return {...takes[2],single:true,line:first.line,original:phrases.map(p=>p.original).join(' '),
+    language,score:marks,timing:hash(marks),rights:{...takes[2].rights,language,languages:{ar:'local'}}}
+}
+
+// Deterministic device clock with the real mixer, policy-facing sources,
+// geometry, transport, caption session and lease identity. Browser tests
+// separately render the filters and MP3s on a physical Web Audio graph.
+async function device(track=recording([A,B]),change={}){
+  const sources=[],notices=[],cues=[],pins=new Set(),audio=new AudioService(()=>()=>{})
+  const param=()=>({events:[],setValueAtTime(...args){this.events.push(args)},cancelScheduledValues(){},linearRampToValueAtTime(){}})
+  const node=()=>({gain:param(),pan:param(),Q:param(),frequency:param(),connect(v){return v},disconnect(){}})
+  const ctx={currentTime:0,sampleRate:48000,createGain:node,createWaveShaper:node,createBiquadFilter:node,
+    createConvolver:node,createStereoPanner:node,createBuffer:()=>({getChannelData:()=>({set(){}})}),
+    createBufferSource(){
+      const source={...node(),connect(v){this.dry=v},start(...args){this.args=args},stop(){this.stopped=true}}
+      sources.push(source)
+      return source
+    }}
+  audio.attach(ctx,node());audio.gate(true)
+  let locale='en-CA',known,notify,valid=true,body={},revoked
+  const book=resolver()
+  const cc=session({resolve:r=>book.resolve(r,locale),describe:book.describe,read:()=>({locale})},
+    undefined,()=>ctx.currentTime*1000,()=>{})
+  cc.start()
+  audio.observe(cue=>{cues.push(cue);cc.receive(cue,cue.interrupted)})
+  const residents={
+    get:()=>({...nora,languages:['en','cmn','ar'],conditions:[]}),fact(){},forBody:b=>b===body?nora.id:undefined,
+    known:()=>({name:known}),subscribe(_,fn){notify=fn;return ()=>{}}
+  }
+  const d={assetId:track.asset,revision:1,owner:'voice-pipeline',path:'private',areas:['portable:probe'],take:track.take,
+    bus:'speech',category:'speech',channels:1,rate:48000,lufs:-20,dbtp:-3,digest:track.digests[0],
+    timing:{digest:track.timing,frames:track.score.frames}}
+  const assets={lookup:()=>({available:true,deliveries:[d],credits:[{...d,creator:'test',licence:'test'}]}),
+    verifyRights:()=>({approved:true}),subscribe(fn){revoked=fn;return ()=>{}},
+    async prepare(){
+      const live=new Set(),frames=track.score.frames
+      const chunk=async index=>{
+        const first=index*192000,buffer={length:Math.min(frames-first,192000),getChannelData:()=>Float32Array.of(.1)}
+        const pin={buffer,index,first,release(){pins.delete(pin);live.delete(pin)}}
+        live.add(pin);pins.add(pin)
+        assert(live.size<=2)
+        return pin
+      }
+      return {first:await chunk(0),count:Math.ceil(frames/192000),chunk,check(){},dispose(){for(const p of live)p.release()}}
+    }}
+  const controller=new AbortController()
+  const v=new Voices({audio,assets,residents,captions:cc.service,enabled:()=>true,signal:controller.signal,
+    takes:[track],reference:true,checkpoint(){}})
+  v.subscribe(e=>notices.push(e))
+  const r={producer:'programme',serial:1,speaker:nora.id,line:track.line,language:track.language,
+    original:track.original,valid:()=>valid,occurrence:'play',exchange:'station',route:'radio',point:()=>at(2),
+    addressee:'public',priority:20,recorded:true,pinnedTake:'2',...change}
+  if(change.live)Object.assign(r,{recorded:false,body})
+  const status=await v.prepare(r)
+  if(change.expectMissing){
+    assert.equal(status,'missing rendition')
+    assert.equal(v.speak(r).reason,'missing rendition')
+    assert.equal(sources.length,0)
+    v.stop();audio.dispose();cc.stop()
+    return
+  }
+  assert.equal(status,'ready')
+  let seconds=0
+  const clock=()=>seconds
+  const token=change.live?v.speak(r):v.programme(r,clock,track.score.phrases)
+  assert.equal(token.state,'started',token.reason)
+  return {v,token,notices,sources,cues,audio,cc,r,clock,ctx,
+    active:()=>cc.service.read().active,position:x=>seconds=x,
+    advance(time,cursor=time){ctx.currentTime=time;seconds=cursor;cc.tick();v.update();audio.refresh()},
+    locale:x=>{locale=x;cc.refresh()},name:x=>{known=x;notify({ids:[nora.id],kinds:['observation']})},
+    loseBody:()=>{body={}},invalidate:()=>valid=false,revoke:()=>revoked({event:'revoked',assetId:track.asset}),
+    async close(){
+      v.stop();audio.dispose();cc.stop()
+      await new Promise(r=>setImmediate(r))
+      assert.equal(v.coverage().registrations+audio.stats().handles+pins.size,0)
+    }}
+}
+
+test('pinned phone uses one dry source through the ear, speaker, out of range and hangup',async()=>{
+  let x=1
+  const f=await device(recording([score.phrases[0]]),{live:true,route:'phone',point:()=>at(x),priority:30})
+  const {token,notices,audio,v}=f
+  assert.equal(audio.activeCues()[0].position,undefined)
+  assert.equal(audio.activeCues()[0].gain,.8)
+  assert(!token.mute('microphone'))
+  f.advance(.5)
+  assert(token.reroute('speaker'))
+  assert.equal(v.mouth(token).sample,24000)
+  assert.equal(f.sources.length,1)
+  assert.equal(audio.activeCues()[0].gain,.8)
+  x=2;f.advance(.6)
+  assert.equal(audio.activeCues()[0].gain,.4)
+  f.loseBody();f.advance(.65)
+  assert.equal(v.mouth(token),undefined)
+  assert.equal(token.state,'started')
+  x=8;f.advance(.7)
+  assert.equal(audio.activeCues().length+f.active().length,0)
+  f.advance(.8);token.interrupt('hangup')
+  x=1;assert(!token.move());assert(!token.reroute('phone'))
+  assert.equal(notices.filter(e=>e.event==='started').length,1)
+  assert.equal(notices.filter(e=>e.event==='ended').length,1)
+  await f.close()
+})
+
+test('bilingual programme interrupts only an exact occurrence, then seeks on the same registration',async()=>{
+  const f=await device(),{token,sources,v}=f
+  const first=token.current(),entry=f.active()[0]
+  assert.deepEqual(first,{id:'A',occurrence:1})
+  assert.equal(v.mouth(token),undefined)
+  assert.equal(entry.original.lang,'zh-Hans')
+  f.advance(.25);f.locale('fr-CA')
+  assert.equal(f.active()[0].token,entry.token)
+  assert.equal(f.active()[0].runs.at(-1).text,'L’autobus est là.')
+  f.advance(.5)
+  assert(!token.interruptPhrase())
+  assert(token.interruptPhrase(first))
+  assert.equal(f.active().length,0)
+  assert.deepEqual(sources[0].dry.gain.events.slice(-3),[[0,.5],[1,1],[0,2]])
+  f.advance(1)
+  assert.equal(f.active()[0].original.lang,'ar')
+  const oldEnd=sources[0].onended
+  f.ctx.currentTime=1.25;f.position(.5)
+  assert(token.seek(1));assert(!token.seek(1));assert(!token.seek(0))
+  assert.deepEqual(token.current(),{id:'A',occurrence:3})
+  assert(!token.interruptPhrase(first))
+  assert.deepEqual(sources[1].args,[1.25,.5])
+  assert(sources[0].stopped)
+  oldEnd()
+  assert.equal(f.cues.filter(c=>c.phase==='start').length,1)
+  f.advance(1.5,.75)
+  assert(token.interrupt());f.advance(2.5,1.75)
+  assert(!token.seek(2));assert.equal(f.active().length,0)
+  assert.equal(f.cc.service.recent().length,3)
+  await f.close()
+})
+
+test('half-open radio gaps, toggles, disclosure, revocation and advancing past the last frame',async()=>{
+  const f=await device(recording([B],144000)),{token,cc}=f
+  const counts=[]
+  for(const [i,c] of [0,1,1.999,2,1.5].entries()){
+    if(i===4){f.position(c);assert(token.seek(1))}
+    f.advance(.04*i,c);counts.push(f.active().length)
+  }
+  assert.deepEqual(counts,[0,1,1,0,1])
+  f.name('Alex');assert.equal(f.active()[0].name,'Alex')
+  f.name(undefined);assert(!JSON.stringify(cc.service.recent()).includes('Alex'))
+  f.advance(.2,1.54);cc.service.configure({speech:false})
+  assert.equal(f.active().length,0)
+  f.advance(.24,1.58);cc.service.configure({speech:true})
+  assert.equal(f.active()[0].original.lang,'ar')
+  f.position(3);token.seek(2)
+  assert.equal(token.reason,'past end')
+  assert.equal(f.active().length,0)
+  await f.close()
+})
+
+test('strongest eligible receiver has a 0.05 margin, stable ties and one spatial transfer',async()=>{
+  const a=new AudioService()
+  let strength=.55
+  const receivers=()=>[{key:'b',point:at(2/strength)},{key:'a',point:at(4)}]
+  assert.equal(receiver(a,'radio',{receivers},'a').key,'a')
+  strength=.551;assert.equal(receiver(a,'radio',{receivers},'a').key,'b')
+  strength=.5
+  const f=await device(undefined,{receivers})
+  const first=f.audio.activeCues()[0]
+  assert.equal(first.gain,.375)
+  assert.equal(f.notices.at(-1).receiver,'a')
+  strength=.551;f.advance(.1)
+  assert.equal(f.audio.activeCues()[0].sequence,first.sequence)
+  assert.equal(f.notices.at(-1).receiver,'b')
+  assert.equal(f.sources.length,1)
+  assert.throws(()=>filter({sampleRate:800},{},'walkie'),/Empty/)
+  assert.equal(paths.walkie.R,12)
+  a.dispose();await f.close()
+})
+
+test('blur, map, transfer rollback and revoked ownership resume only an owned programme',async()=>{
+  for(const exit of ['blur','map','transfer']){
+    for(const live of [true,false]){
+      const f=await device(undefined,{live}),{token,audio,v}=f
+      const gate=away=>exit==='transfer'?audio.travel(away):audio.gate(!away)
+      f.advance(.2);gate(true)
+      if(exit==='blur')v.suspend()
+      assert.equal(f.active().length,0)
+      f.advance(.29,1.24)
+      f.position(1.25);gate(false)
+      assert.equal(f.active().length,live?0:1)
+      if(!live){
+        assert.equal(f.active()[0].original.lang,'ar')
+        assert.equal(f.sources.at(-1).args[1],1.25)
+        assert.equal(f.notices.filter(n=>n.event==='started').length,1)
+        gate(true);f.invalidate();gate(false)
+        f.advance(.4,1.35)
+        assert.equal(f.active().length,0)
+      }
+      assert.equal(token.state,'ended')
+      await f.close()
+    }
+  }
+  const f=await device()
+  f.revoke()
+  assert.equal(f.token.reason,'revoked')
+  assert.equal(f.active().length,0)
+  await f.close()
+})
+
+test('a relay and a physical mouth share one dry buffer, gate and transcript',async()=>{
+  const f=await device(undefined,{live:true,mirror:()=>at(-1)})
+  assert.equal(f.sources.length,1)
+  assert.equal(f.active().length,1)
+  assert.deepEqual(f.audio.activeCues().map(c=>c.bus),['radio','speech'])
+  assert(f.token.interruptPhrase(f.token.current()))
+  f.advance(.5)
+  assert.deepEqual(f.v.mouth(f.token).weights,{rest:1})
+  assert(f.token.reroute('walkie'))
+  assert.equal(f.active().length,0)
+  f.advance(1)
+  assert.equal(f.active().length,1)
+  assert(f.token.mute('receiver'))
+  assert.equal(f.audio.activeCues().length,0)
+  await f.close()
+})
+
+test('extra case: seeks across different chunks and back use only the last request',async()=>{
+  const f=await device(recording([A,{...B,start:384000,end:480000}],480000))
+  f.position(8.5)
+  assert(f.token.seek(1))
+  assert.equal(f.active().length,0)
+  f.position(.5)
+  assert(f.token.seek(2))
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(f.active()[0]?.original.lang,'zh-Hans')
+  assert.deepEqual(f.sources.slice(-2).map(n=>n.args),[[0,.5],[3.5,0]])
+  f.position(8.25)
+  assert(f.token.seek(3))
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(f.active()[0]?.original.lang,'ar')
+  assert.equal(f.sources.at(-1).args[1],.25)
+  f.position(.5)
+  assert(f.token.seek(4));f.token.dispose()
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(f.active().length,0)
+  await f.close()
+})
+
+test('a multilingual score requires grants per language, approved wording and immutable segment boundaries',async()=>{
+  const mixed=recording([A,B])
+  validateSet([mixed],true)
+  assert.throws(()=>validateSet([{...mixed,rights:{...mixed.rights,languages:{}}}],true),/release/)
+  await device({...mixed,rights:{...mixed.rights,languages:{ar:'different'}}},{expectMissing:true})
+  const f=await device()
+  f.token.dispose()
+  assert.equal(await f.v.prepare(f.r),'ready')
+  const bad=f.v.programme({...f.r,serial:2},f.clock,[A,{...B,start:48001}])
+  assert.equal(bad.reason,'mismatched programme')
+  assert.equal(f.active().length,0)
+  await f.close()
+})
+
+test('a virtual programme crossing the decode window rejoins only at current words',async()=>{
+  const f=await device(recording([A,{...B,start:384000,end:480000}],480000))
+  f.audio.gate(false)
+  f.advance(.3,8.5)
+  f.audio.gate(true)
+  assert.equal(f.active().length,0)
+  await new Promise(done=>setImmediate(done))
+  assert.equal(f.active()[0]?.original.lang,'ar')
+  assert.equal(f.sources.at(-1).args[1],.5)
+  assert.equal(f.notices.filter(n=>n.event==='started').length,1)
+  await f.close()
+})
+
+test('a stale phrase from a retired receiver cannot interrupt the same numbered occurrence',async()=>{
+  const f=await device()
+  const stale=f.token.current()
+  assert(f.token.reroute('pa'))
+  assert.deepEqual(stale,f.token.current())
+  assert(!f.token.interruptPhrase(stale))
+  assert(f.token.interruptPhrase(f.token.current()))
+  f.audio.gate(false)
+  f.position(.2)
+  assert(f.token.seek(1))
+  f.audio.gate(true)
+  assert.equal(f.active()[0].original.lang,'zh-Hans')
+  assert(f.sources.at(-1).dry.gain.events.some(([v,t])=>v===1&&t===0))
+  await f.close()
+})
+
+test('handing over through glass ranks the dry path once and preserves the caption',async()=>{
+  const receivers=()=>[{key:'east',point:at(2)},{key:'west',point:at(-3)}]
+  const f=await device(undefined,{receivers})
+  const first=f.active()[0].token
+  const wall=f.audio.surface('probe','glass',{a:{...at(1),z:-1},b:{...at(1),z:1},radius:.01,base:-1,top:1},{kind:'glass'})
+  f.advance(.1)
+  assert.equal(f.notices.at(-1).receiver,'west')
+  assert.equal(f.audio.activeCues()[0].gain,.5)
+  assert.equal(f.active()[0].token,first)
+  wall.remove();f.advance(.2)
+  assert.equal(f.notices.at(-1).receiver,'east')
+  assert.equal(f.audio.activeCues()[0].gain,.75)
+  assert.equal(f.sources.length,1)
+  await f.close()
+})
+
+test('pinned repetitions leave the next live variation untouched and recordings can coexist',async()=>{
+  const f=scenario()
+  const r=f.request(1,{pinnedTake:'0',recorded:true})
+  await f.v.prepare(r)
+  const track=f.v.programme(r,()=>.25)
+  assert.equal(track.state,'started')
+  assert.equal(f.v.mouth(track),undefined)
+  const live=f.request(2)
+  await f.v.prepare(live)
+  const reply=f.v.speak(live)
+  assert.equal(reply.state,'started')
+  f.advance(4800)
+  assert.equal(f.caption().length,2)
+  assert.deepEqual(f.events.filter(e=>e.event==='started').map(e=>e.take),['0','2'])
+  f.v.unload(nora.id,true)
+  assert.equal(reply.state,'ended')
+  assert.equal(track.state,'started')
+  assert.equal(f.caption().length,1)
+  f.v.stop()
+  assert.equal(f.caption().length,0)
 })

@@ -1,7 +1,7 @@
 import type {AudioService} from '../audio-system/index.ts'
 import type {Captions} from '../subtitles-and-captions/index.ts'
 import type {Person} from '../../people.ts'
-import type {Voices,Notice,Request} from './index.ts'
+import type {Voices,Notice,Request,Clock,Phrase,Token,Route,Endpoints} from './index.ts'
 
 const probes=new WeakMap<object,ReturnType<typeof probe>>()
 function probe(service:Voices,nora:Person,warm:()=>Promise<string[]>,audio:AudioService,captions:Captions){
@@ -14,6 +14,8 @@ function probe(service:Voices,nora:Person,warm:()=>Promise<string[]>,audio:Audio
   let off=service.subscribe(read)
   return {service,warm,trace:()=>structuredClone(trace),sample:()=>captions.read(),mix:()=>audio.activeCues(),
     reset:()=>{trace.length=0},inject:(request:Request)=>service.speak(request),
+    programme:(r:Request,clock:Clock,segments?:readonly Phrase[])=>service.programme(r,clock,segments),
+    route:(token:Token,route:Route,endpoints?:Endpoints)=>token.reroute(route,endpoints),
     observe(on:boolean){off();if(on)off=service.subscribe(read)},
     inventory:service.coverage,off:()=>off()}
 }

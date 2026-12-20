@@ -10,8 +10,10 @@ import {audit} from '../sound-asset-pipeline/pack.mjs'
 import {messages} from '../../../src/things/localized-text-system/messages.ts'
 import {levels} from '../sound-asset-pipeline/meter.mjs'
 import {auditRelease,rehearsal} from './pack.mjs'
+import {devices} from './devices.mjs'
 
-assert.equal(process.argv[2],'1')
+const milestone=Number(process.argv[2])
+assert([1,2].includes(milestone))
 const out=resolve(process.argv[3])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -19,11 +21,14 @@ const path=name=>resolve(out,name)
 const save=(name,value)=>writeFileSync(path(name+'.json'),JSON.stringify(value,null,2))
 const epoch=Date.parse('2026-09-17T21:03:00Z'),L=461.62,F=460.9
 const release=await auditRelease(audit())
-const pack=await rehearsal(out)
-const ledger=messages.filter(m=>m.channel==='speech'&&['neighbours','connections'].includes(m.owner))
+const pack=await rehearsal(out,milestone===2)
+const ledger=messages.filter(m=>m.channel==='speech'&&(['neighbours','connections'].includes(m.owner)||
+  m.id==='subtitles-and-captions.speech.arrival'))
   .map(m=>({key:m.id,reference:pack.takes.filter(t=>t.line.key===m.id).length,
     missing:'no approved take in sound catalogue'}))
-save('coverage',{release,ledger,limits:'Local English inferred. No accent, language or listening sign-off. No face deformation.'})
+save('coverage',{release,ledger,referenceOnly:pack.takes.map(t=>({
+  asset:t.asset,languages:t.score.phrases.map(p=>p.language),review:t.rights.review
+})),limits:'Local English inferred. No accent, language or listening sign-off. No face deformation.'})
 console.log('Prepared',pack.takes.length,'original rehearsals,',release,'production takes')
 await withGame(out,async root=>{
   for(const d of pack.deliveries)copyFileSync(path(d.path),resolve(root,d.path))
@@ -34,7 +39,7 @@ await withGame(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist','--disable-partial-raster']})
-    for(const variant of ['cast','faults','accept','deadline','fallback','rapid']){
+    for(const variant of ['cast','faults','accept','deadline','fallback','rapid',...milestone===2?['routes','programme','languages']:[]]){
       if(process.env.VOICE_CASES&&!process.env.VOICE_CASES.split(',').includes(variant))continue
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
       try{await run(page,url,variant)}finally{await page.close()}
@@ -106,7 +111,7 @@ async function run(page,url,variant){
         const q=walk.voiceQA
         q.renderPair(wide)
         const {calls,triangles,textures}=walk.info()
-        return {wide,calls,triangles,textures,mix:q.mix().filter(c=>c.bus==='speech'),
+        return {wide,calls,triangles,textures,mix:q.mix().filter(c=>c.owner==='voice-pipeline'),
           captions:q.sample().active,mouth:q.trace().at(-1)}
       },wide))
       await page.screenshot({path:path(id+(wide?'-wide':'-follow')+'.jpg'),quality:91})
@@ -144,7 +149,9 @@ async function run(page,url,variant){
   const initial=await start()
   await pair(variant+'-before')
   try{
-    if(variant==='cast'){
+    if(['routes','programme','languages'].includes(variant)){
+      await devices({page,variant,pair,path,save,pack})
+    }else if(variant==='cast'){
       const pins=await page.evaluate(()=>rehearsal.pins())
       assert.equal(pins[0].key,'B')
       assert.equal(pins[0].reason,undefined)
@@ -319,7 +326,7 @@ async function run(page,url,variant){
     assert.deepEqual(errors,[])
   }finally{
     save(variant,{initial,rows,pictures,errors,...await page.evaluate(()=>({trace:walk.voiceQA.trace(),
-      cues:walk.audioQA.trace().filter(e=>e.bus==='speech'),stats:window.rehearsal?.stats(),coverage:walk.voiceQA.inventory()}))})
+      cues:walk.audioQA.trace().filter(e=>e.owner==='voice-pipeline'),stats:window.rehearsal?.stats(),coverage:walk.voiceQA.inventory()}))})
   }
 }
 async function offline(page){
@@ -334,7 +341,7 @@ async function offline(page){
     for(let j=0;j<pcm.length;j++){xx+=pcm[j]**2;xy+=pcm[j]*control[j];yy+=control[j]**2}
     const correlation=xy/Math.sqrt(xx*yy)
     assert(correlation>.99)
-    const line=take.line.key
+    const line=take.single?take.asset:take.line.key
     if(!sets.has(line))sets.set(line,[])
     sets.get(line).push({id:take.take,pcm:[pcm]})
     rows.push({asset:take.asset,line,original:take.original,frames:pcm.length,correlation})

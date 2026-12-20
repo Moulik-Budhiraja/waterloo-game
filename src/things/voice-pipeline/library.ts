@@ -1,5 +1,6 @@
 import {resolve,type Reference} from '../localized-text-system/index.ts'
-import {programme,type SoundAssets,type Lease} from '../sound-asset-pipeline/index.ts'
+import {Transport} from './transport.ts'
+import {type SoundAssets} from '../sound-asset-pipeline/index.ts'
 import {checkScore,type Score} from './timing.ts'
 
 export type Take=Readonly<{
@@ -9,6 +10,8 @@ export type Take=Readonly<{
     author:string,performer:string,source:string,release:string,licence:string,terms:string,
     use:readonly string[],expires:string,reviewDate:string,input:string,revoked:boolean,
     synthesis?:Readonly<{model:string,version:string}>,language:string,accent:string,
+    // Additional spoken languages covered by this exact performance release.
+    languages?:Readonly<Record<string,string>>
     review:Readonly<{words:string,timing:string,accent:string}>,purpose:'release'|'reference'
   }>
 }>
@@ -26,6 +29,7 @@ export function rights(t:Take,now=Date.now(),reference=false){
   if(![r.author,r.performer,r.source,r.release,r.terms,r.input,r.review.words,r.review.timing,r.review.accent].every(text)||
     !['project','CC0-1.0','CC-BY-4.0','CC-BY-3.0'].includes(r.licence)||!date(r.reviewDate)||!reference&&Date.parse(r.reviewDate)>now||r.revoked!==false||
     r.language!==t.language||r.accent!==t.accent||r.purpose!==(reference?'reference':'release')||
+    t.score.phrases.some(p=>p.language!==t.language&&(!r.languages||!Object.hasOwn(r.languages,p.language)||!text(r.languages[p.language])))||
     !reference&&Object.values(r.review).some(v=>v==='unverified')||
     !['Waterloo Walk','edit','sync','redistribute','commercial'].every(use=>r.use.includes(use))||
     r.synthesis&&(!r.use.includes('synthesis')||![r.synthesis.model,r.synthesis.version].every(text))||
@@ -47,7 +51,8 @@ export function validateSet(takes:readonly Take[],reference=false){
     if(ids.has(t.take)||assets.has(t.asset)||hashes.has(t.digests.join()))throw Error('Duplicate take')
     ids.add(t.take);assets.add(t.asset);hashes.add(t.digests.join())
     checkScore(t.score)
-    wording(t.line,t.original,t.language)
+    if(t.score.phrases[0].language!==t.language)throw Error('Wrong opening language')
+    wording(t.line,t.original,t.score.phrases.every(p=>p.language===t.language)?t.language:'mul')
     for(const p of t.score.phrases)wording(p.line,p.original,p.language)
     if(t.score.phrases.map(p=>p.original).join(' ')!==t.original)throw Error('Phrase mismatch')
   }
@@ -80,7 +85,7 @@ export async function align(t:Take){
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))
   if(Array.from(hash,v=>v.toString(16).padStart(2,'0')).join('')!==t.timing)throw Error('Stale timing digest')
 }
-export type Prepared={lease:Lease,play:Awaited<ReturnType<typeof programme>>,end?:(reason:string,frame:number)=>void}
+export type Prepared=Transport
 type Job={controller:AbortController,promise:Promise<string>,ready?:Prepared}
 export class Library {
   private groups=new Map<string,Take[]>()
@@ -146,11 +151,12 @@ export class Library {
         controller.signal.throwIfAborted()
         const pcm=lease.first.buffer.getChannelData(0)
         if(!pcm.some(v=>v!==0)||!pcm.every(v=>Number.isFinite(v)&&Math.abs(v)<1))throw Error('Invalid PCM')
-        const play=await programme(lease,{onEnd:(reason,frame)=>job.ready?.end?.(reason,frame)})
+        const transport=new Transport(lease,t.score)
+        await transport.prime(0)
         controller.signal.throwIfAborted()
         lease.check()
         verify(t,this.assets,this.reference)
-        job.ready={lease,play}
+        job.ready=transport
         this.gaps.delete(t.asset)
         return 'ready'
       }catch(e){lease.dispose();throw e}

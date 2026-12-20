@@ -4,7 +4,7 @@ export const rate=48000
 export const poses=['rest','closed','teeth','tongue','round','spread','open','narrow'] as const
 export type Pose=typeof poses[number]
 type Span=Readonly<{start:number,end:number}>
-export type Phrase=Span&Readonly<{id:string,line:Reference,original:string,language:string}>
+export type Phrase=Span&Readonly<{id:string,line:Reference,original:string,language:string,writtenLanguage?:string}>
 export type Phone=Span&Readonly<{phone:string}>
 export type Score=Readonly<{frames:number,revision:number,language:string,method:string,
   map:Readonly<Record<string,Pose>>,phrases:readonly Phrase[],words:readonly (Span&{word:string})[],phones:readonly Phone[]}>
@@ -53,8 +53,11 @@ export function checkScore(score:Score){
   }
   for(const {phone} of phones)if(!Object.hasOwn(map,phone)||!poses.includes(map[phone]))throw Error('Unknown phone')
   for(const p of phrases){
+    if(!Intl.getCanonicalLocales(p.language)[0]||p.writtenLanguage!==undefined&&
+      !Intl.getCanonicalLocales(p.writtenLanguage)[0])throw Error('Invalid language tag')
     const spoken=words.filter(w=>w.start>=p.start&&w.end<=p.end)
-    if(!p.id?.trim()||p.language!==score.language||!p.original?.trim()||spoken.some(w=>!w.word?.trim())||
+    if(!p.id?.trim()||!p.language?.trim()||p.writtenLanguage!==undefined&&!p.writtenLanguage.trim()||
+      !p.original?.trim()||spoken.some(w=>!w.word?.trim())||
       spoken.map(w=>w.word).join('')!==p.original.replace(/\s/gu,'')||
       !phones.some(v=>v.start>=p.start&&v.end<=p.end&&map[v.phone]!=='rest'))throw Error('Transcript mismatch')
   }

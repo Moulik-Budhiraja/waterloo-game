@@ -60,7 +60,7 @@ export function install(ctx:Context,reference?:Pick<ConstructorParameters<typeof
     if(!nora||!enabled())return []
     return Promise.all(lester.map(key=>service.prepare(request(nora,fixed(key),()=>nora.group.visible))))
   }
-  const suspend=()=>{near=false;service.clear('suspended')}
+  const suspend=()=>{near=false;service.suspend()}
   window.addEventListener('blur',suspend,{signal})
   window.addEventListener('pagehide',suspend,{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()},{signal})
@@ -70,7 +70,7 @@ export function install(ctx:Context,reference?:Pick<ConstructorParameters<typeof
     const p=nora?.group.position
     const visible=!!p&&enabled()&&nora!.group.visible&&Math.hypot(player.x-p.x,player.z-p.z)<16
     if(visible&&!near)void warm()
-    if(!visible&&near)service.unload('p0003')
+    if(!visible&&near)service.unload('p0003',true)
     near=visible
     service.update()
   }}

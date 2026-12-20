@@ -7,6 +7,8 @@ import {casting,table} from '../../../src/things/voice-pipeline/cast.ts'
 import {ScopeIndex} from '../../../src/things/sound-asset-pipeline/scopes.ts'
 import {CoreLoads} from '../../../src/things/sound-asset-pipeline/core.ts'
 import {programme} from '../../../src/things/sound-asset-pipeline/programme.ts'
+import {Transport} from '../../../src/things/voice-pipeline/transport.ts'
+import {measure} from './measure.mjs'
 import {ramp} from '../../../src/things/audio-system/graph.ts'
 
 function assetsFor(ctx,pack){
@@ -105,11 +107,12 @@ function assetsFor(ctx,pack){
 export async function dry(take,assets){
   const n=take.score.frames,ctx=new OfflineAudioContext(1,n,48000)
   const lease=await assets.prepare(take.asset,{owner:'voice-pipeline',scope:'portable:lester',generation:1,revision:1,timing:{digest:take.timing,frames:n}},new AbortController().signal)
-  const {instrument}=await programme(lease)
-  const source=instrument(ctx,ctx.destination,0,0)
+  const stream=new Transport(lease,take.score)
+  await stream.prime(0)
+  const source=stream.connect(ctx,ctx.destination,'direct',0,0,false)
   const pcm=(await ctx.startRendering()).getChannelData(0)
   await source.ended
-  lease.dispose()
+  stream.dispose()
   return pcm
 }
 async function transfer(stop){
@@ -148,6 +151,7 @@ export function inject(items){
         return [read(roles),read(roles.filter(r=>r.key!=='B'))]
       },
       stats:assets.stats,fault:assets.fault,waiting:assets.waiting,resume:assets.resume,
+      async measure(...args){return base64(await measure(...args))},
       async dry(i){return base64(await dry(pack.takes[i],assets))},
       async transfer(stop){return base64(await transfer(stop))}
     }

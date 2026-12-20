@@ -1,26 +1,35 @@
 import {casting,table,type Role} from './cast.ts'
-import {cursor,containing,weights,rate,type Weights} from './timing.ts'
-import {Library,group,type Assets,type Take,type Prepared} from './library.ts'
+import {cursor,containing,weights,rate,type Weights,type Phrase} from './timing.ts'
+import {Library,group,lineId,verify,type Assets,type Take,type Prepared} from './library.ts'
+import {paths,receiver,type Route,type Endpoints} from './routes.ts'
 import {seed,type Residents} from '../resident-model/index.ts'
 import type {AudioService,Cue,Handle,Point,Instrument,MixInfo} from '../audio-system/index.ts'
-import type {Captions,Lease} from '../subtitles-and-captions/index.ts'
+import type {Captions,Lease,Occurrence} from '../subtitles-and-captions/index.ts'
 import {resolve,type Reference} from '../localized-text-system/index.ts'
 export type {Assignment,Role} from './cast.ts'
-export type {Pose,Weights,Score} from './timing.ts'
+export type {Pose,Weights,Score,Phrase} from './timing.ts'
 export type {Take} from './library.ts'
+export type {Route,Receiver,Endpoints} from './routes.ts'
 
 export const owner='voice-pipeline'
 export type Request=Readonly<{producer:string,serial:number,occurrence:string,exchange:string,
   speaker:string,line:Reference,original:string,language:string,style?:string,addressee:'player'|'other'|'public',
-  priority:0|10|20|30|40,body:object,point:()=>Point|undefined,valid:()=>boolean,replace?:boolean}>
+  priority:0|10|20|30|40,body?:object,valid:()=>boolean,replace?:boolean,route?:Route,pinnedTake?:string,
+  recorded?:boolean,outgoing?:boolean,mirror?:()=>Point|undefined}> & Endpoints
+export type Clock=()=>number
 export type Token=Readonly<{state:'requested'|'started'|'ended',reason:string,move:()=>boolean,
-  interrupt:(reason?:string)=>boolean,dispose:()=>boolean}>
+  reroute:(route:Route,endpoints?:Endpoints)=>boolean,seek:(revision:number)=>boolean,
+  current:()=>Occurrence|undefined,interruptPhrase:(expected?:Occurrence)=>boolean,
+  mute:(source:'microphone'|'receiver')=>boolean,interrupt:(reason?:string)=>boolean,dispose:()=>boolean}>
 export type Notice=Readonly<{event:'requested'|'started'|'phrase'|'changed'|'ended',token:Token,speaker:string,
-  cast?:string,line:string,take?:string,sequence?:number,sample:number,duration:number,reason:string,phrase?:string}>
+  cast?:string,line:string,take?:string,sequence?:number,sample:number,duration:number,reason:string,phrase?:string,
+  route:Route,receiver?:string,revision:number}>
 export type Mouth=Readonly<{body:object,sequence:number,take:string,sample:number,weights:Weights}>
 type Turn={request:Request,key:string,token:Token,state:Token['state'],reason:string,cast?:string,
+  route:Route,endpoints:Endpoints,leader?:string,clock?:Clock,revision:number,skipped?:string,
   take?:Take,handle?:Handle,lease?:Lease,prepared?:Prepared,sequence?:number,sample:()=>number,phrase?:string,
-  variation?:string,next?:number,bound?:Mouth,finished?:string,started?:boolean}
+  variation?:string,next?:number,bound?:Mouth,finished?:string,started?:boolean,loading?:number,
+  mirror?:{handle:Handle,lease:Lease},changed:Set<()=>void>}
 type Options={residents:Residents,audio:AudioService,captions:Captions,assets:Assets,
   takes:readonly Take[],saved:unknown,checkpoint:()=>void,enabled:()=>boolean,signal:AbortSignal,
   roles?:readonly Role[],reference?:boolean}
@@ -56,7 +65,7 @@ export class Voices {
     }),residents.subscribe(undefined,event=>{
       for(const id of event.ids)if(event.kinds.includes('fact')&&residents.fact(id,'population-synthesis','casting'))this.casting.preserve(id)
       for(const t of this.live.values()){
-        if(!this.eligible(t.request))this.finish(t,'ineligible')
+        if(!this.eligible(t.request,t.route))this.finish(t,'ineligible')
         else if(t.sequence&&t.lease){
           const occurrence=t.lease.current(t.sequence)
           if(occurrence)t.lease.update(t.sequence,{name:()=>residents.known('player',t.request.speaker)?.name},occurrence)
@@ -64,7 +73,8 @@ export class Voices {
       }
     }),assets.subscribe(event=>{
       if(event.event!=='revoked')return
-      for(const t of this.live.values())if(t.take?.asset===event.assetId)this.finish(t,'revoked')
+      for(const t of this.live.values())if(t.take?.asset===event.assetId&&
+        (event.revision===undefined||t.take.revision===event.revision))this.finish(t,'revoked')
     }))
     signal.addEventListener('abort',this.stop,{once:true})
     if(!captions.read().ready)this.clear('not ready')
@@ -83,23 +93,32 @@ export class Voices {
   }
   private emit(t:Turn,event:Notice['event']){
     const n:Notice=Object.freeze({event,token:t.token,speaker:t.request.speaker,cast:t.cast,line:t.request.line?.key,
-      take:t.take?.take,sequence:t.sequence,sample:t.bound?.sample??0,duration:t.take?.score.frames??0,
-      reason:t.reason,phrase:t.phrase})
+      take:t.take?.take,sequence:t.sequence,sample:t.sample(),duration:t.take?.score.frames??0,
+      reason:t.reason,phrase:t.phrase,route:t.route,receiver:t.leader,revision:t.revision})
     for(const fn of [...this.listeners])try{fn(n)}catch{/* An observer cannot own the turn. */}
   }
-  private eligible(r:Request){
+  private eligible(r:Request,route=r.route??'direct'){
     try{
       const {residents}=this.options,p=residents.get(r.speaker)
-      return !!p&&p.death===undefined&&!p.conditions.some(c=>['unconscious','incapacitated'].includes(c.key)&&
-        (c.end===null||c.end>residents.minute()))&&residents.forBody(r.body)===r.speaker&&r.valid()
+      if(!p||!r.valid())return false
+      if(r.recorded)return true
+      if(route==='direct'&&(!r.body||residents.forBody(r.body)!==r.speaker))return false
+      return p.death===undefined&&!p.conditions.some(c=>['unconscious','incapacitated'].includes(c.key)&&
+        (c.end===null||c.end>residents.minute()))
     }catch{return false}
   }
   private match(r:Request){
     const c=this.cast(r.speaker)
     if(c.reason||!c.key||!c.style||!c.languages.includes(r.language))return
     const set=this.library.set(keyFor(r,c.key,c.style))
-    if(!set||set[0].original!==r.original||r.language==='en'&&set[0].accent!==c.accent)return
-    return set
+    if(!set||set[0].original!==r.original)return
+    const choices=r.pinnedTake===undefined?set:set.filter(t=>t.take===r.pinnedTake)
+    const role=(this.options.roles??table).find(row=>row.key===c.key)
+    if(!role||!choices.length||choices.some(t=>t.score.phrases.some(p=>{
+      const accent=t.language===p.language?t.accent:t.rights.languages?.[p.language]
+      return !c.languages.includes(p.language)||role.languages[p.language]!==accent
+    })))return
+    return choices
   }
   async prepare(r:Request,signal?:AbortSignal){
     if(this.stopped||signal?.aborted||!this.options.enabled())return 'disabled'
@@ -115,12 +134,17 @@ export class Voices {
   }
   private pose(t:Turn,admitted=false){
     if(!t.sequence||!t.take||t.state!=='started')return
-    const sample=t.sample(),{score,take}=t.take
-    t.bound=Object.freeze({body:t.request.body,sample,sequence:t.sequence,take,weights:weights(score,sample)})
-    if(admitted)this.emit(t,'started')
-    if(t.state!=='started')return
+    const sample=t.sample(),{score,take}=t.take,{body,recorded,speaker}=t.request
     const phrase=score.phrases[containing(score.phrases,sample)]?.id
-    if(phrase!==t.phrase){
+    const silent=!!t.skipped&&phrase===t.skipped
+    t.bound=!recorded&&body&&this.options.residents.forBody(body)===speaker?
+      Object.freeze({body,sample,sequence:t.sequence,take,weights:silent?rest:weights(score,sample)}):undefined
+    if(admitted){
+      this.emit(t,t.started?'changed':'started')
+      t.started=true
+    }
+    if(t.state!=='started')return
+    if(!silent&&phrase!==t.phrase){
       t.phrase=phrase
       if(phrase)this.emit(t,'phrase')
     }
@@ -130,11 +154,14 @@ export class Voices {
     if(!t)return
     if(cue.phase==='start'&&t.state==='requested'&&cue.active&&Number.isFinite(cue.gain)&&cue.gain>0){
       t.sequence=cue.sequence;t.state='started'
-      if(t.variation)this.cursors.set(t.variation,t.next!)
-      this.forget(t.request.speaker)
+      if(!t.started&&t.variation)this.cursors.set(t.variation,t.next!)
+      if(!t.request.recorded)this.forget(t.request.speaker)
       this.pose(t,true)
     }else if(cue.phase==='end'&&cue.sequence===t.sequence){
-      this.finish(t,!cue.interrupted&&t.finished==='complete'?'complete':t.finished==='underrun'?'underrun':'interrupted')
+      if(t.clock&&!t.finished&&t.handle?.requested&&this.eligible(t.request,t.route)){
+        t.sequence=undefined;t.state='requested';t.phrase=undefined
+        this.emit(t,'changed')
+      }else this.finish(t,!cue.interrupted&&t.finished==='complete'?'complete':t.finished==='underrun'?'underrun':'interrupted')
     }
   }
   private forget(id:string){
@@ -148,44 +175,244 @@ export class Voices {
     for(const t of this.live.values())if(t.request.exchange===exchange)this.finish(t,'closed')
     for(const [id,v] of this.reservations)if(v.exchange===exchange)this.forget(id)
   }
+  private detach(t:Turn,reserve=false){
+    const {lease,sequence,handle,mirror,key}=t
+    t.handle=undefined;t.lease=undefined;t.mirror=undefined
+    if(reserve&&lease){
+      if(this.reservations.size>=8)this.forget(this.reservations.keys().next().value!)
+      this.reservations.set(t.request.speaker,{key,exchange:t.request.exchange,lease})
+    }else{
+      const current=sequence&&lease?.current(sequence)
+      if(current)lease!.interrupt(sequence!,t.reason,current)
+      lease?.dispose()
+    }
+    mirror?.lease.dispose()
+    const cleanup=()=>{
+      mirror?.handle.dispose()
+      handle?.dispose()
+      if(!reserve)this.occupied.delete(key)
+    }
+    if(this.dispatching)queueMicrotask(cleanup)
+    else cleanup()
+  }
   private finish(t:Turn,reason:string){
     if(t.state==='ended')return false
     const natural=reason==='complete'&&t.finished==='complete'
     t.state='ended';t.reason=reason
     if(this.live.get(t.key)===t)this.live.delete(t.key)
-    if(t.bound)t.bound=Object.freeze({...t.bound,sample:natural?t.take!.score.frames:t.sample(),weights:rest})
-    if(t.lease&&t.sequence&&!natural){
-      const current=t.lease.current(t.sequence)
-      if(current)t.lease.interrupt(t.sequence,reason,current)
+    const sample=natural?t.take!.score.frames:t.sample()
+    t.sample=()=>sample
+    if(t.bound)t.bound=Object.freeze({...t.bound,sample,weights:rest})
+    this.detach(t,natural&&!t.request.recorded&&t.route==='direct')
+    if(t.prepared){
+      t.prepared.onEnd=undefined
+      t.prepared.dispose()
+      t.prepared=undefined
     }
-    if(natural&&t.lease){
-      if(this.reservations.size>=8)this.forget(this.reservations.keys().next().value!)
-      this.reservations.set(t.request.speaker,{key:t.key,exchange:t.request.exchange,lease:t.lease})
-    }else t.lease?.dispose()
-    const cleanup=()=>{
-      t.handle?.dispose()
-      if(!t.started)t.prepared?.lease.dispose()
-      if(!natural)this.occupied.delete(t.key)
-      t.handle=undefined;t.prepared=undefined;t.lease=undefined
-    }
-    if(this.dispatching)queueMicrotask(cleanup)
-    else cleanup()
     this.emit(t,'ended')
     return true
   }
   private move(t:Turn){
     if(t.state==='ended'||!t.handle||this.dispatching)return false
     try{
-      const point=this.eligible(t.request)&&t.request.point()
-      if(point&&t.handle.move(point))return true
+      if(this.eligible(t.request,t.route)){
+        const target=t.route==='phone'?undefined:receiver(this.options.audio,t.route,t.endpoints,t.leader)
+        this.moveMirror(t,target?.point)
+        if(t.route==='phone')return true
+        if(target){
+          t.leader=target.key
+          return t.handle.move(target.point)
+        }
+      }
     }catch{/* Lost body or invalid transform. */}
     this.finish(t,'ineligible')
     return false
   }
-  speak(r:Request):Token{
+  private reroute(t:Turn,route:Route,endpoints?:Endpoints){
+    if(this.dispatching||!t.handle||t.state==='ended'||!Object.hasOwn(paths,route))return false
+    const next=endpoints??t.endpoints
+    if(route===t.route){t.endpoints=next;return this.move(t)}
+    if(t.loading!==undefined||!this.eligible(t.request,route))return false
+    try{
+      const target=route==='phone'?undefined:receiver(this.options.audio,route,next)
+      if(route!=='phone'&&!target)return false
+      t.state='requested'
+      this.live.delete(t.key)
+      this.detach(t)
+      t.route=route;t.endpoints=next;t.leader=target?.key;t.sequence=undefined
+      if(this.attach(t,target?.point))return true
+      this.finish(t,'dropped')
+    }catch{this.finish(t,'failed')}
+    return false
+  }
+  private skip(t:Turn,expected?:Occurrence){
+    if(this.dispatching||!expected||!t.sequence||!t.lease||!t.prepared)return false
+    const phrases=t.take!.score.phrases,sample=t.sample()
+    // Identity also binds the occurrence to the current caption lease.
+    // A new mixer sequence can start counting at one again.
+    if(t.lease.current(t.sequence)!==expected||phrases[containing(phrases,sample)]?.id!==expected.id||
+      !t.lease.interrupt(t.sequence,'skipped',expected))return false
+    t.skipped=expected.id
+    t.prepared.silence(expected.id)
+    this.changed(t)
+    return true
+  }
+  private changed(t:Turn){
+    this.pose(t)
+    for(const fn of t.changed)try{fn()}catch{/* Optional mix observer. */}
+    this.emit(t,'changed')
+  }
+  private seek(t:Turn,revision:number){
+    if(this.dispatching||!t.clock||!t.handle||!t.prepared||!Number.isSafeInteger(revision)||revision<=t.revision)return false
+    const sample=t.sample()
+    if(sample>=t.take!.score.frames)return this.finish(t,'past end')
+    t.revision=revision;t.skipped=undefined;t.phrase=undefined
+    if(t.loading!==undefined||!t.prepared.ready(sample)){
+      this.loadWindow(t,sample)
+      return true
+    }
+    if(!t.sequence)return true // A virtual loop reads the clock at its next admission.
+    try{
+      t.prepared.seek(sample)
+      if(!t.lease!.seek(t.sequence,revision))throw Error('Lost caption lease')
+      this.changed(t)
+      return true
+    }catch{this.finish(t,'failed');return false}
+  }
+  // A seek outside the pinned window has no playable samples yet. Retire
+  // the old admission, keep the registration, and re-read the owner clock
+  // after acquisition. Never backfill words heard during a load.
+  private loadWindow(t:Turn,sample:number){
+    const handle=t.handle!,transport=t.prepared!,revision=t.loading=t.revision
+    t.state='requested';t.sequence=undefined;t.phrase=undefined
+    transport.cut()
+    handle.stop()
+    const current=()=>t.handle===handle&&t.loading===revision
+    void transport.prime(sample).then(()=>{
+      if(!current())return
+      t.loading=undefined
+      const pos=t.sample()
+      if(pos>=t.take!.score.frames)this.finish(t,'past end')
+      else if(!transport.ready(pos))this.loadWindow(t,pos)
+      else if(!this.start(t))this.finish(t,'dropped')
+    }).catch(()=>{if(current())this.finish(t,'underrun')})
+  }
+  private start(t:Turn){
+    return t.handle!.start({loop:!!t.clock,programme:()=>t.sample()/rate,
+      valid:()=>this.eligible(t.request,t.route)&&t.state!=='ended'})||t.loading!==undefined
+  }
+  private mix(t:Turn,route:Route):MixInfo{
+    const r=t.request,take=t.take!,{score}=take
+    return {address:r.addressee,occurrence:r.occurrence,
+      role:r.priority===40?'danger':r.addressee==='player'?'addressed':t.clock?'programme':r.priority?'ordinary':'background',
+      record:this.options.reference?undefined:{assetId:take.asset,revision:take.revision,category:'speech',
+        broadcast:route==='radio',lufs:t.prepared!.lease.lufs},
+      spoken:{
+        subscribe(fn){t.changed.add(fn);return ()=>t.changed.delete(fn)},
+        read(time,sequence){
+          if(!t.prepared||t.state==='ended'||t.sequence!==undefined&&t.sequence!==sequence)return
+          const sample=t.clock?t.sample():t.prepared.sample(time)
+          const i=score.phrases.findIndex(p=>p.end>sample)
+          const p=score.phrases[i],revision=t.revision
+          if(!p)return {revision,occurrence:score.phrases.length,active:false}
+          const inside=sample>=p.start,active=inside&&t.skipped!==p.id
+          return {revision,occurrence:i+1,active,phrase:active?p.id:undefined,
+            next:time+((inside?p.end:p.start)-sample)/rate}
+        }
+      }}
+  }
+  private available(){
+    let count=0
+    for(const t of this.live.values())count+=t.mirror?2:1
+    return 8-count
+  }
+  private moveMirror(t:Turn,source?:Point){
+    const r=t.request
+    if(!r.mirror)return
+    const p=r.body&&this.options.residents.forBody(r.body)===r.speaker?r.mirror():undefined
+    if(!p||source&&p.x===source.x&&p.y===source.y&&p.z===source.z||t.route==='direct'){
+      t.mirror?.lease.dispose();t.mirror?.handle.dispose();t.mirror=undefined
+      return
+    }
+    if(t.mirror?.handle.requested){t.mirror.handle.move(p);return}
+    if(t.mirror){t.mirror.lease.dispose();t.mirror.handle.dispose();t.mirror=undefined}
+    if(!this.available()||!t.sequence)return
+    // The direct tap has its own spatial slot but no second transcript or
+    // speaking body. It cannot start a new performance on its own.
+    const key=t.key+'/mouth'
+    const lease=this.options.captions.attach(owner,key,{segments:[],programme:()=>t.sample()/rate})
+    try{
+      const handle=this.output(t,key,'direct',p,true)
+      t.mirror={handle,lease}
+      handle.start({loop:true,programme:()=>t.sample()/rate,
+        valid:()=>!!t.sequence&&!!r.body&&this.options.residents.forBody(r.body)===r.speaker})
+    }catch{lease.dispose()}
+  }
+  private output(t:Turn,key:string,route:Route,point?:Point,mirror=false){
+    const {audio}=this.options,{bus,r:radius,R,gain,role}=paths[route]
+    const r=t.request,take=t.take!,transport=t.prepared!,mix=this.mix(t,route)
+    const instrument:Instrument=(ctx,input,time,offset)=>{
+      if(!this.eligible(r,route)||t.state==='ended')throw Error('Stale speaker')
+      verify(take,this.options.assets,this.options.reference)
+      const sample=cursor(time,time,offset,take.score.frames)
+      if(sample>=take.score.frames)throw Error('Past end')
+      if(t.clock&&!transport.ready(sample)){
+        // A virtual programme may have crossed multiple chunk boundaries.
+        // Let this admission fail silently before touching the mixer again.
+        const handle=t.handle,revision=t.loading=t.revision
+        queueMicrotask(()=>{
+          if(t.handle===handle&&t.loading===revision)this.loadWindow(t,sample)
+        })
+        throw Error('Voice window changed')
+      }
+      t.finished=undefined
+      return transport.connect(ctx,input,route,time,sample,!!t.clock&&!mirror,t.skipped)
+    }
+    const textKey=take.line.key
+    return audio.register(owner,key,{asset:{instrument},point,bus,gain,r:radius,R,bed:!point,send:point?1:0,mix,
+      priority:r.priority,kind:role,speaker:r.speaker,textKey,language:r.language})
+  }
+  private attach(t:Turn,point?:Point){
+    const {captions,residents}=this.options,r=t.request,take=t.take!
+    let slot=0
+    const prefix=this.generation+'/'
+    while(this.occupied.has(prefix+slot))slot++
+    const key=t.key=prefix+slot
+    this.occupied.add(key)
+    const segments=take.score.phrases.map(({id,start,end,line,language,writtenLanguage,original})=>{
+      const textKey=line.key
+      return {id,onset:start/rate,end:end/rate,textKey,language:writtenLanguage??language,original,fields:line.args}
+    })
+    t.lease=captions.attach(owner,key,{channel:'speech',role:paths[t.route].role,exchange:r.exchange,addressee:r.addressee,
+      name:()=>residents.known('player',r.speaker)?.name,language:r.language,original:r.original,fields:r.line.args,
+      segments,programme:()=>{
+        const sample=t.sample()
+        // A new receiver lease must not re-admit a phrase already skipped
+        // by this turn. A later explicit seek clears the skip.
+        if(t.skipped&&take.score.phrases[containing(take.score.phrases,sample)]?.id===t.skipped)
+          return take.score.frames/rate
+        return sample/rate
+      }})
+    t.handle=this.output(t,key,t.route,point)
+    this.live.set(key,t)
+    if(t.clock&&!t.prepared!.ready(t.sample())){this.loadWindow(t,t.sample());return true}
+    if(!this.start(t))return false
+    this.moveMirror(t,point)
+    return true
+  }
+  speak(r:Request){return this.request(r)}
+  programme(r:Request,clock:Clock,segments?:readonly Phrase[]){
+    return this.request({...r,recorded:true},clock,segments)
+  }
+  private request(r:Request,clock?:Clock,segments?:readonly Phrase[]):Token{
     const token:Token=Object.freeze({get state(){return t.state},get reason(){return t.reason},
-      move:()=>this.move(t),interrupt:(reason='interrupted')=>this.finish(t,reason),dispose:()=>this.finish(t,'disposed')})
-    const t:Turn={request:r,key:'',token,state:'requested',reason:'',sample:()=>0}
+      move:()=>this.move(t),reroute:(route:Route,endpoints?:Endpoints)=>this.reroute(t,route),
+      seek:(revision:number)=>this.seek(t,revision),current:()=>t.sequence?t.lease?.current(t.sequence):undefined,
+      interruptPhrase:(expected?:Occurrence)=>this.skip(t,expected),
+      mute:(source:'microphone'|'receiver')=>(source==='receiver'||!!r.outgoing)&&this.finish(t,'muted'),
+      interrupt:(reason='interrupted')=>this.finish(t,reason),dispose:()=>this.finish(t,'disposed')})
+    const t:Turn={request:r,key:'',token,state:'requested',reason:'',sample:()=>0,
+      route:r.route??'direct',endpoints:r,clock,revision:0,changed:new Set()}
     this.tokens.set(token,t)
     const miss=(reason:string)=>{
       if(!this.stopped){
@@ -197,12 +424,17 @@ export class Voices {
     }
     if(this.stopped||this.dispatching)return miss('unavailable')
     if(!Number.isSafeInteger(r.serial)||r.serial<=0||![r.producer,r.occurrence,r.exchange,r.speaker,r.original,r.language,r.line?.key].every(valid)||
-      !r.body||typeof r.valid!=='function'||typeof r.point!=='function'||![0,10,20,30,40].includes(r.priority))return miss('malformed')
-    if(!['player','public','other'].includes(r.addressee))return miss('malformed')
+      !Object.hasOwn(paths,t.route)||typeof r.valid!=='function'||![0,10,20,30,40].includes(r.priority)||
+      !['player','public','other'].includes(r.addressee)||t.route!=='phone'&&!r.point&&!r.receivers||
+      r.pinnedTake!==undefined&&!valid(r.pinnedTake)||r.mirror&&(r.recorded||!r.body))return miss('malformed')
     try{
       const result=resolve(r.line,'en-CA')
       if(result.fallback||result.channel!=='speech')return miss('malformed')
+      if(clock!==undefined)cursor(0,0,clock(),Infinity)
     }catch{return miss('malformed')}
+    const priority=t.route==='phone'||t.route==='speaker'||r.addressee==='player'?30:
+      clock||t.route==='pa'||t.route==='radio'?20:0
+    if(priority>r.priority)r=t.request={...r,priority}
     if((this.serials.get(r.producer)??0)>=r.serial)return miss('stale')
     this.serials.set(r.producer,r.serial)
     t.cast=this.cast(r.speaker).key
@@ -211,78 +443,45 @@ export class Voices {
     for(const old of this.live.values()){
       const prior=old.request
       if(r.producer===prior.producer&&r.occurrence===prior.occurrence)return miss('duplicate')
-      if(prior.speaker!==r.speaker)continue
+      if(prior.speaker!==r.speaker||prior.recorded||r.recorded)continue
       if(r.priority<=prior.priority&&!(r.replace&&r.producer===prior.producer&&r.exchange===prior.exchange))return miss('busy')
       this.finish(old,'replaced')
     }
-    const {audio,captions,residents,enabled}=this.options
-    if(!enabled()||audio.muted('speech')||!captions.read().ready)return miss('disabled')
+    const {audio,captions,enabled}=this.options
+    if(!enabled()||audio.muted(paths[t.route].bus)||!captions.read().ready)return miss('disabled')
     if(!this.eligible(r))return miss('ineligible')
     try{
-      const point=r.point()
-      if(!point)return miss('missing point')
+      const target=t.route==='phone'?undefined:receiver(audio,t.route,r)
+      if(t.route!=='phone'&&!target)return miss('missing point')
+      t.leader=target?.key
       const set=this.match(r)
       if(!set)return miss('missing rendition')
       const variation=JSON.stringify([r.speaker,r.line.key,r.language,set[0].style])
       const i=(this.cursors.get(variation)??seed(r.speaker))%set.length
-      const take=t.take=set[i],prepared=t.prepared=this.library.take(take)
+      const take=t.take=set[i],{score}=take
+      // A producer can identify the reviewed programme but cannot rewrite
+      // its timings, dialogue, language or fields at playback.
+      if(segments&&(segments.length!==score.phrases.length||segments.some((p,j)=>{
+        const a=score.phrases[j]
+        return p.id!==a.id||p.start!==a.start||p.end!==a.end||p.language!==a.language||
+          p.writtenLanguage!==a.writtenLanguage||p.original!==a.original||lineId(p.line)!==lineId(a.line)
+      })))return miss('mismatched programme')
+      if(clock){
+        t.sample=()=>{
+          try{return cursor(0,0,clock(),score.frames)}catch{return score.frames}
+        }
+        if(t.sample()>=score.frames)return miss('past end')
+      }
+      const lowest=this.available()?undefined:
+        [...this.live.values()].reverse().sort((a,b)=>a.request.priority-b.request.priority)[0]
+      if(lowest&&lowest.request.priority>=r.priority)return miss('capacity')
+      const prepared=t.prepared=this.library.take(take)
       if(!prepared)return miss(this.library.gaps.get(take.asset)??'pending')
-      t.variation=variation;t.next=(i+1)%set.length
-      if(this.live.size>=8){
-        const lowest=[...this.live.values()].reverse().sort((a,b)=>a.request.priority-b.request.priority)[0]
-        if(lowest.request.priority>=r.priority)return miss('capacity')
-        this.finish(lowest,'displaced')
-      }
-      let slot=0
-      const prefix=this.generation+'/'
-      while(this.occupied.has(prefix+slot))slot++
-      const key=t.key=prefix+slot
-      this.occupied.add(key)
-      let origin=0
-      const instrument:Instrument=(ctx,input,time,offset)=>{
-        origin=time-offset
-        if(!this.eligible(r))throw Error('Stale speaker')
-        t.sample=()=>cursor(ctx.currentTime,time,offset,take.score.frames)
-        prepared.end=(reason)=>{t.finished=reason;prepared.lease.dispose()}
-        const source=prepared.play.instrument(ctx,input,time,offset)
-        t.started=true
-        return source
-      }
-      const segments=take.score.phrases.map(({id,start,end,line,language,original})=>{
-        const textKey=line.key
-        return {id,onset:start/rate,end:end/rate,textKey,language,original,fields:line.args}
-      })
-      t.lease=captions.attach(owner,key,{channel:'speech',role:'resident',exchange:r.exchange,addressee:r.addressee,
-        name:()=>residents.known('player',r.speaker)?.name,language:r.language,original:r.original,fields:r.line.args,
-        segments,programme:()=>t.sample()/rate})
-      const textKey=take.line.key
-      // Only release recordings have a production catalogue entry. The
-      // isolated procedural rehearsal still supplies address and timing.
-      const mix:MixInfo={address:r.addressee,occurrence:r.occurrence,
-        role:r.addressee==='player'?'addressed':'ordinary',
-        record:this.options.reference?undefined:{assetId:take.asset,revision:take.revision,category:'speech',
-          lufs:prepared.lease.lufs},
-        spoken:{
-          // Immutable one-shot timeline. The mixer observes whole stops via
-          // its own admission end. This source never seeks or edits phrases.
-          subscribe:()=>()=>{},
-          read(time,sequence){
-            if(t.state==='ended'||t.sequence!==undefined&&t.sequence!==sequence)return
-            const sample=cursor(time,origin,0,take.score.frames)
-            const i=take.score.phrases.findIndex(p=>p.end>sample)
-            const p=take.score.phrases[i]
-            if(!p)return {revision:0,occurrence:segments.length,active:false}
-            const active=sample>=p.start
-            return {revision:0,occurrence:i+1,active,phrase:active?p.id:undefined,
-              next:origin+(active?p.end:p.start)/rate}
-          }
-        }}
-      t.handle=audio.register(owner,key,{asset:{instrument},point,bus:'speech',gain:1,r:2,R:32,send:1,mix,
-        priority:r.priority,kind:'resident',speaker:r.speaker,textKey,language:r.language})
-      this.live.set(key,t)
-      const requested=t.handle.start()
-      // Replenish this one-use window, including after a rejected start.
-      // A later request alone can use it. Mixer admission owns variation.
+      if(!clock)t.sample=()=>prepared.sample()
+      if(!r.pinnedTake){t.variation=variation;t.next=(i+1)%set.length}
+      if(lowest)this.finish(lowest,'displaced')
+      prepared.onEnd=reason=>{t.finished=reason}
+      const requested=this.attach(t,target?.point)
       if(!this.stopped)void this.library.warm(take)
       if(!requested)return miss('dropped')
       return token
@@ -290,13 +489,21 @@ export class Voices {
   }
   update(){
     for(const t of this.live.values()){
-      if(!t.handle?.requested)this.finish(t,'dropped')
-      else if(!this.options.enabled())this.finish(t,'disabled')
+      if(t.clock&&t.sample()>=t.take!.score.frames)this.finish(t,'past end')
+      else if(!t.handle?.requested&&t.loading===undefined)this.finish(t,'dropped')
+      else if(!this.options.enabled()&&!t.clock)this.finish(t,'disabled')
       else if(this.move(t)&&t.state==='started'){this.pose(t);this.emit(t,'changed')}
     }
   }
-  unload(id:string){
-    for(const t of this.live.values())if(t.request.speaker===id)this.finish(t,'unloaded')
+  suspend(){
+    for(const t of this.live.values())if(!t.clock)this.finish(t,'suspended')
+    for(const id of this.reservations.keys())this.forget(id)
+    this.library.clear()
+  }
+  unload(id:string,localOnly=false){
+    for(const t of this.live.values()){
+      if(t.request.speaker===id&&(!localOnly||t.route==='direct'&&!t.request.recorded))this.finish(t,'unloaded')
+    }
     this.forget(id)
     const key=this.cast(id).key
     if(key)this.library.unload(key)
