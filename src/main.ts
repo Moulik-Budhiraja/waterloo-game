@@ -28,6 +28,7 @@ import {voiceQA} from './things/voice-pipeline/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
 import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
 import {createView,views} from './things/sun-moon-ephemeris/live.ts'
+import {timetableQA} from './things/uw-course-timetable/qa.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {labs as bodyLabs} from './things/physics-and-ragdoll/lab.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
@@ -1189,6 +1190,7 @@ async function start(){
     get gripQA(){return gripQA(city,render)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
+    get timetableQA(){return timetableQA(city,camera,render)},
     get ephemerisQA(){return ephemerisQA(city)},
     get arbitrationQA(){return host.ready?controls.arbitration?.qa:undefined},
     get activityTest(){return host.ready?test?.api:undefined},
