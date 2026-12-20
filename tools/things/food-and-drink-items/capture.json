@@ -1,0 +1,8 @@
+{
+ "version":1,"id":"serving","device":"desktop","viewport":[960,540],
+ "pose":[266.887924,-260.069490,-1.070796,0.12],"level":"1",
+ "when":"2026-10-06T13:00:00-04:00","sky":"Clear","seed":421,
+ "wait":["game","fonts","terrain","pose","food-and-drink-items/serving"],
+ "fixtures":{"food-and-drink-items":{"key":"bottle-1","left":3}},
+ "ticks":2,"inputs":[],"cameras":[{"type":"player","id":"chase"}],"stills":[0],"video":false
+}
