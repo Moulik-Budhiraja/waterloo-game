@@ -1,3 +1,4 @@
+import {record as recordSign,separate as separateSigns} from './things/room-plates/inventory.ts'
 import {clinicPublic,clinicInside,clinicCeiling} from './eye-clinic-plan.ts'
 import {optometry,optWalkPlate,optSection} from './optometry-plan.ts'
 import {environment,envWalkPlate,envSection} from './environment-plan.ts'
@@ -286,6 +287,7 @@ export class Room {
     this.gfx.surfaceStage?.interior(material,'room/'+this.l.b.id+'/'+this.level)
     this.ready=light.ready
     this.release=()=>{material.dispose();light.release()}
+    separateSigns(this,material)
     if(m.indices.length){
       const mesh=m.mesh(material,true)
       this.body=mesh.geometry;group.add(mesh)
@@ -341,6 +343,7 @@ export class Room {
     this.patrons.push({type,p:this.world(x,z),a:this.yaw+a,base:this.y+y})
   }
   plate(name:string,x:number,y:number,z:number,a=0,bg=ink,fg=ivory){
+    recordSign(this,'plate',name,x,y,z,a)
     const w=Math.min(.325,.114+name.length*.017),h=.122
     this.m.frame(x,y,z,a,()=>{
       this.m.box(0,0,.007,w,h,.014,0x45484a)
@@ -349,6 +352,7 @@ export class Room {
     })
   }
   label(name:string,x:number,y:number,z:number,w:number,h:number,a=0,bg=ink,fg=ivory,type='plain',sub='') {
+    recordSign(this,'label',name,x,y,z,a)
     if(type==='plain'&&w>.41&&/^(?:[A-Z][A-Z0-9]{0,5} )?\d{3,5}[A-Z]?$/i.test(name)){
       this.plate(name,x,y,z,a,bg,fg)
       return
@@ -427,6 +431,7 @@ export class Room {
         m.box(door,2.396,0,wide+.09,.109,.164,ink)
         for(const j of [-1,1])m.box(door+j*wide/2,1.18,0,.065,2.36,.191,ink)
         if(caption){
+          recordSign(this,'divider',caption,door,0,0,0)
           const side=door<=0?1:-1
           if(!window&&w/2+Math.abs(door)>1.24)this.plate(caption,door+side*1.013,1.513,.07)
           else this.plate(caption,door,2.525,.073)

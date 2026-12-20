@@ -1,3 +1,4 @@
+import {vestibule} from './things/room-plates/inventory.ts'
 import {type Pt,type Ring,clamp} from './geo.ts'
 import {CARPET,LIGHT,PAINT,PANEL,PLASTER,STEEL,STONE,TILE,WOOD,type V} from './mesh.ts'
 import {dais,deskRadius,deskLimit,deskRear,hallZ,hallX,hallMid} from './davis-plan.ts'
@@ -183,8 +184,10 @@ function vestibules(r:Room,s:number,name:string){
       const v=hallZ+d*dz,u=X(44.776)
       m.box(u,2.945,v,2.094,1.461,.138,trim)
       for(const k of [-1,1])m.box(u+k*.923,1.093,v,.117,2.188,.187,trim,PAINT)
-      m.box(u,2.59,v+d*.11,1.332,.364,.099,trim)
-      r.label(name,u,2.59,v+d*.172,1.223,.321,d>0?0:pi,trim,ivory)
+      vestibule(r,()=>{
+        m.box(u,2.59,v+d*.11,1.332,.364,.099,trim)
+        r.label(name,u,2.59,v+d*.172,1.223,.321,d>0?0:pi,trim,ivory)
+      })
       m.box(u,2.187,v,.597,.187,.327,0x9c9998,STEEL)
     }
     const color=s<0?0x1c3556:red

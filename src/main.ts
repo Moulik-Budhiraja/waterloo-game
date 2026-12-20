@@ -1,3 +1,4 @@
+import {probes as plateProbes} from './things/room-plates/qa.ts'
 import {drawFlight} from './things/time-of-day-lighting/flight.ts'
 import {lightingScenes} from './things/time-of-day-lighting/thing.ts'
 import {aerialSky,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
@@ -1170,6 +1171,7 @@ async function start(){
     },
     get groundQA(){return groundQA.get(ground)},
     get skyQA(){return skyQA(gfx)},
+    get plateQA(){return plateProbes.get(rooms)},
     get materialQA(){return materialGraphics.get(gfx)?.qa},
     get gripQA(){return gripQA(city,render)},
     get inventoryQA(){return inventoryQA(city,render)},
