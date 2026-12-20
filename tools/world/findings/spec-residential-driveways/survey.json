@@ -1,0 +1,126 @@
+{
+  "checked": "2026-12-19 America/Toronto",
+  "credit": [
+    "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright (ODbL).",
+    "City of Waterloo property fabric and imagery archive, spring 2026 and summer 2025.",
+    "City of Kitchener property boundary and building services. Contains information licensed under the Open Government Licence - The Corporation of the City of Kitchener."
+  ],
+  "sources": {
+    "overpass": "https://overpass.openstreetmap.fr/api/interpreter",
+    "waterloo": "https://services.arcgis.com/ZpeBVw5o1kjit7LT/arcgis/rest/services/Property_Fabric/FeatureServer/1358",
+    "kitchener": "https://mobile25.kitchener.ca/legacy/rest/services/Basemaps/Property_Boundaries/MapServer/49",
+    "buildings": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/ArcGIS/rest/services/Building_Outlines/FeatureServer/0",
+    "archive": "https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export"
+  },
+  "query": "[out:json][timeout:50];area(3602062154)->.w;area(3602062153)->.k;.w out ids;way[highway=service][service=driveway](area.w);out count;out tags;.k out ids;way[highway=service][service=driveway](area.k);out count;out tags;",
+  "live": {
+    "edition": {
+      "timestamp_osm_base": "2026-12-20T00:21:46Z",
+      "timestamp_areas_base": "2026-12-19T01:58:59Z",
+      "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+    },
+    "ways": {
+      "3602062153": {
+        "count": 1150,
+        "surface": {
+          "untagged": 1044,
+          "asphalt": 84,
+          "paved": 19,
+          "gravel": 1,
+          "concrete": 1,
+          "unpaved": 1
+        },
+        "widths": [
+          [
+            712128186,
+            "4"
+          ]
+        ]
+      },
+      "3602062154": {
+        "count": 3049,
+        "surface": {
+          "untagged": 2955,
+          "asphalt": 68,
+          "unpaved": 4,
+          "concrete": 9,
+          "compacted": 1,
+          "gravel": 4,
+          "paved": 5,
+          "paving_stones": 3
+        },
+        "widths": []
+      }
+    },
+    "parcels": {
+      "waterloo": 34639,
+      "waterlooActiveSurfaceP": 31969,
+      "kitchener": 68336,
+      "kitchenerResidential": 64044,
+      "buildings": 112742
+    },
+    "sites": [
+      [
+        {
+          "PARCELID": 50064288,
+          "LAND_USE_CATEGORY": "RESIDENTIAL"
+        }
+      ],
+      [
+        {
+          "PARCELID": 50025492,
+          "LAND_USE_CATEGORY": "RESIDENTIAL"
+        }
+      ]
+    ],
+    "wellington": {
+      "parcels": [
+        50001128,
+        50001127
+      ],
+      "commonEdgeMetres": 48.28335634559396
+    },
+    "strips": {
+      "43": [
+        [
+          242,
+          177,
+          228,
+          52
+        ],
+        [
+          255,
+          150,
+          254,
+          105
+        ],
+        [
+          282,
+          163,
+          231,
+          69
+        ]
+      ],
+      "44": [
+        [
+          242,
+          177,
+          223,
+          47
+        ],
+        [
+          255,
+          150,
+          254,
+          105
+        ],
+        [
+          282,
+          166,
+          228,
+          63
+        ]
+      ]
+    }
+  }
+}
