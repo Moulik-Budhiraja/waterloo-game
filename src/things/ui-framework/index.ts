@@ -12,7 +12,7 @@ export type Model=Readonly<{revision:string|number,title:string,text?:string,pro
   items?:readonly Item[],selected?:string,status?:'ready'|'busy'|'empty'|'error',
   preview?:(mount:HTMLElement,bounds:Rect)=>void|(()=>void)}>
 export type Binding='text'|'glyph'|'icon'|'input'|'sound'
-export type Provider=(value:string)=>string|void
+export type Provider=(value:string,selected?:boolean)=>string|void
 export function validItems(items:readonly Item[]){
   return new Set(items.map(i=>i.id)).size===items.length&&items.every(i=>i.id.trim()&&i.label.trim()&&
     (i.type!=='range'||[i.min,i.max,i.step,i.value].every(Number.isFinite)&&i.min!<i.max!&&i.step!>0&&typeof i.value==="number"&&i.value>=i.min!&&i.value<=i.max!))

@@ -3,9 +3,9 @@ import {makeControl,step,type Definition,type Item,type Model,type Provider,type
 export type Entry={owner:string,def:Definition,model?:Model,node?:HTMLElement,pending?:boolean,dispose?:()=>void}
 export function providers(){
   const values=new Map<Binding,Provider>()
-  function get(kind:Binding,value:string){
+  function get(kind:Binding,value:string,selected?:boolean){
     const fn=values.get(kind)
-    try{return fn?.(value)||value}catch{values.delete(kind);return value}
+    try{return (selected?fn?.(value,true):fn?.(value))||value}catch{values.delete(kind);return value}
   }
   return {get,clear:()=>values.clear(),bind(kind:Binding,fn:Provider){
     if(!['text','glyph','icon','input','sound'].includes(kind)||values.has(kind)||typeof fn!=='function')throw Error('Invalid UI provider')
@@ -34,6 +34,45 @@ export function navigate(panel:HTMLElement,code:string,reverse=false){
   const at=vertical?row:column
   nodes[step(at,vertical?1:nodes.length,code,nodes.map(n=>!!n&&!n.matches(':disabled')))]?.focus()
 }
+// A family image owns only its own decoration. Never reuse its decode
+// callback across publications, even if the control ID stays the same.
+function fallback(image:HTMLImageElement){
+  const label=document.createElement('span')
+  label.dataset.control=image.dataset.control
+  label.dataset.type='image'
+  label.className=image.className
+  label.title=image.title
+  label.textContent=image.alt
+  return label
+}
+export function updateMapImage(image:HTMLImageElement,url?:string){
+  if(!url){
+    if(image.dataset.control)image.replaceWith(fallback(image))
+    else image.remove()
+    return
+  }
+  const next=image.cloneNode() as HTMLImageElement
+  next.onerror=()=>{if(next.isConnected)updateMapImage(next)}
+  next.src=url
+  image.replaceWith(next)
+}
+function decorate(node:HTMLElement,key?:string,url?:string){
+  if(node.firstElementChild?.matches('img[data-map-icon]'))node.firstElementChild.remove()
+  if(!key||!url)return
+  const image=document.createElement('img')
+  image.dataset.mapIcon=key
+  image.width=image.height=16
+  image.alt=''
+  image.draggable=false
+  image.setAttribute('aria-hidden','true')
+  image.style.cssText='pointer-events:none;vertical-align:middle;margin-inline-end:8px'
+  image.onerror=()=>image.remove()
+  image.src=url
+  node.prepend(image)
+}
+function family(key?:string,url?:string){
+  return key?.startsWith('map:')&&url?.startsWith('data:image/svg+xml,')?url:undefined
+}
 export function paint(entry:Entry,resolve:ReturnType<typeof providers>['get'],close:()=>void,
   run:(item:Item,node:HTMLElement)=>void){
   const {def,model}=entry,m=model!,items=m.items??def.controls??[]
@@ -57,13 +96,16 @@ export function paint(entry:Entry,resolve:ReturnType<typeof providers>['get'],cl
   const text=(n:HTMLElement,s:string)=>{if(n.textContent!==s)n.textContent=s}
   panel.setAttribute('aria-label',m.title)
   text(title,resolve('text',m.title))
+  decorate(title,m.icon,family(m.icon,m.icon&&resolve('icon',m.icon)))
   text(line,resolve('text',m.text??''))
   text(error,'')
   const previous=[...grid.children] as HTMLElement[],focused=document.activeElement as HTMLElement
   const index=previous.indexOf(focused),scroll=panel.scrollTop
   const nodes=items.map(item=>{
     const prev=previous.find(n=>n.dataset.control===item.id&&n.dataset.type===(item.type??'button'))
-    const n=prev??makeControl(item)
+    const mapImage=item.type==='image'&&item.icon?.startsWith('map:')
+    const replace=mapImage||prev?.dataset.mapIcon||(prev?.dataset.type==='image'&&!(prev instanceof HTMLImageElement))
+    const n=replace?makeControl(item):prev??makeControl(item)
     n.dataset.type=item.type??'button'
     const label=resolve('text',item.label)
     n.setAttribute('aria-label',label)
@@ -82,13 +124,21 @@ export function paint(entry:Entry,resolve:ReturnType<typeof providers>['get'],cl
     }
     const selected=m.selected===item.id
     n.classList.toggle('ui-selected',selected)
-    const icon=item.icon&&resolve('icon',item.icon)
+    const icon=item.icon&&resolve('icon',item.icon,selected&&item.icon.startsWith('map:'))
+    const url=family(item.icon,icon)
     if(n instanceof HTMLImageElement){
       n.alt=label
-      if(icon&&icon!==item.icon)n.src=icon
+      if(mapImage){
+        if(!url)return fallback(n)
+        n.dataset.mapIcon=item.icon
+        n.draggable=false
+        n.onerror=()=>{if(n.isConnected)updateMapImage(n)}
+        n.src=url
+      }else if(icon&&icon!==item.icon)n.src=icon
       else n.removeAttribute('src')
     }else if(!(n instanceof HTMLInputElement)){
-      text(n,[selected?'✓':'',icon!==item.icon?icon:'',label,item.detail,item.binding&&resolve('glyph',item.binding)].filter(Boolean).join(' '))
+      text(n,[selected?'✓':'',!url&&icon!==item.icon?icon:'',label,item.detail,item.binding&&resolve('glyph',item.binding)].filter(Boolean).join(' '))
+      decorate(n,item.icon,url)
     }
     return n
   })
