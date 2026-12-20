@@ -1,4 +1,6 @@
 import {amber,advance,amberMs,budget,colour,deadline,departure,initial,period,span,type Phase,type Settings} from './fixed.ts'
+import {lensCount} from './layout.ts'
+import {railDeadline,railView,report,transfer,validTrain,visitKey,type Train} from './rail.ts'
 import {movements,revision,walk,west,type Group,type Plan} from './plan.ts'
 import {stopPassed,sweep,turnAllowed,zone,type Approach,type TurnCheck} from './turns.ts'
 import {Staging,type Batch} from './staging.ts'
@@ -20,11 +22,17 @@ const unknown=(reason:string)=>Object.freeze({status:'unknown' as const,reason,a
 const minor='cross:2923'
 const turn='stop:9:4'
 const inbound='stop:17:1'
+// A turning or merging lane can cross a ladder parallel to its own group.
+const yielding=new Map<string,string[]>([
+ ['stop:40:4',['cross:2114']],['stop:38:1',['cross:2114']],
+ ['stop:20:0',['cross:808','cross:2498']]
+])
 
 // The current road owner supplies through lanes, one northbound turn and a
 // southbound merge. A turn also intersects the walk parallel to its approach.
 export function conflict(a:string,b:string,turning=false){
  return movements.get(a)!==movements.get(b)||
+  yielding.get(a)?.includes(b)||yielding.get(b)?.includes(a)||
   (a===inbound&&b==='cross:2922'||b===inbound&&a==='cross:2922')||
   turning&&(a===turn&&b===minor||b===turn&&a===minor)
 }
@@ -36,6 +44,16 @@ export class Controller{
  stale=0
  private lenses:Float32Array
  private previous=''
+ private lastRail=''
+ private railEvents(){
+  const r=this.phase.rail
+  if(!r)return
+  const l=r.lock,state=l?[l.id,l.entered,l.reason].join('/'):r.separation!==null?'separating':''
+  if(this.lastRail===state)return
+  this.lastRail=state;this.invalidate()
+  if(l)this.emit(l.entered?'entered':l.reason?'interrupted':'granted','rail:'+this.plan.rail,l.key,l.reason)
+  else if(state)this.emit('cleared','rail:'+this.plan.rail)
+ }
  private lastService=''
  private held=new Map<string,string>()
  private unresolved=new Set<string>()
@@ -56,7 +74,7 @@ export class Controller{
  private devices=new Map<string,{since:number,ready:boolean,committed?:boolean}>()
  private owns(id:string){return this.plan.roads.includes(id)||this.plan.walks.includes(id)}
  private now(){advance(this.phase,this.phase.instant,this.held.values());this.publish()}
- constructor(plan:Plan,instant:number,elapsed:number,lenses=new Float32Array(20),generation=1,invalidate=()=>{}){
+ constructor(plan:Plan,instant:number,elapsed:number,lenses=new Float32Array(lensCount),generation=1,invalidate=()=>{}){
   this.plan=plan;this.dataRevision=plan.revision;this.phase=initial(instant,elapsed,true,{mode:plan.mode},plan);this.generation=generation
   this.lenses=lenses;this.invalidate=invalidate
   this.publish()
@@ -79,6 +97,7 @@ export class Controller{
  private publish(){
   this.offers.clear()
   const p=this.phase
+  this.railEvents()
   const dark=p.failure==='flash'&&(p.instant-this.failureAt)%1000>=500
   for(const h of this.plan.heads)this.lenses[h.slot]=dark||p.failed[h.id]?3:lamps[colour(p,h.group)]
   const status=p.group+':'+colour(p,p.group)+':'+p.arrows.join()+':'+p.peak
@@ -152,7 +171,7 @@ export class Controller{
   this.devices.clear();this.channelWalks.clear();this.staged.cancel();this.compensation=this.failureAt=0
   this.held.clear();this.unresolved.clear();this.turns.clear();this.waiting.clear();this.blocked.clear()
   this.tick=this.stale=this.residual=0;this.generation++
-  this.previous=this.lastService=''
+  this.previous=this.lastService=this.lastRail=''
   this.changed();this.publish()
  }
  controllerAt(id=this.plan.site,instant=this.phase.instant){
@@ -161,33 +180,37 @@ export class Controller{
   if(this.stopped||instant!==p.instant)return Object.freeze({status:'stale',reason:'not the committed tick'} as const)
   const t=p.instant-p.walkStart,g=p.group
   let earliest=p.end===null?deadline(p):p.end+amberMs(p)+(p.instant>=p.end+amberMs(p)?(amberMs(p)===3000?1000:2000):0)
+  if(p.rail&&(p.rail.lock||p.rail.separation!==null))earliest=railDeadline(p.rail)
   if(p.greenStart>instant)earliest=Math.min(earliest,p.greenStart)
   for(const id of p.serving){
    const end=walk+p.walkTimes[id]
    if(t<end)earliest=Math.min(earliest,p.walkStart+(t<walk?walk:(Math.floor(t/500)+1)*500))
   }
   if(p.failure)earliest=p.failure==='flash'?p.instant+500-(p.instant-this.failureAt)%500:p.restart??Infinity
-  const arrow=!p.arrows.length||p.failure?null:p.end===null?'green':instant<p.end+amberMs(p)?'amber':'red'
+  const arrow=!p.arrows.length||p.failure?null:p.held?'red':p.end===null?'green':instant<p.end+amberMs(p)?'amber':'red'
   return Object.freeze({status:'known',site:id,aliases:Object.freeze([id,this.plan.alias]),
    generation:this.generation,revision:this.dataRevision,tick:this.tick,instant,phase:g,mode:p.mode,
    band:p.peak?'peak':'off',confidence:'inferred',fault:p.failure,
-   A:colour(p,0),B:colour(p,1),arrow,arrowIds:Object.freeze([...p.arrows]),rail:false,
+   A:colour(p,0),B:colour(p,1),arrow,arrowIds:Object.freeze([...p.arrows]),rail:p.rail?railView(p.rail):false,
    earliestChange:Number.isFinite(earliest)&&earliest>instant?earliest:null,
    reason:p.failure??(p.held?'occupied clearance':earliest===Infinity?'resting':p.mode+' service')} as const)
  }
  aspect(movement:string,role:Role,instant=this.phase.instant){
   const g=movements.get(movement),i=this.plan.walks.indexOf(movement)
-  if(!this.owns(movement)||g===undefined||(i>=0)!==(role==='walk')||!['walk','drive','ride'].includes(role))return unknown('no legal association')
+  // A marked riding link also needs a parallel traffic head. A WALK
+  // alone (including an exclusive crossing phase) never authorizes riding.
+  const bike=i>=0&&role==='ride'&&this.plan.times[i].bike&&this.plan.heads.some(h=>h.group===g)
+  if(!this.owns(movement)||g===undefined||!bike&&(i>=0)!==(role==='walk')||!['walk','drive','ride'].includes(role))return unknown('no legal association')
   const view=this.controllerAt(this.plan.site,instant)
   if(view.status!=='known')return unknown(view.reason)
   const p=this.phase,t=p.instant-p.walkStart,circle=colour(p,g)
-  const served=i>=0&&p.serving.includes(movement)&&p.end===null&&!p.failure
+  const served=!p.held&&!this.railClosed()&&i>=0&&p.serving.includes(movement)&&p.end===null&&!p.failure
   const remaining=served?walk+p.walkTimes[movement]-t:0
   const signal=served&&t<walk?'walk':remaining>0?'flash':'hand'
-  const allowed=i>=0?signal==='walk':circle==='green'
-  return Object.freeze({...view,movement,role,circle,bicycle:i<0?circle:null,walk:signal,
+  const allowed=role==='walk'?signal==='walk':circle==='green'
+  return Object.freeze({...view,movement,role,circle,bicycle:i<0||bike?circle:null,walk:signal,
    lit:signal!=='flash'||t%1000<500,digits:signal==='flash'?Math.ceil(remaining/1000):null,
-   allowed,reason:allowed?'indicated':i>=0?signal:circle} as const)
+   allowed,reason:allowed?'indicated':role==='walk'?signal:circle} as const)
  }
  conflicts(movement:string,rev=this.dataRevision){
   if(rev!==this.dataRevision||!this.owns(movement))return unknown('missing movement or revision')
@@ -202,26 +225,29 @@ export class Controller{
   for(const [actor,id] of this.held)if(conflict(movement,id,turning||this.turns.has(actor)))return true
   return false
  }
- gate(movement:string,turning=false){
-  const pedestrian=this.plan.walks.includes(movement),aspect=this.aspect(movement,pedestrian?'walk':'drive')
-  const protect=(turning&&movement===turn&&this.protected(minor))||(movement===inbound&&this.protected('cross:2922'))
-  return {walk:aspect.allowed,conflict:this.busy(movement,turning)||protect,exit:!this.blocked.has(movement),
+ gate(movement:string,turning=false,role?:Role){
+  const pedestrian=this.plan.walks.includes(movement),aspect=this.aspect(movement,role??(pedestrian?'walk':'drive'))
+  const protect=yielding.get(movement)?.some(id=>this.protected(id))||(turning&&movement===turn&&this.protected(minor))||(movement===inbound&&this.protected('cross:2922'))
+  return {walk:aspect.allowed,conflict:this.busy(movement,turning)||!!protect||this.railClosed(),exit:!this.blocked.has(movement),
    denied:aspect.status!=='known',available:true}
  }
  private protected(id:string){
   const a=this.aspect(id,'walk')
   return a.status==='known'&&a.walk!=='hand'
  }
- window(movement:string,elapsed:number):Window{
-  const p=this.phase,g=movements.get(movement)!,isWalk=this.plan.walks.includes(movement)
+ window(movement:string,elapsed:number,role?:Role):Window{
+  const p=this.phase,g=movements.get(movement)!,isWalk=role!=='ride'&&this.plan.walks.includes(movement)
   const round=period(p),duration=isWalk?walk:budget(p,g)
-  const uncertain=p.mode!=='fixed'||p.held||!!p.failure||p.lefts.length>0||!!p.lead||p.pending!==p.peak||!!p.extension
+  const uncertain=!!p.rail?.queue.length||!!p.exclusive||p.mode!=='fixed'||p.held||!!p.failure||p.lefts.length>0||!!p.lead||p.pending!==p.peak||!!p.extension
   if(uncertain){
    // No periodic promise for actuated service. Quote only the irrevocable
    // lower bound to this change. A future caller may hold or extend it.
    let delay=0
    if(!p.failure&&!p.held&&p.group!==g&&!p.arrows.length){
-    const end=p.end??Math.max(p.instant,p.floor,p.mode==='fixed'||p.mode==='semi'&&!p.group?p.greenStart+budget(p,p.group):p.gap)
+    const through=p.mode==='fixed'||p.mode==='semi'&&!p.group
+    const earliest=p.rail?.queue.length&&!p.rail.fair||p.exclusive&&p.group?p.floor:
+     through?p.greenStart+budget(p,p.group):p.gap
+    const end=p.end??Math.max(p.instant,p.floor,earliest)
     delay=Math.max(0,end+amberMs(p)+2000-p.instant)
    }
    return {start:elapsed,notBefore:elapsed+delay/1000,duration:1,period:1,unknownWait:true}
@@ -235,7 +261,7 @@ export class Controller{
  }
  forecast(movement:string,arrival:number,profile:{mode:Role}){
   if(!Number.isSafeInteger(arrival)||arrival<this.phase.instant||this.aspect(movement,profile.mode).status!=='known')return unknown('invalid forecast')
-  const w=this.window(movement,0),wait=windowWait(w,(arrival-this.phase.instant)/1000)
+  const w=this.window(movement,0,profile.mode),wait=windowWait(w,(arrival-this.phase.instant)/1000)
   return Object.freeze({status:'known',wait,firstEligible:w.unknownWait?null:arrival+Math.round(wait*1000),
    unknownWait:w.unknownWait,recheck:true,reason:w.unknownWait?'lower bound':'fixed window'})
  }
@@ -244,16 +270,16 @@ export class Controller{
   const continuity=this.held.get(prior)===id||this.phase.presence[prior]?.movement===id||this.phase.calls[prior]===id
   const ok=!this.stopped&&ticket.generation===this.generation&&(ticket.revision===this.dataRevision||continuity)&&tick===this.tick&&
     typeof ticket.owner==='string'&&ticket.owner.length>0&&typeof ticket.actor==='string'&&ticket.actor.length>0&&this.owns(id)&&
-    (this.plan.walks.includes(id)?ticket.role==='walk'&&ticket.support==='ground'&&(ticket.direction===1||ticket.direction===-1):
+    (this.plan.walks.includes(id)?(ticket.role==='walk'||ticket.role==='ride')&&ticket.support==='ground'&&(ticket.direction===1||ticket.direction===-1):
     (ticket.role==='drive'||ticket.role==='ride')&&ticket.direction===1&&ticket.support==='lane:'+id.split(':')[1])
   if(!ok)this.stale++
   return ok
  }
  call(stage:string,ticket:Ticket,kind:'waiting'|'button'='waiting'){
-  if(!this.plan.walks.includes(stage)||kind!=='waiting'&&kind!=='button'||!this.valid(ticket,stage))return false
+  if(ticket.role!=='walk'||!this.plan.walks.includes(stage)||kind!=='waiting'&&kind!=='button'||!this.valid(ticket,stage))return false
   const p=this.phase,id=key(ticket)
   if(p.calls[id])return p.calls[id]===stage
-  if(!p.failure&&!p.arrows.length&&p.end===null&&p.group===movements.get(stage)&&p.instant-p.walkStart<walk&&!p.held&&(p.start===p.instant||p.serving.includes(stage))){
+  if(!this.railClosed()&&!p.failure&&!p.arrows.length&&p.end===null&&p.group===movements.get(stage)&&p.instant-p.walkStart<walk&&!p.held&&(p.start===p.instant||p.serving.includes(stage))){
    if(!p.serving.includes(stage)){
     p.serving.push(stage);p.floor=Math.max(p.floor,p.walkStart+walk+p.walkTimes[stage]);this.changed();this.emit('served',stage,id)
    }
@@ -274,7 +300,7 @@ export class Controller{
  }
  requestEntry(actor:Ticket,movement:string,exit:boolean,tick=this.tick){
   if(!this.valid(actor,movement,tick))return false
-  const id=key(actor),q=this.gate(movement),prior=this.offers.get(id)
+  const id=key(actor),q=this.gate(movement,false,actor.role),prior=this.offers.get(id)
   if(prior&&prior!==movement)return false
   const grant=exit===true&&q.exit&&q.walk&&!q.conflict
   if(grant){
@@ -301,7 +327,7 @@ export class Controller{
   if(prior&&prior!==movement)return false
   if(present===!!prior){if(present)this.unresolved.delete(id);return true}
   if(present){
-   const q=this.gate(movement)
+   const q=this.gate(movement,turning,actor.role)
    const legal=authorized??(q.walk&&q.exit&&!q.conflict)
    this.offers.delete(id)
    this.held.set(id,movement);this.phase.restart=null
@@ -334,7 +360,8 @@ export class Controller{
  detect(t:Ticket,id:string,body:Approach|null,tick=this.tick){
   const p=this.phase,left=p.lefts.find(r=>r.id===id)
   const approach=left?this.plan.roads.find(m=>'lane:'+m.split(':')[1]===t.support&&movements.get(m)===left.group):id
-  if(!approach||!this.plan.roads.includes(approach)||!this.valid(t,approach,tick))return false
+  const riding=t.role==='ride'&&this.plan.walks.includes(id)&&this.aspect(id,'ride').status==='known'
+  if(!approach||!riding&&!this.plan.roads.includes(approach)||!this.valid(t,approach,tick))return false
   const actor=key(t),prior=p.presence[actor]
   if(body?.from!==undefined&&prior&&body.from<prior.since){this.stale++;return false}
   const sample=body&&sweep(body,p.instant,left?.kind==='advance')
@@ -354,7 +381,7 @@ export class Controller{
  }
  turn(id:string,q:TurnCheck){
   const p=this.phase,left=p.lefts.find(r=>r.id===id)
-  if(p.failure||p.held)return false
+  if(p.failure||p.held||this.railClosed())return false
   if(q.kind==='channel'){
    const channel=this.plan.channels.find(([row])=>id==='channel:'+row)
    if(!channel||this.channelWalks.has(channel[1]))return false
@@ -402,7 +429,7 @@ export class Controller{
  // winner until physical contact, withdrawal, or a repaired cabinet.
  stopPermit(actor:string,id:string,gap:number,speed:number,priority:number,clear:boolean){
   const p=this.phase
-  if(!this.plan.roads.includes(id)||!actor||!['flash','dark'].includes(p.failure??''))return false
+  if(this.railClosed()||!this.plan.roads.includes(id)||!actor||!['flash','dark'].includes(p.failure??''))return false
   const prior=this.devices.get(actor)
   if(prior?.committed&&gap<.45)return clear&&!this.held.size&&!this.blocked.has(id)
   if(!(gap<.45&&gap>=-.59&&speed<.3&&speed>=0&&priority>=0&&priority<=1)){
@@ -422,7 +449,7 @@ export class Controller{
   if(this.stopped||!Number.isSafeInteger(batch.revision)||batch.revision<=this.dataRevision||
    batch.plan.site!==this.plan.site)return Promise.resolve('invalid')
   batch={...batch,keys:[...batch.keys],plan:structuredClone(batch.plan)}
-  const expected=this.plan.site===west?['0_2','-1_2']:['1_-1']
+  const expected=this.plan.site===west?['0_2','-1_2']:this.plan.pages
   if(expected.some(k=>!batch.keys.includes(k)))return Promise.resolve('invalid')
   return this.staged.stage(batch,plan=>{
    // Only a compatible surveyed topology may replace live readers in place.
@@ -468,6 +495,8 @@ export class Controller{
     }
    }
   }
+  const lock=this.phase.rail?.lock
+  this.lastRail=lock?[lock.id,lock.entered,lock.reason].join('/'):this.phase.rail?.separation!=null?'separating':''
   this.publish()
  }
  // Called after an authoritative pose sweep, never on a page eviction.
@@ -483,13 +512,40 @@ export class Controller{
   this.emit('cleared',id,actor,'owner reconciliation')
   this.changed();this.now();return true
  }
+ railClosed(){
+  const r=this.phase.rail
+  return !!r&&(!!r.lock||r.separation!==null)
+ }
+ requestRail(t:Train){
+  const p=this.phase,r=p.rail
+  if(!r||this.stopped||this.plan.rail===null||!validTrain(t,this.plan.rail)||!this.plan.directions.includes(t.direction)||t.generation!==this.generation||
+   t.revision!==this.dataRevision||t.at!==p.instant){this.stale++;return false}
+  const count=r.queue.length
+  const prior=r.queue.find(q=>q.key===visitKey(t))?.train
+  if(!report(r,t))return false
+  if(count===r.queue.length&&prior&&(prior.clear!==t.clear||prior.released!==t.released||prior.action!==t.action))this.changed()
+  if(count!==r.queue.length){
+   this.changed()
+   if(r.queue.length>count)this.emit('callAccepted','rail:'+t.crossing,visitKey(t))
+  }
+  this.now()
+  return true
+ }
+ handoff(t:Train,to:string){
+  const r=this.phase.rail
+  if(!r||this.stopped||this.plan.rail===null||!validTrain(t,this.plan.rail)||t.at!==this.phase.instant||t.generation!==this.generation||t.revision!==this.dataRevision||
+   !transfer(r,visitKey(t),t.owner,to,t.sequence))return false
+  this.changed()
+  return true
+ }
  stats(){
-  return {bindings:Number(!this.stopped),groups:2,timers:Number(this.staged.active),queued:Object.keys(this.phase.calls).length+Object.keys(this.phase.presence).length,occupied:this.held.size,
+  return {bindings:Number(!this.stopped),groups:2,timers:Number(this.staged.active),queued:Object.keys(this.phase.calls).length+Object.keys(this.phase.presence).length+(this.phase.rail?.queue.length??0),
+   occupied:this.held.size+Number(!!this.phase.rail?.lock?.entered),
    grants:this.offers.size,readers:this.listeners.size,stale:this.stale,retainedBytes:this.lenses.byteLength}
  }
  stop(){
   this.staged.cancel();this.stopped=true;this.offers.clear()
   for(const h of this.plan.heads)this.lenses[h.slot]=-1
-  this.listeners.clear();this.waiting.clear();this.held.clear();this.unresolved.clear();this.turns.clear();this.blocked.clear()
+  this.listeners.clear();delete this.phase.rail;this.waiting.clear();this.held.clear();this.unresolved.clear();this.turns.clear();this.blocked.clear()
  }
 }

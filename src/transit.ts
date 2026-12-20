@@ -213,7 +213,7 @@ export class Lrv {
       }
     }
   }
-  step(dt:number,p:Walker,chase:Chase,barriers:Bounds){
+  step(dt:number,p:Walker,chase:Chase,barriers:Bounds,signalLimit=Infinity){
     const old=this.state,was=this.poses
     const p0=nearby(was,p.x,p.z)
     const inHeight=Math.abs(p.y-was[2].y-deck)<1.464
@@ -225,7 +225,7 @@ export class Lrv {
     const final=old.at===(this.dir>0?1:0)
     const hold=old.at>=0&&(inOpening||final&&onBoard)
     if(this.run){
-      this.run.step(dt,!!hold,p,onBoard)
+      this.run.step(dt,!!hold,p,onBoard,signalLimit)
       this.state=this.run.state
       this.run.shift.ride(this.run,onBoard)
       this.chime=old.at<0&&this.state.at>=0||old.open===1&&this.state.open<1
@@ -244,9 +244,12 @@ export class Lrv {
           rate=smooth(.115,5.886+old.speed*1.075,gap)
         }
       }
+      // Approach a closed tram signal with the existing speed profile.
+      // Limit schedule progress as well as rate so the cab cannot coast in.
+      if(Number.isFinite(signalLimit))rate=Math.min(rate,Math.sqrt(2*signalLimit)/speed)
       if(rate<this.rate)this.rate=rate
       else this.rate=Math.min(rate,this.rate+dt*.417)
-      const elapsed=dt*this.rate
+      const elapsed=Math.min(dt*this.rate,signalLimit/speed)
       this.time+=hold?Math.min(elapsed,Math.max(0,dwell-2.22-old.wait)):elapsed
       this.state=positionAt(this.schedule,this.time)
       this.chime=old.wait<dwell-4.02&&this.state.wait>=dwell-4.02||old.at<0&&this.state.at>=0
@@ -272,6 +275,7 @@ export class Lrv {
 }
 export class Transit {
   group=new T.Group()
+  priority?:{observe(train:Lrv,after?:boolean):number,closed(index:number):boolean}
   trains:Lrv[]=[]
   shift?:Shift
   chairs=new Activity()
@@ -322,7 +326,7 @@ export class Transit {
   }
   closed(index:number){
     const c=this.lights[index]
-    return !!c&&(c.alarm||c.progress>.21)
+    return !!c&&(c.alarm||c.progress>.21)||!!this.priority?.closed(index)
   }
   title(){
     const field=this.titleText()
@@ -345,7 +349,8 @@ export class Transit {
     const air=this.gfx.air
     this.beams.begin(air?.twilight.value??0,air?.wetness.value??0)
     for(const train of this.trains){
-      train.step(dt,p,chase,b)
+      train.step(dt,p,chase,b,dt?this.priority?.observe(train):undefined)
+      if(dt)this.priority?.observe(train,true)
       if(train.group.visible){
         train.updateView(this.gfx,this.film)
         const i=train.path.south?4:0,sign=train.path.south?1:-1,q=train.poses[i]

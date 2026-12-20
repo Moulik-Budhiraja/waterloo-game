@@ -180,9 +180,8 @@ function head(m:Batch,x:number,y:number,z:number,phase:number,slot:number){
   })
 }
 
-function trafficSignal(site:CampusProps,signal:Signal){
+function trafficSignal(site:CampusProps,signal:Signal,slot=headSlot(signal)){
   const {p:[x,z],a,span,group,offset,name}=signal
-  let slot=headSlot(signal)
   const ground=site.plan.terrain.at(x,z),phase=offset+group*33
   site.physics.outdoor.circle(x,z,.203,ground-.34,6.91)
   site.add(x,z,m=>m.frame(x,ground,z,a-pi/2,()=>{
@@ -584,7 +583,7 @@ export function furnish(site:CampusProps,glass:Batch){
   }
   for(const signal of plan.signals){
     const [x,z]=signal.p
-    trafficSignal(site,x===-1274.83&&z===-59.07?{...signal,p:[-1268.35,-55.35]}:signal)
+    trafficSignal(site,x===-1274.83&&z===-59.07?{...signal,p:[-1268.35,-55.35]}:signal,headSlot(signal))
   }
   const grid=distribution(plan)
   for(const line of grid.spans)wires(site,line)

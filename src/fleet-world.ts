@@ -1,5 +1,6 @@
 import {ref,literal} from './things/localized-text-system/index.ts'
 import {label as words,relabel,verbatim} from './things/localized-text-system/city.ts'
+import {fleetGates} from './things/junction-control-and-signal-timing/fleet.ts'
 import {trafficLight} from './streets.ts'
 import {route} from './fleet-route.ts'
 import {wrap} from './geo.ts'
@@ -152,7 +153,9 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     const limit=distance<155||length-distance<70?5:13
     speed=Math.min(limit,speed+dt*3,Math.sqrt(7*(length-distance))+.25)
     const stop=leg.signal
-    if(stop&&distance<=stop.at&&trafficLight(p.elapsed,stop.group,36)!=='green'){
+    const reader=fleetGates.get(site.physics)
+    const proceed=stop&&(reader?.(stop.movement,stop.at-distance)??(trafficLight(p.elapsed,stop.group,36)==='green'))
+    if(stop&&distance<=stop.at&&!proceed){
       speed=Math.min(speed,Math.sqrt(7*Math.max(0,stop.at-distance)),(stop.at-distance)/dt)
     }
     const next=Math.min(length,distance+speed*dt)
@@ -162,6 +165,8 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     const a=pose[3]+T.MathUtils.clamp(wrap(yaw-pose[3]),-dt*1.4,dt*1.4)
     const [fx,fz]=local(x,z,a,0,reverse?2.1:-2.1)
     if(site.physics.vehicles.blocked(fx,y+.16,fz,.96,1.22)){speed=0;return true}
+    if(stop&&next>stop.at)reader?.(stop.movement,stop.at-next)
+    if(next===length)reader?.('',0)
     distance=next
     pose=[x,y,z,a]
     p.teleport(x,y,z,a)

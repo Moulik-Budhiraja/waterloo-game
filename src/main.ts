@@ -733,7 +733,7 @@ async function start(){
     traffic.clock(local.minute/60,local.dayOfWeek)
     cabins.step(traffic,p,city)
     traffic.playerCar=drive.car
-    junction(city)?.contact()
+    junction(city)?.contact(cycles.mounted)
     if(!audioFixture)traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers,...crowd.encounters.active.values()])
     const prior=city.state.data.custody
     city.reviewTick(snap?0:dt)

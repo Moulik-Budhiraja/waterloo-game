@@ -1,4 +1,5 @@
 import {flash,green,movements,walks,red,yellow,walk,type Group,type Mode,type Plan} from './plan.ts'
+import {checkLock,emptyRail,nextTrain,selectTrain,type Rail} from './rail.ts'
 import {validateLeft,type Left} from './turns.ts'
 
 export type Settings={
@@ -7,7 +8,7 @@ export type Settings={
 }
 type Presence={movement:string,since:number}
 export type Phase={
- instant:number,group:Group,start:number,held:boolean,recall:boolean,mode:Mode,
+ rail?:Rail,exclusive?:boolean,instant:number,group:Group,start:number,held:boolean,recall:boolean,mode:Mode,
  peak:boolean,pending:boolean,bands:number,change:number,lead:number,greenStart:number,
  walkStart:number,floor:number,gap:number,end:number|null,anchor:number|null,extension:number,
  serving:string[],calls:Record<string,string>,ages:Record<string,number>,
@@ -32,7 +33,7 @@ export const recovery=(error:number,period:number)=>Math.min(3000,((error%period
 export const budget=(p:Phase,g:Group)=>green[g]+(p.peak?(g?8000:12000):0)
 export const period=(p:Phase)=>budget(p,0)+budget(p,1)+2*(p.change+red)
 const left=(p:Phase)=>p.lefts.find(r=>r.id===p.arrows[0])
-export const amberMs=(p:Phase)=>!p.arrows.length?p.change:left(p)?.kind==='advance'?3000:4000
+export const amberMs=(p:Phase)=>p.exclusive&&p.group===1?0:!p.arrows.length?p.change:left(p)?.kind==='advance'?3000:4000
 const redMs=(p:Phase)=>left(p)?.kind==='advance'?1000:red
 export function age(p:Phase,id:string){
  let first=p.failed['detector:'+id]?p.ages['detector:'+id]:Infinity
@@ -97,9 +98,10 @@ export function initial(instant:number,elapsed:number,recall=true,settings:Setti
  }
  if(!Number.isSafeInteger(instant-elapsed)||!Number.isSafeInteger(instant+lead+base))throw RangeError('Clock overflow')
  const walkTimes:Record<string,number>={}
- if(plan)for(const {row,length} of plan.times)walkTimes['cross:'+row]=flash(length,change+red)
+ const exclusive=!!plan&&!plan.stops.some(s=>s[3]===1)&&!!plan.times.some(t=>t.group===1)
+ if(plan)for(const {row,length,group} of plan.times)walkTimes['cross:'+row]=flash(length,exclusive&&group?red:change+red)
  else for(const id of walks)walkTimes[id]=12000
- const p:Phase={instant:instant-elapsed,group:0,start:0,held:false,recall,mode,peak,pending:peak,bands:0,change,lead,
+ const p:Phase={exclusive,...plan?.rail!=null?{rail:emptyRail()}:{},instant:instant-elapsed,group:0,start:0,held:false,recall,mode,peak,pending:peak,bands:0,change,lead,
   greenStart:0,walkStart:0,floor:0,gap:0,end:null,anchor:reference,extension:0,serving:[],calls:{},ages:{},presence:{},
   failed:{},versions:{},failure:null,restart:null,arrows:[],done:[],lefts:structuredClone(lefts),lag:false,walkTimes}
  start(p,0);advance(p,instant,[])
@@ -114,6 +116,9 @@ export function departure(p:Phase,id:string,last=p.instant){
 // Return the next irreversible change. Before yellow, withdrawing the
 // competing request can still cancel the whole change.
 export function deadline(p:Phase){
+ const priority=p.rail&&nextTrain(p.rail,p.instant)
+ if(priority&&!p.rail?.fair)return p.floor
+ if(p.exclusive&&p.group)return p.floor
  if(p.arrows.length){
   const cap=p.start+(p.peak?12000:8000)
   return p.arrows.some(id=>age(p,id)<Infinity||p.lefts.find(r=>r.id===id)?.recall)?cap:Math.min(cap,Math.max(p.floor,p.gap))
@@ -121,7 +126,7 @@ export function deadline(p:Phase){
  const g=p.group,rival=oldest(p,other(g))<Infinity
  const mandatory=p.lefts.some(r=>r.group===g&&(r.kind==='protected'||r.lag)&&age(p,r.id)<Infinity)
  const waiting=Object.values(p.calls).some(id=>movements.get(id)===g)
- if(p.mode!=='fixed'&&(!g||p.mode==='full')&&!rival&&!mandatory&&!(waiting&&p.lead))return Infinity
+ if(!priority&&p.mode!=='fixed'&&(!g||p.mode==='full')&&!rival&&!mandatory&&!(waiting&&p.lead))return Infinity
  const cap=p.greenStart+budget(p,g)+(rival?0:p.extension)
  const present=Object.values(p.presence).some(a=>active(p,a.movement))||
   Object.keys(p.failed).some(k=>k.startsWith('detector:')&&p.failed[k]&&active(p,k.slice(9)))
@@ -130,6 +135,7 @@ export function deadline(p:Phase){
 function following(p:Phase){
  if(p.arrows.length&&!p.lag)return {group:p.group,lag:false,reset:false}
  if(arrows(p,p.group,true).length)return {group:p.group,lag:true,reset:false}
+ if(p.exclusive&&p.group)return {group:0 as const,lag:false,reset:true}
  const next=other(p.group)
  const group=p.mode==='fixed'||p.mode==='semi'&&!next||oldest(p,next)<Infinity?next:p.group
  return {group,lag:false,reset:true}
@@ -144,7 +150,42 @@ export function advance(p:Phase,to:number,occupied:Iterable<string>,peak=p.pendi
  // Reduce preceding cycles in the old band, including on a multi-hour skip.
  if(peak!==p.pending&&to-p.instant>1)advance(p,to-1,locks)
  p.pending=peak
+ const r=p.rail
  for(;;){
+  if(r){
+   const now=p.instant
+   // A protected train outranks faults and demand. A stale report can
+   // revoke proceed but cannot release either the occupied or reserved path.
+   if(r.lock){
+    checkLock(r,to,!!p.failure||locks.length>0)
+    p.held=true;p.restart=null
+    break
+   }
+   if(r.separation!==null){
+    p.held=true
+    if(to<r.separation)break
+    p.instant=Math.max(now,r.separation);r.separation=null;r.reason='resume'
+   }
+   // An unannounced entry can interrupt a resting green without a
+   // scheduled change. Restart only after the rear and all road users
+   // have cleared. A normal reservation resumes through following().
+   if(r.reason==='resume'&&p.end===null){
+    if(locks.length)break
+    r.reason='';p.done=[]
+    if(!p.failure){
+     const a=oldest(p,0),b=oldest(p,1)
+     r.fair=Math.min(a,b)<Infinity
+     start(p,b<a?1:0)
+    }
+   }
+   if(r.queue.length){
+    r.queue=r.queue.filter(q=>q.train.at+2000>p.instant)
+    // Re-evaluate at lease expiry before reducing past the next boundary.
+    const expiry=Math.min(...r.queue.map(q=>Math.min(q.train.at+2000,
+     q.train.eta!==null&&q.train.eta>=p.instant?q.train.eta+1:Infinity)))
+    if(expiry<to){advance(p,expiry,locks);continue}
+   }
+  }
   if(p.failure){
    if(p.failure!=='recovering'||locks.length){p.restart=null;break}
    p.restart??=p.instant+red
@@ -156,7 +197,7 @@ export function advance(p:Phase,to:number,occupied:Iterable<string>,peak=p.pendi
    // Aggregate only pristine whole rounds, never a held clearance or
    // an extended pedestrian phase. The clock splits at schedule changes.
    const round=period(p)
-   if(to-p.instant>=round&&p.mode==='fixed'&&!p.group&&p.start===p.instant&&!p.lead&&!p.lefts.length&&
+   if(!r?.queue.length&&!p.exclusive&&to-p.instant>=round&&p.mode==='fixed'&&!p.group&&p.start===p.instant&&!p.lead&&!p.lefts.length&&
     !locks.length&&!Object.keys(p.calls).length&&!p.extension&&p.peak===p.pending&&
     !p.serving.some(id=>p.group||!p.recall)&&Object.values(p.walkTimes).every(f=>walk+f<=budget(p,1))){
     p.instant+=Math.floor((to-p.instant)/round)*round;start(p,0)
@@ -171,12 +212,29 @@ export function advance(p:Phase,to:number,occupied:Iterable<string>,peak=p.pendi
     break
    }
    if(to<due)break
+   if(r&&nextTrain(r,p.instant)&&!r.fair)r.reason='priority change'
    p.end=p.instant=Math.max(p.instant,due)
   }
   const at=p.end+amberMs(p)+redMs(p)
   if(to<at)break
   p.instant=Math.max(p.instant,at)
-  const {group,lag,reset}=following(p)
+  let {group,lag,reset}=following(p)
+  if(r){
+   if(r.reason!=='resume'&&selectTrain(r,p.instant,!!locks.length)){
+    p.held=true
+    if(r.lock)checkLock(r,to)
+    if(r.lock||locks.length)break
+    const eta=nextTrain(r,p.instant)!.train.eta!
+    const next=Math.min(eta-12000,r.waiting!+8000)
+    if(to<next)break
+    p.instant=next;continue
+   }
+   const interrupted=r.reason!==''||r.queue.length>0
+   const a=oldest(p,0),b=oldest(p,1)
+   r.fair=interrupted&&Math.min(a,b)<Infinity
+   if(r.fair){group=b<a?1:0;lag=false;reset=true}
+   r.reason='';r.waiting=null
+  }
   const done=p.done
   if(reset)p.done=[]
   if(blocked(locks,group,arrows(p,group,lag).length>0)){p.done=done;p.held=true;break}
@@ -187,7 +245,7 @@ export function advance(p:Phase,to:number,occupied:Iterable<string>,peak=p.pendi
 export function colour(p:Phase,g:Group){
  if(p.failure==='dark')return 'dark'
  if(p.failure==='flash')return 'flash'
- if(p.failure||p.held||p.arrows.length||g!==p.group||p.instant<p.greenStart)return 'red'
+ if(p.failure||p.held||p.rail?.lock||p.rail?.separation!=null||p.exclusive&&g===1||p.arrows.length||g!==p.group||p.instant<p.greenStart)return 'red'
  return p.end===null?'green':p.instant<p.end+amberMs(p)?'amber':'red'
 }
 export function amber(gap:number,speed:number,remaining:number){

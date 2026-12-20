@@ -26,6 +26,7 @@ export function controls(ctx:Context,c:Controller,nav:Navigation,adapter:ReturnT
   injectDetector(id:string,name:string,body:Approach|null,bike=false){
    return c.detect({...ticket(c,id,name,'fixture'),role:bike?'ride':'drive'},id,body)
   },
+  train:c.requestRail.bind(c),handoff:c.handoff.bind(c),
   fail:c.fault.bind(c),stage:c.stagePlans.bind(c),
   reload(data=c.save()){c.restore(data,true);return c.controllerAt()},
   skip(ms:number){c.step(ms/1000);elapsed+=ms;nav.elapsed=elapsed/1000},

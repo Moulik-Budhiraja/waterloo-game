@@ -3,8 +3,8 @@ import type {Batch} from './staging.ts'
 
 // Keep the original Phillip entry points and route by the installed ID.
 // Device owners obtain their generation and zone list from the named site.
-export function network(primary:Controller,secondary:Controller){
- const sites=[primary,secondary]
+export function network(primary:Controller,secondary:Controller,...others:Controller[]){
+ const sites=[primary,secondary,...others]
  const bySite=(id:string)=>sites.find(c=>c.plan.site===id)
  const byMovement=(id:string)=>sites.find(c=>c.plan.walks.includes(id)||c.plan.roads.includes(id))??primary
  const byTicket=(t:Ticket)=>sites.find(c=>c.generation===t.generation)??primary
@@ -35,6 +35,12 @@ export function network(primary:Controller,secondary:Controller){
   acknowledge(t:Ticket,event:'entered'|'cleared',pose:{movement:string},tick:number){
    return byMovement(pose.movement).acknowledge(t,event,pose,tick)
   },
+  requestRail(t:Parameters<Controller['requestRail']>[0]){
+   return sites.find(c=>c.plan.rail===t.crossing)?.requestRail(t)??false
+  },
+  handoff(t:Parameters<Controller['handoff']>[0],to:string){
+   return sites.find(c=>c.plan.rail===t.crossing)?.handoff(t,to)??false
+  },
   stagePlans(batch:Batch,signal?:AbortSignal){
    return bySite(batch.plan.site)?.stagePlans(batch,signal)??Promise.resolve('invalid')
   },
@@ -43,8 +49,11 @@ export function network(primary:Controller,secondary:Controller){
    return ()=>{for(const f of remove)f()}
   },
   stats(){
-   const a=primary.stats(),b=secondary.stats()
-   for(const k of Object.keys(a) as (keyof typeof a)[])if(k!=='retainedBytes')a[k]+=b[k]
+   const a=primary.stats()
+   for(const c of sites.slice(1)){
+    const b=c.stats()
+    for(const k of Object.keys(a) as (keyof typeof a)[])if(k!=='retainedBytes')a[k]+=b[k]
+   }
    return a
   }
  }

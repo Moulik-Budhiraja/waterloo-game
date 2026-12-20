@@ -260,7 +260,7 @@ export class Run {
     }
     return limit
   }
-  step(dt:number,hold:boolean,p:Person,aboard:boolean){
+  step(dt:number,hold:boolean,p:Person,aboard:boolean,signalLimit=Infinity){
     if(!this.call||!dt)return
     const now=this.shift.now
     if(!this.active){
@@ -282,7 +282,7 @@ export class Run {
     const end=s.next<0?this.track.stations[1-this.side]+this.dir*360:this.track.stations[s.next]
     const length=Math.abs(this.track.stations[1]-this.track.stations[0])
     const cap=this.leg===1?2*length/(85+Math.sqrt(85**2-4*length/a)):10
-    let limit=Math.min(this.limit(),this.obstruction(p,aboard))
+    let limit=Math.min(signalLimit,this.limit(),this.obstruction(p,aboard))
     if(limit<s.speed*s.speed/2-.05&&s.speed>.1){
       this.shift.emergency=true
       s.speed=0

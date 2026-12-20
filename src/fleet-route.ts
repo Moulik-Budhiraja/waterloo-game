@@ -13,7 +13,7 @@ export function route(drives:Drive[],from:Stop,to:Stop){
   const petro:Pt[]=[[178,-759],[178,-762],[181,-763.35],[189,-765],[199,-764],[203,-765.6],point('petro')]
   const back:Pt[]=from==='shell'?[point('shell'),[193,-823],[187,-825],[175,-822],[158,-816],[148,-812],[147,-808],[154,-793],[164,-773]]:
     [point('petro'),[213,-771],[218,-775],[214,-781],[211.5,-786.2],[208,-792],[208,-799],[185,-787],[165,-777],[163,-773]]
-  const segments:{curve:CatmullRomCurve3,length:number,reverse:boolean,signal?:{at:number,group:number}}[]=[]
+  const segments:{curve:CatmullRomCurve3,length:number,reverse:boolean,signal?:{at:number,group:number,movement:string}}[]=[]
   function add(points:Pt[],reverse=false){
     const curve=new CatmullRomCurve3(points.map(([x,z])=>new Vector3(x,0,z)))
     curve.arcLengthDivisions=12000
@@ -37,7 +37,8 @@ export function route(drives:Drive[],from:Stop,to:Stop){
       const d=Math.hypot(q.x-x,q.z-z)
       if(d<nearest){
         nearest=d
-        leg.signal={at:at-2.6,group:from==='petro'?0:1}
+        leg.signal={at:at-2.6,group:from==='petro'?0:1,
+          movement:from==='petro'?'stop:0:2':from==='shell'?'stop:17:0':'stop:16:0'}
       }
     }
   }
