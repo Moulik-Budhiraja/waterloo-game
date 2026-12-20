@@ -1,4 +1,4 @@
-import {prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
+import {aerialSky,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
 import {junction} from './things/junction-control-and-signal-timing/thing.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {primaryText,caption} from './things/localized-text-system/controls.ts'
@@ -906,7 +906,7 @@ async function start(){
     transit.group.visible=false
     if(silver)silver.visible=false
     presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
-    motors.reflect(renderer,scene)
+    motors.reflect(renderer,scene,gfx.air)
     if(silver)silver.visible=terrain.group.visible
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
@@ -973,11 +973,14 @@ async function start(){
     const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:a.read().hands?.kind==='satchel'?'keep':a.read().hands?.kind==='food'?'stow':undefined})
     if(!initial&&!token)return
     journey=token
+    const flight=new AbortController()
     const current=()=>a===controls.activity&&journey===token&&(!token||a.read().action?.token===token)
     const unsubscribe=a.subscribe(({current})=>{
       if(token&&journey===token&&current.action?.token!==token){
         journey=undefined
+        flight.abort()
         travelling=false
+        chase.place(chase.yaw,chase.pitch)
         skyView.draw()
       }
     })
@@ -998,9 +1001,9 @@ async function start(){
         let aerial:Aerial|undefined
         try{
           aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session))
+          flight.signal.throwIfAborted()
           await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
             ()=>{
-              prepareSky(gfx,camera,true)
               gfx.sky.position.copy(camera.position)
               // Keep the edge of the on-foot shadow map outside the flight view.
               const light=sun.shadow.camera,centre=sun.target.position
@@ -1038,8 +1041,14 @@ async function start(){
             },light=>{
               if(!current())return
               skyView.draw(camera.position)
+              prepareSky(gfx,camera,true)
               light.position.copy(sun.position).sub(sun.target.position)
-            })
+              if(aerialSky(gfx))document.body.style.setProperty('--haze',gfx.air.lowSky.value.getStyle())
+            },(view,output)=>{
+              const draw=aerialSky(gfx)
+              draw?.(view,sun,dome,lens,renderer,camera,output)
+              return !!draw
+            },flight.signal,skyQA(gfx)?.record.flight)
         }finally{destination.cancel();aerial?.dispose();if(current()||!journey)skyView.draw()}
       }else await arrive()
       if(!current())return
@@ -1070,12 +1079,13 @@ async function start(){
     }finally{
       unsubscribe()
       if(journey===token){
-        if(token)a.finish(token)
         journey=undefined
+        if(token)a.finish(token)
         travelling=false
       }
       if(!journey&&paused&&el('overlay').inert)hud.mapEvent?.('cancel')
       if(!journey)sound.travel(false)
+      if(flight.signal.aborted&&!journey){update(0,true);render()}
       if(!journey&&site.railFlight){
         site.railFlight=undefined
         site.updateCells(p.x,p.z)

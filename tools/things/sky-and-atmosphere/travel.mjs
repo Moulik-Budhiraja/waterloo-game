@@ -2,7 +2,7 @@
 // camera transforms with the simulation frozen. No changes to flight timing.
 import assert from 'node:assert/strict'
 export async function travel(page,output){
-  for(const trial of ['short','interrupted','long','reduced']){
+  for(const trial of ['short','interrupted','cancelled','long','reduced']){
     const short=trial==='short',reduced=trial==='reduced'
     await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
     const track=await page.evaluate(async trial=>{
@@ -11,38 +11,70 @@ export async function travel(page,output){
       walk.waterloo.set({sky:'Clear',minute:780},true,false)
       if(!await walk.go(57.8,58.1,1.438,-.18))throw Error('Bad departure')
       walk.update(0,true);walk.render()
-      const {terrain,renderer}=walk,render=renderer.render,load=terrain.loadStart
+      const {renderer}=walk,render=renderer.render,direct=renderer.renderBufferDirect
       const cam=walk.chase.camera,frames=[]
       const dest=trial==='short'?{x:46.24,z:44.16,yaw:.644,pitch:.19}:{x:246.28,z:-244.24,yaw:-1.15,pitch:.19}
-      let held=0,flight=false
+      let held=0,flight=false,current
+      const handoffs=[]
+      renderer.renderBufferDirect=function(c,s,g,m,o,group){
+        const result=direct.call(this,c,s,g,m,o,group)
+        if(current&&c===cam&&s.isScene&&!current.coefficients){
+          const u=renderer.properties.get(m).uniforms
+          if(u?.columnLight)current.coefficients=[...u.columnLight.value,...u.columnSun.value.toArray()]
+        }
+        return result
+      }
       renderer.render=function(scene,c,...args){
         if(c===cam&&document.body.classList.contains('flying')&&scene.isScene){
           flight=true
           const e=cam.rotation.clone().setFromQuaternion(cam.quaternion,'YXZ')
           const pose=[...cam.position.toArray(),e.y,-e.x]
-          frames.push({pose,near:scene===walk.scene,instant:walk.environmentQA.current().instant})
+          current={pose,near:scene===walk.scene,instant:walk.environmentQA.current().instant,
+            mist:+document.body.style.getPropertyValue('--mist'),table:q.resources().mode,
+            sun:walk.gfx.air.toSun.value.toArray(),time:performance.now()}
+          frames.push(current)
+          const result=render.call(this,scene,c,...args)
+          const prev=frames.at(-2)
+          // Matching all eight spectral vectors and the sun gives the same
+          // T and I on every common ray and range, including the nadir.
+          if(current.near&&prev&&!prev.near&&pose.every((v,i)=>v===prev.pose[i])){
+            const diff=current.coefficients.map((v,i)=>Math.abs(v-prev.coefficients[i]))
+            handoffs.push({pose,max:Math.max(...diff)})
+          }
+          current=undefined
+          return result
         }
         return render.call(this,scene,c,...args)
       }
-      if(trial!=='reduced')terrain.loadStart=async function(...args){
-        terrain.loadStart=load
-        if(trial==='interrupted')throw Error('Injected delayed arrival failure')
-        await new Promise(resolve=>setTimeout(resolve,1150))
-        held=cam.position.y
-        return load.apply(this,args)
-      }
-      try{await walk.travel(0,{label:'test',...dest})}
-      finally{renderer.render=render;terrain.loadStart=load}
+      const gate=trial==='reduced'?null:q.gate(trial==='interrupted')
+      try{
+        const trip=walk.travel(0,{label:'test',...dest})
+        if(trial==='long'){window.stale?.();delete window.stale}
+        if(gate){
+          await Promise.race([gate.ready,trip.then(()=>{throw Error('Missed gate')})])
+          await new Promise(resolve=>setTimeout(resolve,1150))
+          held=cam.position.y
+          if(trial==='cancelled'){
+            window.stale=gate.open
+            const a=walk.controls.activity
+            if(!a.cancel(a.read().action.token,'test interruption'))throw Error('Cancellation denied')
+          }else gate.open()
+        }
+        await trip
+      }finally{renderer.render=render;renderer.renderBufferDirect=direct}
       walk.update(0,true);walk.render()
       const cleanup=!document.body.classList.contains('flying')&&!document.body.style.getPropertyValue('--mist')
-      return {frames,held,flight,cleanup,position:[walk.p.x,walk.p.y,walk.p.z],anchor:q.stats().sun,
+      return {frames,handoffs,held,flight,cleanup,position:[walk.p.x,walk.p.y,walk.p.z],anchor:q.stats().sun,
         light:walk.gfx.air.toSun.value.toArray(),status:q.resources(),error:renderer.getContext().getError()}
     },trial)
     output('trip-'+trial,track)
     console.log('trip',trial,track.frames.length,track.position,track.held)
     assert.ok(track.cleanup&&!track.error)
     assert.equal(track.flight,!reduced)
-    if(trial==='interrupted'){assert.ok(Math.abs(track.position[0]-57.8)<.01);continue}
+    if(trial==='long')assert.ok(track.handoffs.length>=2&&track.handoffs.every(h=>h.max===0))
+    assert.ok(track.anchor.every((v,i)=>Math.abs(v-track.light[i])<1e-6))
+    assert.ok(track.frames.every(f=>f.mist<=.42&&f.table==='table'))
+    if(trial==='interrupted'||trial==='cancelled'){assert.ok(Math.abs(track.position[0]-57.8)<.01);continue}
     assert.ok(Math.abs(track.position[1]-(short?5.4864:7.54643))<.01)
     if(reduced)continue
     const height=short?202:427.004518782286

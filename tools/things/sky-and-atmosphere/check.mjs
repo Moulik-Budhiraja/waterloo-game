@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import {reflections} from './water.mjs'
+import {detail} from './detail.mjs'
+import {coverage} from './coverage.mjs'
 import {travel} from './travel.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -25,8 +28,8 @@ await withGame(out,async root=>{
     browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1,timezoneId:'America/Toronto'})
     const errors=[]
-    page.on('pageerror',e=>errors.push(e.message))
-    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,1500))})
+    page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
+    page.on('console',m=>{if(m.type()==='error'){console.error(m.text().slice(0,1500));errors.push(m.text().slice(0,1500))}})
     const date=new Date('2026-10-06T13:00:00-04:00')
     await page.clock.setFixedTime(date)
     await page.route('**/conditions',r=>r.fulfill({json:{clock:+date,report:null}}))
@@ -109,6 +112,40 @@ await withGame(out,async root=>{
       console.log('lake',lake.ground,lake.stats.origin,lake.water,lake.error)
       assert.ok(lake.sample.some(c=>c>20),'Missing open sky on the lake frame')
       assert.ok(lake.water&&lake.ground<0&&lake.stats.origin.y<0&&!lake.error)
+      if(process.argv.includes('--reflections'))await reflections(page,output)
+    }
+    if(process.argv.includes('--detail')){
+      await detail(page,out,output,process.argv.includes('--flight'))
+      if(errors.length)throw Error(errors.join('\n'))
+      return
+    }
+    if(process.argv.includes('--flight')){
+      await travel(page,output)
+      if(process.argv.includes('--lake'))await inspectLake()
+      if(process.argv.includes('--restore'))await restore(page,output)
+      if(errors.length)throw Error(errors.join('\n'))
+      return
+    }
+    if(process.argv.includes('--coverage')){
+      await coverage(page,output)
+      await page.evaluate(()=>walk.skyQA.dispose())
+      if(process.argv.includes('--lake'))await inspectLake()
+      if(errors.length)throw Error(errors.join('\n'))
+      return
+    }
+    if(process.argv.includes('--smoke')){
+      for(const pose of ['near','wide','top']){
+        const row=await page.evaluate(async pose=>{
+          await set(pose,780)
+          return {counts:draw(),stats:walk.skyQA.stats(),sample:square(),png:snap(),gl:walk.renderer.getContext().getError()}
+        },pose)
+        output(pose,row)
+        console.log(pose,row.sample,row.gl)
+      }
+      await page.evaluate(()=>walk.skyQA.dispose())
+      if(process.argv.includes('--lake'))await inspectLake()
+      if(errors.length)throw Error(errors.join('\n'))
+      return
     }
     // Repeat complete pairs in an otherwise fresh game to quantify
     // variation under contention. Keep every sample, including outliers.
@@ -194,12 +231,12 @@ async function measure(page,output){
     const r=await page.evaluate(async pose=>{
       const q=walk.skyQA,gl=walk.renderer.getContext(),pixel=new Uint8Array(4)
       await set(pose,780)
-      // Alternate which path goes first so a slow interval under load
-      // affects both paths. Each gets five warmups then 20 measured draws.
+      // A mode change invalidates all six reflection faces. Warm each
+      // complete path before measuring the stationary, unchanged scene.
       const cost={original:{times:[]},automatic:{times:[]}}
-      for(let i=0;i<25;i++){
-        for(const mode of i%2?['automatic','original']:['original','automatic']){
-          q.mode(mode)
+      for(const mode of ['original','automatic']){
+        q.mode(mode)
+        for(let i=0;i<25;i++){
           const start=performance.now()
           const counts=draw()
           gl.readPixels(640,360,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
@@ -414,6 +451,7 @@ async function restore(page,output){
   console.log('real context',loss)
   output('real-loss',loss)
   assert.equal(loss.interrupted.allocated,0);assert.equal(loss.restored.mode,'table')
+  assert.ok(loss.color.some(c=>c>20)&&loss.gl===0,'Black or invalid restored frame')
   await page.reload()
   await page.waitForFunction(()=>window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:160000})
   const restored=await page.evaluate(async()=>{
@@ -437,6 +475,7 @@ async function restore(page,output){
   console.log('reload',restored.pref,restored.pixel,after)
   assert.equal(restored.pref,JSON.stringify({sky:'Clear',minute:780}))
   assert.equal(restored.stats.allocated,1)
+  assert.ok(restored.pixel.slice(0,3).some(c=>c>20),'Black frame on reload')
   assert.ok(after.sun.every((v,i)=>Math.abs(after.light[i]-v)<1e-6))
   assert.notDeepEqual(restored.position,after.position)
 }

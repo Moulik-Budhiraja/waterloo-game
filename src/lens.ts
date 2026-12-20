@@ -129,9 +129,9 @@ export class Lens {
     u.radius.value.set(1/this.occlusion.width,1/this.occlusion.height)
     u.zBuffer.value=this.screen.depthTexture
   }
-  draw(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera){
+  draw(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,output:T.WebGLRenderTarget|null=null){
     renderer.info.reset()
-    if(!this.enabled){renderer.render(scene,cam);return}
+    if(!this.enabled){renderer.setRenderTarget(output);renderer.render(scene,cam);return}
     const u=this.grade.uniforms,f=Math.tan(cam.fov*Math.PI/360)
     u.clipPlane.value.set(cam.near,cam.near/cam.far)
     u.extent.value.set(f*cam.aspect,f)
@@ -140,7 +140,7 @@ export class Lens {
     renderer.setRenderTarget(this.occlusion)
     this.pass.material=this.obscurance
     renderer.render(this.pass,this.camera)
-    renderer.setRenderTarget(null)
+    renderer.setRenderTarget(output)
     this.pass.material=this.grade
     renderer.render(this.pass,this.camera)
   }

@@ -248,7 +248,9 @@ export class Aerial {
   }
   async fly(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,from:{x:number,y:number,z:number,yaw:number},
     to:Destination,night:number,interior:boolean,draw:()=>void,arrive:()=>Promise<void>,
-    prepareNear:(radius:number)=>void,illuminate?:(light:T.DirectionalLight)=>void){
+    prepareNear:(radius:number)=>void,illuminate?:(light:T.DirectionalLight)=>void,
+    atmosphere?:(view:Aerial,output:T.WebGLRenderTarget|null)=>boolean,signal?:AbortSignal,
+    captureFlight?:(mix:number,redraw:()=>void,scene:T.Scene)=>void){
     const turn=to.yaw-from.yaw,delta=Math.atan2(Math.sin(turn),Math.cos(turn))
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
     const nearTrip=distance<100&&!interior&&camera.aspect<1.85
@@ -275,18 +277,35 @@ export class Aerial {
       return moving.load(index+1).then(view=>({view}),error=>({error}))
     }
     let ahead:ReturnType<typeof prepare>
-    const compose=(mix:number)=>{
+    const renderSheet=(output:T.WebGLRenderTarget|null)=>{
+      const saved=renderer.getRenderTarget()
+      try{
+        if(atmosphere?.(active,output))return
+        renderer.setRenderTarget(output)
+        renderer.render(active.scene,camera)
+      }finally{renderer.setRenderTarget(saved)}
+    }
+    const composite=(mix:number)=>{
+      signal?.throwIfAborted()
       illuminate?.(active.sun)
       if(mix<=0){draw();return}
       active.prepareSurface?.()
-      if(mix>=1){renderer.render(active.scene,camera);return}
-      renderer.setRenderTarget(layer)
-      try{renderer.render(active.scene,camera)}finally{renderer.setRenderTarget(null)}
+      if(mix>=1){renderSheet(null);return}
+      renderSheet(layer)
       draw()
       const clear=renderer.autoClear
       overlay.material.opacity=mix
       renderer.autoClear=false
       try{renderer.render(overlay,screen)}finally{renderer.autoClear=clear}
+    }
+    let previousMix=0
+    const compose=(mix:number)=>{
+      // A slow frame can span the whole altitude interval. Still draw
+      // one registered overlap without changing the route or adding time.
+      if(Math.abs(mix-previousMix)===1&&atmosphere)mix=.5
+      previousMix=mix
+      composite(mix)
+      captureFlight?.(mix,()=>composite(mix),active.scene)
     }
     const vertical=async(up:boolean,x:number,z:number,yaw:number)=>{
       const position=camera.position.clone(),rotation=camera.quaternion.clone()
@@ -295,6 +314,7 @@ export class Aerial {
       const cycle=[0,1,2]
       for(const i of up?cycle:cycle.reverse()){
         await animate([460,315,365][i],t=>{
+          signal?.throwIfAborted()
           const k=up?t:1-t
           camera.position.lerpVectors(stops[i],stops[i+1],k)
           camera.quaternion.slerpQuaternions(rotation,overhead,i?1:k)
@@ -330,6 +350,7 @@ export class Aerial {
           active.dispose();active=view;index++
           ahead=prepare()
         }
+        signal?.throwIfAborted()
         camera.position.set(lerp(from.x,to.x,t),height,lerp(from.z,to.z,t))
         camera.rotation.set(-Math.PI/2,from.yaw+delta*t,0,'YXZ')
         compose(nearTrip?0:1)
@@ -337,7 +358,18 @@ export class Aerial {
       })
       // Never let a ground-level frame reach the screen during the hold.
       // Both the minimum pause and the destination preparation must finish.
-      await Promise.all([hold(820),arrive()])
+      signal?.throwIfAborted()
+      const gate=Promise.all([hold(820),arrive()])
+      if(signal){
+        let cancel:()=>void
+        const aborted=new Promise<never>((_,reject)=>{
+          cancel=()=>reject(signal.reason)
+          signal.addEventListener('abort',cancel,{once:true})
+        })
+        try{await Promise.race([gate,aborted])}
+        finally{signal.removeEventListener('abort',cancel!)}
+        signal.throwIfAborted()
+      }else await gate
       const landing=camera.position.clone(),look=camera.quaternion.clone()
       try{
         camera.position.set(to.x,height,to.z)

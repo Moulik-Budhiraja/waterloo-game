@@ -64,6 +64,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
   let columns=halfWidth
   const bytes=()=>8*(size*size+height*(columns*allocated+width*Number(!!layerMap)))
   function legacyView(){
+    air.reflectionKey=''
     sky.material=legacy
     if(fog)fog.color.copy(backup.fog)
     air.toSun.value.copy(backup.sun);air.toMoon.value.copy(backup.moon)
@@ -154,12 +155,8 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     air.highSky.value.fromArray(frame.zenith);air.lowSky.value.fromArray(frame.horizon)
     air.sunGlow.value.fromArray(frame.direct)
     upload(model,origin.y)
-    // Match the legacy distance fade to the terminal ground while surfaces
-    // still own FogExp2. Keep its density and the flight scene intact.
-    if(fog){
-      const distance=fog instanceof T.FogExp2?2/Math.max(.00001,fog.density):fog.far
-      fog.color.fromArray(model.ground!).lerp(air.lowSky.value,1-Math.exp(-distance*model.m))
-    }
+    air.reflectionKey=[frame.generation,...sun,...frame.moonDirection,frame.moonPhase,frame.cloud,
+      model.m,world.providers.version,air.flash.value].join('/')
     uniforms.replaceClouds.value=Number(world.providers.has('clouds'))
     const output=life.resource?.output
     let map:T.Texture|undefined

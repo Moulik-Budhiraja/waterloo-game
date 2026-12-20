@@ -1202,21 +1202,6 @@ export class Graphics {
         #endif`)
       s.fragmentShader=shared+(interior?roomInputs:precipitation)+'\n'+(control?'uniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n'+mallShader:'')+s.fragmentShader
         .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:interior?surface:surface+raisedPaving))
-        // Keep the existing distance law. Beyond the streamed ground use
-        // the same terminal ray on either side of a skyline silhouette.
-        .replace('#include <fog_fragment>',`
-          #ifdef USE_FOG
-            vec3 endColour=fogColor;
-            float airDeltaY=vPoint.y-cameraPosition.y;
-            if(physicalSky>.5&&vFogDepth>1.&&airDeltaY>-.38*vFogDepth){
-              vec3 airRay=normalize(vPoint-cameraPosition);
-              vec3 terminal=linearToOutputTexel(texture2D(skyTex,atmosphereUV(airRay))).rgb;
-              endColour=mix(fogColor,terminal,smoothstep(-.38,-.18,airDeltaY/vFogDepth));
-            }
-            #define fogColor endColour
-            #include <fog_fragment>
-            #undef fogColor
-          #endif`)
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){
             float outdoorLight=poolAt(vPoint);

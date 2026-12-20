@@ -288,13 +288,22 @@ export class Motors {
     }
     this.group.visible=active||this.parked.some(n=>n>0)
   }
-  reflect(renderer:T.WebGLRenderer,scene:T.Scene){
-    if(!this.group.visible||!this.moved)return
+  private reflected=''
+  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:import('./horizon.ts').Air){
+    const skyKey=air?.reflectionKey??''
+    if(!this.moved&&this.reflected===skyKey)return
+    if(!this.group.visible&&!skyKey)return
+    const visible=this.group.visible
     this.group.visible=false
     const auto=renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate=false
-    try{this.sky.update(renderer,scene)}
-    finally{renderer.shadowMap.autoUpdate=auto;this.group.visible=true}
+    const render=()=>this.sky.update(renderer,scene)
+    try{
+      if(air?.reflectionPass)air.reflectionPass(this.sky.position,render)
+      else render()
+    }
+    finally{renderer.shadowMap.autoUpdate=auto;this.group.visible=visible}
+    this.reflected=skyKey
     this.moved=false
   }
 }

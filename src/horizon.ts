@@ -5,6 +5,9 @@ import {sampleSky,scatter,solarPath} from './things/sky-and-atmosphere/shader.ts
 export class Air {
   projectedSky?:string
   skyChanged?:()=>void
+  reflectionKey=''
+  reflectionPass?:(position:T.Vector3,render:()=>void)=>void
+  reflectionPlane={value:-1.e6}
   physicalSky={value:0}
   airFold={value:0}
   airBasis={value:new T.Vector2(1,0)}
@@ -101,7 +104,13 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
       varying vec3 skyRay;
       void main(){
         skyRay=position;
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        #if defined(AIR_TABLE) || defined(AIR_ANALYTIC)
+          // Centre on each actual pass eye, including 330 m cube faces.
+          gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+          gl_Position.z=gl_Position.w;
+        #else
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        #endif
       }`,
     fragmentShader:daylight+`
       #ifdef AIR_TABLE

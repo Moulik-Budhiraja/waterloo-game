@@ -84,7 +84,11 @@ const shader={
       vec3 R=reflect(-eye,N);
       float grazing=pow(1.-clamp(dot(eye,N),0.,1.),3.5);
       vec3 sky=textureCube(cube,vec3(R.x,max(.012,R.y),R.z)).rgb;
-      vec3 refl=mix(horizon(R),sky,.61);
+      #ifdef VIEW_COLUMN
+        vec3 refl=sky;
+      #else
+        vec3 refl=mix(horizon(R),sky,.61);
+      #endif
       if(planar>.001&&uvProject.w>.01&&world.y> -6.44){
         vec2 coord=uvProject.xy/uvProject.w;
         vec2 edge=min(coord,1.-coord);
@@ -109,9 +113,12 @@ const shader={
       float sheen=pow(max(dot(normalize(jets),R),0.),66.);
       vec3 hue=.546+.454*cos(vec3(.21,2.78,4.391)+clock*.923);
       water+=twilight*hue*sheen*68./(36.+dot(jets,jets));
-      float haze=1.-exp(-.00000821*d*d);
-      vec3 endColour=physicalSky>.5?texture2D(reflectionMap,atmosphereUV(-eye)).rgb:lowSky;
-      gl_FragColor=vec4(mix(water,endColour,haze),1.);
+      #ifdef VIEW_COLUMN
+        gl_FragColor=vec4(water,1.);
+      #else
+        float haze=1.-exp(-.00000821*d*d);
+        gl_FragColor=vec4(mix(water,lowSky,haze),1.);
+      #endif
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
@@ -182,7 +189,7 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
   if(!mobile){
     const draw=surface.onBeforeRender.bind(surface),dir=new T.Vector3()
     const origin=new T.Vector3(),aim=new T.Quaternion()
-    let previous=0,avg=16.67,blend=0
+    let previous=0,avg=16.67,blend=0,reflected=''
     surface.onBeforeRender=(renderer,scene,camera,buffer,mat,group)=>{
       if(camera!==main)return
       const now=data.clock?.()??performance.now(),dt=now-previous
@@ -202,8 +209,14 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
       blend+=(+data.enabled-blend)*(1-Math.exp(-Math.min(50,dt)/260))
       if(blend<.005&&!data.enabled){uniforms.planar.value=0;return}
       const moved=origin.distanceToSquared(main.position)>1e-9||1-Math.abs(aim.dot(main.quaternion))>1e-9
-      if(moved||now-data.last>=66){
-        draw(renderer,scene,camera,buffer,mat,group)
+      if(moved||now-data.last>=66||reflected!==air.reflectionKey){
+        // The virtual camera sits below the plane. Only the real eye
+        // pass should integrate the stretch from that plane to the eye.
+        const prior=air.reflectionPlane.value
+        air.reflectionPlane.value=silverLevel
+        try{draw(renderer,scene,camera,buffer,mat,group)}
+        finally{air.reflectionPlane.value=prior}
+        reflected=air.reflectionKey
         origin.copy(main.position)
         aim.copy(main.quaternion)
         data.last=now

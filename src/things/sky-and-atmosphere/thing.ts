@@ -8,10 +8,13 @@ import {registerCapture} from '../capture-harness/thing.ts'
 import {atmosphere,materialInputs} from './service.ts'
 import {rendererSky} from './renderer.ts'
 import {controls,manualClock} from './qa.ts'
+import {flightPass} from './flight.ts'
+import {surfaces} from './surface.ts'
 import {wall} from './recovery.ts'
 
-type Binding={draw:(camera:PerspectiveCamera,flight:boolean)=>void,qa?:ReturnType<typeof controls>}
+type Binding={flight?:ReturnType<typeof flightPass>,draw:(camera:PerspectiveCamera,flight:boolean)=>void,qa?:ReturnType<typeof controls>}
 const bindings=new WeakMap<object,Binding>()
+export const aerialSky=(gfx:object)=>bindings.get(gfx)?.flight
 export const skyQA=(gfx:object)=>bindings.get(gfx)?.qa
 export function prepareSky(gfx:object,camera:PerspectiveCamera,flight=false){
   const binding=bindings.get(gfx)
@@ -32,6 +35,9 @@ export default {
     const contribute=materialInputs(materials,ctx.gfx.sky)
     const local=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
     const clock=local?manualClock():undefined
+    const column=surfaces(renderer,ctx.scene,ctx.gfx.sky,ctx.rooms)
+    column.uniforms.columnPlane=ctx.gfx.air.reflectionPlane
+    ctx.onCleanup(column.stop)
     const gpu=rendererSky(renderer,ctx.gfx,ctx.scene,clock??wall)
     ctx.onCleanup(gpu.stop)
     const world=atmosphere({environment,ephemeris,status:()=>gpu.life.status,
@@ -39,12 +45,37 @@ export default {
       observer:c=>c===ctx.camera?ctx.player:c.position})
     ctx.onCleanup(world.stop)
     ctx.onCleanup(()=>contribute())
-    ctx.onCleanup(gpu.life.subscribe(s=>{if(s.mode==='original')contribute()}))
-    const qa=clock?controls(ctx,renderer,weather,environment,world,gpu,clock):undefined
+    ctx.onCleanup(gpu.life.subscribe(s=>{if(s.mode==='original'){column.bind();contribute()}}))
+    const qa=clock?controls(ctx,renderer,weather,environment,world,gpu,clock,column):undefined
+    const aerial=flightPass(ctx.gfx,column.worlds)
+    const {air}=ctx.gfx,prior=air.reflectionPass
+    let current:ReturnType<typeof world.service.frame>|undefined
+    const cube:NonNullable<typeof prior>=(position,draw)=>{
+      const frame=current
+      if(!frame){draw();return}
+      const model=world.profile(frame)
+      // All six cameras share one origin and revision. Reuse the table
+      // between faces, then restore the exact observer for the main pass.
+      const origin={x:position.x,y:position.y,z:position.z}
+      try{
+        gpu.bind(world,{...frame,origin})
+        column.bind(model,origin)
+        draw()
+      }finally{
+        gpu.bind(world,frame)
+        column.bind(model,frame.origin)
+      }
+    }
+    air.reflectionPass=cube
+    ctx.onCleanup(()=>{if(air.reflectionPass===cube)air.reflectionPass=prior})
     bindings.set(ctx.gfx,{qa,draw(c,flight){
       const frame=world.service.frame(c,flight?c.position:undefined)
       ctx.gfx.sky.position.copy(c.position)
-      contribute(gpu.bind(world,frame)?frame:undefined)
+      const active=gpu.bind(world,frame)
+      current=active?frame:undefined
+      this.flight=active?aerial:undefined
+      column.bind(active?world.profile(frame):undefined,frame.origin)
+      contribute(active?frame:undefined)
     }})
     ctx.onCleanup(()=>bindings.delete(ctx.gfx))
     if(qa){

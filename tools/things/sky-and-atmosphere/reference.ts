@@ -78,3 +78,59 @@ export function reference(model:Model,path:Ray){
   }
   throw Error('Atmosphere reference did not converge')
 }
+
+// Batch the reference integral for an entire depth readback. Within one
+// flat, clear daytime view, the incoming solar and diffuse fields depend
+// only on height. Cache the midpoint coefficients in 5 cm bins, with
+// separate 64 and 128 step sunlight integrations for convergence.
+export function coveredReference(model:Model,h:number){
+  const {sun,m,table}=model,scale=gain(sun[1]),floor=ambient(model)
+  function batch(n:number){
+    const cache:Float64Array[]=[]
+    function fields(key:number){
+      const z=key/20,beam=solar(z,sun[1],m,n/2),bounce=diffuse(table,z,sun[1])
+      const dr=Math.exp(-z/8000),dm=m*Math.exp(-z/1200)
+      const row=new Float64Array(12)
+      for(let i=0;i<3;i++){
+        const r=dr*R[i],a=.9*dm,ext=r+dm
+        row[i]=ext
+        row[i+3]=scale[i]*beam[i]*r/ext
+        row[i+6]=scale[i]*beam[i]*a/ext
+        row[i+9]=scale[i]*(r+a)*bounce[i]/ext+floor[i]
+      }
+      cache[key]=row
+      return row
+    }
+    const pass=new Float64Array(3),incoming=new Float64Array(3)
+    return (rays:Float32Array,k:number,d:number,pr:number,pm:number)=>{
+      const ds=d/n,dy=rays[k+1]/n
+      pass.fill(1);incoming.fill(0)
+      for(let j=0;j<n;j++){
+        const key=Math.round(20*Math.max(0,h+(j+.5)*dy))
+        const f=cache[key]??fields(key)
+        for(let i=0;i<3;i++){
+          const removed=pass[i]*-Math.expm1(-f[i]*ds)
+          incoming[i]+=removed*(pr*f[i+3]+pm*f[i+6]+f[i+9])
+          pass[i]-=removed
+        }
+      }
+      return {pass,incoming}
+    }
+  }
+  const coarse=batch(128),fine=batch(256)
+  return (rays:Float32Array,raw:Float32Array,lit:Float32Array,indices:number[])=>{
+    let error=0,change=0,worst=-1
+    for(const k of indices){
+      const x=rays[k],y=rays[k+1],z=rays[k+2],d=Math.hypot(x,y,z)
+      const mu=(x*sun[0]+y*sun[1]+z*sun[2])/d
+      const pr=3*(1+mu*mu)/(16*Math.PI),pm=(1-.8**2)/(4*Math.PI*(1+.8**2-1.6*mu)**1.5)
+      const a=coarse(rays,k,d,pr,pm),b=fine(rays,k,d,pr,pm)
+      for(let i=0;i<3;i++){
+        change=Math.max(change,Math.abs(a.pass[i]-b.pass[i]),Math.abs(a.incoming[i]-b.incoming[i]))
+        const diff=Math.abs(lit[k+i]-(b.pass[i]*raw[k+i]+b.incoming[i]))
+        if(diff>error){error=diff;worst=k}
+      }
+    }
+    return {error,change,worst}
+  }
+}
