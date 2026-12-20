@@ -1,3 +1,4 @@
+import {transfer} from './things/door-handling/mounts.ts'
 import {buildings} from './things/night-light-rendering/anchors.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
 import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
@@ -428,6 +429,7 @@ export class Architecture {
   skyline:CitySkyline
   group=new T.Group()
   live=new Map<Layout,Model>()
+  operate?:(l:Layout,item:Model,d:Panel,forced?:boolean)=>boolean
   telescope?:(d:Panel)=>boolean
   glazing=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,side:T.DoubleSide,depthWrite:false})
   doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false})
@@ -599,6 +601,7 @@ export class Architecture {
     }
     if(b.city){
       citySkin(m,l,this.plan,this.gfx,near)
+      transfer(m,group)
       group.add(m.mesh(this.gfx.walls))
       return {group,panels,near}
     }
@@ -762,10 +765,10 @@ export class Architecture {
         for(const d of item.panels)for(const part of d.parts??[])part.visible=true
         bank.visible=false
       }
-      for(const d of item.panels)this.moveDoor(d,item,p,dt,override?.(l))
+      for(const d of item.panels)this.moveDoor(d,item,p,dt,override?.(l),l)
     }
   }
-  private moveDoor(d:Panel,item:Model,p:Walker,dt:number,forced?:boolean){
+  private moveDoor(d:Panel,item:Model,p:Walker,dt:number,forced?:boolean,layout?:Layout){
     const dist=Math.abs(d.y-p.y)<2.321?Math.hypot(p.x-d.center[0],p.z-d.center[1]):Infinity
     const fresh=!d.parts
     if(!d.parts){
@@ -821,6 +824,7 @@ export class Architecture {
       }
     }
     if(d.telescoping&&forced===undefined&&this.telescope?.(d))return
+    if(!d.telescoping&&layout&&this.operate?.(layout,item,d,forced))return
     const step=dt*3.9,old=d.open
     d.open=clamp(d.open+((forced??dist<3.65)?step:-step),0,1)
     if(!fresh&&old===0&&d.open===0)return

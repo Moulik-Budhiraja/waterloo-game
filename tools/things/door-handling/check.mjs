@@ -10,7 +10,7 @@ import {athletics} from '../../../src/life-desk.ts'
 import {unionWorld} from '../../../src/union-plan.ts'
 import {local} from '../../../src/geo.ts'
 
-const m2=process.argv[2]==='2',m3=process.argv[2]==='3'
+const m4=process.argv[2]==='4',m2=m4||process.argv[2]==='2',m3=process.argv[2]==='3'
 assert(m3||m2||process.argv[2]==='1')
 assert(process.argv[3]?.startsWith('/'))
 const dir=resolve(process.argv[3])
@@ -47,6 +47,7 @@ await withViewBuild(dir,async root=>{
     await page.clock.setFixedTime(new Date(utc))
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(utc),report:null}}))
     await page.addInitScript(()=>{
+      if(location.protocol==='about:')return
       window.__take=true
       let s=12345
       window.seedDoors=()=>{s=12345}
@@ -105,7 +106,10 @@ await withViewBuild(dir,async root=>{
     }else assert.equal(actual.contact.fit,'fit')
     if(m2){
       assert.equal(actual.contact.depth,.002)
-      assert(actual.end.leaves.every(l=>l.q>0))
+      const inner=actual.end.leaves.filter(l=>JSON.parse(l.key)[3]==='Domtar')
+      assert.equal(inner.length,2)
+      assert(inner.every(l=>l.q>0))
+      assert(actual.end.leaves.filter(l=>!inner.includes(l)).every(l=>l.q===0))
     }else if(!m3){
       const selected=actual.end.leaves.find(l=>l.key===actual.contact.choice.key)
       assert.equal(Math.abs(selected.angle),1.5)
@@ -120,7 +124,7 @@ await withViewBuild(dir,async root=>{
     const sample=async (name,t,picture=true)=>{
       const row=await checked(t=>walk.doorQA.advanceTo(t),t)
       const id=run+'-'+name
-      if(picture&&!fast&&(!pictures||pictures.includes(run))){
+      if(!m4&&picture&&!fast&&(!pictures||pictures.includes(run))){
         const pair=await checked(detail=>walk.doorQA.capturePair(detail),['push-contact','pull-contact','pull-swing','plate-contact','admit-contact','deny-red','offline-dark','two-different'].includes(id))
         assert(pair.chase&&pair.wide)
         for(const [key,{image,...camera}] of Object.entries(pair)){
@@ -139,7 +143,7 @@ await withViewBuild(dir,async root=>{
     const reset=async (caseName,where,settings={})=>{
       run=caseName
       const pose=poses.find(([n])=>n===where)
-      await checked(async({pose:[,x,z,a,b,eye,look],settings})=>{
+      await checked(async({pose:[,x,z,a,b,eye,look],settings,draw})=>{
         walk.controls.arbitration.cancel('travel')
         // The active world store detects external changes. Do not delete
         // its own durable record from beneath it during a reload replay.
@@ -155,8 +159,8 @@ await withViewBuild(dir,async root=>{
         const id='door-handling'
         await capture.prepare({[id]:{eye,look,...settings}},12345)
         walk.update(0,true)
-        walk.render()
-      },{pose,settings})
+        if(draw)walk.render()
+      },{pose,settings,draw:!fast})
       if(where!=='slide'&&where!=='gate')await page.waitForFunction(()=>walk.rooms.active?.group.getObjectByName('ControlFace')&&
         ['left','right'].every(n=>walk.rooms.active.group.getObjectByName('Domtar inner door · '+n)),null,{timeout:90000})
       await checked(async()=>{
@@ -179,6 +183,20 @@ await withViewBuild(dir,async root=>{
       await page.keyboard[down?'down':'up'](key)
     }
     const tap=async(t,key='e')=>{await edge(t,key,true);await edge(t+.05,key,false)}
+    if(m4){
+      if(process.env.DOOR_E3){
+        const {e3}=await import('./e3.mjs')
+        const next=await e3({checked,page,dir},process.env.DOOR_PANE==='only')
+        if(process.env.DOOR_PANE==='both')await e3({checked,page,dir},true,next)
+        if(process.env.DOOR_E3==='only'){assert.deepEqual(errors,[]);return}
+      }
+      const {migration}=await import('./migration.mjs')
+      await migration({reset,advance,checked,edge,sample,dir})
+      assert.deepEqual(errors,[])
+      if(!fast||!process.env.DOOR_REGRESSION)return
+      writeFileSync(resolve(dir,'migration.json'),JSON.stringify(logs,null,2))
+      for(const id of Object.keys(logs))delete logs[id]
+    }
     if(!m3&&!fast&&!process.env.DOOR_SKIP_TIMING){
       await reset('performance','plate')
       // The two passes use one loaded scene. No update, camera placement,
@@ -258,6 +276,20 @@ await withViewBuild(dir,async root=>{
       return
     }
     if(m2){
+      // A single muted browser can cover both powered mechanisms and the
+      // reader on a low-memory host. Keep the two trace files independent.
+      if(fast&&process.env.DOOR_REGRESSION){
+        const {admission}=await import('./admission.mjs')
+        await admission({reset,advance,tap,edge,checked,sample,timing:async()=>{}})
+        writeFileSync(resolve(dir,'admission.json'),JSON.stringify(logs,null,2))
+        for(const id of Object.keys(logs))delete logs[id]
+        if(process.env.DOOR_CASES?.includes('courtesy')){
+          const {encounters}=await import('./encounters.mjs')
+          await encounters({reset,advance,checked,sample,page,poses})
+          writeFileSync(resolve(dir,'encounters.json'),JSON.stringify(logs,null,2))
+          for(const id of Object.keys(logs))delete logs[id]
+        }
+      }
       const {powered}=await import('./powered.mjs')
       await powered({reset,advance,tap,edge,checked,sample,page})
       if(pictures&&!fast)for(const name of pictures)assert(logs[name+'-setup']?.wide,'Missing capture for '+name)

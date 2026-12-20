@@ -1,3 +1,4 @@
+import {publish} from './collision.ts'
 import {local,clamp} from '../../geo.ts'
 import {northLeafWidth,northTrack,type Panel} from '../../buildings.ts'
 import {Bounds} from '../../physics.ts'
@@ -75,7 +76,7 @@ export class Telescope extends Operator {
       o.position.set(x,d.y,z)
       grid.line(point(-half),point(half),.013,d.y,d.y+d.height)
     }
-    this.ctx.physics.movingDoors=grid
+    publish(this.ctx.physics,'local',grid)
   }
   private feet(p:Volume){
     const [u,v]=local(0,0,-this.at.yaw,p.x-this.at.x,p.z-this.at.z)
@@ -195,7 +196,7 @@ export class Telescope extends Operator {
   }
   dispose(){
     this.travel(false)
-    if(this.ctx.physics.movingDoors===this.grid)this.ctx.physics.movingDoors=undefined
+    publish(this.ctx.physics,'local',undefined,this.grid)
     for(const stop of this.cleanup.splice(0).reverse())stop()
   }
 }

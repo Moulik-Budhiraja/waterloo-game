@@ -1,3 +1,9 @@
+import {publish,current} from './collision.ts'
+import type {Perception} from '../perception/index.ts'
+import {Providers,type RecordSource,type Force,type Command,type Breakage} from './providers.ts'
+import {Stager} from './stage.ts'
+import {District,validLocal,type Decide} from './district.ts'
+import type {Mount} from './mounts.ts'
 import {validFacts,type Fact} from './encounters.ts'
 import type {Access} from './lane.ts'
 import {Residents,type Traveller} from './residents.ts'
@@ -36,12 +42,14 @@ function validDoors(data:unknown):data is Saved[]{
       Number.isFinite(s.delay)&&s.delay>=0&&s.delay<=5&&typeof s.returning==='boolean'&&
       typeof s.locked==='boolean'&&Number.isSafeInteger(s.revision)&&s.revision>0)
 }
-type Save=Saved[]|{doors:Saved[],facts:Fact[]}
+type Save=Saved[]|{doors:Saved[],facts:Fact[],local?:ReturnType<District['save']>}
 export function accepts(data:unknown):data is Save{
   return validDoors(data)||!!data&&typeof data==='object'&&'doors' in data&&validDoors(data.doors)&&
-    'facts' in data&&validFacts(data.facts)
+    'facts' in data&&validFacts(data.facts)&&(!('local' in data)||validLocal(data.local))
 }
 export class DoorWorld {
+  providers=new Providers(this)
+  district:District
   residents=new Residents(this)
   ctx:Context
   activity:PlayerActivity
@@ -79,6 +87,7 @@ export class DoorWorld {
   private now=0
   private approach=0
   private incident=0
+  private sounds=0
   private availableAt=0
   private dirty=false
   private stopped=false
@@ -89,6 +98,7 @@ export class DoorWorld {
     this.solver=ctx.get<PhysicsService>('physics-and-ragdoll')
     this.activity=ctx.get<PlayerActivity>('player-activity-state')
     this.resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
+    this.district=new District(this)
     this.arts=ctx.plan?.layouts.find(l=>l.b.ref==='AL')
     const arch=ctx.sound.architecture
     if(arch){
@@ -97,7 +107,10 @@ export class DoorWorld {
     }
     if(accepts(ctx.saved)){
       for(const s of Array.isArray(ctx.saved)?ctx.saved:ctx.saved.doors)this.saved.set(s.key,s)
-      if(!Array.isArray(ctx.saved))this.residents.history.restore(ctx.saved.facts)
+      if(!Array.isArray(ctx.saved)){
+        this.residents.history.restore(ctx.saved.facts)
+        if(ctx.saved.local)this.district.restore(ctx.saved.local)
+      }
     }
     ctx.onCleanup(this.activity.register(owner,{interact:1}))
     ctx.onCleanup(this.resolver.register(this.provider))
@@ -107,13 +120,15 @@ export class DoorWorld {
       if(a&&current.action?.token!==a.token)this.cancel('revoked')
     }))
     ctx.onCleanup(this.solver.on('impact',e=>{
-      const l=this.leaves.find(l=>l.handle===e.a||l.handle===e.b)
+      const l=this.leaves.find(l=>l.handle===e.a||l.handle===e.b)??this.district.find(e.a.id)??(e.b&&this.district.find(e.b.id))
       if(!l)return
       const transfer=this.transfers.get(l)
       if(transfer&&e.reaction)transfer.impulse=e.reaction[l.handle===e.a?1:0]
       this.emit('impact',l,{incident:transfer?.incident,episode:e.episode,impulse:e.impulse,point:e.point})
     }))
   }
+  breakage(read:Breakage){return this.providers.connect(read)}
+  access(read:Decide){return this.district.access(read)}
   authorize(read:Access){return this.admission.authorize(read)}
   route(actor:Traveller){return this.residents.enlist(actor)}
   subscribe(filter:string,listener:(e:Notice)=>void){
@@ -124,13 +139,20 @@ export class DoorWorld {
     if(!this.desk&&!this.isolated&&['commit','released','blocked','seated','drive','rest'].includes(event))this.dirty=true
     if(!this.observers.size)return
     const n=Object.freeze({event,time:this.ctx.player.elapsed-this.origin,key:l.key,
-      generation:this.generation,revision:l.revision,q:l.q,...details})
+      generation:l instanceof Leaf&&l.ordinary?l.generation:this.generation,revision:l.revision,q:l.q,...details})
     this.delivering=true
     try{for(const [fn,key] of this.observers)if(!key||key===l.key)try{fn(n)}catch{/* independent observers */}}
     finally{this.delivering=false}
   }
   cue(l:Leaf,sound:string){
     this.emit('sound',l,{sound})
+    if(!this.isolated){
+      const point=sound==='press'||sound==='dry'?platePoint(l):l.grip(1)
+      const {x,y,z}=point
+      this.ctx.get<Perception>('perception')?.emit({owner,serial:++this.sounds,world:'waterloo',revision:0,
+        time:this.ctx.player.elapsed,level:l.level,action:sound,actor:l.operator==='player'?'player':undefined,
+        points:[{x,y,z,role:'leaf',detail:'action'}],sound:{x,y,z,kind:sound==='slam'?'impact':'latch',subtype:sound}})
+    }
     const frequency=sound==='press'?1480:sound==='dry'?310:sound==='click'?740:sound==='slam'?85:sound==='rattle'?215:510
     this.ctx.sound.engine?.tone(frequency,.35,.12,0,sound==='rattle'?1.7:sound==='press'?1:.38,
       sound==='press'||sound==='dry'?platePoint(l):l.grip(1),'effects',undefined,{category:'door'})
@@ -142,37 +164,46 @@ export class DoorWorld {
   save(){
     if(!this.isolated)for(const l of this.leaves)this.saved.set(l.key,this.snapshot(l))
     const doors=[...this.saved.values()],facts=Array.from(this.residents.history.facts.values(),f=>({...f}))
-    return facts.length?{doors,facts}:doors
+    const local=this.district.save()
+    return local.length?{doors,facts,local}:facts.length?{doors,facts}:doors
   }
   read(key:string){
     const pad=this.desk?.pads.find(p=>p.key===key)
     if(pad)return {...pad.read(),generation:this.generation,owner,policy:'credentialled',side:1}
     if(key===slideKey)return this.slide?.read()
     const l=this.leaves.find(l=>l.key===key)
-    if(!l)return
+    if(!l)return this.district.read(key)??this.providers.read(key)
     const a=this.attempt?.leaf===l?this.attempt:undefined
     return {...this.snapshot(l),generation:this.generation,matrix:l.matrix().toArray(),angle:l.sign*l.q*limit,
       motion:l.motion,owner:l.handle?.owner,parts:'intact',power:this.linkage?.power??true,policy:l.locked?'locked':'public',
       held:l.motion==='held'?l.operator:null,side:a?.choice.side??null,clearance:l.gap,geometry:l.geometry()}
   }
   aperture(key:string,v:Volume){
+    const external=this.providers.aperture(key,v)
+    if(external!==undefined)return external
     return !!this.read(key)&&this.leaves.every(l=>l.distance(v)>0)&&
       !this.ctx.physics.blocked(v.x,v.y,v.z,v.r,v.h)
   }
-  audit(city:string){return city==='Waterloo'?(this.desk?this.desk.pads.map(p=>p.read()):this.slide?[this.slide.read()]:this.leaves.map(l=>this.read(l.key))):[]}
-  request(key:string,revision:number,actor:string,serial:number,intent:'open'|'close'|'release'|'motor'|'fast-close'){
-    const l=this.leaves.find(l=>l.key===key),id=JSON.stringify([key,actor,serial,intent])
-    if(!['open','close','release','motor','fast-close'].includes(intent)||!l||l.revision!==revision||this.seen.has(id)||!actor||!Number.isSafeInteger(serial))
-      return {status:'refused',reason:'missing, stale or duplicate',revision:l?.revision}
+  audit(city:string){
+    if(city!=='Waterloo')return this.providers.audit(city)
+    const primary=this.desk?this.desk.pads.map(p=>p.read()):this.slide?[this.slide.read()]:this.leaves.map(l=>this.read(l.key))
+    return [...primary,...this.district.list(),...this.providers.audit(city)]
+  }
+  request(key:string,revision:number,actor:string,serial:number,intent:'open'|'close'|'release'|'motor'|'fast-close'|Force|Command){
+    if(this.stopped)return {status:'refused',reason:'stopped',revision}
     if(this.delivering){
       this.pending.push(()=>this.request(key,revision,actor,serial,intent))
       return {status:'queued',revision}
     }
-    if(!l.enabled||l.locked&&!l.q||this.attempt?.leaf===l||this.residents.grip?.leaf===l||this.transfers.has(l))
+    if(typeof intent==='object')return this.providers.command(key,revision,actor,serial,intent)
+    const l=this.leaves.find(l=>l.key===key)??this.district.find(key),id=JSON.stringify([key,actor,serial,intent])
+    if(!['open','close','release','motor','fast-close'].includes(intent)||!l||l.revision!==revision||this.seen.has(id)||!actor||!Number.isSafeInteger(serial))
+      return {status:'refused',reason:'missing, stale or duplicate',revision:l?.revision}
+    if(!l.enabled||this.district.group(l)?.mode==='fixed'||(this.district.decide(l,l.face||1,actor)?.locked??l.locked)&&!l.q||this.attempt?.leaf===l||this.residents.grip?.leaf===l||this.transfers.has(l))
       return {status:'refused',reason:'unavailable',revision}
-    if(intent==='motor'&&(this.transfers.size||this.attempt||this.residents.grip||!this.linkage?.activate()))
+    if(intent==='motor'&&(l.ordinary||this.transfers.size||this.attempt||this.residents.grip||!this.linkage?.activate()))
       return {status:'refused',reason:'unavailable',revision}
-    if(intent!=='motor')this.linkage?.disengage()
+    if(intent!=='motor'&&!l.ordinary)this.linkage?.disengage()
     this.seen.add(id)
     if(this.seen.size>512)this.seen.delete(this.seen.values().next().value!)
     l.revision++
@@ -183,16 +214,17 @@ export class DoorWorld {
     this.emit('drive',l,{actor,serial,intent})
     return {status:'accepted',revision:l.revision}
   }
-  bind(source:string,revision:number,records:Leaf[]){
+  bind(source:string,revision:number,records:Leaf[]|RecordSource[]){
+    if(!this.stopped&&records.length&&records.every(r=>'exterior' in r))return this.providers.bind(source,revision,records)
+    if(!records.every(r=>r instanceof Leaf))throw Error('Mixed owners')
     if(this.stopped||!source||!Number.isSafeInteger(revision)||this.leaves.length||!records.length)throw Error('Invalid door binding')
     const installed:Leaf[]=[]
     let released=false
     const release=()=>{
       if(released)return
       released=true
-      this.cancel('unload');this.stopStep?.();this.stopStep=undefined
-      for(const t of this.transfers.values())t.dispose()
-      this.transfers.clear()
+      this.stopStep?.();this.stopStep=undefined
+      for(const leaf of installed)this.drop(leaf)
       this.save()
       this.acoustics.clear()
       for(const leaf of installed.reverse()){
@@ -200,9 +232,9 @@ export class DoorWorld {
       }
       const {physics}=this.ctx
       if(physics.viewCast===this.cast)physics.viewCast=this.oldCast
-      physics.movingDoors=undefined
+      publish(physics,'local')
       this.leaves=[]
-      this.seen.clear();this.pending.length=0
+      if(!this.district.count){this.seen.clear();this.pending.length=0}
     }
     try{
       for(const leaf of records){
@@ -226,10 +258,12 @@ export class DoorWorld {
   private publish(){
     const grid=new Bounds()
     for(const l of this.leaves)l.bounds(grid)
-    this.ctx.physics.movingDoors=grid
+    publish(this.ctx.physics,'local',grid)
     const [a,b]=this.leaves
     if(this.room&&a&&b)domtarPairs.get(this.room)?.pose(a.q*limit,b.q*limit)
   }
+  private parked?:{q:number,revision:number,delay:number,motion:Telescope['motion']}
+  readonly stages=new Stager<Panel>()
   private arts?:Context['plan']['layouts'][number]
   private adoptSlide=(d:Panel)=>{
     if(this.stopped||!this.arts||!d.parts||d.parts.length!==4)return false
@@ -239,15 +273,27 @@ export class DoorWorld {
     const model=this.ctx.sound.architecture?.live.get(this.arts)
     if(!model||!model.panels.includes(d))return false
     this.releaseSlide()
+    const parked=this.parked
+    if(parked)d.open=parked.q
     const entry='entry/'+this.arts.b.id+'/'+model.panels.indexOf(d)
     try{
       const slide=this.slide=new Telescope(this.ctx,this.solver,d,entry,(event,data)=>{
         this.emit(event,{key:slideKey,q:d.open,revision:this.slide?.revision??1},data)
       })
+      if(parked){
+        slide.revision=parked.revision+1
+        slide.delay=parked.delay
+        // Resume a pending safety opening only after presence is evaluated.
+        slide.motion=parked.motion==='opening'&&!this.isolated?'stopped':parked.motion
+        this.parked=undefined
+      }
       this.generation++
       slide.resetApproach(this.volumes())
       this.castAt(slide.at,4)
-      this.stopSlide=this.solver.beforeStep((_,tick)=>slide.step(tick,this.volumes()))
+      this.stopSlide=this.solver.beforeStep((_,tick)=>{
+        if(this.slide===slide)slide.step(tick,this.volumes())
+      })
+      this.emit('ready',{key:slideKey,q:d.open,revision:slide.revision})
       return true
     }catch(error){console.error('AL binding',error);return false}
   }
@@ -257,20 +303,39 @@ export class DoorWorld {
     const previous=this.oldCast=physics.viewCast
     physics.viewCast=this.cast=(x,y,z,u,v,w)=>{
       const t=previous?.(x,y,z,u,v,w)??1
-      if(Math.min(x,u)>at.x+radius||Math.max(x,u)<at.x-radius||
-        Math.min(z,w)>at.z+radius||Math.max(z,w)<at.z-radius)return t
+      if(!this.district.count&&(Math.min(x,u)>at.x+radius||Math.max(x,u)<at.x-radius||
+        Math.min(z,w)>at.z+radius||Math.max(z,w)<at.z-radius))return t
       const hit=this.solver.ray([x,y,z],[u,v,w],{owner,accepts:['solid'],actors:false,
-        test:(_,part)=>part==='frame'||part==='pane'||part==='panel'})[0]
+        test:(_,part)=>part==='frame'||part.startsWith('frame/')||part==='pane'||part==='panel'})[0]
       return Math.min(t,hit?.fraction??1)
     }
   }
   private releaseSlide(){
-    if(this.slide)this.acoustics.clear()
+    if(this.slide){
+      const {panel,revision,delay,motion}=this.slide
+      this.parked={q:panel.open,revision,delay,motion}
+      this.acoustics.clear()
+    }
     if(this.slide&&this.ctx.physics.viewCast===this.cast)this.ctx.physics.viewCast=this.oldCast
     this.stopSlide?.();this.stopSlide=undefined
     this.slide?.dispose();this.slide=undefined
   }
+  // Retain the last solid projection until all four guides are available.
+  suspendSlide(){
+    const grid=current(this.ctx.physics)
+    this.stages.clear()
+    this.releaseSlide()
+    publish(this.ctx.physics,'local',grid)
+  }
+  stageSlide(load:(signal:AbortSignal)=>Promise<{value:Panel,release:()=>void}>){
+    return this.stages.replace(load,panel=>{
+      if(!panel.telescoping||panel.parts?.length!==4||!panel.parts.every(p=>p.parent&&p.children.length>=2))
+        throw Error('Incomplete telescope')
+      if(!this.adoptSlide(panel))throw Error('Missing host')
+    })
+  }
   detach(){
+    this.stages.clear()
     this.releaseSlide()
     this.admission.dispose()
     this.residents.leave()
@@ -288,6 +353,7 @@ export class DoorWorld {
   prepare(seconds:number,yaw:number){
     const {rooms,player:p}=this.ctx,r=rooms.active
     this.yaw=yaw
+    this.district.prepare()
     if(this.slide){
       const d=this.slide.panel,model=this.arts&&this.ctx.sound.architecture?.live.get(this.arts)
       if(!model?.panels.includes(d)||Math.hypot(p.x-d.center[0],p.z-d.center[1])>12||Math.abs(p.y-d.y)>3)
@@ -308,19 +374,22 @@ export class DoorWorld {
         return
       }
       const pair=r&&domtarPairs.get(r)
-      if(!pair||!r||this.stopped||!this.ctx.avatar.body)return
-      const at=site(r)
-      this.room=r
-      try{this.binding=this.bind('EIT',1,[new Leaf(at,1),new Leaf(at,-1)])}
-      catch(error){this.room=undefined;console.error('EIT binding',error);return}
-      pair.adopt(true)
-      this.plate=new Plate(pair.face)
-      this.linkage=new Linkage(this.leaves,this.ctx.sound,(event,data)=>{
-        this.emit(event,this.leaves[0],data)
-        if(event==='seated')this.cue(this.leaves[0],'click')
-      })
-      this.castAt(at,2)
+      if(pair&&r&&!this.stopped&&this.ctx.avatar.body){
+        const at=site(r)
+        this.room=r
+        try{this.binding=this.bind('EIT',1,[new Leaf(at,1),new Leaf(at,-1)])}
+        catch(error){this.room=undefined;console.error('EIT binding',error);return}
+        pair.adopt(true)
+        this.plate=new Plate(pair.face)
+        this.linkage=new Linkage(this.leaves,this.ctx.sound,(event,data)=>{
+          this.emit(event,this.leaves[0],data)
+          if(event==='seated')this.cue(this.leaves[0],'click')
+        })
+        this.castAt(at,2)
+      }
     }
+    if(this.district.count)this.castAt(p,8)
+    else if(!this.slide&&!this.leaves.length&&this.cast&&this.ctx.physics.viewCast===this.cast)this.ctx.physics.viewCast=this.oldCast
     const a=this.attempt
     this.plate?.spring(p.elapsed)
     this.residents.prepare()
@@ -337,23 +406,25 @@ export class DoorWorld {
   private offer(l:Leaf,c:Choice,aim:V):Offer{
     const plate=c.part==='plate'
     const verb=plate?'Press':(c.pull?'Pull':'Push')+(c.closing?' closed':'')
+    const generation=l.ordinary?l.generation:this.generation
+    const terms=this.district.decide(l,c.side,'player')?.revision??l.terms
     const label=verb,text=ref('interaction.action.original',{action:verbatim(verb)})
-    return {id:l.key+'/'+c.part,slot:'interact',verb,label,text,kind:plate?'plate':'grip',generation:this.generation,
+    return {id:l.key+'/'+c.part,slot:'interact',verb,label,text,kind:plate?'plate':'grip',generation,
       context:{owner,target:l.key,hands:1,movement:'free'},intent:'interact',priority:160,
-      revision:this.generation,layer:this.room!.l.b.name,directOnly:false,
+      revision:l.ordinary?terms:this.generation,layer:this.ctx.rooms.active?.l.b.name??'exterior',directOnly:false,
       space:{aim,base:{x:aim.x,y:l.at.y,z:aim.z},allowance:.30,reach:1.2,radius:plate?.076:.055},
       policy:plate?undefined:{duration:.30,on:'crossing',tap:true},metadata:{...c,actor:'player',normal:l.normal(plate?0:l.q).multiplyScalar(c.side).toArray(),
-        availability:this.generation,key:l.key}}
+        availability:terms,key:l.key}}
   }
   private query(v:View){
     const result:Offer[]=[]
-    if(!this.room||this.ctx.rooms.active!==this.room||this.ctx.player.elapsed<this.availableAt)return result
-    if(this.desk)return this.admission.offers(v)
+    if(this.ctx.player.elapsed<this.availableAt)return result
+    if(this.desk)result.push(...this.admission.offers(v))
     if(this.residents.grip)return result
     const a=this.attempt
     if(a){
       if(!a.committed&&a.recovery===undefined){
-        const aim=a.choice.part==='plate'?platePoint(a.leaf):a.leaf.grip(a.choice.side);aim.y=a.leaf.at.y+a.choice.height
+        const aim=a.choice.part==='plate'?platePoint(a.leaf):a.leaf.grip(a.choice.side,a.leaf.q,a.choice.offset);aim.y=a.leaf.at.y+a.choice.height
         result.push(this.offer(a.leaf,a.choice,aim))
       }
       return result
@@ -372,8 +443,8 @@ export class DoorWorld {
     id:owner,query:v=>this.query(v),
     begin:(handle,offer)=>{
       if(offer.kind==='reader')return this.admission.begin(handle,offer)
-      const leaf=this.leaves.find(l=>l.key===handle.metadata?.key)
-      if(!leaf||this.attempt||!this.activity.can('interact',offer.context).allowed)return false
+      const leaf=this.leaves.find(l=>l.key===handle.metadata?.key)??this.district.find(String(handle.metadata?.key))
+      if(!leaf||this.attempt||handle.winner.generation!==(leaf.ordinary?leaf.generation:this.generation)||!this.activity.can('interact',offer.context).allowed)return false
       const token=this.activity.begin('interact',offer.context)
       if(!token)return false
       const choice=handle.metadata as Choice,layer=reachLayer(this.ctx,leaf,choice,token,()=>this.plate?.depth??0)
@@ -401,7 +472,7 @@ export class DoorWorld {
   private valid(a:Attempt){
     const {player,avatar,rooms}=this.ctx
     return !a.handle.signal.aborted&&player.grounded&&avatar.body===a.layer.body&&!a.layer.body.controlled&&
-      !a.layer.body.released&&rooms.active===this.room&&a.leaf.enabled&&!occupied(this.ctx,a.choice.arm)&&
+      !a.layer.body.released&&(a.leaf.ordinary?this.district.find(a.leaf.key)===a.leaf:rooms.active===this.room)&&a.leaf.enabled&&!occupied(this.ctx,a.choice.arm)&&
       this.activity.can('interact',{owner,token:a.token,target:a.leaf.key,hands:1}).allowed
   }
   private contact(a:Attempt){
@@ -433,14 +504,16 @@ export class DoorWorld {
       h.report('commit');this.emit('commit',l,{part:choice.part,serial:h.serial})
       this.recover(a);return
     }
-    if(l.locked&&l.q===0){
-      this.cue(l,'rattle');this.ctx.city.notify(ref('city.dialog.original',{value:verbatim('Locked')}))
+    const decision=this.district.decide(l,choice.side,'player')
+    if((decision?.locked??l.locked)&&l.q===0){
+      const reason=decision?.reason??'locked'
+      this.cue(l,'rattle');this.ctx.city.notify(ref('city.dialog.original',{value:verbatim(reason==='locked'?'Locked':'Access denied')}))
       this.ctx.city.until=this.ctx.player.elapsed+1.5
-      h.report('refusal','locked');this.emit('refusal',l,{reason:'locked',serial:h.serial})
+      h.report('refusal',reason);this.emit('refusal',l,{reason,serial:h.serial})
       this.recover(a,true);return
     }
     if(!this.activity.commit(token,{effect:()=>{
-      this.linkage?.disengage()
+      if(!l.ordinary)this.linkage?.disengage()
       l.operator='player';l.motion=a.tap?'stroke':'held';l.speed=a.tap?rate(choice.closing?-1:1):0
       l.revision++;a.committed=true;return true
     }})){this.cancel('commit');return}
@@ -483,73 +556,89 @@ export class DoorWorld {
     this.activity.cancel(a.token,reason)
     this.emit('cancel',a.leaf,{reason,serial:a.handle.serial})
   }
-  private volumes():Volume[]{
+  volumes():Volume[]{
     const {player:p,people}=this.ctx
     const volumes:Volume[]=[{x:p.x,y:p.y,z:p.z,r:.30,h:1.74,id:'player',eligible:p.grounded},...this.occupants,...this.residents.volumes()]
     const at=this.desk?.pads[0].at??this.slide?.at??this.leaves[0]?.at??p
-    if(!this.isolated)for(const a of people.selected)if(Math.hypot(a.x-at.x,a.z-at.z)<6&&!this.residents.registeredActor(String(a.id)))
+    if(!this.isolated)for(const a of people.selected)if((Math.hypot(a.x-at.x,a.z-at.z)<6||this.district.count&&Math.hypot(a.x-p.x,a.z-p.z)<9)&&!this.residents.registeredActor(String(a.id)))
       volumes.push({x:a.x,y:a.y,z:a.z,r:.30,h:1.74,id:String(a.id)})
     return volumes
   }
-  private step(tick:number){
+  before(tick:number){
+    if(this.now===tick*dt)return
     this.now=tick*dt
     for(const op of this.pending.splice(0))op()
     const a=this.attempt
     if(a&&a.tap&&!a.committed&&a.marker<=this.now-dt+1e-9)this.contact(a)
+  }
+  private step(tick:number){
+    this.before(tick)
     if(this.linkage?.active){
       if(this.linkage.step(this.solver,tick,this.volumes()))this.publish()
       return
     }
     let changed=false
-    for(const l of this.leaves){
-      if(l.motion==='seated'||this.transfers.has(l))continue
-      if(l.motion==='blocked'){
-        const obstacle=this.volumes().find(v=>v.id===l.blockedBy)
-        if(obstacle?l.distance(obstacle)>.002:!sweep(this.solver,l,l.q,.002)){
-          if(++l.clears>=2)l.rest()
-        }else l.clears=0
-        continue
-      }
-      if(a?.leaf===l&&a.committed&&a.recovery===undefined&&this.now<=a.marker+1e-9)continue
-      const {input}=this.ctx.controls,angle=this.yaw-l.yaw()
-      const projection=(input.forward*Math.cos(angle)+input.right*Math.sin(angle))/Math.max(1,Math.hypot(input.right,input.forward))
-      const next=l.next(dt,l.operator==='player'?projection:0,input.run)
-      if(next===l.q){
-        if(l.motion==='brake'&&l.brake<1e-9)l.rest()
-        if(l.motion==='held')l.speed=0
-        if(l.motion==='motor'&&l.q===1||l.motion==='return'&&l.q===0)l.rest()
-        continue
-      }
-      const bodies=this.volumes(),path=l.clearance(next,bodies)
-      const hit=sweep(this.solver,l,path.q)
-      const to=hit?l.q+(path.q-l.q)*hit.fraction:path.q
-      const blocked=hit?.body.id??path.hit
-      // A limit may split the tick. Use the velocity arriving at the
-      // stop, rather than averaging in the stationary remainder.
-      const velocity=l.motion==='stroke'||l.motion==='held'||l.motion==='coast'?l.speed:(next-l.q)/dt
-      const speed=Math.abs(velocity)*limit*width
-      const incident=blocked?++this.incident:0
-      const transfer=blocked&&impact(this.solver,l,to,velocity,incident,bodies.find(v=>v.id===blocked))
-      if(transfer){
-        this.transfers.set(l,transfer);l.q=to;l.revision++;changed=true
-      }else changed=drive(this.solver,l,to,tick)||changed
-      if(blocked){
-        if(velocity<0)this.residents.close(l,speed,blocked)
-        l.operator=undefined
-        l.motion='blocked';l.speed=0;l.blockedBy=blocked;l.clears=0
-        if(hit)l.gap=0
-        this.emit('blocked',l,{subject:blocked,incident,speed,gap:l.gap,point:hit?.point})
-        if(!transfer&&blocked==='player')this.react(l,incident)
-        if(a?.leaf===l&&a.committed)this.endStroke(a)
-      }else if(l.q===0||l.q===1){
-        if(!l.q)this.residents.close(l,speed)
-        if(l.motion==='held')l.speed=0
-        else{l.rest();this.emit('rest',l)}
-        if(l.q===0){this.cue(l,seating(speed));this.emit('seated',l,{speed})}
-        if(a?.leaf===l&&a.tap&&a.committed)this.endStroke(a)
-      }else if(l.motion==='brake'&&l.brake<1e-9)l.rest()
-    }
+    for(const l of this.leaves)changed=this.manual(l,tick)||changed
     if(changed)this.publish()
+  }
+  manual(l:Leaf,tick:number,bodies=this.volumes()){
+    const a=this.attempt
+    let changed=false
+    if(l.motion==='seated'||this.transfers.has(l))return false
+    if(l.motion==='blocked'){
+      const obstacle=this.volumes().find(v=>v.id===l.blockedBy)
+      if(obstacle?l.distance(obstacle)>.002:!sweep(this.solver,l,l.q,.002)){
+        if(++l.clears>=2)l.rest()
+      }else l.clears=0
+      return false
+    }
+    if(a?.leaf===l&&a.committed&&a.recovery===undefined&&this.now<=a.marker+1e-9)return false
+    const {input}=this.ctx.controls,angle=this.yaw-l.yaw()
+    const projection=l.opening*(input.forward*Math.cos(angle)+input.right*Math.sin(angle))/Math.max(1,Math.hypot(input.right,input.forward))
+    const next=l.next(dt,l.operator==='player'?projection:0,input.run)
+    if(next===l.q){
+      if(l.motion==='brake'&&l.brake<1e-9)l.rest()
+      if(l.motion==='held')l.speed=0
+      if(l.motion==='motor'&&l.q===1||l.motion==='return'&&l.q===0)l.rest()
+      return false
+    }
+    const path=l.clearance(next,bodies)
+    const hit=sweep(this.solver,l,path.q)
+    const to=hit?l.q+(path.q-l.q)*hit.fraction:path.q
+    const blocked=hit?.body.id??path.hit
+    // A limit may split the tick. Use the velocity arriving at the
+    // stop, rather than averaging in the stationary remainder.
+    const velocity=l.motion==='stroke'||l.motion==='held'||l.motion==='coast'?l.speed:(next-l.q)/dt
+    const speed=Math.abs(velocity)*l.travel
+    const incident=blocked?++this.incident:0
+    const transfer=blocked&&impact(this.solver,l,to,velocity,incident,bodies.find(v=>v.id===blocked))
+    if(transfer){
+      this.transfers.set(l,transfer);l.q=to;l.revision++;changed=true
+    }else changed=drive(this.solver,l,to,tick)||changed
+    if(blocked){
+      if(velocity<0)this.residents.close(l,speed,blocked)
+      l.operator=undefined
+      l.motion='blocked';l.speed=0;l.blockedBy=blocked;l.clears=0
+      if(hit)l.gap=0
+      this.emit('blocked',l,{subject:blocked,incident,speed,gap:l.gap,point:hit?.point})
+      if(!transfer&&blocked==='player')this.react(l,incident)
+      if(a?.leaf===l&&a.committed)this.endStroke(a)
+    }else if(l.q===0||l.q===1){
+      if(!l.q)this.residents.close(l,speed)
+      if(l.motion==='held')l.speed=0
+      else{l.rest();this.emit('rest',l)}
+      if(l.q===0){this.cue(l,seating(speed));this.emit('seated',l,{speed})}
+      if(a?.leaf===l&&a.tap&&a.committed)this.endStroke(a)
+    }else if(l.motion==='brake'&&l.brake<1e-9)l.rest()
+    return changed
+  }
+  drop(l:Leaf){
+    if(this.attempt?.leaf===l)this.cancel('unload')
+    if(this.residents.grip?.leaf===l)this.residents.release()
+    this.transfers.get(l)?.dispose();this.transfers.delete(l)
+  }
+  emitRoute(m:Mount,actor:string){
+    this.residents.approaching.set(actor,m)
   }
   react(l:Leaf,incident:number,impulse?:[number,number,number]){
     const body=this.ctx.avatar.body
@@ -564,7 +653,8 @@ export class DoorWorld {
       this.transfers.delete(leaf)
       t.finish()
       if(t.actor?.id==='player')this.react(leaf,t.incident,t.impulse)
-      this.publish()
+      if(leaf.ordinary)this.district.moved(leaf)
+      else this.publish()
     }
     this.residents.update()
     if(this.admission.active.size)this.admission.update(this.residents.present)
@@ -599,15 +689,19 @@ export class DoorWorld {
   reset(){
     this.resolver.cancel('reset')
     this.cancel('reset')
+    this.district.clear()
     this.isolated=true
     const d=this.slide?.panel
     this.detach();this.occupants=[];this.origin=this.ctx.player.elapsed
+    this.parked=undefined
     if(d){d.open=0;this.adoptSlide(d)}
     this.prepare(0,this.yaw)
   }
   dispose(){
     if(this.stopped)return
-    this.stopped=true;this.detach();this.observers.clear()
+    this.stopped=true;this.providers.dispose();this.district.dispose();this.detach()
+    if(this.cast&&this.ctx.physics.viewCast===this.cast)this.ctx.physics.viewCast=this.oldCast
+    this.observers.clear()
     this.strap?.geometry.dispose();this.strap?.material.dispose()
   }
 }

@@ -1,3 +1,4 @@
+import {interior} from './things/door-handling/mounts.ts'
 import * as T from 'three'
 import {ink,ivory,silver} from './furniture.ts'
 import {clamp,local,smooth} from './geo.ts'
@@ -22,8 +23,7 @@ const glass=new T.MeshStandardMaterial({color:0xb9cbc9,transparent:true,opacity:
 
 // The survey supplies the clear opening between the jambs. Each mesh
 // pivots about its own frame edge and travels into an empty return.
-// Only the fixed jambs and head need colliders. The moving parts are
-// already clear when the player enters the swing path.
+// The door owner supplies the moving colliders while bound.
 export function swingDoors(r:Room,x:number,z:number,a:number,w:number,options:SwingDoor={}){
   const {height:h=2.25,base=0,style='glass',swing=1,hinge,name='Interior doors'}=options
   const opaque=style==='timber'||style==='panel',grid=style==='grid'
@@ -94,9 +94,10 @@ export function swingDoors(r:Room,x:number,z:number,a:number,w:number,options:Sw
     r.group.add(leaf)
     return {leaf,side}
   })
+  const mount=interior(r,x,z,a,base,w,h,swing,style,leaves)
   let phase=0
   r.activity.animate((dt,p)=>{
-    if(!Number.isFinite(p?.x))return
+    if(mount.live||!Number.isFinite(p?.x))return
     const [across,along]=local(0,0,-yaw,p.x-u,p.z-v)
     const distance=Math.abs(along),end=Math.abs(across)-w*.5
     const nearby=Math.abs(p.y-y)<1.75&&end<.711

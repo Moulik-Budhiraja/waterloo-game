@@ -3,10 +3,10 @@ import {DoorWorld,accepts} from './world.ts'
 import {loadStrap} from './desk.ts'
 import {fixture} from './qa.ts'
 
-export type DoorHandling=Pick<DoorWorld,'bind'|'read'|'aperture'|'request'|'subscribe'|'audit'|'authorize'|'route'>
+export type DoorHandling=Pick<DoorWorld,'bind'|'read'|'aperture'|'request'|'subscribe'|'audit'|'breakage'|'access'|'authorize'|'route'>
 export const doorWorlds=new WeakMap<Context['physics'],DoorWorld&{qa?:ReturnType<typeof fixture>}>()
 export default {
-  id:'door-handling',requires:['interaction-arbitration','player-activity-state','character-animation','physics-and-ragdoll','inventory-and-ownership'],
+  id:'door-handling',requires:['interaction-arbitration','player-activity-state','character-animation','physics-and-ragdoll','inventory-and-ownership','navigation','perception'],
   version:1,scope:'world',accepts,
   async setup(ctx){
     const world=new DoorWorld(ctx)

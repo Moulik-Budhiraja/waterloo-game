@@ -1,3 +1,4 @@
+import {publish} from './collision.ts'
 import {Color,Mesh,Vector3 as V,type MeshStandardMaterial} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {local} from '../../geo.ts'
@@ -132,11 +133,11 @@ export class Desk {
   private publish(){
     const grid=new Bounds()
     for(const pad of this.pads)pad.publish(grid)
-    this.ctx.physics.movingDoors=this.grid=grid
+    publish(this.ctx.physics,'local',this.grid=grid)
   }
   dispose(){
     this.off?.()
-    if(this.ctx.physics.movingDoors===this.grid)this.ctx.physics.movingDoors=undefined
+    publish(this.ctx.physics,'local',undefined,this.grid)
     for(const pad of this.pads)pad.dispose()
   }
 }

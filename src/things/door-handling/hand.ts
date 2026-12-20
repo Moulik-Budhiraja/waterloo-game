@@ -12,7 +12,7 @@ import {reach} from '../character-animation/feet.ts'
 import {control,domtarDoors,landing} from '../../eng-earth-door.ts'
 import {Leaf,owner} from './hinge.ts'
 
-export type Choice={side:number,arm:Side,pull:boolean,closing:boolean,height:number,stance:number[],part:string}
+export type Choice={side:number,arm:Side,pull:boolean,closing:boolean,height:number,stance:number[],part:string,offset?:number}
 export function platePoint(l:Leaf,depth=0){
   const {x,y,z,yaw}=l.at
   const [u,v]=local(x,z,yaw,control.x-domtarDoors.x,control.z-domtarDoors.z+control.projection-depth)
@@ -23,7 +23,7 @@ export function frame(l:Leaf,c:Choice,depth=0){
     .multiply(new Matrix4().makeRotationX(-.12))
     .multiply(new Matrix4().makeRotationY(c.arm==='R'?-Math.PI/2:Math.PI/2)).setPosition(platePoint(l,depth))
   const {side,arm,pull}=c,normal=l.normal()
-  const p=l.grip(side).addScaledVector(normal,side*(pull?.002:.0125))
+  const p=l.grip(side,l.q,c.offset).addScaledVector(normal,side*(pull?.002:l.hardware(side).radius))
   p.y=l.at.y+c.height
   // -Y points along the fingers. Lay them down the bar for a push.
   // On a pull, turn the grip across the bar with the thumb up, leaving
@@ -60,6 +60,21 @@ function path(ctx:Context,l:Leaf,c:Choice,from:V,to:V,radius:number,carried=fals
       {...filter,test:h=>filter.test(h)&&(fraction>0||h.owner!=='world')})[0]
     return hit&&hit.fraction*fraction
   }
+  // Legacy rails can be flush with their backing. The pad may overlap
+  // that backing at contact only. Test the centre all the way to the
+  // rail and the swept wrist up to the last radius of normal separation.
+  if(l.ordinary&&l.handle){
+    const own={sensors:false,test:(h:{id:string},part:string)=>h===l.handle&&(part==='frame'||part==='pane')}
+    const ray=solver.ray(from.toArray(),to.toArray(),own)[0]
+    if(ray)return ray.fraction
+    const gap=from.clone().sub(to).dot(l.normal())*c.side
+    const t=gap>radius?1-radius/gap:0
+    if(!carried&&t>0){
+      const hit=solver.sweep({kind:'sphere',radius},{position:from.toArray()},{position:from.clone().lerp(to,t).toArray()},own)[0]
+      if(hit)return hit.fraction*t
+    }
+    carried=true
+  }
   // Leave the far handle and the rest of the very same leaf solid.
   return solver.sweep({kind:'sphere',radius},{position:from.toArray()},{position:to.toArray()},
     {sensors:false,test:(h,part)=>!(h.id==='player'&&h.owner.startsWith('rig/'))&&
@@ -80,20 +95,30 @@ export function choose(ctx:Context,l:Leaf,v:Pick<View,'ray'|'lens'>,plate=false,
   const side=plate?1:Math.abs(d)<1e-7?l.face:Math.sign(d)
   if(!side)return
   if(!plate)l.face=side
-  const aim=plate?platePoint(l):l.grip(side),dx=aim.x-p.x,dz=aim.z-p.z
+  const aim=plate?platePoint(l):l.grip(side),g=l.hardware(side)
+  const ray=v.ray,len=ray.x**2+ray.z**2
+  const extent=Math.max(0,g.span/2-.055)
+  let offset=0
+  if(!plate&&g.horizontal){
+    const axis=new V(Math.cos(l.yaw())*l.sign,0,-Math.sin(l.yaw())*l.sign)
+    const origin=aim.clone().sub(v.lens),d=axis.dot(ray),den=1-d*d
+    if(den>1e-8)offset=clamp((d*origin.dot(ray)-origin.dot(axis))/den,-extent,extent)
+    aim.addScaledVector(axis,offset)
+  }
+  const dx=aim.x-p.x,dz=aim.z-p.z
   if(Math.hypot(dx,dz)>1.2||dx*Math.sin(p.heading)+dz*Math.cos(p.heading)>1e-8)return
   if(plate&&dx*Math.sin(l.at.yaw)+dz*Math.cos(l.at.yaw)>=0)return
-  const closing=!plate&&l.motion!=='return'&&l.q>=.5,pull=!plate&&(closing?side>0:side<0)
-  const ray=v.ray,len=ray.x**2+ray.z**2
+  const closing=!plate&&l.motion!=='return'&&l.q>=.5
+  const pull=!plate&&(closing?side*l.opening>0:side*l.opening<0)
   const along=len?((aim.x-v.lens.x)*ray.x+(aim.z-v.lens.z)*ray.z)/len:0
-  const height=plate?control.y-landing:len?clamp(v.lens.y+along*ray.y-l.at.y,.89,1.07):.98
+  const height=plate?control.y-landing:g.horizontal||!len?g.height:clamp(v.lens.y+along*ray.y-l.at.y,g.height-extent,g.height+extent)
   aim.y=l.at.y+height
   const list:{choice:Choice,cost:number}[]=[]
   for(const arm of ['R','L'] as const){
     if(owns(body,'Hand'+arm)||(resident?!resident.free(arm):occupied(ctx,arm)))continue
     const socket=readSocket(body,(pull?'grip':'palm')+arm)
     const bone=body.bones['Hand'+arm],start=socket.position??bone.getWorldPosition(new V())
-    const c:Choice={side,arm,pull,closing,height,stance:[p.x,p.y,p.z],part:plate?'plate':'grip/'+side}
+    const c:Choice={side,arm,pull,closing,height,offset,stance:[p.x,p.y,p.z],part:plate?'plate':'grip/'+side}
     const goal=wrist(body,l,c),shoulder=body.bones['Arm'+arm].getWorldPosition(new V())
     if(plate){
       // Account for the same forward bend used by the reach clip. The
@@ -148,7 +173,7 @@ export function reachLayer(ctx:Context,l:Leaf,c:Choice,token:string,depth=()=>0,
     return matrix
   }
   const target:Target={side:c.arm,socket:c.pull?'grip':'palm',object:l.key,part:c.part,
-    level:'EIT/1',revision:l.revision,frame:frame(l,c),current,
+    level:l.ordinary?String(l.level):'EIT/1',revision:l.revision,frame:frame(l,c),current,
     sweep:(a,b,r)=>{
       // A pad already on the moving patch has zero relative travel through
       // its own stile. Still sweep its world path against every other part.
@@ -194,7 +219,7 @@ export function assist(ctx:Context,l:Leaf,c:Choice,dt:number,tapping:boolean){
     !ctx.people.selected.some(a=>Math.hypot(a.x-x,a.z-z)<.60&&Math.abs(a.y-y)<1.74))
   // Align the working shoulder with the patch. Aiming the sternum
   // instead would carry the already aligned wrist past a meeting stile.
-  const pad=c.part==='plate'?platePoint(l):l.grip(c.side),a=p.heading,offset=c.arm==='R'?.192:-.192
+  const pad=c.part==='plate'?platePoint(l):l.grip(c.side,l.q,c.offset),a=p.heading,offset=c.arm==='R'?.192:-.192
   const dx=p.x+offset*Math.cos(a)-pad.x,dz=p.z-offset*Math.sin(a)-pad.z
   const turn=wrap(Math.atan2(dx,dz)-a)
   if(Math.abs(turn)>.001)p.heading+=clamp(turn,-6*dt,6*dt)

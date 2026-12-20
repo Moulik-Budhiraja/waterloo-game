@@ -1,3 +1,4 @@
+import {fixed} from './things/door-handling/mounts.ts'
 import {villaRows,villaEntries} from './west-villa-plan.ts'
 import {clamp,distSq,local} from './geo.ts'
 import {BRICK,GLASS,ROOF,SLATS,STEEL,STONE,WOOD,type Batch} from './mesh.ts'
@@ -50,6 +51,7 @@ function homeDoor(f:Wall,w:number){
   m.box(0,.994,.058,w,2.332,.122,court?0x664638:cream)
   m.face(0,1.061,.125,w-.168,2.12,paint)
   if(detail!==2)return
+  fixed(m,id,f.yaw,w,false,court)
   if(court){
     for(const k of [-1,1]){
       m.box(k*w*.202,1.674,.144,w*.284,.554,.052,0x24463b)

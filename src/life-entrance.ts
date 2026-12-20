@@ -1,3 +1,5 @@
+import {install,roomMount} from './things/door-handling/mounts.ts'
+import {Leaf} from './things/door-handling/hinge.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {local} from './geo.ts'
@@ -11,6 +13,11 @@ const doors=new T.MeshStandardMaterial({vertexColors:true,roughness:.55})
 const glass=new T.MeshStandardMaterial({color:0x95b9bf,transparent:true,opacity:.22,depthWrite:false})
 const width=.861
 export function innerLeaves(r:Room,cx=ringInner,cz=15.101,floor=lo,yaw=0,name='Ring Road inner door'){
+  // Local +z along the closed panel is +u in the sill frame.
+  const parts:T.Mesh[]=[]
+  const mount=roomMount(r,cx,cz,yaw-Math.PI/2,floor,2*width,2.095,'ring','swing',
+    (l,i)=>{parts[i].rotation.y=yaw+l.sign*l.arc*l.q})
+  mount.pane=i=>parts[i].children[0]
   for(const side of [-1,1]){
     const m=new Batch()
     m.box(0,.099,width*side/2,.062,.198,width,stainless)
@@ -28,7 +35,11 @@ export function innerLeaves(r:Room,cx=ringInner,cz=15.101,floor=lo,yaw=0,name='R
     leaf.name=name
     r.group.add(leaf)
     r.cleanup.push(()=>{leaf.geometry.dispose();pane.geometry.dispose()})
+    parts.push(leaf)
+    install(mount,new Leaf(mount.at,side),width,-1.554,.078,()=>({
+      reach:width/2,stand:.096,height:1.012,span:width-.129,radius:.021,horizontal:true}))
     r.activity.animate((dt,p)=>{
+      if(mount.live)return
       const [x,z]=r.toRoom([p.x,p.z])
       const [u,v]=local(0,0,-yaw,x-cx,z-cz)
       const open=Math.abs(u)<2.75&&Math.abs(v)<1.796&&Math.abs(p.y-r.y-floor)<.71

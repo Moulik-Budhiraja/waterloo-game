@@ -29,13 +29,14 @@ export class MotorSound {
   private sequence=0
   moving=false
   sound:Sound
+  prefix=''
   kind:'operator'|'belt'
   constructor(sound:Sound,kind:'operator'|'belt'){this.sound=sound;this.kind=kind}
   travel(moving:boolean,at:Point,signal:Signal){
     if(moving===this.moving)return
     this.moving=moving
     if(moving)this.sequence++
-    const key=this.kind+'/'+this.sequence
+    const key=this.prefix+this.kind+'/'+this.sequence
     signal('sound',{sound:this.kind+(moving?'-start':'-stop'),key})
     if(!moving){this.loop?.dispose();this.loop=undefined;return}
     // Both motors are fixed to the header. Integer frequencies keep

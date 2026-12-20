@@ -25,8 +25,13 @@ export async function encounters({reset,advance,checked,sample,page,poses}){
       const stop=await sample('stop',.60)
       assert(Math.abs(stop.visitors[1].travelled-.55)<.001)
       assert.equal((await checked(f=>walk.doorQA.close(f),fast)).status,'accepted')
-      result=await sample('seated',fast?1:1.24)
+      const end=fast?1:1.24
+      result=await sample('seated',end)
+      // 0.64 s is 76.8 solver ticks. Preserve the exact marker and check
+      // the first whole tick after it within the specified one-step tolerance.
+      if(result.leaves[0].q>0)result=await sample('settled',end+1/120)
       assert.equal(result.leaves[0].q,0)
+      assert(Math.abs(events(result,'seated')[0].time-end)<=1/120+1e-8)
       assert(Math.abs(events(result,'seated')[0].speed-(fast?3.225:2.015625))<1e-6)
     }
     assert.deepEqual(events(result,'noticed').map(e=>e.kind),kind?[kind]:[])
@@ -50,7 +55,13 @@ export async function encounters({reset,advance,checked,sample,page,poses}){
     })
     console.log(name,'checkpoint',saved.facts??[])
     assert.equal(saved.facts?.length??0,kind?1:0)
-    await page.reload({timeout:90000})
+    // On a shared GPU let Chrome reclaim the old scene before loading
+    // the same URL again. Keep the origin and persisted world unchanged.
+    if(process.env.DOOR_SMOKE){
+      const url=page.url()
+      await page.goto('about:blank',{timeout:90000})
+      await page.goto(url,{timeout:90000})
+    }else await page.reload({timeout:90000})
     console.log(name,'reloaded')
     await page.waitForFunction(()=>window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&
       +getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:90000})

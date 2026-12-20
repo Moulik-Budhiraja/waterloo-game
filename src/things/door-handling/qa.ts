@@ -121,7 +121,63 @@ export function fixture(w:DoorWorld){
     disposed=true;visitors.clear();w.poseVisitors=w.clearVisitors=undefined;releaseAccess?.();obstruction('none');events();edges();w.cancel('fixture disposed')
     w.detach();w.isolated=false
   }
+  let complete:(()=>void)|undefined,late:Promise<string>|undefined,panel:NonNullable<typeof w.slide>['panel']|undefined
+  let writes=0,retired=0,failed=0
   const api={reset,policy,
+    // Only the adjudication is scripted. The target, reach, renderer,
+    // part replacement and cancellation use the live entrance.
+    removeDuringReach(){
+      const a=w.attempt
+      if(!a||a.committed||!a.leaf.ordinary||a.leaf.q)throw Error('Missing live pre-contact reach')
+      const l=a.leaf,{key,revision,generation}=l
+      const hits=(u:number)=>{
+        const segment=(v:number):Vector=>{
+          const [x,z]=l.point(u,v)
+          return [x,l.at.y+1.5,z]
+        }
+        return solver.ray(segment(.2),segment(-.2),{owner,test:h=>h===l.handle}).map(h=>h.part)
+      }
+      const before=hits(l.width/2)
+      let calls=0,removals=0,cancels=0
+      const off=w.subscribe(key,e=>{
+        if(e.event==='removed'&&e.part==='pane')removals++
+        if(e.event==='cancel')cancels++
+      })
+      const stop=w.breakage({read:()=>w.district.read(key),impact(_,actor,serial,intent){
+        calls++
+        return {...intent,serial,revision,condition:'removed'}
+      }})
+      try{
+        const [x,z]=l.point(l.width/2),n=l.normal()
+        const send=()=>w.request(key,revision,'fixture',37,{phase:'impact',generation,part:'pane',producer:'qa',
+          material:'glass',strength:12,retention:'latched',incident:'interruption',
+          point:[x,l.at.y+1.5,z],direction:[-n.x,0,-n.z],velocity:[-4*n.x,0,-4*n.z]})
+        const first=send(),second=send()
+        return {key,first,second,calls,removals,cancels,before,centre:hits(l.width/2),stile:hits(.03),
+          grip:!!w.district.read(key)?.grip,active:!!w.attempt}
+      }finally{stop();off()}
+    },
+    async stream(mode:'unload'|'restore'|'late'|'fail'|'retry'){
+      if(!w.isolated)throw Error('Unisolated stream test')
+      let status='pending'
+      if(mode==='unload'){
+        panel=w.slide!.panel
+        const old=panel
+        late=w.stageSlide(()=>new Promise(resolve=>{
+          complete=()=>resolve({value:old,release:()=>{retired++}})
+        })).then(result=>{if(result==='live')writes++;return result})
+        w.suspendSlide()
+      }else if(mode==='late'){
+        complete?.();status=await late??'missing'
+      }else{
+        status=await w.stageSlide(async()=>{
+          if(!panel)throw Error('Missing stream host')
+          if(mode==='fail')failed++
+          return {value:mode==='fail'?{...panel,parts:panel.parts?.slice(1)}:panel,release:()=>{}}
+        })
+      }
+      return {status,failed,writes,retired,generation:w.generation,...counters()}
+    },
     visitors:(mode:Parameters<Visitors['setup']>[0])=>{visitors.setup(mode);return pose()},
     close:(fast:boolean)=>{
       w.residents.release()
@@ -170,6 +226,35 @@ export function fixture(w:DoorWorld){
           if(clock()<=previous||performance.now()>deadline)throw Error('Door simulation did not advance')
         }
         return pose()
+      },detail(){
+        presentations.get(ctx.city)?.()
+        const service=(window as unknown as {courtDetail:{full:boolean}}).courtDetail
+        const original=service.full,copy=camera.clone(),gl=renderer.getContext()
+        const {drawingBufferWidth:width,drawingBufferHeight:height}=gl
+        const draw=(full:boolean)=>{
+          service.full=full
+          render()
+          const pixels=new Uint8Array(width*height*4)
+          gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+          if(gl.isContextLost())throw Error('Lost WebGL context')
+          return {pixels,image:renderer.domElement.toDataURL('image/jpeg',.93)}
+        }
+        const compare=()=>{
+          service.full=true;render()
+          const a=draw(true),b=draw(false)
+          let max=0,changed=0
+          for(let i=0;i<a.pixels.length;i+=4){
+            const delta=Math.max(...[0,1,2].map(j=>Math.abs(a.pixels[i+j]-b.pixels[i+j])))
+            max=Math.max(max,delta)
+            if(delta>1)changed++
+          }
+          return {full:a.image,reduced:b.image,max,changed,width,height}
+        }
+        try{
+          const chase=compare()
+          camera.copy(wide);camera.updateMatrixWorld(true)
+          return {chase,wide:compare()}
+        }finally{service.full=original;camera.copy(copy);camera.updateMatrixWorld(true)}
       },capturePair(detail=false){
         // Isolated simulation skips the ordinary city presentation pass.
         // Update the student's light blocker once for the whole camera pair.
@@ -190,6 +275,12 @@ export function fixture(w:DoorWorld){
             const {x,y,z}=pad.aim
             const [u,v]=local(x,z,pad.at.yaw,.40,.22)
             camera.position.set(u,y+.36,v);camera.lookAt(x,y+.04,z);camera.updateMatrixWorld(true)
+            return {chase,wide:overview,detail:capture()}
+          }
+          if(detail&&w.slide){
+            const {x,y,z,yaw}=w.slide.at
+            const [u,v]=local(x,z,yaw,-2.14,2.87)
+            camera.position.set(u,y+1.63,v);camera.lookAt(x,y+1.21,z);camera.updateMatrixWorld(true)
             return {chase,wide:overview,detail:capture()}
           }
           if(!detail||!a)return {chase,wide:overview}

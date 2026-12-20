@@ -118,3 +118,39 @@ for(const near of [true,false])for(const fps of [30,60])test('E3 '+(near?'near':
   assert.ok(Math.abs(gap({x,z,y:d.y},g)-.2)<1e-8)
 })
 test.after(()=>{if(process.env.E3_TRACE)writeFileSync(process.env.E3_TRACE,csv.join('\n')+'\n')})
+
+// The unbound measurements above remain the historical control. Replay the
+// lateral approach against the actual adopted leaf transforms and movement grid.
+test('E3 bound north pair stops lateral penetration at 1.21 m and clears the centre',async()=>{
+  const {shell}=await import('../../../../src/things/door-handling/mounts.ts')
+  const {Bounds}=await import('../../../../src/physics.ts')
+  const arch=new Architecture(plan,{...labels,walls:new MeshLambertMaterial()})
+  const model=arch.make(l,true)
+  arch.live.set(l,model)
+  const panel=model.panels.find(p=>Math.hypot(p.center[0]-entry.x,p.center[1]-entry.z)<.001)
+  arch.doors({x:0,y:0,z:0},0,()=>true)
+  const m=shell(l,model,panel),world=Object.create(phys)
+  world.movingDoors=new Bounds()
+  for(const [i,leaf] of m.leaves.entries()){
+    leaf.q=1;m.draw(leaf,i);leaf.bounds(world.movingDoors)
+  }
+  const panes=panel.parts.map(pane)
+  for(const side of [-1,1])for(const v of [.50,.75,1,1.21,1.22,1.25]){
+    let [x,z]=at(side*4.3,v),deflection=0
+    for(let i=0;i<360;i++){
+      const [dx,dz]=local(0,0,entry.yaw,-.025*side,0)
+      const [u,w]=world.move(x,z,panel.y,dx,dz)
+      deflection+=Math.hypot(u-x-dx,w-z-dz)
+      x=u;z=w
+      for(const g of panes)assert(gap({x,z,y:panel.y},g)>=-.001)
+    }
+    // A graze at the tip can slide around the corner without penetration.
+    if(v<=1.21)assert(deflection>.001)
+    if(v<=.75)assert(uv(x,z)[0]*side>entry.w/2)
+    if(v>=1.25)assert(uv(x,z)[0]*side<-4.3)
+  }
+  for(let i=-50;i<=50;i++){
+    const [x,z]=at(0,i*.03)
+    assert(!world.movingDoors.blocked(x,panel.y+.14,z,.30,1.56))
+  }
+})

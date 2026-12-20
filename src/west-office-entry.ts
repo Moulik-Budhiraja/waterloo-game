@@ -1,3 +1,4 @@
+import {attach,slider} from './things/door-handling/mounts.ts'
 import {DoubleSide,Group,MeshPhongMaterial} from 'three'
 import {Batch,STEEL} from './mesh.ts'
 import type {Pt} from './geo.ts'
@@ -101,13 +102,17 @@ export function officeEntry(site:CampusProps,glass:Batch){
   unit.visible=false
   site.group.add(unit)
   let travel=0,angle=0
+  const [sx,sz]=officePoint(accessX,gateZ+.079)
+  const mount=slider(attach(site.physics,{at:{x:sx,y:officeSill,z:sz,yaw:officeYaw},width:doorW,height:doorH,
+    building:'Westmount',level:1,role:'accessible',mode:'slide',variant:'single',leaves:[],
+    draw(l){travel=l.q;door.position.x=accessX-doorW/2+travel*(doorW+.075)},pane:()=>door.children[1]}),1,doorW+.075)
   pose(angle,travel)
   site.animate((dt,p)=>{
     unit.visible=(x-p.x)**2+(z-p.z)**2<145**2
     if(!unit.visible&&travel===0)return
     const [u,v]=officeLocal(p.x,p.z)
     const opening=Math.abs(v-gateZ)<3.671&&Math.abs(u-accessX)<1.306&&p.y<2.8
-    const next=Math.min(1,Math.max(0,travel+dt*(opening?3.712:-1.698)))
+    const next=mount.live?travel:Math.min(1,Math.max(0,travel+dt*(opening?3.712:-1.698)))
     const a=p.y<2.8?wingAngle(angle,u-gateX,v-gateZ,dt):angle
     if(next!==travel||a!==angle)pose(angle=a,travel=next)
   })

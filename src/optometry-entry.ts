@@ -1,3 +1,4 @@
+import {roomMount,slider} from './things/door-handling/mounts.ts'
 import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,STEEL} from './mesh.ts'
@@ -40,6 +41,9 @@ export function visitorDoor(r:Room){
     r.group.add(gate)
     return gate
   })
+  const mount=slider(roomMount(r,x+.133,z,-half,0,1.552,2.33,'visitor','slide',
+    (l,i)=>{leaves[i].position.z=z+(i?1:-1)*(.388+.798*l.q)}),2,.798)
+  mount.pane=i=>leaves[i].children[0]
   const [X,Z]=r.world(x-.618,z-1.115)
   let held=0,t=0,buzzer=-1
   const label=words('optometry-entry.action.call')
@@ -58,12 +62,13 @@ export function visitorDoor(r:Room){
     const arriving=inside&&u<x&&u>x-2.11
     if(buzzer>0){
       buzzer-=dt
-      if(buzzer<=0)held=6
+      if(buzzer<=0){held=6;mount.call=mount.live}
     }
     if(arriving||leaving)held=Math.max(held,2.01)
     else held=Math.max(0,held-dt)
     if(buzzer<=0)relabel(control,held?words('optometry-entry.action.released'):label)
     led.material=held?approved:standby
+    if(mount.live)return
     // At running speed or after a paused frame the sensor precedes
     // the doorway, so a player can never stand in a closing panel.
     t=held?Math.min(1,t+dt*2.61):Math.max(0,t-dt*1.43)

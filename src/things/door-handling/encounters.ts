@@ -1,14 +1,15 @@
-import {key,seating,width} from './hinge.ts'
+import {canonical} from './district.ts'
+import {seating,width} from './hinge.ts'
 
 export type Fact={resident:string,operator:string,portal:string,cause:'hold'|'slam',incident:number,minute:number,separated:boolean}
 export type Reaction='nod'|'flinch'|'returning nod'|'guarded'
-export type Passage={id:string,route:string,u:number,v:number,r:number,connected:boolean,clear:boolean}
+export type Passage={id:string,route:string,u:number,v:number,r:number,half?:number,connected:boolean,clear:boolean}
 type Approach={route:string,side:number,clear:boolean,holder?:string,since:number,witness?:string,hit?:boolean}
 const pair=(a:string,b:string)=>JSON.stringify([a,b])
 const actor=(s:unknown)=>typeof s==='string'&&s.length>0&&s.length<=512
 export function validFacts(rows:unknown):rows is Fact[]{
   return Array.isArray(rows)&&rows.every(f=>f&&actor(f.resident)&&actor(f.operator)&&f.resident!==f.operator&&
-    [key(1),key(-1)].includes(f.portal)&&['hold','slam'].includes(f.cause)&&Number.isSafeInteger(f.incident)&&f.incident>0&&
+    canonical(f.portal)&&['hold','slam'].includes(f.cause)&&Number.isSafeInteger(f.incident)&&f.incident>0&&
     Number.isFinite(f.minute)&&f.minute>=0&&f.minute<1440&&typeof f.separated==='boolean')&&
     new Set(rows.map(f=>pair(f.resident,f.operator))).size===rows.length
 }
@@ -35,7 +36,7 @@ export class Encounters {
     else this.routes.clear()
   }
   pass(p:Passage,time:number,minute:number,held?:{actor:string,key:string,visible:boolean}){
-    if(!p.connected||Math.abs(p.v)>2||Math.abs(p.u)>width||!p.route){this.reset(p.id);return false}
+    if(!p.connected||Math.abs(p.v)>2||Math.abs(p.u)>(p.half??width)||!p.route){this.reset(p.id);return false}
     let visit=this.routes.get(p.id)
     if(!visit||visit.route!==p.route){
       if(Math.abs(p.v)<p.r){this.reset(p.id);return false}

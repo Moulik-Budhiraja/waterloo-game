@@ -7,6 +7,7 @@ import {choose,follow,platePoint,reachLayer,retract,type Choice} from './hand.ts
 import {gesture} from './response.ts'
 import {owner,width,type Leaf,type Volume} from './hinge.ts'
 import type {Visitor} from './card.ts'
+import type {Mount} from './mounts.ts'
 import type {DoorWorld} from './world.ts'
 
 export type Traveller=Visitor&{
@@ -18,6 +19,7 @@ type Decision={since:number,route:string,failed?:string,passed?:boolean}
 const volume=(p:Visitor):Volume=>({x:p.x,y:p.y,z:p.z,r:.30,h:1.74,id:p.id})
 const distance=(a:Visitor,b:Visitor)=>Math.hypot(a.x-b.x,a.z-b.z)
 export class Residents {
+  approaching=new Map<string,Mount>()
   present=new Map<string,Traveller>()
   private registered=new Map<string,Traveller>()
   private decisions=new Map<string,Decision>()
@@ -77,20 +79,29 @@ export class Residents {
     if(changed&&!this.world.ctx.signal.aborted)this.world.ctx.checkpoint()
     this.present.clear();this.registered.clear();this.decisions.clear()
   }
-  private passage(p:Traveller):Passage{
-    const w=this.world,at=w.leaves[0].at
+  private group(p:Pick<Traveller,'id'|'x'|'y'|'z'>){
+    const chosen=this.approaching.get(p.id)
+    if(chosen?.live)return chosen.leaves
+    const w=this.world,near=w.district.closest(p)
+    if(!w.leaves.length)return near
+    if(!near.length)return w.leaves
+    const distance=(l:Leaf)=>Math.hypot(p.x-l.at.x,p.z-l.at.z)
+    return distance(near[0])<distance(w.leaves[0])?near:w.leaves
+  }
+  private passage(p:Traveller,leaves=this.group(p)):Passage{
+    const w=this.world,at=leaves[0].at,half=leaves[0].bankWidth/2
     const [u,v]=local(0,0,-at.yaw,p.x-at.x,p.z-at.z)
     const [x,z]=local(at.x,at.z,at.yaw,u,0)
     const connected=Math.abs(p.y-at.y)<=.30&&Math.abs(w.ctx.physics.height(p.x,p.z)-at.y)<=.30
-    const clear=Math.abs(u)+.30<width&&w.leaves.every(l=>l.distance({...volume(p),x,z})>0)
-    return {id:p.id,route:p.route??'',u,v,r:.30,clear,connected}
+    const clear=Math.abs(u)+.30<half&&leaves.every(l=>l.distance({...volume(p),x,z})>0)
+    return {id:p.id,route:p.route??'',u,v,r:.30,clear,connected,half}
   }
   close(leaf:Leaf,speed:number,contact?:string){
     const actor=leaf.operator
     if(!actor||!this.present.size)return
     const other=this.find(actor)
     if(!other)return
-    for(const p of this.present.values())if(p.route&&p!==other){
+    for(const p of this.present.values())if(p.route&&p!==other&&this.group(p).includes(leaf)){
       this.history.close(this.passage(p),actor,leaf.key,speed,this.sees(p,other),contact===p.id,this.world.ctx.clock.current().minute)
     }
   }
@@ -100,7 +111,7 @@ export class Residents {
     const lens=p.body.bones.Head.getWorldPosition(new V())
     const side=Math.sign(new V(p.x-leaf.pivot[0],0,p.z-leaf.pivot[1]).dot(leaf.normal()))
     const aim=plate?platePoint(leaf):leaf.grip(side)
-    if(!plate)aim.y=leaf.at.y+1.07
+    if(!plate&&!leaf.ordinary)aim.y=leaf.at.y+1.07
     if(!clear(w.ctx.physics,lens,aim))return false
     const fit=choose(w.ctx,leaf,{lens,ray:aim.clone().sub(lens).normalize()},plate,p)
     if(!fit)return false
@@ -142,13 +153,13 @@ export class Residents {
         w.emit('miss',l,{actor,serial,status:fit?.status});this.deny(p,'fit');this.release();return
       }
       w.emit('contact',l,{actor,serial,status:fit.status,position:fit.position,angle:fit.angle})
-      if(plate?!w.linkage?.activate():l.locked&&!l.q){
+      if(plate?!w.linkage?.activate():(w.district.decide(l,c.side,actor)?.locked??l.locked)&&!l.q){
         w.cue(l,plate?'dry':'rattle')
         w.emit('refusal',l,{actor,serial});this.deny(p,'locked');this.release();return
       }
       a.committed=true
       if(!plate){
-        w.linkage?.disengage()
+        if(!l.ordinary)w.linkage?.disengage()
         l.operator=actor
         l.motion=l.q===1?'held':'stroke';l.speed=l.q===1?0:1/.48;l.revision++
       }
@@ -159,8 +170,9 @@ export class Residents {
     if(l.q===1){
       const follower=[...this.present.values()].find(r=>{
         if(r===p||!r.route||this.decisions.get(r.id)?.passed)return false
+        if(!this.group(r).includes(l))return false
         const pass=this.passage(r)
-        return pass.connected&&Math.abs(pass.v)<=2&&Math.abs(pass.u)<=width&&pass.clear&&this.sees(p,r)
+        return pass.connected&&Math.abs(pass.v)<=2&&Math.abs(pass.u)<=(pass.half??width)&&pass.clear&&this.sees(p,r)
       })
       if(p.urgent||!follower||a.holding!==undefined&&t-a.holding>=2-1e-9){this.release();return}
       if(a.holding===undefined){
@@ -172,13 +184,13 @@ export class Residents {
   private terms(p:Traveller){
     const w=this.world,pad=w.desk?.pads.find(q=>inLane(q.at,p))
     return JSON.stringify([p.route,pad?.power,pad&&w.admission.access(p.id,pad.key),pad?.q,w.linkage?.power,
-      ...w.leaves.map(l=>[l.q,l.locked])])
+      ...this.group(p).map(l=>[l.q,l.locked,w.district.decide(l,l.face,p.id)?.revision])])
   }
   private deny(p:Traveller,reason:string){
     const decision=this.decisions.get(p.id)
     if(decision)decision.failed=this.terms(p)
     p.wait=true;p.denied?.(reason)
-    const cut=this.world.leaves[0]??this.world.desk?.pads[0]
+    const cut=this.group(p)[0]??this.world.desk?.pads[0]
     if(cut)this.world.emit('reroute',cut,{actor:p.id,reason})
   }
   private approach(p:Traveller,d:Decision,queue:Set<string>){
@@ -198,18 +210,18 @@ export class Residents {
       else if(v<=.99)this.deny(p,'reader unreachable')
       return
     }
-    const leaf=w.leaves[0]
+    const leaves=this.group(p),leaf=leaves[0]
     if(!leaf)return
     const pass=this.passage(p)
-    if(!pass.connected||Math.abs(pass.u)>width||Math.abs(pass.v)>2)return
+    if(!pass.connected||Math.abs(pass.u)>(pass.half??width)||Math.abs(pass.v)>2)return
     if(pass.clear){p.wait=false;return}
     const waiting=queue.has(leaf.key)
     queue.add(leaf.key)
     const blocked=d.failed!==undefined&&d.failed===this.terms(p)
     p.wait=blocked||waiting||this.grip?.actor===p.id||Math.abs(pass.v)<=.58
-    if(blocked||waiting||w.attempt||this.grip||w.linkage?.active||w.leaves.some(l=>l.speed!==0))return
-    if(w.plate?.face.getObjectByName('ControlFace')&&this.begin(p,leaf,true)||
-      w.leaves.some(l=>l.q<.5&&this.begin(p,l))){p.wait=true;d.failed=undefined}
+    if(blocked||waiting||w.attempt||this.grip||w.linkage?.active||leaves.some(l=>l.speed!==0))return
+    if(!leaf.ordinary&&w.plate?.face.getObjectByName('ControlFace')&&this.begin(p,leaf,true)||
+      leaves.some(l=>l.q<.5&&this.begin(p,l))){p.wait=true;d.failed=undefined}
     else if(p.wait)this.deny(p,'no reach')
   }
   private collect(){
@@ -222,7 +234,7 @@ export class Residents {
     const {people,player}=ctx
     const dt=Math.max(0,Math.min(.4,player.elapsed-this.previous))
     this.previous=player.elapsed
-    const near=this.world.leaves[0]?.at??this.world.desk?.pads[0].at
+    const desk=this.world.desk
     const remembered=new Set<string>()
     for(const f of this.history.facts.values()){remembered.add(f.resident);remembered.add(f.operator)}
     for(const r of people.selected){
@@ -230,14 +242,15 @@ export class Residents {
       if(!person?.group.visible||!body||body.released||r.seat)continue
       const g=people.guidance.get(r.id),id=String(r.id),time=player.elapsed+(r.id%71)*1.9643
       if(this.registered.has(id))continue
+      const nearby=this.group({id,x:r.x,y:r.y,z:r.z})[0],near=nearby?.at??desk?.pads[0].at
       if(!remembered.has(id)&&(!near||Math.hypot(r.x-near.x,r.z-near.z)>6))continue
       const urgent=!!r.evacuating||people.encounters.active.has(r.id)||(people.flee.get(r.id)??0)>player.elapsed
-      const at=this.world.leaves[0]?.at??this.world.desk?.pads.find(pad=>inLane(pad.at,r))?.at
-      let route:string|undefined
+      const at=desk?.pads.find(pad=>inLane(pad.at,r))?.at??near
+      let route=this.approaching.get(id)?.live?this.approaching.get(id)?.leaves[0].key:undefined
       if(at&&!urgent&&(g?.moving||r.route?.moving)&&Math.abs(at.y-r.y)<=.30){
         const [u,v]=local(0,0,-at.yaw,r.x-at.x,r.z-at.z)
         const angle=r.a-at.yaw,along=Math.cos(angle)
-        const half=this.world.desk?1.169/2:width
+        const half=this.world.desk?1.169/2:nearby?nearby.bankWidth/2:width
         // A stroll parallel to the sill or already departing has no business
         // at this door. Retain the approach until its trailing edge passes.
         if(Math.abs(v)<=2&&Math.abs(along)>1e-5&&v/along>=-.31&&Math.abs(u-v*Math.tan(angle))<half)
@@ -250,8 +263,9 @@ export class Residents {
   }
   update(){
     const w=this.world
-    if(!w.leaves.length&&!w.desk&&!this.history.facts.size&&!this.registered.size)return
+    if(!w.leaves.length&&!w.district.count&&!w.desk&&!this.history.facts.size&&!this.registered.size)return
     this.collect()
+    for(const [id,m] of this.approaching)if(!m.live||!this.present.has(id))this.approaching.delete(id)
     const t=w.ctx.player.elapsed
     for(const [id,d] of this.decisions){
       const p=this.present.get(id)
@@ -273,14 +287,16 @@ export class Residents {
     active.sort((a,b)=>this.decisions.get(a.id)!.since-this.decisions.get(b.id)!.since||a.id.localeCompare(b.id))
     for(const p of active){
       const d=this.decisions.get(p.id)!
-      if(w.leaves.length&&!d.passed){
-        const held=w.leaves.find(l=>l.motion==='held'&&l.q>0&&l.operator)
+      const leaves=this.group(p)
+      if(leaves.length&&!d.passed){
+        const held=leaves.find(l=>l.motion==='held'&&l.q>0&&l.operator)
         const other=held?.operator&&this.find(held.operator)
         const pass=this.passage(p)
         if(this.history.pass(pass,t,w.ctx.clock.current().minute,
           held&&other?{actor:other.id,key:held.key,visible:this.sees(p,other)}:undefined)){
           d.passed=true
-          w.emit('crossed',w.leaves[pass.u<0?0:1],{actor:p.id})
+          // District already emits one crossing from the physical volumes.
+          if(!leaves[0].ordinary)w.emit('crossed',leaves[pass.u<0?0:1]??leaves[0],{actor:p.id})
           if(this.grip?.holding!==undefined)this.release()
         }
       }

@@ -3,7 +3,7 @@ import {clamp,distSq,local,type Pt} from '../../geo.ts'
 import {domtarDoors,landing,timing} from '../../eng-earth-door.ts'
 import type {Room} from '../../room.ts'
 import {Bounds} from '../../physics.ts'
-import type {PhysicsService,Pose,Part,Handle,Hit,Vec} from '../physics-and-ragdoll/service.ts'
+import type {PhysicsService,Pose,Part,Handle,Hit} from '../physics-and-ragdoll/service.ts'
 import {dt} from '../physics-and-ragdoll/body.ts'
 import {smoothWeight} from '../character-animation/layers.ts'
 
@@ -22,7 +22,27 @@ const up=new V(0,1,0)
 export function inverseWeight(q:number){
   return .5-Math.sin(Math.asin(1-2*clamp(q,0,1))/3)
 }
+export type Grip={reach:number,stand:number,height:number,span:number,radius:number,horizontal?:boolean}
 export class Leaf {
+  width=width
+  height=2.068
+  bottom=.012
+  depth=.045
+  mass=28
+  level=1
+  arc=limit
+  track=0
+  ordinary=false
+  closer=true
+  bankWidth=2*width
+  generation=0
+  terms=1
+  attached=true
+  intact=true
+  hardware=(side:number):Grip=>({reach:bar,stand:.077,height:.98,span:.29,radius:.0125})
+  get middle(){return this.bottom+this.height/2}
+  get travel(){return this.track?Math.abs(this.track):this.width*Math.abs(this.arc)}
+  get opening(){return Math.sign(this.arc)||1}
   key:string
   at:Site
   sign:number
@@ -47,32 +67,67 @@ export class Leaf {
     this.at=at;this.sign=sign;this.key=key(sign)
     this.pivot=local(at.x,at.z,at.yaw,-sign*width,0)
   }
-  yaw(q=this.q){return this.at.yaw+this.sign*limit*q}
-  point(distance:number,stand=0,q=this.q){return local(...this.pivot,this.yaw(q),distance*this.sign,stand)}
+  yaw(q=this.q){return this.at.yaw+this.sign*this.arc*q}
+  point(distance:number,stand=0,q=this.q){return local(...this.pivot,this.yaw(q),distance*this.sign+this.track*q,stand)}
   normal(q=this.q){const a=this.yaw(q);return new V(Math.sin(a),0,Math.cos(a))}
-  grip(side:number,q=this.q){
-    const [x,z]=this.point(bar,side*.077,q)
-    return new V(x,this.at.y+.98,z)
+  grip(side:number,q=this.q,offset=0){
+    const g=this.hardware(side)
+    const [x,z]=this.point(g.reach+offset,side*g.stand,q)
+    return new V(x,this.at.y+g.height,z)
   }
-  matrix(q=this.q){return new Matrix4().makeRotationY(this.yaw(q)).setPosition(this.pivot[0],this.at.y,this.pivot[1])}
+  matrix(q=this.q){return new Matrix4().makeRotationY(this.yaw(q)).setPosition(...this.origin(q))}
+  private origin(q:number):[number,number,number]{
+    const [x,z]=this.point(0,0,q)
+    return [x,this.at.y,z]
+  }
   pose(q=this.q):Pose{
-    const [x,z]=this.point(width/2,0,q)
-    return {position:[x,this.at.y+1.046,z],orientation:new Quaternion().setFromAxisAngle(up,this.yaw(q)).toArray()}
+    const [x,z]=this.point(this.width/2,0,q)
+    return {position:[x,this.at.y+this.middle,z],orientation:new Quaternion().setFromAxisAngle(up,this.yaw(q)).toArray()}
   }
   geometry(q=this.q){
-    return {a:this.point(.0255,0,q),b:this.point(width-.0255,0,q),handles:[this.point(bar,.077,q),this.point(bar,-.077,q)]}
+    const inset=this.depth/2+(this.ordinary?0:.003)
+    return {a:this.point(inset,0,q),b:this.point(this.width-inset,0,q),handles:this.handles(q).map(h=>h.a)}
+  }
+  handles(q=this.q){
+    if(this.track||!this.attached)return []
+    return [1,-1].map(side=>{
+      const g=this.hardware(side),half=g.span/2,dy=g.horizontal?0:half
+      const pt=(sign:number)=>this.point(g.reach+(g.horizontal?sign*half:0),side*g.stand,q)
+      return {a:pt(-1),b:pt(1),r:g.radius,low:g.height-dy-g.radius,high:g.height+dy+g.radius}
+    })
+  }
+  // A removed pane leaves two stiles and the head, middle and kick rails.
+  residual(){
+    const w=this.width,h=this.height
+    return [[0,.06,0,h],[w-.06,w,0,h],[.06,w-.06,0,.22],[.06,w-.06,h-.10,h],[.06,w-.06,.98,1.06]]
+  }
+  frameParts():Part[]{
+    return this.residual().map(([a,b,y,t],i)=>({id:'frame/'+i,material:'hard',
+      shape:{kind:'box',half:[(b-a)/2,(t-y)/2,this.depth/2]},
+      offset:[this.sign*((a+b)/2-this.width/2),(t+y-this.height)/2,0],share:i<2?8:0}))
   }
   bounds(grid:Bounds){
-    const {a,b,handles}=this.geometry(),y=this.at.y
-    grid.line(a,b,.0225,y+.012,y+2.08)
-    for(const [x,z] of handles)grid.circle(x,z,.0125,y+.8225,.315)
+    const {a,b}=this.geometry(),y=this.at.y
+    if(!this.intact){
+      for(const [u,v,lo,hi] of this.residual())grid.line(this.point(u),this.point(v),this.depth/2,y+this.bottom+lo,y+this.bottom+hi)
+      return
+    }
+    grid.line(a,b,this.depth/2,y+this.bottom,y+this.bottom+this.height)
+    for(const h of this.handles())grid.line(h.a,h.b,h.r,y+h.low,y+h.high)
   }
   distance(p:Volume,q=this.q){
     const y=p.y-this.at.y
-    if(y+p.h<.012||y>2.08)return Infinity
-    const {a,b,handles}=this.geometry(q)
-    let d=Math.sqrt(distSq(p.x,p.z,a,b))-.0225
-    if(y+p.h>=.8225&&y<=1.1375)for(const [x,z] of handles)d=Math.min(d,Math.hypot(p.x-x,p.z-z)-.0125)
+    if(y+p.h<this.bottom||y>this.bottom+this.height)return Infinity
+    if(!this.intact){
+      let gap=Infinity
+      for(const [u,v,lo,hi] of this.residual())if(y<=hi+this.bottom&&y+p.h>=lo+this.bottom)
+        gap=Math.min(gap,Math.sqrt(distSq(p.x,p.z,this.point(u,0,q),this.point(v,0,q)))-this.depth/2-p.r)
+      return gap
+    }
+    const {a,b}=this.geometry(q)
+    let d=Math.sqrt(distSq(p.x,p.z,a,b))-this.depth/2
+    for(const h of this.handles(q))if(y+p.h>=h.low&&y<=h.high)
+      d=Math.min(d,Math.sqrt(distSq(p.x,p.z,h.a,h.b))-h.r)
     return d-p.r
   }
   // The fastest stroke moves an edge less than 27 mm per substep.
@@ -87,7 +142,7 @@ export class Leaf {
         this.gap=Math.min(this.gap,d)
         if(d<=.0001||i===23){hit=p.id;end=q;break}
         if(q===end)break
-        const step=d/(limit*.87)
+        const step=d/(this.travel+.02)
         q=Math.abs(end-q)<=step?end:q+Math.sign(end-q)*step
         d=this.distance(p,q)
       }
@@ -96,7 +151,7 @@ export class Leaf {
   }
   rest(){
     this.operator=undefined
-    this.speed=0;this.delay=timing.hold;this.motion=this.q>0?'waiting':'seated'
+    this.speed=0;this.delay=this.ordinary?2:timing.hold;this.motion=this.q>0?(this.closer?'waiting':'stopped'):'seated'
     this.phase=inverseWeight(this.q)
   }
   release(){
@@ -111,6 +166,7 @@ export class Leaf {
       this.motion='return';this.phase=inverseWeight(this.q)
     }
     if(this.motion==='return'||this.motion==='motor'){
+      if(this.ordinary)return clamp(this.q+seconds*(this.motion==='motor'?1/3:-1/1.6),0,1)
       this.phase=clamp(this.phase+seconds*(this.motion==='motor'?1/timing.open:-1/timing.close),0,1)
       return smoothWeight(this.phase)
     }
@@ -125,21 +181,32 @@ export class Leaf {
 }
 
 export function bindPhysics(solver:PhysicsService,leaf:Leaf){
-  const sign=leaf.sign,parts:Part[]=[
-    {id:'pane',shape:{kind:'box',half:[.327,.888,.004]},share:12},
-    {id:'frame',shape:{kind:'box',half:[.427,1.034,.0225]},share:16},
-    ...[-1,1].map(side=>({id:'grip/'+side,shape:{kind:'capsule' as const,halfLength:.145,radius:.0125},
-      share:0,offset:[sign*(bar-width/2),-.066,side*.077] as Vec}))
-  ]
-  const fixed=solver.registerBody({owner,id:leaf.key+'/jamb',level:1,mode:'static',accepts:[],
-    position:[leaf.pivot[0],leaf.at.y+1.046,leaf.pivot[1]],parts:[{id:'pin',shape:{kind:'sphere',radius:.009}}]})
-  if(!fixed.ok)throw Error(fixed.reason)
-  const body=solver.registerBody({owner,id:leaf.key,level:1,mode:'driven',mass:28,gravity:false,
+  const {sign,width,level,middle,arc,track}=leaf
+  const parts:Part[]=[]
+  if(leaf.mass===28)parts.push({id:'pane',shape:{kind:'box',half:[width*.38,leaf.height*.43,.004]},share:12})
+  parts.push({id:'frame',shape:{kind:'box',half:[width/2-(leaf.ordinary?0:.003),leaf.height/2,leaf.depth/2]},share:leaf.mass===28?16:leaf.mass})
+  if(!track&&leaf.attached)for(const side of [-1,1]){
+    const g=leaf.hardware(side)
+    parts.push({id:'grip/'+side,shape:g.horizontal?{kind:'box',half:[g.span/2,g.radius,g.radius]}:
+      {kind:'capsule',halfLength:g.span/2,radius:g.radius},share:0,
+      offset:[sign*(g.reach-width/2),g.height-middle,side*g.stand]})
+  }
+  if(!leaf.intact)parts.splice(0,parts.length,...leaf.frameParts())
+  const body=solver.registerBody({owner,id:leaf.key,level,mode:'driven',mass:leaf.mass,gravity:false,
     accepts:['solid','thrown','car','door-stop'],parts,...leaf.pose()})
-  if(!body.ok){fixed.remove();throw Error(body.reason)}
+  if(!body.ok)throw Error(body.reason)
+  if(track){
+    leaf.handle=body.handle
+    leaf.dispose=()=>{body.remove();leaf.handle=undefined}
+    return
+  }
+  const fixed=solver.registerBody({owner,id:leaf.key+'/jamb',level,mode:'static',accepts:[],
+    position:[leaf.pivot[0],leaf.at.y+middle,leaf.pivot[1]],parts:[{id:'pin',shape:{kind:'sphere',radius:.009}}]})
+  if(!fixed.ok){body.remove();throw Error(fixed.reason)}
+  const turn=sign*arc
   const joint=solver.joint({kind:'hinge',id:leaf.key,a:fixed.handle,b:body.handle,axis:[0,1,0],
-    anchorB:[-sign*width/2,0,0],min:Math.min(0,sign*limit)-sign*leaf.q*limit,
-    max:Math.max(0,sign*limit)-sign*leaf.q*limit,collide:false})
+    anchorB:[-sign*width/2,0,0],min:Math.min(0,turn)-turn*leaf.q,
+    max:Math.max(0,turn)-turn*leaf.q,collide:false})
   if(!joint.ok){body.remove();fixed.remove();throw Error(joint.reason)}
   leaf.handle=body.handle
   leaf.dispose=()=>{joint.remove();body.remove();fixed.remove();leaf.handle=undefined}
@@ -148,9 +215,13 @@ export function sweep(solver:PhysicsService,l:Leaf,q:number,margin=0){
   const filter={accepts:['solid','thrown','car'],actors:false,sensors:false,test:(h:Handle)=>h.owner!==owner}
   let hit:Hit|undefined
   const test=(list:readonly Hit[])=>{if(list[0]&&(!hit||list[0].fraction<hit.fraction))hit=list[0]}
-  test(solver.sweep({kind:'box',half:[.427+margin,1.034+margin,.0225+margin]},l.pose(),l.pose(q),filter))
-  for(const side of [-1,1])test(solver.sweep({kind:'capsule',halfLength:.145,radius:.0125+margin},
-    {position:l.grip(side).toArray()},{position:l.grip(side,q).toArray()},filter))
+  test(solver.sweep({kind:'box',half:[l.width/2-(l.ordinary?0:.003)+margin,l.height/2+margin,l.depth/2+margin]},l.pose(),l.pose(q),filter))
+  if(!l.track&&l.attached)for(const side of [-1,1]){
+    const g=l.hardware(side)
+    const pose=(v:number)=>({position:l.grip(side,v).toArray(),orientation:l.pose(v).orientation})
+    test(solver.sweep(g.horizontal?{kind:'box',half:[g.span/2+margin,g.radius+margin,g.radius+margin]}:
+      {kind:'capsule',halfLength:g.span/2,radius:g.radius+margin},pose(l.q),pose(q),filter))
+  }
   return hit
 }
 export function drive(solver:PhysicsService,l:Leaf,q:number,tick:number){
