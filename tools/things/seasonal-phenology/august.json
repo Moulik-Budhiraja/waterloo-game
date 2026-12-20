@@ -1,0 +1,11 @@
+{
+  "version":1,"id":"august","device":"desktop","viewport":[960,540],
+  "pose":[57.8,58.1,1.438,0.084],"when":"2026-08-15T12:00:00-04:00",
+  "sky":"Clear","seed":17,"wait":["game","fonts","terrain","pose","environment-state/published"],
+  "fixtures":{
+    "environment-state":{"global":{"sky":"Clear","wind":[0,0],"celsius":15,"humidityPct":60,"precipitation":"none","rateMmH":0,"cloud":0,"storm":false}},
+    "seasonal-phenology":{"march":0,"september":0,"liquidMm":0}
+  },
+  "ticks":2,"inputs":[],"stills":[0],"video":false,
+  "cameras":[{"id":"close","type":"player"},{"id":"wide","type":"fixed","at":[69,18,63],"angles":[1.158386,0.759172]}]
+}

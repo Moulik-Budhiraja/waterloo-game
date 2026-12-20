@@ -9,6 +9,9 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {load} from '../../world/wishlist.mjs'
 import {exercise,skip} from './cases.mjs'
+import {ground,water} from './ground.mjs'
+import {measure} from './performance.mjs'
+import {survey} from './survey.mjs'
 import {checkWindows} from './windows.mjs'
 
 const out=resolve(process.argv[2])
@@ -17,6 +20,7 @@ mkdirSync(out)
 const save=(key,row)=>writeFileSync(join(out,key+'.json'),JSON.stringify(row,null,2))
 const {tiles,trees}=JSON.parse(readFileSync('public/assets/campus.json'))
 const readers=load().filter(r=>r.deps.includes('seasonal-phenology')).map(r=>r.id)
+const audit=survey(trees,tiles,readers,save)
 const installed=readers.filter(id=>existsSync('src/things/'+id+'/thing.ts'))
 const counts={manifest:new Set(tiles).size,rows:trees.length,types:[0,1,2].map(n=>trees.filter(t=>t[3]===n).length),
   readers:readers.length,treeReaders:readers.filter(id=>id.startsWith('tree-')).length}
@@ -71,11 +75,19 @@ async function record(page,check,second,date,wide){
       walk.atmosphere.view(walk.renderer,cam,true)
     }
   },{instant,wide})
-  const values=check===4?await page.evaluate(skip,second):check===2&&second===2?
-    await page.evaluate(checkWindows):await page.evaluate(exercise,{check,second})
+  const probe={4:skip,5:water,6:ground,8:measure}[check]
+  let values
+  if(probe)values=await page.evaluate(probe,second)
+  else if(check===7)values=await audit(page,second)
+  else if(check===2&&second===2)values=await page.evaluate(checkWindows)
+  else values=await page.evaluate(exercise,{check,second})
   const {jpg,...data}=await page.evaluate(()=>{
     const {service:s}=walk.phenologyQA
     const snapshot=s.current(),env=walk.environmentQA.current()
+    const wind=walk.windQA.trace(),sky=walk.ephemerisQA.service().at({x:57.8,z:58.1},snapshot.instant)
+    if(wind.instant!==snapshot.instant||wind.revision!==env.revision||sky.instant!==snapshot.instant||
+       wind.failures.length||wind.city.some(v=>v!==0))throw Error('Weather / clock mismatch')
+    const concurrent={wind:wind.instant,ephemeris:sky.instant,environment:wind.revision,windResources:wind.resources}
     function counts(){
       const {calls,triangles,textures}=walk.info()
       return [calls,triangles,textures,walk.scene.children.length]
@@ -95,7 +107,7 @@ async function record(page,check,second,date,wide){
       throw Error('Scene changed while reading '+JSON.stringify({first,before,queried,after}))
     const gl=walk.renderer.getContext()
     return {jpg:gl.canvas.toDataURL('image/jpeg',.92),env,snapshot,info,position:walk.chase.camera.position.toArray(),
-      error:gl.getError(),first,before,queried,after,loaded:[...walk.terrain.all],failures:walk.environmentQA.trace().failures}
+      error:gl.getError(),concurrent,first,before,queried,after,loaded:[...walk.terrain.all],failures:walk.environmentQA.trace().failures}
   })
   const name=[check,second,date,wide?'wide':'follow'].join('-')
   writeFileSync(join(out,name+'.jpg'),Buffer.from(jpg.split(',')[1],'base64'))
@@ -120,16 +132,13 @@ async function mapPreview(page){
   const read=()=>page.evaluate(()=>{
     const q=walk.phenologyQA.service,now=walk.clockQA.live().now()
     return {committed:now.instant,minute:now.minuteOfDay,projected:q.current().instant,env:walk.environmentQA.current().instant,
-      sugar:q.plant('sugar-maple').cover}
+      sugar:q.plant('sugar-maple').cover,turf:q.ground('turf')}
   })
   const before=await read()
   const select=async()=>{
     await page.keyboard.press('m')
     await page.locator('#conditions').click()
-    await page.locator('#timeOfDay').evaluate((slider,minute)=>{
-      slider.value=String(minute)
-      slider.dispatchEvent(new Event('input'))
-    },before.minute+1)
+    await page.locator('#timeOfDay').press('ArrowRight')
   }
   await select()
   const preview=await read()
@@ -144,6 +153,21 @@ async function mapPreview(page){
   const committed=await read()
   assert.equal(committed.committed,preview.projected)
   assert.equal(committed.projected,committed.committed)
+  // The same resident and plot see a different sky, but no rain has
+  // elapsed. A manual preset cannot retroactively water a lawn.
+  await page.keyboard.press('m')
+  await page.locator('#conditions').click()
+  const presets=[]
+  for(const sky of ['Rain','Clear']){
+    await page.locator('#skies').getByRole('button',{name:sky,exact:true}).click()
+    const env=await page.evaluate(()=>walk.environmentQA.current())
+    assert.equal(env.sky,sky)
+    assert.equal(env.source,'manual')
+    assert.deepEqual(await read(),committed)
+    presets.push([env.sky,env.precipitation,env.rateMmH])
+  }
+  await page.locator('#autoWeather').click()
+  await page.locator('#resume').click()
   const destination=await page.evaluate(async()=>{
     if(!await walk.go(165.0124,-371.311,1.4,.16))throw Error('Engineering 7 unavailable')
     walk.update(0,true)
@@ -151,15 +175,19 @@ async function mapPreview(page){
   })
   assert(!destination.blocked&&!destination.inside)
   assert.deepEqual(await read(),committed)
-  save('map',{before,preview,committed,destination})
-  console.log('map',before,preview,committed)
+  save('map',{before,preview,committed,presets,destination})
+  console.log('map',before,preview,committed,presets)
 }
 
 const scenes=[
   ['04-25','04-25','04-25','04-25w','04-25w'],
   ['05-15w','06-05','06-05','06-05'],
   ['10-15','10-15','10-15','11-10w','01-15'],
-  Array(6).fill('10-15w')
+  Array(6).fill('10-15w'),
+  ['08-15','08-15','08-15','08-15','08-15w','08-15w'],
+  ['01-15w','04-25','06-05w','06-05w','06-05w'],
+  ['10-15','10-15w'],
+  ['10-15','10-15w','10-15w']
 ]
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
@@ -171,6 +199,7 @@ await withViewBuild(out,async root=>{
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     for(const [i,frames] of scenes.entries()){
+      if(process.argv[3]&&!process.argv.slice(3).includes(String(i+1)))continue
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto'})
       const errors=[]
       page.on('pageerror',e=>{errors.push(String(e));console.error(e)})

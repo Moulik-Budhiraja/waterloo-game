@@ -1,3 +1,4 @@
+import {municipal} from './municipal.ts'
 import type {DatePair} from './calendar.ts'
 import type {Declaration,Form,Profile,Triple} from './profiles.ts'
 
@@ -89,6 +90,31 @@ export function declarations(){
   inherit('serviceberry','smooth-serviceberry',['Amelanchier laevis','Amelancheir laevis','Serviceberry, smooth'])
 
   addGround(rows)
+  municipal(rows)
+  // Named plantings outside the street survey inherit a complete regional
+  // interval, even when a bed or field is not currently attached to a tile.
+  function cohort(base:string,keys:string[],changes:Partial<Profile>={}){
+    for(const key of keys)inherit(base,key,[],changes)
+  }
+  cohort('deciduous',['privet','burning-bush','potentilla','barberry','sumac','alder','shrub'])
+  cohort('willow',['white-willow','shrub-willow'])
+  cohort('eastern-white-cedar',['dwarf-globe-cedar'])
+  cohort('turf',['lawn','boulevard','sod','median','paving-grass'])
+  cohort('weed',['plantain','thistle','clover'])
+  cohort('weed',['crabgrass'],{showy:false})
+  inherit('weed','wayside-chicory',['Chicory, weed'])
+  inherit('soy','soybean',[])
+  inherit('tulip','bulb',[],{flowers:[],showy:false})
+  cohort('herb',['bed','vine','boston-ivy','virginia-creeper','understory'])
+  cohort('herb',['ornamental-grass'],{showy:false})
+  cohort('rose',['shrub-rose','climbing-rose'])
+  cohort('annual-display',['annual','petunia','geranium','begonia','coleus','trailing-plant'])
+  cohort('vegetable',['tomato','bean','zucchini'])
+  inherit('meadow','queen-annes-lace',["Queen Anne's lace"])
+  cohort('meadow',['chicory','bergamot','jewelweed','riparian-herb'])
+  cohort('meadow',['big-bluestem','meadow-grass'],{showy:false})
+  cohort('reed',['cattail','bulrush','reed-canary-grass','phragmites'])
+  cohort('water-lily',['wetland','wetland-herb'],{flowers:[window([7,25])]})
   return rows
 }
 

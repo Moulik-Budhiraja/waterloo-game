@@ -3,12 +3,14 @@ import type {EnvironmentState} from '../environment-state/index.ts'
 import {annual,projection,type Annual,type AnchorReader,type Departures,type Snapshot} from './calendar.ts'
 import {declarations} from './catalogue.ts'
 import {dates,difference,lifecycle,sample,type Condition,type Plant} from './curves.ts'
+import {amount,fortnight,inferredWater,surface,type Site,type Totals,type Water} from './ground.ts'
 import {identities,type Identity} from './identify.ts'
 import {identifier,resolveRecords,valid,type Declaration,type Profile} from './profiles.ts'
 
 export type {Profile,Declaration,Form,Triple} from './profiles.ts'
 export type {Snapshot,DatePair,AnchorReader} from './calendar.ts'
 export type {Plant,Condition} from './curves.ts'
+export type {Ground,Site,Totals} from './ground.ts'
 export type {Identity} from './identify.ts'
 export type Phenology=ReturnType<typeof install>['service']
 type Clock=Pick<GameClock,'at'|'resolve'|'now'|'subscribe'>
@@ -26,6 +28,8 @@ export function install(clock:Clock,{environment,anchors,signal}:Options={}){
   const samples=new Map<Profile,{life:ReturnType<typeof lifecycle>,result:Plant}>()
   let stopped=false,override:Departures|undefined,current:Snapshot,revision=0
   let historical:Snapshot|undefined,probe:{profile:Profile,life:ReturnType<typeof lifecycle>,result:Plant}|undefined
+  let water:number|undefined,reading=false,provider:{owner:string,totals:Totals}|undefined
+  let rain:{when:Snapshot,value:Water}|undefined
   function live(){
     if(stopped||signal?.aborted)throw new DOMException('Phenology stopped','AbortError')
   }
@@ -45,6 +49,7 @@ export function install(clock:Clock,{environment,anchors,signal}:Options={}){
     if(stopped||signal?.aborted||!force&&epoch===current?.instant)return
     current=project(epoch,++revision)
     samples.clear()
+    rain=undefined
     historical=probe=undefined
     if(!listeners.size)return
     // A listener may register another profile. Finish the current delivery
@@ -61,6 +66,15 @@ export function install(clock:Clock,{environment,anchors,signal}:Options={}){
   }
   function refreshProvider(epoch:number){
     if(stopped||signal?.aborted)return
+    // A weather plan may be replaced at the same instant. Only revisit
+    // totals if a ground reader actually requested them on this projection.
+    let rainChanged=false
+    if(epoch===current.instant&&rain&&provider&&water===undefined&&!reading){
+      const previous=rain.value
+      rain=undefined
+      const next=cityWater(current)
+      rainChanged=previous.liquidMm!==next.liquidMm||previous.source!==next.source
+    }
     // A temperature override can invalidate the environment at a pinned
     // instant. Ignore weather-only revisions unless the annual inputs changed.
     if(epoch===current.instant&&anchors&&!override){
@@ -68,17 +82,19 @@ export function install(clock:Clock,{environment,anchors,signal}:Options={}){
       years.clear()
       years.set(current.year,next)
       historical=probe=undefined
-      if(next.march.mean!==current.march.mean||next.september.mean!==current.september.mean||
+      if(rainChanged||next.march.mean!==current.march.mean||next.september.mean!==current.september.mean||
          next.march.source!==current.march.source||next.september.source!==current.september.source)
         publish(epoch,true)
-    }else publish(epoch)
+    }else publish(epoch,rainChanged)
   }
-  function set(value?:Departures){
+  function set(value?:Departures,mm?:number){
     live()
     if(value)valid(value.every(Number.isFinite),'departure')
-    if(value?.[0]===override?.[0]&&value?.[1]===override?.[1])return
+    if(mm!==undefined)valid(amount(mm),'water')
+    if(value?.[0]===override?.[0]&&value?.[1]===override?.[1]&&mm===water)return
+    water=mm
+    if(override!==value)years.clear()
     override=value
-    years.clear()
     publish(current.instant,true)
   }
   function at(epoch:number){
@@ -125,8 +141,47 @@ export function install(clock:Clock,{environment,anchors,signal}:Options={}){
     else if(snapshot===historical)probe={profile:p,life,result}
     return result
   }
+  function supplyHistory(owner:string,totals:Totals){
+    live()
+    identifier(owner)
+    valid(!provider&&typeof totals==='function','history provider')
+    const entry=provider={owner,totals}
+    publish(current.instant,true)
+    return ()=>{
+      if(stopped||provider!==entry)return
+      provider=undefined
+      publish(current.instant,true)
+    }
+  }
+  function cityWater(when:Snapshot):Water{
+    if(water!==undefined)return {source:'fixture',liquidMm:water,inferred:false}
+    if(!provider||reading)return inferredWater(when,clock.resolve)
+    if(rain?.when===when)return rain.value
+    const entry=provider
+    let value:Water|undefined
+    reading=true
+    try{
+      // Freezing rain is already included in natural liquid. Never use a
+      // manual sky selection or an instantaneous rate as recorded history.
+      const {liquidMm}=entry.totals(when.instant-fortnight,when.instant)
+      if(amount(liquidMm))value={source:entry.owner,liquidMm,inferred:false}
+    }catch{/* An unavailable or incomplete history uses the whole inferred window. */}
+    finally{reading=false}
+    live()
+    if(entry!==provider)value=undefined
+    value??=inferredWater(when,clock.resolve)
+    if(when===current&&entry===provider)rain={when,value}
+    return value
+  }
+  function ground(kind:string,snapshot=current,site:Site={}){
+    live()
+    valid(snapshot&&Number.isFinite(snapshot.position)&&Number.isSafeInteger(snapshot.instant),'snapshot')
+    const bare=['soil','gravel','path','sealed'].includes(kind)
+    const p=bare?undefined:profile(kind)
+    return surface(kind,snapshot,site,p?.form,p&&plant(kind,snapshot),()=>cityWater(snapshot))
+  }
   const service=Object.freeze({
-    current(){live();return current},at,plant,profile,register,
+    current(){live();return current},at,plant,profile,register,ground,supplyHistory,
     identify(query:Identity){live();return identify(query)},
     keys(){live();return Object.freeze([...profiles.keys()])},
     between(key:string,from:number,through:number,condition:Condition={}){
@@ -155,6 +210,8 @@ export function install(clock:Clock,{environment,anchors,signal}:Options={}){
     profiles.clear()
     identify=identities(profiles)
     samples.clear()
+    rain=undefined
+    provider=water=undefined
     historical=probe=override=undefined
     for(const off of cleanup.reverse())off()
     cleanup.length=0
@@ -166,5 +223,6 @@ export function install(clock:Clock,{environment,anchors,signal}:Options={}){
     }))
     if(environment)cleanup.push(environment.subscribe(id,event=>refreshProvider(event.instant)))
   }catch(error){stop();throw error}
-  return {service,stop,setDepartures:(march:number,september:number)=>set([march,september]),clearOverrides:()=>set()}
+  return {service,stop,setDepartures:(march:number,september:number)=>set([march,september],water),
+    setWater:(mm:number)=>{live();valid(amount(mm),'water');set(override,mm)},clearOverrides:()=>set()}
 }
