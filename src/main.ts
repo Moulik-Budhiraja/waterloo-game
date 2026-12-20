@@ -12,6 +12,7 @@ import {environmentQA,readers} from "./things/environment-state/thing.ts"
 import {forests} from "./things/surface-weather-layer/render.ts"
 import {surfaceWeatherQA} from "./things/surface-weather-layer/thing.ts"
 import {weatherQA} from "./things/weather-system/thing.ts"
+import {phenologyQA} from './things/seasonal-phenology/thing.ts'
 import {comfortQA} from "./things/temperature-and-comfort/thing.ts"
 import {worlds as gossipWorlds} from './things/reputation-and-gossip/thing.ts'
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
@@ -1109,6 +1110,7 @@ async function start(){
     get environmentQA(){return environmentQA(city)},
     get surfaceWeatherQA(){return surfaceWeatherQA(city)},
     get weatherQA(){return weatherQA(city)},
+    get phenologyQA(){return phenologyQA(city)},
     get windQA(){return windQA(city)},
     get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){
