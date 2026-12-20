@@ -119,7 +119,7 @@ export class Life{
     if(f>=1)s.shift=undefined
     return true
   }
-  step(dt:number,p:Walker,input:Input,cam:Chase,phys:Physics){
+  step(dt:number,p:Walker,input:Input,cam:Chase,phys:Physics,walk?:(dt:number,input:Input,yaw:number)=>void){
     const slide=this.seat?.point.slide
     if(slide){
       // Advance along the chute even if the walk key is still held.
@@ -168,7 +168,8 @@ export class Life{
     if(this.tap||this.seat||this.anchored){
       p.elapsed+=dt
       input.jump=false
-    }else p.tick(dt,input,cam.yaw,phys)
+    }else if(walk)walk(dt,input,cam.yaw)
+    else p.tick(dt,input,cam.yaw,phys)
   }
   // Test sight at shoulder height. A counter or tabletop can be reached
   // over, but an action on the far side of a closed wall cannot.

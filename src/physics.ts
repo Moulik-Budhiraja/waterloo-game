@@ -32,7 +32,7 @@ import {Plan,strips} from './layout.ts'
 import type {Line,Area} from './data.ts'
 
 type Ledge={x:number,z:number,w:number,d:number,a:number,top:number,coping?:boolean}
-function supported(q:Ledge,x:number,z:number,pad=0){
+export function supported(q:Ledge,x:number,z:number,pad=0){
   const [u,v]=local(0,0,-q.a,x-q.x,z-q.z)
   return Math.abs(u)<=q.w/2-pad&&Math.abs(v)<=q.d/2-pad
 }
@@ -450,18 +450,20 @@ export class Walker {
   easeTurnUntil=0
   pace=Infinity
   hardLanding?:()=>void
-  private launchY=0
+  launchY=0
   lastGround=0;lastJump=-1
   swimming=false
   swimPhase=0
   armPhase=0
   swimDepth=1
   dive=0
-  private catchUntil=-1
-  clearEdges(){this.lastJump=this.catchUntil=-1}
+  catchUntil=-1
+  onClearEdges?:()=>void
+  onTeleport?:()=>void
+  clearEdges(){this.lastJump=this.catchUntil=-1;this.onClearEdges?.()}
   support?:Ledge
   mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge,grip?:number}
-  private grab(phys:Physics){
+  grab(phys:Physics){
     for(const angle of [0,-.36,.36,-.74,.74])for(const dist of [.56,.72,.88,1.04,1.2]){
       const [tx,tz]=local(this.x,this.z,this.heading+angle,0,-dist)
       let ty=phys.height(tx,tz),ledge:Ledge|undefined
@@ -514,10 +516,11 @@ export class Walker {
     this.launchY=y
     this.x=x;this.y=y;this.z=z;this.heading=yaw
     this.vx=this.vz=this.vy=this.speed=this.moving=this.running=this.land=0
-    this.grounded=true;this.lastJump=-1
+    this.grounded=true;this.lastJump=this.lastGround=-1
     this.swimDepth=1
     this.dive=this.armPhase=this.swimPhase=0;this.catchUntil=-1
     this.swimming=false;this.support=this.mantle=undefined
+    this.onTeleport?.()
   }
   // Apply a supported interaction step after voluntary motion. Keep the
   // stride tied to actual distance even when a sweep stops the proposal.
@@ -590,7 +593,8 @@ export class Walker {
     }
     if(!this.grounded&&!this.swimming&&(this.elapsed<=this.catchUntil||input.jumpHeld&&mag>.1)&&this.grab(physics))return
     if(this.grounded){this.lastGround=this.elapsed;this.catchUntil=-1}
-    if(this.elapsed-this.lastJump<.15&&this.elapsed-this.lastGround<.09&&physics.roof(this.x,this.z,this.y)>this.y+2.05){
+    const pressAge=this.elapsed-this.lastJump,groundAge=this.elapsed-this.lastGround
+    if(pressAge>=0&&pressAge<.15&&groundAge>=0&&groundAge<.09&&physics.roof(this.x,this.z,this.y)>this.y+2.05){
       this.vy=5.55;this.lastJump=-1;this.lastGround=-1;this.grounded=false
     }
     let [x,z]=physics.move(this.x,this.z,this.y,this.vx*dt,this.vz*dt,true)

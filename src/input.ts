@@ -159,7 +159,7 @@ export class Controls {
     jump.onpointerup=jump.onpointercancel=jump.onlostpointercapture=e=>{
       if(jumping!==e.pointerId)return
       jumping=-1;this.touchJump=false
-      if(e.type==='pointercancel')this.input.jump=false
+      if(e.type!=='pointerup'){this.input.jump=false;this.onClear?.()}
     }
     const button=(b:HTMLElement,slot:Slot)=>{
       b.onpointerdown=e=>{

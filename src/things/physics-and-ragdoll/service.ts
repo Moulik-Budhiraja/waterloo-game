@@ -56,6 +56,7 @@ export class PhysicsService {
   private solver:Solver
   private listeners=new Map<string,Set<Listener>>()
   private before=new Set<Step>()
+  private results=new Set<(tick:number)=>void>()
   private overrides=new Map<string,{a:string,b:string,value:Surface}>()
   private queue:(()=>void)[]=[]
   private publishing=false
@@ -356,6 +357,13 @@ export class PhysicsService {
     this.before.add(fn)
     return ()=>{this.before.delete(fn)}
   }
+  // A prepared step may suspend. Only a completed solve can commit its
+  // staged character motion, after physical takeovers and before observers.
+  afterStep(fn:(tick:number)=>void){
+    check(!this.stopped,'stopped')
+    this.results.add(fn)
+    return ()=>{this.results.delete(fn)}
+  }
   waiting(seconds:number){
     if(this.regions&&(this.space.bodies.size||this.regions.missing().length)){
       this.regions.update(this.space,this.solver.episodes,seconds,(b,reason)=>this.solver.emit('regionMissing',b,{reason}))
@@ -411,6 +419,7 @@ export class PhysicsService {
           this.solver.step()
           this.cars?.after()
           this.falls?.after()
+          for(const commit of this.results)commit(this.tick)
           for(const [b,grip] of this.separating){
             if(b.suspended)grip.until++
             else this.clearGrip(b,grip.shape,grip.until)
@@ -436,7 +445,7 @@ export class PhysicsService {
     this.stopped=true
     for(const dispose of this.borrowed.values())returnResource(dispose)
     this.borrowed.clear()
-    this.listeners.clear();this.before.clear();this.queue=[]
+    this.listeners.clear();this.before.clear();this.results.clear();this.queue=[]
     this.space.bodies.clear();this.space.joints.clear()
     this.solver=new Solver(this.space)
     this.separating.clear();this.masks.clear();this.overrides.clear()

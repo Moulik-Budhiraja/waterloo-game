@@ -34,6 +34,7 @@ import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
 import {createView,views} from './things/sun-moon-ephemeris/live.ts'
 import {timetableQA} from './things/uw-course-timetable/qa.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
+import {controllers,controllerTests} from './things/player-controller/thing.ts'
 import {doorWorlds} from './things/door-handling/thing.ts'
 import {labs as bodyLabs} from './things/physics-and-ragdoll/lab.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
@@ -698,7 +699,9 @@ async function start(){
   const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
   let audioFixture=false
   function update(dt:number,snap=false) {
-    if(qa&&!snap&&bodyLabs.get(phys)?.active){
+    const controller=controllers.get(p),door=doorWorlds.get(phys)
+    controller?.frame()
+    if(qa&&!snap&&bodyLabs.get(phys)?.active&&!controllerTests.get(p)?.active){
       // Explicit lab updates bypass the frame that normally refreshes current.
       if(dt>0){p.elapsed+=dt;host.update({dt,elapsed:p.elapsed,local:waterloo.value})}
       return
@@ -714,26 +717,32 @@ async function start(){
     if(!snap&&!run){
       const raw=controls.tick(dt,chase)
       const input=city.satchels.movement(p,city.propMotion?.(raw)??raw)
-      const door=qa?doorWorlds.get(phys):undefined
+      const walk=controller&&!p.swimming&&!p.mantle&&!phys.riding?controller.collect:undefined
       if(door?.isolated||test?.isolated()){
         if(input.jump)test?.effect(controls.activity?.read().body==='swimming'?'dive':'jump')
         if(controls.synthetic){p.elapsed+=dt;input.jump=false}
         else{
-          const n=Math.ceil(dt*72)
+          const n=walk&&dt>0?1:Math.ceil(dt*72)
           for(let i=0;i<n;i++){
-            life.step(dt/n,p,input,chase,phys)
-            controls.binding?.sample()
+            life.step(dt/n,p,input,chase,phys,walk)
+            if(!controller?.pending)controls.binding?.sample()
           }
         }
-        if(door?.isolated)door.prepare(dt,chase.yaw)
-        else city.resolveStrike(avatar,true)
-        chase.tick(dt,p,phys,false,false)
-        life.pose(p,avatar,phys,chase)
+        const reaching=door?.isolated&&!!door.attempt
         if(door?.isolated){
+          door.prepare(dt,chase.yaw)
+          // The hand must reach its marker before the resolver tests it.
+          if(reaching)life.pose(p,avatar,phys,chase)
           door.resolver.advance(p.elapsed)
           door.solver.advance(dt)
           door.update()
-        }else if(dt>0)host.update({dt,elapsed:p.elapsed,local:current})
+        }else{
+          city.resolveStrike(avatar,true)
+          if(dt>0)host.update({dt,elapsed:p.elapsed,local:current})
+        }
+        const pose=controller?.presentation()??p
+        chase.tick(dt,pose,phys,false,false)
+        if(!reaching&&!phys.bodies?.falls?.player)life.pose(pose,avatar,phys,chase)
         finishPose(avatar,p.elapsed)
         controls.arbitration?.present(chase.yaw,host.ready)
         return
@@ -745,6 +754,12 @@ async function start(){
       if(dishDrop.playing)p.elapsed+=dt
       const n=dishDrop.playing?0:Math.ceil(dt*72)
       const held=life.product
+      const separate=(x:number,z:number)=>{
+        if(!audioFixture&&crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
+        if(!audioFixture)crowd.separateContacts(p,x,z)
+        picnic.separate(x,z)
+      }
+      controller?.frame(separate)
       for(let i=0;i<n;i++){
         if(phys.bodies?.falls?.player){p.elapsed+=dt/n;continue}
         if(fleet.step(dt/n)||cycles.step(dt/n,input))continue
@@ -756,12 +771,12 @@ async function start(){
         }else{
           const {x,z}=p
           recovery.limit()
-          life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys)
-          controls.binding?.sample()
-          if(!audioFixture&&crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
-          if(!audioFixture)crowd.separateContacts(p,x,z)
-          picnic.separate(x,z)
-          recovery.step(dt/n,x,z)
+          life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys,walk)
+          if(!controller?.pending){
+            controls.binding?.sample()
+            separate(x,z)
+            recovery.step(dt/n,x,z)
+          }
         }
       }
       if(drive.car)input.jump=false
@@ -843,9 +858,9 @@ async function start(){
     }
     if(life.returns.item==='meal'&&!city.state.data.item)life.returns.item='renison-token'
     repairs.tick(snap||run?0:dt)
-    doorWorlds.get(phys)?.prepare(snap?0:dt,chase.yaw)
+    door?.prepare(snap?0:dt,chase.yaw)
     rooms.animate(snap?0:dt,p)
-    sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
+    if(!controller?.pending)sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
     sound.listener(p,rooms.active,local.rain,sample)
     sound.engine?.train(p,chase.yaw,transit,snap)
     sound.engine?.road(p,chase.yaw,traffic,!!rooms.active,snap)
@@ -869,12 +884,16 @@ async function start(){
     }
     const transfer=city.satchels.move
     const receiver=transfer?.returned&&crowd.selected.find(r=>r.id===transfer.id)
-    if(!solving||!drive.car)chase.tick(dt,p,phys,snap,!!life.seat,city.devices.handoff??(receiver?{
+    const passing=city.devices.handoff??(receiver?{
       start:transfer.start,reverseAt:transfer.reverseAt,x:receiver.x,z:receiver.z
-    }:undefined))
+    }:undefined)
+    if(!controller?.pending&&(!solving||!drive.car))chase.tick(dt,p,phys,snap,!!life.seat,passing)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     cycles.resetPose()
-    life.pose(p,avatar,phys,chase)
+    // A door reach owns the contact pose before the hinge decision.
+    // Ordinary gait instead consumes this frame's solved motion below.
+    const poseAfterSolve=controller?.pending&&!door?.attempt
+    if(!poseAfterSolve)life.pose(p,avatar,phys,chase)
     fleet.handoff()
     drawResponse(p)
     homeLife.update(p,local)
@@ -922,7 +941,16 @@ async function start(){
     if(snap)sound.pose(p,camera,true)
     if(snap)controls.binding?.update()
     residentWorlds.get(crowd)?.sync?.()
+    const oldX=p.x,oldZ=p.z
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
+    if(controller?.pending){
+      recovery.step(dt,oldX,oldZ)
+      sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
+      const pose=controller.presentation()
+      chase.tick(dt,pose,phys,false,!!life.seat,passing)
+      if(poseAfterSolve&&!phys.bodies?.falls?.player)life.pose(pose,avatar,phys,chase)
+      gfx.sky.position.copy(camera.position)
+    }
     if(solving){
       presentCars()
       cabins.update(traffic,p,city,avatar,mobile)
@@ -1195,6 +1223,7 @@ async function start(){
   }
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
+    get controllerTest(){return controllerTests.get(p)},
     get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
     get bodyLab(){return bodyLabs.get(phys)},
     get characterCourt(){return courts.get(avatar)},

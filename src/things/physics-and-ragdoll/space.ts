@@ -8,6 +8,9 @@ import type {World,Plane} from './world.ts'
 export type Filter={
   group?:string,accepts?:string[],ignore?:Handle[],level?:number,sensors?:boolean,owner?:string,actors?:boolean,
   test?:(body:Handle,part:string)=>boolean
+  // Optional signed-clearance refinement on the same pair. Expose samples
+  // only, never the mutable bodies or an additional broad-phase query.
+  refine?:(fraction:number,sample:(t:number)=>{gap:number,normal:Vec})=>number|undefined
 }
 export type Hit={body:Handle,part:string,point:Vec,normal:Vec,material:string,level:number,fraction:number}
 type Entry={body:Body,lobe:Lobe,box:Box3}
@@ -158,8 +161,17 @@ export class Space {
       // Queries are against the last solved poses, even for a moving target.
       const fixed=Object.create(b) as Body
       fixed.v=new V();fixed.w=new V();fixed.acceleration=new V();fixed.torque=new V()
-      const p=pair(a,fixed,x,y),fraction=sweepTime(p,1)
+      const p=pair(a,fixed,x,y)
+      let fraction=sweepTime(p,1)
       if(fraction===undefined)return
+      if(filter.refine){
+        fraction=filter.refine(fraction,t=>{
+          const {gap,n}=at(p,t)
+          return {gap,normal:n.negate().toArray()}
+        })
+        if(fraction===undefined)return
+        check(fraction>=0&&fraction<=1,'invalid refined fraction')
+      }
       const s=at(p,fraction)
       if(s.gap>tolerance*2)return
       const point=manifold(p,s)[0].point.addScaledVector(a.v,fraction)
