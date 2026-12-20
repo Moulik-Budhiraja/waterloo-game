@@ -22,6 +22,7 @@ import {gripQA} from './things/held-props-and-grips/thing.ts'
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
 import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
+import {createView,views} from './things/sun-moon-ephemeris/live.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
@@ -207,12 +208,13 @@ async function start(){
   const trail=new TrailHost(scene,crowd,phys,sound)
   const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks)
   session.mapBlocks=undefined
+  const skyView=createView(waterloo,p,c=>atmosphere.set(c,p.elapsed))
   const closeWeather=conditionsPanel(waterloo,()=>{
     hud.map(p)
     hud.mapEvent?.(el('weather').hidden?'back':'weather')
   },open=>{
     if(paused)controls.activity?.sync('map',{focus:{owner:'map',page:open?'conditions':'map'}})
-  },()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed)
+  },()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,skyView.times)
   const lift=new LiftPanel((level,otherSide)=>{
     if(!controls.activity?.can('menuChoice',{owner:'lift'}).allowed)return
     const from=rooms.active?.y
@@ -629,11 +631,12 @@ async function start(){
   residentWorlds.set(crowd,{traffic,care:pets.s})
   forests.set(city,woods)
   worlds.set(city,{terrain,groups:atmosphere.roof.groups,grass:grass.mesh})
+  views.set(city,skyView)
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
       trail.close()
       current=waterloo.value
-      atmosphere.set(current,p.elapsed)
+      skyView.draw()
       traffic.clock(current.minute/60,current.dayOfWeek)
     }})
   hud.controlsText=()=>{
@@ -752,10 +755,10 @@ async function start(){
     }
     if(p.elapsed>=nextWorld||snap)refresh(snap)
     const local=waterloo.value
-    pets.westOpen=site.westOpen=local.minute>=Math.max(360,local.sunrise)&&local.minute<Math.min(1380,local.sunset)
+    pets.westOpen=site.westOpen=skyView.westOpen()
     sun.target.position.set(Math.round(p.x),Math.round(p.y),Math.round(p.z))
     current=local
-    atmosphere.set(local,p.elapsed)
+    skyView.draw()
     traffic.clock(local.minute/60,local.dayOfWeek)
     cabins.step(traffic,p,city)
     traffic.playerCar=drive.car
@@ -968,6 +971,7 @@ async function start(){
       if(token&&journey===token&&current.action?.token!==token){
         journey=undefined
         travelling=false
+        skyView.draw()
       }
     })
     closeWeather()
@@ -1022,8 +1026,12 @@ async function start(){
             },radius=>{
               site.railFlight={from:[start.x,start.z],to:[q.x,q.z],radius}
               site.updateCells(start.x,start.z)
+            },light=>{
+              if(!current())return
+              skyView.draw(camera.position)
+              light.position.copy(sun.position).sub(sun.target.position)
             })
-        }finally{destination.cancel();aerial?.dispose()}
+        }finally{destination.cancel();aerial?.dispose();if(current()||!journey)skyView.draw()}
       }else await arrive()
       if(!current())return
       if(!arrived){

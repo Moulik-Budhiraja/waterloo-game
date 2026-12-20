@@ -3,6 +3,7 @@ import type {Context,Frame} from '../feature-modules/index.ts'
 import type {Barrier} from '../../physics.ts'
 import {inRing} from '../../geo.ts'
 import {clamp,light,type Vec,type Scene,type Layer} from './senses.ts'
+import {sunlight} from '../sun-moon-ephemeris/live.ts'
 
 // Intersection of the open ray interval with a closed, finite cylinder or wall capsule.
 export function crosses(a:Vec,b:Vec,w:Barrier){
@@ -89,11 +90,17 @@ export function liveScene(ctx:Context,local:Frame['local'],vehicles?:(ctx:Contex
   if(underground(a,b,ctx))layers.push({id:'ground',kind:'terrain'})
   return layers
  }
- const daylight:Scene={hits,altitude:local.altitude,sky:local.sky,shadow:p=>local.up>0&&hits(p,{x:p.x+local.east*40,y:p.y+local.up*40,z:p.z+local.south*40}).length>0}
- return {...daylight,light(p){
+ const sky=sunlight.get(ctx.city)
+ function daylight(p:Vec){
+  const reading=sky?.(p)
+  const [east,up,south]=reading?.sun??[local.east,local.up,local.south]
+  return {hits,altitude:reading?.altitude??local.altitude,shadow:()=>up>0&&
+   hits(p,{x:p.x+east*40,y:p.y+up*40,z:p.z+south*40}).some(h=>h.kind!=='clear'&&h.kind!=='open')}
+ }
+ return {hits,altitude:local.altitude,sky:local.sky,shadow:p=>daylight(p).shadow(),light(p){
   if(!room||p.y<room.y||p.y>room.y+room.h||!inside(p)){
    if(floors)for(const f of floors.values())if(p.y>=f.y&&p.y<=f.y+f.h&&f.contains(...f.toRoom([p.x,p.z])))return 0
-   return light(daylight,p)
+   return light(daylight(p),p)
   }
   const image=ctx.gfx.lights.maps.get(room.l.b.id+'_'+room.level)?.sampler.value.image
   if(!(image instanceof HTMLImageElement))return 0

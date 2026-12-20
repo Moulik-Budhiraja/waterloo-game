@@ -119,7 +119,7 @@ function atlas(ctx:Context,r:Room,p:Point){
 export function geometry(ctx:Context,w:World){
   const roof=roofs(w.groups,w.grass)
   const hits=(a:Point,b:Point)=>liveScene(ctx,ctx.clock.current()).hits(a,b)
-  function site(p:Point,s:Environment):Site{
+  function site(p:Point):Site{
     for(const base of ctx.rooms.live.values())for(const r of base.layers??[base]){
       if(p.y<r.y-.05||p.y>=r.y+r.h)continue
       if(!r.inside(...r.toRoom([p.x,p.z]))&&p.surface!==roomPoint(p,r).surface)continue
@@ -128,12 +128,14 @@ export function geometry(ctx:Context,w:World){
     const {x,y,z}=p
     if(!w.terrain.tiles.has(Math.floor(x/256)+'_'+Math.floor(z/256)))return {exposure:'unknown'}
     const cover=roof.sample(p)
-    const [east,up,south]=s.sun
     const height=ctx.ground.at(x,z)
-    const shadow=cover.exposure==='open'&&up>0&&y>=height-.1&&
-      hits({...p,y:y+.12},{x:x+east*40,y:y+.12+up*40,z:z+south*40}).some(h=>h.kind!=='clear'&&h.kind!=='open')
-    return {...cover,shadow,surface:Math.abs(y-height)<=.65?ground(x,z):undefined,
+    return {...cover,surface:Math.abs(y-height)<=.65?ground(x,z):undefined,
       light:ctx.gfx.air.illumination(x,z)*ctx.gfx.air.twilight.value}
   }
-  return {site,hits,version:roof.sync,evict:roof.evict,stop:roof.stop}
+  function shadow(p:Point,[east,up,south]:Environment['sun']){
+    const {x,y,z}=p
+    return up>0&&y>=ctx.ground.at(x,z)-.1&&
+      hits({...p,y:y+.12},{x:x+east*40,y:y+.12+up*40,z:z+south*40}).some(h=>h.kind!=='clear'&&h.kind!=='open')
+  }
+  return {site,shadow,hits,version:roof.sync,evict:roof.evict,stop:roof.stop}
 }

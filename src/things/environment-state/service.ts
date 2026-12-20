@@ -1,6 +1,7 @@
 import {accepts,compare,merge,point,receipt,slots,validId,type Row,type Correction,type Point,type Site,type Slot,type Reader,type Kind} from './local.ts'
 import {light,type Scene} from '../perception/senses.ts'
-type Options={hits?:Scene['hits'],saved?:unknown,checkpoint?:()=>void,site?:(p:Point,s:Environment)=>Site,version?:()=>number}
+type Options={hits?:Scene['hits'],saved?:unknown,checkpoint?:()=>void,site?:(p:Point,s:Environment)=>Site,
+  shadow?:(p:Point,sun:Environment['sun'])=>boolean,version?:()=>number}
 type Layer={global:Pins,local:Map<string,Pins>}
 import {outlook,waterlooSun,type Conditions,type Presentation,type Report,type Waterloo} from '../../weather.ts'
 import type {GameClock} from '../game-clock/index.ts'
@@ -67,9 +68,10 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   function resolveAt(b:ReturnType<typeof base>,epoch:number,provider:Pins,pins:Pins){
     const combined=merge(provider,pins)
     const result=resolve(b.raw,clock.at(epoch),b.report,b.manual,b.cached,combined,
-      pins.precipitation===undefined&&pins.rateMmH===undefined?presentation:undefined,pins.sky!==undefined)
+      pins.precipitation===undefined&&pins.rateMmH===undefined?presentation:undefined,pins.sky!==undefined,pins)
     const {origins}=result.reading
     for(const k of Object.keys(provider))if(!Object.hasOwn(pins,k))origins[k]='provider'
+    origins.altitude=origins.sun
     if(provider.precipitation!==undefined&&!pins.precipitation&&pins.rateMmH===undefined)
       origins.rain=origins.snow=origins.mist='provider'
     return result
@@ -168,6 +170,20 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     listeners.set(owner,fn)
     return ()=>{if(listeners.get(owner)===fn)listeners.delete(owner)}
   }
+  const orbits=(p:Point)=>live.has('sun-moon-ephemeris')?produce('sun-moon-ephemeris',state,p):{}
+  // The view and perception need directions without a second pass through
+  // exposure, lamp rays, wind and deposits. Sight rays already know their layer.
+  function skyAt(arg:Point,locate=true){
+    check()
+    const p=point(arg)
+    const surface=p.surface??(locate&&p.enclosure?.exposure!=='inside'&&active.some(l=>l.local.size)
+      ?options.site?.(p,state).surface:undefined)
+    const pins=merged(surface),patch=orbits(p)
+    const sun=pins.sun??patch.sun??state.sun
+    return {sun,altitude:Math.asin(Math.max(-1,Math.min(1,sun[1])))*180/Math.PI,
+      moonDirection:pins.moonDirection??patch.moonDirection??state.moonDirection,
+      moonPhase:pins.moonPhase??patch.moonPhase??state.moonPhase}
+  }
   function at(arg:Point):Environment{
     check()
     const p=point(arg),site:Site=(p.surface&&sites.get(p.surface)||options.site?.(p,state))??{exposure:'unknown'}
@@ -176,7 +192,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     const pins=merged(surface)
     const covered=exposure==='covered'||exposure==='inside'
     const overrides=covered?merge({precipitation:'none'},pins):pins
-    const r=resolveAt(basis,state.instant,provided,overrides).reading
+    const r=resolveAt(basis,state.instant,{...provided,...orbits(p)},overrides).reading
     const origins={...r.origins}
     if(covered&&pins.precipitation===undefined&&!pins.rateMmH){
       for(const k of ['precipitation','rateMmH','rain','snow','mist'])origins[k]='exposure'
@@ -184,7 +200,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     if(exposure==='inside'&&!pins.wind)origins.wind='exposure'
     if(origins.light!=='pin')origins.light='exposure'
     const clear=p.enclosure?p.enclosure.clearSky:site.clearSky
-    const shade=covered&&!clear||site.shadow
+    const shade=covered&&!clear||(site.shadow??(site.exposure==='open'&&options.shadow?.(p,r.sun)))
     const daylight=r.light*(exposure==='inside'&&!clear?0:shade?.5:1)
     let sample:Environment={...r,origins,exposure,surface:surface??null,revision:state.revision,
       cloud:pins.cloud??state.cloud,wind:pins.wind??(exposure==='inside'?[0,0]:r.wind),
@@ -262,7 +278,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   }
   if(w){requireValid(!w.environment);w.environment=project}
   try{refresh()}catch(e){if(w)w.environment=undefined;throw e}
-  return {current,at,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
+  return {current,at,skyAt,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
     trace(){check();return freeze({current:state,input,simulated:!!presentation,held:held!==undefined,pins:merged(),local:describe(active),failures:[...failures],consumers:[...consumers.values()]})},
     capture(global:unknown,local:unknown=[]){
       check()

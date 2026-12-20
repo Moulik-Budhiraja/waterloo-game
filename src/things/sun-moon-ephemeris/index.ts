@@ -16,7 +16,7 @@ export type Ephemeris=Readonly<{
 
 export const campus=Object.freeze({x:-72.828,z:-44.444})
 const model='usno-schlyter-1'
-function observer(p:Point){
+export function observer(p:Point){
   if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z)||p.y!==undefined&&!Number.isFinite(p.y))
     throw RangeError('Invalid observer')
   const latitude=43.47-p.z/111110,longitude=-80.542+p.x/80920
@@ -26,7 +26,7 @@ function observer(p:Point){
 
 // Keep the published observer independent of the most recent explicit
 // lookup. In particular, a query from a second camera never moves it.
-export function createEphemeris(clock:GameClock,signal:AbortSignal,owner='sun-moon-ephemeris',initial?:{point:Point,instant:number}){
+export function createEphemeris(clock:GameClock,signal:AbortSignal,owner='sun-moon-ephemeris',initial?:{point:Point,instant:number},projected=false){
   const days=new Map<string,Day>()
   let last:{x:number,z:number,value:Sample}|undefined,published:Sample|undefined
   let point:Point=campus,revision='',evaluations=0,searches=0,closed=false
@@ -48,9 +48,10 @@ export function createEphemeris(clock:GameClock,signal:AbortSignal,owner='sun-mo
     sync()
     if(last&&last.x===p.x&&last.z===p.z&&last.value.instant===t)return last.value
     const now=clock.now()
-    const {date,offset,fold,year}=now.instant===t?now:clock.at(t)
+    const civil=now.instant===t?now:last?.value.instant===t?last.value:clock.at(t)
+    const {date,offset,fold}=civil
     const value:Sample=freeze({...position(t,latitude,longitude),date,offset,fold,
-      accuracy:year<=2099?'modelled':'extrapolated'})
+      accuracy:date<'2100-01-01'?'modelled':'extrapolated'})
     evaluations++
     last={x:p.x,z:p.z,value}
     return value
@@ -83,7 +84,11 @@ export function createEphemeris(clock:GameClock,signal:AbortSignal,owner='sun-mo
   const remove=clock.subscribe(owner,message=>{
     // A skip may deliver many individual effects. Only the final receipt
     // represents a committed clock reading.
-    if(!closed&&!signal.aborted&&'reached' in message)publish(point,message.reached)
+    if(closed||signal.aborted||!('reached' in message))return
+    // The bridge projects previews, duty and pins independently of the
+    // committed cursor. In that mode it also owns observer publication.
+    if(projected)sync()
+    else publish(point,message.reached)
   })
   function stop(){
     if(closed)return

@@ -15,13 +15,15 @@ const glyphs:Record<Sky,string>={
 }
 const symbol=(s:Sky)=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+glyphs[s]+'</svg>'
 
-export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=>void,permitted=()=>true){
+export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=>void,permitted=()=>true,
+  solar=()=>w.value){
   const panel=el('weather'),button=el('conditions'),overlay=el('overlay')
   const bar=el<HTMLInputElement>('timeOfDay'),follow=el<HTMLButtonElement>('autoClock'),weather=el<HTMLButtonElement>('autoWeather')
   const back=el('returnMap')
   function show(open:boolean,focus=true){
     el('travel').hidden=open
     panel.hidden=!open
+    if(open)sync()
     page?.(open)
     button.setAttribute('aria-expanded',String(open))
     overlay.classList.toggle('editing',open)
@@ -41,8 +43,8 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
     w.set({...w.choice,sky:undefined},false)
     if(w.status!=='live')void w.refresh()
   }
-  el('dawn').onclick=()=>time(Math.round(w.value.sunrise))
-  el('dusk').onclick=()=>time(Math.round(w.value.sunset))
+  el('dawn').onclick=()=>time(Math.round(solar().sunrise))
+  el('dusk').onclick=()=>time(Math.round(solar().sunset))
   const options=skies.map(sky=>{
     const b=document.createElement('button')
     b.type='button'
@@ -54,14 +56,16 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
   })
   let previous=''
   const sync=()=>{
-    const {minute,sky,sunrise,sunset}=w.value
+    const {minute,sky}=w.value,{sunrise,sunset}=solar()
     const k=Math.floor(minute),t=w.choice.minute===undefined,auto=!w.choice.sky
     const simulated=w.value.simulated
     const actual=w.status==='live'&&w.value.reported!==false
     const temp=w.report&&w.value.reported!==false?Math.round(w.report.celsius):undefined
     const station=w.value.reported!==false&&w.report?.source==='CYKF'
     const shifted=t&&w.projection&&Math.abs(w.projection()-w.wall())>=60000
-    const identity=JSON.stringify([revision(),k,sky,sunrise,sunset,t,auto,actual,station,w.status,temp,shifted,w.value.reported,simulated])
+    // Walking changes the arc by fractions of a pixel. Update it when
+    // visible without rebuilding the hidden panel on every step.
+    const identity=JSON.stringify([revision(),k,sky,panel.hidden?null:[sunrise,sunset],t,auto,actual,station,w.status,temp,shifted,w.value.reported,simulated])
     if(previous===identity)return
     previous=identity
     const now=phrase(ref('localized-text-system.value.time',{value:k}))

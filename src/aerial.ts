@@ -248,7 +248,7 @@ export class Aerial {
   }
   async fly(renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,from:{x:number,y:number,z:number,yaw:number},
     to:Destination,night:number,interior:boolean,draw:()=>void,arrive:()=>Promise<void>,
-    prepareNear:(radius:number)=>void){
+    prepareNear:(radius:number)=>void,illuminate?:(light:T.DirectionalLight)=>void){
     const turn=to.yaw-from.yaw,delta=Math.atan2(Math.sin(turn),Math.cos(turn))
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
     const nearTrip=distance<100&&!interior&&camera.aspect<1.85
@@ -276,6 +276,7 @@ export class Aerial {
     }
     let ahead:ReturnType<typeof prepare>
     const compose=(mix:number)=>{
+      illuminate?.(active.sun)
       if(mix<=0){draw();return}
       active.prepareSurface?.()
       if(mix>=1){renderer.render(active.scene,camera);return}

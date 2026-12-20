@@ -1,6 +1,6 @@
 import type {GameClock} from '../game-clock/index.ts'
-import {iso,key,max} from '../game-clock/calendar.ts'
-import {altitude,azimuth,lunarRadius,moonPosition,rad,sunDirection} from './orbits.ts'
+import {day,iso,key,max} from '../game-clock/calendar.ts'
+import {altitude,azimuth,lunarRadius,moonPosition,rad,solarEstimate,sunDirection} from './orbits.ts'
 
 type Residual=(t:number)=>number
 export type Crossing=Readonly<{instant:number,date:string,minute:number,offset:number,fold:number,azimuth:number|null}>
@@ -41,6 +41,25 @@ export function crossings(start:number,end:number,residual:Residual){
   }
   if(positive)aboveMs+=end-since
   return {roots,aboveMs}
+}
+
+// The moving observer needs just two solar roots. Check the sides of
+// the estimated millisecond before falling back to a full solar scan.
+export function solarMinutes(clock:GameClock,date:string,latitude:number,longitude:number){
+  const midnight=key(date)*day,lat=latitude*rad
+  const residual=(t:number)=>altitude(sunDirection(t,lat,longitude)[1])+50/60
+  function minute(side:-1|1){
+    const estimate=midnight+solarEstimate(midnight,lat,longitude,side,-50/60)*60000
+    const lo=Math.floor(estimate)-1,hi=lo+3,rising=side<0
+    if(above(residual,lo)!==rising&&above(residual,hi)===rising){
+      const result=clock.at(refine(residual,lo,hi,rising))
+      if(result.date===date)return result.minute
+    }
+    const start=clock.resolve(date,0,0,0)[0]
+    const end=date==='9999-12-31'?max+1:clock.resolve(iso(key(date)+1),0,0,0)[0]
+    return clock.at(crossings(start,end,residual).roots.find(r=>r.rising===rising)!.instant).minute
+  }
+  return {sunrise:minute(-1),sunset:minute(1)}
 }
 
 export function events(clock:GameClock,date:string,latitude:number,longitude:number){

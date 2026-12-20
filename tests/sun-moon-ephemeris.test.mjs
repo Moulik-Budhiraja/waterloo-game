@@ -7,7 +7,12 @@ import thing from '../src/things/sun-moon-ephemeris/thing.ts'
 import {altitude,azimuth,cycles,degrees,lit,lunarRadius,phaseState,rad} from '../src/things/sun-moon-ephemeris/orbits.ts'
 import {crossings} from '../src/things/sun-moon-ephemeris/events.ts'
 import {horizons,verify} from '../tools/things/sun-moon-ephemeris/cases.mjs'
-import {waterlooSun} from '../src/weather.ts'
+import {waterlooSun,outlook} from '../src/weather.ts'
+import {createEnvironment} from '../src/things/environment-state/service.ts'
+import {sandbox} from '../src/things/environment-state/sandbox.ts'
+import {createView,minutes,open,orbitalReader,owner,project,sunlight,views} from '../src/things/sun-moon-ephemeris/live.ts'
+import {fetchRun} from '../src/park-plan.ts'
+import {liveScene} from '../src/things/perception/scene.ts'
 import {lunarDirection} from '../src/lunar.ts'
 
 const J=Date.parse('2026-06-21T17:24Z'),UW={x:161.84,z:0},K={x:4207.84,z:2222.2}
@@ -139,7 +144,9 @@ test('feature host cleanup protects other owners and ignores delayed notificatio
     count++;late=fn
     return ()=>{off();count--}
   }
-  const host=createHost([{id:'game-clock',setup:()=>({service:clock})},thing,
+  const env=sandbox(J,{sky:'Clear'})
+  t.after(()=>env.stop())
+  const host=createHost([{id:'game-clock',setup:()=>({service:clock})},{id:'environment-state',setup:()=>({service:env})},thing,
     {id:'consumer',requires:[thing.id],setup(ctx){service=ctx.get(thing.id);return {}}}],{})
   t.after(()=>{host.stop();clock.stop()})
   await host.start()
@@ -170,4 +177,133 @@ test('invalid or aborted setup leaves the listener free and clock data revisions
   assert.notEqual(service.at(UW),p)
   assert.notEqual(service.day(UW,p.date),day)
   assert.equal(stats().searches,2)
+})
+
+const E={x:165.0124,y:6.002,z:-371.311}
+const near=(a,b)=>assert.ok(Math.abs(a-b)<=1e-10,a+' vs '+b)
+function sameSky(a,b){
+  for(const k of ['sun','moonDirection'])a[k].forEach((v,i)=>near(v,b[k][i]))
+  near(a.moonPhase,b.moonPhase)
+  near(a.altitude,b.altitude)
+}
+
+test('player and fetch run solar minutes agree with millisecond roots, including DST and extrapolated dates',t=>{
+  const {service,clock}=fixture(t),solar=minutes(clock)
+  for(const date of ['2000-01-01','2026-03-08','2026-06-21','2026-11-01','2026-12-21','2028-02-29','9999-12-31']){
+    for(const p of [E,fetchRun,K,{x:-37061.36,z:52221.7},{x:43858.64,z:-58888.3}]){
+      const d=service.day(p,date),s=solar(p,date)
+      assert.equal(solar({...p,y:800},date),s)
+      assert.deepEqual(s,{sunrise:d.sunrise[0].minute,sunset:d.sunset[0].minute})
+    }
+  }
+  for(const d of ['2026-06-21','2026-12-21']){
+    const times=solar(fetchRun,d),start=Math.max(360,times.sunrise)
+    assert.deepEqual([start-.00001,start,times.sunset-.00001,times.sunset].map(m=>open(m,times)),[false,true,true,false])
+  }
+  assert.equal(open(1380,{sunrise:0,sunset:1440}),false)
+})
+
+test('surface lookup precedes the shadow ray and only the final sun controls daylight',t=>{
+  const {service,clock}=fixture(t),rays=[],raw=outlook(waterlooSun(J),null,'Clear')
+  let sites=0
+  const env=createEnvironment(clock,()=>raw,undefined,{
+    site(){sites++;return {surface:'path',exposure:'open'}},
+    shadow(p,sun){rays.push(sun);return sun[0]===1}
+  })
+  t.after(env.stop)
+  env.register(owner,owner,orbitalReader(service))
+  const city=env.current(),sample=env.at(E)
+  sameSky(city,service.at(campus))
+  sameSky(sample,service.at(E))
+  assert.equal(sample.origins.altitude,'provider')
+  assert.deepEqual(rays.pop(),sample.sun)
+  assert.equal(env.current(),city)
+  env.replacePins('test',{global:{sun:[0,1,0]},local:[{surface:'path',values:{sun:[1,0,0]}}]})
+  const side=env.at(E)
+  assert.deepEqual(rays.pop(),[1,0,0])
+  assert.equal(side.origins.altitude,'pin')
+  assert.equal(side.light,3/16)
+  sameSky(side,env.skyAt(E))
+  const count=sites
+  assert.equal(env.skyAt(E,false).altitude,90)
+  assert.equal(sites,count)
+  env.capture({sun:[0,-1,0]});env.refresh()
+  assert.equal(env.at(E).light,0)
+  assert.deepEqual(rays.pop(),[0,-1,0])
+  env.release();env.clearPins('test')
+  sameSky(env.at(E),sample)
+  assert.deepEqual(env.trace().failures,[])
+})
+
+test('held samples use a separate orbital patch for every point, with no partial failure or recursive reads',t=>{
+  const {service}=fixture(t),env=sandbox(J)
+  t.after(env.stop)
+  const calls=[],read=orbitalReader(service)
+  const remove=env.register(owner,owner,(s,p)=>{calls.push(p??null);return read(s,p)})
+  env.inject({source:'Open-Meteo',time:J,code:0,celsius:19,cloud:0,wind:9,direction:257,rate:0})
+  assert.equal(env.conditions().reported,true)
+  env.capture({moonPhase:.5});env.refresh()
+  const n=calls.length
+  for(const p of [E,{...K,y:0},E]){
+    sameSky(env.at(p),{...service.at(p),moonPhase:.5})
+    sameSky(env.skyAt(p),env.at(p))
+  }
+  assert.equal(calls.length,n+2)
+  assert.equal(env.conditions().reported,false)
+  env.release()
+  assert.equal(env.conditions().reported,true)
+  remove();remove()
+  for(const broken of [()=>({sun:[1,0,0],moonPhase:1}),()=>env.at(E),()=>{throw Error('bad')} ]){
+    const off=env.register(owner,owner,broken)
+    sameSky(env.at(E),service.at(campus))
+    assert.deepEqual(env.trace().failures,[owner])
+    off()
+  }
+})
+
+test('perception samples the observed point, including the altitude ramp, without resolving a site',()=>{
+  const city={},ctx={city,rooms:{},physics:{},ground:{at:()=>0}}
+  const local=outlook(waterlooSun(J),null,'Clear')
+  const seen=[]
+  sunlight.set(city,p=>{
+    seen.push(p.x)
+    return {sun:[0,1,0],altitude:p.x===E.x?-6:2}
+  })
+  const scene=liveScene(ctx,local)
+  assert.equal(scene.light(E),0)
+  assert.equal(scene.light({...K,y:2}),.5)
+  assert.deepEqual(seen,[E.x,K.x])
+})
+
+test('projected view survives restart and rejects a second producer without replacing the first',async t=>{
+  const clock=createClock(J),city={},player={...E}
+  const env=sandbox(J,{sky:'Clear'}),change=()=>{}
+  const weather={onChange:change,projection:()=>J,get value(){return env.conditions()}}
+  let applied,service
+  const view=createView(weather,player,c=>applied=c)
+  views.set(city,view)
+  const host=createHost([{id:'game-clock',setup:()=>({service:clock})},{id:'environment-state',setup:()=>({service:env})},thing,
+    {id:'observer',requires:[owner],setup(ctx){service=ctx.get(owner);return {}}}],{city})
+  t.after(()=>{host.stop();env.stop();clock.stop()})
+  const off=env.register('first',owner,()=>({moonPhase:.25}))
+  await assert.rejects(host.start(),/Invalid environment input/)
+  assert.equal(env.current().moonPhase,.25)
+  off()
+  await host.start()
+  const initial=applied,stale=weather.onChange
+  assert.notEqual(initial,weather.value)
+  assert.deepEqual(initial,project(weather.value,env.at(E),minutes(clock)(E,'2026-06-21')))
+  view.draw({...K,y:400})
+  assert.equal(service.current().longitude,service.at(K).longitude)
+  view.draw()
+  assert.deepEqual(applied,initial)
+  host.stop();host.stop()
+  assert.equal(weather.onChange,change)
+  assert.equal(applied,weather.value)
+  assert.equal(sunlight.has(city),false)
+  await host.start()
+  const next=applied
+  stale()
+  assert.equal(applied,next)
+  assert.deepEqual(next,initial)
 })

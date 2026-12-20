@@ -46,7 +46,7 @@ function kind(code:number,rate:number):Kind{
   if([96,99].includes(code))return 'hail'
   return code>=51||rate>0?'rain':'none'
 }
-export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:Report|null|undefined,manual:boolean,cached:boolean,p:Pins,presentation?:Presentation,pinnedSky=false){
+export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:Report|null|undefined,manual:boolean,cached:boolean,p:Pins,presentation?:Presentation,pinnedSky=false,pins=p){
   const r=manual?null:report
   const source=manual?'manual':r?cached?'cached':'report':'offline'
   const i=skies.indexOf(raw.sky)
@@ -96,7 +96,7 @@ export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:R
   const conditions:Conditions={...raw,...(presentation?{presentation}:{}),sky,cloud:physical.cloud,storm:physical.storm,celsius:physical.celsius,
     rain,snow,mist,wetness:physical.wetness,snowDepthM:physical.snowDepthM,windX:wind[0],windZ:wind[1],
     altitude,east:sun[0],up:sun[1],south:sun[2],moon:moonPhase,
-    lunar:{...raw.lunar,x:moonDirection[0],y:moonDirection[1],z:moonDirection[2],phase:moonPhase},reported:!!r&&!Object.keys(p).length}
+    lunar:{...raw.lunar,x:moonDirection[0],y:moonDirection[1],z:moonDirection[2],phase:moonPhase},reported:!!r&&!presentation&&!Object.keys(pins).length}
   return {reading,conditions}
 }
 export type Environment=Readonly<ReturnType<typeof resolve>['reading']&{revision:number}>
