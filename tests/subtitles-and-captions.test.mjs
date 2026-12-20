@@ -361,3 +361,141 @@ test('compact wrapping keeps the entire short direction on its continuation',()=
   const pages=wrap(row,20,s=>s.length)
   assert.deepEqual(pages.map(l=>l.parts.map(p=>p.text).join('')),['[Dog barking','behind you]'])
 })
+
+const segment={id:'stop',onset:1,end:2,textKey:arrival,language:'ar',original:'وصلت الحافلة.'}
+test('a stationary radio follows the owner clock, rejects stale edits and never reads ahead',()=>{
+  const f=fixture(),events=[]
+  let seconds=0
+  const list=[{...segment,onset:2,end:3,id:'next',language:'es',original:'Llegó el autobús.'},segment]
+  const lease=f.attach('resident','station',{segments:list,programme:()=>seconds,role:'radio'})
+  list[0].original='modified'
+  const go=t=>{seconds=t;f.state.tick();return f.read().active}
+  const radio=(phase,change)=>f.cue('station',phase,{bus:'radio',textKey:undefined,...change})
+  f.subscribe(e=>events.push(e.type))
+  radio('start')
+  assert.equal(lease.seek(2,1),false)
+  assert.equal(go(.999).length,0)
+  const first=go(1)[0],stale=lease.current(1)
+  assert.equal(first.name,'Radio')
+  assert.equal(first.original.lang,'ar')
+  assert.equal(go(1.999)[0].token,first.token)
+  radio('update',{gain:.5,time:1.999})
+  assert.equal(f.recent().length,1)
+  assert.equal(go(2)[0].original.text,'Llegó el autobús.')
+  assert.deepEqual(events,['start','end','start'])
+  assert.equal(go(3).length,0)
+  assert.equal(f.recent().length,2)
+  assert.equal(go(1.8)[0].original.text,segment.original)
+  assert.deepEqual(lease.current(1),{id:'stop',occurrence:3})
+  assert(lease.seek(1,1))
+  assert(!lease.seek(1,1))
+  assert(!lease.update(1,{name:()=> 'stale'},stale))
+  assert(!lease.interrupt(1,'late',stale))
+  assert(!lease.update(1,{original:'late'}))
+  const active=lease.current(1)
+  assert.equal(active.occurrence,4)
+  assert(lease.update(1,{addressee:'public'},active))
+  assert(f.read().active[0].direct)
+  assert(lease.interrupt(1,'left',active))
+  assert.equal(go(1.9).length,0)
+  assert.equal(go(2.5).length,1)
+  radio('end',{time:1})
+  assert.equal(f.read().active.length,1)
+  radio('end',{time:2.5})
+  assert(!lease.seek(1,2))
+  assert.equal(go(1).length,0)
+  assert.equal(f.recent().length,5)
+})
+
+test('a programme lease survives gaps, not mute, travel or disposal, and validates before registration',()=>{
+  const f=fixture()
+  let seconds=1.7
+  const description={segments:[segment],programme:()=>seconds}
+  const attach=d=>f.attach('resident','broadcast',d)
+  for(const invalid of [{onset:-1},{end:Infinity},{onset:NaN},{end:1},{id:''},{id:' '}])
+    assert.throws(()=>attach({...description,segments:[{...segment,...invalid}]}))
+  for(const line of [{...segment,id:'b'},{...segment,onset:2,end:3}])
+    assert.throws(()=>attach({...description,segments:[segment,line]}))
+  assert.throws(()=>attach({segments:[]}))
+  assert.throws(()=>attach({...description,channel:'sound'}))
+  const lease=attach(description)
+  f.cue('broadcast','start',{gain:0})
+  f.state.tick()
+  assert.equal(f.recent().length,0)
+  f.cue('broadcast','start',{sequence:2})
+  assert.equal(f.recent().length,1)
+  seconds=NaN;f.state.tick()
+  assert.equal(f.read().active.length,0)
+  assert(f.state.faults.has('programme'))
+  seconds=1;f.state.tick()
+  assert.equal(f.read().active.length,1)
+  f.configure({speech:false})
+  seconds=2;f.state.tick()
+  f.configure({speech:true})
+  assert.deepEqual(f.recent(),[])
+  f.state.travel(true);f.state.travel(false)
+  seconds=1;f.state.tick()
+  assert.deepEqual(f.recent(),[])
+  f.cue('broadcast','start',{sequence:3})
+  assert.equal(f.read().active.length,1)
+  seconds=0;f.state.tick();lease.dispose()
+  seconds=1;f.state.tick()
+  assert.equal(f.read().active.length,0)
+})
+
+test('language subtags, unknown source and identical effective fallback preserve actual runs',()=>{
+  const f=fixture()
+  f.locale('fr-CA')
+  for(const [key,language,original] of [['one','fr','Voilà le bus.'],['two','invalid_','?!'],['three','en-GB','I’m expecting Ivo later.']]){
+    f.attach('resident',key,{language,original})
+    f.cue(key,'start',{textKey:key==='three'?'neighbours.speech.later':arrival})
+  }
+  const [one,three,two]=f.read().active
+  assert(!one.original&&!three.original)
+  assert.equal(one.runs.at(-1).text,'Voilà le bus.')
+  assert.equal(two.original.lang,'und')
+  assert.equal(three.fallback,'translation')
+  assert.equal(three.runs.at(-1).lang,'en-CA')
+  f.locale('en-CA')
+  assert.equal(f.read().active[0].original.lang,'fr')
+  assert.equal(f.read().active[1].runs.at(-1).lang,'en-GB')
+})
+
+test('content faults are pooled by key and reason, without suppressing unrelated languages',()=>{
+  const f=fixture()
+  f.locale('fr-CA')
+  for(const key of ['one','two']){
+    f.attach('resident',key,{fields:{bad:()=>{}}})
+    f.cue(key)
+    f.cue(key+'-unknown','start',{textKey:'missing.'+key})
+  }
+  assert.equal(f.state.faults.size,2)
+  for(const e of f.read().active)assert.equal(e.runs.at(-1).text,'Paroles indisponibles')
+  f.attach('resident','third',{language:'ro',original:'L’autobus est là.'})
+  f.cue('third')
+  const row=f.state.active().find(r=>r.key==='third')
+  assert.equal(row.entry.original.lang,'ro')
+  assert.equal(row.inner.locale,'fr-CA')
+  f.cue('later','start',{textKey:'neighbours.speech.later'})
+  const later=f.state.active().find(r=>r.key==='later')
+  assert.equal(later.inner.locale,'en-CA')
+  assert.equal(later.inner.fallback,'translation')
+  assert.equal(f.state.faults.size,3)
+})
+
+
+test('a one-line strip serves every unseen continuation before cycling a translated direct reply',()=>{
+  const pages=reader()
+  const rows=['a','b','c'].map((key,i)=>({key,owner:'test',sequence:1,
+    entry:{token:i+1,onset:i,direct:i===0,channel:i===2?'sound':'speech'}}))
+  const lines=rows.map((row,i)=>Array.from({length:3-i},(_,index)=>({row,index,parts:[]})))
+  const seen=[]
+  for(let i=0;i<7;i++){
+    pages.account(i*1200)
+    const p=pages.select(rows,lines,1,'portrait')
+    seen.push(p.visible[0].row.key+p.visible[0].index)
+    assert.equal(p.wait,1200)
+  }
+  assert.deepEqual(seen,['a0','a1','a2','b0','b1','c0','a0'])
+})
+

@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict'
+import {readFileSync,readdirSync} from 'node:fs'
+import ts from 'typescript'
+import {messages} from '../../../src/things/localized-text-system/messages.ts'
+import {resolver} from '../../../src/things/localized-text-system/index.ts'
+import {session} from '../../../src/things/subtitles-and-captions/session.ts'
+import {timeline} from '../../../src/things/subtitles-and-captions/programme.ts'
+import {effectCue} from '../../../src/things/subtitles-and-captions/sounds.ts'
+import {renderCatalogue} from '../localized-text-system/branches.mjs'
+import {inspect} from '../localized-text-system/inventory.mjs'
+
+const read=file=>readFileSync(file,'utf8')
+const json=file=>JSON.parse(read(file))
+const arrival='subtitles-and-captions.speech.arrival'
+const routes={
+  'wheels.channel':['vehicles','Continuous motor and tread of road traffic or train'],
+  'constructor.channel':['ambience','Continuous rain and park, creek, road and hall beds'],
+  'foot.shot':['effects','Regular player footstep'],
+  'tick.tone':['effects','Player landing'],
+  'picnic.piano':['music','Gazebo music'],
+  'transit.tone':['interface',null,'transit'],
+  'elevator.tone':['effects',null,'elevator'],
+  'door.tone':['effects',null,'door'],
+  'ring.shot':['effects',null,'bell'],
+  'offer.read':['effects','Player turning a page'],
+  'offer.consume':['effects','Player eating or drinking'],
+  'q.validator':['effects',null,'validation'],
+  'q.book!==undefined':['effects','Player handling a book'],
+  'q.hotSauce':['effects','Player seasoning food'],
+  'q.product||q.refill':['effects',null,'purchase'],
+  'q.route13&&this.commute&&!this.commute.act(p)':['interface',null,'refusal'],
+  'q.run&&(reserved||this.permits())':['effects/music','Sports notes or instrumental music'],
+  sport:['effects','Ordinary nonbreaking sports contact']
+}
+
+function classify(file,source){
+  const rows=[]
+  if(/\bspeechSynthesis\b|\bnew Audio\s*\(|\bcreateMediaElementSource\b/.test(source))
+    throw Error('Unclassified source '+file)
+  if(!/\.(?:register|shot|channel|tone|piano|createBufferSource|createOscillator)\s*\(|new Audio\b|\btextKey\s*:/.test(source))return rows
+  const tree=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true)
+  function check(node){
+    const call=ts.isCallExpression(node)&&ts.isPropertyAccessExpression(node.expression)?node.expression.name.text:''
+    if(!call&&!(ts.isPropertyAssignment(node)&&node.name.getText(tree)==='textKey'))return
+    const where=file+':'+(tree.getLineAndCharacterOfPosition(node.getStart(tree)).line+1)
+    const reject=()=>{throw Error('Unclassified source '+where)}
+    if(ts.isPropertyAssignment(node)&&node.name.getText(tree)==='textKey')reject()
+    if(!call)return
+    const args=node.arguments.map(a=>a.getText(tree))
+    if(call==='register'){
+      if(file==='src/sound.ts'){
+        let owner=node.parent
+        while(owner&&!ts.isMethodDeclaration(owner))owner=owner.parent
+        if(!['shot','channel'].includes(owner?.name.text)||args[0]!=="'legacy'")reject()
+      }else if(/\basset\b/.test(args[2])||/audio|sound/i.test(node.expression.getText(tree)))reject()
+      return
+    }
+    if(call==='createBufferSource'||call==='createOscillator'){
+      if(!['src/sound.ts','src/trail.ts','src/things/audio-system/index.ts'].includes(file))reject()
+      return
+    }
+    if(!['tone','piano','shot','channel'].includes(call))return
+    if(call==='channel'&&file!=='src/sound.ts'&&!/\basset\b/.test(args.join()))return
+    let route
+    for(let p=node.parent;p&&!route;p=p.parent){
+      if(file==='src/sound.ts'){
+        if(ts.isMethodDeclaration(p))route=p.name.text+'.'+call
+        if(ts.isConstructorDeclaration(p))route='constructor.'+call
+      }else if(file==='src/life.ts'&&ts.isIfStatement(p)){
+        const condition=p.expression.getText(tree)
+        if(Object.hasOwn(routes,condition))route=condition
+        if(condition.startsWith('!cricket&&!q.volley'))route='sport'
+      }
+    }
+    // Generic oscillators take meaning from the classified caller above.
+    if(route==='tone.shot'||route==='piano.shot'){
+      if(args.at(-1)!=='event')reject()
+      return
+    }
+    if(!Object.hasOwn(routes,route))reject()
+    const [bus,excluded,category]=routes[route]
+    if(category){
+      const event=args.at(-1)
+      if(!event.includes("category:'"+category+"'")&&!(event==='event'&&source.slice(0,node.pos).split('const event').at(-1).includes("category:'"+category+"'")))reject()
+      if(!args.includes("'"+bus+"'"))reject()
+    }
+    const textKey=category?effectCue({},{category}).textKey:null
+    rows.push({where,route,bus,channel:category?'sound':null,semanticEvent:category??null,
+      phrase:null,originalTag:null,textKey,excluded})
+  }
+  function visit(node){check(node);ts.forEachChild(node,visit)}
+  visit(tree)
+  return rows
+}
+
+function sources(){
+  const rows=[]
+  for(const name of readdirSync('src',{recursive:true}).sort()){
+    if(!name.endsWith('.ts')||['things/audio-system/acoustic-qa.ts','things/audio-system/qa.ts'].includes(name))continue
+    const file='src/'+name,source=read(file)
+    if(name.startsWith('things/subtitles-and-captions/'))inspect(file,source,()=>{})
+    rows.push(...classify(file,source))
+  }
+  for(const route of Object.keys(routes))assert(rows.some(r=>r.route===route),'Missing route '+route)
+  const audioFiles=readdirSync('public',{recursive:true}).filter(f=>/\.(mp3|wav|m4a|ogg|flac|aac|opus|webm|mp4)$/i.test(f))
+  assert.deepEqual(audioFiles.sort(),['creek','feet','hall','park','road'].map(k=>'assets/sound/'+k+'.mp3'))
+  return rows
+}
+
+// Drive the actual caption session at registered entrances in both cities.
+// These are replayed positions, not claims that a resident spoke there.
+function cities(samples){
+  const base='public/assets/things/landmark-register/'
+  const {revision}=json(base+'placements/sites/manifest.json')
+  const {records}=json(base+revision+'.json')
+  const result={},book=resolver()
+  for(const city of ['Waterloo','Kitchener']){
+    const places=records.filter(p=>p.city===city)
+    const doors=places.flatMap(p=>p.parts.flatMap(part=>part.entrances.map(e=>({place:p.id,point:e.point}))))
+    assert(doors.length)
+    const probes=[]
+    for(const locale of ['en-CA','fr-CA']){
+      const text={resolve:r=>book.resolve(r,locale),read:()=>({locale}),describe:book.describe}
+      const state=session(text,undefined,()=>0,()=>{})
+      state.start()
+      for(const [i,[language,original]] of samples.entries()){
+        const {place,point:[x,z]}=doors[Math.floor(i*doors.length/samples.length)]
+        const key=String(i)
+        const lease=state.service.attach('probe',key,{language,original})
+        state.receive({owner:'probe',key,position:{x,y:1.6,z},gain:1,active:true,time:0,sequence:1,
+          textKey:arrival,bus:'speech',phase:'start',right:0,forward:1,elevation:0})
+        const [entry]=state.service.read().active
+        assert.equal(entry.original.text,original)
+        assert.equal(entry.runs.at(-1).lang,locale)
+        assert(!entry.fallback)
+        probes.push({place,x,z,locale,language,original,meaning:entry.runs.at(-1).text})
+        lease.dispose()
+      }
+      state.stop()
+    }
+    result[city]={landmarks:places.length,entrances:doors.length,probes}
+  }
+  return {revision,...result}
+}
+
+export function audit(samples){
+  const rows=sources(),pending=json('tools/things/localized-text-system/fr-CA-pending.json')
+  const keyed=messages.filter(m=>['sound','speech'].includes(m.channel))
+  const check=(id,channel,book=keyed)=>{
+    const m=book.find(r=>r.id===id)
+    if(!m||!m['en-CA'])throw Error('Missing English '+id)
+    if(m.channel!==channel)throw Error('Wrong channel '+id)
+    if(!m['fr-CA']&&!pending.includes(id))throw Error('Unexpected French gap '+id)
+  }
+  for(const row of rows)if(row.channel)check(row.textKey,row.channel)
+  for(const m of keyed)check(m.id,m.channel)
+  check(arrival,'speech')
+  const line={id:'a',onset:0,end:1,textKey:arrival}
+  assert.throws(()=>check(arrival,'speech',[]),/Missing English/)
+  assert.throws(()=>check(arrival,'sound'),/Wrong channel/)
+  assert.throws(()=>inspect('src/probe.ts','label.textContent="raw"',()=>{}),/direct UI text/)
+  assert.throws(()=>classify('src/probe.ts','sound.engine.tone(123)'),/Unclassified source/)
+  assert.throws(()=>classify('src/probe.ts','radio.register(owner,key,{asset})'),/Unclassified source/)
+  assert.throws(()=>timeline({programme:()=>0,segments:[line,{...line,onset:1,end:2}]}),/Invalid/)
+  return {rows,untranslated:keyed.filter(m=>!m['fr-CA']).map(m=>m.id),
+    coverage:renderCatalogue(keyed).coverage,cities:cities(samples),
+    absent:['voice-pipeline','resident-voice-barks','ambient-resident-conversations','radio-broadcast-system']}
+}

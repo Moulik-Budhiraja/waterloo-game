@@ -17,7 +17,7 @@ export function speaker(text:TextService,description:Description,number?:number)
 }
 
 function language(value?:string){
-  try{return Intl.getCanonicalLocales(value)[0]??'und'}catch{return 'und'}
+  try{return typeof value==='string'?Intl.getCanonicalLocales(value)[0]??'und':'und'}catch{return 'und'}
 }
 const primary=(tag:string)=>tag.split('-')[0]
 
@@ -31,6 +31,7 @@ export function phrase(text:TextService,cue:Cue,d:Description,name:string,fault:
   let record=cueRef(spoken,args)
   let inner=text.resolve(record.field)
   const same=primary(text.read().locale)===primary(lang)
+  const diagnostic=inner.fallback
   const failed=!valid||inner.fallback&&inner.fallback!=='translation'
   if(failed){
     fault(!valid?'key':inner.fallback!)
@@ -46,6 +47,7 @@ export function phrase(text:TextService,cue:Cue,d:Description,name:string,fault:
   // wrapper's locale need not be the locale of a fallback translation.
   const prefix=wrapped.runs.slice(0,-1)
   const runs:readonly Run[]=[...prefix,...inner.runs]
-  return {runs,original:source&&!same&&source.text!==inner.text?source:undefined,
-    fallback:failed?'unavailable':inner.fallback}
+  const duplicate=diagnostic==='translation'&&source?.text===inner.text
+  return {inner,runs,original:source&&!same&&!duplicate?source:undefined,
+    fallback:failed?'unavailable':diagnostic}
 }

@@ -51,7 +51,7 @@ export function setup(ctx:Context,timer=foreground,camera=projection(ctx.camera)
   ctx.onCleanup(audio.observe(cue=>state.receive(cue,cue.phase==='end'&&audio.muted(cue.bus))))
   state.start()
   for(const cue of audio.activeCues())state.receive({...cue,phase:'start'})
-  return {service:state.service,save:state.save,teardown:state.stop}
+  return {service:state.service,update:state.tick,save:state.save,teardown:state.stop}
 }
 export default {
   id:'subtitles-and-captions',requires:['ui-framework','audio-system','localized-text-system'],

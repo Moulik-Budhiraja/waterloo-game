@@ -1,4 +1,6 @@
 // Only injected by check.mjs in its private loopback view build.
+import {resolver} from '../../../src/things/localized-text-system/index.ts'
+import {messages} from '../../../src/things/localized-text-system/messages.ts'
 import {Vector3,Vector4} from 'three'
 import {inFrame,projection} from '../../../src/things/subtitles-and-captions/direction.ts'
 import {transfer} from '../../../src/things/audio-system/graph.ts'
@@ -9,7 +11,12 @@ const id='subtitles-and-captions'
 const arrival='subtitles-and-captions.speech.arrival'
 let fault,observers=0
 function instrument(ctx){
-  const audio=ctx.get('audio-system')
+  const audio=ctx.get('audio-system'),text=ctx.get('localized-text-system')
+  let recorded
+  const adapter={...text,resolve(ref){
+    return recorded&&ref.key==='neighbours.speech.later'?
+      recorded.resolve(ref,text.read().locale,text.read().revision):text.resolve(ref)
+  }}
   let deliver,now=0,alarm
   const timer={now:()=>now,after(ms,fn){
     const event=alarm={due:now+ms,fn}
@@ -30,7 +37,7 @@ function instrument(ctx){
   let synthetic=false
   const view=projection(ctx.camera)
   let override
-  const result=setup({...ctx,get:key=>key==='audio-system'?bridge:ctx.get(key)},timer,{
+  const result=setup({...ctx,get:key=>key==='audio-system'?bridge:key==='localized-text-system'?adapter:ctx.get(key)},timer,{
     commit:view.commit,visible:p=>override?inFrame(override):view.visible(p)
   })
   const captions=result.service,leases=new Map(),trace=[]
@@ -55,12 +62,17 @@ function instrument(ctx){
         const s=getComputedStyle(n)
         return {text:n.textContent,arrow:n.querySelector('.cc-arrow')?.style.transform,weight:s.fontWeight,size:s.fontSize,line:s.lineHeight,visible:s.visibility,
           color:s.color,background:getComputedStyle(panel).backgroundColor,rect:box(n),overflow:n.scrollWidth-n.clientWidth,
+          arrowColor:n.querySelector('i')&&getComputedStyle(n.querySelector('i')).backgroundColor,
+          parts:[...n.querySelectorAll('bdi,span')].map(b=>({lang:b.lang,text:b.textContent,dir:getComputedStyle(b).direction,
+            isolate:getComputedStyle(b).unicodeBidi,name:b.classList.contains('cc-name'),color:getComputedStyle(b).color,rect:box(b)})),
           tags:[...n.children].map(b=>[b.lang,b.textContent]),recent:n.hasAttribute('data-recent')}
       }),storage:localStorage.getItem('waterloo.thing.1.'+id),pin:!q('#pinTravel').hidden,
       world:walk.ui.trace().filter(e=>e.type==='world'),level:walk.rooms.active?.level,
       offer:q('#act').hidden?null:q('#act').innerText}
   }
   window.captionProbe={
+    tick:result.update,
+    diagnostics:()=>({recorded:recorded?.diagnostics(),text:text.diagnostics()}),
     ready:captions.read().ready,trace:()=>trace.slice(),snapshot,describe,
     clock(ms){
       if(ms<now)throw Error('Time reversed')
@@ -91,6 +103,11 @@ function instrument(ctx){
     knowledge(key,name,seq=1){return leases.get(key).update(seq,{name:()=>name})},
     interrupt(key,seq=1){return leases.get(key).interrupt(seq,'walked away')},
     fault(kind){
+      if(kind==='later'){
+        recorded=resolver(messages.map(m=>m.id==='neighbours.speech.later'?
+          {...m,'en-CA':'I’m expecting Ivo later.','fr-CA':null,status:'untranslated'}:m))
+        return
+      }
       fault=kind
       if(kind==='revoke'){
         ctx.controls.arbitration.cancel('revoked')
@@ -100,6 +117,7 @@ function instrument(ctx){
     reset(){
       for(const lease of leases.values())lease.dispose()
       leases.clear()
+      recorded=undefined
       override=undefined
       captions.configure({speech:false,sounds:false})
       captions.configure({speech:true,sounds:true})

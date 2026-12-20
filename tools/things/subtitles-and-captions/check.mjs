@@ -1,4 +1,4 @@
-// node tools/things/subtitles-and-captions/check.mjs 2 ../caption-proof
+// node tools/things/subtitles-and-captions/check.mjs 3 ../caption-proof
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -9,13 +9,17 @@ import {withGame} from './build.mjs'
 import {speech,lift,switches,mixer} from './checks.mjs'
 
 import {directions,effects,recovery} from './spatial.mjs'
+import {languages,fallback,budget,originals} from './coverage.mjs'
+import {audit} from './inventory.mjs'
 const milestone=Number(process.argv[2])
-assert([1,2].includes(milestone))
+assert([1,2,3].includes(milestone))
 const cases=[speech,lift,switches]
-if(milestone===2)cases.push(directions,effects,recovery)
+if(milestone>=2)cases.push(directions,effects,recovery)
+if(milestone===3)cases.push(languages,fallback,budget)
 const out=resolve(process.argv[3])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+'/'))
 mkdirSync(out,{recursive:true})
+if(milestone===3)writeFileSync(resolve(out,'sources.json'),JSON.stringify(audit(originals),null,2))
 const epoch=Date.parse('2026-12-19T17:00:00Z')
 await withGame(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
@@ -154,7 +158,7 @@ async function run(page,url,width,test){
   try{
     await load()
     await frame('before',0)
-    await test({page,width,frame,load,save})
+    await test({page,width,frame,load,save,cdp})
     if(milestone===1&&width===960&&test===speech)await mixer({page,save})
     assert.deepEqual(errors,[])
     console.log(prefix,'passed',rows.length*2,'views')

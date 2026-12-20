@@ -53,3 +53,8 @@
 
 #cc-band .cc-arrow{display:inline-block;width:1em;height:1em;margin-right:4px;vertical-align:-.14em;
   background:#ffcf36;clip-path:polygon(50% 0,100% 52%,65% 52%,65% 100%,35% 100%,35% 52%,0 52%)}
+/* Leave room for complete words beside the radar. Keep the action's
+   existing bottom anchor, text size and minimum 44px touch target. */
+@media(max-width:620px) and (orientation:portrait){
+  [data-text-scaled] .ui-ready.cc-speaking:has(#primary:not([hidden])) #act{padding-block:8px}
+}

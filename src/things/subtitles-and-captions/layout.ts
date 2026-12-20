@@ -6,10 +6,22 @@ import {order} from './session.ts'
 type Part=Omit<Run,'text'> & {text:string,name?:boolean}
 export type Line={row:Row,index:number,parts:Part[]}
 const graphemes=new Intl.Segmenter(undefined,{granularity:'grapheme'})
+// Segment each run in its own language. Word boundaries from ICU are hints,
+// never permissions to split a joined cluster or strand closing punctuation.
+function split(part:Part,i:number){
+  const {text,lang}=part
+  const clusters=Array.from(graphemes.segment(text),({segment,index})=>({segment,index,i,word:false}))
+  if(!/\p{Script=Han}|\p{Script=Thai}|\p{Script=Khmer}|\p{Script=Lao}|\p{Script=Hiragana}|\p{Script=Katakana}|\p{Script=Myanmar}/u.test(text))
+    return clusters
+  const words=new Intl.Segmenter(lang,{granularity:'word'}).segment(text)
+  const starts=new Set(Array.from(words,w=>w.isWordLike?w.index:-1))
+  for(const cluster of clusters)cluster.word=starts.has(cluster.index+cluster.segment.length)
+  return clusters
+}
 export function wrap(row:Row,width:number,measure:(value:string)=>number){
   const lines:Line[]=[]
   const paragraph=(parts:Part[])=>{
-    const clusters=parts.flatMap((part,i)=>Array.from(graphemes.segment(part.text),({segment})=>({segment,i})))
+    const clusters=parts.flatMap(split)
     let start=0
     while(start<clusters.length){
       let end=start,boundary=start,value=''
@@ -21,11 +33,11 @@ export function wrap(row:Row,width:number,measure:(value:string)=>number){
           const rest=parts.slice(i).map(p=>p.text).join('')
           if(measure(rest)<=width&&measure(value+rest)>width)break
         }
-        if(next==='\n')break
+        if(/[\r\n]/u.test(next))break
         if(end>start&&measure(value+next)>width)break
         value+=next
         end++
-        if(/\s/u.test(next))boundary=end
+        if(clusters[end-1].word||/^[^\S\u00a0\u202f]+$/u.test(next))boundary=end
       }
       if(end<clusters.length&&!/\s/u.test(clusters[end].segment)&&boundary>start)end=boundary
       const runs:Part[]=[]
@@ -128,10 +140,12 @@ export function reader(){
         signature=shape
       }
       for(const id of ids)if(!spent.has(id))spent.set(id,[])
+      // Do not recycle a long reply while another voice or a completed
+      // continuation is still waiting for its first reading interval.
+      const cycle=lines.flat().length>capacity&&lines.every(g=>g.every(l=>age(l)>=interval))
       const groups=lines.map(group=>{
         const amounts=spent.get(group[0].row.entry.token)!
-        if(group.length>1&&group.length>capacity&&group[0].row.entry.completed===undefined&&
-          group.every(l=>age(l)>=interval))amounts.length=0
+        if(cycle&&group.length>1&&group[0].row.entry.completed===undefined)amounts.length=0
         amounts.length=group.length
         for(let i=0;i<amounts.length;i++)amounts[i]??=0
         return group.filter(l=>age(l)<interval)
@@ -141,7 +155,7 @@ export function reader(){
       const first=groups.map((g,i)=>g[0]??lines[i][0])
       const ordered=first.sort((a,b)=>Number(current(b))-Number(current(a))||
         rank(a.row)-rank(b.row)||Number(age(a)>=interval)-Number(age(b)>=interval)||priority(a,b))
-      const picked=ordered.filter(current).slice(0,capacity)
+      const picked=ordered.filter(l=>current(l)&&age(l)<interval).slice(0,capacity)
       const unseen=groups.flat().sort((a,b)=>order(a.row,b.row)||a.index-b.index)
       if(turn&&unseen.length&&picked.length===capacity&&!picked.includes(unseen[0]))picked[capacity-1]=unseen[0]
       turn=false

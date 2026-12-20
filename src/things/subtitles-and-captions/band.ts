@@ -1,6 +1,6 @@
 import type {Context} from '../feature-modules/index.ts'
 import {ref,type Run,type TextService} from '../localized-text-system/index.ts'
-import type {Ui,Rect} from '../ui-framework/index.ts'
+import {overlaps,type Ui,type Rect} from '../ui-framework/index.ts'
 import {fit,geometry,reader,wrap,type Line} from './layout.ts'
 import type {Row,Session} from './session.ts'
 import type {Entry} from './index.ts'
@@ -8,6 +8,7 @@ import type {Entry} from './index.ts'
 export function renderRuns(node:HTMLElement,runs:readonly (Run & {name?:boolean})[]){
   node.replaceChildren(...runs.map(run=>{
     const part=document.createElement(run.isolate?'bdi':'span')
+    if(run.isolate)part.dir='auto'
     part.lang=run.lang
     part.textContent=run.text
     if(run.name)part.className='cc-name'
@@ -136,8 +137,17 @@ export function band(ctx:Context,ui:Ui,text:TextService,state:Session,timer:Time
       const space=(m.line*Math.min(2,count)+m.py*2+8)+'px'
       if(panel&&body.style.getPropertyValue('--cc-space')!==space)body.style.setProperty('--cc-space',space)
       if(!panel&&body.style.getPropertyValue('--cc-space'))body.style.removeProperty('--cc-space')
-      const {occupied}=ui.read()
+      let {occupied}=ui.read()
+      // A scale change may have moved the action above our old reservation.
+      // Let the framework restore it before measuring the new free strips.
+      const rise=parseFloat(document.getElementById('act')?.style.getPropertyValue('--ui-rise')||'0')
+      const natural=rise&&occupied.act?{...occupied.act,y:occupied.act.y+rise}:undefined
+      if(release&&natural&&overlaps(natural,host.getBoundingClientRect(),8)){
+        release();release=undefined;bounds=''
+        occupied=ui.read().occupied
+      }
       const blocks=Object.entries(occupied).filter(([id])=>!owned.has(id)).map(([,v])=>v)
+      if(natural)blocks.push(natural)
       const primary=document.getElementById('primary')
       if(primary?.offsetWidth&&getComputedStyle(primary).visibility==='visible')blocks.push(primary.getBoundingClientRect())
       if(!panel)blocks.push({x:innerWidth/2-22,y:innerHeight/2-22,width:44,height:44})
@@ -178,6 +188,8 @@ export function band(ctx:Context,ui:Ui,text:TextService,state:Session,timer:Time
   ctx.onCleanup(ui.subscribe(({type})=>{
     if(type==='layout'||type==='open'||type==='close')draw()
   }))
+  // A script fallback can finish after the first phrase was measured.
+  document.fonts.addEventListener('loadingdone',draw,{signal:ctx.signal})
   const resize=new ResizeObserver(draw)
   ctx.onCleanup(()=>resize.disconnect())
   const primary=document.getElementById('primary')

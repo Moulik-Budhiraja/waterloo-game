@@ -1,4 +1,4 @@
-import type {Change,Reference,Run} from '../localized-text-system/index.ts'
+import type {Change,Key,Reference,Run} from '../localized-text-system/index.ts'
 
 export type Preferences=Readonly<{speech:boolean,sounds:boolean}>
 export const defaults:Preferences=Object.freeze({speech:true,sounds:true})
@@ -15,7 +15,15 @@ export type Signal=Readonly<{
   phase:'start'|'update'|'end',token:number,category:Category,right:number,forward:number,
   elevation:number,sector?:Sector,gain:number,time:number
 }>
+export type Segment=Readonly<{
+  id:string,onset:number,end:number,textKey:Key,language?:string,original?:string,fields?:Reference['args']
+}>
+export type Occurrence=Readonly<{id:string,occurrence:number}>
 export type Description={
+  // Use the same seconds callback as the playing instrument. Separate tracks
+  // have separate mixer handles. The owner notifies a seek or loop via seek().
+  segments?:readonly Segment[]
+  programme?:()=>number
   category?:Category
   // Unique per contact within this owner. Share only across its component sounds.
   eventId?:string
@@ -33,8 +41,11 @@ export type Description={
   fields?:Reference['args']
 }
 export interface Lease {
-  update(sequence:number,patch:Partial<Description>):boolean
-  interrupt(sequence:number,reason:string):boolean
+  // Return the current identity for a phrase-specific edit or interruption.
+  current(sequence:number):Occurrence|undefined
+  seek(sequence:number,revision:number):boolean
+  update(sequence:number,patch:Partial<Description>,expected?:Occurrence):boolean
+  interrupt(sequence:number,reason:string,expected?:Occurrence):boolean
   dispose():void
 }
 export type Entry=Readonly<{

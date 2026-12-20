@@ -76,7 +76,7 @@ export async function directions({page,frame,save}){
 }
 
 // Travel through the gameplay owner, then use the measured pose at the lift.
-function visit(library){
+export function visit(library){
   return (async()=>{
     const w=walk,c=w.chase.camera,p=w.p,l=w.plan.layouts.find(l=>l.b.ref==='LIB')
     const [x,z]=library?l.origin:[57.8,58.1]
