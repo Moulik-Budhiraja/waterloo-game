@@ -135,3 +135,16 @@
   .ui-ready #pinName{font-size:12px}
   .ui-ready #depart{padding-inline:8px}
 }
+#weather #skies button{overflow-wrap:anywhere}
+#weather #skies button svg{flex-shrink:0}
+[data-text-scaled] #weather :is(button,label,h2,#source){font-size:calc(14px * var(--ui-text));letter-spacing:normal;overflow-wrap:anywhere}
+[data-text-scaled] #weather :is(#skies button,.solarEvents button){height:auto;min-height:44px}
+[data-text-scaled] #weather #skies{grid-template-columns:1fr}
+[data-text-scaled] #weather :is(#wallTime,.weatherTitle,.solarEvents){flex-wrap:wrap}
+[data-text-scaled] #weather #wallTime output{font-size:calc(28px * var(--ui-text));white-space:normal;overflow-wrap:anywhere}
+[data-text-scaled] #weather{grid-template-columns:minmax(0,1fr);padding-inline:6px;max-height:calc(100dvh - 104px)}
+
+@media(max-width:380px){
+  .ui-ready #overlay nav button:focus-visible{outline:2px solid white;outline-offset:-1px}
+  .ui-ready #travel h2 small{display:block;margin-left:0}
+}

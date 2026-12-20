@@ -140,3 +140,89 @@ test('device guard, nested delivery, preview isolation, expiry, teardown and set
     assert.equal(document.title,'old')
   }finally{delete globalThis.document}
 })
+
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import {project,verifyShell} from '../tools/things/localized-text-system/shell.mjs'
+import {action as offer,choices} from '../src/things/interaction-arbitration/live.ts'
+import {action,controlText,primaryText} from '../src/things/localized-text-system/controls.ts'
+import {fixed,mount} from '../src/things/localized-text-system/screen.ts'
+import {actText,feedback,start,signOn,receipt} from '../src/duty.ts'
+
+test('generated boot projection validates the same device envelope before main and recovers without Intl',()=>{
+  verifyShell()
+  const html=readFileSync('index.html','utf8')
+  assert.equal(project(html.replace('>Loading campus<','>Old text<')),html)
+  assert.throws(()=>project(html.replace('data-copy="shell.help.map"','data-copy="unknown.ui.key"')),/Invalid shell key/)
+  assert.throws(()=>project(html.replace('id="boot-copy"','id="detached"')),/boot projection/)
+  const source=html.match(/<script id="boot-copy">([\s\S]*?)<\/script>/)[1]
+  const data={locale:'fr-CA',text:2,subtitle:1}
+  function boot(record,Intl){
+    const root={lang:'en-CA',style:{setProperty(k,v){this[k]=v}}}
+    const status={textContent:'Loading campus',dataset:{boot:'shell.boot.loading'}},retry={hidden:true,dataset:{boot:'shell.boot.retry'}}
+    const document={documentElement:root,getElementById:id=>id==='retry'?retry:status,querySelectorAll:()=>[status,retry],
+      body:{classList:{contains:()=>false}}}
+    runInNewContext(source,{document,window:{addEventListener(){}},Intl,localStorage:{
+      getItem(key){assert.equal(key,'waterloo.thing.1.localized-text-system');if(!record)throw Error('storage denied');return JSON.stringify(record)}
+    }})
+    return {root,status,retry}
+  }
+  for(const record of [undefined,{version:2,data},{version:1,data:{...data,subtitle:3}},{version:1,data:{...data,extra:true}}]){
+    const {root,status}=boot(record,Intl)
+    assert.equal(root.lang,'en-CA')
+    assert.equal(status.textContent,'Loading campus')
+  }
+  const {root,status}=boot({version:1,data},Intl)
+  assert.equal(root.lang,'fr-CA')
+  assert.equal(root.style['--boot-text'],2)
+  assert.equal(status.textContent,'Chargement du campus')
+  const bad=boot({version:1,data})
+  assert.equal(bad.retry.hidden,false)
+  assert.equal(bad.retry.textContent,'Réessayer')
+  assert.match(bad.status.textContent,/^Impossible de charger/)
+})
+
+test('translated actions preserve arbitration identity, original words and cents',()=>{
+  const seat={...action('interaction.action.sit'),point:{seat:0,x:1,y:2,z:3,radius:1.77,label:'Sit down'}}
+  const choose=choices()
+  const select=()=>choose(seat,false,()=>true,false,false)
+  const a=select()
+  const release=mount({read:()=>({locale:'fr-CA',revision:1}),resolve:field=>resolve(field,'fr-CA')})
+  try{
+    const b=select()
+    for(const key of ['id','generation','revision','slot','intent','label','verb'])assert.equal(b[key],a[key])
+    assert.equal(controlText(b).label,'S’asseoir')
+    assert.equal(controlText(offer('cabin','use',fixed('lift.picker.name'),180,()=>true)).label,'Ascenseur')
+    assert.equal(controlText({label:'{literal}'}).lang,'en-CA')
+    assert.equal(resolve(ref('interaction.till.lee',{amount:1200}),'fr-CA').text,'Commander un biryani · Lee · 12 $')
+    assert.equal(resolve(ref('interaction.house.guide',{place:'landing',direction:'sw',distance:2}),'fr-CA').text,'perron · SO 2 m')
+    assert.equal(resolve(ref('map.pin.offset',{metres:26}),'fr-CA').text,'Arrivée sûre à 26 m du repère')
+    assert.equal(resolve(ref('weather.report.temperature',{label:literal('En direct'),value:-2}),'fr-CA').text,'En direct · -2 °C')
+  }finally{release()}
+})
+
+test('a suspended primary action can relabel without acquiring a winner',()=>{
+  let locale='fr-CA',revision=1
+  const release=mount({read:()=>({locale,revision}),resolve:field=>resolve(field,locale)})
+  const node={setAttribute(k,v){this[k]=v},hidden:true}
+  try{
+    primaryText(node,action('interaction.action.punch'))
+    assert.equal(node.textContent,'Frapper')
+    locale='en-CA';revision++
+    primaryText(node)
+    assert.deepEqual([node.textContent,node.lang,node['aria-label'],node.hidden],['Punch','en-CA','Primary Punch',true])
+  }finally{release()}
+})
+
+test('reformatting a duty outcome cannot replay a command or charge a rider',()=>{
+  const bus=start()
+  signOn(bus,[])
+  const outcome=actText(bus,'o'),before=structuredClone(bus),rider={...bus.residents[0],paid:400,expires:7200}
+  assert.equal(receipt(rider),'Ren · $4 cash · transfer to 10:00:00')
+  for(const lang of ['en-CA','fr-CA','en-CA']){
+    const local=field=>resolve(field,lang).text
+    assert.equal(feedback(outcome,local),lang==='fr-CA'?'Portes ouvertes':'Doors open')
+    if(lang==='fr-CA')assert.equal(feedback({receipt:rider},local),'Ren · 4 $ en espèces · correspondance jusqu’à 10:00:00')
+    assert.deepEqual(bus,before)
+  }
+})

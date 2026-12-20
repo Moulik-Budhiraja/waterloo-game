@@ -1,3 +1,4 @@
+import {fixed,english} from './things/localized-text-system/screen.ts'
 import {ConeGeometry,Mesh,MeshBasicMaterial} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Bounds} from './physics.ts'
@@ -137,21 +138,25 @@ export class Repairs {
     return {id:'door',x:door[0],y:this.city.p.y,z:door[1],height:1.1,reach:2.4}
   }
   prompt(){
+    const text=this.promptText()
+    return text&&english(text)
+  }
+  promptText(){
     const j=this.job
     if(!j||!this.closed||this.city.drive.car||this.city.life.seat)return
     if(this.inside){
       if(j.phase==='helper'){
         if(this.inReach())
-          return ['Measure footprint','Fit table','Check chairs'][j.step]
-        return 'Face the table by the entrance aisle'
+          return [fixed('interaction.repairs.measure'),fixed('interaction.repairs.table'),fixed('interaction.repairs.chairs')][j.step]
+        return fixed('interaction.repairs.face')
       }
-      return j.phase==='fire'?'Fire alarm · Exit':'Exit for inspection'
+      return j.phase==='fire'?fixed('interaction.repairs.fire'):fixed('interaction.repairs.exit')
     }
-    if((j.phase==='offer'||j.phase==='helper')&&this.talk())return 'Talk to clerk'
+    if((j.phase==='offer'||j.phase==='helper')&&this.talk())return fixed('interaction.repairs.talk')
     if(this.distance(door)<2.4&&this.locked){
-      if(j.phase==='offer')return 'Closed · Talk to the clerk outside'
-      if(j.phase==='fire')return 'Fire alarm · Keep clear'
-      return j.phase==='inspection'?'Closed for inspection':'Repairs in progress'
+      if(j.phase==='offer')return fixed('interaction.repairs.closed')
+      if(j.phase==='fire')return fixed('interaction.repairs.alarm')
+      return j.phase==='inspection'?fixed('interaction.repairs.inspection'):fixed('interaction.repairs.busy')
     }
   }
   act(){

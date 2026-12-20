@@ -1,3 +1,6 @@
+import {ref} from './things/localized-text-system/index.ts'
+import {fixed,english} from './things/localized-text-system/screen.ts'
+import {caption} from './things/localized-text-system/controls.ts'
 export const path:number[][]=[[2.5724,-412.1986],[6.977,-405.0154],[9.5574,-407.0429],[14.6922,-405.6262],[18.5956,-407.3374],[21.978,-409.1342],[38.7762,-418.0124],[41.4772,-419.3226],[43.0511,-420.623],[44.0198,-423.0625],[44,-425],[48.5445,-427.3345],[57.3758,-432.0258]]
 import type {OwnerState,WitnessReport} from './custody.ts'
 import type {Driver,Traffic} from './traffic.ts'
@@ -157,27 +160,31 @@ export class Response {
     return dist(r,p)<range&&Math.abs(p.y-this.phys.plan.floor(p.x,p.z))<1.4&&clear(this.phys,r,p)
   }
   status(p:Walker){
+    const field=this.statusText(p)
+    return field&&english(field)
+  }
+  statusText(p:Walker){
     const receipt=this.wallet?.data.custody
-    if(receipt)return receipt.escaped?'Property held · P to check in':'Custody · '+Math.ceil(receipt.remaining)+'s'
-    if(this.active?.state==='custody')return this.delivery?'Arrested · Responder collected bag':'Arrested for the second shove'
-    if(this.delivery&&dist(p,this.officer)<14)return 'Responder returning bag'
-    if(this.exchange&&this.exchange.incident.returned&&this.now-this.exchange.start<5&&dist(p,this.exchange.incident.owner)<10)return 'Bag returned to owner'
+    if(receipt)return receipt.escaped?fixed('response.hud.held'):ref('response.hud.custody',{seconds:Math.ceil(receipt.remaining)})
+    if(this.active?.state==='custody')return this.delivery?fixed('response.hud.bag'):fixed('response.hud.arrest')
+    if(this.delivery&&dist(p,this.officer)<14)return fixed('response.hud.returning')
+    if(this.exchange&&this.exchange.incident.returned&&this.now-this.exchange.start<5&&dist(p,this.exchange.incident.owner)<10)return fixed('response.hud.done')
     for(const c of this.cases){
       if(dist(p,c.place)>12||c.state==='quiet')continue
       const age=this.now-c.since
-      if(c.refusedUntil>this.now&&c.holder===this.player)return 'Stand still and come closer'
-      if(c.offered)return 'Let me check the strap'
-      if(c.asked&&c.holder===this.player&&dist(p,c.owner)<3.3&&c.state!=='custody'&&c.state!=='follow')return 'I need my bag back. The strap costs $5.'
-      if(c.state==='closed'){if(age<5&&dist(p,c.place)<4)return 'Case closed';continue}
-      if(c.state==='interview')return age<2?'Is anyone hurt?':age<5?(this.witnesses.some(w=>this.recall(c,w,'contact'))?'I saw the shove':'Reviewing the original call'):c.reports.some(r=>r.what==='runner')?'I only saw someone run':'Checking witness accounts'
-      if(c.state==='follow')return 'Stop and stand still'
-      if(c.state==='contact')return 'Step back to explain'
-      if(c.state==='custody')return 'Arrested for the second shove'
+      if(c.refusedUntil>this.now&&c.holder===this.player)return fixed('response.hud.near')
+      if(c.offered)return fixed('response.hud.strap')
+      if(c.asked&&c.holder===this.player&&dist(p,c.owner)<3.3&&c.state!=='custody'&&c.state!=='follow')return ref('response.hud.strapcost',{amount:500})
+      if(c.state==='closed'){if(age<5&&dist(p,c.place)<4)return fixed('response.hud.closed');continue}
+      if(c.state==='interview')return age<2?fixed('response.hud.hurt'):age<5?(this.witnesses.some(w=>this.recall(c,w,'contact'))?fixed('response.hud.saw'):fixed('response.hud.call')):c.reports.some(r=>r.what==='runner')?fixed('response.hud.runner'):fixed('response.hud.accounts')
+      if(c.state==='follow')return fixed('response.hud.stop')
+      if(c.state==='contact')return fixed('response.hud.explain')
+      if(c.state==='custody')return fixed('response.hud.arrest')
       if(c.state==='search')continue
-      if(c.returned&&age<12)return 'Bag returned · $'+this.player.cash/100+' left'
-      if(c.state==='queued')return c.reports.some(r=>r.what==='runner')?'Two accounts · One call':'Witness calling'
-      if(c.state==='drive')return 'Responder on the way'
-      if(c.state==='walk')return 'Responder on foot'
+      if(c.returned&&age<12)return ref('response.hud.cash',{amount:this.player.cash})
+      if(c.state==='queued')return c.reports.some(r=>r.what==='runner')?fixed('response.hud.two'):fixed('response.hud.witness')
+      if(c.state==='drive')return fixed('response.hud.drive')
+      if(c.state==='walk')return fixed('response.hud.walk')
     }
   }
   offer(p:Walker,only?:Case){
@@ -186,24 +193,24 @@ export class Response {
     for(const c of this.cases){
       if(only&&only!==c)continue
       const d=dist(p,c.owner)
-      if(c.state==='custody')return {c,label:'Arrested for assault · Resume',act:'resume'}
+      if(c.state==='custody')return {c,...caption(fixed('interaction.response.resume')),act:'resume'}
       if(d>3.3||!this.sees(c.owner,p,3.31))continue
       if(c.state==='quiet'){
-        if(d<1.17)return {c,label:'Shove',act:'push'}
+        if(d<1.17)return {c,...caption(fixed('interaction.response.push')),act:'push'}
         continue
       }
       if(c.state==='follow'||c.state==='search'||c.offered)continue
-      if(c.state==='contact'&&d<1.17&&this.sees(u,p,4)&&clear(this.phys,u,c.owner))return {c,label:'Shove',act:'repeat'}
+      if(c.state==='contact'&&d<1.17&&this.sees(u,p,4)&&clear(this.phys,u,c.owner))return {c,...caption(fixed('interaction.response.push')),act:'repeat'}
       if(c.holder===this.player){
-        if(!c.asked)return {c,label:'Talk to owner',act:'ask'}
-        return {c,label:'Offer bag back',act:'offer'}
+        if(!c.asked)return {c,...caption(fixed('interaction.response.talk')),act:'ask'}
+        return {c,...caption(fixed('interaction.response.back')),act:'offer'}
       }
-      if(d<2&&c.returned&&c.asked&&!c.paid&&this.player.cash>=500)return {c,label:'Pay $5 for strap',act:'pay'}
+      if(d<2&&c.returned&&c.asked&&!c.paid&&this.player.cash>=500)return {c,...caption(ref('interaction.response.pay',{amount:500})),act:'pay'}
       if(c.state==='closed')continue
-      if(!c.returned&&d<1.17&&(c.state==='queued'||c.state==='local'))return {c,label:'Take bag',act:'take'}
+      if(!c.returned&&d<1.17&&(c.state==='queued'||c.state==='local'))return {c,...caption(fixed('interaction.response.take')),act:'take'}
       if(c.helped&&c.state!=='contact')continue
-      if(c.state==='contact'&&this.sees(u,p,4))return {c,label:'Explain',act:'peace'}
-      return {c,label:c.state==='interview'?'Give account':'Check for injuries',act:'help'}
+      if(c.state==='contact'&&this.sees(u,p,4))return {c,...caption(fixed('interaction.response.explain')),act:'peace'}
+      return {c,...caption(c.state==='interview'?fixed('interaction.response.account'):fixed('interaction.response.check')),act:'help'}
     }
   }
   // Release can precede the physical handoff. Keep any intervening

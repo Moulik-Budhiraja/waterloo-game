@@ -1,3 +1,5 @@
+import {ref} from './things/localized-text-system/index.ts'
+import {fixed,english} from './things/localized-text-system/screen.ts'
 import {Mesh,MeshStandardMaterial,SphereGeometry,type Group,type Object3D} from 'three'
 import {local,clamp,smooth,wrap} from './geo.ts'
 import {SLATS,STEEL,WOOD,type Batch} from './mesh.ts'
@@ -57,7 +59,8 @@ function training(activity:Activity,group:Group,x:number,y:number,z:number,a:num
   }
   for(const s of [-1,1]){
     const [u,v]=local(X,Z,A,2.092*s,0),yaw=A-s*half
-    const q=activity.interact(u,Y,v,'Serve at table tennis',(note,heading)=>{
+    const serve=fixed('interaction.sport.serve')
+    const q=activity.interact(u,Y,v,english(serve),(note,heading)=>{
       const turn=wrap((heading??yaw+Math.PI)-yaw-Math.PI)
       if(playing){
         if(side===s)game.returnBall(-.209+1.12*turn+.196*Math.cos(game.hits*2.31))
@@ -83,9 +86,11 @@ function training(activity:Activity,group:Group,x:number,y:number,z:number,a:num
       across=from=0
     },1.589,'swing',yaw)
     q.repeat=true
+    q.racket=true
+    const text=()=>playing?s===side&&game.playable?(game.hits?ref('interaction.sport.return',{count:game.hits}):fixed('interaction.sport.back')):undefined:
+      game.best?ref('interaction.sport.best',{count:game.best}):serve
     q.volley={
-      hint:()=>playing?s===side&&game.playable?(game.hits?'Return · '+game.hits:'Return ball'):undefined:
-        game.best?'Serve · Best '+game.best:q.label,
+      text,hint:()=>{const field=text();return field&&english(field)},
       offset:()=>playing?game.remaining-contact:0
     }
   }

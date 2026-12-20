@@ -1,3 +1,5 @@
+import {ref,literal} from './things/localized-text-system/index.ts'
+import {english} from './things/localized-text-system/screen.ts'
 import {rail,pickups} from './ion-day.ts'
 import {crossings,railCrossings,type Track} from './rail-line.ts'
 import {onboardBus,reader13,route13,busAisle} from './terminal-plan.ts'
@@ -144,12 +146,14 @@ export class Shift {
     r.stage=5
     return true
   }
-  title(){
-    const r=this.resident,b=this.connection()
-    if(this.now<this.declinedUntil)return fmt(this.now)+' · Pass declined'
-    if(this.holding)return fmt(this.now)+' · Hold · '+this.holding
-    return fmt(this.now)+' · '+(['Fairway · 6004','Exit at Laurier','Conestoga · 6119','Exit at UW',
-      b?(this.previousBus===1262&&this.aboard!==b.id?'Wait outside · ':'13 · Bay 3 · ')+fmt(b.time):'No more 13 trips','13 · The Boardwalk'][r.stage])
+  title(){return english(this.titleText())}
+  titleText(){
+    const r=this.resident,b=this.connection(),time=literal(fmt(this.now))
+    if(this.now<this.declinedUntil)return ref('map.trip.declined',{time})
+    if(this.holding)return ref('map.trip.hold',{time,stop:literal(this.holding)})
+    if(r.stage===4)return b?ref(this.previousBus===1262&&this.aboard!==b.id?'map.trip.wait':'map.trip.bay',{time,next:literal(fmt(b.time))}):ref('map.trip.end',{time})
+    const stage=['map.trip.fairway','map.trip.laurier','map.trip.conestoga','map.trip.uw','map.trip.end','map.trip.boardwalk'] as const
+    return ref(stage[r.stage],{time})
   }
 }
 export class Run {

@@ -401,12 +401,13 @@ export class Interiors {
     }
     if(this.active)this.active.setVisible(true)
   }
-  title(p:Walker) {
+  title(p:Walker,describe?:(name:string,level:number)=>void) {
     if(this.phys.passage)return this.phys.passage.line.name
     const room=this.active
     if(!room)return
     const b=room.l.b
     const zone=room.at(p.x,p.z)
+    if(!zone&&!b.shop&&!room.ground)describe?.(b.name||'Waterloo',room.level)
     return zone||b.shop||(b.name||'Waterloo')+(room.ground?'':' · '+(room.level>0?'Floor '+room.level:'Lower level'))
   }
 }

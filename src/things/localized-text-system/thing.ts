@@ -1,18 +1,13 @@
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Ui} from '../ui-framework/index.ts'
-import {exact} from './catalogue.ts'
+import {accepts} from './preferences.ts'
+import {mount,staticFields} from './screen.ts'
 import {supported} from './formats.ts'
 import {ref,resolver,type Change,type Listener,type Patch,type Preferences,type Snapshot,type TextService} from './index.ts'
 import {presentation} from './presentation.ts'
 
 const defaults:Preferences={locale:'en-CA',text:1,subtitle:1}
 const roles=['locale','text','subtitle'] as const
-const scale=(n:unknown)=>typeof n==='number'&&n>=1&&n<=2
-function accepts(data:unknown):data is Preferences{
-  if(!exact(data,roles))return false
-  const {locale,text,subtitle}=data as Preferences
-  return (locale==='en-CA'||locale==='fr-CA')&&scale(text)&&scale(subtitle)
-}
 function merge(base:Preferences,patch:Patch){
   if(!patch||typeof patch!=='object'||Array.isArray(patch))return
   const next={...base,...patch}
@@ -37,6 +32,8 @@ export function setup(ctx:Context,catalogue=resolver()){
   const root=document.documentElement
   const previous={lang:root.getAttribute('lang'),title:document.title,
     scales:['--ui-text','--ui-subtitle'].map(key=>[key,root.style.getPropertyValue(key),root.style.getPropertyPriority(key)])}
+  const scaled=root.hasAttribute?.('data-text-scaled')
+  const shell=staticFields()
   function paint(){
     const title=resolve(ref('localized-text-system.document.title')).text
     if(root.lang!==snapshot.locale)root.lang=snapshot.locale
@@ -45,7 +42,12 @@ export function setup(ctx:Context,catalogue=resolver()){
       const name='--ui-'+role,value=String(snapshot[role])
       if(root.style.getPropertyValue(name)!==value)root.style.setProperty(name,value)
     }
+    root.toggleAttribute?.('data-text-scaled',snapshot.text>1)
+    shell(resolve)
+    ctx.hud?.refreshText?.()
     ui.refreshText()
+    const focused=document.activeElement
+    if(focused&&focused.closest('#lift,#weather,#travel,[data-ui-body]'))focused.scrollIntoView({block:'nearest'})
   }
   function teardown(){
     if(stopped)return
@@ -59,9 +61,12 @@ export function setup(ctx:Context,catalogue=resolver()){
   ctx.onCleanup(()=>{
     if(previous.lang===null)root.removeAttribute('lang')
     else root.lang=previous.lang
+    root.toggleAttribute?.('data-text-scaled',!!scaled)
     document.title=previous.title
+    shell()
     for(const [key,value,priority] of previous.scales)root.style.setProperty(key,value,priority)
   })
+  ctx.onCleanup(mount({resolve,read}))
   paint()
   snapshot=Object.freeze({...snapshot,ready:true})
 

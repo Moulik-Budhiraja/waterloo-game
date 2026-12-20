@@ -10,10 +10,10 @@ export type View=Readonly<{
 type Policy={duration:number,on:'crossing'|'release',tap?:boolean}
 export type Offer={
   id:string,generation:number,verb:string,revision:string|number,slot:Slot,intent:Intent,context:Request,
-  priority:number,label:string,kind:string,space?:Space,self?:string,item?:string,directOnly?:boolean,
+  priority:number,label:string,text?:import('../localized-text-system/index.ts').Reference,kind:string,space?:Space,self?:string,item?:string,directOnly?:boolean,
   layer?:string,continuation?:boolean,eligible?:(view:View)=>boolean,policy?:Policy,metadata?:Readonly<Record<string,unknown>>
 }
-export type Winner=Readonly<Pick<Offer,'generation'|'verb'|'revision'|'label'|'kind'|'slot'|'priority'> & {
+export type Winner=Readonly<Pick<Offer,'generation'|'verb'|'revision'|'label'|'text'|'kind'|'slot'|'priority'> & {
   key:string,owner:number,activity:number,point?:Point,binding:string,glyph:string,progress:number,
   error:number,distance:number,rank:number,target?:Winner
 }>
@@ -162,7 +162,7 @@ export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=
           const hit=project(v,o)
           if(!hit){reject('geometry');continue}
           const {generation,verb,revision,label,kind,slot,priority}=o
-          const winner=freeze({...hit,rank:o.continuation?3:hit.rank,key,owner:entry.generation,generation,verb,revision,label,kind,slot,priority,
+          const winner=freeze({...hit,rank:o.continuation?3:hit.rank,key,owner:entry.generation,generation,verb,revision,label,text:o.text,kind,slot,priority,
             activity:decision.revision,point:o.space&&freeze({...o.space.aim}),binding:slot==='primary'?'Mouse0':'KeyE',glyph:slot==='primary'?'primary':'E',progress:0})
           admitted.push({entry,offer:o,winner})
         }

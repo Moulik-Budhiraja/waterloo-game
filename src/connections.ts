@@ -1,3 +1,4 @@
+import {action as promptText} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,shortage,cargo,kitchen,nextStop,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
@@ -404,9 +405,9 @@ export class Connections {
   }
   private tillLabel(){
     const s=this.state.data.employment
-    if(s?.phase==='working')return s.served?'Continue shift':s.minute===1080?'Meal relief':s.ticket?'Ring up order':'Take next order'
-    if(this.onShift())return 'Check in · Biryani till'
-    return service(s,this.clock())||(s?.reserve&&this.clock()>=860&&this.clock()<1320?'Order a biryani · Lee':undefined)
+    if(s?.phase==='working')return promptText(s.served?'interaction.till.resume':s.minute===1080?'interaction.till.relief':s.ticket?'interaction.till.ring':'interaction.till.next')
+    if(this.onShift())return promptText('interaction.till.check')
+    return service(s,this.clock())||(s?.reserve&&this.clock()>=860&&this.clock()<1320?{...promptText('interaction.till.order'),order:true,relief:true}:undefined)
   }
   shifts(){
     if(this.state.data.custody)return

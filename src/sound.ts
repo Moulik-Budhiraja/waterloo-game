@@ -1,3 +1,4 @@
+import {copy} from './things/localized-text-system/screen.ts'
 import type {Sample} from './things/environment-state/local.ts'
 import {roomPoint} from './things/environment-state/geometry.ts'
 import {AudioService,type Point,type Handle,type Family,type Bus,type Source} from './things/audio-system/index.ts'
@@ -432,7 +433,7 @@ export class Sound {
   }
   ui(){
     document.body.classList.toggle('audio',this.enabled)
-    this.button.title=this.enabled?'Mute sound':'Turn on sound'
+    this.button.title=copy(this.enabled?'audio-system.control.mute':'audio-system.control.on')
     this.button.setAttribute('aria-label',this.button.title)
     this.button.setAttribute('aria-pressed',String(this.enabled))
   }

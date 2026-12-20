@@ -1,3 +1,4 @@
+import {english,fixed} from './things/localized-text-system/screen.ts'
 import {onboardBus} from './terminal-plan.ts'
 import {pixel} from './perimeter-plan.ts'
 import {mathLocal} from './math-plan.ts'
@@ -27,10 +28,10 @@ export class Districts {
     }
     for(const s of plan.data.streets)if(s.type==='stream'&&s.name==='Laurel Creek')this.water.addBox(s,bounds(s.p),21)
   }
-  title(x:number,z:number,yaw?:number){
+  title(x:number,z:number,yaw?:number,describe?:(text:Destination['text'])=>void){
     const bus=onboardBus(x,z)
     if(bus)return (bus.go?'GO Transit ':'GRT ')+bus.head.replace(/ +/, ' · ')
-    for(const [i,p] of this.places.entries())if(Math.hypot(x-p.x,z-p.z)<[21,9,13,12,13,25,9,12,32,22][i])return p.label
+    for(const [i,p] of this.places.entries())if(Math.hypot(x-p.x,z-p.z)<[21,9,13,12,13,25,9,12,32,22][i]){describe?.(p.text);return p.label}
     if(x>1078&&x<1207&&z>480&&z<554){
       const [u,v]=pixel(x,z)
       if(u>15&&u<817&&v>42&&v<(u<194?384:494))return 'Perimeter Institute'
@@ -106,6 +107,9 @@ export class Districts {
     for(const l of this.plan.roads.at(x,z)||[]){
       if(l.type==='road'&&l.name&&nearLine(x,z,l.p,l.w*.5+3.18))return l.name
     }
-    return title||(this.campus&&inRing(x,z,this.campus)?'University of Waterloo':'Waterloo')
+    if(title)return title
+    const field=fixed(this.campus&&inRing(x,z,this.campus)?'map.location.campus':'map.location.city')
+    describe?.(field)
+    return english(field)
   }
 }

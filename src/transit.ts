@@ -1,3 +1,5 @@
+import {ref,literal} from './things/localized-text-system/index.ts'
+import {english} from './things/localized-text-system/screen.ts'
 import {Shift,Run} from './ion.ts'
 import * as T from 'three'
 import {cars,deck,joints,cabWall,passengerEnd,seatRows,section,windows,bellows,type Section} from './light-rail.ts'
@@ -322,10 +324,15 @@ export class Transit {
     return !!c&&(c.alarm||c.progress>.21)
   }
   title(){
+    const field=this.titleText()
+    return field&&english(field)
+  }
+  titleText(){
     const t=this.trains.find(v=>v.boarded)
     if(!t)return
     const s=t.state
-    return s.at>=0?platforms[s.at].name+' Station':'ION   •   '+platforms[s.next]?.name
+    const stop=platforms[s.at>=0?s.at:s.next]
+    if(stop)return ref(s.at>=0?'map.location.station':'map.location.train',{name:literal(stop.name)})
   }
   tick(dt:number,p:Walker,chase:Chase){
     if(this.shift){if(this.shift.serviceDay===undefined)this.shift.advance(dt);this.shift.gates=this.lights}

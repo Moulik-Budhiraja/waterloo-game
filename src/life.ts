@@ -1,3 +1,6 @@
+import {action,caption,type Caption} from './things/localized-text-system/controls.ts'
+import {ref} from './things/localized-text-system/index.ts'
+import {english} from './things/localized-text-system/screen.ts'
 import {reachReader,type Validator} from './tap.ts'
 import {clearPorterDesk} from './porter-hand.ts'
 import {steward} from './supply.ts'
@@ -21,7 +24,7 @@ import {lerp,wrap} from './geo.ts'
 type Seat={x:number,y:number,z:number,heading:number,point:ActionPoint,
   shift?:{from:ActionPoint,time:number,yaw:number}}
 export type Aim={x:number,y:number,pad:number}
-export type Offer={pet?:string,revision?:number,scope?:string,perform?:()=>void,label:string,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean,removeFrames?:boolean}
+export type Offer=Caption & {order?:boolean,relief?:boolean,pet?:string,revision?:number,scope?:string,perform?:()=>void,point?:ActionPoint,person?:Crowd['selected'][number],consume?:boolean,read?:boolean,dismiss?:boolean,removeFrames?:boolean}
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,press:.74,pool:1.15,foosball:.847}
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
@@ -52,7 +55,7 @@ export class Life{
   pets?:import('./pet-walk.ts').PetWalk
   deliveryTarget?:()=>number|undefined
   talk?:(r:Crowd['selected'][number])=>void
-  counterLabel?:(q:ActionPoint)=>string|undefined
+  counterLabel?:(q:ActionPoint)=>string|Caption & {order?:boolean,relief?:boolean}|undefined
   refill?:()=>boolean
   charge?:(type:NonNullable<ActionPoint['product']>,point:ActionPoint)=>boolean
   seat?:Seat
@@ -199,7 +202,7 @@ export class Life{
   }
   private collect(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,result:Offer[],aim?:Aim,service=false):Offer|undefined{
     if(!service&&!this.permits())return
-    if(this.folding)return {label:'Stop folding',point:this.folding.point}
+    if(this.folding)return {...action('interaction.action.fold'),point:this.folding.point}
     if(this.tap||this.motion||!p.grounded||this.seat?.point.slide)return
     if(cam.detail?.dismiss)return {label:cam.detail.dismiss,dismiss:true}
     const care=!service&&!aim&&!this.seat&&!this.product&&this.pets?.offer(p)
@@ -208,11 +211,11 @@ export class Life{
     const book=this.reading
     if(book&&book.opened!==undefined){
       if(p.elapsed<book.turn+.765)return
-      return {label:book.spread<guides[book.id].pages.length-1?'Turn page':'Close book',read:true}
+      return {...action(book.spread<guides[book.id].pages.length-1?'interaction.action.turn':'interaction.action.close'),read:true}
     }
     if(aim&&this.seat)return
-    const consume=this.product?{label:this.product==='drink'||this.product==='coffee'||this.product==='tea'?'Take a sip':'Take a bite',consume:true}:book?{label:'Read book',read:true}:undefined
-    if(this.seat)return consume||{label:'Stand up'}
+    const consume=this.product?{...action(this.product==='drink'||this.product==='coffee'||this.product==='tea'?'interaction.action.sip':'interaction.action.bite'),consume:true}:book?{...action('interaction.action.read'),read:true}:undefined
+    if(this.seat)return consume||action('interaction.action.stand')
     const phys=rooms.phys
     if(phys.passage||phys.riding&&!this.ride)return aim?undefined:consume
     const reachable=(q:{x:number,z:number,y:number},radius:number)=>
@@ -231,10 +234,11 @@ export class Life{
         }
         if(q.folding&&(book||this.product||!q.folding.available()||this.shirt.owner!=='player'||this.shirt.state!=='basket'||p.speed>.04||
           Math.abs(p.y-q.y)>.05||phys.blocked(q.x,q.y+.14,q.z,.299,1.56)))continue
-        if(q.label==='Play fetch'&&this.pets&&!this.pets.westOpen)continue
+        if(q.fetch&&this.pets&&!this.pets.westOpen)continue
         if(q.lawn&&!q.lawn.ready())continue
         if(q.route13&&this.commute&&!this.commute.offer(p))continue
-        const volley=q.volley?.hint()
+        const hint=q.volley?.text?.()
+        const volley=hint?english(hint):q.volley?.hint()
         if(q.volley&&!volley)continue
         if(q.slide&&Math.abs(q.y-p.y)>.302)continue
         if(q.hotSauce&&(!chickenBox(this.product)||this.hotLines>=sauceLimit||this.portions<4))continue
@@ -263,11 +267,13 @@ export class Life{
         // Window and aisle passengers can sit side by side on the ION.
         if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<(q.aisle?.441:.494)))continue
         if(!reachable(q,aim&&sit?2.344:q.radius))continue
-        let record:Offer={point:q,label:q.hotSauce?'Add hot sauce · line '+(this.hotLines+1):volley??(q.book!==undefined&&book?'Return book':q.label)}
+        let record:Offer=q.hotSauce?caption(ref('interaction.action.line',{line:this.hotLines+1})):volley?{label:volley,text:hint}:
+          q.book!==undefined&&book?action('interaction.action.return'):{label:q.label,text:q.text,order:!!q.product}
         if(!service){
-          if(q.product)record.label=this.counterLabel?.(q)??record.label
+          const counter=q.product&&this.counterLabel?.(q)
+          if(counter)record=typeof counter==='string'?{label:counter,order:q.till!=='biryani'}:counter
           if(q.book!==undefined)record=this.course?.(q)??record
-          if(q.lawn)record.label=q.lawn.target(cam.yaw,cam.pitch)
+          if(q.lawn)record={label:q.lawn.target(cam.yaw,cam.pitch)}
         }
         result.push({...record,point:q,scope})
       }
@@ -282,9 +288,9 @@ export class Life{
     for(const who of crowd.selected){
       if(consume&&!aim&&who.id!==steward&&who.id!==this.deliveryTarget?.())continue
       if(who.seat||crowd.encounters?.active.has(who.id)||!who.actor?.person.group.visible||!reachable(who,2.95))continue
-      result.push({label:this.talk?(who.id===steward?'Talk to Lin':'Talk'):'Wave hello',person:who})
+      result.push({...action(this.talk?(who.id===steward?'interaction.action.lin':'interaction.action.talk'):'interaction.action.wave'),person:who})
     }
-    if(!aim&&!consume&&wearingFrames(p))return {label:'Take off glasses',removeFrames:true}
+    if(!aim&&!consume&&wearingFrames(p))return {...action('interaction.action.remove'),removeFrames:true}
     return aim?undefined:consume
   }
   act(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,sound:Sound,aim?:Aim){
@@ -408,8 +414,8 @@ export class Life{
     }else if(sport){
       const yaw=(q.yaw??0)+Math.PI
       p.teleport(q.x,q.y,q.z,yaw)
-      this.hands.paddle=/table tennis/i.test(q.label)
-      this.hands.racket=/forehand|tennis/i.test(q.label)
+      this.hands.paddle=!!q.volley
+      this.hands.racket=!!q.racket
       const narrow=cam.camera.aspect<.995
       cam.lawn=q.lawn?.view
       if(q.volley)cam.table={x:q.x,z:q.z,heading:yaw,turn:narrow?.469:1.06}

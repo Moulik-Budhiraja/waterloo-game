@@ -1,3 +1,5 @@
+import {ref,type Reference} from './things/localized-text-system/index.ts'
+import {fixed,english} from './things/localized-text-system/screen.ts'
 import {liftReady} from './household.ts'
 import type {Connections} from './connections.ts'
 import * as T from 'three'
@@ -11,7 +13,8 @@ import {balances,action,carry,clock,distance,held,path,recover,start,working,typ
 
 const key='waterloo.households.v1'
 const nora=path[0],porch=path[6]
-const floorNames=['Nora','Lester sidewalk','bend by the lawn','north sidewalk','driveway','front walk','porch']
+const waypoints=['start','sidewalk','bend','north','driveway','walk','landing'] as const
+const compass=['n','ne','e','se','s','sw','w','nw'] as const
 export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,avatar:Person,traffic:Traffic,local:Local,chase:Chase,city:Connections,castData?:Town){
   const loader=new GLTFLoader()
   const town:Town=castData??await (await fetch('/assets/population.json')).json()
@@ -107,23 +110,27 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   }
   let motion:undefined|{key:string,point:Point,elapsed:number,heading:number,revision:number}
   function offer(){
-    if(failed)return ['save','Retry saving the book pickup']
+    const item=offerText()
+    return item&&[item[0],english(item[1])]
+  }
+  function offerText():[string,Reference]|undefined{
+    if(failed)return ['save',fixed('interaction.house.save')]
     if(preview||!free()||motion)return
     const phase=guard.resident?.()??s.phase
-    if(phase==='agreed'&&s.ground&&reachable(s.ground))return ['pickup','Pick up the box']
-    if(s.phase!=='carrying'&&byNora())return ['hello','Say hello to Nora']
-    if(s.phase==='agreed'&&s.ground&&near(s.ground,4))return ['find','Look toward the box']
+    if(phase==='agreed'&&s.ground&&reachable(s.ground))return ['pickup',fixed('interaction.house.pick')]
+    if(s.phase!=='carrying'&&byNora())return ['hello',fixed('interaction.house.hello')]
+    if(s.phase==='agreed'&&s.ground&&near(s.ground,4))return ['find',fixed('interaction.house.box')]
     if(s.phase==='carrying'){
-      if(s.next===7&&landing(porch))return ['drop','Set down the box on the porch']
-      if(landing(nora))return ['return','Set down the box by Nora']
-      if(s.next===7&&near(porch,2))return ['find','Look toward the porch step']
+      if(s.next===7&&landing(porch))return ['drop',fixed('interaction.house.porch')]
+      if(landing(nora))return ['return',fixed('interaction.house.nora')]
+      if(s.next===7&&near(porch,2))return ['find',fixed('interaction.house.step')]
       const q=path[Math.min(s.next,6)],dx=q.x-p.x,dz=q.z-p.z
-      const dir=['N','NE','E','SE','S','SW','W','NW'][(8+Math.round(Math.atan2(dx,-dz)*4/Math.PI))%8]
-      return ['guide',floorNames[Math.min(s.next,6)]+' · '+dir+' '+Math.ceil(distance(p,q))+' m']
+      const bearing=(8+Math.round(Math.atan2(dx,-dz)*4/Math.PI))%8
+      return ['guide',ref('interaction.house.guide',{place:waypoints[Math.min(s.next,6)],direction:compass[bearing],distance:Math.ceil(distance(p,q))})]
     }
-    if(near({x:449.003,z:-730.939},3.2))return ['talk',held(s)?'Ivo reserved the car until 5:02':'Ivo and Maya share this car']
-    if(actors[3].group.visible&&near(actors[3].group.position,1.55))return ['talk',working(s,cast[3])?'Bea · I’m here until nine. Nora’s home.':'Bea · Nora and I share this place.']
-    if(s.receipt&&near(porch,1.3))return ['talk','Books delivered by '+(s.handler==='player'?'you':'Ivo')]
+    if(near({x:449.003,z:-730.939},3.2))return ['talk',held(s)?fixed('interaction.house.car'):fixed('interaction.house.share')]
+    if(actors[3].group.visible&&near(actors[3].group.position,1.55))return ['talk',working(s,cast[3])?fixed('interaction.house.work'):fixed('interaction.house.home')]
+    if(s.receipt&&near(porch,1.3))return ['talk',fixed(s.handler==='player'?'interaction.house.player':'interaction.house.ivo')]
   }
   function act(){
     if(motion)return true
@@ -328,5 +335,5 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       books.position.set(0,-.189,-.35)
     }
   }
-  return {guard,get recovery(){return recovery},get busy(){return !!motion},onLester,town,s,actors,books,walkers,update,offer,act,save,get count(){return visible},get held(){return held(s)},get carrying(){return s.phase==='carrying'}}
+  return {guard,get recovery(){return recovery},get busy(){return !!motion},onLester,town,s,actors,books,walkers,update,offer,offerText,act,save,get count(){return visible},get held(){return held(s)},get carrying(){return s.phase==='carrying'}}
 }

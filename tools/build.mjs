@@ -1,3 +1,4 @@
+import {verifyShell} from './things/localized-text-system/shell.mjs'
 import {AsyncLocalStorage} from 'node:async_hooks'
 
 // Keep harness recordings, replays and instrumented passes on the same staged bytes.
@@ -50,6 +51,7 @@ function clonePublic(out){
 }
 
 async function build(out,view=false){
+  verifyShell()
   mkdirSync(out+'/assets',{recursive:true})
   copyFileSync('node_modules/three/examples/fonts/LICENSE',out+'/assets/helvetiker-license.txt')
   if(!view)cpSync('public',out,{recursive:true,force:true})

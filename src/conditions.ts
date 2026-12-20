@@ -1,7 +1,13 @@
-import {formatTime,skies,type Sky,type Waterloo} from './weather.ts'
+import {ref,literal} from './things/localized-text-system/index.ts'
+import {copy,phrase,revision,type StaticKey} from './things/localized-text-system/screen.ts'
+import {skies,type Sky,type Waterloo} from './weather.ts'
 import {el} from './hud.ts'
 import './conditions.css'
 
+const skyText:Record<Sky,StaticKey>={
+  Clear:'weather.sky.clear','Partly cloudy':'weather.sky.partly',Overcast:'weather.sky.cloudy',
+  Fog:'weather.sky.fog',Rain:'weather.sky.rain',Snow:'weather.sky.snow'
+}
 const glyphs:Record<Sky,string>={
   'Clear':'<circle cx="12" cy="12" r="4.4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
   'Partly cloudy':'<path d="M7 12a4 4 0 1 1 7-4M3 9h2M5 4l1 1M10 2v1m5 1 1-1M9 20h10a3.5 3.5 0 0 0 .5-7A5 5 0 0 0 10 12a4 4 0 1 0-1 8Z"/>',
@@ -43,7 +49,8 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
   const options=skies.map(sky=>{
     const b=document.createElement('button')
     b.type='button'
-    b.innerHTML=symbol(sky)+sky
+    b.innerHTML=symbol(sky)
+    b.append(document.createTextNode(copy(skyText[sky])))
     b.onclick=()=>permitted()&&w.set({...w.choice,sky},false)
     el('skies').append(b)
     return b
@@ -51,41 +58,48 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
   let previous=''
   const sync=()=>{
     const {minute,sky,sunrise,sunset}=w.value
-    const now=formatTime(minute),t=w.choice.minute===undefined,auto=!w.choice.sky
+    const k=Math.floor(minute),t=w.choice.minute===undefined,auto=!w.choice.sky
     const actual=w.status==='live'&&w.value.reported!==false
-    const temp=w.report&&w.value.reported!==false?' · '+Math.round(w.report.celsius)+'°C':''
-    const label=auto?(actual?'Live'+temp:w.status==='cached'?'Last update'+temp:w.status==='offline'?'Retry live':'Connecting'):'Use live weather'
+    const temp=w.report&&w.value.reported!==false?Math.round(w.report.celsius):undefined
     const station=w.value.reported!==false&&w.report?.source==='CYKF'
-    const identity=JSON.stringify([now,sky,sunrise,sunset,t,auto,label,station,w.status,temp])
+    const shifted=t&&w.projection&&Math.abs(w.projection()-w.wall())>=60000
+    const identity=JSON.stringify([revision(),k,sky,sunrise,sunset,t,auto,actual,station,w.status,temp,shifted,w.value.reported])
     if(previous===identity)return
     previous=identity
+    const now=phrase(ref('localized-text-system.value.time',{value:k}))
+    const degrees=(label:string)=>temp===undefined?label:phrase(ref('weather.report.temperature',{label:literal(label),value:temp}))
+    const label=auto?(actual?degrees(copy('weather.report.live')):w.status==='cached'?degrees(copy('weather.report.cached')):
+      copy(w.status==='offline'?'weather.report.retry':'weather.report.connect')):copy('weather.report.manual')
+    const skyName=copy(skyText[sky])
+    const summary=auto&&!w.report?copy(w.status==='offline'?'weather.report.offline':'weather.report.connect'):auto?degrees(skyName):skyName
     const src=el<HTMLAnchorElement>('source')
     src.hidden=w.value.reported===false
-    src.textContent=w.status==='offline'?'Live weather unavailable':station?'Waterloo Airport · Aviation Weather':'Weather by Open-Meteo'
+    src.textContent=copy(w.status==='offline'?'weather.source.unavailable':station?'weather.source.station':'weather.source.provider')
     src.href=station?'https://aviationweather.gov/data/metar/?id=CYKF':'https://open-meteo.com/'
-    follow.textContent=t?'Live':'Use live time'
+    follow.textContent=copy(t?'weather.time.live':'weather.time.restore')
     follow.setAttribute('aria-pressed',String(t))
-    follow.setAttribute('aria-label',t?'Following Waterloo time':'Return to live Waterloo time')
+    follow.setAttribute('aria-label',copy(t?'weather.time.follow':'weather.time.return'))
     weather.textContent=label
     weather.setAttribute('aria-pressed',String(auto&&actual))
-    el('summary').textContent=now+' · '+(auto&&!w.report?(w.status==='offline'?'Offline':'Connecting'):sky+(auto?temp:''))
+    el('summary').textContent=phrase(ref('weather.report.summary',{time:k,label:literal(summary)}))
     el('conditionsIcon').innerHTML=symbol(sky)
     const h=panel.querySelector('output')!
-    const shifted=t&&w.projection&&Math.abs(w.projection()-w.wall())>=60000
-    h.value=now+(shifted?' · Game time':'')
+    h.value=shifted?phrase(ref('weather.time.game',{time:k})):now
     h.setAttribute('aria-label',h.value)
-    const k=Math.floor(minute)
     bar.value=String(k)
     bar.setAttribute('aria-valuetext',now)
     const a=String(8+330*sunrise/1439),b=String(8+330*sunset/1439)
     el('arc').setAttribute('d','M'+a+' 34Q'+((Number(a)+Number(b))*.5)+' -24 '+b+' 34')
     el('rise').setAttribute('cx',a);el('set').setAttribute('cx',b)
     bar.style.setProperty('--t',k/1439*100+'%')
-    el('dawn').textContent='Sunrise '+formatTime(Math.round(sunrise))
-    el('dusk').textContent='Sunset '+formatTime(Math.round(sunset))
-    options.forEach((b,i)=>b.setAttribute('aria-pressed',String(skies[i]===sky)))
+    el('dawn').textContent=phrase(ref('weather.time.sunrise',{time:Math.round(sunrise)}))
+    el('dusk').textContent=phrase(ref('weather.time.sunset',{time:Math.round(sunset)}))
+    options.forEach((b,i)=>{
+      b.lastChild!.nodeValue=copy(skyText[skies[i]])
+      b.setAttribute('aria-pressed',String(skies[i]===sky))
+    })
   }
   w.onChange=sync
   sync()
-  return ()=>show(false,false)
+  return Object.assign(()=>show(false,false),{refreshText:sync})
 }

@@ -1,3 +1,4 @@
+import {action} from './things/localized-text-system/controls.ts'
 import * as T from 'three'
 import {clamp,lerp,local,smooth,wrap} from './geo.ts'
 import {Batch,PAINT,STEEL,STONE,WOOD,type V} from './mesh.ts'
@@ -162,7 +163,8 @@ export function dogPark(site:CampusProps){
   pen.add(ball,lab.mesh,collie.mesh)
   site.group.add(pen)
   let time=0,t=-1
-  site.interact(x,ground(x,z),z,'Play fetch',()=>{t=0},2.341,'toss',yaw)
+  const fetch=action('interaction.action.fetch')
+  Object.assign(site.interact(x,ground(x,z),z,fetch.label,()=>{t=0},2.341,'toss',yaw),{fetch:true,text:fetch.text})
   site.animate((dt,p)=>{
     time+=dt
     if(t>=0){t+=dt;if(t>7.786)t=-1}

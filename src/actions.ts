@@ -1,3 +1,4 @@
+import {action} from './things/localized-text-system/controls.ts'
 import type {LawnView} from './west-lawn-camera.ts'
 import {Grid,local} from './geo.ts'
 import type {Walker} from './physics.ts'
@@ -13,7 +14,7 @@ export type Slide={
 // yaw points out of its face, toward the person looking at it. Positive
 // pitch tilts the camera down onto e.g. a table exhibit.
 export type Inspection={x:number,y:number,z:number,yaw:number,width:number,height:number,seconds?:number,pitch?:number,dismiss?:string}
-export type ActionPoint={route13?:boolean,clinic?:{contact?:(next:number)=>number|false,display:(n:number)=>void},till?:'biryani',book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
+export type ActionPoint={text?:import('./things/localized-text-system/index.ts').Reference,fetch?:boolean,racket?:boolean,route13?:boolean,clinic?:{contact?:(next:number)=>number|false,display:(n:number)=>void},till?:'biryani',book?:number,motion?:Motion,yaw?:number,x:number,y:number,z:number,radius:number,label:string,run?:(note:PlayNote,heading?:number)=>void,repeat?:boolean,seat?:number,product?:Product,
   validator?:import("./tap.ts").Validator,
   renisonLunch?:boolean,
   folding?:ReturnType<typeof import('./fold.ts').counter>,
@@ -22,14 +23,14 @@ export type ActionPoint={route13?:boolean,clinic?:{contact?:(next:number)=>numbe
   inspect?:Inspection,
   hotSauce?:boolean,
   lawn?:{view:LawnView,ready:()=>boolean,target:(yaw:number,pitch:number)=>string},
-  volley?:{hint:()=>string|undefined,offset:()=>number},
+  volley?:{text?:()=>import('./things/localized-text-system/index.ts').Reference|undefined,hint:()=>string|undefined,offset:()=>number},
   left?:ActionPoint,right?:ActionPoint,
   aisle?:()=>{x:number,y:number,z:number,heading:number}}
 export class Activity {
   points=new Grid<ActionPoint>(12)
   updates:((dt:number,p:Walker)=>void)[]=[]
   seat(x:number,y:number,z:number,yaw:number){
-    const point:ActionPoint={x,y,z,radius:1.77,label:'Sit down',seat:yaw}
+    const point:ActionPoint={x,y,z,radius:1.77,...action('interaction.action.sit'),seat:yaw}
     this.points.add(point,x,z,2.35)
     return point
   }
@@ -41,7 +42,7 @@ export class Activity {
     return point
   }
   sauce(x:number,y:number,z:number){
-    this.points.add({x,y,z,label:'Add hot sauce',radius:1.456,hotSauce:true},x,z,1.456)
+    this.points.add({x,y,z,...action('interaction.action.sauce'),radius:1.456,hotSauce:true},x,z,1.456)
   }
   picnic(x:number,y:number,z:number,yaw:number){
     for(const s of [-1,1])for(const u of [-.45,.45]){

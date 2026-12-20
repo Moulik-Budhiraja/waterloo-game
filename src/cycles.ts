@@ -1,3 +1,5 @@
+import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
+import {fixed,english,phrase,revision} from './things/localized-text-system/screen.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type {Walker,Physics,Input} from './physics.ts'
@@ -48,7 +50,7 @@ export class Cycles {
   this.buying=0
   if(this.exchange||this.transition>0){
    this.exchange=this.transition=0
-   this.message=this.hasHelmet?'Maya is waiting with her helmet.':'Handoff stopped'
+   this.note=fixed(this.hasHelmet?'cycle.status.waiting':'cycle.status.stopped')
    this.save()
   }
  }
@@ -82,7 +84,10 @@ export class Cycles {
  distance=0
  segment=0
  offset=0
- message=''
+ private note?:Reference
+ private hold=false
+ private lastPanel=''
+ get message(){return this.note?english(this.note):''}
  vehicles=[0,1].map(i=>({at:bay(i).clone(),yaw:0,roll:0}))
  panel=document.createElement('button')
  extra=document.createElement('button')
@@ -107,7 +112,7 @@ export class Cycles {
 
   for(const [i,button] of [this.panel,this.extra].entries()){
    button.style.cssText='position:fixed;z-index:15;left:50%;transform:translateX(-50%);top:'+(15+i*51)+'px;background:#142c32;color:white;border:1px solid #b5d0c5;border-radius:12px;padding:10px;font:600 14px system-ui;width:max-content;max-width:90vw;touch-action:manipulation;pointer-events:auto'
-   button.onclick=()=>{if(!i||!button.textContent?.startsWith("Hold"))this.act(!!i);button.blur()}
+   button.onclick=()=>{if(!i||!this.hold)this.act(!!i);button.blur()}
    button.dataset.uiBody=i?'cycleExtra':'cycle'
    document.body.append(button)
   }
@@ -147,29 +152,29 @@ export class Cycles {
   if(this.exchange||this.transition>0){if(!secondary)this.cancel();return}
   if(this.transition||i<0||!this.enabled()||this.life.motion||this.life.seat||this.phys.riding)return
   const v=this.vehicles[i]
-  this.message=''
+  this.note=undefined
   if(this.mounted){
    if(this.speed>.01){this.speed=0;return}
    if(!secondary&&this.offered&&!this.hasHelmet){
-    this.offered=false;this.message="Maya: I won’t ride without a helmet.";return
+    this.offered=false;this.note=fixed('cycle.status.refuse');return
    }
    if(secondary&&i){
     if(this.passenger){
-     if(this.distance&&!this.arrived){this.message='Stop at the bay';return}
+     if(this.distance&&!this.arrived){this.note=fixed('cycle.status.bay');return}
      this.transition=-.85;this.passenger=false;this.guest=this.arrived?3-this.leg:this.leg
-     this.offered=false;this.message='Maya stepped off';return
+     this.offered=false;this.note=fixed('cycle.status.off');return
     }
     if(this.distance||this.guest!==1||this.leg!==1)return
-    if(!this.reachable(bay(1).x+1.15,bay(1).y-.65,2)){this.message='Out of reach';return}
-    if(!this.met){this.met=true;this.message='Maya: I need a ride to the station on Columbia.';return}
-    if(!g.spare&&!this.hasHelmet||!r.licensed||154+g.bagKg>162){this.message='Maya: I need a spare helmet and space.';return}
+    if(!this.reachable(bay(1).x+1.15,bay(1).y-.65,2)){this.note=fixed('cycle.status.reach');return}
+    if(!this.met){this.met=true;this.note=fixed('cycle.status.need');return}
+    if(!g.spare&&!this.hasHelmet||!r.licensed||154+g.bagKg>162){this.note=fixed('cycle.status.spare');return}
     if(this.hasHelmet){this.transition=.85;return}
-    if(!this.offered){this.offered=true;this.message='Maya: Yes, please. May I have the helmet?';return}
+    if(!this.offered){this.offered=true;this.note=fixed('cycle.status.accept');return}
     this.exchange=.001;return
    }
    if(secondary)return
    if(this.distance&&!this.arrived){this.recover();return}
-   if(this.passenger){this.message='Let Maya off first';return}
+   if(this.passenger){this.note=fixed('cycle.status.first');return}
    const arrived=this.arrived
    this.off()
    if(arrived&&!this.mounted){
@@ -180,12 +185,12 @@ export class Cycles {
   }
   if(!i&&!r.lease){
    if(secondary)return
-   if(!this.available||r.cents<100||r.debt||this.people().some(a=>Math.abs(a.y-this.p.y)<1.7&&Math.hypot(a.x-v.at.x,a.z-v.at.y)<.75)){this.message='Rental unavailable';return}
+   if(!this.available||r.cents<100||r.debt||this.people().some(a=>Math.abs(a.y-this.p.y)<1.7&&Math.hypot(a.x-v.at.x,a.z-v.at.y)<.75)){this.note=fixed('cycle.status.rental');return}
    this.available=false;r.lease=true;r.started=this.p.elapsed;return
   }
   if(i&&!r.title){
-   if(secondary||r.cents<550000){this.message='Sale declined';return}
-   if(!this.canTakeKey()){this.message='Move beside the right grip';return}
+   if(secondary||r.cents<550000){this.note=fixed('cycle.status.declined');return}
+   if(!this.canTakeKey()){this.note=fixed('cycle.status.grip');return}
    this.buying=.001;return
   }
   if(secondary){
@@ -194,13 +199,13 @@ export class Cycles {
     const due=100+35*Math.ceil((this.p.elapsed-r.started)/60)
     const remaining=Math.max(0,due-r.cents)
     if(this.city.money){
-     if(!this.city.money.rental(due)){this.message='Return payment unavailable';return}
+     if(!this.city.money.rental(due)){this.note=fixed('cycle.status.payment');return}
     }else r.cents=Math.max(0,r.cents-due)
     r.debt=remaining
     this.available=true;r.lease=this.helmet=false
-    this.message='Returned $'+(due/100).toFixed(2)
+    this.note=ref('cycle.status.returned',{amount:due})
    }else if(this.leg===2){
-    if(!this.atPump()){this.message="Move closer to pump 2";return}
+    if(!this.atPump()){this.note=fixed('cycle.status.pump');return}
     if(!this.nozzle){this.delivered=0;this.nozzle=1}
     else if(this.nozzle===1)this.nozzle=2
     else if(this.nozzle===2)this.nozzle=3
@@ -210,7 +215,7 @@ export class Cycles {
    return
   }
   if(this.nozzle){this.nozzle=0;return}
-  if(!g.helmet||g.bagKg>(i?84:7)||i&&(!r.licensed||!g.keys||this.fuel<=0)){this.message='Check gear, load and fuel';return}
+  if(!g.helmet||g.bagKg>(i?84:7)||i&&(!r.licensed||!g.keys||this.fuel<=0)){this.note=fixed('cycle.status.gear');return}
   if(!this.helmet){this.helmet=true;return}
   this.active=i;this.mounted=true;this.face(v,i?this.leg:0,0);this.sync();this.chase.place(v.yaw,.19)
  }
@@ -227,14 +232,14 @@ export class Cycles {
    if(this.phys.blocked(x,y+.04,z)||this.phys.wet(x,z))continue
    this.p.teleport(x,y,z,v.yaw);this.active=-1;this.transition=0;this.offered=this.passenger=this.mounted=this.helmet=false;this.changed();return
   }
-  this.message='Exit blocked'
+  this.note=fixed('cycle.status.blocked')
  }
  recover(){
   this.cancel()
   const i=this.active,v=this.vehicles[i]
   v.at.copy(bay(i));this.face(v,i,0);this.distance=this.segment=this.offset=this.speed=this.steering=this.lateral=0;this.offered=false
   if(i){this.leg=1;if(this.fuel<=0&&this.resident.cents>=16){this.fuel=.1;this.resident.cents-=16}}
-  this.sync();this.off();this.message='Recovered to plaza';this.save()
+  this.sync();this.off();this.note=fixed('cycle.status.recovered');this.save()
  }
  step(dt:number,input:Input){
   const i=this.active
@@ -271,7 +276,7 @@ export class Cycles {
   if(this.transition){
    const boarding=this.transition>0
    this.transition=Math.sign(this.transition)*Math.max(0,Math.abs(this.transition)-dt)
-   if(boarding&&!this.transition){this.passenger=true;this.message="Maya is aboard"}
+   if(boarding&&!this.transition){this.passenger=true;this.note=fixed('cycle.status.aboard')}
    this.speed=0;this.sync();return true
   }
   if(this.arrived||!this.enabled()){this.speed=0;this.sync();return true}
@@ -297,10 +302,10 @@ export class Cycles {
     const y=this.phys.height(x,z)
     if(this.phys.blocked(x,y+.04,z,i?.5:.41,2)||this.phys.wet(x,z)||
        this.people().some(person=>Math.abs(y-person.y)<1.8&&Math.hypot(person.x-x,person.z-z)<(i?.85:.77))){
-     this.speed=0;this.message='Yield';this.sync();return true
+     this.speed=0;this.note=fixed('cycle.status.yield');this.sync();return true
     }
    }
-   this.lateral=lane;this.message='';this.distance+=d;this.offset+=d;travel-=d;v.at.copy(q);v.roll+=d/(i?.326:.35)
+   this.lateral=lane;this.note=undefined;this.distance+=d;this.offset+=d;travel-=d;v.at.copy(q);v.roll+=d/(i?.326:.35)
    if(i)this.fuel=Math.max(0,this.fuel-d*(this.passenger?.000046:.00004))
    else this.charge=Math.max(0,this.charge-d*.003)
    if(this.offset>=len-1e-8){this.segment++;this.offset=0;if(this.segment===path.length-1){this.speed=0;break}}
@@ -440,8 +445,8 @@ export class Cycles {
       this.boughtAt=this.p.elapsed;r.cents-=550000;r.title=r.inventory.keys=true;this.city.data.keys.push('plaza-motorcycle');this.save()
       return true
      }
-     if(!(this.city.cycleTransfer?this.city.cycleTransfer(apply):apply()))this.message='Key transfer unavailable'
-    }else this.message='Move closer to the right grip'
+     if(!(this.city.cycleTransfer?this.city.cycleTransfer(apply):apply()))this.note=fixed('cycle.status.transfer')
+    }else this.note=fixed('cycle.status.closer')
     this.buying=0
    }
    if(r.title)key.position.copy(palm)
@@ -520,20 +525,49 @@ export class Cycles {
     new T.Vector3(203.37,y+1.93,-774.98),new T.Vector3(203.66,y+.56,-774.99),
     new T.Vector3(203.51,y+.43,(target.z-774.96)/2),target]),24,.021,7,false)
   }
-  const i=this.near(),r=this.resident
-  if(i!==this.messageBay||!this.enabled()){this.message='';this.messageBay=i}
-  this.panel.hidden=this.extra.hidden=i<0||!this.enabled()
-  this.panel.style.display=this.extra.style.display=this.panel.hidden?"none":"block"
+  const i=this.near()
+  if(i!==this.messageBay||!this.enabled()){this.note=undefined;this.messageBay=i}
+  const hidden=i<0||!this.enabled()
+  if(this.panel.hidden!==hidden){
+   this.panel.hidden=hidden
+   this.panel.style.display=hidden?'none':'block'
+  }
+  if(hidden){
+   if(!this.extra.hidden){this.extra.hidden=true;this.extra.style.display='none'}
+   this.lastPanel=''
+   return
+  }
+  this.refreshText()
+ }
+ refreshText(){
   if(this.panel.hidden)return
+  const i=this.messageBay,r=this.resident
   const need=i?!r.title:!r.lease
-  const label=this.buying?'Cancel purchase':this.exchange?'Cancel handoff':this.offered?'Keep spare':this.transition?(this.transition>0?'Cancel boarding':'Stepping off'):this.mounted?(this.speed?'Brake':this.distance&&!this.arrived?'Recover to plaza':'Dismount'):need?(i?'Buy motorcycle $5,500':'Rent $1 + 35¢/min'):this.nozzle?'Cancel':this.helmet?'Mount':'Fasten helmet'
+  const label=this.buying?fixed('cycle.action.buy-cancel'):this.exchange?fixed('cycle.action.handoff'):
+   this.offered?fixed('cycle.action.keep'):this.transition?fixed(this.transition>0?'cycle.action.cancel-ride':'cycle.action.leaving'):
+   this.mounted?fixed(this.speed?'cycle.action.brake':this.distance&&!this.arrived?'cycle.action.recover':'cycle.action.dismount'):
+   need?i?ref('cycle.action.buy',{amount:550000}):ref('cycle.action.rent',{amount:100,rate:35}):
+   fixed(this.nozzle?'cycle.action.cancel':this.helmet?'cycle.action.mount':'cycle.action.helmet')
+  const other=this.buying||this.transition||this.exchange?undefined:this.mounted?
+   this.passenger&&!this.speed&&(!this.distance||this.arrived)?fixed('cycle.action.unload'):
+   i&&!this.distance&&this.guest===1&&this.leg===1?fixed(!this.met?'cycle.action.talk':this.hasHelmet?'cycle.action.invite':
+    this.offered?'cycle.action.give':'cycle.action.offer'):this.arrived?undefined:fixed('cycle.action.hold'):
+   need?i?fixed('cycle.action.decline'):undefined:!i?fixed('cycle.action.return'):this.leg===2?
+    [fixed('cycle.action.take'),fixed('cycle.action.insert'),ref('cycle.action.pump',{amount:160}),fixed('cycle.action.stop'),fixed('cycle.action.replace')][this.nozzle]:undefined
+  this.hold=other?.key==='cycle.action.hold'
+  const id=JSON.stringify([revision(),innerWidth,innerHeight,this.note,label,other,r.cents,i?this.fuel.toFixed(2):Math.floor(this.charge)])
+  if(id===this.lastPanel)return
+  this.lastPanel=id
+  this.extra.hidden=!other;this.extra.style.display=other?'block':'none'
   this.panel.style.maxWidth=innerWidth<760?'90vw':'48vw'
-  this.panel.style.top=innerWidth<760?'min(230px, 29vh)':'15px'
-  this.extra.style.top=innerWidth<760?'calc(min(230px, 29vh) + 50px)':'66px'
-  this.panel.textContent=[this.message,'R · '+label,'$'+(r.cents/100).toFixed(2),i?this.fuel.toFixed(2)+' L':Math.floor(this.charge)+'%'].filter(Boolean).join('   ')
-  const other=this.buying||this.transition||this.exchange?'':this.mounted?(this.passenger&&!this.speed&&(!this.distance||this.arrived)?'Let Maya off':i&&!this.distance&&this.guest===1&&this.leg===1?(!this.met?'Talk to Maya':this.hasHelmet?'Invite Maya aboard':this.offered?'Hand over helmet':'Offer ride'):this.arrived?'':'Hold forward to ride · A/D steer'):need?(i?'Decline':''):!i?'Return bike':this.leg===2?['Take nozzle','Insert nozzle','Pump · $1.60/L','Stop pump','Replace nozzle'][this.nozzle]:''
+  const belowTitle=(document.getElementById('place')?.getBoundingClientRect().bottom??0)+12
+  this.panel.style.top=innerWidth<760?'min(230px, 29vh)':Math.max(86,belowTitle)+'px'
+  this.panel.style.whiteSpace='pre-wrap'
+  const values={action:literal(phrase(label)),amount:r.cents}
+  const control=phrase(i?ref('cycle.panel.motor',{...values,fuel:this.fuel}):ref('cycle.panel.bike',{...values,charge:Math.floor(this.charge)/100}))
+  this.panel.textContent=this.note?phrase(ref('cycle.panel.status',{note:literal(phrase(this.note)),control:literal(control)})):control
   this.extra.style.top=(this.panel.offsetTop+this.panel.offsetHeight+8)+'px'
-  this.extra.hidden=!other;this.extra.style.display=other?"block":"none";this.extra.textContent=other.startsWith('Hold')?other:'F · '+other
+  this.extra.textContent=!other?'':this.hold?phrase(other):phrase(ref('cycle.panel.secondary',{action:literal(phrase(other))}))
  }
 }
 export async function installCycles(scene:T.Scene,...args:ConstructorParameters<typeof Cycles> extends [T.Group,...infer A]?A:never){

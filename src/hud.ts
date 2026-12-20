@@ -1,20 +1,24 @@
+import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
+import {copy,fixed,english,phrase,revision,scale} from './things/localized-text-system/screen.ts'
 import {CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,type Pt,type Ring} from './geo.ts'
 import {mapAreas,type Campus} from './data.ts'
 import type {Room} from './room.ts'
 import {onStair,stairLength,type Walker} from './physics.ts'
 export const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
-export type Destination={label:string,x:number,z:number,yaw:number,pitch:number}
+export type Destination={label:string,text?:Reference,x:number,z:number,yaw:number,pitch:number}
+function destination(text:Reference){return {text,label:english(text)}}
+const location=(name:string)=>ref('map.location.name',{name:literal(name)})
 export const places:Destination[]=[
-  {label:'Arts Quad',x:57.8,z:58.1,yaw:1.438,pitch:.084},
-  {label:'University Shops Plaza',x:268.4,z:-239.2,yaw:.534,pitch:.069},
-  {label:'Engineering 7',x:161.3,z:-371.445,yaw:-3.427,pitch:.024},
-  {label:'Davis Centre',x:21.41,z:-319.976,yaw:1.833,pitch:-.112},
-  {label:'Student Life Centre',x:-240.469,z:-259.437,yaw:1.801,pitch:-.074},
-  {label:'Laurel Creek',x:-217,z:-25.8,yaw:-1.76,pitch:.31},
-  {label:'Waterloo Park',x:839.99,z:336.23,yaw:.71057,pitch:.093},
-  {label:'Warrior Field',x:-630.98,z:-460.478,yaw:.10777,pitch:-.013},
-  {label:'Silver Lake',x:1087.094,z:376.925,yaw:-2.77439,pitch:.07},
-  {label:'Perimeter Institute',x:1219.8,z:505.07,yaw:1.353,pitch:-.167}
+  {...destination(fixed('map.location.quad')),x:57.8,z:58.1,yaw:1.438,pitch:.084},
+  {...destination(fixed('map.location.shops')),x:268.4,z:-239.2,yaw:.534,pitch:.069},
+  {...destination(fixed('map.location.engineering')),x:161.3,z:-371.445,yaw:-3.427,pitch:.024},
+  {...destination(fixed('map.location.davis')),x:21.41,z:-319.976,yaw:1.833,pitch:-.112},
+  {...destination(fixed('map.location.student')),x:-240.469,z:-259.437,yaw:1.801,pitch:-.074},
+  {...destination(fixed('map.location.creek')),x:-217,z:-25.8,yaw:-1.76,pitch:.31},
+  {...destination(fixed('map.location.park')),x:839.99,z:336.23,yaw:.71057,pitch:.093},
+  {...destination(fixed('map.location.field')),x:-630.98,z:-460.478,yaw:.10777,pitch:-.013},
+  {...destination(fixed('map.location.lake')),x:1087.094,z:376.925,yaw:-2.77439,pitch:.07},
+  {...destination(fixed('map.location.perimeter')),x:1219.8,z:505.07,yaw:1.353,pitch:-.167}
 ]
 const atlasWidth=2*(RADIUS+PARK_REACH+167),mapWidth=2949,mapShift=117
 const outline:Ring=[]
@@ -77,10 +81,55 @@ export class Hud {
   data:Campus
   mapEvent?:(event:'open'|'close'|'weather'|'back'|'clear'|'pin'|'travel'|'failed'|'cancel')=>void
   private pinGeneration=0
+  private pinText?:[Reference,Reference]
+  private targets:{row:HTMLButtonElement,pin:HTMLButtonElement,text:Reference}[]=[]
+  private metres=200
+  private titleRevision=-1
+  private titleText?:Reference
+  private radar?:{p:Walker,room?:Room,onBridge:boolean}
+  controlsText?:()=>void
+  private writePin(){
+    if(!this.pinText)return
+    const [meta,name]=this.pinText.map(phrase)
+    if(el('pinMeta').textContent!==meta)el('pinMeta').textContent=meta
+    if(el('pinName').textContent!==name)el('pinName').textContent=name
+  }
+  rejectPin(){
+    this.pinText=[fixed('map.pin.retry'),fixed('map.pin.stale')]
+    this.writePin()
+  }
+  private writeTitle(){
+    const title=phrase(this.titleText??location(this.title))
+    this.name.textContent=el('overlay').hidden?title:copy('map.page.title')
+    this.titleRevision=revision()
+    const description=phrase(ref(this.radar?.room?'map.radar.indoors':'map.radar.outdoors',{place:literal(title)}))
+    // Icon layers own the button's aria-describedby, which takes precedence
+    // over aria-description. Keep the orientation on the visible place too.
+    el('map').setAttribute('aria-description',description)
+    if(el('overlay').hidden)this.name.setAttribute('aria-description',description)
+    else this.name.removeAttribute('aria-description')
+  }
+  refreshText(){
+    for(const {row,pin,text} of this.targets){
+      const label=phrase(text)
+      if(row.lastChild!.nodeValue!==label)row.lastChild!.nodeValue=label
+      row.ariaLabel=pin.title=pin.ariaLabel=label
+    }
+    el('scale').textContent=phrase(ref('map.page.scale',{metres:this.metres}))
+    this.writePin()
+    if(this.radar){
+      this.writeTitle()
+      const {p,room,onBridge}=this.radar
+      this.drawRadar(p,this.cam,room,onBridge)
+    }
+    this.lift?.refreshText()
+    this.controlsText?.()
+  }
   mark?:(x:number,z:number)=>(Destination&{offset:number})|undefined
   preview?:<T>(target:Pt,query:()=>T)=>Promise<T|undefined>
   clearPin(){
     this.pinGeneration++
+    this.pinText=undefined
     el('pin').hidden=el('pinTravel').hidden=true
     el('conditions').hidden=false
     el('depart').onclick=null
@@ -100,8 +149,12 @@ export class Hud {
     for(const [i,v] of places.entries()){
       const row=document.createElement('button'),pin=document.createElement('button')
       const digit=(i+1)%10
-      row.innerHTML='<span class="num">'+digit+'</span>'+v.label
+      const num=document.createElement('span')
+      num.className='num';num.textContent=String(digit);num.setAttribute('aria-hidden','true')
+      row.append(num,document.createTextNode(v.label))
+      this.targets.push({row,pin,text:v.text??location(v.label)})
       row.dataset.place=pin.dataset.place=String(i)
+      row.ariaLabel=v.label
       pin.className='num';pin.textContent=String(digit);pin.title=v.label;pin.ariaLabel=v.label;pin.tabIndex=-1
       pin.style.left=(50+100*(v.x-CENTER[0]-mapShift)/mapWidth)+'%'
       pin.style.top=(50+100*(v.z-CENTER[1])/mapWidth)+'%'
@@ -128,8 +181,9 @@ export class Hud {
     el('pinTravel').hidden=false
     el('depart').hidden=!q
     el('depart').onclick=q?()=>this.permitted()&&generation===this.pinGeneration&&this.teleport(-1,q):null
-    el('pinMeta').textContent=q?(q.offset?'Safe landing · '+q.offset+' m from pin':'Dropped pin'):'Choose another point'
-    el('pinName').textContent=q?.label|| (insideWorld(x,z)?'No clear landing nearby':'Outside the playable area')
+    this.pinText=q?[q.offset?ref('map.pin.offset',{metres:q.offset}):fixed('map.pin.dropped'),q.text??location(q.label)]:
+      [fixed('map.pin.retry'),fixed(insideWorld(x,z)?'map.pin.blocked':'map.pin.outside')]
+    this.writePin()
     this.mapEvent?.('pin')
     if(!q)return
     pin.style.left=50+100*(q.x-CENTER[0]-mapShift)/mapWidth+'%'
@@ -206,7 +260,7 @@ export class Hud {
   private mapFrame=''
   map(p:Walker) {
     const opening=el('overlay').hidden
-    if(opening)this.name.textContent='Campus Map'
+    if(opening){this.name.textContent=copy('map.page.title');this.name.removeAttribute('aria-description')}
     if(opening){document.body.classList.add('paused');el('overlay').hidden=false;this.mapEvent?.('open')}
     const size=this.chart.clientWidth
     this.mapPose={x:p.x,z:p.z,yaw:this.cam,indoors:this.mapPose?.indoors??false}
@@ -227,21 +281,30 @@ export class Hud {
     this.orientPin()
     const metres=size<530?500:200
     el('scale').style.width=(metres*size/mapWidth)+'px'
-    el('scale').textContent=metres+' m'
+    this.metres=metres
+    el('scale').textContent=phrase(ref('map.page.scale',{metres}))
     if(opening||!this.mapEvent)this.highlight(places.map(a=>Math.hypot(a.x-p.x,a.z-p.z)).reduce((j,d,i,a)=>d<a[j]?i:j,0))
     this.mapDraw?.()
   }
   resume(){
     this.clearPin()
-    document.body.classList.remove('paused');el('overlay').hidden=true;this.name.textContent=this.title
+    document.body.classList.remove('paused');el('overlay').hidden=true;this.writeTitle()
     this.mapEvent?.('close')
     el('scene').focus({preventScroll:true})
   }
-  draw(p:Walker,yaw:number,title:string,room?:Room,onBridge=false){
+  draw(p:Walker,yaw:number,title:string,room?:Room,onBridge=false,text?:Reference){
     this.cam=yaw
-    if(this.title!==title){this.name.textContent=title;this.title=title
-      el('place').classList.toggle('campus-title',title==='University of Waterloo')}
+    const changed=this.title!==title||this.titleText?.key!==text?.key||this.titleRevision!==revision()||this.radar?.room!==room
+    this.radar={p,room,onBridge}
+    if(changed){
+      this.title=title;this.titleText=text
+      this.writeTitle()
+      el('place').classList.toggle('campus-title',text?.key==='map.location.campus')
+    }
     el('boundary').hidden=insideWorld(p.x,p.z,4)
+    this.drawRadar(p,yaw,room,onBridge)
+  }
+  private drawRadar(p:Walker,yaw:number,room:Room|undefined,onBridge:boolean){
     const g=this.mini.getContext('2d')!,w=this.mini.width,s=w/this.mapProjection.radarWidth
     g.save()
     g.fillStyle=ink;g.fillRect(0,0,w,w)
@@ -254,7 +317,7 @@ export class Hud {
     const u=p.x-CENTER[0],v=p.z-CENTER[1],f=this.atlas.width/atlasWidth
     g.drawImage(this.atlas,(u+atlasWidth/2-156)*f,(v+atlasWidth/2-156)*f,312*f,312*f,u-156,v-156,312,312)
     g.strokeStyle=yellow;g.lineWidth=1.6;line(g,outline,true);g.stroke()
-    g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';g.font='700 13px Inter,sans-serif';g.strokeStyle=ink;g.lineWidth=3
+    g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';g.font='700 '+13*scale()+'px Inter,sans-serif';g.strokeStyle=ink;g.lineWidth=3
     for(const {p:pt,text} of this.labels){
       const d=Math.hypot(pt[0]-p.x,pt[1]-p.z)
       if(d>97||d<16)continue
@@ -264,8 +327,8 @@ export class Hud {
     }
     g.restore()
     cursor(g,0,1.19)
-    g.rotate(yaw);g.translate(0,-91);g.rotate(-yaw)
-    g.beginPath();g.arc(0,0,9.65,0,Math.PI*2);g.fillStyle=ink;g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='700 12px Inter,sans-serif';g.fillText('N',0,0)
+    g.rotate(yaw);g.translate(0,-(101-10*scale()));g.rotate(-yaw)
+    g.beginPath();g.arc(0,0,9.65*scale(),0,Math.PI*2);g.fillStyle=ink;g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='700 '+12*scale()+'px Inter,sans-serif';g.fillText(copy('map.radar.north'),0,0)
     g.restore()
     this.mapPose={x:p.x,z:p.z,yaw,indoors:!!room||onBridge}
     this.mapDraw?.()
@@ -327,11 +390,13 @@ export class Hud {
     const label=(text:string,x:number,z:number,bg:string,fg:string)=>{
       const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz)*zoom
       if(d<14)return
-      const k=Math.min(1,78/d)
-      g.save();g.translate(p.x+dx*k,p.z+dz*k);g.rotate(-yaw);g.scale(1/zoom,1/zoom)
-      g.font='700 11px Inter,sans-serif';g.textAlign='center';g.textBaseline='middle'
+      g.save()
+      g.font='700 '+11*scale()+'px Inter,sans-serif';g.textAlign='center';g.textBaseline='middle'
       const w=g.measureText(text).width+8
-      g.fillStyle=bg;g.fillRect(-w/2,-8,w,16)
+      const reach=Math.max(0,Math.min(78,99-Math.hypot(w/2,8*scale())))
+      const k=Math.min(1,reach/d)
+      g.translate(p.x+dx*k,p.z+dz*k);g.rotate(-yaw);g.scale(1/zoom,1/zoom)
+      g.fillStyle=bg;g.fillRect(-w/2,-8*scale(),w,16*scale())
       g.fillStyle=fg;g.fillText(text,0,0)
       g.restore()
     }
@@ -339,7 +404,7 @@ export class Hud {
     const doors=floors.flatMap(q=>q.ground?q.l.doors:[]).sort(byDistance)
     const lifts=floors.flatMap(q=>q.elevators).sort(byDistance)
     if(!onBridge){
-      if(doors[0])label('EXIT',doors[0].x,doors[0].z,'#207259','#f3fcf6')
+      if(doors[0])label(copy('map.radar.exit'),doors[0].x,doors[0].z,'#207259','#f3fcf6')
       if(lifts[0])label('↕',lifts[0].x,lifts[0].z,yellow,ink)
     }
     for(const path of r.plan.paths){

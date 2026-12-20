@@ -345,3 +345,37 @@ body.ui-ready {
 .ui-ready #phonePanel:not(.handset)>button{position:absolute;top:4px;right:4px;margin:0;background:none}
 .ui-ready #phonePanel:not(.handset) strong{padding-right:36px}
 .ui-ready [data-capture=passive] :is(input,button){pointer-events:none!important}
+
+/* Preserve compact chart geometry. At larger type the list scrolls independently. */
+#status,#retry{font-size:calc(15px * var(--ui-text,var(--boot-text,1)))}
+#retry{min-height:44px}
+[data-text-scaled] #lift h2{font-size:calc(13px * var(--ui-text));overflow-wrap:anywhere}
+[data-text-scaled] #lift strong{font-size:calc(20px * var(--ui-text));overflow-wrap:anywhere}
+[data-text-scaled] #lift #stops button{font-size:calc(17px * var(--ui-text));min-height:calc(48px * var(--ui-text))}
+[data-text-scaled] #lift #stops small{font-size:calc(10px * var(--ui-text));letter-spacing:normal;overflow-wrap:anywhere}
+[data-text-scaled] #closeLift{flex-shrink:0}
+[data-text-scaled] :is(#act,#boundary,#primary,[data-ui-body]){font-size:calc(14px * var(--ui-text))!important;overflow-wrap:anywhere}
+[data-text-scaled] #act{max-width:80vw;flex-wrap:wrap;justify-content:center}
+[data-text-scaled] #primary{max-width:35vw}
+[data-text-scaled] #help,[data-text-scaled] .brand{display:none}
+[data-text-scaled] #travel{justify-content:start;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;min-height:0;max-height:calc(100dvh - 132px);padding:4px}
+[data-text-scaled] #travel nav{grid-template-columns:1fr;grid-template-rows:none;min-height:max-content}
+[data-text-scaled] #travel nav button{height:auto;min-height:44px;max-height:none;padding-block:5px}
+[data-text-scaled] #travel :is(button:not(.num),h2,small,#summary,#pinName){font-size:calc(14px * var(--ui-text));overflow-wrap:anywhere}
+[data-text-scaled] #travel :is(.conditionsMeta,#pinTravel){height:auto;flex-wrap:wrap}
+[data-text-scaled] #travel #pinName{white-space:normal;overflow:visible}
+@media(max-aspect-ratio:11/10){
+  [data-text-scaled] #travel{max-height:calc(52dvh - 52px)}
+  [data-text-scaled] #chart{flex-shrink:0}
+}
+
+.lifting #primary{visibility:hidden}
+@media(pointer:coarse),(max-width:620px){
+  .ui-ready #primary:not([hidden]){max-width:31vw;overflow-wrap:anywhere;padding-inline:8px}
+  .ui-ready:has(#primary:not([hidden])) #act{bottom:max(24%,calc(max(62px,env(safe-area-inset-bottom)) + 128px))}
+  [data-text-scaled] .ui-ready #primary:not([hidden]){max-width:calc(50vw - 24px)}
+  [data-text-scaled] .ui-ready:has(#primary:not([hidden])) #act{bottom:max(28%,calc(max(62px,env(safe-area-inset-bottom)) + 173px))}
+}
+@media(max-height:385px) and (orientation:landscape){
+  .ui-ready:has(#primary:not([hidden])) #act{bottom:24%}
+}

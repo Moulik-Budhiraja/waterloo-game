@@ -7,7 +7,11 @@ import assert from 'node:assert/strict'
 import {withGame} from './build.mjs'
 import {vectors,invalid} from './vectors.mjs'
 
-assert.equal(process.argv[2],'1')
+import {live} from './live.mjs'
+import {verifyShell} from './shell.mjs'
+const milestone=Number(process.argv[2])
+assert([1,2].includes(milestone))
+verifyShell()
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+'/')&&out!==process.cwd(),'Keep evidence outside source')
 mkdirSync(out,{recursive:true})
@@ -15,6 +19,7 @@ const epoch=Date.parse('2026-12-19T17:00:00Z')
 const store='waterloo.thing.1.localized-text-system'
 const cases=[[1,'UTC'],[1,'UTC',true],[2,'UTC'],[2,'Asia/Tokyo'],[3,'UTC'],[9,'UTC']]
 
+if(milestone===2)cases.unshift([4,'UTC'],[5,'UTC'])
 await withGame(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -34,11 +39,12 @@ await withGame(out,async root=>{
 async function check(page,url,number,width,zone,blocked){
   const test=[number,width,zone.replace('/','-'),blocked?'denied':'normal'].join('-')
   console.log(test)
-  const errors=[],fonts=new Set()
+  const errors=[],fonts=new Set(),injected=[]
   page.on('request',r=>{if(r.resourceType()==='font')fonts.add(new URL(r.url()).pathname)})
   page.on('console',m=>{
     if(m.type()==='error'&&!(number===3&&m.text().includes('localized-text-system setup Error: text provider rollback'))){
-      console.error(m.text());errors.push(m.text())
+      if(number===4&&/503 \(Service Unavailable\)|exchange\.glb.*503/.test(m.text()))injected.push(m.text())
+      else {console.error(m.text());errors.push(m.text())}
     }
   })
   page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
@@ -77,23 +83,27 @@ async function check(page,url,number,width,zone,blocked){
       await page.evaluate(t=>{window.at=t;walk.ui.seek(t-Date.parse('2026-12-19T17:00:00Z'))},epoch+ms)
       ms+=40
     }
-    const pose=async()=>page.evaluate(async wide=>{
+    const pose=async(library=false)=>page.evaluate(async ([wide,library])=>{
       const w=walk,c=w.chase.camera,p=w.p
       w.waterloo.set({sky:'Clear',minute:720})
+      w.chase.distance=4.85
       await w.go(57.8,58.1,1.438,.084)
+      if(library){
+        const l=w.plan.layouts.find(l=>l.b.ref==='LIB')
+        await w.go(...l.origin,0)
+        const r=w.rooms.load(l);w.rooms.enter(r)
+        p.teleport(r.lift.x,r.y,r.lift.z,r.lift.angle);w.chase.place(r.lift.angle,.063)
+        await r.ready;w.update(0,true)
+      }
       // Chase chooses its lens during the snap. Set the recording lens afterwards.
       c.fov=56;c.updateProjectionMatrix();c.updateMatrixWorld()
-      if(wide){
-        c.position.lerp({x:p.x,y:p.y+1.4,z:p.z},.2);c.position.y+=.35
-        c.fov=76;c.updateProjectionMatrix();c.lookAt(p.x,p.y+1.2,p.z);c.updateMatrixWorld()
-      }
       w.render();w.ui.resetTrace()
       return {place:document.querySelector('h1').textContent,y:w.info().y,eye:c.position.toArray(),fov:c.fov}
-    },wide)
+    },[wide,library])
     await page.evaluate(()=>textProbe.reset())
     const start=await pose()
     assert.equal(start.place,'Arts Quad')
-    assert.equal(start.fov,wide?76:56)
+    assert.equal(start.fov,56)
     assert(Math.abs(start.y-5.207)<.01)
     rows.push(start)
     const snapshot=async(name,image=true)=>{
@@ -103,7 +113,9 @@ async function check(page,url,number,width,zone,blocked){
         value:n.value?.value,focused:n.properties?.find(p=>p.name==='focused')?.value.value}))
       if(image){
         const path=prefix+'-'+name+'.jpg'
-        await page.screenshot({path,quality:94,timeout:90000})
+        if(wide)await page.evaluate(()=>textProbe.camera(true))
+        try{await page.screenshot({path,quality:94,timeout:90000})}
+        finally{if(wide)await page.evaluate(()=>textProbe.camera(false))}
         assert(statSync(path).size>0)
       }
       rows.push({name,ms:ms-40,state,ax})
@@ -123,6 +135,36 @@ async function check(page,url,number,width,zone,blocked){
     }
     const configure=async patch=>{await at();return page.evaluate(p=>textProbe.configure(p),patch)}
     const preview=async(patch,index)=>{await at();return page.evaluate(([p,i])=>textProbe.preview(p,i),[patch,index])}
+    async function compare(){
+      if(wide)await page.evaluate(()=>textProbe.camera(true))
+      try{
+        const counters=await page.evaluate(async()=>{
+          const read=()=>{
+            walk.render()
+            const {calls,triangles,textures}=walk.info()
+            return [calls,triangles,textures]
+          }
+          let last=read(),count=0
+          for(let i=0;i<40&&count<3;i++){
+            await new Promise(requestAnimationFrame)
+            const next=read()
+            count=JSON.stringify(last)===JSON.stringify(next)?count+1:0
+            last=next
+          }
+          if(count!==3)throw Error('Unsettled render')
+          const ui=[...document.querySelectorAll('.ui-menu,#phonePanel,#hud,#place,#credit,#crosshair,#lift,#overlay')]
+          const original=ui.map(n=>n.style.opacity)
+          ui.forEach(n=>n.style.opacity='0')
+          const hidden=read()
+          ui.forEach((n,i)=>n.style.opacity=original[i])
+          return [last,hidden,read()]
+        })
+        assert.deepEqual(counters[0],counters[1])
+        assert.deepEqual(counters[1],counters[2])
+        return counters
+      }finally{if(wide)await page.evaluate(()=>textProbe.camera(false))}
+    }
+    if(number===4||number===5)await live({number,width,page,pose,rows,configure,snapshot,at,ready,injected,prefix,compare})
     if(number===1){
       await publish()
       const en=await snapshot('wallet')
@@ -274,29 +316,7 @@ async function check(page,url,number,width,zone,blocked){
         if(rows.length>1)await configure({locale})
         const sample=await snapshot(locale+'-'+ms)
         assert.equal(sample.settings.locale,locale)
-        const counters=await page.evaluate(async()=>{
-          const read=()=>{
-            walk.render()
-            const {calls,triangles,textures}=walk.info()
-            return [calls,triangles,textures]
-          }
-          let last=read(),count=0
-          for(let i=0;i<40&&count<3;i++){
-            await new Promise(requestAnimationFrame)
-            const next=read()
-            count=JSON.stringify(last)===JSON.stringify(next)?count+1:0
-            last=next
-          }
-          if(count!==3)throw Error('Unsettled render')
-          const ui=[...document.querySelectorAll('.ui-menu,#phonePanel,#hud,#place,#credit,#crosshair,#lift,#overlay')]
-          const original=ui.map(n=>n.style.opacity)
-          ui.forEach(n=>n.style.opacity='0')
-          const hidden=read()
-          ui.forEach((n,i)=>n.style.opacity=original[i])
-          return [last,hidden,read()]
-        })
-        assert.deepEqual(counters[0],counters[1])
-        assert.deepEqual(counters[1],counters[2])
+        const counters=await compare()
         rows.push({locale,counters})
       }
       const stable=await page.evaluate(()=>textProbe.stable())

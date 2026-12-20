@@ -1,3 +1,4 @@
+import {fixed} from '../localized-text-system/screen.ts'
 import type {WebGLRenderer} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Chase} from '../../camera.ts'
@@ -30,7 +31,7 @@ export function fixture(ctx:Context,s:InteractionArbitration,read:(yaw:number)=>
   function show(w?:Winner){
     const l=game().lift
     l.prompt.classList.remove('petAction')
-    l.sync(w?.label,'',w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'))
+    l.sync(w?.label,'',w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'),'E',w?.text)
   }
   function unload(){while(disposers.length)disposers.pop()!()}
   function dispose(){
@@ -41,7 +42,7 @@ export function fixture(ctx:Context,s:InteractionArbitration,read:(yaw:number)=>
     unload()
     for(const q of probes){
       const [x,y,z]=target(q.at??q.id)
-      const o:Offer={id:'seat',generation:1,slot:'interact',verb:'sit',revision:1,label:'Sit down',priority:q.priority??0,
+      const o:Offer={id:'seat',generation:1,slot:'interact',verb:'sit',revision:1,label:'Sit down',text:fixed('interaction.action.sit'),priority:q.priority??0,
         kind:'seat',intent:'sit',context:{owner:'life',target:q.id},policy:q.hold?{duration:.4,on:'crossing',tap:true}:undefined,
         space:{base:{x,y:5.664,z},aim:{x,y,z},radius:.317,reach:q.reach??1.77,allowance:q.allowance??.79}}
       const index=new LocalIndex<Offer>()

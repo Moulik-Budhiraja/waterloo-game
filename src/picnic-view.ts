@@ -1,3 +1,4 @@
+import {fixed,english} from './things/localized-text-system/screen.ts'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type {Group} from 'three'
 import {Person} from './people.ts'
@@ -50,21 +51,21 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
     const s=state.data.picnic
     if(!s||s.checked||!free()||weather.value.storm)return
     if(Math.floor((city.workDay()-s.day)*1440+city.clock())!==s.minute)return
-    if(s.bag&&near(1143.1,342.94,1.25)&&Math.sin(cam.yaw)>.65&&life.visible(p,phys,1142.1, floor(1142.1,342.94),342.94))return 'Empty bag'
+    if(s.bag&&near(1143.1,342.94,1.25)&&Math.sin(cam.yaw)>.65&&life.visible(p,phys,1142.1, floor(1142.1,342.94),342.94))return fixed('interaction.picnic.empty')
     if(!near(1151.414,344.771,1.25))return
-    if(s.minute>=1980)return s.loose?'Pick up paper':s.bag?'Check bag':'Inspect ground'
+    if(s.minute>=1980)return s.loose?fixed('interaction.picnic.pick'):s.bag?fixed('interaction.picnic.bag'):fixed('interaction.picnic.inspect')
     if(s.permit!=='confirmed'||!near(...spots[0],2.4))return
     if(s.minute<1080){
-      if(!s.helper)return 'Talk to Jules'
-      if(s.helper==='player'&&s.minute>=1050&&(!s.pads||!s.liner))return s.pads?'Set out liners':'Lay out pads'
+      if(!s.helper)return fixed('interaction.picnic.talk')
+      if(s.helper==='player'&&s.minute>=1050&&(!s.pads||!s.liner))return s.pads?fixed('interaction.picnic.liners'):fixed('interaction.picnic.pads')
     }else if(s.minute<1200){
-      if(s.music===2&&s.minute>=1140)return 'Talk to Jules'
-      if(!s.present.includes('player'))return 'Check in'
+      if(s.music===2&&s.minute>=1140)return fixed('interaction.picnic.talk')
+      if(!s.present.includes('player'))return fixed('interaction.picnic.check')
     }else{
-      if(!s.packed)return 'Pack supplies'
-      if(s.loose)return 'Pick up paper'
+      if(!s.packed)return fixed('interaction.picnic.pack')
+      if(s.loose)return fixed('interaction.picnic.pick')
     }
-    return 'Talk to Jules'
+    return fixed('interaction.picnic.talk')
   }
   function act(){
     const label=target(),event=state.data.picnic
@@ -83,8 +84,8 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
       city.notify('Plans changed. Check with Jules again.')
       return false
     }
-    switch(label){
-      case 'Talk to Jules':
+    switch(label.key){
+      case 'interaction.picnic.talk':
         if(!s.helper&&s.minute<1065){
           city.show('Jules','We have the East Gazebo until 9. I need someone to lay out pads and a waste liner at 5:30. Dana can cover.',[
             ['Offer to set up',()=>{
@@ -104,21 +105,21 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
         }else city.notify(s.minute<1080?'Jules · Drawing starts at 18:00':s.minute<1200?
           'Jules · '+s.present.length+' here. Pack up at 20:00.':s.bag?'Bin eight metres west. Face west.':'Northbound ION from Laurier to UW. Check here tomorrow at 09:00.')
         return true
-      case 'Lay out pads':s.pads='player';return finish('Pads ready · set out liners next')
-      case 'Set out liners':s.liner='player';return finish('Jules · Thanks! Check in at 18:00.')
-      case 'Check in':
+      case 'interaction.picnic.pads':s.pads='player';return finish('Pads ready · set out liners next')
+      case 'interaction.picnic.liners':s.liner='player';return finish('Jules · Thanks! Check in at 18:00.')
+      case 'interaction.picnic.check':
         if(conflict(state,s))return finish('Jules · You’re still on duty.')
         s.present.push('player')
         return finish('Art club · '+s.present.length+' here · closing 20:00')
-      case 'Pack supplies':s.packed=true;return finish('Pads packed · '+s.loose+' scraps nearby')
-      case 'Pick up paper':
+      case 'interaction.picnic.pack':s.packed=true;return finish('Pads packed · '+s.loose+' scraps nearby')
+      case 'interaction.picnic.pick':
         s.loose--;s.bag++
         return finish(s.loose?s.loose+(s.loose===1?' scrap left':' scraps left'):'Bin eight metres west. Face west.')
-      case 'Check bag':city.notify('Bin eight metres west. Face west.');return true
-      case 'Empty bag':
+      case 'interaction.picnic.bag':city.notify('Bin eight metres west. Face west.');return true
+      case 'interaction.picnic.empty':
         s.bin+=s.bag;s.bag=0
         return finish(s.minute>=1980?'Return to inspect the gazebo':'Paper deposited · northbound ION at Laurier after 20:30')
-      case 'Inspect ground':s.checked=true;return finish('East Gazebo inspected · clean')
+      case 'interaction.picnic.inspect':s.checked=true;return finish('East Gazebo inspected · clean')
     }
     return false
   }
@@ -176,5 +177,8 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
     }
   }
   const anchor=()=>state.data.picnic?.bag&&near(1143.1,342.94,1.25)?[1143.1,342.94]:[1151.414,344.771]
-  return {update,act,prompt:target,separate,anchor}
+  return {update,act,promptText:target,prompt(){
+    const field=target()
+    return field&&english(field)
+  },separate,anchor}
 }

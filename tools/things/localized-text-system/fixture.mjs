@@ -45,7 +45,12 @@ const probe={
     function snapshot(){
       const panel=state(),q=s=>panel?.querySelector(s),pay=q('[data-control="pay"]'),close=q(':scope > button')
       const p=q('p'),style=p&&getComputedStyle(p)
-      return {settings:text.read(),document:document.documentElement.lang,title:document.title,providers,
+      const game=()=>({
+        owner:walk.ui.read().owner,page:walk.ui.read().page,focus:walk.ui.read().focus,level:walk.rooms.active?.level,
+        fields:['act','lift','overlay','audio','primary','place','boundary'].map(id=>document.getElementById(id)?.outerHTML),
+        position:[walk.p.x,walk.p.y,walk.p.z],winner:ctx.controls.arbitration.service.current().interact?.key
+      })
+      return {screen:panel?undefined:game(),settings:text.read(),document:document.documentElement.lang,title:document.title,providers,
         menu:!!panel,heading:q('strong')?.textContent,dialog:panel?.getAttribute('aria-label'),line:p?.textContent,
         pay:pay?.textContent,name:pay?.getAttribute('aria-label'),description:pay?.getAttribute('aria-description'),
         close:close?.getAttribute('aria-label'),sameFocus:!!close&&close===original&&close===document.activeElement,
@@ -77,7 +82,23 @@ const probe={
       record('publish',{kind,value,accepted,result,category})
       return {accepted,result,category}
     }
+    let savedCamera
     window.textProbe={snapshot,publish,validateImport,
+      camera(wide){
+        const c=walk.chase.camera,p=walk.p
+        if(wide){
+          savedCamera=c.clone(false)
+          c.position.lerp({x:p.x,y:p.y+1.4,z:p.z},.2);c.position.y+=.35
+          c.fov=76;c.lookAt(p.x,p.y+1.2,p.z)
+        }else c.copy(savedCamera,false)
+        c.updateProjectionMatrix();c.updateMatrixWorld()
+        walk.render()
+        record('camera',{eye:c.position.toArray(),fov:c.fov})
+      },
+      revoke(){
+        ctx.controls.arbitration.cancel('revoked')
+        record('revoked')
+      },
       sizes(){
         const displays=['status','caption'].map(slot=>text.register(ctx.id,{id:slot,kind:'hud',slot,title:slot,capture:'passive'}))
         try{
@@ -95,7 +116,7 @@ const probe={
       stable(){
         const observer=new MutationObserver(()=>{}),undo=[]
         const counts={mutations:0,canvas:0,formatters:0}
-        observer.observe(state(),{childList:true,characterData:true,attributes:true,subtree:true})
+        observer.observe(state()??document.getElementById('game'),{childList:true,characterData:true,attributes:true,subtree:true})
         const watch=(owner,key,handler)=>{
           const prior=owner[key]
           owner[key]=new Proxy(prior,handler)
@@ -110,7 +131,15 @@ const probe={
             watch(WebGL2RenderingContext.prototype,key,{apply(target,context,args){counts.canvas++;return Reflect.apply(target,context,args)}})
           for(let i=0;i<10;i++){
             window.at+=40
-            if(menu.present({...wallet,revision}))throw Error('Repeated model accepted')
+            if(state()&&menu.present({...wallet,revision}))throw Error('Repeated model accepted')
+            if(!state()){
+              walk.waterloo.onChange()
+              const panel=walk.lift
+              if(panel.visible&&panel.last){
+                const [,revision,visible,binding,adjacent,,label]=panel.last
+                panel.sync(visible?label:'',adjacent,revision,binding)
+              }
+            }
             if(text.configure({locale:text.read().locale})!=='unchanged')throw Error('Repeated preferences accepted')
           }
           counts.mutations=observer.takeRecords().length

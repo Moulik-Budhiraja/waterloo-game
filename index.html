@@ -1,88 +1,117 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-CA">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
   <meta name="theme-color" content="#1c2928">
-  <title>Waterloo · Campus Walk</title>
+  <title data-boot="localized-text-system.document.title">Waterloo · Campus Walk</title>
   <link rel="icon" href="mark.svg">
   <link rel="preload" as="font" type="font/woff2" href="assets/barlow-condensed-700.woff2" crossorigin>
   <link rel="stylesheet" href="main.css?v=__BUILD__">
 </head>
 <body>
-  <main id="game" aria-label="University of Waterloo free roam">
-    <canvas id="scene" tabindex="0" aria-label="Walk with W A S D. Move the mouse to look. Click to lock, Escape to release. Press M for the map."></canvas><span id="crosshair" aria-hidden="true"></span>
-    <div id="loading">
+  <main id="game" data-name="shell.play.landmark" aria-label="University of Waterloo free roam">
+    <canvas id="scene" tabindex="0" data-name="shell.play.scene" aria-label="Walk with W A S D. Move the mouse to look. Click to lock, Escape to release. Press M for the map."></canvas><span id="crosshair" aria-hidden="true"></span>
+    <div id="loading" role="status">
       <img alt="" width="54" src="mark.svg">
-      <strong>WATERLOO</strong>
-      <div class="line"><i></i></div><div id="status">Loading campus</div>
-      <button id="retry" hidden>Try again</button>
+      <strong data-boot="shell.boot.brand">WATERLOO</strong>
+      <div class="line"><i></i></div><div id="status" data-boot="shell.boot.loading">Loading campus</div>
+      <button id="retry" hidden data-boot="shell.boot.retry">Try again</button>
     </div>
-    <div id="place"><div class="brand"><img src="mark.svg" width="32" height="13" alt="">UNIVERSITY OF WATERLOO</div><h1>Arts Quad</h1></div>
+    <div id="place"><div class="brand"><img src="mark.svg" width="32" height="13" alt=""><span data-copy="shell.play.brand">UNIVERSITY OF WATERLOO</span></div><h1 data-boot="map.location.quad">Arts Quad</h1></div>
     <div id="hud">
       <div class="actions">
-        <button id="phone" title="Phone (P)" aria-label="Phone"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></button>
-        <button id="audio" title="Turn on sound" aria-label="Turn on sound">
+        <button id="phone" data-tip="shell.play.phone-tip" title="Phone (P)" data-name="shell.play.phone" aria-label="Phone"><svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></button>
+        <button id="audio" data-tip="audio-system.control.on" title="Turn on sound" data-name="audio-system.control.on" aria-label="Turn on sound">
           <svg viewBox="0 0 24 24"><path d="M11 4 5 9H2v6h3l6 5z"/><path id="mute" d="M16 9l6 6M22 9l-6 6"/><path id="sound" d="M15.5 8a6 6 0 0 1 0 8M18.4 4.7a10 10 0 0 1 0 14.6"/></svg>
         </button>
-        <button id="pause" title="Pause and open map (Esc)" aria-label="Pause and open map"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+        <button id="pause" data-tip="shell.play.pause-tip" title="Pause and open map (Esc)" data-name="shell.play.pause" aria-label="Pause and open map"><svg viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
       </div>
-      <button id="map" title="Open campus map (M)" aria-label="Open campus map"><canvas id="mini" width="384" height="384"></canvas></button>
+      <button id="map" data-tip="shell.play.map-tip" title="Open campus map (M)" data-name="shell.play.map" aria-label="Open campus map"><canvas id="mini" aria-hidden="true" width="384" height="384"></canvas></button>
       <div id="help">
-        <span><kbd>W A S D</kbd> Move</span><span><kbd>Mouse</kbd> Look</span>
-        <span><kbd>Shift</kbd> Run</span><span><kbd>Space</kbd> Jump</span><span><kbd>M</kbd> Map</span>
+        <span><kbd>W A S D</kbd> <span data-copy="shell.help.move">Move</span></span><span><kbd data-copy="shell.keys.mouse">Mouse</kbd> <span data-copy="shell.help.look">Look</span></span>
+        <span><kbd data-copy="shell.keys.shift">Shift</kbd> <span data-copy="shell.help.run">Run</span></span><span><kbd data-copy="shell.keys.space">Space</kbd> <span data-copy="shell.play.jump">Jump</span></span><span><kbd>M</kbd> <span data-copy="shell.help.map">Map</span></span>
       </div>
       <div id="stick"><i></i></div>
-      <button id="jump" aria-label="Jump"><svg viewBox="0 0 32 32"><path d="M7 14L16 5L25 14M16 6V23M6 27H26"/></svg></button>
+      <button id="jump" data-name="shell.play.jump" aria-label="Jump"><svg viewBox="0 0 32 32"><path d="M7 14L16 5L25 14M16 6V23M6 27H26"/></svg></button>
       <div id="routeHint" hidden></div>
       <button id="act" hidden></button>
-      <div id="boundary" hidden>Campus boundary</div>
+      <div id="boundary" hidden data-copy="shell.play.boundary">Campus boundary</div>
     </div>
-    <section id="phonePanel" role="dialog" aria-label="City interactions" tabindex="-1" hidden></section>
-    <section id="lift" role="dialog" aria-modal="true" aria-label="Elevator" hidden>
-      <div class="mast"><h2>SELECT FLOOR</h2><button id="closeLift" aria-label="Close elevator">×</button></div>
+    <section id="phonePanel" role="dialog" data-name="shell.play.dialog" aria-label="City interactions" tabindex="-1" hidden></section>
+    <section id="lift" role="dialog" aria-modal="true" data-name="lift.picker.name" aria-label="Elevator" hidden>
+      <div class="mast"><h2 data-copy="lift.picker.title">SELECT FLOOR</h2><button id="closeLift" data-name="lift.picker.close" aria-label="Close elevator">×</button></div>
       <strong id="liftName"></strong><div id="stops"></div>
     </section>
-    <div id="overlay" role="dialog" aria-label="Campus map" hidden>
-      <button id="resume" aria-label="Resume">Resume <kbd>Esc</kbd></button>
+    <div id="overlay" role="dialog" data-name="map.page.name" aria-label="Campus map" hidden>
+      <button id="resume" data-name="map.page.resume" aria-label="Resume"><span data-copy="map.page.resume">Resume</span> <kbd data-copy="shell.keys.esc">Esc</kbd></button>
       <section id="travel">
-        <h2>Fast travel <small>or drop a pin</small></h2>
+        <h2><span data-copy="map.page.travel">Fast travel</span> <small data-copy="map.page.hint">or drop a pin</small></h2>
         <nav></nav>
         <div id="pinTravel" hidden>
           <span aria-live="polite"><small id="pinMeta"></small><strong id="pinName"></strong></span>
-          <button id="depart">Travel</button>
-          <button id="clearPin" aria-label="Clear pin">×</button>
+          <button id="depart" data-copy="map.pin.depart">Travel</button>
+          <button id="clearPin" data-name="map.pin.clear" aria-label="Clear pin">×</button>
         </div>
-        <button id="conditions" aria-controls="weather" aria-expanded="false" title="Change time and weather">
-          <span id="conditionsIcon"></span><span class="conditionsMeta"><span>Time &amp; weather</span><span id="summary"></span></span>
+        <button id="conditions" aria-controls="weather" aria-expanded="false" data-tip="weather.page.tip" title="Change time and weather">
+          <span id="conditionsIcon"></span><span class="conditionsMeta"><span data-copy="weather.page.action">Time &amp; weather</span><span id="summary"></span></span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
         </button>
       </section>
-      <section id="weather" hidden aria-label="Time and weather">
-        <button id="returnMap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7 7-7-7 7-7"/></svg>Fast travel</button>
+      <section id="weather" hidden data-name="weather.page.name" aria-label="Time and weather">
+        <button id="returnMap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7 7-7-7 7-7"/></svg><span data-copy="map.page.travel">Fast travel</span></button>
         <div id="timeline">
-          <div class="weatherTitle"><label for="timeOfDay">Time of day</label><button class="follow" id="autoClock">Live</button></div>
-          <div id="wallTime"><output for="timeOfDay"></output>Waterloo</div>
+          <div class="weatherTitle"><label for="timeOfDay" data-copy="weather.page.clock">Time of day</label><button class="follow" id="autoClock" data-boot="weather.time.live">Live</button></div>
+          <div id="wallTime"><output for="timeOfDay"></output><span data-copy="weather.page.city">Waterloo</span></div>
           <div id="daylight">
             <svg viewBox="0 0 346 48" preserveAspectRatio="none" aria-hidden="true">
               <path id="arc" stroke-width="1.4" stroke-dasharray="4 4" fill="none" stroke="#c5a855"/>
               <circle id="rise" cy="34" r="3.7"/><circle id="set" cy="34" r="3.7"/>
             </svg>
-            <input type="range" min="0" max="1439" step="1" id="timeOfDay" aria-label="Waterloo time of day">
+            <input type="range" min="0" max="1439" step="1" id="timeOfDay" data-name="weather.page.time" aria-label="Waterloo time of day">
           </div>
           <div class="solarEvents"><button id="dawn"></button><button id="dusk"></button></div>
         </div>
         <div id="forecast">
-          <div class="weatherTitle"><h2>Weather</h2><button class="follow" id="autoWeather"></button></div>
-          <div id="skies" role="group" aria-label="Weather"></div>
+          <div class="weatherTitle"><h2 data-copy="weather.page.sky">Weather</h2><button class="follow" id="autoWeather"></button></div>
+          <div id="skies" role="group" data-name="weather.page.sky" aria-label="Weather"></div>
           <a id="source" href="https://open-meteo.com/" target="_blank" rel="noopener"></a>
         </div>
       </section>
-      <div id="chart"><canvas id="full" aria-label="Select a point to drop a travel pin"></canvas><span id="pin" hidden></span></div>
-      <div id="scale">200 m</div>
+      <div id="chart"><canvas id="full" data-name="map.page.choose" aria-label="Select a point to drop a travel pin"></canvas><span id="pin" hidden></span></div>
+      <div id="scale"></div>
     </div>
-    <a id="credit" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+    <a id="credit" target="_blank" rel="noopener" href="https://www.openstreetmap.org/copyright" data-copy="map.page.credit">© OpenStreetMap contributors</a>
   </main>
-  <script type="module" src="main.js?v=__BUILD__"></script>
+  <script id="boot-copy">(function boot(valid,copy){
+  const root=document.documentElement
+  try{
+    const record=JSON.parse(localStorage.getItem('waterloo.thing.1.localized-text-system'))
+    if(record?.version===1&&valid(record.data)){
+      root.lang=record.data.locale
+      root.style.setProperty('--boot-text',record.data.text)
+    }
+  }catch{}
+  const fr=root.lang==='fr-CA'
+  const retry=document.getElementById('retry')
+  function fail(){
+    if(document.body.classList.contains('ready'))return
+    document.getElementById('status').textContent=copy.failure[Number(fr)]
+    retry.hidden=false
+    retry.onclick=()=>location.reload()
+  }
+  if(fr)for(const n of document.querySelectorAll('[data-boot]'))n.textContent=copy[n.dataset.boot][1]
+  window.addEventListener('error',event=>{
+    if(event.target?.id==='game-module'||!globalThis.Intl)fail()
+  },true)
+  if(!globalThis.Intl?.NumberFormat||!Intl.DateTimeFormat||!Intl.PluralRules)fail()
+})(function accepts(data){
+  if(!data||typeof data!=='object'||Object.getPrototypeOf(data)!==Object.prototype||Object.keys(data).length!==3)return false
+  if(!['locale','text','subtitle'].every(k=>Object.hasOwn(data,k)))return false
+  const{locale,text,subtitle}=data
+  const scale=(n)=>typeof n==='number'&&n>=1&&n<=2
+  return (locale==='en-CA'||locale==='fr-CA')&&scale(text)&&scale(subtitle)
+},{"localized-text-system.document.title":["Waterloo · Campus Walk","Waterloo · Promenade sur le campus"],"shell.boot.brand":["WATERLOO","WATERLOO"],"shell.boot.loading":["Loading campus","Chargement du campus"],"shell.boot.retry":["Try again","Réessayer"],"map.location.quad":["Arts Quad","Cour des arts"],"weather.time.live":["Live","En direct"],"failure":["Unable to load campus. Check the connection and try again.","Impossible de charger le campus. Vérifiez la connexion et réessayez."]})</script>
+  <script id="game-module" type="module" src="main.js?v=__BUILD__"></script>
 </body>
 </html>

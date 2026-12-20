@@ -1,3 +1,6 @@
+import {primaryText,caption} from './things/localized-text-system/controls.ts'
+import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
+import {copy,english,fixed,phrase} from './things/localized-text-system/screen.ts'
 import {presentDetail} from './things/level-of-detail/thing.ts'
 import {navigationQA,navigationTraffic} from './things/navigation/thing.ts'
 import {worlds,roomPoint} from './things/environment-state/geometry.ts'
@@ -99,7 +102,7 @@ async function asset(path:string) {
 const status=el('status')
 function fail(error:unknown) {
   console.error(error)
-  status.textContent=error instanceof Error&&/WebGL/.test(error.message)?'Enable WebGL 2 and reload to explore Waterloo.':'Unable to load campus. Check the connection and try again.'
+  status.textContent=copy(error instanceof Error&&/WebGL/.test(error.message)?'shell.boot.graphics':'shell.boot.connection')
   el('retry').hidden=false
   el('retry').onclick=()=>location.reload()
   document.body.classList.remove('ready')
@@ -135,7 +138,7 @@ async function start(){
     bootstrap(origin),
     getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
-  status.textContent='Planting trees'
+  status.textContent=copy('shell.boot.trees')
   const data:Campus=session.campus
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground
@@ -325,20 +328,23 @@ async function start(){
   const atDesk=()=>Math.hypot(p.x-162.86,p.z+488.18)<2.8&&!travelling&&!account.health&&!homes.busy&&!homes.carrying&&
     !!controls.activity?.can('work',{owner:'work',subtype:'resume'}).allowed
   let requested=false
-  const ask='J  Ask about work'
+  const paintDesk=()=>{
+    if(run)return
+    const field=day.owner==='relief'?ref('bus.desk.relief',{amount:day.receipts[duty],plan:literal(day.residents[3].plan)}):
+      day.owner==='depot'&&!requested?fixed('bus.desk.ask'):
+        ref(day.owner==='driver'?'bus.desk.resume':'bus.desk.start',{time:literal(clock(day.seconds))})
+    dutyButton.textContent=phrase(field)
+  }
   if(!run){
     dutyButton.hidden=true
-    dutyButton.textContent=day.owner==='relief'?'Route 30 · Relief · $'+(day.receipts[duty]/100).toFixed(2)+' · Imani · '+day.residents[3].plan:
-      'J  '+(day.owner==='driver'?'Resume':'Sign on')+' · Route 30 · '+clock(day.seconds)
-    const offerText=dutyButton.textContent
-    if(day.owner==='depot')dutyButton.textContent=ask
+    paintDesk()
     dutyButton.disabled=day.owner==='relief'
     dutyButton.style.cssText='position:fixed;left:50%;bottom:92px;transform:translateX(-50%);padding:12px;background:#ffcf36;color:#192123;border-radius:6px;z-index:4'
     dutyButton.onclick=()=>{
       if(!atDesk()||day.owner==='relief')return
       if(day.owner==='depot'&&!requested){
         requested=true
-        dutyButton.textContent=offerText
+        paintDesk()
         return
       }
       signOn(day,account.keys)
@@ -392,15 +398,15 @@ async function start(){
     }catch(error){a.cancel(token,'interrupted');throw error}
   }
   controls.sources={
-    custody:()=>free()&&account.custody?[actionOffer('property','review',account.custody.escaped?'Check in':'Review property',240,()=>city.review(),
+    custody:()=>free()&&account.custody?[actionOffer('property','review',fixed(account.custody.escaped?'interaction.custody.check':'interaction.custody.review'),240,()=>city.review(),
       {intent:'review',context:{owner:'custody'}})]:[],
     exchange:()=>{
       if(!free())return []
       const a=controls.activity?.read().action
-      if(dishDrop.playing&&a)return [actionOffer('container',dishDrop.elapsed>=3?'finish':'cancel',dishDrop.elapsed>=3?'Finish':'Cancel',240,release,
+      if(dishDrop.playing&&a)return [actionOffer('container',dishDrop.elapsed>=3?'finish':'cancel',fixed(dishDrop.elapsed>=3?'interaction.container.finish':'interaction.container.cancel'),240,release,
         {intent:'cancel',context:{owner:a.owner,token:a.token}})]
       if(!ordinary()||!available())return []
-      return [actionOffer('container','return','Return container',220,()=>{
+      return [actionOffer('container','return',fixed('interaction.container.return'),220,()=>{
         if(!rooms.active||!available()||!dishDrop.start(waterloo.value.day,waterloo.value.minute))return false
         const [x,z]=rooms.active.world(-18.05,13.43)
         resetTravel(avatar)
@@ -409,7 +415,7 @@ async function start(){
       },{intent:'use',context:{owner:'return',hands:2}})]
     },
     repairs:()=>{
-      const label=ordinary()&&repairs.prompt(),j=repairs.job
+      const label=ordinary()&&repairs.promptText(),j=repairs.job
       if(!label||!j)return []
       const anchor=repairs.anchor()
       return [actionOffer(anchor?.id??'lester',j.phase,label,220,()=>repairs.act(),{revision:j.step,
@@ -421,14 +427,14 @@ async function start(){
         const q=response.offer(p,c)
         if(!q)return []
         const resume=q.act==='resume'
-        return [actionOffer(String(c.index),q.act,q.label,resume?240:210,()=>{
+        return [actionOffer(String(c.index),q.act,q.text??q.label,resume?240:210,()=>{
           const result=response.act(p,c)
           if(result==='push'||result==='repeat'){life.motion='push';life.started=p.elapsed}
         },resume?{intent:'review',context:{owner:'custody'}}:{space:space({...c.owner,y:phys.height(c.owner.x,c.owner.z)},3.3,2,1.34)})]
       })
     },
     neighbours:()=>{
-      const q=world()&&!drive.car&&homes.offer()
+      const q=world()&&!drive.car&&homes.offerText()
       if(!q)return []
       const box=q[0]==='pickup'&&homes.s.ground
       const anchor=box||q[0]==='hello'&&homes.actors[2].group.position
@@ -437,40 +443,40 @@ async function start(){
         {intent:'use',context:{owner:'household'},revision:homes.s.revision,space:target})]
     },
     practice:()=>ordinary()&&!life.seat&&!life.reading?study.contacts().flatMap(q=>{
-      const label=study.label(q.i)
+      const label=study.promptText(q.i)
       return label?[actionOffer([q.x,q.y,q.z].join(':'),'study',label,200,()=>study.act(q.i),
-        {intent:'use',context:{owner:'practice'},revision:label,space:space(q,1.24,.35,1.18)})]:[]
+        {intent:'use',context:{owner:'practice'},revision:english(label),space:space(q,1.24,.35,1.18)})]:[]
     }):[],
     picnic:()=>{
-      const label=ordinary()&&picnic.prompt()
+      const label=ordinary()&&picnic.promptText()
       if(!label)return []
       const [x,z]=picnic.anchor()
       return [actionOffer('outing','use',label,200,()=>picnic.act(),{revision:account.picnic?.revision??0,intent:'use',context:{owner:'picnic'},
         space:space({x,y:phys.height(x,z),z},1.25,.5,.92)})]
     },
-    satchel:()=>ordinary()?city.bags().map(b=>actionOffer(String(b.id),'pickup','Pick up satchel',190,()=>city.pickup(b.id),
+    satchel:()=>ordinary()?city.bags().map(b=>actionOffer(String(b.id),'pickup',fixed('interaction.bag.pickup'),190,()=>city.pickup(b.id),
       {space:space(b,1.6,.65,.22),intent:'pickup',context:{owner:'bag',target:String(b.id)}})):[],
     vehicle:()=>{
       if(!world())return []
       if(drive.car){
         const speed=Math.abs(drive.speed),brake=speed>.55
-        return [actionOffer(drive.car.parking?.key??'traffic',brake?'brake':'exit',brake?Math.round(speed*3.6)+' km/h · Brake':'Park and exit',240,
+        return [actionOffer(drive.car.parking?.key??'traffic',brake?'brake':'exit',brake?ref('interaction.car.brake',{speed:Math.round(speed*3.6)}):fixed('interaction.car.exit'),240,
           ()=>{if(brake)drive.braking=true;else cabins.exit(city)},{intent:brake?'control':'exit',context:{owner:'transport',speed}})]
       }
       if(cabins.pulling){
         const a=controls.activity?.read().action,label=cabins.prompt(p.elapsed)
-        return a&&label?[actionOffer(String(cabins.pulling.driver.id),'advance',label,240,()=>cabins.advance(p.elapsed),
+        return a&&label?[actionOffer(String(cabins.pulling.driver.id),'advance',fixed(cabins.pulling.phase==='vacant'?'interaction.car.enter':'interaction.car.pull'),240,()=>cabins.advance(p.elapsed),
           {intent:'cancel',context:{owner:a.owner,token:a.token}})]:[]
       }
       if(!ordinary()||!city.canDrive())return []
-      const doors=[...cabins.eligibleDoors(traffic,p,phys)].map(q=>actionOffer('driver-'+q.driver.id,'open','Open driver door',180,
+      const doors=[...cabins.eligibleDoors(traffic,p,phys)].map(q=>actionOffer('driver-'+q.driver.id,'open',fixed('interaction.car.open'),180,
         ()=>cabins.start(traffic,p,phys,q.driver),{intent:'enter',context:{owner:'transport'},space:space(q,4,.8,1)}))
-      if(!cabins.returning)drive.nearby(p,undefined,(car,x,z)=>doors.push(actionOffer(car.parking!.key,'enter','Get in car',180,
+      if(!cabins.returning)drive.nearby(p,undefined,(car,x,z)=>doors.push(actionOffer(car.parking!.key,'enter',fixed('interaction.car.enter'),180,
         ()=>{if(!cabins.resume(car,city))city.vehicle(car)},{intent:'enter',context:{owner:'transport'},space:space(car,2.41,.54,1,.484,{x,y:car.y+1,z})})))
       return doors
     },
     lift:()=>ordinary()&&canLift()?rooms.active!.elevators.filter(l=>rooms.liftAt(p,l)).map(l=>
-      actionOffer([l.x,l.z,rooms.active!.level].join(':'),'use','Elevator',180,()=>{controls.clear();lift.open(rooms,p,l)},
+      actionOffer([l.x,l.z,rooms.active!.level].join(':'),'use',fixed('lift.picker.name'),180,()=>{controls.clear();lift.open(rooms,p,l)},
         {intent:'openMenu',context:{owner:'lift'},space:space({x:l.x,y:rooms.active!.y,z:l.z},1.82,.79,1.18)})):[],
     life:v=>{
       if(!ordinary()||repairs.inside&&repairs.closed)return []
@@ -478,7 +484,12 @@ async function start(){
       const aim=v.touch&&{...v.touch,pad:0}
       return life.candidates(p,chase,rooms,site,crowd,aim).map(q=>{
         const product=q.point?.product
-        if(product&&(q.point!.till!=='biryani'||q.label.startsWith('Order')))q.label+=' · $'+prices[product]
+        if(product&&q.order){
+          const amount=prices[product]*100
+          const price=q.point?.till==='biryani'?ref(q.relief?'interaction.till.lee':'interaction.till.price',{amount}):
+            ref('interaction.action.price',{action:literal(q.label,'en-CA'),amount})
+          Object.assign(q,caption(price))
+        }
         const o=choice(q,!!aim,h=>use(q,h),!!life.seat,life.gesture==='folding')
         if(q.pet&&!['bag','check','call','report'].includes(q.pet)){
           const dog=q.pet==='sight'||q.pet==='tag',at=pets.at(dog?pets.s.t:0)
@@ -500,11 +511,11 @@ async function start(){
     equipment:v=>{
       if(!free()||repairs.inside&&repairs.closed||life.motion||life.reading||!p.grounded)return []
       if(life.product&&v.item===life.product){
-        const label=['coffee','drink','tea'].includes(life.product)?'Take a sip':'Take a bite'
-        return [actionOffer(v.item,'eat',label,0,h=>use({consume:true,label},h),{slot:'primary',item:v.item,intent:'use',context:{owner:'life',target:'gesture'}})]
+        const label=fixed(['coffee','drink','tea'].includes(life.product)?'interaction.action.sip':'interaction.action.bite')
+        return [actionOffer(v.item,'eat',label,0,h=>use({consume:true,...caption(label)},h),{slot:'primary',item:v.item,intent:'use',context:{owner:'life',target:'gesture'}})]
       }
       if(v.item!=='fists'||life.seat||p.elapsed-city.strike<.48)return []
-      return [actionOffer('fists','swing','Punch',0,h=>{
+      return [actionOffer('fists','swing',fixed('interaction.action.punch'),0,h=>{
         const before=city.strike
         hud.recordInput?.('strike')
         inventoryPrimary(city,()=>city.punch({...h.view.touch??{x:0,y:0},pad:0}))
@@ -521,7 +532,7 @@ async function start(){
     lift.prompt.classList.toggle('petAction',w?.kind==='pet')
     const chair=life.seat?.point
     const adjacent=chair&&life.reading?.opened===undefined?[chair.left?'A':'',chair.right?'D':''].filter(Boolean).join(' '):''
-    lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'))
+    lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'),'E',w?.text)
   }
   let resolution=1
   function resize() {
@@ -555,10 +566,23 @@ async function start(){
     controls.arbitration?.edge('interact',false,'action')
   }
   const districts=new Districts(plan,places)
-  function placeName(){
+  function placeName(describe:(text?:Reference)=>void){
+    const info=pets.statusText(p)??response.statusText(p)??
+      (scenario!==null||shift?.aboard||shift?.resident.stage&&shift.resident.stage<5?shift?.titleText():undefined)??transit.titleText()
+    if(info){describe(info);return english(info)}
+    const room=rooms.title(p,(name,level)=>describe(level>0?ref('map.location.floor',{name:literal(name),floor:literal(String(level))}):ref('map.location.lower',{name:literal(name)})))
+    if(room)return room
     const [,,,,x,,z]=stops.petro
-    const title=response.status(p)||(scenario!==null||shift?.aboard||shift?.resident.stage&&shift.resident.stage<5?shift?.title():undefined)||transit.title()||rooms.title(p)||(Math.hypot(p.x-x,p.z-z)<4?"Petro-Canada":districts.title(p.x,p.z,chase.yaw))
-    return (!title||title==='Waterloo'||title==='University of Waterloo')&&homes.onLester()?'Lester Street':title
+    if(Math.hypot(p.x-x,p.z-z)<4)return 'Petro-Canada'
+    let field:Reference|undefined
+    const title=districts.title(p.x,p.z,chase.yaw,value=>field=value)
+    if((!title||field?.key==='map.location.city'||field?.key==='map.location.campus')&&homes.onLester()){
+      const street=fixed('map.location.lester')
+      describe(street)
+      return english(street)
+    }
+    describe(field)
+    return title
   }
   let terminalModels:((x:number,z:number)=>void)|undefined
   function refresh(force=false) {
@@ -585,6 +609,14 @@ async function start(){
       atmosphere.set(current,p.elapsed)
       traffic.clock(current.minute/60,current.dayOfWeek)
     }})
+  hud.controlsText=()=>{
+    closeWeather.refreshText()
+    cycles.refreshText()
+    paintDesk()
+    run?.refreshText()
+    sound.ui()
+    primaryText(el('primary'),controls.arbitration?.service.current().primary)
+  }
   const host=createHost(catalogue(),{scene,ground,physics:phys,people:crowd,player:p,avatar,rooms,
     plan,camera,controls,sound,hud,gfx,city,clock:{current:()=>current}},undefined,qa?event=>events.push(event):undefined)
   let savedPrompt:boolean|undefined
@@ -679,7 +711,7 @@ async function start(){
     dutyButton.hidden=!atDesk()
     if(requested&&dutyButton.hidden){
       requested=false
-      dutyButton.textContent=ask
+      paintDesk()
     }
     if(shift){
       shift.platform(p)
@@ -813,7 +845,9 @@ async function start(){
     finishPose(avatar,p.elapsed)
     controls.arbitration?.present(chase.yaw,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
-      hud.draw(p,chase.yaw,pets.status(p)||placeName(),rooms.active,!!phys.passage)
+      let text:Reference|undefined
+      const place=placeName(value=>text=value)
+      hud.draw(p,chase.yaw,place,rooms.active,!!phys.passage,text)
       document.body.classList.toggle('reading',life.reading?.opened!==undefined)
       lastDraw=p.elapsed
     }
@@ -877,7 +911,9 @@ async function start(){
   hud.mark=(x,z)=>{
     const point=landing(phys,x,z)
     if(!point)return
-    return {...point,label:districts.title(point.x,point.z)||'Waterloo',yaw:chase.yaw,pitch:.16}
+    let text:Reference|undefined
+    const label=districts.title(point.x,point.z,undefined,value=>text=value)||'Waterloo'
+    return {...point,label,text,yaw:chase.yaw,pitch:.16}
   }
   async function travel(i:number,q:Destination=places[i]) {
     if(detained()||fleet.moving||travelling||!q)return
@@ -958,8 +994,7 @@ async function start(){
         el('conditions').hidden=true
         el('pinTravel').hidden=false
         el('depart').hidden=true
-        el('pinMeta').textContent='Choose another point'
-        el('pinName').textContent='Landing no longer clear'
+        hud.rejectPin()
         hud.mapEvent?.('failed')
         chase.place(chase.yaw,chase.pitch)
         update(0,true)
@@ -996,7 +1031,7 @@ async function start(){
     const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start()])
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
     bridge(city)?.ready()
-    status.textContent='Opening campus'
+    status.textContent=copy('shell.boot.opening')
     if(!run)response.restore()
     if(detained()&&!run){
       const {x,z}=account.custody!.pose

@@ -1,3 +1,5 @@
+import type {Reference} from '../localized-text-system/index.ts'
+import {caption,original} from '../localized-text-system/controls.ts'
 import type {Handle,Offer,Provider,View} from './index.ts'
 import type {Point,Space} from './geometry.ts'
 import type {ActionPoint} from '../../actions.ts'
@@ -13,9 +15,10 @@ export function adapter(id:string,query:Sources[string],after:()=>void):Provider
     }finally{after()}
   }}
 }
-export function action(id:string,verb:string,label:string,priority:number,run:Action['run'],extra:Partial<Offer>={}):Action{
-  return {id,verb,label,priority,run,slot:'interact',kind:verb,generation:1,revision:1,self:id,
-    intent:'interact',context:{owner:'walker'},continuation:priority===240,...extra}
+export function action(id:string,verb:string,label:string|Reference,priority:number,run:Action['run'],extra:Partial<Offer>={}):Action{
+  const words=typeof label==='string'?{label,text:extra.text??original(label)}:caption(label)
+  return {id,verb,priority,run,slot:'interact',kind:verb,generation:1,revision:1,self:id,
+    intent:'interact',context:{owner:'walker'},continuation:priority===240,...extra,...words}
 }
 export function space(base:Point,reach:number,allowance:number,height:number,radius=.484,aim?:Point):Space{
   const {x,y,z}=base
@@ -37,19 +40,19 @@ export function choices(){
   }
   return (c:Choice,touch:boolean,run:Action['run'],standing:boolean,folding:boolean)=>{
     const q=c.point,r=c.person
-    if(r)return action(String(r.id),'talk',c.label,100,run,{space:space(r,2.95,.79,1.34),generation:generation(r)})
+    if(r)return action(String(r.id),'talk',c.label,100,run,{text:c.text,space:space(r,2.95,.79,1.34),generation:generation(r)})
     if(q&&!folding){
       const verb=role(q),seat=verb==='sit'||verb==='piano',service=q.product||q.refill
       const priority=seat?120:service?150:q.inspect||q.book!==undefined?130:160
       const height=seat?.616:service?1.048:q.book!==undefined?1.298:q.hotSauce?1.689:.922
       const id=pointKey(q,c.scope)
-      return action(id,verb,c.label,priority,run,{generation:generation(q),revision:[q.run?generation(q.run):0,c.label,q.radius].join(':'),
+      return action(id,verb,c.label,priority,run,{text:c.text,generation:generation(q),revision:[q.run?generation(q.run):0,c.label,q.radius].join(':'),
         intent:verb==='sit'?'sit':'use',context:{owner:'life',target:id},
         space:space(q,touch&&seat?2.344:q.radius,.79,height,seat?.317:.484,q.inspect)})
     }
     const verb=folding?'stop':c.pet??(c.dismiss?'dismiss':c.removeFrames?'remove':c.consume?'eat':c.read?'read':'stand')
     return action('player',verb,c.label,c.pet?210:standing||folding||c.dismiss?240:80,run,{
-      kind:c.pet?'pet':verb,revision:c.revision??c.label,intent:verb==='stand'?'stand':'use',context:{owner:c.pet?'pets':'life'}})
+      text:c.text,kind:c.pet?'pet':verb,revision:c.revision??c.label,intent:verb==='stand'?'stand':'use',context:{owner:c.pet?'pets':'life'}})
   }
 }
 

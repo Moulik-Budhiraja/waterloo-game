@@ -1,3 +1,5 @@
+import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
+import {fixed,english} from './things/localized-text-system/screen.ts'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {Person} from './people.ts'
 import {dogSlot,dogClear} from './dog-walk.ts'
@@ -130,7 +132,7 @@ export class PetWalk{
  offer(p:Walker){
   if(!this.permitted())return
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
-  const choice=(id:string,label:string)=>({label,pet:id,revision:rev,perform:()=>{if(!this.permitted())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
+  const choice=(id:string,text:Reference)=>({text,label:english(text),pet:id,revision:rev,perform:()=>{if(!this.permitted())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
    if(command(s,id,rev)){
     if(id==='groceries')this.city?.record('Groceries for Mina',-6.50,'grocer',undefined,s.money.grocer-650)
     this.save()
@@ -138,53 +140,59 @@ export class PetWalk{
   if(s.release)return
   if(!this.open&&['idle','talk','accepted','waiting'].includes(s.phase))return
   switch(s.phase){
-   case 'idle':if(home)return choice('talk','Talk to Mina');break
-   case 'talk':if(home)return choice('offer','Offer to walk '+d.name);break
-   case 'accepted':if(home)return choice('promise','Confirm time');break
-   case 'waiting':if(home)return choice('take','Take lead · '+Math.ceil(60-s.time+s.started)+'s');break
+   case 'idle':if(home)return choice('talk',fixed('interaction.pet.talk'));break
+   case 'talk':if(home)return choice('offer',ref('interaction.pet.walk',{name:literal(d.name)}));break
+   case 'accepted':if(home)return choice('promise',fixed('interaction.pet.confirm'));break
+   case 'waiting':if(home)return choice('take',ref('interaction.pet.lead',{time:Math.ceil(60-s.time+s.started)}));break
    case 'walking':
-    if(s.bag)return choice('bag','Bag waste')
-    if(!s.checked)return choice('check','Check clip · forward to walk')
-    return {label:'Call Mina',pet:'call',revision:rev,perform:()=>this.leave()}
+    if(s.bag)return choice('bag',fixed('interaction.pet.bag'))
+    if(!s.checked)return choice('check',fixed('interaction.pet.check'))
+    return {text:fixed('interaction.pet.call'),label:english(fixed('interaction.pet.call')),pet:'call',revision:rev,perform:()=>this.leave()}
    case 'missing':
-    if(!s.reported)return choice('report','Call Mina')
-    if(at&&!s.sighted&&s.t>=this.route.times[6]/d.speed)return choice('sight','Confirm sighting')
-    if(at&&!s.fit&&!s.fitting&&s.inventory.spare&&s.calm>=d.quiet)return choice('tag','Fit spare lead')
-    if(home&&s.time-s.lost>=120)return choice('intake','Confirm centre intake')
+    if(!s.reported)return choice('report',fixed('interaction.pet.call'))
+    if(at&&!s.sighted&&s.t>=this.route.times[6]/d.speed)return choice('sight',fixed('interaction.pet.sight'))
+    if(at&&!s.fit&&!s.fitting&&s.inventory.spare&&s.calm>=d.quiet)return choice('tag',fixed('interaction.pet.spare'))
+    if(home&&s.time-s.lost>=120)return choice('intake',fixed('interaction.pet.intake'))
     break
-   case 'held':if(home)return s.identified?choice('vet','Show vet record'):choice('address',listed(s)?'Show ID':'Send ID to centre');break
-   case 'covered':if(home&&s.missed&&!s.repair)return choice('groceries','Cover groceries · $6.50');break
-   case 'returned':if(home)return choice('water','Offer water');break
-   case 'watered':if(home)return choice('assign','Ask Mina to walk '+Math.ceil(pet(s).left/60)+' min');break
-   case 'exercise':case 'hungry':if(home&&pet(s).meal==='due')return choice('meal','Ask Jules to feed '+d.name);break
-   case 'closed':if(home&&!s.index)return choice('next','Meet Moss · senior dog')
+   case 'held':if(home)return s.identified?choice('vet',fixed('interaction.pet.vet')):choice('address',listed(s)?fixed('interaction.pet.id'):fixed('interaction.pet.send'));break
+   case 'covered':if(home&&s.missed&&!s.repair)return choice('groceries',ref('interaction.pet.cover',{amount:650}));break
+   case 'returned':if(home)return choice('water',fixed('interaction.pet.water'));break
+   case 'watered':if(home)return choice('assign',ref('interaction.pet.ask',{time:Math.ceil(pet(s).left/60)}));break
+   case 'exercise':case 'hungry':if(home&&pet(s).meal==='due')return choice('meal',ref('interaction.pet.feed',{name:literal(d.name)}));break
+   case 'closed':if(home&&!s.index)return choice('next',fixed('interaction.pet.moss'))
   }
  }
  status(p:Walker){
+  const field=this.statusText(p)
+  return field?english(field):''
+ }
+ statusText(p:Walker){
   const s=this.s,d=profile(s)
-  if(s.phase==='idle'||!this.near(p,s.t,14)&&!this.near(p,0,14)&&s.phase!=='missing')return ''
-  const trust=' · Mina '+s.people.Mina.trust+' · '+d.name+' '+pet(s).trust
-  if(s.phase==='talk')return 'Mina: I have to study. '+d.name+' needs a walk.'
-  if(s.phase==='accepted')return 'Mina: Yes, please. Can you start in a minute?'
+  if(s.phase==='idle'||!this.near(p,s.t,14)&&!this.near(p,0,14)&&s.phase!=='missing')return
+  const name=literal(d.name),trust={mina:s.people.Mina.trust,name,trust:pet(s).trust}
+  if(s.phase==='talk')return ref('pet.hud.study',{name})
+  if(s.phase==='accepted')return fixed('pet.hud.start')
   if(s.phase==='pending'){
    const eta=meeting(s.t,this.route.span/d.speed)-s.mina
-   return eta>0?'Holding '+d.name+' · Mina '+Math.ceil(eta)+' s away':'Passing the lead to Mina'
+   return eta>0?ref('pet.hud.wait',{name,seconds:Math.ceil(eta)}):fixed('pet.hud.handoff')
   }
-  if(s.phase==='taking'||s.phase==='finishing')return 'Passing the lead'
-  if(s.phase==='exercise')return 'Mina walks '+d.name+' · '+(pet(s).left?Math.ceil(pet(s).left)+' s left':'Returning home')+trust
-  if(s.phase==='hungry')return d.name+' needs dinner'
-  if(s.fitting)return 'Mina is fitting the spare lead'
-  if(s.phase==='missing'&&s.mina<this.route.times[6]/d.speed&&s.sighted)return 'Mina arrives in '+Math.ceil(this.route.times[6]/d.speed-s.mina)+'s'+trust
-  if(s.phase==='missing'&&s.calm>=d.quiet)return 'Mina recognizes '+d.name
-  if(s.phase==='missing')return s.sighted?'Wait quietly with Mina · '+Math.ceil(Math.max(0,d.quiet-s.calm))+'s':d.name+' · '+Math.round(Math.hypot(p.x-this.at(s.t).x,p.z-this.at(s.t).z))+' m to bend'+trust
-  if(s.phase==='walking'&&s.bag)return 'Clean up before continuing'
-  if(s.phase==='walking')return d.name+' · '+Math.round(this.at(s.t).phase)+' m · Hold forward'
-  if(s.phase==='covered')return (s.repair?'Groceries covered':'Study +20 · Shop +11')+' · Meal +15 min'+trust
-  if(s.phase==='transit')return 'Mina returns in '+Math.ceil(s.returnAt-s.time)+'s' +trust
-  if(s.phase==='secured')return 'Reunited · Follow Mina'+trust
-  if(s.phase==='returned'&&s.incident)return 'Home · Study in 20 min · Shop in 25 · Meal in 35'
-  if(s.phase==='waiting')return d.name+' · '+d.age+' years · '+d.temper
-  return d.name+' · '+s.phase+trust
+  if(s.phase==='taking'||s.phase==='finishing')return fixed('pet.hud.pass')
+  if(s.phase==='exercise')return pet(s).left?ref('pet.hud.exercise',{...trust,seconds:Math.ceil(pet(s).left)}):ref('pet.hud.home',trust)
+  if(s.phase==='hungry')return ref('pet.hud.dinner',{name})
+  if(s.fitting)return fixed('pet.hud.fitting')
+  if(s.phase==='missing'&&s.mina<this.route.times[6]/d.speed&&s.sighted)return ref('pet.hud.eta',{...trust,seconds:Math.ceil(this.route.times[6]/d.speed-s.mina)})
+  if(s.phase==='missing'&&s.calm>=d.quiet)return ref('pet.hud.recognize',{name})
+  if(s.phase==='missing')return s.sighted?ref('pet.hud.quiet',{seconds:Math.ceil(Math.max(0,d.quiet-s.calm))}):
+    ref('pet.hud.bend',{...trust,distance:Math.round(Math.hypot(p.x-this.at(s.t).x,p.z-this.at(s.t).z))})
+  if(s.phase==='walking'&&s.bag)return fixed('pet.hud.clean')
+  if(s.phase==='walking')return ref('pet.hud.walk',{name,distance:Math.round(this.at(s.t).phase)})
+  if(s.phase==='covered')return ref(s.repair?'pet.hud.groceries':'pet.hud.studytime',trust)
+  if(s.phase==='transit')return ref('pet.hud.return',{...trust,seconds:Math.ceil(s.returnAt-s.time)})
+  if(s.phase==='secured')return ref('pet.hud.reunited',trust)
+  if(s.phase==='returned'&&s.incident)return fixed('pet.hud.schedule')
+  if(s.phase==='waiting')return ref(d.temper==='wary'?'pet.hud.wary':'pet.hud.curious',{name,age:d.age})
+  const phase={held:'pet.hud.held',returned:'pet.hud.returned',watered:'pet.hud.watered',closed:'pet.hud.closed'} as const
+  return ref(phase[s.phase],trust)
  }
  step(dt:number,p:Walker,forward:number,minute:number){
   this.headingBefore=p.heading

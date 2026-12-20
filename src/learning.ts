@@ -1,3 +1,4 @@
+import {fixed,english} from './things/localized-text-system/screen.ts'
 import type {Connections} from './connections.ts'
 import type {Interiors} from './interiors.ts'
 import type {ActionPoint} from './actions.ts'
@@ -93,8 +94,8 @@ export class Learning{
       if(l.reading&&l.reading.id!==5)return
     }else if(q.book!==5||l.reading||this.rooms.active?.l.b.id!==43250595)return
 
-    const label=loan?'Return course copy':s.owner===isabel?s.request?'Check hold':'Place hold':s.pickup?'Collect hold':'Borrow course copy'
-    return {label,point:q,perform:()=>{
+    const text=loan?fixed('interaction.course.return'):s.owner===isabel?s.request?fixed('interaction.course.check'):fixed('interaction.course.place'):s.pickup?fixed('interaction.course.collect'):fixed('interaction.course.borrow')
+    return {text,label:english(text),point:q,perform:()=>{
       if(this.busy())return c.notify('Finish your other activity first.')
       advance(s,this.time())
       const note=circulate(s)
