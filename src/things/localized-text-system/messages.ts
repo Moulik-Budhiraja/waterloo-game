@@ -1,3 +1,4 @@
+import {bodyMessages} from '../hud-core-readouts/messages.ts'
 import type {Profile} from './formats.ts'
 
 export type Channel='interface'|'speech'|'sound'|'display'|'help'
@@ -30,6 +31,7 @@ function food<const I extends string>(id:I,en:string,fr:string){
     variants(fr,['café','boisson','thé','repas','collation','pointe de pizza','hamburger','bol de riz','crème glacée','poulet sur riz','poulet sur frites','combo de poulet']))
 }
 export const messages=[
+  ...bodyMessages,
   message("city.dialog.pair","Two consecutive parts of a saved shift response",{"first":"literal","second":"literal"},"{first}{second}","{first}{second}"),
   message("phone.signal.busy","phone · signal",{},"busy","occupé"),
   message("phone.signal.invalid","phone · signal",{},"invalid","invalide"),
