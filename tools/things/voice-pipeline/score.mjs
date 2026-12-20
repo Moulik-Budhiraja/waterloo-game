@@ -1,0 +1,114 @@
+// Original English rehearsal score, Waterloo Walk, 20 Dec 2026. Each token
+// is a phone, not a grapheme. The number is the authored duration in ms.
+// The four readings shift stress, phrasing and glottal contours independently.
+import {ref,resolve} from '../../../src/things/localized-text-system/index.ts'
+
+export const readings={
+  hello:['h59 a100 ih73','n64 a85 ih49 s92','t54 ax49','s84 i118','y62 u162'],
+  request:['a91 ih48 v65 o97','m69 ih82 s78 t41','a64 w38 er63','p68 ih80 k64 ah72 p64',
+    'h54 i83 z56','s78 t49 ih73 l63','aw92 n55','ax55','k65 aw121 l61',
+    'eh63 n47 d29','m71 a88 ih48 ax58 z49','ae52 t47','w62 er136 k76',
+    'k57 uh57 d43','y46 u68','b60 r53 ih85 ng68','dh47 i82 z52','b62 uh98 k52 s72',
+    't50 ax51','h42 ih67 z59','p73 aw93 r43 ch86','ah81 p59','l61 eh112 s81 t51 er147'],
+  walk:['a100 ih62 v70 o120','w60 ih75 l56','w73 aw137 k77','o105 v71 er76','ae103 f73 t54 er81','w76 er164 k98']
+}
+const directions=[
+  {tonic:[1,4,13,21],speed:1,high:209,low:163,pause:152},
+  {tonic:[0,3,8,18,23],speed:.91,high:224,low:171,pause:114},
+  {tonic:[0,4,8,10,15,21],speed:1.06,high:215,low:160,pause:204},
+  {tonic:[1,3,5,13,18,23],speed:.98,high:203,low:156,pause:170}
+]
+// Resonances in Hz, relative drive and rig-independent mouth target.
+// The rhotic has a low F3. Nasals and laterals suppress the upper poles.
+const phones={
+  a:[870,1330,2900,1,'open'],ae:[785,1890,2890,1,'open'],aw:[585,960,2830,1,'round'],
+  ah:[680,1390,2850,.91,'open'],ax:[525,1570,2780,.74,'narrow'],eh:[600,2010,2880,.94,'spread'],
+  er:[505,1430,1770,.95,'narrow'],i:[290,2500,3200,.93,'spread'],ih:[440,2110,3030,.9,'spread'],
+  o:[460,900,2780,1,'round'],u:[315,940,2420,.93,'round'],uh:[490,1150,2500,.9,'round'],
+  n:[270,1690,2740,.46,'narrow'],m:[250,1030,2500,.5,'closed'],ng:[300,2150,2680,.48,'narrow'],
+  w:[280,780,2430,.66,'round'],l:[360,1060,2750,.64,'narrow'],r:[390,1410,1670,.77,'narrow'],
+  y:[275,2500,3110,.7,'spread'],h:[655,1470,2970,0,'narrow'],s:[430,1770,4250,0,'narrow'],
+  z:[390,1710,4240,.35,'narrow'],ch:[420,1770,2920,0,'narrow'],f:[370,1360,2490,0,'teeth'],
+  v:[360,1340,2470,.46,'teeth'],dh:[390,1520,2610,.51,'tongue'],p:[280,900,2200,0,'closed'],
+  b:[270,890,2200,.24,'closed'],k:[355,1990,2400,0,'narrow'],t:[355,1830,3410,0,'narrow'],
+  d:[330,1810,3310,.24,'narrow']
+}
+const friction={s:[6100,2200,.33],z:[5500,2400,.24],ch:[3130,1420,.4],f:[3550,2900,.22],
+  v:[2980,1850,.13],dh:[3800,2100,.11],p:[1700,1400,.25],b:[1200,1300,.21],
+  k:[2450,1300,.36],d:[3900,2200,.25],t:[4600,2250,.31]}
+const stops=new Set(['p','b','t','d','k','ch'])
+const map=Object.fromEntries(Object.entries(phones).map(([key,row])=>[key,row[4]]))
+export function score(id,variant){
+  const line=ref('neighbours.speech.'+id),original=resolve(line,'en-CA').text
+  const words=[],marks=[],direction=directions[variant]
+  const script=original.split(' ')
+  if(script.length!==readings[id].length)throw Error('Word count '+id)
+  let at=0
+  for(const [i,word] of script.entries()){
+    const first=at,stress=direction.tonic.includes(i)
+    for(const item of readings[id][i].split(' ')){
+      const [,phone,ms]=item.match(/^([a-z]+)(\d+)$/)
+      const frames=Math.round(ms*48*direction.speed*(stress&&phones[phone][3]>.7?1.23:1))
+      marks.push({phone,start:at,end:at+frames,stress})
+      at+=frames
+    }
+    words.push({start:first,end:at,word})
+    if(i<script.length-1)at+=48*(/[.,]$/.test(word)?direction.pause:i===(variant===1?15:18)?72:10)
+  }
+  // Author the final release on a whole MPEG frame in the last chunk.
+  // Very short residual tails can otherwise leave ambiguous decoder padding.
+  const base=Math.floor(at/192000)*192000
+  at=base+Math.ceil((at-base)/1152)*1152
+  words.at(-1).end=marks.at(-1).end=at
+  return {frames:at,revision:1,method:'WW formants 1 / scored source samples',language:'en',map,
+    phrases:[{start:0,end:at,id,line,language:'en',original}],words,phones:marks}
+}
+
+// Parallel resonators driven by differentiated glottal flow, shaped air noise
+// and consonant bursts. Continuous states carry formants across phone edges.
+function resonator(){
+  let a=0,b=0
+  return (input,hz,width)=>{
+    const r=Math.exp(-Math.PI*width/48000),angle=2*Math.PI*hz/48000
+    const next=input*(1-r)*Math.sin(angle)+2*r*Math.cos(angle)*a-r*r*b
+    b=a;a=next
+    return a
+  }
+}
+export function render(score,variant){
+  const {high,low}=directions[variant],out=new Float32Array(score.frames)
+  const [one,two,three,hiss]=Array.from({length:4},resonator)
+  let phase=0,random=19973+variant,last=-1,flow=0,f0=low
+  const poles=[...phones[score.phones[0].phone]]
+  for(const [i,mark] of score.phones.entries()){
+    const {phone,start,end,stress}=mark,row=phones[phone],fric=friction[phone]
+    const breath=phone==='h',burst=stops.has(phone),nasal=['m','ng','n','l'].includes(phone)
+    const target=breath?phones[score.phones[i+1].phone]:row
+    const gap=start-last>1000
+    const landing=score.phones[i+1]?.start-end>1000||end===score.frames
+    const reset=gap?1:0
+    for(let j=start;j<end;j++){
+      const u=(j-start)/(end-start),fade=Math.min(1,(end-j)/330,(j-start+1)/148)
+      const tone=low+(high-low)*(.48*(1-j/score.frames)+(stress?.56:0)+.18*reset-.24*landing*u)
+      f0+=(tone+2.5*Math.sin(j*.00064)-f0)*.002
+      phase=(phase+f0/48000)%1
+      const current=phase<.42?.5-.5*Math.cos(Math.PI*phase/.42):phase<.65?Math.cos(Math.PI*(phase-.42)/.46):0
+      const pulse=36*(current-flow)
+      flow=current
+      random=(Math.imul(1664525,random)+1013904223)>>>0
+      const air=random/2147483648-1
+      for(let k=0;k<3;k++)poles[k]+=(target[k]-poles[k])*(gap?.012:.0027)
+      const voiced=pulse*row[3]*(stress?1.08:.94)
+      const excitation=voiced+air*(breath?.54:burst&&u>.69?.25:.016)
+      let v=one(excitation,poles[0],nasal?105:84)
+        +(nasal?.14:.62)*two(excitation,poles[1],120)+(nasal?.08:.34)*three(excitation,poles[2],161)
+      if(fric){
+        const gate=burst?(u<.66?0:Math.exp(-(u-.66)*(phone==='ch'?2:9))):1
+        v+=hiss(air,fric[0],fric[1])*fric[2]*gate
+      }
+      out[j]=Math.tanh(3.1*v)*fade
+    }
+    last=end
+  }
+  return out
+}

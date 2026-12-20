@@ -33,6 +33,7 @@ const names=['Sedan','SUV','Hatchback','Sports car']
 
 import {exchangeContact} from './city-state.ts'
 export class Connections {
+  voice?:{turn:(actor:Person,line:Reference,valid:()=>boolean)=>void,advance:()=>void,close:()=>void}
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
   remote(){return this.mobile?.remote()??true}
   perception?:import('./things/perception/actions.ts').Actions
@@ -167,6 +168,7 @@ export class Connections {
   private calling=0
   private reviewing=false
   close(){
+    this.voice?.close()
     this.mobile?.screen(false)
     this.devices.inspecting=undefined
     this.devices.pending=undefined
@@ -213,7 +215,7 @@ export class Connections {
       b.dataset.control=name
       if(option.app!==undefined)b.dataset.app=String(option.app)
       bindLines(b,option.field??name)
-      b.onclick=()=>{if(!b.disabled&&(!this.activity||this.activity.can('menuChoice',{owner}).allowed)&&this.open&&this.panel.contains(b)&&receipt===this.state.data.custody)run()}
+      b.onclick=()=>{if(!b.disabled&&(!this.activity||this.activity.can('menuChoice',{owner}).allowed)&&this.open&&this.panel.contains(b)&&receipt===this.state.data.custody){this.voice?.advance();run()}}
       if(danger)b.className='risk'
       buttons.append(b)
     }
@@ -561,8 +563,11 @@ export class Connections {
       ref('connections.speech.hey-i-m-name-what-s-up',{name:verbatim(firstName(id).split(' ')[0])})
     mem.met=true
     const choices:Choice[]=[]
-    if(!line&&id===customer&&mem.trust>=0&&d.supply&&mem.riceOrder===d.supply.start)
-      line=english(fixed('connections.speech.i-got-the-last-rice-box-from-that-pot'))
+    let speech=line?undefined:reply
+    if(!line&&id===customer&&mem.trust>=0&&d.supply&&mem.riceOrder===d.supply.start){
+      speech=fixed('connections.speech.i-got-the-last-rice-box-from-that-pot')
+      line=english(speech)
+    }
     if(id===steward&&mem.trust>=0){
       const s=this.stock(),parcel=cargo(s),minute=s.minute
       const present=()=>{
@@ -571,12 +576,12 @@ export class Connections {
           range(this.p,person)<=1.1&&mem.trust>=0&&this.stock()===s&&s.minute===minute
       }
       const interrupted=()=>{this.close();this.notify(label('connections.notice.handoff-interrupted-talk-to-lin-again'))}
-      const request=parcel==='rice'?english(fixed('connections.speech.i-need-someone-to-check-the-rice-delivery')):
-        parcel==='organics'?english(fixed('connections.speech.the-hauler-needs-the-spoiled-fries')):
-        parcel?english(fixed('connections.speech.frozen-cases')):
-        s.rival&&!s.ready?english(fixed('connections.speech.sold-out')):
-        english(fixed('connections.speech.i-m-watching-the-deliveries-for-lazeez'))
-      if(!line)line=request+'\n'+kitchen(s)
+      const request=parcel==='rice'?fixed('connections.speech.i-need-someone-to-check-the-rice-delivery'):
+        parcel==='organics'?fixed('connections.speech.the-hauler-needs-the-spoiled-fries'):
+        parcel?fixed('connections.speech.frozen-cases'):
+        s.rival&&!s.ready?fixed('connections.speech.sold-out'):
+        fixed('connections.speech.i-m-watching-the-deliveries-for-lazeez')
+      if(!line){speech=request;line=english(request)+'\n'+kitchen(s)}
       if(range(this.p,r)>1.1)line+=english(fixed('connections.speech.step-closer-to-check-in'))
       else if(parcel)choices.push(choice(label('connections.choice.offer-to-help'),()=>{
         if(!present())return interrupted()
@@ -661,6 +666,7 @@ export class Connections {
     if(!line)this.numbers?.topic(id,choices,()=>this.speaking(r))
     this.show(ref('connections.heading.resident',{name:literal(firstName(id)),
       trust:mem.trust<0?'wary':mem.trust?'friendly':'nearby'}),line??reply,choices)
+    if(speech&&r.actor)this.voice?.turn(r.actor.person,speech,()=>this.speaking(r))
   }
   private speaking(r:Resident){
     return !this.state.data.custody&&this.crowd.hold===r.id&&this.crowd.selected.includes(r)&&
@@ -720,6 +726,7 @@ export class Connections {
     }
     choices.push(choice(label('phone.home.back'),()=>this.talk(r)),choice(label('connections.choice.see-you-around'),()=>this.close()))
     this.show(name,line,choices)
+    if(r.actor)this.voice?.turn(r.actor.person,line,()=>this.speaking(r))
   }
   get out(){return this.p.elapsed<this.crowd.encounters.outUntil}
   punch(aim:Aim){

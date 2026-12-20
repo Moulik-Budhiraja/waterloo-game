@@ -59,8 +59,9 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   const byNora=()=>actors[2].group.visible&&near(actors[2].group.position,1.65)
   function greet(){
     const revision=s.revision
+    const eligible=()=>!preview&&free()&&byNora()&&revision===s.revision
     function valid(){
-      if(!preview&&free()&&byNora()&&revision===s.revision)return true
+      if(eligible())return true
       city.close()
       city.notify(words('neighbours.notice.the-situation-has-changed-talk-to-nora-agai'))
       return false
@@ -85,13 +86,16 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
           option(decide?words('neighbours.choice.offer-to-carry-the-box-and-trade-numbers'):
             words('neighbours.choice.offer-to-carry-the-box'),
             ()=>answer(true)),option(words('neighbours.choice.say-no'),()=>answer(false))])
+        city.voice?.turn(actors[2],fixed('neighbours.speech.request'),eligible)
       }else if(phase==='agreed'){
         city.show(words('neighbours.page.nora'),words('neighbours.dialogue.the-box-is-by-the-door-are-you-still-able-t'),[
           option(words('neighbours.choice.yes'),()=>{if(valid()){guard.resident?.('confirm');city.close()}}),option(words('neighbours.choice.i-can-t-make-it'),()=>answer(false))])
+        city.voice?.turn(actors[2],fixed('neighbours.speech.confirm'),eligible)
       }else{
         const line=s.phase==='planned'?(held(s)?words('neighbours.speech.work'):words('neighbours.speech.later')):
           s.phase==='retry'?words('neighbours.speech.walk'):s.phase==='primary'?words('neighbours.speech.pickup'):words('neighbours.speech.porch')
         city.show(words('neighbours.page.nora'),line,[option(words('neighbours.choice.goodbye'),()=>city.close())])
+        city.voice?.turn(actors[2],line,eligible)
       }
     }
     guard.resident?.('hello')
@@ -103,6 +107,9 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     city.show(words('neighbours.page.nora'),
       thanks?words('neighbours.dialogue.thanks-for-getting-those-books-to-ivo'):
       words('neighbours.dialogue.hi-nice-to-see-you'),choices)
+    const shown=s.revision
+    city.voice?.turn(actors[2],fixed(thanks?'neighbours.speech.thanks':'neighbours.speech.hello'),
+      ()=>!preview&&free()&&byNora()&&shown===s.revision)
   }
   function spots(home:Point){
     return (home===porch?[[.93,-.38],[-.43,-1.04]]:[[.55,-1.02],[.42,.8]])

@@ -7,7 +7,7 @@ import {copyFileSync,cpSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 
 import {basename,dirname,extname,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-export async function withGame(out,run){
+export async function withGame(out,run,fixture='../../../tools/things/subtitles-and-captions/fixture.mjs',mix=false){
   const dir=mkdtempSync(resolve(out,'view-'))
   try{
     cpSync('public',dir,{recursive:true})
@@ -19,9 +19,9 @@ export async function withGame(out,run){
     const result=await build({absWorkingDir:'/',entryPoints:['./src/main.ts'],bundle:true,minify:true,
       outdir:'/dist',write:false,target:['es2022','safari16'],format:'esm',plugins:[{name:'probe-ui',setup(b){
         b.onLoad({filter:/feature-modules\/catalog\.ts$/},()=>({
-          contents:"import {inject} from '../../../tools/things/subtitles-and-captions/fixture.mjs'\n"+
+          contents:"import {inject} from "+JSON.stringify(fixture)+"\n"+
             catalogSource().replace('export function catalogue','function game')+
-            '\nexport function catalogue(){return inject(game().filter(item=>item.id!=="audio-mix-and-priorities"))}',
+            '\nexport function catalogue(){return inject(game()'+(mix?'':'.filter(item=>item.id!=="audio-mix-and-priorities")')+')}',
           loader:'ts',resolveDir:resolve('src/things/feature-modules')
         }))
       }},{

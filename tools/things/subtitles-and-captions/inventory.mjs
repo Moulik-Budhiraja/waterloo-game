@@ -49,6 +49,18 @@ function classify(file,source){
     if(!call)return
     const args=node.arguments.map(a=>a.getText(tree))
     if(call==='register'){
+      if(file==='src/things/voice-pipeline/index.ts'){
+        // One dynamic speech registration. The release gate checks every
+        // permitted phrase, including fields and the asset timing digest.
+        if(node.expression.getText(tree)!=='audio.register'||args[0]!=='owner'||args[1]!=='key'||
+          !args[2]?.includes("asset:{instrument},point,bus:'speech'")||!args[2].includes('speaker:r.speaker,textKey,language:r.language')||
+          !source.includes('const textKey=take.line.key')||!source.includes('const textKey=line.key')||
+          rows.some(r=>r.route==='resident'))reject()
+        rows.push({where,route:'resident',channel:'speech',bus:'speech',phrase:'voice-pipeline',originalTag:'take.language',
+          textKeys:messages.filter(m=>m.channel==='speech'&&['neighbours','connections'].includes(m.owner)).map(m=>m.id),
+          semanticEvent:'turn',excluded:null})
+        return
+      }
       if(file==='src/sound.ts'){
         let owner=node.parent
         while(owner&&!ts.isMethodDeclaration(owner))owner=owner.parent
@@ -166,7 +178,8 @@ export function audit(samples){
     if(m.channel!==channel)throw Error('Wrong channel '+id)
     if(!m['fr-CA']&&!pending.includes(id))throw Error('Unexpected French gap '+id)
   }
-  for(const row of rows)if(row.channel)check(row.textKey,row.channel)
+  assert.equal(rows.filter(row=>row.route==='resident').length,1)
+  for(const row of rows)if(row.channel)for(const key of row.textKeys??[row.textKey])check(key,row.channel)
   for(const m of keyed)check(m.id,m.channel)
   check(arrival,'speech')
   const line={id:'a',onset:0,end:1,textKey:arrival}
@@ -174,9 +187,10 @@ export function audit(samples){
   assert.throws(()=>check(arrival,'sound'),/Wrong channel/)
   assert.throws(()=>inspect('src/probe.ts','label.textContent="raw"',()=>{}),/direct UI text/)
   assert.throws(()=>classify('src/probe.ts','sound.engine.tone(123)'),/Unclassified source/)
+  assert.throws(()=>classify('src/things/voice-pipeline/index.ts',"audio.register(owner,key,{asset,textKey:'unknown'})"),/Unclassified source/)
   assert.throws(()=>classify('src/probe.ts','radio.register(owner,key,{asset})'),/Unclassified source/)
   assert.throws(()=>timeline({programme:()=>0,segments:[line,{...line,onset:1,end:2}]}),/Invalid/)
   return {rows,untranslated:keyed.filter(m=>!m['fr-CA']).map(m=>m.id),
     coverage:renderCatalogue(keyed).coverage,cities:cities(samples),
-    absent:['voice-pipeline','resident-voice-barks','ambient-resident-conversations','radio-broadcast-system']}
+    absent:['resident-voice-barks','ambient-resident-conversations','radio-broadcast-system']}
 }
