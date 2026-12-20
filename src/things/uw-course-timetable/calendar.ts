@@ -83,7 +83,7 @@ export function calendar(clock:GameClock,term:Term,year:number,changes:Exception
     if(!cache.has(k))cache.set(k,integer(clock.boundary(date,minute)))
     return cache.get(k)!
   }
-  return {expand,instant,exclusions,first:instant(target[0].date,0),
+  return {expand,instant,exclusions,examDays:target.filter(d=>d.phase==='exams'),first:instant(target[0].date,0),
     last:instant(target.at(-1)!.date,1439)+60000,
     validate(){for(const id of overrides.keys())if(!used.has(id))throw Error('Orphan exception '+id)}}
 }

@@ -204,6 +204,11 @@ test('four frozen imports reproduce the census and exclude unsourced room assign
     if(term==='1275')assert.equal(sections.length,0)
     assert.deepEqual(fromRows(term,[],pages),[])
     const groups=expand(sections,calendar(clock,term,terms[term].year))
+    const counts=compare(clock,term,rows,sections,groups)
+    assert.equal(counts.timed,sections.length)
+    const estimates=papers(sections,{layouts:[]})
+    assert.deepEqual([estimates.length,estimates.reduce((n,p)=>n+p.count,0)],
+      {1265:[550,38966],1269:[1277,107640],1271:[1265,87187],1275:[0,0]}[term])
     if(groups.length)assert.throws(()=>allocate(groups,[]),/Unresolved/)
   }
   clock.stop()
@@ -496,4 +501,165 @@ test('aborting pending loads cancels their signal and guards the replacement',as
   run.stop()
   assert.equal(run.service.apply('new','after',[]).status,'disposed')
   clock.stop()
+})
+
+import {finalOptions,finalCases} from '../tools/things/uw-course-timetable/finals.mjs'
+import {examFixture,december,main,small,gym,upstairs,dated} from '../tools/things/uw-course-timetable/fixtures.mjs'
+import {examPlaces} from '../src/things/uw-course-timetable/layouts.ts'
+import {papers} from '../src/things/uw-course-timetable/papers.ts'
+import {compare} from '../tools/things/uw-course-timetable/reconcile.mjs'
+
+for(const n of [7,8])test(n+'. '+(n===7?'split and shared finals, PAC locks, Pharmacy spillover':'exam windows, emergency and joint papers'),()=>{
+  const host=createClock(at(590)),live=createTimetable(host,()=>undefined)
+  const qa=probe(live.service,host,{status:'unavailable'},new AbortController().signal)
+  try{
+    finalCases({...finalOptions(n),qa})
+    assert.equal(host.now().instant,at(590))
+    assert.equal(live.service.exam('F0',0).status,'unknown')
+  }finally{qa.stop();live.stop();host.stop()}
+})
+
+import {registryCases} from '../tools/things/uw-course-timetable/finals.mjs'
+test('9. no automatic transfer on split, renumber, fallback exam period and Jan 1',()=>{
+  const host=createClock(at(590)),live=createTimetable(host,()=>undefined)
+  const qa=probe(live.service,host,{status:'unavailable'},new AbortController().signal)
+  try{
+    const next=examFixture([10],['MC'],'2027-04-15')
+    next.year=2027
+    registryCases({data:examFixture([10],['MC']),next,mc,qa})
+  }finally{qa.stop();live.stop();host.stop()}
+})
+
+test('exam layouts exclude tablet arms, cap physical desks and keep unverified capacity distinct',()=>{
+  const room=fixture().venues[0]
+  assert.deepEqual(examPlaces(room,{rows:[0,1,2,3]}),{capacity:4,verified:false})
+  assert.equal(examPlaces({...room,limit:1},{fixed:true}).capacity,0)
+  assert.equal(examPlaces(room,{fixed:true}).capacity,50)
+  assert.equal(examPlaces(room,{}).capacity,0)
+  assert.throws(()=>examPlaces(room,{rows:[101]}))
+  assert.throws(()=>examPlaces(room,{rows:[1.5]}))
+  const data=examFixture([20],['MC'])
+  data.venues[0].exam.physical=19
+  assert.throws(()=>start(data),/Insufficient/)
+  data.venues[0].exam.physical=null
+  assert.equal(start(data).t.exam('F0',0).verified,false)
+  data.venues[0].teaching=undefined
+  assert.throws(()=>start(data),/authorization/)
+  const bad=examFixture()
+  bad.venues.find(v=>v.id===gym).exam.members=[main,main]
+  assert.throws(()=>start(bad),/PAC binding/)
+})
+
+test('estimates use lecture groups, skip nonwriters and preserve explicit standalone exams and exemptions',()=>{
+  const a=section('a',510,20),b={...section('b',600,31),catalogue:'a',section:'002'}
+  const lab=section('lab',510,51,{component:'LAB'}),tut=section('tut',510,19,{component:'TUT'})
+  const none=section('none',510,0),cancel=section('cancel',510,25)
+  const spec={layouts:[],notices:[{...dated,id:'cancel',sections:['cancel'],status:'cancelled'},
+    {...dated,id:'practical',sections:['tut']}]}
+  const list=papers([a,b,lab,tut,none,cancel],spec)
+  assert.deepEqual(list.map(p=>[p.id,p.count]),[['1269/TEST/a',51],['practical',19]])
+  assert.deepEqual(papers([tut,lab,cancel,b,a,none],spec),list)
+  assert.throws(()=>papers([a],{notices:[{...dated,id:'twice',sections:['a','a']}]}),/repeated/)
+  assert.throws(()=>papers([a],{notices:[{...dated,id:'dup',sections:['a'],writers:['x','x']}]}),/Duplicate/)
+})
+
+test('fixed papers protect their duration, writer and cohort constraints, and room locks',()=>{
+  const input=examFixture([15,15],['MC','other'])
+  const [x,y]=input.finals.notices
+  x.when.end=600
+  x.venues=[mc];y.venues=[other]
+  const a=start(input)
+  assert.equal(a.t.exam('F0',1).booking.endMinute,600)
+  assert.equal(a.t.exam('F1',1).venue,other)
+  x.cohorts=['rx'];y.cohorts=['rx']
+  assert.throws(()=>a.run.install(input),/clash/)
+  assert.equal(a.t.exam('F0',1).booking.endMinute,600)
+  delete x.cohorts;delete y.cohorts
+  x.writers=['same'];y.writers=['same']
+  assert.throws(()=>a.run.install(input),/clash/)
+  delete y.when
+  a.run.install(input)
+  assert.equal(a.t.exam('F1',0).booking.startMinute,750)
+  assert.equal(a.t.exam('F1',0).booking.provenance.time.estimated,true)
+})
+
+test('closing either member releases the shared gym once and leaves the overflow distinct',()=>{
+  const {t,run,clock,at}=start(examFixture())
+  const rev=t.status().revision
+  assert.equal(t.apply(rev,'close',[{kind:'close',room:small,date:december,reason:'Storm'}]).status,'accepted')
+  for(const id of [gym,main,small])assert.equal(t.roomAt(id,at(540,december)).status,'free')
+  assert.equal(t.flow('campus',at(540,december)).inside,43)
+  assert.equal(t.exam('F0',0),null)
+  assert.equal(t.exam('F0',857).venue,mc)
+  assert(accepts(run.save()))
+  run.stop();clock.stop()
+})
+
+test('enrolment totals cannot overflow a shared layout, and shrinkage preserves ordinal ranges',()=>{
+  const {t,run,clock}=start(examFixture())
+  const rev=t.status().revision
+  const total=n=>({section:'F0',total:n,providerRevision:'enrol/1'})
+  assert.equal(t.proposeTotals(rev,[total(908)]).status,'conflict')
+  assert.equal(t.proposeTotals(rev,[total(907)]).status,'accepted')
+  assert.equal(t.exam('F0',900),null)
+  assert.equal(t.apply(rev,'grow',[{kind:'total',...total(907)}]).status,'accepted')
+  assert.equal(t.exam('F0',906).index,49)
+  assert.equal(t.apply(t.status().revision,'shrink',[{kind:'total',...total(785)}]).status,'accepted')
+  assert.equal(t.exam('F0',785),null)
+  assert.equal(t.exam('F0',784).booking.forecast,857)
+  const saved=run.save()
+  assert(accepts(saved))
+  run.stop()
+  const restart=createTimetable(clock,()=>'T','missing',{saved})
+  restart.install(examFixture())
+  assert.equal(restart.service.exam('F0',784).booking.count,785)
+  restart.stop();clock.stop()
+})
+
+test('confirmed writers displace estimates, fixed clashes survive restore for enrolment',()=>{
+  const assign=(n,from)=>({section:'F'+n,role:'student',ordinal:0,from,until:null})
+  const {town}=options(5)
+  const run=simulation(examFixture([20,30],['MC']),at(590),town)
+  try{
+    run.assignments('p0161',[assign(0,at(590)),assign(1,at(590))])
+    assert.equal(run.service.examConflicts()[0].kind,'overlap')
+    assert.equal(run.restore().examConflicts().length,1)
+    run.assignments('p0161',[assign(0,at(590))])
+    assert.deepEqual(run.service.examConflicts(),[])
+  }finally{run.dispose()}
+  // The first 44 estimates occupy the 44 ordinary fall slots. Paper 45
+  // would share the first until its writer enrols in the first paper too.
+  const data=examFixture(Array(45).fill(1),['MC'])
+  for(const p of data.finals.notices)delete p.when
+  const test=simulation(data,at(590),town)
+  try{
+    const t=test.service,a=t.exam('F0',0).booking
+    const other=a.sections.find(x=>x!=='F0')
+    assert(other)
+    test.assignments('p0161',[assign(0,at(590)),assign(other.slice(1),at(590))])
+    assert.notEqual(t.exam(other,0).booking.start,t.exam('F0',0).booking.start)
+    assert.deepEqual(t.examConflicts(),[])
+    const date=t.exam(other,0).booking.start
+    assert.equal(test.restore().exam(other,0).booking.start,date)
+  }finally{test.dispose()}
+})
+
+test('a split paper changes dates only as an atomic batch, with no silent transfer on a missing link',()=>{
+  const {t,run,clock,at}=start(examFixture())
+  const rev=t.status().revision
+  const edits=[0,857].map(i=>{
+    const b=t.exam('F0',i).booking
+    return {kind:'replace',meeting:b.meeting,room:b.roomIds[0],reason:'Emergency reassignment',
+      start:at(540,'2026-12-23'),end:at(690,'2026-12-23')}
+  })
+  assert.equal(t.apply(rev,'partial',[edits[0]]).status,'conflict')
+  assert.equal(t.exam('F0',0).booking.date,december)
+  assert.equal(t.apply(rev,'both',edits).status,'accepted')
+  assert.equal(t.flow('campus',edits[0].start).inside,900)
+  assert.equal(t.flow('campus',at(540,december)).inside,0)
+  const bad=examFixture()
+  bad.venues=bad.venues.filter(v=>v.id!==small)
+  assert.throws(()=>run.install(bad),/PAC binding/)
+  assert.equal(t.exam('F0',899).booking.date,'2026-12-23')
+  run.stop();clock.stop()
 })

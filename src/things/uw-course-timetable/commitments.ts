@@ -63,22 +63,54 @@ export function roster(persons?:People,expected:AssignmentRef[]=[]){
       JSON.stringify(byId.get(a.id)?.map(r=>r.key).sort())!==JSON.stringify(a.keys))throw Error('Unresolved resident '+a.id)
   }
   const eligible=(r:Link,b:Booking)=>r.from<=b.appointmentStart&&(r.until===null||b.appointmentStart<r.until)
+  function attends(r:Link,b:Booking){
+    return eligible(r,b)&&(b.component!=='EXAM'||r.ordinal!==undefined&&b.seats.some(s=>
+      s.section===r.section&&s.from<=r.ordinal!&&r.ordinal!<s.until))
+  }
+  function writers(section:string,instant:number){
+    const result=new Set<string>()
+    for(const r of bySection.get(section)??[])if(r.ordinal!==undefined&&r.from<=instant&&
+      (r.until===null||instant<r.until))result.add(r.id)
+    return [...result]
+  }
+  // Look up actual writer ordinals rather than treating every member of a
+  // split section as present in every room. Report conflicting registrations
+  // to enrolment, including two people claiming the same ordinal.
+  function examConflicts(data:Index){
+    const conflicts:{kind:'ordinal'|'overlap',resident:string,sections:string[],meetings:string[]}[]=[]
+    const occupied=new Map<Booking,Map<string,string>>()
+    for(const [resident,rows] of byId){
+      const plans:{b:Booking,section:string}[]=[]
+      for(const r of rows)for(const b of data.bySection.get(r.section)??[]){
+        if(b.component!=='EXAM'||!attends(r,b))continue
+        const key=r.section+'/'+r.ordinal
+        const slots=occupied.get(b)??new Map<string,string>()
+        if(slots.has(key)&&slots.get(key)!==resident)
+          conflicts.push({kind:'ordinal',resident,sections:[r.section],meetings:[b.meeting]})
+        slots.set(key,resident);occupied.set(b,slots)
+        for(const old of plans)if(old.section!==r.section&&old.b.start<b.end&&b.start<old.b.end)
+          conflicts.push({kind:'overlap',resident,sections:[old.section,r.section],meetings:[old.b.meeting,b.meeting]})
+        plans.push({b,section:r.section})
+      }
+    }
+    return freeze(conflicts)
+  }
   function assigned(b:Booking){
     const ids=new Set<string>()
-    for(const s of b.sections)for(const r of bySection.get(s)??[])if(eligible(r,b))ids.add(r.id)
+    for(const s of b.sections)for(const r of bySection.get(s)??[])if(attends(r,b))ids.add(r.id)
     return ids
   }
   function itinerary(data:Index,id:string,from:number,until:number){
     const matches=new Map<string,{segments:Booking[],link:Link}>()
     for(const link of byId.get(id)??[]){
       for(const b of data.bySection.get(link.section)??[]){
-        if(!eligible(link,b))continue
+        if(!attends(link,b))continue
         const match=matches.get(b.meeting)
         if(!match)matches.set(b.meeting,{segments:[b],link})
         else if(!match.segments.includes(b))match.segments.push(b)
       }
       for(const {previous:b,next} of data.changes){
-        if(!next&&!matches.has(b.meeting)&&b.sections.includes(link.section)&&eligible(link,b))
+        if(!next&&!matches.has(b.meeting)&&b.sections.includes(link.section)&&attends(link,b))
           matches.set(b.meeting,{segments:[],link})
       }
     }
@@ -100,7 +132,7 @@ export function roster(persons?:People,expected:AssignmentRef[]=[]){
         conflicts:b.cancelled?[]:active.filter(x=>x!==b&&x.end>b.start&&b.end>x.start).map(x=>x.meeting)}
     }))
   }
-  return {update,assigned,itinerary,refs:()=>[...byId].sort(([a],[b])=>a<b?-1:1).map(([id,rows])=>({
+  return {update,assigned,writers,examConflicts,itinerary,refs:()=>[...byId].sort(([a],[b])=>a<b?-1:1).map(([id,rows])=>({
     id,revision:rows[0].revision,keys:rows.map(r=>r.key).sort()}))}
 }
 export type Roster=ReturnType<typeof roster>

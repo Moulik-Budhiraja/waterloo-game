@@ -1,11 +1,11 @@
 import type {GameClock,Participant,Receipt} from '../game-clock/index.ts'
 import {max} from '../game-clock/calendar.ts'
 import {scope} from '../performance-budget/index.ts'
-import {owner,type Index} from './schedule.ts'
+import {owner,type Input,type Index} from './schedule.ts'
 import {boundary,releasing,type Circulation,type Signal} from './flows.ts'
 import type {ReceiptRef} from './save.ts'
 
-export type TermView={data:Index,table:Circulation,source:string}
+export type TermView={data:Index,table:Circulation,source:string,input?:Input}
 type Draft={instant:number,revision:string,released:string[],admitted:string[]}
 type Hooks={
   current:()=>TermView|undefined

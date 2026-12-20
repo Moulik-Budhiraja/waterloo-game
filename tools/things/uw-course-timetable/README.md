@@ -59,3 +59,34 @@ Use the timetable Thing's service. Check `status().ready` before planning. A mis
 - Read `itinerary` in advance of travel. A move keeps the meeting ID. A forced transfer lists both segments in one appointment. A cancelled reminder retains its previous interval and reason. An unknown route gives no traversal permission. Actual travel, reminders, sounds and attendance belong to downstream owners.
 - Call `proposeTotals` for a dry run. Pass the current revision, unique string serial and an array of typed edits to `apply`. Moves and cancellations use a meeting ID, closures a room and Toronto date, replacements a room and UTC interval, and totals a section, integer total and provider revision. Commit a larger room and its increased count together. A closure with no replacement commits cancellation and lists the affected meetings under conflicts. Changes take effect at the committed cursor.
 - Save version 1 stores references and accepted edits. A restart rebuilds the timetable, checks previous intervals and resident references, and reconciles acknowledgements from clock receipts. Changed or unmappable IDs never trigger a best-guess transfer. No live clock registration or timetable write occurs with the incomplete release.
+
+## Milestone 3
+
+Run `node tools/things/uw-course-timetable/check.mjs 3 ../proof3` from the assigned source with Node 24. The replay repeats M1–2, reads the frozen extracts, stages a draft registry only on loopback and runs the exam cases in the game. Inspect the numbered views, `checks.json`, `census/audit.json` and each term's dispositions and conflicts. Running `audit.mjs` alone still exits nonzero for an incomplete release.
+
+### Evidence checked 20 December 2026
+
+I checked both selectors and compared all 406 fall undergraduate CS, PHARM and ECE headers with the normalized extract. They matched, with no room numbers. [Facilities](https://uwaterloo.ca/facilities/floor-plans) requires a university login. The [Pharmacy handbook](https://uwaterloo.ca/pharmacy/current-pharmd-students/pharmd-undergraduate-student-handbook) directs students to private course information for rooms. [Pharmacy schedules](https://uwaterloo.ca/pharmacy/undergraduate-students/timetables) point to cohort files on SharePoint. I could not substantiate the 27 early or late tutorial readings from a second dated public record.
+
+[The Centre](https://uwaterloo.ca/the-centre/academics/final-examinations) confirms the four 150-minute windows and fall dates. The [schedule notice](https://uwaterloo.ca/the-centre/academics/final-examination-schedule) requires sign-in. [Odyssey](https://uwaterloo.ca/odyssey/instruct/exams/layout-conventions) binds GYM to 1105 and 1106 and AA to 3001, 3003 and 3004. The [3 May 2022 plan](https://uwaterloo.ca/the-centre/sites/default/files/uploads/documents/pac-layout-1.pdf) gives 857 plus 138 desks, with 95 in section 6. That plan establishes block sizes. The registry must independently confirm the operator, applicable limits and admission rules.
+
+| Source | Estimated papers | Estimated writer places | Kitchener papers | Ordinary slots |
+| --- | ---: | ---: | ---: | ---: |
+| Spring 2026 | 550 | 38,966 | 11 | 44 |
+| Fall 2026 | 1,277 | 107,640 | 15 | 44 |
+| Winter 2027 | 1,265 | 87,187 | 13 | 52 |
+| Preliminary spring 2027 | 0 | 0 | 0 | 44 |
+
+These are estimates derived from local lectures with positive demand. A writer place is one exam registration. One person may take several papers. No individual schedule was available. The public release has zero authorized exam layouts. Neither the 3,092 groups nor the 110,347 unplaced teaching occurrences generate a production lock.
+
+### Contracts
+
+Supply `finals.layouts` keyed to registry rooms with source and issue day. Use only documented eligible fixed desks in `rows`, excluding tablet arms. Use a known exam limit where available. An explicitly evidenced fixed-desk room without row counts can use half its normal capacity. Supply named PAC layouts together to include the activity area. The entire configured venue has one exclusive lock across its member IDs. Check `bookings` on any member before offering an athletics or ordinary reservation.
+
+Use dated `finals.notices` to identify an exemption, cancellation, paper shared across sections, independent practical or a fixed sitting. A documented local sitting can link an otherwise remote section with no teaching patterns. The clock supplies the target term's exam interval. A different year regenerates the slot. Only an explicit emergency notice or replacement can use the final day. The default estimate groups lecture sections by course. A teaching Held With link alone does not establish a joint exam.
+
+Read `exam(section, ordinal)` for a zero-based reservation index, venue, PAC section, site change and immutable booking. A negative, fractional or out-of-range ordinal has no block. The index is a place in a capacity reservation. It grants no access and identifies no physical chair. The verified flag requires both registry counts. Check `examConflicts()` for overlapping registrations and duplicate ordinal claims. City enrolment resolves fixed clashes. A split writer's itinerary follows just their block. A replacement or closure targets a physical reservation, so move all portions of a split paper together when changing its time.
+
+### Interpreting the replay
+
+The independent census compares every original class key, component, time, bounds and teaching date. The unavailable service must answer unknown at every boundary and one millisecond either side for all draft rooms. Separately, the exam stress test uses the real aggregate totals, all registry identities, controlled half-capacity classrooms, controlled PAC blocks and one explicit PHR 1008 fixture. It excludes unplaced teaching and never publishes those permissions. A second list assembled through section reads checks every room, interval, seat range and paper. The replay rebuilds in isolation and checks the same answers again. The performance replay uses the largest controlled term's earliest busiest boundary. Report full frames separately from the paired timetable cost. Emulated touch and heap samples on a shared machine cannot certify release devices.

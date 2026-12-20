@@ -54,3 +54,31 @@ export function failures(){
 }
 export const errors={overflow:/insufficient capacity/,site:/wrong site/,missing:/missing room/,
   time:/Out of range/,overlap:/exclusive overlap/,equipment:/missing lab equipment/}
+
+// Registry bindings from the pinned draft. Authorization and all seat limits
+// below are controlled inputs, never corrections to the university records.
+export const gym='room-000936',upstairs='room-000940',small='room-000935',main='room-000934'
+export const dated={source:'QA controlled layout',issued:'2026-12-20'}
+export const december='2026-12-10'
+export function examFixture(counts=[900],rooms=['GYM','MC'],date=december,starts=[540]){
+  const term=date[5]==='1'?'1269':date[6]==='4'?'1271':'1265'
+  const venues=[],layouts=[]
+  for(const [key,id,limit,numbers,offset] of [['GYM',gym,857,['1105','1106'],934],['AA',upstairs,138,['3001','3003','3004'],937]]){
+    if(!rooms.includes(key))continue
+    const members=numbers.map((number,i)=>{
+      const id='room-000'+(offset+i)
+      venues.push({...hall(id,'PAC',number,null,'recreation'),code:'PAC',exam:{use:true,limit:null,physical:null}})
+      return id
+    })
+    venues.push({...hall(id,'PAC',null,null,'recreation'),code:'PAC',exam:{registryName:key,use:true,limit,physical:limit,members}})
+    layouts.push({room:id,pac:key,...dated})
+  }
+  for(const [code,id] of [['MC',mc],['PHR',phr],['other',other]]){
+    if(!rooms.includes(code))continue
+    venues.push({...fixture().venues.find(v=>v.id===id),exam:{limit:50,physical:50}})
+    layouts.push({room:id,rows:Array(10).fill(10),...dated})
+  }
+  const sections=counts.map((n,i)=>section('F'+i,510,n,{term,patterns:[],cap:n}))
+  const notices=sections.map((s,i)=>({id:'paper'+i,sections:[s.key],...dated,when:{date,start:starts[i%starts.length]}}))
+  return {registry:'T',revision:'exams-1',term,year:2026,venues,sections,finals:{layouts,notices}}
+}

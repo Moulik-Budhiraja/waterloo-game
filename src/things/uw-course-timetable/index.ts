@@ -1,7 +1,7 @@
 import {integer} from '../game-clock/calendar.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {bind,scope} from '../performance-budget/index.ts'
-import {stage,index,upper,view,absent,outside,unknown,free,owner,type Term,type Input} from './schedule.ts'
+import {stage,index,upper,view,absent,outside,unknown,free,owner,type Booking,type Term,type Input} from './schedule.ts'
 import {connectClock,receiptRefs,type TermView} from './clock.ts'
 import {roster,provider,type People,type Roster} from './commitments.ts'
 import {circulation,corrections,observers,type Signal} from './flows.ts'
@@ -10,6 +10,7 @@ import {accepts,text,validEdits,type Edit,type Total,type Saved,type Batch} from
 export {owner}
 export {accepts} from './save.ts'
 export type {Booking,Venue,Section,Term,Input,Exception} from './schedule.ts'
+export type {Block,Finals,Layout,Notice,Sitting} from './papers.ts'
 export type {Assignment} from './commitments.ts'
 export type {Delivery,Filter,Signal} from './flows.ts'
 export type {Edit,Total,Saved} from './save.ts'
@@ -51,10 +52,11 @@ export function createTimetable(clock:GameClock,coverage:()=>string|undefined,re
       pending=!!options.durability&&options.durability()!=='durable'
     }catch{pending=true}
   }
-  function prepared(input:Input,prior?:TermView):TermView{
+  function prepared(input:Input,prior?:TermView,roster=people):TermView{
     if(!input.registry||coverage()!==input.registry)throw Error('Mismatched room revision')
     return scope(owner,'resolve',()=>{
-      const base=stage(clock,structuredClone(input))
+      const copy=structuredClone(input)
+      const base=stage(clock,copy,roster.writers)
       const old=prior?.data
       if(old?.last===base.first)base.carry=old.reservations.filter(b=>b.dismiss&&b.end+600000>=base.first)
       if(old?.first===base.first)base.carry=old.carry
@@ -63,7 +65,7 @@ export function createTimetable(clock:GameClock,coverage:()=>string|undefined,re
       const table=circulation(data)
       bind(owner,table,'circulation')
       if(coverage()!==data.registry)throw Error('Stale room revision')
-      return {data,table,source:input.revision}
+      return {data,table,source:input.revision,input:copy.finals?copy:undefined}
     })
   }
   function deliver(records:Signal[],table=live!.table,skipped=false,changed?:Map<string,Set<string>>){
@@ -72,9 +74,9 @@ export function createTimetable(clock:GameClock,coverage:()=>string|undefined,re
   }
   function publish(input:Input){
     if(stopped||notifying)throw Error('Timetable unavailable')
-    const next=prepared(input,live)
+    const joined=binding?people:roster(options.residents,saved?.assignments)
+    const next=prepared(input,live,joined)
     if(!binding){
-      const joined=roster(options.residents,saved?.assignments)
       const recovered=receiptRefs(clock,journal.receipts)
       const link=connectClock(clock,{current,publish:deliver,
         following:options.nextTerm?prior=>prepared(options.nextTerm!(prior.data.last),prior):undefined,
@@ -91,12 +93,36 @@ export function createTimetable(clock:GameClock,coverage:()=>string|undefined,re
             const changed=people.update(event.ids)
             if(!changed.size)return
             const keys=[...new Set([...changed.values()].flatMap(set=>[...set]))]
-            const {data}=live!,instant=clock.now().instant
+            const prior=live!,instant=clock.now().instant
+            // Re-run flexible estimates against newly confirmed writers before
+            // the first paper. A published clash stays visible for an alternative.
+            const moved:Signal[]=[]
+            if(prior.input&&people.examConflicts(prior.data).some(c=>c.kind==='overlap')&&
+              !prior.data.reservations.some(b=>b.component==='EXAM'&&b.start<=instant)){
+              try{
+                const next=prepared(prior.input,prior)
+                const old=new Map(prior.data.reservations.filter(b=>b.component==='EXAM').map(b=>[b.meeting,b]))
+                const signal=(previous:Booking|null,b:Booking|null)=>{
+                  const booking=b??previous!
+                  moved.push({kind:b?'changed':'cancelled',instant,revision:next.data.revision,
+                    booking,previous,next:b,reason:'Exam conflict'})
+                }
+                for(const b of next.data.reservations)if(b.component==='EXAM'){
+                  const previous=old.get(b.meeting)
+                  if(!previous||previous.start!==b.start||previous.count!==b.count)signal(previous??null,b)
+                  old.delete(b.meeting)
+                }
+                for(const previous of old.values())signal(previous,null)
+                live=next
+              }catch(e){fault=String(e)}
+            }
+            const {data}=live!
             const affected=new Set(keys.flatMap(k=>data.bySection.get(k)??[]))
             const changes:Signal[]=[]
-            for(const b of affected)if(b.end+600000>instant)changes.push({
+            for(const b of affected)if(b.end+600000>instant&&!moved.some(event=>event.next===b))changes.push({
               kind:'changed',revision:data.revision,instant,previous:b,next:b,booking:b,reason:'Enrolment assignment'})
             link.invalidate();checkpoint()
+            if(moved.length)deliver(moved)
             deliver(changes,live!.table,false,changed)
           }catch(error){fault=String(error)}
         })
@@ -143,6 +169,7 @@ export function createTimetable(clock:GameClock,coverage:()=>string|undefined,re
     if(t<index.first||t>=index.last)return outside
     const list=index.rooms.get(id)
     if(!list)return absent
+    if(!list.length||t<list[0].start||t>=list[list.length-1].end)return free
     const item=list[upper(list,t)-1]
     return item&&t<item.end?view(item,t):free
   }
@@ -187,6 +214,8 @@ export function createTimetable(clock:GameClock,coverage:()=>string|undefined,re
       if(revision!==data.revision)return {status:'stale',revision:data.revision}
       const id=term.source+'~'+(batches.length+1)
       const result=scope(owner,'edit',()=>revise(clock,data,clock.now().instant,serial,structuredClone(edits),id))
+      if(term.input&&people.examConflicts(result.data).length>people.examConflicts(data).length)
+        return {status:'conflict',reason:'Conflicting writer assignments'}
       if(proposal)return {status:'accepted',revision}
       const table=circulation(result.data)
       bind(owner,table,'circulation')
@@ -194,7 +223,7 @@ export function createTimetable(clock:GameClock,coverage:()=>string|undefined,re
       binding!.invalidate()
       cancelRefresh()
       batches=[...batches,result.batch]
-      live={source:term.source,data:result.data,table}
+      live={source:term.source,input:term.input,data:result.data,table}
       checkpoint()
       deliver(corrections(result.changes))
       return {status:'accepted',revision:id,conflicts:result.changes.filter(c=>c.closure&&!c.next).map(c=>c.previous.meeting)}
@@ -202,6 +231,26 @@ export function createTimetable(clock:GameClock,coverage:()=>string|undefined,re
   }
   const service=Object.freeze({
     roomAt,next,
+    examConflicts(){
+      const data=current()?.data
+      return data?people.examConflicts(data):unavailable
+    },
+    exam(section:string,ordinal:number){
+      const data=current()?.data
+      if(!data)return unavailable
+      const list=data.bySection.get(section)
+      if(!list)return unknown('Unknown section')
+      if(!Number.isSafeInteger(ordinal)||ordinal<0)return null
+      for(let i=list.length-1;i>=0;i--){
+        const b=list[i]
+        if(b.component!=='EXAM'||!b.dismiss||
+          data.changes.some(c=>!c.next&&c.previous.allocation===b.allocation))continue
+        const block=b.seats.find(s=>s.section===section&&s.from<=ordinal&&ordinal<s.until)
+        if(block)return Object.freeze({...block,ordinal,index:block.first+ordinal-block.from,
+          booking:view(b,clock.now().instant)})
+      }
+      return null
+    },
     bookings:(id:string,from:number,until:number)=>range(false,id,from,until),
     meetings:(id:string,from:number,until:number)=>range(true,id,from,until),
     sections(term:Term){

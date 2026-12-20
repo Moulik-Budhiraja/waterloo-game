@@ -27,7 +27,7 @@ export default {
       if(!term||!data.terms)throw Error('Missing teaching term')
       const selected=chooseTerm(year,term as Season)
       const input=data.terms[selected]
-      if(input.term!==selected||input.registry!==data.registry)throw Error('Invalid term release')
+      if(!input?.finals||input.term!==selected||input.registry!==data.registry)throw Error('Invalid term release')
       return {...input,year}
     }
     const run=createTimetable(clock,revision,rooms.reason??(coverage()?.revision!==data.registry?

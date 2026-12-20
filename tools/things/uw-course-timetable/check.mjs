@@ -1,4 +1,4 @@
-// Milestones 1 and 2. Curator pose and seed, with the current streamed build and capture harness.
+// Milestones 1–3. Curator pose and seed, with the current streamed build and capture harness.
 import {mkdirSync,readFileSync,writeFileSync,statSync,realpathSync} from 'node:fs'
 import {resolve,join,sep} from 'node:path'
 import {once} from 'node:events'
@@ -7,18 +7,22 @@ import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle,boundary} from '../../../src/things/capture-harness/browser.mjs'
-import {draft} from './audit.mjs'
+import {draft,audit} from './audit.mjs'
+import {finalOptions,finalCases,registryCases} from './finals.mjs'
+import {publicInput,projection,sweep} from './scale.mjs'
 import {parsePage} from './pages.mjs'
-import {mc,other,lab,phr,office,day,fixture,section,patterns,samples,failures,errors as rejectionReasons} from './fixtures.mjs'
+import {mc,other,lab,phr,office,day,fixture,examFixture,section,patterns,samples,failures,errors as rejectionReasons} from './fixtures.mjs'
 import {budget} from './cost.mjs'
 
 import {cases as exercise,options} from './cases.mjs'
 const milestone=Number(process.argv[2])
-assert([1,2].includes(milestone))
+assert([1,2,3].includes(milestone))
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 assert(!(realpathSync(out)+sep).startsWith(realpathSync('.')+sep))
 const {root:draftRoot,reader,venues,buildings}=await draft(out)
+const census=milestone===3?await audit(join(out,'census')):null
+let stress
 const place=JSON.parse(readFileSync('tools/world/findings/system-learning/baseline.json')).places['MC 2065']
 assert.deepEqual(place.pose,[-131.44527,3.973,-206.92355,2.67327,.14])
 assert.equal(venues.find(v=>v.type==='office').id,office)
@@ -61,6 +65,7 @@ async function setup(page,url,phone){
   if(!phone)assert.match(ready.prompt,/Sit down/)
   assert.equal(ready.state.now.instant,Date.parse(c.when))
   assert.equal(ready.state.live.ready,false)
+  assert.equal(ready.state.production.exam.status,'unknown')
   assert.equal(ready.state.production.demand.status,'unknown')
   assert.equal(ready.state.production.itinerary.status,'unknown')
   assert.equal(ready.state.rooms,phone?'unavailable':'ready')
@@ -218,7 +223,7 @@ async function verify(page){
   console.log('3',cases[3].found,cases[3].interruption)
   await pair(page,'3-after')
 
-  if(milestone===2)for(const n of [4,5,6]){
+  if(milestone>=2)for(const n of [4,5,6]){
     const before=await pair(page,n+'-before')
     cases[n]=await page.evaluate(exercise,options(n))
     const after=await pair(page,n+'-after')
@@ -226,10 +231,50 @@ async function verify(page){
     console.log(n,cases[n])
     save('checks',{cases,captures})
   }
+  if(milestone===3){
+    for(const n of [7,8]){
+      const before=await pair(page,n+'-before')
+      cases[n]=await page.evaluate(finalCases,finalOptions(n))
+      assert.deepEqual(await pair(page,n+'-after'),before)
+      console.log(n,cases[n])
+    }
+    const before=await pair(page,'9-before')
+    assert(!census.ready&&reader.revision===census.report.registry)
+    const handles=await page.evaluate(([revision,venues])=>walk.timetableQA.audit(revision,venues),[reader.revision,venues])
+    assert.equal(handles.checked,venues.length)
+    assert.equal(handles.named,2)
+    assert.equal(handles.authorized,0)
+    const data=examFixture([10],['MC']),next=examFixture([10],['MC'],'2027-04-15')
+    next.year=2027
+    const registry=await page.evaluate(registryCases,{data,next,mc})
+    const terms={}
+    for(const [term,stats] of Object.entries(census.report.terms)){
+      const source=publicInput(term,reader.revision,venues)
+      const live=await page.evaluate(input=>walk.timetableQA.fullData(input),source)
+      assert.equal(live.revision,stats.revision)
+      assert.equal(live.occurrences,stats.occurrences)
+      assert.equal(live.papers,stats.exams.estimatedPapers)
+      assert.equal(live.writers,stats.exams.writers)
+      assert.equal(live.unavailable,3*venues.length*live.boundaries)
+      assert(!live.complete&&!live.live&&!live.teaching)
+      const input=projection(source)
+      const result=await page.evaluate(sweep,{input})
+      const repeat=await page.evaluate(sweep,{input})
+      assert.deepEqual(repeat,result)
+      assert.equal(result.writers,live.writers)
+      assert.equal(result.papers,live.papers)
+      terms[term]={live,projection:result}
+      console.log('9',term,live.unavailable,result)
+      if(!stress||stress.result.writers<result.writers)stress={input,result}
+    }
+    cases[9]={ready:census.ready,registry,handles,terms}
+    save('checks',{cases,captures})
+    assert.deepEqual(await pair(page,'9-after'),before)
+  }
   await page.evaluate(data=>{walk.timetableQA.create(data)},input)
   const start=await pair(page,'10-before')
-  const bench=await page.evaluate(({input,day,mc})=>{
-    const q=walk.timetableQA,t=q.create(input),instant=q.pin(day,590)
+  const measure=async (input,sample)=>page.evaluate(({input,day,mc,sample})=>{
+    const q=walk.timetableQA,instant=sample?.instant??q.pin(day,590),t=q.create(input,instant),expected=sample?.expected??'free'
     const clock=performance.now,original=window.fetch,storage=Storage.prototype
     const saved=new Map(),nodes=()=>{let n=0;walk.scene.traverse(()=>n++);return n}
     let network=0,io=0,success=0
@@ -244,7 +289,7 @@ async function verify(page){
       performance.now=realNow
       for(let i=0;i<6;i++){
         const start=performance.now()
-        for(let j=0;j<100000;j++)success+=Number(t.roomAt(mc,instant).status==='free')
+        for(let j=0;j<100000;j++)success+=Number(t.roomAt(mc,instant).status===expected)
         times.push(performance.now()-start)
       }
       return {times,success,median:times.slice(1).sort((a,b)=>a-b)[2],network,io,nodes:nodes()-before}
@@ -252,9 +297,16 @@ async function verify(page){
       window.fetch=original;performance.now=clock
       for(const [k,v] of saved)storage[k]=v
     }
-  },{input,day,mc})
+  },{input,day,mc,sample})
+  const bench=await measure(input)
+  const projected=stress&&await measure(stress.input,stress.result)
+  if(projected){
+    assert.equal(projected.success,600000)
+    assert.equal(projected.network+projected.io+Math.abs(projected.nodes),0)
+    assert(projected.median<=20)
+  }
   const end=await pair(page,'10-after')
-  cases[10]={start,end,...bench}
+  cases[10]={start,end,...bench,projected}
   console.log('10',cases[10])
   assert.deepEqual(end,start)
   assert.equal(bench.success,600000)
@@ -262,7 +314,7 @@ async function verify(page){
   assert.equal(bench.network+bench.io+Math.abs(bench.nodes),0)
   const final=await page.evaluate(boundary,{tick:0,views:[]})
   assert.deepEqual(final.actors,initial.actors)
-  assert.equal(captures.length,milestone===2?29:17)
+  assert.equal(captures.length,milestone===3?41:milestone===2?29:17)
 }
 
 await withViewBuild(out,async root=>{
@@ -303,7 +355,7 @@ await withViewBuild(out,async root=>{
           }
           throw Error('Unstable interior before budget pairs')
         })
-        cases[device]=await budget(page,phone,milestone)
+        cases[device]=await budget(page,phone,milestone,stress)
         console.log('cost',device,cases[device].summary)
         await page.evaluate(()=>walk.timetableQA.dispose())
         assert.deepEqual(errors,[])

@@ -1,31 +1,35 @@
 import assert from 'node:assert/strict'
 import {fixture,day,mc} from './fixtures.mjs'
 
-// No production term is publishable. Use T at its first tied boundary (590).
+// M1–2 use T. M3 uses the busiest boundary in the largest controlled exam projection.
 // Replay the committed dismissal/approach once, then read the same frozen state.
 // Measure the transition separately so a p95 over 120 frames cannot hide it.
-export async function budget(page,phone,milestone=1){
+export async function budget(page,phone,milestone=1,stress){
   const cdp=await page.context().newCDPSession(page)
   const sample=async()=>{
-    const {usedSize,backingStorageSize}=await cdp.send('Runtime.getHeapUsage')
-    return usedSize+backingStorageSize
+    const {usedSize,backingStorageSize,embedderHeapUsedSize=0}=await cdp.send('Runtime.getHeapUsage')
+    return usedSize+backingStorageSize+embedderHeapUsedSize
   }
   const pairs=[]
-  const recorded=await page.evaluate(({input,mc,day,milestone})=>{
-    const q=walk.timetableQA,at=q.pin(day,590),t=q.create(input,at-1)
+  const input=stress?.input??fixture(),place=stress?'campus':'MC',peak=stress?.result.peak
+  const recorded=await page.evaluate(({input,mc,day,milestone,place,peak})=>{
+    const q=walk.timetableQA,at=peak??q.pin(day,590),t=q.create(input,at-1)
     try{
-      const output={at,room:t.roomAt(mc,at).status,next:t.next(mc,at).group}
-      if(milestone===2){
-        t.subscribe({place:'MC'},e=>{output.records=e.records.map(r=>r.kind)})
+      const output={at,room:t.roomAt(mc,at).status,next:t.next(mc,at)?.group}
+      if(milestone>=2){
+        t.subscribe({place},e=>{output.records=e.records.map(r=>r.kind)})
         q.advanceMs(1)
-        const f=t.flow('MC',at)
+        const f=t.flow(place,at)
         output.counts=[f.departing,f.incoming,f.inside]
       }
       return output
     }finally{q.dispose()}
-  },{input:fixture(),mc,day,milestone})
+  },{input,mc,day,milestone,place,peak})
   assert.equal(recorded.room,'free')
-  assert.equal(recorded.next,'B')
+  if(stress){
+    assert.equal(recorded.records.length,stress.result.simultaneous)
+    assert.deepEqual(recorded.counts,stress.result.counts)
+  }else assert.equal(recorded.next,'B')
   if(milestone===2){
     assert.deepEqual(recorded.records,['dismiss','approach'])
     assert.deepEqual(recorded.counts,[40,51,0])
@@ -37,13 +41,13 @@ export async function budget(page,phone,milestone=1){
         await page.evaluate(()=>walk.timetableQA.dispose())
         await cdp.send('HeapProfiler.collectGarbage')
         const base=await sample()
-        const readings=await page.evaluate(async({input,mc,expected,full})=>{
+        const readings=await page.evaluate(async({input,mc,expected,full,place})=>{
           const q=walk.timetableQA,{at}=expected
           const owner='uw-course-timetable',trace=q.recordCosts(()=>({}),realNow)
           const replay=full?null:q.control(owner,Array(120).fill(expected))
           const t=full?q.create(input,at-1):null
           let records
-          if(t&&expected.records)t.subscribe({place:'MC'},e=>{records=e.records.map(r=>r.kind)})
+          if(t&&expected.records)t.subscribe({place},e=>{records=e.records.map(r=>r.kind)})
           const times=[],work=[],draws=[]
           try{
             for(let tick=0;tick<=120;tick++){
@@ -54,31 +58,35 @@ export async function budget(page,phone,milestone=1){
               const mark=realNow()
               if(full){
                 if(!tick&&expected.records)q.advanceMs(1)
-                value={room:t.roomAt(mc,at).status,next:t.next(mc,at).group}
+                value={room:t.roomAt(mc,at).status,next:t.next(mc,at)?.group}
                 if(expected.records){
-                  const f=t.flow('MC',at)
+                  const f=t.flow(place,at)
                   value.counts=[f.departing,f.incoming,f.inside];value.records=records
                 }
               }
               else{replay.advance(tick);value=expected}
               work.push(realNow()-mark)
-              if(value.room!=='free'||value.next!=='B'||JSON.stringify(value.counts)!==JSON.stringify(expected.counts)||
+              if(value.room!==expected.room||value.next!==expected.next||JSON.stringify(value.counts)!==JSON.stringify(expected.counts)||
                 JSON.stringify(value.records)!==JSON.stringify(expected.records))throw Error('Inconsistent boundary')
               walk.render()
               const {calls,triangles}=walk.info()
               draws.push([calls,triangles])
             }
-            // Stage a refresh with the prior service still readable. Retain
-            // the old snapshot and its input through the peak heap sample.
+            // Both complete indexes, the source and a retained client result
+            // must be live at the heap sample. Installing another copy here
+            // would build a third index on top of the staged replacement.
             if(full){
-              window.refreshBuffers={input,prior:q.isolated(input,at),retained:t.bookings(mc,at-6000000,at+6000000)}
-              q.install({...input,revision:'refresh'})
+              const replacement={...input,revision:'refresh'}
+              const staged=q.isolated(replacement,at)
+              window.refreshBuffers={input,replacement,staged,retained:t.flow(place,at)}
+              if(staged.service.status().revision!=='refresh'||t.status().revision!==input.revision)
+                throw Error('Missing refresh buffers')
             }
             return {at,times,work,draws}
           }finally{trace.disconnect();replay?.finish()}
-        },{input:fixture(),mc,expected:recorded,full})
+        },{input,mc,expected:recorded,full,place})
         const heap=await sample()-base
-        await page.evaluate(()=>{window.refreshBuffers?.prior.dispose();delete window.refreshBuffers;walk.timetableQA.dispose()})
+        await page.evaluate(()=>{window.refreshBuffers?.staged.dispose();delete window.refreshBuffers;walk.timetableQA.dispose()})
         const {times,work,draws,at}=readings
         const sorted=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b)
         pair[full?'full':'control']={at,p95:sorted[113],worst:sorted.at(-1),heap,
@@ -98,5 +106,5 @@ export async function budget(page,phone,milestone=1){
   const withinOwner=Math.max(exclusive,delta)<=(phone?2:1)&&heap<=(phone?16:32)*1048576
   const withinFrame=p95<=(phone?35:20)&&worst<=(phone?70:50)&&
     pairs.every(p=>p.full.calls<=(phone?1200:1500)&&p.full.triangles<=(phone?4000000:5000000))
-  return {summary:{delta,boundary,exclusive,heap,p95,worst,withinOwner,withinFrame},pairs}
+  return {summary:{term:input.term,projection:!!stress,peak,delta,boundary,exclusive,heap,p95,worst,withinOwner,withinFrame},pairs}
 }

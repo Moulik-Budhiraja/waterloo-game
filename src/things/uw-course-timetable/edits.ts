@@ -1,5 +1,6 @@
 import {integer} from '../game-clock/calendar.ts'
 import type {GameClock} from '../game-clock/index.ts'
+import {reseat,validateSittings} from './reseat.ts'
 import {ineligible} from './allocate.ts'
 import {index,type Index,type TermData,type Booking,type Change} from './schedule.ts'
 import {reference,type Batch,type Edit,type Historical} from './save.ts'
@@ -18,16 +19,27 @@ export function revise(clock:GameClock,data:Index,instant:number,serial:string,e
   for(const previous of data.reservations){
     const p=previous
     if(p.end<=instant){reservations.push(p);continue}
-    const closure=closed.find(e=>e.room===p.roomIds[0]&&e.date===p.date)
+    const closures=closed.filter(e=>p.roomIds.includes(e.room)&&e.date===p.date)
+    const closure=closures[0]
     const edit=corrections.get(p.meeting)
     if(!closure&&!edit&&!p.sections.some(key=>totals.has(key))){reservations.push(p);continue}
     if(edit)touched.add(edit)
-    if(closure)touched.add(closure)
+    for(const c of closures)touched.add(c)
     const active=p.start<=instant
     const cancel=edit?.kind==='cancel'||(!edit&&!!closure)
     const reason=edit?.reason??closure?.reason??'Confirmed enrolment'
     let next:Booking|null=null
-    if(!cancel){
+    if(!cancel&&p.component==='EXAM'){
+      for(const key of p.sections)if(totals.has(key))touched.add(totals.get(key)!)
+      try{next=reseat(clock,data,p,instant,edit,totals,revision,serial)}
+      catch(e){throw new Conflict(String(e))}
+      if(next){
+        if(closed.some(c=>c.date===next!.date&&next!.roomIds.includes(c.room))||
+          data.changes.some(c=>c.closure&&c.previous.date===next!.date&&
+            c.previous.roomIds.some(id=>next!.roomIds.includes(id))))throw new Conflict('Exam venue closed')
+        reservations.push(next)
+      }
+    }else if(!cancel){
       const room=edit?.room??p.roomIds[0]
       const v=data.venues.get(room)
       const date=edit?.kind==='replace'?clock.at(edit.start).date:p.date
@@ -68,12 +80,13 @@ export function revise(clock:GameClock,data:Index,instant:number,serial:string,e
     }
     // A forced move continues the same appointment. Only a cancellation
     // releases the group to the corridor at the cut.
-    if(p.start<instant)reservations.push({...p,end:instant,endMinute:clock.at(instant).minute,dismiss:cancel})
+    if(p.start<instant)reservations.push({...p,end:instant,endMinute:clock.at(instant).minute,dismiss:!next})
     changes.push({instant,revision,previous,next,reason,closure:!!closure})
   }
   if(touched.size!==edits.length)throw new Conflict('Unmapped or completed appointment')
   const batch:Batch={instant,serial,edits,revision,year:data.year,term:data.term,previous:changes.map(c=>reference(c.previous))}
   try{
+    if(changes.some(c=>c.previous.component==='EXAM'))validateSittings(data,reservations,instant)
     return {data:index({...data,reservations,revision},[...data.changes,...changes]),batch,changes}
   }catch(e){throw new Conflict(String(e))}
 }
@@ -105,9 +118,11 @@ export function reconcile(clock:GameClock,base:TermData,old?:Index,source?:strin
       const replacement=replacements.get(b.meeting)
       if(!replacement)throw new Conflict('Missing past meeting '+b.meeting)
       if(b.start!==replacement.start||b.end!==replacement.end||b.roomIds[0]!==replacement.roomIds[0]||
-        b.members.some((m,i)=>m.contribution!==replacement.members[i]?.contribution))
+        b.members.some((m,i)=>m.contribution!==replacement.members[i]?.contribution)){
+        if(b.component==='EXAM')throw new Conflict('Changed historical exam '+b.meeting)
         pinned.set(b.meeting,{meeting:b.meeting,revision:b.revision,room:b.roomIds[0],start:b.start,end:b.end,
           counts:b.members.map(m=>m.contribution)})
+      }
     }
   }
   if(!pinned.size)return
@@ -117,7 +132,7 @@ export function reconcile(clock:GameClock,base:TermData,old?:Index,source?:strin
     if(!p)return b
     pinned.delete(b.meeting)
     const v=base.venues.get(p.room),a=clock.at(p.start),end=clock.at(p.end)
-    if(!v||p.counts.length!==b.members.length||a.date!==b.date||end.date!==b.date||v.site!==b.site)
+    if(b.component==='EXAM'||!v||p.counts.length!==b.members.length||a.date!==b.date||end.date!==b.date||v.site!==b.site)
       throw new Conflict('Unmappable historical allocation '+b.meeting)
     const count=integer(p.counts.reduce((sum,n)=>sum+n,0),0,Number.MAX_SAFE_INTEGER)
     return {...b,start:p.start,appointmentStart:p.start,approach:p.start-600000,end:p.end,revision:p.revision,

@@ -4,18 +4,20 @@ import type {calendar} from './calendar.ts'
 import {ascii,type Section,type Site,type Term} from './source.ts'
 
 export type Venue=Pick<Room,'id'|'parent'|'number'|'floor'|'admission'|'rule'|'type'|'doors'> & {
+  exam?:{limit:number|null,physical:number|null,members?:string[],use?:boolean,registryName?:string},
   site:Site|null,code?:string|null,teaching?:string,limit:number|null,physical:number|null,equipment?:string[],closed?:boolean
 }
 export function venue(r:Room,site:Site|null,code?:string|null):Venue{
   if(r.retired)throw Error('Retired '+r.id)
   const {id,parent,number,floor,admission,rule,type,doors}=r
   return {id,parent,number,floor,admission,rule,type,doors:doors.filter(d=>d.verified),
+    exam:{limit:r.capacity.exam,physical:r.physical.exam,members:r.members,use:r.uses.includes('exam'),registryName:r.label},
     site,code,teaching:r.booking.teaching,limit:r.capacity.normal,physical:r.physical.normal}
 }
 // Only explicit building-qualified public labels may establish a lock. Keep
 // spelling and suffixes intact. Never bind an ambiguous label by capacity.
 export function resolveLabels(sections:Section[],venues:Venue[]){
-  return sections.map(s=>({...s,patterns:s.patterns.map(p=>{
+  return sections.map(s=>!s.patterns.some(p=>p.roomLabel)?s:({...s,patterns:s.patterns.map(p=>{
     if(!p.roomLabel)return p
     const [code,...rest]=p.roomLabel.trim().split(/\s+/)
     const hits=venues.filter(v=>v.code===code&&v.number===rest.join(' '))
@@ -35,10 +37,10 @@ export class AllocationError extends Error{
     this.conflicts=conflicts
   }
 }
-export function catalogue(term:Term,sections:Section[]){
+export function catalogue(term:Term,sections:Section[],linked=new Set<string>()){
   const keys=new Map<string,Section>(),numbers=new Map<string,string>()
   for(const s of sections){
-    if(s.term!==term||!s.key||!s.number||!s.source||!s.patterns.length||
+    if(s.term!==term||!s.key||!s.number||!s.source||!s.patterns.length&&!linked.has(s.key)||
       !['LEC','TUT','LAB'].includes(s.component)||!['Waterloo','Kitchener'].includes(s.site))
       throw Error('Invalid section '+s.key)
     key(s.sourceDate)
