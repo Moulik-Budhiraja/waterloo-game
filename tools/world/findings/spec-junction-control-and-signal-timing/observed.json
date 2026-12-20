@@ -1,0 +1,1896 @@
+{
+  "checked": "2026-12-20 UTC",
+  "viewsBase": "cc9a15b750f75c435b817835e87fff633c97e672",
+  "auditBase": "395932fb9d17f51b49644070c1034a425871f853",
+  "credit": "© OpenStreetMap contributors, ODbL https://www.openstreetmap.org/copyright. City of Kitchener open data. Region of Waterloo open data. GRT.",
+  "controllers": "https://services.arcgis.com/OmHQFOzJVFkeeZs8/arcgis/rest/services/Traffic_Controllers/FeatureServer/0",
+  "railSource": "https://webapps.regionofwaterloo.ca/api/grt-routes/api/staticfeeds/2",
+  "survey": {
+    "edit": 1797717940056,
+    "n": 378,
+    "modes": {
+      "Waterloo/In Service/Semi-Actuated": 78,
+      "Kitchener/In Service/Fixed": 89,
+      "Kitchener/In Service/Semi-Actuated": 156,
+      "Waterloo/In Service/Fully-Actuated": 8,
+      "Waterloo/In Service/Fixed": 39,
+      "Kitchener/In Service/Fully-Actuated": 8
+    },
+    "inside": 20,
+    "nameless": 1,
+    "selected": [
+      [
+        "CTR11888",
+        "Duke St W @ Ontario St N",
+        "Fixed",
+        [
+          4236.45,
+          2057
+        ],
+        false
+      ],
+      [
+        "CTR13091",
+        "University Ave W @ WLU",
+        "Fully-Actuated",
+        [
+          1005.09,
+          -515.3
+        ],
+        true
+      ],
+      [
+        "CTR13095",
+        "University Ave W @ Ring Rd/Seagram Dr",
+        "Semi-Actuated",
+        [
+          256.65,
+          133.67
+        ],
+        true
+      ],
+      [
+        "CTR14290",
+        "University Ave W @ Keats Way",
+        "Semi-Actuated",
+        [
+          -24.26,
+          832.94
+        ],
+        true
+      ],
+      [
+        "CTR15897",
+        "University Ave W @ Phillip St",
+        "Semi-Actuated",
+        [
+          445.43,
+          -237.21
+        ],
+        true
+      ],
+      [
+        "CTR15898",
+        "University Ave E @ Albert St",
+        "Fixed",
+        [
+          857.82,
+          -408.82
+        ],
+        true
+      ],
+      [
+        "CTR17094",
+        "Erb St W @ Roslin Ave N/Roslin Ave S",
+        "Semi-Actuated",
+        [
+          813.13,
+          960
+        ],
+        true
+      ],
+      [
+        "CTR17096",
+        "Albert St @ Seagram Dr",
+        "Semi-Actuated",
+        [
+          984.71,
+          -246.59
+        ],
+        true
+      ],
+      [
+        "CTR21090",
+        null,
+        "Fixed",
+        [
+          4371.55,
+          5232.79
+        ],
+        false
+      ],
+      [
+        "CTR41088",
+        "King St W @ Victoria St N/Victoria St S",
+        "Fixed",
+        [
+          3542.12,
+          1880.34
+        ],
+        false
+      ],
+      [
+        "CTR43487",
+        "Erb St W @ Caroline St N/Caroline St S",
+        "Fixed",
+        [
+          1371.15,
+          608.82
+        ],
+        true
+      ],
+      [
+        "CTR44289",
+        "Allen St W @ Caroline St S",
+        "Fixed",
+        [
+          1794.99,
+          1175.37
+        ],
+        false
+      ],
+      [
+        "CTR44292",
+        "University Ave W @ Waterloo Spur",
+        "Fully-Actuated",
+        [
+          324.74,
+          -122.91
+        ],
+        true
+      ],
+      [
+        "CTR44294",
+        "King St S @ Allen St W/Allen St E",
+        "Semi-Actuated",
+        [
+          1843.86,
+          1061.33
+        ],
+        false
+      ],
+      [
+        "CTR44688",
+        "Charles St W @ Ontario St S",
+        "Fixed",
+        [
+          4092.22,
+          2283.59
+        ],
+        false
+      ],
+      [
+        "CTR6689",
+        "Columbia St W @ Phillip St",
+        "Fixed",
+        [
+          147.89,
+          -787.17
+        ],
+        true
+      ],
+      [
+        "CTR7088",
+        "Columbia St W @ Hagey Blvd @ North Campus Rd",
+        "Semi-Actuated",
+        [
+          -361.47,
+          -498.19
+        ],
+        true
+      ],
+      [
+        "CTR7089",
+        "Albert St @ Columbia St W",
+        "Fixed",
+        [
+          550.83,
+          -980.82
+        ],
+        true
+      ],
+      [
+        "CTR7093",
+        "Westmount Rd N @ Erb St W",
+        "Fixed",
+        [
+          422.8,
+          1163.17
+        ],
+        true
+      ],
+      [
+        "CTR7488",
+        "University Ave W @ Westmount Rd N",
+        "Fixed",
+        [
+          47.41,
+          666.67
+        ],
+        true
+      ],
+      [
+        "CTR75090",
+        "Westmount Rd N @ Father David Bauer Dr",
+        "Semi-Actuated",
+        [
+          231.91,
+          851.88
+        ],
+        true
+      ],
+      [
+        "CTR77509",
+        "Erb St W @ Father David Bauer Dr",
+        "Semi-Actuated",
+        [
+          1227.2,
+          680.04
+        ],
+        true
+      ],
+      [
+        "CTR77511",
+        "University Ave W @ Lester St",
+        "Semi-Actuated",
+        [
+          631.76,
+          -321.96
+        ],
+        true
+      ],
+      [
+        "CTR77525",
+        "Westmount Rd N @ Longfellow Dr/UW Campus Lane",
+        "Semi-Actuated",
+        [
+          -262.76,
+          487.54
+        ],
+        true
+      ],
+      [
+        "CTR77549",
+        "Columbia St W @ Laurel Trail",
+        "Fully-Actuated",
+        [
+          -107.25,
+          -661.21
+        ],
+        true
+      ],
+      [
+        "CTR9087",
+        "Caroline St N/Bridgeport Rd W @ Albert St",
+        "Fixed",
+        [
+          1367.66,
+          286.88
+        ],
+        true
+      ]
+    ],
+    "railZip": "9f872bb7bc6ca99029e6426a50e5a2167a96522f13ad97b92a8177b04a84b34c",
+    "serviceDay": "20261217",
+    "trips": 196,
+    "matchingCampusPairs": 173,
+    "directions": {
+      "301 Fairway": 98,
+      "301 Conestoga": 98
+    },
+    "examples": {
+      "115": {
+        "to": "301 Fairway",
+        "shape": "[@1.0.5502541@]21",
+        "calls": [
+          [
+            0,
+            "6001",
+            28200,
+            28200
+          ],
+          [
+            1,
+            "6002",
+            28440,
+            28475
+          ],
+          [
+            2,
+            "6003",
+            28650,
+            28670
+          ],
+          [
+            3,
+            "6004",
+            28775,
+            28800
+          ],
+          [
+            4,
+            "6005",
+            28885,
+            28905
+          ],
+          [
+            5,
+            "6006",
+            29075,
+            29100
+          ],
+          [
+            6,
+            "6007",
+            29240,
+            29260
+          ],
+          [
+            7,
+            "6008",
+            29345,
+            29370
+          ],
+          [
+            8,
+            "6009",
+            29500,
+            29530
+          ],
+          [
+            9,
+            "6010",
+            29660,
+            29680
+          ],
+          [
+            10,
+            "6011",
+            29750,
+            29770
+          ],
+          [
+            11,
+            "6012",
+            29865,
+            29885
+          ],
+          [
+            12,
+            "6013",
+            29990,
+            30010
+          ],
+          [
+            13,
+            "6014",
+            30205,
+            30225
+          ],
+          [
+            14,
+            "6015",
+            30490,
+            30510
+          ],
+          [
+            15,
+            "6016",
+            30810,
+            30810
+          ]
+        ],
+        "closest": {
+          "CTR11888": [
+            263.15,
+            181
+          ],
+          "CTR41088": [
+            27.84,
+            155
+          ],
+          "CTR43487": [
+            35.79,
+            103
+          ],
+          "CTR44289": [
+            26.44,
+            122
+          ],
+          "CTR44294": [
+            23.46,
+            128
+          ],
+          "CTR44688": [
+            2.43,
+            179
+          ]
+        }
+      },
+      "206": {
+        "to": "301 Conestoga",
+        "shape": "[@1.0.5502541@]11",
+        "calls": [
+          [
+            0,
+            "6108",
+            27000,
+            27000
+          ],
+          [
+            1,
+            "6109",
+            27245,
+            27265
+          ],
+          [
+            2,
+            "6110",
+            27575,
+            27595
+          ],
+          [
+            3,
+            "6111",
+            27800,
+            27820
+          ],
+          [
+            4,
+            "6112",
+            27930,
+            27950
+          ],
+          [
+            5,
+            "6113",
+            28050,
+            28070
+          ],
+          [
+            6,
+            "6114",
+            28185,
+            28205
+          ],
+          [
+            7,
+            "6115",
+            28365,
+            28385
+          ],
+          [
+            8,
+            "6116",
+            28525,
+            28550
+          ],
+          [
+            9,
+            "6117",
+            28635,
+            28665
+          ],
+          [
+            10,
+            "6118",
+            28810,
+            28835
+          ],
+          [
+            11,
+            "6119",
+            28975,
+            28995
+          ],
+          [
+            12,
+            "6120",
+            29080,
+            29105
+          ],
+          [
+            13,
+            "6121",
+            29205,
+            29225
+          ],
+          [
+            14,
+            "6122",
+            29430,
+            29455
+          ],
+          [
+            15,
+            "6123",
+            29695,
+            29695
+          ]
+        ],
+        "closest": {
+          "CTR11888": [
+            3.97,
+            153
+          ],
+          "CTR41088": [
+            13.9,
+            181
+          ],
+          "CTR43487": [
+            34.28,
+            240
+          ],
+          "CTR44289": [
+            111.35,
+            209
+          ],
+          "CTR44294": [
+            4.71,
+            210
+          ],
+          "CTR44688": [
+            264.32,
+            153
+          ]
+        }
+      }
+    }
+  },
+  "audit": {
+    "world": {
+      "date": "2026-12-13T05:11:09Z",
+      "tiles": 141,
+      "drives": 41,
+      "stops": {
+        "0": 86,
+        "1": 39,
+        "-2": 17,
+        "-1": 25
+      },
+      "poles": 71,
+      "inBounds": 58,
+      "heads": 198,
+      "offsets": {
+        "4": 4,
+        "7": 4,
+        "9": 2,
+        "10": 3,
+        "12": 3,
+        "15": 4,
+        "19": 1,
+        "23": 4,
+        "25": 4,
+        "27": 4,
+        "29": 4,
+        "31": 4,
+        "36": 4,
+        "37": 4,
+        "39": 3,
+        "41": 4,
+        "47": 2,
+        "49": 2,
+        "54": 2,
+        "56": 4,
+        "58": 3,
+        "63": 2
+      },
+      "laneOffsets": {
+        "4": 6,
+        "7": 8,
+        "9": 4,
+        "10": 5,
+        "12": 5,
+        "15": 6,
+        "19": 2,
+        "23": 8,
+        "25": 6,
+        "27": 8,
+        "29": 8,
+        "31": 6,
+        "36": 6,
+        "37": 8,
+        "39": 5,
+        "41": 8,
+        "47": 4,
+        "49": 4,
+        "54": 4,
+        "56": 6,
+        "58": 5,
+        "63": 3
+      },
+      "gates": 447,
+      "signalled": 66,
+      "planHits": 195,
+      "affected": 62,
+      "ladderEdges": 2
+    },
+    "civil": {
+      "windows": [
+        [
+          419,
+          0
+        ],
+        [
+          420,
+          1
+        ],
+        [
+          539,
+          1
+        ],
+        [
+          540,
+          0
+        ],
+        [
+          780,
+          0
+        ],
+        [
+          959,
+          0
+        ],
+        [
+          960,
+          1
+        ],
+        [
+          1020,
+          1
+        ],
+        [
+          1079,
+          1
+        ],
+        [
+          1080,
+          0
+        ]
+      ],
+      "minute": 1020,
+      "result": "complete",
+      "retry": "complete"
+    },
+    "rail": [
+      {
+        "name": "Caroline Street",
+        "south": true,
+        "d": 2797.892232,
+        "x": 1355.61556,
+        "z": 636.519809
+      },
+      {
+        "name": "Father David Bauer Drive",
+        "south": true,
+        "d": 2960.151852,
+        "x": 1443.734045,
+        "z": 771.159396
+      },
+      {
+        "name": "Caroline Street",
+        "south": false,
+        "d": 2791.766324,
+        "x": 1357.844163,
+        "z": 630.958305
+      }
+    ],
+    "ladder": [
+      {
+        "reverse": false,
+        "departure": 0,
+        "along": "green",
+        "across": "red",
+        "wait": [
+          27,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": false,
+        "departure": 21.5,
+        "along": "amber",
+        "across": "red",
+        "wait": [
+          5.5,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": false,
+        "departure": 27,
+        "along": "red",
+        "across": "green",
+        "wait": [
+          0,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": false,
+        "departure": 54.5,
+        "along": "red",
+        "across": "amber",
+        "wait": [
+          38.5,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": false,
+        "departure": 58,
+        "along": "red",
+        "across": "red",
+        "wait": [
+          35,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": false,
+        "departure": 60,
+        "along": "green",
+        "across": "red",
+        "wait": [
+          33,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": true,
+        "departure": 0,
+        "along": "green",
+        "across": "red",
+        "wait": [
+          27,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": true,
+        "departure": 21.5,
+        "along": "amber",
+        "across": "red",
+        "wait": [
+          5.5,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": true,
+        "departure": 27,
+        "along": "red",
+        "across": "green",
+        "wait": [
+          0,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": true,
+        "departure": 54.5,
+        "along": "red",
+        "across": "amber",
+        "wait": [
+          38.5,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": true,
+        "departure": 58,
+        "along": "red",
+        "across": "red",
+        "wait": [
+          35,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      },
+      {
+        "reverse": true,
+        "departure": 60,
+        "along": "green",
+        "across": "red",
+        "wait": [
+          33,
+          0
+        ],
+        "override": [
+          0,
+          0
+        ]
+      }
+    ],
+    "hits": [
+      {
+        "row": 1356,
+        "lane": 8,
+        "at": [
+          472.962606,
+          -235.099114
+        ]
+      },
+      {
+        "row": 1356,
+        "lane": 9,
+        "at": [
+          471.516351,
+          -238.060138
+        ]
+      },
+      {
+        "row": 1356,
+        "lane": 10,
+        "at": [
+          475.613278,
+          -229.672198
+        ]
+      },
+      {
+        "row": 1356,
+        "lane": 11,
+        "at": [
+          477.056069,
+          -226.718264
+        ]
+      },
+      {
+        "row": 2922,
+        "lane": 8,
+        "at": [
+          452.559237,
+          -224.821139
+        ]
+      },
+      {
+        "row": 2922,
+        "lane": 9,
+        "at": [
+          450.647619,
+          -227.548809
+        ]
+      },
+      {
+        "row": 2922,
+        "lane": 10,
+        "at": [
+          456.076416,
+          -219.802509
+        ]
+      },
+      {
+        "row": 2922,
+        "lane": 11,
+        "at": [
+          457.987687,
+          -217.075334
+        ]
+      },
+      {
+        "row": 2923,
+        "lane": 17,
+        "at": [
+          453.801741,
+          -237.620039
+        ]
+      }
+    ],
+    "westTurns": 0,
+    "westRoutes": [
+      {
+        "i": 8,
+        "j": 8,
+        "metres": 42.958
+      },
+      {
+        "i": 9,
+        "j": 9,
+        "metres": 42.958
+      },
+      {
+        "i": 10,
+        "j": 10,
+        "metres": 42.958
+      },
+      {
+        "i": 11,
+        "j": 11,
+        "metres": 42.958
+      },
+      {
+        "i": 12,
+        "j": 12,
+        "metres": 42.958
+      },
+      {
+        "i": 13,
+        "j": 13,
+        "metres": 42.958
+      },
+      {
+        "i": 14,
+        "j": 14,
+        "metres": 42.958
+      },
+      {
+        "i": 15,
+        "j": 15,
+        "metres": 42.958
+      },
+      {
+        "i": 11,
+        "j": 15,
+        "s": 1860,
+        "metres": null
+      },
+      {
+        "i": 15,
+        "j": 9,
+        "s": 1920,
+        "metres": null
+      },
+      {
+        "i": 13,
+        "j": 11,
+        "s": 945,
+        "metres": null
+      }
+    ],
+    "drivers": [
+      {
+        "i": 9,
+        "hour": 13,
+        "until": 0,
+        "group": 0,
+        "stop": 874.3,
+        "start": 868.434,
+        "tick": 1620,
+        "delta": 0.000417,
+        "colour": "green"
+      },
+      {
+        "i": 9,
+        "hour": 17,
+        "until": 0,
+        "group": 0,
+        "stop": 874.3,
+        "start": 868.434,
+        "tick": 1620,
+        "delta": 0.000417,
+        "colour": "green"
+      },
+      {
+        "i": 10,
+        "hour": 13,
+        "until": 0,
+        "group": 0,
+        "stop": 1852.293931,
+        "start": 1849.335931,
+        "tick": 1620,
+        "delta": 0.000417,
+        "colour": "green"
+      },
+      {
+        "i": 17,
+        "hour": 13,
+        "until": 0,
+        "group": 1,
+        "stop": 1305.807855,
+        "start": 1302.849855,
+        "tick": 1,
+        "delta": 0.000417,
+        "colour": "green"
+      },
+      {
+        "i": 36,
+        "hour": 13,
+        "until": 0,
+        "group": 0,
+        "stop": 1562.62405,
+        "start": 1559.64605,
+        "tick": 480,
+        "delta": 0.000417,
+        "colour": "green"
+      },
+      {
+        "i": 36,
+        "hour": 13,
+        "until": 10,
+        "group": 0,
+        "stop": 1562.62405,
+        "start": 1559.64605,
+        "tick": 600,
+        "delta": 0.000417,
+        "colour": "green"
+      },
+      {
+        "i": 38,
+        "hour": 13,
+        "until": 0,
+        "group": 1,
+        "stop": 300.46,
+        "start": 297.482,
+        "tick": 1,
+        "delta": 0.000417,
+        "colour": "green"
+      },
+      {
+        "i": 38,
+        "hour": 13,
+        "until": 3,
+        "group": 1,
+        "stop": 300.46,
+        "start": 297.482,
+        "tick": 2460,
+        "delta": 0.000417,
+        "colour": "green"
+      }
+    ],
+    "roads": {
+      "credit": "Contains information licensed under the Open Government Licence - The Corporation of the City of Kitchener.",
+      "date": "2026-12-14",
+      "kind": "municipal",
+      "licence": "https://www.arcgis.com/home/item.html?id=c2a28a64955943ffad68e7ce099c5556",
+      "locator": "K/Roads",
+      "meaning": "edit",
+      "publisher": "City of Kitchener",
+      "retrieved": "2026-12-19",
+      "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Roads/FeatureServer/0"
+    },
+    "atOntario": [
+      [
+        6700,
+        "DUKE ST W",
+        "TwoWay"
+      ],
+      [
+        6704,
+        "CHARLES ST W",
+        "TwoWay"
+      ],
+      [
+        6687,
+        "CHARLES ST W",
+        "TwoWay"
+      ],
+      [
+        6804,
+        "DUKE ST W",
+        "TwoWay"
+      ]
+    ],
+    "dependants": [
+      "street-crossing-behaviour",
+      "traffic-signals",
+      "pedestrian-signals-and-push-buttons",
+      "traffic-signal-cabinets-and-detectors",
+      "ion-line-operations"
+    ],
+    "inventory": {
+      "src": 352,
+      "tests": 245,
+      "tools": 489
+    }
+  },
+  "views": [
+    {
+      "fixtures": {
+        "ground-surfaces": {
+          "revision": 1
+        }
+      },
+      "x": 430,
+      "y": 8.6899995803833,
+      "z": -208,
+      "level": "ground",
+      "heading": -1.1071487177940904,
+      "yaw": -1.1071487177940904,
+      "pitch": 0.22,
+      "minute": 780,
+      "sky": "Clear",
+      "offset": -240,
+      "graphics": "WebKit WebGL"
+    },
+    {
+      "name": "Phillip0",
+      "sky": "Clear",
+      "minute": 780,
+      "x": 430,
+      "y": 8.6899995803833,
+      "z": -208,
+      "blocked": false,
+      "wet": false,
+      "yaw": -1.1071487177940904,
+      "pitch": 0.22,
+      "eye": [
+        425.7665843106025,
+        11.128413252325515,
+        -205.88329215530126
+      ],
+      "fov": 55,
+      "ms": [
+        21.199999999254942,
+        22.300000000745058
+      ],
+      "calls": 349,
+      "triangles": 2288430,
+      "samples": [
+        [
+          430,
+          -208,
+          8.6899995803833,
+          "line-4842",
+          5
+        ],
+        [
+          464.15,
+          -227.13,
+          9.658450135443452,
+          "line-4940",
+          5
+        ],
+        [
+          471.516351,
+          -238.060138,
+          9.850928060079555,
+          "patch-642",
+          5
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Phillip1",
+      "sky": "Clear",
+      "minute": 780,
+      "x": 498,
+      "y": 10.170000076293945,
+      "z": -247,
+      "blocked": false,
+      "wet": false,
+      "yaw": 2.0344439357957027,
+      "pitch": 0.22,
+      "eye": [
+        502.2334156893975,
+        12.60841374823616,
+        -249.11670784469874
+      ],
+      "fov": 55,
+      "ms": [
+        26.099999997764826,
+        35.5
+      ],
+      "calls": 647,
+      "triangles": 2402903,
+      "samples": [
+        [
+          498,
+          -247,
+          10.170000076293945,
+          "line-4843",
+          5
+        ],
+        [
+          464.15,
+          -227.13,
+          9.658450135443452,
+          "line-4940",
+          5
+        ],
+        [
+          471.516351,
+          -238.060138,
+          9.850928060079555,
+          "patch-642",
+          5
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Phillip2",
+      "sky": "Clear",
+      "minute": 780,
+      "x": 430,
+      "y": 8.6899995803833,
+      "z": -208,
+      "blocked": false,
+      "wet": false,
+      "yaw": -1.1071487177940904,
+      "pitch": 0.22,
+      "eye": [
+        464.15,
+        57.65845013544345,
+        -203.13
+      ],
+      "fov": 55,
+      "ms": [
+        20.600000001490116,
+        24.600000001490116
+      ],
+      "calls": 285,
+      "triangles": 2112415,
+      "samples": [
+        [
+          430,
+          -208,
+          8.6899995803833,
+          "line-4842",
+          5
+        ],
+        [
+          464.15,
+          -227.13,
+          9.658450135443452,
+          "line-4940",
+          5
+        ],
+        [
+          471.516351,
+          -238.060138,
+          9.850928060079555,
+          "patch-642",
+          5
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Westmount0",
+      "sky": "Clear",
+      "minute": 780,
+      "x": 37.79,
+      "y": 0.13234999552369117,
+      "z": 678.37,
+      "blocked": false,
+      "wet": false,
+      "yaw": -0.395,
+      "pitch": 0.22,
+      "eye": [
+        35.968663349793445,
+        2.570763667465907,
+        682.738637465579
+      ],
+      "fov": 55,
+      "ms": [
+        21.300000000745058,
+        24.299999997019768
+      ],
+      "calls": 455,
+      "triangles": 1830547,
+      "samples": [
+        [
+          37.79,
+          678.37,
+          0.13234999552369117,
+          "line-4823",
+          5
+        ],
+        [
+          46,
+          640,
+          0.03999999910593033,
+          "line-4898",
+          5
+        ],
+        [
+          20.63,
+          651.34,
+          -0.014100016402997986,
+          "line-601",
+          5
+        ],
+        [
+          53.65,
+          666.89,
+          -0.080149999540299,
+          "line-602",
+          5
+        ],
+        [
+          69.07,
+          634.25,
+          -0.44105006071970665,
+          "line-603",
+          5
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Westmount1",
+      "sky": "Clear",
+      "minute": 780,
+      "x": 51.32,
+      "y": -0.3420000016689302,
+      "z": 602.14,
+      "blocked": false,
+      "wet": false,
+      "yaw": 2.746592653589793,
+      "pitch": 0.22,
+      "eye": [
+        53.14133665020656,
+        2.096413670273286,
+        597.771362534421
+      ],
+      "fov": 55,
+      "ms": [
+        24.199999999254942,
+        27.699999999254942
+      ],
+      "calls": 242,
+      "triangles": 1395683,
+      "samples": [
+        [
+          51.32,
+          602.14,
+          -0.3420000016689302,
+          "line-4824",
+          5
+        ],
+        [
+          46,
+          640,
+          0.03999999910593033,
+          "line-4898",
+          5
+        ],
+        [
+          20.63,
+          651.34,
+          -0.014100016402997986,
+          "line-601",
+          5
+        ],
+        [
+          53.65,
+          666.89,
+          -0.080149999540299,
+          "line-602",
+          5
+        ],
+        [
+          69.07,
+          634.25,
+          -0.44105006071970665,
+          "line-603",
+          5
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Westmount2",
+      "sky": "Clear",
+      "minute": 780,
+      "x": 37.79,
+      "y": 0.13234999552369117,
+      "z": 678.37,
+      "blocked": false,
+      "wet": false,
+      "yaw": -0.395,
+      "pitch": 0.22,
+      "eye": [
+        46,
+        60.03999999910593,
+        670
+      ],
+      "fov": 55,
+      "ms": [
+        17.899999998509884,
+        18.800000000745058
+      ],
+      "calls": 128,
+      "triangles": 1151332,
+      "samples": [
+        [
+          37.79,
+          678.37,
+          0.13234999552369117,
+          "line-4823",
+          5
+        ],
+        [
+          46,
+          640,
+          0.03999999910593033,
+          "line-4898",
+          5
+        ],
+        [
+          20.63,
+          651.34,
+          -0.014100016402997986,
+          "line-601",
+          5
+        ],
+        [
+          53.65,
+          666.89,
+          -0.080149999540299,
+          "line-602",
+          5
+        ],
+        [
+          69.07,
+          634.25,
+          -0.44105006071970665,
+          "line-603",
+          5
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Caroline0",
+      "sky": "Clear",
+      "minute": 780,
+      "x": 1349.6,
+      "y": -6.899700084096976,
+      "z": 640.77,
+      "blocked": false,
+      "wet": false,
+      "yaw": -2.14,
+      "pitch": 0.2,
+      "eye": [
+        1345.5961314678034,
+        -4.556153829740929,
+        638.2081421989885
+      ],
+      "fov": 55,
+      "ms": [
+        16.600000001490116,
+        19.399999998509884
+      ],
+      "calls": 108,
+      "triangles": 894674,
+      "samples": [
+        [
+          1349.6,
+          640.77,
+          -6.899700084096976,
+          "line-3074",
+          3
+        ],
+        [
+          1357.2,
+          633.1,
+          -6.91950006568507,
+          "line-5164",
+          5
+        ],
+        [
+          1356.19,
+          601.68,
+          -6.62960012468697,
+          "patch-275",
+          3
+        ],
+        [
+          1375.14,
+          654.26,
+          -7.107000064849854,
+          "line-1679",
+          2
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Caroline1",
+      "sky": "Clear",
+      "minute": 780,
+      "x": 1377.6,
+      "y": -6.963600524564641,
+      "z": 629.04,
+      "blocked": false,
+      "wet": false,
+      "yaw": 1.35,
+      "pitch": 0.2,
+      "eye": [
+        1382.237928183291,
+        -4.620054270208595,
+        630.0810095015665
+      ],
+      "fov": 55,
+      "ms": [
+        21.5,
+        26.900000002235174
+      ],
+      "calls": 236,
+      "triangles": 2023496,
+      "samples": [
+        [
+          1377.6,
+          629.04,
+          -6.963600524564641,
+          "line-3962",
+          3
+        ],
+        [
+          1357.2,
+          633.1,
+          -6.91950006568507,
+          "line-5164",
+          5
+        ],
+        [
+          1356.19,
+          601.68,
+          -6.62960012468697,
+          "patch-275",
+          3
+        ],
+        [
+          1375.14,
+          654.26,
+          -7.107000064849854,
+          "line-1679",
+          2
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Caroline2",
+      "sky": "Clear",
+      "minute": 780,
+      "x": 1349.6,
+      "y": -6.899700084096976,
+      "z": 640.77,
+      "blocked": false,
+      "wet": false,
+      "yaw": -2.14,
+      "pitch": 0.2,
+      "eye": [
+        1357.2,
+        47.08049993431493,
+        660.1
+      ],
+      "fov": 55,
+      "ms": [
+        17.199999999254942,
+        25.900000002235174
+      ],
+      "calls": 119,
+      "triangles": 866799,
+      "samples": [
+        [
+          1349.6,
+          640.77,
+          -6.899700084096976,
+          "line-3074",
+          3
+        ],
+        [
+          1357.2,
+          633.1,
+          -6.91950006568507,
+          "line-5164",
+          5
+        ],
+        [
+          1356.19,
+          601.68,
+          -6.62960012468697,
+          "patch-275",
+          3
+        ],
+        [
+          1375.14,
+          654.26,
+          -7.107000064849854,
+          "line-1679",
+          2
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Phillip0Rain",
+      "sky": "Rain",
+      "minute": 1020,
+      "x": 430,
+      "y": 8.6899995803833,
+      "z": -208,
+      "blocked": false,
+      "wet": false,
+      "yaw": -1.1071487177940904,
+      "pitch": 0.22,
+      "eye": [
+        425.7665843106025,
+        11.128413252325515,
+        -205.88329215530126
+      ],
+      "fov": 55,
+      "ms": [
+        22,
+        25.300000000745058
+      ],
+      "calls": 362,
+      "triangles": 2361233,
+      "samples": [
+        [
+          430,
+          -208,
+          8.6899995803833,
+          "line-4842",
+          5
+        ],
+        [
+          464.15,
+          -227.13,
+          9.658450135443452,
+          "line-4940",
+          5
+        ],
+        [
+          471.516351,
+          -238.060138,
+          9.850928060079555,
+          "patch-642",
+          5
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Phillip1Rain",
+      "sky": "Rain",
+      "minute": 1020,
+      "x": 498,
+      "y": 10.170000076293945,
+      "z": -247,
+      "blocked": false,
+      "wet": false,
+      "yaw": 2.0344439357957027,
+      "pitch": 0.22,
+      "eye": [
+        502.2334156893975,
+        12.60841374823616,
+        -249.11670784469874
+      ],
+      "fov": 55,
+      "ms": [
+        26.900000002235174,
+        32.30000000074506
+      ],
+      "calls": 653,
+      "triangles": 2475461,
+      "samples": [
+        [
+          498,
+          -247,
+          10.170000076293945,
+          "line-4843",
+          5
+        ],
+        [
+          464.15,
+          -227.13,
+          9.658450135443452,
+          "line-4940",
+          5
+        ],
+        [
+          471.516351,
+          -238.060138,
+          9.850928060079555,
+          "patch-642",
+          5
+        ]
+      ],
+      "error": 0
+    },
+    {
+      "name": "Phillip2Rain",
+      "sky": "Rain",
+      "minute": 1020,
+      "x": 430,
+      "y": 8.6899995803833,
+      "z": -208,
+      "blocked": false,
+      "wet": false,
+      "yaw": -1.1071487177940904,
+      "pitch": 0.22,
+      "eye": [
+        464.15,
+        57.65845013544345,
+        -203.13
+      ],
+      "fov": 55,
+      "ms": [
+        21.399999998509884,
+        28.899999998509884
+      ],
+      "calls": 298,
+      "triangles": 2185218,
+      "samples": [
+        [
+          430,
+          -208,
+          8.6899995803833,
+          "line-4842",
+          5
+        ],
+        [
+          464.15,
+          -227.13,
+          9.658450135443452,
+          "line-4940",
+          5
+        ],
+        [
+          471.516351,
+          -238.060138,
+          9.850928060079555,
+          "patch-642",
+          5
+        ]
+      ],
+      "error": 0
+    }
+  ],
+  "recheck": {
+    "base": "d9c851c18932bc483e14e5c59a0b823c41319c02",
+    "inventory": {
+      "src": 352,
+      "tests": 245,
+      "tools": 490
+    },
+    "query": "Region and GRT results unchanged. All route, clock, driver and lamp measurements unchanged.",
+    "method": "Second run of views.mjs. Exact PNG byte comparisons. Draw time is not update time.",
+    "views": [
+      {
+        "name": "Phillip0",
+        "ms": [
+          22.200000002980232,
+          25
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Phillip1",
+        "ms": [
+          24.899999998509884,
+          33.20000000298023
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Phillip2",
+        "ms": [
+          21.5,
+          24.5
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Westmount0",
+        "ms": [
+          27.5,
+          59.80000000074506
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Westmount1",
+        "ms": [
+          29.899999998509884,
+          161.19999999925494
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Westmount2",
+        "ms": [
+          17.600000001490116,
+          20.399999998509884
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Caroline0",
+        "ms": [
+          16.300000000745058,
+          17.699999999254942
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Caroline1",
+        "ms": [
+          21.5,
+          31.5
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Caroline2",
+        "ms": [
+          18.5,
+          24.5
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Phillip0Rain",
+        "ms": [
+          29.399999998509884,
+          56.30000000074506
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Phillip1Rain",
+        "ms": [
+          27.599999997764826,
+          47
+        ],
+        "sameImage": true
+      },
+      {
+        "name": "Phillip2Rain",
+        "ms": [
+          24.199999999254942,
+          54.5
+        ],
+        "sameImage": true
+      }
+    ]
+  }
+}
