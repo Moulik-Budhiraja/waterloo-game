@@ -131,7 +131,8 @@ export class Atmosphere {
     scene.add(this.flares,this.drops,this.plume)
     transport(gfx,this.drops,this.plume)
   }
-  set(c:Conditions,elapsed:number){
+  lighting?:(conditions:Conditions,flash:number,observer?:T.Vector3Like)=>boolean
+  set(c:Conditions,elapsed:number,observer?:T.Vector3Like){
     const {air:a,dome,sun,fog}=this
     const {altitude:alt,cloud,mist,moon}=c
     const night=1-ramp(-10,5,alt)
@@ -165,17 +166,19 @@ export class Atmosphere {
     a.lowSky.value.multiplyScalar(1-.281*mist)
     fog.color.copy(a.lowSky.value)
     fog.density=.00252+night*.00041+(1-clear)*.000732+mist*.0154
-    sun.color.setHex(0xffefdb).lerp(tint.setHex(0xffb46e),warm).lerp(tint.setHex(0x9bbbea),night)
-    const moonlight=ramp(-.04,.41,c.lunar.y)*(.5-.5*a.toSun.value.dot(a.toMoon.value))
-    sun.intensity=(.53+2.91*clear)*ramp(-.84,13,alt)+night*(.115+.266*clear*moonlight)+flash
-    dome.color.setHex(0xbdd8ff).lerp(tint.setHex(0xd7e3ed),1-clear).lerp(tint.setHex(0x91b1e1),night)
-    dome.groundColor.setHex(0xf1d9cf).lerp(tint.setHex(0xd2d3d8),1-clear).lerp(tint.setHex(0x717698),night)
-    dome.intensity=(.86+.712*day+.72*(1-clear))*(1-.77*night)+.244*night+flash
-    // Match the lunar direction on clear nights and retain a dim skylight
-    // in deep shade if the moon is below the horizon.
-    temp.copy(night>.78?a.toMoon.value:a.toSun.value)
-    temp.y=Math.max(temp.y,night>.78?.32:.032)
-    sun.position.copy(temp).setLength(116).add(sun.target.position)
+    if(!this.lighting?.(c,flash,observer)){
+      sun.color.setHex(0xffefdb).lerp(tint.setHex(0xffb46e),warm).lerp(tint.setHex(0x9bbbea),night)
+      const moonlight=ramp(-.04,.41,c.lunar.y)*(.5-.5*a.toSun.value.dot(a.toMoon.value))
+      sun.intensity=(.53+2.91*clear)*ramp(-.84,13,alt)+night*(.115+.266*clear*moonlight)+flash
+      dome.color.setHex(0xbdd8ff).lerp(tint.setHex(0xd7e3ed),1-clear).lerp(tint.setHex(0x91b1e1),night)
+      dome.groundColor.setHex(0xf1d9cf).lerp(tint.setHex(0xd2d3d8),1-clear).lerp(tint.setHex(0x717698),night)
+      dome.intensity=(.86+.712*day+.72*(1-clear))*(1-.77*night)+.244*night+flash
+      // Match the lunar direction on clear nights and retain a dim skylight
+      // in deep shade if the moon is below the horizon.
+      temp.copy(night>.78?a.toMoon.value:a.toSun.value)
+      temp.y=Math.max(temp.y,night>.78?.32:.032)
+      sun.position.copy(temp).setLength(116).add(sun.target.position)
+    }
     const vapour=condensation(c)
     this.plume.material.uniforms.strength.value=vapour
     this.plume.visible=vapour>.006

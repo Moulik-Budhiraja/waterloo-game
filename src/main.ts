@@ -1,3 +1,4 @@
+import {lightingScenes} from './things/time-of-day-lighting/thing.ts'
 import {aerialSky,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
 import {junction} from './things/junction-control-and-signal-timing/thing.ts'
 import {label as words} from './things/localized-text-system/city.ts'
@@ -214,7 +215,8 @@ async function start(){
   const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks)
   if(session.mapBlocks)mapWalls(plan,session.mapBlocks)
   session.mapBlocks=undefined
-  const skyView=createView(waterloo,p,c=>atmosphere.set(c,p.elapsed))
+  let flightEye:T.Vector3|undefined
+  const skyView=createView(waterloo,p,c=>atmosphere.set(c,p.elapsed,flightEye??p))
   const closeWeather=conditionsPanel(waterloo,()=>{
     hud.map(p)
     hud.mapEvent?.(el('weather').hidden?'back':'weather')
@@ -640,6 +642,7 @@ async function start(){
   forests.set(city,woods)
   worlds.set(city,{terrain,groups:atmosphere.roof.groups,grass:grass.mesh})
   views.set(city,skyView)
+  lightingScenes.set(city,atmosphere)
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
       trail.close()
@@ -816,7 +819,7 @@ async function start(){
     terrain.group.visible=!(rooms.active&&!rooms.active.ground&&!rooms.active.joined&&rooms.active.level<2)
     arch.upstairs(rooms.active?.l,rooms.active?.level)
     gfx.inside.value+=(+(!!rooms.active)-gfx.inside.value)*(snap?1:1-Math.exp(-dt*5))
-    dome.intensity+=gfx.inside.value*.66
+    dome.intensity=(atmosphere.lighting?1:dome.intensity)+gfx.inside.value*.66
     if(snap&&!life.seat&&!p.swimming&&!p.mantle&&!p.support)p.y=phys.height(p.x,p.z)
     gfx.time.value=p.elapsed
     silver?.userData.swim(p.x,p.z,p.heading,p.swimming?.25+.75*p.moving+.48*p.dive:0,p.swimPhase)
@@ -1041,7 +1044,8 @@ async function start(){
               site.updateCells(start.x,start.z)
             },light=>{
               if(!current())return
-              skyView.draw(camera.position)
+              flightEye=camera.position
+              try{skyView.draw(flightEye)}finally{flightEye=undefined}
               prepareSky(gfx,camera,true)
               light.position.copy(sun.position).sub(sun.target.position)
               if(aerialSky(gfx))document.body.style.setProperty('--haze',gfx.air.lowSky.value.getStyle())
