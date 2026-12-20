@@ -2,10 +2,20 @@
 // nonfinite inputs or sRGB interpolation across the bright-pass threshold.
 const input=`
 uniform highp sampler2D baseImage;
-uniform float sceneScale;
-vec3 source(ivec2 p){
+uniform highp sampler2D farImage;
+uniform float sceneScale,farWeight;
+vec3 nearSource(ivec2 p){
   ivec2 size=textureSize(baseImage,0);
   return texelFetch(baseImage,clamp(p,ivec2(0),size-1),0).rgb*sceneScale;
+}
+vec3 distant(ivec2 p){
+  return texelFetch(farImage,clamp(p,ivec2(0),textureSize(farImage,0)-1),0).rgb;
+}
+vec3 source(ivec2 p){
+  if(farWeight==1.)return distant(p);
+  vec3 c=nearSource(p);
+  if(farWeight>0.)c=mix(c,distant(p),farWeight);
+  return c;
 }
 bool validPixel(vec3 v){return !any(isnan(v)) && !any(isinf(v));}
 vec3 bounded(vec3 v){return validPixel(v)?clamp(v,0.,16.):vec3(0.);}
@@ -56,13 +66,19 @@ void main(){
 
 export function display(contact:string){
   return contact+input+kernel+`
-uniform highp sampler2D bloomImage;
+uniform highp sampler2D bloomImage,glareImage;
+uniform bool hasGlare;
 uniform float grade;
 uniform bool bloomEnabled,showBloom;
 void main(){
   ivec2 p=ivec2(gl_FragCoord.xy),size=textureSize(bloomImage,0);
   vec3 raw=source(p);
-  vec3 c=bounded(raw)*contactFactor(depthZ(st));
+  vec3 c=bounded(raw);
+  if(farWeight<1.){
+    vec3 contact=contactFactor(depthZ(st));
+    if(farWeight==0.)c*=contact;
+    else c=mix(bounded(nearSource(p))*contact,bounded(distant(p)),farWeight);
+  }
   if(grade>0.){
     vec3 sum=vec3(0.);
     if(bloomEnabled)for(int j=-4;j<=4;j++){
@@ -71,7 +87,17 @@ void main(){
     }
     vec3 glow=(.08/256.)*sum;
     if(showBloom){gl_FragColor=vec4(glow,1.);return;}
-    vec3 x=min(c*gain()+glow,vec3(48.775221));
+    vec3 x=c*gain()+glow;
+    if(hasGlare){
+      vec3 extra=texelFetch(glareImage,p,0).rgb;
+      if(validPixel(extra))x+=max(extra,vec3(0.));
+    }
+    x=min(x,vec3(48.775221));
+    // Separate pale, evenly lit textures from middle grey without
+    // shifting hue, lifting shadows or clipping specular highlights.
+    float y=dot(x,vec3(.2126,.7152,.0722));
+    float lift=.24*smoothstep(.18,.32,y)*(1.-smoothstep(.32,1.,y));
+    x*=1.+lift/max(.18,y);
     c=x*(x+.12)/(x*(x+.70)+.08);
   }
   gl_FragColor=vec4(validPixel(raw)?c:vec3(0.),1.);

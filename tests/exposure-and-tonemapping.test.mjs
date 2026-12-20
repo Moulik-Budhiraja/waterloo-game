@@ -105,3 +105,126 @@ test('unsupported float targets retain legacy depth, suspend at zero size and re
   assert.equal(lens.exposure,undefined)
   assert.throws(()=>run.service.current('player'),{name:'AbortError'})
 })
+
+// Use the actual Lens and render targets. The stub only records submission
+// order and ownership; check.mjs reads the actual GPU pixels on Chrome.
+function fixture(){
+  let target=null,fail='',color=new T.Color(),alpha=1
+  const passes=[],size=new T.Vector2(960,540),scene=new T.Scene(),sheet=new T.Scene(),camera=new T.PerspectiveCamera()
+  const gl={getExtension:()=>true,getInternalformatParameter:()=>[4,2],getParameter:()=>null,bindFramebuffer(){},
+    checkFramebufferStatus:()=>1,FRAMEBUFFER_COMPLETE:1,getFramebufferAttachmentParameter:()=>true,
+    isContextLost:()=>false,getError:()=>0,NO_ERROR:0}
+  const renderer={
+    capabilities:{maxSamples:4},debug:{},properties:{get:()=>({})},getContext:()=>gl,
+    getDrawingBufferSize:v=>v.copy(size),info:{reset(){passes.length=0}},getRenderTarget:()=>target,
+    setRenderTarget(t){target=t},shadowMap:{autoUpdate:true,needsUpdate:false},autoClear:true,
+    getViewport:v=>v,getScissor:v=>v,getScissorTest:()=>false,setViewport(){},setScissor(){},setScissorTest(){},
+    getClearAlpha:()=>alpha,getClearColor:c=>c.copy(color),setClearColor(c,a){color.set(c);alpha=a},
+    clear(){passes.push('clear')},
+    render(object){
+      const name=object===scene?'near':object===sheet?'far':object.material?.name||'contact'
+      if(fail===name)throw Error('Interrupted '+name)
+      passes.push(name)
+    }
+  }
+  const lens=new Lens(renderer,false,{value:0}),atmosphere={air:{flash:{value:0},toSun:{value:new T.Vector3(0,1,0)}},flares:{visible:true}}
+  const run=bind({renderer,lens,scene,atmosphere,flight:()=>false,instant:()=>0})
+  run.resume()
+  assert(!run.qa.warning,run.qa.warning)
+  const near=()=>lens.draw(renderer,scene,camera)
+  const far=target=>lens.draw(renderer,sheet,camera,target)
+  return {renderer,atmosphere,lens,run,camera,near,far,passes,fail(name){fail=name}}
+}
+test('one linear composition at endpoints and overlap, no duplicate swap or late landing',()=>{
+  const {lens,camera,run,near,far,passes}=fixture()
+  const service=run.service,reads=[],abort=new AbortController()
+  service.subscribe('watch',frame=>reads.push(frame.serial))
+  near()
+  const start=service.current('player').gpu.texture
+  const flight=lens.exposure.travel(camera,abort.signal)
+  for(const [mix,dt,expected] of [[-1,.1,['near','contact']],[.5,.2,['far','near','contact']],[2,.3,['far']]]){
+    flight.compose(mix,dt,near,far)
+    assert.deepEqual(passes,[...expected,'Exposure/meter','Exposure/horizontal','Exposure/display'])
+    assert.notEqual(service.current('player').gpu.texture,start)
+    flight.compose(mix,dt,near,far)
+    assert.deepEqual(passes,[...expected,'Exposure/horizontal','Exposure/display'])
+  }
+  assert.deepEqual(reads,[1,2,3,4])
+  abort.abort()
+  flight.finish(false);flight.finish(true)
+  assert.equal(service.current('player').gpu.texture,start)
+  assert.equal(run.qa.seconds,0)
+  assert.throws(()=>flight.compose(.5,.6,near,far),{name:'AbortError'})
+  const next=lens.exposure.travel(camera,new AbortController().signal)
+  next.compose(.25,.27,near,far)
+  const landed=service.current('player').gpu.texture
+  next.finish(true)
+  near()
+  assert.equal(service.current('player').gpu.texture,landed)
+  assert.equal(run.qa.far,undefined)
+  assert.equal(run.qa.seconds,.27)
+  run.stop()
+})
+test('preserve preview origin and unrelated histories through failed draws, resize, loss and restart',()=>{
+  const {renderer,lens,run,near,fail,atmosphere}=fixture()
+  const current=()=>run.service.current('player')
+  near()
+  const origin=current().gpu.texture
+  lens.exposure.preview(true)
+  assert.equal(current().gpu.texture,origin)
+  near()
+  assert.notEqual(current().gpu.texture,origin)
+  run.advance(3)
+  lens.exposure.preview(false)
+  assert.equal(run.qa.seconds,0)
+  assert.equal(current().gpu.texture,origin)
+  for(let i=0;i<7;i++){
+    lens.presentation={id:'fixed'+i,seconds:0,primary:false}
+    near()
+  }
+  assert.equal(run.qa.pixels.length,9)
+  lens.presentation=undefined
+  const fixed=run.service.current('fixed0')
+  run.advance(.2)
+  for(const name of ['near','Exposure/display']){
+    fail(name)
+    assert.throws(near,/Interrupted/)
+    assert.equal(current().gpu.texture,origin)
+    assert.equal(renderer.getRenderTarget(),null)
+    assert(atmosphere.flares.visible)
+  }
+  fail('');near()
+  assert.equal(current().serial,2)
+  assert.equal(run.service.current('fixed0'),fixed)
+  const stale=lens.exposure
+  run.suspend();run.resume()
+  near()
+  stale.cut();stale.forget('player')
+  assert.equal(current().serial,1)
+  assert.throws(()=>fixed.gpu.texture,{name:'AbortError'})
+  run.stop()
+})
+test('glare is scoped after extraction and partial writes are discarded',t=>{
+  t.mock.method(console,'warn',()=>{})
+  const {run,renderer,near,far,camera,lens,passes}=fixture()
+  let expired
+  const off=run.service.bindGlare('shafts',view=>{
+    expired=view
+    view.add(()=>passes.push('glare'))
+    throw Error('provider')
+  })
+  near()
+  assert.deepEqual(passes.slice(-5),['Exposure/horizontal','clear','glare','clear','Exposure/display'])
+  assert.equal(renderer.autoClear,true)
+  assert.throws(()=>expired.add(()=>{}),{name:'AbortError'})
+  assert.throws(()=>expired.gpu.texture,{name:'AbortError'})
+  off();off()
+  assert.equal(run.qa.gpu.glare.layer,undefined)
+  let weight
+  run.service.bindGlare('second',view=>{weight=view.far?.weight})
+  const trip=lens.exposure.travel(camera,new AbortController().signal)
+  trip.compose(.37,.1,near,far)
+  assert.equal(weight,.37)
+  trip.finish(true)
+  run.stop()
+})

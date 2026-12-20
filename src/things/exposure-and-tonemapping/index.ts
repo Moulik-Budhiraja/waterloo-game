@@ -2,7 +2,13 @@ import type * as T from 'three'
 import type {LightingSample,TimeOfDayLighting} from '../time-of-day-lighting/index.ts'
 
 export type Presentation={id:string,seconds:number,primary:boolean}
+export interface Flight {
+  compose(mix:number,elapsed:number,near:()=>void,far:(target:T.WebGLRenderTarget)=>void):void
+  finish(arrived:boolean):void
+}
 export interface NearLens {
+  travel(camera:T.PerspectiveCamera,signal:AbortSignal):Flight|undefined
+  preview(on:boolean):void
   resize(width:number,height:number):void
   draw(scene:T.Scene,camera:T.PerspectiveCamera,output:T.WebGLRenderTarget|null,sample?:Presentation):boolean
   forget(id:string):void
@@ -28,6 +34,9 @@ export type Frame=Readonly<{
 }>
 export type Glare=(view:Readonly<{
   gpu:Binding,scene:Readonly<T.Texture>,depth:Readonly<T.DepthTexture>,projection:T.Matrix4,view:T.Matrix4,
+  // At an endpoint scene/depth are the only layer. During overlap
+  // reconstruct the same linear sample as the meter with far.weight.
+  far?:Readonly<{scene:Readonly<T.Texture>,depth:Readonly<T.DepthTexture>,weight:number}>,
   sun:LightingSample['sun'],add:(draw:()=>void)=>void
 }>)=>void
 export type Exposure=Readonly<{
@@ -36,7 +45,7 @@ export type Exposure=Readonly<{
   bindGlare(owner:string,draw:Glare):()=>void
 }>
 
-export function publisher(){
+export function publisher(releaseGlare=()=>{}){
   const frames=new Map<string,Frame>(),listeners=new Map<string,(f:Frame)=>void>()
   let stopped=false,glare:{owner:string,draw:Glare}|undefined
   function check(){if(stopped)throw new DOMException('Exposure stopped','AbortError')}
@@ -61,14 +70,14 @@ export function publisher(){
       free(owner,draw)
       if(glare)throw RangeError('Glare already bound')
       const entry=glare={owner,draw}
-      return ()=>{if(glare===entry)glare=undefined}
+      return ()=>{if(glare===entry){glare=undefined;releaseGlare()}}
     }
   })
   return {
     service,glare:()=>glare?.draw,
     forget(id:string){frames.delete(id)},
-    reset(){frames.clear()},
-    stop(){stopped=true;frames.clear();listeners.clear();glare=undefined},
+    reset(){frames.clear();listeners.clear();glare=undefined;releaseGlare()},
+    stop(){stopped=true;this.reset()},
     publish(info:Omit<Frame,'gpu'>,texture:T.Texture,notify:boolean){
       check()
       const gpu=Object.freeze({get texture(){

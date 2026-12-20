@@ -12,6 +12,8 @@ import assert from 'node:assert/strict'
 import {install,instrument,extra} from './capture.mjs'
 import {expected,adapt,region} from './reference.mjs'
 import {probes} from './probes.mjs'
+import {flight} from './flight.mjs'
+import {recovery} from './recovery.mjs'
 import {pairedAmbient} from './ambient.mjs'
 
 const id='exposure-and-tonemapping'
@@ -19,7 +21,7 @@ let interrupted=false
 process.once('SIGTERM',()=>{interrupted=true})
 process.once('SIGINT',()=>{interrupted=true})
 const cases=process.argv[3].split(',').map(Number),out=resolve(process.argv[5])
-assert(process.argv[2]==='--case'&&cases.every(n=>Number.isInteger(n)&&n>=1&&n<=5)&&process.argv[4]==='--out')
+assert(process.argv[2]==='--case'&&cases.every(n=>Number.isInteger(n)&&n>=1&&n<=7)&&process.argv[4]==='--out')
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 const save=(name,data)=>writeFileSync(join(out,name+'.json'),JSON.stringify(data))
@@ -66,6 +68,12 @@ function take(name){
     [[0,'down','KeyW'],[94,'up','KeyW'],[150,'down','KeyS'],[245,'up','KeyS']]:
     [[0,'down','KeyW'],[218,'up','KeyW'],[300,'down','KeyW'],[520,'up','KeyW']],
     fixtures:{'game-clock':{instant:Date.parse(when)},'environment-state':{global},[id]:fixture}})
+  // District leaves can now require an explicit interaction. Keep the
+  // specified forward-only route as the default, including its assertions.
+  if(motion&&!short&&process.argv.includes('--operate-doors')){
+    for(const t of [139,333])c.inputs.push([t,'down','KeyE'],[t+3,'up','KeyE'])
+    c.inputs.sort((a,b)=>a[0]-b[0])
+  }
   c.wait.push('environment-state/published','time-of-day-lighting/applied','ambient-light-and-occlusion/applied',id+'/ready')
   return {c,short,solo,motion,crops}
 }
@@ -82,7 +90,7 @@ function budget(name,views,allocations){
     return {...t,bytes:bytes*t.width*t.height*(1+t.samples)}
   })
   const bytes=layers.reduce((sum,t)=>sum+t.bytes,0)
-  const eight=bytes+(8-2)*32
+  const eight=bytes+(8-2)*16
   console.log(name,'incremental bytes',bytes,'eight',eight)
   save(name+'-budget',{views,layers,bytes,eight,allocations})
   requireResult(eight<=14515456,name+' storage')
@@ -101,9 +109,9 @@ async function run(browser,url,name,checks){
   try{
     console.log('Starting',name,checks,new Date().toISOString())
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(c.when),report:null}}))
-    await page.addInitScript(prime,c)
+    await page.addInitScript({content:'window.realTimers=[window.setTimeout,window.clearTimeout];('+prime.toString()+')('+JSON.stringify(c)+')'})
     await page.addInitScript({content:'window.boundaryTake='+boundary.toString()})
-    if(checks.includes(5))await page.addInitScript(instrument)
+    if(checks.includes(5)||checks.includes(6))await page.addInitScript(instrument)
     await page.addInitScript({content:'window.drawTake='+draw.toString()+';window.readRegion='+region.toString()})
     await page.goto(url+'?qa',{timeout:120000})
     await page.waitForFunction(()=>{
@@ -155,7 +163,19 @@ async function run(browser,url,name,checks){
           // Complete that work before either camera consumes the snapshot.
           if(moving){
             const seed=__take.seed
-            try{await ambientQA.ready('applied')}finally{__take.seed=seed}
+            try{
+              for(let attempt=0;;attempt++){
+                try{await ambientQA.ready('applied');break}
+                catch(error){
+                  // Under memory pressure the surface worker can expire
+                  // before its first reply. Retry the same frozen snapshot
+                  // and still require the normal 'applied' gate to pass.
+                  if(attempt>=2||!String(error).includes('No surface progress'))throw error
+                  console.warn('Exposure surface retry',attempt+1)
+                  ambientQA.prepare({retry:true})
+                }
+              }
+            }finally{__take.seed=seed}
           }
           const {generation,pending,failure}=ambientQA.observe()
           return {ambient:{generation,pending,failure},inside:walk.gfx.inside.value,room:walk.rooms.active?.l.b.ref??null,level:walk.rooms.active?.level??null,blocked:walk.info().blocked,contacts:walk.controllerTest?.read().contacts}
@@ -236,8 +256,10 @@ async function run(browser,url,name,checks){
       save('interruption',await page.evaluate(extra))
       console.log('Passed interrupted draw and recovery')
     }
+    if(checks.includes(6))await flight(page,c,save,image,requireResult)
+    if(checks.includes(7)&&!motion)await recovery(page,c,save,image,errors)
     assert.deepEqual(errors,[])
-    await page.evaluate(()=>{__take.close();capture.dispose()})
+    await page.evaluate(()=>{__take.close?.();capture.dispose()})
   }finally{await page.context().close()}
 }
 await withViewBuild(out,async root=>{
@@ -248,8 +270,8 @@ await withViewBuild(out,async root=>{
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization','--use-angle=metal']})
     const selected=process.argv.indexOf('--takes')
-    for(const [name,group] of [['snow',[1,3]],['lamps',[1,4]],['street',[1]],['snow',[5]],['street',[5]],
-      ...['dayWalk','nightWalk','dim','dayWalkSolo','nightWalkSolo','enter','exit'].map(name=>[name,[2]])]){
+    for(const [name,group] of [['snow',[1,3]],['lamps',[1,4,6]],['street',[1,7]],['snow',[5]],['street',[5]],
+      ...['dayWalk','nightWalk','enter','exit','dim','dayWalkSolo','nightWalkSolo'].map(name=>[name,['dayWalk','nightWalk'].includes(name)?[2,7]:[2]])]){
       if(interrupted)break
       if(selected>=0&&!process.argv[selected+1].split(',').includes(name))continue
       if(process.argv.includes('--only-ambient'))continue

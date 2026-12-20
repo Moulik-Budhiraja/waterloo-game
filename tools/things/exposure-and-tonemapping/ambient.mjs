@@ -20,13 +20,15 @@ export async function pairedAmbient(browser,url,out){
     when:june+'T13:24:00-04:00',cameras})
   c.wait.push('environment-state/published','time-of-day-lighting/applied','ambient-light-and-occlusion/applied','exposure-and-tonemapping/ready')
   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto',reducedMotion:'reduce'})
-  const results=[],timing=[]
+  const results=[],timing=[],lensTiming=[]
   try{
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(c.when),report:null}}))
     await page.addInitScript(prime,c)
+    await page.addInitScript({content:'window.drawTake='+draw.toString()})
     await page.goto(url+'?qa',{timeout:120000})
     await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:240000})
-    for(const [row,[date,time,sky='Clear']] of settings.entries()){
+    async function pin(row){
+      const [date,time,sky='Clear']=settings[row]
       const instant=Date.parse(date+'T'+time+':00'+(date===june?'-04:00':'-05:00'))
       const global={sky,cloud:+(sky!=='Clear'),storm:false,precipitation:sky==='Rain'?'rain':sky==='Snow'?'snow':'none',
         rateMmH:['Rain','Snow'].includes(sky)?3.6792175370199374:0,snowDepthM:sky==='Snow'?.05:0,wetness:+(sky==='Rain'),wind:[0,0]}
@@ -39,6 +41,9 @@ export async function pairedAmbient(browser,url,out){
       },{fixtures,sky,wait:c.wait,seed:c.seed})
       await page.evaluate(()=>exposureQA.reset())
       await page.evaluate(boundary,{views:[...cameras,high],tick:0})
+    }
+    for(const row of settings.keys()){
+      await pin(row)
       for(const view of cameras){
         const pair={row,view:view.id}
         for(const legacy of [true,false]){
@@ -53,18 +58,57 @@ export async function pairedAmbient(browser,url,out){
         assert.deepEqual(pair.after,pair.before)
         console.log('Pre-grade match',row,view.id,pair.after.map(p=>p.gpuError))
       }
-      if(row===3)for(const legacy of [true,false]){
-        await page.evaluate(v=>exposureQA.legacy(v),legacy)
-        for(const view of [cameras[0],cameras[1],high]){
-          const {delta}=await bench(page,view,draw,out,legacy?'baseline':'hdr')
-          timing.push({legacy,view:view.id,delta,within:delta[0]<=3&&delta[1]<=5})
-        }
-      }
     }
     const all=results.flatMap(p=>p.after).map(p=>p.gpuError).filter(Number.isFinite)
-    const report={samples:all.length,over:all.filter(x=>x>.02).length,worst:Math.max(...all),timing}
-    writeFileSync(join(out,'ambient-summary.json'),JSON.stringify(report))
+    assert.equal(all.length,54)
+    const report={samples:all.length,over:all.filter(x=>x>.02).length,worst:Math.max(...all),timing,lensTiming}
+    const snapshot=()=>writeFileSync(join(out,'ambient-summary.json'),JSON.stringify(report))
+    snapshot()
+    console.log('Pre-grade control',report.samples,report.over,report.worst)
+    // Reapply the rainy 23:00 snapshot independently after the six
+    // reflection settings. Timing must not affect the reflection reads.
+    await pin(3)
+    for(const view of [cameras[0],cameras[1],high]){
+      const measured=await page.evaluate(timeLens,view)
+      lensTiming.push(measured)
+      snapshot()
+      console.log('Lens overhead',view.id,measured.delta)
+    }
+    await page.evaluate(()=>exposureQA.reset())
+    for(const legacy of [true,false]){
+      await page.evaluate(v=>exposureQA.legacy(v),legacy)
+      for(const view of [cameras[0],cameras[1],high]){
+        const {delta}=await bench(page,view,draw,out,legacy?'baseline':'hdr')
+        timing.push({legacy,view:view.id,delta,within:delta[0]<=3&&delta[1]<=5})
+        snapshot()
+      }
+    }
     console.log('Ambient control',JSON.stringify(report))
     await page.evaluate(()=>{__take.close();capture.dispose()})
   }finally{await page.context().close()}
+}
+
+// Hold ambient ON in both draws. Keep both screens warm, progress only
+// the lens sample time, alternate order, and synchronize after display.
+// bench() above instead switches ambient within a fixed lens.
+function timeLens(view){
+  const gl=walk.renderer.getContext(),now=Performance.prototype.now.bind(performance)
+  const samples={legacy:[],hdr:[]},rgb=new Uint8Array(4),q=exposureQA
+  const seed=__take.seed
+  q.reset()
+  try{
+    for(let i=0;i<25;i++)for(const legacy of i%2?[false,true]:[true,false]){
+      q.legacy(legacy,true)
+      const start=now()
+      const {draws}=drawTake({view,tick:i,control:true})
+      gl.readPixels(480,270,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgb)
+      const elapsed=now()-start
+      if(draws!==1||gl.getError()||seed!==__take.seed)throw Error('Unstable lens benchmark')
+      if(!legacy&&q.state(view.id).serial!==i+1)throw Error('Benchmark skipped meter')
+      if(i>=5)samples[legacy?'legacy':'hdr'].push(elapsed)
+    }
+    const ranks=values=>[9,18].map(i=>[...values].sort((a,b)=>a-b)[i])
+    const legacy=ranks(samples.legacy),hdr=ranks(samples.hdr)
+    return {view:view.id,samples,legacy,hdr,delta:hdr.map((v,i)=>v-legacy[i])}
+  }finally{q.legacy(false);q.reset()}
 }

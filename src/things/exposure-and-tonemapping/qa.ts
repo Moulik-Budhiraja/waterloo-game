@@ -1,5 +1,6 @@
 import * as T from 'three'
-import type {bind} from './binding.ts'
+import {bind} from './binding.ts'
+import {Lens} from '../../lens.ts'
 import type {Input} from './gpu.ts'
 import {validate,type Presentation} from './index.ts'
 import type {Crowd} from '../../crowd.ts'
@@ -38,7 +39,7 @@ export function controls(run:ReturnType<typeof bind>,camera:T.PerspectiveCamera)
     return pixels
   }
   function observe(){
-    return {phase:'before',generation:qa.generation,mode:qa.targets?'hdr':'legacy',
+    return {phase:'before',generation:qa.generation,mode:qa.targets?.screen===lens.screen?'hdr':'legacy',seconds:qa.seconds,
       views:[...qa.histories].map(([id,h])=>({id,serial:h.serial}))}
   }
   function state(id:string){
@@ -52,12 +53,15 @@ export function controls(run:ReturnType<typeof bind>,camera:T.PerspectiveCamera)
   function ledger(){
     if(!qa.targets)throw Error(qa.warning)
     const {screen,bloom}=qa.targets
-    const all=[screen,bloom,...[...qa.histories.values()].flatMap(h=>[h.read,h.write])]
+    const all=[screen,bloom,...qa.pixels]
+    if(qa.far)all.push(qa.far)
+    if(qa.gpu?.glare.layer)all.push(qa.gpu.glare.layer)
     return all.map(t=>({name:t.texture.name,type:t.texture.type,format:t.texture.format,samples:t.samples,
       width:t.width,height:t.height,space:t.texture.colorSpace,depth:!!t.depthTexture}))
   }
-  function samples(){
-    const {width:w,height:h}=lens.screen,raw=read(lens.screen),triples=[]
+  function samples(sheet=false){
+    const target=sheet?qa.far!:lens.screen
+    const {width:w,height:h}=target,raw=read(target),triples=[]
     for(let j=0;j<18;j++)for(let i=0;i<32;i++){
       const k=4*(Math.floor((j+.5)*h/18)*w+Math.floor((i+.5)*w/32))
       triples.push(raw[k],raw[k+1],raw[k+2])
@@ -69,14 +73,14 @@ export function controls(run:ReturnType<typeof bind>,camera:T.PerspectiveCamera)
     gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,out)
     return out
   }
-  function depth(){
+  function depth(sheet=false){
     const {width:w,height:h}=lens.screen,old=lens.pass.material,before=renderer.getRenderTarget()
     mask??=new T.WebGLRenderTarget(w,h,{depthBuffer:false})
     mask.setSize(w,h)
     coverage??=new T.ShaderMaterial({vertexShader:lens.grade.vertexShader,uniforms:{depth:{value:null}},
       fragmentShader:'uniform highp sampler2D depth; void main(){gl_FragColor=vec4(vec3(texelFetch(depth,ivec2(gl_FragCoord.xy),0).r<1.?1.:0.),1.);}',
       depthTest:false,depthWrite:false})
-    coverage.uniforms.depth.value=lens.screen.depthTexture
+    coverage.uniforms.depth.value=(sheet?qa.far!:lens.screen).depthTexture
     const out=new Uint8Array(w*h*4)
     try{
       lens.pass.material=coverage
@@ -148,6 +152,19 @@ export function controls(run:ReturnType<typeof bind>,camera:T.PerspectiveCamera)
       return state(sample.id)
     }finally{lens.presentation=old;qa.setInput()}
   }
+  function detached(){
+    const copy=new Lens(renderer,lens.mobile,{value:0})
+    const legacy=copy.screen
+    const isolated=bind({...qa.host,lens:copy})
+    const adapter=controls(isolated,camera)
+    function dispose(){
+      adapter.dispose();isolated.stop()
+      legacy.dispose();copy.occlusion.dispose()
+      copy.obscurance.dispose();copy.grade.dispose();copy.pass.geometry.dispose()
+    }
+    return {lens:copy,adapter,instance:isolated,dispose}
+  }
   return {prepare,ready,observe,state,samples,ledger,display,depth,bloom,probe,legacy:qa.legacy,
+    detached,service:run.service,linear:(sheet=false)=>read(sheet?qa.far!:lens.screen).slice(),
     input:qa.setInput,forget:(id:string)=>lens.exposure?.forget(id),reset:qa.clear,dispose:clear}
 }

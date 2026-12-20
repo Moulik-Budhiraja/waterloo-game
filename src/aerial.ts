@@ -1,3 +1,4 @@
+import type {Flight} from './things/exposure-and-tonemapping/index.ts'
 import {flights} from './things/surface-weather-layer/shader.ts'
 import * as T from 'three'
 import {line,type Destination} from './hud.ts'
@@ -259,7 +260,7 @@ export class Aerial {
     to:Destination,night:number,interior:boolean,draw:()=>void,arrive:()=>Promise<void>,
     prepareNear:(radius:number)=>void,illuminate?:(light:T.DirectionalLight)=>void,
     atmosphere?:(view:Aerial,output:T.WebGLRenderTarget|null)=>boolean,signal?:AbortSignal,
-    captureFlight?:(mix:number,redraw:()=>void,scene:T.Scene)=>void){
+    captureFlight?:(mix:number,redraw:()=>void,scene:T.Scene)=>void,exposure?:Flight){
     const turn=to.yaw-from.yaw,delta=Math.atan2(Math.sin(turn),Math.cos(turn))
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
     const nearTrip=distance<100&&!interior&&camera.aspect<1.85
@@ -294,11 +295,13 @@ export class Aerial {
         renderer.render(active.scene,camera)
       }finally{renderer.setRenderTarget(saved)}
     }
+    let seconds=0
     const composite=(mix:number)=>{
       signal?.throwIfAborted()
       illuminate?.(active.sun)
+      if(mix>0)active.prepareSurface?.()
+      if(exposure){exposure.compose(mix,seconds,draw,renderSheet);return}
       if(mix<=0){draw();return}
-      active.prepareSurface?.()
       if(mix>=1){renderSheet(null);return}
       renderSheet(layer)
       draw()
@@ -322,7 +325,8 @@ export class Aerial {
       const stops=[position,new T.Vector3(x,position.y+17,z),new T.Vector3(x,position.y+72,z),new T.Vector3(x,height,z)]
       const cycle=[0,1,2]
       for(const i of up?cycle:cycle.reverse()){
-        await animate([460,315,365][i],t=>{
+        await animate([460,315,365][i],(t,dt)=>{
+          seconds+=dt
           signal?.throwIfAborted()
           const k=up?t:1-t
           camera.position.lerpVectors(stops[i],stops[i+1],k)
@@ -348,7 +352,8 @@ export class Aerial {
       }
       ahead=prepare()
       await vertical(true,from.x,from.z,from.yaw)
-      await animate(1050+Math.min(1100,distance*.64),async t=>{
+      await animate(1050+Math.min(1100,distance*.64),async (t,dt)=>{
+        seconds+=dt
         while(moving&&ahead&&t*moving.count>=index+1){
           const result=await ahead
           ahead=undefined
@@ -426,14 +431,15 @@ function surfaced(foliage:boolean){
   return material
 }
 const hold=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms))
-async function animate(ms:number,draw:(t:number)=>void){
+async function animate(ms:number,draw:(t:number,seconds:number)=>void){
   const frame=()=>new Promise<number>(resolve=>requestAnimationFrame(resolve))
   let last=await frame(),elapsed=0
   for(;;){
     const now=await frame()
-    elapsed+=Math.min(65,now-last);last=now
+    const dt=Math.max(0,Math.min(65,now-last,ms-elapsed))
+    elapsed+=dt;last=now
     const t=Math.min(1,elapsed/ms)
-    await draw(smooth(0,1,t))
+    await draw(smooth(0,1,t),dt/1000)
     if(t===1)return
   }
 }

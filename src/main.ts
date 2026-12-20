@@ -612,6 +612,7 @@ async function start(){
     controls.activity.sync('map',{focus:paused?{owner:'map',page:'map'}:null})
     sound.pause(paused)
     controls.clear()
+    lens.exposure?.preview(paused)
     if(paused)hud.map(p)
     else {bridge(city)?.resume();hud.resume();steps=0;document.body.classList.remove('walking')}
   }
@@ -1044,8 +1045,10 @@ async function start(){
     chase.place(yaw,pitch)
     steps=0;document.body.classList.remove('walking')
     update(0,true)
-    lens.exposure?.cut()
-    if(!document.body.classList.contains('flying'))render()
+    if(!document.body.classList.contains('flying')){
+      lens.exposure?.cut()
+      render()
+    }
     return true
   }
 
@@ -1082,6 +1085,7 @@ async function start(){
     closeWeather()
     release()
     travelling=true
+    lens.exposure?.preview(false)
     if(paused)hud.mapEvent?.('travel')
     sound.travel(true,q)
     controls.clear()
@@ -1094,9 +1098,11 @@ async function start(){
         const loaded=destination.staged.then(()=>({ok:true as const}),error=>({ok:false as const,error}))
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
         let aerial:Aerial|undefined
+        let exposure:ReturnType<NonNullable<Lens['exposure']>['travel']>
         try{
           aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting)
           flight.signal.throwIfAborted()
+          exposure=lens.enabled?lens.exposure?.travel(camera,flight.signal):undefined
           await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
             ()=>{
               gfx.sky.position.copy(camera.position)
@@ -1158,8 +1164,11 @@ async function start(){
               }
               draw?.(view,sun,dome,lens,renderer,camera,output)
               return !!draw
-            },flight.signal,skyQA(gfx)?.record.flight)
-        }finally{destination.cancel();aerial?.dispose();if(current()||!journey)skyView.draw()}
+            },flight.signal,skyQA(gfx)?.record.flight,exposure)
+        }finally{
+          exposure?.finish(arrived)
+          destination.cancel();aerial?.dispose();if(current()||!journey)skyView.draw()
+        }
       }else await arrive()
       if(!current())return
       if(!arrived){

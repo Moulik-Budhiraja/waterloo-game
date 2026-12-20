@@ -1,22 +1,26 @@
 import * as T from 'three'
 import {contact,type Lens} from '../../lens.ts'
+import {glarePass} from './glare.ts'
 import {meter,horizontal,display} from './shaders.ts'
 
 type Target=T.WebGLRenderTarget
-export type History={read:Target,write:Target,time?:number,flash?:boolean,serial:number}
+export type History={read:Target,time?:number,flash?:boolean,serial:number}
 export type Input={texture?:T.Texture,scale?:number,flash?:number,manual?:boolean,bloom?:boolean}
-export function disposeHistory(h:History){h.read.dispose();h.write.dispose()}
+
 
 export function graphicsPass(renderer:T.WebGLRenderer,lens:Lens){
   const gl=renderer.getContext() as WebGL2RenderingContext
   if(!gl.getExtension('EXT_color_buffer_float'))throw Error('EXT_color_buffer_float')
   const samples=(format:number)=>Array.from<number>(gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES))
   const depth=samples(gl.DEPTH_COMPONENT24)
-  const count=Math.max(0,...samples(gl.RGBA16F).filter(n=>depth.includes(n)&&n<=(lens.mobile?2:4)))
+  const counts=samples(gl.RGBA16F).filter(n=>depth.includes(n))
+  const count=Math.max(0,...counts.filter(n=>n<=(lens.mobile?2:4)))
   const nearest={depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter}
   const uniforms={
     ...lens.grade.uniforms,
     baseImage:{value:null as T.Texture|null},zBuffer:{value:null as T.Texture|null},
+    farImage:{value:null as T.Texture|null},farWeight:{value:0},
+    hasGlare:{value:false},glareImage:{value:null as T.Texture|null},
     sceneScale:{value:1},previous:{value:null as T.Texture|null},fresh:{value:true},
     flash:{value:false},manual:{value:false},seconds:{value:0},occlusion:{value:0},
     stateImage:{value:null as T.Texture|null},bloomImage:{value:null as T.Texture|null},
@@ -53,24 +57,31 @@ export function graphicsPass(renderer:T.WebGLRenderer,lens:Lens){
       }finally{gl.bindFramebuffer(gl.FRAMEBUFFER,bound)}
     }
   }
-  function history():History{
-    const target=()=>new T.WebGLRenderTarget(1,1,{...nearest,type:T.FloatType})
-    const before=renderer.getRenderTarget(),read=target()
-    let write:Target|undefined
-    try{
-      write=target()
-      read.texture.name=write.texture.name='Exposure/state'
-      complete(read);complete(write)
-      return {read,write,serial:0}
-    }catch(e){read.dispose();write?.dispose();throw e}
-    finally{renderer.setRenderTarget(before)}
+  const glare=glarePass(renderer,complete)
+  function distant(width:number,height:number){
+    const saved=renderer.getRenderTarget()
+    const target=new T.WebGLRenderTarget(width,height,{type:T.HalfFloatType,colorSpace:T.LinearSRGBColorSpace,
+      samples:Math.max(0,...counts.filter(n=>n<=2)),depthTexture:new T.DepthTexture(width,height,T.UnsignedIntType)})
+    target.texture.name='Exposure/flight'
+    try{complete(target);return target}
+    catch(e){target.dispose();throw e}
+    finally{renderer.setRenderTarget(saved)}
+  }
+  // Cameras draw serially. Only the candidate pixel can be shared.
+  function pixel(){
+    const saved=renderer.getRenderTarget()
+    const target=new T.WebGLRenderTarget(1,1,{...nearest,type:T.FloatType})
+    target.texture.name='Exposure/state'
+    try{complete(target);return target}
+    catch(e){target.dispose();throw e}
+    finally{renderer.setRenderTarget(saved)}
   }
   function allocate(width:number,height:number){
     const saved=renderer.getRenderTarget(),old=lens.pass.material
     const screen=new T.WebGLRenderTarget(width,height,{type:T.HalfFloatType,colorSpace:T.LinearSRGBColorSpace,
       samples:count,depthTexture:new T.DepthTexture(width,height,T.UnsignedIntType)})
     screen.texture.name='Exposure/scene'
-    let bloom:Target|undefined,probe:History|undefined
+    let bloom:Target|undefined,read:Target|undefined,write:Target|undefined
     const handler=renderer.debug.onShaderError
     try{
       bloom=new T.WebGLRenderTarget(width,height,{...nearest,type:T.HalfFloatType})
@@ -80,19 +91,21 @@ export function graphicsPass(renderer:T.WebGLRenderer,lens:Lens){
       // working lens. A shader link error is otherwise only logged by Three.
       renderer.render(new T.Scene(),lens.camera)
       complete(bloom)
-      probe=history()
+      read=pixel();write=pixel()
       renderer.debug.onShaderError=(gl,program,vs,fs)=>{
         throw Error(gl.getProgramInfoLog(program)||gl.getShaderInfoLog(fs)||gl.getShaderInfoLog(vs)||'HDR shader')
       }
+      uniforms.farImage.value=uniforms.glareImage.value=null
+      uniforms.farWeight.value=0;uniforms.hasGlare.value=false
       uniforms.fresh.value=true
-      uniforms.previous.value=probe.read.texture
+      uniforms.previous.value=read.texture
       uniforms.baseImage.value=screen.texture
       uniforms.zBuffer.value=screen.depthTexture
-      pass(measure,probe.write)
-      uniforms.stateImage.value=probe.write.texture
+      pass(measure,write)
+      uniforms.stateImage.value=write.texture
       pass(bright,bloom)
       uniforms.bloomImage.value=bloom.texture
-      pass(finish,probe.read)
+      pass(finish,read)
       if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('HDR validation or depth resolve')
       return {screen,bloom}
     }catch(e){screen.dispose();bloom?.dispose();throw e}
@@ -100,10 +113,15 @@ export function graphicsPass(renderer:T.WebGLRenderer,lens:Lens){
       renderer.debug.onShaderError=handler
       lens.pass.material=old
       renderer.setRenderTarget(saved)
-      if(probe)disposeHistory(probe)
+      read?.dispose();write?.dispose()
     }
   }
-  function process(h:History,time:number,flash:boolean,bloom:Target,output:Target|null,input:Input,duplicate:boolean){
+  function process(h:History,candidate:Target,time:number,flash:boolean,bloom:Target,output:Target|null,input:Input,duplicate:boolean,
+    weight:number,far:Target|undefined,contribute:(state:T.Texture)=>T.Texture|undefined){
+    uniforms.farWeight.value=weight
+    uniforms.farImage.value=far?.texture??null
+    uniforms.hasGlare.value=false
+    uniforms.glareImage.value=null
     uniforms.baseImage.value=input.texture??lens.screen.texture
     uniforms.zBuffer.value=lens.screen.depthTexture
     uniforms.occlusion.value=lens.localContacts||input.texture?0:lens.grade.uniforms.occlusion.value
@@ -116,10 +134,13 @@ export function graphicsPass(renderer:T.WebGLRenderer,lens:Lens){
       uniforms.seconds.value=h.time===undefined||h.flash?0:Math.min(60,time-h.time)
       uniforms.flash.value=flash
       uniforms.previous.value=h.read.texture
-      pass(measure,h.write)
+      pass(measure,candidate)
     }
-    uniforms.stateImage.value=(duplicate?h.read:h.write).texture
+    uniforms.stateImage.value=(duplicate?h.read:candidate).texture
     pass(bright,bloom)
+    const extra=contribute(uniforms.stateImage.value)
+    uniforms.hasGlare.value=!!extra
+    uniforms.glareImage.value=extra??null
     pass(finish,output)
   }
   function inspectGlow(target:Target){
@@ -127,5 +148,5 @@ export function graphicsPass(renderer:T.WebGLRenderer,lens:Lens){
     try{uniforms.showBloom.value=true;pass(finish,target)}
     finally{uniforms.showBloom.value=false;lens.pass.material=old;renderer.setRenderTarget(before)}
   }
-  return {allocate,history,process,inspectGlow,dispose(){materials.forEach(m=>m.dispose())}}
+  return {allocate,distant,glare,pixel,process,inspectGlow,dispose(){glare.dispose();materials.forEach(m=>m.dispose())}}
 }
