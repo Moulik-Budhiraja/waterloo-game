@@ -1,0 +1,121 @@
+import {Vector3 as V, Quaternion as Q, Matrix3 as M, Matrix4} from 'three'
+import {ConvexHull} from 'three/addons/math/ConvexHull.js'
+
+export type Vec=[number,number,number]
+export type Rotation=[number,number,number,number]
+export type Pose={position:Vec,orientation?:Rotation}
+export type Shape=
+  | {kind:'sphere',radius:number}
+  | {kind:'capsule',radius:number,halfLength:number} // cylinder half length, local Y
+  | {kind:'box',half:Vec}
+  | {kind:'hull',vertices:Vec[]}
+export type Part={id:string,shape:Shape,offset?:Vec,orientation?:Rotation,material?:string,share?:number}
+export type Geometry={
+  vertices:V[],faces:V[],edges:[number,number][],radius:number,flat?:boolean
+}
+export type Lobe=Geometry & {id:string,material:string,reach:number}
+export const axes=[new V(1,0,0),new V(0,1,0),new V(0,0,1)]
+export const delta=(a:V,b:V)=>new V().subVectors(a,b)
+export const cross=(a:V,b:V)=>new V().crossVectors(a,b)
+export const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
+export function check(condition:unknown,reason:string):asserts condition {
+  if(!condition)throw Error(reason)
+}
+export function vec(a:Vec=[0,0,0]){
+  check(a.length===3&&a.every(Number.isFinite),'invalid vector')
+  return new V(...a)
+}
+export function rotation(a:Rotation=[0,0,0,1]){
+  check(a.length===4&&a.every(Number.isFinite)&&Math.hypot(...a)>1e-12,'invalid rotation')
+  return new Q(...a).normalize()
+}
+export function rotateTensor(m:M,q:Q){
+  const r=new M().setFromMatrix4(new Matrix4().makeRotationFromQuaternion(q))
+  return m.clone().premultiply(r).multiply(r.transpose())
+}
+function diagonal(x:number,y:number,z:number){return new M().set(x,0,0,0,y,0,0,0,z)}
+function add(m:M,n:M,scale:number){
+  for(let i=0;i<9;i++)m.elements[i]+=scale*n.elements[i]
+  return m
+}
+function outer(a:V,b=a){
+  return new M().set(a.x*b.x,a.x*b.y,a.x*b.z,a.y*b.x,a.y*b.y,a.y*b.z,a.z*b.x,a.z*b.y,a.z*b.z)
+}
+function inertia(second:M){
+  const e=second.elements,s=e[0]+e[4]+e[8]
+  return add(diagonal(s,s,s),second,-1)
+}
+type Solid=Geometry & {volume:number,center:V,tensor:M}
+function poly(points:Vec[]):Solid{
+  check(points.length>=4,'insufficient hull vertices')
+  const vertices=points.map(p=>vec(p)), hull=new ConvexHull().setFromPoints(vertices)
+  let volume=0
+  const first=new V(), second=diagonal(0,0,0), edges:[number,number][]=[],faces:V[]=[]
+  // Signed tetrahedra with one common origin. Integral of xx^T is
+  // V/20 times (sum of outer products + outer product of the sum).
+  for(const f of hull.faces){
+    const tri=[0,1,2].map(i=>f.getEdge(i).head().point)
+    const [a,b,c]=tri, dv=a.dot(cross(b,c))/6
+    const sum=a.clone().add(b).add(c)
+    volume+=dv
+    first.addScaledVector(sum,dv/4)
+    for(const p of [...tri,sum])add(second,outer(p),dv/20)
+    faces.push(f.normal.clone())
+    for(let i=0;i<3;i++){
+      const j=vertices.indexOf(tri[i]),k=vertices.indexOf(tri[(i+1)%3])
+      if(j<k)edges.push([j,k])
+    }
+  }
+  check(volume>0&&Number.isFinite(volume),'zero hull volume')
+  const center=first.divideScalar(volume)
+  return {vertices,faces,edges,radius:0,volume,center,tensor:inertia(add(second.multiplyScalar(1/volume),outer(center),-1))}
+}
+export function solid(shape:Shape):Solid{
+  if(shape.kind==='hull')return poly(shape.vertices)
+  const center=new V(),edges:[number,number][]=[]
+  if(shape.kind==='box'){
+    const {x,y,z}=vec(shape.half)
+    check(Math.min(x,y,z)>0,'empty box')
+    const vertices=Array.from({length:8},(_,i)=>{
+      for(const j of [1,2,4])if(!(i&j))edges.push([i,i+j])
+      return new V(i&1?x:-x,i&2?y:-y,i&4?z:-z)
+    })
+    return {vertices,faces:axes,edges,radius:0,volume:8*x*y*z,center,
+      tensor:diagonal((y*y+z*z)/3,(x*x+z*z)/3,(x*x+y*y)/3)}
+  }
+  const r=shape.radius,h=shape.kind==='capsule'?shape.halfLength:0
+  check(r>0&&h>=0&&Number.isFinite(r+h),'empty round shape')
+  const cylinder=Math.PI*r*r*2*h,caps=4/3*Math.PI*r**3,volume=cylinder+caps
+  const axial=(cylinder*.5+caps*.4)*r*r/volume
+  const side=(cylinder*(r*r/4+h*h/3)+caps*(.4*r*r+h*h+.75*h*r))/volume
+  if(h)edges.push([0,1])
+  return {vertices:h?[new V(0,-h,0),new V(0,h,0)]:[new V()],faces:[],edges,radius:r,
+    volume,center,tensor:diagonal(side,axial,side)}
+}
+
+// The pose is the mass centre. Part coordinates and the returned centre
+// are relative to the owner's uncentred model origin.
+export function compound(parts:Part[],material:string){
+  check(parts.length&&new Set(parts.map(p=>p.id)).size===parts.length,'missing or duplicate parts')
+  const pieces=parts.map(p=>{
+    const shape=solid(p.shape),q=rotation(p.orientation),offset=vec(p.offset)
+    const center=shape.center.applyQuaternion(q).add(offset),share=p.share??shape.volume
+    check(p.id&&share>=0&&Number.isFinite(share),'invalid part or share')
+    return {p,shape,q,offset,center,share}
+  })
+  const sum=pieces.reduce((s,p)=>s+p.share,0)
+  check(sum>0&&Number.isFinite(sum),'empty compound')
+  const center=new V(),tensor=diagonal(0,0,0)
+  for(const l of pieces)center.addScaledVector(l.center,l.share/sum)
+  const lobes=pieces.map(({p,shape,q,offset,center:c,share}):Lobe=>{
+    add(tensor,rotateTensor(shape.tensor,q),share/sum)
+    add(tensor,inertia(outer(delta(c,center))),share/sum)
+    const vertices=shape.vertices.map(v=>v.applyQuaternion(q).add(offset).sub(center))
+    const reach=Math.max(...vertices.map(v=>v.length()))+shape.radius
+    return {id:p.id,material:p.material??material,vertices,reach,edges:shape.edges,
+      faces:shape.faces.map(n=>n.clone().applyQuaternion(q)),radius:shape.radius}
+  })
+  const e=tensor.elements
+  check(e.every(Number.isFinite)&&e[0]>0&&e[0]*e[4]>e[1]*e[3]&&tensor.determinant()>0,'singular inertia')
+  return {lobes,center,tensor}
+}

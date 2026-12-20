@@ -1,0 +1,287 @@
+import {Vector3 as V} from 'three'
+import {Body,dt,freeze,idOf,keyOrder,type Handle,type Definition,type State} from './body.ts'
+import {at,sensor} from './collision.ts'
+import {joint,valid,separate,type JointDef,type Material,type Surface} from './impulses.ts'
+import {check,compound,rotation,vec,type Pose,type Part,type Shape,type Vec} from './shapes.ts'
+import {Solver,surfaceKey,type EventKind,type Event} from './solver.ts'
+import {Space,type Filter} from './space.ts'
+import type {World} from './world.ts'
+
+export type {Handle,Definition,State,Support} from './body.ts'
+export type {JointDef,Material,Surface} from './impulses.ts'
+export type {Shape,Vec,Rotation,Pose,Part} from './shapes.ts'
+export type {Event,EventKind} from './solver.ts'
+export type {Hit,Filter} from './space.ts'
+
+type Result<T>={ok:true}&T|{ok:false,reason:string}
+type Listener=(e:Event)=>void
+type Step=(states:readonly State[],tick:number)=>void
+type Launch=Pose & {transaction:string,velocity:Vec,spin:Vec}
+function attempt<T extends object>(fn:()=>T):Result<T>{
+  try{return {ok:true,...fn()}}catch(e){return {ok:false,reason:e instanceof Error?e.message:String(e)}}
+}
+let generation=0
+
+export class PhysicsService {
+  private space:Space
+  private solver:Solver
+  private listeners=new Map<string,Set<Listener>>()
+  private before=new Set<Step>()
+  private overrides=new Map<string,{a:string,b:string,value:Surface}>()
+  private queue:(()=>void)[]=[]
+  private publishing=false
+  private stopped=false
+  private remainder=0
+  private inStep=false
+  private masks=new Set<string>()
+  constructor(world:World=()=>[]){
+    this.space=new Space(box=>world(box).filter(b=>!this.masks.has(b.handle.id)))
+    this.solver=new Solver(this.space)
+  }
+  get tick(){return this.solver.tick}
+  get remaining(){return this.remainder}
+  get time(){return this.tick*dt+this.remainder}
+  private body(h:Handle){
+    const b=this.space.bodies.get(idOf(h))
+    check(b&&b.handle===h,'stale handle')
+    return b
+  }
+  private publish(){
+    if(this.publishing)return
+    this.publishing=true
+    try{
+      for(const e of this.solver.events.splice(0)){
+        for(const kind of [e.kind,'*'])for(const fn of this.listeners.get(kind)??[]){
+          try{fn(e)}catch(error){console.error('physics listener',error)}
+        }
+      }
+    }finally{this.publishing=false}
+  }
+  private write(action:()=>void){
+    return attempt(()=>{
+      check(!this.stopped,'stopped')
+      if(this.publishing)this.queue.push(()=>{this.write(action)})
+      else{
+        action()
+        if(!this.inStep)this.publish()
+      }
+      return {}
+    })
+  }
+  private validate(b:Body){
+    for(const l of b.lobes)check(this.solver.materials.has(l.material),'unregistered material '+l.material)
+    const pairs=this.space.pairs(0,b).filter(p=>!sensor(p)&&p.a.key!==p.b.key)
+    for(const p of pairs)check(at(p).gap>=-.020000001,'deep overlap with '+(p.a===b?p.b:p.a).handle.id)
+    for(const p of pairs)if(p.a.im+p.b.im)separate(p,true)
+    b.seed()
+  }
+  registerBody(d:Definition){
+    return attempt(()=>{
+      check(!this.stopped&&d.owner!=='world'&&!this.space.bodies.has(idOf(d)),'duplicate or reserved body')
+      const b=new Body(d,++generation)
+      const install=()=>{
+        check(!this.space.bodies.has(b.key),'duplicate body')
+        this.validate(b)
+        this.space.bodies.set(b.key,b)
+      }
+      if(this.publishing)this.queue.push(()=>this.write(install))
+      else install()
+      const handle=b.handle
+      const remove=()=>this.write(()=>{if(this.space.bodies.get(b.key)===b)this.solver.retire(b)})
+      return {handle,remove}
+    })
+  }
+  read(h:Handle){
+    const b=this.space.bodies.get(idOf(h))
+    return b?.handle===h?b.snapshot():null
+  }
+  support(h:Handle){return this.read(h)?.support??null}
+  states(){return Object.freeze([...this.space.bodies.values()].sort(keyOrder).map(b=>b.snapshot()))}
+  private change(h:Handle,action:(b:Body)=>void){
+    return this.write(()=>action(this.body(h)))
+  }
+  replaceParts(h:Handle,parts:Part[],revision:number,material?:string){
+    return this.change(h,b=>{
+      check(Number.isSafeInteger(revision)&&revision>b.revision,'stale revision')
+      const geometry=compound(parts,material??b.lobes[0].material)
+      const test=Object.assign(Object.create(b) as Body,geometry,{p:b.p.clone()})
+      this.validate(test)
+      this.solver.retire(b,false)
+      Object.assign(b,geometry,{revision,p:test.p,support:undefined})
+      b.inertia();b.w.copy(b.momentum).applyMatrix3(b.inverse);b.seed()
+      this.solver.wake(b)
+    })
+  }
+  replaceWorld(id:string){
+    check(!this.stopped&&!this.masks.has(id),'already replaced')
+    this.masks.add(id)
+    this.refresh()
+    return ()=>{if(this.masks.delete(id))this.refresh()}
+  }
+  wake(h:Handle){return this.change(h,b=>this.solver.wake(b))}
+  setMass(h:Handle,mass:number,load?:{momentum:Vec,angular:Vec}){
+    return this.change(h,b=>{
+      check(b.mobile&&Number.isFinite(mass)&&mass>0,'invalid mass')
+      const v=vec(load?.momentum),w=vec(load?.angular)
+      b.v.multiplyScalar(b.mass).add(v).divideScalar(mass)
+      b.mass=mass;b.inertia()
+      b.w.copy(b.momentum.add(w)).applyMatrix3(b.inverse)
+      this.solver.wake(b)
+    })
+  }
+  forceAt(h:Handle,point:Vec,force:Vec,steps=1){
+    return this.change(h,b=>{
+      check(b.mobile&&Number.isSafeInteger(steps)&&steps>=1,'invalid force or duration')
+      b.loads.push({v:vec(force),point:vec(point),steps})
+      this.solver.wake(b)
+    })
+  }
+  torque(h:Handle,torque:Vec,steps=1){
+    return this.change(h,b=>{
+      check(b.mobile&&Number.isSafeInteger(steps)&&steps>=1,'invalid torque or duration')
+      b.loads.push({v:vec(torque),steps})
+      this.solver.wake(b)
+    })
+  }
+  impulseAt(h:Handle,point:Vec,impulse:Vec){
+    return this.change(h,b=>{
+      check(b.mobile,'not free')
+      b.apply(vec(impulse),vec(point));this.solver.command(b)
+    })
+  }
+  drive(h:Handle,from:Pose,to:Pose,time:number){
+    return this.change(h,b=>{
+      const t=this.tick*dt
+      check((b.mode==='driven'||b.mode==='held'||b.mode==='sensor')&&Number.isFinite(time)&&time>t&&time>b.lastDrive,'invalid drive')
+      const first={p:vec(from.position),q:rotation(from.orientation),t}
+      const last={p:vec(to.position),q:rotation(to.orientation),t:time}
+      check(first.p.distanceTo(b.p)<1e-5&&first.q.angleTo(b.q)<1e-5,'discontinuous drive')
+      b.drive={from:first,to:last};b.lastDrive=time
+    })
+  }
+  release(h:Handle,l:Launch){
+    return this.change(h,b=>{
+      check(!b.mobile&&b.mode!=='sensor'&&l.transaction&&l.transaction!==b.transaction,'invalid release')
+      const p=vec(l.position),q=rotation(l.orientation),v=vec(l.velocity),w=vec(l.spin)
+      const test=Object.assign(Object.create(b) as Body,{p,q,v,w,mode:'awake'})
+      this.validate(test)
+      this.solver.retire(b,false)
+      Object.assign(b,{p,q,v,w,mode:'awake',transaction:l.transaction,drive:undefined})
+      b.inertia();b.setSpin(w);b.seed()
+      this.solver.emit('release',b,{transaction:l.transaction})
+    })
+  }
+
+  private refresh(){
+    this.solver.cache.clear()
+    for(const b of this.space.bodies.values())if(b.mode==='sleeping')this.solver.wake(b)
+  }
+  material(name:string,material:Material){
+    return attempt(()=>{
+      check(name&&!this.stopped&&!this.solver.materials.has(name),'duplicate material')
+      const entry=valid(material)
+      this.solver.materials.set(name,entry)
+      return {remove:()=>this.write(()=>{
+        if(this.solver.materials.get(name)!==entry)return
+        for(const {a,b} of this.overrides.values())check(a!==name&&b!==name,'material in use')
+        for(const b of this.space.bodies.values())check(!b.lobes.some(l=>l.material===name),'material in use')
+        this.solver.materials.delete(name)
+      })}
+    })
+  }
+  surface(a:string,b:string,m:Surface){
+    return attempt(()=>{
+      const key=surfaceKey(a,b),map=this.overrides,value=typeof m==='function'?m:valid(m)
+      const entry={a,b,value}
+      const available=()=>!this.stopped&&this.solver.materials.has(a)&&this.solver.materials.has(b)&&!map.has(key)
+      check(available(),'invalid material pair')
+      const attach=()=>{
+        if(!available())return
+        map.set(key,entry)
+        if(typeof value!=='function')this.solver.surfaces.set(key,value)
+        this.refresh()
+      }
+      if(this.publishing)this.queue.push(attach)
+      else attach()
+      return {remove:()=>this.write(()=>{
+        if(map.get(key)===entry){
+          map.delete(key);this.solver.surfaces.delete(key);this.refresh()
+        }
+      })}
+    })
+  }
+  joint(d:JointDef){
+    return attempt(()=>{
+      const a=this.body(d.a),b=this.body(d.b)
+      check(!this.space.joints.has(d.id),'duplicate joint')
+      const j=joint({...d},a,b)
+      const install=()=>{
+        if(this.read(a.handle)&&this.read(b.handle)&&!this.space.joints.has(j.def.id)){
+          this.space.joints.set(j.def.id,j)
+          this.solver.command(a);this.solver.command(b)
+        }
+      }
+      if(this.publishing)this.queue.push(install)
+      else install()
+      return {remove:()=>this.write(()=>{if(this.space.joints.get(j.def.id)===j)this.solver.endJoint(j,'detached')})}
+    })
+  }
+  sweep(shape:Shape,from:Pose,to:Pose,filter?:Filter){
+    return freeze(this.stopped?[]:this.space.cast(shape,from,to,filter))
+  }
+  overlap(shape:Shape,pose:Pose,filter?:Filter){return this.sweep(shape,pose,pose,filter)}
+  ray(from:Vec,to:Vec,filter?:Filter){
+    return this.sweep({kind:'sphere',radius:1e-9},{position:from},{position:to},filter)
+  }
+  on(kind:EventKind|'*',fn:Listener){
+    check(!this.stopped,'stopped')
+    const set=this.listeners.get(kind)??new Set<Listener>()
+    this.listeners.set(kind,set);set.add(fn)
+    return ()=>{set.delete(fn)}
+  }
+  beforeStep(fn:Step){
+    check(!this.stopped,'stopped')
+    this.before.add(fn)
+    return ()=>{this.before.delete(fn)}
+  }
+  advance(seconds:number,after?:Step){
+    if(this.stopped||!Number.isFinite(seconds)||seconds<=0||this.inStep||this.publishing)return
+    this.inStep=true
+    try{
+      while(seconds>0){
+        const chunk=Math.min(seconds,.4)
+        seconds-=chunk;this.remainder+=chunk
+        while(this.remainder>=dt-1e-9){
+          this.remainder=Math.max(0,this.remainder-dt)
+          for(const action of this.queue.splice(0))action()
+          if(this.before.size||this.overrides.size){
+            let states:readonly State[]|undefined
+            this.publishing=true
+            try{
+              for(const [key,{value:get}] of this.overrides)if(typeof get==='function'){
+                const prior=this.solver.surfaces.get(key),m=valid(get(states??=this.states(),this.tick+1))
+                if(m.friction!==prior?.friction||m.restitution!==prior.restitution){
+                  this.solver.surfaces.set(key,m);this.refresh()
+                }
+              }
+              for(const call of this.before)call(states??=this.states(),this.tick+1)
+            }
+            finally{this.publishing=false}
+            for(const action of this.queue.splice(0))action()
+          }
+          this.solver.step()
+          this.publish()
+          if(after)after(this.states(),this.tick)
+        }
+      }
+      for(const b of this.space.bodies.values())b.writePose?.(b.interpolate(this.remainder))
+    }finally{this.inStep=false}
+  }
+  dispose(){
+    this.stopped=true
+    this.listeners.clear();this.before.clear();this.queue=[]
+    this.space.bodies.clear();this.space.joints.clear()
+    this.solver=new Solver(this.space)
+    this.masks.clear();this.overrides.clear()
+  }
+}

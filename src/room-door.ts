@@ -90,6 +90,7 @@ export function swingDoors(r:Room,x:number,z:number,a:number,w:number,options:Sw
     leaf.position.set(X,base,Z)
     leaf.rotation.y=a
     leaf.name=name+(side<0?' · left':' · right')
+    leaf.userData.swingLeaf={middle,width,height,depth:opaque?.052:.067}
     r.group.add(leaf)
     return {leaf,side}
   })

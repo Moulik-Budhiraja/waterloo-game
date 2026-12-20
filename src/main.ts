@@ -27,6 +27,7 @@ import {residentQA} from './things/resident-model/thing.ts'
 import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
 import {createView,views} from './things/sun-moon-ephemeris/live.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
+import {labs as bodyLabs} from './things/physics-and-ragdoll/lab.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
@@ -686,6 +687,10 @@ async function start(){
   const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
   let audioFixture=false
   function update(dt:number,snap=false) {
+    if(qa&&!snap&&bodyLabs.get(phys)?.active){
+      if(dt>0){p.elapsed+=dt;host.update({dt,elapsed:p.elapsed,local:current})}
+      return
+    }
     if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
@@ -1120,6 +1125,7 @@ async function start(){
   }
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
+    get bodyLab(){return bodyLabs.get(phys)},
     get characterCourt(){return courts.get(avatar)},
     get ui(){return hud.ui},
     get gossipQA(){

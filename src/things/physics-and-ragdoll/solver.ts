@@ -1,0 +1,371 @@
+import {Vector3 as V} from 'three'
+import {Body,angular,compare,dt,freeze,idOf,keyOrder,type Handle,type Support} from './body.ts'
+import {at,manifold,sensor,sweepTime,tolerance,type Pair} from './collision.ts'
+import {constraints,defaults,mix,separate,solve,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
+import {delta,type Vec} from './shapes.ts'
+import {Space} from './space.ts'
+
+type Episode={pair:Pair,id:string,clear:number,hit:boolean,resting:boolean,exit?:number}
+export type EventKind='release'|'contactBegin'|'contactEnd'|'impact'|'support'|'supportChange'|'slide'|'roll'|
+  'sleep'|'wake'|'jointBreak'|'removed'|'fault'
+export type Event=Readonly<{
+  kind:EventKind,step:number,time:number,substep:number,a:Handle,b?:Handle,episode?:string,
+  parts?:[string,string][],materials?:[string,string],point?:Vec,normal?:Vec,
+  incoming?:[Vec,Vec],outgoing?:[Vec,Vec],closing?:number,slip?:number,impulse?:number,energy?:number,
+  friction?:Vec,reaction?:[Vec,Vec],instigator?:string,joint?:string,exit?:number,
+  contacts?:{parts:[string,string],materials:[string,string],point:Vec,normal:Vec,
+    incoming:[Vec,Vec],outgoing:[Vec,Vec],closing:number,slip:number,impulse:number,energy:number,friction:Vec}[],
+  reason?:string,transaction?:string,support?:Support|null
+}>
+export const surfaceKey=(a:string,b:string)=>JSON.stringify([a,b].sort())
+export class Solver {
+  space:Space
+  materials=new Map(defaults)
+  surfaces=new Map<string,Material>()
+  events:Event[]=[]
+  tick=0
+  substep=0
+  episodes=new Map<string,Episode>()
+  cache=new Map<string,Cache>()
+  private sequence=0
+  private previous=new Map<Body,Set<Body>>()
+  private next=new Map<string,Cache>()
+  private used=new Set<string>()
+  private counts=new Map<string,number>()
+  private commanded=new Set<Body>()
+  command(b:Body){this.commanded.add(b);this.wake(b)}
+  constructor(space:Space){this.space=space}
+  emit(kind:EventKind,a:Body,rest:Omit<Event,'kind'|'step'|'substep'|'time'|'a'>={}){
+    this.events.push(freeze({kind,a:a.handle,step:this.tick,substep:this.substep,
+      time:Math.max(0,this.tick-1)*dt+this.substep,...rest}))
+  }
+  wake(start:Body){
+    const group=new Set([start])
+    for(const a of group){
+      if(!a.mobile)continue
+      if(a.mode==='sleeping'){a.mode='awake';this.emit('wake',a)}
+      a.quiet=0
+      for(const b of this.previous.get(a)??[])group.add(b)
+    }
+  }
+  close(key:string){
+    const e=this.episodes.get(key)
+    if(!e)return
+    const {a,b,x,y}=e.pair
+    this.emit('contactEnd',a,{b:b.handle,episode:e.id,exit:e.exit,parts:[[x.id,y.id]],impulse:0})
+    this.episodes.delete(key)
+  }
+  endJoint(j:Joint,reason:string){
+    if(!this.space.joints.delete(j.def.id))return
+    this.emit('jointBreak',j.a,{b:j.b.handle,joint:j.def.id,impulse:j.impulse,reason})
+  }
+  retire(a:Body,remove=true){
+    for(const [key,e] of this.episodes)if(e.pair.a===a||e.pair.b===a)this.close(key)
+    if(remove)for(const j of this.space.joints.values())if(j.a===a||j.b===a)this.endJoint(j,'removed')
+    for(const b of this.space.bodies.values())if(b.support?.body===a.handle){
+      b.support=undefined;this.wake(b)
+    }
+    for(const b of this.previous.get(a)??[])this.previous.get(b)?.delete(a)
+    this.commanded.delete(a)
+    this.previous.delete(a)
+    this.cache.clear()
+    if(remove){this.space.bodies.delete(a.key);this.emit('removed',a)}
+  }
+  private begin(p:Pair){
+    let e=this.episodes.get(p.parent)
+    if(!e){
+      e={id:p.parent+'#'+ ++this.sequence,pair:p,clear:0,hit:false,resting:false}
+      this.episodes.set(p.parent,e)
+      this.emit('contactBegin',p.a,{b:p.b.handle,parts:[[p.x.id,p.y.id]],episode:e.id,impulse:0})
+    }
+    e.clear=0
+    return e
+  }
+  private impact(cs:Contact[]){
+    const c=cs.reduce((l,r)=>l.closing>r.closing?l:r)
+    const {a,b,x,y,parent}=c.pair,e=this.episodes.get(parent)!
+    if(e.hit)return
+    // A pair initially at rest carries weight without starting a crash.
+    // Re-arm it for new external motion, not for numerical settling.
+    if(e.resting&&!a.drive&&!b.drive&&!this.commanded.has(a)&&!this.commanded.has(b))return
+    if(c.closing<1e-8){e.resting=true;return}
+    const impulse=cs.reduce((s,k)=>s+Math.max(0,k.impulse-k.warm),0)
+    if(!impulse)return
+    const friction=new V(),j=new V(),point=new V()
+    for(const k of cs){
+      friction.add(delta(k.friction,k.warmFriction))
+      const amount=Math.max(0,k.impulse-k.warm)
+      j.addScaledVector(k.n,amount)
+      point.addScaledVector(k.point,amount/impulse)
+    }
+    j.add(friction)
+    e.hit=true
+    const contributions=new Map(cs.map(k=>[k.pair.key,[k.pair.x.id,k.pair.y.id] as [string,string]]))
+    this.emit('impact',a,{b:b.handle,episode:e.id,point:point.toArray(),normal:c.n.toArray(),
+      parts:[...contributions.values()],materials:[x.material,y.material],closing:c.closing,slip:c.slip,
+      incoming:[c.va.toArray(),c.vb.toArray()],outgoing:[a.pointVelocity(c.point).toArray(),b.pointVelocity(c.point).toArray()],
+      impulse,energy:c.energy,friction:friction.toArray(),reaction:[j.clone().negate().toArray(),j.toArray()],
+      contacts:cs.map(k=>({parts:[k.pair.x.id,k.pair.y.id],materials:[k.pair.x.material,k.pair.y.material],
+        point:k.point.toArray(),normal:k.n.toArray(),incoming:[k.va.toArray(),k.vb.toArray()],
+        outgoing:[a.pointVelocity(k.point).toArray(),b.pointVelocity(k.point).toArray()],
+        closing:k.closing,slip:k.slip,impulse:Math.max(0,k.impulse-k.warm),
+        energy:k.energy,friction:delta(k.friction,k.warmFriction).toArray()})),
+      instigator:a.instigator??b.instigator})
+  }
+  private margin(p:Pair){
+    return this.episodes.has(p.parent)&&!sensor(p) ? .001 : tolerance*2
+  }
+  private resolve(pairs:Pair[],joints:Joint[],warm:boolean){
+    const rows:Contact[]=[],parents=new Map<string,Contact[]>(),active:Pair[]=[]
+    for(const p of pairs){
+      const {a,b,x,y}=p
+      const s=at(p)
+      if(s.gap>this.margin(p))continue
+      this.begin(p)
+      if(sensor(p)||!(a.im+b.im)||!a.moving&&!b.moving)continue
+      const material=this.surfaces.get(surfaceKey(x.material,y.material))??
+        mix(this.materials.get(x.material)!,this.materials.get(y.material)!)
+      const points=constraints(p,s,material)
+      if(points.some(c=>c.closing>1e-6)||a.drive||b.drive){
+        if(a.mode==='sleeping')this.wake(a)
+        if(b.mode==='sleeping')this.wake(b)
+      }
+      const advances=this.counts.get(p.key)??0
+      if(advances>=7)for(const c of points)c.rebound=0
+      this.counts.set(p.key,advances+1)
+      active.push(p)
+      if(!parents.has(p.parent))parents.set(p.parent,[])
+      parents.get(p.parent)!.push(...points)
+      rows.push(...points)
+    }
+    for(const c of rows){
+      if(warm&&!this.used.has(c.key))warmStart(c,this.cache.get(c.key))
+      this.used.add(c.key)
+    }
+    for(let i=0;i<12;i++){
+      for(let j=0;j<rows.length;j++)solve(rows[i&1?rows.length-j-1:j])
+      for(const j of joints)j.solve()
+    }
+    for(const cs of parents.values())this.impact(cs)
+    for(const j of joints)if(j.broken)this.endJoint(j,'limit')
+    for(const c of rows)if(c.impulse||!this.next.has(c.key))
+      this.next.set(c.key,{normal:c.n,impulse:c.impulse,friction:c.friction})
+    for(let i=0;i<4;i++){
+      for(const p of active)separate(p)
+      for(const j of joints)j.correct()
+    }
+  }
+  // A streamed face or a driven support can be replaced between frames.
+  // Re-sweep from the previous clear pose. If the replacement also covers
+  // it, separate without a velocity bias and notify both owners once.
+  private checkStart(pairs:Pair[]){
+    const blocked=new Set<Body>()
+    for(const p of pairs){
+      if(sensor(p))continue
+      const {a,b}=p,s=at(p)
+      if(s.gap<-.02&&(a.im||b.im)){
+        for(const item of [a,b])if(item.im){item.restore();blocked.add(item);this.wake(item)}
+        if(at(p).gap<-.02){
+          separate(p,true)
+          this.emit('fault',a,{b:b.handle,reason:'overlap after support replacement',parts:[[p.x.id,p.y.id]]})
+        }
+      }
+    }
+    return blocked
+  }
+  private integrate(bodies:Body[],joints:Joint[]){
+    let time=0
+    const record=()=>{
+      for(const b of bodies)b.samples.push(b.sample(time))
+    }
+    let start=true
+    const handled=new Set<string>()
+    while(time<dt-1e-12){
+      const left=dt-time,pairs=this.space.pairs(left)
+      let first=left
+      for(const b of bodies)if(b.drive)first=Math.min(first,Math.max(0,b.drive.to.t-(this.tick-1)*dt-time))
+      for(const p of pairs){
+        const {a,b}=p
+        if(!a.moving&&!b.moving)continue
+        const gap=at(p).gap
+        if(gap<=this.margin(p)){
+          if(sensor(p)){
+            const episode=this.begin(p)
+            if(episode.exit===undefined&&at(p,left).gap>tolerance){
+              const exit=sweepTime(p,left,true)
+              if(exit!==undefined)episode.exit=(this.tick-1)*dt+time+exit
+            }
+          }else if(!handled.has(p.key)&&(start||gap<-.001)){
+            first=0
+            handled.add(p.key)
+          }
+          continue
+        }
+        const hit=sweepTime(p,left)
+        if(hit!==undefined)first=Math.min(first,hit)
+      }
+      for(const j of joints){
+        const taut=j.taut(left)
+        if(taut!==undefined)first=Math.min(first,taut)
+      }
+      if(start&&joints.length)first=0
+      if(first>0){
+        for(const b of bodies)b.advance(first)
+        time+=first
+        this.substep=time
+        record()
+      }
+      this.resolve(pairs,joints,start)
+      for(const b of bodies)if(b.drive&&b.drive.to.t<=(this.tick-1)*dt+time+1e-10){
+        b.p.copy(b.drive.to.p);b.q.copy(b.drive.to.q);b.drive=undefined
+        b.v.setScalar(0);b.w.setScalar(0)
+      }
+      start=false
+    }
+    for(const b of bodies)b.samples[b.samples.length-1]=b.sample(dt)
+  }
+  private groups(bodies:Body[],pairs:Pair[]){
+    const graph=new Map<Body,Set<Body>>(),anchors=new Set<Body>()
+    const supports=new Map<Body,Support>()
+    const link=(a:Body,b:Body)=>{
+      if(!a.im||!b.im)return
+      if(!graph.has(a))graph.set(a,new Set())
+      if(!graph.has(b))graph.set(b,new Set())
+      graph.get(a)!.add(b);graph.get(b)!.add(a)
+    }
+    const close=new Set<string>()
+    for(const p of pairs){
+      const {a,b,x,y}=p,s=at(p)
+      if(s.gap>.002)continue
+      close.add(p.parent)
+      if(s.gap>.0011||sensor(p))continue
+      link(a,b)
+      const {point}=manifold(p,s)[0]
+      const support=(body:Body,below:Body,normal:V,part:string)=>{
+        if(!body.mobile||normal.y<.5)return
+        if(!below.mobile&&!below.moving)anchors.add(body)
+        if((supports.get(body)?.normal[1]??-1)>=normal.y)return
+        supports.set(body,freeze({body:below.handle,part,normal:normal.toArray(),point:point.toArray(),
+          velocity:below.pointVelocity(point).toArray(),transform:below.pose()}))
+      }
+      support(a,b,s.n.clone().negate(),y.id);support(b,a,s.n,x.id)
+      const fields={b:b.handle,materials:[x.material,y.material] as [string,string],parts:[[x.id,y.id]] as [string,string][],point:point.toArray(),normal:s.n.toArray()}
+      const slip=delta(a.pointVelocity(point),b.pointVelocity(point)).projectOnPlane(s.n).length()
+      if(Math.abs(s.n.y)>=.5)this.emit('support',a,fields)
+      if(slip>1e-5)this.emit('slide',a,{...fields,slip})
+      if(delta(a.w,b.w).projectOnPlane(s.n).length()>1e-5)this.emit('roll',a,fields)
+    }
+    for(const j of this.space.joints.values())link(j.a,j.b)
+    for(const [key,e] of this.episodes){
+      if(close.has(key))e.clear=0
+      else if(++e.clear>=2)this.close(key)
+    }
+    this.previous=graph
+    const visited=new Set<Body>()
+    for(const a of bodies)if(a.mobile){
+      const support=supports.get(a)
+      if(a.support?.body.id!==support?.body.id||a.support?.body.owner!==support?.body.owner||a.support?.part!==support?.part)
+        this.emit('supportChange',a,{support:support??null})
+      a.support=support
+      if(support&&a.w.lengthSq()){
+        const speed=a.w.length()
+        a.setSpin(a.w.clone().multiplyScalar(Math.max(0,1-a.resistance*dt/speed)))
+      }
+      if(visited.has(a))continue
+      const group=new Set([a])
+      let supported=false,slow=true
+      for(const item of group){
+        visited.add(item)
+        for(const other of graph.get(item)??[])group.add(other)
+        if(anchors.has(item))supported=true
+        if(item.v.length()>=.03||item.w.length()>=.05||item.loads.length)slow=false
+      }
+      if(!supported||!slow){this.wake(a);continue}
+      let quiet=Infinity
+      for(const b of group)quiet=Math.min(quiet,++b.quiet)
+      if(quiet>=60)for(const b of group)if(b.mode!=='sleeping'){
+        b.mode='sleeping';b.v.setScalar(0);b.setSpin(new V());this.emit('sleep',b)
+      }
+    }
+  }
+  step(){
+    this.tick++
+    this.substep=0
+    const bodies=[...this.space.bodies.values()].sort(keyOrder)
+    if(!bodies.length){this.next.clear();this.cache.clear();return}
+    const initial=this.space.pairs(0)
+    const restored=this.checkStart(initial)
+    const present=new Set<string>()
+    for(const p of initial)if((p.a.support||p.b.support)&&at(p).gap<=.002){
+      present.add(p.parent)
+    }
+    for(const b of bodies){
+      if(b.support){
+        const k=idOf(b.support.body)
+        if(!present.has(JSON.stringify([b.key,k]))&&!present.has(JSON.stringify([k,b.key]))){
+          b.support=undefined
+          this.wake(b)
+          this.emit('supportChange',b,{support:null})
+        }
+      }
+      if(!restored.has(b))b.clear=b.sample(0)
+    }
+    const joints=[...this.space.joints.values()].sort((a,b)=>compare(a.def.id,b.def.id))
+    for(const j of joints)j.reset()
+    this.used.clear();this.counts.clear();this.next.clear()
+    for(const b of bodies){
+      b.samples=[b.sample(0)]
+      b.acceleration.setScalar(0);b.torque.setScalar(0)
+      if(b.drive){
+        const {from,to}=b.drive
+        const duration=to.t-from.t
+        b.v.subVectors(to.p,from.p).divideScalar(duration)
+        b.w.copy(angular(from.q,to.q,duration))
+      }
+      if(b.mode!=='awake')continue
+      if(b.gravity)b.acceleration.y=-9.81
+      if(b.loads.length)this.commanded.add(b)
+      for(const load of b.loads){
+        if(load.point){
+          b.acceleration.addScaledVector(load.v,b.im)
+          b.torque.add(delta(load.point,b.p).cross(load.v))
+        }else b.torque.add(load.v)
+        load.steps--
+      }
+      b.loads=b.loads.filter(f=>f.steps>0)
+      if(!b.finite()){
+        b.acceleration.setScalar(0);b.torque.setScalar(0);b.loads=[]
+        b.v.setScalar(0);b.setSpin(new V());b.restore()
+        this.emit('fault',b,{reason:'nonfinite external load'})
+      }
+    }
+    // A sustained normal load is an impulse on the supporting island. Free
+    // flight keeps exact constant-acceleration displacement, even on a split.
+    const grounded=new Set<Body>()
+    for(const b of bodies){
+      const chain=new Set<Body>()
+      let current:Body|undefined=b
+      while(current?.support&&!chain.has(current)){
+        chain.add(current)
+        if(current.support.body.owner==='world'){for(const item of chain)grounded.add(item);break}
+        current=this.space.bodies.get(idOf(current.support.body))
+        if(current&&!current.mobile)for(const item of chain)grounded.add(item)
+      }
+    }
+    for(const b of grounded)if(b.mode==='awake'&&b.gravity){
+      b.v.y-=9.81*dt
+      b.acceleration.y+=9.81
+    }
+    this.integrate(bodies,joints)
+    for(const b of bodies){
+      if(!b.finite()){
+        b.p.copy(b.samples[0].p);b.q.copy(b.samples[0].q)
+        b.v.setScalar(0);b.setSpin(new V());b.loads=[];b.inertia();b.seed()
+        this.emit('fault',b,{reason:'nonfinite integration'})
+      }
+    }
+    this.groups(bodies,this.space.pairs(0))
+    this.commanded.clear()
+    ;[this.cache,this.next]=[this.next,this.cache]
+  }
+}

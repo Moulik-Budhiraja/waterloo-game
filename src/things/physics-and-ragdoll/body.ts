@@ -1,0 +1,179 @@
+import {Box3,Vector3 as V,Quaternion as Q,Matrix3 as M} from 'three'
+import {compound,cross,delta,vec,check,rotateTensor,rotation,type Pose,type Vec,type Part,type Lobe} from './shapes.ts'
+
+export type Handle=Readonly<{owner:string,id:string,generation:number}>
+export type Mode='static'|'driven'|'held'|'awake'|'sleeping'|'sensor'
+export type Definition=Pose & {
+  owner:string,id:string,parts:Part[],mass?:number,mode?:Mode,level?:number,material?:string,
+  velocity?:Vec,spin?:Vec,gravity?:boolean,resistance?:number,group?:string,accepts?:string[],
+  persistenceOwner?:string,instigator?:string,writePose?:(pose:Pose)=>void
+}
+export type Support={body:Handle,part:string,point:Vec,normal:Vec,velocity:Vec,transform:Pose}
+export type Sample={p:V,q:Q,t:number}
+export const dt=1/120
+export const idOf=(h:Pick<Handle,'owner'|'id'>)=>JSON.stringify([h.owner,h.id])
+export function compare(a:string,b:string){return a<b?-1:a>b?1:0}
+export function keyOrder(a:Body,b:Body){return compare(a.handle.owner,b.handle.owner)||compare(a.handle.id,b.handle.id)}
+export function freeze<T>(o:T):T{
+  if(o&&typeof o==='object'&&!Object.isFrozen(o)){
+    for(const x of Object.values(o))freeze(x)
+    Object.freeze(o)
+  }
+  return o
+}
+export function turn(q:Q,w:V,t:number){
+  const speed=w.length()
+  return speed*t?new Q().setFromAxisAngle(w.clone().divideScalar(speed),speed*t).multiply(q).normalize():q.clone()
+}
+export function angular(from:Q,to:Q,time:number){
+  const q=to.clone().multiply(from.clone().invert())
+  const v=new V(q.x,q.y,q.z)
+  return v.normalize().multiplyScalar(Math.sign(q.w||1)*2*Math.acos(Math.min(1,Math.abs(q.w)))/time)
+}
+export function transform(p:V,q:Q):Pose{return {position:p.toArray(),orientation:q.toArray()}}
+export class Body {
+  handle:Handle
+  key:string
+  mode:Mode
+  level:number
+  group:string
+  accepts?:Set<string>
+  instigator?:string
+  persistenceOwner?:string
+  lobes:Lobe[]
+  center:V
+  tensor:M
+  inverse=new M()
+  mass:number
+  p:V
+  q:Q
+  v:V
+  w:V
+  momentum=new V()
+  acceleration=new V()
+  torque=new V()
+  loads:{v:V,point?:V,steps:number}[]=[]
+  gravity:boolean
+  resistance:number
+  writePose?:Definition['writePose']
+  samples:Sample[]=[]
+  clear!:Sample
+  quiet=0
+  revision=1
+  support?:Support
+  drive?:{from:Sample,to:Sample}
+  lastDrive=-Infinity
+  transaction?:string
+  constructor(d:Definition,generation:number,geometry=compound(d.parts,d.material??'hard')){
+    this.handle=Object.freeze({id:d.id,owner:d.owner,generation})
+    this.key=idOf(d)
+    this.mode=d.mode??'awake'
+    this.level=d.level??0
+    this.group=d.group??'solid'
+    this.accepts=d.accepts&&new Set(d.accepts)
+    this.instigator=d.instigator
+    this.persistenceOwner=d.persistenceOwner
+    this.mass=d.mass??1
+    this.resistance=d.resistance??3
+    this.gravity=d.gravity!==false
+    check(d.owner&&d.id&&this.mass>0&&Number.isFinite(this.mass)&&this.resistance>=0&&
+      Number.isFinite(this.resistance)&&Number.isFinite(this.level)&&
+      ['static','held','driven','sensor','awake','sleeping'].includes(this.mode),'invalid definition')
+    this.p=vec(d.position)
+    this.q=rotation(d.orientation)
+    this.v=vec(d.velocity)
+    this.w=vec(d.spin)
+    if(this.mode!=='awake'){this.v.setScalar(0);this.w.setScalar(0)}
+    this.lobes=geometry.lobes
+    this.tensor=geometry.tensor
+    this.center=geometry.center
+    this.writePose=d.writePose
+    this.inertia()
+    this.setSpin(this.w)
+    check(this.finite(),'nonfinite mass or motion')
+    this.seed()
+  }
+  get mobile(){return this.mode==='awake'||this.mode==='sleeping'}
+  get im(){return this.mobile?1/this.mass:0}
+  get moving(){return this.mode==='awake'||!!this.drive}
+  inertia(){
+    if(this.mobile)this.inverse.copy(rotateTensor(this.tensor,this.q)).multiplyScalar(this.mass).invert()
+    else this.inverse.multiplyScalar(0)
+  }
+  setSpin(w:V){
+    this.w.copy(w)
+    this.momentum.copy(w).applyMatrix3(rotateTensor(this.tensor,this.q)).multiplyScalar(this.mass)
+  }
+  pointVelocity(point:V){return cross(this.w,delta(point,this.p)).add(this.v)}
+  apply(j:V,point:V){
+    if(!this.im)return
+    this.v.addScaledVector(j,this.im)
+    this.twist(cross(delta(point,this.p),j))
+  }
+  twist(j:V){
+    if(!this.im)return
+    this.momentum.add(j)
+    this.w.copy(this.momentum).applyMatrix3(this.inverse)
+  }
+  sample(t:number):Sample{return {p:this.p.clone(),q:this.q.clone(),t}}
+  seed(){this.samples=[this.sample(0),this.sample(dt)];this.clear=this.sample(0)}
+  restore(){
+    this.p.copy(this.clear.p);this.q.copy(this.clear.q)
+    this.inertia()
+    if(this.im)this.w.copy(this.momentum).applyMatrix3(this.inverse)
+    this.seed()
+  }
+  finite(){
+    return [this.p,this.v,this.w,this.acceleration,this.torque,this.momentum].every(v=>Number.isFinite(v.lengthSq()))&&
+      Number.isFinite(this.q.lengthSq())&&this.inverse.elements.every(Number.isFinite)
+  }
+  pose(){return transform(this.p,this.q)}
+  snapshot(){
+    return freeze({...this.handle,mode:this.mode,level:this.level,revision:this.revision,
+      ...this.pose(),mass:this.mass,velocity:this.v.toArray(),spin:this.w.toArray(),
+      center:this.center.toArray(),inertia:this.tensor.clone().multiplyScalar(this.mass).toArray(),
+      parts:this.lobes.map(p=>p.id),persistenceOwner:this.persistenceOwner,support:this.support})
+  }
+  interpolate(t:number){
+    const a=this.samples
+    let i=1
+    while(i<a.length-1&&a[i].t<t)i++
+    const l=a[i-1],r=a[i],f=l.t===r.t?1:(t-l.t)/(r.t-l.t)
+    return transform(l.p.clone().lerp(r.p,f),l.q.clone().slerp(r.q,f))
+  }
+  predicted(t:number){
+    const p=this.p.clone().addScaledVector(this.v,t).addScaledVector(this.acceleration,t*t/2)
+    const w=this.torque.lengthSq()?this.torque.clone().applyMatrix3(this.inverse).multiplyScalar(t/2).add(this.w):this.w
+    return {p,q:turn(this.q,w,t)}
+  }
+  advance(t:number){
+    if(!this.moving||!t)return
+    const {p,q}=this.predicted(t)
+    this.p.copy(p)
+    this.q.copy(q)
+    this.v.addScaledVector(this.acceleration,t)
+    if(this.im){
+      this.momentum.addScaledVector(this.torque,t)
+      this.inertia()
+      this.w.copy(this.momentum).applyMatrix3(this.inverse)
+    }
+  }
+  swept(l:Lobe,time:number){
+    const box=new Box3()
+    const angle=this.angularSpeed(time)*time
+    for(const v of l.vertices)box.expandByPoint(v.clone().applyQuaternion(this.q).add(this.p))
+    box.expandByScalar(l.radius+Math.min(2,angle)*l.reach+.0021)
+    for(let i=0;i<3;i++){
+      const v=this.v.getComponent(i),a=this.acceleration.getComponent(i),t=-v/a
+      const end=(v+a*time/2)*time,extreme=t>0&&t<time?v*t/2:0
+      box.min.setComponent(i,box.min.getComponent(i)+Math.min(0,extreme,end))
+      box.max.setComponent(i,box.max.getComponent(i)+Math.max(0,extreme,end))
+    }
+    return box
+  }
+  angularSpeed(time:number){return this.w.length()+this.torque.clone().applyMatrix3(this.inverse).length()*time}
+}
+export type State=ReturnType<Body['snapshot']>
+export function accepts(a:Body,b:Body){
+  return (!a.accepts||a.accepts.has(b.group))&&(!b.accepts||b.accepts.has(a.group))
+}

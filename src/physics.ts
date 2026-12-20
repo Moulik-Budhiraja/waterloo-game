@@ -140,6 +140,7 @@ function stationCurbs(plan:Plan){
 }
 
 export class Physics {
+  bodies?:import('./things/physics-and-ragdoll/service.ts').PhysicsService
   private curbs?:ReturnType<typeof stationCurbs>
   walls=new Bounds()
   furniture=new Bounds()

@@ -26,6 +26,14 @@ export class CameraMesh {
       }
     }
   }
+  // Return unique triangle offsets for swept volumes in mesh-local metres.
+  *facesIn(x:number,y:number,z:number,u:number,v:number,w:number){
+    const seen=new Set<number>()
+    for(let i=cell(x);i<=cell(u);i++)for(let j=cell(y);j<=cell(v);j++)for(let k=cell(z);k<=cell(w);k++){
+      const bucket=this.cells.get(key(i,j,k))
+      if(bucket)for(const offset of bucket)if(!seen.has(offset)){seen.add(offset);yield offset}
+    }
+  }
   // Möller–Trumbore, both sides. The parameter is a fraction of the arm,
   // allowing the vertical offset and the shoulder to contract together.
   cast(x:number,y:number,z:number,u:number,v:number,w:number,limit=1){
