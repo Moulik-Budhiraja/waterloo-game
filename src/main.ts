@@ -248,6 +248,7 @@ async function start(){
   const servicePoint=()=>repairs.inside&&repairs.closed?undefined:life.servicePoint(p,chase,rooms,site,crowd)
   const city:Connections=new Connections(life,p,crowd,chase,motors,scene,()=>{controls.clear();dirty=true},
     ()=>!!controls.activity&&!onDuty&&!paused&&!travelling&&!lift.visible,()=>servicePoint()?.product)
+  city.servicePoint=servicePoint
   const repairs=new Repairs(city,rooms)
   const homes=await neighbours(scene,phys,p,life,avatar,traffic,waterloo.value,chase,city,session.local?.town)
   life.commute=shift
@@ -318,7 +319,7 @@ async function start(){
     const hands:Snapshot['hands']=city.propHands?.()??(homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
       pets.s.phase==='walking'?{owner:'pets',id:'lead/'+pets.s.index,kind:'prop',hands:1}:
       bag!==undefined?{owner:'bag',id:String(bag),kind:'satchel',hands:1}:
-      life.product?{owner:'life',id:life.product,kind:'food',hands:1}:
+      life.product?{owner:'life',id:life.product,kind:'food',hands:life.hands.plate?2:1}:
       life.reading?{owner:'life',id:String(life.reading.id),kind:'reading',hands:1}:
       account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:undefined)
     reconcile(a,support,chair?[chair.x,chair.y,chair.z].join('/'):undefined,hands,{
@@ -386,9 +387,16 @@ async function start(){
     if(!token)return false
     try{
       if(q.consume){
+        const food=account.item?.exchange?undefined:city.state.food,portion=food?.gesture()
+        if(food&&!portion){a.cancel(token,'refused');return false}
         life.execute(p,chase,rooms,site,crowd,sound,q,true)
+        life.checkPortion=portion?()=>!h.signal.aborted&&portion.valid():undefined
         life.finishPortion=()=>{
-          if(h.signal.aborted||!a.commit(token))return false
+          if(h.signal.aborted||!a.commit(token,{effect:portion?.commit})){
+            a.cancel(token,'interrupted')
+            if(!h.signal.aborted){h.report('miss');h.report('finish')}
+            return false
+          }
           h.report('commit');h.report('finish')
           a.finish(token)
           return true
@@ -518,6 +526,7 @@ async function start(){
     equipment:v=>{
       if(!free()||repairs.inside&&repairs.closed||life.motion||life.reading||!p.grounded)return []
       if(life.product&&v.item===life.product){
+        if(life.canConsume&&!life.canConsume())return []
         const label=fixed(['coffee','drink','tea'].includes(life.product)?'interaction.action.sip':'interaction.action.bite')
         return [actionOffer(v.item,'eat',label,0,h=>use({consume:true,...caption(label)},h),{slot:'primary',item:v.item,intent:'use',context:{owner:'life',target:'gesture'}})]
       }

@@ -3,12 +3,38 @@ import {families,physical,recipes,type Recipe} from './catalogue.ts'
 import {Generation,type Notice} from './generation.ts'
 import {profile} from './grip.ts'
 import type {Serving} from './model.ts'
+import type {Journal,Command,Contact,Provider} from './journal.ts'
+import type {Food,Dose,Exposure} from './state.ts'
 export * from './catalogue.ts'
 
 type Listener=(e:Notice)=>void
 type Load=(r:Recipe,signal:AbortSignal)=>Promise<Serving>
 type Registration={revision:number,rows:Recipe[]}
 export class FoodItems {
+ private journal?:Journal
+ bind(journal:Journal){this.journal=journal}
+ view(observer:string,id:string){return this.journal?.view(observer,id)}
+ dose(id:string,index:number){return this.journal?.dose(id,index)}
+ attach(owner:string,provider:Provider){return this.journal?.attach(owner,provider)}
+ next(){return this.journal?.next()}
+ serial(owner:string){return this.journal?.sequence(owner)}
+ preview(q:Command){return this.journal?.preview(q)}
+ cancel(token:NonNullable<ReturnType<Journal['preview']>>){this.journal?.cancel(token)}
+ contact(token:NonNullable<ReturnType<Journal['preview']>>,e:Contact){return this.journal?.contact(token,e)}
+ expose(id:string,intervals:Exposure[]){return this.journal?.expose(id,intervals)}
+ publish(unit:Food,dose?:Dose){
+  const emit=(event:string,portion?:Dose)=>{
+   const notice=freeze({event,key:unit.key,id:unit.id,sequence:this.journal?.revision,
+    generation:this.generation,time:this.time,...(portion?{dose:portion}:{})})
+   for(const fn of [...this.listeners])try{fn(notice)}catch{/* isolated observer */}
+  }
+  // The final dose belongs only to the portion event. Creating the shell
+  // is a separate change, never another emptied serving or another dose.
+  if(dose)emit('portion',dose)
+  if(unit.outcome==='discarded'||unit.outcome==='retired')emit('disposed')
+  else if(unit.outcome&&unit.outcome!=='shell')emit('emptied')
+  else if(!dose)emit('changed')
+ }
  private sources=new Map<string,Registration>()
  private listeners=new Set<Listener>()
  private slots=new Map<string,Generation<Serving>>()
@@ -45,18 +71,21 @@ export class FoodItems {
    .sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0))
  }
  definition(key:string){return this.catalogue().find(r=>r.key===key)}
- grip(key:string,left?:number){const r=this.definition(key);return r&&freeze(profile(r,left??r.count))}
+ grip(key:string,left?:number){
+  const u=this.journal?.readUnit(key),r=this.definition(u?.key??key)
+  return r&&freeze(profile(r,left??(u?Math.ceil(r.count*u.left/u.count):r.count)))
+ }
  support(key:string){return this.current(key)?.value.support}
  sockets(key:string){return this.current(key)?.value.sockets??[]}
  shapes(key:string){return this.current(key)?.value.shapes??[]}
  parts(key:string){return this.slots.get(key)?.current?.value.parts??[]}
- subscribe(filter:{key?:string},listener:Listener){
-  const fn=(e:Notice)=>{if(!filter.key||filter.key===e.key)listener(e)}
+ subscribe(filter:{key?:string,id?:string},listener:Listener){
+  const fn=(e:Notice)=>{if((!filter.key||filter.key===e.key)&&(!filter.id||filter.id===(e.id??e.key)))listener(e)}
   this.listeners.add(fn)
   return ()=>{this.listeners.delete(fn)}
  }
  ready(key:string,revision:number,load=this.load){
-  const recipe=this.definition(key)
+  const recipe=this.definition(this.journal?.readUnit(key)?.key??key)
   if(!recipe||recipe.revision!==revision)return Promise.reject(Error('missing revision'))
   let slot=this.slots.get(key)
   if(!slot){
@@ -77,6 +106,7 @@ export class FoodItems {
  }
  dispose(){
   for(const key of [...this.slots.keys()])this.release(key)
+  this.journal=undefined
   this.listeners.clear()
  }
 }

@@ -12,7 +12,7 @@ import {touches} from './contact.ts'
 import {Satchels} from './satchels.ts'
 import {counterRight,character,fall,gap,inReach,carries} from './encounters.ts'
 import type {Aim} from './life.ts'
-import {Vector3,type Scene,type Mesh} from 'three'
+import {Vector3,type Scene,Mesh} from 'three'
 import {CityState,unopenedOrder,trafficKey,prices,foods,firstName,type Contact} from './city-state.ts'
 import {Driving} from './driving.ts'
 import {reach,Gestures} from './gestures.ts'
@@ -62,7 +62,7 @@ export class Connections {
   tracking=new Map<number,number>()
   message=''
   until=0
-  exchange?:{id:number,kind:'message'|'lunch'|'gift',job:CityState['data']['work'],start:number,item:CityState['data']['item'],unpack:boolean}
+  exchange?:{id:number,kind:'message'|'lunch'|'gift',job:CityState['data']['work'],start:number,item:CityState['data']['item'],unpack:boolean,stamp?:string}
   strike=-10
   strikeReport?:import("./things/interaction-arbitration/index.ts").Handle
   strikeToken?:string
@@ -77,6 +77,7 @@ export class Connections {
   scene:Scene
   clear:()=>void
   enabled:()=>boolean
+  servicePoint?:()=>import('./actions.ts').ActionPoint|undefined
   counter:()=>Product|undefined
   constructor(life:Life,p:Walker,crowd:Crowd,cam:Chase,motors:Motors,scene:Scene,clear:()=>void,enabled:()=>boolean,counter:()=>Product|undefined){
     this.life=life
@@ -119,7 +120,7 @@ export class Connections {
         const issue=serviceNotice(this.state.data.employment,this.clock())
         if(issue){this.notify(issue);return false}
       }
-      return this.buy(type,false,true)
+      return this.buy(type,false,true,q)
     }
     for(const [x,z,place] of [[45.34,42.96,'Arts Quad'],[247.2,-244.65,'University Shops Plaza'],[35,-424,'UW Station']] as const){
       const r=[...crowd.seats.around(x,z,12)].filter(n=>n.terrace===undefined).sort((a,b)=>range(a,{x,z})-range(b,{x,z}))[0]
@@ -255,14 +256,14 @@ export class Connections {
     return load(this.state,this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()),id=>
       this.crowd.encounters.active.has(id)||(this.crowd.flee.get(id)??0)>this.p.elapsed)
   }
-  buy(type:Product,steal=false,collect=false){
+  buy(type:Product,steal=false,collect=false,point?:import('./actions.ts').ActionPoint){
     if(!this.allows('pickup','life',1))return false
     if(box(type)&&!this.state.data.item){
       const missing=shortage(this.stock(),type)
       if(missing){this.notify(ref('connections.hint.missing-stock',{missing:verbatim(missing)}));return false}
     }
     const evidence=steal?this.perception?.prepare('purchase'):undefined
-    if(!this.state.purchase(type,steal,collect)){
+    if(!this.state.purchase(type,steal,collect,point)){
       this.notify(this.state.data.item?label('connections.notice.your-bag-is-full-open-your-phone'):
         !steal&&this.state.data.cash<prices[type]?label('connections.notice.short-on-cash-check-phone-jobs'):
         label('shifts.response.finish-other-duties-and-free-your-hands-first'))
@@ -389,7 +390,7 @@ export class Connections {
       const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
       if(issue)this.notify(issue)
       else if(batch&&(batch!==this.stock()||revision!==batch.sales))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
-      else if(this.counter()===shop&&this.buy(shop,true))this.equip()
+      else if(this.counter()===shop&&this.buy(shop,true,false,this.servicePoint?.()))this.equip()
       this.close()
     },{physical:true},true))
     const car=!c&&this.drive.nearby(this.p)
@@ -409,7 +410,7 @@ export class Connections {
     this.devices.options(choices)
     if(this.devices.client==='Phone')this.numbers?.options(choices)
     const summary=d.work?this.destination():d.reports?ref('phone.home.owed',{amount:cents(d.owed)}):
-      d.item?ref('inventory.food.bag',{product:d.item.type}):label('phone.home.available')
+      d.item?this.state.food?.inspect()??ref('inventory.food.bag',{product:d.item.type}):label('phone.home.available')
     if(this.devices.client==='Phone'){
       if(!this.mobile)return this.home(summary,choices)
       this.mobile.options(choices)
@@ -614,7 +615,7 @@ export class Connections {
           if(range(this.p,r)>1.12){this.close();this.notify(label('connections.notice.step-closer-to-hand-over-the-order'));return}
           this.equip()
         }
-        this.exchange={id,kind:w.kind,job:w,start:this.p.elapsed,item:d.item,unpack}
+        this.exchange={id,kind:w.kind,job:w,start:this.p.elapsed,item:d.item,unpack,stamp:this.state.food?.stamp()}
         if(w.kind==='message')this.crowd.greeting={id,time:this.p.elapsed}
         this.show(firstName(id),
           w.from?ref('connections.line.meeting-confirmed',
@@ -645,7 +646,7 @@ export class Connections {
         }
         const unpack=!this.life.product
         this.equip()
-        this.exchange={id,kind:'gift',job:w,start:this.p.elapsed,item,unpack}
+        this.exchange={id,kind:'gift',job:w,start:this.p.elapsed,item,unpack,stamp:this.state.food?.stamp()}
         this.show(firstName(id),label('connections.dialogue.for-me-i-d-love-that'),[choice(label('connections.choice.leave'),()=>this.close())])
       }))
     }
@@ -906,15 +907,20 @@ export class Connections {
   throwItem(){
     if(this.state.data.custody||!this.allows('throw','life'))return
     const {p,life,cam}=this,obj=life.hands.held
-    if(!life.product||life.motion||life.seat||!obj?.visible||this.drive.car)return
-    const mesh=obj.clone()
+    if(!life.product||life.motion||life.seat||!obj||this.drive.car||
+      (this.state.food?!this.state.food.stamp():!obj.visible))return
+    const mesh=this.state.food?new Mesh().copy(obj,false):obj.clone()
     obj.updateWorldMatrix(true,false)
     obj.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale)
-    if(this.state.property&&!this.state.property.launch())return
+    const speed=['coffee','tea','drink','snack','cone'].includes(life.product)?9:5
+    const v=new Vector3(-Math.sin(cam.yaw)*speed,3-cam.pitch*3,-Math.cos(cam.yaw)*speed)
+    if(this.state.food){
+      if(this.projectile)this.state.food.impact(this.projectile.mesh.position.toArray())
+      if(!this.state.food.launch(mesh,v))return
+    }else if(this.state.property&&!this.state.property.launch())return
     this.projectile?.mesh.removeFromParent()
     this.scene.add(mesh)
-    const speed=['coffee','tea','drink','snack','cone'].includes(life.product)?9:5
-    this.projectile={mesh,v:new Vector3(-Math.sin(cam.yaw)*speed,3-cam.pitch*3,-Math.cos(cam.yaw)*speed),end:p.elapsed+3}
+    this.projectile={mesh,v,end:p.elapsed+3}
     this.remove();this.activity?.sync('life',{hands:null});this.strike=p.elapsed;p.heading=cam.yaw
   }
   before(dt:number){
@@ -953,10 +959,14 @@ export class Connections {
     document.body.classList.toggle('driving',!!drive.car)
     for(const [id,meal] of this.meals){
       const {hands,type,start,interval}=meal,r=crowd.selected.find(r=>r.id===id)
-      const elapsed=p.elapsed-start,left=portions[type]-Math.floor(elapsed/interval)
+      const elapsed=p.elapsed-start
+      const paused=crowd.encounters.active.has(id)||(crowd.flee.get(id)??0)>p.elapsed
+      const eating=state.food?.meal(id,dt,!paused&&!!r?.actor?.person.group.visible)
+      const left=eating?.left??portions[type]-Math.floor(elapsed/interval)
       const held=hands.held
       if(held)held.visible=false
-      if(left<=0||crowd.encounters.active.has(id)||(crowd.flee.get(id)??0)>p.elapsed){
+      if(paused&&eating)continue
+      if(left<=0||paused){
         held?.removeFromParent();this.meals.delete(id);continue
       }
       if(!r?.actor?.person.group.visible)continue
@@ -970,8 +980,8 @@ export class Connections {
         hands.present(person,receipt.point,1-smooth(.1,.62,elapsed),hands.held)
         continue
       }
-      const t=(elapsed-(receipt?.65:0))%interval
-      hands.pose(person,t<1.48?'eat':undefined,t,type,!r.route&&['seated','dining','study'].includes(r.action),0,left)
+      const t=eating?.time??(elapsed-(receipt?.65:0))%interval
+      hands.pose(person,t<1.48?'eat':undefined,t,type,!r.route&&['seated','dining','study'].includes(r.action),eating?.lines??0,left)
     }
     const swing=crowd.encounters.swing
     if(!avatar.body?.controlled&&swing?.turning&&swing.start===this.strike&&p.elapsed-this.strike<.24){
@@ -994,7 +1004,10 @@ export class Connections {
       else reach(avatar,right,sign*(.14+arc),[1.38,1.48,1.32,1.17+.19*k][style],-.77,k)
     }
     if(life.product&&d.item&&d.item.left!==life.portions){d.item.left=life.portions;state.save()}
-    if(this.projectile){
+    if(this.projectile&&state.food&&!state.food.flying()){
+      this.projectile.mesh.visible=false;this.projectile.end+=dt
+    }else if(this.projectile){
+      this.projectile.mesh.visible=true
       const {mesh,v,end}=this.projectile,pos=mesh.position,phys=crowd.phys
       const steps=Math.ceil(dt*90)
       for(let i=0;i<steps;i++){
@@ -1003,7 +1016,9 @@ export class Connections {
         const r=crowd.selected.find(r=>!r.seat&&range(r,pos)<.37&&pos.y>r.y&&pos.y<r.y+1.8)
         if(r||p.elapsed>end||pos.y<phys.height(pos.x,pos.z)+.08||phys.blocked(pos.x,pos.y,pos.z,.09,.1)){
           if(r)this.hit(r,pos)
-          mesh.removeFromParent();this.projectile=undefined;state.property?.impact();break
+          if(state.food)state.food.impact(pos.toArray())
+          else state.property?.impact()
+          mesh.removeFromParent();this.projectile=undefined;break
         }
       }
     }
@@ -1017,7 +1032,10 @@ export class Connections {
         this.close()
       }else if(kind!=='message'){
         const person=r.actor?.person,obj=life.hands.held,t=p.elapsed-start
-        if(!item||life.product!==item.type||!obj?.visible||!person?.group.visible||
+        // The chase camera can hide the player's body at close range. Check
+        // the actual hand and the captured order revision through the issuer.
+        const held=state.food?!!exchange.stamp&&state.food.stamp()===exchange.stamp:obj?.visible
+        if(!item||life.product!==item.type||!obj||!held||!person?.group.visible||
           range(p,r)>1.13||life.motion||!p.grounded||Math.abs(p.y-r.y)>.25){this.close();return}
         const point=new Vector3((p.x+r.x)/2,(p.y+r.y)/2+1.21,(p.z+r.z)/2)
         if(exchange.unpack&&t<.36){
@@ -1030,10 +1048,12 @@ export class Connections {
         if(t>=1.55){
           if(exchangeContact(t,offered.distanceTo(received))&&(kind==='gift'?state.share(id,item,job):state.handoff(id))){
             const hands=new Gestures()
-            life.hands.models.delete(item.type)
+            const model=life.hands.plate?'half':item.type
+            hands.plate=life.hands.plate
+            life.hands.models.delete(model)
             life.hands.held=undefined
             person.group.attach(obj)
-            hands.models.set(item.type,obj)
+            hands.models.set(model,obj)
             hands.held=obj
             this.meals.get(id)?.hands.held?.removeFromParent()
             this.meals.set(id,{hands,type:item.type,start:p.elapsed,interval:3+(id%7)*.625,

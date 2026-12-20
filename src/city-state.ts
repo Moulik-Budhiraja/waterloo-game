@@ -14,9 +14,9 @@ export const foods=Object.fromEntries((Object.keys(prices) as Product[]).map(pro
 export type Contact={id:number,x:number,z:number,place:string}
 type PhoneReceipt=import('./things/phone-network-and-numbers/network.ts').Receipt
 type Order={phone?:PhoneReceipt,serial?:number,stamp?:boolean,customer:Contact,fee:number,kind:'lunch'|'message',from?:Contact,collected:boolean}
-export type Item={type:Product,left:number,stolen:boolean,refill?:true}
+export type Item={type:Product,left:number,stolen:boolean,refill?:true,prepared?:true,exchange?:true}
 export function unopenedOrder(item?:Item):item is Item{
-  return !!item&&!item.refill&&!item.stolen&&item.left===portions[item.type]
+  return !!item&&!item.prepared&&!item.refill&&!item.stolen&&item.left===portions[item.type]
 }
 export type Memory={riceOrder?:number,pickup?:{day:number,product:string},trust:number,met:boolean,hits:number,relayed?:boolean,lunchReceived?:Product}
 export type IncidentReceipt={participants?:Record<number,string>,id:string,description:string,fine:number,witnesses:number[],victim?:number}
@@ -31,6 +31,7 @@ export function firstName(id:number){
 export const trafficKey=(id:string)=>id.startsWith('driver/')
 export const key='waterloo.city.1'
 export class CityState {
+  food?:import('./things/food-and-drink-items/journal.ts').CityFood
   money?:import("./things/economy/city.ts").CityMoney
   invalidWallet=false
   property?:import("./things/inventory-and-ownership/city.ts").Binding
@@ -116,9 +117,10 @@ export class CityState {
     if(d.custody||d.item)return false
     const item:Item={type:'drink',left:portions.drink,stolen:false,refill:true}
     const apply=()=>{d.item=item;this.save();return true}
+    if(this.food)return this.food.order(item,0,apply,collect)
     return this.property?this.property.order(item,0,apply,false,collect):apply()
   }
-  purchase(type:Product,stolen=false,collect=false){
+  purchase(type:Product,stolen=false,collect=false,point?:import('./actions.ts').ActionPoint){
     if(this.data.custody)return false
     const d=this.data
     if(d.item||(!stolen&&d.cash<prices[type]))return false
@@ -131,18 +133,24 @@ export class CityState {
       if(prior&&d.supply)Object.assign(d.supply,prior)
       delete d.item;return false
     }
+    if(this.food)return this.food.order(item,prices[type],apply,collect,point)
     return this.property?this.property.order(item,prices[type],apply,false,collect):apply()
   }
   canShare(id:number,item:Item,work:Save['work']){
     if(this.data.custody)return false
     const d=this.data,person=d.people[id]
-    return d.item===item&&unopenedOrder(item)&&
+    return d.item===item&&(this.food&&!item.exchange?this.food.offer(id,item):unopenedOrder(item))&&
       d.work===work&&work?.customer.id!==id&&!person?.lunchReceived&&(person?.trust??0)>=0
   }
   share(id:number,item:Item,work:Save['work']){
     if(!this.canShare(id,item,work))return false
     const apply=()=>{
       const person=this.remember(id)
+      if(!unopenedOrder(item)){
+        delete this.data.item
+        this.record(ref('wallet.history.shared',{name:literal(firstName(id))}))
+        return true
+      }
       person.lunchReceived=item.type
       person.trust++
       this.residents?.line(id,"share")
@@ -150,6 +158,7 @@ export class CityState {
       this.record(ref('wallet.history.shared',{name:literal(firstName(id))}))
       return true
     }
+    if(this.food&&!item.exchange)return this.food.give(id,apply)
     return this.property?this.property.give(id,apply):apply()
   }
   handoff(id:number){
@@ -181,6 +190,7 @@ export class CityState {
       this.record(ref('wallet.history.paid',{name:literal(firstName(id))}),pay,'customer/'+id,w.serial?'order/'+w.serial:undefined)
       return true
     }
+    if(w.kind==='lunch'&&this.food&&!d.item?.exchange)return this.food.give(id,apply)
     return w.kind==='lunch'&&this.property?this.property.give(id,apply):apply()
   }
   incident(description:string,fine:number,witnesses:number[],victim?:number){

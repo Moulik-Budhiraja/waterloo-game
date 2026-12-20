@@ -9,7 +9,7 @@ import {withViewBuild} from '../../build.mjs'
 import {recipes} from '../../../src/things/food-and-drink-items/catalogue.ts'
 const arg=name=>process.argv[process.argv.indexOf(name)+1]
 const id=Number(arg('--case')),out=resolve(arg('--out')),smoke=process.argv.includes('--smoke')
-assert([1,2].includes(id))
+assert([1,2,3,4,5,6].includes(id))
 mkdirSync(out,{recursive:true})
 assert(!(realpathSync(out)+sep).startsWith(realpathSync('.')+sep))
 const errors=[]
@@ -146,6 +146,10 @@ await withViewBuild(out,async root=>{
   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
   browser=await chromium.launch({channel:'chrome',headless:true,
    args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+  if(id>=3){
+   const {game}=await import('./game.mjs')
+   return await game(id,browser,url,out)
+  }
   const rows=[],info=[]
   for(const fault of id===1?['']:['stall','print','shape']){
    const state=await start(browser,url),page=state.page

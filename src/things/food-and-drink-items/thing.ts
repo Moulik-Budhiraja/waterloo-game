@@ -4,18 +4,40 @@ import {registerCapture} from '../capture-harness/thing.ts'
 import {FoodItems} from './index.ts'
 import {finishes,serving} from './model.ts'
 import {lab} from './lab.ts'
+import {itemId} from '../inventory-and-ownership/index.ts'
+import {accepts} from './state.ts'
+import {install} from './live.ts'
+import {drawings} from './draw.ts'
 
 export default {
- id:'food-and-drink-items',
- requires:['inventory-and-ownership','material-library','game-clock','save-state','held-props-and-grips'],
+ id:'food-and-drink-items',version:1,scope:'world',accepts,
+ requires:['inventory-and-ownership','material-library','game-clock','save-state','held-props-and-grips','resident-model','interaction-arbitration'],
  setup(ctx){
   const materials=ctx.get<{open():Materials}>('material-library').open()
   ctx.onCleanup(()=>materials.release())
   ctx.onCleanup(finishes())
   const service=new FoodItems((r,signal)=>serving(r,materials,signal))
   ctx.onCleanup(()=>service.dispose())
+  const live=install(ctx,service),draw=live&&drawings(ctx,service,live)
   if(typeof window!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
    const foodLab=lab(ctx,materials)
+   if(live){
+    // The provider is only available inside a local QA page. Its fixtures
+    // stand in for callers without a kitchen or waste implementation.
+    const owner='food-lab'
+    ctx.onCleanup(live.journal.attach(owner,{allows:q=>q.actor==='player'}))
+    Object.assign(foodLab,{
+     fixture:()=>({producer:owner,serial:live.journal.sequence(owner),id:live.journal.next(),
+      actor:'player',revision:0,pack:{parent:itemId('city-property','pack'),slot:'main'}}),
+     preview:service.preview.bind(service),contact:service.contact.bind(service),interval:service.expose.bind(service),
+     receipt:()=>live.journal.save(),restart:async()=>{
+      const {things}=(window as unknown as {walk:{things:{flush():void,stop():void,restart():Promise<void>}}}).walk
+      things.flush();things.stop();await things.restart()
+     },
+     inspect:service.view.bind(service),drawUnit:draw?.draw,wait:draw?.wait,
+     dose:service.dose.bind(service)
+    })
+   }
    Object.assign(window,{foodLab})
    ctx.onCleanup(()=>{foodLab.dispose();Reflect.deleteProperty(window,'foodLab')})
    if('__take' in window){
@@ -37,6 +59,8 @@ export default {
    }
   }
   let elapsed=0
-  return {service,update({dt}){service.advance(elapsed+=dt)}}
+  return {service,save:live?.save,update({dt}){
+   service.advance(elapsed+=dt);live?.journal.observe();draw?.draw()
+  }}
  }
 } satisfies Thing

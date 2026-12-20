@@ -177,6 +177,7 @@ export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:nu
 }
 
 export class Gestures{
+  plate=false
   prepareGrip?:()=>void
   projectGrip?:(actor:Person,product:Product)=>boolean
   models=new Map<Tool,T.Mesh>()
@@ -391,6 +392,13 @@ export class Gestures{
         reach(actor,side>0,.187*side+.072*Math.sin(t*.91+side*2.47),.81+.042*(1-strike),-.373+.023*Math.cos(t*1.82),k)
         wrist(actor,side>0,1.22+.136*(1-strike),.03*side,k)
       }
+    }
+    // A plated meal shares the existing left-hand support and right fork.
+    // Its serving owner supplies the dish and cuts once its model is ready.
+    if(this.plate&&carry&&(!action||action==='collect'||action==='eat')){
+      const dish=this.grab(actor,'half') as TakeoutBox
+      dish.animate(actor,action,t,seated,0,portions,reach,wrist)
+      return
     }
     if(carry&&this.projectGrip?.(actor,carry))return
     if(chickenBox(carry)&&(!action||action==='collect'||action==='eat'||action==='season')){

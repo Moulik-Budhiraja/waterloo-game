@@ -71,6 +71,7 @@ function fork(){
 const lineZ=(i:number)=>.0105*(i-4.5)
 const mouth=new T.Vector3(),grip=new T.Vector3(),tip=new T.Vector3(),angle=new T.Euler()
 export class TakeoutBox extends T.Mesh {
+  supportHeight?:(actor:Person,x:number,z:number)=>number|undefined
   food:T.Mesh
   sauce:T.Mesh
   pouring:T.Mesh
@@ -116,6 +117,8 @@ export class TakeoutBox extends T.Mesh {
     const left=hold(actor,false,-.191,1.109+place+.039*up+.043*dip,-.369-.169*dip,k)
     this.position.set(left.x+.103,left.y+.042,left.z-.025)
     rotate(actor,false,1.591,-1.053,k)
+    const bottom=this.supportHeight?.(actor,this.position.x,this.position.z)
+    if(bottom!==undefined)this.position.y=bottom+.035
     const {x,y,z}=this.position
     actor.bones.Head.rotation.x-=.162*up+(spice?.193:0)
     this.scale.setScalar(take?smooth(.118,.325,t):1)

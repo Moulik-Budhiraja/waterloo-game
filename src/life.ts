@@ -39,6 +39,9 @@ export class Life{
     this.tap?.reach?.release()
     this.tap=undefined
   }
+  canConsume?:()=>boolean
+  checkPortion?:()=>boolean
+  seasonOrder?:()=>boolean
   finishPortion?:()=>boolean
   used?:(point:ActionPoint)=>void
   permits=()=>true
@@ -73,7 +76,7 @@ export class Life{
   reading?:Reading
   private volume?:PocketBook
   reset(){
-    this.finishPortion=undefined
+    this.finishPortion=undefined;this.checkPortion=undefined
     this.stopTap()
     this.stopFold()
     this.seat=this.motion=this.product=undefined
@@ -130,11 +133,18 @@ export class Life{
       if(t>=slide.duration)this.seat=undefined
       return
     }
-    if(this.motion&&p.elapsed-this.started>durations[this.motion]){
+    const interrupted=this.motion==='eat'&&this.checkPortion&&!this.checkPortion()
+    if(this.motion&&(interrupted||p.elapsed-this.started>durations[this.motion])){
       const complete=this.finishPortion
-      this.finishPortion=undefined
-      if(this.motion==='eat'&&(!complete||complete())&&--this.portions<=0){this.product=undefined;this.hotLines=0
-        if(this.returns.item==='meal'){this.returns.item='renison-empty';this.returns.changed?.()}
+      this.finishPortion=undefined;this.checkPortion=undefined
+      const before=this.portions
+      if(this.motion==='eat'&&(!complete||complete())){
+        // A bound issuer has already projected the exact remainder.
+        if(this.portions===before)this.portions--
+        if(!this.portions){
+          this.product=undefined;this.hotLines=0
+          if(this.returns.item==='meal'){this.returns.item='renison-empty';this.returns.changed?.()}
+        }
       }
       this.motion=undefined
     }
@@ -215,7 +225,7 @@ export class Life{
       return {...action(book.spread<guides[book.id].pages.length-1?'interaction.action.turn':'interaction.action.close'),read:true}
     }
     if(aim&&this.seat)return
-    const consume=this.product?{...action(this.product==='drink'||this.product==='coffee'||this.product==='tea'?'interaction.action.sip':'interaction.action.bite'),consume:true}:book?{...action('interaction.action.read'),read:true}:undefined
+    const consume=this.product&&(!this.canConsume||this.canConsume())?{...action(this.product==='drink'||this.product==='coffee'||this.product==='tea'?'interaction.action.sip':'interaction.action.bite'),consume:true}:book?{...action('interaction.action.read'),read:true}:undefined
     if(this.seat)return consume||action('interaction.action.stand')
     const phys=rooms.phys
     if(phys.passage||phys.riding&&!this.ride)return aim?undefined:consume
@@ -366,6 +376,7 @@ export class Life{
       return
     }
     if(q.hotSauce){
+      if(this.seasonOrder&&!this.seasonOrder())return false
       this.hotLines++
       this.begin(p.elapsed,'season')
       sound.engine?.tone(398+20*this.hotLines,.012,.123,.293,1,p)

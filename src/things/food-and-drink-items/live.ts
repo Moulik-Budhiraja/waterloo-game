@@ -1,0 +1,212 @@
+import {Mesh,Vector3} from 'three'
+import {Gestures} from '../../gestures.ts'
+import type {Context} from '../feature-modules/index.ts'
+import type {GameClock} from '../game-clock/index.ts'
+import type {Residents} from '../resident-model/index.ts'
+import type {SaveState} from '../save-state/service.ts'
+import {key,type Inventory,type Place} from '../inventory-and-ownership/index.ts'
+import {space} from '../held-props-and-grips/impact.ts'
+import {Journal,interval,type CityFood} from './journal.ts'
+import {condition,edible,recipe,type Motion,type Snapshot} from './state.ts'
+import type {FoodItems} from './index.ts'
+import {bins} from './bins.ts'
+
+export function foodSpace(ctx:Context){
+ const where=space(ctx),room=ctx.rooms.active
+ // Two unlabelled buildings can share the fallback ref 'exterior'.
+ if(room)where.room=key('building',room.l.b.id)
+ return where
+}
+
+export function install(ctx:Context,service:FoodItems){
+ const {city,player:p,rooms,avatar}=ctx,{state,life}=city,d=state.data
+ const i=ctx.get<Inventory>('inventory-and-ownership'),clock=ctx.get<GameClock>('game-clock')
+ const residents=ctx.get<Residents>('resident-model'),store=ctx.get<SaveState>('save-state')
+ const binding=state.property,book=d.property
+ if(!binding||!book)return
+ const now=()=>clock.now().instant
+ const current=()=>book.food
+ const journal=new Journal({inventory:i,binding,book,now,checkpoint:ctx.checkpoint,
+  save:()=>{state.save();return true},
+  durable:()=>store.snapshot('inventory-and-ownership').status==='durable',
+  serve(id,item){
+   if(d.item||book.food||d.custody||city.out||city.drive.car||life.motion||life.reading||
+    !binding.handling.fit?.(item))return false
+   book.food=id;d.item=item;life.product=item.type;life.portions=item.left;life.hotLines=0
+   state.save()
+   return true
+  },
+  publish:(u,dose)=>service.publish(u,dose)
+ },ctx.saved as Snapshot)
+ service.bind(journal)
+ bins(ctx,journal)
+ if(book.food&&d.item&&!d.item.exchange){
+  if(life.returns.item==='meal'&&!i.get(book.food)?.def.condition)d.item.exchange=true
+  else journal.adopt(book.food,d.item)
+ }
+ for(const [id,item] of Object.entries(book.looseFood??{}))if(!item.exchange)journal.adopt(id,item)
+ ctx.onCleanup(i.bindUse('food',id=>{
+  const resolver=ctx.controls.arbitration
+  if(!resolver||id!==current()||!life.product||life.motion||resolver.service.current().primary?.verb!=='eat')return
+  resolver.edge('primary',true,'Mouse0','mouse')
+  resolver.edge('primary',false,'Mouse0','mouse')
+ }))
+ const received=new Map<number,string>()
+ const project=()=>{
+  for(const u of journal.active()){
+   if(u.recipient===undefined||!u.left)continue
+   const n=u.recipient,v=i.get(u.id)
+   if(!v?.grip||!v.holder||!['life','food'].includes(v.def.use??''))continue
+   received.set(n,u.id)
+   if(!city.meals.has(n)){
+    const period=interval(n)
+    city.meals.set(n,{hands:new Gestures(),type:v.def.kind as NonNullable<typeof life.product>,
+     start:p.elapsed-period+(journal.remaining(u.id)??period),interval:period})
+   }
+  }
+  const id=current(),u=id&&journal.readUnit(id)
+  if(u&&d.item&&i.get(u.id)?.grip&&!life.product){
+   life.product=d.item.type;life.portions=u.left
+  }
+  if(u&&life.product)life.hotLines=u.lines
+ }
+ project()
+ let flight=journal.active().find(u=>u.flight)?.flight
+ if(flight){
+  const saved=(ctx.saved as Snapshot|undefined)?.flight
+  if(saved?.id===flight.id)flight=saved
+  const kind=i.get(flight.id)!.def.kind as NonNullable<typeof life.product>
+  const mesh=new Mesh().copy(life.hands.model(kind),false)
+  mesh.position.fromArray(flight.xyz);mesh.quaternion.fromArray(flight.q)
+  mesh.visible=false;ctx.scene.add(mesh)
+  city.projectile={mesh,v:new Vector3(...flight.velocity),end:p.elapsed+flight.remaining}
+ }
+ // Pending city writes are deliberately absent from Inventory.save().
+ // Keep their effects in this session until the same serial reconciles.
+ let confirmed=ctx.saved as Snapshot|undefined
+ function save(){
+  const receipt=book!.receipts.at(-1)
+  if(receipt&&!i.save().entries.some(e=>'request' in e&&e.request.producer===receipt.producer&&e.request.serial===receipt.serial))
+   return confirmed??{through:0,units:[],timers:[],doses:[]}
+  const data=journal.save(),air=city.projectile
+  if(air&&flight&&journal.readUnit(flight.id)?.flight)data.flight={...flight,xyz:air.mesh.position.toArray(),
+   velocity:air.v.toArray(),q:air.mesh.quaternion.toArray(),remaining:Math.max(0,air.end-p.elapsed)}
+  confirmed=data
+  return data
+ }
+ const food:CityFood={
+  order(item,price,apply,collect,q){
+   // Renison's vessel still includes the entire payload in its 650 g
+   // definition. Leave this exchange with its original issuer.
+   if(q?.renisonLunch&&life.takeawayOpen()&&life.returns.item==='renison-token'){
+    item.exchange=true
+    return binding.order(item,price,apply,false,collect)
+   }
+   const room=rooms.active
+   const point=q?{id:room?.l.b.id??0,level:room?.level??0,product:item.type,xyz:[q.x,q.y,q.z]}:undefined
+   const ok=journal.order(item,price,apply,collect,point)
+   if(ok&&d.supply)state.outcome?.()
+   return ok
+  },
+  offer(n,item){
+   const id=current(),u=id&&journal.readUnit(id)
+   return !!u&&edible(u)&&!item.stolen&&!item.refill&&item.left===u.left&&!city.meals.has(n)
+  },
+  give(n,apply){
+   const id=current(),item=d.item
+   if(!id||!item||!food.offer(n,item))return false
+   const u=journal.readUnit(id)!
+   if(u.opened&&d.work?.kind==='lunch'&&d.work.customer.id===n)return false
+   const ok=journal.give(n,residents.resolve('city',n)??key('city',n),apply)
+   if(ok)received.set(n,id)
+   return ok
+  },
+  meal(n,dt,running){
+   const id=received.get(n)
+   if(!id)return
+   const before=journal.readUnit(id)
+   if(before&&edible(before))journal.eat(id,dt,running)
+   const after=journal.readUnit(id)
+   if(!after?.left){received.delete(n);return {left:0,time:0,lines:0}}
+   return {left:after.left,time:edible(after)?interval(n)-(journal.remaining(id)??0):2,lines:after.lines}
+  },
+  stamp(){
+   const id=current(),v=id&&i.get(id)
+   return v&&v.grip&&v.holder==='player'&&!v.sealedBy?key(v.id,v.revision):undefined
+  },
+  inspect(){
+   const id=current(),v=id&&journal.view('player',id)
+   if(!v)return
+   return recipe(v.key).name+' · '+v.left+'/'+v.count+' · '+v.condition+
+    (v.deadline!==undefined?' · '+new Date(v.deadline).toISOString():'')
+  },
+  gesture(){
+   const id=current(),item=d.item,seat=life.seat,body=avatar.body,room=rooms.active
+   if(!id||!item)return
+   const v=i.get(id),left=item.left
+   if(!v)return
+   let failed=false
+   const valid=()=>{
+    if(failed)return false
+    const u=journal.readUnit(id)
+    failed=!(u&&edible(u)&&u.left===left&&i.get(id)===v&&v.grip&&v.holder==='player'&&!v.sealedBy&&
+     current()===id&&item===d.item&&item.left===left&&life.portions===left&&life.product===item.type&&
+     !d.custody&&!city.out&&!city.drive.car&&life.seat===seat&&p.grounded&&!p.swimming&&!p.mantle&&
+     rooms.active===room&&avatar.body===body&&!body?.controlled&&
+     !ctx.physics.blocked(p.x,p.y+(seat?1.04:1.43),p.z,.09,.16,'arm'))
+    return !failed
+   }
+   if(!valid())return
+   return {valid,commit(){
+    if(!valid()||p.elapsed-life.started<=1.48)return false
+    return journal.bite(id,v.revision,'player',()=>{
+     // Both compatibility readers must have the new count before publication.
+     life.portions=item.left=left-1
+     if(!item.left){delete book.food;delete d.item}
+     state.save()
+     return true
+    })
+   }}
+  },
+  season:()=>!!book.food&&journal.season(book.food),
+  launch(mesh,v){
+   const id=book.food
+   if(!id||flight)return false
+   if(d.item?.exchange)return binding.launch()
+   const next:Motion={id,...foodSpace(ctx),xyz:mesh.position.toArray(),q:mesh.quaternion.toArray(),velocity:v.toArray(),remaining:3}
+   const launched=journal.launch(next,()=>{
+    delete book.food;delete d.item
+    state.save();return true
+   })
+   if(launched)flight=next
+   return launched
+  },
+  flying(){
+   const where=foodSpace(ctx)
+   return !flight||flight.room===where.room&&flight.level===where.level&&flight.city===where.city
+  },
+  impact(xyz){
+   const id=flight?.id
+   if(!id){if(book.projectile)binding.impact();return}
+   const [x,y,z]=xyz,ground=ctx.physics.height(x,z)
+   const place:Place={city:flight!.city,room:flight!.room,level:flight!.level,anchor:key('waste',id),
+    xyz:[x,food.flying()&&Number.isFinite(ground)?ground:y,z],q:[0,0,0,1]}
+   if(journal.impact(id,place))flight=undefined
+  }
+ }
+ state.food=food;life.seasonOrder=food.season
+ life.canConsume=()=>{
+  const id=current(),u=id&&journal.readUnit(id)
+  return (!!d.item?.exchange||!!u&&edible(u))&&!!food.stamp()
+ }
+ ctx.onCleanup(()=>{
+  if(flight){city.projectile?.mesh.removeFromParent();delete city.projectile}
+  delete state.food;delete life.seasonOrder;delete life.canConsume
+  for(const n of received.keys()){
+   city.meals.get(n)?.hands.held?.removeFromParent()
+   city.meals.delete(n)
+  }
+ })
+ return {journal,project,received,food,save}
+}
+export type Live=NonNullable<ReturnType<typeof install>>

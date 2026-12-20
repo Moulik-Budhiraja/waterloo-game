@@ -115,11 +115,11 @@ export async function serving(r:Recipe,materials:Materials,signal:AbortSignal,fa
   const normals=source.getAttribute('normal') as BufferAttribute
   const restNormals=Array.from({length:normals.count},(_,i)=>new Vector3().fromBufferAttribute(normals,i)),normal=new Vector3()
   let layout:ReturnType<ReturnType<typeof assembly>['finish']>
-  function pose(left:number){
+  function pose(left:number,opening=false,fading=false){
    if(released)throw Error('released')
    const state=physical(r,left),box=new Box3(),fold=r.fold&&!left
    const height=r.drink?fill(a.sections,state.fraction):0
-   up.set(0,1,0).applyQuaternion(root.quaternion.clone().invert())
+   up.set(0,1,0).applyQuaternion(root.getWorldQuaternion(root.quaternion.clone()).invert())
    let triangles=0,pearls=0
    const pieces=assembly(r,left)
 
@@ -128,6 +128,7 @@ export async function serving(r:Recipe,materials:Materials,signal:AbortSignal,fa
     const keep=b.indices.filter(i=>{
      const zone=tags.getX(i)
      if(fold)return zone===-1
+     if(fading&&kind===foam)return false
      if(zone===-1||zone>0&&zone<=state.cut)return false
      return left>0||kind!==fluid&&kind!==foam
     })
@@ -138,7 +139,8 @@ export async function serving(r:Recipe,materials:Materials,signal:AbortSignal,fa
     triangles+=keep.length/3
     const [width,mid,tall]=label(r,!left)
     b.put(width,mid,tall,!fold&&['plate','takeout','bowl'].includes(r.form))
-    b.binding.update({wear:fold?'worn':left<r.count?'used':'clean'})
+    b.binding.update({wear:fold?'worn':left<r.count?'used':'clean',
+     tint:fading&&[1,2,6,8].includes(kind)?[.8,.74,.68]:[1,1,1]})
     for(const [index,i] of keep.entries()){
      const [x,y,z]=original[i]
      point.set(x,y,z)
@@ -156,14 +158,14 @@ export async function serving(r:Recipe,materials:Materials,signal:AbortSignal,fa
       }
      }
      if(b.hinged){
-      const angle=left===r.count?0:kind===lid?-1.63:-1.87
+      const angle=left===r.count&&!opening?0:kind===lid?-1.63:-1.87
       const pivot=kind===lid?.0322:r.size[1]/1000-.003,back=-r.size[2]/2000
       point.y-=pivot;point.z-=back
       point.applyAxisAngle(axis,angle)
       point.y+=pivot;point.z+=back
       normal.copy(restNormals[i]).applyAxisAngle(axis,angle)
       normals.setXYZ(i,normal.x,normal.y,normal.z)
-     }else if(kind===tab&&left<r.count)point.y+=Math.max(0,-point.z)*.66
+     }else if(kind===tab&&(opening||left<r.count))point.y+=Math.max(0,-point.z)*.66
      pos.setXYZ(i,point.x,point.y,point.z)
      box.expandByPoint(point)
      pieces.add(kind,index,tags.getX(i),point)

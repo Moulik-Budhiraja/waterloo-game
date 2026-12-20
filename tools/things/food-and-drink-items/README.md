@@ -46,3 +46,27 @@ blender -b -t 2 --factory-startup --python-exit-code 1 --python tools/things/foo
 blender -b -t 4 --factory-startup --python-exit-code 1 --python tools/things/asset-pipeline/rig.py -- "$out/job.json"
 ```
 
+
+## Following a serving through the game
+
+Run the four routes separately on a local checkout. Use a fresh output directory for each run.
+
+```sh
+node --test src/things/food-and-drink-items/journal.test.mjs
+for case_number in 3 4 5 6
+do
+  node tools/things/food-and-drink-items/check.mjs --case "$case_number" --out "../food-$case_number" || exit 1
+done
+```
+
+Each route uses a fresh browser context. The game owns the clock, grip, collection, wallet, city receipts and save. Read the staged observations in `results.json` alongside the chase and wide frames. Close and context cameras move only the recording camera and restore it before input.
+
+* Check 3 buys a bottle at Lazeez, travels to T&T after one sip, reloads, unpacks and finishes it. Compare the order ID, history, cash and per-portion dose keys through the final shell.
+* Check 4 buys canned tea at Waterloo Central. It interrupts the first sip with travel, tries buying again with a full bag and unpacks via the phone. It injects focus loss, grip withdrawal and a checkpoint fault in separate attempts. Time is split at the 1.48 second boundary.
+* Check 5 stages the mixed box through the city purchase path, takes two bites and tests the paid delivery refusal. The conversation uses a real resident rig with a fixed identity and a supplied 54 mm hand separation. It pauses the resident's meal by starting flight and checks the saved remainder after a reload. The node tests vary consent, range, clearance, floor and wrist gap at contact.
+* Check 6 supplies cold and room temperature histories at T&T, replays samples, rolls time back, recalls the meal and uses the phone throw. At Lazeez the local QA provider supplies a sandwich, bin contact, cup and kitchen output. It tests Inventory, player controls, doses and replay in the running game. Kitchen inputs check the accounting contract only. The test provider chooses the output, quality and ingredients.
+
+The loopback QA page exposes `foodLab.fixture()` for the next provider request, `preview(request)`, `contact(token, evidence)`, `interval(id, samples)`, `inspect(observer, id)`, `receipt()`, `dose(id, index)` and `restart()`. A contact token belongs to one page and provider generation. Committed results are recoverable from the issuing ledger by the same request and evidence. No half-finished input survives restart.
+
+The condition clock uses game milliseconds. With no measured storage history the estimate is 21 °C and the record flags a gap. Inspection reports whether quality permits sale. The merchant still owns the quote, eligibility and final authorisation. The dose journal supplies exact fractions and leaves physiological changes to the effects owner. The indoor bin fallback uses the furniture opening and estimates 12 places. Returnable Renison meals retain the original combined vessel and return flow.
+

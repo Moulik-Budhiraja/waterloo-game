@@ -4,7 +4,7 @@ type Resource={release():void}
 type Job<T>={key:string,revision:number,generation:number,attempt:number,at:number,retry:boolean,
  controller?:AbortController,load:(signal:AbortSignal)=>Promise<T>,resolve:(value:number)=>void,reject:(error:Error)=>void}
 const abort=()=>new DOMException('Serving superseded','AbortError')
-export type Notice={event:string,key:string,time:number,generation:number,reason?:string}
+export type Notice={id?:string,dose?:import('./state.ts').Dose,sequence?:number,event:string,key:string,time:number,generation:number,reason?:string}
 export class Generation<T extends Resource>{
  private serial=0
  private next:()=>number
