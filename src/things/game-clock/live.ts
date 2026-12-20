@@ -119,12 +119,15 @@ export function install(ctx:Context,link:Link,seed:number){
   }
   function begin(dt:number,snap:boolean){
     if(ctx.signal.aborted)return
+    const from=active()
     if(link.duty)sampleDuty(link.duty())
     if(!snap&&dt>0&&!gates.size&&duty===undefined&&pinTime===undefined){
       if(scenario)exercise+=Math.round(dt*1000)
       else if(!manual)service.step(dt)
     }
     publish()
+    const mode=pinTime!==undefined?'pinned':duty!==undefined||scenario?'exercise':manual?'pinned':'clock'
+    return {mode,from,to:active(),dt:snap||gates.size?0:dt} as const
   }
   function cancel(){
     if(pending===undefined)return

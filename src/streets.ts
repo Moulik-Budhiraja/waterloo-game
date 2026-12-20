@@ -1,3 +1,4 @@
+import {headSlot} from './things/junction-control-and-signal-timing/plan.ts'
 import {clayfield,clayfieldCurbs} from './clayfield.ts'
 import {brickerEntrance} from './bricker.ts'
 import {oldPostEntrance} from './old-post-apron.ts'
@@ -151,7 +152,7 @@ export function curbSections(g:Ground,line:Ring,level:number,add:(x:number,z:num
 }
 
 // A yellow shell, black backing plate and deep individual sun hoods.
-function head(m:Batch,x:number,y:number,z:number,phase:number){
+function head(m:Batch,x:number,y:number,z:number,phase:number,slot:number){
   m.frame(x,y,z,0,()=>{
     m.box(0,0,-.137,.379,1.141,.281,shell,0,0,.69)
     m.box(0,0,-.035,.566,1.305,.052,0x333632)
@@ -160,7 +161,7 @@ function head(m:Batch,x:number,y:number,z:number,phase:number){
       const h=(i-1)*.371,r=i===2?.151:.136
       m.tube([0,h,.047],[0,h,.081],r+.026,r+.022,black,12)
       const idx=m.kinds.length
-      const add=(dx:number,dy:number)=>m.add([dx,h+dy,.085],[0,0,1],[0x35ed8a,0xffad15,0xff2415][i],144,phase,i)
+      const add=(dx:number,dy:number)=>m.add([dx,h+dy,.085],[0,0,1],[0x35ed8a,0xffad15,0xff2415][i],144,phase,slot<0?i:i+4*(slot+1))
       add(0,0)
       for(let j=0;j<=14;j++){
         const a=pi*j/7
@@ -181,6 +182,7 @@ function head(m:Batch,x:number,y:number,z:number,phase:number){
 
 function trafficSignal(site:CampusProps,signal:Signal){
   const {p:[x,z],a,span,group,offset,name}=signal
+  let slot=headSlot(signal)
   const ground=site.plan.terrain.at(x,z),phase=offset+group*33
   site.physics.outdoor.circle(x,z,.203,ground-.34,6.91)
   site.add(x,z,m=>m.frame(x,ground,z,a-pi/2,()=>{
@@ -193,9 +195,10 @@ function trafficSignal(site:CampusProps,signal:Signal){
     const hang=span>6.1?[span,span-3.38]:[span]
     for(const d of hang){
       m.post(-d,5.991,0,.674,.043,metal,7)
-      head(m,-d,5.561,.178,phase)
+      head(m,-d,5.561,.178,phase,slot)
+      if(slot>=0)slot++
     }
-    head(m,-.362,3.394,.018,phase)
+    head(m,-.362,3.394,.018,phase,slot)
     for(const y of [2.911,3.876])m.tube([0,y,0],[-.385,y,0],.033,.033,metal,6)
     const w=clamp(name.length*.142,1.669,3.121)
     m.box(-.44-w/2,5.761,.141,w+.088,.466,.088,pewter,STEEL)

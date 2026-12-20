@@ -85,6 +85,7 @@ flat varying vec3 vAcross;
 uniform sampler2D oakTex,clothTex,tableTex,terrazzoTex;
 uniform sampler2D stoneTex,brickTex,barkTex,streetTex,skyTex,labelsTex,artTex;
 uniform float time;
+uniform float junctionLens[8];
 uniform float inside;
 ${daylight}
 ${pools}
@@ -799,10 +800,15 @@ if(m==1.) {
   float gravel=texture2D(streetTex,vPoint.xz*.633).g;
   diffuseColor.rgb*=(.131+gravel*4.1)*(.755+.625*texture2D(stoneTex,vPoint.xz*.117).r);
 } else if(m==144.) {
-  // Traffic heads use the same 66 second cycle as trafficLight().
+  // Cached heads keep their legacy phase and a dedicated optional face slot.
   float tick=mod(time+p.x,66.);
   float lamp=tick<27.5?0.:tick<31.?1.:2.;
-  float lit=1.-step(.4,abs(lamp-p.y));
+  float code=floor(p.y+.5);
+  if(code>=4.) {
+    float bound=junctionLens[int(floor(code*.25))-1];
+    if(bound>=0.) lamp=bound;
+  }
+  float lit=1.-step(.4,abs(lamp-mod(code,4.)));
   diffuseColor.rgb=mix(vec3(.042,.038,.035)+tint*.046,tint,lit);
   totalEmissiveRadiance+=lit*tint*(1.65+twilight*.94);
 } else if(m==145.) {
@@ -1144,6 +1150,7 @@ export class Graphics {
   finishes=new WorldFinishes()
   textures:Tex={}
   time={value:0}
+  junctionLens={value:new Float32Array(8).fill(-1)}
   inside={value:0}
   air=new Air()
   lights=new LightPool()
@@ -1173,7 +1180,7 @@ export class Graphics {
       if(control)Object.assign(un,{commonsTex:t.commons,maskTex:control,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
       for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
       if(interior)Object.assign(s.uniforms,interior.uniforms)
-      s.uniforms.time=this.time;s.uniforms.inside=this.inside
+      s.uniforms.junctionLens=this.junctionLens;s.uniforms.time=this.time;s.uniforms.inside=this.inside
       Object.assign(s.uniforms,this.air.uniforms)
       s.vertexShader=vertexHeader+s.vertexShader.replace('#include <project_vertex>',vertexMain+'\n#include <project_vertex>')
       // Preserve the low haze along streets while letting the upper storeys

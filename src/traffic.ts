@@ -102,6 +102,10 @@ const pose=new T.Euler()
 type Closure={closed:(index:number)=>boolean}
 export class Traffic{
   guidance=new Map<Driver,{before(time:number):number,after(time:number):void}>()
+  signals?:{
+    permit(d:Driver,index:number,gap:number,time:number):boolean|undefined
+    observe(drivers:Driver[]):void
+  }
   pedestrianLimit?:(d:Driver)=>number
   residentSpawn?:(driver:Driver)=>void
   bus?:{x:number,z:number,dx:number,dz:number,turn:boolean,outbound:boolean}
@@ -113,6 +117,7 @@ export class Traffic{
   private covered?:Set<string>
   private away=new Map<string,Driver[]>()
   private area(x:number,z:number){return Math.floor(x/256)+'_'+Math.floor(z/256)}
+  isDistant(d:Driver){return !!this.away.get(this.area(d.x,d.z))?.includes(d)}
   private parkDistant(){
     if(!this.covered)return
     let keep=0
@@ -240,6 +245,12 @@ export class Traffic{
           }
         }
       }else{
+        const permitted=this.signals?.permit(d,i,gap,time)
+        if(permitted===true)continue
+        if(permitted===false){
+          d.limit=Math.min(d.limit,Math.max(0,Math.min(gap,box-s-.8)))
+          continue
+        }
         const light=trafficLight(time,group,offset)
         if(light==='green')continue
         if(light==='amber'&&gap<d.velocity*d.velocity/7.62+1.1){
@@ -521,6 +532,7 @@ export class Traffic{
         }
       }
     }
+    this.signals?.observe(this.cars)
     for(const guide of this.guidance.values())guide.after(time)
   }
   tick(dt:number,p:Walker,rail:Closure,people:Pedestrian[]=[]){

@@ -1,4 +1,4 @@
-import {graphOf,node,point,type Edge,type Request,type Itinerary,type Section,type Pose} from './search.ts'
+import {gateCost,type Windows,graphOf,node,point,type Edge,type Request,type Itinerary,type Section,type Pose} from './search.ts'
 import {key,type AreaKey} from '../world-streaming/index.ts'
 export type Slice={edges:Edge[],ports:Record<string,AreaKey[]>,costs?:Record<string,[number,number,number[]][]>}
 const size=262144
@@ -32,7 +32,7 @@ export class Blocks {
 type Label={depth:number,head?:Label,unknown?:boolean,area:AreaKey,id:string,seconds:number,metres:number,exposed:number,transfers:number,prev?:Label,edge?:Section,path:string}
 const compare=(a:Label,b:Label)=>a.exposed-b.exposed||a.seconds-b.seconds||a.metres-b.metres||a.transfers-b.transfers||(a.path<b.path?-1:a.path>b.path?1:0)
 type Read=(k:AreaKey)=>Promise<Slice>
-async function between(r:Request,from:Pose,goal:Pose,depart:number,read:Read,gates:string[]){
+async function between(r:Request,from:Pose,goal:Pose,depart:number,read:Read,gates:string[],windows:Windows,priorGate?:string){
  const first:Label={depth:1,area:key(from.x,from.z),id:node(point(from),from.support),seconds:0,metres:0,exposed:0,transfers:0,path:''}
  const queue=[first],seen=new Map<string,Label>(),target=node(point(goal),goal.support)
  let winner:Label|undefined
@@ -64,15 +64,11 @@ async function between(r:Request,from:Pose,goal:Pose,depart:number,read:Read,gat
     queue.push({...s,area,depth:s.depth+1,head,prev:head?undefined:s.prev})
    }
    for(const e of graph.get(s.id)??[]){
-    let wait=Math.max(0,(e.opens??depart)-depart-s.seconds)
-    if(e.signal&&e.signal[0]>=0&&e.gate&&s.edge?.gate!==e.gate&&!gates.includes(e.gate)){
-     const phase=((depart+s.seconds+wait+e.signal[0]*33+e.signal[1])%66+66)%66
-     if(phase>=27.5)wait+=66-phase
-    }
+    const wait=gateCost(e,s.edge?s.edge.gate:priorGate,depart+s.seconds,gates,windows)
     const seconds=s.seconds+wait+e.seconds
     if(!Number.isFinite(seconds)||winner&&!r.profile.preferShelter&&seconds>winner.seconds)continue
     const next:Label={area:s.area,id:node(e.b,e.to??e.support),prev:s.head?undefined:s,depth:s.depth,head:s.head,
-     unknown:s.unknown||!!e.gate,path:s.path+'/'+e.id,seconds,metres:s.metres+e.metres,
+     unknown:s.unknown||!!e.gate&&(windows[e.gate]?.unknownWait??true),path:s.path+'/'+e.id,seconds,metres:s.metres+e.metres,
      exposed:s.exposed+(r.profile.preferShelter&&!e.shelter?e.seconds:0),transfers:s.transfers+Number(e.kind==='lift'),edge:{...e,wait}}
     let lo=0,hi=pending.length
     while(lo<hi){const m=(lo+hi)>>1;if(compare(pending[m],next)>0)lo=m+1;else hi=m}
@@ -85,14 +81,14 @@ async function between(r:Request,from:Pose,goal:Pose,depart:number,read:Read,gat
  for(let q:Label|undefined=winner.head??winner;q?.edge;q=q.prev)sections.push(q.edge)
  return {more:!!winner.head,unknown:winner.unknown,seconds:winner.seconds,metres:winner.metres,sections:sections.reverse()}
 }
-export async function paged(r:Request,read:Read,gates:string[]=[]){
+export async function paged(r:Request,read:Read,gates:string[]=[],windows:Windows={}){
  if(!Number.isFinite(r.departure))throw Error('Invalid departure')
  let best:Itinerary|undefined
  outer:for(const goal of r.alternatives??[r.goal]){
   let from=r.start,metres=0,seconds=0,more=false,unknownWait=false
   const sections:Section[]=[]
   for(const stop of [...r.via??[],goal]){
-   const part=await between(r,from,stop,r.departure+seconds,read,gates)
+   const part=await between(r,from,stop,r.departure+seconds,read,gates,windows,sections.at(-1)?.gate)
    if(!part)continue outer
    more||=part.more;unknownWait||=!!part.unknown;seconds+=part.seconds;metres+=part.metres;sections.push(...part.sections);from=stop
   }

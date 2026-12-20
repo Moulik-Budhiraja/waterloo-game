@@ -1,3 +1,4 @@
+import {junction} from './things/junction-control-and-signal-timing/thing.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {primaryText,caption} from './things/localized-text-system/controls.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
@@ -649,7 +650,8 @@ async function start(){
     if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
-    bridge(city)?.begin(dt,snap)
+    const interval=bridge(city)?.begin(dt,snap)
+    junction(city)?.begin(interval,p.elapsed+(run||snap?0:dt))
     const sample=readers.get(city)
     current=waterloo.value
     if(!snap&&!run){
@@ -708,7 +710,10 @@ async function start(){
       sound.engine.transit()
     }
     run?.tick(snap?0:dt)
-    if(run)bridge(city)?.begin(0,true)
+    if(run){
+      const dutyInterval=bridge(city)?.begin(0,true)
+      junction(city)?.begin(dutyInterval,p.elapsed)
+    }
     dutyButton.hidden=!atDesk()
     if(requested&&dutyButton.hidden){
       requested=false
@@ -727,6 +732,7 @@ async function start(){
     traffic.clock(local.minute/60,local.dayOfWeek)
     cabins.step(traffic,p,city)
     traffic.playerCar=drive.car
+    junction(city)?.contact()
     if(!audioFixture)traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers,...crowd.encounters.active.values()])
     const prior=city.state.data.custody
     city.reviewTick(snap?0:dt)
@@ -1087,6 +1093,7 @@ async function start(){
     ...(recording?{advance:()=>{if(!paused&&!travelling&&!lift.visible)update(1/60)}}:{}),
     audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
     get navigation(){return navigationQA.get(crowd)},
+    get junctionQA(){return junction(city)?.qa},
     streaming:areaControls(session),
     freeze:(value=true)=>freeze=value,
     step:(dt:number)=>{update(dt);render()},

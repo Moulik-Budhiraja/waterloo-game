@@ -1,3 +1,4 @@
+import {packSignals} from '../junction-control-and-signal-timing/pack.mjs'
 import {lanes,ports,shortcuts} from './lanes.mjs'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -7,14 +8,16 @@ const cross=(a,b)=>a[0]*b[1]-a[1]*b[0]
 const delta=(a,b)=>[a[0]-b[0],a[1]-b[1]]
 const length=v=>Math.hypot(...v)
 const tile=n=>Math.floor(n/256)
-export function partition(streets,signals=[]){
+export function partition(streets,signals=[],converted=new Map()){
  const grid=new Map(),segments=[],pages=new Map()
  for(const [row,s] of streets.entries()){
   if(!['foot','approach','steps','bike'].includes(s.type)||s.sky||s.access==='private'||s.foot==='no')continue
   let along=0
   const gate=s.cross?'cross:'+row:undefined
   let signal
-  if(gate){
+  // No third argument is the unbound diagnostic used by the survey.
+  if(gate&&converted.has(row))signal=[converted.get(row),39]
+  else if(gate){
    const a=s.p[0],b=s.p.at(-1),angle=Math.atan2(b[0]-a[0],b[1]-a[1])
    let best=19
    for(const h of signals){
@@ -70,7 +73,7 @@ export function partition(streets,signals=[]){
 }
 export function pack(root){
  const c=JSON.parse(readFileSync('public/assets/campus.json'))
- const pages=partition(c.streets,c.streetPlan.signals)
+ const pages=partition(c.streets,c.streetPlan.signals,packSignals(root,c))
  lanes(c,pages);const links=ports(pages,c.tiles)
  for(const k of c.tiles){
   const path=join(root,'assets/things/world-streaming',k+'.json')

@@ -12,9 +12,14 @@ import type {Driver} from '../../traffic.ts'
 import type {Physics} from '../../physics.ts'
 import {trafficLight} from '../../streets.ts'
 import type {WorldStreaming,AreaKey,Page} from '../world-streaming/index.ts'
-import {project,distance,point,mix,fits,type Edge,type Request,type Profile,type Pose,type Point,type Itinerary} from './search.ts'
+import {type Window,type Windows,project,distance,point,mix,fits,type Edge,type Request,type Profile,type Pose,type Point,type Itinerary} from './search.ts'
 export type {Request,Profile,Itinerary,Edge,Pose}
 export type Gate=(actor:string,time:number,edge?:Edge)=>{walk:boolean,conflict:boolean,exit:boolean,denied?:boolean,full?:boolean,ready?:boolean,available?:boolean,access?:string}
+type GateHooks={
+ permitDriver?:(d:Driver,time:number)=>boolean
+ forecast?:(elapsed:number)=>Window
+ transition?:(event:string,h:Handle)=>void
+}
 type Phase='call'|'board'|'destination'|'exit'
 export type Progress=Pose&{tick:number,generation:number,revision:number,time:number}
 export type Handle={request:Request,generation:number,revision:number,status:string,result:Promise<Itinerary|undefined>,
@@ -52,7 +57,8 @@ export class Navigation{
  private pages=new Map<AreaKey,Edge[]>()
  private owners=new Map<string,Batch>()
  private changes=new Map<string,{revision:number,patch:Patch[]}>()
- private gates=new Map<string,{owner:string,read:Gate}>()
+ private gates=new Map<string,{owner:string,read:Gate,hooks:GateHooks}>()
+ private gateRevision=0
  private actors=new Map<string,Handle>()
  private occupied=new Map<string,Handle>()
  private listeners=new Map<string,Set<(e:Event)=>void>>()
@@ -92,9 +98,10 @@ export class Navigation{
   list.add(fn);this.listeners.set(name,list)
   return ()=>{list.delete(fn);if(!list.size&&this.listeners.get(name)===list)this.listeners.delete(name)}
  }
- private emit(h:Handle,event:string,reason?:string){
+ private emit(h:Handle,event:string,reason?:string,id=h.occupied??h.waiting){
   const {actor,trip}=h.request
   const e={actor,trip,event,reason,generation:h.generation,revision:h.revision,tick:h.tick,edge:h.route?.sections[h.index]?.id,support:h.pose.support,distance:h.metres}
+  if(id)this.gates.get(id)?.hooks.transition?.(event,h)
   this.counts[event]=(this.counts[event]??0)+1
   for(const name of [event,'*'])for(const fn of this.listeners.get(name)??[])try{fn(e)}catch(error){console.error(error)}
  }
@@ -127,17 +134,18 @@ export class Navigation{
   this.owners.set(owner,value)
   return ()=>{if(this.owners.get(owner)===value){this.owners.delete(owner);this.affected(new Set(value.edges.map(e=>e.id)))}}
  }
- registerGate(owner:string,id:string,read:Gate){
+ invalidateForecasts(){this.gateRevision++}
+ registerGate(owner:string,id:string,read:Gate,hooks:GateHooks={}){
   if(!owner||!id||this.gates.has(id))throw Error('Duplicate gate')
-  const gate={owner,read};this.gates.set(id,gate);this.affected(new Set([id]))
-  return ()=>{if(this.gates.get(id)===gate){this.gates.delete(id);this.affected(new Set([id]))}}
+  const gate={owner,read,hooks};this.invalidateForecasts();this.gates.set(id,gate);this.affected(new Set([id]))
+  return ()=>{if(this.gates.get(id)===gate){this.gates.delete(id);this.invalidateForecasts();this.affected(new Set([id]))}}
  }
  change(owner:string,revision:number,patch:Patch[]){
   const previous=this.changes.get(owner),ids=new Set(this.edges().map(e=>e.id))
   if(!owner||!Number.isSafeInteger(revision)||revision<=(previous?.revision??-1)||patch.some(p=>!ids.delete(p.id)||!Number.isFinite(p.limit??1)||(p.limit??1)<0||
    [...this.changes].some(([o,b])=>o!==owner&&b.patch.some(q=>q.id===p.id))))throw Error('Invalid change')
   const value={revision,patch:structuredClone(patch)}
-  this.changes.set(owner,value);this.affected(new Set([...patch,...previous?.patch??[]].map(e=>e.id)))
+  this.invalidateForecasts();this.changes.set(owner,value);this.affected(new Set([...patch,...previous?.patch??[]].map(e=>e.id)))
   return ()=>{if(this.changes.get(owner)===value)this.change(owner,revision+1,[])}
  }
  clear(a:Point,b:Point,p:Profile,live=true){
@@ -185,7 +193,7 @@ export class Navigation{
   const q=project(this.edges(),p,profile)
   return q&&this.clear(point(p),q.at,profile,false)?{...q,support:p.support}:{reason:'no clear attachment'}
  }
- async quote(request:Request,signal=new AbortController().signal){
+ async quote(request:Request,signal=new AbortController().signal):Promise<Itinerary|undefined>{
   if(this.stopped||signal.aborted)throw new DOMException('Cancelled','AbortError')
   if(!this.ready)throw Error('Navigation pending')
   signal=AbortSignal.any([signal,this.lifetime.signal])
@@ -216,7 +224,9 @@ export class Navigation{
     }
     edges.push(...extra)
    }
-   const gates=[...this.gates.keys()]
+   const revision=this.gateRevision
+   const gates=[...this.gates.keys()],windows:Windows={}
+   for(const [id,{hooks}] of this.gates)if(hooks.forecast)windows[id]=hooks.forecast(this.elapsed)
    let floor:ReturnType<typeof floorData>|undefined
    while(true){
     if(signal.aborted||this.stopped)throw new DOMException('Cancelled','AbortError')
@@ -238,9 +248,11 @@ export class Navigation{
       }
       this.peak=Math.max(this.peak,data.peak);this.evictions+=data.evictions
       done();if(data.error)reject(Error(data.error));else {edges.push(...data.bends);resolve(data.route)}}
-     worker.postMessage({edges,request,gates,floor,remote})
+     worker.postMessage({edges,request,gates,floor,remote,windows})
     })
-    if(!route||signal.aborted||this.stopped)return
+    if(signal.aborted||this.stopped)return
+    if(revision!==this.gateRevision)return this.quote(request,signal)
+    if(!route)return
     if(remote)return freeze(route)
     const bad=route.sections.find(e=>!this.clearSection(e,e.a,e.b,request.profile,false))
     if(!bad){
@@ -420,9 +432,10 @@ export class Navigation{
     if(e.support!=='lane:'+d.lane.index)break
     if(!this.pages.has(this.world.key(...mix(e.a,e.b,.5))))return Math.max(0,e.start-d.s)
     if(e.gate&&h.occupied!==e.gate){
-     const grant=this.gates.get(e.gate)?.read(h.request.actor,time,e)
+     const gate=this.gates.get(e.gate),grant=gate?.read(h.request.actor,time,e)
      if(grant?.denied){this.invalidate(h,'denied');return 0}
-     const blocked=grant&&(!grant.walk||!grant.exit||grant.conflict)||!this.available(e.gate)
+     const allowed=gate?.hooks.permitDriver?.(d,time)??grant?.walk
+     const blocked=grant&&(!allowed||!grant.exit||grant.conflict)||!this.available(e.gate)
      if(blocked||d.limit<=.001){
       if(!h.waiting&&e.start-d.s<=.001){h.waiting=e.gate;this.emit(h,'waiting')}
       if(blocked)limit=Math.min(limit,Math.max(0,e.start-d.s))
@@ -461,7 +474,8 @@ export class Navigation{
  }
 
  private release(h:Handle){
-  this.occupied.delete(h.occupied!);h.occupied=undefined;h.exit=undefined;this.emit(h,'cleared')
+  const id=h.occupied!
+  this.occupied.delete(id);h.occupied=undefined;h.exit=undefined;this.emit(h,'cleared',undefined,id)
  }
  stats(){
   const edges=[...this.pages.values()].flat()

@@ -1,0 +1,89 @@
+// These functions run in the isolated document. Keep the chase, sky and seed
+// identical across aspect, detail and disabled-service comparisons.
+export async function position({pose,index}){
+ const {p,terrain,groundQA:q,junctionQA:j}=walk
+ walk.freeze();j.freezeActors()
+ if(!await walk.go(...pose))throw Error('Rejected pose')
+ await terrain.loadStart(pose[0],pose[1],410)
+ walk.update(0,true);await q.settled();await __take.drain()
+ const {x,y,z,blocked,wet}=walk.info(),samples=[[x,z],[464.15,-227.13],[471.516351,-238.060138]].map(([x,z])=>{
+  const {hit,height,code}=q.probe(x,z)
+  if(!hit||!Number.isFinite(height))throw Error('No support')
+  return [x,z,height,hit.part,code]
+ })
+ if(blocked||wet||Math.hypot(p.x-pose[0],p.z-pose[1])>.001)throw Error('Unsafe pose')
+ const seed=__take.seed
+ window.frame=({bench=false,detail=false}={})=>{
+  const {gfx,renderer,chase}=walk,cam=chase.camera,save=cam.clone(),sky=gfx.sky.position.clone(),old=__take.seed
+  const gl=renderer.getContext(),pixel=new Uint8Array(4),times=[]
+  const tiles=[...terrain.tiles.values()].map(t=>[t.mesh,t.mesh.visible])
+  try{
+   if(index===2){
+    cam.position.set(464.15,9.65845+48,-227.13+24);cam.lookAt(464.15,9.65845,-227.13)
+   }
+   cam.fov=55;cam.updateProjectionMatrix();gfx.sky.position.copy(cam.position)
+   if(detail)walk.streaming.fullDetail()
+   for(let i=0;i<(bench?25:1);i++){
+    __take.seed=seed
+    const start=realNow()
+    walk.render()
+    gl.readPixels(480,270,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    if(i>=5)times.push(realNow()-start)
+   }
+   const {calls,triangles}=renderer.info.render
+   times.sort((a,b)=>a-b)
+   if(gl.getError())throw Error('WebGL error')
+   const jpg=renderer.domElement.toDataURL('image/jpeg',.95).split(',')[1]
+   let max=0
+   if(bench||detail){
+    const rgba=new Uint8Array(960*540*4)
+    gl.readPixels(0,0,960,540,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
+    if(window.prior)for(let i=0;i<rgba.length;i++)max=Math.max(max,Math.abs(rgba[i]-prior[i]))
+    else window.prior=rgba
+   }
+   return {jpg,calls,triangles,max,eye:cam.position.toArray(),ms:times.length?[times[9],times[18]]:null}
+  }finally{
+   cam.copy(save);gfx.sky.position.copy(sky);__take.seed=old
+   for(const [mesh,v] of tiles)mesh.visible=v
+  }
+ }
+ const {traffic:t,crowd,navigation:n}=walk
+ const actor=crowd.selected.find(r=>r.route&&r.actor)?.id
+ if(actor===undefined)throw Error('No resident available')
+ n.setCase(actor)
+ for(const r of crowd.selected)if(r.actor)r.actor.person.group.visible=false
+ t.cars.length=0;t.cells.cells.clear();t.obstacles=new Set();t.rng=()=>0
+ for(const l of t.lanes)l.entering=Infinity
+ walk.motors.group.visible=walk.cabins.group.visible=false
+ window.actor=actor
+ return {x,y,z,actor,samples}
+}
+export function benchmark(){
+ const j=walk.junctionQA,c=j.service
+ j.reset()
+ for(let i=0;i<60;i++)c.step(1/60)
+ const times=[]
+ for(let i=0;i<600;i++){
+  const t=realNow();c.step(1/60);times.push(realNow()-t)
+ }
+ j.reset()
+ const before=j.stats()
+ for(let i=0;i<10;i++){j.request('cross:1356','reset');j.reset()}
+ return {p95:times.sort((a,b)=>a-b)[569],before,after:j.stats()}
+}
+export function compare(){
+ const j=walk.junctionQA
+ j.reset(1)
+ // At legacy elapsed zero offset 39 is red on A and green on B.
+ const slots=walk.gfx.junctionLens.value,prior=slots.slice()
+ window.prior=null
+ const old=walk.gfx.time.value
+ try{
+  walk.gfx.time.value=0
+  slots.fill(-1)
+  const off=frame({bench:true})
+  slots.set(prior)
+  const on=frame({bench:true}),full=frame({detail:true})
+  return {off,on,full,aspects:j.inspect().lens}
+ }finally{slots.set(prior);walk.gfx.time.value=old;window.prior=null}
+}
