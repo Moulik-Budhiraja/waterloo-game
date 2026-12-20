@@ -1,3 +1,4 @@
+import {graphics} from '../material-library/bridge.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Atmosphere} from '../../atmosphere.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
@@ -5,12 +6,12 @@ import type {Atmosphere as Sky} from '../sky-and-atmosphere/service.ts'
 import type {Point} from '../sky-and-atmosphere/optics.ts'
 import {views} from '../sun-moon-ephemeris/live.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
-import {locationOf,type TimeOfDayLighting} from './index.ts'
+import {locationOf} from './index.ts'
 import {bindLights} from './binding.ts'
 
 export const lightingScenes=new WeakMap<object,Atmosphere>()
 
-function controls({sun,dome}:Atmosphere,service:TimeOfDayLighting,instant:()=>number,env:EnvironmentState){
+function controls({sun,dome}:Atmosphere,{service,registrations}:ReturnType<typeof bindLights>,instant:()=>number,env:EnvironmentState){
   let points:Point[]=[]
   return {
     prepare(params:unknown={}){
@@ -28,7 +29,7 @@ function controls({sun,dome}:Atmosphere,service:TimeOfDayLighting,instant:()=>nu
     },
     observe(){
       const direction=sun.position.clone().sub(sun.target.position)
-      return {sample:service.current(),points:points.map(service.at),
+      return {sample:service.current(),registrations:registrations(),points:points.map(service.at),
         actual:{distance:direction.length(),axis:direction.normalize().toArray(),up:sun.shadow.camera.up.toArray(),
           beam:sun.color.clone().multiplyScalar(sun.intensity).toArray(),power:sun.intensity,
           sky:dome.color.clone().multiplyScalar(dome.intensity).toArray(),
@@ -46,15 +47,34 @@ export default {
     const environment=ctx.get<EnvironmentState>('environment-state')
     const sky=ctx.get<Sky['service']>('sky-and-atmosphere')
     const instant=()=>view.weather.projection!()
-    const {service,stop}=bindLights(scene,{environment,sky,instant,player:ctx.player,inside:()=>ctx.gfx.inside.value})
-    ctx.onCleanup(stop)
-    view.draw()
-    if(typeof window!=='undefined'&&'__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)
-      &&new URLSearchParams(location.search).has('qa')){
-      const adapter=controls(scene,service,instant,environment)
-      ctx.onCleanup(adapter.dispose)
-      ctx.onCleanup(registerCapture(ctx.id,adapter))
+    const binding=bindLights(scene,{environment,sky,instant,player:ctx.player,inside:()=>ctx.gfx.inside.value})
+    ctx.onCleanup(binding.stop)
+    const canvas=graphics.get(ctx.gfx)?.renderer.domElement
+    const recording=typeof window!=='undefined'&&'__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)
+      &&new URLSearchParams(location.search).has('qa')
+    const adapter=recording?controls(scene,binding,instant,environment):undefined
+    let release:(()=>void)|undefined
+    function detach(){
+      release?.();release=undefined
+      adapter?.dispose()
+      binding.suspend()
     }
-    return {service}
+    function attach(){
+      if(ctx.signal.aborted)return
+      binding.resume()
+      try{
+        view!.draw()
+        if(adapter&&!release)release=registerCapture(ctx.id,adapter)
+      }catch(error){detach();throw error}
+    }
+    ctx.onCleanup(detach)
+    attach()
+    if(canvas){
+      canvas.addEventListener('webglcontextlost',detach)
+      ctx.onCleanup(()=>canvas.removeEventListener('webglcontextlost',detach))
+      canvas.addEventListener('webglcontextrestored',attach)
+      ctx.onCleanup(()=>canvas.removeEventListener('webglcontextrestored',attach))
+    }
+    return {service:binding.service}
   }
 } satisfies Thing

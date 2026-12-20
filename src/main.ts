@@ -1,3 +1,4 @@
+import {drawFlight} from './things/time-of-day-lighting/flight.ts'
 import {lightingScenes} from './things/time-of-day-lighting/thing.ts'
 import {aerialSky,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
 import {junction} from './things/junction-control-and-signal-timing/thing.ts'
@@ -1009,7 +1010,7 @@ async function start(){
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
         let aerial:Aerial|undefined
         try{
-          aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session))
+          aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session),!!atmosphere.lighting)
           flight.signal.throwIfAborted()
           await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
             ()=>{
@@ -1024,7 +1025,7 @@ async function start(){
               }
               setRadius(radius)
               sun.shadow.normalBias=bias*Math.sqrt(radius/extent)
-              try{presentDetail(scene,{arch,woods,terrain,site,grass},renderer);drawGround(terrain,camera,()=>lens.draw(renderer,scene,camera))}
+              try{presentDetail(scene,{arch,woods,terrain,site,grass},renderer);drawGround(terrain,camera,()=>lens.draw(renderer,scene,camera),ground.surfaces?.full)}
               finally{setRadius(extent);sun.shadow.normalBias=bias}
             },
             async()=>{
@@ -1052,10 +1053,18 @@ async function start(){
               flightEye=camera.position
               try{skyView.draw(flightEye)}finally{flightEye=undefined}
               prepareSky(gfx,camera,true)
-              light.position.copy(sun.position).sub(sun.target.position)
+              if(!atmosphere.lighting?.flight())light.position.copy(sun.position).sub(sun.target.position)
               if(aerialSky(gfx))document.body.style.setProperty('--haze',gfx.air.lowSky.value.getStyle())
             },(view,output)=>{
               const draw=aerialSky(gfx)
+              const sample=atmosphere.lighting?.flight()
+              if(sample){
+                drawFlight(view,sample,()=>{
+                  if(draw)draw(view,sun,dome,lens,renderer,camera,output)
+                  else lens.draw(renderer,view.scene,camera,output)
+                })
+                return true
+              }
               draw?.(view,sun,dome,lens,renderer,camera,output)
               return !!draw
             },flight.signal,skyQA(gfx)?.record.flight)

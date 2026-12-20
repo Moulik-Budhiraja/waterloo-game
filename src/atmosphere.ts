@@ -1,3 +1,4 @@
+import type {LightingSample} from './things/time-of-day-lighting/index.ts'
 import * as T from 'three'
 import {transport} from './things/wind-field/transport.ts'
 import {viewWind} from './things/wind-field/motion.ts'
@@ -131,7 +132,10 @@ export class Atmosphere {
     scene.add(this.flares,this.drops,this.plume)
     transport(gfx,this.drops,this.plume)
   }
-  lighting?:(conditions:Conditions,flash:number,observer?:T.Vector3Like)=>boolean
+  lighting?:{
+    (conditions:Conditions,flash:number,observer?:T.Vector3Like):boolean
+    flight():LightingSample|undefined
+  }
   set(c:Conditions,elapsed:number,observer?:T.Vector3Like){
     const {air:a,dome,sun,fog}=this
     const {altitude:alt,cloud,mist,moon}=c

@@ -1,4 +1,4 @@
-// Run from source with --case 1..5 (or all) --out ../fresh-folder.
+// Run from source with --case 1..8 (or all) --out ../fresh-folder.
 // The two complete replays use the spec's station pins, then local orbits.
 // Add --trip for an extra landing check with the current sky compositor.
 import assert from 'node:assert/strict'
@@ -13,10 +13,11 @@ import {select} from '../capture-harness/schema.mjs'
 import {prime,settle,boundary,draw} from '../../../src/things/capture-harness/browser.mjs'
 import {waterlooSun} from '../../../src/weather.ts'
 import {grade,extras} from './grade.mjs'
-import {trip} from './live.mjs'
+import {trip,budget,watchSnap} from './live.mjs'
+import {coverage,restoreContext} from './coverage.mjs'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},trip:{type:'boolean'}}})
-assert(/^(all|[1-5])$/.test(values.case)&&values.out,'--case 1..5 or all --out DIR')
+assert(/^(all|[1-8])$/.test(values.case)&&values.out,'--case 1..8 or all --out DIR')
 const out=resolve(values.out),id='time-of-day-lighting'
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 mkdirSync(out)
@@ -68,6 +69,7 @@ async function replay(browser,url,station){
       return window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
     },null,{timeout:120000})
     const rows=[]
+    const which=n=>values.case==='all'||+values.case===n
     for(const [i,setting] of cases.entries()){
       const fixtures=fixture(setting,station)
       if(!i)console.log(await page.evaluate(settle,{...c,fixtures}))
@@ -82,28 +84,52 @@ async function replay(browser,url,station){
       })
       const views={}
       for(const [j,view] of c.cameras.entries()){
+        const checkSnap=!station&&which(8)&&!j&&(i===3||i===6)
+        if(checkSnap)await page.evaluate(watchSnap)
         const {png,...metrics}=await page.evaluate(draw,{view,tick:0})
         const path=join(dir,i+'-'+view.id+'.png')
         if(png)writeFileSync(path,Buffer.from(png,'base64'))
         else await page.screenshot({path})
+        if(checkSnap){
+          await page.evaluate(draw,{view,tick:0,control:true})
+          metrics.snap=await page.evaluate(()=>window.lightingSnap)
+          console.log('Snap repeat',i,metrics.snap)
+        }
         views[view.id]={second:i*3+j,...metrics}
       }
       const after=await page.evaluate(id=>capture.observe(0).observations[id],id)
       assert.deepEqual(after,state.observations[id])
       const {actors,player,held,updates,environment,cameras}=state
       rows.push({fixtures,sample,actual,local,views,actors,player,held,updates,environment,cameras})
+      if(!i&&!station&&which(8)){
+        const pairs=await budget(page,draw,c.cameras)
+        writeFileSync(join(dir,'budget.json'),JSON.stringify(pairs,null,2))
+      }
       console.log(i,setting,sample.altitudeDeg,sample.D,sample.K,sample.G,actual.power,sample.providers)
     }
     writeFileSync(join(dir,'trace.json'),JSON.stringify({c,rows},null,2))
     grade(rows,station)
-    if(!station)await extras({page,rows,c,dir,id,snap:f=>snap(page,f),draw,which:n=>values.case==='all'||+values.case===n})
-    if(!station&&values.trip){
+    if(!station&&which(6))await coverage(page,id,dir,c.cameras,draw,true)
+    if(!station&&which(7)){
+      await coverage(page,id,dir,c.cameras,draw,false)
+      const {flight}=await import('./flight.mjs')
+      await flight(page,id,dir,c,draw,()=>snap(page,rows[1].fixtures))
+    }else if(!station&&values.trip){
       await page.evaluate(pose=>walk.go(...pose),c.pose)
       await snap(page,rows.at(-1).fixtures)
       const {png,...route}=await trip(page,id)
       writeFileSync(join(dir,'trip.json'),JSON.stringify(route,null,2))
       writeFileSync(join(dir,'apex.png'),Buffer.from(png,'base64'))
       await page.screenshot({path:join(dir,'landed.png')})
+    }
+    if(!station&&which(7)){
+      await page.evaluate(pose=>walk.go(...pose),c.pose)
+      await snap(page,rows.at(-1).fixtures)
+    }
+    if(!station)await extras({page,rows,c,dir,id,snap:f=>snap(page,f),draw,which})
+    if(!station&&which(6)){
+      await snap(page,rows.at(-1).fixtures)
+      await restoreContext(page,id,dir,errors)
     }
     assert.deepEqual(errors,[])
     await page.evaluate(()=>{__take.close();capture.dispose()})

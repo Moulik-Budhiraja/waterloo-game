@@ -165,7 +165,7 @@ export async function extras({page,rows,c,dir,id,snap,draw,which}){
   }
   if(which(4))log.patches=await photos(dir)
   save()
-  if(which(1)){
+  if(which(1)&&!which(8)){
     await snap(rows[0].fixtures)
     log.performance=await budget(page,draw,c.cameras)
     save()

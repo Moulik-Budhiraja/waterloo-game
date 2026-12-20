@@ -154,3 +154,48 @@ test('an allocated dark shadow map stays borrowed and resumes on the first lit s
   assert.equal(shadow.autoUpdate,true)
   assert.strictEqual(shadow.map,map)
 })
+
+test('detached feature host recovers from rejection, stale delivery, lost context and thrown flight draw',async()=>{
+  const {lifecycle}=await import('../tools/things/time-of-day-lighting/lifecycle.mjs')
+  assert.deepEqual(await lifecycle(),{revisions:[2],bindings:1,writes:[]})
+})
+
+test('bound flight keeps centred contacts and exactly the original seeded trees',async t=>{
+  const {Aerial}=await import('../src/aerial.ts')
+  const {createCanvas}=await import('@napi-rs/canvas')
+  globalThis.document={createElement:()=>createCanvas(1,1)}
+  t.after(()=>{delete globalThis.document})
+  const data={areas:[],streets:[],trees:[[12,15,9],[16,18,11],[148,126,10]],
+    blocks:[{h:6,base:0,p:[[4,4],[4,8],[8,8],[8,4]],holes:[[[5,5],[5,7],[7,7],[7,5]]]}]}
+  const ground={at:()=>0,sampleView:points=>points.map(()=>0)}
+  async function record(lit){
+    const sheet=new Aerial(data,ground,false,false,lit)
+    try{
+      const trees=sheet.scene.children.find(o=>o.isInstancedMesh)
+      const canvas=sheet.scene.children.find(o=>o.material?.map).material.map.image
+      const g=canvas.getContext('2d'),arc=g.arc,fill=g.fill,contacts=[]
+      let circle
+      g.arc=function(...args){circle=args.slice(0,3);return arc.apply(this,args)}
+      g.fill=function(...args){
+        if(this.fillStyle==='#16243650'){
+          const {e,f}=this.getTransform()
+          contacts.push({circle,translation:[e,f],rule:args[0]})
+        }
+        circle=undefined
+        return fill.apply(this,args)
+      }
+      await sheet.paint(10,10,30,30)
+      return {contacts,matrices:trees.instanceMatrix.array.slice(),colors:trees.instanceColor.array.slice()}
+    }finally{sheet.dispose()}
+  }
+  const legacy=await record(false),lit=await record(true)
+  assert.deepEqual(legacy.matrices,lit.matrices)
+  assert.deepEqual(legacy.colors,lit.colors)
+  assert.equal(lit.contacts.length,3)
+  assert.notDeepEqual(legacy.contacts[0].translation,lit.contacts[0].translation)
+  assert.equal(lit.contacts[0].rule,'evenodd')
+  for(const [i,{circle,translation}] of lit.contacts.slice(1).entries()){
+    near(translation,lit.contacts[0].translation)
+    near(circle,[...data.trees[i].slice(0,2),legacy.contacts[i+1].circle[2]])
+  }
+})

@@ -17,7 +17,7 @@ type FlightData=Campus&{roofOffsets?:number[],treeRows?:number[],draws?:number,t
 export class Aerial {
   private moving?:{count:number,load:(i:number)=>Promise<Aerial>}
   static async stream(camera:T.PerspectiveCamera,from:{x:number,z:number},to:Destination,interior:boolean,
-    ground:Ground,mobile:boolean,read:(x:number,z:number,u:number,v:number)=>Promise<FlightData>){
+    ground:Ground,mobile:boolean,read:(x:number,z:number,u:number,v:number)=>Promise<FlightData>,lit=false){
     const distance=Math.hypot(to.x-from.x,to.z-from.z)
     const count=Math.max(1,Math.ceil(distance/512))
     const height=Math.min(545,370+distance*.16)
@@ -30,7 +30,7 @@ export class Aerial {
       const x=step*Math.round(lerp(from.x,to.x,t)/step),z=step*Math.round(lerp(from.z,to.z,t)/step)
       const near=distance<100&&!interior&&camera.aspect<1.85
       const data=await read(x-span/2,z-span/2,x+span/2,z+span/2)
-      const view=new Aerial(data,ground,mobile,true)
+      const view=new Aerial(data,ground,mobile,true,lit)
       try{
         if(!near)await view.paint(x,z,span,span)
         return view
@@ -57,7 +57,7 @@ export class Aerial {
     this.scene.clear()
     this.paint=async()=>{}
   }
-  constructor(data:FlightData,ground:Ground,mobile:boolean,aligned=false){
+  constructor(data:FlightData,ground:Ground,mobile:boolean,aligned=false,lit=false){
     const rnd=random(312),blocks=new Batch()
     const shadow:{x:number,z:number,r:number}[]=[]
     const stage=flights.get(ground)
@@ -154,12 +154,21 @@ export class Aerial {
       g.fillStyle='#16243650'
       // Opaque land does not need opacity. Retain the painted shadow
       // transmission there so snow can replace paint without erasing shade.
-      const shade=()=>{
-        if(stage){g.globalCompositeOperation='destination-out';g.fill();g.globalCompositeOperation='source-atop'}
-        g.fill()
+      const shade=(rule:CanvasFillRule='nonzero')=>{
+        if(stage){g.globalCompositeOperation='destination-out';g.fill(rule);g.globalCompositeOperation='source-atop'}
+        g.fill(rule)
       }
       for(const b of data.blocks){
-        g.save();g.translate(-b.h*.39,b.h*.23);line(g,b.p,true);shade();g.restore()
+        g.save()
+        // Only footprint contact survives a change of solar bearing.
+        if(!lit)g.translate(-b.h*.39,b.h*.23)
+        line(g,b.p,true)
+        if(lit)for(const ring of b.holes??[]){
+          g.moveTo(...ring[0])
+          for(let i=1;i<ring.length;i++)g.lineTo(...ring[i])
+          g.closePath()
+        }
+        shade(lit?'evenodd':'nonzero');g.restore()
       }
       for(const {x,z,r} of shadow){g.beginPath();g.arc(x,z,r,0,2*Math.PI);shade()}
       g.globalCompositeOperation='source-over'
@@ -232,7 +241,7 @@ export class Aerial {
       const i=trees.count++
       trees.setMatrixAt(i,matrix.makeRotationY(angle).scale(scale.set(r,h*.38,r)).setPosition(x,ground.at(x,z)+h*.63,z))
       trees.setColorAt(i,new T.Color(tint>.45?0x537540:0x627e46).multiplyScalar(light))
-      shadow.push({x:x-h*.29,z:z+h*.18,r})
+      shadow.push(lit?{x,z,r}:{x:x-h*.29,z:z+h*.18,r})
     }
     skip(data.treeCount??cursor)
     this.sun.position.set(35,55,-24)

@@ -14,7 +14,7 @@ type Source={
   player:Point
 }
 
-export function writeLights({sun,dome}:Lights,s:LightingSample,inside:number){
+export function writeLights({sun,dome}:Pick<Lights,'sun'|'dome'>,s:LightingSample,inside:number){
   const beam=s.D?s.sunRGB:s.moonRGB
   const power=s.D||s.moonStrength
   sun.intensity=power
@@ -46,9 +46,10 @@ export function bindLights(lights:Lights,{environment,sky,instant,inside,player}
   const failures=new Map<string,number>()
   let main:LightingSample|undefined,flight:LightingSample|undefined
   let closed=false,reading=false,revision=0,version=0
+  let active:Lights['lighting']
   let moon:{owner:string,reader:MoonReader}|undefined
   function check(){
-    if(closed)throw new DOMException('Lighting stopped','AbortError')
+    if(closed||!active)throw new DOMException('Lighting stopped','AbortError')
     if(reading)throw Error('Recursive lighting query')
   }
   function warn(owner:string,id:number){
@@ -66,11 +67,17 @@ export function bindLights(lights:Lights,{environment,sky,instant,inside,player}
       // observer. No chase offset or shadow-target rounding enters the query.
       const frame=sky.frame({position:point},point)
       const {sun,moonDirection,moonPhase,cloud,generation,origin}=frame
-      if(frame.instant!==t||frame.revision!==environmentRevision||generation<0||
+      if(frame.instant!==t||frame.revision!==environmentRevision||generation<0||generation!==frame.ready.generation||
         origin.x!==point.x||origin.y!==point.y||origin.z!==point.z||
         c&&(!aligned(sun,[c.east,c.up,c.south])||!aligned(moonDirection,[c.lunar.x,c.lunar.y,c.lunar.z])))
         throw RangeError('Stale sky')
-      const snowDepthM=c?city.snowDepthM:environment.at(point).snowDepthM
+      // Point queries can carry a surface coating. A physical draw uses
+      // the city deposit, even if the observer is under a roof.
+      const local=c?city:environment.at(point)
+      if(!c&&(local.revision!==environmentRevision||local.instant===t&&
+        (!aligned(sun,local.sun)||!aligned(moonDirection,local.moonDirection)||cloud!==local.cloud)))
+        throw RangeError('Mismatched sky observer')
+      const snowDepthM=local.snowDepthM
       return resolveLighting({...base,sun,moonDirection,moonPhase,cloud,snowDepthM,skyGeneration:generation,
         zenithRGB:frame.zenith,horizonRGB:frame.horizon},sequence,moon?.reader)
     }catch(error){
@@ -87,6 +94,7 @@ export function bindLights(lights:Lights,{environment,sky,instant,inside,player}
   function apply(c:Conditions,flash:number,p?:Point){
     if(closed||reading)return false
     if(!p){
+      flight=undefined
       sun.shadow.autoUpdate=prior.auto
       sun.shadow.camera.up.copy(prior.up)
       return false
@@ -110,6 +118,7 @@ export function bindLights(lights:Lights,{environment,sky,instant,inside,player}
       air.twilight.value=next.twilight;air.flash.value=next.flash
       air.highSky.value.fromArray(next.zenithRGB);air.lowSky.value.fromArray(next.horizonRGB)
     }
+    if(!active||closed||token!==version)return false
     if(moon&&next.providers.lunar==='invalid')warn(moon.owner,next.environmentRevision)
     writeLights(lights,next,primary?inside():0)
     // A zero-power beam has no shadow contribution. Retain the allocated
@@ -138,7 +147,14 @@ export function bindLights(lights:Lights,{environment,sky,instant,inside,player}
       if(!main)throw Error('No valid lighting sample')
       return main
     },
-    at(p:Point){check();return sample(p,air.flash.value,revision)},
+    at(p:Point){
+      check()
+      const token=version,s=sample(p,air.flash.value,revision)
+      check()
+      if(token!==version||s.instant!==instant()||s.environmentRevision!==environment.current().revision)
+        throw new DOMException('Lighting input changed','AbortError')
+      return s
+    },
     subscribe(owner:string,fn:(s:LightingSample)=>void){
       ownerFree(owner)
       if(typeof fn!=='function')throw RangeError('Invalid lighting subscriber')
@@ -154,18 +170,37 @@ export function bindLights(lights:Lights,{environment,sky,instant,inside,player}
       return ()=>{if(moon===entry){moon=undefined;version++}}
     }
   })
-  function stop(){
-    if(closed)return
-    closed=true;version++
-    listeners.clear();failures.clear()
-    moon=main=flight=undefined
-    if(lights.lighting!==apply)return
+  function suspend(){
+    if(!active)return
+    version++
+    const owned=lights.lighting===active
+    active=main=flight=undefined
+    failures.clear()
+    if(!owned)return
     lights.lighting=undefined
     sun.shadow.autoUpdate=prior.auto
     sun.position.copy(prior.position);sun.shadow.camera.up.copy(prior.up)
     sun.color.copy(prior.sun);sun.intensity=prior.intensity
     dome.color.copy(prior.sky);dome.groundColor.copy(prior.ground);dome.intensity=prior.gain
   }
-  lights.lighting=apply
-  return {service,stop}
+  function resume(){
+    if(closed||active)return
+    if(lights.lighting)throw Error('Duplicate lighting binding')
+    // A callback retained across a context loss cannot write into the new view.
+    const binding=Object.assign((c:Conditions,flash:number,p?:Point)=>active===binding&&apply(c,flash,p),
+      {flight:():LightingSample|undefined=>active===binding?flight:undefined})
+    active=lights.lighting=binding
+  }
+  function stop(){
+    if(closed)return
+    closed=true
+    suspend()
+    listeners.clear()
+    moon=undefined
+  }
+  function registrations(){
+    return {bindings:Number(!!active&&lights.lighting===active),listeners:listeners.size,lunar:Number(!!moon)}
+  }
+  resume()
+  return {service,stop,suspend,resume,registrations}
 }

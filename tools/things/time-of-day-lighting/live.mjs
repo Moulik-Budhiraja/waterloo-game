@@ -8,7 +8,16 @@ export async function budget(page,draw,views){
   await page.evaluate(()=>{
     const {renderer,render,sun,dome}=walk,gl=renderer.getContext(),pixel=new Uint8Array(4)
     const current=walk.ephemerisQA.effective(walk.p)
-    window.measure={samples:[],render,sun,dome}
+    const screen=walk.lens.screen,shadow=sun.shadow.map
+    const requests=performance.getEntriesByType('resource').length
+    const allocations={createTexture:0,createFramebuffer:0}
+    const restore=[]
+    for(const key of Object.keys(allocations)){
+      const method=gl[key]
+      gl[key]=function(...args){allocations[key]++;return method.apply(this,args)}
+      restore.push(()=>{delete gl[key]})
+    }
+    window.measure={samples:[],render,sun,dome,restore}
     walk.render=()=>{
       // Alternate AB and BA to pair adjacent frames under variable load.
       const n=measure.samples.length%4,active=n===1||n===2
@@ -18,8 +27,10 @@ export async function budget(page,draw,views){
       render()
       gl.readPixels(480,270,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
       const ms=realNow()-start
-      if(measure.sun!==walk.sun||measure.dome!==walk.dome||gl.getError())throw Error('Changed lights or GL error')
-      measure.samples.push({active,ms,setup,textures:renderer.info.memory.textures})
+      if(measure.sun!==walk.sun||measure.dome!==walk.dome||screen!==walk.lens.screen||
+        shadow!==walk.sun.shadow.map||gl.getError())throw Error('Changed lights or GL error')
+      measure.samples.push({active,ms,setup,textures:renderer.info.memory.textures,...allocations,
+        requests:performance.getEntriesByType('resource').length-requests})
     }
   })
   try{
@@ -35,16 +46,18 @@ export async function budget(page,draw,views){
         assert.equal(group.length,20)
         const sorted=key=>group.map(v=>v[key]).sort((a,b)=>a-b)
         const ms=sorted('ms'),setup=sorted('setup')
-        const {calls,triangles,draws,textures}=group[0]
+        const {calls,triangles,draws,textures,createTexture,createFramebuffer,requests}=group[0]
+        assert.deepEqual([draws,createTexture,createFramebuffer,requests],[1,0,0,0])
+        for(const r of group)assert.deepEqual([r.createTexture,r.createFramebuffer,r.requests],[0,0,0])
         for(const r of group)assert.deepEqual([r.calls,r.triangles,r.draws,r.textures],[calls,triangles,draws,textures])
-        pair[active?'bound':'legacy']={calls,triangles,draws,textures,ms,setup,median:ms[9],p95:ms[18]}
+        pair[active?'bound':'legacy']={calls,triangles,draws,textures,createTexture,createFramebuffer,requests,ms,setup,median:ms[9],p95:ms[18]}
       }
       for(const key of ['calls','triangles','draws','textures'])assert.equal(pair.bound[key],pair.legacy[key],view.id+' '+key)
       console.log(view.id,pair.bound.calls,pair.bound.triangles,'median/p95 ms added',
         pair.bound.median-pair.legacy.median,pair.bound.p95-pair.legacy.p95,'bound setup median',pair.bound.setup[9])
     }
   }finally{
-    await page.evaluate(()=>{walk.render=measure.render;delete window.measure;walk.update(0,true)})
+    await page.evaluate(()=>{walk.render=measure.render;measure.restore.forEach(fn=>fn());delete window.measure;walk.update(0,true)})
   }
   return pairs
 }
@@ -143,4 +156,29 @@ export async function trip(page,id){
     console.log('Flight presentations',result.frames.length,'peak',Math.max(...result.frames.map(f=>f.eye[1])))
     return result
   }finally{await page.emulateMedia({reducedMotion:'reduce'})}
+}
+
+// Compare two consecutive, pre-HUD draws at the same abrupt clock snap.
+// Read inside the render call: Chrome may clear the canvas between tasks.
+export function watchSnap(){
+  const {renderer,render}=walk,gl=renderer.getContext()
+  const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
+  let previous
+  walk.render=()=>{
+    render()
+    const data=new Uint8Array(w*h*4)
+    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data)
+    if(!previous){previous=data;return}
+    walk.render=render
+    let pixels=0,max=0,left=w,right=0,top=h,bottom=0
+    for(let i=0;i<data.length;i+=4){
+      const d=Math.max(...[0,1,2].map(j=>Math.abs(previous[i+j]-data[i+j])))
+      if(d<=1)continue
+      const x=i/4%w,y=h-1-Math.floor(i/4/w)
+      left=Math.min(left,x);right=Math.max(right,x)
+      top=Math.min(top,y);bottom=Math.max(bottom,y)
+      max=Math.max(max,d);pixels++
+    }
+    window.lightingSnap={pixels,max,box:pixels?[left,top,right,bottom]:null}
+  }
 }
