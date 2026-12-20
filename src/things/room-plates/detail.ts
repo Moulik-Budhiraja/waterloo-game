@@ -1,4 +1,5 @@
-import {LOD,Vector3,type WebGLRenderer} from 'three'
+import {Group,InstancedMesh,LOD,Matrix4,Mesh,Vector3,type WebGLRenderer} from 'three'
+import {frames} from './inventory.ts'
 import {samples} from './qualified.ts'
 
 // Select once at the render boundary, in the local axes of the fixed plate.
@@ -23,4 +24,53 @@ export function placement(opening:string,renderer:WebGLRenderer){
     if(lod.children[1])lod.children[1].visible=medium
   }
   return lod
+}
+
+// The four standard 1350 faces have identical geometry, print and finish.
+// Keep their original per-mount angle tests. Only switch the shared draw
+// when every mount qualifies. A substituted or tactile face stays separate.
+export function hallBatch(renderer:WebGLRenderer,retain:(release:()=>void)=>void){
+  const root=new LOD(),updates:((removed:Set<string>)=>void)[]=[]
+  root.name='DC 1350'
+  const probes=frames.map(f=>{
+    const probe=placement(f.opening,renderer)
+    probe.position.set(f.x,f.y,f.z)
+    probe.rotation.y=f.normal*Math.PI/2
+    probe.updateMatrix()
+    probe.matrixWorldAutoUpdate=false
+    probe.addLevel(new Group(),0)
+    probe.addLevel(new Group(),1)
+    return probe
+  })
+  root.update=camera=>{
+    const reduce=root.children.length===2&&probes.every(probe=>{
+      probe.matrixWorld.multiplyMatrices(root.matrixWorld,probe.matrix)
+      probe.update(camera)
+      return probe.children[1].visible
+    })
+    root.children[0].visible=!reduce
+    if(root.children[1])root.children[1].visible=reduce
+  }
+  function pack(plate:Group){
+    const batch=new Group()
+    plate.updateMatrixWorld()
+    plate.traverse(o=>{
+      if(!(o instanceof Mesh))return
+      const mesh=new InstancedMesh(o.geometry,o.material,frames.length)
+      const matrices=probes.map(p=>new Matrix4().multiplyMatrices(p.matrix,o.matrixWorld))
+      const sync=(removed:Set<string>)=>{
+        let count=0
+        for(const [i,f] of frames.entries())if(!removed.has(f.id))mesh.setMatrixAt(count++,matrices[i])
+        mesh.count=count
+        mesh.instanceMatrix.needsUpdate=true
+        mesh.computeBoundingSphere()
+      }
+      sync(new Set())
+      updates.push(sync)
+      batch.add(mesh)
+      retain(()=>mesh.dispose())
+    })
+    return batch
+  }
+  return {root,pack,sync:(removed:Set<string>)=>updates.forEach(update=>update(removed))}
 }

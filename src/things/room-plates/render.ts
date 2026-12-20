@@ -1,9 +1,9 @@
-import {placement} from './detail.ts'
+import {placement,hallBatch} from './detail.ts'
 import {digests} from './qualified.ts'
-import {Group,Mesh,MeshStandardMaterial,type WebGLRenderer} from 'three'
+import {Group,InstancedMesh,Mesh,MeshStandardMaterial,type WebGLRenderer} from 'three'
 import {costFor,loadLevel,partsFor,readAsset,shapesFor,socketsFor} from '../asset-pipeline/index.ts'
 import {atlas,imprint} from './print.ts'
-import {frames,standard,resolveDoor} from './inventory.ts'
+import {frames,standard,resolveDoor,previewFloor} from './inventory.ts'
 import type {inspectWall} from './contact.ts'
 import type {Room} from '../../room.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -12,7 +12,9 @@ import type {Materials} from '../material-library/resources.ts'
 import {freeze} from '../placement-data/decode.ts'
 
 export type Library=typeof import('../material-library/index.ts')
-export type Fixture={display?:'0050'|'3522A'|'1350',tactile?:boolean,noHeader?:boolean,
+import {wayfinding} from './wayfinding.ts'
+import type {Substitute} from './maps.ts'
+export type Fixture={wayfinding?:Substitute,degrees?:number,closed?:boolean,display?:'0050'|'3522A'|'1350',tactile?:boolean,noHeader?:boolean,
   fault?:'reverse'|'glass',id?:string}
 export type Input={fixture?:Fixture,level?:0|1|2|'auto',revision?:string}
 type Model=Awaited<ReturnType<typeof loadLevel>>
@@ -44,7 +46,7 @@ export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof ins
   const requested=input.level??(fixture?0:'auto')
   const base=requested==='auto'?0:requested
   const group=new Group()
-  group.name='DC 1350 plates'
+  group.name='DC floor signs'
   retain(()=>group.removeFromParent())
   const response=await fetch('/assets/things/room-plates/plate/manifest.json',{signal})
   if(!response.ok)throw Error('Plate manifest '+response.status)
@@ -56,6 +58,9 @@ export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof ins
   const text=await atlas(signal)
   retain(()=>text.texture.dispose())
   const rows=[]
+  const preview=qa&&previewFloor.has(r.gfx)
+  const batch=preview&&(!fixture||fixture.wayfinding)?hallBatch(renderer,retain):undefined
+  if(batch)group.add(batch.root)
   let sample:(()=>ReturnType<Library['sampleSurface']>)|undefined
   let bytes=349525,downloads=0,geometry=0
   for(const f of frames){
@@ -73,13 +78,16 @@ export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof ins
       shapesFor(asset,state).length)throw Error('Invalid mount '+f.id)
     const cost=costFor(asset,variant,base,state,1)
     const medium=costFor(asset,variant,1,state,1)
-    const holder=placement(f.opening,renderer)
-    holder.name=f.id
-    holder.position.set(f.x,f.y,f.z)
-    holder.rotation.y=f.normal*Math.PI/2
-    group.add(holder)
+    const holder=batch?.root??placement(f.opening,renderer)
+    if(!batch){
+      holder.name=f.id
+      holder.position.set(f.x,f.y,f.z)
+      holder.rotation.y=f.normal*Math.PI/2
+      group.add(holder)
+    }
     const ink=test?.tactile?[]:text.compose(header,number)
     for(const level of canReduce?[0,1]:[base]){
+      if(batch&&f!==frames[0])break
       const key=variant+'-'+level
       const price=costFor(asset,variant,level,state,1)
       if(!models.has(key)){
@@ -101,10 +109,12 @@ export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof ins
           for(const k in o.geometry.attributes)geometry+=o.geometry.getAttribute(k).array.byteLength
         })
       }
-      const plate=models.get(key)!.scene.clone()
+      const copy=models.get(key)!.scene.clone()
+      const plate=batch?batch.pack(copy):copy
       holder.addLevel(plate,level)
       plate.traverse(o=>{
         if(!(o instanceof Mesh))return
+        if(o instanceof InstancedMesh)geometry+=o.instanceMatrix.array.byteLength
         const m:MeshStandardMaterial=o.material=o.material.clone()
         const slot=m.name
         retain(()=>m.dispose())
@@ -126,7 +136,11 @@ export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof ins
       evidence:record.evidence,standard,mount,dimensions,revision:handle.revision,variant,parts,cost,medium,
       accessible:record.doors.find(a=>a.id===f.door)!.accessible,domes:test?.tactile?12:0,raised:!!test?.tactile}))
   }
-  bytes+=geometry
+  const floor=preview?
+    await wayfinding(env,r,handle,group,text,materials,signal,retain,retainHandle,fixture):undefined
+  bytes+=geometry+(floor?.bytes??0)
+  geometry+=floor?.geometry??0
+  downloads+=floor?.downloads??0
   signal.throwIfAborted()
   renderer.initTexture(text.texture)
   // compileAsync polls setTimeout, which the capture harness deliberately
@@ -145,5 +159,5 @@ export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof ins
     if(materialsToCheck.size)await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
   }
   signal.throwIfAborted()
-  return {group,rows,level:requested,bytes,downloads,geometry,sample}
+  return {group,floor,batch,rows:[...rows,...floor?.rows??[]],level:requested,bytes,downloads,geometry,sample}
 }

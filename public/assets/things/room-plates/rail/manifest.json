@@ -1,0 +1,215 @@
+{
+  "version": 1,
+  "item": "room-plates",
+  "model": "rail",
+  "budget": "prop",
+  "seed": 12345,
+  "reference": "stop",
+  "origin": "mount",
+  "sources": [
+    {
+      "url": "https://uwaterloo.ca/facilities/policies-guidelines/interior-signage",
+      "date": "2008-01-09",
+      "dimensions": [
+        1.22,
+        0.866,
+        0.039
+      ],
+      "basis": "Chosen aluminium composite backing on the steel crossbar of the west library stair in davis-floors.ts. Policy concerns placement only."
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../panels.py",
+      "sha256": "8672418646c9f5bc3d7ebc41fddfff9280a66bf4c12267866382b6d6a64c98a5"
+    }
+  ],
+  "variants": [
+    {
+      "id": "printed",
+      "tint": {},
+      "outputs": [
+        "printed-l0.glb",
+        "printed-l1.glb",
+        "printed-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        1.22,
+        0.866,
+        0.039
+      ],
+      "maxInstances": 2,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        1.22,
+        0.866,
+        0.039
+      ],
+      "maxInstances": 6,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        1.22,
+        0.866,
+        0.039
+      ],
+      "maxInstances": 16,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "panel",
+      "parent": null,
+      "slots": [
+        "support"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 5.8,
+      "anchor": "breakaway",
+      "status": "decorative",
+      "reason": "Bonded rail carrier outside the stair. Collision belongs to the existing railing.",
+      "shapes": [],
+      "intact": "panel",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "support",
+      "colour": "#45484a",
+      "roughness": 0.52
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "panel",
+      "size": [
+        0.88,
+        0.024,
+        0.001
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "probes": [],
+  "files": {
+    "printed-l0.glb": {
+      "sha256": "c1c6ccd2a9ac1707ea8a7eec81e4e46d838395b4caa951501718be3a02b2cfa2",
+      "canonical": "6d0beddd1f14aaf9da376fd96f2b1752e7a6df41b7676a2d7309ceba1698d02c",
+      "bytes": 5448,
+      "textureBytes": 0,
+      "dimensions": [
+        1.2200000286102295,
+        0.8659999966621399,
+        0.039000000804662704
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 60,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 180
+            }
+          ]
+        }
+      },
+      "triangles": 60,
+      "colourDraws": 1
+    },
+    "printed-l1.glb": {
+      "sha256": "c66c54c73babbfedc4cfc06aafa8f37b24616dce79e2bc239d0bafd303047a25",
+      "canonical": "6cda0d64fce8af17adc90ff3de5855f66d9108d37d5e9a3116f13c65664df554",
+      "bytes": 5448,
+      "textureBytes": 0,
+      "dimensions": [
+        1.2200000286102295,
+        0.8659999966621399,
+        0.039000000804662704
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 60,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 180
+            }
+          ]
+        }
+      },
+      "triangles": 60,
+      "colourDraws": 1
+    },
+    "printed-l2.glb": {
+      "sha256": "9ebca8c0c31a349f8e81b531dec1f405c66993ffd53c6f126e78b2240fa8fa3d",
+      "canonical": "356ddd50439309151e66bfb4aa79f021b7a0ecbcc94e35f3c105c86a5e8cc7c1",
+      "bytes": 6484,
+      "textureBytes": 0,
+      "dimensions": [
+        1.2200000286102295,
+        0.8659999966621399,
+        0.039000000804662704
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 60,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "support",
+              "first": 0,
+              "count": 180
+            }
+          ]
+        }
+      },
+      "triangles": 60,
+      "colourDraws": 1
+    }
+  },
+  "peak": {
+    "printed": {
+      "triangles": 1440,
+      "colourDraws": 24,
+      "shadowDraws": 24,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

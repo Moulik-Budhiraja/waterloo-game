@@ -1,5 +1,6 @@
 import {Color,Material,Mesh,MeshBasicMaterial,WebGLRenderTarget,Raycaster,Vector2} from 'three'
 import {registerCapture} from '../capture-harness/thing.ts'
+import {local} from '../../geo.ts'
 import {frames,hall,surveyed} from './inventory.ts'
 import type {Environment,Fixture} from './render.ts'
 import type {Plates} from './index.ts'
@@ -18,18 +19,23 @@ export function install(env:Environment,owner:Plates){
   const run=()=>owner.live.get(room())!
   const pose=(mode='player')=>{
     const r=room(),c=ctx.camera
-    const at=(u:number,v:number)=>r.world(44.776+u,-53.028+v)
-    const [x,z]=at(-.56,1.48)
-    ctx.player.teleport(x,r.y,z,r.yaw-.38)
-    game().chase.place(r.yaw-.38,.08)
+    const lift=mode.startsWith('lift-')
+    if(lift)mode=mode.slice(5)
+    const bank=r.elevators.find(e=>e.name==='Concourse')!
+    const angle=lift?bank.angle:r.yaw
+    const yaw=angle+(lift?.82:-.38)
+    const at=(u:number,v:number)=>lift?local(bank.x,bank.z,angle,u,v):r.world(44.776+u,-53.028+v)
+    const [x,z]=lift?at(2,.4):at(-.56,1.48)
+    ctx.player.teleport(x,r.y,z,yaw)
+    game().chase.place(yaw,.08)
     game().update(0,true)
     if(mode==='overhead'){
       c.position.set(x,c.position.y+17,z)
-      c.rotation.set(-Math.PI/2,r.yaw-.38,0,'YXZ')
+      c.rotation.set(-Math.PI/2,yaw,0,'YXZ')
     }else if(mode!=='player'){
       const wide=mode==='wide'
-      const [p,q]=wide?at(-1.64,3.32):at(.08,.46)
-      const [u,v]=wide?at(0,0):at(.978,.46)
+      const [p,q]=lift?(wide?at(4.4,1.25):at(2.68,-2.53)):(wide?at(-1.64,3.32):at(.08,.46))
+      const [u,v]=lift?(wide?at(0,-1.41):at(1.36,-2.53)):(wide?at(0,0):at(.978,.46))
       c.position.set(p,r.y+(wide?2.43:1.57),q)
       c.lookAt(u,r.y+(wide?1.5:1.53),v)
       c.fov=wide?78:55
@@ -104,7 +110,7 @@ export function install(env:Environment,owner:Plates){
       pose()
       await run().start({})
     },
-    pose,freezeActors:()=>game().freeze(),
+    pose,directions:()=>owner.service.directions('DC','corridor'),freezeActors:()=>game().freeze(),
     fixture:(fixture?:Fixture)=>run().start({fixture}),
     hold:(enabled=true)=>owner.hold(enabled),
     advance:(ms:number)=>owner.clock.advance(ms),

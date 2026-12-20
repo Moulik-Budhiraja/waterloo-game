@@ -10,7 +10,7 @@ const asset=JSON.parse(readFileSync('public/assets/things/room-plates/plate/mani
 const digests=[0,1].map(i=>asset.files['printed-l'+i+'.glb'].sha256)
 const views=Object.entries(levels[1]).filter(([,v])=>v.pass&&v.saved>0).map(([key])=>key)
 assert(views.length>0)
-const samples=state.rows.map(({opening,mount:{position,yaw}})=>{
+const samples=state.rows.slice(0,4).map(({opening,mount:{position,yaw}})=>{
   const data=[]
   for(const key of views){
     const {eye,projection,mask}=read(key)

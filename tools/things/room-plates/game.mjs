@@ -4,6 +4,7 @@ import {join,resolve,sep} from 'node:path'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {chromium} from 'playwright-core'
+import {landings,follow} from './landings.mjs'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle,boundary} from '../../../src/things/capture-harness/browser.mjs'
 import {roomProbe} from '../campus-room-registry/roomProbe.mjs'
@@ -64,7 +65,7 @@ async function trial(browser,url,production){
     })
     const prefix=production?'production':'initial'
     save(prefix,initial)
-    console.log(prefix,initial.gpu,initial.eye,initial.state.stage,initial.state.reason,initial.state.ids)
+    console.log(prefix,initial.gpu,initial.eye,initial.state.stage,initial.state.reason,initial.state.ids.length)
     assert(initial.same&&!initial.info.blocked&&!initial.info.wet)
     assert(!/swiftshader|llvmpipe|software/i.test(initial.gpu))
     if(production){
@@ -73,25 +74,39 @@ async function trial(browser,url,production){
       return
     }
     assert.equal(initial.state.stage,'ready')
-    assert.equal(initial.state.ids.length,4)
+    assert.equal(initial.state.ids.length,106)
     assert(initial.state.split)
     const sample=await evaluate(()=>qa.sample())
     assert.equal(sample.family,'plastics')
     assert.equal(sample.seed,12345)
     save('surface',sample)
-    const start=await evaluate(boundary,{tick:0,views:[]})
-    save('actors',start.actors)
-    await evaluate(actors=>{window.savedActors=actors},start.actors)
+    // Discover both streaming regions first. Switching the player
+    // reselects traffic and residents. Freeze after the zero update in
+    // each region, and only restore that region's own actor list.
+    for(const mode of ['lift-player','player']){
+      await evaluate(mode=>qa.pose(mode),mode)
+      await evaluate(boundary,{tick:0,views:[]})
+    }
+    await evaluate(()=>{window.snapshots={}})
     async function take(mode,name=mode){
-      const {png,...data}=await evaluate(mode=>{
+      const {png,...data}=await evaluate(async mode=>{
         const camera=walk.chase.camera
         camera.copy(normal)
-        probe.replay(savedActors)
+        qa.pose(mode)
+        await __take.drain()
+        const region=mode.startsWith('lift-')?'lift':'hall'
+        const {crowd,traffic}=walk
+        snapshots[region]??={
+          people:crowd.selected.map(({id,x,y,z,a,action,route})=>[id,x,y,z,a,action,route?.tag,route?.phase,route?.time]),
+          traffic:traffic.visible.map(({id,x,z,segment,s,velocity})=>[id,x,z,segment,s,velocity]),seed:__take.seed
+        }
+        probe.replay(snapshots[region])
+        camera.copy(normal)
         qa.pose(mode)
         walk.render();walk.render()
         const info=walk.info(),png=walk.renderer.domElement.toDataURL().split(',')[1]
         const mask=qa.mask()
-        const data={png,info,mask,trace:mode==='overhead'?qa.trace(mask):[],eye:camera.position.toArray(),matrix:camera.matrixWorld.toArray(),
+        const data={png,info,mask,trace:mode==='overhead'?qa.trace(mask.slice(0,10)):[],eye:camera.position.toArray(),matrix:camera.matrixWorld.toArray(),
           projection:camera.projectionMatrix.toArray()}
         camera.copy(normal)
         return data
@@ -101,41 +116,63 @@ async function trial(browser,url,production){
       console.log(name,data.mask.length,data.info.calls,data.info.triangles,data.eye)
       return data
     }
-    await evaluate(()=>qa.level(0))
-    const full={}
-    for(const view of ['player','wide','detail','overhead'])full[view]=await take(view)
-    const record={views:{},levels:{},timeline:[],walks:[]}
-    const views=Object.keys(full)
-    for(const view of views){
-      if(view!=='overhead')assert(full[view].mask.length>0,view+' missing mask')
+    const liftViews=['lift-player','lift-wide','lift-detail']
+    if(process.argv.includes('--walk')){
+      await follow({page,evaluate,save,out})
+      assert.deepEqual(errors,[])
+      return
     }
+    if(process.argv.includes('--inspect')||process.argv.includes('--fixtures')){
+      for(const view of liftViews)await take(view)
+      if(process.argv.includes('--fixtures'))await landings({evaluate,take,save,out,initial})
+      if(process.argv.includes('--route'))await follow({page,evaluate,save,out})
+      assert.deepEqual(errors,[])
+      return
+    }
+    const record={views:{},levels:{1:{},2:{},auto:{}},timeline:[],walks:[]}
+    const hallViews=['player','wide','detail','overhead'],views=[...hallViews,...liftViews]
     const pixels=async name=>{
       const image=await loadImage(join(out,name+'.png'))
       const ctx=createCanvas(1440,900).getContext('2d')
       ctx.drawImage(image,0,0)
       return ctx.getImageData(0,0,1440,900).data
     }
-    for(const level of [1,2,'auto']){
-      const state=await evaluate(async level=>{await qa.level(level);return qa.settled()},level)
+    // Hold the same resident pool for each pair. A round trip between
+    // streamed regions can reassign a pedestrian's rig even at zero dt.
+    // Sweep the two regions, and their auto views, in reverse order.
+    const measure=process.argv.includes('--measure')
+    for(const region of [liftViews,hallViews]){
+      const state=await evaluate(async()=>{await qa.level(0);return qa.settled()})
       assert.equal(state.stage,'ready')
-      record.levels[level]={}
-      for(const view of level==='auto'?[...views].reverse():views){
-        const key='level-'+level+'-'+view
-        const other=await take(view,key)
-        assert.deepEqual(other.matrix,full[view].matrix)
-        assert.deepEqual(other.projection,full[view].projection)
-        const a=await pixels(view),b=await pixels(key)
-        let max=0,changed=0
-        for(let i=0;i<a.length;i++)if(a[i]!==b[i]){changed++;max=Math.max(max,Math.abs(a[i]-b[i]))}
-        const before=new Set(full[view].mask),after=new Set(other.mask)
-        const flips=[...before].filter(k=>!after.has(k)).length+[...after].filter(k=>!before.has(k)).length
-        const pass=!flips&&max<=2
-        const saved=full[view].info.triangles-other.info.triangles
-        console.log('comparison',level,view,{max,changed,flips,saved,pass})
-        record.levels[level][view]={max,changed,flips,saved,pass}
-        if(level==='auto')assert(pass)
+      const full={}
+      for(const view of region){
+        full[view]=await take(view)
+        if(view!=='overhead')assert(full[view].mask.length>0,view+' missing mask')
+      }
+      save('actors',await evaluate(()=>snapshots))
+      for(const level of measure?[1]:[1,2,'auto']){
+        const state=await evaluate(async level=>{await qa.level(level);return qa.settled()},level)
+        assert.equal(state.stage,'ready')
+        for(const view of level==='auto'?[...region].reverse():region){
+          const key='level-'+level+'-'+view
+          const other=await take(view,key)
+          assert.deepEqual(other.matrix,full[view].matrix)
+          assert.deepEqual(other.projection,full[view].projection)
+          const a=await pixels(view),b=await pixels(key)
+          let max=0,changed=0
+          for(let i=0;i<a.length;i++)if(a[i]!==b[i]){changed++;max=Math.max(max,Math.abs(a[i]-b[i]))}
+          const before=new Set(full[view].mask),after=new Set(other.mask)
+          const flips=[...before].filter(k=>!after.has(k)).length+[...after].filter(k=>!before.has(k)).length
+          const pass=!flips&&max<=2
+          const saved=full[view].info.triangles-other.info.triangles
+          console.log('comparison',level,view,{max,changed,flips,saved,pass})
+          record.levels[level][view]={max,changed,flips,saved,pass}
+          if(level==='auto')assert(pass)
+        }
+        save('result',record)
       }
     }
+    if(measure){assert.deepEqual(errors,[]);return}
     for(const view of views){
       const result=await evaluate(mode=>{
         const camera=walk.chase.camera
@@ -160,9 +197,10 @@ async function trial(browser,url,production){
       },view)
       console.log('paired cost',view,result)
       record.views[view]=result
-      assert(result.calls<=16&&result.triangles<=50000)
+      assert(result.calls<=12&&result.triangles<=50000)
     }
     save('result',record)
+    await landings({evaluate,take,save,out,initial})
     const stats=()=>evaluate(()=>qa.stats())
     const wait=async stage=>{
       await page.waitForFunction(stage=>qa.stats().stage===stage,stage)
@@ -170,7 +208,7 @@ async function trial(browser,url,production){
     }
     const ids=initial.state.ids
     assert(Object.values(record.levels.auto).some(v=>v.pass&&v.saved>0))
-    for(const [i,row] of initial.state.rows.entries()){
+    for(const [i,row] of initial.state.rows.slice(0,4).entries()){
       const photo=await evaluate(({position,yaw})=>{
         const c=walk.chase.camera,[x,y,z]=position
         c.position.set(x+.60*Math.sin(yaw),y+.01,z+.60*Math.cos(yaw))
@@ -197,7 +235,7 @@ async function trial(browser,url,production){
       if(fixture.fault)assert.match(s.reason,/Unsupported/)
       assert.equal(row.number,fixture.display??(fixture.fault?'3522A':'1350'))
       assert.equal(row.domes,fixture.tactile?12:0)
-      assert(s.rows.slice(1).every(r=>r.number==='1350'&&!r.raised&&r.header==='DC'))
+      assert(s.rows.slice(1,4).every(r=>r.number==='1350'&&!r.raised&&r.header==='DC'))
       if(!fixture.fault)await take('detail',fixture.tactile?'tactile':fixture.noHeader?'flat':fixture.display??'restored')
     }
     for(const mode of ['player','wide','detail'])await take(mode,'restored-'+mode)
@@ -241,7 +279,7 @@ async function trial(browser,url,production){
     await evaluate(()=>qa.retry())
     assert.equal((await stats()).sets,1)
     await evaluate(()=>qa.damage())
-    assert.equal((await stats()).ids.length,3)
+    assert.equal((await stats()).ids.length,ids.length-1)
     const reloaded=await evaluate(async()=>{
       const {rooms}=walk,r=rooms.active,l=r.l
       rooms.enter(undefined)
@@ -263,8 +301,8 @@ async function trial(browser,url,production){
     assert.equal(stale.published,repaired.published)
     assert.match(stale.reason,/Stale revision/)
     await evaluate(()=>qa.revision())
-    const replay=await evaluate(boundary,{tick:0,views:[]})
-    await evaluate(actors=>{window.savedActors=actors},replay.actors)
+    await evaluate(boundary,{tick:0,views:[]})
+    await evaluate(()=>{window.snapshots={}})
     for(const mode of ['player','wide','detail'])await take(mode,'repaired-'+mode)
     save('result',record)
     // Walk the same diagonal under the closer in dry daylight, in rain at
@@ -282,10 +320,12 @@ async function trial(browser,url,production){
       await page.keyboard.down('w')
       let end
       try{
+        for(let step=0;step<6;step++)await evaluate(()=>{
+          window.tick=window.tick??0
+          for(let i=0;i<15;i++)__take.advance(++window.tick)
+        })
         end=await evaluate(()=>{
           const r=walk.rooms.active
-          window.tick=window.tick??0
-          for(let i=0;i<90;i++)__take.advance(++window.tick)
           walk.render()
           return {local:r.toRoom([walk.p.x,walk.p.z]),info:walk.info(),title:walk.rooms.title(walk.p),
             ids:qa.stats().ids,sky:walk.waterloo.value.sky,minute:walk.waterloo.value.minute}
@@ -302,6 +342,7 @@ async function trial(browser,url,production){
     await walkThrough('Rain',1260)
     await walkThrough('Clear',720,true)
     await evaluate(async()=>{await qa.retry();walk.controls.clear()})
+    await follow({page,evaluate,save,out})
     const away=await evaluate(async()=>{
       if(!await walk.go(57.8,58.1,1.438,.35))throw Error('Away rejected')
       await __take.drain()
@@ -309,7 +350,7 @@ async function trial(browser,url,production){
     })
     console.log('unloaded',away)
     assert.equal(away.handles,0)
-    assert.deepEqual(away.rooms,ids.map(id=>[id,false]))
+    assert.deepEqual(away.rooms,ids.slice(0,4).map(id=>[id,false]))
     const back=await evaluate(async c=>{
       if(!await walk.go(...c.pose))throw Error('Return rejected')
       const r=walk.rooms.load(walk.plan.layouts.find(l=>l.b.ref==='DC'),1)

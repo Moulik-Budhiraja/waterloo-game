@@ -1,3 +1,4 @@
+import {surveyOpening} from './things/room-plates/inventory.ts'
 import {Room} from './room.ts'
 import {BOARD,BRICK,CARPET,GLASS,LIGHT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {amber,half,ink,ivory,mahogany,oak,pi,red,silver,teal} from './furniture.ts'
@@ -74,14 +75,16 @@ function surveyedRooms(r:Room) {
               const [u,v]=local(...a,yaw,t+clear*j,0)
               m.box(u,1.176,v,.063,2.364,.163,aqua,0,yaw)
             }
-            if(!posted&&(name||ref)){
-              const label=name||'DC '+ref
-              for(const j of [-1,1]){
-                const [u,v]=local(...pos,yaw,0,j*.101)
-                r.label(label,u,2.616,v,clear*2-.037,.292,yaw+(j>0?0:pi),ink,ivory)
+            surveyOpening(r,{ref,name,x:pos[0],z:pos[1],yaw,clear,glazed:conf||study,ring:points},()=>{
+              if(!posted&&(name||ref)){
+                const label=name||'DC '+ref
+                for(const j of [-1,1]){
+                  const [u,v]=local(...pos,yaw,0,j*.101)
+                  r.label(label,u,2.616,v,clear*2-.037,.292,yaw+(j>0?0:pi),ink,ivory)
+                }
+                posted=true
               }
-              posted=true
-            }
+            })
           }
         }
         start=Math.max(t+clear,start)

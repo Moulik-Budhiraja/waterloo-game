@@ -1,6 +1,6 @@
 import type {Room} from '../../room.ts'
 import type {BuildingRooms} from '../campus-room-registry/index.ts'
-import {dais,hallZ} from '../../davis-plan.ts'
+import {dais,hallX,hallZ} from '../../davis-plan.ts'
 import {Batch} from '../../mesh.ts'
 import type {Material,Mesh} from 'three'
 
@@ -30,15 +30,22 @@ export const frames=([1,-1] as const).flatMap(d=>[true,false].map(outer=>{
     y:1.53,normal:outer?-1:1,side:'corridor'
   })
 }))
-export type Frame=typeof frames[number]
+export const westFrames=frames.map(f=>{
+  const corridor=f.d===1?'1841E':'1841F',opening=corridor+(f.outer?'-outer':'-inner')
+  return Object.freeze({...f,corridor,opening,id:parent+'/1/'+opening+'/corridor',
+    door:'osm:node/'+(f.d===1?'2882855507':'2882855585'),support:f.support.replace('1842','1841'),
+    x:hallX(f.x,-1),normal:-f.normal})
+})
+export type Frame=typeof frames[number]|typeof westFrames[number]
 export function resolveDoor(r:Room,h:BuildingRooms,f:Frame){
-  const [east,south]=r.world(dais.rear,hallZ+f.d*dais.entry)
+  const side=f.corridor.startsWith('1841')?-1:1
+  const [east,south]=r.world(hallX(dais.rear,side),hallZ+f.d*dais.entry)
   const found=h.byDoor(f.door).filter(row=>row.parent===parent&&!row.retired&&row.levels.includes(r.level)&&
     row.doors.some(a=>a.id===f.door&&a.verified&&a.level===r.level&&a.side===f.side&&a.corridor===f.corridor&&
-      a.height===0&&a.facing!==null&&Math.abs(a.facing-r.yaw+Math.PI/2)<.001&&Math.hypot(a.east-east,a.south-south)<=.001))
-  const record=h.get(hall)
-  if(!surveyed(r)||found.length!==1||found[0].id!==hall||record.status!=='found'||!record.record.number||
-    record.record.number!==found[0].label||!h.floor(r.level).some(row=>row.id===hall))throw Error('Unmatched '+f.id+' '+f.door)
+      a.height===0&&a.facing!==null&&Math.abs(a.facing-r.yaw+side*Math.PI/2)<.001&&Math.hypot(a.east-east,a.south-south)<=.001))
+  const record=side===1?h.get(hall):h.find('1351',1)
+  if(!surveyed(r)||found.length!==1||record.status!=='found'||found[0].id!==record.record.id||!record.record.number||
+    record.record.number!==found[0].label||!h.floor(r.level).some(row=>row.id===record.record.id))throw Error('Unmatched '+f.id+' '+f.door)
   return record.record
 }
 
@@ -53,29 +60,51 @@ export function record(r:Room,role:Entry['role'],text:string,u:number,h:number,v
 type Range={id:string,start:number,end:number}
 const ranges=new WeakMap<Room,Range[]>()
 export const enabled=new WeakSet<Room['gfx']>()
+// The additional survey joins are for the private draft only. Count the
+// constructed gaps here, before the builder discards its local transforms.
+export const previewFloor=new WeakSet<Room['gfx']>()
+export type Opening={ref?:string,name?:string,x:number,z:number,yaw:number,clear:number,
+  glazed:boolean,ring:[number,number][],start:number,end:number}
+export const openings=new WeakMap<Room,Opening[]>()
+export function surveyOpening(r:Room,entry:Omit<Opening,'start'|'end'>,draw:()=>void){
+  const start=r.m.indices.length
+  draw()
+  if(!surveyed(r)||!previewFloor.has(r.gfx))return
+  let list=openings.get(r)
+  if(!list)openings.set(r,list=[])
+  list.push({...entry,start,end:r.m.indices.length})
+}
+// 1330 is an open area in the registry. It cannot be assigned a room ID.
+export function identified(o:Opening){return !!(o.ref||o.name)&&o.ref!=='1330'}
 export const fallback=new WeakMap<Room,Mesh>()
 export function vestibule(r:Room,emit:()=>void){
   const start=r.m.indices.length
   emit()
   if(!surveyed(r))return
   const c=candidates.get(r)?.at(-1)
-  if(!c||c.start<start||c.role!=='plate'||c.text!=='DC 1350')return
-  const f=frames.find(f=>Math.abs(c.z-f.frameZ-f.d*.172)<1e-6&&Math.cos(c.yaw)*f.d>.999999&&
-    Math.abs(c.x-44.776)<1e-6&&Math.abs(c.y-2.59)<1e-6)
+  if(!c||c.start<start||c.role!=='plate')return
+  const west=c.text==='DC 1351'&&previewFloor.has(r.gfx)
+  if(!west&&c.text!=='DC 1350')return
+  const f=(west?westFrames:frames).find(f=>Math.abs(c.z-f.frameZ-f.d*.172)<1e-6&&Math.cos(c.yaw)*f.d>.999999&&
+    Math.abs(c.x-hallX(44.776,west?-1:1))<1e-6&&Math.abs(c.y-2.59)<1e-6)
   if(!f)return
   let list=ranges.get(r)
   if(!list)ranges.set(r,list=[])
   list.push({id:f.id,start,end:r.m.indices.length})
 }
 
-// The light owner sees the original batch first. Move just the four complete
-// decorative ranges. Preserve the hardware, camera, envelope and atlas keys.
+// The light owner sees the original batch first. Move complete decorative
+// ranges only. Preserve the hardware, camera, envelope and atlas keys.
 export function separate(r:Room,material:Material){
   if(!enabled.has(r.gfx))return
-  const list=ranges.get(r)
-  if(!list||list.length!==4||new Set(list.map(q=>q.id)).size!==4)return
+  const draft=previewFloor.has(r.gfx),expected=draft?8:4
+  const list=ranges.get(r)?.slice()
+  if(!list||list.length!==expected||new Set(list.map(q=>q.id)).size!==expected)return
+  if(draft)for(const entry of openings.get(r)??[]){
+    if(entry.end>entry.start&&identified(entry))list.push({...entry,id:entry.ref??entry.name!})
+  }
   const m=r.m,b=new Batch(),map=new Map<number,number>()
-  for(const {start,end} of list.reverse()){
+  for(const {start,end} of list.sort((a,b)=>b.start-a.start)){
     for(const i of m.indices.splice(start,end-start)){
       if(!map.has(i)){
         map.set(i,b.kinds.length)

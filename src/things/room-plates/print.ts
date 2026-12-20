@@ -1,6 +1,6 @@
 import {DataTexture,RedFormat,LinearFilter,LinearMipmapLinearFilter,Vector4,Color,type Material} from 'three'
 
-type Ink={box:Vector4,tile:Vector4}
+export type Ink={box:Vector4,tile:Vector4}
 export function layout(text:string,width:(ch:string)=>number,pictogram=false){
   if(!text.trim())throw Error('Missing printed identifier')
   const field=pictogram?166:212
@@ -32,10 +32,10 @@ export async function atlas(signal:AbortSignal){
   texture.magFilter=LinearFilter
   texture.generateMipmaps=true
   texture.minFilter=LinearMipmapLinearFilter
-  function compose(header:string,number:string){
+  function compose(header:string,number:string,pictogram=false){
     const ink:Ink[]=[]
     function row(text:string,size:number,y:number){
-      let x=-106
+      let x=-106+(pictogram?46:0)
       for(const c of text){
         if(c===' '){x+=8;continue}
         const {width,height,tile}=glyph(c)
@@ -46,11 +46,11 @@ export async function atlas(signal:AbortSignal){
       }
     }
     if(header)row(header,12,38)
-    for(const line of layout(number,c=>glyph(c).width))row(line.text,line.size,line.y)
+    for(const line of layout(number,c=>glyph(c).width,pictogram))row(line.text,line.size,line.y)
     texture.needsUpdate=true
     return ink
   }
-  return {texture,compose}
+  return {texture,compose,glyph}
 }
 
 // Compose ink on the actual insert. Use a padded cell and clamp the sampled

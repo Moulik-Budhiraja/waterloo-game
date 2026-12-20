@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "item": "room-plates",
+  "model": "paper",
+  "budget": "small",
+  "seed": 12345,
+  "reference": "stop",
+  "origin": "mount",
+  "sources": [
+    {
+      "url": "https://uwaterloo.ca/facilities/policies-guidelines/interior-signage",
+      "date": "2008-01-09",
+      "dimensions": [
+        0.279,
+        0.216,
+        0.00425
+      ],
+      "basis": "Chosen DC dimensions and finish. The policy establishes placement and limits only."
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../panels.py",
+      "sha256": "8672418646c9f5bc3d7ebc41fddfff9280a66bf4c12267866382b6d6a64c98a5"
+    }
+  ],
+  "variants": [
+    {
+      "id": "printed",
+      "tint": {},
+      "outputs": [
+        "printed-l0.glb",
+        "printed-l1.glb",
+        "printed-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.279,
+        0.225,
+        0.00425
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.279,
+        0.225,
+        0.00425
+      ],
+      "maxInstances": 24,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.279,
+        0.225,
+        0.00425
+      ],
+      "maxInstances": 96,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "panel",
+      "parent": null,
+      "slots": [
+        "insert",
+        "tape"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.006,
+      "anchor": "breakaway",
+      "status": "decorative",
+      "reason": "Bonded assembly. The fixed wall retains collision.",
+      "shapes": [],
+      "intact": "panel",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "insert",
+      "colour": "#f4f0df",
+      "roughness": 0.82
+    },
+    {
+      "id": "tape",
+      "colour": "#fffbea",
+      "roughness": 0.18
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "panel",
+      "size": [
+        0.279,
+        0.216,
+        0.001
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "probes": []
+}

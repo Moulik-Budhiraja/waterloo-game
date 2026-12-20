@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "item": "room-plates",
+  "model": "paper",
+  "budget": "small",
+  "seed": 12345,
+  "reference": "stop",
+  "origin": "mount",
+  "sources": [
+    {
+      "url": "https://uwaterloo.ca/facilities/policies-guidelines/interior-signage",
+      "date": "2008-01-09",
+      "dimensions": [
+        0.279,
+        0.216,
+        0.00425
+      ],
+      "basis": "Chosen DC dimensions and finish. The policy establishes placement and limits only."
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../panels.py",
+      "sha256": "8672418646c9f5bc3d7ebc41fddfff9280a66bf4c12267866382b6d6a64c98a5"
+    }
+  ],
+  "variants": [
+    {
+      "id": "printed",
+      "tint": {},
+      "outputs": [
+        "printed-l0.glb",
+        "printed-l1.glb",
+        "printed-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.279,
+        0.225,
+        0.00425
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.279,
+        0.225,
+        0.00425
+      ],
+      "maxInstances": 24,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.279,
+        0.225,
+        0.00425
+      ],
+      "maxInstances": 96,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "panel",
+      "parent": null,
+      "slots": [
+        "insert",
+        "tape"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.006,
+      "anchor": "breakaway",
+      "status": "decorative",
+      "reason": "Bonded assembly. The fixed wall retains collision.",
+      "shapes": [],
+      "intact": "panel",
+      "replacement": null
+    }
+  ],
+  "slots": [
+    {
+      "id": "insert",
+      "colour": "#f4f0df",
+      "roughness": 0.82
+    },
+    {
+      "id": "tape",
+      "colour": "#fffbea",
+      "roughness": 0.18
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "panel",
+      "size": [
+        0.279,
+        0.216,
+        0.001
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "probes": [],
+  "files": {
+    "printed-l0.glb": {
+      "sha256": "11dde3e944dc769c56ec6ad75a89f96ae92ff7fb8f7598f80d151a53865f1124",
+      "canonical": "298410d4d1ee94613e292caa48fe330cf5897731e6f7141e30a97e4b97eb9920",
+      "bytes": 8580,
+      "textureBytes": 0,
+      "dimensions": [
+        0.27900001406669617,
+        0.22500000149011612,
+        0.0042500002309679985
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 108,
+          "colourDraws": 2,
+          "shadowDraws": 2,
+          "ranges": [
+            {
+              "slot": "insert",
+              "first": 0,
+              "count": 156
+            },
+            {
+              "slot": "tape",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        }
+      },
+      "triangles": 108,
+      "colourDraws": 2
+    },
+    "printed-l1.glb": {
+      "sha256": "b12a880bc2587d629d8de61edf971c896021eba73e95c95f2b68810ae5c7feb3",
+      "canonical": "c9e5c5d41ca0445c9cdecc0e233c1a5de76edda7264b089a3f5a3d872010ba42",
+      "bytes": 7280,
+      "textureBytes": 0,
+      "dimensions": [
+        0.27900001406669617,
+        0.22500000149011612,
+        0.0042500002309679985
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 84,
+          "colourDraws": 2,
+          "shadowDraws": 2,
+          "ranges": [
+            {
+              "slot": "insert",
+              "first": 0,
+              "count": 84
+            },
+            {
+              "slot": "tape",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        }
+      },
+      "triangles": 84,
+      "colourDraws": 2
+    },
+    "printed-l2.glb": {
+      "sha256": "c330cf0703b1d659f1b3a13d1c26c15251c951dec95c530e0b85a70ce4c3d3e3",
+      "canonical": "7c7e0262e5bb12f92cf0904357090ea6c53fd19bfac56a93de91605bf6c8fdc4",
+      "bytes": 7588,
+      "textureBytes": 0,
+      "dimensions": [
+        0.27900001406669617,
+        0.22500000149011612,
+        0.0042500002309679985
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 84,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "insert",
+              "first": 0,
+              "count": 252
+            }
+          ]
+        }
+      },
+      "triangles": 84,
+      "colourDraws": 1
+    }
+  },
+  "peak": {
+    "printed": {
+      "triangles": 10944,
+      "colourDraws": 160,
+      "shadowDraws": 160,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

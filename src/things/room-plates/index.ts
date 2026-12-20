@@ -1,6 +1,6 @@
 import type {Room} from '../../room.ts'
 import type {CampusRooms} from '../campus-room-registry/index.ts'
-import {enabled,fallback,frames,parent,surveyed} from './inventory.ts'
+import {enabled,fallback,frames,parent,surveyed,previewFloor} from './inventory.ts'
 import {inspectWall} from './contact.ts'
 import {makeKit,type Kit,type Environment,type Input} from './render.ts'
 
@@ -44,9 +44,12 @@ function scope(){
 export function createPlates(env:Environment,rooms:CampusRooms){
   const {renderer,ctx,qa,library}=env
   if(rooms.status==='ready'&&(qa||rooms.coverage().manifest.complete))enabled.add(ctx.gfx)
+  if(qa&&rooms.status==='ready')previewFloor.add(ctx.gfx)
   const live=new Map<Room,ReturnType<typeof mount>>()
   const listeners=new Set<(event:Notice)=>void>()
   const damage=new Set<string>()
+  let paperClosed=false
+  const hidden=(row:Row)=>damage.has(row.id)||(paperClosed&&'kind' in row&&row.kind==='paper')
   const history:Notice[]=[]
   const pending=new Map<number,Pending>()
   const clock=new TestClock()
@@ -68,11 +71,16 @@ export function createPlates(env:Environment,rooms:CampusRooms){
       s.retain(()=>{release();handles--})
     }
     const revision=rooms.status==='ready'?rooms.coverage().revision:''
-    const announce=(event:Notice['event'],ids=frames.map(f=>f.id))=>{
+    const announce=(event:Notice['event'],ids=(current?.kit.rows??frames).map(f=>f.id))=>{
       publish({event,parent,floor:r.level,generation,revision,ids,cause:reason})
     }
     function sync(){
       if(old)old.visible=!current
+      current?.kit.batch?.sync(damage)
+      if(current?.kit.floor){
+        const removed=paperClosed?new Set([...damage,...current.kit.rows.filter(hidden).map(row=>row.id)]):damage
+        current.kit.floor.sync(removed)
+      }
       if(current)for(const child of current.kit.group.children)child.visible=!damage.has(child.name)
     }
     function invalidate(){
@@ -83,15 +91,19 @@ export function createPlates(env:Environment,rooms:CampusRooms){
     function release(){
       if(stage==='released')return
       invalidate()
+      const ids=current?.kit.rows.map(row=>row.id)
       current?.dispose()
       current=undefined
       stage='released'
       reason=null
       sync()
-      announce('platesRemoved')
+      announce('platesRemoved',ids)
     }
     function start(input:Input=verified){
       invalidate()
+      // A closure invalidates guidance immediately, even if printing the
+      // replacement fails. Only reopen when a compatible floor publishes.
+      if(input.fixture?.closed){paperClosed=true;sync()}
       attempts=0
       reason=null
       const id=generation
@@ -147,6 +159,7 @@ export function createPlates(env:Environment,rooms:CampusRooms){
             current={kit,dispose:job.dispose,generation:id}
             building=undefined
             verified=input
+            paperClosed=!!input.fixture?.closed
             r.group.add(kit.group)
             previous?.dispose()
             catalogue=kit.rows
@@ -171,22 +184,22 @@ export function createPlates(env:Environment,rooms:CampusRooms){
       return ready=run().catch(failed)
     }
     function update(support:string,removed:boolean){
-      const f=frames.find(f=>f.support===support)
-      if(!f||damage.has(f.id)===removed)return
-      if(removed)damage.add(f.id)
+      const rows=current?.kit.rows.filter(f=>f.support===support&&damage.has(f.id)!==removed)??[]
+      if(!rows.length)return
+      for(const f of rows)if(removed)damage.add(f.id)
       else damage.delete(f.id)
       sync()
-      if(current)announce(removed?'platesRemoved':'platesReady',[f.id])
+      announce(removed?'platesRemoved':'platesReady',rows.map(f=>f.id))
     }
     function stats(){
       const k=current?.kit
-      const rows=k?.rows.filter(row=>!damage.has(row.id))??[]
-      const costs=rows.map(row=>k?.group.getObjectByName(row.id)?.children[1]?.visible?row.medium:row.cost)
+      const rows=k?.rows.filter(row=>!hidden(row))??[]
+      const costs=rows.filter(row=>!('kind' in row)).map(row=>(k?.batch?.root??k?.group.getObjectByName(row.id))?.children[1]?.visible?row.medium:row.cost)
       return {stage,generation,published:current?.generation??null,attempts,reason,revision,
         rows,ids:rows.map(r=>r.id),old:old?.visible??true,split:!!old,handles,
         bytes:k?.bytes??0,geometry:k?.geometry??0,downloads:k?.downloads??0,peak,level:k?.level??null,
-        calls:costs.reduce((n,c)=>n+c.colourDraws,0),triangles:costs.reduce((n,c)=>n+c.triangles,0),
-        sets:r.group.children.filter(o=>o.name==='DC 1350 plates').length,history:history.slice()}
+        calls:(k?.floor?.calls??0)+(k?.batch?costs.slice(0,1):costs).reduce((n,c)=>n+c.colourDraws,0),triangles:(k?.floor?.triangles??0)+costs.reduce((n,c)=>n+c.triangles,0),
+        sets:r.group.children.filter(o=>o.name==='DC floor signs').length,history:history.slice()}
     }
     const lights=r.ready
     ready=lights.then(async()=>{if(stage==='idle')await start()})
@@ -218,21 +231,21 @@ export function createPlates(env:Environment,rooms:CampusRooms){
   ctx.rooms.rendered.add(rendered)
   for(const room of ctx.rooms.live.values())for(const layer of room.layers??[room])rendered(layer)
   ctx.onCleanup(()=>{
-    enabled.delete(ctx.gfx)
+    enabled.delete(ctx.gfx);previewFloor.delete(ctx.gfx)
     renderer.domElement.removeEventListener('webglcontextrestored',restored)
     ctx.rooms.rendered.delete(rendered)
     for(const run of live.values())run.release()
     live.clear();pending.clear();listeners.clear()
   })
   function select(fn:(row:Row)=>boolean){
-    return Object.freeze(catalogue.filter(fn).map(row=>Object.freeze({...row,active:!damage.has(row.id),
-      resident:[...live.values()].some(run=>run.kit?.rows.includes(row))&&!damage.has(row.id)})))
+    return Object.freeze(catalogue.filter(fn).map(row=>Object.freeze({...row,active:!hidden(row),
+      resident:[...live.values()].some(run=>run.kit?.rows.includes(row))&&!hidden(row)})))
   }
   const service=Object.freeze({
     attachFloor,forDoor:(id:string)=>select(row=>row.door===id||row.opening===id),
     forRoom:(id:string)=>select(row=>row.room===id),
     directory:(building:string,level:number)=>select(row=>row.parent===building&&row.level===level),
-    directions:(_link:string,_side:string)=>Object.freeze([]),
+    directions:(link:string,side:string)=>select(row=>'kind' in row&&row.kind==='paper'&&!hidden(row)&&row.number===link&&row.side===side),
     parts:(id:string)=>select(row=>row.id===id)[0]?.parts??Object.freeze([]),
     subscribe(fn:(event:Notice)=>void){listeners.add(fn);return ()=>listeners.delete(fn)}
   })
