@@ -1,3 +1,4 @@
+import {settingsCommand} from '../../map-settings.ts'
 import {copy} from '../localized-text-system/screen.ts'
 import {navigate,paint,providers,type Entry} from './panels.ts'
 import {validItems,type Item} from './index.ts'
@@ -345,6 +346,7 @@ export default {
         }
         if(campus.active()){
           if(command==='back'&&phase==='down')campus.back()
+          else settingsCommand(service,command,phase)
           return 'consumed'
         }
         if(lift.visible){

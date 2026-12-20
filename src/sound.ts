@@ -410,10 +410,13 @@ class Stage {
 }
 export class Sound {
   captions?:CaptionHooks
+  beforeMix?:(paused:boolean)=>void
+  get isPaused(){return this.paused}
   travel(away:boolean,target?:{x:number,z:number}){
     this.captions?.travel(away)
     this.assets?.travel(away,target)
-    this.service?.travel(away)
+    const service=this.service
+    service?.batchLevels(()=>{this.beforeMix?.(this.paused);service.travel(away)})
   }
   architecture?:import('./buildings.ts').Architecture
   engine?:Stage
@@ -439,6 +442,8 @@ export class Sound {
   pose(p:Walker,camera:Camera,snap=false){
     const axis=(x:number,z:number)=>new Vector3(x,0,z).applyQuaternion(camera.quaternion)
     if(snap&&this.engine?.active)this.assets?.update()
+    if(this.service)this.service.batching=true
+    this.beforeMix?.(this.paused)
     this.captions?.pose()
     this.service?.commit({ear:{x:p.x,y:p.y+1.6,z:p.z},right:axis(1,0),forward:axis(0,-1)},snap)
     this.engine?.prune()
@@ -502,7 +507,7 @@ export class Sound {
   pause(value:boolean){this.paused=value;this.sync()}
   sync(){
     const e=this.engine
-    if(!e)return
+    if(!e){this.beforeMix?.(this.paused);return}
     const c=e.ctx
     clearTimeout(this.suspend)
     e.active=this.enabled&&!this.pending&&!this.paused&&!document.hidden&&this.focused&&!this.hidden
@@ -510,7 +515,8 @@ export class Sound {
     param.cancelScheduledValues(c.currentTime)
     param.setTargetAtTime(e.active?1:0,c.currentTime,.018)
     if(e.active)this.assets?.update()
-    this.service?.gate(e.active)
+    const service=this.service
+    service?.batchLevels(()=>{this.beforeMix?.(this.paused);service.gate(e.active)})
     if(e.active){
       if(!this.pending&&c.state!=='running')void c.resume().catch(error=>this.failed(e,error))
     }else if(!this.pending)this.suspend=window.setTimeout(()=>{

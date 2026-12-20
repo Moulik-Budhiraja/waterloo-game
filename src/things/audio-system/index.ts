@@ -273,12 +273,29 @@ export class AudioService {
     }
   }
   commit(pose:Pose,snap=false){
+    const old=this.pose.ear,next=pose.ear
+    if(snap&&(old.x!==next.x||old.y!==next.y||old.z!==next.z)){
+      // Local teleports can bypass travel(). Drop old contacts and tails
+      // before the first refresh at the new ear. Keep programme ownership.
+      for(const e of this.entries.values())if(e.intent&&!e.intent.loop&&e.s.bus!=='interface'){
+        e.intent=undefined;this.release(e,true)
+      }
+      this.graph?.clear()
+    }
     this.pose=pose;this.batching=false
     if(snap&&this.open&&!this.away&&this.ctx)this.graph?.profile(this.response(),this.ctx.currentTime,true)
     this.refresh()
   }
   gate(open:boolean){if(open&&!this.open)this.graph?.clear();this.open=open;this.refresh()}
   travel(away:boolean){if(!away&&this.away)this.graph?.clear();this.away=away;this.refresh()}
+  batchLevels(write:()=>void){
+    const outer=this.batching
+    this.batching=true
+    try{write()}finally{
+      this.batching=outer
+      if(!outer)this.refresh()
+    }
+  }
   setBus(bus:Bus,user:number,policy=1,duck=1){
     if(!buses.includes(bus)||![user,policy,duck].every(unit))return false
     this.factors[bus]={user,policy,duck};this.refresh();return true

@@ -1,3 +1,4 @@
+import {mapSettings} from '../../map-settings.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {overlaps,type Ui} from '../ui-framework/index.ts'
 import {ref,type TextService,type Preview} from '../localized-text-system/index.ts'
@@ -5,6 +6,7 @@ import type {Captions} from './index.ts'
 import {renderRuns} from './band.ts'
 
 export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()=>number){
+  const settings=mapSettings(ui)
   const overlay=document.getElementById('overlay')!,resume=document.getElementById('resume')!
   const create=<T extends keyof HTMLElementTagNameMap>(tag:T,id:string)=>{
     const node=document.createElement(tag)
@@ -64,7 +66,12 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
     open.textContent=text.resolve(ref('subtitles-and-captions.menu.short')).text
     open.ariaLabel=page.ariaLabel=s.title
     heading.textContent=transcript.hidden?text.resolve(ref('subtitles-and-captions.menu.accessibility')).text:s.recent
-    close.textContent=text.resolve(ref('ui-framework.menu.close')).text
+    const section=settings.current()
+    if(section){
+      heading.textContent=section.entry.textContent
+      page.setAttribute('aria-labelledby',heading.id)
+    }else page.removeAttribute('aria-labelledby')
+    close.textContent=text.resolve(ref(section?'ui-framework.menu.back':'ui-framework.menu.close')).text
     speech.textContent=s.title
     speech.setAttribute('aria-checked',String(s.speech))
     sounds.textContent=s.soundTitle
@@ -84,6 +91,7 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
   }
   function dismiss(){
     if(!back)return
+    settings.back(false)
     back();back=undefined
     cancel()
     page.hidden=transcript.hidden=true
@@ -94,9 +102,10 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
     locked.clear()
     if(!overlay.hidden)open.focus({preventScroll:true})
   }
+  function previous(){if(!settings.back())dismiss()}
   open.onclick=()=>{
     if(back||overlay.hidden||ctx.signal.aborted)return
-    back=ui.mapSubview(dismiss)
+    back=ui.mapSubview(previous)
     for(const node of overlay.children){
       if(node instanceof HTMLElement&&node!==page&&!node.inert){node.inert=true;locked.add(node)}
     }
@@ -105,7 +114,7 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
     refresh()
     close.focus({preventScroll:true})
   }
-  close.onclick=dismiss
+  close.onclick=previous
   sounds.onclick=()=>{if(back)service.settings().toggleSounds()}
   speech.onclick=()=>{if(back)service.settings().toggle()}
   recent.onclick=()=>{
@@ -121,6 +130,7 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
   ctx.onCleanup(()=>{dismiss();open.remove();page.remove()})
   // Visually left of Resume. Preserve the existing credit → Resume Tab wrap.
   resume.after(open);overlay.append(page)
+  ctx.onCleanup(settings.host({controls,card,refresh}))
   const observer=new ResizeObserver(anchor)
   ctx.onCleanup(()=>observer.disconnect())
   for(const id of ['resume','chart','place','travel','weather'])observer.observe(document.getElementById(id)!)

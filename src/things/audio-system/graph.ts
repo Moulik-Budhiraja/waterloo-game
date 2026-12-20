@@ -25,6 +25,9 @@ export function ramp(param:AudioParam){
     if(last===undefined)from=target
     else from+=(last-from)*Math.min(1,(t-start)/.02)
     param.cancelScheduledValues(t)
+    // Cancellation also removes the endpoint defining the *preceding*
+    // segment. Preserve it up to t, including on an offline audio clock.
+    if(last!==undefined&&t>start&&t<=start+.02)param.linearRampToValueAtTime(from,t)
     param.setValueAtTime(from,t)
     if(last!==undefined)param.linearRampToValueAtTime(target,t+.02)
     start=t;last=target

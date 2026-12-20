@@ -87,6 +87,7 @@ import {bootstrap,sessions,startTarget} from './things/world-streaming/ground.ts
 import {Physics,Walker} from './physics.ts'
 import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
+import {mixQA} from '../tools/things/audio-mix-and-priorities/qa.ts'
 import {audioQA} from './things/audio-system/qa.ts'
 import {Lens} from './lens.ts'
 import {LiftPanel} from './lift.ts'
@@ -224,8 +225,10 @@ async function start(){
     hud.recordInput?.('floor')
     rooms.choose(level,p,chase,otherSide)
     const to=rooms.active?.y
+    // Commit the destination before starting either note of its arrival chime.
+    update(0,true)
     if(from!==undefined&&to!==undefined&&from!==to)sound.engine?.elevator(to>from,{x:p.x,y:to+1.6,z:p.z})
-    update(0,true);render()
+    render()
   })
   const guest=new Person(models.street[0]).owner('player','dish'),server=new Person(models.street[5],3).resident(['dish','server',undefined,'kitchen'])
   guest.ambient.value=server.ambient.value=1
@@ -1140,6 +1143,7 @@ async function start(){
       stop:host.stop,restart:host.start,dutyDelta},
     study,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     ...(recording?{advance:()=>{if(!paused&&!travelling&&!lift.visible)update(1/60)}}:{}),
+    get mixQA(){return mixQA.get(sound)},
     audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
     get cityServices(){return cityServicesQA.get(city)},
     get navigation(){return navigationQA.get(crowd)},

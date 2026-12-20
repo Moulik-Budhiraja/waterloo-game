@@ -97,6 +97,12 @@
     "src/west-lawn-game.ts | show | item.side<0?8:ball?i-1:i"
   ],
   "descriptor-relay": [
+    "src/things/audio-mix-and-priorities/menu.ts | aria-valuetext | row.display",
+    "src/things/audio-mix-and-priorities/menu.ts | ariaLabel | row.muteName",
+    "src/things/audio-mix-and-priorities/menu.ts | textContent | model.mute",
+    "src/things/audio-mix-and-priorities/menu.ts | textContent | model.resetTitle",
+    "src/things/audio-mix-and-priorities/menu.ts | textContent | model.title",
+    "src/things/audio-mix-and-priorities/menu.ts | textContent | row.name",
     "src/city-gallery-studio.ts | interact | labels[0]",
     "src/city-gallery-studio.ts | relabel | labels[to]",
     "src/city-linden-food.ts | counter | serviceName",
@@ -233,6 +239,7 @@
     "src/things/subtitles-and-captions/menu.ts | textContent | s.size",
     "src/things/subtitles-and-captions/menu.ts | textContent | s.soundTitle",
     "src/things/subtitles-and-captions/menu.ts | textContent | s.title",
+    "src/things/subtitles-and-captions/menu.ts | textContent | section.entry.textContent",
     "src/things/ui-framework/panels.ts | alt | label",
     "src/things/ui-framework/panels.ts | aria-label | label",
     "src/things/ui-framework/panels.ts | aria-label | m.title",
