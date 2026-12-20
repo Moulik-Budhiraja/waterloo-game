@@ -1145,9 +1145,11 @@ diffuseColor.rgb=coat*(.88+.19*mottling);
 totalEmissiveRadiance+=(diffuseColor.rgb+.049)*lightPool*1.17*poolsTint;
 `
 type Tex=Record<string,T.Texture>
+import {SurfaceStage} from './things/surface-weather-layer/shader.ts'
 import {WorldFinishes} from './things/material-library/world.ts'
 export class Graphics {
   finishes=new WorldFinishes()
+  surfaceStage=new SurfaceStage()
   textures:Tex={}
   time={value:0}
   junctionLens={value:new Float32Array(198).fill(-1)}
@@ -1201,6 +1203,7 @@ export class Graphics {
           }`)+'\n#include <opaque_fragment>')
     }
     this.finishes?.track(m,control?'fields':interior?'rooms':'built')
+    if(!interior)this.surfaceStage?.track(m,!!control)
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m
   }

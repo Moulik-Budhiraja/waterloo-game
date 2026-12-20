@@ -9,6 +9,8 @@ import {cityServicesQA} from './things/offscreen-city-simulation/qa.ts'
 import {navigationQA,navigationTraffic} from './things/navigation/thing.ts'
 import {worlds,roomPoint} from './things/environment-state/geometry.ts'
 import {environmentQA,readers} from "./things/environment-state/thing.ts"
+import {forests} from "./things/surface-weather-layer/render.ts"
+import {surfaceWeatherQA} from "./things/surface-weather-layer/thing.ts"
 import {weatherQA} from "./things/weather-system/thing.ts"
 import {worlds as gossipWorlds} from './things/reputation-and-gossip/thing.ts'
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
@@ -620,6 +622,7 @@ async function start(){
   if(run)run.clock.sample=seconds=>bridge(city)?.api.sampleDuty(seconds)
   navigationTraffic.set(crowd,traffic)
   residentWorlds.set(crowd,{traffic,care:pets.s})
+  forests.set(city,woods)
   worlds.set(city,{terrain,groups:atmosphere.roof.groups,grass:grass.mesh})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
@@ -880,6 +883,7 @@ async function start(){
     dirty=false
   }
   function render(){
+    gfx.surfaceStage.prepare?.()
     if(mirror)mirror.visible=false
     if(atrium)atrium.visible=false
     transit.group.visible=false
@@ -1098,6 +1102,7 @@ async function start(){
     },
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
     get environmentQA(){return environmentQA(city)},
+    get surfaceWeatherQA(){return surfaceWeatherQA(city)},
     get weatherQA(){return weatherQA(city)},
     get relationshipProbe(){
       const api=socialProbes.get(city)

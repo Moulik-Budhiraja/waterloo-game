@@ -1,0 +1,121 @@
+import type {Environment} from '../environment-state/index.ts'
+
+export const clamp=(n:number)=>Math.min(1,Math.max(0,n))
+export function supply(s:Pick<Environment,'precipitation'|'wetness'>){
+  return ['drizzle','rain','mixed','freezingRain'].includes(s.precipitation)?s.wetness:0
+}
+export const catchment=(E:number,up:number)=>E*clamp(.25+.75*up)
+export const retention=(distance:number)=>120+480*clamp(1-distance)
+
+// Continue the material library's FNV-1a state with NUL-separated decimal
+// indices. Both axes use the same cell, but different suffix bytes.
+const byte=(h:number,b:number)=>Math.imul(h^b,16777619)>>>0
+function index(h:number,n:number){
+  h=byte(h,0)
+  for(const c of String(n))h=byte(h,c.charCodeAt(0))
+  return h
+}
+export function centre(i:number,j:number,seed=17){
+  const h=byte(index(index(seed,i),j),0)
+  return [2*i+.6+.8*byte(h,120)/4294967296,2*j+.6+.8*byte(h,122)/4294967296]
+}
+export function distance(x:number,z:number,seed=17){
+  const a=Math.floor(x/2),b=Math.floor(z/2)
+  let best=Infinity
+  for(let i=a-1;i<=a+1;i++)for(let j=b-1;j<=b+1;j++){
+    const [u,v]=centre(i,j,seed)
+    best=Math.min(best,(x-u)**2+(z-v)**2)
+  }
+  return Math.sqrt(best)
+}
+
+export function approach(w:number,target:number,seconds:number,T:number){
+  return target>w?Math.min(target,w+seconds/30):Math.max(target,w-seconds/T)
+}
+
+type Interval={from:number,supply:number,above:number,below:number,checkpoint:number}
+// One timeline for every static face, including pages outside the renderer.
+// The starting film is separate from the current input: rain can end or
+// resume at exactly the instant of a checkpoint without changing its value.
+export class Film {
+  instant:number
+  initial:number
+  absolute:boolean
+  rows:Interval[]
+  constructor(instant:number,value:number,deposit?:number){
+    if(!Number.isFinite(instant)||![value,deposit??0].every(n=>Number.isFinite(n)&&clamp(n)===n))
+      throw RangeError('Invalid initial film')
+    this.instant=instant
+    this.initial=deposit??value
+    this.absolute=deposit!==undefined
+    this.rows=[this.first(instant,value)]
+  }
+  private first(from:number,value:number):Interval{
+    return {from,supply:value,checkpoint:-1,
+      above:this.absolute?this.initial:Math.max(0,this.initial-value),
+      below:Math.max(0,value-this.initial)}
+  }
+  copy(){
+    const h=new Film(this.instant,this.initial)
+    h.absolute=this.absolute
+    h.rows=this.rows.slice()
+    return h
+  }
+  set(time:number,value:number){
+    if(!Number.isFinite(time)||!Number.isFinite(value)||value<0||value>1)throw RangeError('Invalid film interval')
+    if(time<this.rows[0].from){
+      this.initial=value
+      this.absolute=false
+      this.rows=[this.first(time,value)]
+    }
+    this.instant=time
+    while(this.rows.length>1&&this.rows.at(-1)!.from>=time)this.rows.pop()
+    const last=this.rows.at(-1)!
+    if(last.supply===value)return
+    if(last.from===time){this.rows[0]=this.first(time,value);return}
+    const d=(time-last.from)/1000
+    const above=Math.max(0,last.above-d/600),below=Math.max(0,last.below-d/30)
+    this.rows.push({from:time,supply:value,
+      checkpoint:above||below?last.checkpoint:this.rows.length-1,
+      above:Math.min(1,above+Math.max(0,last.supply-value)),
+      below:Math.min(1,below+Math.max(0,value-last.supply))})
+  }
+  // Bound the distance to target over ALL exposures and drying times.
+  // Once even the slowest hit has caught up, the old history is needed
+  // only for a backward seek. This includes slowly changing natural rain.
+  start(){
+    const i=this.rows.length-1,last=this.rows[i],dt=this.duration(i)
+    return dt>=last.above*600&&dt>=last.below*30?i:last.checkpoint
+  }
+  duration(i:number){return ((this.rows[i+1]?.from??this.instant)-this.rows[i].from)/1000}
+  sample(A:number,T:number){
+    const start=this.start()
+    let wet=start<0?this.initial*(this.absolute?1:A):this.rows[start].supply*A
+    for(let i=start+1;i<this.rows.length;i++)wet=approach(wet,this.rows[i].supply*A,this.duration(i),T)
+    return wet
+  }
+}
+
+export type Crown={x:number,y:number,z:number,row:number,sx:number,sz:number,turn:number,type:number,h:number,
+  foliage?:number,crown?:{rx:number,rz:number,throughfall?:number}}
+export function ellipse(t:Crown){
+  const width=t.type===2?2:3
+  const rx=t.crown?.rx??width*t.sx,rz=t.crown?.rz??width*t.sz
+  if(!(rx>0&&rz>0)||![rx,rz,t.turn,t.h,t.x,t.y,t.z,t.foliage??1,t.crown?.throughfall??.25].every(Number.isFinite))return
+  const c=Math.cos(t.turn),s=Math.sin(t.turn)
+  return {x:t.x,z:t.z,top:t.y+t.h,a:c/rx,b:-s/rx,c:s/rz,d:c/rz,
+    loss:(1-clamp(t.crown?.throughfall??.25))*clamp(t.foliage??1)}
+}
+export type Position={x:number,y:number,z:number}
+export function transmission(p:Position,trees:Iterable<Crown>,self?:number,invalid?:(row:number)=>void){
+  let through=1
+  for(const t of trees){
+    if(t.row===self||p.y>=t.y+t.h)continue
+    const e=ellipse(t)
+    if(!e){invalid?.(t.row);continue}
+    const x=p.x-e.x,z=p.z-e.z
+    const q=(e.a*x+e.b*z)**2+(e.c*x+e.d*z)**2
+    through*=1-e.loss*clamp(1-q)
+  }
+  return through
+}

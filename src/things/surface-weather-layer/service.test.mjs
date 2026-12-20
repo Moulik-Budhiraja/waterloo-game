@@ -1,0 +1,153 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createClock} from '../game-clock/index.ts'
+import {createEnvironment} from '../environment-state/service.ts'
+import {outlook,waterlooSun} from '../../weather.ts'
+import {install} from './service.ts'
+import {centre} from './film.ts'
+
+const epoch=1791306000000
+function scene(t,ready=async()=>{}){
+  const clock=createClock(epoch)
+  const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,'Rain'))
+  const ctl=new AbortController()
+  const [x,z]=centre(-2,0)
+  const surface='ground/'+Math.floor(x*2)+'/'+Math.floor(z*2)
+  const p={x,y:0,z,surface}
+  env.supply(surface,{exposure:'open'})
+  const ground={groundAt(x,z){return {normal:[0,1,0],code:4,part:'path'}},
+    groundChanged(){return ()=>{}},groundReady:async()=>{}}
+  const layer=install(env,ground,()=>[],ctl.signal,()=>clock.now().instant,ready)
+  function stop(){ctl.abort();layer.stop()}
+  t.after(()=>{stop();env.stop();clock.stop()})
+  return {env,clock,layer,service:layer.service,p,surface,stop}
+}
+
+test('same committed surface at contacts, after a gap and in a second observer',t=>{
+  const {p,env,clock,service}=scene(t)
+  const events=[]
+  const off=service.subscribe('first',e=>{events.push(e);later()})
+  const later=service.subscribe('later',()=>assert.fail('removed listener'))
+  assert.equal(service.sample(null),null)
+  assert.equal(service.sample(p).wetness,1)
+  env.replacePins('weather',{precipitation:'none'})
+  assert.equal(service.sample(p).wetness,1)
+  clock.step(15)
+  env.refresh()
+  assert.equal(events.length,2)
+  const value=service.sample(p)
+  assert.equal(value.wetness,.975)
+  assert.equal(value.wetness,env.at(p).wetness)
+  assert.deepEqual(service.sample(p),value)
+  assert.ok(Object.isFrozen(value.normal))
+  assert.equal(events.length,2)
+  off();off()
+  env.clearPins('weather')
+  clock.step(1);env.refresh()
+  assert.equal(service.sample(p).wetness,1)
+  assert.equal(events.length,2)
+})
+
+test('shelter cannot be bypassed by pinning the precipitation type, but a field pin wins',t=>{
+  const {env,service,p,surface}=scene(t)
+  const roof={...p,enclosure:{exposure:'covered',clearSky:true}}
+  env.replacePins('storm',{precipitation:'freezingRain',rateMmH:4})
+  assert.equal(env.at(roof).precipitation,'freezingRain')
+  assert.equal(service.sample(roof).wetness,0)
+  assert.equal(service.sample(p).wetness,1)
+  const off=service.contribute('water','wetness',()=>.3)
+  assert.equal(service.sample(p).wetness,.3)
+  assert.throws(()=>service.contribute('other','wetness',()=>.9))
+  service.correct([{surface,values:{wetness:.4,snowDepthM:.03}}])
+  assert.equal(service.sample(p).wetness,.4)
+  assert.equal(service.sample(p).snowDepthM,.03)
+  env.replacePins('manual',{local:[{surface,values:{wetness:0}}]})
+  assert.equal(service.sample(p).wetness,0)
+  env.clearPins('manual')
+  const rows=env.save()
+  for(const bad of [[{surface,values:{wetness:NaN}}],[{surface,values:{snowDepthM:21}}],
+    [{surface,values:null},{surface,values:null}],[{surface:'unknown',values:{ice:.1}}]])
+    assert.throws(()=>service.correct(bad))
+  assert.deepEqual(env.save(),rows)
+  service.correct([{surface,values:null}])
+  off();off()
+  assert.equal(service.sample(p).wetness,1)
+  assert.equal(env.at({...p,enclosure:{exposure:'inside'}}).wetness,0)
+})
+
+test('abort pending work, keep the legacy slot live and reject stale reads',async t=>{
+  let done
+  const {service,env,stop,p}=scene(t,()=>new Promise(resolve=>{done=resolve}))
+  const promise=service.ready()
+  stop();stop()
+  await assert.rejects(promise,{name:'AbortError'})
+  done()
+  assert.throws(()=>service.sample(p),{name:'AbortError'})
+  assert.equal(env.at(p).wetness,1)
+  const release=env.register('replacement','surface-weather-layer',()=>({wetness:.23}))
+  assert.equal(env.at(p).wetness,.23)
+  release()
+})
+
+test('a specialist gets the actual immutable face once per sample and cannot reenter',t=>{
+  const {service,p}=scene(t)
+  let calls=0,hit
+  const remove=service.contribute('spray','wetness',point=>{
+    calls++;hit=point
+    assert.throws(()=>service.sample(p))
+    return point.wetness*.5
+  })
+  const s=service.sample({...p,normal:[1,0,0]})
+  assert.equal(calls,1)
+  assert.equal(s.wetness,.125)
+  assert.deepEqual(hit.normal,[1,0,0])
+  assert.ok(Object.isFrozen(hit.world))
+  remove();remove()
+})
+
+test('blocked, unknown and upper levels stay distinct at identical east and south',t=>{
+  const {service,p}=scene(t)
+  const ground=service.sample(p)
+  const high=service.sample({...p,y:8,surface:undefined,level:'deck-3',part:'plank',normal:[0,1,0]})
+  assert.notEqual(high.key,ground.key)
+  assert.equal(high.family,'wood')
+  assert.equal(high.exposure,'unknown')
+  assert.equal(high.E,1)
+  assert.equal(ground.class,4)
+  assert.throws(()=>service.sample({...p,normal:[NaN,0,1]}))
+  assert.throws(()=>service.sample({...p,rest:[Infinity,0,0]}))
+  assert.equal(service.sample(p).wetness,1)
+})
+
+test('weather-system gain enters once, cancellation restores the committed front and a fall failure recovers',async t=>{
+  const {probes}=await import('../weather-system/sandbox.ts')
+  const qa=probes(),world=qa.sandbox(17,epoch)
+  const {clock,env}=world
+  qa.force({'*':{1:.2,2:.2,8:.6}})
+  world.select()
+  const rain=env.current()
+  assert.equal(rain.origins.precipitation,'provider')
+  assert.equal(rain.precipitation,'rain')
+  const ctl=new AbortController()
+  const index={groundAt(){return {normal:[0,1,0],code:4}},groundChanged:()=>()=>{}}
+  const [x,z]=centre(-2,0),p={x,y:0,z,enclosure:{exposure:'open'}}
+  const layer=install(env,index,()=>[],ctl.signal,()=>clock.now().instant,async()=>{})
+  t.after(()=>{ctl.abort();layer.stop();qa.stop()})
+  const sample=()=>layer.service.sample(p)
+  const initial=sample().wetness
+  assert.ok(initial>0&&initial<1)
+  assert.equal(initial,rain.wetness)
+  world.select('Clear')
+  world.project(epoch+120000)
+  assert.ok(Math.abs(sample().wetness-(initial-.2))<1e-6)
+  world.project(epoch)
+  assert.equal(sample().wetness,initial)
+  world.select()
+  qa.attachFault('presentation')
+  assert.deepEqual(env.trace().failures,['weather-system'])
+  assert.equal(sample().wetness,initial)
+  qa.attachFault('none')
+  assert.equal(env.current().origins.precipitation,'provider')
+  assert.equal(sample().wetness,initial)
+  assert.deepEqual(env.trace().failures,[])
+})
