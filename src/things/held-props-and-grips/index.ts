@@ -1,5 +1,6 @@
 import {Matrix4 as M,Quaternion as Q,Vector3 as V} from 'three'
 import {freeze,type Inventory,type Place,type Request,type View} from '../inventory-and-ownership/index.ts'
+import {commit,descend,matches,placement,validFlight,type Anchor,type Flight,type Impact,type Terrain} from './flight.ts'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {inspect as inspectRig,readPose,readSocket,sampleBody,subscribeBody,type Body,type Side} from '../character-animation/rig.ts'
 import {fitContact,withinFit,type Target} from '../character-animation/hands.ts'
@@ -19,11 +20,11 @@ export type GripRequest={
   partRevision:number,profileRevision:number,variant?:string,side?:Side,stance:string,time:number,
   level:string,support?:string,mode:'held'|'reach'|'worn'|'control',steady?:Side[],marker?:number,pose?:M,sweep?:Sweep,
   hat?:()=>number,ring?:()=>V,line?:(cord:V[],taut:boolean)=>void,strap?:(side:Side,frame:M,loose:boolean)=>void,
-  allowed?:()=>boolean,lens?:()=>V,transaction?:(side:Side)=>Request,
+  releaseHandle?:(place:Anchor)=>boolean,allowed?:()=>boolean,lens?:()=>V,transaction?:(side:Side)=>Request,
   effect?:(publish:()=>boolean)=>boolean,project?:(world:M)=>void,detach?:(cause:string)=>void
 }
 export type Event={
-  type:'mouth'|'reserved'|'fit'|'attach'|'interrupted'|'release'|'finished'|'failed'|'ready',
+  type:'dropped'|'settled'|'mouth'|'reserved'|'fit'|'attach'|'interrupted'|'release'|'finished'|'failed'|'ready',
   unit:string,actor:string,token:string,sequence:number,time:number,cause:string,marker:string,
   generation:number,sides:Side[],revision?:number,pose?:number[]
 }
@@ -46,13 +47,18 @@ type Residual={side:Side,position:number,angle:number,gap:number}
 type Plan={ok:true,r:GripRequest,bodyId:string,side:Side,profile:Profile,key:string,binding:number,contacts:Contact[],
   world:M,offset:number,transaction?:Request}
 type Grip=Plan&{layer:Layer,detach:()=>void,phase:'reserved'|'reaching'|'fitted'|'attached',
-  failure?:Reason,partner?:Grip,receiving?:boolean,sample:Sample,weight:number,measured?:number,pose?:M,velocity:V,spin:V,position:number,angle:number,
+  failure?:Reason,partner?:Grip,receiving?:boolean,sample:Sample,weight:number,measured?:number,pose?:M,sampledVelocity?:boolean,velocity:V,spin:V,position:number,angle:number,
   gap:number,residuals:Residual[],revision:number,writing?:boolean,mouth?:boolean,hit?:Hit,sequence?:number}
 type Saved={actor:string,unit:string,revision:number,profileRevision:number,variant:string,side:Side,
   level:string,support:string,pose:number[],sequence:number}
-export function accepts(data:unknown):data is {active:Saved[]}{
+export function accepts(data:unknown):data is {active:Saved[],flights?:Flight[]}{
   if(!data||typeof data!=='object'||!('active' in data)||!Array.isArray(data.active))return false
   const seen=new Set<string>()
+  if('flights' in data&&(!Array.isArray(data.flights)||!data.flights.every(f=>{
+    if(!validFlight(f)||seen.has(f.unit))return false
+    seen.add(f.unit)
+    return true
+  })))return false
   return data.active.every((a:Saved)=>{
     if(!a||seen.has(a.unit))return false
     seen.add(a.unit)
@@ -83,6 +89,10 @@ export class Grips {
       const v=inventory.get(a.unit)
       if(v?.revision===a.revision&&(hand(v,a.actor)===a.side||'actor' in v.place&&v.place.actor===a.actor&&
         ['back','shoulder'].includes(v.place.slot)&&v.def.socket===v.place.slot))this.saved.set(a.unit,a)
+    }
+    if(accepts(saved))for(const f of saved.flights??[])if(matches(f,inventory)){
+      this.flights.set(f.unit,structuredClone(f))
+      this.episodes.add(JSON.stringify([f.actor,f.episode]))
     }
     this.registry=new Registry((type,key,generation,time)=>{
       if(type==='removed'){
@@ -147,6 +157,7 @@ export class Grips {
       !Number.isSafeInteger(r.partRevision)||r.partRevision<0||!h.history.length||
       mode==='reach'&&(!r.pose||!r.lens||!r.transaction||!Number.isFinite(r.marker)||r.marker! < r.time)||
       r.pose&&!rigid(r.pose))return no(unit,'missing')
+    if(this.flights.has(unit))return no(unit,'unavailable')
     if(h.released||h.generation!==r.generation||v.revision!==revision)return no(unit,'stale')
     if(h.controlled||r.allowed?.()===false)return no(unit,'denied')
     if(!replace&&(this.byToken.has(token)||this.find(unit)))return no(unit,'busy')
@@ -245,6 +256,7 @@ export class Grips {
       sample:{time:r.time,partRevision:r.partRevision,pose:r.pose},velocity:new V(),spin:new V(),gap:0,angle:0,position:0,residuals:[],
       detach:subscribeBody(r.body,e=>{
         if(e.type==='takeover'||e.token===r.token&&['lost','cancelled','finished'].includes(e.type)){
+          if(e.cause==='physical'&&grip.phase==='attached')this.revoked.set(r.unit,grip)
           grip.measured=e.time
           this.end(grip,grip.failure||e.cause||e.type)
         }
@@ -377,7 +389,11 @@ export class Grips {
       if(!pose){this.end(g,'unreachable');continue}
       if(g.pose&&previous!==undefined&&time>previous){
         const dt=time-previous
-        g.velocity.copy(point(pose).sub(point(g.pose))).divideScalar(dt)
+        // Infer the centre from the closed local solids. The authored carry
+        // centre is a shoulder offset, not a point in the object.
+        const centre=bounds(g.profile,new M()).getCenter(new V())
+        g.velocity.copy(centre).applyMatrix4(pose).sub(centre.applyMatrix4(g.pose)).divideScalar(dt)
+        g.sampledVelocity=true
         const turn=rotation(pose).multiply(rotation(g.pose).invert())
         g.spin.set(turn.x,turn.y,turn.z).normalize().multiplyScalar((turn.w<0?-1:1)*2*Math.acos(Math.min(1,Math.abs(turn.w)))/dt)
       }
@@ -519,7 +535,135 @@ export class Grips {
       return yes(id)
     }finally{g.writing=false}
   }
-  advance(dt:number){this.registry.advance(dt)}
+  // Physics may revoke the layer first on the same simulation boundary.
+  // Retain just the completed contact until the next tick, without inferring damage.
+  private revoked=new Map<string,Grip>()
+  private flights=new Map<string,Flight>()
+  private launched=new Map<string,number>()
+  private episodes=new Set<string>()
+  private projections=new Map<string,(pose:M)=>void>()
+  private emitFlight(f:Flight,type:'dropped'|'settled'|'release',time:number){
+    const {unit,actor,token,revision,generation,pose,episode}=f
+    this.emit({type,unit,actor,token,revision,generation,time,pose:pose.slice(),cause:episode,marker:type,sides:[]})
+  }
+  flight(unit:string){
+    const f=this.flights.get(unit)
+    if(f)return freeze(structuredClone(f))
+  }
+  // The caller owns acceptance. A strike and its physics takeover share the
+  // same episode. Never infer a hit from a recoil, disappearing body or cull.
+  hit(actor:string,episode:string,sample:Impact,bag?:{
+    unit:string,id:number,pose:M,velocity:V,spin:V,drop:(place:Anchor)=>boolean
+  }){
+    const {inventory}=this,{city,room,level,time,minute}=sample
+    if(this.closed||!actor||!episode||!Number.isFinite(time)||!Number.isSafeInteger(minute)||
+      !Number.isSafeInteger(level)||!city||!room)return no(actor,'missing')
+    const k=JSON.stringify([actor,episode])
+    if(this.episodes.has(k))return no(actor,'stale','duplicate')
+    this.episodes.add(k)
+    const roots=new Map<Flight,Grip|undefined>()
+    const capture=(unit:string,m:M,g?:Grip,legacy?:typeof bag)=>{
+      const u=inventory.get(unit)
+      if(!u||this.flights.has(unit)||!rigid(m))return
+      const tether=g?.profile.release==='tether'
+      if(!tether&&(!('actor' in u.place)||u.place.actor!==actor||
+        !['left','right','shoulder','back'].includes(u.place.slot)))return
+      const f:Flight={actor,unit,episode,revision:u.revision,generation:g?.r.generation??0,
+        variant:g?.profile.variant??'default',profileRevision:g?.r.profileRevision??1,token:g?.r.token??episode,
+        sequence:0,space:{city,room,level},anchor:legacy?JSON.stringify(['satchel',legacy.id]):JSON.stringify(['loose',unit]),
+        start:m.toArray(),pose:m.toArray(),elapsed:0,velocity:(legacy?.velocity??(g?.sampledVelocity?g.velocity:sample.velocity??new V())).toArray(),
+        spin:(legacy?.spin??g?.spin??new V()).toArray(),pending:true}
+      if(legacy)f.bag=legacy.id
+      if(g){
+        g.writing=true;g.measured=time
+        if(g.sample.use||g.receiving)this.event(g,'interrupted',episode,'hit')
+      }
+      roots.set(f,g)
+    }
+    const lifting=sample.lifting
+    if(lifting&&this.find(lifting.unit)?.phase!=='attached')capture(lifting.unit,lifting.pose)
+    if(bag)capture(bag.unit,bag.pose,this.find(bag.unit),bag)
+    for(const g of [...this.byToken.values()]){
+      if(g.r.actor!==actor||g.writing)continue
+      if(g.phase!=='attached'&&!g.partner||g.receiving&&g.partner){
+        this.cancel(g.r.token,'hit',time);continue
+      }
+      if(g.profile.release==='control'){this.cancel(g.r.token,'hit',time);continue}
+      capture(g.r.unit,g.pose??g.world,g)
+    }
+    for(const [unit,g] of this.revoked)if(g.r.actor===actor&&g.measured===time&&!g.writing&&
+      !this.find(unit)&&!this.flights.has(unit)&&inventory.get(unit)?.revision===g.revision){
+      this.revoked.delete(unit)
+      capture(unit,g.pose??g.world,g)
+    }
+    const ordinary:Flight[]=[]
+    for(const [f,g] of roots){
+      const drop=f.bag!==undefined?bag?.drop:g?.profile.release==='tether'?g.r.releaseHandle:undefined
+      if(!drop){ordinary.push(f);continue}
+      if(drop(placement(f))){
+        const u=inventory.get(f.unit)!
+        if('xyz' in u.place&&u.place.anchor===f.anchor){
+          f.sequence=inventory.history(f.unit).at(-1)?.sequence??0;f.revision=u.revision;delete f.pending
+        }
+      }
+    }
+    if(ordinary.length)commit(inventory,ordinary,minute)
+    for(const [f,g] of roots){
+      this.flights.set(f.unit,f)
+      this.launched.set(f.unit,time)
+      if(g){
+        const {project,ring,line}=g.r
+        if(project||line)this.projections.set(f.unit,m=>{
+          project?.(m)
+          if(ring&&line){
+            const a=new V(0,-.055,0).applyMatrix4(m),b=ring()
+            line(leadPath(a,b),a.distanceTo(b)>=1)
+          }
+        })
+        g.revision=f.revision
+        this.end(g,'hit')
+      }else if(!f.pending)this.emitFlight(f,'release',time)
+      if(!f.pending)this.emitFlight(f,'dropped',time)
+    }
+    this.checkpoint()
+    return yes(actor)
+  }
+  settled(unit:string,sample:{minute:number,time:number}){
+    const f=this.flights.get(unit)
+    if(!f||f.pending||!matches(f,this.inventory))return no(unit,'stale')
+    if(!f.target||!f.pose.every((n,i)=>Math.abs(n-f.target![i])<1e-7))return no(unit,'unavailable')
+    if(!commit(this.inventory,[f],sample.minute,true))return no(unit,'unavailable')
+    this.flights.delete(unit);this.projections.delete(unit)
+    this.emitFlight(f,'settled',sample.time);this.checkpoint()
+    return yes(unit)
+  }
+  fall(dt:number,time:number,minute:number,terrain:Terrain){
+    if(this.closed||!Number.isFinite(dt)||dt<0)return
+    for(const [unit,f] of this.flights){
+      if(!matches(f,this.inventory)){
+        this.flights.delete(unit);this.projections.delete(unit);this.launched.delete(unit);continue
+      }
+      if(f.pending){
+        if(f.bag!==undefined){
+          if(!terrain.retryBag?.(f.bag,f.unit,placement(f)))continue
+          f.revision=this.inventory.get(unit)!.revision
+          f.sequence=this.inventory.history(unit).at(-1)?.sequence??0
+          delete f.pending
+          this.emitFlight(f,'release',time)
+        }else if(!commit(this.inventory,[f],minute))continue
+        this.emitFlight(f,'dropped',time)
+        this.checkpoint()
+      }
+      const u=this.inventory.get(unit)!
+      const binding=this.registry.current.get(profileKey(u.def.kind,f.variant))
+      if(!binding||binding.revision!==f.profileRevision)continue
+      const done=descend(f,binding.profile,terrain,this.launched.get(unit)===time?0:dt)
+      this.launched.delete(unit)
+      safely(()=>this.projections.get(unit)?.(new M().fromArray(f.pose)))
+      if(done)this.settled(unit,{time,minute})
+    }
+  }
+  advance(dt:number){this.revoked.clear();this.registry.advance(dt)}
   audit(){return freeze({timers:this.registry.pending(),reservations:this.byToken.size,observers:this.listeners.size})}
   interrupt(time?:number){
     for(const g of this.byToken.values()){
@@ -539,12 +683,13 @@ export class Grips {
       rows.set(unit,{actor,unit,level,support,variant,profileRevision,side:g.side,revision:g.revision,
         pose:g.pose.toArray(),sequence:g.sequence??0})
     }
-    return {active:[...rows.values()]}
+    return {active:[...rows.values()],flights:structuredClone([...this.flights.values()])}
   }
   dispose(){
     if(this.closed)return
     this.closed=true;this.off()
     for(const g of [...this.byToken.values()].reverse())this.end(g,'release')
+    this.revoked.clear();this.launched.clear();this.flights.clear();this.projections.clear();this.episodes.clear()
     this.registry.dispose();this.listeners.clear();this.saved.clear()
   }
 }

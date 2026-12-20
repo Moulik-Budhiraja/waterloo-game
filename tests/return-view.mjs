@@ -1,3 +1,4 @@
+import {aimOwner,approachBag,assaultFees,returnStart} from './contact.mjs'
 import assert from 'node:assert/strict'
 
 // Measure only connected pixels changed by a material swap. Removing the bag
@@ -67,13 +68,20 @@ export async function returnView(page,advance,screens,mode){
   async function give(){await key('e');await page.getByText('Return satchel',{exact:true}).click()}
   await page.evaluate(async()=>{walk.freeze();await walk.go(45.899,42.648,5.342,.22)})
   await page.waitForFunction(()=>!!walk.city.satchels.model)
-  for(let i=0;i<4;i++){await click();await step(30)}
+  for(let i=0;i<4;i++){
+    await click();await step(30)
+    if(!i)assert(await page.evaluate(()=>!walk.city.impact||walk.crowd.encounters.bags.has(100064)))
+  }
   await page.keyboard.down('Shift');await page.keyboard.down('w');await click();await step(30)
   await page.keyboard.up('w');await page.keyboard.up('Shift');await step(25)
-  await key('e');await step(72);await step(1300);await hold('ArrowLeft',87)
+  const owed=await assaultFees(page)+18
+  await approachBag(page,step)
+  await key('e');await step(72);await returnStart(page);await step(1300);await hold('ArrowLeft',87)
+  await aimOwner(page)
   await give();await step(70)
   assert.equal(await page.evaluate(()=>walk.crowd.encounters.carrying),100064)
   await hold('w',30);await step(20)
+  await aimOwner(page)
   if(mode.startsWith('right'))await hold('ArrowRight',Number(mode.slice(5)))
   if(mode.startsWith('left'))await hold('ArrowLeft',Number(mode.slice(4)))
   if(mode==='closer'){
@@ -95,7 +103,7 @@ export async function returnView(page,advance,screens,mode){
     const after=await page.evaluate(visibleBag)
     assert.ok(Math.abs(after.side)<.01)
     assert.equal(after.held,100064)
-    assert.equal(await page.evaluate(()=>walk.city.state.data.owed),143)
+    assert.equal(await page.evaluate(()=>walk.city.state.data.owed),owed)
     console.log(JSON.stringify({mode,before,reversing,after}))
     return
   }
@@ -131,9 +139,9 @@ export async function returnView(page,advance,screens,mode){
       return [city.state.data.cash,city.state.data.owed,city.state.data.history.filter(h=>h.startsWith('Returned satchel')).length,
         crowd.encounters.active.has(100064),crowd.encounters.carrying??null]
     })
-    assert.deepEqual(await state(),[45,143,1,false,null])
+    assert.deepEqual(await state(),[45,owed,1,false,null])
     await page.reload()
     await page.waitForSelector('body.ready',{timeout:45000})
-    assert.deepEqual(await state(),[45,143,1,false,null])
+    assert.deepEqual(await state(),[45,owed,1,false,null])
   }
 }

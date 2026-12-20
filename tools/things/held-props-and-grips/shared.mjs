@@ -27,7 +27,7 @@ export async function checks(n,call,views,out,trace){
         for(const t of times){
           const v=await call('advanceTo',t)
           frames.push(v)
-          if(!i&&!quick&&(!redraw||n!==3||redraw.some(k=>label.includes(k))))await views(label+'-'+Math.round(1000*t),t===0&&setup.kind!=='empty'||n===5&&t===.18)
+          if(!i&&!quick&&(!redraw||![3,6].includes(n)||redraw.some(k=>label.includes(k))))await views(label+'-'+Math.round(1000*t),t===0&&setup.kind!=='empty'||n===5&&t===.18)
         }
         const {samples,events}=await call('trace')
         if(!i){
@@ -56,7 +56,34 @@ export async function checks(n,call,views,out,trace){
       failures.push(label+' '+error.message.slice(0,160))
     }
   }
-  if(n===3){
+  if(n===6){
+    for(const [kind,,variant,fault] of [...contacts,...['refused','before','after','mouth'].map(f=>['coffee',1,undefined,f])]){
+      const t=fault==='before'?1.48:fault==='after'?1.5:fault==='mouth'?.70:.5
+      await trial({track:'impact',kind,variant,side:'R',fault},[0,t,t+.17,t+.34],(samples,events,frames)=>{
+        const [start,hit,,end]=frames
+        const released=fault!=='refused',drop=released&&kind!=='stroller'&&variant!=='wheels'
+        for(const [type,expected] of [['release',released],['dropped',drop],['settled',drop]]){
+          const matches=events.filter(e=>e.type===type)
+          assert.equal(matches.length,+expected,type+' '+JSON.stringify(end.flight))
+          if(expected)near(matches[0].time,type==='settled'?t+.34:t)
+        }
+        assert.equal(count(hit),released?0:1)
+        assert.equal(hit.owner,start.owner)
+        if(drop){
+          assert(hit.flight);assert(!end.flight);assert.equal(end.holder,null)
+          assert.equal(hit.place.anchor,end.place.anchor)
+          assert.equal(end.history,kind==='coffee'&&fault==='after'?3:2)
+        }
+        if(kind==='pack'){assert.equal(start.inside.length,1);assert.deepEqual(end.inside,start.inside)}
+        if(kind==='lead'){assert.equal(end.cord.length,13);assert.deepEqual(end.cord.at(-1),start.cord.at(-1))}
+        if(fault){
+          assert.equal(events.filter(e=>e.type==='mouth'&&e.time===.57).length,1)
+          assert.equal(end.portions,fault==='after'?2:3);assert.equal(end.remaining,end.portions)
+          if(fault==='mouth')assert.equal(events.filter(e=>e.type==='interrupted').length,1)
+        }
+      })
+    }
+  }else if(n===3){
     for(const track of ['walk2','run']){
       const end=track==='run'?1:2.2
       const empty=await trial({track,kind:'empty',side:'R'},[0,end],()=>{})

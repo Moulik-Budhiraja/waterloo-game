@@ -1,3 +1,4 @@
+import {impact} from './impact.mjs'
 import {checks} from './shared.mjs'
 // Node 24, repository root. Drive ordinary desktop inputs on the contact.mjs route.
 // Only the recording camera changes between exposures. Keep output outside source.
@@ -11,7 +12,7 @@ import {withViewBuild} from '../../build.mjs'
 
 const arg=name=>process.argv[process.argv.indexOf(name)+1]
 const cases=arg('--case').split(',').map(Number)
-assert(cases.every(n=>[1,2,3,4,5].includes(n))&&process.argv.includes('--out'),'--case 1|2|3|4|5 --out DIR')
+assert(cases.every(n=>[1,2,3,4,5,6,7].includes(n))&&process.argv.includes('--out'),'--case 1|2|3|4|5|6|7 --out DIR')
 const out=resolve(arg('--out'))
 mkdirSync(out,{recursive:true})
 assert(!(realpathSync(out)+sep).startsWith(realpathSync('.')+sep))
@@ -75,8 +76,12 @@ async function run(root,n){
       return v
     }
     await at(47.81,5.536150,42.16,Math.PI/2)
-    await page.mouse.click(600,360)
-    await page.evaluate(()=>{for(let i=0;i<30;i++)walk.update(1/60)})
+    await page.mouse.move(600,360)
+    await page.mouse.down()
+    await page.evaluate(()=>{for(let i=0;i<12;i++)walk.update(1/60)})
+    await page.mouse.up()
+    await page.evaluate(()=>{for(let i=0;i<18;i++)walk.update(1/60)})
+    assert(await page.evaluate(()=>!walk.crowd.encounters.bags.has(100064)&&!walk.crowd.encounters.active.has(100064)))
     const p=await at(45.899,5.529550,42.648,5.342)
     console.log('P',p)
     ;[46.57,5.54235,42.16,2.2].forEach((x,i)=>near(x,p.actor[i]))
@@ -142,7 +147,8 @@ async function run(root,n){
       }
       return first
     }
-    if(n>=3)await checks(n,call,views,out,trace)
+    if(n>=6)await impact({n,page,views,trace,call,go,out})
+    else if(n>=3)await checks(n,call,views,out,trace)
     else if(n===1){
       const steps=[[0],[1.1],[2.2]]
       for(const side of ['R','L']){

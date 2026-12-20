@@ -312,11 +312,11 @@ async function start(){
       shift?.aboard?{role:'passenger',id:'bus-'+shift.aboard}:
       fleet.moving?{role:'passenger',id:'fleet'}:undefined
     const chair=life.seat?.point,bag=crowd.encounters.carrying
-    const hands:Snapshot['hands']=homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
+    const hands:Snapshot['hands']=city.propHands?.()??(homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
       bag!==undefined?{owner:'bag',id:String(bag),kind:'satchel',hands:1}:
       life.product?{owner:'life',id:life.product,kind:'food',hands:1}:
       life.reading?{owner:'life',id:String(life.reading.id),kind:'reading',hands:1}:
-      account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:undefined
+      account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:undefined)
     reconcile(a,support,chair?[chair.x,chair.y,chair.z].join('/'):undefined,hands,{
       duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:!!account.health,
       moving:!!(drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
@@ -517,15 +517,18 @@ async function start(){
         const label=fixed(['coffee','drink','tea'].includes(life.product)?'interaction.action.sip':'interaction.action.bite')
         return [actionOffer(v.item,'eat',label,0,h=>use({consume:true,...caption(label)},h),{slot:'primary',item:v.item,intent:'use',context:{owner:'life',target:'gesture'}})]
       }
-      if(v.item!=='fists'||life.seat||p.elapsed-city.strike<.48)return []
+      if(life.seat||p.elapsed-city.strike<.48)return []
+      if(v.item!=='fists'&&controls.activity?.read().hands?.kind!=='satchel')return []
       return [actionOffer('fists','swing',fixed('interaction.action.punch'),0,h=>{
         const before=city.strike
         hud.recordInput?.('strike')
-        inventoryPrimary(city,()=>city.punch({...h.view.touch??{x:0,y:0},pad:0}))
+        inventoryPrimary(city,()=>{
+          if(city.fistsReady?.()!==false)city.punch({...h.view.touch??{x:0,y:0},pad:0})
+        })
         if(city.strike===before)return !!city.satchels.move
         city.strikeReport=h
         return 'pending'
-      },{slot:'primary',item:'fists',intent:'fight',context:{owner:'combat',target:'aim'}})]
+      },{slot:'primary',item:v.item,intent:'fight',context:{owner:'combat',target:'aim'}})]
     }
   }
   controls.afterAction=()=>{controls.reconcile?.();dirty=true}
@@ -656,7 +659,8 @@ async function start(){
     const sample=readers.get(city)
     current=waterloo.value
     if(!snap&&!run){
-      const input=city.satchels.movement(p,controls.tick(dt,chase))
+      const raw=controls.tick(dt,chase)
+      const input=city.satchels.movement(p,city.propMotion?.(raw)??raw)
       if(test?.isolated()){
         if(input.jump)test.effect(controls.activity?.read().body==='swimming'?'dive':'jump')
         if(controls.synthetic){p.elapsed+=dt;input.jump=false}

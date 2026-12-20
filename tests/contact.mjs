@@ -1,5 +1,80 @@
 import assert from 'node:assert/strict'
 
+// On a bound route the first strike leaves the bag behind when the
+// resident flees. Walk back to its measured landing and aim with the keys.
+export async function approachBag(page,step){
+  const read=()=>page.evaluate(()=>{
+    const {city,crowd,chase,p}=walk,b=crowd.encounters.bags.get(100064)
+    if(!city.impact)return null
+    if(!b||city.satchels.falling(b.id))throw Error('No settled satchel')
+    const dx=p.x-b.x,dz=p.z-b.z,delta=Math.atan2(dx,dz)-chase.yaw
+    return {distance:Math.hypot(dx,dz),turn:Math.atan2(Math.sin(delta),Math.cos(delta)),
+      pitch:chase.pitch,prompt:document.querySelector('#act').innerText}
+  })
+  async function hold(k,n){
+    if(n<=0)return
+    await page.keyboard.down(k)
+    try{await step(n)}finally{await page.keyboard.up(k)}
+  }
+  const start=await read()
+  if(!start)return
+  await hold(start.turn>0?'ArrowLeft':'ArrowRight',Math.round(Math.abs(start.turn)/.036))
+  if(start.distance>.72){
+    await hold('w',Math.round((start.distance-.47)*60/1.93)+2)
+    await step(20)
+  }
+  const aim=await read()
+  await hold(aim.turn>0?'ArrowLeft':'ArrowRight',Math.round(Math.abs(aim.turn)/.036))
+  await hold(aim.pitch<1.125?'ArrowUp':'ArrowDown',Math.round(Math.abs(1.125-aim.pitch)*60/1.36))
+  await step(8)
+  const end=await read()
+  assert(end.distance<=.94)
+  assert.match(end.prompt,/Pick up satchel/)
+}
+// Perception may leave a strike unwitnessed. Require the full fine for
+// each reported incident and zero for an unwitnessed incident.
+export async function assaultFees(page){
+  const result=await page.evaluate(()=>walk.city.impact?{
+    hits:walk.crowd.encounters.active.get(100064)?.hits,
+    rows:walk.city.state.data.incidents.filter(i=>i.description==='Assault'&&i.victim===100064)
+  }:null)
+  if(!result)return 125
+  const {rows,hits}=result
+  assert(hits===4||hits===5)
+  assert.equal(rows.length,hits)
+  for(const row of rows)assert.equal(row.fine,row.witnesses.length?25:0)
+  return rows.reduce((total,row)=>total+row.fine,0)
+}
+export async function returnStart(page){
+  // Restore the recorded approach to the owner for the refusal and both
+  // wrist checks. Inventory, debt, injuries and time all stay live.
+  await page.evaluate(async()=>{
+    if(walk.city.impact)await walk.go(48.113210,41.034906,5.342,.22)
+  })
+}
+
+// The nearby pair are both in range. Use normal look controls to select
+// the actual owner before pressing E, including on the closer approach.
+export async function aimOwner(page){
+  const aimed=()=>page.evaluate(()=>!walk.city.impact||
+    walk.controls.arbitration.service.current().interact?.key==='life/100064/talk')
+  if(await aimed())return
+  for(const [key,n] of [['ArrowRight',12],['ArrowLeft',24],['ArrowRight',12],['ArrowUp',18],['ArrowDown',36]]){
+    await page.keyboard.down(key)
+    try{
+      const found=await page.evaluate(n=>{
+        for(let i=0;i<n;i++){
+          walk.update(1/60)
+          if(walk.controls.arbitration.service.current().interact?.key==='life/100064/talk')return true
+        }
+        return false
+      },n)
+      if(found)return
+    }finally{await page.keyboard.up(key)}
+  }
+  assert(await aimed(),'Aim at the owner to return the satchel')
+}
+
 // Free-roam replay. Only the inspection camera is moved outside gameplay.
 export async function contact(p,advance,screens,interrupt=false){
   await p.evaluate(()=>walk.freeze())
@@ -36,22 +111,6 @@ export async function contact(p,advance,screens,interrupt=false){
     },[wide,name])
     await screens(p,name)
   }
-  await go(47.81,42.16,Math.PI/2)
-  await p.waitForFunction(()=>!!walk.city.satchels.model)
-  await click();await step(13);await shot('edge')
-  await step(17)
-  assert.equal((await state()).owed,0)
-  assert.equal((await state()).mode,undefined)
-  await go(45.899,42.648,5.342)
-  await click()
-  let i=0
-  while(i++<25&&!(await state()).mode)await step(1)
-  assert.equal((await state()).mode,'fight')
-  await shot('contact')
-  await step(31-i)
-  for(let i=0;i<3;i++){await click();await step(30)}
-  assert.equal((await state()).mode,'run')
-  await p.keyboard.down('Shift');await p.keyboard.down('w');await click()
   const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]))
   const trace=async(n,label)=>{
     const data=await sample.evaluate((read,n)=>{
@@ -78,6 +137,28 @@ export async function contact(p,advance,screens,interrupt=false){
     }
     return data
   }
+  await go(47.81,42.16,Math.PI/2)
+  await p.waitForFunction(()=>!!walk.city.satchels.model)
+  await click();await step(13);await shot('edge')
+  await step(17)
+  assert.equal((await state()).owed,0)
+  assert.equal((await state()).mode,undefined)
+  await go(45.899,42.648,5.342)
+  const bound=await p.evaluate(()=>!!walk.city.impact)
+  await click()
+  let i=0
+  if(bound){
+    const frames=await trace(8,'release')
+    assert.equal(frames.findIndex(q=>q.loose),8)
+    i=8
+  }else while(i<25&&!(await state()).mode){await step(1);i++}
+  assert.equal((await state()).mode,'fight')
+  await shot('contact')
+  if(bound)await trace(30-i,'landing')
+  else await step(30-i)
+  for(let i=0;i<3;i++){await click();await step(30)}
+  assert.equal((await state()).mode,'run')
+  await p.keyboard.down('Shift');await p.keyboard.down('w');await click()
   async function motion(phase){
     const {key,frame}=interrupt
     const label=phase+'-'+key+'-'+frame
@@ -159,10 +240,12 @@ export async function contact(p,advance,screens,interrupt=false){
     await trace(frames-1,label)
     assert.ok(await p.evaluate(prior=>walk.city.strike>prior,prior))
   }
-  await trace(30,'release')
+  if(bound)await step(30)
+  else await trace(30,'release')
   await p.keyboard.up('w');await p.keyboard.up('Shift')
   await step(25)
   assert.equal((await state()).mode,'down')
+  const fees=await assaultFees(p)
   await shot('ground',true)
   const bottom=await p.evaluate(()=>{
     const a=walk.crowd.selected.find(r=>r.id===100064).actor.person,v=a.group.position.clone()
@@ -176,28 +259,48 @@ export async function contact(p,advance,screens,interrupt=false){
     return min
   })
   assert.ok(Math.abs(bottom)<.025)
+  await approachBag(p,step)
+  const lastStrike=await p.evaluate(()=>walk.city.strike)
   await key('e');await step(14);await click();await step(32)
   assert.equal((await state()).carry,undefined)
-  assert.equal((await state()).owed,125)
+  if(bound){
+    assert(await p.evaluate(t=>walk.city.strike>t,lastStrike))
+    // The delayed punch owns the action until its own cooldown finishes.
+    await step(15)
+    await approachBag(p,step)
+  }
+  assert.equal((await state()).owed,fees)
   await key('e')
   if(interrupt?.phase==='pickup')return motion('pickup')
   await trace(32,'reach');await shot('reach')
   if(interrupt===true){await trace(4,'grasp');await lateClick('pickup',38)}
   else await trace(42,'lift')
   assert.equal((await state()).carry,100064)
-  assert.equal((await state()).owed,143)
+  assert.equal((await state()).owed,fees+18)
   if(!interrupt?.phase){
     await key('t');await trace(24,'drop')
     assert.equal((await state()).loose,true)
+    await approachBag(p,step)
     await key('e');await trace(72,'retake')
     assert.equal((await state()).carry,100064)
   }
+  await returnStart(p)
   await step(1300);await p.keyboard.down('ArrowLeft');await step(87);await p.keyboard.up('ArrowLeft')
+  await aimOwner(p)
   await key('e')
-  const give=()=>p.getByText('Return satchel',{exact:true}).click()
+  async function give(){
+    if(process.env.SATCHEL_TRACE)console.log('conversation',await p.evaluate(()=>{
+      const {city,crowd,p,chase}=walk,r=crowd.selected.find(v=>v.id===100064)
+      return {owner:r&&[r.x,r.z],player:[p.x,p.z,chase.yaw,chase.pitch],mode:crowd.encounters.active.get(100064)?.mode,
+        carry:crowd.encounters.carrying,partner:crowd.hold,prompt:document.querySelector('#act').innerText,
+        open:city.open,hands:city.activity.read().hands}
+    }))
+    await p.getByText('Return satchel',{exact:true}).click()
+  }
   await give();await step(70)
   assert.equal((await state()).carry,100064)
   await p.keyboard.down('w');await step(30);await p.keyboard.up('w');await step(20)
+  await aimOwner(p)
   await key('e');await give()
   if(interrupt?.phase==='return')return motion('return')
   await trace(36,'return');await shot('return',true)

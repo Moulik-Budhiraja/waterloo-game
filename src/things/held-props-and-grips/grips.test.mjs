@@ -364,3 +364,211 @@ test('a moving ring reports tension to the lead owner without pulling the body o
   assert.equal(inventory.get(id).place.anchor,'animal')
   assert.equal(inventory.history(id).length,0)
 })
+
+const impact={time:.5,minute:780,city:'Waterloo',room:'exterior',level:0}
+const floor={height:()=>0,blocked:()=>false}
+test('one hit drops both exposed roots together, never the contents, and resumes at the same sample',async t=>{
+  const bag=itemId('issuer','bag'),pocket=itemId('issuer','packed')
+  const {inventory,service,r,step,events}=await setup(t,[phone,
+    {key:'bag',owner:actor,def:profiles.satchel,place:{actor,slot:'left'}},
+    {key:'packed',owner:'other',def:profiles.phone,place:{parent:bag,slot:'main'}}])
+  assert(service.begin(r).ok)
+  assert(service.begin({...r,unit:bag,token:'left'}).ok)
+  step(0)
+  for(const token of ['carry','left'])assert(service.confirm(token,'carry').ok)
+  const sample=service.read(bag)
+  assert(service.hit(actor,'counter/1',impact).ok)
+  assert.equal(service.hit(actor,'counter/1',impact).provider,'duplicate')
+  assert.equal(service.audit().reservations,0)
+  assert.deepEqual(service.flight(bag).pose,sample.pose)
+  assert.deepEqual(service.flight(bag).velocity,sample.velocity)
+  assert.equal(inventory.history(id).at(-1).sequence,inventory.history(bag).at(-1).sequence)
+  assert.equal(inventory.get(pocket).place.parent,bag)
+  assert.equal(inventory.get(pocket).owner,'other')
+  assert.equal(events.filter(e=>e.type==='dropped').length,2)
+  service.fall(.17,.67,780,floor)
+  const save=service.save(),copy=createInventory(inventory.save())
+  assert(accepts(save))
+  assert.equal(accepts({...save,flights:[{...save.flights[0],elapsed:-.1}]}),false)
+  assert.equal(accepts({...save,flights:save.flights.concat(save.flights)}),false)
+  const resumed=new Grips(copy,()=>{},save)
+  t.after(()=>resumed.dispose())
+  assert.deepEqual(resumed.flight(bag),service.flight(bag))
+  assert.equal(resumed.begin({...r,revision:copy.get(id).revision}).reason,'unavailable')
+  const heard=[]
+  resumed.subscribe({},e=>heard.push(e))
+  for(const s of [service,resumed])s.fall(.17,.84,780,floor)
+  assert.deepEqual(copy.save(),inventory.save())
+  assert.deepEqual(heard.map(e=>e.type),['settled','settled'])
+  assert.equal(copy.get(pocket).root.anchor,copy.get(bag).place.anchor)
+  assert.equal(copy.get(bag).revision,2)
+  assert.equal(copy.get(id).revision,2)
+  const stale=new Grips(copy,()=>{},save)
+  t.after(()=>stale.dispose())
+  assert.equal(stale.flight(id),undefined)
+  assert.equal(stale.flight(bag),undefined)
+})
+
+test('unavailable support, obstruction and pause keep a released phone unavailable until verified',async t=>{
+  const {service,r,step,inventory,events}=await setup(t)
+  assert(service.begin(r).ok);step(0);assert(service.confirm(r.token,'carry').ok)
+  service.hit(actor,'hit',impact)
+  const first=service.flight(id)
+  service.fall(.34,.84,780,{...floor,height:()=>undefined})
+  assert.deepEqual(service.flight(id),first)
+  service.fall(.34,1.18,780,{...floor,blocked:lo=>lo.y<.25})
+  const intermediate=service.flight(id)
+  assert(intermediate.pose[13]<first.pose[13]&&intermediate.pose[13]>=.25)
+  assert.equal(inventory.get(id).holder,null)
+  service.fall(0,1.18,780,floor)
+  assert.equal(service.flight(id).elapsed,0)
+  service.fall(.34,1.52,780,floor)
+  assert.equal(service.flight(id),undefined)
+  assert.equal(events.filter(e=>e.type==='settled').length,1)
+  const placement=inventory.get(id).place
+  assert(Math.abs(placement.xyz[1]-.00625)<1e-6)
+  const request={actor,producer:'issuer',minute:780,serial:1,expected:{},changes:[{kind:'hold',id}]}
+  const plan=inventory.preview(request)
+  assert.equal(inventory.commit({...request,expected:plan.expected}).status,'committed')
+  assert(service.begin({...r,revision:3,time:1.6,token:'new'}).ok)
+  step(1.6);assert(service.confirm('new','carry').ok)
+  assert.equal(service.hit(actor,'hit',{...impact,time:2}).provider,'duplicate')
+  assert.equal(inventory.get(id).holder,actor)
+})
+
+test('rejected drop is quarantined at impact and retried after Inventory resumes',async t=>{
+  const {service,r,step,inventory}=await setup(t)
+  assert(service.begin(r).ok);step(0);assert(service.confirm(r.token,'carry').ok)
+  inventory.pause(true)
+  service.hit(actor,'hit',impact)
+  assert.equal(service.flight(id).pending,true)
+  assert.equal(service.read(id),undefined)
+  assert.equal(inventory.get(id).holder,actor)
+  assert.equal(service.begin(r).reason,'unavailable')
+  inventory.pause(false)
+  service.fall(.34,.84,780,floor)
+  assert.equal(inventory.get(id).holder,null)
+  assert.equal(inventory.get(id).revision,2)
+  assert.equal(service.flight(id),undefined)
+})
+
+test('accepted hit and physics takeover share a single drop, pure takeover changes no title',async t=>{
+  const {requestPhysics,acceptPhysics}=await import('../character-animation/transfer.ts')
+  for(const order of ['hit','takeover','recoil']){
+    const {body,inventory,service,r,step,events}=await setup(t)
+    assert(service.begin(r).ok);step(0);assert(service.confirm(r.token,'carry').ok)
+    step(.5)
+    const token={id:'episode'}
+    if(order==='hit')assert(service.hit(actor,token.id,impact).ok)
+    const handoff=requestPhysics(body,token,.5)
+    assert(handoff)
+    assert(acceptPhysics(token,handoff))
+    if(order!=='recoil')service.hit(actor,token.id,impact)
+    assert.equal(events.filter(e=>e.type==='release').length,1)
+    assert.equal(inventory.history(id).length,order==='recoil'?0:1,order)
+    assert.equal(inventory.get(id).owner,actor)
+  }
+})
+
+test('satchel strict equality, first buffered aim and the end of reversal or lift',async()=>{
+  const {Satchels}=await import('../../satchels.ts')
+  const bags=Object.create(Satchels.prototype)
+  const p={elapsed:0,x:0,z:0,heading:0}
+  bags.begin(p,1,false)
+  const m=bags.move
+  bags.movement(p,{right:0,forward:.075,jump:false})
+  assert.equal(m.reverseAt,undefined)
+  assert.equal(bags.contact(.99,.054,()=>true),false)
+  assert.equal(bags.contact(1,.055,()=>true),false)
+  bags.buffer(.10,.3);bags.buffer(.11,2)
+  bags.move=undefined
+  assert.equal(bags.buffered(m,.20),undefined)
+  assert.equal(bags.buffered(m,.20001).yaw,.3)
+  assert.equal(bags.buffered(m,.3),undefined)
+  bags.begin(p,1,false)
+  const lift=bags.move
+  assert(bags.contact(.99001,.05499,()=>true))
+  bags.buffer(.8,.6)
+  bags.move=undefined
+  assert.equal(bags.buffered(lift,1.12),undefined)
+  assert.equal(bags.buffered(lift,1.12001).yaw,.6)
+})
+
+test('satchel issuer follows real strike, projectile, collision and accepted bite branches',async t=>{
+  const {satchels}=await import('../inventory-and-ownership/live.ts')
+  const {Encounters,character}=await import('../../encounters.ts')
+  // The handset imported by Connections also loads its stylesheet in Chrome.
+  const {registerHooks}=await import('node:module')
+  const css=registerHooks({load(url,ctx,next){
+    return url.endsWith('.css')?{format:'module',source:'',shortCircuit:true}:next(url,ctx)
+  }})
+  const {Connections}=await import('../../connections.ts').finally(()=>css.deregister())
+  const {bindImpact}=await import('./impact.ts')
+  const n=100064,person='resident',unit=itemId('satchels',person,1)
+  for(const mode of ['fight','run','down','collision','projectile','quarantine']){
+    const e=new Encounters(),s=createInventory(),grips=new Grips(s),events=[],cleanup=[]
+    const resolve=()=>person,minute=()=>780
+    const issuer=satchels(s,e,minute,resolve,()=>({city:'Waterloo',room:'exterior',level:0}),()=>true)
+    issuer.issue(n)
+    const player={x:0,y:0,z:0,elapsed:1,vx:0,vy:0,vz:0},r={id:n,x:.5,y:0,z:0,a:0,action:'talk'}
+    const ground={height:()=>0,blocked:()=>false,wet:()=>false,plan:{floor:()=>0,at:()=>undefined}}
+    const crowd={selected:[r],dogs:{visible:new Map()},encounters:e,phys:ground}
+    const last={pos:new Vector3(.4,.409,.2),yaw:.2,spin:new Vector3(0,4,0),velocity:new Vector3(2,0,0)}
+    const bags={last:new Map([[n,last]]),air:new Map(),draw(){}}
+    const city=Object.assign(Object.create(Connections.prototype),{p:player,crowd,satchels:bags,drive:{},panel:{hidden:true},
+      witnesses:()=>[],life:{visible:()=>true},notify(){},state:{incident(){},save(){}}})
+    bindImpact({city,people:crowd,avatar:{},physics:ground,rooms:{},player,get:()=>({resolve,minute}),
+      onCleanup:fn=>cleanup.push(fn)},s,grips,()=>{},{draw(){},interrupt(){}})
+    t.after(()=>{for(const fn of cleanup.reverse())fn();issuer.stop();grips.dispose()})
+    grips.subscribe({},event=>events.push(event))
+    if(mode==='run'||mode==='down')e.strike(r,0,false).hits=character(n).stamina-(mode==='run'?2:1)
+    if(mode==='quarantine')s.pause(true)
+    if(mode==='collision'){
+      assert.equal(city.collision(r,.74,0),false)
+      assert.equal(s.get(unit).holder,person)
+      assert(city.collision(r,2,0))
+    }else assert(city.hit(r,mode==='projectile'?r:undefined))
+    if(mode==='quarantine'){
+      assert(grips.flight(unit).pending)
+      assert(bags.falling(n))
+      assert.equal(s.get(unit).holder,person)
+      bags.onDraw(1)
+      assert.equal(events.filter(v=>v.type==='dropped').length,0)
+      s.pause(false)
+      bags.onDraw(1)
+      assert(!grips.flight(unit).pending)
+    }
+    const f=e.active.get(n)
+    assert.equal(f.mode,mode==='collision'?'run':['projectile','quarantine'].includes(mode)?'fight':mode)
+    assert.deepEqual(grips.flight(unit).velocity,[2,0,0])
+    assert.deepEqual(grips.flight(unit).spin,[0,4,0])
+    assert.equal(s.get(unit).holder,null)
+    assert.equal(s.get(unit).owner,person)
+    const anchor=e.bags.get(n)
+    bags.onDraw(1)
+    bags.onDraw(1.17)
+    assert(Math.abs(anchor.y-.30)<1e-8)
+    bags.onDraw(1.341)
+    assert.equal(bags.falling(n),false)
+    assert.equal(e.bags.get(n),anchor)
+    assert(Math.abs(anchor.y)<1e-8)
+    assert.equal(events.filter(v=>v.type==='dropped').length,1)
+    assert(e.pickup(player,anchor))
+    assert.equal(s.get(unit).holder,actor);assert.equal(s.get(unit).owner,person)
+    assert.equal(s.get(unit).thefts.length,1)
+    bags.last.set(n,last)
+    const dog=Array.from({length:20},(_,i)=>i).find(i=>character(i).protective)
+    e.active.clear()
+    e.strike({...r,id:dog},1.35,true)
+    crowd.dogs.visible.set(dog,r)
+    player.elapsed=1.4;e.hurt=1.2
+    const controlled={body:{controlled:true}}
+    city.fight(0,controlled)
+    assert.equal(s.get(unit).holder,actor)
+    e.nextBite=0;player.elapsed=2
+    city.fight(0,controlled)
+    assert.equal(s.get(unit).holder,null);assert.equal(e.carrying,undefined)
+    assert.equal(s.get(unit).owner,person)
+    assert.equal(events.filter(v=>v.type==='dropped').length,2)
+  }
+})

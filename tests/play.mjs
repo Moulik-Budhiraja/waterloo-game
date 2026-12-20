@@ -1,6 +1,6 @@
 import {plazaShortcut} from './plaza-shortcut.mjs'
 import {startup} from './startup.mjs'
-import {contact} from './contact.mjs'
+import {approachBag,contact} from './contact.mjs'
 import {check,leafView,seats,solidView,sweep} from './leaf-view.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
@@ -373,7 +373,7 @@ async function cityLife(p){
   await screens(p,'reaction')
   for(let i=0;i<3;i++){await click();await advance(p,30)}
   assert.equal(await p.evaluate(()=>walk.crowd.encounters.active.get(100064)?.mode),'run')
-  assert.ok(await p.evaluate(()=>!walk.city.bag()))
+  assert.ok(await p.evaluate(()=>walk.city.impact?walk.crowd.encounters.bags.has(100064):!walk.city.bag()))
   await p.keyboard.down('Shift')
   await p.keyboard.down('w')
   await click()
@@ -381,6 +381,7 @@ async function cityLife(p){
   await p.keyboard.up('w')
   await p.keyboard.up('Shift')
   await advance(p,25)
+  await approachBag(p,n=>advance(p,n))
   assert.ok(await p.evaluate(()=>walk.crowd.encounters.carrying===undefined&&walk.city.bag()?.id===100064))
   await screens(p,'loose-bag')
   await p.keyboard.press('e')

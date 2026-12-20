@@ -1,3 +1,5 @@
+import {bindLoose} from './loose.ts'
+import {bindImpact} from './impact.ts'
 import {Euler,Matrix4,Vector3} from 'three'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Bindings} from '../character-animation/rig.ts'
@@ -63,7 +65,7 @@ function bindCarry(ctx:Context,inventory:Inventory,service:Grips){
 }
 
 export default {
-  id:'held-props-and-grips',requires:['character-animation','inventory-and-ownership','resident-model'],
+  id:'held-props-and-grips',requires:['character-animation','inventory-and-ownership','resident-model','player-activity-state','interaction-arbitration'],
   version:1,scope:'world',accepts,
   setup(ctx){
     const bindings=ctx.get<Bindings>('character-animation'),inventory=ctx.get<Inventory>('inventory-and-ownership')
@@ -71,6 +73,8 @@ export default {
     const service=new Grips(inventory,ctx.checkpoint,ctx.saved)
     ctx.onCleanup(()=>service.dispose())
     const carry=bindCarry(ctx,inventory,service)
+    const loose=bindLoose(ctx,inventory,service,sceneSweep(ctx))
+    bindImpact(ctx,inventory,service,sceneSweep(ctx),loose)
     if(typeof window!=='undefined'){
       for(const event of ['blur','pagehide'])window.addEventListener(event,()=>service.interrupt(),{signal:ctx.signal})
       if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){

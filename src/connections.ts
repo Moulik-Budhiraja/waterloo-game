@@ -46,6 +46,11 @@ export class Connections {
   state=new CityState()
   devices=new Devices(this)
   satchels=new Satchels()
+  fistsReady?:()=>boolean
+  propHands?:()=>import('./things/player-activity-state/index.ts').Snapshot['hands']
+  reversePropReach?:()=>void
+  propMotion?:(input:import('./physics.ts').Input)=>import('./physics.ts').Input
+  impact?:(target:Resident|undefined,episode:string)=>boolean
   drive:Driving
   allows(intent:import('./things/player-activity-state/index.ts').Intent,owner:string,hands:0|1|2=0){
     return allowed(this.activity,intent,owner,hands)
@@ -355,6 +360,7 @@ export class Connections {
   phone(){
     if(!this.enabled())return
     if(this.state.data.custody)return this.review()
+    if(!this.open)this.reversePropReach?.()
     if(this.out||this.activity&&!this.activity.can(this.open?'menuChoice':'openMenu',{owner:'phone'}).allowed)return
     if((this.state.data.devices?.left||this.state.data.devices?.revoked)&&this.atTill())return this.shifts()
     if(this.devices.access())return
@@ -737,8 +743,8 @@ export class Connections {
   bags(){
     const e=this.crowd.encounters
     if(!this.allows('pickup','bag',1)||e.carrying!==undefined)return []
-    return [...e.bags.values()].filter(b=>!this.satchels.air.has(b.id)&&!this.satchels.move&&gap(this.p,b)<=1.6&&Math.abs(this.p.y-b.y)<.65&&
-      this.life.visible(this.p,this.crowd.phys,b.x,b.y,b.z)).sort((a,b)=>gap(this.p,a)-gap(this.p,b))
+    return [...e.bags.values()].filter(b=>!this.satchels.air.has(b.id)&&!this.satchels.falling?.(b.id)&&!this.satchels.move&&gap(this.p,b)<=1.6&&Math.abs(this.p.y-b.y)<.65&&
+      this.satchels.available?.(b)!==false&&this.life.visible(this.p,this.crowd.phys,b.x,b.y,b.z)).sort((a,b)=>gap(this.p,a)-gap(this.p,b))
   }
   pickup(id?:number){
     const b=id===undefined?this.bag():this.bags().find(b=>b.id===id)
@@ -773,7 +779,7 @@ export class Connections {
     if(!f)return false
     this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,evidence?.()??this.witnesses(r.id),r.id)
     collisionAid(this,r,f)
-    if(f.mode==='down'&&carries(r,e)&&e.carrying!==r.id&&e.drop(r.id,r,r.a,this.crowd.phys)){
+    if(!this.impact?.(r,'collision/'+f.impact)&&f.mode==='down'&&carries(r,e)&&e.carrying!==r.id&&e.drop(r.id,r,r.a,this.crowd.phys)){
       this.state.residents?.line(r.id,'bag-dropped');this.state.save()
     }
     return true
@@ -785,7 +791,7 @@ export class Connections {
     const f=e.strike(r,p.elapsed,dog)
     if(!f)return false
     this.state.incident('Assault',25,evidence?.()??this.witnesses(r.id),r.id)
-    if(f.mode==='down'&&carries(r,e)&&!dog&&e.carrying!==r.id&&e.drop(r.id,r,r.a,crowd.phys)){
+    if(!this.impact?.(r,(impact?'projectile/':'strike/')+f.impact)&&f.mode==='down'&&carries(r,e)&&!dog&&e.carrying!==r.id&&e.drop(r.id,r,r.a,crowd.phys)){
       this.state.residents?.line(r.id,'bag-dropped');this.state.save()
     }
     this.notify(ref('connections.event.combat',{name:literal(firstName(r.id)),state:f.mode==='down'?'down':f.mode==='run'?'run':'fight'}))
@@ -815,7 +821,7 @@ export class Connections {
     const hurt=(dog=false)=>{
       if(!this.drive.car&&e.damage(t)){
         if(this.open)this.close()
-        if(this.out)this.drop()
+        if(!this.impact?.(undefined,(dog?'bite/':'counter/')+t)&&this.out)this.drop()
         this.notify(this.out?label('connections.notice.getting-back-up'):
           ref('connections.hint.value-health',{value:verbatim(dog?'Dog bite':'Hit'),health:verbatim(e.health)}))
       }

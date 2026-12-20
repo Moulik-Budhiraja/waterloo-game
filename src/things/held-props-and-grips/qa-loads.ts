@@ -1,5 +1,9 @@
-// Loopback staging for milestone 2. All graph mutations and owner callbacks
+// Loopback staging for load and impact checks. All graph mutations and owner callbacks
 // here belong to the fixture. Use the actual bodies, layers and collision pass.
+import {Encounters} from '../../encounters.ts'
+import {Life} from '../../life.ts'
+import {Walker} from '../../physics.ts'
+import {terrain,space} from './impact.ts'
 import {BufferAttribute,BufferGeometry,Group,Line,LineBasicMaterial,Matrix4 as M,Mesh,MeshStandardMaterial,
   Object3D,Quaternion as Q,SkinnedMesh,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
@@ -7,10 +11,10 @@ import {createInventory,itemId,profiles,type Batch,type Definition,type Inventor
 import {sampleBody,type Side} from '../character-animation/rig.ts'
 import {masks,owns,playLayer,resetLayers,smoothWeight} from '../character-animation/layers.ts'
 import {basis,blend,defaults,frame,hatHeight,point,rotation,sign,transport,type Point} from './profiles.ts'
-import {families,opposite,webbing} from './families.ts'
+import {families,opposite,usePose,webbing} from './families.ts'
 import type {Event,Grips,GripRequest,Sweep} from './index.ts'
 
-export type Case={track:'walk2'|'run'|'roll'|'payload'|'offer'|'limits'|'lost',side:Side,kind:string,
+export type Case={track:'impact'|'walk2'|'run'|'roll'|'payload'|'offer'|'limits'|'lost',side:Side,kind:string,
   variant?:string,steady?:Side[],fault?:string}
 const actor='player',source='grip-qa',token='load',minute=780
 const slot=(s:Side)=>s==='R'?'right':'left'
@@ -82,6 +86,12 @@ export function shared(ctx:Context,setup:Case,kit:Object3D,group:Group,draw:(m:M
     restore:(()=>void)[],events:Event[]){
   const {avatar,player:p,scene}=ctx,h=avatar.body!
   const {kind,variant='default',side,track,fault}=setup,unit=itemId(source,kind)
+  // A private issuer and Life clock. No QA setup replaces the live graph.
+  const impact=track==='impact',drink=impact&&kind==='coffee'&&!!fault
+  const hitTime=fault==='before'?1.48:fault==='after'?1.50:fault==='mouth'?.70:.5
+  const combat=new Encounters(),clock=drink?new Life():undefined,walker=drink?new Walker():undefined
+  const surface=terrain(ctx)
+  let dropped=false
   const offer=track==='offer',run=track==='run',walk=run||track==='walk2',empty=kind==='empty'
   const partner=offer?ctx.people.selected.find(r=>r.id===100064)!.actor!.person:undefined
   const donor='resident-100064',from='offer'
@@ -96,6 +106,7 @@ export function shared(ctx:Context,setup:Case,kit:Object3D,group:Group,draw:(m:M
   const ring=root.clone().addScaledVector(forward,.70).addScaledVector(right,.38*sign(side));ring.y+=.58
   let fixed=support,goal=new M(),world=new M(),removed=0,draws=0,reason='',cancelled=false,cord:V[]=[],taut=false
   let partnerRoot:V|undefined,recovery:GripRequest|undefined
+  const strapsBySide=new Map<Side,Object3D>()
   const straps:Record<string,{loose:boolean,frame:number[]}>={}
   const waves:{time:number,side:Side,ok:boolean}[]=[],changes:{time:number,reason:string,gross:number}[]=[]
   const snapshots:ReturnType<typeof snapshot>[]=[]
@@ -138,6 +149,15 @@ export function shared(ctx:Context,setup:Case,kit:Object3D,group:Group,draw:(m:M
     const place:Place=control?{anchor:'fixture',offsite:true}:['back','shoulder'].includes(profile.attachment)?{actor,slot:profile.attachment}:
       {actor:offer?donor:actor,slot:offer?'left':slot(side)}
     const units:Batch['units']=[{key:kind,def,place,owner:offer?donor:actor}]
+    if(impact&&pack)units.push({key:'inside',owner:actor,def:profiles.phone,place:{parent:unit,slot:'main'}})
+    if(clock&&walker){
+      units[0].def={...def,portions:3}
+      clock.product='coffee';clock.portions=3;clock.motion='eat';clock.started=0
+      walker.teleport(p.x,p.y,p.z,p.heading)
+      clock.finishPortion=()=>service.regrip(token,walker.elapsed,{transaction:{
+        actor,producer:source,minute,serial:inventory.serial(source),expected:{},
+        changes:[{id:unit,kind:'update',def:{...def,portions:2}}]}}).ok
+    }
     if(track==='payload'){
       units.push({key:'fill',def:{kind:'fill',mass:4600,size:[100,100,100]},owner:actor,place:{parent:unit,slot:'main'}},
         {key:'gram',def:{kind:'gram',mass:1,size:[1,1,1]},owner:actor,place:{anchor:'desk',offsite:true}})
@@ -154,12 +174,17 @@ export function shared(ctx:Context,setup:Case,kit:Object3D,group:Group,draw:(m:M
         new LineBasicMaterial({color:0x17484b}))
       line.frustumCulled=false;scene.add(line)
       restore.push(()=>{line.removeFromParent();line.geometry.dispose();line.material.dispose()})
+      request.releaseHandle=place=>{
+        const q:Request={actor,producer:source,minute,serial:inventory.serial(source),expected:{},
+          changes:[{id:unit,kind:'drop',place}]}
+        const preview=inventory.preview(q)
+        return preview.status==='valid'&&inventory.commit({...q,expected:preview.expected}).status==='committed'
+      }
       request.ring=()=>ring
       request.line=(path,tension)=>{cord=path;taut=tension;line.geometry.setFromPoints(path)}
     }
     if(pack){
       removed=separatePack(avatar.model,kit,restore)
-      const strapsBySide=new Map<Side,Object3D>()
       for(const s of ['L','R'] as const){
         const web=kit.getObjectByName('Web'+s)!.clone() as Mesh
         web.material=mat
@@ -236,12 +261,20 @@ export function shared(ctx:Context,setup:Case,kit:Object3D,group:Group,draw:(m:M
       const donorGoal=transport(partner!.body!,families.find(p=>p.variant==='outer')!,'L')
       labelFailure(service.targets('recover',{time:t,partRevision:1,pose:blend(fixed,donorGoal,(t-.17)/.25)}))
     }
-    if(!empty&&!cancelled&&!reason){
+    if(!empty&&!cancelled&&!reason&&!dropped){
       const base={time:t,partRevision:1}
       if(offer){
         const sample={...base,weight:smoothWeight(t/.18),pose:t<=.18?fixed:blend(fixed,goal,(t-.18)/.24)}
         if(t<=.18)labelFailure(service.targets(from,sample))
         labelFailure(service.targets(token,sample))
+      }else if(drink&&profile&&t>=.08&&t<=1.462){
+        const use={kind:'mouth' as const}
+        if(t>=.57&&t<=.994)labelFailure(service.targets(token,{...base,use}))
+        else{
+          const raised=t<.57?(t-.08)/.49:(1.462-t)/.468
+          const pose=blend(transport(h,profile,side),usePose(h,profile,side,use)!,raised)
+          labelFailure(service.targets(token,{...base,pose}))
+        }
       }else if(profile?.release==='control'){
         fixed=support.clone()
         if(track==='lost'&&t>=.2)fixed.elements[12]+=2
@@ -254,6 +287,31 @@ export function shared(ctx:Context,setup:Case,kit:Object3D,group:Group,draw:(m:M
     if(!empty&&!reason&&!cancelled&&t===(offer?.18:0))labelFailure(service.confirm(token,offer?'offer':'carry'))
     if(cancelled&&t===.17&&!reason)labelFailure(service.confirm('recover','recover'))
     if(offer&&fault==='accept'&&t===.42)labelFailure(service.confirm(token,'lifted'))
+    if(impact){
+      if(clock&&walker&&!dropped){
+        if(t===.57)labelFailure(service.confirm(token,'mouth'))
+        walker.elapsed=t
+        clock.step(0,walker,{forward:0,right:0,jump:false,run:false},ctx.city.cam,ctx.physics)
+      }
+      if(t===hitTime){
+        if(fault==='refused')combat.hurt=t-.1
+        if(combat.damage(t)){
+          const sample={...space(ctx),minute,time:t}
+          labelFailure(service.hit(actor,'strike',sample))
+          if(service.hit(actor,'strike',sample).ok)throw Error('duplicate impact')
+          dropped=true
+          if(clock){clock.motion=undefined;clock.finishPortion=undefined}
+          if(pack)for(const s of ['L','R'] as const){
+            const web=strapsBySide.get(s)
+            if(web?.parent===scene){
+              scene.remove(web);group.add(web)
+              web.matrix.makeTranslation(s==='L'?.04:-.04,.15,.19).scale(new V(1,.86,.35))
+            }
+          }
+        }
+      }
+      if(dropped)service.fall(t===hitTime?0:t-(snapshots.at(-1)?.time??t),t,minute,surface)
+    }
     draws=group.parent===scene&&group.visible?1:0
     snapshots.push(snapshot(t))
   }
@@ -262,7 +320,8 @@ export function shared(ctx:Context,setup:Case,kit:Object3D,group:Group,draw:(m:M
     const pose=world.toArray(),matrix=webbing(h)
     const at=read?.patches.map(p=>new V(...p.point).applyMatrix4(pack?matrix:world))??[]
     const supportError=profile?.release==='control'?Math.max(...pose.map((v,i)=>Math.abs(v-fixed.elements[i]))):0
-    return {time,reason,draws,pose,read,hands,slot:u&&'slot' in u.place?u.place.slot:'fixture',revision:u?.revision,
+    return {time,reason,draws,pose,read,hands,...impact?{flight:service.flight(unit),place:u?.place,portions:u?.def.portions,
+      remaining:clock?.portions,inside:inventory.contents(unit).map(v=>v.id)}:{},slot:u&&'slot' in u.place?u.place.slot:'fixture',revision:u?.revision,
       holder:u?.holder,grip:u?.grip,gross:u?.gross,owner:u?.owner,history:inventory.history(unit).length,
       partner:partner?service.inspect(donor):undefined,partnerDrift:partnerRoot?.distanceTo(partner!.group.position),
       root:avatar.group.position.toArray(),drift:root.distanceTo(avatar.group.position),belt:(run?3.79:1.62/1.1)*time,
@@ -276,7 +335,7 @@ export function shared(ctx:Context,setup:Case,kit:Object3D,group:Group,draw:(m:M
   function advanceTo(end:number){
     const previous=()=>snapshots.at(-1)?.time??-1
     if(end<previous()||!Number.isFinite(end))throw Error('reset before rewind')
-    const markers=offer?[.17,.18,.19,.42]:[]
+    const markers=offer?[.17,.18,.19,.42]:drink?[.08,.57,.994,1.462,1.48,hitTime].sort((a,b)=>a-b):impact?[hitTime]:[]
     function sample(t:number){
       for(const boundary of markers)if(boundary>previous()&&boundary<t)step(boundary)
       step(t)

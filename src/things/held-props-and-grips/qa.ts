@@ -133,7 +133,7 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
     return shelf.toArray()
   }
   async function stage(input:Setup|Case){
-    if(['walk2','run','roll','payload','offer','limits','lost'].includes(input.track)){
+    if(['impact','walk2','run','roll','payload','offer','limits','lost'].includes(input.track)){
       setup=input as Setup
       await readyLoads()
       ctx.signal.throwIfAborted()
@@ -302,7 +302,19 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
       if(view==='wide'||view==='side'){
         if(view==='wide')camera.position.set(42.84,p.y+2.68,37.72)
         else camera.position.set(47.58,p.y+1.07,44.26)
-        camera.lookAt(46.2345,p.y+.85,42.404)
+        if(p.x>47&&view==='side'){
+          const phone=ctx.city.propHands?.()
+          const side=phone?'R':'L',wrist=avatar.bones['Hand'+side].getWorldPosition(new V())
+          if(wrist.y-p.y>.72&&(phone||ctx.people.encounters.carrying!==undefined)){
+            const {right,forward}=basis(body())
+            camera.position.copy(wrist).addScaledVector(right,sign(side)*1.05).addScaledVector(forward,.64)
+            camera.position.y+=.24
+            camera.lookAt(wrist)
+          }else{
+            camera.position.set(49.18,p.y+.58,39.65)
+            camera.lookAt(47.92,p.y+.38,40.79)
+          }
+        }else camera.lookAt(46.2345,p.y+.85,42.404)
         camera.fov=55
       }else if(view==='close'){
         const {right,forward}=basis(body())
