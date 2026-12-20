@@ -52,6 +52,16 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
     }else if(kind==='clear')conditions.focus()
     emit(kind==='open'||kind==='close'?kind:'change')
   }
+  // Child pages retain the map's press validation and Tab order. The parent
+  // keeps its cursor and pin, but cannot take shortcuts through a child.
+  let child:(()=>void)|undefined
+  function subview(close:()=>void){
+    if(child||!active()||pending||signal.aborted)throw Error('Map unavailable')
+    invalidate()
+    child=close
+    return ()=>{if(child===close){child=undefined;invalidate()}}
+  }
+  function goBack(){if(child)child();else resume.click()}
   function keyboard(e:KeyboardEvent){
     e.stopImmediatePropagation()
     const code=e.code,target=document.activeElement
@@ -66,7 +76,7 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
     }
     if(code==='Escape'||code==='KeyM'){
       e.preventDefault()
-      if(!e.repeat)resume.click()
+      if(!e.repeat)goBack()
       return
     }
     if(target instanceof HTMLInputElement)return
@@ -76,7 +86,7 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
       return
     }
     e.preventDefault()
-    if(e.repeat)return
+    if(e.repeat||child)return
     if(!editing()&&/^Digit\d$/.test(code)){
       overlay.querySelector<HTMLButtonElement>('nav [data-place="'+((Number(code[5])+9)%10)+'"]')?.click()
     }else if(target===full&&!editing()){
@@ -114,6 +124,6 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
   overlay.addEventListener('scroll',invalidate,{capture:true,signal})
   hud.mapEvent=event
   if(active())event('open')
-  return {active,editing,keyboard,owns:(n:Element)=>overlay.contains(n)||n===pause||n===map,
+  return {active,editing,keyboard,subview,back:goBack,owns:(n:Element)=>overlay.contains(n)||n===pause||n===map,
     enabled:(n:Element)=>!pending&&(active()?overlay.contains(n)&&!n.closest('[inert]'):n===pause||n===map)}
 }

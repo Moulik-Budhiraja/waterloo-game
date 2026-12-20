@@ -275,6 +275,14 @@ export class AudioService {
     this.selector=fn;this.refresh()
     return ()=>{if(this.selector===fn){this.selector=undefined;this.refresh()}}
   }
+  // A subscriber joining after playback began can reconcile published voices only.
+  activeCues():Cue[]{
+    return [...this.entries.values()].flatMap(({last})=>last?[structuredClone(last)]:[])
+  }
+  muted(bus:Bus){
+    const {user,policy,duck}=this.factors[bus]
+    return !this.open||this.away&&bus!=='interface'||this.master*user*policy*duck===0
+  }
   observe(fn:(event:Cue)=>void){
     if(!this.closed)this.observers.add(fn)
     return ()=>this.observers.delete(fn)

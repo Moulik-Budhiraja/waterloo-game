@@ -253,6 +253,7 @@ export default {
     }
     const textToken=(token:string)=>bindings.get('text',token,undefined,true)
     const service:Ui={
+      mapSubview:back=>campus.subview(back),
       refreshText(){
         if(signal.aborted)return
         const patches=[]
@@ -343,7 +344,7 @@ export default {
           return 'consumed'
         }
         if(campus.active()){
-          if(command==='back'&&phase==='down')node('resume').click()
+          if(command==='back'&&phase==='down')campus.back()
           return 'consumed'
         }
         if(lift.visible){
