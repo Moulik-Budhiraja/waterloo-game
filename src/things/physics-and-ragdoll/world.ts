@@ -17,6 +17,9 @@ type Span=Pick<Barrier,'a'|'b'|'r'|'base'|'top'>
 // a vehicle grid cannot leave a second collision representation behind.
 export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'sound'>):World{
   const {physics,ground,plan,rooms,sound}=ctx
+  // A Faces sheet belongs to one published terrain revision. Keep only
+  // recently touched triangles, and never carry them into a new sheet.
+  const cached=new WeakMap<object,Map<number,{body:Body,bounds:Box3}>>()
   return (box,planes,moving)=>{
     const {min,max}=box,center=box.getCenter(new V()),extent=Math.max(max.x-min.x,max.z-min.z)/2
     const result=new Map<string,Body>(),seen=new Set<Barrier>()
@@ -72,10 +75,25 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
     for(let i=Math.floor(min.x/2);i<=Math.floor(max.x/2);i++)for(let j=Math.floor(min.z/2);j<=Math.floor(max.z/2);j++){
       const tile=Math.floor(i/128)+'_'+Math.floor(j/128),sheet=ground.surfaces?.tiles.get(tile)
       const ids=sheet?.buckets.get(i+256*j)
-      if(sheet&&ids)for(const id of ids){
-        const {v,part}=sheet.face(id)
-        if(v.every(p=>p[1]<min.y)||v.every(p=>p[1]>max.y))continue
-        triangle('terrain/'+tile+'/'+id,part.id,v.map(p=>new V().fromArray(p)),[1,2,7].includes(part.code)?'turf':part.code===5?'road':'hard')
+      if(sheet&&ids){
+        let recent=cached.get(sheet)
+        if(!recent)cached.set(sheet,recent=new Map())
+        for(const id of ids){
+          const row=recent.get(id)
+          if(row&&!planes){
+            if(row.bounds.intersectsBox(box))result.set(row.body.handle.id,row.body)
+            continue
+          }
+          const {v,part}=sheet.face(id)
+          if(v.every(p=>p[1]<min.y)||v.every(p=>p[1]>max.y))continue
+          const vertices=v.map(p=>new V().fromArray(p)),name='terrain/'+tile+'/'+id
+          triangle(name,part.id,vertices,[1,2,7].includes(part.code)?'turf':part.code===5?'road':'hard')
+          const body=result.get(name)
+          if(body&&!planes){
+            if(recent.size>=128)recent.clear()
+            recent.set(id,{body,bounds:new Box3().setFromPoints(vertices)})
+          }
+        }
       }
       // Includes surveyed plates, bridge decks and sites without a streamed sheet.
       const x=i*2,z=j*2

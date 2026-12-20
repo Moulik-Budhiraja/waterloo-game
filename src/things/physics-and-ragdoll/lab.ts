@@ -3,6 +3,8 @@ import type {Resident} from '../../crowd.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {PhysicsService,type Definition,type Event,type Handle,type State,type Vec,type Pose,type JointDef} from './service.ts'
+import {audit} from './audit.ts'
+import {dropGrid} from './grid-lab.ts'
 import {fallLab} from './fall-lab.ts'
 import {carLab,type CarFixture} from './car-lab.ts'
 import {dt} from './body.ts'
@@ -33,6 +35,8 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
   const {player:p,camera,scene,controls,physics,signal}=ctx
   const game=()=> (window as unknown as {walk:Game}).walk
   const live=physics.bodies
+  let grid:ReturnType<typeof dropGrid>|undefined
+  let retain=true,detach:(()=>void)|undefined
   let active=false,ready=false,generation=0,service:PhysicsService|undefined
   let cars:ReturnType<typeof carLab>|undefined
   let falls:ReturnType<typeof fallLab>|undefined
@@ -47,6 +51,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
   let box:BoxGeometry|undefined,paint:MeshStandardMaterial|undefined
   function clear(){
     generation++;ready=active=false
+    detach?.();detach=undefined;grid?.dispose();grid=undefined;retain=true
     falls?.clear();falls=undefined
     cars?.clear();cars=undefined
     if(resident){
@@ -112,14 +117,39 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       falls=fallLab(ctx,service,origin)
       if(service.throws)service.throws.targets.residents=[]
       physics.bodies=service
-      service.on('*',e=>events.push(e))
-      service.beforeStep((states,tick)=>{
-        last=states
-        while(pending.length&&pending[0].time<=(tick-1)*dt+1e-9)run(pending.shift()!.action)
-      })
+      api.traceSteps(true)
       ready=active=true
       return origin.toArray()
     },
+    // Timed replays need the real solve without retaining two deep copies of
+    // every inertia tensor, bone and contact at every tick.
+    traceSteps(enable:boolean,keepSnapshots=enable){
+      retain=keepSnapshots
+      detach?.()
+      if(!enable){detach=undefined;return}
+      const off=service!.on('*',e=>{
+        if(retain||!['support','roll','slide'].includes(e.kind))events.push(e)
+      })
+      if(!retain){detach=off;return}
+      const stop=service!.beforeStep((states,tick)=>{
+        last=states
+        while(pending.length&&pending[0].time<=(tick-1)*dt+1e-9)run(pending.shift()!.action)
+      })
+      detach=()=>{stop();off()}
+    },
+    grid(){
+      check(ready&&service,'reset first')
+      grid??=dropGrid(ctx,service,origin,root)
+      for(let i=0;i<16;i++){
+        const id='cube-'+i,old=items.get(id)
+        if(old)run({kind:'remove',id})
+        const r=api.place({id,position:[-3+2*(i%4),1,-3-2*Math.floor(i/4)],mass:1,
+          parts:[{id,shape:{kind:'box',half:[.2,.2,.2]}}]})
+        if('reason' in r)throw Error(r.reason)
+      }
+      grid.reset()
+    },
+    audit(){return audit(ctx,api.service)},
     get cars(){return cars},
     get falls(){return falls},
     place(def:Fixture|CarFixture){
@@ -178,6 +208,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       return api.time
     },
     step(seconds:number){
+      if(!retain){service!.advance(seconds);return}
       service!.advance(seconds,(after,step)=>{
         steps.push({before:last,after,events:events.slice(index),step,time:step*dt})
         index=events.length

@@ -60,24 +60,56 @@ export function warmStart(c:Contact,cache?:Cache){
   c.warmFriction.copy(c.friction)
   transfer(c.pair.a,c.pair.b,c.point,c.point,c.friction.clone().addScaledVector(c.n,c.impulse))
 }
+// Contact rows are solved serially. Reuse scratch vectors in the twelve
+// sweeps without retaining mutable references in the cache or event.
+const rel=new V(),va=new V(),vb=new V(),armA=new V(),armB=new V(),work=new V(),opposite=new V()
+function relative(a:Body,b:Body){
+  va.crossVectors(a.w,armA).add(a.v)
+  vb.crossVectors(b.w,armB).add(b.v)
+  return rel.subVectors(va,vb)
+}
+function push(a:Body,b:Body,v:V){
+  if(b.im){
+    b.v.addScaledVector(v,b.im)
+    b.twist(opposite.crossVectors(armB,v))
+  }
+  if(a.im){
+    a.v.addScaledVector(v,-a.im)
+    a.twist(opposite.crossVectors(v,armA))
+  }
+}
+function tangentK(b:Body,arm:V,n:V){
+  if(!b.im)return 0
+  work.crossVectors(arm,n)
+  return b.im+work.dot(opposite.copy(work).applyMatrix3(b.inverse))
+}
 export function solve(c:Contact){
   if(!c.K)return
   const {a,b}=c.pair,{point,n}=c
-  const speed=delta(a.pointVelocity(point),b.pointVelocity(point)).dot(n)
+  armA.subVectors(point,a.p);armB.subVectors(point,b.p)
+  const speed=relative(a,b).dot(n)
   const next=Math.max(0,c.impulse+(speed+c.rebound)/c.K)
-  if(next!==c.impulse)transfer(a,b,point,point,n.clone().multiplyScalar(next-c.impulse))
+  if(next!==c.impulse)push(a,b,work.copy(n).multiplyScalar(next-c.impulse))
   c.impulse=next
   if(!c.mu)return
-  const slip=delta(a.pointVelocity(point),b.pointVelocity(point)).projectOnPlane(n),length=slip.length()
+  const slip=relative(a,b).projectOnPlane(n),length=slip.length()
   if(length<1e-12)return
   slip.divideScalar(length)
-  const tangent=c.friction.clone().addScaledVector(slip,length/(k(a,point,slip)+k(b,point,slip)))
+  const K=tangentK(a,armA,slip)+tangentK(b,armB,slip)
+  const tangent=work.copy(c.friction).addScaledVector(slip,length/K)
   tangent.clampLength(0,c.mu*next)
-  transfer(a,b,point,point,delta(tangent,c.friction))
+  push(a,b,rel.subVectors(tangent,c.friction))
   c.friction.copy(tangent)
 }
 export function separate(p:Pair,initial=false){
-  const {a,b}=p,{gap,n}=at(p),sum=a.im+b.im
+  const {a,b,witness:w}=p
+  if(!initial&&w?.result&&a.q.equals(w.qa)&&b.q.equals(w.qb)){
+    // Translation alone preserves every separating axis. The old one
+    // bounds penetration from above, even when a new face wins.
+    const {n,gap}=w.result
+    if(gap+work.subVectors(b.p,w.pb).dot(n)-work.subVectors(a.p,w.pa).dot(n)>=-.001)return
+  }
+  const {gap,n}=at(p),sum=a.im+b.im
   if(!sum||gap>=0)return
   const distance=initial?-gap:Math.min(.005,Math.max(0,-gap-.001)*.25)
   a.p.addScaledVector(n,-distance*a.im/sum)
@@ -170,4 +202,4 @@ export function joint(def:JointDef,a:Body,b:Body){
     }
   }
 }
-export type Joint=ReturnType<typeof joint>&{prepare?:()=>void}
+export type Joint=ReturnType<typeof joint>&{prepare?:()=>void,aligned?:()=>boolean}

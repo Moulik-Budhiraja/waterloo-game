@@ -1,4 +1,5 @@
 import {Box3,Matrix4,Mesh,Quaternion,Vector3 as V,type Object3D} from 'three'
+import {validLinks,type Link} from './links.ts'
 import type {Product} from '../../actions.ts'
 import type {Pose,Shape,Vec} from './shapes.ts'
 
@@ -53,7 +54,7 @@ export type ThrowRecord=Required<Pose>&{
 // The parking key belongs to Driving. A temporary traffic identity is never
 // a transferable key. A fresh session finds the car at its last position.
 export type Parked=Required<Pose>&{key:string,velocity:Vec,spin:Vec}
-export type Saved={serial:number,objects:ThrowRecord[],cars?:Parked[]}
+export type Saved={serial:number,objects:ThrowRecord[],cars?:Parked[],links?:Link[]}
 const tuple=(v:number[],n=3)=>Array.isArray(v)&&v.length===n&&v.every(Number.isFinite)
 export function validRecord(r:ThrowRecord){
   const s=r?.shape
@@ -69,6 +70,7 @@ export function validRecord(r:ThrowRecord){
 export function accepts(data:unknown):data is Saved{
   const s=data as Saved
   return !!s&&Number.isSafeInteger(s.serial)&&s.serial>=0&&Array.isArray(s.objects)&&
+    (s.links===undefined||validLinks(s.links))&&
     (s.cars===undefined||Array.isArray(s.cars)&&s.cars.every(c=>c&&typeof c.key==='string'&&!!c.key&&
       !c.key.startsWith('driver/')&&tuple(c.position)&&tuple(c.velocity)&&tuple(c.spin)&&
       tuple(c.orientation,4)&&Math.abs(Math.hypot(...c.orientation)-1)<1e-6)&&

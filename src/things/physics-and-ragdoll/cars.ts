@@ -119,7 +119,7 @@ export class Cars{
     const point=new V(0,centre(c.body),0).applyQuaternion(q).add(new V(c.x,c.y,c.z))
     const def=chassis(key,c.body,point.toArray(),c.a,mass)
     def.orientation=q.toArray()
-    def.persistenceOwner='driving'
+    if(!temporary(key))def.persistenceOwner='driving'
     if(prior){
       const {position,orientation,velocity,spin}=prior
       Object.assign(def,{position,orientation,velocity,spin})
@@ -206,6 +206,8 @@ export class Cars{
       const car=drive.car?.parking?.key===key?drive.car:
         [...drive.map.around(x,z,1),...drive.obstacles].find(c=>keyOf(c)===key)
       if(!car)continue
+      const [east,,south]=this.saved.get(key)!.position
+      if(this.service.regions&&!this.service.regions.ready(east,south))continue
       this.waiting.delete(key)
       const parked=drive.car!==car
       if(parked&&!drive.unstore(car))continue
@@ -226,7 +228,7 @@ export class Cars{
     }
     // Query the parked index by swept reach, including fast throws and
     // off-screen drivers. Stationary lots have no per-wheel update cost.
-    for(const b of this.space.bodies.values())if(b.moving&&(!b.accepts||b.accepts.has('car')))
+    for(const b of this.space.bodies.values())if(!b.suspended&&b.moving&&(!b.accepts||b.accepts.has('car')))
       for(const l of b.lobes)this.reach(b.swept(l,seconds).expandByScalar(.1))
   }
   private impact(e:Event){
@@ -276,6 +278,7 @@ export class Cars{
     }
     for(const row of this.rows.values()){
       const {b,car,supplied}=row
+      if(b.suspended)continue
       if(supplied){
         row.supplied=undefined
         if(supplied.every(w=>!w.support||space.bodies.get(w.support.key)===w.support&&w.support.revision===w.revision)){
@@ -309,7 +312,7 @@ export class Cars{
   }
   after(){
     for(const {car,b,driver:d,parked} of this.rows.values()){
-      if(parked)continue
+      if(parked||b.suspended)continue
       const {x,z}=car
       pose(car,b)
       const v=b.v.dot(forward(b))
@@ -336,6 +339,7 @@ export class Cars{
     const {city,player:p}=this.ctx,{drive,cam}=city
     for(const row of this.rows.values()){
       const {car,b,parked,driver}=row
+      if(b.suspended)continue
       if(parked){
         const point=reference(car.body,b.p,b.q)
         if(Math.hypot(point.x-car.x,point.y-car.y,point.z-car.z)<1e-7&&b.mode==='sleeping')continue

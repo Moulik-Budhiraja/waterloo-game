@@ -2,7 +2,9 @@ import {Vector3 as V,Quaternion as Q} from 'three'
 import {axes,clamp,cross,delta,type Geometry,type Lobe} from './shapes.ts'
 import {Body,compare,keyOrder} from './body.ts'
 
-export type Pair={a:Body,b:Body,x:Lobe,y:Lobe,key:string,parent:string}
+type Gap={gap:number,n:V,l:Geometry,r:Geometry}
+type Witness={pa:V,pb:V,qa:Q,qb:Q,offset:number,result?:Gap}
+export type Pair={a:Body,b:Body,x:Lobe,y:Lobe,key:string,parent:string,witness?:Witness}
 export function pair(a:Body,b:Body,x:Lobe,y:Lobe):Pair{
   const parent=JSON.stringify([a.key,b.key])
   return {a,b,x,y,parent,key:JSON.stringify([parent,x.id,y.id])}
@@ -11,7 +13,7 @@ export const pairOrder=(l:Pair,r:Pair)=>keyOrder(l.a,r.a)||keyOrder(l.b,r.b)||co
 export const sensor=({a,b}:Pair)=>a.mode==='sensor'||b.mode==='sensor'
 export const tolerance=1e-6
 export function world(shape:Geometry,p:V,q:Q):Geometry{
-  return {...shape,vertices:shape.vertices.map(v=>v.clone().applyQuaternion(q).add(p)),
+  return {edges:shape.edges,radius:shape.radius,flat:shape.flat,vertices:shape.vertices.map(v=>v.clone().applyQuaternion(q).add(p)),
     faces:shape.faces.map(v=>v.clone().applyQuaternion(q))}
 }
 function edge(g:Geometry,[i,j]:[number,number]){return delta(g.vertices[j],g.vertices[i])}
@@ -20,49 +22,56 @@ function pad(g:Geometry,n:V){
   // but the base and top stop exactly at the registered elevations.
   return g.flat?g.radius*Math.hypot(n.x,n.z):g.radius
 }
-function projection(g:Geometry,n:V){
-  let lo=Infinity,hi=-Infinity
-  for(const v of g.vertices){
-    const k=v.dot(n)
-    lo=Math.min(k,lo)
-    hi=Math.max(k,hi)
-  }
-  const r=pad(g,n)
-  return [lo-r,hi+r]
-}
 function towards(p:V,a:V,b:V){
   const u=delta(b,a)
   return delta(p,a).addScaledVector(u,-clamp(delta(p,a).dot(u)/(u.lengthSq()||1),0,1))
 }
-export function separation(a:Geometry,b:Geometry){
+export function separation(a:Geometry,b:Geometry,cutoff=Infinity){
   let gap=-Infinity
-  const n=new V(1,0,0)
+  const n=new V(1,0,0),axis=new V(),perpendicular=new V()
   function test(normal:V){
     const d=normal.lengthSq()
     if(d<1e-22)return
-    const axis=normal.clone().multiplyScalar(1/Math.sqrt(d))
-    const [low,high]=projection(a,axis),[min,max]=projection(b,axis)
-    const forward=min-high,backward=low-max
+    axis.copy(normal).multiplyScalar(1/Math.sqrt(d))
+    let low=Infinity,high=-Infinity,min=Infinity,max=-Infinity
+    for(const v of a.vertices){
+      const k=v.dot(axis)
+      low=Math.min(k,low);high=Math.max(k,high)
+    }
+    for(const v of b.vertices){
+      const k=v.dot(axis)
+      min=Math.min(k,min);max=Math.max(k,max)
+    }
+    const ar=pad(a,axis),br=pad(b,axis)
+    const forward=min-br-(high+ar),backward=low-ar-(max+br)
     if(Math.max(forward,backward)>gap+1e-12){
       gap=Math.max(forward,backward)
       n.copy(axis)
       if(backward>forward)n.negate()
     }
   }
-  for(const fn of a.faces)test(fn)
-  for(const fn of b.faces)test(fn)
+  // Any separating plane gives a conservative lower bound for advancement.
+  // Within the episode margin still evaluate every axis for the manifold.
+  for(const fn of a.faces){test(fn);if(gap>cutoff)return {gap,n}}
+  for(const fn of b.faces){test(fn);if(gap>cutoff)return {gap,n}}
   // A box has twelve edges but only three directions. Keep the full
   // topology for closest-feature and manifold tests below.
   const directions=(g:Geometry)=>g.faces.length===3&&g.vertices.length===8?g.faces:g.edges.map(i=>edge(g,i))
   const left=directions(a),right=directions(b)
-  for(const i of left)for(const j of right)test(cross(i,j))
+  for(const i of left)for(const j of right){
+    test(perpendicular.crossVectors(i,j))
+    if(gap>cutoff)return {gap,n}
+  }
   // For swept spheres and capsules the closest feature may be a vertex
   // or an interior point on an edge, not just a face of the core hull.
   if(a.radius||b.radius||!a.faces.length||!b.faces.length){
-    for(const p of a.vertices)for(const q of b.vertices)test(delta(q,p))
+    for(const p of a.vertices)for(const q of b.vertices){
+      test(delta(q,p));if(gap>cutoff)return {gap,n}
+    }
     for(const [l,r] of [[a,b],[b,a]])for(const p of l.vertices)for(const [i,j] of r.edges){
       const direction=towards(p,r.vertices[i],r.vertices[j])
       test(direction)
+      if(gap>cutoff)return {gap,n}
       if(r.flat){
         const radial=direction.clone().setY(0)
         test(radial)
@@ -75,14 +84,21 @@ export function separation(a:Geometry,b:Geometry){
 }
 
 // Translate both shapes to the first centre before taking projections.
-export function at({a,b,x,y}:Pair,t=0){
+export function at({a,b,x,y,witness}:Pair,t=0):Gap{
+  const offset=a.overlap&&a.rig===b.rig?a.overlap.get(b)??0:0
+  if(!t&&witness?.result&&witness.offset===offset&&a.p.equals(witness.pa)&&b.p.equals(witness.pb)&&
+    a.q.equals(witness.qa)&&b.q.equals(witness.qb))return witness.result
   const left=t?a.predicted(t):a,right=t?b.predicted(t):b
   const l=world(x,new V(),left.q),r=world(y,delta(right.p,left.p),right.q)
-  const s=separation(l,r)
-  if(a.overlap&&a.rig===b.rig)s.gap+=a.overlap.get(b)??0
-  return {...s,l,r}
+  const s=separation(l,r,witness ? .0021 : Infinity)
+  const result={gap:s.gap+offset,n:s.n,l,r}
+  if(!t&&witness){
+    witness.pa.copy(a.p);witness.pb.copy(b.p);witness.qa.copy(a.q);witness.qb.copy(b.q)
+    witness.offset=offset;witness.result=result
+  }
+  return result
 }
-export function sweepTime(p:Pair,end:number,reverse=false){
+export function sweepTime(p:Pair,end:number,reverse=false,start?:ReturnType<typeof at>){
   const {a,b,x,y}=p
   const spin=(a.angularSpeed(end)*(x.reach-x.radius)+b.angularSpeed(end)*(y.reach-y.radius))
   const acceleration=delta(a.acceleration,b.acceleration)
@@ -91,7 +107,7 @@ export function sweepTime(p:Pair,end:number,reverse=false){
   // The current separating plane cannot close any faster than translation
   // along its normal plus the maximum arc length of the two rotating cores.
   for(let i=0;i<80;i++){
-    const {gap,n}=at(p,t)
+    const {gap,n}=!t&&start?start:at(p,t)
     if(gap<=tolerance)return t
     const left=reverse?t:end-t
     const speed=(reverse?-1:1)*(relative.dot(n)+acceleration.dot(n)*t)+spin

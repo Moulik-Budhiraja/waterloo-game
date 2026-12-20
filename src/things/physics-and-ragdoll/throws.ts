@@ -7,6 +7,7 @@ import {itemId,key,type Inventory} from '../inventory-and-ownership/index.ts'
 import {fit,launch,products,project,validRecord,type Saved,type ThrowRecord} from './product.ts'
 import type {Definition,Event,Handle,PhysicsService,State,Vec} from './service.ts'
 import {rotation,vec} from './shapes.ts'
+import {municipality} from '../held-props-and-grips/municipality.ts'
 import {Targets} from './targets.ts'
 
 type Flight={handle:Handle,mesh:Mesh,record:ThrowRecord}
@@ -96,6 +97,9 @@ export class Throws {
     for(const [id,r] of this.retry){
       const u=this.unit(r)
       if(!u){this.retry.delete(id);continue}
+      // A remote saved pose may be above an unloaded floor. Reconcile the
+      // inventory first, and wait for that floor before creating the mesh.
+      if(this.service.regions&&!this.service.regions.canRestore(r.position,r.room,r.level))continue
       const mesh=this.visual(r)
       const body=this.service.registerBody(definition(r,mesh),true)
       if(!body.ok)continue
@@ -199,20 +203,23 @@ export class Throws {
       test:h=>h.id!=='player'||h.owner!=='throw-target'&&!h.owner.startsWith('rig/')}).length
   }
   private paths(){
-    return [...this.flights.values()].flatMap(f=>f.record.mode==='awake'?[f.record]:[])
+    return [...this.flights.values()].flatMap(f=>f.record.mode==='awake'&&!this.service.location(f.handle)?.suspended?[f.record]:[])
+  }
+  reconcile(){
+    this.resume()
+    for(const [id,f] of this.flights)if(!this.unit(f.record)||!this.service.read(f.handle)){
+      this.flights.delete(id);f.mesh.removeFromParent();this.service.remove(f.handle)
+      this.dirty=true
+    }else f.mesh.visible=!this.service.location(f.handle)?.suspended
   }
   prepare(seconds:number){
-    this.resume()
+    this.reconcile()
     const sample=this.sample()
     if(sample){
       const pose=fit(sample.held,sample.serving)
       if(pose&&this.clear(sample.id,pose))
         this.previous={id:sample.id,pose,time:this.ctx.player.elapsed}
     }else{this.previous=undefined;this.token++}
-    for(const [id,f] of this.flights)if(!this.unit(f.record)||!this.service.read(f.handle)){
-      this.flights.delete(id);f.mesh.removeFromParent();this.service.remove(f.handle)
-      this.dirty=true
-    }
     this.targets.sync(this.service,this.ctx,seconds,this.paths())
   }
   finish(){
@@ -220,8 +227,16 @@ export class Throws {
     for(const f of this.flights.values()){
       const state=this.service.read(f.handle)
       if(!state)continue
+      const area=this.service.location(f.handle)
+      f.mesh.visible=!area?.suspended
+      if(area?.suspended)continue
       capture(f,state)
       const r=f.record
+      if(area){
+        r.level=area.level
+        r.room=area.room?key('building',Number(area.room)):'exterior'
+        r.city=municipality(state.position[0],state.position[2])
+      }
       if(!r.consumed||r.settled)continue
       const u=this.unit(r)
       if(!u||!('anchor' in u.place))continue

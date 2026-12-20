@@ -108,6 +108,9 @@ export class Anatomy {
       const {shape,align,offset}=fitted(h,pose,n)
       const {p,q}=placed(pose,n,offset)
       const b=new Body({owner:'rig/'+n,id,mode:'driven',group:'actor',material:'flesh',mass:mass*shares[n]/100,
+        // A broad shoe sole resists pivoting on support. At 10 cm this
+        // amounts to 1.2 m/s² at the rim, below dry contact friction.
+        resistance:n.startsWith('Foot')?12:3,
         parts:[{id:n,shape,orientation:align.toArray()}],position:p.toArray(),orientation:q.toArray()},generation)
       b.rig=this
       this.offsets[n]=offset

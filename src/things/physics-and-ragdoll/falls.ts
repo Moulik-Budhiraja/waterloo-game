@@ -149,7 +149,7 @@ export class Falls {
   // any other posed actor synchronously without enrolling the whole crowd.
   prepare(seconds:number){
     const boxes:Box3[]=[]
-    for(const b of this.space.bodies.values())if(b.moving&&b.group!=='actor'&&b.mode!=='sensor'){
+    for(const b of this.space.bodies.values())if(!b.suspended&&b.moving&&b.group!=='actor'&&b.mode!=='sensor'){
       for(const l of b.lobes)boxes.push(b.swept(l,seconds).expandByScalar(.15+seconds*6))
     }
     const keep=new Set<Actor>()
@@ -432,7 +432,7 @@ export class Falls {
     for(const emit of this.transitions.splice(0))emit()
     for(const a of this.actors.values()){
       const f=a.fall
-      if(!f)continue
+      if(!f||a.rig.parts.Hips.suspended)continue
       f.time+=dt
       if(f.phase==='free')this.free(a,f)
       else{

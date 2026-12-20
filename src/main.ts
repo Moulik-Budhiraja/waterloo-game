@@ -696,7 +696,8 @@ async function start(){
   let audioFixture=false
   function update(dt:number,snap=false) {
     if(qa&&!snap&&bodyLabs.get(phys)?.active){
-      if(dt>0){p.elapsed+=dt;host.update({dt,elapsed:p.elapsed,local:current})}
+      // Explicit lab updates bypass the frame that normally refreshes current.
+      if(dt>0){p.elapsed+=dt;host.update({dt,elapsed:p.elapsed,local:waterloo.value})}
       return
     }
     if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return

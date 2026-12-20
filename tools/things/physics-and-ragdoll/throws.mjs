@@ -14,27 +14,7 @@ export async function throws({page,save,snap,reset,advance,near,c,settle}){
     if(lab.tick-tick!==1260)throw Error('dropped time')
     return {median:ms[9],p95:ms[18],ticks:lab.tick-tick}
   })
-  const equip=async(product='coffee',fixture=false)=>{
-    const held=await page.evaluate(async({product,fixture,price,left})=>{
-      const {city,life}=walk,{state}=city
-      const item={type:product,left,stolen:false}
-      const ok=fixture?state.food.order(item,price,()=>{state.data.item=item;state.save();return true},true):
-        state.purchase(product,false,true)
-      if(!ok)throw Error('purchase '+product)
-      city.equip()
-      walk.update(0,true)
-      await foodLab.wait()
-      walk.update(0,true)
-      await foodLab.wait()
-      const {property}=state.data,obj=life.hands.held
-      if(!life.product||!obj?.visible||!state.food.stamp()||!city.allows('throw','life'))throw Error('unavailable hand '+product)
-      return {id:property.food,item:state.data.item,product:life.product,visible:obj.visible,
-        origin:obj.getWorldPosition(obj.position.clone()).toArray()}
-    },{product,fixture,price:prices[product],left:portions[product]})
-    assert.equal(held.product,product)
-    assert.deepEqual(held.item,{type:product,left:portions[product],stolen:false})
-    return held
-  }
+  const equip=(...args)=>equipProduct(page,...args)
   const sample=()=>page.evaluate(()=>{
     const {city,bodyLab:lab}=walk
     const {events}=lab.trace(),objects=lab.service.throws.save().objects
@@ -244,4 +224,26 @@ export async function throws({page,save,snap,reset,advance,near,c,settle}){
     save('recovery',recovery)
     assert(Math.abs(recovery.z-rest.start)>.2&&recovery.snack===1)
   }finally{await page.keyboard.up('w')}
+}
+
+export async function equipProduct(page,product='coffee',fixture=false){
+  const held=await page.evaluate(async({product,fixture,price,left})=>{
+    const {city,life}=walk,{state}=city
+    const item={type:product,left,stolen:false}
+    const ok=fixture?state.food.order(item,price,()=>{state.data.item=item;state.save();return true},true):
+      state.purchase(product,false,true)
+    if(!ok)throw Error('purchase '+product)
+    city.equip()
+    walk.update(0,true)
+    await foodLab.wait()
+    walk.update(0,true)
+    await foodLab.wait()
+    const {property}=state.data,obj=life.hands.held
+    if(!life.product||!obj?.visible||!state.food.stamp()||!city.allows('throw','life'))throw Error('unavailable hand '+product)
+    return {id:property.food,item:state.data.item,product:life.product,visible:obj.visible,
+      origin:obj.getWorldPosition(obj.position.clone()).toArray()}
+  },{product,fixture,price:prices[product],left:portions[product]})
+  assert.equal(held.product,product)
+  assert.deepEqual(held.item,{type:product,left:portions[product],stolen:false})
+  return held
 }

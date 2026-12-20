@@ -40,6 +40,12 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
     anchorA:la.toArray(),anchorB:lb.toArray()}
   const left=new V(),right=new V(),inverse=new M(),rotational=new M(),here=new Q()
   const j=new V(),k=new V(),relative=new V(),correction=new V()
+  const kind=name.replace(/[LR]$/,'')
+  const cone=cones[kind],cosSwing=cone?Math.cos(cone[0]*rad/2):0,tanTwist=cone?Math.tan(cone[1]*rad/2):0
+  // Bound the norm of a quaternion change by half the rotation angle.
+  // Inside both limits the angular row has exactly zero correction.
+  const inside=(q:Q,change:number)=>!!cone&&q.w*q.w+q.y*q.y>(cosSwing+change)**2&&
+    Math.abs(q.y)+change<(Math.abs(q.w)-change)*tanTwist
   let drive:Q|undefined
   const offset=()=>lb.clone().applyQuaternion(b.q).add(b.p).sub(la.clone().applyQuaternion(a.q)).sub(a.p)
   function couple(v:V){
@@ -51,10 +57,11 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
     inverse.copy(sum(effective(a,left),effective(b,right))).invert()
     rotational.copy(sum(a.inverse,b.inverse)).invert()
     here.copy(a.q).invert().multiply(b.q)
-    correction.copy(angular(here,bounded(name,here,limits),1)).applyQuaternion(a.q)
+    if(inside(here,0))correction.setScalar(0)
+    else correction.copy(angular(here,bounded(name,here,limits),1)).applyQuaternion(a.q)
   }
   function reset(){
-    if(!a.im||!b.im||!a.moving&&!b.moving)return
+    if(!a.im||!b.im||!a.moving&&!b.moving||!drive&&a.w.equals(b.w))return
     prepare()
     const damping=delta(a.w,b.w).multiplyScalar(.02)
     if(drive){
@@ -71,6 +78,7 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
     a.v.addScaledVector(j,-a.im);b.v.addScaledVector(j,b.im)
     a.twist(k.crossVectors(j,left));b.twist(k.crossVectors(right,j))
     relative.subVectors(b.w,a.w)
+    if(inside(here,relative.length()*dt*.5))return
     const predicted=turn(here,relative.applyQuaternion(a.q.clone().invert()),dt)
     const outward=angular(predicted,bounded(name,predicted,limits),1).applyQuaternion(a.q).sub(correction)
     if(outward.dot(delta(b.w,a.w))<0&&outward.lengthSq()>1e-14)couple(outward.divideScalar(dt))
@@ -78,8 +86,8 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
   function correct(){
     if(!a.im||!b.im||!a.moving&&!b.moving)return
     const q=a.q.clone().invert().multiply(b.q)
-    const v=angular(q,bounded(name,q,limits),1).applyQuaternion(a.q)
-    if(v.lengthSq()>1e-14){
+    const v=inside(q,0)?undefined:angular(q,bounded(name,q,limits),1).applyQuaternion(a.q)
+    if(v&&v.lengthSq()>1e-14){
       const torque=v.applyMatrix3(rotational).multiplyScalar(.25)
       for(const body of [a,b]){
         body.q.copy(turn(body.q,torque.clone().applyMatrix3(body.inverse),body===a?-1:1))
@@ -89,6 +97,11 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
     const d=offset().multiplyScalar(.25/(a.im+b.im))
     a.p.addScaledVector(d,a.im);b.p.addScaledVector(d,-b.im)
   }
-  return {a,b,def,broken:false,impulse:0,taut:()=>undefined,solve,correct,reset,prepare,offset,
+  function aligned(){
+    if(drive||offset().lengthSq()>1e-20)return false
+    const q=here.copy(a.q).invert().multiply(b.q)
+    return inside(q,0)||Math.abs(q.dot(bounded(name,q,limits)))>1-1e-14
+  }
+  return {a,b,def,aligned,broken:false,impulse:0,taut:()=>undefined,solve,correct,reset,prepare,offset,
     error:()=>offset().length(),target:(q:Q)=>{drive=bounded(name,q,limits)}}
 }

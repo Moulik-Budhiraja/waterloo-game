@@ -3,11 +3,12 @@ import {Body,angular,compare,dt,freeze,idOf,keyOrder,type Handle,type Support} f
 import {at,manifold,sensor,sweepTime,tolerance,type Pair} from './collision.ts'
 import {centredFace,constraints,defaults,mix,separate,solve,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
 import {delta,type Vec} from './shapes.ts'
+import {islands} from './islands.ts'
 import {Space} from './space.ts'
 
 type Episode={pair:Pair,id:string,clear:number,hit:boolean,resting:boolean,exit?:number}
 export type EventKind='release'|'contactBegin'|'contactEnd'|'impact'|'support'|'supportChange'|'slide'|'roll'|
-  'sleep'|'wake'|'jointBreak'|'removed'|'fault'|'down'|'brace'|'lift'|'low'|'recovered'|'interrupted'
+  'sleep'|'wake'|'jointBreak'|'removed'|'fault'|'down'|'brace'|'lift'|'low'|'recovered'|'interrupted'|'regionMissing'
 export type Event=Readonly<{
   kind:EventKind,step:number,time:number,substep:number,a:Handle,b?:Handle,episode?:string,
   parts?:[string,string][],materials?:[string,string],point?:Vec,normal?:Vec,
@@ -19,6 +20,7 @@ export type Event=Readonly<{
 }>
 export const surfaceKey=(a:string,b:string)=>JSON.stringify([a,b].sort())
 export class Solver {
+  observed?:(kind:EventKind)=>boolean
   contact?:(p:Pair,s:ReturnType<typeof at>,material:Material,joints:Joint[])=>void
   space:Space
   materials=new Map(defaults)
@@ -37,6 +39,7 @@ export class Solver {
   command(b:Body){this.commanded.add(b);this.wake(b)}
   constructor(space:Space){this.space=space}
   emit(kind:EventKind,a:Body,rest:Omit<Event,'kind'|'step'|'substep'|'time'|'a'>&{time?:number}={}){
+    if(kind!=='removed'&&this.observed&&!this.observed(kind))return
     this.events.push(freeze({kind,a:a.handle,step:this.tick,substep:this.substep,
       time:kind==='release'?this.tick*dt:Math.max(0,this.tick-1)*dt+this.substep,...rest}))
   }
@@ -147,6 +150,7 @@ export class Solver {
       if(warm&&!c.impulse&&!this.used.has(c.key))warmStart(c,this.cache.get(c.key))
       this.used.add(c.key)
     }
+    if(!rows.length&&!joints.length)return
     for(const j of joints)j.prepare?.()
     for(let i=0;i<12;i++){
       for(let j=0;j<rows.length;j++)solve(rows[i&1?rows.length-j-1:j])
@@ -168,10 +172,12 @@ export class Solver {
     const blocked=new Set<Body>()
     for(const p of pairs){
       if(sensor(p))continue
-      const {a,b}=p,s=at(p)
+      const {a,b}=p
+      if(a.group==='actor'||b.group==='actor')continue
+      const s=at(p)
       // A folded skin may already have overlapping fitted volumes at
       // takeover. Do not tear an island apart by restoring one limb.
-      if(s.gap<-.02&&(a.im||b.im)&&a.group!=='actor'&&b.group!=='actor'){
+      if(s.gap<-.02&&(a.im||b.im)){
         for(const item of [a,b])if(item.im){item.restore();blocked.add(item);this.wake(item)}
         if(at(p).gap<-.02){
           separate(p,true)
@@ -186,16 +192,38 @@ export class Solver {
     const record=()=>{
       for(const b of bodies)b.samples.push(b.sample(time))
     }
+    // A motionless articulation in uniform free fall has an exact solution:
+    // relative poses do not change. Check the full sweep first, including
+    // newly arriving objects. Internal contacts still get their episodes.
+    const leader=bodies[0]
+    if(leader.rig&&joints.length&&bodies.every(b=>b.rig===leader.rig&&b.mode==='awake'&&
+      !b.support&&!b.torque.lengthSq()&&b.w.lengthSq()===0&&b.v.equals(leader.v)&&b.acceleration.equals(leader.acceleration))&&
+      joints.every(j=>j.aligned?.())){
+      const pairs=this.space.pairs(dt,undefined,bodies,joints)
+      if(pairs.every(p=>p.a.rig===p.b.rig)){
+        let free=true
+        for(const p of pairs){
+          const {gap}=at(p)
+          if(gap<-.001){free=false;break}
+          if(gap<=this.margin(p))this.begin(p)
+        }
+        if(free){
+          for(const b of bodies){b.advance(dt);b.samples.push(b.sample(dt))}
+          this.substep=dt
+          return
+        }
+      }
+    }
     let start=true
     const handled=new Set<string>()
     while(time<dt-1e-12){
-      const left=dt-time,pairs=this.space.pairs(left)
+      const left=dt-time,pairs=this.space.pairs(left,undefined,bodies,joints)
       let first=left
       for(const b of bodies)if(b.drive)first=Math.min(first,Math.max(0,b.drive.to.t-(this.tick-1)*dt-time))
       for(const p of pairs){
         const {a,b}=p
         if(!a.moving&&!b.moving)continue
-        const gap=at(p).gap
+        const initial=at(p),gap=initial.gap
         if(gap<=this.margin(p)){
           if(sensor(p)){
             const episode=this.begin(p)
@@ -209,7 +237,7 @@ export class Solver {
           }
           continue
         }
-        const hit=sweepTime(p,left)
+        const hit=sweepTime(p,left,false,initial)
         if(hit!==undefined)first=Math.min(first,hit)
       }
       for(const j of joints){
@@ -243,12 +271,14 @@ export class Solver {
       graph.get(a)!.add(b);graph.get(b)!.add(a)
     }
     const close=new Set<string>()
+    const report=!this.observed||this.observed('support')||this.observed('slide')||this.observed('roll')
     for(const p of pairs){
       const {a,b,x,y}=p,s=at(p)
       if(s.gap>.002)continue
       close.add(p.parent)
       if(s.gap>.0011||sensor(p))continue
       link(a,b)
+      if(!report&&(a.rig&&a.rig===b.rig||Math.abs(s.n.y)<.5))continue
       const {point}=manifold(p,s)[0]
       const support=(body:Body,below:Body,normal:V,part:string)=>{
         if(!body.mobile||normal.y<.5||body.rig&&body.rig===below.rig)return
@@ -258,28 +288,41 @@ export class Solver {
           velocity:below.pointVelocity(point).toArray(),transform:below.pose()}))
       }
       support(a,b,s.n.clone().negate(),y.id);support(b,a,s.n,x.id)
+      if(!report)continue
       const fields={b:b.handle,materials:[x.material,y.material] as [string,string],parts:[[x.id,y.id]] as [string,string][],point:point.toArray(),normal:s.n.toArray()}
       const slip=delta(a.pointVelocity(point),b.pointVelocity(point)).projectOnPlane(s.n).length()
       if(Math.abs(s.n.y)>=.5)this.emit('support',a,fields)
       if(slip>1e-5)this.emit('slide',a,{...fields,slip})
       if(delta(a.w,b.w).projectOnPlane(s.n).length()>1e-5)this.emit('roll',a,fields)
     }
-    for(const j of this.space.joints.values())link(j.a,j.b)
+    for(const j of this.space.joints.values())if(!j.a.suspended&&!j.b.suspended)link(j.a,j.b)
     for(const [key,e] of this.episodes){
+      if(e.pair.a.suspended||e.pair.b.suspended)continue
       if(close.has(key))e.clear=0
       else if(++e.clear>=2)this.close(key)
     }
+    for(const [b,neighbours] of this.previous)if(b.suspended)graph.set(b,neighbours)
     this.previous=graph
+    // An anchored chest or pelvis supports the limbs through the joints.
+    // Apply the same bounded rolling resistance once to each supported
+    // part before testing the whole island for sleep, never in flight.
+    const resting=new Set<object>()
+    for(const b of anchors)if(b.rig&&(b.handle.owner==='rig/Hips'||b.handle.owner==='rig/Spine')&&
+      b.v.lengthSq()<.35*.35&&b.w.lengthSq()<1)resting.add(b.rig)
+    for(const b of bodies)if(b.mobile&&(supports.has(b)||b.rig&&resting.has(b.rig))&&b.w.lengthSq()){
+      const speed=b.w.length()
+      // A sole can plant only after sliding and tumbling stop. While
+      // rolling or hanging, retain the ordinary resistance of the rig.
+      const planted=b.rig&&resting.has(b.rig)&&supports.has(b)&&b.v.lengthSq()<.03*.03&&speed<.15
+      const resistance=b.rig&&!planted?Math.min(3,b.resistance):b.resistance
+      b.setSpin(b.w.clone().multiplyScalar(Math.max(0,1-resistance*dt/speed)))
+    }
     const visited=new Set<Body>()
     for(const a of bodies)if(a.mobile){
       const support=supports.get(a)
       if(a.support?.body.id!==support?.body.id||a.support?.body.owner!==support?.body.owner||a.support?.part!==support?.part)
         this.emit('supportChange',a,{support:support??null})
       a.support=support
-      if(support&&a.w.lengthSq()){
-        const speed=a.w.length()
-        a.setSpin(a.w.clone().multiplyScalar(Math.max(0,1-a.resistance*dt/speed)))
-      }
       if(visited.has(a))continue
       const group=new Set([a])
       let supported=false,slow=true
@@ -300,8 +343,9 @@ export class Solver {
   step(){
     this.tick++
     this.substep=0
-    const bodies=[...this.space.bodies.values()].sort(keyOrder)
+    const bodies=[...this.space.bodies.values()].filter(b=>!b.suspended).sort(keyOrder)
     if(!bodies.length){this.next.clear();this.cache.clear();return}
+    this.space.beginStep(bodies)
     const initial=this.space.pairs(0)
     const restored=this.checkStart(initial)
     const present=new Set<string>()
@@ -319,7 +363,7 @@ export class Solver {
       }
       if(!restored.has(b))b.clear=b.sample(0)
     }
-    const joints=[...this.space.joints.values()].sort((a,b)=>compare(a.def.id,b.def.id))
+    const joints=[...this.space.joints.values()].filter(j=>!j.a.suspended&&!j.b.suspended).sort((a,b)=>compare(a.def.id,b.def.id))
     for(const j of joints)j.reset()
     this.used.clear();this.counts.clear();this.next.clear()
     for(const b of bodies){
@@ -361,11 +405,29 @@ export class Solver {
         if(current&&!current.mobile)for(const item of chain)grounded.add(item)
       }
     }
+    // Apply the sustained gravity load to a supported skeleton together.
+    // Splitting it between an impulse for the trunk and free acceleration
+    // for dangling limbs injects an artificial joint kick on every tick.
+    const supportedRigs=new Set<object>()
+    for(const b of grounded)if(b.rig)supportedRigs.add(b.rig)
+    if(supportedRigs.size)for(const b of bodies)if(b.rig&&supportedRigs.has(b.rig))grounded.add(b)
     for(const b of grounded)if(b.mode==='awake'&&b.gravity){
       b.v.y-=9.81*dt
       b.acceleration.y+=9.81
     }
-    this.integrate(bodies,joints)
+    const independent=islands(bodies,joints)
+    if(independent){
+      const first=this.events.length
+      for(const group of independent){
+        this.substep=0
+        this.integrate(group.bodies,group.joints)
+      }
+      if(this.events.length>first+1){
+        const ordered=this.events.splice(first).sort((l,r)=>l.substep-r.substep||
+          compare(l.a.owner,r.a.owner)||compare(l.a.id,r.a.id))
+        this.events.push(...ordered)
+      }
+    }else this.integrate(bodies,joints)
     for(const b of bodies){
       if(!b.finite()){
         b.p.copy(b.samples[0].p);b.q.copy(b.samples[0].q)
@@ -374,6 +436,7 @@ export class Solver {
       }
     }
     this.groups(bodies,this.space.pairs(0))
+    this.space.endStep()
     this.commanded.clear()
     ;[this.cache,this.next]=[this.next,this.cache]
   }

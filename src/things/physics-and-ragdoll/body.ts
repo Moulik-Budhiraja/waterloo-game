@@ -61,6 +61,9 @@ export class Body {
   writePose?:Definition['writePose']
   samples:Sample[]=[]
   clear!:Sample
+  room?:{id:string,level:number}
+  suspended=false
+  get reach(){let r=0;for(const l of this.lobes)r=Math.max(r,l.reach);return r}
   quiet=0
   revision=1
   wheelGrounded=false
@@ -153,6 +156,11 @@ export class Body {
   }
   advance(t:number){
     if(!this.moving||!t)return
+    if(!this.w.lengthSq()&&!this.torque.lengthSq()){
+      this.p.addScaledVector(this.v,t).addScaledVector(this.acceleration,t*t/2)
+      this.v.addScaledVector(this.acceleration,t)
+      return
+    }
     const {p,q}=this.predicted(t)
     this.p.copy(p)
     this.q.copy(q)
@@ -166,8 +174,10 @@ export class Body {
   swept(l:Lobe,time:number){
     const box=new Box3()
     const angle=this.angularSpeed(time)*time
-    for(const v of l.vertices)box.expandByPoint(v.clone().applyQuaternion(this.q).add(this.p))
+    const point=new V()
+    for(const v of l.vertices)box.expandByPoint(point.copy(v).applyQuaternion(this.q).add(this.p))
     box.expandByScalar(l.radius+Math.min(2,angle)*l.reach+.0021)
+    if(!time)return box
     for(let i=0;i<3;i++){
       const v=this.v.getComponent(i),a=this.acceleration.getComponent(i),t=-v/a
       const end=(v+a*time/2)*time,extreme=t>0&&t<time?v*t/2:0
@@ -176,7 +186,7 @@ export class Body {
     }
     return box
   }
-  angularSpeed(time:number){return this.w.length()+this.torque.clone().applyMatrix3(this.inverse).length()*time}
+  angularSpeed(time:number){return this.w.length()+(time&&this.torque.lengthSq()?this.torque.clone().applyMatrix3(this.inverse).length()*time:0)}
 }
 export type State=ReturnType<Body['snapshot']>
 export function accepts(a:Body,b:Body){

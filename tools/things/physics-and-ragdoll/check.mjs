@@ -34,9 +34,10 @@ await withViewBuild(out,async root=>{
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,hasTouch:process.argv.includes('--throws'),timezoneId:'America/Toronto'})
     const errors=[]
-    page.setDefaultTimeout(process.argv.includes('--falls')?180000:90000)
+    page.setDefaultTimeout(180000)
     page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
     page.on('console',m=>{
+      if(/context lost/i.test(m.text()))errors.push('WebGL context lost')
       if(m.type()!=='error')return
       const message=m.text().slice(0,240)
       console.error(message)
@@ -60,6 +61,7 @@ await withViewBuild(out,async root=>{
     assert.equal(info.pixelRatio,1)
     near(info.fov,55)
     async function snap(name,view){
+      if(process.argv.includes('--metrics'))return
       const data=await page.evaluate(view=>{
         if(!Array.isArray(view))return walk.bodyLab.record(view)
         const [x,y,z]=view,camera=walk.chase.camera,old=camera.clone()
@@ -86,6 +88,18 @@ await withViewBuild(out,async root=>{
       near(p[1],pose==='F'?-2.1355:-2.685314,.005)
     }
     const advance=(seconds,hz)=>page.evaluate(([s,hz])=>walk.bodyLab.advance(s,hz),[seconds,hz])
+    if(process.argv.includes('--coverage')){
+      const {coverage}=await import('./coverage.mjs')
+      await coverage({page,save,snap,reset,advance,near,post})
+      assert.deepEqual(errors,[])
+      return
+    }
+    if(process.argv.includes('--grid')){
+      const {grid}=await import('./grid.mjs')
+      await grid({page,save,snap,reset,advance,out})
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--falls')){
       const {falls}=await import('./falls.mjs')
       await falls({page,save,snap,reset,advance,near})

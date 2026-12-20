@@ -7,6 +7,8 @@ import {joint,valid,separate,type JointDef,type Material,type Surface} from './i
 import {check,compound,rotation,vec,type Pose,type Part,type Shape,type Vec} from './shapes.ts'
 import {Solver,surfaceKey,type EventKind,type Event} from './solver.ts'
 import {Space,type Filter} from './space.ts'
+import {Links,validLinks,type Link} from './links.ts'
+import {Regions,type Availability} from './regions.ts'
 import type {World} from './world.ts'
 
 export type {Handle,Definition,State,Support} from './body.ts'
@@ -23,6 +25,9 @@ function attempt<T extends object>(fn:()=>T):Result<T>{
   try{return {ok:true,...fn()}}catch(e){return {ok:false,reason:e instanceof Error?e.message:String(e)}}
 }
 let generation=0
+function returnResource(dispose:()=>void){
+  try{dispose()}catch(error){console.error('physics resource release',error)}
+}
 
 export class PhysicsService {
   falls?:Falls
@@ -39,6 +44,14 @@ export class PhysicsService {
     return this.cars=new Cars(ctx,this,this.space,saved)
   }
   throws?:import('./throws.ts').Throws
+  private links=new Links()
+  restoreLinks(links:Link[]){
+    check(!this.stopped&&validLinks(links),'invalid saved joints')
+    this.links.restore(links);this.links.reconcile(this.space)
+  }
+  saveLinks(){return this.links.save(this.space)}
+  regions?:Regions
+  connectRegions(source:Availability){this.regions=new Regions(source)}
   private space:Space
   private solver:Solver
   private listeners=new Map<string,Set<Listener>>()
@@ -47,13 +60,18 @@ export class PhysicsService {
   private queue:(()=>void)[]=[]
   private publishing=false
   private stopped=false
+  private lifetime=new AbortController()
+  private pending=new Set<string>()
+  private borrowed=new Map<Handle,()=>void>()
   private remainder=0
   private inStep=false
+  private prepared=false
   private masks=new Set<string>()
   private separating=new Map<Body,{shape:Shape,until:number}>()
   constructor(world:World=()=>[]){
     this.space=new Space((box,planes,moving)=>world(box,planes,moving).filter(b=>!this.masks.has(b.handle.id)))
     this.solver=new Solver(this.space)
+    this.solver.observed=kind=>!!(this.listeners.get('*')?.size||this.listeners.get(kind)?.size)
   }
   get notifying(){return this.publishing}
   get tick(){return this.solver.tick}
@@ -69,6 +87,10 @@ export class PhysicsService {
     this.publishing=true
     try{
       for(const e of this.solver.events.splice(0)){
+        if(e.kind==='removed'){
+          const release=this.borrowed.get(e.a)
+          this.borrowed.delete(e.a);if(release)returnResource(release)
+        }
         for(const kind of [e.kind,'*'])for(const fn of this.listeners.get(kind)??[]){
           try{fn(e)}catch(error){console.error('physics listener',error)}
         }
@@ -98,25 +120,52 @@ export class PhysicsService {
     }
     b.seed()
   }
+  // Reserve before awaiting an owner's asset. An aborted decode may still
+  // finish, but it can only return its own resource to the pool.
+  async registerPending(owner:string,id:string,load:(signal:AbortSignal)=>Promise<{
+    definition:Omit<Definition,'owner'|'id'>,dispose:()=>void
+  }>){
+    const key=idOf({owner,id}),{signal}=this.lifetime
+    const fail=(reason:string)=>({ok:false as const,reason})
+    if(signal.aborted||!owner||!id||owner==='world'||this.pending.has(key)||this.space.bodies.has(key))
+      return fail('unavailable body')
+    this.pending.add(key)
+    try{
+      const resource=await load(signal)
+      this.pending.delete(key)
+      if(signal.aborted){resource.dispose();return fail('cancelled')}
+      const registration=this.registerBody({...resource.definition,owner,id})
+      if(!registration.ok)resource.dispose()
+      else this.borrowed.set(registration.handle,()=>resource.dispose())
+      return registration
+    }catch(e){return fail(String(e))}
+    finally{this.pending.delete(key)}
+  }
   registerBody(d:Definition,restoring=false){
     return attempt(()=>{
-      check(!this.stopped&&d.owner!=='world'&&!this.space.bodies.has(idOf(d)),'duplicate or reserved body')
+      check(!this.stopped&&!this.pending.has(idOf(d))&&d.owner!=='world'&&!this.space.bodies.has(idOf(d)),'duplicate or reserved body')
       const b=new Body(d,++generation)
       const install=()=>{
         check(!this.space.bodies.has(b.key),'duplicate body')
         this.validate(b,restoring)
         this.space.bodies.set(b.key,b)
+        this.links.reconcile(this.space)
       }
       if(this.publishing)this.queue.push(()=>this.write(install))
       else install()
       const handle=b.handle
-      const remove=()=>this.write(()=>{if(this.space.bodies.get(b.key)===b)this.solver.retire(b)})
+      const remove=()=>this.write(()=>{if(this.space.bodies.get(b.key)===b){this.links.forget(b);this.solver.retire(b)}})
       return {handle,remove}
     })
   }
   read(h:Handle){
     const b=this.space.bodies.get(idOf(h))
     return b?.handle===h?b.snapshot():this.falls?.read(h)??null
+  }
+  location(h:Handle){
+    const b=this.space.bodies.get(idOf(h))
+    if(b?.handle!==h||!this.regions)return
+    return {suspended:b.suspended,room:b.room?.id,level:b.level}
   }
   support(h:Handle){return this.read(h)?.support??null}
   states(){return Object.freeze([...this.space.bodies.values()].sort(keyOrder).map(b=>b.snapshot()))}
@@ -186,7 +235,7 @@ export class PhysicsService {
   // both the held instance and every neighbour untouched.
   launch(d:Definition&{thrower?:Handle},transaction:string,commit:(h:Handle)=>boolean,reaction:Vec){
     return attempt(()=>{
-      check(!this.stopped&&!this.publishing&&!this.inStep&&transaction&&!this.space.bodies.has(idOf(d)),'busy or duplicate release')
+      check(!this.stopped&&!this.publishing&&!this.inStep&&transaction&&!this.pending.has(idOf(d))&&!this.space.bodies.has(idOf(d)),'busy or duplicate release')
       const b=new Body({...d,mode:'awake'},++generation)
       check(b.handle.owner!=='world'&&b.lobes.every(l=>this.solver.materials.has(l.material)),'invalid release')
       const actor=d.thrower&&this.body(d.thrower)
@@ -221,7 +270,7 @@ export class PhysicsService {
     b.ignore=undefined
     this.separating.delete(b)
   }
-  remove(h:Handle){return this.change(h,b=>this.solver.retire(b))}
+  remove(h:Handle){return this.change(h,b=>{this.links.forget(b);this.solver.retire(b)})}
   release(h:Handle,l:Launch){
     return this.change(h,b=>{
       check(!b.mobile&&b.mode!=='sensor'&&l.transaction&&l.transaction!==b.transaction,'invalid release')
@@ -307,17 +356,30 @@ export class PhysicsService {
     this.before.add(fn)
     return ()=>{this.before.delete(fn)}
   }
+  waiting(seconds:number){
+    if(this.regions&&(this.space.bodies.size||this.regions.missing().length)){
+      this.regions.update(this.space,this.solver.episodes,seconds,(b,reason)=>this.solver.emit('regionMissing',b,{reason}))
+      if(this.regions.missing().length){
+        this.publish()
+        // Freeze the fractional clock too when no island can run.
+        if(![...this.space.bodies.values()].some(b=>!b.suspended&&(b.mobile||b.drive)))return true
+      }
+    }
+    return false
+  }
   advance(seconds:number,after?:Step){
-    if(this.stopped||!Number.isFinite(seconds)||seconds<=0||this.inStep||this.publishing)return
+    if(this.stopped||!Number.isFinite(seconds)||seconds<=0||this.inStep||this.publishing||this.waiting(seconds))return
     this.inStep=true
+    const previous=this.tick,fraction=this.remainder
     try{
       while(seconds>0){
         const chunk=Math.min(seconds,.4)
         seconds-=chunk;this.remainder+=chunk
         while(this.remainder>=dt-1e-9){
           this.remainder=Math.max(0,this.remainder-dt)
+          let commanded=this.queue.length>0
           for(const action of this.queue.splice(0))action()
-          if(this.before.size||this.overrides.size){
+          if(!this.prepared&&(this.before.size||this.overrides.size)){
             let states:readonly State[]|undefined
             this.publishing=true
             try{
@@ -330,22 +392,41 @@ export class PhysicsService {
               for(const call of this.before)call(states??=this.states(),this.tick+1)
             }
             finally{this.publishing=false}
+            commanded||=this.queue.length>0
             for(const action of this.queue.splice(0))action()
+          }
+          // A beforeStep command can redirect a body through another
+          // seam. Keep the command, but do not consume suspended ticks.
+          if(commanded&&this.waiting(dt)){
+            this.prepared=true
+            this.remainder=this.tick===previous?fraction:0
+            return
+          }
+          this.prepared=false
+          for(const b of this.space.bodies.values())if(b.suspended&&b.drive){
+            b.drive.from.t+=dt;b.drive.to.t+=dt;b.lastDrive+=dt
           }
           this.cars?.before(this.space,this.solver)
           this.falls?.before()
           this.solver.step()
           this.cars?.after()
           this.falls?.after()
-          for(const [b,{shape,until}] of this.separating)this.clearGrip(b,shape,until)
+          for(const [b,grip] of this.separating){
+            if(b.suspended)grip.until++
+            else this.clearGrip(b,grip.shape,grip.until)
+          }
           this.publish()
           if(after)after(this.states(),this.tick)
         }
       }
-      for(const b of this.space.bodies.values())b.writePose?.(b.interpolate(this.remainder))
+      for(const b of this.space.bodies.values())if(!b.suspended)b.writePose?.(b.interpolate(this.remainder))
     }finally{this.inStep=false}
   }
   dispose(){
+    if(this.stopped)return
+    this.lifetime.abort();this.pending.clear()
+    this.links=new Links()
+    this.regions=undefined
     this.falls?.dispose()
     this.falls=undefined
     this.cars?.dispose()
@@ -353,6 +434,8 @@ export class PhysicsService {
     this.throws?.dispose()
     this.throws=undefined
     this.stopped=true
+    for(const dispose of this.borrowed.values())returnResource(dispose)
+    this.borrowed.clear()
     this.listeners.clear();this.before.clear();this.queue=[]
     this.space.bodies.clear();this.space.joints.clear()
     this.solver=new Solver(this.space)

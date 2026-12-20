@@ -151,7 +151,10 @@ export async function falls({page,save,snap,reset,advance,near}){
           [e.a,e.b].some(b=>b?.owner==='world'||b?.id==='plate'))?.time,
         returned:events.find(e=>e.kind==='recovered')?.time,
         faults:events.filter(e=>e.kind==='fault').length,parts:parts.length,
-        angular:Math.max(0,...parts.map(b=>Math.hypot(...b.spin))),error:l.service.pose(rig)?.error,
+        angular:Math.max(0,...parts.map(b=>Math.hypot(...b.spin))),
+        asleep:parts.filter(b=>b.mode==='sleeping').length,
+        moving:l.time>=29?parts.map(b=>[b.owner,Math.hypot(...b.velocity),Math.hypot(...b.spin),b.support?.part]):undefined,
+        error:l.service.pose(rig)?.error,
         pelvis:parts.find(b=>b.owner==='rig/Hips')?.position.map((v,i)=>v-l.origin[i])}
     })
     try{
@@ -168,9 +171,13 @@ export async function falls({page,save,snap,reset,advance,near}){
       await advance(2)
       save('10-ground-'+speed,await collision())
       await snap('ground-'+speed,'wide')
+      // All support deadlines and the initial tumble have been recorded.
+      // Keep transitions through 30 s, without retaining thousands of skins.
+      await page.evaluate(()=>walk.bodyLab.traceSteps(true,false))
       await advance((speed===9?impact.until+2:30)-launched.t-2,60)
       const final=await collision()
       save('10-result-'+speed,final)
+      assert.equal(final.faults,0)
       assert.equal(final.incidents.length,1)
       assert.equal(final.down,1);assert(final.support!==undefined)
       if(speed===9)assert(final.returned&&final.mode==='return'&&final.parts===0)
