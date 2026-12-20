@@ -9,21 +9,26 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle,boundary} from '../../../src/things/capture-harness/browser.mjs'
 import {difference} from '../capture-harness/compare.mjs'
 import {heapBytes,percentile} from '../performance-budget/passes.mjs'
+import {consumers,squares} from './consumer-cases.mjs'
+import {verifyCensus} from './replays.mjs'
 import {roomProbe} from './roomProbe.mjs'
 import {frozen} from './observations.mjs'
 import {parents,reconcile} from './import.mjs'
 import {install} from './release.mjs'
 
-const [dest,profile,mode]=process.argv.slice(2)
+const [dest,profile,mode,diagnostic]=process.argv.slice(2)
+assert(!diagnostic||diagnostic==='--pair'&&['player','wide'].includes(mode),'Unknown diagnostic')
 assert(!profile||['desktop','phone','both'].includes(profile),'Unknown device')
-assert(!mode||['travel','unavailable','cases','memory','performance','budget','player','verify'].includes(mode),'Unknown mode')
+assert(!mode||['travel','unavailable','cases','memory','performance','budget','player','wide','verify','final'].includes(mode),'Unknown mode')
 const out=resolve(dest)
 assert(!(out+sep).startsWith(realpathSync('.')+sep))
 mkdirSync(out,{recursive:true})
 assert(!(realpathSync(out)+sep).startsWith(realpathSync('.')+sep))
 const payload=reconcile(await parents(),frozen())
 const draft=join(out,'draft')
-const {revision,report}=install(draft,payload,{test:true})
+const reader=install(draft,payload,{test:true})
+const {revision,report}=reader
+const proof=(!mode||['cases','verify','final'].includes(mode))?await verifyCensus(payload,reader,draft):null
 assert.deepEqual(report.observations.matches,{equal:104,different:11,unmatched:18})
 assert.equal(report.observations.indoor,127)
 const meter=(await build({entryPoints:['tools/things/performance-budget/meter.mjs'],bundle:true,write:false,
@@ -214,7 +219,7 @@ async function overlap(page,gate){
 }
 
 async function cases(browser,url,c,baseline){
- for(const n of [1,2,3]){
+ for(const n of (mode==='final'?[3,4,5,6,8]:[1,2,3,4,5,6,8])){
   const key=c.device+'-'+n
   console.log('case',key)
   await trial(browser,url,c,key,baseline,async(page,gate)=>{
@@ -223,6 +228,12 @@ async function cases(browser,url,c,baseline){
      await gate(page.evaluate(({view,tick})=>view==='player'?walk.render():wide(tick),{view,tick}))
      await gate(page.screenshot({quality:90,path:join(out,key+'-'+view+'-'+tick+'.jpg')}))
     }
+   }
+   if(n>=4){
+    const {ids,audit,fixture}=proof
+    await page.exposeFunction('repeatCensus',async()=> (await verifyCensus(payload,reader,draft)).audit)
+    await page.evaluate(args=>{window.roomCases=args},{ids,audit,fixture})
+    await page.evaluate('window.consumerQueries=('+consumers+');window.checkSquares=('+squares+');true')
    }
    await expose(0)
    const result=await gate(page.evaluate(async n=>{
@@ -236,7 +247,8 @@ async function cases(browser,url,c,baseline){
     return answer
    },n))
    await expose(120)
-   if(n===1){
+   if(n===5)assert.deepEqual(result,proof.expected,'Offline/online consumer disagreement')
+   if(n===1||n===5&&mode==='final'){
     const changed=await gate(page.evaluate(async()=>{
      const before=await probe.query.locate('DC','1350')
      walk.waterloo.set({sky:'Rain',minute:1260})
@@ -324,9 +336,10 @@ async function travel(browser,url,c,baseline){
 }
 
 async function performanceRuns(browser,url,c,baseline){
- for(const view of mode==='player'?['player']:['player','wide']){
+ const views=mode==='player'||mode==='wide'?[mode]:['player','wide']
+ for(const view of views){
   const pairs=[]
-  for(let i=0;i<3;i++){
+  for(let i=0;i<(diagnostic?1:3);i++){
    const pair={}
    for(const full of (i===1?[false,true]:[true,false])){
     const name=full?'full':'idle',key=[c.device,view,i,name].join('-')
@@ -347,6 +360,12 @@ async function performanceRuns(browser,url,c,baseline){
    assert.deepEqual(pair.full.draws,pair.idle.draws)
    pairs.push({full:pair.full.stats,idle:pair.idle.stats})
   }
+  // A single recheck can detect changed draws or requests, but must
+  // never produce a budget verdict or overwrite a three-pair summary.
+  if(diagnostic){
+   save(c.device+'-'+view+'-diagnostic',pairs[0])
+   continue
+  }
   const limits=c.device==='phone'?[35,70,1200,4000000,2]:[20,50,1500,5000000,1]
   const median=fn=>pairs.map(fn).sort((a,b)=>a-b)[1]
   const paired=median(p=>Math.max(0,p.full.p95-p.idle.p95)),direct=median(p=>p.full.query95)
@@ -364,6 +383,27 @@ async function memoryRun(browser,url,c,baseline){
   const samples=[]
   async function sample(){samples.push(heapBytes(await gate(cdp.send('Runtime.getHeapUsage'))))}
   await sample()
+  // Keep heap diagnostics out of callback timing. Three interleaved
+  // controls estimate drift from the game and CDP independently of the
+  // delayed generation, pending bytes, two pages and retained summary.
+  const pairs=[]
+  for(let i=0;i<3;i++){
+   const pair={}
+   for(const full of (i===1?[false,true]:[true,false])){
+    if(full)pair.full=await overlap(page,gate)
+    else{
+     const idle=[]
+     for(let j=0;j<4;j++){
+      idle.push(heapBytes(await gate(cdp.send('Runtime.getHeapUsage'))))
+      await gate(page.evaluate(()=>probe.trace().isolated))
+     }
+     pair.control={idle,delta:Math.max(...idle)-idle[0]}
+    }
+   }
+   pair.increment=Math.max(0,pair.full.delta-pair.control.delta)
+   pairs.push(pair)
+  }
+  const increment=Math.max(...pairs.map(p=>p.increment))
   const owner=await gate(page.evaluate(()=>probe.ownerSample()))
   await sample()
   for(let t=1;t<=120;t++){
@@ -374,9 +414,12 @@ async function memoryRun(browser,url,c,baseline){
   await sample()
   const graphics=await gate(page.evaluate(()=>budgetMeter.storage.peak))
   await cdp.detach()
-  return {samples,owner,graphics,peak:Math.max(...samples)+graphics}
+  const peak=Math.max(...samples,...pairs.flatMap(p=>p.full.samples.map(s=>s.bytes)))+graphics
+  return {samples,owner,graphics,peak,pairs,increment,
+   withinOwnerSample:increment<=(c.device==='phone'?16:32)*1048576,
+   withinSceneSample:peak<=(c.device==='phone'?1536:2048)*1048576}
  },true)
- console.log(key,JSON.stringify({owner:result.owner,graphics:result.graphics,peak:result.peak}))
+ console.log(key,JSON.stringify({owner:result.owner,graphics:result.graphics,peak:result.peak,increment:result.increment}))
 }
 await withViewBuild(out,async root=>{
  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
@@ -392,12 +435,12 @@ await withViewBuild(out,async root=>{
    const c={device,viewport:device==='phone'?[844,390]:[1280,720],when:'2026-12-19T12:00:00-05:00',sky:'Clear',seed:12345,
     pose:[-3.501784542,-332.446846123,-1.107774076,.12],wait:['game','fonts','terrain','pose']}
    const baseline={}
-   if(!mode||mode==='cases'||mode==='verify')await cases(browser,url,c,baseline)
-   const moving=mode==='travel'||mode==='verify'&&device==='desktop'
+   if(!mode||mode==='cases'||mode==='final'||mode==='verify')await cases(browser,url,c,baseline)
+   const moving=mode==='travel'||(mode==='verify'||mode==='final')&&device==='desktop'
    if(moving)await travel(browser,url,c,baseline)
    if(moving||mode==='unavailable')await unavailable(browser,url,c)
    if(!mode||mode==='memory'||mode==='budget'||mode==='player')await memoryRun(browser,url,c,baseline)
-   if(!mode||mode==='performance'||mode==='budget'||mode==='player')await performanceRuns(browser,url,c,baseline)
+   if(!mode||mode==='performance'||mode==='budget'||mode==='player'||mode==='wide')await performanceRuns(browser,url,c,baseline)
   }
  }finally{
   try{await browser?.close()}finally{

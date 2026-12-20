@@ -85,5 +85,5 @@ export function teaching(rows){
 }
 export function frozen(){
  const read=name=>JSON.parse(readFileSync(new URL(name,import.meta.url)))
- return {chairs:read('seats.json'),allocations:read('allocations.json'),calendar,rooms:campus.rooms,raw:indoor}
+ return {directory:read('directory-rooms.json'),chairs:read('seats.json'),allocations:read('allocations.json'),calendar,rooms:campus.rooms,raw:indoor}
 }

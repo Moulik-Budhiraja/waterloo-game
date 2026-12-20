@@ -1,14 +1,318 @@
 # Campus room survey on 2026-12-20
 
-The test revision is 767650563a7896d10c1b11b98f1c976dfccb2852e6f31d6a2728238a3e7fcd57.
+The test revision is 7fa62d8fc2e075d6837ed6b620658c90bdb2c5e06543930fdabcfc5604cb71e8.
 
 The building revision is 2083d9cfdcbb0ed99837dadd0a1bd40e1f5ec6631886174f516f875d135bf32b.
 
-The full report has SHA-256 digest 788e97b6d19e3422d8db91f5fa4929cfcbc8d61b0080fdd96f2d2075ce5aa856.
+The full report has SHA-256 digest f9c03c2e8700b592ae331bb14c3b4ec7fc134d83c7cd4f3e9a74fd369cef99ae.
 
 **Coverage fails.** 207 buildings include 618 levels without a complete room census. 41 buildings lack even a level inventory. The parent also lists 149 outdoor places.
 
-This draft identifies 195 numbered rooms and 14 additional study resources. A blank count means unknown. All door marks are unverified. No counts imply current availability or permission.
+This draft identifies 996 numbered rooms, 14 study resources and 2 named exam groups. A blank count means unknown. Four rear thresholds match the built halls. The remaining marks are unverified. No counts imply current availability or permission.
+
+## Independent checks
+
+488 Facilities links, including roof sheets, were compared with the parent. 389 link to parent levels. 5 lack a physical match. The full audit gives each disposition and every member of a shared sheet.
+
+10 map extracts cover the parent footprints. The survey contains 1728 unique elements, 2 relations and 142 door-tagged nodes. See map-survey.json and indoor.json, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+910 additional source observations were reconciled. Both differences are empty for the witnessed set. 677 of 996 numbered IDs have primary sheets. 319 lack a confirmed floor. 12 secondary references add no identities. No zero in this report establishes an empty floor.
+
+| Campus | Buildings with records | Listed levels | Numbered rooms |
+| --- | --- | --- | --- |
+| north | 4 of 91 | 155 | 31 of 996 |
+| main | 41 of 94 | 409 | 882 of 996 |
+| college | 4 of 12 | 23 | 11 of 996 |
+| east | 6 of 7 | 17 | 22 of 996 |
+| health-sciences | 3 of 3 | 14 | 50 of 996 |
+
+| campus | Numbered rooms |
+| --- | --- |
+| college | 11 of 996 |
+| east | 22 of 996 |
+| health-sciences | 50 of 996 |
+| main | 882 of 996 |
+| north | 31 of 996 |
+
+| floor | Numbered rooms |
+| --- | --- |
+| 0 | 1 of 996 |
+| 1 | 183 of 996 |
+| 2 | 185 of 996 |
+| 3 | 59 of 996 |
+| 4 | 32 of 996 |
+| 5 | 8 of 996 |
+| 6 | 200 of 996 |
+| 7 | 4 of 996 |
+| -1 | 5 of 996 |
+| unknown | 319 of 996 |
+
+| type | Numbered rooms |
+| --- | --- |
+| classroom | 103 of 996 |
+| lab | 12 of 996 |
+| lecture hall | 41 of 996 |
+| mechanical | 2 of 996 |
+| meeting | 28 of 996 |
+| office | 3 of 996 |
+| other | 13 of 996 |
+| recreation | 6 of 996 |
+| service | 1 of 996 |
+| study room | 2 of 996 |
+| unknown | 440 of 996 |
+| washroom | 344 of 996 |
+| worship | 1 of 996 |
+
+| pattern | Numbered rooms |
+| --- | --- |
+| ### | 201 of 996 |
+| #### | 697 of 996 |
+| ####A | 43 of 996 |
+| ####B | 15 of 996 |
+| ####C | 9 of 996 |
+| ####D | 6 of 996 |
+| ####E | 2 of 996 |
+| ####F | 2 of 996 |
+| ###A | 12 of 996 |
+| ###B | 4 of 996 |
+| ###C | 2 of 996 |
+| ###D | 1 of 996 |
+| ###G | 1 of 996 |
+| B### | 1 of 996 |
+
+| capacity | Numbered rooms |
+| --- | --- |
+| health | 24 of 996 |
+| inventory | 133 of 996 |
+| labs | 4 of 996 |
+| math | 7 of 996 |
+| unknown | 828 of 996 |
+
+| public | Numbered rooms |
+| --- | --- |
+| conditional | 3 of 996 |
+| no | 1 of 996 |
+| unknown | 992 of 996 |
+
+| booking | Numbered rooms |
+| --- | --- |
+| study | 0 of 996 |
+| event | 0 of 996 |
+| teaching | 0 of 996 |
+
+## Building and sheet counts
+
+Each row gives witnessed primary IDs by parent sheet key, followed by IDs without a floor. The denominator is the number observed for that building. The full JSON report includes all URLs, parts, primary and secondary IDs, raw evidence keys and gaps.
+
+| Campus | Building | Numbered rooms | Primary by sheet | Unplaced |
+| --- | --- | --- | --- | --- |
+| north | SAP (Sybase) | 0 of 996 | Level list missing | 0 of 0 |
+| north | Ford | 0 of 996 | Level list missing | 0 of 0 |
+| north | FleetComplete | 0 of 996 | Level list missing | 0 of 0 |
+| north | Waterloo Eye Institute | 0 of 996 | 1 (0 of 0) | 0 of 0 |
+| main | Ron Eydt Village grounds storage | 0 of 996 | Level list missing | 0 of 0 |
+| main | Service Building | 0 of 996 | Level list missing | 0 of 0 |
+| north | innoTECH Building | 0 of 996 | Level list missing | 0 of 0 |
+| main | Mathematics service shed | 0 of 996 | Level list missing | 0 of 0 |
+| college | Douglas R. Letson Community Centre | 0 of 996 | 1 (0 of 0) | 0 of 0 |
+| north | Accelerator Building | 0 of 996 | Level list missing | 0 of 0 |
+| north | Cora Building | 0 of 996 | Level list missing | 0 of 0 |
+| north | OpenText parking garage | 0 of 996 | Level list missing | 0 of 0 |
+| north | OpenText Building 2 | 0 of 996 | Level list missing | 0 of 0 |
+| north | OpenText Building 1 | 0 of 996 | Level list missing | 0 of 0 |
+| north | Feridun Hamdullahpur Field House | 0 of 996 | 1 (0 of 0) | 0 of 0 |
+| north | Warrior Field service building | 0 of 996 | Level list missing | 0 of 0 |
+| north | Columbia Icefield west shed | 0 of 996 | Level list missing | 0 of 0 |
+| north | Columbia Icefield east outbuilding | 0 of 996 | Level list missing | 0 of 0 |
+| north | evolv1 | 0 of 996 | Level list missing | 0 of 0 |
+| north | Optometry service building | 0 of 996 | Level list missing | 0 of 0 |
+| north | Columbia Lake west shed | 0 of 996 | Level list missing | 0 of 0 |
+| north | Columbia Lake east shed | 0 of 996 | Level list missing | 0 of 0 |
+| north | Research park service shed | 0 of 996 | Level list missing | 0 of 0 |
+| north | Columbia Street service shed | 0 of 996 | Level list missing | 0 of 0 |
+| north | Columbia Greenhouse west building | 0 of 996 | Level list missing | 0 of 0 |
+| north | Optometry south building | 0 of 996 | Level list missing | 0 of 0 |
+| north | Columbia Greenhouse outbuilding | 0 of 996 | Level list missing | 0 of 0 |
+| north | Research Institute for Aging south building | 0 of 996 | Level list missing | 0 of 0 |
+| north | Columbia Icefield field support building | 0 of 996 | Level list missing | 0 of 0 |
+| north | Westmount Fields service building | 0 of 996 | Level list missing | 0 of 0 |
+| north | Columbia Icefield north outbuilding | 0 of 996 | Level list missing | 0 of 0 |
+| north | Columbia Lake service building | 0 of 996 | Level list missing | 0 of 0 |
+| north | Research Advancement outbuilding | 0 of 996 | Level list missing | 0 of 0 |
+| main | South campus bicycle shelter | 0 of 996 | Level list missing | 0 of 0 |
+| north | L05 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | TC | 9 of 996 | 0 (0 of 9), 1 (0 of 9), 2 (0 of 9), 3 (0 of 9) | 9 of 9 |
+| main | VE2 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | L19 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | V1C | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | RES-NRB | 0 of 996 | Level list missing | 0 of 0 |
+| north | L35 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | CTJ | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L25 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | CPH | 9 of 996 | 0 (0 of 9), 1 (3 of 9), 2 (2 of 9), 3 (2 of 9), 4 (2 of 9) | 0 of 9 |
+| college | RC | 0 of 996 | 1 (0 of 0) | 0 of 0 |
+| main | EIT | 18 of 996 | 0 (0 of 18), 1 (4 of 18), 2 (3 of 18), 3 (3 of 18), 4 (4 of 18), 5 (2 of 18), 6 (0 of 18), 7 (0 of 18) | 2 of 18 |
+| main | NH | 5 of 996 | 0 (0 of 5), 1 (0 of 5), 2 (0 of 5), 3 (0 of 5), 4 (0 of 5) | 5 of 5 |
+| main | VS3 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | E3 | 12 of 996 | 1 (2 of 12), 2 (4 of 12), mezz (0 of 12), 3 (2 of 12), 4 (2 of 12) | 2 of 12 |
+| north | CTN | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | VE6 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | PSE | 21 of 996 | 1 (3 of 21), 2 (3 of 21), 3 (2 of 21), 4 (3 of 21), 5 (2 of 21), 6 (2 of 21), 7 (3 of 21), 8 (0 of 21) | 3 of 21 |
+| main | VN4 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | USC | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| college | APT | 0 of 996 | 1 (0 of 0) | 0 of 0 |
+| main | E5 | 12 of 996 | 1 (2 of 12), 2 (2 of 12), 3 (2 of 12), 4 (2 of 12), 5 (2 of 12), 6 (2 of 12) | 0 of 12 |
+| north | CTD | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | TH | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | COM | 2 of 996 | 0 (0 of 2), 1 (0 of 2), 2 (0 of 2) | 2 of 2 |
+| north | CTL | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | CTK | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | CSB | 0 of 996 | Level list missing | 0 of 0 |
+| main | VE | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | AL | 9 of 996 | 0 (0 of 9), 1 (4 of 9), 2 (4 of 9) | 1 of 9 |
+| main | QNC | 24 of 996 | concourse (0 of 24), mezz (0 of 24), 1 (4 of 24), 2 (2 of 24), 3 (0 of 24), 4 (0 of 24), 5 (0 of 24), 6 (0 of 24), 0 (0 of 24) | 18 of 24 |
+| north | L11 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | CTM | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | E6 | 12 of 996 | 1 (2 of 12), 2 (2 of 12), 3 (2 of 12), 4 (2 of 12), 5 (2 of 12), 6 (0 of 12) | 2 of 12 |
+| north | CTA | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | RA2 | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0), 4 (0 of 0) | 0 of 0 |
+| main | ML | 9 of 996 | 0 (0 of 9), 1 (0 of 9), 2 (2 of 9), 3 (4 of 9) | 3 of 9 |
+| north | CTP | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | VN1 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | DC | 118 of 996 | 0 (0 of 118), 1 (113 of 118), 2 (0 of 118), 3 (0 of 118), ph (0 of 118) | 5 of 118 |
+| main | VW3 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | VE3 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | UEC | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | L02 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | CTC | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L10 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | COG | 0 of 996 | Level list missing | 0 of 0 |
+| main | VN3 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | UC | 0 of 996 | 0 (0 of 0), 1 (0 of 0) | 0 of 0 |
+| main | CMH | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0), 4 (0 of 0), 5 (0 of 0), 6 (0 of 0), 7 (0 of 0), 8 (0 of 0), 9 (0 of 0), 10 (0 of 0), 11 (0 of 0), 12 (0 of 0), 13 (0 of 0) | 0 of 0 |
+| main | VS8 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | CTQ | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| east | AVR | 3 of 996 | 1 (3 of 3) | 0 of 3 |
+| north | L09 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | RIA | 0 of 996 | Level list missing | 0 of 0 |
+| main | M3 | 10 of 996 | 0 (0 of 10), 1 (1 of 10), 2 (3 of 10), 3 (0 of 10), 4 (0 of 10) | 6 of 10 |
+| main | EV2 | 4 of 996 | 1 (0 of 4), 2 (1 of 4), 3 (0 of 4) | 3 of 4 |
+| main | VN6 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | L21 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L32 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | LIB | 10 of 996 | 0 (0 of 10), 1 (0 of 10), 2 (0 of 10), 3 (2 of 10), 4 (0 of 10), 5 (0 of 10), 6 (0 of 10), 7 (1 of 10), 8 (0 of 10), 9 (0 of 10), 10 (0 of 10), ph (0 of 10) | 7 of 10 |
+| main | VW1 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| college | REN | 4 of 996 | 0 (0 of 4), 1 (0 of 4), 2 (0 of 4), 3 (0 of 4) | 4 of 4 |
+| east | EC5 | 5 of 996 | 1 (0 of 5), 2 (0 of 5), 3 (0 of 5), 4 (0 of 5) | 5 of 5 |
+| east | EC2 | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0), 4 (0 of 0) | 0 of 0 |
+| main | GH | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L07 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | C2 | 3 of 996 | 0 (0 of 3), 1 (0 of 3), 2 (0 of 3), 3 (0 of 3), 4 (0 of 3) | 3 of 3 |
+| main | PAS | 17 of 996 | 1 (2 of 17), 2 (4 of 17), 3 (0 of 17), 4 (0 of 17), 5 (0 of 17) | 11 of 17 |
+| main | EV3 | 9 of 996 | 1 (1 of 9), 2 (0 of 9), 3 (3 of 9), 4 (2 of 9) | 3 of 9 |
+| north | L12 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L01 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L17 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| east | ECH | 5 of 996 | 1 (0 of 5), 2 (0 of 5) | 5 of 5 |
+| north | CTF | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | VS2 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | VN5 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | L27 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | MKV | 0 of 996 | link (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0), 4 (0 of 0), 5 (0 of 0) | 0 of 0 |
+| college | UTD | 1 of 996 | 0 (0 of 1), 1 (1 of 1), 2 (0 of 1) | 0 of 1 |
+| college | SJ1 | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | L16 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L08 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| college | LH | 0 of 996 | 1 (0 of 0) | 0 of 0 |
+| main | UET | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0), 4 (0 of 0), 5 (0 of 0), 6 (0 of 0), 7 (0 of 0), 8 (0 of 0), 9 (0 of 0), 10 (0 of 0), 11 (0 of 0), 12 (0 of 0), 13 (0 of 0), 14 (0 of 0) | 0 of 0 |
+| main | ESC | 4 of 996 | 0 (0 of 4), 1 (0 of 4), 2 (0 of 4), 3 (0 of 4), 4 (0 of 4) | 4 of 4 |
+| main | MHR | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | MKW | 0 of 996 | link (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0), 4 (0 of 0), 5 (0 of 0) | 0 of 0 |
+| college | SJ2 | 1 of 996 | 1 (0 of 1), 2 (0 of 1) | 1 of 1 |
+| east | EC1 | 3 of 996 | 1 (0 of 3), 2 (0 of 3) | 3 of 3 |
+| east | EC3 | 5 of 996 | 1 (0 of 5), 2 (0 of 5) | 5 of 5 |
+| main | RCH | 28 of 996 | 1 (9 of 28), 2 (10 of 28), 3 (9 of 28) | 0 of 28 |
+| main | HS | 12 of 996 | 1 (0 of 12), 2 (0 of 12) | 12 of 12 |
+| main | VE4 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | M4 | 0 of 996 | Level list missing | 0 of 0 |
+| main | BMH | 20 of 996 | 0 (0 of 20), 1 (0 of 20), 2 (0 of 20), 3 (0 of 20), 4 (0 of 20) | 20 of 20 |
+| north | RAC | 2 of 996 | 1 (0 of 2), 2 (0 of 2), 3 (0 of 2), 4 (0 of 2) | 2 of 2 |
+| health-sciences | IHB | 1 of 996 | 0 (0 of 1), 1 (0 of 1), 2 (0 of 1), 3 (0 of 1) | 1 of 1 |
+| college | CGR | 5 of 996 | 1 (0 of 5), 2 (2 of 5), 3 (2 of 5), 4 (1 of 5) | 0 of 5 |
+| north | L31 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | VE5 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| college | SH | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | REV | 1 of 996 | 1 (0 of 1), 2 (1 of 1), 3 (0 of 1) | 0 of 1 |
+| north | L14 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| health-sciences | PHR | 47 of 996 | 0 (1 of 47), 1 (0 of 47), 2 (0 of 47), 3 (0 of 47), 4 (0 of 47), 5 (0 of 47), 6 (0 of 47), 7 (0 of 47), 8 (0 of 47), 9 (0 of 47) | 46 of 47 |
+| main | UNC | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | VW2 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | BAU | 0 of 996 | 1 (0 of 0) | 0 of 0 |
+| main | EV1 | 6 of 996 | 1 (1 of 6), 2 (1 of 6), 3 (1 of 6), 4 (0 of 6), 5 (0 of 6) | 3 of 6 |
+| north | L30 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | VW5 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | HH | 142 of 996 | 0 (0 of 142), 1 (5 of 142), 2 (119 of 142), 3 (0 of 142), 4 (0 of 142) | 18 of 142 |
+| north | L06 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L24 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | CTH | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| health-sciences | IA | 2 of 996 | Level list missing | 2 of 2 |
+| north | L04 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | BEG | 0 of 996 | Level list missing | 0 of 0 |
+| main | FED | 2 of 996 | 1 (0 of 2), mezz (0 of 2) | 2 of 2 |
+| north | L33 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | VW4 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | WFE | 0 of 996 | Level list missing | 0 of 0 |
+| north | L22 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | VW | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | CTG | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | PHY | 6 of 996 | 0 (0 of 6), 1 (2 of 6), 2 (1 of 6), 3 (1 of 6), 4 (0 of 6) | 2 of 6 |
+| main | UWC | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | VS | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | VS5 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | UWT | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0), 4 (0 of 0), 5 (0 of 0), 6 (0 of 0), 7 (0 of 0), 8 (0 of 0), 9 (0 of 0), 10 (0 of 0), 11 (0 of 0), 12 (0 of 0), 13 (0 of 0), 14 (0 of 0) | 0 of 0 |
+| main | ERC | 6 of 996 | 1 (2 of 6), 2 (2 of 6), 3 (2 of 6) | 0 of 6 |
+| college | GRAD | 0 of 996 | Level list missing | 0 of 0 |
+| main | VS7 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | BRH | 0 of 996 | Level list missing | 0 of 0 |
+| north | L26 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L23 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | MKE | 0 of 996 | link (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0), 4 (0 of 0), 5 (0 of 0) | 0 of 0 |
+| north | L34 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | STC | 12 of 996 | 0 (0 of 12), mb (0 of 12), 1 (1 of 12), 2 (0 of 12), 3 (0 of 12), 4 (0 of 12), 5 (0 of 12), basement (5 of 12) | 6 of 12 |
+| main | MC | 234 of 996 | 0 (0 of 234), 1 (2 of 234), 2 (7 of 234), 3 (4 of 234), 4 (13 of 234), 5 (0 of 234), 6 (196 of 234), ph (0 of 234) | 12 of 234 |
+| north | L28 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | TJB | 4 of 996 | 1 (0 of 4), 2 (0 of 4) | 4 of 4 |
+| main | SLC | 15 of 996 | 0 (0 of 15), 1 (0 of 15), 2 (0 of 15), 3 (0 of 15) | 15 of 15 |
+| main | PAC | 16 of 996 | 0 (0 of 16), 1 (2 of 16), 2 (0 of 16), 3 (3 of 16) | 11 of 16 |
+| north | L13 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | OPT | 7 of 996 | 1 (1 of 7), 2 (0 of 7), 3 (2 of 7), 4 (1 of 7) | 3 of 7 |
+| main | EXP | 7 of 996 | 0 (0 of 7), 1 (1 of 7), 2 (0 of 7), 3 (0 of 7), 4 (0 of 7) | 6 of 7 |
+| main | B2 | 4 of 996 | 0 (0 of 4), 1 (0 of 4), 2 (0 of 4), 3 (1 of 4) | 3 of 4 |
+| college | FR | 0 of 996 | 1 (0 of 0) | 0 of 0 |
+| main | VN | 0 of 996 | 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | UCC | 0 of 996 | 1 (0 of 0) | 0 of 0 |
+| main | E2 | 11 of 996 | 0 (0 of 11), 1 (4 of 11), 2 (3 of 11), 3 (4 of 11), 4 (0 of 11) | 0 of 11 |
+| main | VS4 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | VN2 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | BSC | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | VW6 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | L03 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L29 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | B1 | 6 of 996 | 0 (0 of 6), 1 (0 of 6), 2 (1 of 6), 3 (0 of 6) | 5 of 6 |
+| east | EC4 | 1 of 996 | 1 (0 of 1), 2 (0 of 1) | 1 of 1 |
+| main | VS1 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| north | L15 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | CIF | 18 of 996 | 1 (0 of 18) | 18 of 18 |
+| main | SCH | 4 of 996 | 0 (0 of 4), 1 (0 of 4), 2 (0 of 4), ph (0 of 4), 3 (0 of 4) | 4 of 4 |
+| main | DWE | 22 of 996 | 0 (0 of 22), 1 (8 of 22), 2 (6 of 22), 3 (8 of 22) | 0 of 22 |
+| north | CTE | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | CTB | 0 of 996 | 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | VE1 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | VS6 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0), 3 (0 of 0) | 0 of 0 |
+| main | LHI | 10 of 996 | 0 (0 of 10), 1 (0 of 10), 2 (0 of 10), 3 (0 of 10), 4 (0 of 10) | 10 of 10 |
+| north | L20 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| north | L18 | 0 of 996 | 0 (0 of 0), 1 (0 of 0), 2 (0 of 0) | 0 of 0 |
+| main | GSC | 1 of 996 | 0 (0 of 1), 1 (0 of 1), 2 (0 of 1) | 1 of 1 |
 
 ## Classroom inventory
 

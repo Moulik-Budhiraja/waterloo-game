@@ -39,7 +39,10 @@ test('all classroom, polygon and wing dispositions. Reordered sources produce id
  assert.equal(report.indoor.filter(o=>o.wing==='cim').length,19)
  assert.equal(report.indoor.filter(o=>['1818','1821','1826'].includes(o.ref)&&o.kind==='feature').length,3)
  assert.equal(report.indoor.filter(o=>o.roomId).length,69)
- assert.equal(report.numbered,195)
+ assert.equal(report.numbered,996)
+ assert.equal(report.venues,2)
+ assert.equal(report.primary,677)
+ assert.equal(report.unknown,319)
  assert.equal(report.operatorOnly,14)
  assert.equal(report.complete,false)
  assert.equal(report.buildings.length,207)
@@ -77,7 +80,8 @@ test('offline test revision, interruption, refused incomplete publication and ro
  const changed=structuredClone(data)
  changed.rows[0].capacity.normal=-1
  assert.throws(()=>install(root,changed,opts),/Invalid room/)
- changed.rows[0].capacity.normal=1
+ changed.rows[0].capacity.normal=data.rows[0].capacity.normal
+ changed.rows[0].gaps.push('Interrupted review')
  assert.throws(()=>install(root,changed,{...opts,beforeSwitch(){throw Error('interrupted')}}),/interrupted/)
  assert.deepEqual(readdirSync(root).sort(),[revision,'release.json'].sort())
  assert.equal(JSON.parse(readFileSync(join(root,'release.json'))).revision,revision)
@@ -102,6 +106,14 @@ test('real directory, classroom limits, survey positions and detached results',a
  assert.equal(q.status,'ready')
  const h=await q.open(dc)
  const a=h.find('1350').record,b=h.find('1351').record,c=h.find('1350A').record
+ const repeated=h.find('1350')
+ assert(Object.isFrozen(repeated))
+ for(let i=0;i<120;i++)assert.equal(h.find('1350'),repeated)
+ assert.equal(h.find('1350',2).status,'missing')
+ assert.equal(h.find('1350',1,'cim').status,'missing')
+ assert.equal(h.find('1350',1,'main').record,a)
+ assert.equal(h.find('1350A').record,c)
+ assert.equal(h.find('1350').record,a)
  assert.equal(new Set([a.id,b.id,c.id]).size,3)
  assert.equal(a.capacity.normal+b.capacity.normal,502)
  assert.deepEqual([a.doors.length,b.doors.length,c.type],[4,6,'mechanical'])
@@ -117,6 +129,7 @@ test('real directory, classroom limits, survey positions and detached results',a
  assert.throws(()=>{hit.record.capacity.normal=42},TypeError)
  h.release();h.release()
  assert.throws(()=>h.get(a.id),/Released/)
+ assert.throws(()=>h.find('1350'),/Released/)
  for(const [code,label,primary,limit,count] of [
   ['MC','4020',4,126,126],['RCH','101',1,352,352],['QNC','1501',1,null,48],
   ['QNC','1502',1,123,123],['STC','0050',-1,155,152],['DWE','3522A',3,48,48],
@@ -313,4 +326,159 @@ test('previous forms expire at midnight, retired IDs keep history and cannot tra
  assert.equal(split.get(a.id).status,'retired')
  assert.equal(split.find('X02').status,'missing')
  assert.equal(split.select({channel:new Set(['study'])}).length,0)
+})
+
+test('match every floor witness and its binding independently, including a removal from an empty floor',async t=>{
+ const {verifyCensus}=await import('./replays.mjs')
+ const root=mkdtempSync(join(resolve(process.env.ROOM_OUT??'..'),'rooms-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ const reader=install(root,data,{test:true})
+ const {audit,expected}=await verifyCensus(data,reader,root)
+ assert.equal(audit.numbered,996)
+ assert.equal(audit.files,files.size)
+ assert.equal(expected.rooms.length,1012)
+ assert.equal(expected.doors.length,4)
+ const features=reader.features(dc,'1')
+ assert.deepEqual(features.filter(f=>f.doors.length).map(f=>f.label),['1841E','1841F','1842E','1842F'])
+ assert.equal(features.find(f=>f.label==='1818').kind,'lift')
+ assert.equal(features.find(f=>f.label==='1826').kind,'corridor')
+ assert.equal(reader.features(code('MC'),'6').find(f=>f.label==='6811').kind,'lift')
+ assert.throws(()=>reader.features('missing'),/Unknown building/)
+ assert.equal(expected.booking.length,14)
+ assert.deepEqual(report.audit.missing,[])
+ assert.deepEqual(report.audit.extra,[])
+ assert.equal(report.audit.observations,910)
+ assert.equal(report.unreviewed,618)
+ assert.equal(report.audit.facilities.sheets.length,488)
+ assert.equal(report.audit.facilities.linked,389)
+ assert.equal(Object.keys(report.audit.osm.tiles).length,207)
+ assert.equal(report.audit.osm.zones.length,10)
+ assert.equal(report.audit.osm.relations.length,2)
+ assert.equal(report.audit.osm.doorNodes,142)
+ assert.equal(report.buildings.filter(b=>!b.floors.length).length,41)
+ for(const field of ['north','main','college','east','health-sciences'])
+  assert.equal(report.partitionsBySite[field].numbered,report.partitions.campus[field])
+ const corrupt=structuredClone(data)
+ const b=corrupt.parent.buildings.find(b=>b.code==='PHR')
+ b.levels=b.levels.filter(f=>f.key!=='9')
+ assert.throws(()=>pack(corrupt),/PHR floors missing \[9\]/)
+ corrupt.parent=data.parent
+ const bad=corrupt.owners.find(o=>o.key.startsWith('pharmacy:'))
+ bad.roomId=room('PHR','0013').id
+ assert.throws(()=>pack(corrupt),/Bad witness pharmacy/)
+ corrupt.owners=data.owners
+ corrupt.rows.find(r=>r.id===room('ERC','2901').id).sheets=['1']
+ assert.throws(()=>pack(corrupt),/levels missing \[2\]/)
+ assert.equal(readRooms(revision,root,{test:true}).rows().length,1012)
+})
+
+test('all nine consumer patterns, labelled PAC groups, residence scopes and owner-only floors',async t=>{
+ const {consumers,offline}=await import('./consumer-cases.mjs')
+ const run=runtime(t)
+ await run.started
+ const root=mkdtempSync(join(resolve(process.env.ROOM_OUT??'..'),'rooms-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ const ids=Object.fromEntries(parent.buildings.filter(b=>b.code).map(b=>[b.code,b.id]))
+ Object.assign(ids,{STP:ids.UTD,E7:ids.PSE})
+ const disk=install(root,data,{test:true})
+ const expected=await consumers(offline(disk,ids),ids)
+ const live=await consumers(run.service,ids)
+ assert.deepEqual(live,expected)
+ assert.deepEqual(live.undergraduate,['1350',1,[true,true,false]])
+ assert.equal(live.operations.length,1)
+ assert.equal(live.notice.length,7)
+ assert.equal(live.doors.length,4)
+ assert.deepEqual(new Set(live.doors.map(d=>d[4])),new Set(['1841E','1841F','1842E','1842F']))
+ assert.equal(run.inspect().peakPages,1)
+ assert.equal(run.inspect().handles+run.inspect().pages+run.inspect().reads,0)
+ const h=await run.service.open(ids.PAC)
+ assert.equal(h.select({category:new Set(['venue'])}).length,2)
+ assert.equal(h.select({category:new Set()}).length,0)
+ const gym=h.find('PAC Gym').record
+ assert.equal(gym.number,null)
+ assert.deepEqual(gym.members.map(id=>h.get(id).record.label),['1105','1106'])
+ assert.equal(h.select({people:1,configuration:'exam'}).length,0)
+ h.release()
+ const phr=await run.service.open(ids.PHR)
+ const cellar=phr.find('0013').record
+ assert.deepEqual([cellar.sheets,cellar.levels,cellar.floor,cellar.admission],[['0'],[],null,'conditional'])
+ assert.deepEqual(phr.sheet('0'),[cellar])
+ assert.equal(phr.floor(0).length,0)
+ assert.equal(phr.find('13').status,'missing')
+ phr.release()
+ assert.throws(()=>phr.sheet('0'),/Released/)
+ assert.equal(room('CGR','3409').floor,3)
+ assert.equal(room('REN','2106').capacity.event,10)
+ assert.equal(room('REN','2107').capacity.event,null)
+ assert.equal(room('IA','2020').booking.event,undefined)
+ assert.equal(room('BMH','1016').capacity.normal,61)
+ assert.equal(room('LHI','1633').capacity.normal,null)
+ assert.equal(room('MC','3004').capacity.normal,null)
+ assert.equal(room('HH','227').id,'room-000147')
+ assert.equal(room('HH','227').floor,2)
+})
+
+test('every MC-6 trace has a valid registration, a matching label and a unique interior',async t=>{
+ const {traceMath}=await import('./mc-six.mjs')
+ const {paths,errors,transform}=traceMath()
+ assert.equal(errors.length,5)
+ assert(Math.max(...errors)<.5)
+ assert.equal(paths.size,196)
+ const run=runtime(t)
+ await run.started
+ const h=await run.service.open(code('MC'))
+ assert.equal(h.floor(6).filter(r=>r.polygons.length).length,paths.size)
+ for(const [label,ring] of paths){
+  const row=h.find(label,6).record
+  const [a,b,c]=ring
+  // 6046 wraps the south end of 6044. Its second vertex is concave.
+  const point=transform(label==='6046'?[671,889]:a.map((n,i)=>.7*b[i]+.15*c[i]+.15*n))
+  assert.equal(h.at(6,...point).record?.id,row.id,label)
+  assert.equal(h.at(5,...point).status,'missing')
+  assert.equal(h.at(6,...transform(a)).status,'ambiguous')
+ }
+ assert.equal(h.find('6444A').record.suite,h.find('6444').record.id)
+ assert.equal(h.find('6811').status,'missing')
+ h.release()
+})
+
+test('a verified door cannot follow an unrelated OSM mark or survive an evicted page',async t=>{
+ const run=runtime(t)
+ await run.started
+ const h=await run.service.open(dc)
+ for(const label of ['1350','1351']){
+  const r=h.find(label).record
+  const raw=data.evidence['threshold:'+label].raw
+  const verified=r.doors.filter(d=>d.verified)
+  assert.equal(verified.length,2)
+  for(const d of verified){
+   const original=raw.find(mark=>mark.id===d.id)
+   assert(original&&!original.verified)
+   assert.deepEqual(h.byDoor(d.id),[r])
+   assert.equal(d.accessible,null)
+   assert.equal(d.height,0)
+   assert.equal(h.at(1,d.east-.3*Math.sin(d.facing),d.south-.3*Math.cos(d.facing)).record?.id,r.id)
+   assert.notEqual(h.at(1,d.east+.3*Math.sin(d.facing),d.south+.3*Math.cos(d.facing)).record?.id,r.id)
+  }
+  for(const d of r.doors.filter(d=>!d.verified))assert.deepEqual(h.byDoor(d.id),[])
+ }
+ h.release()
+ assert.throws(()=>h.byDoor('any'),/Released/)
+})
+
+test('a reviewed zero needs explicit evidence and a second pass cannot silently omit a room',async()=>{
+ const {verifyFloor}=await import('./census.mjs')
+ const b=parent.buildings.find(b=>b.code==='DC'),level=b.levels.find(l=>l.key==='1')
+ const evidence={parent:b.id,sheet:level.key,part:level.part,source:'owner',revision:'test only',page:1,
+  locator:'test panel',buildingNumber:b.number,day:manifest.day,exclusions:[],labels:[],traces:[]}
+ const check=rows=>verifyFloor(b,level,rows,{owner:true},[evidence])
+ assert.equal(verifyFloor(b,level,[],{}),null)
+ assert.throws(()=>check([]),/Unwitnessed zero/)
+ evidence.emptyReason='No numbered spaces in synthetic panel'
+ assert.equal(check([]),evidence)
+ evidence.labels=[['main','1350']]
+ assert.throws(()=>check([]),/trace pass/)
+ evidence.traces=[['main','1350']]
+ assert.throws(()=>check([]),/room export/)
+ assert.equal(check([room('DC','1350')]),evidence)
 })

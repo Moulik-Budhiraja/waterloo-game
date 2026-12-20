@@ -53,6 +53,10 @@ export function readRooms(revision,root,options={}){
  }
  return Object.freeze({revision,manifest:m,evidence,report,
   coverage:()=>freeze({revision,manifest:m,buildings:index}),
+  features(id,sheet){
+   if(!entries.has(id))throw Error('Unknown building '+id)
+   return Object.freeze(report.audit.circulation.filter(f=>f.parent===id&&(sheet===undefined||f.sheet===sheet)))
+  },
   open(id){return handle(revision,page(id).view,()=>{},()=>true)},
   rows({history=false}={}){
    return Object.freeze(index.flatMap(e=>page(e.id).rows).filter(r=>history||!r.retired).sort((a,b)=>a.id<b.id?-1:1))

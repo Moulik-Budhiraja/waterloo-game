@@ -18,6 +18,8 @@ export function roomProbe(){
   }
   async function transport(key,signal){
    if(key==='release.json')return new TextEncoder().encode(JSON.stringify({revision:selected})).buffer
+   const fixture=window.roomCases?.fixture
+   if(fixture&&Object.hasOwn(fixture.pages,key))return new TextEncoder().encode(fixture.pages[key]).buffer
    const index=holds.findIndex(h=>h.key===key)
    if(index<0)return loadFile(key,signal)
    const [job]=holds.splice(index,1)
@@ -36,10 +38,10 @@ export function roomProbe(){
    history.push(isolated.inspect())
    isolated=undefined
   }
-  function restart(which=revision){
+  function restart(which=revision,parentVersion=manifest.parent){
    invalidate()
    selected=which
-   isolated=register(parent,manifest.parent,transport,true)
+   isolated=register(parent,parentVersion,transport,true)
    return isolated.started
   }
   async function id(code){return found(await parent.resolve(code,{kind:'building'})).id}
@@ -66,6 +68,83 @@ export function roomProbe(){
   let dc,opened,reference,observed,old,newer,first,second,ctrl,late,bad,counts
   async function task(n,t){
    if(t===0)dc=await id('DC')
+   if(n===4){
+    if(t===0){
+     const entries=query.coverage().buildings
+     observed=entries.map(b=>[b.id,b.count,b.numbered])
+     equal(observed.length,window.roomCases.audit.buildings)
+     equal(entries.reduce((a,b)=>a+b.numbered,0),window.roomCases.audit.numbered)
+    }
+    if(t===60){
+     const audit=await window.repeatCensus()
+     equal(audit,window.roomCases.audit)
+     equal(query.coverage().revision,audit.revision)
+     equal(audit.missing.concat(audit.extra),[])
+     equal(audit.primary+audit.unknown,audit.numbered)
+    }
+    if(t===120)return {entries:observed,audit:window.roomCases.audit}
+   }
+   if(n===5){
+    if(t===0){
+     const lib=await locate('LIB','323'),event=await locate('DC','1568')
+     equal([lib.capacity.event,event.capacity.event],[35,45])
+     equal([!!lib.booking.study,!!event.booking.study],[false,false])
+     const seven=[]
+     for(const label of ['F','3a','3b','3c','3d','3e','3f']){
+      const study=await locate(label==='F'?'DC':'LIB',label)
+      check(study.booking.study,label)
+      seven.push(study.id)
+     }
+     equal(new Set(seven).size,7)
+    }
+    if(t===60){
+     observed=await window.consumerQueries(query,window.roomCases.ids)
+     const result=window.checkSquares(indexDetail,await locate('DC','1350'),manifest.day)
+     equal(result,['square-1','square-2',['square-1'],'missing',0])
+     equal(run.inspect().pages,0)
+    }
+    if(t===120)return observed
+   }
+   if(n===6||n===8){
+    const f=window.roomCases.fixture
+    const read=async(key,fn)=>{
+     await restart(key)
+     const h=await isolated.service.open(f.id)
+     try{return fn(h)}finally{h.release()}
+    }
+    if(t===0){
+     reference=await read(n===6?f.old:f.now,h=>found(h.find(n===6?'X01':'X02')))
+    }
+    if(t===60&&n===6){
+     observed=await read(f.now,h=>{
+      equal(h.find('X01').status,'missing')
+      const current=found(h.find('X02'))
+      equal(current.id,reference.id)
+      equal(current.history.map(k=>k.label),['X01','X02'])
+      return [reference.id,reference.label,current.label]
+     })
+    }
+    if(t===60&&n===8){
+     equal(reference.booking.study,'old-resource')
+     observed=await read(f.split,h=>{
+      const old=h.get(reference.id)
+      equal(old.status,'retired')
+      equal(h.find('X02').status,'missing')
+      equal(old.record.successors,h.select().map(r=>r.id))
+      equal(h.select({channel:new Set(['study'])}),[])
+      return [old.record.id,old.record.successors]
+     })
+     await restart(f.split,'0'.repeat(64))
+     equal(isolated.service.status,'unavailable')
+     await rejects(isolated.service.open(f.id),'Incompatible parent')
+     await read(f.split,h=>equal(h.get(reference.id).status,'retired'))
+    }
+    if(t===120){
+     invalidate()
+     equal((await locate('DC','1350')).capacity.normal,252)
+     return observed
+    }
+   }
    if(n===1){
     if(t===0){
      opened=await query.open(dc)

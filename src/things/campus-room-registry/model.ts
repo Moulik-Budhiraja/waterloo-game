@@ -20,13 +20,14 @@ type Door={id:string,level:number,east:number,south:number,height:number|null,fa
 export type Room=Readonly<{
  id:string,parent:string,wing:string,number:string|null,label:string,names:string[],operator:string[],
  aliases:Form[],history:Form[],retired:boolean,successors:string[],floor:number|null,levels:number[],sheets:string[],
- suite:string|null,type:Use|null,uses:string[],capacity:Counts,physical:Counts,
+ members?:string[],suite:string|null,type:Use|null,uses:string[],capacity:Counts,physical:Counts,
  admission:Admission,rule:string|null,booking:Partial<Record<Channel,string>>,
  evidence:string[],gaps:string[],geometry:'unknown'|'survey'|'verified',polygons:Polygon[],doors:Door[]
 }>
 export type Detail={parent:string,rows:Room[]}
 export type Result=Readonly<{status:'found'|'retired',record:Room}|{status:'ambiguous',candidates:readonly string[]}|{status:'missing'}>
 export type Filter={
+ sheet?:ReadonlySet<string>,category?:ReadonlySet<'numbered'|'venue'|'resource'>,
  level?:ReadonlySet<number>,type?:ReadonlySet<Use>,admission?:ReadonlySet<Admission>,channel?:ReadonlySet<Channel>,
  configuration?:Configuration,people?:number,assign?:boolean
 }
@@ -34,6 +35,7 @@ export interface BuildingRooms {
  readonly revision:string
  get(id:string):Result
  find(number:string,floor?:number,wing?:string):Result
+ sheet(key:string):readonly Room[]
  floor(level:number):readonly Room[]
  at(level:number,east:number,south:number):Result
  byDoor(id:string):readonly Room[]
@@ -78,6 +80,8 @@ function result(rows:readonly Room[],boundary=false):Result{
 }
 function matches(row:Room,filter:Filter){
  const {level,type,admission,channel,configuration='normal',people,assign}=filter
+ if(filter.category&&!filter.category.has(row.number!==null?'numbered':row.members?'venue':'resource')||
+    filter.sheet&&!row.sheets.some(k=>filter.sheet!.has(k)))return false
  if(level&&!row.levels.some(l=>level.has(l))||type&&(!row.type||!type.has(row.type))||
     admission&&!admission.has(row.admission)||channel&&!channels.some(c=>channel.has(c)&&row.booking[c]))return false
  if(people===undefined)return true
@@ -110,6 +114,8 @@ export function indexDetail(page:Detail,parent:string,total:number,day:string){
   for(const f of row.aliases)if(active(f,day))add(aliases,normalize(f.label),row)
  }
  for(const r of ids.values()){
+  if(r.members&&(!strings(r.members)||r.number!==null||!r.members.length||new Set(r.members).size!==r.members.length||
+     r.members.some(id=>!ids.get(id)?.number||ids.get(id)?.retired)))throw Error('Invalid venue '+r.id)
   const seen=new Set([r.id])
   for(let id=r.suite;id;id=ids.get(id)!.suite){
    if(seen.has(id)||!ids.has(id))throw Error('Invalid suite '+id)
@@ -118,13 +124,23 @@ export function indexDetail(page:Detail,parent:string,total:number,day:string){
  }
  freeze(page)
  const rows=page.rows.filter(r=>!r.retired)
+ // Retain only the last unqualified exact hit on this page. It is immutable
+ // and expires with the handle, so repeated frame reads need no new result.
+ let lastLabel:string|undefined,lastResult:Result=missing
  function select(f:Filter={}){
   if(f.people!==undefined&&(!Number.isSafeInteger(f.people)||f.people<=0))throw RangeError('Invalid group size')
   return Object.freeze(rows.filter(r=>matches(r,f)))
  }
  function find(label:string,floor?:number,wing?:string){
+  if(floor===undefined&&wing===undefined&&lastLabel===label)return lastResult
+  const direct=exact.get(label)
+  if(direct&&floor===undefined&&wing===undefined){
+   lastLabel=label
+   lastResult=result(direct)
+   return lastResult
+  }
   const key=normalize(label)
-  for(const list of [exact.get(label),folded.get(key),aliases.get(key)]){
+  for(const list of [direct,folded.get(key),aliases.get(key)]){
    if(!list)continue
    const hits=list.filter(r=>(floor===undefined||r.levels.includes(floor))&&(!wing||r.wing===wing))
    if(hits.length)return result(hits)
@@ -147,7 +163,7 @@ export function indexDetail(page:Detail,parent:string,total:number,day:string){
  }
  return {
   get:(id:string)=>{const row=ids.get(id);return row?result([row]):missing},
-  find,select,at,floor:(n:number)=>select({level:new Set([n])}),
+  find,select,at,sheet:(key:string)=>select({sheet:new Set([key])}),floor:(n:number)=>select({level:new Set([n])}),
   byDoor:(id:string)=>Object.freeze(rows.filter(r=>r.doors.some(d=>d.verified&&d.id===id)))
  }
 }
@@ -161,7 +177,7 @@ export function handle(revision:string,index:Index,release:()=>void,alive:()=>bo
  }
  return Object.freeze<BuildingRooms>({
   revision,find:(...a)=>read(v=>v.find(...a)),get:id=>read(v=>v.get(id)),
-  floor:n=>read(v=>v.floor(n)),at:(...a)=>read(v=>v.at(...a)),byDoor:id=>read(v=>v.byDoor(id)),
+  sheet:key=>read(v=>v.sheet(key)),floor:n=>read(v=>v.floor(n)),at:(...a)=>read(v=>v.at(...a)),byDoor:id=>read(v=>v.byDoor(id)),
   select:f=>read(v=>v.select(f)),release(){if(view){view=undefined;drop!();drop=undefined}}
  })
 }

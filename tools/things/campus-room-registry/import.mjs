@@ -1,17 +1,18 @@
 import assert from 'node:assert/strict'
-import {dais,davisWorld,hallX,hallZ,davisPit} from '../../../src/davis-plan.ts'
+import {dais,davisWorld,davisLocal,dcYaw,hallX,hallZ,davisPit} from '../../../src/davis-plan.ts'
 import {readFileSync} from 'node:fs'
 import {loadHeader} from '../../../src/things/campus-building-registry/directory.ts'
 import {readFamily} from '../placement-data/cli.mjs'
 import {json,hash,compare} from '../placement-data/records.mjs'
 import {day,polygons,teaching,sources} from './observations.mjs'
+import {ownerSources,joinOwners} from './owners.mjs'
 import {normalize} from '../../../src/things/campus-room-registry/model.ts'
 
 export async function parents(){
  const header=await loadHeader(new AbortController().signal,async url=>new Response(readFileSync('public'+url)))
  const places=readFamily('campus-building-registry','places')
  assert.equal(header.places,places.revision,'Stale place family')
- const all=places.rows().map(r=>r.attributes).sort((a,b)=>compare(a.id,b.id))
+ const all=places.rows().map(r=>({...r.attributes,geometry:r.geometry})).sort((a,b)=>compare(a.id,b.id))
  return {release:header.release,places:places.revision,buildings:all.filter(r=>r.kind==='building'),
   outdoors:all.filter(r=>r.kind==='outdoor').map(r=>r.id)}
 }
@@ -26,6 +27,29 @@ function hallBoundary(label){
  if(label.endsWith('A'))return [[42.726,-4.246],[43.774,-4.246],[43.774,-2.911],[dais.rear,-2.911],
   [dais.rear,2.911],[43.774,2.911],[43.774,4.246],[42.726,4.246]].map(p=>point(...p))
  return davisPit(side).map(([u,v],i)=>davisWorld(i===0||i===3?hallX(dais.rear,side):u,v))
+}
+// Read the vestibule opening from the existing registered hall. The
+// corresponding OSM point must fall between the jambs and in the vestibule.
+// It is an observation, not the centre of the built threshold. The drawing
+// reads left to right along decreasing local v (library to Fishbowl).
+function rearThresholds(row,observations){
+ const s=row.label==='1350'?1:-1
+ const seen=new Set()
+ for(const d of row.doors){
+  const [u,v]=davisLocal(d.east,d.south)
+  const x=hallX(u,s),z=v-hallZ
+  if(x<43.774||x>dais.rear||Math.abs(Math.abs(z)-dais.entry)>.89)continue
+  const side=Math.sign(z)
+  assert(!seen.has(side),'Ambiguous vestibule')
+  seen.add(side)
+  observations.push({...d})
+  const [east,south]=davisWorld(hallX(dais.rear,s),hallZ+side*dais.entry)
+  const corridor=s>0?'1842':'1841'
+  // The plate side faces the corridor. Yaw zero points along +south.
+  Object.assign(d,{east,south,side:'corridor',corridor:corridor+(side>0?'E':'F'),
+   facing:dcYaw-s*Math.PI/2,height:0,verified:true})
+ }
+ assert.equal(seen.size,2,'Review Davis thresholds')
 }
 const empty=()=>({normal:null,exam:null,event:null,workstations:null})
 const form=(label,source)=>({label,from:null,until:null,source})
@@ -65,7 +89,8 @@ function allocate(records,allocations){
   // The assignment key is a first-import observation, never a runtime address.
   // A confirmed renumbering must retain that binding and add a dated form.
   const key=[row.parent,row.wing,row.sheets[0]??'?',row.label].join('|')
-  let id=byKey.get(key)
+  const original=[row.parent,row.wing,'?',row.label].join('|')
+  let id=byKey.get(key)??byKey.get(original)
   if(!id){
    id='room-'+String(allocations.length+1).padStart(6,'0')
    allocations.push([id,key])
@@ -79,6 +104,7 @@ function allocate(records,allocations){
 }
 
 export function reconcile(parent,input){
+ parent={...parent,buildings:parent.buildings.toSorted((a,b)=>compare(a.id,b.id)),outdoors:parent.outdoors.toSorted()}
  const {buildings}=parent
  const byCode=code=>{
   const hits=buildings.filter(b=>b.code===(aliases[code]??code))
@@ -207,6 +233,12 @@ export function reconcile(parent,input){
   row.polygons.push({level:1,rings:[[...ring,ring[0]]]})
   row.doors=r.entries.map(([east,south],i)=>({id:'osm:node/'+doors[i],level:1,east,south,
    height:null,facing:null,side:null,corridor:null,accessible:null,verified:false}))
+  if(['1350','1351'].includes(t.ref)){
+   const raw=[]
+   rearThresholds(row,raw)
+   note(row,'threshold:'+t.ref,{source:'booth',raw,plan:'dc:'+t.ref,way:key,
+    decision:'Game threshold centres at dais.rear and ±dais.entry, paired by side with the two plan vestibules and observed hinges. No step-free or access claim.'})
+  }
   indoor.push({...disposition,kind:'room',row})
  }
  assert.equal(numbered.size,dcLabels.size)
@@ -228,16 +260,36 @@ export function reconcile(parent,input){
   r.uses.push('events')
   r.gaps.push('No event resource key')
  }
+ const {links,exceptions,suites}=joinOwners({byCode,add,rooms,evidence},input.directory)
+ const venues=[]
+ for(const [label,name,level] of [['GYM','PAC Gym',1],['AA','Activity Area',3]]){
+  const key='pac:group '+label
+  const venue=add('PAC',label,[level],key,{number:null})
+  venue.names.push(name)
+  venue.operator.push(label)
+  venue.type='recreation'
+  venue.uses.push('exam')
+  venue.aliases.push(form(name,key))
+  const members=[...rooms.values()].filter(r=>r.parent===venue.parent&&r.number&&r.operator.includes(label))
+  evidence[key]={source:'pac',label,name,members:members.map(r=>r.number).sort(),decision:'Named exam group only. No extra room, capacity or booking.'}
+  venues.push({venue,members})
+ }
  for(const r of rooms.values()){
   if(!r.type)r.gaps.push('Use unknown')
-  if(!r.levels.length)r.gaps.push('Floor unknown')
+  if(!r.sheets.length)r.gaps.push('Floor unknown')
   if(r.capacity.normal===null)r.gaps.push('Normal capacity unknown')
   if(r.admission==='unknown')r.gaps.push('Public entry unknown')
   if(!r.doors.some(d=>d.verified))r.gaps.push('No verified entrance')
-  if(!r.number)r.gaps.push('No numbered plan association')
+  if(!r.number&&r.booking.study)r.gaps.push('No numbered plan association')
  }
  const allocations=structuredClone(input.allocations)
  const rows=allocate([...rooms.values()],allocations)
+ for(const {venue,members} of venues)venue.members=members.map(r=>r.id).sort()
+ for(const [row,key] of suites){
+  const suite=rooms.get(key)
+  assert(suite,'Missing suite '+key)
+  row.suite=suite.id
+ }
  const link=({row,...o})=>({...o,roomId:row?.id??null})
- return {parent,day,sources,evidence,allocations,rows,inventory:inventory.map(link),indoor:indoor.map(link),other}
+ return {parent,day,sources:{...sources,...ownerSources},evidence,allocations,rows,owners:links.map(link),exceptions,inventory:inventory.map(link),indoor:indoor.map(link),other}
 }
