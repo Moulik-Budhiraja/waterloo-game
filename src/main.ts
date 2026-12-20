@@ -12,6 +12,7 @@ import {environmentQA,readers} from "./things/environment-state/thing.ts"
 import {forests} from "./things/surface-weather-layer/render.ts"
 import {surfaceWeatherQA} from "./things/surface-weather-layer/thing.ts"
 import {weatherQA} from "./things/weather-system/thing.ts"
+import {comfortQA} from "./things/temperature-and-comfort/thing.ts"
 import {worlds as gossipWorlds} from './things/reputation-and-gossip/thing.ts'
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
@@ -1104,6 +1105,7 @@ async function start(){
     get environmentQA(){return environmentQA(city)},
     get surfaceWeatherQA(){return surfaceWeatherQA(city)},
     get weatherQA(){return weatherQA(city)},
+    get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){
       const api=socialProbes.get(city)
       return api&&{...api,pin:()=>{freeze=true},renderPair:residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})?.renderPair,reload:()=>location.reload()}
