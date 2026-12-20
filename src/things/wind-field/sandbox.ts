@@ -1,3 +1,4 @@
+import type {Building} from './walls.ts'
 import {Waterloo} from '../../weather.ts'
 import {createClock} from '../game-clock/index.ts'
 import {integer} from '../game-clock/calendar.ts'
@@ -10,7 +11,7 @@ class Detached extends Waterloo {
 }
 
 // Same clock, projection, slot and local resolver with no city or persistence.
-export function sandbox(instant:number){
+export function sandbox(instant:number,blocks:Building[]=[]){
   const clock=createClock(integer(instant)),weather=new Detached(true)
   weather.projection=()=>instant
   const env=createEnvironment(clock,()=>weather.value,weather)
@@ -30,7 +31,7 @@ export function sandbox(instant:number){
     abort()
     generation++
     env.clearPins('test')
-    const run=install(clock,env)
+    const run=install(clock,env,blocks)
     try{
       if(fail)throw Error('Injected failure after wind registration')
       run.prepare(next)
@@ -56,7 +57,7 @@ export function sandbox(instant:number){
     env.refresh()
   }
   function trace(){
-    return {generation,instant,registrations:active?.stats().registrations??0,lastFailure,failures:env.trace().failures}
+    return {generation,instant,...active?.stats(),registrations:active?.stats().registrations??0,lastFailure,failures:env.trace().failures}
   }
   return {start,restart:start,abort,stepTo,late,trace,environment:env,
     prepare:(raw:unknown)=>current().prepare(raw),

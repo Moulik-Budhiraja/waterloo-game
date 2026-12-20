@@ -5,6 +5,7 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve,join,sep} from 'node:path'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
+import {coverage} from './coverage.mjs'
 import {probe} from './blades.mjs'
 import {select} from '../capture-harness/schema.mjs'
 import {prime,settle,boundary,draw} from '../../../src/things/capture-harness/browser.mjs'
@@ -16,27 +17,40 @@ const summer='2026-07-16T06:30:00-04:00',winter='2026-01-16T12:00:00-05:00'
 const lawn=[[-705,-694,0,.53],[-705,38,-655],[0,.46]]
 const field=[[-705,-654,0,.26],[-705,38,-615],[0,.46]]
 const flags=[[-296,-16,Math.PI,-.30],[-300,15,-38],[Math.PI,.29]]
+const gap=[[379.68,-977.52,.456,-.15],[400,75,-936],[.456,.84]]
+const park=[[1219.8,505.07,.9,.18],[1240,52,535],[.9,.63]]
+const garden=[[1121.11,286.815,Math.PI,.25],[1121,25,255],[Math.PI,.7]]
+const hedge=[[443.585,-1179.168,-1.91,.4],[431,31,-1186],[-2.14,.74]]
+const extended=[
+  ['gap',gap,[4.4,8.98]],['lee',gap,[5,0]],['passage',gap,[4.4,8.98]],
+  ['rain',field,[5,0]],['rainWest',field,[-5,0]],['rainStill',field,[5,0]],
+  ['flakes',field,[10,0]],['flakesWest',field,[-10,0]],
+  ['sweepLawn',lawn,[5,0]],['sweepFlags',flags,[5,0]],['park',park,[10,0]],['garden',garden,[10,0]],['hedge',hedge,[5,0]]
+]
 const northwest=10.7/3.6/Math.sqrt(2)
-const cases=[
+const cases=[...extended,
   ['offline',field,undefined],['provider',field,[northwest,northwest]],['automatic',field,undefined],
   ['lawn',lawn,[5,0]],['still',lawn,[0,0]],['flags',flags,[5,0]],['reverse',flags,[-5,0]],
   ['hanging',flags,[0,0]],['pinned',flags,[5,0]],['snow',field,[10,0]],['seek',field,[10,0]],
-  ['faults',flags,[5,0]],['cost',flags,[5,0]]
+  ['faults',flags,[5,0]],['cost',flags,[5,0]],['costGap',gap,[4.4,8.98]]
 ]
 const near=(v,n,t=.0001)=>assert(Math.abs(v-n)<=t,v+' != '+n)
 const profile=[0,250,500,1350,2200],speeds=[5,5+85/36,5+85/18,5+85/36,5]
 function setup(name,[pose,at,angles],base){
   const c=select('design/specs/capture-harness.md','quad')
-  const snow=name==='snow'||name==='seek',sky=snow?'Snow':'Clear'
+  const snow=name==='snow'||name==='seek'||pose===gap[0]||name.startsWith('flakes')
+  const sky=snow?'Snow':name.startsWith('rain')?'Rain':'Clear'
   const when=snow?winter:summer,instant=Date.parse(when)+(name==='seek'?15287:0)
   const [x,z]=pose,y=snow||pose===field[0]?17.165:17.385
   const points=[0,10].map(dx=>({id:'p'+dx,x:x+dx,y,z,enclosure:{exposure:'open'}}))
+  if(pose===gap[0])points.splice(0,2,...[14.1136,40,70].map(y=>({id:'height'+y,x,y,z})))
   const global={sky}
+  if(name==='rainStill')global.wind=[0,0]
   if(name==='pinned')global.wind=[3,4]
   if(name==='provider')global.cloud=.04
   const wind={points,source:['offline','provider'].includes(name)?name:'report'}
   if(base)wind.base=base
-  if(!snow)wind.pulse={origin:[x,z],startMs:instant,amplitude:name==='cost'?0:1}
+  if(!snow||pose===gap[0]||name.startsWith('flakes'))wind.pulse={origin:[x,z],startMs:instant,amplitude:name.startsWith('cost')||['gap','lee'].includes(name)?0:1}
   c.wait.push('environment-state/published','wind-field/published')
   if(name==='automatic')c.wait.push('weather-system/published')
   const fixtures={'game-clock':{instant},'environment-state':{global},'wind-field':wind}
@@ -196,7 +210,7 @@ function measure({enabled,t}){
   }
   return {ms,median:sorted[14],p95:sorted[28],updates,frames,error:gl.getError(),resources:qa.trace().resources}
 }
-async function cost(page,t){
+async function cost(page,t,name){
   const pairs=[]
   for(let k=0;k<3;k++){
     const off=await page.evaluate(measure,{enabled:false,t})
@@ -214,7 +228,7 @@ async function cost(page,t){
       delta:median(pairs.map(p=>p.on[key]-p.off[key]))}
   }
   console.log('paired',results,pairs[0].on.frames[0])
-  writeFileSync(join(out,'performance.json'),JSON.stringify({results,pairs}))
+  writeFileSync(join(out,name+'-performance.json'),JSON.stringify({results,pairs}))
   assert(results.median.delta<=1.5&&results.p95.delta<=3&&results.updates.delta<=60)
   return results
 }
@@ -224,6 +238,7 @@ async function check(page,name,c,pose,base){
   const start=await page.evaluate(settle,c)
   const t=c.fixtures['game-clock'].instant
   const config=c.fixtures['wind-field']
+  if(extended.some(row=>row[0]===name))return coverage(page,c,name,t,out)
   if(pose===flags){
     const hoist=await page.evaluate(pole)
     near(hoist.y,9.679812,.001)
@@ -231,7 +246,10 @@ async function check(page,name,c,pose,base){
     config.pulse.origin=[hoist.x,hoist.z]
     await page.evaluate(retake,c)
   }
-  if(name==='cost')return cost(page,t)
+  if(name.startsWith('cost')){
+    if(name==='costGap')assert(await page.evaluate(()=>walk.atmosphere.drops.visible&&walk.atmosphere.drops.material.uniforms.snowpack.value>0))
+    return cost(page,t,name)
+  }
   if(name==='faults')return faults(page,c,t)
   if(c.sky==='Snow')assert(await page.evaluate(()=>walk.atmosphere.drops.visible))
   const times=name==='lawn'?[...new Set([...profile,...profile.map(u=>1000+u)])].sort((a,b)=>a-b):

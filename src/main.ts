@@ -55,6 +55,8 @@ import {Cabins} from './cabins.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
+import {lake} from './things/wind-field/water.ts'
+import {mapWalls} from './things/wind-field/walls.ts'
 import {advanceWind} from './things/wind-field/motion.ts'
 import {windQA} from './things/wind-field/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
@@ -182,7 +184,7 @@ async function start(){
   const site=new CampusProps(phys,gfx,models.sign,undefined,!!session.local)
   const motors=new Motors(site.cars,vehicles,mobile,ground)
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
-  if(silver)scene.add(silver)
+  if(silver){scene.add(silver);lake(gfx,silver)}
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
   const scenario=new URLSearchParams(location.search).get('ion')
   const shift=onDuty?undefined:new Shift()
@@ -207,6 +209,7 @@ async function start(){
   sound.architecture=arch
   const trail=new TrailHost(scene,crowd,phys,sound)
   const hud=new Hud(data,travel,toggle,()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,session.mapBlocks)
+  if(session.mapBlocks)mapWalls(plan,session.mapBlocks)
   session.mapBlocks=undefined
   const skyView=createView(waterloo,p,c=>atmosphere.set(c,p.elapsed))
   const closeWeather=conditionsPanel(waterloo,()=>{

@@ -1,0 +1,308 @@
+import type {Block} from '../../data.ts'
+import {bounds,Grid,inRing,smooth,winding,type Ring,type Rect} from '../../geo.ts'
+import {requireValid} from '../environment-state/index.ts'
+
+// The streaming plan only keeps fixed landmarks and resident pages. Its
+// existing map sheets contain the complete set of footprints in survey order.
+export type Outline=Pick<Block,'p'|'holes'|'base'|'h'|'lifted'>&{removed?:[number,number][]}
+export type Building=Outline&{id:number}
+export const windPlans=new WeakMap<object,Building[]>()
+declare const __WIND_HEIGHTS__:([number,number,number,...Ring[]]|null)[]
+export function mapWalls(plan:object,rows:Building[]){
+  windPlans.set(plan,rows.map((row,i)=>{
+    const extra=typeof __WIND_HEIGHTS__==='undefined'?null:__WIND_HEIGHTS__[i]
+    if(!extra||row.id!==undefined)return row
+    const [id,base,h,...holes]=extra
+    return {...row,id,base,h,holes}
+  }))
+}
+type Edge={x:number,z:number,u:number,v:number,dx:number,dz:number,inv:number,nx:number,nz:number}
+type Wall={convex:boolean,box:Rect,rings:Ring[],edges:Edge[],roof:number,under:number,tall:boolean,inferred:boolean}
+export type Exposure={shelter:number,channel:number,inferred:boolean}
+
+function compile(row:Outline,inferred:boolean):Wall{
+  requireValid(row&&Number.isFinite(row.base)&&row.h>0&&Number.isFinite(row.h+row.base)&&
+    (row.lifted===undefined||Number.isFinite(row.lifted)&&row.lifted>=0)&&
+    (row.holes===undefined||Array.isArray(row.holes))&&(row.removed===undefined||Array.isArray(row.removed)))
+  const rings=[row.p,...row.holes??[]],edges:Edge[]=[]
+  for(const ring of rings){
+    requireValid(Array.isArray(ring)&&ring.length>=3)
+    for(const p of ring)requireValid(Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))
+    requireValid(Number.isFinite(winding(ring))&&winding(ring)!==0)
+  }
+  for(const r of row.removed??[])requireValid(Array.isArray(r)&&r.length===2&&r.every(Number.isInteger)&&
+    rings[r[0]]&&r[1]>=0&&r[1]<rings[r[0]].length)
+  for(const [j,ring] of rings.entries()){
+    const sign=Math.sign(winding(ring))*(j?-1:1)
+    for(let i=0;i<ring.length;i++){
+      if(row.removed?.some(([r,e])=>r===j&&e===i))continue
+      const [x,z]=ring[i],[u,v]=ring[(i+1)%ring.length],dx=u-x,dz=v-z
+      const d2=dx*dx+dz*dz
+      if(!d2)continue
+      const k=sign/Math.sqrt(d2)
+      edges.push({x,z,u,v,dx,dz,inv:1/d2,nx:-dz*k,nz:dx*k})
+    }
+  }
+  const box=bounds(row.p)
+  // A malformed owner edit must not be able to loop over unbounded cells.
+  requireValid(box.every(v=>Number.isSafeInteger(Math.floor(v/16)))&&
+    (4+(box[2]-box[0])/16)*(4+(box[3]-box[1])/16)<1e6)
+  const convex=rings.length===1&&edges.length===row.p.length&&edges.length<=12&&
+    edges.every(e=>row.p.every(([x,z])=>(x-e.x)*e.nx+(z-e.z)*e.nz>=-1e-10))
+  return {convex,box,rings,edges,roof:row.base+row.h,under:row.lifted?row.base+row.lifted:-Infinity,tall:row.h>=24,inferred}
+}
+
+export function walls(rows:Building[]){
+  const blocks=new Map<number,Wall>()
+  for(const b of rows){
+    requireValid(b&&Number.isSafeInteger(b.id)&&!blocks.has(b.id))
+    blocks.set(b.id,compile(b,true))
+  }
+  return index(blocks)
+}
+export type Walls={
+  count:number
+  volume:(x:number,z:number,east:number,south:number)=>ReturnType<typeof volume>
+  gain:(x:number,y:number,z:number,east:number,south:number,report?:Exposure)=>number
+  replace:(id:number,outline:Outline|null)=>Walls
+}
+function index(blocks:Map<number,Wall>):Walls{
+  const grid=new Grid<Wall>(16)
+  let top=-Infinity
+  for(const block of blocks.values()){
+    grid.addBox(block,block.box,24)
+    top=Math.max(top,block.roof)
+  }
+  // Reuse compiled segments. Publish the new grid in one swap so a
+  // transport step holding the preceding snapshot can still finish.
+  function replace(id:number,outline:Outline|null):ReturnType<typeof index>{
+    const next=new Map(blocks)
+    if(outline===null)next.delete(id)
+    else next.set(id,compile(structuredClone(outline),false))
+    return index(next)
+  }
+  function gain(x:number,y:number,z:number,east:number,south:number,report?:Exposure){
+    const candidates=y<top?grid.at(x,z):undefined
+    if(!candidates)return 1
+    let shelter=0,left=0,right=0
+    for(let i=0;i<candidates.length;i++){
+      const w=candidates[i],box=w.box
+      if(y>=w.roof||y<=w.under||x<=box[0]-24||x>=box[2]+24||z<=box[1]-24||z>=box[3]+24)continue
+      let best=576,nx=0,nz=0
+      for(let j=0;j<w.edges.length;j++){
+        const e=w.edges[j],px=e.x-x,pz=e.z-z
+        const t=-(px*e.dx+pz*e.dz)*e.inv
+        const u=t<=0?px:t>=1?e.u-x:px+t*e.dx
+        const v=t<=0?pz:t>=1?e.v-z:pz+t*e.dz
+        const d=u*u+v*v
+        if(d>=best)continue
+        if(d<1e-20){best=0;nx=e.nx;nz=e.nz;break}
+        best=d;nx=u;nz=v
+      }
+      if(best>=576)continue
+      if(best>0&&x>box[0]&&x<box[2]&&z>box[1]&&z<box[3]&&inRing(x,z,w.rings[0])){
+        let hole=false
+        for(let j=1;j<w.rings.length;j++)if(inRing(x,z,w.rings[j])){hole=true;break}
+        if(!hole)continue
+      }
+      if(report&&w.inferred)report.inferred=true
+      const d=Math.sqrt(best),b=(nx*east+nz*south)/(d||1)
+      const weight=(1-smooth(8,24,d))*smooth(0,4,w.roof-y)*smooth(0,2,y-w.under)
+      if(b<-.5)shelter=Math.max(shelter,weight*smooth(.5,.9,-b))
+      else if(w.tall&&Math.abs(b)<.5){
+        const side=nz*east-nx*south,score=weight*(1-smooth(.1,.5,Math.abs(b)))
+        if(side>0)right=Math.max(right,score)
+        if(side<0)left=Math.max(left,score)
+      }
+    }
+    const channel=Math.min(left,right)
+    if(report){report.shelter=shelter;report.channel=channel}
+    return (1-.7*shelter)*(1+.25*channel)
+  }
+  return Object.freeze<Walls>({gain,replace,count:blocks.size,volume:(x,z,east,south)=>volume(grid,gain,x,z,east,south)})
+}
+
+// A convex polygon's closest feature is constant throughout a cell if
+// the cell is wholly inside one of its face / vertex Voronoi regions.
+// Cache the feature, never the sample. Ambiguous cells and non-convex
+// outlines use the ordinary resolver. Heights still vary within a cell.
+function feature(w:Wall,x:number,z:number,r:number){
+  let inside=true
+  const edges=w.edges
+  for(let i=0;i<edges.length;i++){
+    const e=edges[i],px=e.x-x,pz=e.z-z
+    const d=px*e.nx+pz*e.nz
+    if(d>=-r)inside=false
+    if(d>=24+r)return -1
+    const len=1/Math.sqrt(e.inv),t=-(px*e.dx+pz*e.dz)/len
+    if(d>=-r&&t>r&&len-t>r){
+      if(d>r)return i*2
+      // A cell cutting the middle of a face can straddle the footprint.
+      // Accept only if it cannot also cross another boundary.
+      if(edges.every(a=>a===e||(a.x-x)*a.nx+(a.z-z)*a.nz< -r))return i*2
+    }
+    if(t< -r){
+      const prior=edges[i?i-1:edges.length-1]
+      if(-(px*prior.dx+pz*prior.dz)*Math.sqrt(prior.inv)>r)return i*2+1
+    }
+  }
+  return inside?-1:-2
+}
+type Part={mightBlock:boolean,wall?:Wall,x:number,z:number,nx:number,nz:number,h:number,c:number,side:number,roof:number,under:number,corner:boolean}
+function volume(grid:Grid<Wall>,fallback:Walls['gain'],cx:number,cz:number,east:number,south:number){
+  const size=96,x0=Math.floor(cx)-24,z0=Math.floor(cz)-24,r=Math.SQRT2/4+1e-8
+  const starts=new Int32Array(size*size),ends=new Int32Array(size*size),active=new Uint8Array(size*size)
+  const primary:(Part|undefined)[]=new Array(size*size),opposite:(Part|undefined)[]=new Array(size*size)
+  const below=new Float64Array(size*size).fill(-Infinity)
+  // Many neighbouring cells refer to the very same wall or corner.
+  const parts:Part[]=[],faces=new Map<Edge,Part>(),corners=new Map<Edge,Part>(),sides=new Map<Edge,Part>(),boundary=new Map<Wall,Part>()
+  for(let j=0,k=0;j<size;j++)for(let i=0;i<size;i++,k++){
+    const x=x0+.5*i+.25,z=z0+.5*j+.25
+    const rows=grid.at(x,z)
+    starts[k]=parts.length
+    let mixed=false,left=false,right=false
+    if(rows)for(let a=0;a<rows.length;a++){
+      const w=rows[a],box=w.box
+      if(x<box[0]-24-r||x>box[2]+24+r||z<box[1]-24-r||z>box[3]+24+r)continue
+      if(!w.convex){
+        // Reject even a concave outline if the entire cell is outside
+        // the footprint and more than 24 m from all of its segments.
+        if((x<box[0]||x>box[2]||z<box[1]||z>box[3])&&w.edges.every(e=>{
+          const t=Math.min(1,Math.max(0,((x-e.x)*e.dx+(z-e.z)*e.dz)*e.inv))
+          const dx=e.x+t*e.dx-x,dz=e.z+t*e.dz-z
+          return dx*dx+dz*dz>(24+r)**2
+        }))continue
+        mixed=true;break
+      }
+      const region=feature(w,x,z,r)
+      if(region===-2){
+        // At a boundary between adjacent features, reclassify just this
+        // polygon. Other buildings in the cell retain their fast paths.
+        let part=boundary.get(w)
+        if(!part){
+          part={x:0,z:0,nx:0,nz:0,h:0,c:+w.tall,side:0,corner:false,mightBlock:true,
+            roof:w.roof,under:w.under,wall:w}
+          boundary.set(w,part)
+        }
+        parts.push(part)
+        if(w.tall)left=right=true
+        continue
+      }
+      if(region===-1)continue
+      const e=w.edges[region>>1],corner=!!(region&1)
+      const {nx,nz}=e,b=nx*east+nz*south
+      const h=smooth(.5,.9,-b),c=w.tall?1-smooth(.1,.5,Math.abs(b)):0
+      if(!corner&&!h&&!c)continue
+      const u=e.x-x,v=e.z-z,d=corner?Math.sqrt(u*u+v*v):u*nx+v*nz
+      const along=u*east+v*south,side=corner?v*east-u*south:nz*east-nx*south
+      const mightBlock=corner?along-r<-.5*(d-r):h>0
+      const mightChannel=corner?w.tall&&Math.abs(along)-r<.5*(d+r):c>0
+      if(d>=24+r||!mightChannel&&!mightBlock)continue
+      if(mightChannel){
+        if(side<(corner?r:0))left=true
+        if(side>(corner?-r:0))right=true
+      }
+      const cache=corner?mightBlock?corners:sides:faces
+      let part=cache.get(e)
+      if(!part){
+        part={x:e.x,z:e.z,nx,nz,h,c:corner?Number(w.tall):c,side,mightBlock,
+          roof:w.roof,under:w.under,corner,wall:undefined}
+        cache.set(e,part)
+      }
+      parts.push(part)
+    }
+    if(mixed)parts.length=starts[k]
+    else if(!left||!right||parts.length-starts[k]===1){
+      let next=starts[k]
+      for(let n=next;n<parts.length;n++)if(parts[n].mightBlock)parts[next++]=parts[n]
+      parts.length=next
+    }
+    ends[k]=mixed?-1:parts.length
+    active[k]=Number(ends[k]!==starts[k])
+    // A full-alignment face dominates every more distant corner until
+    // its roof fade starts. Check the *whole* cell and exclude channels.
+    if(!mixed&&(!left||!right))for(let n=starts[k];n<parts.length;n++){
+      const p=parts[n]
+      if(p.corner||p.wall||p.h!==1||p.under!==-Infinity)continue
+      const d=(p.x-x)*p.nx+(p.z-z)*p.nz
+      if(d<r)continue
+      let closest=true
+      if(d+r>8)for(let a=starts[k];a<parts.length;a++){
+        const q=parts[a]
+        if(q===p)continue
+        if(!q.corner||(q.x-p.x)*p.nx+(q.z-p.z)*p.nz<0&&Math.hypot(q.x-x,q.z-z)<d+2*r){
+          closest=false;break
+        }
+      }
+      if(closest){
+        below[k]=p.roof-4
+        primary[k]=p
+        break
+      }
+    }
+    // Two flat channel walls also reduce to two plane distances on
+    // cells entirely in front of both faces and below their roof fades.
+    if(ends[k]-starts[k]===2&&left&&right){
+      const a=parts[starts[k]],b=parts[starts[k]+1]
+      if(a.c===1&&b.c===1&&!a.corner&&!b.corner&&!a.wall&&!b.wall&&a.side*b.side<0&&
+        a.under===-Infinity&&b.under===-Infinity&&(a.x-x)*a.nx+(a.z-z)*a.nz>=r&&(b.x-x)*b.nx+(b.z-z)*b.nz>=r){
+        below[k]=Math.min(a.roof,b.roof)-4
+        primary[k]=a;opposite[k]=b
+      }
+    }
+  }
+  function gain(x:number,y:number,z:number){
+    const k=Math.floor((x-x0)*2)+size*Math.floor((z-z0)*2)
+    return active[k]?obstructed(k,x,y,z):1
+  }
+  function obstructed(k:number,x:number,y:number,z:number){
+    if(y<=below[k]){
+      const p=primary[k]!,q=opposite[k]
+      const d=(p.x-x)*p.nx+(p.z-z)*p.nz
+      if(!q)return 1-.7*(1-smooth(8,24,d))
+      const distance=Math.max(d,(q.x-x)*q.nx+(q.z-z)*q.nz)
+      return 1+.25*(1-smooth(8,24,distance))
+    }
+    return combine(k,x,y,z)
+  }
+  function combine(k:number,x:number,y:number,z:number){
+    const end=ends[k]
+    if(end===-1)return fallback(x,y,z,east,south)
+    let shelter=0,left=0,right=0
+    for(let i=starts[k];i<end;i++){
+      const p=parts[i]
+      if(y>=p.roof||y<=p.under)continue
+      let u=p.x-x,v=p.z-z,h=p.h,c=p.c,side=p.side,corner=p.corner
+      let d=u*p.nx+v*p.nz
+      if(p.wall){
+        const region=feature(p.wall,x,z,0)
+        if(region===-1)continue
+        if(region===-2)return fallback(x,y,z,east,south)
+        const e=p.wall.edges[region>>1]
+        u=e.x-x;v=e.z-z;corner=!!(region&1)
+        if(!corner){
+          d=u*e.nx+v*e.nz
+          const b=e.nx*east+e.nz*south
+          h=smooth(.5,.9,-b);c*=1-smooth(.1,.5,Math.abs(b))
+          side=e.nz*east-e.nx*south
+        }
+      }
+      if(d<0&&!corner)continue
+      if(corner){
+        d=Math.sqrt(u*u+v*v)
+        const b=(u*east+v*south)/d
+        h=smooth(.5,.9,-b)
+        c*=1-smooth(.1,.5,Math.abs(b))
+        side=v*east-u*south
+      }
+      let weight=d<=8?1:1-smooth(8,24,d)
+      if(y>p.roof-4)weight*=smooth(0,4,p.roof-y)
+      if(y<p.under+2)weight*=smooth(0,2,y-p.under)
+      shelter=Math.max(shelter,weight*h)
+      if(side<0)left=Math.max(left,weight*c)
+      if(side>0)right=Math.max(right,weight*c)
+    }
+    return (1-.7*shelter)*(1+.25*Math.min(left,right))
+  }
+  return {gain,active,size,x0,z0,obstructed,contains:(x:number,z:number)=>x>=x0+21.5&&x<=x0+26.5&&z>=z0+21.5&&z<=z0+26.5}
+}

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {transport} from './things/wind-field/transport.ts'
+import {viewWind} from './things/wind-field/motion.ts'
 import {clamp,random} from './geo.ts'
 import type {Plan} from './layout.ts'
 import {steam,condensation} from './vapour.ts'
@@ -55,6 +57,9 @@ function particles(air:Air,mobile:boolean,time:{value:number}){
     uniforms:{...air.uniforms,time,wetness:{value:0},snowpack:{value:0}},
     vertexShader:`
       attribute vec4 seeds;
+      #ifdef LOCAL_WIND
+        attribute vec4 fallingWind;
+      #endif
       uniform float time,twilight,wetness,snowpack;
       uniform vec2 wind;
       ${rainHeight}
@@ -64,7 +69,12 @@ function particles(air:Air,mobile:boolean,time:{value:number}){
         float flake=float(snowpack>0.),id=seeds.w;
         vec3 vel=vec3(wind.x*.234,-(11.+id*4.),wind.y*.234);
         vel=mix(vel,vec3(wind.x*.415,-.64-id*1.03,wind.y*.415),flake);
-        vec3 pos=seeds.xyz*vec3(43.,23.,43.)+time*vel;
+        #ifdef LOCAL_WIND
+          vel.xz=fallingWind.zw;
+          vec3 pos=seeds.xyz*vec3(43.,23.,43.)+vec3(fallingWind.x,time*vel.y,fallingWind.y);
+        #else
+          vec3 pos=seeds.xyz*vec3(43.,23.,43.)+time*vel;
+        #endif
         pos.xz+=flake*vec2(sin(time*1.38+id*100.),cos(time*.97+seeds.y*50.))*.57;
         pos=cameraPosition+mod(pos-cameraPosition+vec3(21.5,8.,21.5),vec3(43.,23.,43.))-vec3(21.5,8.,21.5);
         vec4 p=viewMatrix*vec4(pos,1.);
@@ -96,6 +106,7 @@ function particles(air:Air,mobile:boolean,time:{value:number}){
 }
 export class Atmosphere {
   air:Air
+  gfx:Graphics
   drops:ReturnType<typeof particles>
   flares:ReturnType<typeof lights>
   plume:ReturnType<typeof steam>
@@ -105,6 +116,7 @@ export class Atmosphere {
   sun:T.DirectionalLight
   dome:T.HemisphereLight
   constructor(scene:T.Scene,plan:Plan,shelters:T.Object3D[],gfx:Graphics,sun:T.DirectionalLight,dome:T.HemisphereLight,mobile:boolean){
+    this.gfx=gfx
     const a=this.air=gfx.air
     this.sun=sun
     this.dome=dome
@@ -117,6 +129,7 @@ export class Atmosphere {
     this.flares=lights(a)
     this.plume=steam(a,mobile,gfx.time)
     scene.add(this.flares,this.drops,this.plume)
+    transport(gfx,this.drops,this.plume)
   }
   set(c:Conditions,elapsed:number){
     const {air:a,dome,sun,fog}=this
@@ -170,6 +183,7 @@ export class Atmosphere {
     this.flares.visible=night>.001
   }
   view(renderer:T.WebGLRenderer,camera:T.Camera,force=false){
+    viewWind(this.gfx,camera)
     if(this.drops.visible||this.air.wetness.value||this.air.snowpack.value||this.coatings?.needsShelter?.())this.roof.update(renderer,camera,force)
   }
 }

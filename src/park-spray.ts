@@ -4,6 +4,7 @@ import {local,random,smooth} from './geo.ts'
 import type {V} from './mesh.ts'
 import {fountain,plazaUV,plazaYaw,quay} from './park-lake-plan.ts'
 import type {CampusProps} from './site.ts'
+import {spray} from './things/wind-field/water.ts'
 import {spraySeason} from './park-season.ts'
 
 // Each nozzle produces many independent trajectories, updated on the
@@ -11,6 +12,9 @@ import {spraySeason} from './park-season.ts'
 const vertexShader=`
 uniform float clock,burst,enabled,twilight;
 uniform vec2 wind;
+#ifdef LOCAL_WIND
+attribute vec2 localJet;
+#endif
 attribute vec3 launch;
 attribute vec4 effect;
 attribute float nozzle;
@@ -26,7 +30,11 @@ void main(){
     // Fine fog blows across the pool while the jets run beneath it.
     float fraction=fract(seed+clock/life);
     vec3 drift=launch*(1.-exp(-5.*fraction));
-    vec2 breeze=vec2(.825*wind.x-.566*wind.y,.566*wind.x+.825*wind.y);
+    #ifdef LOCAL_WIND
+      vec2 breeze=localJet;
+    #else
+      vec2 breeze=vec2(.825*wind.x-.566*wind.y,.566*wind.x+.825*wind.y);
+    #endif
     pos+=drift+vec3(2.544+.813*sin(.348*clock)+breeze.x*.49,
       -.818+.654*cos(seed*143.),.946+breeze.y*.49)*fraction;
     size*=.45+fraction;
@@ -135,6 +143,7 @@ export class Spray {
     drops.name='Silver Lake jets and mist'
     drops.visible=false
     site.group.add(drops)
+    spray(site.gfx,drops)
     let remaining=0,elapsed=0
     site.interact(jetMark[0],quay,jetMark[1],words('park-spray.action.start-the-splash-jets'),note=>{
       remaining=21.25

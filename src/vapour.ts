@@ -20,6 +20,9 @@ export function steam(air:Air,mobile:boolean,time:{value:number}){
       strength:{value:0},gain:{value:114/count}},
     vertexShader:`
       attribute vec4 seeds;
+      #ifdef LOCAL_WIND
+        attribute vec2 plumeWind;
+      #endif
       uniform float time,strength,gain;
       uniform vec2 wind;
       uniform vec3 toSun;
@@ -31,7 +34,11 @@ export function steam(air:Air,mobile:boolean,time:{value:number}){
         float age=fract(seeds.x+time/span);
         float t=age*span;
         float loft=(1.-exp(-t*.32))*15.4+t*.48;
-        vec2 drift=wind*(t-1.45*(1.-exp(-t*.69)));
+        #ifdef LOCAL_WIND
+          vec2 drift=plumeWind;
+        #else
+          vec2 drift=wind*(t-1.45*(1.-exp(-t*.69)));
+        #endif
         vec3 centre=vec3(drift.x,loft,drift.y);
         centre+=vec3(sin(t*.94+seeds.z*6.28),seeds.w-.5,cos(t*.76+seeds.z*6.28))*(.5+.323*t);
         centre.xz+=vec2(sin(time*1.2-t*.85),cos(time*1.1-t*.955))*min(t*.26,2.);

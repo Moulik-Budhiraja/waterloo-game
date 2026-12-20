@@ -17,7 +17,7 @@ export function bindLawn(gfx:Graphics,mesh:T.InstancedMesh<T.BufferGeometry,T.Me
     const roots=new Float32Array(instanceMatrix.count*3)
     const flow=new T.InstancedBufferAttribute(new Float32Array(instanceMatrix.count*2),2).setUsage(T.DynamicDrawUsage)
     const time={value:gfx.time.value}
-    let revision=-1,placement=-1
+    let revision=-1,placement=-1,key:object|undefined
     geometry.setAttribute('lawnFlow',flow)
     // Release any previously compiled variant so surface-weather can wrap
     // the original material again with the matching cache key and uniforms.
@@ -26,9 +26,11 @@ export function bindLawn(gfx:Graphics,mesh:T.InstancedMesh<T.BufferGeometry,T.Me
     material.needsUpdate=true
     return {
       name:'lawn-grass-system',
-      update(elapsed,next,recording){
+      update(elapsed,next){
         time.value=elapsed
-        if(!recording&&placement===instanceMatrix.version&&revision===next)return
+        const current=field.placement()
+        if(placement===instanceMatrix.version&&key===current){revision=next;return}
+        key=current
         const n=mesh.count
         if(placement!==instanceMatrix.version){
           const a=instanceMatrix.array

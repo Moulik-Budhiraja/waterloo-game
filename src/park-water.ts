@@ -13,16 +13,26 @@ const shader={
     swimmer:{value:new T.Vector4()},swimBeat:{value:0},surfaceNoise:{value:null},cube:{value:null},clock:{value:0},planar:{value:0}
   },
   vertexShader:`
+    #ifdef LOCAL_WIND
+      attribute vec4 waterFlow;
+      varying vec4 surfaceFlow;
+    #endif
     uniform mat4 textureMatrix;
     varying vec4 uvProject;
     varying vec3 world;
     void main(){
+      #ifdef LOCAL_WIND
+        surfaceFlow=waterFlow;
+      #endif
       world=(modelMatrix*vec4(position,1.)).xyz;
       uvProject=textureMatrix*vec4(position,1.);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
   fragmentShader:daylight+`
     #include <common>
+    #ifdef LOCAL_WIND
+      varying vec4 surfaceFlow;
+    #endif
     uniform sampler2D tDiffuse;
     uniform samplerCube cube;
     uniform sampler2D surfaceNoise;
@@ -36,7 +46,11 @@ const shader={
     // Low waves travel across the wind. Mipmapped noise avoids the
     // comb-like stripes made by periodic ripples at grazing angles.
     vec2 ripples(vec2 p,float time,float detail){
-      vec2 drift=(vec2(.009,.021)-wind*.0019)*time;
+      #ifdef LOCAL_WIND
+        vec2 drift=vec2(.009,.021)*time+surfaceFlow.zw;
+      #else
+        vec2 drift=(vec2(.009,.021)-wind*.0019)*time;
+      #endif
       vec2 q=mat2(.87,-.49,.49,.87)*p;
       vec2 swell=texture2D(surfaceNoise,q*vec2(.0035,.009)+.296*drift).rg-.5;
       vec2 wind=texture2D(surfaceNoise,q*vec2(.015,.044)+drift+.028*swell).gr-.5;
@@ -59,7 +73,11 @@ const shader={
         foam=swimmer.w*(wake+.59*splash)*smoothstep(-.32,.22,n.x+n.y);
         n+=delta*foam*.86;
       }
-      float amplitude=.055+.0016*min(12.,length(wind))+.024*wetness;
+      #ifdef LOCAL_WIND
+        float amplitude=.055+.0016*min(12.,length(surfaceFlow.xy))+.024*wetness;
+      #else
+        float amplitude=.055+.0016*min(12.,length(wind))+.024*wetness;
+      #endif
       vec3 N=normalize(vec3(n.x*amplitude,1.,n.y*amplitude));
       vec3 R=reflect(-eye,N);
       float grazing=pow(1.-clamp(dot(eye,N),0.,1.),3.5);

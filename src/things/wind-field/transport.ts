@@ -1,0 +1,218 @@
+import * as T from 'three'
+import type {Graphics} from '../../graphics.ts'
+import type {Outdoor} from './field.ts'
+import {reader} from './motion.ts'
+import {attribute} from './water.ts'
+
+type Frame=Outdoor
+type Emitter=T.Mesh<T.InstancedBufferGeometry,T.ShaderMaterial>
+type Step={time:number,frame:Frame,snow:boolean,strength:number,x:number,y:number,z:number}
+export const lag=(age:number)=>Math.max(0,age-1.45*(1-Math.exp(-.69*age)))
+const wrap=(n:number,lo:number,length:number)=>n-Math.floor((n-lo)/length)*length
+
+// State is per seed, not per view-space pixel. Only the representative
+// within a camera's periodic volume changes when that camera moves.
+export function falling(seeds:ArrayLike<number>){
+  const n=seeds.length/4,offset=new Float64Array(2*n),data=new Float32Array(4*n)
+  // Factor the fixed seed phases out of the per-step trigonometry.
+  const wave=new Float64Array(seeds.length)
+  for(let i=0;i<wave.length;i+=4){
+    wave[i]=.57*Math.sin(seeds[i+3]*100);wave[i+1]=.57*Math.cos(seeds[i+3]*100)
+    wave[i+2]=.57*Math.cos(seeds[i+1]*50);wave[i+3]=.57*Math.sin(seeds[i+1]*50)
+  }
+  let previous:Step|undefined,maxStep=0,steps=0
+  let region:ReturnType<NonNullable<Frame['walls']>['volume']>|undefined
+  function advance(next:Step){
+    const {time,frame,snow}=next,dt=previous?time-previous.time:0
+    const rate=snow?.415:.234
+    const loX=next.x-21.5,loY=next.y-8,loZ=next.z-21.5
+    const k=dt*.5
+    const a=Math.cos(time*1.38),b=Math.sin(time*1.38),c=Math.cos(time*.97),d=Math.sin(time*.97)
+    const changing=previous&&(previous.frame.east!==frame.east||previous.frame.south!==frame.south)
+    if(frame.still||changing)region=undefined
+    else if(!region?.contains(next.x,next.z)||previous?.frame.walls!==frame.walls)
+      region=frame.walls?.volume(next.x,next.z,frame.east,frame.south)
+    const local=region?.gain??frame.gain
+    const {m,steady,headroom,gust,east:ux,south:uz}=frame
+    const freeX=Math.fround(ux*rate*m),freeZ=Math.fround(uz*rate*m)
+    const map=steady?region:undefined
+    const speedAt=(x:number,y:number,z:number)=>
+      rate*Math.min(25,(steady?m:m+headroom*gust(x,z))*local(x,y,z))
+    for(let i=0,j=0;i<seeds.length;i+=4,j+=2){
+      const id=seeds[i+3],fall=snow?-.64-id*1.03:-11-id*4
+      const x=seeds[i]*43+offset[j]+(snow?wave[i]*a+wave[i+1]*b:0)
+      const z=seeds[i+2]*43+offset[j+1]+(snow?wave[i+2]*c-wave[i+3]*d:0)
+      // The last corrected velocity is the next predictor's start.
+      const u=data[i+2],v=data[i+3]
+      const px=wrap(x+u*dt,loX,43),pz=wrap(z+v*dt,loZ,43)
+      let east=freeX,south=freeZ
+      const cell=map?Math.floor((px-map.x0)*2)+map.size*Math.floor((pz-map.z0)*2):0
+      if(!map||map.active[cell]){
+        const y=wrap(seeds[i+1]*23+time*fall,loY,23)
+        const speed=map?rate*Math.min(25,m*map.obstructed(cell,px,y,pz)):speedAt(px,y,pz)
+        east=Math.fround(ux*speed);south=Math.fround(uz*speed)
+      }
+      const dx=k*(u+east),dz=k*(v+south)
+      const ox=offset[j]+=dx,oz=offset[j+1]+=dz
+      data[i]=ox>=-21.5&&ox<21.5?ox:wrap(ox,-21.5,43)
+      data[i+1]=oz>=-21.5&&oz<21.5?oz:wrap(oz,-21.5,43)
+      maxStep=Math.max(maxStep,dx*dx+dz*dz)
+      if(!dt){data[i+2]=east;data[i+3]=south;continue}
+      if(u===east&&v===south)continue
+      const y=wrap(seeds[i+1]*23+time*fall,loY,23)
+      const speed=speedAt(wrap(x+dx,loX,43),y,wrap(z+dz,loZ,43))
+      data[i+2]=ux*speed;data[i+3]=uz*speed
+    }
+    if(dt)steps++
+    previous=next
+  }
+  function receipt(i:number){
+    const {time,frame,snow}=previous!
+    const rate=snow?.415:.234,id=seeds[4*i+3],seedY=seeds[4*i+1]
+    const x=wrap(seeds[4*i]*43+offset[2*i]+(snow?.57*Math.sin(time*1.38+id*100):0),previous!.x-21.5,43)
+    const y=wrap(seedY*23+time*(snow?-.64-id*1.03:-11-id*4),previous!.y-8,23)
+    const z=wrap(seeds[4*i+2]*43+offset[2*i+1]+(snow?.57*Math.cos(time*.97+seedY*50):0),previous!.z-21.5,43)
+    const velocity=[data[4*i+2],data[4*i+3]]
+    return {owner:snow?'snowfall-rendering':'rain-rendering',point:{x,y,z},revision:frame.revision,i,
+      phase:time,count:n,velocity,wind:velocity.map(v=>v/rate),offset:[offset[2*i],offset[2*i+1]],steps,maxStep:Math.sqrt(maxStep)}
+  }
+  return {advance,data,receipt}
+}
+
+// Each puff is born at the stack. The shader keeps lift, noise, expansion,
+// density and phase. Integrate only its horizontal entrainment term.
+export function vapour(seeds:ArrayLike<number>,stack:T.Vector3){
+  const offsets=new Float64Array(seeds.length/2),centres=new Float64Array(seeds.length/4*3)
+  const winds=new Float64Array(offsets.length)
+  let previous:Step|undefined
+  function sample(i:number,age:number,time:number,u:number,v:number,f:Frame){
+    const a=seeds[i*4+2]*6.28,b=.5+.323*age,k=Math.min(.26*age,2)
+    const x=stack.x+u+b*Math.sin(age*.94+a)+k*Math.sin(time*1.2-age*.85)
+    const z=stack.z+v+b*Math.cos(age*.76+a)+k*Math.cos(time*1.1-age*.955)
+    const y=stack.y+(1-Math.exp(-age*.32))*15.4+age*.48+b*(seeds[i*4+3]-.5)
+    centres[i*3]=x;centres[i*3+1]=y;centres[i*3+2]=z
+    const speed=f.speed(x,y,z)
+    winds[2*i]=speed*f.east;winds[2*i+1]=speed*f.south
+  }
+  function advance(next:Step){
+    const {time,frame,strength}=next,span=3.7+strength*6.2
+    const prev=previous??next,old=3.7+prev.strength*6.2
+    for(let i=0,j=0;i<seeds.length/4;i++,j+=2){
+      const phase=seeds[4*i]
+      let a=wrap(phase*old+prev.time,0,old)
+      const b=wrap(phase*span+time,0,span)
+      if(b<a){
+        offsets[j]=offsets[j+1]=0
+        a=0
+        sample(i,0,time-b,0,0,prev.frame)
+      }
+      if(previous&&time>prev.time){
+        const delta=Math.max(0,lag(b)-lag(a)),u=winds[j],v=winds[j+1]
+        sample(i,b,time,offsets[j]+u*delta,offsets[j+1]+v*delta,frame)
+        offsets[j]+=(u+winds[j])*.5*delta;offsets[j+1]+=(v+winds[j+1])*.5*delta
+      }
+      sample(i,b,time,offsets[j],offsets[j+1],frame)
+    }
+    previous=next
+  }
+  function receipt(i:number){
+    const {time,frame}=previous!
+    const [x,y,z]=centres.subarray(i*3,i*3+3)
+    return {owner:'steam',i,point:{x,y,z},wind:[winds[2*i],winds[2*i+1]],phase:time,
+      offset:[offsets[2*i],offsets[2*i+1]],revision:frame.revision}
+  }
+  return {offsets,advance,receipt}
+}
+
+export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
+  reader(gfx,(field,_,camera)=>{
+    const seeds=drops.geometry.attributes.seeds.array,puffs=plume.geometry.attributes.seeds.array
+    const flow=new T.InstancedBufferAttribute(new Float32Array(seeds.length),4).setUsage(T.DynamicDrawUsage)
+    const drift=new T.InstancedBufferAttribute(new Float32Array(puffs.length/2),2).setUsage(T.DynamicDrawUsage)
+    const disposeRain=attribute(drops,drops.material,'fallingWind',flow)
+    const disposeSteam=attribute(plume,plume.material,'plumeWind',drift)
+    const roof=plume.geometry.boundingSphere
+    plume.geometry.boundingSphere=new T.Sphere(new T.Vector3(0,9,0),25*lag(9.9)+42)
+    const rain=drops.material.uniforms,cloud=plume.material.uniforms
+    const oldRain=rain.time,oldSteam=cloud.time
+    const phase=rain.time=cloud.time={value:gfx.time.value}
+    const history:Step[]=[]
+    let last:Step|undefined,primary:ReturnType<typeof falling>|undefined,steam:ReturnType<typeof vapour>|undefined
+    let secondary:typeof primary,shown:typeof primary,cursor=0
+    const eye=new T.Vector3(),other=new T.Vector3()
+    function reset(){
+      history.length=cursor=0
+      secondary=primary=shown=steam=last=undefined
+    }
+    function display(state:ReturnType<typeof falling>){
+      flow.array.set(state.data)
+      flow.needsUpdate=true
+      shown=state
+    }
+    function step(next:Step){
+      if(drops.visible){
+        primary??=falling(seeds)
+        primary.advance(next)
+        if(typeof window!=='undefined'&&'__take' in window)history.push(next)
+      }else{
+        primary=secondary=shown=undefined
+        history.length=cursor=0
+      }
+      if(plume.visible){
+        steam??=vapour(puffs,plume.position)
+        steam.advance(next)
+      }else steam=undefined
+      last=next
+    }
+    return {
+      name:'transport',buffers:()=>2,
+      reset,
+      update(time){
+        const frame=field.current(),snow=rain.snowpack.value>0,strength=cloud.strength.value
+        const {x,y,z}=eye.copy(camera?.position??eye)
+        phase.value=time
+        if(last&&(time<last.time||Math.abs(frame.instant-last.frame.instant)>1000*(time-last.time)+2))reset()
+        const before=last,dt=before?time-before.time:0
+        if(before&&!dt&&before.frame===frame&&before.x===x&&before.y===y&&before.z===z&&before.strength===strength&&before.snow===snow)return
+        const count=Math.max(1,Math.ceil(dt*60-1e-8))
+        if(before)for(let i=1;i<count;i++){
+          const t=i/count
+          step({time:before.time+dt*t,frame:frame.at(Math.round(before.frame.instant+(frame.instant-before.frame.instant)*t)),
+            snow,strength:before.strength+(strength-before.strength)*t,
+            x:before.x+(x-before.x)*t,y:before.y+(y-before.y)*t,z:before.z+(z-before.z)*t})
+        }
+        step({time,frame,snow,strength,x,y,z})
+        if(primary)display(primary)
+        if(steam){drift.array.set(steam.offsets);drift.needsUpdate=true}
+      },
+      view(cam){
+        if(!primary||!history.length)return
+        if(eye.equals(cam.position)){
+          if(shown!==primary)display(primary)
+          return
+        }
+        // A second fixed camera replays the same accepted intervals into
+        // private offsets. Redraws at either pose do not consume a step.
+        if(!secondary||!other.equals(cam.position)){
+          secondary=falling(seeds);cursor=0
+          other.copy(cam.position)
+        }
+        const changed=cursor<history.length
+        while(cursor<history.length){
+          const item=history[cursor++]
+          secondary.advance({...item,x:other.x,y:other.y,z:other.z})
+        }
+        if(changed||shown!==secondary)display(secondary)
+      },
+      receipts(){
+        return [...primary?[primary.receipt(0),primary.receipt(37)]:[],...steam?[steam.receipt(0),steam.receipt(21)]:[]]
+      },
+      release(){
+        reset()
+        disposeRain();disposeSteam()
+        plume.geometry.boundingSphere=roof
+        rain.time=oldRain;cloud.time=oldSteam
+      }
+    }
+  })
+}

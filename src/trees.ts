@@ -3,7 +3,8 @@ import * as T from 'three'
 import {cleared} from './edge-stones.ts'
 import {Batch,BARK,tint} from './mesh.ts'
 import type {Graphics} from './graphics.ts'
-import {canopy,youngWidth} from './canopy.ts'
+import {plants} from './things/wind-field/foliage.ts'
+import {canopy,spread,youngWidth} from './canopy.ts'
 import {Grid,clamp,random} from './geo.ts'
 import type {Plan} from './layout.ts'
 const tau=2*Math.PI
@@ -145,7 +146,7 @@ const sightline=(wood:boolean)=>`
       if(open>fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))))discard;
     }
   }`
-type Stand={rows?:number[],overflow?:Stand,bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}
+type Stand={radius:number,rows?:number[],overflow?:Stand,bark:T.InstancedMesh,crown:T.InstancedMesh,capacity:number,index:number}
 type Instance={row:number,sx:number,sz:number,x:number,z:number,y:number,h:number,variant:number,type:number,turn:number,col:T.Color,near?:Stand}
 const mat=new T.Matrix4(),q=new T.Quaternion(),pos=new T.Vector3(),scale=new T.Vector3()
 export class Woods {
@@ -161,13 +162,14 @@ export class Woods {
     this.time=gfx.time
     const leaves=new T.MeshLambertMaterial({map:tex,vertexColors:true,alphaTest:.43,side:T.DoubleSide,alphaToCoverage:true})
     leaves.shadowSide=T.DoubleSide
+    const wind=plants(gfx,leaves,'tree-framework',this.layers)
     leaves.onBeforeCompile=s=>{
       s.uniforms.age=this.time
       s.uniforms.sitter=this.sitter
       s.uniforms.breeze=gfx.air.wind
       s.uniforms.nightLeaf=gfx.air.twilight
       s.uniforms.frost=gfx.air.snowpack
-      s.vertexShader='uniform vec2 breeze;uniform float age;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      if(!wind(s))s.vertexShader='uniform vec2 breeze;uniform float age;\n'+s.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
         vec3 anchor=instanceMatrix[3].xyz;
         float t=1.7*age+anchor.x*1.4+anchor.z;
@@ -207,7 +209,7 @@ export class Woods {
       }
       crown.setColorAt(0,new T.Color())
       this.group.add(bark,crown)
-      return {bark,crown,capacity,index:0}
+      return {bark,crown,capacity,index:0,radius:spread(type)}
     }
     for(let lod=0;lod<3;lod++){
       const tier:Stand[]=[]
@@ -273,12 +275,13 @@ export class Woods {
         while(a.index>=a.capacity){
           if(!a.overflow){
             const copy=(mesh:T.InstancedMesh)=>{
-              const out=new T.InstancedMesh(mesh.geometry,mesh.material,a.capacity)
+              // Overflow crowns have a different instance order and need their own flow attribute.
+              const out=new T.InstancedMesh(mesh===a.crown?mesh.geometry.clone().deleteAttribute('plantWind'):mesh.geometry,mesh.material,a.capacity)
               out.frustumCulled=false;out.castShadow=out.receiveShadow=true
               this.group.add(out)
               return out
             }
-            a.overflow={bark:copy(a.bark),crown:copy(a.crown),capacity:a.capacity,index:0}
+            a.overflow={radius:a.radius,bark:copy(a.bark),crown:copy(a.crown),capacity:a.capacity,index:0}
             this.layers[0].push(a.overflow)
           }
           a=a.overflow

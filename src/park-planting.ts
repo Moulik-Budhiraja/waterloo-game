@@ -2,6 +2,7 @@ import * as T from 'three'
 import {bounds,inRing,nearLine,random,type Pt,type Ring} from './geo.ts'
 import {Batch,tint,type V} from './mesh.ts'
 import {arborPosts,beds,butterflyCentre,floralYaw,garden} from './park-flora-plan.ts'
+import {plants as bindPlants} from './things/wind-field/foliage.ts'
 import type {CampusProps} from './site.ts'
 
 const turn=2*Math.PI
@@ -45,15 +46,17 @@ class Plants {
   }
 }
 
-function foliage(site:CampusProps){
+function foliage(site:CampusProps,group:Plants,name:string,owner:string){
   const mat=new T.MeshLambertMaterial({map:site.gfx.textures?.canopy??null,vertexColors:true,
     alphaTest:.379,side:T.DoubleSide,alphaToCoverage:true})
+  const mesh=group.instance(leaves,name,true,mat)
+  const wind=bindPlants(site.gfx,mat,owner,[[{crown:mesh,radius:0}]],()=>mesh.visible&&!!mesh.parent?.visible)
   mat.onBeforeCompile=s=>{
     s.uniforms.wind=site.gfx.air.wind
     s.uniforms.time=site.gfx.time
     s.uniforms.frost=site.gfx.air.snowpack
     s.uniforms.dark=site.gfx.air.twilight
-    s.vertexShader='uniform float time;uniform vec2 wind;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    if(!wind(s))s.vertexShader='uniform float time;uniform vec2 wind;\n'+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec2 at=instanceMatrix[3].xz;
       float t=1.96*time+dot(at,vec2(1.36,.88));
@@ -67,7 +70,7 @@ function foliage(site:CampusProps){
         #include <opaque_fragment>
       `)
   }
-  return mat
+  return mesh
 }
 
 function arborVines(growth:Plants,y:number){
@@ -166,7 +169,7 @@ function flowerGroup(site:CampusProps,centre:Pt,green:Plants,blossom:Plants,name
   const group=new T.Group()
   group.name=name
   const blooms=blossom.instance(petals,'Perennial blooms'),stems=blossom.instance(stem,'Perennial stems',false)
-  group.add(green.instance(leaves,'Garden foliage',true,foliage(site)),blooms,stems)
+  group.add(foliage(site,green,'Garden foliage','naturalized-meadows'),blooms,stems)
   group.visible=false
   site.group.add(group)
   site.animate((_,p)=>{
@@ -196,7 +199,7 @@ export function bankFoliage(site:CampusProps,centre:Pt,patches:[Ring,number][]){
     }
   }
   if(!plants.models.length)return
-  const mesh=plants.instance(leaves,'Pond bank foliage',true,foliage(site))
+  const mesh=foliage(site,plants,'Pond bank foliage','wetland-vegetation')
   mesh.visible=false
   site.group.add(mesh)
   site.animate((_,p)=>{mesh.visible=Math.abs(p.x-centre[0])<156&&Math.abs(p.z-centre[1])<143})
@@ -218,7 +221,7 @@ export function clippedShrubs(site:CampusProps,centre:Pt,sites:[Pt,number,number
         Math.min(height-h+.067,height*.436),tones[Math.floor(rnd()*tones.length)])
     }
   }
-  const mesh=sprigs.instance(leaves,'Clipped hedges',true,foliage(site))
+  const mesh=foliage(site,sprigs,'Clipped hedges','foundation-shrubs')
   site.group.add(mesh)
   mesh.visible=false
   site.animate((dt,p)=>{mesh.visible=Math.hypot(p.x-centre[0],p.z-centre[1])<111})

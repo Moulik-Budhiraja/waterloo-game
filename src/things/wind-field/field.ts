@@ -1,3 +1,4 @@
+import type {Walls,Exposure} from './walls.ts'
 import {random} from '../../geo.ts'
 import {point,validId,type Point} from '../environment-state/local.ts'
 import {freeze,requireValid,validate,type Environment} from '../environment-state/index.ts'
@@ -93,14 +94,26 @@ function baseline(time:Civil,s:Environment,f:Fixture):Vector{
     1-(1-dawn)*(1-smooth((s.cloud-.25)/.43))*(1-smooth((Math.hypot(x,z)-3.25)/.75)):1
   return factor?capped(x*factor,z*factor):calm
 }
-export function snapshot(time:Civil,s:Environment,f:Fixture){
+function outdoors(time:Civil,s:Environment,f:Fixture,walls?:Walls){
   const mean=baseline(time,s,f),m=Math.hypot(...mean),still=!m||s.origins.wind==='pin'
-  const gust=still?()=>0:schedule(time,mean[0]/m,mean[1]/m,f.pulse)
+  const east=m?mean[0]/m:0,south=m?mean[1]/m:0
+  const steady=still||f.pulse?.amplitude===0
+  const gust=steady?()=>0:schedule(time,east,south,f.pulse)
   const headroom=Math.min(25-m,17*m/18)
-  const vector=(g:number):Vector=>{
-    if(!g||!headroom)return mean
-    const k=1+g*headroom/m
-    return capped(mean[0]*k,mean[1]*k)
+  const gain=(x:number,y:number,z:number,report?:Exposure)=>still||!walls?1:walls.gain(x,y,z,east,south,report)
+  const speed=(x:number,y:number,z:number)=>Math.min(25,(m+headroom*gust(x,z))*gain(x,y,z))
+  const vector=(g:number,k:number):Vector=>{
+    if(!m||k===1&&(!g||!headroom))return mean
+    const v=Math.min(25,(m+g*headroom)*k)
+    return capped(east*v,south*v)
   }
-  return Object.freeze({instant:time.instant,revision:s.revision,mean:Object.freeze(mean),m,gust,vector})
+  // The sky sees the published input before the near-ground dawn adjustment.
+  const sky=s.origins.wind==='pin'?s.wind:f.base??s.wind
+  return Object.freeze({instant:time.instant,revision:s.revision,mean:Object.freeze(mean),m,east,south,headroom,sky,city:s.wind,
+    gain,gust,vector,speed,steady,walls,still})
+}
+export type Outdoor=ReturnType<typeof outdoors>
+export function snapshot(time:Civil,s:Environment,f:Fixture,walls?:Walls){
+  const at=(instant:number)=>outdoors({...time,instant},s,f,walls)
+  return Object.freeze({...outdoors(time,s,f,walls),at})
 }

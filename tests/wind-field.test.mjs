@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {random} from '../src/geo.ts'
+import {readFileSync} from 'node:fs'
+import {load} from '../tools/world/wishlist.mjs'
+import {walls} from '../src/things/wind-field/walls.ts'
+import {falling,vapour,lag} from '../src/things/wind-field/transport.ts'
+import {random,winding} from '../src/geo.ts'
+import {lake,spray} from '../src/things/wind-field/water.ts'
+import {Woods} from '../src/trees.ts'
 import {skies,Waterloo} from '../src/weather.ts'
 import {createClock} from '../src/things/game-clock/index.ts'
 import {createEnvironment} from '../src/things/environment-state/service.ts'
@@ -10,11 +16,11 @@ import {envelope,schedule} from '../src/things/wind-field/field.ts'
 import {install} from '../src/things/wind-field/index.ts'
 import {sandbox} from '../src/things/wind-field/sandbox.ts'
 import {tangent} from '../src/things/wind-field/cloth.ts'
-import wind,{absent,pending} from '../src/things/wind-field/thing.ts'
+import wind,{absent,installed} from '../src/things/wind-field/thing.ts'
 import {createHost} from '../src/things/feature-modules/index.ts'
 import {graphics} from '../src/things/material-library/bridge.ts'
 import {bindLawn} from '../src/things/wind-field/lawn.ts'
-import {advanceWind} from '../src/things/wind-field/motion.ts'
+import {advanceWind,bind,viewWind} from '../src/things/wind-field/motion.ts'
 import * as T from 'three'
 
 const july=1784197800000,january=1768582800000
@@ -240,7 +246,7 @@ test('Mast tangent takes the increasing-azimuth tie and keeps the whole chord cl
 test('Named future subscribers receive the same crest without creating production readers',t=>{
   const b=detached(t),f=b.start({source:'report',base:[10,0],pulse})
   const samples=new Map()
-  assert.equal(new Set([...pending,...absent,'flagpoles','lawn-grass-system']).size,17)
+  assert.equal(new Set([...installed,...absent]).size,17)
   const off=absent.map(owner=>f.subscribe(owner,()=>samples.set(owner,f.sample(p))))
   b.stepTo(july+500)
   assert.equal(samples.size,absent.length)
@@ -299,4 +305,279 @@ test('Host restart and context recovery rebind existing turf once, release attri
   }
   assert.deepEqual(writes,[])
   assert.equal(errors.length,1)
+})
+
+const plan=JSON.parse(readFileSync('public/assets/campus.json','utf8'))
+const gap={x:379.68,z:-977.52,y:40,enclosure:{exposure:'open'}}
+const channel={source:'report',base:[4.4,8.98],pulse:{...steady,startMs:january}}
+const crosswind={...channel,base:[5,0]}
+const rect=(x0,z0,x1,z1)=>[[x0,z0],[x1,z0],[x1,z1],[x0,z1]]
+
+test('Tower passage, glass deck, exposed roof, crosswind, destruction and revision-ordered repair',t=>{
+  const b=sandbox(january,plan.blocks)
+  t.after(b.dispose)
+  const field=b.start(channel)
+  assert.equal(b.trace().blocks,plan.blocks.length)
+  const deck={...gap,y:14.1136,enclosure:{exposure:'covered',clearSky:true}}
+  for(const p of [deck,gap,{...gap,y:70}]){
+    const s=b.sample(p),gain=p.y>64.42?1:1.25
+    assert.equal(s.channel,Number(gain>1))
+    assert.equal(s.shelter,0)
+    near(s.wind[0],4.4*gain);near(s.wind[1],8.98*gain)
+    assert.deepEqual(s.mean,s.wind)
+    assert.deepEqual(field.batch([p.x,p.y,p.z],[0,0]),s.wind)
+    assert.equal(s.exposure,p.enclosure.exposure)
+  }
+  b.prepare(crosswind)
+  const lee=b.sample(gap)
+  near(lee.shelter,.999864537087666,1e-10)
+  near(lee.speed,1.50047412);assert.equal(lee.channel,0)
+  const tower=plan.blocks.find(b=>b.id===693974817)
+  b.stepTo(january+500)
+  assert(field.replaceBlock(tower.id,2,null))
+  near(b.sample(gap).speed,5)
+  b.stepTo(january+1350)
+  assert(!field.replaceBlock(tower.id,1,tower))
+  assert.throws(()=>field.replaceBlock(tower.id,3,{...tower,holes:[[[1,1]]]}),RangeError)
+  assert.match(b.trace().failure,/RangeError/)
+  near(b.sample(gap).speed,5)
+  b.stepTo(january+2200)
+  assert(field.replaceBlock(tower.id,3,tower))
+  near(b.sample(gap).speed,lee.speed)
+  assert.equal(b.sample({...gap,enclosure:{exposure:'inside'}}).speed,0)
+  b.pins({wind:[3,4]})
+  for(const p of [gap,deck])assert.deepEqual(b.sample(p).wind,[3,4])
+})
+
+test('Nearest wall ties, zero-length edges, omitted glazing, enclosure, both sides and capped excess',t=>{
+  const b=detached(t,january),w=b.start(crosswind)
+  const block={base:0,h:50,p:rect(-5,-30,0,30)}
+  const pos={x:0,y:20,z:0}
+  w.replaceBlock(1,0,block)
+  for(const [x,speed] of [[-2,5],[0,1.5],[8,1.5],[16,3.25],[24,5]]){
+    for(const exposure of ['open','covered','inside']){
+      near(w.sample({...pos,x,enclosure:{exposure,clearSky:true}}).speed,exposure==='inside'?0:speed)
+    }
+  }
+  w.replaceBlock(1,1,{...block,p:[[...block.p[0]],...block.p],removed:[[0,2]]})
+  near(w.sample({...pos,x:5}).speed,5*(1-.7*(1-.125**2*2.75))) // opposite face at 10 m is partly effective
+  w.replaceBlock(1,2,{...block,p:rect(-50,-30,0,30),removed:[[0,1]]})
+  near(w.sample({...pos,x:5}).speed,5)
+  w.replaceBlock(1,3,{...block,p:rect(-30,-30,30,30),holes:[rect(-6,-6,6,6)]})
+  near(w.sample(pos).speed,5) // first equally close edge is north
+  near(w.sample({...pos,x:-5}).speed,1.5)
+  near(w.sample({...pos,x:-6}).speed,1.5)
+  w.replaceBlock(1,4,{...block,p:rect(-30,-12,30,-6)})
+  near(w.sample(pos).channel,0)
+  w.replaceBlock(2,1,{...block,p:rect(-30,6,30,12)})
+  near(w.sample(pos).speed,6.25)
+  w.replaceBlock(3,1,{...block,p:rect(-12,-5,-6,5)})
+  near(w.sample(pos).speed,1.875)
+  w.replaceBlock(3,2,null)
+  b.prepare({...channel,base:[20,0],pulse:{origin:[0,0],startMs:january,amplitude:1}})
+  b.stepTo(january+500)
+  const s=w.sample(pos)
+  near(s.speed,25);near(s.excess,0);near(s.mean[0],25)
+})
+
+test('Every lifted edge and courtyard is indexed independent of scene pages, including reversed rings',()=>{
+  for(const row of plan.blocks.filter(b=>b.lifted||b.holes?.length)){
+    for(const ring of row.holes??[row.p]){
+      const [[x,z],[u,v]]=ring,length=Math.hypot(u-x,v-z),sign=Math.sign(winding(ring))*(row.holes?-1:1)
+      const nx=-(v-z)*sign/length,nz=(u-x)*sign/length
+      const X=(x+u)/2,Z=(z+v)/2
+      for(const flip of [true,false]){
+        const oriented=r=>flip?[...r].reverse():r
+        const grid=walls([{...row,p:oriented(row.p),holes:row.holes?.map(oriented)}])
+        const base=row.base+(row.lifted??0),roof=row.base+row.h
+        const S=v=>v<=0?0:v>=1?1:v*v*(3-2*v)
+        for(const y of [base-1,base,base+1,base+2,roof-2,roof]){
+          near(grid.gain(X,y,Z,-nx,-nz),1-.7*S((roof-y)/4)*(row.lifted?S((y-base)/2):1))
+        }
+      }
+    }
+  }
+})
+
+test('Frozen and moving streaming observers see the same immutable field across the manifest and off-map',t=>{
+  for(const p of [gap,{x:-705,z:-654,y:17.165}]){
+    const b=sandbox(january,plan.blocks)
+    t.after(b.dispose)
+    const config={...channel,pulse:{origin:[p.x,p.z],startMs:january,amplitude:1}}
+    b.start(config)
+    const coords=[...new Set(plan.tiles)].map(k=>k.split('_').map(n=>256*Number(n)+128))
+    coords.push([4207.84,2222.2])
+    const read=([x,z])=>b.sample({x,z,y:100,enclosure:{exposure:'open'}})
+    for(const ms of [0,500,2200]){
+      b.stepTo(january+ms)
+      const rows=coords.map(read),original=b.sample(p)
+      assert(rows.every(s=>s.wind.every(Number.isFinite)&&s.speed<=25&&s.revision===original.revision))
+      const late=b.late()
+      b.abort()
+      b.restart(config)
+      assert.equal(late(()=>assert.fail('cancelled destination')),false)
+      assert.deepEqual(coords.slice().reverse().map(read).reverse().map(s=>s.wind),rows.map(s=>s.wind))
+      assert.equal(b.trace().registrations,1)
+      assert.deepEqual(b.sample(p).wind,original.wind)
+      const outside=b.sample({x:4207.84,y:100,z:2222.2})
+      assert(outside.inferred&&outside.unknown)
+    }
+  }
+})
+
+test('Falling drift follows each centre, reverse and zero pins change velocity without position jumps',t=>{
+  for(const snow of [false,true]){
+    const b=detached(t,january),w=b.start({...channel,base:[10,0]})
+    const seeds=new Float32Array([.1,.2,.3,.7,.52,.58,.49,0])
+    const rain=falling(seeds),rate=snow?.415:.234
+    const go=time=>rain.advance({x:-705,y:17,z:-654,time,snow,frame:w.current()})
+    go(0)
+    for(let i=1;i<=30;i++){
+      b.stepTo(january+Math.round(i*1000/60));go(i/60)
+      for(const j of [0,1]){
+        const r=rain.receipt(j)
+        near(r.offset[0],i*10*rate/60)
+        near(r.wind[0],w.sample(r.point).wind[0])
+        assert(r.maxStep<=rate*25/60+1e-7)
+      }
+    }
+    for(const v of [-5,0,25]){
+      const prior=rain.receipt(1)
+      b.pins({wind:[v,0]});go(.5)
+      assert.deepEqual(rain.receipt(1).offset,prior.offset)
+      near(rain.receipt(1).velocity[0],v*rate)
+    }
+  }
+})
+test('Steam integrates lag increments, resets on birth and follows changing wind at its actual centre',t=>{
+  const b=detached(t,january),w=b.start({...channel,base:[10,0]})
+  const steam=vapour([0,.4,.8,.9],new T.Vector3(0,15,0))
+  near(lag(0),0);near(lag(.00001),0);near(lag(9.9),8.452,.001)
+  const go=time=>steam.advance({frame:w.current(),time,strength:1})
+  go(0);go(1)
+  near(steam.offsets[0],10*lag(1))
+  b.pins({wind:[0,5]});go(1);go(2)
+  near(steam.offsets[0],10*lag(1))
+  near(steam.offsets[1],5*(lag(2)-lag(1)))
+  go(9.89);go(9.9)
+  assert.deepEqual([...steam.offsets],[0,0])
+  go(10)
+  near(steam.receipt(0).offset[1],5*lag(.1))
+})
+
+test('Particle acceleration resolves the exact nearest feature, including ambiguous and non-convex cells',()=>{
+  const index=walls(plan.blocks),rnd=random(17)
+  for(const [x,z] of [[381,-975],[-705,-654],[-296,-16],[88,542],[1121,286],[835,494]]){
+    for(const angle of [0,Math.atan2(8.98,4.4),-1.322,Math.PI/2,Math.PI]){
+      const u=Math.cos(angle),v=Math.sin(angle),region=index.volume(x,z,u,v)
+      for(let i=0;i<10000;i++){
+        const a=x+43*(rnd()-.5),b=z+43*(rnd()-.5),y=-3+36*rnd()
+        near(region.gain(a,y,b),index.gain(a,y,b,u,v),1e-8)
+      }
+    }
+  }
+})
+
+test('Invalid initial geometry is inferred free air, failed replacements keep the active field',t=>{
+  const b=sandbox(january,[{id:4,h:5,base:2,p:[]}])
+  t.after(b.dispose)
+  b.start(crosswind)
+  assert.equal(b.trace().ready,false)
+  assert(b.sample(gap).inferred)
+  near(b.sample(gap).speed,5)
+  assert.throws(()=>b.replaceBlock(4,1,{p:rect(-1,-1,1,1),h:2,base:0,removed:[[4,1]]}),RangeError)
+  assert.equal(b.trace().edits,0)
+})
+
+test('The seventeen owner contracts match the current wishlist exactly, including moving points at the winter crest',t=>{
+  const b=detached(t,january)
+  const rows=new Map(),origin={x:-705,z:-654,y:17.165,enclosure:{exposure:'open'}}
+  const w=b.start({source:'report',base:[10,0],pulse:{origin:[origin.x,origin.z],startMs:january,amplitude:1}})
+  for(const owner of absent)w.subscribe(owner,()=>rows.set(owner,w.sample(origin)))
+  b.stepTo(january+500)
+  assert.equal(rows.size,7)
+  for(const [id,s] of rows){
+    near(s.wind[0],70/3.6);near(s.wind[1],0)
+    if(id==='windstorm-damage')near(s.excess,70/3.6-10)
+  }
+  assert.deepEqual(w.current().sky,[10,0])
+  const owners=load().filter(o=>o.deps.includes('wind-field')).map(o=>o.id)
+  assert.equal(installed.length+absent.length,17)
+  assert.deepEqual([...installed,...absent].sort(),owners.sort())
+})
+
+test('A single tree crossing 32 and 86 metres keeps its matrix, wind and matching shadow displacement',t=>{
+  const b=detached(t,january),field=b.start(crosswind)
+  const gfx={time:{value:0},air:{},textures:{canopy:null},material:()=>new T.MeshLambertMaterial()}
+  const woods=new Woods({data:{trees:[[-705,-654,10,0]]},nearEntrance:()=>false,terrain:{at:()=>16}},gfx)
+  const camera=new T.PerspectiveCamera(56,16/9)
+  const motion=bind(gfx,field,()=>field.current().revision,camera)
+  const seen=[]
+  try{
+    for(const [d,level] of [[31.99,0],[32.01,1],[85.99,1],[86.01,2],[31.99,0]]){
+      camera.position.set(-705,20,-654+d)
+      woods.update(-705,-654+d,camera)
+      viewWind(gfx,camera)
+      const {crown}=woods.layers[level].find(s=>s.crown.count)
+      const a=crown.geometry.attributes.plantWind
+      const vector=[a.getX(0),a.getY(0)]
+      assert.deepEqual(vector,[5,0])
+      seen.push([...crown.instanceMatrix.array.slice(0,16),...vector,a.getZ(0)])
+      const shader=material=>{
+        const s={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:''}
+        material.onBeforeCompile(s)
+        assert(s.vertexShader.includes('transformed.xz+=moveLeaf'))
+        return s.vertexShader
+      }
+      const colour=shader(crown.material)
+      if(level<2){
+        assert.equal(shader(crown.customDepthMaterial),colour)
+        assert.equal(shader(crown.customDistanceMaterial),colour)
+      }
+    }
+    for(const pose of seen)assert.deepEqual(pose,seen[0])
+  }finally{motion.release()}
+  for(const {crown} of woods.layers.flat()){
+    assert(!crown.geometry.hasAttribute('plantWind'))
+    assert.equal(crown.customDepthMaterial,undefined)
+    assert.equal(crown.customDistanceMaterial,undefined)
+  }
+})
+
+test('Lake drift integrates changes and mist nozzles transform the world flow back through their yaw',t=>{
+  const b=detached(t,january),field=b.start(crosswind),gfx={}
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,0,1],3))
+  const clock={value:20}
+  const surface=new T.Mesh(geometry,new T.ShaderMaterial({uniforms:{clock}}))
+  const points=geometry.clone()
+  points.setAttribute('nozzle',new T.Float32BufferAttribute([1,1,2],1))
+  points.setAttribute('effect',new T.Float32BufferAttribute([0,1,0,0,0,1,0,0,0,0,0,0],4))
+  const nozzle=new T.Points(points,new T.ShaderMaterial())
+  nozzle.rotation.y=Math.PI/2
+  lake(gfx,surface);spray(gfx,nozzle)
+  const motion=bind(gfx,field,()=>field.current().revision)
+  try{
+    motion.update(0)
+    b.stepTo(january+500)
+    motion.update(.5)
+    const jet=points.attributes.localJet,wave=geometry.attributes.waterFlow
+    for(const i of [0,1]){near(jet.getX(i),0);near(jet.getY(i),5)}
+    near(jet.getY(2),0)
+    near(wave.getZ(0),-.0019*2.5)
+    near(motion.receipts()[0].dry,.063)
+    b.prepare({...channel,base:[0,-20]})
+    b.stepTo(january+1000)
+    motion.update(1)
+    motion.update(1)
+    near(wave.getZ(0),-.0019*3.75)
+    near(wave.getW(0),.0019*5)
+    near(motion.receipts()[0].dry,.0742)
+    near(jet.getX(0),20)
+    b.stepTo(january+120000)
+    motion.update(1)
+    near(wave.getZ(0),0);near(wave.getW(0),0)
+  }finally{motion.release()}
+  assert.equal(surface.material.uniforms.clock,clock)
+  assert(!geometry.hasAttribute('waterFlow')&&!points.hasAttribute('localJet'))
 })
