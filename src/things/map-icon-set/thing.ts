@@ -2,7 +2,7 @@ import type {Thing} from '../feature-modules/index.ts'
 import {updateMapImage} from '../ui-framework/panels.ts'
 import type {Ui} from '../ui-framework/index.ts'
 import {list,lookup,validate} from './catalogue.ts'
-import {draw,recolour,validStyle} from './draw.ts'
+import {draw,glyph,recolour,validStyle} from './draw.ts'
 import type {MapIcons,Style} from './index.ts'
 
 export default {
@@ -13,6 +13,7 @@ export default {
     const owned=new WeakSet<SVGSVGElement>()
     const images=new Map<string,string>()
     const cleanup:(()=>void)[]=[]
+    let refreshPhone:(()=>void)|undefined
     let palette:ReturnType<Ui['tokens']>
     function source(request:string,selected=false){
       if(!live||!request.startsWith('map:'))return
@@ -30,6 +31,7 @@ export default {
     // Only the decoration is replaced. Old decode events target detached
     // images, and controls, focus and the current model revision survive.
     function refresh(){
+      refreshPhone?.()
       if(typeof document==='undefined')return
       for(const svg of document.querySelectorAll<SVGSVGElement>('svg[data-map-drawing]')){
         if(!owned.has(svg))continue
@@ -47,6 +49,7 @@ export default {
     function teardown(){
       const installed=live
       live=false
+      refreshPhone=undefined
       while(cleanup.length)cleanup.pop()!()
       if(installed)refresh()
       images.clear()
@@ -76,10 +79,17 @@ export default {
       const ui=ctx.get<Ui>('ui-framework')
       palette=ui.tokens()
       cleanup.push(ui.bind('icon',source))
+      const apps=list('phone')
+      const phone=ctx.city.bindHandsetIcons(index=>{
+        if(live&&apps[index])return {svg:glyph(apps[index],32),background:style==='contrast'?'#000000':undefined}
+      })
+      cleanup.push(phone.remove)
+      refreshPhone=phone.refresh
       ctx.signal.addEventListener('abort',teardown,{once:true})
       cleanup.push(()=>ctx.signal.removeEventListener('abort',teardown))
       ctx.onCleanup(teardown)
       live=true
+      refreshPhone()
     }catch(error){
       diagnostic='map-icon-set: '+String(error)
       teardown()

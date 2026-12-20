@@ -10,19 +10,35 @@ export function refreshClock(panel:HTMLElement,minute:number){
   if(clock.textContent!==value)clock.textContent=value
   panel.classList.toggle('evening',minute<420||minute>=1140)
 }
-export function handset(panel:HTMLElement,minute:number,home:boolean){
+export type HandsetRenderer=(index:number)=>{svg:SVGSVGElement,background?:string}|undefined
+
+export function handset(panel:HTMLElement,minute:number,home:boolean,render?:HandsetRenderer){
   const night=minute<420||minute>=1140
   panel.className='handset'+(home?' apps':'')+(night?' evening':'')
   const bar=document.createElement('header'),clock=document.createElement('time')
   bar.append('Waterloo',clock)
   panel.prepend(bar)
   refreshClock(panel,minute)
-  if(home)for(const button of panel.querySelectorAll('div button')){
+  if(!home)return
+  for(const button of panel.querySelectorAll('div button')){
     const i=['Find work','Wallet','Local listings','Map','Weather','Activity'].indexOf(button.textContent!.replace('Current job','Find work'))
     if(i<0){button.className+=' contextual';continue}
     const tile=document.createElement('span')
-    tile.style.backgroundColor=colors[i]
-    tile.innerHTML='<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="'+icons[i]+'" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>'
+    tile.dataset.handsetApp=String(i)
     button.prepend(tile)
+  }
+  paintApps(panel,render)
+}
+
+// Resolve each app once. Repainting the tiles never rewrites a label, control
+// ID or contextual row, even if the text changes while the page is open.
+export function paintApps(panel:HTMLElement,render?:HandsetRenderer){
+  if(!panel.classList.contains('apps'))return
+  for(const tile of panel.querySelectorAll<HTMLSpanElement>('span[data-handset-app]')){
+    const i=Number(tile.dataset.handsetApp)
+    const art=render?.(i)
+    tile.style.backgroundColor=art?.background??colors[i]
+    if(art)tile.replaceChildren(art.svg)
+    else tile.innerHTML='<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="'+icons[i]+'" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>'
   }
 }

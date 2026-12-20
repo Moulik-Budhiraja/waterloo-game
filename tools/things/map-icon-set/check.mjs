@@ -1,4 +1,4 @@
-// node tools/things/map-icon-set/check.mjs 1 ../proof
+// node tools/things/map-icon-set/check.mjs 2 ../proof
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -10,9 +10,11 @@ import {chromium} from 'playwright-core'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 import {sheet,performancePair,verifyPalette} from './compare.mjs'
+import {phoneChecks} from './phone-check.mjs'
 
 const out=resolve(process.argv[3])
-assert.equal(process.argv[2],'1')
+const milestone=Number(process.argv[2])
+assert([1,2].includes(milestone))
 assert(!out.startsWith(process.cwd()+'/')&&out!==process.cwd(),'Keep evidence outside source')
 mkdirSync(out,{recursive:true})
 const save=(name,data)=>writeFileSync(resolve(out,name+'.json'),JSON.stringify(data,null,2))
@@ -49,19 +51,22 @@ async function start(page,url){
     window.__take=true
     window.at=t
     Date.now=()=>window.at
-    localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky:'Clear',minute:720}))
+    if(!localStorage.getItem('waterloo.atmosphere.v1'))localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky:'Clear',minute:720}))
     Object.defineProperty(window,'walk',{configurable:true,set(w){w.freeze();Object.defineProperty(window,'walk',{value:w})}})
   },epoch)
   await page.goto(url+'?qa')
+  await ready(page)
+}
+async function ready(page){
   await page.waitForFunction(()=>window.walk?.things.ready&&walk.ui&&window.fixture&&window.iconProbe&&
     document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
   await page.evaluate(()=>document.fonts.ready)
 }
-async function pose(page,wide){
-  const state=await page.evaluate(async wide=>{
+async function pose(page,wide,weather={sky:'Clear',minute:720}){
+  const state=await page.evaluate(async ([wide,weather])=>{
     iconProbe.reset()
     walk.controls.clear()
-    walk.waterloo.set({sky:'Clear',minute:720})
+    walk.waterloo.set(weather)
     const c=walk.chase.camera,p=walk.p
     c.fov=56;c.updateProjectionMatrix()
     if(!await walk.go(268.4,-239.2,.534,.069))throw Error('Failed to reach plaza')
@@ -75,7 +80,7 @@ async function pose(page,wide){
     const {x,y,z,yaw,pitch,arm,inside}=walk.info()
     return {x,y,z,yaw,pitch,arm,inside,fov:c.fov,eye:c.position.toArray(),title:document.querySelector('h1').textContent,
       owner:walk.ui.read().owner,updates:capture.observe(0).updates}
-  },wide)
+  },[wide,weather])
   assert.equal(state.title,'University Shops Plaza')
   assert.equal(state.owner,'play')
   assert(!state.inside)
@@ -230,6 +235,13 @@ async function run(page,width,wide){
     report[surface]=await performancePair(page,at)
     console.log(name,surface,report[surface])
     await reset()
+  }
+  if(milestone>=2){
+    console.log(name,'phone')
+    report.phone=await phoneChecks({page,at,file,shot,setup:weather=>pose(page,wide,weather),ready:()=>ready(page),touch:width===480})
+    console.log(name,'phone passed',report.phone.performance)
+    save(name,report)
+    return
   }
   // Compare the existing handset with and without this provider. At 480x320
   // the network summary can push row two below the initial scroll window.

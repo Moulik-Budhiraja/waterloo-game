@@ -1,10 +1,32 @@
 // Only the isolated view catalogue imports this file.
 import {handset} from '../../../src/handset.ts'
+import {glyph} from '../../../src/things/map-icon-set/draw.ts'
 import item from '../../../src/things/map-icon-set/thing.ts'
 
 export const instrumented={...item,setup(ctx){
-  if(window.iconFault!=='after-bind')return item.setup(ctx)
-  return item.setup({...ctx,onCleanup(){throw Error('probe after bind')}})
+  const ui=ctx.get('ui-framework'),events=[]
+  if(window.iconOccupied)ctx.onCleanup(ui.bind('icon',key=>key==='probe'?'Incumbent':undefined))
+  function track(name,remove){
+    events.push('bind '+name)
+    return ()=>{events.push('remove '+name);remove()}
+  }
+  const instance=item.setup({...ctx,
+    get(id){
+      const service=ctx.get(id)
+      return {...service,bind:(kind,fn)=>track(kind,service.bind(kind,fn))}
+    },
+    city:{bindHandsetIcons(fn){
+      const hook=ctx.city.bindHandsetIcons(fn)
+      return {...hook,remove:track('phone',hook.remove)}
+    }},
+    onCleanup(fn){
+      if(window.iconFault==='after-bind')throw Error('probe after bind')
+      ctx.onCleanup(fn)
+    }
+  })
+  window.iconLifecycle={events,stop:instance.teardown}
+  ctx.onCleanup(()=>{delete window.iconLifecycle})
+  return instance
 }}
 
 export default {
@@ -67,6 +89,19 @@ export default {
       last=['display',model]
       return ui.present(ctx.id,...last)
     }
+    // Keep the game's callbacks and current summary, varying only the job label.
+    function phoneHome(working){
+      const city=ctx.city,show=city.show
+      city.show=function(title,text,choices){
+        const apps=choices.slice(0,6)
+        apps[0]=[working?'Current job':'Find work',...apps[0].slice(1)]
+        show.call(city,title,text,apps)
+      }
+      try{city.phone()}finally{city.show=show}
+    }
+    function incumbent(){
+      return ui.present(ctx.id,'display',{revision:++revision,title:'Probe',items:[{id:'test',label:'provider',icon:'probe'}]})
+    }
     function read(){
       const {occupied,owner,focus}=ui.read()
       const boxes=[...container.querySelectorAll('svg[data-map-drawing],img[data-map-icon]')].map(n=>{
@@ -83,6 +118,7 @@ export default {
     function repeat(){
       const observer=new MutationObserver(()=>{})
       observer.observe(container,{subtree:true,attributes:true,childList:true,characterData:true})
+      observer.observe(ctx.city.panel,{subtree:true,attributes:true,childList:true,characterData:true})
       for(let i=0;i<10;i++){
         if(last&&ui.present(ctx.id,...last))throw Error('Repeated revision accepted')
         if(icons.setStyle(mode))throw Error('Repeated style accepted')
@@ -107,16 +143,23 @@ export default {
       row.style.cssText='display:grid;grid-template-columns:repeat(4,64px);place-items:center;padding:12px;background:#172222;border-radius:14px'
       for(const b of original.querySelectorAll('button')){
         const tile=b.querySelector('span')
-        for(const mark of [tile.querySelector('svg'),icons.render(b.textContent.toLowerCase(),32,'standard',false)]){
+        const mark=glyph(icons.lookup(b.textContent.toLowerCase()),32)
+        for(const drawing of [tile.querySelector('svg'),mark]){
           const cell=document.createElement('div')
           cell.style.cssText='display:grid;place-items:center;width:54px;height:54px;border-radius:15px;background:'+tile.style.backgroundColor
-          cell.append(mark)
+          cell.append(drawing)
           row.append(cell)
         }
       }
       container.append(row)
     }
-    window.iconProbe={icons,show,style,panel,read,fail,repeat,reset,reference,hide(v){container.style.opacity=v?'0':''}}
+    window.iconProbe={icons,show,style,panel,read,fail,repeat,reset,reference,phoneHome,incumbent,
+      occupy(on){window.iconOccupied=on},
+      hide(v){
+        container.style.opacity=v?'0':''
+        for(const svg of ctx.city.panel.querySelectorAll('[data-map-drawing]'))svg.style.opacity=v?'0':''
+      }
+    }
     ctx.onCleanup(()=>{reset();release.reverse().forEach(fn=>fn());container.remove();delete window.iconProbe})
     return {}
   }

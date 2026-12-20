@@ -3,7 +3,7 @@ import {box,load,shortage,cargo,kitchen,nextStop,transfer,steward,pickupSpot,cus
 import {collisionAid} from './recovery.ts'
 import {service,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
-import {handset,refreshClock} from './handset.ts'
+import {handset,paintApps,refreshClock,type HandsetRenderer} from './handset.ts'
 import {touches} from './contact.ts'
 import {Satchels} from './satchels.ts'
 import {counterRight,character,fall,gap,inReach,carries} from './encounters.ts'
@@ -139,6 +139,19 @@ export class Connections {
   surface?:(title?:string)=>void
   clock=()=>720
   refreshClock(){refreshClock(this.panel,this.clock())}
+  private handsetRenderer?:HandsetRenderer
+  bindHandsetIcons(render:HandsetRenderer){
+    if(this.handsetRenderer)throw Error('Handset renderer already bound')
+    this.handsetRenderer=render
+    return {
+      refresh:()=>{if(this.handsetRenderer===render)paintApps(this.panel,render)},
+      remove:()=>{
+        if(this.handsetRenderer!==render)return
+        this.handsetRenderer=undefined
+        paintApps(this.panel)
+      }
+    }
+  }
   map=(_weather:boolean)=>{}
   get open(){return !this.panel.hidden}
   private advice=false
@@ -158,6 +171,7 @@ export class Connections {
     }
     this.exchange=undefined
     this.crowd.hold=undefined
+    if(this.handsetRenderer)paintApps(this.panel)
     this.panel.className=''
     this.panel.hidden=true
     this.activity?.sync(this.activity.read().focus?.owner==='custody'?'custody':'phone',{focus:null})
@@ -187,7 +201,7 @@ export class Connections {
     if(title.startsWith('Phone  ·  ')||this.panel.classList.contains('handset')){
       const home=title.startsWith('Phone  ·  ')
       if(home)mast.textContent=title.slice('Phone  ·  '.length)
-      handset(this.panel,this.clock(),home)
+      handset(this.panel,this.clock(),home,this.handsetRenderer)
     }
     this.panel.scrollTop=0
     this.panel.hidden=false

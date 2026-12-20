@@ -59,12 +59,23 @@ test('tight outline bounds, useful ink and 28,440 distinct monochrome masks',()=
 })
 
 test('one provider, safe setup failure, abort, idempotent teardown and restart',()=>{
-  const p=providers()
+  const p=providers(),calls=[]
+  let renderer
+  const city={bindHandsetIcons(fn){
+    assert.equal(renderer,undefined)
+    renderer=fn
+    calls.push('phone')
+    return {refresh(){calls.push('refresh')},remove(){renderer=undefined;calls.push('remove phone')}}
+  }}
   const start=(fail=false)=>{
     const ctrl=new AbortController(),cleanup=[]
-    const instance=descriptor.setup({signal:ctrl.signal,get(id){
+    const instance=descriptor.setup({city,signal:ctrl.signal,get(id){
       assert.equal(id,'ui-framework')
-      return {...p,tokens}
+      return {tokens,bind(kind,fn){
+        const off=p.bind(kind,fn)
+        calls.push(kind)
+        return ()=>{calls.push('remove '+kind);off()}
+      }}
     },onCleanup(fn){if(fail)throw Error('after bind');cleanup.push(fn)}})
     return {...instance,stop(){ctrl.abort();instance.teardown();cleanup.reverse().forEach(fn=>fn())}}
   }
@@ -78,9 +89,14 @@ test('one provider, safe setup failure, abort, idempotent teardown and restart',
   failed.stop()
   assert.equal(p.get('icon','map:bank'),'existing')
   off()
+  assert.deepEqual(calls,[])
   const fault=start(true)
   assert.match(fault.service.diagnostic,/after bind/)
+  assert.deepEqual(calls.splice(0),['icon','phone','remove phone','remove icon'])
+  assert.equal(renderer,undefined)
   const a=start()
+  assert.deepEqual(calls.splice(0),['icon','phone','refresh'])
+  const first=renderer
   assert(a.service.available)
   assert.throws(()=>p.bind('icon',()=>{}))
   assert.equal(p.get('icon','map:bogus'),'map:bogus')
@@ -92,10 +108,16 @@ test('one provider, safe setup failure, abort, idempotent teardown and restart',
   assert(!a.service.setStyle('sepia'))
   assert(a.service.setStyle('contrast'))
   a.stop()
+  assert.deepEqual(calls.splice(0),['refresh','remove phone','remove icon'])
+  assert.equal(first(1),undefined)
   const b=start()
   a.stop()
   assert(!a.service.available&&b.service.available)
   assert.throws(()=>p.bind('icon',()=>{}))
+  assert.notEqual(renderer,first)
+  assert.equal(first(0),undefined)
   b.stop()
+  assert.deepEqual(calls,['icon','phone','refresh','remove phone','remove icon'])
+  assert.equal(renderer,undefined)
   p.bind('icon',()=>{})()
 })
