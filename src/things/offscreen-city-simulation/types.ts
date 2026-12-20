@@ -7,7 +7,7 @@ export const classes=['police','fire','ambulance','plow','garbage','courier','re
 export type Unit={
  id:string,kind:typeof classes[number],pose:Pose,profile:Profile,yaw?:number,vehicle?:string,
  crew:string[],passengers?:string[],load?:string[],seats:number,capacity:number,
- depot?:string,shift?:string,available?:boolean
+ depot?:string,shift?:string,available?:boolean,wheelRadius?:number
 }
 export type Operator={source:string,generation:number,coverage:string[],units:Unit[],depots?:string[]}
 export type Call={
@@ -19,15 +19,36 @@ export type Order={
  earliest:number,priority:number,calls:Call[],knowledge?:string[],returnTo?:Pose
 }
 export type WorkReceipt={id:string,target:string,instant:number,operation:string,delta:unknown}
+// The controller owns its private resources. Only this detached travel record crosses
+// the boundary. Metres are cumulative for this order, never a per-frame delta.
+export type Motion={wheel:number,brake:number,braking:boolean}
+export type Report=Motion&{instant:number,tick:number,pose:Pose,metres:number,speed:number,yaw:number,
+ pinned?:boolean}
 export type UnitSnapshot={
+ authority:'remote'|'live',occupied:string[],clearance?:[string,number][],motion?:Motion,
  id:string,owner:string,kind:Unit['kind'],order?:string,revision:number,
  status:'idle'|'planning'|'moving'|'waiting'|'suspended'|'arrived',
  instant:number,pose:Pose,metres:number,speed:number,remaining?:number,eta?:number,
  edge?:string,lane?:number,row?:number,yaw?:number,reason?:string,gate?:string,call:number
 }
-export type Transition='assigned'|'departed'|'waiting'|'resumed'|'invalidated'|'arrived'|'suspended'|'cancelled'|'failed'|'released'
+export type Transition='ownershipChanged'|'assigned'|'departed'|'waiting'|'resumed'|'invalidated'|'arrived'|'suspended'|'cancelled'|'failed'|'released'
 export type Notice=UnitSnapshot&{event:Transition}
-export type Adapter={
+export type Group={unit:Unit,state:UnitSnapshot}
+export type Prepared={
+ // Hidden until publish. Refresh also reconciles a committed time skip.
+ publish:(group:Group)=>void
+ refresh:(group:Group)=>void
+ dispose:()=>void
+}
+export type LiveAdapter={
+ stageLive:(group:Group,signal:AbortSignal)=>Prepared|Promise<Prepared>
+ snapshotLive:(group:Group,tick:number)=>Report|undefined
+ releaseLive:(group:Group)=>void
+ // Read-only sweep test. Include sound and collision reach in the staging radius.
+ reach?:number
+ clear?:(group:Group)=>boolean
+}
+export type Adapter=(LiveAdapter|{stageLive?:never})&{
  // This is a read-only decision, never a request for a real reservation.
  gate?:(gate:string,unit:string,instant:number,conditions?:import('../feature-modules/index.ts').Frame['local'])=>{open:boolean,recheck?:number}|undefined
 }
@@ -44,7 +65,7 @@ export function validateManifest(owner:string,m:Operator){
   if(!classes.includes(u.kind)||!Number.isFinite(u.yaw??0)||!validPose(u.pose)||!fits(Number.MAX_VALUE,u.profile)||
    !unique(u.profile.grants??[])||!unique(members(u))||!unique(u.crew)||!unique(u.passengers??[])||!unique(u.load??[])||
    u.vehicle!==undefined&&[...u.crew,...u.passengers??[],...u.load??[]].includes(u.id)||
-   [u.profile.radius,u.profile.width,u.profile.length].some(n=>n!==undefined&&(!(n>0)||n>Number.MAX_SAFE_INTEGER))||
+   [u.profile.radius,u.profile.width,u.profile.length,u.wheelRadius].some(n=>n!==undefined&&(!(n>0)||n>Number.MAX_SAFE_INTEGER))||
    u.depot!==undefined&&!m.depots?.includes(u.depot)||u.profile.mode==='drive'&&!u.vehicle||
    u.available!==undefined&&typeof u.available!=='boolean')throw Error('Invalid unit')
   integer(u.seats,u.crew.length+(u.passengers?.length??0),Number.MAX_SAFE_INTEGER)

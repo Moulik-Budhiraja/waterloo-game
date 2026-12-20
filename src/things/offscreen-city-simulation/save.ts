@@ -3,7 +3,7 @@ import {integer} from '../game-clock/calendar.ts'
 import {identifier,members,validateOrder,validateManifest,type Order,type Unit,type UnitSnapshot} from './types.ts'
 import {validPose} from './route.ts'
 
-export type SavedUnit={unit:Unit,state:UnitSnapshot,target:number,departed:boolean}
+export type SavedUnit={unit:Unit,state:UnitSnapshot,target:number,departed:boolean,cancelling?:boolean,replan?:string}
 export type SavedOwner={owner:string,source:string,generation:number,orders:Order[],units:SavedUnit[]}
 export type Saved={owners:SavedOwner[]}
 
@@ -14,7 +14,7 @@ export function accepts(value:unknown):value is Saved{
   validate(value)
   const {owners}=value as Saved
   if(!Array.isArray(owners))return false
-  const names=new Set<string>(),ids=new Set<string>(),custody=new Set<string>()
+  const gates=new Set<string>(),names=new Set<string>(),ids=new Set<string>(),custody=new Set<string>()
   for(const record of owners){
    const {owner,source,generation,orders,units}=record
    if(names.has(owner)||!Array.isArray(orders)||!Array.isArray(units))return false
@@ -28,11 +28,23 @@ export function accepts(value:unknown):value is Saved{
     ids.add(o.id);validateOrder(o,roster.get(o.unit)!)
     byID.set(o.id,o)
    }
-   for(const {unit,state:s,target,departed} of units){
+   for(const {unit,state:s,target,departed,cancelling,replan} of units){
     for(const ref of new Set([unit.id,...members(unit)])){
      if(custody.has(ref))return false
      custody.add(ref)
     }
+    if(s.authority!==undefined&&!['remote','live'].includes(s.authority)||
+     s.occupied!==undefined&&!Array.isArray(s.occupied)||
+     s.motion!==undefined&&(!Number.isFinite(s.motion.wheel)||!(s.motion.brake>=0&&s.motion.brake<=1)||
+      typeof s.motion.braking!=='boolean')||s.yaw!==undefined&&!Number.isFinite(s.yaw)||
+     cancelling!==undefined&&typeof cancelling!=='boolean'||replan!==undefined&&typeof replan!=='string')return false
+    for(const gate of s.occupied??[]){
+     if(!gate||typeof gate!=='string'||gates.has(gate)||!s.order)return false
+     gates.add(gate)
+    }
+    if(s.clearance!==undefined&&(!Array.isArray(s.clearance)||s.clearance.length!==s.occupied.length||
+     new Set(s.clearance.map(([g])=>g)).size!==s.clearance.length||
+     s.clearance.some(([g,d])=>!s.occupied.includes(g)||!Number.isFinite(d)||d<s.metres)))return false
     const o=s.order===undefined?undefined:byID.get(s.order)
     if(s.owner!==owner||s.id!==unit.id||s.kind!==unit.kind||!validPose(s.pose)||
      !['idle','planning','moving','waiting','suspended','arrived'].includes(s.status)||

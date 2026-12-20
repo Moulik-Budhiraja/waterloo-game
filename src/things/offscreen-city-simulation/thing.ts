@@ -7,6 +7,9 @@ import {accepts,type Saved} from './save.ts'
 import {CitySimulation,id} from './index.ts'
 import {controls,cityServicesQA} from './qa.ts'
 
+const worlds=new WeakMap<object,CitySimulation>()
+export function beforeServicePhysics(city:object){worlds.get(city)?.beforePhysics()}
+
 export default {
  id:'offscreen-city-simulation',version:1,accepts,requires:['world-streaming','game-clock','navigation','save-state'],
  setup(ctx){
@@ -15,6 +18,8 @@ export default {
   const simulation=new CitySimulation(clock,nav,world,{signal:ctx.signal,checkpoint:ctx.checkpoint,
    saved:ctx.saved as Saved|undefined,local:ctx.clock.current()})
   ctx.onCleanup(()=>simulation.stop())
+  worlds.set(ctx.city,simulation)
+  ctx.onCleanup(()=>worlds.delete(ctx.city))
   simulation.storage=saved.snapshot(id).status
   ctx.onCleanup(saved.watch(id,s=>{simulation.storage=s.status}))
   if(typeof location!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){

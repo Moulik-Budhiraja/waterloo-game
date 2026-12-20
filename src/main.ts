@@ -4,6 +4,7 @@ import {primaryText,caption} from './things/localized-text-system/controls.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {copy,english,fixed,phrase} from './things/localized-text-system/screen.ts'
 import {presentDetail} from './things/level-of-detail/thing.ts'
+import {beforeServicePhysics} from './things/offscreen-city-simulation/thing.ts'
 import {cityServicesQA} from './things/offscreen-city-simulation/qa.ts'
 import {navigationQA,navigationTraffic} from './things/navigation/thing.ts'
 import {worlds,roomPoint} from './things/environment-state/geometry.ts'
@@ -656,6 +657,7 @@ async function start(){
     if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
     if(sound.service&&(snap||dt>0))sound.service.batching=true
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
+    if(!snap&&dt>0)beforeServicePhysics(city)
     const interval=bridge(city)?.begin(dt,snap)
     junction(city)?.begin(interval,p.elapsed+(run||snap?0:dt))
     const sample=readers.get(city)

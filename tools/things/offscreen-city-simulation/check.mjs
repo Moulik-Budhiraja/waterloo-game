@@ -6,10 +6,11 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
+import {trafficReplay} from './traffic.mjs'
 import {survey,avenue} from './audit.mjs'
 
 const [flag,m,opt,path]=process.argv.slice(2)
-assert(flag==='--through'&&m==='1'&&opt==='--out'&&path)
+assert(flag==='--through'&&['1','2'].includes(m)&&opt==='--out'&&path)
 const out=resolve(path)
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -32,7 +33,8 @@ await withViewBuild(out,async root=>{
   const config={seed:12345,when,wait:[],sky:'Clear',pose:[492,-259,2.22,.14]}
   await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
   await page.addInitScript(prime,config)
-  await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
+  const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
+  await page.goto(url+'?qa')
   await page.waitForFunction(()=>{
    if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
    return window.walk?.cityServices&&walk.things.ready&&walk.navigation.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
@@ -91,14 +93,14 @@ await withViewBuild(out,async root=>{
    assert.deepEqual(errors,[]);assert.equal(data.stats.reads,0);assert.equal(data.stats.live.remote,0)
    return data
   }
-  async function start(name,r,closed=false){
+  async function start(name,r,closed=false,pointProbe=false){
    take=name
-   const {generation,now,service}=await method('reset',{epoch,edges:r.edges,observer:r.goal})
+   const {generation,now,service}=await method('reset',{epoch,edges:r.edges,observer:r.goal,pointProbe})
    assert.equal(now,0);assert.equal(service.remote,0)
    const owner='Region',unit='cruiser'
    const {a,b}=r.edges[0],yaw=Math.atan2(a[0]-b[0],a[1]-b[1])
    const [registered]=await method('register',owner,{generation,source:'CentralDivision',coverage:['Kitchener','Waterloo'],
-    units:[{id:unit,vehicle:'car',kind:'police',crew:['driver'],seats:4,capacity:0,yaw,pose:r.start,profile:{mode:'drive',pace:r.pace,role:'police'}}]})
+    units:[{id:unit,vehicle:'car',kind:'police',crew:['driver'],seats:4,capacity:1,...name==='transfer'?{passengers:['rider'],load:['parcel']}:{},yaw,pose:r.start,profile:{mode:'drive',pace:r.pace,role:'police'}}]})
    assert.deepEqual(registered.pose,r.start);near(registered.yaw,yaw);assert.equal(registered.status,'idle')
    if(closed)await method('gate','signal',false)
    const order={id:'dispatch',owner,generation,unit,issued:epoch,earliest:epoch,sequence:1,priority:1,calls:[{id:'attendance',pose:r.goal,...r.via?{via:r.via}:{}}]}
@@ -108,6 +110,13 @@ await withViewBuild(out,async root=>{
    return capture('accepted')
   }
   const go=async ms=>{const r=await method('advanceTo',ms);assert.equal(r.reached,epoch+ms);return capture(ms)}
+  const drive=async ms=>{
+   const r=await method('step',ms,ms)
+   assert.equal(r.reached,epoch+ms)
+   const state=await capture(ms)
+   assert(state.stats.confirmed>0)
+   return state
+  }
   const events=(r,name)=>r.events.filter(e=>e.event===name).map(e=>e.instant-epoch)
   const at=(r,d,x,z)=>{near(r.state.metres,d);near(r.state.pose.x,x);near(r.state.pose.z,z)}
   const initial=await start('central',corridor)
@@ -174,9 +183,87 @@ await withViewBuild(out,async root=>{
   const gap=await start('gap',{...corridor,edges:corridor.edges.filter(e=>e.row!==1576)})
   assert.equal(gap.state.reason,'unreachable')
   assert.deepEqual(events(await go(328754),'arrived'),[])
+  if(m==='2'){
+   for(const blocked of [false,true]){
+    await start(blocked?'occupied':'window',corridor,false,true)
+    await method('transfer','window')
+    const before=await go(240263)
+    near(before.state.metres,2402.63);assert.equal(before.state.row,10301)
+    assert.equal(before.state.authority,'remote')
+    if(blocked)await method('transfer','block')
+    const boundary=await go(240264)
+    let entry=boundary
+    if(blocked){
+     assert.equal(boundary.stats.bodies.length,0)
+     assert.equal(boundary.state.reason,'occupied entry')
+     const held=await go(242263)
+     near(held.state.metres,2402.63)
+     assert.equal(held.state.speed,0)
+     await method('transfer','clear')
+     entry=await go(242264)
+    }
+    const wait=blocked?2000:0
+    assert.equal(entry.state.authority,'live')
+    assert.equal(entry.stats.bodies.length,1)
+    assert.equal(entry.state.row,10301)
+    near(entry.state.speed,10);near(entry.state.metres,2402.64)
+    assert.deepEqual(events(entry,'ownershipChanged'),[240264+wait])
+    assert.deepEqual(events(await drive(328753+wait),'arrived'),[])
+    const end=await drive(328754+wait)
+    at(end,3287.538634,2409.942989,26.393324)
+    assert.deepEqual(events(end,'arrived'),[328754+wait])
+   }
+   await start('transfer',lane,true)
+   const waiting=await go(2000)
+   assert.equal(waiting.state.gate,'signal')
+   await method('transfer','hold')
+   assert((await capture('held',true)).stats.ticket)
+   await method('transfer','leave')
+   assert.equal((await capture('cancelled')).stats.service.transfers.cancelled,1)
+   await method('transfer','fail')
+   assert.equal((await capture('rejected')).stats.service.transfers.failed,1)
+   await method('transfer','retry')
+   const commit=await capture('published')
+   assert.equal(commit.state.authority,'live')
+   assert.equal(commit.stats.bodies.length,1)
+   const [body]=commit.stats.bodies
+   assert.deepEqual([body.unit.vehicle,...body.unit.crew,...body.unit.passengers,...body.unit.load],['car','driver','rider','parcel'])
+   assert.equal(body.state.gate,'signal')
+   await method('transfer','release')
+   const late=await capture('late')
+   assert.equal(late.stats.disposed,1)
+   assert.deepEqual(events(late,'ownershipChanged'),[2000])
+   await go(5000);await method('gate','signal',true);await capture('grant')
+   const middle=await drive(6000)
+   near(middle.state.lane,865);assert.deepEqual(middle.state.occupied,['signal'])
+   await method('transfer','leave')
+   const left=await capture('departure')
+   assert.equal(left.state.authority,'remote');near(left.state.lane,865)
+   assert.equal(left.stats.bodies.length,0)
+   await method('restart')
+   const restart=await capture('restore')
+   near(restart.state.lane,865);near(restart.state.remaining,5)
+   assert.deepEqual(restart.state.occupied,['signal'])
+   assert.deepEqual(events(await go(6999),'arrived'),[])
+   assert.deepEqual(events(await go(7000),'arrived'),[7000])
+   await start('cleanup',lane)
+   const clean=await capture('initial')
+   await method('transfer','hold')
+   await method('transfer','leave')
+   const old=await capture('cancelled')
+   await method('transfer','reject')
+   assert.deepEqual((await capture('late-error')).events,old.events)
+   await method('restart',true)
+   const fresh=await capture('restarted')
+   for(const k of ['subscriptions','live','queued','reservations','handles','queuedReads'])
+    assert.equal(fresh.stats.service[k],clean.stats.service[k],k)
+   assert.equal(fresh.stats.nav.subscriptions,clean.stats.nav.subscriptions)
+  }
   assert(frames.every(f=>f.images.every(v=>v.unchanged)),'Surroundings changed')
   await method('stop')
   assert.deepEqual(errors,[])
   console.log('Passed',frames.length,'pairs')
+  await page.close()
+  if(m==='2')await trafficReplay(browser,url,out,config)
  }finally{try{await browser?.close()}finally{server.kill()}}
 })

@@ -3,11 +3,13 @@ import {max} from '../game-clock/calendar.ts'
 import type {Handle,Navigation,Pose,Itinerary,Request} from '../navigation/index.ts'
 import {key,type AreaKey,type WorldStreaming} from '../world-streaming/index.ts'
 import {validate} from '../feature-modules/storage.ts'
-import {certify,sample,sweep,type Target,type Route} from './route.ts'
+import {certify,offsetAt,sample,sweep,validPose,type Target,type Route} from './route.ts'
 import {accepts,type Saved,type SavedOwner} from './save.ts'
 import type {Frame} from '../feature-modules/index.ts'
 import {queue,schedule,type Queue} from './queue.ts'
-import {members,validateManifest,validateOrder,type Adapter,type Notice,type Operator,type Order,type Unit,type UnitSnapshot,type Transition,type WorkReceipt} from './types.ts'
+import {Handoffs} from './live.ts'
+import {members,type Group,type Report,validateManifest,validateOrder,type Adapter,type Notice,type Operator,type Order,type Unit,type UnitSnapshot,type Transition,type WorkReceipt} from './types.ts'
+export {guideVehicle} from './traffic.ts'
 export type * from './types.ts'
 
 export const id='offscreen-city-simulation'
@@ -15,16 +17,17 @@ type Registration={manifest:Operator,adapter:Adapter,sequence:number}
 type Anchor={
  id:string,owner:string,revision:number,status:UnitSnapshot['status'],order?:string,call:number,target:number,
  pose:Pose,base:number,stamp:number,offset:number,stop:number,departed:boolean,
+ live?:boolean,report?:Report,occupied?:string[],clearance?:[string,number][],blocked?:boolean,
  gate?:string,reason?:string,edge?:string,lane?:number,row?:number,yaw?:number,cancelling?:boolean,replan?:string
 }
 type Trip={request:Order,targets:Target[]}
 type Link={handle:Handle,route?:Route,cursor?:ReturnType<Navigation['cursor']>,revision:number,decision:number}
 type Draft={
  queue:Queue,locks:Map<string,string>,waiters:Map<string,Set<string>>,
- changes:Map<string,Anchor>,events:Notice[],boundaries:number
+ skip?:boolean,changes:Map<string,Anchor>,events:Notice[],boundaries:number
 }
 type Options={
- checkpoint?:()=>void,signal?:AbortSignal,saved?:Saved,local?:Frame['local'],
+ recorded?:boolean,pointProbe?:boolean,checkpoint?:()=>void,signal?:AbortSignal,saved?:Saved,local?:Frame['local'],
  deliver?:(answer:Itinerary|undefined)=>Promise<Itinerary|undefined>
 }
 function targets(o:Order){
@@ -62,6 +65,11 @@ export class CitySimulation{
  private locks=new Map<string,string>()
  private waiters=new Map<string,Set<string>>()
  private pending?:Draft
+ private bodies=new Handoffs()
+ private resident=new Set<AreaKey>()
+ private incoming=new Map<string,number>()
+ private dirty=new Set<string>()
+ private inStep=false
  private counts={anchors:0,boundaries:0,inspections:0,lateDiscards:0}
  constructor(clock:GameClock,nav:Navigation,world:WorldStreaming,options:Options={}){
   this.nav=nav;this.clock=clock;this.options=options;this.epoch=clock.now().instant
@@ -79,26 +87,64 @@ export class CitySimulation{
    this.cleanup.push(clock.subscribe(id,message=>{
     if('reached' in message&&this.pending){
      const d=this.pending;this.pending=undefined;this.publish(d)
+     if(!this.inStep)this.safePoint()
     }
    }))
    this.cleanup.push(nav.on('invalidated',e=>{
     const link=this.links.get(e.actor)
     if(link?.handle.generation===e.generation)this.invalidate(e.actor,e.reason??'route changed')
    }))
-   this.cleanup.push(world.register({id,layer:'city-services',stage:(page,signal)=>{
+   this.cleanup.push(world.register({id,layer:'city-services',stage:(page,signal,local)=>{
     signal.throwIfAborted()
-    // Abstract units neither own nor load scenery. Page snapshots are views
-    // of the current committed clock, including late registrations.
-    let active=false
-    const remove=()=>{active=false}
-    return {publish:()=>{active=true},rollback:remove,dispose:remove,
-     snapshot:()=>active?this.area(page.key):[]}
+    const k=page.key
+    let active=false,retained=true
+    const pending=[...this.pages.get(k)??[]].filter(id=>this.adapter(id))
+    const release=()=>{
+     if(!retained)return
+     retained=false
+     for(const id of pending){
+      const count=this.incoming.get(id)??0
+      if(count>1)this.incoming.set(id,count-1)
+      else this.incoming.delete(id)
+      this.dirty.add(id)
+     }
+    }
+    // Preparing a preview may allocate a hidden ticket, but cannot acquire a body.
+    for(const unit of pending){
+     this.incoming.set(unit,(this.incoming.get(unit)??0)+1)
+     this.prepare(unit)
+    }
+    const remove=()=>{
+     if(active){this.resident.delete(k);this.mark(k)}
+     active=false
+     release()
+     queueMicrotask(()=>this.safePoint())
+    }
+    local?.onCleanup(remove)
+    const batch={publish:()=>{
+     release();active=true;this.resident.add(k);this.mark(k)
+     // Registration against an already committed window has no ready event.
+     if(world.current?.()?.keys.includes(k))queueMicrotask(()=>{if(active)this.safePoint()})
+    },rollback:remove,dispose:remove,snapshot:()=>active?this.area(k):[]}
+    if(local?.target&&pending.length)return this.bodies.stagedFor(pending,signal).then(()=>batch)
+    return batch
    }}))
+   if(world.on){
+    this.cleanup.push(world.on('ready',()=>{
+     const next=new Set(world.current()?.keys)
+     for(const k of this.resident)if(!next.has(k))this.mark(k)
+     this.resident=next;this.safePoint()
+    }))
+    this.cleanup.push(world.on('removed',()=>this.safePoint()))
+   }
   }catch(error){this.stop();throw error}
  }
  update(frame:Frame){
   if(frame.tick<=this.tick||this.stopped)return
   this.tick=frame.tick;this.local=frame.local
+  for(const id of [...this.bodies.active])this.capture(id,frame.tick)
+  this.inStep=false
+  this.safePoint()
  }
  private get now(){return this.clock.now().instant-this.epoch}
  private guard(){if(this.stopped)throw Error('Stopped city services')}
@@ -109,15 +155,42 @@ export class CitySimulation{
   return {
    due:(_,through)=>{
     this.counts.inspections++
-    return !!this.deadlines.heap.length&&this.deadlines.heap[0].time<=through-this.epoch
+    return !this.inStep&&this.bodies.active.size>0||!!this.deadlines.heap.length&&this.deadlines.heap[0].time<=through-this.epoch
    },
-   snapshot:()=>this.draft(),
-   nextBoundary:(_,through,d)=>{
+   snapshot:()=>{
+    const d=this.draft()
+    if(!this.inStep&&this.bodies.active.size){
+     // With no physics frame (preview or skip), reduce a copy from the last
+     // controller report. Do not expose intermediate bodies or mutate locks.
+     d.skip=true;d.queue=structuredClone(d.queue)
+     for(const id of this.bodies.active){
+      const a=this.edit(d,id)
+      if(a.status==='moving'&&!a.report?.pinned){
+       a.stamp=this.now
+       this.schedule(d,a,a.stamp+this.links.get(id)!.route!.stops[a.stop].at-a.offset)
+      }
+     }
+    }
+    return d
+   },
+   nextBoundary:(after,through,d)=>{
+    if(d.skip)for(const id of this.bodies.active){
+     const a=d.changes.get(id)
+     if(a?.report?.pinned&&a.status==='moving')return {id:'contact',instant:after+1}
+    }
     const top=d.queue.heap[0]
     if(!top||top.time>through-this.epoch)return null
     return {id:'movement',instant:this.epoch+Math.ceil(top.time)}
    },
-   advance(){/* Position is a function of the anchor and committed clock. */},
+   advance:(_,through,d,view)=>{
+    if(d.skip)for(const id of this.bodies.active){
+     const a=this.edit(d,id)
+     if(a.status!=='moving')continue
+     if(a.report?.pinned){view.interrupt('live contact');continue}
+     const t=through-this.epoch
+     a.offset+=t-a.stamp;a.stamp=t
+    }
+   },
    reduce:(event,d,view)=>{
     const t=event.instant-this.epoch
     while(d.queue.heap.length&&d.queue.heap[0].time<=t){
@@ -142,18 +215,23 @@ export class CitySimulation{
   if(time>max-this.epoch)a.reason='deadline out of range'
  }
  private offset(a:Anchor,t:number){
-  return a.offset+(a.status==='moving'?Math.max(0,t-a.stamp):0)
+  return a.offset+(a.status==='moving'&&!a.live&&!a.blocked?Math.max(0,t-a.stamp):0)
  }
  private read(a:Anchor,t:number):UnitSnapshot{
   const route=this.links.get(a.id)?.route,offset=this.offset(a,t)
   const p=route&&sample(route,offset)
-  const eta=a.status==='moving'&&route&&!route.more&&!route.stops.slice(a.stop).some(s=>s.gate||s.opens!==undefined)
+  const eta=a.status==='moving'&&!a.blocked&&route&&!route.more&&!route.stops.slice(a.stop).some(s=>s.gate||s.opens!==undefined)
    ?this.epoch+Math.ceil(t+(route.ms-offset)):undefined
   const metres=a.base+(p?.metres??0)
-  return {id:a.id,owner:a.owner,kind:this.units.get(a.id)!.kind,order:a.order,revision:a.revision,
-   instant:this.epoch+Math.ceil(t),eta:eta!==undefined&&eta<=max?eta:undefined,status:a.status,pose:p?.pose??a.pose,metres,
-   speed:a.status==='moving'?p?.speed??0:0,remaining:route?route.metres-(p?.metres??0):a.status==='arrived'?0:undefined,
-   edge:p?.edge??a.edge,lane:p?.lane??a.lane,row:p?.row??a.row,yaw:p?.yaw??a.yaw,
+  const report=a.report,exact=report&&Math.abs(metres-report.metres)<1e-8
+  const radius=this.units.get(a.id)!.wheelRadius
+  const motion=report&&{wheel:report.wheel-(radius?(metres-report.metres)/radius:0),
+   braking:report.braking,brake:report.brake}
+  return {authority:a.live?'live':'remote',occupied:[...a.occupied??[]],clearance:a.clearance?.map(([k,v])=>[k,v]),motion,
+   id:a.id,owner:a.owner,kind:this.units.get(a.id)!.kind,order:a.order,revision:a.revision,
+   instant:this.epoch+Math.ceil(t),eta:eta!==undefined&&eta<=max?eta:undefined,status:a.status,pose:exact?report.pose:p?.pose??a.pose,metres,
+   speed:a.status==='moving'&&!a.blocked?(exact?report.speed:p?.speed??0):0,remaining:route?route.metres-(p?.metres??0):a.status==='arrived'?0:undefined,
+   edge:p?.edge??a.edge,lane:p?.lane??a.lane,row:p?.row??a.row,yaw:exact?report.yaw:p?.yaw??a.yaw,
    gate:a.gate,reason:a.reason,call:a.call}
  }
  private notice(d:Draft,a:Anchor,t:number,event:Transition){
@@ -165,6 +243,113 @@ export class CitySimulation{
   this.counts.anchors++
   return structuredClone(this.read(a,t))
  }
+ private adapter(id:string){
+  const a=this.states.get(id)
+  const adapter=a&&this.owners.get(a.owner)?.adapter
+  return adapter?.stageLive?adapter:undefined
+ }
+ private reach(id:string){
+  if(this.options.pointProbe)return 0
+  const p=this.units.get(id)!.profile
+  const body=p.mode==='drive'?Math.hypot(p.length??4.736,p.width??1.83)/2:p.radius??.3
+  return Math.max(body,this.adapter(id)?.reach??0)
+ }
+ private group(id:string):Group{
+  return structuredClone({unit:this.units.get(id)!,state:this.read(this.states.get(id)!,this.now)})
+ }
+ private mark(k:AreaKey){for(const id of this.pages.get(k)??[])if(this.adapter(id))this.dirty.add(id)}
+ private prepare(id:string){
+  const adapter=this.adapter(id)
+  if(adapter)this.bodies.prepare(adapter,this.group(id))
+ }
+ private near(id:string,pose:Pose){
+  const r=this.reach(id)
+  if(!r)return this.resident.has(key(pose.x,pose.z))
+  for(const k of sweep(undefined,pose,0,0,r))if(this.resident.has(k))return true
+  return false
+ }
+ // The host calls this immediately before the clock and the traffic step.
+ // A newly arriving remote vehicle finishes its last interval remotely.
+ beforePhysics(){
+  this.safePoint()
+  this.inStep=true
+ }
+ safePoint(){
+  if(this.stopped||this.inStep)return
+  const due=[...this.dirty].sort()
+  this.dirty.clear()
+  for(const id of due){
+   const adapter=this.adapter(id)
+   if(!adapter)continue
+   const a=this.states.get(id)!,q=this.group(id)
+   if(a.blocked){
+    const route=this.links.get(id)!.route!
+    const at=route.stops[a.stop].at,probe=sample(route,Math.min(route.ms,at+1e-6))
+    const test={...q,state:{...q.state,pose:probe.pose,metres:a.base+probe.metres}}
+    if(this.near(id,probe.pose)){
+     this.prepare(id)
+     if(!this.bodies.ready(id,a.revision)||adapter.clear?.(test)===false){this.dirty.add(id);continue}
+    }
+    const draft=this.draft(),s=this.edit(draft,id)
+    s.blocked=false;s.stamp=this.now;s.reason=undefined
+    this.schedule(draft,s,this.now+(at-s.offset));this.notice(draft,s,this.now,'resumed')
+    this.publish(draft);continue
+   }
+   const wanted=this.near(id,q.state.pose)
+   if(a.live){
+    if(!wanted){
+     // A frozen page swap can occur outside the normal update. Ask for
+     // the final controller reading unless this frame already supplied it.
+     if(!a.report||a.report.instant!==q.state.instant)this.capture(id,this.tick)
+     const final=this.states.get(id)
+     if(!final?.live)continue
+     if(final.report?.pinned){this.dirty.add(id);continue}
+     const last=this.group(id)
+     if(this.near(id,last.state.pose))continue
+     this.bodies.leave(last)
+     this.transfer(id,false)
+    }
+    continue
+   }
+   if(!wanted){
+    if([...this.coverage.get(id)??[]].some(k=>this.resident.has(k)))this.prepare(id)
+    else if(!this.incoming.has(id))this.bodies.cancel(id)
+    continue
+   }
+   this.prepare(id)
+   q.state.authority='live'
+   if(this.bodies.enter(q))this.transfer(id,true)
+   else this.dirty.add(id)
+  }
+ }
+ private transfer(id:string,live:boolean){
+  const d=this.draft(),a=this.edit(d,id),t=this.now,link=this.links.get(id)
+  // Revoke the departing controller's progress capability before a future
+  // re-entry, without invalidating a pending navigation request.
+  if(!live&&a.order&&a.status!=='planning')a.revision++
+  a.offset=this.offset(a,t);a.stamp=t;a.live=live
+  if(link?.cursor){
+   const {owner,revision}=link.cursor.current()
+   link.cursor.transfer(owner,revision,live?'live:'+id:id)
+  }
+  if(!live&&a.status==='moving'){
+   const stop=link!.route!.stops[a.stop]
+   this.schedule(d,a,t+(stop.at-a.offset))
+  }
+  this.notice(d,a,t,'ownershipChanged')
+  this.publish(d)
+ }
+ retryLive(id:string){
+  this.guard()
+  this.bodies.retry(id);this.dirty.add(id)
+  this.safePoint()
+ }
+ private capture(id:string,tick:number){
+  const g=this.group(id)
+  const report=this.adapter(id)?.snapshotLive(g,tick)
+  if(report&&!this.progress(id,g.state.revision,report)&&this.bodies.active.has(id))
+   this.bodies.refresh(this.group(id))
+ }
  private area(k:AreaKey){
   return [...this.pages.get(k)??[]].sort().map(u=>this.unit(u)!).filter(s=>key(s.pose.x,s.pose.z)===k)
  }
@@ -175,11 +360,14 @@ export class CitySimulation{
   }
   this.coverage.delete(unit)
   if(!a)return
-  const route=this.links.get(unit)?.route,profile=this.units.get(unit)!.profile
+  const route=this.links.get(unit)?.route
   const end=a.status==='moving'?route!.stops[a.stop].at:a.offset
-  const radius=profile.mode==='drive'?(profile.length??4.736)/2:profile.radius??.3
-  const keys=sweep(route,this.read(a,a.stamp).pose,a.offset,end,radius)
+  const radius=this.reach(unit)
+  // Include both sides of a decreasing half-open cut in staging, while
+  // authority itself remains an exact point/extent test.
+  const keys=sweep(route,this.read(a,a.stamp).pose,a.offset,end,radius+1e-7)
   this.coverage.set(unit,keys)
+  if(this.adapter(unit))this.dirty.add(unit)
   for(const k of keys){
    const page=this.pages.get(k)??new Set<string>()
    page.add(unit);this.pages.set(k,page)
@@ -189,16 +377,22 @@ export class CitySimulation{
   this.deadlines=d.queue;this.locks=d.locks;this.waiters=d.waiters
   this.counts.boundaries+=d.boundaries
   for(const [unit,a] of d.changes){
+   if(d.skip&&a.live&&a.status==='moving'&&!a.report?.pinned){
+    a.offset+=Math.max(0,this.now-a.stamp);a.stamp=this.now
+   }
+   if(a.live&&a.status==='moving')schedule(d.queue,unit)
    this.states.set(unit,a)
    const link=this.links.get(unit)
    if(link?.route&&link.cursor&&a.offset/1000>link.cursor.current().time){
     const {metres,pose}=sample(link.route,a.offset)
-    link.cursor.advance(unit,1,pose,metres,a.offset/1000)
+    const {owner,revision}=link.cursor.current()
+    link.cursor.advance(owner,revision,pose,metres,a.offset/1000)
    }
    if(a.status==='arrived'||a.status==='idle'||a.status==='suspended'||a.status==='planning'&&link?.route){
     this.detach(a)
    }
    this.index(unit,a)
+   if(a.live&&(d.skip||!this.inStep)&&!a.report?.pinned)this.bodies.refresh(this.group(unit))
   }
   if(d.events.some(e=>e.event==='released'))this.options.checkpoint?.()
   for(const e of d.events)for(const type of [e.event,'*']){
@@ -225,10 +419,12 @@ export class CitySimulation{
  private clear(d:Draft,a:Anchor,gate:string,t:number){
   if(d.locks.get(gate)!==a.id)return
   d.locks.delete(gate)
+  a.occupied=a.occupied?.filter(g=>g!==gate)
+  a.clearance=a.clearance?.filter(([g])=>g!==gate)
   this.wake(d,gate,t)
  }
  private finishCancel(d:Draft,a:Anchor,t:number){
-  a.cancelling=false;a.status='idle';a.gate=undefined;a.reason=undefined
+  a.blocked=false;a.cancelling=false;a.status='idle';a.gate=undefined;a.reason=undefined
   this.notice(d,a,t,'cancelled')
   this.notice(d,a,t,'released')
   a.order=undefined
@@ -237,7 +433,24 @@ export class CitySimulation{
   const route=this.links.get(a.id)!.route!,trip=this.trips.get(a.order!)!
   const {request:o}=trip
   d.boundaries++
-  if(a.status==='moving')a.offset=route.stops[a.stop].at
+  if(a.status==='moving'){
+   const stop=route.stops[a.stop],adapter=this.adapter(a.id)
+   if(!a.live&&adapter){
+    const next=sample(route,stop.at),probe=sample(route,Math.min(route.ms,stop.at+1e-6))
+    const state=this.read(a,time)
+    if((this.near(a.id,next.pose)||this.near(a.id,probe.pose))&&
+     (adapter.clear?.(structuredClone({state,unit:this.units.get(a.id)!}))===false||
+      this.inStep&&!this.bodies.ready(a.id,a.revision))){
+     // Last complete millisecond on the approach. Hold the original stop;
+     // rechecking must neither consume this crossing nor bill the wait twice.
+     const hold=Math.max(a.stamp,Math.ceil(time)-1)
+     a.offset=this.offset(a,hold);a.stamp=hold;a.blocked=true;a.reason='occupied entry'
+     this.notice(d,a,hold,'waiting')
+     interrupt?.(a.reason);return
+    }
+   }
+   a.offset=stop.at
+  }
   a.stamp=time
   const instant=this.epoch+Math.ceil(time)
   const shift=this.units.get(a.id)!.shift
@@ -288,11 +501,17 @@ export class CitySimulation{
     let ready=time>=opening,recheck=ready?undefined:opening
     if(ready&&gate){
      const held=d.locks.get(gate)
-     const grant=this.owners.get(a.owner)!.adapter.gate?.(gate,a.id,instant,this.local)
-     ready=(!held||held===a.id)&&this.nav.available(gate)&&grant?.open===true
+     const grant=held===a.id?undefined:this.owners.get(a.owner)!.adapter.gate?.(gate,a.id,instant,this.local)
+     ready=held===a.id||!held&&this.nav.available(gate)&&grant?.open===true
      if(!ready&&grant?.recheck!==undefined&&Number.isSafeInteger(grant.recheck)&&grant.recheck>instant)
       recheck=grant.recheck-this.epoch
-     if(ready)d.locks.set(gate,a.id)
+     if(ready){
+      d.locks.set(gate,a.id)
+      a.occupied=[...new Set([...a.occupied??[],gate])]
+      const exit=route.stops.slice(a.stop).find(s=>s.clear===gate)
+      if(exit&&!a.clearance?.some(([g])=>g===gate))
+       a.clearance=[...a.clearance??[],[gate,a.base+sample(route,exit.at).metres]]
+     }
     }
     if(!ready){
      const first=a.status!=='waiting'||a.gate!==gate
@@ -343,9 +562,16 @@ export class CitySimulation{
    if(this.options.deliver)answer=await this.options.deliver(answer)
    if(!current()){this.counts.lateDiscards++;return}
    if(!answer)throw Error(handle.status==='unreachable'?'unreachable':handle.status)
-   const route=certify(answer,a.pose,request.profile,trip.targets.slice(a.target),request.departure)
+   const route=certify(answer,a.pose,request.profile,trip.targets.slice(a.target),request.departure,this.adapter(unit)?this.reach(unit):0)
+   // After a reload the centre can already be beyond a junction while the
+   // vehicle's tail still occupies it. The remaining route then has no gate.
+   for(const [clear,through] of a.clearance??[]){
+    if(route.stops.some(s=>s.clear===clear))continue
+    route.stops.push({clear,at:offsetAt(route,through-a.base)})
+    route.stops.sort((a,b)=>a.at-b.at||Number(!!b.clear)-Number(!!a.clear))
+   }
    link.route=route
-   link.cursor=this.nav.cursor(unit,a.pose,{...answer,seconds:route.ms/1000,metres:route.metres})
+   link.cursor=this.nav.cursor(a.live?'live:'+unit:unit,a.pose,{...answer,seconds:route.ms/1000,metres:route.metres})
    const d=this.draft(),state=this.edit(d,unit)
    const start=Math.max(this.now,trip.request.earliest-this.epoch)
    if(start>this.now){
@@ -362,7 +588,12 @@ export class CitySimulation{
   }).finally(()=>this.jobs.delete(job))
   this.jobs.add(job)
  }
- async drain(){while(this.jobs.size)await Promise.all(this.jobs)}
+ async drain(){
+  while(this.jobs.size)await Promise.all(this.jobs)
+  this.safePoint()
+  await this.bodies.drain()
+  this.safePoint()
+ }
  private invalidate(unit:string,reason:string){
   const a=this.states.get(unit)!
   if(a.status==='arrived'||a.status==='idle')return
@@ -375,7 +606,7 @@ export class CitySimulation{
    return
   }
   next.offset=this.offset(a,t);next.stamp=t
-  next.status='planning';next.reason=reason
+  next.blocked=false;next.status='planning';next.reason=reason
   this.notice(d,next,t,'invalidated')
   schedule(d.queue,unit)
   if(a.gate)d.waiters.get(a.gate)?.delete(unit)
@@ -397,7 +628,7 @@ export class CitySimulation{
   const orders=[...this.trips.values()].filter(t=>t.request.owner===owner).map(t=>t.request)
   const changed=units.flatMap(unit=>{
    const a=this.states.get(unit.id)!
-   return a.revision?[{unit,state:this.read(a,this.now),target:a.target,departed:a.departed}]:[]
+   return a.revision?[{unit,state:this.read(a,this.now),target:a.target,departed:a.departed,cancelling:a.cancelling,replan:a.replan}]:[]
   })
   return {owner,source,generation,orders,units:changed}
  }
@@ -409,6 +640,10 @@ export class CitySimulation{
  registerOperator(owner:string,manifest:Operator,adapter:Adapter={}){
   this.guard()
   validate(manifest);validateManifest(owner,manifest)
+  if(adapter.stageLive&&[adapter.stageLive,adapter.snapshotLive,adapter.releaseLive].some(f=>typeof f!=='function'))
+   throw Error('Incomplete live controller')
+  const reach=adapter.stageLive?adapter.reach??0:0
+  if(!Number.isFinite(reach)||reach<0)throw Error('Invalid live reach')
   if(this.owners.has(owner))throw Error('Duplicate operator')
   const incoming=new Set<string>()
   for(const u of manifest.units){
@@ -429,7 +664,8 @@ export class CitySimulation{
    const roster=new Map(manifest.units.map(u=>[u.id,u]))
    for(const {unit} of saved.units){
     const current=roster.get(unit.id)
-    if(!current||current.kind!==unit.kind||JSON.stringify(members(current))!==JSON.stringify(members(unit)))
+    const custody=(u:Unit)=>JSON.stringify([u.vehicle,u.crew,u.passengers??[],u.load??[]])
+    if(!current||current.kind!==unit.kind||custody(current)!==custody(unit))
      throw Error('Changed custody')
    }
    for(const o of saved.orders){
@@ -447,6 +683,9 @@ export class CitySimulation{
    const prior=restore.get(u.id)
    if(prior){
     const {state:s,target,departed}=prior
+    a.cancelling=prior.cancelling;a.replan=prior.replan;a.occupied=s.occupied;a.clearance=s.clearance
+    for(const gate of a.occupied??[])this.locks.set(gate,u.id)
+    if(s.motion)a.report={...s.motion,pose:s.pose,metres:s.metres,speed:s.speed,yaw:s.yaw??0,instant:s.instant,tick:0}
     const resume=['planning','moving','waiting'].includes(s.status)
     Object.assign(a,{pose:s.pose,base:s.metres,lane:s.lane,edge:s.edge,row:s.row,yaw:s.yaw,call:s.call,target,departed,
      order:s.order,revision:s.revision+Number(resume),status:resume?'planning':s.status,reason:s.reason})
@@ -462,6 +701,7 @@ export class CitySimulation{
    if(registration.sequence)this.parked.set(owner,this.snapshotOperator(owner))
    for(const u of registration.manifest.units){
     const a=this.states.get(u.id)!
+    this.bodies.leave(this.group(u.id));this.dirty.delete(u.id)
     this.detach(a);this.index(u.id)
     this.units.delete(u.id);this.states.delete(u.id);schedule(this.deadlines,u.id)
     if(a.gate){
@@ -508,6 +748,7 @@ export class CitySimulation{
   const d=this.draft(),state=this.edit(d,a.id)
   Object.assign(state,{revision:a.revision+1,status:'planning',order:order.id,call:0,target:0,base:0,
    stamp:this.now,offset:0,stop:0,departed:false,reason:undefined})
+  state.report=undefined;state.blocked=false
   owner.sequence=order.sequence
   this.trips.set(order.id,{request,targets:targets(request)})
   this.notice(d,state,this.now,'assigned');this.publish(d)
@@ -541,8 +782,48 @@ export class CitySimulation{
   this.notice(d,state,this.now,'resumed');this.publish(d)
   return true
  }
- // Remote travel is the sole writer until a live controller is enrolled.
- progress(_unit:string,_revision:number,_report:unknown){return false}
+ // A report confirms cumulative distance, not the distance predicted by the
+ // clock. Cross every intervening stop on a detached draft so a rejected
+ // sweep cannot leave an arrival, grant, or updated cursor behind.
+ progress(id:string,revision:number,r:Report){
+  return this.confirm(id,revision,r,false)
+ }
+ recorded(id:string,revision:number,r:Report){
+  return !!this.options.recorded&&this.confirm(id,revision,r,true)
+ }
+ private confirm(id:string,revision:number,r:Report,recorded:boolean){
+  const prior=this.states.get(id),route=this.links.get(id)?.route
+  if(this.stopped||!prior||!!prior.live===recorded||prior.revision!==revision||!route||
+   !['moving','waiting'].includes(prior.status)||!r||!validPose(r.pose)||r.instant!==this.clock.now().instant||
+   !Number.isSafeInteger(r.tick)||r.tick<0||this.inStep&&r.tick!==this.tick||
+   prior.report&&r.tick<=prior.report.tick||![r.metres,r.speed,r.wheel,r.yaw,r.brake].every(Number.isFinite)||
+   r.speed<0||r.brake<0||r.brake>1||typeof r.braking!=='boolean'||
+   r.pinned!==undefined&&typeof r.pinned!=='boolean')return false
+  const current=sample(route,prior.offset).metres,metres=r.metres-prior.base
+  if(metres<current-1e-8||metres>route.metres+1e-8||prior.status!=='moving'&&
+   (metres>current+1e-8||r.speed>0))return false
+  const offset=Math.max(prior.offset,offsetAt(route,metres)),p=sample(route,offset).pose
+  if(p.support!==r.pose.support||Math.hypot(p.x-r.pose.x,p.z-r.pose.z)>.001)return false
+  const d=this.draft(),a=this.edit(d,id),t=this.now
+  if(a.status==='moving'&&route.stops[a.stop].at<=offset){
+   d.queue=structuredClone(d.queue);d.locks=new Map(d.locks);d.waiters=structuredClone(d.waiters)
+   schedule(d.queue,id)
+   while(a.status==='moving'&&route.stops[a.stop].at<=offset){
+    this.run(d,a,t)
+    // The outgoing driver owns the entire final physics step, including
+    // any overshoot beyond the rear-clearance cut. Never cross a denied gate.
+    if(a.status!=='moving'&&a.offset+1e-7<offset){
+     if(!prior.cancelling||a.status!=='idle')return false
+     for(const e of d.events)if(e.id===id&&(e.event==='cancelled'||e.event==='released'))
+      Object.assign(e,{pose:r.pose,metres:r.metres,lane:sample(route,offset).lane,yaw:r.yaw})
+    }
+   }
+  }
+  a.offset=offset;a.stamp=t;a.report=structuredClone(r)
+  if(recorded&&a.status==='moving')this.schedule(d,a,t+(route.stops[a.stop].at-offset))
+  this.publish(d)
+  return true
+ }
  work(_target:string,_through:number):WorkReceipt[]{return []}
  acknowledge(_receiptId:string){return false}
  on(event:Transition|'*',listener:(e:Notice)=>void){
@@ -552,7 +833,8 @@ export class CitySimulation{
   return ()=>{set.delete(listener);if(!set.size&&this.listeners.get(event)===set)this.listeners.delete(event)}
  }
  stats(){
-  return {...this.counts,parked:this.parked.size,storage:this.storage,stateBytes:new TextEncoder().encode(JSON.stringify(this.save())).length,operators:this.owners.size,remote:this.units.size,live:0,sceneObjects:0,receipts:0,
+  return {...this.counts,parked:this.parked.size,storage:this.storage,stateBytes:new TextEncoder().encode(JSON.stringify(this.save())).length,operators:this.owners.size,remote:this.units.size-this.bodies.active.size,live:this.bodies.active.size,sceneObjects:this.bodies.active.size,
+   transfers:{...this.bodies.counts,staged:this.bodies.staged,pending:this.bodies.pending},receipts:0,
    active:[...this.states.values()].filter(a=>!['idle','arrived'].includes(a.status)).length,
    queued:this.deadlines.heap.length,queuedReads:this.jobs.size,handles:this.links.size,
    reservations:this.locks.size,indexedPages:this.pages.size,subscriptions:this.listeners.size}
@@ -560,10 +842,13 @@ export class CitySimulation{
  stop(){
   if(this.stopped)return
   this.stopped=true
+  for(const id of this.bodies.active)this.bodies.leave(this.group(id))
+  this.bodies.stop()
   for(const remove of this.cleanup.splice(0).reverse())try{remove()}catch{console.warn('City service cleanup failed')}
-  for(const link of this.links.values())this.nav.cancel(link.handle)
+  for(const link of this.links.values())try{this.nav.cancel(link.handle)}catch{console.warn('Service route cleanup failed')}
   this.parked.clear();this.links.clear();this.units.clear();this.membership.clear();this.owners.clear();this.states.clear()
   this.trips.clear();this.listeners.clear();this.jobs.clear();this.pages.clear();this.coverage.clear()
+  this.incoming.clear();this.resident.clear();this.dirty.clear()
   this.locks.clear();this.waiters.clear();this.deadlines=queue();this.pending=undefined
  }
 }

@@ -12,9 +12,31 @@ export function validPose(p:Pose){
  try{key(p.x,p.z);return true}catch{return false}
 }
 
+// Packed lanes split at the default car's centre (2.368 m from the
+// bumper). A shorter car's gate lies inside that same section. Preserve
+// the actual line, receiving box, travel cost and every other restriction.
+// The returned itinerary is private to the enrolled driver.
+export function fitDriver(plan:Itinerary,half:number):Itinerary{
+ if(half>=2.368)return plan
+ const sections:Section[]=[]
+ for(const e of plan.sections){
+  const hold=Math.min((e.line??0)-half-.59,(e.entry??Infinity)-.8)
+  if(e.kind!=='drive'||!e.gate||e.line===undefined||e.reverse||
+    Math.abs(e.start-(e.line-2.368-.59))>1e-6||hold<=e.start||hold>=e.end){
+   sections.push(e);continue
+  }
+  const t=(hold-e.start)/(e.end-e.start),at=mix(e.a,e.b,t)
+  const y=e.y0!==undefined&&e.y1!==undefined?e.y0+(e.y1-e.y0)*t:undefined
+  sections.push({...e,b:at,end:hold,y1:y,metres:e.metres*t,seconds:e.seconds*t,
+   gate:undefined,signal:undefined,line:undefined,entry:undefined,wait:0})
+  sections.push({...e,a:at,start:hold,y0:y,metres:e.metres*(1-t),seconds:e.seconds*(1-t)})
+ }
+ return {...plan,sections}
+}
+
 // Offsets are relative doubles. Rounding each vertex, or adding each fragment
 // to a UTC epoch, can publish an arrival a millisecond early or late.
-export function certify(plan:Itinerary,start:Pose,profile:Profile,targets:Target[],departure:number):Route{
+export function certify(plan:Itinerary,start:Pose,profile:Profile,targets:Target[],departure:number,reach=0):Route{
  if(!Number.isFinite(plan.metres)||plan.metres<0||!Number.isFinite(plan.seconds)||plan.seconds<0)throw Error('Invalid itinerary cost')
  const pieces:Piece[]=[],stops:Stop[]=[]
  let ms=0,metres=0,at=start,next=0,carry=0
@@ -24,7 +46,7 @@ export function certify(plan:Itinerary,start:Pose,profile:Profile,targets:Target
   while(next<targets.length&&same(at,targets[next].pose))stops.push({at:ms,target:targets[next++]})
  }
  mark()
- for(const edge of plan.sections){
+ for(const edge of (profile.mode==='drive'?fitDriver(plan,half):plan).sections){
   const {a,b,seconds,metres:length,support,to,gate}=edge
   if(!allowed(edge,profile)||edge.oneWay&&edge.reverse||!same(at,{x:a[0],z:a[1],support})||
     ![...a,...b,length,seconds,edge.start,edge.end,edge.line??0,edge.y0??0,edge.y1??0,edge.opens??0,edge.wait].every(Number.isFinite)||
@@ -60,9 +82,9 @@ export function certify(plan:Itinerary,start:Pose,profile:Profile,targets:Target
   // Include page cuts even when the survey had no vertex at the boundary.
   if(length){
    const ka=key(...a),kb=key(...b)
-   if(ka!==kb)for(const axis of [0,1]){
+   if(ka!==kb||reach)for(const axis of [0,1])for(const delta of reach?[-reach,0,reach]:[0]){
     const low=Math.min(a[axis],b[axis]),high=Math.max(a[axis],b[axis])
-    for(let cut=(Math.floor(low/256)+1)*256;cut<=high;cut+=256){
+    for(let cut=(Math.floor((low-delta)/256)+1)*256+delta;cut<=high;cut+=256){
      const t=(cut-a[axis])/(b[axis]-a[axis])
      if(t>0&&t<=1)stops.push({at:ms+t*(end-ms)})
     }
@@ -135,4 +157,19 @@ export function sweep(route:Route|undefined,pose:Pose,from:number,to:number,radi
   }
  }
  return keys
+}
+
+// Convert a confirmed arc length back to the certified time axis. Do not infer
+// controller speed from the quote, especially while braking or stopped.
+export function offsetAt(route:Route,metres:number){
+ if(route.metres>0&&metres>=route.metres-1e-8)return route.ms
+ let lo=0,hi=route.pieces.length
+ while(lo<hi){
+  const mid=(lo+hi)>>1,p=route.pieces[mid]
+  if(p.base+p.edge.metres<metres)lo=mid+1
+  else hi=mid
+ }
+ const p=route.pieces[lo]
+ if(!p)return route.ms
+ return p.edge.metres?p.start+(p.end-p.start)*Math.min(1,Math.max(0,(metres-p.base)/p.edge.metres)):p.start
 }
