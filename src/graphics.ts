@@ -19,6 +19,7 @@ import {landing as lazaridisWalk,verge as lazaridisVerge} from './lazaridis-walk
 import {brickerDrive,brickerPanels} from './bricker.ts'
 import {lotMask,lotStuds,ringMask} from './tatham-lot.ts'
 import {driveMask} from './tatham-drive.ts'
+import {receiver} from './things/night-light-rendering/material.ts'
 import {Air,daylight,pools,firmament} from './horizon.ts'
 import {cityWindows} from './city-windows.ts'
 import * as T from 'three'
@@ -92,7 +93,9 @@ uniform float inside;
 #define REFLECT_SKY
 ${sampleSky}
 ${daylight}
+#ifndef NIGHT_LIGHTS
 ${pools}
+#endif
 float noise21(vec2 p) {
   vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
   p3+=dot(p3,p3.yzx+33.33);
@@ -254,11 +257,20 @@ if(m==1.) {
   diffuseColor.rgb*=.97+.05*texture2D(stoneTex,vPoint.xy*1.27).r;
 } else if(m==175.) {
   // Lamp lens. Grey acrylic by day, lit only with the street lights.
+  #ifdef NIGHT_LIGHTS
+  vec3 lamp=nightFace(vPoint);
+  totalEmissiveRadiance+=tint*lamp*1.16+reflection(reflected)*(.05+.21*fresnel)*(1.-clamp(max(lamp.r,max(lamp.g,lamp.b)),0.,1.));
+  #else
   totalEmissiveRadiance+=tint*vec3(1.,.83,.56)*(1.16*twilight)+reflection(reflected)*(.05+.21*fresnel)*(1.-twilight);
+  #endif
   diffuseColor.rgb*=.71;
 } else if(m==177.) {
   // White reflector directly beside that lens.
+  #ifdef NIGHT_LIGHTS
+  totalEmissiveRadiance+=tint*nightFace(vPoint)*.79;
+  #else
   totalEmissiveRadiance+=tint*vec3(1.,.82,.57)*(.79*twilight);
+  #endif
 } else if(m==179.) {
   // Granite powder coat. Soft gray flecks of two to five millimetres,
   // turned off the lattice and faded before they reach one pixel.
@@ -906,8 +918,13 @@ vec3 glints(vec3 viewDir,vec3 surfaceNormal,float wave,float grain,float tone){
   float sunSpec=pow(max(0.,dot(dir,toSun)),48.);
   vec3 shine=(.168+.56*puddle)*((.048+.616*glancing)*reflection(dir)+.171*sunSpec*sunGlow);
   vec2 roadDir=normalize(viewDir.xz+vec2(.00001));
+  #ifdef NIGHT_LIGHTS
+  vec3 streak=nightIrradiance(vPoint-vec3(roadDir.x,0.,roadDir.y)*(3.+grain*7.),surfaceNormal);
+  return shine+(.082+.48*glancing)*max(streak*.691,nightIrradiance(vPoint,surfaceNormal))*(.49+puddle);
+  #else
   float streak=poolAt(vPoint-vec3(roadDir.x,0.,roadDir.y)*(3.+grain*7.));
   return shine+vec3(1.,.695,.392)*(.082+.48*glancing)*max(streak*.691,poolAt(vPoint))*(.49+puddle);
+  #endif
 }
 `
 const raisedPaving=`
@@ -1137,8 +1154,7 @@ if((benchPath||porterCross)&&b==0.&&r*g>0.){
   value=road*street+pavers*paving+lawn*max(0.,1.-street-paving);
 }
 float outside=street+.76*paving;
-float lightPool=poolAt(vPoint);
-vec3 poolsTint=vec3(1.,.695,.392);
+
 float exposure=max(wetness,snowpack)>.001?skyExposure(vPoint):1.;
 float baseWet=wetness*outside*exposure;
 if(baseWet>.005){
@@ -1147,7 +1163,9 @@ if(baseWet>.005){
 float dusting=clamp(1.-water-.867*street-.526*paving,0.,1.);
 vec3 coat=mix(value*(1.-.37*baseWet),vec3(.89,.92,.96),snowpack*exposure*min(1.,dusting*(.805+.516*mottling.g)));
 diffuseColor.rgb=coat*(.88+.19*mottling);
-totalEmissiveRadiance+=(diffuseColor.rgb+.049)*lightPool*1.17*poolsTint;
+#ifndef NIGHT_LIGHTS
+totalEmissiveRadiance+=(diffuseColor.rgb+.049)*poolAt(vPoint)*1.17*vec3(1.,.695,.392);
+#endif
 `
 type Tex=Record<string,T.Texture>
 import {SurfaceStage} from './things/surface-weather-layer/shader.ts'
@@ -1204,13 +1222,16 @@ export class Graphics {
         .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:interior?surface:surface+raisedPaving))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){
+            #ifndef NIGHT_LIGHTS
             float outdoorLight=poolAt(vPoint);
             outgoingLight+=diffuseColor.rgb*outdoorLight*vec3(.758,.507,.308)*(.67+.33*n.y);
+            #endif
             if(m==15.)outgoingLight+=diffuseColor.rgb*twilight*.425;
           }`)+'\n#include <opaque_fragment>')
     }
     this.finishes?.track(m,control?'fields':interior?'rooms':'built')
     this.surfaceStage?.track(m,interior?'rooms':!!control)
+    if(this.air)receiver(this.air,m,'surface')
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m
   }

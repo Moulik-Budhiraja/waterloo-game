@@ -1,5 +1,6 @@
 import {probes as plateProbes} from './things/room-plates/qa.ts'
 import {drawFlight} from './things/time-of-day-lighting/flight.ts'
+import {receiver} from './things/night-light-rendering/material.ts'
 import {lightingScenes} from './things/time-of-day-lighting/thing.ts'
 import {aerialSky,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
 import {junction} from './things/junction-control-and-signal-timing/thing.ts'
@@ -210,6 +211,9 @@ async function start(){
   const yardLife=new YardLife(scene,phys,models.street,site)
   const homeLife=new HomeLife(scene,phys,models.street,rooms)
   crowd.air=gfx.air
+  receiver(gfx.air,avatar.material,'person')
+  receiver(gfx.air,grass.mesh.material,'grass')
+  for(const batch of motors.bins)if(!Array.isArray(batch.material))receiver(gfx.air,batch.material,'motor')
   scene.add(transit.group,crowd.group,motors.group,gfx.sky,rooms.group,terrain.group,arch.group,woods.group,site.group,avatar.group)
   let paused=false,travelling=false,freeze=false,dirty=true,lastDraw=0,steps=0
   let nextWorld=0,lastYaw=Infinity,lastLook=0

@@ -1,3 +1,4 @@
+import {receiver} from './things/night-light-rendering/material.ts'
 import {stationBenches} from './stations.ts'
 import {pickupSpot,steward} from './supply.ts'
 import {diners,replaced} from './south-campus-tables.ts'
@@ -145,6 +146,7 @@ export class Crowd {
   createBody(role:number|T.Object3D,palette:number){
     // An explicitly supplied decoded model belongs to the caller's parent.
     const person=new Person(typeof role==='number'?this.models[role]:role,palette)
+    if(this.air)receiver(this.air,person.material,'person')
     if(typeof role==='number')this.group.add(person.group)
     return person
   }

@@ -122,7 +122,7 @@ export class Atmosphere {
     this.sun=sun
     this.dome=dome
     this.fog=scene.fog as T.FogExp2
-    for(const l of plan.layouts)for(const door of l.doors)a.add(door.x,l.b.base+3.1,door.z,6.4,.81)
+    for(const l of plan.layouts)for(const door of l.doors)a.add(door.x,l.b.base+3.1,door.z,6.4,.81,false,'door')
     a.bake()
     this.coatings=gfx.surfaceStage
     this.roof=new Shelter(a,scene,shelters,mobile)
@@ -187,7 +187,7 @@ export class Atmosphere {
     this.plume.material.uniforms.strength.value=vapour
     this.plume.visible=vapour>.006
     this.drops.visible=!!(c.snow||c.rain)
-    this.flares.visible=night>.001
+    this.flares.visible=!a.transport&&night>.001
     a.skyChanged?.()
   }
   view(renderer:T.WebGLRenderer,camera:T.Camera,force=false){

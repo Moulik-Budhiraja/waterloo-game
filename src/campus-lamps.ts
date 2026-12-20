@@ -46,7 +46,7 @@ export function standLamp(site:CampusProps,x:number,y:number,z:number,yaw:number
   site.physics.outdoor.circle(x,z,f.foot,y-.25,.51,false)
   site.physics.outdoor.circle(x,z,.066,y,f.top)
   for(const u of f.heads)
-    site.gfx.air?.add(x+u*Math.cos(yaw),y+f.lens,z-u*Math.sin(yaw),f.reach,f.strength,true)
+    site.gfx.air?.add(x+u*Math.cos(yaw),y+f.lens,z-u*Math.sin(yaw),f.reach,f.strength,true,f.lens)
 }
 
 const finish:Record<string,number>={'Powder coat':STEEL,'Cast concrete':PLASTER,'Painted metal':PAINT,Lens:175,Reflector:177}

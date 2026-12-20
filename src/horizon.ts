@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {sampleSky,scatter,solarPath} from './things/sky-and-atmosphere/shader.ts'
 
+export type Fitting=[x:number,y:number,z:number,range:number,strength:number,halo:boolean,role?:'door'|number]
 // All colours used by the dome and by the reflected sky are linear.
 export class Air {
   projectedSky?:string
@@ -30,10 +31,25 @@ export class Air {
   cityLights={value:new T.DataTexture()}
   // One texel per 1.5 m. Each pool includes the source elevation so it
   // cannot be projected through a tall building onto its roof.
-  lights=new Uint8Array(2048*2048*2)
+  private fallback?:Uint8Array
+  readonly fittings:Fitting[]=[]
   sources:number[]=[]
-  add(x:number,y:number,z:number,r:number,strength:number,halo=false){
+  transport?:{add:(row:Fitting)=>void,illumination:(x:number,z:number)=>number}
+  get lights(){
+    if(!this.fallback){
+      this.fallback=new Uint8Array(2048*2048*2)
+      for(const [x,y,z,r,strength] of this.fittings)this.paint(x,y,z,r,strength)
+    }
+    return this.fallback
+  }
+  add(x:number,y:number,z:number,r:number,strength:number,halo=false,role?:'door'|number){
+    const row:Fitting=[x,y,z,r,strength,halo,role]
+    this.transport?.add(row)
+    this.fittings.push(row)
     if(halo)this.sources.push(x,y,z)
+    if(this.fallback)this.paint(x,y,z,r,strength)
+  }
+  private paint(x:number,y:number,z:number,r:number,strength:number){
     const a=(x-90)/1.5+1023.5,b=z/1.5+1023.5,spread=r/1.5
     for(let i=Math.max(0,Math.floor(a-spread));i<=Math.min(2047,a+spread);i++)
       for(let j=Math.max(0,Math.floor(b-spread));j<=Math.min(2047,b+spread);j++){
@@ -46,15 +62,23 @@ export class Air {
       }
   }
   illumination(x:number,z:number){
+    if(this.transport)return this.transport.illumination(x,z)
     const X=(x-90)/1.5+1023.5,Z=z/1.5+1023.5,i=Math.floor(X),j=Math.floor(Z)
     if(i<0||j<0||i>=2047||j>=2047)return 0
     const fx=X-i,fz=Z-j,k=2*(j*2048+i),v=this.lights
     return ((v[k]*(1-fx)+v[k+2]*fx)*(1-fz)+(v[k+4096]*(1-fx)+v[k+4098]*fx)*fz)/255
   }
   person(x:number,z:number){
-    return this.twilight.value*(.36+1.49*this.illumination(x,z))
+    // Bound actors receive local colour on their actual shaded fragments.
+    return this.twilight.value*(.36+(this.transport?0:1.49*this.illumination(x,z)))
   }
   bake(){
+    this.cityLights.value.dispose()
+    if(this.transport){
+      this.fallback=undefined
+      this.cityLights.value=new T.DataTexture()
+      return
+    }
     const tex=new T.DataTexture(this.lights,2048,2048,T.RGFormat)
     tex.magFilter=tex.minFilter=T.LinearFilter
     tex.needsUpdate=true
