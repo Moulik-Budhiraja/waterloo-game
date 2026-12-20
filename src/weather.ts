@@ -1,3 +1,5 @@
+import {boundary,offset as eastMinutes,resolve} from './things/game-clock/calendar.ts'
+import {altitude,solarEstimate,sunDirection,rad as deg} from './things/sun-moon-ephemeris/orbits.ts'
 import {lunarDirection} from './lunar.ts'
 import {clamp} from './geo.ts'
 
@@ -7,51 +9,27 @@ export type Report={source:'Open-Meteo'|'CYKF',time:number,celsius:number,cloud:
 type Snapshot={clock:number,report:Report|null,stale:boolean}
 type Preference={minute?:number,sky?:Sky}
 
-const day=86400000,deg=Math.PI/180
-const localTime=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Toronto',hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric',second:'numeric'})
-
-// US Naval Observatory apparent longitude, right ascension and equation
-// of time. World +x is east, +z is south. Solve horizon crossings on the
-// campus civil day, including the two days when Toronto changes clocks.
-const c=Math.cos,s=Math.sin,lat=43.4704*deg,lon=-80.5429
-function civil(epoch:number){
-  const d=Object.fromEntries(localTime.formatToParts(epoch).map(({type,value})=>[type,Number(value)]))
-  const midnight=Date.UTC(d.year,d.month-1,d.day)
-  const current=d.hour*60+d.minute+d.second/60+(epoch%1000)/60000
-  return {d,midnight,current,offset:Math.round((midnight-epoch)/60000+current)}
-}
-function solar(epoch:number){
-  const D=epoch/day-10957.5
-  const g=(357.529+.98560028*D)*deg
-  const mean=(280.459+.98564736*D)*deg
-  const l=mean+deg*(1.915*s(g)+.020*s(2*g))
-  const e=(23.439-.00000036*D)*deg
-  const ra=Math.atan2(c(e)*s(l),c(l))
-  const dec=Math.asin(s(e)*s(l))
-  const noon=720-4*(lon+Math.atan2(s(mean-ra),c(mean-ra))/deg)
-  return {noon,dec}
-}
+const day=86400000,lat=43.4704*deg,lon=-80.5429
 export function waterlooSun(epoch:number,manual?:number){
-  const {d,midnight,current,offset:live}=civil(epoch)
-  const minute=manual??current
-  const when=(m:number,o:number)=>midnight+(m-o)*60000
-  const noonOffset=civil(when(720,live)).offset
-  const offset=manual===undefined?live:civil(when(minute,live)).offset
-  const moment=when(minute,offset)
-  const {noon,dec}=solar(moment)
-  const hr=(minute-noon-offset)*deg/4
-  const crossing=(side:number)=>{
-    let t=720-4*lon+side*360
-    for(let i=0;i<3;i++){
-      const {noon,dec}=solar(when(t,0))
-      t=noon+side*4*Math.acos((s(-.833*deg)-s(lat)*s(dec))/(c(lat)*c(dec)))/deg
-    }
-    return t+noonOffset
+  const live=eastMinutes(epoch),local=epoch+live*60000
+  const midnight=Math.floor(local/day)*day,d=new Date(midnight)
+  let minute=(local-midnight)/60000,offset=live,moment=epoch
+  if(manual!==undefined){
+    const date=d.toISOString().slice(0,10),label=Math.floor(manual)
+    const matches=resolve(date,label)
+    const start=matches.find(t=>eastMinutes(t)===live)??matches[0]??boundary(date,label)
+    offset=eastMinutes(start)
+    // A skipped Toronto label lands at 03:00. Preserve fractional minutes
+    // for all real labels, including either occurrence of the repeated hour.
+    minute=matches.length?manual:(start-midnight)/60000+offset
+    moment=matches.length?start+(minute-label)*60000:start
   }
-  const east=-c(dec)*s(hr),up=s(lat)*s(dec)+c(lat)*c(dec)*c(hr),south=s(lat)*c(dec)*c(hr)-c(lat)*s(dec)
+  const [east,up,south]=sunDirection(moment,lat,lon)
   const lunar=lunarDirection(moment,lat,lon)
-  return {minute,dayOfWeek:new Date(midnight).getUTCDay(),year:d.year,month:d.month,day:d.day,offset,sunrise:crossing(-1),sunset:crossing(1),
-    east,up,south,altitude:Math.asin(up)/deg,moon:lunar.phase,lunar}
+  const noonOffset=eastMinutes(midnight+17*3600000)
+  const crossing=(side:-1|1)=>solarEstimate(midnight,lat,lon,side,-.833)+noonOffset
+  return {minute,dayOfWeek:d.getUTCDay(),year:d.getUTCFullYear(),month:d.getUTCMonth()+1,day:d.getUTCDate(),
+    offset,sunrise:crossing(-1),sunset:crossing(1),east,up,south,altitude:altitude(up),moon:lunar.phase,lunar}
 }
 export function formatTime(m:number){
   const t=(Math.floor(m)+1440)%1440

@@ -20,6 +20,7 @@ import {choices,action as actionOffer,space} from './things/interaction-arbitrat
 import {gripQA} from './things/held-props-and-grips/thing.ts'
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
+import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
@@ -1119,6 +1120,7 @@ async function start(){
     get gripQA(){return gripQA(city,render)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
+    get ephemerisQA(){return ephemerisQA(city)},
     get arbitrationQA(){return host.ready?controls.arbitration?.qa:undefined},
     get activityTest(){return host.ready?test?.api:undefined},
     things:{get ready(){return host.ready},trace:()=>structuredClone(events),flush:host.flush,
