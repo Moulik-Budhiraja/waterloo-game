@@ -2,6 +2,8 @@
 import {handset} from '../../../src/handset.ts'
 import {glyph} from '../../../src/things/map-icon-set/draw.ts'
 import item from '../../../src/things/map-icon-set/thing.ts'
+import {radar,chart} from '../../../src/things/map-icon-set/views.ts'
+import {entrances} from '../../../src/things/map-icon-set/campus.ts'
 
 export const instrumented={...item,setup(ctx){
   const ui=ctx.get('ui-framework'),events=[]
@@ -102,13 +104,63 @@ export default {
     function incumbent(){
       return ui.present(ctx.id,'display',{revision:++revision,title:'Probe',items:[{id:'test',label:'provider',icon:'probe'}]})
     }
+    const feeds=new Map(),hud=ctx.hud
+    function feed(surface,rev,records,view){
+      let slot=feeds.get(surface)
+      if(!slot){
+        const mount=surface==='mini'?hud.mini:document.createElement('div')
+        if(mount!==hud.mini){
+          mount.style.cssText='width:160px;height:160px;position:relative;background:#385041'
+          container.append(mount)
+        }
+        const handle=icons.attach(ctx.id,surface,mount)
+        if(!handle)throw Error('Surface unavailable '+surface)
+        if(icons.attach('second',surface,mount))throw Error('Duplicate surface accepted')
+        slot={handle,mount}
+        feeds.set(surface,slot)
+      }
+      const current=surface==='mini'?radar(hud,hud.mapPose,hud.mini.getBoundingClientRect().width):
+        {width:160,height:160,player:{x:0,z:0},exclusions:[],clip:'rect',project:()=>({x:80,y:80})}
+      const next={...current,...view}
+      if(!slot.handle.publish(rev,records,next))return false
+      Object.assign(slot,{rev,records,view:next})
+      return true
+    }
+    function releaseSurface(surface){
+      const slot=feeds.get(surface)
+      if(!slot)return
+      slot.handle.remove()
+      slot.handle.remove()
+      if(slot.handle.records.length||slot.handle.publish(slot.rev+1,slot.records,slot.view))throw Error('Retired owner')
+      if(slot.mount!==hud.mini)slot.mount.remove()
+      feeds.delete(surface)
+    }
+    function surfaceState(surface){
+      const root=document.querySelector('[data-map-layer="'+surface+'"]')
+      if(!root)return
+      const slot=feeds.get(surface),r=root.getBoundingClientRect()
+      const view=slot?.view??(surface==='mini'?radar(hud,hud.mapPose,r.width):chart(hud,hud.mapPose,r))
+      const marks=[...root.children].map(g=>{
+        const b=g.firstElementChild.getBoundingClientRect()
+        const key=icons.list().find(i=>i.path===g.querySelector('path').getAttribute('d'))?.key
+        return {id:g.dataset.instance,key,x:b.x-r.x+b.width/2,y:b.y-r.y+b.height/2,w:b.width,h:b.height,
+          upright:g.getCTM().b===0&&g.getCTM().c===0&&g.getCTM().a>0,selected:g.children.length===4}
+      })
+      return {marks,description:document.getElementById('map-icons-'+surface).textContent,
+        bounds:r.toJSON(),exclusions:view.exclusions,revision:slot?.rev,records:slot?.handle.records}
+    }
+    function redraw(){
+      if(!document.getElementById('overlay').hidden)hud.map(ctx.player)
+      else if(hud.mapPose&&!hud.mapPose.indoors)hud.draw(ctx.player,hud.cam,hud.title)
+    }
     function read(){
       const {occupied,owner,focus}=ui.read()
       const boxes=[...container.querySelectorAll('svg[data-map-drawing],img[data-map-icon]')].map(n=>{
         const {x,y,width,height}=n.getBoundingClientRect()
         return {id:n.dataset.mapDrawing??n.dataset.mapIcon,centre:[x+width/2,y+height/2],width,height}
       })
-      return {owner,focus,boxes,exclusions:occupied,revision:last?.[1].revision,mode}
+      return {owner,focus,boxes,exclusions:occupied,revision:last?.[1].revision,mode,
+        surfaces:Object.fromEntries(['mini','chart','phone-map'].map(s=>[s,surfaceState(s)]))}
     }
     function fail(stage){
       if(stage==='after-bind'||stage===null){window.iconFault=stage;return}
@@ -119,7 +171,12 @@ export default {
       const observer=new MutationObserver(()=>{})
       observer.observe(container,{subtree:true,attributes:true,childList:true,characterData:true})
       observer.observe(ctx.city.panel,{subtree:true,attributes:true,childList:true,characterData:true})
+      for(const n of document.querySelectorAll('[data-map-layer],[id^=map-icons-]'))
+        observer.observe(n,{subtree:true,attributes:true,childList:true,characterData:true})
       for(let i=0;i<10;i++){
+        redraw()
+        for(const {handle,rev,records,view} of feeds.values())
+          if(handle.publish(rev,records,view))throw Error('Stale map publication accepted')
         if(last&&ui.present(ctx.id,...last))throw Error('Repeated revision accepted')
         if(icons.setStyle(mode))throw Error('Repeated style accepted')
       }
@@ -128,6 +185,7 @@ export default {
       return count
     }
     function reset(){
+      for(const surface of feeds.keys())releaseSurface(surface)
       for(const id of ['preview','display'])ui.dismiss(ctx.id,id)
       style('standard')
       previous=last=undefined
@@ -154,9 +212,13 @@ export default {
       container.append(row)
     }
     window.iconProbe={icons,show,style,panel,read,fail,repeat,reset,reference,phoneHome,incumbent,
+      feed,release:releaseSurface,surfaceState,campus:()=>entrances(hud.data.blocks),
+      // No reduced geometry exists. Force a fresh pass with the full catalogue.
+      forceFull(on){if(on)redraw()},
       occupy(on){window.iconOccupied=on},
       hide(v){
         container.style.opacity=v?'0':''
+        for(const svg of document.querySelectorAll('[data-map-layer]'))svg.style.opacity=v?'0':''
         for(const svg of ctx.city.panel.querySelectorAll('[data-map-drawing]'))svg.style.opacity=v?'0':''
       }
     }

@@ -56,9 +56,15 @@ export async function performancePair(page,at){
   let delta=0
   for(let i=0;i<a.length;i++)delta=Math.max(delta,Math.abs(a[i]-b[i]))
   assert(delta<=1,'Restored channel delta '+delta)
+  await page.evaluate(()=>iconProbe.forceFull(true))
+  const full=await rgba(await page.screenshot())
+  let fullDelta=0
+  for(let i=0;i<a.length;i++)fullDelta=Math.max(fullDelta,Math.abs(a[i]-full[i]))
+  assert(fullDelta<=1,'Full detail channel delta '+fullDelta)
+  await page.evaluate(()=>iconProbe.forceFull(false))
   const mutations=await page.evaluate(()=>iconProbe.repeat())
   assert.equal(mutations,0)
-  return {before,hidden,restored,delta,mutations}
+  return {before,hidden,restored,delta,fullDelta,mutations}
 }
 
 // Stitch actual viewport pixels on the compact display, never resize a glyph.

@@ -121,3 +121,78 @@ test('one provider, safe setup failure, abort, idempotent teardown and restart',
   assert.equal(renderer,undefined)
   p.bind('icon',()=>{})()
 })
+
+import {readFileSync} from 'node:fs'
+import {entrances} from '../src/things/map-icon-set/campus.ts'
+import {authorized,place,validView} from '../src/things/map-icon-set/placement.ts'
+import {radar} from '../src/things/map-icon-set/views.ts'
+
+test('survey join uses one first entrance and never transfers a classification on an ID alone',()=>{
+  const c=JSON.parse(readFileSync('public/assets/campus.json'))
+  const {records,skipped}=entrances(c.blocks)
+  assert.deepEqual(skipped,[])
+  assert.equal(records.length,119)
+  assert.equal(new Set(records.map(r=>r.id)).size,119)
+  assert.equal(records.filter(r=>Math.hypot(r.x-268.4,r.z+239.2)<104).length,35)
+  for(const {id,x,z,key,name} of records){
+    const b=c.blocks.find(v=>v.id===id)
+    assert(lookup(key))
+    assert.deepEqual([x,z],b.entries[0])
+    assert.equal(b.name,name)
+  }
+  const b=c.blocks.find(b=>b.id===39606061)
+  b.shop='A new tenant'
+  c.blocks.find(b=>b.id===43250626).entries=[]
+  assert.deepEqual(entrances(c.blocks).skipped,[39606061,43250626])
+  assert.deepEqual(entrances().records,[])
+})
+
+const view={width:256,height:256,player:{x:0,z:0},clip:'rect',project:(x,y)=>({x,y}),exclusions:[]}
+const row=(id,x,z,role)=>({id,x,z,role,key:'bank',name:String(id),permitted:true})
+const ids=(records,v=view,surface='chart')=>place(surface,authorized(records),v).map(m=>m.record.id)
+
+test('rank beats distance, ties use stable numeric or ASCII order, suppressed records stay in the list',()=>{
+  const rows=[row('A',55,55),row('B',55,55),row(11,210,50),row(9,50,210),
+    row('car',150,150,'owned-vehicle'),row('home',110,110,'home'),row('meeting',190,190,'commitment'),
+    row('pin',230,230,'waypoint'),row('mine',55,55)]
+  assert.deepEqual(ids(rows,{...view,selected:'mine'}),['mine','pin','meeting','home','car',9,11])
+  assert.deepEqual(ids(rows.reverse()),['pin','meeting','home','car','A',9,11])
+  const many=Array.from({length:10},(_,i)=>row(i,12+i*22,12))
+  assert.equal(ids(many).length,8)
+  assert.equal(ids(many,view,'phone-map').length,8)
+  assert.equal(ids(many,view,'mini').length,4)
+  const last=authorized([row('A',30,30),{...row('A',50,50),permitted:false},row(4,0,NaN),
+    {...row(1,80,80),key:'unknown'},row(2,80,80),row(3,80,80)])
+  assert(Object.isFrozen(last)&&last.every(Object.isFrozen))
+  assert.deepEqual(last.map(r=>r.id),[1,2,3])
+  assert.deepEqual(ids(last),[2])
+})
+
+test('CSS centres round once, full corners fit and two pixels of clearance are inclusive',()=>{
+  const marks=place('mini',[row(1,43.49,43.5)],view)
+  assert.deepEqual([marks[0].x,marks[0].y],[43,44])
+  assert.deepEqual(ids([row(1,18,18),row(2,35,35),row(3,36,18)],view,'mini'),[1,3])
+  assert.deepEqual(ids([row(1,11,12),row(2,12,12),row(3,33,12),row(4,34,12)]),[2,4])
+  const circle={...view,width:76,height:76,clip:'circle'}
+  assert.deepEqual(ids([row(1,38,38),row(2,65,38),row(3,66,38)],circle,'mini'),[1,2])
+  for(const width of [0,Infinity,NaN,-10])assert.deepEqual(ids([row(1,80,90)],{...view,width}),[])
+  assert(!validView({...view,project:null}))
+  assert(!validView({...view,exclusions:[{x:NaN}]}))
+  assert(validView(view))
+})
+
+test('radar rotates anchors only, reserving the inclusive label band and measured stroke',()=>{
+  const g=createCanvas(384,384).getContext('2d')
+  const hud={mini:{getContext:()=>g},mapProjection:{radarWidth:208},
+    labels:[15,16,97,98].map(x=>({p:[x,0],text:'WWWW'}))}
+  for(const side of [76,132,198]){
+    const pose={x:0,z:0,yaw:Math.PI/2}
+    const v=radar(hud,pose,side)
+    assert.equal(v.exclusions.length,4)
+    assert(v.exclusions[2].width>=32)
+    if(side===198)assert(v.exclusions[2].width>32)
+    assert.equal(v.project(104,0).y,side)
+    assert.equal(radar(hud,{...pose,yaw:0},side).project(-104,0).x,0)
+    assert.deepEqual(ids([row(1,0,0),row(2,-104,0),row(3,104,0)],v,'mini'),[])
+  }
+})

@@ -193,15 +193,26 @@ export class Hud {
       b.style.top=50+100*pts[i][1]/size+'%'
     })
   }
+  // A single passive observer can reconcile overlays even on a cached chart
+  // frame or a feature restart. The canvases and input remain owned by Hud.
+  readonly mapProjection={east:CENTER[0]+mapShift,south:CENTER[1],width:mapWidth,radarWidth:208}
+  private mapDraw?:()=>void
+  mapPose?:Readonly<{x:number,z:number,yaw:number,indoors:boolean}>
+  bindMapDraw(draw:()=>void){
+    if(this.mapDraw)throw Error('Map drawing observer already bound')
+    this.mapDraw=draw
+    return ()=>{if(this.mapDraw===draw)this.mapDraw=undefined}
+  }
   private mapFrame=''
   map(p:Walker) {
     const opening=el('overlay').hidden
     if(opening)this.name.textContent='Campus Map'
     if(opening){document.body.classList.add('paused');el('overlay').hidden=false;this.mapEvent?.('open')}
     const size=this.chart.clientWidth
-    if(!size)return
+    this.mapPose={x:p.x,z:p.z,yaw:this.cam,indoors:this.mapPose?.indoors??false}
+    if(!size)return this.mapDraw?.()
     const frame=[size,devicePixelRatio,innerWidth,innerHeight,p.x,p.z,this.cam,el('weather').hidden].join('/')
-    if(this.mapEvent&&!opening&&frame===this.mapFrame)return
+    if(this.mapEvent&&!opening&&frame===this.mapFrame)return this.mapDraw?.()
     this.mapFrame=frame
     this.full.width=this.full.height=Math.ceil(size*Math.min(2,devicePixelRatio))
     this.full.style.width=this.full.style.height='100%'
@@ -218,6 +229,7 @@ export class Hud {
     el('scale').style.width=(metres*size/mapWidth)+'px'
     el('scale').textContent=metres+' m'
     if(opening||!this.mapEvent)this.highlight(places.map(a=>Math.hypot(a.x-p.x,a.z-p.z)).reduce((j,d,i,a)=>d<a[j]?i:j,0))
+    this.mapDraw?.()
   }
   resume(){
     this.clearPin()
@@ -230,7 +242,7 @@ export class Hud {
     if(this.title!==title){this.name.textContent=title;this.title=title
       el('place').classList.toggle('campus-title',title==='University of Waterloo')}
     el('boundary').hidden=insideWorld(p.x,p.z,4)
-    const g=this.mini.getContext('2d')!,w=this.mini.width,s=w/208
+    const g=this.mini.getContext('2d')!,w=this.mini.width,s=w/this.mapProjection.radarWidth
     g.save()
     g.fillStyle=ink;g.fillRect(0,0,w,w)
     g.translate(w/2,w/2);g.scale(s,s)
@@ -255,6 +267,8 @@ export class Hud {
     g.rotate(yaw);g.translate(0,-91);g.rotate(-yaw)
     g.beginPath();g.arc(0,0,9.65,0,Math.PI*2);g.fillStyle=ink;g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='700 12px Inter,sans-serif';g.fillText('N',0,0)
     g.restore()
+    this.mapPose={x:p.x,z:p.z,yaw,indoors:!!room||onBridge}
+    this.mapDraw?.()
   }
   indoor(g:CanvasRenderingContext2D,p:Walker,yaw:number,r:Room,onBridge:boolean){
     const zoom=r.l.b.shop?6.4:3.16

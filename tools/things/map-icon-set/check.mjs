@@ -1,4 +1,4 @@
-// node tools/things/map-icon-set/check.mjs 2 ../proof
+// node tools/things/map-icon-set/check.mjs 3 ../proof
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -11,10 +11,11 @@ import {catalogSource} from '../feature-modules/catalog.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 import {sheet,performancePair,verifyPalette} from './compare.mjs'
 import {phoneChecks} from './phone-check.mjs'
+import {mapChecks} from './map-check.mjs'
 
 const out=resolve(process.argv[3])
 const milestone=Number(process.argv[2])
-assert([1,2].includes(milestone))
+assert([1,2,3].includes(milestone))
 assert(!out.startsWith(process.cwd()+'/')&&out!==process.cwd(),'Keep evidence outside source')
 mkdirSync(out,{recursive:true})
 const save=(name,data)=>writeFileSync(resolve(out,name+'.json'),JSON.stringify(data,null,2))
@@ -237,6 +238,12 @@ async function run(page,width,wide){
     await reset()
   }
   if(milestone>=2){
+    if(milestone>=3){
+      console.log(name,'maps')
+      report.maps=await mapChecks({page,at,file,shot,setup:()=>pose(page,wide),touch:width===480,catalogue})
+      save(name,report)
+      console.log(name,'maps passed',report.maps.performance)
+    }
     console.log(name,'phone')
     report.phone=await phoneChecks({page,at,file,shot,setup:weather=>pose(page,wide,weather),ready:()=>ready(page),touch:width===480})
     console.log(name,'phone passed',report.phone.performance)
@@ -314,7 +321,7 @@ try{
     try{
       await start(page,url)
       for(const wide of [false,true])await run(page,width,wide)
-      save(width+'-events',{errors,requests,missingOwners:['minimap-radar','full-map-screen','phone-maps-app'].filter(id=>!catalogSource().includes('/'+id+'/'))})
+      save(width+'-events',{errors,requests,missingOwners:['city-map-data','minimap-radar','full-map-screen','phone-maps-app'].filter(id=>!catalogSource().includes('/'+id+'/'))})
       assert.deepEqual(errors,[])
       assert.deepEqual(requests,[])
     }finally{await page.close()}

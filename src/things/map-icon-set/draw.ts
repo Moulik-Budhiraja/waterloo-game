@@ -1,7 +1,8 @@
 import type {Icon,Size,Style} from './index.ts'
 
 type Palette={ink:string,gold:string}
-const ns='http://www.w3.org/2000/svg'
+export const ns='http://www.w3.org/2000/svg'
+type Drawing=SVGSVGElement|SVGGElement
 export const validStyle=(s:unknown):s is Style=>s==='standard'||s==='contrast'
 
 // Handset tiles provide their own backing.
@@ -16,12 +17,15 @@ export function glyph(icon:Icon,size:Size){
   svg.setAttribute('pointer-events','none')
   svg.style.userSelect='none'
   svg.dataset.mapDrawing=icon.key
+  silhouette(svg,icon)
+  return svg
+}
+function silhouette(svg:Drawing,icon:Icon){
   const mark=path(svg,icon.path)
   mark.setAttribute('fill','#ffffff')
   mark.setAttribute('fill-rule','evenodd')
-  return svg
 }
-function path(svg:SVGSVGElement,d:string){
+function path(svg:Drawing,d:string){
   const p=document.createElementNS(ns,'path')
   p.setAttribute('d',d)
   svg.append(p)
@@ -32,6 +36,18 @@ function path(svg:SVGSVGElement,d:string){
 // perpendicular keyline width stay constant in CSS pixels at all three sizes.
 export function draw(icon:Icon,size:Size,style:Style,selected:boolean,palette:Palette){
   const svg=glyph(icon,size)
+  backing(svg,size,selected)
+  recolour(svg,style,palette)
+  return svg
+}
+export function group(icon:Icon,size:Size,style:Style,selected:boolean,palette:Palette){
+  const g=document.createElementNS(ns,'g')
+  silhouette(g,icon)
+  backing(g,size,selected)
+  recolour(g,style,palette)
+  return g
+}
+function backing(svg:Drawing,size:Size,selected:boolean){
   const unit=16/size
   const base=document.createElementNS(ns,'rect')
   base.setAttribute('width','16')
@@ -43,10 +59,8 @@ export function draw(icon:Icon,size:Size,style:Style,selected:boolean,palette:Pa
     path(svg,corners((4+Math.SQRT2)*unit))
     path(svg,corners(4*unit))
   }
-  recolour(svg,style,palette)
-  return svg
 }
-export function recolour(svg:SVGSVGElement,style:Style,palette:Palette){
+export function recolour(svg:Drawing,style:Style,palette:Palette){
   const [base,,separator,cues]=svg.children
   const ink=style==='standard'?palette.ink:'#000000'
   base.setAttribute('fill',ink)

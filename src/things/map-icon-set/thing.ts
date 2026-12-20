@@ -3,6 +3,7 @@ import {updateMapImage} from '../ui-framework/panels.ts'
 import type {Ui} from '../ui-framework/index.ts'
 import {list,lookup,validate} from './catalogue.ts'
 import {draw,glyph,recolour,validStyle} from './draw.ts'
+import {maps} from './maps.ts'
 import type {MapIcons,Style} from './index.ts'
 
 export default {
@@ -14,6 +15,7 @@ export default {
     const images=new Map<string,string>()
     const cleanup:(()=>void)[]=[]
     let refreshPhone:(()=>void)|undefined
+    let surfaces:ReturnType<typeof maps>|undefined
     let palette:ReturnType<Ui['tokens']>
     function source(request:string,selected=false){
       if(!live||!request.startsWith('map:'))return
@@ -32,6 +34,7 @@ export default {
     // images, and controls, focus and the current model revision survive.
     function refresh(){
       refreshPhone?.()
+      surfaces?.refreshStyle()
       if(typeof document==='undefined')return
       for(const svg of document.querySelectorAll<SVGSVGElement>('svg[data-map-drawing]')){
         if(!owned.has(svg))continue
@@ -50,6 +53,7 @@ export default {
       const installed=live
       live=false
       refreshPhone=undefined
+      surfaces=undefined
       while(cleanup.length)cleanup.pop()!()
       if(installed)refresh()
       images.clear()
@@ -59,6 +63,7 @@ export default {
       get diagnostic(){return diagnostic},
       lookup(key){return live?lookup(key):undefined},
       list(tag){return live?list(tag):[]},
+      attach(owner,surface,mount){return live?surfaces?.attach(owner,surface,mount):undefined},
       render(key,size,mode,selected){
         const icon=live&&lookup(key)
         if(!icon||![16,20,32].includes(size)||!validStyle(mode)||typeof selected!=='boolean')return
@@ -85,6 +90,10 @@ export default {
       })
       cleanup.push(phone.remove)
       refreshPhone=phone.refresh
+      if(ctx.hud){
+        surfaces=maps(ctx.hud,ui,palette,()=>style)
+        cleanup.push(surfaces.remove)
+      }
       ctx.signal.addEventListener('abort',teardown,{once:true})
       cleanup.push(()=>ctx.signal.removeEventListener('abort',teardown))
       ctx.onCleanup(teardown)

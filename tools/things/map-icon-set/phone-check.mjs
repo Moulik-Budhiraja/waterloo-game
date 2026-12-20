@@ -159,6 +159,7 @@ export async function phoneChecks({page,at,file,shot,setup,ready,touch}){
     assert.equal(await phone.locator('[data-map-drawing]').count(),0)
     assert.equal(await page.locator('nav [data-place]').count(),10)
     assert.equal(await page.locator('#chart [data-place]').count(),10)
+    assert.equal(await page.locator('#chart [data-map-layer] g').count(),touch?2:7)
     assert(await page.evaluate(()=>pin.hidden&&pinTravel.hidden))
     await shot(contrast?'map-key':'map-pointer')
     await at(280);await press('Escape')
@@ -212,8 +213,9 @@ export async function phoneChecks({page,at,file,shot,setup,ready,touch}){
       const old=iconProbe.icons,life=iconLifecycle
       walk.things.stop();walk.things.stop()
       if(old.available||old.setStyle('contrast')||window.iconProbe||walk.city.handsetRenderer||
-        document.querySelector('#icon-proof,[data-map-drawing],img[data-map-icon]'))throw Error('Incomplete teardown')
+        document.querySelector('#icon-proof,[data-map-drawing],img[data-map-icon],[data-map-layer],[id^=map-icons-]'))throw Error('Incomplete teardown')
       await walk.things.restart()
+      if(document.querySelectorAll('[data-map-layer]').length!==(iconProbe.icons.available?2:0))throw Error('Map registration count')
       return {previous:life.events,current:iconLifecycle.events,available:iconProbe.icons.available,
         diagnostic:iconProbe.icons.diagnostic,apps:iconProbe.icons.list('phone').length}
     },[occupied,fail])
