@@ -7,7 +7,8 @@ import {once} from 'node:events'
 import {mkdirSync,statSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {trials} from './trials.mjs'
-assert(['1'].includes(process.argv[2]))
+import {groups} from './groups.mjs'
+assert(['1','2'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 await withGame(out,async root=>{
@@ -19,7 +20,13 @@ await withGame(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const n of ['input','storage','newer','setup',1,2,3]){
+    const cases=['input','storage','newer','setup',1,2,3]
+    if(process.argv[2]==='2')cases.unshift('group',5,6,4)
+    // A targeted rerun can name specific cases after the output path.
+    const requested=process.argv.slice(4)
+    for(const key of requested)assert(cases.some(n=>String(n)===key),'Unknown messaging case '+key)
+    for(const n of cases){
+      if(requested.length&&!requested.includes(String(n)))continue
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
       const errors=[]
       page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
@@ -28,7 +35,7 @@ await withGame(out,async root=>{
       const epoch=Date.parse('2026-09-17T21:03:00Z')
       await page.route('**/conditions',r=>r.fulfill({json:{clock:epoch,report:null}}))
       await page.route('**/core.js',r=>r.fulfill({path:resolve('node_modules/three/build/three.core.js'),contentType:'text/javascript'}))
-      if(n===2||n===3)await page.addInitScript(()=>{window.__take={}})
+      if(n>=2)await page.addInitScript(()=>{window.__take={}})
       await page.addInitScript(t=>{
         let s=12345
         Math.random=()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296)
@@ -84,7 +91,7 @@ await withGame(out,async root=>{
         await page.evaluate(()=>walk.render())
       }
       await load()
-      if(n===2||n===3)await page.evaluate(async()=>{await capture.region();capture.level('ground')})
+      if(n>=2)await page.evaluate(async()=>{await capture.region();capture.level('ground')})
       await views('before')
       console.log('start',n,await snap())
       if(n===1||n==='input'||n==='storage'){
@@ -197,7 +204,46 @@ await withGame(out,async root=>{
         await act('p');await act('@Messages')
         assert.equal(await panel.getByText('Conversations',{exact:true}).count(),1)
         await act('Escape')
-      }else console.log(n,await page.evaluate(({fn,n})=>Function('return ('+fn+')')()(n),{fn:String(trials),n}))
+      }else if(n==='group'){
+        // Only the roster and room-change evidence are fixtures. Use real
+        // player controls, resident decisions and the live carrier for the rest.
+        await page.evaluate(()=>{
+          const q=walk.messagingQA,s=q.service
+          const batch={kind:'class',owner:'qa-section',key:'2026F/CS/001',label:'CS study group',revision:1,
+            members:['player','p0003','p0004'].map(id=>({id,read:true,post:true,enrolled:id!=='player'}))}
+          const out=q.roster({producer:batch.owner,serial:1,event:'section',expected:s.revision(),instant:q.now(),batch})
+          if(out.status!=='committed')throw Error('Class offer missing')
+        })
+        for(const k of ['p','@Messages','@Conversations','@Join CS study group']){await act(k);await step(16)}
+        assert.match(await panel.innerText(),/No texts yet/)
+        await act('Escape')
+        await page.evaluate(()=>{
+          const q=walk.messagingQA,s=q.service,t=q.now(),group=s.groups('player')[0].key
+          const out=s.publish({source:'qa-section',kind:'room',key:'lecture',revision:1,evidence:'lecture/1',
+            speaker:'p0003',audience:['player','p0004'],observed:t,until:t+3600000,group,detail:'room 2'})
+          if(out.status!=='committed')throw Error('Room change rejected')
+        })
+        await step(2052)
+        assert.equal(await page.evaluate(()=>walk.messagingQA.service.unread('player')),1)
+        await act('p');await step(16)
+        await panel.getByText(/Messages · 1 personal/).click({timeout:4000})
+        await step(16);await act('@Conversations');await step(16)
+        await panel.getByRole('button',{name:/CS study group/}).click()
+        assert.match(await panel.innerText(),/room 2/)
+        assert.equal(await page.evaluate(()=>walk.messagingQA.service.unread('player')),0)
+        await views('notice')
+        await step(16);await act('@Write a message')
+        await panel.locator('textarea').fill('I’ll meet you there.')
+        await step(16);await act('@Send')
+        assert.match(await panel.innerText(),/I’ll meet you there/)
+        await views('reply')
+        await step(16);await act('@Leave CS study group')
+        assert.equal(await page.evaluate(()=>walk.messagingQA.service.groups('player')[0].joined),false)
+        await step(16);await act('@Join CS study group')
+        assert.doesNotMatch(await panel.innerText(),/room 2|meet you there/)
+        assert.equal(await page.evaluate(()=>walk.phoneQA.probe.contacts('player').length),0)
+      }else console.log(n,await page.evaluate(({fn,n,extra})=>Function('return ('+fn+')')()(n,walk,Function('return ('+extra+')')()),
+        {fn:String(trials),n,extra:String(groups)}))
       await views('after')
       assert.deepEqual(errors,[])
       await page.close();console.log('Passed',n)

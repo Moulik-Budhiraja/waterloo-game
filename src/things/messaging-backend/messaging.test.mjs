@@ -1,17 +1,26 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {liveSources} from './live.ts'
+import {start as homeStart,clock as homeClock,action as homeAction} from '../../household.ts'
+import {roster,shiftPage} from '../../shifts.ts'
 import {messaging,accepts} from './index.ts'
 import {fixture} from '../phone-network-and-numbers/fixture.ts'
 import {network} from '../phone-network-and-numbers/network.ts'
 import {routing} from '../phone-network-and-numbers/routing.ts'
 import {createResidents} from '../resident-model/index.ts'
 import {relationships} from '../relationships/index.ts'
+import {groups} from '../../../tools/things/messaging-backend/groups.mjs'
+import {bindNews} from './gossip.ts'
+import {compose,admitWords,purposes} from './voice.ts'
+import {Perception} from '../perception/index.ts'
+import {network as newsNetwork} from '../reputation-and-gossip/news.ts'
 import {trials} from '../../../tools/things/messaging-backend/trials.mjs'
 
 const town=JSON.parse(readFileSync('public/assets/population.json','utf8'))
 const game={phoneQA:{fixture,isolated:network,provider:routing},homes:{town},residents:{isolated:createResidents},
-  relationshipProbe:{reset:relationships},messagingQA:{reset:messaging}}
+  relationshipProbe:{reset:relationships},messagingQA:{reset:messaging,bindNews,Perception,newsNetwork,compose,admitWords,purposes}}
+for(const n of [4,5,6])test('group messaging trial '+n,()=>assert.ok(trials(n,game,groups)))
 for(const n of [2,3])test('private messaging trial '+n,()=>assert.ok(trials(n,game)))
 test('reject invalid clocks, duplicate IDs, missing grants of historical access and orphan turns',()=>{
   const cursor=Date.UTC(2026,8,17),d={cursor,revision:1,lines:[],receipts:[],turns:[],drafts:[]}
@@ -21,3 +30,226 @@ test('reject invalid clocks, duplicate IDs, missing grants of historical access 
     assert.equal(accepts({...d,lines}),false)
   assert.equal(accepts({...d,turns:[{actor:'p0003',message:1,due:cursor+1}]}),false)
 })
+
+const U=Date.parse('2026-09-17T21:03:00Z'),A='player',B='p0003',C='p0004',D='p0001'
+function trial(run,options={}){
+  return trials(7,game,(_,setup)=>{
+    const x=setup(options)
+    try{return run(x)}finally{x.close()}
+  })
+}
+test('Lester missed pickup requires the original route and retires on agreement',()=>trial(x=>{
+  const local=x.clock.now(),h=homeStart({...local,minute:1023},town)
+  homeClock(h,{...local,minute:1023})
+  const live=liveSources({state:x.f.city},h,x.r,x.phone,x.clock)
+  Object.assign(x.access,{current:live.current,answer:live.answer})
+  const binding=live.bind(x.s)
+  binding.update();assert.equal(x.s.save().topics.length,0)
+  x.exchange('trade',B,D);binding.update()
+  assert.equal(x.s.save().turns[0].actor,B)
+  x.advance(2052)
+  assert.match(x.s.receipt(D,1).body,/book pickup at 308 Lester Street/)
+  assert.equal(x.s.receipt(A,1),undefined)
+  assert.ok(homeAction(h,'accept',h.revision));binding.update()
+  x.advance(5000)
+  assert.equal(x.rows().length,1)
+  assert.equal(x.s.receipt(D,1).current,false)
+  assert.equal(h.inventory.books,B)
+  binding.stop()
+},{grants:false}))
+
+test('actual shift roster and registered lead require a contact and do not book or pay by SMS',()=>trial(x=>{
+  const c=x.f.city,l=x.clock.now()
+  const lead=x.r.role('staff','lead','Shift lead','shop',9000000001)
+  x.r.alias(9000000001,lead);x.phone.sync()
+  c.data.employment={...roster(l.dayKey,1023),phase:'finished',modules:3,available:true}
+  const page=shiftPage(c,{day:l.dayKey,minute:1023,here:false,busy:false,people:town.people})
+  const tomorrow=[...page.choices].find(([label])=>/tomorrow/i.test(label))
+  assert.ok(tomorrow);tomorrow[1]()
+  assert.equal(c.data.employment.phase,'vacancy')
+  const live=liveSources({state:c},homeStart({...l,minute:1023},town),x.r,x.phone,x.clock)
+  x.access.current=live.current
+  const binding=live.bind(x.s)
+  binding.update();assert.equal(x.rows().length,0)
+  x.exchange('trade',lead,A);binding.update()
+  x.advance(3604)
+  assert.match(x.s.receipt(A,1).body,/biryani till at Aunty’s Kitchen, University Shops Plaza, 2026-09-18 14:00–22:00/)
+  assert.equal(c.data.employment.phase,'vacancy')
+  assert.equal(c.data.employment.paid,0)
+  c.data.employment.phase='booked';binding.update()
+  assert.equal(x.s.receipt(A,1).current,false)
+  binding.stop()
+},{grants:false}))
+
+test('committed resident evidence triggers offscreen work and only the readers in the owner roster',()=>trial(x=>{
+  const source='uw-course-timetable',key='F26/CS/002',group=JSON.stringify(['class',source,key])
+  const live=liveSources({state:x.f.city},homeStart({...x.clock.now(),minute:1023},town),x.r,x.phone,x.clock)
+  x.access.current=live.current
+  const binding=live.bind(x.s)
+  const batch={owner:source,kind:'class',revision:1,key,label:'CS',members:[B,C,D].map(id=>({id,read:id!==D,post:true,enrolled:true}))}
+  const event={source,key:'lab',revision:1,kind:'room',detail:'DC 10',observed:U,until:U+3600000,
+    evidence:'lab/1',audience:[C,D],speaker:B,group}
+  const changes=[['chat-roster/'+key,batch],['chat/lab',event]].map(([key,value])=>({kind:'fact',id:B,provider:source,key,value,version:1}))
+  assert.equal(x.r.commit(source,1,{[B]:x.r.get(B).revision},changes).status,'committed')
+  binding.update();x.advance(2052)
+  assert.match(x.s.receipt(C,1).body,/DC 10/)
+  assert.equal(x.s.receipt(D,1),undefined);assert.equal(x.s.receipt(A,1),undefined)
+  assert.equal(x.phone.contacts(B).length,0)
+  binding.stop()
+},{grants:false}))
+
+test('a queued class note stays scoped across a new member, expiry and reconnect',()=>trial(x=>{
+  const key=JSON.stringify(['class','course','2026/2'])
+  const roster=(revision,people)=>{
+    const batch={kind:'class',owner:'course',key:'2026/2',label:'Algorithms',revision,
+      members:people.map(id=>({id,read:true,post:true,enrolled:true,...(id===B?{end:U+100}:{})}))}
+    assert.equal(x.s.roster({producer:'course',serial:revision,expected:x.s.revision(),instant:x.clock.now().instant,
+      event:'course'+revision,batch}).status,'committed')
+  }
+  roster(1,[A,B,C]);x.radio(0)
+  x.issue('send',{body:'Bring your notes.'},'committed',A,key)
+  x.advance(20);roster(2,[A,B,C,D]);x.reload()
+  x.advance(100);x.radio(4)
+  assert.equal(x.s.receipt(C,1).delivered,U+100)
+  for(const id of [B,D])assert.equal(x.s.receipt(id,1),undefined)
+  assert.equal(x.s.receipt(A,1).status,'delivered')
+  assert.equal(x.f.phone.plan().used,0)
+  assert.equal(x.s.unread(B),0)
+  assert.equal(x.s.history(C,key)[0].legs,undefined)
+  assert.equal(x.s.save().lines[0].legs.length,2)
+  const bad=x.s.save()
+  bad.groups[0].members[0].interval=-1
+  assert.equal(accepts(bad),false)
+},{grants:false}))
+
+test('skip across an observed chore and a read, then restore without a duplicate social result',()=>trial(x=>{
+  const f={source:'social-roommates',key:'pan',kind:'dishes',evidence:'seen',revision:1,observed:U,used:U,
+    speaker:B,responsible:C,object:'the pan',audience:[C],until:U+60*60000}
+  assert.equal(x.s.publish(f).status,'committed')
+  const before=x.s.save()
+  x.f.preview(U+35*60000)
+  assert.deepEqual(x.s.save(),before)
+  x.advance(35*60000)
+  assert.deepEqual(x.rows().map(l=>l.sent-U),[1802052,1803820])
+  for(const actor of [B,C])assert.deepEqual(x.social.read(actor,actor===B?C:B).tuple,[3,4,1,0,0])
+  x.reload()
+  assert.deepEqual(x.social.read(B,C).tuple,[3,4,1,0,0])
+  assert.equal(x.rows().length,2)
+}))
+
+test('exactly one hour grants the overnight duty exception and one more millisecond waits',()=>{
+  const start=U+357*60000
+  for(const extra of [0,1])trial(x=>{
+    const at=start+3600000+extra
+    x.s.publish({source:'work',key:'other-city',kind:'shift',site:'Kitchener',job:'desk',evidence:'staffing',revision:1,
+      observed:start,speaker:B,audience:[A],until:at,start:at,end:at+3600000,
+      workers:[{id:A,eligible:true,available:true,qualified:true,freeAt:start}]})
+    x.advance(3604)
+    assert.equal(x.rows().length,extra?0:1)
+    x.advance(3605)
+    assert.equal(x.rows()[0].sent,start+3604+extra)
+  },{start})
+})
+
+test('two named group invitees respond privately without acquiring numbers or scoring bystanders',()=>trial(x=>{
+  const group=JSON.stringify(['team','athletics','swim/varsity/2026'])
+  const members=[A,B,C,D].map(id=>({id,post:true,read:true,enrolled:true}))
+  assert.equal(x.s.roster({producer:'athletics',serial:1,expected:0,event:'team',instant:U,
+    batch:{kind:'team',key:'swim/varsity/2026',owner:'athletics',revision:1,label:'Swim',members}}).status,'committed')
+  const fact={source:'athletics',key:'meal',kind:'social',group,evidence:'training/2',revision:1,observed:U,
+    speaker:B,audience:[C,D],slots:[{activity:'lunch',place:'Uptown',start:U+3600000,end:U+5400000,route:true,liked:true}],until:U+3600000}
+  assert.equal(x.s.publish(fact).status,'committed')
+  x.advance(720000+3604)
+  assert.equal(x.s.receipt(A,1),undefined)
+  x.advance(720000+3604+1518)
+  const history=x.s.history(B,group)
+  assert.equal(history.length,3)
+  for(const who of [C,D]){
+    const rows=x.s.history(who,group)
+    assert.deepEqual(rows.map(v=>v.from),[B,who])
+    assert.equal(rows[0].read,U+720000+3604+918)
+    assert.equal(rows[1].parent,1)
+    assert.equal(rows[1].intent,'yes')
+    assert.deepEqual(x.social.read(who,B).tuple,[3,4,1,0,0])
+    assert.equal(x.phone.contact(who,B),undefined)
+  }
+  assert.deepEqual(x.social.read(C,D).tuple,[2,3,1,0,0])
+  x.reload()
+  assert.equal(x.s.history(B,group).length,3)
+},{grants:false}))
+
+test('an interrupted opener restarts, while cleaning an offline request cancels its admission',()=>trial(x=>{
+  const fact={source:'social-roommates',key:'pan',kind:'dishes',evidence:'seen',revision:1,observed:U,used:U-1800000,
+    speaker:B,responsible:C,object:'the pan',audience:[C],until:U+3600000}
+  x.s.publish(fact)
+  x.advance(2051);x.set({busy:true});x.advance(3000)
+  x.set({busy:false,offline:true})
+  x.advance(5051);assert.equal(x.rows().length,0)
+  x.advance(5052);assert.equal(x.s.receipt(B,1).status,'queued')
+  x.reload()
+  x.s.publish({...fact,revision:2,resolved:true})
+  x.set({offline:false})
+  assert.equal(x.s.receipt(B,1).status,'failed')
+  assert.deepEqual(x.s.save().voices,{})
+  assert.equal(x.s.unread(C),0)
+}))
+
+test('an otherwise idle phone withdraws choices at expiry without changing sent words',()=>trial(x=>{
+  const at=U+60000
+  x.s.publish({source:'work',key:'desk',kind:'shift',site:'Kitchener',job:'desk',evidence:'staffing',revision:1,
+    observed:U,speaker:B,audience:[A],until:at,start:at,end:at+3600000,
+    workers:[{id:A,eligible:true,available:true,qualified:true,freeAt:U}]})
+  x.advance(3604);x.issue('read',{message:1})
+  const body=x.s.receipt(A,1).body
+  x.advance(59999);assert.equal(x.s.choices(A,1).length,3)
+  x.advance(60000);assert.deepEqual(x.s.choices(A,1),[])
+  assert.equal(x.s.receipt(A,1).current,false)
+  x.issue('respond',{parent:1,intent:'answer',body:'I’ll help.'},'invalid')
+  x.reload();assert.equal(x.rows().length,1);assert.equal(x.s.receipt(A,1).body,body)
+}))
+
+for(const change of ['blocked before send','blocked while queued','expired while queued'])
+test('a directed group reply stays private when '+change,()=>trial(x=>{
+  const group=JSON.stringify(['staff','work','store/branch'])
+  const members=[A,B,C].map(id=>({id,post:true,read:true,enrolled:true}))
+  x.s.roster({producer:'work',serial:1,expected:0,event:'staff',instant:U,
+    batch:{kind:'staff',key:'store/branch',owner:'work',revision:1,label:'Branch',members}})
+  x.set({onDuty:[C]})
+  x.s.publish({source:'work',key:'relief',kind:'shift',site:'Kitchener',job:'stock',evidence:'rota',revision:1,
+    observed:U,speaker:B,audience:[A,C],group,until:U+60000,start:U+60000,end:U+3600000,
+    workers:[A,C].map(id=>({id,eligible:true,available:true,qualified:true,freeAt:U}))})
+  x.advance(3604);x.issue('read',{message:1},'committed',A,group)
+  const reply={parent:1,intent:'answer',body:'When?',audience:[B,C]}
+  if(change==='blocked before send'){
+    x.exchange('block',A,B)
+    x.issue('respond',reply,'unavailable',A,group)
+    assert.equal(x.rows().length,1)
+  }else{
+    x.radio(0)
+    x.issue('respond',reply,'committed',A,group)
+    assert.equal(x.s.receipt(A,2).status,'queued')
+    x.reload()
+    if(change==='expired while queued')x.advance(60000)
+    else{x.exchange('block',A,B);x.exchange('unblock',A,B)}
+    x.radio(4);x.reload()
+    assert.equal(x.s.receipt(A,2).status,'failed')
+    assert.equal(x.s.receipt(C,2),undefined)
+  }
+  assert.equal(x.s.unread(C),1)
+},{grants:false}))
+
+test('private location permission and the place are rechecked after moving during a turn',()=>trial(x=>{
+  let location='Waterloo'
+  x.access.place=()=>location
+  const send=x.issue('send',{intent:'location'})
+  x.advance(1034);location='Kitchener';x.advance(1768)
+  assert.equal(x.rows()[1].body,'I’m at Kitchener.')
+  const saved=x.s.save()
+  const oldKey=JSON.stringify(['send',JSON.stringify(send,Object.keys(send).sort())])
+  assert.equal(saved.receipts[0].key,oldKey)
+  x.reload();assert.equal(x.s.send(send).status,'duplicate')
+  x.advance(60000);x.issue('send',{intent:'location'})
+  x.advance(61034);location=undefined;x.advance(61768)
+  assert.match(x.rows()[3].body,/private/)
+  assert.ok(!x.rows()[3].body.includes('Kitchener'))
+}))

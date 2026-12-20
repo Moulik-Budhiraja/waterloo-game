@@ -1,3 +1,8 @@
+import {liveSources} from './live.ts'
+import {bindNews,type News} from './gossip.ts'
+import {admitWords,compose as composeWords,purposes} from './voice.ts'
+import {Perception} from '../perception/index.ts'
+import {network as newsNetwork} from '../reputation-and-gossip/news.ts'
 import {copy} from '../localized-text-system/screen.ts'
 import {literal,ref,type Reference} from '../localized-text-system/index.ts'
 import {bindLines,type Line,label as words,choice as option} from '../localized-text-system/city.ts'
@@ -14,7 +19,7 @@ type Button=[string,()=>void,boolean?]
 const waits=new WeakMap<object,{promise:Promise<void>,started:()=>void}>()
 const a='player',producer='handset'
 export default {
-  id:'messaging-backend',version:1,scope:'world',requires:['phone-network-and-numbers','relationships','resident-model','save-state','game-clock'],accepts,
+  id:'messaging-backend',version:1,scope:'world',requires:['phone-network-and-numbers','relationships','resident-model','save-state','game-clock','reputation-and-gossip'],accepts,
   async setup(ctx){
     const {city,signal}=ctx,{devices,panel}=city
     const delay=waits.get(city)
@@ -35,8 +40,15 @@ export default {
       const h=link.homes.s
       if(actor==='p0003'&&to===a&&h.phase==='agreed'&&h.inventory.books===actor&&instant<clock.boundary(new Date(h.date*86400000).toISOString().slice(0,10),1027))return '308 Lester Street'
     }
-    const s=messaging(clock,r,social,phone,{collection,authorised},accepts(ctx.saved)?ctx.saved:undefined,ctx.checkpoint,locked)
+    const live=liveSources(city,link.homes.s,r,phone,clock)
+    const news=ctx.get<{news:News}>('reputation-and-gossip').news
+    let gossip:ReturnType<typeof bindNews>|undefined
+    const s=messaging(clock,r,social,phone,{collection,authorised,current:live.current,answer:live.answer,held:a=>!!gossip?.busy(a)},accepts(ctx.saved)?ctx.saved:undefined,ctx.checkpoint,locked)
     ctx.onCleanup(s.stop)
+    const sources=live.bind(s)
+    ctx.onCleanup(sources.stop)
+    gossip=bindNews(news,phone,s.occupied)
+    ctx.onCleanup(gossip.off)
     const trace:unknown[]=[]
     let foreground:HTMLElement|undefined,refresh:(()=>void)|undefined,dirty=false
     ctx.onCleanup(s.subscribe(a,n=>{
@@ -55,16 +67,22 @@ export default {
       const contact=(name:string)=>ref('messaging-backend.message.body',{body:literal(name)})
       for(const l of s.threads(a))rows.set(l.peer,l.unread?
         ref('messaging-backend.contacts.new',{name:literal(l.name),count:l.unread}):contact(l.name))
+      for(const g of s.groups(a))if(g.joined&&!rows.has(g.key))rows.set(g.key,contact(g.name))
       for(const p of phone.contacts(a))if(!rows.has(p.id))
         rows.set(p.id,p.name?contact(p.name):words('messaging-backend.contacts.unnamed'))
       const buttons:Button[]=[...rows].map(([to,name])=>option(name,()=>thread(to)))
+      for(const g of s.groups(a))if(!g.joined)buttons.push(option(contact('Join '+g.name),()=>{
+        if(act(g.key,'join',{})?.status==='committed')thread(g.key)
+        else open()
+      }))
       buttons.push(option(words('phone.home.back'),()=>devices.inbox()))
       show(words('messaging-backend.page.conversations'),rows.size?words('messaging-backend.dialogue.choose-a-contact'):words('messaging-backend.dialogue.trade-numbers-to-start-a-conversation'),buttons,open)
     }
-    function act(to:string,op:Parameters<typeof s.command>[0],fields:Partial<Command>){
+    function act(to:string,op:Parameters<typeof s.command>[0]|'join'|'leave',fields:Partial<Command>){
       if(!active()||!city.open||!foreground?.isConnected)return
       const serial=s.serial(producer)+1
-      return s.command(op,{actor:a,to,producer,event:producer+serial,serial,expected:s.revision(),instant:clock.now().instant,...fields})
+      const c={actor:a,to,producer,event:producer+serial,serial,expected:s.revision(),instant:clock.now().instant,...fields}
+      return op==='join'||op==='leave'?s[op](c):s.command(op,c)
     }
     function compose(to:string,parent?:number){
       const input=document.createElement('textarea')
@@ -81,29 +99,34 @@ export default {
     }
     function thread(to:string,before:number|null=null){
       if(!active()){city.close();return}
-      const entry=phone.contact(a,to),name=entry?.name??r.known(a,to)?.name
+      const group=s.groups(a).find(g=>g.key===to&&g.joined)
+      const entry=group?undefined:phone.contact(a,to),name=group?.name??entry?.name??r.known(a,to)?.name
       const contact=()=>literal(name??copy('messaging-backend.contacts.former'))
-      const lines=s.history(a,pair(a,to),before)
+      const lines=s.history(a,group?to:pair(a,to),before)
       const buttons:Button[]=[]
       const send=(intent:'location'|'collection')=>{act(to,'send',{intent});thread(to)}
-      if(entry){
+      if(entry||group?.post){
         if(collection(to,a,clock.now().instant))buttons.push(option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
         const q=[...lines].reverse().find(l=>s.choices(a,l.id).length)
         if(q){
           const reply=(intent:'decline'|'clarify')=>{act(to,'respond',{intent,parent:q.id});thread(to)}
           buttons.push(option(words('messaging-backend.choice.answer'),()=>compose(to,q.id)),option(words('messaging-backend.choice.decline'),()=>reply('decline')),option(words('messaging-backend.choice.ask-for-details'),()=>reply('clarify')))
         }
-        buttons.push(option(words('messaging-backend.choice.where-are-you'),()=>send('location')),option(words('city.dialog.text'),()=>compose(to)))
+        if(entry)buttons.push(option(words('messaging-backend.choice.where-are-you'),()=>send('location')))
+        buttons.push(option(words('city.dialog.text'),()=>compose(to)))
       }
       for(const l of lines)if(l.status==='queued')buttons.push(option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
       if(lines.length===50)buttons.push(option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
       if(before)buttons.push(option(words('messaging-backend.choice.newest'),()=>thread(to)))
+      if(group)buttons.push(option(ref('messaging-backend.message.body',{body:literal('Leave '+group.name)}),()=>{
+        act(to,'leave',{});open()
+      }))
       buttons.push(option(words('phone.home.back'),open))
       const text=lines.map(l=>{
         const m=clock.at(l.created).minuteOfDay
-        const body=literal(l.body)
+        const body=literal(l.current===false?l.body+' (No longer current)':l.body)
         return l.from===a?ref('messaging-backend.thread.outgoing',{time:m,body,status:l.status}):
-          ()=>ref('messaging-backend.thread.received',{time:m,name:contact(),body})
+          ()=>ref('messaging-backend.thread.received',{time:m,name:group?literal(l.author):contact(),body})
       })
       show(name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons,()=>thread(to,before))
       const body=foreground
@@ -125,7 +148,7 @@ export default {
         if(!active()||!city.open||!body?.isConnected||document.visibilityState!=='visible')return
         const bounds=viewport.getBoundingClientRect()
         for(const [i,l] of lines.entries()){
-          if(l.to!==a||l.read)continue
+          if(l.from===a||l.read!==undefined)continue
           const rect=spans[i].getBoundingClientRect()
           if(rect.bottom>bounds.top&&rect.top<bounds.bottom&&act(to,'read',{message:l.id})?.status==='committed')l.read=clock.now().instant
         }
@@ -138,7 +161,8 @@ export default {
     }
     let release=()=>{}
     const qa=link.qa&&['localhost','127.0.0.1'].includes(location.hostname)?{
-      reset:messaging,seed:messaging,command:s.command,service:s,snapshot:s.save,trace:()=>structuredClone(trace),
+      Perception,newsNetwork,bindNews,liveSources,compose:composeWords,admitWords,purposes,
+      reset:messaging,seed:messaging,roster:s.roster,facts:s.topic,availability:s.refresh,command:s.command,service:s,snapshot:s.save,trace:()=>structuredClone(trace),
       advanceTo:(t:number)=>clock.step((t-clock.now().instant)/1000),now:()=>clock.now().instant,status:()=>status,
       fault(kind:string){
         if(kind==='setup'){
@@ -161,6 +185,7 @@ export default {
       if(foreground?.isConnected&&city.open)city.close()
     })
     return {service:s,save:s.save,teardown:s.stop,update(){
+      sources.update()
       s.update()
       if(!foreground?.isConnected||!city.open)return
       if(!active())city.close()

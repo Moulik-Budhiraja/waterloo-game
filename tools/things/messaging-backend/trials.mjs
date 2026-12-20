@@ -1,14 +1,14 @@
-export function trials(n,walk=globalThis.walk){
+export function trials(n,walk=globalThis.walk,groups){
   const A='player',B='p0003',C='p0004',D='p0001',U=Date.parse('2026-09-17T21:03:00Z')
   const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error('Expected '+JSON.stringify(b)+' got '+JSON.stringify(a))}
-  function setup(){
-    const api=walk.phoneQA,f=api.fixture(U),clock=f.clock,people=[A,B,C,D]
+  function setup({grants=true,tie={},start=U}={}){
+    const api=walk.phoneQA,f=api.fixture(start),clock=f.clock,people=[A,B,C,D]
     const town=structuredClone(walk.homes.town)
     for(const p of town.people)if(people.includes(p.id)){p.languages=['English'];p.shift=null}
     town.people[3].name=town.people[2].name
-    const r=walk.residents.isolated(U/60000,town)
+    const r=walk.residents.isolated(start/60000,town)
     const source=structuredClone(r.socialSource())
-    for(const a of people)for(const b of people)if(a!==b)source.ties.push([JSON.stringify([a,b]),{met:true,familiarity:2,liking:3,trust:1,interest:0,favours:0}])
+    for(const a of people)for(const b of people)if(a!==b)source.ties.push([JSON.stringify([a,b]),{...r.edge(a,b),met:true,familiarity:2,liking:3,trust:1,interest:0,favours:0,...(a===B&&b===C?tie:{})}])
     const social=walk.relationshipProbe.reset({...r,socialSource:()=>source})
     const lines=api.isolated(r,undefined,[],()=>{})
     const route=api.provider(f.phone,lines,()=>'outside')
@@ -22,11 +22,12 @@ export function trials(n,walk=globalThis.walk){
         from,to,kind,left:'give',right:'accept',origin:'meeting'})
       eq(typeof result,'object')
     }
-    for(const [i,a] of people.entries())for(const b of people.slice(i+1))exchange('trade',a,b)
+    if(grants)for(const [i,a] of people.entries())for(const b of people.slice(i+1))exchange('trade',a,b)
     clock.subscribe('trial',e=>r.advanceTo(Math.floor(('instant' in e?e.instant:e.reached)/60000)))
-    const state={busy:false,offline:false,logout:false},events=[]
-    const access={busy:a=>a===B&&state.busy,authorised:a=>a!==A||!state.logout,
-      online:a=>a!==B||!state.offline,place:(a,b)=>a===B&&b===A?'308 Lester Street':undefined}
+    const state={busy:false,offline:false,logout:false,away:[],onDuty:[],interest:.5,answer:{},free:0},events=[]
+    const access={busy:(a,t)=>a===B&&state.busy||state.onDuty.includes(a)||a===C&&t<start+state.free,authorised:a=>a!==A||!state.logout,
+      interest:()=>state.interest,answer:()=>state.answer,
+      online:a=>!state.away.includes(a)&&(a!==B||!state.offline),place:(a,b)=>a===B&&b===A?'308 Lester Street':undefined}
     let s
     function reload(){
       const saved=s?.save()
@@ -35,7 +36,7 @@ export function trials(n,walk=globalThis.walk){
       for(const a of people)s.subscribe(a,e=>events.push(e))
     }
     reload()
-    const advance=t=>{eq(f.advanceTo(U+t),U+t);s.update()}
+    const advance=t=>{eq(f.advanceTo(start+t),start+t);s.update()}
     const issue=(op='send',fields={},expected='committed',actor=A,to=B)=>{
       const serial=s.serial('test')+1
       const c={actor,to,serial,producer:'test',event:'event'+serial,instant:clock.now().instant,expected:s.revision(),...fields}
@@ -51,8 +52,9 @@ export function trials(n,walk=globalThis.walk){
     }
     const set=changes=>{Object.assign(state,changes);s.refresh()}
     const close=()=>{s.stop();route.stop();lines.stop();social.stop();r.stop();f.phone.stop();clock.stop()}
-    return {get s(){return s},f,events,advance,issue,score,radio,set,reload,exchange,close,rows:()=>s.save().lines}
+    return {get s(){return s},r,phone,clock,social,f,access,events,advance,issue,score,radio,set,reload,exchange,close,rows:()=>s.save().lines}
   }
+  if(n>=4)return groups(n,setup,eq,walk)
   if(n===2){
     for(const t of [1033,1100]){
       const x=setup(),q={intent:'location'}
