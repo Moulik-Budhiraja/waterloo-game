@@ -47,7 +47,7 @@ export function volume(h:Hull){
  return Math.abs(result)
 }
 export type Part={id:string,finish:string,hull:Hull,mass:number,rest?:Hull,link?:string,stock?:string,grip?:Point}
-export function fit(b:Bill,parts:Map<string,import('three').Object3D>){
+export function fit(b:Bill,parts:Map<string,import('three').Object3D>,continuous?:ReadonlySet<string>){
  const sections=new Map<string,Polygon>()
  for(const [name,m] of parts){
   if(!(m instanceof Mesh)||m.userData.ends!=='0,1000')throw Error('Missing rings '+name)
@@ -87,6 +87,10 @@ export function fit(b:Bill,parts:Map<string,import('three').Object3D>){
    if(!h.length)continue
    const exclusions=r.kind==='casing'?b.cuts.slice(b.openings.length):b.cuts
    for(const cut of exclusions.reduce((hs,c)=>hs.flatMap(o=>remove(o,c)),[h])){
+    if(continuous?.has(r.id)){
+     result.push({id:r.id+'@run',finish:'trim'+b.p.era,hull:cut,mass:volume(cut)*6e-7})
+     continue
+    }
     const points=cut.flat()
     const cells=(axis:'x'|'y',offset:number)=>{
      const values=points.map(p=>(p[axis]+offset)/406.4)

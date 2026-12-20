@@ -1,3 +1,4 @@
+import type {Wear} from '../material-library/catalog.ts'
 import {ShapeUtils,Vector2} from 'three'
 export type Point=[number,number]
 export type Polygon=Point[]
@@ -55,7 +56,9 @@ export function split(length:number,stock=3657.6){
 }
 type Substrate='plaster'|'drywall'
 type Cover='neutral'|'sage'|'clay'|'paper'
+export type Run='wall'|'back'|'floor'|'ceiling'|'trim'|'door'
 export type Plan={
+ wearByRun?:Partial<Record<Run,Wear>>,runIds?:Partial<Record<Run,string>>,
  revision?:string,city:string,building:string,level:string,room:string,edge:string,neighbour?:string,origin:Vec,yaw:number,
  outline:Polygon,holes:Polygon[],length:number,height:number,plenum:number,use:string,year?:number,seed:number,
  surfaces:('floor'|'wall'|'ceiling')[],openings:{x:number,type:'large'|'compact'|'fold',hand:'left'|'right',swing:'in'|'out',height?:number,leaf?:'panelled'|'flush'|'bifold',painted?:boolean}[],
@@ -78,12 +81,14 @@ export type Trim={id:string,kind:'base'|'crown'|'casing',side:number,start:Point
 export function planShell(input:Plan){
  const p=structuredClone(input)
  JSON.stringify(p,(_,v)=>{if(typeof v==='number'&&!Number.isFinite(v))throw Error('nonfinite part');return v})
- if(![p.city,p.building,p.level,p.room,p.edge,p.use].every(x=>x?.trim())||p.seed!==(p.seed>>>0)||p.origin.length!==3||
-  p.room===p.neighbour||new Set(p.surfaces).size!==p.surfaces.length||!floors.includes(p.floor)||!profiles[p.era])throw Error('identity or assignment')
+ if(![p.city,p.building,p.level,p.room,p.edge,p.use,p.neighbour??p.room].every(x=>x?.trim()&&!x.includes('\0'))||p.seed!==(p.seed>>>0)||p.origin.length!==3||
+  p.room===p.neighbour||!p.surfaces.length||new Set(p.surfaces).size!==p.surfaces.length||!floors.includes(p.floor)||!profiles[p.era])throw Error('identity or assignment')
  if(![p.length,p.height,p.yaw,p.plenum,...p.origin].every(Number.isFinite)||!['rect','square','smooth','popcorn'].includes(p.ceiling)||
   ![p.substrate,p.back??p.substrate].every(k=>['plaster','drywall'].includes(k))||![p.cover,p.backCover??p.cover].every(k=>['neutral','sage','clay','paper'].includes(k))||
   !p.surfaces.every(k=>['wall','ceiling','floor'].includes(k))||!['clean','used','worn'].includes(p.wear))throw Error('finish or dimension')
  for(const pair of [p.corners?.front,p.corners?.back])if(pair&&pair.some(angle=>angle<=0||angle>Math.PI))throw Error('invalid inside corner')
+  if(Object.values(p.wearByRun??{}).some(w=>!['clean','used','worn'].includes(w))||
+  Object.values(p.runIds??{}).some(r=>!r?.trim()||r.includes('\0')))throw Error('invalid surface run')
  const owner=[p.city,p.building,p.level,p.neighbour&&p.neighbour<p.room?p.neighbour:p.room,p.edge].map(encodeURIComponent).join('/')
  const L=p.length*1000,H=p.height*1000,X=-L/2,runs=split(L),courses=split(H,2438.4)
  const outline=convex(valid(mm(p.outline),'outline')),holes=p.holes.flatMap(v=>convex(valid(mm(v),'hole')))
@@ -94,7 +99,7 @@ export function planShell(input:Plan){
  const width=(s:Substrate)=>s==='plaster'?22:12.7
  const near=width(p.substrate),depth=near+89+width(p.back??p.substrate)
  const openings=p.openings.map(o=>{
-  if(!Number.isFinite(o.x)||!['left','right'].includes(o.hand)||!['in','out'].includes(o.swing)||!['large','compact','fold'].includes(o.type))throw Error('opening')
+  if(!p.surfaces.includes('wall')||!Number.isFinite(o.x)||!['left','right'].includes(o.hand)||!['in','out'].includes(o.swing)||!['large','compact','fold'].includes(o.type))throw Error('opening')
   const w=o.type==='compact'?768:o.type==='fold'?812.8:818.8,h=o.height===undefined?(o.type==='compact'?1994.2:2045):1000*o.height
   const leaf=o.leaf??(o.type==='fold'?'bifold':undefined)
   if(leaf&&(!['panelled','flush','bifold'].includes(leaf)||(leaf==='bifold')!==(o.type==='fold')||

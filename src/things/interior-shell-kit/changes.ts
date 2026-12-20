@@ -15,8 +15,10 @@ export function initialChanges(b:Bill):Changes{
  const p=b.p
  const finish=[p.substrate+p.cover,(p.back??p.substrate)+(p.backCover??p.cover),p.floor,p.ceiling,b.stock,
   ...b.openings.filter(o=>o.leaf).map(o=>o.leaf==='panelled'&&!o.painted?'oak':'painted')]
+ const entries=(o:object|undefined)=>Object.entries(o??{}).sort(([a],[b])=>a<b?-1:a>b?1:0)
  const stockGeneration=JSON.stringify([2,b.stock,p.length,p.height,p.seed,p.crown,p.outline,p.holes,b.cuts,
-  b.openings.map(o=>[o.id,o.type,o.hand,o.swing,o.leaf]),finish])
+  b.openings.map(o=>[o.id,o.type,o.hand,o.swing,o.leaf]),finish,
+  ...(p.wearByRun||p.runIds?[entries(p.wearByRun),entries(p.runIds)]:[])])
  return {version:1,owner:b.owner,stock:b.stock,source:p.revision??'1',stockGeneration,finish,wear:p.wear,
   revision:0,conditions:{},doors:{},removed:[],receipts:[]}
 }

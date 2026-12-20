@@ -1,15 +1,29 @@
 import * as T from 'three'
+import {sessions} from '../world-streaming/ground.ts'
+import {storeys,entranceLevel} from '../../levels.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {loadLevel} from '../asset-pipeline/index.ts'
 import * as kit from './index.ts'
+import {stress} from './stress.ts'
+import {inspection} from './inspection.ts'
 import {fixturePhysics} from './qa.ts'
 type Game={freeze():void,render():void,shellQA?:unknown}
 export default {
  id:'interior-shell-kit',requires:['asset-pipeline','material-library'],
  setup(ctx){
-  const bridge=graphics.get(ctx.gfx),service={planShell:kit.planShell,openShell:kit.openShell}
+  // A streamed plan contains resident pages only. The flight survey retains
+  // each original row, including blocks omitted from the low-detail map.
+  async function survey(){
+   const session=sessions.get(ctx.plan)
+   return session?session.aerial(-2048,-2048,2048,2048):ctx.plan.data
+  }
+  const bridge=graphics.get(ctx.gfx),service=kit.shellService(survey,ctx.signal,p=>{
+   const l=ctx.plan.layouts.find(l=>String(l.b.id)===p.building)
+   if(!l||!(l.b.shop||l.b.visit||ctx.rooms.live.has(l)))return false
+   return p.level==='ground'||p.level===String(entranceLevel(l))||storeys(l).some(n=>String(n)===p.level)
+  })
   if(!bridge||!['localhost','127.0.0.1'].includes(location.hostname)||!new URLSearchParams(location.search).has('qa'))return {service}
   const game=()=>(window as unknown as {walk?:Game}).walk
   const saved=ctx.camera.clone()
@@ -30,7 +44,7 @@ export default {
   }
   const providers={
    parent:ctx.scene,renderer:bridge.renderer,camera:ctx.camera,
-   register:lab.register,foley:lab.foley,released:lab.released,
+   compareLevels:true,register:lab.register,foley:lab.foley,released:lab.released,
    manifest:(data:unknown)=>fault==='manifest'?{}:data,
    decode:async(...args:Parameters<typeof loadLevel>)=>{
     if(fault==='decode'&&args[2]===1)throw Error('decode level 1')
@@ -43,20 +57,25 @@ export default {
    else{
     // Look up the decoder at call time so the late-delivery gate also
     // intercepts refreshes on an already mounted shell.
-    shell=kit.openShell(bill,{...providers,changed,decode:(...args)=>providers.decode(...args)},ctx.signal)
+    shell=service.openShell(bill,{...providers,changed,decode:(...args)=>providers.decode(...args)},ctx.signal)
     shell.subscribe(lab.listen)
     await shell.ready
    }
    plan=next
   }
+  const inspect=inspection(ctx.scene,bridge.renderer,()=>bridge.camera??ctx.camera,()=>shell!)
+  let ownersAfter:number|null=null
   function dispose(){
+   inspect.windowBay(false)
    for(const [o,v] of hidden)o.visible=v
-   hidden.clear();resume?.();resume=undefined;shell?.release();shell=undefined;bridge!.camera=undefined
+   hidden.clear();resume?.();resume=undefined
+   if(shell){shell.release();ownersAfter=shell.materialStats().owners;shell=undefined}
+   bridge!.camera=undefined
   }
   function reset(){dispose();lab.reset();plan=fixture();game()?.freeze();saved.copy(ctx.camera);isolate()}
   function stats(){
    const read=shell?.read()
-   return {generation:read?.generation??0,bindings:read?.ranges??0,...lab.stats(),
+   return {ownersAfter,generation:read?.generation??0,bindings:read?.ranges??0,...lab.stats(),
     nodes:ctx.scene.children.filter(o=>o.name.startsWith('shell/')).length,cost:shell?.cost()??null,degraded:read?.degraded??false}
   }
   function probe(){
@@ -90,14 +109,41 @@ export default {
     wall:front&&shell.surfaceAt(front),ceiling,normal:ceiling?shell.sample(ceiling):null,
     runs:b.runs,wear:plan.wear,seed:plan.seed}
   }
-  const qa={reset,mount,force:mount,probe,stats,dispose,
+  const qa={...inspect,inventory:service.inventory,reset,
+   stress:()=>stress(bridge.renderer,ctx.scene,shell!,inspect.level,()=>game()!.render()),mount,force:mount,probe,stats,dispose,
+   async automatic(city:string,year:number,use:string,floor:number){
+    dispose();lab.reset();isolate()
+    const {era,cover,substrate,ceiling,crown,wear,floor:old,...stock}=fixture()
+    const request={...stock,city,year,use,openings:kit.fixture().openings}
+    const chosen=kit.selectShell(request,{floor})
+    const registration=service.request([chosen],()=>providers)
+    shell=registration.handles[0]
+    shell.subscribe(lab.listen)
+    await registration.ready
+    plan=registration.bills[0].p
+    return {selection:plan,hit:shell.read().layers.find(p=>p.id.startsWith('floor/')||p.id==='support'&&chosen.floor==='concrete')?.finish}
+   },
+   legacyGuard(){
+    const room=ctx.rooms.active
+    if(!room)throw Error('no active room')
+    const b=kit.planShell({...fixture(),building:String(room.l.b.id),level:String(room.level)})
+    try{
+     const other=service.openShell(b,providers)
+     void other.ready.catch(()=>{});other.release()
+     return false
+    }catch(e){return String(e).includes('legacy room')}
+   },
    poseDoor:lab.poseDoor,contact:lab.contact,repair:lab.repair,
    change:(change:kit.Change)=>shell!.applyPart(change),
    async restore(changed:kit.Changes){dispose();lab.reset();await mount({},changed);return probe()},
    clearLog:lab.reset,
    pose(name:string){
-    isolate()
+    isolate();inspect.pose(name)
     const c=bridge.camera=saved.clone()
+    if(['F1','F2','F3'].includes(name)){
+     c.position.set(57.8,[24.311775,79.311775,202][Number(name[1])-1],58.1)
+     c.rotation.set(-Math.PI/2,0,0,'YXZ')
+    }
     if(name==='W'){c.position.set(63,10.5,62);c.lookAt(57.8,6.5,55.7)}
     if(name==='detail'){c.position.set(57.65,6.22,56.5);c.lookAt(58.2,5.89,55.1)}
     if(name==='door'){c.position.set(57.92,6.55,57.71);c.lookAt(58.57,6.45,55.1)}

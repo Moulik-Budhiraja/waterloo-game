@@ -1,3 +1,4 @@
+import {catalogue,parity,performanceCase} from './coverage.mjs'
 import {motion} from './motion.mjs'
 import {withViewBuild} from '../../build.mjs'
 import {spawn} from 'node:child_process'
@@ -11,8 +12,12 @@ import assert from 'node:assert/strict'
 import {floors,rect} from '../../../src/things/interior-shell-kit/plan.ts'
 const flag=k=>process.argv[process.argv.indexOf(k)+1]
 const output=resolve(flag('--out')),cases=flag('--case').split(',').map(Number)
-assert(cases.every(id=>[1,2,3,4,5,6,7].includes(id))&&process.argv.includes('--out')&&output!==process.cwd()&&!output.startsWith(process.cwd()+'/'))
+const profile=process.argv.includes('--profile')
+if(profile)assert(cases.length===1&&cases[0]===4&&process.argv.includes('--paired'))
+assert(cases.every(id=>[1,2,3,4,5,6,7,8,9,10].includes(id))&&process.argv.includes('--out')&&output!==process.cwd()&&!output.startsWith(process.cwd()+'/'))
 mkdirSync(output,{recursive:true})
+const matrix=cases.includes(8)?(await import('./audit.mjs')).combinations():undefined
+if(matrix)console.log(matrix)
 await withViewBuild(output,async root=>{
  for(const id of cases){
  const out=cases.length===1?output:join(output,String(id))
@@ -27,7 +32,7 @@ await withViewBuild(output,async root=>{
   const errors=[]
   page.on('pageerror',e=>{errors.push(e.message);console.error(e)})
   page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,3000))}})
-  page.setDefaultTimeout(90000)
+  page.setDefaultTimeout(180000)
   const clock=Date.parse('2026-10-06T17:00:00Z')
   await page.clock.setFixedTime(new Date(clock))
   await page.route('**/conditions',route=>route.fulfill({json:{clock,report:null,stale:false}}))
@@ -87,7 +92,7 @@ await withViewBuild(output,async root=>{
    return {calls,triangles,textures,median:times[9],p95:times[18]}
   })
   await frame(0)
-  if(id===4)log.before=await measure()
+  if(id===4&&!profile)log.before=await measure()
   const opening={x:.8128,hand:'left',swing:'in',type:'large',leaf:'panelled'}
   await page.evaluate(p=>capture.prepare({'interior-shell-kit':p},37),{openings:[id>=4?opening:{...opening,leaf:undefined}]})
   const first=await frame(1)
@@ -95,7 +100,7 @@ await withViewBuild(output,async root=>{
   const same=(a,b)=>assert(readFileSync(join(out,a+'.png')).equals(readFileSync(join(out,b+'.png'))),a+' differs from '+b)
   same('1-C','3-C')
   assert(!first.degraded&&first.nodes===1&&first.groups===1)
-  if(id===4)log.mounted=await measure()
+  if(id===4&&!profile)log.mounted=await measure()
   if(id===4&&process.argv.includes('--paired')){
    // Alternate which measurement comes first to expose device-wide drift
    // during the two longer sequential samples. Keep scene residency fixed.
@@ -132,7 +137,10 @@ await withViewBuild(output,async root=>{
     await walk.materialQA.settled()
    })
   }
-  if(id>=4)await motion({id,opening,call,frame,log,returnTrip})
+  if(id===8){log.matrix=matrix;await catalogue({page,call,frame,log,out})}
+  if(id===9)await parity({page,call,out,log,errors})
+  if(id===10)await performanceCase({page,call,out,log,errors})
+  if(id>=4&&id<=7&&!profile)await motion({id,opening,call,frame,log,returnTrip})
   if(id===1){
    const p=await frame(4)
    assert(p.clear&&Math.abs(p.width-818.8)<.01&&Math.abs(p.height-2045)<.01&&Math.abs(p.depth-114.4)<.01&&p.base===184)
@@ -212,7 +220,12 @@ await withViewBuild(output,async root=>{
   assert(!released.groups&&!released.bindings&&!released.nodes&&!released.shapes)
   log.released=released
   writeFileSync(join(out,'results.json'),JSON.stringify(log,null,2))
-  console.log('PASS',id)
+  assert.equal(errors.length,0)
+  const over=Object.keys(log.paired??{}).filter(view=>log.paired[view].timing===false)
+  if(id===10&&over.length){
+   console.warn('Case 10 incremental timing limit exceeded at',over.join(', '))
+   process.exitCode=1
+  }else console.log(profile?'PROFILE only':'PASS',id)
  }finally{
   await page?.evaluate(()=>window.walk?.shellQA?.dispose()).catch(()=>{})
   try{await browser?.close()}finally{server.kill()}

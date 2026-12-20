@@ -3,11 +3,17 @@ import {readAsset,loadLevel,partsFor,shapesFor,socketsFor,costFor} from '../asse
 import {openMaterials,surfaceAt,sampleSurface} from '../material-library/index.ts'
 import {acquire,batch} from './finishes.ts'
 import {fit,type Part} from './fit.ts'
-import type {Bill,Vec} from './plan.ts'
+import {planShell,type Bill,type Vec} from './plan.ts'
 import {fitDoor,readCuts,resolvePose,home,dimensions,type Stock,type DoorCommand} from './doors.ts'
 import {assembly,applyChange,adopt,breaches,profile,type Changes,type Change,type Assembly} from './changes.ts'
+import {inventory,assignments,planRooms} from './inventory.ts'
+import type {Request} from './selection.ts'
+import {compact} from './detail.ts'
+import {project,choose,type View} from '../level-of-detail/policy.ts'
 import {torn} from './marks.ts'
 export * from './plan.ts'
+export * from './selection.ts'
+export * from './inventory.ts'
 export {profile} from './changes.ts'
 export type {Change,Changes,DoorCommand,Part}
 
@@ -15,10 +21,10 @@ export type Registration={replaceParts:(parts:Part[],revision:number)=>void,rele
 type Release=NonNullable<ReturnType<typeof applyChange>>['released'][number]
 export type Providers={parent:T.Object3D,renderer:T.WebGLRenderer,camera:T.Camera,
  register?:(id:string,group:T.Group,parts:Part[])=>Registration|(()=>void),
- barrier?:(pending:Promise<void>)=>void,changed?:Changes,
+ barrier?:(pending:Promise<void>)=>void,changed?:Changes,compareLevels?:boolean,
  released?:(group:Release&{pose:number[]})=>void,foley?:(event:object)=>void,
  manifest?:(value:unknown)=>unknown,validated?:()=>Promise<void>,decode?:typeof loadLevel}
-const owners=new WeakMap<T.Object3D,Set<string>>()
+const owners=new WeakMap<T.WebGLRenderer,Set<string>>()
 
 function position(records:ReturnType<typeof batch>,a:Assembly){
  for(const {mesh} of records.values()){
@@ -33,31 +39,36 @@ function position(records:ReturnType<typeof batch>,a:Assembly){
 export function openShell(initial:Bill,providers:Providers,signal:AbortSignal){
  signal.throwIfAborted()
  const {parent,renderer,camera}=providers
- const taken=owners.get(parent)??new Set<string>()
- const keys=initial.p.surfaces.map(k=>k==='wall'?initial.owner:[initial.p.city,initial.p.building,initial.p.level,initial.p.room,k].join('/'))
+ const taken=owners.get(renderer)??new Set<string>()
+ const keys=assignments(initial)
  if(keys.some(k=>taken.has(k)))throw Error('duplicate ownership')
  let state=adopt(initial,providers.changed)
- keys.forEach(k=>taken.add(k));owners.set(parent,taken)
+ keys.forEach(k=>taken.add(k));owners.set(renderer,taken)
  const materials=openMaterials(renderer),drop=acquire()
  let token=0,closed=false,controller:AbortController|undefined,bill=initial
  let pending=false
  const listeners=new Set<(e:object)=>void>()
  const emit=(event:string,detail:object)=>listeners.forEach(f=>f({event,...detail}))
- function draw(b:Bill,cuts:Stock,a:Assembly,s:Changes){
+ function draw(b:Bill,cuts:Stock,a:Assembly,s:Changes,merged=false){
   const layer=new T.Group(),cleanup:(()=>void)[]=[]
+  // Let nearby opaque partitions establish depth before the exterior behind
+  // them. A distant or overhead shell can still be occluded by nearer stock.
+  layer.renderOrder=-1
   function dispose(){layer.removeFromParent();for(const f of cleanup.splice(0).reverse())f()}
   try{
-   const records=batch(b,a.parts.concat(torn(b,s,cuts)),materials,layer,cleanup,s)
+   const records=batch(b,a.parts.concat(torn(b,s,cuts)),materials,layer,cleanup,s,merged)
    position(records,a)
    return {layer,records,dispose}
   }catch(error){dispose();throw error}
  }
- type Active={group:T.Group,stock:Part[],cuts:Stock,a:Assembly,graphics:ReturnType<typeof draw>,generation:number,release:()=>void,
+ type Graphics=ReturnType<typeof draw>
+ type Assets=Map<string,T.Object3D>[]
+ type Active={proofs:Map<string,Partial<Record<1|2,number>>>,levels:Map<number,Graphics>,rings:Assets,leaves:Assets,level:number,group:T.Group,stock:Part[],cuts:Stock,a:Assembly,graphics:ReturnType<typeof draw>,generation:number,release:()=>void,
   registration?:Registration,stockCost:ReturnType<typeof costFor>[]}
  let active:Active|undefined,ready:Promise<void>
  function invalidate(){token++;controller?.abort()}
  async function stage(next:Bill,saved:Changes){
-  if(closed||next.owner!==initial.owner||String(next.p.surfaces)!==String(initial.p.surfaces))throw Error('invalid shell replacement')
+  if(closed||next.owner!==initial.owner||String(next.p.surfaces)!==String(initial.p.surfaces)||JSON.stringify(assignments(next))!==JSON.stringify(keys))throw Error('invalid shell replacement')
   invalidate()
   const generation=token,cancel=(controller=new AbortController()).signal
   const cleanup:(()=>void)[]=[]
@@ -81,10 +92,11 @@ export function openShell(initial:Bill,providers:Providers,signal:AbortSignal){
      levels.push(level)
      costs.push(costFor(asset,variant,i,instance,1))
     }
-    return levels[0].parts
+    return levels.map(l=>l.parts)
    }
-   const stock=fit(next,await load(next.stock,'cut'))
-   const cuts=readCuts(await load('joinery','stock'))
+   const rings=await load(next.stock,'cut'),leaves=await load('joinery','stock')
+   const stock=fit(next,rings[0])
+   const cuts=readCuts(leaves[0])
    for(const o of next.openings)if(o.leaf)stock.push(...fitDoor(o,cuts))
    await materials.ready
    cancel.throwIfAborted()
@@ -92,8 +104,12 @@ export function openShell(initial:Bill,providers:Providers,signal:AbortSignal){
    group.name='shell/'+next.owner
    group.position.set(...next.p.origin);group.rotation.y=next.p.yaw
    const a=assembly(next,stock,saved)
-   const current:Active={group,stock,cuts,a,generation,release:dispose,graphics:draw(next,cuts,a,saved),stockCost:costs}
-   cleanup.push(()=>current.graphics.dispose())
+   const current:Active={proofs:new Map(),rings,leaves,level:0,levels:new Map(),group,stock,cuts,a,generation,release:dispose,graphics:draw(next,cuts,a,saved),stockCost:costs}
+   cleanup.push(()=>{
+    current.graphics.dispose()
+    for(const value of current.levels.values())value.dispose()
+    current.levels.clear()
+   })
    group.add(current.graphics.layer)
    group.updateMatrixWorld(true)
    await renderer.compileAsync(group,camera,parent instanceof T.Scene?parent:undefined)
@@ -144,6 +160,12 @@ export function openShell(initial:Bill,providers:Providers,signal:AbortSignal){
   try{current.registration?.replaceParts(a.parts,next.revision)}
   catch(error){replacement?.dispose();throw error}
   if(pending)invalidate()
+  // Any change invalidates the view proof. Keep live sockets and hit tests at
+  // full detail even while a qualified remote representation is displayed.
+  current.level=0;current.proofs.clear()
+  current.graphics.layer.visible=true
+  for(const value of current.levels.values())value.dispose()
+  current.levels.clear()
   if(replacement){
    current.graphics.dispose()
    current.graphics=replacement
@@ -202,9 +224,71 @@ export function openShell(initial:Bill,providers:Providers,signal:AbortSignal){
   for(const release of released)providers.released?.({...release,pose:detail.pose})
   return true
  }
+ function ranges(level:number){
+  if(!active||!level)return active?.graphics
+  return active.levels.get(level)
+ }
+ function cost(level=active?.level??0){
+  const records=ranges(level)?.records
+  return {level,stock:active?.stockCost??[],draws:records?.size??0,textureBytes:0,
+   triangles:records?[...records.values()].reduce((s,r)=>s+r.mesh.geometry.attributes.position.count/3,0):0}
+ }
+ async function prepareLevel(level:number){
+  const current=active
+  if(!current||![0,1,2].includes(level))throw Error('invalid shell level')
+  if(ranges(level))return cost(level)
+  const snapshot=state,cuts=readCuts(current.leaves[level])
+  const target=level===2?compact(bill,state):{bill,rails:undefined}
+  const parts=fit(target.bill,current.rings[level],target.rails)
+  for(const o of bill.openings)if(o.leaf)parts.push(...fitDoor(o,cuts))
+  const a=assembly(bill,parts,snapshot)
+  const candidate=draw(bill,cuts,a,snapshot,true)
+  try{
+   await renderer.compileAsync(candidate.layer,camera,parent instanceof T.Scene?parent:undefined)
+   if(active!==current||snapshot!==state)throw Error('superseded detail')
+   if(ranges(level))candidate.dispose()
+   else{
+    candidate.layer.visible=false
+    current.levels.set(level,candidate)
+    current.group.add(candidate.layer)
+    current.group.updateWorldMatrix(true,true)
+   }
+   return cost(level)
+  }catch(error){candidate.dispose();throw error}
+ }
+ function signature(v:View){
+  return JSON.stringify([v.profile,v.width,v.height,v.pass,v.signature])
+ }
+ function qualify(view:View,record:{level:1|2,extent:number,match:boolean,count:number,max:number,generation:number,revision:number}){
+  if(!active||!view.signature||record.generation!==active.generation||record.revision!==state.revision||
+    ![1,2].includes(record.level)||!ranges(record.level)||!record.match||!Number.isSafeInteger(record.count)||record.count<=0||
+    !Number.isInteger(record.max)||record.max<0||record.max>2)return false
+  const limit=project(new T.Box3().setFromObject(active.graphics.layer,true),view)
+  if(!Number.isFinite(limit)||limit<=0||record.extent!==limit)return false
+  const key=signature(view)
+  active.proofs.set(key,{...active.proofs.get(key),[record.level]:limit})
+  return true
+ }
+ function selectLevel(view:View,trial?:Partial<Record<1|2,number>>){
+  if(!active)throw Error('unmounted shell')
+  if(trial&&!providers.compareLevels)throw Error('comparison provider required')
+  const proof=trial??active.proofs.get(signature(view))??{}
+  const box=new T.Box3().setFromObject(active.graphics.layer,true)
+  const extent=project(box,view)
+  const options=([0,1,2] as const).filter(level=>ranges(level)).map(level=>{
+   const {draws,triangles}=cost(level)
+   const limit=level?proof[level]??-1:Infinity
+   const qualified=!!materials.pack&&Number.isFinite(limit)&&draws<=[16,8,4][level]&&triangles<=[32000,8000,2000][level]
+   return {level,limit,qualified,draws,triangles,missing:0,bytes:0}
+  })
+  const {winner}=choose(options,extent,view.profile)
+  active.level=winner.level
+  for(const opt of options)ranges(opt.level)!.layer.visible=opt.level===active.level
+  return {extent,...cost()}
+ }
  retry()
  return {get ready(){return ready},get pending(){return pending},retry,release,cancel:invalidate,sampleDoor,applyPart,
-  read:()=>({generation:active?.generation??0,revision:state.revision,ranges:active?.graphics.records.size??0,layers:active?.a.parts??[],
+  read:()=>({generation:active?.generation??0,revision:state.revision,ranges:cost().draws,layers:active?.a.parts??[],
    planes:[0,-bill.depth],openings:bill.openings.map(o=>({...o,pose:o.leaf?{...(state.doors[o.id]??home())}:null})),sockets:bill.sockets,
    through:active?breaches(bill,active.a.missing):[],moving:sockets(),sweptBounds:bill.openings.filter(o=>o.leaf).map(o=>{
     const {fold,side}=dimensions(o)
@@ -212,19 +296,76 @@ export function openShell(initial:Bill,providers:Providers,signal:AbortSignal){
     return {id:o.id,x:[o.a-55,o.b+55],y:[0,o.h],z:side===1?[-90,reach]:[z-reach,z+90],floor:bill.p.level}
    }),degraded:!materials.pack,changes:structuredClone(state)}),
   surfaceAt(hit:T.Intersection){
+   // A scene picker can hit a merged draw. Resolve its point on the full
+   // binding so the owner still receives the original cell and material.
+   if(active&&hit.face&&hit.object.parent!==active.graphics.layer){
+    const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
+    const ray=new T.Raycaster(hit.point.clone().addScaledVector(normal,.01),normal.negate(),0,.02)
+    const original=ray.intersectObject(active.graphics.layer)[0]
+    if(original)hit=original
+   }
    const id=hit.object.userData.ids?.[hit.faceIndex??0]
    const part=active?.a.parts.find(p=>p.id===id)
    return {...surfaceAt({object:hit.object}),part:id,finish:hit.object.name,profile:part&&profile(part)}
   },
   ray(origin:T.Vector3,direction:T.Vector3){
-   return active?new T.Raycaster(origin,direction).intersectObject(active.group)[0]:undefined
+   return active?new T.Raycaster(origin,direction).intersectObject(active.graphics.layer)[0]:undefined
   },
   sample(k:string,n=1){
    const r=active?.graphics.records.get(k)
    if(!r)throw Error('missing '+k)
    return sampleSurface(r.descriptor,{position:[.55,.23]},n===1?[[.001,0],[0,.001]]:[[.0625,0],[0,.0625]],renderer,materials,n,n===1?0:1)
   },
-  cost:()=>({stock:active?.stockCost??[],draws:active?.graphics.records.size??0,triangles:active?[...active.graphics.records.values()].reduce((s,r)=>s+r.mesh.geometry.attributes.position.count/3,0):0,textureBytes:0}),
+  cost,prepareLevel,selectLevel,qualify,materialStats:materials.stats,
   subscribe(f:(e:object)=>void){if(closed)throw Error('released');listeners.add(f);return ()=>listeners.delete(f)}
  }
+}
+
+// Owners may bind before entry (for glazing). No address, timer or input loop
+// is created by the catalogue. Keep the legacy explicit-bill API available.
+export function shellService(survey:()=>Promise<Parameters<typeof inventory>[0]>,signal:AbortSignal,legacy:(p:Bill['p'])=>boolean){
+ const live=new Set<()=>Bill>()
+ function open(b:Bill,providers:Providers,lifetime:AbortSignal=signal){
+  signal.throwIfAborted()
+  if(legacy(b.p))throw Error('legacy room '+b.owner)
+  const controller=new AbortController()
+  lifetime.throwIfAborted()
+  const shell=openShell(b,providers,controller.signal)
+  let current=b
+  const read=()=>current
+  live.add(read)
+  function release(){
+   controller.abort();live.delete(read)
+   lifetime.removeEventListener('abort',release)
+   signal.removeEventListener('abort',release)
+  }
+  lifetime.addEventListener('abort',release,{once:true})
+  if(signal!==lifetime)signal.addEventListener('abort',release,{once:true})
+  return {...shell,get ready(){return shell.ready},get pending(){return shell.pending},release,
+   async retry(next=current,changed?:Changes){
+    if(legacy(next.p))throw Error('legacy room '+next.owner)
+    await shell.retry(next,changed)
+    current=next
+   }}
+ }
+ function request(plans:readonly Request[],provide:(bill:Bill)=>Providers,lifetime:AbortSignal=signal){
+  const bills=planRooms(plans),handles:ReturnType<typeof open>[]=[]
+  const release=()=>handles.forEach(h=>h.release())
+  try{
+   for(const bill of bills)handles.push(open(bill,provide(bill),lifetime))
+   const ready=Promise.all(handles.map(h=>h.ready)).catch(e=>{release();throw e})
+   return {bills,handles,ready,release}
+  }catch(error){
+   for(const h of handles)void h.ready.catch(()=>{})
+   release()
+   throw error
+  }
+ }
+ return {planShell,planRooms,request,openShell:open,inventory:async(seed=37,reverse=false)=>{
+  const data=await survey()
+  signal.throwIfAborted()
+  const source=reverse?{blocks:[...data.blocks].reverse(),shops:[...data.shops].reverse()}:data
+  const bills=[...live].map(read=>read())
+  return inventory(source,reverse?bills.reverse():bills,seed)
+ }}
 }
