@@ -17,7 +17,7 @@ import {analysis} from './analysis.mjs'
 import {failures,traversal,shortMove,contacts} from './live.mjs'
 
 const milestone=Number(process.argv[2])
-assert([1,2].includes(milestone))
+assert([1,2,3].includes(milestone))
 const out=resolve(process.argv[3])
 assert(!(out+sep).startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -71,7 +71,7 @@ async function setup(browser,url,place){
   return {page,pose,errors,requests}
 }
 
-async function views(page,name){
+async function views(page,name,measure=false){
   const snap=suffix=>page.screenshot({path:resolve(out,name+suffix+'.jpg'),quality:89})
   await page.evaluate(()=>{walk.audioQA.record();walk.render()})
   await snap('')
@@ -85,6 +85,7 @@ async function views(page,name){
     const {calls,triangles}=walk.info()
     return {calls,triangles}
   },name[0])
+  if(measure)stats.benchmark=await page.evaluate(place=>soundAssetQA.benchmark(place),name[0])
   await snap('-wide')
   const events=await page.evaluate(()=>{
     const c=walk.chase.camera
@@ -126,6 +127,7 @@ function staged(root){
 }
 
 await withViewBuild(out,async root=>{
+  const checks=milestone===3?await (await import('./streaming.mjs')).soundAssetQA3(root,baseline.manifest.deliveries,out,save):null
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],
     {env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
   const ended=once(server,'exit')
@@ -134,7 +136,7 @@ await withViewBuild(out,async root=>{
     const [line]=await Promise.race([once(server.stdout,'data'),ended.then(()=>{throw Error('Server exited')})])
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    if(milestone===2){
+    if(milestone>=2){
       const files=staged(root)
       const release=qa.compare(root)
       verify(root,release,original)
@@ -147,6 +149,7 @@ await withViewBuild(out,async root=>{
           assert.deepEqual(game.errors,[])
         }finally{await game.page.close()}
       }
+      if(checks)return await checks({run,poses,enable,views})
       await run('O',async game=>{
         await views(game.page,'O')
         await failures(game,poses.O,save)

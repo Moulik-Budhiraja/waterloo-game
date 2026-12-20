@@ -1,6 +1,8 @@
-import {lstatSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
+import {existsSync,lstatSync,readFileSync,readdirSync,rmSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
+import {ScopeIndex} from '../../../src/things/sound-asset-pipeline/scopes.ts'
+import {json} from './rights.mjs'
 import {compile} from './catalogue.mjs'
 import {migration} from './migration.mjs'
 
@@ -22,7 +24,16 @@ export function inventory(root,reverse=false){
 // here. Only the five inherited inputs have an evidence-gap fallback.
 export function audit(root='public',{view=true,reverse=false,now,catalogue=migration(),proof}={}){
   const bank=reverse?{...catalogue,sources:catalogue.sources.toReversed(),deliveries:catalogue.deliveries.toReversed()}:catalogue
-  return compile(bank,inventory(root,reverse),{view,now,proof})
+  const release=compile(bank,inventory(root,reverse),{view,now,proof})
+  // The streamed runtime intentionally empties plan.data.tiles. Pin the
+  // complete survey directory beside the matching release instead.
+  const survey=join(root,'assets/campus.json')
+  const {tiles}=JSON.parse(readFileSync(existsSync(survey)?survey:'public/assets/campus.json','utf8'))
+  const covered=[...new Set(tiles)].sort()
+  const index=new ScopeIndex(covered,release.manifest.deliveries)
+  const cells=Object.fromEntries(covered.map(key=>[key,[...index.assets(key)]]))
+  release.products['areas.json']=json({revision:release.manifest.revision,cells})
+  return release
 }
 
 export function sources(original,credits){

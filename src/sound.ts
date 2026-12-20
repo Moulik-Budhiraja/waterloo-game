@@ -410,8 +410,9 @@ class Stage {
 }
 export class Sound {
   captions?:CaptionHooks
-  travel(away:boolean){
+  travel(away:boolean,target?:{x:number,z:number}){
     this.captions?.travel(away)
+    this.assets?.travel(away,target)
     this.service?.travel(away)
   }
   architecture?:import('./buildings.ts').Architecture
@@ -437,6 +438,7 @@ export class Sound {
   }
   pose(p:Walker,camera:Camera,snap=false){
     const axis=(x:number,z:number)=>new Vector3(x,0,z).applyQuaternion(camera.quaternion)
+    if(snap&&this.engine?.active)this.assets?.update()
     this.captions?.pose()
     this.service?.commit({ear:{x:p.x,y:p.y+1.6,z:p.z},right:axis(1,0),forward:axis(0,-1)},snap)
     this.engine?.prune()
@@ -507,6 +509,7 @@ export class Sound {
     const param=e.output.gain
     param.cancelScheduledValues(c.currentTime)
     param.setTargetAtTime(e.active?1:0,c.currentTime,.018)
+    if(e.active)this.assets?.update()
     this.service?.gate(e.active)
     if(e.active){
       if(!this.pending&&c.state!=='running')void c.resume().catch(error=>this.failed(e,error))

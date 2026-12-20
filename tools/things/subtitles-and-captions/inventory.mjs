@@ -57,6 +57,11 @@ function classify(file,source){
       return
     }
     if(call==='createBufferSource'||call==='createOscillator'){
+      // A stream schedules successive chunks inside one producer instrument.
+      // Only that producer registers a semantic event, never the transport.
+      if(file==='src/things/sound-asset-pipeline/programme.ts'&&call==='createBufferSource'&&
+        node.expression.getText(tree)==='ctx.createBufferSource'&&node.parent.name?.getText(tree)==='node'&&
+        ts.findAncestor(node,ts.isArrowFunction)?.parent.name?.getText(tree)==='schedule')return
       if(!['src/sound.ts','src/trail.ts','src/things/audio-system/index.ts'].includes(file))reject()
       return
     }

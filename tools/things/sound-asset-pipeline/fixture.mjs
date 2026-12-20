@@ -61,7 +61,7 @@ export function fixture(audio,by='CC-BY-4.0'){
   const path='assets/things/sound-asset-pipeline/qa-mix.mp3'
   const mix=seal({assetId:'qa-mix',revision:1,path,owner:'sound-asset-pipeline',parents:sources.map(s=>s.id),
     changes:'Equal mix and project trim',status:'reviewed',expires:'perpetual',category:'effects',bus:'effects',kind:'point',
-    areas:['qa'],conditions:['isolated'],set:'single',take:'01',caption:'excluded: synthetic QA',
+    areas:['programme:qa'],conditions:['isolated'],set:'single',take:'01',caption:'excluded: synthetic QA',
     rate:48000,channels:1,bytes:bytes.length,digest:sha(bytes),decoded,trimmed:48000,trim,chunk:[0,48000],loop:null,
     master:sha(master),analysis:tool,lufs,dbtp,aliases:[],reviewed:date,reviewer:'qa',
     spans:sources.map(s=>({source:s.id,range:[0,48000],frames:48000})),

@@ -1,5 +1,7 @@
 import {credit,date,digest,fields,id,json,licences,positive,renderCredits,requireField as check,sha,sourceCheck,term,text} from './rights.mjs'
 import {verifyMastering,verifyGroups} from './approval.mjs'
+import {ScopeIndex} from '../../../src/things/sound-asset-pipeline/scopes.ts'
+import {listening} from './master.mjs'
 import {core,migration} from './migration.mjs'
 
 const by=(a,b)=>a<b?-1:a>b?1:0
@@ -99,7 +101,7 @@ export function compile(catalogue,files,{proof=new Map(),now=Date.now(),view=fal
     aliases.set(key,k)
     for(const alias of d.aliases){
       const a=alias+'@'+d.revision
-      check(k,'alias '+alias,!aliases.has(a))
+      check(k,'alias '+alias,alias!==k&&new Set(d.aliases).size===d.aliases.length&&(!aliases.has(a)||aliases.get(a)===k))
       aliases.set(a,k)
     }
     const parents=new Set()
@@ -127,12 +129,34 @@ export function compile(catalogue,files,{proof=new Map(),now=Date.now(),view=fal
     const {assetId,revision,path,owner,category,bus,kind,conditions,areas,set,take,caption,channels,rate,bytes,
       digest,decoded,trimmed,trim,chunk,loop,lufs,dbtp,analysis,status}=d
     deliveries.push({assetId,revision,path,owner,category,bus,kind,conditions,areas,set,take,caption,channels,rate,
-      bytes,digest,decoded,trimmed,trim,chunk,loop,lufs,dbtp,analysis,status,aliases:[...d.aliases].sort(),
+      bytes,digest,decoded,trimmed,trim,chunk,loop,lufs,dbtp,analysis,status,...(d.timing?{timing:{digest:d.timing.digest,frames:d.timing.frames}}:{}),aliases:[...d.aliases].sort(),
       sources:[...parents].sort(),expires:pending?null:terms[0]??'perpetual',
       // An approval or evidence change creates a new release even with identical audio and wording.
       review:sha(json([d.reviewDigest??sha(json(d)),...upstream.map(s=>s.reviewDigest??s.evidence)]))})
   }
-  if(!fixture)verifyGroups(catalogue.deliveries)
+  const index=new ScopeIndex([],deliveries)
+  if(!fixture){
+    verifyGroups(catalogue.deliveries)
+    const records=new Map(catalogue.deliveries.map(d=>[d.path,d]))
+    for(const track of index.tracks.values())for(const [i,part] of track.entries())for(const row of part){
+      const d=records.get(row.path)
+      if(d.timing){
+        const file=proof.get(d.timing.digest)
+        check(d.assetId,'voice timing',file&&sha(file)===d.timing.digest&&d.timing.frames===track.at(-1)[0].chunk[1])
+      }
+      if(!i)continue
+      // Both codecs may be chosen independently at either side of a cut.
+      // Require reviewed direct-render and source-transition evidence for each pair.
+      for(const previous of track[i-1]){
+        const edge=d.mastering.boundaries?.find(e=>e.left===previous.digest&&e.right===d.digest&&e.frame===d.chunk[0])
+        check(d.assetId,'chunk boundary '+d.chunk[0],edge&&edge.master===d.master&&edge.previousMaster===records.get(previous.path).master&&
+          edge.markers===true&&edge.transition===true&&edge.error>=0&&edge.error<=.00001&&
+          Number.isFinite(edge.peak)&&edge.peak<=-2&&edge.channels?.length===d.channels&&
+          edge.channels.every(c=>Number.isFinite(c.limit)&&c.limit>=.001&&c.jump>=0&&c.jump<=c.limit)&&
+          listening(edge.listening,d.digest))
+      }
+    }
+  }
   for(const name of sources.keys())check(name,'unused source or missing credit edge',used.has(name))
   for(const path of files.keys())check(path,'orphan audio file',paths.has(path))
   if(!fixture)for(const path of core)check(path,'required core file',paths.has(path))

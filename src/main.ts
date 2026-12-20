@@ -291,7 +291,7 @@ async function start(){
     if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
     release()
     travelling=true
-    sound.travel(true)
+    sound.travel(true,{x:-908.63092,z:-118.15566})
     controls.clear()
     const a=controls.activity,token=a.begin('travel',{owner:'recovery',target:'MKV'})
     try{return !!token&&await go(-908.63092,-118.15566,-1.47,.18,true,token)}
@@ -968,7 +968,7 @@ async function start(){
     release()
     travelling=true
     if(paused)hud.mapEvent?.('travel')
-    sound.travel(true)
+    sound.travel(true,q)
     controls.clear()
     try{
       let arrived=false

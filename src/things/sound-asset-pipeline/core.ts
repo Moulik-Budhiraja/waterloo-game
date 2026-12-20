@@ -18,37 +18,47 @@ export function trimBuffer(buffer:AudioBuffer,p:Profile){
 
 // All retries share these slots. In particular aborting an AudioContext does
 // not imply that the offline decoder has already returned its allocation.
+export type Rank={tier:number,priority:number,owner:string,asset:string,chunk:number}
+const compare=(a:string,b:string)=>a<b?-1:a>b?1:0
+export const order=(a:Rank,b:Rank)=>a.tier-b.tier||b.priority-a.priority||
+  compare(a.owner,b.owner)||compare(a.asset,b.asset)||a.chunk-b.chunk
+type Waiter={rank:Rank,cost:number,enter:()=>void}
 class Slots {
   limit:number
   active=0
   peak=0
-  private waiting=new Set<()=>void>()
+  private waiting=new Set<Waiter>()
   constructor(limit:number){this.limit=limit}
-  async use<T>(signal:AbortSignal,run:()=>Promise<T>){
-    signal.throwIfAborted()
-    if(this.active===this.limit)await new Promise<void>((resolve,reject)=>{
-      const enter=()=>{signal.removeEventListener('abort',cancel);resolve()}
-      const cancel=()=>{this.waiting.delete(enter);reject(signal.reason)}
-      signal.addEventListener('abort',cancel,{once:true})
-      this.waiting.add(enter)
-    })
-    else this.active++
-    this.peak=Math.max(this.peak,this.active)
-    try{signal.throwIfAborted();return await run()}
-    finally{
-      const next=this.waiting.values().next().value
-      if(next){this.waiting.delete(next);next()}
-      else this.active--
+  private drain(){
+    for(const item of [...this.waiting].sort((a,b)=>order(a.rank,b.rank))){
+      if(this.active+item.cost>this.limit)break
+      this.waiting.delete(item)
+      this.active+=item.cost
+      this.peak=Math.max(this.peak,this.active)
+      item.enter()
     }
   }
+  async use<T>(signal:AbortSignal,rank:Rank,run:()=>Promise<T>,cost=1){
+    signal.throwIfAborted()
+    await new Promise<void>((resolve,reject)=>{
+      const item={rank,cost,enter:()=>{signal.removeEventListener('abort',cancel);resolve()}}
+      const cancel=()=>{this.waiting.delete(item);reject(signal.reason);this.drain()}
+      signal.addEventListener('abort',cancel,{once:true})
+      this.waiting.add(item)
+      // Collect one turn of requests before choosing the next owner.
+      queueMicrotask(()=>this.drain())
+    })
+    try{signal.throwIfAborted();return await run()}
+    finally{this.active-=cost;this.drain()}
+  }
 }
-
+export class IntegrityError extends Error {}
 export async function payload(d:Delivery,signal:AbortSignal,count:(n:number)=>void){
   const response=await fetch('/'+d.path,{signal})
   signal.throwIfAborted()
   if(!response.ok||!response.body)throw Error('Missing audio '+d.assetId)
   const length=response.headers.get('content-length')
-  if(length!==null&&Number(length)!==d.bytes)throw Error('Wrong size '+d.path)
+  if(length!==null&&Number(length)!==d.bytes)throw new IntegrityError('Wrong size '+d.path)
   const reader=response.body.getReader(),data=new Uint8Array(d.bytes)
   let offset=0,finished=false
   try{
@@ -57,15 +67,15 @@ export async function payload(d:Delivery,signal:AbortSignal,count:(n:number)=>vo
       signal.throwIfAborted()
       if(done){finished=true;break}
       count(value.length)
-      if(offset+value.length>d.bytes)throw Error('Excess audio '+d.path)
+      if(offset+value.length>d.bytes)throw new IntegrityError('Excess audio '+d.path)
       data.set(value,offset);offset+=value.length
     }
   }finally{if(!finished)void reader.cancel().catch(()=>{})}
-  if(offset!==d.bytes)throw Error('Short audio '+d.path)
+  if(offset!==d.bytes)throw new IntegrityError('Short audio '+d.path)
   const hash=await crypto.subtle.digest('SHA-256',data)
   signal.throwIfAborted()
   if(Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')!==d.digest)
-    throw Error('Integrity failure '+d.path)
+    throw new IntegrityError('Integrity failure '+d.path)
   return data.buffer
 }
 
@@ -74,9 +84,9 @@ export class CoreLoads {
   private decodes=new Slots(2)
   private wire=0
   private reserved=0
-  private encoded=0
+  private payloads=new Slots(6000000)
+  private planned=new Map<string,number>()
   private maxPCM=0
-  private maxEncoded=0
   private resident=0
   private settling=new Set<()=>void>()
   private waitForDecode(signal:AbortSignal){
@@ -88,22 +98,25 @@ export class CoreLoads {
     })
   }
   stats(){
-    return {wire:this.wire,resident:this.resident,reserved:this.reserved,encoded:this.encoded,
+    return {wire:this.wire,resident:this.resident,reserved:this.reserved,encoded:this.payloads.active,
+      planned:[...this.planned.values()].reduce((n,v)=>n+v,0),
       fetches:this.fetches.active,decodes:this.decodes.active,maxFetch:this.fetches.peak,
-      maxDecode:this.decodes.peak,maxPCM:this.maxPCM,maxEncoded:this.maxEncoded}
+      maxDecode:this.decodes.peak,maxPCM:this.maxPCM,maxEncoded:this.payloads.peak}
   }
-  async load(d:Delivery,signal:AbortSignal,validate:()=>void){
+  async load(d:Delivery,signal:AbortSignal,validate:()=>void,optional?:Rank){
     validate()
-    // During a residual cut both the raw decode and new buffer exist.
+    const rank=optional??{tier:0,priority:0,owner:d.owner,asset:d.assetId,chunk:0}
+    // Optional pools reserve before queueing. Core retries can wait for a
+    // previous generation's non-abortable decode without double accounting.
     const size=(d.decoded+(d.decoded===d.trimmed?0:d.trimmed))*d.channels*4
-    if(d.bytes>1000000||this.encoded+d.bytes>6000000||size>36000000)throw Error('Audio budget '+d.path)
-    this.encoded+=d.bytes
-    this.maxEncoded=Math.max(this.maxEncoded,this.encoded)
-    try{
-      const data=await this.fetches.use(signal,()=>payload(d,signal,n=>this.wire+=n))
+    if(!(d.bytes>0&&d.bytes<=1000000)||size>36000000)throw Error('Audio budget '+d.path)
+    this.planned.set(d.digest,d.bytes)
+    return this.payloads.use(signal,rank,async()=>{
+      const data=await this.fetches.use(signal,rank,()=>{validate();return payload(d,signal,n=>this.wire+=n)})
       validate()
-      return await this.decodes.use(signal,async()=>{
+      return this.decodes.use(signal,rank,async()=>{
         validate()
+        if(optional)return decode(d,data,validate)
         while(this.resident+this.reserved+size>36000000){
           if(!this.reserved)throw Error('Core PCM budget '+d.path)
           await this.waitForDecode(signal)
@@ -112,11 +125,8 @@ export class CoreLoads {
         this.reserved+=size
         this.maxPCM=Math.max(this.maxPCM,this.resident+this.reserved)
         try{
-          let raw:AudioBuffer
-          try{raw=await new OfflineAudioContext(1,1,48000).decodeAudioData(data)}
-          catch(error){validate();throw new CodecError(d.path+' '+String(error))}
+          const buffer=await decode(d,data,validate)
           validate()
-          const buffer=trimBuffer(raw,d)
           const bytes=buffer.length*buffer.numberOfChannels*4
           this.resident+=bytes
           signal.addEventListener('abort',()=>{this.resident-=bytes},{once:true})
@@ -127,8 +137,17 @@ export class CoreLoads {
           this.settling.clear()
         }
       })
-    }finally{this.encoded-=d.bytes}
+    },d.bytes)
   }
+}
+
+async function decode(d:Delivery,data:ArrayBuffer,validate:()=>void){
+  let raw:AudioBuffer
+  try{raw=await new OfflineAudioContext(1,1,48000).decodeAudioData(data)}
+  catch(error){validate();throw new CodecError(d.path+' '+String(error))}
+  validate()
+  try{return trimBuffer(raw,d)}
+  catch{throw new CodecError('Unrecognised decoder profile '+d.path)}
 }
 
 // Short independent encodings share one revision and one deadline. Integrity,

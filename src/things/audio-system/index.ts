@@ -2,7 +2,9 @@ import {Geometry} from './geometry.ts'
 import {inside,outside,buses,graph,point,transfer,type Bus,type Point,type Pose} from './graph.ts'
 export * from './graph.ts'
 export type Instrument=(ctx:AudioContext,input:AudioNode,time:number,offset:number)=>{stop:()=>void,ended:Promise<void>}
-export type Loader=(ctx:AudioContext,signal:AbortSignal)=>Promise<AudioBuffer>
+export type Loader=((ctx:AudioContext,signal:AbortSignal)=>Promise<AudioBuffer>) & {
+  grant?:AbortSignal,approved?:()=>boolean
+}
 export type Family='beds'|'road'|'rail'|'footsteps'
 export type Metadata={kind?:string,speaker?:string,textKey?:string,language?:string}
 export type Source=Metadata & {bus?:Bus,point?:Point,bed?:boolean,asset:AudioBuffer|Loader|{instrument:Instrument}|Instrument,
@@ -93,6 +95,16 @@ export class AudioService {
       if(!clip){
         const item:Clip & {buffer?:AudioBuffer}={owners:new Set(),abort:new AbortController()}
         clip=item;this.assets.set(loader,item)
+        // A grant can end after ready, including while a loop is virtual.
+        // Invalidate the cached clip and every owner before another admission.
+        loader.grant?.addEventListener('abort',()=>{
+          if(this.assets.get(loader)!==item)return
+          this.assets.delete(loader);item.abort.abort()
+          for(const v of item.owners){
+            v.intent=undefined;v.failed=true;v.buffer=undefined
+            v.data.reject(loader.grant!.reason);this.release(v)
+          }
+        },{once:true,signal:item.abort.signal})
         Promise.resolve().then(()=>loader(c,item.abort.signal)).then(b=>{
           if(item.abort.signal.aborted)return
           if(!valid(b.duration)||!b.duration)throw RangeError('Empty clip')
@@ -101,7 +113,7 @@ export class AudioService {
           this.refresh()
         }).catch(error=>{
           if(item.abort.signal.aborted)return
-          this.assets.delete(loader)
+          this.assets.delete(loader);item.abort.abort()
           for(const v of item.owners){v.intent=undefined;v.failed=true;v.data.reject(error)}
         })
       }
@@ -179,6 +191,9 @@ export class AudioService {
   }
   private play(e:Entry,slot:typeof this.slots[number]){
     const c=this.ctx!,s=e.s,i=e.intent!,at=Math.max(c.currentTime,i.at)
+    if(e.buffer&&typeof s.asset==='function'&&(s.asset as Loader).approved?.()===false){
+      e.intent=undefined;return
+    }
     let offset:number
     try{offset=i.programme?.()??((i.offset??0)+(i.loop?at-i.at:0))}
     catch{e.intent=undefined;return}
