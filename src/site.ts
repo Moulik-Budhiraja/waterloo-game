@@ -148,6 +148,7 @@ export function wordmark(m:Batch,phy:Physics,sign:T.Group,parent:T.Group,site?:A
 export type StreetSpan={x:number,z:number,len:number,yaw:number,j:number,line:Pick<Line,'sky'|'bridge'|'type'|'w'|'cross'>}
 type Cell={rail?:boolean,x:number,z:number,work:((m:Batch)=>void)[],obj?:T.Mesh}
 export class CampusProps extends Activity {
+  private sourceRows=new Map<string,number>()
   westOpen=true
   stopFaces:T.Matrix4[]=[]
   lamps:Lamp[]=[]
@@ -174,7 +175,7 @@ export class CampusProps extends Activity {
   constructor(phy:Physics,gfx:Graphics,sign:T.Group,record?:(prop:Prop,height:number,offset:number,umbrella:boolean)=>void,streamRails=false,marking?:(mark:import('./stalls.ts').Mark)=>void,span?:(s:StreetSpan)=>void){
     super()
     this.gfx=gfx
-    this.physics=phy;this.plan=phy.plan
+    this.physics=phy;this.plan=phy.plan;phy.streetActivity=this
     this.parking=new CycleParking(phy,gfx.walls)
     this.group.add(this.parking.group)
     const rack=(m:Batch,seed:number)=>this.parking.generic(m,seed)
@@ -345,7 +346,10 @@ export class CampusProps extends Activity {
     const {plan,physics:phy}=this
     const park=plan.data.areas.find(a=>a.name==='Waterloo Park')?.p
     const items=plan.data.props.map(p=>p[0]===52.39&&p[1]===56.17?[51.63,58.54,p[2],p[3]] as Prop:beside(p)),placed=new Grid<Prop>(15)
-    for(const p of items)placed.add(p,p[0],p[1],12)
+    for(const [row,p] of items.entries()){
+      placed.add(p,p[0],p[1],12)
+      if(/^(bench|table)/.test(p[2]))this.sourceRows.set(JSON.stringify(p),row)
+    }
     let offset=0
     const stream=random(5462),rnd=()=>{offset++;return stream()}
     // Fill gaps in the surveyed lamp inventory along the main walks.
@@ -410,9 +414,15 @@ export class CampusProps extends Activity {
   }
   placement([x,z,type,ang]:Prop,h:number,umbrella:boolean){
       const phy=this.physics
+      const furniture=(width:number,depth:number,y:number,height:number,camera=true)=>{
+        const row=this.sourceRows.get(JSON.stringify([x,z,type,ang]))
+        for(const side of phy.outdoor.box(x,z,width,depth,ang,y,height,camera)){
+          if(row!==undefined)side.placement='props:'+row+'/0/'+type
+        }
+      }
       const r=type==='bin'?.297:.07
       if(type==='table-cafe'){
-        phy.outdoor.box(x,z,1.487,.601,ang,h-.059,.864,false)
+        furniture(1.487,.601,h-.059,.864,false)
         for(const s of [-1,1]){
           const [u,v]=local(x,z,ang,s*.58,0)
           this.seat(u,h,v,ang-s*pi*.5)
@@ -421,13 +431,13 @@ export class CampusProps extends Activity {
         return
       }
       if(type==='bench-compact'){
-        phy.outdoor.box(x,z,.884,.506,ang,h-.063,.986)
+        furniture(.884,.506,h-.063,.986)
         this.seat(x,h,z,ang)
         this.add(x,z,m=>m.frame(x,h,z,ang,()=>bench(m,true,.887)))
         return
       }
-      if(type==='bench')phy.outdoor.box(x,z,1.93,.53,ang,h-.1,.96)
-      else if(type==='table')phy.outdoor.box(x,z,1.926,1.59,ang,h-.03,.85)
+      if(type==='bench')furniture(1.93,.53,h-.1,.96)
+      else if(type==='table')furniture(1.926,1.59,h-.03,.85)
       else if(type==='rack')phy.outdoor.box(x,z,3.14,1.35,ang,h-.06,1.09)
       else if(type!=='shrub'&&type!=='lamp')phy.outdoor.circle(x,z,r,h-.35,type==='bin'?1.43:2.96)
       if(type==='bench')this.seat(x,h,z,ang)

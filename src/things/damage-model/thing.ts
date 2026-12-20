@@ -3,12 +3,15 @@ import type {GameClock} from '../game-clock/index.ts'
 import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import type {SaveState} from '../save-state/service.ts'
 import {player} from './body.ts'
+import {bindMaterials} from './world.ts'
+import {transactions} from './transactions.ts'
 import {contact,impacts} from './impacts.ts'
 import {population,companions} from './population.ts'
 import {accepts,DamageModel,type Saved} from './model.ts'
 export {DamageModel}
 export type * from './body.ts'
 export type * from './model.ts'
+export type * from './parts.ts'
 
 // Stage only elapsed calendar time. Clock preview and rollback cannot heal a wound.
 // Short ticks use the same post-commit receipt without cloning the world each frame.
@@ -32,6 +35,11 @@ function calendar(ctx:Context,model:DamageModel){
 function install(ctx:Context,model:DamageModel){
   const {city,player:p,controls,people}=ctx,e=people.encounters,life=city.life
   const previous=e.model
+  const orders=transactions(model)
+  orders.lester(city.state.data.lester)
+  orders.vehicle(city.state.data.fleet)
+  city.reconcileRepairs=orders.lester
+  ctx.onCleanup(()=>{if(city.reconcileRepairs===orders.lester)city.reconcileRepairs=undefined})
   ctx.onCleanup(model.bindOwner('physics-and-ragdoll'))
   const syncAnimals=companions(ctx,model)
   let solver:PhysicsService|undefined,off:(()=>void)[]=[]
@@ -73,6 +81,7 @@ function install(ctx:Context,model:DamageModel){
     e.model=previous;e.bound=false;e.outUntil=-1;e.hurt=-10
   })
   connect()
+  const materials=bindMaterials(ctx,model,solver!)
   ctx.onCleanup(model.subscribe(events=>{
     for(const event of events){
       if(event.target!==player)continue
@@ -112,13 +121,15 @@ function install(ctx:Context,model:DamageModel){
   }
   return (dt:number)=>{
     connect()
+    materials()
+    orders.vehicle(city.state.data.fleet)
     if(!advanced)model.advance(dt)
     advanced=false
     if(!solver?.falls?.player)model.returned()
   }
 }
 export default {
-  id:'damage-model',requires:['physics-and-ragdoll','save-state','game-clock','resident-model'],
+  id:'damage-model',requires:['physics-and-ragdoll','save-state','game-clock','resident-model','world-streaming'],
   version:1,scope:'world',accepts,
   setup(ctx){
     const store=ctx.get<SaveState>('save-state')

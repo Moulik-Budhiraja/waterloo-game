@@ -1,8 +1,13 @@
 import {causes,count,elapse,fresh,impactDose,key,nonnegative,player,severity,stand,strike,treat,treatments,
-  validRegistration,vector,view,zones,type Aid,type Body,type Contact,type Operation,type Registration,type State,type Vec} from './body.ts'
+  validRegistration,vector,view,zones,type Aid,type Body,type Contact,type Operation as BodyOperation,type Registration,type State,type Vec} from './body.ts'
 
 import type {Handle} from '../physics-and-ragdoll/service.ts'
 
+import {damagePart,glass,partChange,partRegistration,partView,pristine,repairPart,validPart,validWork,
+  type Part,type PartChange,type PartRegistration,type Repair,type Stage} from './parts.ts'
+import {Exposures,validExposure,type Exposure} from './exposure.ts'
+
+type Operation=BodyOperation|Repair
 type RecordView=ReturnType<typeof view>
 type Change={target:string,before:RecordView,after:RecordView}
 type ReactionDose={target:string,dose:number,normal:Vec}
@@ -11,14 +16,14 @@ function opposite(q:Operation):ReactionDose|undefined{
   return {target:q.actor,dose:impactDose(q.impact.otherMass,q.impact.speed),normal:q.normal.map(n=>-n||0) as Vec}
 }
 export type Resolution={target:string,incident:string,event:string,cause:string,actor:string,dose:number,loss:number,
-  before:number,after:number,state:State,reason:string,contact:Operation,reaction?:ReactionDose}
-export type Event=({kind:'healthChanged'|'injuryChanged'|'bodyStateChanged'}&Change)|({kind:'resolved'}&Resolution)
-export type Receipt={status:'accepted',id:string,changes:Change[],results:Resolution[]}
+  before:number,after:number,state:State|Stage,reason:string,contact:Operation,reaction?:ReactionDose}
+export type Event=({kind:'healthChanged'|'injuryChanged'|'bodyStateChanged'}&Change)|({kind:'partChanged'|'repairChanged'}&PartChange)|({kind:'resolved'}&Resolution)
+export type Receipt={status:'accepted',id:string,changes:(Change|PartChange)[],results:Resolution[]}
 type Result=Receipt|{status:'rejected',reason:string}
 type Cursor={producer:string,serial:number,terms:string,receipt:Receipt}
 export type Interval={key:string,start:number,end:number|null}
 export type History={id:string,sequence:number,conditions:Interval[]}
-export type Saved={history?:History[],ms:number,fraction:number,minute:number,remainder:number,adopted:boolean,bodies:Body[],
+export type Saved={spawn?:number,parts?:Part[],exposures?:Exposure[],history?:History[],ms:number,fraction:number,minute:number,remainder:number,adopted:boolean,bodies:Body[],
   receipts:Cursor[],completed:string[],wake:string|null}
 const unique=(rows:string[])=>rows.every(key)&&new Set(rows).size===rows.length
 const limit=Number.MAX_SAFE_INTEGER-30000
@@ -37,7 +42,7 @@ function validBody(b:Body){
 }
 function validOperation(q:Operation){
   return key(q.incident)&&key(q.producer)&&key(q.target)&&key(q.actor)&&count(q.serial)&&q.serial>0&&count(q.revision)&&
-    ('event' in q?severity(q)!==undefined:treatments.includes(q.cause)&&key(q.receipt)&&
+    ('event' in q?!('receipt' in q)&&severity(q)!==undefined:q.cause==='repair'?validWork(q):treatments.includes(q.cause)&&key(q.receipt)&&
       (q.cause==='rest'?count(q.minutes!,limit):q.minutes===undefined))
 }
 function validCursor({producer,serial,terms:signature,receipt:r}:Cursor){
@@ -46,21 +51,23 @@ function validCursor({producer,serial,terms:signature,receipt:r}:Cursor){
   if(!Array.isArray(batch)||!batch.every(validOperation)||batch.filter(q=>q.producer===producer).at(-1)?.serial!==serial||
     r.id!==JSON.stringify(batch.map(q=>[q.producer,q.serial])))return false
   return unique(r.changes.map(c=>c.target))&&r.changes.every(c=>
-    c.target===c.before.key&&c.target===c.after.key&&validBody(c.before)&&validBody(c.after)&&
+    c.target===c.before.key&&c.target===c.after.key&&('crossed' in c?validPart(c.before)&&validPart(c.after)&&
+      terms(partChange(c.before,c.after))===terms(c):validBody(c.before)&&validBody(c.after))&&
     c.before.revision+1===c.after.revision&&c.before.maximum===c.after.maximum&&c.before.owner===c.after.owner)&&
     r.results.every(v=>v.incident===v.contact.incident&&v.target===v.contact.target&&v.actor===v.contact.actor&&
       v.cause===v.contact.cause&&terms(v.reaction)===terms(opposite(v.contact))&&validOperation(v.contact)&&key(v.event)&&
       ('event' in v.contact?v.event===v.contact.event&&v.dose===severity(v.contact):v.event===v.contact.receipt&&v.dose===0)&&
       count(v.before,100)&&count(v.after,100)&&v.loss===v.before-v.after&&
-      ['standing','down','unconscious','critical','dead'].includes(v.state))
+      ['standing','down','unconscious','critical','dead','sound','marked','damaged','failing','broken'].includes(v.state))
 }
 export function accepts(value:unknown):value is Saved{
   try{
     const s=value as Saved
-    return (s.history===undefined||unique(s.history.map(h=>h.id))&&s.history.every(h=>count(h.sequence)&&h.sequence>0&&
+    return count(s.spawn??0)&&(s.history===undefined||unique(s.history.map(h=>h.id))&&s.history.every(h=>count(h.sequence)&&h.sequence>0&&
       h.conditions.every(c=>key(c.key)&&count(c.start)&&(c.end===null||count(c.end)&&c.end>=c.start))))&&
       count(s.ms,limit)&&nonnegative(s.fraction)&&s.fraction<1&&count(s.minute,limit)&&count(s.remainder,59999)&&
-      typeof s.adopted==='boolean'&&unique(s.completed)&&unique(s.bodies.map(b=>b.key))&&s.bodies.every(validBody)&&
+      typeof s.adopted==='boolean'&&unique(s.completed)&&unique([...s.bodies,...s.parts??[]].map(b=>b.key))&&s.bodies.every(validBody)&&
+      (s.parts??[]).every(validPart)&&unique((s.exposures??[]).map(e=>e.target+'/'+e.cause))&&(s.exposures??[]).every(validExposure)&&
       (s.wake===null||key(s.wake)&&s.bodies.some(b=>b.key===player&&b.state==='unconscious'))&&
       unique(s.receipts.map(r=>r.producer))&&s.receipts.every(validCursor)
   }catch{return false}
@@ -77,12 +84,49 @@ const terms=(v:unknown)=>JSON.stringify(v,(_,a)=>a&&typeof a==='object'&&!Array.
 const rejected=(reason:string):Result=>({status:'rejected',reason})
 const compare=(a:string,b:string)=>a<b?-1:a>b?1:0
 type Listener=(events:readonly Event[])=>void
+export type Surface={key:string,local?:(point:Vec)=>Vec}
+export type Placement={key:string,offscreen:true,binding?:never}|{key:string,binding:PartBinding,offscreen?:never}
+export type PartBinding={
+  handle?:Handle,part?:string,local?:(point:Vec)=>Vec,clear?:()=>boolean,
+  project?:(part:ReturnType<typeof partView>)=>void
+}
 export class DamageModel{
+  private geometry=new Map<string,PartBinding>()
+  private shapes=new Map<Handle,Map<string,string>>()
+  private retryProjection=new Set<string>()
+  refreshMaterials?:()=>void
+  locate?:(h:Handle,part:string,point:Vec)=>Surface|undefined
+  surface(h:Handle,part:string,point:Vec):Surface|undefined{
+    this.guard()
+    const id=this.shapes.get(h)?.get(part)
+    if(id)return {key:id,local:this.geometry.get(id)?.local}
+    return this.locate?.(h,part,point)
+  }
+  private project(id:string){
+    const binding=this.geometry.get(id)
+    if(!binding?.project)return
+    try{
+      binding.project(this.readPart(id)!)
+      this.retryProjection.delete(id)
+    }catch(error){
+      if(!this.retryProjection.has(id))console.warn('Damage projection failed',id,error)
+      this.retryProjection.add(id)
+    }
+  }
   storage:import('../save-state/service.ts').Snapshot['status']='empty'
+  private spawn=0
+  newVehicle(){
+    this.guard()
+    if(this.delivering||!count(this.spawn+1))throw RangeError('Invalid spawn serial')
+    return 'transient/'+ ++this.spawn
+  }
   private ms=0
   private fraction=0
   private minute=0
   private remainder=0
+  private parts=new Map<string,Part>()
+  private declarations=new Map<string,PartRegistration>()
+  private exposures=new Exposures()
   private bodies=new Map<string,Body>()
   private bindings=new Map<string,Registration>()
   private handles=new Map<Handle,string>()
@@ -109,11 +153,13 @@ export class DamageModel{
     if(saved){
       if(!accepts(saved))throw Error('Invalid damage save')
       const s=structuredClone(saved)
-      this.ms=s.ms;this.fraction=s.fraction;this.minute=s.minute;this.remainder=s.remainder
+      this.spawn=s.spawn??0;this.ms=s.ms;this.fraction=s.fraction;this.minute=s.minute;this.remainder=s.remainder
       this.wake=s.wake;this.adopted=s.adopted
       this.cursors=new Map(s.receipts.map(r=>[r.producer,r]))
       this.completed=new Set(s.completed)
       for(const h of s.history??[])this.history.set(h.id,h)
+      for(const p of s.parts??[])this.parts.set(p.key,p)
+      this.exposures=new Exposures(s.exposures)
       for(const b of s.bodies){
         if(b.key===player&&b.state!=='standing'&&!this.wake){
           stand(b,this.ms,this.minute)
@@ -124,6 +170,7 @@ export class DamageModel{
     }
     this.registerBody({key:player,kind:'player',maximum:100,owner:player})
     this.bindOwner('legacy')
+    this.bindOwner('exposure')
   }
   private guard(){
     if(this.stopped)throw new DOMException('Damage generation stopped','AbortError')
@@ -137,13 +184,16 @@ export class DamageModel{
   get held(){return this.physical||!!this.wake}
   save():Saved{
     this.guard()
-    return structuredClone({ms:this.ms,fraction:this.fraction,minute:this.minute,remainder:this.remainder,
+    return structuredClone({spawn:this.spawn,ms:this.ms,fraction:this.fraction,minute:this.minute,remainder:this.remainder,
+      parts:[...this.parts.values()],exposures:this.exposures.save(),
       adopted:this.adopted,history:[...this.history.values()],bodies:[...this.bodies.values()],receipts:[...this.cursors.values()],
       completed:[...this.completed],wake:this.wake})
   }
   stop(){
     this.stopped=true;this.listeners.clear();this.bindings.clear();this.owners.clear()
     this.bodies.clear();this.cursors.clear();this.completed.clear()
+    this.geometry.clear();this.shapes.clear();this.retryProjection.clear();this.locate=this.refreshMaterials=undefined
+    this.parts.clear();this.declarations.clear();this.exposures=new Exposures()
     this.history.clear();this.handles.clear();this.active.clear();this.fallen.clear()
   }
   importConditions(h:History){
@@ -193,12 +243,77 @@ export class DamageModel{
   registerBody(r:Registration){
     this.guard()
     const prior=this.bodies.get(r.key)
-    if(!validRegistration(r)||this.bindings.has(r.key)||prior&&
+    if(!validRegistration(r)||this.parts.has(r.key)||this.declarations.has(r.key)||this.bindings.has(r.key)||prior&&
       (r.owner!==prior.owner||r.kind!==prior.kind||r.maximum!==prior.maximum))throw Error('Invalid or ambiguous body')
     const binding={key:r.key,kind:r.kind,maximum:r.maximum,owner:r.owner}
     this.bindings.set(r.key,binding)
     return ()=>{if(this.bindings.get(r.key)===binding)this.bindings.delete(r.key)}
   }
+  // An owner can publish a complete inventory before its first interaction.
+  // Match by authored key, even when a stream page arrives out of order.
+  registerManifest(inventory:PartRegistration[],placements:Placement[]){
+    this.guard()
+    const keys=inventory.map(r=>r.key),rows=new Map(placements.map(p=>[p.key,p]))
+    if(!unique(keys)||rows.size!==placements.length||keys.length!==rows.size||keys.some(k=>!rows.has(k))||
+      placements.some(p=>p.offscreen===true?p.binding!==undefined:!p.binding))
+      throw Error('Incomplete or ambiguous damage manifest')
+    const off:(()=>void)[]=[]
+    const release=()=>{while(off.length)off.pop()!()}
+    try{
+      for(const r of inventory)off.push(this.registerPart(r,rows.get(r.key)!.binding))
+      return release
+    }catch(error){release();throw error}
+  }
+  registerPart(r:PartRegistration,binding?:PartBinding){
+    this.guard()
+    const def=partRegistration(r),old=this.parts.get(def.key)
+    if(this.delivering||this.hasBody(def.key)||this.declarations.has(def.key)||
+      old&&terms(partRegistration(old))!==terms(def))throw Error('Invalid or ambiguous part '+def.key)
+    const {handle,part}=binding??{}
+    if(binding&&((handle!==undefined||part!==undefined)&&(!handle||!key(part!))||
+      [binding.clear,binding.project,binding.local].some(fn=>fn!==undefined&&typeof fn!=='function')))
+      throw Error('Invalid part binding')
+    if(handle){
+      if(!part||this.shapes.get(handle)?.has(part))throw Error('Ambiguous part handle')
+      const row=this.shapes.get(handle)??new Map<string,string>()
+      row.set(part,def.key)
+      this.shapes.set(handle,row)
+    }
+    this.declarations.set(def.key,def)
+    if(binding){this.geometry.set(def.key,binding);if(old||!def.initial)this.project(def.key)}
+    return ()=>{
+      if(this.declarations.get(def.key)!==def)return
+      this.declarations.delete(def.key);this.retryProjection.delete(def.key);this.geometry.delete(def.key)
+      if(handle){
+        const row=this.shapes.get(handle)
+        row?.delete(part!)
+        if(!row?.size)this.shapes.delete(handle)
+      }
+    }
+  }
+  private part(id:string){
+    const r=this.declarations.get(id)
+    return this.parts.get(id)??(r&&pristine(r))
+  }
+  readPart(id:string){
+    this.guard()
+    const p=this.part(id)
+    return p&&freeze(structuredClone(partView(p)))
+  }
+  manifest(){
+    this.guard()
+    return [...this.declarations.values()].map(r=>({...r}))
+  }
+  expose(target:string,cause:Exposure['cause'],source:string,dose:number){
+    this.guard()
+    if(this.delivering||!this.owners.has(source)||!this.body(target)&&(!this.part(target)||cause==='breath'))
+      throw Error('Invalid exposure')
+    this.exposures.confirm(target,cause,source,dose)
+  }
+  beginRepair(q:Omit<Repair,'cause'|'phase'>){return this.applyBatch([{...q,cause:'repair',phase:'booked'}])}
+  advanceRepair(q:Omit<Repair,'cause'|'phase'>&{phase:'working'|'covered'}){return this.applyBatch([{...q,cause:'repair'}])}
+  cancelRepair(q:Omit<Repair,'cause'|'phase'>){return this.applyBatch([{...q,cause:'repair',phase:'cancelled'}])}
+  finishRepair(q:Omit<Repair,'cause'|'phase'>){return this.applyBatch([{...q,cause:'repair',phase:'finished'}])}
   bindOwner(id:string){
     this.guard()
     if(!key(id)||this.owners.has(id))throw Error('Invalid or duplicate producer')
@@ -206,7 +321,7 @@ export class DamageModel{
     let live=true
     return ()=>{
       if(!live)return
-      live=false;this.owners.delete(id)
+      live=false;this.owners.delete(id);this.exposures.remove(id)
       if(!this.stopped&&id==='knockout-and-wake-up'&&this.wake)this.finishWake(this.wake,false)
     }
   }
@@ -221,7 +336,8 @@ export class DamageModel{
   }
   listChanged(owner:string){
     this.guard()
-    return freeze([...this.bodies.values()].filter(b=>b.owner===owner).map(b=>this.readBody(b.key)!))
+    return freeze([...this.bodies.values(),...this.parts.values()].filter(b=>b.owner===owner)
+      .map(b=>'cp' in b?this.readPart(b.key)!:this.readBody(b.key)!))
   }
   subscribe(listener:Listener){
     this.guard()
@@ -229,7 +345,7 @@ export class DamageModel{
     this.listeners.add(fn)
     return ()=>{this.listeners.delete(fn)}
   }
-  private publish(changes:Change[],results:Resolution[]){
+  private publish(changes:Change[],results:Resolution[],parts:PartChange[]=[]){
     const events:Event[]=[]
     for(const kind of ['healthChanged','injuryChanged','bodyStateChanged'] as const)
       for(const c of changes){
@@ -237,6 +353,9 @@ export class DamageModel{
         if(kind==='healthChanged'?a.hp!==b.hp:kind==='injuryChanged'?terms(a.wounds)!==terms(b.wounds):a.state!==b.state)
           events.push({kind,...c})
       }
+    for(const kind of ['partChanged','repairChanged'] as const)for(const c of parts){
+      if(kind==='partChanged'?c.before.cp!==c.after.cp:terms(c.before.job)!==terms(c.after.job))events.push({kind,...c})
+    }
     for(const r of [...results].sort((a,b)=>compare(a.target,b.target)))events.push({kind:'resolved',...r})
     if(!events.length)return
     freeze(events)
@@ -247,6 +366,7 @@ export class DamageModel{
       }
     }finally{this.delivering=false}
   }
+  completedReceipt(id:string){this.guard();return this.completed.has(id)}
   next(producer:string){this.guard();return (this.cursors.get(producer)?.serial??0)+1}
   preview(input:Operation[]){return this.batch(input,false)}
   applyBatch(input:Operation[]){return this.batch(input,true)}
@@ -260,7 +380,9 @@ export class DamageModel{
       if(!actions.every(validOperation))return rejected('malformed')
     }catch{return rejected('malformed')}
     actions.sort((a,b)=>Number('receipt' in a)-Number('receipt' in b)||compare(a.producer,b.producer)||a.serial-b.serial)
-    const signature=terms(actions),next=new Map<string,number>()
+    let signature:string
+    try{signature=terms(actions)}catch{return rejected('malformed')}
+    const next=new Map<string,number>()
     let retry:Receipt|undefined
     for(const q of actions){
       if(!this.owners.has(q.producer))return rejected('producer')
@@ -269,30 +391,65 @@ export class DamageModel{
       const n=next.get(q.producer)??this.next(q.producer)
       if(q.serial!==n)return rejected('serial')
       next.set(q.producer,n+1)
-      const b=this.body(q.target)
+      const b=this.body(q.target)??this.part(q.target)
       if(!b||b.revision!==q.revision||!count(b.revision+1))return rejected('revision')
+      if('receipt' in q&&('cp' in b)!==(q.cause==='repair'))return rejected('kind')
     }
     if(retry)return next.size?rejected('stale'):freeze(retry)
     const drafts=new Map<string,Body>(),results:Resolution[]=[],seen=new Set<string>(),completed=new Set<string>()
+    const materials=new Map<string,Part>()
+    function resolve(q:Operation,before:number,after:number,state:State|Stage,dose:number,reason:string){
+      const reaction=opposite(q),event='event' in q?q.event:q.receipt
+      results.push({...(reaction?{reaction}:{}),target:q.target,incident:q.incident,event,cause:q.cause,actor:q.actor,dose,
+        loss:before-after,before,after,state,reason,contact:q})
+    }
     for(const q of actions){
-      const b=drafts.get(q.target)??structuredClone(this.body(q.target)!)
-      const before=b.hp,hit='event' in q,event=hit?q.event:q.receipt
+      const hit='event' in q,event=hit?q.event:q.receipt
       if(seen.has(event))continue
       seen.add(event)
       const dose=hit?severity(q)!:0
+      const part=materials.get(q.target)??this.part(q.target)
+      if(part){
+        const p=materials.get(q.target)??structuredClone(part),before=p.cp
+        if(!hit&&q.cause!=='repair')return rejected('kind')
+        if(!hit&&this.completed.has(event))return rejected('receipt')
+        const reason=hit?damagePart(p,q,dose):q.cause==='repair'?repairPart(p,q):'kind'
+        if(reason)return rejected(reason)
+        if(!hit&&!before&&p.cp){
+          try{if(this.geometry.get(q.target)?.clear?.()===false)return rejected('occupied')}
+          catch{return rejected('occupied')}
+        }
+        if(!hit)completed.add(event)
+        if(hit&&before===p.cp)continue
+        materials.set(q.target,p)
+        resolve(q,before,p.cp,partView(p).state,dose,q.cause)
+        if(hit&&before&&!p.cp&&glass(p.profile)&&q.bare!==false&&['counter','fist','runningPunch'].includes(q.cause)){
+          const source=drafts.get(q.actor)??this.body(q.actor)
+          if(!source||!count(source.revision+1))return rejected('hand')
+          const hand=structuredClone(source),hp=hand.hp
+          const cut:Contact={producer:q.producer,serial:q.serial,incident:q.incident,event:event+'/cut',cause:'glass',
+            actor:q.target,target:q.actor,revision:hand.revision,point:q.point,normal:q.normal.map(x=>-x||0) as Vec,
+            zone:q.zone==='leftArm'?'leftArm':'rightArm',time:q.time}
+          if(strike(hand,cut,5,this.ms,this.minute)){
+            drafts.set(hand.key,hand)
+            resolve(cut,hp,hand.hp,hand.state,5,'glass')
+          }
+        }
+        continue
+      }
+      const b=drafts.get(q.target)??structuredClone(this.body(q.target)!)
+      const before=b.hp
       if(hit){
         if(!strike(b,q,dose,this.ms,this.minute))continue
       }else{
-        if(this.completed.has(event)||b.state==='dead'||!b.hp&&!['professional','firstAid','veterinary'].includes(q.cause))
+        if(q.cause==='repair'||this.completed.has(event)||b.state==='dead'||!b.hp&&!['professional','firstAid','veterinary'].includes(q.cause))
           return rejected('unavailable')
         completed.add(event)
         treat(b,q,this.ms,this.minute)
         if(!before&&this.fallen.has(b.key)){b.state='down';b.due=this.ms}
       }
       drafts.set(q.target,b)
-      const reaction=opposite(q)
-      results.push({...(reaction?{reaction}:{}),target:q.target,incident:q.incident,event,cause:q.cause,actor:q.actor,dose,loss:before-b.hp,
-        before,after:b.hp,state:b.state,reason:b.state==='standing'?'standing':!b.hp?'zero':q.cause,contact:q})
+      resolve(q,before,b.hp,b.state,dose,b.state==='standing'?'standing':!b.hp?'zero':q.cause)
     }
     const changes:Change[]=[]
     for(const [target,b] of [...drafts].sort(([a],[b])=>compare(a,b))){
@@ -301,24 +458,33 @@ export class DamageModel{
       b.revision++
       changes.push({target,before:view(prior),after:view(b)})
     }
-    const receipt:Receipt=freeze({status:'accepted',id:JSON.stringify(actions.map(q=>[q.producer,q.serial])),changes,results})
+    const partChanges:PartChange[]=[]
+    for(const [target,p] of [...materials].sort(([a],[b])=>compare(a,b))){
+      p.revision++
+      partChanges.push(partChange(this.part(target)!,p))
+    }
+    const receipt:Receipt=freeze({status:'accepted',id:JSON.stringify(actions.map(q=>[q.producer,q.serial])),changes:[...changes,...partChanges],results})
     if(!commit)return receipt
     for(const c of changes){
       const b=drafts.get(c.target)!
       this.bodies.set(c.target,b);this.track(b)
     }
+    for(const [target,p] of materials)this.parts.set(target,p)
     for(const [producer,n] of next)this.cursors.set(producer,{producer,serial:n-1,terms:signature,receipt})
     for(const event of completed)this.completed.add(event)
     if(this.hp>0)this.wake=null
-    this.publish(changes,results)
+    this.delivering=true
+    try{for(const c of partChanges)if(c.before.cp!==c.after.cp)this.project(c.target)}
+    finally{this.delivering=false}
+    this.publish(changes,results,partChanges)
     this.checkpoint()
     return receipt
   }
   // Existing synchronous producers only call this after their contact gate.
-  contact(target:string,actor:string,cause:Contact['cause'],details:Partial<Pick<Contact,'landing'|'impact'|'dose'|'zone'|'point'|'normal'|'time'>>={}){
+  contact(target:string,actor:string,cause:Contact['cause'],details:Partial<Pick<Contact,'landing'|'impact'|'dose'|'zone'|'point'|'normal'|'time'|'bare'>>={}){
     const serial=this.next('legacy'),incident='legacy/'+serial
     const r=this.applyBatch([{producer:'legacy',serial,incident,event:incident,target,actor,cause,
-      revision:this.body(target)?.revision??0,time:this.now,point:[0,0,0],normal:[1,0,0],zone:'torso',...details}])
+      revision:this.body(target)?.revision??this.part(target)?.revision??0,time:this.now,point:[0,0,0],normal:[1,0,0],zone:'torso',...details}])
     return r.status==='accepted'?r.results[0]:undefined
   }
   complete(cause:Aid['cause'],receipt:string,minutes?:number){
@@ -362,7 +528,15 @@ export class DamageModel{
     // Retain fractions between 60/120 Hz frames, removing machine noise at integer boundaries.
     const t=this.fraction+dt*1000,whole=Math.floor(t+1e-9)
     this.ms+=whole;this.fraction=Math.max(0,t-whole)
+    if(whole)for(const id of [...this.retryProjection])this.project(id)
     if(whole&&this.active.size)this.expire()
+    if(whole)this.exposures.tick(whole,(target,cause,actor,dose,ago)=>{
+      const record=this.body(target)??this.part(target)
+      if(!record)return
+      const producer='exposure',serial=this.next(producer),event=producer+'/'+serial
+      this.applyBatch([{producer,serial,incident:event,actor,dose,event,target,cause,revision:record.revision,
+        point:[0,0,0],normal:[0,1,0],zone:cause==='breath'?'systemic':'torso',time:this.ms-ago}])
+    })
   }
   calendar(milliseconds:number){
     this.guard()

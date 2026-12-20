@@ -40,7 +40,7 @@ export function contact(e:Event,side:0|1,incoming:number,recipient:number,down:b
 type Participant={key:string,down:boolean,resident?:Resident}
 export function impacts(ctx:Context,solver:PhysicsService,model:DamageModel){
   const {city,people}=ctx,encounters=people.encounters
-  const episodes=new Map<string,Handle[]>()
+  const episodes=new Map<string,{handles:Handle[],targets:Set<string>}>()
   const held=new Map<string,string>()
   const binding=(h:Handle):Participant|undefined=>{
     const key=model.boundKey(h)
@@ -49,40 +49,77 @@ export function impacts(ctx:Context,solver:PhysicsService,model:DamageModel){
     const resident=solver.falls?.resident(h)??solver.throws?.targets.hit(h)
     if(resident)return {key:encounters.register(resident.id),resident,down:!!solver.falls?.owns(resident.id)}
   }
+  // Bones have separate handles and hence separate solver episodes. Keep
+  // every touching episode until its own end so changing bones in one
+  // continuous sweep cannot bill the parent or the same panel twice.
+  function same(a:Handle,b:Handle){
+    return a===b||a.owner==='world'&&b.owner==='world'&&a.id===b.id||a.owner.startsWith('rig/')&&b.owner.startsWith('rig/')&&a.id===b.id
+  }
   function impact(e:Event){
     if(!e.b||!e.episode||!e.normal||!e.point||episodes.has(e.episode))return
     const handles=[e.a,e.b]
-    // Throws consumes its first eligible flight in the existing hit callback.
-    // Terrain support and passive settling never produce a new injury.
-    if(handles.some(h=>h.owner==='throws')&&!handles.some(h=>h.owner==='animals'))return
+    if(handles.some(h=>h.owner==='throws')&&handles.some(h=>h.owner==='throw-target'||h.owner.startsWith('rig/')))return
     const parties=handles.map(binding)
-    if(!parties.some(Boolean)||parties[0]&&parties[0].key===parties[1]?.key)return
+    if(parties[0]&&parties[0].key===parties[1]?.key)return
     const states=handles.map(h=>solver.read(h))
-    if(!states[0]||!states[1]||states.some(s=>s?.mode==='static'))return
-    const weights=handles.map((h,i)=>mass(h,states[i]!.mass))
-    episodes.set(e.episode,handles)
+    if(states.some((s,i)=>!s&&handles[i].owner!=='world'))return
+    const fixed=states.map(s=>!s||s.mode==='static')
+    const weights=handles.map((h,i)=>mass(h,states[i]?.mass??0))
+    for(const i of [0,1])if(fixed[i])weights[i]=weights[1-i]
+    if(fixed.some(Boolean)&&parties.some(Boolean))return // gait, falls and support
+    if((e.closing??0)<.75&&!e.contacts?.some(c=>c.closing>=.75))return
+    const overlap=handles.some(h=>h.owner.startsWith('rig/'))?[...episodes.values()].find(({handles:[a,b]})=>
+      same(a,handles[0])&&same(b,handles[1])||same(a,handles[1])&&same(b,handles[0])):undefined
+    const targets=overlap?.targets??new Set<string>()
+    episodes.set(e.episode,{handles,targets})
     const batch:Contact[]=[],producer='physics-and-ragdoll',serial=model.next(producer),incident=producer+'/'+serial
-    for(const i of [0,1] as const){
-      const target=parties[i]
-      if(!target)continue
-      const other=handles[1-i],actor=parties[1-i]?.key??other.owner+':'+other.id
-      const hit=contact(e,i,weights[1-i],weights[i],target.down)
-      if(handles[i].owner==='animals')
-        hit.impact.down=offered(hit.impact.speed,weights[i],1/weights[1-i],other.owner==='throws'?.05:.1)>=3.2
-      if(target.resident&&other.owner==='cars'&&!parties[1-i]){
-        const mine=e.instigator===player||city.drive.car&&solver.cars?.handle(city.drive.car)===other
-        const v=hit.impact.speed
-        city.collision(target.resident,v*hit.normal[0],v*hit.normal[2],hit,actor,!!mine)
-        return
-      }
-      batch.push({producer,serial:serial+batch.length,incident,event:incident+'/'+i,actor,target:target.key,
-        revision:model.readBody(target.key)!.revision,cause:'impact',time:model.now,...hit})
+    function add(target:string,actor:string,revision:number,hit:ThrownContact){
+      if(targets.has(target))return
+      batch.push({producer,serial:serial+batch.length,incident,event:incident+'/'+batch.length,actor,target,
+        revision,cause:'impact',time:model.now,...hit})
     }
-    if(batch.length)model.applyBatch(batch)
+    let crash:((resolved:import('./model.ts').Resolution)=>void)|undefined,victim=''
+    for(const i of [0,1] as const){
+      const target=parties[i],other=handles[1-i],actor=parties[1-i]?.key??other.owner+':'+other.id
+      const hit=contact(e,i,weights[1-i],weights[i],!!target?.down)
+      if(target){
+        if(handles[i].owner==='animals')
+          hit.impact.down=offered(hit.impact.speed,weights[i],1/weights[1-i],other.owner==='throws'?.05:.1)>=3.2
+        if(target.resident&&other.owner==='cars'&&!parties[1-i]){
+          const mine=e.instigator===player||city.drive.car&&solver.cars?.handle(city.drive.car)===other
+          const v=hit.impact.speed
+          victim=target.key
+          crash=resolved=>city.collision(target.resident!,v*hit.normal[0],v*hit.normal[2],hit,actor,!!mine,resolved)
+        }
+        add(target.key,actor,model.readBody(target.key)!.revision,hit)
+        continue
+      }
+      const hits=new Map<string,ThrownContact>()
+      for(const pair of e.parts??[]){
+        const samples=e.contacts?.filter(c=>c.parts[i]===pair[i])
+        const sample=samples?.length?contact({...e,contacts:samples,closing:0},i,weights[1-i],weights[i],false):{...hit}
+        const surface=model.surface(handles[i],pair[i],sample.point)
+        if(!surface||(hits.get(surface.key)?.impact.speed??-1)>=sample.impact.speed)continue
+        if(surface.local)sample.point=surface.local(sample.point)
+        hits.set(surface.key,sample)
+      }
+      for(const [id,sample] of hits){
+        const p=model.readPart(id)
+        if(p?.cp)add(id,actor,p.revision,sample)
+      }
+    }
+    if(!batch.length)return
+    const result=model.applyBatch(batch)
+    if(result.status!=='accepted')return
+    for(const q of batch)targets.add(q.target)
+    if(crash){
+      const resolved=result.results.find(r=>r.target===victim)
+      if(resolved)crash(resolved)
+    }
   }
   function end(e:Event){
     if(e.episode)episodes.delete(e.episode)
-    else for(const [id,handles] of episodes)if(handles.includes(e.a))episodes.delete(id)
+    else for(const [id,{handles}] of episodes)if(handles.includes(e.a))episodes.delete(id)
     if(e.kind==='removed'){
       model.unbindPhysics(e.a)
       const key=held.get(e.a.id)

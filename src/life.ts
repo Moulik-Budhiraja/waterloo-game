@@ -29,6 +29,7 @@ export type Offer=Caption & {order?:boolean,relief?:boolean,pet?:string,revision
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,press:.74,pool:1.15,foosball:.847}
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
+  usable?:(q:ActionPoint)=>boolean
   readonly shirt:import('./fold.ts').Load={owner:'player',id:'dry-shirt',seconds:0,state:'basket'}
   watcard?:import('three').Object3D
   fareMessage?:(text:ReturnType<typeof fixed>)=>void
@@ -109,7 +110,7 @@ export class Life{
     const side=!input.jump&&Math.abs(input.right)>.22&&Math.abs(input.forward)<Math.abs(input.right)*.72
     if(!s.shift&&side){
       const next=input.right<0?s.point.left:s.point.right
-      if(!next||this.motion||!this.visible(p,phys,next.x,next.y,next.z))return true
+      if(!next||this.usable&&!this.usable(next)||this.motion||!this.visible(p,phys,next.x,next.y,next.z))return true
       s.shift={from:s.point,time:p.elapsed,yaw:cam.yaw}
       s.point=next
       if(this.reading)this.reading.opened=undefined
@@ -241,7 +242,7 @@ export class Life{
     const seen=new Set<ActionPoint>()
     const consider=(a:Activity,scope:string)=>{
       for(const q of a.points.at(p.x,p.z)||[]){
-        if(seen.has(q)||!q.label||q.radius<0||service&&!q.product)continue
+        if(this.usable&&!this.usable(q)||seen.has(q)||!q.label||q.radius<0||service&&!q.product)continue
         seen.add(q)
         if(q.validator){
           const r=q.validator
@@ -348,7 +349,7 @@ export class Life{
       this.begin(p.elapsed,'wave')
       return
     }
-    if(!q)return
+    if(!q||this.usable&&!this.usable(q))return
     if(q.validator){
       p.teleport(q.x,q.y,q.z,q.validator.yaw)
       cam.yaw=q.validator.yaw-.93

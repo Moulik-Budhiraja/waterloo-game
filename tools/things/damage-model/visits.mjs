@@ -18,9 +18,9 @@ function pin({visible,physical}){
   p.journal=[]
   const solver=phys.bodies
   if(!physical)solver.falls.residentDown=()=>false
-  for(const kind of ['down','brace','recovered','fault','impact'])solver.on(kind,e=>{
-    if((e.a.id===String(r.id)||e.b?.id===String(r.id))&&(kind!=='impact'||e.a.owner==='cars'||e.b?.owner==='cars'))
-      p.journal.push({kind,time:e.time,step:e.step,closing:e.closing,reason:e.reason})
+  for(const kind of ['down','brace','recovered','fault','impact','contactEnd'])solver.on(kind,e=>{
+    if((e.a.id===String(r.id)||e.b?.id===String(r.id))&&(!['impact','contactEnd'].includes(kind)||e.a.owner==='cars'||e.b?.owner==='cars'))
+      p.journal.push({kind,time:e.time,step:e.step,closing:e.closing,reason:e.reason,episode:e.episode,parts:e.parts})
   })
   p.collision=speed=>city.collision(r,speed,0)
   p.crash=()=>{
@@ -31,7 +31,8 @@ function pin({visible,physical}){
       journal:p.journal,person:walk.residents.service.get(p.target.slice(9))?.death,storage:m.storage}
   }
 }
-function bumper(){
+function bumper(trial){
+  const glance=trial!=='physical'
   const s=walk.phys.bodies,p=walk.damageProbe,r=walk.crowd.selected.find(r=>r.id===100064)
   const material=s.material('qa-bumper',{friction:0,restitution:0})
   if(!material.ok)throw Error(material.reason)
@@ -50,10 +51,13 @@ function bumper(){
   const binding=s.bindRig(r.actor.person,r)
   const [x,y,z]=s.pose(binding).parts.find(part=>part.owner==='rig/Head').position
   const car=s.registerBody({owner:'cars',id:'trial',group:'car',accepts:['actor'],instigator:'player',
-    gravity:false,mass:1500,material:'qa-bumper',position:[x-.4,y,z],velocity:[6,0,0],
-    parts:[{id:'bumper',shape:{kind:'sphere',radius:.12}}]})
+    gravity:false,mass:1500,material:'qa-bumper',position:glance?[r.x-.78,r.y+.98,r.z+.24]:[x-.4,y,z],velocity:[6,0,0],
+    parts:[{id:'bumper',shape:glance?{kind:'box',half:[.12,.27,.4]}:{kind:'sphere',radius:.12}}]})
   if(!car.ok)throw Error(car.reason)
   for(let i=0;i<20&&!s.falls.owns(r.id);i++)walk.update(1/120)
+  // Leave the broad bumper in motion across the first four post-takeover
+  // solver steps too. The short graze is a separate test of the same aim.
+  if(trial==='glancing')for(let i=0;i<4;i++)walk.update(1/120)
   car.remove()
   // The head contact may precede the calibration pair by a substep.
   p.advance(200)
@@ -64,18 +68,18 @@ function bumper(){
 export async function visits({check,visit,capture,advance,snapshot,submit,audit}){
   const trial=(name,run)=>check(name,()=>visit({trial:name},run))
   const crash=page=>page.evaluate(()=>walk.damageProbe.crash())
-  for(const name of ['collision','blind','fatal','physical'])await trial(name,async(page,reload)=>{
-    const physical=name==='physical',fatal=name==='fatal',visible=name!=='blind'
+  for(const name of ['collision','blind','fatal','physical','glancing','graze'])await trial(name,async(page,reload)=>{
+    const physical=['physical','glancing','graze'].includes(name),fatal=name==='fatal',visible=name!=='blind'
     await page.evaluate(pin,{physical,visible})
     if(name==='collision')await capture(page,'4-before')
     if(physical){
-      const {collisions,crash:initial}=await page.evaluate(bumper)
+      const {collisions,crash:initial}=await page.evaluate(bumper,name)
       console.log('rig takeover',collisions,initial)
       assert.equal(collisions.length,1)
       assert(Math.abs(collisions[0]-6*1500/1575)<.01)
       assert(initial.physical&&initial.mode==='down')
       await advance(page,700)
-      await capture(page,'4-physical')
+      await capture(page,'4-'+name)
       const result=await page.evaluate(()=>{
         const p=walk.damageProbe
         let support=false
@@ -91,10 +95,29 @@ export async function visits({check,visit,capture,advance,snapshot,submit,audit}
         const {phase,supported,parts}=walk.phys.bodies.pose(h)
         throw Error(JSON.stringify({...p.crash(),phase,supported,hips:parts[0],until:walk.crowd.encounters.active.get(100064)?.until,elapsed:walk.p.elapsed}))
       })
-      console.log('rig recovered',result)
+      console.log('rig recovered',name,JSON.stringify(result))
+      assert.equal(result.incidents,1)
       assert(result.support&&result.state==='standing')
       assert.equal(result.journal.filter(e=>e.kind==='recovered').length,1)
-      assert.equal(result.contacts.length,1)
+      // Different bones touching the same bumper form one parent contact.
+      // The moving rig can subsequently hit the player's foot. That is a
+      // separate pair and must have its own episode, dose and HP change.
+      const impacts=result.journal.filter(e=>e.kind==='impact')
+      const car=result.contacts.filter(c=>c.actor==='cars:trial')
+      assert.equal(car.length,1)
+      assert.equal(car[0].contact.impact.episode,impacts[0].episode)
+      assert.equal(result.hp,100-result.contacts.reduce((sum,c)=>sum+c.loss,0))
+      assert.equal(new Set(result.contacts.map(c=>c.contact.impact.episode)).size,result.contacts.length)
+      if(name==='glancing'){
+        assert(impacts.length>=2)
+        const exit=result.journal.find(e=>e.kind==='contactEnd').time
+        assert(impacts.every(e=>e.time<=exit))
+        for(const c of result.contacts.slice(1)){
+          assert.equal(c.actor,'player')
+          assert(c.contact.time>exit*1000)
+          assert.equal(c.loss,Math.floor(c.contact.impact.speed*Math.sqrt(75/60)))
+        }
+      }else assert.equal(result.contacts.length,1)
       assert.equal(result.calls,1)
       return
     }

@@ -155,12 +155,12 @@ export class Encounters {
     this.active.set(r.id,f)
     return f
   }
-  vehicleHit(r:Resident,t:number,vx:number,vz:number,mass=1500,solved?:ThrownContact,actor='vehicle'){
+  vehicleHit(r:Resident,t:number,vx:number,vz:number,mass=1500,solved?:ThrownContact,actor='vehicle',resolved?:import('./things/damage-model/model.ts').Resolution){
     const force=solved?.impact.speed??Math.hypot(vx,vz),old=this.active.get(r.id)
     if(force<.75||this.unavailable?.(r.id)||!this.bound&&old&&(old.mode==='down'||old.impact===t))return
     this.sample(t)
     const key=this.register(r.id)
-    const hit=this.model.contact(key,actor,'impact',solved??{impact:{mass,speed:force,down:force>=3.2,otherMass:75},
+    const hit=resolved??this.model.contact(key,actor,'impact',solved??{impact:{mass,speed:force,down:force>=3.2,otherMass:75},
       point:[r.x,r.y+.7,r.z],normal:[vx/force,0,vz/force]})
     if(!hit)return
     if(old?.mode==='down'){

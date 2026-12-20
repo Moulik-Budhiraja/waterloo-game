@@ -648,6 +648,7 @@ async function start(){
     site.update(p.x,p.z)
     terminalModels?.(p.x,p.z)
     motors.update(p.x,p.z)
+    city.damage?.refreshMaterials?.()
     nextWorld=p.elapsed+.133
   }
   const events:unknown[]=[]
@@ -951,7 +952,9 @@ async function start(){
     if(snap)controls.binding?.update()
     residentWorlds.get(crowd)?.sync?.()
     const oldX=p.x,oldZ=p.z
-    if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
+    // An interaction (including voluntary rest) can commit a clock skip
+    // after the lighting sample. Give every host owner the reached instant.
+    if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local:waterloo.value})
     if(controller?.pending){
       recovery.step(dt,oldX,oldZ)
       sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)

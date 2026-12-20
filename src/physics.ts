@@ -36,7 +36,7 @@ export function supported(q:Ledge,x:number,z:number,pad=0){
   const [u,v]=local(0,0,-q.a,x-q.x,z-q.z)
   return Math.abs(u)<=q.w/2-pad&&Math.abs(v)<=q.d/2-pad
 }
-export type Barrier={railCabin?:boolean,partition?:{w:number,d:number},ledge?:Ledge,traffic?:boolean,slender?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
+export type Barrier={segment?:number,placement?:string,breached?:boolean,railCabin?:boolean,partition?:{w:number,d:number},ledge?:Ledge,traffic?:boolean,slender?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
 export type Flight={treads?:number,bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,split?:number,level?:number,
   arc?:{center:Pt,radius:number,start:number,sweep:number}}
 export function stairLength(s:Flight){
@@ -73,8 +73,13 @@ export function stairProgress(stair:Flight,x:number,z:number){
 }
 export class Bounds {
   grid=new Grid<Barrier>(10)
+  private ordinals=new WeakMap<Layout,number>()
+  private serial=0
   line(a:Pt,b:Pt,r:number,base:number,top:number,camera=true,owner?:Layout):Barrier{
-    const wall={a,b,r,base,top,camera,owner}
+    // Source order per author, independent of cell insertion and page order.
+    const segment=owner?this.ordinals.get(owner)??0:this.serial++
+    if(owner)this.ordinals.set(owner,segment+1)
+    const wall={a,b,r,base,top,camera,owner,segment}
     this.grid.addBox(wall,bounds([a,b]),r+.65)
     return wall
   }
@@ -96,14 +101,14 @@ export class Bounds {
   blocked(x:number,y:number,z:number,r:number,h:number,camera:boolean|'arm'|'stem'=false,skipTraffic=false){
     const set=this.grid.at(x,z)
     if(set)for(const w of set){
-      if(skipTraffic&&w.traffic||y>w.top||y+h<w.base||camera&&!w.camera||camera==='arm'&&w.slender||camera==='stem'&&!w.slender)continue
+      if(w.breached||skipTraffic&&w.traffic||y>w.top||y+h<w.base||camera&&!w.camera||camera==='arm'&&w.slender||camera==='stem'&&!w.slender)continue
       if(distSq(x,z,w.a,w.b)<(w.r+r)**2)return true
     }
     return false
   }
   adjust(x:number,y:number,z:number,r:number,h:number,skip?:(wall:Barrier)=>boolean){
     for(const w of this.grid.at(x,z)||[]){
-      if(y>w.top||y+h<w.base||skip?.(w))continue
+      if(w.breached||y>w.top||y+h<w.base||skip?.(w))continue
       const f=along(x,z,w.a,w.b)
       const dx=x-lerp(w.a[0],w.b[0],f),dz=z-lerp(w.a[1],w.b[1],f)
       const ds=dx*dx+dz*dz, need=w.r+r
@@ -143,6 +148,7 @@ export class Physics {
   movingDoors?:Bounds
   bodies?:import('./things/physics-and-ragdoll/service.ts').PhysicsService
   private curbs?:ReturnType<typeof stationCurbs>
+  streetActivity?:import('./site.ts').CampusProps
   walls=new Bounds()
   furniture=new Bounds()
   sight?:Bounds

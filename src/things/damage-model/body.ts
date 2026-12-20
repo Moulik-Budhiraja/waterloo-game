@@ -20,7 +20,7 @@ export type Body=Registration & {
   last:null|{incident:string,event:string,cause:Cause,actor:string,zone:Zone,point:Vec,normal:Vec,time:number,dose:number}
 }
 export type Request={producer:string,serial:number,incident:string,target:string,actor:string,revision:number}
-export type Contact=Request & {cause:Cause,event:string,point:Vec,normal:Vec,zone:Zone,time:number,
+export type Contact=Request & {cause:Cause,event:string,point:Vec,normal:Vec,zone:Zone,time:number,bare?:boolean,
   dose?:number,landing?:{drop:number,speed:number},impact?:{mass:number,speed:number,down:boolean,
     otherMass?:number,episode?:string,step?:number,substep?:number,parts?:[string,string],materials?:[string,string],impulse?:number,instigator?:string}}
 export const treatments=['snack','cone','solid','drink','rest','firstAid','professional','veterinary'] as const
@@ -46,7 +46,7 @@ export function impactDose(mass:number,speed:number){
   return speed<.75?0:Math.min(200,Math.floor(Math.min(40,speed)*Math.sqrt(Math.min(4000,mass)/60)))
 }
 export function severity(q:Contact){
-  if(!key(q.event)||!vector(q.point)||!vector(q.normal)||!zones.includes(q.zone)||!nonnegative(q.time)||
+  if(q.bare!==undefined&&typeof q.bare!=='boolean'||!key(q.event)||!vector(q.point)||!vector(q.normal)||!zones.includes(q.zone)||!nonnegative(q.time)||
     !causes.includes(q.cause)||[q.dose,q.landing,q.impact].filter(v=>v!==undefined).length>1)return
   if(q.landing!==undefined)return q.cause==='landing'?landingDose(q.landing.drop,q.landing.speed):undefined
   if(q.impact!==undefined){

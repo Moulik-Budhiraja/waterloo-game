@@ -46,6 +46,7 @@ export class Connections {
   }
   recovery?:()=>void
   offerCare?:(r:Resident)=>boolean
+  reconcileRepairs?:(job?:import('./repairs.ts').Incident)=>void
   damage?:import('./things/damage-model/model.ts').DamageModel
   advanceDamage?:(dt:number)=>void
   state=new CityState()
@@ -792,14 +793,14 @@ export class Connections {
       this.notify(label('connections.notice.dropped-satchel'))
     }else this.notify(label('connections.notice.move-to-a-clear-spot'))
   }
-  collision(r:Resident,vx:number,vz:number,solved?:ThrownContact,actor='vehicle',responsible=true){
+  collision(r:Resident,vx:number,vz:number,solved?:ThrownContact,actor='vehicle',responsible=true,resolved?:import('./things/damage-model/model.ts').Resolution){
     // Cars publishes its legacy callback first, from inside the solver notification.
     // The damage listener below it has the complete two-sided contact.
     const solver=this.crowd.phys?.bodies
     if(this.damage&&solver?.notifying&&!solved)return true
     const alreadyDown=this.crowd.encounters.active.get(r.id)?.mode==='down'
     const evidence=this.perception?.prepare('crash',r)
-    const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz,this.drive?.car?this.drive.profile?.mass:undefined,solved,actor)
+    const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz,this.drive?.car?this.drive.profile?.mass:undefined,solved,actor,resolved)
     if(!f)return false
     const falls=solver?.falls
     if(!this.damage&&falls?.owns(r.id)&&f.mode!=='down'){
@@ -839,6 +840,22 @@ export class Connections {
     return !phys?.bodies?.ray?.([p.x,p.y+height,p.z],[target.x,target.y+height,target.z],
       {actors:false,sensors:false,accepts:['world','solid','car']}).length
   }
+  private solidStrike(avatar:Person,right:boolean){
+    const solver=this.crowd.phys?.bodies,model=this.damage,p=this.p
+    const hand=right?avatar.bones?.HandR:avatar.bones?.HandL
+    if(!model||!solver?.sweep||!hand)return
+    const end=hand.getWorldPosition(new Vector3())
+    const yaw=this.crowd.encounters.swing!.yaw
+    const reach=(p.x-end.x)*Math.sin(yaw)+(p.z-end.z)*Math.cos(yaw)
+    if(reach<.18||reach>1.28)return
+    const [first]=solver.sweep({kind:'sphere',radius:.055},{position:[p.x,p.y+1.3,p.z]},
+      {position:end.toArray()},{actors:false,sensors:false,accepts:['world','solid','car']})
+    if(!first)return
+    const surface=model.surface(first.body,first.part,first.point)
+    if(!surface)return
+    return ()=>!!model.contact(surface.key,'player','fist',{point:surface.local?.(first.point)??first.point,
+      normal:first.normal,zone:right?'rightArm':'leftArm'})
+  }
   resolveStrike(avatar:Person,isolated=false,contact=touches){
     const token=this.strikeToken,a=this.activity
     if(a&&(!token||a.read().action?.token!==token))return
@@ -847,7 +864,8 @@ export class Connections {
       if(!isolated&&t-s.start<.32&&!this.out&&!this.drive.car){
         const target=crowd.selected.filter(r=>!r.seat&&r.actor?.person.group.visible&&e.active.get(r.id)?.mode!=='down'&&
           inReach(p,s.yaw,r)&&this.clearStrike(r)&&contact(avatar,r.actor.person,!((s.style??0)%2))).sort((a,b)=>gap(p,a)-gap(p,b)||a.id-b.id)[0]
-        if(target&&(a?a.commit(token!,{effect:()=>this.hit(target)}):this.hit(target))){s.connected=true;this.strikeReport?.report("contact");this.strikeReport?.report("commit")}
+        const effect=target?()=>this.hit(target):this.solidStrike(avatar,!((s.style??0)%2))
+        if(effect&&(a?a.commit(token!,{effect}):effect())){s.connected=true;this.strikeReport?.report("contact");this.strikeReport?.report("commit")}
       }
     }
     if(a&&token&&s){
@@ -917,12 +935,12 @@ export class Connections {
     return this.allows('enter','transport')&&!this.out&&!this.crowd.phys.current&&this.p.grounded
   }
   vehicle(c:Car){
-    if(!this.canDrive()||this.drive.nearby(this.p)!==c)return
+    if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p)!==c)return
     const id=c.parking!.key,d=this.state.data
     if(trafficKey(id))return
     const start=(pay:boolean)=>{
       const theft=!pay&&!d.keys.includes(id)&&!d.taken.includes(id)
-      if(!this.canDrive()||this.drive.nearby(this.p)!==c||d.custody||(!theft&&!this.state.access(id,pay,[]))){
+      if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p)!==c||d.custody||(!theft&&!this.state.access(id,pay,[]))){
         this.close();this.notify(d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'));return
       }
       const evidence=theft?this.perception?.entry(c):undefined

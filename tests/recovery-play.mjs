@@ -139,7 +139,11 @@ try{
  if(error.name!=='TimeoutError'||!error.message.includes('intercepts pointer events'))throw error
  assert.equal((await state()).h.ticket,undefined)
  assert.equal(await act.getAttribute('aria-label'),'Take a number')
- console.log('Ticket input: keyboard E after canvas intercepted touch')
+ console.log('Ticket input: keyboard E after canvas intercepted touch',await act.evaluate(el=>{
+   const r=el.getBoundingClientRect()
+   return {pointer:getComputedStyle(el).pointerEvents,disabled:el.disabled,body:document.body.className,
+     hit:document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2).map(e=>e.id||e.tagName)}
+ }))
  await page.keyboard.press('e')
 }
 await advance(17)
@@ -202,6 +206,10 @@ await page.evaluate(()=>{
  const w=walk,p=w.p
  const r=w.crowd.selected.find(r=>r.action==='walk'&&r.actor?.person.group.visible&&r.route&&!w.phys.blocked(r.x+1.5,r.y+.15,r.z,.32,1.75)&&!w.phys.wet(r.x+1.5,r.z))
  if(!r)throw Error('No passerby')
+ // Keep this walker's location fixed through the fall and physical rise.
+ // The proximity check, interaction choice and release still run in game.
+ delete r.route
+ w.chase.place(Math.PI/2,.18)
  p.teleport(r.x+1.5,r.y+2,r.z,Math.PI/2);p.grounded=false
 })
 await advance(16)
@@ -210,6 +218,7 @@ await page.evaluate(()=>{
  const w=walk
  for(let i=0;i<120&&w.city.out;i++)w.update(1/24)
  if(w.city.out)throw Error('No release')
+ w.update(0,true)
 })
 await press('e');await snap('offer')
 if(callOut){

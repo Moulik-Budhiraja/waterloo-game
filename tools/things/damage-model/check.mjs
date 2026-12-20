@@ -4,10 +4,11 @@ import {resolve,join,sep} from 'node:path'
 import {withViewBuild} from '../../build.mjs'
 import {chromium} from 'playwright-core'
 import {probe} from './probe.mjs'
+import {materials} from './materials.mjs'
 import {visits} from './visits.mjs'
 import {draw} from '../../../src/things/capture-harness/browser.mjs'
 
-assert(['1','2'].includes(process.argv[2]))
+assert(['1','2','3'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -80,6 +81,7 @@ async function visit(options,run){
       console.log('trial',options.trial,pose.eye,pose.y,pose.dogs)
       assert(Math.abs(pose.y-5.52955)<.001&&!pose.info.wet&&!pose.info.blocked)
     }
+    console.log('loading',options.trial)
     await arrive(false)
     await run(page,arrive)
     const audit=await page.evaluate(()=>walk.damageProbe.audit())
@@ -110,7 +112,7 @@ async function performanceCheck(page){
       c.fov=55;c.updateProjectionMatrix();c.updateMatrixWorld()
       walk.gfx.sky.position.copy(c.position)
     },wide)
-    await page.evaluate(draw,{view:{},tick:0,control:true})
+    await page.evaluate(draw,{view:{id:wide?'damage-wide':'damage-follow'},tick:0,control:true})
     const before=await page.evaluate(sample)
     await page.evaluate(wide=>{
       const name='offscreen-'+Number(wide)
@@ -138,7 +140,7 @@ async function capture(page,name,measure=false){
       c.updateMatrixWorld()
       walk.gfx.sky.position.copy(c.position)
     },wide)
-    await page.evaluate(draw,{view:{},tick:0,control:true})
+    await page.evaluate(draw,{view:{id:wide?'damage-wide':'damage-follow'},tick:0,control:true})
     if(measure)console.log(wide?'wide':'follow',await page.evaluate(sample))
     const path=join(out,name+(wide?'-wide':'-close')+'.jpg')
     await page.screenshot({path,quality:93})
@@ -366,6 +368,7 @@ async function check(name,run){
   try{await run()}catch(error){failures.push(error);console.error(name,error)}
 }
 try{
+  if(process.argv[2]==='3')await materials({visit,check,capture})
   await check('portion',()=>visit({trial:'portion'},portion))
   await check('performance',()=>visit({trial:'performance'},performanceCheck))
   for(const trial of ['hit','denied','cancel','touch'])await check(trial,()=>stroke(trial))
@@ -381,7 +384,7 @@ try{
   await check('legacy',()=>visit({trial:'adoption',slip:true},legacy))
   for(const trial of ['bound','drop'])await check(trial,()=>visit({trial},page=>supported(page,trial==='drop')))
   await check('hard',()=>visit({trial:'hard'},hardFall))
-  if(process.argv[2]==='2')await visits({check,visit,capture,advance,snapshot,submit,audit})
+  if(process.argv[2]!=='1')await visits({check,visit,capture,advance,snapshot,submit,audit})
   if(failures.length)throw new AggregateError(failures,'Damage checks')
 }finally{await browser.close()}
 })

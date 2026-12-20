@@ -61,6 +61,7 @@ export class Repairs {
   get locked(){return this.closed&&!this.inside&&this.job?.phase!=='helper'}
   access(){this.rooms.phys.closure=this.locked?this.gate:undefined}
   refresh(){
+    this.city.reconcileRepairs?.(this.job)
     const rooms=this.rooms
     this.access()
     for(const [l,r] of rooms.live)if(l.b.id===shop){

@@ -66,8 +66,9 @@ export class Driving {
     this.phys.bodies?.cars?.unstore(c)
     return true
   }
+  operable?:(c:Car)=>boolean
   enter(c:Car,p:Walker,cam:Chase){
-    if(this.car||!c.parking||this.nearby(p,c)!==c)return false
+    if(this.car||!c.parking||this.operable&&!this.operable(c)||this.nearby(p,c)!==c)return false
     if(!this.unstore(c))return false
     this.obstacles.add(c)
     this.profile=handling(c)
@@ -123,6 +124,7 @@ export class Driving {
     this.road=sample?.('driver',{x:c.x,y:c.y,z:c.z})
     p.elapsed+=dt
     p.vx=p.vz=0
+    if(this.operable&&!this.operable(c))input={...input,forward:0,jump:true}
     if(input.jump)this.braking=true
     if(phys.bodies?.cars?.control(c,input))return
     const throttle=clamp(input.forward,-1,1),braking=this.braking||this.speed*throttle<0
