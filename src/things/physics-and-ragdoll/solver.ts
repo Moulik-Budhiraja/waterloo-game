@@ -37,7 +37,7 @@ export class Solver {
   constructor(space:Space){this.space=space}
   emit(kind:EventKind,a:Body,rest:Omit<Event,'kind'|'step'|'substep'|'time'|'a'>={}){
     this.events.push(freeze({kind,a:a.handle,step:this.tick,substep:this.substep,
-      time:Math.max(0,this.tick-1)*dt+this.substep,...rest}))
+      time:kind==='release'?this.tick*dt:Math.max(0,this.tick-1)*dt+this.substep,...rest}))
   }
   wake(start:Body){
     const group=new Set([start])

@@ -85,19 +85,22 @@ export function drawings(ctx:Context,service:FoodItems,live:Live){
    const hands=player?life.hands:row.recipient===undefined?undefined:city.meals.get(row.recipient)?.hands
    const ground='xyz' in place&&place.room===where.room&&place.city===where.city&&place.level===where.level&&
     (place.anchor===JSON.stringify(['waste',row.from??row.id])||place.support)?place:undefined
-   const flying=!!row.flight&&city.projectile?.mesh
+   const moving=ctx.physics.bodies?.throws?.mesh(row.from??id)
+   const flying=moving||!!row.flight&&!('solver' in row.flight)&&city.projectile?.mesh
    const plate=recipe(row.key).form==='plate'
    const mesh=flying||hands?.held
    if(!flying&&!(mesh&&unit.grip&&(mesh===hands?.models.get(unit.def.kind as Product)||plate&&mesh===hands?.models.get('half')))&&!ground)continue
-   keep.add(id)
-   let slot=slots.get(id)
+   // Retain the borrowed serving across the spent -> shell ID change.
+   const visual=moving?row.from??id:id
+   keep.add(visual)
+   let slot=slots.get(visual)
    if(!slot){
-    slot={pending:service.ready(id,1).catch(error=>{
+    slot={pending:service.ready(visual,1).catch(error=>{
      if(error.name!=='AbortError')console.warn('Unavailable serving',id,error)
     })}
-    slots.set(id,slot)
+    slots.set(visual,slot)
    }
-   const model=service.current(id)?.value
+   const model=service.current(visual)?.value
    if(!model)continue
    if(plate&&hands&&unit.grip){hands.plate=true;trays.add(hands)}
    const u=live.journal.readUnit(id)!,r=recipe(u.key),left=Math.ceil(r.count*u.left/u.count)
@@ -108,7 +111,8 @@ export function drawings(ctx:Context,service:FoodItems,live:Live){
      slot.restore?.();slot.restore=replace(mesh);slot.object=mesh
      mesh.add(root)
     }
-    if(flying&&(r.form==='takeout'||plate))root.position.set(0,-.035,0)
+    if(moving)root.position.copy(moving.userData.servingOffset)
+    else if(flying&&(r.form==='takeout'||plate))root.position.set(0,-.035,0)
     else if(mesh instanceof TakeoutBox){
      root.position.set(0,-.035,0)
      mesh.food.scale.setScalar(1)

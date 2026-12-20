@@ -916,6 +916,8 @@ export class Connections {
     const {p,life,cam}=this,obj=life.hands.held
     if(!life.product||life.motion||life.seat||!obj||this.drive.car||
       (this.state.food?!this.state.food.stamp():!obj.visible))return
+    const throws=this.crowd.phys.bodies?.throws
+    if(throws){throws.reserve()?.release();return}
     const mesh=this.state.food?new Mesh().copy(obj,false):obj.clone()
     obj.updateWorldMatrix(true,false)
     obj.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale)

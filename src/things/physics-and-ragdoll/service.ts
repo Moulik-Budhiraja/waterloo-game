@@ -1,6 +1,6 @@
 import {Vector3 as V} from 'three'
 import {Body,dt,freeze,idOf,keyOrder,type Handle,type Definition,type State} from './body.ts'
-import {at,sensor} from './collision.ts'
+import {at,pair,sensor} from './collision.ts'
 import {joint,valid,separate,type JointDef,type Material,type Surface} from './impulses.ts'
 import {check,compound,rotation,vec,type Pose,type Part,type Shape,type Vec} from './shapes.ts'
 import {Solver,surfaceKey,type EventKind,type Event} from './solver.ts'
@@ -23,6 +23,7 @@ function attempt<T extends object>(fn:()=>T):Result<T>{
 let generation=0
 
 export class PhysicsService {
+  throws?:import('./throws.ts').Throws
   private space:Space
   private solver:Solver
   private listeners=new Map<string,Set<Listener>>()
@@ -34,6 +35,7 @@ export class PhysicsService {
   private remainder=0
   private inStep=false
   private masks=new Set<string>()
+  private separating=new Map<Body,{shape:Shape,until:number}>()
   constructor(world:World=()=>[]){
     this.space=new Space(box=>world(box).filter(b=>!this.masks.has(b.handle.id)))
     this.solver=new Solver(this.space)
@@ -68,20 +70,25 @@ export class PhysicsService {
       return {}
     })
   }
-  private validate(b:Body){
+  private validate(b:Body,restoring=false){
     for(const l of b.lobes)check(this.solver.materials.has(l.material),'unregistered material '+l.material)
     const pairs=this.space.pairs(0,b).filter(p=>!sensor(p)&&p.a.key!==p.b.key)
     for(const p of pairs)check(at(p).gap>=-.020000001,'deep overlap with '+(p.a===b?p.b:p.a).handle.id)
-    for(const p of pairs)if(p.a.im+p.b.im)separate(p,true)
+    for(const p of pairs){
+      // Keep the solver's resting contact tolerance on rehydration. Initial
+      // placement correction would otherwise lift a saved item by 1 mm.
+      if(restoring&&b.mode==='sleeping'&&at(p).gap>=-.0011)continue
+      if(p.a.im+p.b.im)separate(p,true)
+    }
     b.seed()
   }
-  registerBody(d:Definition){
+  registerBody(d:Definition,restoring=false){
     return attempt(()=>{
       check(!this.stopped&&d.owner!=='world'&&!this.space.bodies.has(idOf(d)),'duplicate or reserved body')
       const b=new Body(d,++generation)
       const install=()=>{
         check(!this.space.bodies.has(b.key),'duplicate body')
-        this.validate(b)
+        this.validate(b,restoring)
         this.space.bodies.set(b.key,b)
       }
       if(this.publishing)this.queue.push(()=>this.write(install))
@@ -159,6 +166,46 @@ export class PhysicsService {
       b.drive={from:first,to:last};b.lastDrive=time
     })
   }
+  // The issuer commits only after all validation. Rejected transfers leave
+  // both the held instance and every neighbour untouched.
+  launch(d:Definition&{thrower?:Handle},transaction:string,commit:(h:Handle)=>boolean,reaction:Vec){
+    return attempt(()=>{
+      check(!this.stopped&&!this.publishing&&!this.inStep&&transaction&&!this.space.bodies.has(idOf(d)),'busy or duplicate release')
+      const b=new Body({...d,mode:'awake'},++generation)
+      check(b.handle.owner!=='world'&&b.lobes.every(l=>this.solver.materials.has(l.material)),'invalid release')
+      const actor=d.thrower&&this.body(d.thrower)
+      if(actor&&at(pair(b,actor,b.lobes[0],actor.lobes[0])).gap<.02)b.ignore=actor.handle
+      for(const candidate of this.space.pairs(0,b))check(sensor(candidate)||at(candidate).gap>0,'blocked release')
+      const impulse=vec(reaction)
+      check(commit(b.handle),'refused transfer')
+      b.transaction=transaction
+      if(b.ignore)this.separating.set(b,{shape:d.parts[0].shape,until:this.tick+12})
+      if(actor?.mobile){actor.apply(impulse,b.p);this.solver.command(actor)}
+      this.space.bodies.set(b.key,b)
+      this.solver.emit('release',b,{transaction,b:actor?.handle,instigator:d.instigator,point:b.p.toArray(),
+        reaction:[impulse.clone().negate().toArray(),impulse.toArray()]})
+      this.publish()
+      return {handle:b.handle}
+    })
+  }
+  // Once the held volume clears its own actor it can immediately hit it on
+  // the way back. A slow release must not remain ghosted against the actor.
+  private clearGrip(b:Body,shape:Shape,until:number){
+    const h=b.ignore!,actor=this.space.bodies.get(idOf(h))
+    if(actor?.handle===h&&this.space.bodies.get(b.key)===b){
+      const {gap,n}=at(pair(b,actor,b.lobes[0],actor.lobes[0]))
+      if(gap<.02&&this.tick<until)return
+      if(gap<0){
+        const position=b.p.clone().addScaledVector(n,gap-.001)
+        const blocked=this.space.cast(shape,b.pose(),{position:position.toArray()},
+          {group:b.group,ignore:[b.handle,h],sensors:false})
+        if(!blocked.length){b.p.copy(position);b.seed()}
+      }
+    }
+    b.ignore=undefined
+    this.separating.delete(b)
+  }
+  remove(h:Handle){return this.change(h,b=>this.solver.retire(b))}
   release(h:Handle,l:Launch){
     return this.change(h,b=>{
       check(!b.mobile&&b.mode!=='sensor'&&l.transaction&&l.transaction!==b.transaction,'invalid release')
@@ -270,6 +317,7 @@ export class PhysicsService {
             for(const action of this.queue.splice(0))action()
           }
           this.solver.step()
+          for(const [b,{shape,until}] of this.separating)this.clearGrip(b,shape,until)
           this.publish()
           if(after)after(this.states(),this.tick)
         }
@@ -278,10 +326,12 @@ export class PhysicsService {
     }finally{this.inStep=false}
   }
   dispose(){
+    this.throws?.dispose()
+    this.throws=undefined
     this.stopped=true
     this.listeners.clear();this.before.clear();this.queue=[]
     this.space.bodies.clear();this.space.joints.clear()
     this.solver=new Solver(this.space)
-    this.masks.clear();this.overrides.clear()
+    this.separating.clear();this.masks.clear();this.overrides.clear()
   }
 }

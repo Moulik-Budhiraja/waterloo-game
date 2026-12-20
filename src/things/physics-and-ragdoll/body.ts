@@ -37,6 +37,7 @@ export class Body {
   mode:Mode
   level:number
   group:string
+  ignore?:Handle
   accepts?:Set<string>
   instigator?:string
   persistenceOwner?:string
@@ -175,5 +176,5 @@ export class Body {
 }
 export type State=ReturnType<Body['snapshot']>
 export function accepts(a:Body,b:Body){
-  return (!a.accepts||a.accepts.has(b.group))&&(!b.accepts||b.accepts.has(a.group))
+  return a.ignore!==b.handle&&b.ignore!==a.handle&&(!a.accepts||a.accepts.has(b.group))&&(!b.accepts||b.accepts.has(a.group))
 }

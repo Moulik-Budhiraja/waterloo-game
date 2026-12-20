@@ -1,4 +1,5 @@
 import {BoxGeometry,Group,Mesh,MeshStandardMaterial,Vector3 as V,type Object3D,type WebGLRenderer} from 'three'
+import type {Resident} from '../../crowd.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {PhysicsService,type Definition,type Event,type Handle,type State,type Vec,type Pose,type JointDef} from './service.ts'
@@ -30,6 +31,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
   const game=()=> (window as unknown as {walk:Game}).walk
   const live=physics.bodies
   let active=false,ready=false,generation=0,service:PhysicsService|undefined
+  let resident:Resident|undefined
   let ball:Mesh|undefined,origin=new V(),last:readonly State[]=[]
   let steps:RecordStep[]=[],events:Event[]=[],index=0
   const pending:{time:number,action:Action}[]=[]
@@ -40,6 +42,13 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
   let box:BoxGeometry|undefined,paint:MeshStandardMaterial|undefined
   function clear(){
     generation++;ready=active=false
+    if(resident){
+      ctx.people.encounters.active.delete(resident.id)
+      resident.actor!.used=false
+      ctx.people.group.add(resident.actor!.person.group)
+      resident.actor!.person.group.visible=false
+      resident=undefined
+    }
     root.removeFromParent();root.clear()
     for(const [o,value] of visible)o.visible=value
     visible.clear()
@@ -91,6 +100,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       }
       scene.add(root)
       service=create()
+      if(service.throws)service.throws.targets.residents=[]
       physics.bodies=service
       service.on('*',e=>events.push(e))
       service.beforeStep((states,tick)=>{
@@ -125,6 +135,16 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       root.add(mesh)
       items.set(def.id,{...result,mesh})
       return {ok:true,handle:result.handle}
+    },
+    resident(east:number,south=-3){
+      check(service?.throws&&ready&&!resident,'reset first')
+      const x=origin.x+east,z=origin.z+south,y=physics.height(x,z)
+      resident={x,y,z,id:321,a:Math.PI,rank:0,action:'walk'}
+      ctx.people.actor(resident)
+      const npc=resident.actor!.person
+      root.add(npc.group);npc.group.visible=true
+      npc.pose({x,y,z,heading:Math.PI,elapsed:0,phase:0,moving:0,land:0,vy:0,grounded:true,running:0},()=>y)
+      service.throws.targets.residents=[resident]
     },
     handle(id:string){return items.get(id)?.handle},
     command(time:number,action:Action){

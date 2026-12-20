@@ -3,17 +3,24 @@ import type {Bindings} from '../character-animation/rig.ts'
 import {PhysicsService} from './service.ts'
 import {liveWorld} from './world.ts'
 import {bodyLab} from './lab.ts'
+import {Throws} from './throws.ts'
+import {accepts,type Saved} from './product.ts'
 export {PhysicsService}
 export type * from './service.ts'
 
 export default {
   id:'physics-and-ragdoll',
-  requires:['character-animation'],
+  requires:['character-animation','inventory-and-ownership','food-and-drink-items'],
+  version:1,scope:'world',accepts,
   setup(ctx){
     const bindings=ctx.get<Bindings>('character-animation')
     if(bindings!==ctx.avatar.bindings)throw Error('Unavailable actor bindings')
-    const create=()=>new PhysicsService(liveWorld(ctx))
-    const service=create()
+    const create=(saved?:Saved)=>{
+      const service=new PhysicsService(liveWorld(ctx))
+      service.throws=new Throws(ctx,service,saved)
+      return service
+    }
+    const service=create(accepts(ctx.saved)?ctx.saved:{serial:0,objects:[]})
     ctx.physics.bodies=service
     ctx.onCleanup(()=>{
       if(ctx.physics.bodies===service)ctx.physics.bodies=undefined
@@ -23,7 +30,13 @@ export default {
       ?bodyLab(ctx,create):undefined
     return {
       get service(){return lab?.active?lab.service:service},
-      update({dt}){if(lab?.active)lab.step(dt);else service.advance(dt)}
+      save(){return (lab?.active?lab.service:service).throws!.save()},
+      update({dt}){
+        const solver=lab?.active?lab.service:service
+        solver.throws!.prepare(dt)
+        if(lab?.active)lab.step(dt);else service.advance(dt)
+        solver.throws!.finish()
+      }
     }
   }
 } satisfies Thing

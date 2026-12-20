@@ -56,7 +56,7 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       if(sheet&&ids)for(const id of ids){
         const {v,part}=sheet.face(id)
         if(v.every(p=>p[1]<min.y)||v.every(p=>p[1]>max.y))continue
-        triangle('terrain/'+tile+'/'+id,part.id,v.map(p=>new V().fromArray(p)),part.code===1?'turf':part.code===5?'road':'hard')
+        triangle('terrain/'+tile+'/'+id,part.id,v.map(p=>new V().fromArray(p)),[1,2,7].includes(part.code)?'turf':part.code===5?'road':'hard')
       }
       // Includes surveyed plates, bridge decks and sites without a streamed sheet.
       const x=i*2,z=j*2

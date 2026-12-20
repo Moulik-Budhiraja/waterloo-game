@@ -32,7 +32,7 @@ await withViewBuild(out,async root=>{
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',headless:true,timeout:90000,
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
+    const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,hasTouch:process.argv.includes('--throws'),timezoneId:'America/Toronto'})
     const errors=[]
     page.setDefaultTimeout(90000)
     page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
@@ -55,7 +55,16 @@ await withViewBuild(out,async root=>{
     assert.equal(info.pixelRatio,1)
     near(info.fov,55)
     async function snap(name,view){
-      const data=await page.evaluate(view=>walk.bodyLab.record(view),view)
+      const data=await page.evaluate(view=>{
+        if(!Array.isArray(view))return walk.bodyLab.record(view)
+        const [x,y,z]=view,camera=walk.chase.camera,old=camera.clone()
+        try{
+          camera.position.set(x+.44,y+.14,z-.26)
+          camera.lookAt(x,y,z);camera.fov=55;camera.updateProjectionMatrix()
+          walk.render()
+          return walk.renderer.domElement.toDataURL('image/jpeg',.94)
+        }finally{camera.copy(old);camera.updateMatrixWorld()}
+      },view)
       const bytes=Buffer.from(data.split(',')[1],'base64')
       assert(bytes.length>5000)
       writeFileSync(resolve(out,name+'.jpg'),bytes)
@@ -71,6 +80,12 @@ await withViewBuild(out,async root=>{
       near(p[1],pose==='F'?-2.1355:-2.685314,.005)
     }
     const advance=(seconds,hz)=>page.evaluate(([s,hz])=>walk.bodyLab.advance(s,hz),[seconds,hz])
+    if(process.argv.includes('--throws')){
+      const {throws}=await import('./throws.mjs')
+      await throws({page,save,snap,reset,advance,near,c,settle})
+      assert.deepEqual(errors,[])
+      return
+    }
     const summary=()=>page.evaluate(()=>{
       const lab=walk.bodyLab,{states,events,steps}=lab.trace()
       const poses={}
@@ -278,6 +293,6 @@ await withViewBuild(out,async root=>{
     }finally{await page.keyboard.up('w')}
     assert.deepEqual(errors,[])
   }finally{
-    try{await browser?.close()}finally{server.kill()}
+    try{await browser?.close()}finally{if(server.exitCode===null){server.kill();await once(server,'exit')}}
   }
 })

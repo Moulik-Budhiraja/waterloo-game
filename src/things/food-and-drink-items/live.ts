@@ -13,6 +13,10 @@ import {condition,edible,recipe,type Motion,type Snapshot} from './state.ts'
 import type {FoodItems} from './index.ts'
 import {bins} from './bins.ts'
 
+// Let an external motion owner use the same atomic city receipts and spent
+// packaging as the legacy projectile, without borrowing its one flight slot.
+export const motionOwners=new WeakMap<Context['city'],Pick<Journal,'launch'|'impact'|'active'>>()
+
 export function foodSpace(ctx:Context){
  const where=space(ctx),room=ctx.rooms.active
  // Two unlabelled buildings can share the fallback ref 'exterior'.
@@ -52,6 +56,8 @@ export function install(ctx:Context,service:FoodItems){
   publish:(u,dose)=>service.publish(u,dose)
  },ctx.saved as Snapshot)
  service.bind(journal)
+ motionOwners.set(city,journal)
+ ctx.onCleanup(()=>motionOwners.delete(city))
  bins(ctx,journal)
  tables(ctx,journal)
  if(book.food&&d.item&&!d.item.exchange){
@@ -85,7 +91,7 @@ export function install(ctx:Context,service:FoodItems){
   if(u&&life.product)life.hotLines=u.lines
  }
  project()
- let flight=journal.active().find(u=>u.flight)?.flight
+ let flight=journal.active().find(u=>u.flight&&!('solver' in u.flight))?.flight
  if(flight){
   const saved=(ctx.saved as Snapshot|undefined)?.flight
   if(saved?.id===flight.id)flight=saved
