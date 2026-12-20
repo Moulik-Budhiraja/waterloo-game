@@ -56,19 +56,20 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
   const sync=()=>{
     const {minute,sky,sunrise,sunset}=w.value
     const k=Math.floor(minute),t=w.choice.minute===undefined,auto=!w.choice.sky
+    const simulated=w.value.simulated
     const actual=w.status==='live'&&w.value.reported!==false
     const temp=w.report&&w.value.reported!==false?Math.round(w.report.celsius):undefined
     const station=w.value.reported!==false&&w.report?.source==='CYKF'
     const shifted=t&&w.projection&&Math.abs(w.projection()-w.wall())>=60000
-    const identity=JSON.stringify([revision(),k,sky,sunrise,sunset,t,auto,actual,station,w.status,temp,shifted,w.value.reported])
+    const identity=JSON.stringify([revision(),k,sky,sunrise,sunset,t,auto,actual,station,w.status,temp,shifted,w.value.reported,simulated])
     if(previous===identity)return
     previous=identity
     const now=phrase(ref('localized-text-system.value.time',{value:k}))
     const degrees=(label:string)=>temp===undefined?label:phrase(ref('weather.report.temperature',{label:literal(label),value:temp}))
-    const label=auto?(actual?degrees(copy('weather.report.live')):w.status==='cached'?degrees(copy('weather.report.cached')):
+    const label=simulated?copy(auto?'weather.report.game':'weather.report.automatic'):auto?(actual?degrees(copy('weather.report.live')):w.status==='cached'?degrees(copy('weather.report.cached')):
       copy(w.status==='offline'?'weather.report.retry':'weather.report.connect')):copy('weather.report.manual')
     const skyName=copy(skyText[sky])
-    const summary=auto&&!w.report?copy(w.status==='offline'?'weather.report.offline':'weather.report.connect'):auto?degrees(skyName):skyName
+    const summary=simulated?skyName:auto&&!w.report?copy(w.status==='offline'?'weather.report.offline':'weather.report.connect'):auto?degrees(skyName):skyName
     const src=el<HTMLAnchorElement>('source')
     src.hidden=w.value.reported===false
     src.textContent=copy(w.status==='offline'?'weather.source.unavailable':station?'weather.source.station':'weather.source.provider')
@@ -77,7 +78,7 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
     follow.setAttribute('aria-pressed',String(t))
     follow.setAttribute('aria-label',copy(t?'weather.time.follow':'weather.time.return'))
     weather.textContent=label
-    weather.setAttribute('aria-pressed',String(auto&&actual))
+    weather.setAttribute('aria-pressed',String(auto&&(simulated||actual)))
     el('summary').textContent=phrase(ref('weather.report.summary',{time:k,label:literal(summary)}))
     el('conditionsIcon').innerHTML=symbol(sky)
     const h=panel.querySelector('output')!

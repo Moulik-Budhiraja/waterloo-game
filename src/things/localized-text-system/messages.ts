@@ -1719,6 +1719,8 @@ export const messages=[
   message('weather.report.retry','Retry weather',{},'Retry live','Réessayer'),
   message('weather.report.connect','Pending report',{},'Connecting','Connexion en cours'),
   message('weather.report.offline','Offline state',{},'Offline','Hors ligne'),
+  message('weather.report.game','Automatic simulation active',{},'Game weather','Météo du jeu'),
+  message('weather.report.automatic','Return to automatic simulation',{},'Use game weather','Utiliser la météo du jeu'),
   message('weather.report.manual','Switch to live',{},'Use live weather','Météo en direct'),
   message('weather.report.temperature','Weather and Celsius',{label:'literal',value:'fixed0'},'{label} · {value}°C','{label} · {value} °C'),
   message('weather.report.summary','Time and sky',{time:'minute',label:'literal'},'{time} · {label}','{time} · {label}'),

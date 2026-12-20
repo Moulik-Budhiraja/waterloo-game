@@ -81,7 +81,8 @@ export function outlook(sun:ReturnType<typeof waterlooSun>,report?:Report|null,o
   return {sky,cloud,snow,rain,celsius,mist:sky==='Fog'?1:Math.max(rain*.26,snow*.42),storm:(source?.code??0)>=95,
     windX:-wind*Math.sin(a)||0,windZ:wind*Math.cos(a)||0,...sun}
 }
-export type Conditions=ReturnType<typeof outlook>&{wetness?:number,snowDepthM?:number,reported?:boolean}
+export type Presentation=Readonly<{gain:number,dryMist:number}>
+export type Conditions=ReturnType<typeof outlook>&{simulated?:boolean,presentation?:Presentation,wetness?:number,snowDepthM?:number,reported?:boolean}
 
 const key='waterloo.atmosphere.v1'
 export class Waterloo {
@@ -110,12 +111,12 @@ export class Waterloo {
     const raw=outlook(waterlooSun(epoch),this.report,this.choice.sky)
     this.value=this.environment?.(epoch,raw)??raw
     const v=this.value
-    if(force||old.day!==v.day||old.offset!==v.offset||old.sky!==v.sky||Math.floor(old.minute)!==Math.floor(v.minute))this.onChange()
+    if(force||old.simulated!==v.simulated||old.reported!==v.reported||old.day!==v.day||old.offset!==v.offset||old.sky!==v.sky||Math.floor(old.minute)!==Math.floor(v.minute))this.onChange()
   }
-  set(choice:Preference,fixture=true){
+  set(choice:Preference,fixture=true,persist=true){
     if(fixture)this.fixture?.(settings(choice))
     this.choice=settings(choice)
-    try{localStorage.setItem(key,JSON.stringify(this.choice))}catch{}
+    if(persist)try{localStorage.setItem(key,JSON.stringify(this.choice))}catch{}
     this.tick(true,false)
   }
   tick(force=false,fixture=true){

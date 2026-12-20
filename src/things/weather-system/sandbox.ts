@@ -1,5 +1,9 @@
-import {outlook,waterlooSun,type Sky} from '../../weather.ts'
+import {Waterloo,type Report,type Sky} from '../../weather.ts'
 import {createClock} from '../game-clock/index.ts'
+import {owners} from '../game-clock/owners.ts'
+import {CityState} from '../../city-state.ts'
+import {crew} from '../../picnic.ts'
+import {start as home} from '../../household.ts'
 import {freeze,integer,key,max} from '../game-clock/calendar.ts'
 import {createStore} from '../save-state/store.ts'
 import {checkpoints} from '../feature-modules/storage.ts'
@@ -9,8 +13,8 @@ import {first,last} from './plan.ts'
 import {accepts,install} from './world.ts'
 import type {WeatherSystem} from './index.ts'
 
-type Fixture=Record<string,Record<number,number>>
-function forced(input:Fixture){
+export type Fixture=Record<string,Record<number,number>>
+export function forced(input:Fixture){
   const rows=new Map<number|string,number[]>()
   if(!input||Object.getPrototypeOf(input)!==Object.prototype)throw RangeError('Expected weather draw rows')
   for(const [day,row] of Object.entries(input)){
@@ -28,6 +32,8 @@ function forced(input:Fixture){
 }
 const descriptor={id:'weather-system',version:1,accepts,setup:()=>({})}
 type Config={bytes?:string,denied?:boolean,failWrite?:boolean}
+class Detached extends Waterloo {async refresh(){}}
+type Attachment='detach'|'attach'|'duplicate'|'patch'|'presentation'|'none'|'defer'
 type Fault='before'|'after'|'denied'|'write'|'none'
 
 export function probes(service?:WeatherSystem,signal?:AbortSignal){
@@ -42,6 +48,7 @@ export function probes(service?:WeatherSystem,signal?:AbortSignal){
   }
   return {sandbox,service,read:(t?:number)=>live().get().read(t),trace:()=>live().trace(),
     force:(input:Fixture)=>live().get().force(input),clear:()=>live().get().force({}),
+    attachFault:(stage:Attachment)=>live().get().attachFault(stage),
     fault:(stage:Fault)=>live().fault(stage),stop:()=>session?.stop(),restart:()=>live().restart()}
 }
 function world(seed:number,instant:number,config:Config){
@@ -70,11 +77,15 @@ function world(seed:number,instant:number,config:Config){
   function start(){
     const clock=createClock(instant)
     cleanup.push(clock.stop)
-    let sky:Sky='Clear'
-    const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,sky))
+    const w=new Detached(true)
+    let wall=instant,projection:number|undefined
+    w.wall=()=>wall
+    w.choice={sky:'Clear'}
+    w.projection=()=>projection??clock.now().instant
+    const env=createEnvironment(clock,()=>w.value,w)
     cleanup.push(env.stop)
     cleanup.push(clock.subscribe('environment-state',e=>{
-      if(!('kind' in e)){instant=e.reached;env.refresh();events.push({receipt:e,revision:env.current().revision})}
+      if(!('kind' in e)){instant=e.reached;projection=undefined;env.refresh();events.push({receipt:e,revision:env.current().revision})}
     }))
     const {saved,write}=open(descriptor,(_,e)=>{throw e})
     let rows=forced({}),reset!:()=>void
@@ -84,7 +95,7 @@ function world(seed:number,instant:number,config:Config){
       registrations++;events.push({registered:registrations})
       cleanup.push(()=>{fn();registrations--;events.push({registered:registrations})})
     },()=>write(instance.save()),{
-      fixture,reset:fn=>{reset=fn},manual:()=>sky,durability:()=>status()==='durable'?'durable':'session'
+      fixture,reset:fn=>{reset=fn},manual:()=>w.choice.sky,durability:()=>status()==='durable'?'durable':'session'
     },()=>seed,stage=>{if(stage===fault)throw Error('Weather setup failed '+stage+' registration')})
     instance.update()
     const s=instance.service
@@ -104,10 +115,32 @@ function world(seed:number,instant:number,config:Config){
       events.push(data)
       return data
     }
-    return {...s,clock,read,force(input:Fixture){
+    const {control}=instance
+    return {...s,clock,env,read,force(input:Fixture){
       const next=forced(input)
       reset();rows=next
-    },select(value:Sky){s.stats();sky=value;env.refresh()},
+      if(!w.choice.sky)env.invalidate(descriptor.id)
+    },
+    picnic(){
+      s.stats()
+      const state=new CityState({getItem:()=>null,setItem(){}})
+      const workers=crew.map(id=>({id,shift:null}))
+      const city={state,workers,drive:{},atTill:()=>false} as unknown as Parameters<typeof owners>[1]
+      cleanup.push(owners(clock,city,home(clock.now()),()=>w.value.storm,s.forecast))
+      return state.data
+    },
+    select(sky?:Sky){s.stats();w.set({sky},false,false)},
+    project(t:number){s.stats();projection=integer(t);env.refresh();return w.value},
+    packet(report:Report){s.stats();w.accept({report,clock:wall,stale:false});env.refresh()},
+    advanceWall(t:number){s.stats();wall=integer(t);w.tick(true)},
+    attachFault(stage:Attachment){
+      s.stats()
+      if(stage==='detach')return control.disconnect()
+      if(stage==='attach'||stage==='duplicate')return control.attach()
+      if(stage==='defer')return ()=>{if(current?.clock===clock)env.invalidate(descriptor.id)}
+      if(!['patch','presentation','none'].includes(stage))throw RangeError('Unknown provider fault')
+      control.reject(stage==='none'?undefined:stage)
+    },
     flush(){write(s.save())},stop(){if(current?.clock===clock)stop()}}
   }
   return {stop,get,restart(){

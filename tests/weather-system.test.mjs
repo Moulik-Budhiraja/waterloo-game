@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {verify} from '../tools/things/weather-system/cases.mjs'
+import {integration} from '../tools/things/weather-system/integration.mjs'
+import {controls} from '../src/things/weather-system/capture.ts'
 import {probes} from '../src/things/weather-system/sandbox.ts'
 import {createWeather} from '../src/things/weather-system/index.ts'
 import {draw,rows,validateClimate} from '../src/things/weather-system/climate.ts'
-import {accepts} from '../src/things/weather-system/world.ts'
+import {accepts,install} from '../src/things/weather-system/world.ts'
 import weather from '../src/things/weather-system/thing.ts'
 import {createHost} from '../src/things/feature-modules/index.ts'
 import {createStore} from '../src/things/save-state/store.ts'
@@ -191,6 +193,144 @@ test('flurries and storms keep continuous physical fields across instantaneous l
     }
   }
   qa.stop()
+})
+
+test('projection, report expiry, failures, exact fades and picnic decisions',()=>{
+  const {readings,history}=integration(probes())
+  assert.equal(readings.length,36)
+  for(const row of history)assert.equal(row.history.filter(line=>line.includes('cancelled')).length,Number(row.mode!=='manual'))
+})
+
+test('live projection follows a joined front and both occurrences of a repeated hour',()=>{
+  const qa=probes(),s=qa.sandbox(0,Q)
+  s.force({'*':O,'2026-10-06':{...O,11:.1}})
+  s.select()
+  const midnight=s.plan('2026-10-07').start
+  const phase=s.at(midnight).phaseId
+  for(const t of [midnight-1,midnight,midnight+1]){
+    s.project(t)
+    const pair=s.current()
+    assert.equal(pair.natural.phaseId,phase)
+    near(pair.effective.rateMmH,s.plan('2026-10-06').phases[0].amountMm/3.5)
+  }
+  const zero=Object.fromEntries(Array.from({length:12},(_,i)=>[i,0]))
+  s.force({'*':zero})
+  const fold=s.clock.resolve('2026-11-01',90)
+  const rates=fold.map(t=>{s.project(t);return s.current().effective.rateMmH})
+  assert(rates[0]>0)
+  near(rates[0]*2,rates[1])
+  const gap=Date.parse('2026-03-08T07:00Z')
+  assert.equal(s.project(gap).minute,180)
+  assert.equal(s.current().natural.stage,'peak')
+  qa.stop()
+})
+
+test('snapshots freeze overrides while natural rain, phase and hourly totals evolve',()=>{
+  const qa=probes(),s=qa.sandbox(0,Q)
+  s.force({'*':O});s.select()
+  const automatic=s.snapshotOverrides()
+  assert.deepEqual(s.effectiveAt(Q,automatic),s.current().effective)
+  s.env.replacePins('debug',{precipitation:'none',rateMmH:0})
+  const dry=s.snapshotOverrides()
+  s.env.replacePins('capture',{precipitation:'snow',rateMmH:1})
+  const snow=s.snapshotOverrides()
+  assert.throws(()=>s.env.replacePins('capture',{precipitation:'none',rateMmH:1}),RangeError)
+  near(s.current().effective.snow,.546)
+  s.env.clearPins('capture')
+  assert.equal(s.current().effective.sky,'Overcast')
+  s.env.clearPins('debug')
+  assert.equal(s.current().effective.sky,'Rain')
+  s.select('Clear')
+  assert.equal(s.effectiveAt(Q+4*H,automatic).sky,'Clear')
+  near(s.effectiveTotals(Q-H,Q+3*H,automatic).liquidMm,s.plan('2026-10-06').phases[0].amountMm)
+  near(s.effectiveTotals(Q-H,Q+3*H,dry).waterMm,0)
+  near(s.effectiveTotals(Q-H,Q+3*H,snow).newSnowCm,4)
+  s.select()
+  s.env.replacePins('debug',{storm:true})
+  const forecast=s.forecast()
+  s.env.clearPins('debug')
+  assert.equal(forecast.at(Q+5*H),true)
+  assert.equal(forecast.next(Q,Q+5*H),null)
+  qa.stop()
+})
+
+test('the permit releases exactly at 20:30 and the next inspection waits for the storm to end',()=>{
+  const qa=probes(),s=qa.sandbox(17,Date.parse('2026-07-06T19:00Z'))
+  const d=s.picnic()
+  const advance=iso=>{
+    const receipt=s.clock.skip({owner:'picnic',id:String(Date.parse(iso)),reason:'wait',untilMs:Date.parse(iso)})
+    assert.equal(receipt.status,'complete',receipt.error)
+    return receipt
+  }
+  advance('2026-07-07T00:29:59.999Z')
+  assert.equal(d.picnic.permit,'confirmed')
+  advance('2026-07-07T00:30Z')
+  assert.deepEqual([d.picnic.permit,d.picnic.minute],['released',1230])
+  // 08:00 onset, 09:00–11:00 storm. The inspection is due at 09:00.
+  s.force({'*':{1:.2,4:.9,8:.4}})
+  s.select()
+  advance('2026-07-07T13:00Z')
+  assert.equal(s.current().effective.storm,true)
+  assert.equal(d.picnic.checked,false)
+  const receipt=advance('2026-07-07T19:00Z')
+  assert(receipt.crossed.some(e=>e.id==='picnic-storm'&&e.instant===Date.parse('2026-07-07T15:00Z')))
+  assert.equal(d.picnic.checked,true)
+  assert.equal(d.picnic.minute,1440+11*60)
+  const f=s.forecast()
+  qa.stop()
+  assert.throws(()=>f.at(Q),{name:'AbortError'})
+})
+
+test('one accepted weather sample drives both channels through the capture freeze',()=>{
+  const clock=createClock(Q),w=new Waterloo(true)
+  w.projection=()=>Q
+  const env=createEnvironment(clock,()=>w.value,w)
+  let gain=.5,count=0
+  const off=env.register('changing','weather-system',()=>({precipitation:'snow',rateMmH:1}),
+    ()=>{count++;return {gain,dryMist:.19}})
+  env.capture({});env.replacePins('debug',{cloud:.31})
+  near(w.value.snow,.273);near(w.value.mist,.19)
+  const before=count
+  gain=.9
+  env.invalidate('changing')
+  env.replacePins('debug',{cloud:.32})
+  near(w.value.snow,.273)
+  assert.equal(count,before)
+  env.release()
+  near(w.value.snow,.546*.9)
+  env.replacePins('debug',{snowDepthM:.25,precipitation:'snow'})
+  near(w.value.snow,.546);near(w.value.snowDepthM,.25)
+  assert.equal(w.value.presentation,undefined)
+  off();env.stop();clock.stop()
+})
+
+test('capture keeps a zero seed and clock pin through cancellation and rejects bad rows before applying',async()=>{
+  const clock=createClock(Q),w=new Waterloo(true),cleanup=[]
+  w.refresh=async()=>{}
+  w.projection=()=>Q
+  w.choice={sky:'Clear',minute:780}
+  const env=createEnvironment(clock,()=>w.value,w)
+  const world=install(clock,env,{seed:23,model:1},fn=>cleanup.push(fn),()=>{},{manual:()=>w.choice.sky})
+  const {capture}=controls(w,env,world)
+  const params={seed:0,draws:{'*':O},automatic:true}
+  for(const bad of [{automatic:1},{unknown:1},{seed:-1},{draws:{'*':{3:1}}}])assert.throws(()=>capture.prepare(bad,17),RangeError)
+  assert.equal(w.value.sky,'Clear')
+  capture.prepare(params,17)
+  capture.dispose()
+  assert.deepEqual(w.choice,{sky:'Clear',minute:780})
+  assert.equal(env.trace().held,false)
+  for(const automatic of [false,true]){
+    capture.prepare({...params,automatic},17)
+    await capture.ready('published')
+    const {current}=capture.observe()
+    assert.equal(current.effective.sky,automatic?'Rain':'Clear')
+    assert(current.natural.phaseId.startsWith('1/0/'))
+    assert.deepEqual(world.save(),{seed:23,model:1})
+    capture.dispose()
+  }
+  cleanup.reverse().forEach(fn=>fn())
+  assert.equal(w.value.simulated,undefined)
+  env.stop();clock.stop()
 })
 
 test('passive planner leaves an existing weather producer in control and freezes its accepted fields',()=>{

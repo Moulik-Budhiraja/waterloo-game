@@ -18,7 +18,11 @@ export function adopt(seed:number,d:Save,h:Home){
   return seed
 }
 type Draft={data:Save,home:Home}
-export function owners(clock:GameClock,c:Connections,h:Home,storm:()=>boolean){
+export type StormLookup={at:(instant:number)=>boolean,next:(after:number,through:number)=>number|null}
+export function owners(clock:GameClock,c:Connections,h:Home,storm:(instant:number)=>boolean,forecast?:()=>StormLookup|undefined){
+  // Clock operations are synchronous and non-reentrant. Take one selection
+  // per transaction, outside the cloneable and journalled city draft.
+  let weather:StormLookup|undefined
   function apply({data,home}:Draft){
     const d=c.state.data
     for(const k of ['learning','employment','health','picnic','supply'] as const){
@@ -48,7 +52,7 @@ export function owners(clock:GameClock,c:Connections,h:Home,storm:()=>boolean){
     }
     syncShift(state,{day:t.dayKey,minute:t.minute,here:c.atTill(),busy:!!(c.drive.car||d.custody||c.out),people:c.workers})
     household(home,t)
-    picnic(state,c.workers,t.dayKey,t.minute,storm())
+    picnic(state,c.workers,t.dayKey,t.minute,weather?.at(t.instant)??storm(t.instant))
     if(d.supply){
       const s=d.supply
       s.epoch??=instant(s.start)
@@ -59,7 +63,10 @@ export function owners(clock:GameClock,c:Connections,h:Home,storm:()=>boolean){
   }
   const adapter:Participant<Draft>={
     due:(from,to)=>Math.floor(from/60000)!==Math.floor(to/60000),
-    snapshot:()=>({data:c.state.data,home:h}),
+    snapshot(){
+      weather=forecast?.()
+      return {data:c.state.data,home:h}
+    },
     nextBoundary(after,through,{data:d,home:h},view){
       if(through-after<60000-view.now.second*1000-view.now.millisecond)return null
       const list:{id:string,instant:number}[]=[]
@@ -73,6 +80,8 @@ export function owners(clock:GameClock,c:Connections,h:Home,storm:()=>boolean){
       if(!d.picnic?.checked){
         const day=d.picnic?.day??view.now.dayKey+Number(view.now.minute>=1020)
         dates('picnic',day,[1020,1050,1065,1080,1145,1200,1230,1980])
+        const edge=weather?.next(after,through)
+        if(edge!=null)add('picnic-storm',edge)
       }
       const b=d.supply
       if(b)add('stock',(b.epoch??instant(b.start))+60000*nextStop(b))

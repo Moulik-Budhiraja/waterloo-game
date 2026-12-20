@@ -61,7 +61,7 @@ function particles(air:Air,mobile:boolean,time:{value:number}){
       varying vec2 st;
       varying float strength;
       void main(){
-        float flake=step(.01,snowpack),id=seeds.w;
+        float flake=float(snowpack>0.),id=seeds.w;
         vec3 vel=vec3(wind.x*.234,-(11.+id*4.),wind.y*.234);
         vel=mix(vel,vec3(wind.x*.415,-.64-id*1.03,wind.y*.415),flake);
         vec3 pos=seeds.xyz*vec3(43.,23.,43.)+time*vel;
@@ -134,8 +134,10 @@ export class Atmosphere {
     a.flash.value=flash
     a.projectedSky=c.wetness===undefined?undefined:c.sky
     const falling=this.drops.material.uniforms
-    falling.wetness.value=c.rain?Math.min(1,.24+c.rain):0
-    falling.snowpack.value=c.snow?Math.min(1,.14+c.snow):0
+    // Channel intensity already includes gain. Scale the floor and cap with it.
+    const gain=c.presentation?.gain??1
+    falling.wetness.value=c.rain?Math.min(gain,.24*gain+c.rain):0
+    falling.snowpack.value=c.snow?Math.min(gain,.14*gain+c.snow):0
     a.wetness.value=c.wetness??falling.wetness.value
     a.snowpack.value=c.snowDepthM===undefined?falling.snowpack.value:Math.min(1,c.snowDepthM/.05)
     a.highSky.value.setHex(0x497fc4).lerp(tint.setHex(0x8c9aab),1-clear)

@@ -1,4 +1,4 @@
-import {skies,type Conditions,type Report,type Sky} from '../../weather.ts'
+import {skies,type Conditions,type Presentation,type Report,type Sky} from '../../weather.ts'
 import type {GameClock} from '../game-clock/index.ts'
 
 const limits={celsius:[-70,70],humidityPct:[0,100],cloud:[0,1],visibilityM:[0,200000],wetness:[0,1],
@@ -46,17 +46,19 @@ function kind(code:number,rate:number):Kind{
   if([96,99].includes(code))return 'hail'
   return code>=51||rate>0?'rain':'none'
 }
-export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:Report|null|undefined,manual:boolean,cached:boolean,p:Pins){
+export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:Report|null|undefined,manual:boolean,cached:boolean,p:Pins,presentation?:Presentation,pinnedSky=false){
   const r=manual?null:report
   const source=manual?'manual':r?cached?'cached':'report':'offline'
   const i=skies.indexOf(raw.sky)
   const rateMmH=p.rateMmH??(p.precipitation==='none'?0:r?.rate??(i>=4?3.6792175370199374:0))
   const precipitation=p.precipitation??(r?kind(r.code,rateMmH):i===5?'snow':i===4||rateMmH?'rain':'none')
   const strength=precipitation==='none'?0:Math.min(1,Math.max(.27,.204+.342*Math.sqrt(rateMmH)))
-  const snow=precipitation==='snow'||precipitation==='icePellets'?strength:0,rain=snow?0:strength
+  const gain=presentation?.gain??1,flakes=precipitation==='snow'||precipitation==='icePellets'
+  const snow=flakes?strength*gain:0,rain=flakes?0:strength*gain
   const selection=p.sky??raw.sky
-  const sky=snow?'Snow':rain?'Rain':selection==='Rain'||selection==='Snow'?'Overcast':selection
-  const mist=sky==='Fog'?1:snow*.42+rain*.26
+  const sky=flakes?'Snow':strength?'Rain':selection==='Rain'||selection==='Snow'?'Overcast':selection
+  const dry=presentation&&!pinnedSky?presentation.dryMist:sky==='Fog'?1:0
+  const mist=Math.max(dry,snow*.42+rain*.26)
   const wind:Wind=p.wind??[p.windEast??raw.windX,p.windSouth??raw.windZ]
   requireValid(Math.hypot(...wind)<=25+1e-12)
   const sun:Direction=p.sun??[raw.east,raw.up,raw.south]
@@ -76,8 +78,8 @@ export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:R
     storm:p.storm??raw.storm,celsius:p.celsius??raw.celsius,
     humidityPct:optional('humidityPct',[45,55,75,100,95,85][i]),
     visibilityM:optional('visibilityM',[30000,25000,15000,150,4000,1200][i]),
-    wetness:p.wetness??(rain&&precipitation!=='hail'?Math.min(1,.24+rain):0),
-    snowDepthM:optional('snowDepthM',snow?.05*Math.min(1,.14+snow):0),
+    wetness:p.wetness??(rain&&precipitation!=='hail'?gain*Math.min(1,.24+strength):0),
+    snowDepthM:optional('snowDepthM',snow?.05*gain*Math.min(1,.14+strength):0),
     ice:p.ice??(precipitation==='freezingRain'?1:0),light:p.light??Math.max(0,Math.min(1,(altitude+6)/16))}
   for(const key of Object.keys(physical)){
     const pinned=Object.hasOwn(p,key)||key==='wind'&&(p.windEast!==undefined||p.windSouth!==undefined)
@@ -91,7 +93,7 @@ export function resolve(raw:Conditions,time:ReturnType<GameClock['at']>,report:R
   const {date,season,instant,offset}=time
   const reading={...physical,instant,date,season,offset,altitude,mist,rain,snow,source,origins,estimates,
     reportTime:r?.time??null,saturated:r?.saturated===true,exposure:'open',surface:null as string|null}
-  const conditions:Conditions={...raw,sky,cloud:physical.cloud,storm:physical.storm,celsius:physical.celsius,
+  const conditions:Conditions={...raw,...(presentation?{presentation}:{}),sky,cloud:physical.cloud,storm:physical.storm,celsius:physical.celsius,
     rain,snow,mist,wetness:physical.wetness,snowDepthM:physical.snowDepthM,windX:wind[0],windZ:wind[1],
     altitude,east:sun[0],up:sun[1],south:sun[2],moon:moonPhase,
     lunar:{...raw.lunar,x:moonDirection[0],y:moonDirection[1],z:moonDirection[2],phase:moonPhase},reported:!!r&&!Object.keys(p).length}

@@ -2,7 +2,7 @@ import {accepts,compare,merge,point,receipt,slots,validId,type Row,type Correcti
 import {light,type Scene} from '../perception/senses.ts'
 type Options={hits?:Scene['hits'],saved?:unknown,checkpoint?:()=>void,site?:(p:Point,s:Environment)=>Site,version?:()=>number}
 type Layer={global:Pins,local:Map<string,Pins>}
-import {outlook,waterlooSun,type Conditions,type Report,type Waterloo} from '../../weather.ts'
+import {outlook,waterlooSun,type Conditions,type Presentation,type Report,type Waterloo} from '../../weather.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import {freeze,resolve,validate,requireValid,type Environment,type Pins} from './index.ts'
 
@@ -16,7 +16,8 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   let version=0,reading=false,heldVersion=0
   const supplied=new Map<string,Site>()
   let sites=new Map(supplied)
-  const producers=new Map<Slot,{owner:string,reader:Reader}>()
+  type Present=(input:Environment)=>Presentation
+  const producers=new Map<Slot,{owner:string,reader:Reader,appearance?:Present}>()
   let live=new Map(producers),deposits=rows
   const failures=new Set<string>(),consumers=new Map<Kind,ReturnType<typeof receipt>>()
   const check=()=>{
@@ -26,7 +27,8 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   const ordered=(map:Map<string,Layer>)=>[...map].sort(([a],[b])=>Number(a==='capture')-Number(b==='capture')).map(([,l])=>l)
   const merged=(surface?:string,list=active)=>merge(...list.flatMap(l=>[l.global,l.local.get(surface??'')??{}]))
   const describe=(list:Layer[])=>[...new Set(list.flatMap(l=>[...l.local.keys()]))].sort().map(surface=>({surface,values:merged(surface,list)}))
-  // Keep provider outputs stable across camera changes during a take.
+  // Keep the appearance and the physical patch together, including held takes.
+  const presentations=new WeakMap<Pins,Presentation>()
   const captured=new Map<string,Pins>()
   function produce(slot:Slot,s:Environment,p?:Point):Pins{
     if(held===undefined)return read(slot,s,p)
@@ -34,7 +36,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     const prior=captured.get(key)
     if(prior)return prior
     const value=read(slot,s,p)
-    captured.set(key,value)
+    if(!failures.has(live.get(slot)?.owner??''))captured.set(key,value)
     return value
   }
   function read(slot:Slot,s:Environment,p?:Point):Pins{
@@ -52,14 +54,20 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
       }
       const v=validate(patch)
       requireValid(Object.keys(v).every(k=>slots[slot].includes(k)))
+      if(entry.appearance){
+        const pair=entry.appearance(s)
+        requireValid(pair&&Object.keys(pair).length===2&&[pair.gain,pair.dryMist].every(n=>Number.isFinite(n)&&n>=0&&n<=1))
+        presentations.set(v,freeze({gain:pair.gain,dryMist:pair.dryMist}))
+      }
       return v
     }catch{failures.add(entry.owner);return {}}
     finally{reading=false}
   }
-  let basis:ReturnType<typeof base>,provided:Pins={}
+  let basis:ReturnType<typeof base>,provided:Pins={},presentation:Presentation|undefined
   function resolveAt(b:ReturnType<typeof base>,epoch:number,provider:Pins,pins:Pins){
     const combined=merge(provider,pins)
-    const result=resolve(b.raw,clock.at(epoch),b.report,b.manual,b.cached,combined)
+    const result=resolve(b.raw,clock.at(epoch),b.report,b.manual,b.cached,combined,
+      pins.precipitation===undefined&&pins.rateMmH===undefined?presentation:undefined,pins.sky!==undefined)
     const {origins}=result.reading
     for(const k of Object.keys(provider))if(!Object.hasOwn(pins,k))origins[k]='provider'
     if(provider.precipitation!==undefined&&!pins.precipitation&&pins.rateMmH===undefined)
@@ -86,15 +94,17 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
         if(held===undefined){live=new Map(producers);deposits=rows;sites=new Map(supplied)}
         failures.clear();consumers.clear()
         basis=b
-        provided={}
+        provided={};presentation=undefined
         const revision=(state?.revision??0)+1
         for(const slot of ['weather-system','temperature-and-comfort','sun-moon-ephemeris'] as const){
           if(!live.has(slot)||slot==='weather-system'&&b.manual)continue
           const prior=resolveAt(b,epoch,provided,slot==='weather-system'?{}:pins)
           const patch=produce(slot,{...prior.reading,revision})
+          if(slot==='weather-system')presentation=presentations.get(patch)
           provided=merge(provided,patch)
         }
         const result=resolveAt(b,epoch,provided,pins)
+        if(presentation||b.manual&&live.get('weather-system')?.appearance)result.conditions.simulated=true
         published=conditions=result.conditions
         const old=state
         signature=key
@@ -217,10 +227,12 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
     check();requireValid([...producers.values()].some(e=>e.owner===owner))
     version++;refresh()
   }
-  function register(owner:string,slot:Slot,reader:Reader){
+  function register(owner:string,slot:Slot,reader:Reader,appearance?:Present){
     check();requireValid(validId(owner)&&Object.hasOwn(slots,slot)&&!producers.has(slot)&&typeof reader==='function')
-    const entry={owner,reader}
-    producers.set(slot,entry);invalidate(owner)
+    requireValid(appearance===undefined||slot==='weather-system'&&typeof appearance==='function')
+    const entry={owner,reader,appearance}
+    producers.set(slot,entry)
+    try{invalidate(owner)}catch(error){producers.delete(slot);throw error}
     return ()=>{if(producers.get(slot)===entry){producers.delete(slot);version++;refresh()}}
   }
   function change(owner:string,batch:Correction[]){
@@ -251,7 +263,7 @@ export function createEnvironment(clock:Pick<GameClock,'at'|'now'>,local:()=>Con
   if(w){requireValid(!w.environment);w.environment=project}
   try{refresh()}catch(e){if(w)w.environment=undefined;throw e}
   return {current,at,supply,probe,register,invalidate,change,save,refresh,subscribe,replacePins,clearPins:(owner:string)=>replacePins(owner,null),stop,
-    trace(){check();return freeze({current:state,input,pins:merged(),local:describe(active),failures:[...failures],consumers:[...consumers.values()]})},
+    trace(){check();return freeze({current:state,input,simulated:!!presentation,held:held!==undefined,pins:merged(),local:describe(active),failures:[...failures],consumers:[...consumers.values()]})},
     capture(global:unknown,local:unknown=[]){
       check()
       requireValid(global!==null)

@@ -12,19 +12,27 @@ export type {Plan,Phase} from './plan.ts'
 export type Reading=Readonly<ReturnType<typeof sample>&{nextBoundary:number|null}>
 export type Pair=Readonly<{natural:Reading,effective:Environment,revision:number,source:string,overridden:boolean}>
 type City=Pick<EnvironmentState,'current'|'subscribe'|'trace'>
-type Options={fixture?:Draw,reset?: (fn:()=>void)=>void,manual?:()=>Sky|undefined,durability?:()=>string}
+export function physical({sky,celsius,humidityPct,wind,precipitation,rateMmH,cloud,visibilityM,storm}:Reading){
+  return {sky,celsius,humidityPct,wind,precipitation,rateMmH,cloud,visibilityM,storm}
+}
+type Options={fixture?:Draw,reset?: (fn:(seed?:number,fixture?:Draw)=>void)=>void,manual?:()=>Sky|undefined,durability?:()=>string}
 const amounts=(waterMm=0,snow=false,ice=false)=>({
   waterMm,liquidMm:snow?0:waterMm,freezingLiquidMm:ice?waterMm:0,newSnowCm:snow?waterMm:0
 })
 export function createWeather(clock:GameClock,env:City,seed:number,options:Options={}){
-  const dates=plans(clock,seed,options.fixture)
+  let dates=plans(clock,seed,options.fixture)
   const schedules=new WeakMap<Plan,readonly number[]>()
+  let selection:ReturnType<typeof overrides>|undefined
   const listeners=new Map<string,(pair:Pair)=>void>()
   let stopped=false,cached:Pair|undefined,notifications=0
   function live(){
     if(stopped)throw new DOMException('Weather stopped','AbortError')
   }
-  options.reset?.(()=>{live();dates.clear();cached=undefined})
+  options.reset?.((testSeed=seed,fixture=options.fixture)=>{
+    live()
+    dates=plans(clock,testSeed,fixture)
+    cached=selection=undefined
+  })
   function plan(date:string){live();return dates.plan(date)}
   function schedule(d:Plan){
     let keys=schedules.get(d)
@@ -88,30 +96,67 @@ export function createWeather(clock:GameClock,env:City,seed:number,options:Optio
   }
   // The environment still owns the sky. Snapshot its input selection, never
   // the simulated label hidden by a manual choice or a capture pin.
-  function snapshotOverrides(){
-    live()
-    const {current:s,input,pins}=env.trace()
+  function overrides(){
+    const {current:s,input,pins,simulated}=env.trace()
     const manual=s.source==='manual'?options.manual?.()??s.sky:undefined
     const fields=slots['weather-system'].filter(k=>s.origins[k]==='provider')
     const provider:Pins=Object.fromEntries(fields.map(k=>[k,s[k as keyof Environment]]))
-    return freeze({manual,input,pins,cached:s.source==='cached',revision:s.revision,provider})
+    return freeze({manual,input,pins,simulated,cached:s.source==='cached',revision:s.revision,provider})
+  }
+  function snapshotOverrides(){
+    live()
+    if(!selection||selection.revision!==env.current().revision)selection=overrides()
+    return selection
   }
   type Snapshot=ReturnType<typeof snapshotOverrides>
   function effectiveAt(t:number,s:Snapshot){
     live()
     const time=clock.at(integer(t))
     const raw=outlook(waterlooSun(t),s.input,s.manual)
-    const {reading}=resolve(raw,time,s.input,!!s.manual,s.cached,merge(s.provider,s.pins))
-    for(const k of Object.keys(s.provider))if(!Object.hasOwn(s.pins,k))reading.origins[k]='provider'
-    if(s.provider.precipitation!==undefined&&!s.pins.precipitation&&s.pins.rateMmH===undefined){
+    const r=s.simulated?at(t):undefined
+    const provider=r?physical(r):s.provider
+    const {reading}=resolve(raw,time,s.input,!!s.manual,s.cached,merge(provider,s.pins),
+      !s.pins.precipitation&&s.pins.rateMmH===undefined?r:undefined,s.pins.sky!==undefined)
+    for(const k of Object.keys(provider))if(!Object.hasOwn(s.pins,k))reading.origins[k]='provider'
+    if(provider.precipitation!==undefined&&!s.pins.precipitation&&s.pins.rateMmH===undefined){
       reading.origins.rain=reading.origins.snow=reading.origins.mist='provider'
     }
     return freeze({...reading,revision:s.revision})
   }
   function effectiveTotals(from:number,through:number,s:Snapshot){
     interval(from,through)
+    const {precipitation:kind,rateMmH:rate}=s.pins
+    if(s.simulated&&rate===undefined){
+      if(!kind)return totals(from,through)
+      return freeze(amounts(kind==='none'?0:totals(from,through).waterMm,kind==='snow',kind==='freezingRain'))
+    }
     const r=effectiveAt(from,s)
-    return freeze(amounts(r.rateMmH*((through-from)/hour),r.precipitation==='snow',r.precipitation==='freezingRain'))
+    const water=r.rateMmH*((through-from)/hour)
+    if(!s.simulated||kind||!water)return freeze(amounts(water,r.precipitation==='snow',r.precipitation==='freezingRain'))
+    // Rate alone replaces the curve but preserves the instantaneous family.
+    let snow=0,ice=0
+    for(const part of between(from,through))if(part.type==='segment'){
+      const mm=r.rateMmH*(part.through-part.from)/hour
+      if(part.precipitation==='snow')snow+=mm
+      if(part.precipitation==='freezingRain')ice+=mm
+    }
+    return freeze({waterMm:water,liquidMm:water-snow,freezingLiquidMm:ice,newSnowCm:snow})
+  }
+  function forecast(){
+    const {simulated,pins}=snapshotOverrides()
+    const fixed=simulated?pins.storm:env.current().storm
+    return freeze({
+      at(t:number){live();return fixed??at(t).storm},
+      next(after:number,through:number){
+        live()
+        if(fixed!==undefined)return null
+        // The city participant is polled again at every Toronto midnight.
+        for(const p of plan(clock.at(after).date).phases)if(p.kind==='thunderstorm'){
+          for(const edge of [p.peakStart,p.peakEnd])if(edge>after&&edge<=through)return edge
+        }
+        return null
+      }
+    })
   }
   function subscribe(owner:string,fn:(pair:Pair)=>void){
     live()
@@ -122,7 +167,7 @@ export function createWeather(clock:GameClock,env:City,seed:number,options:Optio
   }
   const off=env.subscribe('weather-system',()=>{
     if(stopped)return
-    cached=undefined
+    cached=selection=undefined
     // Most publications have no readers yet. Do no generation work in that case.
     if(!listeners.size)return
     const pair=current()
@@ -131,12 +176,18 @@ export function createWeather(clock:GameClock,env:City,seed:number,options:Optio
       try{fn(pair)}catch{/* A failed observer cannot suppress other deliveries. */}
     }
   })
+  let unclock:()=>void
+  try{
+    unclock=clock.subscribe('weather-system',event=>{
+      if(!('kind' in event))selection=undefined
+    })
+  }catch(error){off();throw error}
   function stop(){
     if(stopped)return
     stopped=true
-    off();listeners.clear();dates.clear();cached=undefined
+    unclock();off();listeners.clear();dates.clear();cached=selection=undefined
   }
-  return {plan,at,between,totals,current,subscribe,effectiveAt,effectiveTotals,snapshotOverrides,stop,
+  return {plan,at,between,totals,current,subscribe,effectiveAt,effectiveTotals,snapshotOverrides,forecast,stop,
     durability(){live();return options.durability?.()??'session'},
     stats(){live();return {...dates.stats(),notifications,listeners:listeners.size}},
     save(){live();return {seed,model:1 as const}}}

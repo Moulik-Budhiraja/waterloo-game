@@ -4,13 +4,13 @@ import type {Waterloo,Sky} from '../../weather.ts'
 import type {Transit} from '../../transit.ts'
 import type {neighbours} from '../../neighbours.ts'
 import {createClock,type GameClock,type Journal} from './index.ts'
-import {instant,adopt,owners} from './owners.ts'
+import {instant,adopt,owners,type StormLookup} from './owners.ts'
 import {start} from '../../household.ts'
 import {iso} from './calendar.ts'
 import {roster} from '../../shifts.ts'
 import {load} from '../../supply.ts'
 type Link={weather:Waterloo,homes:Awaited<ReturnType<typeof neighbours>>,transit:Transit,qa:boolean,scenario:boolean,
-  duty?:()=>number,refresh:()=>void}
+  duty?:()=>number,refresh:()=>void,forecast?:()=>StormLookup}
 export const links=new WeakMap<object,Link>()
 type Saved=ReturnType<GameClock['save']>
 export function install(ctx:Context,link:Link,seed:number){
@@ -186,7 +186,7 @@ export function install(ctx:Context,link:Link,seed:number){
   }
   c.elapse=(minutes,reason)=>wait(normal()+minutes*60000,reason)
   if(h.time===-10080)h.date=start(service.now()).date
-  const remove=owners(service,c,h,()=>w.value.storm)
+  const remove=owners(service,c,h,()=>w.value.storm,()=>link.forecast?.())
   service.subscribe('live',e=>{
     if(!('kind' in e)&&e.reason!=='tick'&&e.owner!=='game'){manual=false;pinTime=undefined;publish(true)}
     if(link.qa&&('kind' in e||e.reason!=='tick'))trace.push(e)
@@ -196,7 +196,7 @@ export function install(ctx:Context,link:Link,seed:number){
   ctx.onCleanup(remove)
   const api={
     live(){ctx.signal.throwIfAborted();legacy=false;return service},
-    pin(t:number,sky:Sky){ctx.signal.throwIfAborted();service.at(t);pinTime=t;w.set({sky},false);publish(true)},
+    pin(t:number,sky:Sky){ctx.signal.throwIfAborted();service.at(t);pinTime=t;w.set({...w.choice,sky},false,false);publish(true)},
     unpin(){pinTime=undefined;manual=false;publish(true)},
     sampleDuty,setDuty,gate(id:string,on:boolean){if(on)gates.add(id);else gates.delete(id)},
     history:()=>structuredClone(trace),
