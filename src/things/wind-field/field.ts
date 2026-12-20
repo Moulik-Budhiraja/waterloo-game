@@ -1,0 +1,106 @@
+import {random} from '../../geo.ts'
+import {point,validId,type Point} from '../environment-state/local.ts'
+import {freeze,requireValid,validate,type Environment} from '../environment-state/index.ts'
+import {integer} from '../game-clock/calendar.ts'
+import type {Civil} from '../game-clock/index.ts'
+
+export type Vector=Environment['wind']
+export type Pulse={origin:Vector,startMs:number,amplitude:number}
+export type Fixture={
+  points:(Point&{id:string})[]
+  source?:'offline'|'provider'|'manual'|'report'
+  base?:Vector
+  pulse?:Pulse
+}
+function validateKeys(v:unknown,keys:string[]):asserts v is Record<string,unknown>{
+  requireValid(v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype&&Object.keys(v).every(k=>keys.includes(k)))
+}
+export function fixture(input:unknown={}):Fixture{
+  validateKeys(input,['points','source','base','pulse'])
+  const {points=[],base,source,pulse}=input
+  const names=new Set<string>()
+  requireValid(Array.isArray(points))
+  const next:Fixture={points:Array.from(points,p=>{
+    validateKeys(p,['id','x','y','z','enclosure','surface'])
+    requireValid(validId(p.id)&&!names.has(p.id))
+    names.add(p.id)
+    return {id:p.id,...point(p as Point)}
+  })}
+  if(source!==undefined){
+    requireValid(source==='offline'||source==='provider'||source==='manual'||source==='report')
+    next.source=source
+  }
+  if(base!==undefined)next.base=validate({wind:base}).wind
+  if(pulse!==undefined){
+    validateKeys(pulse,['origin','startMs','amplitude'])
+    const {origin,startMs,amplitude}=pulse
+    requireValid(Array.isArray(origin)&&origin.length===2&&Number.isFinite(origin[0])&&Number.isFinite(origin[1]))
+    requireValid(typeof startMs==='number'&&typeof amplitude==='number'&&amplitude>=0&&amplitude<=1)
+    next.pulse={origin:[origin[0],origin[1]],startMs:integer(startMs),amplitude}
+  }
+  return freeze(next)
+}
+function smooth(u:number){
+  return u<=0?0:u>=1?1:u*u*(3-2*u)
+}
+export const envelope=(age:number)=>age<=.5?smooth(age/.5):1-smooth((age-.5)/1.7)
+
+const sectors=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)])
+// A batch normally crosses only one or two cycles. Cache the cycle parameters,
+// never a random cursor or a sample taken at the camera.
+function band([east,south]:number[],instant:number,winter:boolean){
+  let last=NaN,onset=0,amplitude=0
+  return (x:number,z:number)=>{
+    const q=instant/1000-(x*east+z*south)/10,n=Math.floor(q/12)
+    if(n!==last){
+      const draw=random((n>>>0)^17)
+      onset=1+6*draw()
+      const b=draw()
+      amplitude=winter&&b>=.8?1:.5+.5*b
+      last=n
+    }
+    return amplitude*envelope(q-12*n-onset)
+  }
+}
+export function schedule(time:Pick<Civil,'instant'|'month'>,east:number,south:number,pulse?:Pulse){
+  if(pulse){
+    const {origin:[x0,z0],amplitude,startMs}=pulse,age=(time.instant-startMs)/1000
+    return (x:number,z:number)=>amplitude*envelope(age-((x-x0)*east+(z-z0)*south)/10)
+  }
+  const angle=Math.atan2(south,east)*8/Math.PI,first=Math.floor(angle),weight=smooth(angle-first)
+  const winter=time.month===12||time.month<=2
+  const a=band(sectors[first&15],time.instant,winter)
+  if(!weight)return a
+  const b=band(sectors[(first+1)&15],time.instant,winter)
+  return (x:number,z:number)=>a(x,z)*(1-weight)+b(x,z)*weight
+}
+
+const calm:Vector=Object.freeze([0,0])
+function capped(x:number,z:number):Vector{
+  const speed=Math.hypot(x,z)
+  // Keep even a rounded diagonal below the environment's strict validator.
+  if(speed>25){const k=(25-1e-13)/speed;return [x*k,z*k]}
+  return [x,z]
+}
+function baseline(time:Civil,s:Environment,f:Fixture):Vector{
+  if(s.origins.wind==='pin')return s.wind
+  if(s.exposure==='inside')return calm
+  const source=f.source??(s.origins.wind==='provider'?'provider':s.source)
+  const dawn=time.month>=6&&time.month<=8?
+    1-smooth((time.minute-300)/60)+smooth((time.minute-420)/60):1
+  const [x,z]=f.base??(source==='offline'?[2.5,0]:s.wind)
+  const factor=source==='offline'?dawn:source==='provider'?
+    1-(1-dawn)*(1-smooth((s.cloud-.25)/.43))*(1-smooth((Math.hypot(x,z)-3.25)/.75)):1
+  return factor?capped(x*factor,z*factor):calm
+}
+export function snapshot(time:Civil,s:Environment,f:Fixture){
+  const mean=baseline(time,s,f),m=Math.hypot(...mean),still=!m||s.origins.wind==='pin'
+  const gust=still?()=>0:schedule(time,mean[0]/m,mean[1]/m,f.pulse)
+  const headroom=Math.min(25-m,17*m/18)
+  const vector=(g:number):Vector=>{
+    if(!g||!headroom)return mean
+    const k=1+g*headroom/m
+    return capped(mean[0]*k,mean[1]*k)
+  }
+  return Object.freeze({instant:time.instant,revision:s.revision,mean:Object.freeze(mean),m,gust,vector})
+}

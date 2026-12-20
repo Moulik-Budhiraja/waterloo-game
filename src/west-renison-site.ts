@@ -110,7 +110,7 @@ function island(site:CampusProps){
     {design:1,x:-.077,y:6.981,z:.017,w:2.042,a:pi+.121},
     {design:2,x:1.128,y:5.502,z:.012,w:1.412,a:pi-.338},
     {design:3,x:-1.128,y:5.502,z:.019,w:1.535,a:pi+.275}
-  ])
+  ],[{x:0,z:0,base:.19,h:8.122,r:.079,top:.049}])
 }
 
 function eastWalk(site:CampusProps){

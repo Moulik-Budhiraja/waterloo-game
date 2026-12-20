@@ -52,6 +52,8 @@ import {Cabins} from './cabins.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
+import {advanceWind} from './things/wind-field/motion.ts'
+import {windQA} from './things/wind-field/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
 import {prices} from './city-state.ts'
 import {Connections} from './connections.ts'
@@ -781,6 +783,7 @@ async function start(){
     const opening=cabins.showDoor(motors,p.elapsed)
     const moving=opening?traffic.visible.filter(d=>d!==opening):traffic.visible
     motors.drive(drive.moving&&!cabins.exiting?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
+    advanceWind(gfx,p.elapsed)
     site.tick(snap?0:dt,p)
     if(!life.seat)rooms.scan(p,snap)
     const room=rooms.active
@@ -1105,6 +1108,7 @@ async function start(){
     get environmentQA(){return environmentQA(city)},
     get surfaceWeatherQA(){return surfaceWeatherQA(city)},
     get weatherQA(){return weatherQA(city)},
+    get windQA(){return windQA(city)},
     get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){
       const api=socialProbes.get(city)
