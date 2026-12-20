@@ -1,3 +1,4 @@
+import {drawNight} from './things/night-light-rendering/view.ts'
 import {presentations} from './things/night-light-rendering/live.ts'
 import {probes as plateProbes} from './things/room-plates/qa.ts'
 import {drawFlight} from './things/time-of-day-lighting/flight.ts'
@@ -1051,7 +1052,11 @@ async function start(){
               }
               setRadius(radius)
               sun.shadow.normalBias=bias*Math.sqrt(radius/extent)
-              try{presentDetail(scene,{arch,woods,terrain,site,grass},renderer);drawGround(terrain,camera,()=>lens.draw(renderer,scene,camera),ground.surfaces?.full)}
+              try{
+                presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
+                drawNight(city,scene,atmosphere.lighting?.flight()?.twilight,()=>
+                  drawGround(terrain,camera,()=>lens.draw(renderer,scene,camera),ground.surfaces?.full))
+              }
               finally{setRadius(extent);sun.shadow.normalBias=bias}
             },
             async()=>{
@@ -1085,10 +1090,10 @@ async function start(){
               const draw=aerialSky(gfx)
               const sample=atmosphere.lighting?.flight()
               if(sample){
-                drawFlight(view,sample,()=>{
+                drawNight(city,view.scene,sample.twilight,()=>drawFlight(view,sample,()=>{
                   if(draw)draw(view,sun,dome,lens,renderer,camera,output)
                   else lens.draw(renderer,view.scene,camera,output)
-                })
+                }))
                 return true
               }
               draw?.(view,sun,dome,lens,renderer,camera,output)
@@ -1130,7 +1135,26 @@ async function start(){
       }
       if(!journey&&paused&&el('overlay').inert)hud.mapEvent?.('cancel')
       if(!journey)sound.travel(false)
-      if(flight.signal.aborted&&!journey){update(0,true);render()}
+      // A cancelled approach may already have published the destination
+      // pages while waiting for its landing meshes. Reacquire the player's
+      // neighbourhood before rebuilding fixtures for the first street draw.
+      if(flight.signal.aborted&&!journey){
+        try{
+          await session.move(p,'restore')
+          if(!journey)await terrain.loadStart(p.x,p.z,410)
+        }catch(error){
+          if(!journey&&!(error instanceof DOMException&&error.name==='AbortError'))console.warn('Travel recovery',error)
+        }
+        if(!journey){
+          update(0,true)
+          // The snap restores the chase camera. Selecting openings from
+          // that eye can synchronously load a room that was hidden above.
+          camera.updateMatrixWorld()
+          presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
+          presentations.get(city)?.()
+          render()
+        }
+      }
       if(!journey&&site.railFlight){
         site.railFlight=undefined
         site.updateCells(p.x,p.z)

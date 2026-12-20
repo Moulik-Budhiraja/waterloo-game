@@ -12,7 +12,7 @@ import {uniforms} from './material.ts'
 
 type Probe={position:Vec,normal?:Vec,layers?:Layer[],ids?:string[]}
 export type Controls={
-  vehicle?:Socket[],override?:Fixture[],cancelPreview?:boolean,
+  queries?:Vec[],vehicle?:Socket[],override?:Fixture[],cancelPreview?:boolean,
   records?:Fixture[],isolate?:boolean,points?:Probe[],barriers?:Layer[],switches?:Record<string,boolean>,
   transforms?:Record<string,Vec>,failure?:'prepare'|'readback',inventory?:boolean,pixels?:[number,number][]
 }
@@ -55,7 +55,7 @@ export function detached(renderer:T.WebGLRenderer,sources:readonly Source[],prob
 }
 
 export function controls(renderer:T.WebGLRenderer,service:NightLights,scene:Rendering,air:StaticLights,
-  setLayers:(layers?:Layer[])=>void,anchor:()=>{instant:number,twilight:number},inputs:ReturnType<typeof collect>){
+  setLayers:(layers?:Layer[])=>void,anchor:()=>{instant:number,twilight:number},inputs:ReturnType<typeof collect>,pages?:()=>Record<string,readonly string[]>){
   let override:ReturnType<NightLights['register']>|undefined
   let state:Controls={},samples:ReturnType<typeof detached>[]=[],ready=-1
   function prepare(value:unknown={}){
@@ -63,10 +63,11 @@ export function controls(renderer:T.WebGLRenderer,service:NightLights,scene:Rend
     const next=structuredClone(value) as Controls
     const {records=[],points=[],transforms={},switches={},barriers=[],pixels=[],isolate=false}=next
     requireLight(Array.isArray(records)&&Array.isArray(points)&&Array.isArray(barriers)&&typeof isolate==='boolean')
-    requireLight(Object.keys(next).every(k=>['vehicle','override','cancelPreview','records','points','transforms','switches','barriers','pixels','isolate','failure','inventory'].includes(k)))
+    requireLight(Object.keys(next).every(k=>['queries','vehicle','override','cancelPreview','records','points','transforms','switches','barriers','pixels','isolate','failure','inventory'].includes(k)))
     requireLight((next.failure===undefined||['prepare','readback'].includes(next.failure))&&
       (next.inventory===undefined||typeof next.inventory==='boolean')&&Array.isArray(pixels))
     for(const values of [transforms,switches])requireLight(values&&typeof values==='object'&&!Array.isArray(values))
+    if(next.queries)for(const q of next.queries)point(q)
     const mask=transmit(barriers)
     for(const p of points){
       requireLight(p&&(p.ids===undefined||Array.isArray(p.ids)&&p.ids.every(name)))
@@ -144,7 +145,8 @@ export function controls(renderer:T.WebGLRenderer,service:NightLights,scene:Rend
         legacyIndices:inputs.road?.mesh.geometry.drawRange.count??0,
         converted:inputs.converted(),power:sources.reduce((sum,s)=>sum+s.effectiveCandela,0),
         air:sources.filter(s=>s.owner==='air').length,
-        ...(state.inventory?{keys:scene.active(),sources}:{}),
+        ...(state.inventory?{keys:scene.active(),sources,pages:pages?.()}:{}),
+        ...(state.queries?{queries:state.queries.map(p=>service.at(p))}:{}),
         ...(state.points?{readings:state.points.map(p=>service.at(p.position,p.normal))}:{})}
     },
     dispose(){

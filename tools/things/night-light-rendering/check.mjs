@@ -1,8 +1,9 @@
 // node tools/things/night-light-rendering/check.mjs --case 1 --out ../night-1
+// --case 6 --stress also repeats check 8 on the recovered player.
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {mkdirSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {join,resolve,sep} from 'node:path'
 import {parseArgs} from 'node:util'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
@@ -13,9 +14,13 @@ import {prime,settle,boundary,draw} from '../../../src/things/capture-harness/br
 import {recover} from './recover.mjs'
 import {scenarios} from './scenarios.mjs'
 
-const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'}}})
+const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},replay:{type:'string'},device:{type:'string'},stress:{type:'boolean'},overlap:{type:'boolean'},interrupt:{type:'boolean'}}})
 const number=Number(values.case),out=resolve(values.out)
-assert([1,2,3,4,5].includes(number)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert(!values.stress||number===6)
+assert(!values.interrupt||number===7&&values.device==='desktop')
+assert(!values.overlap||number===8&&values.device==='desktop')
+assert(!values.device||['desktop','phone'].includes(values.device))
+assert([1,2,3,4,5,6,7,8].includes(number)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
 const id='night-light-rendering'
 const views=[{id:'close',type:'player'},{id:'wide',type:'fixed',at:[293,20,-86],angles:[.68,.53]},
@@ -72,7 +77,7 @@ async function run(browser,url,phone,replay){
     await page.waitForFunction(()=>{
       if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
       return window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
-    },null,{timeout:150000})
+    },null,{timeout:240000})
     const start=await page.evaluate(settle,c)
     near(start.y,2.9486)
     const layout=await page.evaluate(()=>{
@@ -81,8 +86,17 @@ async function run(browser,url,phone,replay){
     })
     assert.deepEqual(layout,[...c.viewport,phone])
     const initial=await page.evaluate(boundary,{tick:0,views})
-    if(!replay)return initial.actors
-    assert.deepEqual(initial.actors,replay)
+    if(!replay){
+      save('actors',initial.actors)
+      return initial.actors
+    }
+    // JSON encodes empty optional route slots in a saved array as null.
+    const serialized=a=>JSON.parse(JSON.stringify(a,(_key,value)=>{
+      if(typeof value==='number')assert(Number.isFinite(value))
+      return value
+    }))
+    if(values.replay)assert.deepEqual(serialized(initial.actors),replay)
+    else assert.deepEqual(initial.actors,replay)
     console.log(c.device,'identical actor and generator replay')
     save('actors',initial.actors)
     save('views',initial.cameras)
@@ -91,7 +105,9 @@ async function run(browser,url,phone,replay){
       const instant=Date.parse(time(minute)),snow=sky==='Snow'
       const fixtures={'game-clock':{instant},'environment-state':{global:{sky,cloud:+snow,storm:false,
         precipitation:snow?'snow':'none',rateMmH:snow?3.6792175370199374:0,snowDepthM:snow?.05:0,wetness:0,wind:[0,0]}},[id]:params}
-      await page.evaluate(async({fixtures,seed,wait,sky})=>{
+      await page.evaluate(async({encoded,seed,wait,sky})=>{
+        const fixtures=JSON.parse(encoded)
+        window.nightPairs?.reset()
         const random=__take.seed
         try{
           // The high camera can retire the PSE opening. Restore C's room
@@ -105,7 +121,7 @@ async function run(browser,url,phone,replay){
           await capture.ready(wait)
           await __take.drain()
         }finally{__take.seed=random}
-      },{fixtures,seed:c.seed,wait:c.wait,sky})
+      },{encoded:JSON.stringify(fixtures),seed:c.seed,wait:c.wait,sky})
       // Encode large inventories once rather than expanding every coordinate
       // as a separate Playwright protocol object.
       const state=JSON.parse(await page.evaluate(async views=>
@@ -121,6 +137,7 @@ async function run(browser,url,phone,replay){
       const frames={},paths={}
       for(const view of views){
         const {png,...metrics}=await page.evaluate(({view,read,id})=>{
+          window.nightPairs?.reset()
           const result=drawNight({view,tick:0})
           const {renderer}=walk,gl=renderer.getContext()
           return {...result,gl:gl.getError(),points:renderer.info.render.points,
@@ -159,7 +176,7 @@ async function run(browser,url,phone,replay){
     },views)
     const series=[]
     for(const [i,setting] of settings.entries()){
-      const row=await snap('clock'+i,params,setting)
+      const row=await snap('clock'+i,number===7&&i===3?{...params,inventory:true}:params,setting)
       const sample=row.data.samples[0],gate=i===1?0:1
       near(sample.lux,18.2*gate)
       for(const [j,v] of [1,.695,.392].entries())near(sample.shader[j],.91*v*gate,.001)
@@ -191,10 +208,14 @@ async function run(browser,url,phone,replay){
     const verge=[.64,.512,.19,.045]
     const coating=await compare(snow.paths.close,clear.paths.close,verge)
     assert(coating.change>0)
-    const result=await scenarios({number,snap,page,compare,near,verge,id,c,views,save,clear})
+    const runCase=number===6?(await import('./city.mjs')).city:
+      number===7?(await import('./journey.mjs')).flight:
+      number===8?(await import('./density.mjs')).density:scenarios
+    const env={number,snap,page,compare,near,verge,id,c,views,save,clear,out,overlap:values.overlap,interrupt:values.interrupt}
+    const result=await runCase(env)
     save('evidence',{start,layout,coating,result})
     if(number===3)await snap('normal')
-    if(!phone&&(number===1||number===3)){
+    if(!phone&&(number===1||number===3||number===6)){
       const extra=[{id:'reverse',type:'fixed',at:[269,5.8,-119],angles:[-2.23,.16]},
         {id:'fixture',type:'fixed',at:[280.88,5.6,-110.15],angles:[.59,-.01]}]
       await page.evaluate(boundary,{tick:0,views:extra})
@@ -205,12 +226,19 @@ async function run(browser,url,phone,replay){
         else await page.screenshot({path})
       }
     }
-    if(number===5||!phone&&number===1)await recover(page,id,out,errors,c.device)
+    if(number===5||!phone&&(number===1||number===6))await recover(page,id,out,errors,c.device)
+    if(values.stress){
+      const recovered=await snap('before-stress')
+      near(recovered.data.power,clear.data.power)
+      assert.equal(recovered.data.costs.bindings,1)
+      const {density}=await import('./density.mjs')
+      save('stress',await density({...env,clear:recovered}))
+    }
     if(number===5){
       const before=await page.evaluate(id=>capture.observe(0).observations[id],id)
       await page.reload({timeout:120000,waitUntil:'domcontentloaded'})
       await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&
-        getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:150000})
+        getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:240000})
       await page.evaluate(settle,c)
       await page.evaluate(boundary,{tick:0,views})
       await page.evaluate(async views=>{
@@ -242,7 +270,10 @@ await withViewBuild(out,async root=>{
     browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu',
       '--disable-accelerated-2d-canvas','--disable-gpu-rasterization','--use-angle=metal']})
     for(const phone of [false,true]){
-      const actors=await run(browser,url,phone)
+      const device=phone?'phone':'desktop'
+      if(values.device&&values.device!==device)continue
+      const actors=values.replay?JSON.parse(readFileSync(join(values.replay,device+'-actors.json'))):
+        await run(browser,url,phone)
       await run(browser,url,phone,actors)
     }
   }finally{

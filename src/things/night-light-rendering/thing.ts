@@ -1,3 +1,5 @@
+import {lightPages} from './pages.ts'
+import {bindViews} from './view.ts'
 import {Bounds} from '../../physics.ts'
 import {crosses} from '../perception/scene.ts'
 import {roomResponses} from '../../lighting.ts'
@@ -115,12 +117,14 @@ export default {
     ctx.onCleanup(scene.suspend)
     const fixtures=staticLights(ctx,service)
     const inputs=collect(ctx,host,scene)
+    const pages=stream&&lightPages(stream,service)
+    if(pages)ctx.onCleanup(pages.dispose)
     // geometry.site still asks for the fallback even with a live light slot.
     // Its return is discarded in that case. Trace the actual point only once.
     const transport={add:fixtures.add,illumination:()=>0}
     const recording=typeof window!=='undefined'&&'__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)&&
       new URLSearchParams(location.search).has('qa')
-    const adapter=recording?controls(renderer,service,scene,fixtures,value=>{layers=value},()=>clock.at(ctx.player),inputs):undefined
+    const adapter=recording?controls(renderer,service,scene,fixtures,value=>{layers=value},()=>clock.at(ctx.player),inputs,pages?.inventory):undefined
     ctx.onCleanup(registerCost(id,{
       cases:['budget-quad','budget-shops','night-ring-road'],get peak(){return scene.peak},
       resources:['pools','glows'],batches:['pools','glows'],active:scene.active,
@@ -161,6 +165,7 @@ export default {
         cleanup.push(()=>presentations.delete(ctx.city))
         scene.resume()
         cleanup.push(scene.suspend)
+        cleanup.push(bindViews(ctx.city,scene,air))
         bindMaterials(air,scene.values)
         cleanup.push(()=>bindMaterials(air))
         air.transport=transport

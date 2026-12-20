@@ -5,7 +5,7 @@ import {shader} from './field.ts'
 export type Uniforms=ReturnType<typeof uniforms>
 export function uniforms(){
   return {
-    nightArea:{value:new T.Vector4()},
+    nightArea:{value:new T.Vector4()},nightSheet:{value:0},
     motionOffset:{value:0},motionGrid:{value:new T.Vector4()},
     motionHeaders:{value:0},motionCell:{value:1},
     nightData:{value:null as T.DataTexture|null},nightGrid:{value:new T.Vector4()},
@@ -28,7 +28,7 @@ export function bindMaterials(air:Air,values?:Uniforms){
 
 // Attach after the existing finish and coating hooks. Compile a separate
 // program for fallback, and borrow the one sampler the RG map used to need.
-export function receiver(air:Air,m:T.Material,kind:'surface'|'person'|'motor'|'grass'|'glazing'|'water'|'spray'|'crossing'){
+export function receiver(air:Air,m:T.Material,kind:'surface'|'person'|'motor'|'grass'|'glazing'|'water'|'spray'|'crossing'|'flight'){
   const state=city(air)
   if(state.materials.has(m))return
   state.materials.add(m)
@@ -40,6 +40,15 @@ export function receiver(air:Air,m:T.Material,kind:'surface'|'person'|'motor'|'g
     compile.call(m,s,r)
     if(!state.live)return
     Object.assign(s.uniforms,state.live)
+    if(kind==='flight'){
+      // Lambert's view position is interpolated after instance transforms.
+      s.fragmentShader=shader+s.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 receiverPoint=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;
+        outgoingLight+=nightLocal(receiverPoint,inverseTransformDirection(normal,viewMatrix),
+          diffuseColor.rgb,normalize(cameraPosition-receiverPoint),.8,0.);
+        #include <opaque_fragment>`)
+      return
+    }
     if(kind==='crossing'){
       s.vertexShader='varying vec3 nightPosition;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\nnightPosition=(modelMatrix*vec4(position,1.)).xyz;')

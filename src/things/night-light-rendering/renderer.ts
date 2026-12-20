@@ -2,7 +2,7 @@ import * as T from 'three'
 import type {Physics} from '../../physics.ts'
 import {bind,scope} from '../performance-budget/index.ts'
 import {Optics,type Obstacle} from './occlusion.ts'
-import {pack,width,type Field} from './field.ts'
+import {Neighbourhoods,pack,width,glowStride,type Field} from './field.ts'
 import {uniforms} from './material.ts'
 import {requireLight,type Source} from './photometry.ts'
 
@@ -21,27 +21,44 @@ function glow(values:ReturnType<typeof uniforms>){
     vertexShader:`
       attribute vec3 tint;
       attribute vec2 controls;
+      attribute vec4 aperture;
+      uniform float nightSheet;
       uniform float nightGate,nightScale,nightFog;
       varying vec3 energy;
-      varying float pixel;
+      varying float pixel,depth;
       void main(){
         vec4 p=modelViewMatrix*vec4(position,1.);
         gl_Position=projectionMatrix*p;
         float z=max(.001,-p.z);
-        float size=clamp(.5*nightScale*projectionMatrix[1][1]/z,3.,48.);
-        gl_PointSize=size;pixel=.5/size;
+        float ppm=nightScale*projectionMatrix[1][1]/z;
+        float size=clamp(.5*ppm,3.,48.);
+        gl_PointSize=size;pixel=.5/size;depth=z;
         float gate=mix(1.,nightGate,controls.y);
-        energy=.35*controls.x*gate*tint*exp(-nightFog*nightFog*z*z);
+        vec3 ray=cameraPosition-position;
+        float cosine=dot(aperture.xyz,aperture.xyz)>0.?
+          dot(aperture.xyz,ray)*inversesqrt(max(dot(ray,ray),1.e-12)):1.;
+        // The street draws the face itself. The flight sheet has no lens
+        // geometry. Transfer only subpixel area, independently of the halo.
+        // Integral of the radial kernel over a diameter D is pi*D²/12.
+        float area=aperture.w*ppm*ppm*max(cosine,0.);
+        float face=nightSheet*2.*min(area,1.)*12./(3.14159265*size*size);
+        energy=(.35*controls.x+face)*gate*tint;
+
+        if(cosine<=0.||p.z>=0.||gate==0.)gl_Position=vec4(0.,0.,2.,1.);
       }`,
     fragmentShader:`
       varying vec3 energy;
-      varying float pixel;
+      varying float pixel,depth;
+      uniform float nightFog;
       float coverage(vec2 p){
         float f=max(0.,1.-4.*dot(p,p));return f*f;
       }
       void main(){
         vec2 p=gl_PointCoord-.5,v=vec2(pixel*.5);
         float w=.25*(coverage(p+v)+coverage(p-v)+coverage(p+vec2(v.x,-v.y))+coverage(p+vec2(-v.x,v.y)));
+        #ifndef VIEW_COLUMN
+          w*=exp(-nightFog*nightFog*depth*depth);
+        #endif
         gl_FragColor=vec4(energy*w,1.);
         #include <colorspace_fragment>
       }`,
@@ -60,7 +77,7 @@ function glow(values:ReturnType<typeof uniforms>){
 }
 
 export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRenderer){
-  const optics=new Optics()
+  const optics=new Optics(),neighbours=new Neighbourhoods()
   const values=uniforms(),points=glow(values),moving=glow(values)
   let dynamic:Field|undefined,obstacles:readonly Obstacle[]=[]
   let field:Field|undefined,version=0,peak=0,control=false,active=false
@@ -83,6 +100,9 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       packed=new Float32Array(width*rows*4)
       packed.set(field.data)
       if(dynamic)packed.set(dynamic.data,field.data.length)
+      // Keep a single CPU backing store for the immutable page and the
+      // restoration copy. A moving upload never overwrites its prefix.
+      field.data=packed.subarray(0,field.data.length)
       values.motionOffset.value=height
       values.nightData.value=texture({...field,height:rows,data:packed})
       old?.dispose()
@@ -102,7 +122,8 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       if(mobile)pendingMotion=sources
       else pendingStatic=sources
     }
-    const next=scope(id,'index',()=>pack(sources,physics,mobile?obstacles:undefined,optics))
+    if(!mobile)neighbours.clear()
+    const next=scope(id,'index',()=>pack(sources,physics,mobile?obstacles:undefined,optics,mobile?neighbours:undefined))
     const target=mobile?moving:points
     requireLight(next.height+((mobile?field:dynamic)?.height??0)<=16384)
     return ()=>{
@@ -125,13 +146,15 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       }else{
         target.geometry.dispose()
         const geometry=target.geometry=new T.BufferGeometry()
-        const buffer=new T.InterleavedBuffer(next.glows,8)
+        const buffer=new T.InterleavedBuffer(next.glows,glowStride)
         geometry.setAttribute('position',new T.InterleavedBufferAttribute(buffer,3,0))
         geometry.setAttribute('tint',new T.InterleavedBufferAttribute(buffer,3,3))
         geometry.setAttribute('controls',new T.InterleavedBufferAttribute(buffer,2,6))
+        geometry.setAttribute('aperture',new T.InterleavedBufferAttribute(buffer,4,8))
         geometry.boundingSphere=new T.Sphere(new T.Vector3(),Infinity)
       }
-      target.geometry.setDrawRange(0,next.glows.length/8)
+      copies[mobile?1:0].geometry=target.geometry
+      target.geometry.setDrawRange(0,next.glows.length/glowStride)
       peak=Math.max(peak,(field?.ids.length??0)+(dynamic?.ids.length??0))
       version++
       present()
@@ -151,6 +174,36 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
     bind(id,points,'glows')
     bind(id,points.geometry,'glows')
   }
+  // The lens sends each view to a separate target. A second node per
+  // batch shares the exact same resident geometry, material and uniforms.
+  // Never reparent a street node or dispose resources with the aerial sheet.
+  const copies=[points,moving].map(batch=>{
+    const copy=new T.Points(batch.geometry,batch.material)
+    copy.name=batch.name
+    copy.onBeforeRender=batch.onBeforeRender
+    copy.renderOrder=batch.renderOrder
+    copy.frustumCulled=false
+    return copy
+  })
+  function view(world:T.Scene,twilight:number,draw:()=>void){
+    const gate=values.nightGate.value,sheet=values.nightSheet.value
+    try{
+      apply(twilight)
+      values.nightSheet.value=+(world!==scene)
+      if(world!==scene)for(const [i,batch] of [points,moving].entries()){
+        const copy=copies[i]
+        copy.geometry=batch.geometry
+        copy.visible=batch.visible
+        world.add(copy)
+        bind(id,copy,'glows')
+      }
+      draw()
+    }finally{
+      if(world!==scene)for(const copy of copies)copy.removeFromParent()
+      values.nightSheet.value=sheet
+      apply(gate)
+    }
+  }
   function resume(){
     active=true
     for(const {value} of [values.nightData])if(value){
@@ -163,6 +216,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   }
   function suspend(){
     active=false
+    neighbours.clear()
     for(const batch of [points,moving]){
       batch.removeFromParent()
       batch.geometry.dispose()
@@ -171,7 +225,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
     upload.dispose()
     values.nightData.value?.dispose()
   }
-  return {optics,stage,stageMotion,obstacles:(list:readonly Obstacle[])=>{obstacles=list},values,apply,resume,suspend,resources,
+  return {optics,view,stage,stageMotion,obstacles:(list:readonly Obstacle[])=>{obstacles=list},values,apply,resume,suspend,resources,
     ready(){
       if(!active||!values.nightData.value||renderer.getContext().isContextLost())throw Error('Night lighting unavailable')
       renderer.initTexture(values.nightData.value)
@@ -203,10 +257,10 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       }
       for(const f of [field,dynamic])if(f){allocated.add(f.glows);allocated.add(f.data)}
       if(upload.image.data)allocated.add(upload.image.data)
-      const cpuCopy=[...allocated].reduce((sum,a)=>sum+a.byteLength,0)
+      const cpuCopy=[...new Set([...allocated].map(a=>a.buffer))].reduce((sum,a)=>sum+a.byteLength,0)
       return {version,bindings:+active,samples:(field?.samples??0)+(dynamic?.samples??0),
         barriers:(field?.barriers??0)+(dynamic?.barriers??0),links:(field?.links??0)+(dynamic?.links??0),
-        points:((points.visible?field!.glows.length:0)+(moving.visible?dynamic!.glows.length:0))/8,bytes,cpuCopy}
+        points:((points.visible?field!.glows.length:0)+(moving.visible?dynamic!.glows.length:0))/glowStride,bytes,cpuCopy}
     }
   }
 }

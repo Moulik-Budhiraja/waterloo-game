@@ -324,3 +324,150 @@ test('cycle circuit reads an explicit break, release and fallback without changi
   host.stop()
   m.dispose()
 })
+
+import {Scene} from 'three'
+import {Bounds} from '../src/physics.ts'
+import {lightPages} from '../src/things/night-light-rendering/pages.ts'
+import {renderBinding} from '../src/things/night-light-rendering/renderer.ts'
+import {Neighbourhoods,glowStride} from '../src/things/night-light-rendering/field.ts'
+import {consumers} from '../tools/things/night-light-rendering/city.mjs'
+
+test('tickets keep the last published footprints across a seam and revoke abandoned generations',()=>{
+  let provider,removed=0
+  const stream={register(value){provider=value;return ()=>removed++}}
+  const host=registry(),owner=host.service.register('street')
+  const light={...point,position:{x:255,y:4,z:-1}}
+  owner.replace(1,[light])
+  const pages=lightPages(stream,host.service)
+  const stage=(key,ctrl=new AbortController())=>provider.stage({key},ctrl.signal)
+  const west=stage('0_-1'),east=stage('1_-1')
+  west.publish();east.publish()
+  assert.deepEqual(pages.inventory(),{'0_-1':['street/p'],'1_-1':['street/p']})
+  const ticket=new AbortController()
+  const pending=stage('1_-1',ticket)
+  ticket.abort()
+  assert.throws(()=>pending.publish(),{name:'AbortError'})
+  pending.dispose()
+  const failed=stage('1_-1')
+  failed.publish();failed.rollback();failed.dispose()
+  assert.deepEqual(pages.inventory()['1_-1'],['street/p'])
+  owner.patch(2,[{...light,position:{x:270,y:4,z:-1}}],[])
+  assert.deepEqual(west.snapshot(),['street/p'])
+  west.dispose()
+  assert.equal(host.service.at({x:270,y:0,z:-1}).lux,19.921875)
+  owner.patch(3,[],['p'])
+  assert.deepEqual(east.snapshot(),[])
+  east.dispose();pages.dispose()
+  assert.deepEqual(pages.inventory(),{})
+  assert.equal(removed,1)
+  host.stop()
+})
+
+test('a failed flight view leaves the street attached, releases the borrowed nodes and restores its gate',()=>{
+  const street=new Scene(),sheet=new Scene(),physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const binding=renderBinding(street,physics,{initTexture(){}})
+  const lamp=source('street',{...point,gate:'automatic'},1)
+  binding.stage([lamp])()
+  binding.resume();binding.apply(.7)
+  const nodes=street.children.slice(),bytes=binding.stats().bytes
+  assert.throws(()=>binding.view(sheet,.3,()=>{
+    assert.equal(sheet.children.length,2)
+    assert.equal(sheet.children[0].geometry,nodes[0].geometry)
+    assert.equal(sheet.children[0].material,nodes[0].material)
+    assert.equal(binding.values.nightGate.value,.3)
+    assert.equal(binding.values.nightSheet.value,1)
+    assert.equal(binding.stats().bytes,bytes)
+    throw Error('lost view')
+  }),/lost view/)
+  assert.equal(sheet.children.length,0)
+  assert.deepEqual(street.children,nodes)
+  assert.equal(binding.values.nightGate.value,.7)
+  assert.equal(binding.values.nightSheet.value,0)
+  binding.suspend();binding.suspend()
+  assert.equal(street.children.length,0)
+  binding.resume()
+  assert.equal(binding.stats().points,1)
+  binding.suspend()
+})
+
+test('moving broad phase preserves exact capsule hits and rolls over at a page change',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  physics.walls.line([15,0],[15,1],.06,0,5)
+  const cache=new Neighbourhoods()
+  for(const x of [-2,-1,0,1,2,2.1,3,15,16,18,31,32]){
+    const s=source('motion',{...point,position:{x,y:4,z:0}},1)
+    const fresh=pack([s],physics,[])
+    const reused=pack([s],physics,[],undefined,cache)
+    assert.equal(fresh.links,reused.links)
+    assert.deepEqual(fresh.data,reused.data)
+  }
+  cache.clear()
+  physics.walls=new Bounds()
+  assert.equal(pack([source('motion',point,1)],physics,[],undefined,cache).links,0)
+})
+
+test('two full pages plus overflow submit one point per active halo and no ghost on removal',()=>{
+  const entry=source('district',point,1)
+  const grid=Array.from({length:page*2+1},(_,i)=>{
+    const position={x:4207.84+3*(i%64),y:4+Math.floor(i/4096),z:2222.2+3*(Math.floor(i/64)%64)}
+    return {...entry,id:String(i),key:String(i),position,samples:[position]}
+  })
+  const field=pack(grid)
+  assert.equal(field.headers,12*page)
+  assert.equal(field.glows.length,glowStride*grid.length)
+  assert.equal(field.ids.at(-1),'district/16384')
+  assert.equal(pack([]).glows.length,0)
+})
+
+test('all wishlist clients can bind, patch and release their fixtures or query the light provider',()=>{
+  const tests=consumers()
+  assert.equal(tests.length,25)
+  assert.equal(tests.filter(t=>t.reader).length,3)
+})
+
+test('slab rows preserve holes at seams, prune misses and only flatten fully covered disks',()=>{
+  const box=(x,z,r)=>[[x-r,z-r],[x+r,z-r],[x+r,z+r],[x-r,z+r]]
+  const outer=box(0,0,25)
+  const packSlab=(holes=[])=>{
+    const optics=new Optics()
+    optics.slabs.addBox({slab:[outer,...holes],a:outer[0],b:outer[2],base:1,top:1,r:0,camera:false},[-25,-25,25,25])
+    return pack([source('test',point,1)],undefined,undefined,optics)
+  }
+  const full=packSlab()
+  assert.equal(full.links,1)
+  assert(full.data[full.data[13]]<0)
+  assert.equal(packSlab([box(0,0,18)]).links,0)
+  const {data}=packSlab([box(0,0,3),box(8,6,1)])
+  const ref=data[data[13]]
+  assert(ref>0)
+  const header=-data[4*ref+7]
+  const [start,scale,last]=data.slice(4*header,4*header+3)
+  assert(last>0)
+  for(let z=-12;z<=12;z+=.5)for(let x=-12;x<=12;x+=.5){
+    const row=4*(header+1+Math.floor((z-start)*scale))
+    const first=data[row],count=data[row+1]
+    let inside=false
+    for(let j=first;j<first+count;j++){
+      const [a,b,c,d]=data.subarray(4*j,4*j+4)
+      if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))inside=!inside
+    }
+    const hole=(x>=-3&&x<3&&z>=-3&&z<3)||(x>=7&&x<9&&z>=5&&z<7)
+    assert.equal(inside,!hole)
+  }
+})
+
+test('a long facade keeps the original opening extents on both sides of a row boundary',()=>{
+  const apertures=Array.from({length:12},(_,i)=>({left:2*i+.1,right:2*i+2,base:1,top:3,transmission:.8}))
+  const wall={a:[0,1],b:[24,1],base:0,top:5,r:.1,camera:false,apertures}
+  const {data,headers}=pack([],undefined,[wall])
+  const k=data[data[4*headers+2]]
+  const header=data[4*k+7]
+  assert.equal(data[header*4+2],11)
+  for(const aperture of apertures)for(const x of [aperture.left,aperture.right]){
+    const row=4*(header+1+Math.min(11,Math.floor(x/2)))
+    const first=data[row],count=data[row+1]
+    const indices=Array.from({length:count},(_,i)=>4*(first+i))
+    assert(indices.some(j=>data[j]===Math.fround(aperture.left)&&data[j+1]===aperture.right&&
+      data[j+2]===1&&data[j+3]===3))
+  }
+})

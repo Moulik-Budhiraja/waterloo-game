@@ -1,19 +1,75 @@
 import type {Obstacle,Optics} from './occlusion.ts'
 import type {Physics} from '../../physics.ts'
-import {distSq} from '../../geo.ts'
+import {distSq,inRing} from '../../geo.ts'
 import {requireLight,world,type Source} from './photometry.ts'
 
 // The first four texels of each entry hold one physical sample. Bin headers,
 // lists of sample offsets and static barriers share the same nearest sampler.
 // Grow by whole 8192-sample pages, never by dropping entries from a full bin.
-export const page=8192,width=256
+export const page=8192,width=256,glowStride=12
 type Sample={s:Source,p:Source['position'],start:number,count:number}
 export type Field=ReturnType<typeof pack>
-export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics){
+
+// Index slab edges by south coordinate and apertures by distance along
+// their wall. A horizontal parity ray needs only edges crossing its row.
+// Leave small groups unsplit. Store the original edges, never a raster mask.
+function sections(w:Obstacle){
+  const rows:number[][]=[]
+  const slab=w.slab
+  const start=slab?w.a[1]:0
+  const length=slab?w.b[1]-start:Math.hypot(w.a[0]-w.b[0],w.a[1]-w.b[1])
+  const count=slab?slab.reduce((n,ring)=>n+ring.length,0):w.apertures!.length
+  const n=count<=8?1:Math.min(128,Math.max(1,Math.ceil(length/2)))
+  const scale=n>1?n/length:0
+  for(let i=0;i<n;i++)rows.push([])
+  function add(min:number,max:number,a:number,b:number,c:number,d:number){
+    const lo=Math.max(0,Math.floor((min-start-.01)*scale))
+    const hi=Math.min(n-1,Math.floor((max-start+.01)*scale))
+    for(let i=lo;i<=hi;i++)rows[i].push(a,b,c,d)
+  }
+  if(slab){
+    for(const ring of slab)for(let i=0;i<ring.length;i++){
+      const [a,b]=ring[i],[c,d]=ring[(i+1)%ring.length]
+      if(b!==d)add(Math.min(b,d),Math.max(b,d),a,b,c,d)
+    }
+  }else for(const q of w.apertures!)add(q.left,q.right,q.left,q.right,q.base,q.top)
+  return {rows,start,scale}
+}
+// A moving socket usually remains within the same few metres over many
+// frames. Reuse the broad phase only. Re-test its exact distance and height
+// against every candidate, and always rebuild the moving body mask.
+type Neighbours={x:number,z:number,r:number,near:Obstacle[],generation:number}
+export class Neighbourhoods {
+  private rows=new Map<string,Neighbours>()
+  private generation=0
+  clear(){this.rows.clear()}
+  begin(){this.generation++}
+  end(){
+    for(const [id,value] of this.rows)if(value.generation!==this.generation)this.rows.delete(id)
+  }
+  candidates(id:string,p:Source['position'],r:number,physics:Physics,optics?:Optics){
+    let row=this.rows.get(id)
+    if(!row||row.r!==r||Math.abs(p.x-row.x)>2||Math.abs(p.z-row.z)>2){
+      const near:Obstacle[]=[]
+      for(const b of [physics.walls,physics.headers,physics.outdoor]){
+        for(const w of new Set(b.grid.around(p.x,p.z,r+2))){
+          if(distSq(p.x,p.z,w.a,w.b)<=(r+w.r+3)**2)near.push(optics?.wall(w)??w)
+        }
+      }
+      if(optics)for(const w of new Set(optics.slabs.around(p.x,p.z,r+2)))near.push(w)
+      row={x:p.x,z:p.z,r,near,generation:this.generation}
+      this.rows.set(id,row)
+    }
+    row.generation=this.generation
+    return row.near
+  }
+}
+export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods){
   const samples:Sample[]=[],barriers=new Map<Obstacle,number>(),references:number[]=[]
   const glows:number[]=[],ids:string[]=[]
   let switched=false,switchedGlow=false
   let left=Infinity,front=Infinity,right=-Infinity,back=-Infinity
+  cache?.begin()
   for(const s of sources){
     if(s.world!==world)continue
     const r=s.rangeM
@@ -25,34 +81,56 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       left=Math.min(left,p.x-r);right=Math.max(right,p.x+r)
       front=Math.min(front,p.z-r);back=Math.max(back,p.z+r)
       const start=references.length
-      if(physics&&s.enabled)for(const bounds of [physics.walls,physics.headers,physics.outdoor]){
-        // Avoid stepping through empty or unrepresentable grid coordinates.
-        const near=r>512||Math.max(Math.abs(p.x),Math.abs(p.z))>1e12?
-          new Set(Array.from(bounds.grid.cells.values()).flat()):new Set(bounds.grid.around(p.x,p.z,r))
-        for(const w of near){
-          if(w.base>=p.y+r||w.top<=p.y-r||w.top<=w.base)continue
-          const d=distSq(p.x,p.z,w.a,w.b)
-          if(d>(r+w.r)**2||d<=w.r*w.r&&p.y>=w.base&&p.y<=w.top)continue
-          const wall=optics?.wall(w)??w
-          if(!barriers.has(wall))barriers.set(wall,barriers.size)
-          references.push(barriers.get(wall)!)
+      function link(w:Obstacle){
+        if(w.slab){
+          const dy=p.y-w.base
+          if(Math.abs(dy)>=r)return
+          // A cone of possible ray hits cuts a disk on this floor. If the
+          // disk is entirely outside its polygon (including voids), no ray
+          // can encounter it. Reject only when no boundary enters the disk.
+          const radiusSq=r*r-dy*dy+.001
+          const dx=Math.max(w.a[0]-p.x,0,p.x-w.b[0]),dz=Math.max(w.a[1]-p.z,0,p.z-w.b[1])
+          if(dx*dx+dz*dz>radiusSq)return
+          if(!moving&&!w.slab.some(ring=>ring.some((a,i)=>distSq(p.x,p.z,a,ring[(i+1)%ring.length])<=radiusSq))){
+            if(!w.slab.reduce((odd,ring)=>odd!==inRing(p.x,p.z,ring),false))return
+            // Negative references mark a completely covered disk. A height
+            // test alone is exact here, even at the edge of the light pool.
+            if(!barriers.has(w))barriers.set(w,barriers.size)
+            references.push(~barriers.get(w)!)
+            return
+          }
+        }else{
+          if(w.base>=p.y+r||w.top<=p.y-r||w.top<=w.base)return
+          const d=distSq(p.x,p.z,w.a,w.b),dy=Math.max(0,w.base-p.y,p.y-w.top)
+          if(d>(Math.sqrt(r*r-dy*dy)+w.r)**2||d<=w.r*w.r&&!dy)return
         }
+        if(!barriers.has(w))barriers.set(w,barriers.size)
+        references.push(barriers.get(w)!)
       }
-      if(optics&&r<=512&&Math.max(Math.abs(p.x),Math.abs(p.z))<1e12){
-        for(const w of new Set(optics.slabs.around(p.x,p.z,r))){
-          if(Math.abs(p.y-w.base)>=r)continue
-          if(!barriers.has(w))barriers.set(w,barriers.size)
-          references.push(barriers.get(w)!)
+      const local=r<=512&&Math.max(Math.abs(p.x),Math.abs(p.z))<1e12
+      if(local&&physics&&cache&&s.samples.length===1){
+        if(s.enabled)for(const w of cache.candidates(s.key,p,r,physics,optics))link(w)
+      }else{
+        if(optics&&local)for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w)
+        if(physics&&s.enabled)for(const bounds of [physics.walls,physics.headers,physics.outdoor]){
+          const near=local?new Set(bounds.grid.around(p.x,p.z,r)):new Set(Array.from(bounds.grid.cells.values()).flat())
+          for(const w of near)link(optics?.wall(w)??w)
         }
       }
       samples.push({s,p,start,count:references.length-start})
     }
     ids.push(s.owner+'/'+s.id)
     if(s.halo&&s.enabled&&s.candela*s.dimmer>0){
+      // An exposed point (including a vehicle lens) is independent of
+      // its beam. An aperture can only be seen from its front half-space.
+      const axis=s.kind==='rectangle'?s.axis:undefined
+      const area=axis?s.width!*s.height!:s.face==='head'?.04:s.face==='tail'?.025:0
       glows.push(s.position.x,s.position.y,s.position.z,...s.tint,
-        Math.min(1,s.candela/80)*s.dimmer,s.gate==='automatic'?1:0)
+        Math.min(1,s.candela/80)*s.dimmer,s.gate==='automatic'?1:0,
+        axis?.x??0,axis?.y??0,axis?.z??0,area*s.dimmer)
     }
   }
+  cache?.end()
   if(moving)for(const w of moving){
     left=Math.min(left,w.a[0]-w.r,w.b[0]-w.r);right=Math.max(right,w.a[0]+w.r,w.b[0]+w.r)
     front=Math.min(front,w.a[1]-w.r,w.b[1]-w.r);back=Math.max(back,w.a[1]+w.r,w.b[1]+w.r)
@@ -87,9 +165,11 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const lists=headers+nx*nz
   const walls=lists+Array.from(bins.values()).reduce((n,list)=>n+Math.ceil(list.length/4),0)
   let refs=walls+barriers.size*2
-  for(const w of barriers.keys()){
-    if(w.apertures)refs+=1+w.apertures.length
-    if(w.slab)refs+=1+w.slab.reduce((n,ring)=>n+ring.length,0)
+  const masksByWall=new Map<Obstacle,ReturnType<typeof sections>>()
+  for(const w of barriers.keys())if(w.apertures||w.slab){
+    const mask=sections(w)
+    masksByWall.set(w,mask)
+    refs+=1+mask.rows.length+mask.rows.reduce((n,row)=>n+row.length/4,0)
   }
   const links=references.length
   for(const list of masks.values())references.push(...list)
@@ -118,18 +198,23 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   let nextMask=walls+barriers.size*2
   for(const [w,i] of barriers){
     data.set([...w.a,...w.b,w.base,w.top,w.r,w.slab?-nextMask:w.apertures?nextMask:0],4*(walls+2*i))
-    if(w.apertures){
-      data[nextMask++*4]=w.apertures.length
-      for(const q of w.apertures)data.set([q.left,q.right,q.base,q.top],4*nextMask++)
-    }
-    if(w.slab){
-      const header=nextMask++
-      for(const ring of w.slab)for(let j=0;j<ring.length;j++)
-        data.set([...ring[j],...ring[(j+1)%ring.length]],4*nextMask++)
-      data[header*4]=nextMask-header-1
+    const section=masksByWall.get(w)
+    if(section){
+      const {rows,start,scale}=section
+      data.set([start,scale,rows.length-1],4*nextMask++)
+      const head=nextMask
+      nextMask+=rows.length
+      for(const [i,row] of rows.entries()){
+        data.set([nextMask,row.length/4],4*(head+i))
+        data.set(row,4*nextMask)
+        nextMask+=row.length/4
+      }
     }
   }
-  for(let i=0;i<references.length;i++)data[4*refs+i]=walls+2*references[i]
+  for(let i=0;i<references.length;i++){
+    const k=references[i]
+    data[4*refs+i]=k<0?-(walls+2*(~k)):walls+2*k
+  }
   return {data,height,headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
     samples:samples.length,barriers:barriers.size,links:references.length}
 }
@@ -155,9 +240,15 @@ vec4 nightRead(int i,bool moving){
 }
 ivec2 nightBin(vec3 p,bool moving){
   vec4 grid=moving?motionGrid:nightGrid;
-  vec2 tile=floor((p.xz-grid.xy)/(moving?motionCell:nightCell));
+  vec2 coord=(p.xz-grid.xy)/(moving?motionCell:nightCell);
+  vec2 tile=floor(coord);
   if(any(lessThan(tile,vec2(0.)))||any(greaterThanEqual(tile,grid.zw)))return ivec2(0);
   return ivec2(nightRead((moving?motionHeaders:nightHeaders)+int(tile.y)*int(grid.z)+int(tile.x),moving).xy);
+}
+ivec2 nightSection(int base,float point,bool moving){
+  vec3 index=nightRead(base,moving).xyz;
+  int row=int(clamp(floor((point-index.x)*index.y),0.,index.z));
+  return ivec2(nightRead(base+1+row,moving).xy);
 }
 int nightIndex(ivec2 bin,int i,bool moving){
   return int(nightRead(bin.x+(i>>2),moving)[i&3]);
@@ -173,6 +264,14 @@ float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
   for(int i=0;i<int(refs.y);i++){
     int j=int(refs.x)+i;
     int k=int(nightRead(j>>2,moving)[j&3]);
+    if(k<0){
+      float height=nightRead(1-k,moving).x;
+      if(abs(delta.y)>=1.e-7){
+        float t=(height-a.y)/delta.y;
+        if(t>.0001&&t<.9999)return 0.;
+      }
+      continue;
+    }
     vec4 ends=nightRead(k,moving),h=nightRead(k+1,moving);
     if(h.w<0.){
       if(abs(delta.y)<1.e-7)continue;
@@ -180,10 +279,10 @@ float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
       if(t<=.0001||t>=.9999)continue;
       vec2 p=a.xz+t*delta.xz;
       if(any(lessThan(p,ends.xy))||any(greaterThan(p,ends.zw)))continue;
-      int base=int(-h.w),count=int(nightRead(base,moving).x);
+      ivec2 section=nightSection(int(-h.w),p.y,moving);
       bool inside=false;
-      for(int j=1;j<=count;j++){
-        vec4 edge=nightRead(base+j,moving);
+      for(int j=0;j<section.y;j++){
+        vec4 edge=nightRead(section.x+j,moving);
         if((edge.y>p.y)!=(edge.w>p.y)&&p.x<edge.x+(edge.z-edge.x)*(p.y-edge.y)/(edge.w-edge.y))inside=!inside;
       }
       if(inside)return 0.;
@@ -198,6 +297,7 @@ float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
       if(lo>hi)continue;
     }
     vec2 u=a.xz+lo*delta.xz,v=a.xz+hi*delta.xz,b=ends.xy,c=ends.zw;
+    if(any(lessThan(max(u,v)+h.z,min(b,c)))||any(greaterThan(min(u,v)-h.z,max(b,c))))continue;
     float r=h.z*h.z;
     if(nightDist(b,u,v)<=r||nightDist(c,u,v)<=r||nightDist(u,b,c)<=r||nightDist(v,b,c)<=r||
        (nightCross(v-u,b-u)*nightCross(v-u,c-u)<0.&&nightCross(c-b,u-b)*nightCross(c-b,v-b)<0.)){
@@ -206,10 +306,10 @@ float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
       float t=nightCross(b-a.xz,edge)/nightCross(delta.xz,edge);
       if(!(t>0.&&t<1.))return 0.;
       float y=a.y+t*delta.y,across=dot(a.xz+t*delta.xz-b,normalize(edge));
-      int base=int(h.w),count=int(nightRead(base,moving).x);
+      ivec2 section=nightSection(int(h.w),across,moving);
       bool openPane=false;
-      for(int j=1;j<=count;j++){
-        vec4 q=nightRead(base+j,moving);
+      for(int j=0;j<section.y;j++){
+        vec4 q=nightRead(section.x+j,moving);
         if(across>=q.x&&across<=q.y&&y>=q.z&&y<=q.w){openPane=true;break;}
       }
       if(!openPane)return 0.;
@@ -231,6 +331,7 @@ float movingMask(vec3 a,vec3 delta){
 }
 float nightGain(float value){return value>=0.?value*nightGate:-value;}
 vec4 nightLens(vec3 p,int tag,float radius){
+  if(nightEnabled==0.)return vec4(0.);
   float best=radius*radius;
   vec4 face=vec4(0.);
   for(int page=0;page<2;page++){
