@@ -1,0 +1,659 @@
+{
+  "version": 1,
+  "item": "interior-shell-kit",
+  "model": "joinery",
+  "origin": "hinge",
+  "seed": 37,
+  "budget": "section",
+  "reference": "bay",
+  "inputs": [],
+  "sources": [
+    {
+      "url": "https://stratawaterloo.ca/features-and-finish.php",
+      "date": "2026-12-20",
+      "dimensions": [
+        0.8128,
+        2.032,
+        0.034925
+      ]
+    },
+    {
+      "url": "https://www.homedepot.ca/product/1000174088",
+      "date": "2026-12-20",
+      "dimensions": [
+        0.762,
+        1.9812,
+        0.034925
+      ]
+    },
+    {
+      "url": "https://www.homedepot.ca/product/masonite-30-inch-x-78-inch-primed-6-panel-hollow-core-textured-interior-bi-fold-closet-door/1000150274",
+      "date": "2026-12-20",
+      "dimensions": [
+        0.762,
+        1.9812,
+        0.034925
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "tint": {
+        "oak": "#926b48",
+        "paint": "#ece9e0",
+        "steel": "#c1c5c8"
+      },
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "oak"
+    },
+    {
+      "id": "paint"
+    },
+    {
+      "id": "steel"
+    }
+  ],
+  "parts": [
+    {
+      "id": "panel",
+      "parent": null,
+      "slots": [
+        "oak"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "panel",
+          "type": "box",
+          "center": [
+            0.4064,
+            1.016,
+            -0.0174625
+          ],
+          "size": [
+            0.8128,
+            2.032,
+            0.034925
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "panel",
+      "replacement": null
+    },
+    {
+      "id": "flush",
+      "parent": null,
+      "slots": [
+        "paint"
+      ],
+      "pivot": [
+        0.9,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "flush",
+          "type": "box",
+          "center": [
+            1.2810000000000001,
+            0.9906,
+            -0.0174625
+          ],
+          "size": [
+            0.762,
+            1.9812,
+            0.034925
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "flush",
+      "replacement": null
+    },
+    {
+      "id": "fold",
+      "parent": null,
+      "slots": [
+        "paint"
+      ],
+      "pivot": [
+        1.75,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "fold",
+          "type": "box",
+          "center": [
+            1.9332,
+            1.005,
+            -0.0174625
+          ],
+          "size": [
+            0.3664,
+            2.01,
+            0.034925
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "fold",
+      "replacement": null
+    },
+    {
+      "id": "fittings",
+      "parent": null,
+      "slots": [
+        "steel"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "lever",
+          "type": "box",
+          "center": [
+            0.6978,
+            0.955,
+            -0.0174625
+          ],
+          "size": [
+            0.11,
+            0.018,
+            0.144925
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "hinge",
+          "type": "box",
+          "center": [
+            0,
+            0.25,
+            0
+          ],
+          "size": [
+            0.006,
+            0.076,
+            0.006
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "latch",
+          "type": "box",
+          "center": [
+            0.8137,
+            0.955,
+            -0.0174625
+          ],
+          "size": [
+            0.0018,
+            0.06,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "pull",
+          "type": "box",
+          "center": [
+            2.0464,
+            0.955,
+            -0.0035
+          ],
+          "size": [
+            0.045,
+            0.045,
+            0.005
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "track",
+          "type": "box",
+          "center": [
+            1.9332,
+            2.0225,
+            -0.01
+          ],
+          "size": [
+            0.3664,
+            0.025,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "guide",
+          "type": "box",
+          "center": [
+            2.1164,
+            2.017,
+            0
+          ],
+          "size": [
+            0.01,
+            0.014,
+            0.01
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "fittings",
+      "replacement": null
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        2.1244,
+        2.035,
+        0.144925
+      ],
+      "maxInstances": 8,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        2.1244,
+        2.035,
+        0.144925
+      ],
+      "maxInstances": 16,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        2.1244,
+        2.035,
+        0.144925
+      ],
+      "maxInstances": 32,
+      "eligible": false
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip",
+      "part": "fittings",
+      "center": [
+        0.6978,
+        0.955,
+        0.046
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ]
+    },
+    {
+      "id": "reverse",
+      "part": "fittings",
+      "center": [
+        0.6978,
+        0.955,
+        -0.080925
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ]
+    },
+    {
+      "id": "pull",
+      "part": "fittings",
+      "center": [
+        2.0464,
+        0.955,
+        -0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ]
+    },
+    {
+      "id": "pin",
+      "part": "fittings",
+      "center": [
+        0,
+        0.25,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ]
+    },
+    {
+      "id": "latch",
+      "part": "fittings",
+      "center": [
+        0.8128,
+        0.955,
+        -0.0174625
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": [],
+  "files": {
+    "stock-l0.glb": {
+      "sha256": "6d0fd71bca1c34f2a6b0cb7f680c79478c1501b62a9bdadc9d013d2815ba63c4",
+      "canonical": "53dbe7c0f4958bcdebe53dcb970543bdbe5111c5c15a85f1966cf82a36440a65",
+      "bytes": 170072,
+      "textureBytes": 0,
+      "dimensions": [
+        2.1244001179002225,
+        2.0350000858306885,
+        0.14492499828338623
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 588,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "oak",
+              "first": 0,
+              "count": 1764
+            }
+          ]
+        },
+        "flush": {
+          "triangles": 212,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 636
+            }
+          ]
+        },
+        "fold": {
+          "triangles": 588,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 1764
+            }
+          ]
+        },
+        "fittings": {
+          "triangles": 852,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "steel",
+              "first": 0,
+              "count": 2556
+            }
+          ]
+        }
+      },
+      "triangles": 2240,
+      "colourDraws": 4
+    },
+    "stock-l1.glb": {
+      "sha256": "8325ff645e073f6e9e9435497d0543b213469bf145640527acd8a7a6c6a4112d",
+      "canonical": "2a5604a823a960476eb69540127edfb53c8d32d9fedef6847ec27c5861f29f0f",
+      "bytes": 146684,
+      "textureBytes": 0,
+      "dimensions": [
+        2.1244001179002225,
+        2.0350000858306885,
+        0.14492499828338623
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 588,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "oak",
+              "first": 0,
+              "count": 1764
+            }
+          ]
+        },
+        "flush": {
+          "triangles": 212,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 636
+            }
+          ]
+        },
+        "fold": {
+          "triangles": 588,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 1764
+            }
+          ]
+        },
+        "fittings": {
+          "triangles": 532,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "steel",
+              "first": 0,
+              "count": 1596
+            }
+          ]
+        }
+      },
+      "triangles": 1920,
+      "colourDraws": 4
+    },
+    "stock-l2.glb": {
+      "sha256": "5d186c21abcd2b5bc1b3d580d592b24a8ec574fb548ba18c98d314be84bcf673",
+      "canonical": "6e232ce2892f350bdf0231699b2b748ca8839659ff8335f136052a9ef6b4ed73",
+      "bytes": 73528,
+      "textureBytes": 0,
+      "dimensions": [
+        2.1244001179002225,
+        2.0350000858306885,
+        0.14492499828338623
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 204,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "oak",
+              "first": 0,
+              "count": 612
+            }
+          ]
+        },
+        "flush": {
+          "triangles": 212,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 636
+            }
+          ]
+        },
+        "fold": {
+          "triangles": 204,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 612
+            }
+          ]
+        },
+        "fittings": {
+          "triangles": 372,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "steel",
+              "first": 0,
+              "count": 1116
+            }
+          ]
+        }
+      },
+      "triangles": 992,
+      "colourDraws": 4
+    }
+  },
+  "peak": {
+    "stock": {
+      "triangles": 80384,
+      "colourDraws": 224,
+      "shadowDraws": 224,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

@@ -1,17 +1,22 @@
+import {motion} from './motion.mjs'
 import {withViewBuild} from '../../build.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {chromium} from 'playwright-core'
+import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {demo} from '../../world/demo.mjs'
 import assert from 'node:assert/strict'
 import {floors,rect} from '../../../src/things/interior-shell-kit/plan.ts'
 const flag=k=>process.argv[process.argv.indexOf(k)+1]
-const out=resolve(flag('--out')),id=Number(flag('--case'))
-assert([1,2,3].includes(id)&&process.argv.includes('--out')&&!out.startsWith(process.cwd()+'/'))
-mkdirSync(out,{recursive:true})
-await withViewBuild(out,async root=>{
+const output=resolve(flag('--out')),cases=flag('--case').split(',').map(Number)
+assert(cases.every(id=>[1,2,3,4,5,6,7].includes(id))&&process.argv.includes('--out')&&output!==process.cwd()&&!output.startsWith(process.cwd()+'/'))
+mkdirSync(output,{recursive:true})
+await withViewBuild(output,async root=>{
+ for(const id of cases){
+ const out=cases.length===1?output:join(output,String(id))
+ mkdirSync(out,{recursive:true})
  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
  let browser,page
  try{
@@ -55,7 +60,14 @@ await withViewBuild(out,async root=>{
     return [data,time?q.probe():null]
    },[time,view])
    const name=time+'-'+view,path=join(out,name+'.png')
-   writeFileSync(path,Buffer.from(data.split(',')[1],'base64'))
+   const bytes=Buffer.from(data.split(',')[1],'base64')
+   // Two identical empty GPU readbacks are not evidence of a successful restore.
+   const image=await loadImage(bytes)
+   assert.equal(image.width,1440);assert.equal(image.height,900)
+   const thumb=createCanvas(16,10).getContext('2d')
+   thumb.drawImage(image,0,0,16,10)
+   assert(new Set(thumb.getImageData(0,0,16,10).data).size>2,'blank capture '+name)
+   writeFileSync(path,bytes)
    if(time===1||time===2)writeFileSync(join(out,time===1?'close.jpg':'wide.jpg'),Buffer.from(await demo(path),'base64'))
    console.log(name,probe?.floor,probe?.wall?.finish,probe?.panels,probe?.cost.triangles)
    log[name]=probe
@@ -63,13 +75,64 @@ await withViewBuild(out,async root=>{
    assert.equal(errors.length,0)
    return probe
   }
+  const measure=()=>page.evaluate(()=>{
+   const gl=walk.renderer.getContext(),pixel=new Uint8Array(4),times=[]
+   for(let i=-5;i<20;i++){
+    const start=performance.now()
+    walk.render();gl.readPixels(720,450,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    if(i>=0)times.push(performance.now()-start)
+   }
+   const {calls,triangles,textures}=walk.info()
+   times.sort((a,b)=>a-b)
+   return {calls,triangles,textures,median:times[9],p95:times[18]}
+  })
   await frame(0)
-  await page.evaluate(()=>capture.prepare({'interior-shell-kit':{}},37))
+  if(id===4)log.before=await measure()
+  const opening={x:.8128,hand:'left',swing:'in',type:'large',leaf:'panelled'}
+  await page.evaluate(p=>capture.prepare({'interior-shell-kit':p},37),{openings:[id>=4?opening:{...opening,leaf:undefined}]})
   const first=await frame(1)
   await frame(2,'W');await frame(3)
   const same=(a,b)=>assert(readFileSync(join(out,a+'.png')).equals(readFileSync(join(out,b+'.png'))),a+' differs from '+b)
   same('1-C','3-C')
   assert(!first.degraded&&first.nodes===1&&first.groups===1)
+  if(id===4)log.mounted=await measure()
+  if(id===4&&process.argv.includes('--paired')){
+   // Alternate which measurement comes first to expose device-wide drift
+   // during the two longer sequential samples. Keep scene residency fixed.
+   log.paired=await page.evaluate(()=>{
+    const shell=walk.scene.children.find(o=>o.name.startsWith('shell/'))
+    const gl=walk.renderer.getContext(),pixel=new Uint8Array(4)
+    const results={}
+    try{
+     for(const camera of ['C','W']){
+      walk.shellQA.pose(camera)
+      const times=[[],[]],counters=[]
+      for(let i=-5;i<20;i++)for(const j of i%2?[1,0]:[0,1]){
+       shell.visible=!!j
+       const start=performance.now()
+       walk.render();gl.readPixels(720,450,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+       if(i>=0)times[j].push(performance.now()-start)
+       const {calls,triangles,textures}=walk.info()
+       counters[j]={calls,triangles,textures}
+      }
+      results[camera]=times.map((values,j)=>{
+       const sorted=values.slice().sort((a,b)=>a-b)
+       return {...counters[j],median:sorted[9],p95:sorted[18],values}
+      })
+     }
+    }finally{shell.visible=true;walk.shellQA.pose('C');walk.render()}
+    return results
+   })
+  }
+  async function returnTrip(){
+   await page.evaluate(async()=>{
+    await walk.go(17.65,66.7,2.45,.38);walk.update(0,true);walk.render()
+    walk.waterloo.set({sky:'Rain',minute:1260})
+    await walk.go(57.8,58.1,0,.15);walk.update(0,true);walk.render()
+    await walk.materialQA.settled()
+   })
+  }
+  if(id>=4)await motion({id,opening,call,frame,log,returnTrip})
   if(id===1){
    const p=await frame(4)
    assert(p.clear&&Math.abs(p.width-818.8)<.01&&Math.abs(p.height-2045)<.01&&Math.abs(p.depth-114.4)<.01&&p.base===184)
@@ -147,9 +210,12 @@ await withViewBuild(out,async root=>{
   await call('dispose')
   const released=await call('stats')
   assert(!released.groups&&!released.bindings&&!released.nodes&&!released.shapes)
+  log.released=released
+  writeFileSync(join(out,'results.json'),JSON.stringify(log,null,2))
   console.log('PASS',id)
  }finally{
   await page?.evaluate(()=>window.walk?.shellQA?.dispose()).catch(()=>{})
   try{await browser?.close()}finally{server.kill()}
+ }
  }
 })

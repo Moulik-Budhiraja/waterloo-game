@@ -1,7 +1,7 @@
 import {Vector3 as V,Mesh} from 'three'
 import {convex,area,type Bill,type Polygon,type Point} from './plan.ts'
-type Hull=V[][]
-function extrude(a:V[],b:V[]):Hull{
+export type Hull=V[][]
+export function extrude(a:V[],b:V[]):Hull{
  const faces=[a,b,...a.map((u,i)=>[u,a[(i+1)%a.length],b[(i+1)%b.length],b[i]])]
  const centre=a.concat(b).reduce((s,v)=>s.add(v),new V()).divideScalar(2*a.length)
  for(const f of faces){
@@ -41,7 +41,12 @@ function remove(h:Hull,cut:Polygon){
  }
  return result
 }
-export type Part={id:string,finish:string,hull:Hull,mass:number}
+export function volume(h:Hull){
+ let result=0
+ for(const face of h)for(let i=2;i<face.length;i++)result+=face[0].dot(face[i-1].clone().cross(face[i]))/6
+ return Math.abs(result)
+}
+export type Part={id:string,finish:string,hull:Hull,mass:number,rest?:Hull,link?:string,stock?:string,grip?:Point}
 export function fit(b:Bill,parts:Map<string,import('three').Object3D>){
  const sections=new Map<string,Polygon>()
  for(const [name,m] of parts){
@@ -92,9 +97,8 @@ export function fit(b:Bill,parts:Map<string,import('three').Object3D>){
      const x=i*406.4-half,y=j*406.4
      const segment=clip(clip(cut,new V(1,0,0),x+406.4),new V(-1,0,0),-x)
      const hull=clip(clip(segment,new V(0,1,0),y+406.4),new V(0,-1,0),-y)
-    let volume=0
-    for(const f of hull)for(let i=2;i<f.length;i++)volume+=f[0].dot(f[i-1].clone().cross(f[i]))/6
-    if(volume>1e-6)result.push({id:r.id+'@'+i+'/'+j,finish:'trim'+b.p.era,hull,mass:volume*6e-7})
+     const size=volume(hull)
+     if(size>1e-6)result.push({id:r.id+'@'+i+'/'+j,finish:'trim'+b.p.era,hull,mass:size*6e-7})
     }
    }
   }
