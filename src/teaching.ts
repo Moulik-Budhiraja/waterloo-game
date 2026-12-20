@@ -1,3 +1,4 @@
+import {layoutLabel} from './things/campus-building-registry/presentation.ts'
 // Measured classroom footprints, with movable and fixed fit-outs.
 import {insideDistance} from './layout.ts'
 import {pods} from './flexible.ts'
@@ -152,7 +153,8 @@ export function teach(r:Room,space:TeachingSpace,style:Style={}){
     if(insideDistance(u,v,r.outer)<.584)continue
     if(tags.some(([X,Z])=>Math.hypot(X-u,Z-v)<1.382))continue
     const yaw=q*half
-    r.label(name,...place(u,v,yaw,.141),.963,.247,yaw,style.accent??0x343b3f,ivory)
+    const plate=layoutLabel(r.l.b.ref,String(id))?.text??name
+    r.label(plate,...place(u,v,yaw,.141),.963,.247,yaw,style.accent??0x343b3f,ivory)
     tags.push([u,v])
   }
 }

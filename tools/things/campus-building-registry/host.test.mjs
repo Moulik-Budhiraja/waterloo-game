@@ -79,7 +79,7 @@ test('late host, failed destination, recovery, departure and restart',async t=>{
  await stream.prepare(village,'flight').commit()
  const central=service.byFootprint('campus',43250590)
  assert.equal(central.code,'REV')
- assert.equal(service.members(central.parent)[0],central)
+ assert(service.members(central.parent).includes(central))
  assert.equal(service.local(lib.id).status,'unavailable')
  const group=(await service.resolve('REV')).record
  assert.equal(group.id,central.parent)

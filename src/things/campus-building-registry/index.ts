@@ -8,6 +8,8 @@ export {display} from './identity.ts'
 export type {Place,PlaceGroup,Level,PlaceSummary,LookupResult,Scope} from './identity.ts'
 
 export type Entrance=Readonly<{id:string,parent:string,level:string,anchor:Placement['anchor'],support:Placement['support'],
+ part?:string,threshold?:Placement['anchor'],inside?:Placement['anchor'],outside?:Placement['anchor'],
+ facing?:number,wallGap?:number,connects?:string,restriction?:string,evidence?:string,
  kind:string,approach:string|null,portal:string|null,stepFree:boolean|null,automation:boolean|null}>
 type Local<T>=T|Unavailable
 export interface CampusRegistry {
@@ -147,7 +149,7 @@ export function register(stream:WorldStreaming,placements:PlacementService,heade
     const p=m.value as Place
     if(places.has(p.id))continue
     places.set(p.id,p)
-    for(const a of m.row.aliases)footprints.set(alias(a.source,a.feature,a.part),p)
+    for(const a of [...m.row.aliases,...p.footprints??[]])footprints.set(alias(a.source,a.feature,a.part),p)
    }
    for(const m of sample.entrances)entrances.set(m.row.id,m.value as Entrance)
   }
@@ -162,7 +164,7 @@ export function register(stream:WorldStreaming,placements:PlacementService,heade
   },
   entrances(id,level){
    const view=committed(),p=view?.places.get(id)
-   if(!view||!p)return unavailable
+   if(!view||!p||p.entranceSurvey==='unknown'||p.entranceSurvey==='boundary only')return unavailable
    if(p.entranceIds?.some(e=>(level==null||String(level)===e.level)&&!view.entrances.has(e.id)))return unavailable
    return Object.freeze([...view.entrances.values()].filter(e=>e.parent===id&&(level==null||String(level)===e.level)).sort(order))
   },

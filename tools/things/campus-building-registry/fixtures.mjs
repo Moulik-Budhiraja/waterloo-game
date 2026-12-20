@@ -1,9 +1,9 @@
 import {id} from './census.mjs'
-import {controls} from './controls.mjs'
+import {inventory} from './inventory.mjs'
 
 export function crossing(){
- const data=controls()
- const r={id:id('crossing'),source:'crossing',anchor:[0,2],city:'Waterloo',kind:'building',code:'TEST',name:'Crossing',
+ const data=inventory()
+ const r={fixture:true,id:id('crossing'),source:'crossing',anchor:[0,2],city:'Waterloo',kind:'building',code:'TEST',name:'Crossing',
   status:'open',owner:null,affiliations:null,levelIds:['1','2'],floorCount:2,levels:[{key:'1'},{key:'2'}]}
  data.directory.push(r)
  const properties={fixture:true,city:r.city}
@@ -18,10 +18,10 @@ export function crossing(){
 }
 
 export function expanded(){
- const data=controls()
- for(const r of data.directory.filter(r=>r.city==='Kitchener')){
+ const data=inventory()
+ for(const r of data.directory.filter(r=>r.city==='Kitchener'&&r.code)){
   const key='copy-'+r.code.toLowerCase()
-  data.directory.push({...r,id:id(key),source:key,anchor:[r.anchor[0]+32768,r.anchor[1]],name:'Copy of '+r.name,
+  data.directory.push({...r,fixture:true,id:id(key),source:key,anchor:[r.anchor[0]+32768,r.anchor[1]],name:'Copy of '+r.name,short:undefined,
    code:'COPY-'+r.code,aliases:[]})
  }
  return data

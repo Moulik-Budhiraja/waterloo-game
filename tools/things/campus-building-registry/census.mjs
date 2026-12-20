@@ -120,11 +120,15 @@ export function validate(data){
   }
   if(r.levels){
    const keys=r.levels.map(l=>l.key)
-   assert(keys.every(k=>/^(0|[1-9]\d*|ph)$/.test(k))&&new Set(keys).size===keys.length,'invalid level')
+   assert(keys.every(k=>/^(0|[1-9]\d*|ph|mb|mezz|basement|concourse|link)$/.test(k))&&new Set(keys).size===keys.length,'invalid level')
   }
  }
  for(const {properties:p} of data.entrances){
   const r=byId.get(p.attributes.parent)
+  if(p.support?.kind==='ground'&&!p.attributes.portal){
+   assert(r&&((r.kind==='outdoor'&&p.attributes.level==='ground')||(r.kind==='building'&&p.attributes.level==='unknown')),'invalid ground survey')
+   continue
+  }
   assert(r?.kind==='building','orphan entrance')
   assert(r.levels.some(l=>l.key===p.attributes.level),'invalid level')
  }

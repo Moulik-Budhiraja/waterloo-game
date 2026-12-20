@@ -1,4 +1,5 @@
 import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
+import {tileKey} from './things/campus-building-registry/presentation.ts'
 import {clayfield} from './clayfield.ts'
 import {larchMask,larchPanels} from './larch-entrance.ts'
 import {oldPostMask,oldPostPanels} from './old-post-apron.ts'
@@ -37,22 +38,22 @@ export class Signs {
       this.entries.set(key,[x/4096,1-(y+h)/4096,(x+w)/4096,1-y/4096])
     }
   }
-  tile(title:string,bg:number,fg:number,style='plain',sub=''):Uv{
-    const key=[title,bg,fg,style,sub].join('|')
+  tile(title:string,bg:number,fg:number,style='plain',sub='',place?:import('./things/campus-building-registry/index.ts').PlaceSummary,room?:string):Uv{
+    const key=tileKey(title,bg,fg,style,sub,place,room)
     const coords=this.entries.get(key)
     if(coords)return coords
     console.warn('Missing sign',title)
     return [1,.0005,1,.0005]
   }
-  sign(b:Batch,title:string,x:number,y:number,z:number,w:number,h:number,yaw=0,bg=0x182126,fg=0xfffcf3,style='plain',sub=''){
+  sign(b:Batch,title:string,x:number,y:number,z:number,w:number,h:number,yaw=0,bg=0x182126,fg=0xfffcf3,style='plain',sub='',place?:import('./things/campus-building-registry/index.ts').PlaceSummary,room?:string){
     if(style==='civic'&&fg===0x17191c){
-      b.face(x,y,z,w,h,fg,172,yaw,this.tile(title,0x282e30,0xfff7dd,style))
+      b.face(x,y,z,w,h,fg,172,yaw,this.tile(title,0x282e30,0xfff7dd,style,sub,place,room))
       return
     }
     const powered=(style==='rail'&&bg===0x090d10)||title==='EXIT'
     const print=bg===0xf4f4ee&&(title==='Region of Waterloo'||title==='GRT'||/^\d{4,5}$/.test(title))
     const kind=style==='art'?24:style==='letters'?167:powered?169:print?170:POSTER
-    b.face(x,y,z,w,h,style==='letters'?bg:0xffffff,kind,yaw,this.tile(title,bg,fg,style,sub))
+    b.face(x,y,z,w,h,style==='letters'?bg:0xffffff,kind,yaw,this.tile(title,bg,fg,style,sub,place,room))
   }
 }
 

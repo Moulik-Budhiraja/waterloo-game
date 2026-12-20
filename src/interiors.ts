@@ -1,3 +1,4 @@
+import {localLabel,roomCaption} from './things/campus-building-registry/presentation.ts'
 import {barricade,kitchenFire} from './repairs.ts'
 import {clinicPublic} from './eye-clinic-plan.ts'
 import {ecThree} from './ec-three-plan.ts'
@@ -409,7 +410,8 @@ export class Interiors {
     if(!room)return
     const b=room.l.b
     const zone=room.at(p.x,p.z)
-    if(!zone&&!b.shop&&!room.ground)describe?.(b.name||'Waterloo',room.level)
-    return zone||b.shop||(b.name||'Waterloo')+(room.ground?'':' · '+(room.level>0?'Floor '+room.level:'Lower level'))
+    const name=localLabel(this.phys.plan,b)?.short??b.name??'Waterloo'
+    if(!zone&&!b.shop&&!room.ground)describe?.(name,room.level)
+    return (zone&&roomCaption(b,zone))||b.shop||name+(room.ground?'':' · '+(room.level>0?'Floor '+room.level:'Lower level'))
   }
 }

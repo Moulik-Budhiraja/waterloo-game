@@ -1,3 +1,4 @@
+import {mounted} from './things/campus-building-registry/presentation.ts'
 import {copy,revision} from './things/localized-text-system/screen.ts'
 import {action} from './things/localized-text-system/controls.ts'
 import {local,type Pt} from './geo.ts'
@@ -10,34 +11,34 @@ export type Guide={title:string,colour:string,pages:Spread[]}
 // and building footprints the player can walk around.
 function bookshelf():Guide[]{return [
   {get title(){return copy('field-guides.campus.title')},colour:'#196056',pages:[
-    [copy('field-guides.campus.spread-1-heading'),[47.87,52.42],'Arts Quad',copy('field-guides.campus.spread-1-copy')],
-    [copy('field-guides.campus.spread-2-heading'),[-8,58],'Dana Porter Library',copy('field-guides.campus.spread-2-copy')],
-    [copy('field-guides.campus.spread-3-heading'),[146,-235],'Engineering 5 bridge',copy('field-guides.campus.spread-3-copy')]
+    [copy('field-guides.campus.spread-1-heading'),[47.87,52.42],mounted('arts-quad').short,copy('field-guides.campus.spread-1-copy')],
+    [copy('field-guides.campus.spread-2-heading'),[-8,58],mounted('LIB').short,copy('field-guides.campus.spread-2-copy')],
+    [copy('field-guides.campus.spread-3-heading'),[146,-235],mounted('E5').short+' bridge',copy('field-guides.campus.spread-3-copy')]
   ]},
   {get title(){return copy('field-guides.map.title')},colour:'#9a482f',pages:[
-    [copy('field-guides.map.spread-1-heading'),[-217,-25.8],'Laurel Creek',copy('field-guides.map.spread-1-copy')],
-    [copy('field-guides.map.spread-2-heading'),[125,-42],'Coutts Lecture Hall',copy('field-guides.map.spread-2-copy')],
+    [copy('field-guides.map.spread-1-heading'),[-217,-25.8],mounted('laurel-creek').short,copy('field-guides.map.spread-1-copy')],
+    [copy('field-guides.map.spread-2-heading'),[125,-42],mounted('RCH').short,copy('field-guides.map.spread-2-copy')],
     [copy('field-guides.map.spread-3-heading'),[62,-368],'University of Waterloo Station',copy('field-guides.map.spread-3-copy')]
   ]},
   {get title(){return copy('field-guides.light.title')},colour:'#1d4f71',pages:[
-    [copy('field-guides.light.spread-1-heading'),[-17.9,37.4],'Dana Porter Library',copy('field-guides.light.spread-1-copy')],
-    [copy('field-guides.light.spread-2-heading'),[-14,-266],'Davis Centre',copy('field-guides.light.spread-2-copy')],
-    [copy('field-guides.light.spread-3-heading'),[189,-326],'Pearl Sullivan Engineering',copy('field-guides.light.spread-3-copy')]
+    [copy('field-guides.light.spread-1-heading'),[-17.9,37.4],mounted('LIB').short,copy('field-guides.light.spread-1-copy')],
+    [copy('field-guides.light.spread-2-heading'),[-14,-266],mounted('DC').short,copy('field-guides.light.spread-2-copy')],
+    [copy('field-guides.light.spread-3-heading'),[189,-326],mounted('PSE').short,copy('field-guides.light.spread-3-copy')]
   ]},
   {get title(){return copy('field-guides.meeting.title')},colour:'#85602b',pages:[
     [copy('field-guides.meeting.spread-1-heading'),[266,-239],'University Shops Plaza',copy('field-guides.meeting.spread-1-copy')],
-    [copy('field-guides.meeting.spread-2-heading'),[-257,-220],'Student Life Centre',copy('field-guides.meeting.spread-2-copy')],
-    [copy('field-guides.meeting.spread-3-heading'),[-620,-455],'Warrior Field',copy('field-guides.meeting.spread-3-copy')]
+    [copy('field-guides.meeting.spread-2-heading'),[-257,-220],mounted('SLC').short,copy('field-guides.meeting.spread-2-copy')],
+    [copy('field-guides.meeting.spread-3-heading'),[-620,-455],mounted('WFF').short,copy('field-guides.meeting.spread-3-copy')]
   ]},
   {get title(){return copy('field-guides.observations.title')},colour:'#723b48',pages:[
     [copy('field-guides.observations.spread-1-heading'),[-11,51],'Library steps',copy('field-guides.observations.spread-1-copy')],
-    [copy('field-guides.observations.spread-2-heading'),[-228,-33],'Laurel Creek',copy('field-guides.observations.spread-2-copy')],
+    [copy('field-guides.observations.spread-2-heading'),[-228,-33],mounted('laurel-creek').short,copy('field-guides.observations.spread-2-copy')],
     [copy('field-guides.observations.spread-3-heading'),[625,135],'Waterloo Park',copy('field-guides.observations.spread-3-copy')]
   ]},
   {get title(){return copy('field-guides.numbers.title')},colour:'#364f79',pages:[
-    [copy('field-guides.numbers.spread-1-heading'),[-154,-227],'Mathematics & Computer',copy('field-guides.numbers.spread-1-copy')],
-    [copy('field-guides.numbers.spread-2-heading'),[105,-51],'Coutts Lecture Hall',copy('field-guides.numbers.spread-2-copy')],
-    [copy('field-guides.numbers.spread-3-heading'),[-19,-269],'Davis Centre',copy('field-guides.numbers.spread-3-copy')]
+    [copy('field-guides.numbers.spread-1-heading'),[-154,-227],mounted('MC').short,copy('field-guides.numbers.spread-1-copy')],
+    [copy('field-guides.numbers.spread-2-heading'),[105,-51],mounted('RCH').short,copy('field-guides.numbers.spread-2-copy')],
+    [copy('field-guides.numbers.spread-3-heading'),[-19,-269],mounted('DC').short,copy('field-guides.numbers.spread-3-copy')]
   ]},
   {get title(){return copy('field-guides.lake.title')},colour:'#24665c',pages:[
     [copy('field-guides.lake.spread-1-heading'),[1019.37,509.19],'Trans Canada Trail Pavilion',copy('field-guides.lake.spread-1-copy')],
@@ -50,7 +51,7 @@ function bookshelf():Guide[]{return [
     [copy('field-guides.garden.spread-3-heading'),[993.74,284.79],'Butterfly Garden',copy('field-guides.garden.spread-3-copy')]
   ]},
   {get title(){return copy('field-guides.teaching.title')},colour:'#9a4d32',pages:[
-    [copy('field-guides.teaching.spread-1-heading'),[-11.32,-642.27],'East Campus 3',copy('field-guides.teaching.spread-1-copy')],
+    [copy('field-guides.teaching.spread-1-heading'),[-11.32,-642.27],mounted('EC3').short,copy('field-guides.teaching.spread-1-copy')],
     [copy('field-guides.teaching.spread-2-heading'),[62,-368],'University of Waterloo Station',copy('field-guides.teaching.spread-2-copy')],
     [copy('field-guides.teaching.spread-3-heading'),[-285.73,-606.49],'Museum of Vision Science',copy('field-guides.teaching.spread-3-copy')]
   ]}

@@ -5,7 +5,7 @@ export const owner='campus-building-registry'
 export type Level=Readonly<{key:string,label:string,part:string,use:string,playable:number|null,url:string|null}>
 export type PlaceSummary=Readonly<{
  id:string,code:string|null,name:string,short?:string,city:string,site?:string,
- kind:'outdoor'|'building'|'group',parent?:string|null,members?:readonly string[],
+ kind:'outdoor'|'building'|'group'|'part',building?:string,parent?:string|null,members?:readonly string[],
  status:string,anchor:Pair,owner:string|null,affiliations:readonly string[]|null,
  responsibility?:Readonly<{id:string,name:string,role:string}>,
  floorCount:number|null,levelIds:readonly string[],successor?:string,
@@ -14,6 +14,7 @@ export type PlaceSummary=Readonly<{
 export type PlaceGroup=PlaceSummary & {kind:'group',members:readonly string[]}
 export type Place=PlaceSummary & {
  kind:'building'|'outdoor',geometry:Geometry,levels:readonly Level[],block?:number,entryLevel?:number,
+ footprints?:readonly {source:string,feature:string,part:string}[],entranceSurvey?:string,
  entranceIds?:readonly {id:string,level:string}[]
 }
 export type Scope={site?:string,group?:string,kind?:PlaceSummary['kind'],savedId?:string}
@@ -59,8 +60,9 @@ export function choose(hits:Hit[],{site,kind,group}:Scope={}):LookupResult{
 }
 
 type Label=Readonly<{id:string,name:string,short:string,code:string|null,text?:string}>
-const labels=new WeakMap<PlaceSummary,Label>()
-export function display(r:PlaceSummary,room?:string):Label{
+type Identity=Pick<PlaceSummary,'id'|'code'|'name'|'short'>
+const labels=new WeakMap<Identity,Label>()
+export function display(r:Identity,room?:string):Label{
  let label=labels.get(r)
  if(!label){
   const {id,name,short=name,code}=r

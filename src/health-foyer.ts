@@ -1,3 +1,4 @@
+import {mounted} from './things/campus-building-registry/presentation.ts'
 import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {book,cup,half,ink,ivory,pi,silver} from './furniture.ts'
 import {local} from './geo.ts'
@@ -323,7 +324,7 @@ function courtyard(r:Room,q:Grid){
   q.block(79.756,-47.064,.174,.174,0,r.h)
   q.block(79.756,-49.405,.174,.174,0,r.h)
   q.inGrid(79.789,-45.276,pi,()=>{
-    for(const [j,item] of ['BMH   •   1034','EXP  •  1689','LHN  •  3701'].entries()){
+    for(const [j,item] of [mounted('BMH').code+'   •   1034',mounted('EXP').code+'  •  1689','LHN  •  3701'].entries()){
       m.box(0,1.521-j*.128,0,1.103,.101,.027,0x555552,STEEL)
       r.label(item,0,1.521-j*.128,.021,.991,.094,0,0x555552,ivory)
     }
@@ -365,5 +366,5 @@ export function matthewsFoyer(r:Room,q:Grid){
   // The louvres need 152 mm of open air before the short return.
   q.fountain(110.737,-48.5125,pi)
   q.tag('WASHROOMS',109.311,-49.842,0,1.182)
-  q.tag('EXP  •  LHI',85.128,-44.682,0,1.266)
+  q.tag(mounted('EXP').code+'  •  '+mounted('LHI').code,85.128,-44.682,0,1.266)
 }

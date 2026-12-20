@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import {auditInventory,footprintKey} from './audit.mjs'
 import outlines from './outlines.json' with {type:'json'}
 import {join} from 'node:path'
 import assert from 'node:assert/strict'
@@ -13,9 +14,23 @@ const source={publisher:'Waterloo Walk',credit:'© OpenStreetMap contributors an
  licence:'https://www.openstreetmap.org/copyright',url:'https://world.moulik.dev/assets/campus.json',
  locator:'blocks by id, entries by block and index',kind:'owner',date:'2026-12-13',meaning:'snapshot',retrieved:'2026-12-19'}
 
-function build(root,family,rows){
+function build(root,family,rows,field){
  const dir=join(root,'tools/things',owner,'placements',family)
  fs.mkdirSync(dir,{recursive:true})
+ rows.sort(order)
+ const decisions={}
+ if(family==='entrances'){
+  const locations=new Map()
+  for(const {geometry,properties:p} of rows)if(p.support?.kind==='ground'){
+   const at=String(geometry.coordinates),other=locations.get(at)
+   if(other&&other.attributes.parent!==p.attributes.parent){
+    if(p.variant==='approach'&&other.variant==='approach')decisions[p.key]={distinct:'Adjoining named paths retain separate endpoints at their junction.'}
+    else if(p.attributes.osm?.node&&p.attributes.osm.node===other.attributes.osm?.node)
+     decisions[p.key]={distinct:'Opposite building owners share this OSM node on their respective outlines.'}
+   }
+   locations.set(at,p)
+  }
+ }
  const inputs=[{adapter:'survey',source:'campus',file:'campus.json',count:rows.length,
   map:{id:'key',attributes:'attributes',city:'city',variant:'variant'},
   defaults:{support:{kind:'ground',offset:0},confidence:'interpreted'}}]
@@ -48,7 +63,39 @@ function build(root,family,rows){
   write(join(dir,'fixture.json'),fixtures.sort(order))
   for(const f of fixtures)if(f.geometry.type==='Polygon')coverage.push({city:f.properties.city,state:'partial',date:source.date,sources:['fixture'],geometry:f.geometry,gaps:['Fixture only']})
  }
- write(join(dir,'family.json'),{version:1,owner,family,inputs,sources,coverage,decisions:{}})
+ if(field){
+  coverage.length=0
+  for(const [site,ring] of Object.entries(field.zones)){
+   coverage.push({city:site==='health-sciences'?'Kitchener':'Waterloo',state:'partial',date:field.day,
+    sources:['campus'],gaps:['Field inventory. Unconfirmed limits, openings, ownership and heights are flagged in attributes.'],
+    geometry:{type:'Polygon',coordinates:[[...ring,ring[0]]]}})
+  }
+  const sourcesByKey={lots:'MasterParking_LOTS_gdb0',greenspace:'Water_and_Greenspace2',waterloo:'waterloo-all',
+   parking:'parking',works:'works',osm:'osm'}
+  for(const [key,name] of Object.entries(sourcesByKey)){
+   const subset=rows.filter(r=>r.properties.source===key)
+   if(!subset.length)continue
+   rows=rows.filter(r=>r.properties.source!==key)
+   const city=key==='waterloo'
+   sources[key]={publisher:city?'City of Waterloo':'University of Waterloo',kind:city?'municipal':'owner',
+    url:field.sources[name]??(key==='parking'?'https://uwaterloo.ca/parking/':'https://uwaterloo.ca/map/'),
+    credit:city?'City of Waterloo':'University of Waterloo',date:field.day,meaning:'snapshot',retrieved:field.day,
+    locator:'field.json / '+name+' by feature ID. See outlineBasis and field notes.',licence:'No licence assumed'}
+   if(key==='osm')sources[key]={...sources[key],publisher:'OpenStreetMap',credit:'© OpenStreetMap contributors',
+    url:'https://www.openstreetmap.org/',licence:'https://www.openstreetmap.org/copyright',kind:'osm',
+    locator:'access.json and field.json. Nodes and ways by ID and version, individual edit timestamps retained.'}
+   inputs.push({...inputs[0],source:key,file:key+'.json',count:subset.length})
+   write(join(dir,key+'.json'),subset.sort(order))
+  }
+  inputs[0].count=rows.length
+  for(const input of inputs)if(!['fixture','kitchener'].includes(input.source)){
+   input.map={...input.map,confidence:'confidence'}
+   if(family==='entrances')Object.assign(input.map,{support:'support',yaw:'yaw'})
+  }
+  for(const row of rows)row.properties.confidence??='interpreted'
+  for(const c of coverage)c.sources=Object.keys(sources)
+ }
+ write(join(dir,'family.json'),{version:1,owner,family,inputs,sources,coverage,decisions})
  write(join(dir,'campus.json'),rows.sort(order))
  run('build',owner,family,{root})
  return run('check',owner,family,{root}).revision
@@ -63,8 +110,10 @@ function open(root,revision){
  const places=readFamily(owner,'places',{root}),entries=readFamily(owner,'entrances',{root})
  assert.equal(places.revision,manifest.places)
  assert.equal(entries.revision,manifest.entrances)
+ const aliases=new Map()
+ for(const r of data.directory)for(const a of r.footprints??[])aliases.set(footprintKey(a.source,a.feature,a.part),r)
  const api=reader(data.directory)
- return {...api,revision,data,places,entries,byFootprint:(...args)=>places.byAlias(...args)?.attributes,
+ return {...api,revision,data,places,entries,byFootprint:(...args)=>aliases.get(footprintKey(...args))??places.byAlias(...args)?.attributes,
   local:id=>places.get(id)?.attributes,inArea:rect=>places.query(rect).map(p=>p.attributes),
   levels:id=>api.lookup(id).record?.levels,
   entrances:(id,level)=>entries.rows().filter(e=>e.attributes.parent===id&&(level==null||String(level)===e.attributes.level))}
@@ -88,6 +137,7 @@ export async function publish(root,input,beforeSwitch=()=>{}){
   discard()
   const data=structuredClone(input)
   validate(data)
+  if(data.audit.field)data.audit.inventory=auditInventory(data)
   const {places,entrances,directory,audit,version}=data
   directory.sort(order)
   for(const rows of [audit.rows,audit.parking])rows.sort((a,b)=>a[0]-b[0])
@@ -104,7 +154,7 @@ export async function publish(root,input,beforeSwitch=()=>{}){
   }
   fs.mkdirSync(stage)
   const payload={version,directory,audit}
-  const manifest={places:build(stage,'places',places),entrances:build(stage,'entrances',entrances),directory:hash(json(payload))}
+  const manifest={places:build(stage,'places',places,audit.field),entrances:build(stage,'entrances',entrances,audit.field),directory:hash(json(payload))}
   const revision=hash(json(manifest))
   write(join(stage,'directory.json'),payload)
   write(join(stage,'release.json'),manifest)

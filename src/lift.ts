@@ -1,3 +1,4 @@
+import {layoutLabel,layoutCode,roomCaption} from './things/campus-building-registry/presentation.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {copy,phrase,revision as textRevision} from './things/localized-text-system/screen.ts'
 import {controlText,type Caption} from './things/localized-text-system/controls.ts'
@@ -99,7 +100,7 @@ export class LiftPanel{
     this.visible=true
     this.dialog.hidden=false
     document.body.classList.add('lifting')
-    const name=lift.name||r.l.b.name
+    const name=lift.name?roomCaption(r.l.b,lift.name):layoutLabel(r.l.b.ref)?.short??r.l.b.name
     this.floorLabels=[()=>{el('liftName').textContent=name?phrase(ref('map.location.name',{name:literal(name)})):copy('lift.picker.name')}]
     this.stops.replaceChildren()
     const stop=(i:number,otherSide=false)=>{
@@ -108,7 +109,7 @@ export class LiftPanel{
       b.dataset.stop=otherSide?building+String(i):String(i)
       b.classList.toggle('current',!otherSide&&r.level===i)
       b.textContent=building==='STC'&&i<=0?i===-1?'B':'MB':i===0?'B':String(i)
-      const code=lift.peer&&building,stop=literal(b.textContent)
+      const code=lift.peer&&building&&layoutCode(building),stop=literal(b.textContent)
       const small=lift.peer||i===lift.home?document.createElement('small'):undefined
       if(small)b.append(small)
       const name=code?ref('lift.picker.peer',{stop,code:literal(code)}):ref(small?'lift.picker.lobby':'lift.picker.floor',{stop})

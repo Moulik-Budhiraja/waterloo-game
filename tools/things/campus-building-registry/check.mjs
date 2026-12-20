@@ -1,8 +1,10 @@
 // The capture harness requires at least two ticks. Keep its comparison
 // utilities but use the Arts replay for zero-tick imports and independent FOV.
-import {withGame} from '../../world/findings/eit-exit-frame-height/view.mjs'
+import {withViewBuild} from '../../build.mjs'
 import {difference,entry} from '../capture-harness/compare.mjs'
-import {pack} from '../world-streaming/pack.mjs'
+import {verifyAtlas} from './projection.mjs'
+import {inventory} from './inventory.mjs'
+import {coverage} from './coverage.mjs'
 import {bundle,setup,live} from './browser.mjs'
 import {driver,exercise} from './cases.mjs'
 import {chromium} from 'playwright-core'
@@ -15,7 +17,7 @@ import assert from 'node:assert/strict'
 
 const option=k=>process.argv[process.argv.indexOf(k)+1]
 const through=Number(option('--through'))
-assert([1,2].includes(through))
+assert([1,2,3].includes(through))
 const path=resolve(option('--out'))
 assert(!(path+sep).startsWith(realpathSync('.')+sep))
 mkdirSync(path,{recursive:true})
@@ -43,9 +45,50 @@ async function lettering(page,near){
  },near)
 }
 
-const reference={}
-let startup
-async function trial(browser,url,n,js){
+// Check the permanent two-sided mount on the actual court after restoring
+// near-detail lettering. These are extra inspection views, not cost samples.
+async function faces(page){
+ for(const side of [-1,1]){
+  const binding=await page.evaluate(side=>{
+   const p=walk.plan.engineering,c=walk.chase.camera,sign=walk.gfx.poster
+   const [ox,oz]=p.origin,a=p.yaw,u=-47.653,v=25.66
+   const x=ox+Math.cos(a)*u+Math.sin(a)*v,z=oz-Math.sin(a)*u+Math.cos(a)*v
+   const y=p.b.base-.016+1.63
+   c.copy(window.original)
+   c.position.set(x+side*2.46*Math.cos(a),y+.2,z-side*2.46*Math.sin(a))
+   c.lookAt(x,y,z)
+   c.updateProjectionMatrix();c.updateMatrixWorld()
+   walk.render()
+   c.copy(window.original)
+   return ['PSE','E7'].map(t=>sign.tile(t,0x1f2225,0xe7b71f))
+  },side)
+  assert.deepEqual(binding[0],binding[1])
+  assert(binding[0][2]>binding[0][0])
+  await page.screenshot({path:join(out,'face-'+side+'.png')})
+ }
+ const changed=await page.evaluate(async()=>{
+  const w=walk,s=campusQA.service,prior=w.waterloo.choice
+  const b=s.byFootprint('campus',382735686)
+  const entries=JSON.stringify(s.entrances(b.id))
+  try{
+   w.waterloo.set({sky:'Rain',minute:1260},true,false)
+   w.update(0,true)
+   w.render()
+   const r=await s.resolve('Engineering 7')
+   return {sky:w.waterloo.value.sky,minute:w.waterloo.value.minute,code:r.record.code,
+    id:r.record.id===b.id,same:b===s.local(b.id)&&entries===JSON.stringify(s.entrances(b.id)),
+    text:s.display(r.record,'1401C').text}
+  }finally{w.waterloo.set(prior,true,false);w.update(0,true);w.render()}
+ })
+ assert.deepEqual(changed,{sky:'Rain',minute:1260,code:'PSE',id:true,same:true,text:'PSE 1401C'})
+ console.log('changed conditions',changed)
+}
+
+const reference={A:{},E:{}},startup={}
+async function trial(browser,url,n,js,site='A'){
+ const tag=site+'-'+n
+ const engineering=site==='E'
+ console.log('trial',tag)
  const d=driver(out)
  const data=d.setCase(n)
  const context=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1})
@@ -66,28 +109,33 @@ async function trial(browser,url,n,js){
   if(js)await setup(page,d.root,n,js)
   await page.goto(url+'?qa')
   await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'&&walk.gfx.poster.entries.size,null,{timeout:90000})
-  await page.evaluate(async()=>{
+  await page.evaluate(async engineering=>{
    const w=walk
    w.freeze()
    await document.fonts.ready
-   if(!await w.go(57.8,58.1,1.438,.084))throw Error('Arrival failed')
-   await w.terrain.loadStart(57.8,58.1,410)
+   const pose=engineering?[161.7463,-362.6071,-2.645226,-.04]:[57.8,58.1,1.438,.084]
+   if(!await w.go(...pose))throw Error('Arrival failed')
+   await w.terrain.loadStart(pose[0],pose[1],410)
    await w.streaming?.drain()
    w.update(0,true)
    await Promise.all([...w.gfx.lights.maps.values()].map(m=>m.ready))
    await Promise.all([...w.terrain.pending.values()])
    window.original=w.chase.camera.clone()
+   window.engineeringView=engineering
    const {sky,minute}=w.waterloo.value
    if(sky!=='Clear'||minute!==720)throw Error('Unexpected sky or time')
-  })
+  },engineering)
   const before={},frames=[]
   let bindings
   for(const phase of ['before','after']){
    if(phase==='after'&&n){
     const result=n<=3?await exercise(n,d,data):await live(page,n,d.trace)
-    if(n===4)startup=result.startup
-    if(n===9)assert.deepEqual(result.startup,startup)
-    console.log('case',n,result)
+    if([4,7,8].includes(n))startup[site]=result.startup
+    if(n===9)assert.deepEqual(result.startup,startup[site])
+    if(result.startup){
+     const {requests,bytes,handles,rows}=result.startup
+     console.log('case',tag,{requests,bytes,handles,rows:rows.length},result.report)
+    }else console.log('case',tag,result)
    }
    const signs=await lettering(page,phase==='before')
    if(bindings){
@@ -121,10 +169,10 @@ async function trial(browser,url,n,js){
      await page.evaluate(wide=>{
       const c=walk.chase.camera
       c.copy(window.original)
-      if(wide){c.fov=76;c.position.set(36,67,79);c.lookAt(-20,18,29)}
+      if(wide){c.fov=76;c.position.set(...(window.engineeringView?[151,24,-383]:[36,67,79]));c.lookAt(...(window.engineeringView?[178,14,-340]:[-20,18,29]))}
       c.updateProjectionMatrix();c.updateMatrixWorld();walk.render()
      },view==='wide')
-     const raw=await page.screenshot({path:join(out,n+'-detail-'+view+'.png')})
+     const raw=await page.screenshot({path:join(out,tag+'-detail-'+view+'.png')})
      const ctx=createCanvas(960,540).getContext('2d')
      ctx.drawImage(await loadImage(raw),0,0)
      const delta=ctx.getImageData(0,0,960,540).data.reduce((m,v,i)=>Math.max(m,Math.abs(v-before[view].pixels[i])),0)
@@ -140,8 +188,8 @@ async function trial(browser,url,n,js){
      c.copy(window.original)
      if(wide){
       c.fov=76
-      c.position.set(36,67,79)
-      c.lookAt(-20,18,29)
+      c.position.set(...(window.engineeringView?[151,24,-383]:[36,67,79]))
+      c.lookAt(...(window.engineeringView?[178,14,-340]:[-20,18,29]))
      }
      c.updateProjectionMatrix();c.updateMatrixWorld()
      w.render()
@@ -151,16 +199,16 @@ async function trial(browser,url,n,js){
      return {calls,triangles,inside,blocked,wet,y,fov}
     },view==='wide')
     console.log(n,phase,view,info)
-    assert(!info.blocked&&!info.wet&&!info.inside&&Math.abs(info.y-5.207)<=.001)
+    assert(!info.blocked&&!info.wet&&!info.inside&&Math.abs(info.y-(engineering?6.002:5.207))<=.001)
     assert.equal(info.fov,view==='wide'?76:55)
-    const name=n+'-'+phase+'-'+view+'.png'
+    const name=tag+'-'+phase+'-'+view+'.png'
     const png=await page.screenshot({path:join(out,name)})
     const canvas=createCanvas(960,540),ctx=canvas.getContext('2d')
     ctx.drawImage(await loadImage(png),0,0)
     const pixels=ctx.getImageData(0,0,960,540).data
-    if(n===0)reference[view]={info,pixels}
-    if(through===2&&n>=4){
-     const original=reference[view]
+    if(n===0)reference[site][view]={info,pixels}
+    if(through>=2&&n>=4){
+     const original=reference[site][view]
      assert.deepEqual([info.calls,info.triangles],[original.info.calls,original.info.triangles])
      assert(pixels.every((v,i)=>i%4===3||Math.abs(v-original.pixels[i])<=1),'service changed '+name)
     }
@@ -169,26 +217,36 @@ async function trial(browser,url,n,js){
      assert.equal(difference(before[view].info,info),undefined)
      const other=before[view].pixels
      assert(pixels.every((v,i)=>i%4===3||Math.abs(v-other[i])<=1),'pixel change '+name)
-     if(n===(through===1?1:4))writeFileSync(join(out,view+'.jpg'),canvas.toBuffer('image/jpeg',95))
+     if(n===(through===1?1:through===2?4:7))writeFileSync(join(out,view+'.jpg'),canvas.toBuffer('image/jpeg',95))
     }
     frames.push({info,...await entry(out,name)})
    }
   }
+  if(n===7)await faces(page)
   assert.deepEqual(errors,[])
-  writeFileSync(join(out,n+'.json'),JSON.stringify({frames,bindings,trace:d.trace}))
+  writeFileSync(join(out,tag+'.json'),JSON.stringify({frames,bindings,trace:d.trace}))
  }finally{d.dispose();await context.close()}
 }
 
-await withGame(out,async root=>{
- pack(root)
+if(through===3){
+ const data=inventory()
+ console.log('atlas',verifyAtlas('public',data))
+ writeFileSync(join(out,'inventory.json'),JSON.stringify(coverage(data)))
+}
+await withViewBuild(out,async root=>{
  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
  let browser
  try{
   const [line]=await once(server.stdout,'data')
   browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
-  const js=through===2?await bundle(out):undefined
-  for(const n of through===2?[0,1,2,3,4,5,6,9]:[1,2,3])await trial(browser,url,n,js)
+  const js=through>=2?await bundle(out):undefined
+  if(through===3){
+   for(const n of [0,7,9])await trial(browser,url,n,js,'E')
+   if(!process.argv.includes('--engineering-only')){
+    for(const n of [0,1,2,3,4,5,6,8,9])await trial(browser,url,n,js)
+   }
+  }else for(const n of through===2?[0,1,2,3,4,5,6,9]:[1,2,3])await trial(browser,url,n,js)
  }finally{
   try{await browser?.close()}finally{server.kill('SIGTERM')}
  }

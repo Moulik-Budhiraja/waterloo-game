@@ -1,4 +1,5 @@
 import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
+import {layoutLabel} from './things/campus-building-registry/presentation.ts'
 import {graduateSteps} from './graduate-steps.ts'
 import {isCage} from './bike-cage.ts'
 import {surrounded} from './door-surround.ts'
@@ -233,7 +234,8 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   m.box(x,flush?lobbyRise-.0315:.027,.035,w+.12,.065,.4,0x858583,STEEL)
   if(ecThree(b)||clinicPublic(b)||b.shop||b.ref==='ECH'||b.ref==='EC5'||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre||eastSection(b)||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b))return
   if(b.ref==='PSE'||b.ref==='E5')return engEntry(m,l,e,signs)
-  const text=b.ref?b.ref+'   '+(b.name||''):b.name||'University of Waterloo'
+  const face=layoutLabel(b.ref)
+  const text=b.ref?(face?.code??b.ref)+'   '+(face?.short??b.name??''):b.name||'University of Waterloo'
   const width=Math.min(5.9,Math.max(2.65,e.length-.32))
   m.box(x,h+.46,.105,width,.645,.28,0x1f2625)
   signs.sign(m,text,x,h+.46,.265,width-.08,.595,0,0x171e20,0xfffaf0,'uw')

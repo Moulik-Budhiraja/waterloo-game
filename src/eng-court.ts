@@ -1,3 +1,4 @@
+import {mounted} from './things/campus-building-registry/presentation.ts'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {Batch,LIGHT,STEEL,STONE,PLASTER,GLASS,PAINT,SLATS,WOOD,type V} from './mesh.ts'
@@ -82,7 +83,7 @@ export function engEntry(m:Batch,l:Layout,e:Edge,sign:Signs){
       for(const z of [.811,1.928,3.011])m.box(x,3.294,z,.079,.017,.741,0xffedd6,LIGHT)
       m.box(x+w/18,3.701,4.352,.012,.725,.013,anodized)
     }
-    letters(m,'PEARL SULLIVAN ENGINEERING BUILDING',0,3.703,4.393,w-.893,.423,.079,0x1a2025,0,0,.082)
+    letters(m,mounted('PSE').name.toUpperCase(),0,3.703,4.393,w-.893,.423,.079,0x1a2025,0,0,.082)
     for(const s of [-1,1]){
       m.box(s*(w*.5-.104),1.659,1.943,.18,3.331,3.914,0x35383b,42)
       m.box(s*(w*.5-.259),1.642,1.83,.063,3.292,.055,0x1d2022)
@@ -107,7 +108,7 @@ export function engEntry(m:Batch,l:Layout,e:Edge,sign:Signs){
     m.box(at,3.21,.718,width,.311,1.563,0x889195,STEEL)
     m.box(at,3.241,1.502,width,.459,.094,metal,STEEL)
     if(five){
-      letters(m,'ENGINEERING 5',at,3.233,1.564,5.321,.383,.073,iron)
+      letters(m,mounted('E5').name.toUpperCase(),at,3.233,1.564,5.321,.383,.073,iron)
     }
     for(const s of [-1,1])m.box(at+s*(width*.31),3.046,.797,1.025,.03,.124,0xfff2d9,LIGHT)
   }
@@ -292,7 +293,7 @@ export function entryCourt(phy:Physics,gfx:Graphics,m?:Batch,roof?:Batch){
       m.box(0,1.349,0,2.76,.816,.157,0xd1d2ce,STEEL)
       for(const a of [0,pi])m.frame(0,0,0,a,()=>{
         m.face(0,1.349,.083,2.697,.752,0xf6f6f1)
-        letters(m,'ENGINEERING 6',0,1.347,.091,2.232,.187,.022,0x202326)
+        letters(m,mounted('E6').name.toUpperCase(),0,1.347,.091,2.232,.187,.022,0x202326)
       })
     })
   }
@@ -329,7 +330,7 @@ export function entryCourt(phy:Physics,gfx:Graphics,m?:Batch,roof?:Batch){
     return
   }
   const cement=0xc7c5bb,grey=0x636968,brown=0x4c4139,concrete=43
-  const way='Pearl Sullivan Engineering'
+  const way=mounted('PSE')
   m.frame(ox,base,oz,a,()=>{
     m.slab([[-70.35,-6],[-45.76,-6],[-45.76,23.65],[-38.604,23.65],[-38.604,37.774],[-70.35,37.774]],0,0xc1bfba,concrete)
     // Narrow linear drain and the contrasting band that leads to the entrance.
@@ -387,9 +388,9 @@ export function entryCourt(phy:Physics,gfx:Graphics,m?:Batch,roof?:Batch){
       m.box(0,1.377,0,1.012,2.774,.228,0x26282a,42)
       for(const side of [-1,1])m.frame(0,0,0,side===1?0:pi,()=>{
         m.box(0,2.617,.121,.937,.043,.021,0xe9b417)
-        gfx.poster.sign(m,'E7',-.193,2.256,.124,.561,.335,0,0x1f2225,0xe7b71f)
-        gfx.poster.sign(m,way,0,1.924,.124,.905,.127,0,0x1f2225,0xffffff)
-        for(const [j,t] of ['Engineering 5','RoboHub','IDEAs Clinic'].entries())
+        gfx.poster.sign(m,way.code!,-.193,2.256,.124,.561,.335,0,0x1f2225,0xe7b71f)
+        gfx.poster.sign(m,way.short,0,1.924,.124,.905,.127,0,0x1f2225,0xffffff)
+        for(const [j,t] of [mounted('E5').short,'RoboHub','IDEAs Clinic'].entries())
           gfx.poster.sign(m,t,0,1.564-.143*j,.124,.861,.103,0,0x1f2225,0xe4e5df)
       })
     })

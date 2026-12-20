@@ -1,3 +1,4 @@
+import {attach} from './presentation.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {PlacementService} from '../placement-data/index.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
@@ -16,6 +17,12 @@ export default {
   const registration=register(stream,placements,header,ctx.signal)
   ctx.onCleanup(registration.stop)
   await registration.started
+  if(ctx.plan){
+   ctx.onCleanup(attach(ctx.plan,registration.service))
+   const refresh=()=>ctx.hud?.campusLabels?.(ctx.plan)
+   refresh()
+   ctx.onCleanup(stream.on('ready',refresh))
+  }
   return {service:registration.service}
  }
 } satisfies Thing

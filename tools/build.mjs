@@ -14,6 +14,11 @@ import {join,sep} from 'node:path'
 import {brotliCompressSync,constants,gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 
+async function checkCampus(scratch){
+  if(existsSync('src/things/campus-building-registry/thing.ts'))
+    return (await import('./things/campus-building-registry/pack.mjs')).verifyPack('public',scratch)
+}
+
 // A view owns its entire build, including compressed variants. Clones retain
 // source mtimes, so never reuse sidecars from an earlier capture.
 export async function withViewBuild(parent,capture,clone=process.platform==='darwin'?clonePublic:null){
@@ -24,8 +29,9 @@ export async function withViewBuild(parent,capture,clone=process.platform==='dar
   const temp=mkdtempSync(join(parent,'.view-'))
   const out=join(temp,'dist')
   try{
+    const verifyCopy=await checkCampus(temp)
     copyPublic(out,clone)
-    await build(out,true)
+    await build(out,true,verifyCopy)
     return await capture(out)
   }finally{
     rmSync(temp,{recursive:true,force:true})
@@ -49,13 +55,17 @@ function clonePublic(out){
   execFileSync('/bin/cp',['-cRp','public',out],{stdio:'pipe'})
 }
 
-async function build(out,view=false){
+async function build(out,view=false,verifyCopy){
   // The standalone view fixture copies only this bundler and a minimal shell.
   if(existsSync('src/things')||existsSync('package.json'))
     (await import('./things/localized-text-system/inventory.mjs')).report()
   mkdirSync(out+'/assets',{recursive:true})
   copyFileSync('node_modules/three/examples/fonts/LICENSE',out+'/assets/helvetiker-license.txt')
-  if(!view)cpSync('public',out,{recursive:true,force:true})
+  if(!view){
+    verifyCopy=await checkCampus(out)
+    cpSync('public',out,{recursive:true,force:true})
+  }
+  verifyCopy?.(out)
   copyFileSync('REFERENCES.md',out+'/assets/sources.txt')
   copyFileSync('node_modules/three/LICENSE',out+'/assets/three-license.txt')
   for (const [face,wt] of [['inter',600],['inter',700],['barlow-condensed',700]]){
@@ -77,8 +87,6 @@ async function build(out,view=false){
       [b.id,b.base,b.h,...b.holes??[]]))
   }
   await esbuild.build({plugins,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
-  if(existsSync('src/things/campus-building-registry/thing.ts'))
-    await (await import('./things/campus-building-registry/pack.mjs')).verifyPack(out)
   if(existsSync('tools/things/world-streaming/pack.mjs'))(await import('./things/world-streaming/pack.mjs')).pack(out)
   if(existsSync("tools/things/navigation/pack.mjs"))(await import("./things/navigation/pack.mjs")).pack(out)
   const stamp=createHash('sha256').update(readFileSync(out+'/main.js')).update(readFileSync(out+'/main.css')).digest('hex').slice(0,12)

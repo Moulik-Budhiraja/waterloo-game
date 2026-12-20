@@ -1,18 +1,20 @@
 // Publish the same small, checked release to public and to isolated QA roots.
 // An authenticated bucket covers every possible digest with its prefix, so an
 // absent exact key is authoritative even on a plain static file server.
-import {mkdtempSync,rmSync,mkdirSync,writeFileSync,readFileSync,cpSync} from 'node:fs'
+import {install} from './install.mjs'
+import {mkdtempSync,rmSync,mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {hash,json} from '../placement-data/records.mjs'
 import {postings,owner} from '../../../src/things/campus-building-registry/identity.ts'
-import {controls} from './controls.mjs'
+import {verifyAtlas} from './projection.mjs'
+import {inventory} from './inventory.mjs'
 import {publish} from './release.mjs'
 
 function summary(r){
- const {id,code,name,short,city,site,kind,parent,members,status,anchor,owner,responsibility,affiliations,floorCount,levelIds,municipal,successor}=r
- return {id,code,name,short,city,site,kind,parent,members,status,anchor,owner,responsibility,affiliations,floorCount,levelIds,municipal,successor}
+ const {id,code,name,short,city,site,kind,parent,building,members,status,anchor,owner,responsibility,affiliations,floorCount,levelIds,municipal,successor}=r
+ return {id,code,name,short,city,site,kind,parent,building,members,status,anchor,owner,responsibility,affiliations,floorCount,levelIds,municipal,successor}
 }
 export function directory(api){
  const pages=Array.from({length:256},(_,i)=>({release:api.revision,prefix:i.toString(16).padStart(2,'0'),ids:{},names:{}}))
@@ -35,26 +37,34 @@ export function directory(api){
 }
 
 export const assets='assets/things/'+owner
-export async function pack(root,scratch,input=controls(),inputs){
+export async function pack(root,scratch,input=inventory(),inputs){
  const work=mkdtempSync(join(scratch,'pack-'))
  try{
+  // Isolated test roots have no art. A shippable installation must bind
+  // against the same display projection and the complete two-file atlas.
+  if(inputs)verifyAtlas(root,input)
   const api=await publish(work,input)
   const dir=join(root,assets)
   const files=directory(api)
-  if(inputs)cpSync(join(work,api.revision,'tools/things',owner,'placements'),inputs,{recursive:true})
-  mkdirSync(join(dir,api.revision),{recursive:true})
-  cpSync(join(work,api.revision,'public',assets,'placements'),join(dir,'placements'),{recursive:true})
-  for(const [file,raw] of files)writeFileSync(join(dir,file),raw)
+  const prepared=join(work,api.revision),stage=join(prepared,'public',assets)
+  mkdirSync(join(stage,api.revision),{recursive:true})
+  for(const [file,raw] of files)writeFileSync(join(stage,file),raw)
+  // Only complete, checked directories reach the install phase. Static
+  // builds then recheck both layer revisions against the header.
+  verifyDirectory(stage,api)
+  const changes=[]
+  if(inputs){
+   const totals=join(work,'inventory.json')
+   writeFileSync(totals,json(api.data.audit.inventory))
+   changes.push([join(prepared,'tools/things',owner,'placements'),inputs],[totals,join(inputs,'../inventory.json')])
+  }
+  for(const name of [api.revision,'placements','release.json'])changes.push([join(stage,name),join(dir,name)])
+  install(work,changes)
   return api
  }finally{rmSync(work,{recursive:true,force:true})}
 }
 
-// Check generated input against the current shared survey before shipping either build.
-export async function verifyPack(root,scratch=root){
- const work=mkdtempSync(join(scratch,'.campus-check-'))
- try{
-  const api=await publish(work,controls())
-  const dir=join(root,assets)
+function verifyDirectory(dir,api){
   const read=file=>readFileSync(join(dir,file),'utf8')
   for(const [file,raw] of directory(api))assert(read(file)===raw,'Stale directory '+file)
   for(const family of ['places','entrances']){
@@ -65,9 +75,23 @@ export async function verifyPack(root,scratch=root){
    assert.equal(hash(json(body)),revision)
    for(const {digest,file} of body.cells)assert.equal(hash(read(path+file)),digest)
   }
+}
+
+// Check generated input against the current shared survey before shipping either build.
+export async function verifyPack(root,scratch=root){
+ const work=mkdtempSync(join(scratch,'.campus-check-'))
+ try{
+  const data=inventory()
+  verifyAtlas(root,data)
+  const api=await publish(work,data)
+  verifyDirectory(join(root,assets),api)
+  return copy=>{
+   verifyAtlas(copy,data)
+   verifyDirectory(join(copy,assets),api)
+  }
  }finally{rmSync(work,{recursive:true,force:true})}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const api=await pack('public',process.argv[2],controls(),'tools/things/'+owner+'/placements')
+ const api=await pack('public',process.argv[2],inventory(),'tools/things/'+owner+'/placements')
  console.log(api.revision,api.places.rows().length,api.entries.rows().length)
 }

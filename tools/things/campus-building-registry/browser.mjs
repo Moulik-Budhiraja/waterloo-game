@@ -61,7 +61,7 @@ export async function live(page,n,trace){
   check(before.placements.length===2,'expected two families')
   const requests=reads.filter(r=>r.url.includes('/'+owner+'/'))
   const startup={requests:requests.length,bytes:requests.reduce((a,b)=>a+b.bytes,0),
-   rows:s.inArea([-512,-512,768,768]).map(p=>p.id),handles:before.placements.reduce((a,b)=>a+b.readers,0)}
+   rows:s.inArea(stream.current().bounds).map(p=>p.id),handles:before.placements.reduce((a,b)=>a+b.readers,0)}
   check(!requests.some(r=>r.url.includes('/13_7')||r.url.includes('/12_7')||/\/[a-f0-9]{64}\//.test(r.url)),'preloaded remote records')
   const lib=s.byFootprint('campus',43250626)
   check(lib.code==='LIB'&&lib===s.local(lib.id)&&s.levels(lib.id).length===12&&s.entrances(lib.id,2).length===2,'library')
@@ -71,7 +71,7 @@ export async function live(page,n,trace){
   check(s.inArea([500,500,510,510]).status==='unavailable','unsurveyed area')
   const start=reads.length
   let report
-  if(n===4||n===9){
+  if([4,7,8,9].includes(n)){
    const remote=[]
    for(const code of ['PHR','IHB','IA']){
     const mark=reads.length
@@ -94,7 +94,28 @@ export async function live(page,n,trace){
     check(s.display(r,'0013C').text===current+' 0013C'&&s.local(r.id).code===current,'display divergence')
    }
    if(n===9)check((await s.resolve('COPY-PHR')).record.anchor[0]===3477.94+32768,'unreachable expansion')
-   report={remote,additional}
+   const expected=n===7?'Pearl Sullivan Engineering':'Arts Quad'
+   if(n===7||n===8){
+    const heading=document.querySelector('h1').textContent
+    check(heading===expected,'heading '+heading)
+    const row=document.querySelector('nav [data-place="2"]')
+    check(row.ariaLabel==='Pearl Sullivan Engineering'&&row.textContent.endsWith(row.ariaLabel),'destination title')
+    const labels=[]
+    const ctx=walk.hud.mini.getContext('2d'),draw=ctx.fillText
+    try{
+     ctx.fillText=function(str,...args){labels.push(str);return draw.call(this,str,...args)}
+     walk.hud.refreshText()
+    }finally{ctx.fillText=draw}
+    check(labels.includes(n===7?'PSE':'LIB')&&!labels.includes('HLTH')&&!labels.includes('E7'),'map '+labels)
+    const p=(await s.resolve(' e7 ')).record
+    check(s.display(p,'1327').text==='PSE 1327','plate')
+    check(s.display(s.byFootprint('campus',382726586),'1689').text==='EXP 1689','health')
+    check(s.byFootprint('campus',-43250595)===s.byFootprint('campus',43250595),'CIM part')
+    check(s.local((await s.resolve('SLC')).record.id).responsibility.id==='wusa','operation')
+    check((await s.resolve('Skén:nen Tsi Nón:we Tewaya’taróroks')).record.code===null,'gathering')
+    report={heading,labels}
+   }
+   report={...report,remote,additional}
   }else report=await campusQA.run(n)
   const after=state()
   check(JSON.stringify(before)===JSON.stringify(after),'player, leases or saves changed '+JSON.stringify({before,after}))
@@ -102,7 +123,7 @@ export async function live(page,n,trace){
   return {requests,startup,report,after,reads:reads.slice(start).filter(r=>r.url.includes('/'+owner+'/'))}
  },n)
  trace.push(results)
- if(n===4||n===9){
+ if([4,7,8,9].includes(n)){
   assert.deepEqual(results.report.remote.map(r=>r.slice(0,-1)),[
    ['PHR',[3477.94,1905.87],2084479,9,10],['IHB',[3462.73,1965.42],2084473,3,4],['IA',[3292.19,2026.9],2013863,null,0]])
   assert.equal(new Set(results.report.remote.map(r=>r.at(-1))).size,3)

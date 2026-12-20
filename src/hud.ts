@@ -1,22 +1,29 @@
+import {mounted,layoutCode,localLabel} from './things/campus-building-registry/presentation.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {copy,fixed,english,phrase,revision,scale} from './things/localized-text-system/screen.ts'
 import {CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,type Pt,type Ring} from './geo.ts'
 import {mapAreas,type Campus} from './data.ts'
+import type {Plan} from './layout.ts'
 import type {Room} from './room.ts'
 import {onStair,stairLength,type Walker} from './physics.ts'
 export const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 export type Destination={label:string,text?:Reference,x:number,z:number,yaw:number,pitch:number}
 function destination(text:Reference){return {text,label:english(text)}}
 const location=(name:string)=>ref('map.location.name',{name:literal(name)})
+// Keep localized proper names where the catalogue still matches the registry.
+function campusDestination(key:Parameters<typeof mounted>[0],translation?:Reference){
+  const name=mounted(key).short
+  return destination(translation&&english(translation)===name?translation:location(name))
+}
 export const places:Destination[]=[
-  {...destination(fixed('map.location.quad')),x:57.8,z:58.1,yaw:1.438,pitch:.084},
+  {...campusDestination('arts-quad',fixed('map.location.quad')),x:57.8,z:58.1,yaw:1.438,pitch:.084},
   {...destination(fixed('map.location.shops')),x:268.4,z:-239.2,yaw:.534,pitch:.069},
-  {...destination(fixed('map.location.engineering')),x:161.3,z:-371.445,yaw:-3.427,pitch:.024},
-  {...destination(fixed('map.location.davis')),x:21.41,z:-319.976,yaw:1.833,pitch:-.112},
-  {...destination(fixed('map.location.student')),x:-240.469,z:-259.437,yaw:1.801,pitch:-.074},
-  {...destination(fixed('map.location.creek')),x:-217,z:-25.8,yaw:-1.76,pitch:.31},
+  {...campusDestination('PSE'),x:161.3,z:-371.445,yaw:-3.427,pitch:.024},
+  {...campusDestination('DC',fixed('map.location.davis')),x:21.41,z:-319.976,yaw:1.833,pitch:-.112},
+  {...campusDestination('SLC',fixed('map.location.student')),x:-240.469,z:-259.437,yaw:1.801,pitch:-.074},
+  {...campusDestination('laurel-creek',fixed('map.location.creek')),x:-217,z:-25.8,yaw:-1.76,pitch:.31},
   {...destination(fixed('map.location.park')),x:839.99,z:336.23,yaw:.71057,pitch:.093},
-  {...destination(fixed('map.location.field')),x:-630.98,z:-460.478,yaw:.10777,pitch:-.013},
+  {...campusDestination('WFF',fixed('map.location.field')),x:-630.98,z:-460.478,yaw:.10777,pitch:-.013},
   {...destination(fixed('map.location.lake')),x:1087.094,z:376.925,yaw:-2.77439,pitch:.07},
   {...destination(fixed('map.location.perimeter')),x:1219.8,z:505.07,yaw:1.353,pitch:-.167}
 ]
@@ -136,13 +143,25 @@ export class Hud {
   }
   private permitted:()=>boolean
   private teleport:(i:number,destination?:Destination)=>void
+  campusLabels(plan?:Plan){
+    const labels:{p:Pt,text:string}[]=[]
+    for(const b of this.data.blocks){
+      if(!b.ref||b.ref.length>=5||b.lifted&&b.ref!=='M4')continue
+      const record=plan&&localLabel(plan,b)
+      labels.push({p:midpoint(b.p),text:record?.code??layoutCode(b.ref)})
+    }
+    if(labels.length!==this.labels.length||labels.some(({p,text},i)=>{
+      const old=this.labels[i]
+      return old.text!==text||p[0]!==old.p[0]||p[1]!==old.p[1]
+    }))this.labels=labels
+  }
   constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void,permitted=()=>true,mapBlocks=data.blocks) {
     this.permitted=permitted
     this.teleport=teleport
     this.data=data
     this.atlas.width=this.atlas.height=4096
     drawMap(this.atlas,{...data,blocks:mapBlocks})
-    for(const b of data.blocks)if(b.ref&&b.ref.length<5&&(!b.lifted||b.ref==='M4'))this.labels.push({p:midpoint(b.p),text:b.ref})
+    this.campusLabels()
     el('pause').onclick=el('map').onclick=el('resume').onclick=show
     el('clearPin').onclick=()=>{if(permitted()){this.clearPin();this.mapEvent?.('clear')}}
     this.full.onclick=e=>this.dropPin(e.clientX,e.clientY)
@@ -411,9 +430,9 @@ export class Hud {
       if(!path.ends.some(e=>floors.some(q=>q.l===e.owner&&e.level===q.level)))continue
       for(let i=0;i<2;i++){
         const e=path.ends[i]
-        if(onBridge)label(path.ends[1-i].label,e.x,e.z,'#33434a','#fff')
+        if(onBridge)label(path.ends[1-i].caption??path.ends[1-i].label,e.x,e.z,'#33434a','#fff')
         else if(floors.some(q=>q.l===e.owner&&e.level===q.level)&&Math.hypot(e.x-p.x,e.z-p.z)<27)
-          label(e.label,e.x,e.z,'#33434a','#fff')
+          label(e.caption??e.label,e.x,e.z,'#33434a','#fff')
       }
     }
   }
