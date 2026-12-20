@@ -10,8 +10,8 @@ import {athletics} from '../../../src/life-desk.ts'
 import {unionWorld} from '../../../src/union-plan.ts'
 import {local} from '../../../src/geo.ts'
 
-const m2=process.argv[2]==='2'
-assert(m2||process.argv[2]==='1')
+const m2=process.argv[2]==='2',m3=process.argv[2]==='3'
+assert(m3||m2||process.argv[2]==='1')
 assert(process.argv[3]?.startsWith('/'))
 const dir=resolve(process.argv[3])
 mkdirSync(dir)
@@ -80,29 +80,33 @@ await withViewBuild(dir,async root=>{
       walk.chase.distance=2.7
       if(!await walk.go(x,z,yaw,pitch))throw Error('Live travel failed')
       walk.chase.place(yaw,pitch);walk.update(0,true)
-      for(let i=0;i<30;i++)walk.update(1/60)
+      const gate=walk.doorQA.pose().inside==='SLC'
+      for(let i=0;i<(gate?12:30);i++)walk.update(gate?1/120:1/60)
       return walk.doorQA.pose()
-    },poses.find(([n])=>n===(m2?'plate':'push')))
+    },poses.find(([n])=>n===(m3?'gate':m2?'plate':'push')))
     assert.equal(live.leaves[0].q,0)
     console.log('host setup',live.offered,live.feet)
-    assert.equal(live.offered,m2?'Press':'Push')
+    assert.equal(live.offered,m3?'Tap card':m2?'Press':'Push')
     await page.keyboard.down('e')
     await checked(()=>{for(let i=0;i<3;i++)walk.update(1/60)})
     await page.keyboard.up('e')
-    const actual=await checked(()=>{
-      for(let i=0;i<15;i++)walk.update(1/60)
+    const actual=await checked(isCard=>{
+      for(let i=0;i<(isCard?18:15);i++)walk.update(1/60)
       const contact=walk.doorQA.pose()
       for(let i=0;i<30;i++)walk.update(1/60)
       return {contact,end:walk.doorQA.pose()}
-    })
+    },m3)
     console.log('host replay',live.offered,actual.contact.fit,actual.end.leaves.map(l=>l.angle))
     writeFileSync(resolve(dir,'host.json'),JSON.stringify({live,...actual},null,2))
     console.log('Host details',JSON.stringify({key:live.offer,choice:actual.contact.choice,position:actual.contact.position,angle:actual.contact.angle}))
-    assert.equal(actual.contact.fit,'fit')
+    if(m3){
+      console.log('Host card',actual.contact.reader,actual.end.leaves)
+      assert(actual.contact.reader?.fit&&actual.end.leaves[0].q===1)
+    }else assert.equal(actual.contact.fit,'fit')
     if(m2){
       assert.equal(actual.contact.depth,.002)
       assert(actual.end.leaves.every(l=>l.q>0))
-    }else{
+    }else if(!m3){
       const selected=actual.end.leaves.find(l=>l.key===actual.contact.choice.key)
       assert.equal(Math.abs(selected.angle),1.5)
       assert.equal(actual.end.leaves.find(l=>l!==selected).q,0)
@@ -117,7 +121,7 @@ await withViewBuild(dir,async root=>{
       const row=await checked(t=>walk.doorQA.advanceTo(t),t)
       const id=run+'-'+name
       if(picture&&!fast&&(!pictures||pictures.includes(run))){
-        const pair=await checked(detail=>walk.doorQA.capturePair(detail),['push-contact','pull-contact','pull-swing','plate-contact'].includes(id))
+        const pair=await checked(detail=>walk.doorQA.capturePair(detail),['push-contact','pull-contact','pull-swing','plate-contact','admit-contact','deny-red','offline-dark','two-different'].includes(id))
         assert(pair.chase&&pair.wide)
         for(const [key,{image,...camera}] of Object.entries(pair)){
           const bytes=Buffer.from(image.split(',')[1],'base64')
@@ -137,7 +141,11 @@ await withViewBuild(dir,async root=>{
       const pose=poses.find(([n])=>n===where)
       await checked(async({pose:[,x,z,a,b,eye,look],settings})=>{
         walk.controls.arbitration.cancel('travel')
+        // The active world store detects external changes. Do not delete
+        // its own durable record from beneath it during a reload replay.
+        const slot='waterloo.thing.1.door-handling',saved=localStorage.getItem(slot)
         localStorage.clear();sessionStorage.clear();window.seedDoors()
+        if(saved!==null)localStorage.setItem(slot,saved)
         walk.waterloo.set({sky:'Clear',minute:780})
         walk.chase.distance=2.7
         if(!await walk.go(x,z,a,b))throw Error('Travel failed')
@@ -149,7 +157,7 @@ await withViewBuild(dir,async root=>{
         walk.update(0,true)
         walk.render()
       },{pose,settings})
-      if(where!=='slide')await page.waitForFunction(()=>walk.rooms.active?.group.getObjectByName('ControlFace')&&
+      if(where!=='slide'&&where!=='gate')await page.waitForFunction(()=>walk.rooms.active?.group.getObjectByName('ControlFace')&&
         ['left','right'].every(n=>walk.rooms.active.group.getObjectByName('Domtar inner door · '+n)),null,{timeout:90000})
       await checked(async()=>{
         await capture.ready(['door-handling/ready'])
@@ -157,8 +165,8 @@ await withViewBuild(dir,async root=>{
           throw Error('Door capture adapter unavailable')
       })
       const row=await sample('setup',0)
-      assert(Math.hypot(row.feet[0]-pose[1],row.feet[1]-(where==='slide'?5.353014:2.089),row.feet[2]-pose[2])<.001)
-      assert.equal(row.owners.bodies,4)
+      assert(Math.hypot(row.feet[0]-pose[1],row.feet[1]-(where==='slide'?5.353014:where==='gate'?5.009:2.089),row.feet[2]-pose[2])<.001)
+      assert.equal(row.owners.bodies,where==='gate'?2:4)
       if(where==='slide'){assert.equal(row.leaves[0].parts.length,4);assert(!row.inside)}
       const state=await checked(()=>[walk.waterloo.value.sky,walk.waterloo.value.minute,
         walk.rooms.active?.level??null,walk.info().wet,walk.info().blocked,!!walk.avatar.body,walk.p.grounded])
@@ -171,7 +179,7 @@ await withViewBuild(dir,async root=>{
       await page.keyboard[down?'down':'up'](key)
     }
     const tap=async(t,key='e')=>{await edge(t,key,true);await edge(t+.05,key,false)}
-    if(!fast&&!process.env.DOOR_SKIP_TIMING){
+    if(!m3&&!fast&&!process.env.DOOR_SKIP_TIMING){
       await reset('performance','plate')
       // The two passes use one loaded scene. No update, camera placement,
       // room animation or simulation between them, just the owner binding.
@@ -194,6 +202,60 @@ await withViewBuild(dir,async root=>{
       const perf={unbound,bound,p95Delta:bound.p95-unbound.p95}
       writeFileSync(resolve(dir,'render.json'),JSON.stringify(perf,null,2))
       console.log('performance',JSON.stringify(perf))
+    }
+    if(m3){
+      const {admission}=await import('./admission.mjs')
+      const {encounters}=await import('./encounters.mjs')
+      const timing=async()=>{
+        if(fast||process.env.DOOR_SKIP_TIMING)return
+        const off=[],on=[],paired=[]
+        for(let i=-5;i<20;i++){
+          const pair=await checked(reverse=>{
+            const gl=walk.renderer.getContext(),pixel=new Uint8Array(4)
+            const draw=visible=>{
+              walk.doorQA.visible(visible)
+              const t=performance.now()
+              walk.render();gl.readPixels(480,270,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+              const ms=performance.now()-t
+              if(gl.isContextLost()||!pixel[3])throw Error('Missing frame')
+              const {calls,triangles,textures}=walk.info()
+              return {ms,calls,triangles,textures}
+            }
+            try{return reverse?[draw(true),draw(false)].reverse():[draw(false),draw(true)]}
+            finally{walk.doorQA.visible(true)}
+          },i%2!==0)
+          if(i>=0){off.push(pair[0]);on.push(pair[1]);paired.push(pair[1].ms-pair[0].ms)}
+        }
+        const p95=a=>a.slice().sort((a,b)=>a-b)[18]
+        const baseline=p95(off.map(s=>s.ms)),enabled=p95(on.map(s=>s.ms))
+        const calls=on[0].calls-off[0].calls,triangles=on[0].triangles-off[0].triangles,textures=on[0].textures-off[0].textures
+        // The room lens accumulates colour and shadow passes in one
+        // renderer.info frame. Trace two extra untimed draws with the
+        // existing shadow map frozen to separate those contributions.
+        const colour=await checked(()=>{
+          const s=walk.renderer.shadowMap,auto=s.autoUpdate,dirty=s.needsUpdate
+          try{
+            s.autoUpdate=s.needsUpdate=false
+            walk.doorQA.visible(false);walk.render()
+            const a=walk.info()
+            walk.doorQA.visible(true);walk.render()
+            const b=walk.info()
+            return {calls:b.calls-a.calls,triangles:b.triangles-a.triangles}
+          }finally{walk.doorQA.visible(true);s.autoUpdate=auto;s.needsUpdate=dirty}
+        })
+        const shadow={calls:calls-colour.calls,triangles:triangles-colour.triangles}
+        const result={off:baseline,on:enabled,difference:enabled-baseline,pairedDelta:p95(paired),
+          calls,triangles,textures,colour,shadow,samples:{off,on}}
+        writeFileSync(resolve(dir,'render.json'),JSON.stringify(result,null,2))
+        console.log('desk timing',result.off,result.on,result.difference,result.pairedDelta,off[0],on[0])
+        assert.deepEqual(colour,{calls:4,triangles:784})
+        assert(shadow.calls>=0&&shadow.calls<=4&&shadow.triangles>=0&&shadow.triangles<=784&&textures===0)
+      }
+      const suite={reset,advance,tap,edge,checked,sample,page,poses,timing}
+      if(!process.env.DOOR_CASES||process.env.DOOR_CASES.split(',').includes('gate'))await admission(suite)
+      if(!process.env.DOOR_GATE_ONLY)await encounters(suite)
+      assert.deepEqual(errors,[])
+      return
     }
     if(m2){
       const {powered}=await import('./powered.mjs')

@@ -36,6 +36,7 @@ export class Leaf {
   enabled=true
   motion:Motion='seated'
   revision=1
+  operator?:string
   face=0
   gap=Infinity
   blockedBy?:string
@@ -94,6 +95,7 @@ export class Leaf {
     return {q:end,hit}
   }
   rest(){
+    this.operator=undefined
     this.speed=0;this.delay=timing.hold;this.motion=this.q>0?'waiting':'seated'
     this.phase=inverseWeight(this.q)
   }

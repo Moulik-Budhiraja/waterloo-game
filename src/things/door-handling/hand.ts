@@ -3,6 +3,7 @@ import {hand} from '../held-props-and-grips/index.ts'
 import {Matrix4,Quaternion,Vector3 as V} from 'three'
 import {clamp,wrap,local} from '../../geo.ts'
 import type {Context} from '../feature-modules/index.ts'
+import type {Visitor} from './card.ts'
 import type {View} from '../interaction-arbitration/index.ts'
 import {describeBody,readSocket,type Body,type Side} from '../character-animation/rig.ts'
 import {fitContact,type Target} from '../character-animation/hands.ts'
@@ -72,9 +73,9 @@ export function occupied(ctx:Context,arm:Side){
   if(assigned.length)return assigned.some(item=>item.grip===2||hand(item,'player')===arm)
   return load?.hands===1&&arm===(load.kind==='satchel'?'L':'R')
 }
-export function choose(ctx:Context,l:Leaf,v:View,plate=false){
-  const {avatar,player:p,physics}=ctx,body=avatar.body
-  if(!body||body.released||body.controlled||!p.grounded||!l.enabled||Math.abs(p.y-l.at.y)>.30)return
+export function choose(ctx:Context,l:Leaf,v:Pick<View,'ray'|'lens'>,plate=false,resident?:Visitor){
+  const {avatar,physics}=ctx,body=resident?.body??avatar.body,p=resident??ctx.player
+  if(!body||body.released||body.controlled||!resident&&!ctx.player.grounded||!l.enabled||Math.abs(p.y-l.at.y)>.30)return
   const delta=new V(p.x-l.pivot[0],0,p.z-l.pivot[1]),d=delta.dot(l.normal())
   const side=plate?1:Math.abs(d)<1e-7?l.face:Math.sign(d)
   if(!side)return
@@ -89,7 +90,7 @@ export function choose(ctx:Context,l:Leaf,v:View,plate=false){
   aim.y=l.at.y+height
   const list:{choice:Choice,cost:number}[]=[]
   for(const arm of ['R','L'] as const){
-    if(owns(body,'Hand'+arm)||occupied(ctx,arm))continue
+    if(owns(body,'Hand'+arm)||(resident?!resident.free(arm):occupied(ctx,arm)))continue
     const socket=readSocket(body,(pull?'grip':'palm')+arm)
     const bone=body.bones['Hand'+arm],start=socket.position??bone.getWorldPosition(new V())
     const c:Choice={side,arm,pull,closing,height,stance:[p.x,p.y,p.z],part:plate?'plate':'grip/'+side}
@@ -119,13 +120,13 @@ export function choose(ctx:Context,l:Leaf,v:View,plate=false){
   const choice=list.sort((a,b)=>a.cost-b.cost)[0]?.choice
   return choice&&{choice,aim}
 }
-export function reachLayer(ctx:Context,l:Leaf,c:Choice,token:string,depth=()=>0){
-  const body=ctx.avatar.body!,start=ctx.player.elapsed
+export function reachLayer(ctx:Context,l:Leaf,c:Choice,token:string,depth=()=>0,resident?:Visitor,age=0){
+  const body=resident?.body??ctx.avatar.body!,start=ctx.player.elapsed-age
   // A previous layer can leave an old IK target in the elbow solver.
   // The first sweep of a new reach starts at the live hand.
   let first=readSocket(body,(c.pull?'grip':'palm')+c.arm).position
   let last=new V().setFromMatrixPosition(frame(l,c))
-  const assisted=Math.hypot(ctx.player.x-c.stance[0],ctx.player.z-c.stance[2])>1e-6
+  const assisted=!resident&&Math.hypot(ctx.player.x-c.stance[0],ctx.player.z-c.stance[2])>1e-6
   const plate=c.part==='plate'
   const weight=()=>{
     const age=ctx.player.elapsed-start+1e-10
@@ -159,7 +160,7 @@ export function reachLayer(ctx:Context,l:Leaf,c:Choice,token:string,depth=()=>0)
     }}
   const mask=plate?{...masks[c.arm],Spine:1}:masks[c.arm]
   const lean=plate?{Spine:new Quaternion().setFromAxisAngle(new V(1,0,0),-.27)}:undefined
-  const action=playLayer(body,{token,start,rate:1,kind:'held',mask,loop:true,
+  const action=playLayer(body,{token,start:resident?resident.time-age:start,rate:1,kind:'held',mask,loop:true,
     clip:{duration:1,sample:lean?()=>lean:undefined},envelope:weight})
   if(!action.accepted)return
   setTargets(action.layer,[target])

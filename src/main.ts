@@ -731,7 +731,7 @@ async function start(){
             if(!controller?.pending)controls.binding?.sample()
           }
         }
-        const reaching=door?.isolated&&!!door.attempt
+        const reaching=door?.isolated&&door.reaching
         if(door?.isolated){
           door.prepare(dt,chase.yaw)
           // The hand must reach its marker before the resolver tests it.
@@ -896,7 +896,7 @@ async function start(){
     cycles.resetPose()
     // A door reach owns the contact pose before the hinge decision.
     // Ordinary gait instead consumes this frame's solved motion below.
-    const poseAfterSolve=controller?.pending&&!door?.attempt
+    const poseAfterSolve=controller?.pending&&!door?.reaching
     if(!poseAfterSolve)life.pose(p,avatar,phys,chase)
     fleet.handoff()
     drawResponse(p)
