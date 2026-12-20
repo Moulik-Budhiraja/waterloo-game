@@ -1,16 +1,24 @@
 import {lerp,smooth} from '../../geo.ts'
 import {Walker,supported,type Input,type Physics} from '../../physics.ts'
 import {coveClearance} from '../../park-lake-plan.ts'
-import {dt} from '../physics-and-ragdoll/body.ts'
-import type {PhysicsService,Hit} from '../physics-and-ragdoll/service.ts'
-import {target,type Gaits} from './drive.ts'
-import {cast,floorAt,height,travel,type Contact} from './sweep.ts'
+import {dt,freeze} from '../physics-and-ragdoll/body.ts'
+import type {PhysicsService,Hit,Vec} from '../physics-and-ragdoll/service.ts'
+import {target,type Gaits,type Vector} from './drive.ts'
+import {cast,floorAt,height,slide,travel,type Contact} from './sweep.ts'
+
+import {steep,type Floor} from './support.ts'
 
 export type Intent={input:Input,yaw:number,edge:number}
-type Landing={speed:number,origin:number,floor:number,hard:boolean}
+type Decision={session:number,generation:number,step:number,flight:number,edge:number}
+export type AirMove=Decision&{
+  time:number,pressed:number,lastGround:number,velocity:Vec,input:Input,launchAllowed:boolean,target:Vector
+}
+export type AirTarget=Decision&{lift?:number,target?:Vector}
+export type FlightPlan=Decision&{beforeMove:(request:Readonly<AirMove>)=>AirTarget|undefined}
+type Landing={speed:number,origin:number,floor:number,hard:boolean,fraction:number}
 export type Candidate={
   p:Walker,outgoing:number,contacts:Contact[],distance:number,launch:boolean,
-  landing?:Landing,floor:Hit|null,edge:number
+  landing?:Landing,floor:Hit|null,edge:number,ground?:Floor,sliding?:boolean,slip?:number
 }
 
 function roof(phys:Physics,p:Walker){
@@ -29,41 +37,73 @@ const validAge=(time:number,start:number,duration:number)=>
 // Stage only. The public Walker, ground contacts, sounds, damage and
 // activity state must not change while physics can still suspend the tick.
 export function propose(player:Walker,phys:Physics,service:PhysicsService,time:number,
-  intent:Intent,outgoing:number,gaits:Gaits):Candidate{
+  intent:Intent,outgoing:number,gaits:Gaits,sliding=false,slip=0,plan?:FlightPlan):Candidate{
   const p=Object.assign(new Walker(),player,{elapsed:time})
   const {input,yaw,edge}=intent
   const result:Candidate={p,outgoing,edge,contacts:[],distance:0,launch:false,floor:null}
-  if(p.grounded)p.launchY=p.y
+  let ground=p.grounded||sliding?floorAt(phys,service,p):undefined
+  if(ground&&p.y-ground.y>.2+1e-9){
+    ground=undefined;p.grounded=false
+  }
+  const skidding=!!ground&&steep(ground)
+  if(ground){
+    p.y=ground.y;p.grounded=!skidding
+    p.launchY=ground.sole
+  }
+  if(skidding)p.lastGround=p.lastJump=p.catchUntil=-1
   const {want,full}=target(p,input,yaw,dt,gaits)
   if(!validAge(time,p.lastJump,.15))p.lastJump=-1
   if(time>p.catchUntil)p.catchUntil=-1
-  if(input.jump&&!phys.riding){
+  if(input.jump&&!phys.riding&&!skidding){
     p.lastJump=time
     if(!p.grounded)p.catchUntil=time+.29
   }
   if(p.grounded){p.lastGround=time;p.catchUntil=-1}
-  else if((time<=p.catchUntil||input.jumpHeld&&Math.hypot(input.right,input.forward)>.1)&&p.grab(phys))return result
-  if(!phys.riding&&validAge(time,p.lastJump,.15)&&validAge(time,p.lastGround,.09)&&headroom(phys,service,p)){
-    p.vy=5.55;p.lastJump=p.lastGround=p.catchUntil=-1
-    p.grounded=false;result.launch=true
+  else if(!skidding&&(time<=p.catchUntil||input.jumpHeld&&Math.hypot(input.right,input.forward)>.1)&&p.grab(phys))return result
+  const launchAllowed=!phys.riding&&validAge(time,p.lastJump,.15)&&validAge(time,p.lastGround,.09)&&headroom(phys,service,p)
+  let lift=5.55,drive=want
+  // A door can restage this pure query. The owner may select a lift
+  // and air target, but cannot grant a denied press or bypass a sweep.
+  if(plan&&!skidding&&(launchAllowed||!p.grounded)){
+    const {session,generation,step,flight}=plan,edge=p.lastJump<0?0:plan.edge
+    const answer=plan.beforeMove(freeze<AirMove>({session,generation,step,flight,edge,time,
+      pressed:p.lastJump,lastGround:p.lastGround,velocity:[p.vx,p.vy,p.vz],input:{...input},launchAllowed,target:want}))
+    if(answer&&answer.session===session&&answer.generation===generation&&answer.step===step&&
+      answer.flight===flight&&answer.edge===edge){
+      const {target,lift:requested}=answer
+      if(requested!==undefined&&Number.isFinite(requested)&&requested>=0&&requested<=6.32)lift=requested
+      if(target&&Math.hypot(target.x,target.z)<=Math.min(full,p.pace)+1e-10)drive=target
+    }
+  }
+  if(launchAllowed&&lift>0){
+    p.vy=lift;p.lastJump=p.lastGround=p.catchUntil=-1
+    p.grounded=false;ground=undefined;result.launch=true
   }
   const stride=p.grounded
-  const path=travel(p,phys,service,want,full,outgoing,dt)
+  const path=skidding?slide(p,phys,service,want,full,outgoing,dt,ground!):
+    travel(p,phys,service,ground?want:drive,full,outgoing,dt,ground)
+  ground=path.floor
+  if(ground&&steep(ground)){
+    result.sliding=true;p.grounded=false
+    p.lastGround=p.lastJump=p.catchUntil=-1
+  }
   result.contacts=path.contacts
   result.outgoing=path.outgoing
-  if(p.support&&!supported(p.support,p.x,p.z,-.31)){p.support=undefined;p.grounded=false}
+  if(p.support&&!supported(p.support,p.x,p.z,-.31)){
+    p.support=undefined;ground=undefined;p.grounded=false
+  }
   const {x,z}=p,water=!p.support&&phys.swimmable(x,z)
   if(water){
     p.swimDepth=smooth(0,1.32,coveClearance(x,z))
-    p.grounded=false;p.lastGround=-1
+    p.grounded=false;ground=undefined;result.sliding=false;p.lastGround=-1
   }
-  const support=water?{y:p.swimSurface(p.swimDepth),hit:null}:floorAt(phys,service,p)
+  const support=water?{y:p.swimSurface(p.swimDepth),hit:null}:ground??floorAt(phys,service,p)
   if(p.grounded&&p.y-support.y>.2+1e-9)p.grounded=false
   p.land*=Math.exp(-dt*12)
   if(p.grounded){
     p.y=support.y
     p.lastGround=time+dt
-  }else{
+  }else if(!result.sliding){
     p.vy-=15.8*dt
     const from=p.y,dy=p.vy*dt
     const hit=cast(service,[x,from,z],[x,from+dy,z],
@@ -73,24 +113,29 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
     if(dy>0&&(hit||p.y>=limit)){
       p.y=Math.min(p.y,limit);p.vy=0
     }
-    if(dy<0&&hit&&hit.normal[1]>.76&&p.y>=support.y){
+    if(dy<0&&hit&&hit.normal[1]>0&&p.y>=support.y&&Math.abs(hit.point[1]-support.y)<.001){
       support.y=p.y;support.hit=hit
     }
     if(water&&p.y<=support.y+.065){
       p.swimming=true;p.y=support.y;p.vy=0
       p.lastJump=p.catchUntil=-1
+    }else if(p.y<=support.y+1e-9&&dy<0&&!water&&'normal' in support&&steep(support)){
+      p.y=support.y;p.lastGround=p.lastJump=p.catchUntil=-1;result.sliding=true
     }else if(p.y<=support.y+1e-9&&dy<0){
-      result.landing={speed:p.vy,origin:p.launchY,floor:support.y,
+      result.landing={speed:p.vy,origin:p.launchY,floor:support.y,fraction:Math.max(0,Math.min(1,(support.y-from)/dy)),
         hard:!phys.riding&&p.launchY-support.y>=1.5&&p.vy<=-7}
       p.grounded=true;p.y=support.y;p.lastGround=time+dt;p.catchUntil=-1
       p.land=Math.min(1,-p.vy/5);p.vy=0
     }
   }
-  result.floor=p.grounded?support.hit:null
-  p.speed=Math.hypot(p.vx,p.vz)
+  if((p.grounded||result.sliding)&&'normal' in support)result.ground=support
+  result.floor=result.ground?.hit??null
+  const speed=Math.hypot(p.vx,p.vz,p.grounded?p.vy:0)
+  result.slip=skidding?speed:Math.min(speed,Math.max(0,slip-gaits.run*dt/.2))
+  p.speed=result.sliding?0:speed-result.slip
   p.running=smooth(2.3,5.4,p.speed)
   p.moving=smooth(.04,1.28,p.speed)
-  result.distance=stride?path.distance:0
+  result.distance=stride&&!result.sliding?Math.max(0,path.distance-(slip+result.slip)*dt/2):0
   p.phase+=2*Math.PI*result.distance/lerp(1.62,3.79,p.running)
   return result
 }

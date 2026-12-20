@@ -8,7 +8,7 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
 const [, ,milestone,destination]=process.argv
-assert(milestone==='1'&&destination&&isAbsolute(destination),'Pass 1 and an absolute output directory')
+assert(['1','2'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1 or 2 and an absolute output directory')
 const out=resolve(destination)
 assert(!(out+sep).startsWith(resolve('.')+sep),'Output must be outside source')
 mkdirSync(out,{recursive:true})
@@ -54,21 +54,21 @@ await withViewBuild(out,async root=>{
     const up=async(...keys)=>{for(const key of keys)await page.keyboard.up(key)}
     async function snap(label){
       if(process.argv.includes('--metrics'))return
-      for(const view of ['follow','wide']){
-        const data=await page.evaluate(wide=>walk.controllerTest.record(wide),view==='wide')
+      for(const view of label==='rise-edge'?['follow','wide','shoe']:['follow','wide']){
+        const data=await page.evaluate(wide=>walk.controllerTest.record(wide),view==='shoe'?'shoe':view==='wide')
         const bytes=Buffer.from(data.split(',')[1],'base64')
         assert(bytes.length>5000)
         writeFileSync(resolve(out,label+'-'+view+'.jpg'),bytes)
       }
     }
-    const reset=async(name,boxes=[],floor='P')=>{
-      const origin=await page.evaluate(async({boxes,floor})=>{
-        const origin=await walk.controllerTest.reset(floor,boxes)
+    const reset=async(name,boxes=[],floor='P',feet)=>{
+      const origin=await page.evaluate(async({boxes,floor,feet})=>{
+        const origin=await walk.controllerTest.reset(floor,boxes,feet)
         await capture.ready(['player-controller/ready','player-activity-state/ready'])
         await __take.drain()
         return origin
-      },{boxes,floor})
-      near(origin[1],-2.1355)
+      },{boxes,floor,feet})
+      near(origin[1],floor==='A'?4.294641:floor==='B'?5.271565:-2.1355)
       await snap(name+'-start')
     }
     const advance=(seconds,hz=60)=>page.evaluate(([seconds,hz])=>{
@@ -79,11 +79,21 @@ await withViewBuild(out,async root=>{
       const hits=events.filter(e=>e.kind==='contact')
       return {step:a.step,d:l.origin[2]-p.z,x:p.x-l.origin[0],y:p.y-l.origin[1],
         vx:p.vx,vy:p.vy,vz:p.vz,speed:p.speed,gait:a.gait,phase:p.phase,owner:a.owner,
-        contacts:hits.length,at:hits.map(e=>(e.after.step-1+e.contact.fraction)/120),
+        state:a.state,slide:a.slide,normal:a.normal,sole:a.sole-l.origin[1],air:trace.filter(e=>e.kind==='motion'&&e.after.state==='airborne'&&!e.after.slide).length,contacts:hits.length,at:hits.map(e=>(e.after.step-1+e.contact.fraction)/120),
         launches:events.filter(e=>e.kind==='launch').length,landings:events.filter(e=>e.kind==='landing').length,
         falls:!!l.service.falls.player,held:walk.controls.keys.size}
     },[seconds,hz])
     try{
+      if(process.argv.includes('--physics')){
+        const {regressions}=await import('./regressions.mjs')
+        await regressions({page,save})
+        assert.deepEqual(errors,[])
+        return
+      }
+      if(milestone==='2'){
+        const {crossings}=await import('./crossings.mjs')
+        await crossings({page,save,near,down,up,snap,reset,advance})
+      }else{
       for(const [name,keys,stick,speed,total] of [
         ['walk',['w'],0,1.93,1.8335],['run',['w','Shift'],0,5.8,5.51],
         ['stick91',[],.91,1.7563,1.7563*(1-.05*.91)],['stick100',[],1,5.8,5.51]]){
@@ -163,6 +173,7 @@ await withViewBuild(out,async root=>{
       near(fresh.speed,1.93);near(idle.speed,0);near(air.vy,4.76)
       assert.equal(landed.launches,1);assert.equal(landed.landings,1);assert.equal(landed.falls,false)
       await snap('blur-landed')
+      }
       const timing=await page.evaluate(async()=>{
         await walk.controllerTest.reset('F')
         return walk.controllerTest.measure(wallClock)
@@ -172,7 +183,7 @@ await withViewBuild(out,async root=>{
       assert.ok((timing.managed.p95-timing.legacy.p95)/120<=.25,'Controller exceeded the p95 budget')
       await page.evaluate(()=>walk.controllerTest.clear())
       const {extra}=await import('./extra.mjs')
-      await extra({page,save,near,down,up})
+      if(!process.argv.includes('--crossings'))await extra({page,save,near,down,up})
       assert.deepEqual(errors,[])
     }finally{
       await page.evaluate(()=>{walk.controllerTest.clear();walk.bodyLab.clear();walk.controls.clear();walk.things.stop()}).catch(()=>{})

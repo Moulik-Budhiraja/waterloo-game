@@ -2,13 +2,30 @@ import {Walker,type Physics,type Input} from '../../physics.ts'
 import {dt,freeze} from '../physics-and-ragdoll/body.ts'
 import type {Filter,PhysicsService,Shape,Vec} from '../physics-and-ragdoll/service.ts'
 import {capsule,cast,floorAt,solid,type Contact} from './sweep.ts'
-import {propose,type Candidate,type Intent} from './step.ts'
+import {propose,type Candidate,type Intent,type FlightPlan} from './step.ts'
+import {steep} from './support.ts'
+import {SoleSupport} from './feet.ts'
+import type {Person} from '../../people.ts'
 import {legacy} from './drive.ts'
+
+export type Touchdown={
+  actor:'player',session:number,generation:number,step:number,flight:number,contact:string,
+  fraction:number,origin:number,floor:number,velocity:Vec,surface:Candidate['floor'],
+  pointVelocity:Vec,edge:number,pressed:number,riding:boolean
+}
+export type LandingResolved=Pick<Touchdown,'generation'|'step'|'flight'|'contact'>&{
+  outcome:'soft'|'crouch'|'roll'|'hard'|'injury'|'down',consumed?:boolean,edge?:number,session?:number
+}
+type FlightOwner={
+  beforeMove?:FlightPlan['beforeMove'],
+  beforeSupport:(event:Readonly<Touchdown>)=>LandingResolved|undefined,
+  commit?:(answer:LandingResolved)=>void,discard?:(answer:LandingResolved)=>void
+}
 
 let serial=0
 const feet=(p:Walker):Vec=>[p.x,p.y,p.z]
 const neutral=():Input=>({forward:0,right:0,jump:false,run:false})
-type Kind='contact'|'launch'|'landing'|'motion'
+type Kind='step'|'slideStart'|'slideEnd'|'contact'|'launch'|'landing'|'motion'
 type Sample=ReturnType<PlayerController['readMotion']>
 export type MotionEvent={kind:Kind,before:Sample,after:Sample,contact?:Contact,landing?:Candidate['landing']}
 
@@ -28,6 +45,9 @@ export class PlayerController {
   private outgoing=legacy.walk
   private intent:Intent={input:neutral(),yaw:0,edge:0}
   private commands=0
+  private buffered=0
+  private flight=0
+  private resolver?:FlightOwner
   private episodes=new Map<string,number>()
   private last?:Sample
   private listeners=new Set<(e:MotionEvent)=>void>()
@@ -36,11 +56,16 @@ export class PlayerController {
   private displacement:Vec=[0,0,0]
   private stride=0
   private safe?:Vec
+  private ground?:Candidate['ground']
+  private sliding=false
+  private slip=0
   private support?:Candidate['floor']
   private stopped=false
   private separate?:(x:number,z:number)=>void
 
-  constructor(p:Walker,phys:Physics,service:PhysicsService,sample:()=>void){
+  private soles?:SoleSupport
+  constructor(p:Walker,phys:Physics,service:PhysicsService,sample:()=>void,actor?:Person){
+    if(actor)this.soles=new SoleSupport(actor)
     this.p=p;this.phys=phys;this.sample=sample
     this.connect(service)
     p.onTeleport=this.reset
@@ -49,9 +74,10 @@ export class PlayerController {
 
   private cancel=()=>{
     this.intent={input:neutral(),yaw:0,edge:0}
-    this.before=undefined
+    this.before=undefined;this.buffered=0
   }
   reset=()=>{
+    this.soles?.clear()
     this.generation++
     this.cancel()
     this.tick=this.service.tick
@@ -59,7 +85,7 @@ export class PlayerController {
     this.episodes.clear();this.doors=undefined
     this.active=false
     this.path=[];this.previous=this.safe=undefined
-    this.displacement=[0,0,0];this.stride=0;this.support=null
+    this.displacement=[0,0,0];this.stride=0;this.support=null;this.ground=undefined;this.sliding=false;this.slip=0
     this.last=undefined
   }
   connect(service:PhysicsService){
@@ -93,7 +119,7 @@ export class PlayerController {
     this.remove?.()
     if(this.p.onTeleport===this.reset)this.p.onTeleport=undefined
     if(this.p.onClearEdges===this.cancel)this.p.onClearEdges=undefined
-    this.listeners.clear();this.reset()
+    this.listeners.clear();this.resolver=undefined;this.reset()
   }
 
   // Life runs its interruption, seating and hand checks first. The outer
@@ -118,10 +144,40 @@ export class PlayerController {
   }
   private stage(step:number){
     if(!this.allowed())return
+    const owner=this.resolver
+    const plan:FlightPlan|undefined=owner?.beforeMove?{
+      session:this.session,generation:this.generation,step,flight:this.flight,edge:this.intent.edge||this.buffered,
+      beforeMove:request=>owner.beforeMove!(request)
+    }:undefined
     return propose(this.p,this.phys,this.service,Math.max(0,(step-1)*dt+this.offset),
-      this.intent,this.outgoing,legacy)
+      this.intent,this.outgoing,legacy,this.sliding,this.slip,plan)
   }
 
+  // Dispatch only after the real solve, never from a suspended or
+  // restaged door preview. A stale answer cannot spend the next edge.
+  bindFlight(owner:'jump-and-landing',callbacks:FlightOwner){
+    if(this.stopped||this.resolver||owner!=='jump-and-landing')throw Error('Flight owner unavailable')
+    this.resolver=callbacks
+    return ()=>{if(this.resolver===callbacks){this.resolver=undefined;this.before=undefined}}
+  }
+  private resolve(q:Candidate,step:number){
+    const owner=this.resolver,landing=q.landing
+    if(!owner||!landing)return
+    const {generation,session,flight}=this
+    const contact=[session,generation,flight,step,q.floor?.part??'floor'].join('/')
+    const event:Touchdown={actor:'player',session,generation,step,flight,contact,fraction:landing.fraction,
+      origin:landing.origin,floor:landing.floor,velocity:[q.p.vx,landing.speed,q.p.vz],
+      surface:q.ground?.contact??q.floor,pointVelocity:[0,0,0],edge:this.buffered,pressed:q.p.lastJump,riding:!!this.phys.riding}
+    const answer=owner.beforeSupport(freeze(event))
+    if(!answer)return
+    if(this.resolver!==owner||this.generation!==generation||answer.generation!==generation||answer.step!==step||
+        answer.session!==undefined&&answer.session!==session||answer.edge!==undefined&&answer.edge!==event.edge||
+        !['soft','crouch','roll','hard','injury','down'].includes(answer.outcome)||
+        answer.contact!==contact||answer.flight!==flight){owner.discard?.(answer);return}
+    if(answer.consumed||answer.outcome!=='soft')q.p.lastJump=q.p.catchUntil=-1
+    landing.hard=false
+    owner.commit?.(answer)
+  }
   private commit(q:Candidate,step:number){
     const p=this.p,phys=this.phys
     const before=this.listeners.size?this.last??this.readMotion():undefined
@@ -131,6 +187,13 @@ export class PlayerController {
     this.outgoing=q.outgoing
     this.tick=step
     if(this.intent.edge===q.edge){this.intent.edge=0;this.intent.input.jump=false}
+    if(q.edge)this.buffered=q.edge
+    if(q.p.lastJump<0)this.buffered=0
+    if((p.grounded||this.sliding)&&!q.p.grounded&&!q.sliding)this.flight++
+    const generation=this.generation
+    this.resolve(q,step)
+    if(generation!==this.generation||!this.allowed())return
+    if(q.p.lastJump<0)this.buffered=0
     const {elapsed}=p
     Object.assign(p,q.p,{elapsed})
     if(q.landing?.hard){
@@ -154,12 +217,14 @@ export class PlayerController {
     }
     this.stride=q.distance
     this.displacement=[p.x-start[0],p.y-start[1],p.z-start[2]]
+    const wasSliding=this.sliding,was=this.ground
+    this.ground=q.ground;this.sliding=!!q.sliding;this.slip=q.slip??0
     this.support=q.floor
     if(p.grounded)this.safe=feet(p)
     phys.walkY=p.y
     const surfaces=phys.plan.terrain.surfaces
     if(surfaces){
-      const hit=p.grounded&&!p.support&&!phys.current&&!q.floor?surfaces.contactAt(p.x,p.z,p.y):null
+      const hit=p.grounded&&!p.support&&!phys.current&&!q.floor?surfaces.contactAt(p.x,p.z,this.ground?.sole??p.y):null
       surfaces.commitContact(p,hit,step)
     }
     this.sample()
@@ -191,6 +256,9 @@ export class PlayerController {
       for(const listener of this.listeners)try{listener(event)}catch(error){console.error('player motion listener',error)}
     }
     for(const hit of begin)send('contact',hit)
+    if(wasSliding!==this.sliding)send(this.sliding?'slideStart':'slideEnd')
+    if(was&&q.ground&&!this.sliding&&!wasSliding&&
+       Math.abs((was.stone??was.sole)-(q.ground.stone??q.ground.sole))>.06)send('step')
     if(q.launch)send('launch')
     if(q.landing)send('landing')
     send('motion')
@@ -203,6 +271,8 @@ export class PlayerController {
   readMotion(){
     const p=this.p,phys=this.phys
     const hit=phys.plan.terrain.surfaces?.groundContact(p)
+    const normal=this.ground?.normal,down=normal&&Math.hypot(normal[0],normal[2])
+    const slide=this.sliding&&normal&&down?[normal[0]*normal[1]/down,-down,normal[2]*normal[1]/down]:null
     const velocity:Vec=[p.vx,p.vy,p.vz]
     return freeze({session:this.session,generation:this.generation,step:this.tick,
       fraction:this.path[0]?.fraction??1,contacts:this.path,actor:'player',
@@ -210,16 +280,21 @@ export class PlayerController {
       state:p.grounded?'supported':'airborne',feet:feet(p),heading:p.heading,shape:capsule,
       velocity,relative:velocity,displacement:this.displacement,stride:this.stride,phase:p.phase,
       speed:p.speed,gait:!p.moving?'idle':p.running?'running':'walking',moving:p.moving,running:p.running,
-      level:this.support?.level??phys.upper??0,slide:null,airOrigin:p.launchY,lastGround:p.lastGround,
-      lastJump:p.lastJump,edge:this.intent.edge,lastSafe:this.safe,land:p.land,
-      floor:!p.grounded?null:{part:this.support?.part??hit?.part??'floor',
+      level:this.support?.level??phys.upper??0,slide,sole:this.ground?.sole,normal,stone:this.ground?.stone,airOrigin:p.launchY,lastGround:p.lastGround,
+      lastJump:p.lastJump,edge:this.intent.edge||this.buffered,flight:this.flight,lastSafe:this.safe,land:p.land,
+      floor:!p.grounded&&!this.sliding?null:{part:this.support?.part??hit?.part??'floor',
         region:Math.floor(p.x/256)+'_'+Math.floor(p.z/256),revision:hit?.revision??0,
-        point:this.support?.point??feet(p),velocity:[0,0,0]}})
+        point:this.ground?.contact?.point??this.support?.point??feet(p),velocity:[0,0,0]}})
   }
   presentation(){
     if(!this.active||this.service.falls?.player)return this.p
     const [x,y,z]=this.interpolatedFeet()
-    return Object.assign(new Walker(),this.p,{x,y,z})
+    // Keep the lifted lower hemisphere out of the animation root.
+    // A sliding shoe follows the plane but grants no gameplay support.
+    const q=this.ground,offset=q&&!q.edge&&!q.flight?q.y-q.sole:0
+    const pose=Object.assign(new Walker(),this.p,{x,y:y-offset,z,grounded:this.p.grounded||this.sliding})
+    this.soles?.prepare(pose,this.phys,this.service,this.ground)
+    return pose
   }
   interpolatedFeet():Vec{
     let from=this.previous,t=0
@@ -248,7 +323,7 @@ export class PlayerController {
     const floor=floorAt(this.phys,this.service,test)
     const top=shape.kind==='capsule'?2*(shape.radius+shape.halfLength):0
     const ceiling=Math.min(this.phys.roof(x,z,y),this.phys.soffit?.(x,z,y)??Infinity)
-    const reason=y+top>ceiling+1e-9?'ceiling':Math.abs(floor.y-y)>.001?'unsupported':
+    const reason=y+top>ceiling+1e-9?'ceiling':steep(floor)||floor.invalid||Math.abs(floor.y-y)>.001?'unsupported':
       level!==undefined&&floor.hit&&floor.hit.level!==level?'level':null
     return freeze({...probe,support:floor,reason,clear:!reason,fraction:reason?0:1})
   }

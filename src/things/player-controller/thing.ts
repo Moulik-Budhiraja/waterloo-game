@@ -17,7 +17,7 @@ export default {
     if(ctx.get('character-animation')!==avatar.bindings||!avatar.body||
       ctx.get('player-activity-state')!==controls.activity||ctx.get('ground-surfaces')!==ground.surfaces)
       throw Error('Unavailable player movement services')
-    const service=new PlayerController(player,ctx.physics,physics,()=>controls.binding?.sample())
+    const service=new PlayerController(player,ctx.physics,physics,()=>controls.binding?.sample(),avatar)
     ctx.onCleanup(()=>{
       service.dispose()
       if(controllers.get(player)===service){controllers.delete(player);controllerTests.delete(player)}

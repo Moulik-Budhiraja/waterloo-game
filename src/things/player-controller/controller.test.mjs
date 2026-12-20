@@ -224,3 +224,172 @@ test('sweep the full body over a room sill, checking the crown and returning to 
     near(p.y,0)
   }
 })
+
+function plate(h,clearance){
+  const rig=create()
+  rig.box('plate',0,-5,5,9,.35,.05)
+  rig.box('kerb',0,-2,2,1,.4+h/2,h/2)
+  if(clearance)rig.box('soffit',0,-1.5,2,1,.4+h+clearance+.05,.05)
+  rig.p.teleport(0,.4,0,0)
+  return rig
+}
+
+test('M2: 200 mm rise, exact soffit fit, full decline and rejected millimetres',()=>{
+  for(const [h,clearance,pass] of [[.2,0,true],[.201,0,false],[.2,1.739,false],[.2,1.74,true]]){
+    const {step,p,count,events}=plate(h,clearance)
+    step(1,walk);step(.2)
+    near(-p.z,pass?1.8335:1-Math.sqrt(.29**2-(.29-h)**2))
+    near(p.y,pass?.6:.4)
+    if(pass){
+      step(1,{forward:-1});step(.2)
+      near(p.y,.4);near(p.z,0)
+      for(const e of events){
+        const [x,y,z]=e.after.feet,d=Math.max(0,1+z)
+        if(d<.29)near(y,Math.max(.4,.6-.29+Math.sqrt(.29**2-d*d)))
+        near(x,0)
+      }
+    }
+    assert(events.every(e=>e.after.state==='supported'))
+    assert.equal(count('landing'),0)
+  }
+})
+test('M2: 201 mm descent has one air interval and a soft landing',()=>{
+  const {p,step,count,events}=plate(.201)
+  p.teleport(0,.601,-1.8,0)
+  step(1,{forward:-1})
+  assert(events.some(e=>e.after.state==='airborne'))
+  assert.equal(count('landing'),1)
+  assert.equal(events.find(e=>e.kind==='landing').landing.hard,false)
+  near(p.y,.4)
+})
+function slope(degrees){
+  const rig=create(),a=degrees*Math.PI/180
+  const ok=rig.s.registerBody({owner:'fixture',mode:'static',id:'bank',position:[0,2.4-.05/Math.cos(a),0],
+    orientation:[Math.sin(a/2),0,0,Math.cos(a/2)],parts:[{id:'bank',shape:{kind:'box',half:[2,.05,2]}}]})
+  assert(ok.ok)
+  rig.p.teleport(0,2.4+.29*(1/Math.cos(a)-1),0,0)
+  return rig
+}
+test('M2: along-plane speed through 40 degrees, gravity above, no uphill drive or jump',()=>{
+  for(const degrees of [39.999,40,40.001,45])for(const input of [walk,{}]){
+    const {p,step,c,count}=slope(degrees)
+    const a=degrees*Math.PI/180,slip=degrees>40
+    const d=slip?-9.81*Math.sin(a)*.125:input.forward?.6755:0
+    const y=p.y
+    step(.5,input)
+    near(-p.z,d*Math.cos(a));near(p.y-y,d*Math.sin(a))
+    assert.equal(!!c.readMotion().slide,slip)
+    if(slip){
+      near(p.phase,0);near(Math.hypot(p.vy,p.vz),9.81*Math.sin(a)*.5)
+      step(1/120,{jump:true})
+      assert.equal(count('launch'),0);assert.equal(count('slideStart'),1)
+    }else{
+      step(.2);near(p.speed,0);assert(p.grounded)
+    }
+  }
+})
+test('M2: strict grace and buffer ages, single-owner landing, stale and consumed answers',()=>{
+  for(const ticks of [10,11]){
+    const {step,p,count}=create()
+    p.teleport(0,.1,0,0)
+    Object.assign(p,{elapsed:1,grounded:false,lastGround:1-ticks/120})
+    step(1/120,{jump:true})
+    assert.equal(count('launch'),+(ticks===10))
+  }
+  for(const ticks of [17,18])for(const roll of ['soft','roll','stale','older-press','blur']){
+    const {step,p,c,count}=create()
+    const calls=[]
+    const off=c.bindFlight('jump-and-landing',{
+      beforeSupport:event=>{
+        assert.ok(event.velocity[1]<0&&event.edge>0)
+        return {...event,outcome:roll==='soft'?'soft':'roll',step:event.step+Number(roll==='stale'),
+          edge:event.edge-Number(roll==='older-press')}
+      },
+      commit:()=>calls.push('commit'),discard:()=>calls.push('discard')
+    })
+    const n=ticks
+    p.teleport(0,15.8*n*n/2/120**2,0,0)
+    p.grounded=false
+    step(1/120,{jump:true});step((ticks-1)/120)
+    assert.equal(count('landing'),1)
+    if(roll==='blur')p.clearEdges()
+    step(1/120)
+    const stale=roll==='stale'||roll==='older-press'
+    assert.equal(count('launch'),+(ticks===17&&(roll==='soft'||stale)))
+    assert.deepEqual(calls,[stale?'discard':'commit'])
+    off();off()
+  }
+})
+test('M2: air owner uses one legal edge and the same sweeps, stale targets fall back',()=>{
+  for(const stale of [false,true]){
+    const {p,c,step,count,box}=create()
+    box('pane',.34,0,.01,2)
+    const release=c.bindFlight('jump-and-landing',{
+      beforeMove:request=>{
+        assert(Object.isFrozen(request.input))
+        return {...request,step:request.step+Number(stale),lift:6.32,target:{x:1.93,z:0}}
+      },
+      beforeSupport:()=>undefined
+    })
+    step(.05,{jump:true});near(p.vy,(stale?5.55:6.32)-.79)
+    step(.2,{jump:true})
+    near(p.x,stale?0:.04);near(p.vx,0)
+    assert.equal(count('launch'),1)
+    assert.equal(count('contact'),stale?0:1)
+    release();release()
+    step(.8)
+    assert.equal(count('landing'),1)
+  }
+})
+test('M2: reverse halfway up the cap and skim along a refused riser',()=>{
+  const {p,step,events}=plate(.2)
+  step(.52,walk);step(.2)
+  assert(p.y>.4&&p.y<.6)
+  const z=p.z,y=p.y
+  step(.1)
+  near(p.y,y);near(p.z,z)
+  step(.5,{forward:-1});near(p.y,.4)
+  assert(events.every(e=>e.after.state==='supported'))
+  const other=plate(.201)
+  other.step(.6,walk)
+  other.step(.5,{forward:1,right:1})
+  near(other.p.y,.4);near(other.p.vx,1.93/Math.SQRT2);near(other.p.vz,0)
+  near(-other.p.z,1-Math.sqrt(.29**2-.089**2))
+})
+test('M2: contour travel, downhill obstruction and release into air',()=>{
+  const bank=slope(40)
+  bank.step(.5,{right:1})
+  near(bank.p.x,.6755);near(bank.p.vy,0)
+  const {step,p,box,count}=slope(45)
+  const remove=box('wall',0,.9,2,.01,3,1.35)
+  step(.6,{right:1})
+  near(p.z,.6);near(p.vz,0)
+  assert(p.x>.7)
+  assert.equal(count('landing'),0)
+  remove()
+  step(.1)
+  assert(p.z>.6)
+  step(1)
+  assert.equal(count('slideEnd'),1)
+})
+test('M2: slide speed saturates at run pace and a level runout is not a landing',()=>{
+  const {s,p,phys,c,step,count}=create()
+  const a=Math.PI/4
+  const registration=s.registerBody({owner:'fixture',mode:'static',id:'long-bank',
+    position:[0,8-.05/Math.cos(a),0],orientation:[Math.sin(a/2),0,0,Math.cos(a/2)],
+    parts:[{id:'bank',shape:{kind:'box',half:[2,.05,7]}}]})
+  assert(registration.ok)
+  p.teleport(0,8+.29*(Math.SQRT2-1),0,0)
+  phys.height=()=>5.35
+  step(1,walk)
+  const g=9.81*Math.sin(a),t=5.8/g
+  near(p.z,(g*t*t/2+5.8*(1-t))*Math.cos(a))
+  near(Math.hypot(p.vz,p.vy),5.8)
+  assert(c.readMotion().slide)
+  step(.6)
+  assert(p.grounded)
+  assert.equal(count('slideEnd'),1)
+  assert.equal(count('landing'),0)
+  near(p.phase,0);near(p.speed,0)
+  step(.3,{right:1});near(p.vx,1.93)
+})

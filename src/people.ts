@@ -50,7 +50,7 @@ export function contact(w:number,d:number) {
   return s
 }
 
-export type Pose=Pick<Walker,'heading'|'x'|'y'|'z'|'moving'|'running'|'grounded'|'phase'|'elapsed'|'land'|'vy'>
+export type Pose=Pick<Walker,'heading'|'x'|'y'|'z'|'moving'|'running'|'grounded'|'phase'|'elapsed'|'land'|'vy'>&{fitSoles?:()=>void}
 let props:T.Group
 import {actors,type Source} from './things/resident-model/bodies.ts'
 export const humans=new Set<WeakRef<Person>>()
@@ -215,6 +215,7 @@ export class Person {
       tryFrames(this.model,this.bones.Head,p)
     }
     evaluate.call(this,p,floor,detail,activity,terrace,flight)
+    if(activity==='walk'&&!terrace&&!flight?.stair.treads)p.fitSoles?.()
     const t=p.elapsed
     if(terrace&&(activity==='reading'||activity==='typing')){
       const typing=activity==='typing'
