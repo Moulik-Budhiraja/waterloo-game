@@ -13,7 +13,8 @@ const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use
 try{
 const page=await browser.newPage({hasTouch:true,viewport:{width:1152,height:720}})
 const errors=[]
-page.on('pageerror',e=>errors.push(e.message))
+page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)})
+page.on('console',m=>{if(m.type()==='error')console.error(m.text())})
 await page.clock.setFixedTime(new Date('2026-12-17T19:00:00Z'))
 await page.route('**/*',r=>{
  const u=new URL(r.request().url()),path=u.pathname
@@ -44,7 +45,9 @@ async function snap(name){
 async function tap(label){
  const button=page.getByRole('button',{name:label,exact:true})
  if(!await button.count())console.log('missing',label,await state())
- await button.tap({timeout:6000});await advance(3)
+ await button.tap({timeout:30000});await advance(3)
+ const faults=await page.evaluate(()=>walk.city.damage?null:walk.things.trace().filter(e=>e.error))
+ if(faults)throw Error('Host stopped after '+label+' '+JSON.stringify(faults))
 }
 const press=async k=>{await page.keyboard.press(k);await advance(3)}
 async function recovery(){await press('p');await tap('Recovery')}
@@ -76,6 +79,23 @@ async function lobby(reverse=false){
  await page.evaluate(reverse=>walk.chase.place(reverse?1.3:2.68,.2),reverse)
  await advance()
 }
+if(process.argv.includes('--from-home')&&!callOut){
+ // Isolate the post-visit leg on slow devices. This is a fresh fixture,
+ // never evidence of the preceding booking, ticket, reload or ride.
+ await page.evaluate(async s=>{
+  const w=walk,c=w.city
+  w.freeze();w.waterloo.set({minute:890,sky:'Snow'})
+  await w.go(-908.63092,-118.15566,-1.47,.18)
+  const day=c.workDay(),slot=day*1440+860
+  c.damage.contact('player','environment','slip',{zone:'leftLeg'})
+  c.damage.complete('professional','clinic/'+slot+'/13')
+  c.state.data.employment={...s,day,phase:'reserve',misses:1}
+  c.state.data.health={cause:'Slip',rest:0,walk:0,latest:slot+30,slot,ticket:13,seen:true,home:true}
+  c.state.save()
+ },roster(0,890))
+ await advance();await snap('home-fixture')
+ assert.equal((await state()).hp,100)
+}else{
 await page.evaluate(async s=>{
  const w=walk;w.freeze();w.waterloo.set({minute:840,sky:'Snow'})
  w.city.state.data.employment={...s,day:w.city.workDay(),phase:'booked'}
@@ -112,11 +132,16 @@ await advance(45)
 // touch shortcut. Use the currently reachable binding for the same offer.
 const act=page.locator('#act')
 assert.equal(await act.getAttribute('aria-label'),'Take a number')
-if(await act.evaluate(el=>{
- const r=el.getBoundingClientRect()
- return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
-}))await act.tap({timeout:6000})
-else await page.keyboard.press('e')
+try{
+ await act.tap({timeout:3500})
+ console.log('Ticket input: touch')
+}catch(error){
+ if(error.name!=='TimeoutError'||!error.message.includes('intercepts pointer events'))throw error
+ assert.equal((await state()).h.ticket,undefined)
+ assert.equal(await act.getAttribute('aria-label'),'Take a number')
+ console.log('Ticket input: keyboard E after canvas intercepted touch')
+ await page.keyboard.press('e')
+}
 await advance(17)
 await snap('demo')
 assert.equal(await page.evaluate(()=>walk.rooms.active.group.getObjectByName('HS number').userData.number),13)
@@ -132,6 +157,13 @@ await page.evaluate(async()=>{walk.freeze();await walk.go(-315.72619,-50.42456,1
 assert.equal((await state()).h.ticket,13)
 await lobby();await press('e');await snap('queue')
 assert.equal(await page.evaluate(()=>walk.rooms.active.group.getObjectByName('HS number').userData.number),13)
+// A fresh navigation can restore the pinned 14:00 weather sample. Honour
+// the itinerary's high-water guard through its existing recovery choice.
+if((await state()).panel.includes('Return to 14:10')){
+ await tap('Return to 14:10')
+ assert.equal((await state()).h.ticket,13)
+ await recovery()
+}
 await tap('Wait until 14:14')
 assert.equal((await state()).miss,0)
 if(callOut){
@@ -144,6 +176,7 @@ assert.equal((await state()).hp,100)
 await recovery();await tap('Ask for a ride to MKV · 15 min')
 await page.waitForFunction(()=>walk.city.state.data.health?.home)
 await advance();await snap('context')
+}
 for(let i=0;i<3;i++){await recovery();await tap('Rest 10 min')}
 assert.equal((await state()).pace,Infinity)
 await page.keyboard.down('s');await advance(96);await page.keyboard.up('s')

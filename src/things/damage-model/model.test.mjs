@@ -396,7 +396,7 @@ test('incapacitation requests one drop and restarting cannot replay it',()=>{
   assert.equal(reboot.m.hp,25)
   reboot.instance.update({dt:.2})
   assert.equal(requests,0)
-  assert.equal(handlers.size,3)
+  assert.deepEqual([...handlers.keys()].sort(),['contactEnd','down','fault','impact','low','recovered','removed'])
 })
 test('phone care opens on demand, requires presence and completion, preserves the ticket across a wait',()=>{
   const {city,p,m,recovery}=fixture()

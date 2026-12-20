@@ -266,6 +266,8 @@ export class Crowd {
       if(existing){existing.x=f.x;existing.y=f.y;existing.z=f.z;existing.rank=d(f.x,f.z)-12}
       else if(d(f.x,f.z)<45||this.phys.bodies?.falls?.owns(f.id))found.push({id:f.id,action:'walk',x:f.x,y:f.y,z:f.z,a:f.a,rank:d(f.x,f.z)-12})
     }
+    const unavailable=this.encounters.unavailable
+    if(unavailable)for(let i=found.length-1;i>=0;i--)if(unavailable(found[i].id)&&!this.phys.bodies?.falls?.owns(found[i].id))found.splice(i,1)
     for(const r of found)if(d(r.x,r.z)<5)r.rank-=25
     // Keep the borrowed skin bound while its route is paused.
     for(const r of found)if(this.phys.bodies?.falls?.owns(r.id))r.rank=-Infinity
@@ -282,6 +284,7 @@ export class Crowd {
     for(const r of this.selected)if(!r.actor)this.actor(r)
     for(const r of this.selected)r.actor!.person.resident(['city',r.id])
     for(const a of this.pool)if(!a.used&&a.person.body)a.person.releaseRig()
+    if(this.encounters.identity)for(const r of this.selected)this.encounters.restore(r,p.elapsed)
     this.belongings?.(this.selected)
   }
   tick(p:Walker,rooms:Interiors,camera:T.PerspectiveCamera,snap=false,hour=10){
@@ -296,6 +299,7 @@ export class Crowd {
     }
     for(const s of this.selected){
       const npc=s.actor!.person
+      if(this.encounters.unavailable?.(s.id)&&!npc.body?.controlled){npc.group.visible=false;continue}
       npc.ambient.value=s.id>=200000?1:(this.air?.person(s.x,s.z)??0)
       if(s.evacuating)this.evacuate?.(s,s.id-312941944880)
       if(s.seat)ride(s)

@@ -792,16 +792,25 @@ export class Connections {
       this.notify(label('connections.notice.dropped-satchel'))
     }else this.notify(label('connections.notice.move-to-a-clear-spot'))
   }
-  collision(r:Resident,vx:number,vz:number){
+  collision(r:Resident,vx:number,vz:number,solved?:ThrownContact,actor='vehicle',responsible=true){
+    // Cars publishes its legacy callback first, from inside the solver notification.
+    // The damage listener below it has the complete two-sided contact.
+    const solver=this.crowd.phys?.bodies
+    if(this.damage&&solver?.notifying&&!solved)return true
+    const alreadyDown=this.crowd.encounters.active.get(r.id)?.mode==='down'
     const evidence=this.perception?.prepare('crash',r)
-    const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz,this.drive?.car?this.drive.profile?.mass:undefined)
+    const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz,this.drive?.car?this.drive.profile?.mass:undefined,solved,actor)
     if(!f)return false
-    const falls=this.crowd.phys?.bodies?.falls
-    if(falls?.owns(r.id)&&f.mode!=='down'){
+    const falls=solver?.falls
+    if(!this.damage&&falls?.owns(r.id)&&f.mode!=='down'){
       f.mode='down';f.until=f.impact+3+Math.hypot(vx,vz)*.81
     }
-    if(f.mode==='down'&&falls?.residentDown(r))f.crash=undefined
-    this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,evidence?.()??this.witnesses(r.id),r.id)
+    if(f.mode==='down'&&falls?.residentDown(r)){
+      f.crash=undefined
+      this.damage?.holdPhysical(e.register(r.id))
+    }
+    if(responsible)this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,evidence?.()??this.witnesses(r.id),r.id)
+    if(alreadyDown)return true
     collisionAid(this,r,f)
     if(!this.impact?.(r,'collision/'+f.impact)&&f.mode==='down'&&carries(r,e)&&e.carrying!==r.id&&e.drop(r.id,r,r.a,this.crowd.phys)){
       this.state.residents?.line(r.id,'bag-dropped');this.state.save()
@@ -815,7 +824,7 @@ export class Connections {
     const dog=crowd.dogs.visible.has(r.id)
     const f=e.strike(r,p.elapsed,dog,p,false,thrown)
     if(!f)return false
-    if(f.mode==='down')crowd.phys?.bodies?.falls?.residentDown(r)
+    if(f.mode==='down'&&crowd.phys?.bodies?.falls?.residentDown(r))this.damage?.holdPhysical(e.register(r.id))
     this.state.incident('Assault',25,evidence?.()??this.witnesses(r.id),r.id)
     if(!this.impact?.(r,(impact?'projectile/':'strike/')+f.impact)&&f.mode==='down'&&carries(r,e)&&!dog&&e.carrying!==r.id&&e.drop(r.id,r,r.a,crowd.phys)){
       this.state.residents?.line(r.id,'bag-dropped');this.state.save()
@@ -867,7 +876,7 @@ export class Connections {
     })
     for(const [id,pos] of crowd.dogs.visible){
       const f=e.active.get(id)
-      if(f?.dog&&f.mode!=='return'&&character(id).protective&&t>=(e.bites.get(id)??0)&&gap(p,pos)<.88&&Math.abs(pos.y-p.y)<.52&&this.clearStrike(pos,.38)){
+      if(f?.dog&&f.mode!=='return'&&(!e.companion||e.model.stateOf(e.companion(id)??'')==='standing')&&character(id).protective&&t>=(e.bites.get(id)??0)&&gap(p,pos)<.88&&Math.abs(pos.y-p.y)<.52&&this.clearStrike(pos,.38)){
         e.bites.set(id,t+1.35);hurt({...pos,id},true)
       }
     }

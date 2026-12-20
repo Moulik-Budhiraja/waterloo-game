@@ -8,7 +8,7 @@ import type {Resident} from './crowd.ts'
 import type {Person} from './people.ts'
 import {reach} from './gestures.ts'
 
-export type ThrownContact=Required<Pick<Contact,'point'|'normal'|'impact'>> & Pick<Contact,'zone'>
+export type ThrownContact=Required<Pick<Contact,'point'|'normal'|'impact'>> & Pick<Contact,'zone'> & Partial<Pick<Contact,'time'>>
 type Point={x:number,y:number,z:number}
 export const gap=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 export function character(id:number){
@@ -17,7 +17,7 @@ export function character(id:number){
 }
 export type Reaction=Point&{
   vehicle?:Car, walking?:number, detour?:Point[], retry?:number,
-  recovering?:boolean,crash?:{vx:number,vz:number,vy:number,lift:number,spin:number,force:number},fatal?:boolean,
+  bodyKey?:string,recovering?:boolean,crash?:{vx:number,vz:number,vy:number,lift:number,spin:number,force:number},fatal?:boolean,
   id:number,a:number,home:Point,route?:Resident['route'],mode:'fight'|'run'|'down'|'return',
   phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean
 }
@@ -100,10 +100,22 @@ export class Encounters {
     const due=this.model.deadline
     this.outUntil=due===null?-1:t+Math.max(0,due-this.model.now)/1000
   }
-  private register(id:number){
-    const key=residentKey(id)
-    if(!this.model.readBody(key))this.model.registerBody({key,owner:'resident',kind:'resident',maximum:20*character(id).stamina})
+  identity?:(id:number)=>string
+  companion?:(id:number)=>string|undefined
+  unavailable?:(id:number)=>boolean
+  register(id:number){
+    const key=this.identity?.(id)??residentKey(id)
+    if(!this.model.hasBody(key))this.model.registerBody({key,owner:'resident',kind:'resident',maximum:20*character(id).stamina})
     return key
+  }
+  // Restore a non-standing projection without replaying the contact, bag or report.
+  restore(r:Resident,t:number){
+    const key=this.identity?.(r.id)??residentKey(r.id)
+    const state=this.model.stateOf(key)
+    if(state==='standing'||this.active.get(r.id)?.mode==='down')return
+    const f=this.respond(r,t,false,key,false)
+    if(f)f.impact=t-1
+    return f
   }
   outUntil=-1
   readonly bites=new Map<number,number>()
@@ -112,8 +124,9 @@ export class Encounters {
   swing?:{style?:number,start:number,yaw:number,connected:boolean,turning?:boolean}
   strike(r:Resident,t:number,dog:boolean,source?:Point,extraction=false,thrown?:ThrownContact){
     this.sample(t)
-    if(this.active.get(r.id)?.mode==='down')return
+    if(this.active.get(r.id)?.mode==='down'||this.unavailable?.(r.id))return
     const key=this.register(r.id)
+    if(this.model.stateOf(key)!=='standing')return
     if(!extraction){
       const hit=thrown?this.model.contact(key,'player','impact',thrown):this.model.contact(key,'player','fist',contactLine(source??r,r))
       if(!hit)return
@@ -126,6 +139,7 @@ export class Encounters {
     const f:Reaction=this.active.get(r.id)??{id:r.id,x:r.x,y:r.y,z:r.z,a:r.a,home:{x:r.x,z:r.z,y:r.y},route:r.route,
       mode:'run',speed:0,phase:0,hits:0,impact:0,until:0,counter:0,swung:false,dog}
     if(f.mode==='down')return
+    f.bodyKey=key
     if(blow)f.hits++
     f.impact=t
     // Standalone satchel previews can seed a fall pose via the legacy hit
@@ -141,14 +155,19 @@ export class Encounters {
     this.active.set(r.id,f)
     return f
   }
-  vehicleHit(r:Resident,t:number,vx:number,vz:number,mass=1500){
-    const force=Math.hypot(vx,vz),old=this.active.get(r.id)
-    if(force<.75||old&&(old.mode==='down'||old.impact===t))return
+  vehicleHit(r:Resident,t:number,vx:number,vz:number,mass=1500,solved?:ThrownContact,actor='vehicle'){
+    const force=solved?.impact.speed??Math.hypot(vx,vz),old=this.active.get(r.id)
+    if(force<.75||this.unavailable?.(r.id)||!this.bound&&old&&(old.mode==='down'||old.impact===t))return
     this.sample(t)
     const key=this.register(r.id)
-    const hit=this.model.contact(key,'vehicle','impact',{impact:{mass,speed:force,down:force>=3.2},
+    const hit=this.model.contact(key,actor,'impact',solved??{impact:{mass,speed:force,down:force>=3.2,otherMass:75},
       point:[r.x,r.y+.7,r.z],normal:[vx/force,0,vz/force]})
     if(!hit)return
+    if(old?.mode==='down'){
+      old.fatal=hit.state==='dead'
+      if(old.fatal||hit.state==='critical')old.until=Infinity
+      return old
+    }
     const f=this.respond(r,t,false,key,false)
     if(!f)return
     const speed=Math.min(12,force*.69)
@@ -194,7 +213,10 @@ export class Encounters {
   damage(t:number,source?:Point&{id?:number},target?:Point,dog=false){
     this.sample(t)
     if(!this.bound&&t-this.hurt<.64)return false
-    const actor=(dog?'dog:':'resident:')+(source?.id??'unknown')
+    const id=source?.id
+    const actor=id===undefined?(dog?'dog:unknown':'resident:unknown'):
+      dog?this.companion?.(id)??'dog:'+id:this.identity?.(id)??residentKey(id)
+    if(this.model.stateOf(actor)!=='standing')return false
     const hit=this.model.contact('player',actor,dog?'bite':'counter',{
       zone:dog?'leftLeg':'torso',...(source&&target?contactLine(source,target,dog):{})})
     if(!hit)return false
@@ -206,6 +228,7 @@ export class Encounters {
     const t=p.elapsed
     this.sample(t)
     for(const [id,f] of this.active){
+      if(f.bodyKey&&this.identity&&this.identity(id)!==f.bodyKey){this.active.delete(id);continue}
       if(f.route)f.route.time-=dt
       if(phys.bodies?.falls?.owns(id))continue
       const d=gap(f,p)
@@ -223,7 +246,10 @@ export class Encounters {
           c.vx*=drag;c.vz*=drag;c.spin*=drag
         }
       }
-      if(f.mode==='down'&&t<f.until)continue
+      if(f.mode==='down'&&this.bound){
+        if(this.model.stateOf(this.identity?.(id)??residentKey(id))!=='standing')continue
+        if(!Number.isFinite(f.until))f.until=t
+      }else if(f.mode==='down'&&t<f.until)continue
       if(f.mode==='down'){f.recovering=!!f.crash;f.crash=undefined;f.hits=0;f.mode='return'}
       if(t>f.until||d>20||this.outUntil>t)f.mode='return'
       // Extracted drivers have no underlying street resident to resume.

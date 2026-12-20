@@ -1,0 +1,107 @@
+import type {Context} from '../feature-modules/index.ts'
+import type {Event,Handle,PhysicsService} from '../physics-and-ragdoll/service.ts'
+import {offered} from '../physics-and-ragdoll/falls.ts'
+import {shares} from '../physics-and-ragdoll/anatomy.ts'
+import type {Resident} from '../../crowd.ts'
+import type {ThrownContact} from '../../encounters.ts'
+import {player,type Contact,type Vec,type Zone} from './body.ts'
+import type {DamageModel} from './model.ts'
+
+export function region(part:string):Zone{
+  const left=part.endsWith('L')||/left/i.test(part)
+  if(/Head/i.test(part))return 'head'
+  if(/Arm|Hand|Fore/i.test(part))return left?'leftArm':'rightArm'
+  if(/Leg|Thigh|Shin|Foot|Hind/i.test(part))return left?'leftLeg':'rightLeg'
+  return 'torso'
+}
+// Solver handles for a rig refer to individual bones, even when the event is
+// grouped by parent. Recover the mass of the original registerBody/bindRig.
+function mass(h:Handle,value:number){
+  const share=h.owner.startsWith('rig/')&&shares[h.owner.slice(4)]
+  return share?value*100/share:h.owner==='throw-target'?75:value
+}
+export function contact(e:Event,side:0|1,incoming:number,recipient:number,down:boolean):ThrownContact{
+  const samples=e.contacts??[]
+  const best=samples.reduce<typeof samples[number]|undefined>((a,c)=>!a||c.impulse>a.impulse||
+    c.impulse===a.impulse&&c.parts[side]<a.parts[side]?c:a,undefined)
+  const parts=best?.parts??e.parts?.[0],materials=best?.materials??e.materials
+  const normal=best?.normal??e.normal!
+  // The solver reports dot(v,n). An axis-aligned unit direction can be
+  // 0.9999999999999999 long; divide out that scale before the DP floor.
+  const closing=(v:number,n:Vec)=>v/(Math.hypot(...n)||1)
+  const speed=Math.max(0,closing(e.closing??0,e.normal!),...samples.map(c=>closing(c.closing,c.normal??e.normal!)))
+  return {point:best?.point??e.point!,normal:side?normal:normal.map(n=>-n||0) as Vec,
+    zone:region(parts?.[side]??''),...(e.time===undefined?{}:{time:e.time*1000}),
+    impact:{mass:incoming,otherMass:recipient,speed,down,
+      ...(e.episode?{episode:e.episode,step:e.step,substep:e.substep}:{}),
+      ...(e.instigator?{instigator:e.instigator}:{}),...(e.impulse===undefined?{}:{impulse:e.impulse}),
+      ...(parts?{parts}:{}),...(materials?{materials}:{})}}
+}
+type Participant={key:string,down:boolean,resident?:Resident}
+export function impacts(ctx:Context,solver:PhysicsService,model:DamageModel){
+  const {city,people}=ctx,encounters=people.encounters
+  const episodes=new Map<string,Handle[]>()
+  const held=new Map<string,string>()
+  const binding=(h:Handle):Participant|undefined=>{
+    const key=model.boundKey(h)
+    if(key)return {key,down:false}
+    if(h.owner.startsWith('rig/')&&h.id===player)return {key:player,down:!!solver.falls?.player}
+    const resident=solver.falls?.resident(h)??solver.throws?.targets.hit(h)
+    if(resident)return {key:encounters.register(resident.id),resident,down:!!solver.falls?.owns(resident.id)}
+  }
+  function impact(e:Event){
+    if(!e.b||!e.episode||!e.normal||!e.point||episodes.has(e.episode))return
+    const handles=[e.a,e.b]
+    // Throws consumes its first eligible flight in the existing hit callback.
+    // Terrain support and passive settling never produce a new injury.
+    if(handles.some(h=>h.owner==='throws')&&!handles.some(h=>h.owner==='animals'))return
+    const parties=handles.map(binding)
+    if(!parties.some(Boolean)||parties[0]&&parties[0].key===parties[1]?.key)return
+    const states=handles.map(h=>solver.read(h))
+    if(!states[0]||!states[1]||states.some(s=>s?.mode==='static'))return
+    const weights=handles.map((h,i)=>mass(h,states[i]!.mass))
+    episodes.set(e.episode,handles)
+    const batch:Contact[]=[],producer='physics-and-ragdoll',serial=model.next(producer),incident=producer+'/'+serial
+    for(const i of [0,1] as const){
+      const target=parties[i]
+      if(!target)continue
+      const other=handles[1-i],actor=parties[1-i]?.key??other.owner+':'+other.id
+      const hit=contact(e,i,weights[1-i],weights[i],target.down)
+      if(handles[i].owner==='animals')
+        hit.impact.down=offered(hit.impact.speed,weights[i],1/weights[1-i],other.owner==='throws'?.05:.1)>=3.2
+      if(target.resident&&other.owner==='cars'&&!parties[1-i]){
+        const mine=e.instigator===player||city.drive.car&&solver.cars?.handle(city.drive.car)===other
+        const v=hit.impact.speed
+        city.collision(target.resident,v*hit.normal[0],v*hit.normal[2],hit,actor,!!mine)
+        return
+      }
+      batch.push({producer,serial:serial+batch.length,incident,event:incident+'/'+i,actor,target:target.key,
+        revision:model.readBody(target.key)!.revision,cause:'impact',time:model.now,...hit})
+    }
+    if(batch.length)model.applyBatch(batch)
+  }
+  function end(e:Event){
+    if(e.episode)episodes.delete(e.episode)
+    else for(const [id,handles] of episodes)if(handles.includes(e.a))episodes.delete(id)
+    if(e.kind==='removed'){
+      model.unbindPhysics(e.a)
+      const key=held.get(e.a.id)
+      if(key&&e.a.owner==='rig/Hips'){
+        held.delete(e.a.id)
+        model.releasePhysical(key)
+      }
+    }
+  }
+  function actor(e:Event){
+    if(!e.a.owner?.startsWith('rig/'))return
+    const key=e.a.id===player?player:held.get(e.a.id)??encounters.register(Number(e.a.id))
+    if(e.kind==='down'){
+      if(key!==player)held.set(e.a.id,key)
+      model.holdPhysical(key)
+    }else{
+      held.delete(e.a.id)
+      model.returned(key)
+    }
+  }
+  return {impact,end,actor}
+}

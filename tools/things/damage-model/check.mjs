@@ -4,9 +4,10 @@ import {resolve,join,sep} from 'node:path'
 import {withViewBuild} from '../../build.mjs'
 import {chromium} from 'playwright-core'
 import {probe} from './probe.mjs'
+import {visits} from './visits.mjs'
 import {draw} from '../../../src/things/capture-harness/browser.mjs'
 
-assert(['1'].includes(process.argv[2]))
+assert(['1','2'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -56,25 +57,25 @@ async function visit(options,run){
       const file=join(root,name||'index.html')
       return fs.existsSync(file)?route.fulfill({path:file}):route.fulfill({status:404})
     })
-    async function arrive(reload=true){
+    async function arrive(reload=true,deceased=false){
       if(reload)await page.reload()
       else await page.goto(origin)
       await page.waitForFunction(()=>window.walk?.things.ready&&document.body.matches('.ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
-      const pose=await page.evaluate(async()=>{
+      const pose=await page.evaluate(async deceased=>{
         const {chase,waterloo,terrain,city,crowd,p}=walk
         waterloo.set({minute:780,sky:'Clear'})
         if(!await walk.go(45.899,42.648,5.342,.22))throw Error('Arrival failed')
         walk.update(0,true)
         await Promise.all([...terrain.pending.values(),city.satchels.model,document.fonts.ready])
         const target=crowd.selected.find(r=>r.id===100064)
-        if(!target?.actor?.person.group.visible)throw Error('Missing resident')
-        Object.assign(target,{x:46.57,y:5.54235,z:42.16,a:2.2})
+        if(deceased?target?.actor?.person.group.visible:!target?.actor?.person.group.visible)throw Error('Unexpected resident presence')
+        if(target)Object.assign(target,{x:46.57,y:5.54235,z:42.16,a:2.2})
         crowd.find=()=>{}
         for(const r of crowd.selected)delete r.route
         walk.traffic.tick=()=>{}
         walk.render()
         return {eye:chase.camera.position.toArray(),y:p.y,elapsed:p.elapsed,dogs:crowd.dogs.routes.size,info:walk.info()}
-      })
+      },deceased)
       await page.evaluate(probe,options)
       console.log('trial',options.trial,pose.eye,pose.y,pose.dogs)
       assert(Math.abs(pose.y-5.52955)<.001&&!pose.info.wet&&!pose.info.blocked)
@@ -380,6 +381,7 @@ try{
   await check('legacy',()=>visit({trial:'adoption',slip:true},legacy))
   for(const trial of ['bound','drop'])await check(trial,()=>visit({trial},page=>supported(page,trial==='drop')))
   await check('hard',()=>visit({trial:'hard'},hardFall))
-  if(failures.length)throw new AggregateError(failures,'Milestone 1 checks')
+  if(process.argv[2]==='2')await visits({check,visit,capture,advance,snapshot,submit,audit})
+  if(failures.length)throw new AggregateError(failures,'Damage checks')
 }finally{await browser.close()}
 })

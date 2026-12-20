@@ -3,6 +3,7 @@ import * as T from 'three'
 import {clamp,lerp,local,smooth,wrap} from './geo.ts'
 import {Batch,PAINT,STEEL,STONE,WOOD,type V} from './mesh.ts'
 import type {CampusProps} from './site.ts'
+import {parkDogs} from './things/damage-model/animals.ts'
 import {canine} from './park-canine.ts'
 import {dogEntry,dogFence,fetchRun,tossGrip} from './park-plan.ts'
 import {Netting} from './park-fence.ts'
@@ -164,7 +165,8 @@ export function dogPark(site:CampusProps){
   site.group.add(pen)
   let time=0,t=-1
   const fetch=action('interaction.action.fetch')
-  Object.assign(site.interact(x,ground(x,z),z,fetch.label,()=>{t=0},2.341,'toss',yaw),{fetch:true,text:fetch.text})
+  const toss=site.interact(x,ground(x,z),z,fetch.label,()=>{if(lab.mesh.visible)t=0},2.341,'toss',yaw)
+  Object.assign(toss,{fetch:true,text:fetch.text})
   site.animate((dt,p)=>{
     time+=dt
     if(t>=0){t+=dt;if(t>7.786)t=-1}
@@ -174,13 +176,19 @@ export function dogPark(site:CampusProps){
     const towards=wrap(Math.atan2(p.x-pose.x,p.z-pose.z)-pose.yaw)
     const look=t<0?clamp(towards,-.669,.669):.085*Math.sin(4.1*time)
     lab.pose({...pose,time,look})
-    if(pose.carrying)lab.jaw.getWorldPosition(ball.position)
+    const visit=parkDogs.get(site.physics)
+    lab.mesh.visible=visit?.('retriever',pose.x,ground(pose.x,pose.z),pose.z)??true
+    toss.radius=lab.mesh.visible?2.341:-1
+    if(!lab.mesh.visible)t=-1
+    if(pose.carrying&&lab.mesh.visible)lab.jaw.getWorldPosition(ball.position)
     else ball.position.set(...fetchBall(t,ground))
     // Slow down to sniff the ground between short trots on the far lawn.
     const phase=.26*time+.219*Math.sin(1.14*time)
     const dx=-7.1*Math.sin(phase),dz=9.3*Math.cos(phase)
     const speed=Math.hypot(dx,dz)*(.26+.24966*Math.cos(1.14*time))
-    collie.pose({x:326+7.1*Math.cos(phase),z:642.44+9.3*Math.sin(phase),yaw:Math.atan2(dx,dz),
+    const cx=326+7.1*Math.cos(phase),cz=642.44+9.3*Math.sin(phase)
+    collie.mesh.visible=visit?.('collie',cx,ground(cx,cz),cz)??true
+    collie.pose({x:cx,z:cz,yaw:Math.atan2(dx,dz),
       speed,travel:phase*8.23,time,look:.14*Math.cos(time),carrying:false,bend:smooth(.7,.13,speed)})
   })
 }

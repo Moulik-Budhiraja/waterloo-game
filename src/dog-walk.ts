@@ -189,6 +189,8 @@ export class DogWalks {
   end?:(id:number)=>T.Vector3|undefined
   visible=new Map<number,T.Vector3>()
   loading=false
+  available?:(id:string|Stroll)=>boolean
+  body?:(id:string|Stroll,x:number,y:number,z:number)=>void
   reserved=0
   used=0
   constructor(phys:Physics,paths:Stroll[]){
@@ -213,7 +215,7 @@ export class DogWalks {
   show(phys:Physics,npc:Person,m:Stroll,hour:number,elapsed:number,occupied:Pt[],mobile:boolean,threat?:{x:number,z:number}){
     const c=this.routes.get(m)
     if((hour<6||hour>=23)&&phys.plan.data.areas.some(a=>a.name==='Waterloo Park'&&inRing(m.x,m.z,a.p)))return
-    if(!c||!walkingDog(c,hour)||this.used+this.reserved>=(mobile?1:2))return
+    if(!c||this.available&&!this.available(m)||!walkingDog(c,hour)||this.used+this.reserved>=(mobile?1:2))return
     if(!this.asset){
       if(!this.loading&&typeof document!=='undefined'){
         this.loading=true
@@ -227,6 +229,7 @@ export class DogWalks {
     const y=phys.plan.floor(x,z)
     if(!dogClear(phys,x,y,z,a,threat?occupied.slice(0,-1):occupied))return
     this.visible.set(m.tag,new T.Vector3(x,y,z))
+    this.body?.(m,x,y,z)
     if(!this.pool[this.used]){
       const slot=dogSlot(this.asset,1,phys.plan)
       npc.group.parent!.add(slot.root)

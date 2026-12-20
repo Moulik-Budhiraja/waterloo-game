@@ -1,15 +1,24 @@
-import {causes,count,elapse,fresh,key,nonnegative,player,severity,stand,strike,treat,treatments,
-  validRegistration,vector,view,zones,type Aid,type Body,type Contact,type Operation,type Registration,type State} from './body.ts'
+import {causes,count,elapse,fresh,impactDose,key,nonnegative,player,severity,stand,strike,treat,treatments,
+  validRegistration,vector,view,zones,type Aid,type Body,type Contact,type Operation,type Registration,type State,type Vec} from './body.ts'
+
+import type {Handle} from '../physics-and-ragdoll/service.ts'
 
 type RecordView=ReturnType<typeof view>
 type Change={target:string,before:RecordView,after:RecordView}
-type Resolution={target:string,incident:string,event:string,cause:string,actor:string,dose:number,loss:number,
-  before:number,after:number,state:State,reason:string,contact:Operation}
+type ReactionDose={target:string,dose:number,normal:Vec}
+function opposite(q:Operation):ReactionDose|undefined{
+  if(!('event' in q)||q.impact?.otherMass===undefined)return
+  return {target:q.actor,dose:impactDose(q.impact.otherMass,q.impact.speed),normal:q.normal.map(n=>-n||0) as Vec}
+}
+export type Resolution={target:string,incident:string,event:string,cause:string,actor:string,dose:number,loss:number,
+  before:number,after:number,state:State,reason:string,contact:Operation,reaction?:ReactionDose}
 export type Event=({kind:'healthChanged'|'injuryChanged'|'bodyStateChanged'}&Change)|({kind:'resolved'}&Resolution)
 export type Receipt={status:'accepted',id:string,changes:Change[],results:Resolution[]}
 type Result=Receipt|{status:'rejected',reason:string}
 type Cursor={producer:string,serial:number,terms:string,receipt:Receipt}
-export type Saved={ms:number,fraction:number,minute:number,remainder:number,adopted:boolean,bodies:Body[],
+export type Interval={key:string,start:number,end:number|null}
+export type History={id:string,sequence:number,conditions:Interval[]}
+export type Saved={history?:History[],ms:number,fraction:number,minute:number,remainder:number,adopted:boolean,bodies:Body[],
   receipts:Cursor[],completed:string[],wake:string|null}
 const unique=(rows:string[])=>rows.every(key)&&new Set(rows).size===rows.length
 const limit=Number.MAX_SAFE_INTEGER-30000
@@ -24,7 +33,7 @@ function validBody(b:Body){
       zones.includes(last.zone)&&vector(last.point)&&vector(last.normal)&&nonnegative(last.time)&&count(last.dose,200))&&
     unique(b.wounds.map(w=>w.zone+'/'+w.kind))&&b.wounds.every(w=>zones.includes(w.zone)&&w.zone!=='systemic'&&
       ['bruise','cut','burn','fracture'].includes(w.kind)&&['light','moderate','severe'].includes(w.grade)&&
-      key(w.incident)&&count(w.work,20160)&&w.work>0&&[1,2,4].includes(w.care))
+      key(w.incident)&&(w.start===undefined||count(w.start))&&count(w.work,20160)&&w.work>0&&[1,2,4].includes(w.care))
 }
 function validOperation(q:Operation){
   return key(q.incident)&&key(q.producer)&&key(q.target)&&key(q.actor)&&count(q.serial)&&q.serial>0&&count(q.revision)&&
@@ -40,7 +49,7 @@ function validCursor({producer,serial,terms:signature,receipt:r}:Cursor){
     c.target===c.before.key&&c.target===c.after.key&&validBody(c.before)&&validBody(c.after)&&
     c.before.revision+1===c.after.revision&&c.before.maximum===c.after.maximum&&c.before.owner===c.after.owner)&&
     r.results.every(v=>v.incident===v.contact.incident&&v.target===v.contact.target&&v.actor===v.contact.actor&&
-      v.cause===v.contact.cause&&validOperation(v.contact)&&key(v.event)&&
+      v.cause===v.contact.cause&&terms(v.reaction)===terms(opposite(v.contact))&&validOperation(v.contact)&&key(v.event)&&
       ('event' in v.contact?v.event===v.contact.event&&v.dose===severity(v.contact):v.event===v.contact.receipt&&v.dose===0)&&
       count(v.before,100)&&count(v.after,100)&&v.loss===v.before-v.after&&
       ['standing','down','unconscious','critical','dead'].includes(v.state))
@@ -48,7 +57,9 @@ function validCursor({producer,serial,terms:signature,receipt:r}:Cursor){
 export function accepts(value:unknown):value is Saved{
   try{
     const s=value as Saved
-    return count(s.ms,limit)&&nonnegative(s.fraction)&&s.fraction<1&&count(s.minute,limit)&&count(s.remainder,59999)&&
+    return (s.history===undefined||unique(s.history.map(h=>h.id))&&s.history.every(h=>count(h.sequence)&&h.sequence>0&&
+      h.conditions.every(c=>key(c.key)&&count(c.start)&&(c.end===null||count(c.end)&&c.end>=c.start))))&&
+      count(s.ms,limit)&&nonnegative(s.fraction)&&s.fraction<1&&count(s.minute,limit)&&count(s.remainder,59999)&&
       typeof s.adopted==='boolean'&&unique(s.completed)&&unique(s.bodies.map(b=>b.key))&&s.bodies.every(validBody)&&
       (s.wake===null||key(s.wake)&&s.bodies.some(b=>b.key===player&&b.state==='unconscious'))&&
       unique(s.receipts.map(r=>r.producer))&&s.receipts.every(validCursor)
@@ -74,6 +85,7 @@ export class DamageModel{
   private remainder=0
   private bodies=new Map<string,Body>()
   private bindings=new Map<string,Registration>()
+  private handles=new Map<Handle,string>()
   private owners=new Set<string>()
   private cursors=new Map<string,Cursor>()
   private completed=new Set<string>()
@@ -81,7 +93,15 @@ export class DamageModel{
   private delivering=false
   private stopped=false
   private wake:string|null=null
+  private history=new Map<string,History>()
   private physical=false
+  private fallen=new Set<string>()
+  // Most changed records have only calendar work. Never visit those at 60 Hz.
+  private active=new Set<string>()
+  private track(b:Body){
+    if(b.key===player&&b.hp<50||b.state==='down'||b.state==='unconscious')this.active.add(b.key)
+    else this.active.delete(b.key)
+  }
   private checkpoint:()=>void
   private adopted=false
   constructor(saved?:Saved,checkpoint=()=>{}){
@@ -93,12 +113,13 @@ export class DamageModel{
       this.wake=s.wake;this.adopted=s.adopted
       this.cursors=new Map(s.receipts.map(r=>[r.producer,r]))
       this.completed=new Set(s.completed)
+      for(const h of s.history??[])this.history.set(h.id,h)
       for(const b of s.bodies){
         if(b.key===player&&b.state!=='standing'&&!this.wake){
           stand(b,this.ms,this.minute)
           b.revision++
         }
-        this.bodies.set(b.key,b)
+        this.bodies.set(b.key,b);this.track(b)
       }
     }
     this.registerBody({key:player,kind:'player',maximum:100,owner:player})
@@ -117,13 +138,58 @@ export class DamageModel{
   save():Saved{
     this.guard()
     return structuredClone({ms:this.ms,fraction:this.fraction,minute:this.minute,remainder:this.remainder,
-      adopted:this.adopted,bodies:[...this.bodies.values()],receipts:[...this.cursors.values()],
+      adopted:this.adopted,history:[...this.history.values()],bodies:[...this.bodies.values()],receipts:[...this.cursors.values()],
       completed:[...this.completed],wake:this.wake})
   }
   stop(){
     this.stopped=true;this.listeners.clear();this.bindings.clear();this.owners.clear()
     this.bodies.clear();this.cursors.clear();this.completed.clear()
+    this.history.clear();this.handles.clear();this.active.clear();this.fallen.clear()
   }
+  importConditions(h:History){
+    this.guard()
+    if(this.delivering||(this.history.get(h.id)?.sequence??0)>=h.sequence)return false
+    this.history.set(h.id,structuredClone(h))
+    return true
+  }
+  conditions(id:string,now:number){
+    this.guard()
+    const b=this.bodies.get('resident:'+id),old=this.history.get(id)
+    if(!b&&!old)return
+    const rows=old?structuredClone(old.conditions):[]
+    if(b){
+      for(const w of b.wounds){
+        const start=Math.max(0,now-this.minute+(w.start??this.minute))
+        rows.push({key:w.kind+'/'+w.zone,start,end:b.state==='dead'?null:now+Math.ceil(w.work/w.care)})
+      }
+      if(b.state!=='standing')rows.push({key:b.state,start:now,end:b.state==='critical'?now+b.due!-this.minute:null})
+    }
+    return rows
+  }
+  // One-way conversion of M1's numeric resident key, only after resolving its author.
+  migrate(old:string,id:string){
+    this.guard()
+    const b=this.bodies.get(old)
+    if(!b||old===id||b.kind!=='resident'||this.body(id)||this.delivering)return false
+    this.bodies.delete(old);this.active.delete(old)
+    const next={...b,key:id}
+    this.bodies.set(id,next);this.track(next)
+    return true
+  }
+  hasBody(id:string){this.guard();return this.bodies.has(id)||this.bindings.has(id)}
+  stateOf(id:string){this.guard();return this.bodies.get(id)?.state??'standing'}
+  bindPhysics(h:Handle,id:string){
+    this.guard()
+    if(!h||!this.hasBody(id)||this.handles.has(h))throw Error('Invalid actor handle')
+    this.handles.set(h,id)
+    let live=true
+    return ()=>{
+      if(live&&this.handles.get(h)===id)this.handles.delete(h)
+      live=false
+    }
+  }
+  unbindPhysics(h:Handle){this.guard();this.handles.delete(h)}
+  boundKey(h:Handle){this.guard();return this.handles.get(h)}
   registerBody(r:Registration){
     this.guard()
     const prior=this.bodies.get(r.key)
@@ -221,9 +287,11 @@ export class DamageModel{
           return rejected('unavailable')
         completed.add(event)
         treat(b,q,this.ms,this.minute)
+        if(!before&&this.fallen.has(b.key)){b.state='down';b.due=this.ms}
       }
       drafts.set(q.target,b)
-      results.push({target:q.target,incident:q.incident,event,cause:q.cause,actor:q.actor,dose,loss:before-b.hp,
+      const reaction=opposite(q)
+      results.push({...(reaction?{reaction}:{}),target:q.target,incident:q.incident,event,cause:q.cause,actor:q.actor,dose,loss:before-b.hp,
         before,after:b.hp,state:b.state,reason:b.state==='standing'?'standing':!b.hp?'zero':q.cause,contact:q})
     }
     const changes:Change[]=[]
@@ -235,7 +303,10 @@ export class DamageModel{
     }
     const receipt:Receipt=freeze({status:'accepted',id:JSON.stringify(actions.map(q=>[q.producer,q.serial])),changes,results})
     if(!commit)return receipt
-    for(const c of changes)this.bodies.set(c.target,drafts.get(c.target)!)
+    for(const c of changes){
+      const b=drafts.get(c.target)!
+      this.bodies.set(c.target,b);this.track(b)
+    }
     for(const [producer,n] of next)this.cursors.set(producer,{producer,serial:n-1,terms:signature,receipt})
     for(const event of completed)this.completed.add(event)
     if(this.hp>0)this.wake=null
@@ -265,17 +336,19 @@ export class DamageModel{
   private update(b:Body,next:Body){
     if(!count(b.revision+1))throw RangeError('Revision exhausted')
     next.revision++
-    this.bodies.set(b.key,next)
+    this.bodies.set(b.key,next);this.track(next)
     return {target:b.key,before:view(b),after:view(next)}
   }
   private expire(minutes=0,checkpoint=true){
     const changes:Change[]=[]
-    for(const b of this.bodies.values()){
-      const self=b.key===player
-      if(!minutes&&(b.due===null||b.due>this.ms||b.state==='critical'||self&&this.held)&&
+    for(const id of minutes?this.bodies.keys():this.active){
+      const b=this.bodies.get(id)!
+      if(b.state==='dead')continue
+      const self=b.key===player,held=self?this.held:this.fallen.has(id)
+      if(!minutes&&(b.due===null||b.due>this.ms||held&&(self||b.hp>0))&&
         !(self&&b.hp>0&&b.hp<50&&b.regen<=this.ms))continue
       const next=structuredClone(b)
-      elapse(next,this.ms,this.minute,minutes,self&&this.held)
+      elapse(next,this.ms,this.minute,minutes,held)
       if(terms(next)!==terms(b))changes.push(this.update(b,next))
     }
     if(changes.length){
@@ -289,7 +362,7 @@ export class DamageModel{
     // Retain fractions between 60/120 Hz frames, removing machine noise at integer boundaries.
     const t=this.fraction+dt*1000,whole=Math.floor(t+1e-9)
     this.ms+=whole;this.fraction=Math.max(0,t-whole)
-    if(whole)this.expire()
+    if(whole&&this.active.size)this.expire()
   }
   calendar(milliseconds:number){
     this.guard()
@@ -300,9 +373,30 @@ export class DamageModel{
     if(minutes)this.expire(minutes)
   }
   // The physical owner supplies the first supported return, including low movement.
-  holdPhysical(){this.guard();this.physical=true}
-  returned(){
+  holdPhysical(id=player){
     this.guard()
+    if(id===player)this.physical=true
+    else if(this.bodies.has(id))this.fallen.add(id)
+  }
+  // Losing an actor does not count as a supported return. Its remaining
+  // medical deadline still runs offscreen.
+  releasePhysical(id:string){
+    this.guard()
+    this.fallen.delete(id)
+  }
+  returned(id=player){
+    this.guard()
+    if(id!==player){
+      if(!this.fallen.delete(id))return
+      const b=this.bodies.get(id)
+      if(b?.state==='down'){
+        const next=structuredClone(b)
+        stand(next,this.ms,this.minute)
+        this.publish([this.update(b,next)],[])
+        this.checkpoint()
+      }
+      return
+    }
     if(!this.physical)return
     this.physical=false
     this.releasePlayer()

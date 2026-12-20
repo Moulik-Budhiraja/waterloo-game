@@ -3,13 +3,12 @@
 export function probe({trial}){
   const {city,p,crowd,phys,controls}=walk,model=city.damage
   if(!model||model!==crowd.encounters.model)throw Error('Damage owner unavailable')
-  const target='resident:100064',producer='trial-'+trial,trace=[]
+  const target=crowd.encounters.register(100064),producer='trial-'+trial,trace=[]
   let prior,blocked=false,unbound=false
   const visible=city.life.visible.bind(city.life),falls=phys.bodies.falls,down=falls.playerDown.bind(falls)
   city.life.visible=(...a)=>!blocked&&visible(...a)
   falls.playerDown=(...a)=>!unbound&&down(...a)
   model.bindOwner(producer)
-  if(!model.readBody(target))model.registerBody({key:target,kind:'resident',maximum:100,owner:'resident'})
   model.subscribe(events=>trace.push({ms:model.now,events}))
   const start=model.now
   const snapshot=()=>({
@@ -21,6 +20,7 @@ export function probe({trial}){
     storage:model.storage,episode:city.state.data.health,clock:model.minutes,product:city.life.product,left:city.life.portions
   })
   walk.damageProbe={
+    target,producer,
     reset(){return location.reload()},
     bind:r=>model.registerBody(r),
     fault(kind,flag=true){
@@ -32,7 +32,7 @@ export function probe({trial}){
     submit(cause,details={}){
       const serial=model.next(producer),incident=producer+'/'+serial
       const q={producer,serial,incident,cause,target:'player',actor:'fixture',revision:model.readBody().revision}
-      const aid=['snack','solid','cone','drink','rest','professional','firstAid'].includes(cause)
+      const aid=['snack','solid','cone','drink','rest','professional','firstAid','veterinary'].includes(cause)
       if(cause!=='repeat')prior={...q,...(aid?{receipt:incident}:
         {event:incident,point:[p.x,p.y+1.3,p.z],normal:[1,0,0],zone:'torso',time:model.now}),...details}
       const receipt=model.applyBatch([prior])

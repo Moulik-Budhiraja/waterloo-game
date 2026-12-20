@@ -3,6 +3,8 @@ import type {GameClock} from '../game-clock/index.ts'
 import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import type {SaveState} from '../save-state/service.ts'
 import {player} from './body.ts'
+import {contact,impacts} from './impacts.ts'
+import {population,companions} from './population.ts'
 import {accepts,DamageModel,type Saved} from './model.ts'
 export {DamageModel}
 export type * from './body.ts'
@@ -30,6 +32,8 @@ function calendar(ctx:Context,model:DamageModel){
 function install(ctx:Context,model:DamageModel){
   const {city,player:p,controls,people}=ctx,e=people.encounters,life=city.life
   const previous=e.model
+  ctx.onCleanup(model.bindOwner('physics-and-ragdoll'))
+  const syncAnimals=companions(ctx,model)
   let solver:PhysicsService|undefined,off:(()=>void)[]=[]
   // Throws reports the first resident on a consumed flight before this listener
   // sees the same event. Resolve the legacy report with that event's mass and speed.
@@ -40,7 +44,9 @@ function install(ctx:Context,model:DamageModel){
     for(const stop of off.splice(0))stop()
     solver=next
     pending=undefined
+    const bridge=impacts(ctx,next,model)
     off.push(next.on('impact',event=>{
+      bridge.impact(event)
       const report=pending
       pending=undefined
       if(!report||!event.b||!event.point||!event.normal)return
@@ -50,19 +56,13 @@ function install(ctx:Context,model:DamageModel){
       if(source.owner!=='throws')return
       const state=next.read(source)
       if(!state)return
-      const contacts=event.contacts??[],side=a?1:0
-      const best=[...contacts].sort((u,v)=>v.impulse-u.impulse||u.parts[side].localeCompare(v.parts[side]))[0]
-      const part=best?.parts[side]??'',left=part.endsWith('L')
-      const zone=/Head/.test(part)?'head':/Arm|Hand/.test(part)?left?'leftArm':'rightArm':
-        /Leg|Foot/.test(part)?left?'leftLeg':'rightLeg':'torso'
-      const [nx,ny,nz]=best?.normal??event.normal
-      const speed=Math.max(event.closing??0,...contacts.map(c=>c.closing))
-      city.hit(r,point,{point:best?.point??event.point,normal:a?[nx,ny,nz]:[-nx,-ny,-nz],zone,
-        impact:{mass:state.mass,speed,down:!!next.falls?.owns(r.id)}})
+      city.hit(r,point,contact(event,a?1:0,state.mass,75,!!next.falls?.owns(r.id)))
     }))
-    for(const kind of ['recovered','low'] as const)off.push(next.on(kind,event=>{
-      if(event.a.id===player)model.returned()
+    for(const kind of ['recovered','low','down'] as const)off.push(next.on(kind,event=>{
+      if(event.a.id===player&&kind!=='down')model.returned()
+      else bridge.actor(event)
     }))
+    for(const kind of ['contactEnd','removed','fault'] as const)off.push(next.on(kind,bridge.end))
   }
   ctx.onCleanup(()=>{
     for(const stop of off.splice(0))stop()
@@ -103,6 +103,7 @@ function install(ctx:Context,model:DamageModel){
     ctx.signal.throwIfAborted()
     connect()
     model.advance(dt)
+    if(solver)syncAnimals?.(solver,dt)
     advanced=true
   }
   life.portionTaken=(kind,receipt)=>{
@@ -117,7 +118,7 @@ function install(ctx:Context,model:DamageModel){
   }
 }
 export default {
-  id:'damage-model',requires:['physics-and-ragdoll','save-state','game-clock'],
+  id:'damage-model',requires:['physics-and-ragdoll','save-state','game-clock','resident-model'],
   version:1,scope:'world',accepts,
   setup(ctx){
     const store=ctx.get<SaveState>('save-state')
@@ -128,10 +129,12 @@ export default {
     calendar(ctx,model)
     model.adopt(ctx.city.state.data.health)
     const update=install(ctx,model)
+    const sync=population(ctx,model)
     let initial=true
     return {service:model,save:()=>model.save(),update({dt}){
       update(dt)
       if(initial){initial=false;model.resumeWake();ctx.checkpoint()}
+      sync()
     }}
   }
 } satisfies Thing

@@ -130,10 +130,11 @@ export class PetWalk{
   return true
  }
  permitted=()=>true
+ private available(){return this.crowd.dogs?.available?.(profile(this.s).name)!==false}
  offer(p:Walker){
-  if(!this.permitted())return
+  if(!this.permitted()||!this.available())return
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
-  const choice=(id:string,text:Reference)=>({text,label:english(text),pet:id,revision:rev,perform:()=>{if(!this.permitted())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
+  const choice=(id:string,text:Reference)=>({text,label:english(text),pet:id,revision:rev,perform:()=>{if(!this.permitted()||!this.available())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
    if(command(s,id,rev)){
     if(id==='groceries')this.city?.record(words('pet-walk.history.groceries-for-mina'),-6.50,'grocer',undefined,s.money.grocer-650)
     this.save()
@@ -169,7 +170,7 @@ export class PetWalk{
  }
  statusText(p:Walker){
   const s=this.s,d=profile(s)
-  if(s.phase==='idle'||!this.near(p,s.t,14)&&!this.near(p,0,14)&&s.phase!=='missing')return
+  if(!this.available()||s.phase==='idle'||!this.near(p,s.t,14)&&!this.near(p,0,14)&&s.phase!=='missing')return
   const name=literal(d.name),trust={mina:s.people.Mina.trust,name,trust:pet(s).trust}
   if(s.phase==='talk')return ref('pet.hud.study',{name})
   if(s.phase==='accepted')return fixed('pet.hud.start')
@@ -204,6 +205,10 @@ export class PetWalk{
   this.moving=false
   if(forward<=.1)this.stopForward=false
   if(s.phase==='idle'||s.phase==='closed')return false
+  if(!this.available()){
+   if(s.phase==='walking'||taking||s.fitting)this.leave()
+   return false
+  }
   const driving=s.phase==='walking'
   if(driving&&(!this.open||!this.near(p,s.t,1.7)))interrupt(s)
   const start=this.at(0)
@@ -262,7 +267,7 @@ export class PetWalk{
     this.contact=first.distanceTo(second)<.025
    }
   }
-  if(!this.near(p,s.t,48))return
+  if(!this.near(p,s.t,48)||!this.available())return
   const index=s.index
   if(!this.slots[index]&&!this.loading.has(index)){
    this.loading.add(index)
@@ -305,6 +310,7 @@ export class PetWalk{
   const rest=s.t%cycle-this.route.span/d.speed
   const f=Math.max(0,Math.min(1,(rest-.81)/1.229))
   const arc=(Math.floor(s.t/cycle)+f*f*(3-2*f))*Math.PI*Math.hypot(.76,.4775)
+  c.dogs.body?.(d.name,q.x,floor(q.x,q.z),q.z)
   slot.pose(owner?this.owner:this.avatar,q.x,floor(q.x,q.z),q.z,q.a,{lead:.4775,scale:1,chance:0},((q.phase+arc)/d.stride)%1,cord,!this.moving||s.phase==='pending'||rest>=0&&(f===0||f===1),s.end?new Vector3(...s.end):undefined)
  }
 }
