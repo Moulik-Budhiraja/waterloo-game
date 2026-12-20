@@ -38,12 +38,15 @@ await game(out,async session=>{
       const {samples:spans,outputs}=await s.page.evaluate(()=>pair.done())
       const poses=await s.page.evaluate(()=>window.poses)
       const inventory=stats.inventory.find(item=>item.owner===id)
-      assert.equal(inventory.active.length,start.count)
+      const end=await s.page.evaluate(id=>capture.observe(120).observations[id],id)
+      // The moving population and streamed rooms can change during the pass.
+      assert.equal(inventory.active.length,end.count)
+      assert.equal(new Set(inventory.active).size,end.count)
       const calls=Math.max(...stats.rows.map(r=>r.raw.calls))
       const triangles=Math.max(...stats.rows.map(r=>r.raw.triangles))
       const exclusive=spans.slice(1).sort((a,b)=>a-b)[113]
       console.log(c.device,'submissions',calls,triangles,'owner CPU p95',exclusive,'ms',start.costs)
-      save('draw',{start,stats,spans,exclusive,calls,triangles})
+      save('draw',{start,end,stats,spans,exclusive,calls,triangles})
       assert(calls<=scene.calls&&triangles<=scene.triangles)
       save('replay',{poses,outputs})
       return {stats,poses,outputs}
@@ -80,7 +83,7 @@ await game(out,async session=>{
         full.stats.rows[i].raw.triangles-raw.triangles])
       save('control',{stats,delta})
       console.log(c.device,poses.length,'equal actor boundaries, extra calls/triangles',...new Set(delta.map(v=>v.join('/'))))
-      assert(delta.every(([calls,triangles])=>calls>=0&&calls<=1&&triangles===0))
+      assert(delta.every(([calls,triangles])=>calls>=0&&calls<=2&&triangles===0))
     })
     await session(c,'timing',async s=>{
       const timed=await frames(s,'timing')

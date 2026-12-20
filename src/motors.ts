@@ -86,12 +86,18 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
             if(typeID==4.){
               // Night tails and brake lights occupy the red lenses. The
               // white front strips switch from DRL to a brighter low beam.
+              #ifdef NIGHT_LIGHTS
+              vec3 front=nightLens(wp,4,.85).rgb*smoothstep(.18,.56,diffuseColor.b)*2.88;
+              vec3 back=nightLens(wp,5,.85).rgb*3.137;
+              outgoingLight+=lamps.x*mix(front,back,lamps.y)+3.38*lamps.w*nightLens(wp,6,.85).rgb;
+              #else
               float low=max(smoothstep(.03,.67,night),smoothstep(.13,.73,coating));
               float white=smoothstep(.18,.56,diffuseColor.b);
               vec3 front=vec3(.957,.962,1.)*white*(.45+2.43*low);
               vec3 back=vec3(.727,.015,.004)*low+vec3(2.41,.037,.009)*lamps.z;
               outgoingLight+=lamps.x*mix(front,back,lamps.y);
               outgoingLight+=vec3(3.38,.822,.018)*lamps.w;
+              #endif
             }
           }
       }
@@ -154,7 +160,7 @@ export class Motors {
   private rain={value:0}
   private sun={value:new T.Vector3(.69,.58,.72).normalize()}
   private lastSky=new T.Vector2()
-  private beams?:Beams
+  readonly beams?:Beams
   private occupied?:RoadCar
   private coating=-1
   weather(night:number,rain:number,sunDirection?:T.Vector3,occupied?:RoadCar,wetness?:number){
@@ -255,17 +261,22 @@ export class Motors {
       this.moved=true
     }
   }
-  drive(cars:RoadCar[],x:number,z:number,time:number){
+  drive(cars:RoadCar[],x:number,z:number,time:number,population:RoadCar[]=cars){
     // Rows below parked[i] are uploaded only on a spatial refresh.
     this.shade.count=this.shadows
     const beams=this.beams
     beams?.begin(this.night.value,this.rain.value)
+    const flash=(d:RoadCar)=>(time+d.priority)% .846<.42?d.blinker:0
+    if(beams?.shared)for(const d of population){
+      const distance=Math.hypot(x-d.x,z-d.z)
+      beams.vehicle(d,distance,flash(d),d===this.occupied&&this.coating>=0?this.coating:this.rain.value)
+    }
     for(let i=0;i<8;i++)this.bins[i].count=this.parked[i]
     for(const d of cars){
       const rr=(x-d.x)**2+(z-d.z)**2,i=d.body+(rr<69**2?0:4)
       const b=this.bins[i]
       if(b.count===b.instanceMatrix.count)continue
-      const signal=(time+d.priority)% .846<.42?d.blinker:0
+      const signal=flash(d)
       const n=b.count++
       this.receivers[i][n]=d.matrix
       const wet=b.geometry.getAttribute('_wet') as T.InstancedBufferAttribute
@@ -275,7 +286,7 @@ export class Motors {
       wet.setX(n,d===this.occupied?this.coating:-1)
       wet.needsUpdate=true
       this.state[i].setXYZW(n,Math.cos(d.wheel),Math.sin(d.wheel),1+d.brake,signal)
-      if(beams&&rr<106**2)beams.vehicle(d,Math.sqrt(rr))
+      if(beams&&!beams.shared&&rr<106**2)beams.vehicle(d,Math.sqrt(rr))
       b.setColorAt(n,this.color.setHex(d.coat))
       b.setMatrixAt(n,d.matrix)
       if(rr<136**2&&this.shade.count<this.shade.instanceMatrix.count)this.shade.setMatrixAt(this.shade.count++,d.matrix)

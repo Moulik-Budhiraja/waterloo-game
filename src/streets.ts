@@ -1,3 +1,4 @@
+import {signalHead,signalColours} from './things/night-light-rendering/surfaces.ts'
 import {headSlot} from './things/junction-control-and-signal-timing/plan.ts'
 import {clayfield,clayfieldCurbs} from './clayfield.ts'
 import {brickerEntrance} from './bricker.ts'
@@ -161,7 +162,7 @@ function head(m:Batch,x:number,y:number,z:number,phase:number,slot:number){
       const h=(i-1)*.371,r=i===2?.151:.136
       m.tube([0,h,.047],[0,h,.081],r+.026,r+.022,black,12)
       const idx=m.kinds.length
-      const add=(dx:number,dy:number)=>m.add([dx,h+dy,.085],[0,0,1],[0x35ed8a,0xffad15,0xff2415][i],144,phase,slot<0?i:i+4*(slot+1))
+      const add=(dx:number,dy:number)=>m.add([dx,h+dy,.085],[0,0,1],signalColours[i],144,phase,slot<0?i:i+4*(slot+1))
       add(0,0)
       for(let j=0;j<=14;j++){
         const a=pi*j/7
@@ -183,6 +184,13 @@ function head(m:Batch,x:number,y:number,z:number,phase:number,slot:number){
 function trafficSignal(site:CampusProps,signal:Signal,slot=headSlot(signal)){
   const {p:[x,z],a,span,group,offset,name}=signal
   const ground=site.plan.terrain.at(x,z),phase=offset+group*33
+  const hang=span>6.1?[span,span-3.38]:[span]
+  const heads=hang.map(d=>[-d,5.561,.178]).concat([[-.362,3.394,.018]])
+  const channel=(i:number)=>slot<0?-1:slot+i
+  for(const [i,[u,h,v]] of heads.entries()){
+    const [east,south]=local(x,z,a-pi/2,u,v+.085)
+    signalHead(site.physics,east,ground+h,south,phase,channel(i))
+  }
   site.physics.outdoor.circle(x,z,.203,ground-.34,6.91)
   site.add(x,z,m=>m.frame(x,ground,z,a-pi/2,()=>{
     m.post(0,-.268,0,.497,.286,concrete,12,.283,STONE)
@@ -191,13 +199,8 @@ function trafficSignal(site:CampusProps,signal:Signal,slot=headSlot(signal)){
     m.tube([0,6.31,0],[-span-.12,6.615,0],.102,.047,metal,8,STEEL)
     m.tube([0,5.17,0],[-span*.544,6.475,0],.067,.044,metal,7,STEEL)
     m.box(-.024,6.284,0,.317,.342,.278,steel,STEEL)
-    const hang=span>6.1?[span,span-3.38]:[span]
-    for(const d of hang){
-      m.post(-d,5.991,0,.674,.043,metal,7)
-      head(m,-d,5.561,.178,phase,slot)
-      if(slot>=0)slot++
-    }
-    head(m,-.362,3.394,.018,phase,slot)
+    for(const d of hang)m.post(-d,5.991,0,.674,.043,metal,7)
+    for(const [i,[u,h,v]] of heads.entries())head(m,u,h,v,phase,channel(i))
     for(const y of [2.911,3.876])m.tube([0,y,0],[-.385,y,0],.033,.033,metal,6)
     const w=clamp(name.length*.142,1.669,3.121)
     m.box(-.44-w/2,5.761,.141,w+.088,.466,.088,pewter,STEEL)

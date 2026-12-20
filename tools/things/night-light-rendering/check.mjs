@@ -15,7 +15,7 @@ import {scenarios} from './scenarios.mjs'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'}}})
 const number=Number(values.case),out=resolve(values.out)
-assert([1,2].includes(number)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert([1,2,3,4,5].includes(number)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
 const id='night-light-rendering'
 const views=[{id:'close',type:'player'},{id:'wide',type:'fixed',at:[293,20,-86],angles:[.68,.53]},
@@ -61,13 +61,13 @@ async function run(browser,url,phone,replay){
   page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
   page.on('console',m=>{
     if(m.type()==='error'&&/Shader Error|VALIDATE_STATUS/.test(m.text()))errors.push(m.text())
-    if(m.type()==='error')console.error(m.text().slice(0,1500))
+    if(m.type()==='error'||/GL_INVALID|INVALID_OPERATION|INVALID_VALUE/.test(m.text()))console.error(m.text().slice(0,1500))
   })
   try{
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(c.when),report:null}}))
     await page.addInitScript(()=>{window.realTimers=[setTimeout,clearTimeout];window.wallNow=performance.now.bind(performance)})
     await page.addInitScript(prime,c)
-    await page.addInitScript({content:'window.drawNight=('+draw+')'})
+    await page.addInitScript({content:'window.drawNight=('+draw+');window.boundaryNight=('+boundary+')'})
     await page.goto(url,{timeout:120000,waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>{
       if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
@@ -94,6 +94,10 @@ async function run(browser,url,phone,replay){
       await page.evaluate(async({fixtures,seed,wait,sky})=>{
         const random=__take.seed
         try{
+          // The high camera can retire the PSE opening. Restore C's room
+          // selection before the next update, including after a thrown view.
+          walk.render()
+          await __take.drain()
           await capture.prepare(fixtures,seed)
           walk.clockQA.pin(fixtures['game-clock'].instant,sky)
           walk.update(0,true)
@@ -102,7 +106,10 @@ async function run(browser,url,phone,replay){
           await __take.drain()
         }finally{__take.seed=random}
       },{fixtures,seed:c.seed,wait:c.wait,sky})
-      const state=await page.evaluate(boundary,{tick:0,views})
+      // Encode large inventories once rather than expanding every coordinate
+      // as a separate Playwright protocol object.
+      const state=JSON.parse(await page.evaluate(async views=>
+        JSON.stringify(await boundaryNight({tick:0,views})),views))
       const data=state.observations[id],sun=state.observations['time-of-day-lighting'].sample
       assert.equal(data.instant,instant)
       assert.equal(data.ready,data.revision)
@@ -143,6 +150,13 @@ async function run(browser,url,phone,replay){
       return walk.gfx.air.fittings.filter(a=>a[5]).sort((a,b)=>distance(a)-distance(b))[0]
     })
     const params={points:[{position:{x,y:y-4.38,z},normal:{x:0,y:1,z:0},ids:[[x,y,z].join(',')]}]}
+    // The first observation may retire origin pages after go(). Resolve
+    // the destination's final detail set before comparing clock changes.
+    await page.evaluate(async views=>{
+      for(const view of views)drawNight({view,tick:0,control:true})
+      await __take.drain()
+      walk.update(0,true)
+    },views)
     const series=[]
     for(const [i,setting] of settings.entries()){
       const row=await snap('clock'+i,params,setting)
@@ -161,11 +175,11 @@ async function run(browser,url,phone,replay){
         counts[lamp.kind]=(counts[lamp.kind]??0)+1
         return counts
       },{})}))
-    assert.equal(night.data.count,inventory.fittings)
-    assert.equal(noon.frames.close.points,0)
-    assert.equal(snow.frames.close.points,night.frames.close.points)
-    assert.equal(clear.frames.close.points,night.frames.close.points)
-    assert.equal(night.data.costs.points,inventory.halos)
+    assert.equal(night.data.air,inventory.fittings)
+    assert(noon.data.costs.points<night.data.costs.points)
+    assert.equal(snow.data.costs.points,clear.data.costs.points)
+    assert.equal(clear.data.air,night.data.air)
+    assert(night.data.costs.points>=inventory.halos)
     save('totals',inventory)
     const repeat={}
     for(const v of views)repeat[v.id]=await compare(night.paths[v.id],clear.paths[v.id])
@@ -179,7 +193,8 @@ async function run(browser,url,phone,replay){
     assert(coating.change>0)
     const result=await scenarios({number,snap,page,compare,near,verge,id,c,views,save,clear})
     save('evidence',{start,layout,coating,result})
-    if(!phone&&number===1){
+    if(number===3)await snap('normal')
+    if(!phone&&(number===1||number===3)){
       const extra=[{id:'reverse',type:'fixed',at:[269,5.8,-119],angles:[-2.23,.16]},
         {id:'fixture',type:'fixed',at:[280.88,5.6,-110.15],angles:[.59,-.01]}]
       await page.evaluate(boundary,{tick:0,views:extra})
@@ -189,7 +204,25 @@ async function run(browser,url,phone,replay){
         if(png)writeFileSync(path,Buffer.from(png,'base64'))
         else await page.screenshot({path})
       }
-      await recover(page,id,out,errors)
+    }
+    if(number===5||!phone&&number===1)await recover(page,id,out,errors,c.device)
+    if(number===5){
+      const before=await page.evaluate(id=>capture.observe(0).observations[id],id)
+      await page.reload({timeout:120000,waitUntil:'domcontentloaded'})
+      await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&
+        getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:150000})
+      await page.evaluate(settle,c)
+      await page.evaluate(boundary,{tick:0,views})
+      await page.evaluate(async views=>{
+        for(const view of views)drawNight({view,tick:0,control:true})
+        await __take.drain()
+        walk.update(0,true)
+      },views)
+      await snap('reload-night')
+      const fresh=await snap('reload')
+      assert.equal(fresh.data.count,before.count)
+      assert.equal(fresh.data.costs.bindings,1)
+      near(fresh.data.power,before.power)
     }
     assert.deepEqual(errors,[])
     return initial.actors

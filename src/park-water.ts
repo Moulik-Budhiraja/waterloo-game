@@ -1,3 +1,4 @@
+import {receiver} from './things/night-light-rendering/material.ts'
 import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
@@ -112,7 +113,11 @@ const shader={
       vec3 jets=vec3(1088.92,-.914,389.577)-world;
       float sheen=pow(max(dot(normalize(jets),R),0.),66.);
       vec3 hue=.546+.454*cos(vec3(.21,2.78,4.391)+clock*.923);
+      #ifdef NIGHT_LIGHTS
+      water+=nightLens(world+jets,8,12.).rgb*sheen*68./(36.+dot(jets,jets));
+      #else
       water+=twilight*hue*sheen*68./(36.+dot(jets,jets));
+      #endif
       #ifdef VIEW_COLUMN
         gl_FragColor=vec4(water,1.);
       #else
@@ -164,6 +169,7 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
   }
   const surface=mobile?new T.Mesh(geometry,new T.ShaderMaterial({...shader,uniforms:T.UniformsUtils.clone(shader.uniforms)})):
     new Reflector(geometry,{textureWidth:512,textureHeight:288,multisample:0,clipBias:.00019,shader})
+  receiver(air,surface.material as T.ShaderMaterial,'water')
   surface.name='Silver Lake'
   surface.position.set(1110,silverLevel,428)
   surface.rotation.x=-Math.PI*.5

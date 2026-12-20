@@ -19,6 +19,11 @@ vec3 probe=texture2D(lightAtlas,uvRoom).rgb;
 float height=vPoint.y-roomSize.x;
 float below=1.-smoothstep(.04,1.06,height);
 float pool=clamp(probe.r*1.076,0.,1.);
+#ifdef NIGHT_LIGHTS
+// A map has no per-emitter channels. Once its room is bound the red channel
+// is superseded in full. Green visibility and blue ceiling detail survive.
+pool*=1.-roomSize.w;
+#endif
 float ao=probe.g*(.102+.723*below);
 float up=max(0.,n.y);
 float art=step(abs(m-15.),.1)+step(abs(m-24.),.1);
@@ -27,7 +32,7 @@ float facing=clamp(.91+.13*n.y,.68,1.);
 float retail=roomSize.z;
 float daylight=smoothstep(.727,1.,1.-uvRoom.y)*retail*(1.-twilight);
 vec3 localLamp=mix(vec3(.905,.898,.853),vec3(1.158,1.017,.842),retail);
-vec3 bounce=(.19+pool*.514+twilight*(.172+.134*pool))*localLamp*facing+daylight*vec3(.037,.079,.172);
+vec3 bounce=(.19+pool*.514+twilight*(.172+.134*pool))*localLamp*facing*(1.-roomSize.w)+daylight*vec3(.037,.079,.172);
 // Open sky tints whatever faces up. A satin basin indoors takes the colour
 // of the room's lamps instead, so most of that tint is taken out.
 if(m==180.)outgoingLight=mix(outgoingLight,vec3(dot(outgoingLight,vec3(.299,.587,.114))),.85);
@@ -43,6 +48,9 @@ if(m!=8.&&n.y>.7&&above>.36){
   float softness=1.+(1.-glossy)*.71;
   vec3 ref=textureLod(lightAtlas,uv,softness).rgb;
   float shine=ref.b*ref.b*.83+.096*ref.r;
+  #ifdef NIGHT_LIGHTS
+  if(roomSize.w>.5)shine=ref.b*ref.b*.83*nightLens(aim,1,1.5).a;
+  #endif
   lit+=localLamp*valid*shine*glossy*(.612+.694*fresnel);
 }
 if(m==14.||m==11.||m==35.||m==27.){
@@ -58,13 +66,18 @@ if(m==180.){
   float streak=pow(max(0.,1.-off*off),20.)*max(0.,dot(n,half_));
   lit+=(.03+.2*streak)*vec3(1.,.955,.875)*pool;
 }
+#ifdef NIGHT_LIGHTS
+if(m==8.)lit+=nightLens(vPoint,1,3.5).rgb*.92;
+#else
 if(m==8.)lit+=diffuseColor.rgb*.92;
+#endif
 outgoingLight=mix(lit,outgoingLight,.25*art+.13*lighting);
 `
 
 const neutral=new T.DataTexture(new Uint8Array([91,10,1,255]),1,1)
 neutral.needsUpdate=true
 type RecordMap={used:number,refs:number,sampler:{value:T.Texture},ready:Promise<void>}
+export const roomResponses=new WeakMap<Room,T.Vector4>()
 export class LightPool {
   maps=new Map<string,RecordMap>()
   epoch=0
@@ -110,6 +123,7 @@ export class LightPool {
       roomExtents:{value:new T.Vector4(x0,z0,1/(x1-x0),1/(z1-z0))},
       roomSize:{value:new T.Vector4(r.y,r.h,+!!r.l.b.shop,0)}
     }
+    roomResponses.set(r,uniforms.roomSize.value)
     return {uniforms,release:entry.release,ready:entry.ready}
   }
 }

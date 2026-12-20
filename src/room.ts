@@ -1,3 +1,4 @@
+import {buildings} from './things/night-light-rendering/anchors.ts'
 import {record as recordSign,separate as separateSigns} from './things/room-plates/inventory.ts'
 import {clinicPublic,clinicInside,clinicCeiling} from './eye-clinic-plan.ts'
 import {optometry,optWalkPlate,optSection} from './optometry-plan.ts'
@@ -281,6 +282,7 @@ export class Room {
   }
   render(glass:T.Material){
     const {m,group}=this
+    buildings.set(group,this.l.b.id)
     group.position.set(this.origin[0],this.y,this.origin[1]);group.rotation.y=this.yaw
     const light=this.gfx.lights.acquire(this)
     const material=this.gfx.material(undefined,light)

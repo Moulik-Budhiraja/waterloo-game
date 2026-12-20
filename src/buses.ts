@@ -1,3 +1,4 @@
+import {animated} from './things/night-light-rendering/anchors.ts'
 import {travel} from './things/surface-weather-layer/vehicles.ts'
 import * as T from 'three'
 import {local} from './geo.ts'
@@ -222,6 +223,7 @@ export function buses(site:CampusProps,glass:Batch){
 function movingCoach(site:CampusProps,t:Trip){
   const {x,y,z,u,v,angle,span}=t
   const windows=new Batch(),body=new Batch(),group=site.coachGroup
+  animated.set(group,'coach')
   travel(group,x,y+3.3,z)
   const points=passengerArea(site,t,windows)
   body.frame(x,y,z,angle,()=>bus(body,site.gfx,t))

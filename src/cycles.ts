@@ -1,3 +1,4 @@
+import {animated,socketsByOwner} from './things/night-light-rendering/anchors.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {fixed,english,phrase,revision} from './things/localized-text-system/screen.ts'
 import * as T from 'three'
@@ -507,6 +508,8 @@ export class Cycles {
    for(const s of ['Light','Brake']){
     const lamp=part(s) as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
     if(!lamp.userData.unique){lamp.material=lamp.material.clone();lamp.userData.unique=true}
+    animated.set(lamp,'cycle')
+    socketsByOwner.set(lamp,i+'/'+s)
     lamp.material.emissive.setHex(on?(s==='Light'?0xfff9ce:this.speed?0x770000:0xff1100):0)
    }
   })

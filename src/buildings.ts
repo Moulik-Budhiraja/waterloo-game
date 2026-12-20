@@ -1,3 +1,5 @@
+import {buildings} from './things/night-light-rendering/anchors.ts'
+import {receiver} from './things/night-light-rendering/material.ts'
 import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
 import {layoutLabel} from './things/campus-building-registry/presentation.ts'
 import {graduateSteps} from './graduate-steps.ts'
@@ -482,6 +484,16 @@ export class Architecture {
               diffuseColor.a=mix(tint+.067*fr,.984,fade);
             }
           }
+          #ifdef NIGHT_LIGHTS
+          if(all(greaterThanEqual(glassPoint.xz,nightArea.xy))&&all(lessThanEqual(glassPoint.xz,nightArea.zw))){
+            if(gl_FrontFacing){
+              vec4 light=nightLens(glassPoint,2,4.);
+              float coverage=smoothstep(16.,42.,distance(glassPoint,cameraPosition));
+              outgoingLight+=light.rgb*coverage;
+              diffuseColor.a=max(diffuseColor.a,light.a*coverage*.64);
+            }
+          }else
+          #endif
           if(gl_FrontFacing&&night>.001){
             float dist=distance(glassPoint,cameraPosition);
             vec3 window=floor(vec3(frameOrigin.x*.51,frameOrigin.y*.431,dot(glassPoint.xz,glassNormal.xz)*.192)+.217);
@@ -496,6 +508,7 @@ export class Architecture {
     }
     gfx.finishes?.track(this.glazing,'pane')
     gfx.finishes?.track(this.doorGlass,'door')
+    if(gfx.air)receiver(gfx.air,this.glazing,'glazing')
   }
   private obstruction=new WeakMap<T.BufferGeometry,CameraMesh>()
   viewCast(l:Layout,x:number,y:number,z:number,u:number,v:number,w:number){
@@ -518,6 +531,7 @@ export class Architecture {
     const panes:Pane[]=[]
     exterior.set(group,panes)
     const b=l.b,m=new Envelope(panes),windows=new Envelope(panes,true),st=style(b)
+    windows.glazing=true
     const H=storyHeight(b)
     if(b.ref==='CSB'){
       districtPlant(m,l,near)
@@ -855,6 +869,7 @@ export class Architecture {
       const old=this.live.get(l)
       if(old)clearGroup(old.group)
       const obj=this.make(l,near)
+      buildings.set(obj.group,l.b.id)
       this.live.set(l,obj);this.group.add(obj.group)
       if(!force&&r>30&&performance.now()-now>3)break
     }

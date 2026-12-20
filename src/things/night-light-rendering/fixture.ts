@@ -1,3 +1,5 @@
+import {Sockets,type Socket} from './vehicles.ts'
+import type {collect} from './live.ts'
 import * as T from 'three'
 import type {Layer,Vec} from '../perception/senses.ts'
 import {name,point,requireLight,resolve,transmit,type Fixture,type Source} from './photometry.ts'
@@ -10,6 +12,7 @@ import {uniforms} from './material.ts'
 
 type Probe={position:Vec,normal?:Vec,layers?:Layer[],ids?:string[]}
 export type Controls={
+  vehicle?:Socket[],override?:Fixture[],cancelPreview?:boolean,
   records?:Fixture[],isolate?:boolean,points?:Probe[],barriers?:Layer[],switches?:Record<string,boolean>,
   transforms?:Record<string,Vec>,failure?:'prepare'|'readback',inventory?:boolean,pixels?:[number,number][]
 }
@@ -52,14 +55,15 @@ export function detached(renderer:T.WebGLRenderer,sources:readonly Source[],prob
 }
 
 export function controls(renderer:T.WebGLRenderer,service:NightLights,scene:Rendering,air:StaticLights,
-  setLayers:(layers?:Layer[])=>void,anchor:()=>{instant:number,twilight:number}){
+  setLayers:(layers?:Layer[])=>void,anchor:()=>{instant:number,twilight:number},inputs:ReturnType<typeof collect>){
+  let override:ReturnType<NightLights['register']>|undefined
   let state:Controls={},samples:ReturnType<typeof detached>[]=[],ready=-1
   function prepare(value:unknown={}){
     requireLight(value&&typeof value==='object'&&!Array.isArray(value))
     const next=structuredClone(value) as Controls
     const {records=[],points=[],transforms={},switches={},barriers=[],pixels=[],isolate=false}=next
     requireLight(Array.isArray(records)&&Array.isArray(points)&&Array.isArray(barriers)&&typeof isolate==='boolean')
-    requireLight(Object.keys(next).every(k=>['records','points','transforms','switches','barriers','pixels','isolate','failure','inventory'].includes(k)))
+    requireLight(Object.keys(next).every(k=>['vehicle','override','cancelPreview','records','points','transforms','switches','barriers','pixels','isolate','failure','inventory'].includes(k)))
     requireLight((next.failure===undefined||['prepare','readback'].includes(next.failure))&&
       (next.inventory===undefined||typeof next.inventory==='boolean')&&Array.isArray(pixels))
     for(const values of [transforms,switches])requireLight(values&&typeof values==='object'&&!Array.isArray(values))
@@ -74,6 +78,23 @@ export function controls(renderer:T.WebGLRenderer,service:NightLights,scene:Rend
       xy.every(n=>Number.isInteger(n)&&n>=0)&&xy[0]<gl.drawingBufferWidth&&xy[1]<gl.drawingBufferHeight)
     if(next.failure==='prepare')throw Error('Injected night light setup failure')
     const patches=records.slice()
+    if(next.vehicle){
+      const beams=inputs.road
+      requireLight(isolate&&beams&&Array.isArray(next.vehicle)&&next.vehicle.length)
+      const prior=beams.shared,queue=new Sockets()
+      const p=new T.Vector3()
+      for(const socket of next.vehicle)p.add(point(socket.position))
+      p.multiplyScalar(1/next.vehicle.length)
+      try{
+        beams.shared=queue
+        beams.begin(1,0)
+        beams.vehicle({...p,body:0,coat:0,matrix:new T.Matrix4().setPosition(p),
+          x:p.x,y:p.y,z:p.z,rx:0,rz:-1,half:2.368,forward:21,gap:0,brake:0,wheel:0,priority:0,blinker:0},
+          0,0,0,next.vehicle)
+        beams.finish()
+        patches.push(...queue.rows)
+      }finally{beams.shared=prior}
+    }
     for(const id of new Set([...Object.keys(switches),...Object.keys(transforms)])){
       const current=patches.find(s=>s.id===id)??(!isolate&&air.rows.find(s=>s.id===id))
       requireLight(current)
@@ -84,6 +105,14 @@ export function controls(renderer:T.WebGLRenderer,service:NightLights,scene:Rend
       else patches.push(patch)
     }
     air.select(patches,isolate)
+    inputs.isolate(isolate)
+    if(next.override){
+      override??=service.register('capture')
+      override.replace(service.current().revision+1,next.override)
+    }else{
+      override?.dispose();override?.dispose();override=undefined
+    }
+    if(next.cancelPreview)inputs.cancelPreview()
     scene.values.nightTransmission.value=mask
     setLayers(next.barriers)
     state=next;samples=[];ready=-1
@@ -112,6 +141,9 @@ export function controls(renderer:T.WebGLRenderer,service:NightLights,scene:Rend
         return [...rgba]
       })
       return {revision,instant,twilight,ready,samples,pixels,costs:scene.stats(),count:sources.length,
+        legacyIndices:inputs.road?.mesh.geometry.drawRange.count??0,
+        converted:inputs.converted(),power:sources.reduce((sum,s)=>sum+s.effectiveCandela,0),
+        air:sources.filter(s=>s.owner==='air').length,
         ...(state.inventory?{keys:scene.active(),sources}:{}),
         ...(state.points?{readings:state.points.map(p=>service.at(p.position,p.normal))}:{})}
     },

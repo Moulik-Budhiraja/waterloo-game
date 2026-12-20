@@ -1,3 +1,4 @@
+import {anchors,panel} from './things/night-light-rendering/anchors.ts'
 import * as T from 'three'
 import type {Pt,Ring} from './geo.ts'
 import {local} from './geo.ts'
@@ -30,6 +31,9 @@ export class Batch {
   uvs:number[]=[]
   kinds:number[]=[]
   indices:number[]=[]
+  readonly sockets:number[]=[]
+  glazing=false
+  private shell=false
   emitters:[number,number,number,number,number][]=[]
   onSolid?:(mid:V,w:number,h:number,d:number,a:number)=>void
   private ox=0
@@ -61,6 +65,7 @@ export class Batch {
   quad(a:V,b:V,c:V,d:V,col:Color,kind=0,uv?:Uv,normal?:V,ao=1,topAO=1) {
     const i=this.kinds.length
     const n=normal||faceNormal(a,b,d)
+    if(!this.shell&&(this.glazing||kind===LIGHT||kind===145||panel(kind)))this.sockets.push(i,4)
     const [u,v,r,s]=uv||[0,0,length(a,b),length(a,d)]
     this.add(a,n,col,kind,u,v,ao);this.add(b,n,col,kind,r,v,ao)
     this.add(c,n,col,kind,r,s,topAO);this.add(d,n,col,kind,u,s,topAO)
@@ -84,6 +89,8 @@ export class Batch {
     if(this.onSolid&&h>.021&&Math.max(w,d)>.48&&this.oy+y+h/2>.82&&kind!==LIGHT&&kind!==GLASS)
       this.onSolid(this.world(x,y,z),w,h,d,yaw+Math.atan2(this.si,this.co))
     if(kind===LIGHT)this.emitters.push([...this.world(x,y,z),Math.abs(this.co)*w+Math.abs(this.si)*d,Math.abs(this.co)*d+Math.abs(this.si)*w])
+    this.shell=kind===LIGHT||kind===145||kind===23||kind===169
+    if(this.shell)this.sockets.push(this.kinds.length,24)
     const u=Math.cos(yaw)*w*.5,v=-Math.sin(yaw)*w*.5,s=Math.sin(yaw)*d*.5,t=Math.cos(yaw)*d*.5
     const b=y-h*.5,f=y+h*.5
     const p:V[]=[[x-u+s,b,z-v+t],[x+u+s,b,z+v+t],[x+u-s,b,z+v-t],[x-u-s,b,z-v-t]]
@@ -94,11 +101,13 @@ export class Batch {
     }
     this.quad(q[0],q[1],q[2],q[3],col,kind,[0,0,w,d],[0,1,0])
     this.quad(p[3],p[2],p[1],p[0],col,kind,[0,0,w,d],[0,-1,0],ao,ao)
+    this.shell=false
   }
   tube(a:V,b:V,r:number,end:number,col:Color,n=7,kind=0,caps=true){
     const axis=new T.Vector3().fromArray(b).sub(new T.Vector3().fromArray(a))
     const h=axis.length()
     if(h<.0001)return
+    if(kind===LIGHT||kind===145)this.sockets.push(this.kinds.length,2*n)
     axis.normalize()
     const e1=new T.Vector3(Math.abs(axis.y)>.85?1:0,Math.abs(axis.y)>.85?0:1,0).cross(axis).normalize()
     const e2=axis.clone().cross(e1)
@@ -139,6 +148,7 @@ export class Batch {
     g.setAttribute('uv',new T.Float32BufferAttribute(this.uvs,2))
     g.setAttribute('surface',new T.Uint8BufferAttribute(this.kinds,1))
     g.setIndex(this.indices)
+    if(this.sockets.length)anchors.set(g,this.sockets)
     g.computeBoundingSphere()
     return g
   }

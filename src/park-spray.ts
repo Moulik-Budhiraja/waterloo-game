@@ -1,3 +1,5 @@
+import {receiver} from './things/night-light-rendering/material.ts'
+import {animated} from './things/night-light-rendering/anchors.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {local,random,smooth} from './geo.ts'
@@ -62,12 +64,19 @@ void main(){
     float light=clamp(1.22-(pos.y-position.y)*5.69,0.,1.);
     vec3 tint=.576+.425*cos(vec3(.21,2.78,4.391)+nozzle*.157+clock*.923);
     water=mix(vec3(.621,.738,.806),vec3(.896,.926,.944),froth);
-    water=mix(water,tint*1.713,light*(.53+.418*burst));
+    #ifndef NIGHT_LIGHTS
+      water=mix(water,tint*1.713,light*(.53+.418*burst));
+    #endif
     size*=.841+.34*froth;
     opacity=(kind==3.?.621:.837)*smoothstep(.024,.217,scale);
   }
   vec3 colour=.57+.43*cos(vec3(.21,2.78,4.391)+clock*.923+position.z*.045);
-  water=mix(water,water*colour*(kind==1.?.83:1.86),twilight);
+  #ifdef NIGHT_LIGHTS
+    vec4 jet=nightLens((modelMatrix*vec4(position,1.)).xyz,8,1.);
+    water=mix(water,water*jet.rgb*(kind==1.?.83:1.86),jet.a);
+  #else
+    water=mix(water,water*colour*(kind==1.?.83:1.86),twilight);
+  #endif
   vec4 view=modelViewMatrix*vec4(pos,1.);
   float diameter=size*791.*projectionMatrix[1][1]/max(.06,-view.z);
   gl_PointSize=clamp(diameter,1.,kind==1.?136.:48.);
@@ -140,6 +149,8 @@ export class Spray {
     const drops=new T.Points(g,mat)
     drops.rotation.y=plazaYaw
     drops.position.set(1067.435,0,358.537)
+    if(site.gfx.air)receiver(site.gfx.air,mat,'spray')
+    animated.set(drops,'spray')
     drops.name='Silver Lake jets and mist'
     drops.visible=false
     site.group.add(drops)
@@ -155,7 +166,7 @@ export class Spray {
       remaining=Math.max(0,remaining-dt)
       const active=(p.x-1080)**2+(p.z-379)**2<226**2
       drops.visible=active
-      if(!active)return
+      if(!active&&!site.gfx.air?.transport)return
       const [u,v]=plazaUV(p.x,p.z)
       const nearby=smooth(2.511,.842,Math.abs(u))*smooth(1.922,.674,Math.abs(v-33.053))
       const boost=smooth(21,20.611,remaining)*smooth(0,1.771,remaining)

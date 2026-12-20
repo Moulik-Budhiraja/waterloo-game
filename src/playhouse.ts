@@ -1,3 +1,4 @@
+import {animated} from './things/night-light-rendering/anchors.ts'
 import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {clamp,local,inRing,segments,type Ring,type Pt} from './geo.ts'
@@ -79,6 +80,7 @@ function show(r:Room){
     d.rotation.x=-half
     d.scale.set(1.248,1.486,1)
     const t=new T.Mesh(new T.ConeGeometry(1.227,4.637,36,1,true),material.clone())
+    animated.set(d,'spill');animated.set(t,'stage')
     rig.add(d,t);surfaces.push(d,t)
     d.position.set(C+(i-1)*2.042,stageY+.021,Z+.16)
     t.position.set(d.position.x,stageY+2.327,d.position.z)

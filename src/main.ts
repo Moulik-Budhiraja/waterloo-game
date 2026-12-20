@@ -1,3 +1,4 @@
+import {presentations} from './things/night-light-rendering/live.ts'
 import {probes as plateProbes} from './things/room-plates/qa.ts'
 import {drawFlight} from './things/time-of-day-lighting/flight.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
@@ -814,7 +815,9 @@ async function start(){
     const presentCars=()=>{
       const opening=cabins.showDoor(motors,p.elapsed)
       const moving=opening?traffic.visible.filter(d=>d!==opening):traffic.visible
-      motors.drive(drive.moving&&!cabins.exiting?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
+      const playerCar=drive.moving&&!cabins.exiting?drive.moving:undefined
+      motors.drive(playerCar?[playerCar,...moving]:moving,p.x,p.z,p.elapsed,
+        playerCar?[playerCar,...traffic.cars]:traffic.cars)
     }
     const solving=!!phys.bodies?.cars&&!snap&&dt>0&&!audioFixture
     if(!solving)presentCars()
@@ -917,6 +920,7 @@ async function start(){
         gfx.sky.position.copy(camera.position)
       }
     }
+    presentations.get(city)?.()
     finishResidents(avatar,p.elapsed)
     finishPose(avatar,p.elapsed)
     controls.arbitration?.present(chase.yaw,host.ready)

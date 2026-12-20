@@ -285,7 +285,7 @@ export class Transit {
   gfx:Graphics
   film:T.Material
   world:Physics
-  private beams:Beams
+  readonly beams:Beams
   constructor(world:Physics,tracks:Track[],gfx:Graphics,street?:T.CubeTexture,shift?:Shift){
     this.shift=shift
     this.world=world;this.gfx=gfx;this.film=windows(street,gfx.air)
@@ -352,10 +352,10 @@ export class Transit {
     for(const train of this.trains){
       train.step(dt,p,chase,b,dt?this.priority?.observe(train):undefined)
       if(dt)this.priority?.observe(train,true)
-      if(train.group.visible){
-        train.updateView(this.gfx,this.film)
+      if(train.group.visible)train.updateView(this.gfx,this.film)
+      if(this.beams.shared?(!train.run||train.run.active):train.group.visible){
         const i=train.path.south?4:0,sign=train.path.south?1:-1,q=train.poses[i]
-        this.beams.train(q.x,q.z,sign*Math.cos(q.a),-sign*Math.sin(q.a),cars[i].half)
+        this.beams.train(q.x,q.z,sign*Math.cos(q.a),-sign*Math.sin(q.a),cars[i].half,q.y,sign*q.grade,this.trains.indexOf(train))
       }
       if(train.boarded){
         this.world.riding=true

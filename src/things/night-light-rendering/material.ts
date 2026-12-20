@@ -5,6 +5,9 @@ import {shader} from './field.ts'
 export type Uniforms=ReturnType<typeof uniforms>
 export function uniforms(){
   return {
+    nightArea:{value:new T.Vector4()},
+    motionOffset:{value:0},motionGrid:{value:new T.Vector4()},
+    motionHeaders:{value:0},motionCell:{value:1},
     nightData:{value:null as T.DataTexture|null},nightGrid:{value:new T.Vector4()},
     nightHeaders:{value:0},nightCell:{value:1},nightGate:{value:0},
     nightTransmission:{value:1},nightEnabled:{value:1}
@@ -25,7 +28,7 @@ export function bindMaterials(air:Air,values?:Uniforms){
 
 // Attach after the existing finish and coating hooks. Compile a separate
 // program for fallback, and borrow the one sampler the RG map used to need.
-export function receiver(air:Air,m:T.Material,kind:'surface'|'person'|'motor'|'grass'){
+export function receiver(air:Air,m:T.Material,kind:'surface'|'person'|'motor'|'grass'|'glazing'|'water'|'spray'|'crossing'){
   const state=city(air)
   if(state.materials.has(m))return
   state.materials.add(m)
@@ -37,6 +40,18 @@ export function receiver(air:Air,m:T.Material,kind:'surface'|'person'|'motor'|'g
     compile.call(m,s,r)
     if(!state.live)return
     Object.assign(s.uniforms,state.live)
+    if(kind==='crossing'){
+      s.vertexShader='varying vec3 nightPosition;\n'+s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nnightPosition=(modelMatrix*vec4(position,1.)).xyz;')
+      s.fragmentShader=shader+'varying vec3 nightPosition;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+        'outgoingLight=nightLens(nightPosition,3,.16).rgb;\n#include <opaque_fragment>')
+      return
+    }
+    if(kind==='glazing'||kind==='water'||kind==='spray'){
+      const stage=kind==='spray'?'vertexShader':'fragmentShader'
+      s[stage]='#define NIGHT_LIGHTS\n'+shader+s[stage]
+      return
+    }
     const body=kind==='person',mapped=kind==='surface'&&s.fragmentShader.includes('Finish city=')
     const pos=kind==='surface'?'vPoint':kind==='motor'?'wp':'cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz'
     const rough=body?'roughnessFactor':kind==='motor'?'(typeID==1.?.32:.65)':mapped?
@@ -47,4 +62,40 @@ export function receiver(air:Air,m:T.Material,kind:'surface'|'person'|'motor'|'g
         diffuseColor.rgb,normalize(cameraPosition-(${pos})),${mapped?'city.wear>0.?'+rough+':.8':rough},${metal});
       #include <opaque_fragment>`)
   }
+}
+
+// A gallery tube or stage cone has a unique material and a circuit of
+// its own. Read the winning record without mutating the owner's animation
+// values, which are the inputs to the next frame.
+type Read=()=>import('./photometry.ts').Source|undefined
+const circuits=new WeakMap<T.Material,{read?:Read}>()
+export function circuit(m:T.Material,kind:'neon'|'stage'|'cycle',read:Read){
+  const prior=circuits.get(m)
+  if(prior){prior.read=read;return}
+  const slot:{read?:Read}={read}
+  circuits.set(m,slot)
+  const compile=m.onBeforeCompile,key=m.customProgramCacheKey()
+  m.customProgramCacheKey=()=>key+'-circuit-'+kind
+  const colour=new T.Vector4()
+  m.onBeforeCompile=(s,r)=>{
+    compile.call(m,s,r)
+    s.uniforms.nightCircuit={get value(){
+      if(!slot.read)return colour.set(0,0,0,-1)
+      const lamp=slot.read()
+      if(!lamp?.effectiveCandela)return colour.set(0,0,0,0)
+      return colour.set(...lamp.tint,lamp.effectiveCandela/lamp.candela)
+    }}
+    const code=kind==='cycle'?'totalEmissiveRadiance=nightCircuit.rgb*nightCircuit.a;':
+      kind==='stage'?'outgoingLight=nightCircuit.rgb;diffuseColor.a=.039*nightCircuit.a;':
+      'outgoingLight=nightCircuit.rgb*nightCircuit.a;'
+    const token=kind==='cycle'?'#include <emissivemap_fragment>':'#include <opaque_fragment>'
+    const apply='if(nightCircuit.a>=0.){'+code+'}'
+    s.fragmentShader='uniform vec4 nightCircuit;\n'+s.fragmentShader.replace(token,
+      kind==='cycle'?token+'\n'+apply:apply+'\n'+token)
+  }
+  m.needsUpdate=true
+}
+export function releaseCircuit(m:T.Material){
+  const slot=circuits.get(m)
+  if(slot)slot.read=undefined
 }

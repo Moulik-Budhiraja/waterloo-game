@@ -1,3 +1,7 @@
+import {Bounds} from '../../physics.ts'
+import {crosses} from '../perception/scene.ts'
+import {roomResponses} from '../../lighting.ts'
+import {collect,presentations} from './live.ts'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
 import {roomPoint} from '../environment-state/geometry.ts'
@@ -28,6 +32,7 @@ function fixedRooms(ctx:Context){
       if(p.y<r.y-.05||p.y>=r.y+r.h)continue
       const [x,z]=r.toRoom([p.x,p.z])
       if(!r.inside(x,z)&&p.surface!==roomPoint(p,r).surface)continue
+      if(roomResponses.get(r)?.w)return 0
       const image=ctx.gfx.lights.maps.get(r.l.b.id+'_'+r.level)?.sampler.value.image
       if(!(image instanceof HTMLImageElement))return 0
       let pixels=maps.get(image)
@@ -61,6 +66,9 @@ export default {
     const floors=interiors({...ctx,people:Object.create(ctx.people,{residentPatron:{value:undefined}})})
     floors.refresh()
     const sight=()=>liveScene(ctx,ctx.clock.current(),cabins,floors.floors)
+    const optical=Object.create(ctx,{physics:{value:Object.create(ctx.physics,{
+      walls:{value:new Bounds()},headers:{value:new Bounds()}
+    })}})
     let layers:Layer[]|undefined,live=false,controlled=false
     function trace(a:Vec,b:Vec){
       if(layers)return layers
@@ -71,14 +79,26 @@ export default {
         w.r===.066&&w.a[0]===a.x&&w.a[1]===a.z&&a.y>=w.base&&a.y<=w.top)){
         a={x:a.x+(b.x-a.x)*.067/d,y:a.y,z:a.z+(b.z-a.z)*.067/d}
       }
-      try{return sight().hits(a,b)}catch(error){
+      try{
+        const hits=[...liveScene(optical,ctx.clock.current(),cabins,floors.floors).hits(a,b)]
+        scene.optics.trace(a,b,ctx.physics,hits)
+        for(const p of [ctx.player,...ctx.people.selected]){
+          if(Math.hypot(p.x-b.x,p.z-b.z)<.22)continue
+          const at:[number,number]=[p.x,p.z]
+          if(crosses(a,b,{a:at,b:at,base:p.y,top:p.y+1.72,r:.21,camera:false})){
+            hits.push({kind:'person',id:'body'})
+            break
+          }
+        }
+        return hits
+      }catch(error){
         // Outside a loaded page the terrain may only know surveyed anchors.
         // Keep the source queryable until the streaming transaction publishes.
         if(error instanceof Error&&/^Missing (height|cover) query /.test(error.message))return []
         throw error
       }
     }
-    const host=registry({trace,stage:scene.stage,apply:scene.apply,
+    const host=registry({trace,stage:scene.stage,stageMotion:scene.stageMotion,apply:scene.apply,
       invalidate(){if(live)environment.invalidate(id)}})
     const {service}=host
     // WorldStreaming publishes new colliders at ready, then retires outgoing
@@ -94,14 +114,15 @@ export default {
     ctx.onCleanup(host.stop)
     ctx.onCleanup(scene.suspend)
     const fixtures=staticLights(ctx,service)
+    const inputs=collect(ctx,host,scene)
     // geometry.site still asks for the fallback even with a live light slot.
     // Its return is discarded in that case. Trace the actual point only once.
     const transport={add:fixtures.add,illumination:()=>0}
     const recording=typeof window!=='undefined'&&'__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)&&
       new URLSearchParams(location.search).has('qa')
-    const adapter=recording?controls(renderer,service,scene,fixtures,value=>{layers=value},()=>clock.at(ctx.player)):undefined
+    const adapter=recording?controls(renderer,service,scene,fixtures,value=>{layers=value},()=>clock.at(ctx.player),inputs):undefined
     ctx.onCleanup(registerCost(id,{
-      cases:['budget-quad','budget-shops','night-ring-road'],peak:fixtures.rows.length,
+      cases:['budget-quad','budget-shops','night-ring-road'],get peak(){return scene.peak},
       resources:['pools','glows'],batches:['pools','glows'],active:scene.active,
       control(){
         controlled=true
@@ -131,6 +152,13 @@ export default {
         cleanup.push(perception.registerScene(e=>e.world===world&&e.revision===0?
           {...sight(),light:p=>environment.at(p).light}:undefined))
         if(adapter)cleanup.push(registerCapture(id,adapter))
+        inputs.attach()
+        cleanup.push(inputs.detach)
+        presentations.set(ctx.city,()=>scope(id,'fixtures',()=>{
+          floors.refresh()
+          inputs.refresh()
+        }))
+        cleanup.push(()=>presentations.delete(ctx.city))
         scene.resume()
         cleanup.push(scene.suspend)
         bindMaterials(air,scene.values)
@@ -149,8 +177,14 @@ export default {
     ctx.onCleanup(detach)
     ctx.onCleanup(()=>adapter?.dispose())
     attach()
-    canvas.addEventListener('webglcontextlost',detach)
-    ctx.onCleanup(()=>canvas.removeEventListener('webglcontextlost',detach))
+    function lost(){
+      detach()
+      // The texture arrays discard their CPU mip data after upload. Compile
+      // fallback materials until their owner publishes the restored arrays.
+      ctx.gfx.finishes?.update()
+    }
+    canvas.addEventListener('webglcontextlost',lost)
+    ctx.onCleanup(()=>canvas.removeEventListener('webglcontextlost',lost))
     canvas.addEventListener('webglcontextrestored',attach)
     ctx.onCleanup(()=>canvas.removeEventListener('webglcontextrestored',attach))
     return {service,update(){

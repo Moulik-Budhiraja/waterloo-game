@@ -1,3 +1,4 @@
+import {moving} from './moving.mjs'
 import assert from 'node:assert/strict'
 
 export async function scenarios({number,snap,page,compare,near,verge,id,c,views,save,clear}){
@@ -27,6 +28,7 @@ export async function scenarios({number,snap,page,compare,near,verge,id,c,views,
       await walk.skyQA.settled()
     }
   },views)
+  if(number>=3)return moving({number,snap,page,assertProbe,sameActors,near,diff,save,views,id})
   if(number===1){
     const nearest=await page.evaluate(()=>{
       const {fittings}=walk.gfx.air
@@ -54,8 +56,9 @@ export async function scenarios({number,snap,page,compare,near,verge,id,c,views,
     const expected=await page.evaluate(()=>walk.gfx.air.fittings.map(row=>'air/'+row.slice(0,3).join(',')))
     const keys=new Set(expected),pages={}
     assert.equal(keys.size,expected.length)
-    assert.deepEqual(on.data.keys,expected.sort())
+    assert.deepEqual(on.data.keys.filter(k=>k.startsWith('air/')),expected.sort())
     for(const s of on.data.sources){
+      if(s.owner!=='air')continue
       const {x,z}=s.position,tile=s.owner+'/'+Math.floor(x/256)+'_'+Math.floor(z/256)
       const group=pages[tile]??={count:0,halo:0,inferredGrade:0,unmatched:[]}
       group.count++

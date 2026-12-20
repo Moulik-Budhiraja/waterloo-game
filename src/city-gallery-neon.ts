@@ -1,3 +1,4 @@
+import {animated} from './things/night-light-rendering/anchors.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,LIGHT,STEEL,PLASTER,type V} from './mesh.ts'
@@ -51,6 +52,7 @@ function lightwork(r:Room,x:number,z:number){
         blending:glow?T.AdditiveBlending:T.NormalBlending,depthWrite:!glow,side:T.DoubleSide
       })
       const obj=(glow?fringe:core).mesh(material,false)
+      animated.set(obj,glow?'spill':'neon')
       obj.name=(glow?'Neon spill ':'Glass circuit ')+(n+1)
       obj.position.set(x,centre,z)
       r.group.add(obj)

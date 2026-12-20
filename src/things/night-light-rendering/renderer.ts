@@ -1,9 +1,10 @@
 import * as T from 'three'
 import type {Physics} from '../../physics.ts'
 import {bind,scope} from '../performance-budget/index.ts'
+import {Optics,type Obstacle} from './occlusion.ts'
 import {pack,width,type Field} from './field.ts'
 import {uniforms} from './material.ts'
-import type {Source} from './photometry.ts'
+import {requireLight,type Source} from './photometry.ts'
 
 export const id='night-light-rendering'
 
@@ -59,35 +60,85 @@ function glow(values:ReturnType<typeof uniforms>){
 }
 
 export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRenderer){
-  const values=uniforms(),points=glow(values)
-  let field:Field|undefined,version=0,control=false,active=false
+  const optics=new Optics()
+  const values=uniforms(),points=glow(values),moving=glow(values)
+  let dynamic:Field|undefined,obstacles:readonly Obstacle[]=[]
+  let field:Field|undefined,version=0,peak=0,control=false,active=false
   function present(){
     const night=values.nightGate.value>0
     points.visible=active&&!control&&!!field?.glows.length&&(night||field.switchedGlow)
-    values.nightEnabled.value=active&&!control&&(night||field?.switched)?1:0
+    moving.visible=active&&!control&&!!dynamic?.glows.length&&(night||dynamic.switchedGlow)
+    values.nightEnabled.value=active&&!control&&(night||field?.switched||dynamic?.switched)?1:0
   }
-  function stage(sources:readonly Source[]){
-    const next=scope(id,'index',()=>pack(sources,physics))
-    const tex=texture(next)
-    const geometry=new T.BufferGeometry(),buffer=new T.InterleavedBuffer(next.glows,8)
-    geometry.setAttribute('position',new T.InterleavedBufferAttribute(buffer,3,0))
-    geometry.setAttribute('tint',new T.InterleavedBufferAttribute(buffer,3,3))
-    geometry.setAttribute('controls',new T.InterleavedBufferAttribute(buffer,2,6))
-    geometry.boundingSphere=new T.Sphere(new T.Vector3(),Infinity)
-    return ()=>{
-      const old=values.nightData.value,oldGeometry=points.geometry
-      values.nightData.value=tex
-      values.nightGrid.value.fromArray(next.grid)
-      values.nightCell.value=next.cell
-      values.nightHeaders.value=next.headers
-      field=next
-      points.geometry=geometry
+  // The built-material shader already uses all 16 fragment samplers on
+  // WebGL 2. Append the moving page and upload only that sub-rectangle.
+  const dest=new T.Vector2(),upload=new T.DataTexture(null,1,1,T.RGBAFormat,T.FloatType)
+  let packed=new Float32Array(0)
+  function publish(mobile:boolean){
+    if(!field)return
+    const height=field.height,used=dynamic?.height??0
+    const old=values.nightData.value
+    if(!mobile||!old||height+used>old.image.height){
+      const rows=height+Math.min(16384-height,Math.ceil(used/64)*64)
+      packed=new Float32Array(width*rows*4)
+      packed.set(field.data)
+      if(dynamic)packed.set(dynamic.data,field.data.length)
+      values.motionOffset.value=height
+      values.nightData.value=texture({...field,height:rows,data:packed})
       old?.dispose()
-      oldGeometry.dispose()
+    }else if(dynamic){
+      packed.set(dynamic.data,field.data.length)
+      if(active&&!control){
+        upload.image={data:dynamic.data,width,height:used}
+        renderer.copyTextureToTexture(upload,old,null,dest.set(0,height))
+      }else old.needsUpdate=true
+    }
+  }
+  // The meter replays the clock while simulation and CPU readers stay live.
+  // Coalesce changed rows for the restorer without packing or uploading them.
+  let pendingStatic:readonly Source[]|undefined,pendingMotion:readonly Source[]|undefined
+  function stageBatch(sources:readonly Source[],mobile:boolean){
+    if(control)return ()=>{
+      if(mobile)pendingMotion=sources
+      else pendingStatic=sources
+    }
+    const next=scope(id,'index',()=>pack(sources,physics,mobile?obstacles:undefined,optics))
+    const target=mobile?moving:points
+    requireLight(next.height+((mobile?field:dynamic)?.height??0)<=16384)
+    return ()=>{
+      if(mobile){
+        values.motionGrid.value.fromArray(next.grid)
+        values.motionCell.value=next.cell
+        values.motionHeaders.value=next.headers
+        dynamic=next
+      }else{
+        values.nightGrid.value.fromArray(next.grid)
+        values.nightCell.value=next.cell
+        values.nightHeaders.value=next.headers
+        field=next
+      }
+      publish(mobile)
+      const previous=target.geometry.getAttribute('position')
+      if(previous instanceof T.InterleavedBufferAttribute&&previous.data.array.length>=next.glows.length){
+        previous.data.array.set(next.glows)
+        previous.data.needsUpdate=true
+      }else{
+        target.geometry.dispose()
+        const geometry=target.geometry=new T.BufferGeometry()
+        const buffer=new T.InterleavedBuffer(next.glows,8)
+        geometry.setAttribute('position',new T.InterleavedBufferAttribute(buffer,3,0))
+        geometry.setAttribute('tint',new T.InterleavedBufferAttribute(buffer,3,3))
+        geometry.setAttribute('controls',new T.InterleavedBufferAttribute(buffer,2,6))
+        geometry.boundingSphere=new T.Sphere(new T.Vector3(),Infinity)
+      }
+      target.geometry.setDrawRange(0,next.glows.length/8)
+      peak=Math.max(peak,(field?.ids.length??0)+(dynamic?.ids.length??0))
       version++
       present()
     }
   }
+  const stage=(rows:readonly Source[])=>stageBatch(rows,false)
+  const stageMotion=(rows:readonly Source[])=>stageBatch(rows,true)
   function apply(twilight:number){
     values.nightGate.value=twilight
     present()
@@ -95,24 +146,32 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   function resources(){
     if(!active||!field||control)return
     bind(id,values.nightData.value!,'pools')
+    bind(id,moving,'glows')
+    bind(id,moving.geometry,'glows')
     bind(id,points,'glows')
     bind(id,points.geometry,'glows')
   }
   function resume(){
     active=true
-    if(values.nightData.value)values.nightData.value.needsUpdate=true
-    scene.add(points)
+    for(const {value} of [values.nightData])if(value){
+      value.needsUpdate=true
+      renderer.initTexture(value)
+    }
+    scene.add(points,moving)
     resources()
     present()
   }
   function suspend(){
     active=false
-    points.removeFromParent()
-    points.geometry.dispose()
-    points.material.dispose()
+    for(const batch of [points,moving]){
+      batch.removeFromParent()
+      batch.geometry.dispose()
+      batch.material.dispose()
+    }
+    upload.dispose()
     values.nightData.value?.dispose()
   }
-  return {stage,values,apply,resume,suspend,resources,
+  return {optics,stage,stageMotion,obstacles:(list:readonly Obstacle[])=>{obstacles=list},values,apply,resume,suspend,resources,
     ready(){
       if(!active||!values.nightData.value||renderer.getContext().isContextLost())throw Error('Night lighting unavailable')
       renderer.initTexture(values.nightData.value)
@@ -120,13 +179,34 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
     control(){
       control=true
       present()
-      return ()=>{control=false;present()}
+      return ()=>{
+        control=false
+        if(pendingStatic)stage(pendingStatic)()
+        if(pendingMotion)stageMotion(pendingMotion)()
+        pendingStatic=pendingMotion=undefined
+        present()
+      }
     },
-    active:()=>field?.ids??[],
+    get peak(){return peak},
+    active:()=>[...field?.ids??[],...dynamic?.ids??[]],
     stats(){
-      const bytes=(field?.data.byteLength??0)+(field?.glows.byteLength??0)
-      return {version,bindings:+active,samples:field?.samples??0,barriers:field?.barriers??0,
-        links:field?.links??0,points:points.visible?(field?.glows.length??0)/8:0,bytes,cpuCopy:bytes}
+      // A shrinking glow batch retains the old interleaved allocation.
+      // Avoid counting it twice when it is still the field's own array.
+      const allocated=new Set<ArrayBufferView>([packed])
+      let bytes=packed.byteLength
+      for(const batch of [points,moving]){
+        const attribute=batch.geometry.getAttribute('position')
+        if(attribute instanceof T.InterleavedBufferAttribute){
+          allocated.add(attribute.data.array)
+          bytes+=attribute.data.array.byteLength
+        }
+      }
+      for(const f of [field,dynamic])if(f){allocated.add(f.glows);allocated.add(f.data)}
+      if(upload.image.data)allocated.add(upload.image.data)
+      const cpuCopy=[...allocated].reduce((sum,a)=>sum+a.byteLength,0)
+      return {version,bindings:+active,samples:(field?.samples??0)+(dynamic?.samples??0),
+        barriers:(field?.barriers??0)+(dynamic?.barriers??0),links:(field?.links??0)+(dynamic?.links??0),
+        points:((points.visible?field!.glows.length:0)+(moving.visible?dynamic!.glows.length:0))/8,bytes,cpuCopy}
     }
   }
 }

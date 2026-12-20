@@ -1,3 +1,4 @@
+import {animated,socketsByOwner} from './things/night-light-rendering/anchors.ts'
 import {literal,ref} from './things/localized-text-system/index.ts'
 import {fixed,english,phrase,copy} from './things/localized-text-system/screen.ts'
 import {display} from './things/localized-text-system/displays.ts'
@@ -107,6 +108,7 @@ export class CrossingLights {
   time=0
   ready=false
   constructor(world:Physics,tracks:Track[],index:number){
+    socketsByOwner.set(this.root,String(index))
     this.gates=gatePositions(world,tracks,index)
     for(const g of this.gates)if(!g.existing)world.outdoor.circle(g.x,g.z,g.road?.213:.129,g.y-.22,7)
   }
@@ -119,11 +121,15 @@ export class CrossingLights {
       const [x,z]=local(g.x,g.z,g.a,0,g.existing?.23:.555)
       mesh.position.set(x,g.y+1.206,z)
       mesh.rotation.order='YXZ';mesh.rotation.y=g.a
+      animated.set(mesh,'crossing')
       this.joints.push(mesh)
       this.root.add(mesh)
       for(const [i,lights] of lamps.entries()){
         const k=i*2-1
-        const lens=(x:number,y:number,z:number)=>lights.tube([x,y,z],[x,y,z+.018],.137,.135,0xff2c18,14)
+        const lens=(x:number,y:number,z:number)=>{
+          lights.sockets.push(lights.kinds.length,28)
+          lights.tube([x,y,z],[x,y,z+.018],.137,.135,0xff2c18,14)
+        }
         lights.frame(g.x,g.y,g.z,g.a,()=>{
           if(g.existing)lens(k*.275,3.198,-.212)
           else lens(k*.313,3.031,.355)
@@ -136,6 +142,7 @@ export class CrossingLights {
     for(const b of lamps){
       const mesh=b.mesh(lights,false)
       this.root.add(mesh)
+      animated.set(mesh,'crossing')
       this.lights.push(mesh)
     }
   }
@@ -144,7 +151,7 @@ export class CrossingLights {
     this.time+=dt
     this.progress=dt===0?+alarm:clamp(this.progress+dt*(alarm?.39:-.44),0,1)
     this.root.visible=near
-    if(!near||!this.gates.length)return
+    if((!near&&!this.ready)||!this.gates.length)return
     if(!this.ready)this.fit(gfx)
     for(const arm of this.joints)arm.rotation.z=-1.524*(1-smooth(.09,.986,this.progress))
     for(const [i,lamp] of this.lights.entries())lamp.visible=(alarm||this.progress>.04)&&(Math.floor(this.time*2.55)%2===i)

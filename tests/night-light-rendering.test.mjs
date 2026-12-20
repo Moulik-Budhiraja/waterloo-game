@@ -169,3 +169,158 @@ test('dense seam retains every sample across a storage page and an explicit conf
   assert.equal(dense.data[4*slot+1],page+1)
   assert.equal(dense.data[4*dense.data[4*slot]+page],4*page)
 })
+
+import {Matrix4,MeshLambertMaterial,Vector3} from 'three'
+import {Batch,LIGHT} from '../src/mesh.ts'
+import {Beams} from '../src/streets-beams.ts'
+import {Sockets} from '../src/things/night-light-rendering/vehicles.ts'
+import {bay,signalOn,sockets} from '../src/things/night-light-rendering/surfaces.ts'
+import {Optics,apertures,through} from '../src/things/night-light-rendering/occlusion.ts'
+
+test('road, rail and weather use the active route pose without a near mesh or range fade',()=>{
+  const beams=new Beams({at:()=>{throw Error('legacy ground mesh')}},1)
+  const queue=beams.shared=new Sockets()
+  const car={x:8,y:2,z:4,rx:0,rz:-1,body:0,id:91,half:2.368,brake:0,matrix:new Matrix4().setPosition(8,2,4)}
+  const drive=(night,wet,signal=0)=>{
+    beams.begin(night,wet);beams.vehicle(car,600,signal);beams.finish()
+    assert.equal(beams.mesh.geometry.drawRange.count,0)
+    assert(!beams.mesh.visible)
+    return queue.rows.map(r=>source('motion',r,night))
+  }
+  const dark=drive(1,0)
+  assert.equal(dark.length,4)
+  near(dark[0].effectiveCandela,800)
+  near(dark[2].position.x-dark[0].position.x,1.248)
+  near(dark[0].axis.y,-Math.sin(Math.PI/36))
+  assert(dark[0].axis.z<0)
+  const day=drive(0,0)
+  assert(day[0].effectiveCandela>0&&day[0].effectiveCandela<800)
+  assert.equal(day[1].effectiveCandela,0)
+  car.brake=1;car.rx=1;car.rz=0;car.x=500
+  const rain=drive(0,1,-1)
+  near(rain[0].effectiveCandela,800)
+  near(rain[1].effectiveCandela,12)
+  assert(rain[0].position.x>500&&rain[0].axis.x>.99)
+  assert.equal(rain.filter(s=>s.face==='indicator').length,2)
+  assert.equal(drive(0,1).length,4)
+  beams.begin(1,0);beams.train(10,0,1,0,3.633,6,.01,9);beams.finish()
+  assert.equal(queue.rows.length,2)
+  for(const row of queue.rows){
+    assert.equal(row.rangeM,26)
+    assert(row.position.y>6.966&&row.axis.x>.99)
+  }
+  beams.begin(0,0);beams.finish();assert.equal(queue.rows.length,0)
+  beams.mesh.geometry.dispose();beams.mesh.material.dispose()
+})
+
+test('motion index and GPU stage retire both previous footprints, explicit suppression survives repair and disposal',()=>{
+  let submitted=[]
+  const host=registry({stageMotion:s=>()=>{submitted=s}})
+  const at=(x,id='a')=>source('motion',{...point,inferred:true,id,key:id,position:{x,y:4,z:0}},1)
+  host.motion([at(0),at(1.2,'b')])
+  assert.equal(host.service.at(p).ids.length,2)
+  host.motion([at(40),at(41.2,'b')])
+  assert.equal(host.service.at(p).lux,0)
+  const owner=host.service.register('cars')
+  owner.replace(0,[{...point,position:{x:40,y:4,z:0},key:'a',enabled:false}])
+  assert.deepEqual(submitted.map(s=>s.key),['b'])
+  owner.replace(1,[])
+  host.motion([at(70)])
+  assert.equal(host.service.current().sources.length,0)
+  owner.dispose();owner.dispose()
+  assert.equal(host.service.current().sources[0].position.x,70)
+  assert.throws(()=>owner.patch(2,[point],[]),{name:'AbortError'})
+  assert.throws(()=>host.motion([at(4),at(5)]),RangeError)
+  assert.equal(host.service.current().sources[0].position.x,70)
+  host.motion([]);assert.deepEqual(submitted,[])
+  host.stop();host.stop()
+  assert.throws(()=>host.motion([]),{name:'AbortError'})
+})
+
+test('room fixtures, a sign, rotated bay and junction lenses retain actual local geometry and controls',()=>{
+  const m=new Batch()
+  m.frame(2,1,0,Math.PI/2,()=>{
+    m.box(0,1,0,1,.1,.4,0xffcd77,LIGHT)
+    m.tube([0,1,2],[0,1.3,2],.01,.01,0xf05040,6,LIGHT)
+    m.face(0,1,1,1.8,.6,0xffffff,169)
+    m.face(1,4,2,3,3,0xffffff,98,0,[0,0,1,1])
+  })
+  const mesh=m.mesh(new MeshLambertMaterial())
+  mesh.position.y=5;mesh.updateMatrixWorld()
+  const {records}=sockets(mesh,{building:44,level:2,room:true,glazing:false},()=>true)
+  assert.equal(records.length,4)
+  assert.equal(records[0].circuit,'room/44/2')
+  near(records[0].position.y,7)
+  const window=records.find(s=>s.face==='window')
+  near(window.axis.x,1)
+  near(window.width,3*bay(98,0,0).width)
+  near(window.dimmer,.105)
+  assert.equal(source('wall',window,1).samples.length,4)
+  const sign=records.find(s=>s.face==='sign')
+  near(sign.width,1.8,1e-6)
+  assert.equal(sign.candela,40)
+  for(const [sec,value] of [[0,0],[27.5,1],[31,2],[66,0],[-1,2]]){
+    const test=[0,1,2].map(code=>signalOn({phase:0,code},sec,[]))
+    assert.deepEqual(test,[0,1,2].map(i=>i===value))
+    assert(signalOn({phase:0,code:5},sec,[1]))
+  }
+  mesh.geometry.dispose();mesh.material.dispose()
+})
+
+test('a real pane replaces only its wall interval and the swept obstacle index follows a changing door',()=>{
+  const wall={a:[-3,0],b:[3,0],base:0,top:4,r:.08,camera:true}
+  const pane={a:[-1,.02],b:[1,.02],base:1,top:2.5}
+  const shape={...wall,apertures:apertures(wall,[pane,pane])}
+  const ray=(x,y)=>through({x,y,z:-1},{x,y,z:1},shape)
+  near(ray(0,2),.8)
+  near(ray(0,.7),0);near(ray(2,1.5),0)
+  const host=source('beam',point,1)
+  const optics=new Optics()
+  optics.reset(new Map(),[{outer:[[-2,-2],[2,-2],[2,2],[-2,2]],holes:[],floorVoids:[],origin:[0,0],yaw:0,y:1,h:3}])
+  const closed=pack([host],undefined,[wall],optics)
+  const open=pack([host],undefined,[],optics)
+  assert(closed.links>open.links)
+  assert.equal(open.barriers,2)
+  assert.equal(closed.barriers,3)
+  assert([...closed.data].every(Number.isFinite))
+})
+
+test('junction rebuilding keeps all three signal slots and the authored override while off-camera',async()=>{
+  const {signalHead,junctions}=await import('../src/things/night-light-rendering/surfaces.ts')
+  const physics={}
+  for(let i=0;i<2;i++)signalHead(physics,238.765,5.561,-51.045,33,4)
+  const heads=[...junctions.get(physics).values()]
+  assert.equal(heads.length,3)
+  assert.deepEqual(heads.map(q=>q.code),[20,21,22])
+  for(const phase of [0,1,2]){
+    const slots=new Float32Array(5).fill(-1)
+    slots[4]=phase
+    const lit=heads.filter(q=>signalOn(q,59,slots))
+    assert.deepEqual(lit,[heads[phase]])
+    assert.equal(source('motion',lit[0].row,0).effectiveCandela,12)
+  }
+})
+
+test('cycle circuit reads an explicit break, release and fallback without changing its material',async()=>{
+  const {circuit,releaseCircuit}=await import('../src/things/night-light-rendering/material.ts')
+  const {MeshStandardMaterial}=await import('three')
+  const m=new MeshStandardMaterial({emissive:0xffffdd})
+  const host=registry()
+  const row={...point,id:'bike',key:'bike',face:'cycle'}
+  host.motion([source('motion',{...row,inferred:true},1)])
+  circuit(m,'cycle',()=>host.face('bike'))
+  const shader={uniforms:{},fragmentShader:'#include <emissivemap_fragment>'}
+  m.onBeforeCompile(shader)
+  const level=()=>shader.uniforms.nightCircuit.value.w
+  assert.equal(level(),1)
+  const override=host.service.register('repairs')
+  override.replace(0,[{...row,enabled:false}])
+  assert.equal(level(),0)
+  override.dispose()
+  assert.equal(level(),1)
+  releaseCircuit(m)
+  assert.equal(level(),-1)
+  assert.equal(m.emissive.getHex(),0xffffdd)
+  host.stop()
+  m.dispose()
+})

@@ -22,6 +22,7 @@ export type NightLights=Readonly<{
 type Inputs={
   trace?:Trace
   stage?:(sources:readonly Source[])=>()=>void
+  stageMotion?:(sources:readonly Source[])=>()=>void
   apply?:(twilight:number)=>void
   invalidate?:()=>void
 }
@@ -38,8 +39,8 @@ function index(sources:readonly Source[]){
   const bins=new Map<string,Source[]>(),broad:Source[]=[]
   const cell=(n:number)=>Math.floor(n/16)
   for(const s of sources){
-    const r=s.rangeM,p=s.position
-    if(r>256||s.samples.length>1||Math.max(Math.abs(p.x),Math.abs(p.z))>1e12){broad.push(s);continue}
+    const r=s.rangeM+Math.hypot(s.width??0,s.height??0)/4,p=s.position
+    if(r>256||Math.max(Math.abs(p.x),Math.abs(p.z))>1e12){broad.push(s);continue}
     for(let x=cell(p.x-r);x<=cell(p.x+r);x++)for(let z=cell(p.z-r);z<=cell(p.z+r);z++){
       const key=x+','+z
       if(!bins.has(key))bins.set(key,[])
@@ -76,6 +77,27 @@ export function registry(options:Inputs={}){
     if(s.gate!=='automatic'||twilight===1)return s
     return Object.freeze({...s,effectiveCandela:s.effectiveCandela*twilight})
   }
+  // Moving inference has its own small spatial index and GPU batch. Rebuilding
+  // the street survey on every wheel turn would dominate the presentation.
+  let motion:Row=new Map(),active:Row=new Map(),movingNear=index([])
+  let overrides=new Set<string>(),fixed:Row=new Map()
+  function stageMotion(next:Row,excluded:Set<string>,added:string[],changed:string[],removed:string[]){
+    const visible=new Map<string,Source>()
+    for(const [key,s] of next)if(!excluded.has(key)){
+      visible.set(key,s)
+      const prior=active.get(key)
+      if(!prior)added.push(identity(s))
+      else if(prior!==s)changed.push(identity(s))
+    }
+    for(const [key,s] of active)if(!visible.has(key))removed.push(identity(s))
+    const list=[...visible.values()].sort(compare)
+    const commit=options.stageMotion?.(list)
+    const bins=index(list)
+    return ()=>{
+      commit?.()
+      motion=next;active=visible;movingNear=bins;overrides=excluded
+    }
+  }
   function swap(owner:string,next?:Row){
     requireLight(!committing)
     // An authoritative removal must not uncover a still-loaded inference.
@@ -94,6 +116,7 @@ export function registry(options:Inputs={}){
       physical.add(kind)
       if(!s.inferred||!hidden.has(s.key)&&!winners.has(s.key))winners.set(s.key,s)
     }
+    for(const key of winners.keys())hidden.add(key)
     const sorted=Object.freeze([...winners.values()].sort(compare))
     const before=new Map(rows.map(s=>[identity(s),s]))
     const added:string[]=[],changed:string[]=[]
@@ -104,17 +127,19 @@ export function registry(options:Inputs={}){
       before.delete(id)
     }
     const removed=[...before.keys()]
+    const update=stageMotion(motion,hidden,added,changed,removed)
     if(added.length||changed.length||removed.length){
       const bins=index(sorted)
       const commit=options.stage?.(sorted)
       committing=true
       try{
         commit?.()
-        rows=sorted
+        update()
+        rows=sorted;fixed=winners
         near=bins
         automatic=sorted.filter(s=>s.gate==='automatic'&&s.effectiveCandela>0).map(identity)
       }finally{committing=false}
-    }
+    }else overrides=hidden
     if(next){
       owners.set(owner,next)
       suppressed.set(owner,retired)
@@ -162,7 +187,9 @@ export function registry(options:Inputs={}){
   }
   function current():Snapshot{
     check()
-    return snapshot??=Object.freeze({revision,instant,twilight,sources:twilight===1?rows:Object.freeze(rows.map(effective))})
+    if(snapshot)return snapshot
+    const all=active.size?Object.freeze([...rows,...active.values()].sort(compare)):rows
+    return snapshot=Object.freeze({revision,instant,twilight,sources:twilight===1?all:Object.freeze(all.map(effective))})
   }
   const service:NightLights=Object.freeze({
     register,current,
@@ -170,7 +197,7 @@ export function registry(options:Inputs={}){
       check()
       point(p)
       requireLight((p.world===undefined||name(p.world))&&(p.level===undefined||Number.isSafeInteger(p.level)))
-      return resolve(near(p).map(effective),p,normal,options.trace)
+      return resolve([...near(p),...movingNear(p)].sort(compare).map(effective),p,normal,options.trace)
     },
     query(box:Bounds,world:string){
       check()
@@ -188,6 +215,21 @@ export function registry(options:Inputs={}){
     }
   })
   return {service,
+    face(key:string){
+      const light=active.get(key)??fixed.get(key)
+      return light&&effective(light)
+    },
+    motion(records:readonly Source[]){
+      check()
+      const next:Row=new Map()
+      for(const s of records){
+        requireLight(s.inferred&&!next.has(s.key))
+        next.set(s.key,s)
+      }
+      const added:string[]=[],changed:string[]=[],removed:string[]=[]
+      stageMotion(next,overrides,added,changed,removed)()
+      if(added.length||changed.length||removed.length)publish(added,changed,removed)
+    },
     project(sample:{instant:number,twilight:number}){
       check()
       requireLight(Number.isSafeInteger(sample.instant)&&unit(sample.twilight))
@@ -196,7 +238,7 @@ export function registry(options:Inputs={}){
       instant=sample.instant
       twilight=sample.twilight
       options.apply?.(twilight)
-      publish([],changed?automatic:[],[])
+      publish([],changed?[...automatic,...[...active.values()].filter(s=>s.gate==='automatic'&&s.effectiveCandela>0).map(identity)]:[],[])
     },
     refresh(){
       check()
@@ -207,6 +249,7 @@ export function registry(options:Inputs={}){
       if(stopped)return
       stopped=true
       rows=[];near=index(rows);snapshot=undefined;automatic=[]
+      fixed.clear();active.clear();motion.clear();movingNear=index([]);overrides.clear()
       owners.clear();suppressed.clear();listeners.clear()
     }
   }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type {Ground} from './height.ts'
-import type {Driver} from './traffic.ts'
+import type {Socket,Sockets} from './things/night-light-rendering/vehicles.ts'
 import {clamp} from './geo.ts'
 
 // One ground-following mesh for the low beams and rear reflections of
@@ -30,6 +30,7 @@ void main(){
 }`
 
 export class Beams {
+  shared?:Sockets
   mesh:T.Mesh
   private ground:Ground
   private pos:T.BufferAttribute
@@ -61,11 +62,13 @@ export class Beams {
     this.mesh.renderOrder=2
   }
   begin(night:number,rain:number){
+    if(this.shared)this.shared.rows.length=0
     this.count=0
     this.night=night
     this.rain=rain
   }
-  vehicle(d:import('./motors.ts').RoadCar,range:number){
+  vehicle(d:import('./motors.ts').RoadCar,range:number,signal=0,rain=this.rain,override?:readonly Socket[]){
+    if(this.shared)return this.shared.road(d,signal,this.night,rain,override)
     if(this.night<.013&&this.rain<.044)return
     const scale=clamp((106-range)/32,0,1)
     const power=scale*(this.night*.177+this.rain*.042)
@@ -77,7 +80,8 @@ export class Beams {
       this.beam(d.x,d.z,-d.rx,-d.rz,d.half,3.6+2.7*this.rain,-rear)
     }
   }
-  train(x:number,z:number,rx:number,rz:number,front:number){
+  train(x:number,z:number,rx:number,rz:number,front:number,y=0,grade=0,id=0){
+    if(this.shared)return this.shared.train(x,z,rx,rz,front,y,grade,id,this.night,this.rain)
     this.beam(x,z,rx,rz,front,26,.217*this.night+.052*this.rain)
   }
   private beam(x:number,z:number,rx:number,rz:number,front:number,reach:number,power:number){
