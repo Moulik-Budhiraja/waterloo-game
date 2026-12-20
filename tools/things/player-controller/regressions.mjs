@@ -15,10 +15,21 @@ export async function regressions({page,save}){
   const reset=()=>page.evaluate(async bound=>{
     const {controllerTest:c,bodyLab:l,activityTest:a}=walk
     c.clear()
-    if(bound)await c.reset('F')
-    else await l.reset('F',138)
+    await l.reset('F',138)
     l.traceSteps(false)
-    if(l.falls.active)a.isolate(false)
+    a.isolate(false)
+    // Keep both runs in the owner's bodyLab loop. Calling c.reset here
+    // would additionally run chase, pose, and world updates only in one arm.
+    // That loop already advances elapsed. Sample neutral input before
+    // the controller stages, and relinquish it to the owner's fall fixture.
+    if(bound){
+      const idle={forward:0,right:0,jump:false,run:false}
+      l.service.beforeStep(()=>{
+        if(!l.falls.active&&!l.service.falls?.player)c.controller.collect(0,idle,0)
+      })
+      c.controller.connect(l.service)
+    }
+    if(!!l.service.movement!==bound)throw Error('Wrong physics comparison binding')
   },bound)
   const record=(name,data)=>save(prefix+name,data)
   let empty
@@ -30,6 +41,8 @@ export async function regressions({page,save}){
   }catch(e){
     if(!/p95 increase .* exceeds 3 ms/.test(e.message))throw e
   }
+  const steps=await page.evaluate(()=>walk.controllerTest.read().step)
+  if(bound)assert.equal(steps,1260,'The bound grid must also solve every controller tick')
   const batches=[]
   for(let i=0;i<21;i++){
     await reset()
@@ -93,4 +106,13 @@ export async function regressions({page,save}){
     record('plants-'+up,plants)
     assert.equal(plants.length,4)
   }
+  // A fresh, separately timed empty pitch gives a comparable paired
+  // walking measurement after both workloads, outside every solver timer.
+  const repeat=await page.evaluate(async()=>{
+    const c=walk.controllerTest
+    await c.reset('F')
+    try{return c.measure(wallClock)}finally{c.clear()}
+  })
+  record('walking-repeat',{...repeat,pass:repeat.paired.p95<=.25})
+  assert.equal(repeat.managed.steps,2520)
 }

@@ -62,9 +62,12 @@ export class Regions {
     if(!this.source.room||!room.startsWith('["building",'))return true
     try{return this.source.room(String(JSON.parse(room)[1]),level)}catch{return false}
   }
-  ready(x:number,z:number){
+  ready(x:number,z:number,request=false){
     const key:AreaKey=`${Math.floor(x/256)}_${Math.floor(z/256)}`
-    return !this.holds.has(key)&&this.source.ready(key)
+    if(this.holds.has(key))return false
+    if(this.source.ready(key))return true
+    if(request)this.source.request?.(key)
+    return false
   }
   update(space:Space,contacts:ReadonlyMap<string,{pair:{a:Body,b:Body}}>,seconds:number,onMissing:(b:Body,key:string)=>void){
     const missing=new Set<string>(),checked=new Map<AreaKey,boolean>()

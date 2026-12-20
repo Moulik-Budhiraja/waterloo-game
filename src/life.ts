@@ -93,7 +93,9 @@ export class Life{
   stand(p:Walker){
     if(this.seat){
       const {x,y,z,heading}=this.seat.point.aisle?.()??this.seat
-      p.teleport(x,y,z,heading)
+      const floor=p.standY?p.standY(x,y,z):y
+      if(floor===undefined)return
+      p.teleport(x,floor,z,heading)
       if(this.reading)this.reading.opened=undefined
       this.seat=undefined
       this.motion=undefined

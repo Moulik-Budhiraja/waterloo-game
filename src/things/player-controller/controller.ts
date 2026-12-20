@@ -1,12 +1,16 @@
 import {Walker,type Physics,type Input} from '../../physics.ts'
 import {dt,freeze} from '../physics-and-ragdoll/body.ts'
-import type {Filter,PhysicsService,Shape,Vec} from '../physics-and-ragdoll/service.ts'
+import type {Filter,PhysicsService,Shape,State,Vec} from '../physics-and-ragdoll/service.ts'
 import {capsule,cast,floorAt,solid,type Contact} from './sweep.ts'
 import {propose,type Candidate,type Intent,type FlightPlan} from './step.ts'
-import {steep} from './support.ts'
+import {filter,steep,stepLimit} from './support.ts'
+import {span,type Posture} from './cast.ts'
+import {inspect,obstruction,ready,region,rise,separate} from './safety.ts'
+import {anchor,attached,feet,Moving,type Anchor} from './moving.ts'
+import {accepted,reject,finite,posture,Profiles,Proposals,type Request,type Attachment,type Destination,type Result,type Coating} from './requests.ts'
 import {SoleSupport} from './feet.ts'
 import type {Person} from '../../people.ts'
-import {legacy} from './drive.ts'
+import {legacy,type Gaits} from './drive.ts'
 
 export type Touchdown={
   actor:'player',session:number,generation:number,step:number,flight:number,contact:string,
@@ -23,11 +27,11 @@ type FlightOwner={
 }
 
 let serial=0
-const feet=(p:Walker):Vec=>[p.x,p.y,p.z]
 const neutral=():Input=>({forward:0,right:0,jump:false,run:false})
-type Kind='step'|'slideStart'|'slideEnd'|'contact'|'launch'|'landing'|'motion'
+type Kind='repair'|'transfer'|'supportLoss'|'supportGain'|'driveStop'|'step'|'slideStart'|'slideEnd'|'contact'|'launch'|'landing'|'motion'
 type Sample=ReturnType<PlayerController['readMotion']>
-export type MotionEvent={kind:Kind,before:Sample,after:Sample,contact?:Contact,landing?:Candidate['landing']}
+export type MotionEvent={kind:Kind,before:Sample,after:Sample,contact?:Contact,landing?:Candidate['landing'],
+  fault?:{candidate:Vec,reason:string,limiting?:string},stop?:Moving['stopped'][number]}
 
 export class PlayerController {
   readonly session=++serial
@@ -56,6 +60,16 @@ export class PlayerController {
   private displacement:Vec=[0,0,0]
   private stride=0
   private safe?:Vec
+  private checkpoint?:{feet:Vec,level:number,region:string,revision:number,part:string,anchor?:Anchor}
+  private shape:Posture=capsule
+  private anchor?:Anchor
+  private moving?:Moving
+  private dynamic=false
+  private profiles=new Profiles()
+  private proposals=new Proposals()
+  private physical=false
+  private permit:()=>boolean
+  private faulted=false
   private ground?:Candidate['ground']
   private sliding=false
   private slip=0
@@ -64,11 +78,13 @@ export class PlayerController {
   private separate?:(x:number,z:number)=>void
 
   private soles?:SoleSupport
-  constructor(p:Walker,phys:Physics,service:PhysicsService,sample:()=>void,actor?:Person){
+  constructor(p:Walker,phys:Physics,service:PhysicsService,sample:()=>void,actor?:Person,permit=()=>true){
+    this.permit=permit
     if(actor)this.soles=new SoleSupport(actor)
     this.p=p;this.phys=phys;this.sample=sample
     this.connect(service)
     p.onTeleport=this.reset
+    p.standY=this.standY
     p.onClearEdges=this.cancel
   }
 
@@ -79,6 +95,8 @@ export class PlayerController {
   reset=()=>{
     this.soles?.clear()
     this.generation++
+    this.proposals.clear();this.profiles.clear();this.anchor=this.moving=this.checkpoint=undefined
+    this.shape=capsule;this.faulted=false;this.physical=false
     this.cancel()
     this.tick=this.service.tick
     this.outgoing=legacy.walk
@@ -90,33 +108,85 @@ export class PlayerController {
   }
   connect(service:PhysicsService){
     if(this.service===service||this.stopped)return
-    const detach=service.beforeStep((_,step)=>{
+    const start=(states:readonly State[],step:number)=>{
       if(this.service!==service)return
+      this.proposals.flush()
+      this.dynamic=states.some(b=>b.mode!=='static'&&b.mode!=='sensor'&&!b.owner.startsWith('rig/'))
       this.doors=this.phys.movingDoors
       this.before=this.stage(step)
-    })
+    }
+    const finish=(step:number)=>{
+      if(this.service!==service)return
+      if(service.falls?.player){
+        if(!this.physical){this.reset();this.physical=true}
+        return
+      }
+      if(this.physical){
+        this.reset()
+        const p=this.p
+        this.tick=step;this.previous=feet(p)
+        this.phys.walkY=p.y
+        if(p.grounded&&!p.swimming){
+          const floor=floorAt(this.phys,service,p)
+          this.ground=floor;this.support=floor.hit
+          if(floor.hit)this.anchor=attached(service,floor.hit.body,p)
+          if(this.anchor){
+            const [x,y,z]=this.anchor.velocity
+            p.vx-=x;p.vy-=y;p.vz-=z
+          }
+          if(Math.abs(p.y-floor.y)<=.001&&!steep(floor)&&!floor.invalid)this.remember()
+        }
+        return
+      }
+      // A suspended step can resume without another beforeStep call.
+      // A hinge can have accepted a new endpoint in its own pre-step
+      // callback. The door owner sweeps its arc against the old body.
+      // Recheck our path against the solved leaf before committing.
+      const q=this.before&&!this.moving?.restage&&this.doors===this.phys.movingDoors?this.before:this.stage(step)
+      this.before=undefined
+      if(!q&&this.allowed())this.fault(feet(this.p),'nonfinite')
+      if(q&&this.allowed()){
+        this.moving?.apply(q)
+        this.commit(q,step)
+      }
+      this.moving=undefined
+    }
+    const detach=service.beforeStep(start)
     let off:()=>void
-    try{
-      off=service.afterStep(step=>{
-        if(this.service!==service)return
-        // A suspended step can resume without another beforeStep call.
-        // A hinge can have accepted a new endpoint in its own pre-step
-        // callback. The door owner sweeps its arc against the old body.
-        // Recheck our path against the solved leaf before committing.
-        const q=this.before&&this.doors===this.phys.movingDoors?this.before:this.stage(step)
-        this.before=undefined
-        if(q&&this.allowed())this.commit(q,step)
-      })
-    }catch(error){detach();throw error}
+    try{off=service.afterStep(finish)}catch(error){detach();throw error}
     this.remove?.()
-    this.remove=()=>{detach();off()}
+    const bridge:NonNullable<PhysicsService['movement']>={
+      prepare:(bodies,step)=>{
+        if(!this.allowed())return
+        if(!this.before||this.doors!==this.phys.movingDoors){
+          this.doors=this.phys.movingDoors
+          this.before=this.stage(step)
+        }
+        if(!this.before||!this.dynamic)return
+        const now=(step-1)*dt
+        this.moving=new Moving(bodies,this.before,now)
+        return this.moving.reserve(service,this.p,this.before,this.shape,now)
+      },
+      approveRise:(token,from,to,normal,low)=>this.approveRise(token,to,[from],normal,low)
+    }
+    service.movement=bridge
+    this.remove=()=>{detach();off();if(service.movement===bridge)service.movement=undefined}
     this.service=service
     this.reset()
+    // The empty-field timing fixture calls the very same hooks with a
+    // fresh cursor. No idle world solve or unrelated subscribers run.
+    return (step:number)=>{
+      if(this.service!==service||this.stopped)throw Error('Expired movement binding')
+      start([],step)
+      bridge.prepare([],step)
+      finish(step)
+    }
   }
   dispose(){
     if(this.stopped)return
     this.stopped=true
     this.remove?.()
+    if(this.p.standY===this.standY)this.p.standY=undefined
     if(this.p.onTeleport===this.reset)this.p.onTeleport=undefined
     if(this.p.onClearEdges===this.cancel)this.p.onClearEdges=undefined
     this.listeners.clear();this.resolver=undefined;this.reset()
@@ -144,13 +214,21 @@ export class PlayerController {
   }
   private stage(step:number){
     if(!this.allowed())return
+    if(!finite(feet(this.p))||![this.p.vx,this.p.vy,this.p.vz,this.p.heading].every(Number.isFinite))return
     const owner=this.resolver
     const plan:FlightPlan|undefined=owner?.beforeMove?{
       session:this.session,generation:this.generation,step,flight:this.flight,edge:this.intent.edge||this.buffered,
       beforeMove:request=>owner.beforeMove!(request)
     }:undefined
-    return propose(this.p,this.phys,this.service,Math.max(0,(step-1)*dt+this.offset),
-      this.intent,this.outgoing,legacy,this.sliding,this.slip,plan)
+    const p=this.p
+    let source=p
+    if(this.anchor&&!this.service.read(this.anchor.body)){
+      const [x,y,z]=this.anchor.velocity
+      source=Object.assign(new Walker(),p,{grounded:false,vx:p.vx+x,vy:p.vy+y,vz:p.vz+z})
+    }
+    const gaits=this.profiles.read(this.checkpoint?.part,this.checkpoint?.revision)
+    return propose(source,this.phys,this.service,Math.max(0,(step-1)*dt+this.offset),
+      this.intent,this.outgoing,gaits,this.sliding,this.slip,plan,this.shape)
   }
 
   // Dispatch only after the real solve, never from a suspended or
@@ -167,7 +245,7 @@ export class PlayerController {
     const contact=[session,generation,flight,step,q.floor?.part??'floor'].join('/')
     const event:Touchdown={actor:'player',session,generation,step,flight,contact,fraction:landing.fraction,
       origin:landing.origin,floor:landing.floor,velocity:[q.p.vx,landing.speed,q.p.vz],
-      surface:q.ground?.contact??q.floor,pointVelocity:[0,0,0],edge:this.buffered,pressed:q.p.lastJump,riding:!!this.phys.riding}
+      surface:q.ground?.contact??q.floor,pointVelocity:this.anchor?.velocity??[0,0,0],edge:this.buffered,pressed:q.p.lastJump,riding:!!this.phys.riding}
     const answer=owner.beforeSupport(freeze(event))
     if(!answer)return
     if(this.resolver!==owner||this.generation!==generation||answer.generation!==generation||answer.step!==step||
@@ -182,6 +260,10 @@ export class PlayerController {
     const p=this.p,phys=this.phys
     const before=this.listeners.size?this.last??this.readMotion():undefined
     const start=feet(p),phase=p.phase
+    if(!this.valid(q,step))return
+    this.faulted=false
+    const deck=this.moving?.floor
+    this.anchor=deck&&q.floor?.body===deck.handle?anchor(deck,q.p):undefined
     this.previous=start
     this.path=q.contacts
     this.outgoing=q.outgoing
@@ -198,7 +280,7 @@ export class PlayerController {
     Object.assign(p,q.p,{elapsed})
     if(q.landing?.hard){
       p.vy=q.landing.speed
-      p.hardLanding?.()
+      p.hardLanding?.(q.landing.origin-q.landing.floor,-q.landing.speed)
       if(this.service.falls?.player){this.reset();return}
       p.vy=0
     }
@@ -206,9 +288,13 @@ export class PlayerController {
       const end=feet(p)
       this.separate(start[0],start[2])
       if(p.x!==end[0]||p.z!==end[2]){
-        const hit=cast(this.service,end,feet(p))[0],f=hit?.fraction??1
+        const hit=cast(this.service,end,feet(p),filter(!!q.ground?.terrain),this.shape)[0],f=hit?.fraction??1
         p.x=end[0]+(p.x-end[0])*f;p.z=end[2]+(p.z-end[2])*f
-        if(p.grounded)p.y=floorAt(phys,this.service,p).y
+        const next=floorAt(phys,this.service,p)
+        if(Math.abs(next.y-end[1])>stepLimit||steep(next)||
+            !inspect(phys,this.service,[p.x,next.y,p.z],this.shape,p.grounded).clear){
+          ;[p.x,p.y,p.z]=end
+        }else if(p.grounded){p.y=next.y;q.ground=next;q.floor=next.hit}
         if(p.x===start[0]&&p.z===start[2]){
           p.phase=phase
           q.distance=p.vx=p.vz=p.speed=p.moving=p.running=0
@@ -220,13 +306,14 @@ export class PlayerController {
     const wasSliding=this.sliding,was=this.ground
     this.ground=q.ground;this.sliding=!!q.sliding;this.slip=q.slip??0
     this.support=q.floor
-    if(p.grounded)this.safe=feet(p)
+    if(!p.grounded)this.profiles.clear()
     phys.walkY=p.y
     const surfaces=phys.plan.terrain.surfaces
     if(surfaces){
       const hit=p.grounded&&!p.support&&!phys.current&&!q.floor?surfaces.contactAt(p.x,p.z,this.ground?.sole??p.y):null
       surfaces.commitContact(p,hit,step)
     }
+    if(p.grounded)this.remember()
     this.sample()
     const begin:Contact[]=[]
     if(this.episodes.size||q.contacts.length){
@@ -239,8 +326,8 @@ export class PlayerController {
       }
       // This shell only times contactEnd. It never changes clearance.
       if(touching.size<this.episodes.size){
-        for(const hit of this.service.overlap({...capsule,radius:capsule.radius+.002},
-          {position:[p.x,p.y+.87,p.z]},{...solid,test:(body,part)=>this.episodes.has(key({body,part}))}))
+        for(const hit of this.service.overlap({...this.shape,radius:this.shape.radius+.002},
+          {position:[p.x,p.y+span(this.shape)/2,p.z]},{...solid,test:(body,part)=>this.episodes.has(key({body,part}))}))
           touching.add(key(hit))
         for(const [id,age] of this.episodes){
           if(touching.has(id))this.episodes.set(id,0)
@@ -253,9 +340,16 @@ export class PlayerController {
     const after=this.last=this.readMotion()
     const send=(kind:Kind,contact?:Contact)=>{
       const event=freeze({kind,before,after,contact,landing:q.landing})
-      for(const listener of this.listeners)try{listener(event)}catch(error){console.error('player motion listener',error)}
+      this.dispatch(event)
     }
     for(const hit of begin)send('contact',hit)
+    for(const stop of this.moving?.stopped??[])this.dispatch({kind:'driveStop',before,after,stop})
+    const a=before.floor?.body,b=after.floor?.body
+    if(before.floor?.part!==after.floor?.part||before.level!==after.level||
+        a!==b&&(a?.owner!=='world'||b?.owner!=='world')){
+      if(before.floor)send('supportLoss')
+      if(after.floor)send('supportGain')
+    }
     if(wasSliding!==this.sliding)send(this.sliding?'slideStart':'slideEnd')
     if(was&&q.ground&&!this.sliding&&!wasSliding&&
        Math.abs((was.stone??was.sole)-(q.ground.stone??q.ground.sole))>.06)send('step')
@@ -273,18 +367,20 @@ export class PlayerController {
     const hit=phys.plan.terrain.surfaces?.groundContact(p)
     const normal=this.ground?.normal,down=normal&&Math.hypot(normal[0],normal[2])
     const slide=this.sliding&&normal&&down?[normal[0]*normal[1]/down,-down,normal[2]*normal[1]/down]:null
-    const velocity:Vec=[p.vx,p.vy,p.vz]
+    const relative:Vec=[p.vx,p.vy,p.vz]
+    const v=this.anchor?.velocity
+    const velocity:Vec=v?[p.vx+v[0],p.vy+v[1],p.vz+v[2]]:relative
     return freeze({session:this.session,generation:this.generation,step:this.tick,
       fraction:this.path[0]?.fraction??1,contacts:this.path,actor:'player',
       owner:this.service.falls?.player?'physics':p.swimming?'swim':p.mantle?'climb':'walker',
-      state:p.grounded?'supported':'airborne',feet:feet(p),heading:p.heading,shape:capsule,
-      velocity,relative:velocity,displacement:this.displacement,stride:this.stride,phase:p.phase,
+      state:p.grounded?'supported':'airborne',feet:feet(p),heading:p.heading,shape:this.shape,
+      velocity,relative,displacement:this.displacement,stride:this.stride,phase:p.phase,
       speed:p.speed,gait:!p.moving?'idle':p.running?'running':'walking',moving:p.moving,running:p.running,
       level:this.support?.level??phys.upper??0,slide,sole:this.ground?.sole,normal,stone:this.ground?.stone,airOrigin:p.launchY,lastGround:p.lastGround,
-      lastJump:p.lastJump,edge:this.intent.edge||this.buffered,flight:this.flight,lastSafe:this.safe,land:p.land,
+      lastJump:p.lastJump,edge:this.intent.edge||this.buffered,flight:this.flight,lastSafe:this.safe,history:this.checkpoint,land:p.land,
       floor:!p.grounded&&!this.sliding?null:{part:this.support?.part??hit?.part??'floor',
-        region:Math.floor(p.x/256)+'_'+Math.floor(p.z/256),revision:hit?.revision??0,
-        point:this.ground?.contact?.point??this.support?.point??feet(p),velocity:[0,0,0]}})
+        region:region(p.x,p.z),revision:this.anchor?.revision??hit?.revision??0,body:this.support?.body,transform:this.anchor,
+        point:this.ground?.contact?.point??this.support?.point??feet(p),velocity:v??[0,0,0]}})
   }
   presentation(){
     if(!this.active||this.service.falls?.player)return this.p
@@ -308,23 +404,228 @@ export class PlayerController {
     return t<1?mix(from,to,(alpha-t)/(1-t)):to
   }
   probeMove(shape:Shape,from:Vec,to:Vec,filter:Filter={}){
-    if(!from.every(Number.isFinite)||!to.every(Number.isFinite))
-      return freeze({clear:false,contact:null,fraction:0,reason:'nonfinite'})
+    if(!finite(from)||!finite(to))
+      return freeze({clear:false,contact:null,support:null,fraction:0,reason:'nonfinite'})
+    if(!ready(this.service,to[0],to[2]))
+      return freeze({clear:false,contact:null,support:null,fraction:0,reason:'unloaded'})
     const contact=cast(this.service,from,to,filter,shape)[0]??null
-    return freeze({clear:!contact,contact,fraction:contact?.fraction??1,reason:contact?'blocked':null})
+    const t=contact?.fraction??1
+    const [x,y,z]=from.map((v,i)=>v+(to[i]-v)*t)
+    const support=floorAt(this.phys,this.service,Object.assign(new Walker(),{x,y,z}))
+    return freeze({clear:!contact,contact,support,fraction:t,reason:contact?'blocked':null})
   }
   // Non-reserving clearance query for level placements. Do not change
   // Physics.walkY or publish a ground contact on a speculative query.
   canStand(at:Vec,shape:Shape=capsule,level?:number){
-    const probe=this.probeMove(shape,at,at)
-    if(!probe.clear)return freeze({...probe,support:null})
-    const [x,y,z]=at
-    const test=Object.assign(new Walker(),{x,y,z})
-    const floor=floorAt(this.phys,this.service,test)
-    const top=shape.kind==='capsule'?2*(shape.radius+shape.halfLength):0
-    const ceiling=Math.min(this.phys.roof(x,z,y),this.phys.soffit?.(x,z,y)??Infinity)
-    const reason=y+top>ceiling+1e-9?'ceiling':steep(floor)||floor.invalid||Math.abs(floor.y-y)>.001?'unsupported':
-      level!==undefined&&floor.hit&&floor.hit.level!==level?'level':null
-    return freeze({...probe,support:floor,reason,clear:!reason,fraction:reason?0:1})
+    if(shape.kind!=='capsule'||!posture(shape))
+      return freeze({clear:false,contact:null,support:null,fraction:0,reason:'shape'})
+    return freeze(inspect(this.phys,this.service,at,shape,true,level))
+  }
+
+  private standY=(x:number,y:number,z:number)=>{
+    if(this.stopped||this.service.falls?.player||![x,y,z].every(Number.isFinite)||!ready(this.service,x,z))return
+    const floor=floorAt(this.phys,this.service,Object.assign(new Walker(),{x,y,z}))
+    if(Math.abs(floor.sole-y)>stepLimit||!this.canStand([x,floor.y,z]).clear)return
+    return floor.y
+  }
+  arrivalY(x:number,z:number){
+    if(this.stopped||![x,z].every(Number.isFinite))return
+    // Query the exterior destination without changing the old room,
+    // current deck or the live walkY used by the camera.
+    const phys=Object.assign(Object.create(this.phys) as Physics,{current:undefined,upper:undefined,
+      passage:undefined,stairs:[],exits:[],elevation:0,carFloor:undefined,riding:false,interiorHeight:undefined,walkY:this.phys.plan.floor(x,z)})
+    const y=phys.height(x,z)
+    const floor=floorAt(phys,this.service,Object.assign(new Walker(),{x,y,z}))
+    if(Math.abs(floor.sole-y)<=stepLimit&&inspect(phys,this.service,[x,floor.y,z],capsule,true).clear)return floor.y
+  }
+  private remember(){
+    const p=this.p,hit=this.phys.plan.terrain.surfaces?.groundContact(p)
+    this.safe=feet(p)
+    this.checkpoint={feet:this.safe,region:region(p.x,p.z),part:this.support?.part??hit?.part??'floor',
+      revision:this.anchor?.revision??hit?.revision??0,level:this.support?.level??this.phys.upper??0,anchor:this.anchor}
+  }
+  private dispatch(event:MotionEvent){
+    this.proposals.dispatching=true
+    try{
+      freeze(event)
+      for(const listener of this.listeners)try{listener(event)}catch(error){console.error('player motion listener',error)}
+    }finally{this.proposals.dispatching=false}
+  }
+
+  // Rejected candidates never replace the last valid root. If the root
+  // itself was damaged by an owner, revalidate history on this level first.
+  private fault(candidate:Vec,reason:string,limiting?:string){
+    const p=this.p,history=this.checkpoint
+    const before=this.last??this.readMotion()
+    const at=feet(p)
+    const current=inspect(this.phys,this.service,at,this.shape,p.grounded)
+    const shallow=current.contact&&separate(this.phys,this.service,at,this.shape,p.grounded)
+    if(shallow){
+      ;[p.x,p.y,p.z]=shallow
+      this.phys.walkY=p.y
+      if(p.grounded)this.remember()
+    }else if(!current.clear&&history&&history.level===(this.support?.level??this.phys.upper??0)){
+      const previous=history.feet
+      // Discard the corrupt sample. The last committed side is the
+      // origin, so no segment starts inside the rejected solid.
+      if(this.canStand(previous,this.shape,history.level).clear){
+        ;[p.x,p.y,p.z]=previous
+        p.grounded=true
+      }
+    }
+    p.vx=p.vy=p.vz=p.speed=p.running=p.moving=0
+    p.lastJump=p.lastGround=p.catchUntil=-1
+    if(!Number.isFinite(p.heading))p.heading=before.heading||0
+    this.cancel()
+    this.previous=feet(p);this.path=[];this.stride=0;this.displacement=[0,0,0]
+    const after=this.last=this.readMotion()
+    if(!this.faulted)this.dispatch({kind:'repair',fault:{candidate,reason,limiting},before,after})
+    this.faulted=true
+    return false
+  }
+  // Also used by external owners before publishing a supported pose.
+  validateCandidate(candidate:Vec,grounded:boolean){
+    const probe=inspect(this.phys,this.service,candidate,this.shape,grounded)
+    if(!probe.clear)this.fault([...candidate],probe.reason!,probe.contact?.part)
+    return probe.clear
+  }
+  private valid(q:Candidate,step:number){
+    const p=q.p,at=feet(p)
+    if(!finite(at)||![p.vx,p.vy,p.vz,p.heading,p.phase].every(Number.isFinite))
+      return this.fault(at,'nonfinite')
+    if(q.initial&&this.checkpoint&&this.p.grounded&&Math.abs(this.p.y-q.initial.y)>.001&&
+      !this.phys.riding&&this.anchor===undefined&&this.safe&&Math.abs(this.p.y-this.safe[1])>.001)
+      return this.fault(feet(this.p),'unsupported origin')
+    if(!ready(this.service,p.x,p.z,true)){
+      this.tick=step
+      this.p.vx=this.p.vy=this.p.vz=this.p.speed=this.p.running=this.p.moving=0
+      this.cancel()
+      return false
+    }
+    if(p.swimming||p.mantle)return true
+    if(this.moving?.carried||this.moving?.floor){
+      if(p.grounded){
+        const floor=floorAt(this.phys,this.service,p)
+        if(floor.hit?.body!==q.floor?.body||Math.abs(floor.y-p.y)>.001)return this.fault(at,'support changed')
+        q.ground=floor;q.floor=floor.hit
+      }
+    }
+    if(p.grounded&&(!q.ground||q.ground.invalid||steep(q.ground)||!(Math.abs(q.ground.y-p.y)<=.001)))
+      return this.fault(at,'unsupported')
+    // Do not use a prior broad-phase list here. An owner may publish
+    // a different barrier or static fixture between stage and commit.
+    const hit=obstruction(this.phys,this.service,at,this.shape,q.ground)
+    if(hit)return this.fault(at,'overlap',hit.part)
+    return true
+  }
+  approveRise(token:string,site:Vec,path:Vec[],normal:Vec=[0,1,0],low=false){
+    if(this.stopped||!token||this.service.falls?.player?.token.id!==token||!path.length)return false
+    for(let i=0;i<path.length;i++)
+      if(!rise(this.service,this.phys,path[i],path[i+1]??site,normal,low))return false
+    return true
+  }
+  private authorized(){
+    return !this.stopped&&this.phys.bodies===this.service&&!this.service.falls?.player&&this.permit()
+  }
+  private accept(r:Request){
+    return this.proposals.check(r,{session:this.session,generation:this.generation,step:this.tick},this.authorized())
+  }
+  private command(r:Request,fn:()=>Result){
+    const accepted=this.accept(r)
+    if(!accepted.ok)return accepted
+    if(this.proposals.dispatching){
+      this.proposals.enqueue(()=>{if(this.authorized()&&this.generation===r.generation)fn()})
+      return accepted
+    }
+    return fn()
+  }
+  bindGaits(owner:'locomotion-gaits',profile:Gaits){return this.profiles.bind(owner,profile)}
+  coating(r:Request&Coating){
+    return this.command(r,()=>r.part===this.checkpoint?.part&&r.revision===this.checkpoint.revision?
+      this.profiles.apply(r):reject('wrong contact'))
+  }
+  resize(r:Request&{shape:Posture}){
+    return this.command(r,()=>{
+      if(!posture(r.shape))return reject('shape')
+      // With a fixed sole and radius these volumes are nested. The
+      // largest contains every intermediate capsule, including its crown.
+      const largest=span(this.shape)>span(r.shape)?this.shape:r.shape
+      const check=this.canStand(feet(this.p),largest)
+      if(!check.clear)return reject(check.reason!)
+      this.shape=freeze({...r.shape})
+      this.before=undefined
+      return accepted
+    })
+  }
+  attach(r:Attachment){
+    return this.command(r,()=>{
+      const check=this.canStand(feet(this.p),this.shape)
+      const hit=check.support?.hit
+      if(!check.clear||!hit||hit.body!==r.body||hit.part!==r.part||!this.service.read(r.body))
+        return reject('missing support')
+      this.support=hit;this.ground=check.support!
+      this.anchor=attached(this.service,hit.body,this.p)
+      this.remember()
+      return accepted
+    })
+  }
+  requestMove(r:Request&{delta:Vec}){
+    return this.command(r,()=>{
+      const p=this.p,from=feet(p),d=r.delta
+      if(!finite(d)||!p.grounded)return reject('invalid move')
+      const to:Vec=[p.x+d[0],p.y+d[1],p.z+d[2]]
+      const check=this.canStand(to,this.shape,this.checkpoint?.level)
+      if(!check.clear)return reject(check.reason!)
+      if(cast(this.service,from,to,filter(false),this.shape).some(h=>h.fraction<1-1e-9))return reject('blocked')
+      const count=Math.ceil(Math.hypot(...d)/.1)
+      if(count>128)return reject('use transfer')
+      for(let i=1;i<count;i++){
+        const t=i/count
+        if(!this.canStand([p.x+t*d[0],p.y+t*d[1],p.z+t*d[2]],this.shape,this.checkpoint?.level).clear)
+          return reject('gap')
+      }
+      ;[p.x,p.y,p.z]=to
+      this.phys.walkY=p.y
+      this.ground=check.support!;this.support=check.support!.hit;this.remember()
+      this.before=undefined
+      return accepted
+    })
+  }
+  transfer(r:Request&Destination){
+    const allowed=this.accept(r)
+    if(!allowed.ok)return allowed
+    const {heading,level,swim}=r,to:Vec=[...r.feet],v:Vec=r.velocity?[...r.velocity]:[0,0,0]
+    if(!finite(to)||!Number.isFinite(heading)||!finite(v))return reject('nonfinite')
+    const check=()=>{
+      if(!swim)return this.canStand(to,capsule,level).clear
+      if(!ready(this.service,to[0],to[2]))return false
+      // The swim owner sets its own surface height. Probe that pose,
+      // not the depth of the incoming player below the waterline.
+      const preview=Object.assign(new Walker(),{elapsed:this.p.elapsed,heading})
+      return preview.acceptSwim(this.phys,...to,v[0],v[2])&&
+        !obstruction(this.phys,this.service,feet(preview),capsule)
+    }
+    if(!r.defer&&!check())return reject('blocked')
+    const generation=this.generation
+    return this.proposals.reserve(r,()=>{
+      if(generation!==this.generation||!this.authorized())return reject('stale')
+      if(!check())return reject('blocked')
+      const p=this.p,before=this.readMotion()
+      if(swim){
+        if(!p.acceptSwim(this.phys,...to,v[0],v[2]))return reject('depth')
+        p.heading=heading
+      }else{
+        p.teleport(...to,heading)
+        this.ground=floorAt(this.phys,this.service,p);this.support=this.ground.hit
+        if(this.support)this.anchor=attached(this.service,this.support.body,p)
+        this.remember()
+      }
+      this.previous=feet(p)
+      this.phys.walkY=p.y
+      this.sample()
+      const after=this.last=this.readMotion()
+      this.dispatch({kind:'transfer',before,after})
+      return accepted
+    })
   }
 }

@@ -1,5 +1,7 @@
 import type {Filter,Hit,PhysicsService,Shape,Vec} from '../physics-and-ragdoll/service.ts'
 
+export type Posture=Extract<Shape,{kind:'capsule'}>
+export const span=(shape:Posture)=>2*(shape.radius+shape.halfLength)
 export const capsule=Object.freeze({kind:'capsule',radius:.29,halfLength:.58} as const)
 export const height=2*(capsule.radius+capsule.halfLength)
 // Driven EIT leaves accept solid queries. Rigs and the throw clearance

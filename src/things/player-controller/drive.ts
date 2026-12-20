@@ -2,7 +2,7 @@ import type {Input,Walker} from '../../physics.ts'
 import {clamp,wrap} from '../../geo.ts'
 
 export type Vector={x:number,z:number}
-export type Gaits={walk:number,run:number}
+export type Gaits={walk:number,run:number,walkSpan?:number,runSpan?:number,acceleration?:number,cap?:number}
 export const legacy:Gaits={walk:1.93,run:5.8}
 export const length=(v:Vector)=>Math.hypot(v.x,v.z)
 export const dot=(a:Vector,b:Vector)=>a.x*b.x+a.z*b.z
@@ -30,19 +30,19 @@ export function target(p:Walker,input:Input,yaw:number,h:number,gaits=legacy){
     const turn=wrap(Math.atan2(-v.x,-v.z)-p.heading)*(1-Math.exp(-16*h))
     p.heading+=p.elapsed<p.easeTurnUntil?clamp(turn,-11*h,11*h):turn
   }
-  const cap=Math.max(0,p.pace),speed=Math.hypot(p.vx,p.vz)
+  const cap=Math.max(0,Math.min(p.pace,gaits.cap??Infinity)),speed=Math.hypot(p.vx,p.vz)
   if(speed>cap){p.vx*=cap/speed;p.vz*=cap/speed}
   return {full,want:scale(v,Math.min(full*Math.min(1,magnitude),cap)/(magnitude||1))}
 }
 
 // One constant-acceleration interval. At a reversal the next interval
 // starts at rest, including when the zero crossing is inside this tick.
-export function segment(v:Vector,want:Vector,full:number,outgoing:number,time:number){
+export function segment(v:Vector,want:Vector,full:number,outgoing:number,time:number,acceleration=1){
   const reverse=dot(v,want)<-1e-12
   const brake=reverse||length(want)<length(v)-1e-10
   const to=reverse?zero:want
   const delta={x:to.x-v.x,z:to.z-v.z},distance=length(delta)
-  const reach=distance*(brake?.2/outgoing:.3/full)
+  const reach=distance*(brake?.2/outgoing:.3/full)/acceleration
   const duration=reach<1e-12?time:Math.min(reach,time)
   const end=reach<=time+1e-12?to:{x:v.x+delta.x*time/reach,z:v.z+delta.z*time/reach}
   const move=scale({x:v.x+end.x,z:v.z+end.z},duration/2)

@@ -347,7 +347,9 @@ export class Falls {
     if(f.retry>0){f.retry--;return}
     const {p,side,direction,heading}=approach(rig,this.service,any,resident?.a??this.ctx.player.heading)
     const track=riseTrack(h,world,side,direction)
-    const site=findSite(this.service,this.ctx,p,heading,true,site=>riseClear(this.service,site,track,rig))
+    const site=findSite(this.service,this.ctx,p,heading,true,site=>
+      (resident||this.service.movement?.approveRise(f.token.id,p.toArray(),site.p.toArray(),site.normal.toArray(),false)!==false)&&
+      riseClear(this.service,site,track,rig))
     if(site){this.start(a,site,side,direction);return}
     f.retry=12
     if(!forced)return
@@ -363,7 +365,10 @@ export class Falls {
     const move=low||f.phase==='expand'
     const next=site.p.clone().addScaledVector(site.velocity,dt)
     if(move)next.addScaledVector(this.motion,dt)
-    const floor=ground(this.service,next)
+    const approved=(floor:NonNullable<ReturnType<typeof ground>>,folded:boolean)=>a.resident||
+      this.service.movement?.approveRise(f.token.id,site.p.toArray(),floor.p.toArray(),floor.normal.toArray(),folded)!==false
+    const candidate=ground(this.service,next)
+    const floor=candidate&&approved(candidate,low)?candidate:undefined
     if(floor&&(!move||clear(this.service,site.p,floor.p,low?.58:1.74)))Object.assign(site,floor)
     f.elapsed+=dt
     if(low&&!floor&&!ground(this.service,site.p)){
@@ -382,7 +387,7 @@ export class Falls {
     }
     if(low){
       const opening=f.elapsed>=.4-1e-9&&findSite(this.service,this.ctx,site.p,site.heading,false)
-      if(opening&&riseClear(this.service,opening,riseTrack(h,h.history.at(-1)!.pose,'down',-1),rig,true)&&
+      if(opening&&approved(opening,false)&&riseClear(this.service,opening,riseTrack(h,h.history.at(-1)!.pose,'down',-1),rig,true)&&
         this.start(a,opening,'down',-1,true)){
         f.elapsed=dt
         recover(f.token,f.time)

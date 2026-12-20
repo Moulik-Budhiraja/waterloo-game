@@ -52,6 +52,9 @@ export function fallLab(ctx:Context,s:PhysicsService,origin:V){
   return {
     markers,
     get active(){return active},
+    // A bound locomotion replay resumes the production input path on
+    // recovery. Detached physics replays retain their standalone Walker.
+    handback(){check(!s.falls?.player,'still physical');active=false;cam.tick(0,p,physics,true)},
     stand(){
       active=true
       controls.clear()

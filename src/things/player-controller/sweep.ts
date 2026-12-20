@@ -2,7 +2,7 @@ import {CENTER,edgeRadius,RADIUS} from '../../geo.ts'
 import type {Physics,Walker} from '../../physics.ts'
 import type {Hit,PhysicsService,Vec} from '../physics-and-ragdoll/service.ts'
 import {dot,hitTime,length,project,scale,segment,type Vector} from './drive.ts'
-import {capsule,cast,height,type Contact} from './cast.ts'
+import {capsule,cast,span,type Posture,type Contact} from './cast.ts'
 import {alongPlane,artsSide,filter,floorAt,pitch,roof,same,steep,stepLimit,walkable,type Floor} from './support.ts'
 export {capsule,cast,height,solid,type Contact} from './cast.ts'
 export {floorAt} from './support.ts'
@@ -11,7 +11,12 @@ const epsilon=1e-9
 function fence(phys:Physics,p:Walker,move:Vector){
   const x=p.x+move.x,z=p.z+move.z
   const r=Math.hypot(x-CENTER[0],z-CENTER[1])
-  if(r>RADIUS&&r>edgeRadius(x,z)){
+  // The radial fence bounds the published Waterloo survey. A separately
+  // loaded district (e.g. a Kitchener interior) owns its own page edges.
+  // A step from inside can never cross the radial fence to enter it.
+  const outside=r>RADIUS&&r>edgeRadius(x,z)
+  if(outside&&!(phys.bodies?.regions?.ready(p.x,p.z)&&
+      Math.hypot(p.x-CENTER[0],p.z-CENTER[1])>edgeRadius(p.x,p.z)+1e-6)){
     let a=0,b=1
     for(let i=0;i<24;i++){
       const t=(a+b)/2,u=p.x+t*move.x,v=p.z+t*move.z
@@ -36,7 +41,8 @@ function horizontal(hit:Hit){
 // The preview consumes no drive. Do not skip an intervening face or
 // borrow clearance from the next riser. The head must clear the whole
 // rise at the approach, through the crossing and at the far support.
-function preview(phys:Physics,service:PhysicsService,p:Walker,q:Floor,hit:Hit){
+function preview(phys:Physics,service:PhysicsService,p:Walker,q:Floor,hit:Hit,shape:Posture){
+  const height=span(shape)
   const n=horizontal(hit),[x,top,z]=hit.point
   if(hit.normal[1]<=0||top-q.sole>stepLimit||top<=q.sole+epsilon)return false
   const terrain=hit.body.owner==='world'&&hit.body.id.startsWith('terrain/')
@@ -56,9 +62,9 @@ function preview(phys:Physics,service:PhysicsService,p:Walker,q:Floor,hit:Hit){
   if(high+height>Math.min(roof(phys,p.x,p.y,p.z),roof(phys,u,top,w))+epsilon)return false
   const a:Vec=[p.x,p.y,p.z],b:Vec=[p.x,high,p.z],c:Vec=[u,high,w]
   const mask=filter(q.terrain)
-  return !cast(service,a,b,mask).some(h=>h.fraction<1-1e-7)&&
-    !cast(service,b,c,mask).some(h=>h.fraction<1-1e-7)&&
-    (high-far.y<=epsilon||!cast(service,c,[u,far.y,w],mask).some(h=>h.fraction<1-1e-7))
+  return !cast(service,a,b,mask,shape).some(h=>h.fraction<1-1e-7)&&
+    !cast(service,b,c,mask,shape).some(h=>h.fraction<1-1e-7)&&
+    (high-far.y<=epsilon||!cast(service,c,[u,far.y,w],mask,shape).some(h=>h.fraction<1-1e-7))
 }
 
 function boundary(p:Walker,move:Vector,q:Floor,dest:Floor):Hit|undefined{
@@ -77,7 +83,7 @@ function boundary(p:Walker,move:Vector,q:Floor,dest:Floor):Hit|undefined{
 
 // Only substitute a registered ramp for its own underlying treads.
 // Walls, rails, other floors and soffits still participate.
-function atFlight(phys:Physics,hit:Hit){
+export function atFlight(phys:Physics,hit:Hit){
   if(hit.body.owner!=='world'||hit.part!=='room')return false
   const [x,y,z]=hit.point
   const run=phys.flightAt(x,z,y)
@@ -86,7 +92,8 @@ function atFlight(phys:Physics,hit:Hit){
   return h<=stepLimit&&Math.abs(y-run.y)<=h+1e-5
 }
 
-function path(p:Walker,phys:Physics,service:PhysicsService,move:Vector,q?:Floor){
+function path(p:Walker,phys:Physics,service:PhysicsService,move:Vector,q:Floor|undefined,shape:Posture){
+  const height=span(shape)
   const {x,y,z}=p,u=x+move.x,w=z+move.z
   const dest=q?floorAt(phys,service,p,u,w):undefined
   const drop=q&&dest&&q.sole-dest.sole>stepLimit
@@ -98,7 +105,7 @@ function path(p:Walker,phys:Physics,service:PhysicsService,move:Vector,q?:Floor)
   const bearing=(h:Hit)=>q&&dest&&h.body.owner==='world'&&h.body.id.startsWith('terrain/')&&
     h.normal[1]>1e-7&&h.point[1]-q.sole<=stepLimit&&
     (walkable(h.normal[1])||h.part.startsWith('curb-')||steep(q)||steep(dest))
-  const sweep=(a:Vec,b:Vec)=>cast(service,a,b,mask).filter(h=>!bearing(h)&&(!flight||!atFlight(phys,h)))
+  const sweep=(a:Vec,b:Vec)=>cast(service,a,b,mask,shape).filter(h=>!bearing(h)&&(!flight||!atFlight(phys,h)))
   const from:Vec=[x,y,z]
   // Cast along the current plane first. Never turn a steep face into a
   // staircase by fitting the endpoint before checking the incoming path.
@@ -128,7 +135,7 @@ function path(p:Walker,phys:Physics,service:PhysicsService,move:Vector,q?:Floor)
     const continuous=(q.terrain&&dest.terrain&&first.body.id.startsWith('terrain/')&&
       (walkable(first.normal[1])||curb&&first.point[1]-q.sole<=stepLimit))||
       q.hit&&same(q.hit,first)&&Math.abs(dot(horizontal(first),move))<1e-10
-    if(continuous||preview(phys,service,p,q,first))hits=[]
+    if(continuous||preview(phys,service,p,q,first,shape))hits=[]
   }
   if(!hits.length&&Math.abs(endY-y-dy)>epsilon){
     // Majorize the concave-up clearance requirement by the high endpoint
@@ -153,7 +160,7 @@ function path(p:Walker,phys:Physics,service:PhysicsService,move:Vector,q?:Floor)
   return {hits,dest,drop}
 }
 
-export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,floor?:Floor){
+export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,floor?:Floor,shape:Posture=capsule,acceleration=1){
   let time=h,distance=0,v={x:p.vx,z:p.vz},lost=false
   const planes:Vector[]=[],contacts:Contact[]=[]
   if(!floor){
@@ -162,7 +169,7 @@ export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,
   }else if(length(v)&&p.vy)v=scale(v,Math.hypot(length(v),p.vy)/length(v))
   for(let advance=0;advance<8&&time>1e-12;advance++){
     const start=project(v,planes),target=project(want,planes)
-    const part=floor?segment(start,target,full,outgoing,time):
+    const part=floor?segment(start,target,full,outgoing,time,acceleration):
       {duration:time,end:start,move:scale(start,time),rate:outgoing}
     const {duration,end}=part
     v=end
@@ -174,7 +181,7 @@ export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,
       if(move.z!==bounded.z)v={...v,z:0}
     }
     if(!length(bounded))break
-    const {hits,dest,drop}=path(p,phys,service,bounded,floor)
+    const {hits,dest,drop}=path(p,phys,service,bounded,floor,shape)
     const first=hits[0],f=first?.fraction??1
     p.x+=bounded.x*f;p.z+=bounded.z*f
     distance+=length(bounded)*f*length(part.move)/length(move)
@@ -206,7 +213,7 @@ export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,
   return {distance,outgoing,contacts,floor,lost}
 }
 
-export function slide(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,q:Floor){
+export function slide(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,q:Floor,shape:Posture=capsule){
   const [x,y,z]=q.normal,sin=Math.hypot(x,z)
   const down={x:x/sin,z:z/sin},side={x:down.z,z:-down.x}
   const gravity=9.81*sin,cap=5.8
@@ -218,7 +225,7 @@ export function slide(p:Walker,phys:Physics,service:PhysicsService,want:Vector,f
   const lateral=Math.max(-limit,Math.min(limit,dot(cross.end,side)))
   const across=Math.max(-limit*h,Math.min(limit*h,dot(cross.move,side)+lateral*(h-cross.duration)))
   const move={x:down.x*distance*y+side.x*across,z:down.z*distance*y+side.z*across}
-  const {hits,dest,drop}=path(p,phys,service,move,q)
+  const {hits,dest,drop}=path(p,phys,service,move,q,shape)
   const f=hits[0]?.fraction??1
   const planes=hits.filter(v=>v.fraction-f<1e-7).map(horizontal)
   const v=project({x:down.x*end*y+side.x*lateral,z:down.z*end*y+side.z*lateral},planes)
@@ -229,7 +236,7 @@ export function slide(p:Walker,phys:Physics,service:PhysicsService,want:Vector,f
   const remainder=project(scale(move,1-f),planes)
   if(floor&&length(remainder)>epsilon){
     p.y=floor.y
-    const second=path(p,phys,service,remainder,floor)
+    const second=path(p,phys,service,remainder,floor,shape)
     const t=second.hits[0]?.fraction??1
     p.x+=remainder.x*t;p.z+=remainder.z*t
     floor=second.drop?undefined:t<1?floorAt(phys,service,p):second.dest

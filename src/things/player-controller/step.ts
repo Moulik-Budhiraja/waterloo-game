@@ -4,6 +4,7 @@ import {coveClearance} from '../../park-lake-plan.ts'
 import {dt,freeze} from '../physics-and-ragdoll/body.ts'
 import type {PhysicsService,Hit,Vec} from '../physics-and-ragdoll/service.ts'
 import {target,type Gaits,type Vector} from './drive.ts'
+import {span,capsule,type Posture} from './cast.ts'
 import {cast,floorAt,height,slide,travel,type Contact} from './sweep.ts'
 
 import {steep,type Floor} from './support.ts'
@@ -17,7 +18,7 @@ export type AirTarget=Decision&{lift?:number,target?:Vector}
 export type FlightPlan=Decision&{beforeMove:(request:Readonly<AirMove>)=>AirTarget|undefined}
 type Landing={speed:number,origin:number,floor:number,hard:boolean,fraction:number}
 export type Candidate={
-  p:Walker,outgoing:number,contacts:Contact[],distance:number,launch:boolean,
+  initial?:Floor,p:Walker,outgoing:number,contacts:Contact[],distance:number,launch:boolean,
   landing?:Landing,floor:Hit|null,edge:number,ground?:Floor,sliding?:boolean,slip?:number
 }
 
@@ -37,11 +38,13 @@ const validAge=(time:number,start:number,duration:number)=>
 // Stage only. The public Walker, ground contacts, sounds, damage and
 // activity state must not change while physics can still suspend the tick.
 export function propose(player:Walker,phys:Physics,service:PhysicsService,time:number,
-  intent:Intent,outgoing:number,gaits:Gaits,sliding=false,slip=0,plan?:FlightPlan):Candidate{
+  intent:Intent,outgoing:number,gaits:Gaits,sliding=false,slip=0,plan?:FlightPlan,shape:Posture=capsule):Candidate{
+  const height=span(shape)
   const p=Object.assign(new Walker(),player,{elapsed:time})
   const {input,yaw,edge}=intent
   const result:Candidate={p,outgoing,edge,contacts:[],distance:0,launch:false,floor:null}
   let ground=p.grounded||sliding?floorAt(phys,service,p):undefined
+  result.initial=ground
   if(ground&&p.y-ground.y>.2+1e-9){
     ground=undefined;p.grounded=false
   }
@@ -80,8 +83,8 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
     p.grounded=false;ground=undefined;result.launch=true
   }
   const stride=p.grounded
-  const path=skidding?slide(p,phys,service,want,full,outgoing,dt,ground!):
-    travel(p,phys,service,ground?want:drive,full,outgoing,dt,ground)
+  const path=skidding?slide(p,phys,service,want,full,outgoing,dt,ground!,shape):
+    travel(p,phys,service,ground?want:drive,full,outgoing,dt,ground,shape,gaits.acceleration)
   ground=path.floor
   if(ground&&steep(ground)){
     result.sliding=true;p.grounded=false
@@ -107,7 +110,7 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
     p.vy-=15.8*dt
     const from=p.y,dy=p.vy*dt
     const hit=cast(service,[x,from,z],[x,from+dy,z],
-      {test:b=>b.owner!=='world'||!b.id.startsWith('terrain/')&&!b.id.startsWith('plan/')})[0]
+      {test:b=>b.owner!=='world'||!b.id.startsWith('terrain/')&&!b.id.startsWith('plan/')},shape)[0]
     const limit=Math.max(from,roof(phys,p)-height)
     p.y=from+dy*(hit?.fraction??1)
     if(dy>0&&(hit||p.y>=limit)){
@@ -136,6 +139,6 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   p.running=smooth(2.3,5.4,p.speed)
   p.moving=smooth(.04,1.28,p.speed)
   result.distance=stride&&!result.sliding?Math.max(0,path.distance-(slip+result.slip)*dt/2):0
-  p.phase+=2*Math.PI*result.distance/lerp(1.62,3.79,p.running)
+  p.phase+=2*Math.PI*result.distance/lerp(gaits.walkSpan??1.62,gaits.runSpan??3.79,p.running)
   return result
 }

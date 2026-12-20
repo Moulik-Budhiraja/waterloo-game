@@ -1,4 +1,5 @@
 import {kerbs,kerb,north,south,riser,tread,stepTop,stepWalk} from '../../arts-steps.ts'
+import {boardingFloor,busArea} from '../../terminal-plan.ts'
 import {alLocal} from '../../arts-plan.ts'
 import {onStair,stairLength,type Physics,type Walker} from '../../physics.ts'
 import type {Filter,Hit,PhysicsService,Vec} from '../physics-and-ragdoll/service.ts'
@@ -79,6 +80,21 @@ function planAt(phys:Physics,p:Walker,x:number,z:number):Floor{
     }
   }
   if(phys.current||phys.upper!==undefined||phys.passage)return flat
+  if(phys.riding||busArea(x,z)){
+    const deck=phys.riding?phys.carFloor:(u:number,v:number)=>boardingFloor(u,v,phys.walkY)
+    if(deck&&Math.abs((deck(x,z)??Infinity)-y)<1e-6){
+      // Differentiate the same cabin level on both sides. Never form a
+      // slope between an upper aisle and the deck below it.
+      const sample=(u:number,v:number)=>{
+        const h=deck(u,v)??y
+        return Math.abs(h-y)>.002?y:h
+      }
+      const dx=(sample(x-.001,z)-sample(x+.001,z))/.002
+      const dz=(sample(x,z-.001)-sample(x,z+.001))/.002
+      const k=1/Math.hypot(dx,1,dz)
+      return {...flat,normal:[dx*k,k,dz*k],flight:true,invalid:!walkable(k)}
+    }
+  }
   const surfaces=phys.plan.terrain.surfaces
   const face=surfaces?.supportsAt(x,z).find(q=>Math.abs(q.y-y)<.001)
   if(!face)return flat

@@ -26,7 +26,10 @@ export async function crossings({page,save,near,down,up,snap,reset,advance}){
       const crown=await page.evaluate(()=>{
         const {avatar,p}=walk,point=avatar.group.position.clone()
         let top=-Infinity
+        // --metrics skips the draw. Refresh the attached skin's inverse
+        // bind matrices as the renderer does after a rise in the root.
         avatar.group.updateWorldMatrix(true,true)
+        avatar.group.updateMatrixWorld(true)
         avatar.model.traverse(mesh=>{
           if(!mesh.isMesh)return
           mesh.skeleton?.update()

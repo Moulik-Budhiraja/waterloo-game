@@ -8,7 +8,7 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
 const [, ,milestone,destination]=process.argv
-assert(['1','2'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1 or 2 and an absolute output directory')
+assert(['1','2','3'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1, 2 or 3 and an absolute output directory')
 const out=resolve(destination)
 assert(!(out+sep).startsWith(resolve('.')+sep),'Output must be outside source')
 mkdirSync(out,{recursive:true})
@@ -40,6 +40,7 @@ await withViewBuild(out,async root=>{
     page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
     page.on('console',m=>{
       if(/context lost/i.test(m.text()))errors.push('WebGL context lost')
+      if(/player-controller cleanup/i.test(m.text()))errors.push(m.text())
       if(m.type()==='error')console.error(m.text().slice(0,300))
     })
     await page.route('**/conditions*',r=>r.fulfill({json:{clock:Date.parse(when),report:null}}))
@@ -61,13 +62,13 @@ await withViewBuild(out,async root=>{
         writeFileSync(resolve(out,label+'-'+view+'.jpg'),bytes)
       }
     }
-    const reset=async(name,boxes=[],floor='P',feet)=>{
-      const origin=await page.evaluate(async({boxes,floor,feet})=>{
-        const origin=await walk.controllerTest.reset(floor,boxes,feet)
+    const reset=async(name,boxes=[],floor='P',feet,driven=false)=>{
+      const origin=await page.evaluate(async({boxes,floor,feet,driven})=>{
+        const origin=await walk.controllerTest.reset(floor,boxes,feet,driven)
         await capture.ready(['player-controller/ready','player-activity-state/ready'])
         await __take.drain()
         return origin
-      },{boxes,floor,feet})
+      },{boxes,floor,feet,driven})
       near(origin[1],floor==='A'?4.294641:floor==='B'?5.271565:-2.1355)
       await snap(name+'-start')
     }
@@ -87,6 +88,12 @@ await withViewBuild(out,async root=>{
       if(process.argv.includes('--physics')){
         const {regressions}=await import('./regressions.mjs')
         await regressions({page,save})
+        assert.deepEqual(errors,[])
+        return
+      }
+      if(milestone==='3'){
+        const {ownership}=await import('./ownership.mjs')
+        await ownership({page,save,near,down,up,snap,reset,advance})
         assert.deepEqual(errors,[])
         return
       }

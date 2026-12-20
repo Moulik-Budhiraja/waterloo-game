@@ -45,26 +45,32 @@ export class SoleSupport {
     const sliding=steep(q)
     if(sliding||!this.support||!p.moving&&feet.moving)feet.reset()
     const level=String(phys.upper??q.hit?.level??0)
-    const revision=phys.plan.terrain.surfaces?.revision??0
+    const body=q.hit&&service.read(q.hit.body)
+    const revision=body?.revision??phys.plan.terrain.surfaces?.revision??0
+    // Foot locks live in the same local frame as the rider. Reusing
+    // world space here plants both shoes on the street under a bus.
+    const deck=body&&body.mode!=='static'?new Matrix4().makeRotationFromQuaternion(
+      new Quaternion().fromArray(body.orientation!)).setPosition(...body.position):undefined
     p.fitSoles=()=>{
       if(ceiling-y<1.94)this.fitCrown(ceiling)
       this.finish(!p.moving&&stone)
     }
     this.support=feet.support={probe:(x,z)=>{
-      let height=stone?stoneAt(x,z):undefined,normal:Vector3|undefined,part='steps'
+      let height=stone?stoneAt(x,z):undefined,normal:Vector3|undefined,part='steps',frame=identity
       if(height!==undefined)normal=new Vector3(0,1,0)
       else{
         const face=service.ray([x,p.y+.25,z],[x,p.y-.25,z],{...solid,
           test:(b,id)=>b.owner!=='world'||id==='room'||q.terrain&&b.id.startsWith('terrain/')})[0]
         if(face){
           if(!walkable(face.normal[1])&&!sliding)return
+          if(deck&&face.body===q.hit?.body)frame=deck
           height=face.point[1];part=face.part;normal=new Vector3().fromArray(face.normal)
         }else{
           height=phys.height(x,z);part='plan'
         }
       }
       if(Math.abs(height-p.y)>.25)return
-      return {height,normal,part,revision,level,frame:identity}
+      return {height,normal,part,revision,level,frame}
     }}
   }
 

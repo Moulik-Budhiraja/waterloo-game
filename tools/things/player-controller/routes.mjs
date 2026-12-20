@@ -80,3 +80,28 @@ for(const t of layovers)for(const [i,d] of t.doors.entries())for(const run of [f
 console.log('Terminal',buses,errors.length,'errors',errors.slice(-4))
 assert.equal(arts,12)
 assert.equal(buses,28)
+
+// Intersect opposing real seat/rail faces at seated-back height, on
+// the level being walked. Widths are model measurements, not surveys.
+for(const t of layovers){
+  const s=phys.bodies=new PhysicsService(liveWorld({physics:phys,plan,ground,rooms:{live:new Map()},sound:{}}))
+  try{
+    const widths=[]
+    for(const [a,b,v,near] of t.go?[[-5.02,5.79,0,2.147],[1.63,4.10,-.824,.211]]:[[-4.478,4.937,0,.259]]){
+      for(let u=a;u<b;u+=.025){
+        const [x,z]=local(t.x,t.z,t.angle,u,v)
+        phys.walkY=t.y+near
+        const y=phys.height(x,z)+.68
+        const halves=[-1,1].map(k=>{
+          const [xx,zz]=local(t.x,t.z,t.angle,u,v+k*2)
+          return s.ray([x,y,z],[xx,y,zz],{test:(_,part)=>part==='outdoor'||part==='coach'})[0]?.fraction*2
+        })
+        const w=halves[0]+halves[1]
+        if(Number.isFinite(w))widths.push({u,v,w})
+      }
+    }
+    const narrowest=widths.sort((a,b)=>a.w-b.w)[0]
+    console.log(t.code,widths.length,'sections',narrowest)
+    assert(narrowest&&narrowest.w>=.58)
+  }finally{s.dispose();phys.bodies=undefined}
+}

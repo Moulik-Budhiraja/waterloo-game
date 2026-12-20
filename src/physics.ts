@@ -460,6 +460,7 @@ export class Walker {
   catchUntil=-1
   onClearEdges?:()=>void
   onTeleport?:()=>void
+  standY?:(x:number,y:number,z:number)=>number|undefined
   clearEdges(){this.lastJump=this.catchUntil=-1;this.onClearEdges?.()}
   support?:Ledge
   mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge,grip?:number}

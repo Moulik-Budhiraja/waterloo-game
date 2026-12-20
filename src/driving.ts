@@ -102,7 +102,8 @@ export class Driving {
     if(!c)return true
     if(!travel&&this.exitSpeed>.55+1e-9)return false
     const exit=this.landing(side)
-    if(exit)p.teleport(exit.x,exit.y,exit.z,c.a)
+    const floor=exit&&(p.standY?p.standY(exit.x,exit.y,exit.z):exit.y)
+    if(exit&&floor!==undefined)p.teleport(exit.x,floor,exit.z,c.a)
     else if(!travel)return false
     this.store(c)
     this.road=undefined;this.car=this.moving=undefined;this.speed=0;cam.distance=this.zoom

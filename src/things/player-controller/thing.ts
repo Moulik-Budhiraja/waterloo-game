@@ -17,13 +17,18 @@ export default {
     if(ctx.get('character-animation')!==avatar.bindings||!avatar.body||
       ctx.get('player-activity-state')!==controls.activity||ctx.get('ground-surfaces')!==ground.surfaces)
       throw Error('Unavailable player movement services')
-    const service=new PlayerController(player,ctx.physics,physics,()=>controls.binding?.sample(),avatar)
+    const service=new PlayerController(player,ctx.physics,physics,()=>controls.binding?.sample(),avatar,
+      ()=>!ctx.signal.aborted&&!!controls.activity?.can('move',{owner:'walker'}).allowed)
     ctx.onCleanup(()=>{
       service.dispose()
       if(controllers.get(player)===service){controllers.delete(player);controllerTests.delete(player)}
     })
     if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))
-      controllerTests.set(player,fixture(ctx,service))
+      controllerTests.set(player,fixture(ctx,service,draw=>{
+        if(controllers.get(player)!==service)throw Error('Stale capture')
+        controllers.delete(player)
+        try{draw()}finally{if(!ctx.signal.aborted)controllers.set(player,service)}
+      }))
     controllers.set(player,service)
     return {service}
   }

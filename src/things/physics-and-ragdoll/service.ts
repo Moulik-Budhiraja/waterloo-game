@@ -30,6 +30,13 @@ function returnResource(dispose:()=>void){
 }
 
 export class PhysicsService {
+  // The movement owner may reserve clearance only after a prepared step
+  // is known to run. A transient trajectory participates in this solve
+  // only, never in saves, world queries, or the subsequent rig handoff.
+  movement?:{
+    prepare:(bodies:Iterable<Body>,tick:number)=>Body|undefined
+    approveRise:(token:string,from:Vec,to:Vec,normal:Vec,low:boolean)=>boolean
+  }
   falls?:Falls
   connectRigs(ctx:ConstructorParameters<typeof Falls>[0]){
     return this.falls=new Falls(ctx,this,this.space,this.solver)
@@ -416,7 +423,10 @@ export class PhysicsService {
           }
           this.cars?.before(this.space,this.solver)
           this.falls?.before()
-          this.solver.step()
+          const path=this.movement?.prepare(this.space.bodies.values(),this.tick+1)
+          const transient=path&&!this.space.bodies.has(path.key)?path:undefined
+          if(transient)this.space.bodies.set(transient.key,transient)
+          try{this.solver.step()}finally{if(transient)this.space.bodies.delete(transient.key)}
           this.cars?.after()
           this.falls?.after()
           for(const commit of this.results)commit(this.tick)
@@ -436,6 +446,7 @@ export class PhysicsService {
     this.lifetime.abort();this.pending.clear()
     this.links=new Links()
     this.regions=undefined
+    this.movement=undefined
     this.falls?.dispose()
     this.falls=undefined
     this.cars?.dispose()

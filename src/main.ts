@@ -724,7 +724,7 @@ async function start(){
     if(!snap&&!run){
       const raw=controls.tick(dt,chase)
       const input=city.satchels.movement(p,city.propMotion?.(raw)??raw)
-      const walk=controller&&!p.swimming&&!p.mantle&&!phys.riding?controller.collect:undefined
+      const walk=controller&&!p.swimming&&!p.mantle?controller.collect:undefined
       if(door?.isolated||test?.isolated()){
         if(input.jump)test?.effect(controls.activity?.read().body==='swimming'?'dive':'jump')
         if(controls.synthetic){p.elapsed+=dt;input.jump=false}
@@ -997,6 +997,7 @@ async function start(){
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity
+    if(![x,z,yaw,pitch].every(Number.isFinite))return false
     if(!a||a.read().action?.kind==='travel'&&a.read().action?.token!==token)return false
     const valid=()=>a===controls.activity&&(!token||a.read().action?.token===token)
     if(life.product&&city.state.property&&!city.state.property.storage())return false
@@ -1010,6 +1011,17 @@ async function start(){
     await session.move({x,z})
     if(!valid())return false
     await terrain.loadStart(x,z,410)
+    if(!valid())return false
+    // Validate the unloaded-room destination against the newly published
+    // pages before consuming the activity ticket or giving up the origin.
+    const movement=controllers.get(p)
+    const validate=(token||!qa)&&movement
+    const arrival=validate?movement.arrivalY(x,z):undefined
+    if(validate&&arrival===undefined){
+      await session.move(p,'restore')
+      if(valid())await terrain.loadStart(p.x,p.z,410)
+      return false
+    }
     if(a!==controls.activity||token&&!a.commit(token,{world:!pin||landing(phys,x,z)?.offset===0}))return false
     if(city.message==='Travel unavailable. Try again.')city.until=0
     if(city.state.data.picnic)city.state.data.picnic.train=-1
@@ -1026,7 +1038,7 @@ async function start(){
     controls.clear()
     resetTravel(avatar)
     ground.surfaces?.commitContact(p,null,p.elapsed)
-    p.teleport(x,phys.height(x,z),z,yaw)
+    p.teleport(x,arrival??phys.height(x,z),z,yaw)
     const support=ground.surfaces?.contactAt(x,z,p.y)
     if(support&&Math.abs(support.y-p.y)<.001)ground.surfaces?.commitContact(p,support,p.elapsed)
     chase.place(yaw,pitch)
