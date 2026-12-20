@@ -6,11 +6,12 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
+import {workChecks} from './work.mjs'
 import {trafficReplay} from './traffic.mjs'
 import {survey,avenue} from './audit.mjs'
 
 const [flag,m,opt,path]=process.argv.slice(2)
-assert(flag==='--through'&&['1','2'].includes(m)&&opt==='--out'&&path)
+assert(flag==='--through'&&['1','2','3'].includes(m)&&opt==='--out'&&path)
 const out=resolve(path)
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -183,7 +184,7 @@ await withViewBuild(out,async root=>{
   const gap=await start('gap',{...corridor,edges:corridor.edges.filter(e=>e.row!==1576)})
   assert.equal(gap.state.reason,'unreachable')
   assert.deepEqual(events(await go(328754),'arrived'),[])
-  if(m==='2'){
+  if(m!=='1'){
    for(const blocked of [false,true]){
     await start(blocked?'occupied':'window',corridor,false,true)
     await method('transfer','window')
@@ -264,6 +265,7 @@ await withViewBuild(out,async root=>{
   assert.deepEqual(errors,[])
   console.log('Passed',frames.length,'pairs')
   await page.close()
-  if(m==='2')await trafficReplay(browser,url,out,config)
+  if(m==='3')await workChecks(browser,url,out,config,corridor)
+  if(m!=='1')await trafficReplay(browser,url,out,config,m==='3')
  }finally{try{await browser?.close()}finally{server.kill()}}
 })

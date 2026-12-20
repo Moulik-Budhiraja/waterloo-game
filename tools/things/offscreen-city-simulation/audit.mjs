@@ -52,3 +52,35 @@ export function avenue([a,b,c],gated=true){
   {...road('exit',9,860,b,c,5),support,...gated?{gate:'signal'}:{}}
  ]}
 }
+
+// Reconcile the source manifest against the runtime index, by stable ID.
+// An operator working in both cities counts once physically and in both
+// coverage totals. No government or contractor is inferred from locality.
+export function reconcile({sources,units}){
+ const totals=new Map(),unavailable=[]
+ const actual=new Map(units.map(u=>[u.unit,u]))
+ assert.equal(actual.size,units.length,'Duplicate service ID')
+ const vehicles=new Set()
+ for(const {owner,manifest:m,orders} of sources){
+  const byID=new Map(orders.map(o=>[o.id,o]))
+  for(const unit of m.units){
+   const q=actual.get(unit.id)
+   assert(q,'Missing '+unit.id);actual.delete(unit.id)
+   const id=unit.vehicle??unit.id
+   assert(!vehicles.has(id));vehicles.add(id)
+   assert.deepEqual([q.owner,q.source,q.generation,q.coverage,q.vehicle,q.kind,q.depot,q.shift,q.support],
+    [owner,m.source,m.generation,m.coverage,unit.vehicle,unit.kind,unit.depot,unit.shift,unit.pose.support])
+   const order=byID.get(q.order)
+   if(q.order)assert(order&&order.unit===unit.id&&order.owner===owner)
+   assert.deepEqual(q.stops.map(c=>[c.id,c.support,c.direction]),
+    order?.calls.map(c=>[c.id,c.pose.support,c.blade&&Math.sign(c.blade.to-c.blade.from)])??[])
+   if(q.reason)unavailable.push({owner,id,reason:q.reason})
+   for(const city of m.coverage){
+    const key=[owner,city,unit.kind,q.status].join('/')
+    totals.set(key,(totals.get(key)??0)+1)
+   }
+  }
+ }
+ assert.equal(actual.size,0,'Unexpected service ID')
+ return {physical:vehicles.size,totals:Object.fromEntries([...totals].sort()),unavailable}
+}

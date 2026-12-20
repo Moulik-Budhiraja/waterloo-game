@@ -27,6 +27,6 @@ export default {
    cityServicesQA.set(ctx.city,qa)
    ctx.onCleanup(()=>{qa.stop();cityServicesQA.delete(ctx.city)})
   }
-  return {service:simulation,update:frame=>simulation.update(frame),save:()=>simulation.save(),teardown:()=>simulation.stop()}
+  return {service:simulation,update:frame=>simulation.update(frame),save:()=>simulation.hostSave(),teardown:()=>simulation.stop()}
  }
 } satisfies Thing

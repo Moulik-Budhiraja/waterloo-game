@@ -4,6 +4,8 @@ import {WorldStreaming,key,select,type AreaKey,type Provider} from '../world-str
 import type {Context} from '../feature-modules/index.ts'
 import {CitySimulation,type Operator,type Order,type Notice,type LiveAdapter,type Prepared,type Group,type Report} from './index.ts'
 
+import {fleet} from './fleet.ts'
+import {fixtureLedger} from './ledger.ts'
 import {guideVehicle} from './traffic.ts'
 import type {Saved} from './save.ts'
 
@@ -60,6 +62,8 @@ type Input={epoch:number,edges:Edge[],observer:Pose,pointProbe?:boolean,recorded
 type Mode='enter'|'leave'|'window'|'hold'|'fail'|'retry'|'release'|'reject'|'block'|'clear'
 export function controls(ctx:Context,live:CitySimulation){
  let world:Directory,nav:Navigation,clock:ReturnType<typeof createClock>,simulation:CitySimulation
+ const ledger=fixtureLedger(),authority='waterloo.qa.city-services.authority'
+ const clear=()=>{ledger.clear();localStorage.removeItem(authority)}
  let serial=0,generation=0,revision=0,observer:Pose,epoch:number
  let events:Notice[]=[],pending=false,held:{resolve:()=>void,reject:()=>void}|undefined
  let input:Input,roster:{owner:string,manifest:Operator,adapter?:LiveAdapter}|undefined
@@ -109,6 +113,11 @@ export function controls(ctx:Context,live:CitySimulation){
   confirmed,blocked,disposed,ticket:!!ticket,service:simulation.stats(),nav:nav.stats(),live:live.stats(),reads:world.reads})
  function create(saved?:Saved){
   simulation=new CitySimulation(clock,nav,world,{
+   checkpoint(){
+    if(ledger.fault==='authority'){simulation.storage='pending';return}
+    localStorage.setItem(authority,JSON.stringify(simulation.save()))
+    simulation.storage='durable'
+   },
    saved,pointProbe:input.pointProbe,recorded:input.recorded,
    async deliver(result){
     if(pending){
@@ -121,7 +130,7 @@ export function controls(ctx:Context,live:CitySimulation){
   simulation.on('*',e=>events.push(e))
  }
  function register(owner:string,manifest:Operator,adapter?:LiveAdapter){
-  simulation.registerOperator(owner,manifest,{...(adapter??liveFixture),gate:(id,_,time)=>{
+  simulation.registerOperator(owner,manifest,{...ledger.adapter,...(adapter??liveFixture),gate:(id,_,time)=>{
    const g=gates.get(id)
    if(!g)return
    return {...g,open:g.open||g.recheck!==undefined&&g.recheck<=time}
@@ -133,7 +142,7 @@ export function controls(ctx:Context,live:CitySimulation){
   async reset(config:Input){
    input=config;roster=undefined;mode='enter';blocked=false
    ctx.signal.throwIfAborted()
-   stop();generation++;confirmed=disposed=revision=serial=0;events=[]
+   stop();clear();generation++;confirmed=disposed=revision=serial=0;events=[]
    ctx.controls.clear()
    epoch=input.epoch;observer=input.observer
    clock=createClock(epoch);world=new Directory(input.edges)
@@ -148,6 +157,25 @@ export function controls(ctx:Context,live:CitySimulation){
    return stats()
   },
   register,guideVehicle,
+  async fleet(count:number){
+   const [edge]=input.edges,start={x:edge.a[0],z:edge.a[1],support:edge.support}
+   const template=await nav.quote({actor:'geometry',trip:'fleet',start,goal:observer,departure:0,profile:{mode:'drive',pace:5}})
+   if(!template)throw Error('Missing lane geometry')
+   const directory=new Directory(input.edges)
+   try{return await fleet(directory,ctx,template,start,epoch,count)}
+   finally{directory.stop()}
+  },
+  work(target:string,ms=clock.now().instant-epoch){
+   const through=ms+epoch
+   return ledger.read(target,simulation.work(target,through),through)
+  },
+  inventory:()=>simulation.inventory(),sources:()=>simulation.sources(),production:()=>({sources:live.sources(),units:live.inventory()}),
+  storage:(fault:string)=>ledger.storage(fault),
+  flush:()=>simulation.flush(),
+  target:(revision:number,reason?:string)=>ledger.change(revision,reason),
+  snow:(mm:number)=>ledger.add(clock.now().instant,mm),
+  interrupt:(ms:number)=>{clock.registerSchedule('qa','stop',{once:[{id:'pause',instant:epoch+ms,kind:'interrupt'}]})},
+  pause:(order:string,revision:number)=>simulation.pause(order,revision),
   async transfer(action:Mode,id='cruiser'){
    mode=action
    if(action==='block'||action==='clear')blocked=action==='block'
@@ -161,8 +189,9 @@ export function controls(ctx:Context,live:CitySimulation){
    simulation.safePoint()
    return stats()
   },
-  async restart(fault=false){
-   const saved=simulation.save()
+  async restart(fault=false,durable=false){
+   const saved=durable?JSON.parse(localStorage.getItem(authority)!):simulation.save()
+   if(!saved)throw Error('Missing authority checkpoint')
    simulation.stop();simulation.stop()
    if(fault){
     const original=world.register
@@ -190,7 +219,7 @@ export function controls(ctx:Context,live:CitySimulation){
    return result
   },
   order:(order:Order)=>simulation.submit(order),
-  cancel:(owner:string,order:string,revision:number)=>simulation.cancel(owner,order,revision),
+  cancel:(owner:string,order:string,revision:number,ms?:number)=>simulation.cancel(owner,order,revision,ms===undefined?undefined:epoch+ms),
   retry:(order:string,revision:number)=>simulation.resume(order,revision),
   gate(name:string,open:boolean,releaseAt?:number){
    if(!gates.has(name))throw Error('Unknown gate')
@@ -210,7 +239,7 @@ export function controls(ctx:Context,live:CitySimulation){
   reject(){held?.reject();held=undefined},
   async drain(){await Promise.resolve();await simulation.drain()},
   trace:(unit:string)=>({state:simulation.unit(unit),events:structuredClone(events),work:simulation.work(unit,clock.now().instant),stats:stats()}),
-  stats,stop
+  stats,stop(){stop();clear()}
  }
 }
 export const cityServicesQA=new WeakMap<object,ReturnType<typeof controls>>()

@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import {resolve} from 'node:path'
 import {writeFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
+import {measure} from './fleet.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
 // Run the two worlds consecutively. The seed, preroll and draw history are
 // identical. Only the second world receives the independent remote prefix.
-export async function trafficReplay(browser,url,out,config){
+export async function trafficReplay(browser,url,out,config,budget=false){
  const epoch=Date.parse(config.when),errors=[]
  const json=(k,v)=>writeFileSync(resolve(out,k+'.json'),JSON.stringify(v))
  async function take(name,samples){
@@ -120,6 +121,7 @@ export async function trafficReplay(browser,url,out,config){
      images.push({file,calls:frame.calls,triangles:frame.triangles})
     }
    }
+   if(budget&&!samples)await measure(page,epoch,json)
    const recovery=samples&&await page.evaluate(async()=>{
     const {cityServices:city,chase,traffic}=walk
     const yaw=chase.camera.rotation.y
