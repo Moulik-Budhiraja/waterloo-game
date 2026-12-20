@@ -76,10 +76,11 @@ export async function meadow(phys:Physics,gfx:Graphics,mobile:boolean){
   const size=Math.ceil((radius+5)/step),mesh=new T.InstancedMesh(geometry,mat,(size*2+1)**2)
   mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.count=0
   const matrix=new T.Matrix4(),scale=new T.Vector3()
-  let cx=Infinity,cz=Infinity
+  let cx=Infinity,cz=Infinity,revision=0
   function update(x:number,z:number){
     const u=Math.round(x/3),v=Math.round(z/3)
-    if(u===cx&&v===cz)return
+    if(u===cx&&v===cz&&revision===(phys.plan.terrain.surfaces?.revision??0))return
+    revision=phys.plan.terrain.surfaces?.revision??0
     cx=u;cz=v;mesh.count=0
     const i0=Math.round(3*u/step),j0=Math.round(3*v/step)
     for(let i=i0-size;i<=i0+size;i++)for(let j=j0-size;j<=j0+size;j++){
@@ -89,7 +90,7 @@ export async function meadow(phys:Physics,gfx:Graphics,mobile:boolean){
       if(!lawnAt(phys,px,pz))continue
       const h=.65+.52*rand()+.17*Math.sin(px*.83+pz*.39)
       matrix.makeRotationY(rand()*Math.PI*2).scale(scale.set(1.2,h,1.2))
-      mesh.setMatrixAt(mesh.count++,matrix.setPosition(px,phys.plan.terrain.at(px,pz),pz))
+      mesh.setMatrixAt(mesh.count++,matrix.setPosition(px,phys.plan.terrain.finished(px,pz),pz))
     }
     mesh.instanceMatrix.needsUpdate=true
   }

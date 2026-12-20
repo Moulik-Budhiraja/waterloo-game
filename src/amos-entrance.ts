@@ -62,3 +62,6 @@ export function coleridgeLanding(line:Ring){
   const west:Ring[number]=[-698.896,1067.518]
   return {before:[line[0],east],flush:[east,line[1],west],after:[west,...line.slice(2)]}
 }
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={apron}

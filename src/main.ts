@@ -17,6 +17,7 @@ import {probes as socialProbes} from './things/relationships/thing.ts'
 import {fixtures} from './things/player-activity-state/fixtures.ts'
 import {createHost} from './things/feature-modules/index.ts'
 import {catalogue} from './things/feature-modules/catalog.ts'
+import {drawGround} from './things/ground-surfaces/flight.ts'
 import {Surfaces} from './things/ground-surfaces/index.ts'
 import {groundQA} from './things/ground-surfaces/thing.ts'
 import {practiceTable} from './porter-practice.ts'
@@ -139,6 +140,7 @@ async function start(){
   data.assembly=session.local?.assembly??await asset('assembly.json').then(r=>r.json())
   const ground=session.ground
   ground.surfaces=new Surfaces(data,ground)
+  await ground.surfaces.connect(session.world,data.date)
   const plan=new Plan(data,ground)
   sessions.set(plan,session)
   const p=new Walker(),phys=new Physics(plan,!!session.local),chase=new Chase(),avatar=new Person(models.student)
@@ -148,6 +150,7 @@ async function start(){
   session.bind(terrain)
   session.onError=terrain.onError=fail
   const initial=terrain.loadStart(origin.x,origin.z,410)
+  await initial // Place the first outdoor props on the committed faces.
   const grass=await meadow(phys,gfx,mobile)
   terrain.group.add(grass.mesh)
   const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx,!!session.local)
@@ -827,7 +830,8 @@ async function start(){
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
-    lens.draw(renderer,scene,materialGraphics.get(gfx)?.camera??camera)
+    const eye=materialGraphics.get(gfx)?.camera??camera
+    drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full)
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity
@@ -859,7 +863,7 @@ async function start(){
     resetTravel(avatar)
     ground.surfaces?.commitContact(p,null,p.elapsed)
     p.teleport(x,phys.height(x,z),z,yaw)
-    const support=ground.surfaces?.groundAt(x,z)
+    const support=ground.surfaces?.contactAt(x,z,p.y)
     if(support&&Math.abs(support.y-p.y)<.001)ground.surfaces?.commitContact(p,support,p.elapsed)
     chase.place(yaw,pitch)
     steps=0;document.body.classList.remove('walking')
@@ -922,7 +926,7 @@ async function start(){
               }
               setRadius(radius)
               sun.shadow.normalBias=bias*Math.sqrt(radius/extent)
-              try{presentDetail(scene,{arch,woods,terrain,site,grass},renderer);lens.draw(renderer,scene,camera)}
+              try{presentDetail(scene,{arch,woods,terrain,site,grass},renderer);drawGround(terrain,camera,()=>lens.draw(renderer,scene,camera))}
               finally{setRadius(extent);sun.shadow.normalBias=bias}
             },
             async()=>{

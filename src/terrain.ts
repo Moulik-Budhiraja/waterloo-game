@@ -26,10 +26,10 @@ export class Terrain {
     const g=new T.BufferGeometry()
     const positions=new Float32Array(s*s*3),uv=new Float32Array(s*s*2),n=new Float32Array(s*s*3)
     const index:number[]=[],split:[number,number,number][]=[]
-    const {ground}=this,cell=(u:number,v:number)=>ground.fine?.[Math.round(v*.5+ground.half)*ground.width+Math.round(u*.5+ground.half)]||1
+    const ground=surfaces?.base??this.ground,cell=(u:number,v:number)=>ground.fine?.[Math.round(v*.5+ground.half)*ground.width+Math.round(u*.5+ground.half)]||1
     for(let j=0;j<=w;j++)for(let i=0;i<=w;i++){
       const k=j*s+i,px=x+i*2,pz=z+j*2
-      positions.set([px,this.ground.at(px,pz),pz],k*3)
+      positions.set([px,ground.at(px,pz),pz],k*3)
       n.set([ground.raw(px-2,pz)-ground.raw(px+2,pz),4,ground.raw(px,pz-2)-ground.raw(px,pz+2)],k*3)
       uv.set([i/w,1-j/w],k*2)
       if(j<w&&i<w){
@@ -91,7 +91,7 @@ export class Terrain {
     const promise=(this.image?this.image(key):this.gfx.loader.loadAsync(URL_BASE+'land/'+key+'.png')).then(texture=>{
       if(this.pending.get(key)!==promise){texture.dispose();return}
       texture.anisotropy=4
-      const mesh=new T.Mesh(this.shape(i*256,j*256),this.gfx.material(texture))
+      const mesh=new T.Mesh(this.ground.surfaces?.take(key)??this.shape(i*256,j*256),this.gfx.material(texture))
       mesh.receiveShadow=true;mesh.renderOrder=-2
       this.group.add(mesh)
       this.tiles.set(key,{key,mesh,texture,used:this.gen})

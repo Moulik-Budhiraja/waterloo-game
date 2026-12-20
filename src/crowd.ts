@@ -71,7 +71,7 @@ export class Crowd {
     if(riderStart===undefined){
     const rng=random(67345)
     const sit=(x:number,z:number,a:number,action='seated')=>{
-      const y=phys.plan.terrain.at(x,z)
+      const y=phys.plan.terrain.finished(x,z)
       this.seats.add({id:id++,x,z,y,a,action,rank:0},x,z,84)
     }
     for(const [x,z,k,a] of phys.plan.data.props){
@@ -108,10 +108,10 @@ export class Crowd {
       this.seats.add({id:id++,x,z,y:phys.plan.floor(x,z),a:busway.a+k,action:v===19.778||v===17.994?'talk':'seated',rank:0},x,z,84)
     }
     terraceSeats.forEach(({center,x,z,a},terrace)=>{
-      this.seats.add({id:190000+terrace,x,z,y:phys.plan.terrain.at(...center),a,terrace,action:'dining',rank:0},x,z,84)
+      this.seats.add({id:190000+terrace,x,z,y:phys.plan.terrain.finished(...center),a,terrace,action:'dining',rank:0},x,z,84)
     })
     diners.forEach((q,i)=>{
-      this.seats.add({id:191000+i,x:q.x,z:q.z,y:phys.plan.terrain.at(q.x,q.z),a:q.a,action:'dining',rank:0},q.x,q.z,84)
+      this.seats.add({id:191000+i,x:q.x,z:q.z,y:phys.plan.terrain.finished(q.x,q.z),a:q.a,action:'dining',rank:0},q.x,q.z,84)
     })
     }
     if(transit)for(const train of transit.trains){
@@ -319,7 +319,7 @@ export class Crowd {
           this.passing.set(s.id,side)
           const gap=(1-smooth(0,2.7,d))*Math.max(0,.78-dot*side)*side
           const [x,z]=local(s.x,s.z,s.a,gap,0)
-          if(!this.phys.blocked(x,plan.terrain.at(x,z)+.22,z,.27)&&!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z}
+          if(!this.phys.blocked(x,plan.terrain.finished(x,z)+.22,z,.27)&&!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z}
         }else this.passing.delete(s.id)
         for(const [x,z] of occupied){
           const gap=Math.hypot(s.x-x,s.z-z)

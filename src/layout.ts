@@ -338,7 +338,7 @@ export class Plan {
     const island=separatorFloor(this.terrain,x,z)
     if(island!==undefined)return island
     if(x>878&&z>301){
-      const y=silverFloor(x,z)
+      const y=this.terrain.surfaces?.deck(x,z)?.y??silverFloor(x,z)
       if(y!==undefined)return y
     }
     if(this.gallery){
@@ -398,7 +398,7 @@ export class Plan {
       const y=exteriorFloor(this.engineering,x,z)
       if(y!==undefined)return y
     }
-    let y=this.terrain.surfaces?.groundAt(x,z)?.y??this.terrain.at(x,z)
+    let y=this.terrain.finished(x,z)
     for(const e of this.entries.at(x,z)||[]){
       const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)
       if(Math.abs(u)>e.w*.5+1.25||v>2.5||v<-.2)continue

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {line,type Destination} from './hud.ts'
 import {mapAreas,type Campus} from './data.ts'
 import type {Ground} from './height.ts'
+import {flightBlend,paintPlans} from './things/ground-surfaces/flight.ts'
 import {paintPark} from './aerial-park.ts'
 import {pitchedRoof} from './city-roofs.ts'
 import {intervals} from './streets-paint.ts'
@@ -72,30 +73,33 @@ export class Aerial {
       g.fillStyle='#6c854a';g.fillRect(0,0,c.width,c.height)
       g.translate(c.width/2,c.height/2);g.scale(c.width/w,c.height/h);g.translate(-cx,-cz)
       g.lineJoin=g.lineCap='round'
-      const colors:Record<string,string>={grass:'#728d50',wood:'#536e48',pitch:'#77915b',parking:'#636568',paved:'#b4aca1',water:'#44717b',garden:'#6a8247'}
-      for(const area of mapAreas(data)){
-        if(!colors[area.type])continue
-        line(g,area.p,true)
-        for(const ring of area.holes||[]){
-          g.moveTo(...ring[0])
-          for(const point of ring)g.lineTo(...point)
-          g.closePath()
+      if(ground.surfaces?.manifest)await paintPlans(g,ground.surfaces,cx,cz,w,h)
+      else {
+        const colors:Record<string,string>={grass:'#728d50',wood:'#536e48',pitch:'#77915b',parking:'#636568',paved:'#b4aca1',water:'#44717b',garden:'#6a8247'}
+        for(const area of mapAreas(data)){
+          if(!colors[area.type])continue
+          line(g,area.p,true)
+          for(const ring of area.holes||[]){
+            g.moveTo(...ring[0])
+            for(const point of ring)g.lineTo(...point)
+            g.closePath()
+          }
+          g.fillStyle=colors[area.type];g.fill('evenodd')
         }
-        g.fillStyle=colors[area.type];g.fill('evenodd')
-      }
-      for(const street of data.streets){
-        if(street.sky||['fence','hedge','retaining_wall'].includes(street.type))continue
-        line(g,street.p)
-        if(street.type==='road'){
-          g.lineWidth=street.w+.8
-          g.strokeStyle='#b1b1a6';g.stroke()
-        }
-        g.lineWidth=street.w
-        g.strokeStyle=street.type==='stream'?'#53797b':street.type==='road'?'#67686b':
-          ['rail','service','aisle','driveway'].includes(street.type)?'#888887':'#bfb9ac'
-        g.stroke()
-        if(!data.streetPlan&&street.type==='road'&&street.w>=7){
-          g.lineWidth=.27;g.strokeStyle='#d1b688';g.stroke()
+        for(const street of data.streets){
+          if(street.sky||['fence','hedge','retaining_wall'].includes(street.type))continue
+          line(g,street.p)
+          if(street.type==='road'){
+            g.lineWidth=street.w+.8
+            g.strokeStyle='#b1b1a6';g.stroke()
+          }
+          g.lineWidth=street.w
+          g.strokeStyle=street.type==='stream'?'#53797b':street.type==='road'?'#67686b':
+            ['rail','service','aisle','driveway'].includes(street.type)?'#888887':'#bfb9ac'
+          g.stroke()
+          if(!data.streetPlan&&street.type==='road'&&street.w>=7){
+            g.lineWidth=.27;g.strokeStyle='#d1b688';g.stroke()
+          }
         }
       }
       for(const mark of data.streetPlan?.paint||[]){
@@ -107,7 +111,7 @@ export class Aerial {
         g.strokeStyle=mark.kind==='yellow'?'#dfb04d':mark.kind==='green'?'#458675':'#e9e7da'
         g.stroke()
       }
-      paintPark(g)
+      paintPark(g,!!ground.surfaces?.manifest)
       const rnd=random(152)
       // The flight view uses the same stall pitch and occupied banks as the street.
       const cars=['#8e979c','#34383f','#d5d6d4','#6e3635','#314251']
@@ -150,7 +154,7 @@ export class Aerial {
         points.push([x,z])
       }
       const heights=await ground.sampleView(points)
-      points.forEach(([x,z],i)=>coords.setXYZ(i,x,heights[i],z))
+      points.forEach(([x,z],i)=>coords.setXYZ(i,x,ground.surfaces?.height(x,z)??heights[i],z))
       coords.needsUpdate=true
       geo.computeVertexNormals();geo.computeBoundingSphere()
       map.dispose();map.needsUpdate=true
@@ -271,7 +275,7 @@ export class Aerial {
           const k=up?t:1-t
           camera.position.lerpVectors(stops[i],stops[i+1],k)
           camera.quaternion.slerpQuaternions(rotation,overhead,i?1:k)
-          const blend=nearTrip?0:up&&interior?smooth(.04,.85,i+k):smooth(132,Math.max(160,Math.min(315,410/camera.aspect)),camera.position.y)
+          const blend=nearTrip?0:up&&interior?smooth(.04,.85,i+k):flightBlend(camera.position.y,camera.aspect)
           compose(blend)
           cloud(smooth(112,height,camera.position.y))
         })

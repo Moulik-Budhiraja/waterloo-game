@@ -15,7 +15,7 @@ const finishes=[0xeef2ef,0x13171d,0xbac1ca,0x25374a,0x181b1e,0x601a21,0xd8d9d8,0
 export type Mark={x:number,z:number,line:[Pt,Pt,number,number]}|{x:number,z:number,access:[number,number,number]}
 export function populate(site:CampusProps,record?:(mark:Mark)=>void){
   const {plan,physics:phys}=site
-  const ground=(x:number,z:number)=>plan.terrain.at(x,z)
+  const ground=(x:number,z:number)=>plan.terrain.finished(x,z)
   // The two plaza courts, the fallback survey and each measured lot
   // have separate random sequences. Revising a bank no longer changes
   // the traffic clearance or parked cars across town.

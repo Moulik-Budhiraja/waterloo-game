@@ -528,6 +528,7 @@ export class Traffic{
     for(let i=0;i<n;i++)this.advance(dt/n,p.elapsed-dt+(i+1)*dt/n,p,rail,people)
     this.parkDistant()
     const b=this.physics.vehicles,terrain=this.physics.plan.terrain
+    const wheel=(x:number,z:number)=>terrain.surfaces?.height(x,z)??terrain.at(x,z)
     // Entry removes the parked walls. Keep the live body solid to walkers
     // until park restores them, without blocking its own wheels or camera.
     const c=this.playerCar
@@ -541,8 +542,8 @@ export class Traffic{
       const rr=(p.x-d.x)**2+(p.z-d.z)**2
       if(rr>274**2)continue
       const {x,z,a,half}=d
-      const front=terrain.at(x+1.362*d.rx,z+1.362*d.rz),rear=terrain.at(x-1.362*d.rx,z-1.362*d.rz)
-      const roll=terrain.at(x-.8*d.rz,z+.8*d.rx)-terrain.at(x+.8*d.rz,z-.8*d.rx)
+      const front=wheel(x+1.362*d.rx,z+1.362*d.rz),rear=wheel(x-1.362*d.rx,z-1.362*d.rz)
+      const roll=wheel(x-.8*d.rz,z+.8*d.rx)-wheel(x+.8*d.rz,z-.8*d.rx)
       d.y=(front+rear)*.5
       d.matrix.makeRotationFromEuler(pose.set(Math.atan2(front-rear,2.724),a,Math.atan2(roll,1.6),'YXZ')).setPosition(x,d.y-.004,z)
       this.visible.push(d)

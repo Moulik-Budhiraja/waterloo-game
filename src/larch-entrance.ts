@@ -40,3 +40,6 @@ if(larch>0.){
   walk=mix(walk,mix(apron,vec3(1.,.99,.96)*stone*(.84+.32*texture2D(stoneTex,uv*.4).r),mosaic),larch);
 }
 `
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={entry}

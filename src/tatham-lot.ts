@@ -26,13 +26,19 @@ const southWalk:Ring=[[6.6,25.85],[16.66,25.85],[18.7,25.85],[19,28.5],[6.6,28.5
 // only mapped lawn changes, so the walks along them keep their edges.
 const beds:Ring[]=[[[6.6,28.5],[15.3,28.5],[15.5,29],[15.2,29.9],[13.5,30.8],[6.6,30.8]],[[16.66,22],[20.9,22],[20.4,23.6],[18.7,25.85],[16.66,25.85]]]
 const turfBeds:Ring[]=[[[14.72,-.25],[19.4,-.25],[22.5,9],[26,19.8],[21.5,24.5],[16.66,24.5],[16.3,5.8],[14.72,5.8]],[[6.6,30],[15,28.4],[18.6,28.6],[18.5,30.2],[16.3,33],[13.3,37],[11.5,43],[6.4,43],[6.36,33]]]
+export const lotRings={asphalt,westWalk,southWalk,beds,turfBeds}
 export function lotGround(x:number,z:number,terrain?:Ground):'asphalt'|'concrete'|'bed'|undefined{
   if(x<82||x>119||z<118||z>172)return
   const [u,v]=lotUv(x,z)
   if(inRing(u,v,asphalt))return 'asphalt'
   if(inRing(u,v,westWalk)||inRing(u,v,southWalk))return 'concrete'
   if(beds.some(r=>inRing(u,v,r)))return 'bed'
-  if((terrain?.surface(x,z)===1||courtGround(x,z)==='lawn')&&turfBeds.some(r=>inRing(u,v,r)))return 'bed'
+  // The surveyed fork is already mulch (code 2) in the newer land tiles.
+  // Read the substrate directly, including while building finished faces.
+  if(turfBeds.some(r=>inRing(u,v,r))){
+    const code=terrain?.baseSurface?.(x,z)??terrain?.surface(x,z)
+    if(code===1||code===2||courtGround(x,z)==='lawn')return 'bed'
+  }
 }
 
 // Raised kerbs taper to nothing at both ends. The flush runs lie across the

@@ -40,3 +40,6 @@ if(oldPost>0.){
   walk=mix(walk,vec3(.52,.51,.48)*concreteSlabs(uv,2.46),oldPost);
 }
 `
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={paved}

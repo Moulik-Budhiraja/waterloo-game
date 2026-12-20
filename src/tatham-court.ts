@@ -117,3 +117,6 @@ if(courtStrip>.001){
   walk=mix(walk,slab*(1.-.6*line)*(1.-.4*rim),courtStrip/max(b,.001));
 }
 `
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={east,eastIn,north,northIn,verge,door}

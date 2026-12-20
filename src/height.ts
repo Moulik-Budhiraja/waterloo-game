@@ -29,6 +29,9 @@ export class Ground {
     if(resolved)return resolved
     return this.baseSurface(x,z)
   }
+  finished(x:number,z:number){
+    return this.surfaces?.height(x,z)??this.at(x,z)
+  }
   baseSurface(x:number,z:number){
     const corner=graduateCover(x,z)??lazaridisSurface(x,z)
     if(corner)return corner

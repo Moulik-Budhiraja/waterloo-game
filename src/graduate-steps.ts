@@ -119,3 +119,6 @@ export function graduateSteps(m:Batch,near:boolean){
       m.tube([a,deck(a)+h,2.18],[b,deck(b)+h,2.18],.059,.059,oak,4,WOOD)
   })
 }
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={front,rear,end}

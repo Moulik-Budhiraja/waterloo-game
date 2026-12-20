@@ -2,10 +2,10 @@ import {Grid,bounds,distSq,inRing,type Pt,type Ring} from '../../geo.ts'
 import type {Campus} from '../../data.ts'
 import type {Ground} from '../../height.ts'
 import type {V} from '../../mesh.ts'
-import {curbSections} from '../../streets.ts'
-import {plazaCurbs,stationFrontage} from '../../ring-station.ts'
+import {curbSections,streetCurbs} from '../../streets.ts'
 
-export type Part={ring:Ring,code:number,id:string}
+
+export type Part={ring:Ring,code:number,id:string,holes?:Ring[],rank?:number}
 type Edge=[Pt,Pt]
 type Section={a:V[],b:V[],part:Part}
 const horizontal=([x,,z]:V):Pt=>[x,z]
@@ -23,6 +23,7 @@ function stroke(p:Ring,r:number){
 }
 export class Corridor{
  runs=new Map<Ring,string>()
+ levels=new Map<string,number>()
  private generated=new Set<string>()
  owns(line:Ring){return this.runs.has(line)||this.generated.has(String(line))}
  edges=new Grid<Edge>(2)
@@ -57,10 +58,13 @@ export class Corridor{
   }
   for(const [i,l] of (data.streetPlan?.patches??[]).entries())if(l.p.some(p=>near(p)))add(l.p,'patch-'+i,material(l.surface))
   for(const [i,l] of roads.entries())add(l.outline??stroke(l.p,l.w/2),'road-'+i,5)
-  for(const [i,line] of (data.streetPlan?.curbs??[]).entries()){
-   if(!stationFrontage(line)&&!line.some(p=>near(p,13)))continue
-   for(const [j,part] of (plazaCurbs(line)??[line]).entries())this.runs.set(part,'curb-'+i+'-'+j)
-  }
+  streetCurbs(data.streetPlan?.curbs??[],(line,level,part)=>{
+   if(line.length<2)return
+   const id='curb-'+part
+   this.runs.set(line,id)
+   this.levels.set(id,level)
+  })
+  for(const [i,l] of data.streets.entries())if(l.cross&&!l.sky)this.links.set('crossing-'+i,l.p)
   for(const [line,id] of this.runs){
    if(line!==data.streetPlan?.curbs[Number(id.split('-')[1])])this.generated.add(String(line))
    for(let j=1;j<line.length;j++){
@@ -102,10 +106,12 @@ export class Corridor{
   for(const [line,id] of this.runs){
    const [u,v,U,W]=bounds(line)
    if(U<x-1||W<z-1||u>x+257||v>z+257)continue
-   curbSections(g,line,1,(cx,cz,build)=>{
-    if(cx<x-10||cx>x+266||cz<z-10||cz>z+266)return
+   curbSections(g,line,this.levels.get(id)!,(cx,cz,build)=>{
+    
     let previous:V[]|undefined
     build((a,b)=>{
+     if(Math.max(a[1][0],b[1][0])<x-1||Math.min(a[1][0],b[1][0])>x+257||
+        Math.max(a[1][2],b[1][2])<z-1||Math.min(a[1][2],b[1][2])>z+257)return
      if(id==='curb-317-0'&&!profiles.length)profiles.push(a.map(([u,h,v])=>h-g.at(u,v)))
      if(!original){
       if(a!==previous)close(a)
@@ -126,7 +132,7 @@ export class Corridor{
       }
      }
     })
-   },overrides.get(id),!original)
+   },overrides.get(id),!original,[x,z])
   }
   return {spans,cuts,all,profiles}
  }

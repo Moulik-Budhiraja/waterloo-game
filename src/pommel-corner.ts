@@ -57,3 +57,6 @@ export function pommelEastLanding(line:Ring){
   if(line[0][0]!==-1275.79||line[0][1]!==254.99)return
   return {south:[line[0],eastDrop[0]],flush:eastDrop,north:[eastDrop.at(-1)!,...line.slice(2)]}
 }
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={road,apron,eastApron}

@@ -71,6 +71,8 @@ export class Acoustics {
 }
 export function floorType(terrain:Ground,x:number,z:number,room?:Room){
   if(room)return room.l.b.ref==='LIB'?'carpet':'tile'
+  const face=terrain.surfaces?.deck(x,z)??terrain.surfaces?.groundAt(x,z)
+  if(face)return face.code===5?'asphalt':[1,2,7].includes(face.code)?'grass':'paving'
   if(larchPaving(x,z)||alApron(x,z)||oldPostApron(x,z)||amosApron(x,z)||onPommelGutter(x,z))return 'paving'
   const lot=roslinSurface(x,z)||pommelSurface(x,z)||princessSurface(x,z)||dietzSurface(x,z)||driveGround(x,z)||lotGround(x,z,terrain)
   if(lot)return lot==='asphalt'?'asphalt':lot==='bed'||lot==='lawn'?'grass':'paving'

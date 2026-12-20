@@ -87,7 +87,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     mesh.position.set(0,0,0);mesh.scale.setScalar(1);mesh.rotation.set(0,0,0)
     return {mesh,base:mesh.geometry.attributes.position.clone()}
   })
-  let fitted=-1
+  let fitted=-1,revision=0
   function surface(x:number,z:number){
     if(z<=1.24)return .259
     const p=coach.localToWorld(new T.Vector3(x,0,Math.max(z,2.46)))
@@ -95,7 +95,9 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     return T.MathUtils.lerp(.259,lip,Math.min(1,(z-1.24)/1.22))
   }
   function fitRamp(){
-    if(fitted===s.stop)return
+    const current=phys.plan.terrain.surfaces?.revision??0
+    if(fitted===s.stop&&revision===current)return
+    revision=current
     fitted=s.stop
     for(const {mesh,base} of deck){
       const pos=mesh.geometry.attributes.position
@@ -202,7 +204,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     const [u,v]=busway.uv(pos.x,pos.z)
     const ground=phys.plan.terrain
     const approach=(s.stop===0||s.stop>=6)&&v>2&&v<21
-    const asphalt=ground.at(pos.x,pos.z)
+    const asphalt=ground.finished(pos.x,pos.z)
     const y=!approach?asphalt:u>=-36?entryGrade(u,v)+.042:
       T.MathUtils.lerp(asphalt,crossingGrade(v)+.004,T.MathUtils.smoothstep(u,-54,-48))
     coach.position.set(pos.x,y,pos.z);coach.rotation.y=yaw

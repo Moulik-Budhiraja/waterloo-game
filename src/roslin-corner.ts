@@ -32,3 +32,6 @@ export function roslinCurb(line:Ring):Ring|undefined{
   if(u===823.44&&v===934.12)return [...line.slice(0,-1),...erb]
   if(x===814.35&&z===938.32)return roslin
 }
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={street,apron}

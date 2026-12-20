@@ -81,6 +81,7 @@ export const surveyed:Ring[]=[
   [[7.04,98.3],[10,97.6],[13.5,96.6],[15.6,98.2],[18.8,101.2],[21.6,103.2],[24.9,99.9],[23.51,92.9],[26,90.45],[24.4,88.4],[23.8,86.8],[23.8,85.6],[24.6,84.4],[22.7,82.6],[15,84.5],[6,94.5]],
   forkSurvey,loopSurvey
 ]
+export const driveRings={surveyed,asphalt,concrete,paving,beds}
 export type Surface='asphalt'|'concrete'|'pavers'|'bed'|'lawn'
 export function driveGround(x:number,z:number):Surface|undefined{
   if(x<box[0]||z<box[1]||x>box[2]||z>box[3])return

@@ -1,0 +1,552 @@
+{
+  "spec": "design/specs/ground-surfaces.md",
+  "milestone": 3,
+  "machine": "MacBook Air, shared 8 GB, Chrome Metal, 1440 x 900",
+  "source": {
+    "date": "2026-12-13T05:11:09Z",
+    "tiles": 141,
+    "operations": 11072,
+    "visibleOperations": 10662,
+    "supersededOrOutside": 410,
+    "pageParts": 28903,
+    "lines": {
+      "recorded": 6778,
+      "bridge": 24,
+      "barrier": 78,
+      "crossing": 447,
+      "sky": 15,
+      "trimmed or extended": 2
+    },
+    "areas": {
+      "recorded": 1052,
+      "label": 6,
+      "named turf, underlying garden or lawn": 12
+    },
+    "patches": 692,
+    "rejected": [
+      153,
+      154,
+      155,
+      156,
+      169,
+      170,
+      173,
+      269,
+      278,
+      366,
+      440,
+      442,
+      489,
+      494,
+      495,
+      497,
+      499,
+      500,
+      501,
+      502,
+      508,
+      509,
+      529,
+      530,
+      540,
+      541,
+      601,
+      604,
+      605
+    ],
+    "paintAnnotations": 3182,
+    "floors": 211,
+    "curbs": 2658,
+    "replaced": [
+      1601,
+      1689,
+      1727,
+      1936,
+      1937
+    ],
+    "runs": 2703
+  },
+  "offline": {
+    "keys": 141,
+    "cells": 36962304,
+    "changed": 527648,
+    "hist": [
+      0,
+      24540749,
+      2202114,
+      1556485,
+      213366,
+      6086741,
+      932218,
+      332569,
+      1098062
+    ],
+    "triangles": 9555661,
+    "samples": 66889627,
+    "miss": 0,
+    "lower": 0,
+    "above": 187,
+    "owners": 3101,
+    "excess": [],
+    "maxExtra": 61792,
+    "bytes": 748549173,
+    "disputedArea": 0.006677206717483841,
+    "packedErrors": 0,
+    "duplicates": 0,
+    "gutterPixels": 1568664
+  },
+  "renderer": {
+    "forward": {
+      "ready": 141,
+      "edges": 255,
+      "pairs": 65535,
+      "splitPairs": 45656,
+      "splitMissing": 3,
+      "splitHeight": 0,
+      "splitPart": 23,
+      "splitCode": 22,
+      "heightErrors": 0,
+      "classChanges": 0,
+      "maxExtra": 61825,
+      "triangles": 9921594,
+      "parts": 28918,
+      "peak": 1,
+      "bytes": 748640229,
+      "hash": 99772528,
+      "additionalHandles": 0
+    },
+    "reverse": {
+      "ready": 141,
+      "edges": 255,
+      "pairs": 65535,
+      "splitPairs": 45656,
+      "splitMissing": 3,
+      "splitHeight": 0,
+      "splitPart": 23,
+      "splitCode": 22,
+      "heightErrors": 0,
+      "classChanges": 0,
+      "maxExtra": 61825,
+      "triangles": 9921594,
+      "parts": 28918,
+      "peak": 1,
+      "bytes": 748640229,
+      "hash": 99772528,
+      "additionalHandles": 0
+    },
+    "retained": {
+      "full": false,
+      "blend": 0,
+      "pages": 25,
+      "visible": 15,
+      "plans": 25,
+      "handles": 250
+    }
+  },
+  "walks": [
+    {
+      "x": 81.67044358592159,
+      "z": -300,
+      "peak": 0.14695717613172743,
+      "error": 1.7763568394002505e-15,
+      "miss": 0,
+      "air": 0,
+      "codes": [
+        5,
+        3,
+        1
+      ],
+      "lip": [
+        4.599367393226401,
+        3,
+        "curb-317-0"
+      ]
+    },
+    {
+      "x": 77.9875564140784,
+      "z": -300,
+      "peak": 0.14694433305998,
+      "error": 8.881784197001252e-16,
+      "miss": 0,
+      "air": 0,
+      "codes": [
+        1,
+        3,
+        5
+      ],
+      "lip": [
+        4.599367393226401,
+        3,
+        "curb-317-0"
+      ]
+    },
+    {
+      "x": 407.3208579291184,
+      "z": -321.193918791276,
+      "peak": 0.01242883647269366,
+      "error": 3.552713678800501e-15,
+      "miss": 0,
+      "air": 0,
+      "codes": [
+        5,
+        3
+      ],
+      "lip": [
+        9.359775612802766,
+        3,
+        "curb-211-0"
+      ]
+    },
+    {
+      "x": 404.0791420708816,
+      "z": -319.44608120872397,
+      "peak": 0.01238215950295185,
+      "error": 3.552713678800501e-15,
+      "miss": 0,
+      "air": 0,
+      "codes": [
+        5,
+        3
+      ],
+      "lip": [
+        9.359775612802766,
+        3,
+        "curb-211-0"
+      ]
+    }
+  ],
+  "pixels": {
+    "Path": {
+      "width": 1440,
+      "height": 900,
+      "points": 638462,
+      "side": 0,
+      "edge": 77,
+      "interiorPart": 0,
+      "interiorHeight": 0,
+      "miss": 0,
+      "part": 9,
+      "code": 6,
+      "heightError": 0,
+      "changed": 0,
+      "depthChanged": 0
+    },
+    "Quad": {
+      "width": 1440,
+      "height": 900,
+      "points": 1043287,
+      "side": 0,
+      "edge": 171,
+      "interiorPart": 0,
+      "interiorHeight": 0,
+      "miss": 0,
+      "part": 8,
+      "code": 3,
+      "heightError": 0,
+      "changed": 0,
+      "depthChanged": 0
+    },
+    "Flight": {
+      "width": 1440,
+      "height": 900,
+      "points": 677464,
+      "side": 5,
+      "edge": 380,
+      "interiorPart": 0,
+      "interiorHeight": 0,
+      "miss": 0,
+      "part": 32,
+      "code": 29,
+      "heightError": 0,
+      "changed": 0,
+      "depthChanged": 0
+    },
+    "Curb": {
+      "width": 1440,
+      "height": 900,
+      "points": 993418,
+      "side": 802,
+      "edge": 105,
+      "interiorPart": 1,
+      "interiorHeight": 1,
+      "miss": 0,
+      "part": 7,
+      "code": 6,
+      "heightError": 2,
+      "changed": 0,
+      "depthChanged": 0
+    },
+    "Ring": {
+      "width": 1440,
+      "height": 900,
+      "points": 1003708,
+      "side": 76,
+      "edge": 84,
+      "interiorPart": 0,
+      "interiorHeight": 0,
+      "miss": 0,
+      "part": 7,
+      "code": 5,
+      "heightError": 2,
+      "changed": 0,
+      "depthChanged": 0
+    }
+  },
+  "timingColumns": [
+    "median_ms",
+    "p95_ms",
+    "calls",
+    "triangles",
+    "glError"
+  ],
+  "timings": {
+    "Path": {
+      "original": [
+        43.5,
+        47,
+        463,
+        3421252,
+        0
+      ],
+      "active": [
+        45.6,
+        49.7,
+        463,
+        3749500,
+        0
+      ],
+      "difference": [
+        2.1,
+        2.7
+      ]
+    },
+    "Quad": {
+      "original": [
+        28.7,
+        31,
+        270,
+        2311119,
+        0
+      ],
+      "active": [
+        29.3,
+        32.1,
+        270,
+        2371988,
+        0
+      ],
+      "difference": [
+        0.6,
+        1.1
+      ]
+    },
+    "Curb": {
+      "original": [
+        38,
+        41.7,
+        620,
+        2240035,
+        0
+      ],
+      "active": [
+        36.8,
+        39,
+        620,
+        2508487,
+        0
+      ],
+      "difference": [
+        -1.2,
+        -2.7
+      ]
+    },
+    "Ring": {
+      "original": [
+        26.8,
+        29.1,
+        153,
+        1575771,
+        0
+      ],
+      "active": [
+        31.8,
+        40.5,
+        153,
+        1660592,
+        0
+      ],
+      "difference": [
+        5.0,
+        11.4
+      ]
+    },
+    "Flight": {
+      "original": [
+        53,
+        81.1,
+        511,
+        3415158,
+        0
+      ],
+      "active": [
+        90.9,
+        116.7,
+        511,
+        3644123,
+        0
+      ],
+      "difference": [
+        37.9,
+        35.6
+      ]
+    }
+  },
+  "sweeps": [
+    {
+      "dir": 1,
+      "reduced": false,
+      "pairs": 21,
+      "max": 1,
+      "saved": 482858
+    },
+    {
+      "dir": -1,
+      "reduced": false,
+      "pairs": 21,
+      "max": 1,
+      "saved": 482858
+    },
+    {
+      "dir": 1,
+      "reduced": true,
+      "pairs": 21,
+      "max": 1,
+      "saved": 482858
+    },
+    {
+      "dir": -1,
+      "reduced": true,
+      "pairs": 21,
+      "max": 1,
+      "saved": 482858
+    }
+  ],
+  "focused": {
+    "terrain": 3,
+    "walkways": 3,
+    "ring-curb": 3,
+    "streets": 20,
+    "two-row-path": 7,
+    "e3-returns": 4,
+    "porter-forks": 4,
+    "ion-crossing": 1,
+    "travel": 5,
+    "sound": 1,
+    "tatham-lot": 5,
+    "tatham-drive": 8,
+    "tatham-court": 4,
+    "tatham-fork": 8,
+    "tatham-west-loop": 3,
+    "park-lake": 7,
+    "university-west-drain": 2
+  },
+  "itemTests": 9,
+  "partialTimingRepeat": {
+    "Path": {
+      "original": [
+        52.3,
+        63.8,
+        463,
+        3421252,
+        0
+      ],
+      "active": [
+        45,
+        51.5,
+        463,
+        3751072,
+        0
+      ],
+      "difference": [
+        -7.3,
+        -12.3
+      ]
+    },
+    "Quad": {
+      "original": [
+        29.3,
+        32.7,
+        270,
+        2311119,
+        0
+      ],
+      "active": [
+        29.6,
+        33.9,
+        270,
+        2372349,
+        0
+      ],
+      "difference": [
+        0.3,
+        1.2
+      ]
+    },
+    "Curb": {
+      "original": [
+        38.6,
+        43.7,
+        620,
+        2240035,
+        0
+      ],
+      "active": [
+        38.9,
+        77.1,
+        620,
+        2505907,
+        0
+      ],
+      "difference": [
+        0.3,
+        33.4
+      ]
+    },
+    "Ring": {
+      "original": [
+        34.6,
+        61.9,
+        153,
+        1575771,
+        0
+      ],
+      "active": [
+        27.5,
+        40.7,
+        153,
+        1658567,
+        0
+      ],
+      "difference": [
+        -7.1,
+        -21.2
+      ]
+    },
+    "Flight": {
+      "original": [
+        49.5,
+        73.7,
+        511,
+        3415158,
+        0
+      ]
+    }
+  },
+  "typecheck": "pass",
+  "notes": [
+    "Ledger describes the submitted plans. Offline seven-point scan and compatibility raster precede the border subdivision pass.",
+    "Lease and GPU diagnostics include that pass. They precede the CIF scope correction. The active fixture includes the corrected Porter and E3 probes.",
+    "Raw part and height counts include subpixel silhouette samples. Interior counts use the exact camera ray.",
+    "Browser recovery restored 25 plans and 15 visible tiles. Cancelling at ten seconds raised AbortError. A second request failed once at 45 seconds and retry reached Ring."
+  ]
+}

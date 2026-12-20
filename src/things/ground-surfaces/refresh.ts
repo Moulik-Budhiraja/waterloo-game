@@ -14,7 +14,7 @@ export function stageGround(index:Surfaces,t:Terrain,revision:number,parts:Chang
   ids.add(tag)
  }
  const next=new (index.constructor as typeof Surfaces)()
- next.ring=index.ring;next.base=index.base;next.overrides=new Map(index.overrides)
+ next.pages=index.pages;next.ring=index.ring;next.base=index.base;next.overrides=new Map(index.overrides)
  const required=new Set<string>()
  for(const part of parts){
   if(part.blend===undefined)next.overrides.delete(part.id)

@@ -63,3 +63,6 @@ export function dietzCurb(line:Ring):Ring|undefined{
   if(Math.hypot(u-659.87,v-1031.9)<.05)return [...line.slice(0,-1),...erb]
   if(Math.hypot(x-650.29,z-1036.36)<.05)return dietz
 }
+
+// Survey inputs used by the ground compiler.
+export const groundSurvey={road,walk,westRoad,westWalk}

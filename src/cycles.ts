@@ -493,7 +493,7 @@ export class Cycles {
    // The GLB origin lies midway between the two tire contact patches.
    // Fit the projected wheelbase to the same triangles as the visible road.
    const half=i?.745:.57,dx=Math.sin(v.yaw),dz=Math.cos(v.yaw)
-   const road=(d:number)=>this.phys.plan.terrain.at(v.at.x-d*dx,v.at.y-d*dz)
+   const road=(d:number)=>this.phys.plan.terrain.finished(v.at.x-d*dx,v.at.y-d*dz)
    const pitch=Math.atan2(road(half)-road(-half),2*half)
    const span=half*Math.cos(pitch)
    const lean=on?T.MathUtils.clamp(-turn*this.speed*.12,-.21,.21):0
@@ -506,7 +506,7 @@ export class Cycles {
    }
   })
   if(!this.actor.body?.controlled){this.pose();this.player()}
-  const grip=this.root.getObjectByName('Nozzle')!,y=this.phys.plan.terrain.at(202.81,-775.08)
+  const grip=this.root.getObjectByName('Nozzle')!,y=this.phys.plan.terrain.finished(202.81,-775.08)
   const target=new T.Vector3(203.342,y+1.13,-774.96)
   if(this.nozzle===1)target.set(this.p.x+.28*Math.cos(this.p.heading),this.p.y+.76,this.p.z-.28*Math.sin(this.p.heading))
   if(this.nozzle>=2){

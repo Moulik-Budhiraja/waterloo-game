@@ -923,7 +923,7 @@ if(max(wetness,snowpack)>.001&&n.y>.62){
 const ground=`
 vec2 p=vPoint.xz;
 vec4 groundMask=texture2D(maskTex,(vMeter*1536.+2.)/1540.);
-if(groundMask.a<.483)discard;
+if(vSurface==0.&&groundMask.a<.483)discard;
 vec3 weights=groundMask.rgb;
 float r=weights.r,g=weights.g,b=weights.b;
 ${graduateMask}
@@ -1080,8 +1080,9 @@ if(substrate>=10.){
 }
 if(substrate>0.){
   r=float(substrate==2.||substrate==5.);
-  g=float(substrate==4.);
-  b=float(substrate==2.||substrate==3.);
+  g=float(substrate==4.||substrate==6.||substrate==7.);
+  b=float(substrate==2.||substrate==3.||substrate==6.||substrate==7.);
+  if(substrate==7.)r=1.;
 }
 if(wornSoil>=0.){r=wornSoil;g=0.;b=0.;}
 if(slabs>0.)walk=mix(walk,vec3(.578,.564,.527)*concreteSlabs(terminal,2.388),slabs);

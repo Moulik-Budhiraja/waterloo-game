@@ -182,7 +182,7 @@ export class CampusProps extends Activity {
     this.group.add(this.waste.group)
     const mark=new Batch(),glass=new Batch()
     wordmark(mark,phy,sign,this.group,this)
-    for(const [x,z,yaw,kind] of surveyed)standLamp(this,x,phy.plan.terrain.at(x,z),z,yaw,kind)
+    for(const [x,z,yaw,kind] of surveyed)standLamp(this,x,phy.plan.terrain.finished(x,z),z,yaw,kind)
     prideCourt(this)
     wedgeSeat(this)
     for(const r of rings)this.parking.ring(...r)
@@ -267,7 +267,7 @@ export class CampusProps extends Activity {
     this.add(230,-232,m=>patio(phy,m))
     pizzaPatio(this)
     // Hydrant island at the north end of the 170 University walkway.
-    const [hx,hz]=west(-2.104,12.29),hy=this.plan.terrain.at(hx,hz)
+    const [hx,hz]=west(-2.104,12.29),hy=this.plan.terrain.finished(hx,hz)
     const posts=[[-1.066,.294],[.06,-.779],[1.045,.191]]
     this.add(hx,hz,m=>m.frame(hx,hy,hz,westYaw,()=>{
       const yellow=0xffc819
@@ -398,7 +398,7 @@ export class CampusProps extends Activity {
         if(u>=-70&&u<-38.66&&v>-4&&v<=37.67||u> -8&&u<2&&v>67&&v<113)continue
       }
       if(plan.at(x,z)||plan.nearEntrance(x,z,.54)||phy.wet(x,z))continue
-      const h=plan.terrain.at(x,z)
+      const h=plan.terrain.finished(x,z)
       if(type==='rack'&&this.parking.site(x,z,ang))continue
       const fixed=type==='bench-compact'||type==='table-cafe'
       const umbrella=!fixed&&rnd()>.6
@@ -468,7 +468,7 @@ export class CampusProps extends Activity {
     }
   }
   streetSpan({x,z,len,yaw,j,line}:StreetSpan){
-    const {plan,physics}=this,level=(x:number,z:number)=>plan.terrain.at(x,z)
+    const {plan,physics}=this,level=(x:number,z:number)=>plan.terrain.finished(x,z)
     const retaining=line.type==='retaining_wall'
     const p=(dx:number,dz:number,dy:number):V=>{
       const [u,v]=local(x,z,yaw,dx,dz)

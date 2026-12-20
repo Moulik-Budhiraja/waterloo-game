@@ -108,9 +108,11 @@ function path(g,p,closed=true){
   if(closed)g.closePath()
 }
 const stroke=(g,p,w,c)=>{
+  if(g.record)return g.record(p,[],c,w,true)
   g.beginPath();path(g,p,false);g.strokeStyle=c;g.lineWidth=w;g.stroke()
 }
 const fill=(g,p,holes,c)=>{
+  if(g.record)return g.record(p,holes??[],c,0)
   g.beginPath();path(g,p)
   if(holes)for(const h of holes)path(g,h)
   g.fillStyle=c;g.fill('evenodd')
@@ -352,7 +354,11 @@ export function surfaces(g,campus,inside,landings=aprons) {
     island(4.364,colors.concrete)
     island(3.997,colors.garden)
     island(2.76,colors.grass)
+    // This is a local repaint over the CIF island. A full-map recording
+    // must not replay the untrimmed Porter fork on the other side of campus.
+    if(g.record)g.repaint=[-534,-659,-454,-569]
     for(const l of lines)if(l.type==='foot')stroke(g,l.p,l.w,surface(l.type,l.surface))
+    if(g.record)g.repaint=undefined
   }
   // Solid apron in front of the University Shops row and the covered arcade.
   if(inside({p:[[198,-292],[315,-170]]})){
