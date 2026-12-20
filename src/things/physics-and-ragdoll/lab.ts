@@ -3,6 +3,7 @@ import type {Resident} from '../../crowd.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {PhysicsService,type Definition,type Event,type Handle,type State,type Vec,type Pose,type JointDef} from './service.ts'
+import {carLab,type CarFixture} from './car-lab.ts'
 import {dt} from './body.ts'
 import {check,vec} from './shapes.ts'
 
@@ -16,6 +17,7 @@ type Action={id:string}&(
 type Fixture=Omit<Definition,'owner'|'writePose'>
 type RecordStep={step:number,time:number,before:readonly State[],after:readonly State[],events:Event[]}
 type Game={
+  cabins:import('../../cabins.ts').Cabins
   go(x:number,z:number,yaw:number,pitch:number):Promise<boolean>
   freeze(value?:boolean):void
   update(dt:number,snap?:boolean):void
@@ -31,6 +33,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
   const game=()=> (window as unknown as {walk:Game}).walk
   const live=physics.bodies
   let active=false,ready=false,generation=0,service:PhysicsService|undefined
+  let cars:ReturnType<typeof carLab>|undefined
   let resident:Resident|undefined
   let ball:Mesh|undefined,origin=new V(),last:readonly State[]=[]
   let steps:RecordStep[]=[],events:Event[]=[],index=0
@@ -42,6 +45,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
   let box:BoxGeometry|undefined,paint:MeshStandardMaterial|undefined
   function clear(){
     generation++;ready=active=false
+    cars?.clear();cars=undefined
     if(resident){
       ctx.people.encounters.active.delete(resident.id)
       resident.actor!.used=false
@@ -60,10 +64,10 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
     service?.dispose();service=undefined
   }
   function run(cmd:Action){
-    const current=items.get(cmd.id)
-    check(current&&service,'missing fixture '+cmd.id)
-    const h=current.handle,state=service.read(h)!
-    if(cmd.kind==='remove'){current.remove();current.mesh.removeFromParent();items.delete(cmd.id);return}
+    const current=items.get(cmd.id),h=current?.handle??cars?.handle(cmd.id)
+    check(h&&service,'missing fixture '+cmd.id)
+    const state=service.read(h)!
+    if(cmd.kind==='remove'){check(current,'missing prop');current.remove();current.mesh.removeFromParent();items.delete(cmd.id);return}
     const point='point' in cmd&&cmd.point?vec(cmd.point).add(origin).toArray():state.position
     const result=cmd.kind==='impulse'?service.impulseAt(h,point,cmd.vector):
       cmd.kind==='force'?service.forceAt(h,point,cmd.vector,cmd.steps):
@@ -100,6 +104,8 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       }
       scene.add(root)
       service=create()
+      service.cars?.fixture()
+      cars=carLab(ctx,service,origin,walk.cabins)
       if(service.throws)service.throws.targets.residents=[]
       physics.bodies=service
       service.on('*',e=>events.push(e))
@@ -110,8 +116,10 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       ready=active=true
       return origin.toArray()
     },
-    place(def:Fixture){
+    get cars(){return cars},
+    place(def:Fixture|CarFixture){
       check(ready&&ball&&service,'reset first')
+      if('car' in def)return cars!.place(def)
       const shape=def.parts[0].shape
       let mesh:Mesh
       if(shape.kind==='box'){
@@ -146,7 +154,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       npc.pose({x,y,z,heading:Math.PI,elapsed:0,phase:0,moving:0,land:0,vy:0,grounded:true,running:0},()=>y)
       service.throws.targets.residents=[resident]
     },
-    handle(id:string){return items.get(id)?.handle},
+    handle(id:string){return items.get(id)?.handle??cars?.handle(id)},
     command(time:number,action:Action){
       check(ready&&Number.isFinite(time)&&time+1e-9>=api.tick*dt,'past command')
       pending.push({time,action:structuredClone(action)})

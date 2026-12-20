@@ -1,0 +1,81 @@
+import {Box3,Vector3 as V} from 'three'
+import type {Context} from '../feature-modules/index.ts'
+import {Body} from './body.ts'
+import {at,pair,sweepTime} from './collision.ts'
+import {radius,type Contact} from './wheels.ts'
+
+type Floor=Pick<Context,'ground'|'plan'>
+// Intersect the vertical axle path with the same indexed triangles as the
+// terrain draw. Deck and custom Plan surfaces take precedence at their sites.
+export function pavement({ground,plan}:Floor,x:number,z:number){
+  const tile=Math.floor(x/256)+'_'+Math.floor(z/256)
+  const sheet=ground.surfaces?.tiles.get(tile)
+  const hit=sheet?.locate(Math.floor(x/2)+256*Math.floor(z/2),x,z)
+  const y=plan.floor(x,z)
+  if(sheet&&hit&&Math.abs(y-hit.y)<1e-5){
+    const [a,b,c]=sheet.face(hit.id).v
+    const p=new V().fromArray(a)
+    const normal=new V().fromArray(b).sub(p).cross(new V().fromArray(c).sub(p)).normalize()
+    if(normal.y<0)normal.negate()
+    return {point:new V(x,y,z),normal,part:hit.part.id,world:'terrain/'+tile+'/'+hit.id}
+  }
+  const normal=new V(plan.floor(x-.05,z)-plan.floor(x+.05,z),.1,
+    plan.floor(x,z-.05)-plan.floor(x,z+.05)).normalize()
+  const i=Math.floor(x/2),j=Math.floor(z/2)
+  return {point:new V(x,y,z),normal,part:'floor',world:'plan/'+i+'/'+j+'/'+Number(x-2*i+z-2*j>2)}
+}
+
+// A tyre is a query, not a second body. Reuse its mass geometry and never
+// submit a second chassis collision for the suspension travel.
+export class Road {
+  private tyre=new Body({id:'wheel',owner:'query',position:[0,0,0],gravity:false,
+    parts:[{id:'tyre',shape:{kind:'sphere',radius}}]},0)
+  private floor?:Floor
+  constructor(floor?:Floor){this.floor=floor;this.tyre.v.y=-.4}
+  sample(hub:V,supports:Body[]):Contact|undefined{
+    const tyre=this.tyre
+    let best:Contact|undefined
+    if(this.floor){
+      const ground=pavement(this.floor,hub.x,hub.z)
+      const compression=.2+ground.point.y+radius-hub.y
+      if(compression>=-1e-7&&compression<.4+radius)best={...ground,compression:Math.max(0,compression)}
+    }
+    tyre.p.copy(hub);tyre.p.y+=.2
+    for(const b of supports)for(const l of b.lobes){
+      const p=pair(tyre,b,tyre.lobes[0],l)
+      // A suspension sweep sees the start pose, irrespective of platform
+      // velocity. Damping uses relative velocity at the actual hit instead.
+      const fixed=Object.create(b) as Body
+      fixed.v=new V();fixed.w=new V();fixed.torque=new V();fixed.acceleration=new V()
+      p.b=fixed
+      const t=sweepTime(p,1)
+      if(t===undefined)continue
+      const s=at(p,t),normal=s.n.negate()
+      if(normal.y<.25||s.gap>1e-5)continue
+      const compression=.4*(1-t)-Math.min(0,s.gap)/normal.y
+      if(best&&best.compression>=compression)continue
+      const point=tyre.p.clone().addScaledVector(tyre.v,t).addScaledVector(normal,-radius-s.gap)
+      best={point,normal,compression,support:b,part:l.id}
+    }
+    return best
+  }
+}
+
+export function nearbySupports(bodies:Iterable<Body>){
+  const candidates:{box:Box3,b:Body}[]=[]
+  for(const b of bodies){
+    if(b.group==='actor'||b.mode==='sensor'||b.accepts&&!b.accepts.has('car'))continue
+    const box=new Box3()
+    for(const l of b.lobes)box.union(b.swept(l,0))
+    candidates.push({box,b})
+  }
+  return (body:Body)=>{
+    const {x,y,z}=body.p,result:Body[]=[]
+    for(const {box,b} of candidates){
+      if(b===body||box.min.y>y+.2||box.max.y<y-1.45||
+        box.min.x>x+2.1||box.max.x<x-2.1||box.min.z>z+2.1||box.max.z<z-2.1)continue
+      result.push(b)
+    }
+    return result
+  }
+}

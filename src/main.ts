@@ -496,7 +496,7 @@ async function start(){
     vehicle:()=>{
       if(!world())return []
       if(drive.car){
-        const speed=Math.abs(drive.speed),brake=speed>.55
+        const speed=drive.exitSpeed,brake=speed>.55+1e-9
         return [actionOffer(drive.car.parking?.key??'traffic',brake?'brake':'exit',brake?ref('interaction.car.brake',{speed:Math.round(speed*3.6)}):fixed('interaction.car.exit'),240,
           ()=>{if(brake)drive.braking=true;else cabins.exit(city)},{intent:brake?'control':'exit',context:{owner:'transport',speed}})]
       }
@@ -803,9 +803,14 @@ async function start(){
     fleet.draw()
     fleet.collide()
     motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value,drive.moving,drive.road?.wetness)
-    const opening=cabins.showDoor(motors,p.elapsed)
-    const moving=opening?traffic.visible.filter(d=>d!==opening):traffic.visible
-    motors.drive(drive.moving&&!cabins.exiting?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
+    // The solver commits traffic, passengers and the chase target together.
+    const presentCars=()=>{
+      const opening=cabins.showDoor(motors,p.elapsed)
+      const moving=opening?traffic.visible.filter(d=>d!==opening):traffic.visible
+      motors.drive(drive.moving&&!cabins.exiting?[drive.moving,...moving]:moving,p.x,p.z,p.elapsed)
+    }
+    const solving=!!phys.bodies?.cars&&!snap&&dt>0&&!audioFixture
+    if(!solving)presentCars()
     advanceWind(gfx,p.elapsed)
     site.tick(snap?0:dt,p)
     if(!life.seat)rooms.scan(p,snap)
@@ -843,7 +848,7 @@ async function start(){
     }
     const transfer=city.satchels.move
     const receiver=transfer?.returned&&crowd.selected.find(r=>r.id===transfer.id)
-    chase.tick(dt,p,phys,snap,!!life.seat,city.devices.handoff??(receiver?{
+    if(!solving||!drive.car)chase.tick(dt,p,phys,snap,!!life.seat,city.devices.handoff??(receiver?{
       start:transfer.start,reverseAt:transfer.reverseAt,x:receiver.x,z:receiver.z
     }:undefined))
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
@@ -863,7 +868,7 @@ async function start(){
     if(!audioFixture)crowd.tick(p,rooms,camera,snap,local.minute/60)
     const path=sample?.('trail',roomPoint(p,rooms.active))
     trail.tick(dt,snap,p,path?{...local,...path}:local,camera,!rooms.active&&!(path?path.snowDepthM:gfx.air.snowpack.value)&&!(path?path.wetness:gfx.air.wetness.value))
-    cabins.update(traffic,p,city,avatar,mobile)
+    if(!solving)cabins.update(traffic,p,city,avatar,mobile)
     city.tick(snap?0:dt,avatar)
     if(transfer&&!city.out)avatar.feet.refit(avatar)
     recovery.restore(rooms.active?.activity)
@@ -897,6 +902,14 @@ async function start(){
     if(snap)controls.binding?.update()
     residentWorlds.get(crowd)?.sync?.()
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local})
+    if(solving){
+      presentCars()
+      cabins.update(traffic,p,city,avatar,mobile)
+      if(drive.car){
+        chase.tick(dt,p,phys)
+        gfx.sky.position.copy(camera.position)
+      }
+    }
     finishResidents(avatar,p.elapsed)
     finishPose(avatar,p.elapsed)
     controls.arbitration?.present(chase.yaw,host.ready)

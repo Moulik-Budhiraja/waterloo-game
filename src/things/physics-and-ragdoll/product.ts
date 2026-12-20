@@ -50,7 +50,10 @@ export type ThrowRecord=Required<Pose>&{
   shape:Shape,scale:Vec,center:Vec,offset:Vec,velocity:Vec,spin:Vec,
   mode:'awake'|'sleeping',consumed:boolean,support:string|null,settled:boolean
 }
-export type Saved={serial:number,objects:ThrowRecord[]}
+// The parking key belongs to Driving. A temporary traffic identity is never
+// a transferable key. A fresh session finds the car at its last position.
+export type Parked=Required<Pose>&{key:string,velocity:Vec,spin:Vec}
+export type Saved={serial:number,objects:ThrowRecord[],cars?:Parked[]}
 const tuple=(v:number[],n=3)=>Array.isArray(v)&&v.length===n&&v.every(Number.isFinite)
 export function validRecord(r:ThrowRecord){
   const s=r?.shape
@@ -66,5 +69,9 @@ export function validRecord(r:ThrowRecord){
 export function accepts(data:unknown):data is Saved{
   const s=data as Saved
   return !!s&&Number.isSafeInteger(s.serial)&&s.serial>=0&&Array.isArray(s.objects)&&
+    (s.cars===undefined||Array.isArray(s.cars)&&s.cars.every(c=>c&&typeof c.key==='string'&&!!c.key&&
+      !c.key.startsWith('driver/')&&tuple(c.position)&&tuple(c.velocity)&&tuple(c.spin)&&
+      tuple(c.orientation,4)&&Math.abs(Math.hypot(...c.orientation)-1)<1e-6)&&
+      new Set(s.cars.map(c=>c.key)).size===s.cars.length)&&
     s.objects.every(r=>validRecord(r)&&r.serial<=s.serial)&&new Set(s.objects.map(r=>r.id)).size===s.objects.length
 }

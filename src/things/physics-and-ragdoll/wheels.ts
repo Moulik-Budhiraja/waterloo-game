@@ -1,0 +1,111 @@
+import {Quaternion,Vector3 as V} from 'three'
+import {lengths,roofs,widths} from '../../road-contact.ts'
+import {Body,dt,type Definition,type Handle,type Support} from './body.ts'
+import {k} from './impulses.ts'
+import {check,clamp,vec,type Vec} from './shapes.ts'
+
+export const masses=[1480,1980,1150,1380]
+export const centre=(family:number)=>(roofs[family]+.16)/2
+export const radius=.34
+const axle=1.36,droop=.2
+export function chassis(id:string,family:number,position:Vec,angle:number,mass=masses[family]):Definition{
+  const half:Vec=[widths[family],centre(family)-.16,lengths[family]]
+  return {owner:'cars',id,group:'car',material:'road',mass,position,
+    orientation:new Quaternion().setFromAxisAngle(new V(0,1,0),angle).toArray(),
+    parts:[{id:'chassis',shape:{kind:'box',half}}]}
+}
+
+export type Contact={point:V,normal:V,compression:number,support?:Body,world?:string,part:string}
+export type Wheel=Contact&{load:number,slip:V,index:number,revision?:number}
+export type Request={acceleration:number,yaw:number,grip:number}
+// A handling owner can supply the complete FL, FR, RL, RR sample for
+// one step. Null means airborne. A partial or stale set never mixes with
+// the built-in suspension.
+export type WheelInput={body:Handle,part:string,point:Vec,normal:Vec,compression:number,force:Vec}|null
+export type Supplied=Wheel&{force:V}
+export function wheelSet(samples:readonly WheelInput[],lookup:(h:Handle)=>Body|undefined){
+  check(samples.length===4,'expected four wheel samples')
+  const result:Supplied[]=[]
+  for(let index=0;index<4;index++){
+    const input=samples[index]
+    if(input===null)continue
+    const {body,part,compression}=input,normal=vec(input.normal),point=vec(input.point),force=vec(input.force)
+    const load=force.dot(normal)
+    check(part&&body.id&&input.point&&input.force&&Math.abs(normal.lengthSq()-1)<1e-5&&load>=0&&
+      compression>=0&&compression<=.4,'invalid wheel sample')
+    const support=lookup(body)
+    check(body.owner==='world'||support&&support.handle===body&&support.lobes.some(l=>l.id===part),'stale wheel support')
+    result.push({index,part,compression,point,normal,force,load,support,revision:support?.revision,
+      world:support?undefined:body.id,slip:new V()})
+  }
+  return result
+}
+
+export type Sweep=(centre:V)=>Contact|undefined
+export type Apply=(body:Body,force:V,point:V)=>void
+export function spring(mass:number,compression:number,speed:number){
+  const weight=mass*9.81/4,rate=weight/droop
+  return clamp(rate*clamp(compression,0,2*droop)+1.4*Math.sqrt(rate*mass/4)*speed,0,4*weight)
+}
+
+// Order matches the four instance attributes, from front left to rear right.
+// Sweep from full bump to full droop. Only supported wheels can drive or steer.
+export function suspension(b:Body,family:number,sweep:Sweep){
+  const wheels:Wheel[]=[]
+  if(new V(0,1,0).applyQuaternion(b.q).y<=0)return wheels
+  for(let index=0;index<4;index++){
+    const hub=new V((index%2?1:-1)*(widths[family]-.16),radius-centre(family),index<2?-axle:axle)
+      .applyQuaternion(b.q).add(b.p)
+    const hit=sweep(hub)
+    if(!hit||hit.compression<0||hit.normal.y<=0)continue
+    const {point,normal,support}=hit
+    const slip=b.pointVelocity(point)
+    if(support)slip.sub(support.pointVelocity(point))
+    const load=spring(b.mass,hit.compression,-slip.dot(normal))
+    wheels.push({...hit,compression:Math.min(2*droop,hit.compression),load,slip,index,revision:support?.revision})
+  }
+  return wheels
+}
+
+// Keep suspension contacts out of the rigid-contact warm start. Reading
+// support still returns the actual platform and its velocity at the wheel.
+export function wheelSupport(w:Wheel):Support{
+  const {support:b,part,normal,point}=w
+  return {body:b?.handle??{owner:'world',id:w.world!,generation:0},part,normal:normal.toArray(),
+    point:point.toArray(),velocity:b?b.pointVelocity(point).toArray():[0,0,0],
+    transform:b?b.pose():{position:point.toArray(),orientation:[0,0,0,1]}}
+}
+
+// Force couples at the two axles track the requested yaw rate. Opposing
+// lateral forces use the same friction budget as braking and acceleration.
+export function tyreForces(b:Body,wheels:Wheel[],request:Request,apply:Apply){
+  const count=wheels.length
+  if(!count)return
+  const right=new V(1,0,0).applyQuaternion(b.q)
+  const forward=new V(0,0,-1).applyQuaternion(b.q)
+  const yaw=clamp((request.yaw-b.w.y)/dt,-12,12)*b.mass*b.tensor.elements[4]/axle
+  const lateral=b.v.dot(right),speed=b.v.dot(forward)
+  const drive=b.mass*request.acceleration
+  for(const w of wheels){
+    const {support,point,normal,load}=w
+    if(w.compression>=.4){
+      const inward=-w.slip.dot(normal)
+      if(inward>0){
+        const j=normal.clone().multiplyScalar(inward/(k(b,point,normal)+(support?k(support,point,normal):0)))
+        b.apply(j,point)
+        if(support?.im)support.apply(j.negate(),point)
+      }
+    }
+    const side=lateral-(support?.pointVelocity(point).dot(right)??0)
+    const corner=-b.mass*(side/dt+speed*request.yaw)
+    const tyre=forward.clone().multiplyScalar(drive/count)
+      .addScaledVector(right,(corner+(w.index<2?-yaw:yaw))/count)
+    // Static traction also balances gravity along a grade, within the
+    // same friction circle. Otherwise a braked car creeps every step.
+    tyre.y+=load*normal.y
+    tyre.projectOnPlane(normal).clampLength(0,load*request.grip)
+    const force=tyre.addScaledVector(normal,load)
+    apply(b,force,point)
+    if(support?.im)apply(support,force.clone().negate(),point)
+  }
+}

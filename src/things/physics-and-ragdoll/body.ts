@@ -61,6 +61,8 @@ export class Body {
   clear!:Sample
   quiet=0
   revision=1
+  wheelGrounded=false
+  wheelSupport?:()=>Support|undefined
   support?:Support
   drive?:{from:Sample,to:Sample}
   lastDrive=-Infinity
@@ -133,7 +135,7 @@ export class Body {
     return freeze({...this.handle,mode:this.mode,level:this.level,revision:this.revision,
       ...this.pose(),mass:this.mass,velocity:this.v.toArray(),spin:this.w.toArray(),
       center:this.center.toArray(),inertia:this.tensor.clone().multiplyScalar(this.mass).toArray(),
-      parts:this.lobes.map(p=>p.id),persistenceOwner:this.persistenceOwner,support:this.support})
+      parts:this.lobes.map(p=>p.id),persistenceOwner:this.persistenceOwner,support:this.support??this.wheelSupport?.()})
   }
   interpolate(t:number){
     const a=this.samples

@@ -1,4 +1,5 @@
 import {Vector3 as V} from 'three'
+import {Cars} from './cars.ts'
 import {Body,dt,freeze,idOf,keyOrder,type Handle,type Definition,type State} from './body.ts'
 import {at,pair,sensor} from './collision.ts'
 import {joint,valid,separate,type JointDef,type Material,type Surface} from './impulses.ts'
@@ -23,6 +24,10 @@ function attempt<T extends object>(fn:()=>T):Result<T>{
 let generation=0
 
 export class PhysicsService {
+  cars?:Cars
+  connectCars(ctx:ConstructorParameters<typeof Cars>[0],saved?:ConstructorParameters<typeof Cars>[3]){
+    return this.cars=new Cars(ctx,this,this.space,saved)
+  }
   throws?:import('./throws.ts').Throws
   private space:Space
   private solver:Solver
@@ -37,9 +42,10 @@ export class PhysicsService {
   private masks=new Set<string>()
   private separating=new Map<Body,{shape:Shape,until:number}>()
   constructor(world:World=()=>[]){
-    this.space=new Space(box=>world(box).filter(b=>!this.masks.has(b.handle.id)))
+    this.space=new Space((box,planes,moving)=>world(box,planes,moving).filter(b=>!this.masks.has(b.handle.id)))
     this.solver=new Solver(this.space)
   }
+  get notifying(){return this.publishing}
   get tick(){return this.solver.tick}
   get remaining(){return this.remainder}
   get time(){return this.tick*dt+this.remainder}
@@ -316,7 +322,9 @@ export class PhysicsService {
             finally{this.publishing=false}
             for(const action of this.queue.splice(0))action()
           }
+          this.cars?.before(this.space,this.solver)
           this.solver.step()
+          this.cars?.after()
           for(const [b,{shape,until}] of this.separating)this.clearGrip(b,shape,until)
           this.publish()
           if(after)after(this.states(),this.tick)
@@ -326,6 +334,8 @@ export class PhysicsService {
     }finally{this.inStep=false}
   }
   dispose(){
+    this.cars?.dispose()
+    this.cars=undefined
     this.throws?.dispose()
     this.throws=undefined
     this.stopped=true

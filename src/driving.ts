@@ -20,6 +20,9 @@ export class Driving {
   speed=0
   braking=false
   distance=0
+  get exitSpeed(){
+    return Math.max(Math.abs(this.speed),this.car&&this.phys.bodies?.cars?.speed(this.car)||0)
+  }
   private rotation=new Euler()
   private zoom=0
   map:Grid<Car>
@@ -50,10 +53,16 @@ export class Driving {
     row.splice(index,1)
     // Remove every copy from the spatial index, including cells across a grid boundary.
     const gone=new Set(c.parking!.walls)
-    for(const cell of this.phys.outdoor.grid.cells.values()){
-      for(let i=cell.length-1;i>=0;i--)if(gone.has(cell[i]))cell.splice(i,1)
+    const grid=this.phys.outdoor.grid
+    const reach=Math.hypot(c.parking!.half,c.parking!.len)+.7
+    for(let x=Math.floor((c.x-reach)/grid.size);x<=Math.floor((c.x+reach)/grid.size);x++){
+      for(let z=Math.floor((c.z-reach)/grid.size);z<=Math.floor((c.z+reach)/grid.size);z++){
+        const cell=grid.at(x*grid.size,z*grid.size)
+        if(cell)for(let i=cell.length-1;i>=0;i--)if(gone.has(cell[i]))cell.splice(i,1)
+      }
     }
     this.obstacles.delete(c)
+    this.phys.bodies?.cars?.unstore(c)
     return true
   }
   enter(c:Car,p:Walker,cam:Chase){
@@ -65,6 +74,7 @@ export class Driving {
     this.zoom=cam.distance;cam.distance=7.15;cam.place(c.a,.31)
     this.moving={...c,priority:0,blinker:0,rx:-Math.sin(c.a),rz:-Math.cos(c.a),half:c.parking.len,gap:0,forward:21,brake:0,wheel:0}
     p.teleport(c.x,c.y,c.z,c.a)
+    this.phys.bodies?.cars?.enter(c)
     return true
   }
   landing(side?:number){
@@ -80,7 +90,7 @@ export class Driving {
       }))continue
       for(const v of [.16,.47,.78]){
         const [px,pz]=local(x,z,a,sign*1.61,v),h=this.phys.height(px,pz)
-        if(Math.abs(h-y)>.4||this.phys.blocked(px,h+.13,pz,.33,1.79)||this.phys.wet(px,pz))continue
+        if(Math.abs(h-y)>.4+1e-9||this.phys.blocked(px,h+.13,pz,.33,1.79)||this.phys.wet(px,pz))continue
         return {x:px,z:pz,y:h,sign,v}
       }
     }
@@ -88,7 +98,7 @@ export class Driving {
   park(p:Walker,cam:Chase,travel=false,side?:number){
     const c=this.car
     if(!c)return true
-    if(!travel&&Math.abs(this.speed)>.55)return false
+    if(!travel&&this.exitSpeed>.55+1e-9)return false
     const exit=this.landing(side)
     if(exit)p.teleport(exit.x,exit.y,exit.z,c.a)
     else if(!travel)return false
@@ -103,6 +113,7 @@ export class Driving {
     parking!.walls=b.box(x,z,2*half,2*len,a,y-.19,top+.216)
     parking!.walls.push(b.line(local(x,z,a,0,-len+half),local(x,z,a,0,len-half),half,y-.19,y+top+.026))
     this.map.add(c,x,z)
+    this.phys.bodies?.cars?.store(c)
   }
   step(dt:number,p:Walker,input:Input,cam:Chase,people:Resident[],cars:Driver[]=[],sample?:Sample){
     const c=this.car!,m=this.moving!,{half,len,top}=c.parking!,tune=this.profile,phys=this.phys
@@ -110,6 +121,7 @@ export class Driving {
     p.elapsed+=dt
     p.vx=p.vz=0
     if(input.jump)this.braking=true
+    if(phys.bodies?.cars?.control(c,input))return
     const throttle=clamp(input.forward,-1,1),braking=this.braking||this.speed*throttle<0
     const coast=1.23+.0015*this.speed**2+(tune.electric?.76:0)
     if(this.braking||Math.abs(throttle)<.05||braking){

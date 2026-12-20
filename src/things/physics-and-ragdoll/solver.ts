@@ -1,7 +1,7 @@
 import {Vector3 as V} from 'three'
 import {Body,angular,compare,dt,freeze,idOf,keyOrder,type Handle,type Support} from './body.ts'
 import {at,manifold,sensor,sweepTime,tolerance,type Pair} from './collision.ts'
-import {constraints,defaults,mix,separate,solve,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
+import {centredFace,constraints,defaults,mix,separate,solve,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
 import {delta,type Vec} from './shapes.ts'
 import {Space} from './space.ts'
 
@@ -138,8 +138,10 @@ export class Solver {
       parents.get(p.parent)!.push(...points)
       rows.push(...points)
     }
+    // Capture every incoming velocity before seeding any simultaneous hit.
+    for(const cs of parents.values())if(this.counts.get(cs[0].pair.key)===1)centredFace(cs)
     for(const c of rows){
-      if(warm&&!this.used.has(c.key))warmStart(c,this.cache.get(c.key))
+      if(warm&&!c.impulse&&!this.used.has(c.key))warmStart(c,this.cache.get(c.key))
       this.used.add(c.key)
     }
     for(let i=0;i<12;i++){
@@ -227,6 +229,7 @@ export class Solver {
   private groups(bodies:Body[],pairs:Pair[]){
     const graph=new Map<Body,Set<Body>>(),anchors=new Set<Body>()
     const supports=new Map<Body,Support>()
+    for(const b of bodies)if(b.wheelGrounded)anchors.add(b)
     const link=(a:Body,b:Body)=>{
       if(!a.im||!b.im)return
       if(!graph.has(a))graph.set(a,new Set())

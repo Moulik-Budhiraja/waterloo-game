@@ -1,6 +1,6 @@
 import {Box3,Vector3 as V,Matrix3} from 'three'
 import {CameraMesh} from '../../camera-mesh.ts'
-import {local,type Pt} from '../../geo.ts'
+import {along,distSq,lerp,local,segments,type Pt} from '../../geo.ts'
 import type {Barrier,Bounds} from '../../physics.ts'
 import type {Room} from '../../room.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -8,7 +8,8 @@ import {exterior} from '../audio-system/panes.ts'
 import {Body} from './body.ts'
 import {axes,cross,delta,type Geometry} from './shapes.ts'
 
-export type World=(swept:Box3)=>Body[]
+export type Plane={axis:V,min:number,max:number}
+export type World=(swept:Box3,planes?:Plane[],moving?:Body)=>Body[]
 type Span=Pick<Barrier,'a'|'b'|'r'|'base'|'top'>
 
 // Borrow the spatial indexes, never the camera visibility or walker height.
@@ -16,7 +17,7 @@ type Span=Pick<Barrier,'a'|'b'|'r'|'base'|'top'>
 // a vehicle grid cannot leave a second collision representation behind.
 export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'sound'>):World{
   const {physics,ground,plan,rooms,sound}=ctx
-  return box=>{
+  return (box,planes,moving)=>{
     const {min,max}=box,center=box.getCenter(new V()),extent=Math.max(max.x-min.x,max.z-min.z)/2
     const result=new Map<string,Body>(),seen=new Set<Barrier>()
     function add(id:string,part:string,g:Geometry,level:number,material:string){
@@ -37,19 +38,37 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
     function grid(name:string,bounds?:Bounds,level=0){
       if(!bounds)return
       for(const line of bounds.grid.around(center.x,center.z,extent)){
-        if(seen.has(line))continue
+        if(seen.has(line)||physics.bodies?.cars?.proxy(line,moving))continue
         seen.add(line)
         span(name,line,level)
       }
     }
     for(const name of ['walls','headers','closure','parcels','coach','outdoor','vehicles'] as const)grid(name,physics[name])
     grid('furniture',physics.furniture,rooms.active?.level)
+    // Retain Driving's dry boundary without making a water surface solid
+    // to thrown props. Physics.wet owns bridge and cove exclusions.
+    if(planes&&physics.streams)for(const water of new Set(physics.streams.around(center.x,center.z,extent))){
+      const stream='w' in water,r=stream?water.w*.44:0
+      for(const ring of stream?[water.p]:[water.p,...water.holes??[]])for(const [a,b,len] of segments(ring,!stream)){
+        if(distSq(center.x,center.z,a,b)>(extent*1.42+r)**2)continue
+        const t=along(center.x,center.z,a,b),x=lerp(a[0],b[0],t),z=lerp(a[1],b[1],t)
+        const dx=.01*(a[1]-b[1])/len,dz=.01*(b[0]-a[0])/len
+        if(!physics.wet(x+dx,z+dz)&&!physics.wet(x-dx,z-dz))continue
+        const y=plan.floor(x,z)
+        span('waterline',{a,b,r,base:y-1,top:y+2},0,'waterline/'+[...a,...b,r].join('/'))
+      }
+    }
     function triangle(id:string,part:string,vertices:V[],material='hard',level=0){
       const [a,b,c]=vertices
+      if(planes)for(const {axis,min,max} of planes){
+        const x=a.dot(axis),y=b.dot(axis),z=c.dot(axis)
+        if(Math.max(x,y,z)<min||Math.min(x,y,z)>max)return
+      }
       if(!new Box3().setFromPoints(vertices).intersectsBox(box))return
       const normal=cross(delta(b,a),delta(c,a)).normalize()
       if(normal.lengthSq())add(id,part,{vertices,faces:[normal],edges:[[0,1],[1,2],[2,0]],radius:0},level,material)
     }
+    const samples=new Map<number,V>()
     for(let i=Math.floor(min.x/2);i<=Math.floor(max.x/2);i++)for(let j=Math.floor(min.z/2);j<=Math.floor(max.z/2);j++){
       const tile=Math.floor(i/128)+'_'+Math.floor(j/128),sheet=ground.surfaces?.tiles.get(tile)
       const ids=sheet?.buckets.get(i+256*j)
@@ -60,7 +79,12 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       }
       // Includes surveyed plates, bridge decks and sites without a streamed sheet.
       const x=i*2,z=j*2
-      const floor=(x:number,z:number)=>new V(x,plan.floor(x,z),z)
+      const floor=(x:number,z:number)=>{
+        const key=x*65536+z
+        let v=samples.get(key)
+        if(!v){v=new V(x,plan.floor(x,z),z);samples.set(key,v)}
+        return v
+      }
       if(sheet&&Math.abs(plan.floor(x+1,z+1)-ground.finished(x+1,z+1))<1e-6)continue
       const a=floor(x,z),b=floor(x+2,z),c=floor(x,z+2),d=floor(x+2,z+2)
       triangle('plan/'+i+'/'+j+'/0','floor',[a,c,b])

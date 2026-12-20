@@ -17,6 +17,7 @@ export default {
     if(bindings!==ctx.avatar.bindings)throw Error('Unavailable actor bindings')
     const create=(saved?:Saved)=>{
       const service=new PhysicsService(liveWorld(ctx))
+      service.connectCars(ctx,saved?.cars)
       service.throws=new Throws(ctx,service,saved)
       return service
     }
@@ -30,11 +31,18 @@ export default {
       ?bodyLab(ctx,create):undefined
     return {
       get service(){return lab?.active?lab.service:service},
-      save(){return (lab?.active?lab.service:service).throws!.save()},
+      save(){
+        const solver=lab?.active?lab.service:service
+        return {...solver.throws!.save(),cars:service.cars!.save()}
+      },
       update({dt}){
         const solver=lab?.active?lab.service:service
+        if(lab?.active)lab.cars?.prepare(dt)
+        solver.cars!.prepare(dt)
         solver.throws!.prepare(dt)
         if(lab?.active)lab.step(dt);else service.advance(dt)
+        solver.cars!.finish(dt)
+        if(lab?.active)lab.cars?.finish(dt)
         solver.throws!.finish()
       }
     }

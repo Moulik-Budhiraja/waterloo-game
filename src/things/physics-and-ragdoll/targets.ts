@@ -6,8 +6,8 @@ import {vec} from './shapes.ts'
 type Actor={handle:Handle,remove:()=>void,resident?:Resident}
 type Feet={x:number,y:number,z:number}
 
-// Borrow movement capsules while throws are live. These only interact with
-// the thrown group, so neither locomotion nor the old combat owner moves twice.
+// Borrow one driven movement capsule per reachable resident for both throws
+// and cars. The incident owner still decides whether a hit has consequences.
 export class Targets {
   private actors=new Map<string,Actor>()
   residents?:Resident[]
@@ -27,7 +27,7 @@ export class Targets {
       }
       if(!actor){
         const body=service.registerBody({owner:'throw-target',id,position,mode:'driven',
-          group:'actor',accepts:['thrown'],material:'flesh',
+          group:'actor',accepts:resident?['thrown','car']:['thrown'],material:'flesh',
           parts:[{id:'body',shape:{kind:'capsule',radius:.29,halfLength:.58}}]})
         if(!body.ok)return
         this.actors.set(id,actor=body)
@@ -35,12 +35,13 @@ export class Targets {
       actor.resident=resident
       keep.add(id)
     }
-    if(paths.length){
-      if(!ctx.city.drive.car)add('player',ctx.player)
+    const car=ctx.city.drive.car
+    if(paths.length||car){
+      if(!car)add('player',ctx.player)
       for(const r of this.residents??ctx.people.selected){
         if(r.seat||ctx.people.encounters.active.get(r.id)?.mode==='down')continue
         // Include the swept reach of both the throw and a running target.
-        if(paths.some(({position:[x,,z],velocity:[vx,,vz]})=>
+        if(car&&Math.hypot(car.x-r.x,car.z-r.z)<=3.5+seconds*(15+Math.abs(ctx.city.drive.speed))||paths.some(({position:[x,,z],velocity:[vx,,vz]})=>
           Math.hypot(r.x-x,r.z-z)<=2+seconds*(15+Math.hypot(vx,vz))))add(String(r.id),r,r)
       }
     }

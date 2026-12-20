@@ -44,7 +44,7 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
     s.uniforms.street={value:reflection}
     Object.assign(s.uniforms,{night,rain,sun})
     const vars='varying vec3 wn,wp; flat varying float typeID; varying vec4 lamps; flat varying float roadWet;\n'
-    s.vertexShader='attribute float _wet; attribute float _surface; attribute vec2 _axle; attribute vec4 _cruise;\n'+vars+s.vertexShader
+    s.vertexShader='attribute float _wet; attribute float _surface; attribute vec2 _axle; attribute vec4 _cruise; attribute vec4 _travel;\n'+vars+s.vertexShader
       .replace('#include <beginnormal_vertex>',`
         #include <beginnormal_vertex>
         mat2 rolling=mat2(_cruise.x,_cruise.y,-_cruise.y,_cruise.x);
@@ -52,7 +52,11 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
       `)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        if(_axle.x>0.)transformed.yz=rolling*(position.yz-_axle)+_axle;
+        if(_axle.x>0.){
+          transformed.yz=rolling*(position.yz-_axle)+_axle;
+          vec2 pairTravel=_axle.y<0.?_travel.xy:_travel.zw;
+          transformed.y+=position.x<0.?pairTravel.x:pairTravel.y;
+        }
         roadWet=_wet;
         lamps=vec4(step(.5,_cruise.z),step(.0,position.z),max(0.,_cruise.z-1.),step(.22,position.x*_cruise.w));
       `)
@@ -125,10 +129,11 @@ export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
   const values=new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage)
   for(let i=0;i<n;i++)values.setX(i,1)
   g.setAttribute('_cruise',values)
+  g.setAttribute('_travel',new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage))
   g.setAttribute('_wet',new T.InstancedBufferAttribute(new Float32Array(n).fill(-1),1).setUsage(T.DynamicDrawUsage))
   return values
 }
-export type RoadCar=Pick<Driver,'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
+export type RoadCar=Pick<Driver,'suspension'|'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
 export class Motors {
   group=new T.Group()
   panes:T.InstancedMesh[]=[]
@@ -220,6 +225,9 @@ export class Motors {
       if(m.count>=m.instanceMatrix.count)continue
       this.receivers[car.body+(detail?0:4)][m.count]=car.matrix
       m.setColorAt(m.count,color.setHex(car.coat))
+      const travel=m.geometry.getAttribute('_travel') as T.InstancedBufferAttribute
+      travel.setXYZW(m.count,...(car.suspension??[0,0,0,0] as const))
+      travel.needsUpdate=true
       m.setMatrixAt(m.count++,car.matrix)
       if(d<118**2&&this.shade.count<this.shade.instanceMatrix.count)this.shade.setMatrixAt(this.shade.count++,car.matrix)
     }
@@ -261,6 +269,9 @@ export class Motors {
       const n=b.count++
       this.receivers[i][n]=d.matrix
       const wet=b.geometry.getAttribute('_wet') as T.InstancedBufferAttribute
+      const travel=b.geometry.getAttribute('_travel') as T.InstancedBufferAttribute
+      travel.setXYZW(n,...(d.suspension??[0,0,0,0] as const))
+      travel.needsUpdate=true
       wet.setX(n,d===this.occupied?this.coating:-1)
       wet.needsUpdate=true
       this.state[i].setXYZW(n,Math.cos(d.wheel),Math.sin(d.wheel),1+d.brake,signal)

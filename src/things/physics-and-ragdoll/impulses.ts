@@ -38,6 +38,21 @@ export function constraints(pair:Pair,s:ReturnType<typeof at>,m:Material){
   })
 }
 export type Contact=ReturnType<typeof constraints>[number]
+// The resultant of a symmetric, closing face contact passes through both
+// centres. Start the iterations at that exact solution. A corner, a rotating
+// face or tangential approach still needs the general point solve.
+export function centredFace(cs:Contact[]){
+  if(cs.length!==4||cs.some(c=>c.pair!==cs[0].pair))return
+  const {pair:{a,b},closing,n,rebound}=cs[0]
+  if(!closing||a.group!=='car'||b.group!=='car'||a.w.lengthSq()+b.w.lengthSq()>1e-16||
+    cs.some(c=>c.slip>1e-8||Math.abs(c.closing-closing)>1e-8))return
+  const centre=new V()
+  for(const c of cs)centre.addScaledVector(c.point,.25)
+  for(const body of [a,b])if(delta(centre,body.p).projectOnPlane(n).lengthSq()>1e-16)return
+  const impulse=(closing+rebound)/(a.im+b.im)
+  for(const c of cs)c.impulse=impulse/4
+  transfer(a,b,centre,centre,n.clone().multiplyScalar(impulse))
+}
 export function warmStart(c:Contact,cache?:Cache){
   if(!cache||cache.normal.dot(c.n)<.99||c.closing>=.5||!c.K)return
   c.impulse=c.warm=cache.impulse

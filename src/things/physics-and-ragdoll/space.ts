@@ -3,7 +3,7 @@ import {Body,accepts,angular,compare,keyOrder,type Handle} from './body.ts'
 import {at,manifold,pair,pairOrder,sweepTime,tolerance,type Pair} from './collision.ts'
 import {check,rotation,vec,type Lobe,type Pose,type Shape,type Vec} from './shapes.ts'
 import type {Joint} from './impulses.ts'
-import type {World} from './world.ts'
+import type {World,Plane} from './world.ts'
 
 export type Filter={
   group?:string,accepts?:string[],ignore?:Handle[],level?:number,sensors?:boolean,owner?:string,
@@ -17,8 +17,55 @@ function entries(bodies:Iterable<Body>,time:number){
   return result
 }
 export class Space {
+  reach?:(box:Box3)=>void
   bodies=new Map<string,Body>()
   joints=new Map<string,Joint>()
+  // A chassis tests the same swept road faces repeatedly during a solve.
+  // Reuse only inside this frame and within the previously queried volume.
+  road=new Map<Body,{bounds:Box3,planes:Plane[],faces:{body:Body,box:Box3}[]}>()
+  faces(a:Body,box:Box3,time:number){
+    if(a.group!=='car'||a.lobes.length!==1)return this.world(box)
+    let entry=this.road.get(a)
+    // Keep a conservative swept interval along each chassis axis. On a
+    // grade, an axis-aligned box alone contains much of the road below
+    // the floor pan, as well as both kerbs outside the side walls.
+    const l=a.lobes[0],pad=l.radius+a.angularSpeed(time)*time*l.reach+.0021
+    const inverse=a.q.clone().invert()
+    const range=(axis:V,margin=0)=>{
+      const local=axis.clone().applyQuaternion(inverse)
+      let lo=Infinity,hi=-Infinity
+      for(const v of l.vertices){
+        const k=v.dot(local)
+        lo=Math.min(lo,k);hi=Math.max(hi,k)
+      }
+      const start=a.p.dot(axis),drift=a.v.dot(axis)*time,accel=a.acceleration.dot(axis)*time*time/2
+      return {axis,min:start+lo-pad-margin+Math.min(0,drift)+Math.min(0,accel),
+        max:start+hi+pad+margin+Math.max(0,drift)+Math.max(0,accel)}
+    }
+    let limits=entry?.planes.map(({axis})=>range(axis))
+    if(!entry||!entry.bounds.containsBox(box)||!limits||
+      limits.some(({min,max},i)=>min<entry!.planes[i].min||max>entry!.planes[i].max)){
+      const bounds=box.clone().expandByVector(new V(.33,.08,.33))
+      const planes=[new V(0,1,0),new V(1,0,0),new V(0,0,1)].map((n,i)=>range(n.applyQuaternion(a.q),[.035,.06,.32][i]))
+      entry={bounds,planes,faces:entries(this.world(bounds,planes,a),0)}
+      this.road.set(a,entry)
+      limits=planes.map(({axis})=>range(axis))
+    }
+    const hits:Body[]=[]
+    for(const f of entry.faces)if(f.box.intersectsBox(box)){
+      const lobe=f.body.lobes[0]
+      if(limits.every(({axis,min,max})=>{
+        const origin=f.body.p.dot(axis)
+        let lo=Infinity,hi=-Infinity
+        for(const v of lobe.vertices){
+          const k=v.dot(axis)+origin
+          lo=Math.min(lo,k);hi=Math.max(hi,k)
+        }
+        return hi+lobe.radius>=min&&lo-lobe.radius<=max
+      }))hits.push(f.body)
+    }
+    return hits
+  }
   world:World
   constructor(world:World){this.world=world}
   pairs(time:number,extra?:Body){
@@ -39,7 +86,7 @@ export class Space {
         result.push(keyOrder(a,b)<0?pair(a,b,x,y):pair(b,a,y,x))
       }
       if((!extra||a===extra)&&(a.mobile||a.moving||!!extra)&&(!a.accepts||a.accepts.has('world')))
-        for(const b of this.world(box))for(const y of b.lobes)result.push(pair(a,b,x,y))
+        for(const b of this.faces(a,box,time))for(const y of b.lobes)result.push(pair(a,b,x,y))
     }
     return result.sort(pairOrder)
   }
@@ -49,6 +96,8 @@ export class Space {
     a.v.subVectors(vec(to.position),a.p)
     a.w.copy(angular(a.q,rotation(to.orientation??from.orientation),1))
     const x=a.lobes[0],bounds=a.swept(x,1)
+    check(Number.isFinite(bounds.min.lengthSq()+bounds.max.lengthSq()),'invalid sweep')
+    if(!a.accepts||a.accepts.has('car'))this.reach?.(bounds)
     const hits:Hit[]=[]
     const test=(b:Body,y:Lobe)=>{
       if(!accepts(a,b)||filter.ignore?.some(h=>h===b.handle||h.owner==='world'&&b.handle.owner==='world'&&h.id===b.handle.id)||filter.owner&&filter.owner!==b.handle.owner||
@@ -65,7 +114,6 @@ export class Space {
       hits.push({body:b.handle,part:y.id,material:y.material,level:b.level,
         fraction,point:point.toArray(),normal:s.n.negate().toArray()})
     }
-    check(Number.isFinite(bounds.min.x+bounds.max.x),'invalid sweep')
     for(const {body,lobe,box} of entries(this.bodies.values(),0))if(bounds.intersectsBox(box))test(body,lobe)
     if(!a.accepts||a.accepts.has('world'))for(const b of this.world(bounds))for(const y of b.lobes)test(b,y)
     return hits.sort((l,r)=>l.fraction-r.fraction||compare(l.body.owner,r.body.owner)||

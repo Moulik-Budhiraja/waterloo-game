@@ -2,7 +2,7 @@ import {label as words} from './things/localized-text-system/city.ts'
 import {clearPull,extract,canOpen,latch,opened,openPanel,openingStep} from './driver-contact.ts'
 import type {Reaction} from './encounters.ts'
 import type {Motors} from './motors.ts'
-import {Group,Color,Mesh,MeshPhongMaterial,MixOperation,DoubleSide,type Object3D} from 'three'
+import {Quaternion,Vector3,Vector4,Group,Color,Mesh,MeshPhongMaterial,MixOperation,DoubleSide,type Object3D} from 'three'
 import {Person} from './people.ts'
 import {reach} from './gestures.ts'
 import {local,smooth,wrap} from './geo.ts'
@@ -20,7 +20,7 @@ export class Cabins {
   returning?:{car:Car,driver:Driver,start:number,actor:Reaction}
   exiting?:{car:Car,start:number,sign:number,x:number,y:number,z:number,v:number}
   exit(city:Connections){
-    if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.speed}).allowed)return
+    if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.exitSpeed}).allowed)return
     const car=city.drive.car
     const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>{
       if(!exit)return false
@@ -51,6 +51,7 @@ export class Cabins {
     const age=this.exiting?time-this.exiting.start:this.returning?time-this.returning.start:this.elapsed(time)
     d.root.matrix.copy(driver.matrix);d.root.matrixWorldNeedsUpdate=true
     d.root.visible=true;d.paint.setHex(driver.coat)
+    d.travel.fromArray(driver.suspension??[0,0,0,0])
     if(this.exiting){
       d.hinge.rotation.y=side*1.14*smooth(0,.34,age)*smooth(1.3,.92,age)
       return driver
@@ -192,8 +193,14 @@ export class Cabins {
         // The transient vehicle grid is rebuilt before each cabin step.
         const at=(v:number)=>local(c.x,c.z,c.a,exit.sign*1.61,v)
         const grid=city.drive.phys.vehicles
-        grid?.line(at(-.88),at(exit.v),.37,c.y-.1,c.y+1.55,false)
-        grid?.line(local(c.x,c.z,c.a,exit.sign*.9,0),at(exit.v),.37,c.y-.1,c.y+1.55,false)
+        if(grid){
+          const door=grid.line(at(-.88),at(exit.v),.37,c.y-.1,c.y+1.55,false)
+          const sill=grid.line(local(c.x,c.z,c.a,exit.sign*.9,0),at(exit.v),.37,c.y-.1,c.y+1.55,false)
+          // Reserve the exit for pedestrians and other vehicles, without
+          // pushing the car away from its own door during the exit.
+          city.drive.phys.bodies?.cars?.door(c,door)
+          city.drive.phys.bodies?.cars?.door(c,sill)
+        }
       }else{
         this.exiting=undefined
         city.leave(false,exit.sign)
@@ -262,7 +269,7 @@ export class Cabins {
       return
     }
   }
-  update(traffic:Traffic,p:Walker,city:Connections,avatar:Person,mobile:boolean){
+  update(traffic:Pick<Traffic,'visible'>,p:Walker,city:Connections,avatar:Person,mobile:boolean){
     const q=this.pulling
     if(q&&!q.car&&q.phase==='open'){
       const t=this.elapsed(p.elapsed)
@@ -303,7 +310,16 @@ export class Cabins {
       let heading=car.a+(exit?.sign??-1)*Math.PI*.5*k*(exit?smooth(1.28,.85,p.elapsed-exit.start):1)
       if(removing)heading=car.a+Math.PI*.5*smooth(.19,.5,t)
       if(back)heading+=wrap(back.a-heading)*smooth(.86,1.16,t)
+      person.group.rotation.set(0,0,0)
       person.pose({x,y,z,heading,elapsed:p.elapsed,land:0,moving:0,phase:0,running:0,vy:0,grounded:true},()=>y,false,'seated')
+      // The restrained driver belongs to the interpolated seat frame.
+      // Blend out its roll and pitch as the cabin owner crosses the sill.
+      if(city.drive.phys.bodies?.cars?.owns(car)&&k<1){
+        const seat=new Vector3(-.374,.12+(roofs[car.body]-1.46)*.79,.04).applyMatrix4(car.matrix)
+        const rotation=new Quaternion().setFromRotationMatrix(car.matrix)
+        person.group.position.lerp(seat,1-k)
+        person.group.quaternion.slerp(rotation,1-k)
+      }
       person.bones.Hips.position.y+=.34*stand
       for(const side of ['L','R']){
         person.bones['Thigh'+side].rotation.x*=1-stand
@@ -337,7 +353,7 @@ function opening(car:Car,motors:Motors,side:number){
   hinge.position.set(side*widths[k],0,-.92)
   root.add(hinge)
   const belt=[.944,1.089,.972,.917][k]
-  const paint=new Color(car.coat)
+  const paint=new Color(car.coat),travel=new Vector4(0,0,0,0)
   for(const leaf of [false,true])for(const glass of [false,true]){
     const geometry=(glass?motors.panes:motors.bins)[k].geometry
     const mat=new MeshPhongMaterial({side:DoubleSide,vertexColors:!glass,transparent:glass,
@@ -345,13 +361,23 @@ function opening(car:Car,motors:Motors,side:number){
       envMap:motors.sky.renderTarget.texture,reflectivity:glass?.32:.073,combine:MixOperation})
     mat.customProgramCacheKey=()=>String(leaf)+'/'+glass+'/'+side
     mat.onBeforeCompile=shader=>{
+      // The weather layer identifies the same motor geometry while the
+      // door is open. Preserve its material ID and the solved wheel travel.
+      const surface=glass?'':'flat varying float typeID; '
+      shader.uniforms.travel={value:travel}
       shader.uniforms.coat={value:paint}
       shader.uniforms.belt={value:belt}
       shader.uniforms.roof={value:roofs[k]-.105}
-      shader.vertexShader='varying vec3 panelPos; '+(glass?'':'attribute float _surface; uniform vec3 coat; ')+'\n'+shader.vertexShader
-        .replace('#include <begin_vertex>','#include <begin_vertex>\npanelPos=position;')
+      shader.vertexShader=surface+'varying vec3 panelPos; '+(glass?'':'attribute float _surface; attribute vec2 _axle; uniform vec3 coat; uniform vec4 travel; ')+'\n'+shader.vertexShader
+        .replace('#include <begin_vertex>','#include <begin_vertex>\npanelPos=position;'+(glass?'':`
+          typeID=_surface;
+          if(_axle.x>0.){
+            vec2 pairTravel=_axle.y<0.?travel.xy:travel.zw;
+            transformed.y+=position.x<0.?pairTravel.x:pairTravel.y;
+          }
+        `))
         .replace('#include <color_vertex>','#include <color_vertex>\n'+(glass?'':'if (_surface==1.) vColor.rgb*=coat;'))
-      shader.fragmentShader='varying vec3 panelPos; uniform float belt,roof;\n'+shader.fragmentShader
+      shader.fragmentShader=surface+'varying vec3 panelPos; uniform float belt,roof;\n'+shader.fragmentShader
         .replace('#include <clipping_planes_fragment>',`
           vec3 q=panelPos;
           float top=smoothstep(belt,roof,q.y);
@@ -363,5 +389,5 @@ function opening(car:Car,motors:Motors,side:number){
     if(leaf)part.position.copy(hinge.position).negate()
     ;(leaf?hinge:root).add(part)
   }
-  return {root,hinge,paint}
+  return {root,hinge,paint,travel}
 }

@@ -36,7 +36,12 @@ await withViewBuild(out,async root=>{
     const errors=[]
     page.setDefaultTimeout(90000)
     page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
-    page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,240))})
+    page.on('console',m=>{
+      if(m.type()!=='error')return
+      const message=m.text().slice(0,240)
+      console.error(message)
+      if(process.argv.includes('--cars')&&message.includes('Shader Error'))errors.push(message)
+    })
     await page.route('**/conditions*',r=>r.fulfill({json:{clock:Date.parse(when),report:null}}))
     // Save the real monotonic timer before the harness pins performance.now.
     await page.addInitScript({content:'window.wallClock=performance.now.bind(performance);('+prime.toString()+')('+JSON.stringify(c)+')'})
@@ -59,7 +64,8 @@ await withViewBuild(out,async root=>{
         if(!Array.isArray(view))return walk.bodyLab.record(view)
         const [x,y,z]=view,camera=walk.chase.camera,old=camera.clone()
         try{
-          camera.position.set(x+.44,y+.14,z-.26)
+          if(view.length===6)camera.position.fromArray(view,3)
+          else camera.position.set(x+.44,y+.14,z-.26)
           camera.lookAt(x,y,z);camera.fov=55;camera.updateProjectionMatrix()
           walk.render()
           return walk.renderer.domElement.toDataURL('image/jpeg',.94)
@@ -80,6 +86,12 @@ await withViewBuild(out,async root=>{
       near(p[1],pose==='F'?-2.1355:-2.685314,.005)
     }
     const advance=(seconds,hz)=>page.evaluate(([s,hz])=>walk.bodyLab.advance(s,hz),[seconds,hz])
+    if(process.argv.includes('--cars')){
+      const {cars}=await import('./cars.mjs')
+      await cars({page,save,snap,reset,advance,near})
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--throws')){
       const {throws}=await import('./throws.mjs')
       await throws({page,save,snap,reset,advance,near,c,settle})
