@@ -1,3 +1,4 @@
+import {snackFacing} from './things/food-and-drink-items/placements.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 // A walk from the pair of automatic doors past lane 9 faces the hot kitchen.
 // The meat cases, loose produce, bakery and blue seafood tanks follow around
@@ -12,7 +13,7 @@ import type {Room} from './room.ts'
 const green=0x046242,melon=0x5c942b,red=0xb92b21,cream=0xf0e9d6,clay=0xbc905c
 // Dry stock and freezer doors share an adjustable module. Draw individual
 // faces for end caps and promotions, continuous cases down long aisles.
-export function stock(r:Room,x:number,z:number,a:number,w:number,h:number,kind:'snacks'|'grocery'|'cold'|'books'|'toiletries',two=false){
+export function stock(r:Room,x:number,z:number,a:number,w:number,h:number,kind:'snacks'|'grocery'|'cold'|'books'|'toiletries',two=false,packaged=kind==='snacks'&&!two){
   const {m}=r,cold=kind==='cold',base=cold?black:white,depth=two?.982:cold?.881:.569
   r.block(x,z,w,depth+.045,a,h)
   const n=Math.ceil(w/1.194),sw=(w-.06)/n,rows=Math.round((h-.12-(cold?.213:0))/.284)
@@ -37,7 +38,9 @@ export function stock(r:Room,x:number,z:number,a:number,w:number,h:number,kind:'
         for(let j=0;j<n;j++){
           const u=(j+.5-n/2)*sw
           if((i+j)%3!==2){
+            const start=m.indices.length
             illustration(r,kind+' '+(kind==='books'?0:(i*2+j)%3),u,y+step*.525,v-.046,sw-.014,step-.042)
+            if(packaged&&kind==='snacks')snackFacing(r,start,u,y+.0165,v-.019,sw,step-.033,(i*2+j)%3)
           }
           m.face(u+.251,y,v+.018,.086,.032,cream)
         }
@@ -238,7 +241,7 @@ function kitchen(r:Room){
   r.counter(words('shops-market.counter.pick-up-sushi'),x+.726,.577,'meal')
   r.zone('Kitchen',x+2.03,z,5.838,w)
   department(r,'BAKERY',-28.351,-22.622,0,9.147,0xb27643)
-  stock(r,-28.322,-22.533,0,9.077,2.214,'snacks')
+  stock(r,-28.322,-22.533,0,9.077,2.214,'snacks',false,false)
   island(r,-29.031,-15.817,0,5.483,0xd89b4d)
   island(r,-26.518,-1.387,half,7.116,0xc5804a)
   r.zone('Bakery',-27.185,-19.227,9.82,6.728)

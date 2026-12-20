@@ -101,7 +101,16 @@ export const baseline=freeze({
 export type VenuePoint={id:number,level:number,xyz:number[],product:keyof typeof baseline}
 // No translated text or proximity join. Keys are from the 13 Dec extract,
 // snapped to a millimetre. Unfitted menu lines stay with the original owner.
+export function pointId(p:VenuePoint){
+ return [p.id,p.level,Math.round(p.xyz[0]*1000),Math.round(p.xyz[2]*1000),p.product].join('/')
+}
 const points:Record<string,string>={
+ '43250627/1/-263972/-220932/meal':'roll-1','626283190/1/259142/-192423/meal':'roll-1',
+ '225058918/1/289031/839724/meal':'hinge-1','553610429/1/532111/-340920/snack':'hinge-3',
+ '800167150/1/469321/-276504/meal':'hinge-3','2100256001/1/390130/-418006/snack':'hinge-3',
+ '2100280112/1/503366/-633101/bowl':'bowl-2','2100280102/1/533306/-581149/snack':'foil-4',
+ '2100250005/1/425371/-355605/meal':'plate-1','1246717243/1/-449917/109319/tea':'coffee-3',
+ '43250618/1/-302862/106881/tea':'coffee-3',
  '39606010/1/384322/-245796/bowl':'bowl-2','39606016/1/381271/-336386/drink':'bottle-3',
  '39606026/1/339139/-259364/bowl':'bowl-3','39606036/1/328341/-303244/meal':'roll-2',
  '43250627/1/-259474/-228057/meal':'roll-2','43250608/1/-358673/246878/snack':'wedge-1',
@@ -120,8 +129,8 @@ export function legacy(code:keyof typeof baseline,point?:VenuePoint,refill=false
  const [cents,count,generic]=baseline[code]
  if(refill&&code!=='drink')throw Error('Invalid refill')
  if(point&&point.product!==code)throw Error('Wrong offer')
- const exact=point&&points[[point.id,point.level,Math.round(point.xyz[0]*1000),Math.round(point.xyz[2]*1000),code].join('/')]
+ const exact=point&&points[pointId(point)]
  const key=refill?'bottle-2':exact??generic
- const inferred=!refill&&(!exact||['wedge-1','burger-2','takeout-4'].includes(key))
+ const inferred=!refill&&(!exact||['wedge-1','burger-2','takeout-4','coffee-3','foil-4','hinge-3'].includes(key))
  return freeze({key,count,cents:refill?0:cents,refill,inferred})
 }

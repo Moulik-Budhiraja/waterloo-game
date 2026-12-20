@@ -118,6 +118,7 @@ export class Interiors {
   glass=new T.MeshPhongMaterial({color:0x92afb8,transparent:true,opacity:.206,specular:0xf4efe5,shininess:80,side:T.DoubleSide,depthWrite:false})
   repair?:()=>Room['repair']
   fitted?:()=>boolean
+  readonly rendered=new Set<(room:Room)=>void>()
   live=new Map<Layout,Room>()
   active?:Room
   detailRooms=new Set<Layout>()
@@ -140,6 +141,7 @@ export class Interiors {
       if(l.b.id===2100280112){r.repair=this.repair?.();r.fitted=!!this.fitted?.()}
       buildInterior(r)
       this.group.add(r.render(this.glass))
+      for(const onRender of this.rendered)onRender(r)
       if(r.repair==='alarm'||r.repair==='fire')kitchenFire(r)
       if(r.repair&&['secured','offer','contractor'].includes(r.repair))barricade(r)
       return r

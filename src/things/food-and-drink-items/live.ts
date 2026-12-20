@@ -1,3 +1,5 @@
+import {sources} from './coverage.ts'
+import {tables} from './tables.ts'
 import {Mesh,Vector3} from 'three'
 import {Gestures} from '../../gestures.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -24,6 +26,17 @@ export function install(ctx:Context,service:FoodItems){
  const residents=ctx.get<Residents>('resident-model'),store=ctx.get<SaveState>('save-state')
  const binding=state.property,book=d.property
  if(!binding||!book)return
+ for(const [name,points] of sources())service.importOffers(name,points)
+ const visited=new WeakSet<NonNullable<typeof rooms.active>>()
+ function survey(){
+  for(const active of rooms.live.values())for(const room of active.layers??[active]){
+   if(visited.has(room))continue
+   visited.add(room)
+   const id=room.l.b.id,level=room.level
+   const points=[...new Set([...room.activity.points.cells.values()].flat())]
+   service.importOffers(JSON.stringify([id,level]),points.flatMap(q=>q.product?[{id,level,product:q.product,xyz:[q.x,q.y,q.z]}]:[]))
+  }
+ }
  const now=()=>clock.now().instant
  const current=()=>book.food
  const journal=new Journal({inventory:i,binding,book,now,checkpoint:ctx.checkpoint,
@@ -40,6 +53,7 @@ export function install(ctx:Context,service:FoodItems){
  },ctx.saved as Snapshot)
  service.bind(journal)
  bins(ctx,journal)
+ tables(ctx,journal)
  if(book.food&&d.item&&!d.item.exchange){
   if(life.returns.item==='meal'&&!i.get(book.food)?.def.condition)d.item.exchange=true
   else journal.adopt(book.food,d.item)
@@ -104,6 +118,7 @@ export function install(ctx:Context,service:FoodItems){
    }
    const room=rooms.active
    const point=q?{id:room?.l.b.id??0,level:room?.level??0,product:item.type,xyz:[q.x,q.y,q.z]}:undefined
+   if(point&&service.counters.bound(point))return false
    const ok=journal.order(item,price,apply,collect,point)
    if(ok&&d.supply)state.outcome?.()
    return ok
@@ -207,6 +222,6 @@ export function install(ctx:Context,service:FoodItems){
    city.meals.delete(n)
   }
  })
- return {journal,project,received,food,save}
+ return {journal,project,received,food,save,survey}
 }
 export type Live=NonNullable<ReturnType<typeof install>>

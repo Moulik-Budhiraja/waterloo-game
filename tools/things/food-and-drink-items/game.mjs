@@ -6,8 +6,8 @@ import {join} from 'node:path'
 const B=[39606058,4.25,7.74,-1,.12,2.64,2.32,9.2,5.398,1.1,7.148,64]
 const D=[225058918,-18.388,-21.5415,0,.18,-14.94,3.43,-17.80,-18.388,1.1,-22.536,73]
 const C=[555850424,-2.876,13.83,1,.27,-4.1,2.83,19.7,-4.146,1.17,14.391,72]
-export async function game(n,browser,url,out){
- const market=n===4,minute=market?1023:780,seed=market?12345:421
+export async function game(n,browser,url,out,probe,market=n===4){
+ const minute=market?1023:780,seed=market?12345:421
  const viewport=market?{width:1060,height:648}:{width:960,height:540}
  const page=await browser.newPage({viewport,deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto'})
  const rows=[],errors=[]
@@ -91,7 +91,9 @@ export async function game(n,browser,url,out){
   await page.goto(url);await ready()
   await place(market?C:n===6?D:B)
   await tick(60)
-  if(n>=5){
+  if(probe){
+   await probe({page,place,frames,read,click,tick,restart,B,C,D,market,rows,viewport})
+  }else if(n>=5){
    await alternatives({n,read,page,tick,click,restart,place,frames})
   }else{
    const before=await read('before')
@@ -185,7 +187,7 @@ export async function game(n,browser,url,out){
   }
   assert.deepEqual(errors,[])
  }finally{
-  writeFileSync(join(out,'results.json'),JSON.stringify({rows,errors},null,2))
+  writeFileSync(join(out,probe&&market?'central.json':'results.json'),JSON.stringify({rows,errors},null,2))
   await page.context().close()
  }
 }
@@ -394,4 +396,3 @@ async function kitchen({page,tick,click,read,frames,restart,place}){
  assert.deepEqual(await inventory(),[420,3,1])
  assert.equal((await read('recovered')).doses.length,9)
 }
-

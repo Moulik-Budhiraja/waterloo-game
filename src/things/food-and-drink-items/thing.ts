@@ -1,3 +1,7 @@
+import {budget} from './budget.ts'
+import {detail,displays} from './batch.ts'
+import {illustrations,supports} from './placements.ts'
+import {branchLab} from './branch.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Materials} from '../material-library/resources.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
@@ -18,9 +22,29 @@ export default {
   ctx.onCleanup(finishes())
   const service=new FoodItems((r,signal)=>serving(r,materials,signal))
   ctx.onCleanup(()=>service.dispose())
+  const rooms=displays(ctx,materials)
   const live=install(ctx,service),draw=live&&drawings(ctx,service,live)
   if(typeof window!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
    const foodLab=lab(ctx,materials)
+   const {reset,dispose}=foodLab
+   Object.assign(foodLab,{detail,budget:(carton:string)=>{
+    const renderer=(window as unknown as {walk:{renderer:import('three').WebGLRenderer}}).walk.renderer
+    return budget(renderer,materials,ctx.signal,carton)
+   },snack:()=>{
+    const rows=illustrations.get(ctx.rooms.active!)??[]
+    const facing=rows.filter(v=>v.key.startsWith('foil-')&&v.at[1]>.8&&v.at[1]<1.4)
+    const {at:[x,y,z],yaw}=facing[Math.floor(facing.length/2)]
+    return [x+.71*Math.sin(yaw),y+.154,z+.71*Math.cos(yaw),x,y+.1,z,50]
+   },tables:()=>{
+    const room=ctx.rooms.active!
+    return (supports.get(room)??[]).map(({at:[u,h,v]})=>{
+     const [x,z]=room.world(u,v)
+     return {x,y:room.y+h,z}
+    })
+   }})
+   foodLab.dispose=()=>{dispose();if(!ctx.signal.aborted)rooms.pause(false)}
+   foodLab.reset=()=>{rooms.pause(true);return reset()}
+   Object.assign(foodLab,{census:()=>{live?.survey();return service.audit()},branch:branchLab(ctx),insert:rooms.insert,displays:rooms.wait,show:rooms.visible,resume:()=>rooms.pause(false)})
    if(live){
     // The provider is only available inside a local QA page. Its fixtures
     // stand in for callers without a kitchen or waste implementation.
@@ -60,7 +84,7 @@ export default {
   }
   let elapsed=0
   return {service,save:live?.save,update({dt}){
-   service.advance(elapsed+=dt);live?.journal.observe();draw?.draw()
+   service.advance(elapsed+=dt);rooms.update(elapsed);live?.survey();live?.journal.observe();draw?.draw()
   }}
  }
 } satisfies Thing

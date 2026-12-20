@@ -111,6 +111,17 @@ export async function serving(r:Recipe,materials:Materials,signal:AbortSignal,fa
    const hinged=kind===lid||kind===tab&&['tin','tub'].includes(r.form)
    return {geometry,mesh,indices,kind,put,binding,hinged}
   })
+  // The finishes share positions. Append the other opaque ranges after
+  // the first visible caster's colour indices so the shadow pass can draw
+  // this whole serving once. No second vertex buffer or extra scene node.
+  const casters=bins.filter(b=>b.mesh.castShadow)
+  const capacity=casters.reduce((n,b)=>n+b.indices.length,0)
+  for(const b of casters){
+   b.geometry.setIndex(new Array(capacity).fill(0))
+   b.mesh.onBeforeShadow=()=>{b.geometry.setDrawRange(0,shadowCount)}
+   b.mesh.onAfterShadow=()=>{b.geometry.setDrawRange(0,colourCount)}
+  }
+  let shadowCount=0,colourCount=0
   const up=new Vector3(),point=new Vector3(),axis=new Vector3(1,0,0)
   const normals=source.getAttribute('normal') as BufferAttribute
   const restNormals=Array.from({length:normals.count},(_,i)=>new Vector3().fromBufferAttribute(normals,i)),normal=new Vector3()
@@ -171,6 +182,16 @@ export async function serving(r:Recipe,materials:Materials,signal:AbortSignal,fa
      pieces.add(kind,index,tags.getX(i),point)
     }
     if(kind===pearl)pearls=keep.length/24 // eight triangles per pearl
+   }
+   const first=casters.find(b=>b.mesh.visible)
+   for(const b of casters)b.mesh.castShadow=b===first
+   if(first){
+    colourCount=shadowCount=first.geometry.drawRange.count
+    for(const b of casters)if(b!==first&&b.mesh.visible){
+     const n=b.geometry.drawRange.count
+     first.geometry.index!.array.set(b.geometry.index!.array.subarray(0,n),shadowCount)
+     shadowCount+=n
+    }
    }
    layout=pieces.finish()
    pos.needsUpdate=true;normals.needsUpdate=true

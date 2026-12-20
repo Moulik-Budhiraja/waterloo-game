@@ -9,7 +9,7 @@ import {withViewBuild} from '../../build.mjs'
 import {recipes} from '../../../src/things/food-and-drink-items/catalogue.ts'
 const arg=name=>process.argv[process.argv.indexOf(name)+1]
 const id=Number(arg('--case')),out=resolve(arg('--out')),smoke=process.argv.includes('--smoke')
-assert([1,2,3,4,5,6].includes(id))
+assert([1,2,3,4,5,6,7,8,9].includes(id))
 mkdirSync(out,{recursive:true})
 assert(!(realpathSync(out)+sep).startsWith(realpathSync('.')+sep))
 const errors=[]
@@ -137,6 +137,12 @@ async function poses(page){
  rows.push({...extra,side:'left',refused})
  return rows
 }
+if(id===9){
+ const blender=spawn('Blender',['--background','--factory-startup','-t','1','--python-exit-code','1',
+  '--python','tools/things/food-and-drink-items/carton.py','--',out],{stdio:'inherit'})
+ assert.equal((await once(blender,'exit'))[0],0)
+}
+if(id===8&&!process.argv.includes('--views-only'))await (await import('./coverage.mjs')).audit(out)
 await withViewBuild(out,async root=>{
  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
   env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -146,6 +152,10 @@ await withViewBuild(out,async root=>{
   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
   browser=await chromium.launch({channel:'chrome',headless:true,
    args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+  if(id>=7){
+   const {district}=await import('./district.mjs')
+   return await district(id,browser,url,out)
+  }
   if(id>=3){
    const {game}=await import('./game.mjs')
    return await game(id,browser,url,out)

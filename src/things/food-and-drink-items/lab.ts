@@ -1,6 +1,6 @@
 import {Mesh,SkinnedMesh,Triangle,Vector3,type Object3D} from 'three'
 import type {Context} from '../feature-modules/index.ts'
-import {createInventory,itemId} from '../inventory-and-ownership/index.ts'
+import {createInventory,itemId,type Inventory} from '../inventory-and-ownership/index.ts'
 import {Grips} from '../held-props-and-grips/index.ts'
 import {sampleBody,type Body,type Side} from '../character-animation/rig.ts'
 import {profile} from './grip.ts'
@@ -9,6 +9,7 @@ import {serving,type Fault,type Serving} from './model.ts'
 import type {Materials} from '../material-library/resources.ts'
 import type {Notice} from './generation.ts'
 
+type HeldStock={inventory:Inventory,id:string}
 type Camera='chase'|'wide'|'detail'|'flight'|'close'|'context'
 const frames={
  wide:[2.64,2.32,9.2,5.398,1.1,7.148,64],
@@ -130,10 +131,10 @@ export function lab(ctx:Context,materials:Materials){
   avatar.group.updateMatrixWorld(true)
   sampleBody(avatar.body!,t)
  }
- async function held(r:Recipe,s:Serving,left:number){
-  const inv=createInventory(),state=physical(r,left),body=avatar.body!
-  unit=itemId(source,r.key)
-  inv.register(source,1,{units:[{key:r.key,owner:actor,place:{actor,slot:side==='R'?'right':'left'},
+ async function held(r:Recipe,s:Serving,left:number,stock?:HeldStock){
+  const inv=stock?.inventory??createInventory(),state=physical(r,left),body=avatar.body!
+  unit=stock?.id??itemId(source,r.key)
+  if(!stock)inv.register(source,1,{units:[{key:r.key,owner:actor,place:{actor,slot:side==='R'?'right':'left'},
     def:{kind:r.key,size:state.size,mass:state.gross,hands:r.hands as 1|2,...left?{portions:left}:{}}}]})
   const g=grips=new Grips(inv)
   g.register(source,1,[profile(r,left)])
@@ -158,7 +159,7 @@ export function lab(ctx:Context,materials:Materials){
   if(!fit?.available)throw Error('Unfitted '+key+' '+left)
   return {position:fit.position,angle:fit.angle,gap:fit.gap,hands:fit.residuals.length}
  }
- async function pose(left:number){
+ async function pose(left:number,stock?:HeldStock){
   const s=active(),r=service.definition(key)
   if(!s||!r)throw Error('Not ready')
   physical(r,left)
@@ -173,12 +174,12 @@ export function lab(ctx:Context,materials:Materials){
     const [x,z]=room.world(5.118,7.911)
     s.root.position.set(x,room.y+.950,z)
     s.root.rotation.set(0,room.yaw-Math.PI/2,0)
-   }else fit=await held(r,s,left)
+   }else fit=await held(r,s,left,stock)
    if(s!==active())throw new DOMException('stale','AbortError')
    const state=s.pose(left)
    scene.add(s.root)
    const contactGap=shelf?[]:(r.hands===2?['L','R'] as const:[side]).map(hand=>contact(avatar.body!,hand,s.root))
-   return {key,generation,time,fit,contactGap,...state,origin:s.root.position.toArray()}
+   return {key,generation,time,unit,fit,contactGap,...state,origin:s.root.position.toArray()}
   }catch(e){if(s===active())detach();throw e}
  }
  function observe(){

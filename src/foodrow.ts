@@ -1,3 +1,4 @@
+import {display,table} from './things/food-and-drink-items/placements.ts'
 import type {Room} from './room.ts'
 import {Batch,BOARD,BRICK,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type Color,type V} from './mesh.ts'
 import {cup,pi,half,ink,ivory,mahogany,oak,silver,teal} from './furniture.ts'
@@ -196,8 +197,8 @@ function bistroChair(m:Batch,style:Style,high=false){
     }
   }
 }
-function setting(m:Batch,x:number,z:number,a:number,y:number,style:Style,dish=false){
-  const korean=style==='seoul'||style==='pho'
+function setting(r:Room,x:number,z:number,a:number,y:number,style:Style,dish=false){
+  const m=r.m,korean=style==='seoul'||style==='pho'
   m.frame(x,y,z,a,()=>{
     m.box(.114,.007,.012,.106,.012,.199,0xf2eee2)
     if(korean){
@@ -209,7 +210,7 @@ function setting(m:Batch,x:number,z:number,a:number,y:number,style:Style,dish=fa
       for(let j=0;j<4;j++)m.box(.136+j*.005,.019,.09,.002,.005,.042,silver,STEEL)
     }
     if(dish){
-      const c=korean?0x231510:ivory
+      const start=m.indices.length,c=korean?0x231510:ivory
       m.post(-.081,.004,.01,.017,.114,c,16,.121)
       m.post(-.081,.021,.01,korean?.084:.026,.099,c,18,.116)
       const top=korean?.103:.045
@@ -218,6 +219,7 @@ function setting(m:Batch,x:number,z:number,a:number,y:number,style:Style,dish=fa
         const a=i*38.6
         m.box(-.08+Math.cos(a)*.056,top+.008,.011+Math.sin(a)*.055,.031,.014,.03,[0x738a28,0xe4aa41,0xe5d597,0x87391d][i%4],0,i*.47)
       }
+      display(r,start,'table',style==='seoul'?'bowl-3':style==='pho'?'bowl-1':'plate-1',-.081,.001,.01,pi)
       if(style==='seoul'){
         m.post(.184,0,-.043,.059,.043,grey,12,.055,STEEL)
         m.post(.184,.068,-.043,.012,.052,0xeee5db,12)
@@ -264,9 +266,12 @@ export function dining(r:Room,x:number,z:number,angle:number,style:Style,seats=2
         const p=local(x,z,angle,u,v),lift=high?.224:0
         if(seated)r.patron('dining',...p,a+angle,lift)
         else r.seat(...p,a+angle,lift)
-        if(style!=='williams'&&style!=='teashop')setting(m,u,s*.193,a,h+.005,style,seated)
+        if(!seated)table(r,u+(s>0?.081:-.081),h+.006,s*.183,a+pi,.26,.316)
+        if(style!=='williams'&&style!=='teashop')setting(r,u,s*.193,a,h+.005,style,seated)
         else if(seated){
+          const start=m.indices.length
           cup(m,u,h+.009,s*.199,white)
+          display(r,start,'table',style==='teashop'?'straw-1':'coffee-1',u,h+.006,s*.199,a+pi)
           m.box(u+.143,h+.008,s*.136,.08,.011,.145,black)
           m.box(u+.143,h+.016,s*.136,.073,.006,.138,0x587587)
         }

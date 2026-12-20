@@ -1,3 +1,4 @@
+import {display,table} from './things/food-and-drink-items/placements.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import type {Room} from './room.ts'
 import {lazWindow} from './plaza.ts'
@@ -50,13 +51,14 @@ export function beverage(r:Room,x:number,z:number,a:number,n=2,brand='Coca-Cola'
         if(rand()<.068)continue
         const u=(side+.5-n*.5)*step+(i-3)*.089
         const fi=(Math.floor(i/3.61)+side*2+Math.floor((4-k)/1.63))%6
-        const co=flavors[fi],y=h+.023
+        const co=flavors[fi],y=h+.023,start=m.indices.length
         m.post(u,y,.232,.152,.036,co,7,.036)
         m.post(u,y+.151,.232,.051,.036,co,7,.018)
         m.post(u,y+.19,.232,.038,.016,co,6)
         m.post(u,y+.228,.232,.023,.017,labels[fi],6)
         m.post(u,y+.065,.232,.071,.038,labels[fi],7)
         m.face(u,y+.104,.273,.043,.018,fi===2?dark:ivory)
+        display(r,start,'shelf',['bottle-1','bottle-1','bottle-1','bottle-3','bottle-2','bottle-4'][fi],u,h+.014,.232)
       }
     }
     r.glass.face(...m.world(0,1.093,.358),w-.041,1.467,0xd9e9f5,0,a)
@@ -158,10 +160,15 @@ function lazeezTable(r:Room,x:number,z:number,n:number,who:number,pitch=.729,dep
         m.frame(u,0,v,a,()=>snackChair(m))
         if(j===who&&i===0||n>1&&j===-who&&i===n-1){
           r.patron('dining',x+u,z+v,a)
+          const start=m.indices.length
           m.box(u,.802,j*.095,.221,.054,.188,bone)
           m.box(u,.836,j*.095,.18,.021,.153,0x8e5431)
           for(let k=0;k<5;k++)m.box(u,.851,j*.095+(k-2)*.027,.162,.009,.009,k%3?0xede4ca:0xd64229,0,.08)
-        }else r.seat(x+u,z+v,a)
+          display(r,start,'table','takeout-3',u,.784,j*.042,a+pi)
+        }else{
+          r.seat(x+u,z+v,a)
+          table(r,u,.784,j*depth*.25,a+pi,pitch-.03,depth*.5-.034)
+        }
       }
     }
   })
@@ -273,7 +280,10 @@ export function lazeez(r:Room) {
       m.frame(u,0,v,0,()=>snackChair(m,true))
       r.block(u,v,.452,.454,0,.739,false)
       if(right<0&&i===0)r.patron('dining',u,v,0,.261)
-      else r.seat(u,v,0,.261)
+      else{
+        r.seat(u,v,0,.261)
+        table(r,u,1.0495,9.333,pi,span/n-.04,.42)
+      }
     }
   }
   // Cream return bin with a tray support in front of the sealed door.

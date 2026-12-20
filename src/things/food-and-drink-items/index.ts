@@ -1,3 +1,6 @@
+import {census,consumers} from './coverage.ts'
+import type {VenuePoint} from './catalogue.ts'
+import {counters,retail} from './retail.ts'
 import {freeze} from '../inventory-and-ownership/graph.ts'
 import {families,physical,recipes,type Recipe} from './catalogue.ts'
 import {Generation,type Notice} from './generation.ts'
@@ -11,8 +14,61 @@ type Listener=(e:Notice)=>void
 type Load=(r:Recipe,signal:AbortSignal)=>Promise<Serving>
 type Registration={revision:number,rows:Recipe[]}
 export class FoodItems {
+ readonly counters=counters()
+ readonly retail=retail
+ private offers=new Map<string,VenuePoint[]>()
+ importOffers(source:string,points:VenuePoint[]){
+  const next=structuredClone(points)
+  census(next,[],[])
+  this.offers.set(source,next)
+  return ()=>{if(this.offers.get(source)===next)this.offers.delete(source)}
+ }
+ audit(city?:string){
+  const rows=census([...this.offers.values()].flat())
+  return !city?rows:freeze({...rows,offers:rows.offers.filter(r=>r.city===city),economy:rows.economy.filter(r=>r.city===city)})
+ }
+ private clients=new Set<()=>void>()
+ consumer(owner:typeof consumers[number],provider:Provider){
+  if(!consumers.includes(owner)||!this.journal)throw Error('missing provider')
+  const stop=this.journal.attach(owner,provider)
+  let active=true
+  const tokens=new WeakSet<NonNullable<ReturnType<Journal['preview']>>>()
+  const subscriptions=new Set<()=>void>()
+  const release=()=>{
+   if(!active)return
+   active=false;stop();this.clients.delete(release)
+   for(const off of subscriptions)off()
+   subscriptions.clear()
+  }
+  this.clients.add(release)
+  return {
+   catalogue:(filter?:{form?:string})=>active?this.catalogue(filter):[],
+   view:(observer:string,id:string)=>active?this.view(observer,id):undefined,
+   preview:(command:Omit<Command,'producer'>)=>{
+    if(!active)return
+    const token=this.preview({...command,producer:owner})
+    if(token)tokens.add(token)
+    return token
+   },
+   contact:(token:NonNullable<ReturnType<Journal['preview']>>,e:Contact)=>{
+    if(!active||!tokens.has(token))return
+    return this.contact(token,e)
+   },
+   cancel:(token:NonNullable<ReturnType<Journal['preview']>>)=>{if(active&&tokens.delete(token))this.cancel(token)},
+   subscribe:(filter:{key?:string,id?:string},listener:Listener)=>{
+    if(!active)throw Error('released')
+    const off=this.subscribe(filter,listener)
+    subscriptions.add(off)
+    return ()=>{off();subscriptions.delete(off)}
+   },
+   release
+  }
+ }
  private journal?:Journal
- bind(journal:Journal){this.journal=journal}
+ bind(journal:Journal){
+  for(const release of this.clients)release()
+  this.journal=journal
+ }
  view(observer:string,id:string){return this.journal?.view(observer,id)}
  dose(id:string,index:number){return this.journal?.dose(id,index)}
  attach(owner:string,provider:Provider){return this.journal?.attach(owner,provider)}
@@ -105,8 +161,9 @@ export class FoodItems {
   this.slots.delete(key);slot?.release()
  }
  dispose(){
+  for(const release of this.clients)release()
   for(const key of [...this.slots.keys()])this.release(key)
   this.journal=undefined
-  this.listeners.clear()
+  this.listeners.clear();this.offers.clear()
  }
 }
