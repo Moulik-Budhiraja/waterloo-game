@@ -1,3 +1,4 @@
+import {threshold as recordThreshold} from './things/room-plates/inventory.ts'
 import {Room} from './room.ts'
 import {Batch,BRICK,BOARD,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint} from './mesh.ts'
 import {amber,book,cup,half,ink,ivory,mahogany,oak,pi,red,silver,teal} from './furniture.ts'
@@ -25,6 +26,7 @@ export function core(r:Room,x:number,z:number,w:number,d:number,a=0,title='STAIR
       m.box(.41,1.016,d/2+.183,.158,.429,.033,silver,STEEL)
       m.box(.34,1.06,d/2+.222,.222,.039,.049,ink)
       m.box(0,.14,d/2+.154,1.159,.257,.016,0x999993,STEEL)
+      recordThreshold(r,'core',0,0,d/2,0,1.29,title,-1)
       if(w>2.15)r.plate(title,.862,1.512,d/2,0,ink,ivory)
     })
   })

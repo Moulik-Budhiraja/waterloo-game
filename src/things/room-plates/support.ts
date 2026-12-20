@@ -1,6 +1,6 @@
 import {Ray,Vector3,type BufferGeometry} from 'three'
 import type {Room} from '../../room.ts'
-import {GLASS} from '../../mesh.ts'
+import {GLASS,PLASTER,STONE,BRICK,PAINT} from '../../mesh.ts'
 import {local,type Pt} from '../../geo.ts'
 
 export type Site={x:number,z:number,a:number,width:number,height:number,clamp?:number,rail?:number}
@@ -37,6 +37,21 @@ function index(r:Room){
       for(const t of cells.get(i+j*1024)??[])nearby.add(t)
     return nearby
   }
+}
+// Probe a fixed wall from the circulation side. Never treat the door leaf,
+// trim, poster, glazing or a presumptive CAD centreline as solid backing.
+export function fixedSurface(room:Room,x:number,z:number,a:number,reach=.32){
+  if(!locations.has(room))locations.set(room,index(room))
+  const n=new Vector3(Math.sin(a),0,Math.cos(a)),p=new Vector3()
+  const ray=new Ray(new Vector3(x,1.53,z).addScaledVector(n,reach),n.clone().negate())
+  let depth=reach+.16,kind=-1
+  for(const tri of locations.get(room)!(x,z)){
+    if(!ray.intersectTriangle(tri.p,tri.q,tri.r,true,p))continue
+    const d=p.distanceTo(ray.origin)
+    if(d<depth){depth=d;kind=tri.glass?GLASS:tri.kind}
+  }
+  if(![PLASTER,STONE,BRICK,PAINT].includes(kind))return
+  return local(x,z,a,0,reach-depth)
 }
 export function bearing(room:Room,s:Site){
   if(!locations.has(room))locations.set(room,index(room))
@@ -108,4 +123,33 @@ export function railBarrier(r:Room,s:Site){
       sides=undefined
     }
   }
+}
+
+// Offline survey of vertical opaque returns. Sample the wall plane in the
+// native frame, then require the full bearing and a walkable approach.
+export function returns(r:Room,anchor:Pt,radius:number,width:number,height:number){
+  if(!locations.has(r))locations.set(r,index(r))
+  const seen=new Set<string>(),found:{s:Site,d:number}[]=[]
+  const [x,z]=anchor
+  for(const t of locations.get(r)!(x,z)){
+    if(t.glass||![PLASTER,STONE,BRICK,PAINT].includes(t.kind))continue
+    const {p,q,r:v}=t
+    if(Math.min(p.y,q.y,v.y)>1.53||Math.max(p.y,q.y,v.y)<1.53)continue
+    const n=q.clone().sub(p).cross(v.clone().sub(p)).normalize()
+    if(Math.abs(n.y)>.001||n.lengthSq()<.9)continue
+    const a=Math.atan2(n.x,n.z),u=(p.x-x)*n.x+(p.z-z)*n.z
+    if(u>0||u< -radius)continue
+    const pts=[p,q,v].map(b=>(b.x-x)*n.z-(b.z-z)*n.x)
+    for(let i=Math.ceil(Math.max(-radius,Math.min(...pts))*10);i<=Math.min(radius*10,Math.max(...pts)*10);i++){
+      if(i/10<Math.min(...pts)||Math.abs(i)>radius*10)continue
+      const d=Math.hypot(i/10,u)
+      if(d>radius)continue
+      const [bx,bz]=local(x,z,a,i/10,u)
+      const key=[bx,bz,a].map(k=>k.toFixed(4)).join(',')
+      if(seen.has(key))continue
+      seen.add(key)
+      found.push({s:{x:bx,z:bz,a,width,height},d})
+    }
+  }
+  return found.sort((a,b)=>a.d-b.d||a.s.a-b.s.a).map(v=>v.s)
 }

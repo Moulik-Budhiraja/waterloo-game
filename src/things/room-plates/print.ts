@@ -47,9 +47,9 @@ export async function atlas(signal:AbortSignal){
     }
     if(header)row(header,12,38)
     for(const line of layout(number,c=>glyph(c).width,pictogram))row(line.text,line.size,line.y)
-    texture.needsUpdate=true
     return ink
   }
+  texture.needsUpdate=true
   return {texture,compose,glyph}
 }
 

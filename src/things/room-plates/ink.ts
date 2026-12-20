@@ -6,7 +6,7 @@ import type {panelFace} from './maps.ts'
 type Atlas=Awaited<ReturnType<typeof atlas>>
 type Face={art?:ReturnType<typeof panelFace>,ink:Ink[],icon:number}
 const turns:Turn[]=['straight','right','u-right','u-left','left']
-export function lettering(text:Atlas,m:Mark,turn:Turn='straight'):Face{
+export function lettering(text:Atlas,m:Mark,turn:Turn='straight',code='DC',level=1):Face{
   const {kind}=m
   if(kind==='paper'||kind==='department'){
     const paper=kind==='paper',ink:Ink[]=[]
@@ -22,11 +22,21 @@ export function lettering(text:Atlas,m:Mark,turn:Turn='straight'):Face{
         x+=w*cap+2
       }
     }
+    if(paper&&m.face?.via){
+      const cap=12
+      let x=-width(m.face.via,cap)/2
+      for(const c of m.face.via){
+        if(c===' '){x+=8;continue}
+        const {width:w,height:h,tile}=text.glyph(c)
+        ink.push({box:new Vector4(x,86-h*cap/2,w*cap,h*cap),tile})
+        x+=w*cap+2
+      }
+    }
     return {icon:paper?10+turns.indexOf(turn):0,ink}
   }
   const icon=kind==='stair'?1:kind==='lift'?3:kind!=='washroom'?0:
     m.text==='1934'||m.text==='1921'?4:m.text==='1935'||m.text==='1920'?5:2
-  const header=kind==='stair'?'DC LEVEL 1':icon===4?'DC MEN':icon===5?'DC WOMEN':m.text==='1925'||m.text==='1926'?'DC ALL-GENDER':kind==='washroom'?'DC WASHROOM':kind==='lift'?'DC LIFT':'DC'
+  const header=m.face?(kind==='stair'?code+' LEVEL '+level:code):kind==='stair'?'DC LEVEL 1':icon===4?'DC MEN':icon===5?'DC WOMEN':m.text==='1925'||m.text==='1926'?'DC ALL-GENDER':kind==='washroom'?'DC WASHROOM':kind==='lift'?'DC LIFT':'DC'
   return {icon,ink:text.compose(header,m.text,!!icon)}
 }
 
@@ -56,9 +66,10 @@ const board=`
     source+=(rotated-d)/vec2(900.,720.);
   }
   vec2 uv=clamp((4.+source*1016.)/1024.,vec2(.004),vec2(.996));
-  vec4 mask=meta.x<4.?texture(dcFloor,uv):texture(dcDirectory,uv);
+  vec4 mask=meta.x<4.||meta.x>=8.?texture(dcFloor,uv):texture(dcDirectory,uv);
   float ink=mask[int(mod(meta.x,4.))];
-  bool plan=meta.x<4.;
+  bool campus=meta.x>=8.;
+  bool plan=meta.x<4.||campus;
   vec3 pigment=ivory;
   if(plan){
     if(mm.y<260.&&mm.x<132.||mm.y>595.&&mod(mm.x-30.,290.)<48.||mm.x>743.&&mm.y<180.)
@@ -70,8 +81,8 @@ const board=`
   if(plan){
     vec2 point=vec2(450.,300.)+meta.yz*vec2(1.,-1.);
     float d=length(mm-point);
-    float leader=seg(mm,vec2(32.,511.),vec2(135.,511.));
-    leader=min(leader,seg(mm,vec2(135.,511.),route.xy));
+    float leader=campus?seg(mm,vec2(191.,672.),vec2(226.,580.)):seg(mm,vec2(32.,511.),vec2(135.,511.));
+    leader=min(leader,seg(mm,campus?vec2(226.,580.):vec2(135.,511.),route.xy));
     leader=min(leader,seg(mm,route.xy,point));
     float aa=max(.3,.5*length(fwidth(mm)));
     diffuseColor.rgb=mix(diffuseColor.rgb,ivory,1.-smoothstep(9.-aa,9.+aa,d));
@@ -140,14 +151,14 @@ const symbols=`
   float aa=max(.25,.45*length(fwidth(mm)));
   coverage=max(coverage,1.-smoothstep(-aa,aa,stroke));`
 
-export function printFace(m:Material,model:string,glyphs:DataTexture,data:ReturnType<typeof table>,images:DataTexture[]){
+export function printFace(m:Material,model:string,glyphs:DataTexture,data:ReturnType<typeof table>,images:DataTexture[],fg=0xfffaf0){
   const old=m.onBeforeCompile,key=m.customProgramCacheKey(),large=model==='panel'
   const dimensions=model==='paper'?'279.,216.':model==='strip'?'600.,120.':'232.,114.'
   m.customProgramCacheKey=()=>key+'-dc-'+model+'-'+data.count
   m.onBeforeCompile=(shader,renderer)=>{
     old.call(m,shader,renderer)
-    Object.assign(shader.uniforms,{dcFloor:{value:images[0]},dcDirectory:{value:images[1]},dcGlyphs:{value:glyphs},
-      dcFaces:{value:data.texture},ivory:{value:new Color(model==='paper'?0x182126:0xfffaf0)},
+    Object.assign(shader.uniforms,{dcFloor:{value:images[0]},dcDirectory:{value:images[1]??images[0]},dcGlyphs:{value:glyphs},
+      dcFaces:{value:data.texture},ivory:{value:new Color(model==='paper'?0x182126:fg)},
       gold:{value:new Color(0xffcc54)},red:{value:new Color(0xba272d)}})
     shader.vertexShader='varying vec2 uvFace; flat out int dcRow;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nuvFace=uv;dcRow=gl_InstanceID;')
@@ -173,6 +184,7 @@ export function printFace(m:Material,model:string,glyphs:DataTexture,data:Return
             coverage=max(coverage,textureLod(dcGlyphs,st/512.,mip).r);
         }
         ${symbols}
+        ${model==='paper'?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.905,.871,.738),.76);':''}
         diffuseColor.rgb=mix(diffuseColor.rgb,ivory,coverage);`}
       }
       #include <roughnessmap_fragment>`)

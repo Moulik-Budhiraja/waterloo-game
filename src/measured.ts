@@ -1,3 +1,4 @@
+import {threshold as recordThreshold} from './things/room-plates/inventory.ts'
 import {half,ink,ivory,pi,silver} from './furniture.ts'
 import {along,clamp,distSq,inRing,local,type Pt,type Rect,type Ring} from './geo.ts'
 import {edgeFrame,insideDistance,type Edge} from './layout.ts'
@@ -162,6 +163,7 @@ export function partitions(r:Room,config:Rules={}){
         r.sight.line(q,q,.058,r.y+y,r.y+y+H,true,r.l)
       }
     }
+    recordThreshold(r,'cad',x,y,z,a,w,'',hinge)
     m.frame(x,y,z,a,()=>{
       m.box(0,(top-y+H)/2,0,w+.022,top-y-H,.144,bg,PLASTER)
       m.box(0,H,0,w+.093,.075,.191,skirt,STEEL)

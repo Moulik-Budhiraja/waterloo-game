@@ -1,5 +1,6 @@
-import {DataTexture,LinearFilter,LinearMipmapLinearFilter} from 'three'
+import {DataTexture,RedFormat,RGFormat,RGBAFormat,LinearFilter,LinearMipmapLinearFilter} from 'three'
 import {bounds,local,type Pt,type Ring} from '../../geo.ts'
+import {annex as renisonAnnex,renison} from '../../west-renison-plan.ts'
 import {davisPit} from '../../davis-plan.ts'
 import type {Room} from '../../room.ts'
 import type {Mark} from './floor.ts'
@@ -26,7 +27,8 @@ export function destinations(entrance:string,marks:Mark[]){
   for(const [number,name] of [['1301','Fishbowl'],['1302','Colloquium'],['1304','Theatre'],
     ['1350','Lecture hall'],['1351','Lecture hall'],['1934','Washroom'],['1935','Washroom'],
     ['1568','Meeting room'],['1566','Circulation']]){
-    const room=marks.find(m=>m.text===number)
+    const room=(number==='1350'?marks.find(m=>m.key==='1842E-outer'):undefined)??marks.find(m=>m.text===number)
+    if(number==='1350'&&room?.text==='')continue
     if(!room?.room)throw Error('No directory match '+number)
     add(name,room.text,number==='1350'?['Right','Left','Left']:number==='1351'?['Right','Left','Ahead']:
       number.startsWith('15')?library:north)
@@ -41,7 +43,7 @@ export function destinations(entrance:string,marks:Mark[]){
   return result
 }
 
-type Font={cap:number,rows:Record<string,[number,string]>}
+export type Font={cap:number,rows:Record<string,[number,string]>}
 function painter(font:Font){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=1024
@@ -81,13 +83,13 @@ function painter(font:Font){
   return {g,text,rect,line,measure}
 }
 type Page=ReturnType<typeof painter>
-function list(page:Page,entries:Entry[],number:number,extra:string){
+function list(page:Page,entries:Entry[],number:number,extra:string,code='DC'){
   const {rect,text,measure}=page
   const bank=directory(entries,measure)
   const rows=bank[number]
   if(!rows)throw Error('Missing directory panel')
-  text('DC',30,53,27)
-  text('Directory',103,53,23)
+  text(code,30,53,27)
+  text('Directory',Math.max(103,54+measure(code,27)),53,23)
   text(extra,870,53,14,'white','right')
   rect(30,83,840,3,'white')
   for(const [i,row] of rows.entries()){
@@ -103,6 +105,7 @@ function list(page:Page,entries:Entry[],number:number,extra:string){
 // vector anchored to the actual landing, never to the moving camera.
 function drawPlan(p:Page,r:Room,angle:number,marks:Mark[],test=false){
   const {text,rect,line,g}=p
+  const hall=marks.find(m=>m.key==='1842E-outer')?.text??'1350'
   const boxes:number[][]=[]
   const map=test?samplePlan(angle):projection(r.outer,marks[0].anchor,angle)
   const at=(pt:Pt):Pt=>{const [x,y]=map.point(pt);return [450+x,300-y]}
@@ -154,7 +157,7 @@ function drawPlan(p:Page,r:Room,angle:number,marks:Mark[],test=false){
     label([18,-78],'WC')
     label([-.22,18],'WC')
     label([48,-20],'WC')
-    label([55,-59.5],'1350',12)
+    if(hall)label([55,-59.5],hall,12)
     label([-11,-59.5],'1351',12)
     label([21.7,-43],'Atrium',12)
     label([21,-56],'1301')
@@ -185,7 +188,7 @@ function drawPlan(p:Page,r:Room,angle:number,marks:Mark[],test=false){
   rect(30,592,840,3,'white')
   for(const [i,[key,title,sub]] of [
     ['L1','Concourse lift','Levels 1 / 2 / 3'],['L2','Library lift','Main / Lower  -  Accessible'],
-    ['DC','Lecture halls','1350 / 1351']].entries()){
+    ['DC','Lecture halls',hall?hall+' / 1351':'1351']].entries()){
     const x=30+i*290
     text(key,x,635,18)
     text(title,x+57,631,14)
@@ -261,4 +264,81 @@ export function panelFace(r:Room,m:Mark,fixture?:Substitute,annotations:number[]
   const delta=a-base,k=canonical.scale/map.scale
   const rotation=[Math.cos(delta)*k,Math.sin(delta)*k]
   return {page,scale,width,height,disc,reader,elbow,rotation,branch:'branch' in map?map.branch:null}
+}
+
+// Share a channel per reader orientation, even across separate banks. Only
+// architectural linework is printed. Unverified rooms get no invented paths.
+// The Renison builder adds the detached lower east slab via its own
+// inside() predicate, outside Room.outer and the standard annex list.
+const annexes=(r:Room)=>r.l.b.id===renison&&r.level===0?[renisonAnnex]:r.annexes??[]
+const orientation=(a:number)=>Math.round(Math.cos(a)*1e5)+','+Math.round(Math.sin(a)*1e5)
+export function campusPlans(r:Room,marks:Mark[],font:Font,code:string){
+  const plans=marks.filter(m=>m.kind==='plan')
+  const directories=marks.filter(m=>m.kind==='directory')
+  const axes=[...new Set(plans.map(m=>orientation(m.site.a)))]
+  if(axes.length>4)throw Error('Plan orientation overflow '+code)
+  const channels=axes.length<=1?1:axes.length<=2?2:4
+  const bytes=new Uint8Array(channels*1024*1024)
+  for(const [channel,key] of axes.entries()){
+    const {g,text,line,rect}=painter(font)
+    const {x,z,a}=plans.find(m=>orientation(m.site.a)===key)!.site
+    const map=projection(r.outer,local(x,z,a,0,.9),a,annexes(r))
+    const at=(p:Pt):Pt=>{const [u,v]=map.point(p);return [450+u,300-v]}
+    for(const ring of [r.outer,...annexes(r)])line(ring.map(at),2,'white',true,'#242424')
+    for(const hole of r.holes)line(hole.map(at),2,'#aaaaaa',true,'black')
+    for(const [x1,z1,x2,z2,height] of r.marks){
+      if(height<2.3)continue
+      line([at(r.toRoom([x1,z1])),at(r.toRoom([x2,z2]))],2,'#a6a6a6')
+    }
+    const labels:number[][]=[]
+    function pin(p:Pt,s:string){
+      const [x,y]=at(p),w=8+s.length*10
+      if(x-w/2<8||x+w/2>892||y<14||y>573||labels.some(([u,v,d])=>Math.abs(x-u)<(d+w)/2+4&&Math.abs(y-v)<23))return
+      labels.push([x,y,w])
+      rect(x-w/2,y-9,w,18,'#101010');text(s,x,y,10,'white','center')
+    }
+    for(const m of plans)if(m.text==='Stair')pin(m.anchor,'S')
+    for(const e of r.elevators)if(e.stops.includes(r.level))pin(r.toRoom([e.x,e.z]),'L')
+    for(const m of marks.filter(m=>m.kind==='exit'||m.kind==='stair'))pin(m.anchor,m.kind==='stair'?'S':m.text==='Exit'?'E':m.text)
+    for(const m of marks.filter(m=>m.room))pin(m.anchor,m.text)
+    const dx=Math.sin(r.yaw+a),dy=-Math.cos(r.yaw+a)
+    line([[816,654],[816+dx*26,654+dy*26]],3)
+    text('N',816+dx*42,654+dy*42,14,'white','center')
+    text(code+'    /    Level '+r.level,30,630,22)
+    text('You Are Here',30,672,15)
+    text('L   Lift      S   Stair      E   Exit',382,632,14)
+    text('Partial plan',382,672,12,'#cccccc')
+    const data=g.getImageData(0,0,1024,1024).data
+    for(let k=0;k<data.length;k+=4)bytes[k/4*channels+channel]=data[k]
+    g.canvas.width=g.canvas.height=0
+  }
+  const texture=new DataTexture(bytes,1024,1024,channels===1?RedFormat:channels===2?RGFormat:RGBAFormat)
+  texture.generateMipmaps=true;texture.minFilter=LinearMipmapLinearFilter;texture.magFilter=LinearFilter
+  texture.needsUpdate=true
+  const textures=[texture],metadata:{page:number,rows:string[][]}[]=[]
+  if(directories.length){
+    const channels=directories.length<=1?1:directories.length<=2?2:4
+    const data=new Uint8Array(1024*1024*channels)
+    directories.forEach((m,i)=>{
+      const p=painter(font)
+      metadata.push({page:i,rows:list(p,m.face!.entries!,0,'Level '+r.level+'   /   Selected destinations',code)})
+      const pixels=p.g.getImageData(0,0,1024,1024).data
+      for(let j=0;j<pixels.length;j+=4)data[j/4*channels+i]=pixels[j]
+      p.g.canvas.width=p.g.canvas.height=0
+    })
+    const board=new DataTexture(data,1024,1024,channels===1?RedFormat:channels===2?RGFormat:RGBAFormat)
+    board.generateMipmaps=true;board.minFilter=LinearMipmapLinearFilter;board.magFilter=LinearFilter
+    board.needsUpdate=true
+    textures.push(board)
+  }
+  return {textures,metadata,annotations:[]}
+}
+export function campusPanel(r:Room,m:Mark,marks:Mark[]):ReturnType<typeof panelFace>{
+  if(m.kind==='directory')return {page:4+marks.filter(v=>v.kind==='directory').indexOf(m)}
+  const {x,z,a}=m.site,reader=local(x,z,a,0,.9)
+  const {scale,width,height,disc}=projection(r.outer,reader,a,annexes(r))
+  const axes=[...new Set(marks.filter(m=>m.kind==='plan').map(m=>orientation(m.site.a)))]
+  // Pages 8..11 use the campus legend below the drawing.
+  return {page:8+axes.indexOf(orientation(a)),scale,width,height,disc,reader,
+    elbow:[450+disc[0],580],rotation:[1,0],branch:null}
 }

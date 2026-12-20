@@ -1,11 +1,11 @@
 import {bounds,inRing,local,type Pt,type Ring} from '../../geo.ts'
 
-export function projection(ring:Ring,reader:Pt,yaw:number){
+export function projection(ring:Ring,reader:Pt,yaw:number,annexes:Ring[]=[]){
   const rotate=([x,z]:Pt):Pt=>[Math.cos(yaw)*x-Math.sin(yaw)*z,-Math.sin(yaw)*x-Math.cos(yaw)*z]
-  const [l,b,r,t]=bounds(ring.map(rotate))
+  const [l,b,r,t]=bounds([ring,...annexes].flatMap(p=>p.map(rotate)))
   const w=r-l,h=t-b
   if(!Number.isFinite(w+h)||w<=0||h<=0)throw Error('Invalid map extent')
-  if(!inRing(...reader,ring))throw Error('Reader off the floor plan')
+  if(![ring,...annexes].some(p=>inRing(...reader,p)))throw Error('Reader off the floor plan')
   const scale=Math.min(840/w,540/h)
   const point=(p:Pt):Pt=>{
     const [x,y]=rotate(p)

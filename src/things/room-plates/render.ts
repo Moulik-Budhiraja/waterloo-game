@@ -1,3 +1,6 @@
+import {bind,scope} from '../performance-budget/index.ts'
+import {sheetFor} from './campus.ts'
+import {landing} from './occlusion.ts'
 import {placement,hallBatch} from './detail.ts'
 import {digests} from './qualified.ts'
 import {Group,InstancedMesh,Mesh,MeshStandardMaterial,type WebGLRenderer} from 'three'
@@ -14,13 +17,35 @@ import {freeze} from '../placement-data/decode.ts'
 export type Library=typeof import('../material-library/index.ts')
 import {wayfinding} from './wayfinding.ts'
 import type {Substitute} from './maps.ts'
-export type Fixture={wayfinding?:Substitute,degrees?:number,closed?:boolean,display?:'0050'|'3522A'|'1350',tactile?:boolean,noHeader?:boolean,
+export type Fixture={change?:{epoch:number,display:'2045'|'2045A'|null},wayfinding?:Substitute,degrees?:number,closed?:boolean,display?:'0050'|'3522A'|'1350',tactile?:boolean,noHeader?:boolean,
   fault?:'reverse'|'glass',id?:string}
 export type Input={fixture?:Fixture,level?:0|1|2|'auto',revision?:string}
 type Model=Awaited<ReturnType<typeof loadLevel>>
 export type Environment={ctx:Context,renderer:WebGLRenderer,library:Library,qa:boolean}
 export type Kit=Awaited<ReturnType<typeof makeKit>>
 const dimensions=[240,122,14,5,4]
+// Different layers can start and abort independently during travel. Keep one
+// atlas request per renderer until its last reader, including pending readers.
+type InkPool={users:number,abort:AbortController,ready:ReturnType<typeof atlas>}
+const atlases=new WeakMap<WebGLRenderer,InkPool>()
+function sharedInk(renderer:WebGLRenderer,retain:(free:()=>void)=>void){
+  let pool=atlases.get(renderer)
+  if(!pool){
+    const abort=new AbortController()
+    pool={users:0,abort,ready:atlas(abort.signal)}
+    atlases.set(renderer,pool)
+    pool.ready.catch(()=>{if(atlases.get(renderer)===pool)atlases.delete(renderer)})
+  }
+  const current=pool
+  current.users++
+  retain(()=>{
+    if(--current.users)return
+    if(atlases.get(renderer)===current)atlases.delete(renderer)
+    current.abort.abort()
+    void current.ready.then(t=>t.texture.dispose(),()=>{})
+  })
+  return current.ready
+}
 function verify(model:Model){
   const bounds=[Infinity,Infinity,-Infinity,-Infinity]
   model.scene.traverse(o=>{
@@ -39,14 +64,15 @@ function verify(model:Model){
   if(bounds.some((v,i)=>Math.abs(v-(i<2?0:1))>.005))throw Error('Plate inset')
 }
 
-export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof inspectWall>,handle:BuildingRooms,
+export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof inspectWall>|undefined,handle:BuildingRooms,
   input:Input,materials:Materials,signal:AbortSignal,retain:(release:()=>void)=>void,retainHandle:typeof retain){
   const {ctx,renderer,library,qa}=env
   const {fixture}=input
   const requested=input.level??(fixture?0:'auto')
   const base=requested==='auto'?0:requested
   const group=new Group()
-  group.name='DC floor signs'
+  const sheet=sheetFor(r)
+  group.name=sheet?'Campus floor signs':'DC floor signs'
   retain(()=>group.removeFromParent())
   const response=await fetch('/assets/things/room-plates/plate/manifest.json',{signal})
   if(!response.ok)throw Error('Plate manifest '+response.status)
@@ -55,20 +81,22 @@ export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof ins
   let canReduce=requested==='auto'&&!fixture&&renderer.domElement.width===1440&&renderer.domElement.height===900&&
     !matchMedia('(pointer:coarse)').matches&&digests.every((sha,i)=>asset.files['printed-l'+i+'.glb'].sha256===sha)
   const models=new Map<string,Model>()
-  const text=await atlas(signal)
-  retain(()=>text.texture.dispose())
+  const text=await sharedInk(renderer,retain)
+  signal.throwIfAborted()
+  bind('room-plates',text.texture,'ink')
   const rows=[]
   const preview=qa&&previewFloor.has(r.gfx)
-  const batch=preview&&(!fixture||fixture.wayfinding)?hallBatch(renderer,retain):undefined
+  const batch=!sheet&&preview&&(!fixture||fixture.wayfinding)?hallBatch(renderer,retain):undefined
   if(batch)group.add(batch.root)
   let sample:(()=>ReturnType<Library['sampleSurface']>)|undefined
   let bytes=349525,downloads=0,geometry=0
-  for(const f of frames){
+  const change=qa?fixture?.change:undefined
+  if(!sheet&&change?.display!==null)for(const f of frames){
     signal.throwIfAborted()
     const record=resolveDoor(r,handle,f)
     const test=qa&&fixture&&(fixture.id??frames[0].id)===f.id?fixture:null
-    const mount=check(f,test?.fault)
-    const number=test?.display??record.number!
+    const mount=check!(f,test?.fault)
+    const number=change?.display??test?.display??record.number!
     const header=test?.noHeader||test?.tactile||number.startsWith('DC ')?'':'DC'
     const variant=test?.tactile?'tactile':'printed'
     if(variant==='tactile'&&(number!=='1350'||base!==0))throw Error('Unqualified relief')
@@ -132,12 +160,14 @@ export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof ins
       })
     }
     rows.push(freeze({id:f.id,door:f.door,opening:f.opening,side:f.side,corridor:f.corridor,
-      support:f.support,room:record.id,parent:record.parent,level:r.level,header,number,
-      evidence:record.evidence,standard,mount,dimensions,revision:handle.revision,variant,parts,cost,medium,
+      support:f.support,room:change?'private-first':record.id,parent:record.parent,level:r.level,header,number,
+      evidence:record.evidence,standard,mount,dimensions,revision:handle.revision+(change?'/'+change.epoch:''),variant,parts,cost,medium,
       accessible:record.doors.find(a=>a.id===f.door)!.accessible,domes:test?.tactile?12:0,raised:!!test?.tactile}))
   }
-  const floor=preview?
+  const floor=preview||sheet?
     await wayfinding(env,r,handle,group,text,materials,signal,retain,retainHandle,fixture):undefined
+  if(sheet&&r.body&&sheet.faces.length<=2&&sheet.faces.every(f=>f.kind==='lift'||f.kind==='plan'))
+    landing(group,r.body)
   bytes+=geometry+(floor?.bytes??0)
   geometry+=floor?.geometry??0
   downloads+=floor?.downloads??0
@@ -145,14 +175,19 @@ export async function makeKit(env:Environment,r:Room,check:ReturnType<typeof ins
   renderer.initTexture(text.texture)
   // compileAsync polls setTimeout, which the capture harness deliberately
   // freezes. Poll the same Three programs at render boundaries instead.
-  const materialsToCheck=renderer.compile(group,ctx.camera,ctx.scene)
+  group.traverse(o=>{
+    if(o instanceof Mesh)bind('room-plates',o.geometry,'geometry')
+    if(o instanceof InstancedMesh)bind('room-plates',o.instanceMatrix,'instances')
+  })
+  const materialsToCheck=scope('room-plates','compile',()=>renderer.compile(group,ctx.camera,ctx.scene))
   const gl=renderer.getContext()
   while(materialsToCheck.size){
     signal.throwIfAborted()
     for(const m of materialsToCheck){
       const props=renderer.properties.get(m) as {currentProgram:{isReady():boolean,program:WebGLProgram}}
       const program=props.currentProgram
-      if(!program.isReady())continue
+      if(gl.isContextLost())throw Error('Sign context lost')
+      if(!program?.isReady())continue
       if(!gl.getProgramParameter(program.program,gl.LINK_STATUS))throw Error('Unlinked plate shader '+m.name)
       materialsToCheck.delete(m)
     }

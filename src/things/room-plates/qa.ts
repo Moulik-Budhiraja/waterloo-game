@@ -1,7 +1,9 @@
 import {Color,Material,Mesh,MeshBasicMaterial,WebGLRenderTarget,Raycaster,Vector2} from 'three'
+import {recordCosts,limits,inventory,type Charge} from '../performance-budget/index.ts'
+import {population} from './population.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {local} from '../../geo.ts'
-import {frames,hall,surveyed} from './inventory.ts'
+import {frames,hall,parent,surveyed} from './inventory.ts'
 import type {Environment,Fixture} from './render.ts'
 import type {Plates} from './index.ts'
 
@@ -44,16 +46,31 @@ export function install(env:Environment,owner:Plates){
     c.updateMatrixWorld()
   }
   // Resolve visibility against the game's opaque depth, including the roof.
+  // The probe compares a sequence of frozen views. Reuse its flat shader,
+  // depth target and readback array until the sweep finishes or is interrupted.
+  let probe:{target:WebGLRenderTarget,white:MeshBasicMaterial,raw:Uint8Array}|undefined
+  function endMasks(){
+    probe?.target.dispose()
+    probe?.white.dispose()
+    probe=undefined
+  }
+  renderer.domElement.addEventListener('webglcontextlost',endMasks)
+  ctx.onCleanup(()=>{
+    renderer.domElement.removeEventListener('webglcontextlost',endMasks)
+    endMasks()
+  })
   function mask(){
     const {scene,camera}=ctx,subject=run().kit?.group
     if(!subject)return []
     const {width:w,height:h}=renderer.domElement
-    const target=new WebGLRenderTarget(w,h)
-    const white=new MeshBasicMaterial({color:0xffffff,fog:false,toneMapped:false})
+    if(probe&&(probe.target.width!==w||probe.target.height!==h))endMasks()
+    const {target,white,raw}=probe??={
+      target:new WebGLRenderTarget(w,h),raw:new Uint8Array(w*h*4),
+      white:new MeshBasicMaterial({color:0xffffff,fog:false,toneMapped:false})}
+    raw.fill(0)
     const saved=new Map<Material,boolean>(),originals=new Map<Mesh,Material|Material[]>()
     const clear=renderer.getClearColor(new Color()),alpha=renderer.getClearAlpha()
     const auto=renderer.autoClear,bg=scene.background,rt=renderer.getRenderTarget()
-    const raw=new Uint8Array(w*h*4)
     try{
       scene.background=null
       renderer.setClearColor(0,1)
@@ -78,7 +95,7 @@ export function install(env:Environment,owner:Plates){
       renderer.autoClear=auto
       for(const [o,m] of originals)o.material=m
       for(const [m,v] of saved)m.colorWrite=v
-      white.dispose();target.dispose()
+      white.colorWrite=true
     }
     const hits:number[]=[]
     for(let i=0;i<w*h;i++)if(raw[i*4]>127)hits.push(i)
@@ -102,6 +119,40 @@ export function install(env:Environment,owner:Plates){
     })
   }
   const api={
+    endMasks,
+    releaseAll(){
+      endMasks()
+      for(const layer of owner.live.values())layer.release()
+      return {allocated:run().stats().allocation,handles:[...owner.live.values()].reduce((n,r)=>n+r.stats().handles,0)}
+    },
+    population:()=>population(env),
+    async charge(device:string,allocation:Charge){
+      const meter=recordCosts(()=>allocation)
+      try{
+        await run().start()
+        const s=run().stats()
+        const own=inventory().find(x=>x.owner==='room-plates')
+        return {limits:limits(device,'dc-1350','room-plates'),scope:meter.closeFrame(),active:own?.active.length,
+          stage:s.stage,handles:s.handles,peak:s.peak,bytes:s.bytes}
+      }finally{meter.disconnect()}
+    },
+    buildings:()=>[...owner.live].map(([r,run])=>{
+      const {ids,stage,reason,handles,bytes,sets}=run.stats()
+      return {code:r.l.b.ref,level:r.level,ids,stage,reason,handles,bytes,sets}
+    }),
+    active:()=>owner.live.get(ctx.rooms.active!)?.stats(),
+    async layer(){const live=owner.live.get(ctx.rooms.active!);await live?.ready;return live?.stats()},
+    link:(id:string,side:string,open:boolean)=>{
+      owner.service.setLinkOpen(id,open)
+      return owner.service.directions(id,side)
+    },
+    async change(epoch:number,display:'2045'|'2045A'|null){
+      await run().start({fixture:{change:{epoch,display}}})
+      const rows=owner.service.directory(parent,1)
+      return {first:owner.service.destination(parent,'private-first'),other:owner.service.destination('peer','private-first'),
+        peer:owner.service.destination('peer','private-second'),state:run().stats().stage,gen:run().stats().published,
+        directory:rows.flatMap(row=>'entries' in row?row.entries??[]:[]).map(c=>c[2]).filter(n=>n?.startsWith('2045'))}
+    },
     async reset(){
       game().freeze()
       owner.auto()
@@ -116,11 +167,13 @@ export function install(env:Environment,owner:Plates){
     advance:(ms:number)=>owner.clock.advance(ms),
     complete(id=run().stats().generation){owner.pending.get(id)?.pass();owner.pending.delete(id)},
     fail(id=run().stats().generation){owner.pending.get(id)?.reject(Error('Injected failure'));owner.pending.delete(id)},
-    retry:()=>run().start(),release:()=>run().release(),
+    retry:()=>run().start(),release:()=>{endMasks();run().release()},
     revision:(revision?:string)=>run().start({revision}),
     damage:(removed=true,support=frames[0].support)=>run().update(support,removed),
     level:(level:0|1|2|'auto')=>run().start({level}),
-    visible(value:boolean){const k=run().kit;if(k)k.group.visible=value},
+    visible(value:boolean){
+      for(const layer of owner.live.values())if(layer.kit)layer.kit.group.visible=value
+    },
     mask,trace,sample:()=>run().kit?.sample?.(),stats:()=>run().stats(),catalogue:()=>owner.service.forRoom(hall),
     async settled(){await run().ready;game().render();return run().stats()}
   }

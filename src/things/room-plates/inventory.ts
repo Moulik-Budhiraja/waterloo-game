@@ -1,3 +1,4 @@
+import {sheetFor,replacements} from './campus.ts'
 import type {Room} from '../../room.ts'
 import type {BuildingRooms} from '../campus-room-registry/index.ts'
 import {dais,hallX,hallZ} from '../../davis-plan.ts'
@@ -49,13 +50,28 @@ export function resolveDoor(r:Room,h:BuildingRooms,f:Frame){
   return record.record
 }
 
-type Entry={role:'plate'|'label'|'divider',text:string,x:number,y:number,z:number,yaw:number,start:number}
+// Opening survey is opt-in. The normal builder does not collect CAD panels.
+export type Threshold={origin:'divider'|'cad'|'core'|'office'|'lecture',x:number,z:number,y:number,a:number,
+  width:number,caption:string,hinge:number}
+export const fieldwork=new WeakSet<Room['gfx']>()
+export const thresholds=new WeakMap<Room,Threshold[]>()
+export function threshold(r:Room,origin:Threshold['origin'],u:number,h:number,v:number,yaw:number,
+  width:number,caption='',hinge=0){
+  if(!fieldwork.has(r.gfx))return
+  const [x,y,z]=r.m.world(u,h,v),[p,,q]=r.m.world(u+Math.sin(yaw),h,v+Math.cos(yaw))
+  let list=thresholds.get(r)
+  if(!list)thresholds.set(r,list=[])
+  list.push({origin,x,y,z,a:Math.atan2(p-x,q-z),width,caption,hinge})
+}
+export type Entry={end:number,bg:number,fg:number,width:number,role:'plate'|'label'|'divider',text:string,x:number,y:number,z:number,yaw:number,start:number}
 export const candidates=new WeakMap<Room,Entry[]>()
-export function record(r:Room,role:Entry['role'],text:string,u:number,h:number,v:number,a:number){
+export function record(r:Room,role:Entry['role'],text:string,u:number,h:number,v:number,a:number,bg=0,fg=0,width=0){
   const [x,y,z]=r.m.world(u,h,v),[p,,q]=r.m.world(u+Math.sin(a),h,v+Math.cos(a))
   let entries=candidates.get(r)
   if(!entries)candidates.set(r,entries=[])
-  entries.push({role,text,x,y,z,yaw:Math.atan2(p-x,q-z),start:r.m.indices.length})
+  const entry={role,text,x,y,z,yaw:Math.atan2(p-x,q-z),start:r.m.indices.length,end:0,bg,fg,width}
+  entries.push(entry)
+  return entry
 }
 type Range={id:string,start:number,end:number}
 const ranges=new WeakMap<Room,Range[]>()
@@ -98,9 +114,10 @@ export function vestibule(r:Room,emit:()=>void){
 export function separate(r:Room,material:Material){
   if(!enabled.has(r.gfx))return
   const draft=previewFloor.has(r.gfx),expected=draft?8:4
-  const list=ranges.get(r)?.slice()
-  if(!list||list.length!==expected||new Set(list.map(q=>q.id)).size!==expected)return
-  if(draft)for(const entry of openings.get(r)??[]){
+  const sheet=sheetFor(r)
+  const list=sheet?replacements(sheet,candidates.get(r)??[]):ranges.get(r)?.slice()
+  if(!list||!sheet&&(list.length!==expected||new Set(list.map(q=>q.id)).size!==expected))return
+  if(draft&&!sheet)for(const entry of openings.get(r)??[]){
     if(entry.end>entry.start&&identified(entry))list.push({...entry,id:entry.ref??entry.name!})
   }
   const m=r.m,b=new Batch(),map=new Map<number,number>()
@@ -115,8 +132,10 @@ export function separate(r:Room,material:Material){
       b.indices.push(map.get(i)!)
     }
   }
+  // A floor containing only new signage has no legacy triangles.
   const old=b.mesh(material,true)
-  old.name='dc-1350-original'
+  old.name=sheet?'campus-original':'dc-1350-original'
   fallback.set(r,old)
-  r.group.add(old)
+  if(list.length)r.group.add(old)
+  else r.cleanup.push(()=>old.geometry.dispose())
 }

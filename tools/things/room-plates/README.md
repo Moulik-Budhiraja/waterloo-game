@@ -64,3 +64,33 @@ node tools/things/room-plates/game.mjs "$OUT/game" "$OUT/draft" --production
 Inspect the forced comparisons before updating the four Hall measurements with qualify.mjs. The four identical 1350 faces share a batch in the expanded preview. Only those printed forms select medium detail, and all four must qualify for a common level. The other models stay at full detail. Keep the lowest export disabled. The seven paired views hold actors fixed per streaming region and visit automatic detail in reverse order. The separate visibility mask uses scene depth. The overhead rays can pass through the open strip beside the roof. The runner records each front hit to distinguish that view from a sign drawn through an opaque slab.
 
 Regenerate the Inter Bold drawing outlines with `python3 tools/things/room-plates/glyphs.py --panels` and save stdout to the item's inter.json. The source font and its licence are bundled with @fontsource/inter. The panels share two RGBA8 1024-square mipmapped fields (11,184,808 GPU bytes plus 8,388,608 CPU bytes). Each channel holds a plan orientation or a directory. The marker and leader are drawn per instance. Small signs share the plate atlas. Mutable data lives in compact per-batch float tables. A healthy refresh retains the shared page pair for the same revision. The conservative cost estimate counts both generations during replacement. Test-only swaps of the fourth channel can allocate a second pair. The decoded fallback exceeds the compressed target, and the phone memory and timing budgets remain unqualified.
+
+## Campus preview, 20 December 2026
+
+Rebuild against a local, unpublished room draft. Use an output directory outside the checkout. The census writes a private report and a smaller schedule of game captions, model positions and sign finishes. Inspect both and compare the smaller file with the published model schedule. Do not copy the registry, census or its room records into public assets.
+
+```sh
+node --max-old-space-size=1250 tools/things/room-plates/census.mjs "$OUT/draft" "$OUT"
+cmp "$OUT/sites.json" public/assets/things/room-plates/sites.json
+node --max-old-space-size=1100 tools/things/room-plates/replay.mjs "$OUT/draft" "$OUT/census.json"
+PLATE_DRAFT="$OUT/draft" node --test --test-concurrency=1 tools/things/room-plates/{plate,wayfinding,campus}.test.mjs
+```
+
+The sheet pass includes every parent and floor in the draft. The model pass separately records CAD frames, captioned dividers, library cores, narrow office doors, lecture entrances, exterior openings, links and landings. It groups touching paired CAD leaves, then joins printed candidates on the approach. The Davis first-floor survey keeps its explicit vestibule frames. Each model row lists expected, placed, missing and unexpected keys. Sheet rows also retain unjoined rooms and circulation records. The census cannot identify the function of every cutout, tell every closet from a room or supply a drawing for an unbuilt floor. A successful replay verifies the fitted subset only. The coverage gaps remain failures.
+
+The [Facilities policy](https://uwaterloo.ca/facilities/policies-guidelines/interior-signage) sets building limits. The dominant existing permanent game palette supplies the selected colours for each parent, with the surveyed Davis finish taking precedence. The substrate, dimensions and placement are inferred. Raised lettering and braille remain unknown. No new department reception has a verified allocation. Existing standalone signs and kiosks keep their owners and barriers. Neutral directories list selected reachable destinations and initial branches on the same floor. Plans use the actual model footprint and wall marks. Unverified circulation remains incomplete.
+
+The February 2024 [Iron Warrior guide](https://iwarrior.uwaterloo.ca/media/2024/02/w24i1.pdf#page=5) places a Davis decision after the ECE offices on EIT 2 from Physics. The precise paper location and arrow are inferred from the game. Use the north lift to 3 for the route via CIM 2 to DC 2. Check the reciprocal Physics joint, lift service and both link endpoints, then sample each floor's connected walking space. The [December 2025 closure account](https://uwaterloo.ca/math/news/closer-look-waterloos-tunnels-and-bridges) rules out the old MC bridge.
+
+The feature host reads the schedule only for a matching incomplete registry on loopback QA. Unmatched floors keep their old sign ranges. To ask about a room before first entry, await `lookup(parentId, roomId, signal)` after resolving the room. It validates the registry revision, number, floor and parent, and releases its handle. Once a floor publishes, its catalogue supersedes the survey even after eviction. A nonresident result never authorizes entry. The synchronous queries return published records. Temporary closures suppress the affected printed route and its query together.
+
+Run these game checks separately, with a single muted browser at a time. The device flag uses a touch viewport on the local GPU. The performance log includes frozen readbacks and a separate uncullable diagnostic population. Do not use these runs to certify other hardware. Linework pages use one, two or four channels according to the number of layouts. The CPU upload arrays are discarded after upload and context restoration rebuilds from the checked inputs. Peak counters include shared resident pages and overlapping kits, excluding JavaScript heap and driver staging.
+
+```sh
+node tools/things/room-plates/game.mjs "$OUT/pairs" "$OUT/draft" --pairs
+node tools/things/room-plates/game.mjs "$OUT/tour" "$OUT/draft" --campus --tour
+node tools/things/room-plates/game.mjs "$OUT/revisions" "$OUT/draft" --campus --revision
+node tools/things/room-plates/game.mjs "$OUT/recovery" "$OUT/draft" --campus --restore --production
+node tools/things/room-plates/game.mjs "$OUT/desktop" "$OUT/draft" --campus --cost
+node tools/things/room-plates/game.mjs "$OUT/phone" "$OUT/draft" --campus --cost --phone
+```

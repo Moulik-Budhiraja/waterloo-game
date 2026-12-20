@@ -1,4 +1,5 @@
 import {local,inRing,type Pt} from '../../geo.ts'
+import type {Face} from './campus.ts'
 import type {Room} from '../../room.ts'
 import type {BuildingRooms} from '../campus-room-registry/model.ts'
 import {parent,openings,identified,type Opening} from './inventory.ts'
@@ -6,7 +7,7 @@ import {bearing,overlaps,type Site} from './support.ts'
 
 export type Family='plan'|'directory'|'department'|'washroom'|'stair'|'paper'|'room'|'lift'|'exit'
 export type Mark={key:string,kind:Family,text:string,anchor:Pt,site:Site,door?:string,room?:string,
-  evidence?:string[],accessible?:boolean|null,landing?:string}
+  evidence?:string[],accessible?:boolean|null,landing?:string,face?:Face}
 const half=Math.PI/2
 export function site(x:number,z:number,a:number,width=.24,height=.122,clamp=0):Site{
   return {x,z,a,width,height,clamp}

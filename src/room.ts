@@ -1,5 +1,5 @@
 import {buildings} from './things/night-light-rendering/anchors.ts'
-import {record as recordSign,separate as separateSigns} from './things/room-plates/inventory.ts'
+import {threshold,record as recordSign,separate as separateSigns} from './things/room-plates/inventory.ts'
 import {clinicPublic,clinicInside,clinicCeiling} from './eye-clinic-plan.ts'
 import {optometry,optWalkPlate,optSection} from './optometry-plan.ts'
 import {environment,envWalkPlate,envSection} from './environment-plan.ts'
@@ -345,21 +345,23 @@ export class Room {
     this.patrons.push({type,p:this.world(x,z),a:this.yaw+a,base:this.y+y})
   }
   plate(name:string,x:number,y:number,z:number,a=0,bg=ink,fg=ivory){
-    recordSign(this,'plate',name,x,y,z,a)
+    const sign=recordSign(this,'plate',name,x,y,z,a,bg,fg)
     const w=Math.min(.325,.114+name.length*.017),h=.122
     this.m.frame(x,y,z,a,()=>{
       this.m.box(0,0,.007,w,h,.014,0x45484a)
       this.m.box(0,0,.016,w-.008,h-.008,.005,bg)
       this.gfx.poster.sign(this.m,name,0,0,.019,w-.028,.069,0,bg,fg,'plain','')
     })
+    sign.end=this.m.indices.length
   }
   label(name:string,x:number,y:number,z:number,w:number,h:number,a=0,bg=ink,fg=ivory,type='plain',sub='') {
-    recordSign(this,'label',name,x,y,z,a)
+    const sign=recordSign(this,'label',name,x,y,z,a,bg,fg,w)
     if(type==='plain'&&w>.41&&/^(?:[A-Z][A-Z0-9]{0,5} )?\d{3,5}[A-Z]?$/i.test(name)){
       this.plate(name,x,y,z,a,bg,fg)
       return
     }
     this.gfx.poster.sign(this.m,name,x,y,z,w,h,a,bg,fg,type,sub)
+    sign.end=this.m.indices.length
   }
   plant(x:number,z:number,tall=true,s=1){
     this.prop(tall?'green':'pot',x,z,this.rnd()*pi,0,s)
@@ -432,6 +434,7 @@ export class Room {
         m.box(door,(height+2.39)/2,0,wide,height-2.39,.145,c,PLASTER)
         m.box(door,2.396,0,wide+.09,.109,.164,ink)
         for(const j of [-1,1])m.box(door+j*wide/2,1.18,0,.065,2.36,.191,ink)
+        threshold(this,'divider',door,0,0,0,wide,caption)
         if(caption){
           recordSign(this,'divider',caption,door,0,0,0)
           const side=door<=0?1:-1
