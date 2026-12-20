@@ -407,6 +407,7 @@ export class Sound {
   architecture?:import('./buildings.ts').Architecture
   engine?:Stage
   service?:AudioService
+  assets?:import('./things/sound-asset-pipeline/index.ts').SoundAssets
   private hidden=false
   private loading=0
   private pending=false

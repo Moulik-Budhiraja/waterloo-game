@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import ts from 'typescript'
+import {audit as soundInventory,verify} from '../sound-asset-pipeline/pack.mjs'
 import {messages} from '../../../src/things/localized-text-system/messages.ts'
 import {resolver} from '../../../src/things/localized-text-system/index.ts'
 import {session} from '../../../src/things/subtitles-and-captions/session.ts'
@@ -103,7 +104,15 @@ function sources(){
   }
   for(const route of Object.keys(routes))assert(rows.some(r=>r.route===route),'Missing route '+route)
   const audioFiles=readdirSync('public',{recursive:true}).filter(f=>/\.(mp3|wav|m4a|ogg|flac|aac|opus|webm|mp4)$/i.test(f))
-  assert.deepEqual(audioFiles.sort(),['creek','feet','hall','park','road'].map(k=>'assets/sound/'+k+'.mp3'))
+  const bank=soundInventory()
+  verify('public',bank)
+  const expected=['creek','feet','hall','park','road'].map(k=>'assets/sound/'+k+'.mp3')
+  for(const d of bank.manifest.deliveries)if(!expected.includes(d.path)){
+    assert.equal(d.status,'reviewed',d.path)
+    assert(d.caption,d.path)
+    expected.push(d.path)
+  }
+  assert.deepEqual(audioFiles.sort(),expected.sort())
   return rows
 }
 

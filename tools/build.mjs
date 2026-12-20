@@ -61,6 +61,9 @@ async function build(out,view=false){
     copyFileSync('node_modules/@fontsource/'+face+'/files/'+face+'-latin-'+wt+'-normal.woff2',out+'/assets/'+face+'-'+wt+'.woff2')
     copyFileSync('node_modules/@fontsource/'+face+'/LICENSE',out+'/assets/'+face+'-license.txt')
   }
+  // Keep the bare view fixture's sources verbatim. A real game must have the packer.
+  if(existsSync('src/things')||existsSync(out+'/assets/sound')||existsSync(out+'/assets/things/sound-asset-pipeline'))
+    (await import('./things/sound-asset-pipeline/pack.mjs')).pack(out,view)
   const plugins=existsSync('src/things/feature-modules/catalog.ts')?[(await import('./things/feature-modules/catalog.mjs')).catalogPlugin()]:[]
   // Synchronized sources link dependencies outside the build root. Keep resolution local.
   const preserveSymlinks=lstatSync("node_modules").isSymbolicLink()
