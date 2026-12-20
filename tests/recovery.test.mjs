@@ -25,7 +25,8 @@ test('ordinary jump and a hard drop have different consequences at three frame r
   assert.equal(h.current?.cause,height===2?'Fall':undefined)
   if(height===2){
    for(let i=0;i<hz;i++)p.tick(1/hz,{forward:1,right:0,jump:true,jumpHeld:true,run:true},0,phys)
-   assert.ok(p.grounded&&z-p.z<=.951)
+   assert.equal(p.pace,Infinity)
+   assert.ok(z-p.z>3)
   }
  }
 })
@@ -74,8 +75,8 @@ test('failed lift home keeps the origin, clock, ownership, cash and inventory. S
  assert.equal(c.clock(),840);assert.equal(c.p.x,0);assert.equal(h.current.home,undefined)
  assert.equal(d.cash,45);assert.equal(d.item.left,3);assert.deepEqual(d.keys,['bike'])
  for(let i=0;i<3;i++)act('Rest 10 min')
- assert.equal(c.p.pace,1.45)
- h.start('Fall');assert.equal(h.current.rest,0);assert.equal(c.p.pace,.95)
+ assert.equal(c.p.pace,Infinity)
+ h.start('Fall');assert.equal(h.current.rest,0);assert.equal(c.p.pace,Infinity)
 })
 test('only a witnessed nonfatal down prompts help and the driver remains mobile',()=>{
  for(const force of [0,2,6,30])for(const visible of [true,false]){

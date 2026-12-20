@@ -42,7 +42,7 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
   scene.add(kit)
   const floor=(x:number,z:number)=>phys.height(x,z)
   const distance=(x:number,z:number)=>Math.hypot(x-p.x,z-p.z)
-  const free=()=>city.allows('use','picnic',1)&&!city.out&&!city.drive.car&&!state.data.custody&&!state.data.health&&!state.data.item&&
+  const free=()=>city.allows('use','picnic',1)&&!city.out&&!city.drive.car&&!state.data.custody&&!state.data.item&&
     !city.otherDuty()&&!city.satchels.move&&city.crowd.encounters.carrying===undefined&&
     !life.motion&&!life.product&&!life.reading&&!life.seat&&p.grounded&&!phys.passage
   function near(x:number,z:number,r:number){

@@ -111,7 +111,7 @@ export class Repairs {
   }
   available(){
     const c=this.city,d=c.state.data
-    return (!c.activity||c.allows('work','work',1))&&!d.item&&!d.work&&!d.custody&&!d.health&&!c.life.product&&!c.otherDuty()&&!c.drive.car&&
+    return (!c.activity||c.allows('work','work',1))&&!d.item&&!d.work&&!d.custody&&!c.out&&!c.life.product&&!c.otherDuty()&&!c.drive.car&&
       !['working','meal','training'].includes(d.employment?.phase??'')&&c.crowd.encounters.carrying===undefined
   }
   facing([x,z]:Pt){

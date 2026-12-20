@@ -449,7 +449,7 @@ export class Walker {
   speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0
   easeTurnUntil=0
   pace=Infinity
-  hardLanding?:()=>void
+  hardLanding?:(drop?:number,speed?:number)=>void
   launchY=0
   lastGround=0;lastJump=-1
   swimming=false
@@ -628,7 +628,7 @@ export class Walker {
       const roof=physics.roof(x,z,physics.walkY)
       if(this.y+1.85>roof){this.vy=Math.min(0,this.vy);this.y=roof-1.85}
       if(this.y<=floor){
-        if(!water&&!physics.riding&&this.launchY-floor>=1.5&&this.vy<=-7)this.hardLanding?.()
+        if(!water&&!physics.riding&&this.launchY-floor>=1.5&&this.vy<=-7)this.hardLanding?.(this.launchY-floor,-this.vy)
         this.swimming=!!water;this.grounded=!water;this.land=Math.min(1,-this.vy/5);this.y=floor;this.vy=0}
     } else if(this.grounded)this.y=floor
     if(surfaces){

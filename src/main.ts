@@ -306,7 +306,7 @@ async function start(){
   const stationOffer=()=>detained()||controls.permits('interact')&&(!drive.car&&!homes.busy&&!homes.carrying&&!life.motion&&!life.seat&&!life.product&&!life.reading&&p.grounded)
     ?response.offer(p):undefined
   const cycles:Awaited<ReturnType<typeof installCycles>>=await installCycles(scene,p,phys,chase,life,
-    ()=>!!controls.activity?.can(cycles?.mounted?'control':'enter',{owner:'transport'}).allowed&&!city.state.data.health&&!onDuty&&!drive.car&&!travelling,
+    ()=>!!controls.activity?.can(cycles?.mounted?'control':'enter',{owner:'transport'}).allowed&&!city.out&&!onDuty&&!drive.car&&!travelling,
     ()=>crowd.selected,city.state,avatar)
   city.workDay=localDay
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
@@ -355,7 +355,7 @@ async function start(){
       life.reading?{owner:'life',id:String(life.reading.id),kind:'reading',hands:1}:
       account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:undefined)
     reconcile(a,support,chair?[chair.x,chair.y,chair.z].join('/'):undefined,hands,{
-      duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:!!account.health,
+      duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:city.out,
       moving:!!(drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
       working:!!account.work,wanted:response.active?.state==='follow',sliding:!!chair?.slide,equipped:!!life.product
     },detained()?'detained':'free')
@@ -365,7 +365,7 @@ async function start(){
       dishDrop.playing?'return':homes.busy?'household':use==='lead'?'pets':'life')
   }
   const dutyButton=document.createElement('button')
-  const atDesk=()=>Math.hypot(p.x-162.86,p.z+488.18)<2.8&&!travelling&&!account.health&&!homes.busy&&!homes.carrying&&
+  const atDesk=()=>Math.hypot(p.x-162.86,p.z+488.18)<2.8&&!travelling&&!city.out&&!homes.busy&&!homes.carrying&&
     !!controls.activity?.can('work',{owner:'work',subtype:'resume'}).allowed
   let requested=false
   const paintDesk=()=>{
@@ -422,6 +422,8 @@ async function start(){
         const food=account.item?.exchange?undefined:city.state.food,portion=food?.gesture()
         if(food&&!portion){a.cancel(token,'refused');return false}
         life.execute(p,chase,rooms,site,crowd,sound,q,true)
+        const stamp=food?.stamp()
+        life.portionReceipt=stamp&&JSON.stringify([stamp,life.portions])
         life.checkPortion=portion?()=>!h.signal.aborted&&portion.valid():undefined
         life.finishPortion=()=>{
           if(h.signal.aborted||!a.commit(token,{effect:portion?.commit})){
@@ -711,6 +713,7 @@ async function start(){
     if(run){dt=dutyDelta(dt);p.elapsed+=dt}
     if(!snap&&dt>0)beforeServicePhysics(city)
     const interval=bridge(city)?.begin(dt,snap)
+    if(!snap&&dt>0)city.advanceDamage?.(dt)
     junction(city)?.begin(interval,p.elapsed+(run||snap?0:dt))
     const sample=readers.get(city)
     current=waterloo.value

@@ -60,7 +60,7 @@ export class Devices {
   access(){
     const c=this.city,a=this.a,choices:Choice[]=[]
     if(this.client==='Phone'&&(a.left||a.revoked||c.state.property?.online('phone')===false)){
-      if(c.state.data.health&&c.recovery)choices.push(choice(fixed('device-services.button.rest'),c.recovery))
+      if((c.state.data.health||c.damage?.needsCare)&&c.recovery)choices.push(choice(fixed('device-services.button.rest'),c.recovery))
       if(this.laptop)choices.push(choice(label('phone.home.laptop'),()=>this.use('Laptop'),{physical:true}))
       if(this.here)choices.push(choice(label('device-services.choice.pick-up-phone'),
         ()=>{delete a.left;c.state.record(label('device-services.history.picked-up-phone'));c.phone()}))

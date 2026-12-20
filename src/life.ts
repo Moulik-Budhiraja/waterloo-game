@@ -43,6 +43,8 @@ export class Life{
   checkPortion?:()=>boolean
   seasonOrder?:()=>boolean
   finishPortion?:()=>boolean
+  portionReceipt?:string
+  portionTaken?:(product:NonNullable<ActionPoint['product']>,receipt?:string)=>void
   used?:(point:ActionPoint)=>void
   permits=()=>true
   get gesture(){return this.tap?'tap':this.folding?'folding':this.reading?.opened!==undefined?'reading':this.motion}
@@ -76,7 +78,7 @@ export class Life{
   reading?:Reading
   private volume?:PocketBook
   reset(){
-    this.finishPortion=undefined;this.checkPortion=undefined
+    this.finishPortion=undefined;this.checkPortion=undefined;this.portionReceipt=undefined
     this.stopTap()
     this.stopFold()
     this.seat=this.motion=this.product=undefined
@@ -137,10 +139,12 @@ export class Life{
     if(this.motion&&(interrupted||p.elapsed-this.started>durations[this.motion])){
       const complete=this.finishPortion
       this.finishPortion=undefined;this.checkPortion=undefined
-      const before=this.portions
+      const before=this.portions,product=this.product,receipt=this.portionReceipt
+      this.portionReceipt=undefined
       if(this.motion==='eat'&&(!complete||complete())){
         // A bound issuer has already projected the exact remainder.
         if(this.portions===before)this.portions--
+        if(product&&before>0&&this.portions===before-1)this.portionTaken?.(product,receipt)
         if(!this.portions){
           this.product=undefined;this.hotLines=0
           if(this.returns.item==='meal'){this.returns.item='renison-empty';this.returns.changed?.()}

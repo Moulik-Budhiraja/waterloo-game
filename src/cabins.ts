@@ -245,7 +245,7 @@ export class Cabins {
       this.displaced.set(q.car,d)
       city.motors.openDoor=q.car
       city.drive.store(q.car)
-      const actor=city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a+Math.PI/2,rank:-12,action:'walk'},p.elapsed,false)
+      const actor=city.crowd.encounters.strike({id:800000+d.id,x:q.x,z:q.z,y:q.y,a:d.a+Math.PI/2,rank:-12,action:'walk'},p.elapsed,false,undefined,true)
       if(actor){
         actor.vehicle=q.car
         // Return to the front handle, clear of the arc of the opening door.

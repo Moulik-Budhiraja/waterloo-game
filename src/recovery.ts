@@ -5,7 +5,7 @@ import type {Connections} from './connections.ts'
 import type {ActionPoint,Activity} from './actions.ts'
 import {firstName} from './city-state.ts'
 
-type Cause='Fall'|'Slip'|'Exhaustion'
+type Cause='Fall'|'Slip'|'Exhaustion'|'Injury'
 export type Episode={
   cause:Cause,rest:number,walk:number,lightAt?:number,latest:number,
   slot?:number,ticket?:number,seen?:boolean,home?:boolean,helper?:number
@@ -34,15 +34,28 @@ export class Recovery{
   effort=0
   private turns:{at:number,a:number}[]=[]
   private pressed=0
+  private nearby?:number
   private restored?:Activity
   constructor(city:Connections,snowy:()=>boolean,ride:()=>Promise<boolean>){
     this.city=city;this.snowy=snowy;this.ride=ride
-    city.p.hardLanding=()=>{if(!city.crowd.phys?.bodies?.falls?.playerDown(true))this.start('Fall')}
+    // The fixed-step controller has committed the floor and exposes the incoming
+    // vertical speed until this callback returns. Walker supplies both explicitly.
+    city.p.hardLanding=(drop=city.p.launchY-city.p.y,speed=-city.p.vy)=>{
+      const {damage,p}=city
+      if(damage){
+        damage.contact('player','ground','landing',{landing:{drop,speed},zone:'leftLeg',
+          point:[p.x,p.y,p.z],normal:[0,1,0]})
+        // Keep the short, winded fall. A 9–12 m injury stays upright unless HP ran out.
+        if(drop<9)city.crowd.phys?.bodies?.falls?.playerDown(true)
+      }else if(city.crowd.phys?.bodies?.falls?.playerDown(true))return
+      this.start('Fall')
+    }
+    city.offerCare=r=>this.offer(r)
     city.recovery=()=>this.page()
     city.life.checkIn=q=>this.press(q)
     const saved=this.current
     if(saved){
-      if(!['Fall','Slip','Exhaustion'].includes(saved.cause)||!Number.isSafeInteger(saved.latest)||
+      if(!['Fall','Slip','Exhaustion','Injury'].includes(saved.cause)||!Number.isSafeInteger(saved.latest)||
         ![0,10,20,30].includes(saved.rest)||!Number.isFinite(saved.walk)||saved.walk<0||
         (saved.rest===30)!==Number.isSafeInteger(saved.lightAt))delete city.state.data.health
       else{
@@ -58,21 +71,27 @@ export class Recovery{
   }
   get current(){return this.city.state.data.health}
   get now(){return this.city.workDay()*1440+Math.floor(this.city.clock())}
-  limit(){
-    const h=this.current
-    this.city.p.pace=!h?Infinity:h.cause==='Exhaustion'?1.93:h.lightAt===undefined?.95:1.45
-  }
+  limit(){this.city.p.pace=Infinity}
   start(cause:Cause){
-    const c=this.city,d=c.state.data
+    const c=this.city,d=c.state.data,p=c.p
+    if(cause==='Slip')c.damage?.contact('player','snow','slip',{zone:'leftLeg',point:[p.x,p.y,p.z],normal:[0,1,0]})
+    if(d.health?.slot!==undefined&&!d.health.seen)return
     this.restored=undefined
     this.effort=cause==='Exhaustion'?90:0
     this.turns=[]
-    const h:Episode=d.health={cause,rest:0,walk:0,latest:Math.max(this.now,d.health?.latest??0)}
+    d.health={cause,rest:0,walk:0,latest:Math.max(this.now,d.health?.latest??0)}
     this.limit()
-    c.state.record(ref('recovery.event.cause-slower-walking',{cause:verbatim(cause)}))
+    c.state.record(ref('city.dialog.original',{value:verbatim(cause+' · Recovery available')}))
     const r=c.crowd.selected.filter(r=>r.action==='walk'&&r.actor?.person.group.visible&&!c.crowd.encounters.active.has(r.id)&&
       (d.people[r.id]?.trust??0)>=0&&c.near(r,6)).sort((a,b)=>Math.hypot(a.x-c.p.x,a.z-c.p.z)-Math.hypot(b.x-c.p.x,b.z-c.p.z)||a.id-b.id)[0]
-    if(!r||c.open||c.out||d.custody||c.otherDuty()){c.notify(ref('recovery.hint.cause-walk-slowly-phone-recovery',{cause:verbatim(cause)}));return}
+    this.nearby=r?.id
+    c.notify(ref('city.dialog.original',{value:verbatim(cause+' · Phone → Recovery')}))
+  }
+  private offer(r:import('./crowd.ts').Resident){
+    const c=this.city,h=this.current
+    if(this.nearby!==r.id||!h||c.out||c.state.data.custody||c.otherDuty()||
+      !r.actor?.person.group.visible||!c.near(r,3)||(c.state.data.people[r.id]?.trust??0)<0)return false
+    this.nearby=undefined
     c.message=''
     c.crowd.hold=r.id
     c.show(firstName(r.id),words('recovery.dialogue.you-look-unsteady-want-me-to-stay-while-you'),[
@@ -83,14 +102,19 @@ export class Recovery{
         h.helper=r.id
         c.state.save();this.page()
       }),
-      option(words('recovery.choice.no-thanks'),()=>{c.close();c.notify(words('recovery.notice.walking-slowly-phone-recovery'))})
+      option(words('recovery.choice.no-thanks'),()=>c.close())
     ])
+    return true
   }
   step(dt:number,x:number,z:number){
     const c=this.city,p=c.p,h=this.current
+    if(this.nearby!==undefined&&!c.crowd.selected.some(r=>r.id===this.nearby&&c.near(r,6)))this.nearby=undefined
     if(c.activity&&!c.activity.can('move',{owner:'walker'}).allowed||c.open||!p.grounded||p.swimming||p.mantle||c.out||c.state.data.custody||c.otherDuty())return
     const distance=Math.hypot(p.x-x,p.z-z),running=distance>3*dt
-    if(h?.helper!==undefined){delete h.helper;c.state.save()}
+    if(h?.helper!==undefined){
+      if(c.crowd.hold===h.helper)c.crowd.hold=undefined
+      delete h.helper;c.state.save()
+    }
     if(h?.lightAt!==undefined&&!c.life.motion&&!c.life.seat&&distance<2*dt&&h.walk<10){
       h.walk+=distance
       if(h.walk>=10){c.state.save();c.notify(words('recovery.notice.short-walk-complete-phone-recovery'))}
@@ -117,8 +141,8 @@ export class Recovery{
   finish(){
     delete this.city.state.data.health
     this.effort=0;this.turns=[];this.limit()
-    this.city.state.record(words('recovery.history.back-to-ordinary-activity'))
-    this.city.close();this.city.notify(words('recovery.notice.ready-to-run-again'))
+    this.city.state.record(ref('city.dialog.original',{value:verbatim('Care complete')}))
+    this.city.close();this.city.notify(ref('city.dialog.original',{value:verbatim('Care complete')}))
   }
   restore(activity?:Activity){
     const h=this.current
@@ -160,8 +184,15 @@ export class Recovery{
     return true
   }
   page(){
-    const c=this.city,h=this.current
-    if(!h||c.out||c.state.data.custody||c.drive.car||c.otherDuty()){c.close();return}
+    const c=this.city
+    if(c.out||c.state.data.custody||c.drive.car||c.otherDuty()){c.close();return}
+    if(!this.current&&c.damage?.needsCare){
+      c.state.data.health={cause:'Injury',rest:0,walk:0,latest:this.now}
+      c.state.save()
+    }
+    const h=this.current
+    if(!h){c.close();return}
+    const revision=c.damage?.readBody()?.revision
     const day=c.workDay(),m=Math.floor(c.clock()),now=this.now
     const choices:Choice[]=[]
     const add=(field:Reference,fn:()=>void)=>choices.push(option(field,()=>{
@@ -169,10 +200,11 @@ export class Recovery{
       fn()
     }))
     const advance=(minutes:number)=>{
-      if(c.waitUntil)c.waitUntil(now+minutes,'clinic')
+      if(c.waitUntil){if(!c.waitUntil(now+minutes,'clinic'))return false}
       else c.setMinute(m+minutes)
       h.latest=Math.max(h.latest,this.now)
       c.state.save()
+      return true
     }
     const atClinic=()=>c.crowd.phys.current?.b.id===43250611&&Math.abs(c.p.y-.407)<.35&&Math.hypot(c.p.x+334.3295,c.p.z+54.38136)<3
     const phone=c.state.data.devices
@@ -206,7 +238,13 @@ export class Recovery{
         const until=m<854&&call>day*1440+854&&c.state.data.employment?.phase==='booked'?day*1440+854:call
         add(ref('recovery.button.wait-until-time',{time:verbatim(time(until))}),()=>{if(atClinic())advance(until-now);c.close()})
       }else add(fixed('recovery.button.attend-appointment-10-min'),()=>{
-        if(atClinic()){h.seen=true;advance(10);c.state.record(words('recovery.history.attended-health-services'))}
+        if(atClinic()&&!h.seen&&h.slot===slot&&revision===c.damage?.readBody()?.revision){
+          // Keep the booking in the clock's transaction as it crosses the no-show deadline.
+          h.seen=true
+          if(!advance(10)){delete h.seen;c.state.save();c.close();return}
+          c.damage?.complete('professional','clinic/'+slot+'/'+h.ticket)
+          c.state.record(words('recovery.history.attended-health-services'))
+        }
         c.close()
       })
     }
@@ -214,7 +252,7 @@ export class Recovery{
       delete h.slot;delete h.ticket;c.state.save();c.close()
     })
     if(h.cause==='Exhaustion')lines.push(ref('recovery.line.walk-or-pause-for-count-seconds',{count:Math.ceil(this.effort/2)}))
-    else if(h.lightAt===undefined)lines.push(ref('recovery.line.slow-pace-value-min-of-rest-left',{value:verbatim(30-h.rest)}))
+    else if(h.lightAt===undefined)lines.push(ref('city.dialog.original',{value:verbatim((30-h.rest)+' min of optional rest left')}))
     else{
       lines.push(ref('recovery.line.light-activity-value-10-m-value1-min-left',
         {
@@ -225,7 +263,8 @@ export class Recovery{
     if(now>=h.latest&&c.p.grounded&&!c.p.swimming&&!c.life.motion){
       const rest=h.lightAt===undefined?10:30
       if(m+rest<1440)add(ref('recovery.button.rest-count-min',{count:rest}),()=>{
-        advance(rest)
+        if(!advance(rest)){c.close();return}
+        c.damage?.complete('rest','rest/'+now,rest)
         if(h.cause==='Exhaustion'){this.finish();return}
         if(h.lightAt===undefined&&(h.rest+=rest)>=30)h.lightAt=this.now
         this.limit();c.state.save();c.close()

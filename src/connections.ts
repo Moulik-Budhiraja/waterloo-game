@@ -10,7 +10,8 @@ import {Devices} from './device-services.ts'
 import {handset,paintApps,refreshClock,type HandsetRenderer} from './handset.ts'
 import {touches} from './contact.ts'
 import {Satchels} from './satchels.ts'
-import {counterRight,character,fall,gap,inReach,carries} from './encounters.ts'
+import {products as thrownMass} from './things/physics-and-ragdoll/product.ts'
+import {counterRight,character,fall,gap,inReach,carries,type ThrownContact} from './encounters.ts'
 import type {Aim} from './life.ts'
 import {Vector3,type Scene,Mesh} from 'three'
 import {CityState,unopenedOrder,trafficKey,prices,foods,firstName,type Contact} from './city-state.ts'
@@ -44,6 +45,9 @@ export class Connections {
     options:(choices:Choice[])=>void
   }
   recovery?:()=>void
+  offerCare?:(r:Resident)=>boolean
+  damage?:import('./things/damage-model/model.ts').DamageModel
+  advanceDamage?:(dt:number)=>void
   state=new CityState()
   devices=new Devices(this)
   satchels=new Satchels()
@@ -69,7 +73,8 @@ export class Connections {
   strikeToken?:string
   combination=0
   meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
-  projectile?:{mesh:Mesh,v:Vector3,end:number}
+  projectile?:{mesh:Mesh,v:Vector3,end:number,mass?:number}
+  thrownContact?:(r:Resident,point:{x:number,y:number,z:number})=>void
   life:Life
   p:Walker
   crowd:Crowd
@@ -407,7 +412,7 @@ export class Connections {
       if(trip==='pending')status.push(label('picnic-view.phone.trip'))
       this.show(label('connections.page.east-gazebo'),status,[choice(label('phone.home.back'),()=>this.phone())])
     }))
-    if(d.health&&this.recovery)choices.unshift(choice(label('phone.home.recovery'),this.recovery,{physical:true}))
+    if((d.health||this.damage?.needsCare)&&this.recovery)choices.unshift(choice(label('phone.home.recovery'),this.recovery,{physical:true}))
     if(this.learning)choices.push(choice(label('phone.home.timetable'),()=>this.learning!.page()))
     this.devices.options(choices)
     if(this.devices.client==='Phone')this.numbers?.options(choices)
@@ -551,6 +556,7 @@ export class Connections {
     if(this.state.data.custody)return
     const r=this.crowd.selected.find(r=>r.id===who.id)
     if(!r||this.crowd.encounters.active.has(r.id)||!this.near(r)||this.drive.car||this.life.seat){this.close();return}
+    if(!line&&this.offerCare?.(r))return
     this.devices.inspecting=undefined
     const id=r.id,d=this.state.data,mem=this.state.remember(id),w=d.work
     const opening=this.crowd.hold!==id||!this.open
@@ -730,6 +736,7 @@ export class Connections {
   }
   get out(){
     const fall=this.crowd.phys?.bodies?.falls?.player
+    if(this.damage?.incapacitated)return true
     return fall?fall.phase!=='low'&&fall.phase!=='expand':this.p.elapsed<this.crowd.encounters.outUntil
   }
   punch(aim:Aim){
@@ -787,7 +794,7 @@ export class Connections {
   }
   collision(r:Resident,vx:number,vz:number){
     const evidence=this.perception?.prepare('crash',r)
-    const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz)
+    const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz,this.drive?.car?this.drive.profile?.mass:undefined)
     if(!f)return false
     const falls=this.crowd.phys?.bodies?.falls
     if(falls?.owns(r.id)&&f.mode!=='down'){
@@ -801,11 +808,12 @@ export class Connections {
     }
     return true
   }
-  hit(r:Resident,impact?:{x:number,y:number,z:number}){
+  hit(r:Resident,impact?:{x:number,y:number,z:number},thrown?:ThrownContact){
+    if(impact&&!thrown&&this.thrownContact){this.thrownContact(r,impact);return true}
     const evidence=this.perception?.prepare(impact?'projectile':'strike',r,impact)
     const {crowd,p}=this,e=crowd.encounters
     const dog=crowd.dogs.visible.has(r.id)
-    const f=e.strike(r,p.elapsed,dog)
+    const f=e.strike(r,p.elapsed,dog,p,false,thrown)
     if(!f)return false
     if(f.mode==='down')crowd.phys?.bodies?.falls?.residentDown(r)
     this.state.incident('Assault',25,evidence?.()??this.witnesses(r.id),r.id)
@@ -815,15 +823,21 @@ export class Connections {
     this.notify(ref('connections.event.combat',{name:literal(firstName(r.id)),state:f.mode==='down'?'down':f.mode==='run'?'run':'fight'}))
     return true
   }
+  private clearStrike(target:{x:number,y:number,z:number},height=1.34){
+    const p=this.p,phys=this.crowd.phys
+    if(!this.life.visible(p,phys,target.x,target.y,target.z))return false
+    // The camera visibility check alone can pass transparent solids.
+    return !phys?.bodies?.ray?.([p.x,p.y+height,p.z],[target.x,target.y+height,target.z],
+      {actors:false,sensors:false,accepts:['world','solid','car']}).length
+  }
   resolveStrike(avatar:Person,isolated=false,contact=touches){
     const token=this.strikeToken,a=this.activity
     if(a&&(!token||a.read().action?.token!==token))return
-    const {p,crowd,life}=this,e=crowd.encounters,t=p.elapsed,s=e.swing
-    const visible=(f:{x:number,y:number,z:number})=>life.visible(p,crowd.phys,f.x,f.y,f.z)
+    const {p,crowd}=this,e=crowd.encounters,t=p.elapsed,s=e.swing
     if(s&&!s.connected&&t-s.start>=.133){
       if(!isolated&&t-s.start<.32&&!this.out&&!this.drive.car){
         const target=crowd.selected.filter(r=>!r.seat&&r.actor?.person.group.visible&&e.active.get(r.id)?.mode!=='down'&&
-          inReach(p,s.yaw,r)&&visible(r)&&contact(avatar,r.actor.person,!((s.style??0)%2))).sort((a,b)=>gap(p,a)-gap(p,b))[0]
+          inReach(p,s.yaw,r)&&this.clearStrike(r)&&contact(avatar,r.actor.person,!((s.style??0)%2))).sort((a,b)=>gap(p,a)-gap(p,b)||a.id-b.id)[0]
         if(target&&(a?a.commit(token!,{effect:()=>this.hit(target)}):this.hit(target))){s.connected=true;this.strikeReport?.report("contact");this.strikeReport?.report("commit")}
       }
     }
@@ -836,23 +850,25 @@ export class Connections {
     const {p,crowd,life}=this,e=crowd.encounters,t=p.elapsed
     const visible=(f:{x:number,y:number,z:number})=>life.visible(p,crowd.phys,f.x,f.y,f.z)
     this.resolveStrike(avatar)
-    const hurt=(dog=false)=>{
-      if(!this.drive.car&&e.damage(t)){
+    const hurt=(source:{id:number,x:number,y:number,z:number},dog=false)=>{
+      if(!this.drive.car&&e.damage(t,source,p,dog)){
         if(this.open)this.close()
-        if(t<e.outUntil)crowd.phys?.bodies?.falls?.playerDown()
-        if(!this.impact?.(undefined,(dog?'bite/':'counter/')+t)&&this.out)this.drop()
+        if(!this.damage){
+          if(t<e.outUntil)crowd.phys?.bodies?.falls?.playerDown()
+          if(!this.impact?.(undefined,(dog?'bite/':'counter/')+t)&&this.out)this.drop()
+        }
         this.notify(this.out?label('connections.notice.getting-back-up'):
-          ref('connections.hint.value-health',{value:verbatim(dog?'Dog bite':'Hit'),health:verbatim(e.health)}))
+          original(dog?'Dog bite':'Hit'))
       }
     }
-    e.step(dt,p,crowd.phys,visible,()=>hurt(),f=>{
+    e.step(dt,p,crowd.phys,f=>this.clearStrike(f),f=>hurt(f),f=>{
       const defender=crowd.selected.find(r=>r.id===f.id)?.actor?.person
       return !!defender?.group.visible&&touches(defender,avatar,counterRight(f))
     })
     for(const [id,pos] of crowd.dogs.visible){
       const f=e.active.get(id)
-      if(f?.dog&&f.mode!=='return'&&character(id).protective&&t>=e.nextBite&&gap(p,pos)<.88&&Math.abs(pos.y-p.y)<.52&&visible(pos)){
-        e.nextBite=t+1.35;hurt(true)
+      if(f?.dog&&f.mode!=='return'&&character(id).protective&&t>=(e.bites.get(id)??0)&&gap(p,pos)<.88&&Math.abs(pos.y-p.y)<.52&&this.clearStrike(pos,.38)){
+        e.bites.set(id,t+1.35);hurt({...pos,id},true)
       }
     }
     if(this.out&&!avatar.body?.controlled)fall(avatar,smooth(0,.39,t-e.hurt)*smooth(0,.67,e.outUntil-t))
@@ -889,7 +905,7 @@ export class Connections {
     else if(result)this.taken(result)
   }
   canDrive(){
-    return this.allows('enter','transport')&&!this.state.data.health&&!this.crowd.phys.current&&this.p.grounded
+    return this.allows('enter','transport')&&!this.out&&!this.crowd.phys.current&&this.p.grounded
   }
   vehicle(c:Car){
     if(!this.canDrive()||this.drive.nearby(this.p)!==c)return
@@ -932,14 +948,14 @@ export class Connections {
     obj.updateWorldMatrix(true,false)
     obj.matrixWorld.decompose(mesh.position,mesh.quaternion,mesh.scale)
     const speed=['coffee','tea','drink','snack','cone'].includes(life.product)?9:5
-    const v=new Vector3(-Math.sin(cam.yaw)*speed,3-cam.pitch*3,-Math.cos(cam.yaw)*speed)
+    const v=new Vector3(-Math.sin(cam.yaw)*speed,3-cam.pitch*3,-Math.cos(cam.yaw)*speed),mass=thrownMass[life.product]
     if(this.state.food){
       if(this.projectile)this.state.food.impact(this.projectile.mesh.position.toArray())
       if(!this.state.food.launch(mesh,v))return
     }else if(this.state.property&&!this.state.property.launch())return
     this.projectile?.mesh.removeFromParent()
     this.scene.add(mesh)
-    this.projectile={mesh,v,end:p.elapsed+3}
+    this.projectile={mesh,v,mass,end:p.elapsed+3}
     this.remove();this.activity?.sync('life',{hands:null});this.strike=p.elapsed;p.heading=cam.yaw
   }
   before(dt:number){
@@ -1034,7 +1050,8 @@ export class Connections {
         v.y-=9.81*h;pos.addScaledVector(v,h);mesh.rotateX(6*h)
         const r=crowd.selected.find(r=>!r.seat&&range(r,pos)<.37&&pos.y>r.y&&pos.y<r.y+1.8)
         if(r||p.elapsed>end||pos.y<phys.height(pos.x,pos.z)+.08||phys.blocked(pos.x,pos.y,pos.z,.09,.1)){
-          if(r)this.hit(r,pos)
+          if(r)this.hit(r,pos,{impact:{mass:this.projectile.mass??0,speed:v.length(),down:false},
+            point:pos.toArray(),normal:v.clone().normalize().toArray(),zone:'torso'})
           if(state.food)state.food.impact(pos.toArray())
           else state.property?.impact()
           mesh.removeFromParent();this.projectile=undefined;break

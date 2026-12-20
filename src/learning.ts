@@ -81,7 +81,7 @@ export class Learning{
   }
   private busy(){
     const c=this.city,d=c.state.data
-    return !!(c.activity&&!c.allows('use','work',1)||c.otherDuty()||c.out||c.drive.car||d.health||d.custody||c.life.motion||c.life.product||
+    return !!(c.activity&&!c.allows('use','work',1)||c.otherDuty()||c.out||c.drive.car||d.custody||c.life.motion||c.life.product||
       c.crowd.encounters.carrying!==undefined||['working','meal','booked'].includes(d.employment?.phase??''))
   }
   private group(){

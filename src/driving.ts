@@ -17,6 +17,7 @@ export class Driving {
   obstacles=new Set<Car>()
   profile=handling({body:0,coat:0})
   impact?:(r:Resident,vx:number,vz:number)=>boolean
+  private touching=new Set<number>()
   speed=0
   braking=false
   distance=0
@@ -70,6 +71,7 @@ export class Driving {
     if(!this.unstore(c))return false
     this.obstacles.add(c)
     this.profile=handling(c)
+    this.touching.clear()
     this.car=c;this.braking=false
     this.zoom=cam.distance;cam.distance=7.15;cam.place(c.a,.31)
     this.moving={...c,priority:0,blinker:0,rx:-Math.sin(c.a),rz:-Math.cos(c.a),half:c.parking.len,gap:0,forward:21,brake:0,wheel:0}
@@ -180,13 +182,16 @@ export class Driving {
     const {x,y,z,angle,front,rear,floor}=next
     for(const o of cars)if(Math.abs(o.x-x)<7&&Math.abs(o.z-z)<7&&Math.abs(o.y-y)<1.5&&
       overlap({x,z,a:angle,body:c.body},o).depth>Math.max(0,overlap(c,o).depth)+1e-6)return
+    const contacts=new Set<number>()
     for(const r of people){
       if(r.seat||Math.abs(y-r.y)>1.55||Math.abs(x-r.x)>4||Math.abs(z-r.z)>4)continue
       const [u,v]=local(0,0,-angle,r.x-x,r.z-z)
       if(Math.abs(u)>half+.27||Math.abs(v)>len+.27)continue
       if(!this.impact){this.speed=0;return}
-      if(this.impact(r,(x-c.x)/dt,(z-c.z)/dt))this.speed*=.91
+      if(this.touching.has(r.id)){contacts.add(r.id);continue}
+      if(this.impact(r,(x-c.x)/dt,(z-c.z)/dt)){contacts.add(r.id);this.speed*=.91}
     }
+    this.touching=contacts
     const moved=Math.hypot(x-c.x,z-c.z)
     this.distance+=moved
     c.x=m.x=x;c.z=m.z=z;c.y=m.y=y;c.a=angle
