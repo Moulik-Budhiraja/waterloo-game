@@ -407,8 +407,8 @@ function roof(m:Batch,l:Layout,near:boolean){
 // Stack two quarter-width panels behind each sidelight, clear of its
 // 119 mm skirting. Both the static and moving frames start at rail bottom.
 // A 24 mm overlap closes the sightline between the offset stiles.
-const northLeafWidth=(width:number)=>width/4+.012
-function northTrack(width:number,i:number,open:number):Pt{
+export const northLeafWidth=(width:number)=>width/4+.012
+export function northTrack(width:number,i:number,open:number):Pt{
   const half=northLeafWidth(width)/2,outer=i>=2
   const closed=outer?width/2-half:half,parked=width/2+half+.012
   return [(i%2?1:-1)*(closed+(parked-closed)*open),outer?-.136:-.170]
@@ -419,7 +419,7 @@ function northFrame(m:Batch,w:number,h:number){
   for(const [y,height] of [[.132,.264],[1.012,.143],[2.465,.101],[h-.037,.074]])
     m.box(0,y,0,w-.112,height,.026,frame,STEEL)
 }
-type Panel={telescoping?:boolean,graduate?:boolean,sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
+export type Panel={telescoping?:boolean,graduate?:boolean,sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
 import {Envelope,exterior,type Pane} from './things/audio-system/panes.ts'
@@ -428,6 +428,7 @@ export class Architecture {
   skyline:CitySkyline
   group=new T.Group()
   live=new Map<Layout,Model>()
+  telescope?:(d:Panel)=>boolean
   glazing=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,side:T.DoubleSide,depthWrite:false})
   doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false})
   constructor(plan:Plan,gfx:Graphics,mobile=false){
@@ -819,6 +820,7 @@ export class Architecture {
         item.group.add(leaf);d.parts.push(leaf)
       }
     }
+    if(d.telescoping&&forced===undefined&&this.telescope?.(d))return
     const step=dt*3.9,old=d.open
     d.open=clamp(d.open+((forced??dist<3.65)?step:-step),0,1)
     if(!fresh&&old===0&&d.open===0)return

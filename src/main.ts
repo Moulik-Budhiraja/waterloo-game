@@ -735,6 +735,7 @@ async function start(){
           if(reaching)life.pose(p,avatar,phys,chase)
           door.resolver.advance(p.elapsed)
           door.solver.advance(dt)
+          if(door.slide)rooms.scan(p,false)
           door.update()
         }else{
           city.resolveStrike(avatar,true)

@@ -8,8 +8,8 @@ import {dt} from '../physics-and-ragdoll/body.ts'
 import {smoothWeight} from '../character-animation/layers.ts'
 
 export const owner='door-handling',limit=1.5,width=domtarDoors.leaf,bar=width-.058
-export type Motion='seated'|'held'|'stroke'|'coast'|'brake'|'waiting'|'return'|'blocked'|'motor'
-export type Volume={x:number,y:number,z:number,r:number,h:number,id:string}
+export type Motion='seated'|'held'|'stroke'|'coast'|'brake'|'waiting'|'return'|'blocked'|'motor'|'stopped'
+export type Volume={x:number,y:number,z:number,r:number,h:number,id:string,eligible?:boolean}
 export type Site={x:number,y:number,z:number,yaw:number}
 export function site(room:Room):Site{
   const [x,z]=room.world(domtarDoors.x,domtarDoors.z)

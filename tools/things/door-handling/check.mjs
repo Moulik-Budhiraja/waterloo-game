@@ -10,7 +10,8 @@ import {athletics} from '../../../src/life-desk.ts'
 import {unionWorld} from '../../../src/union-plan.ts'
 import {local} from '../../../src/geo.ts'
 
-assert.equal(process.argv[2],'1')
+const m2=process.argv[2]==='2'
+assert(m2||process.argv[2]==='1')
 assert(process.argv[3]?.startsWith('/'))
 const dir=resolve(process.argv[3])
 mkdirSync(dir)
@@ -81,9 +82,10 @@ await withViewBuild(dir,async root=>{
       walk.chase.place(yaw,pitch);walk.update(0,true)
       for(let i=0;i<30;i++)walk.update(1/60)
       return walk.doorQA.pose()
-    },poses.find(([n])=>n==='push'))
+    },poses.find(([n])=>n===(m2?'plate':'push')))
     assert.equal(live.leaves[0].q,0)
-    assert.equal(live.offered,'Push')
+    console.log('host setup',live.offered,live.feet)
+    assert.equal(live.offered,m2?'Press':'Push')
     await page.keyboard.down('e')
     await checked(()=>{for(let i=0;i<3;i++)walk.update(1/60)})
     await page.keyboard.up('e')
@@ -97,17 +99,25 @@ await withViewBuild(dir,async root=>{
     writeFileSync(resolve(dir,'host.json'),JSON.stringify({live,...actual},null,2))
     console.log('Host details',JSON.stringify({key:live.offer,choice:actual.contact.choice,position:actual.contact.position,angle:actual.contact.angle}))
     assert.equal(actual.contact.fit,'fit')
-    const selected=actual.end.leaves.find(l=>l.key===actual.contact.choice.key)
-    assert.equal(Math.abs(selected.angle),1.5)
-    assert.equal(actual.end.leaves.find(l=>l!==selected).q,0)
+    if(m2){
+      assert.equal(actual.contact.depth,.002)
+      assert(actual.end.leaves.every(l=>l.q>0))
+    }else{
+      const selected=actual.end.leaves.find(l=>l.key===actual.contact.choice.key)
+      assert.equal(Math.abs(selected.angle),1.5)
+      assert.equal(actual.end.leaves.find(l=>l!==selected).q,0)
+    }
     const logs={}
     const fast=!!process.env.DOOR_SMOKE
+    // Limit only image readbacks on a shared GPU. Always replay the
+    // complete input sequence, including the other approach direction.
+    const pictures=process.env.DOOR_IMAGES?.split(',')
     let run
     const sample=async (name,t,picture=true)=>{
       const row=await checked(t=>walk.doorQA.advanceTo(t),t)
       const id=run+'-'+name
-      if(picture&&!fast){
-        const pair=await checked(detail=>walk.doorQA.capturePair(detail),['push-contact','pull-contact','pull-swing'].includes(id))
+      if(picture&&!fast&&(!pictures||pictures.includes(run))){
+        const pair=await checked(detail=>walk.doorQA.capturePair(detail),['push-contact','pull-contact','pull-swing','plate-contact'].includes(id))
         assert(pair.chase&&pair.wide)
         for(const [key,{image,...camera}] of Object.entries(pair)){
           const bytes=Buffer.from(image.split(',')[1],'base64')
@@ -139,7 +149,7 @@ await withViewBuild(dir,async root=>{
         walk.update(0,true)
         walk.render()
       },{pose,settings})
-      await page.waitForFunction(()=>walk.rooms.active?.group.getObjectByName('ControlFace')&&
+      if(where!=='slide')await page.waitForFunction(()=>walk.rooms.active?.group.getObjectByName('ControlFace')&&
         ['left','right'].every(n=>walk.rooms.active.group.getObjectByName('Domtar inner door · '+n)),null,{timeout:90000})
       await checked(async()=>{
         await capture.ready(['door-handling/ready'])
@@ -147,11 +157,12 @@ await withViewBuild(dir,async root=>{
           throw Error('Door capture adapter unavailable')
       })
       const row=await sample('setup',0)
-      assert(Math.hypot(row.feet[0]-pose[1],row.feet[1]-2.089,row.feet[2]-pose[2])<.001)
+      assert(Math.hypot(row.feet[0]-pose[1],row.feet[1]-(where==='slide'?5.353014:2.089),row.feet[2]-pose[2])<.001)
       assert.equal(row.owners.bodies,4)
+      if(where==='slide'){assert.equal(row.leaves[0].parts.length,4);assert(!row.inside)}
       const state=await checked(()=>[walk.waterloo.value.sky,walk.waterloo.value.minute,
-        walk.rooms.active.level,walk.info().wet,walk.info().blocked,!!walk.avatar.body,walk.p.grounded])
-      assert.deepEqual(state,['Clear',780,1,false,false,true,true])
+        walk.rooms.active?.level??null,walk.info().wet,walk.info().blocked,!!walk.avatar.body,walk.p.grounded])
+      assert.deepEqual(state,['Clear',780,where==='slide'?null:1,false,false,true,true])
       return row
     }
     const advance=t=>checked(t=>walk.doorQA.advanceTo(t),t)
@@ -160,7 +171,7 @@ await withViewBuild(dir,async root=>{
       await page.keyboard[down?'down':'up'](key)
     }
     const tap=async(t,key='e')=>{await edge(t,key,true);await edge(t+.05,key,false)}
-    if(!fast){
+    if(!fast&&!process.env.DOOR_SKIP_TIMING){
       await reset('performance','plate')
       // The two passes use one loaded scene. No update, camera placement,
       // room animation or simulation between them, just the owner binding.
@@ -183,6 +194,39 @@ await withViewBuild(dir,async root=>{
       const perf={unbound,bound,p95Delta:bound.p95-unbound.p95}
       writeFileSync(resolve(dir,'render.json'),JSON.stringify(perf,null,2))
       console.log('performance',JSON.stringify(perf))
+    }
+    if(m2){
+      const {powered}=await import('./powered.mjs')
+      await powered({reset,advance,tap,edge,checked,sample,page})
+      if(pictures&&!fast)for(const name of pictures)assert(logs[name+'-setup']?.wide,'Missing capture for '+name)
+      // A second start from indoors with the bank shut. Exercise the
+      // ordinary host, independent of the return through a closing bank.
+      const interior=await checked(async()=>{
+        walk.doorQA.reset();walk.doorQA.dispose()
+        const angle=-2.6820630717948974
+        if(!await walk.go(5.488019653474011-2.4*Math.sin(angle),111.52673065925114-2.4*Math.cos(angle),angle+Math.PI,.04))
+          throw Error('Indoor travel failed')
+        walk.chase.place(angle+Math.PI,.04);walk.update(0,true)
+        return walk.doorQA.pose()
+      })
+      assert.equal(interior.inside,'AL')
+      assert.equal(interior.leaves[0].q,0)
+      await page.keyboard.down('w')
+      const exit=await checked(()=>{
+        let first
+        for(let i=1;i<=138;i++){
+          walk.update(1/60)
+          if(!first&&walk.doorQA.pose().leaves[0].q>0)first=i/60
+        }
+        return {first,final:walk.doorQA.pose()}
+      })
+      await page.keyboard.up('w')
+      writeFileSync(resolve(dir,'exit.json'),JSON.stringify({interior,...exit},null,2))
+      assert(exit.first>0&&!exit.final.inside)
+      assert.equal(exit.final.leaves[0].q,1)
+      console.log('Indoor start from rest',exit.first,exit.final.feet)
+      assert.deepEqual(errors,[])
+      return
     }
     for(const where of ['push','pull']){
       await reset(where,where)

@@ -88,7 +88,8 @@ function arm(length:number,y:number){
 // survey. Keep the original operator as the sole writer in that case.
 export const domtarPairs=new WeakMap<Room,{
   pose:(left:number,right:number)=>void
-  motor?:(seconds:number)=>void
+  face:T.Group
+  adopt:(active:boolean)=>void
 }>()
 export function domtarEntry(r:Room){
   const m=r.m,{x,z,w,leaf,height}=domtarDoors,base=landing
@@ -133,7 +134,6 @@ export function domtarEntry(r:Room){
     const angle=smooth(0,1,phase)*full
     apply(angle,angle)
   }
-  domtarPairs.set(r,{pose:apply})
   pose(0)
 
   const mount=new T.Group(),face=new T.Group()
@@ -144,24 +144,29 @@ export function domtarEntry(r:Room){
 
   let phase=0,pressed=-1,hold=0,manual=false
   const [px,pz]=r.world(...stand)
-  r.activity.interact(px,r.y+base,pz,words('eng-earth-door.action.press-door-control'),note=>{
+  const button=r.activity.interact(px,r.y+base,pz,words('eng-earth-door.action.press-door-control'),note=>{
     pressed=0
     note(1480,.016,.03,timing.contact)
     note(92,.011,timing.open*.8,timing.contact+.06)
   },1.05,'press',r.yaw+Math.PI)
+  const radius=button.radius
+  let adopted=false
+  domtarPairs.set(r,{pose:apply,face,adopt(active){
+    adopted=active
+    button.radius=active?-1:radius
+    pressed=-1;hold=0;manual=false;face.position.z=0
+  }})
   r.activity.animate((dt,p)=>{
-    const manualPair=domtarPairs.get(r)?.motor
+    if(adopted)return
     if(pressed>=0){
       const last=pressed
       pressed+=dt
       face.position.z=-control.travel*smooth(timing.contact-.05,timing.contact,pressed)*(1-smooth(.43,.56,pressed))
       if(last<timing.contact&&pressed>=timing.contact){
-        if(manualPair)manualPair(timing.hold)
-        else hold=timing.open+timing.hold
+        hold=timing.open+timing.hold
       }
       if(pressed>.6)pressed=-1
     }
-    if(manualPair)return
     hold=Math.max(0,hold-dt)
     let near=false,inside=false,trailing=false
     if(Number.isFinite(p?.x)){

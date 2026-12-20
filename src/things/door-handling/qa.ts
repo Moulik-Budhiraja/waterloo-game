@@ -2,12 +2,14 @@ import {BoxGeometry,Mesh,MeshStandardMaterial,Quaternion,Vector3 as V,type WebGL
 import {presentations} from '../night-light-rendering/live.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {readSocket} from '../character-animation/rig.ts'
-import {frame} from './hand.ts'
+import {frame,platePoint} from './hand.ts'
+import {Bounds} from '../../physics.ts'
+import {local} from '../../geo.ts'
 import {owner,type Volume} from './hinge.ts'
 import type {DoorWorld} from './world.ts'
 
 type Vector=[number,number,number]
-type Options={leaf?:'left'|'right'|'both',locked?:boolean,eye?:Vector,look?:Vector}
+type Options={leaf?:'left'|'right'|'both',locked?:boolean,power?:boolean,eye?:Vector,look?:Vector}
 type View={update:(seconds:number)=>void,render:()=>void,renderer:WebGLRenderer}
 export function fixture(w:DoorWorld){
   const {ctx,solver,resolver}=w,{player:p,camera,avatar}=ctx
@@ -25,7 +27,12 @@ export function fixture(w:DoorWorld){
     if(kind==='none')return
     const crate=kind==='crate',a=w.attempt
     let orientation=new Quaternion()
-    if(!crate){
+    const bank=w.slide
+    if(kind==='slab'&&bank){
+      const {x,z,y,yaw}=bank.at,[u,v]=local(x,z,yaw,0,.76)
+      position=[u,y+1,v]
+      orientation.setFromAxisAngle(new V(0,1,0),yaw)
+    }else if(!crate){
       if(!a)throw Error('Missing approach')
       const x=a.layer.body.bones['Arm'+a.choice.arm].getWorldPosition(new V())
       const y=new V().setFromMatrixPosition(frame(a.leaf,a.choice))
@@ -33,7 +40,7 @@ export function fixture(w:DoorWorld){
       position=x.lerp(y,.5).toArray()
     }
     if(!position)throw Error('Missing obstacle position')
-    const half:Vector=crate?[.2,.2,.2]:[.05,.05,.0025]
+    const half:Vector=bank&&kind==='slab'?[2.1,1,.025]:crate?[.2,.2,.2]:[.05,.05,.0025]
     const result=solver.registerBody({owner:'door-fixture',id:kind,mode:'static',position,orientation:orientation.toArray(),
       accepts:['solid'],level:1,parts:[{id:kind,shape:{kind:'box',half}}]})
     if(!result.ok)throw Error(result.reason)
@@ -43,12 +50,20 @@ export function fixture(w:DoorWorld){
       transparent:kind==='glass',opacity:kind==='glass'?.55:1,roughness:kind==='glass'?.12:.8}))
     mesh.position.fromArray(position);mesh.quaternion.copy(orientation)
     ctx.scene.add(mesh)
+    const previous=ctx.physics.closure
+    let closure:Bounds|undefined
+    if(bank&&kind==='slab'){
+      closure=ctx.physics.closure=new Bounds()
+      closure.box(position[0],position[2],4.2,.05,bank.at.yaw,position[1]-1,2)
+    }
     remove=()=>{
+      if(closure&&ctx.physics.closure===closure)ctx.physics.closure=previous
       result.remove();mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose()
     }
     return result.handle
   }
   function policy(locked:boolean,leaf=options.leaf??'left'){
+    if(w.slide)w.slide.locked=locked
     for(const l of w.leaves){l.enabled=leaf==='both'||leaf===(l.sign===1?'left':'right');l.locked=locked}
   }
   function reset(params:Options={}){
@@ -58,22 +73,29 @@ export function fixture(w:DoorWorld){
     w.reset()
     start=p.elapsed;log.length=0;options=params
     policy(!!params.locked)
+    ;(w.linkage??w.slide)?.supply(params.power??true)
     wide=camera.clone()
     if(params.eye&&params.look){wide.position.set(...params.eye);wide.lookAt(...params.look);wide.updateMatrixWorld(true)}
     resolver.advance(p.elapsed)
     return {generation:w.generation,leaves:w.leaves.length}
   }
   function counters(){
-    return {leaves:w.leaves.length,bodies:solver.states().filter(s=>s.owner===owner).length,
+    return {leaves:w.slide?4:w.leaves.length,bodies:solver.states().filter(s=>s.owner===owner).length,
       providers:resolver.registered,grants:0,saves:log.filter(e=>(e as {event:string}).event==='saved').length}
   }
   function pose(){
     const a=w.attempt,fit=a?.layer.results[0],offer=resolver.current().interact
     const hand=a&&readSocket(a.layer.body,(a.choice.pull?'grip':'palm')+a.choice.arm)
     const tip=a&&readSocket(a.layer.body,'fingertip'+a.choice.arm).position
-    const tipClearance=a&&tip&&tip.clone().sub(a.leaf.grip(a.choice.side))
-      .dot(a.leaf.normal())*a.choice.side+.077-.0225
-    return JSON.parse(JSON.stringify({tipClearance,time:clock(),feet:[p.x,p.y,p.z],heading:p.heading,grounded:p.grounded,
+    const plate=w.plate
+    const station=plate?.face.parent?.getObjectByName('Station')
+    const tipClearance=a&&tip&&(a.choice.part==='plate'
+      ?tip.clone().sub(platePoint(a.leaf,plate?.depth)).dot(a.leaf.normal(0))
+      :tip.clone().sub(a.leaf.grip(a.choice.side)).dot(a.leaf.normal())*a.choice.side+.077-.0225)
+    return JSON.parse(JSON.stringify({inside:ctx.rooms.active?.l.b.ref,level:ctx.rooms.active?.level,depth:plate?.depth,station:station?.getWorldPosition(new V()).toArray(),
+      operator:w.linkage?.motion,arms:w.room?.group.children.filter(x=>x.name.startsWith('Operator arm')).map(x=>{
+        x.updateWorldMatrix(true,false);return x.matrixWorld.toArray()
+      }),tipClearance,time:clock(),feet:[p.x,p.y,p.z],heading:p.heading,grounded:p.grounded,
       offer:offer?.key,offered:offer?.label,action:w.activity.read().action,serial:a?.handle.serial,
       choice:a?.choice,weight:a?.layer.weight,fit:fit?.status,position:fit?.position,angle:fit?.angle,
       socket:hand?.position?.toArray(),target:fit?.target.toArray(),leaves:w.audit('Waterloo'),owners:counters(),
@@ -85,7 +107,7 @@ export function fixture(w:DoorWorld){
     disposed=true;obstruction('none');events();edges();w.cancel('fixture disposed')
     w.detach();w.isolated=false
   }
-  const api={reset,policy,clock,pose,counters,obstruction,dispose,trace:()=>structuredClone(log),
+  const api={reset,policy,power:(on:boolean)=>(w.linkage??w.slide)?.supply(on),clock,pose,counters,obstruction,dispose,trace:()=>structuredClone(log),
     actors:(actors:Volume[])=>{w.occupants=structuredClone(actors)},
     fault:(mode:'unload'|'restore'|'cancel'='cancel')=>{
       if(!w.isolated)throw Error('Reset before fault injection')
@@ -104,7 +126,14 @@ export function fixture(w:DoorWorld){
       return !!solver.falls?.player
     },
     attach({update,render,renderer}:View){
-      return {...api,advanceTo(end:number){
+      return {...api,untilSensor(){
+        const deadline=performance.now()+90000
+        for(let i=0;i<360&&performance.now()<deadline;i++){
+          update(1/120)
+          if(log.some(e=>(e as {event:string}).event==='sensor'))return clock()
+        }
+        throw Error('No qualifying approach')
+      },advanceTo(end:number){
         if(!Number.isFinite(end)||end<clock()-1e-8||end-clock()>60)throw Error('Invalid time')
         const deadline=performance.now()+90000
         while(end-clock()>1e-9){
@@ -129,8 +158,8 @@ export function fixture(w:DoorWorld){
           camera.copy(wide);camera.updateMatrixWorld(true)
           const overview=capture(),a=w.attempt
           if(!detail||!a)return {chase,wide:overview}
-          const hand=new V().setFromMatrixPosition(frame(a.leaf,a.choice))
-          const normal=a.leaf.normal().multiplyScalar(a.choice.side)
+          const hand=new V().setFromMatrixPosition(frame(a.leaf,a.choice,w.plate?.depth))
+          const normal=a.leaf.normal(a.choice.part==='plate'?0:a.leaf.q).multiplyScalar(a.choice.side)
           const lateral=new V(Math.cos(a.leaf.yaw()),0,-Math.sin(a.leaf.yaw()))
           camera.position.copy(hand).addScaledVector(lateral,.73).addScaledVector(normal,.53)
           camera.position.y+=.24
@@ -143,7 +172,7 @@ export function fixture(w:DoorWorld){
     }}
   ctx.onCleanup(dispose)
   ctx.onCleanup(registerCapture(owner,{prepare:params=>reset(params as Options),
-    async ready(){if(!avatar.body||!w.leaves.length||!ctx.rooms.active?.group.getObjectByName('ControlFace'))throw Error('Door not ready')},
-    target:()=>w.leaves[0].grip(1).toArray(),observe:pose,dispose}))
+    async ready(){if(!avatar.body||!w.slide&&(!w.leaves.length||!ctx.rooms.active?.group.getObjectByName('ControlFace')))throw Error('Door not ready')},
+    target:()=>w.slide?new V().copy(w.slide.at).toArray():w.leaves[0].grip(1).toArray(),observe:pose,dispose}))
   return api
 }

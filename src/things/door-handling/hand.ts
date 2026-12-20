@@ -1,17 +1,26 @@
 import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {hand} from '../held-props-and-grips/index.ts'
 import {Matrix4,Quaternion,Vector3 as V} from 'three'
-import {clamp,wrap} from '../../geo.ts'
+import {clamp,wrap,local} from '../../geo.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {View} from '../interaction-arbitration/index.ts'
 import {describeBody,readSocket,type Body,type Side} from '../character-animation/rig.ts'
 import {fitContact,type Target} from '../character-animation/hands.ts'
 import {masks,owns,playLayer,setTargets,smoothWeight,stopLayer,type Layer} from '../character-animation/layers.ts'
 import {reach} from '../character-animation/feet.ts'
+import {control,domtarDoors,landing} from '../../eng-earth-door.ts'
 import {Leaf,owner} from './hinge.ts'
 
 export type Choice={side:number,arm:Side,pull:boolean,closing:boolean,height:number,stance:number[],part:string}
-export function frame(l:Leaf,c:Choice){
+export function platePoint(l:Leaf,depth=0){
+  const {x,y,z,yaw}=l.at
+  const [u,v]=local(x,z,yaw,control.x-domtarDoors.x,control.z-domtarDoors.z+control.projection-depth)
+  return new V(u,y+control.y-landing,v)
+}
+export function frame(l:Leaf,c:Choice,depth=0){
+  if(c.part==='plate')return new Matrix4().makeRotationY(l.at.yaw)
+    .multiply(new Matrix4().makeRotationX(-.12))
+    .multiply(new Matrix4().makeRotationY(c.arm==='R'?-Math.PI/2:Math.PI/2)).setPosition(platePoint(l,depth))
   const {side,arm,pull}=c,normal=l.normal()
   const p=l.grip(side).addScaledVector(normal,side*(pull?.002:.0125))
   p.y=l.at.y+c.height
@@ -36,6 +45,20 @@ function fits(body:Body,c:Choice,point:V){
 function path(ctx:Context,l:Leaf,c:Choice,from:V,to:V,radius:number,carried=false){
   const solver=ctx.physics.bodies
   if(!solver)return 0
+  if(c.part==='plate'){
+    // The disc projects less than one hand radius from the backing pier.
+    // Keep the centre ray solid to the very end. Only the pad can overlap
+    // the backing in the last radius along the approach normal.
+    const n=l.normal(0),gap=from.clone().sub(to).dot(n)
+    const filter={sensors:false,test:(h:{id:string,owner:string})=>!(h.id==='player'&&h.owner.startsWith('rig/'))}
+    const direct=solver.ray(from.toArray(),to.toArray(),filter)[0]
+    if(direct)return direct.fraction
+    const fraction=gap>radius?1-radius/gap:0
+    const end=from.clone().lerp(to,fraction)
+    const hit=solver.sweep({kind:'sphere',radius},{position:from.toArray()},{position:end.toArray()},
+      {...filter,test:h=>filter.test(h)&&(fraction>0||h.owner!=='world')})[0]
+    return hit&&hit.fraction*fraction
+  }
   // Leave the far handle and the rest of the very same leaf solid.
   return solver.sweep({kind:'sphere',radius},{position:from.toArray()},{position:to.toArray()},
     {sensors:false,test:(h,part)=>!(h.id==='player'&&h.owner.startsWith('rig/'))&&
@@ -49,33 +72,43 @@ export function occupied(ctx:Context,arm:Side){
   if(assigned.length)return assigned.some(item=>item.grip===2||hand(item,'player')===arm)
   return load?.hands===1&&arm===(load.kind==='satchel'?'L':'R')
 }
-export function choose(ctx:Context,l:Leaf,v:View){
+export function choose(ctx:Context,l:Leaf,v:View,plate=false){
   const {avatar,player:p,physics}=ctx,body=avatar.body
   if(!body||body.released||body.controlled||!p.grounded||!l.enabled||Math.abs(p.y-l.at.y)>.30)return
   const delta=new V(p.x-l.pivot[0],0,p.z-l.pivot[1]),d=delta.dot(l.normal())
-  const side=Math.abs(d)<1e-7?l.face:Math.sign(d)
+  const side=plate?1:Math.abs(d)<1e-7?l.face:Math.sign(d)
   if(!side)return
-  l.face=side
-  const aim=l.grip(side),dx=aim.x-p.x,dz=aim.z-p.z
+  if(!plate)l.face=side
+  const aim=plate?platePoint(l):l.grip(side),dx=aim.x-p.x,dz=aim.z-p.z
   if(Math.hypot(dx,dz)>1.2||dx*Math.sin(p.heading)+dz*Math.cos(p.heading)>1e-8)return
-  const closing=l.motion!=='return'&&l.q>=.5,pull=closing?side>0:side<0
+  if(plate&&dx*Math.sin(l.at.yaw)+dz*Math.cos(l.at.yaw)>=0)return
+  const closing=!plate&&l.motion!=='return'&&l.q>=.5,pull=!plate&&(closing?side>0:side<0)
   const ray=v.ray,len=ray.x**2+ray.z**2
   const along=len?((aim.x-v.lens.x)*ray.x+(aim.z-v.lens.z)*ray.z)/len:0
-  const height=len?clamp(v.lens.y+along*ray.y-l.at.y,.89,1.07):.98
+  const height=plate?control.y-landing:len?clamp(v.lens.y+along*ray.y-l.at.y,.89,1.07):.98
   aim.y=l.at.y+height
   const list:{choice:Choice,cost:number}[]=[]
   for(const arm of ['R','L'] as const){
     if(owns(body,'Hand'+arm)||occupied(ctx,arm))continue
     const socket=readSocket(body,(pull?'grip':'palm')+arm)
     const bone=body.bones['Hand'+arm],start=socket.position??bone.getWorldPosition(new V())
-    const c:Choice={side,arm,pull,closing,height,stance:[p.x,p.y,p.z],part:'grip/'+side}
+    const c:Choice={side,arm,pull,closing,height,stance:[p.x,p.y,p.z],part:plate?'plate':'grip/'+side}
     const goal=wrist(body,l,c),shoulder=body.bones['Arm'+arm].getWorldPosition(new V())
+    if(plate){
+      // Account for the same forward bend used by the reach clip. The
+      // forearm still has to fit the measured bones at final contact.
+      const spine=body.bones.Spine.getWorldPosition(new V())
+      const height=shoulder.y-spine.y
+      goal.addScaledVector(l.normal(0),height*Math.sin(.27))
+      goal.y+=height*(1-Math.cos(.27))
+    }
     if(!fits(body,c,goal)){
-      const stand=aim.clone().addScaledVector(l.normal(),side*.42)
-      stand.addScaledVector(new V(Math.cos(l.yaw()),0,-Math.sin(l.yaw())),(arm==='R'?-1:1)*side*.19)
+      const stand=aim.clone().addScaledVector(plate?l.normal(0):l.normal(),side*(plate?.35:.42))
+      const yaw=plate?l.at.yaw:l.yaw()
+      stand.addScaledVector(new V(Math.cos(yaw),0,-Math.sin(yaw)),(arm==='R'?-1:1)*side*.19)
       stand.y=p.y
       const step=stand.clone().sub(new V(p.x,p.y,p.z))
-      if(step.length()>.30||!fits(body,c,goal.clone().sub(step))||
+      if(step.length()>(plate?.25:.30)||!fits(body,c,goal.clone().sub(step))||
         physics.blocked(stand.x,p.y+.14,stand.z,.299,1.56)||Math.abs(physics.height(stand.x,stand.z)-p.y)>.30)continue
       c.stance=stand.toArray()
     }
@@ -86,19 +119,30 @@ export function choose(ctx:Context,l:Leaf,v:View){
   const choice=list.sort((a,b)=>a.cost-b.cost)[0]?.choice
   return choice&&{choice,aim}
 }
-export function reachLayer(ctx:Context,l:Leaf,c:Choice,token:string){
+export function reachLayer(ctx:Context,l:Leaf,c:Choice,token:string,depth=()=>0){
   const body=ctx.avatar.body!,start=ctx.player.elapsed
   // A previous layer can leave an old IK target in the elbow solver.
   // The first sweep of a new reach starts at the live hand.
   let first=readSocket(body,(c.pull?'grip':'palm')+c.arm).position
   let last=new V().setFromMatrixPosition(frame(l,c))
   const assisted=Math.hypot(ctx.player.x-c.stance[0],ctx.player.z-c.stance[2])>1e-6
+  const plate=c.part==='plate'
+  const weight=()=>{
+    const age=ctx.player.elapsed-start+1e-10
+    return smoothWeight(plate&&age>.15?.5+(age-.15)/.2:age/.3)
+  }
   const current=()=>{
-    const matrix=frame(l,c),p=ctx.player
-    if(assisted&&p.elapsed-start<.30-1e-9){
+    const matrix=frame(l,c,depth()),p=ctx.player
+    if(assisted&&p.elapsed-start<(c.part==='plate'?.25:.30)-1e-9){
       // During the assisted step the approach travels with the shoulder.
       // At the marker always test the actual hardware, even if blocked.
       matrix.elements[12]+=p.x-c.stance[0];matrix.elements[14]+=p.z-c.stance[2]
+    }
+    if(plate&&weight()<1){
+      const n=l.normal(0),remaining=1-weight()
+      matrix.elements[12]+=n.x*.12*remaining
+      matrix.elements[13]+=.055*remaining
+      matrix.elements[14]+=n.z*.12*remaining
     }
     return matrix
   }
@@ -113,8 +157,10 @@ export function reachLayer(ctx:Context,l:Leaf,c:Choice,token:string){
       last=b.clone()
       return path(ctx,l,c,origin,b,r,carried)
     }}
-  const action=playLayer(body,{token,start,rate:1,kind:'held',mask:masks[c.arm],loop:true,
-    clip:{duration:1},envelope:()=>smoothWeight((ctx.player.elapsed-start+1e-10)/.3)})
+  const mask=plate?{...masks[c.arm],Spine:1}:masks[c.arm]
+  const lean=plate?{Spine:new Quaternion().setFromAxisAngle(new V(1,0,0),-.27)}:undefined
+  const action=playLayer(body,{token,start,rate:1,kind:'held',mask,loop:true,
+    clip:{duration:1,sample:lean?()=>lean:undefined},envelope:weight})
   if(!action.accepted)return
   setTargets(action.layer,[target])
   return action.layer
@@ -147,7 +193,7 @@ export function assist(ctx:Context,l:Leaf,c:Choice,dt:number,tapping:boolean){
     !ctx.people.selected.some(a=>Math.hypot(a.x-x,a.z-z)<.60&&Math.abs(a.y-y)<1.74))
   // Align the working shoulder with the patch. Aiming the sternum
   // instead would carry the already aligned wrist past a meeting stile.
-  const pad=l.grip(c.side),a=p.heading,offset=c.arm==='R'?.192:-.192
+  const pad=c.part==='plate'?platePoint(l):l.grip(c.side),a=p.heading,offset=c.arm==='R'?.192:-.192
   const dx=p.x+offset*Math.cos(a)-pad.x,dz=p.z-offset*Math.sin(a)-pad.z
   const turn=wrap(Math.atan2(dx,dz)-a)
   if(Math.abs(turn)>.001)p.heading+=clamp(turn,-6*dt,6*dt)
