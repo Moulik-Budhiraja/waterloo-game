@@ -12,7 +12,9 @@ import {preferences} from './preferences.mjs'
 import {porter,routes,recover} from './routes.mjs'
 import {measure} from './measure.mjs'
 
-assert.equal(process.argv[2],'1')
+import {milestone,conversation,registry} from './milestone.mjs'
+const second=process.argv[2]==='2'
+assert(second||process.argv[2]==='1')
 const out=resolve(process.argv[3])
 const outside=path=>assert(path!==process.cwd()&&!path.startsWith(process.cwd()+sep))
 outside(out);outside(realpathSync(resolve(out,'..')))
@@ -75,7 +77,7 @@ await withViewBuild(out,async root=>{
       assert.equal(await page.evaluate(()=>[...walk.sound.engine.layers.values()].filter(l=>l.started).length),4)
     }
     const snap=async name=>save(name+'.jpg',await page.screenshot({type:'jpeg',quality:90}))
-    const fixture={page,ready,pose,running,enable,snap,report,O,P}
+    const fixture={page,ready,pose,running,enable,snap,report,O,P,second}
     await page.goto(url,{timeout:120000});await ready()
     await preferences(fixture)
     await measure(fixture)
@@ -84,6 +86,18 @@ await withViewBuild(out,async root=>{
     await recover(fixture)
     assert.deepEqual(report.errors,[])
     console.log('Passed milestone 1')
+    if(second){
+      // Start the pressure probes with dry actors and fresh producer state,
+      // independent of the lake dive and startup fault sequence.
+      await page.evaluate(()=>walk.things.flush())
+      await page.reload({timeout:120000});await ready()
+      report.registry=registry(report.entrances)
+      await milestone(fixture)
+      await page.close()
+      for(const spoken of [false,true])await conversation(browser,url,report,spoken,save)
+      assert.deepEqual(report.errors,[])
+      console.log('Passed milestone 2')
+    }
   }catch(error){
     if(page&&!page.isClosed())await page.screenshot({path:resolve(out,'failure.jpg')}).catch(()=>{})
     throw error

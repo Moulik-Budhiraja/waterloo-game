@@ -1,3 +1,8 @@
+import {consumers} from './consumers.ts'
+import {exclusions,phrases} from './phrases.ts'
+import {pressure,paths,steals,travel} from './pressure.ts'
+import {renderSpeech,renderInsert} from './render.ts'
+import {spatialBench} from '../../../src/things/audio-system/acoustic-qa.ts'
 import {AudioService,buses,graph} from '../../../src/things/audio-system/index.ts'
 import {Mix,factsOf,submerged,type Patch,type Snapshot} from '../../../src/things/audio-mix-and-priorities/index.ts'
 import type {Context} from '../../../src/things/feature-modules/index.ts'
@@ -25,6 +30,21 @@ export function bindQA(ctx:Context,mix:Mix,ui:Ui,text:TextService,resample:()=>v
     undo=()=>{if(Storage.prototype.setItem===fail)Storage.prototype.setItem=original}
   }
   const api={
+    standalone:mix.standalone.bind(mix),
+    capacity:(count:number)=>mix.setLimit(count),
+    speech:(reverse=false)=>renderSpeech(text,reverse),
+    insert:(stage:'accessibility'|'world',factor:number)=>renderInsert(text,stage,factor),
+    exclusions:()=>exclusions(text),
+    phrases:(seek=false)=>phrases(text,seek),consumers:()=>consumers(text),
+    pressure:(reverse=false)=>pressure(text,reverse),
+    paths:()=>paths(text),steals:()=>steals(text),
+    travel:(mode:Parameters<typeof travel>[1])=>travel(text,mode),
+    bench:(limit:number)=>spatialBench(sound.service!,a=>{
+      const facts=factsOf(ctx.rooms.active?1:0)
+      const bound=new Mix(a,text,undefined,()=>{},facts)
+      bound.setLimit(limit)
+      return {sample:()=>bound.sample(facts,a.pose.ear.y),stop:()=>bound.stop()}
+    }),
     reset(){off?.();trace.length=0;undo?.();mix.reset();resample()},
     pose:(...args:Parameters<ReturnType<typeof audioQA>['pose']>)=>audio().pose(...args),
     step:(dt:number)=>audio().step(dt),

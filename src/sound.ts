@@ -2,7 +2,7 @@ import type {SoundAssets,Occurrence} from './things/sound-asset-pipeline/index.t
 import {copy} from './things/localized-text-system/screen.ts'
 import type {Sample} from './things/environment-state/local.ts'
 import {roomPoint} from './things/environment-state/geometry.ts'
-import {AudioService,type Point,type Handle,type Family,type Bus,type Source} from './things/audio-system/index.ts'
+import {AudioService,type Point,type Handle,type Family,type Bus,type Source,type Role} from './things/audio-system/index.ts'
 import {bell} from './trail.ts'
 import {Vector3,type Camera} from 'three'
 import {larchPaving} from './larch-entrance.ts'
@@ -121,10 +121,12 @@ class Stage {
     h.start({loop:true})
     return h
   }
-  shot(kind:string,place:Point|undefined,bus:Bus,delay:number,make:(input:AudioNode,at:number,occurrence:Occurrence)=>AudioScheduledSourceNode[],R=32,family?:Family,contact?:{surface:ReturnType<typeof floorType>,coatings:ReturnType<Sample>},event?:Contact){
+  shot(kind:string,place:Point|undefined,bus:Bus,delay:number,make:(input:AudioNode,at:number,occurrence:Occurrence)=>AudioScheduledSourceNode[],R=32,family?:Family,contact?:{surface:ReturnType<typeof floorType>,coatings:ReturnType<Sample>}|{role:Role},event?:Contact){
     if(!this.active)return
     const key=kind+'-'+ ++this.serial,occurrence={owner:'legacy',key}
-    const h=this.service.register('legacy',key,{kind,point:place,bus,R,family,...contact,asset:{instrument:(_,input,t)=>{
+    const role=contact&&'role' in contact?contact.role:event?.category==='bell'?'environment':'player'
+    const material=contact&&'surface' in contact?contact:undefined
+    const h=this.service.register('legacy',key,{kind,point:place,bus,R,family,...material,mix:{role},asset:{instrument:(_,input,t)=>{
       const nodes=make(input,t,occurrence)
       const ended=Promise.all(nodes.map(n=>new Promise<void>(done=>n.onended=()=>done()))).then(()=>{})
       return {ended,stop:()=>{for(const n of nodes)n.stop()}}
@@ -269,7 +271,7 @@ class Stage {
       u.filter.frequency.setTargetAtTime(348+q.speed*1136,t,lag)
     }
   }
-  piano(hz:number,vol:number,duration:number,delay=0,place=this.service.pose.ear,bus:Bus='music',R=32,event?:Contact){
+  piano(hz:number,vol:number,duration:number,delay=0,place=this.service.pose.ear,bus:Bus='music',R=32,event?:Contact,role:Role=bus==='music'?'programme':'player'){
     const c=this.ctx
     this.shot('piano',place,bus,delay,(input,t)=>{
       const keys=[]
@@ -285,7 +287,7 @@ class Stage {
         key.start(t);key.stop(end+.008)
       }
       return keys
-    },R,undefined,undefined,event)
+    },R,undefined,{role},event)
   }
   private owner:Sound
   constructor(c:AudioContext,service:AudioService,owner:Sound,assets:SoundAssets,expired:(error:Error)=>void) {
@@ -332,7 +334,7 @@ class Stage {
     const load=async(key:Layer)=>{
       const gain=c.createGain(),position=c.createStereoPanner()
       gain.connect(position)
-      const handle=this.channel(key,position,{kind:key,bus:'ambience',gain:0,family:'beds'})
+      const handle=this.channel(key,position,{kind:key,bus:'ambience',gain:0,family:'beds',mix:{crowd:key==='hall'}})
       const chan={gain,position,handle,started:false}
       this.layers.set(key,chan)
       const source=c.createBufferSource()
@@ -392,7 +394,7 @@ class Stage {
     this.tone(622,.031,.596,.137,1,null,'interface',undefined,event)
   }
   picnic(beat:number,music:number,point:Point){
-    this.piano([294,370,440,554,494,440,370,330][beat%8],music===2?.046:.009,.32,0,point,'music',18)
+    this.piano([294,370,440,554,494,440,370,330][beat%8],music===2?.046:.009,.32,0,point,'music',18,undefined,'ordinary')
   }
   elevator(up:boolean,place=this.service.pose.ear){
     const event:Contact={category:'elevator'}

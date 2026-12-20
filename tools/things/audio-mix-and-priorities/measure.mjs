@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 const close=(a,b,epsilon=.00001)=>assert(Math.abs(a-b)<epsilon,JSON.stringify({actual:a,expected:b}))
 const cuts=[[1,1,1,1,1,1,.5],[1,.8,.4,1,1,1,1],[1,.8,.6,.5,.5,1,.6],
   [.5,.5,.4,.5,.25,1,.25],[1,.6,.5,.6,.6,1,.5],[0,0,0,0,0,0,0]]
-export async function measure({page,pose,O,P,report,snap}){
+export async function measure({page,pose,O,P,report,snap,second}){
   for(const [name,at] of [['O',O],['P',P]]){
     const info=await pose(at)
     close(info.ear,name==='O'?8.363:8.388,.001)
@@ -27,6 +27,15 @@ export async function measure({page,pose,O,P,report,snap}){
         calls:a.calls,triangles:a.triangles,deltas:[b.calls-a.calls,b.triangles-a.triangles,
           a.pixels.reduce((m,x,i)=>Math.max(m,Math.abs(x-b.pixels[i])),0)]}
     },name)
+    if(second){
+      v.policy=[]
+      for(const limit of [32,48]){
+        const r=await page.evaluate(n=>walk.mixQA.bench(n),limit)
+        v.policy.push({limit,ms:r.median,active:r.active.length,remaining:r.remaining})
+        console.log('Policy bench',name,limit,r.median,r.active.length)
+        assert(r.median<1000&&r.active.length===limit&&!r.remaining)
+      }
+    }
     await snap(name+'-wide')
     await page.evaluate(()=>{restoreCamera();walk.render()})
     console.log(name,v)

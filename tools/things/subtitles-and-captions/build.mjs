@@ -21,7 +21,7 @@ export async function withGame(out,run){
         b.onLoad({filter:/feature-modules\/catalog\.ts$/},()=>({
           contents:"import {inject} from '../../../tools/things/subtitles-and-captions/fixture.mjs'\n"+
             catalogSource().replace('export function catalogue','function game')+
-            '\nexport function catalogue(){return inject(game())}',
+            '\nexport function catalogue(){return inject(game().filter(item=>item.id!=="audio-mix-and-priorities"))}',
           loader:'ts',resolveDir:resolve('src/things/feature-modules')
         }))
       }},{

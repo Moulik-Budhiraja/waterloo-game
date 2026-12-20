@@ -2,7 +2,7 @@ import type {Thing,Context} from '../feature-modules/index.ts'
 import type {AudioService} from '../audio-system/index.ts'
 import type {TextService} from '../localized-text-system/index.ts'
 import type {Ui} from '../ui-framework/index.ts'
-import {session} from './session.ts'
+import {session,type Session} from './session.ts'
 import {accepts} from './index.ts'
 import {band,type Timer} from './band.ts'
 import {menu} from './menu.ts'
@@ -14,6 +14,9 @@ const foreground:Timer={
     const id=window.setTimeout(fn,ms)
     return ()=>clearTimeout(id)
   }
+}
+export function observeAudio(audio:Pick<AudioService,'observe'|'muted'>,state:Session){
+  return audio.observe(cue=>state.receive(cue,cue.phase==='end'&&(cue.interrupted||audio.muted(cue.bus))))
 }
 export function setup(ctx:Context,timer=foreground,camera=projection(ctx.camera)){
   const ui=ctx.get<Ui>('ui-framework'),audio=ctx.get<AudioService>('audio-system')
@@ -48,7 +51,7 @@ export function setup(ctx:Context,timer=foreground,camera=projection(ctx.camera)
   ctx.sound.captions=hooks
   ctx.onCleanup(()=>{if(ctx.sound.captions===hooks)ctx.sound.captions=previous})
   window.addEventListener('resize',pose,options)
-  ctx.onCleanup(audio.observe(cue=>state.receive(cue,cue.phase==='end'&&audio.muted(cue.bus))))
+  ctx.onCleanup(observeAudio(audio,state))
   state.start()
   for(const cue of audio.activeCues())state.receive({...cue,phase:'start'})
   return {service:state.service,update:state.tick,save:state.save,teardown:state.stop}

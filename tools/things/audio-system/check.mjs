@@ -389,7 +389,7 @@ async function checks(page,pose,O,P,save,wait,wav){
   })
   assert.deepEqual(retries,[2,'rejected','rejected'])
   await pose(O)
-  const pool=await page.evaluate(async()=>{
+  const pool=await page.evaluate(()=>walk.mixQA.standalone(async()=>{
     const a=walk.sound.service,c=walk.sound.engine.ctx
     const leases=['road','rail','footsteps','beds'].map(f=>a.replace(f))
     const wait=ms=>new Promise(done=>setTimeout(done,ms))
@@ -412,7 +412,7 @@ async function checks(page,pose,O,P,save,wait,wav){
     await wait(100);const remaining=a.stats().handles-base
     for(const remove of leases)remove()
     return {full,reduced,restored,remaining}
-  })
+  }))
   const wanted=n=>[...Array.from({length:n-1},(_,i)=>String(i).padStart(3,'0')),'255']
   save('pool',pool)
   assert.deepEqual(pool.full,wanted(48));assert.deepEqual(pool.reduced,wanted(32))
@@ -515,7 +515,7 @@ async function consumers(page,pose,O,P,save,wait){
   const ids=load().filter(i=>i.deps.includes('audio-system')).map(i=>i.id)
   assert(ids.length>=19)
   await pose(O)
-  const live=await page.evaluate(async ids=>{
+  const live=await page.evaluate(ids=>walk.mixQA.standalone(async()=>{
     const {plan,sound}=walk,a=sound.service,c=sound.engine.ctx,{data}=plan
     const counts=[plan.layouts.length,...['road','stream'].map(t=>data.streets.filter(s=>s.type===t).length),data.areas.filter(s=>s.type==='water').length]
     const check=v=>{if(!v)throw Error('consumer failed '+id)}
@@ -570,7 +570,7 @@ async function consumers(page,pose,O,P,save,wait){
       check(a.stats().handles===base&&!a.surfaces.size&&!a.zones.size&&!a.leases.size&&!a.selector)
     }
     return {counts,ids,loaded:plan.layouts.map(l=>l.b.id)}
-  },ids)
+  }),ids)
   // The streaming plan now contains the resident squares only. Keep testing
   // their live plates above, and apply the original city-wide threshold to
   // every layout of the complete campus using the same production query.

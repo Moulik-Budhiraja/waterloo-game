@@ -47,14 +47,41 @@ export function impulse(rate:number,r:Response){
   return data
 }
 const key=(r:Response)=>[r.delay,r.decay,r.wet].join('/')
+export type InsertStage='world'|'accessibility'
+export type Insert=(context:BaseAudioContext,input:GainNode,output:GainNode)=>()=>void
 export function graph(c:BaseAudioContext,output:AudioNode){
   const sum=c.createGain(),scale=c.createGain(),limit=c.createWaveShaper()
   scale.gain.value=.125
   limit.curve=curve
-  sum.connect(scale).connect(limit).connect(output)
+  const world=c.createGain()
+  world.connect(sum).connect(scale).connect(limit).connect(output)
+  // Keep the bypass intact until a complete stereo path has been built.
+  function insert(stage:InsertStage,factory:Insert){
+    const [from,to]=stage==='world'?[world,sum]:[sum,scale]
+    const input=c.createGain(),out=c.createGain()
+    input.channelCount=out.channelCount=2
+    input.channelCountMode=out.channelCountMode='explicit'
+    let dispose:(()=>void)|undefined
+    try{
+      dispose=factory(c,input,out)
+      if(typeof dispose!=='function')throw TypeError('Missing insert disposer')
+      out.connect(to);from.connect(input);from.disconnect(to)
+    }catch(error){
+      input.disconnect();out.disconnect()
+      if(typeof dispose==='function')try{dispose()}catch{}
+      throw error
+    }
+    return ()=>{
+      if(!dispose)return
+      from.disconnect(input);from.connect(to)
+      input.disconnect();out.disconnect()
+      const remove=dispose;dispose=undefined
+      try{remove()}catch{}
+    }
+  }
   const channels=new Map(buses.map(bus=>{
     const dry=c.createGain(),wet=c.createGain()
-    dry.connect(sum)
+    dry.connect(bus==='interface'?sum:world)
     return [bus,{dry,wet,set:ramp(dry.gain)}] as const
   }))
   const buffers=new Map<string,AudioBuffer>()
@@ -115,7 +142,7 @@ export function graph(c:BaseAudioContext,output:AudioNode){
     if(!banks.has(id))banks.set(id,bank(r))
     for(const [k,b] of banks)b.set(+(id===k),t,snap)
   }
-  return {channels,master:ramp(sum.gain),sum,profile,clear,weight:(r:Response,t:number)=>banks.get(key(r))?.weight(t)??0,
+  return {channels,insert,master:ramp(sum.gain),sum,profile,clear,weight:(r:Response,t:number)=>banks.get(key(r))?.weight(t)??0,
     voice(bus:Bus,spatial:boolean,send:number){
       const input=c.createGain(),channel=channels.get(bus)!,wet=c.createGain()
       let tail:AudioNode=input,position:((side:number,t:number,s:number)=>void)|undefined

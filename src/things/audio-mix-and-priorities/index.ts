@@ -1,6 +1,9 @@
-import {buses,type AudioService,type Bus} from '../audio-system/index.ts'
+import {buses,type AudioService,type Bus,type Insert,type InsertStage,type MixInfo} from '../audio-system/index.ts'
 import {silverLevel} from '../../park-lake-plan.ts'
 import {ref,type TextService} from '../localized-text-system/index.ts'
+
+import {select,Speech,audit,type Catalogue} from './policy.ts'
+export type {MixInfo,Role,Span,Spoken,Recording,Insert,InsertStage} from '../audio-system/index.ts'
 
 export const channels=['master',...buses] as const
 export type Channel=typeof channels[number]
@@ -62,37 +65,118 @@ export class Mix {
   private listeners=new Set<(state:Snapshot)=>void>()
   private notifying=false
   private queue:(()=>void)[]=[]
-  constructor(audio:AudioService,text:TextService,saved:unknown,checkpoint:()=>void,facts:Facts){
+  private budget=48
+  private speech=new Speech()
+  private unbind!:()=>void
+  private leases=new Set<()=>void>()
+  private surface?:()=>number|undefined
+  private seat?:()=>string|undefined
+  private last:Facts
+  private ear=0
+  private previous=''
+  private radio=false
+  private assets?:Catalogue
+  constructor(audio:AudioService,text:TextService,saved:unknown,checkpoint:()=>void,facts:Facts,assets?:Catalogue){
     this.audio=audio
     this.text=text
     this.checkpoint=checkpoint
     this.committed=accepts(saved)?structuredClone(saved):defaults()
-    this.mask=maskOf(facts)
-    this.apply()
+    this.mask=maskOf(facts);this.last={...facts};this.assets=assets
+    audio.batchLevels(()=>{this.bind();this.apply()})
+  }
+  private bind(){
+    const refresh=()=>this.audio.refresh()
+    this.unbind=this.audio.setPolicy(list=>select(list,this.budget),{
+      limit:()=>this.budget,
+      audit:(bus,info)=>audit(this.assets,bus,info),
+      resolve:(time,live,reset)=>{
+        this.radio=live.some(v=>v.bus==='radio')
+        return this.speech.resolve(time,live,reset,refresh)
+      },
+      changed:()=>{
+        if(this.stopped||!this.listeners.size)return
+        const key=JSON.stringify([this.audio.stats(),this.receivers(),this.speech.radio])
+        if(key===this.previous)return
+        this.previous=key
+        if(!this.notifying)this.changed(false)
+      }
+    })
+  }
+  // Private spatial replays must be able to install and remove their own
+  // exclusive selector, then restore the production policy even on failure.
+  async standalone<T>(run:()=>Promise<T>){
+    if(this.stopped||!['localhost','127.0.0.1'].includes(location.hostname)||
+      !new URLSearchParams(location.search).has('qa'))throw Error('Not a mixer replay')
+    this.unbind();this.speech.clear()
+    try{return await run()}finally{if(!this.stopped)this.audio.batchLevels(()=>{this.bind();this.apply()})}
+  }
+  private receivers(){
+    return this.radio?this.audio.activeCues().filter(c=>c.bus==='radio'&&c.gain>0)
+      .map(({owner,key,sequence,gain})=>({owner,key,sequence,gain})):[]
+  }
+  setLimit(count:number){
+    if(this.stopped||!Number.isInteger(count)||count<32||count>48)return false
+    if(this.notifying){this.queue.push(()=>this.setLimit(count));return true}
+    if(count!==this.budget){this.budget=count;this.changed()}
+    return true
+  }
+  private own(remove:()=>void){
+    const release=()=>{if(this.leases.delete(release))remove()}
+    this.leases.add(release)
+    return release
+  }
+  describe(owner:string,key:string,info:MixInfo){
+    if(this.stopped||!owner.trim()||!key.trim())throw Error('Invalid mix description')
+    return this.own(this.audio.describe(owner,key,info))
+  }
+  insert(owner:string,stage:InsertStage,factory:Insert){
+    if(this.stopped||!owner.trim())throw Error('Invalid mix insert')
+    return this.own(this.audio.insert(stage,factory))
+  }
+  water(owner:string,sample:()=>number|undefined){
+    if(this.stopped||!owner.trim()||this.surface)throw Error('Invalid water provider')
+    this.surface=sample;this.sample(this.last)
+    return this.own(()=>{this.surface=undefined;this.sample(this.last)})
+  }
+  cabin(owner:string,sample:()=>string|undefined){
+    if(this.stopped||!owner.trim()||this.seat)throw Error('Invalid seat provider')
+    this.seat=sample;this.sample(this.last)
+    return this.own(()=>{this.seat=undefined;this.sample(this.last)})
   }
   private apply(){
     const levels=this.draft??this.committed,policy=table[this.mask]
     this.audio.batchLevels(()=>{
       this.audio.setMaster(gain(levels.master))
-      for(const bus of buses)this.audio.setBus(bus,gain(levels[bus]),policy[bus],1)
+      for(const bus of buses)this.audio.setBus(bus,gain(levels[bus]),policy[bus],bus==='radio'?this.speech.radio:1)
     })
   }
-  private changed(){
+  private changed(write=true){
     this.notifying=true
     try{
-      this.apply()
+      if(write)this.apply()
       for(const fn of [...this.listeners]){
         if(this.listeners.has(fn))try{fn(this.read())}catch{}
       }
     }finally{this.notifying=false}
     while(this.queue.length)this.queue.shift()!()
   }
-  sample(facts:Facts){
-    const mask=maskOf(facts)
+  sample(facts:Facts,ear=this.ear){
     if(this.stopped)return
+    this.ear=ear;this.last={...facts}
     // Queue both edges of a short interruption, even if the second one
     // currently matches the snapshot being delivered.
-    if(this.notifying){this.queue.push(()=>this.sample(factsOf(mask)));return}
+    if(this.notifying){const copy={...facts};this.queue.push(()=>this.sample(copy,ear));return}
+    const current={...facts}
+    if(this.surface)try{
+      const y=this.surface()
+      if(y===undefined)current.underwater=false
+      else if(Number.isFinite(y))current.underwater=ear<y
+    }catch{}
+    if(this.seat)try{
+      const id=this.seat()
+      if(typeof id==='string'&&id.trim())current.car=true
+    }catch{}
+    const mask=maskOf(current)
     if(mask===this.mask)return
     this.mask=mask
     this.changed()
@@ -100,7 +184,8 @@ export class Mix {
   save(){return structuredClone(this.committed)}
   read(){
     return {committed:this.save(),preview:structuredClone(this.draft??this.committed),revision:this.revision,
-      flags:factsOf(this.mask),mask:this.mask,factors:this.audio.levels(),budget:48,counts:this.audio.stats()}
+      flags:factsOf(this.mask),mask:this.mask,factors:this.audio.levels(),budget:this.budget,counts:this.audio.stats(),
+      receivers:this.receivers(),crowd:this.speech.crowd}
   }
   subscribe(fn:(state:Snapshot)=>void){
     if(!this.stopped)this.listeners.add(fn)
@@ -172,6 +257,8 @@ export class Mix {
     this.stopped=true
     this.listeners.clear();this.queue.length=0;this.draft=undefined
     this.audio.batchLevels(()=>{
+      this.unbind();this.speech.clear();this.radio=false
+      for(const release of this.leases)release()
       this.audio.setMaster(1)
       for(const bus of buses)this.audio.setBus(bus,1)
     })

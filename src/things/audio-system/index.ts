@@ -1,3 +1,6 @@
+import {metadata,type MixInfo,type PolicyHooks,type Admitted} from './admission.ts'
+import type {Insert,InsertStage} from './graph.ts'
+export type {MixInfo,Spoken,Span,Role,Recording,Admitted,PolicyHooks} from './admission.ts'
 import {Geometry} from './geometry.ts'
 import {inside,outside,buses,graph,point,transfer,type Bus,type Point,type Pose} from './graph.ts'
 export * from './graph.ts'
@@ -8,17 +11,19 @@ export type Loader=((ctx:AudioContext,signal:AbortSignal)=>Promise<AudioBuffer>)
 export type Family='beds'|'road'|'rail'|'footsteps'
 export type Metadata={kind?:string,speaker?:string,textKey?:string,language?:string}
 export type Source=Metadata & {bus?:Bus,point?:Point,bed?:boolean,asset:AudioBuffer|Loader|{instrument:Instrument}|Instrument,
-  gain?:number,send?:number,r?:number,R?:number,priority?:number,family?:Family}
-export type Start={loop?:boolean,delay?:number,offset?:number,programme?:()=>number}
-export type Candidate={owner:string,key:string,id:string,priority:number,gain:number}
+  gain?:number,send?:number,r?:number,R?:number,priority?:number,family?:Family,mix?:MixInfo}
+// expires is an exclusive audio-clock deadline for a missed attack. Owners
+// can invalidate a reservation (including a superseded seek) via valid.
+export type Start={loop?:boolean,delay?:number,offset?:number,programme?:()=>number,valid?:()=>boolean,expires?:number}
+export type Candidate={owner:string,key:string,id:string,priority:number,gain:number,bus:Bus,role?:MixInfo['role'],address?:MixInfo['address'],crowd?:boolean}
 export type Policy=(list:Candidate[])=>string[]
 export type Cue=Metadata & {phase:'start'|'update'|'end',owner:string,key:string,sequence:number,time:number,bus:Bus,position?:Point,
-  right:number,forward:number,elevation:number,active:boolean,gain:number}
+  right:number,forward:number,elevation:number,active:boolean,gain:number,interrupted?:boolean}
 export type Shape=({a:Point,b:Point,base:number,top:number,radius:number}|{polygon:Point[],holes?:Point[][]}) & {replacement?:{layout:string,level:number,edge:number,interval:[number,number]}}
 export type Material={kind:'opening'|'glass'|'solid door'|'wall'|'floor',open?:number}
 export type Response={delay:number,decay:number,wet:number,priority?:number}
 type Graph=ReturnType<typeof graph>
-type Playback={node:ReturnType<Graph['voice']>,stop:()=>void,sequence:number,at:number,timer?:number}
+type Playback={node:ReturnType<Graph['voice']>,stop:()=>void,sequence:number,at:number}
 type Clip={owners:Set<Entry>,abort:AbortController}
 function deferred(){
   let resolve!:()=>void,reject!:(error:unknown)=>void
@@ -68,8 +73,23 @@ export class AudioService {
   private factors=Object.fromEntries(buses.map(b=>[b,{user:1,policy:1,duck:1}])) as Record<Bus,{user:number,policy:number,duck:number}>
   private master=1
   private selector?:Policy
+  private hooks?:PolicyHooks
+  private descriptions=new Map<string,MixInfo>()
+  private inserts=new Map<InsertStage,{factory:Insert,remove?:()=>void}>()
+  private crowd=1
+  private resetMix=false
+  private refreshing=false
+  private again=false
+  private dropped=0
+  private counts={eligible:0,selected:0,sounding:0,releasing:0,waiting:0,virtual:0,pending:0,dropped:0}
+  private alarm?:{at:number,cancel:()=>void}
+  private schedule:(ms:number,wake:()=>void)=>()=>void
+  constructor(schedule=(ms:number,wake:()=>void)=>{
+    const timer=setTimeout(wake,ms)
+    return ()=>clearTimeout(timer)
+  }){this.schedule=schedule}
   private sequence=0
-  private slots=Array.from({length:48},()=>({} as {entry?:Entry,finish?:()=>void}))
+  private slots=Array.from({length:48},()=>({} as {entry?:Entry,finish?:()=>void,until?:number}))
   private ctx?:AudioContext
   private graph?:Graph
   private open=false
@@ -78,6 +98,9 @@ export class AudioService {
   batching=false
   attach(c:AudioContext,output:GainNode){
     this.ctx=c;this.graph=graph(c,output)
+    for(const [stage,lease] of this.inserts){
+      try{lease.remove=this.graph.insert(stage,lease.factory)}catch{this.inserts.delete(stage)}
+    }
     for(const e of this.entries.values())this.load(e)
     this.refresh()
   }
@@ -104,6 +127,7 @@ export class AudioService {
             v.intent=undefined;v.failed=true;v.buffer=undefined
             v.data.reject(loader.grant!.reason);this.release(v)
           }
+          this.refresh()
         },{once:true,signal:item.abort.signal})
         Promise.resolve().then(()=>loader(c,item.abort.signal)).then(b=>{
           if(item.abort.signal.aborted)return
@@ -115,6 +139,7 @@ export class AudioService {
           if(item.abort.signal.aborted)return
           this.assets.delete(loader);item.abort.abort()
           for(const v of item.owners){v.intent=undefined;v.failed=true;v.data.reject(error)}
+          this.refresh()
         })
       }
       clip.owners.add(e)
@@ -128,12 +153,19 @@ export class AudioService {
     if(this.closed||this.entries.has(id)||!valid(gain)||!unit(source.send??1)||!buses.includes(bus)||!Number.isInteger(priority)||
       !(r>=.25&&r<=32&&R>=2*r&&R<=512)||!asset||source.bed&&source.point||
       typeof asset!=='function'&&!('instrument' in asset)&&!(asset.duration>0))throw RangeError('Invalid audio source '+id)
-    const e=new Entry(owner,key,id,{...source,gain,bus,point:source.point&&point(source.point)})
+    if(source.mix!==undefined&&this.descriptions.has(id))throw Error('Duplicate mix metadata')
+    const mix=source.mix===undefined?undefined:metadata(source.mix)
+    const info=mix??this.descriptions.get(id)
+    if(info)this.hooks?.audit(bus,info)
+    const e=new Entry(owner,key,id,{...source,gain,bus,mix,point:source.point&&point(source.point)})
     this.entries.set(id,e);this.load(e)
     const alive=()=>this.entries.get(id)===e
     const stop=()=>{
       if(!alive())return false
-      e.intent=undefined;this.release(e);return true
+      if(e.intent||e.live){
+        e.intent=undefined;this.release(e);this.refresh()
+      }
+      return true
     }
     return {
       get ready(){return e.data.ready},
@@ -144,10 +176,13 @@ export class AudioService {
       },
       get requested(){return !!e.intent},
       start:(opts:Start={})=>{
-        if(!alive()||e.failed||!valid(opts.delay??0)||!valid(opts.offset??0))return false
+        if(!alive()||!valid(opts.delay??0)||!valid(opts.offset??0)||opts.expires!==undefined&&!valid(opts.expires))return false
         if(opts.loop&&e.intent?.loop)return true
-        stop()
-        if(!opts.loop&&(!this.open||this.away&&bus!=='interface'||!e.buffer&&!e.instrument||(opts.offset??0)>=(e.buffer?.duration??Infinity)))return false
+        this.drop(e);e.intent=undefined;this.release(e)
+        if(e.failed||!opts.loop&&(!this.open||this.away&&bus!=='interface'||!e.buffer&&!e.instrument||(opts.offset??0)>=(e.buffer?.duration??Infinity))){
+          if(!opts.loop)this.dropped++
+          this.refresh();return false
+        }
         e.intent={...opts,at:(this.ctx?.currentTime??0)+(opts.delay??0)}
         this.refresh()
         return !!e.intent
@@ -155,51 +190,54 @@ export class AudioService {
       move:(p:Point)=>{if(!alive()||!e.s.point)return false;e.s.point=point(p);this.refresh();return true},
       setGain:(g:number)=>{if(!alive()||!valid(g))return false;e.s.gain=g;this.refresh();return true},
       stop,dispose:()=>{if(!stop())return false
-        this.entries.delete(id)
+        this.entries.delete(id);this.descriptions.delete(id)
         const clip=this.assets.get(asset as Loader)
         if(clip?.owners.delete(e)&&!clip.owners.size){clip.abort.abort();this.assets.delete(asset as Loader)}
         e.data.reject(new Error('Disposed'));return true}
     }
   }
-  private publish(e:Entry,active:boolean){
+  private drop(e:Entry){
+    if(e.intent&&!e.intent.loop){this.dropped++;e.intent=undefined}
+  }
+  private info(e:Entry){return e.s.mix??this.descriptions.get(e.id)}
+  private sourceGain(e:Entry){
+    return e.target.gain*e.s.gain*(this.crowd!==1&&this.info(e)?.crowd?this.crowd:1)
+  }
+  private publish(e:Entry,active:boolean,interrupted=false){
     const v=e.live,c=this.ctx
-    if(!v||!c||active&&c.currentTime<v.at||!active&&!e.last)return
+    if(!v||!c||!active&&!e.last)return
     const {owner,key,s,target}=e,{kind,speaker,textKey,language,bus}=s
     const event:Cue={phase:active?e.last?'update':'start':'end',owner,key,kind,speaker,textKey,language,bus,sequence:v.sequence,time:c.currentTime,position:s.point,
       right:target.right,forward:target.forward,elevation:target.elevation,active,gain:active?this.level(e):0}
+    if(interrupted)event.interrupted=true
     const old=e.last
     if(active&&old&&old.gain===event.gain&&old.right===event.right&&old.forward===event.forward&&old.elevation===event.elevation&&
       old.position?.x===s.point?.x&&old.position?.y===s.point?.y&&old.position?.z===s.point?.z)return
     e.last=active?event:undefined
     for(const fn of this.observers)try{fn({...event,position:s.point&&{...s.point}})}catch{}
   }
-  private release(e:Entry,immediate=false){
+  private release(e:Entry,immediate=false,interrupted=true){
     const v=e.live,c=this.ctx
     if(!v||!c)return
     const slot=this.slots.find(s=>s.entry===e)!
-    clearTimeout(v.timer)
-    this.publish(e,false);e.live=undefined;slot.entry=undefined
+    this.publish(e,false,interrupted);e.live=undefined;slot.entry=undefined
     v.node.set(0,e.target.pan,c.currentTime,e.strength)
-    let timer=0
     const finish=()=>{
-      clearTimeout(timer)
+      slot.finish=undefined;slot.until=undefined
       try{v.stop()}catch{}
-      v.node.disconnect();slot.finish=undefined;this.refresh()
+      v.node.disconnect()
     }
-    if(immediate||v.at>c.currentTime){v.node.disconnect();try{v.stop()}catch{}}
-    else {slot.finish=finish;timer=window.setTimeout(finish,20)}
+    if(immediate)finish()
+    else {slot.finish=finish;slot.until=c.currentTime+.02}
   }
   private play(e:Entry,slot:typeof this.slots[number]){
     const c=this.ctx!,s=e.s,i=e.intent!,at=Math.max(c.currentTime,i.at)
-    if(e.buffer&&typeof s.asset==='function'&&(s.asset as Loader).approved?.()===false){
-      e.intent=undefined;return
-    }
     let offset:number
-    try{offset=i.programme?.()??((i.offset??0)+(i.loop?at-i.at:0))}
+    try{offset=i.programme?.()??((i.offset??0)+(i.loop||i.delay?at-i.at:0))}
     catch{e.intent=undefined;return}
     if(!valid(offset)||!i.loop&&offset>=(e.buffer?.duration??Infinity)){e.intent=undefined;return}
     const node=this.graph!.voice(s.bus,!!s.point,s.send??(s.point&&s.bus!=='interface'?1:0))
-    node.set(s.gain*e.target.gain,e.target.pan,c.currentTime,e.strength)
+    node.set(this.sourceGain(e),e.target.pan,c.currentTime,e.strength)
     let instrument:ReturnType<Instrument>
     try{
       if(e.buffer){
@@ -213,68 +251,138 @@ export class AudioService {
     }catch{node.disconnect();e.intent=undefined;return}
     const live:Playback={node,at,sequence:++this.sequence,stop:instrument.stop}
     e.live=live;slot.entry=e
-    const end=()=>{if(e.live===live){e.intent=undefined;this.release(e,true);this.refresh()}}
-    instrument.ended.then(end,end)
-    const announce=()=>{
-      if(e.live!==live)return
-      if(c.currentTime<at)live.timer=window.setTimeout(announce,Math.max(2,(at-c.currentTime)*1000))
-      else this.publish(e,true)
+    const end=(failed:boolean)=>{
+      if(e.live===live){e.intent=undefined;this.release(e,true,failed);this.refresh()}
     }
-    announce()
+    instrument.ended.then(()=>end(false),()=>end(true))
+    this.publish(e,true)
   }
   private level(e:Entry){
     const f=this.factors[e.s.bus]
-    return e.target.gain*e.s.gain*f.user*f.policy*f.duck*this.master
+    return this.sourceGain(e)*f.user*f.policy*f.duck*this.master
   }
-  private refresh(){
-    const c=this.ctx,g=this.graph
-    if(!c||!g||this.batching||this.closed)return
+  // One wake on the device clock for armed attacks, occupied releases and
+  // producer phrase boundaries. A suspended or early timer cannot spend time.
+  private wake(at=Infinity){
+    if(this.alarm?.at===at)return
+    this.alarm?.cancel();this.alarm=undefined
+    if(!this.ctx||!Number.isFinite(at)||this.closed)return
+    const ms=Math.max(1,Math.min(2147483647,Math.ceil((at-this.ctx.currentTime)*1000)))
+    const alarm=this.alarm={at,cancel:this.schedule(ms,()=>{
+      if(this.alarm!==alarm)return
+      this.alarm=undefined;this.refresh()
+    })}
+  }
+  refresh(){
+    if(this.batching||this.closed||!this.ctx||!this.graph)return
+    if(this.refreshing){this.again=true;return}
+    this.refreshing=true
+    try{
+      do{this.again=false;this.allocate(this.ctx,this.graph)}while(this.again&&!this.closed&&this.ctx&&this.graph)
+    }finally{this.refreshing=false}
+  }
+  private allocate(c:AudioContext,g:Graph){
     const t=c.currentTime
+    let next=Infinity,pending=0
+    for(const slot of this.slots)if(slot.until!==undefined&&slot.until<=t+1e-9)slot.finish?.()
     if(this.open&&!this.away)g.profile(this.response(),t)
     g.master(this.master,t)
+    const list:Candidate[]=[]
+    const strength=this.geometry.paths(this.pose.ear)
+    for(const e of this.entries.values()){
+      const i=e.intent,s=e.s,info=this.info(e)
+      if(!i||!this.open||this.away&&s.bus!=='interface'||s.family&&this.leases.has(s.family))continue
+      if(i.at>t+1e-9){pending++;next=Math.min(next,i.at);continue}
+      if(!e.buffer&&!e.instrument){pending++;continue}
+      try{
+        if(!e.live&&info?.record)this.hooks?.audit(s.bus,info)
+        if(i.valid&&!i.valid()||!e.live&&(i.expires!==undefined&&t>=i.expires||
+          !i.loop&&e.buffer&&(i.offset??0)+t-i.at>=e.buffer.duration||
+          typeof s.asset==='function'&&(s.asset as Loader).approved?.()===false)){
+          this.drop(e);e.intent=undefined;this.release(e);continue
+        }
+      }catch{this.drop(e);e.intent=undefined;this.release(e);continue}
+      e.target=transfer(this.pose,s.point,s.r,s.R)
+      if(s.point&&e.target.gain&&s.gain){
+        e.strength=strength(s.point);e.target.gain*=4**-e.strength
+      }
+      if(this.level(e)>0)list.push({owner:e.owner,key:e.key,id:e.id,priority:s.priority??0,gain:e.target.gain*s.gain,
+        bus:s.bus,role:info?.role,address:info?.address,crowd:info?.crowd})
+    }
+    const fallback=()=>list.sort((a,b)=>b.priority-a.priority||b.gain-a.gain||compare(a.owner,b.owner)||compare(a.key,b.key))
+    // The original standalone selector contract takes an already sorted list.
+    if(!this.hooks)fallback()
+    const capacity=this.hooks?.limit()??48
+    let order:string[]|undefined
+    if(this.selector)try{
+      const ids=this.selector(list.map(q=>({...q})))
+      const candidates=new Set(list.map(q=>q.id))
+      order=ids.map(k=>candidates.has(k)?k:!this.hooks?list.find(q=>q.key===k)?.id:undefined)
+        .filter((k):k is string=>!!k)
+    }catch{fallback()}
+    const selected=new Set<string>()
+    for(const id of order??list.map(q=>q.id)){
+      selected.add(id)
+      if(selected.size===capacity)break
+    }
+    let virtual=0
+    for(const q of list)if(!selected.has(q.id)&&this.entries.get(q.id)?.intent?.loop)virtual++
+    for(const e of this.entries.values())if(e.intent&&!selected.has(e.id)){
+      if(e.intent.at<=t+1e-9||!this.open||this.away&&e.s.bus!=='interface'||e.s.family&&this.leases.has(e.s.family))this.drop(e)
+      this.release(e)
+    }
+    // A fading slot still counts against B even if the physical array has space.
+    let occupied=0
+    for(const s of this.slots)if(s.entry||s.finish)occupied++
+    for(const id of selected){
+      const e=this.entries.get(id)
+      if(!e?.intent)continue
+      if(e.live){
+        e.live.node.set(this.sourceGain(e),e.target.pan,t,e.strength);this.publish(e,true)
+      }else if(occupied<capacity){
+        const slot=this.slots.find(s=>!s.entry&&!s.finish)!
+        const shot=!e.intent.loop
+        this.play(e,slot)
+        if(slot.entry)occupied++
+        else {if(shot)this.dropped++;this.again=true}
+      }
+    }
+    let sounding=0,releasing=0
+    const live:Admitted[]=[]
+    for(const slot of this.slots){
+      if(slot.until!==undefined){releasing++;next=Math.min(next,slot.until)}
+      const e=slot.entry,q=e?.last
+      if(!e||!q)continue
+      sounding++
+      if(this.hooks)live.push({owner:q.owner,key:q.key,bus:q.bus,gain:q.gain,sequence:q.sequence,mix:this.info(e)})
+    }
+    this.counts={eligible:list.length,selected:selected.size,sounding,releasing,
+      waiting:selected.size-sounding,virtual,pending,dropped:this.dropped}
+    // Resolve once after the whole batch's starts/ends. Duck factors are
+    // positive, so this pass changes levels only, never the winning prefix.
+    if(this.hooks){
+      const d=this.hooks.resolve(t,live,this.resetMix||!this.open||this.away)
+      if(d.next!==undefined&&d.next>t)next=Math.min(next,d.next)
+      if(d.radio!==this.factors.radio.duck||d.crowd!==this.crowd){
+        this.factors.radio.duck=d.radio;this.crowd=d.crowd
+        for(const {entry:e} of this.slots)if(e?.live){
+          e.live.node.set(this.sourceGain(e),e.target.pan,t,e.strength)
+          this.publish(e,true)
+        }
+      }
+    }
+    this.resetMix=false
     for(const [bus,b] of g.channels){
       const f=this.factors[bus]
       b.set(this.away&&bus!=='interface'?0:f.user*f.policy*f.duck,t)
     }
-    const list:Candidate[]=[]
-    const strength=this.geometry.paths(this.pose.ear)
-    for(const e of this.entries.values()){
-      if(!e.intent||!this.open||this.away&&e.s.bus!=='interface'||!e.buffer&&!e.instrument||e.s.family&&this.leases.has(e.s.family))continue
-      e.target=transfer(this.pose,e.s.point,e.s.r,e.s.R)
-      const p=e.s.point
-      if(p&&e.target.gain&&e.s.gain){
-        const s=strength(p)
-        e.strength=s;e.target.gain*=4**-s
-      }
-      if(this.level(e)>0)list.push({owner:e.owner,key:e.key,id:e.id,priority:e.s.priority??0,gain:e.target.gain*e.s.gain})
-    }
-    list.sort((a,b)=>b.priority-a.priority||b.gain-a.gain||compare(a.owner,b.owner)||compare(a.key,b.key))
-    const candidates=new Map(list.map(q=>[q.id,q]))
-    let order=list.map(q=>q.id)
-    if(this.selector)try{
-      const ids=this.selector(list.map(q=>({...q})))
-      order=[...new Set(ids.map(k=>candidates.has(k)?k:list.find(q=>q.key===k)?.id).filter((k):k is string=>!!k))]
-    }catch{}
-    // Reserve a fading slot for the latest selection. Never restart a stolen shot.
-    const selected=new Set(order.slice(0,48))
-    for(const e of this.entries.values())if(e.intent&&!selected.has(e.id)){
-      if(!e.intent.loop)e.intent=undefined
-      this.release(e)
-    }
-    for(const id of selected){
-      const e=this.entries.get(id)!
-      if(e.live){
-        e.live.node.set(e.s.gain*e.target.gain,e.target.pan,t,e.strength);this.publish(e,true)
-      }else{
-        const slot=this.slots.find(s=>!s.entry&&!s.finish)
-        if(slot)this.play(e,slot)
-
-      }
-    }
+    this.wake(next)
+    this.hooks?.changed()
   }
   commit(pose:Pose,snap=false){
     const old=this.pose.ear,next=pose.ear
     if(snap&&(old.x!==next.x||old.y!==next.y||old.z!==next.z)){
+      this.resetMix=true
       // Local teleports can bypass travel(). Drop old contacts and tails
       // before the first refresh at the new ear. Keep programme ownership.
       for(const e of this.entries.values())if(e.intent&&!e.intent.loop&&e.s.bus!=='interface'){
@@ -302,10 +410,35 @@ export class AudioService {
   }
   setMaster(n:number){if(!unit(n))return false;this.master=n;this.refresh();return true}
   levels(){return structuredClone({master:this.master,buses:this.factors})}
-  setPolicy(fn:Policy){
+  setPolicy(fn:Policy,hooks?:PolicyHooks){
     if(this.closed||this.selector)throw Error('Policy already installed')
-    this.selector=fn;this.refresh()
-    return ()=>{if(this.selector===fn){this.selector=undefined;this.refresh()}}
+    this.selector=fn;this.hooks=hooks
+    try{this.refresh()}catch(error){this.selector=undefined;this.hooks=undefined;throw error}
+    return ()=>{if(this.selector===fn){
+      this.selector=undefined;this.hooks=undefined
+      if(hooks){this.crowd=1;this.factors.radio.duck=1}
+      this.refresh()
+    }}
+  }
+  describe(owner:string,key:string,info:MixInfo){
+    const id=JSON.stringify([owner,key]),entry=this.entries.get(id)
+    if(this.closed||this.descriptions.has(id)||entry?.s.mix||entry?.intent)throw Error('Conflicting audio description')
+    const value=metadata(info)
+    if(entry)this.hooks?.audit(entry.s.bus,value)
+    this.descriptions.set(id,value)
+    return ()=>{
+      if(this.descriptions.get(id)!==value)return
+      this.descriptions.delete(id);this.refresh()
+    }
+  }
+  insert(stage:InsertStage,factory:Insert){
+    if(this.closed||this.inserts.has(stage)||!['world','accessibility'].includes(stage))throw Error('Invalid audio insert')
+    const lease={factory,remove:this.graph?.insert(stage,factory)}
+    this.inserts.set(stage,lease)
+    return ()=>{
+      if(this.inserts.get(stage)!==lease)return
+      this.inserts.delete(stage);lease.remove?.()
+    }
   }
   // A subscriber joining after playback began can reconcile published voices only.
   activeCues():Cue[]{
@@ -342,20 +475,26 @@ export class AudioService {
     const item={contains,response};this.zones.set(id,item);this.refresh()
     return ()=>{if(this.zones.get(id)===item){this.zones.delete(id);this.refresh()}}
   }
-  stats(){return {handles:this.entries.size,active:this.slots.flatMap(s=>s.entry?[s.entry.key]:[])}}
+  stats(){return {...this.counts,dropped:this.dropped,handles:this.entries.size,active:this.slots.flatMap(s=>s.entry?[s.entry.key]:[])}}
   detach(){
-    this.open=false;this.batching=false
+    this.open=false;this.batching=true;this.wake()
     for(const e of this.entries.values()){
       this.release(e,true)
-      if(!e.intent?.loop)e.intent=undefined
+      if(this.closed||!e.intent?.loop)e.intent=undefined
       if(typeof e.s.asset==='function'&&!e.instrument)e.buffer=undefined
     }
     for(const slot of this.slots)slot.finish?.()
+    for(const lease of this.inserts.values()){lease.remove?.();lease.remove=undefined}
+    this.hooks?.resolve(this.ctx?.currentTime??0,[],true)
+    if(this.hooks){this.crowd=1;this.factors.radio.duck=1}
+    this.counts={eligible:0,selected:0,sounding:0,releasing:0,waiting:0,virtual:0,pending:0,dropped:this.dropped}
+    this.batching=false
     for(const a of this.assets.values())a.abort.abort()
     this.graph?.clear();this.assets.clear();this.ctx=undefined;this.graph=undefined
+    this.hooks?.changed()
   }
   dispose(){
-    this.closed=true;this.selector=undefined;this.detach()
+    this.closed=true;this.selector=undefined;this.detach();this.hooks=undefined;this.inserts.clear();this.descriptions.clear()
     for(const e of this.entries.values())e.data.reject(new Error('Audio service disposed'))
     this.entries.clear();this.observers.clear();this.leases.clear();this.surfaces.clear();this.geometry=new Geometry();this.zones.clear()
   }
