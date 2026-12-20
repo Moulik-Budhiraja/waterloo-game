@@ -29,6 +29,10 @@ async function expose({manifest,level,view}){
   const backup=pools.map(p=>({data:p.instanceMatrix.array.slice(),count:p.count}))
   const target=walk.lens.screen.clone()
   target.samples=0
+  // The mask reader uses bytes, including when the live lens is HDR.
+  target.texture.type=1009 // THREE.UnsignedByteType
+  target.texture.colorSpace='srgb'
+  target.texture.internalFormat=null
   const white=new api.MeshBasicMaterial({color:0xffffff,toneMapped:false,fog:false})
   try{
     window.restoreActors()

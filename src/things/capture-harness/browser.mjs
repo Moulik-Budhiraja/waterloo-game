@@ -125,13 +125,18 @@ export async function settle(c){
    slot.site.updateCells(x,z)
   }finally{terrain.ground.pages=pages}
  }
- __take.close=()=>{for(const {session,tiles} of observers.values()){session.stop();tiles.group.removeFromParent()}}
+ __take.close=()=>{
+  for(const v of c.cameras??[])lens.exposure?.forget(v.id)
+  for(const {session,tiles} of observers.values()){session.stop();tiles.group.removeFromParent()}
+ }
  if(c.level!==undefined)capture.level(c.level)
  const fixtures=await capture.prepare(c.fixtures??{},c.seed)
  await __take.drain()
  walk.update(0,true)
  await capture.ready(c.wait)
  await __take.drain()
+ // A live warmup is not a ninth camera in an eight-observer take.
+ lens.exposure?.cut()
  const {x,y,z,blocked,yaw,pitch}=walk.info()
  if(blocked||!Number.isFinite(y)||Math.hypot(x-c.pose[0],z-c.pose[1])>.1)throw Error('Obstructed or displaced pose')
  const level=walk.rooms.active?.level??'ground'
@@ -179,7 +184,7 @@ export async function boundary({tick,views}){
 export function draw({view,tick,control}){
  const {chase,woods,gfx,renderer,terrain,atmosphere}=walk
  const seed=__take.seed
- const lens=walk.lens,drawScene=lens.draw
+ const lens=walk.lens,drawScene=lens.draw,prior=lens.presentation
  let draws=0
  const cam=chase.camera,original=cam.clone(),target=renderer.getRenderTarget()
  // Restore the exact cached player tree selection, including its normal refresh cadence.
@@ -211,6 +216,7 @@ export function draw({view,tick,control}){
    for(const [key,t] of terrain.tiles)t.mesh.visible=keys.has(key)
    refresh(cam.position.x,cam.position.z)
   }else __take.animations(tick)
+  lens.presentation={id:view.id,seconds:tick/60,primary:!view.at}
   lens.draw=function(...args){draws++;return drawScene.apply(this,args)}
   walk.render()
   if(draws!==1)throw Error('Expected one lens draw, received '+draws)
@@ -218,6 +224,7 @@ export function draw({view,tick,control}){
   return {calls,triangles,draws,png:!control&&view.at?renderer.domElement.toDataURL().split(',')[1]:null}
  }finally{
   lens.draw=drawScene
+  lens.presentation=prior
   if(view.at){
    if(remote){
     layers.forEach((o,i)=>o.visible=saved[i])

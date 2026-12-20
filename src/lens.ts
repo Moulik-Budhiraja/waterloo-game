@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type {Presentation,NearLens} from './things/exposure-and-tonemapping/index.ts'
 
 // Depth-based contact shadows fill in fine details below the sun shadow
 // texel size. The reduced-resolution gather is resolved against full depth.
@@ -47,10 +48,28 @@ void main(){
   float ao=exp(-sum*(.268+indoor*.072)*(1.-smoothstep(39.,79.,depth)));
   gl_FragColor=vec4(vec3(ao),1.);
 }`
-const finish=common+`
-uniform sampler2D baseImage,contactImage;
+export const contact=common+`
+uniform sampler2D contactImage;
 uniform vec2 radius;
-uniform float occlusion,grade;
+uniform float occlusion;
+vec3 contactFactor(float z){
+  if(occlusion>0.&&z<80.){
+    float ao=0.,count=0.;
+    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+      vec2 offset=vec2(float(i),float(j)),q=st+offset*radius*1.253;
+      float depth=depthZ(q);
+      float weight=exp2(-abs(depth-z)*25./max(1.,z*.23)-.377*dot(offset,offset));
+      ao+=texture2D(contactImage,q).r*weight;
+      count+=weight;
+    }
+    ao=clamp(ao/max(.001,count),.283,1.);
+    return mix(vec3(1.),vec3(ao*ao,ao*ao,ao),occlusion*.753);
+  }
+  return vec3(1.);
+}`
+const finish=contact+`
+uniform sampler2D baseImage;
+uniform float grade;
 vec3 finishLight(vec3 c,float sky){
   float l=dot(c,vec3(.2126,.7152,.0722));
   vec3 gray=vec3(l);
@@ -70,18 +89,7 @@ void main(){
   vec3 c=texture2D(baseImage,st).rgb;
   float z=depthZ(st);
   float sky=smoothstep(225.,770.,z);
-  if(occlusion>0.&&z<80.){
-    float ao=0.,count=0.;
-    for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-      vec2 offset=vec2(float(i),float(j)),q=st+offset*radius*1.253;
-      float depth=depthZ(q);
-      float weight=exp2(-abs(depth-z)*25./max(1.,z*.23)-.377*dot(offset,offset));
-      ao+=texture2D(contactImage,q).r*weight;
-      count+=weight;
-    }
-    ao=clamp(ao/max(.001,count),.283,1.);
-    c*=mix(vec3(1.),vec3(ao*ao,ao*ao,ao),occlusion*.753);
-  }
+  c*=contactFactor(z);
   c=mix(c,finishLight(c,sky),grade);
   gl_FragColor=vec4(max(vec3(0.),c),1.);
   #include <colorspace_fragment>
@@ -94,9 +102,11 @@ export class Lens {
   pass:T.Mesh<T.BufferGeometry,T.ShaderMaterial>
   obscurance:T.ShaderMaterial
   grade:T.ShaderMaterial
-  size=new T.Vector2()
+  size=new T.Vector2(1,1)
   enabled=true
   localContacts=false
+  exposure?:NearLens
+  presentation?:Presentation
   mobile:boolean
   constructor(renderer:T.WebGLRenderer,mobile:boolean,inside:{value:number}){
     this.mobile=mobile
@@ -123,16 +133,32 @@ export class Lens {
   resize(renderer:T.WebGLRenderer){
     const s=renderer.getDrawingBufferSize(this.size)
     const ratio=this.mobile?.406:.542
+    if(!s.x||!s.y)return
+    this.exposure?.resize(s.x,s.y)
     this.screen.setSize(s.x,s.y)
     this.occlusion.setSize(Math.max(1,Math.ceil(s.x*ratio)),Math.max(1,Math.ceil(s.y*ratio)))
     const u=this.grade.uniforms
     u.texel.value.set(1/s.x,1/s.y)
     u.radius.value.set(1/this.occlusion.width,1/this.occlusion.height)
+    u.baseImage.value=this.screen.texture
     u.zBuffer.value=this.screen.depthTexture
   }
   draw(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera,output:T.WebGLRenderTarget|null=null){
+    if(!this.size.x||!this.size.y)return
+    if(this.enabled&&this.exposure?.draw(scene,cam,output,this.presentation))return
     renderer.info.reset()
     if(!this.enabled){renderer.setRenderTarget(output);renderer.render(scene,cam);return}
+    this.scenePass(renderer,scene,cam)
+    const u=this.grade.uniforms
+    renderer.setRenderTarget(output)
+    this.pass.material=this.grade
+    const prior=u.occlusion.value
+    try{
+      if(this.localContacts)u.occlusion.value=0
+      renderer.render(this.pass,this.camera)
+    }finally{u.occlusion.value=prior}
+  }
+  scenePass(renderer:T.WebGLRenderer,scene:T.Scene,cam:T.PerspectiveCamera){
     const u=this.grade.uniforms,f=Math.tan(cam.fov*Math.PI/360)
     u.clipPlane.value.set(cam.near,cam.near/cam.far)
     u.extent.value.set(f*cam.aspect,f)
@@ -143,12 +169,5 @@ export class Lens {
       this.pass.material=this.obscurance
       renderer.render(this.pass,this.camera)
     }
-    renderer.setRenderTarget(output)
-    this.pass.material=this.grade
-    const prior=u.occlusion.value
-    try{
-      if(this.localContacts)u.occlusion.value=0
-      renderer.render(this.pass,this.camera)
-    }finally{u.occlusion.value=prior}
   }
 }

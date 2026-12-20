@@ -103,6 +103,7 @@ import {Sound} from './sound.ts'
 import {mixQA} from '../tools/things/audio-mix-and-priorities/qa.ts'
 import {audioQA} from './things/audio-system/qa.ts'
 import {Lens} from './lens.ts'
+import {hosts as exposureHosts} from './things/exposure-and-tonemapping/binding.ts'
 import {LiftPanel} from './lift.ts'
 import {Controls} from './input.ts'
 import {landing} from './travel.ts'
@@ -589,6 +590,7 @@ async function start(){
   }
   let resolution=1
   function resize() {
+    if(!innerWidth||!innerHeight){lens.size.set(0,0);return}
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
     const maxPixels=mobile?1400000:3350000
     renderer.setPixelRatio(Math.min(Math.sqrt(maxPixels/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)*resolution)
@@ -658,6 +660,8 @@ async function start(){
   worlds.set(city,{terrain,groups:atmosphere.roof.groups,grass:grass.mesh})
   views.set(city,skyView)
   lightingScenes.set(city,atmosphere)
+  exposureHosts.set(city,{lens,renderer,scene,atmosphere,instant:()=>waterloo.projection?.()??NaN,
+    flight:()=>document.body.classList.contains('flying')})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
       trail.close()
@@ -1028,6 +1032,7 @@ async function start(){
     chase.place(yaw,pitch)
     steps=0;document.body.classList.remove('walking')
     update(0,true)
+    lens.exposure?.cut()
     if(!document.body.classList.contains('flying'))render()
     return true
   }
