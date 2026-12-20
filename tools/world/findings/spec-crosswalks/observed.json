@@ -1,0 +1,3504 @@
+{
+  "credit": "© OpenStreetMap contributors, ODbL. https://www.openstreetmap.org/copyright",
+  "checkedUTC": "2026-12-20",
+  "sourceRevisions": {
+    "replay": "bbd9ad0c5e948dd331f9e25971be3974cf13ff32",
+    "local": "950a1abb803e3631def5bede6d7b909e7b9e2f4b",
+    "audit": "19ab659e5d0dc27bc13b3174f70f2e296c2a7fe0"
+  },
+  "survey": {
+    "kit": {
+      "url": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Crosswalks/FeatureServer/1",
+      "editUTC": "2026-12-08T20:28:46.286Z",
+      "query": {
+        "f": "json",
+        "where": "1=1",
+        "outFields": "OBJECTID,ACTIVETRANSPORTID,STATUS,SUBCATEGORY,FEATURE_TYPE,ROADSEGMENTID,STREET,SURFACE_MATERIAL,INSTALLATION_YEAR,OWNERSHIP,SOURCE,SOURCE_DATE",
+        "outSR": 26917,
+        "returnGeometry": true,
+        "orderByFields": "OBJECTID ASC",
+        "resultRecordCount": 400
+      },
+      "n": 4720,
+      "sha256": "bfb8b188b3a8fdb57dcc3f27a3ad8016bbdbffee9a5f638c464e506be2f4af5c",
+      "distinct": 4720,
+      "nearest": 2253.676343,
+      "nearestId": 306298,
+      "insideByVertex": 0,
+      "multipart": 0,
+      "lengths": {
+        "CROSSWALK": 62771.258356,
+        "MIXED CROSSRIDE": 1152.087612,
+        "COMBINED CROSSRIDE": 913.855923,
+        "SEPARATE CROSSRIDE": 1433.809564
+      },
+      "groups": {
+        "SUBCATEGORY": {
+          "CROSSWALK": 4453,
+          "MIXED CROSSRIDE": 122,
+          "COMBINED CROSSRIDE": 56,
+          "SEPARATE CROSSRIDE": 89
+        },
+        "FEATURE_TYPE": {
+          "SURFACE": 4707,
+          "NA (VIRTUAL LINK)": 12,
+          "null": 1
+        },
+        "SURFACE_MATERIAL": {
+          "ASPHALT": 2855,
+          "ASPHALT (PAINTED)": 1813,
+          "CONCRETE": 40,
+          "NA (VIRTUAL LINK)": 12
+        },
+        "OWNERSHIP": {
+          "KITCHENER": 883,
+          "UNKNOWN": 3436,
+          "REGION": 274,
+          "null": 122,
+          "WATERLOO": 5
+        },
+        "STATUS": {
+          "ACTIVE": 4720
+        },
+        "SOURCE": {
+          "null": 173,
+          "ORTHO 2012": 2927,
+          "ORTHO 2020": 41,
+          "ORTHO 2016": 94,
+          "ORTHO 2021": 66,
+          "ORTHO 2026 SPRING": 65,
+          "ORTHO 2014": 220,
+          "ORTHO 2017": 256,
+          "ORTHO 2006": 57,
+          "ORTHO 2023 FALL": 73,
+          "ORTHO 2007": 15,
+          "ORTHO 2024 FALL": 55,
+          "ORTHO 1997": 157,
+          "ORTHO 2009": 29,
+          "ORTHO 2025 FALL": 24,
+          "ORTHO 2022": 75,
+          "ORTHO 2018": 114,
+          "ORTHO 2003": 42,
+          "ORTHO 2025 SPRING": 91,
+          "ORTHO 2023 SPRING": 35,
+          "ORTHO 2024 SPRING": 54,
+          "ORTHO 2019": 32,
+          "PLAN": 5,
+          "ORTHO 2000": 13,
+          "TP STAFF": 3,
+          "SP19038CES": 2,
+          "TP / ENG STAFF": 1,
+          "CTMP 2020": 1
+        }
+      },
+      "controls": [
+        {
+          "OBJECTID": 306,
+          "ACTIVETRANSPORTID": 422992,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "MIXED CROSSRIDE",
+          "FEATURE_TYPE": "SURFACE",
+          "ROADSEGMENTID": 21906,
+          "STREET": "WABANAKI DR",
+          "SURFACE_MATERIAL": "ASPHALT (PAINTED)",
+          "INSTALLATION_YEAR": 2025,
+          "OWNERSHIP": "KITCHENER",
+          "SOURCE": "ORTHO 2026 SPRING",
+          "SOURCE_DATE": 1777593600000,
+          "paths": [
+            [
+              [
+                545264.366247401,
+                4806439.7838556
+              ],
+              [
+                545255.866148897,
+                4806439.7448558
+              ]
+            ]
+          ],
+          "metres": 8.500188,
+          "game": [
+            [
+              [
+                8177.8,
+                6724.84
+              ],
+              [
+                8169.31,
+                6724.82
+              ]
+            ]
+          ]
+        },
+        {
+          "OBJECTID": 12482,
+          "ACTIVETRANSPORTID": 337384,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "CROSSWALK",
+          "FEATURE_TYPE": "NA (VIRTUAL LINK)",
+          "ROADSEGMENTID": 20991,
+          "STREET": "WESTMOUNT RD W",
+          "SURFACE_MATERIAL": "NA (VIRTUAL LINK)",
+          "INSTALLATION_YEAR": null,
+          "OWNERSHIP": null,
+          "SOURCE": "ORTHO 2014",
+          "SOURCE_DATE": 1400112003000,
+          "paths": [
+            [
+              [
+                539346.290252362,
+                4809338.39277402
+              ],
+              [
+                539352.904851248,
+                4809340.67477347
+              ]
+            ]
+          ],
+          "metres": 6.997174,
+          "game": [
+            [
+              [
+                2280.14,
+                3787.83
+              ],
+              [
+                2286.77,
+                3785.59
+              ]
+            ]
+          ]
+        },
+        {
+          "OBJECTID": 16139,
+          "ACTIVETRANSPORTID": 387899,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "SEPARATE CROSSRIDE",
+          "FEATURE_TYPE": "SURFACE",
+          "ROADSEGMENTID": 22068,
+          "STREET": "HOMER WATSON BLVD",
+          "SURFACE_MATERIAL": "ASPHALT",
+          "INSTALLATION_YEAR": 2020,
+          "OWNERSHIP": null,
+          "SOURCE": "PLAN",
+          "SOURCE_DATE": 1507680002000,
+          "paths": [
+            [
+              [
+                545969.878189906,
+                4804935.50140577
+              ],
+              [
+                545963.3626912,
+                4804942.11610474
+              ]
+            ]
+          ],
+          "metres": 9.284717,
+          "game": [
+            [
+              [
+                8872.65,
+                8234.55
+              ],
+              [
+                8866.19,
+                8227.89
+              ]
+            ]
+          ]
+        },
+        {
+          "OBJECTID": 19703,
+          "ACTIVETRANSPORTID": 390010,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "CROSSWALK",
+          "FEATURE_TYPE": "SURFACE",
+          "ROADSEGMENTID": 10169,
+          "STREET": "EAST AVE",
+          "SURFACE_MATERIAL": "CONCRETE",
+          "INSTALLATION_YEAR": null,
+          "OWNERSHIP": "KITCHENER",
+          "SOURCE": null,
+          "SOURCE_DATE": null,
+          "paths": [
+            [
+              [
+                542972.548141359,
+                4810549.76738064
+              ],
+              [
+                542979.976440133,
+                4810553.45427983
+              ]
+            ]
+          ],
+          "metres": 8.29294,
+          "game": [
+            [
+              [
+                5913.53,
+                2598.07
+              ],
+              [
+                5920.99,
+                2594.43
+              ]
+            ]
+          ]
+        },
+        {
+          "OBJECTID": 21296,
+          "ACTIVETRANSPORTID": 305641,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "COMBINED CROSSRIDE",
+          "FEATURE_TYPE": "SURFACE",
+          "ROADSEGMENTID": 22065,
+          "STREET": "HURON RD",
+          "SURFACE_MATERIAL": "ASPHALT (PAINTED)",
+          "INSTALLATION_YEAR": 2020,
+          "OWNERSHIP": "UNKNOWN",
+          "SOURCE": "PLAN",
+          "SOURCE_DATE": 1507680003000,
+          "paths": [
+            [
+              [
+                545520.367578237,
+                4805350.30214241
+              ],
+              [
+                545507.720080576,
+                4805355.3606418
+              ]
+            ]
+          ],
+          "metres": 13.621586,
+          "game": [
+            [
+              [
+                8426.31,
+                7816.52
+              ],
+              [
+                8413.7,
+                7811.37
+              ]
+            ]
+          ]
+        },
+        {
+          "OBJECTID": 23473,
+          "ACTIVETRANSPORTID": 400103,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "CROSSWALK",
+          "FEATURE_TYPE": "SURFACE",
+          "ROADSEGMENTID": 11724,
+          "STREET": "BORDEN AVE N",
+          "SURFACE_MATERIAL": "ASPHALT (PAINTED)",
+          "INSTALLATION_YEAR": null,
+          "OWNERSHIP": "UNKNOWN",
+          "SOURCE": "ORTHO 2014",
+          "SOURCE_DATE": 1400112002000,
+          "paths": [
+            [
+              [
+                542979.136939903,
+                4810536.38848286
+              ],
+              [
+                542976.057140585,
+                4810542.64218182
+              ]
+            ]
+          ],
+          "metres": 6.970934,
+          "game": [
+            [
+              [
+                5920.04,
+                2611.5
+              ],
+              [
+                5917,
+                2605.22
+              ]
+            ]
+          ]
+        },
+        {
+          "OBJECTID": 27707,
+          "ACTIVETRANSPORTID": 393420,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "CROSSWALK",
+          "FEATURE_TYPE": null,
+          "ROADSEGMENTID": 105666,
+          "STREET": "IAN ORMSTON DR",
+          "SURFACE_MATERIAL": "ASPHALT",
+          "INSTALLATION_YEAR": null,
+          "OWNERSHIP": null,
+          "SOURCE": null,
+          "SOURCE_DATE": null,
+          "paths": [
+            [
+              [
+                546829.488396063,
+                4803019.35122543
+              ],
+              [
+                546816.011798364,
+                4803016.06742631
+              ]
+            ]
+          ],
+          "metres": 13.870906,
+          "game": [
+            [
+              [
+                9718.28,
+                10157.44
+              ],
+              [
+                9704.8,
+                10160.64
+              ]
+            ]
+          ]
+        },
+        {
+          "OBJECTID": 29168,
+          "ACTIVETRANSPORTID": 402345,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "COMBINED CROSSRIDE",
+          "FEATURE_TYPE": "SURFACE",
+          "ROADSEGMENTID": 5865,
+          "STREET": "WATER ST S",
+          "SURFACE_MATERIAL": "ASPHALT (PAINTED)",
+          "INSTALLATION_YEAR": 2022,
+          "OWNERSHIP": "UNKNOWN",
+          "SOURCE": "ORTHO 2023 SPRING",
+          "SOURCE_DATE": 1682899200000,
+          "paths": [
+            [
+              [
+                540743.682135223,
+                4810640.9033136
+              ],
+              [
+                540748.325334432,
+                4810642.08901329
+              ]
+            ]
+          ],
+          "metres": 4.7922,
+          "game": [
+            [
+              [
+                3685.18,
+                2493.05
+              ],
+              [
+                3689.83,
+                2491.89
+              ]
+            ]
+          ]
+        },
+        {
+          "OBJECTID": 34694,
+          "ACTIVETRANSPORTID": 308882,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "COMBINED CROSSRIDE",
+          "FEATURE_TYPE": "SURFACE",
+          "ROADSEGMENTID": 5865,
+          "STREET": "WATER ST S",
+          "SURFACE_MATERIAL": "ASPHALT (PAINTED)",
+          "INSTALLATION_YEAR": 2022,
+          "OWNERSHIP": "UNKNOWN",
+          "SOURCE": "ORTHO 2023 SPRING",
+          "SOURCE_DATE": 1682899200000,
+          "paths": [
+            [
+              [
+                540736.617436426,
+                4810639.09921407
+              ],
+              [
+                540743.682135223,
+                4810640.9033136
+              ]
+            ]
+          ],
+          "metres": 7.291416,
+          "game": [
+            [
+              [
+                3678.11,
+                2494.81
+              ],
+              [
+                3685.18,
+                2493.05
+              ]
+            ]
+          ]
+        },
+        {
+          "OBJECTID": 41066,
+          "ACTIVETRANSPORTID": 307747,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "CROSSWALK",
+          "FEATURE_TYPE": "SURFACE",
+          "ROADSEGMENTID": 11724,
+          "STREET": "BORDEN AVE N",
+          "SURFACE_MATERIAL": "ASPHALT (PAINTED)",
+          "INSTALLATION_YEAR": null,
+          "OWNERSHIP": "UNKNOWN",
+          "SOURCE": "ORTHO 2014",
+          "SOURCE_DATE": 1400112002000,
+          "paths": [
+            [
+              [
+                542976.057140585,
+                4810542.64218182
+              ],
+              [
+                542972.548141359,
+                4810549.76738064
+              ]
+            ]
+          ],
+          "metres": 7.942388,
+          "game": [
+            [
+              [
+                5917,
+                2605.22
+              ],
+              [
+                5913.53,
+                2598.07
+              ]
+            ]
+          ]
+        },
+        {
+          "OBJECTID": 42173,
+          "ACTIVETRANSPORTID": 400102,
+          "STATUS": "ACTIVE",
+          "SUBCATEGORY": "CROSSWALK",
+          "FEATURE_TYPE": "SURFACE",
+          "ROADSEGMENTID": 10169,
+          "STREET": "EAST AVE",
+          "SURFACE_MATERIAL": "CONCRETE",
+          "INSTALLATION_YEAR": null,
+          "OWNERSHIP": "KITCHENER",
+          "SOURCE": null,
+          "SOURCE_DATE": null,
+          "paths": [
+            [
+              [
+                542979.976440133,
+                4810553.45427983
+              ],
+              [
+                542987.318238924,
+                4810557.09817902
+              ]
+            ]
+          ],
+          "metres": 8.196341,
+          "game": [
+            [
+              [
+                5920.99,
+                2594.43
+              ],
+              [
+                5928.35,
+                2590.83
+              ]
+            ]
+          ]
+        }
+      ],
+      "east": {
+        "markingsUrl": "https://services1.arcgis.com/qAo1OsXi67t7XgmS/arcgis/rest/services/Traffic_Markings/FeatureServer/0",
+        "params": {
+          "geometry": "542950,4810514,543016,4810580",
+          "inSR": 26917,
+          "outSR": 26917,
+          "geometryType": "esriGeometryEnvelope",
+          "where": "1=1",
+          "outFields": "TRAFFICMARKINGID,CATEGORY,SUBCATEGORY,SOURCE,SOURCE_DATE",
+          "f": "json"
+        },
+        "n": 12,
+        "editUTC": "2026-12-14T17:47:51.268Z",
+        "yields": [
+          {
+            "TRAFFICMARKINGID": 2226923,
+            "CATEGORY": "YIELD LINE",
+            "SUBCATEGORY": null,
+            "SOURCE": "ORTHO 2026 SPRING",
+            "SOURCE_DATE": 1777593600000,
+            "paths": [
+              [
+                [
+                  542971.594441711,
+                  4810558.11407919
+                ],
+                [
+                  542976.531740895,
+                  4810560.49657866
+                ]
+              ]
+            ],
+            "metres": 5.482082
+          },
+          {
+            "TRAFFICMARKINGID": 2226922,
+            "CATEGORY": "YIELD LINE",
+            "SUBCATEGORY": null,
+            "SOURCE": "ORTHO 2026 SPRING",
+            "SOURCE_DATE": 1777593600000,
+            "paths": [
+              [
+                [
+                  542992.585737626,
+                  4810540.26038188
+                ],
+                [
+                  542987.859738407,
+                  4810538.01558238
+                ]
+              ]
+            ],
+            "metres": 5.232035
+          }
+        ]
+      }
+    },
+    "osm": {
+      "endpoint": "https://overpass.openstreetmap.fr/api/interpreter",
+      "data": "[out:json][timeout:25];area(3602062154)->.w;node[highway=crossing](area.w);out meta qt;",
+      "timestamp_osm_base": "2026-12-20T02:47:06Z",
+      "timestamp_areas_base": "2026-12-19T01:58:59Z",
+      "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL.",
+      "n": 5215,
+      "sha256": "e07f5a1e1b3679b967be75eac34d4d01b19870ac70f9188d9eb5b8e871b2857f",
+      "inside": 429,
+      "groups": {
+        "crossing": {
+          "uncontrolled": 1820,
+          "unmarked": 1016,
+          "traffic_signals": 543,
+          "absent": 1831,
+          "unpatrolled": 3,
+          "marked": 2
+        },
+        "crossing:markings": {
+          "no": 1063,
+          "absent": 2700,
+          "ladder": 321,
+          "lines": 813,
+          "ladder:skewed": 36,
+          "zebra": 55,
+          "yes": 162,
+          "dots": 32,
+          "lines:paired": 11,
+          "dots;ladder": 13,
+          "rainbow": 1,
+          "surface": 7,
+          "transverse_lines1": 1
+        },
+        "crossing:signals": {
+          "absent": 4959,
+          "yes": 38,
+          "no": 218
+        },
+        "tactile_paving": {
+          "no": 786,
+          "absent": 4009,
+          "yes": 402,
+          "incorrect": 18
+        },
+        "button_operated": {
+          "absent": 4936,
+          "yes": 186,
+          "no": 93
+        }
+      },
+      "controls": {
+        "Phillip": [
+          {
+            "id": 1585266622,
+            "lon": -80.536206,
+            "lat": 43.471942,
+            "version": 4,
+            "timestamp": "2025-11-17T15:43:05Z",
+            "tags": {
+              "crossing": "traffic_signals",
+              "crossing:markings": "ladder",
+              "crossing:signals": "yes",
+              "highway": "crossing"
+            },
+            "p": [
+              468.85,
+              -215.78
+            ]
+          },
+          {
+            "id": 1613894953,
+            "lon": -80.536348,
+            "lat": 43.4721553,
+            "version": 6,
+            "timestamp": "2026-11-09T20:28:59Z",
+            "tags": {
+              "crossing": "traffic_signals",
+              "crossing:island": "no",
+              "crossing:signals": "yes",
+              "highway": "crossing",
+              "tactile_paving": "no"
+            },
+            "p": [
+              457.36,
+              -239.48
+            ]
+          },
+          {
+            "id": 2716390815,
+            "lon": -80.5361394,
+            "lat": 43.4720923,
+            "version": 6,
+            "timestamp": "2026-11-11T01:46:12Z",
+            "tags": {
+              "crossing": "traffic_signals",
+              "crossing:island": "no",
+              "crossing:markings": "ladder",
+              "crossing:signals": "yes",
+              "highway": "crossing",
+              "tactile_paving": "no"
+            },
+            "p": [
+              474.24,
+              -232.48
+            ]
+          },
+          {
+            "id": 2716390869,
+            "lon": -80.5363853,
+            "lat": 43.4720005,
+            "version": 6,
+            "timestamp": "2026-11-11T01:46:12Z",
+            "tags": {
+              "crossing": "traffic_signals",
+              "crossing:island": "no",
+              "crossing:markings": "ladder",
+              "crossing:signals": "yes",
+              "highway": "crossing",
+              "tactile_paving": "no"
+            },
+            "p": [
+              454.34,
+              -222.28
+            ]
+          },
+          {
+            "id": 6913629057,
+            "lon": -80.5363317,
+            "lat": 43.4721332,
+            "version": 6,
+            "timestamp": "2026-11-09T20:29:00Z",
+            "tags": {
+              "button_operated": "yes",
+              "crossing": "traffic_signals",
+              "crossing:markings": "yes",
+              "crossing:signals": "yes",
+              "highway": "crossing"
+            },
+            "p": [
+              458.68,
+              -237.02
+            ]
+          }
+        ],
+        "Westmount": [
+          {
+            "id": 1613888729,
+            "lon": -80.5416526,
+            "lat": 43.4642189,
+            "version": 8,
+            "timestamp": "2024-09-30T06:55:40Z",
+            "tags": {
+              "button_operated": "no",
+              "crossing": "traffic_signals",
+              "highway": "crossing",
+              "tactile_paving": "no",
+              "traffic_signals:sound": "no"
+            },
+            "p": [
+              28.11,
+              642.34
+            ]
+          },
+          {
+            "id": 1613888742,
+            "lon": -80.5412649,
+            "lat": 43.4642191,
+            "version": 10,
+            "timestamp": "2024-09-30T06:55:37Z",
+            "tags": {
+              "button_operated": "no",
+              "crossing": "traffic_signals",
+              "highway": "crossing",
+              "tactile_paving": "no",
+              "traffic_signals:sound": "no"
+            },
+            "p": [
+              59.48,
+              642.32
+            ]
+          },
+          {
+            "id": 1613888762,
+            "lon": -80.5413236,
+            "lat": 43.4641248,
+            "version": 10,
+            "timestamp": "2024-09-30T06:55:36Z",
+            "tags": {
+              "button_operated": "no",
+              "crossing": "traffic_signals",
+              "highway": "crossing",
+              "tactile_paving": "no",
+              "traffic_signals:sound": "no"
+            },
+            "p": [
+              54.73,
+              652.79
+            ]
+          },
+          {
+            "id": 1613888781,
+            "lon": -80.5413008,
+            "lat": 43.464331,
+            "version": 8,
+            "timestamp": "2024-09-30T06:55:37Z",
+            "tags": {
+              "button_operated": "no",
+              "crossing": "traffic_signals",
+              "highway": "crossing",
+              "tactile_paving": "no",
+              "traffic_signals:sound": "no"
+            },
+            "p": [
+              56.58,
+              629.88
+            ]
+          },
+          {
+            "id": 1613888815,
+            "lon": -80.5415939,
+            "lat": 43.4643236,
+            "version": 10,
+            "timestamp": "2024-06-10T20:11:01Z",
+            "tags": {
+              "button_operated": "no",
+              "crossing": "traffic_signals",
+              "highway": "crossing",
+              "tactile_paving": "no",
+              "traffic_signals:sound": "no",
+              "traffic_signals:vibration": "no"
+            },
+            "p": [
+              32.86,
+              630.7
+            ]
+          },
+          {
+            "id": 1613888826,
+            "lon": -80.5417451,
+            "lat": 43.4641379,
+            "version": 7,
+            "timestamp": "2024-09-30T06:55:46Z",
+            "tags": {
+              "crossing": "uncontrolled",
+              "crossing:markings": "ladder",
+              "highway": "crossing",
+              "tactile_paving": "yes"
+            },
+            "p": [
+              20.63,
+              651.34
+            ]
+          },
+          {
+            "id": 1613888827,
+            "lon": -80.5414565,
+            "lat": 43.4643868,
+            "version": 10,
+            "timestamp": "2024-06-10T20:11:01Z",
+            "tags": {
+              "button_operated": "no",
+              "crossing": "traffic_signals",
+              "highway": "crossing",
+              "tactile_paving": "no",
+              "traffic_signals:sound": "no",
+              "traffic_signals:vibration": "no"
+            },
+            "p": [
+              43.98,
+              623.68
+            ]
+          },
+          {
+            "id": 1821041635,
+            "lon": -80.5411465,
+            "lat": 43.4642917,
+            "version": 8,
+            "timestamp": "2024-09-30T06:55:34Z",
+            "tags": {
+              "crossing": "uncontrolled",
+              "crossing:markings": "ladder",
+              "highway": "crossing",
+              "tactile_paving": "no"
+            },
+            "p": [
+              69.07,
+              634.25
+            ]
+          },
+          {
+            "id": 1821041636,
+            "lon": -80.541337,
+            "lat": 43.4639979,
+            "version": 6,
+            "timestamp": "2024-09-30T06:55:25Z",
+            "tags": {
+              "crossing": "uncontrolled",
+              "crossing:markings": "ladder",
+              "highway": "crossing",
+              "tactile_paving": "no"
+            },
+            "p": [
+              53.65,
+              666.89
+            ]
+          },
+          {
+            "id": 2614089416,
+            "lon": -80.541444,
+            "lat": 43.4640899,
+            "version": 7,
+            "timestamp": "2024-09-30T06:55:43Z",
+            "tags": {
+              "button_operated": "no",
+              "crossing": "traffic_signals",
+              "highway": "crossing",
+              "tactile_paving": "no",
+              "traffic_signals:sound": "no"
+            },
+            "p": [
+              44.99,
+              656.67
+            ]
+          },
+          {
+            "id": 2614089417,
+            "lon": -80.5415951,
+            "lat": 43.4641393,
+            "version": 7,
+            "timestamp": "2024-09-30T06:55:40Z",
+            "tags": {
+              "button_operated": "no",
+              "crossing": "traffic_signals",
+              "highway": "crossing",
+              "tactile_paving": "incorrect",
+              "traffic_signals:sound": "no"
+            },
+            "p": [
+              32.76,
+              651.18
+            ]
+          }
+        ],
+        "Service": [
+          {
+            "id": 2105061256,
+            "lon": -80.5361314,
+            "lat": 43.463768,
+            "version": 4,
+            "timestamp": "2024-08-03T14:06:09Z",
+            "tags": {
+              "crossing": "uncontrolled",
+              "highway": "crossing"
+            },
+            "p": [
+              474.89,
+              692.44
+            ]
+          },
+          {
+            "id": 8195956596,
+            "lon": -80.5361368,
+            "lat": 43.4636626,
+            "version": 2,
+            "timestamp": "2024-08-03T14:06:09Z",
+            "tags": {
+              "crossing": "uncontrolled",
+              "highway": "crossing"
+            },
+            "p": [
+              474.45,
+              704.15
+            ]
+          }
+        ],
+        "Willis": [
+          {
+            "id": 6091347617,
+            "lon": -80.5228092,
+            "lat": 43.4632301,
+            "version": 7,
+            "timestamp": "2024-08-30T21:02:02Z",
+            "tags": {
+              "crossing": "uncontrolled",
+              "crossing:island": "no",
+              "crossing:markings": "rainbow",
+              "highway": "crossing",
+              "tactile_paving": "no"
+            },
+            "p": [
+              1552.92,
+              752.2
+            ]
+          }
+        ],
+        "Ring": [
+          {
+            "id": 339375762,
+            "lon": -80.5400165,
+            "lat": 43.4688013,
+            "version": 10,
+            "timestamp": "2024-09-30T06:56:11Z",
+            "tags": {
+              "crossing": "uncontrolled",
+              "crossing:island": "no",
+              "crossing:markings": "ladder",
+              "highway": "crossing",
+              "kerb": "lowered",
+              "tactile_paving": "yes"
+            },
+            "p": [
+              160.5,
+              133.19
+            ]
+          },
+          {
+            "id": 1614937378,
+            "lon": -80.539694,
+            "lat": 43.4691029,
+            "version": 6,
+            "timestamp": "2026-10-02T21:26:17Z",
+            "tags": {
+              "crossing": "uncontrolled",
+              "crossing:island": "no",
+              "crossing:markings": "ladder",
+              "highway": "crossing",
+              "kerb": "lowered",
+              "tactile_paving": "yes"
+            },
+            "p": [
+              186.6,
+              99.68
+            ]
+          }
+        ]
+      }
+    },
+    "picks": [
+      {
+        "site": "Willis",
+        "e": 538566,
+        "n": 4812410,
+        "u": 350,
+        "v": 420,
+        "id": 6091347617,
+        "a": [
+          1552.32,
+          752.58
+        ],
+        "b": [
+          1552.92,
+          752.2
+        ],
+        "delta": 0.710211,
+        "inside": false
+      },
+      {
+        "site": "Service",
+        "e": 537493,
+        "n": 4812440,
+        "u": 296,
+        "v": 298,
+        "id": 8195956596,
+        "a": [
+          473.84,
+          704.27
+        ],
+        "b": [
+          474.45,
+          704.15
+        ],
+        "delta": 0.621691,
+        "inside": true
+      },
+      {
+        "site": "Westmount",
+        "e": 537034.5,
+        "n": 4812532,
+        "u": 349,
+        "v": 718,
+        "id": 1613888826,
+        "a": [
+          20.77,
+          651.73
+        ],
+        "b": [
+          20.63,
+          651.34
+        ],
+        "delta": 0.414367,
+        "inside": true
+      },
+      {
+        "site": "Westmount",
+        "e": 537034.5,
+        "n": 4812532,
+        "u": 682,
+        "v": 874,
+        "id": 1821041636,
+        "a": [
+          54,
+          667.52
+        ],
+        "b": [
+          53.65,
+          666.89
+        ],
+        "delta": 0.720694,
+        "inside": true
+      },
+      {
+        "site": "Westmount",
+        "e": 537034.5,
+        "n": 4812532,
+        "u": 821,
+        "v": 554,
+        "id": 1821041635,
+        "a": [
+          68.08,
+          635.59
+        ],
+        "b": [
+          69.07,
+          634.25
+        ],
+        "delta": 1.666043,
+        "inside": true
+      }
+    ]
+  },
+  "audit": {
+    "inventory": {
+      "date": "2026-12-13T05:11:09Z",
+      "sha256": "d50ecf9f08decc5c77a0ddeab234850ead8b37afe7be1d9bd7eb2c1cf4390804",
+      "tiles": 141,
+      "crossingRows": 447,
+      "types": {
+        "foot": 412,
+        "bike": 35
+      },
+      "marks": {
+        "ladder:skewed": 3,
+        "ladder": 79,
+        "marked": 45,
+        "no": 131,
+        "yes": 46,
+        "lines": 85,
+        "traffic_signals": 9,
+        "uncontrolled": 5,
+        "lines:paired": 3,
+        "unmarked": 10,
+        "dots": 9,
+        "dashes": 4,
+        "absent": 7,
+        "zebra": 5,
+        "surface": 6
+      },
+      "inBounds": 321,
+      "edges": 574,
+      "gates": 447,
+      "signalled": 66,
+      "absent": [],
+      "paint": {
+        "yellow": 498,
+        "white": 1215,
+        "cycle": 264,
+        "green": 26,
+        "cross": 1088,
+        "worn": 35,
+        "pride0": 1,
+        "pride1": 1,
+        "pride2": 1,
+        "pride3": 1,
+        "pride4": 1,
+        "pride5": 1,
+        "yield": 50
+      },
+      "fits": 130,
+      "flags": {
+        "lines": 23,
+        "rows": 93,
+        "ride": 20,
+        "brick": 2,
+        "rainbow": 1,
+        "hatch": 5,
+        "worn": 5
+      }
+    },
+    "routes": [
+      {
+        "i": 1356,
+        "p": [
+          [
+            468.41,
+            -244.42
+          ],
+          [
+            478.12,
+            -224.54
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 22.124613,
+        "edges": 2,
+        "signal": [
+          0,
+          39
+        ],
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 22.124613,
+            "wait": 27
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 22.124613,
+            "wait": 27
+          }
+        ]
+      },
+      {
+        "i": 2922,
+        "p": [
+          [
+            447.43,
+            -232.14
+          ],
+          [
+            459.33,
+            -215.16
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 20.734763,
+        "edges": 2,
+        "signal": [
+          0,
+          39
+        ],
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 20.734763,
+            "wait": 27
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 20.734763,
+            "wait": 27
+          }
+        ]
+      },
+      {
+        "i": 2923,
+        "p": [
+          [
+            467.18,
+            -244.6
+          ],
+          [
+            447.63,
+            -234.4
+          ]
+        ],
+        "w": 2.25,
+        "markings": "traffic_signals",
+        "length": 22.050907,
+        "edges": 1,
+        "signal": [
+          1,
+          39
+        ],
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 22.050907,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 22.050907,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 2929,
+        "p": [
+          [
+            463.02,
+            -212.95
+          ],
+          [
+            474.9,
+            -218.85
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 13.264403,
+        "edges": 1,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 13.264403,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 13.264403,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 2744,
+        "p": [
+          [
+            22.03,
+            649.83
+          ],
+          [
+            18.97,
+            652.98
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 4.391594,
+        "edges": 1,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 4.391594,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 4.391594,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 1319,
+        "p": [
+          [
+            52.53,
+            665.83
+          ],
+          [
+            55.1,
+            668.28
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 3.55069,
+        "edges": 1,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 3.55069,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 3.55069,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 2745,
+        "p": [
+          [
+            66.98,
+            636.07
+          ],
+          [
+            70.51,
+            632.88
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 4.757836,
+        "edges": 1,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 4.757836,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 4.757836,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 792,
+        "p": [
+          [
+            36.85,
+            620.03
+          ],
+          [
+            43.98,
+            623.68
+          ],
+          [
+            59.9,
+            631.55
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 25.768991,
+        "edges": 2,
+        "signal": [
+          0,
+          29
+        ],
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 25.768991,
+            "wait": 37
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 25.768991,
+            "wait": 37
+          }
+        ]
+      },
+      {
+        "i": 801,
+        "p": [
+          [
+            52.99,
+            657.7
+          ],
+          [
+            54.73,
+            652.79
+          ],
+          [
+            59.48,
+            642.32
+          ],
+          [
+            61.09,
+            638.46
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 20.888606,
+        "edges": 3,
+        "signal": [
+          1,
+          29
+        ],
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 20.888606,
+            "wait": 4
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 20.888606,
+            "wait": 4
+          }
+        ]
+      },
+      {
+        "i": 1320,
+        "p": [
+          [
+            27.28,
+            648.93
+          ],
+          [
+            32.76,
+            651.18
+          ],
+          [
+            44.99,
+            656.67
+          ],
+          [
+            49.26,
+            658.33
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 23.910955,
+        "edges": 3,
+        "signal": [
+          0,
+          29
+        ],
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 23.910955,
+            "wait": 37
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 23.910955,
+            "wait": 37
+          }
+        ]
+      },
+      {
+        "i": 2746,
+        "p": [
+          [
+            36.85,
+            620.03
+          ],
+          [
+            32.86,
+            630.7
+          ],
+          [
+            28.11,
+            642.34
+          ],
+          [
+            26.31,
+            646.44
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 28.44122,
+        "edges": 3,
+        "signal": [
+          1,
+          29
+        ],
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 28.44122,
+            "wait": 4
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 28.44122,
+            "wait": 4
+          }
+        ]
+      },
+      {
+        "i": 3185,
+        "p": [
+          [
+            155.93,
+            131.73
+          ],
+          [
+            163.15,
+            134.03
+          ]
+        ],
+        "w": 5.4,
+        "markings": "ladder",
+        "length": 7.577493,
+        "edges": 1,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 7.577493,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 7.577493,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 3186,
+        "p": [
+          [
+            182.83,
+            96.74
+          ],
+          [
+            189.89,
+            102.37
+          ]
+        ],
+        "w": 2.25,
+        "markings": "ladder",
+        "length": 9.029978,
+        "edges": 1,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 9.029978,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 9.029978,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 2796,
+        "p": [
+          [
+            472.9,
+            689.7
+          ],
+          [
+            478.88,
+            697.93
+          ]
+        ],
+        "w": 2.25,
+        "markings": "marked",
+        "length": 10.173166,
+        "edges": 1,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 10.173166,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 10.173166,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 2797,
+        "p": [
+          [
+            469.47,
+            705.93
+          ],
+          [
+            478.05,
+            702.87
+          ]
+        ],
+        "w": 2.25,
+        "markings": "marked",
+        "length": 9.109336,
+        "edges": 1,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 9.109336,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 9.109336,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 1686,
+        "p": [
+          [
+            -206.05,
+            -77.25
+          ],
+          [
+            -214.83,
+            -74
+          ]
+        ],
+        "w": 2.25,
+        "markings": "no",
+        "length": 9.362206,
+        "edges": 2,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 9.362206,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 9.362206,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 1863,
+        "p": [
+          [
+            575.54,
+            571.08
+          ],
+          [
+            576.52,
+            576.65
+          ]
+        ],
+        "w": 2.25,
+        "markings": "no",
+        "length": 5.655555,
+        "edges": 1,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 5.655555,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 5.655555,
+            "wait": 0
+          }
+        ]
+      },
+      {
+        "i": 1865,
+        "p": [
+          [
+            521.1,
+            591.76
+          ],
+          [
+            518.3,
+            586.61
+          ]
+        ],
+        "w": 2.25,
+        "markings": "no",
+        "length": 5.861954,
+        "edges": 1,
+        "signal": null,
+        "trips": [
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 5.861954,
+            "wait": 0
+          },
+          {
+            "projections": [
+              true,
+              true
+            ],
+            "metres": 5.861954,
+            "wait": 0
+          }
+        ]
+      }
+    ],
+    "hits": [
+      {
+        "i": 1356,
+        "lane": 8,
+        "signal": [
+          0,
+          39
+        ],
+        "stop": [
+          874.27,
+          0,
+          39
+        ],
+        "at": [
+          472.962606,
+          -235.099114
+        ]
+      },
+      {
+        "i": 1356,
+        "lane": 9,
+        "signal": [
+          0,
+          39
+        ],
+        "stop": [
+          874.3,
+          0,
+          39
+        ],
+        "at": [
+          471.516351,
+          -238.060138
+        ]
+      },
+      {
+        "i": 1356,
+        "lane": 10,
+        "signal": [
+          0,
+          39
+        ],
+        "stop": [
+          1852.293931056835,
+          0,
+          39
+        ],
+        "at": [
+          475.613278,
+          -229.672198
+        ]
+      },
+      {
+        "i": 1356,
+        "lane": 11,
+        "signal": [
+          0,
+          39
+        ],
+        "stop": [
+          1848.883931056835,
+          0,
+          39
+        ],
+        "at": [
+          477.056069,
+          -226.718264
+        ]
+      },
+      {
+        "i": 2922,
+        "lane": 8,
+        "signal": [
+          0,
+          39
+        ],
+        "stop": [
+          874.27,
+          0,
+          39
+        ],
+        "at": [
+          452.559237,
+          -224.821139
+        ]
+      },
+      {
+        "i": 2922,
+        "lane": 9,
+        "signal": [
+          0,
+          39
+        ],
+        "stop": [
+          874.3,
+          0,
+          39
+        ],
+        "at": [
+          450.647619,
+          -227.548809
+        ]
+      },
+      {
+        "i": 2922,
+        "lane": 10,
+        "signal": [
+          0,
+          39
+        ],
+        "stop": [
+          1852.293931056835,
+          0,
+          39
+        ],
+        "at": [
+          456.076416,
+          -219.802509
+        ]
+      },
+      {
+        "i": 2922,
+        "lane": 11,
+        "signal": [
+          0,
+          39
+        ],
+        "stop": [
+          1848.883931056835,
+          0,
+          39
+        ],
+        "at": [
+          457.987687,
+          -217.075334
+        ]
+      },
+      {
+        "i": 2922,
+        "lane": 17,
+        "signal": [
+          0,
+          39
+        ],
+        "stop": [
+          1305.8078549233107,
+          1,
+          39
+        ],
+        "at": [
+          450.463334,
+          -227.811764
+        ]
+      },
+      {
+        "i": 2923,
+        "lane": 17,
+        "signal": [
+          1,
+          39
+        ],
+        "stop": [
+          1305.8078549233107,
+          1,
+          39
+        ],
+        "at": [
+          453.801741,
+          -237.620039
+        ]
+      },
+      {
+        "i": 792,
+        "lane": 8,
+        "signal": [
+          0,
+          29
+        ],
+        "stop": [
+          1857.43,
+          0,
+          29
+        ],
+        "at": [
+          45.919971,
+          624.639018
+        ]
+      },
+      {
+        "i": 792,
+        "lane": 9,
+        "signal": [
+          0,
+          29
+        ],
+        "stop": [
+          1859.67,
+          0,
+          29
+        ],
+        "at": [
+          42.969746,
+          623.162829
+        ]
+      },
+      {
+        "i": 792,
+        "lane": 10,
+        "signal": [
+          0,
+          29
+        ],
+        "stop": [
+          865.743931056835,
+          0,
+          29
+        ],
+        "at": [
+          54.579285,
+          628.919722
+        ]
+      },
+      {
+        "i": 792,
+        "lane": 11,
+        "signal": [
+          0,
+          29
+        ],
+        "stop": [
+          864.203931056835,
+          0,
+          29
+        ],
+        "at": [
+          57.541429,
+          630.384048
+        ]
+      },
+      {
+        "i": 801,
+        "lane": 12,
+        "signal": [
+          1,
+          29
+        ],
+        "stop": [
+          883.3604339962329,
+          1,
+          29
+        ],
+        "at": [
+          58.858917,
+          643.688998
+        ]
+      },
+      {
+        "i": 801,
+        "lane": 13,
+        "signal": [
+          1,
+          29
+        ],
+        "stop": [
+          885.3848254644838,
+          1,
+          29
+        ],
+        "at": [
+          60.226701,
+          640.529772
+        ]
+      },
+      {
+        "i": 801,
+        "lane": 14,
+        "signal": [
+          1,
+          29
+        ],
+        "stop": [
+          1801.9280032668844,
+          1,
+          29
+        ],
+        "at": [
+          55.18609,
+          651.784682
+        ]
+      },
+      {
+        "i": 801,
+        "lane": 15,
+        "signal": [
+          1,
+          29
+        ],
+        "stop": [
+          1798.47004999995,
+          1,
+          29
+        ],
+        "at": [
+          53.949003,
+          654.993849
+        ]
+      },
+      {
+        "i": 1320,
+        "lane": 8,
+        "signal": [
+          0,
+          29
+        ],
+        "stop": [
+          1857.43,
+          0,
+          29
+        ],
+        "at": [
+          34.992292,
+          652.182067
+        ]
+      },
+      {
+        "i": 1320,
+        "lane": 9,
+        "signal": [
+          0,
+          29
+        ],
+        "stop": [
+          1859.67,
+          0,
+          29
+        ],
+        "at": [
+          31.980778,
+          650.860064
+        ]
+      },
+      {
+        "i": 1320,
+        "lane": 10,
+        "signal": [
+          0,
+          29
+        ],
+        "stop": [
+          865.743931056835,
+          0,
+          29
+        ],
+        "at": [
+          43.581916,
+          656.037916
+        ]
+      },
+      {
+        "i": 1320,
+        "lane": 11,
+        "signal": [
+          0,
+          29
+        ],
+        "stop": [
+          864.203931056835,
+          0,
+          29
+        ],
+        "at": [
+          46.620092,
+          657.303713
+        ]
+      },
+      {
+        "i": 2746,
+        "lane": 12,
+        "signal": [
+          1,
+          29
+        ],
+        "stop": [
+          883.3604339962329,
+          1,
+          29
+        ],
+        "at": [
+          31.901925,
+          633.047789
+        ]
+      },
+      {
+        "i": 2746,
+        "lane": 13,
+        "signal": [
+          1,
+          29
+        ],
+        "stop": [
+          885.3848254644838,
+          1,
+          29
+        ],
+        "at": [
+          33.178291,
+          629.848831
+        ]
+      },
+      {
+        "i": 2746,
+        "lane": 14,
+        "signal": [
+          1,
+          29
+        ],
+        "stop": [
+          1801.9280032668844,
+          1,
+          29
+        ],
+        "at": [
+          28.630608,
+          641.064236
+        ]
+      },
+      {
+        "i": 2746,
+        "lane": 15,
+        "signal": [
+          1,
+          29
+        ],
+        "stop": [
+          1798.47004999995,
+          1,
+          29
+        ],
+        "at": [
+          27.282436,
+          644.225007
+        ]
+      }
+    ],
+    "paintControls": [
+      {
+        "i": 925,
+        "p": [
+          [
+            467.39,
+            -239.23
+          ],
+          [
+            451.21,
+            -231.26
+          ]
+        ],
+        "w": 1.64,
+        "kind": "green",
+        "intervals": [
+          {
+            "a": [
+              467.39,
+              -239.23
+            ],
+            "b": [
+              452.6600673720669,
+              -231.97427916905892
+            ],
+            "length": 16.42,
+            "count": 1,
+            "last": [
+              0,
+              16.42
+            ]
+          }
+        ]
+      },
+      {
+        "i": 926,
+        "p": [
+          [
+            467,
+            -239.95
+          ],
+          [
+            450.81,
+            -231.98
+          ]
+        ],
+        "w": 0.152,
+        "kind": "cross",
+        "dash": [
+          0.924,
+          1.076,
+          0
+        ],
+        "intervals": [
+          {
+            "a": [
+              467,
+              -239.95
+            ],
+            "b": [
+              452.26829108504666,
+              -232.69788634637564
+            ],
+            "length": 16.42,
+            "count": 9,
+            "last": [
+              16,
+              16.42
+            ]
+          }
+        ]
+      },
+      {
+        "i": 927,
+        "p": [
+          [
+            467.79,
+            -238.51
+          ],
+          [
+            451.6,
+            -230.54
+          ]
+        ],
+        "w": 0.152,
+        "kind": "cross",
+        "dash": [
+          0.924,
+          1.076,
+          0
+        ],
+        "intervals": [
+          {
+            "a": [
+              467.79,
+              -238.51
+            ],
+            "b": [
+              453.0582910850467,
+              -231.25788634637564
+            ],
+            "length": 16.42,
+            "count": 9,
+            "last": [
+              16,
+              16.42
+            ]
+          }
+        ]
+      },
+      {
+        "i": 2624,
+        "p": [
+          [
+            471.92,
+            706.23
+          ],
+          [
+            477.88,
+            703.94
+          ]
+        ],
+        "w": 0.5058333333333334,
+        "kind": "pride0",
+        "intervals": [
+          {
+            "a": [
+              471.92,
+              706.23
+            ],
+            "b": [
+              477.88,
+              703.94
+            ],
+            "length": 6.384802,
+            "count": 1,
+            "last": [
+              0,
+              6.384802
+            ]
+          }
+        ]
+      },
+      {
+        "i": 2625,
+        "p": [
+          [
+            471.75,
+            705.76
+          ],
+          [
+            477.71,
+            703.47
+          ]
+        ],
+        "w": 0.5058333333333334,
+        "kind": "pride1",
+        "intervals": [
+          {
+            "a": [
+              471.75,
+              705.76
+            ],
+            "b": [
+              477.71,
+              703.47
+            ],
+            "length": 6.384802,
+            "count": 1,
+            "last": [
+              0,
+              6.384802
+            ]
+          }
+        ]
+      },
+      {
+        "i": 2626,
+        "p": [
+          [
+            471.58,
+            705.28
+          ],
+          [
+            477.54,
+            703
+          ]
+        ],
+        "w": 0.5058333333333334,
+        "kind": "pride2",
+        "intervals": [
+          {
+            "a": [
+              471.58,
+              705.28
+            ],
+            "b": [
+              477.54,
+              703
+            ],
+            "length": 6.381222,
+            "count": 1,
+            "last": [
+              0,
+              6.381222
+            ]
+          }
+        ]
+      },
+      {
+        "i": 2627,
+        "p": [
+          [
+            471.41,
+            704.81
+          ],
+          [
+            477.37,
+            702.52
+          ]
+        ],
+        "w": 0.5058333333333334,
+        "kind": "pride3",
+        "intervals": [
+          {
+            "a": [
+              471.41,
+              704.81
+            ],
+            "b": [
+              477.37,
+              702.52
+            ],
+            "length": 6.384802,
+            "count": 1,
+            "last": [
+              0,
+              6.384802
+            ]
+          }
+        ]
+      },
+      {
+        "i": 2628,
+        "p": [
+          [
+            471.24,
+            704.34
+          ],
+          [
+            477.2,
+            702.05
+          ]
+        ],
+        "w": 0.5058333333333334,
+        "kind": "pride4",
+        "intervals": [
+          {
+            "a": [
+              471.24,
+              704.34
+            ],
+            "b": [
+              477.2,
+              702.05
+            ],
+            "length": 6.384802,
+            "count": 1,
+            "last": [
+              0,
+              6.384802
+            ]
+          }
+        ]
+      },
+      {
+        "i": 2629,
+        "p": [
+          [
+            471.07,
+            703.87
+          ],
+          [
+            477.03,
+            701.58
+          ]
+        ],
+        "w": 0.5058333333333334,
+        "kind": "pride5",
+        "intervals": [
+          {
+            "a": [
+              471.07,
+              703.87
+            ],
+            "b": [
+              477.03,
+              701.58
+            ],
+            "length": 6.384802,
+            "count": 1,
+            "last": [
+              0,
+              6.384802
+            ]
+          }
+        ]
+      },
+      {
+        "i": 2668,
+        "p": [
+          [
+            460.79,
+            -215.66
+          ],
+          [
+            474.6,
+            -222.52
+          ]
+        ],
+        "w": 1.58,
+        "kind": "green",
+        "intervals": [
+          {
+            "a": [
+              460.79,
+              -215.66
+            ],
+            "b": [
+              474.6,
+              -222.52
+            ],
+            "length": 15.419977,
+            "count": 1,
+            "last": [
+              0,
+              15.419977
+            ]
+          }
+        ]
+      },
+      {
+        "i": 2669,
+        "p": [
+          [
+            461.14,
+            -214.95
+          ],
+          [
+            474.95,
+            -221.81
+          ]
+        ],
+        "w": 0.152,
+        "kind": "cross",
+        "dash": [
+          0.924,
+          1.076,
+          0
+        ],
+        "intervals": [
+          {
+            "a": [
+              461.14,
+              -214.95
+            ],
+            "b": [
+              474.95,
+              -221.81
+            ],
+            "length": 15.419977,
+            "count": 8,
+            "last": [
+              14,
+              14.924
+            ]
+          }
+        ]
+      },
+      {
+        "i": 2670,
+        "p": [
+          [
+            460.44,
+            -216.36
+          ],
+          [
+            474.25,
+            -223.22
+          ]
+        ],
+        "w": 0.152,
+        "kind": "cross",
+        "dash": [
+          0.924,
+          1.076,
+          0
+        ],
+        "intervals": [
+          {
+            "a": [
+              460.44,
+              -216.36
+            ],
+            "b": [
+              474.25,
+              -223.22
+            ],
+            "length": 15.419977,
+            "count": 8,
+            "last": [
+              14,
+              14.924
+            ]
+          }
+        ]
+      }
+    ],
+    "consumers": [
+      "job-crossing-guard",
+      "street-crossing-behaviour",
+      "crossover-signs-and-beacons",
+      "roundabouts",
+      "curb-ramps-and-tactile",
+      "downtown-kitchener-king-street",
+      "rail-level-crossings",
+      "university-avenue-corridor",
+      "king-street-east-kitchener",
+      "victoria-street-kitchener",
+      "fairway-road-corridor",
+      "homer-watson-boulevard",
+      "fischer-hallman-road",
+      "weber-street-corridor",
+      "ottawa-street-corridor",
+      "ring-road"
+    ],
+    "counts": {
+      "src": 167,
+      "tests": 232,
+      "tools": 445
+    }
+  },
+  "west": {
+    "turnStarts": 0,
+    "trips": [
+      {
+        "i": 8,
+        "j": 8,
+        "route": {
+          "metres": 42.958,
+          "wait": 37,
+          "turns": []
+        }
+      },
+      {
+        "i": 9,
+        "j": 9,
+        "route": {
+          "metres": 42.958,
+          "wait": 37,
+          "turns": []
+        }
+      },
+      {
+        "i": 10,
+        "j": 10,
+        "route": {
+          "metres": 42.958,
+          "wait": 37,
+          "turns": []
+        }
+      },
+      {
+        "i": 11,
+        "j": 11,
+        "route": {
+          "metres": 42.958,
+          "wait": 37,
+          "turns": []
+        }
+      },
+      {
+        "i": 12,
+        "j": 12,
+        "route": {
+          "metres": 42.958,
+          "wait": 4,
+          "turns": []
+        }
+      },
+      {
+        "i": 13,
+        "j": 13,
+        "route": {
+          "metres": 42.958,
+          "wait": 4,
+          "turns": []
+        }
+      },
+      {
+        "i": 14,
+        "j": 14,
+        "route": {
+          "metres": 42.958,
+          "wait": 4,
+          "turns": []
+        }
+      },
+      {
+        "i": 15,
+        "j": 15,
+        "route": {
+          "metres": 42.958,
+          "wait": 4,
+          "turns": []
+        }
+      },
+      {
+        "i": 11,
+        "j": 15,
+        "route": null
+      },
+      {
+        "i": 15,
+        "j": 9,
+        "route": null
+      },
+      {
+        "i": 13,
+        "j": 11,
+        "route": null
+      }
+    ]
+  },
+  "views": [
+    {
+      "name": "Eastbound",
+      "feet": [
+        430,
+        8.6899995803833,
+        -208
+      ],
+      "yaw": -1.1071487177940904,
+      "pitch": 0.22,
+      "eye": [
+        425.7665843106025,
+        11.128413252325515,
+        -205.88329215530126
+      ],
+      "ms": [
+        22.1,
+        24.4
+      ],
+      "calls": 349,
+      "triangles": 2288430,
+      "samples": [
+        [
+          430,
+          -208,
+          8.6899995803833,
+          8.6899995803833,
+          "line-4842",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "d6e485ca6f731a1d89bcf07cf7b4904ff4f3fd1bcce132f8a7dfba18bc5cea60"
+    },
+    {
+      "name": "Westbound",
+      "feet": [
+        498,
+        10.170000076293945,
+        -247
+      ],
+      "yaw": 2.0344439357957027,
+      "pitch": 0.22,
+      "eye": [
+        502.2334156893975,
+        12.60841374823616,
+        -249.11670784469874
+      ],
+      "ms": [
+        25,
+        28.8
+      ],
+      "calls": 647,
+      "triangles": 2402903,
+      "samples": [
+        [
+          498,
+          -247,
+          10.170000076293945,
+          10.170000076293945,
+          "line-4843",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "c5ab7deea25ea9460a6afc5969c51b01875fa6b933bf33ae454465cf4fcfc884"
+    },
+    {
+      "name": "Cross",
+      "feet": [
+        430,
+        8.6899995803833,
+        -208
+      ],
+      "yaw": -1.1071487177940904,
+      "pitch": 0.22,
+      "eye": [
+        464.15,
+        57.65845013544345,
+        -203.13
+      ],
+      "ms": [
+        19.8,
+        23.6
+      ],
+      "calls": 285,
+      "triangles": 2112415,
+      "samples": [
+        [
+          430,
+          -208,
+          8.6899995803833,
+          8.6899995803833,
+          "line-4842",
+          5,
+          "asphalt"
+        ],
+        [
+          464.15,
+          -227.13,
+          9.658450135443452,
+          9.658450135443452,
+          "line-4940",
+          5,
+          "asphalt"
+        ],
+        [
+          463.7,
+          -226.84,
+          9.649600580590521,
+          9.649600580590521,
+          "line-4940",
+          5,
+          "asphalt"
+        ],
+        [
+          463.99,
+          -227.16,
+          9.657300640885552,
+          9.657300640885552,
+          "line-4940",
+          5,
+          "asphalt"
+        ],
+        [
+          451.675789,
+          -256,
+          9.789999961853027,
+          9.789999961853027,
+          "line-4940",
+          5,
+          "asphalt"
+        ],
+        [
+          451.300345,
+          -256.690333,
+          9.796903449857712,
+          9.796903449857712,
+          "line-4940",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "656f823201600fa3b46d7fe4098dd3bac27ad4ec40dc52ee7754879fb260c726"
+    },
+    {
+      "name": "North",
+      "feet": [
+        37.79,
+        0.13234999552369117,
+        678.37
+      ],
+      "yaw": -0.395,
+      "pitch": 0.22,
+      "eye": [
+        35.968663349793445,
+        2.570763667465907,
+        682.738637465579
+      ],
+      "ms": [
+        23.6,
+        31.8
+      ],
+      "calls": 455,
+      "triangles": 1830547,
+      "samples": [
+        [
+          37.79,
+          678.37,
+          0.13234999552369117,
+          0.13234999552369117,
+          "line-4823",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "c2493b56b6986e7b9c863bf027649c55be77bc93a6eb310f9b8b6dfee9452652"
+    },
+    {
+      "name": "South",
+      "feet": [
+        51.32,
+        -0.3420000016689302,
+        602.14
+      ],
+      "yaw": 2.746592653589793,
+      "pitch": 0.22,
+      "eye": [
+        53.14133665020656,
+        2.096413670273286,
+        597.771362534421
+      ],
+      "ms": [
+        27.7,
+        35.9
+      ],
+      "calls": 242,
+      "triangles": 1395683,
+      "samples": [
+        [
+          51.32,
+          602.14,
+          -0.3420000016689302,
+          -0.3420000016689302,
+          "line-4824",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "6eb0263c3de604bd0a1aee7eece7efdc23520fd205740e56640433edea136950"
+    },
+    {
+      "name": "Channels",
+      "feet": [
+        37.79,
+        0.13234999552369117,
+        678.37
+      ],
+      "yaw": -0.395,
+      "pitch": 0.22,
+      "eye": [
+        46,
+        60.03999999910593,
+        670
+      ],
+      "ms": [
+        20.1,
+        31.2
+      ],
+      "calls": 128,
+      "triangles": 1151332,
+      "samples": [
+        [
+          37.79,
+          678.37,
+          0.13234999552369117,
+          0.13234999552369117,
+          "line-4823",
+          5,
+          "asphalt"
+        ],
+        [
+          46,
+          640,
+          0.03999999910593033,
+          0.03999999910593033,
+          "line-4898",
+          5,
+          "asphalt"
+        ],
+        [
+          20.63,
+          651.34,
+          -0.014100016402997986,
+          -0.014100016402997986,
+          "line-601",
+          5,
+          "asphalt"
+        ],
+        [
+          53.65,
+          666.89,
+          -0.080149999540299,
+          -0.080149999540299,
+          "line-602",
+          5,
+          "asphalt"
+        ],
+        [
+          69.07,
+          634.25,
+          -0.44105006071970665,
+          -0.44105006071970665,
+          "line-603",
+          5,
+          "asphalt"
+        ],
+        [
+          25,
+          647,
+          0.034999978092981054,
+          0.034999978092981054,
+          "patch-103",
+          3,
+          "paving"
+        ],
+        [
+          58,
+          660,
+          -0.07999999821186066,
+          -0.07999999821186066,
+          "lawn",
+          1,
+          "grass"
+        ],
+        [
+          67,
+          640,
+          -0.2800000011920929,
+          -0.2800000011920929,
+          "line-4898",
+          5,
+          "asphalt"
+        ],
+        [
+          26.41,
+          655.76,
+          0.06510112510252905,
+          0.06510112510252905,
+          "curb-86-0",
+          3,
+          "paving"
+        ]
+      ],
+      "sha256": "0cbbd30d652fa2647f196d2d37bbdac24c5c7d27d1c3c1be831cbaf1e4e6b9b4"
+    },
+    {
+      "name": "High",
+      "feet": [
+        37.79,
+        0.13234999552369117,
+        678.37
+      ],
+      "yaw": -0.395,
+      "pitch": 0.22,
+      "eye": [
+        46,
+        150.03999999910593,
+        715
+      ],
+      "ms": [
+        24.2,
+        31.2
+      ],
+      "calls": 155,
+      "triangles": 1604303,
+      "samples": [
+        [
+          37.79,
+          678.37,
+          0.13234999552369117,
+          0.13234999552369117,
+          "line-4823",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "aeb225633161df55854e20442825ff404a442a7d608aa6d86a645a7efc8daba5"
+    },
+    {
+      "name": "Ring",
+      "feet": [
+        154.014225,
+        0.8499487531612219,
+        153.961296
+      ],
+      "yaw": -0.425687982,
+      "pitch": 0.24,
+      "eye": [
+        152.06883397370785,
+        3.382806491332824,
+        158.25185223321265
+      ],
+      "ms": [
+        25.4,
+        27.3
+      ],
+      "calls": 601,
+      "triangles": 3178493,
+      "samples": [
+        [
+          154.014225,
+          153.961296,
+          0.8499487531612219,
+          0.8499487531612219,
+          "line-5004",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "eef87ca80d68919eae10b84ad1ca23618f91cbf6b92b55ebfd93e4bb2d107e07"
+    },
+    {
+      "name": "Reverse",
+      "feet": [
+        198.167608,
+        0.6220362709595563,
+        84.230578
+      ],
+      "yaw": 2.422905156,
+      "pitch": 0.24,
+      "eye": [
+        201.26931082590843,
+        3.1548940091311586,
+        80.684755300641
+      ],
+      "ms": [
+        21.1,
+        25.9
+      ],
+      "calls": 223,
+      "triangles": 2328313,
+      "samples": [
+        [
+          198.167608,
+          84.230578,
+          0.6220362709595563,
+          0.6220362709595563,
+          "line-5053",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "0781eb0a02cdb100f2c0194d1c10449ecd7664607cab1bcc0563999634efcf23"
+    },
+    {
+      "name": "Loop",
+      "feet": [
+        154.014225,
+        0.8499487531612219,
+        153.961296
+      ],
+      "yaw": -0.425687982,
+      "pitch": 0.24,
+      "eye": [
+        174,
+        45.25999999046326,
+        140.5
+      ],
+      "ms": [
+        21,
+        29.8
+      ],
+      "calls": 198,
+      "triangles": 2335779,
+      "samples": [
+        [
+          154.014225,
+          153.961296,
+          0.8499487531612219,
+          0.8499487531612219,
+          "line-5004",
+          5,
+          "asphalt"
+        ],
+        [
+          174,
+          118,
+          0.25999999046325684,
+          0.25999999046325684,
+          "line-5053",
+          5,
+          "asphalt"
+        ],
+        [
+          187.312255,
+          113.736992,
+          -0.004107521631423876,
+          -0.004107521631423876,
+          "patch-644",
+          5,
+          "asphalt"
+        ],
+        [
+          161.032021,
+          138.483561,
+          0.7320933270771506,
+          0.7320933270771506,
+          "line-5004",
+          5,
+          "asphalt"
+        ],
+        [
+          186.975012,
+          97.025794,
+          0.4697299690534174,
+          0.4697299690534174,
+          "line-5053",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "4eca9e5dcb87123c7f1a2adcb9258ecfb13b0a5663c6d829198031cb9dc80c2a"
+    },
+    {
+      "name": "TowardSouth",
+      "feet": [
+        468.1,
+        -2.2200000286102295,
+        693.03
+      ],
+      "yaw": -2.64,
+      "pitch": 0.31,
+      "eye": [
+        465.8791679405425,
+        0.6395343581404713,
+        688.9801379082605
+      ],
+      "ms": [
+        20.2,
+        24
+      ],
+      "calls": 231,
+      "triangles": 1646467,
+      "samples": [
+        [
+          468.1,
+          693.03,
+          -2.2200000286102295,
+          -2.2200000286102295,
+          "line-1322",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "dd147c09fa5fcf7a229d28d3855e7f576762b4620d0348b872056efade17e4bf"
+    },
+    {
+      "name": "TowardNorth",
+      "feet": [
+        481.42,
+        -2.1376000380516063,
+        716.68
+      ],
+      "yaw": 0.506,
+      "pitch": 0.31,
+      "eye": [
+        483.65865957735775,
+        0.7219343486990946,
+        720.7200348136032
+      ],
+      "ms": [
+        21.8,
+        25.6
+      ],
+      "calls": 444,
+      "triangles": 1872856,
+      "samples": [
+        [
+          481.42,
+          716.68,
+          -2.1376000380516063,
+          -2.1376000380516063,
+          "line-1322",
+          5,
+          "asphalt"
+        ]
+      ],
+      "sha256": "caddf00337f04fc4dca81f2c8cce159d302f53c0d2a02194117124dadd7e3c6b"
+    },
+    {
+      "name": "Service",
+      "feet": [
+        468.1,
+        -2.2200000286102295,
+        693.03
+      ],
+      "yaw": -2.64,
+      "pitch": 0.31,
+      "eye": [
+        474.45,
+        24.810749942064284,
+        717.65
+      ],
+      "ms": [
+        16.2,
+        18.2
+      ],
+      "calls": 133,
+      "triangles": 1117334,
+      "samples": [
+        [
+          468.1,
+          693.03,
+          -2.2200000286102295,
+          -2.2200000286102295,
+          "line-1322",
+          5,
+          "asphalt"
+        ],
+        [
+          474.45,
+          704.15,
+          -2.1892500579357153,
+          -2.1892500579357153,
+          "line-1322",
+          5,
+          "asphalt"
+        ],
+        [
+          469.47,
+          705.93,
+          -1.753149931415635,
+          -1.753149931415635,
+          "line-2803",
+          3,
+          "paving"
+        ],
+        [
+          478.05,
+          702.87,
+          -2.155150392570579,
+          -2.155150392570579,
+          "line-1322",
+          5,
+          "asphalt"
+        ],
+        [
+          474.89,
+          692.44,
+          -2.2133000349998477,
+          -2.2133000349998477,
+          "line-313",
+          5,
+          "asphalt"
+        ],
+        [
+          472.9,
+          689.7,
+          -2.168500186985318,
+          -2.168500186985318,
+          "line-313",
+          5,
+          "asphalt"
+        ],
+        [
+          478.88,
+          697.93,
+          -2.052749964824293,
+          -2.052749964824293,
+          "line-2808",
+          3,
+          "paving"
+        ]
+      ],
+      "sha256": "8e21cc4918621bd9ef95d90219aed63b9df44776ee26100f05328d105cf01539"
+    }
+  ],
+  "verification": {
+    "revision": "19ab659e5d0dc27bc13b3174f70f2e296c2a7fe0",
+    "matchedViews": 13,
+    "matched": [
+      "PNG SHA-256",
+      "ground samples",
+      "draw calls",
+      "triangles"
+    ],
+    "passed": {
+      "tests/needles-crossings.test.mjs": 4,
+      "tests/lester-north-crossing.test.mjs": 2,
+      "tests/walkways.test.mjs": 3,
+      "tests/phillip-exit.test.mjs": 18,
+      "tests/streets.test.mjs": 20,
+      "tools/things/navigation/navigation.test.mjs": 8
+    },
+    "total": 55
+  }
+}
