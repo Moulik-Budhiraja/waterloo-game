@@ -26,8 +26,12 @@ export const table:readonly Role[]=Object.freeze(bands.flatMap(band=>
     ['measured-reserved','measured-engaged','firm-reserved','firm-engaged'].flatMap(style=>
       ['A','B','C','D'].map(letter=>Object.freeze({
         key:band==='adult'&&en==='local'&&style==='measured-engaged'?letter:[band,en,style,letter].join('/'),
-        band,style,languages:Object.freeze({en,fr:'local',cmn:'local',ar:'local',hi:'local',es:'local',pa:'local',sr:'local',ro:'local'})
+        band,style,languages:Object.freeze({en,fr:'local',cmn:'local',ar:'local',hi:'local',es:'local',pa:'local',sr:'local',ro:'local',
+          pt:'local',de:'local',ko:'local',yue:'local','pa-Guru':'local','sr-Cyrl':'local','sr-Latn':'local'})
       }))))))
+// Legacy walkers, riders and generated roles use the long English label.
+// Keep the provider's ordering and exact tags for all other language keys.
+export const languageKey=(key:string)=>key==='English'?'en':key
 export function select(p:Profile,f:Facts={},roles:readonly Role[]=table,pin?:string):Assignment{
   const {age,id,personality:{resolve,interest}}=p
   const unavailable=(reason:string):Assignment=>Object.freeze({id,key:pin??f.voiceKey,languages:Object.freeze([]),reason})
@@ -36,7 +40,8 @@ export function select(p:Profile,f:Facts={},roles:readonly Role[]=table,pin?:str
   const style=(resolve<.5?'measured':'firm')+(interest<.5?'-reserved':'-engaged')
   const accent=f.accentByLanguage?.en??'local'
   const pinned=pin??f.voiceKey
-  const matches=(role:Role)=>p.languages.map(lang=>Object.hasOwn(role.languages,lang)&&
+  const languages=[...new Set(p.languages.map(languageKey))]
+  const matches=(role:Role)=>languages.map(lang=>Object.hasOwn(role.languages,lang)&&
     (f.accentByLanguage?.[lang]===undefined||role.languages[lang]===f.accentByLanguage[lang]))
   let choices=roles.filter(r=>r.band===band&&r.languages.en===accent&&(!r.gender||r.gender===f.gender)&&
     (pinned===undefined||r.key===pinned))
@@ -48,13 +53,13 @@ export function select(p:Profile,f:Facts={},roles:readonly Role[]=table,pin?:str
     if(yes.length)choices=yes
   }
   choices=choices.filter((_,i)=>ranks[i].filter(Boolean).length===best)
-  for(let i=0;i<p.languages.length;i++)prefer(r=>matches(r)[i])
+  for(let i=0;i<languages.length;i++)prefer(r=>matches(r)[i])
   if(f.gender)prefer(r=>r.gender===f.gender)
   prefer(r=>r.style===(choices.some(c=>c.style===f.style)?f.style:style))
   const keys=[...new Set(choices.map(c=>c.key))].sort()
   const key=keys[seed(id)%keys.length],chosen=choices.find(c=>c.key===key)!
   const supported=matches(chosen)
-  return Object.freeze({id,key,band,accent,style:chosen.style,languages:Object.freeze(p.languages.filter((_,i)=>supported[i]))})
+  return Object.freeze({id,key,band,accent,style:chosen.style,languages:Object.freeze(languages.filter((_,i)=>supported[i]))})
 }
 export function casting(residents:Pick<Residents,'get'|'fact'>,saved:unknown,checkpoint:()=>void,roles=table){
   const pins=new Map(accepts(saved)?saved.pins:[])
@@ -71,7 +76,7 @@ export function casting(residents:Pick<Residents,'get'|'fact'>,saved:unknown,che
     if(raw&&choice.key&&!pins.has(id)){pins.set(id,choice.key);checkpoint()}
     return choice
   }
-  return {cast,save:():Save=>({table:1,pins:[...pins]}),size:()=>cache.size,
+  return {cast,save:():Save=>({table:1,pins:[...pins]}),size:()=>cache.size,ids:()=>cache.keys(),
     // Keep the original assignment when a mutable casting fact arrives.
     preserve(id:string){
       if(pins.has(id))return

@@ -9,6 +9,7 @@ import {CoreLoads} from '../../../src/things/sound-asset-pipeline/core.ts'
 import {programme} from '../../../src/things/sound-asset-pipeline/programme.ts'
 import {Transport} from '../../../src/things/voice-pipeline/transport.ts'
 import {measure} from './measure.mjs'
+import {streams} from './streams.mjs'
 import {ramp} from '../../../src/things/audio-system/graph.ts'
 
 function assetsFor(ctx,pack){
@@ -28,6 +29,9 @@ function assetsFor(ctx,pack){
   const index=new ScopeIndex([],deliveries)
   let voice=0,maxVoice=0,pins=0,jobs=0,leases=0
   let fault,waiting=[]
+  // A quiet, unvoiced test pulse. Only the loopback fixture can resolve it.
+  const breath={assetId:'qa-air',owner:'player-voice-efforts',set:'breath.creator',revision:1,path:'private-air',
+    status:'reference',category:'effects',bus:'effects',channels:1,rate:48000,chunk:[0,24000],lufs:-24}
   const api={
     fault(value){fault=value},
     waiting:()=>waiting.length,
@@ -36,8 +40,18 @@ function assetsFor(ctx,pack){
       else item.resolve()
       waiting=[]
     },
-    lookup:(id,revision)=>({available:true,credits,deliveries:find(id,revision)}),
+    lookup:(id,revision)=>id===breath.assetId?{available:true,credits:[{...breath,creator:'test',licence:'private'}],
+      deliveries:[breath]}:{available:true,credits,deliveries:find(id,revision)},
+    loader(id,revision){
+      if(id!==breath.assetId||revision!==1)throw Error('Unknown test effect')
+      return async audio=>{
+        const buffer=audio.createBuffer(1,24000,48000)
+        buffer.getChannelData(0).fill(.001,0,1200)
+        return buffer
+      }
+    },
     verifyRights(id,revision){
+      if(id===breath.assetId&&revision===1)return {approved:true,reason:'test pulse only'}
       try{check(id,revision);return {approved:true,reason:'original rehearsal only'}}
       catch{return {approved:false,reason:'not a rehearsal'}}
     },
@@ -145,6 +159,7 @@ export function inject(items){
     const roles=window.reverseCast?[...table].reverse():table
     const instance=install(ctx,{assets,takes:pack.takes,roles})
     window.rehearsal={
+      streams:()=>streams(pack.takes[0]),
       pins(){
         const id='p0003',residents=ctx.get('resident-model'),saved={table:1,pins:[[id,'B']]}
         const read=rows=>casting(residents,saved,()=>{},rows).cast(id)

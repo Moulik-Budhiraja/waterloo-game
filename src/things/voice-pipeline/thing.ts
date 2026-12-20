@@ -9,6 +9,7 @@ import {fixed,english} from '../localized-text-system/screen.ts'
 import {links} from '../game-clock/live.ts'
 import {readSocket} from '../character-animation/rig.ts'
 import {accepts} from './cast.ts'
+import {lineId} from './library.ts'
 import {Voices,type Request,type Token,type Take} from './index.ts'
 import {voiceQA,observe} from './qa.ts'
 import pack from '../../../public/assets/things/voice-pipeline/index.json' with {type:'json'}
@@ -60,7 +61,36 @@ export function install(ctx:Context,reference?:Pick<ConstructorParameters<typeof
     if(!nora||!enabled())return []
     return Promise.all(lester.map(key=>service.prepare(request(nora,fixed(key),()=>nora.group.visible))))
   }
-  const suspend=()=>{near=false;service.suspend()}
+  // Prepare typed street replies only for the closest interlocutor. The
+  // conversation owner still selects wording, including exact field values.
+  const streets=new Map<string,Map<string,Reference>>()
+  for(const t of reference?.takes??pack.takes as Take[]){
+    if(t.language!=='en'||!t.line?.key?.startsWith('connections.speech.'))continue
+    try{
+      const key=lineId(t.line)
+      if(!streets.has(t.persona))streets.set(t.persona,new Map())
+      streets.get(t.persona)!.set(key,t.line)
+    }catch{/* Library reports malformed entries. Keep the written interaction. */}
+  }
+  let nearby:string|undefined
+  function anticipate(){
+    if(!streets.size)return
+    let actor:Person|undefined,distance=5
+    if(enabled())for(const r of city.crowd.selected){
+      const person=r.actor?.person
+      if(!person?.group.visible||person.body?.released||Math.abs(player.y-r.y)>=.5)continue
+      const gap=Math.hypot(player.x-r.x,player.z-r.z)
+      if(gap<distance){distance=gap;actor=person}
+    }
+    const id=actor&&residents.forBody(actor)
+    if(id===nearby)return
+    if(nearby&&nearby!=='p0003')service.releaseReplies('conversation',nearby)
+    nearby=id
+    if(!actor||!id)return
+    const lines=streets.get(service.cast(id).key??'')
+    if(lines)for(const line of lines.values())void service.prepare(request(actor,line,()=>nearby===id))
+  }
+  const suspend=()=>{near=false;nearby=undefined;service.suspend()}
   window.addEventListener('blur',suspend,{signal})
   window.addEventListener('pagehide',suspend,{signal})
   document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()},{signal})
@@ -72,6 +102,7 @@ export function install(ctx:Context,reference?:Pick<ConstructorParameters<typeof
     if(visible&&!near)void warm()
     if(!visible&&near)service.unload('p0003',true)
     near=visible
+    anticipate()
     service.update()
   }}
 }

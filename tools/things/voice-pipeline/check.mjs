@@ -11,9 +11,10 @@ import {messages} from '../../../src/things/localized-text-system/messages.ts'
 import {levels} from '../sound-asset-pipeline/meter.mjs'
 import {auditRelease,rehearsal} from './pack.mjs'
 import {devices} from './devices.mjs'
+import {city,capacity,street,auditCity} from './city.mjs'
 
 const milestone=Number(process.argv[2])
-assert([1,2].includes(milestone))
+assert([1,2,3].includes(milestone))
 const out=resolve(process.argv[3])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -21,11 +22,14 @@ const path=name=>resolve(out,name)
 const save=(name,value)=>writeFileSync(path(name+'.json'),JSON.stringify(value,null,2))
 const epoch=Date.parse('2026-09-17T21:03:00Z'),L=461.62,F=460.9
 const release=await auditRelease(audit())
-const pack=await rehearsal(out,milestone===2)
+const pack=await rehearsal(out,milestone>=2,milestone===3)
+if(milestone===3)auditCity(pack,save)
+const written=new Set(['connections.speech.i-can-wait-amount-job-kept','connections.speech.step-closer-to-check-in',
+  'connections.speech.and-trade-numbers'])
 const ledger=messages.filter(m=>m.channel==='speech'&&(['neighbours','connections'].includes(m.owner)||
   m.id==='subtitles-and-captions.speech.arrival'))
   .map(m=>({key:m.id,reference:pack.takes.filter(t=>t.line.key===m.id).length,
-    missing:'no approved take in sound catalogue'}))
+    missing:written.has(m.id)?'written only':('no approved take for '+m.id)}))
 save('coverage',{release,ledger,referenceOnly:pack.takes.map(t=>({
   asset:t.asset,languages:t.score.phrases.map(p=>p.language),review:t.rights.review
 })),limits:'Local English inferred. No accent, language or listening sign-off. No face deformation.'})
@@ -39,7 +43,10 @@ await withGame(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist','--disable-partial-raster']})
-    for(const variant of ['cast','faults','accept','deadline','fallback','rapid',...milestone===2?['routes','programme','languages']:[]]){
+    const cases=['cast','faults','accept','deadline','fallback','rapid']
+    if(milestone>=2)cases.push('routes','programme','languages')
+    if(milestone===3)cases.unshift('city','capacity','street')
+    for(const variant of cases){
       if(process.env.VOICE_CASES&&!process.env.VOICE_CASES.split(',').includes(variant))continue
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
       try{await run(page,url,variant)}finally{await page.close()}
@@ -149,7 +156,10 @@ async function run(page,url,variant){
   const initial=await start()
   await pair(variant+'-before')
   try{
-    if(['routes','programme','languages'].includes(variant)){
+    if(variant==='city'||variant==='capacity'||variant==='street'){
+      await ({city,capacity,street})[variant]({page,pair,save})
+      if(variant==='capacity')save('capacity-views',await performanceCheck(page))
+    }else if(['routes','programme','languages'].includes(variant)){
       await devices({page,variant,pair,path,save,pack})
     }else if(variant==='cast'){
       const pins=await page.evaluate(()=>rehearsal.pins())
@@ -363,17 +373,7 @@ async function performanceCheck(page){
   const result=await page.evaluate(()=>{
     const q=walk.voiceQA,ids=walk.homes.town.people.map(p=>p.id).sort()
     q.observe(false)
-    const times=[]
-    for(let i=0;i<6;i++){
-      let n=0
-      const t=performance.now()
-      for(let j=0;j<100000;j++){
-        const id=ids[j%ids.length]
-        if(q.service.cast(id).id===id)n++
-      }
-      if(n!==100000)throw Error('Missing assignment')
-      if(i)times.push(performance.now()-t)
-    }
+    const timing=q.bench(ids)
     const views=[false,true].map(wide=>{
       const draw=enabled=>{
         q.observe(enabled);q.renderPair(wide)
@@ -388,7 +388,7 @@ async function performanceCheck(page){
       return {wide,on:a.stats,off:b.stats,max}
     })
     q.observe(true)
-    return {times,median:times.toSorted((a,b)=>a-b)[2],views,count:ids.length}
+    return {...timing,views}
   })
   console.log(result)
   for(const v of result.views){assert.deepEqual(v.on,v.off);assert(v.max<=1)}

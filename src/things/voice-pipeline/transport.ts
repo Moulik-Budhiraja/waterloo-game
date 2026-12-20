@@ -16,7 +16,8 @@ export class Transport {
   private closed=false
   private origin=0
   private running=false
-  onEnd?:(reason:'complete'|'underrun')=>void
+  private through=0
+  onEnd?:(reason:'complete'|'underrun',missingChunk?:number)=>void
   constructor(lease:Lease,score:Score){
     this.lease=lease
     this.score=score
@@ -40,6 +41,10 @@ export class Transport {
     }
   }
   get now(){return this.context?.currentTime??0}
+  // onended is delivered on the main thread. A caption tick can get there
+  // first. Never publish marks from an unscheduled successor in that gap.
+  stalled(sample:number){return this.running&&this.through<this.score.frames&&sample>=this.through}
+  get boundary(){return this.through}
   sample(time=this.now){return cursor(time,this.origin,0,this.score.frames)}
   cut(){
     this.pending?.abort()
@@ -53,7 +58,7 @@ export class Transport {
   }
   private end(reason:'complete'|'underrun'){
     this.cut()
-    this.onEnd?.(reason)
+    this.onEnd?.(reason,reason==='underrun'?this.through/chunkFrames:undefined)
     for(const stop of this.outputs)stop(reason==='underrun')
   }
   // Silence gaps in the reviewed track even if the recording has room tone.
@@ -90,6 +95,7 @@ export class Transport {
     }
     const offset=Math.max(0,sample-part.first)
     node.start(this.origin+(part.first+offset)/rate,offset/rate)
+    this.through=end
   }
   seek(sample:number,time=this.now,skip?:string){
     this.lease.check()

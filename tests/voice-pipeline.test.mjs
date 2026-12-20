@@ -7,7 +7,16 @@ import {checkScore,cursor,weights} from '../src/things/voice-pipeline/timing.ts'
 import {align,validateSet,verify} from '../src/things/voice-pipeline/library.ts'
 import {ref,resolver} from '../src/things/localized-text-system/index.ts'
 import {session} from '../src/things/subtitles-and-captions/session.ts'
-import {seed} from '../src/things/resident-model/index.ts'
+import {seed,createResidents} from '../src/things/resident-model/index.ts'
+import {AudioService} from '../src/things/audio-system/index.ts'
+import {paths,receiver,filter} from '../src/things/voice-pipeline/routes.ts'
+import {originals} from '../tools/things/subtitles-and-captions/coverage.mjs'
+import {inventory} from '../src/things/voice-pipeline/coverage.ts'
+import {consumers} from '../src/things/voice-pipeline/consumers.ts'
+import {prepareBreath} from '../src/things/voice-pipeline/effort.ts'
+import {streams} from '../tools/things/voice-pipeline/streams.mjs'
+import town from '../public/assets/population.json' with {type:'json'}
+import {load} from '../tools/world/wishlist.mjs'
 
 const nora={id:'p0003',age:28,languages:['en'],personality:{resolve:.097307,interest:.766562}}
 test('stable slots, repertoire before gender, exact overrides, immutable missing pin',()=>{
@@ -91,7 +100,9 @@ test('half-open samples, seek, one-sample attack and original integer clock',()=
 // A controlled mixer and asset owner surround the real voice instrument,
 // producer token, caption session and sample clock. No fixture enters public.
 function scenario(){
-  const body={},ctx={currentTime:0,createGain:()=>({gain:{cancelScheduledValues(){},setValueAtTime(){}},connect(){},disconnect(){}}),createBufferSource(){
+  const body={},ctx={currentTime:0,sampleRate:48000,
+    createBiquadFilter:()=>({Q:{},frequency:{},connect(v){return v},disconnect(){}}),
+    createGain:()=>({gain:{cancelScheduledValues(){},setValueAtTime(){}},connect(){},disconnect(){}}),createBufferSource(){
     const src={connect(){},disconnect(){},start(){},stop(){}}
     sources.push(src)
     return src
@@ -299,9 +310,6 @@ test('a fresh attempt does not inherit a prior load failure or revive a missed l
   f.v.stop()
 })
 
-import {AudioService} from '../src/things/audio-system/index.ts'
-import {paths,receiver,filter} from '../src/things/voice-pipeline/routes.ts'
-import {originals} from '../tools/things/subtitles-and-captions/coverage.mjs'
 
 const arrival=ref('subtitles-and-captions.speech.arrival')
 const at=x=>({x,y:0,z:0})
@@ -635,4 +643,179 @@ test('pinned repetitions leave the next live variation untouched and recordings 
   assert.equal(f.caption().length,1)
   f.v.stop()
   assert.equal(f.caption().length,0)
+})
+
+
+test('town and additional providers retain one cast each without inferring identity or a clearance',()=>{
+  const residents=createResidents(1023,structuredClone(town)),ids=town.people.map(p=>p.id)
+  const c=casting(residents,undefined,()=>{}),reversed=casting(residents,undefined,()=>{},table.toReversed())
+  const expected=inventory(residents,c.cast,[...ids,...ids],takes,true)
+  assert.equal(expected.people,2493)
+  assert.deepEqual(expected.bands,{child:304,teen:230,adult:1613,senior:346})
+  assert.deepEqual(expected.memberships,expected.supported)
+  assert.equal(expected.reasons['no cleared take'],3864)
+  assert.equal(expected.clearedVoices+expected.reviewedAccents+expected.clearedPairs,0)
+  assert.equal(expected.inferred['gender unspecified'],2493)
+  for(const id of ids.toReversed())assert.deepEqual(reversed.cast(id),c.cast(id))
+  residents.range('Kitchener',5)
+  const legacy=residents.role('Kitchener',1),walk=residents.role('courier',7)
+  assert.deepEqual(c.cast(walk).languages,['en'])
+  const stats=inventory(residents,c.cast,[walk,legacy],[],false)
+  assert.deepEqual(stats.cities,{Waterloo:1,Kitchener:1})
+  assert.deepEqual(stats.sources,{Kitchener:1,courier:1})
+  assert.equal(stats.inferred.age,2)
+  assert.equal(c.save().pins.length,0)
+  residents.stop()
+})
+
+test('direction, preferred gender, script and provider variants stay independent',()=>{
+  for(const age of [0,12,13,17,18,64,65,87])for(const resolve of [0,.499,.5,1])for(const interest of [0,.499,.5,1]){
+    const band=age<13?'child':age<18?'teen':age<65?'adult':'senior'
+    const style=(resolve<.5?'measured':'firm')+(interest<.5?'-reserved':'-engaged')
+    const p={...nora,age,personality:{resolve,interest},languages:['en','pt','sr-Cyrl','sr-Latn','ro','pa-Guru','cmn','yue']}
+    const choices=table.filter(r=>r.band===band&&r.languages.en==='local'&&r.style===style)
+    assert.equal(choices.length,4)
+    for(const gender of ['woman','man','nonbinary','other label',undefined]){
+      const row=select(p,{gender},[...choices,{...choices[0],key:'matched',gender:gender??'woman'}])
+      assert.equal(row.key==='matched',!!gender)
+      assert.equal(row.band,band)
+      assert.equal(row.style,style)
+      assert.deepEqual(row.languages,p.languages)
+    }
+    for(const en of ['local','cmn','ar','hi','es','pa','sr','ro','fr']){
+      const chosen=select(p,{accentByLanguage:{en}})
+      assert.equal(chosen.accent,en)
+      assert.equal(chosen.band,band)
+      assert.equal(chosen.style,style)
+    }
+  }
+})
+
+test('producer teardown cancels only its interest in a shared preparation, including a held load',async()=>{
+  assert.deepEqual([...consumers].sort(),load().filter(i=>i.deps.includes('voice-pipeline')).map(i=>i.id).sort())
+  const f=scenario(),pending=Promise.withResolvers()
+  f.hold(pending.promise)
+  const abort=new AbortController(),a=f.v.connect('resident-voice-barks',abort.signal),b=f.v.connect('ambient-resident-conversations')
+  const one=a.prepare(f.request(1)),two=b.prepare(f.request(1))
+  abort.abort()
+  assert.equal(await one,'cancelled')
+  assert.throws(()=>a.speak(f.request(1)))
+  pending.resolve()
+  assert.equal(await two,'ready')
+  const t=b.speak(f.request(1))
+  assert.equal(t.state,'started')
+  a.dispose()
+  assert.equal(t.state,'started')
+  b.dispose()
+  assert.equal(t.reason,'removed')
+  const stats=f.v.coverage()
+  assert.equal(stats.bindings+stats.registrations+stats.ready+stats.streams,0)
+  assert.equal(f.caption().length,0)
+  assert.throws(()=>f.v.connect('unknown'))
+  const screen=f.v.connect('phone-contacts-and-call-screen')
+  assert.throws(()=>screen.speak(f.request(1)))
+  f.v.stop()
+  assert.throws(()=>screen.subscribe(()=>{}))
+})
+
+test('20 retained chunks include fading pins, displacement has no hold and a withheld successor publishes no words',async()=>{
+  const {pressure,samples}=await streams(takes[0])
+  assert.equal(pressure.peak,15360000)
+  assert.equal(pressure.fading,20)
+  assert.deepEqual(pressure.admitted,['01','02','03','04','05','06','07','08','10'])
+  assert.equal(samples.length,5)
+  assert(samples.every(s=>s.visits===8000&&s.peak===12288000))
+})
+
+test('a private, uncredited or withdrawn player breath never reaches the production mixer',async()=>{
+  const row={assetId:'test',revision:1,owner:'player-voice-efforts',path:'test',set:'breath.creator',
+    status:'reviewed',bus:'effects',category:'effects',chunk:[0,48000],channels:1,rate:48000,lufs:-24}
+  const credit={...row,creator:'fixture',licence:'fixture'}
+  let approved=true,delivery=row,credits=[credit],loads=0,plays=0,releases=0
+  const assets={lookup:()=>({available:true,deliveries:[delivery],credits}),verifyRights:()=>({approved}),loader(){loads++}}
+  const audio={register:()=>({ready:Promise.resolve(),move:()=>true,start(){plays++;return true},dispose(){}})}
+  const input={asset:'test',revision:1,voiceKey:'creator',point:()=>({x:0,y:1,z:0}),valid:()=>true}
+  const prepare=()=>prepareBreath(audio,assets,'1',input,false,()=>true,()=>releases++)
+  for(const bad of [{status:'reference'},{owner:'other'},{set:'breath.other'},{bus:'speech'},{channels:2}]){
+    delivery={...row,...bad}
+    assert.throws(prepare,/release/)
+  }
+  delivery=row;credits=[]
+  assert.throws(prepare,/release/)
+  credits=[credit];approved=false
+  assert.throws(prepare,/release/)
+  assert.equal(loads,0)
+  approved=true
+  const handle=prepare()
+  assert(await handle.ready)
+  approved=false
+  assert(!handle.play()&&!handle.dispose())
+  assert.deepEqual([loads,plays,releases],[1,0,1])
+})
+
+test('two programmes can admit the same pinned asset on independent clocks in the same tick',async()=>{
+  const f=scenario()
+  const a=f.v.connect('radio-station-hits'),b=f.v.connect('sports-broadcasts')
+  const req=f.request(1,{route:'radio',recorded:true,pinnedTake:'2'})
+  assert.deepEqual(await Promise.all([a.prepare(req),b.prepare(req)]),['ready','ready'])
+  const first=a.programme(req,()=>.25),second=b.programme(req,()=>.75)
+  assert.deepEqual([first.state,second.state],['started','started'])
+  assert.deepEqual(f.events.filter(e=>e.event==='started').map(n=>n.sample),[12000,36000])
+  a.dispose()
+  assert.equal(first.state,'ended')
+  assert.equal(second.state,'started')
+  assert.equal(f.caption().length,1)
+  b.dispose()
+  assert.equal(f.v.coverage().registrations,0)
+  f.v.stop()
+})
+
+test('an unregistered person stays unavailable, and a cancelled identity page cannot warm dialogue',async()=>{
+  const residents=createResidents(1023)
+  const pending=Promise.withResolvers()
+  residents.loadIdentity=async id=>{
+    if(id==='missing')throw Error('missing page')
+    await pending.promise
+    residents.role('Kitchener',1)
+    return residents.get(id)
+  }
+  const controller=new AbortController()
+  const v=new Voices({audio:{observe:()=>()=>{}},assets:{subscribe:()=>()=>{}},residents,
+    captions:{read:()=>({ready:true})},enabled:()=>true,signal:controller.signal,takes:[],checkpoint(){}})
+  const id='["Kitchener",1]',cancel=new AbortController()
+  const page=v.page([id],cancel.signal)
+  cancel.abort()
+  pending.resolve()
+  assert.deepEqual(await page,[])
+  assert.equal(v.coverage().cached,0)
+  const [miss,role]=await v.page(['missing',id,id])
+  assert.equal(miss.reason,'unknown resident')
+  assert.deepEqual(role.languages,['en'])
+  assert.equal(v.coverage().people,1)
+  controller.abort();residents.stop()
+})
+
+test('offscreen service announcements require a recording and have no personal or mouth binding',async()=>{
+  const track=recording([A,B])
+  const f=await device({...track,persona:'service:platform',style:'announcement'},
+    {speaker:'service:platform',namespace:'service',route:'pa'})
+  assert.equal(f.notices.find(n=>n.event==='started').cast,'service:platform')
+  f.name('Private')
+  assert(!JSON.stringify(f.active()).includes('Private'))
+  assert.equal(f.v.mouth(f.token),undefined)
+  assert.equal(f.v.speak({...f.r,recorded:false,serial:2,occurrence:'live'}).reason,'ineligible')
+  await f.close()
+})
+
+test('unloading a local body leaves another producer’s prepared recording ready',async()=>{
+  const f=scenario(),r=f.request(1,{pinnedTake:'2',recorded:true,route:'radio'})
+  const remote=f.v.connect('radio-ads')
+  await f.v.prepare(f.request(1))
+  await remote.prepare(r)
+  f.v.unload(nora.id,true)
+  assert.equal(f.v.coverage().ready,1)
+  assert.equal(remote.programme(r,()=>.5).state,'started')
+  remote.dispose()
+  assert.equal(f.v.coverage().registrations,0)
+  f.v.stop()
 })

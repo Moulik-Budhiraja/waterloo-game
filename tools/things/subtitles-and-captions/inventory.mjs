@@ -49,6 +49,16 @@ function classify(file,source){
     if(!call)return
     const args=node.arguments.map(a=>a.getText(tree))
     if(call==='register'){
+      if(file==='src/things/voice-pipeline/effort.ts'){
+        // An unimportant breath is deliberately uncaptioned. Keep it separate
+        // from spoken player lines and every other effects registration.
+        if(node.expression.getText(tree)!=='audio.register'||args[0]!=="'voice-pipeline'"||args[1]!=='key'||
+          !args[2]?.startsWith("{bus:'effects',kind:'breath',point:input.point(),")||
+          !args[2].includes('asset:assets.loader(asset,revision),priority:10')||/textKey|speaker|language/.test(args[2])||
+          rows.some(r=>r.route==='breath'))reject()
+        rows.push({where,route:'breath',bus:'effects',excluded:'unimportant player breathing'})
+        return
+      }
       if(file==='src/things/voice-pipeline/index.ts'){
         // One dynamic speech registration. The release gate checks every
         // permitted phrase, including fields and the asset timing digest.
@@ -193,6 +203,7 @@ export function audit(samples){
   assert.throws(()=>inspect('src/probe.ts','label.textContent="raw"',()=>{}),/direct UI text/)
   assert.throws(()=>classify('src/probe.ts','sound.engine.tone(123)'),/Unclassified source/)
   assert.throws(()=>classify('src/things/voice-pipeline/index.ts',"audio.register(owner,key,{asset,textKey:'unknown'})"),/Unclassified source/)
+  assert.throws(()=>classify('src/things/voice-pipeline/effort.ts',"audio.register('voice-pipeline',key,{asset,bus:'speech'})"),/Unclassified source/)
   assert.throws(()=>classify('src/probe.ts','radio.register(owner,key,{asset})'),/Unclassified source/)
   assert.throws(()=>timeline({programme:()=>0,segments:[line,{...line,onset:1,end:2}]}),/Invalid/)
   return {rows,untranslated:keyed.filter(m=>!m['fr-CA']).map(m=>m.id),

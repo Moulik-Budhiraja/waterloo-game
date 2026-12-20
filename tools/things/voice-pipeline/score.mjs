@@ -30,23 +30,47 @@ const phones={
   y:[275,2500,3110,.7,'spread'],h:[655,1470,2970,0,'narrow'],s:[430,1770,4250,0,'narrow'],
   z:[390,1710,4240,.35,'narrow'],ch:[420,1770,2920,0,'narrow'],f:[370,1360,2490,0,'teeth'],
   v:[360,1340,2470,.46,'teeth'],dh:[390,1520,2610,.51,'tongue'],p:[280,900,2200,0,'closed'],
-  b:[270,890,2200,.24,'closed'],k:[355,1990,2400,0,'narrow'],t:[355,1830,3410,0,'narrow'],
-  d:[330,1810,3310,.24,'narrow']
+  b:[270,890,2200,.24,'closed'],g:[370,1850,2540,.26,'narrow'],k:[355,1990,2400,0,'narrow'],t:[355,1830,3410,0,'narrow'],
+  d:[330,1810,3310,.24,'narrow'],td:[338,1720,3080,0,'tongue']
 }
 const friction={s:[6100,2200,.33],z:[5500,2400,.24],ch:[3130,1420,.4],f:[3550,2900,.22],
   v:[2980,1850,.13],dh:[3800,2100,.11],p:[1700,1400,.25],b:[1200,1300,.21],
-  k:[2450,1300,.36],d:[3900,2200,.25],t:[4600,2250,.31]}
-const stops=new Set(['p','b','t','d','k','ch'])
+  g:[2180,1080,.22],k:[2450,1300,.36],d:[3900,2200,.25],t:[4600,2250,.31],td:[3800,2140,.26]}
+const stops=new Set(['p','b','t','d','k','ch','td','g'])
 const map=Object.fromEntries(Object.entries(phones).map(([key,row])=>[key,row[4]]))
-export function score(id,variant){
+// Private performance directions for the nine English routes. Each has its
+// own ordered phones, stress, pitch contour and pauses. These are inferred
+// readings for individual roles, never rules inferred from a home language.
+export const profiles={
+  cmn:['Light onset, two clear pitch crests on nice and see, release you gently.',
+    ['h46 a109 ih68','n60 a108 ih69 s98','t45 u70','s76 i153','y58 u120'],[1,3],197,154,104],
+  ar:['Lean into the greeting, keep the vowel in to, slow down through the last glide.',
+    ['h82 a119 ih80','n73 a90 ih57 s91','t57 u90','s70 i128','y69 u185'],[0,4],223,169,172],
+  hi:['Even greeting, distinct dental release into to, land the emphasis on see.',
+    ['h65 a102 ih92','n66 a98 ih70 s97','td52 u83','s75 i148','y55 u130'],[3],210,149,126],
+  es:['Soft initial air, hold the first vowel, link the short to into a clear front vowel.',
+    ['h38 a135 ih61','n54 a110 ih57 s85','t43 u63','s71 i131','y51 u148'],[0,3],193,153,152],
+  pa:['Brief breath, open strongly on nice, hold the dental contact, finish low.',
+    ['h58 a91 ih65','n78 a114 ih62 s80','td69 u82','s78 i139','y75 u181'],[1,4],221,158,146],
+  sr:['Separate the two vowel targets in hi, use a short full to, lengthen the last you.',
+    ['h54 a94 i78','n81 a87 ih72 s114','t64 u71','s90 i130','y63 u208'],[0,4],203,155,120],
+  ro:['Taper hi quickly, sustain the first vowel in nice and give see a light second crest.',
+    ['h42 a93 i51','n83 a128 ih66 s78','t45 ax64','s72 i150','y74 u155'],[1,3],216,166,138],
+  fr:['Quiet onset, short central vowel in to, rounded final glide and phrase-final stress.',
+    ['h26 a85 i60','n56 a85 ih55 s93','t56 ax68','s96 i138','y62 u196'],[4],213,172,100]
+}
+export function score(id,variant,profile){
+
   const line=ref('neighbours.speech.'+id),original=resolve(line,'en-CA').text
-  const words=[],marks=[],direction=directions[variant]
+  const words=[],marks=[]
+  const [brief,parts,tonic,high,low,pause]=profiles[profile]??[]
+  const direction=parts?{tonic,high,low,pause,speed:1}:directions[variant]
   const script=original.split(' ')
   if(script.length!==readings[id].length)throw Error('Word count '+id)
   let at=0
   for(const [i,word] of script.entries()){
     const first=at,stress=direction.tonic.includes(i)
-    for(const item of readings[id][i].split(' ')){
+    for(const item of (parts??readings[id])[i].split(' ')){
       const [,phone,ms]=item.match(/^([a-z]+)(\d+)$/)
       const frames=Math.round(ms*48*direction.speed*(stress&&phones[phone][3]>.7?1.23:1))
       marks.push({phone,start:at,end:at+frames,stress})
@@ -60,7 +84,7 @@ export function score(id,variant){
   const base=Math.floor(at/192000)*192000
   at=base+Math.ceil((at-base)/1152)*1152
   words.at(-1).end=marks.at(-1).end=at
-  return {frames:at,revision:1,method:'WW formants 1 / scored source samples',language:'en',map,
+  return {frames:at,revision:1,method:'WW formants 1 / scored source samples',language:'en',map,...(parts?{brief,high,low}:{}),
     phrases:[{start:0,end:at,id,line,language:'en',original}],words,phones:marks}
 }
 
@@ -76,7 +100,7 @@ function resonator(){
   }
 }
 export function render(score,variant){
-  const {high,low}=directions[variant],out=new Float32Array(score.frames)
+  const {high,low}=score.high?score:directions[variant],out=new Float32Array(score.frames)
   const [one,two,three,hiss]=Array.from({length:4},resonator)
   let phase=0,random=19973+variant,last=-1,flow=0,f0=low
   const poles=[...phones[score.phones[0].phone]]
@@ -136,7 +160,9 @@ export function arrival(id){
     }
     if(at>end)throw Error('Long arrival')
   }
-  if(id==='fr'){
+  if(id==='pt'){
+    phrase('P',0,96000,'pt',[['O','u65'],['ônibus','o155 n65 i77 b60 u103 s83'],['chegou.','ch94 eh63 g61 o183 w48']])
+  }else if(id==='fr'){
     phrase('F',0,96000,'fr',[['L’autobus','l72 o108 t48 o93 b70 u120 s104'],['est','eh118'],['là.','l87 a211']])
   }else{
     if(id==='station')phrase('A',0,48000,'cmn',[

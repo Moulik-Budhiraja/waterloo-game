@@ -1,4 +1,8 @@
 import {casting,table,type Role} from './cast.ts'
+import {inventory} from './coverage.ts'
+import {connect,type Consumer} from './consumers.ts'
+import {prepareBreath} from './effort.ts'
+import {chunkFrames} from '../sound-asset-pipeline/index.ts'
 import {cursor,containing,weights,rate,type Weights,type Phrase} from './timing.ts'
 import {Library,group,lineId,verify,type Assets,type Take,type Prepared} from './library.ts'
 import {paths,receiver,type Route,type Endpoints} from './routes.ts'
@@ -10,12 +14,15 @@ export type {Assignment,Role} from './cast.ts'
 export type {Pose,Weights,Score,Phrase} from './timing.ts'
 export type {Take} from './library.ts'
 export type {Route,Receiver,Endpoints} from './routes.ts'
+export {consumers,type Consumer,type Port,type TurnInput} from './consumers.ts'
+export type {Breath} from './effort.ts'
 
 export const owner='voice-pipeline'
 export type Request=Readonly<{producer:string,serial:number,occurrence:string,exchange:string,
   speaker:string,line:Reference,original:string,language:string,style?:string,addressee:'player'|'other'|'public',
   priority:0|10|20|30|40,body?:object,valid:()=>boolean,replace?:boolean,route?:Route,pinnedTake?:string,
-  recorded?:boolean,outgoing?:boolean,mirror?:()=>Point|undefined}> & Endpoints
+  recorded?:boolean,outgoing?:boolean,mirror?:()=>Point|undefined,
+  namespace?:'resident'|'service'}> & Endpoints
 export type Clock=()=>number
 export type Token=Readonly<{state:'requested'|'started'|'ended',reason:string,move:()=>boolean,
   reroute:(route:Route,endpoints?:Endpoints)=>boolean,seek:(revision:number)=>boolean,
@@ -23,19 +30,20 @@ export type Token=Readonly<{state:'requested'|'started'|'ended',reason:string,mo
   mute:(source:'microphone'|'receiver')=>boolean,interrupt:(reason?:string)=>boolean,dispose:()=>boolean}>
 export type Notice=Readonly<{event:'requested'|'started'|'phrase'|'changed'|'ended',token:Token,speaker:string,
   cast?:string,line:string,take?:string,sequence?:number,sample:number,duration:number,reason:string,phrase?:string,
-  route:Route,receiver?:string,revision:number}>
+  route:Route,receiver?:string,revision:number,producer:string,language:string,accent?:string,missingChunk?:number}>
 export type Mouth=Readonly<{body:object,sequence:number,take:string,sample:number,weights:Weights}>
 type Turn={request:Request,key:string,token:Token,state:Token['state'],reason:string,cast?:string,
   route:Route,endpoints:Endpoints,leader?:string,clock?:Clock,revision:number,skipped?:string,
   take?:Take,handle?:Handle,lease?:Lease,prepared?:Prepared,sequence?:number,sample:()=>number,phrase?:string,
   variation?:string,next?:number,bound?:Mouth,finished?:string,started?:boolean,loading?:number,
-  mirror?:{handle:Handle,lease:Lease},changed:Set<()=>void>}
+  mirror?:{handle:Handle,lease:Lease,order:number},changed:Set<()=>void>,missingChunk?:number,admission?:number}
 type Options={residents:Residents,audio:AudioService,captions:Captions,assets:Assets,
   takes:readonly Take[],saved:unknown,checkpoint:()=>void,enabled:()=>boolean,signal:AbortSignal,
   roles?:readonly Role[],reference?:boolean}
 const valid=(s:string)=>typeof s==='string'&&!!s.trim()
 const rest=Object.freeze({rest:1})
 const keyFor=(r:Request,key:string,style:string)=>group(key,r.style??style,r.language,r.line)
+const interest=(r:Request)=>({producer:r.producer,speaker:r.speaker,direct:!r.recorded&&(r.route??'direct')==='direct'})
 let generations=0
 export class Voices {
   private generation=++generations
@@ -44,7 +52,7 @@ export class Voices {
   private library:Library
   private live=new Map<string,Turn>()
   private tokens=new WeakMap<Token,Turn>()
-  private reservations=new Map<string,{exchange:string,lease:Lease,key:string}>()
+  private reservations=new Map<string,{exchange:string,lease:Lease,key:string,producer:string}>()
   private listeners=new Set<(n:Notice)=>void>()
   private serials=new Map<string,number>()
   private cursors=new Map<string,number>()
@@ -53,6 +61,10 @@ export class Voices {
   private stopped=false
   private dispatching=false
   private occupied=new Set<string>()
+  private admission=0
+  private bindings=new Set<()=>void>()
+  private breaths=new Map<string,ReturnType<typeof prepareBreath>>()
+  private binding=0
   constructor(options:Options){
     this.options=options
     const {residents,assets,captions,audio,signal,saved,checkpoint,roles}=options
@@ -66,13 +78,14 @@ export class Voices {
       for(const id of event.ids)if(event.kinds.includes('fact')&&residents.fact(id,'population-synthesis','casting'))this.casting.preserve(id)
       for(const t of this.live.values()){
         if(!this.eligible(t.request,t.route))this.finish(t,'ineligible')
-        else if(t.sequence&&t.lease){
+        else if(t.sequence&&t.lease&&t.request.namespace!=='service'){
           const occurrence=t.lease.current(t.sequence)
           if(occurrence)t.lease.update(t.sequence,{name:()=>residents.known('player',t.request.speaker)?.name},occurrence)
         }
       }
     }),assets.subscribe(event=>{
       if(event.event!=='revoked')return
+      for(const b of this.breaths.values())if(b.asset===event.assetId&&b.revision===event.revision)b.dispose()
       for(const t of this.live.values())if(t.take?.asset===event.assetId&&
         (event.revision===undefined||t.take.revision===event.revision))this.finish(t,'revoked')
     }))
@@ -80,8 +93,45 @@ export class Voices {
     if(!captions.read().ready)this.clear('not ready')
   }
   cast=(id:string)=>this.casting.cast(id)
+  connect(id:Consumer,signal?:AbortSignal){
+    signal?.throwIfAborted()
+    if(this.stopped)throw Error('Voice service stopped')
+    const producer=id+'/'+(++this.binding)
+    const port=connect(this,id,producer,signal,()=>{
+      this.bindings.delete(port.dispose)
+      for(const turn of this.live.values())if(turn.request.producer===producer)this.finish(turn,'removed')
+      for(const [speaker,v] of this.reservations)if(v.producer===producer)this.forget(speaker)
+      this.breaths.get(producer)?.dispose()
+      this.library.remove(owner=>owner.producer===producer)
+      this.serials.delete(producer)
+    },input=>{
+      const {assets,audio,enabled,reference}=this.options
+      if(!enabled()||!assets.loader)throw Error('Effort unavailable')
+      this.breaths.get(producer)?.dispose()
+      const key=this.generation+'/'+producer
+      const token=prepareBreath(audio,assets,key,input,!!reference,()=>this.available()>0,
+        ()=>this.breaths.delete(producer))
+      this.breaths.set(producer,token)
+      return token
+    })
+    this.bindings.add(port.dispose)
+    return port
+  }
+  async page(ids:Iterable<string>,signal?:AbortSignal){
+    const rows=[]
+    for(const id of new Set(ids)){
+      if(this.stopped||signal?.aborted)break
+      if(!this.options.residents.get(id))try{await this.options.residents.loadIdentity(id)}catch{/* Report unresolved IDs. */}
+      if(this.stopped||signal?.aborted)break
+      rows.push(this.cast(id))
+    }
+    return rows
+  }
   save=()=>this.casting.save()
-  coverage=()=>({...this.library.status(),cached:this.casting.size(),live:this.live.size,registrations:this.occupied.size,
+  coverage=(ids:Iterable<string>=this.casting.ids())=>({...this.library.status(),
+    ...inventory(this.options.residents,this.cast,ids,this.library.catalogue(),!!this.options.reference),
+    cached:this.casting.size(),live:this.live.size,registrations:this.occupied.size+this.breaths.size,
+    streams:8-this.available(),bindings:this.bindings.size,
     reference:!!this.options.reference,slots:(this.options.roles??table).length,misses:Object.fromEntries(this.misses)})
   subscribe(fn:(n:Notice)=>void){
     if(!this.stopped)this.listeners.add(fn)
@@ -94,20 +144,31 @@ export class Voices {
   private emit(t:Turn,event:Notice['event']){
     const n:Notice=Object.freeze({event,token:t.token,speaker:t.request.speaker,cast:t.cast,line:t.request.line?.key,
       take:t.take?.take,sequence:t.sequence,sample:t.sample(),duration:t.take?.score.frames??0,
-      reason:t.reason,phrase:t.phrase,route:t.route,receiver:t.leader,revision:t.revision})
+      reason:t.reason,phrase:t.phrase,route:t.route,receiver:t.leader,revision:t.revision,producer:t.request.producer,
+      language:t.take?.score.phrases.find(p=>p.id===t.phrase)?.language??t.request.language,
+      accent:t.take?.accent,missingChunk:t.missingChunk})
     for(const fn of [...this.listeners])try{fn(n)}catch{/* An observer cannot own the turn. */}
   }
   private eligible(r:Request,route=r.route??'direct'){
     try{
+      if(!r.valid())return false
+      if(r.namespace==='service')return !!r.recorded&&!r.body&&r.speaker.startsWith('service:')&&r.speaker.length>8
       const {residents}=this.options,p=residents.get(r.speaker)
-      if(!p||!r.valid())return false
+      if(!p)return false
       if(r.recorded)return true
+      if(route!=='direct'&&residents.current?.(r.speaker)?.absent)return false
       if(route==='direct'&&(!r.body||residents.forBody(r.body)!==r.speaker))return false
       return p.death===undefined&&!p.conditions.some(c=>['unconscious','incapacitated'].includes(c.key)&&
         (c.end===null||c.end>residents.minute()))
     }catch{return false}
   }
   private match(r:Request){
+    if(r.namespace==='service'){
+      const set=this.library.set(keyFor(r,r.speaker,'announcement'))
+      if(!set||set[0].original!==r.original)return
+      const rows=set.filter(t=>r.pinnedTake===undefined||r.pinnedTake===t.take)
+      return rows.length?rows:undefined
+    }
     const c=this.cast(r.speaker)
     if(c.reason||!c.key||!c.style||!c.languages.includes(r.language))return
     const set=this.library.set(keyFor(r,c.key,c.style))
@@ -123,11 +184,11 @@ export class Voices {
   async prepare(r:Request,signal?:AbortSignal){
     if(this.stopped||signal?.aborted||!this.options.enabled())return 'disabled'
     const {residents,captions}=this.options
-    if(!residents.get(r.speaker))try{await residents.loadIdentity(r.speaker)}catch{return 'unknown resident'}
+    if(r.namespace!=='service'&&!residents.get(r.speaker))try{await residents.loadIdentity(r.speaker)}catch{return 'unknown resident'}
     if(this.stopped||signal?.aborted||!this.eligible(r))return 'ineligible'
     const set=this.match(r)
     if(!set)return 'missing rendition'
-    const results=await Promise.all(set.map(t=>this.library.warm(t,signal)))
+    const results=await Promise.all(set.map(t=>this.library.warm(t,interest(r),signal)))
     if(this.stopped||signal?.aborted||!this.eligible(r))return 'cancelled'
     if(!this.options.enabled()||!captions.read().ready)return 'disabled'
     return results.find(v=>v!=='ready')??'ready'
@@ -154,6 +215,7 @@ export class Voices {
     if(!t)return
     if(cue.phase==='start'&&t.state==='requested'&&cue.active&&Number.isFinite(cue.gain)&&cue.gain>0){
       t.sequence=cue.sequence;t.state='started'
+      t.admission??=++this.admission
       if(!t.started&&t.variation)this.cursors.set(t.variation,t.next!)
       if(!t.request.recorded)this.forget(t.request.speaker)
       this.pose(t,true)
@@ -180,7 +242,7 @@ export class Voices {
     t.handle=undefined;t.lease=undefined;t.mirror=undefined
     if(reserve&&lease){
       if(this.reservations.size>=8)this.forget(this.reservations.keys().next().value!)
-      this.reservations.set(t.request.speaker,{key,exchange:t.request.exchange,lease})
+      this.reservations.set(t.request.speaker,{key,exchange:t.request.exchange,lease,producer:t.request.producer})
     }else{
       const current=sequence&&lease?.current(sequence)
       if(current)lease!.interrupt(sequence!,t.reason,current)
@@ -200,7 +262,7 @@ export class Voices {
     const natural=reason==='complete'&&t.finished==='complete'
     t.state='ended';t.reason=reason
     if(this.live.get(t.key)===t)this.live.delete(t.key)
-    const sample=natural?t.take!.score.frames:t.sample()
+    const sample=natural?t.take!.score.frames:reason==='underrun'&&t.prepared?t.prepared.boundary:t.sample()
     t.sample=()=>sample
     if(t.bound)t.bound=Object.freeze({...t.bound,sample,weights:rest})
     this.detach(t,natural&&!t.request.recorded&&t.route==='direct')
@@ -312,6 +374,7 @@ export class Voices {
         read(time,sequence){
           if(!t.prepared||t.state==='ended'||t.sequence!==undefined&&t.sequence!==sequence)return
           const sample=t.clock?t.sample():t.prepared.sample(time)
+          if(t.prepared.stalled(sample))return {revision:t.revision,occurrence:0,active:false}
           const i=score.phrases.findIndex(p=>p.end>sample)
           const p=score.phrases[i],revision=t.revision
           if(!p)return {revision,occurrence:score.phrases.length,active:false}
@@ -323,8 +386,24 @@ export class Voices {
   }
   private available(){
     let count=0
+    for(const b of this.breaths.values())if(b.requested)count++
     for(const t of this.live.values())count+=t.mirror?2:1
     return 8-count
+  }
+  private lowest(){
+    if(this.available()>0)return
+    // A mirror was admitted after its parent. Retiring just that tap must
+    // leave the live speaker, programme and caption intact.
+    const candidates=[...this.live.values()].map(t=>({
+      priority:t.request.priority,order:t.mirror?.order??t.admission??Infinity,
+      remove:()=>{
+        if(!t.mirror)this.finish(t,'displaced')
+        else {t.mirror.lease.dispose();t.mirror.handle.dispose();t.mirror=undefined}
+      }
+    }))
+    for(const b of this.breaths.values())if(b.requested)
+      candidates.push({priority:10,order:Infinity,remove:b.dispose})
+    return candidates.reverse().sort((a,b)=>a.priority-b.priority||b.order-a.order)[0]
   }
   private moveMirror(t:Turn,source?:Point){
     const r=t.request
@@ -343,7 +422,7 @@ export class Voices {
     const lease=this.options.captions.attach(owner,key,{segments:[],programme:()=>t.sample()/rate})
     try{
       const handle=this.output(t,key,'direct',p,true)
-      t.mirror={handle,lease}
+      t.mirror={handle,lease,order:++this.admission}
       handle.start({loop:true,programme:()=>t.sample()/rate,
         valid:()=>!!t.sequence&&!!r.body&&this.options.residents.forBody(r.body)===r.speaker})
     }catch{lease.dispose()}
@@ -384,9 +463,10 @@ export class Voices {
       return {id,onset:start/rate,end:end/rate,textKey,language:writtenLanguage??language,original,fields:line.args}
     })
     t.lease=captions.attach(owner,key,{channel:'speech',role:paths[t.route].role,exchange:r.exchange,addressee:r.addressee,
-      name:()=>residents.known('player',r.speaker)?.name,language:r.language,original:r.original,fields:r.line.args,
+      name:()=>r.namespace==='service'?undefined:residents.known('player',r.speaker)?.name,language:r.language,original:r.original,fields:r.line.args,
       segments,programme:()=>{
         const sample=t.sample()
+        if(t.prepared?.stalled(sample))return take.score.frames/rate
         // A new receiver lease must not re-admit a phrase already skipped
         // by this turn. A later explicit seek clears the skip.
         if(t.skipped&&take.score.phrases[containing(take.score.phrases,sample)]?.id===t.skipped)
@@ -437,7 +517,7 @@ export class Voices {
     if(priority>r.priority)r=t.request={...r,priority}
     if((this.serials.get(r.producer)??0)>=r.serial)return miss('stale')
     this.serials.set(r.producer,r.serial)
-    t.cast=this.cast(r.speaker).key
+    t.cast=r.namespace==='service'?r.speaker:this.cast(r.speaker).key
     this.emit(t,'requested')
     if(t.state==='ended')return token
     for(const old of this.live.values()){
@@ -472,43 +552,52 @@ export class Voices {
         }
         if(t.sample()>=score.frames)return miss('past end')
       }
-      const lowest=this.available()?undefined:
-        [...this.live.values()].reverse().sort((a,b)=>a.request.priority-b.request.priority)[0]
-      if(lowest&&lowest.request.priority>=r.priority)return miss('capacity')
-      const prepared=t.prepared=this.library.take(take)
+      const lowest=this.lowest()
+      if(lowest&&lowest.priority>=r.priority)return miss('capacity')
+      const prepared=t.prepared=this.library.take(take,interest(r))
       if(!prepared)return miss(this.library.gaps.get(take.asset)??'pending')
       if(!clock)t.sample=()=>prepared.sample()
       if(!r.pinnedTake){t.variation=variation;t.next=(i+1)%set.length}
-      if(lowest)this.finish(lowest,'displaced')
-      prepared.onEnd=reason=>{t.finished=reason}
+      lowest?.remove()
+      prepared.onEnd=(reason,missing)=>{t.finished=reason;t.missingChunk=missing}
       const requested=this.attach(t,target?.point)
-      if(!this.stopped)void this.library.warm(take)
+      // A stream advances its own two-chunk window. Re-pinning its beginning
+      // would starve the next contiguous chunk under an eight-stream load.
+      if(!this.stopped&&prepared.lease.count<=2&&this.live.get(t.key)===t)void this.library.warm(take,interest(r))
       if(!requested)return miss('dropped')
       return token
     }catch{return miss('failed')}
   }
   update(){
+    for(const breath of this.breaths.values())breath.update()
     for(const t of this.live.values()){
-      if(t.clock&&t.sample()>=t.take!.score.frames)this.finish(t,'past end')
+      if(t.state==='started'&&t.prepared?.stalled(t.sample())){
+        t.missingChunk=t.prepared.boundary/chunkFrames
+        this.finish(t,'underrun')
+      }else if(t.clock&&t.sample()>=t.take!.score.frames)this.finish(t,'past end')
       else if(!t.handle?.requested&&t.loading===undefined)this.finish(t,'dropped')
       else if(!this.options.enabled()&&!t.clock)this.finish(t,'disabled')
       else if(this.move(t)&&t.state==='started'){this.pose(t);this.emit(t,'changed')}
     }
   }
   suspend(){
+    for(const breath of this.breaths.values())breath.dispose()
     for(const t of this.live.values())if(!t.clock)this.finish(t,'suspended')
     for(const id of this.reservations.keys())this.forget(id)
     this.library.clear()
+  }
+  releaseReplies(producer:string,id:string){
+    this.library.remove(owner=>owner.producer===producer&&owner.speaker===id&&owner.direct)
   }
   unload(id:string,localOnly=false){
     for(const t of this.live.values()){
       if(t.request.speaker===id&&(!localOnly||t.route==='direct'&&!t.request.recorded))this.finish(t,'unloaded')
     }
     this.forget(id)
-    const key=this.cast(id).key
-    if(key)this.library.unload(key)
+    this.library.remove(owner=>owner.speaker===id&&(!localOnly||owner.direct))
   }
   clear(reason='cancelled'){
+    for(const breath of this.breaths.values())breath.dispose()
     for(const t of this.live.values())this.finish(t,reason)
     for(const id of this.reservations.keys())this.forget(id)
     this.library.clear()
@@ -516,6 +605,7 @@ export class Voices {
   stop=()=>{
     if(this.stopped)return
     this.stopped=true
+    for(const dispose of this.bindings)dispose()
     this.clear('disposed')
     for(const fn of this.remove.splice(0).reverse())fn()
     this.listeners.clear()

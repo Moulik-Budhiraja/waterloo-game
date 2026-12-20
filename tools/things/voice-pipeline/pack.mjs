@@ -7,7 +7,7 @@ import {encode,interleave} from '../sound-asset-pipeline/codecs.mjs'
 import {validateSet,verify,align,takeGroup} from '../../../src/things/voice-pipeline/library.ts'
 import {ScopeIndex} from '../../../src/things/sound-asset-pipeline/scopes.ts'
 import {Leases} from '../../../src/things/sound-asset-pipeline/leases.ts'
-import {score,render,readings,arrival} from './score.mjs'
+import {score,render,readings,arrival,profiles} from './score.mjs'
 
 // The rehearsal licence covers only these original equations and scripts.
 // It never asserts performer consent, a human review or a shipping approval.
@@ -19,14 +19,14 @@ const rights={purpose:'reference',author:'Waterloo Walk · original project scor
   synthesis:{model:'WW formants',version:'1'},language:'en',accent:'local',
   review:{words:'authored score / exact catalogue comparison',timing:'render sample ledger / decode length',accent:'unverified'}}
 const folder='assets/things/voice-pipeline'
-export async function rehearsal(out,devices=false){
+export async function rehearsal(out,devices=false,city=false){
   const takes=[],deliveries=[],credits=[],sets={},meters=[]
   mkdirSync(join(out,folder),{recursive:true})
-  const extra=devices?['station','gap','fr']:[]
+  const extra=devices?['station','gap','fr',...city?['pt',...Object.keys(profiles).map(k=>'en-'+k)]:[]]:[]
   for(const id of [...Object.keys(readings),...extra]){
-    const single=extra.includes(id)
+    const single=extra.includes(id),accent=id.startsWith('en-')?id.slice(3):'local'
     const rows=(single?[0]:[0,1,2,3]).map(i=>{
-      const marks=single?arrival(id):score(id,i)
+      const marks=accent!=='local'?score('hello',0,accent):single?arrival(id):score(id,i)
       return {id:String(i),marks,pcm:[render(marks,i)]}
     })
     const gain=10**(levels('speech',rows).correction/20),decoded=[]
@@ -57,10 +57,12 @@ export async function rehearsal(out,devices=false){
       const result=concat(parts)
       decoded.push({id:row.id,pcm:result})
       writeFileSync(join(out,asset+'.f32le'),interleave(result))
-      const persona=id==='fr'?'adult/local/firm-engaged/A':single?'A':'C'
-      const grant=single?{...rights,language,languages:{ar:'local'},
+      const english=accent!=='local'
+      const persona=english?'adult/'+accent+'/measured-engaged/C':
+        id==='fr'?'adult/local/firm-engaged/A':single&&id!=='pt'?'A':'C'
+      const grant=single?{...rights,language,accent,...(id==='station'?{languages:{ar:'local'}}:{}),
         review:{words:'unverified',timing:'scored sample spans',accent:'unverified'}}:rights
-      takes.push({persona,accent:'local',style:id==='fr'?'firm-engaged':'measured-engaged',line,original,language,
+      takes.push({persona,accent,style:id==='fr'?'firm-engaged':'measured-engaged',line,original,language,
         take:row.id,asset,revision:1,digests,timing,score:marks,single,rights:grant})
     }
     sets[id]=levels('speech',decoded)

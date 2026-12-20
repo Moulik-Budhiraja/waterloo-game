@@ -15,7 +15,7 @@ export type Take=Readonly<{
     review:Readonly<{words:string,timing:string,accent:string}>,purpose:'release'|'reference'
   }>
 }>
-export type Assets=Pick<SoundAssets,'lookup'|'verifyRights'|'prepare'|'subscribe'>
+export type Assets=Pick<SoundAssets,'lookup'|'verifyRights'|'prepare'|'subscribe'|'loader'>
 const text=(v:unknown)=>typeof v==='string'&&!!v.trim()
 const digest=(v:string)=>/^[a-f0-9]{64}$/.test(v)
 const performer=(t:Take)=>JSON.stringify([t.rights.performer,t.rights.synthesis?.model,t.rights.synthesis?.version])
@@ -86,10 +86,12 @@ export async function align(t:Take){
   if(Array.from(hash,v=>v.toString(16).padStart(2,'0')).join('')!==t.timing)throw Error('Stale timing digest')
 }
 export type Prepared=Transport
-type Job={controller:AbortController,promise:Promise<string>,ready?:Prepared}
+type Interest={producer:string,speaker:string,direct:boolean}
+type Job={take:Take,owner:Interest,controller:AbortController,promise:Promise<string>,ready?:Prepared,waiters:number}
+const same=(a:Interest,b:Interest)=>a.producer===b.producer&&a.speaker===b.speaker&&a.direct===b.direct
 export class Library {
   private groups=new Map<string,Take[]>()
-  private jobs=new Map<Take,Job>()
+  private jobs=new Set<Job>()
   private generation=0
   readonly gaps=new Map<string,string>()
   private assets:Assets
@@ -117,24 +119,38 @@ export class Library {
     }
   }
   set(key:string){return this.groups.get(key)}
-  status(){return {sets:this.groups.size,ready:[...this.jobs.values()].filter(j=>j.ready).length,gaps:[...this.gaps.entries()]}}
-  warm(t:Take,signal?:AbortSignal):Promise<string>{
+  status(){
+    const ready=[...this.jobs].filter(job=>job.ready)
+    return {sets:this.groups.size,ready:ready.length,decodable:new Set(ready.map(job=>job.take)).size,
+      pending:this.jobs.size-ready.length,gaps:[...this.gaps.entries()]}
+  }
+  catalogue(){
+    return [...this.groups.values()].flat().filter(t=>{
+      try{verify(t,this.assets,this.reference);return true}catch{return false}
+    })
+  }
+  private wait(job:Job,signal?:AbortSignal){
+    job.waiters++
+    if(!signal)return job.promise
+    return new Promise<string>(resolve=>{
+      const cancel=()=>{
+        if(--job.waiters===0&&this.jobs.has(job))this.release(job)
+        resolve('cancelled')
+      }
+      signal.addEventListener('abort',cancel,{once:true})
+      void job.promise.then(value=>{signal.removeEventListener('abort',cancel);resolve(value)})
+    })
+  }
+  warm(t:Take,owner:Interest,signal?:AbortSignal):Promise<string>{
     if(signal?.aborted)return Promise.resolve('cancelled')
-    const prior=this.jobs.get(t)
-    if(prior){
-      if(!signal)return prior.promise
-      return new Promise<string>(resolve=>{
-        const cancel=()=>resolve('cancelled')
-        signal.addEventListener('abort',cancel,{once:true})
-        void prior.promise.then(value=>{signal.removeEventListener('abort',cancel);resolve(value)})
-      })
-    }
+    // Each producer needs a distinct playhead and two-pin window. SoundAssets
+    // shares the underlying fetch, decode and PCM by digest across these leases.
+    const prior=[...this.jobs].find(j=>j.take===t&&same(j.owner,owner))
+    if(prior)return this.wait(prior,signal)
     const controller=new AbortController()
-    const job:Job={controller,promise:Promise.resolve('pending')}
-    this.jobs.set(t,job)
+    const job:Job={take:t,owner,controller,promise:Promise.resolve('pending'),waiters:0}
+    this.jobs.add(job)
     this.gaps.delete(t.asset)
-    const abort=()=>{if(this.jobs.get(t)===job)this.release(t)}
-    signal?.addEventListener('abort',abort,{once:true})
     const timer=setTimeout(()=>controller.abort(Error('timeout')),15000)
     // A decoder (or an owner returning a stale lease) may ignore cancellation.
     // Settle the caller now. Its eventual completion still releases its own lease.
@@ -163,26 +179,30 @@ export class Library {
     })()
     job.promise=Promise.race([loading,cancelled]).catch(e=>{
       const reason=String(controller.signal.reason??e)
-      if(this.jobs.get(t)===job){this.jobs.delete(t);this.gaps.set(t.asset,reason)}
+      if(this.jobs.delete(job))this.gaps.set(t.asset,reason)
       controller.abort()
       return reason
-    }).finally(()=>{clearTimeout(timer);signal?.removeEventListener('abort',abort)})
-    return job.promise
+    }).finally(()=>clearTimeout(timer))
+    return this.wait(job,signal)
   }
-  take(t:Take){
-    const job=this.jobs.get(t)
+  take(t:Take,owner:Interest){
+    const available=[...this.jobs].filter(j=>j.take===t&&j.ready)
+    // Prefer a reserved window. An urgent turn may use an already-warmed
+    // alternate for the same rendition even without its own preparation.
+    const job=available.find(j=>same(j.owner,owner))??available[0]
     if(!job?.ready)return
     try{job.ready.lease.check();verify(t,this.assets,this.reference)}
-    catch{this.release(t);return}
-    this.jobs.delete(t)
+    catch{this.release(job);return}
+    this.jobs.delete(job)
     return job.ready
   }
-  release(t:Take){
-    const job=this.jobs.get(t)
-    this.jobs.delete(t)
-    job?.controller.abort()
-    job?.ready?.lease.dispose()
+  private release(job:Job){
+    this.jobs.delete(job)
+    job.controller.abort()
+    job.ready?.lease.dispose()
   }
-  unload(persona:string){for(const t of this.jobs.keys())if(t.persona===persona)this.release(t)}
-  clear(){for(const t of this.jobs.keys())this.release(t)}
+  remove(match:(owner:Interest)=>boolean){
+    for(const job of this.jobs)if(match(job.owner))this.release(job)
+  }
+  clear(){for(const job of this.jobs)this.release(job)}
 }
