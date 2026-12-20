@@ -153,7 +153,7 @@ function aim(b:T.Bone,child:T.Bone,point:T.Vector3,k:number){
   b.quaternion.slerp(Q,k)
 }
 export function wrist(actor:Person,right:boolean,pitch:number,yaw:number,k=1){
-  if(actor.body?.controlled)return
+  if(owns(actor.body,right?'HandR':'HandL'))return
   const bone=right?actor.bones.HandR:actor.bones.HandL
   const q=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'))
   actor.group.getWorldQuaternion(Q).multiply(q)
@@ -200,7 +200,10 @@ export class Gestures{
     if(actor.body?.controlled)return
     if(this.held)this.held.visible=false
     const b=actor.bones
-    for(const hand of [b.HandL,b.HandR]){hand.rotation.x=0;hand.rotation.y=0}
+    // Life runs after the arm solver. Only reset wrists free of a pose layer.
+    for(const key of ['HandL','HandR'])if(!owns(actor.body,key)){
+      b[key].rotation.x=0;b[key].rotation.y=0
+    }
     if(action==='wave')wave(actor,t)
     if(action==='pool')poolStroke(actor,t,reach,wrist)
     if(action==='shuffle'){

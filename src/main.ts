@@ -11,6 +11,7 @@ import {worlds as gossipWorlds} from './things/reputation-and-gossip/thing.ts'
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
 import {choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
+import {gripQA} from './things/held-props-and-grips/thing.ts'
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
@@ -1083,6 +1084,7 @@ async function start(){
     },
     get groundQA(){return groundQA.get(ground)},
     get materialQA(){return materialGraphics.get(gfx)?.qa},
+    get gripQA(){return gripQA(city,render)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
     get arbitrationQA(){return host.ready?controls.arbitration?.qa:undefined},

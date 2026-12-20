@@ -1,5 +1,5 @@
 import {smooth,wrap} from "./geo.ts"
-import {Vector3,MeshStandardMaterial,type Mesh,type Scene} from 'three'
+import {Vector3,MeshStandardMaterial,type Mesh,type Quaternion,type Scene} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Crowd} from './crowd.ts'
 import type {Input,Walker} from './physics.ts'
@@ -11,6 +11,7 @@ export class Satchels {
   model?:Mesh
   pool:Mesh[]=[]
   count=0
+  carriedPose?:(id:number|undefined,time:number)=>{pos:Vector3,yaw:number,rotation:Quaternion}|undefined
   constructor(){
     new GLTFLoader().load('/assets/satchel.glb',asset=>{
       const model=asset.scene.getObjectByName('Satchel') as Mesh
@@ -79,6 +80,7 @@ export class Satchels {
       if(bag.parent!==scene)scene.add(bag)
       bag.position.copy(pos)
       bag.rotation.set(0,yaw,0)
+      return bag
     }
     let result:{id:number,returned:boolean}|undefined
     let age=0,weight=0,goal:Vector3|undefined,angle=0
@@ -130,7 +132,8 @@ export class Satchels {
       const wrist=reach(person,false,local.x,local.y,local.z,(.94+.06*k)*grasp)
       return person.group.localToWorld(wrist.clone())
     }
-    const hand=e.carrying!==undefined||goal?grip(avatar,weight):undefined
+    const fitted=this.carriedPose?.(m||driving||blocked?undefined:e.carrying,t)
+    const hand=fitted?.pos??(e.carrying!==undefined||goal?grip(avatar,weight):undefined)
     let other:Vector3|undefined
     if(m&&goal&&m.returned&&receiver)other=grip(receiver,weight,-.186)
     if(m&&goal&&hand){
@@ -148,10 +151,12 @@ export class Satchels {
     }
     const hold=(id:number,person:Person,wrist:Vector3,k=0,reverse=false)=>{
       const natural=person.group.rotation.y+Math.PI/2
-      const yaw=natural+wrap(angle+(reverse?Math.PI:0)-natural)*k
-      const pos=wrist.clone().sub(new Vector3(.093*Math.sin(yaw),.381,.093*Math.cos(yaw)))
+      const adopted=person===avatar?fitted:undefined
+      const yaw=adopted?.yaw??natural+wrap(angle+(reverse?Math.PI:0)-natural)*k
+      const pos=adopted?.pos??wrist.clone().sub(new Vector3(.093*Math.sin(yaw),.381,.093*Math.cos(yaw)))
       held.set(id,{pos,yaw})
-      show(pos,yaw)
+      const mesh=show(pos,yaw)
+      if(adopted)mesh.quaternion.copy(adopted.rotation)
     }
     for(const r of crowd.selected){
       // Relax the gripping arm as the satchel leaves the running owner's hand.

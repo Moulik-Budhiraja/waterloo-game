@@ -1,0 +1,835 @@
+{
+  "date": "2026-12-19 America/Toronto",
+  "spec": "design/specs/held-props-and-grips.md",
+  "milestone": 1,
+  "reproductions": [
+    "node tools/things/held-props-and-grips/check.mjs --case 1 --out ../case1",
+    "node tools/things/held-props-and-grips/check.mjs --case 2 --out ../case2",
+    "node tools/world/findings/spec-held-props-and-grips/probe.mjs ../live",
+    "node tools/world/findings/spec-held-item-use/probe.mjs ../counter"
+  ],
+  "localFixtures": {
+    "description": "Seeded Arts Quad student with the live idle gesture pass, a separate Inventory, test issuer, treadmill, shelf, injected collision parts, post-solve corrections and delayed loads. Residual maxima count accepted samples. Hand separation uses skinned vertices against measured solid envelopes.",
+    "cases": [
+      {
+        "case": 1,
+        "matchedRuns": 2,
+        "views": 98,
+        "scenarios": [
+          {
+            "name": "empty-R",
+            "samples": 133,
+            "maxPositionM": 0,
+            "maxAngleRad": 0,
+            "maxPenetrationM": 0,
+            "events": [],
+            "finalSlot": null,
+            "timers": 0
+          },
+          {
+            "name": "walk-R",
+            "samples": 133,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.006045073884,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "fit",
+                0,
+                ""
+              ],
+              [
+                "attach",
+                0,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0,
+            "minimumScreenDot": 0.986836401843071
+          },
+          {
+            "name": "sip-R",
+            "samples": 73,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.003181223804,
+            "maxPenetrationM": 0.0003502013138031723,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "fit",
+                0,
+                ""
+              ],
+              [
+                "attach",
+                0,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0
+          },
+          {
+            "name": "moving-R",
+            "samples": 90,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.000437845971,
+            "maxPenetrationM": 0.00034758268885658195,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "fit",
+                0,
+                ""
+              ],
+              [
+                "attach",
+                0,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0,
+            "travelM": [
+              0,
+              0.059991,
+              0.11999,
+              0.000005
+            ]
+          },
+          {
+            "name": "carry-R",
+            "samples": 31,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.000320684704,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "fit",
+                0,
+                ""
+              ],
+              [
+                "attach",
+                0,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0
+          },
+          {
+            "name": "empty-L",
+            "samples": 133,
+            "maxPositionM": 0,
+            "maxAngleRad": 0,
+            "maxPenetrationM": 0,
+            "events": [],
+            "finalSlot": null,
+            "timers": 0
+          },
+          {
+            "name": "walk-L",
+            "samples": 133,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.004993456798,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "fit",
+                0,
+                ""
+              ],
+              [
+                "attach",
+                0,
+                ""
+              ]
+            ],
+            "finalSlot": "left",
+            "timers": 0,
+            "minimumScreenDot": 0.9872567672205632
+          },
+          {
+            "name": "sip-L",
+            "samples": 73,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.003337824869,
+            "maxPenetrationM": 0.0003702022501579985,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "fit",
+                0,
+                ""
+              ],
+              [
+                "attach",
+                0,
+                ""
+              ]
+            ],
+            "finalSlot": "left",
+            "timers": 0
+          },
+          {
+            "name": "moving-L",
+            "samples": 90,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.000437845971,
+            "maxPenetrationM": 0.00035886402738647544,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "fit",
+                0,
+                ""
+              ],
+              [
+                "attach",
+                0,
+                ""
+              ]
+            ],
+            "finalSlot": "left",
+            "timers": 0,
+            "travelM": [
+              0,
+              0.060009,
+              0.12001,
+              0.000005
+            ]
+          },
+          {
+            "name": "carry-L",
+            "samples": 31,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.000320684701,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "fit",
+                0,
+                ""
+              ],
+              [
+                "attach",
+                0,
+                ""
+              ]
+            ],
+            "finalSlot": "left",
+            "timers": 0
+          }
+        ]
+      },
+      {
+        "case": 2,
+        "matchedRuns": 2,
+        "views": 153,
+        "scenarios": [
+          {
+            "name": "wall",
+            "samples": 97,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.000297069734,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "interrupted",
+                0.4,
+                "blocked"
+              ],
+              [
+                "finished",
+                0.4,
+                "blocked"
+              ],
+              [
+                "reserved",
+                1,
+                ""
+              ],
+              [
+                "fit",
+                1.58,
+                ""
+              ],
+              [
+                "attach",
+                1.58,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0
+          },
+          {
+            "name": "glass",
+            "samples": 97,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.000297069734,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "interrupted",
+                0.4,
+                "blocked"
+              ],
+              [
+                "finished",
+                0.4,
+                "blocked"
+              ],
+              [
+                "reserved",
+                1,
+                ""
+              ],
+              [
+                "fit",
+                1.58,
+                ""
+              ],
+              [
+                "attach",
+                1.58,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0
+          },
+          {
+            "name": "door",
+            "samples": 97,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.000297069734,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "interrupted",
+                0.4,
+                "blocked"
+              ],
+              [
+                "finished",
+                0.4,
+                "blocked"
+              ],
+              [
+                "reserved",
+                1,
+                ""
+              ],
+              [
+                "fit",
+                1.58,
+                ""
+              ],
+              [
+                "attach",
+                1.58,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0
+          },
+          {
+            "name": "slab",
+            "samples": 97,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.000297069734,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "interrupted",
+                0.4,
+                "blocked"
+              ],
+              [
+                "finished",
+                0.4,
+                "blocked"
+              ],
+              [
+                "reserved",
+                1,
+                ""
+              ],
+              [
+                "fit",
+                1.58,
+                ""
+              ],
+              [
+                "attach",
+                1.58,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0
+          },
+          {
+            "name": "far",
+            "samples": 36,
+            "maxPositionM": 0,
+            "maxAngleRad": 0,
+            "maxPenetrationM": 0,
+            "events": [],
+            "reason": "unreachable",
+            "finalSlot": null,
+            "timers": 0
+          },
+          {
+            "name": "missing",
+            "samples": 36,
+            "maxPositionM": 0,
+            "maxAngleRad": 0,
+            "maxPenetrationM": 0,
+            "events": [],
+            "reason": "missing",
+            "finalSlot": null,
+            "timers": 0
+          },
+          {
+            "name": "position-pass",
+            "samples": 36,
+            "maxPositionM": 0.005,
+            "maxAngleRad": 0,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "fit",
+                0.58,
+                ""
+              ],
+              [
+                "attach",
+                0.58,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0
+          },
+          {
+            "name": "position-fail",
+            "samples": 36,
+            "maxPositionM": 0,
+            "maxAngleRad": 0,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "interrupted",
+                0.58,
+                "unreachable"
+              ],
+              [
+                "finished",
+                0.58,
+                "unreachable"
+              ]
+            ],
+            "reason": "unreachable",
+            "finalSlot": null,
+            "timers": 0
+          },
+          {
+            "name": "angle-pass",
+            "samples": 36,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.05236,
+            "maxPenetrationM": 0.0008855113330795625,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "fit",
+                0.58,
+                ""
+              ],
+              [
+                "attach",
+                0.58,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0
+          },
+          {
+            "name": "angle-fail",
+            "samples": 36,
+            "maxPositionM": 0,
+            "maxAngleRad": 0,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "interrupted",
+                0.58,
+                "unreachable"
+              ],
+              [
+                "finished",
+                0.58,
+                "unreachable"
+              ]
+            ],
+            "reason": "unreachable",
+            "finalSlot": null,
+            "timers": 0
+          },
+          {
+            "name": "extra-stow",
+            "samples": 136,
+            "maxPositionM": 0,
+            "maxAngleRad": 0.005889618542,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "reserved",
+                0,
+                ""
+              ],
+              [
+                "interrupted",
+                0.2,
+                "interrupted"
+              ],
+              [
+                "finished",
+                0.2,
+                "interrupted"
+              ],
+              [
+                "reserved",
+                1,
+                ""
+              ],
+              [
+                "fit",
+                1.58,
+                ""
+              ],
+              [
+                "attach",
+                1.58,
+                ""
+              ],
+              [
+                "release",
+                2.2,
+                "stow"
+              ],
+              [
+                "finished",
+                2.2,
+                "stow"
+              ]
+            ],
+            "finalSlot": "pocket1",
+            "timers": 0
+          },
+          {
+            "name": "replace",
+            "samples": 25,
+            "maxPositionM": 0,
+            "maxAngleRad": 0,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "ready",
+                0.3,
+                ""
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0
+          },
+          {
+            "name": "timeout",
+            "samples": 1081,
+            "maxPositionM": 0,
+            "maxAngleRad": 0,
+            "maxPenetrationM": 0,
+            "events": [
+              [
+                "failed",
+                18,
+                "unavailable"
+              ]
+            ],
+            "finalSlot": "right",
+            "timers": 0
+          }
+        ]
+      }
+    ]
+  },
+  "live": {
+    "carryObservation": "Also wrapped walk.city.satchels.carriedPose for the ordinary pickup probe to record its unmodified return on each call with an ID. Four steady updates before T. No carry pose after release.",
+    "steady": [
+      {
+        "id": 100064,
+        "time": 6.18333333333343,
+        "pose": [
+          47.692031675827856,
+          6.125791227335629,
+          41.15633474686751
+        ]
+      },
+      {
+        "id": 100064,
+        "time": 6.200000000000098,
+        "pose": [
+          47.69200937263084,
+          6.125743257013882,
+          41.15615425508158
+        ]
+      },
+      {
+        "id": 100064,
+        "time": 6.216666666666765,
+        "pose": [
+          47.69198398103138,
+          6.125692434644218,
+          41.15596694738444
+        ]
+      },
+      {
+        "id": 100064,
+        "time": 6.233333333333433,
+        "pose": [
+          47.691955624763565,
+          6.125638856886823,
+          41.15577309229142
+        ]
+      }
+    ],
+    "sameSatchel": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+    "sameOwner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+    "artsQuad": [
+      {
+        "label": "miss",
+        "events": [],
+        "copies": 1
+      },
+      {
+        "label": "hit1",
+        "events": [
+          [
+            8,
+            "fight",
+            null,
+            false,
+            false
+          ]
+        ],
+        "copies": 1
+      },
+      {
+        "label": "offAxis",
+        "events": [],
+        "copies": 1,
+        "grip": 0,
+        "revision": 1
+      },
+      {
+        "label": "interrupt",
+        "events": [],
+        "copies": 1,
+        "grip": 0,
+        "revision": 1
+      },
+      {
+        "label": "recover",
+        "events": [],
+        "copies": 1,
+        "grip": 0,
+        "revision": 1
+      },
+      {
+        "label": "again",
+        "events": [
+          [
+            34,
+            "down",
+            100064,
+            false,
+            false
+          ]
+        ],
+        "copies": 1,
+        "grip": 1,
+        "revision": 2
+      },
+      {
+        "label": "released",
+        "events": [
+          [
+            1,
+            "down",
+            null,
+            true,
+            true
+          ],
+          [
+            22,
+            "down",
+            null,
+            false,
+            true
+          ]
+        ],
+        "copies": 1,
+        "grip": 0,
+        "revision": 3
+      }
+    ],
+    "drinkId": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+    "counter": [
+      {
+        "stage": "bought",
+        "grip": 0,
+        "slot": "main",
+        "selected": false,
+        "visible": true,
+        "left": 3
+      },
+      {
+        "stage": "resumed",
+        "grip": 0,
+        "slot": "main",
+        "selected": false,
+        "visible": true,
+        "left": 3
+      },
+      {
+        "stage": "90",
+        "grip": 0,
+        "slot": "main",
+        "selected": false,
+        "visible": true,
+        "left": 2
+      },
+      {
+        "stage": "after-go",
+        "grip": 0,
+        "slot": "main",
+        "selected": false,
+        "visible": false,
+        "left": 2
+      },
+      {
+        "stage": "reload",
+        "grip": 0,
+        "slot": "main",
+        "selected": false,
+        "left": 2
+      },
+      {
+        "stage": "unpacked",
+        "grip": 1,
+        "slot": "right",
+        "selected": true,
+        "visible": true,
+        "left": 2
+      },
+      {
+        "stage": "used-again",
+        "grip": 1,
+        "slot": "right",
+        "selected": true,
+        "visible": true,
+        "left": 1
+      },
+      {
+        "stage": "reset-held",
+        "grip": 1,
+        "slot": "right",
+        "selected": true,
+        "visible": false,
+        "left": 1
+      }
+    ],
+    "caveat": "reset-held uses forced QA travel. A displayed order may still be packed. Explicit unpack places it in the hand. This milestone leaves the Life issuer and knockdown release timing intact."
+  }
+}
