@@ -1,3 +1,4 @@
+import {checks} from './shared.mjs'
 // Node 24, repository root. Drive ordinary desktop inputs on the contact.mjs route.
 // Only the recording camera changes between exposures. Keep output outside source.
 import assert from 'node:assert/strict'
@@ -9,13 +10,17 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 
 const arg=name=>process.argv[process.argv.indexOf(name)+1]
-const n=Number(arg('--case'))
-assert([1,2].includes(n)&&process.argv.includes('--out'),'--case 1|2 --out DIR')
+const cases=arg('--case').split(',').map(Number)
+assert(cases.every(n=>[1,2,3,4,5].includes(n))&&process.argv.includes('--out'),'--case 1|2|3|4|5 --out DIR')
 const out=resolve(arg('--out'))
 mkdirSync(out,{recursive:true})
 assert(!(realpathSync(out)+sep).startsWith(realpathSync('.')+sep))
-const utc='2026-10-06T17:00:00Z',trace=[],errors=[]
+const utc='2026-10-06T17:00:00Z'
 await withViewBuild(out,async root=>{
+  for(const n of cases)await run(root,n)
+})
+async function run(root,n){
+  const trace=[],errors=[]
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
   let browser
@@ -82,8 +87,12 @@ await withViewBuild(out,async root=>{
     async function views(label,close=false){
       try{
         for(const v of ['chase','wide','side',...close?['close']:[]]){
-          await call('capture',v)
-          await page.screenshot({path:resolve(out,label+'-'+v+'.jpg'),quality:92})
+          const jpg=await page.evaluate(view=>{
+            walk.gripQA.capture(view)
+            return walk.renderer.domElement.toDataURL('image/jpeg',.92).split(',')[1]
+          },v)
+          assert(jpg?.length>4096,'blank '+label)
+          writeFileSync(resolve(out,label+'-'+v+'.jpg'),Buffer.from(jpg,'base64'))
         }
       }finally{await call('capture','restore')}
     }
@@ -133,7 +142,8 @@ await withViewBuild(out,async root=>{
       }
       return first
     }
-    if(n===1){
+    if(n>=3)await checks(n,call,views,out,trace)
+    else if(n===1){
       const steps=[[0],[1.1],[2.2]]
       for(const side of ['R','L']){
         const empty=await trial('empty-'+side,{side,track:'empty',kind:'phone'},steps,()=>{})
@@ -214,7 +224,7 @@ await withViewBuild(out,async root=>{
   }finally{
     try{await browser?.close()}finally{
       server.kill()
-      writeFileSync(resolve(out,'trace.json'),JSON.stringify({trace,errors},null,2)+'\n')
+      writeFileSync(resolve(out,cases.length===1?'trace.json':'trace-'+n+'.json'),JSON.stringify({trace,errors},null,2)+'\n')
     }
   }
-})
+}

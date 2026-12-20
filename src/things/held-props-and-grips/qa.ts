@@ -1,3 +1,4 @@
+import {shared,limits,type Case} from './qa-loads.ts'
 // Local loopback only. The student's real pose and scenery stay in the game.
 // The test issuer owns a separate graph, clock, obstacles and target tracks.
 import {Box3,Euler,Group,Mesh,Matrix4 as M,Object3D,Quaternion as Q,Vector3 as V} from 'three'
@@ -18,6 +19,7 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
   const {avatar,player:p,scene,camera}=ctx
   const floor=(x:number,z:number)=>ctx.physics.height(x,z)
   const group=new Group(),deck=new M(),up=new V(0,1,0)
+  let loads:ReturnType<typeof shared>|undefined
   let kit:Object3D|undefined,oldCamera:typeof camera|undefined
   const props=new Group(),obstacle=new M(),extents=new Box3()
   let panel:Object3D|undefined
@@ -50,15 +52,15 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
     }
     return sceneSweep(a,b,r,part,level)
   }
-  function pose(t:number,walk=false){
+  function pose(t:number,walk=false,run=false){
     const {x,y,z,heading}=p
     const dx=(floor(x+.05,z)-floor(x-.05,z))/.1,dz=(floor(x,z+.05)-floor(x,z-.05))/.1
-    const forward=new V(-Math.sin(heading),0,-Math.cos(heading)),belt=forward.clone().multiplyScalar(walk?-rate*t:0)
+    const forward=new V(-Math.sin(heading),0,-Math.cos(heading)),belt=forward.clone().multiplyScalar(walk?-(run?3.79:rate)*t:0)
     deck.makeTranslation(belt.x,belt.x*dx+belt.z*dz,belt.z)
     avatar.feet.support={entry:walk?Math.min(1,t/.3):1,direction:forward,probe:(a,b)=>({
       height:y+dx*(a-x)+dz*(b-z),part:'belt',level:'0',revision:1,frame:deck})}
-    avatar.pose({x,y,z,heading,elapsed:t,phase:walk?Math.PI*2*(.5-.30/1.10+t/1.10):0,
-      grounded:true,land:0,vy:0,moving:walk?1:0,running:0},floor)
+    avatar.pose({x,y,z,heading,elapsed:t,phase:walk?Math.PI*2*(.5-.30/1.10+t/(run?1:1.10)):0,
+      grounded:true,land:0,vy:0,moving:walk?1:0,running:run?1:0},floor)
     // Include the same post-solve wrist reset as Life.pose during free roam.
     ctx.city.life.hands.pose(avatar,undefined,t)
     sampleBody(body(),t)
@@ -68,6 +70,15 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
     const asset=await new GLTFLoader().loadAsync('/assets/things/held-props-and-grips/cup-qa.glb')
     if(ctx.signal.aborted){disposeKit(asset.scene);ctx.signal.throwIfAborted()}
     kit=asset.scene
+  }
+  async function readyLoads(){
+    if(!kit)throw Error('ready first')
+    for(const [name,url] of [['Shell','things/held-props-and-grips/loads-qa'],['Books','Books']]){
+      if(kit.getObjectByName(name))continue
+      const asset=await new GLTFLoader().loadAsync('/assets/'+url+'.glb')
+      if(ctx.signal.aborted){disposeKit(asset.scene);ctx.signal.throwIfAborted()}
+      kit.add(asset.scene)
+    }
   }
   function disposeKit(obj:Object3D){
     obj.traverse(o=>{
@@ -83,7 +94,7 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
     obj.visible=false
   }
   function clear(){
-    service.dispose()
+    loads=undefined;service.dispose()
     panel=undefined;props.clear();props.removeFromParent()
     for(const fn of restore.reverse())fn()
     restore=[];group.clear();group.removeFromParent();group.position.set(0,0,0);group.quaternion.identity()
@@ -121,7 +132,15 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
     draw(shelf)
     return shelf.toArray()
   }
-  async function stage(input:Setup){
+  async function stage(input:Setup|Case){
+    if(['walk2','run','roll','payload','offer','limits','lost'].includes(input.track)){
+      setup=input as Setup
+      await readyLoads()
+      ctx.signal.throwIfAborted()
+      loads=shared(ctx,input as Case,kit!,group,draw,inventory,service,sweep,pose,restore,events)
+      return
+    }
+    input=input as Setup
     setup=input;fault=input.fault??''
     if(input.track==='empty')return
     const {track,kind,side}=input
@@ -171,6 +190,7 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
     pending=service.ready(unit,1,'decode').catch(e=>e.message)
   }
   async function drive(action='begin'){
+    if(loads)return loads.begin()
     if(action==='load'||action==='restart'){
       load(action==='restart')
       if(action==='restart')await pending
@@ -265,6 +285,7 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
     samples.push(snapshot())
   }
   function advanceTo(end:number){
+    if(loads)return loads.advanceTo(end)
     if(end<time||!Number.isFinite(end))throw Error('reset before rewind')
     while((tick+1)/60<=end+1e-10){
       const next=++tick/60
@@ -287,21 +308,29 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
         const {right,forward}=basis(body())
         const aim=group.position.clone()
         if(setup.kind==='satchel')aim.y+=.306
+        if(loads){
+          const pack=String(setup.kind)==='pack'
+          if(pack)aim.y+=1.31
+          camera.position.copy(aim).addScaledVector(right,sign(setup.side)*.54).addScaledVector(forward,.85)
+          camera.position.y+=.31
+          camera.lookAt(aim);camera.fov=40
+        }else{
         const phone=setup.kind==='phone'
         camera.position.copy(aim).addScaledVector(right,sign(setup.side)*(phone?-.47:.51))
           .addScaledVector(forward,phone?-.28:.34)
         camera.position.y+=phone?.23:.16
         camera.lookAt(aim)
         camera.fov=44
+        }
       }
     }
     camera.updateProjectionMatrix();camera.updateMatrixWorld(true);render()
     return camera.position.toArray()
   }
-  const trace=()=>({samples,events})
+  const trace=()=>loads?.trace()??{samples,events}
   const unregister=registerCapture('held-props-and-grips',{prepare:reset,ready,target:()=>group.position.toArray(),
     observe:()=>JSON.parse(JSON.stringify(trace())),dispose:clear})
-  return {ready,reset,place,stage,drive,advanceTo,barrier,fail,trace,capture,dispose(){
+  return {limits,ready,reset,place,stage,drive,advanceTo,barrier,fail,trace,capture,dispose(){
     unregister();clear()
     if(kit)disposeKit(kit)
     kit=undefined

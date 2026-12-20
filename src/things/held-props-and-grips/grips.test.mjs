@@ -211,3 +211,156 @@ test('idle gestures and wrist helpers leave a reserved satchel hand fitted and r
   assert.equal(HandL.rotation.x,0)
   assert.equal(HandL.rotation.y,0)
 })
+
+test('a tray takes both masks atomically, and supported dishes participate in the sweep',async t=>{
+  const {tray,stroller}=await import('./families.ts')
+  assert.throws(()=>tray(.05,.28),/alternate/)
+  assert.throws(()=>stroller(.35),/padded/)
+  const {service,r,step,body,inventory}=await setup(t,[{...phone,def:{kind:'tray',mass:1000,size:[410,280,20],hands:2}}])
+  const {playLayer,stopLayer,masks}=await import('../character-animation/layers.ts')
+  const busy=playLayer(body,{kind:'gesture',mask:masks.L,start:0,rate:1,token:'wave',clip:{duration:.2}})
+  assert.equal(service.begin(r).reason,'busy')
+  assert(!owns(body,'HandR'))
+  stopLayer(busy.layer,'release')
+  assert.equal(service.begin({...r,sweep:(a,b,d,part)=>part==='dish'?{part:'shelf',fraction:.1}:undefined}).provider,'shelf')
+  assert.deepEqual(service.begin(r).sides,['R','L'])
+  step(0);assert(service.confirm('carry','lift').ok)
+  const v=service.read(id)
+  assert.equal(v.residuals.length,2)
+  assert.equal(inventory.get(id).grip,2)
+  assert(Math.abs(v.patches[0].point[0]-v.patches[1].point[0]-.36)<1e-6)
+  assert.equal(playLayer(body,{kind:'gesture',mask:masks.L,start:.5,rate:1,token:'wave',clip:{duration:.2}}).accepted,false)
+})
+
+test('a supported bar follows its owner and relinquishes both hands without moving the chassis',async t=>{
+  const {service,r,step,inventory,body}=await setup(t,[{...phone,def:{kind:'stroller',mass:25000,size:[1600,1000,600]},
+    place:{anchor:'rail',offsite:true}}])
+  let lost=0
+  const pose=new Matrix4().makeTranslation(0,1.05,-.32)
+  const input={...r,mode:'control',support:'rail',pose,allowed:()=>true,detach:()=>lost++}
+  assert.equal(service.plan({...input,allowed:undefined}).reason,'denied')
+  assert(service.begin(input).ok);step(0)
+  assert(service.confirm(r.token,'control').ok)
+  const parent=new Matrix4().makeTranslation(.04,0,0)
+  service.targets(r.token,{time:.2,partRevision:1,pose,parent});step(.2)
+  assert.deepEqual(service.read(id).pose,parent.clone().multiply(pose).toArray())
+  service.targets(r.token,{time:.3,partRevision:1,pose:new Matrix4().makeTranslation(0,1,-2)});step(.3)
+  assert.equal(lost,1)
+  assert(!owns(body,'HandL')&&!owns(body,'HandR'))
+  assert.equal(inventory.get(id).place.anchor,'rail')
+  assert.equal(inventory.history(id).length,0)
+})
+
+test('camera, ear and mouth are use targets on the original hand, never new purchases',async t=>{
+  for(const slot of ['left','right']){
+    for(const kind of ['camera','ear','mouth']){
+      const def=kind==='mouth'?{kind:'coffee',mass:350,size:[90,90,140]}:profiles.phone
+      const {service,r,step,events,inventory}=await setup(t,[{...phone,def,place:{actor,slot}}])
+      service.begin(r);step(0);assert(service.confirm('carry','carry').ok)
+      const use={kind,ray:new Vector3(.1,.1,-1).normalize()}
+      assert(service.targets(r.token,{time:.1,partRevision:1,use}).ok,kind)
+      step(.1)
+      const sample=service.read(id)
+      assert(sample?.available,kind)
+      if(kind==='mouth'){
+        assert(service.confirm(r.token,'mouth').ok)
+        assert(!service.confirm(r.token,'mouth').ok)
+        assert.equal(events.filter(e=>e.type==='mouth').length,1)
+      }
+      if(kind==='camera')assert(new Vector3(0,0,-1).transformDirection(new Matrix4().fromArray(sample.pose)).dot(use.ray)>.999)
+      assert(service.targets(r.token,{time:.2,partRevision:1}).ok)
+      step(.2)
+      assert(service.read(id).available)
+      assert.equal(inventory.history(id).length,0)
+    }
+  }
+})
+
+test('a long hockey bag must actually register a second rated handle',async t=>{
+  const {service,r,step}=await setup(t,[{...phone,def:{kind:'hockey',mass:1000,size:[850,300,175]}}])
+  assert.equal(service.plan(r).provider,'second grip required')
+  assert.deepEqual(service.begin({...r,variant:'spread'}).sides,['R','L'])
+  step(0)
+  assert(service.confirm(r.token,'lift').ok)
+  assert.equal(service.read(id).residuals.length,2)
+})
+
+test('wearing uses zero arms, steadying respects the occupied side and the chosen yoke',async t=>{
+  const uid=itemId('issuer','pack')
+  const {service,r,step,inventory}=await setup(t,[phone,{key:'pack',def:profiles.pack,owner:actor,place:{actor,slot:'back'}}])
+  const pack={...r,token:'pack',unit:uid,mode:'worn',variant:'single',side:'L'}
+  assert.equal(service.plan({...pack,steady:['R']}).provider,'strap')
+  assert(service.begin(pack).ok)
+  assert(service.begin(r).ok)
+  step(0)
+  assert(service.confirm('pack','wear').ok&&service.confirm(r.token,'phone').ok)
+  assert.equal(service.inspect(actor).L,null)
+  assert.equal(service.regrip('pack',.1,{variant:'default',steady:['R','L']}).reason,'busy')
+  assert(service.regrip('pack',.1,{steady:['L']}).ok)
+  step(.1)
+  assert.equal(service.inspect(actor).L.unit,uid)
+  assert(service.regrip('pack',.2,{steady:[]}).ok)
+  step(.2)
+  assert.equal(service.inspect(actor).L,null)
+  assert.equal(service.inspect(actor).R.unit,id)
+  assert.equal(inventory.get(uid).grip,0)
+  assert.equal(service.save().active.length,2)
+})
+
+test('a blocked work target keeps the last clear load and uses no second effect',async t=>{
+  const {service,r,step,inventory}=await setup(t,[{...phone,def:{kind:'shovel',mass:1000,size:[1100,224,30],hands:2}}])
+  let door=false
+  assert(service.begin({...r,sweep:(_a,_b,_d,part)=>door&&part==='blade'?{part:'glass',fraction:.5}:undefined}).ok)
+  step(0);assert(service.confirm(r.token,'carry').ok)
+  const prior=service.read(id)
+  const pose=new Matrix4().fromArray(prior.pose)
+  pose.elements[13]-=.035
+  door=true
+  const sample={time:.1,partRevision:1,use:{kind:'work',pose}}
+  assert.equal(service.targets(r.token,sample).provider,'glass')
+  assert.deepEqual(service.read(id),prior)
+  door=false
+  assert(service.targets(r.token,sample).ok)
+  step(.1)
+  assert.equal(service.read(id).residuals.length,2)
+  assert.equal(inventory.history(id).length,0)
+})
+
+test('a second phone touch borrows the other arm only until the next regrip',async t=>{
+  const {patchFrame}=await import('./profiles.ts')
+  const {service,r,step,inventory,body}=await setup(t)
+  assert(service.begin(r).ok)
+  step(0);assert(service.confirm(r.token,'carry').ok)
+  const assist=patchFrame(body,'L',defaults[0].patches.L)
+  assert(service.regrip(r.token,.1,{assist}).ok)
+  step(.1)
+  assert.deepEqual(service.read(id).residuals.map(v=>v.side),['R','L'])
+  assert(owns(body,'HandL'))
+  assert(service.regrip(r.token,.2).ok)
+  step(.2)
+  assert(!owns(body,'HandL')&&owns(body,'HandR'))
+  assert.equal(inventory.get(id).grip,1)
+  assert.equal(inventory.history(id).length,0)
+})
+
+test('a moving ring reports tension to the lead owner without pulling the body or taking the line',async t=>{
+  const {service,r,step,inventory,body}=await setup(t,[{...phone,def:{kind:'lead',mass:1000,size:[1000,30,30]},
+    place:{anchor:'animal',offsite:true}}])
+  const ring=new Vector3(-.35,.68,-.56),root=body.model.position.clone(),samples=[]
+  const request={...r,mode:'control',side:'L',support:'animal',allowed:()=>true,
+    ring:()=>ring,line:(cord,taut)=>samples.push({cord,taut})}
+  assert(service.begin(request).ok)
+  step(0);assert(service.confirm(r.token,'control').ok)
+  assert.equal(samples.at(-1).taut,false)
+  ring.z=-2.4
+  assert(service.targets(r.token,{time:.1,partRevision:1}).ok)
+  step(.1)
+  const {cord,taut}=samples.at(-1)
+  assert.equal(cord.length,13)
+  assert(taut&&cord[12].distanceTo(ring)<1e-8)
+  assert.deepEqual(body.model.position,root)
+  assert(service.release(r.token,{anchor:'ground',offsite:true},'let-go',780).ok)
+  assert(!owns(body,'HandL'))
+  assert.equal(inventory.get(id).place.anchor,'animal')
+  assert.equal(inventory.history(id).length,0)
+})
