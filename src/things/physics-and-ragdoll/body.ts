@@ -38,6 +38,8 @@ export class Body {
   level:number
   group:string
   ignore?:Handle
+  rig?:object
+  overlap?:Map<Body,number>
   accepts?:Set<string>
   instigator?:string
   persistenceOwner?:string

@@ -51,7 +51,11 @@ export function separation(a:Geometry,b:Geometry){
   }
   for(const fn of a.faces)test(fn)
   for(const fn of b.faces)test(fn)
-  for(const i of a.edges)for(const j of b.edges)test(cross(edge(a,i),edge(b,j)))
+  // A box has twelve edges but only three directions. Keep the full
+  // topology for closest-feature and manifold tests below.
+  const directions=(g:Geometry)=>g.faces.length===3&&g.vertices.length===8?g.faces:g.edges.map(i=>edge(g,i))
+  const left=directions(a),right=directions(b)
+  for(const i of left)for(const j of right)test(cross(i,j))
   // For swept spheres and capsules the closest feature may be a vertex
   // or an interior point on an edge, not just a face of the core hull.
   if(a.radius||b.radius||!a.faces.length||!b.faces.length){
@@ -74,7 +78,9 @@ export function separation(a:Geometry,b:Geometry){
 export function at({a,b,x,y}:Pair,t=0){
   const left=t?a.predicted(t):a,right=t?b.predicted(t):b
   const l=world(x,new V(),left.q),r=world(y,delta(right.p,left.p),right.q)
-  return {...separation(l,r),l,r}
+  const s=separation(l,r)
+  if(a.overlap&&a.rig===b.rig)s.gap+=a.overlap.get(b)??0
+  return {...s,l,r}
 }
 export function sweepTime(p:Pair,end:number,reverse=false){
   const {a,b,x,y}=p

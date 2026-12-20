@@ -728,7 +728,10 @@ export class Connections {
     this.show(name,line,choices)
     if(r.actor)this.voice?.turn(r.actor.person,line,()=>this.speaking(r))
   }
-  get out(){return this.p.elapsed<this.crowd.encounters.outUntil}
+  get out(){
+    const fall=this.crowd.phys?.bodies?.falls?.player
+    return fall?fall.phase!=='low'&&fall.phase!=='expand':this.p.elapsed<this.crowd.encounters.outUntil
+  }
   punch(aim:Aim){
     const {p,life,crowd,cam}=this,e=crowd.encounters
     if(!this.enabled()||!this.allows('fight','combat',1)||!p.grounded||p.elapsed-this.strike<.48)return
@@ -786,6 +789,11 @@ export class Connections {
     const evidence=this.perception?.prepare('crash',r)
     const e=this.crowd.encounters,f=e.vehicleHit(r,this.p.elapsed,vx,vz)
     if(!f)return false
+    const falls=this.crowd.phys?.bodies?.falls
+    if(falls?.owns(r.id)&&f.mode!=='down'){
+      f.mode='down';f.until=f.impact+3+Math.hypot(vx,vz)*.81
+    }
+    if(f.mode==='down'&&falls?.residentDown(r))f.crash=undefined
     this.state.incident(f.fatal?'Fatal collision':'Vehicle collision',f.fatal?160:45,evidence?.()??this.witnesses(r.id),r.id)
     collisionAid(this,r,f)
     if(!this.impact?.(r,'collision/'+f.impact)&&f.mode==='down'&&carries(r,e)&&e.carrying!==r.id&&e.drop(r.id,r,r.a,this.crowd.phys)){
@@ -799,6 +807,7 @@ export class Connections {
     const dog=crowd.dogs.visible.has(r.id)
     const f=e.strike(r,p.elapsed,dog)
     if(!f)return false
+    if(f.mode==='down')crowd.phys?.bodies?.falls?.residentDown(r)
     this.state.incident('Assault',25,evidence?.()??this.witnesses(r.id),r.id)
     if(!this.impact?.(r,(impact?'projectile/':'strike/')+f.impact)&&f.mode==='down'&&carries(r,e)&&!dog&&e.carrying!==r.id&&e.drop(r.id,r,r.a,crowd.phys)){
       this.state.residents?.line(r.id,'bag-dropped');this.state.save()
@@ -830,6 +839,7 @@ export class Connections {
     const hurt=(dog=false)=>{
       if(!this.drive.car&&e.damage(t)){
         if(this.open)this.close()
+        if(t<e.outUntil)crowd.phys?.bodies?.falls?.playerDown()
         if(!this.impact?.(undefined,(dog?'bite/':'counter/')+t)&&this.out)this.drop()
         this.notify(this.out?label('connections.notice.getting-back-up'):
           ref('connections.hint.value-health',{value:verbatim(dog?'Dog bite':'Hit'),health:verbatim(e.health)}))
@@ -845,7 +855,7 @@ export class Connections {
         e.nextBite=t+1.35;hurt(true)
       }
     }
-    if(this.out)fall(avatar,smooth(0,.39,t-e.hurt)*smooth(0,.67,e.outUntil-t))
+    if(this.out&&!avatar.body?.controlled)fall(avatar,smooth(0,.39,t-e.hurt)*smooth(0,.67,e.outUntil-t))
     else if(!avatar.body?.controlled&&t-e.hurt<.43){
       const k=1-smooth(0,.43,t-e.hurt),sign=e.health%2?1:-1
       avatar.bones.Chest.rotation.x+=.32*k

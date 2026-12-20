@@ -170,4 +170,4 @@ export function joint(def:JointDef,a:Body,b:Body){
     }
   }
 }
-export type Joint=ReturnType<typeof joint>
+export type Joint=ReturnType<typeof joint>&{prepare?:()=>void}

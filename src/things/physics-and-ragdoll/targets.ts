@@ -6,8 +6,8 @@ import {vec} from './shapes.ts'
 type Actor={handle:Handle,remove:()=>void,resident?:Resident}
 type Feet={x:number,y:number,z:number}
 
-// Borrow one driven movement capsule per reachable resident for both throws
-// and cars. The incident owner still decides whether a hit has consequences.
+// Legacy sessions borrow a capsule. With live rigs only the thrower's
+// clearance volume is needed, never a second bumper or resident target.
 export class Targets {
   private actors=new Map<string,Actor>()
   residents?:Resident[]
@@ -37,9 +37,9 @@ export class Targets {
     }
     const car=ctx.city.drive.car
     if(paths.length||car){
-      if(!car)add('player',ctx.player)
+      if(!car&&!service.falls?.player)add('player',ctx.player)
       for(const r of this.residents??ctx.people.selected){
-        if(r.seat||ctx.people.encounters.active.get(r.id)?.mode==='down')continue
+        if(service.falls&&r.actor?.person.body||r.seat||ctx.people.encounters.active.get(r.id)?.mode==='down')continue
         // Include the swept reach of both the throw and a running target.
         if(car&&Math.hypot(car.x-r.x,car.z-r.z)<=3.5+seconds*(15+Math.abs(ctx.city.drive.speed))||paths.some(({position:[x,,z],velocity:[vx,,vz]})=>
           Math.hypot(r.x-x,r.z-z)<=2+seconds*(15+Math.hypot(vx,vz))))add(String(r.id),r,r)

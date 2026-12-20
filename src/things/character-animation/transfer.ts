@@ -6,7 +6,9 @@ export type Token={id:string}
 export type Frame={actor:string,generation:number,time:number,world:Record<string,readonly number[]>}
 export type Candidate={
   time:number,side:'up'|'down',support:string,floor:boolean,clearance:boolean,
-  track:Frame,duration?:number,sample?:(elapsed:number,side:'up'|'down')=>Frame,
+  // A marked physics track already fits and eases its planted contacts.
+  // Applying a second envelope would slide them and miss the lift marker.
+  track:Frame,duration?:number,marked?:boolean,sample?:(elapsed:number,side:'up'|'down')=>Frame,
   retry?:()=>void,commit:(root:M)=>void
 }
 type Local={p:V,q:Q,s:V}
@@ -157,7 +159,7 @@ export function recover(token:Token,time:number){
   if(!end){invalid(a);return}
   // Ease the world root (heading and translation) and pelvis offsets
   // together. Interpolating descendants in world space shortens limbs.
-  const locals=entries(Object.keys(start),n=>{
+  const locals=c.marked&&c.sample?end:entries(Object.keys(start),n=>{
     const x=start[n],y=end[n]
     return {p:x.p.clone().lerp(y.p,w),q:x.q.clone().slerp(y.q,w),s:x.s.clone().lerp(y.s,w)}
   })

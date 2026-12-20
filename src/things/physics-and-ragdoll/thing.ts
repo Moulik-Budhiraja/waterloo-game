@@ -18,6 +18,7 @@ export default {
     const create=(saved?:Saved)=>{
       const service=new PhysicsService(liveWorld(ctx))
       service.connectCars(ctx,saved?.cars)
+      service.connectRigs(ctx)
       service.throws=new Throws(ctx,service,saved)
       return service
     }
@@ -37,12 +38,13 @@ export default {
       },
       update({dt}){
         const solver=lab?.active?lab.service:service
-        if(lab?.active)lab.cars?.prepare(dt)
+        if(lab?.active){lab.cars?.prepare(dt);lab.falls?.move(dt)}
         solver.cars!.prepare(dt)
         solver.throws!.prepare(dt)
+        solver.falls!.prepare(dt)
         if(lab?.active)lab.step(dt);else service.advance(dt)
         solver.cars!.finish(dt)
-        if(lab?.active)lab.cars?.finish(dt)
+        if(lab?.active){lab.cars?.finish(dt);lab.falls?.finish(dt)}
         solver.throws!.finish()
       }
     }

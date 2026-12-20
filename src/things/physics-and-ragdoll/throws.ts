@@ -187,7 +187,7 @@ export class Throws {
       if(!f||h!==f.handle||f.record.consumed)continue
       f.record.consumed=true
       this.dirty=true
-      const resident=this.targets.hit(other)
+      const resident=this.service.falls?.resident(other)??this.targets.hit(other)
       if(resident)this.ctx.city.hit(resident,vec(e.point))
     }
   }
@@ -196,7 +196,7 @@ export class Throws {
     const start=this.previous?.id===id?this.previous.pose:
       {position:[p.x,pose.position[1],p.z] as Vec,orientation:pose.orientation}
     return !this.service.sweep(pose.shape,start,pose,{group:'thrown',sensors:false,
-      test:h=>h.owner!=='throw-target'||h.id!=='player'}).length
+      test:h=>h.id!=='player'||h.owner!=='throw-target'&&!h.owner.startsWith('rig/')}).length
   }
   private paths(){
     return [...this.flights.values()].flatMap(f=>f.record.mode==='awake'?[f.record]:[])

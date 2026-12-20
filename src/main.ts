@@ -728,12 +728,14 @@ async function start(){
         return
       }
       if(cabins.pulling&&(Math.abs(input.forward)>.2||Math.abs(input.right)>.2||input.jump))cabins.retreat(p.elapsed)
+      phys.bodies?.falls?.input(input,chase.yaw)
       if(detained()||city.out||homes.busy||cabins.pulling){input.right=input.forward=0;input.jump=input.run=false}
       if(dishDrop.playing&&(input.jump||input.forward||input.right||city.open||detained()||city.out))release()
       if(dishDrop.playing)p.elapsed+=dt
       const n=dishDrop.playing?0:Math.ceil(dt*72)
       const held=life.product
       for(let i=0;i<n;i++){
+        if(phys.bodies?.falls?.player){p.elapsed+=dt/n;continue}
         if(fleet.step(dt/n)||cycles.step(dt/n,input))continue
         if(cabins.exiting){p.elapsed+=dt/n;continue}
         if(drive.car)drive.step(dt/n,p,input,chase,crowd.selected,traffic.visible,sample)

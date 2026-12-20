@@ -101,9 +101,9 @@ export class Bounds {
     }
     return false
   }
-  adjust(x:number,y:number,z:number,r:number,h:number){
+  adjust(x:number,y:number,z:number,r:number,h:number,skip?:(wall:Barrier)=>boolean){
     for(const w of this.grid.at(x,z)||[]){
-      if(y>w.top||y+h<w.base)continue
+      if(y>w.top||y+h<w.base||skip?.(w))continue
       const f=along(x,z,w.a,w.b)
       const dx=x-lerp(w.a[0],w.b[0],f),dz=z-lerp(w.a[1],w.b[1],f)
       const ds=dx*dx+dz*dz, need=w.r+r
@@ -495,6 +495,19 @@ export class Walker {
     }
     return false
   }
+  swimSurface(depth:number,arc=0){
+    return lerp(beach+.095,silverLevel-1.29+.032*Math.sin(this.elapsed*3)+arc,depth)
+  }
+  // A physical tumble can cross the wet boundary with Walker suspended.
+  acceptSwim(physics:Physics,x:number,y:number,z:number,vx:number,vz:number){
+    if(!physics.swimmable?.(x,z))return false
+    const depth=smooth(0,1.32,coveClearance(x,z)),surface=this.swimSurface(depth)
+    if(y>surface+.065)return false
+    this.teleport(x,surface,z,this.heading)
+    this.swimming=true;this.grounded=false;this.lastGround=-1
+    this.swimDepth=depth;this.vx=vx;this.vz=vz
+    return true
+  }
   teleport(x:number,y:number,z:number,yaw:number) {
     this.launchY=y
     this.x=x;this.y=y;this.z=z;this.heading=yaw
@@ -577,7 +590,7 @@ export class Walker {
     const arc=cycle<.53?.86*Math.sin(Math.PI*cycle/.53):-.46*Math.sin(Math.PI*(cycle-.53)/.47)
     // Rise upright before the chest reaches the vertical stone course.
     this.swimDepth=water?smooth(0,1.32,coveClearance(x,z)):1
-    const surface=lerp(beach+.095,silverLevel-1.29+.032*Math.sin(this.elapsed*3)+arc,this.swimDepth)
+    const surface=this.swimSurface(this.swimDepth,arc)
     if(water){
       this.grounded=false;this.lastGround=-1
       if(this.y<=surface+.065)this.swimming=true

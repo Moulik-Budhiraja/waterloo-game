@@ -37,7 +37,8 @@ export class Chase {
     const indoor=physics.current||physics.riding||cabin?1:0
     const smoothY=snap?1:1-Math.exp(-dt*16)
     this.inside=lerp(this.inside,indoor,snap?1:1-Math.exp(-dt*7))
-    this.base+=smoothY*(p.y-this.base)
+    const focusY=physics.bodies?.falls?.focus
+    this.base+=smoothY*((focusY===undefined?p.y:focusY-1.38)-this.base)
     this.sit=lerp(this.sit,+sitting,snap?1:1-Math.exp(-dt*11))
     const portrait=smooth(1.33,.55,this.camera.aspect)
     let desired=lerp(this.distance+portrait*.95,Math.min(3.35,this.distance),this.inside)

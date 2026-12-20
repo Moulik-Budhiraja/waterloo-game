@@ -241,7 +241,7 @@ export class Cars{
       const drive=this.ctx.city.drive
       if(row.car!==drive.car)continue
       const other=h===e.a?e.b:e.a
-      const r=this.service.throws?.targets.hit(other)
+      const r=this.service.falls?.resident(other)??this.service.throws?.targets.hit(other)
       const direction=h===e.a?1:-1
       if(r)drive.impact?.(r,direction*e.closing*e.normal[0],direction*e.closing*e.normal[2])
     }

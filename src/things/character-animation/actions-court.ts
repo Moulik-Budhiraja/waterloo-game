@@ -36,7 +36,7 @@ function combat(source:Connections,actor:Person,other:Person,v:string,base:Pose)
   const city:Connections=Object.assign(Object.create(Object.getPrototypeOf(source)),{
     p,cam:source.cam,satchels,scene:source.scene,crowd:{selected,encounters,dogs:{visible:new Map()}},
     life:{visible:()=>true},enabled:()=>true,drive:{},state:{data:{}},devices:{tick:()=>{}},
-    panel:{hidden:true},meals:new Map(),hint:{},target:()=>'',strike:-10,combination:0,
+    panel:{hidden:true},meals:new Map(),hint:document.createElement('div'),target:()=>'',strike:-10,combination:0,
     hit:()=>{hits++;return true}})
   city.resolveStrike=a=>source.resolveStrike.call(city,a,false,()=>{
     queries++;return p.elapsed>=(v==='late'?.32:.133)

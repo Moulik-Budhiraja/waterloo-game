@@ -264,9 +264,11 @@ export class Crowd {
     for(const f of this.encounters.active.values()){
       const existing=found.find(r=>r.id===f.id)
       if(existing){existing.x=f.x;existing.y=f.y;existing.z=f.z;existing.rank=d(f.x,f.z)-12}
-      else if(d(f.x,f.z)<45)found.push({id:f.id,action:'walk',x:f.x,y:f.y,z:f.z,a:f.a,rank:d(f.x,f.z)-12})
+      else if(d(f.x,f.z)<45||this.phys.bodies?.falls?.owns(f.id))found.push({id:f.id,action:'walk',x:f.x,y:f.y,z:f.z,a:f.a,rank:d(f.x,f.z)-12})
     }
     for(const r of found)if(d(r.x,r.z)<5)r.rank-=25
+    // Keep the borrowed skin bound while its route is paused.
+    for(const r of found)if(this.phys.bodies?.falls?.owns(r.id))r.rank=-Infinity
     for(const id of this.passing.keys())if(!found.some(r=>r.id===id))this.passing.delete(id)
     found.sort((a,b)=>a.rank-b.rank)
     this.selected=found.slice(0,(this.mobile?26:43)-this.reserved).map(r=>({...r}))
@@ -311,6 +313,7 @@ export class Crowd {
         }
         s.x=m.x;s.z=m.z;s.a=m.a
       }
+      if(npc.body?.controlled){npc.group.visible=true;continue}
       let dx=s.x-p.x,dz=s.z-p.z
       let d=Math.hypot(dx,dz)
       if(!this.detailAt?.(s.x,s.z)&&d>17&&dir.x*dx+dir.z*dz<d*.135){npc.group.visible=false;continue}
@@ -331,7 +334,8 @@ export class Crowd {
           if(!this.phys.blocked(u,plan.floor(u,v)+.15,v,.27)&&!plan.at(u,v)&&!this.phys.wet(u,v)){s.x=u;s.z=v}
         }
         s.y=plan.floor(s.x,s.z)
-        const [x,z]=this.phys.vehicles.adjust(s.x,s.y+.12,s.z,.3,1.61)
+        const cars=npc.body&&this.phys.bodies?.falls?this.phys.bodies.cars:undefined
+        const [x,z]=this.phys.vehicles.adjust(s.x,s.y+.12,s.z,.3,1.61,cars?w=>cars.proxy(w):undefined)
         if(!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z;s.y=plan.floor(x,z)}
       }
       npc.group.visible=true

@@ -3,6 +3,7 @@ import type {Resident} from '../../crowd.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {PhysicsService,type Definition,type Event,type Handle,type State,type Vec,type Pose,type JointDef} from './service.ts'
+import {fallLab} from './fall-lab.ts'
 import {carLab,type CarFixture} from './car-lab.ts'
 import {dt} from './body.ts'
 import {check,vec} from './shapes.ts'
@@ -34,6 +35,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
   const live=physics.bodies
   let active=false,ready=false,generation=0,service:PhysicsService|undefined
   let cars:ReturnType<typeof carLab>|undefined
+  let falls:ReturnType<typeof fallLab>|undefined
   let resident:Resident|undefined
   let ball:Mesh|undefined,origin=new V(),last:readonly State[]=[]
   let steps:RecordStep[]=[],events:Event[]=[],index=0
@@ -45,6 +47,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
   let box:BoxGeometry|undefined,paint:MeshStandardMaterial|undefined
   function clear(){
     generation++;ready=active=false
+    falls?.clear();falls=undefined
     cars?.clear();cars=undefined
     if(resident){
       ctx.people.encounters.active.delete(resident.id)
@@ -106,6 +109,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       service=create()
       service.cars?.fixture()
       cars=carLab(ctx,service,origin,walk.cabins)
+      falls=fallLab(ctx,service,origin)
       if(service.throws)service.throws.targets.residents=[]
       physics.bodies=service
       service.on('*',e=>events.push(e))
@@ -117,6 +121,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       return origin.toArray()
     },
     get cars(){return cars},
+    get falls(){return falls},
     place(def:Fixture|CarFixture){
       check(ready&&ball&&service,'reset first')
       if('car' in def)return cars!.place(def)
@@ -144,15 +149,17 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       items.set(def.id,{...result,mesh})
       return {ok:true,handle:result.handle}
     },
-    resident(east:number,south=-3){
+    resident(east:number,south=-3,height?:number){
       check(service?.throws&&ready&&!resident,'reset first')
-      const x=origin.x+east,z=origin.z+south,y=physics.height(x,z)
+      const x=origin.x+east,z=origin.z+south,y=height===undefined?physics.height(x,z):origin.y+height
       resident={x,y,z,id:321,a:Math.PI,rank:0,action:'walk'}
       ctx.people.actor(resident)
       const npc=resident.actor!.person
       root.add(npc.group);npc.group.visible=true
+      npc.resident(['city',resident.id])
       npc.pose({x,y,z,heading:Math.PI,elapsed:0,phase:0,moving:0,land:0,vy:0,grounded:true,running:0},()=>y)
       service.throws.targets.residents=[resident]
+      return !!npc.body
     },
     handle(id:string){return items.get(id)?.handle??cars?.handle(id)},
     command(time:number,action:Action){

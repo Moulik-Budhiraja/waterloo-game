@@ -1,4 +1,5 @@
 import {Vector3 as V} from 'three'
+import {Falls} from './falls.ts'
 import {Cars} from './cars.ts'
 import {Body,dt,freeze,idOf,keyOrder,type Handle,type Definition,type State} from './body.ts'
 import {at,pair,sensor} from './collision.ts'
@@ -24,6 +25,15 @@ function attempt<T extends object>(fn:()=>T):Result<T>{
 let generation=0
 
 export class PhysicsService {
+  falls?:Falls
+  connectRigs(ctx:ConstructorParameters<typeof Falls>[0]){
+    return this.falls=new Falls(ctx,this,this.space,this.solver)
+  }
+  bindRig(...args:Parameters<Falls['bindRig']>){return this.falls?.bindRig(...args)}
+  knockDown(...args:Parameters<Falls['knockDown']>){return this.falls?.knockDown(...args)??false}
+  pose(...args:Parameters<Falls['pose']>){return this.falls?.pose(...args)??null}
+  driveJoint(...args:Parameters<Falls['driveJoint']>){return this.falls?.driveJoint(...args)??false}
+  recover(...args:Parameters<Falls['recover']>){return this.falls?.recover(...args)??false}
   cars?:Cars
   connectCars(ctx:ConstructorParameters<typeof Cars>[0],saved?:ConstructorParameters<typeof Cars>[3]){
     return this.cars=new Cars(ctx,this,this.space,saved)
@@ -106,7 +116,7 @@ export class PhysicsService {
   }
   read(h:Handle){
     const b=this.space.bodies.get(idOf(h))
-    return b?.handle===h?b.snapshot():null
+    return b?.handle===h?b.snapshot():this.falls?.read(h)??null
   }
   support(h:Handle){return this.read(h)?.support??null}
   states(){return Object.freeze([...this.space.bodies.values()].sort(keyOrder).map(b=>b.snapshot()))}
@@ -323,8 +333,10 @@ export class PhysicsService {
             for(const action of this.queue.splice(0))action()
           }
           this.cars?.before(this.space,this.solver)
+          this.falls?.before()
           this.solver.step()
           this.cars?.after()
+          this.falls?.after()
           for(const [b,{shape,until}] of this.separating)this.clearGrip(b,shape,until)
           this.publish()
           if(after)after(this.states(),this.tick)
@@ -334,6 +346,8 @@ export class PhysicsService {
     }finally{this.inStep=false}
   }
   dispose(){
+    this.falls?.dispose()
+    this.falls=undefined
     this.cars?.dispose()
     this.cars=undefined
     this.throws?.dispose()

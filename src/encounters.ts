@@ -150,6 +150,7 @@ export class Encounters {
     if(t-this.hurt>12)this.health=5
     for(const [id,f] of this.active){
       if(f.route)f.route.time-=dt
+      if(phys.bodies?.falls?.owns(id))continue
       const d=gap(f,p)
       if(f.crash&&dt>0&&t-f.impact<2.6){
         const c=f.crash,n=Math.ceil(dt*90),h=dt/n
@@ -238,6 +239,7 @@ export class Encounters {
   }
 }
 export function reactionPose(npc:Person,f:Reaction,t:number){
+  if(npc.body?.controlled)return
   if(f.mode==='down'){
     const c=f.crash
     if(c){

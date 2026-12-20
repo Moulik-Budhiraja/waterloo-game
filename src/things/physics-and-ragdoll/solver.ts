@@ -7,7 +7,7 @@ import {Space} from './space.ts'
 
 type Episode={pair:Pair,id:string,clear:number,hit:boolean,resting:boolean,exit?:number}
 export type EventKind='release'|'contactBegin'|'contactEnd'|'impact'|'support'|'supportChange'|'slide'|'roll'|
-  'sleep'|'wake'|'jointBreak'|'removed'|'fault'
+  'sleep'|'wake'|'jointBreak'|'removed'|'fault'|'down'|'brace'|'lift'|'low'|'recovered'|'interrupted'
 export type Event=Readonly<{
   kind:EventKind,step:number,time:number,substep:number,a:Handle,b?:Handle,episode?:string,
   parts?:[string,string][],materials?:[string,string],point?:Vec,normal?:Vec,
@@ -19,6 +19,7 @@ export type Event=Readonly<{
 }>
 export const surfaceKey=(a:string,b:string)=>JSON.stringify([a,b].sort())
 export class Solver {
+  contact?:(p:Pair,s:ReturnType<typeof at>,material:Material,joints:Joint[])=>void
   space:Space
   materials=new Map(defaults)
   surfaces=new Map<string,Material>()
@@ -35,7 +36,7 @@ export class Solver {
   private commanded=new Set<Body>()
   command(b:Body){this.commanded.add(b);this.wake(b)}
   constructor(space:Space){this.space=space}
-  emit(kind:EventKind,a:Body,rest:Omit<Event,'kind'|'step'|'substep'|'time'|'a'>={}){
+  emit(kind:EventKind,a:Body,rest:Omit<Event,'kind'|'step'|'substep'|'time'|'a'>&{time?:number}={}){
     this.events.push(freeze({kind,a:a.handle,step:this.tick,substep:this.substep,
       time:kind==='release'?this.tick*dt:Math.max(0,this.tick-1)*dt+this.substep,...rest}))
   }
@@ -59,7 +60,7 @@ export class Solver {
     if(!this.space.joints.delete(j.def.id))return
     this.emit('jointBreak',j.a,{b:j.b.handle,joint:j.def.id,impulse:j.impulse,reason})
   }
-  retire(a:Body,remove=true){
+  retire(a:Body,remove=true,announce=true){
     for(const [key,e] of this.episodes)if(e.pair.a===a||e.pair.b===a)this.close(key)
     if(remove)for(const j of this.space.joints.values())if(j.a===a||j.b===a)this.endJoint(j,'removed')
     for(const b of this.space.bodies.values())if(b.support?.body===a.handle){
@@ -69,7 +70,7 @@ export class Solver {
     this.commanded.delete(a)
     this.previous.delete(a)
     this.cache.clear()
-    if(remove){this.space.bodies.delete(a.key);this.emit('removed',a)}
+    if(remove){this.space.bodies.delete(a.key);if(announce)this.emit('removed',a)}
   }
   private begin(p:Pair){
     let e=this.episodes.get(p.parent)
@@ -125,6 +126,8 @@ export class Solver {
       if(sensor(p)||!(a.im+b.im)||!a.moving&&!b.moving)continue
       const material=this.surfaces.get(surfaceKey(x.material,y.material))??
         mix(this.materials.get(x.material)!,this.materials.get(y.material)!)
+      // Change mass and inertia at time of impact, before computing K.
+      if(this.contact&&(a.group==='actor'||b.group==='actor'))this.contact(p,s,material,joints)
       const points=constraints(p,s,material)
       if(points.some(c=>c.closing>1e-6)||a.drive||b.drive){
         if(a.mode==='sleeping')this.wake(a)
@@ -144,6 +147,7 @@ export class Solver {
       if(warm&&!c.impulse&&!this.used.has(c.key))warmStart(c,this.cache.get(c.key))
       this.used.add(c.key)
     }
+    for(const j of joints)j.prepare?.()
     for(let i=0;i<12;i++){
       for(let j=0;j<rows.length;j++)solve(rows[i&1?rows.length-j-1:j])
       for(const j of joints)j.solve()
@@ -165,7 +169,9 @@ export class Solver {
     for(const p of pairs){
       if(sensor(p))continue
       const {a,b}=p,s=at(p)
-      if(s.gap<-.02&&(a.im||b.im)){
+      // A folded skin may already have overlapping fitted volumes at
+      // takeover. Do not tear an island apart by restoring one limb.
+      if(s.gap<-.02&&(a.im||b.im)&&a.group!=='actor'&&b.group!=='actor'){
         for(const item of [a,b])if(item.im){item.restore();blocked.add(item);this.wake(item)}
         if(at(p).gap<-.02){
           separate(p,true)
@@ -245,7 +251,7 @@ export class Solver {
       link(a,b)
       const {point}=manifold(p,s)[0]
       const support=(body:Body,below:Body,normal:V,part:string)=>{
-        if(!body.mobile||normal.y<.5)return
+        if(!body.mobile||normal.y<.5||body.rig&&body.rig===below.rig)return
         if(!below.mobile&&!below.moving)anchors.add(body)
         if((supports.get(body)?.normal[1]??-1)>=normal.y)return
         supports.set(body,freeze({body:below.handle,part,normal:normal.toArray(),point:point.toArray(),

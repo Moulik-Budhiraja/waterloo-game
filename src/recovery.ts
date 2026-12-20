@@ -37,7 +37,7 @@ export class Recovery{
   private restored?:Activity
   constructor(city:Connections,snowy:()=>boolean,ride:()=>Promise<boolean>){
     this.city=city;this.snowy=snowy;this.ride=ride
-    city.p.hardLanding=()=>this.start('Fall')
+    city.p.hardLanding=()=>{if(!city.crowd.phys?.bodies?.falls?.playerDown(true))this.start('Fall')}
     city.recovery=()=>this.page()
     city.life.checkIn=q=>this.press(q)
     const saved=this.current

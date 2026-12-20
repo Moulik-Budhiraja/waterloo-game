@@ -34,7 +34,7 @@ await withViewBuild(out,async root=>{
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,hasTouch:process.argv.includes('--throws'),timezoneId:'America/Toronto'})
     const errors=[]
-    page.setDefaultTimeout(90000)
+    page.setDefaultTimeout(process.argv.includes('--falls')?180000:90000)
     page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
     page.on('console',m=>{
       if(m.type()!=='error')return
@@ -86,6 +86,12 @@ await withViewBuild(out,async root=>{
       near(p[1],pose==='F'?-2.1355:-2.685314,.005)
     }
     const advance=(seconds,hz)=>page.evaluate(([s,hz])=>walk.bodyLab.advance(s,hz),[seconds,hz])
+    if(process.argv.includes('--falls')){
+      const {falls}=await import('./falls.mjs')
+      await falls({page,save,snap,reset,advance,near})
+      assert.deepEqual(errors,[])
+      return
+    }
     if(process.argv.includes('--cars')){
       const {cars}=await import('./cars.mjs')
       await cars({page,save,snap,reset,advance,near})
@@ -251,7 +257,7 @@ await withViewBuild(out,async root=>{
     await reset('F')
     save('terrain',await page.evaluate(()=>{
       const l=walk.bodyLab,[x,y,z]=l.origin
-      const hit=l.service.ray([x,y+2,z],[x,y-2,z])[0]
+      const hit=l.service.ray([x,y+2,z],[x,y-2,z],{owner:'world'})[0]
       if(!hit||Math.abs(hit.point[1]-y)>.005)throw Error('wrong floor '+JSON.stringify(hit))
       const r=l.place({id:'drop',position:[0,1,-3],parts:[{id:'drop',shape:{kind:'sphere',radius:.1}}]})
       if(!r.ok)throw Error(r.reason)

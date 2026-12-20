@@ -6,7 +6,7 @@ import type {Joint} from './impulses.ts'
 import type {World,Plane} from './world.ts'
 
 export type Filter={
-  group?:string,accepts?:string[],ignore?:Handle[],level?:number,sensors?:boolean,owner?:string,
+  group?:string,accepts?:string[],ignore?:Handle[],level?:number,sensors?:boolean,owner?:string,actors?:boolean,
   test?:(body:Handle,part:string)=>boolean
 }
 export type Hit={body:Handle,part:string,point:Vec,normal:Vec,material:string,level:number,fraction:number}
@@ -18,6 +18,7 @@ function entries(bodies:Iterable<Body>,time:number){
 }
 export class Space {
   reach?:(box:Box3)=>void
+  actors?:(box:Box3)=>Body[]
   bodies=new Map<string,Body>()
   joints=new Map<string,Joint>()
   // A chassis tests the same swept road faces repeatedly during a solve.
@@ -81,6 +82,7 @@ export class Space {
         const {body:b,lobe:y}=all[j]
         if(a===b||extra&&a!==extra&&b!==extra||!accepts(a,b)||!box.intersectsBox(all[j].box))continue
         if(!extra&&!a.im&&!b.im&&!a.drive&&!b.drive)continue
+        if(a.rig&&a.rig===b.rig&&(!a.mobile||!b.mobile))continue
         if(joints.some(j=>j.def.collide===false&&
           (j.a===a&&j.b===b||j.a===b&&j.b===a)))continue
         result.push(keyOrder(a,b)<0?pair(a,b,x,y):pair(b,a,y,x))
@@ -100,7 +102,7 @@ export class Space {
     if(!a.accepts||a.accepts.has('car'))this.reach?.(bounds)
     const hits:Hit[]=[]
     const test=(b:Body,y:Lobe)=>{
-      if(!accepts(a,b)||filter.ignore?.some(h=>h===b.handle||h.owner==='world'&&b.handle.owner==='world'&&h.id===b.handle.id)||filter.owner&&filter.owner!==b.handle.owner||
+      if(filter.actors===false&&b.group==='actor'||!accepts(a,b)||filter.ignore?.some(h=>h===b.handle||h.owner==='world'&&b.handle.owner==='world'&&h.id===b.handle.id)||filter.owner&&filter.owner!==b.handle.owner||
         filter.level!==undefined&&filter.level!==b.level||filter.sensors===false&&b.mode==='sensor'||
         filter.test&&!filter.test(b.handle,y.id))return
       // Queries are against the last solved poses, even for a moving target.
@@ -115,6 +117,8 @@ export class Space {
         fraction,point:point.toArray(),normal:s.n.negate().toArray()})
     }
     for(const {body,lobe,box} of entries(this.bodies.values(),0))if(bounds.intersectsBox(box))test(body,lobe)
+    if(this.actors&&filter.actors!==false&&(!filter.owner||filter.owner.startsWith('rig/'))&&(!a.accepts||a.accepts.has('actor')))for(const b of this.actors(bounds))
+      for(const y of b.lobes)if(bounds.intersectsBox(b.swept(y,0)))test(b,y)
     if(!a.accepts||a.accepts.has('world'))for(const b of this.world(bounds))for(const y of b.lobes)test(b,y)
     return hits.sort((l,r)=>l.fraction-r.fraction||compare(l.body.owner,r.body.owner)||
       compare(l.body.id,r.body.id)||compare(l.part,r.part))
