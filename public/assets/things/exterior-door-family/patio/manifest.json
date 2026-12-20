@@ -1,0 +1,796 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "patio",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.kohltech.com/wp-content/uploads/2019/07/Patio-Door-Information-Sheet.pdf#page=2",
+      "dimensions": [
+        0.88,
+        1.94,
+        0.056
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../stock.py",
+      "sha256": "872c2a7dd01edd7556c104237533e2809c7cd10a857353817146be806faa9914"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "frame",
+      "slots": [
+        "trim"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 14.75,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "stile-in",
+          "type": "box",
+          "center": [
+            -0.41,
+            0.97,
+            0
+          ],
+          "size": [
+            0.06,
+            1.94,
+            0.04
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "stile-out",
+          "type": "box",
+          "center": [
+            0.41,
+            0.97,
+            0
+          ],
+          "size": [
+            0.06,
+            1.94,
+            0.04
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "foot",
+          "type": "box",
+          "center": [
+            0,
+            0.03,
+            0
+          ],
+          "size": [
+            0.76,
+            0.06,
+            0.04
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "head",
+          "type": "box",
+          "center": [
+            0,
+            1.91,
+            0
+          ],
+          "size": [
+            0.76,
+            0.06,
+            0.04
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "frame",
+      "replacement": null
+    },
+    {
+      "id": "pane",
+      "slots": [
+        "glass"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 16,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "light",
+          "type": "box",
+          "center": [
+            0,
+            0.97,
+            0
+          ],
+          "size": [
+            0.76,
+            1.82,
+            0.006
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "pane",
+      "replacement": null
+    },
+    {
+      "id": "pull",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.75,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "recess-in",
+          "type": "box",
+          "center": [
+            -0.41,
+            1,
+            -0.021
+          ],
+          "size": [
+            0.041,
+            0.19,
+            0.002
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "lip-in",
+          "type": "box",
+          "center": [
+            -0.424,
+            1,
+            -0.024
+          ],
+          "size": [
+            0.009,
+            0.19,
+            0.004
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "recess-out",
+          "type": "box",
+          "center": [
+            -0.41,
+            1,
+            0.021
+          ],
+          "size": [
+            0.041,
+            0.19,
+            0.002
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "lip-out",
+          "type": "box",
+          "center": [
+            -0.424,
+            1,
+            0.024
+          ],
+          "size": [
+            0.009,
+            0.19,
+            0.004
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "pull",
+      "replacement": null
+    },
+    {
+      "id": "hook",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.25,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "hook",
+          "type": "box",
+          "center": [
+            -0.438,
+            1,
+            0
+          ],
+          "size": [
+            0.004,
+            0.036,
+            0.012
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "hook",
+      "replacement": null
+    },
+    {
+      "id": "rollers",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.25,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "rose-in",
+          "type": "box",
+          "center": [
+            -0.32,
+            0.016,
+            0
+          ],
+          "size": [
+            0.032,
+            0.032,
+            0.017
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "rose-out",
+          "type": "box",
+          "center": [
+            0.32,
+            0.016,
+            0
+          ],
+          "size": [
+            0.032,
+            0.032,
+            0.017
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "rollers",
+      "replacement": null
+    },
+    {
+      "id": "interlock",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "return",
+          "type": "box",
+          "center": [
+            0.426,
+            0.97,
+            -0.025
+          ],
+          "size": [
+            0.021,
+            1.94,
+            0.01
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "interlock",
+      "replacement": null
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip-in",
+      "part": "pull",
+      "center": [
+        -0.41,
+        1,
+        -0.026
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "grip-out",
+      "part": "pull",
+      "center": [
+        -0.41,
+        1,
+        0.026
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "trim",
+      "hex": "e6ddc6"
+    },
+    {
+      "id": "glass",
+      "hex": "c2d8db"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    },
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        0.88,
+        1.94,
+        0.056
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.88,
+        1.94,
+        0.056
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.88,
+        1.94,
+        0.056
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  },
+  "files": {
+    "stock-l0.glb": {
+      "sha256": "4b9a2116e3c216b349fd8434a6c0b2994bc2a42b7fcc3578b2a2f07a283d291f",
+      "canonical": "b6c81031d2e1e9e70fd69ba002d7393187f2e9d03b41519c0632cc3ff5dca137",
+      "bytes": 15564,
+      "textureBytes": 0,
+      "dimensions": [
+        0.8799600005149841,
+        1.9399800300598145,
+        0.055959999561309814
+      ],
+      "contacts": [],
+      "parts": {
+        "frame": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "trim",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "glass",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "pull": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "hook": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "rollers": {
+          "triangles": 88,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 264
+            }
+          ]
+        },
+        "interlock": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        }
+      },
+      "triangles": 220,
+      "colourDraws": 6
+    },
+    "stock-l1.glb": {
+      "sha256": "8657b5b380be3de4ce1cf0d8420a1dd3d689f4dbc7c80fbab49802013deb43fe",
+      "canonical": "a718e9e9dd24f08ce0bb53b1d02db1129392bde4cfba796038369bc38b71ac48",
+      "bytes": 14216,
+      "textureBytes": 0,
+      "dimensions": [
+        0.8799600005149841,
+        1.9399800300598145,
+        0.055959999561309814
+      ],
+      "contacts": [],
+      "parts": {
+        "frame": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "trim",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "glass",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "pull": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "hook": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "rollers": {
+          "triangles": 56,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        },
+        "interlock": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        }
+      },
+      "triangles": 188,
+      "colourDraws": 6
+    },
+    "stock-l2.glb": {
+      "sha256": "8a876a30f342ec7018b9cd6e0b2631132a543e7f930d6cd81bc01e443d94b1e5",
+      "canonical": "120a15ecf0fd7736fe00ed3d898177d8af7692a51d1cfbb9dd24dbbfcee26d02",
+      "bytes": 12868,
+      "textureBytes": 0,
+      "dimensions": [
+        0.8799600005149841,
+        1.9399800300598145,
+        0.055959999561309814
+      ],
+      "contacts": [],
+      "parts": {
+        "frame": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "trim",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "glass",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "pull": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "hook": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "rollers": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        },
+        "interlock": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        }
+      },
+      "triangles": 156,
+      "colourDraws": 6
+    }
+  },
+  "peak": {
+    "stock": {
+      "triangles": 65472,
+      "colourDraws": 2400,
+      "shadowDraws": 2400,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

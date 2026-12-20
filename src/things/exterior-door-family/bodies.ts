@@ -1,0 +1,115 @@
+import {Quaternion,Vector3} from 'three'
+import {Bounds,type Physics} from '../../physics.ts'
+import {local} from '../../geo.ts'
+import {compound} from '../physics-and-ragdoll/shapes.ts'
+import {dt} from '../physics-and-ragdoll/body.ts'
+import type {Handle,Part,PhysicsService,Pose as Transform} from '../physics-and-ragdoll/service.ts'
+import {id,matrix,point,type Box,type Vec} from './fit.ts'
+import type {Mechanism,Pose} from './mechanism.ts'
+import type {AudioService} from '../audio-system/index.ts'
+
+function parts(p:Pose):Part[]{
+  // The fine wires are a continuous screen to a hand or walking body.
+  const boxes=p.m.boxes.filter(b=>!['lever','pull','net'].includes(b.part))
+  for(const s of p.m.sockets)if(s.id.startsWith('grip')&&['lever','pull'].includes(s.part)){
+    const [x,y,z]=s.center,side=Math.sign(z),pull=s.part==='pull'
+    boxes.push({part:s.part,id:'grip/'+side,center:[x,y,z-side*(pull?.003:.008)],
+      size:pull?[.041,.19,.006]:[.12,.022,.016]})
+  }
+  if(p.m.boxes.some(b=>b.part==='net'))boxes.push({part:'net',id:'net',center:[0,1.0725,0],size:[.8044,1.827,.001]})
+  return boxes.map(({id,center,size:[w,h,d]})=>({id:id==='leaf/fields'?'frame':id,offset:center,shape:{kind:'box',half:[w/2,h/2,d/2]}}))
+}
+const up=new Vector3(0,1,0)
+const orientation=(bank:Mechanism,p:Pose,q:number)=>new Quaternion().setFromAxisAngle(up,bank.frame.yaw+p.m.arc*q).toArray()
+function transform(bank:Mechanism,p:Pose,q:number,center:Vec):Transform{
+  return {position:point(bank.frame,p.m,q,center).toArray(),orientation:orientation(bank,p,q)}
+}
+export class Bodies {
+  bank:Mechanism
+  solver:PhysicsService
+  fixture:boolean
+  private surfaces=new Map<string,ReturnType<AudioService['surface']>>()
+  private rows=new Map<Pose,{center:Vec,handle:Handle,remove:()=>void}>()
+  private tick=0
+  constructor(bank:Mechanism,solver:PhysicsService,fixture:boolean){
+    this.solver=solver;this.bank=bank;this.fixture=fixture
+    try{this.install()}catch(e){this.dispose();throw e}
+    bank.drive=(p,q)=>{
+      const row=this.rows.get(p)!
+      return solver.drive(row.handle,transform(bank,p,p.q,row.center),transform(bank,p,q,row.center),this.tick*dt).ok
+    }
+    bank.cast=(p,from,to)=>this.cast(p,from,to)
+  }
+  handle(p:Pose){return this.rows.get(p)?.handle}
+  private install(){
+    const {bank,solver}=this
+    for(const p of bank.leaves){
+      const pieces=parts(p),center=compound(pieces,'hard').center.toArray()
+      const row=solver.registerBody({owner:id,id:p.m.key+'/'+bank.generation,level:bank.assembly.cut.level,
+        ...transform(bank,p,p.q,center),mode:p.m.mass?'driven':'static',gravity:false,mass:p.m.mass||1,
+        parts:pieces,group:'home',accepts:['solid','thrown','car','door-stop']})
+      if(!row.ok)throw Error(row.reason)
+      this.rows.set(p,{center,handle:row.handle,remove:row.remove})
+    }
+  }
+  // Use a single conservative leaf envelope for the intact infill and
+  // test the projections separately. The solver retains each rail and light.
+  private cast(p:Pose,from:number,to:number){
+    const {bank,solver}=this
+    const slide=!!p.m.track,storm=p.m.name==='storm'
+    const face:Box={id:'body',part:'body',center:[0,slide?.97:1.025,0],
+      size:slide?[.88,1.94,.04]:[.9144,2.032,storm?.03175:.04445]}
+    const projections=p.m.boxes.filter(b=>['lever','pull','closer','astragal','edge','interlock','hinges'].includes(b.part))
+    for(const box of [face,...projections]){
+      const {size:[w,h,d],center}=box
+      const hit=solver.sweep({kind:'box',half:[w/2,h/2,d/2]},transform(bank,p,from,center),transform(bank,p,to,center),{
+        actors:false,sensors:false,accepts:this.fixture?['door-stop']:['solid','thrown','car','door-stop','world'],
+        test:(b,part)=>b.owner!==id&&!(b.owner==='world'&&(part==='terrain'||part==='plan'))})[0]
+      if(hit)return hit.body.id
+    }
+  }
+  step(tick:number,seconds=dt){this.tick=tick;this.bank.advance(seconds)}
+  snap(){
+    for(const r of this.rows.values())r.remove()
+    this.rows.clear();this.install()
+  }
+  project(grid:Bounds,service?:AudioService){
+    for(const p of this.bank.leaves){
+      const mat=matrix(this.bank.frame,p.m,p.q),yaw=this.bank.frame.yaw+p.m.arc*p.q
+      for(const b of p.m.boxes){
+        if(b.part==='net'&&b.id!=='net/warp-0')continue
+        const net=b.part==='net'
+        const {x,y,z}=new Vector3(...(net?[0,1.0725,0] as Vec:b.center)).applyMatrix4(mat)
+        const [w,h,d]=net?[.8044,1.827,.001]:b.size
+        const radius=Math.min(d,w)/2,span=Math.abs(w-d)/2,angle=w>=d?yaw:yaw+Math.PI/2
+        const a=local(x,z,angle,-span,0),c=local(x,z,angle,span,0),base=y-h/2,top=y+h/2
+        grid.line(a,c,radius,base,top)
+        if(!service||w*h<.025||net)continue
+        const shape={a:{x:a[0],y:base,z:a[1]},b:{x:c[0],y:base,z:c[1]},base,top,radius}
+        const kind=b.part.includes('pane')||b.part==='top'?'glass':'solid door'
+        const key=p.m.key+'/'+this.bank.generation+'/'+b.id
+        const old=this.surfaces.get(key)
+        if(old)old.update(shape,{kind})
+        else this.surfaces.set(key,service.surface(id,key,shape,{kind}))
+      }
+    }
+  }
+  dispose(){
+    for(const r of this.rows.values())r.remove()
+    for(const s of this.surfaces.values())s.remove()
+    this.rows.clear();this.surfaces.clear()
+  }
+}
+export function sight(physics:Physics,solver:PhysicsService){
+  const previous=physics.viewCast
+  let enabled=true
+  const cast:NonNullable<Physics['viewCast']>=(x,y,z,u,v,w)=>{
+    const t=previous?.(x,y,z,u,v,w)??1
+    if(!enabled)return t
+    const hit=solver.ray([x,y,z],[u,v,w],{owner:id,actors:false,accepts:['home'],
+      test:(_,part)=>!['grip/','lever/','bolt/','latch/','edge/','pull/'].some(prefix=>part.startsWith(prefix))})[0]
+    return Math.min(t,hit?.fraction??1)
+  }
+  physics.viewCast=cast
+  return ()=>{enabled=false;if(physics.viewCast===cast)physics.viewCast=previous}
+}

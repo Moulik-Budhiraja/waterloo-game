@@ -1,0 +1,1325 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "entry",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf#page=79",
+      "dimensions": [
+        0.9234,
+        2.032,
+        0.16445
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../stock.py",
+      "sha256": "872c2a7dd01edd7556c104237533e2809c7cd10a857353817146be806faa9914"
+    }
+  ],
+  "variants": [
+    {
+      "id": "panel-2",
+      "outputs": [
+        "panel-2-l0.glb",
+        "panel-2-l1.glb",
+        "panel-2-l2.glb"
+      ],
+      "tint": {}
+    },
+    {
+      "id": "panel-4",
+      "outputs": [
+        "panel-4-l0.glb",
+        "panel-4-l1.glb",
+        "panel-4-l2.glb"
+      ],
+      "tint": {}
+    },
+    {
+      "id": "panel-6",
+      "outputs": [
+        "panel-6-l0.glb",
+        "panel-6-l1.glb",
+        "panel-6-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "leaf",
+      "slots": [
+        "paint"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 32.75,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "fields",
+          "type": "box",
+          "center": [
+            0,
+            1.025,
+            0
+          ],
+          "size": [
+            0.9144,
+            2.032,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "leaf",
+      "replacement": null
+    },
+    {
+      "id": "hinges",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.5,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "barrel-0",
+          "type": "box",
+          "center": [
+            -0.4572,
+            0.209,
+            -0.025225
+          ],
+          "size": [
+            0.012,
+            0.1,
+            0.012
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "barrel-1",
+          "type": "box",
+          "center": [
+            -0.4572,
+            1.025,
+            -0.025225
+          ],
+          "size": [
+            0.012,
+            0.1,
+            0.012
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "barrel-2",
+          "type": "box",
+          "center": [
+            -0.4572,
+            1.841,
+            -0.025225
+          ],
+          "size": [
+            0.012,
+            0.1,
+            0.012
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "hinges",
+      "replacement": null
+    },
+    {
+      "id": "lever",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.25,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "rose-in",
+          "type": "box",
+          "center": [
+            0.3922,
+            0.99,
+            -0.026225
+          ],
+          "size": [
+            0.055,
+            0.055,
+            0.008
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "cylinder-in",
+          "type": "box",
+          "center": [
+            0.3922,
+            0.99,
+            -0.051225
+          ],
+          "size": [
+            0.021,
+            0.021,
+            0.043
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-in",
+          "type": "box",
+          "center": [
+            0.3422,
+            0.99,
+            -0.074225
+          ],
+          "size": [
+            0.12,
+            0.022,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "rose-out",
+          "type": "box",
+          "center": [
+            0.3922,
+            0.99,
+            0.026225
+          ],
+          "size": [
+            0.055,
+            0.055,
+            0.008
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "cylinder-out",
+          "type": "box",
+          "center": [
+            0.3922,
+            0.99,
+            0.051225
+          ],
+          "size": [
+            0.021,
+            0.021,
+            0.043
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-out",
+          "type": "box",
+          "center": [
+            0.3422,
+            0.99,
+            0.074225
+          ],
+          "size": [
+            0.12,
+            0.022,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "lever",
+      "replacement": null
+    },
+    {
+      "id": "latch",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.25,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "tongue",
+          "type": "box",
+          "center": [
+            0.4572,
+            0.99,
+            0
+          ],
+          "size": [
+            0.006,
+            0.028,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "rose-in",
+          "type": "box",
+          "center": [
+            0.3922,
+            1.14,
+            -0.026225
+          ],
+          "size": [
+            0.05,
+            0.05,
+            0.008
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "rose-out",
+          "type": "box",
+          "center": [
+            0.3922,
+            1.14,
+            0.026225
+          ],
+          "size": [
+            0.05,
+            0.05,
+            0.008
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "latch",
+      "replacement": null
+    },
+    {
+      "id": "bolt",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.25,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "throw",
+          "type": "box",
+          "center": [
+            0.4572,
+            1.14,
+            0
+          ],
+          "size": [
+            0.006,
+            0.024,
+            0.018
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "keyway-in",
+          "type": "box",
+          "center": [
+            0.3922,
+            1.14,
+            -0.032225
+          ],
+          "size": [
+            0.005,
+            0.016,
+            0.004
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "keyway-out",
+          "type": "box",
+          "center": [
+            0.3922,
+            1.14,
+            0.032225
+          ],
+          "size": [
+            0.005,
+            0.016,
+            0.004
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "bolt",
+      "replacement": null
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip-in",
+      "part": "lever",
+      "center": [
+        0.3422,
+        0.99,
+        -0.082225
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "lock-in",
+      "part": "bolt",
+      "center": [
+        0.3922,
+        1.14,
+        -0.034225
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "grip-out",
+      "part": "lever",
+      "center": [
+        0.3422,
+        0.99,
+        0.082225
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "lock-out",
+      "part": "bolt",
+      "center": [
+        0.3922,
+        1.14,
+        0.034225
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "paint",
+      "hex": "75503a"
+    },
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        0.9234,
+        2.032,
+        0.16445
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.9234,
+        2.032,
+        0.16445
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.9234,
+        2.032,
+        0.16445
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  },
+  "files": {
+    "panel-2-l0.glb": {
+      "sha256": "2ef26346c8a4aa4d3f806ba7d7b3c0a4e02defc5b3967b7fbc14a95b288d8fa4",
+      "canonical": "3a116b32027730a40f4a7e0ec9d7e2f802c12a9a0fb0fde6dd6e9285508f488e",
+      "bytes": 37144,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9233800172805786,
+        2.031960100866854,
+        0.16440999507904053
+      ],
+      "contacts": [],
+      "parts": {
+        "leaf": {
+          "triangles": 180,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 540
+            }
+          ]
+        },
+        "hinges": {
+          "triangles": 132,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 396
+            }
+          ]
+        },
+        "lever": {
+          "triangles": 232,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 696
+            }
+          ]
+        },
+        "latch": {
+          "triangles": 100,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 300
+            }
+          ]
+        },
+        "bolt": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        }
+      },
+      "triangles": 680,
+      "colourDraws": 5
+    },
+    "panel-2-l1.glb": {
+      "sha256": "97e88e2195ab8ec6b75604c0b486391ec9e6f7b61bb2b6b14102aa6a0d119f46",
+      "canonical": "732392e33795355eabc29b2dc9ce75435c7bc7947f407eaaa64cfcce34193924",
+      "bytes": 28408,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9233800172805786,
+        2.031960100866854,
+        0.16440999507904053
+      ],
+      "contacts": [],
+      "parts": {
+        "leaf": {
+          "triangles": 116,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 348
+            }
+          ]
+        },
+        "hinges": {
+          "triangles": 84,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 252
+            }
+          ]
+        },
+        "lever": {
+          "triangles": 168,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 504
+            }
+          ]
+        },
+        "latch": {
+          "triangles": 68,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 204
+            }
+          ]
+        },
+        "bolt": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        }
+      },
+      "triangles": 472,
+      "colourDraws": 5
+    },
+    "panel-2-l2.glb": {
+      "sha256": "d9a894ac902d0fc3be646236b05c3f6331dd06eb1c33edc5c428ccbe78566838",
+      "canonical": "1e39d0fa6db7d2a95dbaaba5e0e0b2329715118ebb663eff26cee076f487b4a5",
+      "bytes": 18892,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9233800172805786,
+        2.031960100866854,
+        0.16440999507904053
+      ],
+      "contacts": [],
+      "parts": {
+        "leaf": {
+          "triangles": 84,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 252
+            }
+          ]
+        },
+        "hinges": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        },
+        "lever": {
+          "triangles": 72,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 216
+            }
+          ]
+        },
+        "latch": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        },
+        "bolt": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        }
+      },
+      "triangles": 264,
+      "colourDraws": 5
+    },
+    "panel-4-l0.glb": {
+      "sha256": "f038e87cc6f8046d1c7494bcfd29ee6cc8298693f03888e6eac1e91617993756",
+      "canonical": "a2d48bd062e4ea99cff7d27c03c8928d95f0a26af54c032b32d6203186f66101",
+      "bytes": 44152,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9233800172805786,
+        2.031960100866854,
+        0.16440999507904053
+      ],
+      "contacts": [],
+      "parts": {
+        "leaf": {
+          "triangles": 324,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 972
+            }
+          ]
+        },
+        "hinges": {
+          "triangles": 132,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 396
+            }
+          ]
+        },
+        "lever": {
+          "triangles": 232,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 696
+            }
+          ]
+        },
+        "latch": {
+          "triangles": 100,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 300
+            }
+          ]
+        },
+        "bolt": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        }
+      },
+      "triangles": 824,
+      "colourDraws": 5
+    },
+    "panel-4-l1.glb": {
+      "sha256": "02869da2cc7f31cb4a321a859ad1167cf2c73c01ee381ddbdc1e615d3736706e",
+      "canonical": "b88a83f34596a2e48a7dce1e914ba59f8c3b493eec0164119f1b37b0d5c6ed1b",
+      "bytes": 32728,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9233800172805786,
+        2.031960100866854,
+        0.16440999507904053
+      ],
+      "contacts": [],
+      "parts": {
+        "leaf": {
+          "triangles": 196,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 588
+            }
+          ]
+        },
+        "hinges": {
+          "triangles": 84,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 252
+            }
+          ]
+        },
+        "lever": {
+          "triangles": 168,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 504
+            }
+          ]
+        },
+        "latch": {
+          "triangles": 68,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 204
+            }
+          ]
+        },
+        "bolt": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        }
+      },
+      "triangles": 552,
+      "colourDraws": 5
+    },
+    "panel-4-l2.glb": {
+      "sha256": "8170a60ebfe2ec4136892006dcb4fd0f344013d8ba2357842d767739ffa5dbd9",
+      "canonical": "f287f010b5f36f8a3703104c0ad869f0d364722d030e4e97317f0f1510f5d926",
+      "bytes": 21484,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9233800172805786,
+        2.031960100866854,
+        0.16440999507904053
+      ],
+      "contacts": [],
+      "parts": {
+        "leaf": {
+          "triangles": 132,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 396
+            }
+          ]
+        },
+        "hinges": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        },
+        "lever": {
+          "triangles": 72,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 216
+            }
+          ]
+        },
+        "latch": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        },
+        "bolt": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        }
+      },
+      "triangles": 312,
+      "colourDraws": 5
+    },
+    "panel-6-l0.glb": {
+      "sha256": "31d96badf7fb7e80d3aaef13d80c41cbf7c8cad11288ed59bb626eac8551fa3f",
+      "canonical": "b0e6d04f20d74f5f3fbbeb6a0c733605b3ca53a23f31ef6f883d8a19ed0804c7",
+      "bytes": 51164,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9233800172805786,
+        2.031960100866854,
+        0.16440999507904053
+      ],
+      "contacts": [],
+      "parts": {
+        "leaf": {
+          "triangles": 468,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 1404
+            }
+          ]
+        },
+        "hinges": {
+          "triangles": 132,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 396
+            }
+          ]
+        },
+        "lever": {
+          "triangles": 232,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 696
+            }
+          ]
+        },
+        "latch": {
+          "triangles": 100,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 300
+            }
+          ]
+        },
+        "bolt": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        }
+      },
+      "triangles": 968,
+      "colourDraws": 5
+    },
+    "panel-6-l1.glb": {
+      "sha256": "a5d4a3a65b86833476245b6f4324a51b807229576639770448ae9bb6c9a1df83",
+      "canonical": "b3e0d1fcafff7b487c2c0b06aebb147d11ba56e5d9a05674002053293a2b2883",
+      "bytes": 37048,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9233800172805786,
+        2.031960100866854,
+        0.16440999507904053
+      ],
+      "contacts": [],
+      "parts": {
+        "leaf": {
+          "triangles": 276,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 828
+            }
+          ]
+        },
+        "hinges": {
+          "triangles": 84,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 252
+            }
+          ]
+        },
+        "lever": {
+          "triangles": 168,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 504
+            }
+          ]
+        },
+        "latch": {
+          "triangles": 68,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 204
+            }
+          ]
+        },
+        "bolt": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        }
+      },
+      "triangles": 632,
+      "colourDraws": 5
+    },
+    "panel-6-l2.glb": {
+      "sha256": "0b6aee6de02f225d90645bd4327bede10c56a6caa5f611c0577d8c7fe00d3f3e",
+      "canonical": "475fc0e80a5d22d7315b55aafad0ec584f6265222f629a42f95dcb88a8c84b5b",
+      "bytes": 24080,
+      "textureBytes": 0,
+      "dimensions": [
+        0.9233800172805786,
+        2.031960100866854,
+        0.16440999507904053
+      ],
+      "contacts": [],
+      "parts": {
+        "leaf": {
+          "triangles": 180,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "paint",
+              "first": 0,
+              "count": 540
+            }
+          ]
+        },
+        "hinges": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        },
+        "lever": {
+          "triangles": 72,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 216
+            }
+          ]
+        },
+        "latch": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        },
+        "bolt": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 108
+            }
+          ]
+        }
+      },
+      "triangles": 360,
+      "colourDraws": 5
+    }
+  },
+  "peak": {
+    "panel-2": {
+      "triangles": 125568,
+      "colourDraws": 2000,
+      "shadowDraws": 2000,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "panel-4": {
+      "triangles": 148352,
+      "colourDraws": 2000,
+      "shadowDraws": 2000,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "panel-6": {
+      "triangles": 171136,
+      "colourDraws": 2000,
+      "shadowDraws": 2000,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

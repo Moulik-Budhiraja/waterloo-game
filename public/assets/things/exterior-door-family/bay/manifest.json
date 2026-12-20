@@ -1,0 +1,457 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "bay",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf#page=79",
+      "dimensions": [
+        8,
+        3.1,
+        6
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../stock.py",
+      "sha256": "872c2a7dd01edd7556c104237533e2809c7cd10a857353817146be806faa9914"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "return",
+      "slots": [
+        "brick"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "wall",
+          "type": "box",
+          "center": [
+            0,
+            1.5,
+            0
+          ],
+          "size": [
+            3,
+            3,
+            0.14
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "return",
+      "replacement": null
+    },
+    {
+      "id": "lintel",
+      "slots": [
+        "brick"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "head",
+          "type": "box",
+          "center": [
+            0,
+            0.5,
+            0
+          ],
+          "size": [
+            2,
+            1,
+            0.14
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "lintel",
+      "replacement": null
+    },
+    {
+      "id": "floor",
+      "slots": [
+        "floor"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "slab",
+          "type": "box",
+          "center": [
+            0,
+            -0.05,
+            0
+          ],
+          "size": [
+            8,
+            0.1,
+            6
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "floor",
+      "replacement": null
+    },
+    {
+      "id": "inside",
+      "slots": [
+        "floor"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "wall",
+          "type": "box",
+          "center": [
+            0,
+            1.5,
+            0
+          ],
+          "size": [
+            8,
+            3,
+            0.14
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "inside",
+      "replacement": null
+    }
+  ],
+  "sockets": [],
+  "slots": [
+    {
+      "id": "brick",
+      "hex": "945b43"
+    },
+    {
+      "id": "floor",
+      "hex": "b6ada1"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        8,
+        3.1,
+        6
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        8,
+        3.1,
+        6
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        8,
+        3.1,
+        6
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  },
+  "files": {
+    "stock-l0.glb": {
+      "sha256": "d591091d74c85bb5c32612268d5ba6179cfb1f2d2623529f6070b9040b2a9d0b",
+      "canonical": "d7ab82e655509fe8ff220c30bcd7a943f36f7e2cdafeb1358413e4e5e1f9803b",
+      "bytes": 5348,
+      "textureBytes": 0,
+      "dimensions": [
+        7.999959945678711,
+        3.099959969520569,
+        5.999959945678711
+      ],
+      "contacts": [],
+      "parts": {
+        "return": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "brick",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "lintel": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "brick",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "floor": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "floor",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "inside": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "floor",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        }
+      },
+      "triangles": 48,
+      "colourDraws": 4
+    },
+    "stock-l1.glb": {
+      "sha256": "3ab94b42c56af5cfceef10b41c1c515a7403b855bc8c74f4886e6631e97c3384",
+      "canonical": "43e2959deb2d92f92f06f0f3d4b1a6288e31d3cdd6f1209fa5e14fbf5400f27d",
+      "bytes": 5348,
+      "textureBytes": 0,
+      "dimensions": [
+        7.999959945678711,
+        3.099959969520569,
+        5.999959945678711
+      ],
+      "contacts": [],
+      "parts": {
+        "return": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "brick",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "lintel": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "brick",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "floor": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "floor",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "inside": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "floor",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        }
+      },
+      "triangles": 48,
+      "colourDraws": 4
+    },
+    "stock-l2.glb": {
+      "sha256": "cfbd8ae085669f7083514ce0e52040f04356ea22c874469038dbd9085573c7cf",
+      "canonical": "bf5a7ee2282824de107718a6756227d83fdd827fe4f96ecb8985397832f8e11d",
+      "bytes": 5348,
+      "textureBytes": 0,
+      "dimensions": [
+        7.999959945678711,
+        3.099959969520569,
+        5.999959945678711
+      ],
+      "contacts": [],
+      "parts": {
+        "return": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "brick",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "lintel": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "brick",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "floor": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "floor",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "inside": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "floor",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        }
+      },
+      "triangles": 48,
+      "colourDraws": 4
+    }
+  },
+  "peak": {
+    "stock": {
+      "triangles": 19200,
+      "colourDraws": 1600,
+      "shadowDraws": 1600,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

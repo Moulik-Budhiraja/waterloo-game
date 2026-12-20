@@ -1,0 +1,498 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "meeting",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.waterloo.ca/media/3o0pxs5e/macgregor-albert-heritage-district-plan.pdf#page=79",
+      "dimensions": [
+        0.7344,
+        2.032,
+        0.019
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../stock.py",
+      "sha256": "872c2a7dd01edd7556c104237533e2809c7cd10a857353817146be806faa9914"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "gasket",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "horizontal-in",
+          "type": "box",
+          "center": [
+            0,
+            0.212,
+            0
+          ],
+          "size": [
+            0.7344,
+            0.006,
+            0.014
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "vertical-in",
+          "type": "box",
+          "center": [
+            -0.3642,
+            1.065,
+            0
+          ],
+          "size": [
+            0.006,
+            1.7,
+            0.014
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "horizontal-out",
+          "type": "box",
+          "center": [
+            0,
+            1.918,
+            0
+          ],
+          "size": [
+            0.7344,
+            0.006,
+            0.014
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "vertical-out",
+          "type": "box",
+          "center": [
+            0.3642,
+            1.065,
+            0
+          ],
+          "size": [
+            0.006,
+            1.7,
+            0.014
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "gasket",
+      "replacement": null
+    },
+    {
+      "id": "muntins",
+      "slots": [
+        "trim"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "upright-in",
+          "type": "box",
+          "center": [
+            -0.1234,
+            1.065,
+            0
+          ],
+          "size": [
+            0.018,
+            1.7,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "upright-out",
+          "type": "box",
+          "center": [
+            0.1234,
+            1.065,
+            0
+          ],
+          "size": [
+            0.018,
+            1.7,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bar-1",
+          "type": "box",
+          "center": [
+            0,
+            0.5496,
+            0
+          ],
+          "size": [
+            0.7224,
+            0.018,
+            0.014
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bar-2",
+          "type": "box",
+          "center": [
+            0,
+            0.8932,
+            0
+          ],
+          "size": [
+            0.7224,
+            0.018,
+            0.014
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bar-3",
+          "type": "box",
+          "center": [
+            0,
+            1.2368,
+            0
+          ],
+          "size": [
+            0.7224,
+            0.018,
+            0.014
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bar-4",
+          "type": "box",
+          "center": [
+            0,
+            1.5804,
+            0
+          ],
+          "size": [
+            0.7224,
+            0.018,
+            0.014
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "muntins",
+      "replacement": null
+    },
+    {
+      "id": "astragal",
+      "slots": [
+        "trim"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "cover",
+          "type": "box",
+          "center": [
+            0,
+            1.025,
+            0
+          ],
+          "size": [
+            0.035,
+            2.032,
+            0.012
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "astragal",
+      "replacement": null
+    },
+    {
+      "id": "bolts",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "flush-0",
+          "type": "box",
+          "center": [
+            0,
+            0.2,
+            0
+          ],
+          "size": [
+            0.005,
+            0.105,
+            0.019
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "flush-1",
+          "type": "box",
+          "center": [
+            0,
+            1.8,
+            0
+          ],
+          "size": [
+            0.005,
+            0.105,
+            0.019
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "bolts",
+      "replacement": null
+    },
+    {
+      "id": "edge",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "edge",
+          "type": "box",
+          "center": [
+            0,
+            0.99,
+            0
+          ],
+          "size": [
+            0.005,
+            0.12,
+            0.014
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "edge",
+      "replacement": null
+    }
+  ],
+  "sockets": [
+    {
+      "id": "release",
+      "part": "edge",
+      "center": [
+        0,
+        0.99,
+        0
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "seal",
+      "hex": "202024"
+    },
+    {
+      "id": "trim",
+      "hex": "e6ddc6"
+    },
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        0.7344,
+        2.032,
+        0.019
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.7344,
+        2.032,
+        0.019
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.7344,
+        2.032,
+        0.019
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  }
+}

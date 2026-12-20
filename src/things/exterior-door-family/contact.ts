@@ -1,0 +1,182 @@
+import {Vector3} from 'three'
+import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
+import type {Context} from '../feature-modules/index.ts'
+import {Leaf} from '../door-handling/hinge.ts'
+import {assist,choose,follow,occupied,reachLayer,retract,type Choice} from '../door-handling/hand.ts'
+import type {DoorHandling} from '../door-handling/thing.ts'
+import type {Layer} from '../character-animation/layers.ts'
+import type {PlayerActivity} from '../player-activity-state/index.ts'
+import type {Handle,InteractionArbitration,Offer,View} from '../interaction-arbitration/index.ts'
+import {ref} from '../localized-text-system/index.ts'
+import {verbatim} from '../localized-text-system/city.ts'
+import {id,point,type Socket} from './fit.ts'
+import type {Mechanism,Pose} from './mechanism.ts'
+import type {Bodies} from './bodies.ts'
+
+export type Live={bank:Mechanism,bodies:Bodies}
+type Attempt={token:string,handle:Handle,bank:Mechanism,p:Pose,leaf:Leaf,choice:Choice,layer:Layer,
+  socket:Socket,start:number,revision:number,end?:number,committed?:boolean}
+type Note=(bank:Mechanism,p:Pose,event:string,details?:object)=>void
+
+// DoorHandling.bind owns the command channel for external providers. Its
+// internal Leaf index contains only legacy doors. Use a socket view of the
+// supplied member for its hand solver, never index or integrate another leaf.
+function adapter({bank,bodies}:Live,p:Pose,s:Socket){
+  const m=p.m,leaf=new Leaf(bank.frame,m.hand)
+  leaf.key=m.key;leaf.revision=p.revision;leaf.generation=bank.generation
+  leaf.level=bank.assembly.cut.level;leaf.ordinary=true;leaf.handle=bodies.handle(p)
+  leaf.arc=m.arc*m.hand;leaf.track=m.track;leaf.q=p.q
+  const origin=point(bank.frame,m,p.q,[0,0,0])
+  leaf.pivot=[origin.x,origin.z]
+  leaf.hardware=()=>({reach:0,height:s.center[1],span:.05,radius:0,stand:Math.abs(s.center[2]),horizontal:true})
+  leaf.grip=(_side,q=leaf.q)=>point(bank.frame,m,q,s.center)
+  return leaf
+}
+// The shared reach solver sweeps a full palm to a projecting bar. For a
+// recessed control keep that sweep until the last finger length, then test
+// the fingertip against the same world. Only the selected lock's own plate
+// may touch the finger. Do not change the solver or the shared arm context.
+function reachContext(ctx:Context,leaf:Leaf,socket:Socket):Context{
+  const service=ctx.physics.bodies
+  if(!service||socket.part==='lever')return ctx
+  const side=Math.sign(socket.center[2]),face=side>0?'out':'in'
+  const sweep:PhysicsService['sweep']=(shape,from,to,filter)=>{
+    const end=new Vector3(...to.position),start=new Vector3(...from.position)
+    if(shape.kind!=='sphere'||shape.radius<.01||end.distanceTo(leaf.grip(side))>.004)
+      return service.sweep(shape,from,to,filter)
+    const length=start.distanceTo(end),t=length>.16?1-.16/length:0
+    const mid={position:start.lerp(end,t).toArray()}
+    if(t){
+      const hits=service.sweep({...shape,radius:.036},from,mid,filter)
+      if(hits.length)return hits.map(h=>({...h,fraction:h.fraction*t}))
+    }
+    const hits=service.sweep({kind:'sphere',radius:socket.part==='pull'?.005:.010},mid,to,{
+      ...filter,test:(body,part)=>{
+        if(filter?.test&&!filter.test(body,part))return false
+        return !(body===leaf.handle&&socket.part==='bolt'&&
+          (part==='bolt/keyway-'+face||part==='latch/rose-'+face))
+      }
+    })
+    return hits.map(h=>({...h,fraction:t+h.fraction*(1-t)}))
+  }
+  const bodies=Object.create(service,{sweep:{value:sweep},ray:{value:service.ray.bind(service)}})
+  const physics=Object.create(ctx.physics,{bodies:{value:bodies}})
+  return Object.create(ctx,{physics:{value:physics}})
+}
+export function contacts(ctx:Context,live:()=>Live[],note:Note){
+  const activity=ctx.get<PlayerActivity>('player-activity-state')
+  const resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
+  const handling=ctx.get<DoorHandling>('door-handling')
+  let attempt:Attempt|undefined
+  function query(v:View){
+    const offers:Offer[]=[]
+    if(attempt)return offers
+    for(const set of live()){
+      const {bank}=set
+      if(!bank.bound||Math.hypot(bank.frame.x-v.feet.x,bank.frame.z-v.feet.z)>4)continue
+      for(const p of bank.leaves){
+        if(!p.m.mass||p.held||p.target!==null)continue
+        for(const socket of p.m.sockets){
+          const leaf=adapter(set,p,socket)
+          const side=Math.sign(new Vector3(v.feet.x-leaf.pivot[0],0,v.feet.z-leaf.pivot[1]).dot(leaf.normal()))
+          if(socket.id==='release'||Math.sign(socket.center[2])!==side)continue
+          const lock=socket.part==='bolt'||socket.part==='edge'
+          if(lock&&(p.q>0||side>0&&socket.part!=='edge'&&!bank.assembly.cut.authorize?.('player',side)))continue
+          if(p.m.name==='main'&&side>0&&(bank.named('storm')?.q??1)<.5||
+            p.m.name==='storm'&&side<0&&bank.named('main')!.q<.5)continue
+          const fit=choose(reachContext(ctx,leaf,socket),leaf,v)
+          if(!fit)continue
+          const {choice,aim}=fit
+          const label=lock?'Turn lock':p.m.track?'Slide':choice.pull?'Pull':'Push'
+          offers.push({id:p.m.key+'/'+socket.id,slot:'interact',intent:'interact',verb:label,label,
+            text:ref('interaction.action.original',{action:verbatim(label)}),kind:lock?'lock':'grip',
+            priority:160,revision:p.revision,generation:bank.generation,layer:v.layer,
+            context:{owner:id,target:p.m.key,hands:1,movement:'free'},directOnly:lock,
+            space:{aim,base:{x:aim.x,y:bank.frame.y,z:aim.z},reach:1.2,allowance:.30,radius:lock?.02:.055},
+            metadata:{key:p.m.key,socket:socket.id,choice}})
+        }
+      }
+    }
+    return offers
+  }
+  function cancel(reason:string){
+    const a=attempt
+    if(!a)return
+    attempt=undefined
+    if(!a.end)retract(a.layer,ctx.player.elapsed)
+    if(!a.handle.signal.aborted)a.handle.report('cancel',reason)
+    activity.cancel(a.token,reason)
+    note(a.bank,a.p,'cancel',{reason})
+  }
+  const unregister=activity.register(id,{interact:1})
+  const remove=resolver.register({id,query,
+    begin(handle,offer){
+      const {key,socket,choice}=handle.metadata as {key:string,socket:string,choice:Choice}
+      const found=live().find(s=>s.bank.find(key))
+      if(attempt||!found||!activity.can('interact',offer.context).allowed)return false
+      const {bank}=found,p=bank.find(key)!,s=p.m.sockets.find(o=>o.id===socket)
+      if(!s||bank.generation!==offer.generation||p.revision!==offer.revision)return false
+      const token=activity.begin('interact',offer.context)
+      if(!token)return false
+      const leaf=adapter(found,p,s),layer=reachLayer(reachContext(ctx,leaf,s),leaf,choice,token)
+      if(!layer){activity.cancel(token,'arm unavailable');return false}
+      attempt={token,bank,handle,p,leaf,layer,socket:s,choice,start:ctx.player.elapsed,revision:p.revision}
+      note(bank,p,'begin',{serial:handle.serial,device:handle.device,arm:choice.arm})
+      return 'pending'
+    },
+    cancel(handle,reason){if(attempt?.handle===handle)cancel(reason)}
+  })
+  function recover(a:Attempt){
+    a.end=ctx.player.elapsed+.18
+    retract(a.layer,ctx.player.elapsed)
+    activity.recover(a.token)
+  }
+  function step(seconds:number){
+    const a=attempt
+    if(!a)return
+    const {handle,token,p,bank,leaf,layer,choice}=a
+    const age=ctx.player.elapsed-a.start
+    if(a.end!==undefined){
+      if(ctx.player.elapsed>=a.end-1e-9){
+        attempt=undefined;handle.report('finish');activity.finish(token);note(bank,p,'finish')
+      }
+      return
+    }
+    if(handle.signal.aborted||!ctx.player.grounded||occupied(ctx,choice.arm)||layer.body!==ctx.avatar.body||
+      !bank.bound||!activity.can('interact',{owner:id,token,target:p.m.key,hands:1}).allowed){
+      cancel('permission');return
+    }
+    leaf.q=p.q
+    if(a.committed){
+      if(!follow(layer)||p.target===null)recover(a)
+      return
+    }
+    if(p.revision!==a.revision){cancel('stale');return}
+    assist(ctx,leaf,choice,seconds,false)
+    if(age<.30-1e-9)return
+    const aim=leaf.grip(choice.side),feet=ctx.player
+    const shoulder={x:feet.x,y:feet.y+1.374,z:feet.z}
+    const clear=handle.view.clear(shoulder,aim)&&handle.view.clear(ctx.camera.position,aim)
+    const ok=clear&&Math.hypot(aim.x-feet.x,aim.z-feet.z)<=1.20&&Math.abs(feet.y-bank.frame.y)<=.30&&
+      (feet.x-leaf.pivot[0])*leaf.normal().x*choice.side+(feet.z-leaf.pivot[1])*leaf.normal().z*choice.side>=0&&follow(layer)
+    const result=layer.results[0]
+    note(bank,p,'hand',{clear,status:result?.status??'missing',error:result?.position??null,angle:result?.angle??null})
+    if(!ok){handle.report('miss','blocked or out of reach');note(bank,p,'miss');recover(a);return}
+    if(!handle.report('contact')){cancel('lost press');return}
+    let reason='permission'
+    const committed=activity.commit(token,{effect:()=>{
+      const command=handling.request(p.m.key,p.revision,'player',handle.serial,{phase:'contact',part:a.socket.part,
+        side:choice.side as -1|1,hand:choice.arm,stance:choice.stance,marker:.30,generation:bank.generation})
+      if(command.reason)reason=command.reason
+      return command.status==='committed'
+    }})
+    if(!committed){
+      attempt=undefined;retract(layer,ctx.player.elapsed)
+      handle.report('refusal',reason);activity.cancel(token,reason);return
+    }
+    a.committed=true
+    handle.report('commit')
+    if(p.target===null)recover(a)
+  }
+  return {step,cancel,get attempt(){return attempt},dispose(){cancel('unload');remove();unregister()}}
+}

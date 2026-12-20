@@ -1,0 +1,182 @@
+import type {Context} from '../feature-modules/index.ts'
+import type {DoorHandling} from '../door-handling/thing.ts'
+import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
+import type {Volume} from '../door-handling/hinge.ts'
+import {Bounds} from '../../physics.ts'
+import {select,fit,id,type Cut} from './fit.ts'
+import {Mechanism,accepts,type Pose,type Saved} from './mechanism.ts'
+import {prepare,graphics,bay} from './graphics.ts'
+import {Bodies,sight} from './bodies.ts'
+import {sounds} from './sound.ts'
+import {contacts} from './contact.ts'
+
+type Group={revision:number,records:Installed[],release:()=>void}
+type Installed={bank:Mechanism,bodies:Bodies,model:ReturnType<typeof graphics>,stock:Awaited<ReturnType<typeof prepare>>,
+  sound:ReturnType<typeof sounds>,fixture:boolean,manual:boolean}
+type Notice={event:string,key:string,time:number,q:number,revision:number,generation:number,details:object}
+type Lease={fixture:boolean,manual?:boolean,bucket?:number,occupants?:()=>Volume[]}
+export class ExteriorDoors {
+  private ctx:Context
+  private handling:DoorHandling
+  solver:PhysicsService
+  private observers=new Map<(n:Notice)=>void,string>()
+  private active=new Map<string,Group>()
+  private inflight=new Map<string,{revision:number,abort:AbortController}>()
+  private saved=new Map<string,Saved>()
+  private generation=0
+  private serial=0
+  private noise=0
+  private clearSight?:()=>void
+  private unsubscribe?:()=>void
+  private stopped=false
+  private previous?:Bounds
+  private interaction?:ReturnType<typeof contacts>
+  get input(){return this.interaction??=contacts(this.ctx,()=>this.live(),this.note)}
+  constructor(ctx:Context){
+    this.ctx=ctx;this.handling=ctx.get<DoorHandling>('door-handling')
+    this.solver=ctx.get<PhysicsService>('physics-and-ragdoll')
+    if(accepts(ctx.saved))for(const s of ctx.saved)this.saved.set(s.key,s)
+  }
+  private note=(bank:Mechanism,p:Pose,event:string,details:object={})=>{
+    const value=Object.freeze({event,key:p.m.key,time:bank.time,q:p.q,revision:p.revision,generation:bank.generation,details})
+    for(const [fn,key] of this.observers)if(!key||key===p.m.key)try{fn(value)}catch{/* isolate consumers */}
+  }
+  subscribe(key:string,fn:(n:Notice)=>void){
+    this.observers.set(fn,key)
+    return ()=>{this.observers.delete(fn)}
+  }
+  live(){return Array.from(this.active.values()).flatMap(s=>s.records)}
+  private forKey(key:string){return this.live().find(r=>r.bank.find(key))?.bank}
+  read(key:string){return this.forKey(key)?.read(key)}
+  parts(key:string){return this.forKey(key)?.parts(key)??[]}
+  aperture(key:string,body:Volume){return this.forKey(key)?.aperture(key,body)}
+  sweep(key:string,from:number,to:number){return this.forKey(key)?.sweep(key,from,to)}
+  request(...args:Parameters<Mechanism['request']>){return this.forKey(args[0])?.request(...args)}
+  apply(...args:Parameters<Mechanism['apply']>){return this.forKey(args[0])?.apply(...args)}
+  audit(city:string){
+    return this.live().filter(r=>r.bank.assembly.cut.city===city).map(({bank,model,fixture})=>({
+      key:bank.assembly.options.key,fixture,draws:model.draws,triangles:bank.leaves.reduce((n,p)=>n+p.m.triangles,0),
+      exclusion:bank.assembly.options.exclusion})).sort((a,b)=>a.key.localeCompare(b.key))
+  }
+  private volumes(){
+    const {player:p,people}=this.ctx
+    return [{id:'player',x:p.x,y:p.y,z:p.z,r:.30,h:1.74},...people.selected.map(a=>
+      ({id:String(a.id),x:a.x,y:a.y,z:a.z,r:.30,h:1.74}))]
+  }
+  private publish(){
+    const {physics,sound}=this.ctx,rows=this.live()
+    if(!rows.length){
+      this.clearSight?.();this.clearSight=undefined
+      this.unsubscribe?.();this.unsubscribe=undefined
+      if(physics.homeDoors===this.previous)physics.homeDoors=undefined
+      this.previous=undefined;this.interaction?.dispose();this.interaction=undefined;return
+    }
+    void this.input
+    this.clearSight??=sight(physics,this.solver)
+    this.unsubscribe??=this.solver.beforeStep((_,tick)=>{
+      for(const {bodies,manual} of this.live())if(!manual)bodies.step(tick)
+    })
+    const grid=new Bounds()
+    for(const {bodies} of rows)bodies.project(grid,sound.service)
+    physics.homeDoors=this.previous=grid
+  }
+  refresh(){
+    for(const {model,sound} of this.live()){model.update();sound.update()}
+    this.publish()
+  }
+  private remember(records:Installed[]){
+    for(const r of records)if(!r.fixture)for(const s of r.bank.save())this.saved.set(s.key,s)
+  }
+  save(){this.remember(this.live());return Array.from(this.saved.values())}
+  update(seconds:number){
+    if(!this.active.size)return
+    this.input.step(seconds)
+    for(const r of this.live())r.sound.update()
+  }
+  bind(owner:string,revision:number,records:Cut[],options:Lease={fixture:false}){
+    const prior=this.active.get(owner),loading=this.inflight.get(owner)
+    if(this.stopped||!owner||!records.length||!Number.isSafeInteger(revision)||
+      revision<=Math.max(loading?.revision??0,prior?.revision??0))throw Error('Invalid owner revision')
+    const cuts=records.map(c=>({...c,frame:{...c.frame}}))
+    const choices=cuts.map(c=>select(c,options.bucket)),keys=new Set(choices.map(o=>o.key))
+    const conflict=()=>this.live().some(r=>!prior?.records.includes(r)&&keys.has(r.bank.assembly.options.key))
+    if(keys.size!==cuts.length||conflict())throw Error('Conflicting opening')
+    loading?.abort.abort()
+    const abort=new AbortController(),{signal}=abort,entry={revision,abort}
+    this.inflight.set(owner,entry)
+    const load=async(i:number)=>{
+      for(let attempt=0;;attempt++){
+        const timeout=AbortSignal.timeout(8000)
+        try{
+          return await prepare(this.ctx,choices[i],AbortSignal.any([signal,timeout]),options.fixture)
+        }catch(e){
+          if(signal.aborted||attempt)throw e
+          await new Promise<void>((resolve,reject)=>{
+            const timer=setTimeout(resolve,2000)
+            signal.addEventListener('abort',()=>{clearTimeout(timer);reject(signal.reason)},{once:true})
+          })
+        }
+      }
+    }
+    const release=()=>{
+      abort.abort()
+      if(this.inflight.get(owner)===entry)this.inflight.delete(owner)
+      const current=this.active.get(owner)
+      if(current?.release!==release){clean();return}
+      this.remember(current.records);this.active.delete(owner)
+      clean();this.publish()
+    }
+    const releases:(()=>void)[]=[]
+    function clean(){for(const fn of releases.splice(0).reverse())fn()}
+    const ready=(async()=>{
+      try{
+        const stocks:Installed['stock'][]=[]
+        for(const [i,c] of cuts.entries()){
+          const stock=await load(i)
+          releases.push(stock.release);stocks.push(stock)
+          signal.throwIfAborted()
+        }
+        if(conflict())throw Error('Late conflicting owner')
+        if(prior)this.remember(prior.records)
+        const next:Installed[]=[],generation=++this.generation
+        for(const [i,c] of cuts.entries()){
+          const stock=stocks[i],a=fit(c,stock.catalogue,options.bucket)
+          if(options.fixture)a.options.wear='used'
+          const bank=new Mechanism(a,generation,options.fixture?[]:Array.from(this.saved.values()))
+          bank.listener=e=>this.note(bank,bank.find(e.key)!,e.event,{reason:e.reason,actor:e.actor})
+          bank.occupants=options.occupants??(()=>this.volumes())
+          const model=graphics(bank,stock)
+          releases.push(model.dispose)
+          if(options.fixture)releases.push(bay(bank,stock,model.parent))
+          const bodies=new Bodies(bank,this.solver,options.fixture)
+          releases.push(()=>bodies.dispose())
+          const sound=sounds(this.ctx,bank,()=>++this.serial,()=>++this.noise,(p,cue)=>this.note(bank,p,'sound',{cue}))
+          releases.push(()=>sound.dispose(),()=>bank.dispose(),()=>{
+            if(this.interaction?.attempt?.bank===bank)this.input.cancel('unload')
+          })
+          bank.changed=()=>{model.update();this.publish()}
+          next.push({bank,stock,bodies,sound,model,fixture:options.fixture,manual:!!options.manual})
+        }
+        const binding=this.handling.bind(id+'/'+owner,revision,next.flatMap(({bank})=>
+          bank.leaves.filter(p=>p.m.mass).map(p=>({key:p.m.key,exterior:bank}))))
+        releases.push(binding.release)
+        await binding.ready
+        signal.throwIfAborted()
+        this.active.set(owner,{records:next,revision,release})
+        for(const r of next)this.ctx.scene.add(r.model.parent)
+        prior?.release()
+        this.publish()
+        for(const r of next)this.note(r.bank,r.bank.named('main')!,'ready')
+      }catch(e){clean();throw e}
+      finally{if(this.inflight.get(owner)===entry)this.inflight.delete(owner)}
+    })()
+    return {ready,release}
+  }
+  dispose(){
+    if(this.stopped)return
+    this.stopped=true
+    for(const e of this.inflight.values())e.abort.abort()
+    for(const group of Array.from(this.active.values()))group.release()
+    this.interaction?.dispose();this.observers.clear()
+  }
+}
