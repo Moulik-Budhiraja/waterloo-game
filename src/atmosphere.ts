@@ -181,6 +181,7 @@ export class Atmosphere {
     this.plume.visible=vapour>.006
     this.drops.visible=!!(c.snow||c.rain)
     this.flares.visible=night>.001
+    a.skyChanged?.()
   }
   view(renderer:T.WebGLRenderer,camera:T.Camera,force=false){
     viewWind(this.gfx,camera)

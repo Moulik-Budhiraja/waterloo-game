@@ -1,3 +1,4 @@
+import {prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
 import {junction} from './things/junction-control-and-signal-timing/thing.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {primaryText,caption} from './things/localized-text-system/controls.ts'
@@ -898,6 +899,7 @@ async function start(){
     dirty=false
   }
   function render(){
+    const eye=prepareSky(gfx,materialGraphics.get(gfx)?.camera??camera)
     gfx.surfaceStage.prepare?.()
     if(mirror)mirror.visible=false
     if(atrium)atrium.visible=false
@@ -909,7 +911,6 @@ async function start(){
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
-    const eye=materialGraphics.get(gfx)?.camera??camera
     drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full)
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
@@ -999,6 +1000,7 @@ async function start(){
           aerial=await Aerial.stream(camera,start,q,!!rooms.active,ground,mobile,session.aerial.bind(session))
           await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
             ()=>{
+              prepareSky(gfx,camera,true)
               gfx.sky.position.copy(camera.position)
               // Keep the edge of the on-foot shadow map outside the flight view.
               const light=sun.shadow.camera,centre=sun.target.position
@@ -1025,6 +1027,7 @@ async function start(){
               if(arrived){
                 update(0,true)
                 const target=renderer.getRenderTarget()
+                prepareSky(gfx,camera)
                 renderer.setRenderTarget(lens.screen)
                 try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(target)}
                 await renderer.compileAsync(scene,camera)
@@ -1132,6 +1135,7 @@ async function start(){
       return api&&{...api,pin:()=>{freeze=true},renderPair:residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})?.renderPair,reload:()=>location.reload()}
     },
     get groundQA(){return groundQA.get(ground)},
+    get skyQA(){return skyQA(gfx)},
     get materialQA(){return materialGraphics.get(gfx)?.qa},
     get gripQA(){return gripQA(city,render)},
     get inventoryQA(){return inventoryQA(city,render)},

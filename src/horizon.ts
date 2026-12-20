@@ -1,8 +1,14 @@
 import * as T from 'three'
+import {sampleSky,scatter,solarPath} from './things/sky-and-atmosphere/shader.ts'
 
 // All colours used by the dome and by the reflected sky are linear.
 export class Air {
   projectedSky?:string
+  skyChanged?:()=>void
+  physicalSky={value:0}
+  airFold={value:0}
+  airBasis={value:new T.Vector2(1,0)}
+  reflectionMap:{value:T.Texture|null}={value:null}
   localDate={year:2026,month:7,day:6,hour:12}
   twilight={value:0}
   roofCentre={value:new T.Vector2(-2500,-2500)}
@@ -53,7 +59,7 @@ export class Air {
   }
   get uniforms(){
     const {toSun,toMoon,moonPhase,wind,lowSky,highSky,sunGlow,cloudiness,twilight,wetness,snowpack,cityLights,flash}=this
-    return {roofCentre:this.roofCentre,roofs:this.roofs,toSun,toMoon,moonPhase,wind,lowSky,highSky,sunGlow,cloudiness,twilight,wetness,snowpack,cityLights,flash}
+    return {airFold:this.airFold,airBasis:this.airBasis,physicalSky:this.physicalSky,roofCentre:this.roofCentre,roofs:this.roofs,toSun,toMoon,moonPhase,wind,lowSky,highSky,sunGlow,cloudiness,twilight,wetness,snowpack,cityLights,flash}
   }
 }
 
@@ -62,9 +68,16 @@ uniform vec3 toSun,lowSky,highSky,sunGlow;
 uniform vec2 wind;
 uniform float twilight,wetness,snowpack,cloudiness,flash;
 vec2 skyUv(vec3 dir){
-  return vec2(atan(dir.z,dir.x)*.15915494+.5,asin(clamp(dir.y,-.9999,.9999))*.31831+.5);
+  #ifdef REFLECT_SKY
+    if(physicalSky>.5)return atmosphereUV(dir);
+  #endif
+  float bearing=dot(dir.xz,dir.xz)<1.e-12?0.:atan(dir.z,dir.x);
+  return vec2(bearing*.15915494+.5,asin(clamp(dir.y,-.9999,.9999))*.31831+.5);
 }
 vec3 horizon(vec3 dir) {
+  #ifdef REFLECT_SKY
+    if(physicalSky>.5)return texture2D(skyTex,atmosphereUV(dir)).rgb;
+  #endif
   float up=max(dir.y,0.);
   float s=max(dot(dir,toSun),0.);
   vec3 col=mix(lowSky,highSky,sqrt(smoothstep(.0,.8,up)));
@@ -82,7 +95,7 @@ float poolAt(vec3 p){
 `
 export function firmament(air:Air,sky:T.Texture,time:{value:number}){
   const shader=new T.ShaderMaterial({
-    uniforms:{...air.uniforms,skyTex:{value:sky},time},
+    uniforms:{...air.uniforms,skyTex:{value:sky},time,isolateSky:{value:0},replaceClouds:{value:0}},
     side:T.BackSide,depthWrite:false,toneMapped:false,
     vertexShader:`
       varying vec3 skyRay;
@@ -91,6 +104,15 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader:daylight+`
+      #ifdef AIR_TABLE
+        ${sampleSky}
+        ${solarPath}
+        uniform sampler2D airTable;
+      #endif
+      #ifdef AIR_ANALYTIC
+        ${scatter}
+      #endif
+      uniform float isolateSky,replaceClouds;
       uniform sampler2D skyTex;
       uniform float time,moonPhase;
       uniform vec3 toMoon;
@@ -102,7 +124,17 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
       }
       void main(){
         vec3 r=normalize(skyRay);
-        vec3 col=horizon(r);
+        #ifdef AIR_TABLE
+          vec3 col=texture2D(airTable,atmosphereUV(r)).rgb;
+        #elif defined(AIR_ANALYTIC)
+          vec3 col=openSky(r);
+        #else
+          vec3 col=horizon(r);
+        #endif
+        #if defined(AIR_TABLE) || defined(AIR_ANALYTIC)
+          col+=vec3(.65,.76,1.)*flash;
+        #endif
+        if(isolateSky<.5){
         float h=max(0.,r.y),vis=smoothstep(.005,.202,h);
         float cloud=smoothstep(.06,.51,cloudiness);
         float blanket=smoothstep(.48,1.,cloudiness);
@@ -119,7 +151,7 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
         vec3 high=.0336*h*windDir;
         float layers=mix(texture2D(skyTex,skyUv(normalize(r-high*t))+vec2(.421,0.)).r,
           texture2D(skyTex,skyUv(normalize(r+high*(1.-t)))+vec2(.421,0.)).r,f);
-        float density=mix(shape*cloud,.68+.39*layers+.26*shape,blanket);
+        float density=mix(shape*cloud,.68+.39*layers+.26*shape,blanket)*(1.-replaceClouds);
         float s=dot(r,toSun);
         vec3 overcast=mix(lowSky,highSky*.864,sqrt(h));
         overcast*=.54+.45*layers+.46*photo.r;
@@ -127,13 +159,22 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
         wool+=sunGlow*(.055+pow(max(0.,s),8.)*.47)*(1.22-shape*.69);
         col=mix(col,mix(wool,overcast,blanket),vis*clamp(density,0.,1.));
         float rim=smoothstep(.99992,.999985,s)*smoothstep(-.02,.019,toSun.y);
-        col+=vec3(1.,.885,.657)*rim*(1.-min(density,.994))*(1.-blanket)*2.;
+        vec3 discColor=vec3(1.,.885,.657);
+        #if defined(AIR_TABLE) || defined(AIR_ANALYTIC)
+          // The finite disc sets edge first. Preserve the legacy rim but
+          // attenuate each ray independently, including planet occlusion.
+          if(rim>0.){
+            vec3 direct=sunlightAt(max(0.,airHeight),r.y);
+            discColor*=pow(min(vec3(1.),80000.*direct),vec3(.2));
+          }
+        #endif
+        col+=discColor*rim*(1.-min(density,.994))*(1.-blanket)*2.;
         if(twilight>.03&&r.y>.007){
           vec2 p=skyUv(r)*vec2(1392.,696.);
           float dice=sparkle(floor(p));
           float star=smoothstep(.994,1.,dice)*(1.-smoothstep(.04,.32,length(fract(p)-.5)));
           col+=vec3(.56,.74,.94)*star*vis*twilight*(1.-cloudiness)*.73;
-          vec3 ax=normalize(cross(toMoon,vec3(0.,1.,0.)));
+          vec3 ax=normalize(cross(toMoon,abs(toMoon.y)>.99999?vec3(1.,0.,0.):vec3(0.,1.,0.)));
           vec2 circle=vec2(dot(r,ax),dot(r,cross(ax,toMoon)))/.0132;
           float d=length(circle);
           if(d<5.&&dot(r,toMoon)>.9){
@@ -143,7 +184,11 @@ export function firmament(air:Air,sky:T.Texture,time:{value:number}){
             col+=vec3(.746,.843,.95)*(disc+.05*exp(-d))*(1.-density)*twilight*vis;
           }
         }
-        gl_FragColor=vec4(mix(lowSky,col,smoothstep(-.012,.068,h)),1.);
+        #if !defined(AIR_TABLE) && !defined(AIR_ANALYTIC)
+          col=mix(lowSky,col,smoothstep(-.012,.068,h));
+        #endif
+        }
+        gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`
   })

@@ -1,3 +1,4 @@
+import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
 import {clayfield} from './clayfield.ts'
 import {larchMask,larchPanels} from './larch-entrance.ts'
 import {oldPostMask,oldPostPanels} from './old-post-apron.ts'
@@ -87,6 +88,8 @@ uniform sampler2D stoneTex,brickTex,barkTex,streetTex,skyTex,labelsTex,artTex;
 uniform float time;
 uniform float junctionLens[198];
 uniform float inside;
+#define REFLECT_SKY
+${sampleSky}
 ${daylight}
 ${pools}
 float noise21(vec2 p) {
@@ -114,6 +117,7 @@ float concreteSlabs(vec2 p,float spacing) {
 }
 vec3 reflection(vec3 dir) {
   dir=normalize(dir);
+  if(physicalSky>.5)return texture2D(skyTex,atmosphereUV(dir)).rgb;
   vec3 photo=texture2D(skyTex,skyUv(dir)).rgb;
   float cloud=smoothstep(.11,.46,cloudiness)*(1.-smoothstep(.51,.97,cloudiness));
   vec3 col=mix(horizon(dir),photo,cloud*(1.-twilight)*.67);
@@ -1170,6 +1174,7 @@ export class Graphics {
       this.textures[name]=t
     })])
     this.textures.commons=commonsTexture()
+    this.air.reflectionMap.value=this.textures.sky
     this.walls=this.material()
     this.sky=firmament(this.air,this.textures.sky,this.time)
   }
@@ -1181,6 +1186,7 @@ export class Graphics {
       const un:Tex={oakTex:t.oak,clothTex:t.weave,tableTex:t.counter,terrazzoTex:t.terrazzo,stoneTex:t.cement,brickTex:t.wall,barkTex:t.bark,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
       if(control)Object.assign(un,{commonsTex:t.commons,maskTex:control,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
       for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
+      s.uniforms.skyTex=this.air.reflectionMap
       if(interior)Object.assign(s.uniforms,interior.uniforms)
       s.uniforms.junctionLens=this.junctionLens;s.uniforms.time=this.time;s.uniforms.inside=this.inside
       Object.assign(s.uniforms,this.air.uniforms)
@@ -1195,6 +1201,21 @@ export class Graphics {
         #endif`)
       s.fragmentShader=shared+(interior?roomInputs:precipitation)+'\n'+(control?'uniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n'+mallShader:'')+s.fragmentShader
         .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:interior?surface:surface+raisedPaving))
+        // Keep the existing distance law. Beyond the streamed ground use
+        // the same terminal ray on either side of a skyline silhouette.
+        .replace('#include <fog_fragment>',`
+          #ifdef USE_FOG
+            vec3 endColour=fogColor;
+            float airDeltaY=vPoint.y-cameraPosition.y;
+            if(physicalSky>.5&&vFogDepth>1.&&airDeltaY>-.38*vFogDepth){
+              vec3 airRay=normalize(vPoint-cameraPosition);
+              vec3 terminal=linearToOutputTexel(texture2D(skyTex,atmosphereUV(airRay))).rgb;
+              endColour=mix(fogColor,terminal,smoothstep(-.38,-.18,airDeltaY/vFogDepth));
+            }
+            #define fogColor endColour
+            #include <fog_fragment>
+            #undef fogColor
+          #endif`)
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){
             float outdoorLight=poolAt(vPoint);

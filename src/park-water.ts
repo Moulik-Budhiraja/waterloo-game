@@ -1,3 +1,4 @@
+import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {distSq,inRing,random,segments,smooth,type Ring} from './geo.ts'
@@ -28,7 +29,8 @@ const shader={
       uvProject=textureMatrix*vec4(position,1.);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
     }`,
-  fragmentShader:daylight+`
+  fragmentShader:sampleSky+daylight+`
+    uniform sampler2D reflectionMap;
     #include <common>
     #ifdef LOCAL_WIND
       varying vec4 surfaceFlow;
@@ -108,7 +110,8 @@ const shader={
       vec3 hue=.546+.454*cos(vec3(.21,2.78,4.391)+clock*.923);
       water+=twilight*hue*sheen*68./(36.+dot(jets,jets));
       float haze=1.-exp(-.00000821*d*d);
-      gl_FragColor=vec4(mix(water,lowSky,haze),1.);
+      vec3 endColour=physicalSky>.5?texture2D(reflectionMap,atmosphereUV(-eye)).rgb:lowSky;
+      gl_FragColor=vec4(mix(water,endColour,haze),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
@@ -159,6 +162,7 @@ export function silverMirror(plan:Plan,main:T.Camera,mobile:boolean,sky:T.Textur
   surface.rotation.x=-Math.PI*.5
   const uniforms=(surface.material as T.ShaderMaterial).uniforms
   Object.assign(uniforms,air.uniforms)
+  uniforms.reflectionMap=air.reflectionMap
   const rnd=random(408491)
   const grain=new T.DataTexture(Uint8Array.from({length:128*128*2},()=>rnd()*256),128,128,T.RGFormat)
   grain.wrapS=grain.wrapT=T.RepeatWrapping

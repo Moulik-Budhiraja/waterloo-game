@@ -1,3 +1,4 @@
+import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
 import {graduateSteps} from './graduate-steps.ts'
 import {isCage} from './bike-cage.ts'
 import {surrounded} from './door-surround.ts'
@@ -429,7 +430,10 @@ export class Architecture {
     this.plan=plan;this.gfx=gfx
     this.skyline=new CitySkyline(plan,gfx,this.group)
     this.glazing.onBeforeCompile=s=>{
-      s.uniforms.skyTex={value:gfx.textures.sky}
+      s.uniforms.skyTex=gfx.air.reflectionMap
+      s.uniforms.physicalSky=gfx.air.physicalSky
+      s.uniforms.airFold=gfx.air.airFold
+      s.uniforms.airBasis=gfx.air.airBasis
       s.uniforms.night=gfx.air.twilight
       s.uniforms.cloud=gfx.air.cloudiness
       s.uniforms.haze=gfx.air.lowSky
@@ -439,14 +443,14 @@ export class Architecture {
           glassNormal=mat3(modelMatrix)*normal;
           frameOrigin=vec2(dot(glassPoint.xz,normalize(vec2(glassNormal.z,-glassNormal.x)+.00001)),glassPoint.y)-uv;
           #include <project_vertex>`)
-      s.fragmentShader='varying vec3 glassPoint; varying vec3 glassNormal; varying float glassKind; varying vec2 frameOrigin; uniform float night,cloud; uniform vec3 haze; uniform sampler2D skyTex;\n'+s.fragmentShader
+      s.fragmentShader=sampleSky+'varying vec3 glassPoint; varying vec3 glassNormal; varying float glassKind; varying vec2 frameOrigin; uniform float night,cloud; uniform vec3 haze; uniform sampler2D skyTex;\n'+s.fragmentShader
         .replace('#include <opaque_fragment>',`
           if(abs(glassKind-44.)<.1||abs(glassKind-64.)<.1||abs(glassKind-165.)<1.1){
             bool atrium=glassKind>60.;
             vec3 d=normalize(glassPoint-cameraPosition),n=normalize(glassNormal);
             vec3 dir=reflect(d,n);
             vec2 uv=vec2(atan(dir.z,dir.x)*.15915494+.5,asin(clamp(dir.y,-1.,1.))*.31831+.5);
-            vec3 sky=mix(texture2D(skyTex,uv).rgb,haze,max(night,cloud*.85));
+            vec3 sky=physicalSky>.5?texture2D(skyTex,atmosphereUV(dir)).rgb:mix(texture2D(skyTex,uv).rgb,haze,max(night,cloud*.85));
             float fade=atrium?smoothstep(12.,${mobile?51:64}.,distance(glassPoint,cameraPosition)):smoothstep(6.,${mobile?25:34}.,distance(glassPoint,cameraPosition));
             float fr=pow(1.-abs(dot(d,n)),3.);
             vec3 reflection=mix(vec3(.071,.091,.099),sky*vec3(.446,.574,.635),smoothstep(-.22,.084,dir.y));
