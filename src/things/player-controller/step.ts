@@ -9,16 +9,21 @@ import {cast,floorAt,height,slide,travel,type Contact} from './sweep.ts'
 
 import {steep,type Floor} from './support.ts'
 
-export type Intent={input:Input,yaw:number,edge:number}
+export type Intent={input:Input,yaw:number,edge:number,pressed?:number}
 type Decision={session:number,generation:number,step:number,flight:number,edge:number}
 export type AirMove=Decision&{
-  time:number,pressed:number,lastGround:number,velocity:Vec,input:Input,launchAllowed:boolean,target:Vector
+  time:number,pressed:number,lastGround:number,velocity:Vec,input:Input,launchAllowed:boolean,target:Vector,
+  grounded:boolean,feet:Vec,heading:number,reach:boolean,shape:Posture
 }
-export type AirTarget=Decision&{lift?:number,target?:Vector}
+// Like travel(), a flight sweep operates only on the disposable proposal.
+// Support, transfers, validation and publication stay in the controller.
+export type AirSweep=(p:Walker,phys:Physics,service:PhysicsService,target:Vector,shape:Posture)=>
+  {contacts:Contact[],fraction?:number}
+export type AirTarget=Decision&{lift?:number,target?:Vector,sweep?:AirSweep,grip?:Walker['mantle']}
 export type FlightPlan=Decision&{beforeMove:(request:Readonly<AirMove>)=>AirTarget|undefined}
 type Landing={speed:number,origin:number,floor:number,hard:boolean,fraction:number}
 export type Candidate={
-  initial?:Floor,p:Walker,outgoing:number,contacts:Contact[],distance:number,launch:boolean,
+  initial?:Floor,p:Walker,outgoing:number,contacts:Contact[],distance:number,launch:boolean,lift?:number,
   landing?:Landing,floor:Hit|null,edge:number,ground?:Floor,sliding?:boolean,slip?:number
 }
 
@@ -46,7 +51,7 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   let ground=p.grounded||sliding?floorAt(phys,service,p):undefined
   result.initial=ground
   if(ground&&p.y-ground.y>.2+1e-9){
-    ground=undefined;p.grounded=false
+    ground=undefined;p.grounded=false;p.lastGround=-1
   }
   const skidding=!!ground&&steep(ground)
   if(ground){
@@ -58,21 +63,30 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   if(!validAge(time,p.lastJump,.15))p.lastJump=-1
   if(time>p.catchUntil)p.catchUntil=-1
   if(input.jump&&!phys.riding&&!skidding){
-    p.lastJump=time
-    if(!p.grounded)p.catchUntil=time+.29
+    p.lastJump=Math.min(time,intent.pressed??time)
+    if(!p.grounded)p.catchUntil=p.lastJump+.29
   }
   if(p.grounded){p.lastGround=time;p.catchUntil=-1}
-  else if(!skidding&&(time<=p.catchUntil||input.jumpHeld&&Math.hypot(input.right,input.forward)>.1)&&p.grab(phys))return result
+  const reach=!p.grounded&&!skidding&&(time<=p.catchUntil||!!input.jumpHeld&&Math.hypot(input.right,input.forward)>.1)
+  if(reach&&p.grab(phys)){p.lastGround=-1;return result}
   const launchAllowed=!phys.riding&&validAge(time,p.lastJump,.15)&&validAge(time,p.lastGround,.09)&&headroom(phys,service,p)
-  let lift=5.55,drive=want
+  let lift=5.55,drive=want,sweep:AirSweep|undefined
   // A door can restage this pure query. The owner may select a lift
   // and air target, but cannot grant a denied press or bypass a sweep.
   if(plan&&!skidding&&(launchAllowed||!p.grounded)){
     const {session,generation,step,flight}=plan,edge=p.lastJump<0?0:plan.edge
     const answer=plan.beforeMove(freeze<AirMove>({session,generation,step,flight,edge,time,
+      feet:[p.x,p.y,p.z],heading:p.heading,grounded:p.grounded,reach,shape,
       pressed:p.lastJump,lastGround:p.lastGround,velocity:[p.vx,p.vy,p.vz],input:{...input},launchAllowed,target:want}))
     if(answer&&answer.session===session&&answer.generation===generation&&answer.step===step&&
       answer.flight===flight&&answer.edge===edge){
+      if(reach&&answer.grip){
+        p.mantle=answer.grip
+        p.vx=p.vy=p.vz=p.speed=p.moving=0
+        p.lastJump=p.lastGround=p.catchUntil=-1
+        return result
+      }
+      sweep=answer.sweep
       const {target,lift:requested}=answer
       if(requested!==undefined&&Number.isFinite(requested)&&requested>=0&&requested<=6.32)lift=requested
       if(target&&Math.hypot(target.x,target.z)<=Math.min(full,p.pace)+1e-10)drive=target
@@ -80,10 +94,11 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   }
   if(launchAllowed&&lift>0){
     p.vy=lift;p.lastJump=p.lastGround=p.catchUntil=-1
-    p.grounded=false;ground=undefined;result.launch=true
+    p.grounded=false;ground=undefined;result.launch=true;result.lift=lift
   }
   const stride=p.grounded
-  const path=skidding?slide(p,phys,service,want,full,outgoing,dt,ground!,shape):
+  const arc=!ground&&sweep?.(p,phys,service,drive,shape)
+  const path=arc?{floor:undefined,contacts:arc.contacts,outgoing,distance:0}:skidding?slide(p,phys,service,want,full,outgoing,dt,ground!,shape):
     travel(p,phys,service,ground?want:drive,full,outgoing,dt,ground,shape,gaits.acceleration)
   ground=path.floor
   if(ground&&steep(ground)){
@@ -107,13 +122,14 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
     p.y=support.y
     p.lastGround=time+dt
   }else if(!result.sliding){
-    p.vy-=15.8*dt
-    const from=p.y,dy=p.vy*dt
-    const hit=cast(service,[x,from,z],[x,from+dy,z],
+    const from=p.y
+    if(!arc)p.vy-=15.8*dt
+    const dy=(p.vy+(plan&&!arc?7.9*dt:0))*dt
+    const hit=!arc&&cast(service,[x,from,z],[x,from+dy,z],
       {test:b=>b.owner!=='world'||!b.id.startsWith('terrain/')&&!b.id.startsWith('plan/')},shape)[0]
     const limit=Math.max(from,roof(phys,p)-height)
-    p.y=from+dy*(hit?.fraction??1)
-    if(dy>0&&(hit||p.y>=limit)){
+    if(!arc)p.y=from+dy*(hit?hit.fraction:1)
+    if(!arc&&dy>0&&(hit||p.y>=limit)){
       p.y=Math.min(p.y,limit);p.vy=0
     }
     if(dy<0&&hit&&hit.normal[1]>0&&p.y>=support.y&&Math.abs(hit.point[1]-support.y)<.001){
@@ -125,7 +141,7 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
     }else if(p.y<=support.y+1e-9&&dy<0&&!water&&'normal' in support&&steep(support)){
       p.y=support.y;p.lastGround=p.lastJump=p.catchUntil=-1;result.sliding=true
     }else if(p.y<=support.y+1e-9&&dy<0){
-      result.landing={speed:p.vy,origin:p.launchY,floor:support.y,fraction:Math.max(0,Math.min(1,(support.y-from)/dy)),
+      result.landing={speed:p.vy,origin:p.launchY,floor:support.y,fraction:(arc?arc.fraction:undefined)??Math.max(0,Math.min(1,(support.y-from)/dy)),
         hard:!phys.riding&&p.launchY-support.y>=1.5&&p.vy<=-7}
       p.grounded=true;p.y=support.y;p.lastGround=time+dt;p.catchUntil=-1
       p.land=Math.min(1,-p.vy/5);p.vy=0

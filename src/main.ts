@@ -34,6 +34,7 @@ import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
 import {createView,views} from './things/sun-moon-ephemeris/live.ts'
 import {timetableQA} from './things/uw-course-timetable/qa.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
+import {jumpTests} from './things/jump-and-landing/thing.ts'
 import {controllers,controllerTests} from './things/player-controller/thing.ts'
 import {doorWorlds} from './things/door-handling/thing.ts'
 import {labs as bodyLabs} from './things/physics-and-ragdoll/lab.ts'
@@ -709,9 +710,14 @@ async function start(){
   function update(dt:number,snap=false) {
     const controller=controllers.get(p),door=doorWorlds.get(phys)
     controller?.frame()
-    if(qa&&!snap&&bodyLabs.get(phys)?.active&&!controllerTests.get(p)?.active){
+    if(qa&&!snap&&bodyLabs.get(phys)?.active&&!controllerTests.get(p)?.active&&!jumpTests.get(p)?.ordinary){
       // Explicit lab updates bypass the frame that normally refreshes current.
-      if(dt>0){p.elapsed+=dt;host.update({dt,elapsed:p.elapsed,local:waterloo.value})}
+      if(dt>0){
+        const jump=jumpTests.get(p)
+        if(!jump?.move(dt))p.elapsed+=dt
+        host.update({dt,elapsed:p.elapsed,local:waterloo.value})
+        jump?.pose()
+      }
       return
     }
     if(!snap&&dt>0&&!session.supported(p,Math.min(30,6+Math.max(45,p.speed)*dutyDelta(dt))))return
@@ -1256,6 +1262,7 @@ async function start(){
   }
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
+    get jumpTest(){return jumpTests.get(p)},
     get controllerTest(){return controllerTests.get(p)},
     get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
     get bodyLab(){return bodyLabs.get(phys)},

@@ -8,7 +8,7 @@ export {capsule,cast,height,solid,type Contact} from './cast.ts'
 export {floorAt} from './support.ts'
 
 const epsilon=1e-9
-function fence(phys:Physics,p:Walker,move:Vector){
+export function fence(phys:Physics,p:Walker,move:Vector){
   const x=p.x+move.x,z=p.z+move.z
   const r=Math.hypot(x-CENTER[0],z-CENTER[1])
   // The radial fence bounds the published Waterloo survey. A separately

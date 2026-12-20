@@ -21,7 +21,7 @@ export type LandingResolved=Pick<Touchdown,'generation'|'step'|'flight'|'contact
   outcome:'soft'|'crouch'|'roll'|'hard'|'injury'|'down',consumed?:boolean,edge?:number,session?:number
 }
 type FlightOwner={
-  beforeMove?:FlightPlan['beforeMove'],
+  beforeMove?:FlightPlan['beforeMove'],reset?:()=>void,
   beforeSupport:(event:Readonly<Touchdown>)=>LandingResolved|undefined,
   commit?:(answer:LandingResolved)=>void,discard?:(answer:LandingResolved)=>void
 }
@@ -30,7 +30,7 @@ let serial=0
 const neutral=():Input=>({forward:0,right:0,jump:false,run:false})
 type Kind='repair'|'transfer'|'supportLoss'|'supportGain'|'driveStop'|'step'|'slideStart'|'slideEnd'|'contact'|'launch'|'landing'|'motion'
 type Sample=ReturnType<PlayerController['readMotion']>
-export type MotionEvent={kind:Kind,before:Sample,after:Sample,contact?:Contact,landing?:Candidate['landing'],
+export type MotionEvent={kind:Kind,before:Sample,after:Sample,launch?:number,edge?:number,time?:number,contact?:Contact,landing?:Candidate['landing'],
   fault?:{candidate:Vec,reason:string,limiting?:string},stop?:Moving['stopped'][number]}
 
 export class PlayerController {
@@ -93,6 +93,7 @@ export class PlayerController {
     this.before=undefined;this.buffered=0
   }
   reset=()=>{
+    this.resolver?.reset?.()
     this.soles?.clear()
     this.generation++
     this.proposals.clear();this.profiles.clear();this.anchor=this.moving=this.checkpoint=undefined
@@ -200,7 +201,10 @@ export class PlayerController {
     if(!this.active)this.offset=this.p.elapsed-this.service.time
     this.active=true
     const edge=input.jump?++this.commands:this.intent.edge
-    this.intent={input:{...input,jump:!!edge},yaw,edge}
+    // A sub-tick frame may finish before the first solver dispatch.
+    // Timestamp once, before Life's subdivisions advance the outer clock.
+    const pressed=input.jump?this.service.time+this.offset:this.intent.pressed
+    this.intent={input:{...input,jump:!!edge},yaw,edge,pressed}
     input.jump=false
     this.p.elapsed+=seconds
   }
@@ -224,7 +228,7 @@ export class PlayerController {
     let source=p
     if(this.anchor&&!this.service.read(this.anchor.body)){
       const [x,y,z]=this.anchor.velocity
-      source=Object.assign(new Walker(),p,{grounded:false,vx:p.vx+x,vy:p.vy+y,vz:p.vz+z})
+      source=Object.assign(new Walker(),p,{grounded:false,lastGround:-1,vx:p.vx+x,vy:p.vy+y,vz:p.vz+z})
     }
     const gaits=this.profiles.read(this.checkpoint?.part,this.checkpoint?.revision)
     return propose(source,this.phys,this.service,Math.max(0,(step-1)*dt+this.offset),
@@ -339,7 +343,7 @@ export class PlayerController {
     if(!before)return
     const after=this.last=this.readMotion()
     const send=(kind:Kind,contact?:Contact)=>{
-      const event=freeze({kind,before,after,contact,landing:q.landing})
+      const event=freeze({kind,before,after,contact,landing:q.landing,launch:q.lift,edge:q.edge||before!.edge,time:q.p.elapsed})
       this.dispatch(event)
     }
     for(const hit of begin)send('contact',hit)
