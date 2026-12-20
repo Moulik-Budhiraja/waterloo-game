@@ -1,4 +1,4 @@
-// Milestone 1. Curator pose and seed, with the current streamed build and capture harness.
+// Milestones 1 and 2. Curator pose and seed, with the current streamed build and capture harness.
 import {mkdirSync,readFileSync,writeFileSync,statSync,realpathSync} from 'node:fs'
 import {resolve,join,sep} from 'node:path'
 import {once} from 'node:events'
@@ -12,7 +12,9 @@ import {parsePage} from './pages.mjs'
 import {mc,other,lab,phr,office,day,fixture,section,patterns,samples,failures,errors as rejectionReasons} from './fixtures.mjs'
 import {budget} from './cost.mjs'
 
-assert.equal(process.argv[2],'1')
+import {cases as exercise,options} from './cases.mjs'
+const milestone=Number(process.argv[2])
+assert([1,2].includes(milestone))
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 assert(!(realpathSync(out)+sep).startsWith(realpathSync('.')+sep))
@@ -59,6 +61,8 @@ async function setup(page,url,phone){
   if(!phone)assert.match(ready.prompt,/Sit down/)
   assert.equal(ready.state.now.instant,Date.parse(c.when))
   assert.equal(ready.state.live.ready,false)
+  assert.equal(ready.state.production.demand.status,'unknown')
+  assert.equal(ready.state.production.itinerary.status,'unknown')
   assert.equal(ready.state.rooms,phone?'unavailable':'ready')
   assert(ready.gpu&&!/swiftshader|llvmpipe|software/i.test(ready.gpu))
   return ready
@@ -214,6 +218,14 @@ async function verify(page){
   console.log('3',cases[3].found,cases[3].interruption)
   await pair(page,'3-after')
 
+  if(milestone===2)for(const n of [4,5,6]){
+    const before=await pair(page,n+'-before')
+    cases[n]=await page.evaluate(exercise,options(n))
+    const after=await pair(page,n+'-after')
+    assert.deepEqual(after,before)
+    console.log(n,cases[n])
+    save('checks',{cases,captures})
+  }
   await page.evaluate(data=>{walk.timetableQA.create(data)},input)
   const start=await pair(page,'10-before')
   const bench=await page.evaluate(({input,day,mc})=>{
@@ -250,7 +262,7 @@ async function verify(page){
   assert.equal(bench.network+bench.io+Math.abs(bench.nodes),0)
   const final=await page.evaluate(boundary,{tick:0,views:[]})
   assert.deepEqual(final.actors,initial.actors)
-  assert.equal(captures.length,17)
+  assert.equal(captures.length,milestone===2?29:17)
 }
 
 await withViewBuild(out,async root=>{
@@ -291,7 +303,7 @@ await withViewBuild(out,async root=>{
           }
           throw Error('Unstable interior before budget pairs')
         })
-        cases[device]=await budget(page,phone)
+        cases[device]=await budget(page,phone,milestone)
         console.log('cost',device,cases[device].summary)
         await page.evaluate(()=>walk.timetableQA.dispose())
         assert.deepEqual(errors,[])

@@ -3,12 +3,13 @@ import type {CampusRooms} from '../campus-room-registry/index.ts'
 import {createClock,type GameClock} from '../game-clock/index.ts'
 import {createTimetable,type Input,type Timetable} from './index.ts'
 import {fromRows,standard} from './source.ts'
+import {simulation} from './probe.ts'
 import {control,recordCosts} from '../performance-budget/index.ts'
 
 const probes=new WeakMap<object,ReturnType<typeof probe>>()
-function probe(live:Timetable,clock:GameClock,rooms:CampusRooms,signal:AbortSignal){
+export function probe(live:Timetable,clock:GameClock,rooms:CampusRooms,signal:AbortSignal){
   const test=createClock(clock.now().instant)
-  let selected=test.now(),registry='',run:ReturnType<typeof createTimetable>|undefined
+  let selected=test.now(),registry='',run:ReturnType<typeof simulation>|undefined
   const events:unknown[]=[]
   function pin(date:string,minute:number,second=0,ms=0){
     signal.throwIfAborted()
@@ -17,14 +18,19 @@ function probe(live:Timetable,clock:GameClock,rooms:CampusRooms,signal:AbortSign
     selected=test.at(instant)
     return instant
   }
-  function create(input:Input){
+  function create(input:Input,at=selected.instant,town?:Parameters<typeof simulation>[2]){
     signal.throwIfAborted()
-    const revision=input.registry
-    const next=createTimetable({...test,now:()=>selected},()=>revision)
-    try{next.install(input)}catch(e){next.stop();throw e}
-    run?.stop();run=next;registry=input.registry;events.length=0
+    const next=simulation(input,at,town)
+    run?.dispose();run=next;registry=input.registry;events.length=0
+    selected=test.at(at)
     return run.service
   }
+  function active(){
+    signal.throwIfAborted()
+    if(!run)throw Error('No fixture')
+    return run
+  }
+  function sync<T>(value:T){selected=active().clock.now();return value}
   function query(id:string,at=selected.instant){
     if(!run)throw Error('No fixture')
     const answer=run.service.roomAt(id,at)
@@ -50,6 +56,17 @@ function probe(live:Timetable,clock:GameClock,rooms:CampusRooms,signal:AbortSign
     }finally{h.release()}
   }
   return {create,query,pin,standard,fromRows,verify,control,recordCosts,
+    advanceMs:(ms:number)=>sync(active().advanceMs(ms)),
+    interruptAt:(at:number)=>active().interruptAt(at),
+    preview:(id:string,until:number)=>active().preview(id,until),
+    skip:(id:string,until:number)=>sync(active().skip(id,until)),
+    assignments:(...args:Parameters<ReturnType<typeof simulation>['assignments']>)=>active().assignments(...args),
+    apply:(...args:Parameters<ReturnType<typeof simulation>['apply']>)=>active().apply(...args),
+    fail:(...args:Parameters<ReturnType<typeof simulation>['fail']>)=>active().fail(...args),
+    restart:()=>sync(active().restart()),
+    restore:(...args:Parameters<ReturnType<typeof simulation>['restore']>)=>sync(active().restore(...args)),
+    inspect:(id?:string)=>active().inspect(id),
+    lifecycle:()=>active().lifecycle(),
     // A fresh, detached clock lets a replay exercise real interruptions and
     // recovery with the same service, without touching the live cursor.
     isolated(input:Input,instant:number){
@@ -67,9 +84,10 @@ function probe(live:Timetable,clock:GameClock,rooms:CampusRooms,signal:AbortSign
       if(!run||input.registry!==registry)throw Error('Wrong test registry')
       run.install(input)
     },
-    read:()=>({selected,status:run?.service.status(),live:live.status(),now:clock.now(),rooms:rooms.status}),
+    read:()=>({selected,status:run?.service.status(),live:live.status(),now:clock.now(),rooms:rooms.status,
+      production:{demand:live.flow('campus'),itinerary:live.itinerary('p0161',clock.now().instant,clock.now().instant)}}),
     trace:()=>structuredClone(events),
-    dispose(){run?.stop();run=undefined;events.length=0},
+    dispose(){run?.dispose();run=undefined;events.length=0},
     stop(){this.dispose();test.stop()}}
 }
 export function attach(city:object,...args:Parameters<typeof probe>){

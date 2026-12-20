@@ -123,11 +123,11 @@ export function expand(sections:Section[],book:Calendar){
   return [...groups.values()]
 }
 
-export function use(g:Group){
+export function use(g:Pick<Group,'members'>){
   const types=g.members.map(({s})=>s.component)
   return types.includes('LAB')?'LAB':types.includes('LEC')?'LEC':'TUT'
 }
-function ineligible(v:Venue,g:Group){
+export function ineligible(v:Venue,g:Pick<Group,'members'|'count'>){
   if(!v.teaching)return 'missing teaching operator key'
   if(v.closed||!v.number)return 'closed or unnumbered'
   if(g.members.some(({s})=>v.site!==s.site))return 'wrong site'
