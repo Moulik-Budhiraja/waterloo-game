@@ -24,6 +24,11 @@ export function positions({layout,entry}:Face){
 }
 function place(face:Face,fixings:number[][]){
   const attempts:string[]=[]
+  // The new vector layouts include reservations for borders, icons and
+  // holes outside their text bounds. Fail closed until a free corner is
+  // verified. This does not affect explicitly observed or saved marks.
+  if(!['cw-611','ra-1','edwin'].includes(face.entry.family))
+    return {stickers:[],attempts:[...corners],omissions:1,corner:null}
   for(const [i,[x,y]] of positions(face).entries()){
     attempts.push(corners[i])
     const hit=fixings.some(([a,b,r])=>Math.hypot(Math.max(0,Math.abs(a-x)-16),Math.max(0,Math.abs(b-y)-9))<=5+r)

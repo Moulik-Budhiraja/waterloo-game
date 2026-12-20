@@ -1,4 +1,8 @@
 import * as T from 'three'
+import {ownership,type Adoption} from './owners.ts'
+import {detail,type Proof} from './detail.ts'
+export type {Adoption,Content} from './owners.ts'
+export type {Proof} from './detail.ts'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {loadLevel,partsFor,socketsFor,shapesFor,costFor,peakCost} from '../asset-pipeline/index.ts'
 import {describeFace,readCatalogue,root,manifest,type Face,type Accessory,type Side} from './catalogue.ts'
@@ -11,7 +15,7 @@ export {describeFace,readCatalogue} from './catalogue.ts'
 export type {Entry,Face} from './catalogue.ts'
 
 export type Request={instance:string,part:'panel',id:string,revision:number,contentKey:string,level:0|1|2,
-  transform:T.Matrix4,state:State,world?:string,comparisonClamp?:boolean}
+  transform:T.Matrix4,state:State,world?:string,comparisonClamp?:boolean,adoption?:Adoption,proofs?:Proof[]}
 type Notice={key:string,id:string,generation:number,revision:number,event:'faceReady'|'faceReleased'|'faceFailed',
   status:'ready'|'failed'|'released'|'degraded',reason:string|null}
 type Listener=(event:Notice)=>void
@@ -19,7 +23,7 @@ type Decoded=Awaited<ReturnType<typeof loadLevel>>
 type Job={users:number,abort:AbortController,promise:Promise<Decoded>,decoded?:Decoded}
 type Phase='requested'|'loading'|'binding'|'ready'|'failed'|'released'
 type Panel={mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,face:Face,surface:Surface,skin?:ReturnType<typeof finish>,dispose:()=>void,
-  cost:ReturnType<typeof costFor>,peak:ReturnType<typeof peakCost>}
+  detail:ReturnType<typeof detail>,adoption?:ReturnType<typeof ownership>,cost:ReturnType<typeof costFor>,peak:ReturnType<typeof peakCost>}
 export type Driver={
   load:typeof loadLevel
   alarm:(fn:()=>void)=>()=>void
@@ -60,7 +64,7 @@ function sample(panel:Panel,side:Side,[x,y]:[number,number]){
     const hit=ray.intersectTriangle(point(0),point(1),point(2),true,new T.Vector3())
     if(hit&&hit.distanceTo(ray.origin)<nearest){
       nearest=hit.distanceTo(ray.origin)
-      result=Object.values(panel.face.levels[0].regions).find(r=>r.region===uv1.getX(v)&&r.side===frame.normal)
+      result=Object.values(panel.face.levels[panel.detail.current].regions).find(r=>r.region===uv1.getX(v)&&r.side===frame.normal)
     }
   }
   return result
@@ -114,6 +118,7 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
     signal.throwIfAborted()
     const key=initial.instance+'/'+initial.part
     if(closed||!initial.instance||initial.part!=='panel'||active.has(key))throw Error('Invalid or duplicate instance '+key)
+    if(driver===normal&&(!initial.adoption||initial.comparisonClamp))throw Error('An owner and assembly maximum are required')
     let coating:Coating={}
     let request=initial,current:Panel|undefined,phase:Phase='requested',sequence=0,reason:string|null=null
     let pending:AbortController|undefined,ready:Promise<Notice>
@@ -130,11 +135,15 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
       if(next.instance!==initial.instance||next.part!==initial.part||
         next.id===request.id&&next.revision<request.revision)throw Error('Stale face revision')
       if((next.state.saved?.revision??0)<(request.state.saved?.revision??0))throw Error('Stale condition revision')
+      if(driver===normal&&next.comparisonClamp)throw Error('QA mount only')
+      if(request.adoption&&(!next.adoption||request.adoption.id!==next.adoption.id||
+        next.adoption.revision<request.adoption.revision))throw Error('Stale owner revision')
       pending?.abort()
-      if(current&&(next.contentKey!==request.contentKey||next.id!==request.id||next.revision!==request.revision)){
+      if(current&&(next.adoption?.visible===false||next.adoption?.revision!==request.adoption?.revision||
+         next.contentKey!==request.contentKey||next.id!==request.id||next.revision!==request.revision)){
         current.dispose();current=undefined
       }
-      request={...next,transform:next.transform.clone(),state:structuredClone(next.state)}
+      request={...next,transform:next.transform.clone(),state:structuredClone(next.state),adoption:structuredClone(next.adoption),proofs:structuredClone(next.proofs)}
       const req=request,token=sequence=++generation,controller=pending=new AbortController()
       phase='loading'
       const abort=controller.signal,cleanup:(()=>void)[]=[]
@@ -146,19 +155,20 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
         const face=describeFace(catalogue,req.id,req.revision)
         if(req.contentKey!==face.layoutDigest)throw Error('Unknown side content')
         if(![0,1,2].includes(req.level))throw Error('Invalid level')
-        // No reduced level is qualified yet. Every demand retains full detail.
+        // Always keep the checked full level for an immediate fallback.
         const {mesh:source,asset}=await lease(face,abort,cleanup)
         abort.throwIfAborted()
         const state={instance:req.instance}
         if(partsFor(asset,state).length!==1||socketsFor(asset,state)[0]?.id!=='mount'||shapesFor(asset,state).length)
           throw Error('Unexpected panel ownership')
         const cost=costFor(asset,req.id,0,state,1)
-        let geometry=source.geometry.clone()
+        let geometry=source.geometry.clone(),clamp:T.BufferGeometry|undefined
         if(req.comparisonClamp){
           cleanup.push(()=>geometry.dispose())
           const bracket=await lease(catalogue.clamp,abort,cleanup)
           abort.throwIfAborted()
-          const merged=mergeGeometries([geometry,bracket.mesh.geometry])
+          clamp=bracket.mesh.geometry
+          const merged=mergeGeometries([geometry,clamp!])
           geometry.dispose()
           if(!merged)throw Error('Incompatible comparison clamp')
           geometry=merged
@@ -166,10 +176,15 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
           cost.triangles+=extra.triangles;cost.downloadBytes+=extra.downloadBytes
         }else cleanup.push(()=>geometry.dispose())
         if(cost.triangles>8000||cost.colourDraws!==1)throw Error('Panel budget')
-        const surface=condition(face,req.instance,req.state)
+        const mm=Math.max(face.entry.height,face.layout.width)
+        if(cost.triangles>(mm<=500?2000:8000))throw Error('Assembled panel budget')
+        const adoption=req.adoption?ownership(req.adoption,face.entry.owner,mm,[0,1,2].map(i=>
+          costFor(asset,req.id,i,state,1).triangles+(clamp?.index?.count??0)/3) as [number,number,number]):undefined
+        const surface=condition(face,req.instance,req.adoption?{...req.state,damage:req.adoption.damage}:req.state)
         const material=source.material.clone()
         const mesh=new T.Mesh(geometry,material)
         mesh.name='sign-face/'+key
+        mesh.visible=req.adoption?.visible??true
         mesh.castShadow=mesh.receiveShadow=true
         mesh.matrixAutoUpdate=false;mesh.matrix.copy(req.transform);mesh.updateMatrixWorld(true)
         cleanup.push(()=>{mesh.removeFromParent();material.dispose()})
@@ -189,7 +204,10 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
         await compile(renderer,mesh,camera,scene,abort)
         stopAlarm()
         abort.throwIfAborted()
-        return {mesh,face,dispose,surface,skin,cost,peak:peakCost(asset,req.id),degraded:status.reason}
+        const levels=detail(mesh,asset,face,req.instance,clamp,()=>JSON.stringify([req.world,!!clamp,
+          req.instance,mesh===current?.mesh?current.surface:surface,req.adoption,coating,environment(),lamps.current().revision,!!skin]),req.proofs??[])
+        cleanup.push(levels.dispose)
+        return {mesh,face,dispose,surface,skin,detail:levels,adoption,cost,peak:peakCost(asset,req.id),degraded:status.reason}
       }
       const cancelled=new Promise<never>((_,reject)=>abort.addEventListener('abort',()=>reject(abort.reason),{once:true}))
       return Promise.race([stage(),cancelled]).then(panel=>{
@@ -228,9 +246,11 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
       update(patch:Partial<Request>){return ready=start({...request,...patch})},
       condition(input:State){
         if(!current||phase!=='ready')throw Error('Inactive face')
-        const state=structuredClone(input),surface=condition(current.face,request.instance,state)
+        const state=structuredClone(input)
+        if(request.adoption)state.damage=request.adoption.damage
+        const surface=condition(current.face,request.instance,state)
         if(surface.revision<current.surface.revision)throw Error('Stale condition revision')
-        current.skin?.update(surface)
+        current.detail.apply(0);current.skin?.update(surface)
         current.surface=surface;request={...request,state}
         return structuredClone(surface)
       },
@@ -238,18 +258,30 @@ export function createFaces(scene:T.Scene,camera:T.Camera,renderer:T.WebGLRender
         if(!current||phase!=='ready'||!transform.elements.every(Number.isFinite)||!transform.determinant())throw Error('Invalid move')
         request={...request,transform:transform.clone()}
         current.mesh.matrix.copy(transform);current.mesh.updateMatrixWorld(true)
+        current.detail.apply(0);current.detail.update()
       },
       coat(value:Coating){
         if(!Object.values(value).every(Number.isFinite))throw Error('Invalid coating')
-        coating={...value}
+        current?.detail.apply(0);coating={...value}
       },
       probe(side:Side,point:[number,number],viewer:T.Vector3){
         if(!current?.skin||!sample(current,side,point))return null
         return current.skin.probe(renderer,side,point,viewer)
       },
       sample(side:Side,point:[number,number]){return current?sample(current,side,point):null},
+      part(area:string){
+        if(!current||phase!=='ready')throw Error('Inactive face')
+        return current.detail.part(area)
+      },
+      // Trial candidates are available only to the loopback comparison.
+      comparison(){
+        if(driver===normal||!current||!request.comparisonClamp)throw Error('Not a QA panel')
+        return {detail:current.detail,mesh:current.mesh}
+      },
       stats:()=>({key,id:request.id,revision:request.revision,phase,reason,generation:sequence,attached:!!current?.mesh.parent,
-        condition:current?structuredClone(current.surface):null,cost:current?.cost??null,peak:current?.peak??null,layout:current?.face.layout??null}),
+        condition:current?structuredClone(current.surface):null,level:current?.detail.current??null,
+        owner:current?.face.entry.owner??null,adoption:structuredClone(current?.adoption??null),
+        cost:current?{...current.cost,triangles:current.detail.options[current.detail.current].triangles}:null,peak:current?.peak??null,layout:current?.face.layout??null}),
       release
     }
   }

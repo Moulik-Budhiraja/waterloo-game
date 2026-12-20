@@ -7,7 +7,7 @@ import {sha} from '../asset-pipeline/measure.mjs'
 
 const near=(a,b,t=.001)=>assert.ok(Math.abs(a-b)<=t,a+' != '+b)
 const limits=points=>[...['x','y'].map(k=>Math.min(...points.map(p=>p[k]))),...['x','y'].map(k=>Math.max(...points.map(p=>p[k])))]
-const channels=['metal','border','green','ink','red']
+const legacy=['metal','border','green','ink','red']
 function inkEdges(tris){
   const open=new Map()
   for(const tri of tris)for(let i=0;i<3;i++){
@@ -19,7 +19,7 @@ function inkEdges(tris){
 // Sample the original Beziers against edges of the *reimported ink*, in each
 // side's reading frame. Internal triangulation edges cannot mask missing ink.
 function curveError(segments,run){
-  let max=0
+  let max=0,worst
   for(const ring of run.rings){
     let previous=ring[0]
     for(const cmd of [...ring.slice(1),ring[0]]){
@@ -33,12 +33,12 @@ function curveError(segments,run){
           const a=x-u,b=y-v,k=Math.max(0,Math.min(1,(a*dx+b*dy)/(dx*dx+dy*dy)))
           best=Math.min(best,(a-k*dx)**2+(b-k*dy)**2)
         }
-        max=Math.max(max,Math.sqrt(best))
+        if(best>max*max){max=Math.sqrt(best);worst=[run.literal,x,y,cmd]}
       }
       previous=cmd.slice(-2)
     }
   }
-  assert.ok(max<=.25,'chord error '+max)
+  assert.ok(max<=.25,'chord error '+max+' '+JSON.stringify(worst))
   return max
 }
 function capitals(ink,cap){
@@ -67,12 +67,14 @@ export async function inspect(dir,asset,face,level){
   const {geometry:g}=scene.getObjectByName('part__panel__sheet__l'+level)
   const {position,uv,uv1,normal,color}=g.attributes
   assert.ok(uv&&uv1&&color&&normal)
+  const palette=face.layout?.colours??[]
+  const channels=legacy.concat(palette.map(c=>'sheet-'+c.key))
   const sideGroups=new Map(),records={}
   for(let i=0;i<g.index.count;i+=3){
     const indices=[0,1,2].map(k=>g.index.getX(i+k)),v=indices[0]
     const region=uv1.getX(v),side=uv1.getY(v),key=side+'/'+channels[region]
     assert.ok(channels[region]&&[0,1,-1].includes(side))
-    const r=records[key]??={region,side,film:[0,1,.18,1,.18][region],print:region!==0,light:0,
+    const r=records[key]??={region,side,film:palette[region-5]?.film??[0,1,.18,1,.18][region],print:region!==0,light:palette[region-5]?.light??0,
       uv:[Infinity,Infinity,-Infinity,-Infinity],triangles:0}
     r.triangles++
     const tri=indices.map(j=>{
@@ -93,6 +95,21 @@ export async function inspect(dir,asset,face,level){
   const measured=[]
   for(const s of face.layout?.sides??[]){
     const get=key=>sideGroups.get(s.normal+'/'+key)
+    if(palette.length){
+      const runs=[]
+      if(!level)for(const run of s.runs){
+        const ink=get('sheet-'+run.channel)
+        const [l,b,r,t]=run.bounds
+        const tris=ink?.filter(tri=>tri.every(p=>p.x>=l-.3&&p.x<=r+.3&&p.y>=b-.3&&p.y<=t+.3))
+        assert.ok(tris?.length,'missing ink '+id+' '+run.literal)
+        const box=limits(tris.flat())
+        run.bounds.forEach((n,i)=>near(n,box[i],.26))
+        runs.push({box,curveError:curveError(inkEdges(tris),run)})
+      }
+      assert.ok(Object.values(records).some(r=>r.side===s.normal),'unprinted side '+id)
+      measured.push({side:s.side,runs})
+      continue
+    }
     const ink=get('ink'),points=ink.flat(),edges=inkEdges(ink)
     const field=limits(get(face.entry.family==='ra-1'?'red':'green').flat())
     near(field[3]-field[1],face.layout.field)

@@ -1,3 +1,4 @@
+import {catalogueChecks,quality,stress} from './final.mjs'
 import {lighting} from './lighting.mjs'
 import {coverage} from './coverage.mjs'
 import assert from 'node:assert/strict'
@@ -18,17 +19,17 @@ import {readCatalogue} from '../../../src/things/sign-face-generator/catalogue.t
 const option=k=>process.argv[process.argv.indexOf(k)+1]
 assert.ok(process.argv.includes('--out')&&process.argv.includes('--case'))
 const out=external(option('--out')),n=Number(option('--case'))
-assert.ok([1,2,3,4,5].includes(n)&&!readdirSync(out).length,'fresh external output and case 1 through 5 required')
+assert.ok([1,2,3,4,5,6,7,8,9].includes(n)&&!readdirSync(out).length,'fresh external output and case 1 through 9 required')
 const root='public/assets/things/sign-face-generator/'
 const read=p=>JSON.parse(readFileSync(p))
 const book=readCatalogue(read(root+'catalogue.json'))
-coverage(out,book.faces,n>=4?2:1)
+coverage(out,book.faces,3)
 const face=id=>book.faces.find(f=>f.entry.id===id)
 const evidence={case:n,checks:[],views:{}}
 const save=()=>writeFileSync(join(out,'checks.json'),JSON.stringify(evidence,null,2)+'\n')
 const near=(a,b,eps=.001)=>assert.ok(Math.abs(a-b)<eps,a+' differs from '+b)
 function note(at,data){evidence.checks.push({at,...data});save()}
-const first=['','daleside','stop-758','bricker','stop-758','daleside'][n]
+const first=['','daleside','stop-758','bricker','stop-758','daleside','edwin','waterloo-park','stop-758','stop-758'][n]
 if(n===1){
   const models=Object.groupBy(compileSet(entries),f=>f.recipe.model)
   const model=face(first).model
@@ -41,7 +42,7 @@ if(n===1){
     assert.equal(f.layoutDigest,row.layoutDigest)
     assert.equal(f.fontDigest,row.fontDigest)
     for(const side of f.layout.sides)if(f.entry.family==='cw-611'){
-      assert.deepEqual(side.runs.map(r=>r.cap),[102,76])
+      assert.deepEqual(side.runs.map(r=>r.cap),side.runs.map((_,i)=>i?76:102))
       assert.equal(f.layout.border,25)
       assert.equal(f.layout.field,153)
     }
@@ -207,7 +208,11 @@ async function run(page,replay){
     note(9,{late:after.scheduler.late,failure,stalled})
     assert.equal(await shot('timeout','C',true),hostC)
   }else{
-    const record=await lighting({page,n,out,note,shot,near,stats,face:face(first)})
+    if(n>=6){
+      const runner=n<=7?catalogueChecks:n===8?quality:stress
+      await runner({page,n,out,note,shot,near,stats,face,select})
+    }
+    const record=n>=6?null:await lighting({page,n,out,note,shot,near,stats,face:face(first)})
     if(record){
       await page.evaluate(()=>faceQA.dispose())
       assert.deepEqual(errors,[])
@@ -220,7 +225,9 @@ async function run(page,replay){
   const restored=await shot('restored','C',true)
   if(n<=3)assert.equal(restored,hostC,'restoration changed pixels')
   note(n===2?7:10,{restored:true,notices:end.notices})
-  await page.evaluate(()=>faceQA.dispose())
+  const cleaned=await page.evaluate(()=>{faceQA.dispose();faceQA.dispose();return faceQA.stats()})
+  assert.equal(cleaned.panels+cleaned.service.listeners+cleaned.service.owners+cleaned.service.pending+cleaned.scheduler.timers,0)
+  note(10,{cleanup:cleaned.service,timers:cleaned.scheduler.timers})
   assert.deepEqual(errors,[])
 }
 

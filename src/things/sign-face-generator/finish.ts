@@ -34,7 +34,7 @@ const surface=`
   sfBare=side==0.?1.:0.;
   Finish ml=mlSample(mlUV,dx,dy);
   vec3 original=diffuseColor.rgb;
-  float pigment=sfChannel.z;
+  float pigment=max(0.,sfChannel.z);
   vec3 paint=mix(original,vec3(.72),.35*sfFade*pigment);
   vec3 base=paint*ml.colour/mix(mlMean,coreMean,sfBare);
   // A filtered chip edge can contain two finishes in the same pixel.
@@ -60,7 +60,9 @@ const surface=`
   vec3 hue=mix(vec3(1.),original/max(.00001,max(max(original.r,original.g),original.b)),pigment);
   float film=sfChannel.y*(1.-mark.x)*(1.-mark.y);
   float strength=film*.8*(1.-.6*ml.wear)*(1.-.5*sfFade)*(1.-.25*wet)*(1.-snow);
-  vec3 returned=strength*hue*retro(sfPoint,normalize(sfNormal),sfEye);
+  vec3 returned=vec3(0.);
+  if(sfCount>0&&strength>0.)returned=strength*hue*retro(sfPoint,normalize(sfNormal),sfEye);
+  vec3 windowLight=original*max(0.,-sfChannel.z)*(1.-mark.x)*(1.-mark.y)*(1.-snow);
 `
 
 export function finish(mesh:Mesh,face:Face,owner:string,world:string,initial:Surface,
@@ -75,7 +77,7 @@ export function finish(mesh:Mesh,face:Face,owner:string,world:string,initial:Sur
     if(!region)continue
     const row=regions.find(r=>r.region===region&&r.side===side)
     if(!row)throw Error('Missing film channel')
-    data.set([side,row.light?0:row.film,Number(region===2||region===4)],i*3)
+    data.set([side,row.light?0:row.film,row.light?-row.light:Number(region===2||region===4||region>=5&&row.film>0&&row.film<1)],i*3)
   }
   geometry.setAttribute('panelChannel',new T.BufferAttribute(data,3))
   const binding=library.bind(mesh,descriptor,ref)
@@ -93,7 +95,7 @@ export function finish(mesh:Mesh,face:Face,owner:string,world:string,initial:Sur
     metal.mlRecipe.value=library.uniforms(core,ref).mlRecipe.value
     paper.update(next);fade.value=next.fade
   }
-  m.customProgramCacheKey=()=>key.call(m)+'-sign-skin-v2'
+  m.customProgramCacheKey=()=>key.call(m)+'-sign-skin-v3'
   m.onBeforeCompile=(shader,renderer)=>{
     compile.call(m,shader,renderer)
     Object.assign(shader.uniforms,{...lights.uniforms,...paper.uniforms,coreRecipe:metal.mlRecipe,coreControls:metal.mlControls,
@@ -114,7 +116,7 @@ export function finish(mesh:Mesh,face:Face,owner:string,world:string,initial:Sur
       source.slice(split,coat).replaceAll('mlRecipe','panelRecipe()').replaceAll('mlControls','panelControls()')+
       source.slice(end,start)+surface+source.slice(stop+1).replace('#include <opaque_fragment>',`
         if(sfDiagnostic>0.){gl_FragColor=vec4(returned,ml.wear);return;}
-        outgoingLight+=returned;
+        outgoingLight+=returned+windowLight;
         #include <opaque_fragment>`)
   }
   mesh.onBeforeRender=(_renderer,_scene,camera)=>{

@@ -33,7 +33,7 @@
     },
     {
       "path": "../../../../src/things/sign-face-generator/finish.ts",
-      "sha256": "df1980af24f76786cc4609b3578d82f90536752b3830a85bcdd8f5f53cc1cd95"
+      "sha256": "5a0ac2511bc7ec6a659809ec97ac4b117df10098481c0d3aec6004b866829e86"
     },
     {
       "path": "../../../stop-sign.py",
@@ -41,15 +41,15 @@
     },
     {
       "path": "../compile.mjs",
-      "sha256": "dcd8bb8277241a06e1a5613a1d73bc37f71fc4753018ab66e6ee23fc209e8189"
+      "sha256": "265de1f5a83ca877ec2170c14470e33c9a53918a263b5f738fdc21c0fdaca14a"
     },
     {
       "path": "../entries.mjs",
-      "sha256": "b219d064a0f16f7d616606b52d5364f97d88e6cb0c5964f4ac616f3f77a4963f"
+      "sha256": "e418df959a06d8fdd1956b8bb84c6ebc73804f2caa502fce0be5319c1f6abb0b"
     },
     {
       "path": "../fonts.json",
-      "sha256": "e4a074305ffb7ff6b8980d28f0b720089f156ae885370894e451f6adab53c65d"
+      "sha256": "b0c983db936de064303916a0911514ebcdfde9c0732a4f210503297a6020adc4"
     },
     {
       "path": "../fonts/barlow-condensed-OFL.txt",
@@ -68,20 +68,60 @@
       "sha256": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345"
     },
     {
+      "path": "../fonts/inter-latin-600-normal.woff2",
+      "sha256": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a"
+    },
+    {
       "path": "../fonts/inter-latin-700-normal.woff2",
       "sha256": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491"
+    },
+    {
+      "path": "../fonts/inter-latin-ext-600-normal.woff2",
+      "sha256": "e4bdf67b0cd15ca9e184509275be95db942195d3cc2b17f6a0452f2adf75d0bf"
     },
     {
       "path": "../fonts/inter-latin-ext-700-normal.woff2",
       "sha256": "143f9504f1377012aa3e39c90c4354ef429cb0494b9ac0e1437f1a81e5412236"
     },
     {
+      "path": "../manual.json",
+      "sha256": "469dc80702bf95a8e2c58b3e709afdcff85ab91c1f9b2d665f6f969c67898a50"
+    },
+    {
+      "path": "../manual.py",
+      "sha256": "316b9e0a380b9cb3d8394f8f2d201bac24bab5fbf23fe8e7053475c464c36f13"
+    },
+    {
       "path": "../mesh.py",
-      "sha256": "02058f827bba6c25852ad7306b3f6d535b82766dd3e7682ff16beb2fe60e7fe5"
+      "sha256": "3ee83a78544d05112a9723076f8c8e708232513e6eeb23eddf90ad86311c87d8"
+    },
+    {
+      "path": "../panels.mjs",
+      "sha256": "69cd8370dcc91105cad8aa678705e764014f7b8b52f5036db44d4b780e21e51c"
+    },
+    {
+      "path": "../patterns.br",
+      "sha256": "88c9667e69f515442f5d19849b6bb6b51f3d332350c2fab3fe4575a4cc4b8ddd"
+    },
+    {
+      "path": "../patterns.json",
+      "sha256": "16a67d37ed02cbff1f50fac3f5889cb9d8b2f59598a80ad24b432d032f4e6dc0"
+    },
+    {
+      "path": "../patterns.mjs",
+      "sha256": "a776b9749bd93d4208355b574673721049109b612b30bcb260a8e663ea2b8866"
+    },
+    {
+      "path": "../patterns.py",
+      "sha256": "9d509b78923a4eb8f714f0b4b51e55bd8b04c6e3ca1e0fb8213501ee0c356251"
     },
     {
       "path": "../prepare.mjs",
-      "sha256": "23babd38b7de91ea3696e455fb9f3b64f131cee24d65dda435a0a52aecf5c2a3"
+      "sha256": "c62c5f4069a3b6e853b6e41e37a2d5de638de684b77b290cfbd4eda67b78da13"
+    },
+    {
+      "path": "../profile.mjs",
+      "sha256": "60411a3e06ed634de1559fe0fe283c58d0dc8762b3447ca176662cc31af267eb"
     },
     {
       "path": "build.py",
@@ -93,15 +133,19 @@
     },
     {
       "path": "../requirements.txt",
-      "sha256": "319bfcb850732f5ec01e7c3e5aef1a932b0b6c950ecdad374c424f87205b381f"
+      "sha256": "cad49fe336d63f2ac37f137e60d37c409333674b843c0def825bfc847d25835f"
     },
     {
       "path": "../shape.py",
-      "sha256": "fda8da19793d1d1df1a58f896cbd86fcb58ab8944bb3dbb4013c0db8e483c2aa"
+      "sha256": "431a5cf9ca0554bbc621edc8ce7561f7816b28e3e384d72e86bc27b0286e8250"
+    },
+    {
+      "path": "../street-names.json",
+      "sha256": "d9b326c4e30fa6bfc7704b1bd18cc512ede4279142de138c98f996543e8b51b9"
     },
     {
       "path": "../verify.mjs",
-      "sha256": "74a9518f8342162ef825709969a33610fddca31ac0560b578a953f2af9ddbfce"
+      "sha256": "db4f8bf87830f2d356d3e536cbb56ac3329a9b5eda2f5d6a0be6ea1fa0ce52fc"
     }
   ],
   "variants": [
@@ -224,9 +268,9 @@
       "colourDraws": 1
     },
     "stop-900-l1.glb": {
-      "sha256": "80414860e0208faaa92073306c057bfcc59ae29770547a9a85024589069a9b49",
-      "canonical": "b4ee114d2f288441763e99b20c35260959434b3cc0b9fdaaff7eb272782c3115",
-      "bytes": 51204,
+      "sha256": "bda5421f32357d9c464abfc5ba3944cdd8b4e38d3ddf44ff1efd259625b3cdcf",
+      "canonical": "3c8992e24368b4fd81d35c8a0d331cfb3f86ff2c5c8c413f2550143488c88004",
+      "bytes": 45260,
       "textureBytes": 0,
       "dimensions": [
         0.8999999761581421,
@@ -236,19 +280,19 @@
       "contacts": [],
       "parts": {
         "panel": {
-          "triangles": 832,
+          "triangles": 722,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "sheet",
               "first": 0,
-              "count": 2496
+              "count": 2166
             }
           ]
         }
       },
-      "triangles": 832,
+      "triangles": 722,
       "colourDraws": 1
     },
     "stop-900-l2.glb": {
@@ -282,7 +326,7 @@
   },
   "peak": {
     "stop-900": {
-      "triangles": 8592,
+      "triangles": 8152,
       "colourDraws": 12,
       "shadowDraws": 12,
       "uniqueTextureBytes": 0,

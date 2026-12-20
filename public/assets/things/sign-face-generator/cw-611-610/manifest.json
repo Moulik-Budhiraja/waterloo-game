@@ -33,7 +33,7 @@
     },
     {
       "path": "../../../../src/things/sign-face-generator/finish.ts",
-      "sha256": "df1980af24f76786cc4609b3578d82f90536752b3830a85bcdd8f5f53cc1cd95"
+      "sha256": "5a0ac2511bc7ec6a659809ec97ac4b117df10098481c0d3aec6004b866829e86"
     },
     {
       "path": "../../../stop-sign.py",
@@ -41,7 +41,7 @@
     },
     {
       "path": "../compile.mjs",
-      "sha256": "dcd8bb8277241a06e1a5613a1d73bc37f71fc4753018ab66e6ee23fc209e8189"
+      "sha256": "265de1f5a83ca877ec2170c14470e33c9a53918a263b5f738fdc21c0fdaca14a"
     },
     {
       "path": "build.py",
@@ -49,15 +49,15 @@
     },
     {
       "path": "curves.json",
-      "sha256": "fb7200ca29908ad113aeb7a6a9ab3631bc10df313d0a8bddf0a21f15b5b4da90"
+      "sha256": "5d58f00b15cea09ead657253c25568269cfb6a155d519bf34ebec23f715b0b56"
     },
     {
       "path": "../entries.mjs",
-      "sha256": "b219d064a0f16f7d616606b52d5364f97d88e6cb0c5964f4ac616f3f77a4963f"
+      "sha256": "e418df959a06d8fdd1956b8bb84c6ebc73804f2caa502fce0be5319c1f6abb0b"
     },
     {
       "path": "../fonts.json",
-      "sha256": "e4a074305ffb7ff6b8980d28f0b720089f156ae885370894e451f6adab53c65d"
+      "sha256": "b0c983db936de064303916a0911514ebcdfde9c0732a4f210503297a6020adc4"
     },
     {
       "path": "../fonts/barlow-condensed-OFL.txt",
@@ -76,32 +76,76 @@
       "sha256": "3b0a5fca3d17942cde889069889dedbbbd075e9b599968c82a95f4d944e9b345"
     },
     {
+      "path": "../fonts/inter-latin-600-normal.woff2",
+      "sha256": "f9a06e79cd3a2a20951c0f0e28f66dd0e6d3fda73911d640a2125c8fcb78f21a"
+    },
+    {
       "path": "../fonts/inter-latin-700-normal.woff2",
       "sha256": "6f56409fd3d64bb85f7d070bce20749db2d66b6d63cec586cc22d1c761be2491"
+    },
+    {
+      "path": "../fonts/inter-latin-ext-600-normal.woff2",
+      "sha256": "e4bdf67b0cd15ca9e184509275be95db942195d3cc2b17f6a0452f2adf75d0bf"
     },
     {
       "path": "../fonts/inter-latin-ext-700-normal.woff2",
       "sha256": "143f9504f1377012aa3e39c90c4354ef429cb0494b9ac0e1437f1a81e5412236"
     },
     {
+      "path": "../manual.json",
+      "sha256": "469dc80702bf95a8e2c58b3e709afdcff85ab91c1f9b2d665f6f969c67898a50"
+    },
+    {
+      "path": "../manual.py",
+      "sha256": "316b9e0a380b9cb3d8394f8f2d201bac24bab5fbf23fe8e7053475c464c36f13"
+    },
+    {
       "path": "../mesh.py",
-      "sha256": "02058f827bba6c25852ad7306b3f6d535b82766dd3e7682ff16beb2fe60e7fe5"
+      "sha256": "3ee83a78544d05112a9723076f8c8e708232513e6eeb23eddf90ad86311c87d8"
+    },
+    {
+      "path": "../panels.mjs",
+      "sha256": "69cd8370dcc91105cad8aa678705e764014f7b8b52f5036db44d4b780e21e51c"
+    },
+    {
+      "path": "../patterns.br",
+      "sha256": "88c9667e69f515442f5d19849b6bb6b51f3d332350c2fab3fe4575a4cc4b8ddd"
+    },
+    {
+      "path": "../patterns.json",
+      "sha256": "16a67d37ed02cbff1f50fac3f5889cb9d8b2f59598a80ad24b432d032f4e6dc0"
+    },
+    {
+      "path": "../patterns.mjs",
+      "sha256": "a776b9749bd93d4208355b574673721049109b612b30bcb260a8e663ea2b8866"
+    },
+    {
+      "path": "../patterns.py",
+      "sha256": "9d509b78923a4eb8f714f0b4b51e55bd8b04c6e3ca1e0fb8213501ee0c356251"
     },
     {
       "path": "../prepare.mjs",
-      "sha256": "23babd38b7de91ea3696e455fb9f3b64f131cee24d65dda435a0a52aecf5c2a3"
+      "sha256": "c62c5f4069a3b6e853b6e41e37a2d5de638de684b77b290cfbd4eda67b78da13"
+    },
+    {
+      "path": "../profile.mjs",
+      "sha256": "60411a3e06ed634de1559fe0fe283c58d0dc8762b3447ca176662cc31af267eb"
     },
     {
       "path": "../requirements.txt",
-      "sha256": "319bfcb850732f5ec01e7c3e5aef1a932b0b6c950ecdad374c424f87205b381f"
+      "sha256": "cad49fe336d63f2ac37f137e60d37c409333674b843c0def825bfc847d25835f"
     },
     {
       "path": "../shape.py",
-      "sha256": "fda8da19793d1d1df1a58f896cbd86fcb58ab8944bb3dbb4013c0db8e483c2aa"
+      "sha256": "431a5cf9ca0554bbc621edc8ce7561f7816b28e3e384d72e86bc27b0286e8250"
+    },
+    {
+      "path": "../street-names.json",
+      "sha256": "d9b326c4e30fa6bfc7704b1bd18cc512ede4279142de138c98f996543e8b51b9"
     },
     {
       "path": "../verify.mjs",
-      "sha256": "74a9518f8342162ef825709969a33610fddca31ac0560b578a953f2af9ddbfce"
+      "sha256": "db4f8bf87830f2d356d3e536cbb56ac3329a9b5eda2f5d6a0be6ea1fa0ce52fc"
     }
   ],
   "variants": [
@@ -130,6 +174,132 @@
         "king-l0.glb",
         "king-l1.glb",
         "king-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-anatolin-pl",
+      "tint": {},
+      "outputs": [
+        "plan-anatolin-pl-l0.glb",
+        "plan-anatolin-pl-l1.glb",
+        "plan-anatolin-pl-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-balsam-st",
+      "tint": {},
+      "outputs": [
+        "plan-balsam-st-l0.glb",
+        "plan-balsam-st-l1.glb",
+        "plan-balsam-st-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-batavia-pl",
+      "tint": {},
+      "outputs": [
+        "plan-batavia-pl-l0.glb",
+        "plan-batavia-pl-l1.glb",
+        "plan-batavia-pl-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-beverley-st",
+      "tint": {},
+      "outputs": [
+        "plan-beverley-st-l0.glb",
+        "plan-beverley-st-l1.glb",
+        "plan-beverley-st-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-central-st",
+      "tint": {},
+      "outputs": [
+        "plan-central-st-l0.glb",
+        "plan-central-st-l1.glb",
+        "plan-central-st-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-dorset-st",
+      "tint": {},
+      "outputs": [
+        "plan-dorset-st-l0.glb",
+        "plan-dorset-st-l1.glb",
+        "plan-dorset-st-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-euclid-ave",
+      "tint": {},
+      "outputs": [
+        "plan-euclid-ave-l0.glb",
+        "plan-euclid-ave-l1.glb",
+        "plan-euclid-ave-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-ezra-ave",
+      "tint": {},
+      "outputs": [
+        "plan-ezra-ave-l0.glb",
+        "plan-ezra-ave-l1.glb",
+        "plan-ezra-ave-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-fountain-st",
+      "tint": {},
+      "outputs": [
+        "plan-fountain-st-l0.glb",
+        "plan-fountain-st-l1.glb",
+        "plan-fountain-st-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-hemlock-st",
+      "tint": {},
+      "outputs": [
+        "plan-hemlock-st-l0.glb",
+        "plan-hemlock-st-l1.glb",
+        "plan-hemlock-st-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-karen-walk",
+      "tint": {},
+      "outputs": [
+        "plan-karen-walk-l0.glb",
+        "plan-karen-walk-l1.glb",
+        "plan-karen-walk-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-keats-walk",
+      "tint": {},
+      "outputs": [
+        "plan-keats-walk-l0.glb",
+        "plan-keats-walk-l1.glb",
+        "plan-keats-walk-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-marlowe-dr",
+      "tint": {},
+      "outputs": [
+        "plan-marlowe-dr-l0.glb",
+        "plan-marlowe-dr-l1.glb",
+        "plan-marlowe-dr-l2.glb"
+      ]
+    },
+    {
+      "id": "plan-menno-st",
+      "tint": {},
+      "outputs": [
+        "plan-menno-st-l0.glb",
+        "plan-menno-st-l1.glb",
+        "plan-menno-st-l2.glb"
       ]
     }
   ],
@@ -464,6 +634,1182 @@
       },
       "triangles": 484,
       "colourDraws": 1
+    },
+    "plan-anatolin-pl-l0.glb": {
+      "sha256": "ae41f274fa790f9b34737c506d5965fa6186e7206bc7ccbf830d11c3bf3407ec",
+      "canonical": "e7421726d46eeae0014de355c40c49bfb6e431d5a5ccf3519187f1ec4a61333e",
+      "bytes": 136360,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2444,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 7332
+            }
+          ]
+        }
+      },
+      "triangles": 2444,
+      "colourDraws": 1
+    },
+    "plan-anatolin-pl-l1.glb": {
+      "sha256": "f25cbfb1b54c220e701aec7b82d2765fb916adedb81aba66e8452b12b8e840bb",
+      "canonical": "a1b94ac910d0f5b655ad2d0211ae5920167390742ae1c0a6d0737dd9d6cd06aa",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-anatolin-pl-l2.glb": {
+      "sha256": "a5fcc944087afb96d3ba56c007b6d38b443a2cd003360e9b21ed14c7bd2fad03",
+      "canonical": "4dc1b43cf0cc2184d6680fa74be8a0d52df41918008924aaa4fabdfb326bc31d",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-balsam-st-l0.glb": {
+      "sha256": "e60ad4f5b8b265d1dfa6f125565a50d21d5d377351dacfb16913c8e93a3543ac",
+      "canonical": "0444790db95444e1cacb632736943b5b823c4700d08e19bd1c6f971665c622e4",
+      "bytes": 171784,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 3100,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 9300
+            }
+          ]
+        }
+      },
+      "triangles": 3100,
+      "colourDraws": 1
+    },
+    "plan-balsam-st-l1.glb": {
+      "sha256": "8109bfdff24a570388d0ea3d246829ec436bf34f33cdd12ef1e35b733f7c79f8",
+      "canonical": "a1cce6d4103c7d08ec67236dec5ca5baf3919b8dab34f23b15084b51eece9a88",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-balsam-st-l2.glb": {
+      "sha256": "009cb281084ec3db144ac20058153d8ae21da7c0bbd7135e0c0cb20ac18d5806",
+      "canonical": "a99a204532a39441f48e0c7da4780e179e202367b0ff812fc8a7a5fc32110375",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-batavia-pl-l0.glb": {
+      "sha256": "224a76ce2da752a9569d1b2b7a308079c264dbc9d8cce37745909b54aa6ce1a5",
+      "canonical": "1fe7b10857a12189cfbfd6432c23bb17be88468d927c4171fa5cccf750d33194",
+      "bytes": 156448,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2816,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 8448
+            }
+          ]
+        }
+      },
+      "triangles": 2816,
+      "colourDraws": 1
+    },
+    "plan-batavia-pl-l1.glb": {
+      "sha256": "936ccf2cce8f84afe4af2c30ad33f43b56b0079e80b967ad9889978c11d32a3e",
+      "canonical": "57350fd53a0de32ccbd6ef1d58efa9226456085db0a63deea2ca0b62ae6bfc2f",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-batavia-pl-l2.glb": {
+      "sha256": "36b77fd0e76f0b7fb73b2d7cd34c7c51254aa6689347c53abcacb317d7232208",
+      "canonical": "c689498023c2388314511f579ec74cba34cfee97439e94f03db915bc9d2a0426",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-beverley-st-l0.glb": {
+      "sha256": "2b2cdf60c8d67d0f8bb912c7133d84aa6d3c7a804c356f435a14aebb2d664a0a",
+      "canonical": "afe38a8d934230361eb880dbf1afd4017dfa4d6ea8488f1289bacc357c31ab38",
+      "bytes": 165952,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2992,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 8976
+            }
+          ]
+        }
+      },
+      "triangles": 2992,
+      "colourDraws": 1
+    },
+    "plan-beverley-st-l1.glb": {
+      "sha256": "f8eb7d4f9137d0860d2bd53735b29b4ec7320bff36bd2ffe1cd1ad463ecedb57",
+      "canonical": "5c188aa7202a0d167fc143ccb130c915004b7a8237ad0931be8d218a25b8f1f2",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-beverley-st-l2.glb": {
+      "sha256": "40ca5c5761883ecb0a5a2f0113877903829f6c02e15f0955a03770686c469503",
+      "canonical": "d8acbf002a91e7176d73ee996dbbeb3674c57247b254a6f2f40022a2e93048c7",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-central-st-l0.glb": {
+      "sha256": "4ee0f17f4472cf9d806a1286648f9c7af466c514dc579f3def2ed68a8b20bb8f",
+      "canonical": "895ec3e10465daf792839099348bb3b559fc094428e688a679c58c69a77bac40",
+      "bytes": 161848,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2916,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 8748
+            }
+          ]
+        }
+      },
+      "triangles": 2916,
+      "colourDraws": 1
+    },
+    "plan-central-st-l1.glb": {
+      "sha256": "3918b7a738eeb4e3046e9f1f73f6e5db0edbabeae2ab4fa2112cf3e0e3955a19",
+      "canonical": "6c59d29d8debf4f70769992328823c27adc1eeaad8c12613803179be9b25bfe9",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-central-st-l2.glb": {
+      "sha256": "6f2c5d09bd90fec12da85acefb1faed06504649224e8adb63b1cd3e528f1f7c4",
+      "canonical": "61d91d0838b248696f3b54a77a758816f00e6c0bba17593d55e404ab7ef569a4",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-dorset-st-l0.glb": {
+      "sha256": "7598837d0c7e9d03389896fa87a8344d30746b56ede602923b2c4729caf3af9d",
+      "canonical": "68aec072519e4b6b80ea83eb43239d1ead7e9862c9a2702d6be21bff80c7c958",
+      "bytes": 152992,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2752,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 8256
+            }
+          ]
+        }
+      },
+      "triangles": 2752,
+      "colourDraws": 1
+    },
+    "plan-dorset-st-l1.glb": {
+      "sha256": "3515d1d49b77a140d4e1378c8754e7cffc0022283f8dcad6025a1389c55d4ddc",
+      "canonical": "cb2a59d2312c8dad32f556f594dcc19440fa22efcc7b17c54ca730ecad4fb7bd",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-dorset-st-l2.glb": {
+      "sha256": "9d23c9508131c0e8e065eb56ea06055d25152b37995e049c7f52484f333743b4",
+      "canonical": "b10d5a3bb6ef30b23d81d6b697ddc0e958109cff0c4f184708ea9dcc56618c0b",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-euclid-ave-l0.glb": {
+      "sha256": "4020999a4ab3507b8ae07ad0cd8b1e45d6ff769500707803779e413e6a7df720",
+      "canonical": "be8c9ba9c13e3703d15f0cc92c3b1580daee7da1ef78e71e9e4c032cd6745df3",
+      "bytes": 118648,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2116,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 6348
+            }
+          ]
+        }
+      },
+      "triangles": 2116,
+      "colourDraws": 1
+    },
+    "plan-euclid-ave-l1.glb": {
+      "sha256": "fcc4bd9d8011194652a6a02e15d9fc2b445f8a4ffa37a70a1bee4c450388bcf2",
+      "canonical": "ba783ffe272c5ae7c691139cbd9df16edb110d661b1ec31c1bbb95b603792d04",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-euclid-ave-l2.glb": {
+      "sha256": "bb5274af4731478e4ff3cf85b8f72e8833c84804bae6a171a07e66b1d2e9627f",
+      "canonical": "96373009c97420d6bf9bfa38f69931d2d405b39d1d7802d4a1689da7be11491c",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-ezra-ave-l0.glb": {
+      "sha256": "afaf048930492796d75fcb1017bc5a9e54e30cd45f6622d3983af2f6217bd08e",
+      "canonical": "7bf294880f41f0ff1161c2609589c03d7f0b3617f1a011482ff84d321c709335",
+      "bytes": 94668,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1672,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5016
+            }
+          ]
+        }
+      },
+      "triangles": 1672,
+      "colourDraws": 1
+    },
+    "plan-ezra-ave-l1.glb": {
+      "sha256": "59908c96c08459986962d873cdccbe8f37773aa6b0b9c0d3d1b0de8363c316fd",
+      "canonical": "db34fd39f22d8432315c395d27caf8d60cd80ab7f5cd557f4160dda75dbf8912",
+      "bytes": 94668,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1672,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5016
+            }
+          ]
+        }
+      },
+      "triangles": 1672,
+      "colourDraws": 1
+    },
+    "plan-ezra-ave-l2.glb": {
+      "sha256": "65cc523e4ae39909a471aa8c1f203db4b102237d36ea8fef4ca77e6ab737020d",
+      "canonical": "58ed77d0f779009fe3fcb8aa0c5e5e8e741fc08ddbde00e9c5b987bd5de19476",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-fountain-st-l0.glb": {
+      "sha256": "8fdda1d1947c39a9555fcdd637d1a37379acd81e796cc7d2a8f5e8367994e22e",
+      "canonical": "4b3e49fbab93b5da4f59d1029a5033a4fa480665888e0dc3c8358b6acd293813",
+      "bytes": 165736,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2988,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 8964
+            }
+          ]
+        }
+      },
+      "triangles": 2988,
+      "colourDraws": 1
+    },
+    "plan-fountain-st-l1.glb": {
+      "sha256": "e09cfecf042498213bb76ae8656eae51506ecd3ef0919ba00f63ab44556cf7a1",
+      "canonical": "b18362df13d86218e5abdda5771c644b460869bb9759373c4ea634924ed8337d",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-fountain-st-l2.glb": {
+      "sha256": "cfbbb13b514e0e85725e217323332ffe06be732757ff4e43e06ca37f30b71b3a",
+      "canonical": "86449bdd01a7aecaedf549e42a45be70f6483065cbdc4c81eebd2dc980e95899",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-hemlock-st-l0.glb": {
+      "sha256": "64a7f7ef02f168e06def3f5ab73af5b967435d5fc5df5abe949e130b26835754",
+      "canonical": "54bfd2d14a38943be04362c7f013f4e0790ec0582b2d56ad7fedbaadb39dfe0c",
+      "bytes": 156664,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2820,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 8460
+            }
+          ]
+        }
+      },
+      "triangles": 2820,
+      "colourDraws": 1
+    },
+    "plan-hemlock-st-l1.glb": {
+      "sha256": "22a299c195910c84a7688b7a822737985ff5b20f63a3b5537127f28fee4e2aff",
+      "canonical": "a4b9c1fd0ca583b9b1b23ee9bebbfed409323f487c5711f2649e350935aef241",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-hemlock-st-l2.glb": {
+      "sha256": "6372ebfe2c4b05878b72d240955b24fcd041b87a1a676ecda56743b8963bb573",
+      "canonical": "eebbd7011ddf77edbed5e327702fd6770d6ef628865149fc0decd58fdca0654f",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-karen-walk-l0.glb": {
+      "sha256": "0767b2adb49fc5b99f8f695971cbccd5d9ac2926fa617d55d9686de4dd053847",
+      "canonical": "30cba70be6e0381c4df3797a9512c6367a24496078cb07ae050870af055b4dad",
+      "bytes": 131176,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2348,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 7044
+            }
+          ]
+        }
+      },
+      "triangles": 2348,
+      "colourDraws": 1
+    },
+    "plan-karen-walk-l1.glb": {
+      "sha256": "5d8a69245cdac574a3a215195bafa94d51dac3a3277b11f4f97c6ef764802007",
+      "canonical": "923000c0020cf13890305743aac515d5ee0f220af666b0fea2cf7868becdd2bb",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-karen-walk-l2.glb": {
+      "sha256": "1210714b03d7c229d76ac4765bc878718325eb55d77bade2fb94196d28cb1e48",
+      "canonical": "5fba756b542c9569568b1c0fe9e32da87ae7687965558889a16c869736a5f0fb",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-keats-walk-l0.glb": {
+      "sha256": "fae2a73d181a09334098bbc5ce5e41353e464e99d7aeae1f3e6befb5eb5ebc91",
+      "canonical": "2a6f23f1798c12160a617126e1245c25c3c1e771ad85bb3c7d51c3fb395fba11",
+      "bytes": 147808,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2656,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 7968
+            }
+          ]
+        }
+      },
+      "triangles": 2656,
+      "colourDraws": 1
+    },
+    "plan-keats-walk-l1.glb": {
+      "sha256": "621452511ef028a45b06617532713de05bdac13ca55b39e2edae3e28d91834d6",
+      "canonical": "27c5d97f5fd3443b3a86461f42b4f111f98c22e1099fa8957a84d265a30a7b1b",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-keats-walk-l2.glb": {
+      "sha256": "03d3c7a973ebdaab95114cc106b9aa5c627becc0c61e8f33c52f705bbd74d008",
+      "canonical": "0354464ca32d5bcc5a2b32671c3c350d55d321f91947aa23741fe3b033f7d2ba",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-marlowe-dr-l0.glb": {
+      "sha256": "d7dbbbbc364b45abe67a7cac781f84b357a107bb981500d68ff3273bfd891ab2",
+      "canonical": "d2270c83af711abee7cc9fe7c715760d3045d8000810938ec4e3957ee18c5219",
+      "bytes": 133552,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2392,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 7176
+            }
+          ]
+        }
+      },
+      "triangles": 2392,
+      "colourDraws": 1
+    },
+    "plan-marlowe-dr-l1.glb": {
+      "sha256": "ce8707b28415643787d60311bc7898ef1ab242c669acd16b453fde2ffbdb5dd9",
+      "canonical": "f365030dbdd950c736067da1b2e16231d23b30df518353561706f95f287bf4cb",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-marlowe-dr-l2.glb": {
+      "sha256": "b4c184ed6fbd7372ef77bba4a321a0316bfdd0b8d0e10371a8fd932204971009",
+      "canonical": "99438aef44b4d9ccc60e500101e783462f05510a2a425b8f841c8c2d2b29dde4",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
+    },
+    "plan-menno-st-l0.glb": {
+      "sha256": "159b686ce2a80c3fe19267d2a98c339ade1e61ec29bfbc6f73d64e130a7f4b18",
+      "canonical": "83dd558881bb6a8c7aa7acccaa268fa421190999b271b33711c766e231a0406f",
+      "bytes": 123832,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 2212,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 6636
+            }
+          ]
+        }
+      },
+      "triangles": 2212,
+      "colourDraws": 1
+    },
+    "plan-menno-st-l1.glb": {
+      "sha256": "8cd321ec2158c6e092fbabf5422d58ae78146621161442230c42918479e3ac92",
+      "canonical": "4978214ce1f596c59ec83d6f9d9519574180aac79882c759c86eb58a0ff6079f",
+      "bytes": 111300,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 1980,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 5940
+            }
+          ]
+        }
+      },
+      "triangles": 1980,
+      "colourDraws": 1
+    },
+    "plan-menno-st-l2.glb": {
+      "sha256": "4a0824a6d688b57bb089df8544a5a4fd3e286cad557a887c86eb030b51fd0856",
+      "canonical": "69e530c7349ce91d8c04e71a06238e284164b8a0a5237e1872ecf769ef9ed30a",
+      "bytes": 30504,
+      "textureBytes": 0,
+      "dimensions": [
+        0.6100000143051147,
+        0.2029999941587448,
+        0.006000000284984708
+      ],
+      "contacts": [],
+      "parts": {
+        "panel": {
+          "triangles": 484,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "sheet",
+              "first": 0,
+              "count": 1452
+            }
+          ]
+        }
+      },
+      "triangles": 484,
+      "colourDraws": 1
     }
   },
   "peak": {
@@ -483,6 +1829,104 @@
     },
     "king": {
       "triangles": 16784,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-anatolin-pl": {
+      "triangles": 19632,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-balsam-st": {
+      "triangles": 22256,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-batavia-pl": {
+      "triangles": 21120,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-beverley-st": {
+      "triangles": 21824,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-central-st": {
+      "triangles": 21520,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-dorset-st": {
+      "triangles": 20864,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-euclid-ave": {
+      "triangles": 18320,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-ezra-ave": {
+      "triangles": 15312,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-fountain-st": {
+      "triangles": 21808,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-hemlock-st": {
+      "triangles": 21136,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-karen-walk": {
+      "triangles": 19248,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-keats-walk": {
+      "triangles": 20480,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-marlowe-dr": {
+      "triangles": 19424,
+      "colourDraws": 12,
+      "shadowDraws": 12,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    },
+    "plan-menno-st": {
+      "triangles": 18704,
       "colourDraws": 12,
       "shadowDraws": 12,
       "uniqueTextureBytes": 0,

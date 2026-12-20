@@ -1,3 +1,5 @@
+import streetNames from './street-names.json' with {type:'json'}
+import {panels} from './panels.mjs'
 // These are catalogue specimens, never a claim that a sign is installed at the QA mount.
 export const sources={
   waterloo:{url:'https://www.waterloo.ca/media/ohlgzmwi/600-signage.pdf',page:3,date:'2023-05',accessed:'2026-12-19',observed:'undated',
@@ -24,7 +26,22 @@ export function stop(width,cap=width===758?200:width/3){
       border:calibration?'project':'inferred',cap:calibration?'project':'inferred',font:'project'},
     width,height:width,thickness:3,outline:'octagon',front:{name:'STOP',language:'en',cap},reverse:null})
 }
-export const entries=[
+// Frozen 13 December plan inputs for repeatable fit specimens. Coverage
+// compares the current inventory separately so edits cannot silently disappear.
+export function streetBlade(label){
+  const words=label.split(' ')
+  const direction=['West','East','North','South'].includes(words.at(-1))?words.pop():undefined
+  const suffix=words.pop(),name=words.join(' ')
+  const face=blade('plan-'+label.toLowerCase().replaceAll(' ','-'),name,suffix)
+  face.evidence.text='owner'
+  face.inventoryId=label
+  for(const side of [face.front,face.reverse]){
+    if(direction)side.direction=direction
+    if(label==='Pommel Gate Crescent')side.short=[{suffix:'Cres'}]
+  }
+  return face
+}
+export const entries=[...panels,...streetNames.filter(n=>!['Bricker Ave','Pommel Gate Crescent'].includes(n)).map(streetBlade),
   blade('daleside','Daleside','Pl'),blade('bricker','Bricker','Ave'),blade('lake-louise','Lake Louise','Blvd',914),
   blade('waterton','Waterton','Ct'),blade('king','King','St'),blade('pommel','Pommel Gate','Cres'),
   ...[600,750,758,900,1200].map(n=>stop(n))

@@ -28,7 +28,7 @@ export async function checkedRows(model,rows,folder){
       levels.push(second)
     }
     const {entry,layout,layoutDigest,fontDigest,sourceDigest,fit}=face
-    const summary=layout&&JSON.parse(JSON.stringify(layout,(k,v)=>k==='rings'?undefined:v))
+    const summary=layout&&JSON.parse(JSON.stringify(layout,(k,v)=>k==='rings'||k==='layers'?undefined:v))
     results.push({entry,model,layout:summary,layoutDigest,fontDigest,sourceDigest,fit,levels,
       manifestDigest:sha(readFileSync(join(folder,'set/manifest.json')))})
   }

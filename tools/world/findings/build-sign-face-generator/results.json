@@ -1,0 +1,2961 @@
+{
+  "scope": "Loopback game, desktop 1440x900 DPR 1. Replaced one or four active matrices temporarily. No live placement or headlight adoption.",
+  "capture": {
+    "case": "market-king",
+    "rows": 3,
+    "stills": 4,
+    "movies": 0,
+    "frames": [
+      {
+        "path": "chase/0.png",
+        "bytes": 1622970,
+        "sha256": "43127808f94f1826acd22d4ce367fe36ed57f62779a6ec9ba5aedb243c7fcb10"
+      },
+      {
+        "path": "context/0.png",
+        "bytes": 2663803,
+        "sha256": "601ba5ab1daa6ead1d1e1cfcec6d1b75cd45c82b05e5ef128e1011df43660026"
+      },
+      {
+        "path": "chase/2.png",
+        "bytes": 1622773,
+        "sha256": "295b156e0b08c4961c59d0c572099d0741d682964d4d41c1dc0264ff887c7a7a"
+      },
+      {
+        "path": "context/2.png",
+        "bytes": 2663960,
+        "sha256": "3194d86c319f8391e9b116d9f05805f9a285d0e3b9317ad81d60c0680dbb7e75"
+      }
+    ],
+    "exact": true
+  },
+  "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M1, Unspecified Version)",
+  "seed": 713,
+  "anchor": [
+    -180.7,
+    2.0739999999999985,
+    -21.98
+  ],
+  "active": 4,
+  "installed": 131,
+  "exports": {
+    "catalogue": "36f8d2052046c4e7ea8d3626ed79c2cef0308b3f048fd842189d3f6881eed4ab",
+    "panels": 82,
+    "groups": 53,
+    "clamp": "qa-clamp",
+    "printedFiles": 246,
+    "privateTextures": 0
+  },
+  "books": [
+    {
+      "book": 5,
+      "url": "https://www.library.mto.gov.on.ca/SydneyPLUS/Sydney/Portal/default.aspx?component=AAAAIY&record=d5777174-8f0a-4720-8dd6-476b859b3682",
+      "accessed": "2026-12-19",
+      "count": 310,
+      "drawings": 310,
+      "illustrations": 2,
+      "variants": 445,
+      "tabs": 54,
+      "handed": 22,
+      "reverse": 0,
+      "repeatedDimensionCalls": 53
+    },
+    {
+      "book": 6,
+      "url": "https://www.library.mto.gov.on.ca/SydneyPLUS/Sydney/Portal/default.aspx?component=AAAAIY&record=01770351-8895-4f48-a8b5-62a03145ae1c",
+      "accessed": "2026-12-19",
+      "count": 244,
+      "drawings": 244,
+      "illustrations": 0,
+      "variants": 346,
+      "tabs": 81,
+      "handed": 61,
+      "reverse": 0,
+      "repeatedDimensionCalls": 3
+    },
+    {
+      "book": 7,
+      "url": "https://www.library.mto.gov.on.ca/SydneyPLUS/Sydney/Portal/default.aspx?component=AAAAIY&record=34657287-fb36-43a2-84d7-7dc2c5e0d3a6",
+      "accessed": "2026-12-19",
+      "count": 168,
+      "drawings": 168,
+      "illustrations": 7,
+      "variants": 275,
+      "tabs": 32,
+      "handed": 56,
+      "reverse": 2,
+      "repeatedDimensionCalls": 15
+    }
+  ],
+  "audit": {
+    "required": 1066,
+    "generated": 1066,
+    "missing": [],
+    "extra": [],
+    "duplicates": [],
+    "incomplete": [],
+    "compiled": 1066,
+    "manualCodeGroups": 638,
+    "manualUnmatched": [],
+    "missingContent": 133,
+    "input": {
+      "totalPosts": 1709,
+      "counts": {
+        "bus": 62,
+        "keep": 53,
+        "speed": 11,
+        "stop": 131,
+        "street": 61
+      },
+      "signals": 71,
+      "signalNames": 18,
+      "warnings": [
+        {
+          "index": 19,
+          "p": [
+            992.75,
+            -506.35
+          ],
+          "reason": "missing street name"
+        },
+        {
+          "index": 28,
+          "p": [
+            1029.33,
+            -502.12
+          ],
+          "reason": "missing street name"
+        },
+        {
+          "index": 57,
+          "p": [
+            802.39,
+            945.5
+          ],
+          "reason": "missing street name"
+        },
+        {
+          "index": 61,
+          "p": [
+            830.4,
+            948.43
+          ],
+          "reason": "missing street name"
+        }
+      ],
+      "speeds": {
+        "40": 5,
+        "50": 1,
+        "60": 5
+      },
+      "atlas": 4624,
+      "art": 616,
+      "names": 43,
+      "candidates": 389
+    },
+    "shortForms": [
+      "Pommel Gate Crescent"
+    ],
+    "uninstalledConsumers": [
+      "bicycle-route-signs",
+      "billboards-and-transit-ads",
+      "bus-stop-signs",
+      "campus-wayfinding-signs",
+      "church-and-school-letter-boards",
+      "city-gateway-signs",
+      "construction-barriers-and-hoarding",
+      "construction-signs-and-flaggers",
+      "development-notice-boards",
+      "heritage-plaques-and-markers",
+      "highway-guide-signs",
+      "kitchener-district-and-heritage-street-signs",
+      "neighbourhood-entry-signs",
+      "park-and-trail-signs",
+      "parking-signs",
+      "pylon-and-monument-signs",
+      "rail-crossing-signals-and-gates",
+      "real-estate-and-boulevard-signs",
+      "regulatory-signs",
+      "stormwater-pond-signs",
+      "street-name-signs",
+      "traffic-signals",
+      "warning-signs"
+    ],
+    "contracts": 23,
+    "faults": {
+      "missing": [
+        "6/Wb-1/1200x1200/en/-/2001-07/front",
+        "6/Wb-1/750x750/en/-/2001-07/front",
+        "6/Wb-1/900x900/en/-/2001-07/front"
+      ],
+      "duplicate": [
+        "5/Rb-25L/600x750/en/L/2023-11/front",
+        "5/Rb-25L/600x900/en/L/2023-11/front",
+        "5/Rb-25L/900x1200/en/L/2023-11/front"
+      ],
+      "omitted": [
+        "7/TC-22/450x450/en/-/2022-04/reverse"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "id": 6,
+      "captures": 37,
+      "restored": true,
+      "cleanup": {
+        "generation": 11,
+        "beamRevision": 0,
+        "owners": 0,
+        "pending": 0,
+        "listeners": 0
+      },
+      "timers": 0
+    },
+    {
+      "id": 7,
+      "captures": 71,
+      "restored": true,
+      "cleanup": {
+        "generation": 18,
+        "beamRevision": 0,
+        "owners": 0,
+        "pending": 0,
+        "listeners": 0
+      },
+      "timers": 0
+    },
+    {
+      "id": 8,
+      "captures": 75,
+      "restored": true,
+      "cleanup": {
+        "generation": 5,
+        "beamRevision": 31,
+        "owners": 0,
+        "pending": 0,
+        "listeners": 0
+      },
+      "timers": 0
+    },
+    {
+      "id": 9,
+      "captures": 9,
+      "restored": true,
+      "cleanup": {
+        "generation": 66,
+        "beamRevision": 0,
+        "owners": 0,
+        "pending": 0,
+        "listeners": 0
+      },
+      "timers": 0
+    }
+  ],
+  "cuts": [
+    {
+      "at": 8,
+      "id": "wb-1-en-750-750",
+      "theoretical": 1060.6601717798214,
+      "cut": 1027.57925369278
+    },
+    {
+      "at": 8,
+      "id": "tc-1-en-900-900",
+      "theoretical": 1272.7922061357856,
+      "cut": 1231.2800188354327
+    }
+  ],
+  "controls": {
+    "faults": {
+      "missing": [
+        "6/Wb-1/1200x1200/en/-/2001-07/front",
+        "6/Wb-1/750x750/en/-/2001-07/front",
+        "6/Wb-1/900x900/en/-/2001-07/front"
+      ],
+      "duplicate": [
+        "5/Rb-25L/600x750/en/L/2023-11/front",
+        "5/Rb-25L/600x900/en/L/2023-11/front",
+        "5/Rb-25L/900x1200/en/L/2023-11/front"
+      ],
+      "omitted": [
+        "7/TC-22/450x450/en/-/2022-04/reverse"
+      ]
+    },
+    "restored": true,
+    "anchors": 140293060,
+    "routes": 1740994050,
+    "streets": 2889508175
+  },
+  "quality": {
+    "pairs": 30,
+    "nonempty": 24,
+    "verifiedFaults": true,
+    "views": [
+      {
+        "id": "stop-758",
+        "scenario": "C",
+        "pixels": 6420,
+        "extent": 94,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          742,
+          742
+        ]
+      },
+      {
+        "id": "stop-758",
+        "scenario": "W",
+        "pixels": 1045,
+        "extent": 44,
+        "trial": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 1,
+        "triangles": [
+          742,
+          734
+        ]
+      },
+      {
+        "id": "stop-758",
+        "scenario": "B",
+        "pixels": 12074,
+        "extent": 127,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          742,
+          742
+        ]
+      },
+      {
+        "id": "stop-758",
+        "scenario": "F1",
+        "pixels": 226,
+        "extent": 44,
+        "trial": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 1,
+        "triangles": [
+          742,
+          734
+        ]
+      },
+      {
+        "id": "stop-758",
+        "scenario": "F2",
+        "pixels": 0,
+        "extent": 10,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          742,
+          742
+        ]
+      },
+      {
+        "id": "stop-758",
+        "scenario": "F3",
+        "pixels": 0,
+        "extent": 4,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          742,
+          742
+        ]
+      },
+      {
+        "id": "stop-758",
+        "scenario": "Night",
+        "pixels": 6420,
+        "extent": 94,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          742,
+          742
+        ]
+      },
+      {
+        "id": "stop-758",
+        "scenario": "Night-beam",
+        "pixels": 6420,
+        "extent": 94,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          742,
+          742
+        ]
+      },
+      {
+        "id": "stop-758",
+        "scenario": "Rain",
+        "pixels": 6420,
+        "extent": 94,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          742,
+          742
+        ]
+      },
+      {
+        "id": "stop-758",
+        "scenario": "Rain-beam",
+        "pixels": 6420,
+        "extent": 94,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          742,
+          742
+        ]
+      },
+      {
+        "id": "market-king",
+        "scenario": "C",
+        "pixels": 3820,
+        "extent": 118,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          5216,
+          5216
+        ]
+      },
+      {
+        "id": "market-king",
+        "scenario": "W",
+        "pixels": 625,
+        "extent": 49,
+        "trial": {
+          "max": 145,
+          "mask": 0,
+          "changed": 58,
+          "pass": false
+        },
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          5216,
+          5216
+        ]
+      },
+      {
+        "id": "market-king",
+        "scenario": "B",
+        "pixels": 7094,
+        "extent": 162,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          5216,
+          5216
+        ]
+      },
+      {
+        "id": "market-king",
+        "scenario": "F1",
+        "pixels": 126,
+        "extent": 55,
+        "trial": {
+          "max": 44,
+          "mask": 0,
+          "changed": 51,
+          "pass": false
+        },
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          5216,
+          5216
+        ]
+      },
+      {
+        "id": "market-king",
+        "scenario": "F2",
+        "pixels": 0,
+        "extent": 13,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          5216,
+          5216
+        ]
+      },
+      {
+        "id": "market-king",
+        "scenario": "F3",
+        "pixels": 0,
+        "extent": 5,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          5216,
+          5216
+        ]
+      },
+      {
+        "id": "market-king",
+        "scenario": "Night",
+        "pixels": 3820,
+        "extent": 118,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          5216,
+          5216
+        ]
+      },
+      {
+        "id": "market-king",
+        "scenario": "Night-beam",
+        "pixels": 3820,
+        "extent": 118,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          5216,
+          5216
+        ]
+      },
+      {
+        "id": "market-king",
+        "scenario": "Rain",
+        "pixels": 3820,
+        "extent": 118,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          5216,
+          5216
+        ]
+      },
+      {
+        "id": "market-king",
+        "scenario": "Rain-beam",
+        "pixels": 3820,
+        "extent": 118,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          5216,
+          5216
+        ]
+      },
+      {
+        "id": "daleside",
+        "scenario": "C",
+        "pixels": 1633,
+        "extent": 73,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          3056,
+          3056
+        ]
+      },
+      {
+        "id": "daleside",
+        "scenario": "W",
+        "pixels": 276,
+        "extent": 30,
+        "trial": {
+          "max": 57,
+          "mask": 0,
+          "changed": 6,
+          "pass": false
+        },
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          3056,
+          3056
+        ]
+      },
+      {
+        "id": "daleside",
+        "scenario": "B",
+        "pixels": 3161,
+        "extent": 100,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          3056,
+          3056
+        ]
+      },
+      {
+        "id": "daleside",
+        "scenario": "F1",
+        "pixels": 66,
+        "extent": 34,
+        "trial": {
+          "max": 1,
+          "mask": 0,
+          "changed": 3,
+          "pass": true
+        },
+        "result": {
+          "max": 1,
+          "mask": 0,
+          "changed": 3,
+          "pass": true
+        },
+        "selected": 1,
+        "triangles": [
+          3056,
+          1992
+        ]
+      },
+      {
+        "id": "daleside",
+        "scenario": "F2",
+        "pixels": 0,
+        "extent": 8,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          3056,
+          3056
+        ]
+      },
+      {
+        "id": "daleside",
+        "scenario": "F3",
+        "pixels": 0,
+        "extent": 3,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          3056,
+          3056
+        ]
+      },
+      {
+        "id": "daleside",
+        "scenario": "Night",
+        "pixels": 1633,
+        "extent": 73,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          3056,
+          3056
+        ]
+      },
+      {
+        "id": "daleside",
+        "scenario": "Night-beam",
+        "pixels": 1633,
+        "extent": 73,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          3056,
+          3056
+        ]
+      },
+      {
+        "id": "daleside",
+        "scenario": "Rain",
+        "pixels": 1633,
+        "extent": 73,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          3056,
+          3056
+        ]
+      },
+      {
+        "id": "daleside",
+        "scenario": "Rain-beam",
+        "pixels": 1633,
+        "extent": 73,
+        "trial": null,
+        "result": {
+          "max": 0,
+          "mask": 0,
+          "changed": 0,
+          "pass": true
+        },
+        "selected": 0,
+        "triangles": [
+          3056,
+          3056
+        ]
+      }
+    ],
+    "proofs": [
+      {
+        "id": "stop-758",
+        "scenario": "W",
+        "proof": {
+          "level": 1,
+          "digest": "90cd910a923de631b7a8d0521e18aa8a9ff09a8653abdc16f309c864042112e0",
+          "full": "fa39edff959d445b658c40b1c5aad7235603423a6c31b6a3ba4b687215d2e920",
+          "extent": 44,
+          "signature": "[1440,900,\"fine\",\"eye\",\"W\",[0.8823529411764706,-0.14711601702023347,0.44700130283180856,0,2.7755575615628914e-17,0.9498777685175931,0.3126215361679961,0,-0.47058823529411764,-0.2758425319129378,0.838127442809641,0,149.09764705882355,-34.616929618908046,80.64975998899224,1],[1.2006138293569786,0,0,0,0,1.920982126971166,0,0,0,0,-1.000083203461264,-1,0,0,-0.10400432657998572,0],[0.9447701804520703,0,-0.32773359017434056,0,0,1,0,0,0.32773359017434056,0,0.9447701804520703,0,-180.68656292280284,2.0739999999999985,-21.941264422601467,1],\"[null,true,\\\"qa-crossing\\\",{\\\"stickers\\\":[],\\\"attempts\\\":[],\\\"omissions\\\":0,\\\"corner\\\":null,\\\"seed\\\":713,\\\"revision\\\":0,\\\"wear\\\":\\\"clean\\\",\\\"fade\\\":0,\\\"damage\\\":0,\\\"missing\\\":[],\\\"inferred\\\":false},null,{},{\\\"wetness\\\":0,\\\"snow\\\":0},1,true]\"]"
+        }
+      },
+      {
+        "id": "stop-758",
+        "scenario": "F1",
+        "proof": {
+          "level": 1,
+          "digest": "90cd910a923de631b7a8d0521e18aa8a9ff09a8653abdc16f309c864042112e0",
+          "full": "fa39edff959d445b658c40b1c5aad7235603423a6c31b6a3ba4b687215d2e920",
+          "extent": 44,
+          "signature": "[1440,900,\"fine\",\"eye\",\"F1\",[0.9447386065426067,-0.3278245953371009,9.901344658723206e-17,0,2.0348155094540428e-17,2.279720313362614e-16,1,0,-0.32782459533710095,-0.9447386065426067,2.0067515030263586e-16,0,164.51450783243092,-77.4096680825659,-18.35282499999998,1],[1.2006138293569786,0,0,0,0,1.920982126971166,0,0,0,0,-1.000083203461264,-1,0,0,-0.10400432657998572,0],[0.9447701804520703,0,-0.32773359017434056,0,0,1,0,0,0.32773359017434056,0,0.9447701804520703,0,-180.68656292280284,2.0739999999999985,-21.941264422601467,1],\"[null,true,\\\"qa-crossing\\\",{\\\"stickers\\\":[],\\\"attempts\\\":[],\\\"omissions\\\":0,\\\"corner\\\":null,\\\"seed\\\":713,\\\"revision\\\":0,\\\"wear\\\":\\\"clean\\\",\\\"fade\\\":0,\\\"damage\\\":0,\\\"missing\\\":[],\\\"inferred\\\":false},null,{},{\\\"wetness\\\":0,\\\"snow\\\":0},3,true]\"]"
+        }
+      },
+      {
+        "id": "daleside",
+        "scenario": "F1",
+        "proof": {
+          "level": 1,
+          "digest": "82b0c7ed41fa3fd3af3cc9a82f2a2ddf0494900b1beea650e362ec7f7c2c5188",
+          "full": "eedb86d22a9fbe3f6b195191513f871d92f5858f78cb316b1ee2659fa85f80a6",
+          "extent": 34,
+          "signature": "[1440,900,\"fine\",\"eye\",\"F1\",[0.9447386065426067,-0.3278245953371009,9.901344658723206e-17,0,2.0348155094540428e-17,2.279720313362614e-16,1,0,-0.32782459533710095,-0.9447386065426067,2.0067515030263586e-16,0,164.51450783243092,-77.4096680825659,-18.35282499999998,1],[1.2006138293569786,0,0,0,0,1.920982126971166,0,0,0,0,-1.000083203461264,-1,0,0,-0.10400432657998572,0],[0.9447701804520703,0,-0.32773359017434056,0,0,1,0,0,0.32773359017434056,0,0.9447701804520703,0,-180.68656292280284,2.0739999999999985,-21.941264422601467,1],\"[null,true,\\\"qa-crossing\\\",{\\\"stickers\\\":[],\\\"attempts\\\":[],\\\"omissions\\\":0,\\\"corner\\\":null,\\\"seed\\\":713,\\\"revision\\\":0,\\\"wear\\\":\\\"clean\\\",\\\"fade\\\":0,\\\"damage\\\":0,\\\"missing\\\":[],\\\"inferred\\\":false},null,{},{\\\"wetness\\\":0,\\\"snow\\\":0},23,true]\"]"
+        }
+      }
+    ]
+  },
+  "measurements": {
+    "format": "Rows in order original, idle, empty, four. Columns are calls, triangles, median ms, 95th percentile ms and shared texture count. Times are sorted 20-draw samples after five warmups.",
+    "masks": [
+      [
+        512,
+        4194624,
+        16777200
+      ],
+      [
+        1024,
+        16777536,
+        67108848
+      ]
+    ],
+    "materials": {
+      "generation": 1,
+      "owners": 1,
+      "listeners": 1,
+      "timers": 0,
+      "peak": 6991040,
+      "bytes": 6991040,
+      "arrays": 2,
+      "levels": 10,
+      "compressed": true,
+      "status": {
+        "event": "materialsReady",
+        "generation": 1,
+        "version": 1,
+        "family": null,
+        "reason": null
+      },
+      "bindings": 24,
+      "descriptor": null,
+      "samplers": 16,
+      "textures": 94
+    },
+    "first": [
+      {
+        "pose": "C",
+        "original": [
+          31,
+          32,
+          32,
+          32,
+          32,
+          32,
+          33,
+          33,
+          33,
+          33,
+          34,
+          34,
+          34,
+          34,
+          34,
+          35,
+          35,
+          35,
+          35,
+          38
+        ],
+        "simultaneous": [
+          30,
+          31,
+          31,
+          32,
+          32,
+          32,
+          33,
+          33,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          35,
+          35,
+          35,
+          36,
+          36,
+          36
+        ],
+        "counters": [
+          [
+            226,
+            2175114,
+            33,
+            35,
+            97
+          ],
+          [
+            226,
+            2175114,
+            30,
+            33,
+            97
+          ],
+          [
+            224,
+            2172746,
+            34,
+            36,
+            97
+          ],
+          [
+            232,
+            2178682,
+            34,
+            36,
+            97
+          ]
+        ],
+        "paired": {
+          "median": 1,
+          "p95": 1,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "W",
+        "original": [
+          38,
+          38,
+          39,
+          39,
+          39,
+          39,
+          39,
+          40,
+          40,
+          40,
+          41,
+          41,
+          41,
+          41,
+          42,
+          42,
+          43,
+          44,
+          45,
+          47
+        ],
+        "simultaneous": [
+          39,
+          39,
+          40,
+          41,
+          41,
+          43,
+          43,
+          43,
+          43,
+          43,
+          43,
+          43,
+          44,
+          44,
+          44,
+          48,
+          49,
+          50,
+          51,
+          51
+        ],
+        "counters": [
+          [
+            233,
+            2116714,
+            40,
+            45,
+            97
+          ],
+          [
+            233,
+            2116714,
+            40,
+            43,
+            97
+          ],
+          [
+            231,
+            2114346,
+            42,
+            45,
+            97
+          ],
+          [
+            239,
+            2120282,
+            43,
+            51,
+            97
+          ]
+        ],
+        "paired": {
+          "median": 3,
+          "p95": 6,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": false
+      },
+      {
+        "pose": "B",
+        "original": [
+          31,
+          33,
+          33,
+          33,
+          34,
+          34,
+          34,
+          34,
+          35,
+          36,
+          36,
+          36,
+          36,
+          36,
+          36,
+          36,
+          37,
+          38,
+          40,
+          40
+        ],
+        "simultaneous": [
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          33,
+          33,
+          33,
+          33,
+          34
+        ],
+        "counters": [
+          [
+            284,
+            2378675,
+            36,
+            40,
+            97
+          ],
+          [
+            284,
+            2378675,
+            33,
+            40,
+            97
+          ],
+          [
+            282,
+            2376307,
+            31,
+            35,
+            97
+          ],
+          [
+            287,
+            2380017,
+            32,
+            33,
+            97
+          ]
+        ],
+        "paired": {
+          "median": -4,
+          "p95": -7,
+          "calls": 5,
+          "triangles": 3710
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "F1",
+        "original": [
+          22,
+          23,
+          23,
+          23,
+          23,
+          24,
+          24,
+          25,
+          25,
+          25,
+          25,
+          25,
+          25,
+          25,
+          25,
+          26,
+          26,
+          26,
+          26,
+          29
+        ],
+        "simultaneous": [
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          23,
+          23,
+          23,
+          23,
+          23,
+          24,
+          25
+        ],
+        "counters": [
+          [
+            156,
+            1742688,
+            25,
+            26,
+            97
+          ],
+          [
+            156,
+            1742688,
+            25,
+            26,
+            97
+          ],
+          [
+            154,
+            1740320,
+            25,
+            26,
+            97
+          ],
+          [
+            159,
+            1744030,
+            22,
+            24,
+            97
+          ]
+        ],
+        "paired": {
+          "median": -3,
+          "p95": -2,
+          "calls": 5,
+          "triangles": 3710
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "F2",
+        "original": [
+          29,
+          30,
+          30,
+          31,
+          31,
+          32,
+          32,
+          33,
+          33,
+          33,
+          33,
+          33,
+          34,
+          34,
+          34,
+          34,
+          35,
+          35,
+          36,
+          36
+        ],
+        "simultaneous": [
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          33,
+          34,
+          34,
+          36,
+          36,
+          36,
+          37,
+          37,
+          39,
+          39
+        ],
+        "counters": [
+          [
+            197,
+            1943592,
+            33,
+            36,
+            97
+          ],
+          [
+            197,
+            1943592,
+            29,
+            31,
+            97
+          ],
+          [
+            195,
+            1941224,
+            32,
+            35,
+            97
+          ],
+          [
+            203,
+            1947160,
+            32,
+            39,
+            97
+          ]
+        ],
+        "paired": {
+          "median": -1,
+          "p95": 3,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "F3",
+        "original": [
+          38,
+          39,
+          39,
+          40,
+          40,
+          40,
+          40,
+          41,
+          42,
+          42,
+          42,
+          45,
+          45,
+          45,
+          45,
+          46,
+          46,
+          48,
+          48,
+          49
+        ],
+        "simultaneous": [
+          39,
+          40,
+          41,
+          41,
+          41,
+          41,
+          42,
+          42,
+          43,
+          43,
+          44,
+          44,
+          44,
+          44,
+          45,
+          45,
+          46,
+          46,
+          46,
+          47
+        ],
+        "counters": [
+          [
+            307,
+            2410325,
+            42,
+            48,
+            97
+          ],
+          [
+            307,
+            2410325,
+            40,
+            44,
+            97
+          ],
+          [
+            305,
+            2407957,
+            41,
+            44,
+            97
+          ],
+          [
+            313,
+            2413893,
+            43,
+            46,
+            97
+          ]
+        ],
+        "paired": {
+          "median": 1,
+          "p95": -2,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "Night",
+        "original": [
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32
+        ],
+        "simultaneous": [
+          31,
+          31,
+          31,
+          32,
+          33,
+          33,
+          33,
+          34,
+          34,
+          34,
+          35,
+          35,
+          35,
+          36,
+          36,
+          36,
+          37,
+          37,
+          40,
+          41
+        ],
+        "counters": [
+          [
+            235,
+            2216476,
+            31,
+            32,
+            97
+          ],
+          [
+            235,
+            2216476,
+            32,
+            34,
+            97
+          ],
+          [
+            233,
+            2214108,
+            31,
+            34,
+            97
+          ],
+          [
+            241,
+            2220044,
+            34,
+            40,
+            97
+          ]
+        ],
+        "paired": {
+          "median": 3,
+          "p95": 8,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": false
+      },
+      {
+        "pose": "Rain",
+        "original": [
+          32,
+          32,
+          33,
+          33,
+          33,
+          33,
+          33,
+          33,
+          34,
+          35,
+          36,
+          36,
+          36,
+          37,
+          37,
+          37,
+          38,
+          39,
+          39,
+          42
+        ],
+        "simultaneous": [
+          30,
+          30,
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          33,
+          36
+        ],
+        "counters": [
+          [
+            237,
+            2253904,
+            35,
+            39,
+            99
+          ],
+          [
+            237,
+            2253904,
+            31,
+            36,
+            99
+          ],
+          [
+            235,
+            2251536,
+            32,
+            37,
+            99
+          ],
+          [
+            243,
+            2257472,
+            31,
+            33,
+            99
+          ]
+        ],
+        "paired": {
+          "median": -4,
+          "p95": -6,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      }
+    ],
+    "second": [
+      {
+        "pose": "C",
+        "original": [
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          33,
+          33,
+          33,
+          33,
+          33,
+          34,
+          36,
+          36,
+          36,
+          37,
+          38,
+          39,
+          39
+        ],
+        "simultaneous": [
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          32,
+          33,
+          33,
+          34,
+          34,
+          35,
+          35,
+          35,
+          36,
+          36
+        ],
+        "counters": [
+          [
+            226,
+            2175114,
+            33,
+            39,
+            94
+          ],
+          [
+            226,
+            2175114,
+            33,
+            36,
+            94
+          ],
+          [
+            224,
+            2172746,
+            34,
+            38,
+            94
+          ],
+          [
+            232,
+            2178682,
+            32,
+            36,
+            94
+          ]
+        ],
+        "paired": {
+          "median": -1,
+          "p95": -3,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "W",
+        "original": [
+          39,
+          39,
+          39,
+          39,
+          39,
+          40,
+          40,
+          40,
+          41,
+          42,
+          42,
+          42,
+          42,
+          42,
+          43,
+          43,
+          44,
+          44,
+          44,
+          53
+        ],
+        "simultaneous": [
+          40,
+          41,
+          43,
+          43,
+          43,
+          51,
+          53,
+          56,
+          56,
+          58,
+          60,
+          64,
+          65,
+          67,
+          75,
+          80,
+          83,
+          83,
+          85,
+          85
+        ],
+        "counters": [
+          [
+            233,
+            2116714,
+            42,
+            44,
+            94
+          ],
+          [
+            233,
+            2116714,
+            39,
+            43,
+            94
+          ],
+          [
+            231,
+            2114346,
+            42,
+            56,
+            94
+          ],
+          [
+            239,
+            2120282,
+            58,
+            85,
+            94
+          ]
+        ],
+        "paired": {
+          "median": 16,
+          "p95": 41,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": false
+      },
+      {
+        "pose": "B",
+        "original": [
+          31,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          33,
+          33,
+          34,
+          34,
+          35,
+          35,
+          36,
+          36,
+          36,
+          37,
+          38,
+          50,
+          75
+        ],
+        "simultaneous": [
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          33,
+          33,
+          33,
+          35,
+          35,
+          36,
+          37,
+          37,
+          39,
+          40
+        ],
+        "counters": [
+          [
+            284,
+            2378675,
+            34,
+            50,
+            94
+          ],
+          [
+            284,
+            2378675,
+            33,
+            38,
+            94
+          ],
+          [
+            282,
+            2376307,
+            32,
+            35,
+            94
+          ],
+          [
+            287,
+            2380017,
+            32,
+            39,
+            94
+          ]
+        ],
+        "paired": {
+          "median": -2,
+          "p95": -11,
+          "calls": 5,
+          "triangles": 3710
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "F1",
+        "original": [
+          22,
+          23,
+          23,
+          23,
+          23,
+          23,
+          23,
+          23,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          26,
+          26,
+          26,
+          26,
+          26,
+          26
+        ],
+        "simultaneous": [
+          21,
+          21,
+          21,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          23,
+          23,
+          23,
+          23,
+          23,
+          23
+        ],
+        "counters": [
+          [
+            157,
+            1742690,
+            24,
+            26,
+            94
+          ],
+          [
+            157,
+            1742690,
+            24,
+            29,
+            94
+          ],
+          [
+            155,
+            1740322,
+            22,
+            23,
+            94
+          ],
+          [
+            160,
+            1744032,
+            22,
+            23,
+            94
+          ]
+        ],
+        "paired": {
+          "median": -2,
+          "p95": -3,
+          "calls": 5,
+          "triangles": 3710
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "F2",
+        "original": [
+          29,
+          29,
+          29,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          32,
+          33
+        ],
+        "simultaneous": [
+          29,
+          29,
+          29,
+          29,
+          29,
+          29,
+          29,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32
+        ],
+        "counters": [
+          [
+            197,
+            1943592,
+            31,
+            32,
+            94
+          ],
+          [
+            197,
+            1943592,
+            31,
+            36,
+            94
+          ],
+          [
+            195,
+            1941224,
+            30,
+            32,
+            94
+          ],
+          [
+            203,
+            1947160,
+            30,
+            32,
+            94
+          ]
+        ],
+        "paired": {
+          "median": -1,
+          "p95": 0,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "F3",
+        "original": [
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          40,
+          41
+        ],
+        "simultaneous": [
+          37,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          38,
+          39,
+          39,
+          40,
+          40,
+          40,
+          40,
+          41
+        ],
+        "counters": [
+          [
+            307,
+            2410325,
+            38,
+            40,
+            94
+          ],
+          [
+            307,
+            2410325,
+            39,
+            40,
+            94
+          ],
+          [
+            305,
+            2407957,
+            39,
+            41,
+            94
+          ],
+          [
+            313,
+            2413893,
+            38,
+            40,
+            94
+          ]
+        ],
+        "paired": {
+          "median": 0,
+          "p95": 0,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "Night",
+        "original": [
+          29,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          31,
+          31,
+          31,
+          33
+        ],
+        "simultaneous": [
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          33,
+          33
+        ],
+        "counters": [
+          [
+            235,
+            2216476,
+            30,
+            31,
+            94
+          ],
+          [
+            235,
+            2216476,
+            30,
+            30,
+            94
+          ],
+          [
+            233,
+            2214108,
+            31,
+            33,
+            94
+          ],
+          [
+            241,
+            2220044,
+            32,
+            33,
+            94
+          ]
+        ],
+        "paired": {
+          "median": 2,
+          "p95": 2,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "Rain",
+        "original": [
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          33,
+          33,
+          33,
+          34
+        ],
+        "simultaneous": [
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          32,
+          33
+        ],
+        "counters": [
+          [
+            237,
+            2253904,
+            31,
+            33,
+            96
+          ],
+          [
+            237,
+            2253904,
+            31,
+            32,
+            96
+          ],
+          [
+            235,
+            2251536,
+            30,
+            31,
+            96
+          ],
+          [
+            243,
+            2257472,
+            31,
+            32,
+            96
+          ]
+        ],
+        "paired": {
+          "median": 0,
+          "p95": -1,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      }
+    ],
+    "repeat": [
+      {
+        "pose": "C",
+        "original": [
+          29,
+          29,
+          30,
+          30,
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          33,
+          33,
+          34,
+          35
+        ],
+        "simultaneous": [
+          31,
+          32,
+          32,
+          32,
+          33,
+          33,
+          33,
+          34,
+          34,
+          35,
+          35,
+          35,
+          35,
+          35,
+          35,
+          36,
+          36,
+          36,
+          36,
+          37
+        ],
+        "counters": [
+          [
+            226,
+            2175114,
+            31,
+            34,
+            94
+          ],
+          [
+            226,
+            2175114,
+            33,
+            34,
+            94
+          ],
+          [
+            224,
+            2172746,
+            33,
+            35,
+            94
+          ],
+          [
+            232,
+            2178682,
+            35,
+            36,
+            94
+          ]
+        ],
+        "paired": {
+          "median": 4,
+          "p95": 2,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": false
+      },
+      {
+        "pose": "W",
+        "original": [
+          37,
+          38,
+          38,
+          38,
+          38,
+          38,
+          39,
+          39,
+          39,
+          40,
+          40,
+          40,
+          41,
+          41,
+          43,
+          43,
+          43,
+          44,
+          45,
+          45
+        ],
+        "simultaneous": [
+          37,
+          37,
+          37,
+          37,
+          37,
+          37,
+          38,
+          38,
+          38,
+          39,
+          39,
+          39,
+          40,
+          40,
+          40,
+          40,
+          40,
+          40,
+          41,
+          41
+        ],
+        "counters": [
+          [
+            233,
+            2116714,
+            40,
+            45,
+            94
+          ],
+          [
+            233,
+            2116714,
+            44,
+            46,
+            94
+          ],
+          [
+            231,
+            2114346,
+            38,
+            39,
+            94
+          ],
+          [
+            239,
+            2120282,
+            39,
+            41,
+            94
+          ]
+        ],
+        "paired": {
+          "median": -1,
+          "p95": -4,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "B",
+        "original": [
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          32,
+          33,
+          33,
+          33,
+          34,
+          34
+        ],
+        "simultaneous": [
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          32,
+          32,
+          33,
+          33,
+          34,
+          34,
+          35,
+          35,
+          36,
+          37,
+          37
+        ],
+        "counters": [
+          [
+            284,
+            2378675,
+            32,
+            34,
+            94
+          ],
+          [
+            284,
+            2378675,
+            32,
+            34,
+            94
+          ],
+          [
+            282,
+            2376307,
+            31,
+            32,
+            94
+          ],
+          [
+            287,
+            2380017,
+            32,
+            37,
+            94
+          ]
+        ],
+        "paired": {
+          "median": 0,
+          "p95": 3,
+          "calls": 5,
+          "triangles": 3710
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "F1",
+        "original": [
+          21,
+          21,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          23,
+          23,
+          23,
+          23,
+          23,
+          23,
+          23,
+          24
+        ],
+        "simultaneous": [
+          21,
+          21,
+          22,
+          22,
+          22,
+          22,
+          22,
+          22,
+          23,
+          23,
+          23,
+          23,
+          23,
+          23,
+          23,
+          23,
+          24,
+          25,
+          25,
+          28
+        ],
+        "counters": [
+          [
+            157,
+            1742690,
+            22,
+            23,
+            94
+          ],
+          [
+            157,
+            1742690,
+            22,
+            24,
+            94
+          ],
+          [
+            155,
+            1740322,
+            22,
+            23,
+            94
+          ],
+          [
+            160,
+            1744032,
+            23,
+            25,
+            94
+          ]
+        ],
+        "paired": {
+          "median": 1,
+          "p95": 2,
+          "calls": 5,
+          "triangles": 3710
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "F2",
+        "original": [
+          29,
+          29,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          32,
+          33
+        ],
+        "simultaneous": [
+          29,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          34
+        ],
+        "counters": [
+          [
+            197,
+            1943592,
+            30,
+            32,
+            94
+          ],
+          [
+            197,
+            1943592,
+            31,
+            34,
+            94
+          ],
+          [
+            195,
+            1941224,
+            33,
+            40,
+            94
+          ],
+          [
+            203,
+            1947160,
+            30,
+            32,
+            94
+          ]
+        ],
+        "paired": {
+          "median": 0,
+          "p95": 0,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "F3",
+        "original": [
+          37,
+          38,
+          38,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          40,
+          41,
+          41,
+          42,
+          42
+        ],
+        "simultaneous": [
+          38,
+          38,
+          38,
+          38,
+          38,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          39,
+          40,
+          40,
+          40,
+          41,
+          41
+        ],
+        "counters": [
+          [
+            307,
+            2410325,
+            39,
+            42,
+            94
+          ],
+          [
+            307,
+            2410325,
+            38,
+            39,
+            94
+          ],
+          [
+            305,
+            2407957,
+            39,
+            40,
+            94
+          ],
+          [
+            313,
+            2413893,
+            39,
+            41,
+            94
+          ]
+        ],
+        "paired": {
+          "median": 0,
+          "p95": -1,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "Night",
+        "original": [
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          30,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          31,
+          32,
+          33
+        ],
+        "simultaneous": [
+          32,
+          32,
+          32,
+          33,
+          33,
+          33,
+          33,
+          33,
+          33,
+          33,
+          33,
+          33,
+          34,
+          34,
+          34,
+          34,
+          34,
+          35,
+          35,
+          37
+        ],
+        "counters": [
+          [
+            235,
+            2216476,
+            31,
+            32,
+            94
+          ],
+          [
+            235,
+            2216476,
+            33,
+            35,
+            94
+          ],
+          [
+            233,
+            2214108,
+            32,
+            41,
+            94
+          ],
+          [
+            241,
+            2220044,
+            33,
+            35,
+            94
+          ]
+        ],
+        "paired": {
+          "median": 2,
+          "p95": 3,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      },
+      {
+        "pose": "Rain",
+        "original": [
+          32,
+          32,
+          33,
+          33,
+          33,
+          33,
+          33,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          35,
+          35,
+          35,
+          36,
+          37,
+          37,
+          47
+        ],
+        "simultaneous": [
+          32,
+          32,
+          33,
+          33,
+          33,
+          33,
+          33,
+          33,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          34,
+          35,
+          37,
+          39
+        ],
+        "counters": [
+          [
+            237,
+            2253904,
+            34,
+            37,
+            96
+          ],
+          [
+            237,
+            2253904,
+            32,
+            35,
+            96
+          ],
+          [
+            235,
+            2251536,
+            33,
+            35,
+            96
+          ],
+          [
+            243,
+            2257472,
+            34,
+            37,
+            96
+          ]
+        ],
+        "paired": {
+          "median": 0,
+          "p95": 0,
+          "calls": 8,
+          "triangles": 5936
+        },
+        "withinTiming": true
+      }
+    ]
+  }
+}

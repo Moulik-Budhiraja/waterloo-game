@@ -8,6 +8,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import uharfbuzz as hb
+import pathops
 from fontTools.merge import Merger
 from fontTools.pens.basePen import BasePen
 from fontTools.pens.boundsPen import BoundsPen
@@ -42,9 +43,11 @@ class Curves(BasePen):
 
 @lru_cache
 def face(family):
+    weight = 600 if family == 'inter-600' else 700
+    family = 'inter' if weight == 600 else family
     if family not in ('barlow-condensed', 'inter'):
         raise ValueError('unregistered font')
-    paths = [str(root/'fonts'/f'{family}-{s}-700-normal.woff2') for s in ('latin', 'latin-ext')]
+    paths = [str(root/'fonts'/f'{family}-{s}-{weight}-normal.woff2') for s in ('latin', 'latin-ext')]
     font = Merger().merge(paths)
     font.flavor = None
     data = io.BytesIO()
@@ -68,16 +71,22 @@ def shape(text, family, language):
     buf.language = language
     hb.shape(shaper, buf, {'kern': True})
     paths, bounds = Curves(glyphs), BoundsPen(glyphs)
+    # Inter builds some letters (D, 4) from overlapping components.
+    # Resolve their nonzero fill before partitioning by contour parity.
+    union = pathops.Path() if family.startswith('inter') else None
+    pen = union.getPen(glyphs) if union is not None else paths
     x = y = 0
     for info, pos in zip(buf.glyph_infos, buf.glyph_positions):
         if not info.codepoint:
             raise ValueError('missing-glyph '+text)
         glyph = glyphs[font.getGlyphName(info.codepoint)]
         transform = (1, 0, 0, 1, x+pos.x_offset, y+pos.y_offset)
-        for pen in (paths, bounds):
-            glyph.draw(TransformPen(pen, transform))
+        for target in (pen, bounds):
+            glyph.draw(TransformPen(target, transform))
         x += pos.x_advance
         y += pos.y_advance
+    if union is not None:
+        pathops.simplify(union).draw(paths)
     return dict(cap=cap, bounds=bounds.bounds, advance=x, rings=paths.rings)
 
 

@@ -87,7 +87,7 @@ def skin(side, outer, z, level, road=False):
     sign = side['normal']
     loops = [contour(run,path,sign) for run in side['runs'] for path in run['rings']]
     if level:
-        reduce_curves(loops, ((900,196) if road else (468,94))[level-1])
+        reduce_curves(loops, ((315,196) if road else (468,94))[level-1])
     for points, owners in triangulate([outer]+loops):
         colour = INK if len(owners)%2==0 else RED if road else GREEN
         if sign<0:
@@ -95,7 +95,128 @@ def skin(side, outer, z, level, road=False):
         add([(x,y,z) for x,y in points],colour,sign)
 
 
+
+def wind(loop, positive=True):
+    if (sum(p.cross(q) for p,q in zip(loop,loop[1:]+loop[:1]))>0)!=positive:
+        loop.reverse()
+    return loop
+
+
+def inset(loop,distance):
+    # Offset the adjacent lines, so segment counts match around the bevel.
+    def normal(a,b):
+        d=(b-a).normalized()
+        return Vector((-d.y,d.x))
+    result=[]
+    for j,p in enumerate(loop):
+        a=normal(loop[j-1],p)
+        b=normal(p,loop[(j+1)%len(loop)])
+        result.append(p+(a+b)*(distance/max(.05,1+a.dot(b))))
+    return result
+
+
+def trim(layers, target, keep_bounds=False):
+    # Visvalingam reduction on the unqualified drafts. Keep an entire
+    # separation together if a low budget cannot represent its counters.
+    import heapq
+    rings=[loop for key,group in layers for loop in group]
+    count=sum(map(len,rings))
+    if count<=target:return
+    preserve=set()
+    if keep_bounds:
+        for r in rings:
+            for axis in range(2):
+                for fn in [min,max]:
+                    preserve.add(tuple(fn(r,key=lambda p:p[axis])))
+    neighbours={}
+    costs=[]
+    def queue(j,i):
+        a,b=neighbours[j,i]
+        r=rings[j]
+        if tuple(r[i]) in preserve:return
+        cost=abs((r[a]-r[i]).cross(r[b]-r[i]))
+        heapq.heappush(costs,(cost,j,i,a,b))
+    for j,r in enumerate(rings):
+        for i in range(len(r)):
+            neighbours[j,i]=((i-1)%len(r),(i+1)%len(r))
+            queue(j,i)
+    while count>target and costs:
+        _,j,i,a,b=heapq.heappop(costs)
+        if neighbours.get((j,i))!=(a,b) or neighbours[j,a][0]==b:continue
+        del neighbours[j,i]
+        neighbours[j,a]=(neighbours[j,a][0],b)
+        neighbours[j,b]=(a,neighbours[j,b][1])
+        queue(j,a)
+        queue(j,b)
+        count-=1
+    for j,r in enumerate(rings):
+        r[:]=[p for i,p in enumerate(r) if (j,i) in neighbours]
+    while count>target and layers:
+        count-=sum(map(len,layers.pop()[1]))
+
+
+def formed(layout,level):
+    colours={p['key']:i+5 for i,p in enumerate(layout['colours'])}
+    palette[5:]=[p['rgb'] for p in layout['colours']]
+    sides=layout['sides']
+    cap=([2000,500,100] if data['budget']=='small' else [8000,2000,500])[level]-12
+    def path(r):return contour({},r,1)
+    def draw(part,side,frame,loops,z,budget):
+        sign=1 if z else -1
+        base=colours[part['colour']] if side else METAL
+        layers=[]
+        if side:
+            for layer in part['layers']:
+                layers.append((colours[layer['key']],[[*contour({},r,sign)] for r in layer['rings']]))
+            bottom=min(v.y for v in frame)
+            top=max(v.y for v in frame)
+            for run in side['runs']:
+                if bottom<run['baseline']<top:
+                    layers.append((colours[run['channel']],[contour(run,r,sign) for r in run['rings']]))
+        if level:trim(layers,budget)
+        owners=[None]*len(loops)
+        paths=loops.copy()
+        for i,(_,group) in enumerate(layers):
+            owners.extend([i]*len(group))
+            paths.extend(group)
+        for triangle,indices in triangulate(paths):
+            # An even number of contours from one region denotes a counter.
+            # Later separations win. Each point gets just one opaque surface.
+            if any(0<k<len(loops) for k in indices):continue
+            inside=set()
+            for k in indices:
+                layer=owners[k]
+                if layer!=None:inside.symmetric_difference_update([layer])
+            c=layers[max(inside)][0] if inside else base
+            if sign<0:triangle.reverse()
+            add([(x,y,z) for x,y in triangle],c,sign if side else 0)
+    for j,part in enumerate(sides[0]['parts']):
+        outer=wind(path(part['outline']))
+        cuts=[wind(path(h),False) for h in part['holes']]
+        if level:
+            # Very small candidates can afford only the actual perimeter.
+            trim([(0,[outer])],max(8,(cap//(12 if not cuts else 16))),True)
+            for loop in cuts:trim([(0,[loop])],6)
+        loops=[outer,*cuts]
+        bevel=.5 if not level else 0
+        skin=[inset(loop,bevel) for loop in loops]
+        for loop,edge in zip(loops,skin):
+            back=[(v.x,v.y,0) for v in edge]
+            for ring,z in ([(loop,.5),(loop,2.5),(edge,3)] if bevel else [(edge,3)]):
+                front=[(v.x,v.y,z) for v in ring]
+                for i in range(len(ring)):
+                    add([back[i-1],back[i],front[i],front[i-1]])
+                back=front
+        available=cap//len(sides[0]['parts'])-sum(map(len,loops))*4-16
+        for i in range(2):
+            side=sides[i] if i<len(sides) else None
+            current=side['parts'][j] if side else part
+            draw(current,side,outer,skin,0 if i else 3,max(0,int(available*.84)//(2*len(sides))))
+
+
 def plate(layout, level):
+    if 'colours' in layout:
+        return formed(layout,level)
     w = layout['width']
     if len(layout['sides'])==1:
         # Positive outward winding on the front. The film edge is part of the bevel.

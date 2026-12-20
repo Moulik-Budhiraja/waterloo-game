@@ -17,13 +17,13 @@ export function prepare(){
     mkdirSync(folder,{recursive:true})
     writeFileSync(join(folder,'build.py'),"from pathlib import Path\nimport runpy\nrunpy.run_path(str(Path(__file__).resolve().parents[1]/'mesh.py'))\n")
     writeFileSync(join(folder,'curves.json'),JSON.stringify(Object.fromEntries(rows.map(f=>[f.entry.id,f.layout])))+'\n')
-    const paths=['mesh.py','compile.mjs','prepare.mjs','verify.mjs','entries.mjs','shape.py','requirements.txt','fonts.json',...Object.keys(pins),
+    const paths=['mesh.py','profile.mjs','panels.mjs','patterns.mjs','patterns.json','patterns.br','patterns.py','manual.py','manual.json','compile.mjs','prepare.mjs','verify.mjs','entries.mjs','street-names.json','shape.py','requirements.txt','fonts.json',...Object.keys(pins),
       model+'/curves.json',model+'/build.py','../../../src/things/sign-face-generator/finish.ts','../../../src/things/material-library/index.ts','../../../src/things/material-library/shader.ts','../../../src/things/asset-pipeline/index.ts']
     const inputs=paths.sort().map(name=>{
       const source=resolve(dir,name)
       return {path:relative(folder,source),sha256:sha(readFileSync(source))}
     })
-    write(join(folder,'recipe.json'),{version:1,item,model,budget:model==='qa-clamp'?'small':'prop',seed:713,reference:'stop',
+    write(join(folder,'recipe.json'),{version:1,item,model,budget:Math.max(...bounds)<=.5?'small':'prop',seed:713,reference:'stop',
       origin:'mount',sources:[{url,date,dimensions:bounds,qualification:'undated installation, access date used'}],inputs,
       variants:rows.map(({entry:{id}})=>({id,tint:{},outputs:[0,1,2].map(i=>id+'-l'+i+'.glb')})),
       levels:[0,1,2].map(i=>({bounds,maxInstances:4,eligible:i===0})),

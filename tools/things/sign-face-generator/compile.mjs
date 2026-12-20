@@ -1,3 +1,4 @@
+import {panelLayout,validatePanel} from './panels.mjs'
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
@@ -36,6 +37,7 @@ function validate(e){
   for(const key of ['mount','fasteners','thickness','outline','font','colour','text','cap','width','height','finish','border'])
     check(['owner','drawing','observed','inferred','chosen','project'].includes(e.evidence?.[key]),'missing-evidence '+key)
   check(e.mount==='rear-centre'&&e.finish==='sign-sheet'&&Array.isArray(e.fasteners)&&e.fasteners.length===0,'unsupported mount or finish')
+  if(!['ra-1','cw-611'].includes(e.family))return validatePanel(e)
   check(Object.hasOwn(sources,e.authority)&&e.source?.url===sources[e.authority].url&&e.source?.sha256===sources[e.authority]?.sha256&&
     /^\d{4}-\d\d-\d\d$/.test(e.source.accessed)&&
     (e.source.observed==='undated'||Number.isFinite(Date.parse(e.source.observed))),'missing-source')
@@ -134,14 +136,19 @@ export function compileFace(entry){
     for(const side of [a,b])side.report.width=width
     layout={width,border:25,field:153,
       sides:[reading('front',['green','white'],a),reading('reverse',['green','white'],b)]}
-  }else layout=road(e)
+  }else layout=e.family==='ra-1'?road(e):panelLayout(e,shape)
   const {width}=layout
-  const model=e.family+'-'+width
+  const model=layout.colours?e.family+'-'+Math.round(width)+'-'+Math.round(e.height):e.family+'-'+width
   return {entry:e,layout,layoutDigest:sha(JSON.stringify(layout)),sourceDigest:e.source.sha256,fontDigest:sha(JSON.stringify(pins)),
     recipe:{model,bounds:[width,e.height,e.thickness].map(v=>v*.001),part:'panel',slot:'sheet',socket:'mount',film:.2},
     fit:layout.sides.map(s=>s.report)}
 }
 export function compileSet(entries){
   check(new Set(entries.map(e=>e.id)).size===entries.length,'duplicate-id')
+  // Batch known stock legends through one shaper process.
+  const keys=entries.filter(e=>e.family==='cw-611').flatMap(e=>[e.front,e.reverse]
+    .flatMap(s=>[s?.name,s?.suffix,s?.direction].filter(t=>typeof t==='string'&&t.trim())
+      .map(t=>[t.normalize('NFC'),'barlow-condensed',s.language])))
+  if(keys.length){verifyFonts();shape(keys)}
   return [...entries].sort((a,b)=>a.id.localeCompare(b.id)).map(compileFace)
 }

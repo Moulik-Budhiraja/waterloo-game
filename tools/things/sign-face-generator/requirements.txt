@@ -1,3 +1,4 @@
 fonttools==4.61.1
 uharfbuzz==0.53.0
 Brotli==1.2.0
+skia-pathops==0.9.2

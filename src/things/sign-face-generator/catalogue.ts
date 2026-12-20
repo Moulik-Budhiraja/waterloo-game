@@ -4,11 +4,13 @@ export type Side='front'|'reverse'
 type Run={literal:string,font:string,language:string,cap:number,baseline:number,bounds:number[],channel:string}
 type Source={url:string,page:number,date:string,observed:string,accessed:string,sha256:string}
 type Evidence='owner'|'observed'|'drawing'|'inferred'|'chosen'|'project'
-type Message={name:string,suffix?:string,direction?:string,language:string,cap?:number}
+type Message={name?:string|string[],suffix?:string,direction?:string,language?:string,cap?:number,
+  district?:string,code?:string,number?:string,arrow?:string,colour?:string,hand?:string,size?:number[],value?:number}
+const families=['cw-611','ra-1','edwin','district','ontario','cw-601','cw-602','cw-621','historic','park','route','direction','campus','campus-map','profile'] as const
 export type Entry={
-  id:string,version:1,revision:number,owner:string,municipality:string,authority:string,family:'cw-611'|'ra-1',
+  id:string,version:1,revision:number,owner:string,municipality:string,authority:string,family:typeof families[number],
   variant:string,source:Source,evidence:Record<string,Evidence>,units:'mm',width:number|null,height:number,
-  thickness:number,outline:'rectangle'|'octagon',mount:'rear-centre',fasteners:number[][],finish:'sign-sheet',
+  thickness:number,outline:string,mount:'rear-centre',fasteners:number[][],finish:'sign-sheet',
   roadId:string|null,destinationId:string|null,ruleId:string|null,inventoryId:string|null,front:Message,reverse:Message|null
 }
 type Region={side:number,region:number,print:boolean,film:number,light:number,triangles:number,uv:number[]}
@@ -37,15 +39,16 @@ export function readCatalogue(data:unknown){
     for(const l of f.levels){
       if(l.version!==1||!digest.test(l.digest)||l.part!=='panel'||l.slot!=='sheet'||l.primitive!==0||
         !Object.keys(l.regions).length||Object.values(l.regions).some(r=>!Number.isInteger(r.triangles)||r.triangles<1||
-          r.uv.length!==4||!r.uv.every(Number.isFinite)||![0,1,.18].includes(r.film)))throw Error('Invalid channel record')
+          r.uv.length!==4||!r.uv.every(Number.isFinite)||!Number.isFinite(r.film)||r.film<0||r.film>1||!Number.isFinite(r.light)||r.light<0||r.light>1||r.light!==0&&r.film!==0))throw Error('Invalid channel record')
     }
   }
   for(const f of c.faces){
     const e=f.entry
     if(e.version!==1||e.units!=='mm'||!Number.isInteger(e.revision)||e.revision<1||
       ![f.sourceDigest,f.fontDigest,f.layoutDigest].every(d=>digest.test(d))||e.source.sha256!==f.sourceDigest||
-      !['cw-611','ra-1'].includes(e.family)||f.layout.sides.length!==(e.family==='cw-611'?2:1)||
-      f.layout.sides.some((s,i)=>s.normal!==(i?-1:1)||s.right!==s.normal||!s.runs.length||
+      !families.includes(e.family)||f.layout.sides.length!==(e.reverse?2:1)||
+      ['edwin','district','cw-611'].includes(e.family)&&!e.reverse||
+      f.layout.sides.some((s,i)=>s.normal!==(i?-1:1)||s.right!==s.normal||!s.runs.length&&!['ontario','profile'].includes(e.family)||
         s.runs.some(r=>!r.literal.trim()||!(r.cap>0)||r.bounds.length!==4||!r.bounds.every(Number.isFinite))))throw Error('Invalid face '+e.id)
   }
   return immutable(c)
