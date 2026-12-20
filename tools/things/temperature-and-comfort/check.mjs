@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {constrain,readFront} from '../../../src/things/temperature-and-comfort/air.ts'
 import {extremes,normals} from './probes.mjs'
+import {departure,water,measure,consumers} from './applications.mjs'
 
 const out=resolve(process.argv[2])
 assert.equal(dirname(out),dirname(process.cwd()))
@@ -118,7 +119,10 @@ async function january(page){
       walk.render()
       const s=qa.current(),hit=walk.surfaceWeatherQA.probe(p),pair=weather.service.current()
       const local=qa.at(p),room=qa.at({...p,enclosure:{exposure:'inside'}})
-      return {s,hit,local,room,phase:pair.natural.phaseId,conditions:walk.waterloo.value.celsius,
+      const film=qa.film(local,{liquidMm:1,iceMm:0,contactC:null,hours:1})
+      const warm=qa.film(local,{liquidMm:1,iceMm:0,contactC:4,hours:1})
+      return {s,hit,local,room,film,warm,decision:qa.resident(local,false,.5),
+        phase:pair.natural.phaseId,conditions:walk.waterloo.value.celsius,
         effective:pair.effective.celsius,failures:env.trace().failures}
     }
     return [read(),read('Clear'),read()]
@@ -128,6 +132,12 @@ async function january(page){
     assert.deepEqual(row.failures,[])
     for(const v of [row.conditions,row.effective,row.hit.celsius,row.local.celsius,row.room.celsius])near(v,row.s.celsius)
     assert.equal(row.s.instant,winter)
+    assert.equal(row.hit.instant,winter)
+    assert.equal(row.local.ice,row.hit.ice)
+    assert.equal(row.local.wetness,row.hit.wetness)
+    assert.equal(row.film.contactC,row.hit.celsius)
+    assert.equal(row.film.inferred,true)
+    assert.equal(row.warm.frozenMm,0)
     assert.equal(row.room.windChill,null)
     assert.equal(row.room.precipitation,'none')
     assert.equal(row.phase,live[0].phase)
@@ -137,9 +147,42 @@ async function january(page){
     assert.equal(row.s.precipitation,'freezingRain')
     pair(row.s,-5,95)
     assert(row.s.windChill< -5)
+    assert.equal(row.decision.target,'parka')
+    assert.equal(row.film.frozenMm,1)
+    assert.equal(row.warm.driedMm,0)
   }
   pair(live[1].s,19,45)
+  assert.equal(live[1].decision.target,'light')
+  assert(live[1].film.driedMm>0)
+  assert.deepEqual(live[0].film,live[2].film)
   console.log('weather and surface',live.map(row=>[row.s.precipitation,row.hit.celsius,row.s.windChill]))
+  // Repeat the warm-contact input across a real canopy edge on that front.
+  const points=await page.evaluate(async()=>{
+    if(!await walk.go(165.0124,-371.311,1.4,.16))throw Error('Engineering travel failed')
+    await walk.streaming.drain()
+    while(walk.terrain.pending.size)await Promise.all(walk.terrain.pending.values())
+    walk.update(0,true)
+    walk.render()
+    const qa=walk.comfortQA,phase=walk.weatherQA.service.current().natural.phaseId
+    return [{x:165.0124,y:6.371245,z:-371.311},{x:160.98249,y:6.395088,z:-378.7517}].map(p=>{
+      const local=qa.at(p),hit=walk.surfaceWeatherQA.probe(p)
+      const film=qa.film(local,{liquidMm:1,iceMm:0,contactC:4,hours:1})
+      return {phase,local,hit,film}
+    })
+  })
+  save('canopy',points)
+  for(const [i,{phase,local,hit,film}] of points.entries()){
+    assert.equal(phase,live[0].phase)
+    assert.equal(local.instant,winter)
+    assert.equal(hit.celsius,local.celsius)
+    assert.equal(hit.ice,local.ice)
+    assert.equal(hit.wetness,local.wetness)
+    assert.equal(local.revision,points[0].local.revision)
+    assert.equal(local.exposure,i?'covered':'open')
+    assert.equal(local.precipitation,i?'none':'freezingRain')
+    assert.equal(film.frozenMm,0)
+    assert.equal(film.driedMm>0,!!i)
+  }
 }
 
 async function july(page){
@@ -214,7 +257,8 @@ async function recovery(page){
       env=env.restart()
       child=qa.attach(env)
       child.setDraw(.5)
-      stale=[old.current,()=>old.curve(instant),()=>old.derive(expired),()=>old.setDraw(0)].every(call=>{
+      stale=[old.current,()=>old.curve(instant),()=>old.derive(expired),()=>old.resident(expired,false,.5),
+        ()=>old.film(expired,{liquidMm:1,iceMm:0,hours:1,contactC:null}),()=>old.setDraw(0)].every(call=>{
         try{call();return false}catch(e){return e.name==='AbortError'}
       })
       const reset=child.current()
@@ -247,6 +291,96 @@ async function recovery(page){
   console.log('report / expiry / restart',fresh.source,cached.source,expired.source,stable,limits.length,fixture)
 }
 
+async function decisions(page){
+  const a=await frame(page,winter,'4-0-winter-follow',false)
+  const result=await page.evaluate(departure)
+  save('4-decisions',result)
+  const {first,outside,inside,coat,covered,parka,proposals,retry}=result
+  assert.equal(outside.revision,a.revision)
+  assert.equal(outside.exposure,'open')
+  near(first.apparent,-17.821933)
+  assert.equal(first.target,'parka')
+  assert.deepEqual(first.wait,['sheltered'])
+  assert.equal(inside.windChill,null)
+  assert.equal(inside.windKmh,0)
+  assert.equal(coat.apparent,-10)
+  assert.equal(coat.target,'coat')
+  assert.equal(covered.windKmh,9)
+  near(parka.apparent,-14.890286)
+  assert.equal(parka.target,'parka')
+  assert.deepEqual(proposals.map(p=>[p.target,p.shorts]),[['jacket',true],['jacket',false]])
+  assert(retry.revision>result.before)
+  assert.equal(retry.target,'light')
+  assert.equal(result.shortest,2)
+  assert(result.fallback)
+  assert.equal(result.writes,0)
+  assert.deepEqual(result.failures,[])
+  console.log('departure, indoor, covered, cancelled retry',first,coat,parka,retry)
+}
+
+async function transfers(page){
+  const a=await frame(page,summer,'5-0-summer-wide',true)
+  const decide=()=>page.evaluate(()=>walk.comfortQA.resident(walk.comfortQA.current(),false,.5))
+  const ordinary=await decide()
+  near(ordinary.apparent,31.760326)
+  assert.equal(ordinary.revision,a.revision)
+  assert.equal(ordinary.target,'summer')
+  assert.deepEqual(ordinary.wait,['shade'])
+  const b=await frame(page,summer,'5-1-humid-wide',true,0)
+  const humid=await decide()
+  near(humid.apparent,40.986264)
+  near(b.dewPointC,23.379765)
+  assert.equal(humid.revision,b.revision)
+  assert.deepEqual(humid.wait,['indoors','shade'])
+  const steps=await page.evaluate(water)
+  save('5-transfers',{ordinary,humid,...steps})
+  const {freeze,thaw,result,zero,boundary,rejected,writes}=steps
+  assert.deepEqual([freeze.frozenMm,freeze.liquidMm,freeze.iceMm,freeze.condensation],[1,0,1,'frost'])
+  assert.deepEqual([thaw.thawedMm,thaw.liquidMm,thaw.iceMm,thaw.driedMm,thaw.condensation],[1,1,0,0,'dew'])
+  near(result.driedMm,.233483)
+  near(result.liquidMm,.766517)
+  assert.equal(result.iceMm,0)
+  for(const s of [zero,boundary])assert.deepEqual([s.liquidMm,s.iceMm,s.driedMm],[result.liquidMm,0,0])
+  assert(rejected&&!writes)
+  console.log('thermal choices and film',ordinary.wait,humid.wait,freeze,thaw,result)
+}
+
+async function manifest(page){
+  assert(tiles.length>=141&&new Set(tiles).size===tiles.length)
+  let revision
+  for(const [i,wide] of [false,true,true,false].entries()){
+    const name='6-'+i+'-summer-'+(wide?'wide':'follow')
+    const s=await frame(page,summer,name,wide)
+    pair(s,26.6,55.5)
+    near(s.humidex,31.760326)
+    assert.equal(s.windChill,null)
+    revision??=s.revision
+    const row=await page.evaluate(measure,{keys:tiles,timed:i>=2})
+    save(name+'-reads',row)
+    assert.deepEqual(row.before,row.after)
+    assert(row.stable)
+    assert.equal(row.revision,revision)
+    assert.deepEqual(row.failures,[])
+    console.log(name,row.before,row.count,row.sum,row.p95)
+    if(i<2)assert.equal(row.count,2*tiles.length)
+    else{
+      near(row.sum,412566)
+      assert(row.p95<=5,'95th of 100 loops took '+row.p95+' ms')
+    }
+  }
+  const result=await page.evaluate(consumers)
+  const absent=Object.keys(result.example).filter(id=>!existsSync('src/things/'+id+'/thing.ts'))
+  save('6-consumers',{...result,absent})
+  const {s,hit}=result
+  assert.equal(s.instant,hit.instant)
+  assert.equal(s.celsius,hit.celsius)
+  assert.equal(s.wetness,hit.wetness)
+  assert.equal(s.ice,hit.ice)
+  assert.equal(hit.activeOwner,'surface-weather-layer')
+  assert.equal(result.example['surface-weather-layer'].contactC,s.celsius)
+  console.log('absent owners',absent)
+}
+
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -255,12 +389,12 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const check of [january,july,recovery]){
+    for(const check of [january,july,recovery,decisions,transfers,manifest]){
       const page=await browser.newPage({viewport:{width:960,height:540},timezoneId:'America/Toronto',deviceScaleFactor:1})
       const errors=[]
       page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
       try{
-        await setup(page,url,check===january?winter:summer)
+        await setup(page,url,check===january||check===decisions?winter:summer)
         await check(page)
         await page.evaluate(()=>{
           walk.environmentQA.clearPins('comfort-check')

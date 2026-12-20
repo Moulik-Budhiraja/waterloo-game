@@ -2,7 +2,11 @@ import type {Environment,EnvironmentState} from '../environment-state/index.ts'
 import type {Point} from '../environment-state/local.ts'
 import {anchors,checkDraw,curve} from './curve.ts'
 import {derive,patch,readFront,type Front} from './air.ts'
+import {resident,chooseWait,type ResidentDraw,type WaitOption} from './resident.ts'
+import {film,filmThrough,type FilmStep,type FilmState,type FilmReading} from './film.ts'
 
+export {resident,chooseWait,dailyDraw,type ResidentDraw,type WaitOption} from './resident.ts'
+export {film,filmThrough,type FilmStep,type FilmState,type FilmReading} from './film.ts'
 export {curve,anchors} from './curve.ts'
 export {derive} from './air.ts'
 export type {Front} from './air.ts'
@@ -38,6 +42,16 @@ export function install(env:EnvironmentState,frontAt?:(instant:number)=>Front|nu
     curve(instant:number){live();return curve(instant,draw)},
     anchors(date:string){live();return anchors(date,draw)},
     derive(sample:Environment){live();return derive(sample)},
+    resident(sample:Environment,student:boolean,draw:ResidentDraw){live();return resident(sample,student,draw)},
+    chooseWait<T extends WaitOption>(wait:ReturnType<typeof resident>['wait'],original:T,options:readonly T[]){
+      live()
+      return chooseWait(wait,original,options)
+    },
+    film(sample:Environment,step:FilmStep){live();return film(sample,step)},
+    filmThrough(start:FilmState,through:number,read:(instant:number)=>FilmReading){
+      live()
+      return filmThrough(start,through,read)
+    },
     at(point:Point){live();return derive(env.at(point))},
     current(){
       live()
