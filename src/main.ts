@@ -1,3 +1,4 @@
+import {ambientView} from './things/ambient-light-and-occlusion/view.ts'
 import {drawNight} from './things/night-light-rendering/view.ts'
 import {presentations} from './things/night-light-rendering/live.ts'
 import {probes as plateProbes} from './things/room-plates/qa.ts'
@@ -956,7 +957,7 @@ async function start(){
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
-    drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full)
+    ambientView(city,scene,lens,eye,()=>drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full))
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity
@@ -1063,7 +1064,7 @@ async function start(){
               try{
                 presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
                 drawNight(city,scene,atmosphere.lighting?.flight()?.twilight,()=>
-                  drawGround(terrain,camera,()=>lens.draw(renderer,scene,camera),ground.surfaces?.full))
+                  ambientView(city,scene,lens,camera,()=>drawGround(terrain,camera,()=>lens.draw(renderer,scene,camera),ground.surfaces?.full),atmosphere.lighting?.flight()))
               }
               finally{setRadius(extent);sun.shadow.normalBias=bias}
             },
@@ -1081,7 +1082,7 @@ async function start(){
                 const target=renderer.getRenderTarget()
                 prepareSky(gfx,camera)
                 renderer.setRenderTarget(lens.screen)
-                try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(target)}
+                try{ambientView(city,scene,lens,camera,()=>renderer.render(scene,camera),atmosphere.lighting?.flight())}finally{renderer.setRenderTarget(target)}
                 await renderer.compileAsync(scene,camera)
               }
             },radius=>{
@@ -1099,8 +1100,10 @@ async function start(){
               const sample=atmosphere.lighting?.flight()
               if(sample){
                 drawNight(city,view.scene,sample.twilight,()=>drawFlight(view,sample,()=>{
-                  if(draw)draw(view,sun,dome,lens,renderer,camera,output)
-                  else lens.draw(renderer,view.scene,camera,output)
+                  ambientView(city,view.scene,lens,camera,()=>{
+                    if(draw)draw(view,sun,dome,lens,renderer,camera,output)
+                    else lens.draw(renderer,view.scene,camera,output)
+                  },sample)
                 }))
                 return true
               }

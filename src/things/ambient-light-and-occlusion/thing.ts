@@ -1,0 +1,290 @@
+import {detached,layer,type Control} from './fixture.ts'
+import * as T from 'three'
+import {explicit} from '../material-library/world.ts'
+import {graphics} from '../material-library/bridge.ts'
+import {registerCapture} from '../capture-harness/thing.ts'
+import type {Thing} from '../feature-modules/index.ts'
+import type {TimeOfDayLighting} from '../time-of-day-lighting/index.ts'
+import {bind,scope,registerCost} from '../performance-budget/index.ts'
+import {views,type Draw} from './view.ts'
+import {texture,span,type Atlas} from './atlas.ts'
+import {bindMaterial,substrates,uniforms} from './shader.ts'
+import {sample} from './read.ts'
+import {actors,moving,separation,type Segment} from './motion.ts'
+import {request,type Result} from './request.ts'
+import {collect} from './triangles.ts'
+import {hierarchy} from './trace.ts'
+import {eligible,fixed,kindOf,snapshot,type Mesh} from './scene.ts'
+import {contact,diffuse,requirePoint,type Point} from './index.ts'
+
+const id='ambient-light-and-occlusion'
+const now=()=>Performance.prototype.now.call(performance)
+export default {
+  id:'ambient-light-and-occlusion',requires:['time-of-day-lighting','material-library'],
+  setup(ctx){
+    const renderer=graphics.get(ctx.gfx)?.renderer
+    if(!renderer)return {}
+    const clock=ctx.get<TimeOfDayLighting>('time-of-day-lighting')
+    const recording='__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
+    const u=uniforms(),canvas=renderer.domElement
+    const releases=new Map<T.Material,()=>void>(),listeners=new Map<string,(revision:number)=>void>()
+    let cache:Atlas|undefined,segments:Segment[]=[],dirty=true,closed=false,lost=false,busy=false
+    let geometry='',revision=0,commit='',failure='',generation=0,cost=0,peak=0
+    let mode='active',debug=0,started=0,fault=''
+    let pending:ReturnType<typeof request>|undefined,staged:Result|undefined
+    let delayed:(()=>boolean)|undefined
+    let resident:Mesh[]=[],stages:Record<string,number>={}
+    function cancel(){
+      pending?.cancel();pending=undefined;staged=undefined
+    }
+    function refresh(objects:Mesh[],centre:Point){
+      cancel();failure=''
+      const start=now()
+      const item=pending=request(snapshot(objects,centre,span/2+32),centre,fault==='stall')
+      started=now()-start
+      function publish(result:Result){
+        if(item!==pending)return false
+        staged=result;pending=undefined
+        return true
+      }
+      item.ready.then(result=>{
+        publish(result)
+        if(recording&&!delayed&&!closed&&!lost)delayed=()=>publish(result)
+      },error=>{
+        if(item!==pending)return
+        pending=undefined;failure=String(error)
+        console.warn(id,failure)
+      })
+    }
+    function check(){
+      if(closed||lost||ctx.signal.aborted)throw new DOMException('Ambient stopped','AbortError')
+    }
+    function bytes(){
+      return (cache?.data.byteLength??0)+(u.ambientSoil.value?2796200:0)
+    }
+    function release(){
+      cancel();resident=[];generation++;dirty=true;geometry=commit=''
+      cache?.map.dispose();cache=undefined;segments=[]
+      u.ambientSoil.value?.dispose();u.ambientSoil.value=u.ambientMap.value=null
+      for(const free of releases.values())free()
+      releases.clear()
+    }
+    function attach(m:T.Material){
+      if(releases.has(m))return
+      const restore=bindMaterial(m,u,recording)
+      function free(){m.removeEventListener('dispose',free);restore();releases.delete(m)}
+      m.addEventListener('dispose',free)
+      releases.set(m,free)
+    }
+    const draw:Draw=(world,lens,camera,run,flight)=>{
+      if(busy||closed||lost||mode==='legacy'||!lens.enabled)return run()
+      const sheet=world!==ctx.scene
+      const objects:Mesh[]=[],vehicles:T.InstancedMesh[]=[],paws:T.Mesh[]=[],people:typeof ctx.avatar[]=[]
+      const planes=new Map<T.Material,boolean>()
+      const scoped=new Map<T.Material,()=>void>()
+      const local=lens.localContacts,previous=renderer.getRenderTarget()
+      let applied=false
+      busy=true
+      try{
+        try{
+          const sample=flight??clock.current()
+          if(![...sample.skyRGB,...sample.groundRGB].every(v=>Number.isFinite(v)&&v>=0))throw Error('Invalid hemisphere')
+          const p=ctx.player,X=Math.round(p.x/16)*16,Z=Math.round(p.z/16)*16
+          let signature=X+'/'+Z+'/'+ctx.ground.surfaces?.revision
+          world.traverseVisible(o=>{
+            const person=actors.get(o)
+            if(person)people.push(person)
+            if(o instanceof T.Mesh&&o.userData.contactPlane)planes.set(o.material,o.material.colorWrite)
+            if(!eligible(o))return
+            const kind=kindOf(o)
+            if(kind!=='rooms'&&!o.material.transparent){
+              // SurfaceStage uses identity to detect a released explicit
+              // material handle. Leave its hook on top between views or
+              // discover() will install a second weather shader on restore.
+              if(explicit.has(o.material)){
+                if(!scoped.has(o.material))scoped.set(o.material,bindMaterial(o.material,u,recording))
+              }else attach(o.material)
+            }
+            if(o instanceof T.InstancedMesh&&o.geometry.userData.contactAxle)vehicles.push(o)
+            if(/^Paw(?:00[1-3])?$/.test(o.name))paws.push(o)
+            if(!sheet&&fixed(o)){
+              objects.push(o)
+              if(kind==='built'&&!o.geometry.attributes.bough||kind==='door')
+                signature+='/'+o.geometry.id+':'+o.position.x+':'+o.parent?.rotation.y
+            }
+          })
+          if(fault==='provider')throw Error('Bad ambient provider')
+          if(!u.ambientSoil.value){
+            u.ambientSoil.value=substrates(ctx.gfx)
+            bind(id,u.ambientSoil.value,'substrates')
+            if(fault==='setup'){release();throw Error('Interrupted after substrates')}
+          }
+          if(!sheet){
+            resident=objects
+            if(dirty||geometry!==signature){
+              scope(id,'surfaces',()=>refresh(objects,{x:X,z:Z,y:p.y}))
+              geometry=signature;dirty=false
+            }
+          }
+          // The sheet is drawn first during an aerial cross-fade. Commit
+          // before either pass, so both see the same completed generation.
+          if(!dirty&&staged&&staged.page.x===X-span/2&&staged.page.z===Z-span/2){
+            const next=texture(staged.page)
+            peak=Math.max(peak,bytes()+next.data.byteLength)
+            bind(id,next.map,'field')
+            cache?.map.dispose();cache=next
+            generation++;cost=staged.elapsed;stages=staged.stages;staged=undefined
+          }
+          // During a staged jump do not suppress fallback shadows until
+          // the destination actually has a compatible contact map.
+          if(cache&&p.x>=cache.x&&p.x<cache.x+span&&p.z>=cache.z&&p.z<cache.z+span){
+            if(!sheet)segments=moving(cache,people,vehicles,paws)
+            u.ambientMap.value=cache.map
+            u.ambientOrigin.value.set(cache.x,cache.z)
+            u.ambientSky.value.fromArray(sample.skyRGB);u.ambientGround.value.fromArray(sample.groundRGB)
+            u.ambientMode.value=(mode==='no-contact'||sheet)?2:1
+            u.ambientDebug.value=debug
+            lens.localContacts=true
+            for(const plane of planes.keys())plane.colorWrite=false
+            applied=true
+            const key=generation+'/'+sample.revision
+            if(!flight&&!sheet&&!debug&&key!==commit){
+              commit=key;revision++
+              for(const fn of [...listeners.values()])try{fn(revision)}catch(e){console.warn(id,e)}
+            }
+          }
+        }catch(e){
+          if(failure!==String(e))console.warn(id,'binding',e)
+          failure=String(e)
+        }
+        try{
+          if(fault==='draw')throw Error('Interrupted auxiliary view')
+          run()
+        }catch(e){
+          renderer.setRenderTarget(previous)
+          throw e
+        }
+      }finally{
+        for(const free of scoped.values())free()
+        if(applied)for(const [plane,flag] of planes)plane.colorWrite=flag
+        u.ambientMode.value=u.ambientDebug.value=0
+        lens.localContacts=local;busy=false
+      }
+    }
+    function at(point:Point,n:Point){
+      check();requirePoint(point);requirePoint(n,true)
+      const sky=clock.current(),local=cache&&!dirty?sample(cache,point,n,segments):undefined
+      const weights=local??{A:1,P:[0,0,0] as const,C:1}
+      const region=Math.floor(point.x/256)+'_'+Math.floor(point.z/256)
+      return Object.freeze({revision,instant:sky.instant,region,floor:ctx.rooms.active?.level??'ground',
+        status:failure?'degraded':local?'ready':'unknown',inferred:local?cache!.inferred:Object.freeze([]),
+        A:weights.A,P:Object.freeze(weights.P),L:Object.freeze(diffuse(sky,n.y,weights)),C:weights.C})
+    }
+    const service={at,invalidate(owner:string,bounds:{min:Point,max:Point}){
+      check();requirePoint(bounds.min);requirePoint(bounds.max)
+      if(!owner)throw RangeError('Missing owner')
+      dirty=true
+    },subscribe(owner:string,fn:(revision:number)=>void){
+      check()
+      if(!owner||listeners.has(owner)||typeof fn!=='function')throw RangeError('Invalid subscriber')
+      listeners.set(owner,fn)
+      return ()=>{if(listeners.get(owner)===fn)listeners.delete(owner)}
+    }}
+    ctx.onCleanup(registerCost(id,{
+      cases:['budget-quad','budget-shops'],resources:['substrates','field'],batches:[],
+      get peak(){return Math.max(1,peak)},
+      active:()=>cache?['substrates','field']:u.ambientSoil.value?['substrates']:[],
+      control(){
+        const previous=mode
+        mode='legacy'
+        return ()=>{mode=previous}
+      },
+      // Lighting has no simulation outputs to feed back to a replay.
+      replay(){}
+    }))
+    function suspend(){lost=true;delayed=undefined;release()}
+    function resume(){if(!closed)lost=false}
+    canvas.addEventListener('webglcontextlost',suspend,true)
+    canvas.addEventListener('webglcontextrestored',resume)
+    views.set(ctx.city,draw)
+    ctx.onCleanup(()=>{
+      closed=true;delayed=undefined
+      views.delete(ctx.city);listeners.clear();release()
+      canvas.removeEventListener('webglcontextlost',suspend,true)
+      canvas.removeEventListener('webglcontextrestored',resume)
+    })
+    if(recording){
+      const {scene}=ctx
+      const qa=window as unknown as {__take:{seed:number},courtDetail?:{full:boolean}}
+      let restoreDetail:(()=>void)|undefined
+      function isolated<R>(fn:()=>R){
+        // Three assigns random UUIDs to diagnostic targets and materials.
+        const seed=qa.__take.seed
+        try{return fn()}finally{qa.__take.seed=seed}
+      }
+      let fixture:ReturnType<typeof detached>|null=null,inputs:object={}
+      const state=()=>({mode,debug,fixture,inputs,generation,revision,failure,cost,stages,peak,bytes:bytes(),
+        ground:cache?.ground??0,faces:cache?.faces??0,started,pending:!!pending,bindings:releases.size,segments:segments.length})
+      const adapter={
+        prepare(params:unknown={}){
+          const options=params as {mode?:string,debug?:number,control?:Control,fault?:string,retry?:boolean,detail?:string}
+          if(!options||!['active','legacy','no-contact'].includes(options.mode??'active')||
+            !['automatic','full'].includes(options.detail??'automatic')||
+            !Number.isInteger(options.debug??0)||(options.debug??0)<0||(options.debug??0)>9||!['','setup','provider','draw','stall'].includes(options.fault??''))
+            throw RangeError('Invalid ambient controls')
+          fixture=options.control?isolated(()=>detached(renderer,options.control!)):null
+          restoreDetail?.();restoreDetail=undefined
+          if(options.detail&&qa.courtDetail&&ctx.ground.surfaces){
+            const service=qa.courtDetail,ground=ctx.ground.surfaces
+            const prior=service.full,terrain=ground.full
+            restoreDetail=()=>{service.full=prior;ground.full=terrain}
+            service.full=ground.full=options.detail==='full'
+          }
+          inputs=options
+          mode=options.mode??'active';debug=options.debug??0;fault=options.fault??''
+          if(fault==='setup')release()
+          if(options.retry||fault==='stall'){failure='';dirty=true;cancel()}
+          return state()
+        },
+        async ready(name:string){
+          const {walk}=window as unknown as {walk:{render():void}}
+          walk.render()
+          if(pending){await pending.ready.catch(()=>{});walk.render()}
+          if(name==='applied'&&!fault&&failure.startsWith('Error: No surface progress')){
+            dirty=true
+            walk.render()
+            if(pending){await pending.ready.catch(()=>{});walk.render()}
+          }
+          if(name==='failed'&&!failure)throw Error('Missing injected failure')
+          if(name==='applied'&&mode!=='legacy'&&(!cache||failure||pending))throw Error(failure||'No surfaces')
+          if(renderer.getContext().isContextLost()||renderer.info.programs?.some(p=>!renderer.getContext().getProgramParameter(p.program,renderer.getContext().LINK_STATUS)))throw Error('Program unavailable')
+        },
+        observe:state,
+        dispose(){restoreDetail?.();restoreDetail=undefined;delayed=undefined;mode='active';debug=0;fault='';inputs={};fixture=null;Reflect.deleteProperty(window,'ambientQA')}
+      }
+      const unregister=registerCapture(id,adapter)
+      Object.assign(window,{ambientQA:{...service,...adapter,
+        inspect(camera:T.PerspectiveCamera,lens:Parameters<Draw>[1],channel:number,contacts=true){
+          const saved=debug,previous=mode
+          try{
+            debug=channel;mode=contacts?'active':'no-contact'
+            let result:Float32Array|undefined
+            draw(scene,lens,camera,()=>{result=isolated(()=>layer(renderer,scene,camera))})
+            return result
+          }finally{debug=saved;mode=previous}
+        },
+        reference(point:Point,n:Point){
+          check();requirePoint(point);requirePoint(n,true)
+          const field=hierarchy(collect(snapshot(resident,point,32),point,32).faces)
+          const {A,P,rays}=field.trace(point,n)
+          const C=contact(Math.min(field.gap(point,n),n.y>.6?separation(point,segments):.24))
+          return {A,P,C,inferred:[...new Set(rays.flat().map(hit=>hit.part))]}
+        },
+        deliverOld(){return delayed?.()},
+        stop(){suspend();return state()},restart(){resume();return state()}
+      }})
+      ctx.onCleanup(()=>{unregister();adapter.dispose()})
+    }
+    return {service}
+  }
+} satisfies Thing

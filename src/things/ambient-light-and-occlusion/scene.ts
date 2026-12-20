@@ -1,0 +1,83 @@
+import * as T from 'three'
+import {tracked} from '../material-library/world.ts'
+import {surfaceAt} from '../material-library/index.ts'
+import type {Point} from './index.ts'
+
+export type Mesh=T.Mesh<T.BufferGeometry,T.MeshLambertMaterial|T.MeshPhongMaterial|T.MeshStandardMaterial>
+export function eligible(o:T.Object3D):o is Mesh{
+  return o instanceof T.Mesh&&(o.material instanceof T.MeshLambertMaterial||
+    o.material instanceof T.MeshPhongMaterial||o.material instanceof T.MeshStandardMaterial)
+}
+export function kindOf(mesh:Mesh){return tracked.get(mesh.material)?.kind}
+export function fixed(mesh:Mesh){
+  const kind=kindOf(mesh)
+  return !mesh.geometry.attributes._cruise&&!mesh.geometry.attributes._travel&&!(mesh instanceof T.SkinnedMesh)&&
+    (kind==='built'||kind==='door'||kind==='pane'||kind==='leaves'||kind==='fields'||kind==='rooms'&&!mesh.material.transparent)
+}
+
+type Mask={alpha:Uint8ClampedArray,width:number,height:number,flip:boolean,cut:number}
+const masks=new WeakMap<T.Texture,Mask>()
+function coverage(material:Mesh['material']){
+  const map=material.map
+  if(!map||!material.alphaTest||!map.image?.width)return
+  let mask=masks.get(map)
+  if(!mask){
+    const {width,height}=map.image,canvas=document.createElement('canvas')
+    canvas.width=width;canvas.height=height
+    const ctx=canvas.getContext('2d')!
+    ctx.drawImage(map.image,0,0)
+    const data=ctx.getImageData(0,0,width,height).data
+    const alpha=new Uint8ClampedArray(width*height)
+    for(let i=0;i<alpha.length;i++)alpha[i]=data[i*4+3]
+    mask={alpha,width,height,flip:map.flipY,cut:255*material.alphaTest}
+    masks.set(map,mask)
+  }
+  return mask
+}
+type Channel={data:T.TypedArray,stride:number,offset:number,scale:number}
+function channel(a:T.BufferAttribute|T.InterleavedBufferAttribute):Channel{
+  const scale=!a.normalized?1:a.array instanceof Uint8Array?1/255:1/65535
+  return a instanceof T.InterleavedBufferAttribute?{data:a.data.array,stride:a.data.stride,offset:a.offset,scale}:
+    {data:a.array,stride:a.itemSize,offset:0,scale}
+}
+export type Packet={
+  pos:Channel,ix?:T.TypedArray,tint:number[],col?:Channel,uv?:Channel,surface?:Channel,mask?:Mask,
+  first:number,end:number,transform:number[],part:string,ground:boolean,room:boolean,metal:number,transmission:number
+}
+
+// The worker receives structured clones, never transfers ownership of
+// live geometry. Repeated instances share the same typed array payload.
+export function snapshot(objects:Mesh[],centre:Point,radius:number){
+  const packets:Packet[]=[]
+  const area=new T.Box3().setFromCenterAndSize(new T.Vector3().copy(centre),new T.Vector3(radius*2,80,radius*2))
+  const sphere=new T.Sphere(),matrix=new T.Matrix4(),instance=new T.Matrix4(),tint=new T.Color()
+  for(const mesh of objects){
+    const {geometry:g,material:m}=mesh,kind=kindOf(mesh)
+    const {position:pos,color,surface,uv}=g.attributes,ix=g.index
+    if(!pos||!m.visible||m.opacity<=0)continue
+    if(kind==='rooms'&&mesh instanceof T.InstancedMesh)continue
+    mesh.updateWorldMatrix(true,false)
+    if(!g.boundingSphere)g.computeBoundingSphere()
+    if(kind==='fields'&&g.boundingBox&&!area.intersectsBox(g.boundingBox))continue
+    const family=surfaceAt({object:mesh}).family
+    const mask=coverage(m)
+    for(let index=0;index<(mesh instanceof T.InstancedMesh?mesh.count:1);index++){
+      matrix.copy(mesh.matrixWorld);tint.copy(m.color)
+      if(mesh instanceof T.InstancedMesh){
+        mesh.getMatrixAt(index,instance)
+        matrix.multiply(instance)
+        if(mesh.instanceColor)tint.multiply(new T.Color().fromBufferAttribute(mesh.instanceColor,index))
+      }
+      if(!area.intersectsSphere(sphere.copy(g.boundingSphere!).applyMatrix4(matrix)))continue
+      packets.push({
+        part:[mesh.name||kind||m.type,mesh.id,index].join('/'),ground:kind==='fields',room:kind==='rooms',
+        transform:matrix.toArray(),tint:tint.toArray(),transmission:m.transparent?1-m.opacity:0,
+        metal:family==='metals'?1:'metalness' in m?m.metalness:0,
+        pos:channel(pos),ix:ix?.array,col:color&&channel(color),surface:surface&&channel(surface),
+        uv:mask&&uv?channel(uv):undefined,mask,first:g.drawRange.start,
+        end:Math.min(ix?.count??pos.count,g.drawRange.start+g.drawRange.count)
+      })
+    }
+  }
+  return packets
+}

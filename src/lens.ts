@@ -70,7 +70,7 @@ void main(){
   vec3 c=texture2D(baseImage,st).rgb;
   float z=depthZ(st);
   float sky=smoothstep(225.,770.,z);
-  if(z<80.){
+  if(occlusion>0.&&z<80.){
     float ao=0.,count=0.;
     for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
       vec2 offset=vec2(float(i),float(j)),q=st+offset*radius*1.253;
@@ -96,6 +96,7 @@ export class Lens {
   grade:T.ShaderMaterial
   size=new T.Vector2()
   enabled=true
+  localContacts=false
   mobile:boolean
   constructor(renderer:T.WebGLRenderer,mobile:boolean,inside:{value:number}){
     this.mobile=mobile
@@ -137,11 +138,17 @@ export class Lens {
     u.extent.value.set(f*cam.aspect,f)
     renderer.setRenderTarget(this.screen)
     renderer.render(scene,cam)
-    renderer.setRenderTarget(this.occlusion)
-    this.pass.material=this.obscurance
-    renderer.render(this.pass,this.camera)
+    if(!this.localContacts){
+      renderer.setRenderTarget(this.occlusion)
+      this.pass.material=this.obscurance
+      renderer.render(this.pass,this.camera)
+    }
     renderer.setRenderTarget(output)
     this.pass.material=this.grade
-    renderer.render(this.pass,this.camera)
+    const prior=u.occlusion.value
+    try{
+      if(this.localContacts)u.occlusion.value=0
+      renderer.render(this.pass,this.camera)
+    }finally{u.occlusion.value=prior}
   }
 }

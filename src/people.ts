@@ -1,3 +1,4 @@
+import {actors as contactActors} from './things/ambient-light-and-occlusion/motion.ts'
 import {stableSeed,variation} from './things/character-animation/layers.ts'
 import {evaluate} from './things/character-animation/base.ts'
 import {Feet} from './things/character-animation/feet.ts'
@@ -44,6 +45,7 @@ let spotMat:T.MeshBasicMaterial
 export function contact(w:number,d:number) {
   spotMat??=new T.MeshBasicMaterial({map:spotCanvas(),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetUnits:-3,polygonOffsetFactor:-1})
   const s=new T.Mesh(new T.PlaneGeometry(w,d),spotMat)
+  s.userData.contactPlane=true
   s.rotation.x=-Math.PI*.5;s.renderOrder=2
   return s
 }
@@ -136,6 +138,7 @@ export class Person {
   }
   constructor(originalModel:T.Object3D,palette=-1){
     humans.add(new WeakRef(this))
+    contactActors.set(this.group,this)
     this.npc=palette>=0
     const person=clone(originalModel)
     this.model=person

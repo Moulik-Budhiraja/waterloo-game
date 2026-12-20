@@ -86,7 +86,10 @@ async function build(out,view=false,verifyCopy){
     define.__WIND_HEIGHTS__=JSON.stringify(blocks.map(b=>b.ref||b.shop||b.visit||b.h>=12?null:
       [b.id,b.base,b.h,...b.holes??[]]))
   }
-  await esbuild.build({plugins,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints:['src/main.ts'],bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
+  const entryPoints={main:'src/main.ts'}
+  const worker='src/things/ambient-light-and-occlusion/worker.ts'
+  if(existsSync(worker))entryPoints['assets/things/ambient-light-and-occlusion/worker']=worker
+  await esbuild.build({plugins,define,preserveSymlinks,absWorkingDir:process.cwd(),entryPoints,bundle:true,external:['/assets/*'],minify:true,target:['es2022','safari16'],format:'esm',outdir:out,logLevel:'info',legalComments:'linked',sourcemap:false})
   if(existsSync('tools/things/world-streaming/pack.mjs'))(await import('./things/world-streaming/pack.mjs')).pack(out)
   if(existsSync("tools/things/navigation/pack.mjs"))(await import("./things/navigation/pack.mjs")).pack(out)
   const stamp=createHash('sha256').update(readFileSync(out+'/main.js')).update(readFileSync(out+'/main.css')).digest('hex').slice(0,12)

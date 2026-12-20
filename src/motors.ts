@@ -119,6 +119,7 @@ export function chassisShade(n:number){
     transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1
   })
   const mesh=new T.InstancedMesh(new T.PlaneGeometry(3.04,5.98).rotateX(-Math.PI/2).translate(0,.05,0),mat,n)
+  mesh.userData.contactPlane=true
   mesh.renderOrder=1;mesh.frustumCulled=false
   return mesh
 }
@@ -131,6 +132,7 @@ export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
     if(Math.abs(x)<.521||type.getX(i)===1)continue
     if((y-radius)**2+(Math.abs(z)-axle)**2<(radius+.009)**2)coords.setXY(i,radius,Math.sign(z)*axle)
   }
+  g.userData.contactAxle={axle,moving}
   g.setAttribute('_axle',coords)
   const values=new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage)
   for(let i=0;i<n;i++)values.setX(i,1)
