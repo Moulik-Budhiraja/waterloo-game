@@ -3,8 +3,9 @@ import {makeControl,step,type Definition,type Item,type Model,type Provider,type
 export type Entry={owner:string,def:Definition,model?:Model,node?:HTMLElement,pending?:boolean,dispose?:()=>void}
 export function providers(){
   const values=new Map<Binding,Provider>()
-  function get(kind:Binding,value:string,selected?:boolean){
+  function get(kind:Binding,value:string,selected?:boolean,registered=false){
     const fn=values.get(kind)
+    if(fn?.tokensOnly&&!registered)return value
     try{return (selected?fn?.(value,true):fn?.(value))||value}catch{values.delete(kind);return value}
   }
   return {get,clear:()=>values.clear(),bind(kind:Binding,fn:Provider){
@@ -92,7 +93,7 @@ export function paint(entry:Entry,resolve:ReturnType<typeof providers>['get'],cl
     error.setAttribute('role','status')
     panel.append(title,quit,line,grid,error)
   }
-  const [title,quit,line,grid,error]=Array.from(panel.children) as HTMLElement[]
+  const [title,quit,line,grid,error]=Array.from(panel.children).filter(n=>n.tagName!=='ASIDE') as HTMLElement[]
   const text=(n:HTMLElement,s:string)=>{if(n.textContent!==s)n.textContent=s}
   panel.setAttribute('aria-label',m.title)
   text(title,resolve('text',m.title))
@@ -163,6 +164,7 @@ export function paint(entry:Entry,resolve:ReturnType<typeof providers>['get'],cl
     resize.observe(mount)
     entry.dispose=()=>{resize.disconnect();mount.remove();cleanup?.()}
   }
+  m.localize?.(token=>resolve('text',token,undefined,true),resolve)(panel,false)
   panel.scrollTop=scroll
   const enabled=(n:HTMLElement)=>n.matches('button:enabled,input:enabled')
   const next=index<0?nodes.find(n=>n.dataset.control===(def.initial??m.selected)&&enabled(n)):

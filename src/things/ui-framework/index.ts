@@ -10,9 +10,11 @@ export type Definition={id:string,title:string,kind:'prompt'|'hud'|'display'|'me
   container?:HTMLElement,columns?:number}
 export type Model=Readonly<{revision:string|number,title:string,text?:string,progress?:number,icon?:string,
   items?:readonly Item[],selected?:string,status?:'ready'|'busy'|'empty'|'error',
+  // Resolve declared fields before patching the live nodes. No new model or command revision.
+  localize?:(token:Provider,decorate:(kind:'icon'|'glyph',value:string)=>string)=>(root:HTMLElement,failed:boolean)=>void
   preview?:(mount:HTMLElement,bounds:Rect)=>void|(()=>void)}>
 export type Binding='text'|'glyph'|'icon'|'input'|'sound'
-export type Provider=(value:string,selected?:boolean)=>string|void
+export type Provider=((value:string,selected?:boolean)=>string|void)&{tokensOnly?:boolean}
 export function validItems(items:readonly Item[]){
   return new Set(items.map(i=>i.id)).size===items.length&&items.every(i=>i.id.trim()&&i.label.trim()&&
     (i.type!=='range'||[i.min,i.max,i.step,i.value].every(Number.isFinite)&&i.min!<i.max!&&i.step!>0&&typeof i.value==="number"&&i.value>=i.min!&&i.value<=i.max!))
@@ -26,6 +28,7 @@ export function makeControl(item:Item){
 export type Target=string|{id:string,point?:number[],value?:number|string}
 export type Notice={type:string,serial:number,snapshot:Snapshot}
 export interface Ui {
+  refreshText():void
   bind(kind:Binding,provider:Provider):()=>void
   register(owner:string,definition:Definition):()=>void
   present(owner:string,id:string,model:Model):boolean

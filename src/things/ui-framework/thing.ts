@@ -206,7 +206,8 @@ export default {
         entry.pending=false
         if(n instanceof HTMLButtonElement)n.disabled=false
         if(error!==undefined){
-          entry.node!.querySelector('output')!.textContent=error instanceof Error?error.message:String(error)
+          if(model.localize)model.localize(textToken,bindings.get)(entry.node!,true)
+          else entry.node!.querySelector('output')!.textContent=error instanceof Error?error.message:String(error)
           emit('error')
         }
       }
@@ -223,6 +224,7 @@ export default {
       if(open)modal=undefined
       try{entry.dispose?.()}catch{emit('error')}
       entry.dispose=undefined
+      const localized=entry.model?.localize
       entry.model=undefined
       entry.pending=false
       if(entry.node){observer.unobserve(entry.node);entry.node.remove();entry.node=undefined;layout()}
@@ -230,9 +232,25 @@ export default {
         surface()
         try{entry.def.close?.(reason)}catch{emit('error')}
       }
-      if(active===entry){active=undefined;lift!.sync()}
+      if(active===entry){
+        active=undefined;lift!.sync()
+        if(localized){prompt.removeAttribute('lang');prompt.removeAttribute('aria-label')}
+      }
     }
+    const textToken=(token:string)=>bindings.get('text',token,undefined,true)
     const service:Ui={
+      refreshText(){
+        if(signal.aborted)return
+        const patches=[]
+        for(const entry of entries.values()){
+          const root=entry===active?prompt:entry.node
+          const patch=entry.model?.localize?.(textToken,bindings.get)
+          if(root&&patch)patches.push(()=>patch(root,!!root.querySelector('output')?.textContent))
+        }
+        for(const apply of patches)apply()
+        if(modal?.model?.localize&&panel?.contains(focus()))focus()?.scrollIntoView({block:'nearest'})
+        layout()
+      },
       read,tokens:()=>tokens(read().safe),
       subscribe(fn){return signal.aborted?()=>{}:events.subscribe(fn)},
       bind(kind,fn){signal.throwIfAborted();return bindings.bind(kind,fn)},
@@ -269,6 +287,7 @@ export default {
             bar.setAttribute('aria-label',model.title)
             prompt.append(bar);layout()
           }
+          model.localize?.(textToken,bindings.get)(prompt,false)
         }else{
           const blocking=entry.def.capture==='blocking'
           const {panel:n,initial}=paint(entry,bindings.get,()=>remove(entry,'close'),(item,node)=>run(entry,item,node))
