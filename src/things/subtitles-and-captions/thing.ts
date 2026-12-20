@@ -6,6 +6,7 @@ import {session} from './session.ts'
 import {accepts} from './index.ts'
 import {band,type Timer} from './band.ts'
 import {menu} from './menu.ts'
+import {projection} from './direction.ts'
 
 const foreground:Timer={
   now:()=>performance.now(),
@@ -14,10 +15,10 @@ const foreground:Timer={
     return ()=>clearTimeout(id)
   }
 }
-export function setup(ctx:Context,timer=foreground){
+export function setup(ctx:Context,timer=foreground,camera=projection(ctx.camera)){
   const ui=ctx.get<Ui>('ui-framework'),audio=ctx.get<AudioService>('audio-system')
   const text=ctx.get<TextService>('localized-text-system')
-  const state=session(text,ctx.saved,timer.now,ctx.checkpoint)
+  const state=session(text,ctx.saved,timer.now,ctx.checkpoint,camera.visible)
   ctx.onCleanup(state.stop)
   const view=band(ctx,ui,text,state,timer)
   menu(ctx,ui,text,state.service,view.more)
@@ -26,17 +27,27 @@ export function setup(ctx:Context,timer=foreground){
     view.draw()
   }))
   const options={signal:ctx.signal}
-  // Sound owns the gesture. A mute also cancels already completed reading
-  // copies, for which the mixer has no further end event to send.
-  document.getElementById('audio')!.addEventListener('click',()=>{
-    if(!ctx.sound.enabled)state.suspend()
-  },options)
   window.addEventListener('blur',state.suspend,options)
   window.addEventListener('pagehide',state.suspend,options)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)state.suspend()},options)
   ctx.onCleanup(ui.subscribe(({type,snapshot})=>{
     if(type==='open'&&snapshot.owner==='map')state.suspend()
   }))
+  const events=new WeakMap<object,string>()
+  let serial=0
+  const pose=()=>{if(camera.commit())state.reproject()}
+  const previous=ctx.sound.captions
+  const hooks:NonNullable<typeof ctx.sound.captions>={
+    pose,suspend:state.suspend,travel:away=>state.travel(away),
+    contact(key,event){
+      const eventId=events.get(event)??String(++serial)
+      events.set(event,eventId)
+      return state.service.attach('legacy',key,{channel:'sound',category:event.category,eventId}).dispose
+    }
+  }
+  ctx.sound.captions=hooks
+  ctx.onCleanup(()=>{if(ctx.sound.captions===hooks)ctx.sound.captions=previous})
+  window.addEventListener('resize',pose,options)
   ctx.onCleanup(audio.observe(cue=>state.receive(cue,cue.phase==='end'&&audio.muted(cue.bus))))
   state.start()
   for(const cue of audio.activeCues())state.receive({...cue,phase:'start'})

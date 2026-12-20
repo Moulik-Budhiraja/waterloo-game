@@ -1,4 +1,4 @@
-// node tools/things/subtitles-and-captions/check.mjs 1 ../caption-proof
+// node tools/things/subtitles-and-captions/check.mjs 2 ../caption-proof
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -8,7 +8,11 @@ import {chromium} from 'playwright-core'
 import {withGame} from './build.mjs'
 import {speech,lift,switches,mixer} from './checks.mjs'
 
-assert.equal(process.argv[2],'1')
+import {directions,effects,recovery} from './spatial.mjs'
+const milestone=Number(process.argv[2])
+assert([1,2].includes(milestone))
+const cases=[speech,lift,switches]
+if(milestone===2)cases.push(directions,effects,recovery)
 const out=resolve(process.argv[3])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+'/'))
 mkdirSync(out,{recursive:true})
@@ -21,7 +25,7 @@ await withGame(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',args:['--disable-partial-raster','--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const [width,height] of [[960,540],[320,480],[480,320]])for(const test of [speech,lift,switches]){
+    for(const [width,height] of [[960,540],[320,480],[480,320]])for(const test of cases){
       if(process.env.CAPTION_CASES&&!process.env.CAPTION_CASES.split(',').includes(test.name+'-'+width))continue
       const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:width!==960,
         isMobile:width!==960,timezoneId:'UTC',reducedMotion:'reduce'})
@@ -68,6 +72,9 @@ async function run(page,url,width,test){
         await r.ready;w.update(0,true)
       }
       c.fov=56;c.updateProjectionMatrix();c.updateMatrixWorld()
+      // The harness overrides Chase's aspect-dependent FOV after the snap.
+      // Commit that gameplay lens before borrowing the camera for recordings.
+      w.sound.pose(p,c,true)
       w.render();w.ui.resetTrace()
       await captionProbe.settled()
     },test===lift)
@@ -91,6 +98,7 @@ async function run(page,url,width,test){
     rows.push(row)
     for(const wide of [false,true]){
       const view=await page.evaluate(async wide=>{
+        const original=captionProbe.snapshot().active.map(e=>e.sector)
         if(wide)textProbe.camera(true)
         function read(){
           walk.render()
@@ -110,6 +118,7 @@ async function run(page,url,width,test){
         const hidden=read()
         n.style.removeProperty('opacity')
         const after=read(),camera=walk.chase.camera
+        if(JSON.stringify(original)!==JSON.stringify(captionProbe.snapshot().active.map(e=>e.sector)))throw Error('Recording changed a direction')
         return {eye:camera.position.toArray(),fov:camera.fov,before,hidden,after}
       },wide)
       row.views.push(view)
@@ -146,7 +155,7 @@ async function run(page,url,width,test){
     await load()
     await frame('before',0)
     await test({page,width,frame,load,save})
-    if(width===960&&test===speech)await mixer({page,save})
+    if(milestone===1&&width===960&&test===speech)await mixer({page,save})
     assert.deepEqual(errors,[])
     console.log(prefix,'passed',rows.length*2,'views')
   }finally{

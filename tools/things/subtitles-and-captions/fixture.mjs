@@ -1,10 +1,13 @@
 // Only injected by check.mjs in its private loopback view build.
+import {Vector3,Vector4} from 'three'
+import {inFrame,projection} from '../../../src/things/subtitles-and-captions/direction.ts'
+import {transfer} from '../../../src/things/audio-system/graph.ts'
 import {setup} from '../../../src/things/subtitles-and-captions/thing.ts'
 import {inject as textFixture} from '../localized-text-system/fixture.mjs'
 
 const id='subtitles-and-captions'
 const arrival='subtitles-and-captions.speech.arrival'
-let fault
+let fault,observers=0
 function instrument(ctx){
   const audio=ctx.get('audio-system')
   let deliver,now=0,alarm
@@ -15,7 +18,9 @@ function instrument(ctx){
   const bridge={
     observe(fn){
       deliver=fn
-      const off=audio.observe(fn)
+      const remove=audio.observe(fn)
+      observers++
+      const off=()=>{observers--;remove()}
       if(fault==='setup'){ctx.onCleanup(off);fault=undefined;throw Error('caption probe setup')}
       return off
     },
@@ -23,9 +28,15 @@ function instrument(ctx){
     muted:bus=>!synthetic&&audio.muted(bus)
   }
   let synthetic=false
-  const result=setup({...ctx,get:key=>key==='audio-system'?bridge:ctx.get(key)},timer)
+  const view=projection(ctx.camera)
+  let override
+  const result=setup({...ctx,get:key=>key==='audio-system'?bridge:ctx.get(key)},timer,{
+    commit:view.commit,visible:p=>override?inFrame(override):view.visible(p)
+  })
   const captions=result.service,leases=new Map(),trace=[]
   ctx.onCleanup(captions.subscribe(event=>trace.push({now,...event})))
+  const signals=[]
+  ctx.onCleanup(captions.subscribeSignals(event=>signals.push(event)))
   const ui=ctx.get('ui-framework')
   function describe(key,change={}){
     const name=change.name
@@ -38,11 +49,11 @@ function instrument(ctx){
   function snapshot(){
     const q=s=>document.querySelector(s),band=q('#cc-band'),panel=q('#cc-band [data-slot=caption]')
     const box=n=>n?.getBoundingClientRect().toJSON()
-    return {now,ready:captions.read().ready,...captions.read(),recent:captions.recent(),
+    return {now,observers,signals:signals.slice(),ready:captions.read().ready,...captions.read(),recent:captions.recent(),
       focus:document.activeElement?.id,shortcut:box(q('#cc-open')),ui:ui.read(),primary:box(q('#primary')),bounds:box(panel),
       text:panel?.innerText,aria:q('.cc-log').innerHTML,lines:[...band.querySelectorAll('article>div')].map(n=>{
         const s=getComputedStyle(n)
-        return {text:n.textContent,weight:s.fontWeight,size:s.fontSize,line:s.lineHeight,visible:s.visibility,
+        return {text:n.textContent,arrow:n.querySelector('.cc-arrow')?.style.transform,weight:s.fontWeight,size:s.fontSize,line:s.lineHeight,visible:s.visibility,
           color:s.color,background:getComputedStyle(panel).backgroundColor,rect:box(n),overflow:n.scrollWidth-n.clientWidth,
           tags:[...n.children].map(b=>[b.lang,b.textContent]),recent:n.hasAttribute('data-recent')}
       }),storage:localStorage.getItem('waterloo.thing.1.'+id),pin:!q('#pinTravel').hidden,
@@ -66,6 +77,17 @@ function instrument(ctx){
         gain:phase==='end'?0:1,speaker:'private-'+key,language:'en-CA',textKey:arrival,right:0,forward:1,elevation:0,...change})}
       finally{synthetic=false}
     },
+    project(x,y=0,exact=false){
+      const c=ctx.camera
+      c.updateMatrixWorld()
+      const position=new Vector3(x,y,0).unproject(c).sub(c.position)
+      position.multiplyScalar(10/position.dot(c.getWorldDirection(new Vector3()))).add(c.position)
+      const {right,forward,elevation}=transfer(audio.pose,position)
+      override=exact?new Vector4(x,y,0,1):undefined
+      return {position,right,forward,elevation}
+    },
+    outside(value){override=value?new Vector4(0,0,0,-1):undefined},
+    update(key,patch,sequence=1){return leases.get(key).update(sequence,patch)},
     knowledge(key,name,seq=1){return leases.get(key).update(seq,{name:()=>name})},
     interrupt(key,seq=1){return leases.get(key).interrupt(seq,'walked away')},
     fault(kind){
@@ -78,10 +100,11 @@ function instrument(ctx){
     reset(){
       for(const lease of leases.values())lease.dispose()
       leases.clear()
-      captions.configure({speech:false})
-      captions.configure({speech:true})
+      override=undefined
+      captions.configure({speech:false,sounds:false})
+      captions.configure({speech:true,sounds:true})
       textProbe.reset()
-      trace.length=now=0
+      trace.length=signals.length=now=0
     },
     configure:captions.configure,
     settled:()=>textProbe.settled()

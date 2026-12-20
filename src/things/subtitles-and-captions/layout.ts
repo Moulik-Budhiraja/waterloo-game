@@ -14,7 +14,13 @@ export function wrap(row:Row,width:number,measure:(value:string)=>number){
     while(start<clusters.length){
       let end=start,boundary=start,value=''
       while(end<clusters.length&&end-start<40){
-        const next=clusters[end].segment
+        const {segment:next,i}=clusters[end]
+        // Keep a fitting direction together on a narrow continuation page.
+        // Otherwise "[Dog barking behind" leaves only "you]" on the next page.
+        if(row.entry.channel==='sound'&&end>start&&parts[i].isolate&&clusters[end-1].i!==i&&boundary===end){
+          const rest=parts.slice(i).map(p=>p.text).join('')
+          if(measure(rest)<=width&&measure(value+rest)>width)break
+        }
         if(next==='\n')break
         if(end>start&&measure(value+next)>width)break
         value+=next
@@ -37,7 +43,10 @@ export function wrap(row:Row,width:number,measure:(value:string)=>number){
       while(start<clusters.length&&/\s/u.test(clusters[start].segment))start++
     }
   }
-  paragraph(row.entry.runs.map((run,i)=>({...run,name:i===0})))
+  const {direction,sector,channel}=row.entry
+  const content:Part[]=row.entry.runs.map((run,i)=>({...run,name:i===0&&channel==='speech'}))
+  if(channel==='speech'&&direction&&typeof sector==='string')content.unshift({...direction,text:direction.text+' '})
+  paragraph(content)
   if(row.entry.original)paragraph([row.entry.original])
   return lines
 }
@@ -80,7 +89,8 @@ export function fit(safe:Rect,blocks:Rect[],action:Rect|undefined,metrics:Metric
 }
 
 const interval=1200
-const direct=(a:Row,b:Row)=>Number(b.entry.direct)-Number(a.entry.direct)||order(a,b)
+const rank=(r:Row)=>r.entry.direct?0:r.entry.urgent?1:r.entry.channel==='sound'?3:2
+const direct=(a:Row,b:Row)=>rank(a)-rank(b)||order(a,b)
 export function reader(){
   const spent=new Map<number,number[]>()
   let visible:Line[]=[],last=0,signature='',turn=false
@@ -130,7 +140,7 @@ export function reader(){
       const priority=(a:Line,b:Line)=>Number(current(b))-Number(current(a))||direct(a.row,b.row)||a.index-b.index
       const first=groups.map((g,i)=>g[0]??lines[i][0])
       const ordered=first.sort((a,b)=>Number(current(b))-Number(current(a))||
-        Number(b.row.entry.direct)-Number(a.row.entry.direct)||Number(age(a)>=interval)-Number(age(b)>=interval)||priority(a,b))
+        rank(a.row)-rank(b.row)||Number(age(a)>=interval)-Number(age(b)>=interval)||priority(a,b))
       const picked=ordered.filter(current).slice(0,capacity)
       const unseen=groups.flat().sort((a,b)=>order(a.row,b.row)||a.index-b.index)
       if(turn&&unseen.length&&picked.length===capacity&&!picked.includes(unseen[0]))picked[capacity-1]=unseen[0]

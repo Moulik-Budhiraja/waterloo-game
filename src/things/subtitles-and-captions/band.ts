@@ -54,7 +54,8 @@ export function band(ctx:Context,ui:Ui,text:TextService,state:Session,timer:Time
     // Only admission adds a live message. Keep the full accessible entry in
     // sync with language, correction and disclosure without re-announcing it.
     if(!start)node.setAttribute('aria-live','off')
-    renderRuns(node,entry.runs)
+    const bearing=entry.channel==='speech'&&entry.direction
+    renderRuns(node,bearing?[...entry.runs,{...bearing,text:' '+bearing.text}]:entry.runs)
     if(entry.original){
       const source=document.createElement('bdi')
       renderRuns(source,[entry.original])
@@ -65,7 +66,7 @@ export function band(ctx:Context,ui:Ui,text:TextService,state:Session,timer:Time
   function paint(area:Rect,lines:Line[],metrics:ReturnType<typeof geometry>){
     const {x,y,width,height}=area
     const box=JSON.stringify([x,y,width,height,metrics])
-    const value=JSON.stringify(lines.map(l=>[l.parts,l.row.entry.direct,l.row.entry.completed,l.row.entry.token]))
+    const value=JSON.stringify(lines.map(l=>[l.parts,l.row.entry.direct,l.row.entry.sector,l.row.entry.completed,l.row.entry.token]))
     if(box!==bounds){
       release?.()
       bounds=box
@@ -85,6 +86,14 @@ export function band(ctx:Context,ui:Ui,text:TextService,state:Session,timer:Time
       line.className=row.entry.direct?'cc-direct':'cc-overheard'
       line.toggleAttribute('data-recent',row.entry.completed!==undefined)
       renderRuns(line as HTMLElement,parts)
+      const sector=row.entry.sector
+      if(sector!==undefined&&!lines.slice(0,i).some(l=>l.row===row)){
+        const arrow=document.createElement('i')
+        arrow.className='cc-arrow'
+        arrow.setAttribute('aria-hidden','true')
+        arrow.style.transform='rotate('+(sector==='above'?0:sector==='below'?180:sector*45)+'deg)'
+        line.prepend(arrow)
+      }
     })
     while(list.children.length>lines.length)list.lastChild!.remove()
   }
@@ -109,7 +118,7 @@ export function band(ctx:Context,ui:Ui,text:TextService,state:Session,timer:Time
       const font=(row:Row)=>(row.entry.direct?700:600)+' '+m.font+'px Inter, sans-serif'
       const layout=(width:number)=>rows.map(row=>{
         measure.font=font(row)
-        return wrap(row,width-m.px*2,s=>measure.measureText(s).width)
+        return wrap(row,width-m.px*2-(row.entry.sector===undefined?0:m.font+4),s=>measure.measureText(s).width)
       })
       for(const row of rows){
         measure.font=font(row)
@@ -155,16 +164,15 @@ export function band(ctx:Context,ui:Ui,text:TextService,state:Session,timer:Time
     if(type==='layout')return
     if(type==='reset'){
       recent.clear();pages.clear()
-      if(!state.service.read().speech){nodes.clear();log.replaceChildren()}
     }
     if(entry){
-      if(type==='start'||type==='change')announce(entry,type==='start')
+      announce(entry,type==='start')
       if(type==='end'&&!state.cancelled.has(entry.token))recent.add(entry.token)
-      const keep=new Set(state.service.recent().map(r=>r.token))
       const actors=new Set(state.active().map(r=>r.actor))
       for(const old of state.history)if(actors.has(old.actor)&&old.entry.token!==entry.token)recent.delete(old.entry.token)
-      for(const [id,node] of nodes)if(!keep.has(id)){nodes.delete(id);node.remove();recent.delete(id)}
     }
+    const keep=new Set(state.service.recent().map(r=>r.token))
+    for(const [id,node] of nodes)if(!keep.has(id)){nodes.delete(id);node.remove();recent.delete(id)}
     draw()
   }))
   ctx.onCleanup(ui.subscribe(({type})=>{

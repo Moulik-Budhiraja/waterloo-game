@@ -285,11 +285,11 @@ async function start(){
     if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
     release()
     travelling=true
-    sound.service?.travel(true)
+    sound.travel(true)
     controls.clear()
     const a=controls.activity,token=a.begin('travel',{owner:'recovery',target:'MKV'})
     try{return !!token&&await go(-908.63092,-118.15566,-1.47,.18,true,token)}
-    finally{if(token)a.finish(token);travelling=false;sound.service?.travel(false)}
+    finally{if(token)a.finish(token);travelling=false;sound.travel(false)}
   })
   const account=city.state.data
   const study=practiceTable(models.street,p,()=>waterloo.value.minute,
@@ -944,7 +944,7 @@ async function start(){
     release()
     travelling=true
     if(paused)hud.mapEvent?.('travel')
-    sound.service?.travel(true)
+    sound.travel(true)
     controls.clear()
     try{
       let arrived=false
@@ -1028,7 +1028,7 @@ async function start(){
         travelling=false
       }
       if(!journey&&paused&&el('overlay').inert)hud.mapEvent?.('cancel')
-      if(!journey)sound.service?.travel(false)
+      if(!journey)sound.travel(false)
       if(!journey&&site.railFlight){
         site.railFlight=undefined
         site.updateCells(p.x,p.z)

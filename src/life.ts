@@ -336,7 +336,7 @@ export class Life{
       p.teleport(q.x,q.y,q.z,q.validator.yaw)
       cam.yaw=q.validator.yaw-.93
       cam.pitch=.23
-      this.tap={reader:q.validator,start:p.elapsed,note:(...args)=>sound.engine?.piano(...args,q.validator,'effects')}
+      this.tap={reader:q.validator,start:p.elapsed,note:(...args)=>sound.engine?.piano(...args,q.validator,'effects',32,{category:'validation'})}
       return
     }
     if(q.clinic&&this.checkIn&&!this.checkIn(q))return
@@ -379,8 +379,9 @@ export class Life{
       if(q.renisonLunch&&this.takeawayOpen()&&this.returns.item==='renison-token'){this.returns.item='meal';this.returns.changed?.()}
       this.product=q.product??'drink';this.portions=portions[this.product];this.hotLines=0
       this.begin(p.elapsed,'collect')
-      sound.engine?.tone(810,.027,.256,.106,1,q)
-      sound.engine?.tone(1215,.017,.304,.2,1,q)
+      const event={category:'purchase'} as const
+      sound.engine?.tone(810,.027,.256,.106,1,q,'effects',undefined,event)
+      sound.engine?.tone(1215,.017,.304,.2,1,q,'effects',undefined,event)
       return
     }
     const aimAt=cam.yaw+(q.volley?cam.table?.turn??0:0)
@@ -428,7 +429,7 @@ export class Life{
     if(q.motion)this.begin(p.elapsed+(q.volley?.offset()??0),q.motion)
     else if(q.run&&!q.repeat)this.delay=p.elapsed+1.5
     if(q.route13&&this.commute&&!this.commute.act(p)){
-      sound.engine?.tone(192,.045,.21,0,1,null,'interface')
+      sound.engine?.tone(192,.045,.21,0,1,null,'interface',undefined,{category:'refusal'})
       return
     }
     if(q.run&&(reserved||this.permits())){

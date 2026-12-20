@@ -231,6 +231,7 @@
     "src/things/subtitles-and-captions/menu.ts | ariaLabel | s.recent",
     "src/things/subtitles-and-captions/menu.ts | ariaLabel | s.title",
     "src/things/subtitles-and-captions/menu.ts | textContent | s.size",
+    "src/things/subtitles-and-captions/menu.ts | textContent | s.soundTitle",
     "src/things/subtitles-and-captions/menu.ts | textContent | s.title",
     "src/things/ui-framework/panels.ts | alt | label",
     "src/things/ui-framework/panels.ts | aria-label | label",

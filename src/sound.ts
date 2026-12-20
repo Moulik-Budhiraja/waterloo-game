@@ -89,6 +89,9 @@ export function floorType(terrain:Ground,x:number,z:number,room?:Room){
   return surface===5?'asphalt':'paving'
 }
 
+// Each contact object identifies one event, including delayed notes.
+type Contact={category:'bell'|'transit'|'elevator'|'door'|'purchase'|'validation'|'refusal'}
+type CaptionHooks={contact(key:string,event:Contact):()=>void,pose():void,travel(away:boolean):void,suspend():void}
 type Channel={handle:Handle,gain:GainNode,position:StereoPannerNode,started:boolean}
 class Stage {
   ctx:AudioContext
@@ -97,6 +100,13 @@ class Stage {
   private handles=new Set<Handle>()
   private sources=new Set<AudioScheduledSourceNode>()
   private serial=0
+  private descriptions=new Map<Handle,()=>void>()
+  private release(h:Handle){
+    this.descriptions.get(h)?.()
+    this.descriptions.delete(h)
+    h.dispose()
+    this.handles.delete(h)
+  }
   private channel(key:string,node:AudioNode,source:Omit<Source,'asset'>){
     const h=this.service.register('legacy',key,{...source,asset:{instrument:(_,input)=>{
       node.connect(input)
@@ -106,22 +116,24 @@ class Stage {
     h.start({loop:true})
     return h
   }
-  shot(kind:string,place:Point|undefined,bus:Bus,delay:number,make:(input:AudioNode,at:number)=>AudioScheduledSourceNode[],R=32,family?:Family,contact?:{surface:ReturnType<typeof floorType>,coatings:ReturnType<Sample>}){
+  shot(kind:string,place:Point|undefined,bus:Bus,delay:number,make:(input:AudioNode,at:number)=>AudioScheduledSourceNode[],R=32,family?:Family,contact?:{surface:ReturnType<typeof floorType>,coatings:ReturnType<Sample>},event?:Contact){
     if(!this.active)return
-    const h=this.service.register('legacy',kind+'-'+ ++this.serial,{kind,point:place,bus,R,family,...contact,asset:{instrument:(_,input,t)=>{
+    const key=kind+'-'+ ++this.serial
+    const h=this.service.register('legacy',key,{kind,point:place,bus,R,family,...contact,asset:{instrument:(_,input,t)=>{
       const nodes=make(input,t)
       const ended=Promise.all(nodes.map(n=>new Promise<void>(done=>n.onended=()=>done()))).then(()=>{})
       return {ended,stop:()=>{for(const n of nodes)n.stop()}}
     }}})
     this.handles.add(h)
-    const cancel=()=>{h.dispose();this.handles.delete(h)}
+    if(event&&this.owner.captions)this.descriptions.set(h,this.owner.captions.contact(key,event))
+    const cancel=()=>this.release(h)
     if(!h.start({delay}))cancel()
     return cancel
   }
-  prune(){for(const h of this.handles)if(!h.requested){h.dispose();this.handles.delete(h)}}
+  prune(){for(const h of this.handles)if(!h.requested)this.release(h)}
   close(){
     this.abort.abort()
-    for(const h of this.handles)h.dispose()
+    for(const h of this.handles)this.release(h)
     this.handles.clear()
     for(const n of this.sources)try{n.stop()}catch{}
     this.sources.clear()
@@ -250,7 +262,7 @@ class Stage {
       u.filter.frequency.setTargetAtTime(348+q.speed*1136,t,lag)
     }
   }
-  piano(hz:number,vol:number,duration:number,delay=0,place=this.service.pose.ear,bus:Bus='music',R=32){
+  piano(hz:number,vol:number,duration:number,delay=0,place=this.service.pose.ear,bus:Bus='music',R=32,event?:Contact){
     const c=this.ctx
     this.shot('piano',place,bus,delay,(input,t)=>{
       const keys=[]
@@ -266,9 +278,11 @@ class Stage {
         key.start(t);key.stop(end+.008)
       }
       return keys
-    },R)
+    },R,undefined,undefined,event)
   }
-  constructor(c:AudioContext,service:AudioService) {
+  private owner:Sound
+  constructor(c:AudioContext,service:AudioService,owner:Sound) {
+    this.owner=owner
     this.ctx=c;this.service=service
     this.output=c.createGain();this.rain=c.createGain();this.rainCut=c.createBiquadFilter()
     service.attach(c,this.output)
@@ -347,7 +361,7 @@ class Stage {
     },32,'footsteps',coatings?{surface,coatings}:undefined)
     this.footsteps++
   }
-  tone(freq:number,gain:number,duration:number,offset=0,slide=1,place:Point|null=this.service.pose.ear,bus:Bus='effects',family?:Family){
+  tone(freq:number,gain:number,duration:number,offset=0,slide=1,place:Point|null=this.service.pose.ear,bus:Bus='effects',family?:Family,event?:Contact){
     const c=this.ctx
     this.shot('tone-'+freq,place??undefined,bus,offset,(input,t)=>{
       const sound=c.createOscillator(),volume=c.createGain()
@@ -359,29 +373,37 @@ class Stage {
       sound.connect(volume).connect(input)
       sound.start(t);sound.stop(t+duration+.01)
       return [sound]
-    },32,family)
+    },32,family,undefined,event)
   }
-  ring(at:Point){return this.shot('bell',at,'effects',0,(input,t)=>[bell(this.ctx,input,t)],30)}
+  ring(at:Point){return this.shot('bell',at,'effects',0,(input,t)=>[bell(this.ctx,input,t)],30,undefined,undefined,{category:'bell'})}
   transit(){
-    this.tone(782,.044,.419,0,1,null,'interface')
-    this.tone(622,.031,.596,.137,1,null,'interface')
+    const event:Contact={category:'transit'}
+    this.tone(782,.044,.419,0,1,null,'interface',undefined,event)
+    this.tone(622,.031,.596,.137,1,null,'interface',undefined,event)
   }
   picnic(beat:number,music:number,point:Point){
     this.piano([294,370,440,554,494,440,370,330][beat%8],music===2?.046:.009,.32,0,point,'music',18)
   }
   elevator(up:boolean,place=this.service.pose.ear){
-    this.tone(up?659:784,.066,.58,0,1,place)
-    this.tone(up?784:659,.049,.717,.127,1,place)
+    const event:Contact={category:'elevator'}
+    this.tone(up?659:784,.066,.58,0,1,place,'effects',undefined,event)
+    this.tone(up?784:659,.049,.717,.127,1,place,'effects',undefined,event)
   }
   door(shop:boolean,place:Point){
-    this.tone(184,.034,.126,0,.52,place)
+    const event:Contact={category:'door'}
+    this.tone(184,.034,.126,0,.52,place,'effects',undefined,event)
     if(shop){
-      this.tone(1254,.014,.503,.037,.994,place)
-      this.tone(1704,.009,.312,.059,.984,place)
+      this.tone(1254,.014,.503,.037,.994,place,'effects',undefined,event)
+      this.tone(1704,.009,.312,.059,.984,place,'effects',undefined,event)
     }
   }
 }
 export class Sound {
+  captions?:CaptionHooks
+  travel(away:boolean){
+    this.captions?.travel(away)
+    this.service?.travel(away)
+  }
   architecture?:import('./buildings.ts').Architecture
   engine?:Stage
   service?:AudioService
@@ -404,6 +426,7 @@ export class Sound {
   }
   pose(p:Walker,camera:Camera,snap=false){
     const axis=(x:number,z:number)=>new Vector3(x,0,z).applyQuaternion(camera.quaternion)
+    this.captions?.pose()
     this.service?.commit({ear:{x:p.x,y:p.y+1.6,z:p.z},right:axis(1,0),forward:axis(0,-1)},snap)
     this.engine?.prune()
   }
@@ -438,12 +461,13 @@ export class Sound {
     this.button.setAttribute('aria-pressed',String(this.enabled))
   }
   enable(on:boolean){
+    if(!on)this.captions?.suspend()
     if(!on&&this.pending)this.reset()
     if(on&&!this.engine&&this.service){
       let c:AudioContext|undefined
       try{
         c=new AudioContext()
-        const e=this.engine=new Stage(c,this.service)
+        const e=this.engine=new Stage(c,this.service,this)
         this.pending=true
         this.loading=window.setTimeout(()=>this.failed(e),15000)
         e.ready=Promise.all([e.ready,c.resume()]).then(()=>{

@@ -13,17 +13,19 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
   }
   const open=create('button','cc-open'),page=create('section','cc-page'),card=create('section','cc-card')
   const close=create('button','cc-close'),speech=create('button','cc-speech'),size=create('label','cc-size')
+  const sounds=create('button','cc-sounds')
   const scale=create('input','cc-scale'),recent=create('button','cc-recent'),reset=create('button','cc-reset')
   const heading=create('strong','cc-heading'),controls=create('section','cc-controls')
   const transcript=create('section','cc-transcript')
   page.hidden=true
   page.setAttribute('role','dialog');page.setAttribute('aria-modal','true')
+  sounds.setAttribute('role','switch')
   speech.setAttribute('role','switch')
   scale.type='range';scale.min='1';scale.max='2';scale.step='0.25'
   size.htmlFor=scale.id
   transcript.tabIndex=0
   transcript.hidden=true
-  controls.append(speech,size,scale,recent,reset)
+  controls.append(speech,sounds,size,scale,recent,reset)
   card.append(heading,close,controls,transcript)
   page.append(card)
   let back:(()=>void)|undefined,preview:Preview|undefined
@@ -65,6 +67,8 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
     close.textContent=text.resolve(ref('ui-framework.menu.close')).text
     speech.textContent=s.title
     speech.setAttribute('aria-checked',String(s.speech))
+    sounds.textContent=s.soundTitle
+    sounds.setAttribute('aria-checked',String(s.sounds))
     size.textContent=s.size
     scale.value=String(s.subtitle)
     scale.setAttribute('aria-valuetext',text.format('percent',s.subtitle))
@@ -102,6 +106,7 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
     close.focus({preventScroll:true})
   }
   close.onclick=dismiss
+  sounds.onclick=()=>{if(back)service.settings().toggleSounds()}
   speech.onclick=()=>{if(back)service.settings().toggle()}
   recent.onclick=()=>{
     if(!back)return

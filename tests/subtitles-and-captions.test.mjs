@@ -1,4 +1,6 @@
 import test from 'node:test'
+import {PerspectiveCamera} from 'three'
+import {inFrame,projection,sector} from '../src/things/subtitles-and-captions/direction.ts'
 import assert from 'node:assert/strict'
 import {resolver} from '../src/things/localized-text-system/index.ts'
 import {accepts,defaults} from '../src/things/subtitles-and-captions/index.ts'
@@ -205,4 +207,157 @@ test('moving a phrase between play and the picker never renews its reading hold'
     pages.select([row],[Array.from({length:count},(_,index)=>({row,index}))],3,String(count))
     assert.equal(pages.remaining(1),Math.max(0,1200-time))
   }
+})
+
+const point={x:0,y:0,z:4}
+const fx={bus:'effects',textKey:undefined,position:point,right:0,forward:-4,elevation:0}
+const words=e=>e.runs.map(r=>r.text).join('')
+
+test('clip w, all three inclusive planes, height and every half-octant use the gameplay lens',()=>{
+  const clip={x:0,y:0,z:0,w:1}
+  for(const axis of ['x','y','z'])for(const sign of [-1,1]){
+    assert(inFrame({...clip,[axis]:sign}))
+    assert(!inFrame({...clip,[axis]:sign*1.001}))
+  }
+  assert(!inFrame({...clip,w:0}))
+  assert(!inFrame({...clip,w:-1}))
+  for(let k=0;k<8;k++)for(const dt of [-.001,0,.001]){
+    const a=(22.5+45*k+dt)*Math.PI/180
+    assert.equal(sector({right:Math.sin(a),forward:Math.cos(a),elevation:0}),(k+Number(dt>=0))%8)
+  }
+  for(const sign of [1,-1]){
+    assert.equal(sector({...fx,right:sign*0}),4)
+    assert.equal(sector({...fx,elevation:sign*(Math.PI/4-.000001)}),4)
+    assert.equal(sector({...fx,elevation:sign*Math.PI/4}),sign>0?'above':'below')
+    assert.equal(sector({...fx,elevation:sign*Math.PI/2}),sign>0?'above':'below')
+  }
+  assert.equal(sector({...fx,forward:0}),undefined)
+  assert.equal(sector({...fx,right:NaN}),undefined)
+  const camera=new PerspectiveCamera(90,1,.1,50),view=projection(camera)
+  assert(!view.visible(point))
+  camera.rotation.y=Math.PI
+  assert(!view.visible(point))
+  view.commit()
+  assert(view.visible(point))
+  camera.aspect=.25;camera.updateProjectionMatrix()
+  assert(view.visible({...point,x:2}))
+  view.commit()
+  assert(!view.visible({...point,x:2}))
+})
+
+test('a chime tracks the loudest audible note without restarting or leaking private handles',()=>{
+  const f=fixture(),trace=[],notices=[]
+  f.subscribeSignals(e=>trace.push(e))
+  f.subscribe(e=>notices.push(e.type))
+  for(const key of ['z','a','b'])f.attach('resident',key,{category:'elevator',eventId:'private'})
+  f.cue('z','start',fx)
+  const id=f.recent()[0].token
+  f.cue('a','start',{...fx,forward:4})
+  assert.equal(f.recent()[0].sector,0) // Equal gain and onset, ASCII key wins.
+  f.at(40)
+  f.cue('b','start',{...fx,right:4,forward:0})
+  assert.equal(f.recent()[0].sector,0)
+  f.cue('b','update',{...fx,right:4,forward:0,gain:2})
+  assert.equal(f.recent()[0].sector,2)
+  f.at(80)
+  f.cue('b','end',fx);f.cue('a','end',fx)
+  assert.equal(f.recent()[0].sector,4)
+  assert.equal(f.recent()[0].token,id)
+  f.at(120);f.cue('z','end',fx)
+  assert.equal(f.recent().length,1)
+  assert.equal(f.recent()[0].completed,120)
+  assert.equal(words(f.recent()[0]),'[Elevator chime]')
+  assert.equal(trace.at(-1).time,.12)
+  assert.deepEqual(trace.map(e=>e.phase),notices.map(type=>type==='change'?'update':type))
+  assert.equal(new Set(trace.map(e=>e.token)).size,1)
+  assert(!/resident|secret|private|owner|position|speaker|key|speech/.test(JSON.stringify(trace)))
+})
+
+test('separate sound and speech choices do not replay signals, ended words or other channels',()=>{
+  const f=fixture(),events=[]
+  let calls=0
+  f.subscribeSignals(()=>{calls++;throw Error('bad subscriber')})
+  const off=f.subscribeSignals(e=>events.push(e))
+  f.attach('resident','a',{category:'shout'})
+  f.attach('resident','dog',{category:'bark'})
+  f.attach('resident','steps',{category:'footsteps',closingSpeed:.5})
+  f.cue('a');f.cue('dog','start',fx);f.cue('steps','start',fx)
+  const first=f.recent().find(e=>e.channel==='speech')
+  assert.equal(f.configure({sounds:false}),'changed')
+  assert.deepEqual(f.recent(),[first])
+  f.cue('dog','end',fx)
+  f.configure({speech:false,sounds:true})
+  assert.deepEqual(f.recent().map(words),['[Footsteps approaching behind you]'])
+  f.cue('a','end')
+  f.configure({speech:true})
+  f.cue('steps','end',fx)
+  assert.deepEqual(f.recent().map(words),['[Footsteps]'])
+  assert.equal(calls,1)
+  assert.deepEqual(events.map(e=>e.phase),['start','start','start','end','end','end'])
+  off();off()
+  f.cue('a','start',{sequence:2})
+  assert.equal(events.length,6)
+})
+
+test('sound metadata, fallback and motion use declared meaning, never volume or guessed identity',()=>{
+  const f=fixture(),lease=f.attach('resident','ambulance',{category:'siren'})
+  f.cue('ambient','start',{...fx,kind:'park'})
+  f.cue('foot','start',{...fx,kind:'foot'})
+  f.cue('music','start',{...fx,bus:'music'})
+  assert.deepEqual(f.recent(),[])
+  f.cue('ambulance','start',{...fx,gain:.000001})
+  f.cue('ambulance','update',{...fx,gain:1})
+  const revision=f.read().revision
+  for(const closingSpeed of [0,.499,-.499,NaN])lease.update(1,{closingSpeed})
+  assert.equal(f.read().revision,revision)
+  assert.equal(words(f.recent()[0]),'[Siren behind you]')
+  assert(f.recent()[0].urgent)
+  lease.update(1,{closingSpeed:-.5})
+  assert.equal(words(f.recent()[0]),'[Siren receding behind you]')
+  f.locale('fr-CA')
+  assert.equal(words(f.recent()[0]),'[Sirène qui s’éloigne derrière vous]')
+  f.attach('resident','broken',{channel:'sound',category:'glass'})
+  f.cue('broken','start',{...fx,textKey:arrival})
+  assert.equal(words(f.recent()[0]),'[Son indisponible]')
+  assert.equal(f.state.faults.size,1)
+  f.state.travel(true)
+  assert(!f.read().active.length)
+  f.cue('missed')
+  f.state.travel(false)
+  f.cue('missed')
+  assert.equal(f.recent().length,2)
+  assert(!f.read().active.length)
+})
+
+test('urgent sounds outrank chatter, while direct speech leads and equally worded events stay separate',()=>{
+  const f=fixture(),pages=reader()
+  for(const key of ['a','b']){f.attach('resident',key,{category:'bark',eventId:key});f.cue(key,'start',fx)}
+  f.cue('overheard')
+  f.attach('resident','glass',{category:'glass'});f.cue('glass','start',fx)
+  f.attach('resident','player',{role:'player'});f.cue('player','start',{...fx,bus:'speech',textKey:arrival})
+  const rows=f.state.active(),lines=rows.map(row=>[{row,index:0,parts:[]}])
+  assert.equal(rows.length,5)
+  assert.equal(rows.at(-1).entry.sector,undefined)
+  assert.deepEqual(pages.select(rows,lines,3,'fixed').visible.map(l=>l.row.key),['player','glass','overheard'])
+})
+
+test('a disposed speaker ignores late delivery and a new lease starts a fresh sequence',()=>{
+  const f=fixture(),lease=f.attach('resident','a',{category:'shout'})
+  f.cue('a')
+  lease.dispose()
+  for(const phase of ['start','update','end'])f.cue('a',phase)
+  assert.equal(f.recent().length,1)
+  assert.equal(f.read().active.length,0)
+  f.attach('resident','a',{})
+  f.cue('a')
+  assert.equal(f.read().active.length,1)
+})
+
+test('compact wrapping keeps the entire short direction on its continuation',()=>{
+  const f=fixture()
+  f.attach('resident','dog',{category:'bark'})
+  f.cue('dog','start',fx)
+  const [row]=f.state.active()
+  const pages=wrap(row,20,s=>s.length)
+  assert.deepEqual(pages.map(l=>l.parts.map(p=>p.text).join('')),['[Dog barking','behind you]'])
 })
