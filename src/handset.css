@@ -1,7 +1,7 @@
 #phonePanel.handset{left:auto;right:var(--right);bottom:var(--bottom);transform:none;width:min(304px,92vw);height:min(494px,88dvh);max-height:none;border:8px solid #202324;border-radius:36px;color:#172824;background:#edf1ed;padding:16px 16px 30px;overscroll-behavior:contain;box-shadow:0 12px 35px #09121d45;scrollbar-width:none;animation:pickUp .24s ease-out}
 #phonePanel.handset.evening{background:#222d39;color:#f8f9fa;border-color:#151c23}
 .handset header{display:flex;align-items:center;justify-content:space-between;padding-right:36px;font-size:13px;font-weight:600;margin:0 0 30px}
-#phonePanel.handset strong{color:inherit;display:block;text-transform:none;letter-spacing:-.8px;font-size:23px;line-height:1.1;padding:0}
+#phonePanel.handset strong{color:inherit;display:block;text-transform:none;letter-spacing:-.8px;font-size:23px;line-height:1.1;padding:0;hyphens:auto}
 #phonePanel.handset.apps strong{font-size:33px;letter-spacing:-1.5px}
 #phonePanel.handset p{font-size:14px;margin:6px 0 24px}
 #phonePanel.handset:after{position:absolute;bottom:9px;left:calc(50% - 41px);content:"";width:82px;height:5px;border-radius:5px;background:#e7c23a}
@@ -36,4 +36,28 @@
 }
 @media(max-height:360px){
   .ui-ready #phonePanel.handset.apps div button:not(.contextual)+.contextual{margin-top:16px}
+}
+
+/* Scale the original metrics once. Keep the clock and Close outside the scroller. */
+.ui-ready #phonePanel.handset header{font-size:calc(13px * var(--ui-text,1));gap:4px;flex-wrap:wrap}
+.ui-ready #phonePanel.handset strong{font-size:calc(23px * var(--ui-text,1))}
+.ui-ready #phonePanel.handset.apps strong{font-size:calc(33px * var(--ui-text,1))}
+.ui-ready #phonePanel.handset p{font-size:calc(14px * var(--ui-text,1));line-height:1.35}
+.ui-ready #phonePanel.handset div button{font-size:calc(15px * var(--ui-text,1));min-height:44px}
+.ui-ready #phonePanel.handset.apps div button:not(.contextual){font-size:calc(12px * var(--ui-text,1));min-width:0}
+.ui-ready #phonePanel.handset.apps div [data-handset-app]{flex-shrink:0}
+.ui-ready #phonePanel:not(.handset) :is(p,div button),.ui-ready #phonePanel textarea{font:600 calc(16px * var(--ui-text,1))/1.375 Inter,sans-serif}
+.ui-ready #phonePanel:not(.handset) strong{font-size:calc(12px * var(--ui-text,1))}
+.ui-ready #phonePanel p{overflow-wrap:anywhere}
+.ui-ready #phonePanel textarea{max-width:100%;width:100%;min-height:44px}
+[data-text-scaled] .ui-ready #phonePanel.handset.apps div{grid-template-columns:repeat(auto-fit,minmax(min(100%,110px),1fr))}
+@media(max-height:360px){
+  .ui-ready #phonePanel.handset.apps strong{font-size:calc(24px * var(--ui-text,1))}
+  .ui-ready #phonePanel.handset.apps p{font-size:calc(12px * var(--ui-text,1));line-height:1.2}
+}
+@media(max-height:360px){
+  html:not([data-text-scaled]) .ui-ready #phonePanel.handset.apps{padding-block:10px 8px}
+  html:not([data-text-scaled]) .ui-ready #phonePanel.handset.apps strong{float:left;margin-right:8px}
+  html:not([data-text-scaled]) .ui-ready #phonePanel.handset.apps p{margin:0 0 4px}
+  .ui-ready #phonePanel.handset.apps .ui-pages div{clear:both}
 }

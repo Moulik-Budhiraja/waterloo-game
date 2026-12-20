@@ -1,3 +1,4 @@
+import {action as boardAction} from './things/localized-text-system/controls.ts'
 import {ref,literal} from './things/localized-text-system/index.ts'
 import {english} from './things/localized-text-system/screen.ts'
 import {Shift,Run} from './ion.ts'
@@ -91,7 +92,7 @@ export class Lrv {
   // the adjoining aisle on this section, even around an articulated bend.
   chairs=seatRows.flatMap(({i,u,facing})=>[-.527,.527].map(v=>{
     const turn=facing*Math.PI*.5
-    const point:ActionPoint={x:0,y:0,z:0,label:'Sit down',radius:1.418,aisle:()=>{
+    const point:ActionPoint={x:0,y:0,z:0,...boardAction('city.prompt.sit-down'),radius:1.418,aisle:()=>{
       const q=this.poses[i],[x,z]=at(q,u,0)
       return {x,z,y:q.y+deck+q.grade*u,heading:q.a+turn+Math.PI}
     }}

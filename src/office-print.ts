@@ -1,3 +1,5 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
+import {type Reference as BoardField} from './things/localized-text-system/index.ts'
 import * as T from 'three'
 import {Batch,LIGHT} from './mesh.ts'
 import {bounds,segments,smooth,local} from './geo.ts'
@@ -9,7 +11,7 @@ const paper=new T.MeshStandardMaterial({vertexColors:true,roughness:.78})
 
 // The wall unit, control point and moving tray use one frame. Fit
 // each building on the same sheet, including offset campus grids.
-export function copier(r:Room,x:number,z:number,label='Print an MKV map',yaw=0){
+export function copier(r:Room,x:number,z:number,label:string|BoardField=boardText('city.counter.print-an-mkv-map'),yaw=0){
   const {m}=r
   m.frame(x,0,z,yaw,()=>{
     m.box(0,.508,0,.846,1.014,.754,0xdcdcd7)

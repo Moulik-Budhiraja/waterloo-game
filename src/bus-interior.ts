@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,STEEL,PAINT,UPHOLSTERY,LIGHT,type V} from './mesh.ts'
 import {local} from './geo.ts'
 import {busway} from './rail-line.ts'
@@ -205,7 +206,7 @@ export function passengerArea(site:CampusProps,t:Layover,glass:Batch){
     }
   }
   const [px,pz]=point(t.doors[0]-.216,.089)
-  const reader=site.interact(px,y+busAisle(go,0),pz,go?'Tap PRESTO card':'Tap EasyGO on board',note=>{
+  const reader=site.interact(px,y+busAisle(go,0),pz,go?words('bus-interior.action.tap-presto-card'):words('bus-interior.action.tap-easygo-on-board'),note=>{
     note(1126,.058,.116,.34)
     if(go)note(1511,.046,.103,.477)
   },.989,'push',angle+pi)

@@ -1,3 +1,4 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {local,random,type Pt} from './geo.ts'
 import {Batch,SOIL,STEEL,STONE,TILE,tint,type V} from './mesh.ts'
 import {aluminium,charcoal,fixture} from './park-kit.ts'
@@ -187,7 +188,7 @@ export function innCourt(site:CampusProps){
   }))
   for(let i=0;i<innTables.length;i++)table(site,i)
   sunScreen(site)
-  for(const [i,label,product] of [[-1,'Get a cold drink','drink'],[0,'Get ice cream','cone'],[1,'Get a burger','burger']] as const){
+  for(const [i,label,product] of [[-1,boardText('city.counter.get-a-cold-drink'),'drink'],[0,boardText('city.counter.get-ice-cream'),'cone'],[1,boardText('city.counter.get-a-burger'),'burger']] as const){
     const [a,b]=innFrame(counterPitch*i,counterFront+.273)
     const y=paverY(...patioUV(a,b))
     site.serve(a,y,b,label,product)

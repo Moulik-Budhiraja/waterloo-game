@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {DoubleSide,Group,MeshBasicMaterial} from 'three'
 import {clamp,random} from './geo.ts'
 import {half,pi} from './furniture.ts'
@@ -122,7 +123,7 @@ function scene(r:Room){
 export function mastodonExhibit(r:Room){
   const [x,z]=r.world(-25.478,96.123)
   let show:ReturnType<typeof scene>|undefined,time=0
-  r.activity.interact(x,r.y,z,'Watch mastodon fossilization',note=>{
+  r.activity.interact(x,r.y,z,words('eng-earth-mastodon.action.watch-mastodon-fossilization'),note=>{
     show??=scene(r)
     time=.001
     show(time)

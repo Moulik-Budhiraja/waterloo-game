@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {notices,pane} from './academic-space.ts'
 import {artsVoids,halls,bigEnd} from './arts-halls.ts'
 import {alHeights,alOutline,west} from './arts-plan.ts'
@@ -238,7 +239,7 @@ function concourse(r:Room){
     m.box(x,1.21,.293,.442,.273,.36,[0xb52c38,0x45637f,0xdba642,0x205343][j%4],CARPET)
   }
   r.patron('counter',-.98,-.406,0)
-  r.counter('Get a snack',-.32,.665,'snack')
+  r.counter(words('arts.counter.get-a-snack'),-.32,.665,'snack')
   for(const s of [-1,1]){
     const X=s<0?-6.044:6.398
     m.frame(X,0,7.124,pi,()=>{
@@ -247,7 +248,7 @@ function concourse(r:Room){
     })
     r.bench('vend',X-.58,6.645,pi)
     r.bench('drinks',X+.58,6.645,pi)
-    r.counter('Get a drink',X+.58,6.106,'drink')
+    r.counter(words('arts.counter.get-a-drink'),X+.58,6.106,'drink')
     notices(r,s<0?-12.664:13.126,4.419,pi,2.774,['ARTS','ASU','Co-op','Events'],0xefab20)
     for(const z of [1.257,4.429]){
       const x=.181+s*10.612

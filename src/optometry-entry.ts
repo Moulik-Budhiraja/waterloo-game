@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,STEEL} from './mesh.ts'
 import {ink,ivory,half} from './furniture.ts'
@@ -41,13 +42,13 @@ export function visitorDoor(r:Room){
   })
   const [X,Z]=r.world(x-.618,z-1.115)
   let held=0,t=0,buzzer=-1
-  const label='Call the Optometry desk'
+  const label=words('optometry-entry.action.call')
   const control=r.activity.interact(X,r.y,Z,label,play=>{
     if(buzzer>0)return
     play(554,.027,.107,0)
     play(440,.026,.177,.142)
     play(783,.023,.18,.513)
-    control.label='Calling the desk'
+    relabel(control,words('optometry-entry.action.calling-the-desk'))
     buzzer=.496
   },1.723,'push',r.yaw+half)
   r.activity.animate((dt,p)=>{
@@ -61,7 +62,7 @@ export function visitorDoor(r:Room){
     }
     if(arriving||leaving)held=Math.max(held,2.01)
     else held=Math.max(0,held-dt)
-    if(buzzer<=0)control.label=held?'Door released':label
+    if(buzzer<=0)relabel(control,held?words('optometry-entry.action.released'):label)
     led.material=held?approved:standby
     // At running speed or after a paused frame the sensor precedes
     // the doorway, so a player can never stand in a closing panel.

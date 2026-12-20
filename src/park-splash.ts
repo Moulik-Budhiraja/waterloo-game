@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {local,random,type Pt} from './geo.ts'
 import {Batch,PAINT,STEEL,WATER,tint,type V} from './mesh.ts'
@@ -118,7 +119,7 @@ function jets(site:CampusProps,paths:Jet[],base:number){
   const frame=new T.Object3D()
   let phase=0,on=0
   const [x,z]=splashButton
-  site.interact(x+.715,base,z+.42,'Start the water jets',()=>{on=23},2.55)
+  site.interact(x+.715,base,z+.42,words('park-splash.action.start-the-water-jets'),()=>{on=23},2.55)
   site.animate((dt,p)=>{
     on=Math.max(0,on-dt)
     droplets.visible=Math.hypot(p.x-687,p.z-478)<93&&(on>0||splashHours(site.gfx.air?.localDate))

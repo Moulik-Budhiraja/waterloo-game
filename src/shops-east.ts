@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD,UPHOLSTERY} from './mesh.ts'
 import type {Room} from './room.ts'
 import type {Tenant} from './shops-plan.ts'
@@ -95,7 +96,7 @@ function xiang(r:Room,t:Tenant){
   service(r,3.969,4.127,2.554,0,0x915725,graphite)
   r.prop('register',4.701,4.222,0,.981,.758)
   r.patron('counter',4.209,3.255,.235)
-  r.counter('Order a hot pot',4.708,4.791,'bowl')
+  r.counter(words('shops-east.counter.order-a-hot-pot'),4.708,4.791,'bowl')
   wallBrand(r,t,3.688,.476,4.542,2.296,.61)
   m.frame(-7.037,0,1.518,half,()=>{
     m.box(0,1.164,-.428,7.581,2.211,.134,0x18362d,33)
@@ -110,7 +111,7 @@ function xiang(r:Room,t:Tenant){
     pans(m,0,.909,-.033,7.512,18)
   })
   r.block(-7.037,1.518,7.569,.94,half,1.092,false)
-  r.counter('Choose toppings',-6.497,1.018,'bowl')
+  r.counter(words('shops-east.counter.choose-toppings'),-6.497,1.018,'bowl')
   const style:Style={...blond,top:0x483b32,back:'padded',legs:mahogany,seat:0x965118,detail:'sauce'}
   for(let j=0;j<6;j++)for(let k=0;k<3;k++){
     if(k===2&&j>=2&&j<=4)continue
@@ -143,8 +144,8 @@ function kismet(r:Room,t:Tenant){
   }
   m.box(0,1.447,-3.739,w-.273,2.839,.084,0x697687,PLASTER)
   serving(r,.758,-.947,0,5.221,menuBoards(t.sign,4),0x252322,black)
-  r.counter('Pick up a samosa',2.444,-.321,'snack')
-  r.counter('Order a curry',.625,-.351,'meal')
+  r.counter(words('shops-east.counter.pick-up-a-samosa'),2.444,-.321,'snack')
+  r.counter(words('shops-east.counter.order-a-curry'),.625,-.351,'meal')
   beverage(r,-2.985,-2.682,0,2,'Kismet')
   const style:Style={...dark,back:'ladder',seat:0xdbc3a1,legs:0xd1aa76,top:0xb39b74,detail:'placard'}
   for(let k=0;k<3;k++){
@@ -163,17 +164,17 @@ function hotPotRoom(r:Room,t:Tenant){
   vent(m,.565,1.309,r.h)
   const sign=q?1:-1
   ingredients(r,(right-.672)*sign,1.521,-sign*half,6.466,!q)
-  r.counter('Choose ingredients',(right-1.266)*sign,.821,'bowl')
+  r.counter(words('shops-east.counter.choose-ingredients'),(right-1.266)*sign,.821,'bowl')
   const x=q?-1.599:1.866,z=-1.138,width=q?3.649:4.161
   serving(r,x,z,0,width,menuBoards(t.sign,q?2:3),q?0xf0efe9:0x413931,q?white:0xb99d61)
-  r.counter(q?'Order malatang':'Order a hot pot',x+width*.333,z+.631,'bowl')
+  r.counter(q?words('shops-east.counter.order-malatang'):words('shops-east.counter.order-a-hot-pot'),x+width*.333,z+.631,'bowl')
   if(q){
     m.box(-1.783,1.532,-3.652,3.74,2.931,.092,0x44464a,SLATS)
     m.box(-2.671,1.269,-2.682,1.208,2.548,.086,0x19234c)
     for(let k=0;k<7;k++)m.box(-3.236+.181*k,2.09,-2.614,.012,.713,.032,white)
   }else{
     beverage(r,-1.769,-2.746,0,2,'SOUPER')
-    r.counter('Order fruit tea',-1.331,-1.179,'tea')
+    r.counter(words('shops-east.counter.order-fruit-tea'),-1.331,-1.179,'tea')
   }
   const style:Style={...blond,top:q?cream:walnut,seat:q?0x555454:brown,back:q?'curve':'padded',legs:black}
   for(let j=0;j<3;j++){
@@ -198,7 +199,7 @@ function aunty(r:Room,t:Tenant){
     const bg=k?0xd14321:0xa51e23
     m.box(x,.465,z+.403,w,.863,.079,k?0x3c2d24:0xbe2925,BOARD)
     r.label(sign,x,.539,z+.451,w*.678,.414,0,bg,white,'shop')
-    const point=r.counter(k?'Order chicken and waffles':'Order a biryani',x+w*.336,z+.668,k?'meal':'bowl')
+    const point=r.counter(k?words('shops-east.counter.order-chicken-and-waffles'):words('shops-east.counter.order-a-biryani'),x+w*.336,z+.668,k?'meal':'bowl')
     if(!k)point.till='biryani'
     const u=k?right-.57:left+.568
     for(let j=0;j<2;j++)board(r,sign+' wall '+j,k?right-.19:left+.19,1.832,5.473+j*2.876,1.083,1.521,k?-half:half)
@@ -235,8 +236,8 @@ function shawerma(r:Room,t:Tenant){
       m.post(x,y+.214,counter+.587,.032,.031,red,7)
     }
   }
-  r.counter('Order shawerma',1.955,counter+.851,'meal')
-  r.counter('Pick up a drink',.737,counter+.927,'drink')
+  r.counter(words('shops-east.counter.order-shawerma'),1.955,counter+.851,'meal')
+  r.counter(words('shops-east.counter.pick-up-a-drink'),.737,counter+.927,'drink')
   beverage(r,3.951,.147,0,1)
   const tones=[0x795133,0xb68959,0x553929]
   for(const s of [-1,1]){
@@ -280,8 +281,8 @@ function roosters(r:Room,t:Tenant){
   m.box(-1.577,1.401,-2.95,9.795,2.802,.07,0xb82c1c,33)
   serving(r,-1.723,.122,0,8.088,menuBoards(t.sign,5),0x292421,black,true)
   beverage(r,-5.853,-1.949,0,2)
-  r.counter('Order fried chicken',.977,.794,'meal')
-  r.counter('Order a pizza',-2.221,.764,'pizza')
+  r.counter(words('shops-east.counter.order-fried-chicken'),.977,.794,'meal')
+  r.counter(words('shops-east.counter.order-a-pizza'),-2.221,.764,'pizza')
   service(r,2.438,-1.168,2.609,half,graphite)
   m.box(2.478,2.043,-1.249,.831,2.012,3.351,0x9d291d,BRICK)
   for(let i=0;i<2;i++)m.box(2.478,2.644-i*.381,-1.249,.912,.278,2.178,black,GLASS)
@@ -302,7 +303,7 @@ function zaika(r:Room,t:Tenant){
   const {left,right,w}=shopShell(r,3.105,-3.867,0x978171,LINO,0xcdbfbd,0x231c24,PANEL)
   gridLights(r,0,1.409,w,10.273,3,5,0xfff8f6,1)
   serving(r,-.299,-.931,0,5.442,menuBoards(t.sign,3),graphite,black,true)
-  r.counter('Order a tandoori platter',1.493,-.297,'meal')
+  r.counter(words('shops-east.counter.order-a-tandoori-platter'),1.493,-.297,'meal')
   m.box(left+.195,.433,3.168,.164,.849,6.893,0x736365)
   m.box(left+.185,2.732,1.821,.217,.772,4.139,0x998b92)
   m.box(left+.284,2.328,1.821,.102,.038,4.121,0xff64c8,LIGHT)
@@ -412,7 +413,7 @@ function supplements(r:Room,t:Tenant){
   for(const x of [-1.189,1.177])proteinShelf(r,x,1.881,half,3.625,1.328,3,true)
   service(r,-.331,-2.248,4.458,0,0x193c7d,black)
   r.prop('register',.913,-2.138,0,.993)
-  r.counter('Pick up a shake',.919,-1.516,'drink')
+  r.counter(words('shops-east.counter.pick-up-a-shake'),.919,-1.516,'drink')
   r.patron('counter',.827,-3.124,.187)
   wallBrand(r,t,0,2.021,-3.916,4.369,.953)
   beverage(r,left+.952,5.541,half,1)
@@ -456,8 +457,8 @@ function molly(r:Room,t:Tenant){
   r.prop('register',x-.048,3.921,-half,.983,.84)
   r.patron('counter',4.794,3.391,-half)
   r.patron('counter',4.868,-1.162,-half+.234)
-  r.counter('Order fish and chips',x-.629,3.867,'meal')
-  r.counter('Order a ginger ale',x-.609,-1.328,'drink')
+  r.counter(words('shops-east.counter.order-fish-and-chips'),x-.629,3.867,'meal')
+  r.counter(words('shops-east.counter.order-a-ginger-ale'),x-.609,-1.328,'drink')
   for(let k=0;k<9;k++){
     if(k===3)continue
     const z=-3.837+k*.836
@@ -501,7 +502,7 @@ function molly(r:Room,t:Tenant){
   r.label('MUSIC',u,1.411,v+.351,.773,.147,0,0x162817,0xffe199)
   r.block(u,v,1.125,.765,0,1.529)
   const [a,b]=r.world(u,v+.495)
-  r.activity.interact(a,r.y,b,'Play the jukebox',note=>{
+  r.activity.interact(a,r.y,b,words('shops-east.action.play-the-jukebox'),note=>{
     for(const [k,f] of [220,329.63,392,440,493.88,440,392,329.63,293.66,220].entries()){
       note(f,.086,k===9?.91:.245,k*.146)
       if(k%3===0)note(f/2,.071,.428,k*.146)

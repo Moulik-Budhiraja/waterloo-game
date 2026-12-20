@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {local} from './geo.ts'
 import {LIGHT,PANEL,STEEL,WOOD} from './mesh.ts'
 import {bookcase} from './field-guides.ts'
@@ -120,8 +121,8 @@ export function ministry(r:Room){
   }
   r.block(-17.984,-9.118,.864,2.615,0,1.484)
   r.label('COFFEE & TEA',-18.424,1.848,-9.118,1.817,.242,half,green,cream)
-  r.counter('Pour tea',-17.224,-8.331,'tea')
-  r.counter('Pour coffee',-17.224,-9.444,'coffee')
+  r.counter(words('west-renison-library.counter.pour-tea'),-17.224,-8.331,'tea')
+  r.counter(words('west-renison-library.counter.pour-coffee'),-17.224,-9.444,'coffee')
   panelLights(r,-15.778,-5.864,2,3,2.831,3.159)
   r.zone('Luscott Ministry Centre',-15.747,-5.689,5.494,9.821)
 }

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {cafeTable} from './city-bistro.ts'
 import {BOARD,BRICK,LIGHT,PANEL,PLASTER,SLATS,STEEL,TILE,WOOD,type Batch} from './mesh.ts'
 import {half,pi,silver,ivory} from './furniture.ts'
@@ -55,8 +56,8 @@ function hooland(r:Room,t:Tenant){
   printed(r,t,-.842,-1.552,0,1.443,2.692)
   order(r,-1.873,-1.704)
   for(let i=0;i<5;i++)teaCup(m,-.33+.213*i,.983,-1.519,0xc49367,true)
-  r.counter('Order Hong Kong milk tea',-1.814,-1.117,'tea')
-  r.counter('Pick up curry rice',.613,-1.104,'meal')
+  r.counter(words('city-square-tea.counter.order-hong-kong-milk-tea'),-1.814,-1.117,'tea')
+  r.counter(words('city-square-tea.counter.pick-up-curry-rice'),.613,-1.104,'meal')
   // Side aisle and the solid staff room door at its far end.
   m.box(1.633,1.763,-4.408,.117,3.532,4.911,0x96948d,BRICK)
   r.wall([1.633,-6.871],[1.633,-1.94])
@@ -88,8 +89,8 @@ function heytea(r:Room,t:Tenant){
   }
   order(r,1.917,-2.058)
   for(let i=0;i<5;i++)teaCup(m,-2.731+i*.286,.985,-1.846,[0xd94d4d,0x824563,0xecbd4d][i%3],true)
-  r.counter('Order a grape tea',1.987,-1.491,'drink')
-  r.counter('Collect a jasmine milk tea',-1.936,-1.491,'tea')
+  r.counter(words('city-square-tea.counter.order-a-grape-tea'),1.987,-1.491,'drink')
+  r.counter(words('city-square-tea.counter.collect-a-jasmine-milk-tea'),-1.936,-1.491,'tea')
   r.label(t.sign,.423,.554,-1.609,1.921,.493,0,t.back,t.ink,'shop')
   m.box(-3.799,1.778,3.153,.164,3.571,7.532,0xbdbdb7,PANEL)
   r.label(t.sign,-3.703,2.171,3.471,2.934,.847,half,t.back,t.ink,'shop')
@@ -118,8 +119,8 @@ function tahini(r:Room,t:Tenant){
   m.box(-.562,2.652,-3.331,7.219,1.114,.139,0x282329)
   printed(r,t,-.558,-3.17,0,1.844,2.683)
   order(r,2.447,-2.386)
-  r.counter('Order a chicken wrap',2.317,-1.715,'meal')
-  r.counter('Pick up a falafel bowl',-.947,-1.727,'bowl')
+  r.counter(words('city-square-tea.counter.order-a-chicken-wrap'),2.317,-1.715,'meal')
+  r.counter(words('city-square-tea.counter.pick-up-a-falafel-bowl'),-.947,-1.727,'bowl')
   r.label(t.sign,1.463,.554,-1.937,2.522,.595,0,t.back,t.ink,'shop')
   m.box(-4.471,1.657,.807,.181,2.919,3.662,0x5b6838,SLATS)
   for(const [i,title] of ['GOOD FOOD','GOOD MOOD'].entries())r.label(title,-4.364,2.263-i*.469,.819,2.886,.397,half,0x566432,white)

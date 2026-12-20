@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {CARPET,LIGHT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import type {Room} from './room.ts'
 import {local} from './geo.ts'
@@ -51,9 +52,9 @@ function serving(r:Room){
     r.patron('counter',u,front-.913,0)
     r.block(u,front-.913,.478,.489,0,1.731,false)
   }
-  r.counter('Order lunch',4.702,4.621,'meal')
-  r.counter('Get a sandwich',9.468,4.621,'snack')
-  r.counter('Take a fruit bowl',14.017,4.622,'bowl')
+  r.counter(words('west-watson.counter.order-lunch'),4.702,4.621,'meal')
+  r.counter(words('west-watson.counter.get-a-sandwich'),9.468,4.621,'snack')
+  r.counter(words('west-watson.counter.take-a-fruit-bowl'),14.017,4.622,'bowl')
   m.box(9.17,.549,-.078,16.287,1.083,.907,umber,WOOD)
   m.box(9.17,1.125,-.078,16.304,.135,.972,trim,STEEL)
   r.block(9.17,-.078,16.308,.983,0,1.204)
@@ -64,7 +65,7 @@ function serving(r:Room){
   // Beverage counter wraps from the eatery to the lecture-hall lobby.
   staffCounter(r,19.913,12.935,-half,5.721,'Coffee & tea',0x995e38)
   r.prop('espresso',19.921,11.827,-half,1.149)
-  r.counter('Pour a drink',19.169,13.16,'drink')
+  r.counter(words('west-watson.counter.pour-a-drink'),19.169,13.16,'drink')
   for(const v of [13.917,14.055,14.196,14.341])cup(m,19.763,1.123,v)
   partition(r,[22.069,10.101],[22.069,15.681],umber,WOOD)
   for(const z of [10.447,11.78,13.114,14.442]){
@@ -79,7 +80,7 @@ function serving(r:Room){
   panelLights(r,9.529,1.528,4,1,4.278,0)
   panelLights(r,12.684,17.744,5,1,4.322,0)
   staffCounter(r,-1.998,8.189,half,3.593,'Watson’s',0x996040)
-  r.counter('Pick up a meal',-1.029,8.278,'meal')
+  r.counter(words('west-watson.counter.pick-up-a-meal'),-1.029,8.278,'meal')
   panelLights(r,-3.158,11.489,3,3,3.391,4.934)
   notice(r,-6.034,7.061,1.631,0,'Watson’s')
   vend(r,-9.853,10.278,half)
@@ -208,7 +209,7 @@ function studyLobby(r:Room){
   partition(r,[22.874,13.127],[22.874,17.117],oat)
   notice(r,23.046,15.162,3.176,half,'United College')
   staffCounter(r,31.746,15.273,-half,3.863,'Watson’s Mug',0x874c2e)
-  r.counter('Order coffee',30.858,15.483,'coffee')
+  r.counter(words('west-watson.counter.order-coffee'),30.858,15.483,'coffee')
   r.prop('espresso',31.711,14.297,-half,1.118)
   r.zone('Watson’s Mug',31.221,15.324,4.428,4.916)
   r.m.horizontal(28.495,.015,18.067,2.928,2.129,0x505151,CARPET)

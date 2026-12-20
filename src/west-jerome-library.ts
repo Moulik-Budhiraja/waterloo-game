@@ -1,3 +1,5 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import {boxRing,inRing,local,type Ring} from './geo.ts'
 import {CARPET,LIGHT,PANEL,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {guard,returnStair} from './stairs.ts'
@@ -100,9 +102,9 @@ function funcken(r:Room){
     cup(m,21.317,1.013,z+.208)
   }
   r.label('FUNCKEN CAFÉ',21.105,2.503,29.209,3.737,.513,half,green,cream)
-  r.counter('Order a coffee',21.858,29.365,'coffee')
-  r.counter('Grab a pastry',21.858,26.011,'snack')
-  r.counter('Order tea',21.858,32.134,'tea')
+  r.counter(words('west-jerome-library.counter.order-a-coffee'),21.858,29.365,'coffee')
+  r.counter(words('west-jerome-library.counter.grab-a-pastry'),21.858,26.011,'snack')
+  r.counter(words('west-jerome-library.counter.order-tea'),21.858,32.134,'tea')
   for(let j=0;j<3;j++)for(const x of [.086,4.153,8.353,12.472,16.238,20.428]){
     if(j===2&&x>15)continue
     fourSeats(r,x,40.329+4.064*j,.488,greyChair,tan)
@@ -166,7 +168,7 @@ function service(r:Room){
   r.prop('display',10.912,50.901,pi,1.077)
   r.patron('counter',10.851,49.943,0)
   r.zone('Library circulation',12.76,52.432,10.443,3.769)
-  copier(r,19.988,46.463,'Print a library map',-half)
+  copier(r,19.988,46.463,boardText('city.counter.print-a-library-map'),-half)
   r.label('information',10.7,2.634,50.313,2.251,.32,0,0x3d403c)
   r.m.box(10.696,2.627,50.272,2.358,.448,.061,iron)
 }

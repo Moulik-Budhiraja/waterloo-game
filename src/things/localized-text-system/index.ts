@@ -9,7 +9,12 @@ export const literal=(value:string,lang?:string):Literal=>Object.freeze(lang?{li
 type Input<P>=P extends 'literal'?Literal:P extends readonly string[]?P[number]:Value<P>
 type Arguments={ [R in typeof messages[number] as R['id']]:{[F in keyof R['params']]:Input<R['params'][F]>} }
 export type Key=keyof Arguments
-export type Reference={ [K in Key]:Readonly<{key:K,args:Arguments[K]}> }[Key]
+// Group the many argument-free labels. Distributing every one across every
+// optional UI field exceeds TypeScript's union size limit for city content.
+export type StaticKey={ [K in Key]:keyof Arguments[K] extends never?K:never }[Key]
+type Parameterized=Exclude<Key,StaticKey>
+export type Reference=Readonly<{key:StaticKey,args:Record<string,never>}>|
+  { [K in Parameterized]:Readonly<{key:K,args:Arguments[K]}> }[Parameterized]
 export function ref<K extends Key>(key:K,...values:keyof Arguments[K] extends never?[]|[Record<string,never>]:[Arguments[K]]):Reference{
   return freeze({key,args:structuredClone(values[0]??{})}) as Reference
 }
@@ -25,8 +30,10 @@ export type Preview={confirm():Change,cancel():Change}
 export type Field=Reference|Literal
 export type LocalItem=Omit<Item,'label'|'detail'|'disabled'>&{label:Field,detail?:Field,disabled?:Field,placeholder?:Field,valueText?:Field}
 export type LocalModel=Omit<Model,'title'|'text'|'items'|'localize'>&{
-  title:Field,text?:Field,close?:Field,error?:Field,progressName?:Field,items?:readonly LocalItem[]}
+  title:Field|(()=>Field),text?:Field|(()=>Field),close?:Field,error?:Field,progressName?:Field,items?:readonly LocalItem[]}
+export {cueRef} from './cues.ts'
 export interface TextService{
+  cueRef:typeof import('./cues.ts').cueRef
   ref:typeof ref
   resolve(message:Reference):Resolution
   format<P extends Profile>(profile:P,value:Value<P>):string

@@ -1,3 +1,6 @@
+import {choice,label,verbatim} from './things/localized-text-system/city.ts'
+import {english,fixed} from './things/localized-text-system/screen.ts'
+import {ref} from './things/localized-text-system/index.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Vector3,type Object3D} from 'three'
 import type {Person} from './people.ts'
@@ -57,13 +60,16 @@ export class Devices {
   access(){
     const c=this.city,a=this.a,choices:Choice[]=[]
     if(this.client==='Phone'&&(a.left||a.revoked||c.state.property?.online('phone')===false)){
-      if(c.state.data.health&&c.recovery)choices.push(['Rest',c.recovery])
-      if(this.laptop)choices.push(['Open laptop',()=>this.use('Laptop')])
-      if(this.here)choices.push(['Pick up phone',()=>{delete a.left;c.state.record('Picked up phone');c.phone()}])
-      if(this.pc&&(this.terminal||a.authorization===a.phone))choices.push(['Use computer',()=>{
+      if(c.state.data.health&&c.recovery)choices.push(choice(fixed('device-services.button.rest'),c.recovery))
+      if(this.laptop)choices.push(choice(label('phone.home.laptop'),()=>this.use('Laptop'),{physical:true}))
+      if(this.here)choices.push(choice(label('device-services.choice.pick-up-phone'),
+        ()=>{delete a.left;c.state.record(label('device-services.history.picked-up-phone'));c.phone()}))
+      if(this.pc&&(this.terminal||a.authorization===a.phone))choices.push(choice(label('device-services.choice.use-computer'),()=>{
         delete a.authorization;this.terminal=true;c.state.save();this.use('Computer')
-      }])
-      c.show('Devices',a.left?'Phone left at Dana Porter · Middle workstation west of the lobby':'Phone signed out · Use your laptop or ask at Dana Porter IST',choices)
+      }))
+      c.show(label('device-services.page.devices'),
+        a.left?label('device-services.dialogue.phone-left-at-dana-porter-middle-workstatio'):
+        label('device-services.dialogue.phone-signed-out-use-your-laptop-or-ask-at'),choices)
       return true
     }
     return false
@@ -71,42 +77,45 @@ export class Devices {
   options(choices:Choice[]){
     const a=this.a,c=this.city
     const personal=this.conversations?.unread()
-    choices.push(['Messages'+(a.inbox.some(m=>!m.read)?' · New':'')+(personal?' · '+personal+' personal':''),()=>this.inbox()])
+    const unread=a.inbox.some(m=>!m.read)
+    choices.push(choice(personal?ref(unread?'phone.home.combined':'phone.home.personal',{count:personal}):
+      label(unread?'phone.home.new':'phone.home.messages'),()=>this.inbox()))
     if(this.client==='Phone'){
-      if(this.laptop)choices.push(['Open laptop',()=>this.use('Laptop')])
-      if(this.pc)choices.push(['Leave phone on desk',()=>{
+      if(this.laptop)choices.push(choice(label('phone.home.laptop'),()=>this.use('Laptop'),{physical:true}))
+      if(this.pc)choices.push(choice(label('phone.home.leave'),()=>{
         const {x,y,z}=c.p
-        a.left={x,y,z};c.state.record('Left phone at Dana Porter');c.mobile?.sync();c.close()
-      }])
+        a.left={x,y,z};c.state.record(label('device-services.history.left-phone-at-dana-porter'));c.mobile?.sync();c.close()
+      },{physical:true}))
     }else{
-      if(a.left&&!a.revoked)choices.push(['Sign out phone',()=>{
-        a.revoked=true;message(a,'Phone access revoked');c.state.save();c.phone()
-      }])
-      if(!a.left&&a.revoked)choices.push(['Pair phone',()=>{
-        a.revoked=false;delete a.authorization;message(a,'Phone paired');c.state.save();this.use('Phone')
-      }])
-      choices.push(['Check phone',()=>this.use('Phone')])
+      if(a.left&&!a.revoked)choices.push(choice(label('device-services.choice.sign-out-phone'),()=>{
+        a.revoked=true;message(a,fixed('device-services.inbox.phone-access-revoked'));c.state.save();c.phone()
+      }))
+      if(!a.left&&a.revoked)choices.push(choice(label('device-services.choice.pair-phone'),()=>{
+        a.revoked=false;delete a.authorization;message(a,fixed('device-services.inbox.phone-paired'));c.state.save();this.use('Phone')
+      }))
+      choices.push(choice(label('device-services.choice.check-phone'),()=>this.use('Phone')))
     }
   }
   inbox(index=0){
     if(!index)this.city.remote() // Stored receipts remain available offline.
     const a=this.a,c=this.city,m=a.inbox[index],choices:Choice[]=[]
     if(m){m.read=true;c.state.save()}
-    if(index+1<a.inbox.length)choices.push(['Older',()=>this.inbox(index+1)])
-    if(index)choices.push(['Newer',()=>this.inbox(index-1)])
-    choices.push(['Back',()=>c.phone()])
-    if(this.conversations)choices.push(['Conversations',this.conversations.open])
-    c.show('Messages',m?.text??'No messages yet',choices)
+    if(index+1<a.inbox.length)choices.push(choice(label('device-services.choice.older'),()=>this.inbox(index+1)))
+    if(index)choices.push(choice(label('device-services.choice.newer'),()=>this.inbox(index-1)))
+    choices.push(choice(label('phone.home.back'),()=>c.phone()))
+    if(this.conversations)choices.push(choice(fixed('device-services.button.conversations'),this.conversations.open))
+    c.show(label('device-services.page.messages'),m?.field??m?.text??label('device-services.inbox.empty'),choices)
   }
   nearby(){
     if(!this.city.remote())return
     const c=this.city
     const choices:Choice[]=[]
     for(const stop of [...c.stops].sort((a,b)=>distance(c.p,a)-distance(c.p,b))){
-      choices.push([stop.place+' · '+c.bearing(stop),()=>this.search(undefined,stop.id)])
+      choices.push(choice(ref('device-services.button.place-direction',{place:verbatim(stop.place),direction:verbatim(c.bearing(stop))}),
+        ()=>this.search(undefined,stop.id)))
     }
-    choices.push(['Back',()=>c.listings()])
-    c.show('Search by location','Nearest first',choices)
+    choices.push(choice(label('phone.home.back'),()=>c.listings()))
+    c.show(label('device-services.page.search-by-location'),label('device-services.dialogue.nearest-first'),choices)
   }
   search(laptop?:boolean,seller?:number){
     if(!this.city.remote())return
@@ -114,60 +123,79 @@ export class Devices {
     for(const key of models){
       const item=equipment[key],s=c.stops[item.stop],sale=a.offers[key]
       if(!s||sale?.buyer!==undefined||(seller!==undefined?s.id!==seller:(key==='fold')!==laptop))continue
-      choices.push([item.name+' · $'+item.price,()=>{
+      choices.push(choice(ref('device-services.button.item-amount',{item:verbatim(item.name),amount:Math.round((item.price)*100)}),()=>{
         const short=item.price-c.state.data.cash
-        const actions:Choice[]=[[sale?'Cancel meeting':'Message '+firstName(s.id),()=>{
+        const actions:Choice[]=[choice(sale?fixed('device-services.button.cancel-meeting'):
+          ref('device-services.button.message-name',{name:verbatim(firstName(s.id))}),
+          ()=>{
           if(!c.remote())return
-          if(sale){delete a.offers[key];message(a,'Cancelled · '+item.name);c.state.save()}
-          else if(!arrange(c.state,key,s)){c.show('No reply','Seller unavailable',[['Back',()=>c.listings()]]);return}
+          if(sale){delete a.offers[key];message(a,ref('device-services.inbox.cancelled-item',{item:verbatim(item.name)}));c.state.save()}
+          else if(!arrange(c.state,key,s)){c.show(label('device-services.page.no-reply'),
+            label('device-services.dialogue.seller-unavailable'),[choice(label('phone.home.back'),()=>c.listings())]);return}
           this.search(laptop,seller)
-        }],['Find work',()=>c.jobs()],['Back',()=>c.listings()]]
-        c.show(item.name,firstName(s.id)+' · '+s.place+' · '+c.bearing(s)+'\n'+item.details+'\n$'+item.price+(short>0?' · $'+short+' short':''),actions)
-      }])
+        }),choice(label('phone.home.jobs'),()=>c.jobs()),choice(label('phone.home.back'),()=>c.listings())]
+        c.show(item.name,
+          ref('device-services.line.name-place-direction-details-amount-value',
+          {
+            name:verbatim(firstName(s.id)),place:verbatim(s.place),direction:verbatim(c.bearing(s)),details:verbatim(item.details),
+            amount:Math.round((item.price)*100),
+            value:verbatim(short>0?' · $'+short+' short':'')}),actions)
+      }))
     }
     const count=choices.length
-    choices.push(['Back',()=>c.listings()])
-    c.show(seller!==undefined?c.stops.find(s=>s.id===seller)!.place:laptop?'Used laptops':'Used phones',count?'Meet in person · No deposit':'No listings nearby',choices)
+    choices.push(choice(label('phone.home.back'),()=>c.listings()))
+    c.show(seller!==undefined?c.stops.find(s=>s.id===seller)!.place:
+      laptop?label('device-services.page.used-laptops'):
+      label('device-services.page.used-phones'),
+      count?label('device-services.dialogue.meet-in-person-no-deposit'):
+      label('device-services.dialogue.no-listings-nearby'),choices)
   }
   conversation(r:Resident,choices:Choice[]){
     const c=this.city,a=this.a
     if(c.state.remember(r.id).trust<0)return
     if((a.left||a.revoked)&&!r.route&&Math.abs(r.y-6.788)<.1&&distance(r,{x:-2.441,z:37.668})<.15){
-      choices.push(['Ask about access',()=>{
+      choices.push(choice(label('device-services.choice.ask-about-access'),()=>{
         if(!c.near(r)||c.crowd.hold!==r.id)return c.close()
-        if(!openDesk(this.day(),c.clock()))return c.talk(r,'IST hours · Weekdays 9:00, weekends 12:30. We close at 20:30.')
-        a.revoked=true;a.authorization=a.phone;c.state.record('IST · Computer access')
-        c.talk(r,'I signed your phone out. Use the middle computer west of the lobby to pair it again.')
-      }])
+        if(!openDesk(this.day(),c.clock()))return c.talk(r,english(fixed('device-services.reply.help-desk-hours')))
+        a.revoked=true;a.authorization=a.phone;c.state.record(label('device-services.history.ist-computer-access'))
+        c.talk(r,english(fixed('device-services.reply.signed-out')))
+      }))
     }
     for(const key of models){
       const sale=a.offers[key],item=equipment[key]
       if(!sale||sale.buyer!==undefined||sale.seller.id!==r.id)continue
-      choices.push(['Inspect '+item.name,()=>{
+      choices.push(choice(ref('device-services.button.inspect-item',{item:verbatim(item.name)}),()=>{
         const valid=()=>c.facing(r)&&c.crowd.hold===r.id&&a.offers[key]===sale&&sale.buyer===undefined
         if(!valid())return c.close()
         this.inspecting={id:r.id,key}
-        c.show(firstName(r.id),'I need $'+item.price+' for the '+item.name+'. '+item.details+'. Another buyer may take it if you pass.',[
-          ['Offer $'+item.price,()=>{
+        c.show(firstName(r.id),
+          ref('device-services.line.seller-terms',
+          {
+            amount:Math.round((item.price)*100),item:verbatim(item.name),details:verbatim(item.details)}),[
+          choice(ref('device-services.button.offer-amount',{amount:Math.round((item.price)*100)}),()=>{
             if(!valid())return c.close()
-            if(c.state.data.cash<item.price)return c.talk(r,'You’re $'+(item.price-c.state.data.cash)+' short. I can wait.')
-            if(a.left||a.revoked)return c.talk(r,'Bring your signed-in phone for pairing.')
-            if(distance(c.p,r)>1.12)return c.talk(r,'Step closer so I can pass it over.')
-            c.show(firstName(r.id),'That works. Ready to pay?',[['Pay $'+item.price,()=>{
+            if(c.state.data.cash<item.price)return c.talk(r,
+              english(ref('device-services.reply.you-re-amount-short-i-can-wait',{amount:Math.round(((item.price-c.state.data.cash))*100)})))
+            if(a.left||a.revoked)return c.talk(r,english(fixed('device-services.reply.bring-your-signed-in-phone-for-pairing')))
+            if(distance(c.p,r)>1.12)return c.talk(r,english(fixed('device-services.reply.step-closer-so-i-can-pass-it-over')))
+            c.show(firstName(r.id),
+              label('device-services.dialogue.that-works-ready-to-pay'),[choice(ref('device-services.button.pay-amount',{amount:Math.round((item.price)*100)}),
+              ()=>{
               if(!valid())return c.close()
               this.pending={key,id:r.id,version:sale.version,start:c.p.elapsed}
               c.crowd.greeting={id:r.id,time:c.p.elapsed}
-              c.show(firstName(r.id),'Checking payment…',[['Leave',()=>c.close()]])
-            }],['Leave',()=>c.close()]])
-          }],['Pass',()=>{
+              c.show(firstName(r.id),label('device-services.dialogue.checking-payment'),[choice(label('device-services.choice.leave'),()=>c.close())])
+            }),choice(label('device-services.choice.leave'),()=>c.close())])
+          }),choice(label('device-services.choice.pass'),()=>{
             const rival=c.crowd.selected.find(n=>n.id!==r.id&&n.action==='talk'&&!n.route&&c.near(n,4)&&
               distance(n,r)<3&&!c.crowd.encounters.active.has(n.id)&&c.life.visible(r,c.crowd.phys,n.x,n.y,n.z))
             if(!valid()||!rival||!this.inspecting||this.rival)return c.close()
             const {x,z,id}=rival,start=c.p.elapsed
             this.rival={id,x,z,home:{x,z},focus:{x:r.x,z:r.z},start,last:start,seller:r.id,key,version:sale.version,view:this.inspecting}
-            c.show(firstName(r.id),firstName(id)+' is interested',[['Leave',()=>c.close()]])
-          }],['Leave',()=>c.close()]])
-      }])
+            c.show(firstName(r.id),
+              ref('device-services.line.name-is-interested',{name:verbatim(firstName(id))}),[choice(label('device-services.choice.leave'),()=>c.close())])
+          }),choice(label('device-services.choice.leave'),()=>c.close())])
+      }))
     }
   }
   // Standing neighbours are sampled afresh by Crowd.find. Keep the walk
@@ -249,11 +277,12 @@ export class Devices {
       return Math.abs(x)<(laptop ? .153 : .0375)&&Math.abs(z)<(laptop ? .103 : .0755)&&y<0&&y>-.05
     }
     if(q.paid){
-      if(now-q.paid.at>.75){c.close();c.notify('Sold to '+firstName(q.id))}
+      if(now-q.paid.at>.75){c.close();c.notify(ref('device-services.hint.sold-to-name',{name:verbatim(firstName(q.id))}))}
     }else if(reach===1&&distance(buyer,seller)<.94&&gap<.035&&supported(from)&&supported(to)){
       if(settle(c.state,q.key,q.version,seller.id,q.id)){
         q.paid={at:now,offset:from.sub(to).multiplyScalar(.5)}
-        c.show(firstName(seller.id),'Sold to '+firstName(q.id),[['Leave',()=>c.close()]])
+        c.show(firstName(seller.id),
+          ref('device-services.line.sold-to-name',{name:verbatim(firstName(q.id))}),[choice(label('device-services.choice.leave'),()=>c.close())])
       }else c.close()
     }
   }
@@ -289,7 +318,7 @@ export class Devices {
         obj.visible=true
         if(q){
           const grip=c.life.hands.present(avatar,point,smooth(.1,1.1,t))
-          if(t>=1.5&&grip.distanceTo(hand)>.09){c.notify('Step closer for the handoff.');return c.close()}
+          if(t>=1.5&&grip.distanceTo(hand)>.09){c.notify(label('device-services.notice.step-closer-for-the-handoff'));return c.close()}
         }
       }else if(q)return c.close()
     }
@@ -298,7 +327,8 @@ export class Devices {
     if(!r||!c.facing(r)||c.crowd.hold!==q.id||distance(c.p,r)>1.12||!c.p.grounded||c.life.motion||Math.abs(r.y-c.p.y)>.25||c.state.data.custody)return c.close()
     if(c.p.elapsed-q.start>=1.5){
       if(!c.allows('use','devices',1))return c.close()
-      c.notify(settle(c.state,q.key,q.version,q.id,'player')?equipment[q.key].name+' paired':'Sale unavailable')
+      c.notify(settle(c.state,q.key,q.version,q.id,'player')?ref('device-services.hint.name-paired',{name:verbatim(equipment[q.key].name)}):
+        label('device-services.notice.sale-unavailable'))
       c.close()
     }
   }

@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import {assembly} from './city-counter.ts'
 import {Batch,BOARD,GLASS,LIGHT,PANEL,PLASTER,SLATS,STEEL,TILE,UPHOLSTERY,WOOD} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
@@ -114,7 +115,7 @@ export function deskBell(r:Room,x:number,z:number,a=0){
   const button=assembly(r,bell,x,1.094,z,'Reception bell')
   let elapsed=2
   const [u,v]=r.world(...local(x,z,a,-.01,.319))
-  r.activity.interact(u,r.y,v,'Ring the desk bell',note=>{
+  r.activity.interact(u,r.y,v,words('city-icon-service.action.ring-the-desk-bell'),note=>{
     if(elapsed<.293)return
     elapsed=0
     note(1318,.025,.447,.189)
@@ -193,7 +194,7 @@ function eyewear(r:Room,t:Tenant){
   const display=assembly(r,rack,x,.806,z,'Rotating eyewear stand')
   let elapsed=1,start=0
   const [a,b]=r.world(x,z+.643)
-  r.activity.interact(a,r.y,b,'Turn the glasses display',note=>{
+  r.activity.interact(a,r.y,b,words('city-icon-service.action.turn-the-glasses-display'),note=>{
     if(elapsed<1)return
     start=display.rotation.y;elapsed=0
     note(419,.046,.065,0)
@@ -289,9 +290,9 @@ export function barberPole(r:Room,x:number,z:number){
   const spinner=assembly(r,drum,x,1.073,z,'Counter barber pole')
   let moving=false
   const [u,v]=r.world(x,z+.375)
-  const action=r.activity.interact(u,r.y,v,'Start the barber pole',note=>{
+  const action=r.activity.interact(u,r.y,v,words('city-icon-service.action.start-the-barber-pole'),note=>{
     moving=!moving
-    action.label=moving?'Stop the barber pole':'Start the barber pole'
+    relabel(action,moving?words('city-icon-service.action.stop-the-barber-pole'):words('city-icon-service.action.start-the-barber-pole'))
     note(moving?454:291,.055,.126,0)
   },1.912)
   r.activity.animate(dt=>{if(moving)spinner.rotation.y=(spinner.rotation.y+dt*1.469)%(2*pi)})

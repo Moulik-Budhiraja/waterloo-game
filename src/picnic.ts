@@ -1,3 +1,5 @@
+import {ref} from './things/localized-text-system/index.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import type {CityState} from './city-state.ts'
 import type {Town} from './household.ts'
 
@@ -17,7 +19,7 @@ export function advance(city:CityState,people:Town['people'],day:number,minute:n
   if(!s){
     if(minute<1020||minute>=1230)return
     s=city.data.picnic=reserve(day)
-    city.record('Art club paid for East Gazebo · setup 17:30 · drawing 18:00–20:00')
+    city.record(words('picnic.history.art-club-paid-for-east-gazebo-setup-17-30-d'))
   }
   const m=Math.floor((day-s.day)*1440+minute)
   if(m<s.minute||s.checked)return s
@@ -61,9 +63,9 @@ export function advance(city:CityState,people:Town['people'],day:number,minute:n
   }
   if(JSON.stringify(s)!==before){
     s.revision++
-    if(s.checked)city.record('Dana inspected East Gazebo · clean')
-    else if(s.permit==='cancelled'&&permit==='confirmed')city.record('Jules cancelled the picnic · no refund')
-    else if(s.permit==='released'&&permit==='confirmed')city.record('East Gazebo · '+s.loose+' scraps left · inspection tomorrow 09:00')
+    if(s.checked)city.record(words('picnic.history.dana-inspected-east-gazebo-clean'))
+    else if(s.permit==='cancelled'&&permit==='confirmed')city.record(words('picnic.history.jules-cancelled-the-picnic-no-refund'))
+    else if(s.permit==='released'&&permit==='confirmed')city.record(ref('picnic.event.inspection-pending',{count:s.loose}))
     else city.save()
   }
   return s
@@ -82,6 +84,6 @@ export function ride(city:CityState,trains:{boarded:boolean,path:{south:boolean}
   s.train=-1
   if(train?.state.at===0&&onIsland){
     s.trip='arrived'
-    city.record('Art club · back at UW by ION')
+    city.record(words('picnic.history.art-club-back-at-uw-by-ion'))
   }
 }

@@ -1,3 +1,6 @@
+import {literal,ref} from './things/localized-text-system/index.ts'
+import {fixed,english,phrase,copy} from './things/localized-text-system/screen.ts'
+import {display} from './things/localized-text-system/displays.ts'
 import * as T from 'three'
 import {Batch,LIGHT,STEEL,STONE,type V} from './mesh.ts'
 import {local,clamp,smooth,type Pt} from './geo.ts'
@@ -152,15 +155,21 @@ export class CrossingLights {
 // passengers informed as a tram stops, opens and closes its doors.
 type Arrival={path:{south:boolean},state:{open:number,wait:number},arrival(index:number):number}
 export function nextArrivals(trains:Arrival[],index:number,south:boolean){
+  return arrivalFacts(trains,index,south).map(arrivalField).map(english)
+}
+function arrivalFacts(trains:Arrival[],index:number,south:boolean){
   return trains.filter(t=>t.path.south===south)
     .map(t=>({seconds:t.arrival(index),state:t.state}))
     .sort((a,b)=>a.seconds-b.seconds).slice(0,2)
     .map(({seconds,state})=>{
-      if(!Number.isFinite(seconds))return 'Ended'
-      if(seconds===0&&state.open>.8)return 'Boarding'
-      if(seconds===0&&state.wait>2)return 'Departing'
-      return seconds<13?'Due':Math.ceil(seconds/60)+' min'
+      if(!Number.isFinite(seconds))return 'display.transit.ended' as const
+      if(seconds===0&&state.open>.8)return 'display.transit.boarding' as const
+      if(seconds===0&&state.wait>2)return 'display.transit.departing' as const
+      return seconds<13?'display.transit.due' as const:Math.ceil(seconds/60)
     })
+}
+function arrivalField(value:ReturnType<typeof arrivalFacts>[number]){
+  return typeof value==='number'?ref('display.transit.wait',{count:value}):fixed(value)
 }
 
 export function departures(index:number){
@@ -176,34 +185,38 @@ export function departures(index:number){
     const tex=new T.CanvasTexture(screen)
     tex.colorSpace=T.SRGBColorSpace
     tex.anisotropy=4
-    const display=new T.MeshBasicMaterial({map:tex})
+    const material=new T.MeshBasicMaterial({map:tex})
     for(const k of [-1,1]){
-      const board=new T.Mesh(plane,display)
+      const board=new T.Mesh(plane,material)
       board.rotation.y=k*Math.PI/2
       board.position.set(u+k*(s.screen.depth*.5+.005),s.deck(u)+h,v)
       unit.add(board)
     }
     let last=''
-    return (trains:Arrival[])=>{
-      const rows=nextArrivals(trains,index,south),key=rows.join()
-      if(last===key)return
-      last=key
+    let rows:ReturnType<typeof arrivalField>[]=[]
+    display(tex,draw)
+    function draw(){
       ctx.fillStyle='#141517';ctx.fillRect(0,0,512,116)
       ctx.font='bold 23px sans-serif'
       ctx.fillStyle='#c7cdd2'
       ctx.textAlign='left'
-      ctx.fillText('ION  '+id,9,23)
+      ctx.fillText(phrase(ref('display.transit.header',{id:literal(String(id))})),9,23)
       ctx.font='bold 31px monospace'
       ctx.fillStyle='#ffab48'
       rows.forEach((text,i)=>{
         ctx.textAlign='left'
-        ctx.fillText(south?'301 Fairway':'301 Conestoga',9,60+i*42)
+        ctx.fillText(copy(south?'display.transit.south':'display.transit.north'),9,60+i*42)
         ctx.textAlign='right'
-        ctx.fillText(text,501,60+i*42)
+        ctx.fillText(phrase(text),501,60+i*42)
       })
       ctx.fillStyle='rgba(30,8,0,.32)'
       for(let y=26;y<116;y+=4)ctx.fillRect(0,y,512,1)
       tex.needsUpdate=true
+    }
+    return (trains:Arrival[])=>{
+      const next=arrivalFacts(trains,index,south),key=next.join()
+      if(last===key)return
+      last=key;rows=next.map(arrivalField);draw()
     }
   })
   return {unit,paint:(trains:Arrival[])=>{for(const panel of panels)panel(trains)}}

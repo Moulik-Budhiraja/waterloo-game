@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import type {CampusProps} from './site.ts'
 import {Batch,LIGHT,STEEL,STONE,PAINT,tint,type V} from './mesh.ts'
@@ -353,7 +354,7 @@ function fieldGoal(site:CampusProps){
   }
   let t=-1,score=0
   place(t)
-  site.interact(tee[0],level,tee[1],'Kick a field goal',note=>{
+  site.interact(tee[0],level,tee[1],words('park-stadium.action.kick-a-field-goal'),note=>{
     t=0
     place(0)
     if(note){

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {local,random,smooth} from './geo.ts'
 import type {V} from './mesh.ts'
@@ -135,7 +136,7 @@ export class Spray {
     drops.visible=false
     site.group.add(drops)
     let remaining=0,elapsed=0
-    site.interact(jetMark[0],quay,jetMark[1],'Start the splash jets',note=>{
+    site.interact(jetMark[0],quay,jetMark[1],words('park-spray.action.start-the-splash-jets'),note=>{
       remaining=21.25
       note?.(698,.023,.191,.255)
       note?.(1046,.019,.267,.381)

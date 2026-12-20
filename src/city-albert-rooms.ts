@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PANEL,SLATS,STEEL,TILE,WOOD} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
 import {service,banquette} from './foodrow.ts'
@@ -63,9 +64,9 @@ function depot(r:Room,t:Tenant){
   hotPies(r,-.69,-2.491)
   clamshells(m,2.183,.992,-2.487,4)
   beverage(r,3.526,-2.581,-half,3)
-  r.counter('Order a tandoori paneer pizza',-2.524,-1.941,'pizza')
-  r.counter('Pick up a slice',-.62,-1.941,'pizza')
-  r.counter('Get garlic sticks',1.913,-1.941,'snack')
+  r.counter(words('city-albert-rooms.counter.order-a-tandoori-paneer-pizza'),-2.524,-1.941,'pizza')
+  r.counter(words('city-albert-rooms.counter.pick-up-a-slice'),-.62,-1.941,'pizza')
+  r.counter(words('city-albert-rooms.counter.get-garlic-sticks'),1.913,-1.941,'snack')
   for(const side of [-1,1]){
     const x=side*3.87
     for(let j=0;j<3;j++)m.box(x,1.215+j*.131,2.219,.117,.117,8.949,j===1?white:j===0?green:red)
@@ -120,9 +121,9 @@ function royale(r:Room,t:Tenant){
   m.box(-5.015,1.703,-1.482,5.464,.054,.61,silver)
   for(let j=0;j<5;j++)clamshells(m,-6.163+j*.376,1.747,-1.517,4+j)
   beverage(r,-8.53,1.887,half,3)
-  r.counter('Order a chicken wrap',-1.05,-1.036,'meal')
-  r.counter('Get a Royale bowl',-3.893,-1.031,'bowl')
-  r.counter('Pick up shawarma poutine',-6.094,-1.031,'snack')
+  r.counter(words('city-albert-rooms.counter.order-a-chicken-wrap'),-1.05,-1.036,'meal')
+  r.counter(words('city-albert-rooms.counter.get-a-royale-bowl'),-3.893,-1.031,'bowl')
+  r.counter(words('city-albert-rooms.counter.pick-up-shawarma-poutine'),-6.094,-1.031,'snack')
   m.face(8.916,1.971,0,9.746,3.317,wood,SLATS,-half)
   banquette(r,8.625,.162,9.179,-half,red,red,wood)
   for(const [i,z] of [-3.008,-.783,1.462,3.706].entries()){
@@ -185,9 +186,9 @@ function gladiator(r:Room,t:Tenant){
     r.label(String(25+j),x,.77,-3.618,.29,.172,0,black,white)
   }
   beverage(r,-5.992,1.129,half,2)
-  r.counter('Order a Gladiator burger',-3.78,-3.569,'burger')
-  r.counter('Pick up a steak sandwich',-1.208,-3.58,'meal')
-  r.counter('Get a cold drink',-5.462,1.117,'drink')
+  r.counter(words('city-albert-rooms.counter.order-a-gladiator-burger'),-3.78,-3.569,'burger')
+  r.counter(words('city-albert-rooms.counter.pick-up-a-steak-sandwich'),-1.208,-3.58,'meal')
+  r.counter(words('city-albert-rooms.counter.get-a-cold-drink'),-5.462,1.117,'drink')
   // The artwork sits in its own dark surround between the back
   // doorway and the tall customer windows. No shelf protrudes through it.
   board(r,'Gladiator arches',6.421,2.216,.403,13.307,1.626,-half,black)
@@ -231,9 +232,9 @@ function bowl(r:Room,t:Tenant){
     m.post(.978+i*.22,.99+j*.041,-2.469,.101,.074,i%2?cream:green,10,.106)
   clamshells(m,-2.332,.986,-4.849,5)
   beverage(r,4.933,-2.317,-half,3)
-  r.counter('Build a bulgogi bowl',-2.157,-1.924,'bowl')
-  r.counter('Order a slider melt',2.367,-1.927,'burger')
-  r.counter('Get a berry smoothie',4.27,-2.188,'drink')
+  r.counter(words('city-albert-rooms.counter.build-a-bulgogi-bowl'),-2.157,-1.924,'bowl')
+  r.counter(words('city-albert-rooms.counter.order-a-slider-melt'),2.367,-1.927,'burger')
+  r.counter(words('city-albert-rooms.counter.get-a-berry-smoothie'),4.27,-2.188,'drink')
   m.face(-5.36,1.678,2.384,7.069,3.134,0x356046,SLATS,half)
   banquette(r,-4.966,2.479,6.47,half,green,green,wood)
   for(let j=0;j<3;j++){
@@ -287,7 +288,7 @@ function slush(r:Room,x:number,z:number){
   let time=5
   drink.visible=stream.visible=false
   const [a,b]=r.world(x-.362,z+.852)
-  r.activity.interact(a,r.y,b,'Fill a slush cup',note=>{
+  r.activity.interact(a,r.y,b,words('city-albert-rooms.action.fill-a-slush-cup'),note=>{
     if(time<2.98)return
     time=0
     for(let j=0;j<8;j++)note(97+j*3,.024,.217,.192*j)
@@ -326,8 +327,8 @@ function inOut(r:Room,t:Tenant){
     m.post(x,.992,.756,.195,.057,0xedbd69,8)
     m.post(x,1.186,.756,.043,.051,j%2?sky:green,8,.027)
   }
-  r.counter('Buy a cold drink',4.921,1.258,'drink')
-  r.counter('Get a snack',2.552,.635,'snack')
+  r.counter(words('city-albert-rooms.counter.buy-a-cold-drink'),4.921,1.258,'drink')
+  r.counter(words('city-albert-rooms.counter.get-a-snack'),2.552,.635,'snack')
   r.label(t.sign,4.914,2.484,.724,2.687,.484,0,t.back,t.ink,'shop')
   m.box(4.914,2.526,.662,2.758,.637,.092,black)
   for(const x of [3.836,5.992])m.post(x,2.774,.65,.721,.012,black,7)

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {panelSpans} from './classroom.ts'
 import {hallmanYaw} from './health-plan.ts'
 import {cup,half,ink,ivory,oak,pi,silver} from './furniture.ts'
@@ -168,7 +169,7 @@ export function desks(r:Room,angle=0,height=0){
   const fountain=(x:number,z:number,a:number)=>{
     prop('fountain',x,z,a)
     block(...local(x,z,a,0,fixture.depth/2),fixture.width,fixture.depth,a,fixture.top)
-    r.counter('Fill water bottle',...point(...local(x,z,a,0,.5865)),'refill',height)
+    r.counter(words('health-furniture.counter.fill-water-bottle'),...point(...local(x,z,a,0,.5865)),'refill',height)
   }
   const row=(x:number,z:number,a:number,seats:number,pitch:number,leafs:number,tint:number,seat:string,aisle?:number,setback=.542)=>{
     const w=seats*pitch+.041

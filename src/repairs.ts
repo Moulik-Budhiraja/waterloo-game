@@ -1,3 +1,4 @@
+import {label as words,choice as option} from './things/localized-text-system/city.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {ConeGeometry,Mesh,MeshBasicMaterial} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -44,8 +45,8 @@ export class Repairs {
           city.life.stand(city.p)
           city.close()
           this.refresh()
-          city.state.record('Kitchen fire · order cancelled')
-          city.notify('Fire alarm! Leave by the front door. Meet the clerk outside.')
+          city.state.record(words('repairs.history.kitchen-fire-order-cancelled'))
+          city.notify(words('repairs.notice.fire-alarm-leave-by-the-front-door-meet-the'))
           return false
         }
       }
@@ -81,7 +82,7 @@ export class Repairs {
     r.evacuating=walking
     r.rank=Math.hypot(this.city.p.x-r.x,this.city.p.z-r.z)-12
   }
-  transition(phase:Phase,message:string){
+  transition(phase:Phase,message:ReturnType<typeof fixed>){
     const j=this.job!
     j.phase=phase;j.seconds=0
     this.city.state.save()
@@ -99,13 +100,13 @@ export class Repairs {
     j.seconds+=dt
     if(j.phase==='fire'&&before<3&&j.seconds>=3)this.refresh()
     if(j.phase==='fire'&&!evacuation(0,j.seconds).walking&&!evacuation(1,j.seconds).walking&&!this.inside&&this.distance(door)>.85)
-      this.transition('secured','Fire out · crew securing the kitchen')
+      this.transition('secured',fixed('repairs.status.out'))
     else if(j.phase==='secured'&&j.seconds>=6)
-      this.transition('offer','Talk to the clerk outside, toward Lester Convenience')
+      this.transition('offer',fixed('repairs.status.clerk'))
     else if(j.phase==='offer'&&j.seconds>=90)this.assign(false)
     else if(j.phase==='contractor'&&j.seconds>=12&&!this.inside)this.finish()
     else if(j.phase==='inspection'&&j.seconds>=5&&!this.inside&&this.distance(door)>.85)
-      this.transition('open','Inspection passed · service has resumed')
+      this.transition('open',fixed('repairs.status.open'))
     else if(before!==Math.floor(j.seconds))this.city.state.save()
   }
   available(){
@@ -166,21 +167,21 @@ export class Repairs {
       c.state.remember(clerk).met=true
       c.state.save()
       const leave=()=>c.close()
-      if(j.phase==='helper')c.show('Clerk','Your kit is reserved. Finish the table inside.',[['Return kit',()=>{leave();if(this.talk()&&j.phase==='helper')this.assign(false)}],['Leave',leave]])
-      else c.show('Clerk','The crew replaced the screen and wall. I still need someone to fit the dining table.',[
-        ['Offer to work',()=>{
+      if(j.phase==='helper')c.show(words('repairs.page.clerk'),words('repairs.dialogue.your-kit-is-reserved-finish-the-table-insid'),[option(words('repairs.choice.return-kit'),()=>{leave();if(this.talk()&&j.phase==='helper')this.assign(false)}),option(words('repairs.choice.leave'),leave)])
+      else c.show(words('repairs.page.clerk'),words('repairs.dialogue.the-crew-replaced-the-screen-and-wall-i-sti'),[
+        option(words('repairs.choice.offer-to-work'),()=>{
           if(!this.talk()||j.phase!=='offer')return leave()
           if(!this.available()||c.state.remember(clerk).trust<0){
-            leave();c.notify('I need a trusted helper with free hands and no other job.');return
+            leave();c.notify(words('repairs.notice.i-need-a-trusted-helper-with-free-hands-and'));return
           }
-          c.show('Clerk','One hour, $30. Take our kit inside and face the empty spot under the copper lamp.',[
-            ['Accept kit',()=>{leave();if(this.talk()&&this.available()&&j.phase==='offer')this.assign(true)}],
-            ['Decline',()=>{leave();if(this.talk()&&j.phase==='offer')this.assign(false)}]])
-        }],['Leave',leave]])
+          c.show(words('repairs.page.clerk'),words('repairs.dialogue.one-hour-30-take-our-kit-inside-and-face-th'),[
+            option(words('repairs.choice.accept-kit'),()=>{leave();if(this.talk()&&this.available()&&j.phase==='offer')this.assign(true)}),
+            option(words('repairs.choice.decline'),()=>{leave();if(this.talk()&&j.phase==='offer')this.assign(false)})])
+        }),option(words('repairs.choice.leave'),leave)])
     }else if(this.inside&&j.phase==='helper'&&this.inReach()){
       const [u,v]=this.rooms.active!.toRoom([c.p.x,c.p.z])
       if(!this.available()||!c.p.grounded||Math.abs(u-.704)<1.04&&Math.abs(v-1.412)<1.11){
-        c.notify('Clear the footprint and free your hands.');return true
+        c.notify(words('repairs.notice.clear-the-footprint-and-free-your-hands'));return true
       }
       if(c.elapse&&!c.elapse(20,'repair'))return true
       j.step++
@@ -189,7 +190,7 @@ export class Repairs {
       else{
         if(j.step===2)this.refresh()
         c.state.save()
-        c.notify(j.step===1?'Measurements recorded · 20 minutes':'Table fitted · check the four chairs')
+        c.notify(j.step===1?words('repairs.notice.measurements-recorded-20-minutes'):words('repairs.notice.table-fitted-check-the-four-chairs'))
       }
     }else c.notify(label)
     return true
@@ -198,7 +199,7 @@ export class Repairs {
     const j=this.job!
     if(j.phase!=='offer'&&(helper||j.phase!=='helper'))return
     j.kit=helper?'helper':'contractor'
-    this.transition(j.kit,helper?'Kit reserved · enter and face the empty table space':'Contractor booked · return after inspection')
+    this.transition(j.kit,helper?fixed('repairs.status.reserved'):fixed('repairs.status.booked'))
   }
   finish(){
     const j=this.job!,c=this.city
@@ -208,9 +209,9 @@ export class Repairs {
     j.kit='installed';j.budget=0
     if(j.paid){c.state.data.jobs++;c.state.remember(clerk).trust++}
     j.phase='inspection';j.seconds=0
-    c.state.record(j.paid?'Lester table repair':'Lester contractor completed repairs',j.paid?30:0,"Lester")
+    c.state.record(j.paid?words('repairs.history.lester-table-repair'):words('repairs.history.lester-contractor-completed-repairs'),j.paid?30:0,"Lester")
     this.refresh()
-    if(this.distance(door)<22)c.notify(j.paid?'Paid $30 · step outside for inspection':'Inspection underway')
+    if(this.distance(door)<22)c.notify(j.paid?words('repairs.notice.paid-30-step-outside-for-inspection'):words('repairs.notice.inspection-underway'))
   }
 }
 export function barricade(r:Room){

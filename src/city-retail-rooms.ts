@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {albertShop} from './city-albert-plan.ts'
 import {albertRooms} from './city-albert-rooms.ts'
 import {marketUnits} from './city-university-plan.ts'
@@ -61,9 +62,9 @@ function shellSelect(r:Room){
   r.label('Shell',4.472,2.714,.371,1.865,.636,0,white,red,'shop')
   r.prop('register',3.514,.827,-half,.982,.889)
   r.patron('counter',4.607,.778,-half)
-  r.counter('Pick up a snack',2.851,.853,'snack')
-  r.counter('Grab a cold drink',-1.918,-1.211,'drink')
-  r.counter('Pour a coffee',2.525,-1.215,'coffee')
+  r.counter(words('city-retail-rooms.counter.pick-up-a-snack'),2.851,.853,'snack')
+  r.counter(words('city-retail-rooms.counter.grab-a-cold-drink'),-1.918,-1.211,'drink')
+  r.counter(words('city-retail-rooms.counter.pour-a-coffee'),2.525,-1.215,'coffee')
   r.zone('Shell Select',0,0,11.251,5.031)
 }
 
@@ -100,8 +101,8 @@ function coffeeCounter(r:Room){
   }
   m.box(-1.792,.921,1.052,1.987,.058,.027,0x483729)
   r.wall([-2.781,1.052],[-.803,1.052],.056,.978,false)
-  r.counter('Order a coffee',-3.951,1.374,'coffee')
-  r.counter('Get a doughnut',-3.934,-.938,'snack')
+  r.counter(words('city-retail-rooms.counter.order-a-coffee'),-3.951,1.374,'coffee')
+  r.counter(words('city-retail-rooms.counter.get-a-doughnut'),-3.934,-.938,'snack')
 }
 
 function petroCanada(r:Room){
@@ -126,8 +127,8 @@ function petroCanada(r:Room){
   m.post(4.343,.003,2.399,1.364,.271,0x264488,13,.271,PAINT)
   for(const y of [.111,1.333])m.post(4.343,y,2.399,.048,.282,silver,14,.282,STEEL)
   r.block(4.343,2.399,.524,.523,0,1.376)
-  r.counter('Pick up a snack',7.191,-.527,'snack')
-  r.counter('Grab a cold drink',2.712,-4.414,'drink')
+  r.counter(words('city-retail-rooms.counter.pick-up-a-snack'),7.191,-.527,'snack')
+  r.counter(words('city-retail-rooms.counter.grab-a-cold-drink'),2.712,-4.414,'drink')
   r.zone('Tim Hortons',-4.826,.017,9.012,5.757)
   r.zone('Petro-Canada',4.512,-1.39,10.148,8.331)
 }

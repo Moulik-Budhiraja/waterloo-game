@@ -40,12 +40,13 @@ export function presentation(ui:Ui,resolve:TextService['resolve'],read:TextServi
     const close='menu/'+id+'/close'
     tokens.set(close,()=>resolve(ref('ui-framework.menu.close')).text)
     const remove=()=>{if(tokens.delete(close))off()}
-    function field(value:Field):Resolution{
+    function field(source:Field|(()=>Field)):Resolution{
+      const value=typeof source==='function'?source():source
       if('key' in value)return resolve(value)
       const {locale,revision}=read()
       return {text:value.literal,locale,revision,channel:'interface',runs:[{lang:value.lang??locale,text:value.literal,isolate:true}]}
     }
-    const optional=(v?:Field)=>v&&field(v)
+    const optional=(v?:Field|(()=>Field))=>v&&field(v)
     function present(model:LocalModel){
       if(!tokens.has(close))return false
       const {title,text,items=[],close:quit,error,progressName,...facts}=model

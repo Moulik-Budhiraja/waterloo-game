@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {BOARD,GLASS,LIGHT,PANEL,SLATS,STEEL,TILE,WOOD,type Batch} from './mesh.ts'
 import {half,pi,silver} from './furniture.ts'
 import {gridLights,white,black} from './shoproom.ts'
@@ -38,7 +39,7 @@ function counterKiosk(r:Room,x:number,z:number,j:number){
   m.box(x,.922,z+.12,.397,.153,.16,black)
   m.box(x,.922,z+.211,.218,.024,.047,slate)
   r.block(x,z,.62,.694,0,2.017)
-  r.counter(j?'Get an Original Chicken sandwich':'Order a Whopper',x,z+.436,'burger')
+  r.counter(j?words('city-king.counter.get-an-original-chicken-sandwich'):words('city-king.counter.order-a-whopper'),x,z+.436,'burger')
 }
 
 export function kingRoom(r:Room,t:Tenant){
@@ -85,9 +86,9 @@ export function kingRoom(r:Room,t:Tenant){
     for(const k of [-1,1])m.box(x+.423*k,1.108,-7.903,.082,.114,.458,0x877263,STEEL)
   }
   beverage(r,7.344,-8.107,0,2)
-  r.counter('Pick up a cheeseburger',4.978,-4.014,'burger')
-  r.counter('Get chicken nuggets',.499,-4.017,'snack')
-  r.counter('Get a soft drink',-5.312,-4.061,'drink')
+  r.counter(words('city-king.counter.pick-up-a-cheeseburger'),4.978,-4.014,'burger')
+  r.counter(words('city-king.counter.get-chicken-nuggets'),.499,-4.017,'snack')
+  r.counter(words('city-king.counter.get-a-soft-drink'),-5.312,-4.061,'drink')
   for(const [j,x] of [-6.711,-4.273].entries())counterKiosk(r,x,-1.029,j)
   banquette(r,8.193,2.306,11.744,-half,brown,0xb65030)
   m.box(8.784,1.984,2.279,.111,1.276,11.614,slate)

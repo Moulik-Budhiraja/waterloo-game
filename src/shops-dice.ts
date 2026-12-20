@@ -1,3 +1,5 @@
+import {ref} from './things/localized-text-system/index.ts'
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,type V} from './mesh.ts'
 import type {Room} from './room.ts'
@@ -43,7 +45,7 @@ export function tabletopDice(r:Room,x:number,y:number,z:number){
       dest:mesh.position.clone(),q:new T.Quaternion(),result:1}
   })
   let time=-1
-  const action=r.activity.interact(worldX,r.y,worldZ,'Roll dice',note=>{
+  const action=r.activity.interact(worldX,r.y,worldZ,words('shops-dice.action.roll-dice'),note=>{
     if(time>=0)return
     for(const [i,d] of pair.entries()){
       d.prev.copy(d.mesh.position)
@@ -70,7 +72,7 @@ export function tabletopDice(r:Room,x:number,y:number,z:number){
       d.mesh.position.y=y+support+4.905*(time-start)*(end-time)
     }
     if(time===.892){
-      action.label='Roll again ('+pair.map(d=>d.result).join(' + ')+')'
+      relabel(action,ref('shops-dice.action.repeat',{first:pair[0].result,second:pair[1].result}))
       time=-1
     }
   })

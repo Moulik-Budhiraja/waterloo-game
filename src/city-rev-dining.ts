@@ -1,3 +1,5 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import {LIGHT,STEEL,STONE,TILE,WOOD,SLATS,GLASS,type Batch} from './mesh.ts'
 import {local} from './geo.ts'
 import {poolTable} from './west-pool.ts'
@@ -64,8 +66,8 @@ function salad(r:Room,x:number,z:number){
     r.label('Salads',2.839,2.834,0,1.344,.341,half,0xe7d8ac,iron)
   })
   r.block(x,z,3.87,2.514,0,1.587)
-  r.counter('Make a salad',x+2.274,z-.16,'bowl')
-  r.counter('Pour a smoothie',x-.411,z+1.736,'drink')
+  r.counter(words('city-rev-dining.counter.make-a-salad'),x+2.274,z-.16,'bowl')
+  r.counter(words('city-rev-dining.counter.pour-a-smoothie'),x-.411,z+1.736,'drink')
 }
 function beverages(r:Room){
   const m=r.m
@@ -98,17 +100,17 @@ function beverages(r:Room){
     }
   })
   r.block(7.751,-4.083,8.223,.99,-half,1.853)
-  r.counter('Pour hot coffee',6.944,-6.617,'coffee')
-  r.counter('Get a cold drink',6.924,-1.981,'drink')
+  r.counter(words('city-rev-dining.counter.pour-hot-coffee'),6.944,-6.617,'coffee')
+  r.counter(words('city-rev-dining.counter.get-a-cold-drink'),6.924,-1.981,'drink')
 }
 export function revelation(r:Room){
   const m=r.m
   r.zone('REVelation',-3.144,-5.063,22.809,16.228)
   m.horizontal(-2.549,.013,-4.835,21.88,14.899,0xe4d8bf,TILE)
   for(const [x,w,title,product,prompt] of [
-    [-9.654,6.884,'Grill','burger','Order a burger'],
-    [-2.349,7.598,'Hot entrées','meal','Choose a hot entrée'],
-    [4.481,5.892,'Soup','bowl','Get a bowl of soup']
+    [-9.654,6.884,'Grill','burger',boardText('city.counter.order-a-burger')],
+    [-2.349,7.598,'Hot entrées','meal',boardText('city.counter.choose-a-hot-entr-e')],
+    [4.481,5.892,'Soup','bowl',boardText('city.counter.get-a-bowl-of-soup')]
   ] as const){
     foodBar(r,x,-9.56,0,w,title,prompt,product,product==='burger'?red:teal,3.55)
   }
@@ -126,7 +128,7 @@ export function revelation(r:Room){
     m.post(x,3.18,-4.047,.098,.606,rust,15)
     r.block(x,-4.047,1.698,1.029,0,1.374)
   }
-  r.counter('Pick up a snack',-8.439,-3.44,'snack')
+  r.counter(words('city-rev-dining.counter.pick-up-a-snack'),-8.439,-3.44,'snack')
   for(const x of [-9.862,-1.145]){
     m.box(x,.501,1.16,3.577,1.022,.82,0x763828,WOOD)
     m.box(x,1.037,1.16,3.762,.07,.953,iron,STONE)

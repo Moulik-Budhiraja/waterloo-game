@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import type {Room} from './room.ts'
 import {half,pi,ink,oak,red,ivory,silver,cup} from './furniture.ts'
 import {local} from './geo.ts'
@@ -275,7 +276,7 @@ function vending(r:Room,z:number,drinks:boolean){
     m.box(-.113,.409,.483,.607,.152,.032,ink,STEEL)
   })
   r.block(-40.921,z,1.129,.924,-half,1.967)
-  r.counter(drinks?'Get a drink':'Get a snack',-41.589,z,drinks?'drink':'snack')
+  r.counter(drinks?words('eng-physics-study.counter.get-a-drink'):words('eng-physics-study.counter.get-a-snack'),-41.589,z,drinks?'drink':'snack')
 }
 
 function lobby(r:Room){

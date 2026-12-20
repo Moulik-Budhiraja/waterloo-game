@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {Batch,LIGHT,STEEL,PLASTER,type V} from './mesh.ts'
 import type {Room} from './room.ts'
@@ -65,7 +66,7 @@ function lightwork(r:Room,x:number,z:number){
   r.block(stand,z+.827,.435,.394,0,1.065,false)
   const [px,pz]=r.world(stand,z+1.479)
   let start=0,target=0,time=1
-  r.activity.interact(px,r.y,pz,'Change the neon colours',note=>{
+  r.activity.interact(px,r.y,pz,words('city-gallery-neon.action.change-the-neon-colours'),note=>{
     if(time<1)return
     start=target;target=(target+1)%colours.length;time=0
     note(144,.025,.055,0)

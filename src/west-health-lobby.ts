@@ -1,3 +1,5 @@
+import {action as boardAction} from './things/localized-text-system/controls.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import type {Room} from './room.ts'
 import {Batch,WOOD,LIGHT,STEEL,STONE,UPHOLSTERY,PLASTER,SLATS} from './mesh.ts'
@@ -71,7 +73,7 @@ export function dispenser(r:Room,x:number,z:number,a:number){
   move(press,.257,1.262)
   slip.visible=false
   const [u,v]=r.world(...local(x,z,a,-.277,.781))
-  const machine=r.activity.interact(u,r.y,v,'Take a number',note=>{
+  const machine=r.activity.interact(u,r.y,v,words('west-health-lobby.action.take-a-number'),note=>{
     if(elapsed>=0)return
     elapsed=0
     note(751,.039,.069,.254)
@@ -203,6 +205,6 @@ export function windowSeats(r:Room){
   }
   notice(r,-.031,-6.399,2.667,pi,'CAMPUS WELLNESS')
   const [X,Z]=r.world(0,-6.842)
-  r.activity.points.add({x:X,y:r.y,z:Z,radius:1.6,label:'Read a campus guide',book:1},X,Z,1.6)
+  r.activity.points.add({x:X,y:r.y,z:Z,radius:1.6,...boardAction('city.prompt.read-a-campus-guide'),book:1},X,Z,1.6)
   for(let i=0;i<2;i++)m.post(-2.918+i*5.836,3.479,-9.14,.064,.336,0xfff9e4,12,.336,LIGHT)
 }

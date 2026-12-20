@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {LawnView} from './west-lawn-camera.ts'
 import {CylinderGeometry,Group,Mesh,MeshStandardMaterial,RingGeometry,SphereGeometry,type Object3D} from 'three'
 import type {PlayNote} from './actions.ts'
@@ -68,7 +69,7 @@ export function lawnGames(site:CampusProps){
     for(const end of [1,-1]){
       const [x,z]=lane.point(player.u,player.v,end)
       const a=lane.a+(end>0?0:halfTurn)
-      const q=site.interact(x,lane.y,z,ball?'Roll a bocce ball':'Play shuffleboard',sound=>{
+      const q=site.interact(x,lane.y,z,ball?words('west-lawn-game.action.roll-a-bocce-ball'):words('west-lawn-game.action.play-shuffleboard'),sound=>{
         const first=game.complete||!side
         if(first){game.reset();side=end}
         view.start(x,z,side,first)

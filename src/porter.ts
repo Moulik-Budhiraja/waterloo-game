@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {pod} from './practice.ts'
 import {half,pi,ink,ivory,oak,amber,book,silver,teal} from './furniture.ts'
 import {BOARD,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
@@ -354,7 +355,7 @@ function readingFloor(r:Room){
   }
   hanging(r,'Geospatial Centre',12.606,-5.773,-half,2.577)
   r.bench('vend',8.011,-.164,-half)
-  r.counter('Get a snack',7.489,-.164,'snack')
+  r.counter(words('porter.counter.get-a-snack'),7.489,-.164,'snack')
   for(let i=0;i<3;i++){
     const x=4.579+i*.965
     m.box(x,.538,2.479,.901,1.069,1.055,ivory,PLASTER)

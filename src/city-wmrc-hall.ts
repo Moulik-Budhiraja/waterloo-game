@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {local,segments,type Ring,type Pt} from './geo.ts'
 import {STEEL,PAINT,STONE,TILE,PANEL,PLASTER,SLATS,WOOD,LIGHT} from './mesh.ts'
 import {cup} from './furniture.ts'
@@ -140,8 +141,8 @@ function eastCounter(r:Room){
   r.patron('counter',117.956,100.681,half)
   r.block(x,z,7.164,1.174,half,1.158,true)
   r.block(117.093,z,w,.796,half,3.064)
-  r.counter('Order coffee',119.804,101.153,'coffee')
-  r.counter('Get a muffin',119.803,98.159,'snack')
+  r.counter(words('city-wmrc-hall.counter.order-coffee'),119.804,101.153,'coffee')
+  r.counter(words('city-wmrc-hall.counter.get-a-muffin'),119.803,98.159,'snack')
   r.zone('Coffee shop',120.037,98.824,5.861,8.764)
   for(const [x,z] of [[125.363,100.993],[129.238,103.97]]){
     m.post(x,.022,z,.045,.363,iron,11,.344,STEEL)

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 // A walk from the pair of automatic doors past lane 9 faces the hot kitchen.
 // The meat cases, loose produce, bakery and blue seafood tanks follow around
 // the perimeter. The loading spur at the rear is outside the sales floor.
@@ -129,7 +130,7 @@ function checkout(r:Room){
     for(const s of [-1,1])r.label(String(j+1),x-.35,2.681,z+.283*s,.34,.434,s<0?pi:0,green,white)
     if(j%3!==1){
       r.patron('counter',x+.708,z+.92,-half)
-      r.counter('Pick up groceries',x-.708,z+.312,'snack')
+      r.counter(words('shops-market.counter.pick-up-groceries'),x-.708,z+.312,'snack')
     }
   }
   for(const x of [-30.854,-27.9,-24.946,-21.992,-19.038,-16.084,-13.13]){
@@ -233,15 +234,15 @@ function kitchen(r:Room){
       if(i%2===0)r.patron('counter',x-1.209,z-u,half)
     }
   })
-  r.counter('Choose a hot lunch',x+.726,4.621,'bowl')
-  r.counter('Pick up sushi',x+.726,.577,'meal')
+  r.counter(words('shops-market.counter.choose-a-hot-lunch'),x+.726,4.621,'bowl')
+  r.counter(words('shops-market.counter.pick-up-sushi'),x+.726,.577,'meal')
   r.zone('Kitchen',x+2.03,z,5.838,w)
   department(r,'BAKERY',-28.351,-22.622,0,9.147,0xb27643)
   stock(r,-28.322,-22.533,0,9.077,2.214,'snacks')
   island(r,-29.031,-15.817,0,5.483,0xd89b4d)
   island(r,-26.518,-1.387,half,7.116,0xc5804a)
   r.zone('Bakery',-27.185,-19.227,9.82,6.728)
-  r.counter('Pick up a pastry',-28.833,-21.672,'snack')
+  r.counter(words('shops-market.counter.pick-up-a-pastry'),-28.833,-21.672,'snack')
 }
 function dryGoods(r:Room){
   for(let i=0;i<8;i++){

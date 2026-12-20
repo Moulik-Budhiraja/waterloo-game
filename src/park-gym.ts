@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,BRICK,ROOF,STEEL,PLASTER,TILE,CARPET,WOOD,UPHOLSTERY,STONE,SLATS} from './mesh.ts'
 import {basketOffset} from './park-plan.ts'
 import {arc} from './park-kit.ts'
@@ -227,7 +228,7 @@ function stadiumLobby(r:Room){
   counter(r,2.068,20.377,half,4.264,walnut,'RECREATION')
   r.patron('standing',1.441,20.514,half)
   r.bench('drinks',1.416,25.863,half)
-  r.counter('Get a drink',2.414,25.863,'drink')
+  r.counter(words('park-gym.counter.get-a-drink'),2.414,25.863,'drink')
   r.plant(1.47,27.678)
   bench(r,11.124,23.823,-half,4.112)
   for(const z of [17.202,21.987,26.549])light(m,6.379,3.799,z,2.517)

@@ -1,3 +1,4 @@
+import {action as boardAction} from './things/localized-text-system/controls.ts'
 import {local,random,segments,type Pt} from './geo.ts'
 import {Batch,LIGHT,ROOF,STEEL,STONE,WOOD,tint,type V} from './mesh.ts'
 import {silverGuide} from './field-guides.ts'
@@ -171,7 +172,7 @@ function trailPavilion(site:CampusProps){
   site.physics.outdoor.box(...pavilion(0,0),3.53,3.53,trailYaw,trailY-.153,2.547)
   for(let j=0;j<4;j++){
     const [x,z]=pavilion(...local(0,0,j*half,0,trailPost+.361))
-    site.points.add({x,z,y:trailY,label:'Take a trail guide',radius:1.624,book:silverGuide},x,z,1.624)
+    site.points.add({x,z,y:trailY,...boardAction('city.prompt.take-a-trail-guide'),radius:1.624,book:silverGuide},x,z,1.624)
   }
 }
 

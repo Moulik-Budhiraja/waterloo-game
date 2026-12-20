@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {essentials} from './w-store.ts'
 import {bay,pane,suite} from './academic-space.ts'
 import {board} from './classroom.ts'
@@ -55,7 +56,7 @@ function counter(r:Room){
   }
   clamshells(m,4.92,.995,37.564,5)
   r.prop('register',5.987,37.5647,pi,.993)
-  r.counter('Order a Math C&D coffee',5.987,37.134,'coffee')
+  r.counter(words('math-community.counter.order-a-math-c-d-coffee'),5.987,37.134,'coffee')
   r.patron('staff',5.771,38.69,pi)
   r.patron('staff',2.788,38.685,pi-.462)
   for(const x of [1.689,3.428,5.296]){

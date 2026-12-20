@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import type {Product} from './actions.ts'
 import type {CityState} from './city-state.ts'
 
@@ -68,7 +69,7 @@ export function transfer(state:CityState,s:Stock,parcel:ReturnType<typeof cargo>
   if(parcel==='frozen fries'){s.rescued+=s.reserve;s.reserve=0}
   if(parcel==='organics'){s.collected+=s.waste;s.waste=0}
   state.remember(steward).trust++
-  state.record(parcel==='rice'?'Rice received · pot started':parcel==='organics'?'Organics collected':'Frozen fries donated')
+  state.record(parcel==='rice'?words('supply.history.rice-received-pot-started'):parcel==='organics'?words('supply.history.organics-collected'):words('supply.history.frozen-fries-donated'))
   return true
 }
 export function kitchen(s:Stock){

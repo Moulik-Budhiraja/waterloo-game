@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -134,7 +135,7 @@ export class PetWalk{
   const s=this.s,d=profile(s),home=this.visible(p,0),at=this.visible(p,s.t,true),rev=s.revision
   const choice=(id:string,text:Reference)=>({text,label:english(text),pet:id,revision:rev,perform:()=>{if(!this.permitted())return;if(this.city)s.money.player=Math.round(this.city.data.cash*100)
    if(command(s,id,rev)){
-    if(id==='groceries')this.city?.record('Groceries for Mina',-6.50,'grocer',undefined,s.money.grocer-650)
+    if(id==='groceries')this.city?.record(words('pet-walk.history.groceries-for-mina'),-6.50,'grocer',undefined,s.money.grocer-650)
     this.save()
    }}})
   if(s.release)return

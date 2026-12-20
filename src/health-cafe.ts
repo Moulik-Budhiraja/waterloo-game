@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {cup,half,ink,ivory,oak,pi,silver,tableTop} from './furniture.ts'
 import {local} from './geo.ts'
 import {LIGHT,PAINT,PLASTER,STEEL,STONE,WOOD,tint} from './mesh.ts'
@@ -78,8 +79,8 @@ function servery(r:Room){
   r.label('Coffee seal',28.903,2.296,44.079,.788,.788,0,green,milk,'shop')
   r.patron('counter',24.604,43.189,.023)
   r.patron('counter',27.331,43.196,-.062)
-  r.counter('Order Starbucks coffee',26.299,44.59,'coffee')
-  r.counter('Pick up a snack',28.52,44.411,'snack')
+  r.counter(words('health-cafe.counter.order-starbucks-coffee'),26.299,44.59,'coffee')
+  r.counter(words('health-cafe.counter.pick-up-a-snack'),28.52,44.411,'snack')
   // Adjacent roll and bowl window, next to the ramp landing.
   m.box(30.952,2.735,42.39,3.126,1.076,.175,0xf8f7ef,PLASTER)
   r.label('ROLLTATION',30.959,2.736,42.491,2.468,.819,0,0xf8f7ef,0x242525,'shop')
@@ -96,7 +97,7 @@ function servery(r:Room){
   strip(r,30.957,2.192,42.388,2.886)
   for(const x of [29.496,32.47])m.box(x,1.115,42.312,.113,2.196,.154,0x323b36,STEEL)
   r.patron('counter',30.432,41.358,.003)
-  r.counter('Order a bowl at Rolltation',31.205,42.528,'bowl')
+  r.counter(words('health-cafe.counter.order-a-bowl-at-rolltation'),31.205,42.528,'bowl')
 }
 function strip(r:Room,x:number,y:number,z:number,w:number){
   r.m.box(x,y,z,w,.029,.098,0xfff6d7,LIGHT)
@@ -227,7 +228,7 @@ function piano(r:Room){
   r.block(x,z-.883,.633,.287,0,.502,false)
   const [u,v]=r.world(x,z-.883)
   let variation=0
-  r.activity.interact(u,r.y,v,'Play piano',note=>{
+  r.activity.interact(u,r.y,v,words('health-cafe.action.play-piano'),note=>{
     // Short original phrases vary with each visit to the keyboard.
     const melody=variation++%2===0?[0,4,7,11,14,11,9,7,4]:[9,12,16,19,17,16,12,11,7]
     for(const [i,t] of melody.entries()){

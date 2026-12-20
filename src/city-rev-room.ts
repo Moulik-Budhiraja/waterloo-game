@@ -1,3 +1,4 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {bounds,inRing,segments,type Ring} from './geo.ts'
 import {PANEL,STEEL,BRICK,LIGHT,STONE,PLASTER,WOOD,TILE,CARPET,GLASS} from './mesh.ts'
 import {flight,guard} from './stairs.ts'
@@ -117,7 +118,7 @@ function reception(r:Room){
   r.label('RON EYDT VILLAGE',8.889,2.312,30.149,2.563,.382,half,red,cream)
   notice(r,17.627,27.95,1.82,-half,'COMMUNITY CENTRE')
   for(const k of [10.356,12.298,15.678,19.924])pendant(m,k,32.817,r.h,2.691,.159)
-  copier(r,12.324,27.416,'Print a REV map')
+  copier(r,12.324,27.416,boardText('city.counter.print-a-rev-map'))
   m.box(12.332,1.274,26.983,2.751,2.552,.145,0xd4bb93,WOOD)
   r.block(12.332,26.983,2.751,.164,0,2.558)
   r.plant(10.255,27.371)

@@ -290,8 +290,9 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
   }
   function project(a:string,l:Line){
     const {seen,read,credited,finished,...line}=l
+    const status:NonNullable<Line['closed']>|'read'|'delivered'|'sent'|'queued'=l.closed??((a===l.from?seen:read)?'read':l.delivered?'delivered':l.sent?'sent':'queued')
     return {...line,typing:a===l.from&&!!seen&&d.turns.some(t=>t.message===l.id)&&online(l.to)&&online(l.from),read:a===l.from?seen:read,thread:pair(l.from,l.to),
-      status:l.closed??((a===l.from?seen:read)?'read':l.delivered?'delivered':l.sent?'sent':'queued')}
+      status}
   }
   function history(a:string,thread:string,before:number|null=null){
     if(!auth(a))return []

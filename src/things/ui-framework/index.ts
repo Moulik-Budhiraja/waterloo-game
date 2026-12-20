@@ -77,8 +77,8 @@ export function queue(){
 }
 
 // Allocate from the measured HUD, never from a second set of assumed thumb sizes.
-export function position(slot:string,size:Rect,safe:Rect,occupied:Rect[],radar:Rect,action:Rect){
-  const gap=8,right=safe.x+safe.width,bottom=safe.y+safe.height
+export function position(slot:string,size:Rect,safe:Rect,occupied:Rect[],radar:Rect,action:Rect,gap=8){
+  const right=safe.x+safe.width,bottom=safe.y+safe.height
   const b={...size,x:right-size.width,y:safe.y+44+gap}
   if(slot==='status'||slot==='area'){
     b.x=slot==='area'?radar.x:radar.x+radar.width+gap

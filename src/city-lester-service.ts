@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,LIGHT,PANEL,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {half,pi,ink,ivory,silver} from './furniture.ts'
 import {shopShell,gridLights,white,black} from './shoproom.ts'
@@ -82,7 +83,7 @@ function spa(r:Room,t:Tenant){
   const lamps=assembly(r,bulbs,x+.065,0,z,'Vanity lights')
   lamps.visible=false
   const [u,v]=r.world(x-.552,z)
-  r.activity.interact(u,r.y,v,'Switch the mirror lights',note=>{
+  r.activity.interact(u,r.y,v,words('city-lester-service.action.switch-the-mirror-lights'),note=>{
     lamps.visible=!lamps.visible
     note(lamps.visible?720:467,.035,.074,0)
   },1.94)
@@ -126,7 +127,7 @@ function truwell(r:Room,t:Tenant){
   const update=()=>strokes.forEach((s,i)=>s.visible=!!(masks[count]&(1<<i)))
   update()
   const [u,v]=r.world(x,z+.443)
-  r.activity.interact(u,r.y,v,'Take a number',note=>{
+  r.activity.interact(u,r.y,v,words('city-lester-service.action.take-a-number'),note=>{
     if(age<.584)return
     count=(count+1)%10;age=0;update()
     note(808,.041,.133,.037)
@@ -181,7 +182,7 @@ function wireless(r:Room,t:Tenant){
   const demo=assembly(r,device,.672,1.18,2.219,'Ringing phone')
   let age=1.65
   const [u,v]=r.world(.661,2.661)
-  r.activity.interact(u,r.y,v,'Try the demo ringtone',note=>{
+  r.activity.interact(u,r.y,v,words('city-lester-service.action.try-the-demo-ringtone'),note=>{
     if(age<1.37)return
     age=0
     for(let k=0;k<3;k++)for(const [j,hz] of [880,1318.5,1046.5].entries())note(hz,.029,.142,k*.477+j*.092)
@@ -260,7 +261,7 @@ function weve(r:Room,t:Tenant){
   const spinner=assembly(r,brass,x,1.03,z,'Carousel music box')
   let age=5
   const [a,b]=r.world(x,z+.404)
-  r.activity.interact(a,r.y,b,'Wind the music box',note=>{
+  r.activity.interact(a,r.y,b,words('city-lester-service.action.wind-the-music-box'),note=>{
     if(age<3.637)return
     age=0
     for(const [j,f] of [659,988,1318,1175,988,880,740,988,1109,880,740,659].entries())note(f,.019,.51,.278*j)
@@ -296,10 +297,10 @@ function market(r:Room,t:Tenant,african:boolean){
   service(r,right-1.267,z,2.169,0,african?sage:navy,0xd5c4a3)
   order(r,right-1.343,z)
   r.label(t.sign,right-1.271,.537,z+.419,1.975,.475,0,t.back,t.ink,'shop')
-  r.counter(african?'Pick up chin chin':'Grab a snack',right-1.335,z+.526,'snack')
+  r.counter(african?words('city-lester-service.counter.pick-up-chin-chin'):words('city-lester-service.counter.grab-a-snack'),right-1.335,z+.526,'snack')
   const u=left+.642,v=front-1.825
   stock(r,u,v,half,2.974,2.143,'cold')
-  r.counter(african?'Get a malt drink':'Get a cold drink',u+.531,v,'drink')
+  r.counter(african?words('city-lester-service.counter.get-a-malt-drink'):words('city-lester-service.counter.get-a-cold-drink'),u+.531,v,'drink')
   if(african){
     m.box(.272,.348,z+.183,1.424,.69,.941,oak,BOARD)
     m.box(.272,.711,z+.183,1.56,.109,1.039,0x805536,WOOD)

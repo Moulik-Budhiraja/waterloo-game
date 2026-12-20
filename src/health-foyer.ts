@@ -1,3 +1,4 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {book,cup,half,ink,ivory,pi,silver} from './furniture.ts'
 import {local} from './geo.ts'
 import type {desks} from './health-furniture.ts'
@@ -359,7 +360,7 @@ export function matthewsFoyer(r:Room,q:Grid){
     const v=k?-27.629:-28.789
     q.prop(type,103.548,v,-half)
     q.block(103.548,v,1.095,.827,-half,1.946)
-    r.counter(k?'Get a drink':'Vending machine',...q.point(103.101,v),k?'drink':'snack')
+    r.counter(k?boardText('city.counter.get-a-drink'):boardText('city.counter.vending-machine'),...q.point(103.101,v),k?'drink':'snack')
   }
   // The louvres need 152 mm of open air before the short return.
   q.fountain(110.737,-48.5125,pi)

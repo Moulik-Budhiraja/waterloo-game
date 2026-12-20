@@ -1,4 +1,4 @@
-import {action} from './things/localized-text-system/controls.ts'
+import {action,caption} from './things/localized-text-system/controls.ts'
 import type {LawnView} from './west-lawn-camera.ts'
 import {Grid,local} from './geo.ts'
 import type {Walker} from './physics.ts'
@@ -34,8 +34,8 @@ export class Activity {
     this.points.add(point,x,z,2.35)
     return point
   }
-  serve(x:number,y:number,z:number,label:string,product:Product|'refill'){
-    const point:ActionPoint={x,y,z,label,radius:2.47}
+  serve(x:number,y:number,z:number,label:string|import('./things/localized-text-system/index.ts').Reference,product:Product|'refill'){
+    const point:ActionPoint={x,y,z,...typeof label==='string'?{label}:caption(label),radius:2.47}
     if(product==='refill')point.refill=true
     else point.product=product
     this.points.add(point,x,z,2.47)
@@ -50,8 +50,8 @@ export class Activity {
       this.seat(X,y,Z,s>0?yaw+Math.PI:yaw)
     }
   }
-  interact(x:number,y:number,z:number,label:string,run:(note:PlayNote,heading?:number)=>void,radius=2.3,motion?:Motion,yaw?:number){
-    const point:ActionPoint={x,y,z,label,run,radius,motion,yaw}
+  interact(x:number,y:number,z:number,label:string|import('./things/localized-text-system/index.ts').Reference,run:(note:PlayNote,heading?:number)=>void,radius=2.3,motion?:Motion,yaw?:number){
+    const point:ActionPoint={x,y,z,...typeof label==='string'?{label}:caption(label),run,radius,motion,yaw}
     this.points.add(point,x,z,radius)
     return point
   }

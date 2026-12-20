@@ -1,8 +1,11 @@
-import {action as promptText} from './things/localized-text-system/controls.ts'
+import {choice,alias,bindLines,cents,historyLines,label,original,type Line,type Lines,type Choice,verbatim} from './things/localized-text-system/city.ts'
+import {phrase,english,fixed,revision as textRevision} from './things/localized-text-system/screen.ts'
+import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
+import {action as promptText,caption} from './things/localized-text-system/controls.ts'
 import {allowed} from './things/player-activity-state/live.ts'
 import {box,load,shortage,cargo,kitchen,nextStop,transfer,steward,pickupSpot,customer} from './supply.ts'
 import {collisionAid} from './recovery.ts'
-import {service,shiftPage,syncShift,type Workplace} from './shifts.ts'
+import {serviceNotice,shiftPage,syncShift,type Workplace} from './shifts.ts'
 import {Devices} from './device-services.ts'
 import {handset,paintApps,refreshClock,type HandsetRenderer} from './handset.ts'
 import {touches} from './contact.ts'
@@ -24,7 +27,6 @@ import type {Product} from './actions.ts'
 import type {Motors} from './motors.ts'
 
 type Resident=Crowd['selected'][number]
-type Choice=[string,()=>void,boolean?]
 type Point={x:number,z:number}
 const range=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const names=['Sedan','SUV','Hatchback','Sports car']
@@ -90,7 +92,7 @@ export class Connections {
     }
     crowd.cashier=()=>{
       const s=this.state.data.employment,m=this.clock()
-      if(service(s,m)||s?.phase==='working')return
+      if(serviceNotice(s,m)||s?.phase==='working')return
       return s?.phase==='meal'?1:s?.reserve&&m>=860&&m<1320?26:54
     }
     life.counterLabel=q=>{
@@ -98,18 +100,18 @@ export class Connections {
       if(box(q.product)){
         const stock=this.stock()
         const missing=shortage(stock,q.product)
-        if(missing)return missing+' · Ask Lin outside'
+        if(missing)return {...caption(ref('connections.stock.ask',{item:literal(missing,'en-CA')})),order:true}
       }
     }
     life.refill=()=>{
       if(this.state.refill())return true
-      if(this.state.data.item)this.notify('Your bag is full. Open your phone.')
+      if(this.state.data.item)this.notify(label('connections.notice.your-bag-is-full-open-your-phone'))
       return false
     }
     life.charge=(type,q)=>{
       if(q.till==='biryani'){
         if(this.onShift()){this.shifts();return false}
-        const issue=service(this.state.data.employment,this.clock())
+        const issue=serviceNotice(this.state.data.employment,this.clock())
         if(issue){this.notify(issue);return false}
       }
       return this.buy(type)
@@ -175,43 +177,67 @@ export class Connections {
     if(this.handsetRenderer)paintApps(this.panel)
     this.panel.className=''
     this.panel.hidden=true
+    this.panel.removeAttribute('aria-labelledby')
+    delete this.panel.dataset.page
     this.activity?.sync(this.activity.read().focus?.owner==='custody'?'custody':'phone',{focus:null})
     document.body.classList.remove('in-call')
     this.surface?.()
     this.clear()
   }
-  show(title:string,text:string,choices:Choice[]){
+  show(title:Line,text:Lines,choices:Choice[],page?:string){
     const owner=this.state.data.custody?'custody':'phone'
     if(this.activity&&!this.activity.can(this.open?'menuChoice':'openMenu',{owner}).allowed)return
-    this.activity?.sync(owner,{focus:{owner,page:title}})
+    const identity=page??alias(title),home=page==='phone-home'
+    this.activity?.sync(owner,{focus:{owner,page:identity}})
     this.clear()
     this.panel.replaceChildren()
+    this.panel.dataset.page=identity
+    this.panel.dataset.textRevision=String(textRevision())
     const mast=document.createElement('strong'),body=document.createElement('p'),buttons=document.createElement('div')
-    mast.textContent=title;body.textContent=text
+    mast.id='phone-heading'
+    this.panel.setAttribute('aria-labelledby',mast.id)
+    bindLines(mast,title)
+    if(text)bindLines(body,text)
     const quit=document.createElement('button')
-    quit.textContent='×';quit.setAttribute('aria-label','Close');quit.onclick=()=>this.close()
-    for(const [name,run,danger] of choices){
+    quit.textContent='×';bindLines(quit,label('ui-framework.menu.close'),'aria-label');quit.onclick=()=>this.close()
+    for(const option of choices){
+      const [name,run,danger]=option
       const b=document.createElement('button')
       const receipt=this.state.data.custody
-      b.textContent=name
-      b.onclick=()=>{if((!this.activity||this.activity.can('menuChoice',{owner}).allowed)&&this.open&&this.panel.contains(b)&&receipt===this.state.data.custody)run()}
+      b.dataset.control=name
+      if(option.app!==undefined)b.dataset.app=String(option.app)
+      bindLines(b,option.field??name)
+      b.onclick=()=>{if(!b.disabled&&(!this.activity||this.activity.can('menuChoice',{owner}).allowed)&&this.open&&this.panel.contains(b)&&receipt===this.state.data.custody)run()}
       if(danger)b.className='risk'
       buttons.append(b)
     }
     this.panel.append(mast,quit,body,buttons)
-    if(title.startsWith('Phone  ·  ')||this.panel.classList.contains('handset')){
-      const home=title.startsWith('Phone  ·  ')
-      if(home)mast.textContent=title.slice('Phone  ·  '.length)
-      handset(this.panel,this.clock(),home,this.handsetRenderer)
-    }
+    if(home||this.panel.classList.contains('handset'))handset(this.panel,this.clock(),home,this.handsetRenderer)
     this.panel.scrollTop=0
     this.panel.hidden=false
     document.body.classList.add('in-call')
-    if(this.surface)this.surface(title)
+    if(this.surface)this.surface(mast.textContent!)
     else this.panel.focus({preventScroll:true})
   }
-  notify(text:string){
-    this.message=text;this.until=this.p.elapsed+4
+  home(text:Lines,choices:Choice[]){
+    this.show(ref('phone.home.balance',{amount:cents(this.state.data.cash)}),text,choices,'phone-home')
+  }
+  private notice?:Reference
+  notify(text:string|Reference){
+    this.message=alias(text);this.notice=typeof text==='string'?original(text):text
+    this.until=this.p.elapsed+4
+  }
+  private hintVersion=-1
+  private hintValue=''
+  refreshHint(){
+    const active=this.until>this.p.elapsed,field=active?this.notice??this.message:this.destination()
+    const value=alias(field)
+    if(this.hintValue!==value||this.hintVersion!==textRevision()){
+      this.hintVersion=textRevision();this.hintValue=value
+      bindLines(this.hint,field)
+    }
+    const hidden=!value||this.open
+    if(this.hint.hidden!==hidden)this.hint.hidden=hidden
   }
   near(r:Resident,d=3){
     return !r.seat&&Math.abs(this.p.y-r.y)<1&&range(this.p,r)<d&&this.life.visible(this.p,this.crowd.phys,r.x,r.y,r.z)
@@ -228,15 +254,16 @@ export class Connections {
     if(!this.allows('pickup','life',1))return false
     if(box(type)&&!this.state.data.item){
       const missing=shortage(this.stock(),type)
-      if(missing){this.notify(missing+' · Talk to Lin outside by the parked cars');return false}
+      if(missing){this.notify(ref('connections.hint.missing-stock',{missing:verbatim(missing)}));return false}
     }
     const evidence=steal?this.perception?.prepare('purchase'):undefined
     if(!this.state.purchase(type,steal)){
-      this.notify(this.state.data.item?'Your bag is full. Open your phone.':'Short on cash · Check phone jobs')
+      this.notify(this.state.data.item?label('connections.notice.your-bag-is-full-open-your-phone'):
+        label('connections.notice.short-on-cash-check-phone-jobs'))
       return false
     }
     if(steal)this.state.incident('Shoplifting',prices[type]*2,evidence?.()??this.witnesses())
-    this.notify(this.state.data.history[0]+' · $'+this.state.data.cash+' left')
+    this.notify(ref('connections.hint.value-amount-left',{value:verbatim(this.state.data.history[0]),amount:Math.round((this.state.data.cash)*100)}))
     return true
   }
   equip(){
@@ -255,11 +282,20 @@ export class Connections {
   }
   private summary(){
     const {custody:c,data:d}=this.state,r=c.receipt!,w=c.message
-    const property='Stored · Phone'+(d.item?' and '+foods[d.item.type]:'')
-    const job=!w?'':r.reply==='pending'?'Call '+firstName(w.customer.id)+' within '+Math.ceil(r.deadline)+'s to keep $'+w.fee:
-      r.reply==='confirmed'?'“I can wait.” · $'+w.fee+' job kept':(r.reply==='refused'?'“I need someone else.” · ':'')+'$'+w.fee+' job reassigned'
-    return [property,job,r.escaped?'Check in to reclaim property.':'Review ends in '+Math.ceil(r.remaining)+'s',
-      r.attempted&&!r.escaped?'No stamp · 5s added':''].filter(Boolean).join('\n')
+    const product=d.item?.type
+    const lines:Line[]=[product?()=>ref('custody.summary.food',{
+      food:literal(phrase(ref('inventory.food.name',{product})))
+    }):label('custody.summary.phone')]
+    if(w){
+      const amount=cents(w.fee)
+      if(r.reply==='pending')lines.push(ref('custody.summary.call',{
+        name:literal(firstName(w.customer.id)),seconds:Math.max(0,Math.ceil(r.deadline)),amount}))
+      else if(r.reply==='confirmed')lines.push(ref('connections.speech.i-can-wait-amount-job-kept',{amount}))
+      else lines.push(ref(r.reply==='refused'?'custody.summary.refusal':'custody.summary.lost',{amount}))
+    }
+    lines.push(r.escaped?label('custody.summary.reclaim'):ref('custody.summary.timer',{seconds:Math.ceil(r.remaining)}))
+    if(r.attempted&&!r.escaped)lines.push(label('custody.summary.penalty'))
+    return lines
   }
   review(){
     const c=this.state.custody,r=c.receipt
@@ -267,25 +303,33 @@ export class Connections {
     this.advice=false
     this.calling=0
     this.reviewing=true
-    const choices:Choice[]=[['Call legal aid',()=>{
+    const choices:Choice[]=[choice(label('connections.choice.call-legal-aid'),()=>{
       this.advice=true
-      this.show('Legal aid · Clocks paused','The second shove was witnessed. '+(r.escaped?'Check in for your property.':'Wait for release at no charge. Call before the deadline to request more time for work.')+'\n'+this.summary(),[['End call',()=>this.review()]])
-    }]]
-    if(r.reply==='pending'&&c.message)choices.push(['Call '+firstName(c.message.customer.id),()=>{
+      this.show(label('connections.page.legal-aid-clocks-paused'),
+        [label(r.escaped?'custody.advice.escaped':'custody.advice.held'),...this.summary()],
+        [choice(label('connections.choice.end-call'),()=>this.review())])
+    })]
+    if(r.reply==='pending'&&c.message)choices.push(choice(ref('connections.button.call-name',{name:verbatim(firstName(c.message.customer.id))}),()=>{
       this.calling=1
-      this.show('Calling customer','Asking for more time…',[['Hang up',()=>this.review()]])
-    }])
-    choices.push([r.escaped?'Check in':'Wait for release',()=>{
+      this.show(label('connections.page.calling-customer'),
+        label('connections.dialogue.asking-for-more-time'),[choice(label('connections.choice.hang-up'),()=>this.review())])
+    }))
+    choices.push(choice(r.escaped?label('connections.choice.check-in'):label('connections.choice.wait-for-release'),()=>{
       if(r.escaped)c.release()
       else c.advance(r.remaining)
       this.close()
       this.notify(this.state.data.history[0])
-    }])
-    if(!r.attempted)choices.push(['Review escape',()=>{
-      this.show('Fictional escape check',(c.message?.stamp?'Courier stamp available. Leaving forfeits the job.':'No courier stamp. Trying adds 5s.')+' One attempt.',[
-        ['Try escape',()=>{c.attempt();this.review()},true],['Back',()=>this.review()]])
-    }])
-    this.show(r.escaped?'Check-in pending':'Custody · Property receipt',this.summary(),choices)
+    }))
+    if(!r.attempted)choices.push(choice(label('connections.choice.review-escape'),()=>{
+      this.show(label('connections.page.fictional-escape-check'),
+        ref('connections.line.value-one-attempt',
+        {value:verbatim(c.message?.stamp?'Courier stamp available. Leaving forfeits the job.':
+        'No courier stamp. Trying adds 5s.')}),[
+        choice(label('connections.choice.try-escape'),()=>{c.attempt();this.review()},{},true),choice(label('phone.home.back'),()=>this.review())])
+    }))
+    this.show(r.escaped?label('connections.page.check-in-pending'):
+      label('connections.page.custody-property-receipt'),
+      this.summary(),choices,r.escaped?'check-in':'custody-review')
   }
   reviewTick(dt:number){
     const c=this.state.custody,r=c.receipt
@@ -301,9 +345,9 @@ export class Connections {
       this.review()
     }else if(this.reviewing&&!this.calling){
       if(pending&&r.reply!=='pending')this.review()
-      else if(this.panel.querySelector('strong')?.textContent?.startsWith('Custody')){
+      else if(this.panel.dataset.page==='custody-review'){
         const p=this.panel.querySelector('p')!,text=this.summary()
-        if(p.textContent!==text)p.textContent=text
+        if(p.textContent!==text.map(t=>typeof t==='string'?t:phrase(typeof t==='function'?t():t)).join('\n'))bindLines(p,text)
       }
     }
   }
@@ -317,49 +361,63 @@ export class Connections {
     if(this.devices.client!=='Phone')this.mobile?.screen(false)
     if(this.drive.car)this.drive.braking=true
     const d=this.state.data,c=this.drive.car,shop=!c&&this.counter()
-    const choices:Choice[]=[['Find work',()=>this.jobs()],['Wallet',()=>this.wallet()]]
+    const choices:Choice[]=[
+      choice(label(d.work?'phone.home.current':'phone.home.jobs'),()=>this.jobs(),{app:0}),
+      choice(label('wallet-and-id-cards.account.title'),()=>this.wallet(),{app:1}),
+      choice(label('phone.home.listings'),()=>this.listings(),{app:2}),
+      choice(label('phone.home.map'),()=>this.map(false),{app:3}),
+      choice(label('phone.home.weather'),()=>this.map(true),{app:4}),
+      choice(label('phone.home.activity'),()=>this.show(label('phone.home.activity'),historyLines(d),
+        [choice(label('phone.home.back'),()=>this.phone())],'activity'),{app:5})
+    ]
     const messages=this.groupMessages?.()
-    if(messages)choices.push(['Group messages',messages])
-    if(d.work)choices[0]=['Current job',()=>this.jobs()]
-    if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(['Put down satchel',()=>{this.drop();this.close()}])
+    if(messages)choices.push(choice(label('phone.home.groups'),messages))
+    if(this.crowd.encounters.carrying!==undefined&&!c)choices.push(choice(label('phone.home.satchel'),()=>{this.drop();this.close()},{physical:true}))
     if(d.item&&!c&&!this.life.motion&&!this.life.reading&&!this.life.seat){
-      if(!this.life.product)choices.push(['Unpack '+foods[d.item.type],()=>{this.equip();this.close()}])
-      else choices.push(['Throw '+foods[d.item.type],()=>{this.close();this.throwItem()}])
+      if(!this.life.product)choices.push(choice(ref('inventory.food.unpack',{product:d.item.type}),()=>{this.equip();this.close()},{physical:true}))
+      else choices.push(choice(ref('inventory.food.throw',{product:d.item.type}),()=>{this.close();this.throwItem()},{physical:true}))
     }
     const batch=shop&&box(shop)?this.stock():undefined,revision=batch?.sales
-    if(shop&&!d.item)choices.push(['Take without paying',()=>{
-      const issue=this.atTill()&&service(d.employment,this.clock())
+    if(shop&&!d.item)choices.push(choice(label('phone.home.take'),()=>{
+      const issue=this.atTill()&&serviceNotice(d.employment,this.clock())
       if(issue)this.notify(issue)
-      else if(batch&&(batch!==this.stock()||revision!==batch.sales))this.notify('Order changed · Check the counter again')
+      else if(batch&&(batch!==this.stock()||revision!==batch.sales))this.notify(label('connections.notice.order-changed-check-the-counter-again'))
       else if(this.counter()===shop&&this.buy(shop,true))this.equip()
       this.close()
-    },true])
+    },{physical:true},true))
     const car=!c&&this.drive.nearby(this.p)
     if(car&&!trafficKey(car.parking!.key)&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
-    choices.splice(2,0,['Local listings',()=>this.listings()],['Map',()=>this.map(false)],['Weather',()=>this.map(true)],
-      ['Activity',()=>this.show('Activity',d.history.join('\n')||'No recent activity',[['Back',()=>this.phone()]])])
     const picnic=d.picnic
-    if(picnic&&!picnic.checked)choices.push(['Art club',()=>{
-      const status=picnic.permit==='confirmed'?
-        'Setup 17:30 · Drawing 18:00–20:00. Meet Jules on the lakeside path. '+(picnic.helper?'Setup by '+picnic.helper+'.':''):
-        (picnic.permit==='cancelled'?'Cancelled. ':'Closed. ')+picnic.loose+' on the ground, '+picnic.bag+' in your bag. Check at 09:00 the next day.'
-      this.show('East Gazebo',status+(picnic.trip==='pending'?' Northbound ION from Laurier to UW.':''),[['Back',()=>this.phone()]])
-    }])
-    if(d.health&&this.recovery)choices.unshift(['Recovery',this.recovery])
-    if(this.learning)choices.push(['Timetable',()=>this.learning!.page()])
+    if(picnic&&!picnic.checked)choices.push(choice(label('phone.home.art'),()=>{
+      const {permit,loose,bag,helper,trip}=picnic,status:Line[]=[]
+      if(permit==='confirmed'){
+        status.push(label('picnic-view.phone.confirmed'))
+        if(helper)status.push(ref('picnic-view.phone.helper',{person:literal(helper)}))
+      }else status.push(ref(permit==='cancelled'?'picnic-view.phone.cancelled':'picnic-view.phone.closed',{loose,bag}))
+      if(trip==='pending')status.push(label('picnic-view.phone.trip'))
+      this.show(label('connections.page.east-gazebo'),status,[choice(label('phone.home.back'),()=>this.phone())])
+    }))
+    if(d.health&&this.recovery)choices.unshift(choice(label('phone.home.recovery'),this.recovery,{physical:true}))
+    if(this.learning)choices.push(choice(label('phone.home.timetable'),()=>this.learning!.page()))
     this.devices.options(choices)
     if(this.devices.client==='Phone')this.numbers?.options(choices)
-    const summary=d.work?this.target():d.reports?'Reported incidents · $'+d.owed+' outstanding':d.item?'In your bag · '+foods[d.item.type]:'Available for work in Waterloo'
-    if(this.devices.client==='Phone'&&this.mobile){
+    const summary=d.work?this.destination():d.reports?ref('phone.home.owed',{amount:cents(d.owed)}):
+      d.item?ref('inventory.food.bag',{product:d.item.type}):label('phone.home.available')
+    if(this.devices.client==='Phone'){
+      if(!this.mobile)return this.home(summary,choices)
       this.mobile.options(choices)
       return this.mobile.open(choices,summary)
     }
-    this.show(this.devices.client+'  ·  $'+d.cash,summary,choices)
+    this.show(ref(this.devices.client==='Laptop'?'city.dialog.laptop':'city.dialog.computer',{amount:cents(d.cash)}),summary,choices)
   }
   wallet(){
-    const d=this.state.data,choices:Choice[]=[['Back',()=>this.phone()]]
-    if(d.owed&&d.cash)choices.unshift(['Pay $'+Math.min(d.owed,d.cash),()=>{this.state.repay();this.wallet()}])
-    this.show('Wallet  ·  $'+d.cash,(d.owed?'Restitution due · $'+d.owed+'\n':'')+(d.history.slice(0,5).join('\n')||'No recent activity'),choices)
+    const d=this.state.data,choices=[choice(label('phone.home.back'),()=>this.phone())]
+    const lines=historyLines(d,5)
+    if(d.owed)lines.unshift(ref('wallet.history.due',{amount:cents(d.owed)}))
+    if(d.owed&&d.cash)choices.unshift(choice(ref('wallet.history.repay',{amount:cents(Math.min(d.owed,d.cash))}),()=>{
+      this.state.repay();this.wallet()
+    }))
+    this.show(ref('wallet-and-id-cards.account.total',{amount:cents(d.cash)}),lines,choices,'Wallet')
   }
   listings(){
     if(!this.remote())return
@@ -367,23 +425,34 @@ export class Connections {
     const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
     const shop=this.crowd.phys.plan.layouts.find(l=>l.b.ref==='HLTH')
     const cafe=shop&&local(...shop.origin,shop.yaw,27.26,45.566)
-    this.show('Waterloo  ·  Local listings',[
-      cafe?'Health café · '+this.bearing({x:cafe[0],z:cafe[1]}):'Food counters · University Shops Plaza',
-      car?names[car.body]+' · '+this.bearing(car)+' · '+(d.keys.includes(car.parking!.key)?'Member':'$12 access'):'No parked cars nearby',
-      'Courier work · '+d.jobs+' orders completed'
-    ].join('\n'),[['Find work',()=>this.jobs()],['Back',()=>this.phone()],['Used laptops',()=>this.devices.search(true)],['Used phones',()=>this.devices.search(false)],['Search by location',()=>this.devices.nearby()]])
+    this.show(label('connections.page.waterloo-local-listings'),[
+      cafe?ref('connections.line.health-cafe-direction',{direction:verbatim(this.bearing({x:cafe[0],z:cafe[1]}))}):
+        fixed('connections.line.food-counters-university-shops-plaza'),
+      car?ref('connections.line.value-direction-value2',
+        {
+          value:verbatim(names[car.body]),
+          direction:verbatim(this.bearing(car)),
+          value2:verbatim(d.keys.includes(car.parking!.key)?'Member':'$12 access')}):
+        fixed('connections.line.no-parked-cars-nearby'),
+      ref('connections.line.courier-work-count-orders-completed',{count:d.jobs})
+    ],[choice(label('phone.home.jobs'),()=>this.jobs()),choice(label('phone.home.back'),()=>this.phone()),choice(label('connections.choice.used-laptops'),()=>this.devices.search(true)),choice(label('connections.choice.used-phones'),()=>this.devices.search(false)),choice(label('connections.choice.search-by-location'),()=>this.devices.nearby())])
+  }
+  private direction(q:Point){
+    const angle=wrap(Math.atan2(this.p.x-q.x,this.p.z-q.z)-this.cam.yaw)
+    const arrow=literal(['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(angle*4/Math.PI))%8])
+    return {arrow,distance:Math.round(range(this.p,q))}
   }
   bearing(q:Point){
-    const angle=wrap(Math.atan2(this.p.x-q.x,this.p.z-q.z)-this.cam.yaw)
-    return ['↑','↖','←','↙','↓','↘','→','↗'][(8+Math.round(angle*4/Math.PI))%8]+' '+Math.round(range(this.p,q))+' m'
+    return english(ref('connections.job.bearing',this.direction(q)))
   }
-  target(){
+  target(){return alias(this.destination())}
+  private destination(){
     if(this.state.data.custody)return ''
     const {work:w,item}=this.state.data
     if(!w)return ''
-    if(w.kind==='lunch'&&!unopenedOrder(item))return 'Buy an unopened order · Any food counter'
+    if(w.kind==='lunch'&&!unopenedOrder(item))return label('connections.job.buy')
     const q=w.collected?w.customer:w.from!
-    return firstName(q.id)+' · '+q.place+'  '+this.bearing(q)
+    return ref('connections.job.destination',{name:literal(firstName(q.id)),place:literal(q.place),...this.direction(q)})
   }
   workers:Workplace['people']=[]
   workDay=()=>0
@@ -405,19 +474,22 @@ export class Connections {
   }
   private tillLabel(){
     const s=this.state.data.employment
-    if(s?.phase==='working')return promptText(s.served?'interaction.till.resume':s.minute===1080?'interaction.till.relief':s.ticket?'interaction.till.ring':'interaction.till.next')
+    if(s?.phase==='working')return promptText(s.served?'interaction.till.resume':
+      s.minute===1080?'interaction.till.relief':
+      s.ticket?'interaction.till.ring':'interaction.till.next')
     if(this.onShift())return promptText('interaction.till.check')
-    return service(s,this.clock())||(s?.reserve&&this.clock()>=860&&this.clock()<1320?{...promptText('interaction.till.order'),order:true,relief:true}:undefined)
+    const issue=serviceNotice(s,this.clock())
+    return issue?caption(issue):(s?.reserve&&this.clock()>=860&&this.clock()<1320?{...promptText('interaction.till.order'),order:true,relief:true}:undefined)
   }
   shifts(){
     if(this.state.data.custody)return
     const page=shiftPage(this.state,this.workplace())
     const choices:Choice[]=[]
-    for(const label of page.choices.keys())choices.push([label,()=>{
+    for(const [label,field] of page.fields)choices.push(choice(field,()=>{
       const current=shiftPage(this.state,this.workplace())
       const d=this.state.data,s=d.employment!,before=s.day*1440+s.minute
-      const undo={employment:structuredClone(s),cash:d.cash,history:d.history.slice()}
-      s.reply=''
+      const undo={employment:structuredClone(s),cash:d.cash,history:d.history.slice(),historyText:d.historyText?.slice()}
+      s.reply='';delete s.replyFields
       current.choices.get(label)?.()
       if(s.day*1440+s.minute!==before){
         if(this.waitUntil){
@@ -427,16 +499,18 @@ export class Connections {
       this.crowd.next=0
       this.state.save()
       this.shifts()
-    }])
-    choices.push(['Leave',()=>this.close()])
-    this.show(page.title,page.text,choices)
+    }))
+    choices.push(choice(label('connections.choice.leave'),()=>this.close()))
+    this.show(page.heading,page.body,choices)
   }
   jobs(){
     if(this.state.data.custody)return
     const d=this.state.data,w=d.work
     if(w){
-      this.show('Courier  ·  $'+w.fee+' fee',this.target()+'\n'+(w.kind==='lunch'?'Bring a paid, untouched order. Your receipt is reimbursed.':'Collect the message in person and relay it to '+firstName(w.customer.id)),[
-        ['Track job',()=>this.close()],['Shifts',()=>this.shifts()],['Cancel job',()=>{delete d.work;this.state.record('Cancelled job');this.phone()},true]])
+      this.show(ref('connections.heading.courier-amount-fee',{amount:Math.round((w.fee)*100)}),[this.destination(),w.kind==='lunch'?
+        label('connections.job.delivery'):ref('connections.job.collect',{name:literal(firstName(w.customer.id))})],[
+        choice(label('connections.choice.track-job'),()=>this.close()),choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('connections.choice.cancel-job'),
+          ()=>{delete d.work;this.state.record(label('connections.history.cancelled-job'));this.phone()},{},true)])
       return
     }
     if(!this.remote())return
@@ -445,13 +519,17 @@ export class Connections {
     const a=contacts[d.jobs%contacts.length],b=contacts[(d.jobs+1)%contacts.length]
     const hungry=contacts.filter(c=>!d.people[c.id]?.lunchReceived)
     const customer=hungry[d.jobs%hungry.length]
-    if(customer&&!d.reports)choices.push(['Food delivery',()=>{if(!this.remote())return;this.state.order(customer);this.jobs()}])
-    if(contacts.length>1)choices.push(['Carry a message',()=>{if(!this.remote())return;this.state.order(b,a);this.jobs()}])
-    choices.push(['Shifts',()=>this.shifts()],['Back',()=>this.phone()])
-    this.show('Courier  ·  '+d.jobs+' completed',[
-      customer&&!d.reports?'Food to '+customer.place+' · $'+(8+Math.min(6,d.jobs))+' plus costs':d.reports?'Settle reports to resume food deliveries.':'No food requests right now.',
-      contacts.length>1?a.place+' to '+b.place+' · No purchase needed':'Talk to residents to rebuild trust.'
-    ].join('\n'),choices)
+    if(customer&&!d.reports)choices.push(choice(label('connections.choice.food-delivery'),()=>{if(!this.remote())return;this.state.order(customer);this.jobs()}))
+    if(contacts.length>1)choices.push(choice(label('connections.choice.carry-a-message'),()=>{if(!this.remote())return;this.state.order(b,a);this.jobs()}))
+    choices.push(choice(label('connections.choice.shifts'),()=>this.shifts()),choice(label('phone.home.back'),()=>this.phone()))
+    this.show(ref('connections.heading.courier-count-completed',{count:d.jobs}),[
+      customer&&!d.reports?ref('connections.line.food-to-place-amount-plus-costs',
+        {place:verbatim(customer.place),amount:Math.round(((8+Math.min(6,d.jobs)))*100)}):
+        d.reports?fixed('connections.line.settle-reports-to-resume-food-deliveries'):
+        fixed('connections.line.no-food-requests-right-now'),
+      contacts.length>1?ref('connections.line.place-to-place1-no-purchase-needed',{place:verbatim(a.place),place1:verbatim(b.place)}):
+        fixed('connections.line.talk-to-residents-to-rebuild-trust')
+    ],choices)
   }
   facing(r:Resident){
     const yaw=Math.atan2(this.p.x-r.x,this.p.z-r.z)
@@ -469,11 +547,14 @@ export class Connections {
     this.crowd.hold=id
     this.p.heading=Math.atan2(this.p.x-r.x,this.p.z-r.z)
     const greeting=this.state.reply(id)
-    const reply=greeting==='wary'?'Please give me some space.':greeting==='friendly'?'Good to see you again. Thanks for helping out.':greeting==='returning'?'Hey, you’re back. How’s it going?':'Hey, I’m '+firstName(id).split(' ')[0]+'. What’s up?'
+    const reply=greeting==='wary'?fixed('connections.speech.please-give-me-some-space'):
+      greeting==='friendly'?fixed('connections.speech.good-to-see-you-again-thanks-for-helping-out'):
+      greeting==='returning'?fixed('connections.speech.hey-you-re-back-how-s-it-going'):
+      ref('connections.speech.hey-i-m-name-what-s-up',{name:verbatim(firstName(id).split(' ')[0])})
     mem.met=true
     const choices:Choice[]=[]
     if(!line&&id===customer&&mem.trust>=0&&d.supply&&mem.riceOrder===d.supply.start)
-      line='I got the last rice box from that pot.'
+      line=english(fixed('connections.speech.i-got-the-last-rice-box-from-that-pot'))
     if(id===steward&&mem.trust>=0){
       const s=this.stock(),parcel=cargo(s),minute=s.minute
       const present=()=>{
@@ -481,86 +562,97 @@ export class Connections {
         return person&&this.crowd.hold===id&&this.facing(person)&&range(person,pickupSpot)<.5&&
           range(this.p,person)<=1.1&&mem.trust>=0&&this.stock()===s&&s.minute===minute
       }
-      const interrupted=()=>{this.close();this.notify('Handoff interrupted · Talk to Lin again')}
-      const request=parcel==='rice'?'I need someone to check the rice delivery.':parcel==='organics'?
-        'The hauler needs the spoiled fries.':parcel?'The recovery driver needs our sealed frozen case.':
-        s.rival&&!s.ready?'The last rice box went to the person ahead of you.':'I’m watching the deliveries for Lazeez.'
+      const interrupted=()=>{this.close();this.notify(label('connections.notice.handoff-interrupted-talk-to-lin-again'))}
+      const request=parcel==='rice'?english(fixed('connections.speech.i-need-someone-to-check-the-rice-delivery')):
+        parcel==='organics'?english(fixed('connections.speech.the-hauler-needs-the-spoiled-fries')):
+        parcel?english(fixed('connections.speech.frozen-cases')):
+        s.rival&&!s.ready?english(fixed('connections.speech.sold-out')):
+        english(fixed('connections.speech.i-m-watching-the-deliveries-for-lazeez'))
       if(!line)line=request+'\n'+kitchen(s)
-      if(range(this.p,r)>1.1)line+='\nStep closer to check in.'
-      else if(parcel)choices.push(['Offer to help',()=>{
+      if(range(this.p,r)>1.1)line+=english(fixed('connections.speech.step-closer-to-check-in'))
+      else if(parcel)choices.push(choice(label('connections.choice.offer-to-help'),()=>{
         if(!present())return interrupted()
-        this.show('Lin','Thanks. Can you check the '+parcel+' manifest?',[
-          ['Sign manifest',()=>{
+        this.show(label('connections.page.lin'),ref('connections.line.thanks-can-you-check-the-parcel-manifest',{parcel:verbatim(parcel)}),[
+          choice(label('connections.choice.sign-manifest'),()=>{
             if(!present()||!transfer(this.state,s,parcel))return interrupted()
             this.talk(r,this.state.data.history[0]+'\n'+kitchen(s))
-          }],['Decline',()=>this.close()]])
-      }])
+          }),choice(label('connections.choice.decline'),()=>this.close())])
+      }))
       const delta=nextStop(s)-minute
-      if(range(this.p,r)<=1.1)choices.push(['Wait '+delta+' min',()=>{
+      if(range(this.p,r)<=1.1)choices.push(choice(ref('connections.button.wait-count-min',{count:delta}),()=>{
         if(!present())return interrupted()
         const target=s.start+minute+delta
         if(this.elapse)this.elapse(delta,'supply')
         else this.setMinute(target%1440)
         this.talk(r)
-      }])
+      }))
     }
     if(w&&(w.collected?w.customer.id:w.from?.id)===id){
-      choices.push([!w.collected?'Collect message':w.kind==='lunch'?'Deliver order':'Pass on message',()=>{
-        if(d.work!==w||!this.facing(r)){this.close();this.notify('Face me so we can talk.');return}
-        if(mem.trust<0){this.talk(r,'I don’t trust you with this.');return}
+      choices.push(choice(!w.collected?label('connections.choice.collect-message'):
+        w.kind==='lunch'?label('connections.choice.deliver-order'):
+        label('connections.choice.pass-on-message'),
+        ()=>{
+        if(d.work!==w||!this.facing(r)){this.close();this.notify(label('connections.notice.face-me-so-we-can-talk'));return}
+        if(mem.trust<0){this.talk(r,english(fixed('connections.reply.i-don-t-trust-you-with-this')));return}
         if(!w.collected){
-          if(this.state.handoff(id))this.notify('Find '+firstName(w.customer.id))
+          if(this.state.handoff(id))this.notify(ref('connections.hint.find-name',{name:verbatim(firstName(w.customer.id))}))
           this.close()
           return
         }
         if(w.kind==='lunch'&&!unopenedOrder(d.item)){
-          this.talk(r,'I need an untouched order with a receipt.');return
+          this.talk(r,english(fixed('connections.reply.i-need-an-untouched-order-with-a-receipt')));return
         }
         const unpack=!this.life.product
         if(w.kind==='lunch'){
-          if(range(this.p,r)>1.12){this.close();this.notify('Step closer to hand over the order.');return}
+          if(range(this.p,r)>1.12){this.close();this.notify(label('connections.notice.step-closer-to-hand-over-the-order'));return}
           this.equip()
         }
         this.exchange={id,kind:w.kind,job:w,start:this.p.elapsed,item:d.item,unpack}
         if(w.kind==='message')this.crowd.greeting={id,time:this.p.elapsed}
-        this.show(firstName(id),w.from?'Got it. I’ll meet '+firstName(w.from.id)+' at '+w.from.place+'. Thanks for letting me know!':
-          'Thanks! Let me cover the receipt and your fee.',[['Leave',()=>this.close()]])
-      }])
+        this.show(firstName(id),
+          w.from?ref('connections.line.meeting-confirmed',
+          {name:verbatim(firstName(w.from.id)),place:verbatim(w.from.place)}):
+          label('connections.dialogue.thanks-let-me-cover-the-receipt-and-your-fe'),[choice(label('connections.choice.leave'),()=>this.close())])
+      }))
     }
-    if(mem.trust<0)choices.push(['Apologize',()=>{
-      if(!this.state.apologize(id)){this.talk(r,'Sorry isn’t enough right now.');return}
-      this.talk(r,'All right. Give me a minute.')
-    }])
-    else choices.push(['What are you up to?',()=>this.ask(r)])
-    if(this.crowd.encounters.carrying===id)choices.push(['Return satchel',()=>{
+    if(mem.trust<0)choices.push(choice(label('connections.choice.apologize'),()=>{
+      if(!this.state.apologize(id)){this.talk(r,english(fixed('connections.reply.sorry-isn-t-enough-right-now')));return}
+      this.talk(r,english(fixed('connections.reply.all-right-give-me-a-minute')))
+    }))
+    else choices.push(choice(label('connections.choice.what-are-you-up-to'),()=>this.ask(r)))
+    if(this.crowd.encounters.carrying===id)choices.push(choice(label('connections.choice.return-satchel'),()=>{
       if(this.near(r)&&this.crowd.encounters.carrying===id){
         this.close()
-        if(!this.near(r,1.1))return this.notify('Move closer to return the satchel')
+        if(!this.near(r,1.1))return this.notify(label('connections.notice.move-closer-to-return-the-satchel'))
         this.until=0
         this.satchels.begin(this.p,id,true)
       }
-    }])
+    }))
     const item=d.item
     if(item&&this.state.canShare(id,item,w)){
       const type=item.type
-      choices.push(['Offer '+foods[type],()=>{
+      choices.push(choice(ref('inventory.food.offer',{product:type}),()=>{
         if(this.exchange||this.crowd.hold!==id)return
         if(!this.facing(r)||range(this.p,r)>1.12||item.type!==type||!this.state.canShare(id,item,w)){
-          this.close();this.notify('Step closer and check your order.');return
+          this.close();this.notify(label('connections.notice.step-closer-and-check-your-order'));return
         }
         const unpack=!this.life.product
         this.equip()
         this.exchange={id,kind:'gift',job:w,start:this.p.elapsed,item,unpack}
-        this.show(firstName(id),'For me? I’d love that.',[['Leave',()=>this.close()]])
-      }])
+        this.show(firstName(id),label('connections.dialogue.for-me-i-d-love-that'),[choice(label('connections.choice.leave'),()=>this.close())])
+      }))
     }
     this.devices.conversation(r,choices)
-    if(!line&&mem.trust>=0)choices.push(['Ask directions',()=>this.talk(r,w?this.target():'The plaza has food counters. From here it’s '+this.bearing({x:268,z:-239})+'.')])
-    choices.push(['Leave',()=>this.close()])
+    if(!line&&mem.trust>=0)choices.push(choice(label('connections.choice.ask-directions'),
+      ()=>this.talk(r,
+      w?this.target():
+      english(ref('connections.reply.plaza-directions',{direction:verbatim(this.bearing({x:268,z:-239}))})))))
+    choices.push(choice(label('connections.choice.leave'),()=>this.close()))
     this.state.residents?.line(id,line??greeting,opening)
     this.state.save()
     if(!line)this.numbers?.topic(id,choices,()=>this.speaking(r))
-    this.show(firstName(id)+'  ·  '+(mem.trust<0?'Wary':mem.trust?'Friendly':'Nearby'),line??reply,choices)
+    this.show(ref('connections.heading.resident',{name:literal(firstName(id)),
+      trust:mem.trust<0?'wary':mem.trust?'friendly':'nearby'}),line??reply,choices)
   }
   private speaking(r:Resident){
     return !this.state.data.custody&&this.crowd.hold===r.id&&this.crowd.selected.includes(r)&&
@@ -572,17 +664,18 @@ export class Connections {
     const d=this.state.data,trait=character(r.id),name=firstName(r.id)
     const colleague=this.stops.filter(c=>c.id!==r.id&&range(c,r)>60&&this.state.remember(c.id).trust>=0)
       .sort((a,b)=>range(a,r)-range(b,r))[0]
-    const fixed=!r.route&&r.terrace===undefined&&r.id>=100000&&r.id<200000
+    const stationary=!r.route&&r.terrace===undefined&&r.id>=100000&&r.id<200000
     const friend={id:r.id,x:r.x,z:r.z,place:this.stops.find(c=>c.id===r.id)?.place??'our meeting spot'}
     const choices:Choice[]=[]
-    let line=r.action==='counter'?'I’m on shift. Trying to get through this line before my break.':
-      this.crowd.dogs.visible.has(r.id)?'Taking the dog out for a stretch. We usually stop by the park.':
-      r.action==='typing'||r.action==='study'?'Trying to finish a lab report. I keep getting distracted.':
-      r.action==='reading'?'Just getting through this chapter before class.':
-      r.action==='dining'?'Having a bite before heading back.':
-      r.route?'On my way across campus. I’m running a little late.':'Waiting for a friend. They should be here any minute.'
+    let line=r.action==='counter'?fixed('connections.speech.at-counter'):
+      this.crowd.dogs.visible.has(r.id)?fixed('connections.speech.dog-walk'):
+      r.action==='typing'||r.action==='study'?fixed('connections.speech.lab-report'):
+      r.action==='reading'?fixed('connections.speech.reading'):
+      r.action==='dining'?fixed('connections.speech.having-a-bite-before-heading-back'):
+      r.route?fixed('connections.speech.running-late'):
+      fixed('connections.speech.waiting')
     const decide=this.numbers?.offer(r.id,'job')
-    const trade=decide?' and trade numbers':''
+    const trade=decide?english(fixed('connections.speech.and-trade-numbers')):''
     const agree=(customer:Contact,from:Contact|undefined,reply:string)=>{
       if(this.facing(r)&&(!this.numbers||this.speaking(r))){
         const phone=decide?.()
@@ -592,26 +685,32 @@ export class Connections {
     }
     const lunch=d.people[r.id]?.lunchReceived
     if(lunch&&trait.interest<.4){
-      line='Thanks for bringing the '+foods[lunch]+'. I’m all set for lunch.'
-    }else if(fixed&&!d.work&&!d.reports&&this.state.remember(r.id).trust>=0&&r.action!=='dining'){
+      line=ref('connections.speech.lunch-received',{item:verbatim(foods[lunch])})
+    }else if(stationary&&!d.work&&!d.reports&&this.state.remember(r.id).trust>=0&&r.action!=='dining'){
       if(trait.interest<.4){
-        line='I promised to wait here for someone. I skipped lunch and I can’t leave to grab food.'
-        choices.push(['I could pick something up',()=>{
-          this.show(name,'That would help. Anything from a food counter is fine. Keep the receipt and I’ll cover it plus $'+(8+Math.min(6,d.jobs))+'.',[
-            ['I’ll bring it back here'+trade,()=>agree(friend,undefined,'Bring the unopened order back to '+name)],
-            ['Maybe another time',()=>this.close()]])
-        }])
+        line=fixed('connections.speech.skipped-lunch')
+        choices.push(choice(label('connections.choice.i-could-pick-something-up'),()=>{
+          this.show(name,ref('connections.line.lunch-request',{amount:Math.round(((8+Math.min(6,d.jobs)))*100)}),[
+            choice(ref('connections.button.i-ll-bring-it-back-here-trade',{trade:verbatim(trade)}),
+              ()=>agree(friend,undefined,english(ref('connections.agreement.bring-the-unopened-order-back-to-name',{name:verbatim(name)})))),
+            choice(label('connections.choice.maybe-another-time'),()=>this.close())])
+        }))
       }else if(trait.interest<.73&&this.state.remember(r.id).relayed){
-        line='Thanks for passing my message on. We’re all set.'
+        line=fixed('connections.speech.message-delivered')
       }else if(trait.interest<.73&&colleague){
-        line=(this.numbers?'I need to tell someone in person. Could you let ':'My phone died. I need to let ')+firstName(colleague.id)+' over at '+colleague.place+' know we’re meeting here instead.'
-        choices.push(['I’m heading that way',()=>{
-          this.show(name,'Could you tell them where to meet me? They’ll pay you $'+(4+Math.round(range(friend,colleague)/85))+' for going out of your way.',[
-            ['I’ll pass it on'+trade,()=>agree(colleague,friend,'Collect the message from '+name+' for '+firstName(colleague.id))],['I can’t promise that',()=>this.close()]])
-        }])
+        line=ref(this.numbers?'connections.speech.relay':'connections.speech.dead',{
+          name:literal(firstName(colleague.id)),place:literal(colleague.place)})
+        choices.push(choice(label('connections.choice.i-m-heading-that-way'),()=>{
+          this.show(name,
+            ref('connections.line.delivery-fee',
+            {amount:Math.round(((4+Math.round(range(friend,colleague)/85)))*100)}),[
+            choice(ref('connections.button.i-ll-pass-it-on-trade',{trade:verbatim(trade)}),
+              ()=>agree(colleague,
+              friend,english(ref('connections.agreement.collect-the-message-from-name-for-name1',{name:verbatim(name),name1:verbatim(firstName(colleague.id))})))),choice(label('connections.choice.i-can-t-promise-that'),()=>this.close())])
+        }))
       }
     }
-    choices.push(['Back',()=>this.talk(r)],['See you around',()=>this.close()])
+    choices.push(choice(label('phone.home.back'),()=>this.talk(r)),choice(label('connections.choice.see-you-around'),()=>this.close()))
     this.show(name,line,choices)
   }
   get out(){return this.p.elapsed<this.crowd.encounters.outUntil}
@@ -644,7 +743,7 @@ export class Connections {
   pickup(id?:number){
     const b=id===undefined?this.bag():this.bags().find(b=>b.id===id)
     if(!b)return false
-    if(gap(this.p,b)>.94)this.notify('Move closer to the satchel')
+    if(gap(this.p,b)>.94)this.notify(label('connections.notice.move-closer-to-the-satchel'))
     else {
       this.satchels.begin(this.p,b.id,false)
       if(this.satchels.move)this.satchels.move.source=b
@@ -654,7 +753,7 @@ export class Connections {
   taken(b:{id:number}){
     this.state.residents?.line(b.id,'bag-taken')
     this.state.incident('Bag taken',18,this.perception?.prepare('bag',this.satchels.move?.source,undefined,b.id)()??this.witnesses(b.id))
-    this.notify(firstName(b.id)+'’s satchel · T to drop')
+    this.notify(ref('connections.hint.name-s-satchel-t-to-drop',{name:verbatim(firstName(b.id))}))
   }
   drop(){
     const e=this.crowd.encounters
@@ -665,8 +764,8 @@ export class Connections {
       this.state.save()
       e.carrying=undefined
       this.activity?.sync('bag',{hands:null})
-      this.notify('Dropped satchel')
-    }else this.notify('Move to a clear spot')
+      this.notify(label('connections.notice.dropped-satchel'))
+    }else this.notify(label('connections.notice.move-to-a-clear-spot'))
   }
   collision(r:Resident,vx:number,vz:number){
     const evidence=this.perception?.prepare('crash',r)
@@ -689,7 +788,7 @@ export class Connections {
     if(f.mode==='down'&&carries(r,e)&&!dog&&e.carrying!==r.id&&e.drop(r.id,r,r.a,crowd.phys)){
       this.state.residents?.line(r.id,'bag-dropped');this.state.save()
     }
-    this.notify(firstName(r.id)+(f.mode==='down'?' fell':f.mode==='run'?' is getting away':' is fighting back'))
+    this.notify(ref('connections.event.combat',{name:literal(firstName(r.id)),state:f.mode==='down'?'down':f.mode==='run'?'run':'fight'}))
     return true
   }
   resolveStrike(avatar:Person,isolated=false,contact=touches){
@@ -717,7 +816,8 @@ export class Connections {
       if(!this.drive.car&&e.damage(t)){
         if(this.open)this.close()
         if(this.out)this.drop()
-        this.notify(this.out?'Getting back up…':(dog?'Dog bite':'Hit')+' · '+e.health+' / 5')
+        this.notify(this.out?label('connections.notice.getting-back-up'):
+          ref('connections.hint.value-health',{value:verbatim(dog?'Dog bite':'Hit'),health:verbatim(e.health)}))
       }
     }
     e.step(dt,p,crowd.phys,visible,()=>hurt(),f=>{
@@ -757,7 +857,7 @@ export class Connections {
     }
     if(result?.returned){
       this.state.residents?.line(result.id,'bag-returned')
-      const message='Returned satchel to '+firstName(result.id)
+      const message=ref('connections.event.returned',{name:literal(firstName(result.id))})
       this.state.record(message)
       this.notify(message)
     }
@@ -773,7 +873,7 @@ export class Connections {
     const start=(pay:boolean)=>{
       const theft=!pay&&!d.keys.includes(id)&&!d.taken.includes(id)
       if(!this.canDrive()||this.drive.nearby(this.p)!==c||d.custody||(!theft&&!this.state.access(id,pay,[]))){
-        this.close();this.notify(d.reports?'Settle reports in your wallet':'Car access costs $12');return
+        this.close();this.notify(d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'));return
       }
       const evidence=theft?this.perception?.entry(c):undefined
       this.close()
@@ -783,14 +883,15 @@ export class Connections {
       this.state.property?.equip(false)
       this.life.product=undefined
       this.motors.update(c.x,c.z)
-      this.notify(!pay?d.history[0]:'Steer with WASD or the stick · Jump to brake')
+      this.notify(!pay?d.history[0]:label('connections.notice.steer-with-wasd-or-the-stick-jump-to-brake'))
     }
     if(d.keys.includes(id)||d.taken.includes(id)){start(true);return}
-    this.show(names[c.body],'Join car share for this vehicle or take it without permission.',[['Get keys · $12',()=>start(true)],['Steal car',()=>start(false),true]])
+    this.show(names[c.body],
+      label('connections.dialogue.join-car-share-for-this-vehicle-or-take-it'),[choice(label('connections.choice.get-keys-12'),()=>start(true)),choice(label('connections.choice.steal-car'),()=>start(false),{},true)])
   }
   leave(travel=false,side?:number){
     if(!travel&&this.activity&&!this.activity.can('exit',{owner:'transport',speed:this.drive.speed}).allowed)return
-    if(!this.drive.park(this.p,this.cam,travel,side)){this.notify('Stop where there is room by a door');return}
+    if(!this.drive.park(this.p,this.cam,travel,side)){this.notify(label('connections.notice.stop-where-there-is-room-by-a-door'));return}
     if(!travel)this.activity?.sync('transport',{support:null})
     this.motors.update(this.p.x,this.p.z)
     this.clear()
@@ -831,7 +932,7 @@ export class Connections {
           this.tracking.delete(r.id);crowd.flee.set(r.id,p.elapsed+14)
           if(cue&&!cue.known)continue
           this.state.remember(r.id).trust=-1;this.state.residents?.line(r.id,'warning');this.state.save()
-          this.notify(firstName(r.id)+' · Please stop following me.')
+          this.notify(ref('connections.hint.name-please-stop-following-me',{name:verbatim(firstName(r.id))}))
         }
       }else this.tracking.delete(r.id)
     }
@@ -932,8 +1033,8 @@ export class Connections {
               receipt:{point,yaw:person.group.rotation.y}})
             life.product=undefined
             life.portions=life.hotLines=0
-            this.notify(kind==='gift'?firstName(id)+' “Thanks! That’s lunch sorted.”':d.history[0])
-          }else this.notify('Move closer and try again.')
+            this.notify(kind==='gift'?ref('connections.hint.name-thanks-that-s-lunch-sorted',{name:verbatim(firstName(id))}):d.history[0])
+          }else this.notify(label('connections.notice.move-closer-and-try-again'))
           this.close()
         }
       }else if(p.elapsed-start>=1.8){
@@ -941,8 +1042,6 @@ export class Connections {
         this.close()
       }
     }
-    const text=this.until>p.elapsed?this.message:this.target()
-    if(this.hint.textContent!==text)this.hint.textContent=text
-    this.hint.hidden=!text||this.open
+    this.refreshHint()
   }
 }

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {CARPET,LIGHT,STEEL,TILE,WOOD} from './mesh.ts'
 import {half,pi,iron,trim,cream} from './west-shell.ts'
 import {cup} from './furniture.ts'
@@ -44,7 +45,7 @@ function desk(r:Room){
   r.block(1.454,27.003,2.184,.951,0,1.137)
   r.patron('counter',.958,26.248,0)
   r.block(.958,26.248,.524,.443,0,1.741,false)
-  r.counter('Buy a snack',1.47,27.781,'snack')
+  r.counter(words('west-renison-link.counter.buy-a-snack'),1.47,27.781,'snack')
   m.box(1.546,1.02,23.403,6.789,2.017,.479,0xa77b50,WOOD)
   for(let i=0;i<3;i++)for(let j=0;j<9;j++){
     const x=-1.247+j*.694,y=.401+i*.625
@@ -85,7 +86,7 @@ function inclusion(r:Room){
   m.horizontal(17.14,.019,25.089,4.413,4.639,0xc8c4b6,TILE)
   m.box(5.583,1.395,25.064,.097,2.805,4.989,ochre)
   kitchenette(r,18.822,25,-half,3.581)
-  r.counter('Get a drink',18.273,24.584,'drink')
+  r.counter(words('west-renison-link.counter.get-a-drink'),18.273,24.584,'drink')
   couch(r,6.168,24.642,half,0x50596a)
   lowTable(r,7.682,24.693,half)
   for(const k of [-1,1]){

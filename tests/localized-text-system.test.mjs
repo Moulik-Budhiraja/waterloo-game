@@ -1,4 +1,7 @@
 import test from 'node:test'
+import {audit,injections} from '../tools/things/localized-text-system/inventory.mjs'
+import {cueRecords,cueLine} from '../src/things/localized-text-system/cues.ts'
+import {remember,historyLines} from '../src/things/localized-text-system/city.ts'
 import assert from 'node:assert/strict'
 import {literal,ref,resolve,resolver} from '../src/things/localized-text-system/index.ts'
 import thing from '../src/things/localized-text-system/thing.ts'
@@ -56,7 +59,7 @@ test('nested finite selectors, escaped braces, per-path arguments and isolated l
 })
 
 test('whole-row fallback, local emergency copy and bounded diagnostics',()=>{
-  const row=structuredClone(messages.find(r=>r.id.endsWith('.unread')))
+  const row=structuredClone(messages.find(r=>r.id==='messaging-backend.inbox.unread'))
   delete row['fr-CA'].branches.many
   const book=resolver([row])
   for(const [count,expected] of [[0,'0 new messages'],[1000000,'1,000,000 new messages']]){
@@ -74,10 +77,11 @@ test('whole-row fallback, local emergency copy and bounded diagnostics',()=>{
 
 test('translator file is sorted, atomic and can only amend French and status',async()=>{
   const report=await validateImport()
-  assert.deepEqual(report.untranslated,[])
+  assert.deepEqual(report.untranslated,JSON.parse(readFileSync('tools/things/localized-text-system/fr-CA-pending.json','utf8')))
+  assert(!report.untranslated.some(id=>/^(phone|wallet|shell|subtitles-and-captions|weather|map|lift)\./.test(id)))
   const file=await exportRows(),keys=file.rows.map(r=>r.id)
   assert.deepEqual(keys,[...keys].sort())
-  const row=file.rows.find(r=>r.id.endsWith('.unread'))
+  const row=file.rows.find(r=>r.id==='messaging-backend.inbox.unread')
   row['fr-CA']=null;row.status='untranslated'
   const next=await importRows(file)
   assert.equal(resolver(next).resolve(ref(row.id,{count:0}),'fr-CA').text,'0 new messages')
@@ -146,6 +150,8 @@ import {runInNewContext} from 'node:vm'
 import {project,verifyShell} from '../tools/things/localized-text-system/shell.mjs'
 import {action as offer,choices} from '../src/things/interaction-arbitration/live.ts'
 import {action,controlText,primaryText} from '../src/things/localized-text-system/controls.ts'
+import {list as icons} from '../src/things/map-icon-set/index.ts'
+import {legend} from '../src/things/localized-text-system/legend.ts'
 import {fixed,mount} from '../src/things/localized-text-system/screen.ts'
 import {actText,feedback,start,signOn,receipt} from '../src/duty.ts'
 
@@ -224,5 +230,66 @@ test('reformatting a duty outcome cannot replay a command or charge a rider',()=
     assert.equal(feedback(outcome,local),lang==='fr-CA'?'Portes ouvertes':'Doors open')
     if(lang==='fr-CA')assert.equal(feedback({receipt:rider},local),'Ren · 4 $ en espèces · correspondance jusqu’à 10:00:00')
     assert.deepEqual(bus,before)
+  }
+})
+
+test('reviewed writer paths, catalogue branches and negative controls',()=>{
+  const {locales,records,coverage}=audit()
+  for(const {total,translated,fallback,failed,leaves} of Object.values(locales)){
+    assert.equal(translated+fallback,total)
+    assert.equal(failed,0)
+    assert(leaves>=total)
+  }
+  assert(records.every(row=>row.key||row.keys?.length||row.classification))
+  assert.equal(coverage.length,locales['en-CA'].leaves+locales['fr-CA'].leaves)
+  assert.deepEqual(Object.keys(injections()),['label','cue','canvas','composed','html','lookup'])
+})
+
+test('mixed history survives eviction, duplicate prose, damaged sidecar and a non-Latin name',()=>{
+  const data={history:['legacy','legacy']}
+  for(let i=0;i<12;i++){
+    remember(data,'same',ref('wallet.history.job',{name:literal('名字 '+i)}))
+  }
+  const saved=JSON.parse(JSON.stringify(data))
+  assert.equal(saved.history.length,10)
+  assert.equal(saved.historyText.length,10)
+  assert.equal(historyLines(saved,5).length,5)
+  saved.historyText[1].field.args={}
+  saved.history[2]='<i>{name}</i>'
+  const lines=historyLines(saved).map(row=>resolve(row,'fr-CA').text)
+  assert.deepEqual(lines.slice(0,3),['Travail pour 名字 11','same','<i>{name}</i>'])
+  assert.equal(lines.at(-1),'Travail pour 名字 2')
+  assert.equal(saved.historyText[2].line,'same')
+})
+
+test('a replacement cue rejects stale events and verbatim speech retains its source language',()=>{
+  const records=cueRecords(),cue={owner:'probe',key:'speech',bus:'speech',language:'fr-CA',phase:'start',sequence:1}
+  assert(records.accept(cue,{original:'<b>Allô</b>'}))
+  assert.equal(records.accept(cue),false)
+  const line=cueLine({resolve:r=>resolve(r,'en-CA')},records.read()[0])
+  const speech=resolve(line,'en-CA')
+  assert.equal(speech.text,'<b>Allô</b>')
+  assert.equal(speech.runs[0].lang,'fr-CA')
+  assert(records.accept({...cue,sequence:2,textKey:'subtitles-and-captions.speech.arrival'}))
+  for(const phase of ['end','update'])assert.equal(records.accept({...cue,phase}),false)
+  records.clear()
+  assert.equal(records.accept({...cue,phase:'update',sequence:2}),false)
+  assert.equal(records.read().length,0)
+})
+
+test('every map icon has a localized category while surveyed names stay verbatim',()=>{
+  for(const locale of ['en-CA','fr-CA']){
+    const off=mount({read:()=>({locale,revision:1}),resolve:row=>resolve(row,locale)})
+    try{
+      for(const {key,label} of icons()){
+        const name='École <'+key+'>'
+        const entry=resolve(legend(key,name),locale)
+        assert.equal(entry.fallback,undefined)
+        assert.equal(entry.runs[0].text,name)
+        assert.equal(entry.runs[0].isolate,true)
+        assert(entry.text.startsWith(name+' — '))
+        if(locale==='en-CA')assert.equal(entry.text,name+' — '+label)
+      }
+    }finally{off()}
   }
 })

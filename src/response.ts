@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {ref} from './things/localized-text-system/index.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {caption} from './things/localized-text-system/controls.ts'
@@ -259,7 +260,7 @@ export class Response {
     }
     this.updatePending(c,act==='pay')
     if(act==='pay'){
-      if(this.wallet)this.wallet.record('Bag strap repair',-5,c.owner.id,undefined,c.owner.cash-500)
+      if(this.wallet)this.wallet.record(words('response.history.bag-strap-repair'),-5,c.owner.id,undefined,c.owner.cash-500)
       else this.player.cash-=500
     }
     p.heading=heading(p,c.owner)

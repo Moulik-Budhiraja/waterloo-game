@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {clamp,local,inRing,segments,type Ring,type Pt} from './geo.ts'
 import type {Room} from './room.ts'
@@ -84,14 +85,14 @@ function show(r:Room){
   }
   let cue=0
   const [X,L]=r.world(C+3.851,Z-.718)
-  const switcher=r.activity.interact(X,r.y+stageY,L,'Bring up the stage lights',note=>{
+  const switcher=r.activity.interact(X,r.y+stageY,L,words('playhouse.action.bring-up-the-stage-lights'),note=>{
     if(!surfaces.length){
       for(let i=0;i<3;i++)start(i)
       r.group.add(rig)
       r.cleanup.push(()=>{for(const part of surfaces){part.geometry.dispose();part.material.dispose()}material.dispose()})
     }
     cue=(cue+1)%4
-    switcher.label=['Bring up the stage lights','Try the blue wash','Run the moving lights','Blackout'][cue]
+    relabel(switcher,words((['playhouse.action.bring-up-the-stage-lights','playhouse.action.try-the-blue-wash','playhouse.action.run-the-moving-lights','playhouse.action.blackout'] as const)[cue]))
     note(cue?523:311,.044,.133,0)
     rig.visible=!!cue
   },2.59)

@@ -1,3 +1,4 @@
+import {action as boardAction} from './things/localized-text-system/controls.ts'
 import {lerp,local,random,segments,type Pt,type Ring} from './geo.ts'
 import {Batch,PAINT,SOIL,STEEL,STONE,tint,type Color,type V} from './mesh.ts'
 import {fixture} from './park-kit.ts'
@@ -138,7 +139,7 @@ function slides(site:CampusProps){
       const [x,z]=at(lane,-.39)
       const slide=chute.ride(lane)
       const radius=1.123
-      site.points.add({x,y:islandY+rise,z,radius,label:'Slide down',slide},x,z,radius)
+      site.points.add({x,y:islandY+rise,z,radius,...boardAction('city.prompt.slide-down'),slide},x,z,radius)
     }
   }
 }

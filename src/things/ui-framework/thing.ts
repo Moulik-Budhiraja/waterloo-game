@@ -1,3 +1,4 @@
+import {copy} from '../localized-text-system/screen.ts'
 import {navigate,paint,providers,type Entry} from './panels.ts'
 import {validItems,type Item} from './index.ts'
 import {bindMap} from './map.ts'
@@ -45,7 +46,7 @@ export default {
       for(const [k,v] of entries)if(v.node&&v.node.style.visibility!=='hidden')occupied[k]=rect(v.node)
       const edge=rect(node('pause')),left=rect(node('place')).x
       const owner=lift!.visible?'lift':body.classList.contains('paused')?'map':ctx.city.open?'phone':modal?.owner??active?.owner??'play'
-      return {owner,page:lift!.visible?'stops':owner==='map'?(node('weather').hidden?'map':'weather'):modal?.def.id??(ctx.city.open?phone.getAttribute('aria-label')!:active?.def.id??owner),revision,
+      return {owner,page:lift!.visible?'stops':owner==='map'?(node('weather').hidden?'map':'weather'):modal?.def.id??(ctx.city.open?phone.dataset.page??phone.getAttribute('aria-label')!:active?.def.id??owner),revision,
         focus:focus()?.dataset.control??focus()?.dataset.stop??focus()?.dataset.place??focus()?.id??'',device,capture:panel||lift!.visible||owner==='map'?'blocking':'controls',
         safe:{x:left,y:edge.y,width:Math.max(0,edge.x+edge.width-left),height:innerHeight-edge.y*2},occupied}
     }
@@ -81,11 +82,24 @@ export default {
       if(displays.length){
         const {safe,occupied}=read()
         for(const [k] of displays)delete occupied[k]
-        const taken=[...Object.values(occupied),{x:innerWidth/2-22,y:innerHeight/2-22,width:44,height:44}]
+        const primary=document.getElementById('primary')
+        if(primary?.offsetWidth&&displays.some(([,v])=>v.def.slot==='caption'))occupied.primary=rect(primary)
+        const centre={x:innerWidth/2-22,y:innerHeight/2-22,width:44,height:44}
+        const taken=[...Object.values(occupied),centre]
         const sizes=displays.map(([,entry])=>rect(entry.node!))
         const placements=displays.map(([,entry],i)=>{
           if(!occupied.map||lift!.visible||panel||body.matches('.paused,.flying'))return
-          const dest=position(entry.def.slot,sizes[i],safe,taken,occupied.map,occupied.act??{x:0,y:innerHeight-44,width:0,height:0})
+          const action=occupied.act??occupied.primary??{x:0,y:innerHeight-44,width:0,height:0}
+          let dest=position(entry.def.slot,sizes[i],safe,taken,occupied.map,action)
+          if(!dest&&entry.def.slot==='caption'){
+            // At large subtitle sizes the clear strip can span the camera centre.
+            // Keep every measured control clear even when the usual gap won't fit.
+            const controls=taken.filter(r=>r!==centre)
+            for(const gap of [8,4,2,1,0]){
+              dest=position('caption',sizes[i],safe,controls,occupied.map,action,gap)
+              if(dest)break
+            }
+          }
           if(dest)taken.push(dest)
           return dest
         })
@@ -179,7 +193,7 @@ export default {
     function phonePage(title?:string){
       if(!title){
         if(panel===phone)surface()
-        phone.setAttribute('aria-label','City interactions')
+        phone.setAttribute('aria-label',copy('shell.play.dialog'))
         return
       }
       if(modal)remove(modal,'interrupted')
@@ -190,7 +204,7 @@ export default {
         pages.append(...phone.querySelectorAll(':scope > strong,:scope > p,:scope > div'))
         phone.append(pages)
       }
-      for(const b of phone.querySelectorAll('div button'))(b as HTMLElement).dataset.control=b.textContent!
+      for(const b of phone.querySelectorAll('div button'))(b as HTMLElement).dataset.control??=b.textContent!
       surface(phone)
     }
     function run(entry:Entry,item:Item,n:HTMLElement,phase='up',point?:number[]){
@@ -207,7 +221,7 @@ export default {
         if(n instanceof HTMLButtonElement)n.disabled=false
         if(error!==undefined){
           if(model.localize)model.localize(textToken,bindings.get)(entry.node!,true)
-          else entry.node!.querySelector('output')!.textContent=error instanceof Error?error.message:String(error)
+          else entry.node!.querySelector('output')!.textContent=typeof error==='string'?error:copy('ui-framework.menu.failed')
           emit('error')
         }
       }
@@ -475,7 +489,7 @@ export default {
     onCleanup(controls.installFilter(keyboard))
     onCleanup(()=>{
       ctx.city.surface=undefined
-      if(panel===phone){ctx.city.close();surface();phone.setAttribute('aria-label','City interactions')}
+      if(panel===phone){ctx.city.close();surface();phone.setAttribute('aria-label',copy('shell.play.dialog'))}
       bindings.clear()
       events.clear()
       lift.changed=lift.override=undefined
@@ -493,7 +507,7 @@ export default {
         seek(ms){for(const n of [root,dialog,node('phonePanel')])for(const a of n.getAnimations({subtree:true})){a.pause();a.currentTime=ms}}}
     }
     ctx.city.surface=phonePage
-    if(ctx.city.open)phonePage(phone.querySelector('strong')?.textContent??'Phone')
+    if(ctx.city.open)phonePage(phone.querySelector('strong')?.textContent??copy('shell.play.phone'))
     body.classList.add('ui-ready')
     lift.generation++
     lift.changed=changed

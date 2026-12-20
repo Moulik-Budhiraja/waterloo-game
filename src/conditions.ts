@@ -1,13 +1,10 @@
 import {ref,literal} from './things/localized-text-system/index.ts'
-import {copy,phrase,revision,type StaticKey} from './things/localized-text-system/screen.ts'
+import {copy,phrase,revision} from './things/localized-text-system/screen.ts'
 import {skies,type Sky,type Waterloo} from './weather.ts'
 import {el} from './hud.ts'
 import './conditions.css'
 
-const skyText:Record<Sky,StaticKey>={
-  Clear:'weather.sky.clear','Partly cloudy':'weather.sky.partly',Overcast:'weather.sky.cloudy',
-  Fog:'weather.sky.fog',Rain:'weather.sky.rain',Snow:'weather.sky.snow'
-}
+import {skyText} from './things/localized-text-system/displays.ts'
 const glyphs:Record<Sky,string>={
   'Clear':'<circle cx="12" cy="12" r="4.4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
   'Partly cloudy':'<path d="M7 12a4 4 0 1 1 7-4M3 9h2M5 4l1 1M10 2v1m5 1 1-1M9 20h10a3.5 3.5 0 0 0 .5-7A5 5 0 0 0 10 12a4 4 0 1 0-1 8Z"/>',

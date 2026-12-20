@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {clearPull,extract,canOpen,latch,opened,openPanel,openingStep} from './driver-contact.ts'
 import type {Reaction} from './encounters.ts'
 import type {Motors} from './motors.ts'
@@ -31,7 +32,7 @@ export class Cabins {
       }
       return true
     })
-    if(!car||!landing){city.notify('Stop where there is room by a door');return}
+    if(!car||!landing){city.notify(words('cabins.notice.stop-where-there-is-room-by-a-door'));return}
     city.drive.speed=0
     this.exiting={car,start:city.p.elapsed,...landing}
   }

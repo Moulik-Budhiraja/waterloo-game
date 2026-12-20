@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PANEL,SLATS,STEEL,TILE,WOOD} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
 import {gridLights,white,black} from './shoproom.ts'
@@ -59,7 +60,7 @@ function basket(r:Room,x:number,z:number){
   steam.visible=false
   let time=4
   const [u,v]=r.world(x,z+.414)
-  r.activity.interact(u,r.y,v,'Lift the steamer lid',note=>{
+  r.activity.interact(u,r.y,v,words('city-court-north.action.lift-the-steamer-lid'),note=>{
     if(time<1.932)return
     time=0
     note(416,.024,.077,.018)
@@ -85,8 +86,8 @@ export function yeRoom(r:Room,t:Tenant){
   service(r,.225,-5.697,8.18,0,walnut,silver)
   m.box(.313,.511,-2.216,8.399,.715,.035,0x462819,SLATS)
   order(r,-2.969,-2.617)
-  r.counter('Order pan-fried dumplings',-2.818,-2.092,'meal')
-  r.counter('Get a wonton soup',2.629,-2.092,'bowl')
+  r.counter(words('city-court-north.counter.order-pan-fried-dumplings'),-2.818,-2.092,'meal')
+  r.counter(words('city-court-north.counter.get-a-wonton-soup'),2.629,-2.092,'bowl')
   printed(r,t,-.194,-4.141,0,1.512,2.104)
   basket(r,-.112,-2.494)
   for(let i=0;i<4;i++){
@@ -139,10 +140,10 @@ export function kabobRoom(r:Room,t:Tenant){
   m.box(-1.021,1.561,-1.592,4.11,.077,.746,black)
   r.glass.face(-1.021,1.292,-1.173,4.07,.477,0xbfbeae)
   for(const s of [-1,1])m.box(-1.021+s*2.024,1.29,-1.159,.083,.483,.071,black)
-  r.counter('Order a chicken kofta kabob',-4.117,-.949,'meal')
-  r.counter('Get chicken wings',-.388,-.951,'snack')
+  r.counter(words('city-court-north.counter.order-a-chicken-kofta-kabob'),-4.117,-.949,'meal')
+  r.counter(words('city-court-north.counter.get-chicken-wings'),-.388,-.951,'snack')
   beverage(r,-7.691,-.192,half,2)
-  r.counter('Grab a cold drink',-7.22,-.076,'drink')
+  r.counter(words('city-court-north.counter.grab-a-cold-drink'),-7.22,-.076,'drink')
   m.box(-2.611,2.796,-1.627,9.309,.352,1.113,0xa45125)
   r.label(t.sign,-2.335,2.792,-1.038,2.551,.291,0,black,t.ink,'shop')
   banquette(r,2.787,4.924,10.522,pi,walnut,0x734834)
@@ -175,8 +176,8 @@ export function noodleRoom(r:Room,t:Tenant){
       m.post(3.054,1.257,v,.029,.199,0xa75a2c,10)
     }
   }
-  r.counter('Order hand-pulled beef noodles',.646,4.184,'bowl')
-  r.counter('Get beef chow mein',.642,-4.197,'meal')
+  r.counter(words('city-court-north.counter.order-hand-pulled-beef-noodles'),.646,4.184,'bowl')
+  r.counter(words('city-court-north.counter.get-beef-chow-mein'),.642,-4.197,'meal')
   for(let j=0;j<15;j++){
     const z=.712*(j-7)
     m.box(1.142,2.81,z,1.691,.231,.28,0xa87c4b,WOOD)
@@ -232,8 +233,8 @@ export function mizuRoom(r:Room,t:Tenant){
   printed(r,t,-.528,-3.321,0,1.213,2.217)
   order(r,1.976,-2.041)
   pans(m,-1.659,.984,-2.074,3.277,7)
-  r.counter('Get stir-fried pork',1.947,-1.51,'meal')
-  r.counter('Order a soup noodle bowl',-1.985,-1.51,'bowl')
+  r.counter(words('city-court-north.counter.get-stir-fried-pork'),1.947,-1.51,'meal')
+  r.counter(words('city-court-north.counter.order-a-soup-noodle-bowl'),-1.985,-1.51,'bowl')
   for(const side of [-1,1]){
     const x=side*3.531,a=-side*half
     banquette(r,4.097*side,2.66,4.696,a,0x632313,0x7a3021)
@@ -263,8 +264,8 @@ export function asakusaRoom(r:Room,t:Tenant){
   order(r,2.606,-1.786)
   station(r,.307,-4.369,5.976)
   printed(r,t,.531,-3.033,0,1.34,2.215)
-  r.counter('Get a shoyu ramen',2.536,-1.299,'bowl')
-  r.counter('Order chicken teriyaki don',-1.575,-1.306,'meal')
+  r.counter(words('city-court-north.counter.get-a-shoyu-ramen'),2.536,-1.299,'bowl')
+  r.counter(words('city-court-north.counter.order-chicken-teriyaki-don'),-1.575,-1.306,'meal')
   for(let i=0;i<7;i++)bowl(m,-2.477+i*.614,-1.967,.984,i%2?0xba772b:0x785331)
   for(const s of [-1,1]){
     const x=3.508*s,a=-s*half
@@ -295,8 +296,8 @@ export function phoRoom(r:Room,t:Tenant){
   printed(r,t,-.125,-6.136,0,1.421,2.133)
   order(r,1.759,-4.604)
   for(let j=0;j<5;j++)bowl(m,-2.081+.656*j,-4.491,1.002,j%2?0x8d4c2b:0x8c6942)
-  r.counter('Order a beef phở',1.718,-4.011,'bowl')
-  r.counter('Get crispy spring rolls',-1.427,-4.062,'snack')
+  r.counter(words('city-court-north.counter.order-a-beef-pho'),1.718,-4.011,'bowl')
+  r.counter(words('city-court-north.counter.get-crispy-spring-rolls'),-1.427,-4.062,'snack')
   r.label(t.sign,0,.535,-4.181,1.491,.548,0,white,black,'shop')
   banquette(r,-2.707,3.636,11.336,half,0xc5b49f,0x796453)
   for(let j=0;j<5;j++){

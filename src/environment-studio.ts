@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import type {Room} from './room.ts'
 import {local,type Pt} from './geo.ts'
@@ -111,9 +112,9 @@ function cityStudy(r:Room,x:number,z:number){
   let mode=0
   green.visible=lanes.visible=false
   const [U,V]=r.world(x,z+1.152)
-  const p=r.activity.interact(U,r.y,V,'Map paths on the model',note=>{
+  const p=r.activity.interact(U,r.y,V,words('environment-studio.action.map-paths-on-the-model'),note=>{
     mode=(mode+1)%3
-    p.label=['Map paths on the model','Add the tree canopy','Reset the model'][mode]
+    relabel(p,words((['environment-studio.action.map-paths-on-the-model','environment-studio.action.add-the-tree-canopy','environment-studio.action.reset-the-model'] as const)[mode]))
     note(453+97*mode,.028,.125,0)
     note(685+97*mode,.016,.127,.061)
     lanes.visible=!!mode

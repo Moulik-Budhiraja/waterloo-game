@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {local,type Pt} from './geo.ts'
 import {Batch,PAINT,SOIL,STEEL,STONE,WOOD,tint,type Color,type V} from './mesh.ts'
@@ -173,7 +174,7 @@ function swingBay(site:CampusProps,s:Court,index=-1){
   const left=seat(-1),right=seat(1)
   let elapsed=0,amplitude=0
   const mark=swingContact(s)
-  site.interact(mark[0],y,mark[1],east?'Push the east swing':'Push the swing',()=>{
+  site.interact(mark[0],y,mark[1],east?words('park-play.action.push-the-east-swing'):words('park-play.action.push-the-swing'),()=>{
     elapsed=0
     amplitude=.635
   },2.06,'push',s.yaw+pushAngle)
@@ -438,7 +439,7 @@ function carousel(site:CampusProps){
   site.group.add(disk)
   site.physics.outdoor.circle(x,z,.986,y-.15,1.064)
   let w=0
-  site.interact(x,y,z+1.63,'Spin the roundabout',()=>{w=2.32},2.1,'wave',pi)
+  site.interact(x,y,z+1.63,words('park-play.action.spin-the-roundabout'),()=>{w=2.32},2.1,'wave',pi)
   site.animate((dt,p)=>{
     disk.visible=Math.hypot(p.x-x,p.z-z)<143
     if(w<.005)return

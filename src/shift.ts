@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {copy,fixed,phrase,revision as textRevision} from './things/localized-text-system/screen.ts'
 import {fares} from './duty.ts'
@@ -143,7 +144,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     else {
       const driver=s.owner==='driver'
       message=actText(s,k)
-      if(driver&&s.owner==='relief')city.record('Route 30 wages',s.receipts[duty]/100,'GRT',duty)
+      if(driver&&s.owner==='relief')city.record(words('shift.history.route-30-wages'),s.receipts[duty]/100,'GRT',duty)
       save()
     }
     ui()

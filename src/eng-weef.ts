@@ -1,3 +1,4 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {ink,pi} from './furniture.ts'
 import {roll,tileCeiling} from './eng-instruction.ts'
 import {CARPET,PAINT,PLASTER,SLATS,STEEL,WOOD} from './mesh.ts'
@@ -31,7 +32,7 @@ export function weef(r:Room){
   }
   r.label('1792',97.751,2.379,199.281,.586,.223)
   r.label('WEEF MULTIMEDIA LAB',119.641,2.412,199.292,2.923,.317)
-  copier(r,96.726,183.538,'Print an E2 map',Math.PI/2)
+  copier(r,96.726,183.538,boardText('city.counter.print-an-e2-map'),Math.PI/2)
   for(const [b,x] of [103.063,115.284].entries()){
     const title=(s:number)=>name+(s>0?' N':' S')+(b+1)
     roll(r,title(1),x,179.364,0,3.267,1.618,2.374,ceiling,[x-1.796,178.134],0,0x3d3937)

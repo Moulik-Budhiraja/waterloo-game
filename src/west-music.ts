@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {local,segments,smooth,type Ring} from './geo.ts'
 import {STEEL,WOOD,type Batch} from './mesh.ts'
@@ -110,7 +111,7 @@ function piano(r:Room,x:number,z:number,a:number,grand:boolean,portable=false){
   const [u,v]=r.world(...local(x,z,a,0,.883))
   let t=-1,take=0
   const sequence:{key:number,time:number}[]=[]
-  r.activity.interact(u,r.y,v,portable?'Play keyboard':'Play piano',note=>{
+  r.activity.interact(u,r.y,v,portable?words('west-music.action.play-keyboard'):words('west-music.action.play-piano'),note=>{
     sequence.length=0;t=0
     const phrase=portable?(take++%2?[72,74,77,79,84,79,77,74,72]:[67,72,74,76,74,72,71,67,72]):
       take++%2?[74,72,69,67,71,69,64,67,69]:[67,71,74,78,76,74,69,67,66]

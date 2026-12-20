@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {half,pi,ink,ivory,tableTop,cup} from './furniture.ts'
 import {local,segments} from './geo.ts'
 import {STONE,STEEL,WOOD,PLASTER,BRICK,LIGHT,TILE,PAINT,UPHOLSTERY} from './mesh.ts'
@@ -112,8 +113,8 @@ export function esCafe(r:Room){
   r.prop('espresso',-31.719,-10.523,half,1.094,.751)
   r.prop('display',-31.577,-8.449,half,1.084,.633)
   r.patron('stand',-32.367,-9.271,half)
-  r.counter('Get an ES coffee',-30.893,-9.744,'coffee')
-  r.counter('Pick up a snack',-30.827,-8.508,'snack')
+  r.counter(words('environment-commons.counter.get-an-es-coffee'),-30.893,-9.744,'coffee')
+  r.counter(words('environment-commons.counter.pick-up-a-snack'),-30.827,-8.508,'snack')
   r.label('ES   COFFEE SHOP',-29.712,2.418,-8.592,1.341,.242,half,0x2b2928,ivory)
   r.zone('ES student lounge',-33.255,-14.461,7.643,4.805)
   r.carpet(-33.296,-14.486,7.156,4.221,0x404238,0,TILE)
@@ -159,8 +160,8 @@ export function evergreen(r:Room){
   r.prop('espresso',-8.208,-40.226,-half,1.112)
   r.prop('display',-8.196,-38.573,-half,1.112,.872)
   r.patron('stand',-7.436,-38.936,-half)
-  r.counter('Order Evergreen coffee',-9.117,-39.481,'coffee')
-  r.counter('Get a plant-based lunch',-9.421,-37.258,'bowl')
+  r.counter(words('environment-commons.counter.order-evergreen-coffee'),-9.117,-39.481,'coffee')
+  r.counter(words('environment-commons.counter.get-a-plant-based-lunch'),-9.421,-37.258,'bowl')
   for(let i=0;i<3;i++)for(let j=0;j<2;j++)table(r,-15.953+j*2.772,-41.938+i*2.953,true)
   r.plant(-11.118,-42.716)
   for(let i=0;i<5;i++){

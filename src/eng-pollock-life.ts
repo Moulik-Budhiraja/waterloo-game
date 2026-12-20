@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {half,ink,ivory,mahogany,oak,pi,silver} from './furniture.ts'
 import {local,type Pt} from './geo.ts'
 import {BRICK,CARPET,LIGHT,PAINT,PLASTER,SLATS,STEEL,TILE,WOOD} from './mesh.ts'
@@ -193,9 +194,9 @@ function coffee(r:Room){
     }
   }
   r.glass.face(136.32,1.244,284.613,1.782,.6,0x9bb7bc,0,pi)
-  r.counter('Pour an Engineering C&D coffee',133.847,283.646,'coffee')
-  r.counter('Pick up a doughnut',136.813,284.198,'snack')
-  r.counter('Choose a cold drink',134.438,282.619,'drink')
+  r.counter(words('eng-pollock-life.counter.pour-an-engineering-c-d-coffee'),133.847,283.646,'coffee')
+  r.counter(words('eng-pollock-life.counter.pick-up-a-doughnut'),136.813,284.198,'snack')
+  r.counter(words('eng-pollock-life.counter.choose-a-cold-drink'),134.438,282.619,'drink')
   const edge=(p:Pt,q:Pt,door=false)=>{
     const [x,z]=p,[u,v]=q,d=Math.hypot(x-u,z-v),X=(x+u)/2,Z=(z+v)/2,a=Math.atan2(z-v,u-x)
     m.box(X,2.899,Z,d,.995,.132,cream,PLASTER,a)

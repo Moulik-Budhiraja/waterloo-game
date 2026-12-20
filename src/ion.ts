@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {ref,literal} from './things/localized-text-system/index.ts'
 import {english} from './things/localized-text-system/screen.ts'
 import {rail,pickups} from './ion-day.ts'
@@ -142,7 +143,7 @@ export class Shift {
       return false
     }
     r.ticket=this.aboard
-    this.city?.record('Route 13 · Transfer with pass')
+    this.city?.record(words('ion.history.route-13-transfer-with-pass'))
     r.stage=5
     return true
   }

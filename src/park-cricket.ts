@@ -1,3 +1,4 @@
+import {fixed} from './things/localized-text-system/screen.ts'
 import * as T from 'three'
 import {local,random,smooth,type Pt} from './geo.ts'
 import {Batch,BOARD,STEEL,STONE,tint,type V} from './mesh.ts'
@@ -138,7 +139,7 @@ function batsAndBall(site:CampusProps,q:typeof cricketActions[number]){
     ball.scale.setScalar(smooth(finishAt(q),finishAt(q)-.241,t)*(drive?1:smooth(.103,.217,t)))
     if(!drive)bails(t-stumpsAt)
   }
-  const prompt=drive?'Drive the cricket ball':q.practice?'Practise bowling':'Bowl at the wicket'
+  const prompt=drive?fixed('park-cricket.status.drive'):q.practice?fixed('park-cricket.status.practice'):fixed('park-cricket.status.bowl')
   site.interact(p[0],height(...p),p[1],prompt,(note,aim)=>{
     heading=Math.sin((aim??yaw+Math.PI)-yaw-Math.PI)
     if(drive){

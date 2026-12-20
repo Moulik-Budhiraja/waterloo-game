@@ -1,3 +1,5 @@
+import {ref} from './things/localized-text-system/index.ts'
+import {label as words,choice as option} from './things/localized-text-system/city.ts'
 import {fixed,english} from './things/localized-text-system/screen.ts'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type {Group} from 'three'
@@ -72,7 +74,7 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
     if(!label||!event)return false
     const s=event
     const revision=s.revision
-    function finish(text:string){
+    function finish(text:ReturnType<typeof fixed>){
       s.revision++
       state.record(text)
       city.notify(text)
@@ -81,45 +83,47 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
     function valid(){
       city.close()
       if(state.data.picnic===s&&s.revision===revision&&target()===label)return true
-      city.notify('Plans changed. Check with Jules again.')
+      city.notify(words('picnic-view.notice.plans-changed-check-with-jules-again'))
       return false
     }
     switch(label.key){
       case 'interaction.picnic.talk':
         if(!s.helper&&s.minute<1065){
-          city.show('Jules','We have the East Gazebo until 9. I need someone to lay out pads and a waste liner at 5:30. Dana can cover.',[
-            ['Offer to set up',()=>{
+          city.show(words('picnic-view.page.jules'),words('picnic-view.dialogue.we-have-the-east-gazebo-until-9-i-need-some'),[
+            option(words('picnic-view.choice.offer-to-set-up'),()=>{
               if(!valid())return
               if(conflict(state,s)){
                 s.helper='Dana'
-                return finish('Jules · Keep your job. Dana has setup.')
+                return finish(fixed('picnic-view.status.conflict'))
               }
-              city.show('Jules','Thanks. Come back here by 5:45 or Dana will take over.',[
-                ['Confirm',()=>{if(valid()){s.helper='player';finish('Setup agreed · East Gazebo at 17:30')}}],
-                ['Decline',()=>{if(valid()){s.helper='Dana';finish('Dana will set up')}}]])
-            }],
-            ['Decline',()=>{if(valid()){s.helper='Dana';finish('Dana will set up')}}]])
+              city.show(words('picnic-view.page.jules'),words('picnic-view.dialogue.thanks-come-back-here-by-5-45-or-dana-will'),[
+                option(words('picnic-view.choice.confirm'),()=>{if(valid()){s.helper='player';finish(fixed('picnic-view.status.setup'))}}),
+                option(words('picnic-view.choice.decline'),()=>{if(valid()){s.helper='Dana';finish(fixed('picnic-view.status.dana'))}})])
+            }),
+            option(words('picnic-view.choice.decline'),()=>{if(valid()){s.helper='Dana';finish(fixed('picnic-view.status.dana'))}})])
         }else if(s.music===2&&s.minute>=1140){
-          city.show('Jules','They can hear our music on the trail. Could you turn it down?',[
-            ['Lower volume',()=>{if(valid()){s.music=1;finish('Music lowered')}}],['Leave it',()=>city.close()]])
-        }else city.notify(s.minute<1080?'Jules · Drawing starts at 18:00':s.minute<1200?
-          'Jules · '+s.present.length+' here. Pack up at 20:00.':s.bag?'Bin eight metres west. Face west.':'Northbound ION from Laurier to UW. Check here tomorrow at 09:00.')
+          city.show(words('picnic-view.page.jules'),words('picnic-view.dialogue.they-can-hear-our-music-on-the-trail-could'),[
+            option(words('picnic-view.choice.lower-volume'),()=>{if(valid()){s.music=1;finish(fixed('picnic-view.status.volume'))}}),option(words('picnic-view.choice.leave-it'),()=>city.close())])
+        }else city.notify(s.minute<1080?words('picnic-view.notice.jules-drawing-starts-at-18-00'):
+          s.minute<1200?ref('picnic-view.hint.jules-count-here-pack-up-at-20-00',{count:s.present.length}):
+          s.bag?words('picnic-view.notice.bin-eight-metres-west-face-west'):
+          words('picnic-view.notice.northbound-ion-from-laurier-to-uw-check-her'))
         return true
-      case 'interaction.picnic.pads':s.pads='player';return finish('Pads ready · set out liners next')
-      case 'interaction.picnic.liners':s.liner='player';return finish('Jules · Thanks! Check in at 18:00.')
+      case 'interaction.picnic.pads':s.pads='player';return finish(fixed('picnic-view.status.pads'))
+      case 'interaction.picnic.liners':s.liner='player';return finish(fixed('picnic-view.status.liners'))
       case 'interaction.picnic.check':
-        if(conflict(state,s))return finish('Jules · You’re still on duty.')
+        if(conflict(state,s))return finish(fixed('picnic-view.status.duty'))
         s.present.push('player')
-        return finish('Art club · '+s.present.length+' here · closing 20:00')
-      case 'interaction.picnic.pack':s.packed=true;return finish('Pads packed · '+s.loose+' scraps nearby')
+        return finish(ref('picnic-view.status.attendance',{count:s.present.length}))
+      case 'interaction.picnic.pack':s.packed=true;return finish(ref('picnic-view.status.packed',{count:s.loose}))
       case 'interaction.picnic.pick':
         s.loose--;s.bag++
-        return finish(s.loose?s.loose+(s.loose===1?' scrap left':' scraps left'):'Bin eight metres west. Face west.')
-      case 'interaction.picnic.bag':city.notify('Bin eight metres west. Face west.');return true
+        return finish(s.loose?ref('picnic-view.status.loose',{count:s.loose}):fixed('picnic-view.notice.bin-eight-metres-west-face-west'))
+      case 'interaction.picnic.bag':city.notify(words('picnic-view.notice.bin-eight-metres-west-face-west'));return true
       case 'interaction.picnic.empty':
         s.bin+=s.bag;s.bag=0
-        return finish(s.minute>=1980?'Return to inspect the gazebo':'Paper deposited · northbound ION at Laurier after 20:30')
-      case 'interaction.picnic.inspect':s.checked=true;return finish('East Gazebo inspected · clean')
+        return finish(s.minute>=1980?fixed('picnic-view.status.inspect'):fixed('picnic-view.status.train'))
+      case 'interaction.picnic.inspect':s.checked=true;return finish(fixed('picnic-view.status.clean'))
     }
     return false
   }
@@ -141,7 +145,7 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
       const was=state.data.picnic?.minute??0
       const event=advance(state,city.workers,day,minute,storm)
       if(event&&was<1140&&event.minute>=1140&&event.music===2&&distance(x,z)<16)
-        city.notify('Jules · Can we turn that down? Meet me by the path.')
+        city.notify(words('picnic-view.notice.jules-can-we-turn-that-down-meet-me-by-the'))
       last=stamp
     }
     const s=state.data.picnic
@@ -149,7 +153,7 @@ export async function picnicView(city:Connections,models:Group[],weather:Waterlo
       s.loose+=s.bag
       s.bag=0
       s.revision++
-      state.record('Unfinished sweep · paper left at East Gazebo')
+      state.record(words('picnic-view.history.unfinished-sweep-paper-left-at-east-gazebo'))
     }
     const here=s?.permit==='confirmed'&&distance(x,z)<85
     kit.visible=!!(here&&s?.pads&&!s.packed)

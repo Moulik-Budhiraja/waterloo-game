@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import {Group,MeshBasicMaterial,MeshPhongMaterial} from 'three'
 import {flight} from './stairs.ts'
 import {Batch,STEEL,WOOD,STONE,LIGHT,TILE,type V} from './mesh.ts'
@@ -192,11 +193,11 @@ export function observatory(r:Room){
   const objects=['Jupiter','Saturn','the Moon']
   let index=0,target=.341,azimuth=0
   instrument.rotation.x=target
-  const point=r.activity.interact(u,r.y+Y,v,'Track Jupiter',note=>{
+  const point=r.activity.interact(u,r.y+Y,v,words('eng-observatory.action.track-jupiter'),note=>{
     target=[.463,.732,.578][index];azimuth=[.226,-.146,.064][index]
     pictures.forEach((pic,j)=>pic.visible=j===index)
     index=(index+1)%objects.length
-    point.label='Track '+objects[index]
+    relabel(point,words((['eng-observatory.action.track-jupiter','eng-observatory.action.saturn','eng-observatory.action.moon'] as const)[index]))
     note(216,.026,.111,0)
     note(304,.022,.08,.12)
   },1.742)

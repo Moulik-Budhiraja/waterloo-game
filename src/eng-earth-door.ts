@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {clamp,local,smooth} from './geo.ts'
 import {Batch,GLASS,PLASTER,STEEL} from './mesh.ts'
@@ -133,7 +134,7 @@ export function domtarEntry(r:Room){
 
   let phase=0,pressed=-1,hold=0,manual=false
   const [px,pz]=r.world(...stand)
-  r.activity.interact(px,r.y+base,pz,'Press door control',note=>{
+  r.activity.interact(px,r.y+base,pz,words('eng-earth-door.action.press-door-control'),note=>{
     pressed=0
     note(1480,.016,.03,timing.contact)
     note(92,.011,timing.open*.8,timing.contact+.06)

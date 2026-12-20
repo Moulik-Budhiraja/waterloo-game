@@ -1,3 +1,5 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
+import {label as words} from './things/localized-text-system/city.ts'
 import {local} from './geo.ts'
 import {BOARD,CARPET,LIGHT,PLASTER,STEEL,STONE,TILE,WOOD} from './mesh.ts'
 import {pi,half,iron,trim,cream} from './west-shell.ts'
@@ -29,7 +31,7 @@ function soup(r:Room,x:number,z:number,a:number){
     r.label('SOUP',0,1.961,-.383,1.393,.316,0,green,cream)
   })
   r.block(x,z,3.564,.843,a,1.299)
-  r.counter('Get a bowl of soup',...local(x,z,a,.084,.581),'bowl')
+  r.counter(boardText('city.counter.get-a-bowl-of-soup'),...local(x,z,a,.084,.581),'bowl')
 }
 
 function serving(r:Room){
@@ -59,7 +61,7 @@ function serving(r:Room){
     }
   })
   r.block(29.391,-21.047,3.53,.821,half,1.997)
-  r.counter('Fill a cup',29.969,-21.212,'drink')
+  r.counter(words('west-jerome-letson.counter.fill-a-cup'),29.969,-21.212,'drink')
   r.label('THE SERVERY',39.538,2.496,-20.174,3.756,.426,0,green,cream)
   m.box(39.538,2.604,-20.264,5.58,.466,.108,iron,STEEL)
   panelLights(r,39.193,-24.162,5,3,3.059,3.061)

@@ -1,3 +1,5 @@
+import {bindLines} from '../localized-text-system/city.ts'
+import {legend} from '../localized-text-system/legend.ts'
 import {group,ns,recolour} from './draw.ts'
 import {lookup,type Style,type Surface} from './index.ts'
 import type {Mark} from './placement.ts'
@@ -13,7 +15,7 @@ export function layer(surface:Surface,mount:HTMLElement,palette:ReturnType<Ui['t
   root.setAttribute('focusable','false')
   root.setAttribute('aria-hidden','true')
   const desc=document.createElement('span')
-  desc.hidden=true
+  desc.hidden=true;desc.dataset.legend=''
   desc.id='map-icons-'+surface
   const parent=mount instanceof HTMLCanvasElement?mount.parentElement!:mount
   const target=mount.id==='mini'?parent:mount
@@ -40,7 +42,7 @@ export function layer(surface:Surface,mount:HTMLElement,palette:ReturnType<Ui['t
       if(!old||old.record.key!==key||old.record.name!==name)textChanged=true
     }
     while(root.children.length>marks.length)root.lastElementChild!.remove()
-    if(textChanged)desc.textContent=marks.map(({record:r})=>r.name+' — '+lookup(r.key)!.label).join('. ')
+    if(textChanged)bindLines(desc,marks.map(({record:{key,name}})=>()=>legend(key,name)),undefined,'. ')
     current=marks
     mode=style
   }

@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {cafeTable} from './city-bistro.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PANEL,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD} from './mesh.ts'
 import {cup,half,pi,ivory,silver} from './furniture.ts'
@@ -68,10 +69,10 @@ function ken(r:Room,t:Tenant){
     const a=(i+.5)*half/5
     bar(.98+1.92*Math.sin(a),-5.352+1.92*Math.cos(a),a,.791,i===0||i===2)
   }
-  r.counter('Order salmon nigiri',-.086,-2.648,'meal')
+  r.counter(words('city-square-rooms.counter.order-salmon-nigiri'),-.086,-2.648,'meal')
   service(r,5.651,-3.788,3.814,0,0x513527,maple)
   order(r,5.119,-3.811)
-  r.counter('Pick up a sushi roll',5.056,-3.206,'snack')
+  r.counter(words('city-square-rooms.counter.pick-up-a-sushi-roll'),5.056,-3.206,'snack')
   // Red waiting and counter chairs by the front windows.
   m.box(-3.544,.762,7.568,7.788,.071,.624,maple,BOARD)
   r.block(-3.544,7.562,7.788,.638,0,.808,false)
@@ -105,8 +106,8 @@ function korean(r:Room,t:Tenant){
     m.post(-3.311+j*.493,1.006+i*.052,-4.353,.091,.141,colour,12,.191)
   }
   r.label(t.sign,-.336,.493,-1.943,2.958,.681,0,t.back,t.ink,'shop')
-  r.counter('Order a bowl of bibimbap',1.667,-1.786,'bowl')
-  r.counter('Pick up dumplings',-2.118,-1.774,'snack')
+  r.counter(words('city-square-rooms.counter.order-a-bowl-of-bibimbap'),1.667,-1.786,'bowl')
+  r.counter(words('city-square-rooms.counter.pick-up-dumplings'),-2.118,-1.774,'snack')
   for(const s of [-1,1]){
     for(const [i,z] of [.635,3.267,5.887].entries()){
       m.frame(4.903*s,0,z,-s*half,()=>{
@@ -184,7 +185,7 @@ function parcelStore(r:Room,t:Tenant){
   slip.scale.z=.023
   let age=1
   const [x,z]=r.world(1.232,-1.492)
-  r.activity.interact(x,r.y,z,'Weigh a parcel',note=>{
+  r.activity.interact(x,r.y,z,words('city-square-rooms.action.weigh-a-parcel'),note=>{
     if(age<1)return
     age=0
     note(765,.047,.085,0);note(925,.039,.069,.17);note(318,.017,.336,.245)

@@ -1,3 +1,4 @@
+import {action as boardAction} from './things/localized-text-system/controls.ts'
 import {random} from './geo.ts'
 import {silverGuide} from './field-guides.ts'
 import {Batch,LIGHT,PLASTER,STEEL,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
@@ -166,7 +167,7 @@ function guideDesk(r:Room){
   r.block(2.715,-.676,3.343,.824,0,1.094)
   r.block(3.642,-.704,.642,.112,0,1.608)
   const [x,z]=r.world(1.832,-.192)
-  r.activity.points.add({x,y:r.y,z,radius:1.471,label:'Take a park guide',book:silverGuide},x,z,1.471)
+  r.activity.points.add({x,y:r.y,z,radius:1.471,...boardAction('city.prompt.take-a-park-guide'),book:silverGuide},x,z,1.471)
 }
 
 const brownstone=0x8d6a55

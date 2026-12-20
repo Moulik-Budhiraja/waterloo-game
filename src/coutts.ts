@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {notices} from './academic-space.ts'
 import {fanRooms,opening} from './coutts-halls.ts'
 import {axis,couttsBelow,couttsLevel,couttsLift,couttsOutline} from './coutts-plan.ts'
@@ -107,7 +108,7 @@ function access(r:Room){
     for(const [j,type] of ['vend','drinks','vend','drinks'].entries()){
       const x=10.564+j*.883
       r.bench(type,x,4.849,0)
-      r.counter(type==='vend'?'Get a snack':'Get a drink',x,5.451,type==='vend'?'snack':'drink')
+      r.counter(type==='vend'?words('coutts.counter.get-a-snack'):words('coutts.counter.get-a-drink'),x,5.451,type==='vend'?'snack':'drink')
     }
     helix(r)
     notices(r,-12.287,4.356,0,4.479,['ENGINEERING','ENGSOC','Co-op','Events'],0x802c79)

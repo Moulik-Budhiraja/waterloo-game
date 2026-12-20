@@ -1,4 +1,5 @@
 // Only the isolated view catalogue imports this file.
+import {choice,label} from '../../../src/things/localized-text-system/city.ts'
 import {handset} from '../../../src/handset.ts'
 import {glyph} from '../../../src/things/map-icon-set/draw.ts'
 import item from '../../../src/things/map-icon-set/thing.ts'
@@ -94,10 +95,10 @@ export default {
     // Keep the game's callbacks and current summary, varying only the job label.
     function phoneHome(working){
       const city=ctx.city,show=city.show
-      city.show=function(title,text,choices){
+      city.show=function(title,text,choices,page){
         const apps=choices.slice(0,6)
-        apps[0]=[working?'Current job':'Find work',...apps[0].slice(1)]
-        show.call(city,title,text,apps)
+        apps[0]=choice(label(working?'phone.home.current':'phone.home.jobs'),apps[0][1],{app:0})
+        show.call(city,title,text,apps,page)
       }
       try{city.phone()}finally{city.show=show}
     }
@@ -194,7 +195,7 @@ export default {
     }
     function reference(){
       const original=document.createElement('section')
-      original.innerHTML='<div><button>Wallet</button><button>Map</button></div>'
+      original.innerHTML='<div><button data-app="1">Wallet</button><button data-app="3">Map</button></div>'
       handset(original,720,true)
       const row=document.createElement('div')
       row.dataset.reference=''

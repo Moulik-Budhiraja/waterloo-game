@@ -7,19 +7,23 @@ import assert from 'node:assert/strict'
 import {withGame} from './build.mjs'
 import {vectors,invalid} from './vectors.mjs'
 
+import {city} from './city.mjs'
 import {live} from './live.mjs'
 import {verifyShell} from './shell.mjs'
+import {report} from './inventory.mjs'
 const milestone=Number(process.argv[2])
-assert([1,2].includes(milestone))
+assert([1,2,3].includes(milestone))
 verifyShell()
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+'/')&&out!==process.cwd(),'Keep evidence outside source')
 mkdirSync(out,{recursive:true})
+if(milestone===3)report(out)
 const epoch=Date.parse('2026-12-19T17:00:00Z')
 const store='waterloo.thing.1.localized-text-system'
 const cases=[[1,'UTC'],[1,'UTC',true],[2,'UTC'],[2,'Asia/Tokyo'],[3,'UTC'],[9,'UTC']]
 
-if(milestone===2)cases.unshift([4,'UTC'],[5,'UTC'])
+if(milestone>=2)cases.unshift([4,'UTC'],[5,'UTC'])
+if(milestone>=3)cases.unshift([6,'UTC'],[7,'UTC'],[8,'UTC'])
 await withGame(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -28,7 +32,7 @@ await withGame(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',args:['--disable-partial-raster','--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const [number,zone,blocked=false] of cases)for(const [width,height] of [[960,540],[320,480]]){
+    for(const [number,zone,blocked=false] of cases.filter(([id])=>!process.env.TEXT_CASES||process.env.TEXT_CASES.split(',').includes(String(id))))for(const [width,height] of [[960,540],[320,480]]){
       const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,hasTouch:width===320,isMobile:width===320,
         timezoneId:zone,reducedMotion:'reduce'})
       try{await check(page,url,number,width,zone,blocked)}finally{await page.close()}
@@ -165,6 +169,7 @@ async function check(page,url,number,width,zone,blocked){
       }finally{if(wide)await page.evaluate(()=>textProbe.camera(false))}
     }
     if(number===4||number===5)await live({number,width,page,pose,rows,configure,snapshot,at,ready,injected,prefix,compare})
+    if(number>=6&&number<=8)await city({number,page,pose,rows,configure,snapshot,at,ready,compare,publish})
     if(number===1){
       await publish()
       const en=await snapshot('wallet')

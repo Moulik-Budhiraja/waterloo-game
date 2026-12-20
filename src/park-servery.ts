@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {local,type Ring} from './geo.ts'
 import {Batch,BOARD,PLASTER,SLATS,STEEL,STONE,TILE,WOOD,tint} from './mesh.ts'
 import {light,type Skin} from './park-club-kit.ts'
@@ -224,7 +225,7 @@ function island(r:Room){
       for(let k=0;k<6;k++)m.post(x+.042*Math.sin(k*3.27),.98,z+.044*Math.cos(k*2.639),.006,.009,0x5c3425,6)
     }
   })
-  r.counter('Take a cookie',.361,1.211,'snack')
+  r.counter(words('park-servery.counter.take-a-cookie'),.361,1.211,'snack')
 }
 
 export function serveryInterior(r:Room){

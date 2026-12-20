@@ -1,3 +1,4 @@
+import {copy} from '../localized-text-system/screen.ts'
 import {makeControl,step,type Definition,type Item,type Model,type Provider,type Binding} from './index.ts'
 
 export type Entry={owner:string,def:Definition,model?:Model,node?:HTMLElement,pending?:boolean,dispose?:()=>void}
@@ -86,7 +87,7 @@ export function paint(entry:Entry,resolve:ReturnType<typeof providers>['get'],cl
     panel.dataset.capture=def.capture
     panel.tabIndex=-1
     const title=document.createElement('strong'),quit=document.createElement('button'),line=document.createElement('p')
-    quit.setAttribute('aria-label','Close');quit.textContent='×';quit.onclick=close;quit.hidden=!blocking
+    quit.setAttribute('aria-label',copy('ui-framework.menu.close'));quit.textContent='×';quit.onclick=close;quit.hidden=!blocking
     const grid=document.createElement('div'),error=document.createElement('output')
     grid.className='ui-list'
     grid.style.setProperty('--columns',String(def.columns??1))

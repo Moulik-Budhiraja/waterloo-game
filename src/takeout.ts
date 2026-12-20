@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import type {Room} from './room.ts'
 import {lazWindow} from './plaza.ts'
 import {Batch,BOARD,CARPET,GLASS,LIGHT,PAINT,SLATS,PLASTER,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
@@ -348,13 +349,13 @@ export function lazeez(r:Room) {
   m.post(-1.167,1.53,z-.152,.041,.039,ink,9)
   serviceBaskets(m)
   r.prop('register',4.773,5.108,0,1.584,.827)
-  r.counter('Order a shawarma wrap',4.523,5.809,'meal')
-  r.counter('Order Chicken on the Sticks',-.638,5.81,'sticks')
-  r.counter('Order Chicken on the Rocks',.849,5.813,'rocks')
-  r.counter('Order Chicken Half and Half',2.793,5.812,'half')
+  r.counter(words('takeout.counter.order-a-shawarma-wrap'),4.523,5.809,'meal')
+  r.counter(words('takeout.counter.order-chicken-on-the-sticks'),-.638,5.81,'sticks')
+  r.counter(words('takeout.counter.order-chicken-on-the-rocks'),.849,5.813,'rocks')
+  r.counter(words('takeout.counter.order-chicken-half-and-half'),2.793,5.812,'half')
   const [sx,sz]=r.world(1.517,5.708)
   r.activity.sauce(sx,r.y,sz)
-  r.counter('Grab a cold drink',4.937,6.895,'drink')
+  r.counter(words('takeout.counter.grab-a-cold-drink'),4.937,6.895,'drink')
   r.carpet(1.979,6.208,6.491,1.168,0x302f30)
   beverage(r,5.398,7.148,-half,3)
   // Stainless hood, two spits, flat top and the red bulkhead over the digital menu.

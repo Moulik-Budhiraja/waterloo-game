@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {primaryText,caption} from './things/localized-text-system/controls.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {copy,english,fixed,phrase} from './things/localized-text-system/screen.ts'
@@ -918,7 +919,7 @@ async function start(){
   async function travel(i:number,q:Destination=places[i]) {
     if(detained()||fleet.moving||travelling||!q)return
     controls.reconcile?.()
-    if(homes.carrying||homes.busy){toggle();city.notify('Set the books down before fast travel.');return}
+    if(homes.carrying||homes.busy){toggle();city.notify(words('main.notice.set-the-books-down-before-fast-travel'));return}
     const a=controls.activity
     if(!a)return
     const initial=!document.body.classList.contains('ready')
@@ -1008,7 +1009,7 @@ async function start(){
       if(initial)throw e
       if(current()){
         bridge(city)?.cancel()
-        city.notify('Travel unavailable. Try again.')
+        city.notify(words('main.notice.travel-unavailable-try-again'))
         chase.place(chase.yaw,chase.pitch)
         render()
       }

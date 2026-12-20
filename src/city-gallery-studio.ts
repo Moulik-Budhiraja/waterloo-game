@@ -1,3 +1,4 @@
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import {Color} from 'three'
 import {Batch,STEEL,WOOD,type V} from './mesh.ts'
 import {U,V as depth} from './city-gallery-plan.ts'
@@ -26,7 +27,7 @@ function pinch(r:Room,x:number,z:number){
   const pot=assembly(r,batch,x,.913,z,'Pinch pot')
   const {position,normal,color}=pot.geometry.attributes
   const earth=new Color(clay),blue=new Color(0x297c88),white=new Color(paper)
-  const labels=['Press the clay','Pinch up the rim','Colour the bowl','Start a new pot']
+  const labels=[words('city-gallery-studio.action.press'),words('city-gallery-studio.action.pinch'),words('city-gallery-studio.action.colour'),words('city-gallery-studio.action.restart')]
   let from=0,to=0,t=1
   const draw=(a:number,b:number,q:number)=>{
     const p=profiles[Math.min(2,a)],f=profiles[Math.min(2,b)]
@@ -63,7 +64,7 @@ function pinch(r:Room,x:number,z:number){
     if(t>=1)return
     t=Math.min(1,t+dt*.773)
     draw(from,to,smooth(t))
-    if(t>=1)action.label=labels[to]
+    if(t>=1)relabel(action,labels[to])
   })
 }
 
@@ -88,7 +89,7 @@ function coils(r:Room,x:number,z:number){
   bowl.geometry.setDrawRange(0,counts[4].count)
   let k=4,d=counts[k].dist,running=false
   const [u,v]=r.world(x,z+.779)
-  const action=r.activity.interact(u,r.y,v,'Roll a coil bowl',note=>{
+  const action=r.activity.interact(u,r.y,v,words('city-gallery-studio.action.roll-a-coil-bowl'),note=>{
     if(running)return
     running=true;k=4;d=counts[k].dist
     for(let i=0;i<6;i++)note(103+i*7,.016,.17,i*.26)
@@ -99,7 +100,7 @@ function coils(r:Room,x:number,z:number){
     while(k<N&&counts[k+1].dist<d)k++
     bowl.geometry.setDrawRange(0,counts[k].count)
     bowl.rotation.y=(d/dist-1)*tau
-    if(k===N){running=false;action.label='Roll another bowl';bowl.rotation.y=0}
+    if(k===N){running=false;relabel(action,words('city-gallery-studio.action.roll-another-bowl'));bowl.rotation.y=0}
   })
 }
 

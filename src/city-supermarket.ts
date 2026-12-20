@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {BOARD,GLASS,LIGHT,PANEL,STEEL,TILE,type Batch} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
 import {service} from './foodrow.ts'
@@ -30,7 +31,7 @@ function checkstand(r:Room,x:number,z:number,i:number){
   m.box(x+.217,2.476,z-.932,.316,.351,.309,green)
   r.label(String(i),x+.217,2.474,z-.767,.277,.301,0,green,white)
   if(i!==2)r.patron('counter',x-.731,z-.765,half+.109)
-  r.counter(i===1?'Pick up a snack':i===2?'Get a canned tea':'Pick up a rice bun',x+.533,z-.761,i===2?'drink':'snack')
+  r.counter(i===1?words('city-supermarket.counter.pick-up-a-snack'):i===2?words('city-supermarket.counter.get-a-canned-tea'):words('city-supermarket.counter.pick-up-a-rice-bun'),x+.533,z-.761,i===2?'drink':'snack')
 }
 const cream=0xf2e9d8
 function rice(r:Room,x:number,z:number){
@@ -75,8 +76,8 @@ function kitchen(r:Room){
   r.prop('register',7.645,-17.097,0,.982,.893)
   r.patron('counter',7.747,-18.018,.193)
   r.patron('counter',3.326,-18.007,.299)
-  r.counter('Get beef noodles',7.648,-16.641,'bowl')
-  r.counter('Get spicy pork and rice',2.677,-16.644,'meal')
+  r.counter(words('city-supermarket.counter.get-beef-noodles'),7.648,-16.641,'bowl')
+  r.counter(words('city-supermarket.counter.get-spicy-pork-and-rice'),2.677,-16.644,'meal')
   r.zone('Xiang La Xiao Guan',4.884,-17.978,10.102,6.564)
 }
 
@@ -126,6 +127,6 @@ export function centralMarket(r:Room,t:Tenant){
   for(const z of [-8.509,-14.471])island(r,-13.471,z,half,4.519,0xc5765d)
   island(r,-8.084,-17.454,0,5.844,0xcc6957)
   island(r,-2.911,-17.454,0,3.114,0xd4997c)
-  r.counter('Pick up a cold drink',-15.927,-4.672,'drink')
+  r.counter(words('city-supermarket.counter.pick-up-a-cold-drink'),-15.927,-4.672,'drink')
   kitchen(r)
 }

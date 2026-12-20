@@ -1,4 +1,6 @@
 // Injected only into the isolated loopback QA catalogue.
+import {cueRecords,cueLine} from '../../../src/things/localized-text-system/cues.ts'
+import {remember} from '../../../src/things/localized-text-system/city.ts'
 import {setup} from '../../../src/things/localized-text-system/thing.ts'
 import {literal,ref,resolver} from '../../../src/things/localized-text-system/index.ts'
 import {messages} from '../../../src/things/localized-text-system/messages.ts'
@@ -47,6 +49,7 @@ const probe={
       const p=q('p'),style=p&&getComputedStyle(p)
       const game=()=>({
         owner:walk.ui.read().owner,page:walk.ui.read().page,focus:walk.ui.read().focus,level:walk.rooms.active?.level,
+        phone:ctx.city.open?ctx.city.panel.outerHTML:undefined,caption:document.querySelector('[data-slot=caption]')?.outerHTML,
         fields:['act','lift','overlay','audio','primary','place','boundary'].map(id=>document.getElementById(id)?.outerHTML),
         position:[walk.p.x,walk.p.y,walk.p.z],winner:ctx.controls.arbitration.service.current().interact?.key
       })
@@ -83,7 +86,68 @@ const probe={
       return {accepted,result,category}
     }
     let savedCamera
-    window.textProbe={snapshot,publish,validateImport,
+    const captions=cueRecords(),ui=ctx.get('ui-framework')
+    const caption=text.register(ctx.id,{id:'source',title:'Speech',slot:'caption',kind:'hud',capture:'passive'})
+    ctx.onCleanup(caption.remove)
+    let starts=0
+    function cue(phase,key='speech',sequence=1,time=0,name,sounds=true){
+      const speech=key==='speech'
+      if(phase==='clear')captions.clear()
+      else if(sounds||speech){
+        const event={phase,owner:'probe-ui',key,sequence,time:time/1000,bus:speech?'speech':'effects',language:'en-CA',
+          gain:1,right:0,elevation:0,forward:1,active:phase!=='end',
+          textKey:speech?'subtitles-and-captions.speech.arrival':'subtitles-and-captions.sound.bark'}
+        const applied=captions.accept(event,{name})
+        record('cue',{event,applied})
+        if(applied&&phase==='start')starts++
+        if(!applied)return
+      }
+      const lines=captions.read().map(c=>()=>cueLine(text,c))
+      if(lines.length)caption.present({revision:++revision,title:lines[0],text:lines[1]})
+      else ui.dismiss(ctx.id,'source')
+    }
+    function history(mode){
+      const {state}=ctx.city,d=state.data
+      if(mode==='seed'){
+        d.history=['Archive · {name} <ancien>'];delete d.historyText
+        remember(d,'Job for Alex',ref('wallet.history.job',{name:literal('Alex')}))
+        state.save()
+      }
+      if(mode==='clear'){d.history=[];delete d.historyText;state.save()}
+      return {cash:d.cash,history:d.history,payments:d.paymentSequence,receipts:d.phoneReceipts,
+        inbox:d.devices?.inbox,messages:ctx.city.devices.conversations?.qa?.snapshot()}
+    }
+    // Use the display slot with local bounds. No scene placement or extra texture.
+    function screens(){
+      const container=document.createElement('div')
+      document.getElementById('game').append(container)
+      const mount=text.register(ctx.id,{id:'examples',title:'Displays',kind:'display',slot:'display',capture:'passive',container})
+      try{
+        const examples=[
+          ['hud',ref('map.radar.north')],
+          ['lecture',ref('display.lecture.number',{slide:3})],
+          ['m3-lab',ref('display.lab.rate',{rate:.36})],
+          ['optics-lesson',ref('display.optics-lesson.screen')],
+          ['park-crossings',ref('display.transit.wait',{count:7})],
+          ['public-lecture',ref('display.public-lecture.spacetime')],
+          ['reading',ref('field-guides.campus.spread-1-copy')],
+          ['shift',ref('bus.sign.ring')],
+          ['west-office-screen',ref('localized-text-system.value.date',{value:'2026-12-19'})],
+          ['west-tv',ref('display.west-tv.waterloo-park')]
+        ]
+        return examples.map(([owner,title])=>{
+          const result=text.resolve(title)
+          if(!mount.present({revision:++revision,title}))throw Error('Rejected display '+owner)
+          const node=container.querySelector('strong')
+          const label=container.querySelector('.ui-display').getAttribute('aria-label')
+          if(!node.isConnected||node.textContent!==result.text||node.lang!==result.locale||label!==result.text||
+            result.fallback&&result.fallback!=='translation')throw Error('Stale display '+owner)
+          return {owner,title,label,locale:node.lang}
+        })
+      }finally{mount.remove();container.remove()}
+    }
+    window.textProbe={snapshot,publish,validateImport,cue,history,screens,
+      captions:()=>({starts,records:captions.read()}),
       camera(wide){
         const c=walk.chase.camera,p=walk.p
         if(wide){
@@ -147,7 +211,7 @@ const probe={
         }finally{observer.disconnect();for(const restore of undo)restore()}
       },
       reset(){
-        omit=fail=false
+        omit=fail=false;starts=0;cue('clear')
         ctx.get('ui-framework').dismiss(ctx.id,'wallet')
         handles.length=trace.length=0
         text.configure({locale:'en-CA',text:1,subtitle:1})

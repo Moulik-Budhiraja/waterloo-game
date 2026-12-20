@@ -1,3 +1,7 @@
+import {ref} from './things/localized-text-system/index.ts'
+import {copy,phrase} from './things/localized-text-system/screen.ts'
+import {display} from './things/localized-text-system/displays.ts'
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 // The screen is a physical surface in the room. Allocate the projection
 // only when the player starts it and stop repainting outside the room.
 import * as T from 'three'
@@ -28,8 +32,8 @@ export function present(g:CanvasRenderingContext2D,n:number,time:number){
     const x=i*20,y=0
     lines([[x,0],[x+21,y],[x+21,y+9],[x,9]],['#fff0a1','#ffde67','#ffc228','#ffa508'][i],1,true)
   }
-  text(['Patterns in sound','The geometry of waves','A triangle inside a triangle'][n],51,74,48)
-  text('0'+(n+1)+'   /   03',847,66,25,quiet)
+  text([copy('display.lecture.patterns-in-sound'),copy('display.lecture.the-geometry-of-waves'),copy('display.lecture.a-triangle-inside-a-triangle')][n],51,74,48)
+  text(phrase(ref('display.lecture.number',{slide:n+1})),847,66,25,quiet)
   if(n===0){
     const a=time*1.73
     // Fourier synthesis of a square wave. Left turns trace the sample
@@ -51,8 +55,8 @@ export function present(g:CanvasRenderingContext2D,n:number,time:number){
       points.push([459+j,299-z])
     }
     lines(points,gold,4);dot(459,y,6.5,gold)
-    text('Odd harmonics',120,490,28,blue)
-    text('Sum of six sine waves',554,490,28,gold)
+    text(copy('display.lecture.odd-harmonics'),120,490,28,blue)
+    text(copy('display.lecture.sum-of-six-sine-waves'),554,490,28,gold)
   }else if(n===1){
     const x0=66,y0=105
     for(let i=0;i<9;i++){
@@ -65,8 +69,8 @@ export function present(g:CanvasRenderingContext2D,n:number,time:number){
       lines(points,i===0?white:i===8?gold:blue,3)
     }
     for(let j=0;j<5;j++)dot(x0+j*225,199,6,gold)
-    text('Standing waves',48,493,29)
-    text('Four loops and five nodes',521,493,28,quiet)
+    text(copy('display.lecture.standing-waves'),48,493,29)
+    text(copy('display.lecture.four-loops-and-five-nodes'),521,493,28,quiet)
   }else{
     function sierpinski(x:number,y:number,w:number,k:number){
       const h=.8660254*w
@@ -93,15 +97,16 @@ export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number
   let slide=-1,start=0,stamp=-1
   const surfaces:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>[]=[]
   let ctx:CanvasRenderingContext2D|undefined,move:ReturnType<typeof roller>|undefined
-  const action=r.activity.interact(u,r.y+height,v,'Start presentation',note=>{
+  const action=r.activity.interact(u,r.y+height,v,words('lecture.action.start-presentation'),note=>{
     slide=(slide+2)%4-1
-    action.label=slide===-1?'Start presentation':slide===2?'End presentation':'Next slide'
+    relabel(action,slide===-1?words('lecture.action.start-presentation'):slide===2?words('lecture.action.end-presentation'):words('lecture.action.next-slide'))
     note(slide===-1?392:659,.032,.21,0)
     if(!surfaces.length&&typeof document!=='undefined'){
       const canvas=document.createElement('canvas')
       canvas.width=1024;canvas.height=544
       ctx=canvas.getContext('2d',{alpha:false})!
       const texture=new T.CanvasTexture(canvas)
+      display(texture,()=>{if(slide>=0&&stamp>=0)draw(stamp)})
       texture.colorSpace=T.SRGBColorSpace
       texture.anisotropy=4
       const material=new T.MeshBasicMaterial({map:texture}),geometry=new T.PlaneGeometry(w-.07,h-.07)
@@ -126,10 +131,13 @@ export function presentation(r:Room,x:number,z:number,a:number,w:number,y:number
     if(start===-1)start=player.elapsed
     const t=player.elapsed-start
     if(t-stamp<1/(physics||optics?22:slide===2?3:14))return
-    stamp=t
+    stamp=t;draw(t)
+  })
+  function draw(t:number){
+    if(!ctx)return
     if(physics)talk(ctx,slide,t)
     else if(optics)opticsLecture(ctx,slide,t,(w-.07)/(h-.07))
     else present(ctx,slide,t)
     surfaces[0].material.map!.needsUpdate=true
-  })
+  }
 }

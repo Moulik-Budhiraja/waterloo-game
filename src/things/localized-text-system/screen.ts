@@ -1,6 +1,6 @@
 import {ref,resolve,type Reference,type TextService,type Locale} from './index.ts'
 
-export type StaticKey=Extract<Reference,{args:Record<string,never>}>['key']
+export type StaticKey=import('./index.ts').StaticKey
 type Reader=Pick<TextService,'read'|'resolve'>
 let mounted:Reader|undefined
 const descriptors=new Map<StaticKey,Reference>()

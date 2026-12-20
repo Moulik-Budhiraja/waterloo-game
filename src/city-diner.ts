@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,GLASS,LIGHT,PANEL,STEEL,TILE,UPHOLSTERY,type V} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
 import {service} from './foodrow.ts'
@@ -42,7 +43,7 @@ function jukebox(r:Room,x:number,z:number){
   r.block(x+.075,z,.758,.959,0,1.632)
   let time=0
   const [u,v]=r.world(x+.489,z)
-  r.activity.interact(u,r.y,v,'Play the jukebox',note=>{
+  r.activity.interact(u,r.y,v,words('city-diner.action.play-the-jukebox'),note=>{
     if(time>0)return
     const tune=[330,392,440,494,440,392,330,294,247,294,330,392,330,294,247,196,220,247,294,330,392,294,330,247]
     for(const [i,f] of tune.entries()){
@@ -123,13 +124,13 @@ export function dinerRoom(r:Room,t:Tenant){
   printed(r,t,0,-7.673,0,1.579,2.073)
   r.prop('register',-.711,-6.102,0,.985,.861)
   r.patron('counter',-.704,-7.039,.036)
-  r.counter('Order a pancake stack',-.711,-5.571,'meal')
+  r.counter(words('city-diner.counter.order-a-pancake-stack'),-.711,-5.571,'meal')
   for(const x of [-1.887,1.186]){
     m.box(x,1.213,-8.037,.618,.471,.552,chrome,STEEL)
     m.box(x,1.375,-7.741,.621,.139,.218,navy)
     for(let j=0;j<4;j++)m.post(x-.188+j*.129,1.453,-7.98,.163,.051,white,8)
   }
-  r.counter('Get a milkshake',1.724,-5.617,'drink')
+  r.counter(words('city-diner.counter.get-a-milkshake'),1.724,-5.617,'drink')
   r.label('Mel’s Diner',1.031,.519,-5.712,2.718,.532,0,ivory,red,'shop')
   // Framed record sleeves and a drooping row of individual lights.
   for(let j=0;j<12;j++){

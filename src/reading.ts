@@ -1,6 +1,8 @@
+import {copy as bookCopy} from './things/localized-text-system/screen.ts'
+import {display} from './things/localized-text-system/displays.ts'
 import * as T from 'three'
 import {bounds,lerp,smooth,random,type Ring} from './geo.ts'
-import {guides,type Guide,type Reading} from './field-guides.ts'
+import {guides,refreshGuides,type Guide,type Reading} from './field-guides.ts'
 import {wrist,reach} from './gestures.ts'
 import type {Person} from './people.ts'
 import type {Chase} from './camera.ts'
@@ -10,9 +12,22 @@ const half=.203,height=.276,angle=.858
 const centre=new T.Vector3(),eye=new T.Vector3(),target=new T.Quaternion()
 const left=new T.Vector3(),right=new T.Vector3()
 
-function paper(campus:Campus,book:Guide,n:number,side:number){
+function paper(campus:Campus,id:number,n:number,side:number){
   const page=document.createElement('canvas')
   page.width=512;page.height=696
+  const texture=new T.CanvasTexture(page)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.anisotropy=4
+  function print(){
+    refreshGuides()
+    paintPage(page,campus,guides[id],n,side)
+    texture.needsUpdate=true
+  }
+  display(texture,print)
+  print()
+  return texture
+}
+function paintPage(page:HTMLCanvasElement,campus:Campus,book:Guide,n:number,side:number){
   const g=page.getContext('2d')!,ink='#262a28',red='#aa492d',quiet='#605944'
   g.fillStyle='#fffae6';g.fillRect(0,0,512,696)
   const rnd=random(32414+n)
@@ -28,7 +43,7 @@ function paper(campus:Campus,book:Guide,n:number,side:number){
     g.lineWidth=width;g.strokeStyle=c
     g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()
   }
-  write(side>0?'W A T E R L O O':book.title.toUpperCase(),256,58,'bold 21px sans-serif',book.colour,'center')
+  write(side>0?bookCopy('display.panel.brand'):book.title.toUpperCase(),256,58,'bold 21px sans-serif',book.colour,'center')
   line(46,78,466,78)
   const [heading,at,place,copy]=book.pages[n]
   if(side<0){
@@ -80,7 +95,7 @@ function paper(campus:Campus,book:Guide,n:number,side:number){
     for(const [r,c] of [[19,red],[11,'#fff9e0'],[6,red]] as const){
       g.beginPath();g.arc(256,328,r,0,Math.PI*2);g.fillStyle=c;g.fill()
     }
-    write('N',63,137,'bold 20px sans-serif')
+    write(bookCopy('display.panel.north'),63,137,'bold 20px sans-serif')
     line(63,150,63,183,2)
     line(63,147,58,161,3)
     line(63,147,68,161,3)
@@ -92,10 +107,6 @@ function paper(campus:Campus,book:Guide,n:number,side:number){
   shade.addColorStop(.23,'rgba(68,53,29,.12)')
   shade.addColorStop(1,'rgba(68,53,29,0)')
   g.fillStyle=shade;g.fillRect(0,0,512,696)
-  const texture=new T.CanvasTexture(page)
-  texture.colorSpace=T.SRGBColorSpace
-  texture.anisotropy=4
-  return texture
 }
 
 function leaf(){
@@ -150,7 +161,7 @@ export class PocketBook {
       for(const p of this.printed)p.dispose()
       this.printed=[]
     }
-    const get=(i:number)=>this.printed[i]??=paper(campus,title,i>>1,i%2?1:-1)
+    const get=(i:number)=>this.printed[i]??=paper(campus,book.id,i>>1,i%2?1:-1)
     const since=book.opened===undefined?0:t-book.opened
     const reading=book.opened!==undefined
     const show=smooth(.036,.438,since)

@@ -1,3 +1,5 @@
+import {relabel} from './things/localized-text-system/city.ts'
+import {ref,literal} from './things/localized-text-system/index.ts'
 import {Batch,STEEL,WOOD,type V} from './mesh.ts'
 import type {Room} from './room.ts'
 import {MeshBasicMaterial} from 'three'
@@ -137,12 +139,13 @@ export function framing(r:Room,x:number,z:number){
   for(const [i,choices] of layers.entries()){
     const [u,v]=r.world(x+(i-1)*1.946,z+1.312)
     let choice=0
-    const caption=()=>'Try '+labels[i][(choice+1)%choices.length]+(i===0?' print':i===1?' mat':' frame')
+    const caption=()=>ref(i===0?'west-crafts-print.action.print':i===1?'west-crafts-print.action.mat':'west-crafts-print.action.frame',
+      {design:literal(labels[i][(choice+1)%choices.length],'en-CA')})
     const q=r.activity.interact(u,r.y,v,caption(),note=>{
       choices[choice].visible=false
       choice=(choice+1)%choices.length
       choices[choice].visible=true
-      q.label=caption()
+      relabel(q,caption())
       note(349.228*2**((choice*2+i)/12),.044,.25,0)
     },1.599)
     q.repeat=true

@@ -1,3 +1,5 @@
+import {ref,literal} from './things/localized-text-system/index.ts'
+import {label as words,relabel,verbatim} from './things/localized-text-system/city.ts'
 import {trafficLight} from './streets.ts'
 import {route} from './fleet-route.ts'
 import {wrap} from './geo.ts'
@@ -13,7 +15,6 @@ import type {Motors} from './motors.ts'
 import type {Walker} from './physics.ts'
 import {rolling,chassisShade} from './motors.ts'
 import {key,CityState} from './city-state.ts'
-const money=(n:number)=>'$'+(n/100).toLocaleString('en-CA',{minimumFractionDigits:n%100?2:0,maximumFractionDigits:2})
 export async function installFleet(site:CampusProps,motors:Motors,p:Walker,sellerModel:T.Group,wallet:CityState,watching:(x:number,y:number,z:number)=>boolean,minute:()=>number,camera:import('./camera.ts').Chase,avatar:Person,activity?:()=>import('./things/player-activity-state/index.ts').PlayerActivity|undefined){
   const loader=new GLTFLoader()
   const names=['sedan','utility','hatch']
@@ -31,7 +32,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     state.cash.resident=Math.round(wallet.data.cash*100)
     return state
   }
-  let state=load(),busy=false,error=''
+  let state=load(),busy=false,error=false
   const seller=new Person(sellerModel,3).resident(['fleet','seller'])
   const buyer=new Person(sellerModel,5).resident(['fleet','buyer'])
   packet.visible=false
@@ -55,12 +56,12 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     return {stop,q,spare}
   })
   const [ax,az]=local(stops.plaza[4],stops.plaza[6],.5,1.65,0)
-  const alternative=site.interact(ax,stops.plaza[5],az,'Drive to Petro · 1 km',()=>void use('plaza',true),.76)
+  const alternative=site.interact(ax,stops.plaza[5],az,words('fleet-world.action.drive-to-petro-1-km'),()=>void use('plaza',true),.76)
   alternative.repeat=true
   const clean=(['plaza','return'] as const).map(stop=>{
     const [,,,yaw,x,y,z]=stops[stop]
     const [u,v]=local(x,z,yaw,-1.65,0)
-    const q=site.interact(u,y,v,'Get sale papers · $20',()=>void use(stop,true),.76)
+    const q=site.interact(u,y,v,words('fleet-world.action.get-sale-papers-20'),()=>void use(stop,true),.76)
     q.repeat=true
     return {stop,q}
   })
@@ -99,19 +100,28 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     }
     for(const {stop,q} of clean)q.radius=stop===location&&stage===6&&!state.missing&&!state.keyInside ? .76 : -1
     alternative.radius=(stage===0&&state.asked&&!state.offered||stage===3||stage===1&&!state.disputed) ? .76 : -1
-    alternative.label=stage===0?(state.refused?'No, I need $18,000':'Offer $16,000'):stage===1?'Check seller’s 62,000 km claim':'Drive to Petro · 1 km'
-    const first=!state.asked?'Talk to seller':state.offered?'Agreed · Inspect Civic LX':state.refused?'No, I need $18,000 · Offer $18,000':'I need $18,000 for my Civic · Offer $18,000'
-    const labels=[first,state.disputed?'Rollback flagged · Verify service file':'84,000 km · Buy for $18,000','2 keys · Register $2,464',
-      'Drive to Shell · 1 km',ml/1000+' L · Add 10 L for $14.34',state.occupied.return?state.occupied.return+' took 10 · Park in 6':'Park at plaza · Bay 10',
-      state.missing?'Report missing Civic':state.keyInside?'Retrieve spare key':'Store spare in driver’s door','Loss '+money(state.incident?.value??0)+' · Verify recovery','Damage · Approve $600 estimate',
-      'Pay repair bill · $640','84,002 km · Get sale papers $20','Sell for '+money(value(state)),
-      state.plate?'Sold · Balance '+money(state.cash.resident):'Buyer · Register Civic',
-      'Sold · Balance '+money(state.cash.resident)]
+    const amount=1800000
+    relabel(alternative,stage===0?(state.refused?ref('fleet.offer.refuse',{amount}):ref('fleet.offer.lower',{amount:1600000})):
+      stage===1?words('fleet.offer.odometer'):words('fleet-world.action.drive-to-petro-1-km'))
+    const first=!state.asked?words('fleet.offer.ask'):state.offered?words('fleet.offer.inspect'):
+      ref(state.refused?'fleet.offer.repeat':'fleet.offer.initial',{amount})
+    const sold=ref('fleet.sale.balance',{amount:state.cash.resident})
+    const labels=[first,
+      state.disputed?words('fleet.purchase.verify'):ref('fleet.purchase.buy',{amount}),
+      ref('fleet.purchase.register',{amount:246400}),words('fleet.route.shell'),
+      ref('fleet.route.refuel',{fuel:ml/1000,amount:1434}),
+      state.occupied.return?ref('fleet.route.occupied',{name:literal(state.occupied.return)}):words('fleet.route.park'),
+      words(state.missing?'fleet.keys.missing':state.keyInside?'fleet.keys.spare':'fleet.keys.store'),
+      ref('fleet.repair.loss',{amount:state.incident?.value??0}),
+      ref('fleet.repair.estimate',{amount:60000}),ref('fleet.repair.pay',{amount:64000}),
+      ref('fleet.sale.papers',{amount:2000}),ref('fleet.sale.offer',{amount:value(state)}),
+      state.plate?sold:words('fleet.sale.register'),sold]
+    const field=exchange?words('fleet.sale.exchange'):error?words('fleet.sale.retry'):labels[stage]
     for(const {stop,q,spare} of points){
       const atDoor=stage===6&&!state.missing
       q.radius=stop===location&&!atDoor?1.22:-1
       spare.radius=stop===location&&atDoor ? .85 : -1
-      q.label=spare.label=exchange?'Exchanging keys and papers':error||labels[stage]
+      relabel(q,field);relabel(spare,field)
     }
   }
   let trip:ReturnType<typeof route>=[],distance=0,speed=0,finish:(()=>void)|undefined
@@ -174,7 +184,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     const owner='transport',a=activity?.()
     const token=loss?undefined:a?.begin('enter',{owner,subtype:'fleet',target:stop,movement:'owner-controlled'})
     if(activity&&!loss&&!token)return
-    busy=true;error=''
+    busy=true;error=false
     try{
       const revision=state.revision
       if(state.stage===3||state.stage===5){
@@ -203,7 +213,10 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
         const action=loss?'loss':latest.stage===0&&!latest.offered?(!latest.asked?'talk':alternate?'low':'offer'):
           latest.stage===6&&!alternate&&!latest.missing?(latest.keyInside?'takeKey':'leaveKey'):
           alternate&&latest.stage===6?'packet':latest.disputed?'correct':alternate&&latest.stage===1?'challenge':actions[latest.stage]
-        const next=settle(latest,{stop:dest,id:crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),revision,action,minute:minute(),epoch:latest.epoch})
+        const next=settle(latest,
+          {
+            stop:dest,
+            id:crypto.randomUUID?.()??Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),revision,action,minute:minute(),epoch:latest.epoch})
         const apply=()=>{
           const data=wallet.data
           if(wallet.money&&!wallet.money.fleet(latest,next))return false
@@ -212,7 +225,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
           const prior=data.keys.indexOf(next.vin)
           if(prior>=0)data.keys.splice(prior,1)
           if(next.owner==='resident'&&next.keys.resident)data.keys.push(next.vin)
-          wallet.record('Civic · '+action)
+          wallet.record(ref('fleet-world.event.civic-action',{action:verbatim(action)}))
           return true
         }
         if(!(wallet.fleetTransfer?wallet.fleetTransfer(next,apply):apply()))throw Error('Vehicle transfer unavailable')
@@ -231,7 +244,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
         p.teleport(x,site.physics.height(x,z),z,yaw)
         camera.place(yaw,.21)
       }
-    }catch(e){error=e instanceof Error?e.message:'Retry';sync()}
+    }catch{error=true;sync()}
     finally{if(token)a?.finish(token);busy=false}
   }
   site.animate(dt=>{

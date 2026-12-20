@@ -1,3 +1,5 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
+import {type Reference as BoardField} from './things/localized-text-system/index.ts'
 import * as T from 'three'
 import {half,pi} from './furniture.ts'
 import {LIGHT,STEEL,WOOD,UPHOLSTERY,type Batch,type V} from './mesh.ts'
@@ -166,7 +168,7 @@ function refractor(r:Room,u:number){
 
 export function visionMuseum(r:Room){
   const {m}=r
-  const inspect=(u:number,v:number,y:number,w:number,h:number,pitch:number,caption:string,turn?:()=>void)=>{
+  const inspect=(u:number,v:number,y:number,w:number,h:number,pitch:number,caption:BoardField,turn?:()=>void)=>{
     const p=r.world(...local(u,v+(turn?.882:.51))),[x,z]=r.world(...local(u,v))
     const a=r.activity.interact(p[0],r.y,p[1],caption,note=>{
       note(turn?424:523,.025,.163,0)
@@ -187,10 +189,10 @@ export function visionMuseum(r:Room){
     m.frame(-1.92,1.095,.342,-.232,()=>opera(m))
     r.label('Trial lenses   /   c. 1875',-2.721,.919,.675,.747,.088,0,cream,ebony)
     r.label('Paris opera glasses',-1.91,.919,.675,.681,.088,0,cream,ebony)
-    inspect(-2.657,.368,1.125,.796,.456,.391,'Inspect the trial lenses')
-    inspect(-1.92,.374,1.108,.494,.379,.204,'Inspect the opera glasses')
+    inspect(-2.657,.368,1.125,.796,.456,.391,boardText('city.counter.inspect-the-trial-lenses'))
+    inspect(-1.92,.374,1.108,.494,.379,.204,boardText('city.counter.inspect-the-opera-glasses'))
     const turn=refractor(r,-.016)
-    inspect(.045,.743,1.291,1.196,1.104,.087,'Turn the refractor wheels',turn)
+    inspect(.045,.743,1.291,1.196,1.104,.087,boardText('city.counter.turn-the-refractor-wheels'),turn)
     plinth(r,2.392,1.884,1.114,.556)
     m.frame(2.392,1.114,0,0,()=>{
       frames(m,-.337,.229,.178,0)
@@ -200,6 +202,6 @@ export function visionMuseum(r:Room){
       frames(m,.188,.423,-.177,4)
     })
     r.label('Hall of Frame',2.392,1.117,.559,.926,.123,0,cream,ebony)
-    inspect(2.392,.351,1.333,1.026,.655,.119,'Inspect the Hall of Frame')
+    inspect(2.392,.351,1.333,1.026,.655,.119,boardText('city.counter.inspect-the-hall-of-frame'))
   })
 }

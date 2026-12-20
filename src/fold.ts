@@ -1,3 +1,4 @@
+import {action as boardAction} from './things/localized-text-system/controls.ts'
 import type {Object3D} from 'three'
 import type {Room} from './room.ts'
 
@@ -16,7 +17,7 @@ export function installCounter(r:Room,scene:Object3D){
   r.group.add(scene)
   const [x,z]=r.world(station.x,station.z)
   const radius=.32
-  r.activity.points.add({x,y:r.y,z,yaw:r.yaw+station.yaw,radius,label:'Fold shirt',folding},x,z,radius)
+  r.activity.points.add({x,y:r.y,z,yaw:r.yaw+station.yaw,radius,...boardAction('city.prompt.fold-shirt'),folding},x,z,radius)
   r.cleanup.push(()=>folding.unload())
 }
 

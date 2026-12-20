@@ -15,7 +15,7 @@ export async function validateImport(){
     branch:(file,row)=>delete row['fr-CA'].branches.many,
     duplicate:(file,row)=>file.rows.push(row),
     stale:file=>file.revision='old',
-    variable:(file,row)=>file.rows.find(r=>r.id.endsWith('.body'))['fr-CA']='missing',
+    variable:(file,row)=>file.rows.find(r=>r.id==='messaging-backend.message.body')['fr-CA']='missing',
     blank:(file,row)=>row['fr-CA'].branches.one=' ',
     locale:file=>file.locale='fr-FR',
     missing:file=>file.rows.pop(),
@@ -28,7 +28,7 @@ export async function validateImport(){
   }
   for(const [name,mutate] of Object.entries(bad)){
     const file=structuredClone(source)
-    mutate(file,file.rows.find(r=>r.id.endsWith('.unread')))
+    mutate(file,file.rows.find(r=>r.id==='messaging-backend.inbox.unread'))
     try{await importRows(file)}catch(e){rejected[name]=e.message}
     if(!rejected[name]||JSON.stringify(await exportRows())!==current)throw Error('Import was not atomic: '+name)
   }

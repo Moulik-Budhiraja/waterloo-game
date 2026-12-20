@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {half,ink,ivory,pi,silver} from './furniture.ts'
 import {foyer,office,officeYaw} from './health-plan.ts'
 import {CARPET,LIGHT,PAINT,PLASTER,STEEL,TILE,UPHOLSTERY,WOOD,type V} from './mesh.ts'
@@ -216,7 +217,7 @@ function sideEntry(r:Room){
   for(const [j,x] of [43.974,45.086].entries()){
     r.prop(j?'drinks':'vend',x,50.347,pi)
     r.block(x,50.347,1.087,.817,pi,1.913)
-    r.counter(j?'Get a drink':'Vending machine',x,49.911,j?'drink':'snack')
+    r.counter(j?words('health-commons.counter.get-a-drink'):words('health-commons.counter.vending-machine'),x,49.911,j?'drink':'snack')
   }
 }
 

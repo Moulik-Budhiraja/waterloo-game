@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {local} from './geo.ts'
 import {ramp,rampEnd,rampRun,rampToe,ringDatum as lo,ringHigh,ringLow,ringGlazing,ringInner,shopBack,shopFront,shopSide} from './life-gates.ts'
@@ -209,7 +210,7 @@ function market(r:Room){
   }
   r.block(-79.543,8.914,3.082,.965,0,.674)
   const [x,z]=r.world(-79.839,9.704)
-  r.activity.serve(x,r.y+lo,z,'Grab a snack at Flock Stop','snack')
+  r.activity.serve(x,r.y+lo,z,words('life-entrance.action.grab-a-snack-at-flock-stop'),'snack')
   m.box(-82.087,.756,12.718,2.972,3.719,.259,brick,BRICK)
   r.wall([-83.579,12.718],[-80.603,12.718])
   m.box(-80.683,-.382,12.941,1.164,1.297,.482,0x283f6c)

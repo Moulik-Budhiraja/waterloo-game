@@ -1,3 +1,6 @@
+import {copy} from '../localized-text-system/screen.ts'
+import {literal,ref,type Reference} from '../localized-text-system/index.ts'
+import {bindLines,type Line,label as words,choice as option} from '../localized-text-system/city.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import type {Residents} from '../resident-model/index.ts'
@@ -40,20 +43,23 @@ export default {
       if(link.qa)trace.push(n)
       dirty=true
     }))
-    function show(title:string,text:string,buttons:Button[],redraw?:()=>void){
+    function show(title:Line,text:Line,buttons:Button[],redraw?:()=>void){
       if(!active()){city.close();return}
       city.show(title,text,buttons)
       foreground=panel.querySelector('p')??undefined
       refresh=redraw;dirty=false
     }
     function open(){
-      if(!active()){city.notify('Conversations unavailable');return}
-      const rows=new Map<string,string>()
-      for(const l of s.threads(a))rows.set(l.peer,l.name+(l.unread?' · '+l.unread+' new':''))
-      for(const p of phone.contacts(a))if(!rows.has(p.id))rows.set(p.id,p.name??'Contact')
-      const buttons:Button[]=[...rows].map(([to,name])=>[name,()=>thread(to)])
-      buttons.push(['Back',()=>devices.inbox()])
-      show('Conversations',rows.size?'Choose a contact':'Trade numbers to start a conversation.',buttons,open)
+      if(!active()){city.notify(words('messaging-backend.notice.conversations-unavailable'));return}
+      const rows=new Map<string,Reference>()
+      const contact=(name:string)=>ref('messaging-backend.message.body',{body:literal(name)})
+      for(const l of s.threads(a))rows.set(l.peer,l.unread?
+        ref('messaging-backend.contacts.new',{name:literal(l.name),count:l.unread}):contact(l.name))
+      for(const p of phone.contacts(a))if(!rows.has(p.id))
+        rows.set(p.id,p.name?contact(p.name):words('messaging-backend.contacts.unnamed'))
+      const buttons:Button[]=[...rows].map(([to,name])=>option(name,()=>thread(to)))
+      buttons.push(option(words('phone.home.back'),()=>devices.inbox()))
+      show(words('messaging-backend.page.conversations'),rows.size?words('messaging-backend.dialogue.choose-a-contact'):words('messaging-backend.dialogue.trade-numbers-to-start-a-conversation'),buttons,open)
     }
     function act(to:string,op:Parameters<typeof s.command>[0],fields:Partial<Command>){
       if(!active()||!city.open||!foreground?.isConnected)return
@@ -62,52 +68,59 @@ export default {
     }
     function compose(to:string,parent?:number){
       const input=document.createElement('textarea')
-      input.setAttribute('aria-label','Message')
+      bindLines(input,words('city.dialog.message'),'aria-label')
       input.value=s.draftText(a,to)??''
       input.oninput=()=>{if(input.isConnected)act(to,'draft',{body:input.value})}
-      show('Write a message','',[['Send',()=>{
+      show(words('messaging-backend.page.write-a-message'),'',[option(words('city.dialog.send'),()=>{
         if(!input.value.trim())return
         const result=act(to,parent?'respond':'send',{body:input.value,intent:parent?'answer':'note',...(parent?{parent}:{})})
         if(result?.status==='committed')thread(to)
-        else city.notify('Could not send this message.')
-      }],['Back',()=>thread(to)]])
+        else city.notify(words('messaging-backend.notice.could-not-send-this-message'))
+      }),option(words('phone.home.back'),()=>thread(to))])
       foreground?.append(input);input.focus()
     }
     function thread(to:string,before:number|null=null){
       if(!active()){city.close();return}
-      const entry=phone.contact(a,to),name=entry?.name??r.known(a,to)?.name??'Former contact'
+      const entry=phone.contact(a,to),name=entry?.name??r.known(a,to)?.name
+      const contact=()=>literal(name??copy('messaging-backend.contacts.former'))
       const lines=s.history(a,pair(a,to),before)
       const buttons:Button[]=[]
       const send=(intent:'location'|'collection')=>{act(to,'send',{intent});thread(to)}
       if(entry){
-        if(collection(to,a,clock.now().instant))buttons.push(['Where should I pick up the books?',()=>send('collection')])
+        if(collection(to,a,clock.now().instant))buttons.push(option(words('messaging-backend.choice.where-should-i-pick-up-the-books'),()=>send('collection')))
         const q=[...lines].reverse().find(l=>s.choices(a,l.id).length)
         if(q){
           const reply=(intent:'decline'|'clarify')=>{act(to,'respond',{intent,parent:q.id});thread(to)}
-          buttons.push(['Answer',()=>compose(to,q.id)],['Decline',()=>reply('decline')],['Ask for details',()=>reply('clarify')])
+          buttons.push(option(words('messaging-backend.choice.answer'),()=>compose(to,q.id)),option(words('messaging-backend.choice.decline'),()=>reply('decline')),option(words('messaging-backend.choice.ask-for-details'),()=>reply('clarify')))
         }
-        buttons.push(['Where are you?',()=>send('location')],['Write a message',()=>compose(to)])
+        buttons.push(option(words('messaging-backend.choice.where-are-you'),()=>send('location')),option(words('city.dialog.text'),()=>compose(to)))
       }
-      for(const l of lines)if(l.status==='queued')buttons.push(['Cancel · '+l.body,()=>{act(to,'cancel',{message:l.id});thread(to)}])
-      if(lines.length===50)buttons.push(['Older',()=>thread(to,lines[0].id)])
-      if(before)buttons.push(['Newest',()=>thread(to)])
-      buttons.push(['Back',open])
+      for(const l of lines)if(l.status==='queued')buttons.push(option(ref('messaging-backend.thread.cancel',{body:literal(l.body)}),()=>{act(to,'cancel',{message:l.id});thread(to)}))
+      if(lines.length===50)buttons.push(option(words('messaging-backend.choice.older'),()=>thread(to,lines[0].id)))
+      if(before)buttons.push(option(words('messaging-backend.choice.newest'),()=>thread(to)))
+      buttons.push(option(words('phone.home.back'),open))
       const text=lines.map(l=>{
         const m=clock.at(l.created).minuteOfDay
-        return Math.floor(m/60)+':'+String(m%60).padStart(2,'0')+' '+(l.from===a?'You':name)+': '+l.body+(l.from===a?' · '+l.status:'')
+        const body=literal(l.body)
+        return l.from===a?ref('messaging-backend.thread.outgoing',{time:m,body,status:l.status}):
+          ()=>ref('messaging-backend.thread.received',{time:m,name:contact(),body})
       })
-      show(name,lines.length?'':'No texts yet',buttons,()=>thread(to,before))
+      show(name??words('messaging-backend.contacts.former'),lines.length?'':words('messaging-backend.dialogue.no-texts-yet'),buttons,()=>thread(to,before))
       const body=foreground
       if(!body?.isConnected||!lines.length)return
       const viewport=body.closest<HTMLElement>('.ui-pages')??panel
       const spans=text.map((value,i)=>{
         const span=document.createElement('span')
-        span.textContent=value
+        bindLines(span,value)
         if(i)body.append('\n')
         body.append(span)
         return span
       })
-      if(lines.some(l=>l.typing))body.append('\n'+name+' is typing…')
+      if(lines.some(l=>l.typing)){
+        const typing=document.createElement('span')
+        bindLines(typing,()=>ref('messaging-backend.thread.typing',{name:contact()}))
+        body.append('\n',typing)
+      }
       function expose(){
         if(!active()||!city.open||!body?.isConnected||document.visibilityState!=='visible')return
         const bounds=viewport.getBoundingClientRect()

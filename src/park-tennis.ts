@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,GLASS,PANEL,ROOF,STEEL,TILE,WOOD,tint,type V} from './mesh.ts'
 
 import type {Room} from './room.ts'
@@ -299,7 +300,7 @@ function clubhouse(r:Room){
   m.box(61.267,.789,-22.267,.047,.22,.501,0x151c1b)
   r.label('COLD  DRINKS',61.263,1.913,-22.267,.926,.127,pi*.5,green,white)
   r.block(60.217,-22.327,1.965,1.322,0,2.179)
-  r.counter('Get a drink',61.715,-22.267,'drink')
+  r.counter(words('park-tennis.counter.get-a-drink'),61.715,-22.267,'drink')
   m.box(61.177,1.571,-10.717,.149,1.306,2.279,walnut,WOOD)
   for(const v of [-11.696,-9.729])m.post(61.177,.02,v,.98,.039,iron,8)
   r.block(61.177,-10.717,.194,2.281,0,2.23)

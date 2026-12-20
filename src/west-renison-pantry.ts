@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {local,smooth} from './geo.ts'
 import {Batch,LIGHT,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
@@ -83,7 +84,7 @@ function drinks(r:Room){
     }
   })
   r.block(x,z,5.834,1.211,0,2.094)
-  r.counter('Fill a cup',x,z+.781,'drink')
+  r.counter(words('west-renison-pantry.counter.fill-a-cup'),x,z+.781,'drink')
 }
 
 const ceramic=new T.MeshStandardMaterial({vertexColors:true,roughness:.644})
@@ -122,7 +123,7 @@ function microwave(r:Room,x:number,z:number,a:number){
   r.cleanup.push(()=>{lamp.material.dispose();button.material.dispose()})
   let time=-1
   const [px,pz]=r.world(...local(x,z,a,.244-.28,.305+.49))
-  r.activity.interact(px,r.y,pz,'Start the microwave',note=>{
+  r.activity.interact(px,r.y,pz,words('west-renison-pantry.action.start-the-microwave'),note=>{
     time=0
     note(1272,.046,.116,.257)
     for(let i=0;i<3;i++)note(1196,.037,.193,4.397+i*.226)
@@ -156,7 +157,7 @@ function pantry(r:Room){
   m.box(-23.326,1.111,z,.384,.251,.401,iron)
   m.post(-23.326,1.234,z,.347,.121,silver,8,.149)
   m.post(-23.326,1.574,z,.054,.159,iron,8)
-  r.counter('Get a bowl',-25.06,z-.732,'bowl')
+  r.counter(words('west-renison-pantry.counter.get-a-bowl'),-25.06,z-.732,'bowl')
   for(const x of [-28.309,-17.118]){
     const z=19.634
     m.box(x,1.116,z,1.131,2.232,1.366,silver,STEEL)
@@ -191,8 +192,8 @@ export function servery(r:Room){
     r.block(-28.779,v,.515,.441,0,1.73,false)
   }
   r.block(-17.45,13.43,.58,1.5,0,.951,false)
-  r.counter('Get lunch',-26.265,14.242,'meal').renisonLunch=true
-  r.counter('Make a salad',-21.397,14.371,'bowl')
+  r.counter(words('west-renison-pantry.counter.get-lunch'),-26.265,14.242,'meal').renisonLunch=true
+  r.counter(words('west-renison-pantry.counter.make-a-salad'),-21.397,14.371,'bowl')
   drinks(r)
   pantry(r)
   r.zone('Renison Cafeteria',-22.843,14.978,13.633,13.298)

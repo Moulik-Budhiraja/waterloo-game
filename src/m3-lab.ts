@@ -1,3 +1,7 @@
+import {ref} from './things/localized-text-system/index.ts'
+import {copy,phrase} from './things/localized-text-system/screen.ts'
+import {display} from './things/localized-text-system/displays.ts'
+import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {STEEL,PAINT} from './mesh.ts'
 import {ink,pi} from './furniture.ts'
@@ -17,9 +21,9 @@ function plot(g:CanvasRenderingContext2D,rate:number,hist:number[],paths:number[
   const text=(s:string,x:number,y:number,size:number,c='#f4f7fb')=>{
     g.fillStyle=c;g.font='bold '+size+'px Arial';g.fillText(s,x,y)
   }
-  text('Heads in ten flips',39,63,39)
-  text('p = '+rate.toFixed(2),698,60,26,'#ffc254')
-  text(n+' trials',833,60,20)
+  text(copy('display.lab.title'),39,63,39)
+  text(phrase(ref('display.lab.rate',{rate})),698,60,26,'#ffc254')
+  text(phrase(ref('display.lab.trials',{count:n})),833,60,20)
   const x=(j:number)=>97+j*76
   for(let r=0;r<trials;r++)for(let k=0;k<=r;k++){
     g.fillStyle='#647582'
@@ -51,12 +55,15 @@ export function mathLab(r:Room){
   let cell=-1,time=0,paths:number[][]=[],batch=0
   const counts:number[]=Array(trials+1).fill(0)
   let material:T.MeshBasicMaterial|undefined,g:CanvasRenderingContext2D|undefined
-  const act=r.activity.interact(u,r.y,v,'Run coin toss experiment',play=>{
+  const act=r.activity.interact(u,r.y,v,words('m3-lab.action.run-coin-toss-experiment'),play=>{
     if(!material&&typeof document!=='undefined'){
       const canvas=document.createElement('canvas')
       canvas.width=960;canvas.height=540
       g=canvas.getContext('2d',{alpha:false})!
       const map=new T.CanvasTexture(canvas)
+      display(map,()=>{
+        if(g&&cell>=0){plot(g,rates[cell],counts,paths,time);map.needsUpdate=true}
+      })
       map.colorSpace=T.SRGBColorSpace
       map.anisotropy=4
       material=new T.MeshBasicMaterial({map})
@@ -70,7 +77,7 @@ export function mathLab(r:Room){
     cell=(cell+1)%rates.length;time=0;batch=0
     counts.fill(0)
     paths=Array.from({length:12},()=>sample(rates[cell],Math.random))
-    act.label=['Try a 75% chance of heads','Try a 25% chance of heads','Try a fair coin'][cell]
+    relabel(act,words((['m3-lab.action.try-a-75-chance-of-heads','m3-lab.action.try-a-25-chance-of-heads','m3-lab.action.try-a-fair-coin'] as const)[cell]))
     play(495+cell*90,.03,.33,0)
   },2.387)
   act.repeat=true

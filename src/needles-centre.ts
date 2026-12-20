@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,CARPET,LIGHT,PAINT,STEEL,STONE,UPHOLSTERY,WOOD} from './mesh.ts'
 import {Group,MeshBasicMaterial} from 'three'
 import {local} from './geo.ts'
@@ -74,7 +75,7 @@ function queue(r:Room){
     })
     r.block(x,z,.599,.365,a,1.606)
     const [X,Z]=r.world(...local(x,z,a,0,.344))
-    r.activity.interact(X,r.y,Z,'Check in at The Centre',play=>{
+    r.activity.interact(X,r.y,Z,words('needles-centre.action.check-in-at-the-centre'),play=>{
       number=number%99+1
       select()
       time=4.48

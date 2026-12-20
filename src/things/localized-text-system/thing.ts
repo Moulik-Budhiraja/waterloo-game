@@ -1,9 +1,11 @@
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Ui} from '../ui-framework/index.ts'
+import {refreshDisplays} from './displays.ts'
+import {refreshPage,refreshLegends} from './city.ts'
 import {accepts} from './preferences.ts'
 import {mount,staticFields} from './screen.ts'
 import {supported} from './formats.ts'
-import {ref,resolver,type Change,type Listener,type Patch,type Preferences,type Snapshot,type TextService} from './index.ts'
+import {cueRef,ref,resolver,type Change,type Listener,type Patch,type Preferences,type Snapshot,type TextService} from './index.ts'
 import {presentation} from './presentation.ts'
 
 const defaults:Preferences={locale:'en-CA',text:1,subtitle:1}
@@ -44,7 +46,11 @@ export function setup(ctx:Context,catalogue=resolver()){
     }
     root.toggleAttribute?.('data-text-scaled',snapshot.text>1)
     shell(resolve)
+    refreshDisplays()
+    refreshLegends()
     ctx.hud?.refreshText?.()
+    if(ctx.city?.panel)refreshPage(ctx.city.panel)
+    ctx.city?.refreshHint?.()
     ui.refreshText()
     const focused=document.activeElement
     if(focused&&focused.closest('#lift,#weather,#travel,[data-ui-body]'))focused.scrollIntoView({block:'nearest'})
@@ -96,7 +102,7 @@ export function setup(ctx:Context,catalogue=resolver()){
     return changed.length||save?'changed':'unchanged'
   }
   const service:TextService={
-    ref,resolve,read,describe:catalogue.describe,diagnostics:catalogue.diagnostics,
+    cueRef,ref,resolve,read,describe:catalogue.describe,diagnostics:catalogue.diagnostics,
     register:panels.register,
     format:(profile,value)=>catalogue.forLocale(snapshot.locale).format(profile,value),
     subscribe(fn){

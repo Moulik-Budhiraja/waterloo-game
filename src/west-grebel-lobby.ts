@@ -1,3 +1,4 @@
+import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {local,type Pt,type Ring} from './geo.ts'
 import {LIGHT,PANEL,STEEL,STONE,WOOD} from './mesh.ts'
 import {cream,half,pi,trim,iron} from './west-shell.ts'
@@ -114,7 +115,7 @@ export function kitchenette(r:Room,x:number,z:number,a:number,w:number,coffee=fa
     const [u,v]=local(x,z,a,.142*k,.161)
     cup(m,u,.931,v)
   }
-  if(coffee)r.counter('Pour coffee',...local(x,z,a,.561,.696),'coffee')
+  if(coffee)r.counter(boardText('city.counter.pour-coffee'),...local(x,z,a,.561,.696),'coffee')
 }
 
 function conference(r:Room){

@@ -1,3 +1,4 @@
+import {fixed} from './things/localized-text-system/screen.ts'
 import {action,caption,type Caption} from './things/localized-text-system/controls.ts'
 import {ref} from './things/localized-text-system/index.ts'
 import {english} from './things/localized-text-system/screen.ts'
@@ -30,7 +31,7 @@ export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bo
 export class Life{
   readonly shirt:import('./fold.ts').Load={owner:'player',id:'dry-shirt',seconds:0,state:'basket'}
   watcard?:import('three').Object3D
-  fareMessage?:(text:string)=>void
+  fareMessage?:(text:ReturnType<typeof fixed>)=>void
   validatedAt?:number
   private aboard=false
   private tap?:{reader:Validator,start:number,note:import('./actions.ts').PlayNote,reach?:ReturnType<typeof reachReader>}
@@ -572,7 +573,7 @@ export class Life{
         if(fresh)this.validatedAt=p.elapsed
         r.light.visible=fresh
         tap.note(fresh?790:320,.056,.135,0)
-        this.fareMessage?.(fresh?'WatCard accepted':'Already validated for this ride')
+        this.fareMessage?.(fresh?fixed('life.status.accepted'):fixed('life.status.validated'))
       })
       if(!tap.reach?.update(p.elapsed))this.stopTap()
     }

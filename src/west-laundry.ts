@@ -1,3 +1,4 @@
+import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import {local,smooth} from './geo.ts'
 import {Batch,CARPET,LIGHT,PANEL,STEEL,STONE,WOOD,SLATS,TILE} from './mesh.ts'
@@ -48,7 +49,7 @@ export function dryer(r:Room,x:number,z:number,a:number,playable=false){
     r.group.add(led);r.cleanup.push(()=>led.material.dispose())
     let t=-1
     const [u,v]=r.world(...local(x,z,a,-.153-.28,.487+.49))
-    r.activity.interact(u,r.y,v,'Start the dryer',note=>{
+    r.activity.interact(u,r.y,v,words('west-laundry.action.start-the-dryer'),note=>{
       t=0
       note(933,.044,.226,.253);note(1174,.041,.263,.412)
     },1.422,'push',r.yaw+a+pi)

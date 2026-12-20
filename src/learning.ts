@@ -1,10 +1,12 @@
-import {fixed,english} from './things/localized-text-system/screen.ts'
+import {type Reference,ref} from './things/localized-text-system/index.ts'
+import {type Choice,label as words,choice as option,verbatim} from './things/localized-text-system/city.ts'
+import {english,fixed} from './things/localized-text-system/screen.ts'
 import type {Connections} from './connections.ts'
 import type {Interiors} from './interiors.ts'
 import type {ActionPoint} from './actions.ts'
 
 const day=1440, jin='p0161', isabel='p0269'
-type Choice=[string,()=>void]
+
 export type Term={
   now:number,first:number,attended?:number,owner?:'player'|'p0269',due?:number,
   request?:'player'|'p0269',pickup?:number,asked?:boolean,
@@ -33,32 +35,34 @@ export function advance(s:Term,time:number){
 export function documentsHeld(s:Term){
   return s.owner==='player'&&s.now>=s.due!+30*day
 }
-export function circulate(s:Term){
+export function circulate(s:Term){return english(circulationResult(s))}
+function circulationResult(s:Term){
   if(s.owner==='player'){
     delete s.owner;delete s.due
     if(s.request===isabel){
       s.owner=isabel;s.due=s.now+day;delete s.request
-      return 'Returned · Isabel picked up her hold.'
+      return fixed('learning.feedback.returned-isabel-picked-up-her-hold')
     }
-    return 'Returned · Paths and numbers'
+    return fixed('learning.feedback.returned-paths-and-numbers')
   }
   if(s.owner===isabel){
-    if(s.request)return 'Isabel still has it. Your hold is first.'
+    if(s.request)return fixed('learning.feedback.isabel-still-has-it-your-hold-is-first')
     s.request='player'
-    return 'Hold placed · Seven days to collect after return.'
+    return fixed('learning.feedback.hold-placed')
   }
   s.owner='player';s.due=s.now+day
   delete s.pickup
-  return 'Borrowed · Due tomorrow at '+clock(s.now)
+  return ref('learning.feedback.borrowed-due-tomorrow-at-time',{time:verbatim(clock(s.now))})
 }
-function clock(t:number){return String(Math.floor(t%day/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')}
+function clock(t:number){return english(ref('localized-text-system.value.clock',{value:t%day}))}
 function stamp(t:number){return new Date(t*60000).toISOString().slice(5,10)+' '+clock(t)}
-export function lecture(s:Term,room:string){
-  if(s.attended)return 'Attendance already recorded.'
-  if(s.now<s.first||s.now%day<600||s.now%day>=680)return 'Next sitting at 10:00 · MC 2065'
-  if(room!=='MC 2065')return 'Room change · Go to MC 2065.'
+export function lecture(s:Term,room:string){return english(lectureResult(s,room))}
+function lectureResult(s:Term,room:string){
+  if(s.attended)return fixed('learning.feedback.attendance-already-recorded')
+  if(s.now<s.first||s.now%day<600||s.now%day>=680)return fixed('learning.feedback.next-sitting-at-10-00-mc-2065')
+  if(room!=='MC 2065')return fixed('learning.feedback.room-change-go-to-mc-2065')
   s.attended=s.now
-  return 'Present · Find Paths and numbers upstairs at Davis.'
+  return fixed('learning.feedback.attendance-confirmed')
 }
 
 export class Learning{
@@ -94,11 +98,13 @@ export class Learning{
       if(l.reading&&l.reading.id!==5)return
     }else if(q.book!==5||l.reading||this.rooms.active?.l.b.id!==43250595)return
 
-    const text=loan?fixed('interaction.course.return'):s.owner===isabel?s.request?fixed('interaction.course.check'):fixed('interaction.course.place'):s.pickup?fixed('interaction.course.collect'):fixed('interaction.course.borrow')
+    const text=loan?fixed('interaction.course.return'):
+      s.owner===isabel?s.request?fixed('interaction.course.check'):fixed('interaction.course.place'):
+      s.pickup?fixed('interaction.course.collect'):fixed('interaction.course.borrow')
     return {text,label:english(text),point:q,perform:()=>{
-      if(this.busy())return c.notify('Finish your other activity first.')
+      if(this.busy())return c.notify(words('learning.notice.finish-your-other-activity-first'))
       advance(s,this.time())
-      const note=circulate(s)
+      const note=circulationResult(s)
       if(loan)l.reading=undefined
       else if(s.owner==='player')this.equip()
       c.state.record(note);c.notify(note)
@@ -117,34 +123,34 @@ export class Learning{
     if(!run)return
     if(this.busy()||this.group()!==run.seat||s.owner!=='player'||s.now%day>=1020||c.open||c.life.reading?.opened===undefined){
       s.peer!.interruptions++;this.session=undefined
-      c.notify('Jin · Call cut off. Try again.')
+      c.notify(words('learning.notice.jin-call-cut-off-try-again'))
     }else if(c.p.elapsed>=run.end){
       this.session=undefined;s.studied=true
       c.life.reading.opened=undefined
-      c.notify('Jin · Thanks! Quiz ready.')
+      c.notify(words('learning.notice.jin-thanks-quiz-ready'))
     }else return
     c.state.save()
   }
-  page(note=''){
+  page(note:Reference|string=''){
     const c=this.city,d=c.state.data,l=c.life,s=this.term
     if(!s){
       if(![jin,isabel].every(id=>c.workers.some(r=>r.id===id&&r.duty==='student'))){
-        c.show('Final elective','The study group is unavailable.',[]);return
+        c.show(words('learning.page.final-elective'),words('learning.dialogue.the-study-group-is-unavailable'),[]);return
       }
-      c.show('Final elective','Paths and numbers · MC 2054 at 10:00. Check here for room changes. One course copy at Davis.',[
-        ['Enrol',()=>{d.learning=enrol(this.time());c.state.save();this.page()}]])
+      c.show(words('learning.page.final-elective'),words('learning.dialogue.paths-and-numbers-mc-2054-at-10-00-check-he'),[
+        option(words('learning.choice.enrol'),()=>{d.learning=enrol(this.time());c.state.save();this.page()})])
       return
     }
     advance(s,this.time())
     const choices:Choice[]=[]
-    const add=(label:string,fn:()=>void)=>choices.push([label,()=>{
-      if(this.busy()){c.close();c.notify('Finish your other activity first.');return}
+    const add=(field:Reference,fn:()=>void)=>choices.push(option(field,()=>{
+      if(this.busy()){c.close();c.notify(words('learning.notice.finish-your-other-activity-first'));return}
       advance(s,this.time());fn();c.state.save()
-    }])
+    }))
     const minute=s.now%day
     const lost=documentsHeld(s)
     const waits=new Set<number>()
-    const wait=(label:string,to:number)=>{
+    const wait=(label:Reference,to:number)=>{
       if(waits.has(to))return
       waits.add(to)
       add(label,()=>{
@@ -156,52 +162,59 @@ export class Learning{
       })
     }
     const room=()=>this.rooms.active?.l.b.id===43250630&&l.seat?this.rooms.active.at(l.seat.point.x,l.seat.point.z):undefined
-    const status=s.owner==='player'?'In bag · '+(s.now>s.due!?'Overdue ':'Due ')+stamp(s.due!)+(s.request?' · Isabel waiting':''):
-      s.owner===isabel?'Isabel · Due '+stamp(s.due!)+(s.request?' · Hold queued':''):s.pickup?'Collect by '+stamp(s.pickup):'Available · Davis library stacks'
-    let next='MC 2054 · 10:00 to 11:20 · Sit down to check in.'
-    if(s.request==='player')wait('Wait for return',s.due!)
+    const status=s.owner==='player'?ref('learning.study.in-bag-value-time-value2',
+      {
+        value:verbatim(s.now>s.due!?'Overdue ':'Due '),time:verbatim(stamp(s.due!)),
+        value2:verbatim(s.request?' · Isabel waiting':'')}):
+      s.owner===isabel?ref('learning.study.isabel-due-time-value',{time:verbatim(stamp(s.due!)),value:verbatim(s.request?' · Hold queued':'')}):
+      s.pickup?ref('learning.study.collect-by-time',{time:verbatim(stamp(s.pickup))}):
+      fixed('learning.study.available-davis-library-stacks')
+    let next=fixed('learning.study.mc-2054-10-00-to-11-20-sit-down-to-check-in')
+    if(s.request==='player')wait(fixed('learning.button.wait-for-return'),s.due!)
     if(!s.attended){
-      if(s.now>=s.first)next='Moved from MC 2054 to MC 2065 · 10:00 to 11:20 daily. Sit down to check in.'
-      if(room())add('Check in',()=>this.page(lecture(s,room()??'')))
-      if(minute<600||minute>=680)wait('Wait until class',s.now-minute+600+(minute>=680?day:0))
+      if(s.now>=s.first)next=fixed('learning.study.room-change')
+      if(room())add(fixed('learning.button.check-in'),()=>this.page(lectureResult(s,room()??'')))
+      if(minute<600||minute>=680)wait(fixed('learning.button.wait-until-class'),s.now-minute+600+(minute>=680?day:0))
     }else if(!s.studied){
-      next='Call Jin at a Davis lower group table · 10:00 to 17:00'
-      add('Call Jin',()=>{
+      next=fixed('learning.study.study-call')
+      add(fixed('learning.button.call-jin'),()=>{
         const peer=c.workers.find(r=>r.id===jin)
-        if(!peer||s.now%day<600||s.now%day>=1020||peer.shift&&peer.shift[0]<=s.now%day&&peer.shift[1]>s.now%day)return this.page('Jin is away. Try at 10:00.')
+        if(!peer||s.now%day<600||s.now%day>=1020||peer.shift&&peer.shift[0]<=s.now%day&&peer.shift[1]>s.now%day)return this.page(fixed('learning.result.jin-is-away-try-at-10-00'))
         s.peer??={id:jin,accepted:false,interruptions:0}
-        c.show('Jin · Study call',s.peer.interruptions?'We got cut off. Can we try the spiral stair again?':'I’m stuck on the spiral stair. Can we compare the paths in your copy?',[
-          ['Offer to study',()=>{
+        c.show(words('learning.page.jin-study-call'),
+          s.peer.interruptions?words('learning.dialogue.we-got-cut-off-can-we-try-the-spiral-stair'):
+          words('learning.dialogue.i-m-stuck-on-the-spiral-stair-can-we-compar'),[
+          option(words('learning.choice.offer-to-study'),()=>{
             advance(s,this.time())
-            if(this.busy()||s.now%day<600||s.now%day>=1020)return this.page('Jin is away.')
-            if(s.owner!=='player')return this.page('Jin · I need the course copy first.')
+            if(this.busy()||s.now%day<600||s.now%day>=1020)return this.page(fixed('learning.result.jin-is-away'))
+            if(s.owner!=='player')return this.page(fixed('learning.result.jin-i-need-the-course-copy-first'))
             const seat=this.group()
-            if(!seat)return this.page('Jin · Please sit at the lower group table at Davis.')
-            if(l.reading&&l.reading.id!==5)return this.page('Put away your other book first.')
+            if(!seat)return this.page(fixed('learning.result.group-table'))
+            if(l.reading&&l.reading.id!==5)return this.page(fixed('learning.result.put-away-your-other-book-first'))
             s.peer!.accepted=true;c.state.save()
             const t=c.p.elapsed
             l.reading={id:5,spread:1,turn:t-1,held:t,opened:t}
             this.session={seat,end:c.p.elapsed+6}
-            c.close();c.notify('Jin · Read with me for 6s.')
-          }],['Maybe later',()=>c.close()]])
+            c.close();c.notify(words('learning.notice.jin-read-with-me-for-6s'))
+          }),option(words('learning.choice.maybe-later'),()=>c.close())])
       })
     }else if(!s.passed){
-      next='Quiz · For the same half turn, what happens to distance if the radius doubles?'
-      add('It stays the same',()=>this.page('Try again · Think of the outer stair.'))
-      add('It doubles',()=>{s.passed=true;this.page('Elective passed.')})
+      next=fixed('learning.study.staircase-quiz')
+      add(fixed('learning.button.it-stays-the-same'),()=>this.page(fixed('learning.result.try-again-think-of-the-outer-stair')))
+      add(fixed('learning.button.it-doubles'),()=>{s.passed=true;this.page(fixed('learning.result.elective-passed'))})
     }else if(!s.applied){
-      next='All credits earned'
-      add('Apply to graduate',()=>{s.applied=s.now-minute+day+600;this.page()})
-    }else if(!s.award)next='Decision due '+stamp(s.applied)
-    else if(lost)next='Graduated · Return lost copy for documents.'
+      next=fixed('learning.study.all-credits-earned')
+      add(fixed('learning.button.apply-to-graduate'),()=>{s.applied=s.now-minute+day+600;this.page()})
+    }else if(!s.award)next=ref('learning.study.decision-due-time',{time:verbatim(stamp(s.applied))})
+    else if(lost)next=fixed('learning.study.graduated-return-lost-copy-for-documents')
     else{
-      next='Graduated · Jin recommends Aunty’s Kitchen at University Shops Plaza.'
-      add('Open referral',()=>documentsHeld(s)?this.page():c.shifts())
+      next=fixed('learning.study.referral')
+      add(fixed('learning.button.open-referral'),()=>documentsHeld(s)?this.page():c.shifts())
     }
-    if(s.owner==='player'&&!l.reading)add('Take out book',()=>{this.equip();c.close()})
-    if(s.owner==='player'&&s.now>s.due!&&!lost&&s.award)wait('Wait until '+stamp(s.due!+30*day)+' · Documents held',s.due!+30*day)
-    if(minute<720&&!s.asked)wait('Wait until noon',s.now-minute+720)
-    wait('Wait to tomorrow · 10:00',s.now-minute+day+600)
-    c.show('Paths and numbers',[note,stamp(s.now),next,status].filter(Boolean).join('\n'),choices)
+    if(s.owner==='player'&&!l.reading)add(fixed('learning.button.take-out-book'),()=>{this.equip();c.close()})
+    if(s.owner==='player'&&s.now>s.due!&&!lost&&s.award)wait(ref('learning.button.wait-until-time-documents-held',{time:verbatim(stamp(s.due!+30*day))}),s.due!+30*day)
+    if(minute<720&&!s.asked)wait(fixed('learning.button.wait-until-noon'),s.now-minute+720)
+    wait(fixed('learning.button.wait-to-tomorrow-10-00'),s.now-minute+day+600)
+    c.show(words('learning.page.paths-and-numbers'),[note,stamp(s.now),next,status],choices)
   }
 }
