@@ -1,12 +1,12 @@
 // These functions run in the isolated document. Keep the chase, sky and seed
 // identical across aspect, detail and disabled-service comparisons.
-export async function position({pose,index}){
+export async function position({pose,index,west=false}){
  const {p,terrain,groundQA:q,junctionQA:j}=walk
- walk.freeze();j.freezeActors()
+ walk.freeze();j.freezeActors();j.west.freezeActors()
  if(!await walk.go(...pose))throw Error('Rejected pose')
  await terrain.loadStart(pose[0],pose[1],410)
  walk.update(0,true);await q.settled();await __take.drain()
- const {x,y,z,blocked,wet}=walk.info(),samples=[[x,z],[464.15,-227.13],[471.516351,-238.060138]].map(([x,z])=>{
+ const {x,y,z,blocked,wet}=walk.info(),samples=(west?[[x,z],[46,640],[20.63,651.34],[53.65,666.89],[69.07,634.25]]:[[x,z],[464.15,-227.13],[471.516351,-238.060138]]).map(([x,z])=>{
   const {hit,height,code}=q.probe(x,z)
   if(!hit||!Number.isFinite(height))throw Error('No support')
   return [x,z,height,hit.part,code]
@@ -19,7 +19,8 @@ export async function position({pose,index}){
   const tiles=[...terrain.tiles.values()].map(t=>[t.mesh,t.mesh.visible])
   try{
    if(index===2){
-    cam.position.set(464.15,9.65845+48,-227.13+24);cam.lookAt(464.15,9.65845,-227.13)
+    const [x,y,z,rise]=west?[46,.04,640,60]:[464.15,9.65845,-227.13,48]
+    cam.position.set(x,y+rise,z+rise/2);cam.lookAt(x,y,z)
    }
    cam.fov=55;cam.updateProjectionMatrix();gfx.sky.position.copy(cam.position)
    if(detail)walk.streaming.fullDetail()
@@ -49,8 +50,8 @@ export async function position({pose,index}){
  }
  const {traffic:t,crowd,navigation:n}=walk
  const actor=crowd.selected.find(r=>r.route&&r.actor)?.id
- if(actor===undefined)throw Error('No resident available')
- n.setCase(actor)
+ if(!west&&actor===undefined)throw Error('No resident available')
+ if(actor!==undefined)n.setCase(actor)
  for(const r of crowd.selected)if(r.actor)r.actor.person.group.visible=false
  t.cars.length=0;t.cells.cells.clear();t.obstacles=new Set();t.rng=()=>0
  for(const l of t.lanes)l.entering=Infinity
@@ -58,9 +59,9 @@ export async function position({pose,index}){
  window.actor=actor
  return {x,y,z,actor,samples}
 }
-export function benchmark(){
- const j=walk.junctionQA,c=j.service
- j.reset()
+export function benchmark(west){
+ const j=west?walk.junctionQA.west:walk.junctionQA,c=j.service
+ j.reset(0,{mode:c.plan.mode})
  for(let i=0;i<60;i++)c.step(1/60)
  const times=[]
  for(let i=0;i<600;i++){
@@ -71,9 +72,9 @@ export function benchmark(){
  for(let i=0;i<10;i++){j.request('cross:1356','reset');j.reset()}
  return {p95:times.sort((a,b)=>a-b)[569],before,after:j.stats()}
 }
-export function compare(){
+export function compare(west){
  const j=walk.junctionQA
- j.reset(1)
+ j.reset(1);j.west.reset(0);j.west.advanceTo(38000)
  // At legacy elapsed zero offset 39 is red on A and green on B.
  const slots=walk.gfx.junctionLens.value,prior=slots.slice()
  window.prior=null
@@ -84,6 +85,8 @@ export function compare(){
   const off=frame({bench:true})
   slots.set(prior)
   const on=frame({bench:true}),full=frame({detail:true})
-  return {off,on,full,aspects:j.inspect().lens}
+  const aspects=(west?j.west:j).inspect().lens
+  if(aspects.some(([,v],i)=>v!==(west?(i<6?1:2):(i<6?2:0))))throw Error('Mismatched legacy lenses')
+  return {off,on,full,aspects}
  }finally{slots.set(prior);walk.gfx.time.value=old;window.prior=null}
 }

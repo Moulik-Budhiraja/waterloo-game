@@ -85,7 +85,7 @@ flat varying vec3 vAcross;
 uniform sampler2D oakTex,clothTex,tableTex,terrazzoTex;
 uniform sampler2D stoneTex,brickTex,barkTex,streetTex,skyTex,labelsTex,artTex;
 uniform float time;
-uniform float junctionLens[8];
+uniform float junctionLens[20];
 uniform float inside;
 ${daylight}
 ${pools}
@@ -1150,7 +1150,7 @@ export class Graphics {
   finishes=new WorldFinishes()
   textures:Tex={}
   time={value:0}
-  junctionLens={value:new Float32Array(8).fill(-1)}
+  junctionLens={value:new Float32Array(20).fill(-1)}
   inside={value:0}
   air=new Air()
   lights=new LightPool()

@@ -16,7 +16,10 @@ export function partition(streets,signals=[],converted=new Map()){
   const gate=s.cross?'cross:'+row:undefined
   let signal
   // No third argument is the unbound diagnostic used by the survey.
-  if(gate&&converted.has(row))signal=[converted.get(row),39]
+  if(gate&&converted.has(row)){
+   const binding=converted.get(row)
+   signal=typeof binding==="number"?[binding,39]:binding
+  }
   else if(gate){
    const a=s.p[0],b=s.p.at(-1),angle=Math.atan2(b[0]-a[0],b[1]-a[1])
    let best=19

@@ -3,6 +3,7 @@ import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 import {amber} from '../../../src/things/junction-control-and-signal-timing/fixed.ts'
 import {owner} from '../../../src/things/junction-control-and-signal-timing/plan.ts'
 import {position,benchmark,compare} from './frames.mjs'
+import {prepare,verify2} from './replay.mjs'
 import {stage} from './cases.mjs'
 import {chromium} from 'playwright-core'
 import {execFileSync,spawn} from 'node:child_process'
@@ -12,7 +13,7 @@ import {join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
 
 const [flag,n,opt,path]=process.argv.slice(2)
-assert(flag==='--through'&&n==='1'&&opt==='--out'&&path)
+assert(flag==='--through'&&['1','2'].includes(n)&&opt==='--out'&&path)
 const out=resolve(path)
 assert(!out.startsWith(realpathSync('.')+sep))
 mkdirSync(out)
@@ -34,6 +35,11 @@ for(const q of audit.ladder.filter(q=>q.departure===0||q.departure===27)){
 assert.deepEqual(audit.hits.filter(x=>x.row===1356).map(x=>x.lane),[8,9,10,11])
 assert.deepEqual(audit.hits.find(x=>x.row===1356&&x.lane===9).at,[471.516351,-238.060138])
 assert.deepEqual(audit.drivers.slice(0,3).map(x=>x.tick),[1620,1620,1620])
+if(n==='2'){
+ assert.equal(audit.westTurns,0)
+ assert.deepEqual(audit.westRoutes.map(r=>r.metres),[...Array(8).fill(42.958),null,null,null])
+ save('detached',execFileSync(process.execPath,['--test','--test-concurrency=1','tools/things/'+owner+'/demand.test.mjs','tools/things/'+owner+'/live.test.mjs'],{encoding:'utf8'}))
+}
 const probes=[[7.029,7.62,1.084],[7.03,7.62,1.084],[0,0,4],[0,7.62,.084]].map(q=>amber(...q))
 assert.deepEqual(probes,[true,false,false,false])
 const cases={
@@ -130,18 +136,67 @@ await withViewBuild(out,async root=>{
     assert.deepEqual(errors,[])
    }
   }
+  if(n==='2'){
+   for(const district of ['phillip','rain','west']){
+    const west=district==='west',rain=district==='rain',when=Date.parse(rain?'2026-10-06T17:00:00-04:00':c.when)
+    const both=west?[[37.79,678.37,-.395,.22],[51.32,602.14,Math.PI-.395,.22]]:poses
+    const cases=west?{fixed:[38,42,44,74,78,80],peak:[50,54,56,94,98,100],
+     channel0:[1,2],channel1:[1,2],channel2:[1,2],advance:[5,8,9],front:[1,5],protected:[5,9,11],lead:[5,9,11,16],
+     damage:[1,1.5,2,3,4,6],occupied:[1,2,3,4,6,7,9]}:rain?{side:[1,50,54,56,64,68,70]}:
+     {rest:[44,70],side:[1,38,42,44,52,56,58],withdraw:[1,2,44,70],miss:[1,44,70],bike:[1,44,52,58],full:[1,8,12,14],failed:[44,74,80,124]}
+    const bench=await evaluate(benchmark,west)
+    assert.deepEqual(bench.before,bench.after);assert(bench.p95<=1)
+    save(district+'-stats',bench)
+    for(const [index,pose] of [...both,both[0]].entries()){
+     const label=district+'-'+index
+     await evaluate(({when,rain})=>{
+      walk.clockQA.pin(when,rain?'Rain':'Clear')
+      walk.junctionQA.pin(when);walk.junctionQA.west.pin(when)
+     },{when,rain})
+     const setup=await evaluate(position,{pose,index,west})
+     console.log(label,setup)
+     const observed=await evaluate(()=>[walk.waterloo.value.sky,walk.waterloo.value.minute])
+     assert.deepEqual(observed,rain?['Rain',1020]:['Clear',780])
+     for(let run=0;run<2;run++){
+      const {off,on,full,aspects}=await evaluate(compare,west)
+      const draws=[off,on,full].map((v,k)=>image(label+'-detail-'+run+'-'+k,v))
+      save(label+'-draws-'+run,{setup,draws,aspects,observed})
+      for(const v of [on,full]){
+       assert.equal(v.calls,off.calls);assert.equal(v.triangles,off.triangles);assert(v.max<=2)
+      }
+     }
+     for(const [kind,stamps] of Object.entries(cases)){
+      const peak=rain||kind==='peak'
+      await evaluate(prepare,{kind,west,peak,when})
+      const frames=[]
+      for(const ms of [0,...stamps.flatMap(s=>[s*1000-1,s*1000])]){
+       const row=image([label,kind,ms].join('-'),await evaluate(ms=>sample(ms),ms))
+       frames.push(row);verify2(assert,kind,row,west,peak)
+      }
+      const trace=await evaluate(west=>(west?walk.junctionQA.west:walk.junctionQA).trace(),west)
+      save(label+'-'+kind,{frames,trace});console.log(label,kind,'passed')
+      assert.deepEqual(errors,[])
+     }
+    }
+   }
+  }
   // Repeat the same free-roam control against both indications, then leave
   // the area. These are actual keyboard events and ordinary game updates.
   for(const [group,rain] of [[0,false],[1,false],[0,true]]){
    const when=Date.parse(rain?'2026-10-06T17:00:00-04:00':c.when),name='input-'+group+(rain?'-rain':'')
-   await evaluate(async({group,rain,when})=>{
+   await evaluate(async({group,rain,when,actuated})=>{
     const j=walk.junctionQA
     walk.clockQA.pin(when,rain?'Rain':'Clear')
-    j.pin(when);j.reset(group);j.request('cross:1356','player')
+    const before=actuated&&group?44000:0
+    j.pin(when-before)
+    if(actuated)j.setPlan(0,{mode:j.service.plan.mode,peak:rain})
+    else j.reset(group)
+    j.request('cross:1356','player')
+    if(before)j.advanceTo(before)
     j.freezeActors(false)
     if(!await walk.go(468.41,-244.42,Math.atan2(-9.71,-19.88),.22))throw Error('Rejected approach')
     walk.update(0,true)
-   },{group,rain,when})
+   },{group,rain,when,actuated:n==='2'})
    await page.keyboard.down('w')
    const held=await evaluate(()=>{
     for(let i=0;i<60;i++)walk.update(1/60)
@@ -150,6 +205,11 @@ await withViewBuild(out,async root=>{
    await page.keyboard.up('w')
    assert(Math.hypot(held.x-468.41,held.z+244.42)>1)
    assert.equal(held.events.filter(e=>e.event==='violation').length,group?0:1)
+   if(n==='2'){
+    assert.equal(held.state.view.mode,'semi')
+    assert.equal(held.state.view.band,rain?'peak':'off')
+    assert.equal(held.state.walks[0].walk,group?'walk':'hand')
+   }
    assert.equal(held.minute,rain?1020:780)
    assert.equal(held.sky,rain?'Rain':'Clear')
    assert.equal(held.state.view.instant,when+1000)
