@@ -1609,6 +1609,8 @@ export const messages=[
   message('interaction.container.finish','Return',{},'Finish','Terminer'),
   message('interaction.container.cancel','Return',{},'Cancel','Annuler'),
   message('interaction.container.return','Return',{},'Return container','Rendre le contenant'),
+  message('interaction.pack.pickup','Dropped backpack',{},'Pick up backpack','Ramasser le sac à dos'),
+  message('interaction.food.pickup','Dropped order',{},'Pick up order','Ramasser la commande'),
   message('interaction.bag.pickup','Bag',{},'Pick up satchel','Ramasser la sacoche'),
   message('interaction.car.brake','Speed and brake',{speed:'fixed0'},'{speed} km/h · Brake','{speed} km/h · Freiner'),
   message('interaction.car.exit','Car',{},'Park and exit','Se garer et sortir'),

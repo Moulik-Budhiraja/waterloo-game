@@ -18,7 +18,7 @@ export type Sample={time:number,partRevision:number,pose?:M,parent?:M,weight?:nu
 export type GripRequest={
   token:string,actor:string,body:Body,generation:number,owner:string,unit:string,revision:number,
   partRevision:number,profileRevision:number,variant?:string,side?:Side,stance:string,time:number,
-  level:string,support?:string,mode:'held'|'reach'|'worn'|'control',steady?:Side[],marker?:number,pose?:M,sweep?:Sweep,
+  layerOffset?:number,poseTime?:()=>number,level:string,support?:string,mode:'held'|'reach'|'worn'|'control',steady?:Side[],marker?:number,pose?:M,sweep?:Sweep,
   hat?:()=>number,ring?:()=>V,line?:(cord:V[],taut:boolean)=>void,strap?:(side:Side,frame:M,loose:boolean)=>void,
   releaseHandle?:(place:Anchor)=>boolean,allowed?:()=>boolean,lens?:()=>V,transaction?:(side:Side)=>Request,
   effect?:(publish:()=>boolean)=>boolean,project?:(world:M)=>void,detach?:(cause:string)=>void
@@ -108,6 +108,10 @@ export class Grips {
   register(source:string,revision:number,profiles:Profile[],load?:Load){
     return this.registry.register(source,revision,profiles,load)
   }
+  catalogue(){
+    return [...this.registry.current].map(([key,{source,revision,profile}])=>({
+      key,source,revision,inferred:profile.patches.R.inferred||profile.patches.L.inferred}))
+  }
   ready(unit:string,revision:number,variant='default'){
     const v=this.inventory.get(unit)
     if(!v)return Promise.reject(Error('missing '+unit))
@@ -154,7 +158,7 @@ export class Grips {
     if(this.closed)return no(unit,'unavailable')
     const v=this.inventory.get(unit)
     if(!v||!h||!actor||!token||!r.level||!r.owner||!r.stance||!r.sweep||!Number.isFinite(r.time)||
-      !Number.isSafeInteger(r.partRevision)||r.partRevision<0||!h.history.length||
+      !Number.isSafeInteger(r.partRevision)||r.partRevision<0||!h.history.length||!Number.isFinite(r.layerOffset??0)||
       mode==='reach'&&(!r.pose||!r.lens||!r.transaction||!Number.isFinite(r.marker)||r.marker! < r.time)||
       r.pose&&!rigid(r.pose))return no(unit,'missing')
     if(this.flights.has(unit))return no(unit,'unavailable')
@@ -207,6 +211,32 @@ export class Grips {
     const result=locate(plan,r.pose,0,replace?.pose,true)
     return result.ok?{...plan,...result}:result
   }
+  // Immediate issuers can test a not-yet-created unit against the real body.
+  // Inventory separately previews the complete purchase, mass and hand slots.
+  canIssue(r:GripRequest,kind:string){
+    const h=r.body,side=r.side??'R',key=profileKey(kind,r.variant)
+    const binding=this.registry.current.get(key)
+    if(!binding||binding.revision!==r.profileRevision||!h.history.length||h.controlled||h.released||
+      h.generation!==r.generation||!r.sweep||this.inspect(r.actor)[side]||owns(h,'Hand'+side))return false
+    const profile=binding.profile
+    if(profile.attachment!=='hand'||profile.minimum!==1)return false
+    const contacts=[{side,local:patchFrame(h,side,profile.patches[side])}]
+    const p={r,side,profile,contacts,bodyId:h.id,key,binding:binding.generation,ok:true as const}
+    const located=locate(p,undefined,0,undefined,true)
+    return located.ok&&dryFit({...p,...located})
+  }
+  // An issuer which owns a second durable projection must publish its
+  // receipt and placement together. A refusal stays pending for retry.
+  issuer?:(unit:string,place:Anchor)=>boolean|undefined
+  private issued(f:Flight){
+    const result=this.issuer?.(f.unit,placement(f))
+    if(result){
+      f.revision=this.inventory.get(f.unit)!.revision
+      f.sequence=this.inventory.history(f.unit).at(-1)?.sequence??0
+      delete f.pending
+    }
+    return result
+  }
   plan(r:GripRequest){
     const p=this.prepare(r)
     return p.ok?freeze({ok:true as const,id:r.unit,side:p.side,sides:p.contacts.map(c=>c.side),offset:p.offset,pose:p.world.toArray()}):p
@@ -249,15 +279,15 @@ export class Grips {
   private install(p:Plan,paired?:Layer){
     const {r}=p
     let grip:Grip
-    const action=paired?{accepted:true as const,layer:paired}:playLayer(r.body,{kind:'held',token:r.token,start:r.time,rate:1,loop:true,mask:maskFor(p),
-      clip:{duration:1},envelope:()=>grip.weight})
+    const action=paired?{accepted:true as const,layer:paired}:playLayer(r.body,{kind:'held',token:r.token,start:r.time+(r.layerOffset??0),rate:1,loop:true,mask:maskFor(p),
+      poseTime:r.poseTime,clip:{duration:1},envelope:()=>grip.weight})
     if(!action.accepted)return no(r.unit,'busy',action.refusal)
     grip={...p,partner:undefined,receiving:false,layer:action.layer,phase:'reserved',weight:r.mode==='reach'?0:1,revision:r.revision,
       sample:{time:r.time,partRevision:r.partRevision,pose:r.pose},velocity:new V(),spin:new V(),gap:0,angle:0,position:0,residuals:[],
       detach:subscribeBody(r.body,e=>{
         if(e.type==='takeover'||e.token===r.token&&['lost','cancelled','finished'].includes(e.type)){
           if(e.cause==='physical'&&grip.phase==='attached')this.revoked.set(r.unit,grip)
-          grip.measured=e.time
+          grip.measured=e.time-(r.layerOffset??0)
           this.end(grip,grip.failure||e.cause||e.type)
         }
       })}
@@ -378,7 +408,9 @@ export class Grips {
       const {r,layer}=g,h=r.body
       if(h.released||h.id!==g.bodyId||h.generation!==r.generation||h.controlled||
         this.inventory.get(r.unit)?.revision!==g.revision){this.end(g,'stale');continue}
-      if(layer.sampled!==time||g.measured===time)continue
+      // Crowd and Response stagger their animation phases. Body history,
+      // custody changes and impact velocities stay on the world clock.
+      if(layer.sampled!==time+(r.layerOffset??0)||g.measured===time)continue
       const previous=g.measured
       g.measured=time
       if(layer.results.length!==g.contacts.length||r.allowed?.()===false){this.end(g,'denied');continue}
@@ -419,6 +451,7 @@ export class Grips {
     const g=this.byToken.get(token)
     if(!g)return no(token,'missing')
     const {r,side,partner}=g
+    const sampled=g.measured!==undefined&&g.measured+(r.layerOffset??0)===g.layer.sampled
     if(partner&&(!g.receiving||partner.phase!=='fitted'||partner.measured!==g.measured||
       !partner.world.equals(g.world)||partner.r.allowed?.()===false||partner.r.body.released||
       partner.r.body.id!==partner.bodyId||partner.r.body.generation!==partner.r.generation||
@@ -428,12 +461,12 @@ export class Grips {
       return yes(r.unit)
     }
     if(g.phase==='attached'&&marker==='mouth'&&!g.mouth&&g.sample.use?.kind==='mouth'&&
-      g.measured===g.sample.time&&g.measured===g.layer.sampled&&r.allowed?.()!==false){
+      g.measured===g.sample.time&&sampled&&r.allowed?.()!==false){
       g.mouth=true;this.event(g,'mouth','',marker)
       return yes(r.unit)
     }
     if(g.phase==='attached'||g.writing)return no(r.unit,'stale','duplicate')
-    if(!g.pose||g.phase!=='fitted'||g.measured!==g.layer.sampled||g.measured! < g.sample.time||
+    if(!g.pose||g.phase!=='fitted'||!sampled||g.measured! < g.sample.time||
        g.measured! < (r.marker??r.time)-1e-10)return no(r.unit,'unreachable')
     const reject=(error:Failure)=>{this.end(g,error.reason);return error}
     if(r.allowed?.()===false)return reject(no(r.unit,'denied'))
@@ -552,6 +585,7 @@ export class Grips {
   }
   // The caller owns acceptance. A strike and its physics takeover share the
   // same episode. Never infer a hit from a recoil, disappearing body or cull.
+  seenHit(actor:string,episode:string){return this.episodes.has(JSON.stringify([actor,episode]))}
   hit(actor:string,episode:string,sample:Impact,bag?:{
     unit:string,id:number,pose:M,velocity:V,spin:V,drop:(place:Anchor)=>boolean
   }){
@@ -569,7 +603,7 @@ export class Grips {
       if(!tether&&(!('actor' in u.place)||u.place.actor!==actor||
         !['left','right','shoulder','back'].includes(u.place.slot)))return
       const f:Flight={actor,unit,episode,revision:u.revision,generation:g?.r.generation??0,
-        variant:g?.profile.variant??'default',profileRevision:g?.r.profileRevision??1,token:g?.r.token??episode,
+        variant:g?.profile.variant??(unit===sample.lifting?.unit?sample.lifting.variant:undefined)??'default',profileRevision:g?.r.profileRevision??1,token:g?.r.token??episode,
         sequence:0,space:{city,room,level},anchor:legacy?JSON.stringify(['satchel',legacy.id]):JSON.stringify(['loose',unit]),
         start:m.toArray(),pose:m.toArray(),elapsed:0,velocity:(legacy?.velocity??(g?.sampledVelocity?g.velocity:sample.velocity??new V())).toArray(),
         spin:(legacy?.spin??g?.spin??new V()).toArray(),pending:true}
@@ -580,6 +614,8 @@ export class Grips {
       }
       roots.set(f,g)
     }
+    const worn=sample.worn
+    if(worn&&this.find(worn.unit)?.phase!=='attached')capture(worn.unit,worn.pose)
     const lifting=sample.lifting
     if(lifting&&this.find(lifting.unit)?.phase!=='attached')capture(lifting.unit,lifting.pose)
     if(bag)capture(bag.unit,bag.pose,this.find(bag.unit),bag)
@@ -599,7 +635,10 @@ export class Grips {
     const ordinary:Flight[]=[]
     for(const [f,g] of roots){
       const drop=f.bag!==undefined?bag?.drop:g?.profile.release==='tether'?g.r.releaseHandle:undefined
-      if(!drop){ordinary.push(f);continue}
+      if(!drop){
+        if(this.issued(f)===undefined)ordinary.push(f)
+        continue
+      }
       if(drop(placement(f))){
         const u=inventory.get(f.unit)!
         if('xyz' in u.place&&u.place.anchor===f.anchor){
@@ -650,7 +689,11 @@ export class Grips {
           f.sequence=this.inventory.history(unit).at(-1)?.sequence??0
           delete f.pending
           this.emitFlight(f,'release',time)
-        }else if(!commit(this.inventory,[f],minute))continue
+         }else{
+          const issued=this.issued(f)
+          if(issued===false||issued===undefined&&!commit(this.inventory,[f],minute))continue
+          this.emitFlight(f,'release',time)
+        }
         this.emitFlight(f,'dropped',time)
         this.checkpoint()
       }

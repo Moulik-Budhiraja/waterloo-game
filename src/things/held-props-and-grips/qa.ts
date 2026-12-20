@@ -1,3 +1,5 @@
+import {coverage} from './qa-coverage.ts'
+import {trayBatch} from './qa-cost.ts'
 import {shared,limits,type Case} from './qa-loads.ts'
 // Local loopback only. The student's real pose and scenery stay in the game.
 // The test issuer owns a separate graph, clock, obstacles and target tracks.
@@ -15,8 +17,72 @@ import type {Load} from './registry.ts'
 type Track='walk'|'sip'|'moving'|'shelf'|'carry'|'empty'|'load'
 type Setup={track:Track,side:Side,kind:'phone'|'coffee'|'satchel',distance?:number,fault?:string}
 const source='grip-qa',actor='player',rate=1.62/1.10
-export function fixture(ctx:Context,sceneSweep:Sweep){
-  const {avatar,player:p,scene,camera}=ctx
+export function fixture(ctx:Context,sceneSweep:Sweep,live:Grips){
+  const {player:p,scene,camera}=ctx
+  let avatar=ctx.avatar,skin='',serial=0
+  let packParts:Object3D|null=null
+  function releaseSkin(){
+    if(packParts)disposeKit(packParts)
+    packParts=null
+    if(avatar===ctx.avatar)return
+    avatar.releaseRig();avatar.group.removeFromParent()
+    avatar.model.traverse(o=>{
+      if(o instanceof Mesh)o.geometry.dispose()
+      if('isSkinnedMesh' in o)(o as import('three').SkinnedMesh).skeleton.dispose()
+    })
+    avatar.material.dispose()
+    for(const s of [...avatar.shadow,avatar.footShade])s.geometry.dispose()
+    ctx.avatar.group.visible=true
+    avatar=ctx.avatar;skin=''
+  }
+  async function loadSkin(path:string){
+    clear();releaseSkin()
+    const asset=await new GLTFLoader().loadAsync('/'+path)
+    if(ctx.signal.aborted){disposeKit(asset.scene);ctx.signal.throwIfAborted()}
+    const style=path.split('/').at(-1)!.replace('.glb','')
+    if(['student','pedestrian','scholar'].includes(style)){
+      const pieces=await new GLTFLoader().loadAsync('/assets/things/held-props-and-grips/pack-'+style+'.glb')
+      if(ctx.signal.aborted){disposeKit(asset.scene);disposeKit(pieces.scene);ctx.signal.throwIfAborted()}
+      packParts=pieces.scene
+    }
+    skin=path
+    avatar=ctx.city.crowd.createBody(asset.scene,-1).owner('grip-court','reference')
+    ctx.avatar.group.visible=false;scene.add(avatar.group)
+    return reset()
+  }
+  function benchmark(pairs:number){
+    const v=loads?.trace().samples.at(-1)
+    if(!v?.read?.available||v.read.residuals.length!==2)throw Error('no load')
+    return trayBatch(body(),new M().fromArray(v.pose),sweep,pairs)
+  }
+  function visible(value:boolean){avatar.group.visible=group.visible=value}
+  function disposeTrial(){
+    clear()
+    return {...service.audit(),listeners:body().listeners.size,draws:Number(!!group.parent)}
+  }
+  // Send the old completion through the same binding after a pool switch.
+  async function recycle(){
+    time=loads?.trace().samples.at(-1)?.time??time
+    const old=body(),id=old.id,gen=old.generation
+    let released=0,complete!:()=>void
+    const stale=avatar.bindings.bindBody(id,gen+1,()=>new Promise(resolve=>{
+      complete=()=>resolve({model:avatar.model,release:()=>{released++}})
+    }),old.seed,ctx.signal).then(()=>false,()=>true)
+    await Promise.resolve()
+    avatar.releaseRig();service.finish(time)
+    const contacts=service.audit().reservations
+    clear()
+    avatar.owner('grip-court',++serial);pose(time+.10)
+    const current=body()
+    complete()
+    const rejected=await stale
+    ctx.signal.throwIfAborted()
+    pose(time+.20)
+    if(!rejected||released!==1||body()!==current||current.id===id||old.history.length||
+      old.listeners.size||current.listeners.size||contacts||group.parent||avatar.bindings.active.size!==1)throw Error('pool '+skin)
+    avatar.releaseRig();avatar.owner('grip-court','reference')
+    return {contacts,released,rejected,subscribers:current.listeners.size}
+  }
   const floor=(x:number,z:number)=>ctx.physics.height(x,z)
   const group=new Group(),deck=new M(),up=new V(0,1,0)
   let loads:ReturnType<typeof shared>|undefined
@@ -137,7 +203,7 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
       setup=input as Setup
       await readyLoads()
       ctx.signal.throwIfAborted()
-      loads=shared(ctx,input as Case,kit!,group,draw,inventory,service,sweep,pose,restore,events)
+      loads=shared({...ctx,avatar},input as Case,kit!,group,draw,inventory,service,sweep,pose,restore,events,skin?packParts:kit)
       return
     }
     input=input as Setup
@@ -342,8 +408,8 @@ export function fixture(ctx:Context,sceneSweep:Sweep){
   const trace=()=>loads?.trace()??{samples,events}
   const unregister=registerCapture('held-props-and-grips',{prepare:reset,ready,target:()=>group.position.toArray(),
     observe:()=>JSON.parse(JSON.stringify(trace())),dispose:clear})
-  return {limits,ready,reset,place,stage,drive,advanceTo,barrier,fail,trace,capture,dispose(){
-    unregister();clear()
+  return {coverage:()=>coverage(ctx,live),benchmark,visible,disposeTrial,loadSkin,recycle,live:(id:string)=>live.read(id),limits,ready,reset,place,stage,drive,advanceTo,barrier,fail,trace,capture,dispose(){
+    unregister();clear();releaseSkin()
     if(kit)disposeKit(kit)
     kit=undefined
   }}

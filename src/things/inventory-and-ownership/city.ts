@@ -2,7 +2,7 @@ import {trafficKey,type CityState,type Item} from '../../city-state.ts'
 import {models,type Model} from '../../device-market.ts'
 import {itemId,profiles,key,type Inventory,type Change,type Request,type Definition,type Place} from './index.ts'
 
-export type Book={receipts:Request[],food?:string,projectile?:string,phone?:string,units:Record<string,string>}
+export type Book={receipts:Request[],food?:string,looseFood?:Record<string,Item>,projectile?:string,phone?:string,units:Record<string,string>}
 export type Binding=ReturnType<typeof bindCity>
 const source='city-property',player='player',shop='food-counter',pack=itemId(source,'pack'),original=itemId(source,'original')
 const packed={parent:pack,slot:'main'},pocket={actor:player,slot:'pocket2'}
@@ -54,12 +54,21 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     return result.status==='committed'
   }
   const store=()=>{city.save();return true}
-  function order(item:Item,price:number,apply:()=>boolean,legacy=false){
-    if(book.food)return false
+  // The Life counter has an immediate collection marker. Phone orders and
+  // old saves still require a reachable store. Preview the final graph once.
+  const storage=()=>{
+    const bag=s.get(pack)
+    return bag?.holder===player&&!bag.sealedBy&&'actor' in bag.place&&bag.place.slot==='back'
+  }
+  const handling:{fit?:(item:Item)=>boolean}={}
+  function order(item:Item,price:number,apply:()=>boolean,legacy=false,collect=false){
+    const direct=collect&&!!handling.fit
+    if(book.food||(direct?!handling.fit!(item):!storage()))return false
+    const place=direct?{actor:player,slot:'right'}:packed
     const id=next('order'),paid=!legacy&&!item.stolen&&!item.refill
-    const changes:Change[]=[{kind:'issue',id,def:product(item),owner:paid||item.stolen?shop:player,place:paid||item.stolen?off(shop):packed}]
-    if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place:packed})
-    if(paid)changes.push({kind:'sell',id,place:packed})
+    const changes:Change[]=[{kind:'issue',id,def:product(item),owner:paid||item.stolen?shop:player,place:paid||item.stolen?off(shop):place}]
+    if(item.stolen)changes.push({kind:'take',id,case:id,location:shop,place})
+    if(paid)changes.push({kind:'sell',id,place})
     const accepted=transact(changes,()=>{
       book.food=id
       if(apply())return true
@@ -70,7 +79,11 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   }
   function equip(held:boolean){
     const id=book.food
-    if(!id||d.custody||s.get(id)?.holder!==player)return false
+    if(!id||!d.item||d.custody)return false
+    const unit=s.get(id)
+    if(unit?.holder!==player||unit.sealedBy)return false
+    if(!!unit.grip===held)return true
+    if(held?handling.fit&&!handling.fit(d.item):!storage())return false
     return transact([held?{kind:'hold',id}:{kind:'stow',id,place:packed}],store)
   }
   function give(n:number,apply:()=>boolean){
@@ -84,6 +97,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   }
   function device(model:Model,version:number,n:number,buyer:number|'player',price:number,apply:()=>boolean,legacy=false){
     const seller=resolve(n),who=buyer===player?player:resolve(buyer),id=itemId(source,key(model,n,version),1)
+    if(!legacy&&who===player&&!storage())return false
     const place=who===player?(model==='fold'?packed:pocket):off(who)
     const changes:Change[]=[{kind:'issue',id,def:deviceDef(model),owner:legacy?who:seller,place:legacy?place:off(seller)}]
     if(!legacy)changes.push({kind:'sell',id,place})
@@ -100,6 +114,7 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
   }
   function drive(lock:string,buy:boolean,apply:()=>boolean,legacy=false){
     if(trafficKey(lock))return apply()
+    if(!legacy&&!storage())return false
     const id=next(lock),seller='car-share'
     const def:Definition={...profiles.card,credentials:[{lock,version:1,uses:['drive']}]}
     const changes:Change[]=[{kind:'issue',id,def,owner:legacy&&buy?player:seller,place:legacy&&buy?packed:off(lock)}]
@@ -144,7 +159,26 @@ export function bindCity(city:CityState,s:Inventory,minute:()=>number,resolve:(n
     if(id)transact([{kind:'retire',id,cause:'spent'}],()=>{delete book.projectile;return store()})
   }
   const binding={
-    order,equip,give,device,drive,impact,
+    order,equip,give,device,drive,impact,handling,storage,
+    dropOrder(id:string,place:Extract<Place,{xyz:number[]}>){
+      const item=d.item
+      if(id!==book.food||!item||!s.get(id)?.grip)return false
+      return transact([{id,kind:'drop',holder:player,place}],()=>{
+        ;(book.looseFood??={})[id]=item
+        delete book.food;delete d.item
+        return store()
+      })
+    },
+    recoverOrder(id:string,revision:number){
+      const item=book.looseFood?.[id],v=s.get(id)
+      if(!item||book.food||d.item||d.custody||!v||v.revision!==revision||
+        !('xyz' in v.place)||v.place.anchor!==key('loose',id))return false
+      return transact([{id,kind:'hold',holder:null}],()=>{
+        delete book.looseFood![id]
+        book.food=id;d.item=item
+        return store()
+      })
+    },
     settle(producer:string,changes:Change[],actor:string,sale:Request['sale'],apply:()=>boolean){
       return transact(changes,apply,actor,sale,producer)
     },

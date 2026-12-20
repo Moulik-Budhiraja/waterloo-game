@@ -1,4 +1,5 @@
 import {Matrix4 as M,Vector3 as V} from 'three'
+import {municipality} from './municipality.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {fitContact} from '../character-animation/hands.ts'
 import {itemId,type Inventory} from '../inventory-and-ownership/index.ts'
@@ -9,7 +10,7 @@ import {placement,type Anchor,type Space,type Terrain} from './flight.ts'
 import type {Grips,Sweep} from './index.ts'
 
 export function space(ctx:Context):Space{
-  return {city:'Waterloo',room:ctx.physics.current?.b.ref??'exterior',level:ctx.rooms.active?.level??0}
+  return {city:municipality(ctx.player.x,ctx.player.z),room:ctx.physics.current?.b.ref??'exterior',level:ctx.rooms.active?.level??0}
 }
 export function terrain(ctx:Context):Terrain{
   const {physics}=ctx
@@ -24,7 +25,7 @@ export function terrain(ctx:Context):Terrain{
     }
   }
 }
-export function bindImpact(ctx:Context,inventory:Inventory,service:Grips,sweep:Sweep,props:ReturnType<typeof import('./loose.ts').bindLoose>){
+export function bindImpact(ctx:Context,inventory:Inventory,service:Grips,sweep:Sweep,props:ReturnType<typeof import('./loose.ts').bindLoose>,legacyHit?:(id?:number)=>void){
   const {city,people,player,avatar}=ctx,e=people.encounters,bags=city.satchels
   const owners=ctx.get<Residents>('resident-model'),ground=terrain(ctx)
   const loose=new Map<number,string>()
@@ -111,7 +112,9 @@ export function bindImpact(ctx:Context,inventory:Inventory,service:Grips,sweep:S
     const id=resident?.id??e.carrying
     const actor=resident?owners.resolve('city',resident.id):'player'
     if(!actor)return false
-    const sample={...space(ctx),time:player.elapsed,minute:owners.minute(),lifting:resident?undefined:props.interrupt(),
+    if(service.seenHit(actor,episode))return true
+    legacyHit?.(resident?.id)
+    const sample={...space(ctx),time:player.elapsed,minute:owners.minute(),worn:resident?undefined:props.pack?.sample(),lifting:resident?undefined:props.interrupt(),
       velocity:resident?undefined:new V(player.vx,player.vy,player.vz)}
     const last=id===undefined?undefined:bags.last.get(id)
     if(id===undefined||!last||!e.property||resident&&(!carries(resident,e)||people.dogs.visible.has(id)||e.carrying===id)){

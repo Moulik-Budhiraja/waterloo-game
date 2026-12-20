@@ -15,12 +15,14 @@ models.OUT = out
 # The pack is the final block in character(). Extract by construction order,
 # including the slot-zero reflector and lettering. Neither the student GLB nor
 # the recipe is modified. Preserve original coordinates for vertex matching.
+style = sys.argv[-1] if '--' in sys.argv else 'student'
+assert style in ('student', 'pedestrian', 'scholar')
 original = Build.obj
 def separate(builder, name, skinned=False):
     assert name == "Walker" and skinned
     start = builder.groups.index(5)
     # Each strap has eight 9-sided segments, two bevelled boxes and a stay.
-    count = 8 * 18 + 2 * 64 + 12
+    count = 8 * 18 + 64 + (64 + 12 if style == "student" else 0)
     cuts = [start, start+count, start+2*count, len(builder.verts)]
     for key, lo, hi in zip(["WebL", "WebR", "Shell"], cuts, cuts[1:]):
         part = Build()
@@ -38,11 +40,17 @@ class Isolated(Exception):
 
 Build.obj = separate
 try:
-    models.character()
+    models.character(style)
 except Isolated:
     pass
 finally:
     Build.obj = original
+
+# Only the original three pack parts are exported for a live binding.
+# blender -b --factory-startup -P tools/things/held-props-and-grips/loads.py -- student
+if '--' in sys.argv:
+    models.export("pack-" + style)
+    sys.exit(0)
 
 navy, ink, brass, red, teal, ivory = 0x293D56, 0x1C2931, 0xD4943A, 0xA43528, 0x157771, 0xE7DBBF
 for folded in (False, True):

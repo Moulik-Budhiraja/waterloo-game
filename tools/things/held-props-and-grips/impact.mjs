@@ -21,8 +21,11 @@ export async function impact({n,page,views,trace,call,go,out}){
         copies:b.pool.filter(o=>o.visible&&Math.hypot(o.position.x-p.x,o.position.z-p.z)<3).length,
         last:b.last.get(id)?.pos.toArray(),target:city.bag()?.id,prompt:document.querySelector('#act').innerText}
     },[steps,label])
+    if(['before','rest','live pickup','reload','other actor won'].includes(label)){
+      row.coverage=await call('coverage')
+    }
     trace.push(row)
-    console.log(JSON.stringify(row))
+    console.log(JSON.stringify({...row,coverage:undefined}))
     return row
   }
   if(n===6){

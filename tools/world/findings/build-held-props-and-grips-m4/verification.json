@@ -1,0 +1,2662 @@
+{
+  "spec": "design/specs/held-props-and-grips.md",
+  "milestone": 4,
+  "lastIntegratedBase": "8804faa1e90ba3e9a2ec2814dc131dbece5b43de",
+  "replay": "node tools/things/held-props-and-grips/check.mjs --case 6,7,8,9,10 --trace-only --recovery --out OUT",
+  "equipment": "M1 Air, Chrome Metal, device scale 1. Full solving only. Runs split across clean contexts.",
+  "inputs": "E0 then P seed 37. B to D seed 421. Clear 6 October 2026 13:00 Toronto. Changed location and date for C.",
+  "observations": "The street report contains loaded assignments only. Offscreen IDs are listed at P start, then counted. Pending and refused indicate the shared fitter state. Satchels retains its one wrist projection while pending or if blocked. No Kitchener carriers loaded in these runs.",
+  "live": {
+    "ArtsQuad": [
+      {
+        "label": "before",
+        "steps": 7,
+        "air": false,
+        "copies": 1,
+        "owed": 0
+      },
+      {
+        "label": "contact",
+        "steps": 1,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 1,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "air": true,
+        "copies": 1,
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "opening",
+        "steps": 4,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 1,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "air": true,
+        "copies": 1,
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "descending",
+        "steps": 6,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 1,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "air": true,
+        "copies": 1,
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "rest",
+        "steps": 12,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 2,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "air": false,
+        "copies": 1,
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "run",
+        "steps": 0,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 2,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "air": false,
+        "copies": 1,
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "after pursuit",
+        "steps": 25,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 2,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "air": false,
+        "copies": 1,
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "aim",
+        "steps": 0,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 2,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "air": false,
+        "copies": 1,
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "live pickup",
+        "steps": 72,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 3,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "air": false,
+        "copies": 1,
+        "carrying": 100064,
+        "grip": 1,
+        "owed": 18
+      },
+      {
+        "label": "voluntary drop",
+        "steps": 24,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 4,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "air": false,
+        "copies": 1,
+        "grip": 0,
+        "owed": 18
+      }
+    ],
+    "counter": [
+      {
+        "counter": "B",
+        "utc": "2026-10-06T17:00:00Z",
+        "forceRefusal": false,
+        "actions": [
+          {
+            "stage": "before",
+            "room": 39606058,
+            "cash": 45,
+            "receipts": 0,
+            "selection": "fists"
+          },
+          {
+            "stage": "contact",
+            "room": 39606058,
+            "cash": 43,
+            "receipts": 1,
+            "item": "drink",
+            "left": 3,
+            "inventory": 3,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "right",
+            "grip": 1,
+            "selection": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "hand": "drink",
+            "visible": true,
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "collected",
+            "room": 39606058,
+            "cash": 43,
+            "receipts": 1,
+            "item": "drink",
+            "left": 3,
+            "inventory": 3,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "right",
+            "grip": 1,
+            "selection": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "hand": "drink",
+            "visible": true,
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "early",
+            "room": 39606058,
+            "cash": 43,
+            "receipts": 1,
+            "item": "drink",
+            "left": 3,
+            "inventory": 3,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "right",
+            "grip": 1,
+            "selection": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "hand": "drink",
+            "visible": true,
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "finished",
+            "room": 39606058,
+            "cash": 43,
+            "receipts": 2,
+            "item": "drink",
+            "left": 2,
+            "inventory": 2,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "right",
+            "grip": 1,
+            "selection": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "hand": "drink",
+            "visible": true,
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "away",
+            "room": 225058918,
+            "cash": 43,
+            "receipts": 3,
+            "item": "drink",
+            "left": 2,
+            "inventory": 2,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "main",
+            "grip": 0,
+            "selection": "fists",
+            "visible": false,
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "reload",
+            "cash": 43,
+            "receipts": 3,
+            "item": "drink",
+            "left": 2,
+            "inventory": 2,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "main",
+            "grip": 0,
+            "selection": "fists",
+            "history": "Bought drink  −$2"
+          }
+        ]
+      },
+      {
+        "counter": "B",
+        "utc": "2026-10-06T17:00:00Z",
+        "forceRefusal": true,
+        "actions": [
+          {
+            "stage": "before",
+            "room": 39606058,
+            "cash": 45,
+            "receipts": 0,
+            "selection": "fists"
+          },
+          {
+            "stage": "contact",
+            "room": 39606058,
+            "cash": 45,
+            "receipts": 0,
+            "selection": "fists"
+          },
+          {
+            "stage": "refused",
+            "room": 39606058,
+            "cash": 45,
+            "receipts": 0,
+            "selection": "fists"
+          }
+        ]
+      },
+      {
+        "counter": "C",
+        "utc": "2026-09-17T21:03:00Z",
+        "forceRefusal": false,
+        "actions": [
+          {
+            "stage": "before",
+            "room": 555850424,
+            "cash": 45,
+            "receipts": 0,
+            "selection": "fists",
+            "history": "Art club paid for East Gazebo · setup 17:30 · drawing 18:00–20:00"
+          },
+          {
+            "stage": "contact",
+            "room": 555850424,
+            "cash": 43,
+            "receipts": 1,
+            "item": "drink",
+            "left": 3,
+            "inventory": 3,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "right",
+            "grip": 1,
+            "selection": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "hand": "drink",
+            "visible": true,
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "collected",
+            "room": 555850424,
+            "cash": 43,
+            "receipts": 1,
+            "item": "drink",
+            "left": 3,
+            "inventory": 3,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "right",
+            "grip": 1,
+            "selection": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "hand": "drink",
+            "visible": true,
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "early",
+            "room": 555850424,
+            "cash": 43,
+            "receipts": 1,
+            "item": "drink",
+            "left": 3,
+            "inventory": 3,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "right",
+            "grip": 1,
+            "selection": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "hand": "drink",
+            "visible": true,
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "away",
+            "cash": 43,
+            "receipts": 2,
+            "item": "drink",
+            "left": 3,
+            "inventory": 3,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "main",
+            "grip": 0,
+            "selection": "fists",
+            "visible": false,
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "reload",
+            "cash": 43,
+            "receipts": 2,
+            "item": "drink",
+            "left": 3,
+            "inventory": 3,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "main",
+            "grip": 0,
+            "selection": "fists",
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "back",
+            "room": 555850424,
+            "cash": 43,
+            "receipts": 2,
+            "item": "drink",
+            "left": 3,
+            "inventory": 3,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "main",
+            "grip": 0,
+            "selection": "fists",
+            "history": "Bought drink  −$2"
+          },
+          {
+            "stage": "full",
+            "room": 555850424,
+            "cash": 43,
+            "receipts": 2,
+            "item": "drink",
+            "left": 3,
+            "inventory": 3,
+            "id": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+            "slot": "main",
+            "grip": 0,
+            "selection": "fists",
+            "history": "Bought drink  −$2"
+          }
+        ]
+      }
+    ],
+    "coverage": {
+      "P start": [
+        {
+          "city": "Waterloo",
+          "groups": [
+            {
+              "city": "Waterloo",
+              "source": "city-property",
+              "stance": "walk",
+              "profile": "[\"pack\",\"student\"]",
+              "eligible": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "attached": [],
+              "released": [],
+              "inferred": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": [
+                "[\"city-property\",\"pack\",0]"
+              ]
+            },
+            {
+              "city": "Waterloo",
+              "source": "lester",
+              "stance": "ground",
+              "profile": "[\"books\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [
+                "[\"lester\",\"books\",1]"
+              ],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "response",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "dormant": [
+                "[\"response\",\"satchel10\",1]",
+                "[\"response\",\"satchel12\",1]"
+              ]
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "talk",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "attached": [],
+              "released": [],
+              "inferred": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]"
+              ]
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "dormant": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[1312,469,-2462,638,-2981,842,-3446,934,-3540,1130,-3748,1258,-3797,1537,-3909,1653,-3887,2186,-3803,2790,-3625]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[368,13223,6789,11884,4404,10711,2022,10016,684,9711,239,9474,-19]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[374,13409,4383,13098,4263,12683,4129,12365,3981,12241,3985,12024,3999,11879,4042,11741,4083]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[379,553,1597,1921,1011,2124,933]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[395,5809,14003,276,16523]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[535,8185,8897,7851,11599]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[539,-316,6278,817,5817,1088,5686]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[575,7040,3944,7120,3961,7216,3975,7291,4043,7380,4117,7444,4236,7941,5122,8067,5158,8283,5204,8444,5163,8739,5082,8848,4993,8946,4910,8988,4793,9021,4689,9130,4287,9008,4183,8897,4108,8741,4113]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[576,1551,5417,2130,8997,2221,9016,2325,9051]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[807,7341,-4149,6781,-3885,5704,-3300,4335,-2581,4189,-2545,3783,-2447,2975,-2359,437,-2429]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[852,9494,-43,9299,-173,7762,-1044,6863,-1582,4981,-2604]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[861,1266,-545,923,-397,177,61]\\\\\\\",0]\\\"]\",1]"
+              ]
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "walk",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[574,2732,6338,1918,6290,-334,6262]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "attached": [],
+              "released": [],
+              "inferred": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[574,2732,6338,1918,6290,-334,6262]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "missing": [],
+              "refused": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[574,2732,6338,1918,6290,-334,6262]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "pending": []
+            }
+          ]
+        },
+        {
+          "city": "Kitchener",
+          "groups": []
+        }
+      ],
+      "P before": [
+        {
+          "city": "Waterloo",
+          "groups": [
+            {
+              "city": "Waterloo",
+              "source": "city-property",
+              "stance": "walk",
+              "profile": "[\"pack\",\"student\"]",
+              "eligible": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "attached": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "released": [],
+              "inferred": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "lester",
+              "stance": "ground",
+              "profile": "[\"books\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [
+                "[\"lester\",\"books\",1]"
+              ],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "response",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 2
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "talk",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "attached": [],
+              "released": [],
+              "inferred": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]"
+              ]
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 12
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "walk",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[574,2732,6338,1918,6290,-334,6262]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "attached": [],
+              "released": [],
+              "inferred": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[574,2732,6338,1918,6290,-334,6262]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "missing": [],
+              "refused": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[574,2732,6338,1918,6290,-334,6262]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "pending": []
+            }
+          ]
+        },
+        {
+          "city": "Kitchener",
+          "groups": []
+        }
+      ],
+      "P rest": [
+        {
+          "city": "Waterloo",
+          "groups": [
+            {
+              "city": "Waterloo",
+              "source": "city-property",
+              "stance": "walk",
+              "profile": "[\"pack\",\"student\"]",
+              "eligible": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "attached": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "released": [],
+              "inferred": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "lester",
+              "stance": "ground",
+              "profile": "[\"books\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [
+                "[\"lester\",\"books\",1]"
+              ],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "response",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 2
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "talk",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "attached": [],
+              "released": [],
+              "inferred": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]"
+              ]
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "ground",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 12
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "walk",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[574,2732,6338,1918,6290,-334,6262]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "attached": [],
+              "released": [],
+              "inferred": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[574,2732,6338,1918,6290,-334,6262]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "missing": [],
+              "refused": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[574,2732,6338,1918,6290,-334,6262]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "pending": []
+            }
+          ]
+        },
+        {
+          "city": "Kitchener",
+          "groups": []
+        }
+      ],
+      "P live pickup": [
+        {
+          "city": "Waterloo",
+          "groups": [
+            {
+              "city": "Waterloo",
+              "source": "city-property",
+              "stance": "walk",
+              "profile": "[\"pack\",\"student\"]",
+              "eligible": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "attached": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "released": [],
+              "inferred": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "lester",
+              "stance": "ground",
+              "profile": "[\"books\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [
+                "[\"lester\",\"books\",1]"
+              ],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "response",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 2
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "talk",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "attached": [],
+              "released": [],
+              "inferred": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[26.087,56.648,3.2615926535897932,null]\\\\\\\",0]\\\"]\",1]"
+              ]
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "walk",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "attached": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "released": [],
+              "inferred": [
+                "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 13
+            }
+          ]
+        },
+        {
+          "city": "Kitchener",
+          "groups": []
+        }
+      ],
+      "B collected": [
+        {
+          "city": "Waterloo",
+          "groups": [
+            {
+              "city": "Waterloo",
+              "source": "city-property",
+              "stance": "walk",
+              "profile": "[\"drink\",\"life\"]",
+              "eligible": [
+                "[\"city-property\",\"[\\\"order\\\",1]\",1]"
+              ],
+              "attached": [
+                "[\"city-property\",\"[\\\"order\\\",1]\",1]"
+              ],
+              "released": [],
+              "inferred": [
+                "[\"city-property\",\"[\\\"order\\\",1]\",1]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "city-property",
+              "stance": "walk",
+              "profile": "[\"pack\",\"student\"]",
+              "eligible": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "attached": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "released": [],
+              "inferred": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "lester",
+              "stance": "ground",
+              "profile": "[\"books\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [
+                "[\"lester\",\"books\",1]"
+              ],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "response",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 2
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 13
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "walk",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[4,27902,-26267,24601,-24464]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[6,28295,-25293,27004,-24524,26542,-23971]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "attached": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[4,27902,-26267,24601,-24464]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[6,28295,-25293,27004,-24524,26542,-23971]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "released": [],
+              "inferred": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[4,27902,-26267,24601,-24464]\\\\\\\",0]\\\"]\",1]",
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[6,28295,-25293,27004,-24524,26542,-23971]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            }
+          ]
+        },
+        {
+          "city": "Kitchener",
+          "groups": []
+        }
+      ],
+      "B away": [
+        {
+          "city": "Waterloo",
+          "groups": [
+            {
+              "city": "Waterloo",
+              "source": "city-property",
+              "stance": "walk",
+              "profile": "[\"pack\",\"student\"]",
+              "eligible": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "attached": [],
+              "released": [],
+              "inferred": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": [
+                "[\"city-property\",\"pack\",0]"
+              ]
+            },
+            {
+              "city": "Waterloo",
+              "source": "lester",
+              "stance": "ground",
+              "profile": "[\"books\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [
+                "[\"lester\",\"books\",1]"
+              ],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "response",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 2
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 18
+            }
+          ]
+        },
+        {
+          "city": "Kitchener",
+          "groups": []
+        }
+      ],
+      "C collected": [
+        {
+          "city": "Waterloo",
+          "groups": [
+            {
+              "city": "Waterloo",
+              "source": "city-property",
+              "stance": "walk",
+              "profile": "[\"drink\",\"life\"]",
+              "eligible": [
+                "[\"city-property\",\"[\\\"order\\\",1]\",1]"
+              ],
+              "attached": [
+                "[\"city-property\",\"[\\\"order\\\",1]\",1]"
+              ],
+              "released": [],
+              "inferred": [
+                "[\"city-property\",\"[\\\"order\\\",1]\",1]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "city-property",
+              "stance": "walk",
+              "profile": "[\"pack\",\"student\"]",
+              "eligible": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "attached": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "released": [],
+              "inferred": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "lester",
+              "stance": "ground",
+              "profile": "[\"books\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [
+                "[\"lester\",\"books\",1]"
+              ],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "response",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 2
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 16
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "walk",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[787,50040,-34325,50509,-33395,50431,-33421,50920,-33665,50998,-33639,51978,-31698,51900,-31724,54549,-33052,54627,-33026,55436,-31421]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "attached": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[787,50040,-34325,50509,-33395,50431,-33421,50920,-33665,50998,-33639,51978,-31698,51900,-31724,54549,-33052,54627,-33026,55436,-31421]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "released": [],
+              "inferred": [
+                "[\"satchels\",\"[\\\"walk\\\",\\\"[\\\\\\\"[787,50040,-34325,50509,-33395,50431,-33421,50920,-33665,50998,-33639,51978,-31698,51900,-31724,54549,-33052,54627,-33026,55436,-31421]\\\\\\\",0]\\\"]\",1]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            }
+          ]
+        },
+        {
+          "city": "Kitchener",
+          "groups": []
+        }
+      ],
+      "C away": [
+        {
+          "city": "Waterloo",
+          "groups": [
+            {
+              "city": "Waterloo",
+              "source": "city-property",
+              "stance": "walk",
+              "profile": "[\"pack\",\"student\"]",
+              "eligible": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "attached": [],
+              "released": [],
+              "inferred": [
+                "[\"city-property\",\"pack\",0]"
+              ],
+              "missing": [],
+              "refused": [],
+              "pending": [
+                "[\"city-property\",\"pack\",0]"
+              ]
+            },
+            {
+              "city": "Waterloo",
+              "source": "lester",
+              "stance": "ground",
+              "profile": "[\"books\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [
+                "[\"lester\",\"books\",1]"
+              ],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": []
+            },
+            {
+              "city": "Waterloo",
+              "source": "response",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 2
+            },
+            {
+              "city": "Waterloo",
+              "source": "satchels",
+              "stance": "offscreen",
+              "profile": "[\"satchel\",\"default\"]",
+              "eligible": [],
+              "attached": [],
+              "released": [],
+              "inferred": [],
+              "missing": [],
+              "refused": [],
+              "pending": [],
+              "offscreenCount": 17
+            }
+          ]
+        },
+        {
+          "city": "Kitchener",
+          "groups": []
+        }
+      ]
+    }
+  },
+  "fixtures": {
+    "G": "Seeded placement, owner race, and phone starting pose. Normal E, interruption, retry and T. Phone sampled at 0.58 and 1.12 s.",
+    "GTrace": [
+      {
+        "label": "off-axis",
+        "steps": 1,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 1,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "look",
+        "steps": 40,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 1,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "aim",
+        "steps": 8,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 1,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "reach",
+        "steps": 12,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 1,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "reverse",
+        "steps": 1,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 1,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "recovered",
+        "steps": 35,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 1,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "retry",
+        "steps": 33,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 1,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "grip": 0,
+        "owed": 0
+      },
+      {
+        "label": "grasp",
+        "steps": 1,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 2,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "carrying": 100064,
+        "grip": 1,
+        "owed": 18
+      },
+      {
+        "label": "lift",
+        "steps": 38,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 2,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "carrying": 100064,
+        "grip": 1,
+        "owed": 18
+      },
+      {
+        "label": "drop",
+        "steps": 24,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 3,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "grip": 0,
+        "owed": 18
+      },
+      {
+        "label": "reload",
+        "steps": 1,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 3,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "grip": 0,
+        "owed": 18
+      },
+      {
+        "label": "race",
+        "steps": 33,
+        "id": "[\"satchels\",\"[\\\"seat\\\",\\\"[\\\\\\\"[46.57,42.16,2.2,null]\\\\\\\",0]\\\"]\",1]",
+        "revision": 3,
+        "owner": "[\"seat\",\"[\\\"[46.57,42.16,2.2,null]\\\",0]\"]",
+        "grip": 0,
+        "owed": 18
+      },
+      {
+        "label": "other actor won",
+        "steps": 40,
+        "owed": 18
+      }
+    ],
+    "personalPhone": {
+      "steps": 5,
+      "dt": 0.016666666666666666,
+      "hands": {
+        "id": "[\"city-property\",\"original\",0]",
+        "kind": "prop",
+        "hands": 1,
+        "owner": "loose-prop"
+      },
+      "prompt": "",
+      "place": {
+        "actor": "player",
+        "slot": "right"
+      },
+      "grip": 1,
+      "revision": 2,
+      "owner": "player"
+    },
+    "BRecovery": "Real paid order after reload. Forced impact and placed aim, then E twice.",
+    "BRecoveryTrace": [
+      {
+        "stage": "unpacked",
+        "order": {
+          "owner": "player",
+          "holder": "player",
+          "place": {
+            "actor": "player",
+            "slot": "right"
+          },
+          "grip": 1,
+          "revision": 3,
+          "left": 2
+        },
+        "pack": {
+          "owner": "player",
+          "holder": "player",
+          "place": {
+            "actor": "player",
+            "slot": "back"
+          },
+          "grip": 0,
+          "revision": 3
+        },
+        "hand": "drink",
+        "active": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+        "cash": 43,
+        "prompt": "E\nTake a sip"
+      },
+      {
+        "stage": "ground",
+        "order": {
+          "owner": "player",
+          "holder": null,
+          "place": {
+            "city": "Waterloo",
+            "room": "exterior",
+            "level": 0,
+            "anchor": "[\"loose\",\"[\\\"city-property\\\",\\\"[\\\\\\\"order\\\\\\\",1]\\\",1]\"]",
+            "xyz": [
+              48.299369064175146,
+              5.66351347015262,
+              40.73001755062326
+            ],
+            "q": [
+              0,
+              -4.163483602518676e-05,
+              0,
+              0.9999999991332702
+            ]
+          },
+          "grip": 0,
+          "revision": 5,
+          "left": 2
+        },
+        "pack": {
+          "owner": "player",
+          "holder": null,
+          "place": {
+            "city": "Waterloo",
+            "room": "exterior",
+            "level": 0,
+            "anchor": "[\"loose\",\"[\\\"city-property\\\",\\\"pack\\\",0]\"]",
+            "xyz": [
+              48.11359711221283,
+              5.819006272331996,
+              41.027959607827064
+            ],
+            "q": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          "grip": 0,
+          "revision": 5
+        },
+        "cash": 43,
+        "loose": 2,
+        "prompt": ""
+      },
+      {
+        "stage": "aim pack",
+        "order": {
+          "owner": "player",
+          "holder": null,
+          "place": {
+            "city": "Waterloo",
+            "room": "exterior",
+            "level": 0,
+            "anchor": "[\"loose\",\"[\\\"city-property\\\",\\\"[\\\\\\\"order\\\\\\\",1]\\\",1]\"]",
+            "xyz": [
+              48.299369064175146,
+              5.66351347015262,
+              40.73001755062326
+            ],
+            "q": [
+              0,
+              -4.163483602518676e-05,
+              0,
+              0.9999999991332702
+            ]
+          },
+          "grip": 0,
+          "revision": 5,
+          "left": 2
+        },
+        "pack": {
+          "owner": "player",
+          "holder": null,
+          "place": {
+            "city": "Waterloo",
+            "room": "exterior",
+            "level": 0,
+            "anchor": "[\"loose\",\"[\\\"city-property\\\",\\\"pack\\\",0]\"]",
+            "xyz": [
+              48.11359711221283,
+              5.819006272331996,
+              41.027959607827064
+            ],
+            "q": [
+              0,
+              0,
+              0,
+              1
+            ]
+          },
+          "grip": 0,
+          "revision": 5
+        },
+        "cash": 43,
+        "loose": 2,
+        "prompt": "E\nPick up backpack"
+      },
+      {
+        "stage": "recover pack",
+        "order": {
+          "owner": "player",
+          "holder": null,
+          "place": {
+            "city": "Waterloo",
+            "room": "exterior",
+            "level": 0,
+            "anchor": "[\"loose\",\"[\\\"city-property\\\",\\\"[\\\\\\\"order\\\\\\\",1]\\\",1]\"]",
+            "xyz": [
+              48.299369064175146,
+              5.66351347015262,
+              40.73001755062326
+            ],
+            "q": [
+              0,
+              -4.163483602518676e-05,
+              0,
+              0.9999999991332702
+            ]
+          },
+          "grip": 0,
+          "revision": 5,
+          "left": 2
+        },
+        "pack": {
+          "owner": "player",
+          "holder": "player",
+          "place": {
+            "actor": "player",
+            "slot": "back"
+          },
+          "grip": 0,
+          "revision": 6
+        },
+        "cash": 43,
+        "loose": 2,
+        "prompt": "E\nPick up order"
+      },
+      {
+        "stage": "aim order",
+        "order": {
+          "owner": "player",
+          "holder": null,
+          "place": {
+            "city": "Waterloo",
+            "room": "exterior",
+            "level": 0,
+            "anchor": "[\"loose\",\"[\\\"city-property\\\",\\\"[\\\\\\\"order\\\\\\\",1]\\\",1]\"]",
+            "xyz": [
+              48.299369064175146,
+              5.66351347015262,
+              40.73001755062326
+            ],
+            "q": [
+              0,
+              -4.163483602518676e-05,
+              0,
+              0.9999999991332702
+            ]
+          },
+          "grip": 0,
+          "revision": 5,
+          "left": 2
+        },
+        "pack": {
+          "owner": "player",
+          "holder": "player",
+          "place": {
+            "actor": "player",
+            "slot": "back"
+          },
+          "grip": 0,
+          "revision": 6
+        },
+        "cash": 43,
+        "loose": 2,
+        "prompt": "E\nPick up order"
+      },
+      {
+        "stage": "recover order",
+        "order": {
+          "owner": "player",
+          "holder": "player",
+          "place": {
+            "actor": "player",
+            "slot": "right"
+          },
+          "grip": 1,
+          "revision": 6,
+          "left": 2
+        },
+        "pack": {
+          "owner": "player",
+          "holder": "player",
+          "place": {
+            "actor": "player",
+            "slot": "back"
+          },
+          "grip": 0,
+          "revision": 6
+        },
+        "hand": "drink",
+        "active": "[\"city-property\",\"[\\\"order\\\",1]\",1]",
+        "cash": 43,
+        "prompt": "E\nTake a sip"
+      }
+    ],
+    "Kitchener": "Third-floor fixture at 4012 m east, 2026 m south. Also compared 952 grid samples to the complete official polygon.",
+    "profiles": [
+      {
+        "key": "[\"phone\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"coffee\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"satchel\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"umbrella\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"umbrella\",\"folded\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"satchel\",\"outer\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"satchel\",\"inner\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"pack\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"pack\",\"single\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"pack\",\"haul\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"grocery\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"grocery\",\"spread\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"lead\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"stroller\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"tray\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"books\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"books\",\"closed\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"books\",\"open\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"shovel\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"hockey\",\"default\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"hockey\",\"spread\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"hockey\",\"sling\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"hockey\",\"wheels\"]",
+        "source": "carried",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"coffee\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"drink\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"tea\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"meal\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"cone\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"burger\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"pizza\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"snack\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"bowl\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"rocks\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"half\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"sticks\",\"life\"]",
+        "source": "life",
+        "revision": 1,
+        "inferred": true
+      },
+      {
+        "key": "[\"pack\",\"student\"]",
+        "source": "city-daypack",
+        "revision": 1,
+        "inferred": true
+      }
+    ],
+    "consumerContracts": [
+      {
+        "id": "food-and-drink-items",
+        "installed": false
+      },
+      {
+        "id": "firearms",
+        "installed": false
+      },
+      {
+        "id": "woodworking-station",
+        "installed": false
+      },
+      {
+        "id": "metalworking-station",
+        "installed": false
+      },
+      {
+        "id": "dog-ownership-life",
+        "installed": false
+      },
+      {
+        "id": "smoking-and-vaping",
+        "installed": false
+      },
+      {
+        "id": "bags-and-carried-belongings",
+        "installed": false
+      },
+      {
+        "id": "mobility-aids",
+        "installed": false
+      },
+      {
+        "id": "strollers-and-baby-carriers",
+        "installed": false
+      },
+      {
+        "id": "weather-reactions",
+        "installed": false
+      },
+      {
+        "id": "phone-use-behaviours",
+        "installed": false
+      },
+      {
+        "id": "eating-and-drinking-actions",
+        "installed": false
+      },
+      {
+        "id": "study-and-desk-work-actions",
+        "installed": false
+      },
+      {
+        "id": "commuter-and-passenger-poses",
+        "installed": false
+      },
+      {
+        "id": "yard-and-driveway-work",
+        "installed": false
+      },
+      {
+        "id": "people-experiencing-homelessness",
+        "installed": false
+      },
+      {
+        "id": "music-and-dancing",
+        "installed": false
+      },
+      {
+        "id": "stretchers-and-patient-handling",
+        "installed": false
+      },
+      {
+        "id": "improvised-melee-weapons",
+        "installed": false
+      },
+      {
+        "id": "cameras-binoculars-and-drones",
+        "installed": false
+      }
+    ],
+    "gaitSummary": {
+      "tests": 2016,
+      "samples": 195552,
+      "stale": 2016,
+      "largestErrors": [
+        0.002749618892,
+        0.01285081749,
+        0
+      ]
+    },
+    "units": [
+      "metres",
+      "radians",
+      "metres penetration"
+    ],
+    "gaits": [
+      {
+        "name": "Bea",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 23554,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4683807,
+              107
+            ],
+            "frozen": [
+              746,
+              4683807,
+              107
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 24875,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3382165,
+              109
+            ],
+            "frozen": [
+              347,
+              3382165,
+              109
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Ivo",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 23690,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4699751,
+              112
+            ],
+            "frozen": [
+              746,
+              4699751,
+              112
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 25232,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3398109,
+              112
+            ],
+            "frozen": [
+              347,
+              3398109,
+              112
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Maya",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 22966,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4684663,
+              112
+            ],
+            "frozen": [
+              746,
+              4684663,
+              112
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 25127,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3383021,
+              112
+            ],
+            "frozen": [
+              347,
+              3383021,
+              112
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Nora",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 24113,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4704879,
+              112
+            ],
+            "frozen": [
+              746,
+              4704879,
+              112
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 25645,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3403237,
+              112
+            ],
+            "frozen": [
+              347,
+              3403237,
+              112
+            ]
+          }
+        ]
+      },
+      {
+        "name": "barista",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 22637,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4685567,
+              107
+            ],
+            "frozen": [
+              746,
+              4685567,
+              107
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 24525,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3383925,
+              109
+            ],
+            "frozen": [
+              347,
+              3383925,
+              109
+            ]
+          }
+        ]
+      },
+      {
+        "name": "pedestrian",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 24630,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4686519,
+              112
+            ],
+            "frozen": [
+              746,
+              4686519,
+              112
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 27960,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3384877,
+              112
+            ],
+            "frozen": [
+              347,
+              3384877,
+              112
+            ]
+          }
+        ]
+      },
+      {
+        "name": "reader",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 23049,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4686807,
+              112
+            ],
+            "frozen": [
+              746,
+              4686807,
+              112
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 25502,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3385165,
+              112
+            ],
+            "frozen": [
+              347,
+              3385165,
+              112
+            ]
+          }
+        ]
+      },
+      {
+        "name": "runner",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 23939,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4684159,
+              112
+            ],
+            "frozen": [
+              746,
+              4684159,
+              112
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 25672,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3382517,
+              112
+            ],
+            "frozen": [
+              347,
+              3382517,
+              112
+            ]
+          }
+        ]
+      },
+      {
+        "name": "scholar",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 23438,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4689215,
+              107
+            ],
+            "frozen": [
+              746,
+              4689215,
+              107
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 27289,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3387573,
+              109
+            ],
+            "frozen": [
+              347,
+              3387573,
+              109
+            ]
+          }
+        ]
+      },
+      {
+        "name": "server",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 23966,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4684647,
+              112
+            ],
+            "frozen": [
+              746,
+              4684647,
+              112
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 25890,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3383005,
+              112
+            ],
+            "frozen": [
+              347,
+              3383005,
+              112
+            ]
+          }
+        ]
+      },
+      {
+        "name": "student",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 24860,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4715887,
+              112
+            ],
+            "frozen": [
+              746,
+              4715887,
+              112
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 28173,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3414245,
+              112
+            ],
+            "frozen": [
+              347,
+              3414245,
+              112
+            ]
+          }
+        ]
+      },
+      {
+        "name": "varsity",
+        "tests": 168,
+        "samples": 16296,
+        "stale": 168,
+        "worst": [
+          0.002749618892,
+          0.01285081749,
+          0
+        ],
+        "views": [
+          {
+            "view": "chase",
+            "coverage": 24576,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              746,
+              4684479,
+              112
+            ],
+            "frozen": [
+              746,
+              4684479,
+              112
+            ]
+          },
+          {
+            "view": "wide",
+            "coverage": 25997,
+            "mask": 0,
+            "peak": 0,
+            "full": [
+              347,
+              3382837,
+              112
+            ],
+            "frozen": [
+              347,
+              3382837,
+              112
+            ]
+          }
+        ]
+      }
+    ],
+    "cost": "10,000 paired bilateral reads and both tray fits per batch. Reuse exact cleared segments in a frozen scene. Drop 5 warmups, sort 30, report entries 15 and 29 in ms. Resource order is calls, triangles, textures. Disposal requires zero observers, timers, reservations, listeners and draws.",
+    "paired": [
+      {
+        "run": 0,
+        "view": "chase",
+        "coverage": 24828,
+        "mask": 0,
+        "peak": 0,
+        "full": [
+          746,
+          4715887,
+          106
+        ],
+        "frozen": [
+          746,
+          4715887,
+          106
+        ],
+        "control": [
+          35,
+          38
+        ],
+        "loaded": [
+          146,
+          161
+        ],
+        "extra": [
+          111,
+          128
+        ]
+      },
+      {
+        "run": 0,
+        "view": "wide",
+        "coverage": 28127,
+        "mask": 0,
+        "peak": 0,
+        "full": [
+          347,
+          3414245,
+          108
+        ],
+        "frozen": [
+          347,
+          3414245,
+          108
+        ],
+        "control": [
+          38,
+          43
+        ],
+        "loaded": [
+          156,
+          194
+        ],
+        "extra": [
+          118,
+          154
+        ]
+      },
+      {
+        "run": 1,
+        "view": "chase",
+        "coverage": 24828,
+        "mask": 0,
+        "peak": 0,
+        "full": [
+          746,
+          4715887,
+          108
+        ],
+        "frozen": [
+          746,
+          4715887,
+          108
+        ],
+        "control": [
+          36,
+          40
+        ],
+        "loaded": [
+          149,
+          161
+        ],
+        "extra": [
+          113,
+          123
+        ]
+      },
+      {
+        "run": 1,
+        "view": "wide",
+        "coverage": 28127,
+        "mask": 0,
+        "peak": 0,
+        "full": [
+          347,
+          3414245,
+          108
+        ],
+        "frozen": [
+          347,
+          3414245,
+          108
+        ],
+        "control": [
+          40,
+          45
+        ],
+        "loaded": [
+          166,
+          178
+        ],
+        "extra": [
+          126,
+          135
+        ]
+      }
+    ]
+  },
+  "regression": {
+    "typescript": "pass",
+    "focused": 175,
+    "afterWristOrdering": 37,
+    "inventory": "1-10, including isolated reruns of restart and zero idle-read check",
+    "zeroIdleReads": true,
+    "contact": "tests/contact.mjs, normal game. Initial 0.180539 m jump at first reservation resolved by preserving that tick’s wrist pose. Release, recovery, refusal, retake and return passed.",
+    "peakMetresPerFrame": {
+      "release": {
+        "xyz": 0.00256088,
+        "hand": 0.13223923,
+        "owner": 0.00256088
+      },
+      "landing": {
+        "xyz": 0.04597785,
+        "hand": 0.11379787,
+        "owner": 0.11097016
+      },
+      "reach": {
+        "xyz": 0.0,
+        "hand": 0.05781204,
+        "owner": 0.00018803
+      },
+      "lift": {
+        "xyz": 0.08173037,
+        "hand": 0.10603449,
+        "owner": 0.00038242
+      },
+      "drop": {
+        "xyz": 0.05863255,
+        "hand": 0.04467759,
+        "owner": 0.00033011
+      },
+      "retake": {
+        "xyz": 0.08675586,
+        "hand": 0.11378116,
+        "owner": 0.00033557
+      },
+      "return": {
+        "xyz": 0.07747705,
+        "hand": 0.10149488,
+        "owner": 0.07913036
+      },
+      "accept": {
+        "xyz": 0.07102107,
+        "hand": 0.09781125,
+        "owner": 0.07091648
+      }
+    },
+    "scope": "The complete gait and timing pass preceded the street clock and idle-read changes. Rechecked five skins before prioritizing the street replay. Final carry ordering checked by case 6 and contact. No mobile or exhaustive world tour."
+  },
+  "additionalCameraCheck": "Extra tests/return-view.mjs stopped on one differing unmodified channel. Direct framebuffer read at frame 5 showed red 130 to 131. With dithering disabled frame 3 showed blue 126 to 125. Zero-noise assertion retained.",
+  "references": [
+    [
+      "2025-03-18",
+      "https://uwaterloo.ca/food-services/events/eco-mug-day-ev3rgreen-cafe-ev3",
+      "Local drinkware use. The counter keeps its original bottle."
+    ],
+    [
+      "2025-04-27",
+      "https://media1.tenor.com/m/9T11_IsciD4AAAAC/arthur-morgan-arthur-morgan-coffee.gif",
+      "Compared 1.0, 1.6, 2.2 s rollback and lowering. Retain the Life clock. Contact patches inferred."
+    ],
+    [
+      "undated",
+      "https://wstore.uwaterloo.ca/products/04818-herschel-kaine-backpack-28l",
+      "Two straps. 455 x 300 x 175 mm reference vs 450 x 300 x 180 mm inventory. Original student trim, no rebranding."
+    ],
+    [
+      "2024-02-01",
+      "https://www.arcgis.com/home/item.html?id=6a418da40e214d769c50130c29b9c2ca",
+      "City of Kitchener, GeoSpatial Data and Analytics, Regional Municipal Boundary. Data edit date, centimetre projection, gameplay only."
+    ]
+  ]
+}

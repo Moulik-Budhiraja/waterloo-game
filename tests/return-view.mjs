@@ -7,13 +7,16 @@ function visibleBag(){
   const {city,crowd,render,p,chase}=walk
   const bags=city.satchels.pool.filter(b=>b.visible&&Math.hypot(b.position.x-p.x,b.position.z-p.z)<3)
   if(bags.length!==1)throw Error('Expected one satchel')
-  const bag=bags[0],canvas=document.querySelector('#scene'),copy=document.createElement('canvas')
-  const w=copy.width=canvas.width,h=copy.height=canvas.height
-  const ctx=copy.getContext('2d',{willReadFrequently:true})
+  // Read the resolved framebuffer directly. A second canvas adds a
+  // colour conversion and a browser-dependent readback to each control.
+  const bag=bags[0],gl=walk.renderer.getContext()
+  const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
   function capture(){
     render()
-    ctx.drawImage(canvas,0,0)
-    return ctx.getImageData(0,0,w,h).data
+    const bytes=new Uint8Array(w*h*4)
+    gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+    if(gl.getError()!==gl.NO_ERROR)throw Error('Return framebuffer unavailable')
+    return bytes
   }
   const original=capture(),control=capture(),material=bag.material,probe=material.clone()
   probe.emissive.setRGB(1,0,1)
@@ -21,11 +24,14 @@ function visibleBag(){
   try{bag.material=probe;changed=capture()}
   finally{bag.material=material;probe.dispose();render()}
   const mask=new Uint8Array(w*h)
-  let noise=0,patch=0
+  let noise=0,patch=0,firstDifference
   for(let i=0;i<mask.length;i++){
     const j=i*4
     for(let k=j;k<j+3;k++){
-      if(original[k]!==control[k])noise++
+      if(original[k]!==control[k]){
+        noise++
+        firstDifference??={x:i%w,y:Math.floor(i/w),channel:k-j,a:original[k],b:control[k]}
+      }
       if(Math.abs(original[k]-changed[k])>12)mask[i]=1
     }
   }
@@ -55,7 +61,7 @@ function visibleBag(){
     handle.z+=offset*Math.cos(bag.rotation.y)
     return person.bones.HandL.getWorldPosition(v.clone()).distanceTo(handle)
   }
-  return {w,h,noise,patch,held:crowd.encounters.carrying??null,yaw:chase.yaw,
+  return {w,h,noise,firstDifference,patch,held:crowd.encounters.carrying??null,yaw:chase.yaw,
     cross:Math.sin(view-axis),side:Math.sin(view-chase.yaw),
     giver:grip(walk.avatar,-.093),receiver:grip(receiver.actor.person,.093)}
 }

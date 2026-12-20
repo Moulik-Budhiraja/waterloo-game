@@ -15,6 +15,7 @@ export class Satchels {
   available?:(b:import('./encounters.ts').Bag)=>boolean
   fitPickup?:(source:import('./encounters.ts').Bag)=>boolean
   onDraw?:(time:number)=>void
+  residentPose?:(id:number,person:Person,time:number,prepare:()=>Vector3)=>ReturnType<NonNullable<Satchels['carriedPose']>>
   carriedPose?:(id:number|undefined,time:number)=>{pos:Vector3,yaw:number,rotation:Quaternion}|undefined
   constructor(){
     new GLTFLoader().load('/assets/satchel.glb',asset=>{
@@ -34,6 +35,7 @@ export class Satchels {
   air=new Map<number,{start:number,pos:Vector3,yaw:number}>()
   activity?:import('./things/player-activity-state/index.ts').PlayerActivity
   move?:{token?:string,start:number,id:number,returned:boolean,yaw:number,x:number,z:number,done:boolean,reverseAt?:number,pending?:{time:number,yaw:number},source?:import("./encounters.ts").Bag}
+  private recovery?:{id:number,until:number}
   begin(p:Walker,id:number,returned:boolean){
     if(this.move)return
     const token=this.activity?.begin(returned?'drop':'pickup',{owner:'bag',target:String(id),subtype:'satchel',movement:'cancel-on-move'})
@@ -152,12 +154,15 @@ export class Satchels {
       }
       if(this.contact(weight,hand.distanceTo(goal),effect)){
         m.source=bag
+        // Keep the receiver's original wrist on the handoff strap through
+        // the arm's return and the half-second chase-camera recovery.
+        if(m.returned)this.recovery={id:m.id,until:m.start+1.12+.50}
         result={id:m.id,returned:m.returned}
       }
     }
-    const hold=(id:number,person:Person,wrist:Vector3,k=0,reverse=false)=>{
+    const hold=(id:number,person:Person,wrist:Vector3,k=0,reverse=false,resident?:typeof fitted)=>{
       const natural=person.group.rotation.y+Math.PI/2
-      const adopted=person===avatar?fitted:undefined
+      const adopted=person===avatar?fitted:resident
       const yaw=adopted?.yaw??natural+wrap(angle+(reverse?Math.PI:0)-natural)*k
       const pos=adopted?.pos??wrist.clone().sub(new Vector3(.093*Math.sin(yaw),.381,.093*Math.cos(yaw)))
       const old=this.last.get(id),dt=old?t-old.time:0
@@ -192,7 +197,15 @@ export class Satchels {
         e.active.get(r.id)?.mode==='down'||crowd.dogs.visible.has(r.id))continue
       const npc=r.actor.person
       if(m?.id===r.id&&other)hold(r.id,npc,other,weight,true)
-      else hold(r.id,npc,grip(npc,0))
+      else{
+        const recovering=this.recovery?.id===r.id&&t<this.recovery.until
+        // The carry layer first runs on the next animation sample. Capture
+        // this frame's original hold before it reserves the arm.
+        let wrist:Vector3|undefined
+        const prepare=()=>wrist??=grip(npc,0)
+        const pose=recovering?undefined:this.residentPose?.(r.id,npc,t,prepare)
+        hold(r.id,npc,pose?.pos??prepare(),0,false,pose)
+      }
     }
     for(const b of e.bags.values()){
       const falling=this.falling?.(b.id)

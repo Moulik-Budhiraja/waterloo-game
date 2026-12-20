@@ -41,7 +41,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   const floor=(x:number,z:number)=>phys.height(x,z)
 
   let last=-1,lastSaved=-1,failed=false,preview=false,visible=0
-  const guard:{property?:()=>boolean,canSave:()=>boolean,resident?:(line?:string)=>Save['phase']}={canSave:()=>true}
+  const guard:{projectGrip?:(holder:Person)=>boolean,property?:()=>boolean,canSave:()=>boolean,resident?:(line?:string)=>Save['phase']}={canSave:()=>true}
   function save(){
     if(guard.property&&!guard.property())return false
     guard.resident?.()
@@ -336,7 +336,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     books.visible=holder?holder.group.visible:distance(p,s.position)<60
     if(recovery&&actors[0].group.visible)animate(actors[0],recovery,recovery.lifting)
     else if(motion)transfer(dt)
-    else if(holder){
+    else if(holder&&!guard.projectGrip?.(holder)){
       grip(holder)
       const chest=holder.bones.Chest
       if(books.parent!==chest){chest.add(books);books.quaternion.identity();books.scale.setScalar(1)}
@@ -344,6 +344,13 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
     }
   }
   return {
-      guard,get recovery(){return recovery},get busy(){return !!motion},onLester,town,s,actors,books,walkers,update,offer,offerText,act,save,get count(){return visible},get held(){return held(s)},
+      guard,
+      loseGrip(x:number,z:number,yaw:number){
+        if(s.phase!=='carrying')return
+        motion=undefined;s.phase='agreed';s.inventory.books='p0003';s.handler=''
+        s.position=s.ground={x,z};s.groundYaw=yaw;s.revision++
+        location='';reserve()
+      },
+      get recovery(){return recovery},get busy(){return !!motion},onLester,town,s,actors,books,walkers,update,offer,offerText,act,save,get count(){return visible},get held(){return held(s)},
       get carrying(){return s.phase==='carrying'}}
 }

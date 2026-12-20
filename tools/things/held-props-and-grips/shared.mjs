@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 
-const contacts=[
+export const contacts=[
   ['tray',2],['phone',1],['coffee',1],['satchel',1],['umbrella',1],['umbrella',1,'folded'],
   ['pack',0],['pack',0,'single'],['pack',1,'haul'],['grocery',1],['grocery',2,'spread'],
   ['lead',1],['stroller',2],['books',2],['books',1,'closed'],['books',2,'open'],

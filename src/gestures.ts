@@ -177,11 +177,16 @@ export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:nu
 }
 
 export class Gestures{
+  prepareGrip?:()=>void
+  projectGrip?:(actor:Person,product:Product)=>boolean
   models=new Map<Tool,T.Mesh>()
   held?:T.Mesh
-  grab(actor:Person,name:Tool){
+  model(name:Tool){
     if(!this.models.has(name))this.models.set(name,item(name))
-    const obj=this.models.get(name)!
+    return this.models.get(name)!
+  }
+  grab(actor:Person,name:Tool){
+    const obj=this.model(name)
     if(!obj.parent)actor.group.add(obj)
     obj.visible=actor.model.visible
     this.held=obj
@@ -387,6 +392,7 @@ export class Gestures{
         wrist(actor,side>0,1.22+.136*(1-strike),.03*side,k)
       }
     }
+    if(carry&&this.projectGrip?.(actor,carry))return
     if(chickenBox(carry)&&(!action||action==='collect'||action==='eat'||action==='season')){
       const box=this.grab(actor,carry) as TakeoutBox
       box.animate(actor,action,t,seated,lines,portions,reach,wrist)

@@ -219,6 +219,8 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       const v=fresh.views.get(c.id)
       if(c.kind==='take')check(v?.holder===actor,'custody')
       if(v&&['give','sell'].includes(c.kind))check(!v.holder||v.holder===(c.kind==='sell'?request.sale?.buyer:c.recipient),'recipient')
+      // Explicit buyer placement must never select the sale on the seller.
+      if(v?.grip&&v.holder&&v.def.use==='life'&&['sell','issue','take'].includes(c.kind))chosen.set(v.holder,c.id)
       if(v&&c.place)check(!v.path.some(k=>next.get(k)?.sealedBy||removed.has(k)||quarantine.has(k)),'sealed')
     }
     for(const id of [...affected]){
@@ -398,7 +400,7 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
       const id=selection(actor),provider=get(id)?.def.use
       const use=provider&&uses.get(provider)
       if(use)use(id)
-      else punch()
+      else if(id==='fists')punch()
     }
   }
 }

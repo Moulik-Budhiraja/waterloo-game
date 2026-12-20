@@ -4,7 +4,7 @@ import {bounds,frame,point,rigid,rotation,type Point,type Profile} from './profi
 
 export type Anchor=Extract<Place,{xyz:Point}>
 export type Space={city:string,room:string,level:number}
-export type Impact=Space&{time:number,minute:number,velocity?:V,lifting?:{unit:string,pose:M}}
+export type Impact=Space&{time:number,minute:number,velocity?:V,worn?:{unit:string,pose:M},lifting?:{unit:string,pose:M,variant?:string}}
 export type Flight={
   actor:string,unit:string,revision:number,profileRevision:number,variant:string,episode:string,
   generation:number,token:string,sequence:number,space:Space,anchor:string,

@@ -572,3 +572,22 @@ test('satchel issuer follows real strike, projectile, collision and accepted bit
     assert.equal(events.filter(v=>v.type==='dropped').length,2)
   }
 })
+
+test('staggered resident layers publish once on the shared impact and pose clock',async t=>{
+  const {r,body,service,events}=await setup(t)
+  const layerOffset=(100064%71)*1.9643
+  let worldTime=0
+  assert(service.begin({...r,layerOffset,poseTime:()=>worldTime}).ok)
+  for(const time of [.01,.02]){
+    worldTime=time
+    applyLayers(body,time+layerOffset);fitLayers(body,time+layerOffset)
+    service.finish(time)
+    if(time===.01)assert(service.confirm('carry','carry').ok)
+    service.finish(time)
+    assert.equal(service.read(id).time,time)
+    assert.equal(body.history.at(-1).time,time)
+    assert.equal(body.history.length,2)
+  }
+  assert.equal(events.filter(e=>e.type==='attach').length,1)
+  assert.equal(service.read(id).available,true)
+})

@@ -27,7 +27,9 @@ type Rotations=Record<string,Q>
 export type Request={
   token:string,start:number,rate:number,loop?:boolean,kind:typeof priority[number],mask:Mask,
   clip:{duration:number,markers?:{name:string,time:number}[],sample?:(t:number)=>Rotations},
-  envelope?:(t:number)=>number,targets?:Target[]
+  // Clip phase may be staggered across actors, but the pose history must
+  // use the same timestamp as the owner's final world sample.
+  poseTime?:()=>number,envelope?:(t:number)=>number,targets?:Target[]
 }
 type Contact=ReturnType<typeof fitContact>
 export type Layer=Request & {
@@ -193,7 +195,7 @@ export function fitLayers(h:Body,time:number){
       if(invalid){stopLayer(l,invalid.status,time);continue}
       const group=l.partner?[l.partner,l]:[l]
       if(!l.confirmed&&group.every(a=>a.sampled===time&&a.weight===1&&a.results.length&&a.results.every(r=>r.status==='fit'))){
-        for(const a of group){a.confirmed=true;sampleBody(a.body,time)}
+        for(const a of group){a.confirmed=true;sampleBody(a.body,a.poseTime?.()??time)}
         emit(l,'fitted',time)
       }
     }

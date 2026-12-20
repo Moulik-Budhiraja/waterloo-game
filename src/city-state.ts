@@ -111,14 +111,14 @@ export class CityState {
     this.record(ref('wallet.history.job',{name:literal(firstName(customer.id))}))
     return true
   }
-  refill(){
+  refill(collect=false){
     const d=this.data
     if(d.custody||d.item)return false
     const item:Item={type:'drink',left:portions.drink,stolen:false,refill:true}
     const apply=()=>{d.item=item;this.save();return true}
-    return this.property?this.property.order(item,0,apply):apply()
+    return this.property?this.property.order(item,0,apply,false,collect):apply()
   }
-  purchase(type:Product,stolen=false){
+  purchase(type:Product,stolen=false,collect=false){
     if(this.data.custody)return false
     const d=this.data
     if(d.item||(!stolen&&d.cash<prices[type]))return false
@@ -131,7 +131,7 @@ export class CityState {
       if(prior&&d.supply)Object.assign(d.supply,prior)
       delete d.item;return false
     }
-    return this.property?this.property.order(item,prices[type],apply):apply()
+    return this.property?this.property.order(item,prices[type],apply,false,collect):apply()
   }
   canShare(id:number,item:Item,work:Save['work']){
     if(this.data.custody)return false

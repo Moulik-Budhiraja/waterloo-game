@@ -160,13 +160,14 @@ export function dogSlot(asset:GLTF,size=1,plan?:Physics['plan']){
   root.add(model,cord)
   if(typeof document!=='undefined')model.add(contact(.68*size,1.34*size))
   const hand=new T.Vector3(),end=new T.Vector3()
-  return {root,pose(npc:Person,x:number,y:number,z:number,a:number,c:Companion,time:number,attached=true,standing=false){
+  return {root,pose(npc:Person,x:number,y:number,z:number,a:number,c:Companion,time:number,attached=true,standing=false,loose?:T.Vector3){
     cord.visible=attached
     model.position.set(x,y,z);model.rotation.y=a;model.scale.setScalar(c.scale)
     const action=standing?stand:walk
     if(action!==active){active.stop();active=action.play()}
     mixer.setTime(standing?0:gait.tracks[0].times[0]+time)
-    npc.bones.HandL.localToWorld(hand.set(0,-.064,-.018))
+    if(loose)hand.copy(loose)
+    else npc.bones.HandL.localToWorld(hand.set(0,-.064,-.018))
     ring.getWorldPosition(end)
     fit?.()
     root.worldToLocal(hand);root.worldToLocal(end)
@@ -185,6 +186,7 @@ export class DogWalks {
   routes:ReturnType<typeof dogRoutes>
   pool:ReturnType<typeof dogSlot>[]=[]
   asset?:GLTF
+  end?:(id:number)=>T.Vector3|undefined
   visible=new Map<number,T.Vector3>()
   loading=false
   reserved=0
@@ -230,7 +232,7 @@ export class DogWalks {
       npc.group.parent!.add(slot.root)
       this.pool.push(slot)
     }
-    this.pool[this.used++].pose(npc,x,y,z,a,c,threat?(elapsed*1.6)%1:walkTime(m,c,elapsed))
+    this.pool[this.used++].pose(npc,x,y,z,a,c,threat?(elapsed*1.6)%1:walkTime(m,c,elapsed),true,false,this.end?.(m.tag))
     occupied.push([x,z])
   }
 }

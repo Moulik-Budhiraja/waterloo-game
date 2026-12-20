@@ -4,8 +4,9 @@ import {Encounters} from '../../encounters.ts'
 import {Life} from '../../life.ts'
 import {Walker} from '../../physics.ts'
 import {terrain,space} from './impact.ts'
-import {BufferAttribute,BufferGeometry,Group,Line,LineBasicMaterial,Matrix4 as M,Mesh,MeshStandardMaterial,
-  Object3D,Quaternion as Q,SkinnedMesh,Vector3 as V} from 'three'
+import {separatePack} from './pack.ts'
+import {BufferGeometry,Group,Line,LineBasicMaterial,Matrix4 as M,Mesh,MeshStandardMaterial,
+  Object3D,Quaternion as Q,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import {createInventory,itemId,profiles,type Batch,type Definition,type Inventory,type Place,type Request} from '../inventory-and-ownership/index.ts'
 import {sampleBody,type Side} from '../character-animation/rig.ts'
@@ -37,35 +38,6 @@ function fixture(name:string,variant:string,side:Side){
   return {model,def}
 }
 
-// Suppress the exact triangles isolated by loads.py, including the non-slot-5
-// trim. Never mutate shared geometry or the original skin's vertex ordering.
-function separatePack(avatar:Object3D,kit:Object3D,restore:(()=>void)[]){
-  const keys=new Set<string>()
-  const key=(a:BufferAttribute,i:number)=>[a.getX(i),a.getY(i),a.getZ(i)].map(n=>Math.round(n*1e6)).join(',')
-  for(const name of ['Shell','WebL','WebR']){
-    const a=(kit.getObjectByName(name) as Mesh).geometry.getAttribute('position') as BufferAttribute
-    for(let i=0;i<a.count;i++)keys.add(key(a,i))
-  }
-  let removed=0
-  avatar.traverse(obj=>{
-    if(!(obj instanceof SkinnedMesh))return
-    const original=obj.geometry,a=original.attributes.position,ix=original.index
-    if(!ix)return
-    const kept:number[]=[]
-    for(let i=0;i<ix.count;i+=3){
-      const tri=[ix.getX(i),ix.getX(i+1),ix.getX(i+2)]
-      if(tri.every(j=>keys.has(key(a,j))))removed++
-      else kept.push(...tri)
-    }
-    if(kept.length===ix.count)return
-    const copy=original.clone()
-    obj.geometry=copy.setIndex(kept)
-    restore.push(()=>{obj.geometry=original;copy.dispose()})
-  })
-  const count=['Shell','WebL','WebR'].reduce((n,name)=>n+(kit.getObjectByName(name) as Mesh).geometry.index!.count/3,0)
-  if(removed!==count)throw Error('Pack triangles '+removed+' / '+count)
-  return removed
-}
 export function limits(){
   return [[5000,600,0],[5001,600,0],[5000,601,0],[20000,1200,0],[20001,1200,0],
     [20000,1201,0],[20000,1200,600],[19400,1200,600]].map(([mass,length,worn])=>{
@@ -83,7 +55,7 @@ export function limits(){
 }
 export function shared(ctx:Context,setup:Case,kit:Object3D,group:Group,draw:(m:M)=>void,
     inventory:Inventory,service:Grips,sweep:Sweep,pose:(t:number,walk:boolean,run:boolean)=>void,
-    restore:(()=>void)[],events:Event[]){
+    restore:(()=>void)[],events:Event[],packParts:Object3D|null=kit){
   const {avatar,player:p,scene}=ctx,h=avatar.body!
   const {kind,variant='default',side,track,fault}=setup,unit=itemId(source,kind)
   // A private issuer and Life clock. No QA setup replaces the live graph.
@@ -184,7 +156,7 @@ export function shared(ctx:Context,setup:Case,kit:Object3D,group:Group,draw:(m:M
       request.line=(path,tension)=>{cord=path;taut=tension;line.geometry.setFromPoints(path)}
     }
     if(pack){
-      removed=separatePack(avatar.model,kit,restore)
+      if(packParts)removed=separatePack(avatar.model,packParts,restore)
       for(const s of ['L','R'] as const){
         const web=kit.getObjectByName('Web'+s)!.clone() as Mesh
         web.material=mat

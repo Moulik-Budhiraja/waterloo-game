@@ -109,7 +109,7 @@ export class Connections {
       }
     }
     life.refill=()=>{
-      if(this.state.refill())return true
+      if(this.state.refill(true))return true
       if(this.state.data.item)this.notify(label('connections.notice.your-bag-is-full-open-your-phone'))
       return false
     }
@@ -119,7 +119,7 @@ export class Connections {
         const issue=serviceNotice(this.state.data.employment,this.clock())
         if(issue){this.notify(issue);return false}
       }
-      return this.buy(type)
+      return this.buy(type,false,true)
     }
     for(const [x,z,place] of [[45.34,42.96,'Arts Quad'],[247.2,-244.65,'University Shops Plaza'],[35,-424,'UW Station']] as const){
       const r=[...crowd.seats.around(x,z,12)].filter(n=>n.terrace===undefined).sort((a,b)=>range(a,{x,z})-range(b,{x,z}))[0]
@@ -255,16 +255,17 @@ export class Connections {
     return load(this.state,this.stockStamp?.()??this.workDay()*1440+Math.floor(this.clock()),id=>
       this.crowd.encounters.active.has(id)||(this.crowd.flee.get(id)??0)>this.p.elapsed)
   }
-  buy(type:Product,steal=false){
+  buy(type:Product,steal=false,collect=false){
     if(!this.allows('pickup','life',1))return false
     if(box(type)&&!this.state.data.item){
       const missing=shortage(this.stock(),type)
       if(missing){this.notify(ref('connections.hint.missing-stock',{missing:verbatim(missing)}));return false}
     }
     const evidence=steal?this.perception?.prepare('purchase'):undefined
-    if(!this.state.purchase(type,steal)){
+    if(!this.state.purchase(type,steal,collect)){
       this.notify(this.state.data.item?label('connections.notice.your-bag-is-full-open-your-phone'):
-        label('connections.notice.short-on-cash-check-phone-jobs'))
+        !steal&&this.state.data.cash<prices[type]?label('connections.notice.short-on-cash-check-phone-jobs'):
+        label('shifts.response.finish-other-duties-and-free-your-hands-first'))
       return false
     }
     if(steal)this.state.incident('Shoplifting',prices[type]*2,evidence?.()??this.witnesses())

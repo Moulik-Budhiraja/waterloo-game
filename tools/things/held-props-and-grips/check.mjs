@@ -1,3 +1,6 @@
+import {inventory} from '../character-animation/inventory.mjs'
+import {citywide} from './citywide.mjs'
+import {counter} from './counter.mjs'
 import {impact} from './impact.mjs'
 import {checks} from './shared.mjs'
 // Node 24, repository root. Drive ordinary desktop inputs on the contact.mjs route.
@@ -12,16 +15,24 @@ import {withViewBuild} from '../../build.mjs'
 
 const arg=name=>process.argv[process.argv.indexOf(name)+1]
 const cases=arg('--case').split(',').map(Number)
-assert(cases.every(n=>[1,2,3,4,5,6,7].includes(n))&&process.argv.includes('--out'),'--case 1|2|3|4|5|6|7 --out DIR')
+assert(cases.every(n=>[1,2,3,4,5,6,7,8,9,10].includes(n))&&process.argv.includes('--out'),'--case 1|2|3|4|5|6|7|8|9|10 --out DIR')
 const out=resolve(arg('--out'))
 mkdirSync(out,{recursive:true})
 assert(!(realpathSync(out)+sep).startsWith(realpathSync('.')+sep))
 const utc='2026-10-06T17:00:00Z'
 await withViewBuild(out,async root=>{
-  for(const n of cases)await run(root,n)
+  for(const n of cases){
+    if(n!==9){await run(root,n);continue}
+    // Bound peak Metal residency on small hosts. Every batch uses the
+    // same compiled build and a new browser, with all checks enabled.
+    const skins=inventory(),selected=process.argv.includes('--skins')?arg('--skins').split(','):skins.map(s=>s.name)
+    assert(selected.length>0&&new Set(selected).size===selected.length&&selected.every(name=>skins.some(s=>s.name===name)))
+    const trace=[]
+    for(let i=0;i<selected.length;i+=4)await run(root,n,trace,selected.slice(i,i+4))
+  }
 })
-async function run(root,n){
-  const trace=[],errors=[]
+async function run(root,n,trace=[],selected=[]){
+  const errors=[]
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
   let browser
@@ -30,9 +41,15 @@ async function run(root,n){
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({channel:'chrome',headless:true,
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+    if(n===8){
+      await counter(browser,url,out,trace,errors)
+      assert.deepEqual(errors,[])
+      return
+    }
     const page=await browser.newPage({viewport:{width:1200,height:720},deviceScaleFactor:1,
       locale:'en-CA',timezoneId:'America/Toronto'})
     page.on('pageerror',e=>errors.push(e.message))
+    page.on('console',m=>{if(/WebGL.*(?:ERROR|INVALID|lost)/i.test(m.text()))console.error(m.text())})
     page.setDefaultTimeout(90000)
     await page.clock.setFixedTime(new Date(utc))
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(utc),report:null}}))
@@ -147,7 +164,8 @@ async function run(root,n){
       }
       return first
     }
-    if(n>=6)await impact({n,page,views,trace,call,go,out})
+    if(n>=9)await citywide({n,page,views,trace,call,out,selected})
+    else if(n>=6)await impact({n,page,views,trace,call,go,out})
     else if(n>=3)await checks(n,call,views,out,trace)
     else if(n===1){
       const steps=[[0],[1.1],[2.2]]

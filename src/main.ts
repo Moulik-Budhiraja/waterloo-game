@@ -314,6 +314,7 @@ async function start(){
       fleet.moving?{role:'passenger',id:'fleet'}:undefined
     const chair=life.seat?.point,bag=crowd.encounters.carrying
     const hands:Snapshot['hands']=city.propHands?.()??(homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
+      pets.s.phase==='walking'?{owner:'pets',id:'lead/'+pets.s.index,kind:'prop',hands:1}:
       bag!==undefined?{owner:'bag',id:String(bag),kind:'satchel',hands:1}:
       life.product?{owner:'life',id:life.product,kind:'food',hands:1}:
       life.reading?{owner:'life',id:String(life.reading.id),kind:'reading',hands:1}:
@@ -705,7 +706,7 @@ async function start(){
         }
       }
       if(drive.car)input.jump=false
-      if(held&&!life.product)city.remove()
+      if(held&&!life.product&&account.item)city.remove()
       if(steps<3){
         steps+=p.speed*dt
         if(steps>=3)document.body.classList.add('walking')
@@ -884,6 +885,7 @@ async function start(){
     const a=controls.activity
     if(!a||a.read().action?.kind==='travel'&&a.read().action?.token!==token)return false
     const valid=()=>a===controls.activity&&(!token||a.read().action?.token===token)
+    if(life.product&&city.state.property&&!city.state.property.storage())return false
     if(pin&&!await session.preview({x,z},()=>landing(phys,x,z)?.offset===0))return false
     if(!valid())return false
     const pet=pets.s.phase==='pending'||pets.s.phase==='finishing'||pets.s.release
@@ -904,6 +906,7 @@ async function start(){
     city.close()
     if(drive.car)city.leave(true)
     release()
+    if(life.product&&city.state.property&&!city.state.property.equip(false))return false
     life.reset()
     rooms.reset()
     controls.clear()
@@ -935,7 +938,7 @@ async function start(){
     const a=controls.activity
     if(!a)return
     const initial=!document.body.classList.contains('ready')
-    const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:a.read().hands?.kind==='satchel'?'keep':undefined})
+    const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:a.read().hands?.kind==='satchel'?'keep':a.read().hands?.kind==='food'?'stow':undefined})
     if(!initial&&!token)return
     journey=token
     const current=()=>a===controls.activity&&journey===token&&(!token||a.read().action?.token===token)

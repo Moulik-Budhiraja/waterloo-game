@@ -22,6 +22,10 @@ const files=Object.fromEntries(bundle.outputFiles.map(f=>[f.path.split('/').pop(
 const clock=Date.parse('2026-12-19T17:00:00Z'),key='waterloo.thing.1.inventory-and-ownership'
 const browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']})
 async function visit(name,run,raw){
+  if(process.argv[2]==='1'&&process.argv[4]){
+    assert.equal(process.argv[4],'3-stop')
+    if(name!=='3-stop')return
+  }
   const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
   const errors=[]
   page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
@@ -158,13 +162,25 @@ async function checks(){
   await visit('3-stop',async page=>{
     await page.evaluate(async()=>{
       const old=walk.inventoryQA,{release,started}=old.fault('adoption')
+      // Live owners (grips, loose items, satchels and pack) also subscribe.
+      // Require exactly one probe, all current owners and no extra listener.
+      const total=old.audit().subscriptions
+      old.observe(false)
+      const owners=old.audit().subscriptions
+      if(total-owners!==1)throw Error('initial probe')
+      old.observe(true)
       walk.things.stop()
       const late=walk.things.restart().catch(e=>e.name)
       await Promise.race([started,late.then(reason=>{throw Error('early setup '+reason)})])
       walk.things.stop();walk.things.stop();await walk.things.restart()
       const q=walk.inventoryQA,count=q.trace().writes.length
       release();await late;await Promise.resolve()
-      if(count!==q.trace().writes.length||q.audit().subscriptions!==1)throw Error('late callback')
+      if(count!==q.trace().writes.length||q.audit().subscriptions!==total)throw Error('late callback')
+      q.observe(false)
+      if(q.audit().subscriptions!==owners)throw Error('stale listener')
+      q.observe(true)
+      if(q.audit().subscriptions-owners!==1)throw Error('current probe')
+      console.log('active inventory subscriptions',owners,1)
       try{old.service.audit();throw Error('live')}catch(e){if(e.name!=='AbortError')throw e}
     })
     await page.evaluate(bag,{seed:true,steps:[]})

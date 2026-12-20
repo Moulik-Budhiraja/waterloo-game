@@ -305,6 +305,6 @@ export class PetWalk{
   const rest=s.t%cycle-this.route.span/d.speed
   const f=Math.max(0,Math.min(1,(rest-.81)/1.229))
   const arc=(Math.floor(s.t/cycle)+f*f*(3-2*f))*Math.PI*Math.hypot(.76,.4775)
-  slot.pose(owner?this.owner:this.avatar,q.x,floor(q.x,q.z),q.z,q.a,{lead:.4775,scale:1,chance:0},((q.phase+arc)/d.stride)%1,cord,!this.moving||s.phase==='pending'||rest>=0&&(f===0||f===1))
+  slot.pose(owner?this.owner:this.avatar,q.x,floor(q.x,q.z),q.z,q.a,{lead:.4775,scale:1,chance:0},((q.phase+arc)/d.stride)%1,cord,!this.moving||s.phase==='pending'||rest>=0&&(f===0||f===1),s.end?new Vector3(...s.end):undefined)
  }
 }

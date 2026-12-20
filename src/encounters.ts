@@ -20,6 +20,8 @@ export type Reaction=Point&{
 }
 export type Bag=Point&{id:number,angle:number}
 export function carries(r:Resident,encounters?:Encounters){
+  const issued=encounters?.issuedBag?.(r.id)
+  if(issued!==undefined)return issued
   return !r.seat&&r.terrace===undefined&&(r.action==='walk'||r.action==='talk')&&character(r.id).bag&&!encounters?.missingBag?.(r.id)
 }
 export function inReach(p:Point,yaw:number,r:Point){
@@ -67,6 +69,7 @@ function aroundQueue(f:Reaction,phys:Physics){
 export class Encounters {
   active=new Map<number,Reaction>()
   property?:(action:'drop'|'pickup'|'return',bag:Bag)=>boolean
+  issuedBag?:(n:number)=>boolean|undefined
   missingBag?:(n:number)=>boolean
   bags=new Map<number,Bag>()
   carrying?:number

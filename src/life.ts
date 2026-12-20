@@ -471,6 +471,7 @@ export class Life{
         this.stopFold()
       }
     }
+    this.hands.prepareGrip?.()
     actor.pose(p,(x,z)=>phys.height(x,z),true,this.seat?'seated':'walk',false,phys.flightAt(p.x,p.z))
     if(!this.seat&&!this.motion&&!this.product&&p.grounded)clearPorterDesk(p,actor)
     const slide=this.seat?.point.slide
