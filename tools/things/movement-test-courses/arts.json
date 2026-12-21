@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "profile": "arts-controller-lab-v1",
+  "device": "desktop",
+  "viewport": [640, 400],
+  "when": "2026-06-16T12:00:00-04:00",
+  "seed": 138,
+  "wait": ["game", "fonts", "terrain", "pose", "environment-state/published", "wind-field/published", "movement-test-courses/site"],
+  "cameras": [
+    {"id": "player", "type": "player"},
+    {"id": "wide", "type": "fixed", "at": [-9.5, 10.5, 112.5], "angles": [0, 0.5880026035475675]}
+  ],
+  "routes": [
+    {"id": "arts-up", "pose": [-13.25, 105, -1.5707963267948966, 0.18], "sky": "Clear",
+     "ticks": 270, "inputs": [[0, "down", "KeyW"], [240, "up", "KeyW"]]},
+    {"id": "arts-down", "pose": [-5.65, 105, 1.5707963267948966, 0.18], "sky": "Clear",
+     "ticks": 270, "inputs": [[0, "down", "KeyW"], [240, "up", "KeyW"]]},
+    {"id": "arts-clear", "pose": [-13.25, 105, -1.5707963267948966, 0.18], "sky": "Clear",
+     "ticks": 300, "inputs": [[0, "down", "KeyW"], [39, "clear"], [69, "down", "KeyW"], [270, "up", "KeyW"]]},
+    {"id": "arts-rain", "pose": [-13.25, 105, -1.5707963267948966, 0.18], "sky": "Rain",
+     "ticks": 300, "inputs": [[0, "down", "KeyW"], [39, "clear"], [69, "down", "KeyW"], [270, "up", "KeyW"]]}
+  ]
+}
