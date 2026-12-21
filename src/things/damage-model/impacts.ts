@@ -1,5 +1,5 @@
 import type {Context} from '../feature-modules/index.ts'
-import type {Event,Handle,PhysicsService} from '../physics-and-ragdoll/service.ts'
+import type {Event,Handle,Hit,PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {offered} from '../physics-and-ragdoll/falls.ts'
 import {shares} from '../physics-and-ragdoll/anatomy.ts'
 import type {Resident} from '../../crowd.ts'
@@ -37,6 +37,14 @@ export function contact(e:Event,side:0|1,incoming:number,recipient:number,down:b
       ...(e.instigator?{instigator:e.instigator}:{}),...(e.impulse===undefined?{}:{impulse:e.impulse}),
       ...(parts?{parts}:{}),...(materials?{materials}:{})}}
 }
+// A landing has already billed the player for the supporting face. The
+// released feet can reach a driven face a solve later, in separate bone
+// episodes. Retire the reservation on separation or a new fall token.
+const landings=new WeakMap<object,{support:Hit,episodes:Set<string>}>()
+export function markLanding(token:object,support:Hit){
+  landings.set(token,{support,episodes:new Set()})
+}
+
 type Participant={key:string,down:boolean,resident?:Resident}
 export function impacts(ctx:Context,solver:PhysicsService,model:DamageModel){
   const {city,people}=ctx,encounters=people.encounters
@@ -59,6 +67,22 @@ export function impacts(ctx:Context,solver:PhysicsService,model:DamageModel){
     if(!e.b||!e.episode||!e.normal||!e.point||episodes.has(e.episode))return
     const handles=[e.a,e.b]
     if(handles.some(h=>h.owner==='throws')&&handles.some(h=>h.owner==='throw-target'||h.owner.startsWith('rig/')))return
+    const token=solver.falls?.player?.token
+    const landing=token&&landings.get(token)
+    if(landing){
+      const {body,part}=landing.support
+      const side=handles[0]===body?0:1
+      const bone=handles[1-side]
+      // A foot starts the manifold. As the rig folds, shins, thighs
+      // and palms can take its load without any new external strike.
+      const settling=landing.episodes.size>0&&!e.instigator
+      if(handles[side]===body&&bone.id===player&&bone.owner.startsWith('rig/')&&
+          (settling||/^rig\/Foot[LR]$/.test(bone.owner))&&
+          (side===0?e.normal[1]:-e.normal[1])>=.5&&e.parts?.every(pair=>pair[side]===part)){
+        landing.episodes.add(e.episode)
+        return
+      }
+    }
     const parties=handles.map(binding)
     if(parties[0]&&parties[0].key===parties[1]?.key)return
     const states=handles.map(h=>solver.read(h))
@@ -118,6 +142,11 @@ export function impacts(ctx:Context,solver:PhysicsService,model:DamageModel){
     }
   }
   function end(e:Event){
+    const token=solver.falls?.player?.token
+    if(token&&e.episode){
+      const landing=landings.get(token)
+      if(landing?.episodes.delete(e.episode)&&!landing.episodes.size)landings.delete(token)
+    }
     if(e.episode)episodes.delete(e.episode)
     else for(const [id,{handles}] of episodes)if(handles.includes(e.a))episodes.delete(id)
     if(e.kind==='removed'){

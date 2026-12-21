@@ -32,6 +32,9 @@ function food<const I extends string>(id:I,en:string,fr:string){
 }
 export const messages=[
   ...bodyMessages,
+  message('jump-and-landing.notice.injury','Fall injury and remaining health',{leg:['leftLeg','rightLeg'],loss:'count',hp:'count'},
+    {select:'leg',branches:{leftLeg:'Left leg · −{loss} HP · {hp} HP left',rightLeg:'Right leg · −{loss} HP · {hp} HP left'}},
+    {select:'leg',branches:{leftLeg:'Jambe gauche · −{loss} PV · {hp} PV restants',rightLeg:'Jambe droite · −{loss} PV · {hp} PV restants'}}),
   message("city.dialog.pair","Two consecutive parts of a saved shift response",{"first":"literal","second":"literal"},"{first}{second}","{first}{second}"),
   message("phone.signal.busy","phone · signal",{},"busy","occupé"),
   message("phone.signal.invalid","phone · signal",{},"invalid","invalide"),

@@ -48,3 +48,25 @@ test('loaded patch follows the floor, chin clears it, full tuck fits the sweep a
     assert.equal(group.position.length(),0);assert.equal(group.quaternion.w,1)
   }
 })
+
+test('injury shifts the pelvis towards the healthy thigh before ankle fitting and releases at 430 ms',async()=>{
+  const bytes=await readFile(new URL('../../../public/assets/student.glb',import.meta.url))
+  const {scene:model}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
+  const bones={}
+  model.traverse(o=>{if(o.isBone)bones[o.name]=o})
+  for(const [leg,healthy] of [['leftLeg','ThighR'],['rightLeg','ThighL']]){
+    const offsets=[]
+    const actor={model,bones,feet:{refit(){offsets.push(bones.Hips.position.x)}}}
+    const draw=reception(actor,{reception:{outcome:'injury',start:0,leg}})()
+    for(const elapsed of [0,.2,.43]){
+      bones.Hips.position.set(0,.948,0)
+      for(const bone of Object.values(bones))bone.rotation.set(0,0,0)
+      draw({elapsed})
+      if(elapsed===.2){
+        assert(Math.abs(bones.Spine.rotation.x*180/Math.PI+32)<.001)
+        assert(Math.abs(bones.ShinL.rotation.x*180/Math.PI+100)<.001)
+      }
+    }
+    assert.deepEqual(offsets,[0,.065*Math.sign(bones[healthy].position.x),0])
+  }
+})

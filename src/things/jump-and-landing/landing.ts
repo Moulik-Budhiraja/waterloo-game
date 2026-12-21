@@ -9,18 +9,26 @@ import {ready} from '../player-controller/safety.ts'
 import type {DamageModel} from '../damage-model/model.ts'
 import type {Contact} from '../damage-model/body.ts'
 
-export type Outcome='soft'|'crouch'|'roll'|'hard'
-export const duration={soft:.2,crouch:.4,hard:.8,roll:1}
-export const weight={soft:.25,crouch:.5,hard:.85,roll:.5}
+export type Outcome='soft'|'crouch'|'roll'|'hard'|'injury'|'down'
+export type Leg='leftLeg'|'rightLeg'
+// A level two-foot reception loads both at once. On a bank, compare
+// the support heights under the two stance centres along body right.
+export function loadedLeg(q:Pick<Touchdown,'normal'|'heading'>):Leg{
+  const [x,,z]=q.normal
+  return x*Math.cos(q.heading)-z*Math.sin(q.heading)<0?'rightLeg':'leftLeg'
+}
+export const duration={soft:.2,crouch:.4,hard:.8,roll:1,injury:.43}
+export const weight={soft:.25,crouch:.5,hard:.85,roll:.5,injury:1,down:1}
 export const producer='jump-and-landing'
 export const rollSpeed=1.8
 export type Response={
-  outcome:Outcome,start:number,heading:number,direction:number,turn:number,
+  outcome:Exclude<Outcome,'down'>,leg?:Leg,start:number,heading:number,direction:number,turn:number,
   interrupted?:number,exhaled?:boolean,shoulder?:boolean
 }
 
 export function grade(drop:number,closing:number,age:number,descending:boolean,clear:()=>boolean):Outcome|undefined{
-  if(!Number.isFinite(drop)||!Number.isFinite(closing)||drop>=9)return
+  if(!Number.isFinite(drop)||!Number.isFinite(closing))return
+  if(drop>=9)return closing<7?'crouch':drop<12?'injury':'down'
   if(drop<.75)return 'soft'
   if(descending&&age>=0&&age<.15-1e-12&&closing>=4&&clear())return 'roll'
   return drop>=3&&closing>=7?'hard':'crouch'
@@ -89,15 +97,24 @@ export function corridor(phys:Physics,player:Walker,at:Vec,yaw:number,length:num
 }
 
 // Only the registered damage owner advances the cursor, including zero
-// results. This milestone leaves encounters at 9 m and above unbound.
+// results. Replay the identical contact only through its saved receipt.
 export function receipt(model:DamageModel,q:Touchdown,drop:number,speed:number){
   const serial=model.next(producer),incident=producer+'/'+serial+'/'+q.contact
   const op:Contact={producer,serial,incident,event:incident,actor:'environment',target:q.actor,
-    revision:model.readBody()!.revision,time:model.now,zone:'leftLeg',cause:'landing',
+    revision:model.readBody()!.revision,time:model.now,zone:loadedLeg(q),cause:'landing',
     point:q.surface?.point??q.feet,normal:q.normal,landing:{drop,speed}}
   for(let i=0;i<2;i++){
     const preview=model.preview([op])
-    const result=preview.status==='accepted'?model.applyBatch([op]):preview
+    let result=preview
+    if(preview.status==='accepted'){
+      try{result=model.applyBatch([op])}
+      catch(error){
+        // A lost acknowledgement after commit can only read the saved
+        // receipt. Never resubmit the hit or spend a second serial.
+        if(model.next(producer)!==serial+1)throw error
+        result=model.preview([op])
+      }
+    }
     if(result.status==='accepted')return result
     if(result.reason!=='revision')break
     op.revision=model.readBody()!.revision

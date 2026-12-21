@@ -8,7 +8,7 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
 const [, ,milestone,destination]=process.argv
-assert(['1','2'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1 or 2 and an absolute output directory')
+assert(['1','2','3'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1, 2 or 3 and an absolute output directory')
 const out=resolve(destination)
 assert(!(out+sep).startsWith(resolve('.')+sep),'Output must be outside source')
 mkdirSync(out,{recursive:true})
@@ -53,6 +53,11 @@ await withViewBuild(out,async root=>{
     const signal=q=>page.evaluate(q=>walk.jumpTest.signal(q),q)
     async function snap(label){
       if(process.argv.includes('--metrics'))return
+      if(label==='live-injury'){
+        await page.evaluate(()=>walk.render())
+        await page.screenshot({path:resolve(out,label+'.jpg'),type:'jpeg',quality:92})
+        return
+      }
       const angles=label.endsWith('-close')?['shoe']:label==='sprint-apex'||label==='walk-apex'||label==='lintel-2.501-clip'?[false,true,'shoe']:[false,true]
       for(const wide of angles){
         const url=await page.evaluate(w=>walk.jumpTest.record(w),wide)
@@ -63,10 +68,25 @@ await withViewBuild(out,async root=>{
     }
     async function detail(label){
       for(const wide of [false,true]){
-        const shot=await page.evaluate(w=>walk.controllerTest.compare(w),wide)
+        const shot=await page.evaluate(({w,rest})=>{
+          const {controllerTest:c,jumpTest:j}=walk
+          const shot=c.compare(w)
+          if(rest){
+            const frame=j.record(w)
+            j.legacy()
+            try{
+              const off=c.compare(w)
+              if(j.record(w)!==frame)throw Error('Rest view changed after detaching jump')
+              if(off.max>1||off.control>1||off.events)throw Error('Detached detail changed')
+              shot.detached=off.reduced
+            }finally{j.flight.bind()}
+          }
+          return shot
+        },{w:wide,rest:label==='rest'})
         save(label+(wide?'-wide':'-follow'),shot)
         assert(shot.lit>10000&&shot.max<=1&&shot.control<=1&&shot.events===0)
         assert.deepEqual(shot.reduced,shot.disabled)
+        if(shot.detached)assert.deepEqual(shot.reduced,shot.detached)
       }
     }
     async function reset(start,boxes=[],feet,ordinary=false){
@@ -110,11 +130,25 @@ await withViewBuild(out,async root=>{
       if(type!=='touchStart')await touch.send('Emulation.setTouchEmulationEnabled',{enabled:false})
     }
     try{
+      if(process.argv.includes('--physics')){
+        const {regressions}=await import('../player-controller/regressions.mjs')
+        if(process.argv.includes('--detached'))await page.evaluate(()=>walk.jumpTest.legacy())
+        await regressions({page,save})
+        assert.deepEqual(errors,[])
+        return
+      }
       await reset('F')
       const cost=await page.evaluate(()=>walk.jumpTest.cost(wallClock))
       save('cost',cost)
       await reset('F')
       await detail('rest')
+      if(milestone==='3'){
+        const {highFalls}=await import('./high-falls.mjs')
+        await highFalls({page,save,near,reset,down,up,snap,signal,detail,settle,config})
+        assert.deepEqual(errors,[])
+        assert(cost.paired<=.10,'Jump p95 exceeds 0.10 ms/step')
+        return
+      }
       if(milestone==='2'){
         const {landings}=await import('./landings.mjs')
         await landings({page,save,near,reset,advance,down,up,snap,signal,detail,blur})

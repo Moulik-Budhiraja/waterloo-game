@@ -5,6 +5,7 @@ import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {liveWorld} from '../physics-and-ragdoll/world.ts'
 import {PlayerController} from '../player-controller/controller.ts'
 import {DamageModel} from '../damage-model/model.ts'
+import {impacts,markLanding} from '../damage-model/impacts.ts'
 import {createActivity} from '../player-activity-state/index.ts'
 import {registerOwners} from '../player-activity-state/live.ts'
 import {direction,grade,producer,stable,turn} from './landing.ts'
@@ -57,6 +58,7 @@ test('flat walk and sprint solve exact flight time, range and incoming velocity 
     const [touch]=of('landingResolved')
     assert.equal(of('landingResolved').length,1)
     near((touch.step-61+touch.fraction)*dt,2*lift/15.8)
+    near(of('launch')[0].feet[2],z)
     near(z-touch.feet[2],speed*2*lift/15.8)
     near(touch.closing,lift)
     near(Math.max(...trace.map(e=>e.after.feet[1]))-.4,lift**2/31.6,.00014)
@@ -326,7 +328,7 @@ test('6: same 4 m descent, strict press, speed, direction, contact and height ga
     [-.001,-1,7,'hard'],[.1,.1,7,'hard'],[.1,0,7,'hard'],[.1,-1,3.999,'crouch'],
     [.1,-1,4,'roll'],[.2,-1,6.999,'crouch'],[.2,-1,7,'hard']])
     assert.equal(grade(4,closing,age,vy<0,()=>true),expected)
-  assert.equal(grade(9,20,.05,true,()=>true),undefined)
+  assert.equal(grade(9,20,.05,true,()=>true),'injury')
   assert.equal(grade(.749,10,.05,true,()=>true),'soft')
   assert.equal(grade(.75,10,.05,true,()=>true),'roll')
   near(direction([1.499,0,0],[1,0,0],0),0)
@@ -485,5 +487,179 @@ test('moving deck carries a winded landing once and sets roll direction relative
     near(p.z,0)
     assert.equal(of('interrupted').length,0)
     assert.equal(of('ready').length,1)
+  }
+})
+
+test('10: high falls grade once at touchdown, including the former 10 m legacy probe',()=>{
+  for(const [height,loss] of [[9,30],[10,30],[11.999,30],[12,60],[15.681,60],[17.999,60],[18,100],[100,100]]){
+    const {step,p,damage,legacy,changes,of,shoes}=drop(height,false)
+    const n=Math.ceil(120*Math.sqrt(height/7.9))
+    step(n-12);step(12,{jump:true})
+    const [hit]=of('landingResolved')
+    assert(hit,JSON.stringify({height,y:p.y}))
+    assert.equal(hit.outcome,loss===30?'injury':'down')
+    near(hit.closing,Math.sqrt(31.6*height));near(hit.drop,height)
+    assert.equal(damage.hp,100-loss)
+    assert.equal(hit.receipt.results[0].loss,loss)
+    const body=damage.readBody()
+    assert.equal(body.wounds.length,1)
+    const [wound]=body.wounds
+    assert.deepEqual([wound.zone,wound.grade,wound.kind],['leftLeg','severe','fracture'])
+    assert.deepEqual(changes.map(e=>e.kind),['healthChanged','injuryChanged',...loss===30?[]:['bodyStateChanged'],'resolved'])
+    const count=changes.length
+    assert.deepEqual(damage.applyBatch([hit.receipt.results[0].contact]),hit.receipt)
+    assert.equal(changes.length,count);assert.equal(damage.hp,100-loss)
+    assert.equal(of('landingResolved').length,1);assert.equal(of('pain').length,1)
+    assert.equal(of('launch').length,0);assert.deepEqual(legacy,[]);assert.deepEqual(shoes,[1])
+    assert.equal(damage.next(producer),2)
+  }
+})
+
+test('10: standing injury stops travel for 430 ms, then allows the full sprint and a fresh jump',()=>{
+  const {step,p,damage,of,activity}=drop(10,false)
+  const t=Math.sqrt(10/7.9),n=Math.ceil(120*t),back=Math.ceil(120*(t+.43))
+  step(n,run)
+  const z=p.z
+  near(p.vz,0)
+  assert(!activity.can('jump',{owner:'walker'}).allowed)
+  step(back-n-1,{...run,jump:true})
+  near(p.z,z);assert.equal(of('ready').length,0)
+  step(1,run);near(p.z,z);assert.equal(of('ready').length,1)
+  step(60,run);near(z-p.z,2.03)
+  step(1,{...run,jump:true})
+  near(of('launch')[0].lift,6.32);assert.equal(damage.hp,70)
+})
+
+test('11: refusal retains one deadline, including depleted HP and a retry after recovery',()=>{
+  for(const prior of [20,100]){
+    const {damage,step,of,legacy}=drop(prior===20?9:12,false)
+    if(prior===20)damage.contact('player','ground','explicit',{dose:80,zone:'torso'})
+    if(prior===20)damage.advance(2.4)
+    step(150)
+    const [hit]=of('landingResolved'),due=damage.deadline
+    assert(hit.refused)
+    assert.equal(hit.outcome,'down')
+    assert.equal(hit.receipt.results[0].loss,prior===20?20:60)
+    assert.equal(damage.readBody().wounds.find(w=>w.zone==='leftLeg').kind,'fracture')
+    const duration=prior===20?4000:2400
+    assert.equal(due,damage.now+duration)
+    damage.advance((duration-1)/1000)
+    assert.equal(damage.deadline,due);assert(damage.incapacitated)
+    damage.advance(.001)
+    assert.equal(damage.deadline,null)
+    damage.advance(.1)
+    assert.deepEqual(damage.applyBatch([hit.receipt.results[0].contact]),hit.receipt)
+    assert.equal(damage.hp,prior===20?25:40);assert(!damage.incapacitated)
+    assert.equal(of('ready').length,1);assert.deepEqual(legacy,[])
+  }
+})
+
+test('12: a tap reaches the same decision on outdoor, indoor, roof, stair and bridge approaches',async()=>{
+  const {Physics}=await import('../../physics.ts')
+  for(const kind of ['outdoor','room','roof','stairs','bridge']){
+    const {p,phys,box,step,of,damage}=drop(kind==='outdoor'?4:4.4,false)
+    if(kind==='room'){
+      phys.current={level:2}
+      phys.height=()=>.4
+    }else if(kind==='stairs'){
+      for(let i=0;i<4;i++)box('tread-'+i,[0,.35-.15*i,-.35*i],[1,.05,.175])
+    }else if(kind!=='outdoor')box(kind,[0,.35,-3],[2,.05,5])
+    if(kind==='bridge'){
+      const lake={name:'Silver Lake',p:[[-10,-10],[10,-10],[10,10],[-10,10]]}
+      phys.streams={at:()=>[lake],around:()=>[lake]}
+      phys.bridges={at:()=>[]}
+      phys.wet=Physics.prototype.wet;phys.swimmable=Physics.prototype.swimmable
+      assert(phys.swimmable(0,0))
+      phys.bridges.at=()=>[{p:[[0,-8],[0,8]],w:4}]
+      assert(!phys.swimmable(0,0))
+    }
+    step(72);step(14,{jump:true})
+    const records=of('landingResolved')
+    assert.equal(records.length,1,kind)
+    near(records[0].drop,4)
+    assert.equal(records[0].outcome,kind==='stairs'?'hard':'roll',kind)
+    step(120)
+    assert.equal(of('ready').length,1);assert.equal(damage.next(producer),2);assert(!p.swimming)
+  }
+})
+
+test('12: dive and voice consumers see one legal launch, contact and return, with no callbacks after teardown',()=>{
+  for(const [mode,lift] of [['valid',6],['stale',5.55],['range',5.55],['unbounded',5.55]]){
+    const {p,step,flight,of}=fixture()
+    const off=flight.registerDive(q=>({...q,step:q.step-Number(mode==='stale'),token:'test-board',
+      range:mode==='unbounded'?undefined:[4,mode==='range'?5:6.2],lift:6}))
+    assert.throws(()=>flight.registerDive(()=>{}))
+    step(120,{jump:true,jumpHeld:true})
+    near(of('launch')[0].lift,lift)
+    for(const kind of ['launch','landingResolved','ready'])assert.equal(of(kind).length,1)
+    off();off();flight.stop();flight.stop()
+    p.teleport(0,.4,0,0);step(120,{jump:true})
+    assert.equal(of('launch').length,1)
+    assert.throws(()=>flight.registerGrip(()=>{}))
+    assert.throws(()=>flight.registerDive(()=>{}))
+  }
+})
+
+test('12: rejected and stale proposals, one new serial after restore, right leg on a left-to-right rise',async()=>{
+  const {loadedLeg}=await import('./landing.ts')
+  assert.equal(loadedLeg({normal:[-.1,Math.sqrt(.99),0],heading:0}),'rightLeg')
+  assert.equal(loadedLeg({normal:[0,1,0],heading:0}),'leftLeg')
+  const {damage,step,of}=drop(9,false)
+  const preview=damage.preview.bind(damage)
+  let calls=0
+  damage.preview=batch=>++calls===1?{status:'rejected',reason:'revision'}:preview(batch)
+  step(129)
+  assert.equal(calls,2);assert.equal(damage.hp,70)
+  const receipt=of('landingResolved')[0].receipt
+  const restored=new DamageModel(damage.save())
+  restored.bindOwner(producer)
+  const updates=[]
+  restored.subscribe(e=>updates.push(...e))
+  assert.deepEqual(restored.applyBatch([receipt.results[0].contact]),receipt)
+  assert.equal(restored.hp,70);assert.equal(restored.next(producer),2);assert.deepEqual(updates,[])
+  const world=fixture(false,{damage:restored})
+  world.p.teleport(0,10,0,0);world.p.grounded=false
+  world.step(136)
+  assert.equal(restored.hp,40);assert.equal(restored.next(producer),3)
+  assert.equal(updates.filter(e=>e.kind==='healthChanged').length,1)
+})
+
+test('lost acknowledgement reads the committed receipt without applying the hit again',()=>{
+  const {step,damage,of,changes}=drop(10,false)
+  const apply=damage.applyBatch.bind(damage)
+  let calls=0
+  damage.applyBatch=batch=>{calls++;apply(batch);throw Error('lost response')}
+  step(136)
+  assert.equal(calls,1)
+  assert.equal(damage.hp,70)
+  assert.equal(of('landingResolved')[0].receipt.results[0].loss,30)
+  assert.equal(changes.filter(e=>e.kind==='resolved').length,1)
+  assert.equal(of('pain').length,1)
+})
+
+test('only the landed face coalesces both feet until separation, never a separate strike',()=>{
+  for(const variant of ['separated','arm','wall','car','other face','new fall']){
+    const model=new DamageModel()
+    model.bindOwner('physics-and-ragdoll')
+    const body={owner:'test',id:'deck'},player={token:{}}
+    const solver={falls:{player,resident:()=>undefined},read:h=>({mode:'awake',mass:h.owner.startsWith('rig/')?1.5:1500})}
+    const {impact,end}=impacts({city:{},people:{}},solver,model)
+    markLanding(player.token,{body,part:'top'})
+    function hit(episode,bone='FootL',a=body,part='top',normal=[0,1,0],instigator){
+      impact({a,b:{owner:'rig/'+bone,id:'player'},episode,step:12,substep:0,instigator,
+        point:[0,0,0],normal,parts:[[part,bone]],closing:6})
+    }
+    hit('left');hit('right','FootR')
+    end({episode:'left'})
+    hit('thigh','ThighL');hit('palm','HandR')
+    end({episode:'thigh'});end({episode:'palm'})
+    assert.equal(model.hp,100)
+    if(variant==='separated'){end({episode:'right'});hit('again')}
+    if(variant==='arm')hit('arm','ArmL',body,'top',[0,1,0],'striker')
+    if(variant==='wall')hit('wall','FootL',body,'top',[1,0,0])
+    if(variant==='car')hit('car','FootL',{owner:'cars',id:'car'})
+    if(variant==='other face')hit('rail','FootL',body,'rail')
+    if(variant==='new fall'){player.token={};hit('again')}
+    assert(model.hp<100,variant)
   }
 })

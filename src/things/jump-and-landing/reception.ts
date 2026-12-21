@@ -6,13 +6,13 @@ import type {JumpFlight} from './flight.ts'
 import {duration,type Response} from './landing.ts'
 
 const deg=Math.PI/180
-const bend={soft:[35,8],crouch:[80,22],hard:[100,32]}
+const bend={soft:[35,8],crouch:[80,22],hard:[100,32],injury:[100,32]}
 const xAxis=new Vector3(1,0,0),zAxis=new Vector3(0,0,1)
 const pitch=(a:number)=>new Quaternion().setFromAxisAngle(xAxis,a*deg)
 
 // The reception track is local to the existing student. Keep the fitted
 // ankle frames and solve both chains again from the compressed pelvis.
-function compress(actor:Person,kind:keyof typeof bend,t:number){
+function compress(actor:Person,kind:keyof typeof bend,t:number,leg?:Response['leg']){
   const b=actor.bones,peak=kind==='soft'?.1:.2
   const [knee,trunk]=bend[kind]
   const load=smooth(0,peak,t),release=1-smooth(peak,duration[kind],t)
@@ -24,11 +24,14 @@ function compress(actor:Person,kind:keyof typeof bend,t:number){
     b['Thigh'+side].quaternion.slerp(pitch(flex/2),release)
     b['Shin'+side].quaternion.slerp(pitch(-flex),release)
     b['Foot'+side].quaternion.slerp(pitch(flex/2),release)
-    if(kind==='hard'){
+    if(kind==='hard'||kind==='injury'){
       b['Arm'+side].quaternion.slerp(pitch(26),load*release)
       b['Fore'+side].quaternion.slerp(pitch(39),load*release)
     }
   }
+  // Shift onto the sound leg before solving the planted ankles. The
+  // stance is symmetric again at the first unrestricted stride.
+  if(kind==='injury')b.Hips.position.x+=(leg==='rightLeg'?-.065:.065)*load*release
   actor.feet.refit(actor)
 }
 
@@ -132,7 +135,7 @@ export function reception(actor:Person,service:JumpFlight,controller:PlayerContr
     const r=service.reception
     if(!r||actor.body?.controlled)return
     if(r.outcome==='roll')roll(p,r)
-    else compress(actor,r.outcome,p.elapsed-r.start)
+    else compress(actor,r.outcome,p.elapsed-r.start,r.leg)
   }
   return ()=>service.reception?pose:undefined
 }

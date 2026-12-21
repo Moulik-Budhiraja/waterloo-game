@@ -6,12 +6,13 @@ import {labs} from '../physics-and-ragdoll/lab.ts'
 import {dt,freeze} from '../physics-and-ragdoll/body.ts'
 import {Bounds} from '../../physics.ts'
 import type {Vec} from '../physics-and-ragdoll/service.ts'
+import {landingDose} from '../damage-model/body.ts'
 import {grade,stable} from './landing.ts'
 import type {FlightEvent,JumpFlight} from './flight.ts'
 
 type Game={activityTest:{isolate(value:boolean):void},terrain:{loadStart(x:number,z:number,r:number):Promise<unknown>}}
 type Box={id:string,position:Vec,half:Vec}
-type Signal={grace?:number,speed?:number,stick?:number,grip?:'accept'|'refuse'|'stale',post?:boolean,
+type Signal={landing?:{drop:number,speed:number},grace?:number,speed?:number,stick?:number,grip?:'accept'|'refuse'|'stale',post?:boolean,
   contact?:{age:number,vy:number,support:number},grade?:number,rise?:number,
   transfer?:'swim'|'ride'|'refuse'|'ledge'}
 type Tick=ReturnType<PlayerController['connect']>
@@ -40,7 +41,11 @@ export function fixture(ctx:Context,c:PlayerController,flight:JumpFlight){
   }
   ctx.onCleanup(clear)
   function pose(snap=false){
-    if(!active||lab.service.falls?.player)return
+    if(!active)return
+    if(lab.service.falls?.player){
+      city.cam.tick(dt,p,physics)
+      return
+    }
     const view=c.presentation()
     Object.assign(view,{x:p.x,y:p.y,z:p.z})
     city.cam.tick(snap?0:dt,view,physics,snap)
@@ -108,6 +113,10 @@ export function fixture(ctx:Context,c:PlayerController,flight:JumpFlight){
   }
   function set(q:Signal){
     signal.throwIfAborted()
+    if(q.landing){
+      const {drop,speed}=q.landing
+      return {outcome:grade(drop,speed,.10,true,()=>true),loss:landingDose(drop,speed)}
+    }
     if(q.contact){
       const {age,vy,support}=q.contact
       return grade(4,support+Math.sqrt(126.4),age,vy<0,()=>true)
@@ -173,19 +182,25 @@ export function fixture(ctx:Context,c:PlayerController,flight:JumpFlight){
     batch(false);batch(true)
     for(let i=0;i<21;i++){a.push(batch(false));b.push(batch(true))}
     const p95=(x:number[])=>x.slice().sort((u,v)=>u-v)[19]
-    return {baseline:p95(a),bound:p95(b),paired:p95(b.map((n,i)=>n-a[i]))/120,batches:a.length}
+    return {baseline:p95(a),bound:p95(b),paired:p95(b.map((n,i)=>n-a[i]))/120,batches:a.length,off:a,on:b}
   }
   const renderView=views.record
   function record(view:boolean|'shoe'){
-    if(view!==true||p.y-lab.origin[1]<=4)return renderView(view)
+    const library=Math.hypot(p.x+8,p.z-58)<15
+    if(view!==true||!library&&p.y<=1.8645)return renderView(view)
     const {camera}=ctx,original=camera.clone()
     try{
-      camera.position.set(607,8,184)
-      camera.lookAt(588.2,7,172.3)
+      if(library){
+        camera.position.set(-.904,10.7,54.193)
+        camera.lookAt(-8,6.5,58)
+      }else{
+        camera.position.set(607,8,184)
+        camera.lookAt(588.2,7,172.3)
+      }
       return renderView(false)
     }finally{camera.copy(original);camera.updateMatrixWorld()}
   }
-  return {get ordinary(){return ordinary},reset,place,release,signal:set,move,pose,clear,cost,record,
+  return {flight,get ordinary(){return ordinary},reset,place,release,signal:set,move,pose,clear,cost,record,
     trace:()=>{
       const {ShinL,ShinR,Spine,Hips,Head,ForeL}=avatar.bones
       const pose={hips:Hips.quaternion.toArray(),chin:-Head.rotation.x*180/Math.PI,elbow:ForeL.rotation.x*180/Math.PI,

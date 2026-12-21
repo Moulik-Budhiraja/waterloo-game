@@ -7,6 +7,7 @@ import {fixture} from './qa.ts'
 import {readers} from '../environment-state/thing.ts'
 import {reception} from './reception.ts'
 import {producer} from './landing.ts'
+import {ref} from '../localized-text-system/index.ts'
 
 export const jumpTests=new WeakMap<Walker,ReturnType<typeof fixture>>()
 export default {
@@ -19,7 +20,11 @@ export default {
     ctx.onCleanup(damage.bindOwner(producer))
     ctx.onCleanup(activity.register(producer,{use:0}))
     const service=new JumpFlight(controller,ctx.player,ctx.physics,ctx.avatar.body,{
-      damage,activity,shoe:weight=>ctx.sound.landing(ctx.player,weight,ctx.ground,ctx.rooms.active,readers.get(ctx.city))
+      damage,activity,
+      notify:(leg,loss,hp)=>ctx.city.notify(ref('jump-and-landing.notice.injury',{leg,loss,hp})),
+      // Getting up is not another airborne shoe strike.
+      returned:()=>{ctx.sound.grounded=true;ctx.sound.lastStep=Math.floor(ctx.player.phase/Math.PI)},
+      shoe:weight=>ctx.sound.landing(ctx.player,weight,ctx.ground,ctx.rooms.active,readers.get(ctx.city))
     })
     ctx.onCleanup(()=>service.stop())
     const track=reception(ctx.avatar,service,controller)

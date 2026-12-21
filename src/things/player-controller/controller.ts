@@ -267,7 +267,13 @@ export class PlayerController {
     if(answer.consumed||answer.outcome!=='soft')q.p.lastJump=q.p.catchUntil=-1
     this.anchor=frame
     q.p.launchY=event.floor
-    if(answer.outcome==='hard'||answer.outcome==='roll'){
+    if(answer.outcome==='injury'||answer.outcome==='down'){
+      // Damage may synchronously release the existing rig, even for a
+      // standing injury that depletes HP. Give it the exact incoming
+      // velocity. Only the upright branch will commit the stopped pose.
+      ;[this.p.vx,this.p.vy,this.p.vz]=event.velocity
+    }
+    if(answer.outcome==='hard'||answer.outcome==='roll'||answer.outcome==='injury'||answer.outcome==='down'){
       q.p.vx=q.p.vy=q.p.vz=q.p.speed=q.p.running=q.p.moving=0
     }else if(frame){
       q.p.vx-=frame.velocity[0];q.p.vz-=frame.velocity[2]
