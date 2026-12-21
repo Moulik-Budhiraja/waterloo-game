@@ -3,6 +3,9 @@ import {adapter,inputDigest} from './cases.mjs'
 import {auditPath} from './path.mjs'
 
 const failures=new Map()
+export function clearCourseFailures(){
+  failures.clear()
+}
 export function readCourseFailure(id){
   return structuredClone(failures.get(id)??null)
 }
@@ -203,7 +206,7 @@ export function compare(old,now){
     const source=old[key],current=now[key]
     for(let i=0;i<Math.max(source.length,current.length);i++){
       const a=source[i],b=current[i],tag=key+'['+i+']'
-      const when=v=>v?.step??v?.start??(key==='levels'?v?.[0]:key==='events'?v?.[1]:v&&v.boundary*2)
+      const when=v=>key==='edges'&&Array.isArray(v)?v[0]*2:v?.step??v?.start??(key==='levels'?v?.[0]:key==='events'?v?.[1]:v&&v.boundary*2)
       const step=Math.min(when(a)??Infinity,when(b)??Infinity)
       if(!a||!b){check(step,tag,a??null,b??null);continue}
       if(key==='levels'){
@@ -237,6 +240,15 @@ export function compare(old,now){
   return {first,differences}
 }
 
+export function rejectedStart(c,first,trace=null){
+  const details={...first,result:'failed',trace,tick:0,held:[],attempted:null,
+    obstruction:first.actual,level:c.level??'ground',supportRevision:null,lastGood:null,
+    history:[],recovery:absent('Rejected before dispatch'),viewTick:trace?0:null,
+    views:trace?['player','wide'].map(id=>trace.replace(/trace\.jsonl$/,id+'/0.png')):[]}
+  failures.set(c.id,details)
+  return readCourseFailure(c.id)
+}
+
 export function diagnose(c,rows,first,trace){
   const solves=motions(rows),s=solves.find(m=>m.step===first.step)
   const tick=Math.ceil(first.step/2),row=rows[tick],at=rows.filter(r=>r.cameras?.player?.sample?.path&&r.cameras?.wide?.sample?.path)
@@ -245,8 +257,8 @@ export function diagnose(c,rows,first,trace){
     .map(m=>({step:m.step,feet:m.feet,level:m.level,support:m.support}))
   const next=solves.find(m=>m.step>first.step&&m.speed>0&&m.request?.some(Boolean))
   const details={...first,result:'failed',trace:trace+'/trace.jsonl',tick,held:row?.held??[],
-    attempted:s?.request??null,targetMetresPerSecond:s?.request?.map(v=>v*1.93)??null,obstruction:s?.cast?.hit??first.pair,level:s?.level??null,
-    supportRevision:s?.support?.revision??null,lastGood:history.at(-1)?.feet??s?.fromFeet??null,
+    attempted:s?.request??null,targetMetresPerSecond:s?.request?.map(v=>v*1.93)??null,obstruction:s?.cast?.hit??first.pair??null,level:s?.level??courseState(row)?.level??null,
+    supportRevision:s?.support?.revision??courseState(row)?.groundRevision??null,lastGood:history.at(-1)?.feet??s?.fromFeet??courseState(rows[tick-1])?.feet??null,
     history,recovery:next?.step??absent('No later driven movement'),viewTick:at?.tick??null,
     views:at?['player','wide'].map(id=>trace+'/'+at.cameras[id].sample.path):[]}
   failures.set(c.id,details)

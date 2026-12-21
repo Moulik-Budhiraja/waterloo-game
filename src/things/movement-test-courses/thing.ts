@@ -1,3 +1,4 @@
+import {site} from './sites.ts'
 import type {Thing,Context} from '../feature-modules/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import type {PlayerController,MotionEvent} from '../player-controller/controller.ts'
@@ -18,8 +19,8 @@ function pair(s:Sample){
   return s.floor&&{body:s.floor.body??null,part:s.floor.part,region:s.floor.region,revision:s.floor.revision}
 }
 
-// Only this isolated route uses the controller laboratory. Other sites must
-// retain live actors, doors and transport and have a different profile.
+// Preserve the reviewed Arts lab profile. Other sites select their own
+// live or diagnostic setup through the same disposable capture adapter.
 function course(ctx:Context){
   const {player:p,controls,avatar,physics,city}=ctx
   const controller=ctx.get<PlayerController>('player-controller')
@@ -27,11 +28,13 @@ function course(ctx:Context){
   let generation=0,active=false,prepared=false,origin=0,next=0
   let off:(()=>void)|undefined
   let events:unknown[]=[]
+  let world:ReturnType<typeof site>|undefined
   let restoreDrain:(()=>void)|undefined
   let sky:'Rain'|'Clear',down=false
 
   function dispose(){
     generation++
+    world?.dispose();world=undefined
     off?.();off=undefined
     restoreDrain?.();restoreDrain=undefined
     events=[]
@@ -91,6 +94,11 @@ function course(ctx:Context){
   return {
     async prepare(params:unknown,seed:number){
       const {case:id,config}=params as {case:string,config?:string}
+      if(!id.startsWith('arts-')){
+        if(world||active)throw Error('Repeated course')
+        world=site(ctx,params as Parameters<typeof site>[1])
+        return world.prepare(seed)
+      }
       if(!['arts-up','arts-down','arts-clear','arts-rain'].includes(id)||seed!==138||
         Date.now()!==epoch||active||!lab||lab.controller!==controller)throw Error('Invalid course or stale context')
       active=true
@@ -107,6 +115,13 @@ function course(ctx:Context){
     },
     async ready(name:string){
       ctx.signal.throwIfAborted()
+      if(world){
+        const token=generation
+        await world.ready(name)
+        if(token!==generation)throw Error('Course cancelled')
+        followLighting(token)
+        return
+      }
       const {waterloo,things,terrain}=game()
       const {minute,year,month,day,offset}=waterloo.value
       const s=controller.readMotion(),a=controls.activity?.read()
@@ -129,6 +144,7 @@ function course(ctx:Context){
       off=controller.onMotion(event=>{if(token===generation)observeMotion(event)})
     },
     observe(tick:number){
+      if(world)return world.observe(tick)
       if(!active)return {events:[]}
       if(!off||tick!==next++||!physics.bodies)throw Error('Stale movement observer')
       const gl=game().renderer.getContext()
@@ -153,7 +169,7 @@ function course(ctx:Context){
 }
 
 export default {
-  id:'movement-test-courses',requires:['capture-harness','player-controller'],
+  id:'movement-test-courses',requires:['capture-harness','player-controller','jump-and-landing'],
   setup(ctx){
     if(!['127.0.0.1','localhost'].includes(location.hostname)||!('__take' in window)||
       !new URLSearchParams(location.search).has('qa'))return {}

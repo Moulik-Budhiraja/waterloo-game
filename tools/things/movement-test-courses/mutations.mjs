@@ -1,5 +1,39 @@
 import {measure,compare,motions} from './compare.mjs'
 import {auditPath} from './path.mjs'
+import {measureSite} from './measure.mjs'
+import {adapter} from './cases.mjs'
+
+// Copy only the row under test. The scorer is read-only, so even the
+// departure case can be fault-injected without retaining a second train run.
+export function siteMutations(c,original){
+  const evidence=[]
+  function alter(tick,event,inject,step=tick*2){
+    const rows=original.slice()
+    const row=rows[tick]=structuredClone(original[tick])
+    inject(row.observations[adapter])
+    const {first}=measureSite(c,rows)
+    evidence.push({name:event,ok:first?.step===step&&first.event===event,expected:{event,step},first})
+  }
+  alter(1,'wrong floor',q=>{q.level++})
+  if(c.id==='mc-chair')alter(12,'chair identity',q=>{q.seat[0]+=.002})
+  if(c.id.startsWith('ion-')){
+    alter(12,'leaf',q=>{q.train.anchor[0]+=.01})
+    if(c.id!=='ion-shut'){
+      alter(80,'local v',q=>{q.train.v+=.0011})
+      alter(88,'train authority',q=>{q.train.boarded=false})
+    }
+  }
+  if(c.id==='slc-miss')alter(29,'buffer expiry',q=>{
+    q.events.find(e=>e.kind==='motion'&&e.step===58).buffer=0
+  })
+  if(c.id==='lake-return')alter(100,'stroke',q=>{q.water=false})
+  if(c.id==='dock-rail')alter(23,'through-wall',q=>{
+    const e=q.events.find(e=>e.kind==='motion'&&e.step===45)
+    e.feet[0]-=.01*Math.sin(c.pose[2])
+    e.feet[2]-=.01*Math.cos(c.pose[2])
+  },45)
+  return evidence
+}
 
 // These are independent copies of the captured course, never inputs to
 // replay. The pane is a comparator fixture, not geometry placed at Arts.

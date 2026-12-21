@@ -128,11 +128,18 @@ export async function promote(destination,stage,check){
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
-  process.exitCode=await promote('dist',build,async root=>{
+  // Both checkers import this module for the staged view binding. Complete
+  // module evaluation before awaiting either dynamic import. Fail closed
+  // even if a check stalls without keeping an active event-loop handle.
+  process.exitCode=1
+  promote('dist',build,async root=>{
     // The isolated view test also copies this bundler into a bare non-game
     // project. A game checkout must always load the checker, even if damaged.
     if(!existsSync('package.json')&&!existsSync('src/things'))return 0
     const {checkBuild}=await import('./things/performance-budget/certify.mjs')
-    return checkBuild(root)
-  })
+    const budget=await checkBuild(root)
+    const {checkCandidate}=await import('./things/movement-test-courses/check.mjs')
+    const movement=await checkCandidate(root)
+    return budget===1||movement===1?1:budget||movement
+  }).then(code=>{process.exitCode=code})
 }

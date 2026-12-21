@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "parent": "2f624e7f",
+  "source": "design/specs/movement-test-courses.md",
+  "cases": {
+    "slc-ledge": {
+      "id": "slc-ledge",
+      "input": "1b03262a23e61fc61a29d20471cac2ddd61c99d2060b66a0b0ae7d8c4c0eaaf0",
+      "config": "inferred-bounds-jump-v1-d64d3cecbe0d353f56026634381d0972a65dd63539e6880a0096deac445d87bf",
+      "caseDigest": "1a7dba96f1a725f47a09b19670425da1327c3d46dcdb4f57f4da95df0595c0ea",
+      "checkpoints": [
+        [
+          "launch",
+          35
+        ],
+        [
+          "flight/gripAccepted",
+          41
+        ],
+        [
+          "landing",
+          318
+        ]
+      ],
+      "owners": [
+        [
+          "climb",
+          21
+        ],
+        [
+          "walker",
+          52
+        ]
+      ],
+      "replayVerified": false
+    },
+    "slc-miss": {
+      "id": "slc-miss",
+      "input": "1b03262a23e61fc61a29d20471cac2ddd61c99d2060b66a0b0ae7d8c4c0eaaf0",
+      "config": "world-jump-v1-a5d6398cfff2ded3dc79755dd65c3e268c34ab317426a4502d9734a0c1f32f1b",
+      "caseDigest": "d771b0cf9a113d9e8bb3afb94bc6f763b98dc014a6041cfef3c83429613e42e5",
+      "checkpoints": [
+        [
+          "launch",
+          35
+        ],
+        [
+          "flight/gripMissed",
+          41
+        ],
+        [
+          "landing",
+          118
+        ]
+      ],
+      "owners": [],
+      "replayVerified": false
+    },
+    "pac-pad": {
+      "id": "pac-pad",
+      "input": "10697f9da0b26f9340ad2ba4c27e916d917d9afdae55c15add48363fe8c7641d",
+      "config": "world-jump-v1-5881a264568d75d74e86915877f230ad39e035040cc90737db28edbd0a34afde",
+      "caseDigest": "1e080830747ef5d99e1751f2516ebeb3f1068abbd15fb26eeb0cbd04c4a83a07",
+      "checkpoints": [
+        [
+          "contact",
+          37
+        ]
+      ],
+      "owners": [],
+      "replayVerified": false
+    },
+    "mc-chair": {
+      "id": "mc-chair",
+      "input": "2732c3e43fb63c8082c60f34b5262d0d8365970e0e758f8f31ec8e7b00cc4443",
+      "config": "life-jump-v1-56bc428c0975c230bb547036d10a46d3a4557f32e33469d85c981b189cbc5fb8",
+      "caseDigest": "73f27b45ea9a6ca9c7613a39b40a285a9f039383b19db555a4abf3178df1fa8a",
+      "checkpoints": [],
+      "owners": [
+        [
+          "seat",
+          7
+        ],
+        [
+          "walker",
+          49
+        ]
+      ],
+      "replayVerified": false
+    },
+    "ion-depart": {
+      "id": "ion-depart",
+      "input": "e6e2b960389bdbfc63658ff156bc255a0a6c65ab85c752edf51aee80ea732fa9",
+      "config": "transit-jump-v1-fe97eeb33d7973b4758938934e9d3c5c64fe2f4ab4e5b4d02d18664a00f4ad08",
+      "caseDigest": "7e0d0962186cdd885b4970b1c71f55e59cba956fe19766ec4398bf4f246a2c46",
+      "checkpoints": [],
+      "owners": [
+        [
+          "passenger",
+          36
+        ]
+      ],
+      "replayVerified": false
+    },
+    "ion-open": {
+      "id": "ion-open",
+      "input": "9a7eb7cf7e1f93f7c3e0cdbb22d91fd1b28ef3d41c646f9bd61ac7f9caa5cc79",
+      "config": "transit-jump-v1-8f094ef6c38271ac18e6523ff018fa82bfc5d5b415b51f4208d47052982a71eb",
+      "caseDigest": "3f94bc055dfddd72bf92db52eff49a34d1c2693e55e9b0ed7c6a56c1969975af",
+      "checkpoints": [],
+      "owners": [
+        [
+          "passenger",
+          36
+        ],
+        [
+          "walker",
+          138
+        ]
+      ],
+      "replayVerified": false
+    },
+    "ion-shut": {
+      "id": "ion-shut",
+      "input": "9a7eb7cf7e1f93f7c3e0cdbb22d91fd1b28ef3d41c646f9bd61ac7f9caa5cc79",
+      "config": "transit-jump-v1-4df9d7fc4d61ec70465cdfc199fc86c8fc5b5d70134407fbd2c161ebccff3691",
+      "caseDigest": "1a463ed3097382993267e71af2f9c08ee08e688845c6736d7bdfb5de993c18c6",
+      "checkpoints": [
+        [
+          "contact",
+          50
+        ]
+      ],
+      "owners": [],
+      "replayVerified": false
+    },
+    "dock-lip": {
+      "id": "dock-lip",
+      "input": "f6e9c5afeb77f912e9da4c46d7df6978e2714de6b7968acdeb3bf8e061dfb184",
+      "config": "berth-fixture-jump-v1-d94a126eca1ee6578b532252c54e28110cf8b9692e18ba36eba5418bf8b1a506",
+      "caseDigest": "a49233eb56052391497ca5862bc9c12f91090aca29edd7739ee42d24365a90cc",
+      "checkpoints": [
+        [
+          "landing",
+          127
+        ]
+      ],
+      "owners": [],
+      "replayVerified": false
+    },
+    "dock-rail": {
+      "id": "dock-rail",
+      "input": "6fa640ecc01ef2ca7cb54dc1ec27cdc1fac4363202eb874ee49be7c3fdb4335e",
+      "config": "world-jump-v1-dc042fcbb85947bca9ffb911b6c73e8566b56396e83030cd672d35c45f501630",
+      "caseDigest": "ddb87c12dbb236bcec2be840b4aa0781025deafd257d6a58af2ecd284cbde273",
+      "checkpoints": [
+        [
+          "contact",
+          45
+        ]
+      ],
+      "owners": [],
+      "replayVerified": false
+    },
+    "field-drop": {
+      "id": "field-drop",
+      "input": "f6e9c5afeb77f912e9da4c46d7df6978e2714de6b7968acdeb3bf8e061dfb184",
+      "config": "plate-fixture-jump-v1-8239fe08cb71ca44266fde6201f45ccb70f06abd89723ea6cf7a7f3356942530",
+      "caseDigest": "1b293cc61b8346a17b5827318ebdddcf901ffcfc7744c65230b07ecd65184c10",
+      "checkpoints": [
+        [
+          "landing",
+          126
+        ]
+      ],
+      "owners": [],
+      "replayVerified": false
+    },
+    "field-step": {
+      "id": "field-step",
+      "input": "f6e9c5afeb77f912e9da4c46d7df6978e2714de6b7968acdeb3bf8e061dfb184",
+      "config": "plate-fixture-jump-v1-6b2e47e778594984b29e1364b1f4bbb947688118989281b51c15dda5f0724a37",
+      "caseDigest": "253963cb515a8d9f167f6d6a15c4f824a3049406f7834d2ceca784e16382dc2a",
+      "checkpoints": [
+        [
+          "step",
+          81
+        ]
+      ],
+      "owners": [],
+      "replayVerified": false
+    },
+    "lake-return": {
+      "id": "lake-return",
+      "input": "8a8967bec632b465e94531d50afcf97c8bad10dc0b5caf570b0c046f16f4af79",
+      "config": "walker-water-jump-v1-677e36280eff7def285a27bd04b3ff6ca6bf729008267018d1c46d2fbd90cc05",
+      "caseDigest": "0747dd1996aa7b804e53d9178551605e687fc85c520dbfb0ae9ec37b09bef618",
+      "checkpoints": [],
+      "owners": [
+        [
+          "swim",
+          63
+        ],
+        [
+          "walker",
+          292
+        ]
+      ],
+      "replayVerified": false
+    }
+  }
+}

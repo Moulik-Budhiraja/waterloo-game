@@ -22,14 +22,26 @@ export function catalog(data=parse(readFileSync(new URL('arts.json',import.meta.
 export function schedule(c,rows){
   const stills=new Set([0,c.ticks,...c.inputs.map(([t])=>t)])
   const add=step=>{stills.add(Math.floor(step/2));stills.add(Math.ceil(step/2))}
-  let stone=null,moving=false
+  let stone=null,moving=false,owner
+  const arts=ids.includes(c.id)
+  if(c.id==='ion-depart'){stills.add(96);stills.add(1320)}
   for(const row of rows){
-    for(const e of row.observations[adapter].events){
+    const observation=row.observations[adapter]
+    if(owner!==undefined&&owner!==observation.owner){
+      stills.add(row.tick-1)
+      stills.add(row.tick)
+    }
+    owner=observation.owner
+    for(const e of observation.events){
+      if(!arts&&e.kind!=='motion'&&e.kind!=='dispatch'){
+        add(e.step-1+(e.fraction??1))
+        if(e.kind.startsWith('flight/')||e.kind==='launch')add(e.step)
+      }
       if(e.kind!=='motion'){
         if(e.kind==='contact'||e.kind==='transfer'||e.kind==='landing')add(e.step-1+(e.fraction??1))
         continue
       }
-      if(e.stone!==stone||moving!==(e.speed>0))add(e.step)
+      if(arts&&e.stone!==stone||moving!==(e.speed>0))add(e.step)
       stone=e.stone
       moving=e.speed>0
     }
