@@ -15,13 +15,14 @@ import {legacy,type Gaits} from './drive.ts'
 export type Touchdown={
   actor:'player',session:number,generation:number,step:number,flight:number,contact:string,
   fraction:number,origin:number,floor:number,velocity:Vec,surface:Candidate['floor'],
-  pointVelocity:Vec,edge:number,pressed:number,riding:boolean
+  pointVelocity:Vec,edge:number,pressed:number,riding:boolean,
+  time:number,descending:boolean,feet:Vec,heading:number,shape:Posture,normal:Vec
 }
 export type LandingResolved=Pick<Touchdown,'generation'|'step'|'flight'|'contact'>&{
   outcome:'soft'|'crouch'|'roll'|'hard'|'injury'|'down',consumed?:boolean,edge?:number,session?:number
 }
 type FlightOwner={
-  beforeMove?:FlightPlan['beforeMove'],reset?:()=>void,
+  beforeMove?:FlightPlan['beforeMove'],groundMove?:FlightPlan['groundMove'],reset?:()=>void,
   beforeSupport:(event:Readonly<Touchdown>)=>LandingResolved|undefined,
   commit?:(answer:LandingResolved)=>void,discard?:(answer:LandingResolved)=>void
 }
@@ -30,7 +31,7 @@ let serial=0
 const neutral=():Input=>({forward:0,right:0,jump:false,run:false})
 type Kind='repair'|'transfer'|'supportLoss'|'supportGain'|'driveStop'|'step'|'slideStart'|'slideEnd'|'contact'|'launch'|'landing'|'motion'
 type Sample=ReturnType<PlayerController['readMotion']>
-export type MotionEvent={kind:Kind,before:Sample,after:Sample,launch?:number,edge?:number,time?:number,contact?:Contact,landing?:Candidate['landing'],
+export type MotionEvent={kind:Kind,interrupted?:boolean,before:Sample,after:Sample,launch?:number,edge?:number,time?:number,contact?:Contact,landing?:Candidate['landing'],
   fault?:{candidate:Vec,reason:string,limiting?:string},stop?:Moving['stopped'][number]}
 
 export class PlayerController {
@@ -50,6 +51,7 @@ export class PlayerController {
   private intent:Intent={input:neutral(),yaw:0,edge:0}
   private commands=0
   private buffered=0
+  private descendingEdge=0
   private flight=0
   private resolver?:FlightOwner
   private episodes=new Map<string,number>()
@@ -90,7 +92,7 @@ export class PlayerController {
 
   private cancel=()=>{
     this.intent={input:neutral(),yaw:0,edge:0}
-    this.before=undefined;this.buffered=0
+    this.before=undefined;this.buffered=this.descendingEdge=0
   }
   reset=()=>{
     this.resolver?.reset?.()
@@ -203,6 +205,7 @@ export class PlayerController {
     const edge=input.jump?++this.commands:this.intent.edge
     // A sub-tick frame may finish before the first solver dispatch.
     // Timestamp once, before Life's subdivisions advance the outer clock.
+    if(input.jump)this.descendingEdge=!this.p.grounded&&this.p.vy<0?edge:0
     const pressed=input.jump?this.service.time+this.offset:this.intent.pressed
     this.intent={input:{...input,jump:!!edge},yaw,edge,pressed}
     input.jump=false
@@ -222,7 +225,7 @@ export class PlayerController {
     const owner=this.resolver
     const plan:FlightPlan|undefined=owner?.beforeMove?{
       session:this.session,generation:this.generation,step,flight:this.flight,edge:this.intent.edge||this.buffered,
-      beforeMove:request=>owner.beforeMove!(request)
+      beforeMove:request=>owner.beforeMove!(request),groundMove:owner.groundMove
     }:undefined
     const p=this.p
     let source=p
@@ -247,9 +250,14 @@ export class PlayerController {
     if(!owner||!landing)return
     const {generation,session,flight}=this
     const contact=[session,generation,flight,step,q.floor?.part??'floor'].join('/')
+    // A newly reached driven top was not under the departing feet when
+    // Moving staged its sweep. Read the point velocity on that top now.
+    const frame=this.anchor??(q.floor?attached(this.service,q.floor.body,q.p):undefined)
     const event:Touchdown={actor:'player',session,generation,step,flight,contact,fraction:landing.fraction,
-      origin:landing.origin,floor:landing.floor,velocity:[q.p.vx,landing.speed,q.p.vz],
-      surface:q.ground?.contact??q.floor,pointVelocity:this.anchor?.velocity??[0,0,0],edge:this.buffered,pressed:q.p.lastJump,riding:!!this.phys.riding}
+      time:q.p.elapsed+landing.fraction*dt,feet:feet(q.p),heading:q.p.heading,shape:this.shape,
+      descending:this.buffered!==0&&this.buffered===this.descendingEdge,normal:q.ground?.normal??[0,1,0],
+      origin:landing.origin,floor:q.ground?.sole??landing.floor,velocity:[q.p.vx,landing.speed,q.p.vz],
+      surface:q.ground?.contact??q.floor,pointVelocity:frame?.velocity??[0,0,0],edge:this.buffered,pressed:q.p.lastJump,riding:!!this.phys.riding}
     const answer=owner.beforeSupport(freeze(event))
     if(!answer)return
     if(this.resolver!==owner||this.generation!==generation||answer.generation!==generation||answer.step!==step||
@@ -257,6 +265,14 @@ export class PlayerController {
         !['soft','crouch','roll','hard','injury','down'].includes(answer.outcome)||
         answer.contact!==contact||answer.flight!==flight){owner.discard?.(answer);return}
     if(answer.consumed||answer.outcome!=='soft')q.p.lastJump=q.p.catchUntil=-1
+    this.anchor=frame
+    q.p.launchY=event.floor
+    if(answer.outcome==='hard'||answer.outcome==='roll'){
+      q.p.vx=q.p.vy=q.p.vz=q.p.speed=q.p.running=q.p.moving=0
+    }else if(frame){
+      q.p.vx-=frame.velocity[0];q.p.vz-=frame.velocity[2]
+    }
+    q.p.land=Math.min(1,Math.max(0,event.pointVelocity[1]-landing.speed)/5)
     landing.hard=false
     owner.commit?.(answer)
   }
@@ -343,7 +359,7 @@ export class PlayerController {
     if(!before)return
     const after=this.last=this.readMotion()
     const send=(kind:Kind,contact?:Contact)=>{
-      const event=freeze({kind,before,after,contact,landing:q.landing,launch:q.lift,edge:q.edge||before!.edge,time:q.p.elapsed})
+      const event=freeze({kind,before,after,contact,interrupted:q.interrupted,landing:q.landing,launch:q.lift,edge:q.edge||before!.edge,time:q.p.elapsed})
       this.dispatch(event)
     }
     for(const hit of begin)send('contact',hit)

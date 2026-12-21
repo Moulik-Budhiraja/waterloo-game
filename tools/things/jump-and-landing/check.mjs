@@ -8,7 +8,7 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
 const [, ,milestone,destination]=process.argv
-assert(milestone==='1'&&destination&&isAbsolute(destination),'Pass 1 and an absolute output directory')
+assert(['1','2'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1 or 2 and an absolute output directory')
 const out=resolve(destination)
 assert(!(out+sep).startsWith(resolve('.')+sep),'Output must be outside source')
 mkdirSync(out,{recursive:true})
@@ -53,7 +53,7 @@ await withViewBuild(out,async root=>{
     const signal=q=>page.evaluate(q=>walk.jumpTest.signal(q),q)
     async function snap(label){
       if(process.argv.includes('--metrics'))return
-      const angles=label==='sprint-apex'||label==='walk-apex'||label==='lintel-2.501-clip'?[false,true,'shoe']:[false,true]
+      const angles=label.endsWith('-close')?['shoe']:label==='sprint-apex'||label==='walk-apex'||label==='lintel-2.501-clip'?[false,true,'shoe']:[false,true]
       for(const wide of angles){
         const url=await page.evaluate(w=>walk.jumpTest.record(w),wide)
         const bytes=Buffer.from(url.split(',')[1],'base64')
@@ -79,7 +79,7 @@ await withViewBuild(out,async root=>{
       if(j.ordinary)for(let i=0;i<n;i++)a.advance(1/120)
       else l.advance(n/120,120)
       if(l.tick!==start+n)throw Error('Unsolved ticks '+[start,n,l.tick])
-      const {events,markers,sample,pose,health}=j.trace()
+      const {events,markers,sample,pose,health,ready,attack}=j.trace()
       const launches=markers.filter(e=>e.kind==='launch'),touch=markers.filter(e=>e.kind==='landingResolved')
       const hits=events.filter(e=>e.kind==='contact')
       const repairs=events.filter(e=>e.kind==='repair')
@@ -91,7 +91,9 @@ await withViewBuild(out,async root=>{
         launches:launches.length,lift:launches.at(-1)?.lift,landings:touch.length,
         grip:markers.filter(e=>e.kind==='gripAccepted').length,
         touch:touch[0]&&{t:(touch[0].step-1+touch[0].fraction)/120,z:l.origin[2]-touch[0].feet[2],speed:touch[0].closing},
-        ...pose,hp:health.hp,
+        ...pose,hp:health.hp,ready,attack,edge:sample.edge,land:sample.land,
+        markers:markers.map(m=>m.kind),outcome:touch[0]?.outcome,weight:touch[0]?.weight,drop:touch[0]?.drop,
+        receipt:touch[0]?.receipt?.id,amount:touch[0]?.receipt?.changes.length,
         roll:chase.camera.matrixWorld.elements[1],down:!!l.service.falls.player}
     },steps)
     const blur=()=>page.evaluate(()=>window.dispatchEvent(new Event('blur')))
@@ -113,6 +115,13 @@ await withViewBuild(out,async root=>{
       save('cost',cost)
       await reset('F')
       await detail('rest')
+      if(milestone==='2'){
+        const {landings}=await import('./landings.mjs')
+        await landings({page,save,near,reset,advance,down,up,snap,signal,detail,blur})
+        assert.deepEqual(errors,[])
+        assert(cost.paired<=.10,'Jump p95 exceeds 0.10 ms/step')
+        return
+      }
       for(const name of ['walk','sprint','touch']){
         await reset('P')
         const stick=name==='touch',sprint=name!=='walk'
@@ -371,19 +380,10 @@ await withViewBuild(out,async root=>{
         const result=await advance(13)
         save('release-'+stale,{falling,after,result})
         near(falling.vy,-9.48);near(after.vy,-9.6116667)
-        assert.equal(after.launches,0);assert(result.down)
-        await down('Space');await advance(1);await up('Space')
-        const recovery=await page.evaluate(()=>{
-          const {bodyLab:l,p,controllerTest:c}=walk
-          while(l.service.falls.player&&l.tick<620)l.advance(1/120,120)
-          const events=l.trace().events.filter(e=>['down','brace','lift','recovered'].includes(e.kind))
-          return {events:events.map(e=>[e.kind,e.time]),tick:l.tick,z:l.origin[2]-p.z,owner:c.read().owner}
-        })
-        await down('w','Shift');const back=await advance(60);await up('w','Shift')
-        save('recovered-'+stale,{recovery,back})
-        assert.deepEqual(recovery.events.map(e=>e[0]),['down','brace','lift','recovered'])
-        assert.equal(recovery.owner,'walker')
-        assert.equal(back.launches,0);near(back.z-recovery.z,2.03)
+        assert.equal(after.launches,0);assert.equal(result.outcome,'roll')
+        const end=await advance(120)
+        assert(!end.down&&end.ready)
+        assert.equal(end.launches,0)
       }
       assert(cost.paired<=.10,'Jump p95 exceeds 0.10 ms/step')
       assert.deepEqual(errors,[])

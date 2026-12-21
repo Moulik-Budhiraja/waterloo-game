@@ -198,6 +198,7 @@ export class Person {
   airWeight=0
   poseTime=0
   stance?:T.Vector3
+  reception?:()=>((p:Pose)=>void)|undefined
   pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk',terrace=false,flight?:ReturnType<Physics['flightAt']>){
     if(!this.body)this.ensureRig()
     if(this.body?.controlled)return
@@ -214,8 +215,10 @@ export class Person {
       dressStudent(this.model,p)
       tryFrames(this.model,this.bones.Head,p)
     }
-    evaluate.call(this,p,floor,detail,activity,terrace,flight)
+    const receive=activity==='walk'&&p.grounded&&!terrace?this.reception?.():undefined
+    evaluate.call(this,receive?{...p,land:0}:p,floor,detail,activity,terrace,flight)
     if(activity==='walk'&&!terrace&&!flight?.stair.treads)p.fitSoles?.()
+    receive?.(p)
     const t=p.elapsed
     if(terrace&&(activity==='reading'||activity==='typing')){
       const typing=activity==='typing'

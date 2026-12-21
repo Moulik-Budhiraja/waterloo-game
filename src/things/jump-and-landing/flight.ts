@@ -1,19 +1,26 @@
 import type {Walker,Physics} from '../../physics.ts'
 import type {Body} from '../character-animation/rig.ts'
-import {freeze} from '../physics-and-ragdoll/body.ts'
+import {dt,freeze} from '../physics-and-ragdoll/body.ts'
 import type {Vec} from '../physics-and-ragdoll/service.ts'
-import type {MotionEvent,PlayerController} from '../player-controller/controller.ts'
+import type {MotionEvent,PlayerController,Touchdown,LandingResolved} from '../player-controller/controller.ts'
 import type {AirMove,AirTarget} from '../player-controller/step.ts'
 import {filter,floorAt,roof} from '../player-controller/support.ts'
 import {project,type Vector} from '../player-controller/drive.ts'
 import {capsule,span,cast} from '../player-controller/cast.ts'
 import {departure,descent,trajectory} from './arc.ts'
 import {airborne,unload} from './pose.ts'
+import type {DamageModel,Receipt} from '../damage-model/model.ts'
+import type {PlayerActivity} from '../player-activity-state/index.ts'
+import {align,corridor,direction,duration,grade,producer,receipt,rollSpeed,turn,weight,type Outcome,type Response} from './landing.ts'
 
-type Kind='launch'|'edgeLeave'|'gripMissed'|'gripAccepted'|'waterEntry'|'landingResolved'|'interrupted'|'ready'
+type Services={damage?:DamageModel,activity?:PlayerActivity,shoe?:(weight:number)=>void}
+type Decision=LandingResolved&{q:Touchdown,outcome:Outcome,drop:number,closing:number,direction:number}
+
+type Kind='launch'|'edgeLeave'|'gripMissed'|'gripAccepted'|'waterEntry'|'landingResolved'|'interrupted'|'ready'|'shoulder'|'exhale'|'breath'
 type Sample=MotionEvent['after']
 export type FlightEvent=Readonly<Pick<Sample,'session'|'generation'|'step'|'flight'|'owner'|'feet'|'velocity'>&{
-  actor:'player',kind:Kind,edge:number,fraction:number,lift?:number,drop?:number,closing?:number
+  actor:'player',kind:Kind,edge:number,fraction:number,lift?:number,drop?:number,closing?:number,
+  outcome?:Outcome,contact?:string,incoming?:Touchdown,resolvedDrop?:number,receipt?:Receipt,weight?:number
 }>
 type Grip=(request:Readonly<AirMove>)=>Pick<AirMove,'session'|'generation'|'step'|'flight'|'edge'>&{
   token:string,tx:number,ty:number,tz:number
@@ -37,8 +44,15 @@ export class JumpFlight {
   private listeners=new Set<(event:FlightEvent)=>void>()
   private remove?:()=>void
   private stopped=false
+  private services:Services
+  private contact?:Decision
+  private dose?:Receipt
+  private response?:Response
+  private action?:string
+  get reception(){return this.response as Readonly<Response>|undefined}
 
-  constructor(controller:PlayerController,player:Walker,phys:Physics,body?:Body){
+  constructor(controller:PlayerController,player:Walker,phys:Physics,body?:Body,services:Services={}){
+    this.services=services
     this.controller=controller;this.phys=phys;this.player=player;this.body=body
     this.bind()
   }
@@ -46,8 +60,7 @@ export class JumpFlight {
     if(this.remove||this.stopped)throw Error('Inactive jump binding')
     const unbind=this.controller.bindFlight('jump-and-landing',{
       beforeMove:this.plan,reset:this.reset,
-      // Launch only. The existing fall owner keeps every hard contact.
-      beforeSupport:()=>undefined
+      beforeSupport:this.resolve,commit:this.commit,groundMove:this.motor
     })
     try{
       const off=this.controller.onMotion(this.observe)
@@ -79,10 +92,44 @@ export class JumpFlight {
     this.grip=test
     return ()=>{if(this.grip===test)this.grip=undefined}
   }
+  private finish(){
+    if(this.action)this.services.activity?.finish(this.action)
+    this.action=this.response=this.contact=this.dose=undefined
+  }
   private reset=()=>{
+    this.finish()
     unload(this.layer)
     this.layer=this.current=this.departure=undefined
     this.carry=zero
+  }
+  private resolve=(q:Touchdown):Decision|undefined=>{
+    if(q.riding)return
+    const drop=Math.max(0,q.origin-q.floor),closing=Math.max(0,q.pointVelocity[1]-q.velocity[1])
+    const yaw=direction(q.velocity,q.pointVelocity,q.heading)
+    const outcome=grade(drop,closing,q.time-q.pressed,q.descending&&!!q.edge&&q.pressed>=0,()=>{
+      const state=this.services.activity?.read()
+      return !state?.hands&&!state?.action&&!state?.status.sliding&&span(q.shape)>=span(capsule)&&
+        corridor(this.phys,this.player,q.feet,yaw,rollSpeed)
+    })
+    if(!outcome)return
+    const {session,generation,step,flight,contact,edge}=q
+    return {session,generation,step,flight,contact,edge,outcome,drop,closing,direction:yaw,q}
+  }
+  private commit=(answer:LandingResolved)=>{
+    const d=this.contact=answer as Decision
+    const model=this.services.damage
+    if(model)try{this.dose=receipt(model,d.q,d.outcome==='roll'?0:d.drop,d.closing)}
+    catch(error){console.error('Landing receipt',error)}
+  }
+  private motor=(time:number)=>{
+    const r=this.response,p=this.player
+    if(!r||r.outcome==='soft'||r.outcome==='crouch')return
+    const age=time-r.start
+    if(r.outcome==='hard'||r.interrupted!==undefined)return {x:0,z:0,heading:p.heading}
+    const heading=align(r,age+dt)
+    if(!corridor(this.phys,p,[p.x,p.y,p.z],r.direction,rollSpeed*(1-age)))
+      return {x:0,z:0,heading:p.heading,interrupted:true}
+    return {x:-rollSpeed*Math.sin(r.direction),z:-rollSpeed*Math.cos(r.direction),heading}
   }
   private purchase(q:AirMove){
     if(!q.reach||!this.grip)return
@@ -151,13 +198,44 @@ export class JumpFlight {
       this.carry=zero;this.departure=undefined
       if(owner==='climb'&&before.owner!=='climb')publish('gripAccepted',{fraction:0})
       else if(owner==='swim'&&before.owner!=='swim')publish('waterEntry')
-      else if(landing){
-        publish('landingResolved',{fraction:landing.fraction,drop:Math.max(0,landing.origin-landing.floor),
-          closing:Math.max(0,(after.floor?.velocity[1]??0)-landing.speed)})
-        publish('ready')
+      else if(landing&&this.contact){
+        const {q,outcome,drop,closing,direction}=this.contact
+        this.contact=undefined
+        this.response={outcome,start:q.time,heading:q.heading,direction,turn:turn(q.heading,direction)}
+        if(outcome==='hard'||outcome==='roll'){
+          const activity=this.services.activity
+          this.action=activity?.begin('use',{owner:producer,subtype:outcome,movement:'free'})
+          if(this.action)activity?.recover(this.action)
+        }
+        publish('landingResolved',{fraction:q.fraction,edge:q.edge,drop,closing,outcome,incoming:q,
+          contact:q.contact,resolvedDrop:outcome==='roll'?0:drop,receipt:this.dose,weight:weight[outcome]})
+        if(outcome==='soft'||outcome==='crouch')publish('ready',{fraction:q.fraction,outcome})
+        try{this.services.shoe?.(weight[outcome])}catch(error){console.error('Landing audio',error)}
+      }else if(this.response){
+        const r=this.response,now=event.time!+dt
+        const age=now-r.start
+        if(r.outcome==='roll'&&r.interrupted===undefined){
+          // The controller applies rotating support motion after our proposal.
+          const delta=after.heading-align(r,age)
+          if(event.interrupted||after.contacts.length){
+            r.interrupted=event.time!
+            publish('interrupted',{outcome:r.outcome,fraction:0})
+          }else{
+            r.heading+=delta;r.direction+=delta
+            if(!r.shoulder&&age>=.5){r.shoulder=true;publish('shoulder')}
+          }
+        }
+        if(r.outcome==='hard'&&!r.exhaled&&age>=.2){r.exhaled=true;publish('exhale')}
+        const end=r.interrupted===undefined?r.start+duration[r.outcome]:r.interrupted+.4
+        if(now+1e-12>=end){
+          this.finish()
+          if(r.outcome==='hard')publish('breath')
+          if(r.outcome==='hard'||r.outcome==='roll')publish('ready',{outcome:r.outcome,fraction:Math.max(0,1-(now-end)/dt)})
+        }
       }
       return
     }
+    if(this.response){this.finish();publish('interrupted',{fraction:0})}
     if(before.state==='supported'){
       const carried=before.floor?.velocity
       this.carry=carried?.some(v=>v!==0)?carried:zero

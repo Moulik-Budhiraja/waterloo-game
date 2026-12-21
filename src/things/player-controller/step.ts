@@ -20,11 +20,15 @@ export type AirMove=Decision&{
 export type AirSweep=(p:Walker,phys:Physics,service:PhysicsService,target:Vector,shape:Posture)=>
   {contacts:Contact[],fraction?:number}
 export type AirTarget=Decision&{lift?:number,target?:Vector,sweep?:AirSweep,grip?:Walker['mantle']}
-export type FlightPlan=Decision&{beforeMove:(request:Readonly<AirMove>)=>AirTarget|undefined}
+export type GroundMove=Vector&{heading:number,interrupted?:boolean}
+export type FlightPlan=Decision&{
+  beforeMove:(request:Readonly<AirMove>)=>AirTarget|undefined,
+  groundMove?:(time:number)=>GroundMove|undefined
+}
 type Landing={speed:number,origin:number,floor:number,hard:boolean,fraction:number}
 export type Candidate={
   initial?:Floor,p:Walker,outgoing:number,contacts:Contact[],distance:number,launch:boolean,lift?:number,
-  landing?:Landing,floor:Hit|null,edge:number,ground?:Floor,sliding?:boolean,slip?:number
+  interrupted?:boolean,landing?:Landing,floor:Hit|null,edge:number,ground?:Floor,sliding?:boolean,slip?:number
 }
 
 function roof(phys:Physics,p:Walker){
@@ -59,10 +63,21 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
     p.launchY=ground.sole
   }
   if(skidding)p.lastGround=p.lastJump=p.catchUntil=-1
+  // A committed reception can temporarily replace voluntary drive. It
+  // still uses travel, the moving-platform solver and final validation.
+  const motor=p.grounded&&!phys.riding?plan?.groundMove?.(time):undefined
   const {want,full}=target(p,input,yaw,dt,gaits)
+  if(motor&&Number.isFinite(motor.heading)&&Math.hypot(motor.x,motor.z)<=1.8+1e-9){
+    p.heading=motor.heading
+    const limit=Math.min(p.pace,gaits.cap??Infinity),scale=Math.min(1,limit/(Math.hypot(motor.x,motor.z)||1))
+    p.vx=want.x=motor.x*scale;p.vz=want.z=motor.z*scale;p.vy=0
+    p.lastJump=p.catchUntil=-1
+    result.interrupted=motor.interrupted
+  }
+  if(p.lastGround>time+1e-12)p.lastGround=-1
   if(!validAge(time,p.lastJump,.15))p.lastJump=-1
   if(time>p.catchUntil)p.catchUntil=-1
-  if(input.jump&&!phys.riding&&!skidding){
+  if(input.jump&&!motor&&!phys.riding&&!skidding){
     p.lastJump=Math.min(time,intent.pressed??time)
     if(!p.grounded)p.catchUntil=p.lastJump+.29
   }
@@ -154,7 +169,7 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   p.speed=result.sliding?0:speed-result.slip
   p.running=smooth(2.3,5.4,p.speed)
   p.moving=smooth(.04,1.28,p.speed)
-  result.distance=stride&&!result.sliding?Math.max(0,path.distance-(slip+result.slip)*dt/2):0
+  result.distance=stride&&!motor&&!result.sliding?Math.max(0,path.distance-(slip+result.slip)*dt/2):0
   p.phase+=2*Math.PI*result.distance/lerp(gaits.walkSpan??1.62,gaits.runSpan??3.79,p.running)
   return result
 }

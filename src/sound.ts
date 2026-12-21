@@ -533,6 +533,16 @@ export class Sound {
     const local=sample?.('listener',roomPoint(p,room))
     this.engine.weather(local?.rain??rain,local?.indoor??!!room)
   }
+  // Mark the same transition as consumed even if the next display frame
+  // already contains the buffered launch, or the audio bus is muted.
+  landing(p:Walker,weight:number,terrain:Ground,room?:Room,sample?:Sample){
+    this.grounded=true
+    this.lastStep=Math.floor(p.phase/Math.PI)
+    if(!this.engine?.active)return
+    const side=this.lastStep%2?.15:-.15
+    const place={x:p.x+side*Math.cos(p.heading),y:p.y+.05,z:p.z-side*Math.sin(p.heading)}
+    this.engine.foot(this.lastStep%2,floorType(terrain,p.x,p.z,room),p.running,weight,place,sample?.('foot',roomPoint(place,room)))
+  }
   tick(p:Walker,terrain:Ground,room:Room|undefined,yaw:number,snap:boolean,sample?:Sample){
     const e=this.engine,step=Math.floor(p.phase/Math.PI)
     if(e?.active){

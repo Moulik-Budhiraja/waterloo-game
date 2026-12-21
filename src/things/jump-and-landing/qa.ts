@@ -6,11 +6,14 @@ import {labs} from '../physics-and-ragdoll/lab.ts'
 import {dt,freeze} from '../physics-and-ragdoll/body.ts'
 import {Bounds} from '../../physics.ts'
 import type {Vec} from '../physics-and-ragdoll/service.ts'
+import {grade,stable} from './landing.ts'
 import type {FlightEvent,JumpFlight} from './flight.ts'
 
 type Game={activityTest:{isolate(value:boolean):void},terrain:{loadStart(x:number,z:number,r:number):Promise<unknown>}}
 type Box={id:string,position:Vec,half:Vec}
-type Signal={grace?:number,speed?:number,stick?:number,grip?:'accept'|'refuse'|'stale',post?:boolean}
+type Signal={grace?:number,speed?:number,stick?:number,grip?:'accept'|'refuse'|'stale',post?:boolean,
+  contact?:{age:number,vy:number,support:number},grade?:number,rise?:number,
+  transfer?:'swim'|'ride'|'refuse'|'ledge'}
 type Tick=ReturnType<PlayerController['connect']>
 const plate:Box={id:'plate',position:[0,.35,-5],half:[5,.05,9]}
 
@@ -18,6 +21,7 @@ export function fixture(ctx:Context,c:PlayerController,flight:JumpFlight){
   const {physics,player:p,avatar,controls,city,signal}=ctx
   const lab=labs.get(physics)!,views=controllerTests.get(p)!
   const game=()=>(window as unknown as {walk:Game}).walk
+  let water:typeof physics.swimmable|undefined
   let active=false,ordinary=false,solve:Tick,post:Bounds|undefined,previous:Bounds|undefined
   let off:(()=>void)|undefined,unhook:(()=>void)|undefined
   const events:MotionEvent[]=[],markers:FlightEvent[]=[]
@@ -26,6 +30,7 @@ export function fixture(ctx:Context,c:PlayerController,flight:JumpFlight){
     off?.();unhook?.();untrace?.();off=unhook=untrace=undefined
     if(previous&&physics.furniture===post)physics.furniture=previous
     post=previous=undefined
+    if(water){physics.swimmable=water;water=undefined}
     events.length=markers.length=0
     if(!active)return
     active=ordinary=false;solve=undefined
@@ -103,6 +108,32 @@ export function fixture(ctx:Context,c:PlayerController,flight:JumpFlight){
   }
   function set(q:Signal){
     signal.throwIfAborted()
+    if(q.contact){
+      const {age,vy,support}=q.contact
+      return grade(4,support+Math.sqrt(126.4),age,vy<0,()=>true)
+    }
+    if(q.grade!==undefined||q.rise!==undefined)return stable(Math.cos((q.grade??0)*Math.PI/180),q.rise??0)
+    if(q.transfer==='ledge'){
+      place([{id:'hold',position:[0,1.55,-1],half:[1,.05,.55]}])
+      unhook=flight.registerGrip(r=>({...r,token:'lab-hold',tx:p.x,ty:lab.origin[1]+1.6,tz:p.z-.85}))
+      return
+    }
+    if(q.transfer){
+      const {generation,session,step}=c.readMotion(),swim=q.transfer==='swim'
+      const original=physics.swimmable
+      try{
+        if(swim)physics.swimmable=()=>true
+        const y=swim?p.swimSurface(1)-.1:lab.origin[1]+.4
+        const ticket=c.transfer({generation,session,step,owner:swim?'surface-swimming':'vehicle-enter-and-exit',
+          token:'transfer',feet:[p.x,y,p.z],heading:0,swim})
+        if(!ticket.ok||!('commit' in ticket))return false
+        if(q.transfer==='refuse'){ticket.cancel();return false}
+        const ok=ticket.commit().ok
+        if(ok&&swim)water=original
+        if(ok&&!swim)physics.riding=true
+        return ok
+      }finally{if(!water)physics.swimmable=original}
+    }
     if(q.speed!==undefined)p.vz=-q.speed
     if(q.stick!==undefined)controls.stickY=q.stick
     if(q.grace!==undefined){p.elapsed=1;p.grounded=false;p.lastGround=1-q.grace}
@@ -144,12 +175,23 @@ export function fixture(ctx:Context,c:PlayerController,flight:JumpFlight){
     const p95=(x:number[])=>x.slice().sort((u,v)=>u-v)[19]
     return {baseline:p95(a),bound:p95(b),paired:p95(b.map((n,i)=>n-a[i]))/120,batches:a.length}
   }
-  return {get ordinary(){return ordinary},reset,place,release,signal:set,move,pose,clear,cost,record:views.record,
+  const renderView=views.record
+  function record(view:boolean|'shoe'){
+    if(view!==true||p.y-lab.origin[1]<=4)return renderView(view)
+    const {camera}=ctx,original=camera.clone()
+    try{
+      camera.position.set(607,8,184)
+      camera.lookAt(588.2,7,172.3)
+      return renderView(false)
+    }finally{camera.copy(original);camera.updateMatrixWorld()}
+  }
+  return {get ordinary(){return ordinary},reset,place,release,signal:set,move,pose,clear,cost,record,
     trace:()=>{
-      const {ShinL,ShinR,Spine}=avatar.bones
-      const pose={knees:[ShinL,ShinR].map(b=>-b.rotation.x*180/Math.PI),lean:-Spine.rotation.x*180/Math.PI}
+      const {ShinL,ShinR,Spine,Hips,Head,ForeL}=avatar.bones
+      const pose={hips:Hips.quaternion.toArray(),chin:-Head.rotation.x*180/Math.PI,elbow:ForeL.rotation.x*180/Math.PI,
+        knees:[ShinL,ShinR].map(b=>-b.rotation.x*180/Math.PI),lean:-Spine.rotation.x*180/Math.PI}
       return freeze({events:events.slice(),markers:markers.slice(),sample:c.readMotion(),pose,
-        health:city.damage?.readBody(),ready:controls.permits('move')})
+        health:city.damage?.readBody(),ready:controls.permits('jump'),attack:controls.activity?.can('fight',{owner:'combat'}).allowed})
     },
     legacy:()=>flight.detach()}
 }

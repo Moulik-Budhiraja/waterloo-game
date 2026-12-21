@@ -4,17 +4,21 @@ import {Walker,Bounds} from '../../physics.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {liveWorld} from '../physics-and-ragdoll/world.ts'
 import {PlayerController} from '../player-controller/controller.ts'
+import {DamageModel} from '../damage-model/model.ts'
+import {createActivity} from '../player-activity-state/index.ts'
+import {registerOwners} from '../player-activity-state/live.ts'
+import {direction,grade,producer,stable,turn} from './landing.ts'
 import {JumpFlight} from './flight.ts'
 import {rise,descent,liftFor} from './arc.ts'
 
 const dt=1/120,walk={forward:1},run={...walk,run:true}
 const near=(actual,expected,tolerance=1e-6)=>assert(Math.abs(actual-expected)<tolerance,actual+' != '+expected)
-function fixture(plate=true){
+function fixture(plate=true,services){
   const p=new Walker(),plan={floor:()=>0,terrain:{},blocks:{around:()=>[]}}
   const phys={plan,wet:()=>false,swimmable:()=>false,roof:()=>Infinity,height:()=>0,furniture:new Bounds()}
   const s=phys.bodies=new PhysicsService(liveWorld({physics:phys,ground:{},plan,rooms:{live:new Map()},sound:{}}))
   const controller=new PlayerController(p,phys,s,()=>{})
-  const flight=new JumpFlight(controller,p,phys)
+  const flight=new JumpFlight(controller,p,phys,undefined,services)
   const events=[],trace=[]
   flight.onFlight(e=>events.push(e))
   controller.onMotion(e=>trace.push(e))
@@ -164,17 +168,17 @@ test('camera-excluded post at takeoff and from run-up removes inward drive only,
     step(59,{forward:-1});near(.7+p.z,.6755)
   }
 })
-test('stale ground time, real high drop, one pre-correction fallback, detach and stop twice',()=>{
+test('stale ground time, real 10 m drop, one pre-correction fallback, detach and stop twice',()=>{
   for(const stale of [-1,1.6]){
     const {p,step,flight,of}=fixture(false)
-    p.teleport(0,4,0,0);p.grounded=false;p.lastGround=stale
+    p.teleport(0,10,0,0);p.grounded=false;p.lastGround=stale
     const hits=[]
     p.hardLanding=(drop,speed)=>hits.push([drop,speed,p.vy])
     step(72);step(1,{jump:true});near(p.vy,-9.611666667)
-    step(13)
+    step(63)
     assert.equal(of('launch').length,0)
     assert.equal(hits.length,1)
-    near(hits[0][0],4);near(hits[0][1],Math.sqrt(31.6*4));near(hits[0][2],-hits[0][1])
+    near(hits[0][0],10);near(hits[0][1],Math.sqrt(31.6*10));near(hits[0][2],-hits[0][1])
     flight.stop();flight.stop()
     p.teleport(0,0,0,0);step(6,{jump:true})
     near(p.y,.25775-.5*15.8*6*dt**2)
@@ -275,4 +279,211 @@ test('an overhead interruption preserves horizontal momentum. Upward velocity ca
   near(contact.at[1],.86);assert(p.vy<0)
   step(90,walk);assert(p.grounded)
   assert.equal(of('landingResolved').length,1);near(of('landingResolved')[0].drop,0)
+})
+
+function drop(height,plate=true,stale=-1){
+  const damage=new DamageModel(),activity=createActivity(),shoes=[],changes=[],legacy=[]
+  damage.bindOwner(producer);damage.subscribe(events=>changes.push(...events))
+  registerOwners(activity);activity.register(producer,{use:0})
+  const world=fixture(plate,{damage,activity,shoe:w=>shoes.push(w)})
+  const {p}=world
+  p.teleport(0,(plate?.4:0)+height,0,0)
+  p.grounded=false;p.lastGround=stale
+  p.hardLanding=(...args)=>legacy.push(args)
+  return {...world,activity,damage,shoes,changes,legacy}
+}
+
+test('5: dry bands, one zero receipt and material cue, 0.80 s windout, no persistent veto',()=>{
+  for(const [height,outcome,w] of [[.749,'soft',.25],[.75,'crouch',.5],[1.291,'crouch',.5],
+    [2,'crouch',.5],[2.999,'crouch',.5],[3,'hard',.85],[8.999,'hard',.85]]){
+    const {p,step,of,damage,shoes,changes,legacy,activity}=drop(height,false)
+    const t=Math.sqrt(height/7.9)
+    step(Math.ceil(t/dt))
+    const [hit]=of('landingResolved')
+    assert.equal(hit.outcome,outcome)
+    near((hit.step-1+hit.fraction)*dt,t);near(hit.closing,Math.sqrt(height*31.6))
+    near(hit.drop,height);near(p.land,Math.min(1,hit.closing/5))
+    assert.deepEqual(hit.receipt.results,[])
+    const locked=outcome==='hard'
+    assert.equal(activity.can('fight',{owner:'combat'}).allowed,!locked)
+    if(locked){
+      step(95,{...run,jump:true});near(p.z,0);near(p.vz,0)
+      assert.equal(of('ready').length,0)
+      step(1,run);near(p.z,0)
+      assert.equal(of('exhale').length,1);assert.equal(of('breath').length,1)
+      assert.equal(activity.read().action,undefined)
+    }
+    step(60,run);near(-p.z,2.03)
+    assert.equal(of('launch').length,0)
+    assert.equal(of('ready').length,1)
+    assert.deepEqual(shoes,[w]);assert.deepEqual(legacy,[]);assert.deepEqual(changes,[])
+    assert.equal(damage.hp,100);assert.equal(damage.next(producer),2)
+  }
+})
+
+test('6: same 4 m descent, strict press, speed, direction, contact and height gates',()=>{
+  for(const [age,vy,closing,expected] of [[0,-1,4,'roll'],[.149999,-1,7,'roll'],[.15,-1,7,'hard'],
+    [-.001,-1,7,'hard'],[.1,.1,7,'hard'],[.1,0,7,'hard'],[.1,-1,3.999,'crouch'],
+    [.1,-1,4,'roll'],[.2,-1,6.999,'crouch'],[.2,-1,7,'hard']])
+    assert.equal(grade(4,closing,age,vy<0,()=>true),expected)
+  assert.equal(grade(9,20,.05,true,()=>true),undefined)
+  assert.equal(grade(.749,10,.05,true,()=>true),'soft')
+  assert.equal(grade(.75,10,.05,true,()=>true),'roll')
+  near(direction([1.499,0,0],[1,0,0],0),0)
+  near(direction([1.5,0,0],[1,0,0],0),-Math.PI/2)
+  near(turn(0,-Math.PI),Math.PI)
+})
+
+test('6/8: stale ground stamps, no replay or stride, one shoulder, rate independent tangent and return',()=>{
+  for(const stale of [-1,1.6])for(const hz of [30,60,120,144]){
+    const {step,of,p,shoes,activity,legacy}=drop(4,true,stale)
+    step(72,{},hz);near(p.vy,-9.48)
+    step(1,{jump:true},hz);near(p.vy,-9.611666667)
+    step(13,{},hz)
+    const [hit]=of('landingResolved')
+    assert.equal(hit.outcome,'roll');near(hit.resolvedDrop,0)
+    assert.equal(hit.receipt.status,'accepted');assert.deepEqual(hit.receipt.results,[])
+    near(hit.closing,Math.sqrt(126.4));near(p.z,0)
+    assert.equal(activity.can('jump',{owner:'walker'}).allowed,false)
+    for(const [n,d] of [[24,.36],[36,.90],[36,1.44],[24,1.8]]){
+      step(n,{forward:-1,jump:true},hz)
+      near(-p.z,d);near(p.phase,0)
+    }
+    near(p.vz,-1.8);assert.equal(of('shoulder').length,1)
+    assert.equal(of('ready').length,1);assert.equal(activity.read().action,undefined)
+    step(60,{},hz)
+    assert.equal(of('landingResolved').length,1);assert.equal(of('launch').length,0)
+    assert.deepEqual(shoes,[.5]);assert.deepEqual(legacy,[])
+  }
+})
+test('7: block before or during roll, denial spends the press, no second cue on interruption',()=>{
+  for(const when of [0,24]){
+    const {box,p,step,of,shoes,damage}=drop(4)
+    const block=()=>box('glass',[0,1.4,-1.2],[1,1,.05])
+    if(!when)block()
+    step(72);step(14,{jump:true})
+    assert.equal(of('landingResolved')[0].outcome,when?'roll':'hard')
+    if(when){step(when);block()}
+    step(when?48:96,{jump:true})
+    near(-p.z,when?.36:0)
+    assert.equal(of('interrupted').length,+!!when)
+    assert.equal(of('exhale').length,+!when)
+    assert.equal(of('shoulder').length,0)
+    assert.equal(of('ready').length,1)
+    assert.equal(of('launch').length,0);assert.equal(damage.next(producer),2)
+    assert.deepEqual(shoes,[when?.5:.85])
+    step(24,{forward:-1});assert(p.z>(when?-.36:0))
+  }
+  for(const angle of [10,10.001])assert.equal(stable(Math.cos(angle*Math.PI/180),0),angle===10)
+  for(const rise of [.02,.021])assert.equal(stable(1,rise),rise===.02)
+})
+
+test('loss of support and interrupted ownership cancel a future shoulder without resetting the old drop',()=>{
+  for(const transfer of ['remove','teleport','takeover']){
+    const {box,p,s,step,of,damage,activity}=drop(5,false)
+    const floor=box('removable',[0,.95,-2],[3,.05,5])
+    step(72);step(14,{jump:true});step(12)
+    assert.equal(of('landingResolved')[0].outcome,'roll')
+    if(transfer==='remove'){
+      floor.remove()
+      step()
+      assert(!p.grounded)
+      step(120)
+      const hits=of('landingResolved')
+      assert.equal(hits.length,2);near(hits[1].drop,1)
+      assert.equal(hits[1].outcome,'crouch')
+    }else if(transfer==='takeover'){
+      s.falls={player:{},before(){},after(){}}
+      step()
+      s.falls=undefined
+      step(120)
+    }else{
+      p.teleport(10,0,10,0)
+      step(120)
+    }
+    assert(!activity.read().action)
+    assert.equal(of('shoulder').length,0);assert.equal(damage.hp,100)
+    assert.equal(damage.next(producer),transfer==='remove'?3:2)
+  }
+})
+
+test('alternate conditions: a thin post outside standing radius catches a rolling elbow, a sensor does not',()=>{
+  for(const mode of ['static','sensor']){
+    const {box,p,step,of}=drop(4)
+    box('post',[.39,1,-1.2],[.01,.6,.01],mode)
+    step(72);step(14,{jump:true})
+    assert.equal(of('landingResolved')[0].outcome,mode==='static'?'hard':'roll')
+    step(120);near(-p.z,mode==='static'?0:1.8)
+  }
+})
+
+test('one material shoe per contact, no transition accent, ordinary stride and legacy cues resume',async()=>{
+  const {Sound}=await import('../../sound.ts')
+  const sounds=[],terrain={surface(){return 1}}
+  const sound=Object.assign(Object.create(Sound.prototype),{grounded:false,lastStep:-1,nextMix:1,
+    engine:{active:true,foot:(side,material,run,w)=>sounds.push([material,w]),tone:hz=>sounds.push(hz)}})
+  const p=new Walker()
+  p.teleport(0,0,0,0)
+  for(const w of [.25,.5,.85]){
+    sound.grounded=false
+    sound.landing(p,w,terrain)
+    sound.tick(p,terrain,undefined,0,false)
+  }
+  p.speed=1;p.phase=Math.PI
+  sound.tick(p,terrain,undefined,0,false)
+  p.land=1;sound.grounded=false
+  sound.tick(p,terrain,undefined,0,false)
+  assert.deepEqual(sounds,[['grass',.25],['grass',.5],['grass',.85],['grass',0],['grass',1],97])
+})
+
+test('the exact same late tap is spent by a short blocked roll, but blur before contact cancels the offer',()=>{
+  for(const blur of [true,false]){
+    const {box,p,step,of}=drop(2)
+    if(!blur)box('closed',[0,1.4,-1.20],[1,1,.005])
+    step(48);step(1,{jump:true});if(blur)p.clearEdges()
+    step(96)
+    assert.equal(of('landingResolved')[0].outcome,'crouch')
+    assert.equal(of('launch').length,0);assert.equal(p.lastJump,-1)
+  }
+})
+
+test('completed drive takes its direction from real momentum and ignores reversal until the feet return',()=>{
+  const {step,p,of}=drop(4)
+  step(72,{right:1});step(14,{jump:true,right:1})
+  const start=p.x
+  assert.equal(of('landingResolved')[0].outcome,'roll')
+  step(24,{right:-1});near(p.heading,-Math.PI/2);near(p.x-start,.36)
+  step(96,{right:-1});near(p.x-start,1.8);near(p.vx,1.8)
+  step(1,{right:-1});assert(p.vx<1.8)
+})
+
+test('real deck: a 20 mm join is rollable, 21 mm or missing support is not',()=>{
+  for(const rise of [.020,.021]){
+    const {step,of,box}=drop(4)
+    box('join',[0,.4+rise/2,-2],[2,rise/2,1])
+    step(72);step(14,{jump:true})
+    assert.equal(of('landingResolved')[0].outcome,rise===.020?'roll':'hard')
+  }
+  const {step,of,box}=drop(5,false)
+  box('short',[0,.95,0],[2,.05,1])
+  step(72);step(14,{jump:true})
+  assert.equal(of('landingResolved')[0].outcome,'hard')
+})
+
+test('moving deck carries a winded landing once and sets roll direction relative to the arriving top',()=>{
+  for(const jump of [false,true]){
+    const {p,s,step,of,box}=drop(4.4,false)
+    const deck=box('moving',[0,.35,-5],[5,.05,9],'driven')
+    assert(s.drive(deck.handle,s.read(deck.handle),{position:[2,.35,-5]},2).ok)
+    step(72);step(14,{jump})
+    const [hit]=of('landingResolved')
+    assert.equal(hit.outcome,jump?'roll':'hard')
+    near(hit.incoming.pointVelocity[0],1);near(hit.incoming.velocity[0],0)
+    const x=p.x
+    step(jump?120:96,run)
+    near(p.x-x,jump?1-1.8:.8)
+    near(p.z,0)
+    assert.equal(of('interrupted').length,0)
+    assert.equal(of('ready').length,1)
+  }
 })
