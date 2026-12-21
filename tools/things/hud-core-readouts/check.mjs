@@ -1,4 +1,4 @@
-// node tools/things/hud-core-readouts/check.mjs 1 ../proof [case filter]
+// node tools/things/hud-core-readouts/check.mjs 2 ../proof [case filter]
 import {game} from './game.mjs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import assert from 'node:assert/strict'
@@ -6,10 +6,11 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve,sep} from 'node:path'
 
 const out=resolve(process.argv[3])
-assert(process.argv[2]==='1'&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+const second=process.argv[2]==='2'
+assert((second||process.argv[2]==='1')&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 process.env.TMPDIR=out
-const filter=new RegExp(process.argv[4]??'.')
+const filter=new RegExp(process.argv[4]==='--full-bag'?'-refusal-C':process.argv[4]??'.')
 const protectedIds=['primary','act','boundary','routeHint','jump','map','stick','phone','pause','audio','place','credit']
 function inspect(ids){
   const root=document.querySelector('.body-strip')
@@ -19,18 +20,27 @@ function inspect(ids){
   }
   const bounds=root&&rect(root),ui=walk.ui.read(),occupied={...ui.occupied}
   delete occupied['["hud-core-readouts","a-status"]']
+  delete occupied['["hud-core-readouts","b-balance"]']
+  const money=document.querySelector('.money-strip'),balance=money&&rect(money)
+  const amounts=[...document.querySelectorAll('.money-account')].map(n=>({
+    name:n.getAttribute('aria-label'),total:n.querySelector('.money-total')?.textContent,
+    tick:n.querySelector('.money-tick')?.textContent,overflow:n.scrollWidth>n.clientWidth
+  }))
+  const details=document.querySelector('.readout-review'),hand=document.querySelector('.body-hand')
   occupied.aim={x:innerWidth/2-22,y:innerHeight/2-22,width:44,height:44}
   let gap=Infinity,hit=false
   for(const id of ids){
     const n=document.getElementById(id)
     if(n&&n.offsetWidth&&getComputedStyle(n).visibility==='visible')occupied[id]=rect(n)
   }
-  if(root){
-    const {x,y,width:w,height:h}=bounds
+  for(const node of [root,money].filter(Boolean)){
+    const {x,y,width:w,height:h}=rect(node)
+    if(getComputedStyle(node).visibility!=='visible')throw Error('Hidden readout')
+    if(node===money&&bounds)occupied.body=bounds
     for(const b of Object.values(occupied))gap=Math.min(gap,Math.max(x-b.x-b.width,b.x-x-w,y-b.y-b.height,b.y-y-h))
-    for(const n of [root,...root.querySelectorAll('*')]){
+    for(const n of [node,...node.querySelectorAll('*')]){
       const r=rect(n)
-      if(r.width&&root.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))hit=true
+      if(r.width&&node.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))hit=true
     }
   }
   const bars=[...document.querySelectorAll('.body-strip [role=meter]')].map(n=>({
@@ -40,7 +50,8 @@ function inspect(ids){
     low:!!n.querySelector('.body-alert'),fill:rect(n.querySelector('.body-fill')).width,
     width:rect(n.querySelector('.body-track')).width,overflow:n.scrollWidth>n.clientWidth
   }))
-  return {...probe.inspect(),bounds,bars,icons:[...document.querySelectorAll('.body-effect')].map(n=>n.dataset.effect),
+  return {...probe.inspect(),bounds,balance,amounts,hand:hand?.getAttribute('aria-label'),details:details?.innerText,
+    ledger:probe.receipts,phone:document.querySelector('#phonePanel strong')?.textContent,bars,icons:[...document.querySelectorAll('.body-effect')].map(n=>n.dataset.effect),
     live:document.querySelector('.body-message')?.textContent,lang:root?.lang,occupied,owner:ui.owner,gap,hit,
     focusable:root?[root,...root.querySelectorAll('*')].filter(n=>n.tabIndex>=0).length:0,
     visible:!!root&&getComputedStyle(root).visibility==='visible',world:walk.ui.trace().filter(e=>e.type==='world')}
@@ -72,6 +83,8 @@ async function check({page,pose,render,requests,cdp},config){
     },[ms,patch,action])
     const r=await page.evaluate(inspect,protectedIds)
     rows.push(r)
+    assert(r.gap>=7.99&&!r.hit&&!r.amounts.some(a=>a.overflow),JSON.stringify(r))
+    assert.deepEqual(r.balance??undefined,r.snapshot.balance)
     if(r.bounds){
       assert(r.visible&&!r.hit&&!r.focusable&&r.gap>=7.99,JSON.stringify(r))
       assert.deepEqual(r.bounds,r.snapshot.status)
@@ -102,6 +115,220 @@ async function check({page,pose,render,requests,cdp},config){
   const all={hp:25,wounds:1,stamina:20,wet:true,cold:true,drunk:true}
   const restore=()=>page.evaluate(()=>{walk.chase.camera.copy(normal);walk.chase.camera.updateMatrixWorld()})
   let metrics
+  if(placeCounter(trial)){
+    const full=trial==='refusal'
+    if(full)await page.evaluate(()=>{
+      const release=probe.service.suppress('probe','seed')
+      if(!walk.city.state.purchase('tea'))throw Error('Full bag setup failed')
+      walk.update(0,true);walk.render();release()
+    })
+    for(let frame=0;frame<=(full?4:35);frame++){
+      const t=40*frame
+      await page.evaluate(t=>{Date.now=()=>Date.parse('2026-12-19T17:00:00Z')+t;probe.seek(t)},t)
+      if(frame===1||frame===2)await page.keyboard.down('e')
+      if(frame===3)await page.keyboard.up('e')
+      if(frame===31)await page.keyboard.press('p')
+      if(frame===32)await page.keyboard.press('2')
+      if(frame===34)await page.keyboard.press('Escape')
+      const now=await page.evaluate(frame=>{
+        if(frame)walk.update(.04)
+        walk.render()
+        const {cash,item}=walk.city.state.data
+        return {cash,item:item?.type,held:probe.activity.read().hands?.id,
+          act:document.getElementById('act').innerText,hint:document.getElementById('routeHint').innerText}
+      },frame)
+      const r=await sample(t)
+      Object.assign(r,now)
+      if(!frame)assert.match(now.act,/coffee.*3/i)
+      if(frame===1||frame===32)await shot(frame===1?'press':'wallet')
+    }
+    if(full){
+      assert.match(rows[1].hint,/bag is full/i)
+      assert(rows.every(r=>r.cash===40&&r.item==='tea'&&!r.held&&!r.hand&&!r.amounts.length&&r.ledger.length===rows[0].ledger.length))
+    }else{
+      assert.equal(rows[0].cash,45)
+      assert(rows.slice(1).every(r=>r.cash===42&&r.ledger.length===rows[0].ledger.length+1))
+      assert.equal(rows[1].held,'coffee')
+      assert.equal(rows[1].hand,'coffee')
+      assert.deepEqual(rows[1].amounts.map(a=>[a.total,a.tick]),[['$42.00','-$3.00'],['$0.00',undefined]])
+      assert.match(rows[1].hint,/bought coffee/i)
+      assert(!rows[1].hint.includes('$'))
+      const sip=rows.findIndex(r=>/sip/i.test(r.act))
+      assert(sip>0);console.log('First sip ms',sip*40)
+      assert.match(rows[32].phone,/Wallet.*42/)
+      assert.match(rows[32].details,/Cash .*42.00/)
+      assert.equal(rows[34].owner,'play')
+      assert(rows.slice(31).every(r=>!r.amounts.length&&!r.hand))
+      assert.equal(rows[1].speech.length,1)
+      assert.match(rows[1].speech[0][1],/coffee.*42.00.*-\$3.00/i)
+      // Leaving the counter stows the cup. The payment must survive the move.
+      metrics=await page.evaluate(async()=>{
+        if(!await walk.go(57.8,58.1,1.438,.084))throw Error('Return to Quad failed')
+        await walk.streaming.drain()
+        walk.update(0,true);walk.render()
+        return {cash:walk.city.state.data.cash,item:walk.city.state.data.item?.type,hand:walk.life.product,
+          place:document.querySelector('h1').textContent}
+      })
+      assert.equal(metrics.cash,42)
+      assert.equal(metrics.place,'Arts Quad')
+      const away=await sample(1440)
+      assert.equal(away.snapshot.balances.cash.cents,4200)
+      assert(!away.amounts.length)
+      assert.deepEqual(away.ledger,rows[1].ledger)
+      console.log('After checkout',metrics)
+    }
+  }
+  const amounts=r=>r.amounts.map(a=>[a.total,a.tick])
+  const deposit=[['$43.75','-$1.25'],['$1.25','+$1.25']]
+  const totals=[['$43.75',undefined],['$1.25',undefined]]
+  const press=async (ms,key)=>{
+    await page.evaluate(ms=>probe.seek(ms),ms)
+    await page.keyboard.press(key)
+    return sample(ms)
+  }
+  if(trial==='deposit'){
+    const pay=async (ms,serial)=>page.evaluate(([ms,serial])=>{probe.seek(ms);return probe.deposit(serial)},[ms,serial])
+    const result=await pay(0,1)
+    assert.equal(result.status,'committed')
+    const paid=await sample(0)
+    assert.deepEqual(amounts(paid),deposit)
+    assert.deepEqual(paid.ledger,[result.receipt.sequence])
+    assert.equal(paid.speech.length,1)
+    await shot('deposit')
+    assert.equal((await pay(40,1)).status,'duplicate')
+    assert.deepEqual((await sample(40)).snapshot,paid.snapshot)
+    const short=await pay(80,2)
+    assert.deepEqual([short.status,short.available,short.total,short.shortfall],['insufficient',4375,4376,1])
+    const refused=await sample(80)
+    assert.deepEqual(refused.ledger,paid.ledger)
+    assert.deepEqual(refused.speech,paid.speech)
+    assert.deepEqual(amounts(await sample(1199)),deposit)
+    assert.deepEqual(amounts(await sample(1200)),totals)
+    assert.deepEqual(amounts(await sample(3199)),totals)
+    assert.deepEqual(amounts(await sample(3200)),[])
+    await restore()
+    await press(3240,'p')
+    const review=await press(3280,'2')
+    assert.match(review.details,/Cash .*43.75/)
+    assert.match(review.details,/Chequing .*1.25/)
+    assert.match(review.details,/Last change/)
+    await shot('wallet')
+    const play=await press(3320,'Escape')
+    assert.equal(play.owner,'play')
+    assert(!play.details&&!play.amounts.length)
+    assert.deepEqual(play.ledger,paid.ledger)
+    metrics={result,short}
+  }
+  if(trial==='hands'){
+    assert(!(await sample(0,null,['pending','pickup'])).hand)
+    assert(!(await sample(40,null,['pending',null])).hand)
+    const held=await sample(80,null,['grip','satchel'])
+    assert.equal(held.hand,'Satchel')
+    await shot('satchel')
+    for(const [t,action] of [[120,'give'],[160,null]]){
+      const r=await sample(t,null,['pending',action])
+      assert.equal(r.hand,'Satchel')
+      assert.deepEqual(r.speech,held.speech)
+    }
+    const free=await sample(200,null,['grip',null])
+    assert.equal(free.hand,'Fists')
+    assert(!free.ledger.length&&!free.world.length)
+    await shot('fists')
+  }
+  if(trial==='order'){
+    const send=(t,...args)=>sample(t,null,['send',...args])
+    assert.deepEqual(amounts(await send(0,-125,125)),deposit)
+    const pay=await send(400,-300,0)
+    const both=[['$40.75','-$3.00'],deposit[1]]
+    assert.deepEqual(amounts(pay),both)
+    assert.deepEqual((await send(440,0,0,'saved')).snapshot,pay.snapshot)
+    assert.deepEqual(amounts(await sample(1199)),both)
+    assert.deepEqual(amounts(await sample(1200)),[both[0],totals[1]])
+    assert.deepEqual(amounts(await sample(1599)),[both[0],totals[1]])
+    assert.deepEqual(amounts(await sample(1600)),[['$40.75',undefined],totals[1]])
+    assert.equal((await sample(3599)).amounts.length,2)
+    assert.equal((await sample(3600)).amounts.length,0)
+    assert.deepEqual((await send(3640,0,0,'other')).snapshot.balances,pay.snapshot.balances)
+    const gap=await send(3680,1,0,'transfer',9)
+    assert.equal(gap.amounts[0].tick,'+$0.01')
+    assert.deepEqual((await send(3720,-5,0,'transfer',7)).snapshot,gap.snapshot)
+    const bad=await send(3760,10,0,'bad')
+    assert.equal(bad.snapshot.balances.cash.cents,4086)
+    assert(!bad.snapshot.deadlines.cash)
+    assert.deepEqual(bad.speech,gap.speech)
+    assert.equal((await send(3800,-1,0)).amounts[0].tick,'-$0.01')
+  }
+  if(trial==='combined'){
+    const initial=await sample(0,all,['combine'])
+    expect(initial,[h(25,true),s(20,true)],effects)
+    assert.equal(initial.hand,'coffee')
+    assert.deepEqual(amounts(initial),deposit)
+    assert.equal(initial.speech.length,1)
+    const verifyIcon=async style=>page.evaluate(async style=>{
+      const icon=document.querySelector('.money-strip img')
+      if(!icon)throw Error('Missing wallet icon')
+      await icon.decode()
+      const ref=probe.maps.render('wallet',16,style,false)
+      const src=decodeURIComponent(icon.src.split(',').slice(1).join(','))
+      return {same:src===ref.outerHTML,count:probe.maps.list().length,radar:document.querySelectorAll('#map').length}
+    },style)
+    assert.deepEqual(await verifyIcon('standard'),{same:true,count:80,radar:1})
+    await shot('together')
+    const french=await sample(40,null,['language',true])
+    assert.equal(french.hand,'café')
+    assert(french.review.some(line=>line.includes('43,75 $')))
+    assert(french.review.some(line=>line.includes('-1,25 $')))
+    assert.deepEqual(french.speech,initial.speech)
+    await shot('french')
+    const replaced=await sample(80,null,['replaceFunds'])
+    assert.equal(replaced.amounts.length,0)
+    const max=await sample(100,null,['maximum'])
+    assert(max.review.some(line=>line.includes('10 000 000 000,00 $')),JSON.stringify(max.review))
+    assert(max.review.some(line=>line.includes('0,00 $')))
+    const styled=await sample(120,null,['contrast'])
+    assert.deepEqual(styled.speech,max.speech)
+    assert.deepEqual(await verifyIcon('contrast'),{same:true,count:80,radar:1})
+    await shot('limit')
+    const fallback=await sample(160,null,['failImage'])
+    assert.equal(await page.locator('.money-strip img').count(),0)
+    assert(await page.locator('[data-account=cash] svg').isVisible())
+    assert.deepEqual(fallback.amounts,styled.amounts)
+    await restore()
+    await press(200,'p')
+    const open=await press(240,'2')
+    assert(open.details?.includes('10 000 000 000,00 $')&&open.details.includes('café'),JSON.stringify(open.details))
+    const scroll=await page.evaluate(()=>{
+      const list=document.querySelector('.readout-review'),parent=list.closest('.ui-pages')??document.querySelector('#phonePanel')
+      window.firstFocus=document.activeElement
+      // At 200% one historical entry can be taller than a landscape
+      // handset. Verify that *each line* can scroll fully into the viewport.
+      const box=parent.getBoundingClientRect(),lines=[]
+      for(const row of list.children){
+        const range=new Range()
+        range.selectNodeContents(row)
+        for(let i=0;i<range.getClientRects().length;i++){
+          parent.scrollTop+=range.getClientRects()[i].top-box.top
+          const r=range.getClientRects()[i]
+          lines.push({key:row.dataset.reading,line:i,top:r.top,bottom:r.bottom,left:r.left,right:r.right,
+            visible:r.top>=box.top-1&&r.bottom<=box.bottom+1&&r.left>=box.left-1&&r.right<=box.right+1})
+        }
+      }
+      return {lang:list.lang,lines,focus:document.getElementById('phonePanel').contains(document.activeElement)}
+    })
+    metrics=scroll
+    await shot('review')
+    assert.equal(scroll.lang,'fr-CA')
+    assert(scroll.focus&&scroll.lines.length>=open.review.length&&scroll.lines.every(r=>r.visible),JSON.stringify(scroll))
+    assert(!(await sample(280,null,['photo','capture'])).details)
+    assert.equal((await sample(320,null,['release','capture'])).details,open.details)
+    const cancel=await sample(360,null,['language',false])
+    assert(cancel.details.includes('coffee'))
+    assert(await page.evaluate(()=>document.activeElement===firstFocus))
+    const back=await press(400,'Escape')
+    assert(!back.hand&&!back.details&&!back.amounts.length)
+    assert.deepEqual(back.speech,max.speech)
+    expect(back,[h(25,true),s(20,true)])
+  }
   if(trial==='meters'){
     expect(await sample(0),[])
     await shot('quiet')
@@ -182,7 +409,7 @@ async function check({page,pose,render,requests,cdp},config){
     expect(await sample(280,null,['hide',false]),[])
     expect(await sample(320),[])
   }
-  if(trial==='cost'){
+  if(trial==='cost'||trial==='cost2'){
     // Streamed geometry and texture decodes can finish after the first stable draw.
     await page.evaluate(()=>walk.streaming.drain())
     await page.waitForFunction(()=>!window.loadingScene&&!walk.terrain.pending.size)
@@ -204,10 +431,15 @@ async function check({page,pose,render,requests,cdp},config){
     }
     expect(await sample(0),[])
     const before=await measure(),original=await page.screenshot()
-    const r=await sample(40,all)
+    const r=await sample(40,all,trial==='cost2'?['combine']:undefined)
+    if(trial==='cost2'){
+      assert.deepEqual(amounts(r),deposit)
+      assert.equal(r.hand,'coffee')
+      assert.deepEqual([r.balance.width,r.balance.height],width===960?[192,100]:[176,46])
+    }
     expect(r,[h(25,true),s(20,true)],effects)
     assert.equal(r.bounds.width,width===960?192:100)
-    assert.equal(r.bounds.height,width===960?80:46)
+    assert.equal(r.bounds.height,width===960?(trial==='cost2'?104:80):46)
     const during=await measure()
     await shot('all')
     expect(await sample(80,null,['photo','toggle']),[])
@@ -243,16 +475,16 @@ async function check({page,pose,render,requests,cdp},config){
     await page.keyboard.press('Escape')
     expect(await sample(200),[h(24,true),s(20,true)])
   }
-  if(trial==='idle'){
-    expect(await sample(0,{...all,hp:75}),[h(75),s(20,true)],effects)
+  if(trial==='idle'||trial==='idle2'){
+    expect(await sample(0,{...all,hp:75},trial==='idle2'?['combine']:undefined),[h(75),s(20,true)],effects)
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
     await page.evaluate(()=>{
       window.changes=0
       window.observer=new MutationObserver(a=>window.changes+=a.length)
-      observer.observe(document.querySelector('.body-strip'),{childList:true,attributes:true,characterData:true,subtree:true})
+      for(const node of document.querySelectorAll('.body-strip,.money-strip'))observer.observe(node,{childList:true,attributes:true,characterData:true,subtree:true})
     })
     const count=requests.length
-    for(let i=1;i<=10;i++)await sample(i*40,{})
+    for(let i=1;i<=10;i++)await sample(i*40,{},trial==='idle2'?['repeat']:undefined)
     assert.equal(await page.evaluate(()=>{observer.disconnect();return window.changes}),0)
     expect(await sample(3200),[s(20,true)])
     await sample(3240,{hp:100,stamina:80,wounds:0,wet:false,drunk:false,cold:false})
@@ -265,7 +497,7 @@ async function check({page,pose,render,requests,cdp},config){
     const stopped=await page.evaluate(()=>{
       walk.things.stop()
       probe.teardown()
-      return {...probe.inspect(),nodes:document.querySelectorAll('.body-strip,.body-message').length}
+      return {...probe.inspect(),nodes:document.querySelectorAll('.body-strip,.money-strip,.body-message,.readout-review').length}
     })
     assert(!stopped.nodes&&!stopped.registrations.length&&!stopped.subscriptions&&!stopped.timers.length)
     metrics={mutations:0,requests:0,stopped}
@@ -354,12 +586,19 @@ async function check({page,pose,render,requests,cdp},config){
   console.log('PASS',name,rows.length,metrics?.before??'',metrics?.diff??'')
 }
 
+function placeCounter(trial){return ['counter','refusal'].includes(trial)}
 await game(out,async visit=>{
   let count=0
   const failures=[]
-  for(const [width,height] of [[960,540],[320,480],[480,320]]){
+  const payments=[['combined','Q'],['combined','P'],['counter','C'],['refusal','C'],['deposit','P'],
+    ['cost2','Q'],['cost2','P'],['hands','Q'],['order','Q'],['idle2','Q']]
+  const first=[['meters','Q'],['effects','P'],['block','Q'],['double','P'],['invalid','P'],['live','Q'],['clinic','Q']]
+  // Milestone 2 includes the body cost and idle checks with both slots loaded.
+  const cases=[...second?payments:[['cost','Q'],['cost','P'],['idle','Q']],...first]
+  for(const [trial,place] of cases){
     for(const wide of [false,true]){
-      for(const [trial,place] of [['meters','Q'],['effects','P'],['block','Q'],['cost','Q'],['cost','P'],['double','P'],['invalid','P'],['idle','Q'],['live','Q'],['clinic','Q']]){
+      for(const [width,height] of [[960,540],[480,320],[320,480]]){
+        if(placeCounter(trial)&&(wide||width!==960))continue
         if(wide&&trial==='live'||trial==='clinic'&&(wide||width!==480))continue
         const name=[width,wide?'wide':'normal',trial,place].join('-')
         if(!filter.test(name))continue

@@ -1,9 +1,22 @@
-import {position,type Ui} from '../ui-framework/index.ts'
+import {position,type Ui,type Rect} from '../ui-framework/index.ts'
 import type {TextService} from '../localized-text-system/index.ts'
-import {gauges,type Body,type Effect,type Gauge,type Meter,type State} from './index.ts'
+import {accounts,gauges,type Body,type Effect,type Gauge,type State} from './index.ts'
+import {label,value,account,handName,figures,ruler} from './readings.ts'
+export {details} from './readings.ts'
 
-const id='hud-core-readouts',slot='a-status',key=JSON.stringify([id,slot])
+const id='hud-core-readouts',slot='a-status',money='b-balance'
+const own=new Set([slot,money].map(k=>JSON.stringify([id,k])))
 const paths={
+  fists:'M2 8V5Q3 3 5 5V8 3Q6.5 1 8 3V8 3Q9.5 1 11 3V8 5Q14 3 14 6V10L11 14H5L2 10ZM3 8H8L7 11',
+  cup:'M2 4H11V11Q11 14 8 14H5Q2 14 2 11ZM11 6H13Q16 8 13 10H11M5 1V2M8 1V2',
+  parcel:'M2 5 8 2 14 5V11L8 14 2 11ZM2 5 8 8 14 5M8 8V14',
+  satchel:'M2 5H14V14H2ZM5 5V2H11V5M2 7 8 10 14 7M8 9V11',
+  books:'M13 2H4Q1 4 4 6H13ZM3 9H12Q15 11 12 13H3Z',
+  cash:'M2 4H14V12H2ZM10 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  card:'M2 3H14V13H2ZM2 7H14M5 10H7',
+  phone:'M4 2H12V14H4ZM7 11H9',
+  food:'M2 7H14L11 13H5ZM4 4 5 2M8 4 9 2',
+  person:'M5 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M2 14Q8 5 14 14',
   health:'M8 14 3 9C-.5 5.4 3.8-.2 8 4.4 12.2-.2 16.5 5.4 13 9Z',
   stamina:'M9 2 3 9H8L7 14 13 7H8Z',
   injured:'M2.5 9.5 9.5 2.5Q11 1 13 3T13.5 6.5L6.5 13.5Q5 15 3 13T2.5 9.5ZM6 8 8 6 10 8 8 10Z',
@@ -34,17 +47,7 @@ const div=(name:string)=>{
   return node
 }
 
-function label(text:TextService,name:Gauge|Effect|'title'|'clear'){
-  return text.resolve(text.ref(`hud-core-readouts.body.${name}`))
-}
-function value(text:TextService,m:Meter){
-  return text.resolve(text.ref(`hud-core-readouts.body.${m.empty?'empty':m.low?'low':'value'}`,{amount:m.fraction}))
-}
-export function details(text:TextService,s:State){
-  return [...gauges.flatMap(k=>s[k]?[label(text,k).text+' '+value(text,s[k]).text]:[]),
-    ...s.conditions.map(k=>label(text,k).text)]
-}
-type Rows={meters:Gauge[],icons:readonly Effect[],compact:boolean}
+type Rows={meters:Gauge[],icons:readonly Effect[],hand:boolean,caption:boolean,compact:boolean}
 function draw(root:HTMLElement,text:TextService,s:State,rows:Rows){
   const {meters,icons,compact}=rows
   const title=label(text,'title')
@@ -73,17 +76,75 @@ function draw(root:HTMLElement,text:TextService,s:State,rows:Rows){
     }
     bars.append(row)
   }
+  const hand=div('body-hand')
+  if(rows.hand){
+    const name=handName(text,s)
+    hand.setAttribute('role','img');hand.setAttribute('aria-label',name.text);hand.lang=name.locale
+    hand.append(symbol(s.hand!.mark))
+    if(rows.caption)hand.append(name.text)
+    else if(!icons.length)hand.append('›')
+    if(compact)conditions.append(hand)
+  }
   for(const name of icons){
     const mark=div('body-effect'),caption=label(text,name)
     mark.dataset.effect=name
     mark.setAttribute('role','img');mark.setAttribute('aria-label',caption.text);mark.lang=caption.locale
     mark.append(symbol(name))
-    if(icons.length===1&&(!compact||text.read().text===1))mark.append(caption.text)
+    if(icons.length===1&&(!compact||!rows.hand&&rows.caption))mark.append(caption.text)
     conditions.append(mark)
   }
-  for(const child of root.querySelectorAll(':scope > .body-bars,:scope > .body-effects'))child.remove()
+  conditions.classList.toggle('body-named',compact&&rows.caption)
+  for(const child of root.querySelectorAll(':scope > .body-bars,:scope > .body-effects,:scope > .body-hand'))child.remove()
   if(meters.length)root.append(bars)
-  if(icons.length)root.append(conditions)
+  if(rows.hand&&!compact)root.append(hand)
+  if(conditions.childElementCount)root.append(conditions)
+}
+
+function drawMoney(root:HTMLElement,text:TextService,model:ReturnType<typeof figures>){
+  const {compact,rows,width}=model
+  root.classList.add('money-strip')
+  root.classList.toggle('money-compact',compact)
+  root.style.width=width+'px'
+  root.lang=text.read().locale
+  root.removeAttribute('tabindex')
+  root.querySelector('button')!.tabIndex=-1
+  root.querySelector('output')!.setAttribute('aria-hidden','true')
+  const icon=root.querySelector('img[data-map-icon]')
+  for(const n of root.querySelectorAll('.money-account'))n.remove()
+  for(const a of rows){
+    const row=div('money-account'),mark=div('money-mark'),name=div('money-name')
+    row.dataset.account=a.key
+    row.setAttribute('role','img');row.setAttribute('aria-label',a.full)
+    row.classList.toggle('money-split',a.split)
+    if(a.key==='cash'){
+      if(icon)mark.append(icon)
+      mark.append(symbol('cash'))
+    }else mark.append(symbol('card'))
+    name.append(mark)
+    if(!compact)name.append(a.name)
+    row.append(name)
+    if(a.total){
+      const total=div('money-total')
+      total.append(a.total)
+      row.append(total)
+    }
+    if(a.tick){
+      const tick=div(a.credit?'money-tick credit':'money-tick debit')
+      tick.append(a.tick)
+      row.append(tick)
+    }
+    for(const child of row.children)child.setAttribute('aria-hidden','true')
+    root.append(row)
+  }
+}
+
+function move(panel:HTMLElement,rect:Rect){
+  const style=panel.style
+  if(style.visibility!=='visible')style.visibility='visible'
+  if(style.left!==rect.x+'px')style.left=rect.x+'px'
+  if(style.top!==rect.y+'px')style.top=rect.y+'px'
+  const {x,y,width,height}=panel.getBoundingClientRect()
+  return {x,y,width,height}
 }
 
 // Include native controls that aren't in Ui.read yet. Never reserve against
@@ -95,42 +156,51 @@ export function strip(ui:Ui,text:TextService,body:Body,hud:HTMLElement){
   const extra=['primary','boundary','routeHint'].map(id=>document.getElementById(id)).filter(n=>!!n)
   let panel:HTMLElement|undefined,signature='',revision=0,queued=false,stopped=false
   let start:State|undefined
-  let desktop:{key:string,width:number}|undefined
+  let funds:HTMLElement|undefined,finance=''
   function hide(){
     if(panel){panel=undefined;signature='';ui.dismiss(id,slot)}
+    if(funds){funds=undefined;finance='';ui.dismiss(id,money)}
     body.placed()
   }
   function layout(){
     const s=service.read()
     const meters=gauges.filter(k=>s[k]?.low||s.deadlines[k]!==undefined)
     const icons=s.deadlines.conditions===undefined?[]:s.conditions
-    if(s.suppressed||!meters.length&&!icons.length){hide();return}
+    const hand=s.deadlines.hand!==undefined&&!!s.hand,balances=s.deadlines.balances!==undefined
+    if(s.suppressed||!meters.length&&!icons.length&&!hand&&!balances){hide();return}
     const {safe,occupied}=ui.read(),radar=occupied.map
     if(!radar){hide();return}
-    const obstacles=Object.entries(occupied).filter(([k])=>k!==key).map(([,r])=>r)
+    const obstacles=Object.entries(occupied).filter(([k])=>!own.has(k)).map(([,r])=>r)
     obstacles.push({x:(innerWidth-target)/2,y:(innerHeight-target)/2,width:target,height:target})
     for(const n of extra){
       const r=n.getBoundingClientRect()
       if(!occupied[n.id]&&r.width&&r.height&&getComputedStyle(n).visibility==='visible')obstacles.push(r)
     }
-    const options:Rows[]=[]
-    if(innerWidth>620&&!matchMedia('(pointer:coarse)').matches)options.push({meters,icons,compact:false})
-    options.push({meters,icons,compact:true})
-    if(icons.length&&meters.length)options.push({meters,icons:[],compact:true})
+    const place=(slot:string,width:number,height:number)=>width<=safe.width?
+      position(slot,{x:0,y:0,width,height},safe,obstacles,radar,occupied.act??radar):undefined
+    const fine=innerWidth>620&&!matchMedia('(pointer:coarse)').matches
+    const scale=text.read().text,measure=ruler(hud),options:Rows[]=[]
+    if(meters.length||icons.length||hand){
+      if(fine)options.push({meters,icons,hand,compact:false,caption:true})
+      const lone=hand&&!icons.length?handName(text,s).text:!hand&&icons.length===1?label(text,icons[0]).text:''
+      if(lone&&measure(14*scale,lone)<=73)options.push({meters,icons,hand,compact:true,caption:true})
+      options.push({meters,icons,hand,compact:true,caption:false})
+      if((icons.length||hand)&&meters.length)options.push({meters,icons:[],hand:false,compact:true,caption:false})
+      const low=meters.filter(k=>s[k]!.low)
+      if(low.length&&low.length<meters.length)options.push({meters:low,icons:[],hand:false,compact:true,caption:false})
+    }
+    let status:Rect|undefined,balance:Rect|undefined
     for(const rows of options){
-      const {compact,meters,icons}=rows,scale=text.read().text
-      const next=JSON.stringify([compact,meters.map(k=>[k,s[k]]),icons])
-      const sizeKey=next+text.read().revision
-      // A long percentage can widen the strip, but never shorten a track
-      // as the player recovers. Remember failed full sizes across compact reflow.
-      const width=compact?100:desktop?.key===sizeKey?desktop.width:192
-      const lines=meters.length+Number(!!icons.length)
-      const effectHeight=icons.length===1?22*scale:icons.length?22:0
-      const height=compact?8+(Number(!!meters.length)+Number(!!icons.length))*19:
-        10+meters.length*22*scale+effectHeight+2*(lines-1)
-      if(width>safe.width)continue
-      const place=(w:number,h:number)=>w<=safe.width?position('status',{x:0,y:0,width:w,height:h},safe,obstacles,radar,occupied.act??radar):undefined
-      if(!place(width,height))continue
+      const {compact,meters,icons,hand}=rows
+      const lines=meters.length+Number(!!icons.length)+Number(hand)
+      const height=compact?8+Number(!!meters.length)*19+Number(hand||!!icons.length)*19*(rows.caption?scale:1):
+        10+(meters.length+Number(hand)+Number(icons.length===1))*22*scale+(icons.length>1?22:0)+2*(lines-1)
+      const width=compact?100:Math.ceil(Math.max(192,
+        ...meters.map(k=>140+measure(16*scale,text.format('percent',s[k]!.fraction))),
+        hand?40+measure(16*scale,handName(text,s).text):0,
+        icons.length===1?40+measure(16*scale,label(text,icons[0]).text):0))
+      if(!place('status',width,height))continue
+      const next=JSON.stringify([rows,meters.map(k=>s[k]),hand&&s.hand])
       if(signature!==next){
         signature=next
         ui.present(id,slot,{revision:++revision,title:label(text,'title').text,localize:()=>root=>{
@@ -139,19 +209,32 @@ export function strip(ui:Ui,text:TextService,body:Body,hud:HTMLElement){
       }
       if(panel){
         const actual=panel.getBoundingClientRect()
-        if(!compact)desktop={key:sizeKey,width:actual.width}
-        const rect=place(actual.width,actual.height)
-        if(!rect)continue
-        const style=panel.style
-        if(style.visibility!=='visible')style.visibility='visible'
-        if(style.left!==rect.x+'px')style.left=rect.x+'px'
-        if(style.top!==rect.y+'px')style.top=rect.y+'px'
-        const {x,y,width,height}=panel.getBoundingClientRect()
-        body.placed({x,y,width,height})
+        status=place('status',actual.width,actual.height)
+        if(status){obstacles.push(status);break}
       }
-      return
     }
-    hide()
+    if(!status&&panel){panel=undefined;signature='';ui.dismiss(id,slot)}
+    if(balances){
+      const latest=(s.balances?.bank?.sequence??0)>(s.balances?.cash?.sequence??0)?'bank':'cash'
+      const choices=[...fine?[figures(text,s,false,measure)]:[],figures(text,s,true,measure),
+        figures(text,s,true,measure,latest),figures(text,s,true,measure,latest==='bank'?'cash':'bank')]
+      for(const model of choices){
+        balance=place('balance',model.width,model.height)
+        if(!balance)continue
+        const next=JSON.stringify(model)
+        if(next!==finance){
+          finance=next
+          ui.present(id,money,{revision:++revision,title:text.resolve(text.ref('hud-core-readouts.money.title')).text,
+            icon:model.rows.some(r=>r.key==='cash')?'map:wallet':undefined,
+            localize:()=>root=>{funds=root;drawMoney(root,text,model)}})
+        }
+        break
+      }
+    }
+    if(!balance&&funds){funds=undefined;finance='';ui.dismiss(id,money)}
+    // Presenting the second slot runs Ui.layout on both. Apply the extra
+    // control constraints once, after the framework's last placement.
+    body.placed(status&&panel&&move(panel,status),balance&&funds&&move(funds,balance))
   }
   function schedule(){
     if(stopped||queued)return
@@ -168,8 +251,11 @@ export function strip(ui:Ui,text:TextService,body:Body,hud:HTMLElement){
         const m=s[k]
         if(m&&prior[k]&&m.low!==prior[k].low)lines.push(label(text,k).text+' '+value(text,m).text)
       }
+      if(s.deadlines.hand!==undefined&&prior.hand?.id!==s.hand?.id)lines.push(handName(text,s).text)
       if(prior.conditions.join()!==s.conditions.join())
         lines.push(...(s.conditions.length?s.conditions.map(k=>label(text,k).text):[label(text,'clear').text]))
+      for(const k of accounts)if(s.deadlines[k]!==undefined&&prior.balances?.[k]?.sequence!==s.balances?.[k]?.sequence)
+        lines.push(account(text,s,k).full)
       if(lines.length){
         message.lang=text.read().locale
         message.textContent=lines.join('. ')

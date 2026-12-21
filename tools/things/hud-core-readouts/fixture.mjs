@@ -1,5 +1,6 @@
 // Only imported by the loopback QA bundle. Replace the clock and (in the
 // synthetic cases) the body source at the boundary of the production adapter.
+import {cash,bank,limit} from '../../../src/things/economy/ledger.ts'
 import {setup} from '../../../src/things/hud-core-readouts/thing.ts'
 
 const owners={stamina:'sprint-and-stamina',wet:'wetness-dirt-and-washing',cold:'weather-body-responses',drunk:'food-and-drink-effects'}
@@ -8,6 +9,30 @@ export function inject(items){
   if(location.hostname!=='127.0.0.1'||!new URLSearchParams(location.search).has('qa'))return items
   const live=['live','clinic'].includes(window.trial)
   let clock,timers,callbacks,source,registrations,off,old,t=0,cancelled=0,revision=0
+  const fake=['combined','order','hands','cost2','idle2'].includes(window.trial)
+  const ledgerListeners=new Set(),handListeners=new Set()
+  let hand,serial=0
+  const book=[{id:cash,cents:4500,revision:1},{id:bank,cents:0,revision:0}]
+  const money={
+    wallet:()=>structuredClone(book),balance:id=>book.find(r=>r.id===id).cents,statement:()=>[],
+    watch(who,fn){ledgerListeners.add(fn);return ()=>ledgerListeners.delete(fn)}
+  }
+  function send(cashDelta,bankDelta,kind='transfer',sequence=++serial){
+    const entries=[]
+    for(const [i,delta] of [cashDelta,bankDelta].entries())if(delta){
+      const row=book[i],before=row.cents
+      if(sequence>=serial){row.cents+=delta;row.revision++}
+      entries.push({id:row.id,before:before+Number(kind==='bad'),delta,after:row.cents,revision:row.revision})
+    }
+    if(kind==='other')entries.push({id:'["player","savings","x"]',delta:100},{id:'["player","till","x"]',delta:-100})
+    const receipt={sequence,entries,request:{kind,input:{legs:entries.map(e=>({id:e.id,cents:e.delta}))}}}
+    serial=Math.max(sequence,serial)
+    for(const fn of ledgerListeners)fn(kind==='saved'?{durability:'durable'}:{receipt})
+  }
+  function grip(kind){
+    hand=kind?{kind,id:kind==='food'?'coffee':'probe',owner:kind==='food'?'life':'bag',hands:1}:undefined
+    for(const fn of handListeners)fn()
+  }
   function bind(ctx){
     timers=new Set()
     callbacks=new Set()
@@ -30,15 +55,38 @@ export function inject(items){
       registrations.add(def.id)
       return ()=>{registrations.delete(def.id);release()}
     }}
-    const instance=setup({...ctx,get:key=>key==='ui-framework'?measured:key==='damage-model'&&!live?damage:ctx.get(key)},clock)
+    const activity=ctx.get('player-activity-state')
+    const holding={
+      read:()=>({...activity.read(),hands:hand}),
+      subscribe(fn){
+        let prior=this.read()
+        const publish=()=>{
+          const previous=prior
+          prior={...this.read(),action:window.previewAction??activity.read().action}
+          fn({previous,current:prior})
+        }
+        handListeners.add(publish)
+        const off=activity.subscribe(publish)
+        return ()=>{handListeners.delete(publish);off()}
+      }
+    }
+    const instance=setup({...ctx,get:key=>key==='ui-framework'?measured:key==='damage-model'&&!live?damage:
+      fake&&key==='economy'?money:fake&&key==='player-activity-state'?holding:ctx.get(key)},clock)
     off=instance.teardown
     return instance
   }
   const probe={
-    id:'probe-readouts',requires:[id,'ui-framework','localized-text-system','damage-model','player-activity-state','economy','inventory-and-ownership'],
+    id:'probe-readouts',requires:[id,'ui-framework','localized-text-system','damage-model','player-activity-state','economy','inventory-and-ownership','map-icon-set'],
     setup(ctx){
       const service=ctx.get(id),text=ctx.get('localized-text-system'),ui=ctx.get('ui-framework')
       const activity=ctx.get('player-activity-state'),damage=ctx.get('damage-model')
+      const ledger=ctx.get('economy'),maps=ctx.get('map-icon-set'),receipts=[]
+      ctx.onCleanup(ledger.watch('player',e=>{if(e.receipt)receipts.push(e.receipt.sequence)}))
+      const transfer=(serial,n)=>({
+        producer:'probe-readouts',serial,actor:'player',reason:'deposit',place:'plaza',instant:Date.parse('2026-12-19T17:00:00Z'),
+        legs:[cash,bank].map(id=>({id,cents:id===cash?-n:n,revision:ledger.wallet('player').find(r=>r.id===id).revision}))
+      })
+      let first
       const events=[],speech=[],gates=new Map(),handles={}
       const initial={stamina:80,capacity:80,wet:false,cold:false,drunk:false,...window.seedBody}
       const listen=new MutationObserver(changes=>{
@@ -69,7 +117,24 @@ export function inject(items){
       }
       let previous,preview
       window.probe={
-        service,ui,activity,damage,events,speech,seek,publish,
+        service,ui,activity,damage,events,speech,seek,publish,send,grip,receipts,maps,
+        pending(kind){
+          window.previewAction=kind?{kind,phase:'planning'}:undefined
+          for(const fn of handListeners)fn()
+        },
+        deposit(serial){
+          if(!first)first=transfer(1,125)
+          return ledger.transfer(serial===1?first:transfer(serial,4376))
+        },
+        combine(){grip('food');send(-125,125)},
+        repeat(){
+          grip('food')
+          for(const fn of ledgerListeners)fn({receipt:{sequence:serial}})
+        },
+        replaceFunds(){send(limit-book[0].cents,-book[1].cents,'open')},
+        maximum(){send(-limit,limit)},
+        contrast(){maps.setStyle('contrast')},
+        failImage(){document.querySelector('.money-strip img').dispatchEvent(new Event('error'))},
         async flush(){await Promise.resolve();await Promise.resolve()},
         hide(value){
           Object.defineProperty(document,'hidden',{configurable:true,value})
@@ -107,7 +172,7 @@ export function inject(items){
         teardown(){off();off()},
         inspect(){
           return {t,snapshot:service.read(),review:service.review(),timers:[...timers].map(v=>v.at),
-            cancelled,subscriptions:callbacks.size,registrations:[...registrations],speech:[...speech],changes:events.length}
+            cancelled,subscriptions:callbacks.size+ledgerListeners.size+handListeners.size,registrations:[...registrations],speech:[...speech],changes:events.length}
         }
       }
       return {}

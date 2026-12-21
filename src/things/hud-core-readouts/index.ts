@@ -1,3 +1,4 @@
+import type {Reference} from '../localized-text-system/index.ts'
 import type {Rect} from '../ui-framework/index.ts'
 
 export const gauges=['health','stamina'] as const
@@ -7,11 +8,17 @@ export type Effect=typeof effects[number]
 export type Sample=Readonly<{current:number,maximum:number}>
 export type Health=Sample & {low:boolean,down:boolean}
 export type Meter=Sample & Readonly<{fraction:number,low:boolean,empty:boolean}>
-type Group=Gauge|'conditions'
+export const accounts=['cash','bank'] as const
+export type Account=typeof accounts[number]
+export type Balance=Readonly<{cents:number,delta?:number,sequence?:number}>
+export type Balances=Readonly<Partial<Record<Account,Balance>>>
+export type Hand=Readonly<{id:string,name:Reference,mark:'fists'|'cup'|'parcel'|'satchel'|'books'|'card'|'phone'|'food'|'person'}>
+type Group=Gauge|Account|'conditions'|'hand'|'balances'
 type Deadlines=Partial<Record<Group,number>>
 export type State=Readonly<{
   generation:number,revision:number,health?:Meter,stamina?:Meter,
-  conditions:readonly Effect[],suppressed:boolean,deadlines:Readonly<Deadlines>,status?:Readonly<Rect>
+  conditions:readonly Effect[],suppressed:boolean,reviewHidden?:boolean,deadlines:Readonly<Deadlines>,
+  balances?:Balances,hand?:Hand,status?:Readonly<Rect>,balance?:Readonly<Rect>
 }>
 export type Change=Readonly<{previous:State,current:State,reason:'commit'|'baseline'|'withdraw'|'expiry'|'visibility'|'layout',
   keys:readonly (keyof State)[]}>
@@ -102,9 +109,14 @@ export function createBody(clock:Clock,review:(s:State)=>readonly string[],resam
   }
   function visibility(){
     const suppressed=ambient||blockers.size>0
-    if(stopped||suppressed===state.suppressed)return
+    if(stopped)return
+    const reviewHidden=blockers.size>0
+    if(suppressed===state.suppressed){
+      if(!!state.reviewHidden!==reviewHidden)commit('visibility',{reviewHidden})
+      return
+    }
     if(!suppressed)resample()
-    commit('visibility',{suppressed,deadlines:{},status:undefined})
+    commit('visibility',{suppressed,reviewHidden,deadlines:{},status:undefined,balance:undefined})
   }
   function attach<K extends Kind>(owner:string,id:string,kind:K){
     if(stopped||!Object.hasOwn(publishers,kind)||publishers[kind]!==owner||!validName(id)||handles.has(kind))
@@ -160,7 +172,28 @@ export function createBody(clock:Clock,review:(s:State)=>readonly string[],resam
       sample(initial?'baseline':'commit','health',meter,'injured',injured)
     },
     block(value:boolean){ambient=value;visibility()},
-    placed(rect?:Rect){commit('layout',{status:rect&&Object.freeze({...rect})})},
+    hand(hand:Hand,initial=false){
+      if(state.hand?.id===hand.id&&state.hand.mark===hand.mark&&state.hand.name.key===hand.name.key)return
+      const deadlines={...state.deadlines}
+      if(!initial&&!state.suppressed&&state.hand){
+        deadlines.hand=clock.now()+hold
+        if(state.conditions.length)deadlines.conditions=deadlines.hand
+      }else delete deadlines.hand
+      commit(initial?'baseline':'commit',{hand:Object.freeze(hand),deadlines})
+    },
+    money(balances:Balances,changed:Account[],reset:Account[]){
+      const deadlines={...state.deadlines},now=clock.now()
+      for(const k of reset)delete deadlines[k]
+      if(reset.length===accounts.length||reset.length&&!accounts.some(k=>balances[k]?.delta))delete deadlines.balances
+      if(!state.suppressed&&changed.length){
+        deadlines.balances=now+hold
+        for(const k of changed)deadlines[k]=now+1200
+      }
+      commit(changed.length?'commit':'baseline',{balances:Object.freeze({...balances}),deadlines})
+    },
+    placed(status?:Rect,balance?:Rect){
+      commit('layout',{status:status&&Object.freeze({...status}),balance:balance&&Object.freeze({...balance})})
+    },
     stop(){
       stopped=true
       timer?.cancel();timer=undefined

@@ -29,6 +29,7 @@
 .body-compact .body-bars { grid-auto-flow:column; grid-auto-columns:1fr; gap:4px }
 .body-compact [role=meter] { grid-template-columns:16px 1fr; gap:2px; height:19px }
 .body-compact .body-effects, .body-compact [role=img] { gap:3px; height:19px }
+.body-compact .body-named, .body-compact .body-named [role=img] { height:calc(19px * var(--ui-text,1)) }
 #hud .body-message { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 @media(forced-colors:active) {
   #hud .body-strip { forced-color-adjust:none; background:Canvas; color:CanvasText }
@@ -36,4 +37,40 @@
   .body-strip .body-meter:has(.body-alert) .body-track::before { border-top-color:CanvasText }
   .body-strip .body-fill { background:Highlight }
   .body-strip [role=meter] > svg { color:CanvasText }
+}
+.body-strip .body-hand { white-space:nowrap }
+.body-strip:not(.body-compact) .body-hand { height:calc(22px * var(--ui-text,1)) }
+#hud .ui-value.money-strip {
+  display:block; padding:6px 8px; background:#172222; color:white; border-radius:8px;
+  font:600 calc(16px * var(--ui-text,1))/calc(22px * var(--ui-text,1)) Inter,sans-serif;
+  font-variant-numeric:tabular-nums; white-space:nowrap
+}
+#hud .money-strip, #hud .money-strip * { pointer-events:none }
+#hud .money-strip > :is(strong,p,.ui-list,output) { display:none }
+.money-strip .money-account { display:grid; grid-template-columns:auto 1fr; column-gap:4px; text-align:right }
+.money-strip .money-name { display:flex; align-items:center }
+.money-strip .money-mark { display:flex; align-items:center; position:relative }
+.money-strip .money-mark img + svg { display:none }
+.money-strip .money-mark svg { margin-right:8px }
+.money-strip .money-tick, .money-strip .money-split > * { grid-column:1/-1 }
+.money-strip .credit { color:#67e0b0 }
+.money-strip .debit { color:#ff9c88 }
+#hud .money-strip.money-compact {
+  padding:4px; font:600 calc(14px * var(--ui-text,1))/calc(19px * var(--ui-text,1)) Inter,sans-serif;
+  font-variant-numeric:tabular-nums
+}
+.money-compact .money-account { display:flex; align-items:center; gap:4px }
+.money-compact .money-name { margin-right:auto }
+.money-compact .money-mark { width:16px }
+.money-compact .money-mark img { margin-inline-end:4px !important }
+.money-compact .money-mark svg { flex:none; margin:0 }
+#phonePanel .readout-review {
+  padding:8px 0 0; margin:12px 0 0; border-top:1px solid currentColor; list-style:none;
+  font:600 calc(14px * var(--ui-text,1))/1.375 Inter,sans-serif; font-variant-numeric:tabular-nums;
+  overflow-wrap:anywhere; white-space:normal
+}
+#phonePanel .readout-review li + li { margin-top:4px }
+@media(forced-colors:active) {
+  #hud .money-strip { background:Canvas; color:CanvasText }
+  .money-strip .money-tick { color:CanvasText }
 }

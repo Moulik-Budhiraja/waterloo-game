@@ -77,6 +77,23 @@ export async function game(out,run){
             if(!await walk.go(...coords))throw Error('Landing rejected')
             await walk.streaming.drain()
           }
+          if(place==='C'){
+            const w=walk,r=w.rooms.load(w.plan.layouts.find(l=>l.b.ref==='HLTH'),1)
+            const [x,z]=r.world(27.26,45.566)
+            if(!await w.go(...r.world(30.4,51.7),r.yaw,.14))throw Error('Landing failed')
+            await r.ready
+            w.p.teleport(x,r.y,z,r.yaw)
+            w.chase.place(r.yaw,.162)
+            w.update(0,true);await w.streaming.drain();w.render()
+            const attempts=[]
+            for(const a of [0,.25,-.25,.5,-.5,.75]){
+              w.chase.place(r.yaw+a,.162);w.update(0,true);w.render()
+              attempts.push([a,document.getElementById('act').innerText])
+            }
+            if(!/coffee/i.test(document.getElementById('act').innerText))throw Error(JSON.stringify(attempts))
+            const {y,inside,yaw,pitch,arm}=w.info()
+            return {attempts,x,y,z,inside,level:w.rooms.active?.level,yaw,pitch,arm,eye:w.chase.camera.position.toArray(),minute:w.waterloo.value.minute,sky:w.waterloo.value.sky}
+          }
           await land([57.8,58.1,1.438,.084])
           if(place==='P'){
             walk.waterloo.set({sky:'Rain',minute:1140})
@@ -92,18 +109,21 @@ export async function game(out,run){
           return {x,y,z,yaw,pitch,arm,minute,sky,fov:c.fov,eye:c.position.toArray(),title:document.querySelector('h1').textContent,
             owner:walk.ui.read().owner}
         },options)
-        const plaza=options.place==='P'
-        assert.equal(pose.title,plaza?'University Shops Plaza':'Arts Quad')
-        assert(Math.abs(pose.y-(plaza?6.966:5.207))<.01,JSON.stringify(pose))
-        assert.equal(pose.sky,plaza?'Rain':'Clear')
-        assert.equal(pose.minute,plaza?1140:720)
-        assert.equal(pose.owner,'play')
+        if(options.place==='C')assert.equal(pose.level,1)
+        else {
+          const plaza=options.place==='P'
+          assert.equal(pose.title,plaza?'University Shops Plaza':'Arts Quad')
+          assert(Math.abs(pose.y-(plaza?6.966:5.207))<.01,JSON.stringify(pose))
+          assert.equal(pose.sky,plaza?'Rain':'Clear')
+          assert.equal(pose.minute,plaza?1140:720)
+          assert.equal(pose.owner,'play')
+        }
         const render=async()=>{
           const {calls,triangles,draws}=await page.evaluate(draw,{view:{id:'body'},tick:0,control:true})
           assert.equal(draws,1)
           return {calls,triangles,textures:await page.evaluate(()=>walk.info().textures)}
         }
-        await render()
+        if(options.place!=='C')await render()
         await fn({page,pose,render,requests,cdp:await context.newCDPSession(page)})
         assert.deepEqual(errors,[])
       }finally{await context.close()}

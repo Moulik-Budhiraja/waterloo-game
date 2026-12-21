@@ -155,6 +155,17 @@ export class Connections {
   surface?:(title?:string)=>void
   clock=()=>720
   refreshClock(){refreshClock(this.panel,this.clock())}
+  private readouts?:{payment:()=>number|undefined,wallet:(page:HTMLElement)=>()=>void}
+  private removeDetails?:()=>void
+  bindReadouts(hooks:NonNullable<Connections['readouts']>){
+    if(this.readouts)throw Error('Readouts already bound')
+    this.readouts=hooks
+    return ()=>{
+      if(this.readouts!==hooks)return
+      this.readouts=undefined
+      this.removeDetails?.();this.removeDetails=undefined
+    }
+  }
   private handsetRenderer?:HandsetRenderer
   bindHandsetIcons(render:HandsetRenderer){
     if(this.handsetRenderer)throw Error('Handset renderer already bound')
@@ -174,6 +185,7 @@ export class Connections {
   private calling=0
   private reviewing=false
   close(){
+    this.removeDetails?.();this.removeDetails=undefined
     this.voice?.close()
     this.mobile?.screen(false)
     this.devices.inspecting=undefined
@@ -201,6 +213,7 @@ export class Connections {
   show(title:Line,text:Lines,choices:Choice[],page?:string){
     const owner=this.state.data.custody?'custody':'phone'
     if(this.activity&&!this.activity.can(this.open?'menuChoice':'openMenu',{owner}).allowed)return
+    this.removeDetails?.();this.removeDetails=undefined
     const identity=page??alias(title),home=page==='phone-home'
     this.activity?.sync(owner,{focus:{owner,page:identity}})
     this.clear()
@@ -232,6 +245,8 @@ export class Connections {
     document.body.classList.add('in-call')
     if(this.surface)this.surface(mast.textContent!)
     else this.panel.focus({preventScroll:true})
+    if(page==='Wallet'&&this.readouts)
+      this.removeDetails=this.readouts.wallet(this.panel.querySelector<HTMLElement>('.ui-pages')??this.panel)
   }
   home(text:Lines,choices:Choice[]){
     this.show(ref('phone.home.balance',{amount:cents(this.state.data.cash)}),text,choices,'phone-home')
@@ -271,6 +286,7 @@ export class Connections {
       if(missing){this.notify(ref('connections.hint.missing-stock',{missing:verbatim(missing)}));return false}
     }
     const evidence=steal?this.perception?.prepare('purchase'):undefined
+    const before=this.readouts?.payment()
     if(!this.state.purchase(type,steal,collect,point)){
       this.notify(this.state.data.item?label('connections.notice.your-bag-is-full-open-your-phone'):
         !steal&&this.state.data.cash<prices[type]?label('connections.notice.short-on-cash-check-phone-jobs'):
@@ -278,7 +294,9 @@ export class Connections {
       return false
     }
     if(steal)this.state.incident('Shoplifting',prices[type]*2,evidence?.()??this.witnesses())
-    this.notify(ref('connections.hint.value-amount-left',{value:verbatim(this.state.data.history[0]),amount:Math.round((this.state.data.cash)*100)}))
+    const paid=this.readouts?.payment()
+    this.notify(!steal&&paid!==undefined&&before!==paid?ref('inventory.food.bought',{product:type}):
+      ref('connections.hint.value-amount-left',{value:verbatim(this.state.data.history[0]),amount:Math.round((this.state.data.cash)*100)}))
     return true
   }
   equip(){
