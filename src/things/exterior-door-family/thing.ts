@@ -5,7 +5,7 @@ import {fixture} from './qa.ts'
 
 export default {
   id:'exterior-door-family',version:1,scope:'world',accepts,
-  requires:['door-handling','interaction-arbitration','player-activity-state','physics-and-ragdoll',
+  requires:['damage-model','door-handling','interaction-arbitration','player-activity-state','physics-and-ragdoll',
     'material-library','inventory-and-ownership','perception','player-controller','asset-pipeline'],
   setup(ctx){
     const service=new ExteriorDoors(ctx)

@@ -16,13 +16,14 @@ const visits=[
   ['tracks',43250619,4.58,107.22,-2.682063,.04,5.488,111.527]
 ]
 const commercial=process.argv[2]==='2'
-assert(commercial||process.argv[2]==='1')
+const breach=process.argv[2]==='3'
+assert(breach||commercial||process.argv[2]==='1')
 const dir=resolve(process.argv[3])
 assert(dir!==process.cwd()&&!dir.startsWith(process.cwd()+sep))
 mkdirSync(dir)
 const output=(name,row)=>writeFileSync(resolve(dir,name+'.json'),JSON.stringify(row,null,2)+'\n')
 const smoke=process.env.HOME_DOOR_SMOKE==='1'
-if(!smoke&&!commercial)output('stock',twice())
+if(!smoke&&!commercial&&!breach)output('stock',twice())
 const utc='2026-10-06T17:00:00Z'
 await withViewBuild(dir,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],
@@ -49,23 +50,27 @@ await withViewBuild(dir,async root=>{
       })
       watch.observe(document,{subtree:true,attributes:true,attributeFilter:['class']})
     })
-    await page.goto(url,{timeout:150000})
-    await page.waitForFunction(()=>{
-      if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
-      return window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&
-        +getComputedStyle(document.querySelector('#loading')).opacity===0
-    },null,{timeout:150000})
-    await page.evaluate(utc=>walk.clockQA.pin(Date.parse(utc),'Clear'),utc)
-    const selected=process.env.HOME_DOOR_CASES?.split(',')
-    // Exercise the real AudioContext and effects bus while keeping the
-    // browser process muted at the device boundary.
-    if(!smoke){
-      await page.evaluate(async()=>{
-        if(!walk.sound.enabled)document.querySelector('#audio').click()
-        await walk.sound.engine.ready
-        if(!walk.sound.engine.active)throw Error('Game mixer unavailable')
-      })
+    async function load(reload=false){
+      if(reload)await page.reload({timeout:150000})
+      else await page.goto(url,{timeout:150000})
+      await page.waitForFunction(()=>{
+        if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
+        return window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&
+          +getComputedStyle(document.querySelector('#loading')).opacity===0
+      },null,{timeout:150000})
+      await page.evaluate(utc=>walk.clockQA.pin(Date.parse(utc),'Clear'),utc)
+      // Exercise the real AudioContext and effects bus while keeping the
+      // browser process muted at the device boundary.
+      if(!smoke){
+        await page.evaluate(async()=>{
+          if(!walk.sound.enabled)document.querySelector('#audio').click()
+          await walk.sound.engine.ready
+          if(!walk.sound.engine.active)throw Error('Game mixer unavailable')
+        })
+      }
     }
+    await load()
+    const selected=process.env.HOME_DOOR_CASES?.split(',')
     const include=name=>!selected||selected.includes(name)
     const pictures=process.env.HOME_DOOR_IMAGES?.split(',')
     const trace={}
@@ -112,7 +117,7 @@ await withViewBuild(dir,async root=>{
         const [,id,,,yaw,,x,z]=v,cam=walk.chase.camera,copy=cam.clone()
         const l=walk.plan.layouts.find(l=>l.b.id===id),rows={}
         try{
-          for(const kind of ['chase','wide',...extra?['close']:[],...label==='tap-contact'?['grip','detail','context']:[],
+          for(const kind of ['chase','wide',...extra?['close']:[],...['tap-contact','wood-forced','steel-forced','wood-failing'].includes(label)?['grip','detail','context']:[],
             ...['sectional-half','sectional-clear','rolling-half','lobby-open','exit-zero'].includes(label)?['inside']:[]]){
             cam.copy(copy)
             if(kind==='wide'){
@@ -172,6 +177,11 @@ await withViewBuild(dir,async root=>{
       },down)
     }
     const count=(row,name)=>row.events.filter(e=>e.event===name||e.details.cue===name).length
+    if(breach){
+      const {breaches}=await import('./breaches.mjs')
+      await breaches({visit,call,run,observed,save,trace,output,include,smoke,page,load})
+      assert.deepEqual(errors,[]);return
+    }
     if(commercial){
       const {powered}=await import('./powered.mjs')
       await powered({visit,call,run,observed,save,trace,output,include,press,smoke})
@@ -259,7 +269,7 @@ await withViewBuild(dir,async root=>{
       if(name==='tap'&&!smoke){
         trace.audio=await run(()=>walk.audioQA.trace().filter(e=>e.owner==='exterior-door-family'))
         output('audio',trace.audio)
-        const effects=phase=>trace.audio.filter(e=>e.phase===phase).map(e=>[e.bus,JSON.parse(e.key)[2]])
+        const effects=phase=>trace.audio.filter(e=>e.phase===phase).map(e=>[e.bus,JSON.parse(e.key).at(-2)])
         console.log('effects',effects('start'))
         assert.deepEqual(effects('start'),[['effects','latch'],['effects','motion']])
         assert.deepEqual(effects('end').sort(),effects('start').sort())

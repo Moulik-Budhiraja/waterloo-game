@@ -93,8 +93,9 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
       const {bank}=set
       if(!bank.bound||Math.hypot(bank.frame.x-v.feet.x,bank.frame.z-v.feet.z)>4)continue
       for(const p of bank.leaves){
-        if(!p.m.mass||p.held||p.target!==null&&!bank.operator)continue
+        if(!p.m.mass||p.detached||p.held||p.target!==null&&!bank.operator)continue
         for(const {socket,carrier} of bank.sockets(p)){
+          if(bank.damage?.disabled(carrier,socket.part))continue
           const fixed=!carrier.m.mass
           if(!fixed&&p.target!==null)continue
           if(socket.part==='handle'&&(p.coupled||!p.q)||socket.part==='grip'&&p.coupled)continue
@@ -104,8 +105,8 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
           if(socket.id==='release'||(plate?1:Math.sign(socket.center[2]))!==side)continue
           const lock=socket.part==='bolt'||socket.part==='edge'
           if(lock&&(p.q>0||side>0&&socket.part!=='edge'&&!bank.assembly.cut.authorize?.('player',side)))continue
-          if(p.m.name==='main'&&side>0&&(bank.named('storm')?.q??1)<.5||
-            p.m.name==='storm'&&side<0&&bank.named('main')!.q<.5)continue
+          if(p.m.name==='main'&&side>0&&!bank.named('storm')?.detached&&(bank.named('storm')?.q??1)<.5||
+            p.m.name==='storm'&&side<0&&!bank.named('main')!.detached&&bank.named('main')!.q<.5)continue
           const fit=choose(reachContext(ctx,leaf,socket),leaf,v,plate)
           if(!fit)continue
           const {choice,aim}=fit
@@ -170,6 +171,7 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
       !bank.bound||!activity.can('interact',{owner:id,token,target:p.m.key,hands:1}).allowed){
       cancel('permission');return
     }
+    if(p.detached||a.carrier.missing.has(a.socket.part)){cancel('removed');return}
     leaf.q=a.carrier.q
     if(a.committed){
       if(!follow(layer)||p.target===null)recover(a)

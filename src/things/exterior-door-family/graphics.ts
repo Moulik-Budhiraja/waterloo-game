@@ -1,4 +1,5 @@
 import {Quaternion,BufferAttribute,BufferGeometry,Color,Group,Matrix4,Mesh,MeshStandardMaterial,Vector3} from 'three'
+import {vertex,fragment,crazing,scuff} from './finish.ts'
 import {validatePaths} from './tracks.ts'
 import {loadLevel,readAsset} from '../asset-pipeline/index.ts'
 import {bind,plane} from '../material-library/index.ts'
@@ -32,7 +33,7 @@ export async function prepare(ctx:Context,o:Options,signal:AbortSignal,fixture:b
   }catch(e){release();throw e}
 }
 type Stock=Awaited<ReturnType<typeof prepare>>
-type Range={p:Pose,node:string,first:number,last:number}
+type Range={p:Pose,node:string,name:string,first:number,last:number,start:number,end:number}
 type Batch={xyz:number[],normal:number[],rgb:number[],indices:number[],ranges:Range[]}
 function coating(b:Mechanism,p:Pose,slot:string){
   if(slot==='glass')return 'glass'
@@ -45,7 +46,7 @@ function coating(b:Mechanism,p:Pose,slot:string){
 const finishes:Record<string,string>={trim:'#e8e1cf',seal:'#202024',nickel:'#b6bbbf',glass:'#bcdae4',aluminium:'#b6bbbf',red:'#a94630',panel:'#dbd7cb',enamel:'#696e6c'}
 function append(batch:Batch,p:Pose,place:Placement,mesh:Mesh,colour:Color){
   const g=mesh.geometry,idx=g.index,pos=g.getAttribute('position'),norm=g.getAttribute('normal')
-  const first=batch.xyz.length/3
+  const first=batch.xyz.length/3,start=batch.indices.length
   const [sx,sy,sz]=place.size,[x,y,z]=place.at,d=place.mirror
   for(let i=0;i<pos.count;i++){
     batch.xyz.push(x+sx*d*pos.getX(i),y+sy*pos.getY(i),z+sz*pos.getZ(i))
@@ -55,7 +56,7 @@ function append(batch:Batch,p:Pose,place:Placement,mesh:Mesh,colour:Color){
   for(let i=0;i<(idx?.count??pos.count);i+=3){
     for(const j of d===1?[0,1,2]:[0,2,1])batch.indices.push(first+(idx?.getX(i+j)??i+j))
   }
-  batch.ranges.push({p,node:place.node,first,last:first+pos.count})
+  batch.ranges.push({p,node:place.node,name:place.name,first,last:first+pos.count,start,end:batch.indices.length})
 }
 const origin={x:0,y:0,z:0,yaw:0}
 function strut(a:Vector3,z:Vector3,axis:Vector3,rest:Vector3){
@@ -136,9 +137,37 @@ function drawBatch(parent:Group,b:Mechanism,stock:Stock,kind:string,batch:Batch)
     }
     material.customProgramCacheKey=()=>id+'-metric'
   }
+  const marks=new BufferAttribute(new Float32Array(pos.count*4),4)
+  g.setAttribute('doorMark',marks)
+  const compile=material.onBeforeCompile
+  material.onBeforeCompile=(shader,renderer)=>{
+    compile.call(material,shader,renderer)
+    shader.vertexShader=vertex+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhit=doorMark;')
+    shader.fragmentShader=fragment+shader.fragmentShader.replace('#include <roughnessmap_fragment>',
+      (glass?crazing:scuff)+'\n#include <roughnessmap_fragment>')
+  }
+  material.customProgramCacheKey=()=>id+'-wear-'+kind+'-'+!!binding
+  let version=-1
+  function refresh(){
+    if(version===(b.damage?.version??0))return
+    version=b.damage?.version??0
+    let count=0
+    for(const {p,name,start,end,first,last} of batch.ranges){
+      if(p.missing.has(name))continue
+      for(let i=start;i<end;i++)g.index!.array[count++]=batch.indices[i]
+      const mark=p.marks.get(name)
+      for(let i=first;i<last;i++){
+        if(!mark)marks.setXYZW(i,0,0,0,0)
+        else marks.setXYZW(i,batch.xyz[3*i]-mark.point[0],batch.xyz[3*i+1]-mark.point[1],
+          batch.xyz[3*i+2]-mark.point[2],(1-mark.cp/100)*(mark.char?-1:1))
+      }
+    }
+    g.setDrawRange(0,count);g.index!.needsUpdate=true;marks.needsUpdate=true;mesh.visible=count>0
+  }
   const v=new Vector3()
   return {
     update(){
+      refresh()
       for(const {p,node,first,last} of batch.ranges){
         const m=motion(b,p,node)
         if(node==='indicator'){

@@ -8,6 +8,8 @@ import {Mechanism,accepts,type Pose,type Saved} from './mechanism.ts'
 import {prepare,graphics,bay} from './graphics.ts'
 import {Bodies,sight} from './bodies.ts'
 import {sounds} from './sound.ts'
+import {Damage,DoorMaterials} from './damage.ts'
+import type {DamageModel} from '../damage-model/model.ts'
 import {contacts} from './contact.ts'
 
 export {storefrontCut} from './storefront.ts'
@@ -16,7 +18,7 @@ type Group={revision:number,records:Installed[],release:()=>void}
 type Installed={bank:Mechanism,bodies:Bodies,model:ReturnType<typeof graphics>,stock:Awaited<ReturnType<typeof prepare>>,
   sound:ReturnType<typeof sounds>,fixture:boolean,manual:boolean}
 type Notice={event:string,key:string,time:number,q:number,revision:number,generation:number,details:object}
-type Lease={fixture:boolean,manual?:boolean,bucket?:number,occupants?:()=>Volume[]}
+type Lease={fixture:boolean,session?:{materials:DoorMaterials,saved:Saved[]},manual?:boolean,bucket?:number,occupants?:()=>Volume[]}
 export class ExteriorDoors {
   private ctx:Context
   private handling:DoorHandling
@@ -24,6 +26,7 @@ export class ExteriorDoors {
   private observers=new Map<(n:Notice)=>void,string>()
   private active=new Map<string,Group>()
   private inflight=new Map<string,{revision:number,abort:AbortController}>()
+  private materials:DoorMaterials
   private saved=new Map<string,Saved>()
   private generation=0
   private serial=0
@@ -41,7 +44,7 @@ export class ExteriorDoors {
   private interaction?:ReturnType<typeof contacts>
   get input(){return this.interaction??=contacts(this.ctx,()=>this.live(),this.note)}
   constructor(ctx:Context){
-    this.ctx=ctx;this.handling=ctx.get<DoorHandling>('door-handling')
+    this.ctx=ctx;this.materials=new DoorMaterials(ctx.get<DamageModel>('damage-model'));this.handling=ctx.get<DoorHandling>('door-handling')
     this.solver=ctx.get<PhysicsService>('physics-and-ragdoll')
     if(accepts(ctx.saved))for(const s of ctx.saved)this.saved.set(s.key,s)
   }
@@ -56,6 +59,11 @@ export class ExteriorDoors {
   live(){return Array.from(this.active.values()).flatMap(s=>s.records)}
   private forKey(key:string){return this.live().find(r=>r.bank.find(key))?.bank}
   read(key:string){return this.forKey(key)?.read(key)}
+  releases(key:string){
+    const bank=this.forKey(key)
+    if(bank)return bank.damage?.history(bank.find(key)!)?.releases??[]
+    return structuredClone(this.saved.get(key)?.damage?.releases??[])
+  }
   parts(key:string){return this.forKey(key)?.parts(key)??[]}
   aperture(key:string,body:Volume){return this.forKey(key)?.aperture(key,body)}
   sweep(key:string,from:number,to:number){return this.forKey(key)?.sweep(key,from,to)}
@@ -65,6 +73,9 @@ export class ExteriorDoors {
   grant(key:string,actor:string,side:number,until:number){return this.forKey(key)?.operator?.allow(actor,side,until)}
   sensor(key:string,body:Parameters<import('./operator.ts').Operator['sense']>[0]){return this.forKey(key)?.operator?.sense(body)}
   apply(...args:Parameters<Mechanism['apply']>){return this.forKey(args[0])?.apply(...args)}
+  bindFoley(key:string,owner:import('./sound.ts').Foley){
+    return this.live().find(r=>r.bank.find(key))?.sound.bind(owner)
+  }
   audit(city:string){
     return this.live().filter(r=>r.bank.assembly.cut.city===city).map(({bank,model,fixture})=>({
       key:bank.assembly.options.key,fixture,draws:model.draws,triangles:bank.leaves.reduce((n,p)=>n+p.m.triangles,0),
@@ -109,7 +120,14 @@ export class ExteriorDoors {
     const prior=this.active.get(owner),loading=this.inflight.get(owner)
     if(this.stopped||!owner||!records.length||!Number.isSafeInteger(revision)||
       revision<=Math.max(loading?.revision??0,prior?.revision??0))throw Error('Invalid owner revision')
-    const cuts=records.map(c=>({...c,frame:{...c.frame}}))
+    if(prior)this.remember(prior.records)
+    const cuts=records.map(c=>{
+      const key=c.legacy?.key??JSON.stringify(['waterloo-walk',c.city,c.building,c.unit,c.level,c.opening,'main','main','leaf'])
+      const v=!options.fixture&&this.saved.get(key)?.variant
+      // A change in tenancy or survey year must not reroll damaged stock.
+      return !v?{...c,frame:{...c.frame}}:{...c,frame:{...c.frame},stock:c.stock??v.stock,hand:c.hand??v.hand,
+        paint:c.paint??v.paint,panels:c.panels??v.panels,storm:c.storm??v.storm}
+    })
     const choices=cuts.map(c=>select(c,options.bucket)),keys=new Set(choices.map(o=>o.key))
     const conflict=()=>this.live().some(r=>!prior?.records.includes(r)&&keys.has(r.bank.assembly.options.key))
     if(keys.size!==cuts.length||conflict())throw Error('Conflicting opening')
@@ -178,9 +196,13 @@ export class ExteriorDoors {
         for(const [i,c] of cuts.entries()){
           const stock=stocks[i],a=fit(c,stock.catalogue,options.bucket)
           if(options.fixture)a.options.wear='used'
-          const bank=new Mechanism(a,generation,options.fixture?[]:Array.from(this.saved.values()))
-          if(c.legacy)bank.named('main')!.q=c.legacy.current()
-          bank.listener=e=>this.note(bank,bank.find(e.key)!,e.event,{reason:e.reason,actor:e.actor})
+          const saved=options.session?.saved??(options.fixture?[]:Array.from(this.saved.values()))
+          const bank=new Mechanism(a,generation,saved)
+          releases.push(()=>bank.dispose())
+          if(c.legacy&&!saved.some(s=>s.key===bank.named('main')!.m.key))bank.named('main')!.q=c.legacy.current()
+          const damage=new Damage(bank,options.session?.materials??this.materials,saved)
+          if(!options.fixture)damage.checkpoint=()=>this.ctx.checkpoint()
+          bank.listener=e=>this.note(bank,bank.find(e.key)!,e.event,{reason:e.reason,actor:e.actor,parts:e.parts,incident:e.incident})
           bank.occupants=options.occupants??(()=>this.volumes())
           const model=graphics(bank,stock)
           releases.push(model.dispose)
@@ -188,21 +210,29 @@ export class ExteriorDoors {
           const bodies=new Bodies(bank,this.solver,options.fixture)
           releases.push(()=>bodies.dispose())
           const sound=sounds(this.ctx,bank,()=>++this.serial,()=>++this.noise,(p,cue)=>this.note(bank,p,'sound',{cue}))
-          releases.push(()=>sound.dispose(),()=>bank.dispose(),()=>{
+          releases.push(()=>sound.dispose(),()=>{
             if(this.interaction?.attempt?.bank===bank)this.input.cancel('unload')
           })
-          bank.changed=()=>{c.legacy?.setFraction(bank.named('main')!.q);model.update();this.publish()}
+          bank.changed=()=>{
+            const p=bank.named('main')!
+            c.legacy?.setFraction(p.q);c.legacy?.maskParts(p.missing)
+            model.update();this.publish()
+          }
           next.push({bank,stock,bodies,sound,model,fixture:options.fixture,manual:!!options.manual})
         }
         const binding=this.handling.bind(id+'/'+owner,revision,next.flatMap(({bank})=>
-          bank.leaves.filter(p=>p.m.mass).map(p=>({key:p.m.key,exterior:bank,storefront:bank.assembly.cut.storefront}))))
+          bank.leaves.filter(p=>p.m.mass).map(p=>({key:p.m.key,exterior:bank,force:bank.damage,storefront:bank.assembly.cut.storefront}))))
         releases.push(binding.release)
         await binding.ready
         signal.throwIfAborted()
-        for(const c of cuts)if(c.legacy)releases.push(this.mask(c.legacy.mask))
+        for(const c of cuts)if(c.legacy)releases.push(this.mask(c.legacy.mask),c.legacy.restore)
         this.active.set(owner,{records:next,revision,release})
         for(const r of next)this.ctx.scene.add(r.model.parent)
         prior?.release()
+        for(const {bank} of next){
+          const p=bank.named('main')!,legacy=bank.assembly.cut.legacy
+          if(legacy){legacy.setFraction(p.q);legacy.maskParts(p.missing)}
+        }
         this.publish()
         for(const r of next)this.note(r.bank,r.bank.named('main')!,'ready')
       }catch(e){
@@ -220,6 +250,6 @@ export class ExteriorDoors {
     this.stopped=true
     for(const e of this.inflight.values())e.abort.abort()
     for(const group of Array.from(this.active.values()))group.release()
-    this.interaction?.dispose();this.observers.clear()
+    this.interaction?.dispose();this.observers.clear();this.materials.dispose()
   }
 }

@@ -1,3 +1,7 @@
+import {DamageModel,type Saved as ModelSave} from '../damage-model/model.ts'
+import {DoorMaterials,type Work} from './damage.ts'
+import {accepts,type Saved} from './mechanism.ts'
+import type {Vec} from './fit.ts'
 import {storefrontCut} from './storefront.ts'
 import type {StorefrontKit} from '../door-handling/providers.ts'
 import {Quaternion,Vector3} from 'three'
@@ -17,6 +21,7 @@ type Game={grass:{mesh:import('three').InstancedMesh},terrain:import('../../terr
   life:import('../../life.ts').Life,render():void,freeze():void}
 type Options={stock?:Stock,hand?:1|-1,panels?:2|4|6,paint?:number,storm?:boolean,sides?:0|1|2,head?:boolean,locked?:boolean,
   insert?:'diamond'|'rectangle',screen?:boolean,grid?:boolean,host?:boolean,actor?:boolean,visit?:'house'|'garage'|'lobby'|'shop',
+  laminated?:boolean,reload?:{doors:Saved[],model:ModelSave,serial:number},liveDamage?:boolean,
   exitOnly?:boolean,glazed?:boolean,legacy?:boolean,credential?:boolean}
 export function fixture(ctx:Context,service:ExteriorDoors){
   const {player:p,physics,controls,camera,avatar}=ctx
@@ -40,6 +45,8 @@ export function fixture(ctx:Context,service:ExteriorDoors){
     subscribe(){return ()=>{}}
   }
   let serial=0,revision=0,force:number|undefined=0,actor=false
+  let session:{materials:DoorMaterials,saved:Saved[]}|undefined
+  let retry:(()=>unknown)|undefined
   let lease:ReturnType<typeof service.bind>|undefined,resetHost:(()=>void)|undefined
   let obstruction:(()=>void)|undefined,volumes:Volume[]=[]
   const events:unknown[]=[]
@@ -57,7 +64,8 @@ export function fixture(ctx:Context,service:ExteriorDoors){
     if(!lease&&!resetHost)return
     obstruction?.();obstruction=undefined
     controls.arbitration?.cancel('reset')
-    lease?.release();lease=undefined
+    lease?.release();lease=undefined;retry=undefined
+    if(session){session.materials.dispose();session.materials.model.stop();session=undefined}
     resetHost?.();resetHost=undefined
     volumes=[];events.length=0
   }
@@ -203,7 +211,15 @@ export function fixture(ctx:Context,service:ExteriorDoors){
       resetHost=()=>{avatar.group.visible=visible}
     }else resetHost=mask(frame,cut.width,id)
     try{
-      lease=service.bind('qa',++revision,[cut],{fixture:true,manual:!input.host,bucket:force,occupants:()=>actor?
+      cut.laminated=input.laminated
+      cut.authorizeRepair=actor=>actor==='crew'
+      if(!input.liveDamage){
+        if(input.reload&&!accepts(input.reload.doors))throw Error('Bad QA door save')
+        const model=new DamageModel(input.reload?.model)
+        session={materials:new DoorMaterials(model),saved:input.reload?.doors??[]}
+        if(input.reload)serial=Math.max(serial,input.reload.serial)
+      }
+      lease=service.bind('qa',++revision,[cut],{fixture:true,session,manual:!input.host,bucket:force,occupants:()=>actor?
         [{id:'player',x:p.x,y:p.y,z:p.z,r:.30,h:1.74},...volumes]:volumes})
       await lease.ready
       const {bank}=current()
@@ -234,8 +250,9 @@ export function fixture(ctx:Context,service:ExteriorDoors){
       audio:sound.stats(),frame:bank.frame,feet:[p.x,p.y,p.z],u,v,grounded:p.grounded,offer:winner?.key??null,control:winner?.label??null,
       bodies:service.solver.states().filter(s=>s.owner===id).length,draws:model.draws,
       triangles:bank.leaves.reduce((n,p)=>n+p.m.triangles,0),events:bank.operator?events.slice(-24):events.slice(),
-      leaves:Object.fromEntries(bank.leaves.map(({m,q,revision,locked,target,blocked,hold})=>[m.name,
-        {q,revision,locked,target,blocked,hold,angle:q*m.arc,distance:q*m.track,provider:handling.read(m.key)?.q??null}]))}
+      hp:bank.damage?.materials.model.hp,
+      leaves:Object.fromEntries(bank.leaves.map(({m,q,revision,locked,target,blocked,hold,breached,jammed,detached,mass})=>[m.name,
+        {q,revision,locked,target,blocked,hold,breached,jammed,detached,mass,angle:q*m.arc,distance:q*m.track,provider:handling.read(m.key)?.q??null}]))}
   }
   function snap(q:number,name='main'){
     if(!(q>=0&&q<=1))throw Error('Invalid pin')
@@ -287,7 +304,7 @@ export function fixture(ctx:Context,service:ExteriorDoors){
   const late:(()=>void)[]=[]
   async function replace(stall=false){
     const cut={...current().bank.assembly.cut,stage:stall?()=>new Promise<void>(resolve=>late.push(resolve)):undefined}
-    const replacement=service.bind('qa',++revision,[cut],{fixture:true,manual:true,occupants:()=>volumes})
+    const replacement=service.bind('qa',++revision,[cut],{fixture:true,session,manual:true,occupants:()=>volumes})
     try{
       await replacement.ready
       lease=replacement
@@ -295,7 +312,89 @@ export function fixture(ctx:Context,service:ExteriorDoors){
       return 'ready'
     }catch(e){replacement.release();if(stall)return 'failed';throw e}
   }
-  const api={reset,fit:reset,aim,snap,inspect,advance,contact,fault,restore,
+  function receipts(){
+    const {bank}=current(),d=bank.damage!
+    return Object.fromEntries(bank.leaves.map(p=>[p.m.name,{
+      parts:Object.fromEntries(d.snapshot(p).map(c=>[c.name,c])),
+      releases:d.history(p)?.releases??[],shapes:p.m.boxes.map(b=>b.id),sockets:p.m.sockets.map(s=>s.id)
+    }]))
+  }
+  function line(name='main',u=0,h=1.40,depth=.32){
+    const {bank}=current(),leaf=bank.named(name)!
+    const from=point(bank.frame,leaf.m,leaf.q,[u,h,depth]).toArray()
+    const to=point(bank.frame,leaf.m,leaf.q,[u,h,-depth]).toArray()
+    return {from,to}
+  }
+  const api={reset,fit:reset,aim,snap,inspect,advance,contact,fault,restore,receipts,
+    archive(){
+      const {bank}=current()
+      if(!session)throw Error('Only the isolated session can be exported')
+      return JSON.parse(JSON.stringify({doors:bank.save(),model:session.materials.model.save(),serial}))
+    },
+    reload(input:Options){
+      return reset({...input,reload:api.archive()})
+    },
+    threshold(occupied:boolean){
+      const {x,y,z}=current().bank.frame
+      volumes=occupied?[{x,y,z,r:.30,h:1.70,id:'walker'}]:[]
+    },
+    replay:()=>retry?.(),
+    along(name:string,u:number,h:number){
+      const {from,to}=line(name,u,h),filter={owner:id,actors:false}
+      return {rays:service.solver.ray(from,to,filter).map(v=>v.part),
+        sweeps:service.solver.sweep({kind:'sphere',radius:.055},{position:from},{position:to},filter).map(v=>v.part)}
+    },
+    blow(cause:'fist'|'kick'|'tool',name='main',u=0,h=1.40,dose=20,bare=true){
+      const {bank,bodies}=current(),{from,to}=line(name,u,h,.40)
+      const [contact]=service.solver.ray(from,to,{owner:id,actors:false})
+      const p=contact&&bank.leaves.find(q=>bodies.handle(q)===contact.body)
+      if(!p)return {status:'miss'}
+      const c=bank.damage!.surface(p,contact.part)
+      if(!c)return {status:'miss'}
+      const {generation}=bank,{revision}=p,n=++serial,direction=new Vector3(...to).sub(new Vector3(...from)).normalize().toArray()
+      const base={part:c.name,generation,producer:'exterior-qa',incident:'stroke/'+n,point:contact.point,direction}
+      retry=cause==='kick'?()=>handling.request(p.m.key,revision,'player',n,{...base,phase:'impact',
+        strength:dose,velocity:direction,retention:'kick',material:c.def.profile}):
+        ()=>service.apply(p.m.key,revision,{...base,phase:'impact',cause,dose,bare,actor:'player',revision,serial:n})
+      return retry()
+    },
+    // Inject a measured point on a named component for the destructive
+    // inventory pass. Gameplay contacts and the reach test use the solver.
+    part(name:string,part:string,dose=200){
+      const {bank}=current(),p=bank.named(name)!,box=p.m.boxes.find(b=>b.part===part)
+      if(!box)return {status:'miss'}
+      return service.apply(p.m.key,p.revision,{actor:'tool',generation:bank.generation,producer:'inventory',part,
+        incident:'inventory/'+ ++serial,serial,revision:p.revision,phase:'impact',cause:'tool',dose,
+        direction:[0,0,-1],point:point(bank.frame,p.m,p.q,box.center).toArray()})
+    },
+    repair(name:string,part:string,phase:Exclude<Work['phase'],'impact'>,job='job',replacement=true,amount=100){
+      const {bank}=current(),p=bank.named(name)!,{revision}=p
+      const receipt={actor:'crew',generation:bank.generation,producer:'crew',part,job,phase,replacement,amount,
+        revision,incident:'job/'+ ++serial,serial}
+      retry=()=>service.apply(p.m.key,revision,receipt)
+      return retry()
+    },
+    takeover(model:string){
+      const {bank,sound}=current(),p=bank.named(model)!,events:string[]=[]
+      const release=sound.bind(e=>events.push(e.cue))
+      const before=sound.stats()
+      bank.cue(p,'impact')
+      release()
+      return {before,after:sound.stats(),events}
+    },
+    effect(name='main'){
+      const {bank,sound}=current()
+      bank.cue(bank.named(name)!,'impact')
+      return sound.stats()
+    },
+    position(u:number,v:number){
+      const {bank}=current(),{frame}=bank
+      const [x,z]=local(frame.x,frame.z,frame.yaw,u,v)
+      p.teleport(x,frame.y,z,frame.yaw)
+      resetTravel(avatar);win.walk.life.pose(p,avatar,physics,win.walk.chase);finishPose(avatar,p.elapsed)
+      win.walk.chase.place(frame.yaw,0);win.walk.chase.tick(0,p,physics,false,false)
+      return inspect()
+    },
     replace,
     async obsolete(){for(const resolve of late.splice(0))resolve();await Promise.resolve();return inspect()},
     forceBucket(n?:number){force=n},

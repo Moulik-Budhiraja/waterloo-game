@@ -6,7 +6,7 @@ export type Commercial='sectional'|'rolling'|'service'|'shop'|'sensor'|'lobby'
 export type Hardware={
   exitOnly?:boolean,glazed?:boolean,depth?:number,overhead?:number,keySwitch?:boolean,
   storefront?:StorefrontKit,stage?:(signal:AbortSignal)=>Promise<void>,
-  legacy?:{key:string,mask:string,scale:number,current:()=>number,valid:()=>boolean,setFraction:(q:number)=>void},
+  legacy?:{key:string,mask:string,scale:number,current:()=>number,valid:()=>boolean,setFraction:(q:number)=>void,maskParts:(names:Set<string>)=>void,restore:()=>void},
   // Permission and available power are independent host inputs.
   credential?:(actor:string,side:number)=>boolean,paired?:(actor:string)=>boolean
 }

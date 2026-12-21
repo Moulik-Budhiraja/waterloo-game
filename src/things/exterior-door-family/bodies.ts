@@ -34,9 +34,11 @@ export class Bodies {
   private rows=new Map<Pose,{center:Vec,handle:Handle,remove:()=>void}>()
   private handles=new Set<Handle>()
   private tick=0
+  private version=0
   constructor(bank:Mechanism,solver:PhysicsService,fixture:boolean){
     this.solver=solver;this.bank=bank;this.fixture=fixture
     try{this.install()}catch(e){this.dispose();throw e}
+    if(bank.damage)bank.damage.bodies=this
     bank.drive=(p,q)=>{
       const row=this.rows.get(p)!
       return solver.drive(row.handle,transform(bank,p,p.q,row.center),transform(bank,p,q,row.center),this.tick*dt).ok
@@ -58,13 +60,16 @@ export class Bodies {
     }
   }
   handle(p:Pose){return this.rows.get(p)?.handle}
-  private install(){
+  private install(changed?:Set<Pose>){
     const {bank,solver}=this
+    this.version++
     for(const p of bank.leaves){
-      if(!p.m.boxes.length)continue
-      const pieces=parts(p),center=compound(pieces,'hard').center.toArray()
-      const row=solver.registerBody({owner:id,id:p.m.key+'/'+bank.generation,level:bank.assembly.cut.level,
-        ...transform(bank,p,p.q,center),mode:p.m.mass?'driven':'static',gravity:false,mass:p.m.mass||1,
+      if(changed&&!changed.has(p)||!p.m.boxes.length)continue
+      const pieces=parts(p)
+      if(!pieces.length)continue
+      const center=compound(pieces,'hard').center.toArray()
+      const row=solver.registerBody({owner:id,id:p.m.key+'/'+bank.generation+'/'+this.version,level:bank.assembly.cut.level,
+        ...transform(bank,p,p.q,center),mode:p.m.mass?'driven':'static',gravity:false,mass:p.mass||1,
         parts:pieces,group:'home',accepts:['solid','thrown','car','door-stop']})
       if(!row.ok)throw Error(row.reason)
       this.handles.add(row.handle)
@@ -79,7 +84,7 @@ export class Bodies {
     const face:Box={id:'body',part:'body',center:[0,slide?.97:1.025,0],
       size:slide?[.88,1.94,.04]:[.9144,2.032,storm?.03175:.04445]}
     const projections=p.m.boxes.filter(b=>['lever','pull','closer','astragal','edge','interlock','hinges'].includes(b.part))
-    for(const box of bank.operator?p.m.boxes:[face,...projections]){
+    for(const box of bank.operator||p.missing.size?p.m.boxes:[face,...projections]){
       if(box.part==='wire')continue
       const {size:[w,h,d],center}=box
       const hit=solver.sweep({kind:'box',half:[w/2,h/2,d/2]},transform(bank,p,from,center),transform(bank,p,to,center),{
@@ -88,12 +93,29 @@ export class Bodies {
       if(hit)return hit.body.id
     }
   }
+  occupied(){
+    const {bank,solver}=this,{width,height}=bank.assembly.options,{x,y,z,yaw}=bank.frame
+    const filter={actors:false,sensors:false,accepts:this.fixture?['door-stop']:['solid','thrown','car','door-stop','home'],
+      test:(h:Handle)=>!this.handles.has(h)}
+    if(solver.overlap({kind:'box',half:[width/2,height/2,.2]},
+      {position:[x,y+height/2,z],orientation:new Quaternion().setFromAxisAngle(up,yaw).toArray()},filter).length)return true
+    for(const [i,p] of bank.leaves.entries())for(const box of bank.assembly.members[i].boxes){
+      if(!p.missing.has(box.part))continue
+      const [w,h,d]=box.size
+      if(solver.overlap({kind:'box',half:[w/2,h/2,d/2]},transform(bank,p,p.q,box.center),filter).length)return true
+    }
+    return false
+  }
   step(tick:number,seconds=dt){this.tick=tick;this.bank.advance(seconds)}
-  snap(){
-    for(const r of this.rows.values())r.remove()
-    this.rows.clear();this.handles.clear();this.install()
+  snap(changed?:Set<Pose>){
+    for(const [p,r] of this.rows){
+      if(changed&&!changed.has(p))continue
+      r.remove();this.rows.delete(p);this.handles.delete(r.handle)
+    }
+    this.install(changed)
   }
   project(grid:Bounds,service?:AudioService){
+    const active=new Set<string>()
     for(const p of this.bank.leaves){
       const mat=matrix(this.bank.frame,p.m,p.q),yaw=this.bank.frame.yaw+p.m.arc*p.q
       for(const b of p.m.boxes){
@@ -113,11 +135,13 @@ export class Bodies {
         const shape={a:{x:a[0],y:base,z:a[1]},b:{x:c[0],y:base,z:c[1]},base,top,radius}
         const kind=b.part.includes('pane')||b.part==='top'?'glass':'solid door'
         const key=p.m.key+'/'+this.bank.generation+'/'+b.id
+        active.add(key)
         const old=this.surfaces.get(key)
         if(old)old.update(shape,{kind})
         else this.surfaces.set(key,service.surface(id,key,shape,{kind}))
       }
     }
+    for(const [key,handle] of this.surfaces)if(!active.has(key)){handle.remove();this.surfaces.delete(key)}
   }
   dispose(){
     for(const r of this.rows.values())r.remove()

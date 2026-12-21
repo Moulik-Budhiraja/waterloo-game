@@ -19,6 +19,19 @@ export class Operator {
   coupled=true
   private powered=false
   private brake=false
+  private faulted=false
+  get jammed(){return this.faulted}
+  fault(value:boolean){
+    this.faulted=value
+    if(!value)return
+    this.stop('jammed');this.brake=true;this.grant=undefined
+    for(const p of this.moving){p.held='';p.brake=true}
+  }
+  force(p:Pose){
+    if(this.faulted||this.moving.length!==1||p!==this.main)return
+    this.powered=false;this.brake=false;this.reverse=0
+    p.target=1;p.blocked='';p.hold=0;p.returning=false
+  }
   private reverse=1
   private pendingLock=false
   private previous=new Map<string,number>()
@@ -49,7 +62,8 @@ export class Operator {
   get clearance(){
     const p=this.main
     if(!p.m.guide)return
-    return Math.min(height,p.m.guide.points(p.q)[0][0])
+    const first=this.moving.find(m=>!m.detached)
+    return first?Math.min(height,p.m.guide.points(p.q)[first.m.guide!.index][0]):height
   }
   cord(){
     const head=point({x:0,y:0,z:0,yaw:0},this.main.m,this.main.q,[.33,.045,-.027])
@@ -70,7 +84,7 @@ export class Operator {
     for(const p of this.moving)this.bank.emit(p,p===this.main?event:'changed',reason)
   }
   private stop(blocked=''){
-    this.bank.quiet(this.main)
+    for(const p of this.moving)this.bank.quiet(p)
     for(const p of this.moving){p.blocked=blocked;p.target=null;p.returning=false}
   }
   setPower(value:boolean){
@@ -120,7 +134,7 @@ export class Operator {
       Math.hypot(origin.x-x,origin.y-f.y-2.04,origin.z-z)<=12+epsilon&&this.visible?.(origin,true)!==false
   }
   sense(p:Sample){
-    if(!this.sensor||!this.power||!p.connected||!p.visible||p.eligible===false)return false
+    if(this.faulted||!this.sensor||!this.power||!p.connected||!p.visible||p.eligible===false)return false
     const f=this.bank.frame,[u,v]=local(0,0,-f.yaw,p.x-f.x,p.z-f.z)
     const side=v<0?-1:1
     if(!(Math.abs(u)<=this.options.width/2+epsilon&&Math.abs(v)<=2+epsilon&&Math.abs(p.y-f.y)<=.30+epsilon&&
@@ -149,6 +163,7 @@ export class Operator {
       bank.emit(p,'refusal',reason)
       return reason
     }
+    if(this.faulted)return deny('jammed')
     const fixed=bank.named('surround')!
     const remote=part==='receiver'&&phase==='motor'
     if(!remote&&![p,fixed].some(q=>q.m.sockets.some(s=>s.part===part&&Math.sign(s.center[2])===side)))return deny('invalid control')
@@ -198,7 +213,9 @@ export class Operator {
           this.allow(actor,side,bank.time+5)
         }
       }
-      if(!this.admitted(actor,side)){bank.changed();return deny('locked',!motor)}
+      if(!this.admitted(actor,side)&&(motor||!main.breached||this.moving.length>1)){
+        bank.changed();return deny('locked',!motor)
+      }
       const target=motor?1:intent.target??(main.q>=.5?0:1)
       if(target<main.q&&this.protected())return deny('protected')
       if(side>0&&this.grant?.actor===actor)this.grant=undefined
@@ -224,11 +241,11 @@ export class Operator {
     if(this.sensor)this.track(seconds)
     const presence=this.sensed
     this.sensed=false
-    if(this.brake||main.held||this.powered&&!this.power)return
+    if(this.faulted||this.brake||main.held||this.powered&&!this.power)return
     let left=seconds
     while(left>epsilon){
       if(main.target===null){
-        if(!main.q||this.garage)return
+        if(!main.q||this.garage||main.missing.has('closer'))return
         if(presence||this.protected()){main.hold=this.hold;return}
         if(main.blocked){
           if(this.moving.some(p=>bank.safe(p,p.q,0).hit))return
@@ -257,7 +274,7 @@ export class Operator {
         if(bank.drive&&this.moving.some(p=>!bank.drive!(p,q))){
           this.stop('solver');this.brake=true;this.publish('blocked','solver');return
         }
-        for(const p of this.moving)p.q=q
+        for(const p of this.moving){p.q=q;p.speed=dir/duration}
         if(!main.sounding){bank.cue(main,'motion');main.sounding=true}
         if(this.garage){
           const points=main.m.guide!.points,bend=this.options.stock==='rolling'?height:tangent
@@ -273,8 +290,8 @@ export class Operator {
       if(q!==goal){this.publish('changed');return}
       this.stop()
       if(q===0){
-        for(const p of this.moving)p.locked=this.pendingLock
-        this.pendingLock=false;bank.cue(main,'click')
+        for(const p of this.moving)p.locked=this.pendingLock||p.breached&&p.locked
+        this.pendingLock=false;bank.cue(main,Math.abs(main.m.pivot[0]*2*main.m.arc)/duration>=2.5?'slam':'click')
       }else if(!this.garage)for(const p of this.moving)p.hold=this.hold
       this.publish(q?'stopped':'seated')
       if(q!==1)return

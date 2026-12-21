@@ -14,6 +14,7 @@ export type Cut=Hardware & {
   source:string,confidence:string,ready:boolean,width:number,height:number,trim:number,recess:number,
   role:'front'|'side'|'patio'|'garage'|'service'|'lobby'|'shop',stock?:Stock,hand?:1|-1,panels?:2|4|6,paint?:number,storm?:boolean,
   sides?:0|1|2,head?:boolean,grid?:boolean,locked?:boolean,year?:number,insert?:'diamond'|'rectangle',screen?:boolean,
+  laminated?:boolean,authorizeRepair?:(actor:string,part:string,job:string)=>boolean,
   authorize?:(actor:string,side:number)=>boolean,clear?:(hand:number,outer:boolean)=>boolean
 }
 export type Catalogue=Map<string,ReturnType<typeof readAsset>>

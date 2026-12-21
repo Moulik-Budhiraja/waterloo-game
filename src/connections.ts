@@ -856,7 +856,7 @@ export class Connections {
     if(!this.life.visible(p,phys,target.x,target.y,target.z))return false
     // The camera visibility check alone can pass transparent solids.
     return !phys?.bodies?.ray?.([p.x,p.y+height,p.z],[target.x,target.y+height,target.z],
-      {actors:false,sensors:false,accepts:['world','solid','car']}).length
+      {actors:false,sensors:false,accepts:['world','solid','car','home']}).length
   }
   private solidStrike(avatar:Person,right:boolean){
     const solver=this.crowd.phys?.bodies,model=this.damage,p=this.p
@@ -867,7 +867,7 @@ export class Connections {
     const reach=(p.x-end.x)*Math.sin(yaw)+(p.z-end.z)*Math.cos(yaw)
     if(reach<.18||reach>1.28)return
     const [first]=solver.sweep({kind:'sphere',radius:.055},{position:[p.x,p.y+1.3,p.z]},
-      {position:end.toArray()},{actors:false,sensors:false,accepts:['world','solid','car']})
+      {position:end.toArray()},{actors:false,sensors:false,accepts:['world','solid','car','home']})
     if(!first)return
     const surface=model.surface(first.body,first.part,first.point)
     if(!surface)return
