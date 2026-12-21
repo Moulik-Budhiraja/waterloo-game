@@ -74,3 +74,19 @@
   #hud .money-strip { background:Canvas; color:CanvasText }
   .money-strip .money-tick { color:CanvasText }
 }
+
+#hud :is(.body-strip,.money-strip) .readout-extra {
+  display:flex; align-items:center; gap:6px; white-space:nowrap;
+  height:calc(22px * var(--ui-text,1)); color:#ffcf36; font-variant-numeric:tabular-nums
+}
+#hud :is(.body-compact,.money-compact) .readout-extra { gap:4px; height:calc(19px * var(--ui-text,1)) }
+.readout-extra :is(.readout-label,.readout-value) { color:white }
+.readout-extra .readout-value { margin-left:auto }
+.readout-extra .readout-track + .readout-value { margin-left:0 }
+.readout-extra .readout-track { width:26px; height:6px; outline:1px solid white; flex:none; margin-left:auto }
+.readout-extra .readout-fill { height:100%; background:#8cdafe }
+@media(forced-colors:active) {
+  #hud :is(.body-strip,.money-strip) .readout-extra, .readout-extra :is(.readout-label,.readout-value) { color:CanvasText }
+  .readout-extra .readout-track { outline-color:CanvasText }
+  .readout-extra .readout-fill { background:Highlight }
+}

@@ -1,7 +1,7 @@
 import {position,type Ui,type Rect} from '../ui-framework/index.ts'
 import type {TextService} from '../localized-text-system/index.ts'
-import {accounts,gauges,type Body,type Effect,type Gauge,type State} from './index.ts'
-import {label,value,account,handName,figures,ruler} from './readings.ts'
+import {accounts,gauges,type Body,type Extension,type Effect,type Gauge,type State} from './index.ts'
+import {label,value,account,handName,figures,ruler,readingText,appendText,type Measure} from './readings.ts'
 export {details} from './readings.ts'
 
 const id='hud-core-readouts',slot='a-status',money='b-balance'
@@ -81,7 +81,7 @@ function draw(root:HTMLElement,text:TextService,s:State,rows:Rows){
     const name=handName(text,s)
     hand.setAttribute('role','img');hand.setAttribute('aria-label',name.text);hand.lang=name.locale
     hand.append(symbol(s.hand!.mark))
-    if(rows.caption)hand.append(name.text)
+    if(rows.caption)appendText(hand,name)
     else if(!icons.length)hand.append('›')
     if(compact)conditions.append(hand)
   }
@@ -138,6 +138,47 @@ function drawMoney(root:HTMLElement,text:TextService,model:ReturnType<typeof fig
   }
 }
 
+// A row is a single line. The label can yield to the value, then to a
+// chevron, but the full translation is always available in Wallet and AX.
+function extraRows(text:TextService,entries:Extension[],compact:boolean,width:number,measure:Measure){
+  const size=(compact?14:16)*text.read().text,gap=compact?4:6
+  return entries.map(e=>{
+    const {name,value,warning,full}=readingText(text,e)
+    const available=width-(compact?8:16)-(warning?measure(size,'!')+gap:0)-(e.fraction===undefined?0:26+gap)
+    const number=measure(size,value.text)
+    const display=measure(size,name.text)+gap+number<=available?'both':
+      number+measure(size,'›')+gap<=available?'value':'more'
+    return {e,name,value,warning,full,display}
+  })
+}
+function drawExtras(root:HTMLElement,rows:ReturnType<typeof extraRows>){
+  for(const n of root.querySelectorAll('.readout-extra'))n.remove()
+  for(const {e,name,value,warning,full,display} of rows){
+    const line=div('readout-extra')
+    line.dataset.channel=e.id
+    line.setAttribute('role','img')
+    line.setAttribute('aria-label',full)
+    if(warning)line.append('!')
+    if(display==='both'){
+      const title=div('readout-label')
+      appendText(title,name)
+      line.append(title)
+    }else line.append('›')
+    if(e.fraction!==undefined){
+      const track=div('readout-track'),fill=div('readout-fill')
+      fill.style.width=e.fraction*100+'%'
+      track.append(fill)
+      line.append(track)
+    }
+    if(display!=='more'){
+      const number=div('readout-value')
+      appendText(number,value)
+      line.append(number)
+    }
+    root.append(line)
+  }
+}
+
 function move(panel:HTMLElement,rect:Rect){
   const style=panel.style
   if(style.visibility!=='visible')style.visibility='visible'
@@ -157,27 +198,28 @@ export function strip(ui:Ui,text:TextService,body:Body,hud:HTMLElement){
   let panel:HTMLElement|undefined,signature='',revision=0,queued=false,stopped=false
   let start:State|undefined
   let funds:HTMLElement|undefined,finance=''
-  function hide(){
+  function hide(aim?:Rect){
     if(panel){panel=undefined;signature='';ui.dismiss(id,slot)}
     if(funds){funds=undefined;finance='';ui.dismiss(id,money)}
-    body.placed()
+    body.placed(undefined,undefined,aim)
   }
   function layout(){
     const s=service.read()
     const meters=gauges.filter(k=>s[k]?.low||s.deadlines[k]!==undefined)
     const icons=s.deadlines.conditions===undefined?[]:s.conditions
     const hand=s.deadlines.hand!==undefined&&!!s.hand,balances=s.deadlines.balances!==undefined
-    if(s.suppressed||!meters.length&&!icons.length&&!hand&&!balances){hide();return}
+    const aim={x:(innerWidth-target)/2,y:(innerHeight-target)/2,width:target,height:target}
+    if(s.suppressed||!meters.length&&!icons.length&&!hand&&!balances&&!s.extensions.length){hide(aim);return}
     const {safe,occupied}=ui.read(),radar=occupied.map
     if(!radar){hide();return}
     const obstacles=Object.entries(occupied).filter(([k])=>!own.has(k)).map(([,r])=>r)
-    obstacles.push({x:(innerWidth-target)/2,y:(innerHeight-target)/2,width:target,height:target})
+    obstacles.push(aim)
     for(const n of extra){
       const r=n.getBoundingClientRect()
       if(!occupied[n.id]&&r.width&&r.height&&getComputedStyle(n).visibility==='visible')obstacles.push(r)
     }
-    const place=(slot:string,width:number,height:number)=>width<=safe.width?
-      position(slot,{x:0,y:0,width,height},safe,obstacles,radar,occupied.act??radar):undefined
+    const place=(slot:string,width:number,height:number,other?:Rect)=>width<=safe.width?
+      position(slot,{x:0,y:0,width,height},safe,other?[...obstacles,other]:obstacles,radar,occupied.act??radar):undefined
     const fine=innerWidth>620&&!matchMedia('(pointer:coarse)').matches
     const scale=text.read().text,measure=ruler(hud),options:Rows[]=[]
     if(meters.length||icons.length||hand){
@@ -189,7 +231,10 @@ export function strip(ui:Ui,text:TextService,body:Body,hud:HTMLElement){
       const low=meters.filter(k=>s[k]!.low)
       if(low.length&&low.length<meters.length)options.push({meters:low,icons:[],hand:false,compact:true,caption:false})
     }
+    // Secure both core placements first. Expanding either panel must leave
+    // the other one intact, including when controls consume the safe area.
     let status:Rect|undefined,balance:Rect|undefined
+    let bodyRows:Rows|undefined,moneyRows:ReturnType<typeof figures>|undefined
     for(const rows of options){
       const {compact,meters,icons,hand}=rows
       const lines=meters.length+Number(!!icons.length)+Number(hand)
@@ -199,42 +244,62 @@ export function strip(ui:Ui,text:TextService,body:Body,hud:HTMLElement){
         ...meters.map(k=>140+measure(16*scale,text.format('percent',s[k]!.fraction))),
         hand?40+measure(16*scale,handName(text,s).text):0,
         icons.length===1?40+measure(16*scale,label(text,icons[0]).text):0))
-      if(!place('status',width,height))continue
-      const next=JSON.stringify([rows,meters.map(k=>s[k]),hand&&s.hand])
-      if(signature!==next){
-        signature=next
-        ui.present(id,slot,{revision:++revision,title:label(text,'title').text,localize:()=>root=>{
-          panel=root;draw(root,text,s,rows)
-        }})
-      }
-      if(panel){
-        const actual=panel.getBoundingClientRect()
-        status=place('status',actual.width,actual.height)
-        if(status){obstacles.push(status);break}
-      }
+      status=place('status',width,height)
+      if(status){bodyRows=rows;break}
     }
-    if(!status&&panel){panel=undefined;signature='';ui.dismiss(id,slot)}
     if(balances){
       const latest=(s.balances?.bank?.sequence??0)>(s.balances?.cash?.sequence??0)?'bank':'cash'
       const choices=[...fine?[figures(text,s,false,measure)]:[],figures(text,s,true,measure),
         figures(text,s,true,measure,latest),figures(text,s,true,measure,latest==='bank'?'cash':'bank')]
       for(const model of choices){
-        balance=place('balance',model.width,model.height)
-        if(!balance)continue
-        const next=JSON.stringify(model)
-        if(next!==finance){
-          finance=next
-          ui.present(id,money,{revision:++revision,title:text.resolve(text.ref('hud-core-readouts.money.title')).text,
-            icon:model.rows.some(r=>r.key==='cash')?'map:wallet':undefined,
-            localize:()=>root=>{funds=root;drawMoney(root,text,model)}})
-        }
-        break
+        balance=place('balance',model.width,model.height,status)
+        if(balance){moneyRows=model;break}
       }
     }
-    if(!balance&&funds){funds=undefined;finance='';ui.dismiss(id,money)}
+    function expand(which:'status'|'balance',core:Rect|undefined,other:Rect|undefined,compact?:boolean){
+      const rows=s.extensions.filter(e=>e.slot===which).slice(0,2)
+      for(const small of compact===undefined?(fine?[false,true]:[true]):[compact]){
+        const width=core?.width??(small?(which==='status'?100:176):192)
+        const base=core?.height??(small?8:which==='status'?10:12)
+        const gap=!small&&which==='status'?2:0
+        for(let n=rows.length;n>0;n--){
+          const height=base+n*(small?19:22)*scale+gap*(core?n:n-1)
+          const rect=place(which,width,height,other)
+          if(rect)return {rect,compact:small,rows:extraRows(text,rows.slice(0,n),small,width,measure)}
+        }
+      }
+      return {rect:core,compact:compact??!fine,rows:[]}
+    }
+    const left=expand('status',status,balance,bodyRows?.compact)
+    status=left.rect
+    const right=expand('balance',balance,status,moneyRows?.compact)
+    balance=right.rect
+    if(status){
+      const rows=bodyRows??{meters:[],icons:[],hand:false,compact:left.compact,caption:false}
+      const width=status.width
+      const next=JSON.stringify([rows,rows.meters.map(k=>s[k]),rows.hand&&s.hand,width,left.rows])
+      if(signature!==next){
+        signature=next
+        ui.present(id,slot,{revision:++revision,title:label(text,'title').text,localize:()=>root=>{
+          panel=root;root.style.width=width+'px'
+          draw(root,text,s,rows)
+          drawExtras(root,left.rows)
+        }})
+      }
+    }else if(panel){panel=undefined;signature='';ui.dismiss(id,slot)}
+    if(balance){
+      const model=moneyRows??{rows:[],compact:right.compact,width:balance.width,height:balance.height}
+      const next=JSON.stringify([model,right.rows])
+      if(next!==finance){
+        finance=next
+        ui.present(id,money,{revision:++revision,title:text.resolve(text.ref('hud-core-readouts.money.title')).text,
+          icon:model.rows.some(r=>r.key==='cash')?'map:wallet':undefined,
+          localize:()=>root=>{funds=root;drawMoney(root,text,model);drawExtras(root,right.rows)}})
+      }
+    }else if(funds){funds=undefined;finance='';ui.dismiss(id,money)}
     // Presenting the second slot runs Ui.layout on both. Apply the extra
     // control constraints once, after the framework's last placement.
-    body.placed(status&&panel&&move(panel,status),balance&&funds&&move(funds,balance))
+    body.placed(status&&panel&&move(panel,status),balance&&funds&&move(funds,balance),aim)
   }
   function schedule(){
     if(stopped||queued)return

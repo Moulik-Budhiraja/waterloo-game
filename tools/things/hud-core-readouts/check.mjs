@@ -1,4 +1,4 @@
-// node tools/things/hud-core-readouts/check.mjs 2 ../proof [case filter]
+// node tools/things/hud-core-readouts/check.mjs 3 ../proof [case filter]
 import {game} from './game.mjs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import assert from 'node:assert/strict'
@@ -6,7 +6,7 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve,sep} from 'node:path'
 
 const out=resolve(process.argv[3])
-const second=process.argv[2]==='2'
+const third=process.argv[2]==='3',second=third||process.argv[2]==='2'
 assert((second||process.argv[2]==='1')&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 process.env.TMPDIR=out
@@ -50,10 +50,15 @@ function inspect(ids){
     low:!!n.querySelector('.body-alert'),fill:rect(n.querySelector('.body-fill')).width,
     width:rect(n.querySelector('.body-track')).width,overflow:n.scrollWidth>n.clientWidth
   }))
-  return {...probe.inspect(),bounds,balance,amounts,hand:hand?.getAttribute('aria-label'),details:details?.innerText,
+  const extras=[...document.querySelectorAll('.readout-extra')].map(n=>{
+    const track=n.querySelector('.readout-track'),fill=n.querySelector('.readout-fill')
+    return {id:n.dataset.channel,name:n.getAttribute('aria-label'),text:n.innerText,rect:rect(n),
+      fraction:track?rect(fill).width/rect(track).width:undefined,overflow:n.scrollWidth>n.clientWidth}
+  })
+  return {...probe.inspect(),extras,bounds,balance,amounts,hand:hand?.getAttribute('aria-label'),details:details?.innerText,
     ledger:probe.receipts,phone:document.querySelector('#phonePanel strong')?.textContent,bars,icons:[...document.querySelectorAll('.body-effect')].map(n=>n.dataset.effect),
     live:document.querySelector('.body-message')?.textContent,lang:root?.lang,occupied,owner:ui.owner,gap,hit,
-    focusable:root?[root,...root.querySelectorAll('*')].filter(n=>n.tabIndex>=0).length:0,
+    focusable:[root,money].filter(Boolean).flatMap(n=>[n,...n.querySelectorAll('*')]).filter(n=>n.tabIndex>=0).length,
     visible:!!root&&getComputedStyle(root).visibility==='visible',world:walk.ui.trace().filter(e=>e.type==='world')}
 }
 
@@ -84,6 +89,7 @@ async function check({page,pose,render,requests,cdp},config){
     const r=await page.evaluate(inspect,protectedIds)
     rows.push(r)
     assert(r.gap>=7.99&&!r.hit&&!r.amounts.some(a=>a.overflow),JSON.stringify(r))
+    assert(!r.focusable&&!r.extras.some(e=>e.overflow),JSON.stringify(r.extras))
     assert.deepEqual(r.balance??undefined,r.snapshot.balance)
     if(r.bounds){
       assert(r.visible&&!r.hit&&!r.focusable&&r.gap>=7.99,JSON.stringify(r))
@@ -409,7 +415,136 @@ async function check({page,pose,render,requests,cdp},config){
     expect(await sample(280,null,['hide',false]),[])
     expect(await sample(320),[])
   }
-  if(trial==='cost'||trial==='cost2'){
+  if(trial==='scores'||trial==='reverse'){
+    const first=await sample(0,null,['scores',trial==='scores'?'cba':'abc'])
+    const order=(r,ids)=>{
+      const list=r.extras.map(e=>e.id).join('')
+      if(width===960)assert.equal(list,ids)
+      else assert(ids.startsWith(list))
+      assert.equal(r.snapshot.extensions.map(e=>e.id).join(''),ids==='ca'?'cab':ids)
+      assert.equal(r.review.filter(line=>line.endsWith('%')).length,r.snapshot.extensions.length+2)
+      assert.deepEqual(r.snapshot.aim,{x:width/2-22,y:config.height/2-22,width:44,height:44})
+      assert(!r.world.length&&!r.timers.length)
+    }
+    order(first,'ca')
+    assert(first.review.some(line=>line.includes('Blue 4 pts')))
+    assert.deepEqual(first.extras.map(e=>e.fraction),[0,.5].slice(0,first.extras.length))
+    const tree=await shot('scores')
+    if(width===960)for(const e of first.extras)assert(tree.some(n=>n.name.value===e.name))
+    const next=await sample(40,null,['remove','c'])
+    order(next,'ab')
+    assert.deepEqual(next.extras.map(e=>e.fraction),[.5,1].slice(0,next.extras.length))
+    order(await sample(80,null,['clear','a']),'b')
+    order(await sample(120,null,['remove','a']),'b')
+    const fresh=await sample(160,null,['fresh'])
+    order(fresh,'ab')
+    assert(fresh.review.some(v=>v.includes('Gold 9 pts')))
+    assert.deepEqual((await sample(200,null,['bad'])).snapshot,fresh.snapshot)
+    const reserved=await sample(240,null,['reserve'])
+    assert(!reserved.bounds&&!reserved.balance&&!reserved.extras.length)
+    assert.deepEqual(reserved.review,fresh.review)
+    const free=await sample(280,null,['free'])
+    assert.deepEqual(free.extras,fresh.extras)
+    const literal=await sample(320,null,['literal'])
+    order(literal,'ab')
+    assert(literal.review.some(row=>row.includes('<b> 8 pts')))
+    assert.equal(await page.locator('.readout-extra b').count(),0)
+    const fr=await sample(360,null,['language',true])
+    assert(fr.review.some(row=>row.includes('<b> 8 pts 50 %')))
+    await restore()
+    await press(400,'p')
+    const review=await press(440,'2')
+    assert(review.details.includes('<b>')&&!review.balance)
+    assert.equal(await page.locator('.readout-review bdi[lang=en-CA]').count(),2)
+    assert.equal(await page.locator('.readout-review b').count(),0)
+    assert(!await page.locator('.readout-review').evaluate(n=>n.scrollWidth>n.clientWidth))
+    await page.locator('.readout-review li').last().scrollIntoViewIfNeeded()
+    await shot('review')
+    metrics={order:first.extras,restored:free.extras,gap:first.gap}
+  }
+  if(trial==='trip'||trial==='abort'){
+    const first=await sample(0,{hp:25})
+    const result=await page.evaluate(()=>probe.deposit(1))
+    assert.equal(result.status,'committed')
+    const paid=await sample(0)
+    assert.deepEqual(amounts(paid),deposit)
+    await page.evaluate(()=>walk.things.flush())
+    await page.waitForFunction(()=>probe.save.snapshot('economy').status==='durable')
+    await shot('paid')
+    await restore()
+    const hidden=await sample(40,null,['depart'])
+    assert(hidden.snapshot.suppressed&&!hidden.bounds&&!hidden.balance)
+    const arrival=await page.evaluate(async ({trial,wide})=>{
+      const {chase:{camera:c},p}=walk
+      if(trial==='trip'){
+        walk.waterloo.set({sky:'Rain',minute:1140})
+        c.fov=56;c.updateProjectionMatrix()
+        if(!await walk.go(268.4,-239.2,.534,.069))throw Error('Travel failed')
+        await walk.streaming.drain()
+      }
+      if(wide){
+        c.position.lerp({x:p.x,y:p.y+1.4,z:p.z},.2);c.position.y+=.35
+        c.fov=76;c.updateProjectionMatrix();c.lookAt(p.x,p.y+1.2,p.z);c.updateMatrixWorld()
+      }
+      return {place:document.querySelector('h1').textContent,eye:c.position.toArray(),sky:walk.waterloo.value.sky}
+    },config)
+    await render()
+    assert.equal(arrival.place,trial==='trip'?'University Shops Plaza':'Arts Quad')
+    const resumed=await sample(80,null,['release','travel'])
+    expect(resumed,[h(25,true)])
+    assert.equal(resumed.snapshot.generation,first.snapshot.generation)
+    assert.deepEqual(resumed.snapshot.balances,paid.snapshot.balances)
+    assert.deepEqual(resumed.snapshot.conditions,[])
+    assert.deepEqual(resumed.speech,paid.speech)
+    assert.deepEqual(resumed.snapshot.deadlines,{})
+    assert(!resumed.balance)
+    await shot('resumed')
+    const recovery=await page.evaluate(async()=>{
+      probe.seek(120)
+      const old=probe,late=probe.oldDamage(),oldRunner=probe.service.attach('probe','old','balance')
+      walk.things.stop()
+      const stopped=inspectBindings()
+      old.seek(160)
+      late([{target:'player',kind:'healthChanged'}])
+      if(oldRunner.clear(1)||old.service.read().health)throw Error('Stale callback survived')
+      old.seek(200)
+      await walk.things.restart()
+      const generation=probe.service.read().generation
+      walk.things.stop()
+      window.failHud=true
+      let failure
+      try{await walk.things.restart()}catch(e){failure=e.message}
+      const rollback=inspectBindings()
+      window.failHud=false
+      await walk.things.restart()
+      await probe.flush()
+      const count=probe.events.length
+      probe.publish({hp:75})
+      await probe.flush()
+      const changes=probe.events.slice(count).filter(([,reason,keys])=>reason==='commit'&&keys.includes('health'))
+      return {stopped,rollback,generation,failure,changes:changes.length,bindings:inspectBindings(),positions:probe.positions()}
+    })
+    const empty={listeners:0,mounts:0,timers:0,roots:0}
+    assert.deepEqual(recovery.stopped,empty)
+    assert.deepEqual(recovery.rollback,empty)
+    assert.match(recovery.failure,/probe rollback/)
+    assert(recovery.generation>first.snapshot.generation)
+    assert.equal(recovery.changes,1)
+    assert.equal(recovery.bindings.mounts,2)
+    assert.equal(recovery.bindings.listeners,6)
+    await page.evaluate(()=>walk.things.flush())
+    await page.reload()
+    await page.waitForFunction(()=>window.walk?.things.ready&&window.probe&&document.body.matches('.ready')&&
+      getComputedStyle(document.querySelector('#loading')).opacity==='0')
+    await page.evaluate(()=>document.fonts.ready)
+    const reload=await sample(0)
+    const book=await page.evaluate(()=>({wallet:probe.positions(),stored:Object.keys(localStorage).filter(k=>k.includes('hud-core-readouts'))}))
+    assert.deepEqual(book.wallet.map(e=>[e.cents,e.revision]),[[4375,2],[125,1]])
+    assert(!book.stored.length&&!reload.speech.length&&!reload.balance&&!reload.bounds&&!reload.timers.length)
+    assert.deepEqual(reload.snapshot.balances,{cash:{cents:4375},bank:{cents:125}})
+    metrics={arrival,recovery,book}
+  }
+  if(['cost','cost2','cost3'].includes(trial)){
     // Streamed geometry and texture decodes can finish after the first stable draw.
     await page.evaluate(()=>walk.streaming.drain())
     await page.waitForFunction(()=>!window.loadingScene&&!walk.terrain.pending.size)
@@ -431,15 +566,19 @@ async function check({page,pose,render,requests,cdp},config){
     }
     expect(await sample(0),[])
     const before=await measure(),original=await page.screenshot()
-    const r=await sample(40,all,trial==='cost2'?['combine']:undefined)
-    if(trial==='cost2'){
+    const r=await sample(40,all,trial==='cost3'?['loaded']:trial==='cost2'?['combine']:undefined)
+    if(trial!=='cost'){
       assert.deepEqual(amounts(r),deposit)
       assert.equal(r.hand,'coffee')
-      assert.deepEqual([r.balance.width,r.balance.height],width===960?[192,100]:[176,46])
+      const count=r.extras.filter(e=>'abc'.includes(e.id)).length
+      assert.deepEqual([r.balance.width,r.balance.height],width===960?[192,100+count*22]:[176,46+count*19])
+      if(width===960&&trial==='cost3')assert.equal(count,2)
     }
     expect(r,[h(25,true),s(20,true)],effects)
     assert.equal(r.bounds.width,width===960?192:100)
-    assert.equal(r.bounds.height,width===960?(trial==='cost2'?104:80):46)
+    const count=r.extras.filter(e=>'st'.includes(e.id)).length
+    if(width===960&&trial==='cost3')assert.equal(count,2)
+    assert.equal(r.bounds.height,width===960?(trial==='cost'?80:104)+24*count:46+19*count)
     const during=await measure()
     await shot('all')
     expect(await sample(80,null,['photo','toggle']),[])
@@ -475,8 +614,8 @@ async function check({page,pose,render,requests,cdp},config){
     await page.keyboard.press('Escape')
     expect(await sample(200),[h(24,true),s(20,true)])
   }
-  if(trial==='idle'||trial==='idle2'){
-    expect(await sample(0,{...all,hp:75},trial==='idle2'?['combine']:undefined),[h(75),s(20,true)],effects)
+  if(['idle','idle2','idle3'].includes(trial)){
+    expect(await sample(0,{...all,hp:75},trial==='idle3'?['loaded']:trial==='idle2'?['combine']:undefined),[h(75),s(20,true)],effects)
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
     await page.evaluate(()=>{
       window.changes=0
@@ -484,10 +623,10 @@ async function check({page,pose,render,requests,cdp},config){
       for(const node of document.querySelectorAll('.body-strip,.money-strip'))observer.observe(node,{childList:true,attributes:true,characterData:true,subtree:true})
     })
     const count=requests.length
-    for(let i=1;i<=10;i++)await sample(i*40,{},trial==='idle2'?['repeat']:undefined)
+    for(let i=1;i<=10;i++)await sample(i*40,{},trial==='idle3'?['identical']:trial==='idle2'?['repeat']:undefined)
     assert.equal(await page.evaluate(()=>{observer.disconnect();return window.changes}),0)
     expect(await sample(3200),[s(20,true)])
-    await sample(3240,{hp:100,stamina:80,wounds:0,wet:false,drunk:false,cold:false})
+    await sample(3240,{hp:100,stamina:80,wounds:0,wet:false,drunk:false,cold:false},['clearScores'])
     const idle=await sample(6440)
     expect(idle,[])
     assert(!idle.timers.length)
@@ -594,7 +733,8 @@ await game(out,async visit=>{
     ['cost2','Q'],['cost2','P'],['hands','Q'],['order','Q'],['idle2','Q']]
   const first=[['meters','Q'],['effects','P'],['block','Q'],['double','P'],['invalid','P'],['live','Q'],['clinic','Q']]
   // Milestone 2 includes the body cost and idle checks with both slots loaded.
-  const cases=[...second?payments:[['cost','Q'],['cost','P'],['idle','Q']],...first]
+  const extensions=[['scores','Q'],['trip','Q'],['cost3','Q'],['cost3','P'],['idle3','Q'],['abort','Q'],['reverse','Q']]
+  const cases=[...third?[...extensions,...payments.filter(([trial])=>!['cost2','idle2'].includes(trial))]:second?payments:[['cost','Q'],['cost','P'],['idle','Q']],...first]
   for(const [trial,place] of cases){
     for(const wide of [false,true]){
       for(const [width,height] of [[960,540],[480,320],[320,480]]){

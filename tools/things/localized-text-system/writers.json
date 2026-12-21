@@ -208,6 +208,8 @@
     "src/sound.ts | aria-label | this.button.title",
     "src/things/hud-core-readouts/readings.ts | textContent | line",
     "src/things/hud-core-readouts/readings.ts | textContent | run",
+    "src/things/hud-core-readouts/readings.ts | textContent | run.text",
+    "src/things/hud-core-readouts/strip.ts | aria-label | full",
     "src/things/hud-core-readouts/strip.ts | aria-label | a.full",
     "src/things/hud-core-readouts/strip.ts | aria-label | caption.text",
     "src/things/hud-core-readouts/strip.ts | aria-label | name.text",

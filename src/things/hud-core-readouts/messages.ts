@@ -6,6 +6,9 @@ function reading<const K extends string,const P extends Row['params']>(key:K,par
 }
 
 export const bodyMessages=[
+  reading('extension.score',{team:'literal'},'{team}','{team}'),
+  reading('extension.points',{points:'count'},'{points} pts','{points} pts'),
+  reading('extension.warning',{},'Warning','Alerte'),
   reading('hand.title',{},'In hand','En main'),
   reading('hand.fists',{},'Fists','Poings'),
   reading('hand.satchel',{},'Satchel','Sacoche'),

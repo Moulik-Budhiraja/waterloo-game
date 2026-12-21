@@ -40,9 +40,13 @@ export async function game(out,run){
         const page=await context.newPage()
         page.setDefaultTimeout(120000)
         page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
-        page.on('console',m=>{if(m.type()==='error'||/WebGL context lost/i.test(m.text())){
-          errors.push(m.text());console.error(m.text())
-        }})
+        const faultExpected=['trip','abort'].includes(options.trial)
+        page.on('console',m=>{
+          if(faultExpected&&m.text().includes('hud-core-readouts setup Error: probe rollback'))return
+          if(m.type()==='error'||/WebGL context lost/i.test(m.text())){
+            errors.push(m.text());console.error(m.text())
+          }
+        })
         page.on('request',r=>requests.push(r.url()))
         await page.route('**/*',route=>{
           const u=new URL(route.request().url()),name=u.pathname.slice(1)

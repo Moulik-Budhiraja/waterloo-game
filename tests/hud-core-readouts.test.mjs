@@ -280,3 +280,163 @@ test('compact ticks and overflow retain the signed, exact French amounts in revi
   assert.equal(figures(text,at(1200),true,measured).rows[0].total,'0,00 $')
   assert.equal(s.review().length,6)
 })
+
+const score=(points=3,lifetime='active',urgency='ordinary',fraction=.5)=>({
+  name:ref('hud-core-readouts.extension.score',{team:{literal:'<Gold>',lang:'en-CA'}}),
+  value:ref('hud-core-readouts.extension.points',{points}),lifetime,urgency,fraction
+})
+test('independent consumers, detached readings, duplicate pairs, warning priority and safe rollover',()=>{
+  for(const ids of ['cba','abc']){
+    const {s,at,french,timer}=trial()
+    const channels={}
+    for(const id of ids){
+      channels[id]=s.attach('sports-rules',id,'balance')
+      const data=structuredClone(score(1,'active',id==='c'?'warning':'ordinary'))
+      assert(channels[id].publish(0,data))
+      data.name.args.team.literal='changed'
+    }
+    assert.throws(()=>s.attach('sports-rules','c','status'))
+    assert.throws(()=>s.attach('sprint-and-stamina','runner','balance'))
+    assert.throws(()=>s.attach('held-item-wheel','label','unknown'))
+    assert.throws(()=>s.attach(' ','a','status'))
+    const second=s.attach('tabletop-minigames','a','balance')
+    assert(second.publish(0,score(4)))
+    assert.deepEqual(at(10000).extensions.map(e=>e.id),['c','a','b','a'])
+    assert(Object.isFrozen(s.read().extensions[0].name.args.team))
+    assert.equal(s.review()[2],'Warning <Gold> 1 pts 50%')
+    assert.equal(timer(),undefined)
+    const before=s.read()
+    french()
+    assert.equal(s.review()[2],'Alerte <Gold> 1 pts 50 %')
+    assert.equal(s.read(),before)
+    channels.c.remove()
+    assert(channels.a.clear(1))
+    assert(!channels.a.publish(1,score()))
+    channels.a.remove()
+    const a=s.attach('sports-rules','a','balance')
+    assert(a.publish(0,score(8)))
+    assert(!channels.a.publish(2,score(9)))
+    assert(a.publish(Number.MAX_SAFE_INTEGER,score(10)))
+    assert(!a.clear(Number.MAX_SAFE_INTEGER+1)&&!a.publish(0,score()))
+    assert.equal(s.review()[2],'<Gold> 10 pts 50 %')
+    a.remove()
+    assert(s.attach('sports-rules','a','balance').publish(0,score(11)))
+  }
+})
+
+test('bad rows never consume a revision or execute an icon, callback or markup',()=>{
+  const {s}=trial(),a=s.attach('personal-records','result','status')
+  const before=s.read()
+  for(const data of [null,[],{},...[
+    {fraction:NaN},{fraction:Infinity},{fraction:-1},{fraction:1.01},{fraction:'0.5'},
+    {lifetime:'forever'},{urgency:'urgent'},{name:'Gold'},{value:{}},{value:{key:'unknown',args:{}}},
+    {value:{key:'hud-core-readouts.extension.points',args:{points:-1}}},{icon:'late'},{command(){throw Error('never')}}
+  ].map(p=>({...score(),...p}))])assert.equal(a.publish(0,data),false)
+  assert.equal(s.read(),before)
+  assert(a.publish(0,score(3,'change')))
+  assert.equal(s.read().extensions.length,1)
+})
+
+test('overflow expires independently on one clock and stays silent on duplicate publications and return',()=>{
+  const {s,hp,at,timer,body}=trial()
+  const a=s.attach('sports-rules','a','status'),b=s.attach('sports-rules','b','status')
+  const hidden=s.attach('tabletop-minigames','turn','status')
+  const record=s.attach('personal-records','distance','balance')
+  a.publish(0,score());b.publish(0,score(2));hidden.publish(0,score(1,'change'))
+  at(80);record.publish(0,score(42,'change'))
+  at(100);hp(75)
+  const snap=s.read()
+  at(200);hidden.publish(1,score(1,'change'))
+  assert.equal(s.read(),snap)
+  assert.equal(at(3199).extensions.length,4)
+  assert.equal(at(3200).extensions.length,3)
+  assert.equal(timer(),3280)
+  hidden.publish(2,score(1,'change'))
+  assert.equal(at(3280).extensions.length,2)
+  assert.equal(timer(),3300)
+  const release=s.suppress('knockout-and-arrest-screens','custody')
+  assert.equal(timer(),undefined)
+  hidden.publish(3,score(7,'change'))
+  a.clear(1)
+  release()
+  assert.deepEqual(s.read().extensions.map(e=>e.id),['b'])
+  b.remove()
+  assert.equal(s.read().extensions.length,0)
+  body.stop()
+  assert(!record.publish(1,score()))
+})
+
+test('wheel changes only the current confirmed label, preserving the grip deadline',()=>{
+  const {s,body,at}=trial()
+  const hand={id:'one',mark:'parcel',name:ref('hud-core-readouts.hand.item')}
+  body.hand(hand,true)
+  assert.throws(()=>s.attach('preview','label','hand'))
+  const wheel=s.attach('held-item-wheel','label','hand')
+  assert.throws(()=>s.attach('held-item-wheel','second','hand'))
+  assert(!wheel.publish(0,{id:'two',name:hand.name}))
+  const label={id:'one',name:ref('hud-core-readouts.hand.key')}
+  assert(wheel.publish(0,label))
+  body.hand(hand)
+  assert.equal(s.read().hand.name.key,label.name.key)
+  assert(!s.read().deadlines.hand)
+  at(40);body.hand({...hand,id:'two'})
+  assert(!wheel.publish(1,label))
+  assert.equal(s.read().hand.name.key,hand.name.key)
+  at(80);assert(wheel.publish(1,{...label,id:'two'}))
+  assert.equal(s.read().deadlines.hand,3240)
+  wheel.remove()
+  assert.equal(s.read().hand.name.key,hand.name.key)
+  assert.equal(s.read().deadlines.hand,3240)
+})
+
+test('all 576 gauge, condition and signed account combinations share a deterministic state',()=>{
+  const {s,body,runner,hp}=trial()
+  const conditions=['injured','cold','wet','drunk']
+  const sources=['weather-body-responses','wetness-dirt-and-washing','food-and-drink-effects']
+    .map((owner,i)=>s.attach(owner,'value',conditions[i+1]))
+  let revision=0
+  for(let meters=0;meters<4;meters++)for(let flags=0;flags<16;flags++){
+    const effects=conditions.filter((_,i)=>flags&(1<<i))
+    hp(meters&1?25:100,!!(flags&1))
+    runner.publish(++revision,{current:meters&2?20:80,maximum:80})
+    sources.forEach((handle,i)=>handle.publish(revision,!!(flags&(2<<i))))
+    for(const cash of [-1,0,1])for(const bank of [-1,0,1]){
+      const delta={cash,bank},keys=Object.keys(delta)
+      const row=n=>Object.freeze({cents:100+n,...n?{delta:n,sequence:revision}:{}})
+      body.money({cash:row(cash),bank:row(bank)},keys.filter(k=>delta[k]),keys.filter(k=>!delta[k]))
+      const state=s.read()
+      assert.deepEqual(state.conditions,effects)
+      assert.deepEqual([state.health.low,state.stamina.low],[!!(meters&1),!!(meters&2)])
+      assert.deepEqual(keys.map(k=>state.deadlines[k]===undefined?0:Math.sign(state.balances[k].delta)),[cash,bank])
+    }
+  }
+  body.stop()
+})
+
+test('touch layout, damage, crosshair, sound and custody consumers share current immutable facts',()=>{
+  const {body,s,hp}=trial()
+  const aim={x:138,y:218,width:44,height:44},box={x:120,y:123,width:100,height:46}
+  body.hand({id:'fists',mark:'fists',name:ref('hud-core-readouts.hand.fists')},true)
+  body.money({cash:Object.freeze({cents:4375}),bank:Object.freeze({cents:125})},[],['cash','bank'])
+  hp(25,true)
+  const transitions=[]
+  s.subscribe(({reason,current})=>transitions.push([reason,current.suppressed]))
+  body.placed(box,undefined,aim)
+  box.y=aim.y=0
+  assert.equal(s.read().aim.y,218)
+  assert.equal(s.read().status.y,123)
+  assert(Object.isFrozen(s.read().aim))
+  assert.equal(s.read().hand.id,'fists')
+  assert.equal(s.read().health.fraction,.25)
+  const wanted=s.attach('wanted-display-and-search-radar','pursuit','balance')
+  wanted.publish(0,score(2,'active','warning'))
+  const release=s.suppress('knockout-and-arrest-screens','detained')
+  const photo=s.suppress('photo-mode','preparing')
+  release()
+  assert(s.read().suppressed&&!s.read().status)
+  assert.equal(s.read().balances.cash.cents,4375)
+  wanted.clear(1)
+  photo()
+  assert.deepEqual(s.read().extensions,[])
+  assert.deepEqual(transitions,[['layout',false],['commit',false],['visibility',true],['withdraw',true],['visibility',false]])
+})

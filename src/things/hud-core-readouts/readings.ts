@@ -1,5 +1,5 @@
-import type {TextService} from '../localized-text-system/index.ts'
-import {accounts,gauges,type Account,type Effect,type Gauge,type HudReadouts,type Meter,type State} from './index.ts'
+import type {TextService,Resolution} from '../localized-text-system/index.ts'
+import {accounts,gauges,rowKey,type Extension,type Account,type Effect,type Gauge,type HudReadouts,type Meter,type State} from './index.ts'
 
 export function label(text:TextService,name:Gauge|Effect|'title'|'clear'){
   return text.resolve(text.ref(`hud-core-readouts.body.${name}`))
@@ -19,6 +19,20 @@ export function account(text:TextService,s:State,key:Account){
   return {key,name,total,last,tick,credit:!!delta&&delta>0,full:[name,total,tick].filter(Boolean).join(' ')}
 }
 
+export function readingText(text:TextService,e:Extension){
+  const name=text.resolve(e.name),value=text.resolve(e.value)
+  const warning=e.urgency==='warning'?text.resolve(text.ref('hud-core-readouts.extension.warning')).text:''
+  const percent=e.fraction===undefined?'':text.format('percent',e.fraction)
+  return {name,value,warning,full:[warning,name.text,value.text,percent].filter(Boolean).join(' ')}
+}
+export function appendText(node:HTMLElement,part:Resolution){
+  for(const run of part.runs){
+    const span=document.createElement(run.isolate?'bdi':'span')
+    span.lang=run.lang
+    span.textContent=run.text
+    node.append(span)
+  }
+}
 function reviewRows(text:TextService,s:State){
   const rows=new Map<string,string>()
   for(const k of gauges)if(s[k])rows.set(k,label(text,k).text+' '+value(text,s[k]).text)
@@ -28,6 +42,7 @@ function reviewRows(text:TextService,s:State){
   }
   if(s.hand)rows.set('hand',text.resolve(text.ref('hud-core-readouts.hand.title')).text+' · '+handName(text,s).text)
   for(const k of s.conditions)rows.set(k,label(text,k).text)
+  for(const e of s.extensions)rows.set(rowKey(e.owner,e.id),readingText(text,e).full)
   if(s.balances)for(const k of accounts){
     const {name,last}=account(text,s,k)
     if(last)rows.set('last-'+k,text.resolve(text.ref('hud-core-readouts.money.history')).text+' · '+name+' '+last)
@@ -38,6 +53,7 @@ export function details(text:TextService,s:State){return [...reviewRows(text,s).
 
 export function wallet(page:HTMLElement,text:TextService,service:HudReadouts){
   const list=document.createElement('ul'),nodes=new Map<string,HTMLLIElement>()
+  const versions=new WeakMap<HTMLElement,string>()
   list.className='readout-review'
   function update(){
     const s=service.read()
@@ -49,7 +65,27 @@ export function wallet(page:HTMLElement,text:TextService,service:HudReadouts){
     for(const [key,line] of rows){
       const node=nodes.get(key)??document.createElement('li')
       if(!nodes.has(key)){nodes.set(key,node);node.dataset.reading=key}
-      if(node.textContent!==line)node.textContent=line
+      const e=key.startsWith('extension:')&&s.extensions.find(r=>rowKey(r.owner,r.id)===key)
+      if(e){
+        const {name,value,warning}=readingText(text,e)
+        const version=JSON.stringify([name.runs,value.runs,line])
+        if(versions.get(node)!==version){
+          versions.set(node,version)
+          node.replaceChildren(warning?warning+' ':'')
+          appendText(node,name)
+          node.append(' ')
+          appendText(node,value)
+          if(e.fraction!==undefined)node.append(' '+text.format('percent',e.fraction))
+        }
+      }else if(key==='hand'){
+        const hand=handName(text,s)
+        const version=JSON.stringify([hand.runs,line])
+        if(versions.get(node)!==version){
+          versions.set(node,version)
+          node.replaceChildren(text.resolve(text.ref('hud-core-readouts.hand.title')).text+' · ')
+          appendText(node,hand)
+        }
+      }else if(node.textContent!==line)node.textContent=line
       if(list.children[index]!==node)list.insertBefore(node,list.children[index]??null)
       index++
     }

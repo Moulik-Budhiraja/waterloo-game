@@ -7,9 +7,10 @@ const owners={stamina:'sprint-and-stamina',wet:'wetness-dirt-and-washing',cold:'
 const id='hud-core-readouts'
 export function inject(items){
   if(location.hostname!=='127.0.0.1'||!new URLSearchParams(location.search).has('qa'))return items
+  if(items.filter(item=>item.id===id).length!==1)throw Error('Expected one shared HUD')
   const live=['live','clinic'].includes(window.trial)
   let clock,timers,callbacks,source,registrations,off,old,t=0,cancelled=0,revision=0
-  const fake=['combined','order','hands','cost2','idle2'].includes(window.trial)
+  const fake=['combined','order','hands','cost2','idle2','cost3','idle3'].includes(window.trial)
   const ledgerListeners=new Set(),handListeners=new Set()
   let hand,serial=0
   const book=[{id:cash,cents:4500,revision:1},{id:bank,cents:0,revision:0}]
@@ -51,6 +52,7 @@ export function inject(items){
     }
     const ui=ctx.get('ui-framework')
     const measured={...ui,register(owner,def){
+      if(window.failHud&&def.id==='b-balance')throw Error('probe rollback')
       const release=ui.register(owner,def)
       registrations.add(def.id)
       return ()=>{registrations.delete(def.id);release()}
@@ -70,13 +72,32 @@ export function inject(items){
         return ()=>{handListeners.delete(publish);off()}
       }
     }
-    const instance=setup({...ctx,get:key=>key==='ui-framework'?measured:key==='damage-model'&&!live?damage:
-      fake&&key==='economy'?money:fake&&key==='player-activity-state'?holding:ctx.get(key)},clock)
+    // Count every service listener acquired by this instance, even when the
+    // underlying ledger and activity services are live. Keep each generation separate.
+    const listeners=new Set()
+    window.inspectBindings=()=>({listeners:listeners.size,
+      mounts:registrations.size,timers:timers.size,roots:document.querySelectorAll('.body-strip,.money-strip,.body-message,.readout-review').length})
+    const instance=setup({...ctx,get(key){
+      const api=key==='ui-framework'?measured:key==='damage-model'&&!live?damage:
+        fake&&key==='economy'?money:fake&&key==='player-activity-state'?holding:ctx.get(key)
+      const method=key==='economy'?'watch':'subscribe'
+      function observe(...args){
+        const off=api[method](...args)
+        const remove=()=>{if(listeners.delete(remove))off()}
+        listeners.add(remove)
+        return remove
+      }
+      return new Proxy({}, {get(_,name){
+        if(name===method)return observe
+        const value=api[name]
+        return typeof value==='function'?value.bind(api):value
+      }})
+    }},clock)
     off=instance.teardown
     return instance
   }
   const probe={
-    id:'probe-readouts',requires:[id,'ui-framework','localized-text-system','damage-model','player-activity-state','economy','inventory-and-ownership','map-icon-set'],
+    id:'probe-readouts',requires:[id,'ui-framework','localized-text-system','damage-model','player-activity-state','economy','inventory-and-ownership','map-icon-set','save-state'],
     setup(ctx){
       const service=ctx.get(id),text=ctx.get('localized-text-system'),ui=ctx.get('ui-framework')
       const activity=ctx.get('player-activity-state'),damage=ctx.get('damage-model')
@@ -115,9 +136,65 @@ export function inject(items){
         t=ms
         for(const task of [...timers])if(task.at<=ms&&timers.delete(task))task.fn()
       }
-      let previous,preview
+      // Two consumers share the exact production API. The first has two
+      // independent channels so ties test both owner and local ID order.
+      const client=owner=>({open:(key,slot='balance')=>service.attach(owner,key,slot)})
+      const sports=client('sports-rules'),table=client('tabletop-minigames')
+      const active=new Map()
+      const open=key=>(key==='b'?table:sports).open(key,key==='s'||key==='t'?'status':'balance')
+      const score=(key,points=key==='c'?7:key==='b'?4:3,team=({a:'Gold',b:'Blue',c:'Reds',s:'Lap',t:'Set'})[key])=>({
+        name:text.ref('hud-core-readouts.extension.score',{team:{literal:team,lang:'en-CA'}}),
+        value:text.ref('hud-core-readouts.extension.points',{points}),
+        fraction:({a:.5,b:1,c:0,s:.5,t:1})[key],
+        urgency:key==='c'?'warning':'ordinary',lifetime:'active'
+      })
+      let previous,preview,reservation,stale
+      function scores(order){
+        for(const key of order){
+          const channel=open(key)
+          active.set(key,channel)
+          if(!channel.publish(0,score(key)))throw Error('Score rejected')
+        }
+      }
+      function clearScores(){
+        for(const handle of active.values())handle.remove()
+        active.clear()
+      }
+      ctx.onCleanup(()=>{reservation?.();clearScores()})
       window.probe={
         service,ui,activity,damage,events,speech,seek,publish,send,grip,receipts,maps,
+        save:ctx.get('save-state'),scores,clearScores,
+        positions:()=>[cash,bank].map(id=>ledger.wallet('player').find(e=>e.id===id)),
+        oldDamage:()=>[...callbacks][0],
+        depart(){gates.set('travel',service.suppress('player-activity-state','travel'))},
+        remove(key){stale=active.get(key);stale.remove();active.delete(key)},
+        clear(key){if(!active.get(key).clear(1))throw Error('Clear rejected')},
+        fresh(){
+          const a=open('a')
+          active.set('a',a)
+          if(!a.publish(0,score('a',9)))throw Error('Restart rejected')
+        },
+        bad(){
+          if(stale.publish(2,score('a',1)))throw Error('Stale publication')
+          if(stale.publish(3,{...score('a'),icon:'late'}))throw Error('Late icon')
+          let rejected=false
+          try{open('a')}catch{rejected=true}
+          const a=active.get('a')
+          if(!rejected||a.publish(1,{...score('a'),icon:'late'}))throw Error('Invalid channel accepted')
+          service.subscribe(()=>{throw Error('Broken score observer')})
+        },
+        literal(){
+          const a=active.get('a')
+          if(!a.publish(Number.MAX_SAFE_INTEGER,score('a',8,'<b>'))||a.clear(Number.MAX_SAFE_INTEGER+1))
+            throw Error('Revision limit')
+        },
+        reserve(){reservation=ui.reserve('touch-hud-layout','context',ui.read().safe)},
+        free(){reservation()},
+        loaded(){this.combine();scores('cbast')},
+        identical(){
+          this.repeat()
+          for(const [key,h] of active)if(!h.publish(revision,score(key)))throw Error('Repeat rejected')
+        },
         pending(kind){
           window.previewAction=kind?{kind,phase:'planning'}:undefined
           for(const fn of handListeners)fn()
@@ -172,7 +249,7 @@ export function inject(items){
         teardown(){off();off()},
         inspect(){
           return {t,snapshot:service.read(),review:service.review(),timers:[...timers].map(v=>v.at),
-            cancelled,subscriptions:callbacks.size+ledgerListeners.size+handListeners.size,registrations:[...registrations],speech:[...speech],changes:events.length}
+            cancelled,subscriptions:window.inspectBindings().listeners,registrations:[...registrations],speech:[...speech],changes:events.length}
         }
       }
       return {}
