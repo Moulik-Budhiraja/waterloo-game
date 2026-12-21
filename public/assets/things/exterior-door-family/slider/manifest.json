@@ -1,0 +1,696 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "slider",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.regionofwaterloo.ca/media/eh4apibh/wrh-affordable-housing-design-guidelines.pdf#page=15",
+      "dimensions": [
+        1.02,
+        2.355,
+        0.288
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../commercial.py",
+      "sha256": "ae3c87f3a95440fa85534870731c16afcc79d0cd72d8ef5740e3e95e894d2485"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "frame",
+      "slots": [
+        "aluminium"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 14,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "stile-in",
+          "type": "box",
+          "center": [
+            -0.4825,
+            1.142,
+            0
+          ],
+          "size": [
+            0.055,
+            2.26,
+            0.045
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "stile-out",
+          "type": "box",
+          "center": [
+            0.4825,
+            1.142,
+            0
+          ],
+          "size": [
+            0.055,
+            2.26,
+            0.045
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "top",
+          "type": "box",
+          "center": [
+            0,
+            2.2395,
+            0
+          ],
+          "size": [
+            0.91,
+            0.065,
+            0.045
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bottom",
+          "type": "box",
+          "center": [
+            0,
+            0.062,
+            0
+          ],
+          "size": [
+            0.91,
+            0.1,
+            0.045
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "frame",
+      "replacement": null
+    },
+    {
+      "id": "gasket",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "v-in",
+          "type": "box",
+          "center": [
+            -0.452,
+            1.1595,
+            0
+          ],
+          "size": [
+            0.006,
+            2.095,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "h-in",
+          "type": "box",
+          "center": [
+            0,
+            0.115,
+            0
+          ],
+          "size": [
+            0.898,
+            0.006,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "v-out",
+          "type": "box",
+          "center": [
+            0.452,
+            1.1595,
+            0
+          ],
+          "size": [
+            0.006,
+            2.095,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "h-out",
+          "type": "box",
+          "center": [
+            0,
+            2.204,
+            0
+          ],
+          "size": [
+            0.898,
+            0.006,
+            0.02
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "gasket",
+      "replacement": null
+    },
+    {
+      "id": "pane",
+      "slots": [
+        "glass"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 12,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "glass",
+          "type": "box",
+          "center": [
+            0,
+            1.1595,
+            0
+          ],
+          "size": [
+            0.898,
+            2.083,
+            0.006
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "pane",
+      "replacement": null
+    },
+    {
+      "id": "recess",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.5,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "flush-in",
+          "type": "box",
+          "center": [
+            0.473,
+            1.05,
+            -0.023
+          ],
+          "size": [
+            0.036,
+            0.18,
+            0.001
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "flush-out",
+          "type": "box",
+          "center": [
+            0.473,
+            1.05,
+            0.023
+          ],
+          "size": [
+            0.036,
+            0.18,
+            0.001
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "recess",
+      "replacement": null
+    },
+    {
+      "id": "detector",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "bead-lens-in",
+          "type": "box",
+          "center": [
+            0,
+            2.341,
+            -0.107
+          ],
+          "size": [
+            0.15,
+            0.052,
+            0.074
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bead-lens-out",
+          "type": "box",
+          "center": [
+            0,
+            2.341,
+            0.107
+          ],
+          "size": [
+            0.15,
+            0.052,
+            0.074
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "detector",
+      "replacement": null
+    }
+  ],
+  "sockets": [],
+  "slots": [
+    {
+      "id": "aluminium",
+      "hex": "b6bbbf"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    },
+    {
+      "id": "glass",
+      "hex": "c2d8db"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        1.02,
+        2.355,
+        0.288
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        1.02,
+        2.355,
+        0.288
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        1.02,
+        2.355,
+        0.288
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  },
+  "files": {
+    "stock-l0.glb": {
+      "sha256": "00e68baef61d42e0f43351a2a8b20eac2787fe6aa391b6c4ef0f808838a5213a",
+      "canonical": "947222186c6407a8ef5be6ce1ec383506607bea41f858da13801b49ac81b7cc1",
+      "bytes": 13980,
+      "textureBytes": 0,
+      "dimensions": [
+        1.0199600458145142,
+        2.3549600755795836,
+        0.2879599928855896
+      ],
+      "contacts": [],
+      "parts": {
+        "frame": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "aluminium",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "gasket": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "glass",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "recess": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        },
+        "detector": {
+          "triangles": 56,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        }
+      },
+      "triangles": 188,
+      "colourDraws": 5
+    },
+    "stock-l1.glb": {
+      "sha256": "c1a163d69c6a8b969961fe416274f46e6261d0e8abe01b96ddc71e2baad7218a",
+      "canonical": "426c7de90892dd8a56bf4990fdc8f4fc54daa27fc2655038cb6a1a625b134ea2",
+      "bytes": 13980,
+      "textureBytes": 0,
+      "dimensions": [
+        1.0199600458145142,
+        2.3549600755795836,
+        0.2879599928855896
+      ],
+      "contacts": [],
+      "parts": {
+        "frame": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "aluminium",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "gasket": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "glass",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "recess": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        },
+        "detector": {
+          "triangles": 56,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        }
+      },
+      "triangles": 188,
+      "colourDraws": 5
+    },
+    "stock-l2.glb": {
+      "sha256": "53e09e649bf956d9c6ea1494795a339bfc09c3ee1f67d62d22376bb491638ac9",
+      "canonical": "288f4aa718a1aa8aa34264afc641d6536486d560fe56fe35804c1f81f2a5bc26",
+      "bytes": 11972,
+      "textureBytes": 0,
+      "dimensions": [
+        1.0199600458145142,
+        2.3549600755795836,
+        0.2879599928855896
+      ],
+      "contacts": [],
+      "parts": {
+        "frame": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "aluminium",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "gasket": {
+          "triangles": 48,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 144
+            }
+          ]
+        },
+        "pane": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "glass",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "recess": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        },
+        "detector": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        }
+      },
+      "triangles": 156,
+      "colourDraws": 5
+    }
+  },
+  "peak": {
+    "stock": {
+      "triangles": 64960,
+      "colourDraws": 2000,
+      "shadowDraws": 2000,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

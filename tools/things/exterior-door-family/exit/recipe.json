@@ -1,0 +1,437 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "exit",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.regionofwaterloo.ca/media/eh4apibh/wrh-affordable-housing-design-guidelines.pdf#page=15",
+      "dimensions": [
+        1.0035,
+        2.264,
+        0.1372
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../commercial.py",
+      "sha256": "ae3c87f3a95440fa85534870731c16afcc79d0cd72d8ef5740e3e95e894d2485"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "bar",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 1,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "axle-bar",
+          "type": "box",
+          "center": [
+            0,
+            1.05,
+            -0.0925
+          ],
+          "size": [
+            0.9051,
+            0.0254,
+            0.0254
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "cylinder-in",
+          "type": "box",
+          "center": [
+            -0.45255,
+            1.05,
+            -0.0574
+          ],
+          "size": [
+            0.0254,
+            0.0254,
+            0.0698
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "cylinder-out",
+          "type": "box",
+          "center": [
+            0.45255,
+            1.05,
+            -0.0574
+          ],
+          "size": [
+            0.0254,
+            0.0254,
+            0.0698
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "bar",
+      "replacement": null
+    },
+    {
+      "id": "hinges",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.5,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "barrel-0",
+          "type": "box",
+          "center": [
+            -0.497,
+            0.2,
+            0.0255
+          ],
+          "size": [
+            0.013,
+            0.085,
+            0.013
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "barrel-1",
+          "type": "box",
+          "center": [
+            -0.497,
+            1.1,
+            0.0255
+          ],
+          "size": [
+            0.013,
+            0.085,
+            0.013
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "barrel-2",
+          "type": "box",
+          "center": [
+            -0.497,
+            2.05,
+            0.0255
+          ],
+          "size": [
+            0.013,
+            0.085,
+            0.013
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "hinges",
+      "replacement": null
+    },
+    {
+      "id": "latch",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.25,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "keeper",
+          "type": "box",
+          "center": [
+            0.497,
+            1.05,
+            0
+          ],
+          "size": [
+            0.006,
+            0.041,
+            0.017
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "latch",
+      "replacement": null
+    },
+    {
+      "id": "closer",
+      "slots": [
+        "enamel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "bead-case",
+          "type": "box",
+          "center": [
+            -0.318,
+            2.228,
+            -0.056
+          ],
+          "size": [
+            0.266,
+            0.057,
+            0.067
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "closer",
+      "replacement": null
+    },
+    {
+      "id": "arm",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "link",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            1,
+            0.015,
+            0.025
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "arm",
+      "replacement": null
+    },
+    {
+      "id": "sweep",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "foot",
+          "type": "box",
+          "center": [
+            0,
+            0.005,
+            0
+          ],
+          "size": [
+            0.994,
+            0.01,
+            0.036
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "sweep",
+      "replacement": null
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip-in",
+      "part": "bar",
+      "center": [
+        0,
+        1.05,
+        -0.106
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    },
+    {
+      "id": "enamel",
+      "hex": "696e6c"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        1.0035,
+        2.264,
+        0.1372
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        1.0035,
+        2.264,
+        0.1372
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        1.0035,
+        2.264,
+        0.1372
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  }
+}

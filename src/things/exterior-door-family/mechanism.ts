@@ -1,24 +1,27 @@
+import {Operator,type Remote} from './operator.ts'
 import {gap,matrix,point,id,type Assembly,type Member} from './fit.ts'
 import type {Command,Receipt} from '../door-handling/providers.ts'
 import type {Volume} from '../door-handling/hinge.ts'
 import {freeze} from '../physics-and-ragdoll/body.ts'
 
-export type Saved={key:string,q:number,locked:boolean,revision:number,hold:number,returning:boolean}
+export type Saved={key:string,q:number,locked:boolean,revision:number,hold:number,returning:boolean,coupled?:boolean,reverse?:number,brake?:boolean,pendingLock?:boolean}
 export function accepts(value:unknown):value is Saved[]{
   return Array.isArray(value)&&new Set(value.map(s=>s?.key)).size===value.length&&value.every(s=>
     s&&typeof s.key==='string'&&s.key.length>0&&Number.isFinite(s.q)&&s.q>=0&&s.q<=1&&
     Number.isSafeInteger(s.revision)&&s.revision>=1&&typeof s.locked==='boolean'&&(!s.q||!s.locked)&&
-    typeof s.returning==='boolean'&&Number.isFinite(s.hold)&&s.hold>=0&&s.hold<=2)
+    typeof s.returning==='boolean'&&Number.isFinite(s.hold)&&s.hold>=0&&s.hold<=5&&
+    (s.reverse===undefined||s.reverse===0||s.reverse===1)&&[s.brake,s.coupled,s.pendingLock].every(v=>v===undefined||typeof v==='boolean'))
 }
-export type Cue='latch'|'motion'|'stop'|'click'|'slap'|'rattle'|'lock'|'unlock'
+export type Cue='button'|'joint'|'latch'|'motion'|'stop'|'click'|'slap'|'rattle'|'lock'|'unlock'
 export type Pose=ReturnType<typeof state>
 export type Change={event:string,key:string,revision:number,q:number,actor:string,time:number,reason:string}
 type Result={status:string,revision:number,reason:string}
 function state(m:Member){
   return {m,q:0,revision:1,target:null as number|null,locked:m.locked,hold:0,returning:false,
-    held:'',actor:'',blocked:'',sounding:false,twitch:0}
+    coupled:true,reverse:1,brake:false,pendingLock:false,held:'',actor:'',blocked:'',sounding:false,twitch:0}
 }
 export class Mechanism {
+  operator?:Operator
   assembly:Assembly
   generation:number
   leaves:Pose[]
@@ -41,18 +44,20 @@ export class Mechanism {
       const p=state(m),prior=saved.find(s=>s.key===m.key)
       if(m.mass&&prior){
         const {revision,q,hold,locked,returning}=prior
-        Object.assign(p,{revision,q,hold,locked,returning})
+        Object.assign(p,{revision,q,hold,locked,returning,coupled:prior.coupled??true,
+          reverse:prior.reverse??(q?0:1),brake:prior.brake??false,pendingLock:prior.pendingLock??false})
         if(returning&&m.name==='storm')p.target=0
       }
       return p
     })
+    if(a.options.publicDoor)this.operator=new Operator(this)
   }
   get frame(){return this.assembly.cut.frame}
   get bound(){return this.suspended>0}
   find(key:string){return this.leaves.find(p=>p.m.key===key)}
   named(name:string){return this.leaves.find(p=>p.m.name===name)}
-  save():Saved[]{return this.leaves.filter(p=>p.m.mass&&p.revision>1).map(({m,q,revision,locked,hold,returning})=>
-    ({key:m.key,q,revision,locked,hold,returning}))}
+  save():Saved[]{return this.leaves.filter(p=>p.m.mass&&p.revision>1).map(({m,q,revision,locked,hold,returning,coupled,reverse,brake,pendingLock})=>
+    ({key:m.key,q,revision,locked,hold,returning,...this.operator?{coupled,reverse,brake,pendingLock}:{}}))}
   read(key:string){
     const p=this.find(key)
     if(!p||this.disposed)return
@@ -60,19 +65,37 @@ export class Mechanism {
     const {floor,route,source,confidence,level}=this.assembly.cut
     const {options}=this.assembly,pose=matrix(this.frame,m,q),yaw=this.frame.yaw+m.arc*q
     const width=options.patio?1.72:options.width
-    return freeze({key,generation:this.generation,revision,q,locked,power:true,owner:id,held,target,hold,blocked,
+    return freeze({key,generation:this.generation,revision,q,locked,power:this.operator?.power??true,coupled:p.coupled,brake:p.brake,pendingLock:p.pendingLock,
+      clearance:this.operator?.clearance,owner:id,held,target,hold,blocked,
       frame:{...this.frame},floor,route,source,confidence,mass:m.mass,hand:m.hand,pivot:[...m.pivot],arc:m.arc,travel:m.track,
       portal:options.key,leaf:m.name,level,stock:options.stock,soundOwner:id,
       jambs:[-width/2,width/2],threshold:[this.frame.y,this.frame.y+(options.patio?1.94:options.height)],
       limits:[0,1],axis:m.track?[Math.cos(yaw)*m.hand,0,-Math.sin(yaw)*m.hand]:[0,1,0],
       matrix:pose.toArray(),parts:this.parts(key),shapes:structuredClone(m.boxes),
-      sockets:m.sockets.map(s=>{
+      sockets:this.sockets(p).map(({socket:s,carrier})=>{
+        const yaw=this.frame.yaw+carrier.m.arc*carrier.q
         const side=Math.sign(s.center[2])||m.hand
         const normal=s.id==='release'?[side*Math.cos(yaw),0,-side*Math.sin(yaw)]:[side*Math.sin(yaw),0,side*Math.cos(yaw)]
-        return {...s,center:point(this.frame,m,q,s.center).toArray(),normal}
+        return {...s,center:point(this.frame,carrier.m,carrier.q,s.center).toArray(),normal}
       })})
   }
-  parts(key:string){return Object.freeze(this.find(key)?.m.pieces.map(p=>p.name)??[])}
+  sockets(p:Pose){
+    const hosts=p===this.operator?.main?[p,this.named('surround')!]:[p]
+    return hosts.flatMap(carrier=>carrier.m.sockets.map(socket=>{
+      if(socket.part==='handle'&&this.operator){
+        const {drop}=this.operator.cord()
+        drop.z-=.015
+        return {socket:{...socket,center:drop.toArray()},carrier}
+      }
+      return {socket,carrier}
+    }))
+  }
+  parts(key:string){
+    const p=this.find(key)
+    const parts=p?.m.pieces.map(p=>p.name)??[]
+    if(p&&p===this.operator?.main)parts.push(...this.named('surround')!.m.pieces.map(part=>part.name))
+    return Object.freeze(parts)
+  }
   subscribe(key:string,fn:()=>void){
     this.listeners.set(fn,key)
     return ()=>{this.listeners.delete(fn)}
@@ -83,7 +106,7 @@ export class Mechanism {
     let live=true
     return ()=>{if(live){live=false;this.suspended--}}
   }
-  private emit(p:Pose,event:string,reason=''){
+  emit(p:Pose,event:string,reason=''){
     this.dispatching=true
     try{
       const note={event,key:p.m.key,revision:p.revision,q:p.q,actor:p.actor,time:this.time,reason}
@@ -93,16 +116,18 @@ export class Mechanism {
   }
   pin(p:Pose,q:number){
     if(!this.leaves.includes(p)||!(q>=0&&q<=1))throw Error('Invalid pose')
-    p.q=q;p.target=null;p.revision++;this.quiet(p);this.emit(p,'changed')
+    const group=this.operator?.moving??[p]
+    for(const item of group){item.q=q;item.target=null;item.revision++;this.quiet(item)}
+    if(this.operator)this.changed()
+    for(const item of group)this.emit(item,'changed')
   }
   aperture(key:string,body:Volume){
     return !!this.find(key)&&this.leaves.every(p=>gap(body,this.frame,p.m,p.q)>0)
   }
-  // Conservative advancement in the member frame. The fastest point is
-  // less than 1 m from the pin, including the projecting lever.
-  private safe(p:Pose,from:number,to:number){
+  // Bound tip speed, including the inside return and curved guide.
+  safe(p:Pose,from:number,to:number){
     let end=to,hit=''
-    const {m}=p,speed=Math.abs(m.arc)||Math.abs(m.track)
+    const {m}=p,speed=m.guide?6:Math.abs(m.arc)*Math.max(1,Math.abs(m.pivot[0])*2+.03)||Math.abs(m.track)
     if(!speed||from===to)return {q:from,hit}
     for(const body of this.occupants()){
       let q=from
@@ -113,7 +138,7 @@ export class Mechanism {
       }
     }
     if(this.cast){
-      const steps=Math.ceil(Math.abs(end-from)/.04)
+      const steps=Math.ceil(Math.abs(end-from)/(m.guide?.004:.025))
       for(let n=0;n<steps;n++){
         const a=from+(end-from)*n/steps,b=from+(end-from)*(n+1)/steps
         const obstruction=this.cast(p,a,b)
@@ -127,8 +152,8 @@ export class Mechanism {
     if(!p||!(from>=0&&from<=1&&to>=0&&to<=1))return 'invalid sweep'
     return this.safe(p,from,to).hit||undefined
   }
-  private quiet(p:Pose){if(p.sounding){this.cue(p,'stop');p.sounding=false}}
-  request(key:string,revision:number,actor:string,serial:number,intent:Command):Result{
+  quiet(p:Pose){if(p.sounding){this.cue(p,'stop');p.sounding=false}}
+  request(key:string,revision:number,actor:string,serial:number,intent:Command & {origin?:Remote}):Result{
     const p=this.find(key)
     const no=(reason:string)=>({status:'refused',revision:p?.revision??0,reason})
     if(!p||this.disposed||intent.generation!==this.generation||!actor||!Number.isSafeInteger(serial)||serial<=0)return no('stale generation')
@@ -146,6 +171,11 @@ export class Mechanism {
       this.receipts.set(ref,{signature,result})
       if(this.receipts.size>512)this.receipts.delete(this.receipts.keys().next().value!)
       return result
+    }
+    if(this.operator){
+      if(intent.part==='receiver'&&(!intent.origin||!this.operator.remote(actor,intent.origin)))return finish('refused','unpaired or out of range')
+      const reason=this.operator.command(p,actor,intent)
+      return finish(reason?'refused':intent.phase==='release'?'released':'committed',reason)
     }
     const deny=(reason:string,rattle=false)=>{
       if(rattle){p.twitch=.12;this.cue(p,'rattle')}
@@ -190,6 +220,7 @@ export class Mechanism {
     if(this.disposed||!seconds)return
     for(const fn of this.pending.splice(0))fn()
     this.time+=seconds
+    if(this.operator)return this.operator.advance(seconds)
     let dirty=false
     for(const p of this.leaves){
       if(!p.m.mass)continue

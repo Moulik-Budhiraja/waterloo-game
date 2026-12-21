@@ -1,0 +1,481 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "switches",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.garaga.com/ca/information/steps-change-door/step-3-installation",
+      "dimensions": [
+        0.184,
+        2.1325,
+        0.307
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../commercial.py",
+      "sha256": "ae3c87f3a95440fa85534870731c16afcc79d0cd72d8ef5740e3e95e894d2485"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "switch",
+      "slots": [
+        "enamel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "bead-plate",
+          "type": "box",
+          "center": [
+            0,
+            1.2,
+            -0.083
+          ],
+          "size": [
+            0.115,
+            0.14,
+            0.026
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "pad",
+          "type": "box",
+          "center": [
+            0,
+            1.2,
+            -0.104
+          ],
+          "size": [
+            0.08,
+            0.08,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "switch",
+      "replacement": null
+    },
+    {
+      "id": "key",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "plate",
+          "type": "box",
+          "center": [
+            0,
+            1.2,
+            0.083
+          ],
+          "size": [
+            0.08,
+            0.08,
+            0.026
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "rose-key",
+          "type": "box",
+          "center": [
+            0,
+            1.2,
+            0.104
+          ],
+          "size": [
+            0.032,
+            0.032,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "key",
+      "replacement": null
+    },
+    {
+      "id": "release",
+      "slots": [
+        "red"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "plate",
+          "type": "box",
+          "center": [
+            0,
+            1.75,
+            -0.089
+          ],
+          "size": [
+            0.086,
+            0.105,
+            0.038
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "handle",
+          "type": "box",
+          "center": [
+            0,
+            1.75,
+            -0.128
+          ],
+          "size": [
+            0.046,
+            0.044,
+            0.04
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "release",
+      "replacement": null
+    },
+    {
+      "id": "receiver",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "case",
+          "type": "box",
+          "center": [
+            0,
+            2.04,
+            -0.095
+          ],
+          "size": [
+            0.095,
+            0.15,
+            0.05
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "receiver",
+      "replacement": null
+    },
+    {
+      "id": "beam",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "eye",
+          "type": "box",
+          "center": [
+            0,
+            0.15,
+            -0.162
+          ],
+          "size": [
+            0.068,
+            0.068,
+            0.066
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "beam",
+      "replacement": null
+    },
+    {
+      "id": "grip",
+      "slots": [
+        "enamel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "pull",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            -0.034
+          ],
+          "size": [
+            0.184,
+            0.035,
+            0.068
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "grip",
+      "replacement": null
+    }
+  ],
+  "sockets": [
+    {
+      "id": "press-in",
+      "part": "switch",
+      "center": [
+        0,
+        1.2,
+        -0.113
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "key-out",
+      "part": "key",
+      "center": [
+        0,
+        1.2,
+        0.113
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "release-in",
+      "part": "release",
+      "center": [
+        0,
+        1.75,
+        -0.149
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "lift-in",
+      "part": "grip",
+      "center": [
+        0,
+        0,
+        -0.069
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "enamel",
+      "hex": "696e6c"
+    },
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    },
+    {
+      "id": "red",
+      "hex": "a94630"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        0.184,
+        2.1325,
+        0.307
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.184,
+        2.1325,
+        0.307
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.184,
+        2.1325,
+        0.307
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  }
+}

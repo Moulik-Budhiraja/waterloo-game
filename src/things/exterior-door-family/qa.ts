@@ -1,3 +1,5 @@
+import {storefrontCut} from './storefront.ts'
+import type {StorefrontKit} from '../door-handling/providers.ts'
 import {Quaternion,Vector3} from 'three'
 import {local} from '../../geo.ts'
 import {exterior} from '../audio-system/panes.ts'
@@ -11,20 +13,41 @@ import type {Volume} from '../door-handling/hinge.ts'
 import type {ExteriorDoors} from './index.ts'
 import {id,point,type Cut,type Frame,type Stock} from './fit.ts'
 
-type Game={terrain:import('../../terrain.ts').Terrain,arch:import('../../buildings.ts').Architecture,chase:import('../../camera.ts').Chase,
+type Game={grass:{mesh:import('three').InstancedMesh},terrain:import('../../terrain.ts').Terrain,arch:import('../../buildings.ts').Architecture,chase:import('../../camera.ts').Chase,
   life:import('../../life.ts').Life,render():void,freeze():void}
 type Options={stock?:Stock,hand?:1|-1,panels?:2|4|6,paint?:number,storm?:boolean,sides?:0|1|2,head?:boolean,locked?:boolean,
-  insert?:'diamond'|'rectangle',screen?:boolean,grid?:boolean,host?:boolean,actor?:boolean,visit?:'house'|'garage'}
+  insert?:'diamond'|'rectangle',screen?:boolean,grid?:boolean,host?:boolean,actor?:boolean,visit?:'house'|'garage'|'lobby'|'shop',
+  exitOnly?:boolean,glazed?:boolean,legacy?:boolean,credential?:boolean}
 export function fixture(ctx:Context,service:ExteriorDoors){
   const {player:p,physics,controls,camera,avatar}=ctx
   const win=window as unknown as {walk:Game,exteriorDoorsQA?:unknown}
   const refreshResolver=controls.arbitration!.present
   const handling=ctx.get<DoorHandling>('door-handling')
+  let kitRows=new Map<string,{generation:number,q:number,revision:number}>()
+  let kitRegistrations=0
+  const kit:StorefrontKit={
+    bind(_owner,_rev,rows){
+      kitRegistrations++
+      const generations=rows.map(r=>[r.key,r.provider.read(r.key)?.generation] as const)
+      let live=true
+      return {ready:Promise.resolve(),release(){
+        if(!live)return
+        live=false;kitRegistrations--
+        for(const [key,generation] of generations)if(kitRows.get(key)?.generation===generation)kitRows.delete(key)
+      }}
+    },
+    apply(key,revision,snapshot){kitRows.set(key,{generation:snapshot.generation,q:snapshot.q,revision})},
+    subscribe(){return ()=>{}}
+  }
   let serial=0,revision=0,force:number|undefined=0,actor=false
   let lease:ReturnType<typeof service.bind>|undefined,resetHost:(()=>void)|undefined
   let obstruction:(()=>void)|undefined,volumes:Volume[]=[]
   const events:unknown[]=[]
-  const unsubscribe=service.subscribe('',n=>events.push(n))
+  const unsubscribe=service.subscribe('',n=>{
+    if(n.event==='changed'&&service.live().some(r=>r.bank.operator&&r.bank.generation===n.generation))return
+    events.push(n)
+    if(events.length>256)events.splice(0,128)
+  })
   const current=()=>{
     const r=service.live().find(v=>v.fixture)
     if(!r)throw Error('No fitted bay')
@@ -38,8 +61,8 @@ export function fixture(ctx:Context,service:ExteriorDoors){
     resetHost?.();resetHost=undefined
     volumes=[];events.length=0
   }
-  function mask(at:Frame,width:number){
-    const game=win.walk,l=ctx.plan.layouts.find(l=>l.b.id===220675428)!
+  function mask(at:Frame,width:number,id=220675428){
+    const game=win.walk,l=ctx.plan.layouts.find(l=>l.b.id===id)!
     const model=game.arch.live.get(l)
     if(!model?.near)throw Error('Host unavailable')
     const walls=physics.walls,original=model.group.visible,copy=new Bounds()
@@ -61,6 +84,26 @@ export function fixture(ctx:Context,service:ExteriorDoors){
       mesh.geometry=temp
       restoreTiles.push(()=>{if(mesh.geometry===temp)mesh.geometry=geometry;temp.dispose()})
     }
+    // The existing meadow follows the real plan, which has a different
+    // footprint. Hide individual tufts under this test room, and only
+    // restore entries that have not since been recycled by terrain travel.
+    const lawn=game.grass.mesh,instances=lawn.instanceMatrix
+    const tufts:[number,number,number,number][]=[]
+    for(let i=0;i<lawn.count;i++){
+      const j=i*16+12,x=instances.array[j],y=instances.array[j+1],z=instances.array[j+2]
+      const [u,v]=local(0,0,-at.yaw,x-at.x,z-at.z)
+      if(Math.abs(u)>4.23||v< -5.63||v>.34&&!(Math.abs(u)<width/2+.23&&v<.83))continue
+      tufts.push([j,x,y,z])
+      instances.array[j+1]=-1000
+    }
+    if(tufts.length){
+      instances.needsUpdate=true
+      restoreTiles.push(()=>{
+        for(const [j,x,y,z] of tufts)if(instances.array[j]===x&&instances.array[j+2]===z&&instances.array[j+1]===-1000)
+          instances.array[j+1]=y
+        instances.needsUpdate=true
+      })
+    }
     const corner=(u:number,v:number)=>local(at.x,at.z,at.yaw,u,v)
     for(const side of [-1,1]){
       copy.line(corner(side*(width/2+.07),0),corner(side*4,0),.07,at.y,at.y+3,true)
@@ -70,15 +113,34 @@ export function fixture(ctx:Context,service:ExteriorDoors){
     const old={x:p.x,y:p.y,z:p.z,yaw:p.heading,show:avatar.group.visible,camera:camera.clone()}
     // Camera visibility alone does not remove the shell's window planes
     // from the shared acoustic and rigid-body queries.
+    // A shop's interior group is independent from its facade. Keep the
+    // old exit lamp, room floor and seating out of the isolated stock bay.
+    const room=ctx.rooms.live.get(l)
+    const rooms=(room?.layers??(room?[room]:[])).map(r=>({group:r.group,visible:r.group.visible}))
+    for(const r of rooms)r.group.visible=false
     const panes=exterior.get(model.group)
     exterior.delete(model.group)
+    // Assisted footsteps also need the temporary grade. The lobby's
+    // original landing rises under the control and would lift the shoulder
+    // during the reach even though the stock slab is level.
+    const previousHeight=physics.height,own=Object.hasOwn(physics,'height')
+    const floor=(x:number,z:number)=>{
+      const [u,v]=local(0,0,-at.yaw,x-at.x,z-at.z)
+      return Math.abs(u)<=4&&v>=-5.4&&v<=.6?at.y:previousHeight.call(physics,x,z)
+    }
+    physics.height=floor
     model.group.visible=false;physics.walls=copy
     return ()=>{
       for(const restore of restoreTiles)restore()
       if(panes&&!exterior.has(model.group))exterior.set(model.group,panes)
       model.group.visible=original
+      for(const r of rooms)r.group.visible=r.visible
       for(const {q,enabled} of home)q.enabled=enabled
       if(physics.walls===copy)physics.walls=walls
+      if(physics.height===floor){
+        if(own)physics.height=previousHeight
+        else Reflect.deleteProperty(physics,'height')
+      }
       avatar.group.visible=old.show
       p.teleport(old.x,old.y,old.z,old.yaw);resetTravel(avatar)
       game.life.pose(p,avatar,physics,game.chase);finishPose(avatar,p.elapsed)
@@ -86,15 +148,18 @@ export function fixture(ctx:Context,service:ExteriorDoors){
     }
   }
   function goal(name='main',socket='grip-out'){
-    const {bank}=current(),q=bank.named(name)!
-    const s=q.m.sockets.find(s=>s.id===socket)
-    if(!s)throw Error('Unknown socket '+name+' '+socket)
+    const {bank}=current(),leaf=bank.named(name)!
+    const sockets=bank.sockets(leaf)
+    const target=sockets.find(o=>o.socket.id===socket)??(socket==='grip-out'?sockets[0]:undefined)
+    if(!target&&bank.operator?.sensor)return point(bank.frame,leaf.m,leaf.q,[0,1,0])
+    const s=target?.socket,q=target?.carrier
+    if(!s||!q)throw Error('Unknown socket '+name+' '+socket)
     return point(bank.frame,q.m,q.q,s.center)
   }
   function aim(name='main',u=-.19,v=.37,socket='grip-out'){
     const {bank}=current(),a=goal(name,socket),game=win.walk
-    const yaw=bank.frame.yaw
-    const [x,z]=local(a.x,a.z,yaw,u,v)
+    const yaw=bank.frame.yaw+(v<0?Math.PI:0)
+    const [x,z]=local(a.x,a.z,yaw,u,Math.abs(v))
     p.teleport(x,bank.frame.y,z,yaw)
     resetTravel(avatar);game.life.pose(p,avatar,physics,game.chase);finishPose(avatar,p.elapsed)
     game.chase.distance=2.7;game.chase.place(yaw,.095)
@@ -111,6 +176,10 @@ export function fixture(ctx:Context,service:ExteriorDoors){
     const garage=input.visit==='garage'
     const [x,z]=garage?[-621.046,707.925]:[-625.50,704.96]
     const frame={x,y:garage?5.719270:6.015514,z,yaw:-.587558}
+    const lobby=input.visit==='lobby',shop=input.visit==='shop'
+    const id=lobby?202840540:shop?2100280106:220675428
+    if(lobby)Object.assign(frame,{x:592.281,y:10.8114,z:-388.530,yaw:2.032087})
+    if(shop)Object.assign(frame,{x:510.272,y:13.85,z:-600.963,yaw:-1.074})
     actor=input.actor??false
     const {stock='wood',sides=0,head=false,hand=1,panels=6,paint=0,locked=false}=input
     const entry=stock==='wood'||stock==='steel'
@@ -119,7 +188,20 @@ export function fixture(ctx:Context,service:ExteriorDoors){
       width:entry?.9204+.30*sides:stock==='french'?1.8408:1.80975,height:entry?2.044+(head?.35:0):stock==='french'?2.044:2.0193,
       role:entry?'front':'patio',stock,hand,sides,head,panels,paint,locked,screen:input.screen,insert:input.insert,
       storm:input.storm??!!input.screen,grid:input.grid,trim:.045,recess:.22,authorize:()=>true}
-    resetHost=mask(frame,cut.width)
+    if(stock==='rolling'||stock==='sectional')Object.assign(cut,{role:'garage',width:2.7432,height:2.1336,
+      depth:2.7436,overhead:.48,trim:.152,keySwitch:true,glazed:input.glazed,paired:(id:string)=>id==='fixture'})
+    if(stock==='service')Object.assign(cut,{role:'service',width:1,height:2.144,exitOnly:input.exitOnly,glazed:input.glazed})
+    if(stock==='lobby'||stock==='sensor')Object.assign(cut,{role:'lobby',width:stock==='lobby'?1.896:2,height:2.284,
+      trim:stock==='lobby'?.8025:1.02,credential:()=>!!input.credential})
+    if(stock==='shop')Object.assign(cut,{role:'shop',width:1.261,height:2.284,storefront:kit})
+    cut.building='qa-'+id
+    if(input.legacy){
+      const l=ctx.plan.layouts.find(l=>l.b.id===id)!,model=game.arch.live.get(l)!
+      Object.assign(cut,storefrontCut(l,model,model.panels[0],{ready:true,route:'shop',floor:'ground',source:'game panel',
+        confidence:'authored',storefront:kit,locked:false}))
+      const visible=avatar.group.visible
+      resetHost=()=>{avatar.group.visible=visible}
+    }else resetHost=mask(frame,cut.width,id)
     try{
       lease=service.bind('qa',++revision,[cut],{fixture:true,manual:!input.host,bucket:force,occupants:()=>actor?
         [{id:'player',x:p.x,y:p.y,z:p.z,r:.30,h:1.74},...volumes]:volumes})
@@ -129,17 +211,29 @@ export function fixture(ctx:Context,service:ExteriorDoors){
       // Reinstall at each requested pose, including fractional solver ticks.
       if(!input.host)bank.drive=undefined
       avatar.group.visible=actor
-      if(actor)return aim(input.storm?'storm':'main')
+      if(actor){
+        if(stock==='service'&&input.exitOnly)return aim('main',-.19,-.37,'grip-in')
+        if(stock==='lobby')return aim('main',-.19,.35,'press-out')
+        if(bank.operator?.garage)return aim('main',-.19,.37,'key-out')
+        if(stock!=='sensor')return aim(input.storm?'storm':'main')
+      }
       return inspect()
     }catch(e){restore();throw e}
   }
   function inspect(){
     const {bank,model,sound}=current()
+    const vehicle=service.solver.states().find(s=>s.owner==='home-test'&&s.id==='car')
     const winner=controls.arbitration?.service.current().interact
     const [u,v]=local(0,0,-bank.frame.yaw,p.x-bank.frame.x,p.z-bank.frame.z)
-    return {time:bank.time,audio:sound.stats(),frame:bank.frame,feet:[p.x,p.y,p.z],u,v,grounded:p.grounded,offer:winner?.key??null,control:winner?.label??null,
+    const op=bank.operator,legacy=bank.assembly.cut.legacy
+    const shop=legacy?win.walk.arch.live.get(ctx.plan.layouts.find(l=>l.b.id===2100280106)!)!.panels[0]:undefined
+    return {time:bank.time,vehicle:vehicle?.position??null,generation:bank.generation,power:op?.power??false,coupled:op?.coupled??false,clearance:op?.clearance??null,indicator:op?.indicator??null,
+      kit:kitRegistrations,kitPose:kitRows.get(bank.named('main')!.m.key)??null,legacy:!shop?null:{count:shop.parts!.length,
+        children:shop.parts![0].children.length,yaw:shop.parts![0].rotation.y-shop.yaw,q:shop.open,prints:+!!shop.notice},
+      owner:handling.read(bank.named('main')!.m.key)?.owner??null,parts:bank.parts(bank.named('main')!.m.key),
+      audio:sound.stats(),frame:bank.frame,feet:[p.x,p.y,p.z],u,v,grounded:p.grounded,offer:winner?.key??null,control:winner?.label??null,
       bodies:service.solver.states().filter(s=>s.owner===id).length,draws:model.draws,
-      triangles:bank.leaves.reduce((n,p)=>n+p.m.triangles,0),events:events.slice(),
+      triangles:bank.leaves.reduce((n,p)=>n+p.m.triangles,0),events:bank.operator?events.slice(-24):events.slice(),
       leaves:Object.fromEntries(bank.leaves.map(({m,q,revision,locked,target,blocked,hold})=>[m.name,
         {q,revision,locked,target,blocked,hold,angle:q*m.arc,distance:q*m.track,provider:handling.read(m.key)?.q??null}]))}
   }
@@ -190,8 +284,47 @@ export function fixture(ctx:Context,service:ExteriorDoors){
     if(!obstacle.ok)throw Error(obstacle.reason)
     obstruction=obstacle.remove
   }
+  const late:(()=>void)[]=[]
+  async function replace(stall=false){
+    const cut={...current().bank.assembly.cut,stage:stall?()=>new Promise<void>(resolve=>late.push(resolve)):undefined}
+    const replacement=service.bind('qa',++revision,[cut],{fixture:true,manual:true,occupants:()=>volumes})
+    try{
+      await replacement.ready
+      lease=replacement
+      current().bank.drive=undefined
+      return 'ready'
+    }catch(e){replacement.release();if(stall)return 'failed';throw e}
+  }
   const api={reset,fit:reset,aim,snap,inspect,advance,contact,fault,restore,
+    replace,
+    async obsolete(){for(const resolve of late.splice(0))resolve();await Promise.resolve();return inspect()},
     forceBucket(n?:number){force=n},
+    command(part:string,side:1|-1=-1,remote?:number){
+      const {bank}=current(),leaf=bank.leaves.find(q=>q.m.mass&&bank.parts(q.m.key).includes(part))??bank.named('main')!
+      const [x,z]=local(bank.frame.x,bank.frame.z,bank.frame.yaw,bank.assembly.options.width/2+.35,(remote??0)-.095)
+      const intent={generation:bank.generation,side,part,phase:remote===undefined?'contact' as const:'motor' as const,
+        origin:remote===undefined?undefined:{x,z,y:bank.frame.y+2.04,approach:true,inside:false}}
+      return handling.request(leaf.m.key,leaf.revision,'fixture',++serial,intent)
+    },
+    power(value:boolean){const {bank}=current();service.power(bank.named('main')!.m.key,value);return inspect()},
+    grant(){const {bank}=current();return service.grant(bank.named('main')!.m.key,'fixture',1,bank.time+5)},
+    sensor(v:number,speed=-2,permitted=true){
+      const {bank}=current(),{frame}=bank,[x,z]=local(frame.x,frame.z,frame.yaw,0,v)
+      const body={x,z,y:frame.y,r:.30,h:1.70,id:'walker',velocity:speed,connected:true,visible:true,eligible:permitted}
+      volumes=[body]
+      return service.sensor(bank.named('main')!.m.key,body)
+    },
+    vehicle(present:boolean){
+      const {bank}=current(),{frame}=bank
+      obstruction?.();obstruction=undefined
+      volumes=present?[{id:'car',x:frame.x,y:frame.y,z:frame.z,r:.9,h:1.8}]:[]
+      if(!present)return
+      const cube=service.solver.registerBody({owner:'home-test',id:'car',mode:'static',group:'door-stop',accepts:['home','solid'],
+        position:[frame.x,frame.y+.9,frame.z],orientation:new Quaternion().setFromAxisAngle(new Vector3(0,1,0),frame.yaw).toArray(),
+        parts:[{id:'body',shape:{kind:'box',half:[.9,.9,.9]}}]})
+      if(!cube.ok)throw Error(cube.reason)
+      obstruction=cube.remove
+    },
     occupancy(present:boolean){
       const {frame}=current().bank,[x,z]=local(frame.x,frame.z,frame.yaw,0,.64)
       volumes=present?[{x,y:frame.y,z,r:.30,h:1.70,id:'walker'}]:[]
@@ -205,7 +338,7 @@ export function fixture(ctx:Context,service:ExteriorDoors){
     },
     shell:()=>current().model.parent.children.filter(o=>o.name.startsWith(id+'/')),
     registrations:()=>({bodies:service.solver.states().filter(s=>s.owner===id).length,banks:service.live().length,
-      providers:controls.arbitration?.service.registered??0})
+      providers:controls.arbitration?.service.registered??0,kit:kitRegistrations,applied:kitRows.size})
   }
   win.exteriorDoorsQA=api
   const remove='__take' in window?registerCapture(id,{

@@ -15,13 +15,14 @@ const visits=[
   ['shop',2100280106,505.5,-601.5,-1.074,-.08,510.272,-600.963],
   ['tracks',43250619,4.58,107.22,-2.682063,.04,5.488,111.527]
 ]
-assert.equal(process.argv[2],'1')
+const commercial=process.argv[2]==='2'
+assert(commercial||process.argv[2]==='1')
 const dir=resolve(process.argv[3])
 assert(dir!==process.cwd()&&!dir.startsWith(process.cwd()+sep))
 mkdirSync(dir)
 const output=(name,row)=>writeFileSync(resolve(dir,name+'.json'),JSON.stringify(row,null,2)+'\n')
 const smoke=process.env.HOME_DOOR_SMOKE==='1'
-if(!smoke)output('stock',twice())
+if(!smoke&&!commercial)output('stock',twice())
 const utc='2026-10-06T17:00:00Z'
 await withViewBuild(dir,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],
@@ -111,11 +112,17 @@ await withViewBuild(dir,async root=>{
         const [,id,,,yaw,,x,z]=v,cam=walk.chase.camera,copy=cam.clone()
         const l=walk.plan.layouts.find(l=>l.b.id===id),rows={}
         try{
-          for(const kind of ['chase','wide',...extra?['close']:[],...label==='tap-contact'?['grip','detail','context']:[]]){
+          for(const kind of ['chase','wide',...extra?['close']:[],...label==='tap-contact'?['grip','detail','context']:[],
+            ...['sectional-half','sectional-clear','rolling-half','lobby-open','exit-zero'].includes(label)?['inside']:[]]){
             cam.copy(copy)
             if(kind==='wide'){
               cam.position.set(x+12*Math.sin(yaw),l.b.base+5,z+12*Math.cos(yaw))
               cam.lookAt(x,l.b.base+1.2,z)
+            }else if(kind==='inside'){
+              const y=exteriorDoorsQA.inspect().frame.y
+              const u=-1.38,d=-3.75
+              cam.position.set(x+d*Math.sin(yaw)+u*Math.cos(yaw),y+1.24,z+d*Math.cos(yaw)-u*Math.sin(yaw))
+              cam.lookAt(x-.43*Math.sin(yaw),y+1.47,z-.43*Math.cos(yaw))
             }else if(kind==='grip'||kind==='detail'||kind==='context'){
               const y=exteriorDoorsQA.inspect().frame.y
               const [u,d,h]=kind==='grip'?[1.42,1.05,1.32]:kind==='detail'?[1.03,1.46,1.36]:[2.85,5.6,1.7]
@@ -165,6 +172,11 @@ await withViewBuild(dir,async root=>{
       },down)
     }
     const count=(row,name)=>row.events.filter(e=>e.event===name||e.details.cue===name).length
+    if(commercial){
+      const {powered}=await import('./powered.mjs')
+      await powered({visit,call,run,observed,save,trace,output,include,press,smoke})
+      assert.deepEqual(errors,[]);return
+    }
     if(include('host')){
       // Ordinary host frames exercise the installed controller, physics and
       // resolver together. No diagnostic clock stepping or forced fraction.

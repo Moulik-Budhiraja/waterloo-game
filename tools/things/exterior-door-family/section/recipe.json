@@ -1,0 +1,397 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "section",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.garaga.com/ca/information/steps-change-door/step-3-installation",
+      "dimensions": [
+        2.8632,
+        0.5694,
+        0.059
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../commercial.py",
+      "sha256": "ae3c87f3a95440fa85534870731c16afcc79d0cd72d8ef5740e3e95e894d2485"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "skin",
+      "slots": [
+        "panel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 17.5,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "pressed",
+          "type": "box",
+          "center": [
+            0,
+            0.2667,
+            0
+          ],
+          "size": [
+            2.7432,
+            0.5294,
+            0.04445
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "skin",
+      "replacement": null
+    },
+    {
+      "id": "joint",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0.5,
+      "anchor": "breakaway",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "axle-in",
+          "type": "box",
+          "center": [
+            -1.3986,
+            0,
+            0
+          ],
+          "size": [
+            0.066,
+            0.036,
+            0.036
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "axle-out",
+          "type": "box",
+          "center": [
+            1.3986,
+            0,
+            0
+          ],
+          "size": [
+            0.066,
+            0.036,
+            0.036
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "axle-pin-0",
+          "type": "box",
+          "center": [
+            -1.18,
+            0,
+            -0.022
+          ],
+          "size": [
+            0.105,
+            0.019,
+            0.019
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "axle-pin-1",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            -0.022
+          ],
+          "size": [
+            0.105,
+            0.019,
+            0.019
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "axle-pin-2",
+          "type": "box",
+          "center": [
+            1.18,
+            0,
+            -0.022
+          ],
+          "size": [
+            0.105,
+            0.019,
+            0.019
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "joint",
+      "replacement": null
+    },
+    {
+      "id": "weather",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "lip",
+          "type": "box",
+          "center": [
+            0,
+            0.002,
+            0
+          ],
+          "size": [
+            2.7432,
+            0.012,
+            0.025
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "weather",
+      "replacement": null
+    },
+    {
+      "id": "cap",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "axle-in",
+          "type": "box",
+          "center": [
+            -1.3986,
+            0.5334,
+            0
+          ],
+          "size": [
+            0.066,
+            0.036,
+            0.036
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "axle-out",
+          "type": "box",
+          "center": [
+            1.3986,
+            0.5334,
+            0
+          ],
+          "size": [
+            0.066,
+            0.036,
+            0.036
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "cap",
+      "replacement": null
+    },
+    {
+      "id": "rubber",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "shoe",
+          "type": "box",
+          "center": [
+            0,
+            0.011,
+            0
+          ],
+          "size": [
+            2.7432,
+            0.022,
+            0.055
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "rubber",
+      "replacement": null
+    }
+  ],
+  "sockets": [],
+  "slots": [
+    {
+      "id": "panel",
+      "hex": "d8d6ca"
+    },
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        2.8632,
+        0.5694,
+        0.059
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        2.8632,
+        0.5694,
+        0.059
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        2.8632,
+        0.5694,
+        0.059
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  }
+}

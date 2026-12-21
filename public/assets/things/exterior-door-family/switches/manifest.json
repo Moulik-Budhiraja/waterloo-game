@@ -1,0 +1,756 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "switches",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.garaga.com/ca/information/steps-change-door/step-3-installation",
+      "dimensions": [
+        0.184,
+        2.1325,
+        0.307
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../commercial.py",
+      "sha256": "ae3c87f3a95440fa85534870731c16afcc79d0cd72d8ef5740e3e95e894d2485"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "switch",
+      "slots": [
+        "enamel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "bead-plate",
+          "type": "box",
+          "center": [
+            0,
+            1.2,
+            -0.083
+          ],
+          "size": [
+            0.115,
+            0.14,
+            0.026
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "pad",
+          "type": "box",
+          "center": [
+            0,
+            1.2,
+            -0.104
+          ],
+          "size": [
+            0.08,
+            0.08,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "switch",
+      "replacement": null
+    },
+    {
+      "id": "key",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "plate",
+          "type": "box",
+          "center": [
+            0,
+            1.2,
+            0.083
+          ],
+          "size": [
+            0.08,
+            0.08,
+            0.026
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "rose-key",
+          "type": "box",
+          "center": [
+            0,
+            1.2,
+            0.104
+          ],
+          "size": [
+            0.032,
+            0.032,
+            0.016
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "key",
+      "replacement": null
+    },
+    {
+      "id": "release",
+      "slots": [
+        "red"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "plate",
+          "type": "box",
+          "center": [
+            0,
+            1.75,
+            -0.089
+          ],
+          "size": [
+            0.086,
+            0.105,
+            0.038
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "handle",
+          "type": "box",
+          "center": [
+            0,
+            1.75,
+            -0.128
+          ],
+          "size": [
+            0.046,
+            0.044,
+            0.04
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "release",
+      "replacement": null
+    },
+    {
+      "id": "receiver",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "case",
+          "type": "box",
+          "center": [
+            0,
+            2.04,
+            -0.095
+          ],
+          "size": [
+            0.095,
+            0.15,
+            0.05
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "receiver",
+      "replacement": null
+    },
+    {
+      "id": "beam",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "eye",
+          "type": "box",
+          "center": [
+            0,
+            0.15,
+            -0.162
+          ],
+          "size": [
+            0.068,
+            0.068,
+            0.066
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "beam",
+      "replacement": null
+    },
+    {
+      "id": "grip",
+      "slots": [
+        "enamel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "pull",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            -0.034
+          ],
+          "size": [
+            0.184,
+            0.035,
+            0.068
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "grip",
+      "replacement": null
+    }
+  ],
+  "sockets": [
+    {
+      "id": "press-in",
+      "part": "switch",
+      "center": [
+        0,
+        1.2,
+        -0.113
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "key-out",
+      "part": "key",
+      "center": [
+        0,
+        1.2,
+        0.113
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "release-in",
+      "part": "release",
+      "center": [
+        0,
+        1.75,
+        -0.149
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "lift-in",
+      "part": "grip",
+      "center": [
+        0,
+        0,
+        -0.069
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.01
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "enamel",
+      "hex": "696e6c"
+    },
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    },
+    {
+      "id": "red",
+      "hex": "a94630"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        0.184,
+        2.1325,
+        0.307
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.184,
+        2.1325,
+        0.307
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.184,
+        2.1325,
+        0.307
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    }
+  },
+  "files": {
+    "stock-l0.glb": {
+      "sha256": "117fe7bc98c5e8f018be8eae6ef3ddc4cac8ac2109ca77de1382daba526ea2ff",
+      "canonical": "cb841f5dc256c73537129ecadc224a781d1c0b1fd253dd14e0f1bd5c1b1f9004",
+      "bytes": 13064,
+      "textureBytes": 0,
+      "dimensions": [
+        0.18396000564098358,
+        2.132459983229637,
+        0.3069799989461899
+      ],
+      "contacts": [],
+      "parts": {
+        "switch": {
+          "triangles": 40,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "enamel",
+              "first": 0,
+              "count": 120
+            }
+          ]
+        },
+        "key": {
+          "triangles": 56,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 168
+            }
+          ]
+        },
+        "release": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "red",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        },
+        "receiver": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "beam": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "grip": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "enamel",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        }
+      },
+      "triangles": 156,
+      "colourDraws": 6
+    },
+    "stock-l1.glb": {
+      "sha256": "bd1f45ca8e6a0362d0203524cdd48600397e5b1da5dec5a3b71e796e3e844c00",
+      "canonical": "f47f752fda8492329c82b24fa049d633bc126e23c18434f18ebe220bfce275a1",
+      "bytes": 12392,
+      "textureBytes": 0,
+      "dimensions": [
+        0.18396000564098358,
+        2.132459983229637,
+        0.3069799989461899
+      ],
+      "contacts": [],
+      "parts": {
+        "switch": {
+          "triangles": 40,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "enamel",
+              "first": 0,
+              "count": 120
+            }
+          ]
+        },
+        "key": {
+          "triangles": 40,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 120
+            }
+          ]
+        },
+        "release": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "red",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        },
+        "receiver": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "beam": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "grip": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "enamel",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        }
+      },
+      "triangles": 140,
+      "colourDraws": 6
+    },
+    "stock-l2.glb": {
+      "sha256": "8f8c6d668e8d82cb13fecda5664a649aa00e7cc91035d2577d4d2508bf54fc87",
+      "canonical": "f8845aa2cde85926579cc4f1a239d65131ca96ed2d8cb0325e267a556a2405a7",
+      "bytes": 10580,
+      "textureBytes": 0,
+      "dimensions": [
+        0.18396000564098358,
+        2.132459983229637,
+        0.3069799989461899
+      ],
+      "contacts": [],
+      "parts": {
+        "switch": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "enamel",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        },
+        "key": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "nickel",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        },
+        "release": {
+          "triangles": 24,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "red",
+              "first": 0,
+              "count": 72
+            }
+          ]
+        },
+        "receiver": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "beam": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "seal",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        },
+        "grip": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "enamel",
+              "first": 0,
+              "count": 36
+            }
+          ]
+        }
+      },
+      "triangles": 108,
+      "colourDraws": 6
+    }
+  },
+  "peak": {
+    "stock": {
+      "triangles": 46016,
+      "colourDraws": 2400,
+      "shadowDraws": 2400,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}

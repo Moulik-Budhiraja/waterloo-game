@@ -10,6 +10,8 @@ import {Bodies,sight} from './bodies.ts'
 import {sounds} from './sound.ts'
 import {contacts} from './contact.ts'
 
+export {storefrontCut} from './storefront.ts'
+
 type Group={revision:number,records:Installed[],release:()=>void}
 type Installed={bank:Mechanism,bodies:Bodies,model:ReturnType<typeof graphics>,stock:Awaited<ReturnType<typeof prepare>>,
   sound:ReturnType<typeof sounds>,fixture:boolean,manual:boolean}
@@ -26,6 +28,12 @@ export class ExteriorDoors {
   private generation=0
   private serial=0
   private noise=0
+  private masks=new Map<string,{count:number,remove:()=>void}>()
+  private mask(id:string){
+    const mask=this.masks.get(id)??{count:0,remove:this.solver.replaceWorld(id)}
+    mask.count++;this.masks.set(id,mask)
+    return ()=>{if(!--mask.count){mask.remove();this.masks.delete(id)}}
+  }
   private clearSight?:()=>void
   private unsubscribe?:()=>void
   private stopped=false
@@ -52,6 +60,10 @@ export class ExteriorDoors {
   aperture(key:string,body:Volume){return this.forKey(key)?.aperture(key,body)}
   sweep(key:string,from:number,to:number){return this.forKey(key)?.sweep(key,from,to)}
   request(...args:Parameters<Mechanism['request']>){return this.forKey(args[0])?.request(...args)}
+  power(key:string,value:boolean){this.forKey(key)?.operator?.setPower(value)}
+  schedule(key:string,locked:boolean){this.forKey(key)?.operator?.schedule(locked)}
+  grant(key:string,actor:string,side:number,until:number){return this.forKey(key)?.operator?.allow(actor,side,until)}
+  sensor(key:string,body:Parameters<import('./operator.ts').Operator['sense']>[0]){return this.forKey(key)?.operator?.sense(body)}
   apply(...args:Parameters<Mechanism['apply']>){return this.forKey(args[0])?.apply(...args)}
   audit(city:string){
     return this.live().filter(r=>r.bank.assembly.cut.city===city).map(({bank,model,fixture})=>({
@@ -104,18 +116,45 @@ export class ExteriorDoors {
     loading?.abort.abort()
     const abort=new AbortController(),{signal}=abort,entry={revision,abort}
     this.inflight.set(owner,entry)
-    const load=async(i:number)=>{
+    // A single real-time budget covers the whole owner set. If the tab
+    // sleeps across a deadline, don't grant it another full timeout on wake.
+    const load=async()=>{
+      const deadline=performance.now()+18000
       for(let attempt=0;;attempt++){
-        const timeout=AbortSignal.timeout(8000)
-        try{
-          return await prepare(this.ctx,choices[i],AbortSignal.any([signal,timeout]),options.fixture)
-        }catch(e){
-          if(signal.aborted||attempt)throw e
-          await new Promise<void>((resolve,reject)=>{
-            const timer=setTimeout(resolve,2000)
-            signal.addEventListener('abort',()=>{clearTimeout(timer);reject(signal.reason)},{once:true})
-          })
+        signal.throwIfAborted()
+        const end=Math.min(deadline,performance.now()+8000)
+        if(end<=performance.now())throw Error('Frontage deadline expired')
+        const clock=new AbortController(),attemptSignal=AbortSignal.any([signal,clock.signal])
+        const timer=setTimeout(()=>clock.abort(),Math.ceil(end-performance.now()))
+        const stocks:Installed['stock'][]=[]
+        const check=()=>{
+          attemptSignal.throwIfAborted()
+          if(performance.now()>=end)throw Error('Frontage deadline expired')
         }
+        const stage=async()=>{
+          for(const [i,cut] of cuts.entries()){
+            await cut.stage?.(attemptSignal)
+            check()
+            const stock=await prepare(this.ctx,choices[i],attemptSignal,options.fixture&&!cut.legacy)
+            try{check()}catch(error){stock.release();throw error}
+            stocks.push(stock)
+          }
+          return stocks
+        }
+        try{
+          return await Promise.race([stage(),new Promise<never>((_,reject)=>
+            attemptSignal.addEventListener('abort',()=>reject(attemptSignal.reason),{once:true}))])
+        }catch(error){
+          clock.abort()
+          for(const s of stocks)s.release()
+          if(signal.aborted||attempt||performance.now()>=deadline)throw error
+          await new Promise<void>((resolve,reject)=>{
+            const backoff=setTimeout(done,Math.min(2000,deadline-performance.now()))
+            function done(){signal.removeEventListener('abort',cancel);resolve()}
+            function cancel(){clearTimeout(backoff);reject(signal.reason)}
+            signal.addEventListener('abort',cancel,{once:true})
+          })
+        }finally{clearTimeout(timer)}
       }
     }
     const release=()=>{
@@ -130,12 +169,9 @@ export class ExteriorDoors {
     function clean(){for(const fn of releases.splice(0).reverse())fn()}
     const ready=(async()=>{
       try{
-        const stocks:Installed['stock'][]=[]
-        for(const [i,c] of cuts.entries()){
-          const stock=await load(i)
-          releases.push(stock.release);stocks.push(stock)
-          signal.throwIfAborted()
-        }
+        const stocks=await load()
+        for(const stock of stocks)releases.push(stock.release)
+        signal.throwIfAborted()
         if(conflict())throw Error('Late conflicting owner')
         if(prior)this.remember(prior.records)
         const next:Installed[]=[],generation=++this.generation
@@ -143,31 +179,38 @@ export class ExteriorDoors {
           const stock=stocks[i],a=fit(c,stock.catalogue,options.bucket)
           if(options.fixture)a.options.wear='used'
           const bank=new Mechanism(a,generation,options.fixture?[]:Array.from(this.saved.values()))
+          if(c.legacy)bank.named('main')!.q=c.legacy.current()
           bank.listener=e=>this.note(bank,bank.find(e.key)!,e.event,{reason:e.reason,actor:e.actor})
           bank.occupants=options.occupants??(()=>this.volumes())
           const model=graphics(bank,stock)
           releases.push(model.dispose)
-          if(options.fixture)releases.push(bay(bank,stock,model.parent))
+          if(options.fixture&&!c.legacy)releases.push(bay(bank,stock,model.parent))
           const bodies=new Bodies(bank,this.solver,options.fixture)
           releases.push(()=>bodies.dispose())
           const sound=sounds(this.ctx,bank,()=>++this.serial,()=>++this.noise,(p,cue)=>this.note(bank,p,'sound',{cue}))
           releases.push(()=>sound.dispose(),()=>bank.dispose(),()=>{
             if(this.interaction?.attempt?.bank===bank)this.input.cancel('unload')
           })
-          bank.changed=()=>{model.update();this.publish()}
+          bank.changed=()=>{c.legacy?.setFraction(bank.named('main')!.q);model.update();this.publish()}
           next.push({bank,stock,bodies,sound,model,fixture:options.fixture,manual:!!options.manual})
         }
         const binding=this.handling.bind(id+'/'+owner,revision,next.flatMap(({bank})=>
-          bank.leaves.filter(p=>p.m.mass).map(p=>({key:p.m.key,exterior:bank}))))
+          bank.leaves.filter(p=>p.m.mass).map(p=>({key:p.m.key,exterior:bank,storefront:bank.assembly.cut.storefront}))))
         releases.push(binding.release)
         await binding.ready
         signal.throwIfAborted()
+        for(const c of cuts)if(c.legacy)releases.push(this.mask(c.legacy.mask))
         this.active.set(owner,{records:next,revision,release})
         for(const r of next)this.ctx.scene.add(r.model.parent)
         prior?.release()
         this.publish()
         for(const r of next)this.note(r.bank,r.bank.named('main')!,'ready')
-      }catch(e){clean();throw e}
+      }catch(e){
+        clean()
+        if(!signal.aborted&&prior&&this.active.get(owner)===prior)
+          for(const {bank} of prior.records)this.note(bank,bank.named('main')!,'failed',{revision,reason:String(e)})
+        throw e
+      }
       finally{if(this.inflight.get(owner)===entry)this.inflight.delete(owner)}
     })()
     return {ready,release}

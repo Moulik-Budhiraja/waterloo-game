@@ -1,4 +1,6 @@
-# Residential exterior doors
+# Exterior doors
+
+## Residential stock · M1
 
 Use Node 24 and Blender 5.3.1 from the game root. Choose a fresh, absolute evidence directory outside the source tree. For a script change, run the recipe generator before publishing. The input hash includes the common Blender source.
 
@@ -32,3 +34,33 @@ The QA stock bay temporarily suppresses the Shakespeare model and its fixed cont
 * The physical owner accepts stock reservations only, with floor, route and inside returns provided by the host. The fixtures use their own temporary identity. A through cut is mandatory before any supplied residential owner can retire its shell. No permanent coverage is asserted by these checks.
 * For exact event-time tests, the capture clock splits at the requested times and re-registers the solved shapes at each observation. The separate host check runs ordinary game frames, including the 120 Hz solver. The procedural effects are original. Inspect both cue events and audio registrations when replaying muted.
 
+
+## Powered and commercial banks · M2
+
+Use the same root, tools and output convention as above. The two generators share the metric recipe writer. The commercial generator samples the lower guide, top rocker and winding path from the runtime equations. The first two are extruded by Blender. The runtime keeps every moving section and slat rigid, including those hidden by the hood.
+
+```sh
+node tools/things/exterior-door-family/commercial.mjs
+for model in section curtain rails drum switches lights-row service public exit controls slider cord screen-wire
+do
+  node tools/things/asset-pipeline/asset.mjs build exterior-door-family/"$model" --publish --out "$DIR/build-$model" || exit 1
+  node tools/things/asset-pipeline/asset.mjs check exterior-door-family/"$model" --out "$DIR/check-$model" || exit 1
+done
+node --test --test-concurrency=1 src/things/exterior-door-family/*.test.mjs
+node tools/things/exterior-door-family/check.mjs 2 "$DIR/powered"
+```
+
+The test runner accepts the same smoke and image filters as M1. Case names include sectional, rolling, lobby, sensor, service, shop, failure, garage-key, plate-key, bar-key and cost. The replacement case uses real elapsed time. The fixture holds room readiness across the two 8 s attempts and 2 s wait, then completes the old promises after explicit retry. Only the near shop trial temporarily takes over a real game panel. Other trials fit the reversible stock room at the documented grade. Supplied grants, paired remote, actor tracks and occupancy volumes are QA inputs. The player camera, rendering, owner registry, solver queries, effects bus, controls and activity reservations are from the game.
+
+### Binding a prepared opening
+
+* Pass a connected host cut to ExteriorDoors.bind. The garage roles take sectional or rolling stock. Supply depth, overhead clearance and trim on both sides. A host may request a key switch and top-row glazing on sectional stock. Switch, release, lift and cord contacts have separate sockets. Send a paired equipment press through the motor phase with part receiver and the actual origin, approach or inside flags and actor. The pairing callback and the unobstructed segment are required. No free remote is given to a player.
+* Service accepts exitOnly and glazed. For common entrances use lobby with a button and reader, or sensor for a centre-parting pair with side pockets. A lock policy, one-cycle grant and motor power have separate entry points. Sensor observations take a world foot position and the velocity component along the outward normal. Positive on the inside and negative on the outside approach the threshold. Connected, visible, permitted arrivals can open the bank. Occupants protect the sill independently of admission.
+* For a prepared near single shop use storefrontCut(layout,model,panel,host) and supply the StorefrontKit adapter from the host if installed. Pass its cut to bind before retiring the old owner. The existing panel's exact group, glass, notice, bar, handedness, height and District key stay together. The adapter writes the solved fraction to that same panel. A bare stock cut uses the separate Blender public leaf. Never install both on one opening. Release the host lease before recycling its model. Pairs, telescopes, repair overrides and all unsupplied openings remain with their existing owners. There is no startup scan or citywide adoption.
+* Stage host resources with the optional stage(signal) hook. Wait for the lease to become ready. Failed replacement retains the previous set. Dispose the lease when leaving. No player state, press or grant from a QA fixture is saved.
+
+### Construction evidence
+
+The [Waterloo Region Housing guide, §§2.13–2.14](https://www.regionofwaterloo.ca/media/eh4apibh/wrh-affordable-housing-design-guidelines.pdf#page=15), dated 2020 and revised in 2021 per the spec inventory, separates sensor entrances, exit doors with no outside hardware and insulated powered garage panels. The [Waterloo spring 2026 image](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/export?layers=show:44&bbox=536398,4812370,536458,4812430&bboxSR=26917&imageSR=26917&size=600,600&format=jpg&f=image) shows a projecting garage beside the short walk. Its 0.10 m pixels and roof occlusion do not identify the mechanism. The [Garaga installation guide](https://www.garaga.com/ca/information/steps-change-door/step-3-installation) adds 610 mm beyond height for rear clearance. The [rolling service door](https://www.overheaddoor.com/commercial/commercial-details/rolling-steel-service-doors-610) is the separate hooded steel reference. Manufacturer revision dates are unknown. The 8 s and 16 s travel, pitches, radii, folding profile, inferred hardware and finishes are authored. The lobby cycle and control dimensions use the game's EIT analogue.
+
+The [Glove Box elevations](https://pub-kitchener.escribemeetings.com/filestream.ashx?DocumentId=11665#page=5) dated 4 February 2021 returned HTTP 403 during this build. The service leaf and its vision light use the authored dimensions. The approved brick-window bay and reference photo are missing from this source, so an approved comparison and its replay are unavailable. A standalone rig view can only show the exported construction. The surrounding temporary room, its lawn mask and the travel cameras are QA fixtures. No shop, apartment or garage adopts this family on startup. StorefrontKit is absent in this revision. The shop trial uses a test subscriber on the installed DoorHandling contract and keeps the live host geometry.

@@ -2,7 +2,7 @@ import {Vector3} from 'three'
 import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {Leaf} from '../door-handling/hinge.ts'
-import {assist,choose,follow,occupied,reachLayer,retract,type Choice} from '../door-handling/hand.ts'
+import {assist,choose,follow,occupied,platePoint,reachLayer,retract,type Choice} from '../door-handling/hand.ts'
 import type {DoorHandling} from '../door-handling/thing.ts'
 import type {Layer} from '../character-animation/layers.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
@@ -15,7 +15,7 @@ import type {Bodies} from './bodies.ts'
 
 export type Live={bank:Mechanism,bodies:Bodies}
 type Attempt={token:string,handle:Handle,bank:Mechanism,p:Pose,leaf:Leaf,choice:Choice,layer:Layer,
-  socket:Socket,start:number,revision:number,end?:number,committed?:boolean}
+  socket:Socket,carrier:Pose,start:number,revision:number,end?:number,committed?:boolean}
 type Note=(bank:Mechanism,p:Pose,event:string,details?:object)=>void
 
 // DoorHandling.bind owns the command channel for external providers. Its
@@ -28,8 +28,15 @@ function adapter({bank,bodies}:Live,p:Pose,s:Socket){
   leaf.arc=m.arc*m.hand;leaf.track=m.track;leaf.q=p.q
   const origin=point(bank.frame,m,p.q,[0,0,0])
   leaf.pivot=[origin.x,origin.z]
-  leaf.hardware=()=>({reach:0,height:s.center[1],span:.05,radius:0,stand:Math.abs(s.center[2]),horizontal:true})
+  leaf.hardware=()=>({reach:0,height:leaf.grip(1).y-bank.frame.y,span:.05,radius:0,stand:Math.abs(s.center[2]),horizontal:true})
   leaf.grip=(_side,q=leaf.q)=>point(bank.frame,m,q,s.center)
+  if(s.part.startsWith('plate-')){
+    // Express this support in the existing EIT reach clip's coordinate
+    // frame. The clip leans toward a low disc, unlike a waist-high grip.
+    leaf.at={...bank.frame,yaw:bank.frame.yaw+(s.center[2]<0?Math.PI:0)}
+    const delta=leaf.grip(1).sub(platePoint(leaf))
+    leaf.at.x+=delta.x;leaf.at.z+=delta.z
+  }
   return leaf
 }
 // The shared reach solver sweeps a full palm to a projecting bar. For a
@@ -41,6 +48,14 @@ function reachContext(ctx:Context,leaf:Leaf,socket:Socket):Context{
   if(!service||socket.part==='lever')return ctx
   const side=Math.sign(socket.center[2]),face=side>0?'out':'in'
   const sweep:PhysicsService['sweep']=(shape,from,to,filter)=>{
+    // On the last few millimetres the palm overlaps the raised button
+    // it is pressing. Keep the centre ray and every other surface solid.
+    if(socket.part.startsWith('plate-')&&shape.kind==='sphere'){
+      const gap=new Vector3(...to.position).distanceTo(leaf.grip(side))
+      if(gap<=shape.radius+.06)return service.sweep(shape,from,to,{...filter,
+        test:(body,part)=>!(body===leaf.handle&&part===socket.part+'/rose-button')&&
+          (!filter?.test||filter.test(body,part))})
+    }
     const end=new Vector3(...to.position),start=new Vector3(...from.position)
     if(shape.kind!=='sphere'||shape.radius<.01||end.distanceTo(leaf.grip(side))>.004)
       return service.sweep(shape,from,to,filter)
@@ -53,6 +68,9 @@ function reachContext(ctx:Context,leaf:Leaf,socket:Socket):Context{
     const hits=service.sweep({kind:'sphere',radius:socket.part==='pull'?.005:.010},mid,to,{
       ...filter,test:(body,part)=>{
         if(filter?.test&&!filter.test(body,part))return false
+        if(body===leaf.handle&&part.startsWith(socket.part+'/')&&
+          !['pull','edge'].includes(socket.part))return false
+        if(body===leaf.handle&&socket.part==='pull'&&part.startsWith('pull/'))return false
         return !(body===leaf.handle&&socket.part==='bolt'&&
           (part==='bolt/keyway-'+face||part==='latch/rose-'+face))
       }
@@ -75,24 +93,29 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
       const {bank}=set
       if(!bank.bound||Math.hypot(bank.frame.x-v.feet.x,bank.frame.z-v.feet.z)>4)continue
       for(const p of bank.leaves){
-        if(!p.m.mass||p.held||p.target!==null)continue
-        for(const socket of p.m.sockets){
-          const leaf=adapter(set,p,socket)
+        if(!p.m.mass||p.held||p.target!==null&&!bank.operator)continue
+        for(const {socket,carrier} of bank.sockets(p)){
+          const fixed=!carrier.m.mass
+          if(!fixed&&p.target!==null)continue
+          if(socket.part==='handle'&&(p.coupled||!p.q)||socket.part==='grip'&&p.coupled)continue
+          const leaf=adapter(set,carrier,socket)
           const side=Math.sign(new Vector3(v.feet.x-leaf.pivot[0],0,v.feet.z-leaf.pivot[1]).dot(leaf.normal()))
-          if(socket.id==='release'||Math.sign(socket.center[2])!==side)continue
+          const plate=socket.part.startsWith('plate-'),reader=socket.part.startsWith('reader-')
+          if(socket.id==='release'||(plate?1:Math.sign(socket.center[2]))!==side)continue
           const lock=socket.part==='bolt'||socket.part==='edge'
           if(lock&&(p.q>0||side>0&&socket.part!=='edge'&&!bank.assembly.cut.authorize?.('player',side)))continue
           if(p.m.name==='main'&&side>0&&(bank.named('storm')?.q??1)<.5||
             p.m.name==='storm'&&side<0&&bank.named('main')!.q<.5)continue
-          const fit=choose(reachContext(ctx,leaf,socket),leaf,v)
+          const fit=choose(reachContext(ctx,leaf,socket),leaf,v,plate)
           if(!fit)continue
           const {choice,aim}=fit
-          const label=lock?'Turn lock':p.m.track?'Slide':choice.pull?'Pull':'Push'
+          const label=lock||socket.part==='key'?'Turn lock':reader?'Tap card':socket.part==='release'?'Release':
+            socket.part==='grip'?'Lift':socket.part==='handle'?'Pull':fixed?'Press':p.m.track?'Slide':choice.pull?'Pull':'Push'
           offers.push({id:p.m.key+'/'+socket.id,slot:'interact',intent:'interact',verb:label,label,
             text:ref('interaction.action.original',{action:verbatim(label)}),kind:lock?'lock':'grip',
             priority:160,revision:p.revision,generation:bank.generation,layer:v.layer,
-            context:{owner:id,target:p.m.key,hands:1,movement:'free'},directOnly:lock,
-            space:{aim,base:{x:aim.x,y:bank.frame.y,z:aim.z},reach:1.2,allowance:.30,radius:lock?.02:.055},
+            context:{owner:id,target:p.m.key,hands:1,movement:'free'},directOnly:lock||reader||socket.part==='key',
+            space:{aim,base:{x:aim.x,y:bank.frame.y,z:aim.z},reach:1.2,allowance:.30,radius:lock?.02:plate?.076:reader?.045:fixed?.04:.055},
             metadata:{key:p.m.key,socket:socket.id,choice}})
         }
       }
@@ -114,13 +137,14 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
       const {key,socket,choice}=handle.metadata as {key:string,socket:string,choice:Choice}
       const found=live().find(s=>s.bank.find(key))
       if(attempt||!found||!activity.can('interact',offer.context).allowed)return false
-      const {bank}=found,p=bank.find(key)!,s=p.m.sockets.find(o=>o.id===socket)
-      if(!s||bank.generation!==offer.generation||p.revision!==offer.revision)return false
+      const {bank}=found,p=bank.find(key)!,target=p&&bank.sockets(p).find(o=>o.socket.id===socket)
+      if(!target||bank.generation!==offer.generation||p.revision!==offer.revision)return false
       const token=activity.begin('interact',offer.context)
       if(!token)return false
-      const leaf=adapter(found,p,s),layer=reachLayer(reachContext(ctx,leaf,s),leaf,choice,token)
+      const {socket:s,carrier}=target
+      const leaf=adapter(found,carrier,s),layer=reachLayer(reachContext(ctx,leaf,s),leaf,choice,token)
       if(!layer){activity.cancel(token,'arm unavailable');return false}
-      attempt={token,bank,handle,p,leaf,layer,socket:s,choice,start:ctx.player.elapsed,revision:p.revision}
+      attempt={token,bank,handle,p,leaf,layer,socket:s,choice,carrier,start:ctx.player.elapsed,revision:p.revision}
       note(bank,p,'begin',{serial:handle.serial,device:handle.device,arm:choice.arm})
       return 'pending'
     },
@@ -146,12 +170,12 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
       !bank.bound||!activity.can('interact',{owner:id,token,target:p.m.key,hands:1}).allowed){
       cancel('permission');return
     }
-    leaf.q=p.q
+    leaf.q=a.carrier.q
     if(a.committed){
       if(!follow(layer)||p.target===null)recover(a)
       return
     }
-    if(p.revision!==a.revision){cancel('stale');return}
+    if(p.revision!==a.revision&&a.carrier.m.mass){cancel('stale');return}
     assist(ctx,leaf,choice,seconds,false)
     if(age<.30-1e-9)return
     const aim=leaf.grip(choice.side),feet=ctx.player
@@ -166,7 +190,7 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
     let reason='permission'
     const committed=activity.commit(token,{effect:()=>{
       const command=handling.request(p.m.key,p.revision,'player',handle.serial,{phase:'contact',part:a.socket.part,
-        side:choice.side as -1|1,hand:choice.arm,stance:choice.stance,marker:.30,generation:bank.generation})
+        side:Math.sign(a.socket.center[2]) as -1|1,hand:choice.arm,stance:choice.stance,marker:.30,generation:bank.generation})
       if(command.reason)reason=command.reason
       return command.status==='committed'
     }})
@@ -176,7 +200,7 @@ export function contacts(ctx:Context,live:()=>Live[],note:Note){
     }
     a.committed=true
     handle.report('commit')
-    if(p.target===null)recover(a)
+    if(p.target===null||!a.carrier.m.mass||p.m.guide)recover(a)
   }
   return {step,cancel,get attempt(){return attempt},dispose(){cancel('unload');remove();unregister()}}
 }

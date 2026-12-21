@@ -10,8 +10,8 @@ import type {AudioService} from '../audio-system/index.ts'
 
 function parts(p:Pose):Part[]{
   // The fine wires are a continuous screen to a hand or walking body.
-  const boxes=p.m.boxes.filter(b=>!['lever','pull','net'].includes(b.part))
-  for(const s of p.m.sockets)if(s.id.startsWith('grip')&&['lever','pull'].includes(s.part)){
+  const boxes=p.m.boxes.filter(b=>b.part!=='wire'&&(!['lever','pull','net'].includes(b.part)||p.m.model==='lobby'||p.m.model==='shop'))
+  for(const s of p.m.sockets)if(p.m.model!=='lobby'&&p.m.model!=='shop'&&s.id.startsWith('grip')&&['lever','pull'].includes(s.part)){
     const [x,y,z]=s.center,side=Math.sign(z),pull=s.part==='pull'
     boxes.push({part:s.part,id:'grip/'+side,center:[x,y,z-side*(pull?.003:.008)],
       size:pull?[.041,.19,.006]:[.12,.022,.016]})
@@ -20,7 +20,9 @@ function parts(p:Pose):Part[]{
   return boxes.map(({id,center,size:[w,h,d]})=>({id:id==='leaf/fields'?'frame':id,offset:center,shape:{kind:'box',half:[w/2,h/2,d/2]}}))
 }
 const up=new Vector3(0,1,0)
-const orientation=(bank:Mechanism,p:Pose,q:number)=>new Quaternion().setFromAxisAngle(up,bank.frame.yaw+p.m.arc*q).toArray()
+const orientation=(bank:Mechanism,p:Pose,q:number)=>p.m.guide?
+  new Quaternion().setFromRotationMatrix(matrix(bank.frame,p.m,q)).toArray():
+  new Quaternion().setFromAxisAngle(up,bank.frame.yaw+p.m.arc*q).toArray()
 function transform(bank:Mechanism,p:Pose,q:number,center:Vec):Transform{
   return {position:point(bank.frame,p.m,q,center).toArray(),orientation:orientation(bank,p,q)}
 }
@@ -30,6 +32,7 @@ export class Bodies {
   fixture:boolean
   private surfaces=new Map<string,ReturnType<AudioService['surface']>>()
   private rows=new Map<Pose,{center:Vec,handle:Handle,remove:()=>void}>()
+  private handles=new Set<Handle>()
   private tick=0
   constructor(bank:Mechanism,solver:PhysicsService,fixture:boolean){
     this.solver=solver;this.bank=bank;this.fixture=fixture
@@ -39,16 +42,32 @@ export class Bodies {
       return solver.drive(row.handle,transform(bank,p,p.q,row.center),transform(bank,p,q,row.center),this.tick*dt).ok
     }
     bank.cast=(p,from,to)=>this.cast(p,from,to)
+    if(bank.operator){
+      const {frame,assembly:{options:{width,height}}}=bank
+      const accepts=fixture?['door-stop']:['solid','thrown','car','door-stop','home']
+      const filter={actors:false,sensors:false,accepts,test:(body:Handle)=>!this.handles.has(body)}
+      bank.operator.beam=()=>solver.overlap({kind:'box',half:[width/2,height/2,.20]},{
+        position:[frame.x,frame.y+height/2,frame.z],orientation:new Quaternion().setFromAxisAngle(up,frame.yaw).toArray()},filter)[0]?.body.id
+      bank.operator.visible=(o,receiver)=>{
+        const [x,z]=local(frame.x,frame.z,frame.yaw,receiver?width/2+.35:0,receiver?-.095:0)
+        const y=o.y+(receiver?0:1)
+        return !solver.ray([o.x,y,o.z],[x,frame.y+(receiver?2.04:1),z],{
+          ...filter,accepts:fixture?accepts:[...accepts,'world']
+        })[0]
+      }
+    }
   }
   handle(p:Pose){return this.rows.get(p)?.handle}
   private install(){
     const {bank,solver}=this
     for(const p of bank.leaves){
+      if(!p.m.boxes.length)continue
       const pieces=parts(p),center=compound(pieces,'hard').center.toArray()
       const row=solver.registerBody({owner:id,id:p.m.key+'/'+bank.generation,level:bank.assembly.cut.level,
         ...transform(bank,p,p.q,center),mode:p.m.mass?'driven':'static',gravity:false,mass:p.m.mass||1,
         parts:pieces,group:'home',accepts:['solid','thrown','car','door-stop']})
       if(!row.ok)throw Error(row.reason)
+      this.handles.add(row.handle)
       this.rows.set(p,{center,handle:row.handle,remove:row.remove})
     }
   }
@@ -60,27 +79,33 @@ export class Bodies {
     const face:Box={id:'body',part:'body',center:[0,slide?.97:1.025,0],
       size:slide?[.88,1.94,.04]:[.9144,2.032,storm?.03175:.04445]}
     const projections=p.m.boxes.filter(b=>['lever','pull','closer','astragal','edge','interlock','hinges'].includes(b.part))
-    for(const box of [face,...projections]){
+    for(const box of bank.operator?p.m.boxes:[face,...projections]){
+      if(box.part==='wire')continue
       const {size:[w,h,d],center}=box
       const hit=solver.sweep({kind:'box',half:[w/2,h/2,d/2]},transform(bank,p,from,center),transform(bank,p,to,center),{
-        actors:false,sensors:false,accepts:this.fixture?['door-stop']:['solid','thrown','car','door-stop','world'],
-        test:(b,part)=>b.owner!==id&&!(b.owner==='world'&&(part==='terrain'||part==='plan'))})[0]
+        actors:false,sensors:false,accepts:this.fixture?['door-stop']:['solid','thrown','car','door-stop','world','home'],
+        test:(b,part)=>!this.handles.has(b)&&!(b.owner==='world'&&(part==='terrain'||part==='plan'))})[0]
       if(hit)return hit.body.id
     }
   }
   step(tick:number,seconds=dt){this.tick=tick;this.bank.advance(seconds)}
   snap(){
     for(const r of this.rows.values())r.remove()
-    this.rows.clear();this.install()
+    this.rows.clear();this.handles.clear();this.install()
   }
   project(grid:Bounds,service?:AudioService){
     for(const p of this.bank.leaves){
       const mat=matrix(this.bank.frame,p.m,p.q),yaw=this.bank.frame.yaw+p.m.arc*p.q
       for(const b of p.m.boxes){
+        if(b.part==='wire')continue
         if(b.part==='net'&&b.id!=='net/warp-0')continue
         const net=b.part==='net'
         const {x,y,z}=new Vector3(...(net?[0,1.0725,0] as Vec:b.center)).applyMatrix4(mat)
-        const [w,h,d]=net?[.8044,1.827,.001]:b.size
+        const [w,rise,depth]=net?[.8044,1.827,.001]:b.size
+        // Bounds is upright. Project pitched rollers conservatively onto
+        // height and depth, keeping the open centre free up to the rail.
+        const cosine=Math.abs(mat.elements[5]),s=Math.abs(mat.elements[9])
+        const h=rise*cosine+depth*s,d=depth*cosine+rise*s
         const radius=Math.min(d,w)/2,span=Math.abs(w-d)/2,angle=w>=d?yaw:yaw+Math.PI/2
         const a=local(x,z,angle,-span,0),c=local(x,z,angle,span,0),base=y-h/2,top=y+h/2
         grid.line(a,c,radius,base,top)
@@ -97,7 +122,7 @@ export class Bodies {
   dispose(){
     for(const r of this.rows.values())r.remove()
     for(const s of this.surfaces.values())s.remove()
-    this.rows.clear();this.surfaces.clear()
+    this.rows.clear();this.handles.clear();this.surfaces.clear()
   }
 }
 export function sight(physics:Physics,solver:PhysicsService){

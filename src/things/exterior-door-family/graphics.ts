@@ -1,4 +1,5 @@
-import {BufferAttribute,BufferGeometry,Color,Group,Matrix4,Mesh,MeshStandardMaterial,Vector3} from 'three'
+import {Quaternion,BufferAttribute,BufferGeometry,Color,Group,Matrix4,Mesh,MeshStandardMaterial,Vector3} from 'three'
+import {validatePaths} from './tracks.ts'
 import {loadLevel,readAsset} from '../asset-pipeline/index.ts'
 import {bind,plane} from '../material-library/index.ts'
 import type {Materials} from '../material-library/resources.ts'
@@ -20,6 +21,7 @@ export async function prepare(ctx:Context,o:Options,signal:AbortSignal,fixture:b
       if(raw.model!==asset||raw.item!==id||raw.guides?.version!==1||raw.guides.probe!==.001||
         raw.guides.swing.entry!==1.531||raw.guides.swing.storm!==-1.531||raw.guides.swing.french!==1.554||
         raw.guides.travel.patio!==.84)throw Error('Unexpected guide revision')
+      validatePaths(asset,raw.guides.paths)
       const a=readAsset(raw)
       catalogue.set(asset,a)
       levels.set(asset,await loadLevel(a,variant,0,signal))
@@ -36,10 +38,11 @@ function coating(b:Mechanism,p:Pose,slot:string){
   if(slot==='glass')return 'glass'
   if(slot==='seal')return 'plastics'
   if(slot==='nickel')return 'metals'
+  if(b.operator)return slot==='red'?'plastics':'enamel'
   if(p.m.model==='steel'||p.m.model==='storm'&&!b.assembly.cut.screen||p.m.model==='patio')return 'enamel'
   return 'wood'
 }
-const finishes:Record<string,string>={trim:'#e8e1cf',seal:'#202024',nickel:'#b6bbbf',glass:'#bcdae4'}
+const finishes:Record<string,string>={trim:'#e8e1cf',seal:'#202024',nickel:'#b6bbbf',glass:'#bcdae4',aluminium:'#b6bbbf',red:'#a94630',panel:'#dbd7cb',enamel:'#696e6c'}
 function append(batch:Batch,p:Pose,place:Placement,mesh:Mesh,colour:Color){
   const g=mesh.geometry,idx=g.index,pos=g.getAttribute('position'),norm=g.getAttribute('normal')
   const first=batch.xyz.length/3
@@ -54,9 +57,37 @@ function append(batch:Batch,p:Pose,place:Placement,mesh:Mesh,colour:Color){
   }
   batch.ranges.push({p,node:place.node,first,last:first+pos.count})
 }
-function motion(p:Pose,node:string){
+const origin={x:0,y:0,z:0,yaw:0}
+function strut(a:Vector3,z:Vector3,axis:Vector3,rest:Vector3){
+  const length=a.distanceTo(z),mid=a.clone().lerp(z,.5)
+  const turn=new Quaternion().setFromUnitVectors(axis,z.clone().sub(a).normalize())
+  const scale=new Vector3(1,1,1).addScaledVector(axis,length-1)
+  return new Matrix4().compose(mid,turn,scale).multiply(new Matrix4().makeTranslation(-rest.x,-rest.y,-rest.z))
+}
+function motion(bank:Mechanism,p:Pose,node:string){
   const pose=matrix({x:0,y:0,z:0,yaw:0},p.m,p.q)
-  const sign=p.m.hand
+  const sign=p.m.hand,op=bank.operator
+  if(op){
+    const m=p.m,q=p.q
+    if(node===op.pressed&&op.stroke)pose.elements[14]-=(node.endsWith('out')?1:-1)*.002*op.stroke/.12
+    if(node==='arm'){
+      const anchor=new Vector3(m.x+m.pivot[0]+sign*.06,op.options.height+.03,-.14)
+      const end=new Vector3(m.pivot[0]+sign*.26,op.options.height-.03,-.091).applyMatrix4(pose)
+      return strut(anchor,end,new Vector3(1,0,0),new Vector3(sign*(.497-Math.abs(m.pivot[0])),op.options.height-2.284,0))
+    }
+    if(['carriage','link','handle','string'].includes(node)){
+      const base=op.main.m,z=base.z,H=op.options.height
+      if(node==='handle'||node==='string'){
+        const {head,drop}=op.cord()
+        if(node==='handle')return pose.setPosition(drop)
+        return strut(drop,head,new Vector3(0,1,0),new Vector3(0,.5,0))
+      }
+      const [y,d]=base.guide!.points(op.main.q)[4],top=new Vector3(0,y,z-d)
+      const shoe=new Vector3(0,H+.341,z-Math.min(2.18,d+.14))
+      if(node==='link')return strut(top,shoe,new Vector3(0,1,0),new Vector3(0,0,z))
+      return pose.makeTranslation(0,shoe.y,shoe.z-z)
+    }
+  }
   if(node==='lever'&&p.twitch){
     const x=.3922*sign,y=p.m.name==='storm'?1.08:.99
     pose.multiply(new Matrix4().makeTranslation(x,y,0))
@@ -65,7 +96,7 @@ function motion(p:Pose,node:string){
   }
   if(node==='bolt'&&!p.locked)pose.multiply(new Matrix4().makeTranslation(-sign*.004,0,0))
   if(node==='latch'&&p.q>0)pose.multiply(new Matrix4().makeTranslation(-sign*.004,0,0))
-  if(node==='closer'){
+  if(node==='closer'&&!op){
     // Pin the outer end to the rail. The other end remains on the return.
     const a=new Vector3(p.m.x-sign*.43,2.01,.182)
     const b=new Vector3(-sign*.07,2.01,-.038).applyMatrix4(pose)
@@ -81,7 +112,14 @@ function drawBatch(parent:Group,b:Mechanism,stock:Stock,kind:string,batch:Batch)
   const pos=new BufferAttribute(new Float32Array(batch.xyz),3)
   const normals=new BufferAttribute(new Float32Array(batch.normal),3)
   g.setAttribute('position',pos);g.setAttribute('normal',normals);g.setIndex(batch.indices)
-  g.setAttribute('colourRest',pos.clone())
+  // Sample the seated bank in metres. Identical sections and slats
+  // then have distinct wear which follows them all the way into the hood.
+  const rest=pos.clone()
+  if(b.operator)for(const {p,first,last} of batch.ranges){
+    const {x,y,z}=new Vector3().setFromMatrixPosition(matrix(origin,p.m,0))
+    for(let i=first;i<last;i++)rest.setXYZ(i,pos.getX(i)+x,pos.getY(i)+y,pos.getZ(i)+z)
+  }
+  g.setAttribute('colourRest',rest)
   g.setAttribute('color',new BufferAttribute(new Float32Array(batch.rgb),3))
   const mesh=new Mesh(g,material)
   mesh.name=id+'/'+kind;mesh.receiveShadow=!glass;mesh.castShadow=!glass&&['wood','enamel'].includes(kind)
@@ -102,7 +140,12 @@ function drawBatch(parent:Group,b:Mechanism,stock:Stock,kind:string,batch:Batch)
   return {
     update(){
       for(const {p,node,first,last} of batch.ranges){
-        const m=motion(p,node)
+        const m=motion(b,p,node)
+        if(node==='indicator'){
+          const tint=new Color(b.operator?.indicator||'#363e3a'),color=g.getAttribute('color')
+          for(let i=first;i<last;i++)color.setXYZ(i,tint.r,tint.g,tint.b)
+          color.needsUpdate=true
+        }
         for(let i=first;i<last;i++){
           v.fromArray(batch.xyz,i*3).applyMatrix4(m);pos.setXYZ(i,v.x,v.y,v.z)
           v.fromArray(batch.normal,i*3).transformDirection(m);normals.setXYZ(i,v.x,v.y,v.z)
@@ -120,13 +163,15 @@ export function graphics(bank:Mechanism,stock:Stock){
   function dispose(){parent.removeFromParent();for(const draw of draws.splice(0))draw.release()}
   try{
     for(const p of bank.leaves)for(const piece of p.m.pieces){
+      if(bank.assembly.cut.legacy)continue
       const mesh=stock.levels.get(piece.asset)?.parts.get(piece.node)
       if(!(mesh instanceof Mesh))throw Error('Missing part '+piece.name)
       // The threshold is a coated extrusion. The bare lock's reflective
       // finish makes a broad, upward-facing sill black in unlit rooms.
-      const kind=piece.node==='sill'?'enamel':coating(bank,p,piece.slot)
+      const painted=piece.node==='sill'||bank.operator&&['key','guide','plate-in','plate-out','kick','bar','pull','arm','lever'].includes(piece.node)
+      const kind=painted?'enamel':coating(bank,p,piece.slot)
       const paint=paints[bank.assembly.options.paint]
-      const colour=piece.slot==='paint'?paint:piece.slot==='trim'&&p.m.model==='storm'?
+      const colour=bank.operator&&piece.slot==='trim'?'#b6bbbf':piece.slot==='paint'?paint:piece.slot==='trim'&&p.m.model==='storm'?
         bank.assembly.cut.screen?paint:'#b6bbbf':finishes[piece.slot]
       const batch=batches.get(kind)??{xyz:[],normal:[],indices:[],rgb:[],ranges:[]}
       append(batch,p,piece,mesh,new Color(colour));batches.set(kind,batch)

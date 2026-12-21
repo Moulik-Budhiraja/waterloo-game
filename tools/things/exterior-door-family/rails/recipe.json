@@ -1,0 +1,590 @@
+{
+  "version": 1,
+  "item": "exterior-door-family",
+  "model": "rails",
+  "budget": "body",
+  "reference": "bay",
+  "origin": "threshold",
+  "seed": 12345,
+  "sources": [
+    {
+      "date": "2026-12-20",
+      "url": "https://www.garaga.com/ca/information/steps-change-door/step-3-installation",
+      "dimensions": [
+        0.4,
+        3.0896,
+        2.633
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../commercial.py",
+      "sha256": "ae3c87f3a95440fa85534870731c16afcc79d0cd72d8ef5740e3e95e894d2485"
+    }
+  ],
+  "variants": [
+    {
+      "id": "stock",
+      "outputs": [
+        "stock-l0.glb",
+        "stock-l1.glb",
+        "stock-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "guide",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "channel",
+          "type": "box",
+          "center": [
+            0,
+            1.0168,
+            0
+          ],
+          "size": [
+            0.044,
+            2.0336,
+            0.056
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "bend",
+          "type": "box",
+          "center": [
+            0,
+            2.1836,
+            -0.15
+          ],
+          "size": [
+            0.044,
+            0.356,
+            0.356
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "overhead",
+          "type": "box",
+          "center": [
+            0,
+            2.3336,
+            -1.41
+          ],
+          "size": [
+            0.044,
+            0.056,
+            2.22
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "guide",
+      "replacement": null
+    },
+    {
+      "id": "rocker",
+      "slots": [
+        "enamel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "upper",
+          "type": "box",
+          "center": [
+            0,
+            2.2456,
+            -1.2168
+          ],
+          "size": [
+            0.018,
+            0.254,
+            2.46
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "rocker",
+      "replacement": null
+    },
+    {
+      "id": "drive",
+      "slots": [
+        "enamel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "bead-motor",
+          "type": "box",
+          "center": [
+            0,
+            2.4486,
+            -2.428
+          ],
+          "size": [
+            0.4,
+            0.16,
+            0.29
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "mount-in",
+          "type": "box",
+          "center": [
+            -0.135,
+            2.5546,
+            -2.428
+          ],
+          "size": [
+            0.03,
+            0.07,
+            0.045
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "mount-out",
+          "type": "box",
+          "center": [
+            0.135,
+            2.5546,
+            -2.428
+          ],
+          "size": [
+            0.03,
+            0.07,
+            0.045
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "drive",
+      "replacement": null
+    },
+    {
+      "id": "chain",
+      "slots": [
+        "seal"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "rail",
+          "type": "box",
+          "center": [
+            0,
+            2.4746,
+            -1.2
+          ],
+          "size": [
+            0.038,
+            0.026,
+            2.4
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "chain",
+      "replacement": null
+    },
+    {
+      "id": "carriage",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "shoe",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.1,
+            0.058,
+            0.12
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "carriage",
+      "replacement": null
+    },
+    {
+      "id": "link",
+      "slots": [
+        "nickel"
+      ],
+      "parent": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "solid",
+      "shapes": [
+        {
+          "id": "strut",
+          "type": "box",
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.026,
+            1,
+            0.026
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "intact": "link",
+      "replacement": null
+    }
+  ],
+  "sockets": [],
+  "slots": [
+    {
+      "id": "nickel",
+      "hex": "b6bbbf"
+    },
+    {
+      "id": "enamel",
+      "hex": "696e6c"
+    },
+    {
+      "id": "seal",
+      "hex": "202024"
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "levels": [
+    {
+      "bounds": [
+        0.4,
+        3.0896,
+        2.633
+      ],
+      "maxInstances": 16,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.4,
+        3.0896,
+        2.633
+      ],
+      "maxInstances": 64,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.4,
+        3.0896,
+        2.633
+      ],
+      "maxInstances": 320,
+      "eligible": false
+    }
+  ],
+  "guides": {
+    "version": 1,
+    "probe": 0.001,
+    "axis": [
+      0,
+      1,
+      0
+    ],
+    "swing": {
+      "entry": 1.531,
+      "storm": -1.531,
+      "french": 1.554
+    },
+    "travel": {
+      "patio": 0.84
+    },
+    "paths": {
+      "lower": [
+        [
+          2.0336,
+          0
+        ],
+        [
+          2.07275786,
+          0.00256654
+        ],
+        [
+          2.11124571,
+          0.01022225
+        ],
+        [
+          2.14840503,
+          0.02283614
+        ],
+        [
+          2.1836,
+          0.04019238
+        ],
+        [
+          2.21622843,
+          0.061994
+        ],
+        [
+          2.24573203,
+          0.08786797
+        ],
+        [
+          2.271606,
+          0.11737157
+        ],
+        [
+          2.29340762,
+          0.15
+        ],
+        [
+          2.31076386,
+          0.18519497
+        ],
+        [
+          2.32337775,
+          0.22235429
+        ],
+        [
+          2.33103346,
+          0.26084214
+        ],
+        [
+          2.3336,
+          0.3
+        ]
+      ],
+      "top": [
+        [
+          2.1336,
+          0
+        ],
+        [
+          2.21329751,
+          0.1015765
+        ],
+        [
+          2.27383021,
+          0.19943537
+        ],
+        [
+          2.31625677,
+          0.28999505
+        ],
+        [
+          2.34229852,
+          0.36994112
+        ],
+        [
+          2.35427648,
+          0.4366694
+        ],
+        [
+          2.35503963,
+          0.50488827
+        ],
+        [
+          2.34826099,
+          0.58500944
+        ],
+        [
+          2.33918264,
+          0.68256158
+        ],
+        [
+          2.33381738,
+          0.80317529
+        ],
+        [
+          2.3336,
+          0.91546255
+        ],
+        [
+          2.3336,
+          0.98618393
+        ],
+        [
+          2.3336,
+          1.04988677
+        ],
+        [
+          2.3336,
+          1.12487923
+        ],
+        [
+          2.3336,
+          1.22045453
+        ],
+        [
+          2.3336,
+          1.34145886
+        ],
+        [
+          2.3336,
+          1.45209896
+        ],
+        [
+          2.3336,
+          1.52187341
+        ],
+        [
+          2.3336,
+          1.58583574
+        ],
+        [
+          2.3336,
+          1.66143101
+        ],
+        [
+          2.3336,
+          1.75794113
+        ],
+        [
+          2.3336,
+          1.879755
+        ],
+        [
+          2.3336,
+          1.9886795
+        ],
+        [
+          2.3336,
+          2.05754959
+        ],
+        [
+          2.3336,
+          2.12006849
+        ],
+        [
+          2.3336,
+          2.18767086
+        ],
+        [
+          2.3336,
+          2.26258199
+        ],
+        [
+          2.3336,
+          2.34529703
+        ],
+        [
+          2.3336,
+          2.4336
+        ]
+      ]
+    }
+  }
+}
