@@ -26,16 +26,26 @@ add('world/findings/fix-routines-home-build-integration-1/shirt','shirt')
 const recovery='things/asset-pipeline/compatibility/recover'
 add(recovery,'exchange practice trail watcard')
 export {recipes}
+// Files an item exports outside the pipeline, with the arguments for each one.
+const held='assets/things/held-props-and-grips/',loads='tools/things/held-props-and-grips/loads.py'
+export const loose=new Map([
+  ['assets/things/door-handling/belt.glb',{script:'tools/things/door-handling/belt.py',args:[]}],
+  [held+'cup-qa.glb',{script:'tools/things/held-props-and-grips/cup.py',args:[]}],
+  [held+'loads-qa.glb',{script:loads,args:[]}],
+  ...['pedestrian','scholar','student'].map(style=>[held+'pack-'+style+'.glb',{script:loads,args:['--',style]}])
+])
 
 export async function rebuild(out,signal){
   const results={}
-  for(const script of new Set(recipes.values())){
-    const paths=Array.from(recipes).filter(([,s])=>s===script).map(([p])=>p)
+  const jobs=Array.from(new Set(recipes.values()),script=>({script,dir:script.slice(6,-3),
+    args:script.endsWith('/make.py')?['--',null]:[],paths:Array.from(recipes).filter(([,s])=>s===script).map(([p])=>p)}))
+  for(const [path,{script,args}] of loose)jobs.push({script,args,dir:path.slice(7,-4),paths:[path]})
+  for(const {script,dir,args,paths} of jobs){
     const inputs=[script]
     const archived=script==='tools/'+recovery+'.py'
     if(archived)inputs.push(...paths.map(p=>'public/'+p))
     if(script==='tools/arts-steps.py')inputs.push('src/arts-steps.ts')
-    if(script==='tools/porcellino.py')inputs.push('tools/models.py')
+    if(script==='tools/porcellino.py'||script===loads)inputs.push('tools/models.py')
     if(script.endsWith('/make.py'))inputs.push('tools/vehicles.py')
     if(inputs.includes('tools/vehicles.py'))inputs.push('tools/models.py')
     if(script==='tools/bench.py')inputs.push('public/assets/oak.webp')
@@ -43,7 +53,7 @@ export async function rebuild(out,signal){
     const digests=Object.fromEntries(inputs.map(p=>[p,sha(readFileSync(p))]))
     for(const attempt of ['first','second']){
       signal.throwIfAborted()
-      const cwd=resolve(out,attempt,script.slice(6,-3))
+      const cwd=resolve(out,attempt,dir)
       mkdirSync(join(cwd,'public/assets'),{recursive:true})
       for(const p of inputs){
         const dest=join(cwd,archived?p.replace('public/assets/','archive/'):p)
@@ -51,7 +61,7 @@ export async function rebuild(out,signal){
         copyFileSync(p,dest)
       }
       if(script==='tools/waste-station.py')symlinkSync(resolve('node_modules'),join(cwd,'node_modules'))
-      const child=spawn('blender',['-b','--factory-startup','--python-exit-code','1','-P',script,...(script.endsWith('/make.py')?['--',cwd]:[])],
+      const child=spawn('blender',['-b','--factory-startup','--python-exit-code','1','-P',script,...args.map(a=>a??cwd)],
         {cwd,env:{...process.env,BLEND_OUT:'',TMPDIR:cwd},stdio:['ignore','pipe','pipe']})
       let log=''
       for(const stream of [child.stdout,child.stderr])stream.on('data',b=>log+=b)
@@ -71,7 +81,7 @@ export async function rebuild(out,signal){
           if(attempt==='second'){
             row.shipped=unpack(readFileSync('public/'+path),true).canonical
             if(row.first.canonical&&row.first.canonical!==row.second.canonical)
-              row.changedStreams=differences(out,path,script)
+              row.changedStreams=differences(out,path,dir)
             row.matches=!archived&&!!row.first.canonical&&row.first.canonical===row.second.canonical&&row.second.canonical===row.shipped
           }
         }catch(e){row[attempt]={error:e.message}}

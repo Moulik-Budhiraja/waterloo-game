@@ -14,9 +14,9 @@ function stream({g,bin},idx){
   for(let i=0;i<accessor.count;i++)bin.copy(data,i*width,start+i*stride,start+i*stride+width)
   return data
 }
-export function differences(out,path,script){
+export function differences(out,path,dir){
   const file=path==='assets/shirt.glb'?'shirt.glb':'public/'+path
-  const [a,b]=['first','second'].map(attempt=>unpack(readFileSync(join(out,attempt,script.slice(6,-3),file)),true))
+  const [a,b]=['first','second'].map(attempt=>unpack(readFileSync(join(out,attempt,dir,file)),true))
   const changed=[]
   for(const [i,m] of a.g.meshes.entries())for(const [j,p] of m.primitives.entries()){
     const q=b.g.meshes[i]?.primitives[j]

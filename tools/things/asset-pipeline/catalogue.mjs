@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
 import {readdirSync,readFileSync,writeFileSync,mkdirSync,copyFileSync,unlinkSync,existsSync} from 'node:fs'
 import {join,dirname} from 'node:path'
 import {Matrix4,Vector3,Quaternion} from 'three'
@@ -9,13 +11,10 @@ import {conformance} from './conformance.mjs'
 import {recipes,rebuild} from './rebuild.mjs'
 import {reference} from './review.mjs'
 import {build} from './asset.mjs'
-import {key} from './fixtures.mjs'
+import {things,published,owners} from './owners.mjs'
 
 const court='assets/campus-bench.glb'
 const fields=['meshes','nodes','skins','animations','images']
-const models=[key,key+'-light']
-const owners=[...recipes,...models.flatMap(model=>
-  [0,1,2].map(i=>['assets/things/'+model+'/yellow-l'+i+'.glb','tools/things/'+model+'/build.py']))]
 const save=(path,value)=>writeFileSync(path,JSON.stringify(value,null,2))
 function walk(root,prefix=''){
   return readdirSync(join(root,prefix),{withFileTypes:true}).flatMap(d=>{
@@ -26,6 +25,8 @@ function walk(root,prefix=''){
 }
 function selectors(path,g){
   const roots=g.scenes[g.scene??0].nodes, groups=new Map()
+  // Items export one level to a file. Only the older files mix near and far roots.
+  if(path.startsWith(things))return [{id:path.split('/').pop().slice(0,-4),near:[...roots],far:[]}]
   for(const i of roots){
     const name=g.nodes[i].name??String(i)
     let id=path.split('/').pop().slice(0,-4)
@@ -39,8 +40,8 @@ function selectors(path,g){
   }
   return [...groups.values()]
 }
-function inspect(path,b){
-  const {g,bin,canonical}=unpack(b,true)
+function inspect(path,b,model){
+  const {g,bin,canonical}=unpack(b,!model)
   const nodes=Array(g.nodes.length).fill(null)
   function visit(i,parent,world){
     const n=g.nodes[i]
@@ -85,20 +86,24 @@ function inspect(path,b){
     record[level]={roots:record[level],triangles,draws}
   }
   assert(nodes.every(Boolean),'Unaccounted node')
-  return {...conformance(path,g,bin,nodes,records),sha256:sha(b),canonical,bytes:b.length,counts:Object.fromEntries(fields.map(k=>[k,g[k]?.length??0])),
+  return {...conformance(path,g,bin,nodes,records,model),sha256:sha(b),canonical,bytes:b.length,counts:Object.fromEntries(fields.map(k=>[k,g[k]?.length??0])),
     records,nodes,materials:g.materials??[],skins:g.skins??[],animations:g.animations??[],images:g.images??[],qualifiedReductions:[]}
 }
-export function scan(root='public',registry=owners){
-  const paths=walk(root),missing=[],duplicates=[],removed=[],errors=[],files=[]
+export function scan(root='public',registry,tools){
+  const found=registry?{errors:[]}:published(root,tools)
+  registry??=owners(found.models)
+  const paths=walk(root),missing=[],duplicates=[],removed=[],files=[],{errors}=found
   const counts=Object.fromEntries(fields.map(k=>[k,0]))
   for(const path of paths){
     const entries=registry.filter(([p])=>p===path)
     if(!entries.length)missing.push(path)
     if(entries.length>1)duplicates.push(path)
     try{
-      const data=inspect(path,readFileSync(join(root,path)))
+      const [,script=null,kind=entries.length?'legacy':null,model]=entries[0]??[]
+      const data=inspect(path,readFileSync(join(root,path)),model)
+      if(model&&data.sha256!==model.file.sha256)data.defects.push({reason:'Differs from its manifest'})
       for(const k of fields)counts[k]+=data.counts[k]
-      files.push({path,script:entries[0]?.[1]??null,...data})
+      files.push({path,script,kind,...model&&{model:model.key,level:model.level,reference:model.asset.reference},...data})
     }catch(e){errors.push({path,error:e.message})}
   }
   for(const [p] of registry)if(!paths.includes(p))removed.push(p)
@@ -109,7 +114,7 @@ export function courtTotals(){
   return ['near','far'].map(level=>records.reduce((sum,r)=>sum+r[level].triangles*({Backed:4,Backless:23,Table:9})[r.id],0))
 }
 export function fixture(out){
-  const root=join(out,'fixture'),registry=owners.filter(([p])=>[court,'cycles.glb'].includes(p))
+  const root=join(out,'fixture'),registry=[...recipes].filter(([p])=>[court,'cycles.glb'].includes(p))
   for(const [p] of registry){
     mkdirSync(dirname(join(root,p)),{recursive:true})
     copyFileSync('public/'+p,join(root,p))
@@ -128,6 +133,28 @@ export function fixture(out){
   assert.deepEqual(scan(root,[...registry,registry[0]]).duplicates,[registry[0][0]])
   assert.deepEqual(scan(root,registry),a)
 }
+// Rebuild every published model and compare it with the shipped files. A shared
+// build.mjs makes that comparison itself unless it is told to publish.
+async function compare(out,signal){
+  const {models}=published(),failed=new Map(),shared=Map.groupBy(models.filter(m=>m.script.endsWith('.mjs')),m=>m.script)
+  for(const {key} of models.filter(m=>m.script.endsWith('.py'))){
+    try{await build(key,join(out,'models',key),{compare:true,signal})}
+    catch(e){signal.throwIfAborted();failed.set(key,e.message)}
+  }
+  for(const [script,group] of shared){
+    const dir=join(out,'models',group[0].asset.item,'shared')
+    mkdirSync(dir,{recursive:true})
+    const child=spawn(process.execPath,[script,dir],{stdio:['ignore','ignore','pipe'],signal,killSignal:'SIGKILL'})
+    let log=''
+    child.stderr.on('data',b=>log+=b)
+    const [code]=await once(child,'close')
+    signal.throwIfAborted()
+    writeFileSync(join(dir,'build.log'),log)
+    if(code!==0)for(const {key} of group)failed.set(key,script+' exit '+code)
+  }
+  save(join(out,'models.json'),{checked:models.map(m=>m.key),failed:Object.fromEntries(failed)})
+  return failed
+}
 export async function audit(out,signal){
   const result=scan()
   save(join(out,'catalogue.json'),result)
@@ -145,11 +172,11 @@ export async function audit(out,signal){
   const entries=existsSync(registry)?JSON.parse(readFileSync(registry)).entries:[]
   const approvals=[]
   for(const file of result.files)for(const r of file.records){
-    const ref=file.path.includes('/court-bench')||file.path===court?'campus-bench':r.id.toLowerCase()
+    const ref=file.reference??(file.path===court?'campus-bench':r.id.toLowerCase())
     try{reference(entries,ref)}catch(e){approvals.push({path:file.path,id:r.id,ref,error:e.message})}
   }
   save(join(out,'pending.json'),approvals)
-  for(const model of models)await build(model,join(out,model.split('/')[1]),{compare:true,signal})
+  const rebuilt=await compare(out,signal)
   const checks=await rebuild(out,signal)
   const generated=await candidates(out,result,signal)
   const failures=[]
@@ -157,8 +184,9 @@ export async function audit(out,signal){
     const reasons=[]
     const check=checks[f.path]
     if(check&&!check.matches)reasons.push(check.script.endsWith('/recover.py')?'Missing independent source':'Rebuild mismatch')
+    if(rebuilt.has(f.model))reasons.push('Rebuild mismatch: '+rebuilt.get(f.model))
     if(f.defects.length)reasons.push('Geometry, texture or budget check failed')
-    if(!f.path.includes('/court-bench')){
+    if(f.kind==='legacy'){
       const candidate=generated.find(r=>r.id===f.path.replace(/\.glb$/,'').replaceAll('/','-'))
       if(candidate?.error)reasons.push(candidate.error)
       if(!candidate)reasons.push('Missing level candidates')

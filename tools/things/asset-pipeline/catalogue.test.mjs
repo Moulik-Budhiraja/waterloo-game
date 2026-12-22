@@ -30,13 +30,15 @@ test('intentional open bolt bases use their authored sheet declaration',()=>{
   assert(original.records.every(r=>r.near.bounds.length===2&&r.far.bounds.length===2))
 })
 
-import {readFileSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdtempSync,mkdirSync,cpSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
 import {compatible} from './compatibility/install.mjs'
 import {sha} from './measure.mjs'
 test('installed hulls and byte-sharing levels remain tied to their validated source',()=>{
   const rows=JSON.parse(readFileSync('public/assets/things/asset-pipeline/compatibility.json')).files
   const builds={}
-  const files=inventory.files.filter(f=>!f.path.includes('/court-bench'))
+  const files=inventory.files.filter(f=>f.kind==='legacy')
   assert.equal(files.length,rows.length)
   for(const [i,f] of files.entries()){
     assert.equal(rows[i].sha256,f.sha256)
@@ -69,4 +71,42 @@ test('legacy bindings reject stale inputs, archived exports and duplicate owners
   const f=data.files.find(r=>r.collision.length)
   f.collision.push(f.collision[0])
   assert.throws(()=>readCompatibility(data,f.path,f.sha256),/collision owner/)
+})
+test('a newly published model is owned by its build and stays out of the legacy set',t=>{
+  const root=mkdtempSync(join(tmpdir(),'catalogue-')),tools=join(root,'tools')
+  t.after(()=>rmSync(root,{recursive:true}))
+  const base='public/assets/things/',from=base+'asset-pipeline/court-bench'
+  const folder=key=>join(root,base,key),source=key=>join(tools,key)
+  function publish(key,script){
+    cpSync(from,folder(key),{recursive:true})
+    const [item,model]=key.split('/'),path=join(folder(key),'manifest.json')
+    writeFileSync(path,JSON.stringify({...JSON.parse(readFileSync(path)),item,model}))
+    mkdirSync(join(source(script),'..'),{recursive:true})
+    writeFileSync(source(script),'')
+  }
+  publish('street/far-bench','street/far-bench/build.py')
+  publish('street/stool','street/build.mjs')
+  const look=()=>scan(join(root,'public'),undefined,tools)
+  const paths=['far-bench','stool'].map(m=>[0,1,2].map(i=>'assets/things/street/'+m+'/yellow-l'+i+'.glb'))
+  let r=look()
+  const legacy=r.removed
+  assert.equal(legacy.filter(p=>p.startsWith('assets/things/street')).length,0)
+  for(const k of ['missing','duplicates','errors'])assert.deepEqual(r[k],[])
+  assert.deepEqual(r.files.map(f=>[f.path,f.kind,f.model,f.level,f.script]),[
+    ...paths[0].map((p,i)=>[p,'published','street/far-bench',i,source('street/far-bench/build.py')]),
+    ...paths[1].map((p,i)=>[p,'published','street/stool',i,source('street/build.mjs')])])
+  for(const f of r.files){assert.deepEqual(f.defects,[]);assert.equal(f.records.length,1)}
+  // Its level decides the budget, so the full model fails as a far level.
+  cpSync(join(folder('street/stool'),'yellow-l0.glb'),join(folder('street/stool'),'yellow-l2.glb'))
+  r=look()
+  assert.deepEqual(r.files.at(-1).defects.map(d=>d.field??d.reason),['triangles','draws','Differs from its manifest'])
+  cpSync(join(from,'yellow-l0.glb'),join(folder('street/stool'),'extra.glb'))
+  rmSync(join(folder('street/stool'),'yellow-l2.glb'))
+  r=look()
+  assert.deepEqual(r.missing,['assets/things/street/stool/extra.glb'])
+  assert.deepEqual(r.removed.filter(p=>!legacy.includes(p)),[paths[1][2]])
+  rmSync(source('street/far-bench/build.py'));rmSync(source('street/build.mjs'))
+  r=look()
+  assert.equal(r.missing.length,r.paths.length)
+  assert.deepEqual(r.errors.map(e=>e.error),['Missing build script','Missing build script'])
 })
