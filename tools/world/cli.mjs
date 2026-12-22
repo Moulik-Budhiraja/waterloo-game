@@ -168,7 +168,7 @@ async function main(){
   remove(job)
   return print(result)
  }
- case 'work':return print(await call('offers',await device()))
+ case 'work':return print(await call('offers',{...await device(),models:process.env.WORLD_MODELS?models:undefined}))
  case 'add':return print(await call(op,{tasks:JSON.parse(readFileSync(0,'utf8'))}))
  case 'depends':return print(await call(op,{id:args[0],deps:args.slice(1)}))
  case 'audit':case 'inspect':return print(await call(op,{id:args[0]}))
