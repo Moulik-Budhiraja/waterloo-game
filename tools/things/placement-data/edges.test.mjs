@@ -122,6 +122,19 @@ test('a split audit reads back exactly as a whole one, through edits, retirement
   split.build(limit)
   eq(parts(split.files()),[]);eq(split.read().audit,before)
 })
+test('a split audit rejects one source feature under two ids, as a whole one does',t=>{
+  const root=fixture(t)
+  for(const max of [0,limit]){
+    const s=survey(join(root,String(max)))
+    s.build(max)
+    const live=s.files()
+    // The source still lists the feature, now under a new ID.
+    s.rows[7].properties.id='renamed'
+    s.write({'post-7':{retired:{date:'2026-12-19',reason:'Fixture removal'}}})
+    assert.throws(()=>s.build(max),/duplicate alias/)
+    eq(s.files(),live)
+  }
+})
 test('a changed record rewrites its own audit part and an identical rebuild writes nothing',t=>{
   const s=survey(fixture(t))
   s.build()

@@ -140,6 +140,8 @@ export function resolve(config,observations,prior){
   }
   rows.sort((a,b)=>compare(a.id,b.id))
   for(const row of rows)if(row.replaces)check(rows.some(r=>r.id===row.replaces&&r.status==='retired'),'replacement target')
+  // A split audit is written without an index, so check the aliases here.
+  index(rows)
   return {records:rows,sources:{...prior?.sources,...sources},pending,decisions}
 }
 export function records(config,observations,prior){
