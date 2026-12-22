@@ -1,11 +1,11 @@
 import {advance} from './revisions.mjs'
 import {lane,offers} from './t3.mjs'
-import {effort,limit} from './policy.mjs'
+import {effort,limit,pick} from './policy.mjs'
 
 export const leaseMs=15*60_000
 const maxRun=60*60_000
-const names={astra:'Astra 6.3',opus:'Opus 5.5',fable:'Fable 5.2',neon:'Neon'}
-const label=(model,level)=>names[model]+' · '+(level[0].toUpperCase()+level.slice(1))
+const names={astra:'Astra 6.3',opus:'Opus 5.6',fable:'Fable 5.2',neon:'Neon'}
+const label=(model,level)=>[model].flat().map(m=>names[m]).join(' or ')+' · '+(level[0].toUpperCase()+level.slice(1))
 export const visual=t=>['build','place'].includes(t.role)
 const gameplay=t=>/^(?:fix-)?(?:system-.*-play|routines-.*-build|city-(?:delivery|drive|encounters))/.test(t.id)
 const playBrief=' Demonstrate free roam. Each input must express one ordinary action. Never bind an outcome like “shove and take” or “help move books” to a button. Resolve contact, ownership, sightlines, memory and interruptions from current world state. Let residents reveal actual needs in conversation before a separate offer and acceptance. Exercise a refusal or a miss, an interruption and a different response to the same input. Supply a replayable regression test, start coordinates, inputs, outcomes and evidence from the running game. Include three lines in your report beginning “Trigger:”, “Alternative:” and “Aftermath:” describing what you tried and observed.'
@@ -18,6 +18,7 @@ const allowedId=s=>valid(s,80)&&/^[a-zA-Z0-9_-]+$/.test(s)
 function requireThat(ok,message,status=400){
  if(!ok)throw Object.assign(Error(message),{status})
 }
+const choice=models=>Array.isArray(models)&&models.length>1&&new Set(models).size===models.length&&models.every(m=>Object.hasOwn(names,m))
 function graph(tasks){
  const byId=new Map(tasks.map(t=>[t.id,t]))
  requireThat(byId.size===tasks.length,'Duplicate task')
@@ -41,7 +42,7 @@ function graph(tasks){
 // an accepted spec releases its builds and a submitted build is final.
 // Evals of the guides, outside the board, decide whether the output is good.
 const steps=['spec','build']
-function create({place,releaseBlocker,id,title,instructions,role,deps=[],refs=[],view='approach',model='astra',pool='any',item,step,milestone}){
+function create({place,releaseBlocker,id,title,instructions,role,deps=[],refs=[],view='approach',models,model=models?.[0]??'astra',pool='any',item,step,milestone}){
  requireThat(allowedId(id)&&valid(title,120)&&valid(instructions,8000),'Missing or invalid task fields')
  requireThat(item===undefined||allowedId(item)&&steps.includes(step)&&(milestone===undefined||Number.isSafeInteger(milestone)&&milestone>=1&&milestone<=12),'Invalid wishlist item')
  requireThat(views.includes(view)&&['any','community','host'].includes(pool),'Invalid view or pool')
@@ -50,10 +51,11 @@ function create({place,releaseBlocker,id,title,instructions,role,deps=[],refs=[]
   requireThat(valid(place.name,80)&&[place.x,place.z].every(n=>Number.isFinite(n)&&Math.abs(n)<=10000),'Invalid place')
   place={name:place.name,x:place.x,z:place.z}
  }
+ requireThat(models===undefined||choice(models)&&models[0]===model,'Invalid model list')
  let level
- try{level=effort(role,model)}catch(e){requireThat(false,e.message)}
+ try{for(const m of models??[])effort(role,m);level=effort(role,model)}catch(e){requireThat(false,e.message)}
  const wish=item===undefined?{}:{item,step,...(milestone?{milestone}:{})}
- return {...(releaseBlocker===true?{releaseBlocker:true}:{}),...(place?{place}:{}),...wish,id,title,instructions,role,deps,refs,view,model,pool,level,owner:label(model,level),stage:'Pending',notes:instructions}
+ return {...(releaseBlocker===true?{releaseBlocker:true}:{}),...(place?{place}:{}),...wish,id,title,instructions,role,deps,refs,view,model,...(models?{models}:{}),pool,level,owner:label(models??model,level),stage:'Pending',notes:instructions}
 }
 export function board(state,now=Date.now()){
  const {byId,held}=graph(state.tasks)
@@ -99,7 +101,8 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
  const reset=(t,note)=>{
   delete t.lease;delete t.submission;delete t.audit;delete t.demo;delete t.context;delete t.comparison
   delete t.repairTicket
-  t.stage='Pending';t.notes=t.instructions;t.owner=label(t.model,t.level)
+  if(t.models){t.model=t.models[0];t.level=effort(t.role,t.model)}
+  t.stage='Pending';t.notes=t.instructions;t.owner=label(t.models??t.model,t.level)
   log(t,note)
  }
  for(const t of state.tasks)if(t.lease?.expires<=now)reset(t,'Claim expired. Available again.')
@@ -124,11 +127,11 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   requireThat(allowedId(machine)&&Number.isSafeInteger(slots)&&slots>=1&&slots<=capacity,'Invalid machine or slot count')
   const running=state.tasks.filter(({lease})=>lease?.admin===admin&&(admin||(lease.actor===actor&&lease.machine===machine)))
   const free=Math.max(0,slots-running.length)
-  if(op==='offers')return offers(board(state),admin,free)
+  if(op==='offers')return offers(board(state),admin,free,payload.models)
   requireThat(!state.world||payload.protocol===1,'Update the Waterloo Walk helper from GitHub before claiming work',409)
   if(!free)return []
   const {byId}=graph(state.tasks)
-  const eligible=state.tasks.filter(t=>t.stage==='Pending'&&(!id||t.id===id)&&models.includes(t.model)
+  const eligible=state.tasks.filter(t=>t.stage==='Pending'&&(!id||t.id===id)&&pick(t,models)
    &&(t.pool==='any'||t.pool===(admin?'host':'community'))&&t.deps.every(q=>byId.get(q).stage==='Done'))
   return eligible.slice(0,Math.min(free,count)).map(t=>{
    const token=crypto.randomUUID()
@@ -136,6 +139,8 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    t.lease={base:state.world?.head,worker,machine,actor,token,admin,play,expires:now+leaseMs,deadline:now+maxRun}
    // Advance only on actual host starts. Repeated polls must offer the same turn.
    if(admin&&lane(t)==='repair')state.repairTurn=(state.repairTurn??0)+1
+   // Record the model that does the work, not the task's default.
+   t.model=pick(t,models);t.level=t.models?effort(t.role,t.model):t.level
    t.stage='Running';t.owner=label(t.model,t.level)+(admin?'':' · Community')
    log(t,t.owner+' started work')
    const inputs=t.deps.map(q=>{const {id,title,notes}=byId.get(q);return {id,title,result:notes}})
@@ -237,6 +242,19 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
    log(t,summary)
   }
   return {retired:rows.map(t=>t.id)}
+ }
+ if(op==='models'){
+  requireThat(Array.isArray(payload.ids)&&payload.ids.length&&payload.ids.length<=1000&&choice(payload.models),'Expected task IDs and at least two models')
+  const rows=payload.ids.map(id=>state.tasks.find(t=>t.id===id))
+  requireThat(rows.every(t=>t?.item),'Only wishlist tasks can offer a choice of models',409)
+  // A task claimed since the planner read the board keeps its worker's model.
+  const open=rows.filter(t=>t.stage==='Pending')
+  try{for(const t of open)for(const m of payload.models)effort(t.role,m)}catch(e){requireThat(false,e.message)}
+  for(const t of open){
+   t.models=[...payload.models];t.model=t.models[0];t.level=effort(t.role,t.model);t.owner=label(t.models,t.level)
+   log(t,'Open to '+t.models.map(m=>names[m]).join(' or '))
+  }
+  return {models:open.map(t=>t.id)}
  }
  if(op==='record'){
   const item=create({...payload.task,pool:'host',role:'build',deps:[]})

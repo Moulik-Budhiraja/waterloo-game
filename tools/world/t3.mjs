@@ -1,4 +1,4 @@
-import {effort} from './policy.mjs'
+import {effort,pick} from './policy.mjs'
 
 // Fill deficits against live leases, even when only one slot opens. Borrow
 // any unused capacity immediately. Contributors keep their own machine budget.
@@ -71,11 +71,11 @@ function dispatch(tasks,ready,count,repairTurn){
  }
  return result
 }
-export function offers({tasks,hostLimit,repairTurn=0},host=false,available=host?hostLimit:tasks.length){
- const ready=tasks.filter(t=>t.ready&&t.pool!==(host?'community':'host')&&['astra','opus','fable'].includes(t.model))
+export function offers({tasks,hostLimit,repairTurn=0},host=false,available=host?hostLimit:tasks.length,models){
+ const ready=tasks.filter(t=>t.ready&&t.pool!==(host?'community':'host')&&['astra','opus','fable'].includes(pick(t,models)))
  const selected=host?dispatch(tasks,ready,available,repairTurn):ready.slice(0,available)
- return selected.map(({id,role,model})=>({
+ return selected.map(t=>[t.id,t.role,pick(t,models)]).map(([id,role,model])=>({
    id,target:model==='astra'?{providerInstanceId:'codex',model:'gpt-6.3-astra',options:{reasoningEffort:effort(role,model)}}
-    :{providerInstanceId:'claudeAgent',model:model==='fable'?'claude-fable-5-2':'claude-opus-5-5',options:{effort:effort(role,model)}}
+    :{providerInstanceId:'claudeAgent',model:model==='fable'?'claude-fable-5-2':'claude-opus-5-6',options:{effort:effort(role,model)}}
   }))
 }

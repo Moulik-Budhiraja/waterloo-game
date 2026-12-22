@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {apply,board} from '../tools/world/queue.mjs'
-import {load,validate,plan,stages,tasks,builder,lift} from '../tools/world/wishlist.mjs'
+import {load,validate,plan,stages,tasks,builder,lift,share} from '../tools/world/wishlist.mjs'
 import {lint,milestones} from '../tools/world/spec.mjs'
 import {lane,offers} from '../tools/world/t3.mjs'
 import {spec} from './spec-fixture.mjs'
@@ -176,4 +176,51 @@ test('Ralph starts ready builds before more specs',()=>{
  const tasks=rows.map(t=>({stage:'Pending',ready:true,...t}))
  tasks.find(t=>t.id==='spec-base').stage='Done';tasks.find(t=>t.id==='spec-base').ready=false
  assert.deepEqual(offers({tasks,hostLimit:10},true,1).map(t=>t.id),['build-base'])
+})
+test('systems, activities and interfaces are open to Astra or Opus and other kinds stay with Astra',()=>{
+ for(const kind of ['system','activity','ui','asset','landmark','mechanic','tech']){
+  const both=['system','activity','ui'].includes(kind),items=[item('x',[],{kind})]
+  const rows=plan(items,[])
+  const {add}=stages(items,[{...rows[0],stage:'Done'}],()=>spec(2))
+  assert.equal(add.length,2)
+  for(const t of [...rows,...add]){
+   assert.equal(t.model,'astra')
+   assert.deepEqual(t.models,both?['astra','opus']:undefined,kind+' '+t.id)
+  }
+ }
+})
+test('a worker that asks for Opus gets only work open to Opus, and the board records Opus',()=>{
+ const s=world(),items=[item('ui',[],{kind:'ui'}),item('model')]
+ apply(s,'add',{tasks:plan(items,[])},true)
+ const row=()=>s.tasks.find(t=>t.id==='spec-ui')
+ assert.equal(row().owner,'Astra 6.3 or Opus 5.6 · High')
+ for(const admin of [true,false]){
+  const offer=models=>apply(s,'offers',{worker:'w',models},admin)
+  assert.deepEqual(offer(['opus']),[{id:'spec-ui',target:{providerInstanceId:'claudeAgent',model:'claude-opus-5-6',options:{effort:'high'}}}])
+  assert.deepEqual(offer().map(t=>t.target.model),['gpt-6.3-astra','gpt-6.3-astra'])
+  assert.deepEqual(offer(['fable']),[])
+ }
+ const take=(id,models)=>apply(s,'claim',{worker:'w',protocol:1,id,models},true)
+ assert.deepEqual(take('spec-model',['opus']),[])
+ const [job]=take('spec-ui',['opus'])
+ assert.equal(job.model,'opus');assert.equal(row().owner,'Opus 5.6 · High')
+ // A released task is open to both again.
+ apply(s,'release',job,true)
+ assert.equal(row().model,'astra');assert.equal(row().owner,'Astra 6.3 or Opus 5.6 · High')
+ assert.equal(take('spec-ui')[0].model,'astra')
+})
+test('the planner opens tasks already on the board to both models once',()=>{
+ const s=world(),items=[item('sim',[],{kind:'system'}),item('busy',[],{kind:'system'}),item('model')]
+ apply(s,'add',{tasks:plan(items,[]).map(({models,...t})=>t)},true)
+ const ids=share(items,s.tasks)
+ assert.deepEqual(ids,['spec-sim','spec-busy'])
+ claim(s,'spec-busy')
+ const models=['astra','opus']
+ assert.throws(()=>apply(s,'models',{ids,models},false),/Maintainer/)
+ assert.throws(()=>apply(s,'models',{ids:['spec-sim'],models:['astra']},true))
+ assert.throws(()=>apply(s,'models',{ids:['spec-sim'],models:['astra','neon']},true))
+ assert.equal(s.tasks.find(t=>t.id==='spec-sim').models,undefined)
+ assert.deepEqual(apply(s,'models',{ids,models},true),{models:['spec-sim']})
+ assert.equal(s.tasks.find(t=>t.id==='spec-busy').models,undefined)
+ assert.deepEqual(share(items,s.tasks),[])
 })
