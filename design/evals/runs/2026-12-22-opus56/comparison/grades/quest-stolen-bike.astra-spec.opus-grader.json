@@ -1,0 +1,96 @@
+{
+ "case": "quest-stolen-bike",
+ "stage": "spec",
+ "author": "astra",
+ "letter": "B",
+ "grader": "claude-opus-5-6 high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 3,
+  "references": 3,
+  "direction": 4,
+  "fun": 3,
+  "buildability": 2,
+  "testability": 3
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "The confrontation has no playable resistance. A resolute thief refuses and leaves, with no speed, route, escape condition, cut-off or knock-down behaviour, and the spec puts a scripted chase out of scope. A fallen or grabbed bike is left to normal access rules, so one of the four routes in the wishlist line has little to play.",
+   "where": "Approach; Out of scope",
+   "guide": "curator",
+   "rule": "For every route the item names, specify what happens when the other person resists, including speeds, escape conditions and how the player can still succeed."
+  },
+  {
+   "severity": "major",
+   "what": "Watching a known thief is only a visibility test of 1.00 s within 12 m. The spec gives no schedule, rack-walking behaviour, awareness of being followed or destination, so the builder must invent the activity or ship a passive wait.",
+   "where": "Watching",
+   "guide": "curator",
+   "rule": "For any follow or watch activity, give the target's route, timing, awareness of the player and what the player gains at the end."
+  },
+  {
+   "severity": "major",
+   "what": "Until a market item exists, every complete bike is listed at CAD 120 and every bike missing a wheel at CAD 40, 60 game minutes after the theft. Price ignores the bike's value and condition, there is no haggling, and the identical price and timing make stolen bikes easy to recognise. The market items are not dependencies, so this fallback is what will ship.",
+   "where": "Listings",
+   "guide": "curator",
+   "rule": "Make fallback prices depend on the item's value and condition, and check that the fallback does not give away the hidden answer."
+  },
+  {
+   "severity": "major",
+   "what": "Seven milestones carry far more than an hour each. Milestone 3 joins search, offers, messages, meetings and stale-offer handling, milestone 5 joins stopping, inspection, four kinds of response and custody transfer, and milestone 7 joins citywide coverage, owner self-help, expiry, consequences, lifecycle and performance.",
+   "where": "Milestones",
+   "guide": "curator",
+   "rule": "Give each milestone one behaviour that can be shown on its own, and split any goal that lists more than two systems."
+  },
+  {
+   "severity": "major",
+   "what": "The checks depend on a visibility fixture, an independent recorder, forced traits and decisions and a failing save, but the spec does not name or describe the debug functions that provide them. Only the item's own openLoss, observe, advance, propose and readCase calls are named. Each numbered check also bundles several scenarios, so two testers would build different harnesses and could reach different results.",
+   "where": "Acceptance checks; Interfaces",
+   "guide": "curator",
+   "rule": "Name the debug functions and arguments every check uses, and give each scenario its own numbered check."
+  },
+  {
+   "severity": "minor",
+   "what": "The behaviour section is long unbroken paragraphs that mix rules, exceptions and boundary cases, with no tables or lists. Rules such as which holder yields, refuses or leaves are easy to miss.",
+   "where": "Behaviour and numbers",
+   "guide": "curator",
+   "rule": "Put outcome rules and thresholds in tables or lists, one rule per line."
+  },
+  {
+   "severity": "minor",
+   "what": "The only timing taken from a game is a phone turning to landscape for a selfie. The frame counts are right, but nothing was timed for stopping a rider, taking a bike or handing it over, which are the actions that matter here.",
+   "where": "References",
+   "guide": "curator",
+   "rule": "Time the reference footage for the item's main actions first."
+  },
+  {
+   "severity": "minor",
+   "what": "The spec gives two or three sample lines and no count of lines or variants for owners, sellers, riders or listings, so repeated losses will sound the same.",
+   "where": "Player experience; Coverage",
+   "guide": "curator",
+   "rule": "State how many lines and variants each kind of speaker needs and how soon a line may repeat."
+  },
+  {
+   "severity": "minor",
+   "what": "No expected frequency is given. Cases follow the theft system with no floor or cap, so a player may never see one or may meet many at once.",
+   "where": "Coverage",
+   "guide": "curator",
+   "rule": "State how often a typical player should meet the activity and how the item keeps to that rate."
+  },
+  {
+   "severity": "minor",
+   "what": "The stop call works only within 6 m, even for a moving cyclist. A rider at ordinary speed crosses that in a second or two, and the check hides the problem by riding at 1 m/s.",
+   "where": "Approach; check 5",
+   "guide": "curator",
+   "rule": "Test each interaction range at the target's normal speed, not at a slowed test speed."
+  },
+  {
+   "severity": "minor",
+   "what": "The performance check is tied to one named person's Mac mini, which a stranger cannot use.",
+   "where": "Art direction; check 8",
+   "guide": "curator",
+   "rule": "State a performance budget as hardware class and measured baseline that anyone can reproduce."
+  }
+ ],
+ "summary": "B is careful about custody, payment, identity, stale messages, reloads and expiry, and its owner search and return rules are clearer than most. The play itself is thin: the thief simply leaves, watching is a one-second visibility test and every fallback listing costs the same. Dense paragraphs, bundled checks with unnamed fixtures and oversized milestones would leave a builder guessing."
+}

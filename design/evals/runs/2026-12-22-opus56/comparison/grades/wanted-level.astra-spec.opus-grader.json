@@ -1,0 +1,96 @@
+{
+ "case": "wanted-level",
+ "stage": "spec",
+ "author": "astra",
+ "letter": "A",
+ "grader": "claude-opus-5-6 high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 3,
+  "references": 3,
+  "direction": 3,
+  "fun": 2,
+  "buildability": 3,
+  "testability": 3
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "A completed 911 call starts the search and its unseen timer at receipt, so a level 1 pursuit clears 24 s after the call. A cruiser travelling through real traffic will rarely arrive in that time, so most reported crimes end before the player sees any police.",
+   "where": "Behaviour and numbers, Evidence and escalation; Sight and time",
+   "guide": "curator",
+   "rule": "For any timer that runs while other actors travel, compare it with their real travel time and say whether it waits for the first one to arrive."
+  },
+  {
+   "severity": "major",
+   "what": "Each separate offence an officer sees adds a full level whatever its severity. Five minor trespass-level acts bring level 5, with the tactical team and every free unit (check 1 requires this), which is far from the proportionate Canadian response the police items describe.",
+   "where": "Behaviour and numbers, Evidence and escalation; check 1",
+   "guide": "curator",
+   "rule": "For every escalation rule, work out the result of repeating the mildest input many times and cap it where the outcome would be absurd."
+  },
+  {
+   "severity": "major",
+   "what": "Fast travel is allowed during a pursuit and only freezes the timer. The player can leave a chase for the other side of the city and wait out the clock while police search the old place. The wishlist item fast-travel-landing-rules says travel is refused or delayed while wanted.",
+   "where": "States and edge cases; check 8",
+   "guide": "curator",
+   "rule": "Search the whole wishlist for entries that mention this item's state and follow what they already promise."
+  },
+  {
+   "severity": "major",
+   "what": "The spec gives no sight range, view cone, recognition time, night range or weather effect, and leaves all of it to police-response, whose wishlist entry does not promise those values. The only fallback is the station officer's 10 m test. Being seen and hiding are the core of the item, so a builder or a later item must invent them.",
+   "where": "Behaviour and numbers, Sight and time; Interfaces",
+   "guide": "curator",
+   "rule": "When the feel of the item depends on perception, give ranges, cones, recognition times and light and weather effects, or a complete fallback, even if another item will own the sensor."
+  },
+  {
+   "severity": "major",
+   "what": "Only the level 2 time comes from GTA V. The other four times (24, 52, 67 and 82 s) and all five radii (60 to 360 m) are chosen, although the game's published dispatch data lists 30, 37.5, 45, 56.25 and 82.5 s and 145 to 850 m. The item asks for GTA V's timing.",
+   "where": "References; Behaviour and numbers",
+   "guide": "curator",
+   "rule": "Before choosing a value for a mechanic ported from a game, search for the game's published data files and measure every level or variant the item names."
+  },
+  {
+   "severity": "major",
+   "what": "Milestones 1 to 5, 7 and 8 are shown only through traces of synthetic inputs, and the checks say no visible actors, cars or buildings are needed. The player camera and wide view of each check therefore show a person standing still, and a builder can pass everything without one cruiser searching or one hiding place working in the game.",
+   "where": "Milestones; Acceptance checks",
+   "guide": "curator",
+   "rule": "Every milestone must change something the player can see or do in the running game, and the camera views in its checks must show that change."
+  },
+  {
+   "severity": "minor",
+   "what": "Roadblocks and spike strips are only counted. The spec does not say when, where or how far ahead they appear, how wide they are or how they behave, and leaves placement to police-response, whose wishlist line does not mention them.",
+   "where": "Behaviour and numbers",
+   "guide": "curator",
+   "rule": "When the item's wishlist line names a thing that no dependency promises, specify it here or name the hook and a fallback."
+  },
+  {
+   "severity": "minor",
+   "what": "An unseen change of clothes or vehicle only takes 25 percent off the timer. It does not make the player harder to recognise, so an officer who meets the disguised player identifies them just as before.",
+   "where": "Behaviour and numbers, Unseen changes",
+   "guide": "curator",
+   "rule": "Describe the benefit of a player action as something visible in the world as well as a change to a hidden timer."
+  },
+  {
+   "severity": "minor",
+   "what": "There is no source for the real place: nothing on Waterloo Regional Police units, their drone, pursuit rules or spike strip use. The only outside sources are a 2013 video and a wiki page last edited in 2016.",
+   "where": "References",
+   "guide": "curator",
+   "rule": "Cite at least one current local source for every real service or unit the item puts in the game."
+  },
+  {
+   "severity": "minor",
+   "what": "Most rules sit in long paragraphs with several conditions in each. Edge cases such as same-instant ordering, credit and observation gaps are easy to miss, and level values are not in a table.",
+   "where": "Behaviour and numbers; States and edge cases",
+   "guide": "curator",
+   "rule": "Put per-level values and state transitions in tables and keep each rule in its own sentence or bullet."
+  },
+  {
+   "severity": "minor",
+   "what": "The station milestone changes both pursuit cut-offs, adds the adapter, touch, custody and two regression replays, which is more than an hour of work.",
+   "where": "Milestones, Connect the station encounter",
+   "guide": "curator",
+   "rule": "Split a milestone that changes existing code and also updates its regression tests."
+  }
+ ],
+ "summary": "The bookkeeping is unusually exact: event ordering, deduplication, late replies, saving and the migration of the existing station officer are all settled, and its one GTA V measurement is correct to the frame. It specifies a hidden service more than a chase. Sight is left to another item, reported crimes usually clear before police arrive, five trivial acts bring out every unit, and most milestones show nothing in the game."
+}

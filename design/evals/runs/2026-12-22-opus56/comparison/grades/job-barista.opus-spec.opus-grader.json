@@ -1,0 +1,96 @@
+{
+ "case": "job-barista",
+ "stage": "spec",
+ "author": "opus",
+ "letter": "B",
+ "grader": "claude-opus-5-6 high",
+ "scores": {
+  "completeness": 4,
+  "concreteness": 5,
+  "references": 4,
+  "direction": 4,
+  "fun": 5,
+  "buildability": 3,
+  "testability": 4
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "Several milestones are well over an hour. Milestone 3 has six models plus a two-arm solve, milestone 8 has fourteen sounds, milestone 10 has two models, sign-in, pay, performance, pooled tips, save and reload and every early ending, and milestone 1 joins two venues, a new camera mode, coworker avoidance and a whole test interface. Builders will rush or leave parts out.",
+   "where": "Milestones",
+   "guide": "curator",
+   "rule": "Estimate minutes for each model, sound, system and check in a milestone and split any milestone whose total passes sixty."
+  },
+  {
+   "severity": "minor",
+   "what": "Weekday class rushes run on every date except December 20 to January 10. Reading week, exams, holidays and term breaks are not handled, and rain and snow are not mentioned as affecting or not affecting customers.",
+   "where": "Customers and rush; States and edge cases",
+   "guide": "curator",
+   "rule": "State the behaviour for each kind of calendar day and for each weather type, even when it is no change."
+  },
+  {
+   "severity": "minor",
+   "what": "A shift leases the clock at 10 to 30 clock minutes per real minute, while the game now runs in real time. The spec does not say what happens to traffic, transit and residents' schedules elsewhere while the clock runs fast.",
+   "where": "Time; Interfaces",
+   "guide": "curator",
+   "rule": "When an item changes a global value, list the systems that read it and how each behaves during the change."
+  },
+  {
+   "severity": "minor",
+   "what": "The station camera, prompts and duty test are added by editing src/camera.ts, src/actions.ts and src/connections.ts, instead of first asking for a hook through feature-modules or interaction-arbitration.",
+   "where": "Interfaces",
+   "guide": "curator",
+   "rule": "Name the shared hook for each change outside the item's folder and give direct edits only as the fallback."
+  },
+  {
+   "severity": "minor",
+   "what": "Two coffee sources, for shot time and for seconds of air by drink, were read only as search summaries. The spec says so, but they support core numbers.",
+   "where": "References",
+   "guide": "curator",
+   "rule": "Open every source you cite and replace any that cannot be opened."
+  },
+  {
+   "severity": "minor",
+   "what": "It says holding each button without finesse still makes a drinkable latte. By its own formulas a grinder held past the ring to 22 g gives a shot score of about 0.14, which caps the drink at 0.45 or bad, and unlimited steaming boils over.",
+   "where": "Beginners; Grind, tamp and shot; Milk",
+   "guide": "curator",
+   "rule": "Run the described beginner and expert inputs through the formulas and correct any claim they contradict."
+  },
+  {
+   "severity": "minor",
+   "what": "Equipment damage is not covered. Nothing says what happens to an order or shift if the machine, grinder or counter is broken, or how the new models split for destruction.",
+   "where": "States and edge cases; Art direction",
+   "guide": "curator",
+   "rule": "For every new object, say how it breaks, what stops working and who repairs it."
+  },
+  {
+   "severity": "minor",
+   "what": "CEIT and Browsers are listed as open and used in the last milestone, but the author did not measure them. The builder must find stand points, anchors and queue places.",
+   "where": "Coverage; Milestones",
+   "guide": "curator",
+   "rule": "Measure every instance a milestone promises to finish, or mark it as waiting."
+  },
+  {
+   "severity": "minor",
+   "what": "The new two-group machine replaces one of a matching pair of three-group props while the coworker keeps the other, so two unlike machines stand side by side, and the swap happens only while the player is on shift.",
+   "where": "Art direction",
+   "guide": "curator",
+   "rule": "When replacing one of a matching set, say how the rest of the set changes and whether the swap is visible."
+  },
+  {
+   "severity": "minor",
+   "what": "At about 6,360 words the spec is over the 6,000-word limit.",
+   "where": "Whole spec",
+   "guide": "curator",
+   "rule": "Count the words before submitting and cut to 6,000 or fewer."
+  },
+  {
+   "severity": "minor",
+   "what": "Some view checks rest on judgement, such as all moving parts reading as separate shapes and both surfaces looking dirty, with no measurement or reference picture.",
+   "where": "Acceptance checks 5 and 26",
+   "guide": "curator",
+   "rule": "Give each visual check a measurable condition or a named image to compare with."
+  }
+ ],
+ "summary": "The spec finds that the chase camera fails behind the counter and replaces it with a readable hands view, then gives a skill with real depth: dose, grind drift, stream colour, pitcher depth and heat. Its formulas, tables, fixed cameras and named test controls held up when recomputed and rendered in the game, and it compresses a shift to about 20 minutes. The main risk is overloaded milestones, with smaller gaps for the academic calendar, damage and the global clock."
+}

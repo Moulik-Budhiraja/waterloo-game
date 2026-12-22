@@ -1,0 +1,11 @@
+{
+ "case": "wanted-level",
+ "grader": "opus",
+ "letters": {
+  "A": "astra",
+  "B": "opus"
+ },
+ "preferred": "opus",
+ "strength": "clear",
+ "why": "B gives a builder the sight, disguise, search, indoor and roadblock rules that make a chase work, on GTA V's own times and radii, with checks that show it in the game. A is tighter on event ordering, saving and the existing station officer, but it leaves sight to another item and has rules that play badly, such as reports that clear in 24 s before police arrive and fast travel out of a chase. B's mistaken 5 s steady phase is a small fix by comparison."
+}

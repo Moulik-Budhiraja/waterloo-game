@@ -1,0 +1,11 @@
+{
+ "case": "quest-stolen-bike",
+ "grader": "opus",
+ "letters": {
+  "A": "opus",
+  "B": "astra"
+ },
+ "preferred": "opus",
+ "strength": "clear",
+ "why": "A gives a builder numbers for all four routes in the wishlist line, including following a thief, haggling, a test ride, a chase and a knock-down, with tables, forced-draw checks and timings I confirmed in the footage. B handles transactions, stale state and the owner's schedule more rigorously, but leaves the confrontation and the watching thin and bundles its milestones and checks. A's missing owner timing and return meeting place are easier to fill than B's missing play."
+}

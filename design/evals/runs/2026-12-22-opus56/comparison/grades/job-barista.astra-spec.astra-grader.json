@@ -1,0 +1,82 @@
+{
+ "case": "job-barista",
+ "stage": "spec",
+ "author": "astra",
+ "letter": "A",
+ "grader": "gpt-6.3-astra high",
+ "scores": {
+  "completeness": 4,
+  "concreteness": 4,
+  "references": 4,
+  "direction": 5,
+  "fun": 4,
+  "buildability": 3,
+  "testability": 4
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "When a collection save fails, the cup stays reserved for retry. The deadline, closing and shift relief rules can meanwhile void the sale or transfer the order. There is no decision about which result wins or who owns the pending payment and task. Retrying an uncommitted collection after a void can charge a customer who left.",
+   "where": "Receipt, memory and close, lines 57–61, and States and edge cases, lines 69–75",
+   "guide": "curator",
+   "rule": "Trace a failed transaction through a deadline, closure, handover and reload, and give each pending record exactly one terminal outcome and owner."
+  },
+  {
+   "severity": "major",
+   "what": "Normal relief transfers waiting tickets and parked cups but gives no destination for a dosed handle, a carried cup or a called cup in transit. A resident worker could inherit a ticket with no usable prop, while the former worker keeps it. Reload also requires the old worker and shift for rebinding.",
+   "where": "States and edge cases, lines 71–75, and Interfaces, lines 83–89",
+   "guide": "curator",
+   "rule": "For every preparation stage, say which ticket, prop, reservation, deadline and work credit pass to the next worker or are released on a shift change."
+  },
+  {
+   "severity": "minor",
+   "what": "The relative paths climb four or five levels. From the guide's design/specs/ID.md location they miss the wishlist, room code and scale asset, although the named files exist.",
+   "where": "References, lines 12 and 17, Interfaces, lines 83–85, and Art direction, line 103",
+   "guide": "curator",
+   "rule": "Resolve repository links from the final spec location and verify that they point to the named files."
+  },
+  {
+   "severity": "minor",
+   "what": "The parked cup is 0.59 m sideways and 0.84 m forward from B, about 35.1° off the scripted heading. That exceeds the 30° interaction cone if the cup is the target. Neither the lift anchor nor an aim adjustment is specified. The existing espresso model also has a static cup under each group, with no instruction for fitting the live cup during the pull.",
+   "where": "Working space and controls, lines 33, 43 and 49–53, and checks 4 and 10",
+   "guide": "curator",
+   "rule": "Trace each reach from the scripted pose to an explicit target, checking distance, angle and clearance against existing props through contact."
+  },
+  {
+   "severity": "minor",
+   "what": "An early grinder release leaves the handle docked, but the state list omits docked and says only discrete stages survive reload. A player who reloads here has no defined next press or stock hold. The equivalent interruption after taking the pitcher and before opening steam also needs a saved state.",
+   "where": "Controls and contact, lines 45–51, and States and edge cases, line 71",
+   "guide": "curator",
+   "rule": "Include every stable pause between inputs in the state list and specify the first valid input and stock reservation after reload."
+  },
+  {
+   "severity": "minor",
+   "what": "The nearer waiting spot is assigned first. The next customer must pass that person to reach the farther spot, and the first customer must then leave through the same pickup approach. The spec gives priority to collection but no passing waypoint or recovery for the second customer if the first blocks their path. Check 6 starts after both are already in place.",
+   "where": "Working space and arrivals, lines 35–39, and checks 2 and 6",
+   "guide": "curator",
+   "rule": "Trace two consecutive arrivals through occupied waiting positions and pickup, including the passing route and the event that releases each position."
+  },
+  {
+   "severity": "minor",
+   "what": "The eligibility rule requires a valid route but also declares missing routes at eligible cafés a failure. Filtering first can hide those failures. Only Health is measured, and the Pilot substitution cannot exercise another counter layout. The checkout also contains CEIT, Browsers and Evergreen equipment worth classifying even if staffing is unknown.",
+   "where": "Coverage, lines 97–99, and check 10",
+   "guide": "curator",
+   "rule": "Count candidates before checking routes and assets, list each existing candidate's disposition, and test one differently shaped counter as well as missing bindings."
+  },
+  {
+   "severity": "minor",
+   "what": "The last hour combines two-district binding, an autonomous worker for every preparation step, touch regression, a registry audit and performance profiling. Earlier hours also assume fluid effects and receipt recovery services beyond the guaranteed task blocks.",
+   "where": "Milestones 5, 9 and 10, lines 117–122",
+   "guide": "curator",
+   "rule": "Budget the fallback work in each hour and demonstrate autonomous play at one bar before the separate coverage and profiling pass."
+  },
+  {
+   "severity": "minor",
+   "what": "Several branches need fixture details. There is no call to create a blocked route, seed an unacknowledged receipt or force the manager to be present. The second call at 300 ms falls in 450 ms recovery and cannot test the three-second speech limit. The performance run does not define the renderer baseline or machine for the CPU threshold precisely enough for comparison.",
+   "where": "Acceptance checks 2, 6–8 and 10, lines 128–152",
+   "guide": "curator",
+   "rule": "Specify callable fixture controls, expected events for ignored and accepted repeats, and a reproducible baseline and measurement environment for each budget."
+  }
+ ],
+ "summary": "The spec connects a short, legible drink routine to real counter positions, customer memory and shift reporting. Its strongest details are the release boundaries, sensory cues and protection of normal purchases. The builder still has to decide how unfinished work changes hands and how a pending collection survives a competing cancellation."
+}

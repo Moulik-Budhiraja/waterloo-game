@@ -1,0 +1,89 @@
+{
+ "case": "phone-shell",
+ "stage": "spec",
+ "author": "astra",
+ "letter": "B",
+ "grader": "gpt-6.3-astra high",
+ "scores": {
+  "completeness": 4,
+  "concreteness": 4,
+  "references": 4,
+  "direction": 4,
+  "fun": 4,
+  "buildability": 3,
+  "testability": 4
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "Connections.open stays true with a raised phone. Splitting the Controls guard leaves the separate cycle enable predicate in src/main.ts:197 testing !city.open. In src/cycles.ts:266 that sets a mounted rider's speed to zero. The ION passenger replay misses this, and there is no explicit mounted-cycle policy or handling of its F and R bindings.",
+   "where": "States and edge cases, Migration and checks 7–8 (lines 62–64, 88, 135–136)",
+   "guide": "curator",
+   "rule": "For each riding mode trace the open flag through the actual movement and shortcut handlers, separate mounting from continued motion, and test an already moving rider."
+  },
+  {
+   "severity": "major",
+   "what": "Sixteen 120 × 248 px faces require 476,160 pixels before padding. The 512 × 512 atlas has only 262,144 pixels and fits four columns by two rows. The required sixteen simultaneous public screens cannot meet the stated resolution and memory budget.",
+   "where": "Art direction and check 9 (lines 106, 137)",
+   "guide": "curator",
+   "rule": "Show the padded tile packing and recalculate the texture bytes at the exact instance cap used by the coverage test."
+  },
+  {
+   "severity": "minor",
+   "what": "The inset must wait for visible glass, yet it must remain usable if surface binding fails. No event distinguishes a visible hand without working glass, and closed or a queued reopen can wait forever if hand-free never arrives. P before the initial grant is also undefined.",
+   "where": "Raise and lower, States and edge cases and Interfaces (lines 32–36, 58–66, 75, 80)",
+   "guide": "curator",
+   "rule": "Trace cancellation before grant, a pose with no renderable surface, and a missing release event through bounded recovery and a fresh request."
+  },
+  {
+   "severity": "minor",
+   "what": "The general rule cancels movement over 8 px into scrolling and discards release outside the original target. The 48 px Unlock swipe usually leaves that target. The intended exception needs to retain capture until release and define what happens after crossing the threshold and returning.",
+   "where": "One press, Lock and home and check 3 (lines 40–44, 52, 131)",
+   "guide": "curator",
+   "rule": "Specify which recognizer owns the pointer after tap slop is exceeded and how intentional drags override release-inside and scroll rules."
+  },
+  {
+   "severity": "minor",
+   "what": "Availability is recomputed for Home but the fate of an active, loading or suspended app whose predicate turns false is unspecified. Unregister and whole-device revocation are covered separately. The session contract also omits how a new notification destination is delivered to an already retained app.",
+   "where": "Lock and home, States and edge cases and Interfaces (lines 52–54, 66, 78–82)",
+   "guide": "curator",
+   "rule": "Define how a registered app loses eligibility in each lifecycle state and how a retained session accepts or rejects a fresh destination."
+  },
+  {
+   "severity": "minor",
+   "what": "The fallback asks for a separate Mobile attachment but gives no anchor, pose, local orientation or mapping for the existing beveled Screen mesh. The supplied Mobile contains four 188-triangle meshes. The one-draw, zero-triangle allowance only makes sense relative to a handset already supplied by the hand feature, and the comparison baseline is not specified.",
+   "where": "Interfaces and art direction (lines 75, 80, 102–106)",
+   "guide": "curator",
+   "rule": "Give the interim handset an attachment transform and face mapping and state exactly which geometry is present on both sides of the performance comparison."
+  },
+  {
+   "severity": "minor",
+   "what": "Milestone 7 combines context-sensitive legacy actions, unavailable-device recovery, conversation focus, movement, riding and replay migrations across several systems. Milestone 8 adds all public displays and lifecycle and performance verification. Neither group is credibly scoped to one verified hour.",
+   "where": "Milestones 6–8 (lines 117–119)",
+   "guide": "curator",
+   "rule": "Budget each service migration, movement mode and replay family independently and split combined integration work into demonstrable hours."
+  },
+  {
+   "severity": "minor",
+   "what": "The global 60 ms hold overlaps a second P at visible plus 50 ms for an immediate grant. Movement has no numeric fallback pace, and the timed app, alert and service-loss fixtures lack explicit trigger points or a clock tied to foreground milliseconds. No close camera checks the actual face through page changes, despite the small projected glass in chase and wide views.",
+   "where": "Acceptance checks 1, 3–5, 7 and 9 (lines 125–137)",
+   "guide": "curator",
+   "rule": "Synchronize foreground and simulation clocks, give nonoverlapping release times and fault triggers, and verify small in-world text from a fixed close camera in addition to the normal and wide recordings."
+  },
+  {
+   "severity": "minor",
+   "what": "The March Nintendo guide redirects to the South African storefront. The linked Steam event is SteamOS 3.7.8 release notes and does not establish an overlay shortcut. The island feature page and PlayStation guidance still support the broader design. The local links also climb five directories and would miss the repository root from design/specs.",
+   "where": "References (lines 12–16)",
+   "guide": "curator",
+   "rule": "Follow redirects to the actual cited passage, replace unrelated targets and resolve repository links relative to the final spec location."
+  },
+  {
+   "severity": "minor",
+   "where": "Migration (line 90)",
+   "what": "Keeping the old counter actions outside the grid still retains the direct Take without paying choice in Connections.phone. Interaction arbitration chooses an input handler but does not by itself remove a theft outcome from the phone.",
+   "guide": "curator",
+   "rule": "When migrating legacy menus, identify each outcome button that conflicts with the direction and name the ordinary world action and owner that will replace it."
+  }
+ ],
+ "summary": "The device-scoped permissions, read confirmation, app lifecycle and treatment of existing services give a builder a clear route through most failure cases. The cycle guard would still stop a rider and the public atlas cannot fit the promised faces. The hand fallback and integration milestones need tighter instructions."
+}

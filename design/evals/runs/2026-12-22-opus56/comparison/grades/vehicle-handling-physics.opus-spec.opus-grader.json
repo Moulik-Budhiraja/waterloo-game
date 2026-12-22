@@ -1,0 +1,75 @@
+{
+ "case": "vehicle-handling-physics",
+ "stage": "spec",
+ "author": "opus",
+ "letter": "B",
+ "grader": "claude-opus-5-6 high",
+ "scores": {
+  "completeness": 4,
+  "concreteness": 5,
+  "references": 4,
+  "direction": 4,
+  "fun": 5,
+  "buildability": 3,
+  "testability": 4
+ },
+ "defects": [
+  {
+   "severity": "minor",
+   "what": "Check 27 asks every row to pitch 2 to 5 degrees over a 0.15 m step. Lifting one axle of the 6.2 m bus by 0.15 m gives only 1.4 degrees, so the bus will probably fail a correct build. The States section limits the claim to cars.",
+   "where": "Acceptance checks, 27",
+   "guide": "curator",
+   "rule": "Work out each expected range for the largest and smallest variant before writing \"every\" in a check."
+  },
+  {
+   "severity": "minor",
+   "what": "The Nova Bus page opens, but the length, width, 244 in wheelbase and 12.45 m turning radius are not in the page it now serves, so the basis for the bus row cannot be confirmed from the link.",
+   "where": "References, Nova Bus LFS",
+   "guide": "curator",
+   "rule": "Link the exact document that holds each figure and open it once more before submitting."
+  },
+  {
+   "severity": "minor",
+   "what": "There is no engine-off, empty-fuel or dead-battery state. Condition only goes down to 0.4 of torque, and the spec does not say what the model does when vehicle-framework reports no power.",
+   "where": "States and edge cases, Condition, and Interfaces, Used",
+   "guide": "curator",
+   "rule": "List every state a dependency can report, including off, empty and missing, and give the response to each."
+  },
+  {
+   "severity": "minor",
+   "what": "Three milestones hold more than an hour of work. Milestone 5 has torque curves, converter, gearbox, reverse, drive split, slip caps, burnout and the electric row. Milestone 7 ports the wall, traffic and pedestrian contacts into Driving.step. Milestone 9 joins surfaces, steps, shader attributes and righting a car.",
+   "where": "Milestones 5, 7 and 9",
+   "guide": "curator",
+   "rule": "Count the separate mechanisms in each milestone and split any that has more than three."
+  },
+  {
+   "severity": "minor",
+   "what": "The lean and dive tier covers only drivers in traffic.visible. Transit buses drawn by src/buses.ts are not mentioned, so the buses players see most may still corner flat, although a leaning city bus is named in the item.",
+   "where": "Coverage, Tiers",
+   "guide": "curator",
+   "rule": "List every system that already draws a moving vehicle and say which tier each one uses."
+  },
+  {
+   "severity": "minor",
+   "what": "The fallback surface table covers asphalt, paving, grass and one snow value. Gravel and ice have no number until other items ship, and snow jumps to 0.30 at a threshold instead of blending as wetness does.",
+   "where": "Surface grip",
+   "guide": "curator",
+   "rule": "Give a fallback value for every surface and weather state the direction page or dependent items mention, with no steps between them."
+  },
+  {
+   "severity": "minor",
+   "what": "Terrain that has not loaded is handled only as a non-finite height, and restarting after a failed or late load is not described beyond a second spawn returning the live vehicle.",
+   "where": "States and edge cases, Bad numbers and Streaming",
+   "guide": "curator",
+   "rule": "For anything that loads, say what the vehicle does while its ground is missing and when a late result arrives."
+  },
+  {
+   "severity": "minor",
+   "what": "The handbrake turn timings come from a phone filming a television, with hands covering part of the car, so the frame counts are less certain than the text suggests.",
+   "where": "References, VVaby",
+   "guide": "curator",
+   "rule": "Prefer direct screen captures for timings and state the uncertainty when only a filmed screen is available."
+  }
+ ],
+ "summary": "Twelve labelled vehicle rows based on real cars, a table of expected results and a response timeline leave very little for a builder to invent. In my simplified model the rear grip bias, steering limit and slide catch keep the car rows catchable, and the player gets a handbrake, visible steering and wheel travel, and traffic that leans. The weaknesses are a few overfull milestones, one check the bus will probably fail and some missing states such as engine off."
+}

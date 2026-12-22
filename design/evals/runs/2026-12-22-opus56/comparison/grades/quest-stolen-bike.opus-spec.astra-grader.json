@@ -1,0 +1,131 @@
+{
+ "case": "quest-stolen-bike",
+ "stage": "spec",
+ "author": "opus",
+ "letter": "A",
+ "grader": "gpt-6.3-astra high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 3,
+  "references": 4,
+  "direction": 3,
+  "fun": 4,
+  "buildability": 2,
+  "testability": 3
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "The owner appears at the empty rack when the case opens, even for an unseen overnight theft. The player-thief branch says the owner is unaware. There is no discovery event, search duration or rule for finding the student again after they leave.",
+   "where": "Opening a case, The known thief, Interfaces (48–50, 106–108, 204)",
+   "guide": "curator",
+   "rule": "Separate the loss from the owner's discovery and specify how the player can reach the owner before and after the first encounter."
+  },
+  {
+   "severity": "major",
+   "what": "A real theft can occur at any rack and involve any thief. The spec never links that person, the tip, the 16 regular racks and the stash containing this frame. Picking a nearby resident by honesty does not establish a known history, a matching routine or a reachable stash.",
+   "where": "The known thief, Interfaces, Coverage (106–121, 204, 224–226)",
+   "guide": "curator",
+   "rule": "Trace every lead from the witness's knowledge through the actual culprit's schedule to the current location of the missing object, including a case with no valid lead."
+  },
+  {
+   "severity": "major",
+   "what": "The theft dependency already promises later sales. The original fate can still schedule a sale, stripping, relisting or automatic recovery after a purchase, seizure or return. No rule designates a single publisher or invalidates pending moves, so the bike can be taken back after the player pays.",
+   "where": "Where the bike goes, Listings, Moves, Police (54–64, 94, 141, 160–166, 184)",
+   "guide": "curator",
+   "rule": "For every deferred change, give the required current owner, holder, revision and case state, cancellation rules and the order of simultaneous changes."
+  },
+  {
+   "severity": "major",
+   "what": "A sale is final at 0.50 s and the seller releases at 0.80 s, yet reload discards an unfinished handover. Loading at 0.60 s has two readings. A test ride also changes holder only at the alarm boundary, with no complete deposit, early return, crash or interrupted ride settlement.",
+   "where": "Meeting, Riding off, Paying, Reload (98–102, 164–166, 186)",
+   "guide": "curator",
+   "rule": "Trace custody, funds, collateral and emitted events before and after each contact, including a save failure, reload, early return and interruption."
+  },
+  {
+   "severity": "major",
+   "what": "Hold E to inspect and press E to mount share a target and range without a priority or decision time. The required legible serial has no position, size or viewing treatment. A builder must decide whether holding the key after consent starts a ride or reveals the number.",
+   "where": "Meeting and Taking a fallen bike (98–102, 164, 170, 206)",
+   "guide": "curator",
+   "rule": "Resolve competing uses of one input on a single timeline and specify how each required piece of evidence becomes readable from the player camera."
+  },
+  {
+   "severity": "major",
+   "what": "A request at 21:00 cannot yield a meeting both 1–6 hours ahead and within 09:00–20:00. There is no next-day, unreachable-site or no-slot outcome, or rule for a sale while the seller is waiting.",
+   "where": "Meeting (98), Acceptance checks 9–12",
+   "guide": "curator",
+   "rule": "Check scheduling constraints over the full day, provide a fallback when their intersection is empty and revalidate the goods at the meeting."
+  },
+  {
+   "severity": "major",
+   "what": "Evidence adds a report and serial flag without defining whose records were matched, when a report becomes known or what happens with a false serial. A wrong bike always gives zero even if a matching mark and report have already contributed. Repeated calls can also reroll surrender without any new evidence.",
+   "where": "Talking to the rider, Wrong bike, Interfaces (125–131, 180, 213)",
+   "guide": "curator",
+   "rule": "Define what each actor knows, distinguish resemblance from verified identity and say when an encounter decision can be drawn again."
+  },
+  {
+   "severity": "major",
+   "what": "A stripped bike is an explicit return outcome, but the only detailed handoff starts with dismounting and half of owners then mount. A destroyed or sunken bike becomes damaged police property. No custody or closure sequence explains how a seized or unrideable frame reaches the student or how irrecoverable loss ends.",
+   "where": "Afterwards, Giving it back, People go missing (145–156, 172–186)",
+   "guide": "curator",
+   "rule": "Walk through a full recovery and closure for each physical condition and intermediary, including missing parts and permanent destruction."
+  },
+  {
+   "severity": "major",
+   "what": "M2 scripts and fits more than a dozen markings and a cut lock. M4 builds a phone page and a photo renderer with cache and failure handling. M12 combines both cities, remaining text and profiling. These are implausible one-hour tasks even before testing.",
+   "where": "Interfaces, Milestones 2, 4, 5, 10 and 12 (203–220, 253–264)",
+   "guide": "curator",
+   "rule": "Budget each milestone for its asset count, host integration and verification before scheduling it."
+  },
+  {
+   "severity": "minor",
+   "what": "The UW inventory has a 10 December 2026 record edit, later than the stated November cutoff. Both inventory totals check out. UW reports 432 recoveries from over 5,400 reports across all routes. That supports an approximate overall rate, while assigning 8% specifically to unaided recovery of dumped bikes is a design choice.",
+   "where": "References and Where the bike goes (13, 19, 64)",
+   "guide": "curator",
+   "rule": "Check the latest record edit and label any conversion from an aggregate statistic to a specific gameplay outcome as a design choice."
+  },
+  {
+   "severity": "minor",
+   "what": "At a $200 ask and a $170 floor, a $100 offer produces a $150 counter that the seller's floor rule then rejects. Counter precision, ties and the eventual binding price need a rule.",
+   "where": "Price (70–82)",
+   "guide": "curator",
+   "rule": "Run a complete negotiation at both floor extremes and make every quoted counter payable under the acceptance and rounding rules."
+  },
+  {
+   "severity": "minor",
+   "what": "Three simultaneous listed bikes of different families require at least nine rows to include two matches each. The winter draw permits five. The spec gives no source of eligible look-alikes when supply runs short, and many chosen frequencies lack a play rationale.",
+   "where": "Listings and Coverage (86–94, 224–230)",
+   "guide": "curator",
+   "rule": "Check simultaneous cases against minimum market supply and explain how each chosen distribution behaves when real inventory is sparse."
+  },
+  {
+   "severity": "minor",
+   "what": "Declining and ignoring have no explicit relationship or mood consequence, and the player-thief reward rule can overlap an ordinary undamaged return and cash offer. The quest contract requires distinct consequences.",
+   "where": "Afterwards and States and edge cases (145–156, 174–180)",
+   "guide": "curator",
+   "rule": "Specify precedence, stacking and once-only memory effects for every combination of promise, neglect, wrongdoing and return."
+  },
+  {
+   "severity": "minor",
+   "what": "The tail walk defaults to 13:00 outside the stated window, the stash test omits the owner's permission, and the test ride omits consent and the sight timer. The 60-day run asks to view an off-screen requested theft without a separate observer setup. Several results depend on unspecified overrides.",
+   "where": "Acceptance checks 3, 12–15, 19–23 (276–297)",
+   "guide": "curator",
+   "rule": "Define a complete reusable fixture for every branch, including permissions, times, forced draws, observer visibility and timed inputs."
+  },
+  {
+   "severity": "minor",
+   "what": "Three retries after the initial photo failure differ from three total tries in the check. The performance comparison never fixes the three cases' positions or triggers a photo render, so the most expensive scene may never be sampled.",
+   "where": "Acceptance checks 7–8 and 25 (280–281, 298)",
+   "guide": "curator",
+   "rule": "Count attempts including the initial request and prescribe the visible workload, cache state, timed render and sampling method for performance checks."
+  },
+  {
+   "severity": "minor",
+   "what": "The checker's whitespace count gives 6,118 words, above the guide's 6,000-word limit even though the structural checker accepts it.",
+   "where": "Whole document",
+   "guide": "curator",
+   "rule": "Apply the stated word limit using the checker's word-count method even when its error threshold is more permissive."
+  }
+ ],
+ "summary": "Distinctive marks, misleading listings, a patient tail and a plausible innocent buyer make the investigation memorable. The physical bike and money can follow contradictory paths after a sale or reload, and the builder must invent the link between a theft and the known suspect. Several milestones combine more asset, integration and verification work than fits an hour."
+}

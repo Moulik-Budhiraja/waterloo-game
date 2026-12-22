@@ -1,0 +1,11 @@
+{
+ "case": "vehicle-handling-physics",
+ "grader": "astra",
+ "letters": {
+  "A": "astra",
+  "B": "opus"
+ },
+ "preferred": "astra",
+ "strength": "slight",
+ "why": "I would hand A to a builder because its force and gearing rules reproduce the six straight-line targets and it explains how to recover from interrupted ownership and terrain loss. B gives better measured targets for how driving should feel, but leaves critical wheel and drivetrain decisions open and maps full touch input to the handbrake. A still needs fixes for visible wheel travel, safe exits and the legacy speed regression."
+}
