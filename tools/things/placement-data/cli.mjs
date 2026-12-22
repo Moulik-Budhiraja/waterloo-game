@@ -1,9 +1,12 @@
 import fs from 'node:fs'
 import {join,resolve,dirname,isAbsolute} from 'node:path'
+import {Readable} from 'node:stream'
+import {pipeline} from 'node:stream/promises'
 import {fileURLToPath} from 'node:url'
 import {observations} from './adapters.mjs'
 import {requireValue as check,shape} from './geometry.mjs'
-import {validate,records,key,json,hash,unique} from './records.mjs'
+import {validate,resolve as reconcile,key,json,hash,unique,compare} from './records.mjs'
+import {pack,reader,partFile,pieces,limit} from './audit.mjs'
 import {touched,bounds,intersects} from '../../../src/things/placement-data/spatial.ts'
 
 // JSON.parse validates the syntax. Check decoded member names before accepting its last-key wins result.
@@ -53,10 +56,11 @@ function current(paths,owner,family){
     check(c.file===c.x+'_'+c.z+'_'+c.digest+'.json'&&/^[a-f0-9]{64}$/.test(c.digest)&&Number.isInteger(c.x)&&Number.isInteger(c.z),'cell path')
     check(hash(fs.readFileSync(safe(paths.p,c.file)))===c.digest,'cell digest '+c.file)
   }
-  const audit=read(safe(paths.audit,revision+'.json'),m.auditDigest)
-  return {revision,...m,audit}
+  const index=read(safe(paths.audit,revision+'.json'),m.auditDigest)
+  const audit=reader(index,p=>read(safe(paths.audit,partFile(p)),p.digest))
+  return {revision,...m,audit,auditFiles:[revision+'.json',...(index.parts??[]).map(partFile)]}
 }
-function compile(paths,owner,family,previous){
+function compile(paths,owner,family,previous,max){
   const config=read(safe(paths.t,'family.json'))
   check(config.owner===owner&&config.family===family,'family mismatch')
   validate(config)
@@ -75,7 +79,7 @@ function compile(paths,owner,family,previous){
       counts.sources[input.source]=(counts.sources[input.source]??0)+input.count
     }catch(e){throw Error(input.file+' row/input '+e.message)}
   }
-  const audit=records(config,all,previous?.audit)
+  const audit=reconcile(config,all,previous?.audit)
   const cells=new Map()
   for(const row of audit.records){
     for(const f of ['city','variant','confidence','status']){
@@ -92,17 +96,21 @@ function compile(paths,owner,family,previous){
       for(const o of row.evidence)c.sources[o.source]=config.sources[o.source]
     }
   }
-  const files=new Map(),auditBytes=json(audit)
-  const m={version:1,owner,family,counts,coverage,auditDigest:hash(auditBytes),cells:[]}
+  // Keep digests here and write each file's text when it is staged. A city
+  // family's files do not fit in memory together.
+  const files=new Map()
+  const {index,parts,full}=pack(audit,previous?.audit,max),auditText=json(index)
+  const m={version:1,owner,family,counts,coverage,auditDigest:hash(auditText),cells:[]}
   for(const c of [...cells.values()].sort((a,b)=>a.x-b.x||a.z-b.z)){
-    const {x,z}=c,bytes=json(c),digest=hash(bytes),file=x+'_'+z+'_'+digest+'.json'
-    files.set(file,bytes)
+    const {x,z}=c,text=()=>json(c),digest=hash(text()),file=x+'_'+z+'_'+digest+'.json'
+    files.set(file,{digest,text})
     m.cells.push({x,z,file,digest})
   }
-  const revision=hash(json(m))
-  files.set(revision+'.json',auditBytes)
-  files.set('manifest.json',json({...m,revision}))
-  return {files,revision,audit,counts}
+  const revision=hash(json(m)),manifest=json({...m,revision})
+  for(const p of parts)files.set(partFile(p),{audit:true,digest:p.digest,text:p.text})
+  files.set(revision+'.json',{audit:true,digest:m.auditDigest,text:()=>auditText})
+  files.set('manifest.json',{digest:hash(manifest),text:()=>manifest})
+  return {files,revision,full,counts}
 }
 const mkdir=p=>fs.mkdirSync(p,{recursive:true})
 const remove=p=>fs.rmSync(p,{force:true,recursive:true})
@@ -113,28 +121,32 @@ function publish(paths,result,previous,beforeSwitch){
   let switched=false
   try{
     mkdir(p);mkdir(audit)
-    for(const [file,bytes] of result.files){
+    const moves=[]
+    for(const [file,f] of result.files){
+      const dest=safe(f.audit?audit:p,file)
+      if(file!=='manifest.json'&&fs.existsSync(dest)){
+        check(hash(fs.readFileSync(dest))===f.digest,'existing digest '+dest)
+        continue
+      }
       const temp=join(stage,file)
-      fs.writeFileSync(temp,bytes)
-      check(fs.readFileSync(temp,'utf8')===bytes,'stage verify '+file)
+      fs.writeFileSync(temp,f.text())
+      check(hash(fs.readFileSync(temp))===f.digest,'stage verify '+file)
+      if(file!=='manifest.json')moves.push([temp,dest])
     }
     // Persist both file sets before moving anything. A killed writer may leave
     // either manifest live, so recovery subtracts whichever one actually won.
-    const candidates=[...result.files.keys(),...(previous?.cells??[]).map(c=>c.file)]
-    if(previous)candidates.push(previous.revision+'.json')
+    const candidates=[...result.files].map(([file,{digest}])=>({file,digest}))
+    for(const {file,digest} of previous?.cells??[])candidates.push({file,digest})
+    // The index is named by revision. Everything else is named by its digest.
+    for(const file of previous?.auditFiles??[])candidates.push({file,digest:file===previous.revision+'.json'?previous.auditDigest:file.slice(-69,-5)})
     fs.writeFileSync(join(stage,'switch.tmp'),json(candidates))
     fs.renameSync(join(stage,'switch.tmp'),join(stage,'switch.json'))
-    for(const [file,bytes] of result.files){
-      if(file==='manifest.json')continue
-      const dest=safe(file===result.revision+'.json'?audit:p,file)
-      if(fs.existsSync(dest))check(fs.readFileSync(dest,'utf8')===bytes,'existing digest '+dest)
-      else {fs.renameSync(join(stage,file),dest);added.push(dest)}
-    }
+    for(const [temp,dest] of moves){fs.renameSync(temp,dest);added.push(dest)}
     beforeSwitch?.()
     fs.renameSync(join(stage,'manifest.json'),manifest)
     switched=true
     for(const c of previous?.cells??[])if(!result.files.has(c.file))remove(safe(p,c.file))
-    if(previous)remove(safe(audit,previous.revision+'.json'))
+    for(const file of previous?.auditFiles??[])if(!result.files.has(file))remove(safe(audit,file))
   }finally{
     if(!switched)for(const f of added)remove(f)
     remove(stage)
@@ -144,17 +156,19 @@ function recover(paths,live){
   const {stage,audit,p}=paths
   if(!fs.existsSync(stage))return
   const journal=safe(stage,'switch.json')
-  const keep=new Set(live?[...live.cells.map(c=>c.file),live.revision+'.json']:[])
-  if(fs.existsSync(journal))for(const file of read(journal)){
+  const keep=new Set(live?[...live.cells.map(c=>c.file),...live.auditFiles]:[])
+  if(fs.existsSync(journal))for(const entry of read(journal)){
+    // A writer from before the split journalled names alone.
+    const {file,digest}=typeof entry==='string'?{file:entry,digest:entry.slice(-69,-5)}:entry
     if(file==='manifest.json'||keep.has(file))continue
-    const isAudit=/^[a-f0-9]{64}\.json$/.test(file)
+    const isAudit=/^([a-f0-9]{2}_)?[a-f0-9]{64}\.json$/.test(file)
     check(isAudit||/^-?\d+_-?\d+_[a-f0-9]{64}\.json$/.test(file),'invalid recovery file')
     const dest=safe(isAudit?audit:p,file)
-    if(fs.existsSync(dest)&&hash(fs.readFileSync(dest))===file.slice(-69,-5))fs.unlinkSync(dest)
+    if(fs.existsSync(dest)&&hash(fs.readFileSync(dest))===digest)fs.unlinkSync(dest)
   }
   remove(stage)
 }
-export function run(action,owner,family,{root=process.cwd(),beforeSwitch}={}){
+export function run(action,owner,family,{root=process.cwd(),beforeSwitch,max=limit}={}){
   const paths=getPaths(root,owner,family)
   let locked=false
   try{
@@ -172,10 +186,10 @@ export function run(action,owner,family,{root=process.cwd(),beforeSwitch}={}){
       try{fs.linkSync(claim,paths.lock);locked=true}finally{fs.unlinkSync(claim)}
     }
     const previous=current(paths,owner,family)
-    const result=compile(paths,owner,family,previous)
+    const result=compile(paths,owner,family,previous,max)
     if(action==='check')check(result.revision===previous?.revision,'output differs')
     if(action==='build'&&result.revision!==previous?.revision)publish(paths,result,previous,beforeSwitch)
-    return action==='inspect'?{counts:result.counts,...result.audit}:{revision:result.revision,counts:result.counts}
+    return action==='inspect'?{counts:result.counts,...result.full()}:{revision:result.revision,counts:result.counts}
   }catch(e){throw Error(owner+'/'+family+' '+paths.t+'/family.json row/field '+e.message,{cause:e})}
   finally{if(locked)fs.unlinkSync(paths.lock)}
 }
@@ -183,19 +197,21 @@ export function readFamily(owner,family,{root=process.cwd(),audit=false}={}){
   const paths=getPaths(root,owner,family)
   const m=current(paths,owner,family)
   check(m,'missing manifest')
+  const full=audit?m.audit.whole():undefined,records=[]
   const convert=p=>typeof p[0]==='number'?p.map(x=>x/100):p.map(convert)
-  const rows=m.audit.records.filter(r=>audit||r.status==='active').map(r=>({...r,
+  for(const p of full?[full]:m.audit.each())for(const r of p.records)if(audit||r.status==='active')records.push(r)
+  const rows=records.sort((a,b)=>compare(a.id,b.id)).map(r=>({...r,
     anchor:convert(r.anchor),geometry:{...r.geometry,coordinates:convert(r.geometry.coordinates)},
     source:m.audit.sources[r.positionSource]}))
-  const ids=new Map(rows.map(r=>[r.id,r]))
+  const ids=new Map(rows.map(r=>[r.id,r])),aliases=new Map(rows.flatMap(r=>r.aliases.map(a=>[json(a),r])))
   const index=new Map()
   for(const c of m.cells){
     const data=read(safe(paths.p,c.file),c.digest)
-    index.set(c,data.rows)
+    index.set(c,data.rows.map(({id,geometry})=>({id,geometry})))
   }
-  return {revision:m.revision,coverage:m.coverage,audit:audit?m.audit:undefined,
+  return {revision:m.revision,coverage:m.coverage,audit:full,
     rows:()=>rows,get:id=>ids.get(id)??ids.get(owner+'/'+family+'/'+id),
-    byAlias:(source,feature,part='')=>ids.get(m.audit.aliases[json({source,feature:String(feature),part})]),
+    byAlias:(source,feature,part='')=>aliases.get(json({source,feature:String(feature),part})),
     query(rect){
       const r=bounds(rect),found=new Set()
       for(const [c,list] of index){
@@ -206,6 +222,6 @@ export function readFamily(owner,family,{root=process.cwd(),audit=false}={}){
     }}
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  try{console.log(json(run(...process.argv.slice(2,5))).trimEnd())}
+  try{await pipeline(Readable.from(pieces(run(...process.argv.slice(2,5)))),process.stdout,{end:false});console.log()}
   catch(error){console.error(error.message);process.exitCode=1}
 }

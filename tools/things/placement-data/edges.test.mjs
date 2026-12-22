@@ -2,9 +2,11 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join} from 'node:path'
+import {spawnSync} from 'node:child_process'
 import {parse,run,readFamily} from './cli.mjs'
-import {example,add,save,point,folder,controlsFor} from './examples.mjs'
-import {dates} from './records.mjs'
+import {example,add,save,point,folder,controlsFor,snapshot} from './examples.mjs'
+import {dates,json,hash} from './records.mjs'
+import {pieces,limit} from './audit.mjs'
 import {aerial} from './adapters.mjs'
 import {shape,project} from './geometry.mjs'
 import {bounds,intersects,touched} from '../../../src/things/placement-data/spatial.ts'
@@ -84,4 +86,93 @@ test('symlinks, disappearance and damaged cells fail closed',t=>{
   const {cells}=JSON.parse(fs.readFileSync(join(out,'manifest.json')))
   fs.appendFileSync(join(out,cells[0].file),' ')
   assert.throws(()=>readFamily('probe-a','bins',{root}),/digest/)
+})
+// Any audit passes a limit of zero, so these split a small family the way a city family splits.
+function survey(root,count=60){
+  const rows=Array.from({length:count},(_,i)=>({id:'post-'+i,geometry:point([i*20,5]),properties:{id:'post-'+i}}))
+  const audit=join(folder(root,'probe-a','posts'),'audit')
+  const write=(decisions={})=>{
+    const f=example('probe-a','posts')
+    add(f,'props',snapshot,'survey',rows,rows.length,{variant:'post'},{map:{id:'id'}})
+    f.family.decisions=decisions
+    save(root,'probe-a','posts',f)
+  }
+  write()
+  return {rows,audit,write,
+    build:(max=0)=>run('build','probe-a','posts',{root,max}),
+    read:(all=true)=>readFamily('probe-a','posts',{root,audit:all}),
+    files:()=>Object.fromEntries(fs.readdirSync(audit).sort().map(f=>[f,fs.statSync(join(audit,f),{bigint:true}).mtimeNs]))}
+}
+const parts=files=>Object.keys(files).filter(f=>/^[a-f0-9]{2}_[a-f0-9]{64}\.json$/.test(f))
+test('a split audit reads back exactly as a whole one, through edits, retirement and a return to one file',t=>{
+  const root=fixture(t),split=survey(join(root,'split')),whole=survey(join(root,'whole'))
+  const retire={'post-7':{retired:{date:'2026-12-19',reason:'Fixture removal'}}}
+  const steps=[s=>{},s=>{s.rows[3].geometry=point([61,5]);s.write()},s=>{s.rows[3].geometry=point([60,5]);s.write()},s=>s.write(retire)]
+  for(const step of steps){
+    for(const [s,max] of [[split,0],[whole,limit]]){step(s);s.build(max)}
+    eq(split.read().audit,whole.read().audit)
+    eq(split.read(false).rows(),whole.read(false).rows())
+    eq(Object.keys(whole.files()).length,1)
+    eq(Object.keys(split.files()).length,parts(split.files()).length+1)
+    run('check','probe-a','posts',{root:join(root,'split'),max:0})
+  }
+  eq(split.read().audit.history['probe-a/posts/post-3'].length,2)
+  eq(split.read().audit.history['probe-a/posts/post-7'].map(s=>s.row.status).sort(),['active','retired'])
+  const before=split.read().audit
+  split.build(limit)
+  eq(parts(split.files()),[]);eq(split.read().audit,before)
+})
+test('a changed record rewrites its own audit part and an identical rebuild writes nothing',t=>{
+  const s=survey(fixture(t))
+  s.build()
+  const first=s.files()
+  assert(parts(first).length>40)
+  s.build();eq(s.files(),first)
+  s.rows[3].geometry=point([61,5]);s.write();s.build()
+  const next=s.files(),kept=parts(next).filter(f=>f in first)
+  eq(kept.length,parts(first).length-1);eq(parts(next).length,parts(first).length)
+  for(const f of kept)eq(next[f],first[f])
+})
+test('a writer killed on either side of the switch leaves only the live audit files',t=>{
+  const root=fixture(t),s=survey(root)
+  s.build()
+  const kill=(max,after)=>spawnSync(process.execPath,['--input-type=module','-e',`import fs from 'node:fs'
+    import {run} from ${JSON.stringify(new URL('cli.mjs',import.meta.url).href)}
+    const rename=fs.renameSync
+    if(${after})fs.renameSync=(from,to)=>{rename(from,to);if(to.endsWith('/manifest.json'))process.exit(42)}
+    run('build','probe-a','posts',{max:${max},beforeSwitch(){if(!${after})process.exit(42)}})`],{cwd:root})
+  const move=x=>{s.rows[3].geometry=point([x,5]);s.write()}
+  let x=60,dead
+  for(const after of [false,true])for(const max of [0,limit]){
+    const live=s.read().revision
+    move(++x);dead=kill(max,after)
+    eq(dead.status,42);eq(s.read().revision!==live,after)
+    // The next build differs from both the abandoned revision and the live one.
+    move(++x);s.build()
+    const {revision}=s.read(),index=JSON.parse(fs.readFileSync(join(s.audit,revision+'.json')))
+    eq(Object.keys(s.files()),[revision+'.json',...index.parts.map(p=>p.id+'_'+p.digest+'.json')].sort())
+  }
+  // A writer from before the split journalled names without digests.
+  const stage=join(root,'..','.placement-'+hash(join(fs.realpathSync(root),'tools/things/probe-a/placements/posts')))
+  const stale=json({abandoned:true}),name='0_0_'+hash(stale)+'.json',out=join(root,'public/assets/things/probe-a/placements/posts')
+  assert(!fs.existsSync(stage))
+  fs.mkdirSync(stage);fs.writeFileSync(join(stage,'switch.json'),json([name,'manifest.json']))
+  fs.writeFileSync(join(out,name),stale)
+  fs.writeFileSync(join(s.audit,'../.writer'),String(dead.pid))
+  s.build()
+  assert(!fs.existsSync(join(out,name))&&!fs.existsSync(stage))
+})
+test('a damaged, missing or misplaced audit part fails closed',t=>{
+  const s=survey(fixture(t))
+  s.build()
+  const [a,b]=parts(s.files()).map(f=>join(s.audit,f)),bytes=fs.readFileSync(a)
+  fs.appendFileSync(a,' ')
+  assert.throws(()=>s.read(false),/digest/);assert.throws(()=>s.build(),/digest/)
+  fs.copyFileSync(b,a);assert.throws(()=>s.read(),/digest/)
+  fs.unlinkSync(a);assert.throws(()=>s.read(),/ENOENT/)
+  fs.writeFileSync(a,bytes);eq(s.read().rows().length,60)
+})
+test('an audit prints the same bytes in pieces as in one string',()=>{
+  for(const v of [{},[],{b:[],a:{}},{b:[{d:1,c:[1,2]},'x'],a:{z:{y:null}},c:undefined,e:0},[1,{b:2,a:1}]])
+    eq([...pieces(v)].join('')+'\n',json(v))
 })
