@@ -73,7 +73,7 @@ export async function rebuild(out,signal){
       writeFileSync(join(cwd,'build.log'),log)
       for(const path of paths){
         const file=join(cwd,path==='assets/shirt.glb'?'shirt.glb':'public/'+path)
-        const row=results[path]??={script,inputs:digests}
+        const row=results[path]??={script,dir,inputs:digests}
         try{
           if(code!==0||!existsSync(file))throw Error('Blender exit '+code+' or missing export')
           const b=readFileSync(file)

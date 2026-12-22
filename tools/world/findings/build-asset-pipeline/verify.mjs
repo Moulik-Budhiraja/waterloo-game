@@ -12,7 +12,7 @@ for(const field of ['duplicates','removed','missing','errors'])assert.deepEqual(
 const changed=[]
 for(const [path,r] of Object.entries(builds)){
   if(r.matches)continue
-  const changes=r.first.canonical!==r.second.canonical?differences(seven,path,r.script):[]
+  const changes=r.first.canonical!==r.second.canonical?differences(seven,path,r.dir):[]
   changed.push({path,script:r.script,first:r.first,second:r.second,shipped:r.shipped,
     streams:[...new Set(changes.map(c=>c.key))],affectedPrimitives:changes.length})
 }
@@ -56,7 +56,7 @@ if(turns){
   for(const f of inventory.files){
     for(const r of f.records)for(const level of ['near','far']){
       if(!r[level].roots.length)continue
-      for(const l of f.path.includes('/court-bench')?[0]:[0,1,2])
+      for(const l of f.kind==='legacy'?[0,1,2]:[0])
         expected.add(JSON.stringify([f.path,r.id,level,l]))
     }
   }
