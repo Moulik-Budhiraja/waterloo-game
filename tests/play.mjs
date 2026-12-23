@@ -1,5 +1,6 @@
 import {plazaShortcut} from './plaza-shortcut.mjs'
 import {startup} from './startup.mjs'
+import {aim,use} from './aim.mjs'
 import {approachBag,contact} from './contact.mjs'
 import {check,leafView,seats,solidView,sweep} from './leaf-view.mjs'
 import assert from 'node:assert/strict'
@@ -68,15 +69,16 @@ async function lunchMemory(p,type,gift=false){
     await p.evaluate(()=>{walk.freeze();return walk.go(246.28,-244.24,-1.15,.19)})
     await advance(p,5)
   }
+  const id=await p.evaluate(()=>walk.city.stops[1].id)
   const ask=async()=>{
     // A pedestrian can cross between us while Morgan finishes eating.
     for(let attempt=0;attempt<8;attempt++){
-      await p.keyboard.press('e')
-      if((await panel()).toUpperCase().startsWith('MORGAN H.')){
+      if(await aim(p,id+'/talk')){
+        await p.keyboard.press('e')
+        assert.match(await panel(),/^MORGAN H\./i)
         await choose('What are you up to?')
         return
       }
-      await choose('Leave')
       await advance(p,30)
     }
     assert.fail('Could not reach Morgan')
@@ -87,10 +89,9 @@ async function lunchMemory(p,type,gift=false){
   await choose('I could pick something up')
   await choose('Maybe another time')
   assert.equal((await data()).work,undefined)
-  const id=await p.evaluate(()=>walk.city.stops[1].id)
   const label=type==='bowl'?'rice bowl':'coffee'
   const deliver=async()=>{
-    await p.keyboard.press('e')
+    await use(p,id+'/talk')
     await choose(gift?'Offer '+label:'Deliver order')
   }
   if(!gift){
@@ -114,7 +115,7 @@ async function lunchMemory(p,type,gift=false){
     w.chase.place(yaw,.162)
     w.update(0,true);w.render()
   },type)
-  await p.keyboard.press('e')
+  await use(p,type+'/serve')
   await advance(p,55)
   const cost=type==='bowl'?12:3
   assert.equal((await data()).item?.type,type)
@@ -133,7 +134,7 @@ async function lunchMemory(p,type,gift=false){
     await choose('See you around')
   }
   if(gift){
-    await p.keyboard.press('e')
+    await use(p,id+'/talk')
     const button=await p.getByRole('button',{name:'Offer '+label,exact:true}).elementHandle()
     await button.click()
     await advance(p,40)
@@ -206,6 +207,7 @@ async function cityLife(p){
     await w.go(57.8,58.1,1.438)
     return w.city.state.data.cash
   })
+  const [sender,receiver]=await p.evaluate(()=>walk.city.stops.slice(0,2).map(s=>s.id+'/talk'))
   await p.keyboard.press('p')
   await choose('Find work')
   await choose('Food delivery')
@@ -219,7 +221,7 @@ async function cityLife(p){
     w.chase.place(r.yaw,.162)
     w.update(0,true);w.render()
   })
-  await p.keyboard.press('e')
+  await use(p,'coffee/serve')
   await advance(p,53)
   assert.equal(await p.evaluate(()=>walk.city.state.data.cash),start-3)
   await screens(p,'purchase')
@@ -227,7 +229,7 @@ async function cityLife(p){
     const w=walk,q=w.city.state.data.work.customer
     await w.go(q.x+.9,q.z+1.2,.6435,.19)
   })
-  await p.keyboard.press('e')
+  await use(p,sender)
   await screens(p,'delivery')
   await choose('Deliver order')
   await advance(p,115)
@@ -238,14 +240,14 @@ async function cityLife(p){
   await advance(p,26)
   await p.evaluate(()=>walk.chase.zoom(-800))
   await advance(p,38)
-  await p.keyboard.press('e')
+  await use(p,sender)
   await choose('Deliver order')
   await advance(p,65)
   await screens(p,'offer')
   await choose('Leave')
   await advance(p,60)
   assert.deepEqual(await p.evaluate(()=>[walk.city.state.data.cash,walk.city.state.data.item?.type,walk.city.meals.size]),[start-3,'coffee',0])
-  await p.keyboard.press('e')
+  await use(p,sender)
   await choose('Deliver order')
   // Check every tick across receipt, including the exact first paid frame.
   let paid=false
@@ -283,7 +285,7 @@ async function cityLife(p){
   await advance(p,1500)
   assert.equal(await p.evaluate(()=>walk.city.meals.size),0)
   await p.evaluate(()=>walk.go(258.817325,-246.919818,2.061,.3))
-  await p.keyboard.press('e')
+  await use(p,'/enter')
   await choose('Get keys')
   await p.keyboard.down('s')
   await advance(p,84)
@@ -300,14 +302,14 @@ async function cityLife(p){
   assert.deepEqual(await p.evaluate(()=>[!!walk.city.drive.car,walk.info().blocked,walk.city.state.data.cash]),[false,false,start-4])
   console.log('Courier job, receipt, handoff, car access, reverse, brake and park passed')
   await p.evaluate(()=>walk.go(46.24,44.16,.644,.19))
-  await p.keyboard.press('e')
+  await use(p,sender)
   assert.equal(await p.getByText('Punch',{exact:true}).count(),0)
   await choose('What are you up to?')
   await screens(p,'conversation')
   await choose('I’m heading that way')
   await choose('I can’t promise that')
   assert.equal(await p.evaluate(()=>walk.city.state.data.work),undefined)
-  await p.keyboard.press('e')
+  await use(p,sender)
   await choose('What are you up to?')
   await choose('I’m heading that way')
   await choose('I’ll pass it on')
@@ -318,20 +320,20 @@ async function cityLife(p){
   await choose('Current job')
   assert.ok(!(await p.locator('#phonePanel').innerText()).includes('H..'))
   await choose('Track job')
-  await p.keyboard.press('e')
+  await use(p,sender)
   await choose('Collect message')
   assert.equal((await data()).work.collected,true)
   const balance=(await data()).cash
   await p.evaluate(()=>walk.go(245.85,-244.05,-1.15,.16))
   await advance(p,4)
   await screens(p,'approach')
-  await p.keyboard.press('e')
+  await use(p,receiver)
   await p.evaluate(()=>walk.p.heading+=Math.PI)
   await choose('Pass on message')
   await advance(p,120)
   assert.equal((await data()).cash,balance)
   await p.evaluate(()=>{walk.chase.zoom(-550);return walk.go(245.85,-244.05,-.51,.24)})
-  await p.keyboard.press('e')
+  await use(p,receiver)
   await choose('Pass on message')
   await advance(p,38)
   assert.equal((await data()).cash,balance)
@@ -339,7 +341,7 @@ async function cityLife(p){
   await choose('Leave')
   await advance(p,120)
   assert.equal((await data()).cash,balance)
-  await p.keyboard.press('e')
+  await use(p,receiver)
   await choose('Pass on message')
   await advance(p,44)
   assert.match(await p.locator('#phonePanel').innerText(),/Arts Quad/)
@@ -347,7 +349,7 @@ async function cityLife(p){
   assert.equal((await data()).cash,balance+8)
   assert.equal((await data()).work,undefined)
   await screens(p,'paid')
-  await p.keyboard.press('e')
+  await use(p,receiver)
   assert.equal(await p.getByText('Pass on message',{exact:true}).count(),0)
   await choose('Leave')
   await p.evaluate(()=>{walk.chase.zoom(1000);return walk.go(248.78,-245.02,1.92,.44)})
@@ -356,7 +358,7 @@ async function cityLife(p){
   await p.reload()
   await p.waitForSelector('body.ready',{timeout:45000})
   await p.evaluate(()=>{walk.freeze();return walk.go(46.24,44.16,.644,.19)})
-  await p.keyboard.press('e')
+  await use(p,sender)
   await choose('What are you up to?')
   assert.match(await p.locator('#phonePanel').innerText(),/Thanks for passing/)
   assert.equal((await data()).cash,balance+8)
@@ -376,6 +378,7 @@ async function cityLife(p){
   assert.ok(await p.evaluate(()=>walk.city.impact?walk.crowd.encounters.bags.has(100064):!walk.city.bag()))
   await p.keyboard.down('Shift')
   await p.keyboard.down('w')
+  await advance(p,30)
   await click()
   await advance(p,30)
   await p.keyboard.up('w')
@@ -410,7 +413,9 @@ async function desktop(p){
   })
   assert.equal(ctx[0],'running');assert.ok(ctx[1]>5.94&&ctx[2]===4&&ctx[3])
   await p.keyboard.down('w')
-  const forward=await advance(p,59)
+  // Reaching full speed takes .30 s, so the second step lands at 1.62 m, just
+  // after one second.
+  const forward=await advance(p,62)
   assert.ok(Math.hypot(forward.x-init.x,forward.z-init.z)>1.425)
   assert.ok(await p.evaluate(()=>walk.sound.engine.footsteps>=2))
   await p.waitForFunction(()=>{
@@ -452,10 +457,11 @@ async function desktop(p){
   await p.click('#map')
   const map=await p.locator('#full').boundingBox()
   await p.mouse.click(map.x+5,map.y+5)
-  assert.ok(!await p.isVisible('#depart'))
+  await marked(p,false)
   await p.click('#clearPin')
   assert.ok(await p.isVisible('#conditions'))
   await p.mouse.click(map.x+map.width*.73,map.y+map.height*.63)
+  await marked(p)
   assert.ok(await p.isVisible('#pin'))
   await screens(p,'travel-pin')
   // Hold a remote tile past the normal top pause. No descent or opaque
@@ -495,6 +501,7 @@ async function desktop(p){
     })
   }),'Silver Lake hidden under park lawn')
   await p.mouse.click(1054,533)
+  await marked(p)
   assert.match(await p.textContent('#pinMeta'),/10 m from pin/)
   const pin=await p.locator('#pin').boundingBox(),seven=await p.locator('#chart [data-place="6"]').boundingBox()
   assert.ok(pin.y>seven.y+seven.height)
@@ -848,6 +855,15 @@ async function lectureHall(p,touch=false){
   assert.ok(await p.evaluate(()=>!walk.life.seat))
   console.log((touch?'Touch':'Mouse')+' seating, projector and standing clearance passed')
 }
+// The map loads the marked part of the city before it places the pin or refuses.
+async function marked(p,found=true){
+  await p.waitForFunction(found=>{
+    const shown=id=>!document.querySelector(id).hidden
+    return shown('#pinTravel')&&shown('#pin')===found&&shown('#depart')===found
+  },found)
+  assert.equal(await p.isVisible('#depart'),found)
+}
+
 async function checkTravelLayout(p){
   const errors=await p.evaluate(()=>{
     const box=s=>document.querySelector(s).getBoundingClientRect()
@@ -917,7 +933,7 @@ async function mobile(p){
   await screens(p,'phone-map')
   const r=await p.locator('#full').boundingBox()
   await p.touchscreen.tap(r.x+r.width*.31,r.y+r.height*.38)
-  assert.ok(await p.isVisible('#depart'))
+  await marked(p)
   await screens(p,'phone-pin')
   await p.tap('#clearPin')
   assert.ok(!await p.isVisible('#pin'))
@@ -929,10 +945,10 @@ async function mobile(p){
     // A small chart puts the SLC shortcut over the usual campus test point.
     if(map.width<230)await p.touchscreen.tap(map.x+map.width*.24,map.y+map.height*.56)
     else await p.touchscreen.tap(map.x+map.width*.31,map.y+map.height*.38)
-    assert.ok(await p.isVisible('#depart'))
+    await marked(p)
     await checkTravelLayout(p)
     await p.touchscreen.tap(map.x+5,map.y+5)
-    assert.ok(!await p.isVisible('#depart'))
+    await marked(p,false)
     assert.ok(await p.isVisible('#clearPin'))
     await checkTravelLayout(p)
     await p.tap('#clearPin')

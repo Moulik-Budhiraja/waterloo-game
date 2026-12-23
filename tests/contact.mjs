@@ -158,7 +158,9 @@ export async function contact(p,advance,screens,interrupt=false){
   else await step(30-i)
   for(let i=0;i<3;i++){await click();await step(30)}
   assert.equal((await state()).mode,'run')
-  await p.keyboard.down('Shift');await p.keyboard.down('w');await click()
+  // It takes .30 s to reach full speed. Close the gap before the last swing.
+  await p.keyboard.down('Shift');await p.keyboard.down('w')
+  await step(30);await click()
   async function motion(phase){
     const {key,frame}=interrupt
     const label=phase+'-'+key+'-'+frame
@@ -253,7 +255,8 @@ export async function contact(p,advance,screens,interrupt=false){
     a.model.traverseVisible(m=>{
       if(m.isMesh)for(let i=0;i<m.geometry.attributes.position.count;i++){
         m.getVertexPosition(i,v).applyMatrix4(m.matrixWorld)
-        min=Math.min(min,v.y-a.group.position.y)
+        // A ragdoll moves the bones away from the group, so use the ground.
+        min=Math.min(min,v.y-walk.phys.height(v.x,v.z))
       }
     })
     return min
