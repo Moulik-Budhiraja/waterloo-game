@@ -1,0 +1,117 @@
+{
+ "case": "job-barista",
+ "stage": "spec",
+ "author": "opus",
+ "letter": "B",
+ "grader": "gpt-6.3-astra high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 3,
+  "references": 4,
+  "direction": 3,
+  "fun": 4,
+  "buildability": 2,
+  "testability": 3
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "Recipes list ingredients but never convert shot grams and foam points to poured millilitres or define which amounts make a different drink. For instance, the standard latte supplies 240 ml of milk and a 36 g shot against a 312 ml line. A builder must invent the foam volume and the boundary between a poor cappuccino and a wrong latte. Ice, hot water and carton selection also lack actions and anchors.",
+   "where": "Drinks and action timelines, lines 116–150, and check 19",
+   "guide": "curator",
+   "rule": "Give a complete input trace and volume balance for each recipe, with explicit tolerances distinguishing a wrong recipe from a low quality one."
+  },
+  {
+   "severity": "major",
+   "what": "The coworker has a ten-second till job and a thirty-second help job with no rule for pausing the till or claiming an in-progress cup. There is no arbitration when a student departs during preparation, a wrong cup comes back to a full rail, or two carried cups reach the mat together. These decisions change rush throughput and can duplicate or strand orders.",
+   "where": "Customers and rush, lines 154–175, and Hand-off, lines 179–181",
+   "guide": "curator",
+   "rule": "Trace one busy service with a shared worker, overlapping claims, a full queue, two held orders, a departure and a remake, naming each owner and release event."
+  },
+  {
+   "severity": "major",
+   "what": "The fallback advances the shared city minute and the test restores the earlier time as well as its rate. A full shift can rewind the rest of the city after the worker has already earned wages. The existing clock also feeds traffic, crowds and other duties.",
+   "where": "Time, lines 63–65, Interfaces, line 244, and check 22",
+   "guide": "curator",
+   "rule": "Define how elapsed work time advances the shared calendar and restore only the previous clock mode or rate, with a monotonic-time check across all exit paths."
+  },
+  {
+   "severity": "major",
+   "what": "The fallback pays gross wages directly into city cash at close despite the dependency's biweekly payroll with deductions. There is no durable handoff for the tip pool, wage credit, refunds or task results across the private save and city save. A crash or a later payroll integration can lose or duplicate money.",
+   "where": "Tips, shifts, save and interfaces, lines 194–218 and 239–252",
+   "guide": "curator",
+   "rule": "Keep payroll with its promised owner, use an unpaid settlement record when that owner is absent, and test idempotent recovery of sales, tips, refunds and work credit."
+  },
+  {
+   "severity": "major",
+   "what": "Implementation requires edits in shared room, camera, action and connection files without tracing input and purchases through input.ts, main.ts and life.ts. The wheel already zooms and mouse down can buy or punch. There is no touch equivalent for the grind wheel.",
+   "where": "Interfaces, lines 235–258",
+   "guide": "curator",
+   "rule": "Keep job logic in its item folder, name the shared hook for each intercepted action, and trace the existing desktop and touch input owners through teardown."
+  },
+  {
+   "severity": "major",
+   "what": "The plan marks Ev3rgreen as awaiting an interior although environment.ts builds the EV3 level 1 café and environment-commons.ts places its espresso machine and coffee counter. It requires a full Browsers shift while also allowing it to stay unavailable. Its current kiosk blocks the entire footprint in venues.ts. An Uptown opening is described but no Uptown closing shift or Williams schedule is supplied.",
+   "where": "Coverage, lines 267–281, milestone 12 and checks 36–38",
+   "guide": "curator",
+   "rule": "Reconcile each listed venue against actual room geometry, staff access and shift data, and make the coverage test distinguish absent premises from unusable stations."
+  },
+  {
+   "severity": "major",
+   "where": "Milestones 1, 3, 6, 8 and 10, lines 317–326",
+   "what": "Milestone 3 puts six scripted props and two-arm manipulation into one hour. Milestone 8 requires sourcing, licensing, integrating and checking fourteen sounds. Milestone 10 combines all shift endings, saving, pooled pay and two models. Each leaves too little time for the required integration and checks.",
+   "guide": "curator",
+   "rule": "Estimate each model, audio clip, fallback and test separately and reduce scope until each integrated milestone fits an hour."
+  },
+  {
+   "severity": "minor",
+   "what": "The OSM link is one Starbucks node. It cannot reproduce the 175-element inventory or its category counts without the extraction query, boundaries and grouping rules. The UW schedule lists permitted patterns, including weekday alternatives, so the selected weekday mix is a design assumption.",
+   "where": "References 9 and 12, lines 31–34, and Coverage, line 269",
+   "guide": "curator",
+   "rule": "For a derived count include a reproducible query, date, bounds and classification rules, and distinguish possible schedules from observed frequencies."
+  },
+  {
+   "severity": "minor",
+   "what": "Several constants lack reasons, including grind drift, dose sensitivity and mess rates. The 17.3–19 g interval is about 0.36 s at 4.74 g/s. The three measured steam runs average about 20.07 s, so two thirds is 13.38 s. The text gives 12.7 s.",
+   "where": "Behaviour and numbers, lines 63–114 and 200–206",
+   "guide": "curator",
+   "rule": "Recompute every claimed conversion and give a reason for each group of chosen rates, coefficients and thresholds."
+  },
+  {
+   "severity": "minor",
+   "what": "The age and dirty-wand deductions can drive already clamped scores below zero. Depth 8 mm belongs to two bands, quality between 0.79 and 0.80 has no explicit grade and fractional mess between 10 and 11 or 35 and 36 has no response. The release heating also moves the final perfect temperature window.",
+   "where": "Shot, milk, drink and mess grading, lines 91–92, 107–114, 131 and 203–208",
+   "guide": "curator",
+   "rule": "Apply all modifiers before the final clamp and test fractional values immediately below, on and above each boundary including post-release changes."
+  },
+  {
+   "severity": "minor",
+   "what": "Four of eight surfaces have no quantified source of soil. A spill increases only the counter, leaving the floor, mat, pickup mat and rinser dependent on invented rules. The worst-surface tie and the outcome if the cloth exhausts mid-wipe are open.",
+   "where": "Mess, close and performance, lines 200–208",
+   "guide": "curator",
+   "rule": "Give every tracked surface a reachable dirtying event, a cleaning and interruption rule, and a deterministic tie break for inspection."
+  },
+  {
+   "severity": "minor",
+   "what": "Class triangles depend only on weekday. No rule suppresses them during reading week or other non-teaching periods, and weather and seasonal effects are unspecified. There is no cleanup sequence for partially loaded props, hidden staff, captured controls and the station camera on a failed start or restart.",
+   "where": "States and edge cases, lines 214–231, and rush, lines 154–163",
+   "guide": "curator",
+   "rule": "Define calendar and weather exceptions and trace each acquired resource through partial startup failure, stop, restart and late completion."
+  },
+  {
+   "severity": "minor",
+   "what": "Check 13 forces doses without a dose control, check 14 pours to a ring before milestone 6 supplies cups, and check 19 uses two customers in a one-customer milestone. Check 30 inherits a 09:10 start for a 07:30 opening unless overridden. The touch controls never get a scripted test. Several full orders and street encounters lack timed inputs or starting positions.",
+   "where": "Test controls and acceptance checks, lines 260–265 and 347–385",
+   "guide": "curator",
+   "rule": "Run each check from its declared defaults with only the inputs, actors and assets already delivered, including a timed touch pass."
+  },
+  {
+   "severity": "minor",
+   "what": "The spec is about 6,360 whitespace-separated words, above the guide's 6,000-word limit, and it omits the required Blender source and export folder paths.",
+   "where": "Spec length, Summary and Interfaces, lines 1–9 and 233–258",
+   "guide": "curator",
+   "rule": "Check the written word limit independently of the linter and state all three item directories in the handoff."
+  }
+ ],
+ "summary": "The machine cues, changing grind, coworker and regulars who expect their usual give the player interesting decisions. A builder still has to invent how ingredients become a graded drink and how several actors share the rail. The clock, payroll fallback and oversized milestones make direct implementation risky."
+}

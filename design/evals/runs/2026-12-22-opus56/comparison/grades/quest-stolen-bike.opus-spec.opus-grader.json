@@ -1,0 +1,82 @@
+{
+ "case": "quest-stolen-bike",
+ "stage": "spec",
+ "author": "opus",
+ "letter": "A",
+ "grader": "claude-opus-5-6 high",
+ "scores": {
+  "completeness": 4,
+  "concreteness": 4,
+  "references": 5,
+  "direction": 4,
+  "fun": 5,
+  "buildability": 3,
+  "testability": 4
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "The spec never says when the owner discovers the loss, how long they stay at the empty rack, or what they do if nobody approaches beyond phoning someone and leaving. Requested thefts happen between 22:00 and 05:00, so the builder must invent the discovery time, and a wrong choice means the player rarely meets the owner.",
+   "where": "Opening a case; Player experience",
+   "guide": "curator",
+   "rule": "For any resident who starts an activity, give the time they appear, how long they wait, what they do meanwhile and where they go next."
+  },
+  {
+   "severity": "major",
+   "what": "The owner gives no meeting place or later whereabouts for the return. The spec only covers stopping within 6 m of them or leaving the bike at their home or rack and telling them, so a player with the recovered bike has no specified way to learn where to bring it.",
+   "where": "The owner tells the story; Giving it back",
+   "guide": "curator",
+   "rule": "For every handover, state how the player learns where and when to find the other person, and what happens when that person is not there."
+  },
+  {
+   "severity": "major",
+   "what": "Several milestones do not fit an hour. Milestone 2 holds twelve stickers, four bar tapes, a bell, a tag, a scraped patch and a cut lock plus fitting them to every bicycle family. Milestone 12 holds map-wide placement of thieves, stashes and meeting places, season weights, the performance pass and the rest of roughly 88 spoken lines and 80 listing texts.",
+   "where": "Milestones",
+   "guide": "curator",
+   "rule": "Count the models, clips and written lines in each milestone and split any milestone whose count cannot be made, integrated and checked in one hour."
+  },
+  {
+   "severity": "minor",
+   "what": "E does two things on the same unlocked bike. Holding it reads the serial over 2.2 s, while pressing it mounts the bike from the moment of the press. No rule separates a tap from a hold at the stash or beside a fallen bike.",
+   "where": "Meeting; States and edge cases",
+   "guide": "curator",
+   "rule": "When one control has two actions on the same target, state the hold threshold and which action wins in each state."
+  },
+  {
+   "severity": "minor",
+   "what": "Returning the bike after the case expires at 168 h is not covered. Neither the owner's reaction nor the case status is given, although buyers may keep riding the bike.",
+   "where": "States and edge cases",
+   "guide": "curator",
+   "rule": "Specify what each player action does after the activity has expired."
+  },
+  {
+   "severity": "minor",
+   "what": "A blanket sentence marks every unsourced value as chosen for play. Most thresholds, including the fate split, the seller tells and the police chance, have no individual reason.",
+   "where": "Behaviour and numbers",
+   "guide": "curator",
+   "rule": "Give a one-sentence reason beside each chosen value or group of values, not one blanket statement."
+  },
+  {
+   "severity": "minor",
+   "what": "The fate of the bike is one random draw at the theft, so the thief's need for money, personality and contacts do not decide whether they sell, keep or strip it.",
+   "where": "Where the bike goes",
+   "guide": "curator",
+   "rule": "When an outcome depends on a resident, derive it from that resident's state and use a random draw only as the fallback."
+  },
+  {
+   "severity": "minor",
+   "what": "The campus rack inventory is described as edited to November 2026, but its newest records were edited on 10 December 2026. The Latitude attribute is wrong on all 226 records that have geometry, not on at least one.",
+   "where": "References",
+   "guide": "curator",
+   "rule": "Record the newest edit date from the data itself and state how many records a known error affects."
+  },
+  {
+   "severity": "minor",
+   "what": "The count of 137 parked bikes is given as a fact about the game, but it depends on which cells have loaded. I measured 100 at the start and 148 after visiting several places.",
+   "where": "Interfaces, Existing code",
+   "guide": "curator",
+   "rule": "When you quote a count from the running game, say where you stood and what had loaded."
+  }
+ ],
+ "summary": "A is a playable design with a real chase, haggling, test ride, tail and stash. Its price, suspicion and evidence formulas work at the boundaries I recalculated, and its frame counts from GTA V footage match the video. Its checks use forced draws and places that exist in the game. The main gaps are when and where the player meets the owner, both at the rack and for the return, and milestones that hold too much for an hour."
+}

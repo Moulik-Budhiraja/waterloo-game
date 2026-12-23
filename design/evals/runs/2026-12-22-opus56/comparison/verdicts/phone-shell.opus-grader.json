@@ -1,0 +1,11 @@
+{
+ "case": "phone-shell",
+ "grader": "opus",
+ "letters": {
+  "A": "opus",
+  "B": "astra"
+ },
+ "preferred": "opus",
+ "strength": "clear",
+ "why": "A gives a builder a typed app interface, exact sizes and timings, twelve milestones and short checks whose fixed poses work in the current game. Its phone also feels better, because it responds at once, keeps your page and leaves mouse look working, while B waits for the hand animation, clears everything on every stow and frees the cursor. B is stronger on release and cancel rules and on the test migration list, but a builder would have to invent its interfaces and test harness."
+}

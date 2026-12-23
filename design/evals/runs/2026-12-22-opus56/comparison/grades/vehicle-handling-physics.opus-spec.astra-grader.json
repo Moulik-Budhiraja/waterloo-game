@@ -1,0 +1,103 @@
+{
+ "case": "vehicle-handling-physics",
+ "stage": "spec",
+ "author": "opus",
+ "letter": "B",
+ "grader": "gpt-6.3-astra high",
+ "scores": {
+  "completeness": 3,
+  "concreteness": 3,
+  "references": 4,
+  "direction": 4,
+  "fun": 4,
+  "buildability": 3,
+  "testability": 3
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "Using input.run as the handbrake means pushing the touch stick past 0.91 also locks the rear brakes (src/input.ts:129). On desktop the preceding line collapses W+S to zero, so the stated reverse priority and burnout exception cannot be implemented from this input. A short press between samples is also lost despite the one-step guarantee.",
+   "where": "Response timeline, lines 175–181, and Existing code, lines 231–239",
+   "guide": "curator",
+   "rule": "Trace physical keys and full-range touch through the input sampler, preserving pedal overlap, short presses and a separate handbrake signal."
+  },
+  {
+   "severity": "major",
+   "what": "The load has a maximum but no nonnegative floor after damping and anti-roll. At the exotic front droop limit, the spring alone gives 9.81 − (2π × 2.2)² × 0.07 = −3.57 m/s² per unit mass. A supported wheel can pull the car down. The bump rule also supplies no hard travel limit. With a 6× load cap a 1 m exotic drop needs at least 0.186 m to arrest after 0.93 m of free fall, exceeding the 0.14 m stroke.",
+   "where": "Suspension, lines 51–56, and checks 4–6",
+   "guide": "curator",
+   "rule": "Bound the final contact load after all terms, specify the end stop or permitted overtravel, and verify the largest drop against available stroke and force."
+  },
+  {
+   "severity": "major",
+   "what": "At rest the requested force split is 0/0 without an explicit zero-slip branch. The wheel solve lacks a bracket and a rule for brake torque at zero or crossing zero. The handbrake minimum also does not ensure the promised first-step lock. A compact rear wheel at 60 km/h needs about 8.2 kNm to lose its spin in one 120 Hz step even before road torque, versus about 1.06 kNm at the stated minimum.",
+   "where": "Tyres and Brakes and assists, lines 60–66 and 97–99, and Response timeline, line 179",
+   "guide": "curator",
+   "rule": "Give zero-slip and brake-lock branches, a valid solve interval and an impulse or torque calculation that meets the promised lock time at the test speed."
+  },
+  {
+   "severity": "major",
+   "what": "The table of prototype results does not settle how to reproduce the drivetrain. The spec does not define road versus engine rpm under unequal wheel spin, converter catch-up speed, the torque between 1.00 and 1.02 of redline, or how governors and slip caps reduce torque. It also leaves engine-off and empty-fuel drive unaddressed despite the framework contract.",
+   "where": "Drivetrain, lines 86–93, and Interfaces, lines 209–227",
+   "guide": "curator",
+   "rule": "Trace one driven axle from wheel speeds and engine availability through torque, shifting, traction control and speed limiting, with explicit endpoint and interruption rules."
+  },
+  {
+   "severity": "major",
+   "what": "Negative throttle means reverse, yet the rest latch tests throttle under 5% and releases on any throttle. The rules can engage and release the latch together under a blocked reverse request. The stream snapshot omits the shift timer, rack and rest state, with no reset rule, so a stream-out during a torque cut can restore pull early.",
+   "where": "States and edge cases, lines 193–203, and Interfaces, lines 212–226",
+   "guide": "curator",
+   "rule": "Use signed-input examples for rest and reverse and specify save, reset and resume behaviour for every timed or latched control state."
+  },
+  {
+   "severity": "major",
+   "what": "Forward speed remains the exit signal even with independent lateral velocity. A sideways slide can satisfy src/main.ts:317 and Cabins.exit can cancel motion while the car is still travelling fast. The upright reset is specified for forced travel but ordinary exit during a skid or rollover is not guarded.",
+   "where": "Existing code, lines 235–247, and check 21",
+   "guide": "curator",
+   "rule": "Audit speed consumers when adding lateral and angular motion and test normal exit against total speed, support and orientation."
+  },
+  {
+   "severity": "major",
+   "what": "The collision check inserts the target into traffic.obstacles. That set holds parked Cars for traffic avoidance. Driving.step gets Drivers from traffic.visible via src/main.ts:358, and clear() empties traffic.cars. The proposed target will not reach the impulse path. overlap() also supplies only a normal and depth, leaving the new torque-producing contact point undefined.",
+   "where": "Existing code, line 243, and check 20",
+   "guide": "curator",
+   "rule": "Trace a collision fixture into the actual collision loop, specify both body rows and the point of application, and assert the target is present before impact."
+  },
+  {
+   "severity": "minor",
+   "what": "The compacts video shows both cited speeds but lacks timestamps for them. Several vehicle pages give a model year or no date in place of a source or access date. The accessible data tables and tests support the figures checked.",
+   "where": "References, lines 13–19",
+   "guide": "curator",
+   "rule": "Give a publication or access date for every vehicle source and a timestamp for every on-screen measurement, including speed tables."
+  },
+  {
+   "severity": "minor",
+   "what": "The 0.93–1.07 condition draw is local to handling() and is not returned. The separate 0.4–1 condition scale, worn multiplier and seeded factor have no clamp order. Traffic has no parking key until Cabins creates driver/<id>, so a second trim draw can change the row on takeover.",
+   "where": "Coverage, lines 267–282, and Interfaces, lines 209–225",
+   "guide": "curator",
+   "rule": "Specify how to expose, combine and persist each seeded modifier and carry the same row through the traffic-to-player identity change."
+  },
+  {
+   "severity": "minor",
+   "what": "The blanket one-second brake settle precedes delivery of brakes and would consume the drop in early tests. Check 12 names no row, check 19 mixes 1/72 s inputs with the 1/60 s replay, check 22 does not distinguish spawning at 50 from accelerating to it, and check 24 leaves the four rate-comparison rows open.",
+   "where": "Acceptance setup and checks 1–6, 12, 19 and 22–24",
+   "guide": "curator",
+   "rule": "Walk each check from spawn to measurement using only that milestone's hooks, and state all row choices, settle exceptions, initial speeds and elapsed times."
+  },
+  {
+   "severity": "minor",
+   "what": "RUN-SIDE looks west from x −868 while the 250 km/h point is near x −566, behind that camera. The traffic comparison does not fix the same traffic state, and the twelve-car budget gives no starting poses, row mix or collision isolation. These runs cannot be compared consistently from the instructions alone.",
+   "where": "Acceptance checks 16, 29 and 31",
+   "guide": "curator",
+   "rule": "Project measured events into the capture view and fix the initial traffic snapshot, vehicle mix, spacing and collision policy for comparisons and performance runs."
+  },
+  {
+   "severity": "minor",
+   "what": "One hour is allocated to a body, schema, accumulator and a multi-function QA harness, and another to weather, kerbs, shader changes and rollover recovery. The migration inventory omits the driver-contact and driver-opening play scripts and provides no shared registration or teardown path for the added tier and renderer state.",
+   "where": "Milestones 1, 7 and 9, lines 294–303, and Existing code, lines 249–251",
+   "guide": "curator",
+   "rule": "Separate independent renderer, solver and QA work into demonstrable hour-sized steps and inventory the shared hooks, teardown and affected replay scripts for each."
+  }
+ ],
+ "summary": "The measured steering, shift and handbrake targets and the loaded-vehicle comparisons give a strong account of the desired feel. A builder still has to invent critical wheel and drivetrain rules to reproduce the prototype, and the proposed handbrake mapping would interfere with touch driving. Several acceptance fixtures need correction before they can serve as reliable gates."
+}

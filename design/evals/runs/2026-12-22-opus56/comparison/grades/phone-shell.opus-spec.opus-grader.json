@@ -1,0 +1,82 @@
+{
+ "case": "phone-shell",
+ "stage": "spec",
+ "author": "opus",
+ "letter": "A",
+ "grader": "claude-opus-5-6 high",
+ "scores": {
+  "completeness": 4,
+  "concreteness": 5,
+  "references": 4,
+  "direction": 5,
+  "fun": 5,
+  "buildability": 3,
+  "testability": 4
+ },
+ "defects": [
+  {
+   "severity": "major",
+   "what": "Several milestones hold far more than an hour. Milestone 9 asks for a Blender handset with levels of detail and a second painter that must match the DOM for all 16 or so page blocks. Milestone 5 moves every present phone page into 11 temporary apps and also updates callers and tests, and milestone 4 builds every block at once. A rushed canvas painter is the likeliest cause of the hand and the overlay showing different pages.",
+   "where": "Milestones 4, 5 and 9",
+   "guide": "curator",
+   "rule": "Never put a new model and a new renderer, or a migration and its test updates, in one milestone; list the units in each milestone and split it when it has more than about five."
+  },
+  {
+   "severity": "minor",
+   "what": "The list of tests to change is wrong. It says custody-play needs no change, but line 117 presses P and chooses \"Unpack coffee\" from the phone. recovery-play (line 48) and shifts-play (line 61) also open the phone and pick from its home, yet are listed only for a stylesheet path, and play.mjs opens it at 194, 209 and 317 as well as 1008. All of these break once the phone has a lock screen and its own root.",
+   "where": "Existing code to change",
+   "guide": "curator",
+   "rule": "Search every test for the key and selector that open the replaced feature, and list each line that uses it, not only lines that name the replaced file."
+  },
+  {
+   "severity": "minor",
+   "what": "The raised size (66% of view height) comes from a clip titled \"Walking with first-person mode\". The spec does not say the view is first person, and this game is third person, where the GTA V footage it also cites shows a clearly smaller phone. The size may crowd the right side of the view.",
+   "where": "References, GTA VI walking clip; Three views of one session",
+   "guide": "curator",
+   "rule": "Say which camera mode a reference clip uses, and take on-screen sizes only from clips with the same camera as this game."
+  },
+  {
+   "severity": "minor",
+   "what": "The present home screen shows the player's cash and the current job target. The new glance card has only date, weather and unread count, and the spec does not say where the at-a-glance job target goes.",
+   "where": "Home, switcher and banners; legacy.ts",
+   "guide": "curator",
+   "rule": "Map every piece of information on a replaced screen to its new place or say it is dropped and why."
+  },
+  {
+   "severity": "minor",
+   "what": "Some provided interfaces have no shape: the info given to setCall, the queue object given to setQueue, the entries of actions, and the select and submit callbacks of blocks. The call screen and notification builders will have to agree on these themselves.",
+   "where": "Interfaces, Provided",
+   "guide": "curator",
+   "rule": "Give the fields of every object that crosses an interface, including callbacks and objects another item will supply."
+  },
+  {
+   "severity": "minor",
+   "what": "Input on the lock screen is not fully defined. Input is accepted at 0.20 s but the padlock opens at 0.55 s, and the spec does not say what an Enter between them does. Digits select the nth item elsewhere but are not mentioned for the lock screen.",
+   "where": "Raise timeline; Lock screen",
+   "guide": "curator",
+   "rule": "For each screen state, say what every listed input does, including inputs that arrive before the state is ready."
+  },
+  {
+   "severity": "minor",
+   "what": "Backspace is both back on a tap and home on a 0.40 s hold, but the spec does not say whether back fires on press or on release, so a hold may go back one page and then home.",
+   "where": "Input",
+   "guide": "curator",
+   "rule": "When one key has a tap and a hold action, state on which edge the tap fires and what is suppressed when the hold completes."
+  },
+  {
+   "severity": "minor",
+   "what": "The passcode wait source from Android Authority was seen only as a search summary, as the spec admits, so the 1, 5, 15 and 60 minute waits are not confirmed by a page the author opened.",
+   "where": "References",
+   "guide": "curator",
+   "rule": "Do not attribute a number to a page you could not open; mark it chosen or find a source you can read."
+  },
+  {
+   "severity": "minor",
+   "what": "The performance check compares two 10 s mean frame times and allows a rise of 1 ms, with no warm-up, repeats or percentile. Residents and traffic move during the run, so two people can get different results.",
+   "where": "Acceptance check 36",
+   "guide": "curator",
+   "rule": "For a performance check give a warm-up, alternate the two cases at least three times and compare medians or a measured module time."
+  }
+ ],
+ "summary": "Numeric throughout and easy to build from: a frame-by-frame raise timeline, three densities whose sizes I recomputed correctly for five views, a typed app and page interface, and measured GTA V and GTA VI references that held up where I could check them. The phone stays up while walking, cycling, driving and talking, keeps the page for 30 s, and gives a stranger's phone a guessable passcode, so it connects to other systems and is fun. The main weaknesses are several milestones that are much too large, an inaccurate test migration list and a few interface objects without fields."
+}
