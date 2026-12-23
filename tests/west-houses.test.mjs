@@ -4,6 +4,7 @@ import {data,plan,site,labels,phys,ground} from './world.mjs'
 import {Batch,GLASS} from '../src/mesh.ts'
 import {Chase} from '../src/camera.ts'
 import {Life} from '../src/life.ts'
+import {look} from './activity.mjs'
 import {Walker} from '../src/physics.ts'
 import {local,segments} from '../src/geo.ts'
 import {westSkin} from '../src/west-campus.ts'
@@ -88,8 +89,8 @@ test('the west and north court seat walls and painted lobby chairs have clear st
     assert.ok(!phys.blocked(x,y+.14,z))
     life.reset()
     p.teleport(x,y,z,q.seat)
-    cam.place(q.seat,.134)
-    assert.equal(life.offer(p,cam,rooms,site,crowd)?.point,q)
+    // Seats meet at the corners, so the player may have to turn to one of them.
+    assert.equal(look(q,q.seat,{p,cam,life,rooms}),.14)
     life.act(p,cam,rooms,site,crowd,{})
     assert.equal(life.seat?.point,q)
     life.stand(p)

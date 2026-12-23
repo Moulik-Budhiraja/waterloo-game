@@ -7,7 +7,7 @@ import {Life} from '../src/life.ts'
 import {NURI} from '../src/plaza.ts'
 import {checkNuri} from '../tools/nuri-photos.mjs'
 import {neighbouringSeats} from '../tools/survey/seat-spacing.mjs'
-import {actions,rowRoutes} from './activity.mjs'
+import {look,actions,rowRoutes} from './activity.mjs'
 import {walk,floor,SimulatedRooms} from './routes.mjs'
 import {where,plan,phys,labels,site,interior} from './world.mjs'
 
@@ -63,7 +63,9 @@ test('Nuri menu and stew inspect on desktop and portrait, leaving the opposite c
     const offer=()=>life.offer(p,cam,rooms,site,crowd)
     const act=()=>life.act(p,cam,rooms,site,crowd,{})
     const toward=r.yaw-Math.PI/2
+    // The drinks counter is in view too, so look at the menu to read it.
     place(1.016,3.524,toward)
+    assert.ok(look(actions(r).find(q=>q.label==='Read the Nuri menu'),toward,{p,cam,life,rooms,crowd}))
     assert.equal(offer().label,'Read the Nuri menu')
     const item=offer().point.inspect
     act();advance()

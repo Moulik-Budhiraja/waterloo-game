@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {walk,floor,SimulatedRooms} from './routes.mjs'
 import {phys,where,plan,labels,site} from './world.mjs'
-import {actions,approaches,rowRoutes} from './activity.mjs'
+import {actions,approaches,look,rowRoutes} from './activity.mjs'
 import {walk as walking,loop,bowl,trackPosition,track,lap} from '../src/city-wmrc-curve.ts'
 import {wmrcDoors,wpavDoors,wmrcDeck} from '../src/city-wmrc-plan.ts'
 import {bleachers} from '../src/city-wmrc-bowl.ts'
@@ -118,8 +118,8 @@ test('the moving slide follows both bends, keeps a clear camera and dismounts fa
   world.outdoor=phys.outdoor
   rooms.enter(r)
   p.teleport(point.x,point.y,point.z,r.yaw)
-  cam.place(r.yaw,.36)
-  cam.tick(0,p,world,true)
+  // The tower wall is right behind the rider, so the flume mouth is underfoot.
+  assert.ok(look(point,r.yaw,{p,cam,life,rooms}))
   life.act(p,cam,rooms,site,{selected:[]},{})
   assert.equal(life.seat?.point,point)
   assert.ok(slide.duration>10&&slide.duration<14)

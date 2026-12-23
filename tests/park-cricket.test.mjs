@@ -77,7 +77,7 @@ test('four cricket approaches work, a bowling hit knocks off both bails and all 
     const yaw=q.yaw+Math.PI,[x,z]=local(...q.p,q.yaw,0,-1.734)
     assert.ok(free([x,z])&&free(q.p))
     life.reset()
-    p.teleport(x,at(x,z),z,yaw);cam.place(yaw,.123)
+    p.teleport(x,at(x,z),z,yaw);cam.place(yaw,.123);cam.tick(0,p,phys,true)
     life.act(p,cam,{phys},site,{selected:[]},{})
     assert.equal(life.motion,q.motion)
     near(wrap(p.heading-yaw),0)
