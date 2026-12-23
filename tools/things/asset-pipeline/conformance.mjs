@@ -1,14 +1,13 @@
 import {solids} from './compatibility/solids.mjs'
 import {BufferGeometry,BufferAttribute,Box3,Matrix4,Vector3} from 'three'
-import {readFileSync} from 'node:fs'
 import {limits} from '../../../src/things/asset-pipeline/index.ts'
 import {shells,texture,mipBytes,sha} from './measure.mjs'
 
 // Report failures without changing the legacy material, triangle order or collision.
-export function conformance(path,g,bin,nodes,records){
+// A published model declares its own budget, sheets and collision.
+export function conformance(path,g,bin,nodes,records,model){
   const defects=[],textures=new Map()
-  const slots=path.startsWith('assets/things/asset-pipeline/court-bench')?
-    JSON.parse(readFileSync('tools/things/asset-pipeline/court-bench/recipe.json')).slots:[]
+  const slots=model?.asset.slots??[]
   function attribute(index){
     const a=g.accessors[index],v=g.bufferViews[a.bufferView]
     const width={VEC3:3,SCALAR:1}[a.type]
@@ -46,7 +45,7 @@ export function conformance(path,g,bin,nodes,records){
       try{
         const sheet=slots.find(s=>s.id===g.materials?.[p.material]?.name)?.sheet
         shells(geo,sheet)
-        if(!sheet&&!(g.skins?.length||p.targets))collision.push(solids(geo))
+        if(!model&&!(g.skins?.length||p.targets))collision.push(solids(geo))
       }catch(e){defects.push({mesh:mi,primitive:pi,reason:e.message})}
       const mat=g.materials?.[p.material],pbr=mat?.pbrMetallicRoughness
       for(const binding of [pbr?.baseColorTexture,pbr?.metallicRoughnessTexture,mat?.normalTexture,mat?.occlusionTexture,mat?.emissiveTexture]){
@@ -54,13 +53,14 @@ export function conformance(path,g,bin,nodes,records){
           defects.push({mesh:mi,primitive:pi,reason:'Missing texture or UV binding'})
       }
     }
-    if(collision.length===mesh.primitives.length&&collision.every(c=>c.shapes.length===c.islands)){
+    if(!model&&collision.length===mesh.primitives.length&&collision.every(c=>c.shapes.length===c.islands)){
       for(const node of nodes)if(node.mesh===mi)
         node.collision=collision.flatMap(c=>c.shapes).map((s,i)=>({...s,id:'solid-'+i}))
     }
   }
   for(const r of records){
-    for(const [level,detail] of [r.near,r.far].entries()){
+    for(const [i,detail] of [r.near,r.far].entries()){
+      const level=model?.level??i
       if(!detail.roots.length)continue
       const bounds=new Box3(),point=new Vector3()
       let body=false
@@ -77,7 +77,7 @@ export function conformance(path,g,bin,nodes,records){
       const longest=Math.max(...bounds.getSize(new Vector3()).toArray())
       const powered=/^(fleet|sport|visitor-(hatch|sedan|utility)|hatch|sedan|utility|moto|mower)$/.test(r.id)||path==='assets/grt.glb'
       const section=/^(arts-steps|coutts-steps|door-surround|bike-cage)$/.test(r.id)
-      detail.budget=body||powered?'body':section?'section':longest<=.5?'small':'prop'
+      detail.budget=model?model.asset.budget:body||powered?'body':section?'section':longest<=.5?'small':'prop'
       const [triangles,draws,side]=limits[detail.budget]
       for(const [field,limit] of [['triangles',triangles[level]],['draws',draws[level]]])
         if(detail[field]>limit)defects.push({id:r.id,level,field,actual:detail[field],limit})
