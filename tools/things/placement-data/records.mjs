@@ -55,10 +55,23 @@ function resolveField(field,obs,decision,sources){
   const newest=pool.filter(o=>!pool.some(q=>dates(sources[q.source].date)[0]>dates(sources[o.source].date)[1]))
   return newest.sort((a,b)=>ranks.indexOf(b.confidence)-ranks.indexOf(a.confidence)||compare(json(a),json(b)))[0]
 }
-export function records(config,observations,prior){
+export function index(rows){
+  const aliases=new Map()
+  for(const row of rows)for(const a of row.aliases){
+    const k=json(a)
+    check(!aliases.has(k),'duplicate alias '+k)
+    aliases.set(k,row.id)
+  }
+  return {ids:Object.fromEntries(rows.map((r,i)=>[r.id,i])),aliases:Object.fromEntries(aliases)}
+}
+export const snapshot=(row,{decisions,sources})=>({row,decision:decisions[row.id.split('/')[2]]??{},
+  sources:Object.fromEntries(row.evidence.map(o=>[o.source,sources[o.source]]))})
+// known() gives the status and aliases of every earlier record by ID, and
+// rows(ids) the full records that disappeared.
+export function resolve(config,observations,prior){
   const {sources,owner,family,decisions={}}=config
-  const old=new Map((prior?.records??[]).map(r=>[r.id,r]))
-  const rows=[],groups=new Map(),aliases=new Map(),sites=new Map()
+  const old=prior?.known()??new Map()
+  const rows=[],groups=new Map(),sites=new Map()
   const name=id=>owner+'/'+family+'/'+id
   const pending=unique((config.review??[]).map(r=>({...r,status:'unresolved'})))
   for(const r of pending)check(key(r.id)&&text(r.reason)&&r.sources?.length&&r.sources.every(k=>Object.hasOwn(sources,k)),'review candidate')
@@ -117,7 +130,7 @@ export function records(config,observations,prior){
     }
     rows.push(row)
   }
-  for(const row of old.values()){
+  for(const row of old.size?prior.rows(old):[]){
     const removal=decisions[row.id.split('/')[2]]?.retired
     if(row.status!=='retired'){
       check(removal&&text(removal.reason),'unexplained disappearance '+row.id)
@@ -126,20 +139,15 @@ export function records(config,observations,prior){
     rows.push({...row,status:'retired'})
   }
   rows.sort((a,b)=>compare(a.id,b.id))
-  for(const row of rows){
-    if(row.replaces)check(rows.some(r=>r.id===row.replaces&&r.status==='retired'),'replacement target')
-    for(const a of row.aliases){
-      const k=json(a)
-      check(!aliases.has(k),'duplicate alias '+k)
-      aliases.set(k,row.id)
-    }
-  }
+  for(const row of rows)if(row.replaces)check(rows.some(r=>r.id===row.replaces&&r.status==='retired'),'replacement target')
+  // A split audit is written without an index, so check the aliases here.
+  index(rows)
+  return {records:rows,sources:{...prior?.sources,...sources},pending,decisions}
+}
+export function records(config,observations,prior){
+  const audit=resolve(config,observations,prior&&{sources:prior.sources,
+    known:()=>new Map(prior.records.map(r=>[r.id,r])),rows:ids=>prior.records.filter(r=>ids.has(r.id))})
   const history=prior?.history??{}
-  for(const r of rows){
-    const k=r.id
-    const snapshot={row:r,decision:decisions[k.split('/')[2]]??{},sources:Object.fromEntries(r.evidence.map(o=>[o.source,sources[o.source]??prior?.sources[o.source]]))}
-    history[k]=unique([...(history[k]??[]),snapshot])
-  }
-  return {version:1,records:rows,sources:{...prior?.sources,...sources},history,pending,decisions,
-    ids:Object.fromEntries(rows.map((r,i)=>[r.id,i])),aliases:Object.fromEntries(aliases)}
+  for(const r of audit.records)history[r.id]=unique([...(history[r.id]??[]),snapshot(r,audit)])
+  return {version:1,...audit,history,...index(audit.records)}
 }
