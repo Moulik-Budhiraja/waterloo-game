@@ -115,7 +115,7 @@ export class Recovery{
       if(c.crowd.hold===h.helper)c.crowd.hold=undefined
       delete h.helper;c.state.save()
     }
-    if(h?.lightAt!==undefined&&!c.life.motion&&!c.life.seat&&distance<2*dt&&h.walk<10){
+    if(h?.lightAt!==undefined&&!c.life.motion&&!c.life.seat&&h.walk<10){
       h.walk+=distance
       if(h.walk>=10){c.state.save();c.notify(words('recovery.notice.short-walk-complete-phone-recovery'))}
     }

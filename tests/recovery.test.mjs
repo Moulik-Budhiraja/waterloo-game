@@ -30,6 +30,40 @@ test('ordinary jump and a hard drop have different consequences at three frame r
   }
  }
 })
+test('full walking and sprint speed and jumping straight after an injury',()=>{
+ for(const cause of ['Fall','Slip','Exhaustion'])for(const run of [false,true]){
+  const {c,h}=fixture(),p=c.p,x=-315.72619,z=-50.42456
+  const tick=(forward,jump=false)=>{
+   const {x,z}=p
+   p.tick(1/72,{forward,right:0,jump,run},Math.PI/2,phys)
+   h.step(1/72,x,z)
+  }
+  p.teleport(x,phys.height(x,z)+(cause==='Fall'?2:0),z,Math.PI/2)
+  if(cause==='Fall'){
+   p.grounded=false
+   for(let i=0;i<72&&!p.grounded;i++)tick(0)
+  }else h.start(cause)
+  for(let i=0;i<36;i++)tick(1)
+  const before=p.x
+  for(let i=0;i<18;i++)tick(1)
+  assert.equal(h.current.cause,cause)
+  assert.ok(Math.abs((before-p.x)*4-(run?5.8:1.93))<.01,cause+' '+p.speed)
+  tick(1,true)
+  assert.ok(!p.grounded&&p.vy>0)
+ }
+})
+test('running and walking both count toward the 10 m of light activity',()=>{
+ for(const speed of [1.93,5.8]){
+  const {c,h,act}=fixture(),p=c.p
+  h.start('Fall')
+  for(let i=0;i<3;i++)act('Rest 10 min')
+  let metres=0
+  while(metres<9.9){const x=p.x;p.x+=speed/72;metres+=speed/72;h.step(1/72,x,p.z)}
+  assert.ok(Math.abs(h.current.walk-metres)<1e-9,speed+' '+h.current.walk)
+  for(let i=0;i<8;i++){const x=p.x;p.x+=speed/72;h.step(1/72,x,p.z)}
+  assert.ok(h.current.walk>=10)
+ }
+})
 test('only distance at speed builds fatigue, and a break prevents exhaustion',()=>{
  const {c,h}=fixture(),p=c.p
  function advance(seconds,speed){
