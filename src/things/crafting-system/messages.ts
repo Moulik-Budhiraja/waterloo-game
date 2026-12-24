@@ -25,9 +25,12 @@ const madeFr=(top:boolean)=>graded(g=>fr(`Fabrication : {name}, finition ${finis
 const failedEn=(top:boolean)=>en('{operation} failed. Lost the {loss}, {waste} g. ',top)
 const failedFr=(top:boolean)=>fr('Échec : {operation}. Perte : {loss}, {waste} g. ',top)
 
-const work={verb:'literal',name:'literal',seconds:'decimal',grade:grades,risk:'count'} as const
-const offer=(end:string)=>graded(g=>`{verb} a {name} ({seconds} s, ${g}, {risk}% risk)`+end)
-const offerFr=(end:string)=>graded(g=>`{verb} : {name} ({seconds} s, finition ${finishes[g]}, risque de {risk} %)`+end)
+const articles=['a','an'] as const
+const work={verb:'literal',article:articles,name:'literal',seconds:'decimal',grade:grades,risk:'count'} as const
+// Only English needs the article, but both languages have to name every variable.
+const named=(line:(a:typeof articles[number],g:Grade)=>string)=>graded(g=>({select:'article',branches:Object.fromEntries(articles.map(a=>[a,line(a,g)]))}))
+const offer=(end:string)=>named((a,g)=>`{verb} ${a} {name} ({seconds} s, ${g}, {risk}% risk)`+end)
+const offerFr=(end:string)=>named((_,g)=>`{verb} : {name} ({seconds} s, finition ${finishes[g]}, risque de {risk} %)`+end)
 
 export const craftingMessages=[
   message('notice.unsaved','start refused by the save',{},'Your progress cannot be saved, so nothing was started',
@@ -35,6 +38,11 @@ export const craftingMessages=[
   message('notice.worn','worn tool or utensil',{},'This is worn out and needs a repair','Cet objet est usé et doit être réparé.'),
   message('notice.vessel','no container nearby',{},'Nothing within reach to stir','Rien à remuer à portée de main'),
   message('notice.fasten','no cable nearby',{},'Nothing within reach to clip','Rien à attacher à portée de main'),
+  message('notice.target','nothing nearby that a finished thing works on',{name:'literal'},'Nothing within reach to use the {name} on','Rien à portée de main pour ceci : {name}.'),
+  message('notice.dressed','that part of the body already has something on it',{},'You are already wearing something there','Vous portez déjà quelque chose à cet endroit.'),
+  message('notice.contents','an open container with nothing to put in',{name:'literal'},'Hold something else to put it in the {name}','Tenez un autre objet pour le ranger ici : {name}.'),
+  message('notice.eaten','some food is left',{name:'literal',left:'count'},'You had some of the {name}. Portions left: {left}','Vous avez entamé ceci : {name}. Portions restantes : {left}.'),
+  message('notice.finished','the last portion was eaten',{name:'literal'},'You finished the {name}','Vous avez terminé ceci : {name}.'),
   message('notice.not-yours','vehicle built by somebody else',{},'This belongs to someone else','Ceci appartient à quelqu’un d’autre.'),
   message('notice.running','machine started',{name:'literal',seconds:'count'},'The {name} will be ready in {seconds} s. You can leave it running',
     'Prêt dans {seconds} s : {name}. Vous pouvez laisser la machine tourner.'),

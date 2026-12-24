@@ -22,7 +22,7 @@ const id='crafting-system',belongings='inventory-and-ownership',owner='crafting'
 export const runtimes=new WeakMap<object,Runtime&{garage:ReturnType<typeof createGarage>}>()
 
 export function terms(p:Preview){
-  const words={verb:literal(p.verb,'en-CA'),name:literal(p.name,'en-CA'),seconds:p.seconds,grade:p.grade as 'rough'|'standard'|'fine',risk:p.failure}
+  const words={verb:literal(p.verb,'en-CA'),article:/^[aeiou]/.test(p.name)?'an' as const:'a' as const,name:literal(p.name,'en-CA'),seconds:p.seconds,grade:p.grade as 'rough'|'standard'|'fine',risk:p.failure}
   return p.stolen.length?ref('crafting-system.offer.stolen',words):ref('crafting-system.offer.work',words)
 }
 export function outcome(crafting:Crafting,e:Evidence){
@@ -149,14 +149,25 @@ function bind(ctx:Context){
     if(s.focus||s.action||s.restraint!=='free')return
     const r=service.use(actor,unit)
     if(r.status==='refused'&&r.reason==='repair')city.notify(ref('crafting-system.notice.worn'))
-    else if(r.status==='refused'&&r.reason==='vessel')
-      city.notify(service.result(inventory.get(unit)!.def.kind)?.use==='fasten'?ref('crafting-system.notice.fasten'):ref('crafting-system.notice.vessel'))
+    else if(r.status==='refused'&&r.reason==='worn')city.notify(ref('crafting-system.notice.dressed'))
+    else if(r.status==='refused'&&['vessel','contents'].includes(r.reason)){
+      const product=service.result(inventory.get(unit)!.def.kind),name=literal(product?.name??'','en-CA')
+      city.notify(r.reason==='contents'?ref('crafting-system.notice.contents',{name}):product?.use==='fasten'?ref('crafting-system.notice.fasten'):
+        product?.use==='stir'?ref('crafting-system.notice.vessel'):ref('crafting-system.notice.target',{name}))
+    }
   }
   let unbind:(()=>void)|undefined
   try{unbind=inventory.bindUse(producer,use)}
   catch(error){if((error as Error).message!=='busy')throw error}
   ctx.onCleanup(()=>unbind?.())
   ctx.onCleanup(service.subscribe({actor,type:'practice'},e=>city.notify(outcome(service,e.result!))))
+  ctx.onCleanup(service.subscribe({actor,type:'use'},e=>{
+    if(e.work?.use!=='eat')return
+    // The last portion takes the item with it, so its name comes from the history.
+    const kind=inventory.history(e.ids[0]).flatMap(h=>h.terms.changes).find(c=>c.kind==='issue')?.def?.kind??'',name=literal(service.result(kind)?.name??kind,'en-CA')
+    const left=service.product(e.ids[0])?.uses
+    city.notify(left?ref('crafting-system.notice.eaten',{name,left}):ref('crafting-system.notice.finished',{name}))
+  }))
   // The worker can be far away when a machine has news.
   ctx.onCleanup(service.subscribe({actor},e=>{
     if(!e.route||!e.job)return

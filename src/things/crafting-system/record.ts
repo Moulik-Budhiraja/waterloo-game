@@ -4,7 +4,9 @@ import type {Request} from '../inventory-and-ownership/rights.ts'
 import {award,disciplines,setup,tolerance,type Discipline} from './rules.ts'
 
 type Unit={slot:string,id:string,revision:number}
-export type Plan={actor:string,station:string,product:string,route:string,beneficiary:string,units:Unit[],versions:[number,number],terms:string}
+export type Plan={actor:string,station:string,product:string,route:string,beneficiary:string,units:Unit[],versions:[number,number],terms:string,
+  // A one-use permission to try something not yet learned.
+  experiment?:string}
 type Base={job:string,actor:string,start:number}
 type Attempt=Base&{discipline:Discipline,ordinal:number,station:string,product:string,route:string,quality:number}
 // Carried in the cause of the inventory batch, so the committed batch alone

@@ -7,10 +7,11 @@ import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
 import {draw} from '../../../src/things/capture-harness/browser.mjs'
 import {catalogSource} from '../feature-modules/catalog.mjs'
+import {load} from '../../world/wishlist.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 
 const milestone=process.argv[2]
-assert(['1','2'].includes(milestone))
+assert(['1','2','3'].includes(milestone))
 // Optional: only the visits whose name contains the filter, and only the listed cases.
 const out=resolve(process.argv[3]),only=process.argv[4],pick=process.argv.slice(5)
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
@@ -34,7 +35,7 @@ const result=await build({absWorkingDir:'/',entryPoints:['./src/main.ts'],bundle
   }}]})
 const files=Object.fromEntries(result.outputFiles.map(f=>[f.path.split('/').pop(),f.text]))
 const origin='http://127.0.0.1/?qa',clock=1797699600000,store='waterloo.thing.1.crafting-system',log=[],failed=[]
-const browser=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
+const browser=await chromium.launch({channel:process.env.CHANNEL??'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
 const call=(page,name,...args)=>page.evaluate(([name,args])=>{
   const v=controller[name](...args)
   return typeof v==='function'?undefined:v
@@ -200,6 +201,108 @@ async function complete(page,arrive,{route,material,waste,touch}){
 }
 const clip=JSON.stringify(['cable-clip','print']),kart=route=>JSON.stringify(['go-kart',route])
 const powered=(capability,level,extra={})=>({id:capability,capability,level,powered:true,...extra})
+async function third(){
+  const quota={results:300,routes:600,tiers:{common:180,mixed:60,rare:60},firstRoutes:{common:420,scarcer:180},purposes:300,wrong:[]}
+  const audit=(page,...args)=>call(page,'audit',...args)
+  const save=(name,data)=>fs.writeFileSync(join(out,name+'.json'),JSON.stringify(data,null,2)+'\n')
+  await visit('7 catalogue',{},async page=>{
+    await refresh(page);await capture(page,'7-start')
+    const cover=await audit(page,'coverage')
+    for(const [name,value] of Object.entries(quota))assert.deepEqual(cover[name],value,name)
+    assert.equal(Object.keys(cover.groups).length,10)
+    for(const row of Object.values(cover.groups))assert.deepEqual(row,[12,7,5,4,2])
+    const total={routes:0,used:0,driven:0,tools:0,stock:0,failed:[]}
+    for(const letter of 'abcdefghijklmnopqrstuvwxyz'){
+      const part=await audit(page,'everyRoute',letter)
+      for(const [k,v] of Object.entries(part))total[k]=Array.isArray(v)?[...total[k],...v]:total[k]+v
+    }
+    console.log('every route',total)
+    assert.deepEqual(total,{routes:600,used:598,driven:2,tools:600,stock:600,failed:[]})
+    const refused=await audit(page,'refusals')
+    assert.deepEqual(refused,{fair:'accepted','blue spoon':'same purpose','unknown use':'result','gun name':'prohibited','gun alias':'prohibited',
+      conversion:'prohibited',attachment:'prohibited',loop:'source',chain:'accepted','no source':'source','gun stock':'prohibited',experiment:'missing'})
+    const learned=await audit(page,'learning'),spoon=['blank','rail'].map(r=>JSON.stringify(['wooden-spoon',r]))
+    assert.deepEqual([learned.hidden,learned.refused,learned.offered,learned.seen,learned.leak,learned.known,learned.nowOffered],
+      [[],'unknown',false,['silhouette,status'],false,spoon,spoon[0]])
+    assert.deepEqual([learned.wrongToken,learned.experiment,learned.again,learned.made,learned.spent],['unknown','started','unknown',1,['lesson']])
+    const consumers=await audit(page,'contracts')
+    assert.deepEqual(Object.keys(consumers).sort(),load().filter(i=>i.deps.includes('crafting-system')).map(i=>i.id).sort())
+    assert(Object.values(consumers).every(v=>v===true),JSON.stringify(consumers))
+    assert.deepEqual(await audit(page,'sharedTool'),['busy','ready'])
+    save('7-catalogue',{cover,total,refused,learned,consumers})
+    await refresh(page);await capture(page,'7-end')
+  })
+  // Three finished things through the ordinary key, prompt and hands.
+  await visit('7 played',{},async page=>{
+    const play=async(name,o,label)=>{
+      await seed(page,{draw:99,...o})
+      const offer=await call(page,'winner')
+      assert.match(offer?.label??'none',label)
+      await capture(page,'7-'+name+'-offer')
+      await press(page);await call(page,'to',20000);await refresh(page)
+      assert.match((await call(page,'winner')).label,/^Pick up the /)
+      await page.keyboard.down('e');await page.keyboard.up('e');await refresh(page)
+      const [id]=await page.evaluate(()=>controller.services.inventory.held('player').filter(v=>v.grip).map(v=>v.id))
+      await page.mouse.move(480,270);await page.mouse.down();await page.mouse.up();await refresh(page)
+      const {notice}=await trace(page),now=await call(page,'read',id)
+      await capture(page,'7-'+name+'-used')
+      return {notice,now,id}
+    }
+    const tool=(...list)=>list.map(c=>({id:c,capability:c,level:3,maxLength:2000}))
+    const route=(...r)=>JSON.stringify(r)
+    let r=await play('toast',{family:'kitchen',tools:tool('toasting'),route:route('plate-of-croutons','toast'),stock:['bread-loaf']},/^Toast a plate of croutons \(2\.4 s, standard, 0% risk\)$/)
+    assert.deepEqual([r.now,r.notice],[undefined,'You finished the plate of croutons'])
+    r=await play('apron',{family:'sewing-table',tools:tool('sewing'),route:route('apron','sew'),stock:['cotton-cloth']},/^Sew an apron \(4\.8 s, /)
+    assert.deepEqual(r.now.place,{actor:'player',slot:'waist'})
+    r=await play('door-wedge',{tools:tool('carving'),route:route('door-wedge','carve'),stock:['hardwood-blank']},/^Carve a door wedge /)
+    assert.equal(r.notice,'Nothing within reach to use the door wedge on')
+    assert.equal(r.now.place.slot,'right')
+  })
+  await visit('8 cities',{},async page=>{
+    // Nothing has built any equipment yet, so the real service must know of none.
+    const live=()=>page.evaluate(()=>({stations:controller.crafting.stations(),library:controller.crafting.near(controller.feet).length,room:walk.rooms.active.l.b.ref,inside:walk.info().inside}))
+    const equipment=[]
+    let now=await live()
+    assert.deepEqual([now.stations,now.library],[equipment,0])
+    await refresh(page);await capture(page,'8-start')
+    const c=await audit(page,'cities')
+    assert.deepEqual([c.slots,c.expected,c.perPlace,c.perCity,c.library],[28,true,[7,7,7,7],[14,14],[0,0]])
+    assert.equal(c.visits.length,28);assert(c.visits.every(v=>v[2]==='made'),JSON.stringify(c.visits))
+    assert.deepEqual([c.unplugged,c.resumed,c.results,c.jobs],[['paused',true],0,28,0])
+    assert.deepEqual(c.refused,{credential:['refused','permission',true,false,false,false],closing:['refused','closed',false,true,false,false],pickup:['refused','closed',false,false,true,true]})
+    now=await live()
+    assert.deepEqual([now.stations,now.library,now.room],[equipment,0,'LIB'])
+    save('8-cities',c)
+    await refresh(page);await capture(page,'8-end')
+  })
+  await visit('9 cost',{},async page=>{
+    await refresh(page);await capture(page,'9-start')
+    const wide=()=>page.evaluate(()=>{const c=walk.chase.camera;window.savedCamera=c.clone();c.fov=76;c.position.set(-19.7,9.2,37.9);c.lookAt(-24.45,8.15,38.69);c.updateProjectionMatrix();c.updateMatrixWorld(true)})
+    const back=()=>page.evaluate(()=>{const c=walk.chase.camera;c.copy(savedCamera);c.updateProjectionMatrix();c.updateMatrixWorld(true)})
+    await wide()
+    const reads=await call(page,'lookups')
+    assert.equal(reads.keys,300);assert(reads.rows.every(([,hits])=>hits===100000))
+    const middle=reads.rows.map(r=>r[0]).sort((a,b)=>a-b)[2]
+    assert(middle<=50&&reads.rows.some(r=>r[0]>0),'median '+middle)
+    const before=await call(page,'visits')
+    await call(page,'to',5000)
+    assert.equal(await call(page,'visits')-before,0)
+    const cost=()=>page.evaluate(()=>{walk.render();walk.render();const {calls,triangles,textures}=walk.info();return [calls,triangles,textures]})
+    const views={}
+    for(const pose of ['wide','ordinary']){
+      if(pose==='ordinary')await back()
+      const off=await cost(),on=await page.evaluate(()=>{window.off=controller.listen();walk.render();walk.render();const {calls,triangles,textures}=walk.info();return [calls,triangles,textures]})
+      await page.evaluate(()=>window.off())
+      assert.deepEqual(on,off);assert.deepEqual(await cost(),off)
+      const detail=await call(page,'detail')
+      assert(detail.lit>100000&&detail.max<=1,JSON.stringify(detail))
+      views[pose]={off,on,detail}
+    }
+    console.log('cost',{median:middle,reads:reads.rows},JSON.stringify(views))
+    save('9-cost',{median:middle,reads,views})
+    await refresh(page);await capture(page,'9-end')
+  })
+}
 async function second(){
   const printer={family:'3d-printer',tools:[powered('printing',1)],route:clip,discipline:'printing',points:0,draw:20,stock:['print-filament'],single:true}
   const load=async page=>{
@@ -528,7 +631,7 @@ async function first(){
       const c=controller.crafting,wood={material:'hardwood',foodSafe:true}
       const row=(id,needs)=>({id,name:id,verb:id,discipline:'wood',difficulty:1,families:['wood-bench'],needs,loss:'any',
         slots:[{id:'any',name:'hardwood',source:'fixture',require:wood},{id:'old',name:'reclaimed hardwood',source:'fixture',require:{...wood,reclaimed:true}}]})
-      const remove=c.registerRecipes('crafting-fixture',1,[{id:'pair',name:'pair',use:'stir',def:{kind:'pair',mass:60,size:[300,45,16]},
+      const remove=c.registerRecipes('crafting-fixture',1,[{id:'pair',name:'pair',use:'stir',effect:{on:'pot',field:'mixed',by:3},def:{kind:'pair',mass:60,size:[300,45,16]},
         routes:[row('one',[{capability:'carving',level:1}]),row('two',[{capability:'carving',level:1},{capability:'saw',level:2}])]}])
       const station=c.stations()[0],look=r=>c.preview('player',station,JSON.stringify(['pair',r]))
       controller.replace({tools:[...c.station(station).tools,{id:'saw-2',capability:'saw',level:1,maxLength:600}]})
@@ -756,7 +859,7 @@ async function first(){
   await group('3 saves',['3 crafting write lost','3 inventory write lost','3 protected bytes'])
 }
 try{
-  await (milestone==='1'?first():second())
+  await ({1:first,2:second,3:third})[milestone]()
   fs.writeFileSync(join(out,'results.json'),JSON.stringify({passed:log,failed},null,2)+'\n')
   assert.deepEqual(failed,[])
 }finally{await browser.close()}

@@ -12,6 +12,7 @@ import {Grid} from '../../geo.ts'
 import {Walker,Bounds} from '../../physics.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {liveWorld} from '../physics-and-ragdoll/world.ts'
+import * as catalogue from '../../../tools/things/crafting-system/catalogue.mjs'
 import {account,cash,connect,accepts as solvent} from '../economy/thing.ts'
 
 const bench={anchor:'bench',city:'waterloo',room:'LIB',level:2}
@@ -103,7 +104,7 @@ test('a two slot recipe matches the rail second',()=>{
   const w=world(),need={material:'hardwood',foodSafe:true},slots=[{id:'any',name:'hardwood',source:'x',require:need},
     {id:'old',name:'old hardwood',source:'x',require:{...need,reclaimed:true}}]
   const base={name:'t',verb:'t',discipline:'wood',difficulty:1,families:['wood-bench'],loss:'any',slots}
-  const row={id:'pair',name:'pair',use:'stir',def:{kind:'pair',mass:60,size:[300,45,16]},
+  const row={id:'pair',name:'pair',use:'stir',effect:{on:'pot',field:'mixed',by:3},def:{kind:'pair',mass:60,size:[300,45,16]},
     routes:[{...base,id:'a',needs:[{capability:'carving',level:1}]},{...base,id:'b',needs:[{capability:'saw',level:1}]}]}
   w.service.registerRecipes('fixture',1,[row])
   const rail=w.stock('hardwood-rail',{name:'a',position:'c1'}),blank=w.stock('hardwood-blank',{name:'b',position:'c2'})
@@ -617,4 +618,47 @@ test('a body on the bay floor, or a missing floor, refuses the kart and stays pu
   // The worker may not stand where it comes in.
   const r=road(),s=garage(steel,{standing:r.standing,bay:{position:{x:-.7,y:0,z:0},yaw:0,exit:{x:-.7,y:0,z:1}}})
   assert.equal(s.look(steel).reason,'output')
+})
+
+test('the catalogue keeps its quotas, tiers and sources',()=>{
+  const {groups,...c}=catalogue.coverage()
+  assert.deepEqual([c.results,c.routes,c.tiers,c.firstRoutes,c.purposes,c.wrong],[300,600,{common:180,mixed:60,rare:60},{common:420,scarcer:180},300,[]])
+  assert.deepEqual(Object.values(groups),Array(10).fill([12,7,5,4,2]))
+})
+// The browser check runs all 600. One in eight keeps the unit tests quick.
+test('sampled routes make something that does its job, and nothing without the tool or stock',()=>{
+  const some=new Set(catalogue.ids().filter((_,i)=>i%8===1)),r=catalogue.everyRoute(p=>some.has(p.id))
+  assert.deepEqual([r.failed,r.routes,r.used,r.tools,r.stock],[[],some.size*2,some.size*2,some.size*2,some.size*2])
+})
+test('copies, loops, guns and unknown uses never register',()=>{
+  const {fair,chain,...refused}=catalogue.refusals()
+  assert.deepEqual([fair,chain],['accepted','accepted'])
+  assert.deepEqual(refused,{'blue spoon':'same purpose','unknown use':'result','gun name':'prohibited','gun alias':'prohibited',conversion:'prohibited',
+    attachment:'prohibited',loop:'source','no source':'source','gun stock':'prohibited',experiment:'missing'})
+})
+test('hidden, seen and known recipes, and a lesson that works once',()=>{
+  const r=catalogue.learning()
+  assert.deepEqual([r.hidden,r.refused,r.offered,r.seen,r.leak,r.known.length,r.wrongToken,r.experiment,r.again,r.made,r.spent],
+    [[],'unknown',false,['silhouette,status'],false,2,'unknown','started','unknown',1,['lesson']])
+})
+test('every consumer has a working contract',()=>{
+  const r=catalogue.contracts()
+  assert.equal(Object.keys(r).length,17)
+  assert.deepEqual(Object.entries(r).filter(([,v])=>v!==true),[])
+  assert.deepEqual(catalogue.sharedTool(),['busy','ready'])
+})
+test('28 benches in four unloaded places, each used once',()=>{
+  const c=catalogue.cities()
+  assert.deepEqual([c.slots,c.perCity,c.library,c.unplugged,c.resumed,c.results],[28,[14,14],[0,0],['paused',true],0,28])
+  assert(c.visits.every(v=>v[2]==='made'))
+})
+test('the offer at a full bench matches the first ready route in the list',()=>{
+  const w=world();w.stock('hardwood-dowel');w.stock('softwood-board');w.stock('crate-slat')
+  const first=w.service.list('player','bench').find(p=>p.plan)
+  const {visits}=w.runtime.test.audit(),offer=w.service.offer('player','bench')
+  assert.equal(offer.route,first.route)
+  assert(w.runtime.test.audit().visits-visits<20)
+  const idle=w.runtime.test.audit().visits
+  w.run(5)
+  assert.equal(w.runtime.test.audit().visits,idle)
 })

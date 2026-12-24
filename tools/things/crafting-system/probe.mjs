@@ -7,6 +7,7 @@ import {runtimes} from '../../../src/things/crafting-system/thing.ts'
 import {space} from '../../../src/things/held-props-and-grips/impact.ts'
 import {PhysicsService} from '../../../src/things/physics-and-ragdoll/service.ts'
 import {account} from '../../../src/things/economy/thing.ts'
+import * as audits from './catalogue.mjs'
 import {registerCapture} from '../../../src/things/capture-harness/thing.ts'
 
 const prefix='waterloo.thing.1.',faults=new Set(),writes=[]
@@ -138,6 +139,38 @@ function draw(){
 }
 const cents=(who,kind='cash',name='purse')=>account(who,kind,name)
 const controller={
+  // The whole catalogue, in worlds of its own beside the running game.
+  audit:(name,letter)=>audits[name](letter&&(p=>p.id[0]===letter)),
+  // Cached result reads, timed the way the measured baseline did it.
+  lookups(){
+    const {result,near}=run().service,keys=[...audits.ids()],rows=[]
+    for(let b=0;b<6;b++){
+      let hits=0
+      const t=performance.now()
+      for(let j=0;j<100000;j++){const id=keys[j%300];hits+=Number(result(id).id===id)}
+      rows.push([performance.now()-t,hits])
+    }
+    return {keys:keys.length,warm:rows[0],rows:rows.slice(1),near:near(ctx.player).length}
+  },
+  visits:()=>run().test.audit().visits,
+  listen(){const off=run().service.subscribe({},()=>{});return off},
+  // The same frame twice, with every nearby object at full detail and then as the game would choose.
+  detail(){
+    const {courtDetail,walk}=window,gl=walk.renderer.getContext(),{drawingBufferWidth:w,drawingBufferHeight:h}=gl
+    const read=full=>{
+      courtDetail.full=full;walk.render()
+      const pixels=new Uint8Array(w*h*4)
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+      return pixels
+    }
+    const before=courtDetail.full
+    read(true)
+    const a=read(true),b=read(false)
+    courtDetail.full=before
+    let max=0,lit=0
+    for(let i=0;i<a.length;i++)if(i%4<3){max=Math.max(max,Math.abs(a[i]-b[i]));lit+=a[i]>8}
+    return {w,h,max,lit}
+  },
   install:o=>{install(o)},flat,ground,draw,cents,
   // Advance the vehicle side by itself, as the game's frame would.
   drive(seconds,input={}){
