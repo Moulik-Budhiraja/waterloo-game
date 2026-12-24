@@ -6,11 +6,12 @@ import {milestones} from './spec.mjs'
 export const kinds=['asset','landmark','system','mechanic','activity','ui','tech']
 const bases=['place','feel','both']
 const root=fileURLToPath(new URL('../../design/wishlist/',import.meta.url))
-// Astra 6.3 is the default for every wishlist item. Systems, activities and
-// interfaces need little modelling, so Opus 5.6 can take their specs and
-// builds too.
+// Astra 6.3 is the default for every wishlist item. Specs are research and
+// writing, so Opus 5.6 can take all of them. It can also build every kind that
+// is mostly code. Assets and landmarks are mostly modelling, so Astra builds them.
+const coded=['system','activity','ui','mechanic','tech']
 export const builder=()=>'astra'
-export const choice=kind=>['system','activity','ui'].includes(kind)?{models:['astra','opus']}:{}
+export const choice=(kind,step)=>step==='spec'||coded.includes(kind)?{models:['astra','opus']}:{}
 export const visible=kind=>!['system','tech'].includes(kind)
 
 // Foundations come first, then the other files in name order.
@@ -78,7 +79,7 @@ export function tasks(item){
  const {id,title,kind,deps}=item
  const specs=deps.map(d=>'design/specs/'+d+'.md')
  return [
-  {id:'spec-'+id,item:id,step:'spec',role:'plan',model:'astra',...choice(kind),pool:'any',title:(title+' · Spec').slice(0,120),deps:[],refs:item.refs??[],
+  {id:'spec-'+id,item:id,step:'spec',role:'plan',model:'astra',...choice(kind,'spec'),pool:'any',title:(title+' · Spec').slice(0,120),deps:[],refs:item.refs??[],
    instructions:'Write the spec for wishlist item '+id+'. Follow design/guides/curator.md and write design/specs/'+id+'.md.'+
     (specs.length?' Read whichever of these dependency specs exist in the shared source when you start: '+specs.join(', ')+'. For a dependency with no spec yet, work from its wishlist entry.':'')+
     (visible(kind)?'':' This item has nothing of its own to see, so the Art direction section is optional.')+
@@ -89,13 +90,14 @@ export function tasks(item){
 // accepted, together with any earlier milestones, so it can never start first.
 export function build(item,deps){
  const {id,title,kind}=item
- return {id:'build-'+id,item:id,step:'build',role:'build',model:builder(kind),...choice(kind),pool:'any',title:(title+' · Build').slice(0,120),deps,refs:item.refs??[],
+ return {id:'build-'+id,item:id,step:'build',role:'build',model:builder(kind),...choice(kind,'build'),pool:'any',title:(title+' · Build').slice(0,120),deps,refs:item.refs??[],
   instructions:'Build wishlist item '+id+'. Follow design/guides/builder.md. The spec is design/specs/'+id+'.md. Build its last milestone, which completes the coverage across the map. Earlier milestones are separate tasks that are accepted before this one starts. Item: '+card(item)}
 }
 
 // Keep a bounded number of items between spec and accepted build, so specs
 // stay close to the code they describe. Add the next items in tier order.
-export function plan(items,board,open=60){
+export const room=400
+export function plan(items,board,open=room){
  const have=new Set(board.map(t=>t.id)),byId=new Map(board.map(t=>[t.id,t]))
  let active=items.filter(t=>have.has('spec-'+t.id)&&byId.get('build-'+t.id)?.stage!=='Done').length
  const added=[]
@@ -114,7 +116,7 @@ export function plan(items,board,open=60){
 export function stages(items,board,read){
  const byId=new Map(board.map(t=>[t.id,t])),add=[],depends=[],made=new Set()
  const exists=id=>byId.has(id)||made.has(id)
- const milestone=(item,k,n,m,deps)=>({id:'build-'+item.id+'-m'+k,item:item.id,step:'build',milestone:k,role:'build',model:builder(item.kind),...choice(item.kind),pool:'any',
+ const milestone=(item,k,n,m,deps)=>({id:'build-'+item.id+'-m'+k,item:item.id,step:'build',milestone:k,role:'build',model:builder(item.kind),...choice(item.kind,'build'),pool:'any',
   title:(item.title+' · Milestone '+k).slice(0,120),deps,refs:item.refs??[],
   instructions:('Build milestone '+k+' of '+n+' for wishlist item '+item.id+': '+m.title+'. '+m.goal+' Follow design/guides/builder.md. The spec is design/specs/'+item.id+'.md. Item: '+card(item)).slice(0,8000)})
  for(const item of ordered(items)){
@@ -144,10 +146,10 @@ export function stages(items,board,read){
  }
  return {add,depends}
 }
-// Pending tasks posted before their kind had a choice of models.
+// Pending tasks posted before their step and kind had a choice of models.
 export function share(items,board){
  const kinds=new Map(items.map(t=>[t.id,t.kind]))
- return board.filter(t=>t.item&&t.stage==='Pending'&&!t.models&&choice(kinds.get(t.item)).models).map(t=>t.id)
+ return board.filter(t=>kinds.has(t.item)&&t.stage==='Pending'&&!t.models&&choice(kinds.get(t.item),t.step).models).map(t=>t.id)
 }
 
 export async function main(){
@@ -182,12 +184,12 @@ export async function main(){
  await repo.pull(call)
  const read=id=>{try{return repo.text('show','refs/world/shared:design/specs/'+id+'.md')}catch{return undefined}}
  const {add,depends}=stages(items,board,read)
- const next=[...add,...plan(items,[...board,...add],Number(process.env.WORLD_OPEN_ITEMS||60))]
+ const next=[...add,...plan(items,[...board,...add])]
  // The board refuses a request over 64 KiB, so post small batches.
  for(let i=0;i<next.length;i+=20)console.log(await call('add',{tasks:next.slice(i,i+20)}))
  for(const d of depends)console.log(await call('depends',d))
  const open=share(items,board)
- if(open.length)console.log(await call('models',{ids:open,models:choice('system').models}))
+ if(open.length)console.log(await call('models',{ids:open,models:choice('system','build').models}))
  if(!next.length&&!depends.length&&!open.length)console.log('Nothing to add')
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await main()
