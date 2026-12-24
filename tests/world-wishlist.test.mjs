@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {apply,board} from '../tools/world/queue.mjs'
-import {load,validate,plan,stages,tasks,builder,lift,share} from '../tools/world/wishlist.mjs'
+import {load,validate,plan,stages,tasks,builder,lift,share,room} from '../tools/world/wishlist.mjs'
 import {lint,milestones} from '../tools/world/spec.mjs'
 import {lane,offers} from '../tools/world/t3.mjs'
 import {spec} from './spec-fixture.mjs'
@@ -63,6 +63,8 @@ test('the planner adds items in tier order and keeps a bounded number open',()=>
  assert.deepEqual(plan(items,first,3),[])
  first.push({id:'build-base',stage:'Done'})
  assert.deepEqual(plan(items,first,3).map(t=>t.id),['spec-late'])
+ assert.equal(room,400)
+ assert.equal(plan(Array.from({length:room+5},(_,i)=>item('n'+i)),[]).length,room)
  assert.equal(builder('asset'),'astra');assert.equal(builder('mechanic'),'astra');assert.equal(tasks(items[0])[0].model,'astra')
  for(const t of tasks(item('x')))assert.equal(lane(t),'new')
 })
