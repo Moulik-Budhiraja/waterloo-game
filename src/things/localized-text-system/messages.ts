@@ -1,6 +1,7 @@
 import {bodyMessages} from '../hud-core-readouts/messages.ts'
 import {touchMessages} from '../touch-hud-layout/messages.ts'
 import {craftingMessages} from '../crafting-system/messages.ts'
+import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
 import type {Profile} from './formats.ts'
@@ -38,6 +39,7 @@ export const messages=[
   ...bodyMessages,
   ...touchMessages,
   ...craftingMessages,
+  ...materialMessages,
   ...traitMessages,
   ...sportsMessages,
   message('jump-and-landing.notice.injury','Fall injury and remaining health',{leg:['leftLeg','rightLeg'],loss:'count',hp:'count'},
