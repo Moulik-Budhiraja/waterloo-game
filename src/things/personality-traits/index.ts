@@ -344,4 +344,6 @@ export function personalities(r:Pick<Residents,'get'|'commit'|'serial'|'subscrib
     }
   }
 }
-export type Personalities=ReturnType<typeof personalities>['service']
+/** The gesture someone is making now, for speech and gaze to follow. */
+export type Tell=Readonly<{motion:string,elapsed:number,trait:string}>
+export type Personalities=ReturnType<typeof personalities>['service']&{tell(personId:string):Tell|undefined}

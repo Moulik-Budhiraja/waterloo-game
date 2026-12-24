@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import town from '../public/assets/population.json' with {type:'json'}
 import people from '../tools/things/personality-traits/people.json' with {type:'json'}
 import {audit,catalogue,derive,offsets,personalities,sums} from '../src/things/personality-traits/index.ts'
+import {schedule,triggers} from '../src/things/personality-traits/schedule.ts'
+import {motions} from '../src/things/personality-traits/tells.ts'
 import {traitMessages} from '../src/things/personality-traits/messages.ts'
 import {Encounters,character} from '../src/encounters.ts'
 import {offers} from '../src/things/events-calendar/attendance.ts'
@@ -201,4 +203,66 @@ test('waking, leaving, clothes and hobbies follow the traits',()=>{
   assert.deepEqual([s.cutoff('nobody','social',340),s.wake('nobody',420),s.lead('nobody'),s.hobby('nobody','social')],[340,420,0,undefined])
   stop()
   assert.deepEqual([s.cutoff('p0004','social',340),wake('p0004'),s.lead('p0004')],[340,405,0])
+})
+const alex=JSON.stringify(['seat',0]),started=(ids,eyes={})=>{
+  const sets=new Map(Object.entries(ids)),log=[]
+  const plays=schedule((id,n)=>[.5,.25,.75][n%3],id=>(sets.get(id)??[]).map(t=>catalogue.find(c=>c.id===t)),{
+    free:()=>()=>true,sees:()=>false,at:id=>({x:20*[...sets.keys()].indexOf(id),z:0}),...eyes})
+  const run=(from,to,people=[...sets.keys()])=>{for(let i=Math.round(from*60);i<=Math.round(to*60);i++)plays.step(i/60,people,s=>log.push(s))}
+  return {plays,log,run}
+}
+test('gestures follow the table and fit their triggers',()=>{
+  assert.deepEqual(Object.keys(motions).sort(),[...new Set(catalogue.map(t=>t.motion))].sort())
+  assert.deepEqual([...triggers].sort(),[...new Set(catalogue.map(t=>t.trigger))].sort())
+  assert.deepEqual(Object.entries(motions).filter(([,m])=>!m.seated).map(([n])=>n),['dance','stretch'])
+  assert.equal(motions.palms.length,1.7)
+  for(const m of Object.values(motions))if(m!==motions.wave){
+    assert.equal(m.weight(0),0);assert.ok(m.weight(m.length)<1e-9);assert.ok(m.weight(m.length/2)>.9)
+  }
+})
+test('a gesture comes when it is due, or ten seconds later without a reason',()=>{
+  const seen=new Set(['traffic']),a=started({[alex]:['calm']},{sees:(id,t)=>seen.has(t)})
+  a.run(0,60)
+  // Due 5.5 s after entering, then 35 + 20 × 0.25 s after the start.
+  assert.deepEqual(a.log.map(s=>[+s.time.toFixed(3),s.motion]),[[5.5,'palms'],[45.5,'palms']])
+  const quiet=started({[alex]:['timid','calm']})
+  quiet.run(0,20)
+  assert.deepEqual(quiet.log.map(s=>[+s.time.toFixed(3),s.trait]),[[15.5,'calm']])
+  const nobody=started({[alex]:['timid']})
+  nobody.run(0,60);assert.equal(nobody.log.length,0)
+})
+test('the trait shown least recently wins, then the order of triggers',()=>{
+  const {log,run}=started({[alex]:['night-owl','shy','brave']},{sees:(id,t)=>['late','crowd','bump'].includes(t)})
+  run(0,220)
+  assert.deepEqual(log.slice(0,4).map(s=>s.trait),['brave','shy','night-owl','brave'])
+})
+test('three gestures at once, and never the same one side by side',()=>{
+  const all={sees:()=>true},people=n=>Object.fromEntries(Array.from({length:n},(_,i)=>['r'+i,[['stubborn'],['shy'],['hot-headed'],['lazy'],['tidy']][i%5]]))
+  const {log,run,plays}=started(people(5),all)
+  let most=0
+  for(let i=0;i<=720;i++){run(i/60,i/60);most=Math.max(most,plays.running().length)}
+  assert.equal(most,3);assert.equal(log.length,5)
+  const near=started({a:['stubborn'],b:['stoic']},{...all,at:id=>({x:id==='a'?0:7.9,z:0})})
+  near.run(0,14)
+  assert.ok(near.log[1].time-near.log[0].time>=6-1e-6)
+  const far=started({a:['stubborn'],b:['stoic']},{...all,at:id=>({x:id==='a'?0:8,z:0})})
+  far.run(0,14);assert.equal(far.log[1].time,far.log[0].time)
+})
+test('an interrupted gesture fades, counts as shown and is not made up for',()=>{
+  const {log,run,plays}=started({[alex]:['stubborn','brave']},{sees:(id,t)=>t==='bump'})
+  run(0,6.5)
+  assert.equal(plays.now(alex,6.5).share,1)
+  plays.interrupt(alex,6.5)
+  assert.ok(Math.abs(plays.now(alex,6.56).share-.5)<1e-6);assert.equal(plays.now(alex,6.63),undefined)
+  run(6.6,46)
+  assert.deepEqual(log.map(s=>s.trait),['stubborn','brave'])
+  // Leaving drops the state. The next stay uses the next unused draw.
+  run(46,47,[]);run(47,48);assert.equal(plays.due(alex),47+3+5*[.5,.25,.75][0])
+  plays.restart(100);plays.step(100,[alex]);assert.equal(log.length,2)
+})
+test('a refused body keeps its turn',()=>{
+  let free=false
+  const {log,run}=started({[alex]:['calm']},{free:()=>free?()=>true:undefined,sees:()=>true})
+  run(0,30);assert.equal(log.length,0)
+  free=true;run(30,31);assert.ok(log.length===1&&log[0].time<=30.5+1e-6)
 })

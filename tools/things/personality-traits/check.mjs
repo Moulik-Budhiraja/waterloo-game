@@ -15,7 +15,7 @@ import {withViewBuild} from '../../build.mjs'
 import people from './people.json' with {type:'json'}
 import {count,habit} from './plan.mjs'
 
-const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},baseline:{type:'string'}}})
+const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},baseline:{type:'string'},motion:{type:'string'}}})
 const out=resolve(values.out),wanted=values.case.split(',')
 mkdirSync(out,{recursive:true})
 const epoch=Date.parse('2026-09-17T21:03:00Z')
@@ -92,6 +92,63 @@ async function conversation(page,go,load,prefix=''){
   const reloaded=(await panel(page)).text
   assert.equal(reloaded,lines[3])
   return {first,said,before,reloaded}
+}
+
+const lengths={palms:1.7,shrink:3,jab:2.2,watch:1.6,dance:3.9,cross:4,laugh:1.6,wave:1.72,gaze:2.6,brush:1.8,scan:2.4,stretch:3}
+/** Shared page helpers. Alex is resident 100064 and faces the player at the quad. */
+const setup=`
+  var alex=()=>{
+    const t=walk.traits,id=walk.residents.service.resolve('city',100064)
+    return {t,id,row:()=>walk.crowd.selected.find(s=>s.id===100064),person:()=>walk.crowd.selected.find(s=>s.id===100064).actor.person}
+  }
+  /** Alex carries a bag in the left hand, which rules out seven of the gestures. */
+  var bare=()=>{
+    const e=walk.crowd.encounters,issued=e.issuedBag
+    e.issuedBag=n=>n===100064?false:issued?.(n)
+    for(let i=0;i<30;i++)walk.step(1/60)
+  }
+  /** Nobody else gestures, so the limits on the crowd cannot hold Alex back. */
+  var alone=()=>{for(const s of walk.crowd.selected)if(s.id!==100064)walk.traits.force(walk.residents.service.resolve('city',s.id),[])}
+  /** Alex alone from a camera that far away, turned from their front. */
+  var look=(far,turn,fov=34)=>{
+    const s=alex().row(),a=s.a+turn,shown=[walk.avatar,...walk.crowd.selected.filter(o=>o!==s).map(o=>o.actor.person)].filter(p=>p.group.visible)
+    for(const p of shown)p.group.visible=false
+    walk.traits.view([s.x-Math.sin(a)*far,s.y+1.35,s.z-Math.cos(a)*far],[s.x,s.y+1.02,s.z],fov)
+    for(const p of shown)p.group.visible=true
+    return walk.renderer.domElement.toDataURL('image/jpeg',.9)
+  }
+  /** Least gaps in metres between the skin of the hands, the trunk and the two arms. */
+  var clearance=person=>{
+    person.group.updateMatrixWorld(true)
+    const parts={trunk:[],L:[],R:[],handL:[],handR:[]}
+    person.model.traverse(o=>{
+      if(!o.isSkinnedMesh||!o.visible)return
+      const {skinIndex:index,skinWeight:weight,position}=o.geometry.attributes
+      for(let i=0;i<position.count;i+=1){
+        let best=0
+        for(let j=1;j<4;j++)if(weight.getComponent(i,j)>weight.getComponent(i,best))best=j
+        const name=o.skeleton.bones[index.getComponent(i,best)].name,v=o.localToWorld(o.getVertexPosition(i,person.group.position.clone()))
+        if(/^(Spine|Chest)$/.test(name))parts.trunk.push(v)
+        const side=/^(Fore|Hand)([LR])$/.exec(name)
+        if(side){parts[side[2]].push(v);if(side[1]==='Hand')parts['hand'+side[2]].push(v)}
+      }
+    })
+    const gap=(a,b)=>{let d=Infinity;for(const v of a)for(const w of b)d=Math.min(d,v.distanceToSquared(w));return +Math.sqrt(d).toFixed(3)}
+    const wrist=side=>person.group.worldToLocal(person.bones['Hand'+side].getWorldPosition(person.group.position.clone())).toArray().map(n=>+n.toFixed(3))
+    return {chest:[gap(parts.handL,parts.trunk),gap(parts.handR,parts.trunk)],arms:gap(parts.L,parts.R),left:wrist('L'),right:wrist('R')}
+  }
+`
+const only=values.motion?.split(',')
+const tally=list=>list.reduce((n,k)=>({...n,[k]:(n[k]??0)+1}),{})
+/** Tiles pictures in the order given, row by row. */
+async function sheet(name,pictures,columns,w=320,h=300){
+  const c=createCanvas(columns*w,Math.ceil(pictures.length/columns)*h),pen=c.getContext('2d')
+  for(const [i,url] of pictures.entries()){
+    const image=await loadImage(Buffer.from(url.split(',')[1],'base64')),x=i%columns*w,y=Math.floor(i/columns)*h
+    const s=Math.max(w/image.width,h/image.height),u=w/s,v=h/s
+    pen.drawImage(image,(image.width-u)/2,(image.height-v)/2,u,v,x,y,w,h)
+  }
+  writeFileSync(join(out,name+'.jpg'),c.toBuffer('image/jpeg',92))
 }
 
 const steps={
@@ -562,6 +619,389 @@ const steps={
     assert.deepEqual(trips,{lead:-6,optional:1086,duty:1080,planned:1080})
     return {wardrobe:'wardrobe not connected',planner:'planner not connected',toggle,info:on.info,trips,people}
   },
+  // One forced trait at a time, from the restart of the schedule until the arms are back.
+  async 16({fresh}){
+    const table=(await import('../../../src/things/personality-traits/index.ts')).catalogue.map(({id,trigger,motion})=>({id,trigger,motion}))
+      .filter(t=>!only||only.includes(t.id))
+    const size=Math.ceil(table.length/2)
+    // Two pages share the sixty traits. Each page needs over 4 GB.
+    const parts=await Promise.all([0,1].map(async part=>{
+      const {page,go,done}=await fresh()
+      await go(F)
+      const result=await page.evaluate(async({setup,lengths,table,last})=>{
+      eval(setup)
+      bare();alone()
+      const {t,id,person,row}=alex(),seats=[...walk.crowd.seats.at(46.57,42.16)].filter(s=>s.id===100064),rows=[],pictures=[]
+      const joints=()=>Object.fromEntries(Object.entries(person().bones).map(([n,b])=>[n,b.quaternion.clone()]))
+            for(const {id:trait,trigger,motion} of table){
+        const seated=trigger==='sit'&&motion!=='stretch'
+        for(const s of seats)s.action=seated?'seated':'talk'
+        for(let i=0;i<20;i++)walk.update(1/60)
+        t.force(id,[trait]);t.tell(id,trigger);t.clock(walk.p.elapsed)
+        const zero=walk.p.elapsed,seen=[]
+        let start,end,worst=0
+        for(let i=0;i<720;i++){
+          walk.update(1/60)
+          const now=walk.p.elapsed-zero,tell=t.tell(id)
+          if(tell&&start===undefined)start=now
+          if(tell)seen.push(tell.motion)
+          if(!tell&&start!==undefined&&end===undefined){
+            end=now
+            // The same frame again, without the gesture hook.
+            const hook=walk.crowd.tell,on=joints()
+            walk.crowd.tell=undefined;walk.update(0);const off=joints();walk.crowd.tell=hook
+            for(const n in on)worst=Math.max(worst,on[n].angleTo(off[n]))
+          }
+          if(start!==undefined&&Math.abs(now-start-.6*lengths[motion])<1/120){walk.render();pictures.push(walk.renderer.domElement.toDataURL('image/jpeg',.9))}
+        }
+        rows.push({trait,trigger,motion,seated,start,length:end-start,shown:[...new Set(seen)],worst,again:t.trace().filter(s=>s.person===id).length})
+        await new Promise(r=>setTimeout(r))
+      }
+      if(!last)return {rows,pictures}
+      for(const s of seats)s.action='talk'
+      for(let i=0;i<20;i++)walk.update(1/60)
+      // With nothing to react to, the strongest quiet trait shows ten seconds late.
+      t.force(id,['calm']);t.tell(id,null);t.clock(walk.p.elapsed)
+      const zero=walk.p.elapsed,sees=t.sees(id),due=t.due(id)
+      let fallback
+      for(let i=0;i<1140&&fallback===undefined;i++){walk.update(1/60);if(t.tell(id))fallback=walk.p.elapsed-zero}
+      return {rows,pictures,sees,fallback,name:t.tell(id)?.motion}
+      },{setup,lengths,table:table.slice(part*size,(part+1)*size),last:part===1})
+      await done()
+      return result
+    }))
+    const pictures=parts.flatMap(p=>p.pictures),rest={...parts[1],rows:parts.flatMap(p=>p.rows)}
+    delete rest.pictures
+    await sheet('16',pictures,10,192,108)
+    const close=(a,b,c)=>assert.ok(Math.abs(a-b)<=c,a+' vs '+b)
+    for(const r of rest.rows){
+      try{
+        close(r.start,7,.05);close(r.length,lengths[r.motion],.05)
+        assert.deepEqual(r.shown,[r.motion]);assert.ok(r.worst<.01);assert.equal(r.again,1)
+      }catch(error){console.error(JSON.stringify(r));throw error}
+    }
+    assert.equal(rest.name,'palms');close(rest.fallback,17,.05)
+    assert.ok(!rest.sees.includes('traffic'))
+    return rest
+  },
+  async 17({page,go,fresh}){
+    const run=async(p,visit,on)=>{
+      await visit(F)
+      return p.evaluate(async on=>{
+        const t=walk.traits,{service}=walk.residents,trail=[]
+        t.enable(on);t.clock(walk.p.elapsed)
+        let most=0,here=new Set()
+        // A resident who leaves the selected crowd and returns starts a new stay.
+        const pictures=[],stay=new Map(),stays=[]
+        for(let i=1;i<=10800;i++){
+          walk.update(1/60)
+          if(on){
+            const ids=new Set(walk.crowd.selected.map(s=>service.resolve('city',s.id)))
+            for(const id of ids)if(!here.has(id))stay.set(id,(stay.get(id)??0)+1)
+            here=ids
+            for(const s of t.trace().slice(stays.length))stays.push(stay.get(s.person))
+          }
+          if(on)most=Math.max(most,walk.crowd.selected.filter(s=>t.tell(service.resolve('city',s.id))).length)
+          if(i%30===0)trail.push(walk.crowd.selected.map(s=>[s.id,s.x,s.z,s.a]).sort((a,b)=>a[0]-b[0]))
+          if(on&&i%1200===0){t.view([53.57,10.54,49.16],[46.57,6.54,42.16],72);pictures.push(walk.renderer.domElement.toDataURL('image/jpeg',.9))}
+          if(i%600===0)await new Promise(r=>setTimeout(r))
+        }
+        return {most,trail,pictures,starts:t.trace().map((s,i)=>({...s,stay:stays[i]})),cost:t.cost()}
+      },on)
+    }
+    const other=await fresh(),[on,off]=await Promise.all([run(page,go,true),run(other.page,other.go,false)])
+    await other.done()
+    await sheet('17',on.pictures,3,480,270)
+    const {starts}=on
+    for(const [i,a] of starts.entries())for(const b of starts.slice(i+1)){
+      if(a.person===b.person&&a.stay===b.stay)assert.ok(b.time-a.time>=35-1e-6,JSON.stringify([a,b]))
+      if(a.motion===b.motion&&b.time-a.time<6)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=8,JSON.stringify([a,b]))
+    }
+    assert.ok(on.most<=3);assert.ok(starts.length>20);assert.ok(starts.every(s=>s.stay))
+    const again=starts.filter((s,i)=>starts.slice(0,i).some(o=>o.person===s.person&&o.stay===s.stay)).length
+    assert.ok(again)
+    let moved=0,compared=0
+    for(const [i,row] of on.trail.entries()){
+      const mate=new Map(off.trail[i].map(r=>[r[0],r]))
+      for(const [id,x,z,a] of row){
+        const b=mate.get(id)
+        if(!b)continue
+        compared++;moved=Math.max(moved,Math.hypot(x-b[1],z-b[2]))
+      }
+    }
+    const result={most:on.most,starts:starts.length,motions:tally(starts.map(s=>s.motion)),traits:new Set(starts.map(s=>s.trait)).size,
+      people:new Set(starts.map(s=>s.person)).size,again,returned:new Set(starts.filter(s=>s.stay>1).map(s=>s.person)).size,compared,moved,perFrame:on.cost/10800}
+    console.log(JSON.stringify(result))
+    assert.equal(moved,0)
+    return result
+  },
+  async 18({fresh}){
+    const result={}
+    for(const kind of ['blow','talk','prop','pause']){
+      const {page,go,done}=await fresh()
+      await go(F)
+      await page.waitForFunction(()=>walk.city.satchels.model!==undefined)
+      const begun=await page.evaluate(setup=>{
+        eval(setup);bare();alone()
+        const {t,id}=alex()
+        t.force(id,['stubborn']);t.tell(id,'bump');t.clock(walk.p.elapsed)
+        for(let i=0;i<600&&!t.tell(id);i++)walk.step(1/60)
+        while(t.tell(id).elapsed<1-1e-6)walk.step(1/60)
+        return t.tell(id)
+      },setup)
+      assert.equal(begun.motion,'cross');assert.ok(Math.abs(begun.elapsed-1)<.02)
+      if(kind==='pause'){
+        const read=()=>page.evaluate(setup=>{eval(setup);const {t,id,person}=alex()
+          return {tell:t.tell(id),time:walk.p.elapsed,bones:Object.values(person().bones).flatMap(b=>b.quaternion.toArray())}},setup)
+        const before=await read()
+        await page.evaluate(()=>walk.freeze(false))
+        await page.keyboard.press('Escape');await page.waitForTimeout(5000)
+        const after=await read()
+        await page.screenshot({path:join(out,'18-pause.jpg'),type:'jpeg',quality:92})
+        // The key press can reach the page one frame late.
+        const slip=after.time-before.time
+        assert.ok(slip<.2,'Not paused '+slip)
+        await page.waitForTimeout(300)
+        assert.deepEqual(await read(),after)
+        await page.keyboard.press('Escape')
+        const left=await page.evaluate(setup=>{
+          eval(setup);const {t,id}=alex(),from=t.tell(id).elapsed,start=walk.p.elapsed
+          for(let i=0;i<240&&t.tell(id);i++)walk.step(1/60)
+          return {from,left:walk.p.elapsed-start}
+        },setup)
+        assert.ok(Math.abs(left.from+left.left-4)<.05,JSON.stringify(left))
+        result.pause={slip,...left}
+      }else{
+        const held=await page.evaluate(()=>walk.p.elapsed)
+        if(kind==='blow')await page.mouse.click(600,360)
+        if(kind==='talk')await page.keyboard.press('e')
+        if(kind==='prop')await page.evaluate(setup=>{eval(setup);const {id}=alex();walk.moods.hold(id,'L');walk.moods.hold(id,'R')},setup)
+        const r=await page.evaluate(({setup,kind})=>{
+          eval(setup)
+          const {t,id,person,row}=alex(),e=walk.crowd.encounters,zero=walk.p.elapsed
+          let taken,gone,worst=0,again=false
+          for(let i=0;i<300;i++){
+            walk.step(1/60)
+            const now=walk.p.elapsed-zero
+            if(taken===undefined&&(kind==='prop'||(kind==='blow'?e.active.has(100064):walk.crowd.hold===100064)))taken=now
+            const tell=t.tell(id)
+            if(taken!==undefined&&gone===undefined&&!tell)gone=now
+            else if(gone!==undefined&&tell)again=true
+            if(gone!==undefined&&i%10===0&&!person().body?.controlled){
+              const arms=()=>['ArmL','ForeL','HandL','ArmR','ForeR','HandR'].map(n=>person().bones[n].quaternion.clone()),on=arms(),hook=walk.crowd.tell
+              walk.crowd.tell=undefined;walk.update(0);const off=arms();walk.crowd.tell=hook
+              worst=Math.max(worst,...on.map((q,j)=>q.angleTo(off[j])))
+            }
+          }
+          return {taken,gone,worst,again,mode:e.active.get(100064)?.mode}
+        },{setup,kind})
+        result[kind]=r
+        await page.screenshot({path:join(out,'18-'+kind+'.jpg'),type:'jpeg',quality:92})
+        assert.ok(r.taken!==undefined,kind+' never began')
+        assert.ok(r.gone-r.taken<=.12+1/60+1e-6,JSON.stringify(r));assert.ok(!r.again);assert.ok(r.worst<1e-4,JSON.stringify(r))
+      }
+      await done()
+    }
+    return result
+  },
+  async 19({page,go}){
+    await go(F)
+    const read=(iso,sky)=>page.evaluate(([t,sky,setup])=>{
+      eval(setup);walk.clockQA.pin(t,sky);for(let i=0;i<30;i++)walk.step(1/60)
+      const {t:api,id}=alex()
+      return {minute:walk.waterloo.value.minute,sees:api.sees(id),selected:walk.crowd.selected.length}
+    },[Date.parse(iso),sky,setup])
+    const result={late:await read('2026-09-18T02:30:00Z','Clear')}
+    await page.screenshot({path:join(out,'19-late.jpg'),type:'jpeg',quality:92})
+    result.early=await read('2026-09-17T11:30:00Z','Clear');result.wet=await read('2026-09-17T21:03:00Z','Rain')
+    await page.screenshot({path:join(out,'19-wet.jpg'),type:'jpeg',quality:92})
+    result.dry=await read('2026-09-17T21:03:00Z','Clear')
+    console.log(JSON.stringify(result))
+    const has=(name,...wanted)=>['early','late','wet'].forEach(t=>assert.equal(result[name].sees.includes(t),wanted.includes(t),name+' '+t))
+    has('late','late');has('early','early');has('wet','wet');has('dry')
+    assert.deepEqual(Object.values(result).map(r=>r.selected),[43,43,43,43])
+    assert.deepEqual([result.late,result.early].map(r=>Math.floor(r.minute)),[1350,450])
+    return result
+  },
+  async 20({page,go}){
+    const places={lester:L,quad:F,park:[388.976,421.801,Math.atan2(2.2,0),.2],east:[1404,415,0,.17],kitchener:[3840,2050,0,.17]},result={}
+    for(const [name,place] of Object.entries(places)){
+      try{await go(place)}catch(error){
+        assert.ok(name==='kitchener'&&/Unavailable destination/.test(error),name+' '+error)
+        result[name]='Unavailable destination';continue
+      }
+      const {pictures,...rest}=await page.evaluate(async name=>{
+        const t=walk.traits,{service}=walk.residents,pictures=[],empty=new Set(),people=new Set()
+        t.reset();t.clock(walk.p.elapsed)
+        let best=0,walker=Infinity,dog=false
+        for(let i=1;i<=3600;i++){
+          walk.update(1/60)
+          for(const s of i%60?[]:walk.crowd.selected){
+            const id=service.resolve('city',s.id),p=service.get(id)
+            people.add(id)
+            if((p?.age??0)>=3&&!t.traits(id).length)empty.add(id)
+          }
+          const w=walk.crowd.selected.find(s=>s.id===67)
+          if(w)walker=Math.min(walker,Math.hypot(w.x-walk.p.x,w.z-walk.p.z))
+          dog||=walk.crowd.dogs.visible.has(67)
+          if(i%450===0){walk.render();pictures.push(walk.renderer.domElement.toDataURL('image/jpeg',.9))}
+          if(i%600===0)await new Promise(r=>setTimeout(r))
+        }
+        const starts=t.trace()
+        return {pictures,people:people.size,empty:[...empty],starts:starts.length,motions:[...new Set(starts.map(s=>s.motion))],
+          ...(name==='park'?{walker,dog}:{}),ms:t.cost()/3600}
+      },name)
+      await sheet('20-'+name,pictures,4,480,270)
+      result[name]=rest
+      console.log(name,JSON.stringify(rest))
+      assert.deepEqual(rest.empty,[]);assert.ok(rest.starts>=1)
+      if(name==='park')assert.ok(rest.walker<=6)
+    }
+    return result
+  },
+  // Twelve shuffled clips as contact sheets for a reader who has not seen the spec.
+  async 21({page,go}){
+    await go(F)
+    const chosen={palms:'honest',shrink:'shy',jab:'hot-headed',watch:'impatient',dance:'party-animal',cross:'stubborn',laugh:'goofy',
+      wave:'outgoing',gaze:'outdoorsy',brush:'tidy',scan:'suspicious',stretch:'energetic'}
+    const {catalogue}=await import('../../../src/things/personality-traits/index.ts'),{random}=await import('../../../src/geo.ts')
+    const rng=random(12345),mix=list=>{const a=[...list];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+    const clips=mix(Object.keys(chosen)).map(motion=>{
+      const trait=chosen[motion],wrong=[]
+      for(const t of mix(catalogue))if(wrong.length<3&&t.motion!==motion&&!wrong.some(w=>w.motion===t.motion))wrong.push(t)
+      return {motion,trait,trigger:catalogue.find(t=>t.id===trait).trigger,choices:mix([trait,...wrong.map(t=>t.id)])}
+    })
+    for(const [i,{trait,trigger}] of clips.entries()){
+      const frames=await page.evaluate(({setup,trait,trigger,first})=>{
+        eval(setup)
+        if(first){bare();alone()}
+        const {t,id}=alex(),frames=[]
+        t.force(id,[trait]);t.tell(id,trigger);t.clock(walk.p.elapsed)
+        for(let i=0;i<1200;i++){walk.update(1/60);if(i%15===0)frames.push(look(2.6,.3,38))}
+        return frames
+      },{setup,trait,trigger,first:!i})
+      await sheet('21-clip-'+(i+1)+'a',frames.slice(0,40),8,240,270);await sheet('21-clip-'+(i+1)+'b',frames.slice(40),8,240,270)
+    }
+    writeFileSync(join(out,'21-questions.json'),JSON.stringify(clips.map((c,i)=>({clip:i+1,choices:c.choices})),null,1))
+    return clips
+  },
+  async 22({page,go}){
+    await go(F)
+    const result=await page.evaluate(async()=>{
+      const t=walk.traits,{service}=walk.residents,info=()=>{const {calls,triangles,textures}=walk.info();return {calls,triangles,textures}}
+      for(let i=0;i<120;i++)walk.step(1/60)
+      t.clock(walk.p.elapsed)
+      walk.render();const on=info(),hook=walk.crowd.tell
+      t.enable(false);walk.crowd.tell=undefined;walk.update(0);walk.render();const off=info()
+      walk.crowd.tell=hook;t.enable(true)
+      const runs=[]
+      for(const live of [true,false]){
+        t.enable(live);t.clock(walk.p.elapsed)
+        const begin=performance.now()
+        for(let i=0;i<600;i++)walk.step(1/60)
+        runs.push({live,frames:performance.now()-begin,cost:t.cost(),starts:t.trace().length})
+        await new Promise(r=>setTimeout(r))
+      }
+      t.enable(true)
+      const people=walk.homes.town.people.slice(0,300).map(p=>p.id)
+      for(const id of people)t.traits(id)
+      const ids=walk.crowd.selected.map(s=>service.resolve('city',s.id)),times=[]
+      for(let i=0;i<20;i++){
+        t.enable(true)
+        for(const id of ids){const from=performance.now();t.traits(id);times.push(performance.now()-from)}
+      }
+      times.sort((a,b)=>a-b)
+      return {on,off,runs,assignments:times.length,median:times[times.length>>1],worst:times.at(-1),bytes:ids.reduce((n,id)=>n+JSON.stringify([t.traits(id),t.modifiers(id)]).length*2,0)/ids.length}
+    })
+    console.log(JSON.stringify(result))
+    assert.deepEqual(result.on,result.off)
+    assert.ok(result.runs[0].cost<=180&&result.runs[0].starts>0);assert.equal(result.assignments,860)
+    assert.ok(result.median<=1);assert.ok(result.bytes<2048)
+    return result
+  },
+  // Both levels of detail of every held pose, beside the same pair without the feature.
+  async 23({page,go}){
+    await go(F)
+    const rows=await page.evaluate(({setup,lengths})=>{
+      eval(setup);bare();alone()
+      const {t,id,row}=alex(),gl=walk.renderer.getContext(),rows=[],{width,height}=walk.renderer.domElement
+      const s=row(),at=[s.x,s.y+1,s.z],line=[7,4,7],size=Math.hypot(...line)
+      const read=(mode,far)=>{
+        t.detail(mode);t.view(at.map((n,i)=>n+line[i]/size*far),at,72)
+        const p=new Uint8Array(width*height*4);gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,p)
+        return p
+      }
+      const compare=(a,b)=>{const at=new Set();let max=0;for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);if(d>1){at.add(i>>2);max=Math.max(max,d)}}return {at,max}}
+      walk.step(1/60)
+      const base={},plain={}
+      for(const far of [3,12,25,44])base[far]=compare(plain[far]=read('auto',far),read('full',far))
+      for(const motion of t.motions){
+        t.hold(id,motion,.6*lengths[motion]);walk.update(0)
+        for(const far of [3,12,25,44]){
+          const auto=read('auto',far),d=compare(auto,read('full',far))
+          rows.push({motion,far,shown:compare(auto,plain[far]).at.size,pixels:d.at.size,max:d.max,base:base[far].at.size,added:[...d.at].filter(i=>!base[far].at.has(i)).length})
+        }
+      }
+      t.hold(id,null);t.detail('auto')
+      return rows
+    },{setup,lengths})
+    assert.equal(rows.length,48);assert.ok(rows.every(r=>r.shown>(r.far<20?50:0)),'Nothing to compare')
+    assert.ok(rows.every(r=>!r.added))
+    return rows
+  },
+  // Every pose from the front and the side, with the room between the hands, the chest and the other arm.
+  async poses({page,go}){
+    await go(F)
+    const rows=await page.evaluate(({length,setup,only})=>{
+      eval(setup)
+      bare()
+      const {t,id,person}=alex(),rows=[]
+      for(const motion of only??t.motions){
+        t.hold(id,motion,.6*length[motion]);walk.step(1/60)
+        rows.push({motion,...clearance(person()),front:look(1.6,.35),side:look(1.6,1.2)})
+      }
+      t.hold(id,null)
+      return rows
+    },{length:lengths,setup,only})
+    await sheet('poses',rows.flatMap(r=>[r.front,r.side]),6)
+    return rows.map(({front,side,...r})=>r)
+  },
+  // The ten gestures a seated person may make, on a bench and at a table.
+  async seated({page,go}){
+    await go(F)
+    const rows=await page.evaluate(({length,setup})=>{
+      eval(setup);bare()
+      const {t,id,person}=alex(),seats=[...walk.crowd.seats.at(46.57,42.16)].filter(s=>s.id===100064),rows=[]
+      for(const action of ['seated','dining'])for(const motion of t.motions){
+        if(['dance','stretch'].includes(motion))continue
+        for(const s of seats)s.action=action
+        t.hold(id,motion,.6*length[motion]);for(let i=0;i<16;i++)walk.update(1/60)
+        rows.push({action,motion,...clearance(person()),front:look(1.9,.45)})
+      }
+      return rows
+    },{length:lengths,setup})
+    await sheet('seated',rows.map(r=>r.front),5)
+    return rows.map(({front,...r})=>r)
+  },
+  // One close and one wide picture, and the approved pair at Lester Street to compare them with.
+  async pictures({page,go}){
+    const save=(name,url)=>writeFileSync(join(out,name),Buffer.from(url.split(',')[1],'base64'))
+    save('pair.png',await page.evaluate(()=>{walk.residents.renderPair(true);return walk.renderer.domElement.toDataURL('image/png')}))
+    await go(F)
+    const [demo,context]=await page.evaluate(({length,setup})=>{
+      eval(setup);bare()
+      const {t,id,row}=alex(),near=walk.crowd.selected.filter(s=>s!==row()).sort((a,b)=>Math.hypot(a.x-walk.p.x,a.z-walk.p.z)-Math.hypot(b.x-walk.p.x,b.z-walk.p.z))[0]
+      t.hold(id,'cross',2)
+      const other=walk.residents.service.resolve('city',near.id)
+      t.hold(other,'laugh',.8);for(let i=0;i<20;i++)walk.step(1/60)
+      const demo=look(2.1,.4,44)
+      t.hold(id,'stretch',1.5);t.hold(other,null);for(let i=0;i<20;i++)walk.step(1/60)
+      t.view([53.57,10.54,49.16],[46.57,6.54,42.16],44)
+      return [demo,walk.renderer.domElement.toDataURL('image/jpeg',.92)]
+    },{length:lengths,setup})
+    save('demo.jpg',demo);save('context.jpg',context)
+    return {}
+  },
   // The remaining test controls, used by the checks of later milestones.
   async controls({page,go}){
     await go(F)
@@ -665,7 +1105,7 @@ await withViewBuild(out,async root=>{
     }
     for(const name of wanted){
       // Checks that compare fresh pages open their own.
-      const alone=['6','7'].includes(name),first=alone?{done(){}}:await open()
+      const alone=['6','7','16','18'].includes(name),first=alone?{done(){}}:await open()
       try{
         const result=await steps[name]({...first,fresh:open})
         await first.done()

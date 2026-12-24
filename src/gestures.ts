@@ -159,7 +159,7 @@ export function wrist(actor:Person,right:boolean,pitch:number,yaw:number,k=1){
   actor.group.getWorldQuaternion(Q).multiply(q)
   bone.quaternion.slerp(bone.parent!.getWorldQuaternion(q).invert().multiply(Q),k)
 }
-export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:number,elbowDrop=.55){
+export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:number,elbowDrop=.55,elbowOut=.49){
   const b=actor.bones,side=right?'R':'L',a=b['Arm'+side],f=b['Fore'+side],h=b['Hand'+side]
   if(owns(actor.body,'Arm'+side))return actor.group.worldToLocal(h.getWorldPosition(V))
   actor.group.localToWorld(H.set(x,y,z))
@@ -168,7 +168,7 @@ export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:nu
   const d=clamp(S.distanceTo(H),Math.abs(length-r)+.001,length+r-.004)
   const u=(length*length-r*r+d*d)/(2*d)
   const line=H.clone().sub(S).normalize()
-  actor.group.localToWorld(E.set(right?.49:-.49,y-elbowDrop,z+.286)).sub(S)
+  actor.group.localToWorld(E.set(right?elbowOut:-elbowOut,y-elbowDrop,z+.286)).sub(S)
   E.addScaledVector(line,-E.dot(line)).normalize().multiplyScalar(Math.sqrt(Math.max(0,length*length-u*u)))
   E.addScaledVector(line,u).add(S)
   aim(a,f,E,k);aim(f,h,H,k)

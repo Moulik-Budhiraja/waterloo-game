@@ -5,6 +5,9 @@ import {createResidents,type Residents} from '../resident-model/index.ts'
 import type {Town} from '../../household.ts'
 import {character} from '../../encounters.ts'
 import {audit,personalities,type Personalities} from './index.ts'
+import {bodies} from './bodies.ts'
+import {triggers,type Trigger} from './schedule.ts'
+import {motions,type Motion} from './tells.ts'
 import {traitMessages} from './messages.ts'
 import {english,fixed,wording} from '../localized-text-system/screen.ts'
 import {literal,ref,type Reference} from '../localized-text-system/index.ts'
@@ -12,9 +15,30 @@ import {literal,ref,type Reference} from '../localized-text-system/index.ts'
 const id='personality-traits'
 type Point=[number,number,number]
 const failures=new WeakSet<object>()
-function probe(city:object,feature:ReturnType<typeof personalities>,r:Residents,stop:()=>void){
-  const {service,force,reset,enable}=feature
-  return {...service,service,force,reset,enable,stop,
+function probe(city:object,feature:ReturnType<typeof personalities>,service:Personalities,drawn:ReturnType<typeof bodies>,r:Residents,stop:()=>void){
+  const {force}=feature
+  const known=(person:string)=>{if(!r.get(person))throw Error('Unknown resident '+person)}
+  return {...service,service,force,stop,triggers,motions:Object.keys(motions) as Motion[],
+    reset(){feature.reset();drawn.reset()},
+    enable(value:boolean){feature.enable(value);drawn.reset()},
+    /** Reads the running gesture, or makes one trigger true for a person and all others false. */
+    tell(person:string,trigger?:Trigger|null){
+      if(trigger===undefined)return service.tell(person)
+      known(person)
+      if(trigger!==null&&!triggers.includes(trigger))throw Error('Unknown trigger '+trigger)
+      drawn.force(person,trigger)
+    },
+    /** The triggers that are true for a person now. */
+    sees:(person:string)=>triggers.filter(t=>drawn.sees(person,t)),
+    due:drawn.due,clock:drawn.clock,cost:drawn.cost,
+    /** Keeps one pose until it is given null. */
+    hold(person:string,motion:Motion|null,seconds=0){
+      known(person)
+      if(!motion){drawn.holds.delete(person);return}
+      if(!Object.hasOwn(motions,motion)||!Number.isFinite(seconds))throw Error('Invalid pose')
+      drawn.holds.set(person,{motion,seconds})
+    },
+    trace:()=>structuredClone(drawn.log),
     /** Checks the shipped population file, including people who are not loaded. */
     async audit(){
       const reply=await fetch('/assets/population.json')
@@ -77,6 +101,12 @@ const probes=new WeakMap<object,ReturnType<typeof probe>>()
 export function traitsQA(city:object,camera:PerspectiveCamera,render:()=>void){
   const api=probes.get(city)
   return api&&{...api,
+    /** Level of detail as chosen, or everything in full. */
+    detail(mode:'auto'|'full'){
+      const service=(window as {courtDetail?:{full:boolean}}).courtDetail
+      if(!service)throw Error('Missing detail controls')
+      service.full=mode==='full'
+    },
     view(from:Point,to:Point,fov:number){
       const previous=camera.clone()
       try{
@@ -87,26 +117,32 @@ export function traitsQA(city:object,camera:PerspectiveCamera,render:()=>void){
     }}
 }
 export default {
-  id:'personality-traits',requires:['resident-model','save-state'],version:1,
+  id:'personality-traits',requires:['resident-model','save-state','environment-state'],version:1,
   // A malformed told list must not cost anyone their traits, so setup replaces it.
   accepts:()=>true,
   setup(ctx){
     const r=ctx.get<Residents>('resident-model')
     const feature=personalities(r,ctx.saved,ctx.checkpoint)
+    const off:(()=>void)[]=[]
+    function release(){for(const stop of off.splice(0))stop()}
     try{
-      const off=connect(ctx,r,feature.service,()=>{if(failures.delete(ctx.city))throw Error('Injected start failure')})
-      ctx.onCleanup(off)
+      const drawn=bodies(ctx,r,feature.service.traits)
+      off.push(drawn.stop)
+      const service:Personalities=Object.freeze({...feature.service,tell:drawn.tell})
+      off.push(connect(ctx,r,service,()=>{if(failures.delete(ctx.city))throw Error('Injected start failure')}))
+      ctx.onCleanup(release)
       if(links.get(ctx.city)?.qa&&['localhost','127.0.0.1'].includes(location.hostname)){
-        probes.set(ctx.city,probe(ctx.city,feature,r,()=>{off();feature.stop()}))
+        drawn.measure=true
+        probes.set(ctx.city,probe(ctx.city,feature,service,drawn,r,()=>{release();feature.stop()}))
         ctx.onCleanup(()=>probes.delete(ctx.city))
       }
+      return {service,save:feature.save,update(){feature.update();if(off.length)drawn.update()},teardown(){release();feature.stop()}}
     }catch(error){
       // Without traits the game keeps its base numbers. The stopped service
       // answers with empty sets, and the saved told list is left alone.
       console.error(id,'setup',error)
-      feature.stop()
-      return {service:feature.service}
+      release();feature.stop()
+      return {service:{...feature.service,tell(){}}}
     }
-    return {service:feature.service,save:feature.save,update:feature.update,teardown:feature.stop}
   }
 } satisfies Thing

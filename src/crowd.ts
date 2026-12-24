@@ -64,6 +64,8 @@ export class Crowd {
   /** Moods change how a resident carries themselves and how fast they walk. */
   mood?:{pace(r:Resident,route:Stroll,elapsed:number):number,look(r:Resident):number,
     pose(r:Resident,npc:Person,moving:number,toward:number|undefined,elapsed:number):void}
+  /** A short gesture that shows a trait, over the activity pose. */
+  tell?:(r:Resident,npc:Person,elapsed:number)=>void
   coach?:{x:number,z:number,dx:number,dz:number,dt:number,y:number}
 
   phys:Physics
@@ -382,6 +384,7 @@ export class Crowd {
         const v=smooth(0,.24,t)*(1-smooth(1.24,1.65,t))
         npc.bones.Head.rotation.y+=clamp(wrap(Math.atan2(dx,dz)-s.a),-.364,.364)*v
       }
+      this.tell?.(s,npc,p.elapsed)
       if(m&&d<42)this.dogs.show(this.phys,npc,m,hour,p.elapsed,occupied,this.mobile,
         f?.dog&&character(s.id).protective&&f.mode!=='return'?p:undefined)
       npc.footShade.visible=d<52&&!s.seat&&f?.mode!=='down'
