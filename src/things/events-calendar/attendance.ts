@@ -46,7 +46,8 @@ export function eligible(p:Residents,id:string,r:Session,travel:number,staff=fal
   }
   return !person.conditions.some(c=>c.start<end&&(c.end??Infinity)>start&&/hospital|incapacitated/.test(c.key))
 }
-export function offers(p:Residents,r:Session,world:number,options:Record<string,Candidate>,staff:Set<string>,routes:Record<string,{origin:string,minutes:number}>){
+export function offers(p:Residents,r:Session,world:number,options:Record<string,Candidate>,staff:Set<string>,routes:Record<string,{origin:string,minutes:number}>,
+  taste?:(id:string)=>number|undefined){
   const snapshot=p.snapshot()
   const people=snapshot.people.filter(x=>x!==undefined)
   const known=new Map(snapshot.households.flatMap(h=>h&&h.home!=null?[[h.id,h.unit] as const]:[]))
@@ -55,7 +56,7 @@ export function offers(p:Residents,r:Session,world:number,options:Record<string,
   for(const person of people){
     const {id,household}=person,o=options[id]??{}
     if(staff.has(id)||o.staff||id==='player'||person.death!==undefined)continue
-    const interest=Math.max(0,Math.min(1,o.interest??person.personality.interest))
+    const interest=Math.max(0,Math.min(1,o.interest??taste?.(id)??person.personality.interest))
     const threshold=.1+.5*interest+.25*Number(o.affiliation??(affiliated.has(id)||person.work===r.site))
     const draw=o.draw??seed(JSON.stringify([world,r.id,id,'attendance']))/4294967296
     const origin=routes[id]?.origin??known.get(household)??''

@@ -1,16 +1,19 @@
 import type {PerspectiveCamera} from 'three'
-import type {Thing} from '../feature-modules/index.ts'
+import type {Context,Thing} from '../feature-modules/index.ts'
 import {links} from '../game-clock/live.ts'
 import {createResidents,type Residents} from '../resident-model/index.ts'
 import type {Town} from '../../household.ts'
-import {audit,personalities} from './index.ts'
+import {character} from '../../encounters.ts'
+import {audit,personalities,type Personalities} from './index.ts'
+import {traitMessages} from './messages.ts'
+import {fixed} from '../localized-text-system/screen.ts'
 
 const id='personality-traits'
 type Point=[number,number,number]
 const failures=new WeakSet<object>()
-function probe(city:object,feature:ReturnType<typeof personalities>,r:Residents){
+function probe(city:object,feature:ReturnType<typeof personalities>,r:Residents,stop:()=>void){
   const {service,force,reset,enable}=feature
-  return {...service,service,force,reset,enable,
+  return {...service,service,force,reset,enable,stop,
     /** Checks the shipped population file, including people who are not loaded. */
     async audit(){
       const reply=await fetch('/assets/population.json')
@@ -29,6 +32,35 @@ function probe(city:object,feature:ReturnType<typeof personalities>,r:Residents)
       if(status!=='committed')throw Error('Trust '+status)
     },
     failNext(){failures.add(city)}}
+}
+type Said=Extract<typeof traitMessages[number]['id'],`personality-traits.line.${string}`>
+/** Lets fights and conversations ask about the resident behind a body number. */
+function connect({city,people:{encounters:e}}:Context,r:Residents,service:Personalities,installed=()=>{}){
+  const person=(n:number)=>r.resolve('city',n)??''
+  // Encounters draw stamina and resolve from the body number, and a few shop
+  // staff have another number in their record. Add courage to the body's own.
+  const temper=(n:number)=>Math.min(1,Math.max(0,character(n).resolve+service.modifiers(person(n)).courage/100))
+  const hot=(n:number)=>service.has(person(n),'hot-headed')
+  const pastimes:typeof city.pastimes={
+    known:n=>!!service.traits(person(n)).length,
+    next(n){
+      const id=person(n),trait=service.line(id)
+      if(!trait)return service.traits(id).length?fixed('personality-traits.answer.all-told'):undefined
+      service.told(id,trait)
+      return fixed(`personality-traits.line.${trait}` as Said)
+    }
+  }
+  function off(){
+    if(e.temper===temper)e.temper=undefined
+    if(e.hot===hot)e.hot=undefined
+    if(city.pastimes===pastimes)city.pastimes=undefined
+  }
+  try{
+    e.temper=temper
+    installed()
+    e.hot=hot;city.pastimes=pastimes
+  }catch(error){off();throw error}
+  return off
 }
 const probes=new WeakMap<object,ReturnType<typeof probe>>()
 export function traitsQA(city:object,camera:PerspectiveCamera,render:()=>void){
@@ -51,9 +83,10 @@ export default {
     const r=ctx.get<Residents>('resident-model')
     const feature=personalities(r,ctx.saved,ctx.checkpoint)
     try{
-      if(failures.delete(ctx.city))throw Error('Injected start failure')
+      const off=connect(ctx,r,feature.service,()=>{if(failures.delete(ctx.city))throw Error('Injected start failure')})
+      ctx.onCleanup(off)
       if(links.get(ctx.city)?.qa&&['localhost','127.0.0.1'].includes(location.hostname)){
-        probes.set(ctx.city,probe(ctx.city,feature,r))
+        probes.set(ctx.city,probe(ctx.city,feature,r,()=>{off();feature.stop()}))
         ctx.onCleanup(()=>probes.delete(ctx.city))
       }
     }catch(error){

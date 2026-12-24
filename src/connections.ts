@@ -44,6 +44,8 @@ export class Connections {
     topic:(target:string|number,choices:Choice[],valid:()=>boolean)=>void
     options:(choices:Choice[])=>void
   }
+  // What someone says about themselves. Absent while nobody's character is known.
+  pastimes?:{known:(id:number)=>boolean,next:(id:number)=>Reference|undefined}
   recovery?:()=>void
   offerCare?:(r:Resident)=>boolean
   reconcileRepairs?:(job?:import('./repairs.ts').Incident)=>void
@@ -749,8 +751,21 @@ export class Connections {
         }))
       }
     }
-    choices.push(choice(label('phone.home.back'),()=>this.talk(r)),choice(label('connections.choice.see-you-around'),()=>this.close()))
+    choices.push(...this.parting(r))
     this.show(name,line,choices)
+    if(r.actor)this.voice?.turn(r.actor.person,line,()=>this.speaking(r))
+  }
+  private parting(r:Resident){
+    const choices=[choice(label('phone.home.back'),()=>this.talk(r)),choice(label('connections.choice.see-you-around'),()=>this.close())]
+    if(this.pastimes?.known(r.id)&&this.state.remember(r.id).trust>=0)
+      choices.unshift(choice(label('personality-traits.choice.fun'),()=>this.pastime(r)))
+    return choices
+  }
+  private pastime(r:Resident){
+    if(!this.near(r)||this.crowd.encounters.active.has(r.id)){this.close();return}
+    const line=this.state.remember(r.id).trust<0?undefined:this.pastimes?.next(r.id)
+    if(!line){this.ask(r);return}
+    this.show(firstName(r.id),line,this.parting(r))
     if(r.actor)this.voice?.turn(r.actor.person,line,()=>this.speaking(r))
   }
   get out(){
@@ -1020,6 +1035,8 @@ export class Connections {
     const s=this.state.data.employment
     if(s&&(s.phase==='working'||Math.floor(this.clock())>s.minute||this.workDay()>s.day))syncShift(this.state,this.workplace())
     const {crowd,p}=this
+    // A blow from anyone ends the conversation. A recovery helper can be held behind another page.
+    if(this.open&&crowd.hold!==undefined&&crowd.hold!==this.state.data.health?.helper&&crowd.encounters.active.has(crowd.hold))this.close()
     for(const r of crowd.selected){
       if(!r.route||crowd.encounters.active.has(r.id)){this.tracking.delete(r.id);continue}
       if(crowd.hold===r.id||(crowd.flee.get(r.id)??0)>p.elapsed)this.tracking.delete(r.id)

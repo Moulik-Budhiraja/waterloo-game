@@ -19,7 +19,9 @@ export type Reaction=Point&{
   vehicle?:Car, walking?:number, detour?:Point[], retry?:number,
   bodyKey?:string,recovering?:boolean,crash?:{vx:number,vz:number,vy:number,lift:number,spin:number,force:number},fatal?:boolean,
   id:number,a:number,home:Point,route?:Resident['route'],mode:'fight'|'run'|'down'|'return',
-  phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean
+  phase:number,speed:number,impact:number,until:number,hits:number,counter:number,swung:boolean,dog:boolean,
+  // Fixed at the first blow, so a change of character waits for the next encounter.
+  temper?:number,hot?:boolean
 }
 export type Bag=Point&{id:number,angle:number}
 export function carries(r:Resident,encounters?:Encounters){
@@ -103,6 +105,9 @@ export class Encounters {
   identity?:(id:number)=>string
   companion?:(id:number)=>string|undefined
   unavailable?:(id:number)=>boolean
+  // Courage and a short fuse, for people whose character is known.
+  temper?:(id:number)=>number|undefined
+  hot?:(id:number)=>boolean
   register(id:number){
     const key=this.identity?.(id)??residentKey(id)
     if(!this.model.hasBody(key))this.model.registerBody({key,owner:'resident',kind:'resident',maximum:20*character(id).stamina})
@@ -139,17 +144,21 @@ export class Encounters {
     const f:Reaction=this.active.get(r.id)??{id:r.id,x:r.x,y:r.y,z:r.z,a:r.a,home:{x:r.x,z:r.z,y:r.y},route:r.route,
       mode:'run',speed:0,phase:0,hits:0,impact:0,until:0,counter:0,swung:false,dog}
     if(f.mode==='down')return
+    if(f.temper===undefined||f.mode==='return'){
+      f.temper=this.temper?.(r.id)??trait.resolve
+      f.hot=!!this.hot?.(r.id)
+    }
     f.bodyKey=key
     if(blow)f.hits++
     f.impact=t
     // Standalone satchel previews can seed a fall pose via the legacy hit
     // count. It has no health effect and a bound world only reads body state.
     const previewFall=!this.bound&&blow&&f.hits>=trait.stamina
-    f.mode=body.state!=='standing'||previewFall?'down':trait.resolve>.47&&f.hits<trait.stamina-1?'fight':'run'
+    f.mode=body.state!=='standing'||previewFall?'down':f.temper>.47&&f.hits<trait.stamina-1?'fight':'run'
     f.fatal=body.state==='dead'
     const duration=body.due===null?21:(body.due-this.model.now)/1000
     f.until=f.fatal||body.state==='critical'?Infinity:t+(f.mode==='down'?duration:8+trait.resolve*7)
-    f.counter=t+.55+trait.resolve*.3
+    f.counter=t+.55+(f.hot?0:trait.resolve*.3)
     f.swung=false
     f.speed=0
     this.active.set(r.id,f)

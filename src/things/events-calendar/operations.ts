@@ -5,7 +5,7 @@ import {orders,streets,type Link} from './network.ts'
 import type {Session} from './catalogue.ts'
 const minute=60000
 export const stages=['perimeter','structures','power','inspection','isolate','remove','clean','release']
-export type Controls={people?:Residents,graph?:Link[],candidates?:Record<string,Candidate>,rain?:()=>boolean,storm?:()=>boolean,
+export type Controls={people?:Residents,graph?:Link[],candidates?:Record<string,Candidate>,interest?:(id:string)=>number|undefined,rain?:()=>boolean,storm?:()=>boolean,
   roster?:string[],fleet?:string[],officers?:string[],fail?:(work:string,t:number)=>boolean}
 export type Report={id:string,revision:number,work:string,ok:boolean,person?:string,entrance?:string,level?:string,
   link?:string,units?:string[],origin?:string,minutes?:number}
@@ -140,7 +140,7 @@ function decide(l:Ledger,jobs:Job[],c:Controls,world:number,t:number){
     !['missed','complete','declined'].includes(g.state)).map(g=>g.id)]))
   const groups=jobs.flatMap(j=>{
     j.decided=true
-    const {guests,groups}=offers(p,j.row,world,c.candidates??{},taken,j.routes)
+    const {guests,groups}=offers(p,j.row,world,c.candidates??{},taken,j.routes,c.interest)
     j.guests=guests
     emit(l,j,t,'decision','considered',0,guests.length)
     return groups.map(g=>({...g,j}))

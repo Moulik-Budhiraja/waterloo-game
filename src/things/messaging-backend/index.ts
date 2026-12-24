@@ -19,7 +19,7 @@ export type Access=Travel&{audit?:(read:(inspect?:(actor:string,delivered?:numbe
   busy?:(actor:string,instant:number)=>boolean,place?:(actor:string,to:string,instant:number)=>string|undefined,
   collection?:(actor:string,to:string,instant:number)=>string|undefined,
   current?:(fact:Topic,instant:number)=>boolean,answer?:(fact:Topic,actor:string,instant:number)=>AnswerFacts,
-  interest?:(actor:string)=>number,stress?:(actor:string)=>boolean}
+  interest?:(actor:string)=>number|undefined,stress?:(actor:string)=>boolean}
 type Source=Owner&{current:(fact:Topic,t:number)=>boolean,answer?:Access['answer'],
   subscribe:(publish:(fact:Topic)=>void)=>()=>void}
 type Result={status:string,receipt?:State['receipts'][number]}

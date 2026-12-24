@@ -3,6 +3,11 @@ import assert from 'node:assert/strict'
 import town from '../public/assets/population.json' with {type:'json'}
 import people from '../tools/things/personality-traits/people.json' with {type:'json'}
 import {audit,catalogue,derive,personalities,sums} from '../src/things/personality-traits/index.ts'
+import {traitMessages} from '../src/things/personality-traits/messages.ts'
+import {Encounters,character} from '../src/encounters.ts'
+import {offers} from '../src/things/events-calendar/attendance.ts'
+import {createCalendar} from '../src/things/events-calendar/index.ts'
+import {createClock} from '../src/things/game-clock/index.ts'
 import {accepts,createResidents} from '../src/things/resident-model/index.ts'
 
 const reset=saved=>createResidents(1023,town,saved)
@@ -103,4 +108,61 @@ test('nobody without a record has traits, and stopping clears everything',()=>{
   t.stop()
   assert.deepEqual(s.traits('p0004'),[])
   assert.equal(s.change('p0004',{add:['brave']},0),'disposed')
+})
+test('every line is registered in both languages, word for word',()=>{
+  const rows=new Map(traitMessages.map(m=>[m.id,m]))
+  for(const t of catalogue){
+    const row=rows.get('personality-traits.line.'+t.id)
+    assert.equal(row['en-CA'],t.line)
+    assert.ok(row['fr-CA'].trim());assert.equal(row.channel,'speech')
+  }
+  assert.equal(rows.size,62)
+})
+test('traits move 118 adults to fighting, 93 to running and 594 to another message voice',()=>{
+  const r=reset(),{service:s}=personalities(r),band=n=>Math.min(2,Math.floor(n*3))
+  let fight=0,run=0,up=0,down=0,before=0
+  for(const p of town.people.filter(p=>p.age>=18)){
+    const {resolve,interest}=r.get(p.id).personality,a=resolve>.47,b=s.temper(p.id)>.47,move=band(s.interest(p.id))-band(interest)
+    before+=a;fight+=!a&&b;run+=a&&!b;up+=move>0;down+=move<0
+  }
+  assert.deepEqual([before,fight,run,up,down],[1039,118,93,394,200])
+})
+test('character is read at the first blow and kept for the whole encounter',()=>{
+  const blow=(e,t)=>e.strike({id:100064,x:0,y:0,z:-.9,a:Math.PI,action:'walk'},t,false)
+  const base=character(100064).resolve,delay=.55+base*.3
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' '+b)
+  const plain=blow(new Encounters(),0)
+  assert.equal(plain.mode,'fight');near(plain.counter,delay)
+  const e=new Encounters();let temper=.47,hot=false
+  e.temper=()=>temper;e.hot=()=>hot
+  assert.equal(blow(e,0).mode,'run')
+  temper=.9;hot=true
+  const f=blow(e,1)
+  assert.equal(f.mode,'run');near(f.counter-1,delay)
+  // Walking home ends the encounter, so the next blow asks again.
+  f.mode='return';f.hits=0
+  assert.equal(blow(e,3).mode,'fight');near(f.counter-3,.55)
+  e.temper=()=>undefined;e.active.clear()
+  near(blow(e,9).temper,base)
+})
+test('attendance takes a person’s taste, then an explicit option',()=>{
+  const row={id:'fair',series:'fair',site:'park',admission:'free',open:36e6,close:43.2e6,setup:3e7,release:45e6,start:600,end:720,lead:0,cleanup:0}
+  const r=reset(),{service:s}=personalities(r)
+  const threshold=(options,taste)=>offers(r,row,1,options,new Set(),{},taste).guests.find(g=>g.id==='p0002').threshold
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-9,a+' '+b)
+  near(threshold({}),.1+.5*r.get('p0002').personality.interest)
+  near(threshold({},s.eventInterest),.1+.5*s.eventInterest('p0002'))
+  near(threshold({p0002:{interest:1}},s.eventInterest),.6)
+})
+test('the calendar decides an evening with everyone’s own taste',()=>{
+  const start=Date.parse('2026-09-17T21:03:00Z'),r=createResidents(Math.floor(start/60000),town),clock=createClock(start)
+  const {service:s}=personalities(r),calendar=createCalendar(clock,undefined,undefined,1,{people:r,interest:s.eventInterest})
+  clock.step(3900);calendar.drain()
+  const [job]=calendar.save().ledger.jobs,rows=Object.values(job.declines).flat()
+  assert.ok(job.decided&&rows.length>2000)
+  for(const [id,,threshold] of rows){
+    const extra=threshold-.1-.5*s.eventInterest(id)
+    assert.ok(Math.abs(extra)<1e-9||Math.abs(extra-.25)<1e-9,id)
+  }
+  calendar.stop();clock.stop()
 })

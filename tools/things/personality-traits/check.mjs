@@ -37,6 +37,61 @@ async function difference(a,b){
   return {pixels,max}
 }
 
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b)
+const activity='What are you up to?',question='What do you do for fun?'
+const lines=["No rush. It'll still be there in ten minutes.",'I have opinions about noodles. Strong ones.',"I'm told I wink too much.",'You know me by now.']
+const force=(page,ids)=>page.evaluate(ids=>walk.traits.force(walk.residents.service.resolve('city',100064),ids),ids)
+/** One real click, stepped to the frame of contact. */
+async function blow(page){
+  await page.waitForFunction(()=>walk.city.satchels.model!==undefined)
+  await page.mouse.click(600,360)
+  const hit=await page.evaluate(()=>{
+    for(let i=1;i<=40;i++){walk.step(1/60);if(walk.crowd.encounters.active.has(100064))return i}
+  })
+  assert.ok(hit,'The punch missed')
+}
+async function greet(page){
+  await page.keyboard.press('e')
+  await page.evaluate(()=>{for(let i=0;i<20;i++)walk.step(1/60)})
+  assert.ok(await page.evaluate(()=>walk.city.open&&walk.crowd.hold===100064),'Nobody answered')
+}
+async function choose(page,text){
+  await page.locator('#phonePanel').getByRole('button',{name:text,exact:true}).click()
+  await page.evaluate(()=>walk.step(1/60))
+}
+const panel=page=>page.evaluate(()=>{
+  const p=walk.city.panel
+  return {text:p.querySelector('p').textContent,choices:[...p.querySelectorAll('button')].map(b=>b.dataset.control).filter(Boolean),
+    cut:p.scrollHeight>p.clientHeight+1}
+})
+async function conversation(page,go,load,prefix=''){
+  const standing=()=>page.evaluate(()=>{
+    const d=walk.city.state.data
+    return JSON.stringify([d.cash,d.jobs,d.work??null,d.owed,walk.city.state.remember(100064).trust])
+  })
+  await go(F)
+  const before=await standing(),said=[]
+  await greet(page);await choose(page,activity)
+  const first=await panel(page)
+  assert.deepEqual(first.choices,[question,'Back','See you around'])
+  await page.screenshot({path:join(out,prefix+'choices.jpg'),type:'jpeg',quality:92})
+  for(const expected of lines){
+    await choose(page,question)
+    const now=await panel(page)
+    said.push(now.text)
+    assert.equal(now.text,expected)
+    assert.deepEqual(now.choices,first.choices)
+    assert.ok(!now.cut)
+    await page.screenshot({path:join(out,prefix+'answer-'+said.length+'.jpg'),type:'jpeg',quality:92})
+  }
+  assert.equal(await standing(),before)
+  await load(true);await go(F)
+  await greet(page);await choose(page,activity);await choose(page,question)
+  const reloaded=(await panel(page)).text
+  assert.equal(reloaded,lines[3])
+  return {first,said,before,reloaded}
+}
+
 const steps={
   async base({page,shot}){
     assert.equal(await page.evaluate(()=>walk.traits),undefined)
@@ -185,6 +240,203 @@ const steps={
     assert.deepEqual(result.failed,[true,true,true,3])
     return result
   },
+  // Alex, resident 100064, punched from the Arts Quad.
+  async 6({fresh}){
+    const result={},wanted={none:[[],.56684,'fight',.720052],timid:[['timid'],.26684,'run'],
+      brave:[['brave'],.86684,'fight',.720052],hot:[['hot-headed'],.81684,'fight',.55]}
+    for(const [name,[ids,temper,mode,counter]] of Object.entries(wanted)){
+      const {page,go,done}=await fresh()
+      await go(F);await force(page,ids);await blow(page)
+      await page.screenshot({path:join(out,'fight-'+name+'-contact.jpg'),type:'jpeg',quality:92})
+      const r=result[name]=await page.evaluate(()=>{
+        const f=walk.crowd.encounters.active.get(100064),t=f.impact,m=walk.crowd.encounters.model,hp=m.hp
+        const first={temper:f.temper,mode:f.mode,counter:f.counter-t,modes:[f.mode]}
+        for(let i=0;i<200;i++){
+          walk.step(1/60)
+          if(first.lost===undefined&&m.hp<hp)first.lost=walk.p.elapsed-t
+          if(!first.modes.includes(f.mode))first.modes.push(f.mode)
+        }
+        return first
+      })
+      await page.screenshot({path:join(out,'fight-'+name+'-end.jpg'),type:'jpeg',quality:92})
+      await done()
+      console.log(name,JSON.stringify(r))
+      near(r.temper,temper);assert.equal(r.mode,mode)
+      if(counter)near(r.counter,counter)
+    }
+    assert.ok(result.none.lost>=.8&&result.none.lost<=.9&&result.hot.lost>=.63&&result.hot.lost<=.73)
+    assert.equal(result.timid.lost,undefined)
+    return result
+  },
+  async 7({fresh}){
+    const result={}
+    for(const name of ['timid','brave']){
+      const {page,go,done}=await fresh()
+      await go(F);await force(page,[name]);await blow(page)
+      const {frames,...rest}=await page.evaluate(()=>{
+        const f=walk.crowd.encounters.active.get(100064),x=f.x,z=f.z,frames=[],path=[]
+        for(let i=0;i<=180;i++){
+          if(i%15===0){
+            walk.traits.view([53.57,10.54,49.16],[46.57,6.54,42.16],72)
+            frames.push(walk.renderer.domElement.toDataURL('image/png'))
+            const dx=walk.p.x-f.x,dz=walk.p.z-f.z,d=Math.hypot(dx,dz)
+            path.push({t:i/60,mode:f.mode,moved:Math.hypot(f.x-x,f.z-z),gap:d,facing:-(dx*Math.sin(f.a)+dz*Math.cos(f.a))/d})
+          }
+          walk.step(1/60)
+        }
+        return {frames,path}
+      })
+      frames.forEach((png,i)=>writeFileSync(join(out,'wide-'+name+'-'+String(i).padStart(2,'0')+'.png'),Buffer.from(png.split(',')[1],'base64')))
+      result[name]=rest.path
+      console.log(name,JSON.stringify(rest.path.at(-1)))
+      await done()
+    }
+    const {page,go,done}=await fresh()
+    await go(F)
+    result.modes=[]
+    for(let i=0;i<4;i++){
+      await page.mouse.click(600,360)
+      result.modes.push(await page.evaluate(()=>{
+        for(let i=0;i<30;i++)walk.step(1/60)
+        const f=walk.crowd.encounters.active.get(100064)
+        return [f?.mode,f?.hits,f?.temper]
+      }))
+    }
+    await done()
+    console.log(JSON.stringify(result.modes))
+    assert.ok(result.timid.at(-1).moved>4)
+    assert.ok(result.brave.every(s=>s.gap<=3)&&result.brave.at(-1).facing>.95)
+    assert.deepEqual(result.modes.map(m=>m[0]),['fight','fight','fight','run'])
+    assert.deepEqual(result.modes.map(m=>m[1]),[1,2,3,4])
+    return result
+  },
+  async 8({page,go,load}){return conversation(page,go,load)},
+  async 9({page,go}){
+    await go(F);await greet(page);await choose(page,activity)
+    await choose(page,question)
+    const first=await panel(page)
+    assert.equal(first.text,lines[0])
+    await page.keyboard.press('Escape')
+    const escaped=await page.evaluate(()=>{walk.step(1/60);return [walk.city.open,walk.crowd.hold??null]})
+    assert.deepEqual(escaped,[false,null])
+    const alex=()=>page.evaluate(()=>walk.residents.service.resolve('city',100064))
+    const id=await alex()
+    await page.evaluate(id=>walk.traits.trust(id,-1),id)
+    await greet(page)
+    const wary=[await panel(page)]
+    // The guarded question is gone as well, so open the second page directly.
+    await page.evaluate(()=>{walk.city.ask(walk.crowd.selected.find(r=>r.id===100064));walk.step(1/60)})
+    wary.push(await panel(page))
+    for(const p of wary)assert.ok(p.choices.length&&!p.choices.includes(question))
+    await page.keyboard.press('Escape')
+    await page.evaluate(id=>{walk.traits.trust(id,0);walk.step(1/60)},id)
+    await greet(page);await choose(page,activity);await choose(page,question)
+    const second=await panel(page)
+    assert.equal(second.text,lines[1])
+    const struck=await page.evaluate(id=>{
+      const r=walk.crowd.selected.find(r=>r.id===100064),heard=[]
+      walk.crowd.encounters.strike(r,walk.p.elapsed,false,walk.p)
+      walk.step(1/60)
+      const now=[walk.city.open,walk.crowd.hold??null]
+      for(let i=0;i<120;i++){walk.step(1/60);if(walk.city.open)heard.push(walk.city.panel.innerText)}
+      return {now,heard,next:walk.traits.line(id)}
+    },id)
+    assert.deepEqual(struck,{now:[false,null],heard:[],next:'flirty'})
+    return {first,escaped,wary,second,struck}
+  },
+  async 10({page,go}){
+    const {derive,sums}=await import('../../../src/things/personality-traits/index.ts')
+    const {createResidents}=await import('../../../src/things/resident-model/index.ts')
+    const town=JSON.parse(readFileSync('public/assets/population.json')),r=createResidents(1023,town)
+    await go(F)
+    const result=await page.evaluate(async ids=>{
+      await walk.streaming.auditTown()
+      const t=walk.traits,s=walk.residents.service,alex=s.resolve('city',100064),band=n=>Math.min(2,Math.floor(n*3))
+      const all=ids.map(id=>({id,base:s.get(id).personality.interest,interest:t.interest(id)}))
+      const moves=all.map(p=>Math.sign(band(p.interest)-band(p.base)))
+      return {alex:[t.interest(alex),t.eventInterest(alex),.1+.5*t.eventInterest(alex)],maya:t.interest('p0002'),
+        bands:[0,1,-1].map(n=>moves.filter(m=>m===n).length)}
+    },town.people.filter(p=>p.age>=18).map(p=>p.id))
+    ;[.999999,.962482,.581241].forEach((n,i)=>near(result.alex[i],n))
+    near(result.maya,.06922)
+    assert.deepEqual(result.bands,[1365,394,200])
+
+    // The live text service. Nora thanks the player, once per forced set.
+    result.texts=await page.evaluate(()=>{
+      const q=walk.messagingQA,s=q.service,numbers=walk.city.numbers
+      walk.traits.trust('p0003',1)
+      const receipt=numbers.commit(numbers.offer('p0003','meeting')()),out={phone:receipt.left??receipt,sent:[]}
+      const add=()=>q.facts({producer:'traits-check',serial:s.serial('traits-check')+1,event:'traits-check/'+out.sent.length,expected:s.revision(),
+        instant:q.now(),fact:{kind:'thanks',detail:'the books',party:'player',source:'traits-check',key:'note-'+out.sent.length,revision:1,
+          speaker:'p0003',observed:q.now(),until:q.now()+3600000,evidence:'check',audience:['player']}})
+      for(const set of [[],['outgoing'],['timid']]){
+        walk.traits.force('p0003',set)
+        const interest=walk.traits.interest('p0003'),{status}=add()
+        q.advanceTo(q.now()+60000)
+        const line=q.snapshot().lines.findLast(l=>l.from==='p0003')
+        out.sent.push({set,interest,status,body:line?.body,voice:line?.words&&JSON.parse(line.words.key)[1]})
+      }
+      walk.traits.force('p0003',null)
+      return out
+    })
+    console.log(JSON.stringify(result.texts))
+    for(const m of result.texts.sent)assert.equal(m.voice,Math.min(2,Math.floor(m.interest*3)),JSON.stringify(m))
+    assert.ok(new Set(result.texts.sent.map(m=>m.voice)).size>1)
+
+    // The live calendar decides the 19:00 hockey game an hour before its doors.
+    const guests=await page.evaluate(()=>{
+      const q=walk.messagingQA;q.advanceTo(Date.parse('2026-09-17T22:05:00Z'));walk.step(1/60);walk.things.flush()
+      const jobs=JSON.parse(localStorage.getItem('waterloo.thing.1.events-calendar')).data.ledger.jobs
+      return jobs.filter(j=>j.decided).map(j=>({id:j.row.id,guests:[...j.guests.map(g=>[g.id,g.threshold]),
+        ...Object.values(j.declines).flat().map(([id,,threshold])=>[id,threshold])]}))
+    })
+    result.events=guests.map(({id,guests})=>{
+      let shifted=0
+      for(const [person,threshold] of guests){
+        const p=r.get(person)
+        if(!p)continue
+        const base=.1+.5*p.personality.interest,wanted=.1+.5*Math.min(1,Math.max(0,p.personality.interest+sums(derive(p)).social/400))
+        const extra=threshold-wanted
+        assert.ok(Math.abs(extra)<1e-6||Math.abs(extra-.25)<1e-6,person+' '+threshold+' '+wanted)
+        if(Math.abs(base-wanted)>1e-6)shifted++
+      }
+      return {id,guests:guests.length,shifted}
+    })
+    console.log(JSON.stringify(result.events))
+    assert.ok(result.events.some(e=>e.shifted))
+    return result
+  },
+  async 11({page,go,load,fresh}){
+    await go(F);await blow(page)
+    const result=await page.evaluate(()=>{
+      const e=walk.crowd.encounters,f=e.active.get(100064),before=f.temper,modes=new Set
+      walk.traits.stop()
+      const hooks=[e.temper,e.hot,walk.city.pastimes].map(h=>h===undefined)
+      for(let i=0;i<60*20;i++){walk.step(1/60);if(e.active.get(100064)===f)modes.add(f.mode+' '+f.temper)}
+      return {before,hooks,modes:[...modes]}
+    })
+    near(result.before,.51684)
+    assert.deepEqual(result.hooks,[true,true,true])
+    assert.ok(result.modes.every(m=>Math.abs(+m.split(' ')[1]-.51684)<1e-6))
+    await go(F);await blow(page)
+    result.after=await page.evaluate(()=>{const f=walk.crowd.encounters.active.get(100064);return [f.temper,f.hits]})
+    near(result.after[0],.56684)
+
+    const other=await fresh()
+    result.failed=await other.page.evaluate(async()=>{
+      walk.traits.failNext();await walk.residents.restart()
+      return [walk.things.ready,walk.traits===undefined,walk.crowd.encounters.temper===undefined,walk.city.pastimes===undefined]
+    })
+    assert.deepEqual(result.failed,[true,true,true,true])
+    await other.go(F);await greet(other.page);await choose(other.page,activity)
+    result.without=(await panel(other.page)).choices
+    assert.deepEqual(result.without,['Back','See you around'])
+    await other.page.keyboard.press('Escape')
+    await other.page.evaluate(()=>walk.residents.restart())
+    result.again=await conversation(other.page,other.go,other.load,'again-')
+    await other.done()
+    return result
+  },
   // The remaining test controls, used by the checks of later milestones.
   async controls({page,go}){
     await go(F)
@@ -221,7 +473,7 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const name of wanted){
+    async function open(){
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1}),errors=[]
       page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
       page.on('pageerror',e=>errors.push(String(e)))
@@ -283,11 +535,22 @@ await withViewBuild(out,async root=>{
         assert.ok(result.withoutFeature.some(d=>!d.pixels),'No matching capture without the feature')
       }
       await load()
-      const result=await steps[name]({page,load,go,shot,compare})
-      assert.deepEqual(errors,[])
-      writeFileSync(join(out,name+'.json'),JSON.stringify(result,null,2))
-      console.log('Passed',name)
-      await page.close()
+      async function done(){assert.deepEqual(errors,[]);await page.close()}
+      return {page,load,go,shot,compare,done}
+    }
+    for(const name of wanted){
+      // Checks that compare fresh pages open their own.
+      const alone=['6','7'].includes(name),first=alone?{done(){}}:await open()
+      try{
+        const result=await steps[name]({...first,fresh:open})
+        await first.done()
+        writeFileSync(join(out,name+'.json'),JSON.stringify(result,null,2))
+        console.log('Passed',name)
+      }catch(error){
+        // One failure does not hide the result of the cases after it.
+        console.error('Failed',name,error);process.exitCode=1
+        for(const c of browser.contexts())await c.close()
+      }
     }
   }finally{await browser?.close();server.kill()}
 })
