@@ -206,6 +206,7 @@
     "src/shift.ts | fillText | text",
     "src/shift.ts | textContent | line+'\\n'+note",
     "src/sound.ts | aria-label | this.button.title",
+    "src/things/crafting-system/thing.ts | notify | outcome(service,e.result!)",
     "src/things/hud-core-readouts/readings.ts | textContent | line",
     "src/things/hud-core-readouts/readings.ts | textContent | run",
     "src/things/hud-core-readouts/readings.ts | textContent | run.text",

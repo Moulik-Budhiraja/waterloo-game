@@ -3,6 +3,7 @@ import type {Inventory,Data as Journal} from '../inventory-and-ownership/index.t
 import type {Handle,InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import {original} from '../localized-text-system/controls.ts'
+import {literal,ref} from '../localized-text-system/index.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {SaveState} from '../save-state/service.ts'
@@ -24,9 +25,14 @@ export function outcome(crafting:Crafting,e:Evidence){
   const product=crafting.result(e.product),name=product?.name??e.product
   const route=product?.routes.find(r=>r.id===JSON.parse(e.route)[1])
   const loss=route?.slots.find(s=>s.id===route.loss)?.name??'stock'
-  const skill=`${e.discipline[0].toUpperCase()+e.discipline.slice(1)} practice ${points}/100, level ${level}${toNext?`, ${toNext} to the next`:''}`
-  return e.outcome==='made'?`Made a ${e.grade} ${name}, quality ${e.quality}/100. ${skill}`:
-    `${e.operation} failed. Lost the ${loss}, ${e.waste} g. ${skill}`
+  const reached={discipline:e.discipline,points,level},rising={...reached,next:toNext}
+  // Catalogue names are registered data, so they keep their own language.
+  if(e.outcome==='made'){
+    const made={grade:e.grade as 'rough'|'standard'|'fine',name:literal(name,'en-CA'),quality:e.quality}
+    return toNext?ref('crafting-system.result.made',{...made,...rising}):ref('crafting-system.result.made-top',{...made,...reached})
+  }
+  const failed={operation:literal(e.operation??'','en-CA'),loss:literal(loss,'en-CA'),waste:e.waste}
+  return toNext?ref('crafting-system.result.failed',{...failed,...rising}):ref('crafting-system.result.failed-top',{...failed,...reached})
 }
 
 function bind(ctx:Context){
@@ -109,7 +115,7 @@ function bind(ctx:Context){
       press=handle
       try{
         const r=service.start(plan,service.nextStart(actor))
-        if(r.reason==='save')city.notify('Your progress cannot be saved, so nothing was started')
+        if(r.reason==='save')city.notify(ref('crafting-system.notice.unsaved'))
         return r.status==='started'?'pending':false
       }finally{press=undefined}
     },
@@ -119,8 +125,8 @@ function bind(ctx:Context){
     const s=activity.read()
     if(s.focus||s.action||s.restraint!=='free')return
     const r=service.use(actor,unit)
-    if(r.status==='refused'&&r.reason==='repair')city.notify('This is worn out and needs a repair')
-    else if(r.status==='refused'&&r.reason==='vessel')city.notify('Nothing within reach to stir')
+    if(r.status==='refused'&&r.reason==='repair')city.notify(ref('crafting-system.notice.worn'))
+    else if(r.status==='refused'&&r.reason==='vessel')city.notify(ref('crafting-system.notice.vessel'))
   }))
   ctx.onCleanup(service.subscribe({actor,type:'practice'},e=>city.notify(outcome(service,e.result!))))
   // Only listen for the inventory's disk write while progress is waiting on it.
