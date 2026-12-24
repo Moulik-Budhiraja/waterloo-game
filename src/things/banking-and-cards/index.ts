@@ -91,7 +91,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
       sent.set(k,(sent.get(k)??0)+o.terms.cents)
     }
   }
-  function notify(o:Outcome){
+  function broadcast(o:Outcome){
     for(const subject of concerns(o))notices.set(subject+'\n'+o.sequence,{subject,sequence:o.sequence})
   }
   function evidence(r:Receipt):Outcome|undefined{
@@ -125,7 +125,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
           const o=evidence(r)
           if(!o||o.terms.owner!==h.person||outcomes.has(event(o.terms)))continue
           tally(o);settled.add(o.sequence)
-          notify(o)
+          broadcast(o)
         }
         before=rows.at(-1)!.sequence
       }
@@ -296,7 +296,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
     return h.age===null?'age':h.age<13&&(!h.guardian||h.guardian!==actor)?'guardian':undefined
   }
   function price(s:Session,terms:Terms,delivery?:Delivery):Plan{
-    return ['deposit','withdraw'].includes(terms.kind)?counter(s,terms):electronic(s,terms,delivery)
+    return ['deposit','withdraw'].includes(terms.kind)?overCounter(s,terms):electronic(s,terms,delivery)
   }
   /** Everything paid without banknotes. */
   function electronic(s:Session,terms:Terms,delivery?:Delivery):Plan{
@@ -383,7 +383,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
     return plan
   }
   /** Banknotes at a machine or a teller. */
-  function counter(s:Session,terms:Terms):Plan{
+  function overCounter(s:Session,terms:Terms):Plan{
     const t=terminals.get(s.terminal)!,h=holders.get(s.owner)!,instant=now(),date=dateOf(instant)
     const atm=t.kind==='atm',home=h.institution===t.network,withdraw=terms.kind==='withdraw'
     const fee=!atm||!withdraw||home?0:networks.get(t.network)!.kind==='private'?fees.private:fees.foreign
@@ -498,7 +498,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
         legs:legs.map(([a,cents]):Leg=>({id:a,cents,revision:at.get(a)!}))})
     if(r.status!=='committed'||!('receipt' in r)||!r.receipt)return refused(r.status)
     const o:Outcome={...detail,instant,sequence:r.receipt.sequence}
-    tally(o);notify(o)
+    tally(o);broadcast(o)
     if(borrowed)track(h,borrowed.line)
     ledger=r.durability
     if(ledger==='durable')settled.add(o.sequence)

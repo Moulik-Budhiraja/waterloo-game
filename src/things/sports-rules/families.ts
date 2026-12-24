@@ -1,0 +1,288 @@
+import type {Ruleset} from './rulesets.ts'
+
+export const names=['a','b'] as const
+export type Side=typeof names[number]
+export type Pair<T>={a:T,b:T}
+export const other=(s:Side):Side=>s==='a'?'b':'a'
+export const phases=['planned','gathering','live','dead','break','suspended','final','defaulted','abandoned'] as const
+export type Phase=typeof phases[number]
+export const over=(p:Phase)=>p==='final'||p==='defaulted'||p==='abandoned'
+export const kinds=['restart','touch','pass','shot','score','out','contact','caught','down','run','wicket','piece','finish','card','ready'] as const
+export type Kind=typeof kinds[number]
+/** One confirmed fact from a sport. `instant` is the match's own time in milliseconds, from `snapshot().instant`. */
+export type PlayEvent=Readonly<{source:string,serial:number,instant:number,kind:Kind,actor:string,target?:string,data?:Data}>
+export type Data=Readonly<{
+  points?:number,
+  /** A free throw, or a shootout attempt. */
+  free?:boolean,made?:boolean
+  /** The judged grade of a contact. Without one it is ordinary contact. */
+  foul?:Grade,shooting?:boolean}>
+export const grades=['common','hard','technical','flagrant'] as const
+export type Grade=typeof grades[number]
+export type Line={active:string[],bench:string[]}
+/** Plain JSON, never changed in place. Clocks hold what is left at `at`. */
+export type State=Readonly<{
+  phase:Phase,at:number,period:number,clock:number|null,shot:number|null
+  /** The clock of a period starts at its first restart, and again after a reload. */
+  begun:boolean
+  score:Pair<number>,ball:Side|null,ready:number,stopped:number|null
+  flight:Side|null,closing:number|null
+  /** `act` marks a foul on a shot, which one basket turns into a single throw. */
+  throws:Readonly<{side:Side,left:number,act?:boolean}>|null
+  team:Pair<number>,fouls:Readonly<Record<string,number>>,out:readonly string[],line:Pair<Line>
+  overtime:Pair<number>|null,shootout:Pair<{taken:number,made:number}>|null
+  resume:Phase|null,limit:number|null,
+  winner:Side|'draw'|null,short:readonly Side[]
+}>
+export const waits={score:2000,restart:3000,flight:3000,suspended:15*60000}
+const pair=<T>(fn:(s:Side)=>T):Pair<T>=>({a:fn('a'),b:fn('b')})
+export function initial(line:Pair<Line>):State{
+  return {phase:'planned',at:0,period:1,clock:null,shot:null,begun:false,score:{a:0,b:0},ball:null,ready:0,stopped:null,
+    flight:null,closing:null,throws:null,team:{a:0,b:0},fouls:{},out:[],line,overtime:null,shootout:null,
+    resume:null,limit:null,winner:null,short:[]}
+}
+export const sideOf=(s:State,person:string)=>names.find(k=>s.line[k].active.includes(person))
+export const leader=(s:State):Side|null=>s.score.a===s.score.b?null:s.score.a>s.score.b?'a':'b'
+/** Half time is the break that follows half of the periods. It and everything after it can stand as a result. */
+export const pastHalf=(r:Ruleset,s:State)=>!!r.periods&&r.periods.count>1&&
+  (s.period>r.periods.count/2||(s.phase==='break'||s.resume==='break')&&s.period>=r.periods.count/2)
+
+function close(r:Ruleset,s:State){
+  const late=r.periods?.late
+  return !!late&&s.period>=r.periods!.count&&Math.abs(s.score.a-s.score.b)<=late.margin
+}
+/** Whether the period clock falls from this state on, until something happens. */
+export function moving(r:Ruleset,s:State){
+  if(s.clock===null||s.clock<=0||s.closing!==null)return false
+  if(s.phase==='break')return true
+  if(!s.begun||s.phase!=='live'&&s.phase!=='dead')return false
+  if(s.phase==='live')return true
+  const p=r.periods
+  return p?.clock==='running'&&!s.overtime&&!(close(r,s)&&s.clock<=p.late!.ms)
+}
+/** Let time pass with nothing happening in it. */
+export function pass(r:Ruleset,s:State,to:number):State{
+  const ms=to-s.at
+  if(ms<=0)return s
+  return {...s,at:to,clock:moving(r,s)?Math.max(0,s.clock!-ms):s.clock,
+    shot:s.phase==='live'&&s.shot!==null&&!s.flight?Math.max(0,s.shot-ms):s.shot}
+}
+/** The next instant at which the rules act by themselves. */
+export function next(r:Ruleset,s:State){
+  if(over(s.phase))return Infinity
+  if(s.phase==='suspended')return s.limit!
+  if(s.closing!==null)return s.closing
+  let at=Infinity
+  if(s.phase==='live'&&s.shot!==null&&!s.flight)at=s.at+s.shot
+  if(s.clock!==null){
+    // Free throws already given are taken after the buzzer.
+    if(s.clock<=0){if((s.phase==='break'||s.begun)&&!s.throws)return s.at}
+    else if(moving(r,s)){
+      const late=r.periods?.late
+      at=Math.min(at,s.at+s.clock-(s.phase==='dead'&&close(r,s)&&s.clock>late!.ms?late!.ms:0))
+    }
+  }
+  return at
+}
+const settle=(s:State,phase:Phase,winner:State['winner']):State=>
+  ({...s,phase,winner,flight:null,closing:null,throws:null,resume:null,limit:null})
+function startPeriod(r:Ruleset,s:State,ms:number|null):State{
+  return {...s,phase:'dead',period:s.period+1,clock:ms,shot:null,begun:false,ready:s.at,stopped:null,ball:null,closing:null,flight:null,
+    // Fouls in overtime still count towards the last period.
+    team:s.overtime?s.team:{a:0,b:0}}
+}
+function endPeriod(r:Ruleset,s:State):State{
+  s={...s,closing:null,flight:null,shot:null,throws:null}
+  const p=r.periods!
+  if(s.period<p.count){
+    const rest=p.breaks?.[s.period-1]??0
+    return rest?{...s,phase:'break',clock:rest,begun:false,stopped:null}:startPeriod(r,s,p.ms)
+  }
+  const win=leader(s)
+  if(win)return settle(s,'final',win)
+  if(r.draw)return settle(s,'final','draw')
+  if(r.overtime&&!(s.overtime&&r.overtime.once))return startPeriod(r,{...s,overtime:{...s.score}},r.overtime.ms??null)
+  if(r.shootout)return {...s,phase:'dead',clock:null,begun:false,ready:s.at,stopped:null,ball:'a',
+    shootout:pair(()=>({taken:0,made:0}))}
+  return settle(s,'final','draw')
+}
+/** Apply what the rules do at `next`, with `s` already passed to that instant. */
+export function cross(r:Ruleset,s:State):State{
+  if(s.phase==='suspended'){
+    const kept={...s,phase:s.resume!}
+    return r.organised&&pastHalf(r,s)?settle(kept,'final',leader(s)??'draw'):settle(kept,'abandoned',null)
+  }
+  if(s.closing!==null)return endPeriod(r,s)
+  if(s.phase==='live'&&s.shot===0&&!s.flight){
+    const ball=s.ball?other(s.ball):null
+    return {...s,phase:'dead',stopped:s.at,ready:s.at+waits.restart,ball,shot:null}
+  }
+  if(s.clock===0){
+    if(s.phase==='break')return startPeriod(r,s,r.periods!.ms)
+    if(s.flight)return {...s,phase:'dead',stopped:s.at,closing:s.at+waits.flight}
+    return endPeriod(r,s)
+  }
+  return s
+}
+/** Everything the rules do before `to`. What falls exactly on `to` waits, so that events of that instant come first. */
+export function advance(r:Ruleset,s:State,to:number){
+  let crossed=0
+  for(let at=next(r,s);at<to;at=next(r,s)){
+    const was=s
+    s=cross(r,pass(r,s,at));crossed++
+    // The stop at the start of the last two minutes changes only whether the clock moves.
+    if(crossed>1000)throw Error('Match clock does not settle '+was.phase)
+  }
+  return {state:pass(r,s,to),crossed}
+}
+
+function decided(r:Ruleset,s:State):Side|null{
+  const win=leader(s)
+  if(!win)return null
+  const lead=Math.abs(s.score.a-s.score.b)
+  const extra=s.overtime&&r.overtime?.target
+  if(extra&&s.score[win]-s.overtime![win]>=extra)return win
+  if(r.target===undefined||s.overtime)return null
+  return s.score[win]>=r.target&&lead>=(r.margin??1)||r.cap!==undefined&&s.score[win]>=r.cap?win:null
+}
+/** One side cannot field its minimum any more. */
+export function shorten(r:Ruleset,s:State,side:Side):State{
+  if(s.line[side].active.length>=r.minimum||!['live','dead','break'].includes(s.phase))return s
+  if(!r.organised)return settle(s,'abandoned',null)
+  const [won,lost]=r.fallback,win=other(side)
+  return settle({...s,score:win==='a'?{a:won,b:lost}:{a:lost,b:won},short:[side]},'defaulted',win)
+}
+/** Take a person out of the game, and bring on the first one waiting. */
+export function without(r:Ruleset,s:State,person:string,banned=false):State{
+  const side=names.find(k=>s.line[k].active.includes(person)||s.line[k].bench.includes(person))
+  if(banned&&!s.out.includes(person))s={...s,out:[...s.out,person]}
+  if(!side)return s
+  const {active,bench}=s.line[side]
+  let line={active:active.filter(p=>p!==person),bench:bench.filter(p=>p!==person)}
+  if(line.active.length<active.length&&line.bench.length)line={active:[...line.active,line.bench[0]],bench:line.bench.slice(1)}
+  return shorten(r,{...s,line:{...s.line,[side]:line}},side)
+}
+
+export type Refusal='late'|'invalid'
+const closed=(s:State)=>s.phase==='break'||s.closing!==null||over(s.phase)
+/** The order of events that share one instant. */
+export function order(e:PlayEvent){
+  if(e.kind==='contact')return e.data?.foul?1:6
+  if(e.data?.free)return 7
+  return e.kind==='shot'?0:e.kind==='score'?2:e.kind==='out'?3:e.kind==='restart'||e.kind==='ready'?7:5
+}
+/** The possession family: one state and one confirmed event give the next state. `s.at` is the event's instant. */
+export function reduce(r:Ruleset,s:State,e:PlayEvent):State|Refusal{
+  const {data={}}=e,refused=closed(s)?'late' as const:'invalid' as const
+  const side=sideOf(s,e.actor)
+  if(over(s.phase))return 'late'
+  if(e.kind==='ready')return s.phase==='dead'&&!s.throws&&s.closing===null&&s.ready>s.at?{...s,ready:s.at}:refused
+  if(!side||s.out.includes(e.actor))return refused
+  // A whistle at this very instant does not undo what happened with it.
+  const playing=s.phase==='live'||s.phase==='dead'&&s.stopped===s.at&&s.begun&&s.closing===null
+  if(s.shootout){
+    if(e.kind!=='shot'||!data.free||s.phase!=='dead'||s.ball!==side)return refused
+    const mine=s.shootout[side],shootout={...s.shootout,[side]:{taken:mine.taken+1,made:mine.made+Number(!!data.made)}}
+    const {a,b}=shootout,n=r.shootout!,left=(k:Side)=>Math.max(0,n-shootout[k].taken)
+    const sudden=a.taken>=n&&b.taken>=n
+    const win=sudden?a.taken===b.taken&&a.made!==b.made?a.made>b.made?'a':'b':null:
+      a.made>b.made+left('b')?'a':b.made>a.made+left('a')?'b':null
+    const after:State={...s,shootout,ball:other(side)}
+    return win?settle(after,'final',win):after
+  }
+  switch(e.kind){
+    case 'restart':
+      if(s.phase!=='dead'||s.throws||s.closing!==null||s.at<s.ready||s.ball&&s.ball!==side)return refused
+      return {...s,phase:'live',begun:true,stopped:null,ball:side,shot:r.shotMs===undefined?null:s.shot??r.shotMs}
+    case 'touch':case 'caught':case 'pass':{
+      if(s.closing!==null)return s.flight?endPeriod(r,s):'late'
+      if(!playing)return refused
+      if(s.phase==='dead')return s
+      const fresh=s.ball!==side||!!s.flight
+      return {...s,ball:side,flight:null,shot:fresh&&r.shotMs!==undefined?r.shotMs:s.shot}
+    }
+    case 'shot':
+      if(data.free)return s.throws?.side===side&&s.phase==='dead'?thrown(s,side,0):refused
+      return playing?{...s,flight:side,ball:side}:refused
+    case 'score':{
+      if(data.free)return s.throws?.side===side&&s.phase==='dead'?finish(r,thrown(s,side,1)):refused
+      const points=data.points??r.scoring[0]
+      if(!r.scoring.includes(points))return 'invalid'
+      if(s.phase!=='live'&&s.flight!==side&&!(playing&&s.ball===side))return refused
+      const scored={...s,score:{...s.score,[side]:s.score[side]+points},flight:null}
+      if(s.closing!==null){
+        const done=decided(r,scored)
+        return done?settle(scored,'final',done):endPeriod(r,scored)
+      }
+      // A foul on the scoring shot keeps the basket and leaves one free throw.
+      if(s.phase==='dead')return finish(r,s.throws?.act?{...scored,throws:{side,left:1}}:scored)
+      return finish(r,{...scored,phase:'dead',stopped:s.at,ready:s.at+waits.score,ball:other(side),shot:null})
+    }
+    case 'out':
+      if(s.closing!==null)return s.flight?endPeriod(r,s):'late'
+      if(s.phase!=='live')return playing?s:refused
+      return {...s,phase:'dead',stopped:s.at,ready:s.at+waits.restart,ball:other(side),flight:null,
+        shot:s.ball===side?null:s.shot}
+    case 'contact':{
+      const {foul,shooting}=data
+      if(!foul)return closed(s)?'late':s
+      if(!grades.includes(foul))return 'invalid'
+      if(!playing)return refused
+      const victim=other(side),rules=r.fouls,count=s.team[side]+1,mine=(s.fouls[e.actor]??0)+1
+      const extra=rules?.throws&&(foul!=='common'||rules.bonus&&count>=rules.bonus||close(r,s)&&s.clock!==null&&s.clock<=r.periods!.late!.ms)
+      const left=!rules?.throws?0:shooting?data.points??Math.min(...r.scoring):extra?2:0
+      let after:State={...s,phase:'dead',stopped:s.at,ready:s.at+waits.restart,ball:victim,shot:null,
+        // Only the shot that was being taken can still count.
+        flight:s.flight===victim?victim:null,
+        throws:left?{side:victim,left,...(shooting?{act:true}:{})}:null,
+        team:{...s.team,[side]:count},fouls:{...s.fouls,[e.actor]:mine}}
+      if(foul==='flagrant'||rules?.out&&mine>=rules.out)after=without(r,after,e.actor,true)
+      return after
+    }
+  }
+  return 'invalid'
+}
+function thrown(s:State,side:Side,points:number):State{
+  const left=s.throws!.left-1
+  const score=points?{...s.score,[side]:s.score[side]+points}:s.score
+  return {...s,score,throws:left?{side,left}:null,flight:null,
+    ...(left?{}:{ready:s.at+(points?waits.score:0),ball:points?other(side):null})}
+}
+function finish(r:Ruleset,s:State):State{
+  const win=decided(r,s)
+  return win?settle(s,'final',win):s
+}
+
+/** Danger, a storm or a missing surface stops everything until it is safe. */
+export function suspend(s:State):State|Refusal{
+  if(over(s.phase))return 'late'
+  if(!['live','dead','break'].includes(s.phase))return 'invalid'
+  return {...s,resume:s.phase,phase:'suspended',limit:s.at+waits.suspended}
+}
+export function resume(s:State):State|Refusal{
+  if(over(s.phase))return 'late'
+  if(s.phase!=='suspended')return 'invalid'
+  const phase=s.resume==='break'?'break':'dead'
+  return {...s,phase,resume:null,limit:null,flight:null,
+    ...(phase==='dead'?{stopped:null,ready:s.at,begun:s.clock===0,closing:s.closing===null?null:s.at}:{})}
+}
+/** Before the first restart. `now` and `start` are world instants. */
+export function gather(r:Ruleset,s:State,now:number,start:number):State{
+  if(s.phase==='planned'){
+    if(r.organised&&now<start-30*60000)return s
+    s={...s,phase:'gathering'}
+  }
+  if(s.phase!=='gathering')return s
+  const short=names.filter(k=>s.line[k].active.length<r.minimum)
+  if(!short.length)return now>=start||!r.organised?{...s,phase:'dead',clock:r.periods?.ms??null,ready:s.at}:s
+  if(now<start+10*60000)return s
+  if(!r.organised)return settle(s,'abandoned',null)
+  const [won,lost]=r.fallback,win=short.length===1?other(short[0]):null
+  return settle({...s,short,score:{a:win==='a'?won:win?lost:0,b:win==='b'?won:win?lost:0}},'defaulted',win)
+}
+/** What a reload brings back: the same score and clocks, waiting for a restart. */
+export function reopened(s:State):State{
+  if(s.phase!=='live'&&s.phase!=='dead')return s
+  // A shot in the air at the buzzer is lost with the reload, so its period closes.
+  return {...s,phase:'dead',ready:s.at,stopped:null,flight:null,begun:s.clock===0,closing:s.closing===null?null:s.at}
+}
