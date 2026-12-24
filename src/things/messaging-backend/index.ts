@@ -19,7 +19,7 @@ export type Access=Travel&{audit?:(read:(inspect?:(actor:string,delivered?:numbe
   busy?:(actor:string,instant:number)=>boolean,place?:(actor:string,to:string,instant:number)=>string|undefined,
   collection?:(actor:string,to:string,instant:number)=>string|undefined,
   current?:(fact:Topic,instant:number)=>boolean,answer?:(fact:Topic,actor:string,instant:number)=>AnswerFacts,
-  interest?:(actor:string)=>number|undefined,stress?:(actor:string)=>boolean}
+  interest?:(actor:string)=>number|undefined,stress?:(actor:string,instant:number)=>boolean}
 type Source=Owner&{current:(fact:Topic,t:number)=>boolean,answer?:Access['answer'],
   subscribe:(publish:(fact:Topic)=>void)=>()=>void}
 type Result={status:string,receipt?:State['receipts'][number]}
@@ -264,7 +264,7 @@ export function messaging(clock:GameClock,r:Residents,social:Relationships,phone
     if(phrase){
       const p=r.get(from)!
       const interest=access.interest?.(from)??p.personality.interest
-      const stress=access.stress?.(from)??!!p.values[JSON.stringify(['mood','stress'])]
+      const stress=access.stress?.(from,d.cursor)??!!p.values[JSON.stringify(['mood','stress'])]
       const {key,variant,body}=compose(d.voices,{speaker:from,interest,stress},phrase)
       l.words={key,variant};l.body=body
       const langs=p.languages.map(s=>s==='English'?'en':s)

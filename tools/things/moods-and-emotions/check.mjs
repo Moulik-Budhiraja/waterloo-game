@@ -16,6 +16,7 @@ import {withViewBuild} from '../../build.mjs'
 import {coverage} from './coverage.mjs'
 import {lovely,novelty,revision,warmth} from '../../../src/things/moods-and-emotions/background.ts'
 import {watch,cases} from './bodies.mjs'
+import {talks} from './talk.mjs'
 import {events} from '../../../src/things/moods-and-emotions/index.ts'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},baseline:{type:'string'}}})
@@ -284,6 +285,7 @@ const steps={
     return result
   },
   ...cases({out,near,difference,nora,L,G,F,wideQ}),
+  ...talks({out,near,nora,L,G,F,wideQ}),
   // One additional case outside the numbered list: the other live producers.
   async live({page,go,alex}){
     await go(G)

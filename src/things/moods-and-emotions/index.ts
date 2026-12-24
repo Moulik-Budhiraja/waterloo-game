@@ -3,6 +3,7 @@
 import {seed,type Change,type Residents} from '../resident-model/index.ts'
 import {bored,exams,fade,hour,lovely,novelty,period,pleasant,shiftMinute,since,student,type Calendar,type Exams} from './background.ts'
 import {motion,posture,type Lead,type Part} from './posture.ts'
+import {tells,voice,type Reason} from './lines.ts'
 
 export const provider='moods-and-emotions'
 /** The order is shared with the facial item and settles ties. */
@@ -82,6 +83,8 @@ export type Sources={
   /** True outdoors, false indoors, undefined when the place is not known. */
   outdoors?(id:string):boolean|undefined
   talking?(id:string):boolean
+  /** How well this person knows a listener. */
+  stage?(id:string,listener:string):string|undefined
   yielded?(id:string):boolean
   /** False when the last commit did not reach the disk. */
   durable?():boolean
@@ -89,7 +92,7 @@ export type Sources={
 export type SourceName='calendar'|'weather'|'timetable'|'perception'
 export type Mood=Readonly<Strengths&{instant:number,revision:number,step:boolean,changedAt:number|null}>
 type Listener=(mood:Mood)=>void
-type Day={key:string,alive:boolean,factor:number,exam:Exams,happy:number,bored:number}
+type Day={key:string,alive:boolean,factor:number,exam:Exams,happy:number,fresh:boolean,bored:number}
 type State={entries:Map<string,Entry>,revision:number,step:boolean,changedAt:number|null,leading?:Feeling,
   day?:Day,exam?:Exams['state'],unsaved?:boolean,lead?:Lead&{second:number,revision:number,generation:number}}
 type Note={kind:'event'|'leader'|'write'|'diagnostic',instant:number,[field:string]:unknown}
@@ -169,17 +172,19 @@ export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscrib
     const key=minute+'/'+here+'/'+generation
     if(s.day?.key===key)return s.day
     const p=person(id),c=clock(instant)
-    const blank:Day={key,alive:false,factor:0,exam:{state:'none',stress:0},happy:0,bored:0}
+    const blank:Day={key,alive:false,factor:0,exam:{state:'none',stress:0},happy:0,fresh:false,bored:0}
     if(!p||p.death!==undefined)return s.day=blank
     const duty=r.current(id)?.duty??p.duty
     const exam=on('calendar')&&student(p,duty)?
       exams(src.calendar,id,minute*60000,on('timetable')?src.sittings:undefined,c.period):blank.exam
     // Only the present sky is known.
     const w=here&&on('weather')?src.weather():undefined
-    const pleasure=w?pleasant(w.apparent,w.sky,w.precipitation):0
+    const pleasure=w?pleasant(w.apparent,w.sky,w.precipitation):0,news=pleasure?novelty(c.date,warmDays):0
     const on_=shiftMinute(p.shift,c.minute)
     return s.day={key,alive:true,factor:temper(p.personality.resolve,src.composure?.(id)??0),exam,
-      happy:pleasure&&lovely(pleasure,novelty(c.date,warmDays))*(src.outdoors?.(id)===true?1:.5),
+      happy:pleasure&&lovely(pleasure,news)*(src.outdoors?.(id)===true?1:.5),
+      // The third warm day is exactly 0.7 × 0.7, which binary fractions miss.
+      fresh:news>=.49-1e-9,
       bored:on_===undefined?0:bored(id,on_)}
   }
   function strengths(id:string,s:State,instant:number):Strengths{
@@ -328,6 +333,19 @@ export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscrib
     }
     return true
   }
+  /** What gives the leading feeling its largest part, if this listener may know. */
+  function reason(id:string,listener:string):Reason|undefined{
+    const {leading}=lead(id),s=states.get(id)
+    // A forced feeling came from nowhere.
+    if(stopped||!s||!leading||forced.has(id))return
+    const now=src.now(),{exam,factor,happy,fresh}=day(id,s,now)
+    const parts=[...s.entries].map(([event,e]):[string,number]=>[event,strengthOf(e,leading,now)])
+    if(leading==='happy')parts.push([fresh?'first-warm-days':'lovely-day',happy])
+    if(leading==='stressed')parts.push([exam.state==='revision'?'revision':'exam-period',Math.min(1,exam.stress*factor)])
+    if(leading==='excited'&&exam.ended!==undefined)parts.push(['last-exam',fade(.7,6,now-exam.ended)])
+    const [cause,part]=parts.reduce((a,b)=>b[1]>a[1]?b:a,['',0])
+    if(part&&tells(cause,src.stage?.(id,listener)))return cause
+  }
   const service=Object.freeze({
     readMood,feel,soothe,modify,define,
     watchMood(id:string,fn:Listener){
@@ -352,6 +370,12 @@ export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscrib
       if(yielded)return Object.freeze({...posture(undefined,0),leading,e:held.e,yielded})
       return Object.freeze({...held,...drawn&&{angles:drawn.angles,speed:drawn.speed},yielded})
     },
+    /** How the voice should sound now. A request: the voice keeps its own limits. */
+    speech(id:string){
+      const {leading,strength}=lead(id)
+      return Object.freeze({leading,strength,...voice(leading,strength)})
+    },
+    reason,
     /** A later owner draws one part itself. Undefined when someone else has it. */
     claim(id:string,part:Part,owner:string){return stopped||!person(id)?undefined:body.claim(id,part,owner)}
   })

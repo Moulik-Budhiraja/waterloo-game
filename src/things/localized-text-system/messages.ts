@@ -5,6 +5,7 @@ import {craftingMessages} from '../crafting-system/messages.ts'
 import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
 import {traitMessages} from '../personality-traits/messages.ts'
+import {moodMessages} from '../moods-and-emotions/messages.ts'
 import type {Profile} from './formats.ts'
 
 export type Channel='interface'|'speech'|'sound'|'display'|'help'
@@ -43,6 +44,7 @@ export const messages=[
   ...craftingMessages,
   ...materialMessages,
   ...traitMessages,
+  ...moodMessages,
   ...sportsMessages,
   message('jump-and-landing.notice.injury','Fall injury and remaining health',{leg:['leftLeg','rightLeg'],loss:'count',hp:'count'},
     {select:'leg',branches:{leftLeg:'Left leg · −{loss} HP · {hp} HP left',rightLeg:'Right leg · −{loss} HP · {hp} HP left'}},

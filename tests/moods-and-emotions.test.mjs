@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import town from '../public/assets/population.json' with {type:'json'}
 import {createResidents} from '../src/things/resident-model/index.ts'
 import {calendarBook} from '../src/things/game-clock/calendar.ts'
@@ -9,6 +10,10 @@ import {events,feelings,leader,moods,readEntry,readWarmDays} from '../src/things
 import {Bone,Vector3} from 'three'
 import {motion,movement,posture} from '../src/things/moods-and-emotions/posture.ts'
 import {producers} from '../src/things/moods-and-emotions/producers.ts'
+import {greeting,remark,together,voice} from '../src/things/moods-and-emotions/lines.ts'
+import {moodMessages} from '../src/things/moods-and-emotions/messages.ts'
+import {english,fixed as literalLine,mount} from '../src/things/localized-text-system/screen.ts'
+import {resolve as resolveText} from '../src/things/localized-text-system/index.ts'
 import {coverage} from '../tools/things/moods-and-emotions/coverage.mjs'
 
 const book=calendarBook(),calendar={at:t=>book.at(t),calendar:book.calendar,resolve}
@@ -330,4 +335,66 @@ test('expression is eased, and a claim stops the drawing only',()=>{
   npc.reset();m.body.draw(id,npc,free,1+14*frame);near(npc.bones.Head.rotation.x,0);assert.ok(s.expression(id).angles.fore>.2)
   back();m.stop();assert.equal(s.expression(id).e,0);assert.equal(s.claim(id,'posture','x'),undefined)
   assert.equal(w.now,T)
+})
+test('every line is registered in both languages, word for word from the spec',()=>{
+  const spec=readFileSync(new URL('../design/specs/moods-and-emotions.md',import.meta.url),'utf8').split('### Speech')[1].split('**Texts.**')[0]
+  const quoted=[...spec.matchAll(/^\|.*$/gm)].flatMap(m=>[...m[0].matchAll(/"([^"]+)"/g)].map(q=>q[1]))
+  const said=moodMessages.filter(m=>m.id!=='moods-and-emotions.answer.both')
+  assert.equal(said.length,21)
+  assert.deepEqual(said.map(m=>m['en-CA']).toSorted(),quoted.toSorted())
+  assert.equal(new Set(said.map(m=>m['fr-CA'])).size,21)
+  for(const m of said)assert.deepEqual([m.channel,m.status],['speech','translated'])
+  for(const row of spec.matchAll(/^\|(\w+)\|"([^"]+)"\|"([^"]+)"\|([\d.]+)\|([+−]?)(\d+)\|$/gm)){
+    const [,leading,hello,more,pace,sign,level]=row,mood={leading,strength:.8}
+    assert.equal(english(greeting(mood)),hello);assert.equal(english(remark(mood)),more)
+    assert.deepEqual(voice(leading,.8),{pace:+pace,loudness:(sign==='−'?-1:1)*level})
+  }
+  const {speech,text}=together(literalLine('connections.speech.waiting'),remark({leading:'sad',strength:.8}))
+  for(const r of [speech,text()])assert.equal(resolveText(r,'en-CA').text,"Waiting for a friend. They should be here any minute. I'm just getting through today.")
+  // A French reader gets the feeling in French, and the voice keeps English.
+  const off=mount({read:()=>({revision:1,text:1}),resolve:r=>resolveText(r,'fr-CA')})
+  try{assert.ok(resolveText(text(),'fr-CA').text.endsWith(' J’essaie juste de passer à travers la journée.'))}finally{off()}
+  assert.ok(resolveText(speech,'en-CA').text.endsWith("I'm just getting through today."))
+})
+test('a faint feeling changes no line and asks nothing of the voice',()=>{
+  const {m}=world(),s=m.service,id='p0010'
+  m.force(id,{sad:.34})
+  assert.deepEqual(s.speech(id),{leading:'sad',strength:.34,pace:1,loudness:0})
+  assert.equal(greeting(s.speech(id)),undefined);assert.equal(remark(s.speech(id)),undefined)
+  m.force(id,{sad:.35})
+  assert.deepEqual(s.speech(id),{leading:'sad',strength:.35,pace:.9,loudness:-3})
+  assert.deepEqual(s.speech('nobody'),{leading:undefined,strength:0,pace:1,loudness:0})
+  assert.ok(Object.isFrozen(s.speech(id)))
+})
+test('a breakup or robbery is told to friends and partners only',()=>{
+  let stage='stranger'
+  const {m}=world({stage:(_,listener)=>listener==='player'?stage:'friend'}),s=m.service,id='p0010'
+  for(const event of ['breakup','mugged']){
+    s.feel(id,event)
+    for(const [now,expected] of [['stranger'],['acquaintance'],['rival'],['friend',event],['close friend',event],['partner',event]]){
+      stage=now;assert.equal(s.reason(id,'player'),expected,event+' '+now)
+    }
+    stage='stranger';assert.equal(s.reason(id,'p0012'),event)
+    m.reset()
+  }
+  // Any other event stays untold, and so does a feeling with no source.
+  stage='partner'
+  s.feel(id,'struck');assert.equal(s.reason(id,'player'),undefined)
+  s.feel(id,'breakup',{scale:.1});assert.equal(s.reason(id,'player'),undefined)
+  m.force(id,{sad:.8});assert.equal(s.reason(id,'player'),undefined)
+  assert.equal(s.reason('nobody','player'),undefined)
+})
+test('the exam period, the last exam and three warm days are told to anyone',()=>{
+  const {w,m}=world(),s=m.service,id='p0003',why=t=>{w.now=Date.parse(t);m.update();return s.reason(id,'player')}
+  assert.equal(why('2026-12-07T14:00-05:00'),undefined)
+  assert.equal(why('2026-12-15T14:00-05:00'),'exam-period')
+  assert.equal(why('2026-12-19T18:00-05:00'),'last-exam')
+  assert.equal(why('2026-12-20T14:00-05:00'),undefined)
+  w.weather={apparent:19,sky:'Clear',precipitation:'none'}
+  assert.deepEqual([6,7,8,9].map(d=>why('2027-04-0'+d+'T14:00-04:00')),['first-warm-days','first-warm-days','first-warm-days',undefined])
+  assert.equal(s.speech(id).leading,'happy')
+})
+test('stress reaches a text at the moment it is written',()=>{
+  const {m}=world(),at=t=>m.service.readMood('p0003',Date.parse(t)).stressed>=.5
+  assert.equal(at('2026-12-15T14:00-05:00'),true);assert.equal(at('2027-04-06T14:00-04:00'),false)
 })

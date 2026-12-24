@@ -47,6 +47,9 @@ export class Connections {
     topic:(target:string|number,choices:Choice[],valid:()=>boolean)=>void
     options:(choices:Choice[])=>void
   }
+  /** What a feeling changes in what someone says. A string names a resident. */
+  feelings?:{greet:(who:number|string)=>Reference|undefined,
+    answer:(who:number|string,line:Reference,spoken?:Reference)=>{text:Line,speech:Reference}|undefined}
   // What someone says about themselves. Absent while nobody's character is known.
   // `text` follows the chosen language, `speech` keeps the English a voice would say.
   pastimes?:{known:(id:number)=>boolean,next:(id:number)=>{text:Line,speech:Reference}|undefined}
@@ -588,10 +591,11 @@ export class Connections {
     this.crowd.hold=id
     this.p.heading=Math.atan2(this.p.x-r.x,this.p.z-r.z)
     const greeting=this.state.reply(id)
-    const reply=greeting==='wary'?fixed('connections.speech.please-give-me-some-space'):
+    const felt=greeting==='wary'||greeting==='intro'?undefined:this.feelings?.greet(id)
+    const reply=felt??(greeting==='wary'?fixed('connections.speech.please-give-me-some-space'):
       greeting==='friendly'?fixed('connections.speech.good-to-see-you-again-thanks-for-helping-out'):
       greeting==='returning'?fixed('connections.speech.hey-you-re-back-how-s-it-going'):
-      ref('connections.speech.hey-i-m-name-what-s-up',{name:verbatim(firstName(id).split(' ')[0])})
+      ref('connections.speech.hey-i-m-name-what-s-up',{name:verbatim(firstName(id).split(' ')[0])}))
     mem.met=true
     const choices:Choice[]=[]
     let speech=line?undefined:reply
@@ -756,8 +760,9 @@ export class Connections {
       }
     }
     choices.push(...this.parting(r))
-    this.show(name,line,choices)
-    if(r.actor)this.voice?.turn(r.actor.person,line,()=>this.speaking(r))
+    const {text,speech}=this.state.remember(r.id).trust>=0&&this.feelings?.answer(r.id,line)||{text:line,speech:line}
+    this.show(name,text,choices)
+    if(r.actor)this.voice?.turn(r.actor.person,speech,()=>this.speaking(r))
   }
   private parting(r:Resident){
     const choices=[choice(label('phone.home.back'),()=>this.talk(r)),choice(label('connections.choice.see-you-around'),()=>this.close())]

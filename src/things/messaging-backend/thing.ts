@@ -12,6 +12,7 @@ import type {Thing} from '../feature-modules/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {Personalities} from '../personality-traits/index.ts'
+import type {Moods} from '../moods-and-emotions/index.ts'
 import type {Relationships} from '../relationships/index.ts'
 import type {PhoneNetwork} from '../phone-network-and-numbers/thing.ts'
 import type {GameClock} from '../game-clock/index.ts'
@@ -22,7 +23,7 @@ type Button=[string,()=>void,boolean?]
 const waits=new WeakMap<object,{promise:Promise<void>,started:()=>void}>()
 const a='player',producer='handset'
 export default {
-  id:'messaging-backend',version:1,scope:'world',requires:['phone-network-and-numbers','relationships','resident-model','save-state','game-clock','reputation-and-gossip','navigation','personality-traits'],accepts,
+  id:'messaging-backend',version:1,scope:'world',requires:['phone-network-and-numbers','relationships','resident-model','save-state','game-clock','reputation-and-gossip','navigation','personality-traits','moods-and-emotions'],accepts,
   async setup(ctx){
     const {city,signal}=ctx,{devices,panel}=city
     const delay=waits.get(city)
@@ -71,7 +72,9 @@ export default {
     }
     const news=ctx.get<{news:News}>('reputation-and-gossip').news
     let gossip:ReturnType<typeof bindNews>|undefined
-    const s=messaging(clock,r,social,phone,{collection,...travel(ctx,r,position),authorised,interest:ctx.get<Personalities>('personality-traits').interest,current:live.current,answer:live.answer,held:a=>!!gossip?.busy(a)},accepts(ctx.saved)?ctx.saved:undefined,ctx.checkpoint,locked)
+    // Half is a middling person in the exam period, and more than an ordinary day.
+    const feelings=ctx.get<Moods>('moods-and-emotions'),stress=(a:string,instant?:number)=>feelings.readMood(a,instant).stressed>=.5
+    const s=messaging(clock,r,social,phone,{collection,stress,...travel(ctx,r,position),authorised,interest:ctx.get<Personalities>('personality-traits').interest,current:live.current,answer:live.answer,held:a=>!!gossip?.busy(a)},accepts(ctx.saved)?ctx.saved:undefined,ctx.checkpoint,locked)
     ctx.onCleanup(s.stop)
     const sources=live.bind(s)
     ctx.onCleanup(sources.stop)
@@ -234,7 +237,7 @@ export default {
         devices.conversations=undefined
         try{return render()}finally{devices.conversations=saved}
       },
-      Perception,newsNetwork,bindNews,liveSources,compose:composeWords,admitWords,purposes,
+      access:{stress},Perception,newsNetwork,bindNews,liveSources,compose:composeWords,admitWords,purposes,
       reset:messaging,seed:messaging,roster:s.roster,facts:s.topic,availability:s.refresh,command:s.command,service:s,snapshot:s.save,trace:()=>structuredClone(trace),
       advanceTo:(t:number)=>clock.step((t-clock.now().instant)/1000),now:()=>clock.now().instant,status:()=>status,
       fault(kind:string){

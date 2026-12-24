@@ -10,15 +10,16 @@ import type {Residents} from '../resident-model/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import type {Comfort} from '../temperature-and-comfort/index.ts'
 import type {Timetable} from '../uw-course-timetable/index.ts'
-import {moods,type SourceName} from './index.ts'
+import {moods,type Moods,type SourceName} from './index.ts'
 import {bodies,taken} from './bodies.ts'
 import {producers} from './producers.ts'
+import {greeting,remark,together} from './lines.ts'
 
 type Point=[number,number,number]
 type Bond={stage:string,trust:number}
-function probe(feature:ReturnType<typeof moods>,drawn:ReturnType<typeof bodies>,bond:(id:string,stage?:string,trust?:number)=>Bond,forget:()=>void){
+function probe(feature:ReturnType<typeof moods>,drawn:ReturnType<typeof bodies>,bond:(id:string,stage?:string,trust?:number)=>Bond,forget:()=>void,stop:()=>void){
   const {service,force,enable,trace,entries,flush}=feature
-  return {...service,service,force,enable,trace,entries,flush,bond,read:service.readMood,
+  return {...service,service,force,enable,trace,entries,flush,bond,stop,read:service.readMood,
     source:(name:SourceName,on:boolean)=>feature.source(name,on),
     phase:feature.body.phase,cycle:feature.body.cycle,hold:drawn.hold,cost:drawn.cost,
     reset(){forget();drawn.reset();feature.reset()}}
@@ -58,6 +59,26 @@ function outdoors(ctx:Context,r:Residents){
   }
 }
 
+/** Gives conversations their lines. Nobody who distrusts the player shares a feeling. */
+function speak({city}:Context,r:Residents,{speech,reason}:Moods,bond:(id:string)=>Bond){
+  const person=(who:number|string)=>{
+    const id=typeof who==='string'?who:r.resolve('city',who)
+    return id!==undefined&&bond(id).trust>=0?id:undefined
+  }
+  const feelings:typeof city.feelings={
+    greet(who){
+      const id=person(who)
+      return id===undefined?undefined:greeting(speech(id))
+    },
+    answer(who,line,spoken){
+      const id=person(who),mood=id===undefined?undefined:remark(speech(id),reason(id,'player'))
+      return mood&&together(line,mood,spoken)
+    }
+  }
+  city.feelings=feelings
+  return ()=>{if(city.feelings===feelings)city.feelings=undefined}
+}
+
 export default {
   id:'moods-and-emotions',version:1,
   requires:['resident-model','perception','save-state','game-clock','environment-state','temperature-and-comfort',
@@ -69,6 +90,11 @@ export default {
     const env=ctx.get<EnvironmentState>('environment-state'),comfort=ctx.get<Comfort>('temperature-and-comfort')
     const timetable=ctx.get<Timetable>('uw-course-timetable'),traits=ctx.get<Personalities>('personality-traits')
     const relationships=ctx.get<Relationships>('relationships'),{people:crowd,city}=ctx
+    const bonds=new Map<string,Bond>()
+    const bond=(person:string):Bond=>{
+      const e=relationships.read(person,'player')
+      return bonds.get(person)??{stage:e?stage(e):'stranger',trust:e?.trust??0}
+    }
     const cityId=(n:number|undefined)=>n===undefined?undefined:r.resolve('city',n)
     const feature=moods(r,{
       // The published sample carries the instant on screen, including a pinned one.
@@ -85,6 +111,11 @@ export default {
       composure:person=>traits.modifiers(person).composure,
       outdoors:outdoors(ctx,r),
       talking:person=>city.open&&cityId(crowd.hold)===person,
+      stage(person,listener){
+        if(listener==='player')return bond(person).stage
+        const e=relationships.read(person,listener)
+        return e&&stage(e)
+      },
       yielded:person=>[...crowd.encounters.active.keys()].some(n=>cityId(n)===person)||
         crowd.selected.some(s=>taken(crowd,s)&&cityId(s.id)===person),
       durable:()=>['durable','upgraded'].includes(store.snapshot('resident-model').status)
@@ -95,16 +126,21 @@ export default {
     ctx.onCleanup(live.stop)
     const drawn=bodies(ctx,r,feature.body)
     ctx.onCleanup(drawn.stop)
+    const quiet=speak(ctx,r,feature.service,bond)
+    ctx.onCleanup(quiet)
     if(links.get(city)?.qa&&['localhost','127.0.0.1'].includes(location.hostname)){
-      const bonds=new Map<string,Bond>()
-      const bond=(person:string,name?:string,trust?:number)=>{
+      // The city keeps its own trust, so a pretended distrust has to reach its
+      // greeting without being saved.
+      const {state}=city,reply=state.reply
+      const pretend=(n:number)=>(bonds.get(cityId(n)??'')?.trust??0)<0?'wary':reply.call(state,n)
+      state.reply=pretend
+      ctx.onCleanup(()=>{if(state.reply===pretend)state.reply=reply})
+      drawn.measure=true
+      probes.set(city,probe(feature,drawn,(person,name,trust)=>{
         if(!r.get(person))throw Error('Unknown resident '+person)
         if(name!==undefined&&trust!==undefined)bonds.set(person,{stage:name,trust})
-        const e=relationships.read(person,'player')
-        return bonds.get(person)??{stage:e?stage(e):'stranger',trust:e?.trust??0}
-      }
-      drawn.measure=true
-      probes.set(city,probe(feature,drawn,bond,()=>bonds.clear()))
+        return bond(person)
+      },()=>bonds.clear(),()=>{quiet();drawn.stop();live.stop();feature.stop()}))
       ctx.onCleanup(()=>probes.delete(city))
     }
     return {service:feature.service,save:feature.save,update(){
