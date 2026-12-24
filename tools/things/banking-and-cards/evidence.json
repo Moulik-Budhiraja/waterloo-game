@@ -1,0 +1,1783 @@
+{
+ "note": "Research evidence only. The game never reads this file, and none of these real names appear in it.",
+ "map": {
+  "source": "OpenStreetMap contributors, ODbL",
+  "query": "2026-12-24T09:27:06Z",
+  "rows": [
+   {
+    "key": "node/308706710",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.55651,
+    "lat": 43.45205,
+    "name": "TD Canada Trust"
+   },
+   {
+    "key": "node/308706797",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.55646,
+    "lat": 43.45174,
+    "name": "TD Canada Trust",
+    "atm": "yes"
+   },
+   {
+    "key": "node/503048819",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52192,
+    "lat": 43.46259,
+    "name": "Scotiabank",
+    "atm": "yes",
+    "hours": "Mo-We,Fr 09:30-17:00; Th 09:30-18:00; Sa 09:30-15:00; Su off"
+   },
+   {
+    "key": "node/503064485",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52261,
+    "lat": 43.46477,
+    "name": "TD",
+    "address": "15 King Street South",
+    "atm": "yes",
+    "hours": "Mo-We 08:00-18:00; Th-Fr 08:00-20:00; Sa 08:00-16:00; Su off"
+   },
+   {
+    "key": "node/503071945",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.53322,
+    "lat": 43.50103,
+    "name": "Scotiabank"
+   },
+   {
+    "key": "node/503071948",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52801,
+    "lat": 43.49799,
+    "name": "TD",
+    "address": "550 King Street North",
+    "atm": "yes",
+    "hours": "Mo-We 09:00-18:00; Th-Fr 09:00-20:00; Sa 09:00-16:00; Su off"
+   },
+   {
+    "key": "node/1334076851",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.52468,
+    "lat": 43.47606,
+    "name": "RBC"
+   },
+   {
+    "key": "node/1359984244",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.54839,
+    "lat": 43.49378,
+    "name": "BMO"
+   },
+   {
+    "key": "node/1566651690",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.50631,
+    "lat": 43.48286,
+    "name": "CIBC"
+   },
+   {
+    "key": "node/1579556362",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.51316,
+    "lat": 43.47164,
+    "name": "BMO"
+   },
+   {
+    "key": "node/1584710926",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.54268,
+    "lat": 43.47302,
+    "name": "Canadian Imperial Bank of Commerce",
+    "operator": "Canadian Imperial Bank of Commerce"
+   },
+   {
+    "key": "node/1666625112",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.54559,
+    "lat": 43.47156,
+    "name": "CIBC",
+    "atm": "yes",
+    "hours": "Mo-We 09:30-17:00, Th,Fr 09:30-18:00, Sa 09:00-16:00"
+   },
+   {
+    "key": "node/1667710013",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52719,
+    "lat": 43.50348,
+    "name": "Libro Credit Union",
+    "atm": "yes"
+   },
+   {
+    "key": "node/2035768671",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.5123,
+    "lat": 43.47075,
+    "name": "RBC"
+   },
+   {
+    "key": "node/2528562135",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.5506,
+    "lat": 43.49591,
+    "name": "RBC",
+    "address": "585 Weber Street North",
+    "atm": "yes",
+    "hours": "Mo-Tu 09:30-17:00; We-Th 09:30-20:00; Fr 09:30-18:00; Sa 09:00-16:00; Su off"
+   },
+   {
+    "key": "node/2577399004",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.56904,
+    "lat": 43.46826,
+    "name": "CIBC",
+    "address": "450 Columbia Street West",
+    "atm": "yes",
+    "hours": "Mo-We 09:30-17:00; Th,Fr 09:30-18:00; Sa 09:30-16:00; Su off"
+   },
+   {
+    "key": "node/2620480682",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.5531,
+    "lat": 43.45301,
+    "name": "Libro Credit Union"
+   },
+   {
+    "key": "node/4346458076",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.52333,
+    "lat": 43.46774,
+    "name": "Bitcoin ATM",
+    "address": "77 King Street North",
+    "bitcoin": true
+   },
+   {
+    "key": "node/5366459525",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.53941,
+    "lat": 43.47695,
+    "name": "TD Canada Trust",
+    "operator": "TD"
+   },
+   {
+    "key": "node/5367507052",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.54635,
+    "lat": 43.46774,
+    "name": "Scotiabank"
+   },
+   {
+    "key": "node/5777317007",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.53858,
+    "lat": 43.47159,
+    "bitcoin": true
+   },
+   {
+    "key": "node/6283688462",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.54029,
+    "lat": 43.46935,
+    "name": "CIBC"
+   },
+   {
+    "key": "node/8019802047",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.55411,
+    "lat": 43.45255,
+    "name": "Meridian Credit Union",
+    "address": "440 Erb Street West",
+    "atm": "yes"
+   },
+   {
+    "key": "node/11928875304",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.53397,
+    "lat": 43.4725,
+    "name": "ATM Plus",
+    "indoor": "yes"
+   },
+   {
+    "key": "node/12993621804",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.52531,
+    "lat": 43.47628,
+    "name": "CIBC",
+    "operator": "CIBC"
+   },
+   {
+    "key": "node/13038190134",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.52366,
+    "lat": 43.46349
+   },
+   {
+    "key": "node/14337367114",
+    "city": "Waterloo",
+    "kind": "atm",
+    "lon": -80.59353,
+    "lat": 43.47274,
+    "name": "BMO",
+    "operator": "BMO"
+   },
+   {
+    "key": "node/14393892934",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52042,
+    "lat": 43.46125,
+    "name": "YNCU",
+    "address": "168 King Street South",
+    "atm": "yes",
+    "hours": "Mo-We,Fr 09:30-17:00; Th 09:30-18:00; Sa,Su off"
+   },
+   {
+    "key": "way/51243955",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.54876,
+    "lat": 43.49559,
+    "name": "TD",
+    "address": "576 Weber Street North",
+    "hours": "Mo-Fr 09:00-18:00; Sa 09:00-16:00"
+   },
+   {
+    "key": "way/118411065",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52041,
+    "lat": 43.47822,
+    "name": "TD",
+    "atm": "yes"
+   },
+   {
+    "key": "way/118662118",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52451,
+    "lat": 43.47605,
+    "name": "RBC Royal Bank",
+    "hours": "Sa 09:00-16:00; Mo-Fr 09:30-17:00"
+   },
+   {
+    "key": "way/133952654",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52565,
+    "lat": 43.47788,
+    "name": "BMO",
+    "operator": "Bank of Montreal",
+    "address": "255 King Street North",
+    "atm": "yes",
+    "hours": "Mo-Fr 10:00-16:00"
+   },
+   {
+    "key": "way/148608720",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52253,
+    "lat": 43.46499,
+    "name": "BMO",
+    "address": "3 King Street South",
+    "atm": "yes"
+   },
+   {
+    "key": "way/149825129",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52161,
+    "lat": 43.46379,
+    "name": "RBC",
+    "address": "70-74 King Street South",
+    "atm": "yes"
+   },
+   {
+    "key": "way/150152313",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52284,
+    "lat": 43.46578,
+    "name": "CIBC",
+    "address": "27 King Street North",
+    "hours": "Mo-We 09:30-17:00; Th,Fr 09:30-18:00; Sa 09:00-16:00"
+   },
+   {
+    "key": "way/154388528",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.56835,
+    "lat": 43.46735,
+    "name": "TD",
+    "address": "450 Columbia Street West",
+    "atm": "yes",
+    "hours": "Mo-Fr 09:00-18:00; Sa 09:00-16:00; Su off"
+   },
+   {
+    "key": "way/160546123",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.57427,
+    "lat": 43.44566,
+    "name": "BMO",
+    "address": "664 Erb Street West",
+    "atm": "yes",
+    "hours": "Mo-Fr 09:30-17:00; Sa 09:30-16:00, Su off"
+   },
+   {
+    "key": "way/160546127",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.57264,
+    "lat": 43.4462,
+    "name": "RBC Royal Bank",
+    "address": "652 Erb Street West",
+    "atm": "yes"
+   },
+   {
+    "key": "way/165513424",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.52953,
+    "lat": 43.49908,
+    "name": "CIBC",
+    "address": "550 King Street North",
+    "atm": "yes"
+   },
+   {
+    "key": "way/172999524",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.56401,
+    "lat": 43.44021,
+    "name": "Scotiabank",
+    "address": "420 The Boardwalk",
+    "atm": "yes"
+   },
+   {
+    "key": "way/198708315",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.56185,
+    "lat": 43.43827,
+    "name": "TD Canada Trust",
+    "address": "320 The Boardwalk"
+   },
+   {
+    "key": "way/237176856",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.51918,
+    "lat": 43.46769,
+    "name": "Kindred Credit Union",
+    "address": "53 Bridgeport Road East",
+    "atm": "yes",
+    "hours": "Mo-We, Fr 09:30-17:00, Th 09:30-18:00"
+   },
+   {
+    "key": "way/251863710",
+    "city": "Waterloo",
+    "kind": "bank",
+    "lon": -80.5539,
+    "lat": 43.45388,
+    "name": "Scotiabank",
+    "address": "12 Fischer-Hallman Road North",
+    "atm": "yes",
+    "hours": "Mo-We, Fr 09:30-16:30; Th 09:30-18:00"
+   },
+   {
+    "key": "node/481314695",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.49134,
+    "lat": 43.44869,
+    "name": "Hasty Mart"
+   },
+   {
+    "key": "node/503048787",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.48927,
+    "lat": 43.45152,
+    "name": "RBC"
+   },
+   {
+    "key": "node/987396398",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.5447,
+    "lat": 43.44254,
+    "name": "National Bank",
+    "address": "851 Fischer-Hallman Road"
+   },
+   {
+    "key": "node/1676193018",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.52518,
+    "lat": 43.42863,
+    "name": "TD",
+    "address": "875 Highland Road West",
+    "atm": "yes",
+    "hours": "Mo-We 09:00-18:00; Th,Fr 09:00-20:00; Sa 09:00-16:00; Su,PH off"
+   },
+   {
+    "key": "node/1791777315",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.44129,
+    "lat": 43.43365,
+    "name": "Your Neighbourhood Credit Union"
+   },
+   {
+    "key": "node/1838344481",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.51421,
+    "lat": 43.43556,
+    "name": "Scotiabank",
+    "atm": "yes"
+   },
+   {
+    "key": "node/1884309930",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.44782,
+    "lat": 43.39815,
+    "name": "Scotiabank"
+   },
+   {
+    "key": "node/1940853263",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.48782,
+    "lat": 43.42651,
+    "name": "CIBC",
+    "address": "245 Strasburg Road"
+   },
+   {
+    "key": "node/1940853284",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.48767,
+    "lat": 43.42657
+   },
+   {
+    "key": "node/2027435610",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.473,
+    "lat": 43.45721,
+    "name": "CIBC",
+    "atm": "yes"
+   },
+   {
+    "key": "node/2098921313",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.49222,
+    "lat": 43.45082,
+    "name": "Libro Credit Union",
+    "address": "165 King Street West",
+    "atm": "yes",
+    "hours": "Mo-Fr 10:00-17:30; Sa 10:00-17:00"
+   },
+   {
+    "key": "node/2627790508",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.52641,
+    "lat": 43.42907,
+    "name": "BMO"
+   },
+   {
+    "key": "node/2685112552",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.4607,
+    "lat": 43.42196,
+    "name": "Scotiabank",
+    "address": "1144 Courtland Avenue East",
+    "hours": "Mo-We,Fr 09:30-17:00; Th 09:30-18:00; Sa,Su off"
+   },
+   {
+    "key": "node/3018833340",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.43983,
+    "lat": 43.43224,
+    "name": "BMO",
+    "operator": "Bank of Montreal",
+    "address": "1375 Weber Street East"
+   },
+   {
+    "key": "node/3018833343",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.44158,
+    "lat": 43.43227,
+    "name": "PC Financial"
+   },
+   {
+    "key": "node/3064276507",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.47159,
+    "lat": 43.44148,
+    "name": "CIBC"
+   },
+   {
+    "key": "node/3317173665",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.53519,
+    "lat": 43.41766,
+    "name": "CIBC"
+   },
+   {
+    "key": "node/5082623245",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.47809,
+    "lat": 43.44265,
+    "name": "Kindred Credit Union",
+    "address": "50 Kent Avenue",
+    "atm": "yes",
+    "hours": "Mo-We, Fr 09:30-17:00, Th 09:30-18:00"
+   },
+   {
+    "key": "node/7129316542",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.50058,
+    "lat": 43.40762,
+    "name": "Libro Credit Union"
+   },
+   {
+    "key": "node/7129316543",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.51002,
+    "lat": 43.41477,
+    "name": "RBC",
+    "address": "715 Fischer-Hallman Road",
+    "atm": "yes",
+    "hours": "Mo-We 09:30-17:00; Th 09:30-20:00; Fr 09:30-18:00; Sa 09:00-16:00; Su off"
+   },
+   {
+    "key": "node/7198086966",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.39972,
+    "lat": 43.41002,
+    "name": "ecu"
+   },
+   {
+    "key": "node/8720258280",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.44529,
+    "lat": 43.43313,
+    "name": "TD"
+   },
+   {
+    "key": "node/8784361314",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.48907,
+    "lat": 43.44963,
+    "name": "CIBC",
+    "address": "1 King Street East",
+    "atm": "yes",
+    "hours": "Mo-Fr 09:30-17:00; Sa,Su off"
+   },
+   {
+    "key": "node/9061185783",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.55875,
+    "lat": 43.43328,
+    "name": "Walmart Financial",
+    "operator": "Walmart Financial",
+    "indoor": "yes"
+   },
+   {
+    "key": "node/9181092791",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.52355,
+    "lat": 43.44624,
+    "name": "Localcoin Bitcoin ATM",
+    "operator": "Localcoin",
+    "hours": "24/7",
+    "bitcoin": true,
+    "indoor": "yes"
+   },
+   {
+    "key": "node/9389676842",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.43785,
+    "lat": 43.42403,
+    "name": "Alterna Bank",
+    "operator": "Alterna Bank"
+   },
+   {
+    "key": "node/9885832658",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.43878,
+    "lat": 43.42517,
+    "name": "Alterna Bank",
+    "operator": "Alterna Bank",
+    "indoor": "yes"
+   },
+   {
+    "key": "node/9885832664",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.43908,
+    "lat": 43.42372,
+    "name": "Your Neighbourhood Credit Union",
+    "operator": "Your Neighbourhood Credit Union",
+    "indoor": "yes"
+   },
+   {
+    "key": "node/9885832665",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.43732,
+    "lat": 43.4256,
+    "name": "Walmart Financial",
+    "operator": "Walmart Financial",
+    "indoor": "yes"
+   },
+   {
+    "key": "node/10279009679",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.49191,
+    "lat": 43.45104,
+    "name": "RBC",
+    "address": "180 King Street West"
+   },
+   {
+    "key": "node/10869574319",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.4836,
+    "lat": 43.44787
+   },
+   {
+    "key": "node/11052825289",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.43221,
+    "lat": 43.3948,
+    "name": "TD",
+    "address": "123 Pioneer Drive",
+    "atm": "yes",
+    "hours": "Mo-We 09:00-18:00; Th,Fr 09:00-20:00; Sa 09:00-16:00"
+   },
+   {
+    "key": "node/11802341375",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.48698,
+    "lat": 43.44929,
+    "indoor": "yes"
+   },
+   {
+    "key": "node/11920261045",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.49568,
+    "lat": 43.45197,
+    "name": "BMO",
+    "address": "345 King Street West",
+    "hours": "Mo-Fr 09:30-17:00"
+   },
+   {
+    "key": "node/11920261046",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.49556,
+    "lat": 43.45197,
+    "name": "BMO",
+    "operator": "BMO",
+    "indoor": "no"
+   },
+   {
+    "key": "node/11920457648",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.50852,
+    "lat": 43.44001,
+    "name": "TD",
+    "address": "272 Highland Road West",
+    "hours": "Mo-We 09:00-18:00; Th-Fr 09:00-20:00; Sa 09:00-16:00; Su off"
+   },
+   {
+    "key": "node/11961617723",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.49456,
+    "lat": 43.45083,
+    "name": "Manulife Financial"
+   },
+   {
+    "key": "node/12623507255",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.50089,
+    "lat": 43.41747,
+    "name": "ICICI Bank",
+    "atm": "yes",
+    "hours": "Mo,Tu,Th 10:00-17:00; We,Fr 11:00-18:00; Sa,Su,PH off"
+   },
+   {
+    "key": "node/12785031442",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.48824,
+    "lat": 43.38195,
+    "name": "Scotiabank",
+    "atm": "yes"
+   },
+   {
+    "key": "node/12785031444",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.4875,
+    "lat": 43.38215,
+    "name": "RBC",
+    "address": "1950 Fischer-Hallman Road",
+    "atm": "yes",
+    "hours": "Mo-We 09:30-17:00; Th 09:30-20:00; Fr 09:30-18:00; Sa 09:00-16:00"
+   },
+   {
+    "key": "node/12845248027",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.51053,
+    "lat": 43.42491,
+    "name": "BMO",
+    "operator": "BMO"
+   },
+   {
+    "key": "node/12888935548",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.44509,
+    "lat": 43.44954,
+    "name": "TD"
+   },
+   {
+    "key": "node/12922031901",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.44509,
+    "lat": 43.4495,
+    "name": "TD Canada Trust Branch and ATM",
+    "operator": "TD Canada Trust Branch and ATM",
+    "address": "1005 Ottawa Street North",
+    "hours": "Mo-We 09:00-18:00; Th-Fr 09:00-20:00; Sa 09:00-16:00"
+   },
+   {
+    "key": "node/13932137753",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.48566,
+    "lat": 43.45797,
+    "name": "EZStop Convenience - Bitcoin Well ATM",
+    "operator": "Bitcoin Well Inc.",
+    "address": "280 Victoria Street North",
+    "bitcoin": true,
+    "indoor": "yes"
+   },
+   {
+    "key": "node/14152750221",
+    "city": "Kitchener",
+    "kind": "atm",
+    "lon": -80.46197,
+    "lat": 43.41043,
+    "name": "TD",
+    "operator": "TD"
+   },
+   {
+    "key": "way/67792886",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.47173,
+    "lat": 43.44234,
+    "name": "BMO",
+    "address": "1074 King Street East"
+   },
+   {
+    "key": "way/138176070",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.49624,
+    "lat": 43.45192,
+    "name": "TD",
+    "address": "381 King Street West",
+    "hours": "Mo-We 08:00-18:00; Th, Fr 08:00-20:00; Sa 08:00-16:00; Th-Fr 08:00-20:00; Su off"
+   },
+   {
+    "key": "way/138592111",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.48998,
+    "lat": 43.45045,
+    "name": "Scotiabank",
+    "address": "64 King Street West",
+    "atm": "yes"
+   },
+   {
+    "key": "way/156688301",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.44365,
+    "lat": 43.45152,
+    "name": "CIBC",
+    "atm": "yes"
+   },
+   {
+    "key": "way/156688549",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.44444,
+    "lat": 43.45165,
+    "name": "RBC",
+    "atm": "yes"
+   },
+   {
+    "key": "way/170767670",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.49886,
+    "lat": 43.40617,
+    "name": "CIBC",
+    "atm": "yes",
+    "hours": "Mo-We 09:30-17:00; Th-Fr 09:30-18:00; Sa 09:30-16:00; Su off"
+   },
+   {
+    "key": "way/172999868",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.55833,
+    "lat": 43.43476,
+    "name": "CIBC",
+    "address": "120 The Boardwalk"
+   },
+   {
+    "key": "way/173000088",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.55307,
+    "lat": 43.42534,
+    "name": "RBC"
+   },
+   {
+    "key": "way/173002154",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.51187,
+    "lat": 43.43672,
+    "name": "RBC Royal Bank",
+    "address": "413 Highland Road West"
+   },
+   {
+    "key": "way/175817999",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.4892,
+    "lat": 43.42209,
+    "name": "BMO",
+    "address": "795 Ottawa Street South",
+    "atm": "yes",
+    "hours": "Mo-We 09:30-17:00; Th,Fr 09:30-18:00; Sa 09:30-16:00; Su off"
+   },
+   {
+    "key": "way/177925583",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.51093,
+    "lat": 43.41571,
+    "name": "Your Neighbourhood Credit Union",
+    "address": "685 Fischer-Hallman Road",
+    "atm": "yes",
+    "hours": "Mo-We,Fr 09:30-17:00; Th 09:30-18:00; Sa,Su off"
+   },
+   {
+    "key": "way/256066748",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.50057,
+    "lat": 43.40634,
+    "name": "TD",
+    "address": "1187 Fischer-Hallman Road",
+    "hours": "Mo-We 09:00-18:00; Th,Fr 09:00-20:00; Sa 09:00-16:00"
+   },
+   {
+    "key": "way/429471387",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.40014,
+    "lat": 43.41043,
+    "name": "TD Canada Trust",
+    "atm": "yes"
+   },
+   {
+    "key": "way/513339341",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.45305,
+    "lat": 43.41897,
+    "name": "TD",
+    "address": "10 Manitou Drive",
+    "atm": "yes",
+    "hours": "Mo-We 09:00-18:00; Th,Fr 09:00-20:00; Sa 09:00-16:00; Su off"
+   },
+   {
+    "key": "way/1290108410",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.43685,
+    "lat": 43.42403,
+    "name": "RBC Royal Bank"
+   },
+   {
+    "key": "way/1585162328",
+    "city": "Kitchener",
+    "kind": "bank",
+    "lon": -80.495,
+    "lat": 43.40056,
+    "name": "BMO",
+    "address": "1270 Fischer-Hallman Road",
+    "atm": "yes",
+    "hours": "Mo-We 09:30-17:00; Th,Fr 09:30-18:00; Sa 09:30-16:00; Su off"
+   }
+  ]
+ },
+ "directory": {
+  "source": "Payments Canada geographic lists, 18 December 2026, routing numbers removed",
+  "rows": [
+   {
+    "row": "bank/kitchener/001",
+    "operator": "BMO",
+    "text": "1074 King St. E., Kitchener"
+   },
+   {
+    "row": "bank/kitchener/002",
+    "operator": "BMO",
+    "text": "1375 Weber St. East, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/003",
+    "operator": "BMO",
+    "text": "720 Westmount Rd E, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/004",
+    "operator": "BMO",
+    "text": "FISCHER-HALLMAN & BLEAMS, 1270 FISCHER-HALLMAN RD, BUILDING E, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/005",
+    "operator": "BMO",
+    "text": "Forest Hill, 875 HIGHLAND RD. WEST, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/006",
+    "operator": "BMO",
+    "text": "HIGHLAND HILLS, 875 HIGHLAND RD. WEST, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/007",
+    "operator": "BMO",
+    "text": "Highland Hills, 875 Highland Rd. West, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/008",
+    "operator": "BMO",
+    "text": "Hiway Centre, 1375 Weber St East, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/009",
+    "operator": "BMO",
+    "text": "KING NEAR WATER, 345 KING STREET WEST, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/010",
+    "operator": "BMO",
+    "text": "King & Ottawa, 1074 King St. E., Kitchener"
+   },
+   {
+    "row": "bank/kitchener/011",
+    "operator": "BMO",
+    "text": "Ottawa & Strasburg, 795 Ottawa Street South, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/012",
+    "operator": "Scotiabank",
+    "text": "1 Victoria Street, 1 VICTORIA ST. SOUTH LEVEL 1 UNIT 2, 1 Victoria St. South,Level 1, Unit2, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/013",
+    "operator": "Scotiabank",
+    "text": "Courtland & Shelley, 1144 Courtland Avenue E at Shelley, 1144 Courtland Ave. East, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/014",
+    "operator": "Scotiabank",
+    "text": "Highland Park, 491 HIGHLAND RD W, 491 Highland Road West, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/015",
+    "operator": "Scotiabank",
+    "text": "Huron Park, 401- 1950 Fischer-Hallman Rd., Kitchener"
+   },
+   {
+    "row": "bank/kitchener/016",
+    "operator": "Scotiabank",
+    "text": "King & Ontario, 64 KING ST W, P.O. BOX 6, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/017",
+    "operator": "Scotiabank",
+    "text": "King & Sheldon, 1258 KING STREET EAST, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/018",
+    "operator": "Scotiabank",
+    "text": "Krug & Sherwood, 501 KRUG STREET, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/019",
+    "operator": "Scotiabank",
+    "text": "Ont CRG-S, 64 KING STREET W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/020",
+    "operator": "Scotiabank",
+    "text": "Ont W/S CR SOL GRP, 64 King Street W, 64 King St West, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/021",
+    "operator": "Scotiabank",
+    "text": "Ontario Central West DVP expense, 44 King St W. 22nd Fl., Kitchener-Waterloo CBC 64 King St W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/022",
+    "operator": "Scotiabank",
+    "text": "Private Banking - Kitchener, 210-115 King Street South, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/023",
+    "operator": "Scotiabank",
+    "text": "Scotia Trust - Kitchener, 101 FREDERICK STREET SUITE 709, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/024",
+    "operator": "CIBC",
+    "text": "Fairview Park, Fairway Rd. and Highway 8, 2960 Kingsway Dr, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/025",
+    "operator": "CIBC",
+    "text": "Fischer-Hallman & Westmount Bkg Ctr, 1188 Fischer Hallman Road, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/026",
+    "operator": "CIBC",
+    "text": "Frederick & Edna Banking Centre, 385 Frederick St, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/027",
+    "operator": "CIBC",
+    "text": "Heritage and Lorraine, 200 Lorraine Ave, Box 2547, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/028",
+    "operator": "CIBC",
+    "text": "Highland and Lawrence, 324 Highland Rd W, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/029",
+    "operator": "CIBC",
+    "text": "Highland and Westmount, A&P/ISB, 245 STRASBURG RD UNIT C, 370 Highland Rd. W., Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/030",
+    "operator": "CIBC",
+    "text": "IRA Needles & University Bnk Ctr, 120 The Boardwalk, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/031",
+    "operator": "CIBC",
+    "text": "King & Queen Banking Centre, 1 King St. E., Kitchener"
+   },
+   {
+    "row": "bank/kitchener/032",
+    "operator": "CIBC",
+    "text": "King and Queen, 1 KING STREET EAST, 281 King St W, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/033",
+    "operator": "CIBC",
+    "text": "Lancaster and Elizabeth, 319 Lancaster St. W., Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/034",
+    "operator": "CIBC",
+    "text": "Laurentian Power Centre, 245 Strasburg Road Unit C, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/035",
+    "operator": "CIBC",
+    "text": "Ottawa & River Banking Centre, 1020 Ottawa St. N., Kitchener"
+   },
+   {
+    "row": "bank/kitchener/036",
+    "operator": "Canadian Western Bank",
+    "text": "CWB KITCHENER, E1-01A 50 Sportsworld Crossing Road, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/037",
+    "operator": "ICICI Bank",
+    "text": "KITCHENER BRANCH, 750 WESTMOUNT ROAD EAST, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/038",
+    "operator": "Laurentian Bank",
+    "text": "BLC-SFAP Real Estate Financing Kitch, 305 King Street West Suite 401, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/039",
+    "operator": "Laurentian Bank",
+    "text": "Commercial Lending-SON, 305 King Street West Suite 401, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/040",
+    "operator": "National Bank",
+    "text": "04451 - CWB 00862, E1-01A 50 SPORTSWORLD CROSS RD, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/041",
+    "operator": "National Bank",
+    "text": "851 Fischer-Hallman Road, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/042",
+    "operator": "National Bank",
+    "text": "BRANCH 03521, 851 FISCHER-HALLMAN RD NORTH, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/043",
+    "operator": "National Bank",
+    "text": "BRANCH 03591, 851 Fischer-Hallman Road North, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/044",
+    "operator": "National Bank",
+    "text": "BRANCH 08871, 851 Fischer-Hallman Rd North, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/045",
+    "operator": "National Bank",
+    "text": "KITCHENER-WATERLOO, 851 FISHER-HALLMAN RD, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/046",
+    "operator": "RBC",
+    "text": "*CSM* Prucan Prudential of ENG P&C 32 Duke St W P.O. Box 2097-Postal Station B Kitchener"
+   },
+   {
+    "row": "bank/kitchener/047",
+    "operator": "RBC",
+    "text": "*CSM* Prudential Assur-Life&Pension 32 Duke St W P.O. Box 2097-Postal Station B Kitchener"
+   },
+   {
+    "row": "bank/kitchener/048",
+    "operator": "RBC",
+    "text": "CSM Prudential Assurance Co Ltd, 32 Duke St W, P.O. Box 2097-Postal Station B, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/049",
+    "operator": "RBC",
+    "text": "*CSM* Zehrmart Chargebacks 32 Duke St W PO Box 2097-Postal Station B Kitchener"
+   },
+   {
+    "row": "bank/kitchener/050",
+    "operator": "RBC",
+    "text": "FAIRVIEW PARK MALL BRANCH, 2960 KINGSWAY DR - UNIT Y008, 2960 KINGSWAY DR, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/051",
+    "operator": "RBC",
+    "text": "Fischer-Hallman & Ottawa BR, 715 Fischer Hallman Rd, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/052",
+    "operator": "RBC",
+    "text": "Highland & Westmount Branch, 413 Highland Rd W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/053",
+    "operator": "RBC",
+    "text": "KBI Ontario-Info Technlgy-GTA/SW Ont, 30 Duke St W-8th Flr, 30 Duke St W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/054",
+    "operator": "RBC",
+    "text": "KIT ON-SB GREATER WATERLOO, 30 Duke St W-8th FL, 30 Duke St W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/055",
+    "operator": "RBC",
+    "text": "Kitchener-Fairway & Lackner Br, 900 Fairway Cres-Unit 1, C/O 1020 OTTAWA ST N, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/056",
+    "operator": "RBC",
+    "text": "Kitchener-Ira Needles & Highland Br, 235 Ira Needles Blvd-Unit E, 235 Ira Needles Blvd, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/057",
+    "operator": "RBC",
+    "text": "Kitchener/Waterloo/Cambridge Comml, 180 KING ST W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/058",
+    "operator": "RBC",
+    "text": "Main Br-Kitchener, 32 Duke St W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/059",
+    "operator": "RBC",
+    "text": "Ottawa & River Br, 1020 Ottawa St N, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/060",
+    "operator": "RBC",
+    "text": "RBC ON CAMPUS-CONESTOGA COLLEGE, 299 DOON VALLEY DR, C/O 2960 KINGSWAY DR, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/061",
+    "operator": "RBC",
+    "text": "RT-Kitchener, 32 Duke St W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/062",
+    "operator": "RBC",
+    "text": "RT-Stanley Park, 1020 Ottawa St N, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/063",
+    "operator": "RBC",
+    "text": "Victoria & Lancaster Branch, 355 Victoria St N, c/o 32 Duke St W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/064",
+    "operator": "RBC",
+    "text": "rbc meeting place - wallaceton, 1950 FISCHER HALLMAN RD - Unit 309, 1950 FISCHER HALLMAN RD, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/065",
+    "operator": "TD",
+    "text": "FAIRWAY PLAZA, 10 MANITOU DRIVE #C1, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/066",
+    "operator": "TD",
+    "text": "FAIRWAY PLAZA, 10 MANITOU DRIVE #C1, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/067",
+    "operator": "TD",
+    "text": "Human Resources-Ontario Central, 55 King Street W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/068",
+    "operator": "TD",
+    "text": "KING & FRANCIS, 381 KING ST W, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/069",
+    "operator": "TD",
+    "text": "KING & FRANCIS, 381 King St W, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/070",
+    "operator": "TD",
+    "text": "KITCHENER COMMERCIAL, 381 KING ST W 2ND FLR, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/071",
+    "operator": "TD",
+    "text": "KITCHENER HIGHLAND HILLS, 875 Highland Road West, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/072",
+    "operator": "TD",
+    "text": "KITCHENER HIGHLAND HILLS, 875 Highland Road West, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/073",
+    "operator": "TD",
+    "text": "KITCHENER Stanley Park, 1005 Ottawa St. N., Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/074",
+    "operator": "TD",
+    "text": "KITCHENER Stanley Park, 1005 Ottawa St. N., Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/075",
+    "operator": "TD",
+    "text": "King & Francis, 381 King St W, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/076",
+    "operator": "TD",
+    "text": "King & Francis, 381 King St W, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/077",
+    "operator": "TD",
+    "text": "King & Francis, 381 King St W, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/078",
+    "operator": "TD",
+    "text": "King & Francis, 381 King St W, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/079",
+    "operator": "TD",
+    "text": "King & Francis, 381 King St W, Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/kitchener/080",
+    "operator": "TD",
+    "text": "Kitch Highland and Belmont, 272 Highland Rd West, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/081",
+    "operator": "TD",
+    "text": "Kitchener Deer Ridge, 4233 King St E, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/082",
+    "operator": "TD",
+    "text": "Kitchener Highland Hills, 875 Highland Road West, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/083",
+    "operator": "TD",
+    "text": "Kitchener Pioneer Park, 123 Pioneer Drive Suite 1, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/084",
+    "operator": "TD",
+    "text": "Kitchener Real Estate, 381 King St W 2nd Floor, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/085",
+    "operator": "TD",
+    "text": "Kitchener Stanley Park, 1005 Ottawa Street North, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/086",
+    "operator": "TD",
+    "text": "ONT CENTRAL RGN BUS OFFICE SUPPORT, 55 KING STREET WEST, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/087",
+    "operator": "TD",
+    "text": "PCS PB Kitchener, 381 King Street West 3rd Floor, Kitchener"
+   },
+   {
+    "row": "bank/kitchener/088",
+    "operator": "TD",
+    "text": "Williamsburg Town Centre, 1187 Fischer Hallman Rd Unit 200, Kitchener"
+   },
+   {
+    "row": "bank/waterloo/001",
+    "operator": "BMO",
+    "text": "3 King St. S., Waterloo"
+   },
+   {
+    "row": "bank/waterloo/002",
+    "operator": "BMO",
+    "text": "90 Weber St. North, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/003",
+    "operator": "BMO",
+    "text": "BMO Harris Private Banking, 20 Erb Street West, Suite 601, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/004",
+    "operator": "BMO",
+    "text": "IRA Needles & ERB, 664 Erb Street West, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/005",
+    "operator": "BMO",
+    "text": "King & Hickory, 255 King St. N., Waterloo"
+   },
+   {
+    "row": "bank/waterloo/006",
+    "operator": "BMO",
+    "text": "Northfield & Weber, Unit 4, 200 Northfield Dr W, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/007",
+    "operator": "BMO",
+    "text": "Weber and Lincoln, 90 Weber St. North, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/008",
+    "operator": "Scotiabank",
+    "text": "Beechwood, 14 FISCHER HALLMAN RD N, 14 Fischer-Hallman Road North, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/009",
+    "operator": "Scotiabank",
+    "text": "Colonial Acres Plaza, 373 BRIDGE ST. W. AT DANSBURY, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/010",
+    "operator": "Scotiabank",
+    "text": "King & Northfield, 569 KING ST N, 569 King Street North, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/011",
+    "operator": "Scotiabank",
+    "text": "King & University, Waterloo, 247 KING ST. NORTH, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/012",
+    "operator": "Scotiabank",
+    "text": "King and Columbia, 366 KING ST. N., Waterloo"
+   },
+   {
+    "row": "bank/waterloo/013",
+    "operator": "Scotiabank",
+    "text": "Laurelwood & Erbsville, 606 LAURELWOOD DRIVE UNIT 300, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/014",
+    "operator": "Scotiabank",
+    "text": "London & Area Client Relationship GP, 115 King Street South Suite 200, 255 Queens Ave Suite 1200, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/015",
+    "operator": "Scotiabank",
+    "text": "Ont W/S CRG-G, 115 King Street South Suite 200, 64 King Street W, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/016",
+    "operator": "Scotiabank",
+    "text": "The Boardwalk, 420 The Boardwalk, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/017",
+    "operator": "Scotiabank",
+    "text": "Union & Moore, 139 UNION ST. E., Waterloo"
+   },
+   {
+    "row": "bank/waterloo/018",
+    "operator": "Scotiabank",
+    "text": "Uptown Waterloo Financial Centre, 115 KING ST S UNIT 90, P.O. BOX 38, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/019",
+    "operator": "CIBC",
+    "text": "CIBC Conestoga Banking Centre, 550 King St N, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/020",
+    "operator": "CIBC",
+    "text": "Fischer Hallman & Columbia Bnk Ctr, Unit #22-450 Columbia St. W, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/021",
+    "operator": "CIBC",
+    "text": "King St N at Erb Banking Centre, 27 King Street North, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/022",
+    "operator": "CIBC",
+    "text": "University & Lincoln Banking Centre, 315 Lincoln Rd, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/023",
+    "operator": "CIBC",
+    "text": "University of Waterloo Banking CTR, 200 UNIVERSITY AVE W, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/024",
+    "operator": "CIBC",
+    "text": "University of Waterloo(Std Loan Ctr), Campus Centre Bldg, Box 543, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/025",
+    "operator": "HSBC",
+    "text": "Kitchener, 136 King St South, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/026",
+    "operator": "Manulife Bank",
+    "text": "500 King St N, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/027",
+    "operator": "Manulife Bank",
+    "text": "500 King St N, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/028",
+    "operator": "Manulife Bank",
+    "text": "500 King St N, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/029",
+    "operator": "Manulife Bank",
+    "text": "Agent Services Br, 500 King St N, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/030",
+    "operator": "RBC",
+    "text": "*CSM* Manufacturer's Life #1 70-74 King St S c/o RB-Main Br-Waterloo Waterloo"
+   },
+   {
+    "row": "bank/waterloo/031",
+    "operator": "RBC",
+    "text": "CSM Ont Tchrs Ins PL/RAEO Ins Co, 585 Weber St N, c/o RB-Northfield & Weber Br, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/032",
+    "operator": "RBC",
+    "text": "KING & WILLIAM BRANCH, 136 KING STREET SOUTH, C/O 70-74 KING ST S, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/033",
+    "operator": "RBC",
+    "text": "King & University Branch, 248 King St N, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/034",
+    "operator": "RBC",
+    "text": "Northfield & Weber Branch, 585 Weber St N, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/035",
+    "operator": "RBC",
+    "text": "Private Banking Waterloo, 95 King St S-Suite 202, 95 King St S, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/036",
+    "operator": "RBC",
+    "text": "Private Banking Waterloo, 95 King St S-Suite 202, 95 King St S, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/037",
+    "operator": "RBC",
+    "text": "RBC ON CAMPUS-LAURIER UNIVERSITY, 248 KING ST N, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/038",
+    "operator": "RBC",
+    "text": "Uptown Waterloo Branch, 70-74 King St S, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/039",
+    "operator": "RBC",
+    "text": "Waterloo-Erb & IRA Needles, 652 Erb St W-Unit B13, 652 Erb St W, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/040",
+    "operator": "RBC",
+    "text": "Waterloo-RT-ERB & IRA Needles, 652 Erb St W-Unit B13, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/041",
+    "operator": "RBC",
+    "text": "Westmount & Erb Branch, 50 Westmount Rd N, C/0 70-74 KING ST S, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/042",
+    "operator": "TD",
+    "text": "IRA Needles & Kitchener, 320 The Boardwalk, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/043",
+    "operator": "TD",
+    "text": "UPTOWN WATERLOO, 15 King St S, Waterloo (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/waterloo/044",
+    "operator": "TD",
+    "text": "UPTOWN WATERLOO, 15 King Street South, Waterloo (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/waterloo/045",
+    "operator": "TD",
+    "text": "UPTOWN Waterloo, 15 King St S, Waterloo (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/waterloo/046",
+    "operator": "TD",
+    "text": "UPTOWN Waterloo, 15 King Street South, Waterloo (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/waterloo/047",
+    "operator": "TD",
+    "text": "UPTOWN Waterloo, 15 King Street South, Waterloo (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/waterloo/048",
+    "operator": "TD",
+    "text": "University & Weber, 68 University Ave E, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/049",
+    "operator": "TD",
+    "text": "Uptown Waterloo, 15 King St S, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/050",
+    "operator": "TD",
+    "text": "Waterloo Beechwood, 460 Erb St W, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/051",
+    "operator": "TD",
+    "text": "Waterloo Conestoga, C1A - 550 King St North, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/052",
+    "operator": "TD",
+    "text": "Waterloo Laurelwood, 450 Columbia St W, Waterloo (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "bank/waterloo/053",
+    "operator": "TD",
+    "text": "Waterloo Laurelwood, 450 Columbia St W, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/054",
+    "operator": "TD",
+    "text": "Weber ST NORTH AT Northfield DR, 576 Weber St N, Waterloo"
+   },
+   {
+    "row": "bank/waterloo/055",
+    "operator": "TD",
+    "text": "Weber St North at Northfield Dr, 576 Weber St North, Waterloo (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "credit-union/kitchener/001",
+    "operator": "Kindred",
+    "text": "1265 STRASBURG ROAD, Kitchener"
+   },
+   {
+    "row": "credit-union/kitchener/002",
+    "operator": "Kindred",
+    "text": "1265 Strasburg Road, Kitchener"
+   },
+   {
+    "row": "credit-union/kitchener/003",
+    "operator": "Kindred",
+    "text": "50 Kent Lane Ave, Kitchener"
+   },
+   {
+    "row": "credit-union/kitchener/004",
+    "operator": "Kindred",
+    "text": "Administrative Office, 1265 Strasburg Road, Suite F120, Kitchener"
+   },
+   {
+    "row": "credit-union/kitchener/005",
+    "operator": "Kindred",
+    "text": "Branch Office, 50 Kent Avenue, Kitchener"
+   },
+   {
+    "row": "credit-union/kitchener/006",
+    "operator": "Libro",
+    "text": "100-1170 Fischer Hallman Road, Kitchener"
+   },
+   {
+    "row": "credit-union/kitchener/007",
+    "operator": "Libro",
+    "text": "165 KING STREET WEST - UNIT 101, Kitchener"
+   },
+   {
+    "row": "credit-union/kitchener/008",
+    "operator": "Libro",
+    "text": "809 Wellington St. N., Kitchener (closed or merged, listed under another branch)"
+   },
+   {
+    "row": "credit-union/kitchener/009",
+    "operator": "WFCU",
+    "text": "4289 KING STREET EAST, Kitchener"
+   },
+   {
+    "row": "credit-union/kitchener/010",
+    "operator": "YNCU",
+    "text": "Branch Office, 38 Executive Place, Kitchener"
+   },
+   {
+    "row": "credit-union/waterloo/001",
+    "operator": "Kindred",
+    "text": "53 Bridgeport Road E., Waterloo"
+   },
+   {
+    "row": "credit-union/waterloo/002",
+    "operator": "Libro",
+    "text": "420 Erb Street West Unit 1, Waterloo"
+   },
+   {
+    "row": "credit-union/waterloo/003",
+    "operator": "Libro",
+    "text": "55 Northfield Drive east, Waterloo"
+   },
+   {
+    "row": "credit-union/waterloo/004",
+    "operator": "WFCU",
+    "text": "University Faculty & Staff Branch, Tech Town, 340 Hagey Blvd, c/o University of Waterloo, Waterloo"
+   },
+   {
+    "row": "credit-union/waterloo/005",
+    "operator": "Meridian",
+    "text": "BEECHWOOD, 440 ERB ST WEST, UNIT B-5, Waterloo"
+   }
+  ]
+ }
+}

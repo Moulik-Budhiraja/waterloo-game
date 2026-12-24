@@ -4,6 +4,7 @@ import {bank,cash,account} from '../../../src/things/economy/thing.ts'
 import {itemId,key,walletId} from '../../../src/things/inventory-and-ownership/index.ts'
 import {createBanking} from '../../../src/things/banking-and-cards/index.ts'
 import {campus,player} from '../../../src/things/banking-and-cards/campus.ts'
+import {assign,coverage} from '../../../src/things/banking-and-cards/coverage.ts'
 
 const {options}=window
 const prefix='waterloo.thing.1.',thing='banking-and-cards'
@@ -42,7 +43,7 @@ const provider={
   verify:q=>!state.faults.has('revoked')&&q.proof==='pin:'+(q.card??q.owner)
 }
 function attach(){
-  const machine=l=>({...l,...(l.id===centre?{network:operator(),
+  const machine=({hours,...l})=>({...l,...(l.id===centre?{network:operator(),
     ...(options.float===undefined?{}:{float:options.float}),...(options.deposits===false?{services:['withdraw']}:{})}:{})})
   detach=service.register('campus',1,{
     networks:[...campus.networks,{id:'foreign',name:'Foreign fixture',kind:'bank'},{id:'private',name:'Private fixture',kind:'private'}],
@@ -174,7 +175,70 @@ function inspect(){
     status:{bank:store.snapshot(thing).status,economy:store.snapshot('economy').status},
     events:structuredClone(state.events),writes:state.writes.length,bindings:state.bindings,data:save?.()}
 }
-window.controller={...m2,state,centre,left,teller,bank,savings,open,input,inspect,
+// Milestone 3: both cities, the routine's walks, a robbery and three police units.
+const town={trips:[],reports:[],updates:0,barrier:true}
+const units=[{id:'one',seconds:40},{id:'two',seconds:25},{id:'three',seconds:60}]
+const loot=account('loot','till','bag'),van=account('carrier','till','van')
+let places,police,kids=0
+function city(){
+  service.register('crime',1,{witness:{confirm:q=>q.type!=='start'||town.barrier},carriers:[{id:'carrier',account:van}]})
+  if(options.dispatch!==false)connect()
+}
+/** The nearest two idle units by route time take the case and report their own arrival later. */
+function connect(){
+  police=service.register('dispatch',1,{dispatch:{accept(r){
+    const sent=[...units].sort((a,b)=>a.seconds-b.seconds).slice(0,r.units)
+    town.reports.push({...r,at:state.clock,units:sent.map(u=>u.id),arrivals:sent.map(u=>state.clock+u.seconds*1000)})
+    return true
+  },update(){town.updates++}}})
+}
+const world3={town,assign,coverage,loot,van,connect,disconnect:()=>police(),
+  cities(on=true){
+    if(on)places=[service.register('coverage',1,coverage),service.register('readers',1,{terminals:coverage.locations.map(l=>l.id),provider})]
+    else for(const off of places.reverse())off()
+  },
+  arrived:()=>town.reports.flatMap(r=>r.units.filter((_,i)=>r.arrivals[i]<=state.clock)),
+  routine:(rows,accept=true)=>({routes:(who,open)=>rows.filter(r=>open.includes(r.terminal)),accept(t){town.trips.push(t);return accept}}),
+  /** Open an account from outside the city's banks and put a stated amount in it. */
+  give(to,cents){
+    if(economy.balance(to)==='missing')economy.open({producer:'give-open/'+to,serial:1,actor:'world',reason:'fixture opening',place:'offsite',instant:state.clock,id:to,cents:0})
+    fund(to,cents,'/give')
+  },
+  cashOf:who=>account(who,'cash',walletId(who)),
+  meet(who){const s=phone(who);s.end()},
+  revision:id=>economy.wallet(JSON.parse(id)[0]).find(p=>p.id===id).revision,
+  person(id,age,revision=1,wallet=false){
+    if(wallet)inventory.adopt({people:[id],marks:[],items:[]})
+    service.register('age '+age,revision,{people:[{id,age,institution:'laurel-ledger',branch:'laurel-slc'}]})()
+  },
+  held:who=>save().cards.filter(c=>c.person===who&&c.status!=='cancelled').map(c=>[c.kind,c.status]),
+  /** Fill all twelve card slots, then take one card out again. */
+  stuff(who){
+    inventory.adopt({people:[who],marks:[],items:[]})
+    const def={kind:'card',mass:5,size:[86,54,1]}
+    return Array.from({length:12},(_,i)=>custody('stuff',who,{id:itemId('stuff','card',i+1),kind:'issue',owner:who,def,place:{parent:walletId(who),slot:'insert'}}))
+  },
+  // Each pocket holds two things and the wallet is one of them.
+  pockets:who=>[1,2,2].map((n,i)=>custody('stuff',who,{id:itemId('stuff','tin',i+1),kind:'issue',owner:who,def:{kind:'tin',mass:20,size:[60,25,5]},place:{actor:who,slot:'pocket'+n}})),
+  empty:who=>[1,2].map(i=>custody('stuff',who,{id:itemId('stuff','card',i),kind:'drop',place:{anchor:'drawer at home',offsite:true}})),
+  operator(id,till,more={}){service.register('operator '+id,1,{merchants:[{id,till,...more}],provider})},
+  /** One customer uses one place: fund, withdraw and read the balance back. */
+  serve(l,n){
+    const teller=l.kind==='teller',kind=coverage.networks.find(x=>x.id===l.network).kind
+    const who='customer-'+n,home=teller||n%2&&kind!=='private'?l.network:l.network==='laurel-ledger'?'millwright':'laurel-ledger'
+    inventory.adopt({people:[who],marks:[],items:[]})
+    service.register(who,1,{people:[{id:who,age:30,institution:home,branch:l.branch}]})
+    fund(chequing(who),10000,'/serve')
+    const cents=teller?1:2000,ask={actor:who,terminal:l.id,...(teller?{owner:who}:{card:card(who)}),proof:'pin:'+(teller?who:card(who))}
+    state.faults.add('closed');const shut=service.begin(ask).status;state.faults.delete('closed')
+    const o=service.begin(ask)
+    if(!o.session)return {id:l.id,shut,reason:o.status}
+    o.session.preview({producer:'serve-'+n,serial:1,kind:'withdraw',cents})
+    const r=o.session.contact()
+    return {id:l.id,shut,status:r.status,reason:r.reason,left:economy.balance(chequing(who)),purse:economy.balance(account(who,'cash',walletId(who))),
+      want:teller?9999:home===l.network?8000:kind==='private'?7650:7800}
+  }}
+window.controller={...m2,...world3,state,centre,left,teller,bank,savings,open,input,inspect,
   get service(){return service},get economy(){return economy},
   fault(name){
     if(name==='hold'){
@@ -214,7 +278,8 @@ export function overlay(entries){
         ctx.signal.throwIfAborted()
       }
       service=instance.service;save=instance.save
-      attach();market()
+      attach();market();city()
+      if(options.city)world3.cities()
       service.register('people',1,{people:[player,{id:'p0001',age:30,institution:'laurel-ledger',branch:'laurel-slc'}]})
       if(fresh)fund(bank,options.chequing),fund(savings,options.savings)
       state.bindings++

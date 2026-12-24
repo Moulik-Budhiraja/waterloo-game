@@ -9,6 +9,7 @@ import {accepts,digest,dateOf} from './records.ts'
 import {campus,player} from './campus.ts'
 import {createBanking} from './index.ts'
 import {accrue,nextMonth} from './lending.ts'
+import {assign,coverage,opening,sites} from './coverage.ts'
 
 const noon=Date.parse('2026-12-19T17:00:00Z'),atm='laurel-slc-atm-2',teller='laurel-slc-teller-1'
 const card=itemId('banking-and-cards',key('debit','player'),1)
@@ -29,7 +30,7 @@ async function town({db=new Map(),network='laurel-ledger',kind='bank',wallet=tru
       q.economy=e.service
       return e
     }},
-    {...banking,async setup(ctx){
+    {...banking,requires:['save-state','economy','inventory-and-ownership'],async setup(ctx){
       const b=createBanking(ctx,{now:()=>q.clock,allow:()=>!q.issuer}),s=b.service
       const {hold}=q
       if(hold){
@@ -41,7 +42,7 @@ async function town({db=new Map(),network='laurel-ledger',kind='bank',wallet=tru
       q.save=b.save
       const provider={status:()=>q.status,contact:()=>q.contact,verify:i=>q.pin&&i.proof==='ok'}
       s.register('campus',1,{...campus,networks:[...campus.networks,...(network==='laurel-ledger'?[]:[{id:network,name:network,kind}])],
-        locations:campus.locations.map(l=>({...l,...(l.kind==='atm'?{network,...location}:{})})),provider})
+        locations:campus.locations.map(({hours,...l})=>({...l,...(l.kind==='atm'?{network,...location}:{})})),provider})
       s.register('people',1,{people:[player,{id:'p0001',age:30,institution:'laurel-ledger',branch:'laurel-slc'}]})
       return b
     }}
@@ -296,7 +297,8 @@ test('registration and saved rows reject conflicts',async()=>{
   assert.equal(q.economy.bindBank.length,1);assert.throws(()=>q.economy.bindBank(()=>true),/duplicate/)
   assert.equal(dateOf(noon),'2026-12-19')
   // Changing the campus rows needs a new revision in thing.ts, then this number.
-  assert.equal(digest(campus),8793134330917009)
+  assert.equal(digest(campus),4297608625492829)
+  assert.equal(digest(coverage),397698289152898)
 })
 
 const credit=itemId('banking-and-cards',key('credit','player'),1)
@@ -507,4 +509,164 @@ test('an older bank save gains a credit card and interest rows',async()=>{
   assert(accepts(old.data))
   q.db.set(k,JSON.stringify(old));const r=await town({db:q.db});assert.equal(r.totals().bank,2000)
   assert.deepEqual(r.save().cards.filter(c=>c.person==='player').map(c=>c.kind).sort(),['credit','debit'])
+})
+
+// Milestone 3: both cities, residents on demand, trips, robberies and the direct consumers.
+const wednesday=Date.parse('2026-12-23T17:00:00Z')
+const account=(who,kind='chequing')=>JSON.stringify([who,kind,'banking-and-cards:'+who]),pocket=who=>JSON.stringify([who,'cash',walletId(who)])
+const debit=(who,n=1)=>itemId('banking-and-cards',key('debit',who),n)
+async function cities(q={}){
+  const t=await town(q);t.clock=wednesday;t.market()
+  t.bank.register('coverage',1,coverage)
+  t.bank.register('readers',1,{terminals:[...coverage.locations.map(l=>l.id)],provider:{status:()=>t.status,contact:()=>t.contact,verify:i=>i.proof==='ok'}})
+  let n=0
+  t.give=(to,cents)=>{
+    const from=JSON.stringify(['probe','chequing','give'+t.setups+'/'+ ++n]),say={place:'x',instant:t.clock,reason:'fund'}
+    assert.equal(t.economy.open({...say,producer:'give-open'+t.setups+'/'+n,serial:1,actor:'world',id:from,cents}).status,'committed')
+    if(t.economy.balance(to)==='missing')assert.equal(t.economy.open({...say,producer:'give-to'+t.setups+'/'+n,serial:1,actor:'world',id:to,cents:0}).status,'committed')
+    const revision=t.economy.wallet(JSON.parse(to)[0]).find(r=>r.id===to).revision
+    assert.equal(t.economy.transfer({...say,producer:'give'+t.setups+'/'+n,serial:1,actor:'probe',legs:[{id:from,cents:-cents,revision:1,credential:'x'},{id:to,cents,revision}]}).status,'committed')
+  }
+  t.meet=who=>{const s=t.bank.begin({actor:who,terminal:'phone',proof:'ok'});s.session.end()}
+  return t
+}
+test('every place has one owner, original names, sane hours and a bank for each resident',()=>{
+  const ids=coverage.locations.map(l=>l.id),names=coverage.networks.map(n=>n.name)
+  assert.equal(new Set(ids).size,ids.length);assert.equal(new Set(names).size,names.length)
+  assert.deepEqual([coverage.residents.length,coverage.residents.filter(p=>p.age>=13).length+1,coverage.residents.filter(p=>p.age>=18).length+1],[2493,2190,1960])
+  const kind=new Map(coverage.networks.map(n=>[n.id,n.kind])),union=coverage.residents.filter(p=>kind.get(p.institution)==='credit-union')
+  assert.deepEqual([union.length,union.filter(p=>p.age>=18).length],[498,399])
+  assert.deepEqual(assign('p0002',37),{id:'p0002',age:37,institution:'bellfoundry-bank',branch:'w133952654'})
+  assert.deepEqual(['p0011','p0005','["traffic",7]'].map(p=>assign(p,30).branch),['laurel-king-erb','millwright-kent','laurel-king-erb'])
+  assert(coverage.residents.every(p=>sites.find(s=>s.id===p.branch).counter))
+  const slc=campus.locations.find(l=>l.kind==='teller'),off=new Set(coverage.holidays),at=(day,time)=>opening(slc,off,Date.parse(day+'T'+time+':00-05:00'))
+  assert.equal(at('2026-12-23','09:29').open,false);assert.equal(at('2026-12-23','09:30').open,true);assert.equal(at('2026-12-23','16:59').open,true)
+  // Closed on Christmas Day, that weekend and the holiday Monday.
+  assert.deepEqual(at('2026-12-24','17:00'),{open:false,next:Date.parse('2026-12-29T14:30:00Z')})
+})
+test('residents open accounts on first use and keep them through a reload and a detached branch',async()=>{
+  const q=await cities(),before=q.save().holders.length,opened=()=>q.economy.balance(account('p0100'))
+  assert.equal(opened(),'missing')
+  q.give(account('p0100'),10000)
+  const s=q.bank.begin({actor:'p0100',terminal:'millwright-kent-atm-1',card:debit('p0100'),proof:'ok'})
+  assert.equal(s.status,'card')
+  q.meet('p0102');q.give(account('p0102'),10000);assert.equal(q.save().holders.length,before+1)
+  for(const [t,left] of [['laurel-davis-atm-1',8000],['millwright-kent-atm-1',5800],['n481314695-atm-1',3450]]){
+    const r=q.run('withdraw',2000,{actor:'p0102',card:debit('p0102'),terminal:t});assert.equal(r.status,'committed',t+r.reason)
+    assert.equal(q.economy.balance(account('p0102')),left)
+  }
+  assert.equal(q.run('withdraw',1,{actor:'p0102',card:undefined,terminal:'laurel-king-erb-teller-1'}).status,'committed')
+  assert.equal(q.economy.balance(account('p0102')),3449)
+  const a=q.bank.locations(),kent=a.find(l=>l.terminal==='millwright-kent-atm-1'),desk=()=>q.bank.locations('Kitchener').find(l=>l.terminal==='millwright-kent-teller-1')
+  assert.equal(desk().status,'open');q.clock=Date.parse('2026-12-24T03:00:00Z')
+  assert.deepEqual([desk().status,desk().next],['closed',Date.parse('2026-12-24T14:30:00Z')])
+  assert.equal(q.bank.begin({actor:'p0102',terminal:'laurel-king-erb-teller-1',proof:'ok'}).status,'closed')
+  assert.equal(q.bank.locations().find(l=>l.terminal===kent.terminal).status,'open')
+  assert(accepts(q.save()));q.host.flush();q.host.stop()
+  const r=await cities({db:q.db});assert.equal(r.economy.balance(account('p0102')),3449)
+  assert.deepEqual(r.bank.locations().map(l=>l.terminal),a.map(l=>l.terminal));assert.equal(r.save().cards.filter(c=>c.person==='p0102').length,2)
+})
+test('a resident pays from deposits, cash, then credit, or fetches the fewest twenties from the nearest open machine',async()=>{
+  const q=await cities(),who='p0011',buy=(cents,more={})=>({kind:'purchase',cents,accepts:['debit','cash','credit'],...more}),only={accepts:['cash']}
+  assert.equal(q.bank.decide(who,buy(500)).tender,'credit')
+  q.give(pocket(who),500);assert.equal(q.bank.decide(who,buy(500)).tender,'cash')
+  q.give(account(who),10000);assert.equal(q.bank.decide(who,buy(500)).tender,'debit');assert.equal(q.bank.decide(who,buy(500,{tender:'cash'})).tender,'cash')
+  assert.equal(q.bank.decide(who,buy(200001)).reason,'limit')
+  const near='laurel-davis-atm-1',far='laurel-king-erb-atm-1',trips=[]
+  const routine={routes:(_,open)=>[{terminal:far,metres:90},{terminal:near,metres:80}].filter(r=>open.includes(r.terminal)),accept:t=>!!trips.push(t)}
+  assert.equal(q.bank.decide(who,buy(2501,only)).reason,'route')
+  assert.equal(q.bank.decide(who,buy(2501,only),{...routine,accept:()=>false}).reason,'declined')
+  for(const [gap,cents] of [[1,2000],[2000,2000],[2001,4000]])assert.equal(q.bank.decide(who,buy(500+gap,only),routine).cents,cents)
+  assert.equal(q.bank.decide(who,buy(40501,only),routine).reason,'limit')
+  assert.equal(q.bank.decide(who,buy(12501,only),routine).reason,'insufficient')
+  const trip=q.bank.decide(who,buy(2501,only),routine)
+  assert.deepEqual([trip.terminal,trip.metres,trip.fee],[near,80,0])
+  q.status='closed';assert.equal(q.bank.arrive(trip,{producer:'trip',serial:1,proof:'ok'}).reason,'closed');q.status=true
+  assert.equal(q.bank.arrive(trip,{producer:'trip',serial:1,proof:'ok'}).status,'committed')
+  assert.deepEqual([q.economy.balance(account(who)),q.economy.balance(pocket(who))],[6000,4500])
+})
+test('a known loss waits for the owner to reach the bank, and ages change what a person holds',async()=>{
+  const q=await cities(),who='p0011',c=debit(who);q.meet(who);q.give(account(who),1000)
+  steal(q,c,'player')
+  assert.equal(q.bank.decide(who,{kind:'loss',card:c}).status,'waiting');assert(accepts(q.save()))
+  assert.equal(q.tap(1,{card:c}).status,'committed',JSON.stringify(q.tap(1,{card:c})))
+  q.meet(who);assert.equal(q.tap(1,{card:c}).status,'card');assert.deepEqual(q.save().losses,[])
+  assert.equal(q.save().cards.find(x=>x.id===c).status,'cancelled')
+  const heard=[];q.bank.watch(who,e=>heard.push(e.kind+(e.reason??e.status??'')));assert(heard.includes('accesscard'))
+  const held=[]
+  for(const [i,age] of [12,13,17,18].entries()){
+    q.bank.register('age'+age,1,{people:[{id:'kid',age,institution:'laurel-ledger',branch:'laurel-slc'}]})()
+    held.push(q.save().cards.filter(x=>x.person==='kid').length)
+  }
+  assert.deepEqual(held,[0,1,1,2])
+})
+test('one robbery closes the place, takes real cash once and reaches dispatch once',async()=>{
+  const q=await cities(),kent='millwright-kent-teller-1',sent=[],loot=JSON.stringify(['loot','till','bag']),told=[]
+  q.bank.watch(kent,e=>told.push(e.status))
+  const go=(act,more={})=>q.bank.incident('start',{case:'r1',terminal:kent,act,source:'teller',...more})
+  assert.equal(go('threat').status,'unconfirmed')
+  let real=true
+  q.bank.register('crime',1,{witness:{confirm:()=>real}})
+  assert.equal(go('miss').status,'ignored');real=false;assert.equal(go('threat').status,'unconfirmed');real=true
+  assert.equal(q.bank.incidents().length,0)
+  const open=q.bank.begin({actor:'p0005',terminal:'millwright-kent-atm-1',card:debit('p0005'),proof:'ok'})
+  assert.deepEqual(go('threat'),{status:'open',case:'r1',report:'pending'})
+  assert.equal(go('threat').status,'duplicate');assert.equal(go('breach',{case:'r2',source:'camera'}).case,'r1')
+  assert.equal(q.bank.begin({actor:'p0005',terminal:'millwright-kent-atm-1',card:debit('p0005'),proof:'ok'}).status,'incident')
+  assert(!open.session||open.session.ended==='incident')
+  assert.equal(q.bank.incident('take',{case:'r1',serial:1,cents:10000,into:loot,actor:'p0001'}).status,'missing')
+  q.give(loot,1)
+  const take=(n,cents)=>q.bank.incident('take',{case:'r1',serial:n,cents,into:loot,actor:'p0001'})
+  assert.deepEqual([take(1,10000).left,take(1,10000).status,take(2,1e9).taken,take(3,5).status],[90000,'duplicate',90000,'empty'])
+  assert.equal(q.economy.balance(loot),100001)
+  assert(accepts(q.save()));q.host.flush();q.host.stop()
+  const r=await cities({db:q.db}),dispatch={accept:x=>!!sent.push(x),update:x=>sent.push('update')}
+  r.bank.register('crime',1,{witness:{confirm:()=>true}});const off=r.bank.register('police',1,{dispatch})
+  assert.equal(sent.length,1);assert.deepEqual([sent[0].priority,sent[0].units,sent[0].city,sent[0].instant],['urgent',2,'Kitchener',wednesday])
+  off();r.bank.register('police',1,{dispatch});assert.equal(sent.length,1)
+  assert.equal(r.bank.incident('take',{case:'r1',serial:1,cents:10000,into:loot,actor:'p0001'}).status,'duplicate')
+  const step=s=>r.bank.incident('clear',{case:'r1',step:s,actor:'police'}).status
+  assert.deepEqual(['clearance','repair'].map(step),['closed','closed'])
+  assert.equal(r.bank.locations().find(l=>l.terminal===kent).status,'incident')
+  assert.equal(step('reconciliation'),'reopened');assert.equal(r.bank.locations().find(l=>l.terminal===kent).status,'open')
+  assert.deepEqual([r.bank.incidents()[0].taken,r.bank.incidents()[0].report],[100000,'accepted'])
+})
+test('a machine gives whole notes, a finished case is never a new emergency, and a carrier refills it',async()=>{
+  const q=await cities({location:{float:4000}}),sent=[],loot=JSON.stringify(['loot','till','bag']),van=JSON.stringify(['carrier','till','van']);q.give(loot,1);q.give(van,6000)
+  q.bank.register('crime',1,{witness:{confirm:()=>true},carriers:[{id:'carrier',account:van}]})
+  assert.equal(q.bank.incident('start',{case:'a',terminal:atm,act:'breach',source:'alarm'}).status,'open')
+  assert.equal(q.bank.locations().find(l=>l.terminal==='laurel-slc-atm-1').status,'open')
+  const fill=(n,cents,kind='restock')=>q.bank.supply({producer:'van',serial:n,kind,terminal:atm,carrier:'carrier',cents})
+  assert.equal(fill(1,2000).status,'incident')
+  assert.deepEqual(q.bank.incident('take',{case:'a',serial:1,cents:6000,into:loot,actor:'player'}),{status:'taken',case:'a',report:'pending',taken:4000,left:0})
+  for(const step of ['clearance','repair','reconciliation'])q.bank.incident('clear',{case:'a',step,actor:'police'})
+  q.bank.register('police',1,{dispatch:{accept:x=>!!sent.push(x)}});assert.equal(sent.length,0);assert.equal(q.bank.incidents()[0].report,'withdrawn')
+  assert.equal(fill(1,1999).status,'denomination');assert.equal(fill(1,8000).status,'insufficient')
+  assert.equal(fill(1,2000).status,'committed');assert.equal(fill(1,2000).status,'duplicate');assert.equal(fill(1,4000).status,'conflict')
+  assert.deepEqual([q.totals().till,q.economy.balance(van)],[2000,4000])
+  assert.equal(fill(2,2000,'collect').status,'committed');assert.deepEqual([q.totals().till,q.economy.balance(van)],[0,6000])
+})
+test('operators pay out from funded money and collect only what an agreement allows',async()=>{
+  const q=await cities(),who='p0011',lotto=JSON.stringify(['lotto','till','prizes']),mine=account(who)
+  q.meet(who);q.give(mine,1000);q.give(lotto,1000)
+  q.bank.register('ops',1,{merchants:[{id:'lotto',till:lotto,collected:true}],provider:{status:()=>true,contact:()=>true,verify:i=>i.proof==='ok'}})
+  const at=a=>q.economy.wallet(JSON.parse(a)[0]).find(r=>r.id===a).revision
+  const pay=(n,cents,more={})=>q.bank.payout({producer:'lotto',serial:n,merchant:'lotto',actor:'clerk',proof:'ok',person:who,cents,order:'ticket 1',...more})
+  const old=at(lotto)
+  assert.equal(pay(1,100,{proof:'no'}).reason,'identity');assert.equal(pay(1,1001).reason,'insufficient')
+  assert.equal(pay(1,100,{revision:old}).status,'committed');assert.equal(pay(1,100).status,'duplicate');assert.equal(pay(2,100,{revision:old}).reason,'stale')
+  assert.deepEqual([q.economy.balance(lotto),q.economy.balance(mine)],[900,1100])
+  const phone=q.bank.begin({actor:who,terminal:'phone',proof:'ok'}).session,m={id:'m1',merchant:'lotto',agreement:'weekly draw',cents:100,end:wednesday+86400000}
+  assert.equal(phone.mandate(m).status,'granted')
+  // A lottery sale never borrows, on either kind of card.
+  const c=itemId('banking-and-cards',key('credit',who),1),grant=phone.authorize({card:c,merchant:'lotto',order:'o1',cents:100})
+  assert.equal(q.bank.order({producer:'o',serial:1,merchant:'lotto',order:'o1',cents:100},grant).reason,'collected')
+  phone.control({type:'overdraft',on:true});const more=phone.authorize({card:debit(who),merchant:'lotto',order:'o2',cents:1101})
+  assert.equal(q.bank.order({producer:'o',serial:1,merchant:'lotto',order:'o2',cents:1101},more).reason,'insufficient')
+  phone.end()
+  const take=(n,x={})=>q.bank.collectMandate({producer:'draw',serial:n,merchant:'lotto',mandate:'m1',agreement:'weekly draw',cents:100,...x})
+  assert.equal(take(1,{merchant:'shop'}).reason,'mandate');assert.equal(take(1,{agreement:'other'}).reason,'mandate');assert.equal(take(1,{cents:101}).reason,'excess')
+  const seen=at(mine);assert.equal(take(1,{revision:seen}).status,'committed');assert.equal(take(2,{revision:seen}).reason,'stale')
+  assert.equal(q.economy.balance(mine),1000);assert(accepts(q.save()))
+  q.clock=m.end;assert.equal(take(2).reason,'expired')
 })

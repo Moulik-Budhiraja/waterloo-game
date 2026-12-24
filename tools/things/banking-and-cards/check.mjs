@@ -1,4 +1,4 @@
-// From source: node tools/things/banking-and-cards/check.mjs 2 ../proof (1 runs milestone 1 alone)
+// From source: node tools/things/banking-and-cards/check.mjs 3 ../proof (1 or 2 stops at that milestone)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join,sep,dirname,extname} from 'node:path'
@@ -9,7 +9,7 @@ import {catalogSource,catalogPlugin} from '../feature-modules/catalog.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 
 const milestone=Number(process.argv[2])
-assert([1,2].includes(milestone),'Milestones 1 and 2 are built')
+assert([1,2,3].includes(milestone),'Pass milestone 1, 2 or 3')
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -38,8 +38,18 @@ const files=await bundle(alias),shipped=await bundle(catalogPlugin())
 const origin='http://127.0.0.1/?qa',noon=Date.parse('2026-12-19T17:00:00Z'),results={}
 const browser=await chromium.launch({channel:process.env.CHANNEL??'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
 
+// JOBS trials share the one browser, each in its own context. The timed reads of check 4 always run alone.
+const jobs=+(process.env.JOBS??1),running=new Set(),failed=[]
+const settle=()=>Promise.all(running)
 async function visit(name,options,run){
-  if(only&&!only.test(name)||milestone===1&&/^[5-9]/.test(name))return
+  if(only&&!only.test(name)||milestone===1&&/^[5-9]/.test(name)||milestone<3&&/^1\d/.test(name))return
+  const alone=name.startsWith('4-')
+  while(running.size>=(alone?1:jobs))await Promise.race(running)
+  const job=trial(name,options,run).catch(e=>{failed.push(name);console.error('FAILED',name,e)}).finally(()=>running.delete(job))
+  running.add(job)
+  if(alone)await job
+}
+async function trial(name,options,run){
   const context=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1}),started=Date.now()
   try{
     const page=await context.newPage(),errors=[],code=options.shipped?shipped:files
@@ -283,7 +293,7 @@ try{
       money(r.after,{cash:4500,chequing:0,receipts:0});assert(r.calls>100)
       return r.after.status.bank
     })
-  await visit('4-reads',{chequing:4500},async page=>{
+  for(const city of milestone<3?[false]:[false,true])await visit(city?'4-reads-city':'4-reads',{chequing:4500,city},async page=>{
     const r=await page.evaluate(()=>{
       const p=walk.bankProbe,c=walk.chase.camera,old=c.clone()
       const draw=()=>{walk.render();const {calls,triangles}=walk.info();return [calls,triangles]}
@@ -553,25 +563,250 @@ try{
     })
     assert.equal(r.over.reason,'insufficient');assert.equal(r.full.status,'committed');assert.deepEqual([r.line.principal,r.line.room],[200000,0]);return r.line.room
   })
+  const near='laurel-davis-atm-1',far='laurel-king-erb-atm-1',routes=[{terminal:far,metres:90},{terminal:near,metres:80}]
+  for(const name of ['closed','visit','stranded'])await visit('10-'+name,{city:true},async page=>{
+    const r=await page.evaluate(({name,routes})=>{
+      const p=walk.bankProbe,who='p0001',buy={kind:'purchase',cents:2001,accepts:['cash']}
+      p.fund(who,10000)
+      const all=p.inspect().data.outcomes.length,trip=p.service.decide(who,buy,p.routine(name==='stranded'?[]:routes))
+      const look=()=>[p.economy.balance(p.chequing(who)),p.economy.balance(p.cashOf(who))]
+      if(name==='closed')p.fault('closed')
+      const got=trip.terminal&&p.service.arrive(trip,{producer:'routine',serial:1,proof:'pin:'+p.card(who)})
+      return {trip,trips:p.town.trips,got:got&&(got.reason??got.status),end:look(),more:p.inspect().data.outcomes.length-all,then:p.service.decide(who,buy)}
+    },{name,routes})
+    if(name==='stranded'){
+      assert.deepEqual([r.trip,r.trips,r.end,r.more],[{status:'abandon',reason:'route'},[],[10000,0],0]);return r.trip
+    }
+    assert.deepEqual([r.trip.status,r.trip.terminal,r.trip.metres,r.trip.cents,r.trips.length],['visit',near,80,4000,1])
+    assert.deepEqual([r.got,r.end,r.more],name==='closed'?['closed',[10000,0],0]:['committed',[6000,4000],1])
+    if(name==='visit')assert.deepEqual(r.then,{status:'pay',tender:'cash'})
+    return r.end
+  })
+  await visit('10-loss',{},async(page,reload)=>{
+    const a=await page.evaluate(()=>{
+      const p=walk.bankProbe,id=p.card('p0001')
+      p.fund('p0001',1000);p.steal(id)
+      const wait=p.service.decide('p0001',{kind:'loss',card:id}).status,tap=p.pay(1,{who:'p0001'})
+      walk.things.flush();return {wait,tap:tap.status,losses:p.inspect().data.losses.length}
+    })
+    assert.deepEqual(a,{wait:'waiting',tap:'committed',losses:1})
+    await reload()
+    const b=await page.evaluate(()=>{
+      const p=walk.bankProbe;p.meet('p0001')
+      const next=p.pay(1,{who:'p0001'})
+      return {next:next.reason,left:p.economy.balance(p.chequing('p0001')),cards:p.held('p0001'),losses:p.inspect().data.losses.length}
+    })
+    assert.deepEqual(b,{next:'card',left:999,cards:[['credit','active']],losses:0});return b
+  })
+  await visit('10-ages',{},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe,held=[12,13,17,18].map(age=>{p.person('kid',age);return p.held('kid').length})
+      const filled=p.stuff('full');p.person('full',30);const waiting=p.held('full')
+      const counter=()=>p.service.begin({actor:'full',terminal:p.teller,proof:'pin:full'}).session,id=p.card('full')
+      // The second counter belongs to another branch, so the card is collected where it waits.
+      const wrong=counter(),elsewhere=p.service.collect(wrong.grant,id);wrong.end()
+      return {held,filled,waiting,elsewhere:elsewhere.reason}
+    })
+    assert.deepEqual(r.held,[0,1,1,2]);assert(r.filled.every(s=>s==='committed'))
+    assert.deepEqual(r.waiting,[['debit','awaiting'],['credit','awaiting']]);assert.equal(r.elsewhere,'unauthorized')
+    const c=await page.evaluate(()=>{
+      const p=walk.bankProbe,counter=()=>p.service.begin({actor:'full',terminal:'laurel-slc-teller-1',proof:'pin:full'}).session,ids=[p.card('full'),p.card('full','credit')]
+      const packed=p.pockets('full');let s=counter();const full=p.service.collect(s.grant,ids[0]).reason;s.end()
+      const dropped=p.empty('full');s=counter();const got=ids.map(id=>p.service.collect(s.grant,id).status);s.end()
+      return {packed,full,dropped,got,end:p.held('full')}
+    })
+    assert.deepEqual(c,{packed:['committed','committed','committed'],full:'capacity',dropped:['committed','committed'],got:['collected','collected'],end:[['debit','active'],['credit','active']]});return r.held
+  })
+  await visit('11-machine',{float:4000,chequing:5000},async(page,reload)=>{
+    const a=await page.evaluate(()=>{
+      const p=walk.bankProbe,s=p.service,start=p.state.clock;p.give(p.loot,1)
+      const open=p.open(),before=p.inspect(),go=(source='alarm',act='breach')=>s.incident('start',{case:'case-1',terminal:p.centre,act,source})
+      const first=go(),at=structuredClone(p.town.reports),steps=[0,24,25,39,40,60].map(n=>{p.state.clock=start+n*1000;return [n,p.arrived()]})
+      const take=()=>s.incident('take',{case:'case-1',serial:1,cents:6000,into:p.loot,actor:'player'})
+      const one=take(),two=take(),camera=go('camera'),again=go()
+      walk.things.flush()
+      const {chequing,savings,cash,cassette}=p.inspect()
+      return {start,first,at,steps,one,two,camera,again,cut:open.session.ended,before:[before.chequing,before.savings,before.cash],after:[chequing,savings,cash],cassette,loot:p.economy.balance(p.loot),reports:p.town.reports.length}
+    })
+    assert.deepEqual([a.first.status,a.at.length,a.at[0].at,a.at[0].instant,a.at[0].priority,a.at[0].units],['open',1,a.start,a.start,'urgent',['two','one']])
+    assert.deepEqual([a.at[0].city,a.at[0].entrance,a.at[0].sources],['Waterloo','Student Life Centre, lower atrium',['alarm']])
+    assert.deepEqual(a.steps,[[0,[]],[24,[]],[25,['two']],[39,['two']],[40,['two','one']],[60,['two','one']]])
+    assert.deepEqual([a.one.taken,a.one.left,a.two.status,a.camera.status,a.again.status,a.cut],[4000,0,'duplicate','duplicate','duplicate','incident'])
+    assert.deepEqual([a.after,a.cassette,a.loot,a.reports],[a.before,0,4001,1])
+    await reload()
+    const b=await page.evaluate(()=>{
+      const p=walk.bankProbe,s=p.service
+      const camera=s.incident('start',{case:'case-1',terminal:p.centre,act:'breach',source:'camera two'}),take=s.incident('take',{case:'case-1',serial:1,cents:6000,into:p.loot,actor:'player'})
+      return {camera:camera.status,take:take.status,loot:p.economy.balance(p.loot),sent:p.town.reports.length,updates:p.town.updates,status:p.open().status,sources:s.incidents()[0].sources}
+    })
+    assert.deepEqual(b,{camera:'duplicate',take:'duplicate',loot:4001,sent:0,updates:1,status:'incident',sources:['alarm','camera','camera two']});return a.steps
+  })
+  const kent='millwright-kent-teller-1'
+  await visit('11-counter',{city:true},async page=>{
+    const r=await page.evaluate(kent=>{
+      const p=walk.bankProbe,s=p.service;p.day('2026-12-23','12:00');p.give(p.loot,1)
+      const start=(act,id,terminal=kent)=>s.incident('start',{case:id,terminal,act,source:'teller'}).status
+      const miss=[start('miss','m'),start('decline','d')];p.town.barrier=false;const shut=start('threat','b');p.town.barrier=true
+      const quiet=[p.town.reports.length,s.locations('Kitchener').find(l=>l.terminal===kent).status]
+      const go=start('threat','t'),take=n=>s.incident('take',{case:'t',serial:n,cents:n===1?10000:1e6,into:p.loot,actor:'player'})
+      const first=take(1),branch=s.locations('Kitchener').filter(l=>l.branch==='millwright-kent').map(l=>l.status),others=s.locations('Kitchener').filter(l=>l.status==='incident').length
+      const rest=take(2),none=take(3)
+      return {miss,shut,quiet,go,first,branch,others,rest,none,reports:p.town.reports.length}
+    },kent)
+    assert.deepEqual([r.miss,r.shut,r.quiet],[['ignored','ignored'],'unconfirmed',[0,'open']])
+    assert.deepEqual([r.go,r.first.taken,r.first.left,r.branch,r.others],['open',10000,90000,['incident','incident'],2])
+    // An emptied drawer pays nothing and its alarm stands.
+    assert.deepEqual([r.rest.taken,r.none.status,r.none.taken,r.reports],[90000,'empty',0,1]);return r.first
+  })
+  await visit('11-waiting',{dispatch:false,float:4000,chequing:50000},async(page,reload)=>{
+    const a=await page.evaluate(()=>{
+      const p=walk.bankProbe,s=p.service;p.give(p.loot,1);p.give(p.van,6000)
+      s.incident('start',{case:'w',terminal:p.centre,act:'breach',source:'alarm'});s.incident('take',{case:'w',serial:1,cents:4000,into:p.loot,actor:'player'})
+      walk.things.flush();return s.incidents()[0].report
+    })
+    assert.equal(a,'pending');await reload()
+    const b=await page.evaluate(()=>{
+      const p=walk.bankProbe,s=p.service,step=k=>s.incident('clear',{case:'w',step:k,actor:'police'}).status,row=()=>s.incidents()[0].report
+      const kept=row();p.connect();const sent=p.town.reports.length;p.disconnect();p.connect();const again=p.town.reports.length
+      const early=step('repair'),still=p.open().status,more=step('clearance'),closed=p.open().status,back=step('reconciliation')
+      const empty=p.input('withdraw',2000).reason,fill=n=>s.supply({producer:'van',serial:n,kind:'restock',terminal:p.centre,carrier:'carrier',cents:2000}).status
+      const filled=[fill(1),fill(1)],van=p.economy.balance(p.van),one=p.input('withdraw',2000),two=p.input('withdraw',2000)
+      return {kept,sent,again,report:row(),early,still,more,closed,back,empty,filled,van,one:one.status,two:two.reason,end:p.inspect().cassette}
+    })
+    assert.deepEqual(b,{kept:'pending',sent:1,again:1,report:'accepted',early:'closed',still:'incident',more:'closed',closed:'incident',back:'reopened',
+      empty:'cassette',filled:['committed','duplicate'],van:4000,one:'committed',two:'cassette',end:0});return b
+  })
+  const crosswalk=JSON.parse(fs.readFileSync('tools/things/banking-and-cards/crosswalk.json')),cover=JSON.parse(fs.readFileSync('public/assets/things/banking-and-cards/coverage.json'))
+  await visit('12-import',{city:true},async(page,reload)=>{
+    const look=()=>page.evaluate(()=>{
+      const p=walk.bankProbe,{coverage:c}=p,rows=p.service.locations(),kind=new Map(c.networks.map(n=>[n.id,n.kind]))
+      p.day('2026-12-23','22:00');const night=p.service.locations(),of=(list,t)=>list.find(l=>l.terminal===t)
+      const people=c.residents,adults=people.filter(q=>q.age>=18),teens=people.filter(q=>q.age>=13&&q.age<18)
+      return {ids:rows.map(l=>[l.terminal,l.name,l.municipality,l.address]),slc:rows.filter(l=>l.branch==='laurel-slc').map(l=>l.kind).sort(),davis:of(rows,'laurel-davis-atm-1')?.branch,
+        kent:[of(night,'millwright-kent-atm-1').status,of(night,'millwright-kent-teller-1').status],
+        people:[people.length,new Set(people.map(q=>q.id)).size,people.filter(q=>q.age<13).length,teens.length,adults.length],
+        union:[people.filter(q=>kind.get(q.institution)==='credit-union').length,adults.filter(q=>kind.get(q.institution)==='credit-union').length],
+        issues:[2*(people.length+1),teens.length+adults.length+1,adults.length+1]}
+    })
+    const one=await look()
+    assert.deepEqual(one.slc,['atm','atm','atm','teller']);assert.equal(one.davis,'laurel-davis');assert.deepEqual(one.kent,['open','closed'])
+    assert.deepEqual([one.people,one.union,one.issues],[[2493,2493,304,230,1959],[498,399],[4988,2190,1960]])
+    // Detach and attach both cities again, then reload. Nothing changes and nothing is duplicated.
+    await page.evaluate(()=>{walk.bankProbe.cities(false);walk.bankProbe.cities();walk.things.flush()})
+    assert.deepEqual(await look(),one);await reload();assert.deepEqual(await look(),one)
+    const t=crosswalk.totals,ids=new Set(one.ids.map(r=>r[0]).filter(i=>!i.startsWith('offsite')))
+    assert.deepEqual(t.map,{Waterloo:{banks:30,machines:13,bitcoin:2,flags:21},Kitchener:{banks:42,machines:19,bitcoin:2,flags:20}})
+    assert.deepEqual(t.directory,{'bank kitchener':88,'bank waterloo':55,'credit-union kitchener':10,'credit-union waterloo':5})
+    assert.equal(crosswalk.entries.filter(e=>e.source!=='locator').length,104+158);assert(crosswalk.entries.every(e=>e.decision&&e.resolution))
+    const wanted=cover.sites.flatMap(s=>[...Array.from({length:s.machines??0},(_,i)=>s.id+'-atm-'+(i+1)),...(s.counter?[s.id+'-teller-1']:[])])
+    assert.deepEqual([...ids].sort(),wanted.sort())
+    // Every accepted input points at a place in the game, under an original name.
+    for(const e of crosswalk.entries.filter(e=>e.site))assert(cover.sites.some(s=>s.id===e.site),e.site)
+    assert(one.ids.every(r=>/^(Laurel Ledger|Millwright|Bellfoundry|Clayfield|Thresher|Buttonwood|Elmspoke|Kilnhouse|Ironleaf|Spindler|Stonecourse|Wheatmill|Cedarloom|Fairgrove|Sandwheel|Acornhill|Maplecourt|Old Weir) (Bank|Credit Union|Cash)$/.test(r[1])),JSON.stringify(one.ids.map(r=>r[1])))
+    return {places:ids.size,final:t.final}
+  })
+  // Each trial below is one fresh world that uses up to 40 places, one new customer at each.
+  const total=cover.sites.reduce((n,s)=>n+(s.machines??0)+(s.counter?1:0),0)-4
+  for(let at=0;at<total;at+=40)await visit('12-places-'+String(at/40+1),{city:true},async page=>{
+    const rows=await page.evaluate(at=>{
+      const p=walk.bankProbe;p.day('2026-12-23','12:00')
+      return p.coverage.locations.slice(at,at+40).map((l,i)=>p.serve(l,at+i+1))
+    },at)
+    for(const r of rows)assert.deepEqual([r.shut,r.status,r.left,r.purse],['closed','committed',r.want,r.want===9999?1:2000],JSON.stringify(r))
+    return rows.map(r=>[r.id,r.left])
+  })
+  await visit('13-consumers',{},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe,s=p.service,out={};let n=0
+      const day=86400000,person=()=>{const id='payer-'+ ++n;p.person(id,30,n,true);p.fund(id,1000);return id},of=id=>p.economy.balance(id)
+      const shop=(name,more)=>{const till=JSON.stringify([name,'till','front']);p.economy.open({producer:'open-'+name,serial:1,actor:'world',reason:'opening',place:'offsite',instant:p.state.clock,id:till,cents:0});p.operator(name,till,more);return till}
+      const code=x=>x.reason??x.status
+      function order(name,more){
+        const till=shop(name,more),who=person(),mine=p.chequing(who),phone=p.phone(who),grant=order=>phone.authorize({card:p.card(who),merchant:name,order,cents:100})
+        const ask=(serial,g)=>s.order({producer:name,serial,merchant:name,order:'o'+serial,cents:100,revision:g.revision},g)
+        const one=grant('o1'),two=grant('o2'),good=ask(1,one),stale=ask(2,two);phone.end()
+        return out[name]=[code(good),of(mine),of(till),code(stale)]
+      }
+      function mandate(name){
+        const till=shop(name),who=person(),mine=p.chequing(who),phone=p.phone(who)
+        phone.mandate({id:name,merchant:name,agreement:'plan',cents:100,end:p.state.clock+day});phone.end()
+        const seen=p.revision(mine),ask=(serial,merchant=name,agreement='plan')=>s.collectMandate({producer:name+'-mandate',serial,merchant,mandate:name,agreement,cents:100,revision:seen})
+        const wrong=[code(ask(1,'market')),code(ask(1,name,'other'))],good=ask(1),stale=ask(2)
+        return out[name+' mandate']=[code(good),of(mine),of(till),code(stale),...wrong]
+      }
+      function payout(name){
+        const till=JSON.stringify([name+'-issuer','till','fund']),who='payee-'+ ++n;p.person(who,30,n);p.give(till,1000)
+        p.operator(name+'-issuer',till);const seen=p.revision(till)
+        const ask=serial=>s.payout({producer:name+'-issuer',serial,merchant:name+'-issuer',actor:'clerk',proof:'pin:'+name+'-issuer',person:who,cents:100,order:'claim',revision:seen})
+        const good=ask(1),stale=ask(2)
+        return out[name+' payout']=[code(good),of(till),of(p.chequing(who)),code(stale)]
+      }
+      // A session quote goes stale when the balance changes between the quote and the confirmation.
+      function quoted(name,ask,where='phone'){
+        const who=person(),mine=p.chequing(who),other=person(),to=p.chequing(other)
+        const before=of(to),bill=ask.kind==='bill'?issue(name,mine):undefined
+        const session=()=>where==='phone'?p.phone(who):s.begin({actor:who,terminal:p.teller,proof:'pin:'+who}).session
+        const go=(serial,between)=>{const x=session(),q=x.preview({producer:name,serial,cents:100,...ask,...(ask.kind==='send'?{alias:other}:{}),...(bill?{bill:bill.id}:{})});between?.();const r=x.contact();x.end();return r}
+        const stale=go(1,()=>p.give(mine,1)),kept=of(mine),good=go(1)
+        return out[name]=[code(good),of(mine)-1,bill?of(bill.to):of(to)-before,code(stale),kept-1]
+      }
+      function issue(name,mine){
+        const to=JSON.stringify([name,'till','dues']),say={place:'offsite',reason:name,instant:p.state.clock}
+        p.economy.open({...say,actor:'world',producer:'dues-'+name,serial:1,id:to,cents:0})
+        const r=p.economy.issue({...say,actor:name,producer:name+'-issue',serial:1,expected:[to,mine].map(a=>[a,p.revision(a)]),value:{creditor:to,debtor:mine,event:'dues',due:p.state.clock,city:'Waterloo',charge:{cents:300}}})
+        return {to,id:r.receipt.invoiceIds[0]}
+      }
+      order('online-orders');order('shared-vehicles');mandate('shared-vehicles-backend')
+      order('lottery',{collected:true});payout('lottery');order('stocks',{collected:true});payout('stocks')
+      quoted('closing',{kind:'send'},'teller');mandate('mortgage');payout('student-aid');quoted('student-fees',{kind:'bill'})
+      payout('benefits');quoted('taxes',{kind:'bill'});quoted('fines',{kind:'bill'});quoted('phone-banking',{kind:'send'})
+      return out
+    })
+    for(const [name,row] of Object.entries(r)){
+      const [good,from,to,stale,...rest]=row
+      assert.deepEqual([good,from,to,stale],['committed',900,100,'stale'],name+' '+row)
+      if(name.endsWith('mandate'))assert.deepEqual(rest,['mandate','mandate'],name);else if(rest.length)assert.deepEqual(rest,[1000],name)
+    }
+    assert.equal(Object.keys(r).length,15);return r
+  })
+  await visit('13-machine-and-fraud',{chequing:5000},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe,id=p.card('p0001'),heard=[]
+      // The machine screen: a balance that changes under an open quote is refused before any money moves.
+      const s=p.open().session,q=s.preview({producer:'screen',serial:1,kind:'withdraw',cents:2000});p.give(p.bank,1)
+      const stale=s.contact(),kept=p.inspect().cash,good=p.input('withdraw',2000)
+      // Fraud work: an unlawful tap, a freeze between quote and contact, then one linked refund.
+      p.fund('p0001',10000);p.steal(id);p.service.watch('p0001',e=>heard.push(e.kind))
+      const tap=p.pay(2500,{who:'p0001',unit:1}),frozen=p.pay(100,{who:'p0001',unit:2,before:()=>p.control({type:'lock',card:id},'p0001')}),again=p.pay(1,{who:'p0001'})
+      const back=n=>p.service.refund({producer:'fraud',serial:n,merchant:'market',actor:'clerk',proof:'pin:market',sale:tap.sequence,cents:2500,delivery:p.basket(1,2500,'market','player')})
+      return {quote:q.status,stale:stale.reason,kept,good:good.status,tap:tap.status,frozen:frozen.reason,again:again.reason,refund:[back(1).status,back(1).status],left:p.economy.balance(p.chequing('p0001')),heard}
+    })
+    assert.deepEqual([r.quote,r.stale,r.kept,r.good],['ready','stale',4500,'committed'])
+    assert.deepEqual([r.tap,r.frozen,r.again,r.refund,r.left],['committed','card','card',['committed','duplicate'],10000]);assert(r.heard.includes('access'));return r
+  })
   // The normal catalogue: no probe, so the machines exist and refuse until a reader is attached.
   await visit('0-shipped',{shipped:true},async(page,reload)=>{
     const look=()=>page.evaluate(()=>{
       walk.things.flush()
       const read=id=>JSON.parse(localStorage.getItem('waterloo.thing.1.'+id)).data,bank=read('banking-and-cards')
-      return {cash:walk.city.state.data.cash,sources:bank.sources.map(s=>s.slice(0,2)),people:bank.holders.map(h=>h.person),cards:bank.cards.map(c=>c.status),
+      const {item,transitPass,devices}=walk.city.state.data
+      return {cash:walk.city.state.data.cash,item:item?[item.type,item.left]:null,others:JSON.stringify([transitPass,devices]),sources:bank.sources.map(s=>s.slice(0,2)),people:bank.holders.map(h=>h.person),cards:bank.cards.map(c=>c.status),
         opened:read('economy').journal.filter(r=>r.request.input.producer.startsWith('banking-and-cards/open/')).length,probe:!!walk.bankProbe}
     })
     const first=await look()
-    assert.deepEqual(first,{cash:45,sources:[['campus',1],['player',1]],people:['player'],cards:['awaiting','awaiting'],opened:13,probe:false})
+    const {others}=first
+    assert.deepEqual(first,{cash:45,item:null,others,sources:[['campus',2],['coverage',1],['player',1]],people:['player'],cards:['awaiting','awaiting'],opened:13,probe:false})
     assert.equal(await page.evaluate(()=>!!walk.city.state.purchase('coffee')),true)
     await reload()
     const second=await look()
-    assert.deepEqual(second,{...first,cash:42})
+    assert.deepEqual(second,{...first,cash:42,item:['coffee',3]})
     return second
   })
 }finally{
+  await settle()
   await browser.close()
   // A partial run with ONLY keeps the earlier trials.
   const path=join(out,'results.json'),old=only&&fs.existsSync(path)?JSON.parse(fs.readFileSync(path)):{}
   fs.writeFileSync(path,JSON.stringify({...old,...results},null,2)+'\n')
 }
+assert.deepEqual(failed,[])

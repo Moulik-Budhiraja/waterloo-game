@@ -5,21 +5,30 @@ import type {Context} from '../feature-modules/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import type {BankTerms} from '../economy/accounts.ts'
 import {check,concerns,dateOf,digest,drawer,event,fees,machine,nextDay,note,text,validTerms,validOutcome,whole,
-  type Accrual,type Alert,type Card,type Channel,type Data,type Holder,type Line,type Notice,type Outcome,type Terms} from './records.ts'
+  type Accrual,type Alert,type Card,type Mandate,type Channel,type Data,type Holder,type Line,type Notice,type Outcome,type Terms} from './records.ts'
+import {createResponse,type Carrier,type Clear,type Dispatch,type Start,type Supply,type Take,type Witness} from './response.ts'
+import {opening,type Hours} from './coverage.ts'
 import {advance,allocate,closed,debt,due,interestId,issuers,lineId,lines,postings,releaseClose,sends,statement,taps} from './lending.ts'
 export * from './records.ts'
 
 const id='banking-and-cards'
 export type Network={id:string,name:string,kind:'bank'|'credit-union'|'private'}
 export type Location={id:string,kind:'atm'|'teller',network:string,branch:string,city:string,address:string,level:number,
-  entrance:string,services:('deposit'|'withdraw')[],float?:number,settlement?:number,
+  entrance:string,services:('deposit'|'withdraw')[],hours?:Hours,float?:number,settlement?:number,
   reader?:{room:string,level:number,x:number,z:number}}
 export type Person={id:string,age?:number,guardian?:string,institution:string,branch:string}
-/** A shop's reader, paid into one of the shop's own accounts. */
-export type Merchant={id:string,till:string}
+/** A shop's reader, paid into one of the shop's own accounts. Lotteries and brokers accept only money the buyer already has. */
+export type Merchant={id:string,till:string,collected?:true}
+export type Tender='debit'|'cash'|'credit'
+/** What a resident has decided to do with money. */
+export type Intent={kind:'purchase',cents:number,accepts:Tender[],tender?:Tender}|{kind:'loss',card:string}
+/** The daily routine measures walks to open machines and accepts or refuses the trip. */
+export type Routine={routes(person:string,terminals:string[]):{terminal:string,metres:number}[],accept(trip:{person:string,terminal:string,metres:number,cents:number}):boolean}
+/** Permission a customer gives an operator to collect money again without asking. */
+export type Agreement={id:string,merchant:string,agreement:string,cents:number,end:number}
 /** Someone who can be sent money, under a name their bank has checked. */
 export type Payee={alias:string,person:string,name?:string}
-type Contact={actor:string,terminal:string,kind:Terms['kind']}
+type Contact={actor:string,terminal:string,kind:Terms['kind']|'restock'|'collect'}
 export type Identity={session:number,actor:string,owner:string,terminal:string,card?:string,version?:number,proof:unknown}
 /** The reader or counter owner answers these from the game state. A string is the reason for a refusal. */
 export type Provider={
@@ -30,7 +39,14 @@ export type Provider={
 }
 export type Batch={networks?:Network[],locations?:Location[],people?:Person[],merchants?:Merchant[],contacts?:Payee[],
   /** Phone and web sessions, which need a grant instead of reach. */
-  remotes?:string[],provider?:Provider,terminals?:string[]}
+  remotes?:string[],provider?:Provider,terminals?:string[],
+  /** People who get accounts and cards the first time they use the bank. */
+  residents?:Person[],
+  /** Fund these reserves on first use instead of now. */
+  lazy?:true,
+  /** Dates when no counter opens. */
+  holidays?:string[],
+  carriers?:Carrier[],witness?:Witness,dispatch?:Dispatch}
 export type Quote={status:'ready'|'refused',reason?:string,terms:Terms,fee:number,total:number,ceiling:number,
   remaining:number|null,reset:number,available?:number,revisions:[string,number][],
   /** What this payment would borrow, how much a card can still tap and who receives a transfer. */
@@ -39,11 +55,13 @@ type Plan={quote:Quote,borrowed?:Quote['borrowed'],legs:[string,number][],bank?:
 export type Result={status:'committed'|'duplicate'|'refused',reason?:string,terms?:Terms,fee?:number,sequence?:number,
   receipt?:Receipt,durability:string}
 export type Update={id:string,subject:string,sequence:number,account:string,kind:Terms['kind']|'receive',cents:number,fee:number,terminal:string,instant:number,from?:string}
+/** A machine or counter closed or reopened. Watch its own ID to hear this. */
+export type Service={id:string,subject:string,kind:'service',status:string,date:string}
 export type Grant=Readonly<{owner:string}>
-/** One order that a remote session agreed to pay, usable once while that session lasts. */
-export type PaymentGrant=Readonly<{card:string,merchant:string,order:string,cents:number}>
+/** One order that a remote session agreed to pay, usable once while that session lasts. The revision is the account's when it was agreed. */
+export type PaymentGrant=Readonly<{card:string,merchant:string,order:string,cents:number,revision:number}>
 export type Control={type:'lock'|'unlock'|'cancel'|'replace',card:string}|{type:'overdraft',on:boolean}|{type:'receive',into:'chequing'|'savings'}
-type Policy={now?:()=>number,people?:Person[],allow?:Authorize}
+type Policy={now?:()=>number,people?:Person[],allow?:Authorize,resident?:(id:string)=>Person|undefined}
 type Pass={live:boolean,owner:string,accounts:Set<string>}
 type Session={id:number,actor:string,owner:string,terminal:string,channel:Channel,card?:Card,entry?:'tap'|'insert',proof:unknown,pass:Pass,
   permitted:boolean,draft?:Quote,delivery?:Delivery,ended?:string,result?:Result}
@@ -67,10 +85,12 @@ export function createBanking(ctx:Context,policy:Policy={}){
   const settled=new Set<number>(),acked=new Set<number>(),notices=new Map<string,Notice>()
   const networks=new Map<string,Network>(),terminals=new Map<string,Location>(),providers=new Map<string,Provider>()
   const attached=new Set<string>(),sessions=new Map<string,Session>(),passes=new WeakMap<Grant,Pass>()
-  const watchers=new Map<string,Set<(event:Update|Alert)=>void>>()
+  const watchers=new Map<string,Set<(event:Update|Alert|Service)=>void>>()
   const merchants=new Map<string,Merchant>(),remotes=new Set<string>(),payments=new WeakMap<PaymentGrant,{session:Session,used?:true}>()
   const contacts=new Map<string,Payee & {revision:number}>(),sent=new Map<string,number>()
   const accruals=new Map<string,Accrual>(),done=new Map<string,number>(),alerts=new Map<string,Alert>(saved?.alerts?.map(a=>[a.id,a])),stuck=new Set<string>()
+  const residents=new Map<string,Person>(),holidays=new Set<string>(),losses=new Set<string>(saved?.losses)
+  const mandates=new Map<string,Mandate>(saved?.mandates?.map(m=>[m.id,m]))
   // Interest state that the saved ledger already agrees with.
   let kept:Accrual[]=saved?.accruals??[],midnight=-Infinity,serial=0,revision=0
 
@@ -190,6 +210,28 @@ export function createBanking(ctx:Context,policy:Policy={}){
     income:ledgerId(t.network,'chequing','fees:'+t.id)
   })
   const balance=(account:string)=>{const n=economy.balance(account);return typeof n==='number'?n:0}
+  const base=(t:Location)=>t.kind==='atm'?machine:drawer
+  /** Put a new machine's or drawer's first money in, once. */
+  function stock(t:Location){
+    const box=reserve(t),b=base(t)
+    return open(box.cassette,t.float??b.float)&&open(box.settlement,t.settlement??b.settlement)&&open(box.income)
+  }
+  /** What a reserve holds, including one that nobody has used yet. */
+  const reserves=(t:Location)=>{
+    const box=reserve(t),b=base(t),of=(id:string,first:number)=>economy.balance(id)==='missing'?first:balance(id)
+    return {cassette:of(box.cassette,t.float??b.float),settlement:of(box.settlement,t.settlement??b.settlement)}
+  }
+  const response=createResponse({rows:locked?[]:saved?.incidents??[],economy,now,terminals,providers,box:reserve,stock,revisions:a=>current(a),
+    transfer(input){
+      const r=vault.transfer(input)
+      if('durability' in r)ledger=r.durability
+      return r
+    },
+    suspend(places,reason){for(const s of [...sessions.values()])if(places.some(t=>t.id===s.terminal))finish(s,reason)},
+    changed(places,status){
+      for(const t of places)for(const fn of [...watchers.get(t.id)??[]])
+        try{fn({id:['service',t.id,status,now()].join('/'),subject:t.id,kind:'service',status,date:dateOf(now())})}catch{console.warn('banking listener failed')}
+    }})
 
   // The first place in a person's own pockets with room for a card.
   function carry(person:string,change:(place:{parent:string,slot:string}|{actor:string,slot:string})=>boolean,pockets=true){
@@ -248,6 +290,35 @@ export function createBanking(ctx:Context,policy:Policy={}){
     }
   }
 
+  /** Someone's accounts, opened the first time they or anyone else needs them. */
+  function member(id:string){
+    const h=holders.get(id)
+    if(h||denied())return h
+    const p=residents.get(id)??policy.resident?.(id)
+    if(!p||!networks.has(p.institution))return
+    // A person who is not loaded still owns an ordinary wallet.
+    if(!inv.get(walletId(id)))inv.adopt({people:[id],marks:[],items:[]})
+    enroll(p)
+    return holders.get(id)
+  }
+  function revoke(c:Card){
+    if(!inventory(c.person,{kind:'revoke',id:c.id,lock:lockOf(c)}))return false
+    c.status='cancelled';losses.delete(c.id)
+    for(const other of [...sessions.values()])if(other.card?.id===c.id)finish(other,'card')
+    return true
+  }
+  function tell(c:Card){
+    const alert={id:['card',c.id,c.status,now()].join('/'),subject:c.person,kind:'card' as const,card:c.id,status:c.status,date:dateOf(now())}
+    alerts.set(alert.id,alert)
+  }
+  /** Tell an owner that their card was refused somewhere. */
+  function refusedCard(card:Card|undefined,reason:string,terminal:string){
+    if(!card||!['card','pin'].includes(reason))return
+    const id=['access',card.id,reason,terminal,now()].join('/')
+    alerts.set(id,{id,subject:card.person,kind:'access',card:card.id,reason,terminal,date:dateOf(now())})
+    ctx.checkpoint()
+  }
+
   function finish(s:Session,reason:string){
     if(s.ended)return
     s.ended=reason;s.draft=undefined;s.pass.live=false
@@ -255,7 +326,9 @@ export function createBanking(ctx:Context,policy:Policy={}){
   }
   function ask<T>(fn:()=>T,fallback:T){try{return fn()}catch{return fallback}}
   function service(terminal:string):true|string{
-    const provider=providers.get(terminal)
+    const provider=providers.get(terminal),t=terminals.get(terminal)
+    if(t&&response.held(t))return 'incident'
+    if(t&&!opening(t,holidays,now()).open)return 'closed'
     return provider?ask(()=>provider.status(terminal),'reader'):'contact'
   }
   function authority(s:Session){
@@ -306,18 +379,20 @@ export function createBanking(ctx:Context,policy:Policy={}){
       quote.status='refused';quote.reason=reason
       return {quote,legs:[]}
     }
-    const allowed={merchant:['purchase'],remote:['move','send','bill','repay','order'],atm:['move'],teller:['move','send','bill','repay']}[s.channel]
+    const allowed={merchant:['purchase','payout'],remote:['move','send','bill','repay','order','mandate'],atm:['move'],teller:['move','send','bill','repay']}[s.channel]
     if(!validTerms(terms))return refuse(kind==='send'&&!terms.to?'recipient':'invalid')
     if(kind!=='refund'&&!allowed.includes(kind))return refuse('service')
     if(![h.chequing,h.savings].includes(terms.account))return refuse('invalid')
     if(disputed.has(s.owner))return refuse('disputed')
-    if(kind!=='refund'&&spender(h,s.actor))return refuse(spender(h,s.actor)!)
+    if(!['refund','payout'].includes(kind)&&spender(h,s.actor))return refuse(spender(h,s.actor)!)
     const own=balance(terms.account),plan:Plan={quote,legs:[]}
     let to=terms.to,line:Line|undefined,limited=limit,tap=Infinity
     if(kind==='purchase'||kind==='order'){
       const card=cards.get(terms.card!)!
-      to=merchants.get(terms.terminal)?.till
-      line=card.kind==='credit'?'credit':h.overdraft?'overdraft':undefined
+      const shop=merchants.get(terms.terminal)
+      to=shop?.till
+      if(shop?.collected&&card.kind==='credit')return refuse('collected')
+      line=shop?.collected?undefined:card.kind==='credit'?'credit':h.overdraft?'overdraft':undefined
       plan.bank={sale:true}
       if(kind==='purchase'&&terms.entry==='tap'){
         tap=Math.max(0,Math.min(taps.each,taps.total-tapped(card.id)))
@@ -340,6 +415,13 @@ export function createBanking(ctx:Context,policy:Policy={}){
       limited=d.principal+d.interest
       plan.legs=([[terms.account,-cents],[interestId(h,terms.line!),interest],[main,cents-interest]] as [string,number][]).filter(l=>l[1])
       plan.bank={pay}
+    }else if(kind==='mandate'){
+      to=merchants.get(terms.terminal)?.till
+    }else if(kind==='payout'){
+      const {till}=merchants.get(terms.terminal)!
+      plan.legs=[[till,-cents],[terms.account,cents]]
+      quote.revisions=current([till,terms.account]);quote.ceiling=Math.min(balance(till),limit-own)
+      return balance(till)<cents?refuse('insufficient'):cents>limit-own?refuse('capacity'):plan
     }else if(kind==='refund'){
       const sale=[...outcomes.values()].find(o=>o.sequence===terms.sale)!,till=merchants.get(terms.terminal)!.till
       const loan=sale.borrowed&&owes(h,sale.borrowed.line).bills.find(i=>i.links[0]===sale.sequence)
@@ -387,12 +469,12 @@ export function createBanking(ctx:Context,policy:Policy={}){
     const t=terminals.get(s.terminal)!,h=holders.get(s.owner)!,instant=now(),date=dateOf(instant)
     const atm=t.kind==='atm',home=h.institution===t.network,withdraw=terms.kind==='withdraw'
     const fee=!atm||!withdraw||home?0:networks.get(t.network)!.kind==='private'?fees.private:fees.foreign
-    const box=reserve(t),hand=holders.get(s.actor)?.cash
+    const box=reserve(t),inside=reserves(t),hand=holders.get(s.actor)?.cash
     const remaining=atm?Math.max(0,machine.daily-(used.get(usage(s.owner,date))??0)):null
     const own=balance(terms.account),line=withdraw&&h.overdraft&&terms.account===h.chequing?'overdraft' as const:undefined
-    const funds=own+room(h,line),cassette=balance(box.cassette),carried=hand?balance(hand):0
-    let ceiling=withdraw?Math.min(funds-fee,cassette,limit-carried,limit-balance(box.settlement)):
-      Math.min(carried,limit-funds,(atm?machine.notes:limit)-cassette,balance(box.settlement))
+    const funds=own+room(h,line),{cassette,settlement}=inside,carried=hand?balance(hand):0
+    let ceiling=withdraw?Math.min(funds-fee,cassette,limit-carried,limit-settlement):
+      Math.min(carried,limit-funds,(atm?machine.notes:limit)-cassette,settlement)
     if(atm&&withdraw)ceiling=Math.min(ceiling,machine.withdrawal,remaining!)
     ceiling=Math.max(0,ceiling)
     if(atm)ceiling-=ceiling%note
@@ -413,7 +495,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
     if(withdraw&&terms.cents>cassette)return refuse('cassette')
     if(terms.cents>ceiling){
       if(withdraw?terms.cents+fee>funds:terms.cents>carried)return refuse('insufficient')
-      return refuse(!withdraw&&terms.cents>balance(box.settlement)?'settlement':'capacity')
+      return refuse(!withdraw&&terms.cents>settlement?'settlement':'capacity')
     }
     const out=withdraw?1:-1,{cents}=terms,borrowed=withdraw?Math.max(0,cents+fee-own):0
     const loan=borrowed&&line?advance(h,line,terms,borrowed,instant):undefined
@@ -451,7 +533,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
       ...(payee?{kind:'receive' as const,from:o.terms.owner}:{kind:o.terms.kind}),
       cents:o.terms.cents,fee:o.fee,terminal:o.terms.terminal,instant:o.instant}
   }
-  function publish(set:Set<(event:Update|Alert)=>void>,message:Update|Alert){
+  function publish(set:Set<(event:Update|Alert|Service)=>void>,message:Update|Alert){
     for(const fn of [...set])if(set.has(fn))try{fn(structuredClone(message))}catch{console.warn('banking listener failed')}
   }
   function deliver(){
@@ -528,13 +610,13 @@ export function createBanking(ctx:Context,policy:Policy={}){
         if(busy)return refused('busy')
         if(s.ended)return refused(s.ended)
         const h=holders.get(s.owner)!,{producer,serial,kind,cents,account=h.chequing,delivery}=input
-        const payee=kind==='send'?holders.get(contacts.get(input.alias??'')?.person??''):undefined
+        const payee=kind==='send'?member(contacts.get(input.alias??'')?.person??input.alias??''):undefined
         const to=kind==='move'?account===h.savings?h.chequing:h.savings:payee?.receive==='savings'?payee.savings:payee?.chequing
         const terms:Terms={producer,serial,kind,cents,actor:s.actor,owner:s.owner,terminal:s.terminal,account,
           ...(s.card?{card:s.card.id}:{}),...(kind==='purchase'?{entry:s.entry}:{}),...(to?{to}:{}),
           ...Object.fromEntries((['order','alias','bill','line'] as const).flatMap(k=>input[k]===undefined?[]:[[k,input[k]]]))}
         const reason=denied()?'protected':service(s.terminal),allowed=reason===true?authority(s):reason
-        if(allowed!==true){finish(s,allowed);return refused(allowed)}
+        if(allowed!==true){finish(s,allowed);refusedCard(s.card,allowed,s.terminal);return refused(allowed)}
         if(!closes(...parties(terms)))return refused('closing')
         s.delivery=delivery&&structuredClone(delivery)
         s.draft=price(s,terms,s.delivery).quote
@@ -571,9 +653,24 @@ export function createBanking(ctx:Context,policy:Policy={}){
         const c=cards.get(input.card)
         if(s.ended||s.channel!=='remote'||authority(s)!==true||c?.person!==s.owner||c.status!=='active'||
           !merchants.has(input.merchant)||!text(input.order)||!whole(input.cents,1,limit))return undefined
-        const grant:PaymentGrant=Object.freeze({card:input.card,merchant:input.merchant,order:input.order,cents:input.cents})
+        const grant:PaymentGrant=Object.freeze({card:input.card,merchant:input.merchant,order:input.order,cents:input.cents,revision:current([holders.get(s.owner)!.chequing])[0][1]})
         payments.set(grant,{session:s})
         return grant
+      },
+      /** Let one operator collect under one agreement, or end that with zero cents. */
+      mandate(q:Agreement){
+        live()
+        if(busy||s.ended||denied())return refused(busy?'busy':s.ended??'protected')
+        const h=holders.get(s.owner)!,old=mandates.get(q.id)
+        if(!['remote','teller'].includes(s.channel))return refused('service')
+        if(authority(s)!==true)return refused('identity')
+        if(spender(h,s.actor))return refused(spender(h,s.actor)!)
+        if(!text(q.id)||!text(q.agreement)||!whole(q.cents,0,limit)||!whole(q.end)||old&&(old.person!==s.owner||old.merchant!==q.merchant))return refused('invalid')
+        if(!merchants.has(q.merchant))return refused('missing')
+        if(q.cents)mandates.set(q.id,{id:q.id,person:s.owner,merchant:q.merchant,agreement:q.agreement,cents:q.cents,end:q.end})
+        else mandates.delete(q.id)
+        ctx.checkpoint()
+        return {status:q.cents?'granted':'ended',durability:own}
       },
       /** Lock, unlock, cancel or replace a card, accept or drop the overdraft, or choose where transfers arrive. */
       control(q:Control){
@@ -602,13 +699,11 @@ export function createBanking(ctx:Context,policy:Policy={}){
           }else{
             const from={lock:['active'],unlock:['locked'],cancel:['awaiting','active','locked']}[q.type]
             if(!from.includes(card.status))return refused(card.status)
-            if(q.type==='cancel'&&!inventory(s.owner,{kind:'revoke',id:card.id,lock:lockOf(card)}))return refused('custody')
-            card.status=q.type==='lock'?'locked':q.type==='unlock'?'active':'cancelled'
-            if(q.type==='cancel')for(const other of [...sessions.values()])if(other.card?.id===card.id)finish(other,'card')
+            if(q.type==='cancel'){if(!revoke(card))return refused('custody')}
+            else card.status=q.type==='lock'?'locked':'active'
           }
           status=card.status
-          const alert={id:['card',card.id,status,now()].join('/'),subject:s.owner,kind:'card' as const,card:card.id,status:card.status,date:dateOf(now())}
-          alerts.set(alert.id,alert)
+          tell(card)
         }
         deliver();ctx.checkpoint()
         return {status,...(card?{card:card.id}:{}),durability:own}
@@ -631,13 +726,18 @@ export function createBanking(ctx:Context,policy:Policy={}){
     if(busy||sessions.has(place({terminal,channel,owner:q.owner??q.actor,actor:q.actor})))return {status:'busy' as const}
     if(bearer&&!card||channel==='atm'&&card!.kind!=='debit')return {status:'card' as const}
     if(channel==='merchant'&&!['tap','insert'].includes(q.entry!))return {status:'card' as const}
-    const owner=card?.person??q.owner??q.actor,h=holders.get(owner)
+    const owner=card?.person??q.owner??q.actor,h=member(owner),spot=terminals.get(terminal)
+    // Whoever holds the card receives the cash, so they need a purse too.
+    member(q.actor)
+    if(spot&&!stock(spot))return {status:'reserve' as const}
     if(!h)return {status:'account' as const}
     const s:Session={id:++serial,actor:q.actor,owner,terminal,channel,...(card?{card:{...card}}:{}),...(channel==='merchant'?{entry:q.entry}:{}),proof:q.proof,permitted:true,
       pass:{live:true,owner,accounts:new Set([h.chequing,h.savings])}}
     const allowed=authority(s)
-    if(allowed!==true)return {status:allowed}
+    if(allowed!==true){refusedCard(card,allowed,terminal);return {status:allowed}}
     sessions.set(place(s),s)
+    // The owner has reached the bank, so a loss they already knew about is reported before anything else happens.
+    if(!bearer&&s.actor===owner)for(const c of [...losses].map(k=>cards.get(k)!))if(c.person===owner&&revoke(c)){tell(c);ctx.checkpoint()}
     return {status:'open' as const,session:handle(s)}
   }
 
@@ -647,6 +747,86 @@ export function createBanking(ctx:Context,policy:Policy={}){
   }
   /** A shop learns the decision, without the customer's balances. */
   function slip({receipt,...rest}:Result):Result{return rest}
+  /** The shop's own staff, checked by the owner of its reader. */
+  function staffed(m:Merchant|undefined,actor:string,proof:unknown){
+    const open=m?service(m.id):'missing'
+    if(open!==true)return open
+    return ask(()=>providers.get(m!.id)!.verify({session:0,actor,owner:JSON.parse(m!.till)[0],terminal:m!.id,proof}),false)===true||'identity'
+  }
+  /** Settle a request that comes from a shop's system instead of a customer's session. */
+  function direct(terms:Terms,revision:number|undefined,bound:string){
+    const h=holders.get(terms.owner)!
+    if(revision!==undefined&&current([bound])[0][1]!==revision)return refused('stale')
+    if(!closes(h.person))return refused('closing')
+    const s:Session={id:0,actor:terms.actor,owner:h.person,terminal:terms.terminal,channel:terms.kind==='mandate'?'remote':'merchant',proof:undefined,permitted:true,
+      pass:{live:false,owner:h.person,accounts:new Set()}}
+    busy=true
+    let result:Result
+    try{
+      const plan=price(s,terms)
+      result=plan.quote.status==='refused'?refused(plan.quote.reason!):post(s,plan)
+    }finally{busy=false}
+    return slip(announce(result))
+  }
+  const works=(c:Card|undefined,person:string,use:'pay'|'atm')=>c?.status==='active'&&!revoked(c)&&
+    inv.access(person,c.id,lockOf(c),use,{minute:Math.floor(now()/60000)}).physical?c:undefined
+  /** Choose how a resident pays, or which machine they visit first. Nothing here moves money. */
+  function decide(person:string,intent:Intent,routine?:Routine){
+    live()
+    if(busy||denied())return {status:busy?'busy':'protected'}
+    const h=member(person)
+    if(!h)return {status:'missing'}
+    if(intent.kind==='loss'){
+      const c=cards.get(intent.card)
+      if(c?.person!==person)return {status:'card'}
+      if(c.status==='cancelled')return {status:'cancelled'}
+      const near=[...sessions.values()].find(s=>s.owner===person&&s.actor===person&&(s.channel==='remote'||s.channel==='teller')&&authority(s)===true)
+      if(near&&revoke(c))tell(c)
+      else losses.add(c.id)
+      ctx.checkpoint()
+      return {status:near?c.status:'waiting'}
+    }
+    const {cents,accepts,tender}=intent
+    if(!whole(cents,1,limit))return {status:'invalid'}
+    const minor=spender(h,person)
+    const own=balance(h.chequing),purse=purseOpen(person)?balance(h.cash):0,mine=(kind:Card['kind'])=>[...cards.values()].find(c=>c.person===person&&c.kind===kind&&c.status==='active')
+    const debit=works(mine('debit'),person,'pay'),credit=works(mine('credit'),person,'pay')
+    const can={debit:!minor&&!!debit&&own>=cents,cash:purse>=cents,credit:!minor&&!!credit&&room(h,'credit')>=cents}
+    const pick=[...(tender?[tender]:[]),'debit','cash','credit'].find((t):t is Tender=>accepts.includes(t as Tender)&&can[t as Tender])
+    if(pick)return {status:'pay',tender:pick,...(pick==='cash'?{}:{card:(pick==='debit'?debit:credit)!.id})}
+    if(!accepts.includes('cash')||minor)return {status:'abandon',reason:minor||'insufficient'}
+    // Only cash will do, so fetch the fewest twenties that cover the gap.
+    const need=Math.ceil((cents-purse)/note)*note,card=works(mine('debit'),person,'atm')
+    if(!card||!purseOpen(person))return {status:'abandon',reason:'card'}
+    if(need>machine.withdrawal)return {status:'abandon',reason:'limit'}
+    const open=[...terminals.values()].filter(t=>t.kind==='atm'&&t.services.includes('withdraw')&&service(t.id)===true).map(t=>t.id)
+    const trip=routine&&ask(()=>routine.routes(person,open),[]).filter(r=>open.includes(r.terminal)&&Number.isFinite(r.metres)&&r.metres>=0)
+      .sort((a,b)=>a.metres-b.metres||(a.terminal<b.terminal?-1:1))[0]
+    if(!trip)return {status:'abandon',reason:'route'}
+    const {quote}=overCounter({id:0,actor:person,owner:person,terminal:trip.terminal,channel:'atm',card,proof:undefined,permitted:true,pass:{live:false,owner:person,accounts:new Set()}},
+      {producer:id,serial:1,kind:'withdraw',cents:need,actor:person,owner:person,terminal:trip.terminal,account:h.chequing})
+    if(quote.status!=='ready'||quote.borrowed)return {status:'abandon',reason:quote.reason??'insufficient'}
+    const visit={person,terminal:trip.terminal,metres:trip.metres,cents:need}
+    if(!ask(()=>routine!.accept({...visit}),false))return {status:'abandon',reason:'declined'}
+    return {status:'visit',...visit,fee:quote.fee,card:card.id}
+  }
+  /** The resident has walked there. Everything is checked again at the machine. */
+  function arrive(visit:{person:string,terminal:string,cents:number,card:string},q:{producer:string,serial:number,proof:unknown}):Result{
+    const s=begin({actor:visit.person,terminal:visit.terminal,card:visit.card,proof:q.proof})
+    if(!('session' in s)||!s.session)return refused(s.status)
+    const quote=s.session.preview({producer:q.producer,serial:q.serial,kind:'withdraw',cents:visit.cents})
+    if(quote.status==='ready'&&'borrowed' in quote&&quote.borrowed){s.session.end('insufficient');return refused('insufficient')}
+    const result=s.session.contact()
+    s.session.end()
+    return result
+  }
+  /** Run one step of a robbery or a cash delivery without letting its listeners start another. */
+  function guarded<T>(step:()=>T){
+    live()
+    if(busy||denied())return {status:busy?'busy':'protected'}
+    busy=true
+    try{return step()}finally{busy=false;ctx.checkpoint()}
+  }
   function replay(q:{producer:string,serial:number},want:Partial<Terms>):Result|undefined{
     const old=outcomes.get(event(q))
     if(old)return Object.entries(want).every(([k,v])=>old.terms[k as keyof Terms]===v)?original(old):refused('conflict')
@@ -655,7 +835,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
   const api={
     begin,
     /** A shop charges the order its customer agreed to. Anything that differs from the grant pays nothing. */
-    order(q:{producer:string,serial:number,merchant:string,order:string,cents:number,delivery?:Delivery},grant:PaymentGrant):Result{
+    order(q:{producer:string,serial:number,merchant:string,order:string,cents:number,delivery?:Delivery,revision?:number},grant:PaymentGrant):Result{
       live()
       if(busy||denied())return refused(busy?'busy':'protected')
       closes()
@@ -668,6 +848,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
       if(allowed!==true)return refused(allowed)
       if(c.status!=='active'||revoked(c))return refused('card')
       if(stuck.has(s!.owner))return refused('closing')
+      if(q.revision!==undefined&&current([holders.get(s!.owner)!.chequing])[0][1]!==q.revision)return refused('stale')
       busy=true
       let result:Result
       try{
@@ -701,6 +882,43 @@ export function createBanking(ctx:Context,policy:Policy={}){
       }finally{busy=false}
       return slip(announce(result))
     },
+    /** Collect a payment the customer agreed to in advance. Only the named operator and agreement can use it, before it ends. */
+    collectMandate(q:{producer:string,serial:number,merchant:string,mandate:string,agreement:string,cents:number,revision?:number}):Result{
+      live()
+      if(busy||denied())return refused(busy?'busy':'protected')
+      const {producer,serial,merchant,agreement,cents}=q
+      const old=replay(q,{kind:'mandate',terminal:merchant,order:agreement,cents})
+      if(old)return slip(old)
+      const m=mandates.get(q.mandate),open=service(merchant)
+      if(!m||m.merchant!==merchant||m.agreement!==agreement)return refused('mandate')
+      if(now()>=m.end)return refused('expired')
+      if(cents>m.cents)return refused('excess')
+      if(open!==true)return refused(open)
+      const h=holders.get(m.person)!
+      return direct({producer,serial,kind:'mandate',cents,actor:m.person,owner:m.person,terminal:merchant,account:h.chequing,order:agreement},q.revision,h.chequing)
+    },
+    /** Pay a person from an operator's own funded account: winnings, a sale, a grant or a benefit. */
+    payout(q:{producer:string,serial:number,merchant:string,actor:string,proof:unknown,person:string,cents:number,order:string,revision?:number}):Result{
+      live()
+      if(busy||denied())return refused(busy?'busy':'protected')
+      const {producer,serial,merchant,person,cents,order}=q,m=merchants.get(merchant)
+      const old=replay(q,{kind:'payout',terminal:merchant,owner:person,cents,order})
+      if(old)return slip(old)
+      const open=staffed(m,q.actor,q.proof)
+      if(open!==true)return refused(open)
+      const h=member(person)
+      if(!h||!text(order))return refused('recipient')
+      return direct({producer,serial,kind:'payout',cents,actor:JSON.parse(m!.till)[0],owner:person,terminal:merchant,
+        account:h.receive==='savings'?h.savings:h.chequing,order},q.revision,m!.till)
+    },
+    decide,arrive,
+    /** The owner of a crime reports it, takes the cash and later clears it. One case covers every report of one act. */
+    incident(type:'start'|'take'|'clear',evidence:Start|Take|Clear):{status:string,case?:string,report?:string,taken?:number,left?:number|'missing'}{
+      return guarded(()=>type==='start'?response.start(evidence as Start):type==='take'?response.take(evidence as Take):response.clear(evidence as Clear))
+    },
+    incidents(){live();return response.history()},
+    /** A cash carrier fills or empties a machine or drawer. */
+    supply(q:Supply){return guarded(()=>response.supply(q))},
     /** Move a card waiting at a branch into its owner's wallet or pocket, during a session at that counter. */
     collect(grant:Grant,card:string){
       live()
@@ -739,9 +957,9 @@ export function createBanking(ctx:Context,policy:Policy={}){
     locations(city?:string){
       live()
       return [...terminals.values()].filter(t=>!city||t.city===city).map(t=>{
-        const state=denied()?'protected':service(t.id)
+        const state=denied()?'protected':service(t.id),{next}=opening(t,holidays,now())
         return {terminal:t.id,branch:t.branch,kind:t.kind,network:t.network,name:networks.get(t.network)!.name,municipality:t.city,
-          address:t.address,level:t.level,entrance:t.entrance,services:[...t.services],status:state===true?'open':state,
+          address:t.address,level:t.level,entrance:t.entrance,services:[...t.services],status:state===true?'open':state,next,
           reserved:sessions.has(t.id),...(t.reader?{reader:{...t.reader}}:{})}
       })
     },
@@ -754,7 +972,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
       for(const s of open)finish(s,reason)
       return !!open.length
     },
-    watch(subject:string,fn:(event:Update|Alert)=>void){
+    watch(subject:string,fn:(event:Update|Alert|Service)=>void){
       live()
       let set=watchers.get(subject)
       if(!set)watchers.set(subject,set=new Set())
@@ -767,7 +985,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
     register(source:string,revision:number,batch:Batch){
       live();check(!busy,'busy');check(text(source)&&whole(revision,1))
       check(!attached.has(source),'duplicate')
-      const {provider,...rows}=batch,hash=digest(rows),last=sources.get(source)
+      const {provider,witness,dispatch,...rows}=batch,hash=digest(rows),last=sources.get(source)
       check(!last||revision>=last[0],'stale')
       check(!last||revision!==last[0]||hash===last[1],'conflict')
       const all=new Map(networks)
@@ -776,6 +994,8 @@ export function createBanking(ctx:Context,policy:Policy={}){
         check(!all.has(n.id)||canonical(all.get(n.id))===canonical(n),'conflict')
         all.set(n.id,n)
       }
+      for(const h of rows.holidays??[])check(/^\d{4}-\d\d-\d\d$/.test(h))
+      for(const p of rows.residents??[])check(text(p.id)&&text(p.branch)&&all.has(p.institution)&&(p.age===undefined||whole(p.age,0,150))&&!residents.has(p.id),'conflict')
       const places=rows.locations??[],shops=rows.merchants??[],channels=rows.remotes??[],payees=rows.contacts??[]
       const added=[...places.map(t=>t.id),...shops.map(m=>m.id),...channels],served=rows.terminals??added
       const known=(t:string)=>terminals.has(t)||merchants.has(t)||remotes.has(t)
@@ -787,6 +1007,7 @@ export function createBanking(ctx:Context,policy:Policy={}){
         check([t.id,t.branch,t.city,t.address,t.entrance].every(text)&&['atm','teller'].includes(t.kind)&&Number.isSafeInteger(t.level))
         check(all.has(t.network),'conflict')
         check(Array.isArray(t.services)&&t.services.every(s=>['deposit','withdraw'].includes(s)))
+        check(t.hours===undefined||t.hours.length===7&&t.hours.every(h=>h===null||whole(h[0],0,1439)&&whole(h[1],h[0]+1,1440)))
         for(const n of [t.float,t.settlement])check(n===undefined||whole(n,0,limit))
         check(t.kind!=='atm'||(t.float??0)%note===0&&(t.float??0)<=machine.notes)
       }
@@ -794,26 +1015,31 @@ export function createBanking(ctx:Context,policy:Policy={}){
       const people=rows.people??[]
       for(const p of people)check(text(p.id)&&text(p.branch)&&all.has(p.institution)&&all.get(p.institution)!.kind!=='private'&&
         (p.age===undefined||whole(p.age,0,150))&&(p.guardian===undefined||text(p.guardian)))
+      const unanswered=response.attach({witness,dispatch,carriers:rows.carriers})
       attached.add(source);sources.set(source,[revision,hash])
+      for(const h of rows.holidays??[])holidays.add(h)
+      for(const p of rows.residents??[])residents.set(p.id,p)
       for(const [k,n] of all)networks.set(k,structuredClone(n))
       for(const t of places){
         terminals.set(t.id,structuredClone(t))
-        if(denied())continue
-        const box=reserve(t),base=t.kind==='atm'?machine:drawer
-        open(box.cassette,t.float??base.float);open(box.settlement,t.settlement??base.settlement);open(box.income)
+        if(!denied()&&!rows.lazy)stock(t)
       }
       for(const m of shops)merchants.set(m.id,{...m})
       for(const t of channels)remotes.add(t)
       if(provider)for(const t of served)providers.set(t,provider)
       for(const p of people)enroll(p)
       for(const c of payees)contacts.set(c.alias,{...c,revision:++revision})
+      // A dispatcher that has just connected hears about every case still waiting.
+      if(dispatch&&!denied())guarded(response.flush)
       ctx.checkpoint()
       let on=true
       return ()=>{
         if(!on)return
         on=false
         if(ctx.signal.aborted)return
-        attached.delete(source)
+        attached.delete(source);unanswered()
+        for(const h of rows.holidays??[])holidays.delete(h)
+        for(const p of rows.residents??[])residents.delete(p.id)
         const gone=new Set([...provider?served:[],...added])
         for(const t of gone){
           for(const s of [...sessions.values()])if(s.terminal===t)finish(s,'unloaded')
@@ -842,8 +1068,8 @@ export function createBanking(ctx:Context,policy:Policy={}){
     holders:[...holders.values()],cards:[...cards.values()],
     outcomes:[...outcomes.values()].filter(o=>settled.has(o.sequence)),
     notices:[...notices.values()].filter(n=>settled.has(n.sequence)),
-    accruals:kept,
-    alerts:[...alerts.values()].filter(a=>a.kind==='card'||kept.some(k=>k.person===a.subject&&k.kind===a.line&&k.closed>=a.date))
+    accruals:kept,mandates:[...mandates.values()],incidents:response.save(),losses:[...losses],
+    alerts:[...alerts.values()].filter(a=>a.kind==='card'||a.kind==='access'||kept.some(k=>k.person===a.subject&&k.kind===a.line&&k.closed>=a.date))
   })
   let wait=0
   /** Close the books at midnight even when nobody is banking. */
@@ -852,7 +1078,10 @@ export function createBanking(ctx:Context,policy:Policy={}){
     if(wait>0||busy||denied())return
     wait=1
     closes()
-    if(deliver())ctx.checkpoint()
+    busy=true
+    const sent=response.flush()
+    busy=false
+    if(deliver()||sent)ctx.checkpoint()
     acknowledge()
   }
   return {service:api,update:tick,...(locked?{}:{save})}

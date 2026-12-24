@@ -1,4 +1,5 @@
 import type {Batch,Location} from './index.ts'
+import {campusHours} from './coverage.ts'
 
 /** Pose in the lower level of the building named by `room`, in that room's own metres. */
 const at=(i:number)=>({room:'SLC',level:0,x:-9.471+1.431*i,z:-11.088})
@@ -11,7 +12,7 @@ export const campus:Batch={
   networks:[{id:'laurel-ledger',name:'Laurel Ledger Bank',kind:'bank'}],
   locations:[
     ...[0,1,2].map(i=>({...slc,id:'laurel-slc-atm-'+(i+1),kind:'atm' as const,reader:at(i)})),
-    {...slc,id:'laurel-slc-teller-1',kind:'teller'}
+    {...slc,id:'laurel-slc-teller-1',kind:'teller',hours:campusHours}
   ]
 }
 export const player={id:'player',age:21,institution:'laurel-ledger',branch:'laurel-slc'}
