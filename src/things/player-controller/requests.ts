@@ -6,7 +6,7 @@ import {legacy,type Gaits} from './drive.ts'
 export type Request={owner:string,token:string,session:number,generation:number,step:number}
 export type Destination={feet:Vec,heading:number,level?:number,defer?:boolean,swim?:boolean,velocity?:Vec}
 export type Coating={
-  owner:'ice-and-snow-footing'|'wading-and-mud',id:string,part:string,revision:number,
+  owner:'ice-and-snow-footing'|'wading-and-mud'|'ground-material-behaviour',id:string,part:string,revision:number,
   acceleration:number,traction:number,cap:number
 }
 export type Result={ok:true}|{ok:false,reason:string}
@@ -30,21 +30,30 @@ export class Profiles {
     return ()=>{if(this.nominal===profile)this.nominal=legacy}
   }
   apply(q:Coating){
-    if(!q.id||!['ice-and-snow-footing','wading-and-mud'].includes(q.owner)||
+    if(!q.id||!['ice-and-snow-footing','wading-and-mud','ground-material-behaviour'].includes(q.owner)||
       ![q.acceleration,q.traction,q.cap].every(valid))return reject('invalid coating')
+    // The plain ground yields to an item that owns this footing.
+    if(q.owner==='ground-material-behaviour'){
+      for(const c of this.coatings.values())
+        if(c.owner!==q.owner&&c.part===q.part&&c.revision===q.revision)return reject('held by '+c.owner)
+    }else this.drop('ground-material-behaviour')
     this.coatings.set(q.owner+'/'+q.id,freeze({...q}))
     return accepted
   }
   clear(){this.coatings.clear()}
+  drop(owner:Coating['owner']){for(const [id,c] of this.coatings)if(c.owner===owner)this.coatings.delete(id)}
   read(part?:string,revision?:number){
-    if(!this.coatings.size)return this.nominal
+    const {winner,cap}=this.winner(part,revision)
+    return winner?{...this.nominal,cap,acceleration:winner.acceleration*winner.traction}:this.nominal
+  }
+  winner(part?:string,revision?:number){
     let winner:Coating|undefined,cap=Infinity
     for(const [id,c] of this.coatings){
       if(c.part!==part||c.revision!==revision){this.coatings.delete(id);continue}
       cap=Math.min(cap,c.cap)
       if(!winner||c.traction<winner.traction||c.traction===winner.traction&&id<winner.owner+'/'+winner.id)winner=c
     }
-    return winner?{...this.nominal,cap,acceleration:winner.acceleration*winner.traction}:this.nominal
+    return {winner,cap}
   }
 }
 

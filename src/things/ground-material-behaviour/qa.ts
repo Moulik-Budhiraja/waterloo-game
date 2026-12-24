@@ -11,6 +11,7 @@ import {shoe} from '../../sound.ts'
 import {random} from '../../geo.ts'
 import type {Holds} from './replace.ts'
 import type {GroundMaterials} from './thing.ts'
+import type {PlayerController} from '../player-controller/controller.ts'
 
 // Marker colours for the test control only. The game never draws them.
 const colours:Readonly<Record<Kind,number>>={
@@ -38,7 +39,7 @@ type Game={
 const tick=1/60
 
 export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
-  {kinds,refine,replace,onStep}:GroundMaterials,holder:Holds['holder'],footsteps:Pick<Steps,'restart'>){
+  {kinds,refine,replace,onStep}:GroundMaterials,holder:Holds['holder'],footsteps:Pick<Steps,'restart'>,controller:PlayerController){
   const {player:p,controls,signal,scene,people,sound}=ctx
   const game=()=>(window as unknown as {walk:Game}).walk
   let marks:InstancedMesh<CircleGeometry,MeshBasicMaterial>|undefined
@@ -92,6 +93,8 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
   const trace=()=>({time,position:[p.x,p.y,p.z],speed:p.speed,steps:steps.map(s=>({...s}))})
   const api={
     kinds,refine,replace,onStep,
+    // The live movement owner, so a check can read or outbid a coating.
+    controller,
     at(contact?:Contact){return contact?ground.at(contact):standing()},
     force(value?:{kind?:Kind}){
       if(value?.kind!==undefined&&!isKind(value.kind))throw Error('Unknown ground kind '+value.kind)

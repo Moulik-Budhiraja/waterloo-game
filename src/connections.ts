@@ -38,6 +38,9 @@ export class Connections {
   mobile?:ReturnType<typeof import('./things/phone-network-and-numbers/live.ts').mobile>
   remote(){return this.mobile?.remote()??true}
   perception?:import('./things/perception/actions.ts').Actions
+  // Set by ground-material-behaviour. Share of the usual reach at which the
+  // player's last step is heard, or undefined where the ground says nothing.
+  stepCarry?:()=>number|undefined
   numbers?:{
     offer:(target:string|number,origin:'books'|'job'|'meeting')=>(()=>import('./things/phone-network-and-numbers/network.ts').Receipt|undefined)|undefined
     finish:(receipt?:import('./things/phone-network-and-numbers/network.ts').Receipt)=>string

@@ -1,5 +1,7 @@
-// Milestone 1 to 3 acceptance checks of design/specs/ground-material-behaviour.md.
-// node tools/things/ground-material-behaviour/check.mjs OUTPUT [1] [2] [3] [extra] [4] [5] [6] [weather] [cost] [7] [8] [9] [steps]
+// Milestone 1 to 4 acceptance checks of design/specs/ground-material-behaviour.md.
+// node tools/things/ground-material-behaviour/check.mjs OUTPUT [1] [2] [3] [extra] [4] [5] [6] [weather] [cost] [7] [8] [9] [steps] [10] [11] [12] [ends] [same]
+// `same` only records how the player moves on firm dry ground. Run it here and
+// on a copy without the change, then compare the two same.json files.
 // CHANNEL=chromium uses Playwright's own browser where Chrome is not installed.
 // Each named check writes OUTPUT/NAME.json, so a run can be resumed in parts.
 import {withViewBuild} from '../../build.mjs'
@@ -550,7 +552,260 @@ const checks={
     console.log('restart',JSON.stringify(r.restart))
     assert.deepEqual(r.restart.slice(0,3),[true,0,true]);assert(r.restart[3].length>=2&&r.restart[3].every(k=>k==='gravel'))
     return r
+  },
+  async 10(page,shot,open){
+    await open(JANUARY,540)
+    await arrive(page,poses.LOT)
+    const r={}
+    for(const [name,global,up,down,far] of [['dry',null,.3,.2,.58],['ice',{ice:1},1.5,1,2.9],['wetice',{ice:1,wetness:1},2,1.33,3.87],['snow',{snowDepthM:.05},.43,.29,.83]]){
+      await pin(page,global)
+      const run=script=>page.evaluate(ran,[poses.LOT,[{t:0,forward:1,run:1},{t:3,forward:0}],script])
+      r[name]={...await run(6),up,down,far}
+      await shot('10-'+name+'-stopped')
+      // The same run stopped at the moment the keys are let go.
+      await run(3.1);await shot('10-'+name)
+      await pin(page,null)
+      const {track,...rest}=r[name]
+      console.log(name,JSON.stringify(rest))
+    }
+    await open(JUNE,720)
+    for(const [name,v] of Object.entries(r)){
+      near(v.rise,v.up,.05,name+' rise');near(v.stop,v.down,.05,name+' stop');near(v.slide,v.far,.15,name+' distance')
+      assert(!v.fell&&v.top>5.799,name)
+    }
+    return r
+  },
+  async 11(page,shot){
+    const r=await page.evaluate(async([sand,view])=>{
+      const q=walk.groundFeel,go=async(script,seconds,each)=>{
+        await q.reset(sand,138);q.script(script)
+        const track=[]
+        for(let i=0;i<Math.round(seconds*60);i++){each?.(i);q.advance(1/60);track.push([walk.p.x,walk.p.z,walk.p.speed,q.at()?.kind])}
+        return track
+      }
+      const paced=await go([{t:0,forward:1}],2)
+      const freed=await go([{t:0,forward:1,run:1}],2,i=>{if(i===72)q.force({kind:'concrete'})})
+      q.force()
+      const run=await go([{t:0,forward:1,run:1}],2)
+      q.view(...view,55);walk.update(0,true);walk.render()
+      return {paced,freed,run,steps:q.trace().steps.map(s=>s.kind)}
+    },[poses.SAND,[[-690,23,-505],[-707,15,-528]]])
+    await shot('11-wide',false)
+    await page.evaluate(()=>walk.groundFeel.clear())
+    const speeds=v=>v.slice(30).map(t=>t[2])
+    const freed=r.freed.findIndex((t,i)=>i>=72&&t[2]>=5.8-1e-3)
+    const result={run:[Math.min(...speeds(r.run)),Math.max(...speeds(r.run))],walk:[Math.min(...speeds(r.paced)),Math.max(...speeds(r.paced))],
+      kinds:[...new Set(r.run.map(t=>t[3]))],before:r.freed[71][2],freedAfter:(freed-71)/60,steps:r.steps}
+    console.log(JSON.stringify(result))
+    assert(result.run.every(v=>Math.abs(v-4.8)<=.05));assert(result.walk.every(v=>Math.abs(v-1.93)<=.01))
+    near(result.before,4.8,.05,'before');assert(freed>0&&result.freedAfter<=.3);assert.deepEqual(result.kinds,['sand'])
+    return {...result,track:r}
+  },
+  async 12(page,shot){
+    const r=await page.evaluate(async pose=>{
+      const q=walk.groundFeel,{city,p}=walk,{service}=city.perception,out={reach:{}},probe=service.probe
+      let heard
+      const follow=()=>{
+        service.probe=function(o,e,...rest){heard=e.sound;return probe.call(this,o,e,...rest)}
+        try{city.perception.following({id:-1,x:p.x,y:p.y,z:p.z+4,a:0})}finally{service.probe=probe}
+        return [heard.kind,heard.R??null]
+      }
+      for(const kind of ['gravel','sand','carpet','asphalt']){
+        await q.reset(pose,138);q.force({kind})
+        const none=follow()
+        q.script([{t:0,forward:1,run:1}])
+        while(!q.trace().steps.some(s=>s.gait==='run'))q.advance(1/60)
+        out.reach[kind]=[none,follow()]
+      }
+      // Running on ice, one jump at 1 s.
+      await q.reset(pose,138);q.force({kind:'ice'})
+      q.script([{t:0,forward:1,run:1},{t:1,forward:1,run:1,jump:1},{t:1.02,forward:1,run:1}])
+      out.jump=[]
+      for(let i=0;i<150;i++){
+        q.advance(1/60)
+        const c=q.controller.coated
+        out.jump.push([p.grounded,c?[c.owner,c.acceleration]:null,follow()[1]])
+      }
+      out.landings=q.trace().steps.filter(s=>s.landing).length
+      // A second owner slips the player on ice, on every new contact.
+      await q.reset(pose,138);q.force({kind:'ice'})
+      const c=q.controller,send=c.coating,parts=new Set()
+      let n=0,key='',mine=[]
+      const slip=({part,revision})=>send.call(c,{owner:'ice-and-snow-footing',token:'check/'+n++,id:'check',session:c.session,generation:c.generation,
+        step:c.readMotion().step,part,revision,acceleration:1,traction:.1,cap:9})
+      const off=c.onMotion(e=>{
+        const on=e.after.history,now=on.part+'/'+on.revision
+        parts.add(now);if(now!==key){key=now;slip(on)}
+      })
+      q.advance(.1)
+      c.coating=r=>{mine.push([r.part,r.acceleration]);return send.call(c,r)}
+      out.owners=[]
+      try{
+        q.script([{t:0,forward:1,run:1}])
+        for(let i=0;i<120;i++){q.advance(1/60);out.owners.push(c.coated?.owner??null)}
+      }finally{off();delete c.coating}
+      Object.assign(out,{parts:[...parts],mine,slow:p.speed})
+      return out
+    },poses.LOT)
+    console.log(JSON.stringify({...r,jump:undefined,owners:[...new Set(r.owners)]}))
+    const at=(k,i)=>r.reach[k][i]
+    for(const [k,R] of [['gravel',18],['sand',6],['carpet',4.8],['asphalt',12]]){
+      assert.equal(at(k,0)[1],null,k);assert.equal(at(k,1)[0],'run');near(at(k,1)[1],R,1e-9,k)
+    }
+    const air=r.jump.filter(v=>!v[0]),down=r.jump.slice(r.jump.findLastIndex(v=>!v[0])+1)
+    console.log('air',air.length,JSON.stringify(air[0]),'down',JSON.stringify(down.slice(0,3)))
+    assert(air.length>20&&air.every(v=>v[1]===null&&v[2]===null));assert.equal(r.landings,1)
+    // On the frame of a new contact the coating is queued for the next solve.
+    r.queued=down.filter(v=>!v[1]).length
+    assert(down.length>10&&down.every((v,i)=>v[1]?v[1][0]==='ground-material-behaviour'&&v[1][1]===.2:i===down.length-1||down[i+1][1]))
+    near(down[0][2],12*.9,1e-9,'landing reach')
+    assert(r.owners.every(o=>o==='ice-and-snow-footing'));near(r.slow,5.8*2/3,.12,'their response alone')
+    assert.deepEqual(r.mine,[])
+    return r
+  },
+  // Beyond the spec: the ways off a surface in ordinary play.
+  async ends(page,shot,open){
+    const r={}
+    const helpers=()=>{
+      window.key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code}))
+      window.state=()=>{const c=walk.groundFeel.controller.coated;return {coated:c?[c.owner,+c.acceleration.toFixed(3),c.cap]:null,carry:walk.city.stepCarry?.()??null}}
+    }
+    await page.evaluate(helpers)
+    // Over the edge of the sand court with the run key held.
+    r.edge=await page.evaluate(async([x,z,yaw])=>{
+      const q=walk.groundFeel,{p}=walk
+      await q.reset([x,z,yaw,.18],138);q.script([{t:0,forward:1,run:1}])
+      const rows=[]
+      for(let i=0;i<600;i++){q.advance(1/60);rows.push([q.at()?.kind??null,+p.speed.toFixed(4),state().carry,p.x,p.z])}
+      return rows
+    },poses.SAND)
+    const from=r.edge.findIndex((v,i)=>i>30&&v[0]&&v[0]!=='sand'),full=r.edge.findIndex((v,i)=>i>=from&&v[1]>=5.799)
+    console.log('edge',from,full,JSON.stringify(r.edge.slice(from-2,from+8)))
+    // Snow that the game's own weather laid, then a door opened with E.
+    await arrive(page,poses.LOT)
+    r.snow=await page.evaluate(()=>{
+      const env=walk.environmentQA,clock=walk.clockQA.live()
+      walk.clockQA.unpin()
+      env.replacePins('sky-check',{precipitation:'snow',rateMmH:8,celsius:-5});env.refresh();clock.step(1320);env.refresh()
+      const {snowDepthM,wetness,response}=walk.groundFeel.at()
+      return {snowDepthM,wetness,response}
+    })
+    console.log('snow',JSON.stringify(r.snow))
+    r.door=await page.evaluate(async()=>{
+      const q=walk.groundFeel,{p}=walk,tried=[]
+      for(const l of walk.plan.layouts.filter(l=>l.b.visit&&l.b.ref==='MC')){
+        // Start beyond the canopy, where the snow really lies.
+        for(const [i,d] of l.doors.slice(0,3).entries())for(const s of [1,-1])for(const far of [14,11,8,6]){
+          const x=d.x+s*far*Math.sin(d.yaw),z=d.z+s*far*Math.cos(d.yaw)
+          try{await q.reset([x,z,d.yaw+(s>0?0:Math.PI),.18],138)}catch{continue}
+          q.advance(.1)
+          if(walk.rooms.active||!state().coated)continue
+          q.script([{t:0,forward:1}])
+          const rows=[]
+          for(let n=0;n<900&&!(rows.length>90&&rows.at(-60)[0]);n++){
+            q.advance(1/60)
+            if(n%40===30&&Math.hypot(p.x-d.x,p.z-d.z)<3.5){key('KeyE',true);key('KeyE',false)}
+            const {coated,carry}=state()
+            rows.push([walk.rooms.active?.l.b.ref??null,coated,carry,+p.speed.toFixed(3)])
+          }
+          tried.push([l.b.ref,i,s,far,!!walk.rooms.active])
+          if(walk.rooms.active)return {tried,rows}
+        }
+      }
+      return {tried}
+    })
+    await shot('ends-door')
+    const inside=r.door.rows?.findIndex(v=>v[0])??-1
+    console.log('door',JSON.stringify(r.door.tried),inside,JSON.stringify(r.door.rows?.slice(Math.max(0,inside-2),inside+4)))
+    await open(JUNE,720)
+    await page.evaluate(helpers)
+    // Beside a parked car on pinned snow, in and out again.
+    await pin(page,{snowDepthM:.05})
+    r.car=await page.evaluate(async pose=>{
+      const q=walk.groundFeel,{p,city}=walk,{drive}=city,rows=[]
+      await q.reset(pose,138);q.script([{t:0,forward:1,run:1},{t:1,forward:0}]);q.advance(2)
+      rows.push(['before',state()])
+      const cars=[]
+      for(let x=-80;x<80;x+=8)for(let z=-1010;z<-890;z+=8)for(const c of drive.map.at(x,z)??[])if(c.parking&&!cars.includes(c))cars.push(c)
+      cars.sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))
+      for(const c of cars.slice(0,12)){
+        const x=c.x-1.7*Math.cos(c.a),z=c.z+1.7*Math.sin(c.a)
+        try{await q.reset([x,z,c.a-Math.PI/2,.18],138)}catch{continue}
+        q.advance(.5)
+        rows.push(['beside',state(),drive.nearby(p,c)===c])
+        if(drive.nearby(p,c)!==c)continue
+        // What E runs at a car door, then the answer that rents the car.
+        city.vehicle(c)
+        const answer=[...document.querySelectorAll('#phonePanel button')].find(b=>/keys/i.test(b.textContent))
+        answer?.click();q.advance(.1)
+        rows.push(['rented',!!drive.car,answer?.textContent??null])
+        // The driving code's own call, where the shop side says no.
+        if(!drive.car)rows.push(['entered',drive.enter(c,p,city.cam)])
+        if(!drive.car)continue
+        q.advance(1/60);rows.push(['inside',state()]);q.advance(1);rows.push(['inside 1 s',state(),!!drive.car])
+        city.leave();if(drive.car)drive.park(p,city.cam);q.advance(.2);rows.push(['out',state(),!!drive.car])
+        return rows
+      }
+      return rows
+    },poses.LOT)
+    for(const v of r.car)console.log('car',JSON.stringify(v))
+    // The item stops under a player who stands on snow, and starts again.
+    r.stop=await page.evaluate(async pose=>{
+      const q=walk.groundFeel
+      await q.reset(pose,138);q.script([{t:0,forward:1}]);q.advance(1)
+      const c=q.controller,on=state()
+      walk.things.stop()
+      const off=[c.coated??null,walk.city.stepCarry===undefined]
+      await walk.things.restart()
+      walk.environmentQA.replacePins('ground-feel',{global:{snowDepthM:.05}})
+      const n=walk.groundFeel
+      await n.reset(pose,138);n.script([{t:0,forward:1}]);n.advance(1)
+      return {on,off,again:state()}
+    },poses.LOT)
+    console.log('stop',JSON.stringify(r.stop))
+    await pin(page,null)
+    assert(from>0&&full-from<=12,'edge '+from+' '+full)
+    assert(inside>0,'no door opened')
+    assert(r.door.rows.slice(0,inside-1).some(v=>v[1]?.[1]<.8))
+    assert(r.door.rows.slice(inside+1).every(v=>v[1]===null))
+    assert(r.door.rows.slice(inside).every(v=>v[2]===null||v[2]===1))
+    const row=k=>r.car.find(v=>v[0]===k)
+    assert.deepEqual(row('before')[1].coated?.slice(0,2),['ground-material-behaviour',.7]);near(row('before')[1].carry,1.1,1e-9,'carry')
+    for(const k of ['inside','inside 1 s'])assert.deepEqual(row(k)[1],{coated:null,carry:null},k)
+    assert(row('inside 1 s')[2]&&!row('out')[2]);assert.equal(row('out')[1].coated?.[1],.7)
+    assert.equal(r.stop.on.coated[1],.7);assert.deepEqual(r.stop.off,[null,true]);assert.equal(r.stop.again.coated[1],.7)
+    return r
+  },
+  async same(page){
+    const r=await page.evaluate(async poses=>{
+      const q=walk.groundFeel,{p}=walk,all={}
+      const script=[{t:0,forward:1},{t:1,forward:1,run:1},{t:2,forward:1,run:1,jump:1},{t:2.05,forward:1,run:1},{t:3.2,forward:0},{t:3.7,forward:1,right:1,run:1},
+        {t:4.2,forward:-1,run:1},{t:4.7,right:-1},{t:5.1,forward:0,jump:1},{t:6,forward:1,run:1},{t:6.4,forward:0}]
+      for(const name of ['LOT','PAVERS','GRAVEL','WOOD','F']){
+        await q.reset(poses[name],138);q.script(script)
+        const x=p.x,z=p.z,rows=[]
+        for(let i=0;i<450;i++){q.advance(1/60);rows.push([p.x,p.y,p.z,p.vx,p.vy,p.vz,p.speed,p.heading,p.phase,+p.grounded])}
+        all[name]={from:[x,z],rows,steps:q.trace().steps.map(s=>[s.frame,s.kind,s.seed])}
+      }
+      return all
+    },poses)
+    for(const [k,v] of Object.entries(r))console.log(k,v.steps.length,JSON.stringify(v.rows.at(-1)))
+    return r
   }
+}
+// A scripted run and the stop after it, timed on the test clock.
+async function ran([pose,script,seconds]){
+  const q=walk.groundFeel,{p}=walk
+  await q.reset(pose,138);q.script(script)
+  const track=[]
+  let fell=false
+  for(let i=0;i<Math.round(seconds*60);i++){
+    q.advance(1/60);track.push([p.x,p.z,p.speed])
+    fell||=!!walk.phys.bodies.falls?.player||!p.grounded
+  }
+  const rise=(track.findIndex(t=>t[2]>=5.8-1e-3)+1)/60,go=Math.round(script[1].t*60)
+  const end=track.findIndex((t,i)=>i>=go&&t[2]<1e-3),a=track[go-1],b=track[end]
+  return {rise,stop:(end+1-go)/60,slide:b&&Math.hypot(b[0]-a[0],b[1]-a[1]),top:Math.max(...track.map(t=>t[2])),fell,feel:q.at(),track}
 }
 // The sound button is the click a browser wants before it plays anything. A
 // click on the scene would throw a punch, which holds off the next jump.

@@ -36,9 +36,9 @@ export class Actions{
   return !!this.service.probe(this.pose(w),{...base,points:[point(r,'injury',.25)]}).visible
  }
  following(w:Resident){
-  const p=this.city.p
+  const p=this.city.p,kind=p.running>.5?'run':'walk',carry=this.city.stepCarry?.()
   const f=this.service.probe(this.pose(w),{...base,points:[point(p,'torso'),this.face(p,p.heading)],
-   sound:{x:p.x,y:p.y+.1,z:p.z,kind:p.running>.5?'run':'walk'}})
+   sound:{x:p.x,y:p.y+.1,z:p.z,kind,...(carry===undefined?{}:{R:(kind==='run'?12:6)*carry})}})
   return {noticed:!!(f.visible||f.heard),known:identified(f)}
  }
  private audience(){

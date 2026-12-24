@@ -570,6 +570,10 @@ export class PlayerController {
     return this.command(r,()=>r.part===this.checkpoint?.part&&r.revision===this.checkpoint.revision?
       this.profiles.apply(r):reject('wrong contact'))
   }
+  // The coating that decides the present contact, if any.
+  get coated(){return this.profiles.winner(this.checkpoint?.part,this.checkpoint?.revision).winner}
+  // Takes back an owner's coatings before the next step, after any it sent.
+  uncoat(owner:Coating['owner']){this.proposals.enqueue(()=>this.profiles.drop(owner))}
   resize(r:Request&{shape:Posture}){
     return this.command(r,()=>{
       if(!posture(r.shape))return reject('shape')

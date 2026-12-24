@@ -9,6 +9,8 @@ import {table,type Row} from './feel.ts'
 import {createHolds,type Holds} from './replace.ts'
 import {createResolver,type Contact,type Feel,type Reader} from './resolve.ts'
 import {createSteps,type Steps} from './steps.ts'
+import {createCarry,createFooting} from './footing.ts'
+import type {PlayerController} from '../player-controller/controller.ts'
 import {groundFeel} from './qa.ts'
 
 export type {Contact,Feel,Reader,Refinement,Source} from './resolve.ts'
@@ -32,7 +34,7 @@ const local=new WeakMap<object,ReturnType<typeof groundFeel>>()
 export const groundFeelQA=(city:object)=>local.get(city)
 
 export default {
-  id:'ground-material-behaviour',requires:['ground-surfaces','surface-weather-layer'],
+  id:'ground-material-behaviour',requires:['ground-surfaces','surface-weather-layer','player-controller'],
   setup(ctx){
     const {ground,plan,player:p,sound}=ctx
     const surfaces=ctx.get<Surfaces>('ground-surfaces')
@@ -50,7 +52,15 @@ export default {
     const steps=createSteps({at:resolver.at,held:()=>!!holds.holder('foot-layer'),
       report:(message,error)=>console.error(message,error)})
     sound.ground=steps.strike
+    const {city,rooms,physics}=ctx,controller=ctx.get<PlayerController>('player-controller')
+    const carried=()=>!!physics.riding||!!city.drive.car
+    const footing=createFooting(controller,{at:resolver.at,carried,contact:()=>({room:rooms.active,body:p,time:p.elapsed})})
+    const carry=createCarry(()=>[controller.generation,rooms.active],()=>p.grounded&&!p.swimming&&!p.mantle&&!carried())
+    steps.onStep(ctx.id,s=>carry.step(s.feel))
+    city.stepCarry=carry.share
     ctx.onCleanup(()=>{
+      footing.stop();carry.stop()
+      if(city.stepCarry===carry.share)city.stepCarry=undefined
       if(sound.ground===steps.strike)sound.ground=undefined
       steps.stop();resolver.stop();holds.stop()
     })
@@ -60,10 +70,11 @@ export default {
         if(!p.grounded&&!p.swimming)return null
         return resolver.at({x:p.x,y:p.y,z:p.z,room:ctx.rooms.active,body:p,time:p.elapsed,moving:p.speed>.04})
       }
-      const qa=groundFeel(ctx,resolver,standing,service,holds.holder,steps)
+      const qa=groundFeel(ctx,resolver,standing,service,holds.holder,steps,controller)
       local.set(ctx.city,qa)
       ctx.onCleanup(()=>{local.delete(ctx.city);qa.clear()})
     }
-    return {service}
+    // A flight or a drive between two questions also ends the last step.
+    return {service,update(){carry.share()}}
   }
 } satisfies Thing
