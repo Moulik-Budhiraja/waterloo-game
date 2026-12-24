@@ -1,0 +1,78 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import thing from '../src/things/touch-hud-layout/thing.ts'
+import {aim,boundary,boxes,reachable,roles,rows,safeEdges,solve,top} from '../src/things/touch-hud-layout/layout.ts'
+import {touchMessages} from '../src/things/touch-hud-layout/messages.ts'
+import {overlaps} from '../src/things/ui-framework/index.ts'
+
+const edges=(w,h)=>({left:0,top:0,right:w,bottom:h}),none=edges(0,0)
+function fit(w,h,inset=none,extra=[],lift=0){
+  const all=edges(w,h),safe=safeEdges(all,all,all,inset)
+  const credit={x:safe.left,y:safe.bottom-16.1875-lift,width:160,height:16.1875},upper=top(safe)
+  const place={x:safe.left,y:safe.top,width:safe.right-safe.left-104,height:24}
+  const query={safe,credit,game:all,landscape:w>h,height:h,obstacles:[upper.pause,upper.audio,place,...extra]}
+  return {safe,query,found:solve(query)}
+}
+const at=(r,x,y)=>assert.deepEqual([r.x,r.y],[x,y])
+
+test('dependencies and bilingual controls',()=>{
+  assert.equal(thing.id,'touch-hud-layout')
+  assert.deepEqual(new Set(thing.requires),new Set(['ui-framework','interaction-arbitration','localized-text-system','hud-core-readouts']))
+  for(const m of touchMessages)assert(m['en-CA']&&m['fr-CA'])
+})
+test('the three worked layouts match the specification',()=>{
+  const a=fit(320,480).found
+  assert.equal(a.row,0);assert.equal(a.limit,443)
+  at(a.boxes.stick,12,329);at(a.boxes.radar,12,221);at(a.boxes.jump,240,375);at(a.boxes.sprint,188,399);at(a.boxes.phone,136,399)
+  at(a.boxes.primary,188,323);at(a.boxes.interact,188,271);at(a.boxes.auxiliary,136,347);at(a.boxes.look,136,271)
+  const b=fit(480,320).found
+  assert.equal(b.row,1);assert.equal(b.limit,283)
+  at(b.boxes.stick,12,193);at(b.boxes.radar,12,105);at(b.boxes.jump,410,225);at(b.boxes.primary,348,173);at(b.boxes.interact,348,121)
+  const c=fit(768,1024).found
+  assert.equal(c.row,0);at(c.boxes.radar,12,765);at(c.boxes.phone,584,943);at(c.boxes.interact,636,815)
+})
+test('one more pixel of credit keeps the aim gap and two choose the next row',()=>{
+  assert.equal(fit(320,480,none,[],1).found.row,0)
+  assert.equal(fit(320,480,none,[],2).found.row,1)
+})
+test('insets apply once and narrow safe widths step down to no fit',()=>{
+  const cases=[[24,36,24,34,2],[40,12,40,12,3],[60,12,60,12,4]]
+  for(const [left,t,right,bottom,row] of cases)assert.equal(fit(320,480,{left,top:t,right,bottom}).found.row,row)
+  assert.equal(fit(320,480,{left:24,top:36,right:24,bottom:34}).found.limit,421)
+  assert.equal(fit(320,480,{left:60,top:12,right:61,bottom:12}).found,undefined)
+  const wide=fit(480,320,{left:44,top:12,right:44,bottom:34})
+  assert.equal(wide.safe.right,436);assert.equal(wide.found.limit,261);assert.equal(wide.found.row,2)
+  assert.deepEqual([0,12,34].map(n=>safeEdges(edges(320,480),edges(320,480),edges(320,480),{...none,left:n}).left),[12,12,34])
+})
+test('a nearer visual edge keeps its own margin and bad measurements are rejected',()=>{
+  const all=edges(320,480),s=safeEdges(all,{left:20.5,top:0,right:300.5,bottom:300},all,{...none,left:24,bottom:34})
+  assert.deepEqual(s,{left:33,top:12,right:288,bottom:288})
+  assert.equal(safeEdges(all,{...all,right:NaN},all,none),undefined)
+  assert.equal(safeEdges(all,edges(20,20),all,none),undefined)
+  assert.equal(boundary(s),288)
+  assert.equal(boundary(s,{x:0,y:0,width:0,height:0}),288)
+})
+test('every row keeps 44 px, separation, aim clearance and reach in every size that it accepts',()=>{
+  let seen=new Set()
+  for(let w=200;w<=1100;w+=15)for(let h=200;h<=1100;h+=15){
+    const {safe,query,found}=fit(w,h)
+    if(!found)continue
+    seen.add(found.row)
+    const list=roles.map(k=>found.boxes[k])
+    assert(list.every(r=>r.width>=44&&r.height>=44&&r.x>=safe.left&&r.y>=safe.top&&r.x+r.width<=safe.right&&r.y+r.height<=found.limit))
+    assert(!list.some((r,i)=>list.slice(i+1).some(o=>overlaps(r,o,8))))
+    assert(!roles.some(k=>k!=='look'&&overlaps(found.boxes[k],aim(query.game),8)))
+    assert(!list.some(r=>query.obstacles.some(o=>overlaps(r,o,8))))
+    assert(reachable(found.boxes,safe,found.limit))
+  }
+  assert(seen.size>=4)
+  assert.deepEqual(rows.map(r=>[r.stick,r.jump,r.radar,r.action]),[[114,68,100,120],[90,58,80,120],[90,58,80,96],[68,44,56,68],[44,44,44,44]])
+})
+test('foreign reservations fail at 7.99 px and pass at 8, and empty ones are ignored',()=>{
+  const jump=fit(768,1024).found.boxes.jump
+  const beside=gap=>({x:jump.x,y:jump.y-104-gap-40,width:44,height:40})
+  assert.equal(fit(768,1024,none,[beside(8)]).found.row,0)
+  assert.notEqual(fit(768,1024,none,[beside(7.99)]).found?.row,0)
+  assert.equal(fit(768,1024,none,[{...jump,width:0}]).found.row,0)
+  assert.deepEqual(boxes(rows[0],safeEdges(edges(768,1024),edges(768,1024),edges(768,1024),none),987).jump,jump)
+})

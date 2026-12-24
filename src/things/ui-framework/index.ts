@@ -39,7 +39,11 @@ export interface Ui {
   subscribe(fn:(event:Notice)=>void):()=>void
   reserve(owner:string,slot:string,bounds:Rect):()=>void
   tokens():ReturnType<typeof tokens>
+  arrange(owner:string):Arrangement
 }
+// One owner may fix the play controls. Its safe rectangle and reservations
+// change together, with a single layout event and none when nothing moved.
+export type Arrangement={set(safe:Rect,bounds:Readonly<Record<string,Rect>>):void,others():Rect[],release():void}
 export const tokens=(safe?:Rect)=>({safe,font:'600 16px/22px Inter, sans-serif',heading:'700 20px/25px Inter, sans-serif',
   compact:'600 14px/19px Inter, sans-serif',gold:'#ffcf36',ink:'#192123',panel:'#172222f5',
   spacing:[4,8,12,16],motion:{help:450,button:160,start:350,pickup:240},target:44})

@@ -27,6 +27,10 @@ export class Controls {
   keys=new Set<string>()
   input:Input={right:0,forward:0,run:false,jump:false}
   stickX=0;stickY=0
+  // A second run source beside Shift and the stick rim. The comfort settings may turn it into a toggle.
+  sprint=false;sprintToggle=false
+  // Touch play has no usable surface. Discrete actions still work, movement and looking don't.
+  suspended=false
   lastInput=-1
   private release=()=>{}
   constructor(cam:Chase,paused:()=>boolean,toggle:()=>void,teleport:(i:number)=>void){
@@ -35,6 +39,9 @@ export class Controls {
     let tap:((x:number,y:number)=>void)|undefined
     let suppress=false
     const buttons=new Map<HTMLElement,number>()
+    const press=(node:HTMLElement,on:boolean)=>{node.classList.toggle('touch-pressed',on)}
+    let runner:HTMLElement|undefined,running=-1
+    const letGo=(node:HTMLElement|undefined,id:number)=>{if(node&&id!==-1&&node.hasPointerCapture(id))node.releasePointerCapture(id)}
     window.addEventListener('pointerdown',e=>{suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus},true)
     let free=false,releasing=false,entered=false
     const cursor=(value:boolean)=>{
@@ -71,11 +78,57 @@ export class Controls {
       if(document.pointerLockElement===a){releasing=true;document.exitPointerLock()}
       if(pointer!==-1&&a.hasPointerCapture(pointer))a.releasePointerCapture(pointer)
       if(stick!==-1&&s.hasPointerCapture(stick))s.releasePointerCapture(stick)
-      if(jumping!==-1&&jump.hasPointerCapture(jumping))jump.releasePointerCapture(jumping)
-      for(const [b,id] of buttons)if(b.hasPointerCapture(id))b.releasePointerCapture(id)
-      buttons.clear();tap=undefined
-      jumping=pointer=stick=-1
+      letGo(jump,jumping);letGo(runner,running)
+      dropButtons();tap=undefined
+      jumping=pointer=stick=running=-1
       thumb.style.transform=''
+      for(const n of [s,jump,runner])if(n)press(n,false)
+    }
+    const dropButtons=()=>{
+      const held=[...buttons]
+      buttons.clear()
+      for(const [b,id] of held){press(b,false);letGo(b,id)}
+    }
+    // Drop only the contacts whose control or coordinate frame has moved.
+    this.interrupt=nodes=>{
+      if(nodes.includes(a)&&pointer!==-1){const id=pointer;pointer=-1;tap=undefined;letGo(a,id)}
+      if(nodes.includes(s)&&stick!==-1){const id=stick;endStick();letGo(s,id)}
+      if(nodes.includes(jump)&&jumping!==-1){const id=jumping;endJump(true);letGo(jump,id)}
+      if(runner&&nodes.includes(runner))endSprint(true)
+      if([...buttons.keys()].some(b=>nodes.includes(b))){
+        // The resolver cancels every slot together.
+        dropButtons();this.arbitration?.cancel('pointer')
+      }
+    }
+    const endSprint=(reset:boolean)=>{
+      const id=running
+      running=-1
+      if(reset||!this.sprintToggle)this.sprint=false
+      if(runner){press(runner,false);letGo(runner,id)}
+    }
+    this.bindSprint=node=>{
+      if(runner)throw Error('Sprint control already bound')
+      runner=node
+      node.onpointerdown=e=>{
+        if(e.button!==0)return
+        e.preventDefault()
+        if(paused()||running!==-1||!this.permits('run'))return
+        running=e.pointerId
+        node.setPointerCapture(running)
+        this.sprint=this.sprintToggle?!this.sprint:true
+        press(node,true)
+      }
+      node.onpointerup=node.onpointercancel=node.onlostpointercapture=e=>{
+        if(running===e.pointerId)endSprint(e.type!=='pointerup')
+      }
+      // Assistive activation has no hold, so it switches the run on or off.
+      node.onclick=e=>{if(!e.detail&&!paused()&&this.permits('run'))this.sprint=!this.sprint}
+      return ()=>{
+        if(runner!==node)return
+        endSprint(true)
+        runner=undefined
+        node.onpointerdown=node.onpointerup=node.onpointercancel=node.onlostpointercapture=node.onclick=null
+      }
     }
     window.addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey)return
@@ -95,7 +148,7 @@ export class Controls {
       if(e.repeat)return
       if(e.code==='Space'){
         if(!this.permits('jump'))return
-        this.input.jump=true
+        this.input.jump=this.spaceEdge=true
       }
       if(e.code==='KeyE'&&this.arbitration?.enabled){
         if(!e.isComposing&&!(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]')))
@@ -112,6 +165,7 @@ export class Controls {
     a.onpointerdown=e=>{if(pointer!==-1||paused())return
       if(e.pointerType==='mouse'){a.focus();return}
       e.preventDefault()
+      if(this.suspended)return
       drag=0;start=e.timeStamp
       const b=a.getBoundingClientRect()
       tap=this.arbitration?.service.tap(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height,e.pointerType==='touch'?'finger':'pen',String(e.pointerId))
@@ -142,11 +196,11 @@ export class Controls {
       this.stickX=x/d;this.stickY=-y/d
       thumb.style.transform='translate('+x/d*r.width*.30+'px,'+y/d*r.height*.30+'px)'
     }
-    s.onpointerdown=e=>{if(stick!==-1||paused())return;stick=e.pointerId;s.setPointerCapture(stick);move(e)}
+    s.onpointerdown=e=>{if(stick!==-1||paused())return;stick=e.pointerId;s.setPointerCapture(stick);press(s,true);move(e)}
+    const endStick=()=>{stick=-1;this.stickX=this.stickY=0;thumb.style.transform='';press(s,false)}
     s.onpointermove=move
     s.onpointerup=s.onpointercancel=s.onlostpointercapture=e=>{
-      if(stick!==e.pointerId)return
-      stick=-1;this.stickX=this.stickY=0;thumb.style.transform=''
+      if(stick===e.pointerId)endStick()
     }
     const jump=el('jump')
     jump.onpointerdown=e=>{
@@ -155,23 +209,28 @@ export class Controls {
       jumping=e.pointerId
       jump.setPointerCapture(e.pointerId)
       this.input.jump=true;this.touchJump=true
+      press(jump,true)
+    }
+    const endJump=(cancelled:boolean)=>{
+      jumping=-1;this.touchJump=false;press(jump,false)
+      // A Space edge from the same step is not the finger's to withdraw.
+      if(cancelled){this.input.jump=this.spaceEdge;this.onClear?.()}
     }
     jump.onpointerup=jump.onpointercancel=jump.onlostpointercapture=e=>{
-      if(jumping!==e.pointerId)return
-      jumping=-1;this.touchJump=false
-      if(e.type!=='pointerup'){this.input.jump=false;this.onClear?.()}
+      if(jumping===e.pointerId)endJump(e.type!=='pointerup')
     }
+    jump.onclick=e=>{if(!e.detail&&!paused()&&this.permits('jump'))this.input.jump=true}
     const button=(b:HTMLElement,slot:Slot)=>{
       b.onpointerdown=e=>{
         if(e.button!==0||paused()||buttons.has(b)||b.hidden||slot==='interact'&&this.overridden?.())return
         e.preventDefault();const id=e.pointerId;buttons.set(b,id)
-        b.setPointerCapture(id)
+        b.setPointerCapture(id);press(b,true)
         this.arbitration?.edge(slot,true,String(id),e.pointerType)
       }
       b.onpointerup=b.onlostpointercapture=b.onpointercancel=e=>{
         if(e.pointerId!==buttons.get(b))return
-        buttons.delete(b)
-        if(e.type!=='pointerup')this.arbitration?.cancel('pointer')
+        buttons.delete(b);press(b,false)
+        if(e.type!=='pointerup'){dropButtons();this.arbitration?.cancel('pointer')}
         else this.arbitration?.edge(slot,false,String(e.pointerId),e.pointerType)
       }
       b.onclick=e=>{
@@ -186,8 +245,11 @@ export class Controls {
     jump.after(primary);button(primary,'primary')
   }
   readonly relative:(x:number,y:number)=>void
+  readonly bindSprint:(node:HTMLElement)=>()=>void
+  readonly interrupt:(nodes:readonly Element[])=>void
   private touchJump=false
-  clear(){this.onClear?.();this.input.jumpHeld=false;this.touchJump=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
+  private spaceEdge=false
+  clear(){this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
     cam.yaw+=dt*2.16*(down('ArrowLeft')-down('ArrowRight'))
@@ -195,9 +257,15 @@ export class Controls {
     this.input.jumpHeld=this.touchJump||this.keys.has('Space')
     this.input.right=down('KeyD')-down('KeyA')+this.stickX
     this.input.forward=down('KeyW')-down('KeyS')+this.stickY
-    this.input.run=!!down('ShiftLeft','ShiftRight')||Math.hypot(this.stickX,this.stickY)>.91
+    this.input.run=!!down('ShiftLeft','ShiftRight')||this.sprint||Math.hypot(this.stickX,this.stickY)>.91
     if(!this.permits('move'))this.input.forward=this.input.right=0
-    if(!this.permits('run'))this.input.run=false
+    if(this.suspended)this.input.forward=this.input.right=0
+    if(this.suspended||!this.permits('run')){
+      this.input.run=false
+      // A finger still holding the button may resume. A toggle may not.
+      if(this.sprintToggle)this.sprint=false
+    }
+    this.spaceEdge=false
     if(!this.permits('jump'))this.input.jump=this.input.jumpHeld=false
     return this.input
   }

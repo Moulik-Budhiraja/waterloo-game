@@ -1,4 +1,5 @@
 import {bodyMessages} from '../hud-core-readouts/messages.ts'
+import {touchMessages} from '../touch-hud-layout/messages.ts'
 import {craftingMessages} from '../crafting-system/messages.ts'
 import type {Profile} from './formats.ts'
 
@@ -33,6 +34,7 @@ function food<const I extends string>(id:I,en:string,fr:string){
 }
 export const messages=[
   ...bodyMessages,
+  ...touchMessages,
   ...craftingMessages,
   message('jump-and-landing.notice.injury','Fall injury and remaining health',{leg:['leftLeg','rightLeg'],loss:'count',hp:'count'},
     {select:'leg',branches:{leftLeg:'Left leg · −{loss} HP · {hp} HP left',rightLeg:'Right leg · −{loss} HP · {hp} HP left'}},

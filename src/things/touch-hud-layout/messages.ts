@@ -1,0 +1,13 @@
+import type {Row} from '../localized-text-system/messages.ts'
+
+function control<const K extends string>(key:K,en:string,fr:string){
+  return {id:`touch-hud-layout.${key}` as const,owner:'touch-hud-layout',context:'Touch controls · '+key,
+    channel:'interface',params:{},'en-CA':en,'fr-CA':fr,status:'translated'} as const satisfies Row
+}
+export const touchMessages=[
+  control('sprint.name','Sprint','Sprinter'),
+  control('recovery.name','Compact controls','Commandes compactes'),
+  control('recovery.note','There is not enough room for the controls. Rotate the device or enlarge the window.',
+    'Il n’y a pas assez de place pour les commandes. Tournez l’appareil ou agrandissez la fenêtre.'),
+  control('recovery.ready','The controls fit again.','Les commandes ont de nouveau assez de place.')
+] as const

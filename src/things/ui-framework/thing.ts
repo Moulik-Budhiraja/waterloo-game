@@ -34,6 +34,8 @@ export default {
     const thumbs=[node('stick'),node('jump')],under=[node('place'),node('map')]
     const qa=['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
     const logs:unknown[]=[],events=queue(),inert=new Set<HTMLElement>()
+    type Fixed={owner:string,safe?:Rect,bounds:Readonly<Record<string,Rect>>}
+    let fixed:Fixed|undefined
     const entries=new Map<string,Entry>(),reserved=new Map<string,Rect>()
     let revision=0,serial=0,device='keyboard',offset=0,active:Entry|undefined
     const focus=()=>document.activeElement as HTMLElement|null
@@ -49,7 +51,7 @@ export default {
       const owner=lift!.visible?'lift':body.classList.contains('paused')?'map':ctx.city.open?'phone':modal?.owner??active?.owner??'play'
       return {owner,page:lift!.visible?'stops':owner==='map'?(node('weather').hidden?'map':'weather'):modal?.def.id??(ctx.city.open?phone.dataset.page??phone.getAttribute('aria-label')!:active?.def.id??owner),revision,
         focus:focus()?.dataset.control??focus()?.dataset.stop??focus()?.dataset.place??focus()?.id??'',device,capture:panel||lift!.visible||owner==='map'?'blocking':'controls',
-        safe:{x:left,y:edge.y,width:Math.max(0,edge.x+edge.width-left),height:innerHeight-edge.y*2},occupied}
+        safe:fixed?.safe?{...fixed.safe}:{x:left,y:edge.y,width:Math.max(0,edge.x+edge.width-left),height:innerHeight-edge.y*2},occupied}
     }
     function emit(type:string){
       const n={type,serial:++serial,snapshot:read()}
@@ -73,7 +75,7 @@ export default {
       }else if(!prompt.hidden){
         const b=rect(prompt)
         b.y+=offset
-        const next=rise(b,[...thumbs.map(rect).filter(t=>t.width),...reserved.values()])
+        const next=fixed?.safe?0:rise(b,[...thumbs.map(rect).filter(t=>t.width),...reserved.values()])
         if(next!==offset){
           offset=next
           prompt.style.setProperty('--ui-rise',offset+'px')
@@ -276,6 +278,36 @@ export default {
         const value={...bounds}
         reserved.set(k,value);layout()
         return ()=>{if(reserved.get(k)===value){reserved.delete(k);layout()}}
+      },
+      arrange(owner){
+        if(signal.aborted||!owner||fixed)throw Error('Play controls already arranged')
+        const own:Fixed={owner,bounds:{}}
+        fixed=own
+        const keys=()=>new Set(Object.keys(own.bounds).map(slot=>key(owner,slot)))
+        const live=()=>fixed===own&&!signal.aborted
+        const same=(a:Rect|undefined,b:Rect)=>!!a&&a.x===b.x&&a.y===b.y&&a.width===b.width&&a.height===b.height
+        return {
+          set(safe,bounds){
+            if(!live())return
+            const next=Object.entries(bounds),old=keys()
+            if([safe,...Object.values(bounds)].some(b=>![b.x,b.y,b.width,b.height].every(Number.isFinite)||b.width<0||b.height<0)||
+              next.some(([slot])=>!slots.includes(slot)||reserved.has(key(owner,slot))&&!old.has(key(owner,slot))))throw Error('Invalid UI arrangement')
+            if(same(own.safe,safe)&&next.length===old.size&&next.every(([slot,b])=>same(own.bounds[slot],b)))return
+            for(const k of old)reserved.delete(k)
+            own.safe={...safe};own.bounds=Object.fromEntries(next.map(([slot,b])=>[slot,{...b}]))
+            for(const [slot,b] of next)reserved.set(key(owner,slot),{...b})
+            layout()
+          },
+          others(){
+            const mine=keys()
+            return live()?[...reserved].filter(([k])=>!mine.has(k)).map(([,b])=>({...b})):[]
+          },
+          release(){
+            if(fixed!==own)return
+            for(const k of keys())reserved.delete(k)
+            fixed=undefined;layout()
+          }
+        }
       },
       register(owner,def){
         const k=key(owner,def.id)
@@ -499,7 +531,7 @@ export default {
       if(lift.visible)lift.close()
       restore();clear()
       for(const entry of entries.values())remove(entry)
-      entries.clear();reserved.clear()
+      entries.clear();reserved.clear();fixed=undefined
       body.classList.remove('ui-ready')
       prompt.style.removeProperty('--ui-rise')
       hud.ui=hud.recordInput=undefined
