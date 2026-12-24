@@ -57,7 +57,8 @@ window.controller={legacy,clients,get inventory(){return inventory},scenario:aft
 export function overlay(entries){
   const provider=entries.find(t=>t.id==='save-state')
   const economy=entries.find(t=>t.id==='economy')
-  return [...entries.filter(t=>t!==provider&&t!==economy),
+  // The bank opens accounts of its own, which would move this fixture's receipt numbers.
+  return [...entries.filter(t=>t!==provider&&t!==economy&&t.id!=='banking-and-cards'),
     {...provider,createStore:list=>createStore(list,()=>backend)},
     {...economy,...descriptor,setup(ctx){
       inventory=ctx.get("inventory-and-ownership")
