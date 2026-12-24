@@ -16,7 +16,11 @@ import {literal,ref} from '../localized-text-system/index.ts'
 import type {InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {skillOf} from './skills.ts'
+import {createCalendar} from './fixtures.ts'
+import {campusPlayers} from './rosters.ts'
+import type {SaveState} from '../save-state/thing.ts'
 import type {Residents} from '../resident-model/index.ts'
+import type {SkillKey} from './skills.ts'
 
 /** Whether walls leave any of the court's centre and corners open to the player's eyes. */
 function sees(ctx:Context,{place}:Snapshot){
@@ -61,8 +65,10 @@ export default {
   setup(ctx){
     const clock=ctx.get<GameClock>('game-clock')
     const residents=ctx.get<Residents>('resident-model'),air=ctx.get<EnvironmentState>('environment-state')
-    const engine=createRules({now:()=>clock.now().instant,saved:ctx.saved,checkpoint:()=>ctx.checkpoint(),
-      skill:(person,key)=>skillOf(residents,person,key),
+    const store=ctx.get<SaveState>('save-state'),skill=(person:string,key:SkillKey)=>skillOf(residents,person,key)
+    const calendar=createCalendar({skill,fit:p=>(residents.get(p) as {death?:unknown}|undefined)?.death===undefined})
+    const engine=createRules({now:()=>clock.now().instant,saved:ctx.saved,skill,calendar,pool:campusPlayers,
+      checkpoint(){ctx.checkpoint();return store.snapshot('sports-rules').status==='durable'},
       week:start=>{const d=clock.at(start);return clock.nextOccurrence(new Date((d.dayKey+7)*86400000).toISOString().slice(0,10),d.minuteOfDay,start)??start+7*86400000},
       person:id=>({resolve:traits.temper(id)??character(numberOf(id)).resolve,age:residents.get(id)?.age??20})})
     const traits=ctx.get<Personalities>('personality-traits')

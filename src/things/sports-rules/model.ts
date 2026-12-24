@@ -9,9 +9,14 @@ export const pace=1.9
 /** What playing at home adds to the difference between two sides. */
 export const advantage:Readonly<Record<string,number>>={basketball:.07,hockey:.1,'ball-hockey':.1,broomball:.1,soccer:.25}
 /** Goals one side scores against an equal one, and the milliseconds of play they take. The last two are chosen. */
-const goals:Readonly<Record<string,readonly [number,number]>>={hockey:[3,3600000],soccer:[1.25,5400000],'ball-hockey':[3,3600000],broomball:[3,3600000]}
+const goals:Readonly<Record<string,readonly [number,number]>>={hockey:[3,3600000],soccer:[1.25,5400000],'ball-hockey':[3,3600000],broomball:[3,3600000],
+  lacrosse:[10,3600000],'field-hockey':[1.5,3600000]}
+/** Attacks of one side, the milliseconds of play they take, and what the largest score is worth without and for its conversion. */
+const attacks:Readonly<Record<string,readonly [number,number,number,number]>>={football:[11,3600000,6,1],rugby:[10,4800000,5,2]}
+/** The chances that an attack of equal sides ends with the largest score and its conversion, or with three points. */
+export const attack={seven:.22,three:.14} as const
 /** Whether a game of these rules can go on without anybody playing it. */
-export const modelled=(r:Ruleset)=>r.family==='possession'&&(r.sport==='basketball'||!!goals[r.sport])
+export const modelled=(r:Ruleset)=>r.family==='possession'&&(r.sport==='basketball'||!!goals[r.sport]||!!attacks[r.sport])
 export const strength=(sport:number,pace:number)=>.7*sport+.3*pace
 /** One thing that happened: an event of play, a change of players, or a rule that acted by itself. */
 export type Step=Readonly<{at:number,state:State,event?:Readonly<{kind:Kind,actor:string,target?:string,data?:Data}>}>
@@ -48,9 +53,9 @@ export function divide(ms:number,rng:()=>number){
 export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
   const {rng,until}=m,fit=m.fit??(()=>true),mine=structuredClone(shifts) as Shifts
   const side=m.before===undefined?undefined:names.find(k=>from.line[k].bench.includes(m.before!))
-  const goal=goals[r.sport],home=m.home?advantage[r.sport]??0:0
+  const goal=goals[r.sport],drives=attacks[r.sport],home=m.home?advantage[r.sport]??0:0
   /** Whoever scores or takes a throw is dated by the clock, so a stopped one needs its pauses planned. */
-  const paced=!goal&&r.periods?.clock==='stopped'
+  const paced=!goal&&!drives&&r.periods?.clock==='stopped'
   let s=from,events=0,stopped=false,last=from.at,scored=-1,fouled='',plan:number[]=[],due=from.at
   const pick=<T>(list:readonly T[])=>list[Math.floor(rng()*list.length)]
   const done=()=>stopped||over(s.phase)||s.at>=until
@@ -97,14 +102,22 @@ export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
     if(Math.abs(plan.reduce((a,b)=>a+b,0)-s.clock!)>1)plan=divide(s.clock!,rng)
     return plan.shift()!
   }
+  /** How often a side scores in a millisecond of play. */
+  const often=(k:Side)=>drives?drives[0]/drives[1]*(attack.seven+attack.three)*(1+edge(k)/2):goal[0]/goal[1]*Math.exp(.9*edge(k))
   let spent=0
   for(let i=0;i<20000&&!done();i++){
-    if(s.phase==='live'&&goal){
-      const k=rng()*(Math.exp(.9*edge('a'))+Math.exp(.9*edge('b')))<Math.exp(.9*edge('a'))?'a':'b'
-      const mean=goal[1]/goal[0]/(Math.exp(.9*edge('a'))+Math.exp(.9*edge('b')))
-      const at=Math.round(s.at+Math.max(1,-Math.log(1-rng())*mean)),{period}=s
+    if(s.phase==='live'&&(goal||drives)){
+      const each={a:often('a'),b:often('b')},k=rng()*(each.a+each.b)<each.a?'a':'b',mean=1/(each.a+each.b)
+      const at=Math.round(s.at+Math.max(1,-Math.log(1-rng())*mean)),{period}=s,end=next(r,s)
+      // No score comes before the period is over. The next one starts as soon as it may.
+      if(at>=end){go(end+1);continue}
       go(at,true)
-      if(!done()&&s.phase==='live'&&s.period===period&&s.at===at)event('score',pick(s.line[k].active),{points:1})
+      if(!done()&&s.phase==='live'&&s.period===period&&s.at===at){
+        const by=pick(s.line[k].active)
+        if(goal)event('score',by,{points:1})
+        else if(rng()*(attack.seven+attack.three)>=attack.seven)event('score',by,{points:3})
+        else if(event('score',by,{points:drives[2]}))event('score',by,{convert:true,points:drives[3]})
+      }
       continue
     }
     if(s.phase==='live'){
@@ -154,4 +167,32 @@ export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
     if(s.at>last+3000)last=s.at
   }
   return {state:s,shifts:mine,events,stopped}
+}
+/** The score alone of a game nobody will ever look into, for two sides of a mean strength. `a` is at home. */
+export function quick(r:Ruleset,a:number,b:number,rng:()=>number):{score:readonly [number,number],winner:Side|'draw',overtime?:true}{
+  const home=advantage[r.sport]??0,edge=Math.max(-1,Math.min(1,(a-b)/100+home)),goal=goals[r.sport],drives=attacks[r.sport]
+  const ms=r.periods!.count*r.periods!.ms,score=[0,0] as [number,number],{two,three,one}=possession
+  /** How many times something happens that is expected `n` times. */
+  const times=(n:number)=>{let k=0;for(let t=-Math.log(1-rng());t<n;t-=Math.log(1-rng()))k++;return k}
+  /** Points from so many possessions of basketball. */
+  const run=(n:number,q:number)=>{let s=0;while(n-->0){const x=rng();s+=x<two*q?2:x<(two+three)*q?3:x<(two+three+one)*q?1:0}return s}
+  const trips=(t:number)=>Math.round(t/(possession.least+possession.most))
+  for(const i of [0,1]){
+    const e=i?-edge:edge,q=1+e/2
+    if(goal)score[i]=times(goal[0]*ms/goal[1]*Math.exp(.9*e))
+    else if(drives)for(let n=drives[0];n>0;n--){const x=rng();score[i]+=x<attack.seven*q?7:x<(attack.seven+attack.three)*q?3:0}
+    else score[i]=run(trips(ms),q)
+  }
+  const won=()=>score[0]===score[1]?null:score[0]>score[1]?'a' as const:'b' as const
+  let winner=won()
+  if(winner)return {score,winner}
+  if(r.draw||!r.overtime)return {score,winner:'draw'}
+  if(!goal){
+    while(!(winner=won()))for(const i of [0,1])score[i]+=run(trips(r.overtime.ms!),1+(i?-edge:edge)/2)
+    return {score,winner,overtime:true}
+  }
+  // One goal ends it, or else the shootout, which leaves the score as it is.
+  const mine=Math.exp(.9*edge),theirs=Math.exp(-.9*edge),k=rng()*(mine+theirs)<mine?0:1
+  if(rng()>=Math.exp(-(mine+theirs)*goal[0]*r.overtime.ms!/goal[1]))score[k]++
+  return {score,winner:k?'b':'a',overtime:true}
 }

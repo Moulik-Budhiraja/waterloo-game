@@ -1,4 +1,4 @@
-// From source: node tools/things/sports-rules/check.mjs 6 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
+// From source: node tools/things/sports-rules/check.mjs 7 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join,sep,dirname,extname} from 'node:path'
@@ -8,7 +8,7 @@ import {chromium} from 'playwright-core'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 
-assert.equal(process.argv[2],'6','Milestone 6 is built, and its run repeats the trials of milestones 1 to 5')
+assert.equal(process.argv[2],'7','Milestone 7 is built, and its run repeats the trials of milestones 1 to 6')
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -884,7 +884,7 @@ try{
     if(ready==='ball'){await press(page);await step(page,1);return sitDown(page)}
     assert.equal(ready,true)
   }
-  const sub=page=>page.evaluate(()=>{const n=sports.notices().length;for(let i=0;i<6000&&sports.league().part?.active;i++)walk.step(.05);walk.step(.05);return sports.notices().slice(n).filter(e=>e.type==='substitution').length})
+  const sub=page=>page.evaluate(()=>{const n=sports.told('substitution');for(let i=0;i<6000&&sports.league().part?.active;i++)walk.step(.05);walk.step(.05);return sports.told('substitution')-n})
   await visit('14-bench',async page=>{
     const out={ticks:await startClock(page)}
     assert.equal(out.ticks,50,'the clock runs')
@@ -985,7 +985,7 @@ try{
     await page.evaluate(()=>{sports.scene('league-full',11);for(let i=0;i<20;i++)walk.step(.05)})
     // Every part of a league game is played by the drawn bodies, at ten steps a second for most of it.
     out.first=await page.evaluate(()=>{
-      const n=()=>sports.notices().filter(e=>e.type==='substitution').length
+      const n=()=>sports.told('substitution')
       let i=0;for(;i<6000&&!n();i++)walk.step(.05)
       return {at:sports.state().instant/1000,line:sports.state().line}
     })
@@ -999,7 +999,7 @@ try{
         if(key!==last){rows.push([key,Math.round(t),s.score.a,s.score.b]);last=key}
         if(['final','defaulted'].includes(s.phase))break
       }
-      const s=sports.state();return {t,rows,least,phase:s.phase,score:s.score,played:Object.values(on).sort((a,b)=>a-b),changes:sports.notices().filter(e=>e.type==='substitution').length,fouls:s.team,spirit:s.spirit,finals:sports.finals().at(-1)}
+      const s=sports.state();return {t,rows,least,phase:s.phase,score:s.score,played:Object.values(on).sort((a,b)=>a-b),changes:sports.told('substitution'),fouls:s.team,spirit:s.spirit,finals:sports.finals().at(-1)}
     })
     assert.equal(out.game.phase,'final',JSON.stringify(out.game));assert.equal(out.game.played.length,14);assert(out.game.played[0]>300&&out.game.changes>=20,JSON.stringify(out.game))
     assert(out.game.least>.449,String(out.game.least));assert.deepEqual(out.game.rows.map(r=>r[0]).slice(0,3),['1','break','2'],JSON.stringify(out.game.rows))
@@ -1038,7 +1038,7 @@ try{
     const now=await page.evaluate(id=>sports.officials().find(x=>x.id===id),o.id);await face(page,now.u,now.v)
     const start=await league(page);out.rate=[{prompt:start.prompt,spirit:start.spirit}];assert.match(start.prompt??'',/^Rate opponents/,JSON.stringify([start,now,await where(page)]))
     assert.equal(start.captains.b,'player');await shoot(page,'15-rate-prompt',false)
-    for(let i=0;i<3;i++){await press(page);await step(page,.2);const s=await league(page);out.rate.push({prompt:s.prompt,spirit:s.spirit,said:s.said.at(-1).text})}
+    for(let i=0;i<3;i++){await press(page);await step(page,.2);const s=await league(page);out.rate.push({prompt:s.prompt,spirit:s.spirit,said:s.said.at(-1)?.text})}
     const part=out.rate.slice(1).map(r=>r.spirit.a);assert.deepEqual([part[0]-part[1],part[1]-part[2]],[1,1],JSON.stringify(out.rate));await shoot(page,'15-rate-given',false)
     await stand(page,0,13);await step(page,.3);await stand(page,now.u-Math.sign(now.u||1)*1.8,now.v);await face(page,now.u,now.v);const late=await league(page)
     assert(!/^Rate/.test(late.prompt??''),'walking away settles it');assert.deepEqual(await page.evaluate(()=>sports.finals().at(-1).spirit),[part[2],late.spirit.b])
@@ -1062,7 +1062,7 @@ try{
   const watch=(page,seconds)=>page.evaluate(async seconds=>{
     let least=9,unseen=0,checks=0,fast=0,sunk=0,apart=9
     // The baskets from before the player came have been told already.
-    const last=new Map(),told=()=>sports.notices().filter(e=>e.type==='score').length,before=sports.rims().length?0:told()
+    const last=new Map(),told=()=>sports.told('score'),before=sports.rims().length?0:told()
     for(let i=0;i<seconds*20;i++){
       walk.step(.05)
       if(i%4)continue
@@ -1077,7 +1077,7 @@ try{
     }
     const w=sports.watched(),rims=sports.rims()
     return {checks,bodies:w.bodies.length,least,unseen,fast,sunk,apart,rims:rims.length,worst:Math.max(0,...rims.map(m=>Math.abs(m.off))),
-      cast:rims.filter(m=>m.cast===m.actor).length,made:rims.filter(m=>m.made).length,scores:told()-before}
+      cast:rims.filter(m=>m.cast===m.actor).length,made:rims.filter(m=>m.made).length,scores:told()-before,elsewhere:sports.notices().filter(e=>e.type==='score').length-told()}
   },seconds)
   function sound(m){
     assert(m.unseen===0&&m.least>=.449&&m.fast<8.5&&m.sunk<.01&&m.apart>=.65,JSON.stringify(m))
@@ -1087,8 +1087,13 @@ try{
     const out={pose:await enterGym(page)}
     assert(!out.pose.blocked,JSON.stringify(out.pose))
     out.ticks=await startClock(page);out.spares=[await page.evaluate(()=>sports.spares())]
-    out.fixture=await page.evaluate(()=>{const f=sports.fixture();for(let i=0;i<10;i++)walk.step(.05);return {...f,world:new Date(sports.now()).toISOString(),row:f.row.slice(1)}})
-    const first=await page.evaluate(()=>sports.watched())
+    out.fixture=await page.evaluate(async()=>{const f=await sports.fixture();for(let i=0;i<10;i++)walk.step(.05);return {...f,world:new Date(sports.now()).toISOString(),row:f.row.slice(1)}})
+    const first=await page.evaluate(()=>sports.watched()),{sheet}=out.fixture
+    // Milestone 7: the calendar itself opened this game, with both rosters under the right names.
+    assert.deepEqual(first.state.names,{a:'Waterloo Warriors',b:'Ontario Tech Ridgebacks'});assert(out.fixture.off<.01,String(out.fixture.off))
+    assert.deepEqual([sheet.a.length,sheet.b.length,out.fixture.residents.length],[10,10,2]);assert(out.fixture.residents.every(([,name])=>name))
+    assert(sheet.a.slice(2).every(p=>p.startsWith('guest/waterloo-warriors/mens-basketball/'))&&sheet.b.every(p=>p.startsWith('guest/ontario-tech-ridgebacks/mens-basketball/')))
+    assert.deepEqual(first.bodies.filter(b=>!b.judge).map(b=>b.side+' '+b.id).sort(),[...sheet.a.map(p=>'a '+p),...sheet.b.map(p=>'b '+p)].sort())
     assert(first.drawn&&first.listed&&first.state.instant<2000,JSON.stringify([out,first.state]))
     out.spares.push(await page.evaluate(()=>sports.spares()));assert.deepEqual(out.spares,[2,0],'practice balls are put away')
     await shoot(page,'16-start',undefined,hall)
@@ -1104,7 +1109,7 @@ try{
   },tip)
   await visit('16-late',async page=>{
     const out={pose:await enterGym(page)};out.ticks=await startClock(page)
-    const s=await page.evaluate(async to=>{await walk.city.elapse((to-sports.now())/60000,'sports');sports.fixture();walk.step(.05);return sports.watched()},tip+3642000)
+    const s=await page.evaluate(async to=>{await walk.city.elapse((to-sports.now())/60000,'sports');await sports.fixture();walk.step(.05);return sports.watched()},tip+3642000)
     out.world=new Date(s.world).toISOString();arrivals.late=[s.state.instant,told(s.state)]
     out.at=[s.state.instant,s.state.clock,s.state.period,s.state.score,s.state.fouls]
     assert(s.listed&&Math.abs(s.state.clock-420000)<14000,JSON.stringify(s.state))
@@ -1154,6 +1159,58 @@ try{
     assert.deepEqual(out.end.finals[0].score,[out.end.score.a,out.end.score.b]);await shoot(page,'18-join-final')
     return out
   })
+  // Milestone 7: leagues, tables and the calendar.
+  const autumn=Date.parse('2026-09-17T12:00:00-04:00')
+  await visit('19-league',async(page,arrive)=>{
+    const out={}
+    out.signed=await page.evaluate(()=>[sports.signUp({id:'autumn',rules:'basketball-league',first:'2026-09-17'}).status,sports.signUp({id:'autumn',rules:'basketball-league',first:'2026-09-17'}).status])
+    assert.deepEqual(out.signed,['committed','duplicate'])
+    const games=await page.evaluate(()=>sports.schedule('autumn')),teams=[...new Set(games.flatMap(g=>[g.a,g.b]))],dates=[...new Set(games.map(g=>g.date))]
+    out.games=[games.length,teams.length,dates[0],dates.at(-1),teams.map(t=>games.filter(g=>g.a===t||g.b===t).length)]
+    assert.deepEqual(out.games,[21,7,'2026-09-17','2026-10-29',[6,6,6,6,6,6,6]])
+    for(const d of dates)assert.equal(new Set(games.filter(g=>g.date===d).flatMap(g=>[g.a,g.b])).size,6)
+    out.ticks=await startClock(page);assert.equal(out.ticks,50)
+    out.wait=await page.evaluate(()=>sports.waitFor('2026-11-13'));assert(out.wait.now>='2026-11-13T05:00',out.wait.now)
+    const end=await page.evaluate(()=>({games:sports.schedule('autumn'),table:sports.table('autumn'),finals:sports.finals().filter(f=>f.id.startsWith('autumn/')),told:sports.notices().filter(e=>e.type==='table'&&e.match==='autumn').length,
+      varsity:sports.finals().filter(f=>/^(warriors|laurier)-/.test(f.id)).map(f=>f.id),due:sports.audit().matches.filter(m=>m.start>Date.parse('2026-09-17T12:00:00-04:00')&&m.start<Date.parse('2026-11-13T00:00:00-05:00')).map(m=>m.id)}))
+    const semi=end.games.filter(g=>g.stage==='semi'),last=end.games.filter(g=>g.stage==='final'),champion=end.table.filter(r=>r.champion)
+    out.playoffs=[semi.map(g=>g.date),last.map(g=>g.date),champion.map(r=>r.name),end.finals.filter(f=>f.title).length];out.table=end.table.map(r=>[r.rank,r.name,r.played,r.won,r.lost,r.points,r.for,r.against,r.spirit])
+    assert.deepEqual([semi.map(g=>g.date),last.map(g=>g.date),champion.length,end.finals.length,end.told,end.finals.filter(f=>f.title).length],[['2026-11-05','2026-11-05'],['2026-11-12'],1,24,24,1])
+    // The schools' own games of those weeks were played as well, each of them once.
+    out.varsity=end.varsity.length;assert.deepEqual([...end.varsity].sort(),[...end.due].sort())
+    await arrive();const back=await page.evaluate(()=>({table:sports.table('autumn'),finals:sports.finals().filter(f=>f.id.startsWith('autumn/')).length,again:sports.report('autumn',{game:'autumn/final',score:[1,0]})}))
+    assert.deepEqual(back,{table:end.table,finals:24,again:'duplicate'});out.reload='same table'
+    return out
+  },autumn)
+  await visit('19-rosters',async page=>{
+    const out=await page.evaluate(()=>{
+      const own=n=>Array.from({length:n},(_,i)=>`guest/waterloo-warriors/mens-basketball/${i+1}`),teams=n=>['A','B','C'].map((id,i)=>({id,name:id,players:i?[]:own(n)}))
+      const ask=(id,first,n)=>sports.signUp({id,rules:'basketball-league',first,division:'highest',teams:teams(n)}).status
+      return {season:[ask('in-one','2026-10-15',1),ask('in-two','2026-10-15',2)],outside:[ask('out-two','2027-05-06',2),ask('out-three','2027-05-06',3)]}
+    })
+    assert.deepEqual(out,{season:['committed','invalid'],outside:['committed','invalid']});return out
+  },autumn)
+  await visit('20-ties',async page=>{
+    const out=await page.evaluate(()=>{
+      const run=(id,spirit)=>{
+        sports.signUp({id,rules:'basketball-league',first:'2026-10-01',teams:['A','B','C'].map(t=>({id:t,name:'Team '+t,players:[]}))})
+        const enter=([a,b,x,y])=>{const g=sports.schedule(id).find(g=>[g.a,g.b].sort().join()===[a,b].sort().join()),same=g.a===a;return sports.report(id,{game:g.id,score:same?[x,y]:[y,x],spirit:[spirit[g.a],spirit[g.b]]})}
+        const status=[['A','B',66,54],['B','C',66,54],['C','A',66,60]].map(enter),rows=sports.table(id),again=enter(['A','B',66,54])
+        return {status,again,same:JSON.stringify(rows)===JSON.stringify(sports.table(id)),rows:rows.map(r=>[r.team,r.points,r.for,r.against,+(r.for/r.against).toFixed(3),r.spirit])}
+      }
+      return {level:run('level',{A:7,B:7,C:7}),kinder:run('kinder',{A:7,B:7,C:8})}
+    })
+    assert.deepEqual(out.level,{status:Array(3).fill('committed'),again:'duplicate',same:true,rows:[['A',2,126,120,1.05,7],['B',2,120,120,1,7],['C',2,120,126,.952,7]]})
+    assert.deepEqual([out.kinder.again,out.kinder.same,out.kinder.rows.map(r=>r[0])],['duplicate',true,['C','A','B']]);return out
+  },autumn)
+  await visit('21-audit',async page=>{
+    const {all,derby}=await page.evaluate(()=>({all:sports.audit(),derby:sports.audit([['athletics.uwaterloo.ca','mens-soccer','1','2026-10-02T18:00:00','Warrior Field','Laurier Golden Hawks'],['laurierathletics.com','mens-soccer','2','2026-10-02T18:00:00','Warrior Field','Waterloo']])}))
+    const out={rows:all.rows,schools:all.schools,matches:all.matches.length,waiting:all.waiting,rejected:all.rejected,football:all.matches.filter(m=>['warriors-9407','laurier-10589'].includes(m.row)).map(m=>m.id),derby:derby.matches.map(m=>[m.id,m.aliases,m.home])}
+    assert.deepEqual([out.rows,out.schools,out.matches,out.waiting,out.rejected.length,out.football.length],[249,{warriors:132,laurier:117},183,63,3,2])
+    assert.deepEqual(out.derby,[['warriors-1/2026-10-02',['laurier-2/2026-10-02'],'waterloo-warriors']])
+    out.table=await page.evaluate(()=>{const t=performance.now(),rows=sports.table('oua/mens-basketball/2026');return {ms:performance.now()-t,rows:rows.map(r=>[r.rank,r.name,r.played,r.won,r.lost,r.points])}})
+    assert(out.table.rows.some(r=>r[1]==='Waterloo Warriors'));return out
+  },Date.parse('2027-01-22T12:00:00-05:00'))
   await visit('5-cost',async page=>{
     const r=await page.evaluate(()=>{const idle=sports.timing(1800);sports.scene('feed-league',1);sports.pass(2);sports.feed([{kind:'restart',actor:'b1'}]);
       return {idle,live:sports.timing(1800),bytes:localStorage.getItem('waterloo.thing.1.sports-rules').length}})

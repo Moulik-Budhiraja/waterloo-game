@@ -289,4 +289,12 @@ test('five against five with two officials: fouls, free throws and a whole half 
   assert(longest<25,String(longest));assert(least>=apart-1e-6,'nobody stands in anybody, and '+least)
   const inside=near.filter(d=>d>=6&&d<=10).length/near.length
   assert(inside>.9,`the nearer official is 6 to 10 m from the ball for ${inside} of the live game`)
+  // When it is over they no longer follow the ball: the captain walks up to one of them to rate the other side.
+  for(const id of side('b').players)match.leave(id,'left')
+  engine.update(.05);assert(['defaulted','final'].includes(match.snapshot().phase))
+  for(let t=0;t<2;t+=.05)field.step(.05)
+  const stood=field.officials.map(o=>({u:o.u,v:o.v}))
+  field.ball.by=null;Object.assign(field.ball,{mode:'loose',u:-stood[0].u,v:-stood[0].v,h:.12,vu:0,vv:0,vh:0})
+  for(let t=0;t<20;t+=.05)field.step(.05)
+  for(const [i,o] of field.officials.entries())assert(Math.hypot(o.u-stood[i].u,o.v-stood[i].v)<.3,`official ${i} went from ${JSON.stringify(stood[i])} to ${o.u}, ${o.v}`)
 })

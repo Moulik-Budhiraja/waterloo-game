@@ -14,7 +14,12 @@ const cases=[
   {rules:'basketball-varsity',home:null,won:[.5,.01],points:[68.4,.3]},
   {rules:'hockey-varsity',home:'a',won:[.595,.02]},
   {rules:'soccer-varsity',home:'a',won:[.683,.02]},
-  {rules:'basketball-league',home:null,won:[.5,.01]}
+  {rules:'basketball-league',home:null,won:[.5,.01]},
+  // Eleven or ten attacks of .22 for seven and .14 for three, and the goals the spec gives.
+  {rules:'football-varsity',home:null,won:[.5,.01],points:[21.56,.3]},
+  {rules:'rugby-varsity',home:null,won:[.5,.01],points:[19.6,.3]},
+  {rules:'lacrosse-varsity',home:null,won:[.5,.01],points:[10,.1]},
+  {rules:'field-hockey-varsity',home:null,won:[.5,.01],points:[1.5,.03]}
 ]
 let failed=0
 for(const {rules,home,won,points} of cases){

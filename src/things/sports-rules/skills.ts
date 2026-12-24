@@ -1,7 +1,17 @@
 import {clamp,random} from '../../geo.ts'
 import {seed,type Residents} from '../resident-model/index.ts'
+import {varsityRosters} from './rosters.ts'
+import {rulesets} from './rulesets.ts'
+import {varsityRules} from './teams.ts'
 
-export type SkillKey='sport/basketball'|'sport/pace'
+export type SkillKey=`sport/${string}`
+/** The varsity team somebody is on, resident or visitor. */
+export function athleteOf(id:string){
+  const [,team,key]=id.startsWith('guest/')?id.split('/'):['',...teamOf.get(id)??[]]
+  return team&&key&&(sportOf(key)||key)?{team,key,sport:sportOf(key)??key}:null
+}
+const sportOf=(key:string)=>rulesets.find(r=>r.id===varsityRules[key])?.sport
+const teamOf=new Map(Object.entries(varsityRosters).flatMap(([k,ids])=>ids.map(id=>[id,k.split('/')] as const)))
 /** What a resident is born and trained to, before anything has been practised. */
 export function talent(id:string,key:SkillKey,age:number,varsity=false){
   const u=random(seed(id+'/'+key))()
@@ -16,7 +26,7 @@ export function skillOf(residents:Pick<Residents,'get'>,id:string,key:SkillKey){
   if(id.startsWith('guest/'))return talent(id,key,22,true)
   const p=residents.get(id)
   const kept=(p as {values?:Record<string,unknown>}|undefined)?.values?.[JSON.stringify(['skill',key])]
-  return typeof kept==='number'&&Number.isFinite(kept)?clamp(kept,0,100):talent(id,key,p?.age??25)
+  return typeof kept==='number'&&Number.isFinite(kept)?clamp(kept,0,100):talent(id,key,p?.age??25,key==='sport/pace'||key==='sport/'+athleteOf(id)?.sport?!!athleteOf(id):false)
 }
 export const topSpeed=(pace:number)=>4.2+.03*pace
 

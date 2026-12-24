@@ -15,6 +15,8 @@ export type Data=Readonly<{
   points?:number,
   /** A free throw, or a shootout attempt. */
   free?:boolean,made?:boolean
+  /** The extra points after a touchdown or a try, by the side that has just scored it. */
+  convert?:boolean
   /** The judged grade of a contact. Without one it is ordinary contact. */
   foul?:Grade,shooting?:boolean
   /** Metres a second of the offender towards the victim, and whether the victim had the place first. */
@@ -209,6 +211,8 @@ export function reduce(r:Ruleset,s:State,e:PlayEvent):State|Refusal{
       return playing?{...s,flight:side,ball:side}:refused
     case 'score':{
       if(data.free)return s.throws?.side===side&&s.phase==='dead'?finish(r,thrown(s,side,1)):refused
+      if(data.convert)return r.converts?.includes(data.points??0)&&s.phase==='dead'&&s.begun&&!s.throws&&s.closing===null&&s.ball===other(side)?
+        finish(r,{...s,score:{...s.score,[side]:s.score[side]+data.points!}}):refused
       const points=data.points??r.scoring[0]
       if(!r.scoring.includes(points))return 'invalid'
       if(s.phase!=='live'&&s.flight!==side&&!(playing&&s.ball===side))return refused

@@ -54,11 +54,10 @@ test('every rule row is well formed and the unconfirmed ones cannot open',()=>{
     'soccer-varsity hockey-shinny hockey-league hockey-varsity ball-hockey broomball flag-football football-varsity ultimate tube-polo volleyball-league '+
     'volleyball-varsity volleyball-beach volleyball-beach-league tennis pickleball badminton badminton-2027 squash table-tennis roundnet slo-pitch cricket '+
     'curling bowls horseshoes cornhole dodgeball rugby-varsity lacrosse-varsity field-hockey-varsity baseball-varsity softball-varsity').split(' ').sort())
-  assert.deepEqual(rulesets.filter(r=>r.unconfirmed).map(r=>r.id).sort(),['baseball-varsity','field-hockey-varsity','football-varsity',
-    'hockey-varsity','lacrosse-varsity','rugby-varsity','softball-varsity'])
+  assert.deepEqual(rulesets.filter(r=>r.unconfirmed).map(r=>r.id).sort(),['baseball-varsity','softball-varsity'])
   const {service}=createRules({now:()=>start})
-  const def={id:'x',rules:'rugby-varsity',start,place,sides:{a:{name:'A',players:[]},b:{name:'B',players:[]}}}
-  for(const id of ['rugby-varsity','tennis','nothing'])assert.equal(service.open('t',{...def,rules:id}).status,'invalid')
+  const def={id:'x',rules:'baseball-varsity',start,place,sides:{a:{name:'A',players:[]},b:{name:'B',players:[]}}}
+  for(const id of ['baseball-varsity','tennis','nothing'])assert.equal(service.open('t',{...def,rules:id}).status,'invalid')
   assert.equal(dated('badminton',Date.parse('2027-01-03T23:59:59-05:00')),'badminton')
   assert.equal(dated('badminton',Date.parse('2027-01-04T00:00:00-05:00')),'badminton-2027')
 })

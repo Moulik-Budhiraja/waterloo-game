@@ -13,6 +13,8 @@ export type Ruleset=Readonly<{
   shotMs?:number
   /** The points one scoring play can be worth. */
   scoring:readonly number[]
+  /** What a conversion after the largest score can be worth. */
+  converts?:readonly number[]
   target?:number,margin?:number,cap?:number
   /** First to `to` wins a set, and `last` replaces it in the deciding one. */
   sets?:Readonly<{best:number,to:number,margin:number,cap?:number,last?:number}>
@@ -66,17 +68,22 @@ export const rulesets:readonly Ruleset[]=freeze([
   possession('hockey-shinny','hockey',[3,6],2,{organised:false,target:7,changes:'fly'}),
   possession('hockey-league','hockey',6,6,{periods:halves(22,undefined,{ms:2*min,margin:1}),shootout:3,changes:'fly',
     fouls:{minorMs:3*min,majorMs:6*min,minors:3}}),
+  // A Varsity Blues report has overtime and then a shootout. Seven minutes, three skaters and three shots are chosen.
   possession('hockey-varsity','hockey',6,4,{periods:{count:3,ms:20*min,clock:'stopped'},overtime:{ms:7*min,skaters:3,once:true},
-    shootout:3,changes:'fly',fouls:minors,unconfirmed:['overtime','shootout']}),
+    shootout:3,changes:'fly',fouls:minors}),
   possession('ball-hockey','ball-hockey',4,3,{periods:halves(20,3),overtime:{ms:2*min,once:true},shootout:3,changes:'fly',fouls:minors}),
   possession('broomball','broomball',6,4,{periods:halves(20),shootout:3,changes:'fly',fouls:minors}),
   possession('flag-football','football',5,4,{scoring:[6,1,2],periods:halves(20),downs:{count:4,yards:25,snapMs:20000}}),
-  possession('football-varsity','football',12,10,{scoring:[6,3,2,1],periods:quarters(15),downs:{count:3,yards:10},unconfirmed:['minimum']}),
+  // The Canadian amateur rule book has twelve a side and gives no smallest number, so ten is chosen.
+  possession('football-varsity','football',12,10,{scoring:[6,3,2,1],converts:[1,2],periods:quarters(15),downs:{count:3,yards:10}}),
   possession('ultimate','ultimate',6,4,{periods:halves(18,5),stallMs:10000,changes:'point'}),
   possession('tube-polo','water-polo',7,5,{periods:halves(18)}),
-  possession('rugby-varsity','rugby',15,12,{scoring:[5,2,3],periods:halves(40),unconfirmed:['players','minimum','periods','scoring']}),
-  possession('lacrosse-varsity','lacrosse',10,8,{periods:quarters(15),unconfirmed:['players','minimum','periods']}),
-  possession('field-hockey-varsity','field-hockey',11,7,{periods:quarters(15),draw:true,unconfirmed:['players','minimum','periods','draw']}),
+  // World Rugby's laws 3, 5 and 8: at most fifteen a side, halves of forty minutes and 5, 2 and 3 points. Twelve is chosen.
+  possession('rugby-varsity','rugby',15,12,{scoring:[5,3],converts:[2],periods:halves(40)}),
+  // Ten a side and four quarters of fifteen minutes, as in college field lacrosse. Eight is chosen.
+  possession('lacrosse-varsity','lacrosse',10,8,{periods:quarters(15)}),
+  // The world rules of 2026: at most eleven a side and four quarters of fifteen minutes. Seven and the draw are chosen.
+  possession('field-hockey-varsity','field-hockey',11,7,{periods:quarters(15),draw:true}),
 
   rally('volleyball-league','volleyball',6,4,{sets:{best:3,to:25,margin:2,cap:30,last:15}}),
   rally('volleyball-varsity','volleyball',6,6,{sets:{best:5,to:25,margin:2,last:15}}),
@@ -112,6 +119,7 @@ export function valid(r:Ruleset){
     r.players[0]<=r.players[1]&&whole(r.minimum,1)&&r.minimum<=r.players[0]&&typeof r.organised==='boolean'&&
     Array.isArray(r.scoring)&&r.scoring.length>0&&r.scoring.every(n=>whole(n,1))&&['dead','fly','point','none'].includes(r.changes)&&
     Array.isArray(r.fallback)&&r.fallback.length===2&&r.fallback.every(n=>whole(n))&&
+    (r.converts===undefined||Array.isArray(r.converts)&&r.converts.every(n=>whole(n,1)))&&
     [r.target,r.margin,r.cap,r.shotMs].every(n=>n===undefined||whole(n,1))&&
     (!p||whole(p.count,1)&&whole(p.ms,1)&&['running','stopped'].includes(p.clock)&&(!p.breaks||p.breaks.every(n=>whole(n))))&&
     // A possession game has to be able to end.

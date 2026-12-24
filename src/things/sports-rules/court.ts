@@ -194,8 +194,13 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
   function officiate(me:{u:number,v:number}|null,dt:number){
     const d=desk?.desk(key)
     talk+=dt;arguing.clear()
-    if(!d||over(state.phase)){field.quarrels([]);return}
     const list:{id:string,face:{u:number,v:number}|null}[]=[]
+    const reply=()=>{
+      if(spoken&&(spoken.until-=dt)<=0)spoken=null
+      if(spoken&&me&&!arguing.has(spoken.id)){list.push({id:spoken.id,face:me});arguing.set(spoken.id,false)}
+      field.quarrels(list)
+    }
+    if(!d||over(state.phase)){reply();return}
     const spot=(id:string)=>id===player?me:field.find(id)??null
     const near=(p:{u:number,v:number})=>[...field.officials].sort((a,b)=>Math.hypot(a.u-p.u,a.v-p.v)-Math.hypot(b.u-p.u,b.v-p.v))[0]
     for(const q of d.quarrels){
@@ -204,9 +209,7 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
       if(q.person!==player){list.push({id:q.person,face:spot(other)});arguing.set(q.person,true)}
       if(q.with===null){list.push({id:other,face:p});arguing.set(other,false)}
     }
-    if(spoken&&(spoken.until-=dt)<=0)spoken=null
-    if(spoken&&me&&!arguing.has(spoken.id)){list.push({id:spoken.id,face:me});arguing.set(spoken.id,false)}
-    field.quarrels(list)
+    reply()
     if(d.whistle&&d.whistle.at!==blown){
       blown=d.whistle.at
       const one=d.whistle.judge??near(field.ball)?.id

@@ -7,6 +7,7 @@ import {random} from '../../../src/geo.ts'
 import {leagueGame} from '../../../src/things/sports-rules/game.ts'
 import {parks,watches} from '../../../src/things/sports-rules/thing.ts'
 import {varsity} from '../../../src/things/events-calendar/varsity.ts'
+import {convert,surfaces} from '../../../src/things/sports-rules/fixtures.ts'
 
 const five=k=>Array.from({length:7},(_,i)=>k+(i+1))
 let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many,league,clock,watch
@@ -28,7 +29,6 @@ function must(...events){
   if(answers.some(a=>a!=='committed'))throw Error(JSON.stringify([events,answers,match.snapshot()]))
 }
 const noon={minute:720}
-const guests=(team,n)=>Array.from({length:n},(_,i)=>`guest/${team}/mens-basketball/${i+1}`)
 /** The middle of the varsity court in the PAC, as its room has it, and the way its lines run. */
 function gym(){
   const r=window.walk.rooms.active,[x,z]=r.world(-17.663,-5.132)
@@ -153,15 +153,34 @@ const api={
     // The scores are made level, so that the period does not settle it.
     return match.snapshot()
   },
-  /** Calendar row 9472 as a match that goes on by itself, which the shipped game then draws. */
-  fixture(){
+  /** Calendar row 9472, which the shipped game has opened by itself, once its residents are known. */
+  async fixture(){
     const row=varsity.find(r=>r[2]==='9472'),id='warriors-9472/'+row[3].slice(0,10)
-    serial=0;seen.length=0
-    const {status}=service.open('page',{id,rules:'basketball-varsity',start:Date.parse(row[3]+'-05:00'),place:gym(),background:'a',
-      sides:{a:{name:'Waterloo Warriors',players:guests('waterloo-warriors',10)},b:{name:row[5],players:guests('ontario-tech-ridgebacks',10)}}})
-    if(status!=='committed')throw Error('open '+status)
-    match=service.match(id)
-    return {id,row,at:gym()}
+    serial=0;seen.length=0;match=service.match(id)
+    if(!match)throw Error('The calendar has not opened '+id)
+    const sheet=park.engine.roster(id),own=[...sheet.a,...sheet.b].filter(p=>!p.startsWith('guest/')),began=performance.now()
+    for(let i=0;i<400&&own.some(p=>!residents.get(p));i++){watch.update(.25);await new Promise(r=>setTimeout(r,25))}
+    return {id,row,at:gym(),names:match.snapshot().names,sheet,residents:own.map(p=>[p,residents.get(p)?.name]),waited:Math.round(performance.now()-began),
+      off:Math.hypot(surfaces.pac.x-gym().x,surfaces.pac.y-gym().y,surfaces.pac.z-gym().z)}
+  },
+  /** What becomes of every row of the calendar, or of rows a trial makes up. */
+  audit(rows=varsity,year=2026){
+    const {matches,waiting,rejected,...rest}=convert(rows,year)
+    return {...rest,matches:matches.map(m=>({...m})),waiting:waiting.length,rejected:rejected.map(r=>r.id)}
+  },
+  signUp:x=>service.league('page',x),
+  report:(id,r)=>service.report('page',id,r),
+  schedule:id=>structuredClone(service.schedule(id)),
+  table:id=>structuredClone(service.table(id)),
+  results:(...a)=>structuredClone(service.results(...a)),
+  /** Let the world go on to midnight of a day, as often as it takes. Then frames, until every game of those days has its result. */
+  async waitFor(date){
+    const day=Date.parse(date+'T00:00:00Z')/86400000,began=performance.now(),to=clock.boundary(date,0)
+    let calls=0
+    while(clock.now().instant<to&&calls<60){calls++;game.city.waitUntil(day*1440,'sports')}
+    const went=performance.now()-began
+    let frames=0;for(let n=-1;frames<600&&n!==service.finals().length||frames<5;frames++){n=service.finals().length;window.walk.step(.05)}
+    return {calls,frames,ms:Math.round(went),after:Math.round(performance.now()-began-went),now:new Date(clock.now().instant).toISOString()}
   },
   /** A league game on the park court that began `ago` milliseconds back and goes on by itself, with the player on a roster. */
   halfway(ago){
@@ -271,6 +290,8 @@ const api={
   until:type=>seen.some(e=>e.type===type)?Promise.resolve(seen.find(e=>e.type===type)):new Promise(done=>waits.add({type,done})),
   state:()=>match&&structuredClone(match.snapshot()),
   notices:()=>structuredClone(seen),
+  /** Notices of the match on show: the calendar plays others at the same time. */
+  told:type=>seen.filter(e=>e.type===type&&e.match===match.snapshot().id).length,
   finals:()=>structuredClone(service.finals()),
   locale:l=>text.configure({locale:l}),
   review:()=>[...hud.review()],

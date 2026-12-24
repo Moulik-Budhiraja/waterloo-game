@@ -9,7 +9,9 @@ import {rulesets} from './rulesets.ts'
 
 /** Metres from the lines: a game in sight is drawn from `near`, one this `close` is drawn before a door opens on it, and
  *  one beyond `far` is not drawn any more. */
-export const range={near:75,close:28,far:90} as const
+export const range={near:75,close:28,far:90,
+  /** Residents on a team sheet are looked up this early, because the town loads one person at a time. */
+  ask:250} as const
 /** One official up to eight players on the court, two above that and three for a varsity game. They come from elsewhere. */
 export function judgesFor(s:Pick<Snapshot,'id'|'rules'>):Judge[]{
   const full=rulesets.find(r=>r.id===s.rules)?.players[1]??5,n=s.rules.includes('varsity')?3:full*2>8?2:1
@@ -21,6 +23,24 @@ export function createWatch(ctx:Context,engine:ReturnType<typeof createRules>,re
   storm:()=>boolean,status:()=>{travelling:boolean,down:boolean},sees:(s:Snapshot)=>boolean,visit:(v:Visit|undefined)=>void}){
   const games=new Map<string,LeagueGame>(),world='waterloo'
   let look=0,visiting:LeagueGame|undefined
+  const asked=new Set<string>()
+  let asking=false
+  /** Whether everybody on the team sheets is known by name. Whoever cannot be found is drawn without one. */
+  function known(id:string){
+    const {a,b}=engine.roster(id)!,missing=[...a,...b].filter(p=>p!=='player'&&!p.startsWith('guest/')&&!residents.get(p)&&!asked.has(p))
+    if(missing.length&&!asking){
+      asking=true
+      void (async()=>{
+        for(const p of missing){
+          try{await residents.loadIdentity(p)}catch{/* A town that cannot be read leaves the number alone. */}
+          asked.add(p)
+          if(ctx.signal.aborted)return
+        }
+        asking=false
+      })()
+    }
+    return !missing.length
+  }
   const away=(s:Snapshot)=>Math.abs(ctx.player.y-s.place.y)<15?distance(s.place,ctx.player.x,ctx.player.z):Infinity
   function drop(id:string){
     const g=games.get(id)
@@ -36,6 +56,7 @@ export function createWatch(ctx:Context,engine:ReturnType<typeof createRules>,re
     }
     for(const m of engine.background(world)){
       const s=m.snapshot(),d=away(s)
+      if(s.sport==='basketball'&&!games.has(s.id)&&d<=range.ask&&!known(s.id))continue
       if(s.phase==='planned'||games.has(s.id)||d>range.near||d>range.close&&!options.sees(s))continue
       // Only basketball has bodies. Another sport's item draws its own.
       if(s.sport!=='basketball')continue

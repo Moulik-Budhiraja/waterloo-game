@@ -1,7 +1,7 @@
 import {clamp,lerp,random,smooth,wrap} from '../../geo.ts'
 import {movement} from '../character-animation/rig.ts'
 import {basketOffset} from '../../park-plan.ts'
-import {other,type Data,type Kind,type Phase,type Side} from './families.ts'
+import {other,over,type Data,type Kind,type Phase,type Side} from './families.ts'
 import {arc,chance,freeThrow,topSpeed} from './skills.ts'
 
 // Everything here is in metres on the court: u runs to the rim side `a` attacks, v across it, h up.
@@ -233,6 +233,8 @@ export function createField(options:Options){
   /** An official keeps about eight metres from the ball beside the line of play: one each side of it, one ahead and one behind. */
   function officiate(b:Body){
     if(quarrel.has(b.id))return
+    // After the end they stand where they are, for whoever has something to say to them.
+    if(over(rules().phase)){b.intent={u:b.u,v:b.v,purpose:'judge',face:ball};return}
     // They start for where a pass is going while it is still in the air, and give way before somebody who runs at them.
     const by=at(ball.by),to=ball.mode==='pass'?ball.end:by?{u:ball.u+by.vu*.9,v:ball.v+by.vv*.9}:ball
     const n=judges.indexOf(b),edge=n%2?-1:1,ahead=(n?1:-1)*(attack==='b'?-1:1)
