@@ -30,7 +30,13 @@ function ride(r:Resident){
   const [x,z]=local(q.x,q.z,q.a,u,v)
   r.x=x;r.z=z;r.y=q.y+deck+u*q.grade+(driver?.495:.044);r.a=q.a+heading
 }
-export type Guidance={inLift?:boolean,x:number,y:number,z:number,a:number,phase:number,moving:number}
+export type Guidance={inLift?:boolean,x:number,y:number,z:number,a:number,phase:number,moving:number,running?:number
+  /** What the guide has them doing, when it is not a walk. They still move with a walking figure's legs. */
+  action?:string
+  /** Poses the arms after the walk has posed the body. */
+  gesture?:(npc:Person)=>void}
+const place=(r:Resident,{x,y,z,a}:Guidance)=>Object.assign(r,{x,y,z,a})
+const guided=(id:number,{x,y,z,a,action='walk'}:Guidance,rank:number):Resident=>({id,x,y,z,a,action,rank})
 export class Crowd {
   detailAt?:(x:number,z:number)=>boolean
   detailResidents?: (remaining:Resident[])=>void
@@ -214,7 +220,7 @@ export class Crowd {
     this.next=p.elapsed+.228
     const d=(x:number,z:number)=>Math.hypot(p.x-x,p.z-z)
     if(active&&!active.ground)for(const [id,g] of this.guidance){
-      if(!g.inLift&&Math.abs(g.y-p.y)<6.24&&d(g.x,g.z)<29)found.push({id,...g,action:'walk',rank:d(g.x,g.z)-9})
+      if(!g.inLift&&Math.abs(g.y-p.y)<6.24&&d(g.x,g.z)<29)found.push(guided(id,g,d(g.x,g.z)-9))
     }
     if(!active||active.ground) {
       const range=active?29:this.mobile?78:107
@@ -224,7 +230,7 @@ export class Crowd {
         const dist=d(m.x,m.z)
         if(dist<range)found.push({id:m.tag,x:m.x,y:0,z:m.z,a:m.a,action:'walk',route:m,rank:dist-9*m.priority+(active?9:0)})
       }
-      for(const [id,g] of this.guidance)if(d(g.x,g.z)<range)found.push({id,...g,action:'walk',rank:d(g.x,g.z)-9})
+      for(const [id,g] of this.guidance)if(d(g.x,g.z)<range)found.push(guided(id,g,d(g.x,g.z)-9))
       const {x,z}=pickupSpot
       if(d(x,z)<range)found.push({id:steward,x,z,y:this.phys.plan.floor(x,z),a:-2.64,action:'talk',rank:d(x,z)-9})
       for(const r of this.riders){
@@ -309,7 +315,7 @@ export class Crowd {
       const guided=this.guidance.get(s.id)
       const m=guided?undefined:s.route,f=this.encounters.active.get(s.id)
       if(guided?.inLift){npc.group.visible=false;continue}
-      if(guided)Object.assign(s,guided)
+      if(guided)place(s,guided)
       if(f){
         s.x=f.x;s.y=f.y;s.z=f.z;s.a=f.a
       }else if(m){
@@ -359,11 +365,12 @@ export class Crowd {
       if((m||s.action==='talk')&&paused)s.a=Math.atan2(dx,dz)
       const running=(this.flee.get(s.id)??0)>p.elapsed
       const q={x:s.x,y:s.y,z:s.z,heading:s.a,elapsed,phase,moving:paused?0:m?.moving||0,land:0,vy:0,grounded:true,running:+running}
-      if(guided){q.phase=guided.phase;q.moving=guided.moving}
+      if(guided){q.phase=guided.phase;q.moving=guided.moving;q.running=guided.running??0}
       if(s.evacuating){q.phase=elapsed*6;q.moving=1}
       if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
-      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,!!this.detailAt?.(s.x,s.z)||d<19,f?'walk':s.action,!f&&s.terrace!==undefined)
+      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,!!this.detailAt?.(s.x,s.z)||d<19,f||guided?'walk':s.action,!f&&s.terrace!==undefined)
       if(f)reactionPose(npc,f,p.elapsed)
+      else guided?.gesture?.(npc)
       const near=d<4.35&&Math.abs(p.y-s.y)<1.56,dif=near?wrap(Math.atan2(dx,dz)-s.a):undefined
       if(dif!==undefined&&(m||s.action==='counter'||s.action==='browse')){
         npc.bones.Head.rotation.y+=clamp(dif,-.65,.65)*(1-smooth(2.16,4.35,d))*(1-smooth(1.28,2.68,Math.abs(dif)))*(this.mood?.look(s)??1)

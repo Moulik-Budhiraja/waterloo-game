@@ -43,7 +43,8 @@ export function residents(crowd:Crowd){
       const phase=guided?.phase??(route?route.phase*2*Math.PI/(1.62*person.group.scale.y):id%63)
       person.ambient.value=id>=200000?1:crowd.air?.person(x,z)??0
       person.pose({x,y,z,heading:a,phase,elapsed:time+id%71*1.9643,moving:guided?.moving??route?.moving??0,
-        land:0,vy:0,grounded:true,running:0},route?(u,v)=>plan.floor(u,v):()=>y,true,row.action,row.terrace!==undefined)
+        land:0,vy:0,grounded:true,running:guided?.running??0},route?(u,v)=>plan.floor(u,v):()=>y,true,guided?'walk':row.action,row.terrace!==undefined)
+      guided?.gesture?.(person)
       posed.set(person,row)
     }
   },dispose(){

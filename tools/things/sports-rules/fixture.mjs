@@ -1,8 +1,11 @@
 // Test page only: opens matches on the park court and feeds them events. The shipped catalogue never loads this file.
 import {basketball} from '../../../src/park-plan.ts'
+import {chance} from '../../../src/things/sports-rules/skills.ts'
+import {createCourt,regulars,roster} from '../../../src/things/sports-rules/court.ts'
+import {parks} from '../../../src/things/sports-rules/thing.ts'
 
 const five=k=>Array.from({length:7},(_,i)=>k+(i+1))
-let instance,service,hud,text,ground,match,serial=0
+let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people
 const statuses=[],waits=new Set(),seen=[]
 const place=()=>({world:'waterloo',x:basketball.x,y:ground.at(basketball.x,basketball.z),z:basketball.z,yaw:basketball.yaw,
   length:basketball.length,width:basketball.width})
@@ -19,8 +22,9 @@ function must(...events){
   const answers=feed(events)
   if(answers.some(a=>a!=='committed'))throw Error(JSON.stringify([events,answers,match.snapshot()]))
 }
+const noon={minute:720}
 /** Game time without frames: the module's own update, so every clock rule runs. */
-function pass(seconds){for(let left=seconds;left>1e-9;left-=.1)instance.update({dt:Math.min(.1,left),elapsed:0,local:undefined,tick:0})}
+function pass(seconds){for(let left=seconds;left>1e-9;left-=.1){const dt=Math.min(.1,left);instance.update({dt,elapsed:0,local:noon,tick:0});court?.update(dt)}}
 const restart=side=>({kind:'restart',actor:(match.snapshot().ball??side)+'1'})
 const basket=(side,points)=>({kind:'score',actor:side+'1',data:{points}})
 function play(rows){for(const [side,points] of rows){must(restart(side));pass(1);must(basket(side,points));pass(2)}}
@@ -43,7 +47,23 @@ function league(id,a,b,clock,rows=[]){
   must(restart('a'))
   pass((match.snapshot().clock-clock)/1000)
 }
+/** Six residents, or some of them, on the court with a match of their own. */
+function bodies(id,seed,count=6){
+  const six=regulars(people,residents,seed,720,()=>false)
+  const players=count===6?six:[{...six[0],side:'a'},{...six.at(-1),side:'b'}]
+  const team=k=>({name:k==='a'?'Home':'Away',players:players.filter(p=>p.side===k).map(p=>p.id)})
+  open('basketball-pickup',id,{sides:{a:team('a'),b:team('b')}})
+  court=createCourt(game,residents,match,players,seed)
+}
 const scenes={
+  'six-play'(id,seed){bodies(id,seed)},
+  /** Two residents side by side at one end, with the ball out of the way. */
+  race(id,seed){
+    bodies(id,seed,2)
+    const [a,b]=court.field.bodies
+    court.field.drop(0,6.5)
+    for(const [i,p] of [a,b].entries()){court.field.place(p.id,-10,i,0);court.field.order(p.id,{u:-10,v:i,face:{u:20,v:i}})}
+  },
   'feed-pickup'(id){open('basketball-pickup',id)},
   'feed-league'(id){
     // 22-16, then a three and a two, the second of them at 3:41.
@@ -58,11 +78,42 @@ const scenes={
 const api={
   scene(name,seed=0){
     if(!scenes[name])throw Error('No scene '+name)
-    seen.length=0
-    scenes[name](name+'/'+seed)
+    seen.length=0;court?.stop();court=undefined
+    scenes[name](name+'/'+seed,seed)
     return api.state()
   },
-  feed,pass,play,
+  feed,pass,play,chance,
+  /** Keep a skill with the resident, as practice will, and have the court use it. */
+  skill(id,key,value){
+    const p=residents.get(id),status=residents.commit('sports-page',residents.serial('sports-page')+1,{[id]:p.revision??0},[{kind:'skill',id,key,value}]).status
+    if(status!=='committed')throw Error('skill '+status)
+    court?.field.change(id,key.split('/')[1],service.skill(id,key))
+    return service.skill(id,key)
+  },
+  /** Laps of the court at full speed for one step, as a straight run would leave it. */
+  lap(id,dt){
+    const b=court.field.bodies.find(b=>b.id===id),k=Math.atan2(b.v,b.u)+.3
+    court.field.order(id,{u:6.4*Math.cos(k),v:6.4*Math.sin(k),through:true});pass(dt)
+  },
+  stamina(id,value){court.field.change(id,'stamina',value)},
+  air:()=>{const {precipitation,storm}=air.current();return {precipitation,storm,away:Math.hypot(game.player.x-basketball.x,game.player.z-basketball.z)}},
+  run(){for(const b of court.field.bodies)court.field.order(b.id,{u:b.u+400,v:b.v,through:true})},
+  /** Where the drawn residents are on the court, read back from the crowd. */
+  bodies(){
+    const c=court??park.court
+    return c?c.field.bodies.map(b=>{
+      const id=c.numbers.get(b.id),g=game.people.guidance.get(id),r=game.people.selected.find(r=>r.id===id),p=c.into(g.x,g.z)
+      return {id:b.id,number:id,side:b.side,u:p.u,v:p.v,x:g.x,y:g.y,z:g.z,speed:b.speed,top:b.top,energy:b.energy,purpose:b.intent.purpose,action:g.action,
+        moving:g.moving,running:g.running,drawn:!!r?.actor?.person.group.visible,known:residents.resolve('city',id)===b.id,bag:!!game.city.satchels.pool.some(o=>o.visible&&o.position.distanceTo(r?.actor?.person.group.position??o.position)<.01)}
+    }):[]
+  },
+  ball(){const c=court??park.court;return c&&{...structuredClone(c.field.ball),shown:!!c.ball.parent,at:c.ball.position.toArray()}},
+  acting:(kind,t)=>court.field.bodies.some(b=>b.act?.kind===kind&&b.act.t>=t),
+  marks:()=>structuredClone((court??park.court).field.marks),
+  /** Give the park court back to the shipped game, or take it again. */
+  park(on){court?.stop();court=undefined;park.hold(!on)},
+  parkState:()=>park.court&&structuredClone(park.court.match.snapshot()),
+  owned:()=>[...game.people.guidance.keys()].filter(n=>n>=9.2e9),
   adopt(id){match=service.match(id);serial=match?.snapshot().serials.page??0;return !!match},
   until:type=>seen.some(e=>e.type===type)?Promise.resolve(seen.find(e=>e.type===type)):new Promise(done=>waits.add({type,done})),
   state:()=>match&&structuredClone(match.snapshot()),
@@ -76,7 +127,7 @@ const api={
     const out=[],started=performance.now()
     for(let i=0;i<n/10;i++){
       const t=performance.now()
-      for(let k=0;k<10;k++)instance.update({dt:1/60,elapsed:0,local:undefined,tick:0})
+      for(let k=0;k<10;k++)instance.update({dt:1/60,elapsed:0,local:noon,tick:0})
       out.push((performance.now()-t)/10)
     }
     const mean=(performance.now()-started)/n
@@ -86,15 +137,19 @@ const api={
 }
 export function overlay(entries){
   return [...entries.map(item=>item.id!=='sports-rules'?item:{...item,async setup(ctx){return instance=await item.setup(ctx)}}),{
-    id:'sports-page',requires:['sports-rules','hud-core-readouts','localized-text-system'],
-    setup(ctx){
+    id:'sports-page',requires:['sports-rules','hud-core-readouts','localized-text-system','resident-model','environment-state'],
+    async setup(ctx){
+      game=ctx;residents=ctx.get('resident-model');air=ctx.get('environment-state')
+      people=await roster(residents,ctx.city.workers,1)
       service=ctx.get('sports-rules');hud=ctx.get('hud-core-readouts');text=ctx.get('localized-text-system');ground=ctx.ground
+      park=parks.get(service);park.hold(true)
+      ctx.onCleanup(()=>court?.stop())
       ctx.onCleanup(service.subscribe('sports-page',e=>{
         seen.push(e)
         for(const w of [...waits])if(w.type===e.type){waits.delete(w);w.done(e)}
       }))
       window.sports=api
-      return {}
+      return {update({dt}){court?.update(dt)}}
     }
   }]
 }

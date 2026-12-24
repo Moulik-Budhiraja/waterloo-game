@@ -5,6 +5,10 @@ import type {TextService} from '../localized-text-system/index.ts'
 import {crosses} from '../perception/scene.ts'
 import {accepts,createRules,type Snapshot} from './index.ts'
 import {scoreLine} from './line.ts'
+import {parkGame} from './court.ts'
+import type {EnvironmentState} from '../environment-state/index.ts'
+import {skillOf} from './skills.ts'
+import type {Residents} from '../resident-model/index.ts'
 
 /** Whether walls leave any of the court's centre and corners open to the player's eyes. */
 function sees(ctx:Context,{place}:Snapshot){
@@ -18,16 +22,23 @@ function sees(ctx:Context,{place}:Snapshot){
     })
   })
 }
+/** For the test page, which plays its own scenes on the same court. */
+export const parks=new WeakMap<object,ReturnType<typeof parkGame>>()
 export default {
   id:'sports-rules',version:1,scope:'world',accepts,
-  requires:['save-state','game-clock','hud-core-readouts','localized-text-system'],
+  requires:['save-state','game-clock','hud-core-readouts','localized-text-system','resident-model','environment-state'],
   setup(ctx){
     const clock=ctx.get<GameClock>('game-clock')
-    const engine=createRules({now:()=>clock.now().instant,saved:ctx.saved,checkpoint:()=>ctx.checkpoint()})
+    const residents=ctx.get<Residents>('resident-model'),air=ctx.get<EnvironmentState>('environment-state')
+    const engine=createRules({now:()=>clock.now().instant,saved:ctx.saved,checkpoint:()=>ctx.checkpoint(),
+      skill:(person,key)=>skillOf(residents,person,key)})
     const line=scoreLine(ctx.get<HudReadouts>('hud-core-readouts'),ctx.get<TextService>('localized-text-system'),engine.service,
       ()=>({world:'waterloo',x:ctx.player.x,y:ctx.player.y,z:ctx.player.z}),s=>sees(ctx,s))
+    const park=parkGame(ctx,engine.service,residents,()=>clock.now().instant,()=>{const e=air.current();return e.precipitation==='none'&&!e.storm})
+    parks.set(engine.service,park)
+    ctx.onCleanup(park.stop)
     return {service:engine.service,save:engine.save,
-      update({dt}){engine.update(dt);line.update(dt)},
-      teardown(){line.stop();engine.stop()}}
+      update({dt,local}){engine.update(dt);park.update(dt,local.minute/60);line.update(dt)},
+      teardown(){park.stop();line.stop();engine.stop()}}
   }
 } satisfies Thing

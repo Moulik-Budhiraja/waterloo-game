@@ -2,6 +2,7 @@ import {freeze,exact} from '../localized-text-system/catalogue.ts'
 import {rulesets,valid,dated,type Ruleset} from './rulesets.ts'
 import {initial,advance,next,reduce,order,over,pass,pastHalf,gather,suspend,resume,reopened,without,shorten,names,phases,kinds,
   type State,type Side,type Pair,type Line,type PlayEvent,type Phase} from './families.ts'
+import type {SkillKey} from './skills.ts'
 export type {Ruleset,State,Side,PlayEvent,Phase}
 
 export type Status='committed'|'duplicate'|'stale'|'late'|'invalid'|'disposed'
@@ -38,6 +39,8 @@ export interface SportsRules {
   near(world:string,x:number,y:number,z:number,metres:number):Match[]
   finals():readonly Final[]
   subscribe(owner:string,fn:(e:Notice)=>void):()=>void
+  /** How good somebody is at a sport, or how quick they are, from 0 to 100. */
+  skill(person:string,key:SkillKey):number
 }
 type Record_={def:MatchDef,serials:Record<string,number>,revision:number,half:boolean,state:State}
 export type Saved={matches:Record_[],finals:Final[]}
@@ -93,7 +96,7 @@ export function distance(p:Place,x:number,z:number){
   return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-p.length/2),Math.max(0,Math.abs(dx*s+dz*c)-p.width/2))
 }
 
-export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:()=>void}){
+export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:()=>void,skill?:SportsRules['skill']}){
   const book=new Map(rulesets.map(r=>[r.id,r])),live=new Map<string,Live>(),waiting=new Map<string,Record_>()
   const listeners=new Map<string,Set<(e:Notice)=>void>>(),queue:Notice[]=[]
   let finals:Final[]=[],stopped=false,telling=false,dirty=false,settled=false
@@ -293,6 +296,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
         .filter(o=>o.d<=metres).sort((a,b)=>a.d-b.d||(a.m.def.id<b.m.def.id?-1:1)).map(o=>o.m.handle)
     },
     finals:()=>[...finals],
+    skill:(person,key)=>options.skill?.(person,key)??50,
     subscribe(owner,fn){
       if(!text(owner)||typeof fn!=='function')throw Error('Invalid sports subscriber')
       if(stopped)return ()=>{}
