@@ -1,6 +1,7 @@
 // node tools/things/settings-menu/check.mjs --case 1,2 --out ../proof [--size 320]
 // Without --case every case runs, each from its own fresh start.
 import {game} from './game.mjs'
+import {build} from 'esbuild'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
@@ -12,6 +13,8 @@ mkdirSync(out,{recursive:true})
 const order=['display','graphics','audio','controls','gameplay','accessibility','language']
 const size='#settings-settings-menu-subtitle-size'
 const record='waterloo.thing.1.localized-text-system',own='waterloo.thing.1.settings-menu'
+const level=key=>'#settings-audio-mix-and-priorities-'+key
+const scale=n=>'#settings-settings-menu-resolution-'+n,hint=n=>'#settings-settings-menu-hints-'+n,full='#settings-settings-menu-full-screen'
 const log={}
 
 function tools(s){
@@ -98,18 +101,15 @@ const cases={
       r=await t.read()
       assert(r.open&&r.map&&!r.phone&&!r.pin&&!r.flying&&r.world===0);assert.equal(r.focus,'settings-back');assert.equal(r.section,'display')
       await t.click('#settings-tab-audio');await t.shot('1-audio')
-      await t.click('#mix-open')
-      assert.equal(await t.page.locator('#mix-page input[type=range]:visible').count(),8)
-      assert.equal(await t.page.getByRole('dialog',{name:'Audio',exact:true}).count(),1)
-      await t.shot('1-levels')
-      await t.press('Escape');assert.equal((await t.read()).focus,'mix-open')
+      assert.equal(await t.page.locator('#settings-panel-audio input[type=range]:visible').count(),8)
+      assert.equal(await t.page.locator('#mix-open,#mix-page').count(),0)
       for(const id of order){
         await t.click('#settings-tab-'+id);await t.shot('1-section-'+id)
         // One full round of Tab returns to the section and stays inside.
         const seen=[]
         do{
           await t.press('Tab');seen.push(await t.page.evaluate(()=>document.activeElement.id))
-        }while(seen.at(-1)!=='settings-tab-'+id&&seen.length<20)
+        }while(seen.at(-1)!=='settings-tab-'+id&&seen.length<50)
         assert.equal(seen.at(-1),'settings-tab-'+id);assert.equal(seen.at(-2),'settings-back')
         ;(log.tabs??={})[id]=seen
       }
@@ -203,9 +203,9 @@ const cases={
       assert.equal(await t.page.evaluate(()=>document.documentElement.lang),'fr-CA')
       assert.equal(await t.page.evaluate(()=>document.querySelector('#resume').ariaLabel),'Reprendre')
       await t.open()
-      for(const [width,height] of [[960,540],[320,480],[480,320]]){
+      for(const [width,height] of [[960,540],[700,540],[320,480],[480,320]]){
         await t.page.setViewportSize({width,height});await t.frame()
-        for(const id of order)for(const inner of [undefined,...{audio:['mix-open'],controls:['settings-settings-menu-controls'],accessibility:['settings-subtitles-and-captions-recent']}[id]??[]]){
+        for(const id of order)for(const inner of [undefined,...{controls:['settings-settings-menu-controls'],accessibility:['settings-subtitles-and-captions-recent']}[id]??[]]){
           await t.click('#settings-tab-'+id)
           if(inner)await t.click('#'+inner)
           await t.shot('4-'+width+'-'+id+(inner?'-page':''))
@@ -215,6 +215,11 @@ const cases={
         }
       }
       r=await t.read();assert.deepEqual(r.tabs,french)
+      // Text at 125% on the narrowest phone.
+      await t.page.evaluate(()=>{window.larger=walk.mixQA.language()});await t.page.setViewportSize({width:320,height:480})
+      await t.click('#settings-tab-audio');await t.page.locator(level('interface')).scrollIntoViewIfNeeded();await t.shot('4-320-larger')
+      const lines=await t.page.evaluate(()=>[...document.querySelectorAll('#settings-panel-audio .settings-label')].map(n=>{const r=document.createRange();r.selectNodeContents(n);return r.getClientRects().length}))
+      assert.deepEqual(lines,Array(8).fill(1));await t.page.evaluate(()=>larger.cancel())
     })
   },
   async 5(visit){
@@ -244,7 +249,7 @@ const cases={
       for(let i=0;i<3;i++)await t.press('Escape')
       assert.equal((await t.page.evaluate(()=>walk.ui.read().owner)),'play')
       for(let i=0;i<2;i++){
-        assert.equal(await restart(),true);assert.deepEqual(await count(),[0,1,1,1])
+        assert.equal(await restart(),true);assert.deepEqual(await count(),[0,1,1,0])
         await t.press('m');await t.click('#settings-open');await t.press('Home')
         await t.press('ArrowDown');assert.equal((await t.read()).section,'graphics')
         await t.press('Escape');let r=await t.read();assert(r.map&&!r.open)
@@ -288,7 +293,7 @@ const cases={
         assert.deepEqual(r.events,['pointerup']);assert.equal(r.moved,0);assert.notEqual(r.readout,'100%')
         assert.equal(r.values['settings-menu.subtitle-size'],parseInt(r.readout)/100)
         await t.shot('6-'+width+'-slid')
-        for(const id of order)for(const inner of [undefined,...{audio:['mix-open'],controls:['settings-settings-menu-controls'],accessibility:['settings-subtitles-and-captions-recent']}[id]??[]]){
+        for(const id of order)for(const inner of [undefined,...{controls:['settings-settings-menu-controls'],accessibility:['settings-subtitles-and-captions-recent']}[id]??[]]){
           await t.click('#settings-tab-'+id)
           if(inner)await t.click('#'+inner)
           await t.shot('6-'+width+'-'+id+(inner?'-page':''))
@@ -315,6 +320,224 @@ const cases={
       })
     }
   },
+  async 7(visit){
+    const count=t=>t.page.evaluate(()=>{
+      const {lens}=walk,draw=lens.draw
+      let n=0
+      lens.draw=function(...a){n++;return draw.apply(this,a)}
+      walk.render();window.each=n;n=0
+      window.drawn=()=>n/each
+    })
+    const sizes=t=>t.page.evaluate(()=>{
+      const c=walk.renderer.domElement,p=document.querySelector('#settings-world-view'),b=p.getBoundingClientRect()
+      return {drawn:[c.width,c.height],preview:[p.width,p.height],shown:[b.width-2,b.height-2],at:[b.x,b.y],worlds:drawn(),asked:walk.settingsQA.renders().count}
+    })
+    await visit({},async t=>{
+      await count(t);await t.open()
+      assert.equal(await t.page.evaluate(()=>drawn()),0)
+      await t.click('#settings-tab-graphics')
+      const seen=[await sizes(t)];await t.shot('7-100')
+      for(const n of [125,150]){await t.click(scale(n));seen.push(await sizes(t));await t.shot('7-'+n)}
+      await t.page.waitForTimeout(1000);seen.push(await sizes(t))
+      log.sizes=seen
+      assert.deepEqual(seen.map(s=>s.drawn),[[960,540],[1200,675],[1440,810],[1440,810]])
+      assert.deepEqual(seen.map(s=>s.preview),[[320,180],[400,225],[480,270],[480,270]])
+      assert.deepEqual(seen.map(s=>s.worlds),[1,2,3,3]);assert.deepEqual(seen.map(s=>s.asked),[1,2,3,3])
+      for(const s of seen){assert.deepEqual(s.shown,[320,180]);assert(s.at.every(Number.isInteger),'The picture is between pixels')}
+      assert.deepEqual(await t.page.evaluate(()=>walk.settingsQA.renders().list.map(r=>[r.copied.x,r.copied.y])),[[320,180],[400,225],[480,270]])
+      assert.deepEqual(JSON.parse(await t.storage(own)),{version:1,data:{values:{'settings-menu.resolution':'150'}}})
+      // A failed picture keeps the old scale and saves nothing.
+      await t.page.evaluate(()=>walk.settingsQA.fault('render'));await t.click(scale(100))
+      assert.equal(await t.page.textContent('#settings-settings-menu-resolution-failed'),'Could not change this setting')
+      assert.deepEqual((await sizes(t)).drawn,[1440,810]);assert.equal((await t.read()).values['settings-menu.resolution'],'150')
+      t.errors.splice(0,t.errors.length,...t.errors.filter(e=>!/Injected settings fault/.test(e)))
+      await t.shot('7-failed')
+      // A device limit, then a window that grows past it. The saved choice stays.
+      await t.page.evaluate(()=>{walk.renderer.capabilities.maxTextureSize=1300;dispatchEvent(new Event('resize'))});await t.frame()
+      assert.deepEqual((await sizes(t)).drawn,[1200,675]);assert(await t.page.locator(scale(150)).isDisabled())
+      assert.match(await t.page.textContent(scale(150)),/Too large for this device/);await t.shot('7-limit')
+      assert.equal(JSON.parse(await t.storage(own)).data.values['settings-menu.resolution'],'150')
+      await t.page.reload({waitUntil:'commit'});await t.ready()
+      assert.deepEqual(await t.page.evaluate(()=>[walk.renderer.domElement.width,walk.renderer.domElement.height]),[1440,810])
+    })
+    await visit({width:390,height:844,touch:true,ratio:3},async t=>{
+      await count(t);await t.open('graphics')
+      const seen=[await sizes(t)];await t.shot('7-phone-100')
+      await t.click(scale(125));seen.push(await sizes(t));await t.shot('7-phone-125')
+      log.phone=seen
+      assert.deepEqual(seen.map(s=>s.drawn),[[624,1350],[780,1688]]);assert.deepEqual(seen.map(s=>s.preview),[[512,288],[640,360]])
+      assert.equal(await t.page.locator(scale(150)).count(),0)
+    })
+  },
+  async 8(visit){
+    await visit({},async t=>{
+      for(let i=1;i<13;i++){await t.world('100',false,'idle'+i)}
+      for(const n of [100,125,150,'again']){
+        await t.open('graphics')
+        if(n!==100)await t.click(scale(n==='again'?100:n))
+        const b=await t.page.locator('#settings-world-view').boundingBox()
+        await t.page.screenshot({path:resolve(out,'8-window-'+n+'.png'),clip:b})
+        await t.press('Escape');await t.press('Escape')
+        assert.equal((await t.read()).owner,'play')
+        await t.world(String(n),false);await t.world(String(n),true)
+      }
+      log.idle=[]
+      for(let i=1;i<13;i++)log.idle.push((await t.differ('100','100#idle'+i)).count)
+      const compare=(a,b,change)=>t.page.evaluate(([a,b,change])=>{
+        const W=960,H=540,line=Float64Array.from({length:256},(_,i)=>{const v=i/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4})
+        const code=v=>255*(v<=.0031308?v*12.92:1.055*v**(1/2.4)-.055)
+        const large=shots[b],n=Math.sqrt(large.length/4/W/H),w=W*n,h=H*n,base=shots[a],counts=new Uint32Array(256)
+        let sum=0,far=0
+        const parts=(i,size)=>{const r=[],from=i*n,to=from+n;for(let k=Math.floor(from+1e-9);k<to-1e-9&&k<size;k++)r.push([k,Math.min(to,k+1)-Math.max(from,k)]);return r}
+        const xs=Array.from({length:W},(_,i)=>parts(i,w))
+        for(let y=0;y<H;y++){
+          const ys=parts(y,h)
+          for(let x=0;x<W;x++){
+            let worst=0
+            for(let c=0;c<3;c++){
+              let v=0
+              for(const [j,q] of ys)for(const [i,p] of xs[x])v+=line[large[(j*w+i)*4+c]]*p*q
+              v=Math.round(code(v/n/n))
+              if(change==='dark')v=Math.round(v*.95)
+              const d=Math.abs(v-base[(y*W+(change==='shift'?Math.max(0,x-1):x))*4+c])
+              sum+=d;counts[d]++;worst=Math.max(worst,d)
+            }
+            far+=worst>96
+          }
+        }
+        let p=0,seen=0
+        while((seen+=counts[p])<W*H*3*.99)p++
+        return {mean:sum/W/H/3,p99:p,far:far/W/H*100}
+      },[a,b,change])
+      for(const wide of ['','-wide'])for(const n of [125,150])log[n+wide]=await compare('100'+wide,n+wide)
+      log.shifted=await compare('100','100','shift');log.darker=await compare('100','100','dark')
+      for(const wide of ['','-wide'])log['again'+wide]=await t.differ('100'+wide,'again'+wide)
+      const good=r=>r.mean<=4&&r.p99<=40&&r.far<=.15
+      for(const wide of ['','-wide'])for(const n of [125,150])assert(good(log[n+wide]),n+wide)
+      assert(!good(log.shifted)&&!good(log.darker))
+      for(const wide of ['','-wide'])assert.equal(log['again'+wide].count,0,'again'+wide)
+    })
+  },
+  async 9(visit){
+    const names=['master','speech','effects','ambience','music','radio','interface','vehicles']
+    const tones=t=>t.page.evaluate(()=>walk.settingsQA.tones())
+    const commits=async t=>(await t.page.evaluate(()=>walk.settingsQA.trace())).filter(e=>e.type==='commit')
+    const at=async(t,key,percent)=>{
+      await t.page.locator(level(key)).scrollIntoViewIfNeeded();await t.frame()
+      const b=await t.page.locator(level(key)).boundingBox();return [b.x+8+(b.width-16)*percent/100,b.y+b.height/2]
+    }
+    await visit({},async t=>{
+      await t.page.click('#audio')
+      await t.page.waitForFunction(()=>walk.sound.engine?.ctx.state==='running')
+      await t.press('m');await t.page.waitForFunction(()=>walk.sound.engine.ctx.state==='suspended')
+      const clock=await t.page.evaluate(()=>walk.sound.engine.ctx.currentTime)
+      await t.click('#settings-open');await t.click('#settings-tab-audio');await t.shot('9-audio')
+      assert.equal(await t.page.locator('#settings-quiet').isVisible(),false)
+      assert.deepEqual(await t.page.evaluate(()=>[...document.querySelectorAll('#settings-panel-audio input')].map(n=>n.id.split('-').at(-1))),names)
+      assert.equal(await t.page.evaluate(()=>heard.length),1)
+      const mix=()=>t.page.evaluate(()=>walk.mixQA.levels())
+      // Nothing sounds during a drag.
+      await t.page.mouse.move(...await at(t,'music',80));await t.page.mouse.down();await t.page.mouse.move(...await at(t,'music',50));await t.frame()
+      assert.equal((await tones(t)).length,0);assert.equal((await mix()).committed.music.percent,100)
+      await t.page.mouse.up();await t.frame()
+      let m=await mix(),h=await tones(t)
+      assert.equal(m.committed.music.percent,50);assert.equal(m.factors.buses.music.user,.25)
+      assert.equal(h.length,1);assert.deepEqual([h[0].peak,h[0].length],[.03125,180])
+      await t.page.waitForTimeout(350)
+      log.live=await t.page.evaluate(()=>{
+        const c=heard[1],ear=c.ears[0],wave=new Float32Array(ear.fftSize)
+        ear.getFloatTimeDomainData(wave)
+        const loud=wave.map(Math.abs),first=loud.findIndex(v=>v>1e-6),last=loud.findLastIndex(v=>v>1e-6)
+        let turns=0
+        for(let i=first+1;i<=last;i++)turns+=wave[i-1]<0&&wave[i]>=0
+        return {peak:Math.max(...loud),ms:(last-first)/c.sampleRate*1000,hertz:turns/((last-first)/c.sampleRate),contexts:heard.length}
+      })
+      assert(Math.abs(log.live.peak-.03125)<.0001);assert(Math.abs(log.live.ms-180)<3);assert(Math.abs(log.live.hertz-660)<8)
+      await t.click(level('music')+'-mute');await t.page.waitForTimeout(300)
+      assert.equal((await mix()).committed.music.muted,true);assert.equal((await tones(t)).length,1);await t.shot('9-muted')
+      await t.page.focus(level('radio'))
+      const before=(await commits(t)).length
+      for(let i=0;i<10;i++){await t.page.keyboard.down('ArrowLeft');await t.page.waitForTimeout(40)}
+      await t.page.keyboard.up('ArrowLeft');await t.page.waitForTimeout(400)
+      m=await mix();h=await tones(t)
+      assert.equal((await commits(t)).length-before,10);assert.equal(m.committed.radio.percent,90)
+      assert.equal(h.length,2);assert(Math.abs(h[1].peak-.10125)<1e-9);assert(h[1].sent-h[1].asked>=119.5);log.waited=h[1].sent-h[1].asked
+      const total=(await commits(t)).length
+      await t.page.focus(level('master'));await t.press('ArrowRight');await t.page.waitForTimeout(300)
+      assert.equal((await commits(t)).length,total);assert.equal((await tones(t)).length,2)
+      // Unmuting plays, and a second choice cuts the first tone short.
+      await t.click(level('music')+'-mute');await t.click(level('master')+'-less')
+      h=await tones(t);assert.equal(h.length,4);assert.equal(h[2].peak,.03125);assert(Math.abs(h[3].peak-.125*.99**2)<1e-9)
+      const now=await t.page.evaluate(()=>walk.sound.engine.ctx.currentTime);log.clock=[clock,now]
+      assert.equal(now,clock);assert.equal(await t.page.evaluate(()=>heard.length),2)
+      await t.press('Escape');await t.page.waitForTimeout(150)
+      assert.equal(await t.page.evaluate(()=>heard[1].state),'closed')
+      await t.press('Escape');await t.page.waitForFunction(()=>walk.sound.engine.ctx.state==='running')
+    })
+    await visit({},async t=>{
+      await t.open('audio')
+      assert.equal(await t.page.textContent('#settings-quiet'),'Turn on game sound to hear a test');assert(await t.page.locator('#settings-quiet').isVisible())
+      await t.shot('9-quiet')
+      await t.page.mouse.click(...await at(t,'music',50));await t.click(level('music')+'-mute');await t.click(level('music')+'-mute')
+      await t.page.focus(level('radio'));await t.press('ArrowLeft');await t.page.waitForTimeout(300)
+      assert.equal(await t.page.evaluate(()=>heard.length),0);assert.equal((await tones(t)).length,0)
+      // The same schedule, rendered offline: one tone, then two that would overlap.
+      const code=(await build({entryPoints:['src/things/settings-menu/tone.ts'],bundle:true,write:false,format:'iife',globalName:'toneCode'})).outputFiles[0].text
+      log.offline=await t.page.evaluate(async code=>{
+        const {schedule}=Function(code+';return toneCode')()
+        const run=async(fn)=>{const c=new OfflineAudioContext(1,48000,48000);fn(c);return (await c.startRendering()).getChannelData(0)}
+        const one=await run(c=>schedule(c,.03125,.1)),two=await run(c=>{const a=schedule(c,.125,.1);schedule(c,.125,a.cut(.15))})
+        const peak=(d,a,b)=>Math.max(...d.slice(a*48000,b*48000).map(Math.abs))
+        const step=d=>d.reduce((most,v,i)=>i?Math.max(most,Math.abs(v-d[i-1])):0,0)
+        return {before:peak(one,0,.1),rise:peak(one,.1,.105),peak:peak(one,.11,.24),fall:peak(one,.26,.28),after:peak(one,.2801,1),
+          pair:peak(two,0,1),gap:peak(two,.1599,.1602),end:peak(two,.3402,1),step:step(two)}
+      },code)
+      const o=log.offline
+      assert(o.before===0&&o.after===0&&o.end===0);assert(Math.abs(o.peak-.03125)<.0001);assert(o.rise<.0157&&o.fall<.0157)
+      assert(Math.abs(o.pair-.125)<.0002&&o.gap<.005&&o.step<.0115)
+    })
+  },
+  async 10(visit){
+    await visit({},async t=>{
+      await t.open('display');await t.shot('10-display')
+      const checked=()=>t.page.getAttribute(full,'aria-checked')
+      log.enabled=await t.page.evaluate(()=>document.fullscreenEnabled)
+      const change=t.page.evaluate(()=>new Promise(r=>{addEventListener('fullscreenchange',()=>r(!!document.fullscreenElement),{once:true,capture:true});setTimeout(()=>r('no event'),5000)}))
+      await t.click(full);log.entered=await change;await t.frame()
+      assert.equal(log.entered,true);assert.equal(await checked(),'true');await t.shot('10-full')
+      await t.page.evaluate(()=>document.exitFullscreen());await t.frame()
+      assert.equal(await checked(),'false');assert((await t.read()).open)
+      await t.page.evaluate(()=>{document.documentElement.requestFullscreen=()=>Promise.reject(Error('Refused'))})
+      await t.click(full);assert.equal(await checked(),'false')
+      assert.equal(await t.page.textContent(full+'-note'),'Your browser did not allow full screen');await t.shot('10-refused')
+      await t.page.evaluate(()=>{document.documentElement.requestFullscreen=undefined;dispatchEvent(new Event('resize'))});await t.frame()
+      assert(await t.page.locator(full).isDisabled());assert.equal(await t.page.textContent(full+'-note'),'Not available in this browser')
+      const strip=()=>t.page.evaluate(()=>{const n=document.querySelector('#help'),s=getComputedStyle(n);return {display:s.display,opacity:s.opacity,walking:document.body.classList.contains('walking')}})
+      const walkOn=async()=>{
+        const start=await t.page.evaluate(()=>[walk.p.x,walk.p.z])
+        await t.page.keyboard.down('w')
+        const r=await t.page.evaluate(([x,z])=>{let n=0;while(Math.hypot(walk.p.x-x,walk.p.z-z)<3.1&&n<600){walk.update(1/60);n++}walk.render();return [Math.hypot(walk.p.x-x,walk.p.z-z),n/60]},start)
+        await t.page.keyboard.up('w');await t.page.waitForTimeout(700)
+        ;(log.walks??=[]).push(r);assert(r[0]>=3.1)
+      }
+      const choose=async v=>{if(!(await t.read()).map)await t.press('m');await t.click('#settings-open');await t.click(hint(v))}
+      const leave=async()=>{await t.press('Escape');await t.press('Escape');assert.equal((await t.read()).owner,'play');await t.page.waitForTimeout(500)}
+      await t.press('Escape')
+      await choose('never');await t.shot('10-never');await leave();log.never=await strip();assert.equal(log.never.display,'none');await t.shot('10-play-never')
+      await choose('always');await t.shot('10-always');await leave();await walkOn();log.always=await strip()
+      assert(log.always.walking);assert.equal(log.always.opacity,'1');await t.shot('10-play-always')
+      await choose('until')
+      const fade=()=>t.page.evaluate(()=>Number(getComputedStyle(document.querySelector('#settings-hints>div')).opacity))
+      const first=await fade();await t.page.waitForTimeout(600);const held=await fade();await t.page.waitForTimeout(1100);const gone=await fade()
+      log.fade=[first,held,gone];assert.deepEqual(log.fade,[1,1,0])
+      await leave();assert.equal((await strip()).opacity,'1');await walkOn();log.until=await strip()
+      assert.equal(log.until.opacity,'0');await t.shot('10-play-until')
+      await t.press('m');await t.press('m');await t.page.waitForTimeout(500);log.again=await strip();assert.equal(log.again.opacity,'1')
+      await choose('always');await t.page.setViewportSize({width:700,height:540});await t.frame()
+      assert(await t.page.locator(hint('never')).isDisabled());assert.equal(await t.page.textContent('#settings-settings-menu-hints-note'),'Shown only on a larger screen with a keyboard')
+      await t.shot('10-small')
+    })
+  },
   // Beyond the numbered checks: other devices, storage lines, late owners and enlarged text.
   async extra(visit){
     await visit({},async t=>{
@@ -329,12 +552,29 @@ const cases={
       await t.shot('extra-off')
       await t.page.focus(size);await send('right');assert.equal((await t.read()).readout,'125%')
       await send('back');let r=await t.read();assert(!r.open&&r.map);assert.equal(r.focus,'settings-open')
-      await t.click('#settings-open');await t.click('#settings-tab-audio');await t.click('#mix-open')
+      await t.click('#settings-open');await t.click('#settings-tab-audio');await t.page.focus(level('master'))
       await send('left');assert.equal(await t.page.evaluate(()=>walk.mixQA.levels().committed.master.percent),99)
-      const b=await t.page.locator('#mix-master').boundingBox()
+      const b=await t.page.locator(level('master')).boundingBox()
       await t.page.mouse.move(b.x+b.width/2,b.y+22);await t.page.mouse.down();await t.press('Escape')
-      r=await t.read();assert.equal(r.page,'audio');assert.equal(await t.page.evaluate(()=>walk.mixQA.levels().committed.master.percent),99)
-      await t.page.mouse.up();await t.press('Escape');assert.equal((await t.read()).page,null)
+      r=await t.read();assert(r.open);assert.deepEqual(r.previews,{});assert.equal(await t.page.evaluate(()=>walk.mixQA.levels().committed.master.percent),99)
+      await t.page.mouse.up()
+      // Restore defaults here writes all changed levels at once and leaves the captions alone.
+      await t.click(level('radio')+'-mute');await t.click(level('music')+'-less')
+      const mix=()=>t.page.evaluate(()=>{const {committed,revision}=walk.mixQA.levels();return [Object.values(committed).filter(l=>l.percent!==100||l.muted).length,revision]})
+      const [changed,revision]=await mix();assert.equal(changed,3)
+      await t.click('#settings-reset');assert.deepEqual(await mix(),[0,revision+1])
+      assert.equal((await t.read()).values['subtitles-and-captions.speech'],false);assert(await t.page.locator('#settings-reset').isDisabled())
+      // A change from elsewhere ends a drag of the same level only.
+      await t.page.locator(level('master')).scrollIntoViewIfNeeded();await t.frame()
+      const again=await t.page.locator(level('master')).boundingBox()
+      await t.page.mouse.move(again.x+again.width/2,again.y+22);await t.page.mouse.down();await t.frame()
+      await t.page.evaluate(()=>walk.mixQA.configure({radio:{percent:40,muted:true}}));await t.frame()
+      r=await t.read();assert.equal(r.previews['audio-mix-and-priorities.master'],50);assert.equal(r.muted['audio-mix-and-priorities.radio'],true)
+      assert.equal(await t.page.getAttribute(level('radio')+'-mute','aria-checked'),'true')
+      await t.page.evaluate(()=>walk.mixQA.configure({master:{percent:100,muted:true}}));await t.frame()
+      r=await t.read();assert.deepEqual(r.previews,{});await t.page.mouse.up();await t.frame()
+      assert.deepEqual(await t.page.evaluate(()=>walk.mixQA.levels().committed.master),{percent:100,muted:true})
+      await t.shot('extra-levels')
       // A late owner adds rows without moving focus, and takes them away.
       await t.click('#settings-tab-gameplay')
       const same=await t.page.evaluate(()=>{
@@ -374,6 +614,7 @@ await game(out,async begin=>{
   for(const id of chosen){
     assert(cases[id],'Unknown case '+id)
     let starts=0
+    const lost=[]
     for(const key in log)delete log[key]
     try{
     await cases[id](async(options,fn)=>{
@@ -381,10 +622,10 @@ await game(out,async begin=>{
       console.log('Case',id,'start',++starts,options.width??960)
       try{await fn(t);assert.deepEqual(s.errors,[])}
       catch(error){await s.page.screenshot({path:resolve(out,id+'-failure.jpg')}).catch(()=>{});throw error}
-      finally{await s.context.close()}
+      finally{lost.push(...s.lost);await s.context.close()}
     })
-    console.log('PASS',id,JSON.stringify(log))
-    writeFileSync(resolve(out,'result-'+id+(option('size')?'-'+option('size'):'')+'.json'),JSON.stringify({id,pass:true,log},null,2))
+    console.log('PASS',id,'lost contexts',lost.length,JSON.stringify(log))
+    writeFileSync(resolve(out,'result-'+id+(option('size')?'-'+option('size'):'')+'.json'),JSON.stringify({id,pass:true,lost,log},null,2))
     }catch(error){console.error('FAIL',id,JSON.stringify(log),error);process.exitCode=1}
   }
 })

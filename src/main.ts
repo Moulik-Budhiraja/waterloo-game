@@ -107,6 +107,7 @@ import {Sound} from './sound.ts'
 import {mixQA} from '../tools/things/audio-mix-and-priorities/qa.ts'
 import {audioQA} from './things/audio-system/qa.ts'
 import {settingsQA} from './things/settings-menu/qa.ts'
+import {displays,fitting} from './things/settings-menu/display.ts'
 import {Lens} from './lens.ts'
 import {hosts as exposureHosts} from './things/exposure-and-tonemapping/binding.ts'
 import {LiftPanel} from './lift.ts'
@@ -594,11 +595,13 @@ async function start(){
     lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'),'E',w?.text)
   }
   let resolution=1
+  const baseRatio=()=>Math.min(Math.sqrt((mobile?1400000:3350000)/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)
+  const scaleLimit=()=>renderer.capabilities.maxTextureSize/(Math.max(innerWidth,innerHeight)*baseRatio())
   function resize() {
     if(!innerWidth||!innerHeight){lens.size.set(0,0);return}
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
-    const maxPixels=mobile?1400000:3350000
-    renderer.setPixelRatio(Math.min(Math.sqrt(maxPixels/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)*resolution)
+    // A window that has outgrown the device draws the largest choice that fits.
+    renderer.setPixelRatio(baseRatio()*fitting(resolution,scaleLimit()))
     renderer.setSize(innerWidth,innerHeight,false)
     lens.resize(renderer)
     if(paused)hud.map(p)
@@ -669,6 +672,8 @@ async function start(){
   lightingScenes.set(city,atmosphere)
   exposureHosts.set(city,{lens,renderer,scene,atmosphere,instant:()=>waterloo.projection?.()??NaN,
     flight:()=>document.body.classList.contains('flying')})
+  displays.set(city,{canvas:renderer.domElement,coarse:mobile,scaleLimit,render,
+    setScale(scale){if(scale!==resolution){resolution=scale;resize()}}})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
       trail.close()

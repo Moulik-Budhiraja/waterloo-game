@@ -1,9 +1,39 @@
-import {mapSettings} from '../../map-settings.ts'
+import {mapSettings,settings,type Option,type Value} from '../../map-settings.ts'
 import type {Ui} from '../ui-framework/index.ts'
 import type {Context} from '../feature-modules/index.ts'
-import type {TextService} from '../localized-text-system/index.ts'
-import {channels,type Mix,type Preview} from './index.ts'
+import {ref,type TextService} from '../localized-text-system/index.ts'
+import {channels,gain,type Channel,type Mix,type Patch,type Preview} from './index.ts'
 
+// Each commit reads the mix again, because its rows hold the revision they
+// were read at.
+export function levels(ui:Ui,text:TextService,mix:Mix,record:string){
+  const id=(key:Channel)=>record+'.'+key,listeners=new Set<()=>void>()
+  const options=channels.map((key,i):Option=>{
+    const now=()=>mix.settings().rows[i],kept=()=>mix.save()[key]
+    return {
+      id:id(key),section:'audio',order:10+i,type:'range',min:0,max:100,step:1,default:100,
+      label:ref(`audio-mix-and-priorities.level.${key}`),format:value=>text.format('percent',value/100),
+      source:{record,read:()=>kept().percent,commit:value=>now().commit(Number(value)),
+        preview:value=>now().preview(Number(value)),subscribe(fn){listeners.add(fn);return ()=>{listeners.delete(fn)}}},
+      mute:{label:ref('audio-mix-and-priorities.menu.mute'),name:()=>now().muteName,read:()=>kept().muted,toggle:()=>now().toggle()},
+      test(){
+        const all=mix.save()
+        return gain(all.master)*(key==='master'?1:gain(all[key]))
+      }
+    }
+  })
+  const rows=settings(ui).register(record,options,values=>{
+    const patch:Patch={}
+    for(const key of channels){
+      const next=values[id(key)] as {value:Value,muted:boolean}|undefined
+      if(next)patch[key]={percent:Number(next.value),muted:next.muted}
+    }
+    return mix.configure(patch)
+  })
+  return {remove:rows.remove,changed(){for(const fn of [...listeners])fn()}}
+}
+
+// The page below is the fallback, shown only when the settings menu cannot start.
 export function menu(ctx:Context,ui:Ui,text:TextService,mix:Mix){
   const make=<K extends keyof HTMLElementTagNameMap>(tag:K,id:string)=>{
     const node=document.createElement(tag)
@@ -98,7 +128,11 @@ export function menu(ctx:Context,ui:Ui,text:TextService,mix:Mix){
   window.addEventListener('blur',cancel,options)
   window.addEventListener('pagehide',cancel,options)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()},options)
+  const rows=levels(ui,text,mix,ctx.id)
+  ctx.onCleanup(rows.remove)
+  let revision=mix.read().revision
   ctx.onCleanup(mix.subscribe(state=>{
+    if(state.revision!==revision){revision=state.revision;rows.changed()}
     if(pointer&&pointer.revision!==state.revision)cancel()
     else if(active())refresh()
   }))

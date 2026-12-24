@@ -89,6 +89,10 @@ function classify(file,source){
       if(file==='src/things/sound-asset-pipeline/programme.ts'&&call==='createBufferSource'&&
         node.expression.getText(tree)==='ctx.createBufferSource'&&node.parent.name?.getText(tree)==='node'&&
         ts.findAncestor(node,ts.isArrowFunction)?.parent.name?.getText(tree)==='schedule')return
+      // The settings test tone answers the player's own choice of a level. The
+      // row shows that level, so the tone needs no caption.
+      if(file==='src/things/settings-menu/tone.ts'&&call==='createOscillator'&&
+        ts.findAncestor(node,ts.isFunctionDeclaration)?.name?.getText(tree)==='schedule')return
       if(!['src/sound.ts','src/trail.ts','src/things/audio-system/index.ts'].includes(file))reject()
       return
     }

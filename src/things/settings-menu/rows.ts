@@ -9,6 +9,7 @@ export type Row={
 export type Host={
   text:TextService,active():boolean,read(id:string):Value|undefined
   commit(option:Option,value:Value,preview?:Preview):Change
+  toggle(option:Option):Change,test(option:Option,wait:boolean):void
   open(option:Option):void,log(type:string,data?:object):void
 }
 export const nodeId=(id:string)=>'settings-'+id.replace('.','-')
@@ -24,13 +25,19 @@ export function row(option:Option,host:Host):Row{
   const {text}=host,id=nodeId(option.id)
   const node=make('div','','settings-row'),note=make('small',id+'-note'),failed=make('small',id+'-failed','settings-failed')
   node.dataset.type=option.type
+  note.setAttribute('aria-live','polite')
   failed.setAttribute('role','status')
   const words=()=>say(text,option.label)
-  function change(value:Value,preview?:Preview){
+  // A range tells its test tone to wait when more of the same key may follow.
+  function change(value:Value,preview?:Preview,wait=false){
     const result=host.commit(option,value,preview)
+    settled(result,wait)
+    return result
+  }
+  function settled(result:Change,wait:boolean){
+    if(result==='applied'||result==='changed')host.test(option,wait)
     failed.textContent=result==='rejected'?text.resolve(ref('settings-menu.screen.failed')).text:''
     base.refresh()
-    return result
   }
   const blocked=()=>!host.active()||!!option.disabled?.()
   const base:Row={option,node,refresh,focus:()=>{},cancel:()=>false,preview:()=>undefined,command:()=>false,stop(){}}
@@ -92,10 +99,11 @@ export function row(option:Option,host:Host):Row{
       const current=chosen()
       name.textContent=words()
       buttons.forEach((button,i)=>{
-        const c=option.choices![i],label=say(text,c.label)
+        const c=option.choices![i],why=c.disabled?.(),name=say(text,c.label)
+        const label=why?name+' · '+text.resolve(why).text:name
         if(button.textContent!==label)button.textContent=label
         if('literal' in c.label&&c.label.lang)button.lang=c.label.lang
-        button.disabled=!!option.disabled?.()||!!c.disabled?.()
+        button.disabled=!!option.disabled?.()||!!why
         button.setAttribute('aria-checked',String(i===current))
         button.tabIndex=i===current?0:-1
       })
@@ -121,6 +129,8 @@ export function row(option:Option,host:Host):Row{
     const min=option.min!,max=option.max!,size=option.step!
     const name=make('label',id+'-label','settings-label'),input=make('input',id),value=make('output',id+'-value')
     const less=make('button',id+'-less','settings-step'),more=make('button',id+'-more','settings-step')
+    const mute=option.mute&&make('button',id+'-mute','settings-mute')
+    if(mute)mute.setAttribute('role','switch')
     input.type='range';input.min=String(min);input.max=String(max);input.step=String(size)
     name.htmlFor=input.id;value.htmlFor.add(input.id)
     describe(input)
@@ -142,6 +152,13 @@ export function row(option:Option,host:Host):Row{
         // Keep keyboard focus in the row when its button reaches the end.
         if(off&&document.activeElement===button)input.focus({preventScroll:true})
         button.disabled=off
+      }
+      if(mute){
+        const word=text.resolve(option.mute!.label).text
+        if(mute.textContent!==word)mute.textContent=word
+        mute.ariaLabel=option.mute!.name()
+        mute.disabled=input.disabled
+        mute.setAttribute('aria-checked',String(option.mute!.read()))
       }
     }
     function finish(commit:boolean){
@@ -184,15 +201,16 @@ export function row(option:Option,host:Host):Row{
     input.onblur=()=>{finish(false)}
     // Keys and assistive technology arrive as native input events.
     input.oninput=()=>{
-      if(contact===undefined&&!blocked())change(snap(input.valueAsNumber))
+      if(contact===undefined&&!blocked())change(snap(input.valueAsNumber),undefined,true)
       else paint()
     }
-    const step=(by:number)=>{
+    const step=(by:number,wait=false)=>{
       const next=snap(committed()+by*size)
-      if(contact===undefined&&!blocked()&&next!==committed())change(next)
+      if(contact===undefined&&!blocked()&&next!==committed())change(next,undefined,wait)
     }
     less.onclick=()=>step(-1)
     more.onclick=()=>step(1)
+    if(mute)mute.onclick=()=>{if(contact===undefined&&!blocked())settled(host.toggle(option),false)}
     base.focus=()=>input.focus({preventScroll:true})
     base.cancel=()=>finish(false)
     base.preview=()=>drag?.shown
@@ -200,10 +218,10 @@ export function row(option:Option,host:Host):Row{
     base.command=command=>{
       const by={up:1,right:1,down:-1,left:-1}[command]
       if(document.activeElement!==input||!by)return false
-      step(by)
+      step(by,true)
       return true
     }
-    node.append(name,value,less,input,more)
+    node.append(name,value,less,input,more,...mute?[mute]:[])
   }
   return base
 }

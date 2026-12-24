@@ -28,12 +28,13 @@ export async function game(out,run){
 }
 
 const epoch=Date.parse('2026-12-19T17:00:00Z')
-async function start(browser,temp,files,{width=960,height=540,touch=false}={}){
-  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,hasTouch:touch,isMobile:touch,locale:'en-CA'})
-  const page=await context.newPage(),errors=[]
+async function start(browser,temp,files,{width=960,height=540,touch=false,ratio=1}={}){
+  const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:ratio,hasTouch:touch,isMobile:touch,locale:'en-CA'})
+  const page=await context.newPage(),errors=[],lost=[]
   page.setDefaultTimeout(60000)
   page.on('pageerror',e=>{errors.push(String(e));console.error(e)})
-  page.on('console',m=>{if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,400))}})
+  page.on('console',m=>{if(m.text().startsWith('Graphics context')){lost.push(m.text());console.log(new Date().toISOString(),m.text())}
+    if(m.type()==='error'){errors.push(m.text());console.error(m.text().slice(0,400))}})
   await page.route('**/*',r=>{
     const url=new URL(r.request().url()),name=url.pathname.slice(1)
     if(url.origin!=='http://127.0.0.1'||name.startsWith('/')||name.includes('..'))return r.abort()
@@ -46,6 +47,19 @@ async function start(browser,temp,files,{width=960,height=540,touch=false}={}){
     return file?r.fulfill({path:file}):r.fulfill({status:404})
   })
   await page.addInitScript(t=>{
+    for(const type of ['webglcontextlost','webglcontextrestored'])window.addEventListener(type,e=>console.log('Graphics context '+type+' '+
+      [e.target.id,e.target.width,e.target.height,e.statusMessage,performance.memory?.usedJSHeapSize,Math.round(performance.now())].join(' ')),true)
+    // Chrome runs muted. Listen to each audio context where its levels are made.
+    const Native=window.AudioContext
+    window.heard=[]
+    window.AudioContext=class extends Native{
+      constructor(...a){super(...a);this.ears=[];heard.push(this)}
+      createGain(){
+        const gain=super.createGain()
+        if(heard.indexOf(this)>0){const ear=this.createAnalyser();ear.fftSize=32768;gain.connect(ear);this.ears.push(ear)}
+        return gain
+      }
+    }
     let s=12345
     Math.random=()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296)
     const Real=Date,began=Real.now()
@@ -70,5 +84,5 @@ async function start(browser,temp,files,{width=960,height=540,touch=false}={}){
   await ready()
   const {x,y,z}=await page.evaluate(()=>walk.info())
   if(Math.hypot(x-57.8,y-5.207,z-58.1)>.02)throw Error('Start pose '+[x,y,z])
-  return {page,context,errors,ready,cdp:await context.newCDPSession(page)}
+  return {page,context,errors,lost,ready,cdp:await context.newCDPSession(page)}
 }

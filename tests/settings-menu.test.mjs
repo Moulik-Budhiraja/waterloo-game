@@ -111,3 +111,80 @@ for(const late of [false,true])test('the lease replaces the '+(late?'later':'ear
   leave();assert.equal(entry.parent,undefined)
   const next=bridge.takeHost();next.release()
 })
+
+import {centre,fitting} from '../src/things/settings-menu/display.ts'
+import {envelope,player,tone} from '../src/things/settings-menu/tone.ts'
+import {levels} from '../src/things/audio-mix-and-priorities/menu.ts'
+import {Mix,factsOf} from '../src/things/audio-mix-and-priorities/index.ts'
+import {AudioService} from '../src/things/audio-system/index.ts'
+import {resolver} from '../src/things/localized-text-system/index.ts'
+
+test('the render scale stops at the device and the window copies the middle',()=>{
+  assert.deepEqual([[1,9],[1.25,9],[1.5,9],[1.5,1.5],[1.5,1.49],[1.5,1.2],[1.5,.8]].map(a=>fitting(...a)),[1,1.25,1.5,1.5,1.25,1,1])
+  const box={width:320,height:180}
+  assert.deepEqual(centre(960,540,1,box),{x:320,y:180,width:320,height:180})
+  assert.deepEqual(centre(1440,810,1.5,box),{x:480,y:270,width:480,height:270})
+  assert.deepEqual(centre(300,150,1,box),{x:0,y:0,width:300,height:150})
+})
+test('a picture that fails is a failed change',()=>quiet(()=>{
+  const ui={},all=registry(ui),applied=[]
+  let saves=0,fail=true,drawn=0
+  all.load({},()=>saves++)
+  const release=all.view(()=>{drawn++;if(fail){fail=false;throw Error('no picture')}})
+  const world=(id,extra)=>({...toggle(id,extra),section:'graphics'})
+  settings(ui).register('a',[world('a.one',{preview:'world',apply:v=>applied.push(v)}),world('a.two')])
+  assert.equal(all.commit('a.one',true),'rejected')
+  assert.deepEqual([applied,drawn,saves,all.value('a.one')],[[true,false],2,0,false])
+  assert.equal(all.commit('a.one',true),'changed');assert.equal(all.commit('a.two',true),'changed');assert.equal(drawn,3)
+  release();all.commit('a.one',false);assert.equal(drawn,3)
+}))
+test('eight level rows read the mix again for each change and reset as one',()=>{
+  const a=new AudioService(),writes=[],r=resolver(),ui={},all=registry(ui),id=k=>'audio-mix-and-priorities.'+k
+  const text={resolve:m=>r.resolve(m,'en-CA'),format:(p,n)=>new Intl.NumberFormat('en-CA',{style:p}).format(n)}
+  const mix=new Mix(a,text,undefined,()=>writes.push(mix.save()),factsOf(0)),rows=levels(ui,text,mix,'audio-mix-and-priorities')
+  const seen=[]
+  mix.subscribe(()=>rows.changed());all.watch(n=>{if(n.type==='value')seen.push([n.id.split('.')[1],n.value])})
+  assert.deepEqual(all.options('audio').map(o=>o.id),['master','speech','effects','ambience','music','radio','interface','vehicles'].map(id))
+  const option=k=>all.options('audio').find(o=>o.id===id(k))
+  assert.equal(all.commit(id('music'),50),'applied');assert.equal(all.commit(id('radio'),90),'applied')
+  assert.equal(all.commit(id('music'),50.5),'rejected');assert.equal(all.commit(id('music'),101),'rejected')
+  assert.equal(option('music').test(),.25);assert.equal(option('master').test(),1);assert.equal(option('music').format(50),'50%')
+  // Another level changed during a drag. The drag still commits its own.
+  const lease=option('speech').source.preview(20)
+  mix.configure({effects:{percent:10,muted:false}})
+  assert.equal(all.commit(id('speech'),20,lease),'applied');assert.equal(mix.save().speech.percent,20)
+  assert.equal(all.mute(id('music')),'applied');assert.equal(option('music').test(),0);assert.equal(option('music').mute.name(),'Mute Music')
+  assert.deepEqual(seen,[['music',50],['radio',90],['effects',10],['speech',20],['music',50]])
+  assert.equal(all.commit(id('music'),60),'applied');assert.deepEqual(mix.save().music,{percent:60,muted:true})
+  assert.deepEqual(all.altered('audio'),['speech','effects','music','radio'].map(id))
+  const count=writes.length
+  assert.deepEqual(all.defaults('audio'),[]);assert.equal(writes.length,count+1);assert.deepEqual(all.altered('audio'),[])
+  rows.remove();assert.deepEqual(all.options('audio'),[]);mix.stop()
+})
+test('one tone at a time, after the last repeat, and none while silent',async()=>{
+  assert.deepEqual([0,.005,.01,.1,.14,.16,.18,1].map(t=>+envelope(.125,t).toFixed(6)),[0,.0625,.125,.125,.125,.0625,0,0])
+  const made=[],Native=globalThis.AudioContext
+  let on=true
+  globalThis.AudioContext=class{
+    state='running';currentTime=5;log=[];constructor(){made.push(this)}
+    createOscillator(){const log=this.log;return {frequency:{},connect:n=>n,start:t=>log.push(['start',t]),stop:t=>log.push(['stop',+t.toFixed(3)])}}
+    createGain(){const log=this.log,gain={cancelScheduledValues(){log.push(['cancel'])},setValueAtTime(v,t){log.push(['set',+v.toFixed(4),+t.toFixed(3)])},linearRampToValueAtTime(v,t){log.push(['ramp',+v.toFixed(4),+t.toFixed(3)])}};return {gain,connect:n=>n}}
+    close(){this.state='closed';return Promise.resolve()}
+  }
+  try{
+    const p=player(()=>on)
+    p.play('a',0);assert.equal(made.length,0)
+    on=false;p.play('a',1);assert.equal(made.length,0);on=true
+    p.play('a',.25)
+    const [c]=made
+    assert.deepEqual(c.log,[['set',0,5.01],['ramp',.0313,5.02],['set',.0313,5.15],['ramp',0,5.19],['start',5.01],['stop',5.19]])
+    c.log.length=0;c.currentTime=5.05;p.play('b',1)
+    assert.deepEqual(c.log.slice(0,4),[['cancel'],['set',.0313,5.05],['ramp',0,5.06],['stop',5.06]])
+    assert.deepEqual(c.log[4],['set',0,5.06])
+    for(let i=0;i<5;i++)p.play('c',1,true)
+    assert.equal(p.heard().length,2);await new Promise(r=>setTimeout(r,tone.settle+30))
+    assert.deepEqual(p.heard().map(h=>h.id),['a','b','c']);assert(p.heard()[2].sent-p.heard()[2].asked>=tone.settle-1)
+    p.play('d',1,true);p.close();await new Promise(r=>setTimeout(r,tone.settle+30))
+    assert.equal(p.heard().length,3);assert.equal(c.state,'closed');assert.equal(made.length,1)
+  }finally{globalThis.AudioContext=Native}
+})

@@ -138,12 +138,14 @@ export type Option={
   apply?:(value:Value)=>void,
   source?:Source,
   mute?:{label:Reference,name():string,read():boolean,toggle():Change},
+  // How loud a test of this level sounds, 0 to 1.
+  test?:()=>number,
   run?:()=>void|Promise<void>,page?:(mount:HTMLElement)=>()=>void,
   preview?:'world'
 }
 export type Write=(values:Readonly<Record<string,Value|{value:Value,muted:boolean}>>)=>Change
 export type Values=Record<string,Value>
-type Entry={owner:string,option:Option,write?:Write,committed:Value|undefined,release?:()=>void}
+type Entry={owner:string,option:Option,write?:Write,committed:Value|undefined,muted?:boolean,release?:()=>void}
 type Notice={type:'rows'|'refresh'}|{type:'value',id:string,value:Value}
 
 const word='[a-z0-9]+(?:-[a-z0-9]+)*',pattern=RegExp('^('+word+')\\.('+word+')$')
@@ -175,6 +177,9 @@ function valid(owner:string,o:Option){
 function createRegistry(){
   const entries=new Map<string,Entry>(),listeners=new Map<string,Set<(value:Value)=>void>>(),views=new Set<(n:Notice)=>void>()
   let stored:{values:Values,save():void}|undefined
+  // Draws the world again for an option that shows it. A failure here is a failed change.
+  let picture:(()=>void)|undefined
+  const redraw=(o:Option)=>{if(o.preview==='world')picture?.()}
   const read=({option,committed}:Entry)=>option.source?option.source.read():committed
   function tell(notice:Notice){for(const fn of [...views])fn(notice)}
   function publish(id:string,value:Value){
@@ -183,10 +188,13 @@ function createRegistry(){
   }
   // A source publishes for every change its owner makes. Pass on only its own.
   function sync(id:string,entry:Entry){
-    const value=read(entry)
-    if(value===undefined||value===entry.committed||entries.get(id)!==entry)return
-    entry.committed=value
-    publish(id,value)
+    const value=read(entry),muted=entry.option.mute?.read()
+    if(value===undefined||entries.get(id)!==entry)return
+    const same=value===entry.committed,quiet=muted===entry.muted
+    entry.committed=value;entry.muted=muted
+    if(!same)publish(id,value)
+    // Subscribers hear values. The screen also shows the switch beside one.
+    else if(!quiet)tell({type:'value',id,value})
   }
   function restore(id:string,entry:Entry){
     const {option}=entry,value=stored&&Object.hasOwn(stored.values,id)?stored.values[id]:undefined
@@ -205,14 +213,15 @@ function createRegistry(){
       if(source){
         let change=preview?.confirm()??'unchanged'
         if(source.read()!==value)change=source.commit(value)
+        redraw(option)
         sync(id,entry)
         return change
       }
       if(value===prior)return 'unchanged'
-      if(option.effect!=='reload')option.apply!(value)
+      if(option.effect!=='reload'){option.apply!(value);redraw(option)}
     }catch(error){
       console.error(id,error)
-      try{source?source.commit(prior):option.apply!(prior)}catch{}
+      try{source?source.commit(prior):option.apply!(prior);redraw(option)}catch{}
       return 'rejected'
     }
     entry.committed=value
@@ -220,6 +229,14 @@ function createRegistry(){
     publish(id,value)
     stored?.save()
     return 'changed'
+  }
+  function mute(id:string):Change{
+    const entry=usable(id)
+    if(!entry?.option.mute)return 'rejected'
+    let change:Change='rejected'
+    try{change=entry.option.mute.toggle()}catch(error){console.error(id,error)}
+    sync(id,entry)
+    return change
   }
   const list=(section:Section)=>[...entries.values()].filter(e=>e.option.section===section)
     .sort((a,b)=>a.option.order-b.option.order||(a.option.id<b.option.id?-1:1))
@@ -231,7 +248,7 @@ function createRegistry(){
       if(new Set(ids).size!==ids.length||ids.some(id=>entries.has(id))||!options.every(o=>valid(owner,o)))
         throw Error('Invalid settings from '+owner)
       const mine=options.map(option=>{
-        const entry:Entry={owner,option,write,committed:option.source?option.source.read():option.default}
+        const entry:Entry={owner,option,write,committed:option.source?option.source.read():option.default,muted:option.mute?.read()}
         entries.set(option.id,entry)
         restore(option.id,entry)
         entry.release=option.source?.subscribe(()=>sync(option.id,entry))
@@ -264,6 +281,7 @@ function createRegistry(){
       for(const [id,entry] of entries)restore(id,entry)
       return ()=>{if(stored===store)stored=undefined}
     },
+    view(fn:()=>void){picture=fn;return ()=>{if(picture===fn)picture=undefined}},
     watch(fn:(n:Notice)=>void){views.add(fn);return ()=>{views.delete(fn)}},
     options:(section:Section)=>list(section).map(e=>e.option),
     altered:(section:Section)=>altered(section).map(e=>e.option.id),
@@ -286,7 +304,7 @@ function createRegistry(){
       }
       return failed
     },
-    commit
+    commit,mute
   }
 }
 export type Registry=ReturnType<typeof createRegistry>

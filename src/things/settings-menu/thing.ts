@@ -5,6 +5,7 @@ import type {Ui} from '../ui-framework/index.ts'
 import {literal,ref,type TextService} from '../localized-text-system/index.ts'
 import {controlsPage} from './controls.ts'
 import {accepts,type Saved} from './record.ts'
+import {displayOptions,displays} from './display.ts'
 import {screen} from './screen.ts'
 import {check} from './qa.ts'
 
@@ -33,8 +34,9 @@ export function setup(ctx:Context){
   try{
     const ui=ctx.get<Ui>('ui-framework'),text=ctx.get<TextService>('localized-text-system')
     const options=registry(ui)
+    const display=displays.get(ctx.city),shown=displayOptions(text,display,fn=>undo.push(fn))
     undo.push(options.load(values,()=>ctx.checkpoint()))
-    const rows=options.register('settings-menu',[{
+    const rows=options.register('settings-menu',[...shown.options,{
       id:'settings-menu.controls',section:'controls',order:10,type:'page',label:ref('settings-menu.controls.title'),
       page:mount=>controlsPage(text,mount)
     },{
@@ -47,12 +49,13 @@ export function setup(ctx:Context){
         commit:value=>text.configure({locale:String(value)}),subscribe:text.subscribe}
     }])
     undo.push(rows.remove)
-    const view=screen(ctx,ui,text,ctx.get<SaveState>('save-state'),options,fn=>undo.push(fn))
+    shown.bind(rows.refresh,options.value)
+    const view=screen(ctx,ui,text,ctx.get<SaveState>('save-state'),options,{display,leave:shown.leave},fn=>undo.push(fn))
     check('setup')
     // Take the fallback's place last, when nothing below can fail.
     const lease=mapSettings(ui).takeHost(view.command)
     undo.push(lease.release)
-    view.install(lease.host)
+    view.install()
   }catch(error){
     // A setup that throws would stop every feature and the map.
     console.error('settings-menu setup',error)

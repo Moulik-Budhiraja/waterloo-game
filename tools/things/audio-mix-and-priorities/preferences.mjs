@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 
 export async function preferences({page,pose,O,P,report,snap,enable,ready}){
+  // The levels are rows of the settings menu.
+  const row='#settings-audio-mix-and-priorities-'
   const stored='waterloo.thing.1.audio-mix-and-priorities'
   const key=k=>page.keyboard.press(k)
   const state=()=>page.evaluate(()=>walk.mixQA.levels())
@@ -10,13 +12,12 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
   }))
   const open=async touch=>{
     await key('m')
-    for(const id of ['#settings-open','#settings-tab-audio','#mix-open'])await page.locator(id)[touch?'tap':'click']()
-    assert.equal(await page.evaluate(()=>document.activeElement.id),'mix-master')
-    assert.equal(await page.getByRole('dialog',{name:'Audio',exact:true}).count(),1)
+    for(const id of ['#settings-open','#settings-tab-audio'])await page.locator(id)[touch?'tap':'click']()
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'settings-tab-audio')
+    assert.equal(await page.getByRole('dialog',{name:'Settings',exact:true}).count(),1)
+    assert.equal(await page.getByRole('tabpanel',{name:'Audio',exact:true}).count(),1)
   }
   const close=async()=>{
-    await key('Escape')
-    assert.equal(await page.evaluate(()=>document.activeElement.id),'mix-open')
     await key('Escape')
     assert.equal(await page.evaluate(()=>document.activeElement.id),'settings-open')
     await key('Escape')
@@ -30,7 +31,7 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
   const local=()=>page.evaluate(k=>localStorage.getItem(k),stored)
   const flush=()=>page.evaluate(()=>walk.things.flush())
   const point=async(id,percent=50)=>{
-    const el=page.locator('#mix-'+id)
+    const el=page.locator(row+id)
     await el.scrollIntoViewIfNeeded()
     const b=await el.boundingBox()
     return [b.x+8+(b.width-16)*percent/100,b.y+b.height/2]
@@ -51,7 +52,7 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
       if(finger)await page.touchscreen.tap(...pt)
       else await page.mouse.click(...pt)
     }
-    if(finger)await page.tap('#mix-reset')
+    if(finger)await page.tap('#settings-reset')
     const start=(await state()).revision
     await tap('master',50);await tap('radio',25)
     const first=await state()
@@ -67,12 +68,13 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
       log.push({name,ms,sentMs,revision,radio:preview.radio,saved:committed.radio,gain:factors.buses.radio.user})
       return log.at(-1)
     }
-    const toggle=()=>page.locator('#mix-radio-mute')[finger?'tap':'click']()
+    const toggle=()=>page.locator(row+'radio-mute')[finger?'tap':'click']()
     assert.equal((await tick(200,toggle)).gain,0)
     await snap(name+'-audio')
     assert(await page.evaluate(()=>{
-      const page=document.querySelector('#mix-page')
-      return page.scrollWidth<=page.clientWidth&&page.scrollHeight<=page.clientHeight&&
+      // Eight rows of 52 px and their gaps are taller than the panel, so it scrolls down only.
+      const page=document.querySelector('#settings-panel-audio')
+      return page.scrollWidth<=page.clientWidth&&
         [...page.querySelectorAll('button,input')].every(n=>n.getBoundingClientRect().height>=44)
     }))
     assert.equal((await tick(300,toggle)).gain,.0625)
@@ -86,13 +88,13 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
     const cancelled=await tick(500,async()=>{
       if(finger)await touch('Cancel')
       else{
-        await page.dispatchEvent('#mix-radio','pointercancel',{pointerId:1,pointerType:'mouse'})
+        await page.dispatchEvent(row+'radio','pointercancel',{pointerId:1,pointerType:'mouse'})
         await page.mouse.up()
       }
     })
     assert.equal(cancelled.gain,.0625)
     assert.equal(cancelled.revision,start+4)
-    await page.focus('#mix-radio')
+    await page.focus(row+'radio')
     const step=await tick(600,()=>key('ArrowRight'))
     assert.equal(step.saved.percent,26);assert(Math.abs(step.gain-.0676)<.00001)
     assert.equal(step.revision,start+5)
@@ -103,7 +105,7 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
       assert(invalid.every(s=>s==='rejected'))
       assert.equal((await state()).revision,step.revision)
       for(const [command,n] of [['left',25],['right',26]]){
-        await page.focus('#mix-radio')
+        await page.focus(row+'radio')
         await page.evaluate(c=>walk.mixQA.dispatch(c,'down','gamepad'),command)
         assert.equal((await state()).committed.radio.percent,n)
       }
@@ -114,7 +116,7 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
       await tap('radio',26)
     }
     if(!finger){
-      await page.focus('#mix-effects-mute')
+      await page.focus(row+'effects-mute')
       await page.keyboard.down('Space');await page.keyboard.down('Space')
       assert.equal((await state()).committed.effects.muted,false)
       await page.keyboard.up('Space')
@@ -123,19 +125,19 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
       assert.equal((await state()).committed.effects.muted,false)
       const rev=(await state()).revision
       await page.mouse.move(...drag);await page.mouse.down()
-      await page.focus('#mix-speech')
+      await page.focus(row+'speech')
       await page.mouse.up()
       assert.equal((await state()).revision,rev)
       assert.equal((await state()).preview.radio.percent,26)
       await page.evaluate(()=>{window.translate=walk.mixQA.language()})
       for(const [width,height] of [[320,480],[480,320]]){
         await page.setViewportSize({width,height})
-        await page.locator('#mix-radio').scrollIntoViewIfNeeded()
+        await page.locator(row+'radio').scrollIntoViewIfNeeded()
         await snap('fr-'+width)
         assert(await page.evaluate(()=>{
-          const page=document.querySelector('#mix-page')
+          const page=document.querySelector('#settings-panel-audio')
           return page.scrollWidth<=page.clientWidth&&page.scrollHeight>page.clientHeight&&
-            document.querySelector('#mix-vehicles-name').textContent==='Véhicules'
+            document.querySelector('#settings-audio-mix-and-priorities-vehicles-label').textContent==='Véhicules'
         }))
       }
       await page.setViewportSize({width:960,height:540})
@@ -150,15 +152,15 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
     assert.deepEqual(await captions(),before)
     console.log(name,'preferences',log.filter(r=>r.name===name).map(r=>r.gain))
   }
-  await pose(P);await open(false);await page.click('#mix-reset')
+  await pose(P);await open(false);await page.click('#settings-reset')
   assert(Object.values((await state()).committed).every(r=>r.percent===100&&!r.muted))
   await page.evaluate(()=>walk.mixQA.fault())
-  await page.focus('#mix-radio')
+  await page.focus(row+'radio')
   await key('ArrowLeft')
   assert.equal((await state()).committed.radio.percent,99)
   assert.equal(JSON.parse(await local()).data.radio.percent,100)
   await flush();assert.equal(JSON.parse(await local()).data.radio.percent,99)
-  await page.click('#mix-reset');await close();await flush()
+  await page.click('#settings-reset');await close();await flush()
   const saved=await local(),future='{"version":7,"data":{"future":true}}'
   const set=v=>page.evaluate(([k,v])=>localStorage.setItem(k,v),[stored,v])
   await set(future);await reload()

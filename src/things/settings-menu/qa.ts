@@ -12,6 +12,7 @@ export function check(point:Point){if(faults.delete(point))throw Error('Injected
 export type Live={
   registry:Registry
   read():unknown,storage():Record<string,string>,capture():Result,reset():void
+  renders():unknown,tones():unknown
 }
 const live=new WeakMap<Context['city'],Live>(),traces=new WeakMap<Context['city'],unknown[]>()
 const enabled=()=>['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
@@ -34,6 +35,8 @@ export function settingsQA(city:Context['city']){
     trace:()=>structuredClone(traces.get(city)??[]),
     register:(...args:Parameters<Registry['register']>)=>state?.registry.register(...args),
     storage:()=>state?.storage(),
+    renders:()=>state?.renders(),
+    tones:()=>state?.tones(),
     image:():Image|null|undefined=>state?.capture().image,
     reset(){faults.clear();traces.get(city)?.splice(0);state?.reset()},
     fault(point:Point){

@@ -5,6 +5,8 @@ import {ref,type TextService,type StaticKey} from '../localized-text-system/inde
 import type {Ui} from '../ui-framework/index.ts'
 import {make,nodeId,row,type Row} from './rows.ts'
 import {sample} from './sample.ts'
+import {hintSample,worldWindow,type Display} from './display.ts'
+import {player} from './tone.ts'
 import {attach,check,recorder} from './qa.ts'
 
 const titles:Record<Section,StaticKey>={
@@ -13,12 +15,15 @@ const titles:Record<Section,StaticKey>={
   gameplay:'settings-menu.section.gameplay',accessibility:'subtitles-and-captions.menu.accessibility',
   language:'settings-menu.section.language'
 }
+// Restore defaults for the other sections arrives with Undo in milestone 3.
+const restores:readonly Section[]=['audio','accessibility']
 const trouble=['corrupt','newer','unsupported','migration-failed'],unsaved=['pending','unavailable','conflict']
 const steps:Record<string,string>={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Home:'home',End:'end'}
 // Kept until the page is reloaded, including across a restart of the features.
 let last:Section='display'
 
-export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,options:Registry,undo:(fn:()=>void)=>void){
+export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,options:Registry,
+  extra:{display?:Display,leave():void},undo:(fn:()=>void)=>void){
   const log=recorder(ctx.city),bridge=mapSettings(ui)
   const overlay=document.getElementById('overlay')!,resume=document.getElementById('resume')!
   const opener=make('button','settings-open'),page=make('section','settings-page'),card=make('section','settings-card')
@@ -48,8 +53,13 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   card.append(frame);page.append(card)
   const example=sample(text,options)
   panels.accessibility.append(example.node,reset)
+  const strip=hintSample(text,options.value),world=extra.display&&worldWindow(extra.display),quiet=make('p','settings-quiet','settings-empty')
+  panels.display.append(strip.node);panels.audio.append(quiet)
+  if(world)panels.graphics.append(world.node)
+  const tones=player(()=>!!back&&ctx.sound.enabled)
+  const lead:Partial<Record<Section,HTMLElement>>={display:strip.node,graphics:world?.node,audio:quiet,accessibility:example.node}
 
-  let back:(()=>void)|undefined,current=last,opening=0
+  let back:(()=>void)|undefined,current=last,opening=0,opened=false
   let leaf:{option:Option,close:()=>void}|undefined
   const locked=new Set<HTMLElement>()
   const wording=(key:StaticKey)=>text.resolve(ref(key)).text
@@ -58,13 +68,19 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
       const result=options.commit(option.id,value,preview)
       log('commit',{id:option.id,value,result})
       return result
-    }}
+    },
+    toggle(option:Option){
+      const result=options.mute(option.id)
+      log('mute',{id:option.id,muted:option.mute?.read(),result})
+      return result
+    },
+    test(option:Option,wait:boolean){if(option.test)tones.play(option.id,option.test(),wait)}}
 
   // Rows come and go with their owners. Leave every other node in place.
   function sync(){
     const live=new Set<string>()
     for(const id of sections){
-      let after:HTMLElement|undefined=id==='accessibility'?example.node:empty[id]
+      let after:HTMLElement|undefined=lead[id]??empty[id]
       const wanted=options.options(id)
       for(const option of wanted){
         live.add(option.id)
@@ -88,8 +104,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
     rows.delete(entry.option.id)
     if(focused&&back)tabs[current].focus({preventScroll:true})
   }
-  const records=(id:Section)=>new Set([...options.options(id).filter(o=>o.source||o.apply).map(o=>o.source?.record??ctx.id),
-    ...id==='audio'?['audio-mix-and-priorities']:[]])
+  const records=(id:Section)=>new Set(options.options(id).filter(o=>o.source||o.apply).map(o=>o.source?.record??ctx.id))
   function storage(){
     const states=[...records(current)].map(id=>saves.snapshot(id).status)
     const key=states.some(s=>trouble.includes(s))?'settings-menu.screen.unread':
@@ -99,11 +114,11 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
     status.hidden=!key
   }
   function refresh(){
-    const mix=bridge.current(),title=wording('settings-menu.screen.title')
+    const title=wording('settings-menu.screen.title')
     opener.ariaLabel=opener.title=list.ariaLabel=title
     heading.textContent=leaf?text.resolve(leaf.option.label).text:wording(titles[current])
     // A page names the dialog. Otherwise the selected section already does.
-    if(leaf||mix){page.removeAttribute('aria-label');page.setAttribute('aria-labelledby',heading.id)}
+    if(leaf){page.removeAttribute('aria-label');page.setAttribute('aria-labelledby',heading.id)}
     else{page.removeAttribute('aria-labelledby');page.ariaLabel=title}
     close.textContent=wording('ui-framework.menu.back')
     reset.textContent=wording('subtitles-and-captions.menu.reset')
@@ -112,35 +127,37 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
       if(tab.textContent!==name)tab.textContent=name
       tab.setAttribute('aria-selected',String(on))
       tab.tabIndex=on?0:-1
-      panels[id].hidden=!on||!!leaf||!!mix
+      panels[id].hidden=!on||!!leaf
       empty[id].textContent=wording('settings-menu.screen.empty')
-      // The present Audio entry is a button of its own, not a row.
-      empty[id].hidden=!!panels[id].querySelector('.settings-row,button')
+      empty[id].hidden=!!panels[id].querySelector('.settings-row')
     }
     sub.hidden=!leaf
     sub.ariaLabel=heading.textContent
     for(const entry of rows.values())entry.refresh()
-    const altered=options.altered('accessibility').length
-    if(!altered&&document.activeElement===reset)rows.get(options.options('accessibility')[0]?.id)?.focus()
-    reset.disabled=!altered
-    example.refresh()
+    if(restores.includes(current)){
+      if(reset.parentNode!==panels[current])panels[current].append(reset)
+      const altered=options.altered(current).length
+      if(!altered&&document.activeElement===reset)rows.get(options.options(current)[0]?.id)?.focus()
+      reset.disabled=!altered
+    }
+    example.refresh();strip.refresh()
+    if(world)world.node.hidden=!options.options('graphics').some(o=>o.preview==='world')
+    quiet.textContent=wording('settings-menu.audio.quiet')
+    quiet.hidden=ctx.sound.enabled
     storage()
     placeOpener(opener)
   }
   const cancel=()=>[...rows.values()].map(r=>r.cancel()).some(Boolean)
-  const cancelMix=()=>{
-    if(!dragging)return false
-    dragging=undefined
-    bridge.current()?.cancel()
-    return true
-  }
 
   function select(id:Section){
-    cancel();leave(false);bridge.back(false)
-    const moved=current!==id
+    cancel();leave(false)
+    const moved=current!==id,shown=moved||opened
+    opened=false
     current=last=id
     refresh()
     if(moved)panels[id].scrollTop=0
+    if(shown){tones.stop();strip.play();world?.forget()}
+    if(shown&&id==='graphics')world?.request()
     tabs[id].focus({preventScroll:true})
     tabs[id].scrollIntoView({block:'nearest',inline:'nearest'})
     log('section',{id})
@@ -180,7 +197,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
       back=release
       document.body.classList.add('settings-review')
       page.hidden=false
-      opening++
+      opening++;opened=true
       select(current)
       log('open',{opening})
     }catch(error){
@@ -192,7 +209,8 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   }
   function dismiss(){
     if(!back)return
-    cancel();cancelMix();leave(false);bridge.back(false)
+    cancel();leave(false)
+    tones.close();strip.play();world?.forget();extra.leave()
     back();back=undefined
     page.hidden=true
     document.body.classList.remove('settings-review')
@@ -203,10 +221,10 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   }
   // A pointer cannot press Back during its own drag, so only keys cancel one.
   function previous(){
-    cancel();cancelMix()
-    if(!leave()&&!bridge.back())dismiss()
+    cancel()
+    if(!leave())dismiss()
   }
-  function escape(){if(!cancel()&&!cancelMix())previous()}
+  function escape(){if(!cancel())previous()}
 
   function command(name:string){
     if(!back)return false
@@ -231,7 +249,6 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   // Commands from other devices. Back already reaches escape through the map.
   function device(name:string,phase:string){
     if(!back)return false
-    if(bridge.current()&&!tabs[current].contains(document.activeElement)&&!['next','previous'].includes(name))return false
     if(phase!=='down')return true
     if(name==='next'||name==='previous'){
       const stops=[...page.querySelectorAll<HTMLElement>('button,input,a[href],[tabindex]')]
@@ -249,41 +266,38 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   close.onclick=previous
   reset.onclick=()=>{
     if(!back)return
-    cancel()
-    const failed=options.defaults('accessibility')
-    log('defaults',{section:'accessibility',failed})
+    cancel();tones.stop()
+    const failed=options.defaults(current)
+    log('defaults',{section:current,failed})
     refresh()
   }
-  // The present Audio page keeps its own drag. Follow it only so that Escape
-  // cancels it first, as it does for the rows here.
-  let dragging:number|undefined
   const signal=ctx.signal
-  body.addEventListener('pointerdown',e=>{
-    if(bridge.current()&&e.target instanceof HTMLInputElement)dragging??=e.pointerId
-  },{signal})
-  for(const type of ['pointerup','pointercancel'] as const)
-    window.addEventListener(type,e=>{if(e.pointerId===dragging)dragging=undefined},{signal})
   window.addEventListener('blur',()=>{cancel()},{signal})
-  window.addEventListener('pagehide',()=>{cancel()},{signal})
+  window.addEventListener('pagehide',()=>{cancel();tones.stop()},{signal})
   window.addEventListener('resize',()=>{
     cancel()
-    if(cancelMix())refresh()
     placeOpener(opener)
-    if(back)tabs[current].scrollIntoView({block:'nearest',inline:'nearest'})
+    if(!back)return
+    // A new size changes which choices fit, and clears the drawn picture.
+    refresh()
+    if(current==='graphics')world?.request()
+    tabs[current].scrollIntoView({block:'nearest',inline:'nearest'})
   },{signal})
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()},{signal})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){cancel();tones.stop()}},{signal})
 
   return {command:device,
     // Everything here is ready before the fallback's opener leaves the map.
-    install(bind:ReturnType<ReturnType<typeof mapSettings>['takeHost']>['host']){
+    install(){
       resume.after(opener);overlay.append(page)
       undo(()=>{dismiss();opener.remove();page.remove()})
-      undo(bind({controls:panels.audio,card:body,refresh}))
+      undo(bridge.takeSection())
+      undo(options.view(()=>{if(back&&current==='graphics')world?.draw()}))
       undo(options.watch(notice=>{
         if(notice.type==='rows')sync()
         else{
           if(notice.type==='value'){
             rows.get(notice.id)?.cancel()
+            if(back&&current==='display'&&notice.id==='settings-menu.hints')strip.play(notice.value)
             log('value',{id:notice.id,value:notice.value})
           }
           if(back)refresh()
@@ -291,7 +305,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
       }))
       undo(()=>{for(const entry of [...rows.values()])drop(entry)})
       sync()
-      const watched=new Set(sections.flatMap(id=>[...records(id)]).concat(ctx.id,'subtitles-and-captions','localized-text-system'))
+      const watched=new Set(sections.flatMap(id=>[...records(id)]).concat(ctx.id,'audio-mix-and-priorities','subtitles-and-captions','localized-text-system'))
       for(const id of watched)undo(saves.watch(id,()=>{if(back)storage()}))
       const observer=new ResizeObserver(()=>placeOpener(opener))
       undo(()=>observer.disconnect())
@@ -303,12 +317,14 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
       undo(text.subscribe((_,roles)=>{if(back||roles.includes('locale'))refresh()}))
       undo(attach(ctx.city,{registry:options,capture:saves.capture,
         reset(){cancel()},
+        renders:()=>world?.renders(),tones:tones.heard,
         storage:()=>Object.fromEntries([...watched].map(id=>[id,saves.snapshot(id).status])),
         read(){
           const all=sections.flatMap(options.options)
-          return {open:!!back,section:current,page:leaf?.option.id??(bridge.current()?'audio':null),
+          return {open:!!back,section:current,page:leaf?.option.id??null,
             focus:document.activeElement?.id??'',opening,
             values:Object.fromEntries(all.filter(o=>o.source||o.apply).map(o=>[o.id,options.value(o.id)])),
+            muted:Object.fromEntries(all.filter(o=>o.mute).map(o=>[o.id,o.mute!.read()])),
             previews:Object.fromEntries([...rows.values()].flatMap(r=>r.preview()===undefined?[]:[[r.option.id,r.preview()]])),
             revisions:{'localized-text-system':text.read().revision},
             sections:Object.fromEntries(sections.map(id=>[id,options.options(id).map(o=>nodeId(o.id))]))}

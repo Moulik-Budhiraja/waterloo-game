@@ -236,7 +236,7 @@ export async function recover({page,pose,O,enable,running,report}){
   await page.evaluate(async()=>{window.fresh=walk.sound.engine;window.total=starts;await deliver()})
   await page.waitForTimeout(300)
   report.recovery=await page.evaluate(()=>[walk.sound.engine===fresh,starts===total,walk.sound.engine.active,
-    walk.mixQA.levels().committed.radio.percent,document.querySelectorAll('#mix-open').length])
+    walk.mixQA.levels().committed.radio.percent,document.querySelectorAll('#settings-audio-mix-and-priorities-master').length])
   assert.deepEqual(report.recovery,[true,true,true,42,1])
   await page.evaluate(()=>{walk.mixQA.reset();walk.sound.enable(false)})
 }
