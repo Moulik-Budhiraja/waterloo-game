@@ -188,7 +188,7 @@ export function createResolver(world:World){
       const ice=clamp(read.ice)
       // Open water soaks the ground and melts snow. Ice closes it over.
       return c.room||level!=='ground'||code!==water?read:
-        {wetness:1+(read.wetness-1)*ice,snowDepthM:read.snowDepthM*ice,ice}
+        {wetness:1+(read.wetness-1)*ice,snowDepthM:read.snowDepthM*ice,ice,celsius:read.celsius}
     }catch(error){
       if(!dull)world.report?.('No weather at the ground',error)
       dull=true

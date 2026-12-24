@@ -1,5 +1,6 @@
-// Milestone 1 and 2 acceptance checks of design/specs/ground-material-behaviour.md.
-// node tools/things/ground-material-behaviour/check.mjs OUTPUT [1] [2] [3] [extra] [4] [5] [6] [weather] [cost]
+// Milestone 1 to 3 acceptance checks of design/specs/ground-material-behaviour.md.
+// node tools/things/ground-material-behaviour/check.mjs OUTPUT [1] [2] [3] [extra] [4] [5] [6] [weather] [cost] [7] [8] [9] [steps]
+// CHANNEL=chromium uses Playwright's own browser where Chrome is not installed.
 // Each named check writes OUTPUT/NAME.json, so a run can be resumed in parts.
 import {withViewBuild} from '../../build.mjs'
 import {chromium} from 'playwright-core'
@@ -8,6 +9,7 @@ import {once} from 'node:events'
 import {resolve,join,sep} from 'node:path'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {share,wav,bands} from './spectrum.mjs'
 
 const poses={
   LOT:[-20,-952,-1.5708,.18],GRAVEL:[244,-482,0,.18],SAND:[-706,-525.5,.4426,.18],WOOD:[1006.8,473.7,-1.163,.18],
@@ -366,7 +368,209 @@ const checks={
       console.log(name,JSON.stringify(r[name]))
     }
     return r
+  },
+  // Walks with the sound running, and the recordings to listen to.
+  async 7(page,shot){
+    const r={}
+    r.audio=await listen(page)
+    for(const [name,kind] of [['WOOD','wood'],['GRAVEL','gravel'],['F','grass']]){
+      const w=r[name]=await page.evaluate(walked,poses[name])
+      const again=await page.evaluate(walked,poses[name])
+      await shot('7-'+name)
+      const samples=await page.evaluate(()=>walk.groundFeel.renderWalk())
+      writeFileSync(join(out,'7-'+name+'.wav'),wav(samples))
+      w.bands=bands(samples,48000)
+      console.log(name,JSON.stringify({phases:w.phases,steps:w.steps.map(s=>[+s.time.toFixed(3),s.frame,s.kind,s.side,s.sound,s.grains.length]),bands:w.bands,speed:w.speed}))
+      assert(w.steps.length>=5&&w.steps.every(s=>s.kind===kind),kind)
+      assert.deepEqual(w.steps.map(s=>s.frame),w.phases,'one step per phase change, in its frame')
+      assert(w.steps.every(s=>s.sound!==null),'a sound in the frame of each step')
+      for(const [i,s] of w.steps.entries())assert.notEqual(s.side,w.steps[i+1]?.side)
+      assert.deepEqual(again.steps.map(s=>[s.frame,s.seed,s.grains]),w.steps.map(s=>[s.frame,s.seed,s.grains]))
+      if(kind!=='wood')for(let i=1;i<w.steps.length;i++)assert(w.steps[i].grains.every((t,k)=>t!==w.steps[i-1].grains[k]))
+      assert(samples.every(v=>Math.abs(v)<1))
+    }
+    return r
+  },
+  async 8(page,shot){
+    const r=await page.evaluate(async pose=>{
+      const q=walk.groundFeel
+      await q.reset(pose,138)
+      q.script([{t:0,forward:1}])
+      const track=[]
+      for(let i=0;i<180;i++){q.advance(1/60);track.push([walk.p.x,walk.p.z])}
+      q.view([-690,23,-505],[-707,15,-528],55);walk.update(0,true);walk.render()
+      return {steps:q.trace().steps,track}
+    },poses.SAND)
+    await shot('8-wide',false)
+    r.off=r.steps.map(s=>Math.min(...r.track.map(([x,z])=>Math.hypot(x-s.x,z-s.z))))
+    console.log(JSON.stringify({steps:r.steps.map(s=>[+s.time.toFixed(3),s.kind,s.source,s.part]),off:r.off,from:r.track[0],to:r.track.at(-1)}))
+    assert(r.steps.length>=4&&r.steps.every(s=>s.kind==='sand'));assert(r.off.every(d=>d<=.2))
+    await page.evaluate(()=>walk.groundFeel.clear())
+    return r
+  },
+  async 9(page){
+    const r={}
+    for(const [name,kind,pins,from,to,least] of [['wood','wood',{},0,400,.9],['gravel','gravel',{},1300,5200,.65],
+      ['snow','asphalt',{snowDepthM:.05,celsius:-2},750,3000,.75]]){
+      const s=await page.evaluate(o=>walk.groundFeel.renderStep(o),{kind,pins,seed:138,recording:false})
+      assert.equal(s.length,48000)
+      r[name]=share(s,48000,from,to);console.log(name,r[name])
+      assert(r[name]>=least,name)
+    }
+    const quiet=await page.evaluate(()=>walk.groundFeel.renderStep({kind:'asphalt',seed:138,recording:false}))
+    assert(quiet.every(v=>v===0))
+    // Every kind and condition with its recorded shoe, for the ear.
+    const list=[...await page.evaluate(()=>Object.keys(walk.groundFeel.kinds)).then(k=>k.map(k=>[k,k,{}])),['wet asphalt','asphalt',{wetness:1}],
+      ['wet mud','mud',{wetness:1}],['snowy asphalt','asphalt',{snowDepthM:.05}],['cold snow','asphalt',{snowDepthM:.05,celsius:-12}],
+      ['slush','asphalt',{snowDepthM:.05,wetness:1}],['icy asphalt','asphalt',{ice:1}]]
+    r.kinds={}
+    const reel=[]
+    for(const [name,kind,pins] of list){
+      const s=await page.evaluate(o=>walk.groundFeel.renderStep(o),{kind,pins,seed:138})
+      reel.push(...s);r.kinds[name]=bands(s,48000)
+      assert(s.some(v=>v)&&s.every(v=>Math.abs(v)<1),name)
+    }
+    writeFileSync(join(out,'9-kinds.wav'),wav(reel))
+    console.log(JSON.stringify(r.kinds))
+    // The sound was on in check 7. Leave a fresh page as the harness starts.
+    await page.evaluate(()=>walk.sound.enable(false))
+    r.off=await page.evaluate(async pose=>{
+      await walk.audioQA.reset();walk.freeze()
+      const q=walk.groundFeel,run=async()=>{
+        await q.reset(pose,138);q.script([{t:0,forward:1}]);q.advance(3)
+        const {steps}=q.trace();return steps
+      }
+      return {engine:!!walk.sound.engine,steps:await run(),handles:walk.sound.service.stats().handles}
+    },poses.WOOD)
+    r.audio=await listen(page)
+    r.on=await page.evaluate(async pose=>{
+      const q=walk.groundFeel
+      await q.reset(pose,138);q.script([{t:0,forward:1}]);q.advance(3)
+      return q.trace().steps
+    },poses.WOOD)
+    const plain=steps=>steps.map(({sound,...s})=>({...s,celsius:0,revision:0}))
+    console.log('off',r.off.engine,r.off.handles,r.off.steps.length,'on',r.on.map(s=>s.sound))
+    assert.equal(r.off.engine,false);assert.equal(r.off.handles,0)
+    assert(r.off.steps.length>=4&&r.off.steps.every(s=>s.sound===null)&&r.on.every(s=>s.sound!==null))
+    assert.deepEqual(plain(r.off.steps),plain(r.on))
+    return r
+  },
+  // Beyond the spec: weather, landing, a held layer, rooms, edges, two real
+  // seconds of play through the mixer, and stopping and starting the item.
+  async steps(page){
+    const r={}
+    await listen(page)
+    r.weather={}
+    for(const [name,global] of [['wet',{wetness:1}],['snow',{snowDepthM:.05,celsius:-8}],['slush',{wetness:1,snowDepthM:.05}],['ice',{ice:1}]]){
+      await pin(page,global)
+      r.weather[name]=await page.evaluate(async pose=>{
+        const q=walk.groundFeel
+        await q.reset(pose,138);q.script([{t:0,forward:1,run:1}]);q.advance(1.5)
+        return q.trace().steps.map(s=>[s.kind,s.cover,s.slush,s.ice,s.wetness,s.celsius,s.grains.length,s.sound!==null,s.gait])
+      },poses.LOT)
+      console.log(name,JSON.stringify(r.weather[name].at(-1)))
+      await pin(page,null)
+    }
+    assert.deepEqual(Object.values(r.weather).map(w=>w.at(-1)[6]),[5,18,8,3])
+    assert(Object.values(r.weather).flat().every(s=>s[7]))
+    r.jump=await page.evaluate(async pose=>{
+      const q=walk.groundFeel
+      await q.reset(pose,138)
+      q.script([{t:0,forward:1,run:1},{t:1,forward:1,run:1,jump:1},{t:1.1,forward:1,run:1},{t:2.5,forward:0}])
+      q.advance(3.5)
+      return q.trace().steps.map(s=>[+s.time.toFixed(2),s.frame,s.landing,s.weight,s.grains.length,s.sound!==null])
+    },poses.GRAVEL)
+    console.log('jump',JSON.stringify(r.jump))
+    const landing=r.jump.filter(s=>s[2])
+    assert.equal(landing.length,1);assert.equal(landing[0][4],21);assert(landing[0][5])
+    assert.equal(new Set(r.jump.map(s=>s[1])).size,r.jump.length)
+    r.held=await page.evaluate(async pose=>{
+      const q=walk.groundFeel
+      await q.reset(pose,138)
+      const foot=walk.sound.engine.foot,seen=[]
+      walk.sound.engine.foot=function(...a){seen.push(!!a[6]);return foot.apply(this,a)}
+      try{
+        q.script([{t:0,forward:1,run:1}])
+        const hold=q.replace('foot-layer','check');q.advance(1);const n=seen.length
+        hold.release();q.advance(1)
+        return [seen.slice(0,n),seen.slice(n)]
+      }finally{walk.sound.engine.foot=foot}
+    },poses.GRAVEL)
+    console.log('held',JSON.stringify(r.held))
+    assert(r.held[0].length&&r.held[0].every(v=>!v)&&r.held[1].length&&r.held[1].every(Boolean))
+    // From the East Campus asphalt into the gravel, feet apart at the edge.
+    r.edge=await page.evaluate(async()=>{
+      const q=walk.groundFeel,found=[]
+      let last
+      for(let x=200;x<290;x+=.3){const f=q.at({x,z:-482});if(last&&last!=='gravel'&&f.kind==='gravel'){found.push(x);break}last=f.kind}
+      await q.reset([found[0]-4,-482,-Math.PI/2,.18],138)
+      q.script([{t:0,forward:1}]);q.advance(4)
+      return {edge:found[0],steps:q.trace().steps.map(s=>[+s.x.toFixed(2),+s.z.toFixed(2),s.kind,s.part])}
+    })
+    console.log('edge',JSON.stringify(r.edge))
+    assert(new Set(r.edge.steps.map(s=>s[2])).size>1&&r.edge.steps.some(s=>s[2]==='gravel'))
+    // Ordinary frames, so voices start and end on the real audio clock.
+    r.live=await page.evaluate(async pose=>{
+      const q=walk.groundFeel
+      await q.reset(pose,138);q.clear()
+      const a=walk.sound.service,cues=[],steps=[]
+      const off=a.observe(e=>{if(e.kind==='foot'&&e.phase!=='update')cues.push([e.phase,e.key,+e.time.toFixed(3),!!e.interrupted])})
+      const deaf=q.onStep('check',s=>steps.push([s.feel.kind,s.gait]))
+      walk.controls.keys.add('KeyW');walk.controls.keys.add('ShiftLeft')
+      const start=walk.p.elapsed
+      await new Promise(done=>setTimeout(done,4000))
+      walk.controls.clear()
+      await new Promise(done=>setTimeout(done,1000))
+      off();deaf();walk.freeze()
+      return {cues,steps,elapsed:walk.p.elapsed-start,stats:a.stats(),failure:walk.sound.failure??null}
+    },poses.WOOD)
+    const starts=r.live.cues.filter(c=>c[0]==='start'),ends=r.live.cues.filter(c=>c[0]==='end')
+    console.log('live',JSON.stringify({...r.live,cues:r.live.cues.slice(0,8)}),starts.length,ends.length)
+    assert(starts.length>=4&&starts.length===r.live.steps.length&&ends.length===starts.length)
+    assert(ends.every(e=>!e[3]))
+    // Main-thread cost of the heaviest strikes, as samples, in batches.
+    r.cost={}
+    for(const [name,pins] of [['snow',{snowDepthM:.05}],['gravel',{}],['mixed',{snowDepthM:.015,wetness:.5,ice:.5}]]){
+      const run=n=>page.evaluate(async([n,kind,pins])=>{for(let i=0;i<n;i++)await walk.groundFeel.renderStep({kind,pins,seed:i,recording:false})},[n,name==='gravel'?'gravel':'dirt',pins])
+      const bare=()=>page.evaluate(()=>{for(let i=0;i<200;i++)Array.from(new Float32Array(48000))})
+      await run(50)
+      let t=performance.now();await run(200);const whole=performance.now()-t
+      t=performance.now();await bare();r.cost[name]=(whole-(performance.now()-t))/200
+    }
+    console.log('cost ms',JSON.stringify(r.cost))
+    r.restart=await page.evaluate(async pose=>{
+      const old=walk.groundFeel;let heard=0
+      old.onStep('check',()=>heard++)
+      walk.things.stop();const gone=walk.sound.ground===undefined
+      await walk.things.restart();walk.freeze()
+      const q=walk.groundFeel
+      await q.reset(pose,138);q.script([{t:0,forward:1}]);q.advance(2)
+      return [gone,heard,!!walk.sound.ground,q.trace().steps.map(s=>s.kind)]
+    },poses.GRAVEL)
+    console.log('restart',JSON.stringify(r.restart))
+    assert.deepEqual(r.restart.slice(0,3),[true,0,true]);assert(r.restart[3].length>=2&&r.restart[3].every(k=>k==='gravel'))
+    return r
   }
+}
+// The sound button is the click a browser wants before it plays anything. A
+// click on the scene would throw a punch, which holds off the next jump.
+async function listen(page){
+  if(!await page.evaluate(()=>walk.sound.enabled))await page.click('#audio')
+  await page.waitForFunction(()=>walk.sound.engine?.active&&walk.sound.engine.ctx.state==='running')
+  return page.evaluate(()=>[walk.sound.engine.ctx.state,walk.sound.engine.ctx.sampleRate,walk.sound.failure??null])
+}
+async function walked(pose){
+  const q=walk.groundFeel
+  await q.reset(pose,138)
+  q.script([{t:0,forward:1},{t:3,forward:0}])
+  const phases=[]
+  for(let i=1;i<=240;i++){
+    const before=Math.floor(walk.p.phase/Math.PI)
+    q.advance(1/60)
+    if(Math.floor(walk.p.phase/Math.PI)!==before&&walk.p.speed>.275)phases.push(i)
+  }
+  const {steps,speed}=q.trace()
+  return {steps,speed,phases}
 }
 async function pin(page,global){
   await page.evaluate(async global=>{
@@ -395,7 +599,7 @@ await withViewBuild(out,async root=>{
   let browser
   try{
     const [line]=await once(server.stdout,'data')
-    browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal']})
+    browser=await chromium.launch({channel:process.env.CHANNEL??'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal']})
     const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto'})
     page.setDefaultTimeout(180000)
     const errors=[]

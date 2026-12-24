@@ -93,6 +93,33 @@ export function floorType(terrain:Ground,x:number,z:number,room?:Room){
 // Each contact object identifies one event, including delayed notes.
 type Contact={category:'bell'|'transit'|'elevator'|'door'|'purchase'|'validation'|'refusal'}
 type CaptionHooks={contact(key:string,event:Contact):()=>void,pose():void,travel(away:boolean):void,suspend():void}
+export type Footfall={x:number,y:number,z:number,room?:Room,right:boolean,run:number,landing:boolean,weight:number,time:number}
+// How the ground changes one recorded shoe, and what it adds to it.
+type Shoe={soft:boolean,pace:number,low:number,gain:number,layer?:(rate:number)=>Float32Array|undefined}
+export type Strike=Readonly<Shoe & {seed:number}>
+// One footstep on any audio context, so a test can record what the game plays.
+export function shoe(c:BaseAudioContext,steps:AudioBuffer,{soft,pace,low,gain,layer}:Shoe,run:number,landing:number,rng:()=>number){
+  const src=c.createBufferSource(),tone=c.createBiquadFilter(),amp=c.createGain()
+  src.buffer=steps
+  src.playbackRate.value=pace+rng()*.117+run*.064-landing*.16
+  const level=(.136+.072*run+.109*landing+rng()*.024)*(soft?1.197:1)
+  amp.gain.value=level*gain
+  tone.type='lowpass';tone.frequency.value=low
+  src.connect(tone).connect(amp)
+  return (input:AudioNode,t:number,slot:number):AudioScheduledSourceNode[]=>{
+    amp.connect(input)
+    src.start(t,slot*.5,.49)
+    const samples=layer?.(c.sampleRate)
+    if(!samples)return [src]
+    const extra=c.createBufferSource(),share=c.createGain()
+    extra.buffer=c.createBuffer(1,samples.length,c.sampleRate)
+    extra.buffer.getChannelData(0).set(samples)
+    share.gain.value=level
+    extra.connect(share).connect(input)
+    extra.start(t)
+    return [src,extra]
+  }
+}
 type Channel={handle:Handle,gain:GainNode,position:StereoPannerNode,started:boolean}
 class Stage {
   ctx:AudioContext
@@ -353,24 +380,19 @@ class Stage {
       if(key==='road'||key==='creek')layer.position.pan.setTargetAtTime(key==='road'?q.roadPan:q.creekPan,t,k)
     }
   }
-  foot(side:number,surface:ReturnType<typeof floorType>,run:number,landing=0,place=this.service.pose.ear,coatings?:ReturnType<Sample>){
+  foot(side:number,surface:ReturnType<typeof floorType>,run:number,landing=0,place=this.service.pose.ear,coatings?:ReturnType<Sample>,ground?:Strike){
     if(!this.steps||!this.active)return
-    const c=this.ctx,soft=surface==='grass',inRoom=surface==='tile',carpet=surface==='carpet'
-    const src=c.createBufferSource(),tone=c.createBiquadFilter(),amp=c.createGain()
-    src.buffer=this.steps
-    const seed=Math.floor(this.rng()*3)
-    src.playbackRate.value=(soft?.91:surface==='asphalt'?.869:inRoom?1.014:.966)+this.rng()*.117+run*.064-landing*.16
-    amp.gain.value=(.136+.072*run+.109*landing+this.rng()*.024)*(soft?1.197:carpet?.62:1)
-
-    tone.type='lowpass';tone.frequency.value=soft?5570:carpet?1212:inRoom?5678:3843
-    if(inRoom)this.rng()
+    const inRoom=surface==='tile',carpet=surface==='carpet',grass=surface==='grass'
+    const rng=ground?random(ground.seed):this.rng,seed=Math.floor(rng()*3)
+    const soft=ground?ground.soft:grass
+    const play=shoe(this.ctx,this.steps,ground??{soft,pace:soft?.91:surface==='asphalt'?.869:inRoom?1.014:.966,
+      low:soft?5570:carpet?1212:inRoom?5678:3843,gain:carpet?.62:1},run,landing,rng)
+    if(inRoom&&!ground)this.rng()
     this.shot('foot',place,'effects',0,(input,t,occurrence)=>{
       const set=this.assets.set(soft?'soft':'hard')
       const take=this.assets.select(set,'player',occurrence,seed,side)
       if(take?.slot===undefined)throw Error('No ready footstep')
-      src.connect(tone).connect(amp).connect(input)
-      src.start(t,take.slot*.5,.49)
-      return [src]
+      return play(input,t,take.slot)
     },32,'footsteps',coatings?{surface,coatings}:undefined)
   }
   tone(freq:number,gain:number,duration:number,offset=0,slide=1,place:Point|null=this.service.pose.ear,bus:Bus='effects',family?:Family,event?:Contact){
@@ -413,6 +435,9 @@ class Stage {
 export class Sound {
   captions?:CaptionHooks
   beforeMix?:(paused:boolean)=>void
+  // Set by ground-material-behaviour. Hears of every step, also while the
+  // sound is off. Undefined plays the recorded shoe alone.
+  ground?:(step:Footfall)=>Strike|undefined
   get isPaused(){return this.paused}
   travel(away:boolean,target?:{x:number,z:number}){
     this.captions?.travel(away)
@@ -538,10 +563,14 @@ export class Sound {
   landing(p:Walker,weight:number,terrain:Ground,room?:Room,sample?:Sample){
     this.grounded=true
     this.lastStep=Math.floor(p.phase/Math.PI)
-    if(!this.engine?.active)return
-    const side=this.lastStep%2?.15:-.15
+    this.strike(p,weight,true,terrain,room,sample)
+  }
+  private strike(p:Walker,weight:number,landing:boolean,terrain:Ground,room?:Room,sample?:Sample){
+    const right=Math.floor(p.phase/Math.PI)%2,side=right?.15:-.15
     const place={x:p.x+side*Math.cos(p.heading),y:p.y+.05,z:p.z-side*Math.sin(p.heading)}
-    this.engine.foot(this.lastStep%2,floorType(terrain,p.x,p.z,room),p.running,weight,place,sample?.('foot',roomPoint(place,room)))
+    const ground=this.ground?.({x:place.x,y:p.y,z:place.z,room,right:!!right,run:p.running,landing,weight,time:p.elapsed})
+    if(this.engine?.active)this.engine.foot(right,floorType(terrain,p.x,p.z,room),p.running,weight,place,
+      sample?.('foot',roomPoint(place,room)),ground)
   }
   tick(p:Walker,terrain:Ground,room:Room|undefined,yaw:number,snap:boolean,sample?:Sample){
     const e=this.engine,step=Math.floor(p.phase/Math.PI)
@@ -556,12 +585,10 @@ export class Sound {
         e.mix(this.field.sample(p.x,p.z,yaw,room),snap)
         this.nextMix=p.elapsed+.166
       }
-      if(!snap&&p.grounded&&(!this.grounded||step!==this.lastStep&&p.speed>.275)){
-        const side=step%2?.15:-.15
-        const place={x:p.x+side*Math.cos(p.heading),y:p.y+.05,z:p.z-side*Math.sin(p.heading)}
-        e.foot(step%2,floorType(terrain,p.x,p.z,room),p.running,this.grounded?0:p.land,place,sample?.('foot',roomPoint(place,room)))
-        if(!this.grounded)e.tone(97,.052,.238,0,.502,{x:p.x,y:p.y+.05,z:p.z},'effects','footsteps')
-      }
+    }
+    if(!snap&&p.grounded&&(!this.grounded||step!==this.lastStep&&p.speed>.275)){
+      this.strike(p,this.grounded?0:p.land,!this.grounded,terrain,room,sample)
+      if(!this.grounded&&e?.active)e.tone(97,.052,.238,0,.502,{x:p.x,y:p.y+.05,z:p.z},'effects','footsteps')
     }
     this.grounded=p.grounded;this.lastStep=step;this.room=room
   }

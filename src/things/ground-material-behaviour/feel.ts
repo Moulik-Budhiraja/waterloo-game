@@ -50,7 +50,7 @@ export const clamp=(n:number,a=0,b=1)=>Math.min(b,Math.max(a,n))
 const mix=(a:number,b:number,t:number)=>a*(1-t)+b*t
 const smooth=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
 
-export type Condition=Readonly<{wetness:number,snowDepthM:number,ice:number}>
+export type Condition=Readonly<{wetness:number,snowDepthM:number,ice:number,celsius?:number}>
 export const dry:Condition=Object.freeze({wetness:0,snowDepthM:0,ice:0})
 const full=.03
 
@@ -78,6 +78,8 @@ export function combine(kind:Kind,at:Condition,own:{soft?:number,drag?:number}={
   })
   return {
     wetness:w,snowDepthM,cover,slush,ice,soft,dust,tyre,foot,
+    // Of the air. Snow squeaks underfoot when it is cold.
+    celsius:Number.isFinite(at.celsius)?at.celsius!:0,
     drag:mix(own.drag??r.drag+r.softDrag*soft,packed.drag+.8*clamp(snowDepthM-.05,0,.1),cover),
     loose:r.loose,
     // Share of the player's normal acceleration that the shoe can pass on.

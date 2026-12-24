@@ -8,11 +8,13 @@ import type {SurfaceWeather} from '../surface-weather-layer/service.ts'
 import {table,type Row} from './feel.ts'
 import {createHolds,type Holds} from './replace.ts'
 import {createResolver,type Contact,type Feel,type Reader} from './resolve.ts'
+import {createSteps,type Steps} from './steps.ts'
 import {groundFeel} from './qa.ts'
 
 export type {Contact,Feel,Reader,Refinement,Source} from './resolve.ts'
 export type {Kind,Row}
 export type {Hold,Layer} from './replace.ts'
+export type {Step} from './steps.ts'
 export type GroundMaterials=Readonly<{
   at(contact:Contact):Feel
   // The table every number starts from. Conditions are already in `at`.
@@ -21,6 +23,9 @@ export type GroundMaterials=Readonly<{
   refine(owner:string,priority:number,reader:Reader):()=>void
   // One holder per layer. A second is refused and must ask again later.
   replace:Holds['replace']
+  // Every footstep and landing of the player, on its contact frame, whether
+  // or not the sound is on. Returns the call that stops listening.
+  onStep:Steps['onStep']
 }>
 
 const local=new WeakMap<object,ReturnType<typeof groundFeel>>()
@@ -29,7 +34,7 @@ export const groundFeelQA=(city:object)=>local.get(city)
 export default {
   id:'ground-material-behaviour',requires:['ground-surfaces','surface-weather-layer'],
   setup(ctx){
-    const {ground,plan,player:p}=ctx
+    const {ground,plan,player:p,sound}=ctx
     const surfaces=ctx.get<Surfaces>('ground-surfaces')
     const weather=ctx.get<SurfaceWeather>('surface-weather-layer'),holds=createHolds()
     const resolver=createResolver({
@@ -42,14 +47,20 @@ export default {
       },
       report:(message,error)=>console.error(message,error)
     })
-    ctx.onCleanup(()=>{resolver.stop();holds.stop()})
-    const service:GroundMaterials=Object.freeze({at:resolver.at,kinds:table,refine:resolver.refine,replace:holds.replace})
+    const steps=createSteps({at:resolver.at,held:()=>!!holds.holder('foot-layer'),
+      report:(message,error)=>console.error(message,error)})
+    sound.ground=steps.strike
+    ctx.onCleanup(()=>{
+      if(sound.ground===steps.strike)sound.ground=undefined
+      steps.stop();resolver.stop();holds.stop()
+    })
+    const service:GroundMaterials=Object.freeze({at:resolver.at,kinds:table,refine:resolver.refine,replace:holds.replace,onStep:steps.onStep})
     if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
       const standing=()=>{
         if(!p.grounded&&!p.swimming)return null
         return resolver.at({x:p.x,y:p.y,z:p.z,room:ctx.rooms.active,body:p,time:p.elapsed,moving:p.speed>.04})
       }
-      const qa=groundFeel(ctx,resolver,standing,service,holds.holder)
+      const qa=groundFeel(ctx,resolver,standing,service,holds.holder,steps)
       local.set(ctx.city,qa)
       ctx.onCleanup(()=>{local.delete(ctx.city);qa.clear()})
     }

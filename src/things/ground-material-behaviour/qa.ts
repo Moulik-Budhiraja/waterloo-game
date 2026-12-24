@@ -3,7 +3,12 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Vec} from '../physics-and-ragdoll/service.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {isKind,type Kind} from './kinds.ts'
+import {combine,dry,type Condition} from './feel.ts'
 import type {Contact,Feel,Resolver} from './resolve.ts'
+import {plan,strike,type Step,type Steps} from './steps.ts'
+import {Variations,sprite} from '../sound-asset-pipeline/variations.ts'
+import {shoe} from '../../sound.ts'
+import {random} from '../../geo.ts'
 import type {Holds} from './replace.ts'
 import type {GroundMaterials} from './thing.ts'
 
@@ -15,7 +20,14 @@ const colours:Readonly<Record<Kind,number>>={
 }
 type Pose=readonly [number,number,number,number]
 type Cue={t:number,forward?:number,right?:number,run?:number|boolean,jump?:number|boolean}
-type Step=Feel&{time:number,side:'left'|'right',landing:boolean,layer:string,x:number,y:number,z:number}
+type Traced=Feel&Pick<Step,'landing'|'gait'|'run'|'weight'|'seed'>&{
+  // Test seconds since the script began, and the update call the step fell in.
+  time:number,frame:number,side:'left'|'right',layer:string,x:number,y:number,z:number
+  // When each grain of the ground layer starts, in seconds after contact.
+  grains:number[]
+  // Audio clock of the voice that started in that same frame.
+  sound:number|null
+}
 type Game={
   go(x:number,z:number,yaw:number,pitch:number):Promise<boolean>
   freeze(value?:boolean):void
@@ -26,12 +38,12 @@ type Game={
 const tick=1/60
 
 export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
-  {kinds,refine,replace}:GroundMaterials,holder:Holds['holder']){
-  const {player:p,controls,signal,scene,people}=ctx
+  {kinds,refine,replace,onStep}:GroundMaterials,holder:Holds['holder'],footsteps:Pick<Steps,'restart'>){
+  const {player:p,controls,signal,scene,people,sound}=ctx
   const game=()=>(window as unknown as {walk:Game}).walk
   let marks:InstancedMesh<CircleGeometry,MeshBasicMaterial>|undefined
   let camera:PerspectiveCamera|undefined
-  let cues:Cue[]=[],steps:Step[]=[],time=0,next=0,generation=0,frozen=false
+  let cues:Cue[]=[],steps:Traced[]=[],time=0,frame=0,next=0,generation=0,frozen=false
   const shown=new Map<Object3D,boolean>()
   function unmark(){
     if(!marks)return
@@ -53,7 +65,7 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
     generation++
     ground.force()
     unmark();look()
-    cues=[];steps=[];time=next=0
+    cues=[];steps=[];time=frame=next=0
     for(const [o,value] of shown)o.visible=value
     shown.clear()
     if(!frozen)return
@@ -61,8 +73,25 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
     controls.clear()
     if(!signal.aborted)game().freeze(false)
   }
+  let recorded:Promise<AudioBuffer>|undefined
+  const feet=async()=>sound.engine?.steps??await (recorded??=fetch('/assets/sound/feet.mp3').then(r=>r.arrayBuffer())
+    .then(b=>new OfflineAudioContext(1,1,48000).decodeAudioData(b)))
+  // Plays steps through the game's own footstep code into one mono buffer
+  // at the shoe, before distance, walls and the room response.
+  async function perform(list:(Pick<Step,'feel'|'seed'|'landing'|'run'|'weight'>&{at:number,side:number})[],seconds:number){
+    const buffer=await feet(),c=new OfflineAudioContext(1,Math.ceil(seconds*48000),48000),takes=new Variations()
+    for(const [i,s] of list.entries()){
+      const rng=random(s.seed),occurrence={owner:'ground-feel',key:String(i)},hit=strike(s),slot=Math.floor(rng()*3)
+      const play=shoe(c,buffer,hit,s.run,s.weight,rng)
+      const take=takes.select(sprite(hit.soft,true),'player',occurrence,slot,s.side)
+      takes.admit(occurrence,i+1)
+      play(c.destination,s.at,take!.slot!)
+    }
+    return Array.from((await c.startRendering()).getChannelData(0))
+  }
+  const trace=()=>({time,position:[p.x,p.y,p.z],speed:p.speed,steps:steps.map(s=>({...s}))})
   const api={
-    kinds,refine,replace,
+    kinds,refine,replace,onStep,
     at(contact?:Contact){return contact?ground.at(contact):standing()},
     force(value?:{kind?:Kind}){
       if(value?.kind!==undefined&&!isKind(value.kind))throw Error('Unknown ground kind '+value.kind)
@@ -84,31 +113,47 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
       p.elapsed=p.phase=0
       controls.clear()
       walk.update(0,true)
+      // The same seed now gives the same steps, recorded takes included.
+      footsteps.restart(seed);sound.assets?.clear()
       return standing()
     },
     script(list:Cue[]){
       if(!list.every(c=>Number.isFinite(c.t)&&c.t>=0))throw Error('Invalid ground script')
       cues=list.map(c=>({...c})).sort((a,b)=>a.t-b.t)
-      time=next=0;steps=[]
+      time=frame=next=0;steps=[]
     },
     advance(seconds:number){
       if(!frozen||!(seconds>=0))throw Error('Reset the ground test first')
       const {update}=game()
       for(let n=Math.round(seconds/tick);n>0;n--){
         while(next<cues.length&&cues[next].t<=time+1e-9)hold(cues[next++])
-        const before=Math.floor(p.phase/Math.PI),grounded=p.grounded
-        update(tick)
-        time+=tick
-        const count=Math.floor(p.phase/Math.PI),landing=p.grounded&&!grounded
-        if(!p.grounded||!landing&&(count===before||p.speed<=.275))continue
-        const across=count%2?.15:-.15
-        const x=p.x+across*Math.cos(p.heading),z=p.z-across*Math.sin(p.heading)
-        const feel=ground.at({x,y:p.y,z,room:ctx.rooms.active})
-        steps.push({...feel,time,side:count%2?'right':'left',landing,layer:holder('foot-layer')??ctx.id,x,y:p.y,z})
+        const from=steps.length,starts:number[]=[]
+        const deaf=onStep('ground-feel-trace',({feel,point,foot,landing,gait,run,weight,seed})=>steps.push({
+          ...feel,...point,time:time+tick,frame:frame+1,side:foot,landing,gait,run,weight,seed,
+          layer:holder('foot-layer')??ctx.id,grains:plan(feel,seed,landing).sounds.map(s=>s.at),sound:null}))
+        const quiet=sound.service?.observe(e=>{if(e.kind==='foot'&&e.phase==='start')starts.push(e.time)})
+        try{update(tick)}finally{deaf();quiet?.()}
+        time+=tick;frame++
+        for(const [i,s] of steps.slice(from).entries())s.sound=starts[i]??null
       }
       return time
     },
-    trace:()=>({time,position:[p.x,p.y,p.z],speed:p.speed,steps:steps.map(s=>({...s}))}),
+    trace,
+    // The traced walk as 48 kHz samples, from its start to a second after it.
+    renderWalk(walked=trace()){
+      return perform(walked.steps.map(s=>({...s,feel:s,at:s.time,side:+(s.side==='right')})),walked.time+1)
+    },
+    // One second of a single step. Without the recorded shoe it is the
+    // ground's layer alone, at its own level.
+    async renderStep({kind,pins={},seed=138,recording=true,landing=false}:
+      {kind:Kind,pins?:Partial<Condition>,seed?:number,recording?:boolean,landing?:boolean}){
+      if(!isKind(kind))throw Error('Unknown ground kind '+kind)
+      const feel={kind,source:'forced',part:null,ready:true,revision:0,...combine(kind,{...dry,...pins})} as const
+      if(recording)return perform([{feel,seed,landing,run:0,weight:+landing,at:0,side:0}],1)
+      const out=new Float32Array(48000)
+      out.set(strike({feel,seed,landing}).layer?.(48000)??[])
+      return Array.from(out)
+    },
     view(position:Vec,target:Vec,fov=55){
       look()
       const bridge=graphics.get(ctx.gfx)
