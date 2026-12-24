@@ -1,5 +1,5 @@
-// Milestone 1 to 6 acceptance checks of design/specs/ground-material-behaviour.md.
-// node tools/things/ground-material-behaviour/check.mjs OUTPUT [1] [2] [3] [extra] [4] [5] [6] [weather] [cost] [7] [8] [9] [steps] [10] [11] [12] [ends] [same] [13] [14] [15] [model] [load] [drive] [16] [17] [18] [tyres]
+// Milestone 1 to 7 acceptance checks of design/specs/ground-material-behaviour.md.
+// node tools/things/ground-material-behaviour/check.mjs OUTPUT [1] [2] [3] [extra] [4] [5] [6] [weather] [cost] [7] [8] [9] [steps] [10] [11] [12] [ends] [same] [13] [14] [15] [model] [load] [drive] [16] [17] [18] [tyres] [19] [20] [21] [thrown] [grounds]
 // `same` only records how the player moves on firm dry ground. Run it here and
 // on a copy without the change, then compare the two same.json files. `drive`
 // does the same for a car on dry asphalt.
@@ -1183,6 +1183,222 @@ const checks={
     assert.deepEqual([r.mute[0],r.mute[1],r.mute[2],r.mute[4]],[['road','skid'],[],[],['road','skid']])
     return r
   },
+  // Material thrown from the feet. `fresh` is what left in that very frame.
+  async 19(page,shot){
+    const r={}
+    for(const [name,global] of [['dry',null],['wet',{wetness:1}]]){
+      await pin(page,global)
+      await page.evaluate(async pose=>{await walk.groundFeel.reset(pose,138);walk.groundFeel.script([{t:0,forward:1,run:1},{t:2,forward:0}])},poses.GRAVEL)
+      const until=await page.evaluate(toStep,3)
+      r[name]={third:until,later:{}}
+      await shot('19-'+name+'-0.0')
+      await closeUp(page,shot,'19-'+name+'-close-0.0')
+      let at=0
+      for(const t of [.1,.3,.8]){
+        r[name].later[t]=await page.evaluate(([n,born])=>{walk.groundFeel.advance(n);return walk.groundFeel.flying().filter(f=>Math.abs(f.born-born)<1e-9)},[t-at,until.born])
+        at=t
+        await shot('19-'+name+'-'+t)
+        await closeUp(page,shot,'19-'+name+'-close-'+t)
+      }
+      await page.evaluate(()=>walk.groundFeel.advance(2.5))
+      r[name].end=await page.evaluate(()=>walk.groundFeel.flying().length)
+      const count=l=>l.reduce((o,f)=>({...o,[f.from+(f.puff?'*':'')]:(o[f.from+(f.puff?'*':'')]??0)+1}),{})
+      r[name].counts={contact:count(until.fresh),...Object.fromEntries(Object.entries(r[name].later).map(([t,l])=>[t,count(l)]))}
+      console.log(name,JSON.stringify(r[name].counts),'left at the end',r[name].end,JSON.stringify(until.step))
+    }
+    await pin(page,null)
+    assert.deepEqual(r.dry.counts.contact,{grit:4,'dust*':1});assert.deepEqual(r.dry.counts['0.8'],{'dust*':1})
+    assert(r.dry.later['0.8'][0].opacity>0)
+    assert.deepEqual(r.wet.counts.contact,{grit:4,drops:6});assert.deepEqual(r.wet.counts['0.3'],{grit:4});assert.deepEqual(r.wet.counts['0.8'],{})
+    for(const n of ['dry','wet']){
+      const {step,fresh,back}=r[n].third
+      assert.equal(r[n].end,0)
+      // The drawn ankle is 0.35 m ahead of the point the step is read at.
+      for(const f of fresh){
+        const behind=(f.x-step.x)*back[0]+(f.z-step.z)*back[1]+.35
+        assert(behind>.05&&behind<.15&&Math.hypot(f.x-step.x,f.z-step.z)<.3,'behind the planted foot '+behind)
+      }
+    }
+    return r
+  },
+  async 20(page,shot,open){
+    await open(JANUARY,540)
+    await pin(page,{snowDepthM:.05,celsius:-8})
+    const r=await page.evaluate(async pose=>{
+      const q=walk.groundFeel
+      await q.reset(pose,138);q.script([{t:0,forward:1,run:1},{t:2,forward:0}])
+      const steps=[],frames=[]
+      let top=0
+      for(let i=0;i<180;i++){
+        const n=q.trace().steps.length;q.advance(1/60)
+        const fresh=q.flying().filter(f=>f.age<1e-9),hit=q.trace().steps.slice(n)[0]
+        if(hit)steps.push({t:hit.time,at:[hit.x,hit.y,hit.z],kind:hit.kind,cover:hit.cover,celsius:hit.celsius,fresh})
+        else if(fresh.length)frames.push([i,fresh.length])
+        for(const f of q.flying())if(!f.puff)top=Math.max(top,f.y-f.floor)
+      }
+      return {steps,frames,top}
+    },poses.F)
+    // The same run once more, stopped just after the fourth lift.
+    for(const [name,after] of [['0.00',0],['0.10',.1],['0.20',.1]]){
+      if(!after)await page.evaluate(async pose=>{await walk.groundFeel.reset(pose,138);walk.groundFeel.script([{t:0,forward:1,run:1},{t:2,forward:0}])},poses.F).then(()=>page.evaluate(toStep,4))
+      // Snow leaves the foot of the step before.
+      if(!after)await page.evaluate(()=>{const {x,y,z}=walk.groundFeel.trace().steps[2];Object.assign(window.footfall,{x,y,z})})
+      else await page.evaluate(t=>walk.groundFeel.advance(t),after)
+      await page.evaluate(()=>{walk.groundFeel.view([600,8,185],[588,-2,170],55);walk.render()})
+      await shot('20-wide-'+name,false)
+      await closeUp(page,shot,'20-close-'+name)
+      await shot('20-player-'+name,false)
+    }
+    await open(JUNE,720)
+    r.lifts=r.steps.slice(1).map((s,i)=>({n:s.fresh.filter(f=>!f.puff).length,puffs:s.fresh.filter(f=>f.puff).length,
+      from:[...new Set(s.fresh.map(f=>f.from))],off:Math.max(...s.fresh.map(f=>Math.hypot(f.x-r.steps[i].at[0],f.z-r.steps[i].at[2])))}))
+    console.log(JSON.stringify({steps:r.steps.length,first:r.steps[0].fresh.length,lifts:r.lifts,frames:r.frames,top:r.top}))
+    assert.equal(r.steps[0].fresh.length,0);assert.deepEqual(r.frames,[])
+    assert(r.lifts.length>=5&&r.lifts.every(l=>l.n===5&&l.puffs===1&&l.from.join()==='powder'&&l.off<.3))
+    assert(r.top<.35)
+    return r
+  },
+  async 21(page,shot){
+    const r={}
+    const ran=async(pose,global,seconds=2)=>{
+      await pin(page,global)
+      return page.evaluate(async([pose,seconds])=>{
+        const q=walk.groundFeel,steps=[]
+        await q.reset(pose,138);q.script([{t:0,forward:1,run:1},{t:seconds,forward:0}])
+        let low=Infinity,most=0,stray=0
+        for(let i=0;i<60*seconds+90;i++){
+          const n=q.trace().steps.length;q.advance(1/60)
+          const all=q.flying(),fresh=all.filter(f=>f.age<1e-9),hit=q.trace().steps.length>n
+          if(hit)steps.push(fresh.reduce((o,f)=>({...o,[f.from]:(o[f.from]??0)+1}),{kind:q.trace().steps[n].kind}))
+          else stray+=fresh.length
+          most=Math.max(most,all.length)
+          for(const f of all)low=Math.min(low,f.y-(f.puff?0:f.size/2))
+        }
+        return {steps,low,most,stray,kinds:[...new Set(q.trace().steps.map(s=>s.kind))]}
+      },[pose,seconds])
+    }
+    r.wood=await ran(poses.WOOD,null);r.woodWet=await ran(poses.WOOD,{wetness:1})
+    r.dirtWet=await ran(poses.DIRT,{wetness:1})
+    for(const [name,pose] of [['wood-wet',poses.WOOD],['dirt-wet',poses.DIRT]]){
+      await page.evaluate(async pose=>{await walk.groundFeel.reset(pose,138);walk.groundFeel.script([{t:0,forward:1,run:1},{t:2,forward:0}])},pose)
+      await page.evaluate(toStep,3);await page.evaluate(()=>walk.groundFeel.advance(.1))
+      await shot('21-'+name);await closeUp(page,shot,'21-'+name+'-close')
+    }
+    await pin(page,null)
+    r.restart=await page.evaluate(async pose=>{
+      let q=walk.groundFeel
+      await q.reset(pose,138);q.script([{t:0,forward:1,run:1}]);q.advance(1)
+      const before=q.flying().length,old=q,drawn=()=>{const a=[];walk.scene.traverse(o=>{if(['Specks','Puffs'].includes(o.name))a.push(o.geometry.instanceCount)});return a}
+      const during=drawn()
+      walk.things.stop();const gone=[old.flying().length,drawn()]
+      await walk.things.restart();q=walk.groundFeel
+      const after=[q.flying().length,drawn()]
+      await q.reset(pose,138);q.script([{t:0,forward:1,run:1},{t:1.5,forward:0}])
+      const steps=[]
+      for(let i=0;i<120;i++){const n=q.trace().steps.length;q.advance(1/60);if(q.trace().steps.length>n)steps.push(q.flying().filter(f=>f.age<1e-9).length)}
+      return {before,during,gone,after,steps}
+    },poses.GRAVEL)
+    console.log(JSON.stringify(r))
+    assert(r.wood.steps.length>=5&&r.wood.steps.every(s=>Object.keys(s).length===1)&&r.wood.most===0&&r.wood.kinds.join()==='wood')
+    assert(r.woodWet.steps.length>=5&&r.woodWet.steps.every(s=>s.drops===6&&Object.keys(s).length===2))
+    assert(r.woodWet.low>=-4.56,'below the deck '+r.woodWet.low)
+    // The path bends, so a straight run may set one foot on the litter beside it.
+    const onPath=r.dirtWet.steps.filter(s=>s.kind==='dirt')
+    assert(onPath.length>=4&&onPath.every(s=>[2,3].includes(s.clods)&&s.drops===6))
+    assert(r.wood.stray+r.woodWet.stray+r.dirtWet.stray===0)
+    assert(r.restart.before>0);assert.deepEqual(r.restart.gone,[0,[]]);assert.deepEqual(r.restart.after,[0,[0,0]])
+    assert(r.restart.steps.length>=4&&r.restart.steps.every(n=>n===5))
+    return r
+  },
+  // Beyond the spec: walking pace, travel, a jump, a held layer, a refused
+  // room, a held clock, night, and what the two draws cost.
+  async thrown(page,shot){
+    const r={}
+    r.walk=await page.evaluate(async pose=>{
+      const q=walk.groundFeel;await q.reset(pose,138);q.script([{t:0,forward:1}]);return 0
+    },poses.GRAVEL)
+    await page.evaluate(toStep,3);await page.evaluate(()=>walk.groundFeel.advance(.05))
+    await shot('thrown-walk');await closeUp(page,shot,'thrown-walk-close')
+    r.travel=await page.evaluate(async poses=>{
+      const q=walk.groundFeel;await q.reset(poses.GRAVEL,138);q.script([{t:0,forward:1,run:1}]);q.advance(1)
+      const before=q.flying().length;await walk.go(...poses.LOT);q.advance(1/60);return [before,q.flying().length]
+    },poses)
+    r.held=await page.evaluate(async pose=>{
+      const q=walk.groundFeel;await q.reset(pose,138);q.script([{t:0,forward:1,run:1}])
+      const hold=q.replace('foot-throws','check');q.advance(1);const a=q.flying().length
+      hold.release();q.advance(1);const b=q.flying().length
+      walk.update(0);walk.update(0);const c=q.flying();walk.update(0);return [a,b,JSON.stringify(c)===JSON.stringify(q.flying())]
+    },poses.GRAVEL)
+    await pin(page,{snowDepthM:.05})
+    r.jump=await page.evaluate(async pose=>{
+      const q=walk.groundFeel;await q.reset(pose,138)
+      q.script([{t:0,forward:1,run:1},{t:1,forward:1,run:1,jump:1},{t:1.1,forward:1,run:1},{t:2,forward:0}])
+      const seen=[]
+      for(let i=0;i<150;i++){const n=q.trace().steps.length;q.advance(1/60);const f=q.flying().filter(f=>f.age<1e-9).length,s=q.trace().steps[n];if(f||s)seen.push([i,f,s?(s.landing?'landing':'step'):walk.p.grounded?'?':'air'])}
+      return seen
+    },poses.LOT)
+    await pin(page,null)
+    r.info=await page.evaluate(async pose=>{
+      const q=walk.groundFeel,{info}=walk.renderer;await q.reset(pose,138);q.script([{t:0,forward:1,run:1}])
+      const group=walk.scene.getObjectByName('Thrown from the ground'),read=on=>{
+        group.visible=on;const auto=info.autoReset;info.autoReset=false;info.reset();walk.render();info.autoReset=auto
+        return {calls:info.render.calls,triangles:info.render.triangles,textures:info.memory.textures,geometries:info.memory.geometries,programs:info.programs.length}
+      }
+      walk.render();const idle=[read(true),read(false),read(true)]
+      q.advance(1.5);read(true)
+      const live=[read(true),read(false),read(true)],n=q.flying().length
+      return {idle,live,n}
+    },poses.GRAVEL)
+    for(const [k,v] of Object.entries(r))console.log(k,JSON.stringify(v))
+    assert(r.travel[0]>0&&r.travel[1]===0);assert(r.held[0]===0&&r.held[1]>0&&r.held[2])
+    assert(r.travel[0]>0);assert(r.jump.some(s=>s[2]==='air'&&s[1]===6)&&r.jump.filter(s=>s[2]==='landing').every(s=>s[1]===0)&&!r.jump.some(s=>s[2]==='?'))
+    const [on,off]=r.info.live;assert(on.calls-off.calls<=2&&on.triangles-off.triangles<=1280);assert.equal(on.triangles-off.triangles,2*r.info.n)
+    assert.equal(r.info.idle[0].calls,r.info.idle[1].calls)
+    return r
+  },
+  // Where the drawn shoes are when a step is counted, along the way the player
+  // faces, so material can leave from under them.
+  async shoes(page){
+    const r=await page.evaluate(async pose=>{
+      const q=walk.groundFeel,all={}
+      for(const run of [0,1]){
+        await q.reset(pose,138);q.script([{t:0,forward:1,run}])
+        const rows=[]
+        for(let i=0;i<180;i++){
+          const n=q.trace().steps.length;q.advance(1/60)
+          const s=q.trace().steps[n]
+          if(!s)continue
+          walk.avatar.group.updateWorldMatrix(true,true)
+          const h=walk.p.heading,row={side:s.side,run:s.run,speed:walk.p.speed}
+          for(const [k,b] of Object.entries(walk.avatar.bones))if(/foot|toe/i.test(k)){
+            const e=b.matrixWorld.elements,x=e[12]-walk.p.x,z=e[14]-walk.p.z
+            row[k]=[-(x*Math.sin(h)+z*Math.cos(h)),x*Math.cos(h)-z*Math.sin(h),e[13]-walk.p.y].map(v=>+v.toFixed(3))
+          }
+          rows.push(row)
+        }
+        all[run]=rows
+      }
+      return all
+    },poses.LOT)
+    for(const rows of Object.values(r))for(const row of rows)console.log(JSON.stringify(row))
+    return r
+  },
+  // A close look at every ground in four conditions, beside its own surface.
+  async grounds(page,shot){
+    const r={}
+    for(const [name,global,list] of [['dry',null,['SAND','DIRT','F','GRAVEL']],['wet',{wetness:1},['LOT','SAND','F']],
+      ['slush',{wetness:1,snowDepthM:.05},['LOT']],['snow',{snowDepthM:.05,celsius:-8},['LOT']]]){
+      for(const place of list){
+        await pin(page,global)
+        await page.evaluate(async pose=>{await walk.groundFeel.reset(pose,138);walk.groundFeel.script([{t:0,forward:1,run:1},{t:2,forward:0}])},poses[place])
+        await page.evaluate(toStep,4);await page.evaluate(()=>walk.groundFeel.advance(.1))
+        r[place+name]=await page.evaluate(()=>walk.groundFeel.flying().map(f=>[f.from,f.puff,+f.size.toFixed(3)]))
+        await shot('grounds-'+place+'-'+name);await closeUp(page,shot,'grounds-'+place+'-'+name+'-close')
+      }
+    }
+    await pin(page,null)
+    return r
+  },
   // Beyond the spec: live traffic through the mixer, its cost, and stopping
   // and starting the item while cars are heard.
   async tyres(page){
@@ -1288,6 +1504,24 @@ function brake([forward,right,steps]){
   return {distance:Math.hypot(at[0]-from[0],at[2]-from[2]),from,at,stopped,turned:Math.atan2(v[2],v[0])*180/Math.PI,speed:Math.hypot(v[0],v[2]),orientation,
     grips:q.wheels(h)?.map(w=>w.grip)??null,events,impacts:l.trace().events.filter(e=>e.kind==='impact').length,track}
 }
+// Runs on to the frame of this step. What left in it is still where it began.
+function toStep(n){
+  const q=walk.groundFeel
+  for(let i=0;i<600&&q.trace().steps.length<n;i++)q.advance(1/60)
+  const {x,y,z,kind,seed,side,time}=q.trace().steps[n-1],h=walk.p.heading,fresh=q.flying().filter(f=>f.age<1e-9)
+  window.footfall={x,y,z,b:[Math.sin(h),Math.cos(h)]}
+  return {step:{x,y,z,kind,seed,side,time},back:[Math.sin(h),Math.cos(h)],born:walk.p.elapsed,fresh}
+}
+// Where that foot came down, from a fixed camera 1.6 m behind and to one side,
+// for judging the material while the player runs on.
+async function closeUp(page,shot,name){
+  await page.evaluate(()=>{
+    const {x,y,z,b}=window.footfall,f=.3
+    walk.groundFeel.view([x+1.3*b[0]+1*b[1],y+.7,z+1.3*b[1]-1*b[0]],[x-f*b[0]*.4,y+.12,z-f*b[1]*.4],45);walk.render()
+  })
+  await shot(name,false)
+  await page.evaluate(()=>{walk.groundFeel.view();walk.render()})
+}
 // A scripted run and the stop after it, timed on the test clock.
 async function ran([pose,script,seconds]){
   const q=walk.groundFeel,{p}=walk
@@ -1354,6 +1588,8 @@ await withViewBuild(out,async root=>{
     const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto'})
     page.setDefaultTimeout(180000)
     const errors=[]
+    // This Mac's graphics driver sometimes drops the context. Say when.
+    await page.addInitScript(()=>addEventListener('webglcontextlost',()=>console.error('webglcontextlost at '+new Date().toISOString()+' heap '+Math.round((performance.memory?.usedJSHeapSize??0)/1048576)+' MiB'),true))
     page.on('pageerror',e=>errors.push(String(e)))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,600))})
     let clock,minute

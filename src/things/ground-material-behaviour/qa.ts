@@ -14,6 +14,8 @@ import {random} from '../../geo.ts'
 import type {Holds} from './replace.ts'
 import type {GroundMaterials} from './thing.ts'
 import type {Tyres} from './tyres.ts'
+import type {Pool} from './pool.ts'
+import type {createDust} from './dust.ts'
 import {slide} from './roller.ts'
 import type {PlayerController} from '../player-controller/controller.ts'
 
@@ -50,7 +52,8 @@ function ride({kind,pins,slip=0}:Ride):Tyre[]{
 }
 
 export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
-  {kinds,refine,replace,onStep,onTyre,rolling,handling}:GroundMaterials,holder:Holds['holder'],footsteps:Pick<Steps,'restart'>,controller:PlayerController,tyres:Tyres,treads:ReturnType<typeof createRolling>){
+  {kinds,refine,replace,onStep,onTyre,rolling,handling}:GroundMaterials,holder:Holds['holder'],footsteps:Pick<Steps,'restart'>,controller:PlayerController,tyres:Tyres,treads:ReturnType<typeof createRolling>,
+  {pool,dust,draw}:{pool:Pool,dust:ReturnType<typeof createDust>,draw():void}){
   const {player:p,controls,signal,scene,people,sound}=ctx
   const game=()=>(window as unknown as {walk:Game}).walk
   let marks:InstancedMesh<CircleGeometry,MeshBasicMaterial>|undefined
@@ -76,6 +79,7 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
   function clear(){
     generation++
     ground.force();treads.drive()
+    pool.clear();dust.detail();draw()
     unmark();look()
     cues=[];steps=[];time=frame=next=0
     for(const [o,value] of shown)o.visible=value
@@ -169,6 +173,10 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
       }finally{if(kind)ground.force()}
     },
     trace,
+    // Everything thrown and still about, where it is drawn this frame.
+    flying:()=>pool.flying(),
+    // The least width a speck is drawn at, in pixels. Zero draws them all.
+    detail:dust.detail,
     // The traced walk as 48 kHz samples, from its start to a second after it.
     renderWalk(walked=trace()){
       return perform(walked.steps.map(s=>({...s,feel:s,at:s.time,side:+(s.side==='right')})),walked.time+1)
@@ -178,7 +186,7 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
     async renderStep({kind,pins={},seed=138,recording=true,landing=false}:
       {kind:Kind,pins?:Partial<Condition>,seed?:number,recording?:boolean,landing?:boolean}){
       if(!isKind(kind))throw Error('Unknown ground kind '+kind)
-      const feel={kind,source:'forced',part:null,ready:true,revision:0,...combine(kind,{...dry,...pins})} as const
+      const feel={kind,source:'forced',part:null,ready:true,revision:0,code:null,normal:null,...combine(kind,{...dry,...pins})} as const
       if(recording)return perform([{feel,seed,landing,run:0,weight:+landing,at:0,side:0}],1)
       const out=new Float32Array(48000)
       out.set(strike({feel,seed,landing}).layer?.(48000)??[])
@@ -212,8 +220,10 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
     },
     // Rolls the player's own car over this ground for the ear alone.
     driveTyres(on?:Ride){treads.drive(on&&ctx.city.drive.car,on&&ride(on),on?.speed??10)},
-    view(position:Vec,target:Vec,fov=55){
+    // Without a position the player's own camera draws again.
+    view(position?:Vec,target?:Vec,fov=55){
       look()
+      if(!position||!target)return
       const bridge=graphics.get(ctx.gfx)
       if(!bridge)throw Error('No renderer')
       camera=new PerspectiveCamera(fov,ctx.camera.aspect,ctx.camera.near,ctx.camera.far)

@@ -15,6 +15,11 @@ import type {PlayerController} from '../player-controller/controller.ts'
 import {createTyres,type Tyres} from './tyres.ts'
 import {createRolling} from './rolling.ts'
 import {createBodies} from './bodies.ts'
+import {createPool} from './pool.ts'
+import {createDust} from './dust.ts'
+import {createFootThrows} from './throws.ts'
+import {graphics} from '../material-library/bridge.ts'
+import type {WindField} from '../wind-field/index.ts'
 import {groundFeel} from './qa.ts'
 
 export type {Contact,Feel,Reader,Refinement,Source} from './resolve.ts'
@@ -50,7 +55,7 @@ const local=new WeakMap<object,ReturnType<typeof groundFeel>>()
 export const groundFeelQA=(city:object)=>local.get(city)
 
 export default {
-  id:'ground-material-behaviour',requires:['ground-surfaces','surface-weather-layer','player-controller','physics-and-ragdoll'],
+  id:'ground-material-behaviour',requires:['ground-surfaces','surface-weather-layer','player-controller','physics-and-ragdoll','wind-field'],
   setup(ctx){
     const {ground,plan,player:p,sound}=ctx
     const surfaces=ctx.get<Surfaces>('ground-surfaces')
@@ -93,7 +98,31 @@ export default {
     const carry=createCarry(()=>[controller.generation,rooms.active],()=>p.grounded&&!p.swimming&&!p.mantle&&!carried())
     steps.onStep(ctx.id,s=>carry.step(s.feel))
     city.stepCarry=carry.share
+    // Everything feet and tyres throw goes through this one pool.
+    const pool=createPool(),canvas=graphics.get(ctx.gfx)?.renderer.domElement
+    const dust=createDust(pool,ctx.gfx.air,()=>canvas?.height??600),wind=ctx.get<WindField>('wind-field')
+    let shown=false
+    const draw=()=>{if(shown||pool.busy){shown=pool.busy;dust.draw()}}
+    const throws=createFootThrows({
+      launch(list){pool.launch(list,p.elapsed);draw()},
+      held:()=>!!holds.holder('foot-throws'),
+      stance:()=>p,
+      air(point){
+        if(rooms.active)return
+        try{return wind.sample(point).wind}catch(error){console.error('No wind at the ground',error)}
+      }
+    })
+    // Travel and every other jump of the player leave nothing behind.
+    let place=controller.generation
+    function arrive(){
+      if(place===controller.generation)return
+      place=controller.generation
+      throws.forget();pool.clear();draw()
+    }
+    steps.onStep(ctx.id+'/throws',step=>{arrive();throws.step(step)})
+    ctx.scene.add(dust.group)
     ctx.onCleanup(()=>{
+      throws.forget();pool.clear();dust.dispose()
       footing.stop();carry.stop()
       if(city.stepCarry===carry.share)city.stepCarry=undefined
       if(sound.ground===steps.strike)sound.ground=undefined
@@ -110,11 +139,17 @@ export default {
         return resolver.at({x:p.x,y:p.y,z:p.z,room:ctx.rooms.active,body:p,time:p.elapsed,moving:p.speed>.04})
       }
       const force=(kind?:Kind)=>{resolver.force(kind);changed()}
-      const qa=groundFeel(ctx,{...resolver,force},standing,service,holds.holder,steps,controller,tyres,rolling)
+      const qa=groundFeel(ctx,{...resolver,force},standing,service,holds.holder,steps,controller,tyres,rolling,{pool,dust,draw})
       local.set(ctx.city,qa)
       ctx.onCleanup(()=>{local.delete(ctx.city);qa.clear()})
     }
     // A flight or a drive between two questions also ends the last step.
-    return {service,update(){carry.share();bodies.update(p.elapsed)}}
+    return {service,update(){
+      carry.share();bodies.update(p.elapsed)
+      arrive()
+      if(carried())throws.forget()
+      else throws.update()
+      pool.advance(p.elapsed);draw()
+    }}
   }
 } satisfies Thing

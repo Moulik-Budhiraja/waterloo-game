@@ -5,8 +5,10 @@ import {clamp,combine,dry,type Condition,type Numbers} from './feel.ts'
 
 export type Source='forced'|'refined'|'room'|'face'|'row'|'area'|'bridge'|'code'
 type Name={kind:Kind,source:Source,part:string|null,ready:boolean}
-export type Feel=Readonly<Name&Numbers&{revision:number}>
 type Normal=Readonly<{x:number,y:number,z:number}>
+// `code` is the painted ground class and `normal` the slope of the face. Both
+// are null where the map gives none.
+export type Feel=Readonly<Name&Numbers&{revision:number,code:number|null,normal:Normal|null}>
 type Face={x:number,y:number,z:number,part:string,code:number,level:string,revision:number,material?:string,normal?:Normal}
 type Indoors={l:{b:{ref?:string}}}
 // Where the weather is read. Bridges and raised structures have a level of
@@ -209,7 +211,8 @@ export function createResolver(world:World){
       const own=valid&&!forced?refined(c):undefined
       const weather=valid?condition(c,found):undefined
       const [kind,source]:[Kind,Source]=forced?[forced,'forced']:own?.kind?[own.kind,'refined']:[found.kind,found.source]
-      return Object.freeze({kind,source,part:found.part,revision,
+      return Object.freeze({kind,source,part:found.part,revision,code:found.code??null,
+        normal:found.normal?Object.freeze({x:found.normal.x,y:found.normal.y,z:found.normal.z}):null,
         ready:(found.ready||source==='forced'||source==='refined')&&!!weather,
         ...combine(kind,weather??dry,own)})
     },
