@@ -6,6 +6,7 @@ import {literal,ref,type TextService} from '../localized-text-system/index.ts'
 import {controlsPage} from './controls.ts'
 import {accepts,type Saved} from './record.ts'
 import {displayOptions,displays} from './display.ts'
+import {motionOptions} from './gameplay.ts'
 import {screen} from './screen.ts'
 import {check} from './qa.ts'
 
@@ -35,8 +36,9 @@ export function setup(ctx:Context){
     const ui=ctx.get<Ui>('ui-framework'),text=ctx.get<TextService>('localized-text-system')
     const options=registry(ui)
     const display=displays.get(ctx.city),shown=displayOptions(text,display,fn=>undo.push(fn))
+    const moving=motionOptions(display,fn=>undo.push(fn))
     undo.push(options.load(values,()=>ctx.checkpoint()))
-    const rows=options.register('settings-menu',[...shown.options,{
+    const rows=options.register('settings-menu',[...shown.options,...moving.options,{
       id:'settings-menu.controls',section:'controls',order:10,type:'page',label:ref('settings-menu.controls.title'),
       page:mount=>controlsPage(text,mount)
     },{
@@ -50,6 +52,7 @@ export function setup(ctx:Context){
     }])
     undo.push(rows.remove)
     shown.bind(rows.refresh,options.value)
+    moving.bind(rows.refresh,options.value)
     const view=screen(ctx,ui,text,ctx.get<SaveState>('save-state'),options,{display,leave:shown.leave},fn=>undo.push(fn))
     check('setup')
     // Take the fallback's place last, when nothing below can fail.

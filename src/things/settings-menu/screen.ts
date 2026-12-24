@@ -1,4 +1,4 @@
-import {mapSettings,placeOpener,sections,type Option,type Registry,type Section} from '../../map-settings.ts'
+import {mapSettings,placeOpener,sections,type Option,type Registry,type Restored,type Section} from '../../map-settings.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {SaveState} from '../save-state/service.ts'
 import {ref,type TextService,type StaticKey} from '../localized-text-system/index.ts'
@@ -6,6 +6,7 @@ import type {Ui} from '../ui-framework/index.ts'
 import {make,nodeId,row,type Row} from './rows.ts'
 import {sample} from './sample.ts'
 import {hintSample,worldWindow,type Display} from './display.ts'
+import {phoneSample} from './gameplay.ts'
 import {player} from './tone.ts'
 import {attach,check,recorder} from './qa.ts'
 
@@ -15,8 +16,6 @@ const titles:Record<Section,StaticKey>={
   gameplay:'settings-menu.section.gameplay',accessibility:'subtitles-and-captions.menu.accessibility',
   language:'settings-menu.section.language'
 }
-// Restore defaults for the other sections arrives with Undo in milestone 3.
-const restores:readonly Section[]=['audio','accessibility']
 const trouble=['corrupt','newer','unsupported','migration-failed'],unsaved=['pending','unavailable','conflict']
 const steps:Record<string,string>={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Home:'home',End:'end'}
 // Kept until the page is reloaded, including across a restart of the features.
@@ -29,7 +28,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   const opener=make('button','settings-open'),page=make('section','settings-page'),card=make('section','settings-card')
   const frame=make('div','settings-frame'),heading=make('h2','settings-heading'),close=make('button','settings-back')
   const list=make('div','settings-tabs'),body=make('div','settings-body'),status=make('p','settings-status')
-  const sub=make('section','settings-sub'),reset=make('button','settings-reset')
+  const sub=make('section','settings-sub'),foot=make('div','settings-foot'),reset=make('button','settings-reset'),revert=make('button','settings-undo')
   opener.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM10 2.5h4l.6 2.7 1.7.9 2.6-.9 2 3.5-2 1.9v2.8l2 1.9-2 3.5-2.6-.9-1.7.9-.6 2.7h-4l-.6-2.7-1.7-.9-2.6.9-2-3.5 2-1.9v-2.8l-2-1.9 2-3.5 2.6.9 1.7-.9z"/></svg>'
   page.hidden=sub.hidden=true
   page.setAttribute('role','dialog');page.setAttribute('aria-modal','true')
@@ -48,11 +47,12 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
     list.append(tab);body.append(panel)
   }
   body.append(sub)
-  // Tab order: section, its rows, Back, then round to the section again.
+  foot.append(reset,revert)
+  // Tab order: section, its rows, Restore defaults, Undo, Back, then round to the section again.
   frame.append(heading,list,status,body,close)
   card.append(frame);page.append(card)
-  const example=sample(text,options)
-  panels.accessibility.append(example.node,reset)
+  const example=sample(text,options),phone=phoneSample()
+  panels.accessibility.append(example.node)
   const strip=hintSample(text,options.value),world=extra.display&&worldWindow(extra.display),quiet=make('p','settings-quiet','settings-empty')
   panels.display.append(strip.node);panels.audio.append(quiet)
   if(world)panels.graphics.append(world.node)
@@ -62,6 +62,9 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   let back:(()=>void)|undefined,current=last,opening=0,opened=false
   let leaf:{option:Option,close:()=>void}|undefined
   const locked=new Set<HTMLElement>()
+  // What the last Restore defaults in this section replaced. Any later change
+  // there, another section or leaving the screen ends the offer.
+  let restored:Restored|undefined,restoring=false
   const wording=(key:StaticKey)=>text.resolve(ref(key)).text
   const host={text,active:()=>!!back&&!ctx.signal.aborted,read:options.value,open:enter,log,
     commit(...[option,value,preview]:[Option,Parameters<Registry['commit']>[1],Parameters<Registry['commit']>[2]?]){
@@ -89,6 +92,8 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
           if(entry)drop(entry)
           rows.set(option.id,entry=row(option,host))
           after.after(entry.node)
+          // Beside its choice, since the top of the section may be out of sight.
+          if(option.id==='settings-menu.reduce-motion')entry.node.querySelector('.settings-label')!.after(phone.node)
         }
         after=entry.node
       }
@@ -134,11 +139,19 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
     sub.hidden=!leaf
     sub.ariaLabel=heading.textContent
     for(const entry of rows.values())entry.refresh()
-    if(restores.includes(current)){
-      if(reset.parentNode!==panels[current])panels[current].append(reset)
-      const altered=options.altered(current).length
-      if(!altered&&document.activeElement===reset)rows.get(options.options(current)[0]?.id)?.focus()
+    if(foot.parentNode!==panels[current])panels[current].append(foot)
+    revert.textContent=wording('settings-menu.screen.undo')
+    // The two buttons hand focus to each other, then to the first row. Wait for
+    // the whole change, because each option reports its own part of it.
+    if(!restoring){
+      const altered=options.altered(current).length,held=document.activeElement
       reset.disabled=!altered
+      revert.hidden=!restored
+      if(held===reset&&!altered||held===revert&&!restored){
+        if(restored)revert.focus({preventScroll:true})
+        else if(altered)reset.focus({preventScroll:true})
+        else rows.get(options.options(current)[0]?.id)?.focus()
+      }
     }
     example.refresh();strip.refresh()
     if(world)world.node.hidden=!options.options('graphics').some(o=>o.preview==='world')
@@ -152,6 +165,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   function select(id:Section){
     cancel();leave(false)
     const moved=current!==id,shown=moved||opened
+    if(shown){restored=undefined;phone.clear()}
     opened=false
     current=last=id
     refresh()
@@ -212,6 +226,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
     cancel();leave(false)
     tones.close();strip.play();world?.forget();extra.leave()
     back();back=undefined
+    restored=undefined;phone.clear()
     page.hidden=true
     document.body.classList.remove('settings-review')
     for(const n of locked)n.inert=false
@@ -264,12 +279,30 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
 
   opener.onclick=open
   close.onclick=previous
+  function restore(run:()=>string[]){
+    restoring=true
+    let failed:string[]
+    try{failed=run()}finally{restoring=false}
+    for(const {id} of options.options(current))rows.get(id)?.fail(failed.includes(id))
+    refresh()
+    return failed
+  }
   reset.onclick=()=>{
     if(!back)return
     cancel();tones.stop()
-    const failed=options.defaults(current)
+    const failed=restore(()=>{
+      const result=options.defaults(current)
+      restored=result.changed.length?result:undefined
+      return result.failed
+    })
     log('defaults',{section:current,failed})
-    refresh()
+  }
+  revert.onclick=()=>{
+    if(!back||!restored)return
+    cancel();tones.stop()
+    const {undo}=restored
+    restored=undefined
+    log('undo',{section:current,failed:restore(undo)})
   }
   const signal=ctx.signal
   window.addEventListener('blur',()=>{cancel()},{signal})
@@ -293,10 +326,15 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
       undo(bridge.takeSection())
       undo(options.view(()=>{if(back&&current==='graphics')world?.draw()}))
       undo(options.watch(notice=>{
-        if(notice.type==='rows')sync()
+        if(notice.type==='rows'){
+          if(!restored?.changed.some(options.has))restored=undefined
+          sync()
+        }
         else{
           if(notice.type==='value'){
             rows.get(notice.id)?.cancel()
+            if(!restoring&&options.options(current).some(o=>o.id===notice.id))restored=undefined
+            if(back&&current==='accessibility'&&notice.id==='settings-menu.reduce-motion')phone.play()
             if(back&&current==='display'&&notice.id==='settings-menu.hints')strip.play(notice.value)
             log('value',{id:notice.id,value:notice.value})
           }

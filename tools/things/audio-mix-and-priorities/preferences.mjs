@@ -75,7 +75,7 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
       // Eight rows of 52 px and their gaps are taller than the panel, so it scrolls down only.
       const page=document.querySelector('#settings-panel-audio')
       return page.scrollWidth<=page.clientWidth&&
-        [...page.querySelectorAll('button,input')].every(n=>n.getBoundingClientRect().height>=44)
+        [...page.querySelectorAll('button:not([hidden]),input')].every(n=>n.getBoundingClientRect().height>=44)
     }))
     assert.equal((await tick(300,toggle)).gain,.0625)
     const drag=await point('radio',80)

@@ -65,9 +65,9 @@ test('defaults write once for an owner and leave other sections alone',()=>{
   const seen=[]
   settings(ui).subscribe('a.x',v=>seen.push(v))
   assert.deepEqual(all.altered('audio'),['a.x','a.y'])
-  assert.deepEqual(all.defaults('audio'),[]);assert.deepEqual(writes,[{'a.x':false,'a.y':false}])
+  assert.deepEqual(all.defaults('audio').failed,[]);assert.deepEqual(writes,[{'a.x':false,'a.y':false}])
   assert.deepEqual([seen,state.z,all.altered('audio')],[[false],true,[]])
-  assert.deepEqual(all.defaults('audio'),[]);assert.equal(writes.length,1)
+  assert.deepEqual(all.defaults('audio').changed,[]);assert.equal(writes.length,1)
   state.x=true;for(const fn of fns)fn()
   for(const fn of fns)fn()
   assert.deepEqual(seen,[false,true])
@@ -158,7 +158,10 @@ test('eight level rows read the mix again for each change and reset as one',()=>
   assert.equal(all.commit(id('music'),60),'applied');assert.deepEqual(mix.save().music,{percent:60,muted:true})
   assert.deepEqual(all.altered('audio'),['speech','effects','music','radio'].map(id))
   const count=writes.length
-  assert.deepEqual(all.defaults('audio'),[]);assert.equal(writes.length,count+1);assert.deepEqual(all.altered('audio'),[])
+  const kept=mix.save(),back=all.defaults('audio')
+  assert.deepEqual(back.failed,[]);assert.equal(writes.length,count+1);assert.deepEqual(all.altered('audio'),[])
+  assert.deepEqual(back.undo(),[]);assert.equal(writes.length,count+2);assert.deepEqual(mix.save(),kept)
+  all.defaults('audio');assert.deepEqual(all.altered('audio'),[])
   rows.remove();assert.deepEqual(all.options('audio'),[]);mix.stop()
 })
 test('one tone at a time, after the last repeat, and none while silent',async()=>{
@@ -187,4 +190,70 @@ test('one tone at a time, after the last repeat, and none while silent',async()=
     p.play('d',1,true);p.close();await new Promise(r=>setTimeout(r,tone.settle+30))
     assert.equal(p.heard().length,3);assert.equal(c.state,'closed');assert.equal(made.length,1)
   }finally{globalThis.AudioContext=Native}
+})
+
+test('Undo puts back only what the defaults replaced, last row first, with one save',()=>{
+  const ui={},{register}=settings(ui),all=registry(ui),applied=[],values={}
+  let saves=0,shut=false
+  all.load(values,()=>saves++)
+  const row=(n,extra)=>toggle('a.'+n,{order:{one:1,two:2,three:3}[n],apply:v=>applied.push([n,v]),...extra})
+  register('a',[row('two',{disabled:()=>shut?label:undefined}),row('one'),row('three',{resets:false}),{...row('one'),id:'a.other',section:'audio'}])
+  for(const id of ['a.one','a.two','a.three','a.other'])all.commit(id,true)
+  applied.length=saves=0
+  assert.deepEqual(all.altered('gameplay'),['a.one','a.two'])
+  const back=all.defaults('gameplay')
+  assert.deepEqual(back.changed,['a.two','a.one']);assert.deepEqual(applied,[['one',false],['two',false]]);assert.equal(saves,1)
+  assert.deepEqual(values,{'a.one':false,'a.two':false,'a.three':true,'a.other':true})
+  assert.deepEqual(all.defaults('gameplay').changed,[]);assert.equal(saves,1)
+  // A row that a smaller window has disabled since still gets its own value back.
+  applied.length=0;shut=true
+  assert.deepEqual(back.undo(),[]);assert.deepEqual(applied,[['two',true],['one',true]]);assert.equal(saves,2)
+  assert.deepEqual(all.altered('gameplay'),['a.one'])
+})
+test('several world options make one picture, and none stands without it',()=>quiet(()=>{
+  const ui={},{register,value}=settings(ui),all=registry(ui),values={}
+  let saves=0,drawn=0,fail=false
+  all.load(values,()=>saves++);all.view(()=>{drawn++;if(fail){fail=false;throw Error('no picture')}})
+  register('a',['a.one','a.two'].map(id=>({...toggle(id,{preview:'world'}),section:'graphics'})))
+  all.commit('a.one',true);all.commit('a.two',true);drawn=saves=0
+  fail=true
+  const lost=all.defaults('graphics')
+  assert.deepEqual([lost.failed.sort(),lost.changed,drawn],[['a.one','a.two'],[],2]);assert.deepEqual([value('a.one'),values['a.two']],[true,true])
+  drawn=saves=0
+  const back=all.defaults('graphics');assert.deepEqual([back.failed,drawn,saves],[[],1,1])
+  back.undo();assert.deepEqual([value('a.one'),value('a.two'),drawn,saves],[true,true,2,2])
+}))
+test('a row that cannot take its default is reported and left out of Undo',()=>quiet(()=>{
+  const ui={},{register,value}=settings(ui),all=registry(ui)
+  let refuse=false
+  register('a',[toggle('a.one',{apply(v){if(refuse&&!v)throw Error('no')}}),toggle('a.two')])
+  all.commit('a.one',true);all.commit('a.two',true);refuse=true
+  const back=all.defaults('gameplay')
+  assert.deepEqual([back.failed,back.changed,value('a.one')],[['a.one'],['a.two'],true])
+}))
+test('the motion choice overrides the device and follows it otherwise',async()=>{
+  const listeners=[],classes=new Set(),media={matches:false,addEventListener:(_,fn)=>listeners.push(fn)}
+  const names=['matchMedia','document'],kept=names.map(n=>Object.getOwnPropertyDescriptor(globalThis,n))
+  globalThis.matchMedia=()=>media
+  globalThis.document={documentElement:{classList:{toggle:(n,on)=>on?classes.add(n):classes.delete(n)}}}
+  try{
+    const {reduced,setMotion,onMotion}=await import('../src/motion.ts?fresh')
+    const heard=[],stop=onMotion(()=>heard.push(reduced())),device=on=>{media.matches=on;for(const fn of listeners)fn()}
+    const row=[]
+    for(const on of [false,true])for(const choice of ['device','on','off']){
+      device(on);setMotion(choice);row.push(reduced());assert.equal(classes.has('reduce-motion'),reduced())
+    }
+    assert.deepEqual(row,[false,true,false,true,true,false])
+    setMotion('device');heard.length=0
+    device(false);device(true);device(true);assert.deepEqual(heard,[false,true])
+    setMotion('off');device(false);device(true);assert.deepEqual(heard,[false,true,false])
+    stop();setMotion('on');assert.equal(heard.length,3)
+    // The class is right for a reader even before the browser reports the change.
+    setMotion('device');media.matches=false;assert.equal(reduced(),false);assert(!classes.has('reduce-motion'))
+  }finally{names.forEach((n,i)=>kept[i]?Object.defineProperty(globalThis,n,kept[i]):delete globalThis[n])}
+})
+test('no device query is read outside the shared rule',async()=>{
+  const {readdirSync,readFileSync}=await import('node:fs')
+  const found=readdirSync('src',{recursive:true}).filter(f=>/\.(ts|css)$/.test(f)&&/prefers-reduced-motion/.test(readFileSync('src/'+f,'utf8')))
+  assert.deepEqual(found,['motion.ts'])
 })

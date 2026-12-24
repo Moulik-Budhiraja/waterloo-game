@@ -1,4 +1,5 @@
 import './handset.css'
+import {reduced} from './motion.ts'
 import {ref} from './things/localized-text-system/index.ts'
 import {copy,phrase,revision} from './things/localized-text-system/screen.ts'
 
@@ -20,6 +21,8 @@ export type HandsetRenderer=(index:number)=>{svg:SVGSVGElement,background?:strin
 
 export function handset(panel:HTMLElement,minute:number,home:boolean,render?:HandsetRenderer){
   const night=minute<420||minute>=1140
+  // Settles whether the pickup moves before the panel is shown.
+  reduced()
   panel.className='handset'+(home?' apps':'')+(night?' evening':'')
   const bar=document.createElement('header'),clock=document.createElement('time')
   bar.append(copy('map.location.city'),clock)

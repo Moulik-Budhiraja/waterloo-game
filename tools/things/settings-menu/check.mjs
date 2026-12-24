@@ -15,6 +15,7 @@ const size='#settings-settings-menu-subtitle-size'
 const record='waterloo.thing.1.localized-text-system',own='waterloo.thing.1.settings-menu'
 const level=key=>'#settings-audio-mix-and-priorities-'+key
 const scale=n=>'#settings-settings-menu-resolution-'+n,hint=n=>'#settings-settings-menu-hints-'+n,full='#settings-settings-menu-full-screen'
+const trip=n=>'#settings-settings-menu-travel-'+n,still=n=>'#settings-settings-menu-reduce-motion-'+n,toggles=n=>'#settings-subtitles-and-captions-'+n
 const log={}
 
 function tools(s){
@@ -538,6 +539,225 @@ const cases={
       await t.shot('10-small')
     })
   },
+  async 12(visit){
+    const home=t=>t.page.evaluate(async()=>{
+      walk.freeze()
+      if(!await walk.go(57.8,58.1,1.438,.084))throw Error('Arts Quad')
+      await walk.streaming.drain();walk.update(0,true);walk.render()
+    })
+    const only=option('trip')?.split(',').map(Number)
+    await visit({},async t=>{
+      await t.page.evaluate(()=>{
+        window.flights=0
+        let was=false
+        new MutationObserver(()=>{const now=document.body.classList.contains('flying');if(now&&!was)flights++;was=now}).observe(document.body,{attributes:true,attributeFilter:['class']})
+      })
+      let n=0,turned=false
+      log.trips=[]
+      for(const query of ['no-preference','reduce'])for(const choice of ['device','on','off'])for(const way of ['fly','direct']){
+        const name='12-'+[query==='reduce'?'reduce':'allow',choice,way].join('-')
+        if(only&&!only.includes(++n))continue
+        await t.page.emulateMedia({reducedMotion:query})
+        await home(t);await t.open('accessibility');await t.click(still(choice))
+        await t.click('#settings-tab-gameplay');await t.click(trip(way))
+        const less=choice==='on'||choice==='device'&&query==='reduce',note=await t.page.textContent('#settings-settings-menu-travel-note')
+        assert.equal(note,way==='direct'?'You arrive without the flight':less?'Reduce motion is on, so you arrive at once':'The camera rises over the city and comes down where you arrive')
+        await t.shot(name+'-row')
+        await t.press('Escape')
+        const before=await t.page.evaluate(()=>[flights,performance.now()])
+        await t.click('nav [data-place="1"]')
+        const fly=way==='fly'&&!less
+        let kept
+        if(fly){
+          await t.page.waitForFunction(b=>flights>b,before[0])
+          await t.page.waitForTimeout(1500);await t.page.screenshot({path:resolve(out,name+'-flight.jpg'),quality:92,type:'jpeg'})
+          // A trip under way keeps the mode it began with.
+          if(choice==='device'&&!turned){
+            turned=true;await t.page.emulateMedia({reducedMotion:'reduce'});await t.page.waitForTimeout(600)
+            kept=await t.page.evaluate(()=>[document.body.classList.contains('flying'),document.documentElement.classList.contains('reduce-motion')])
+            assert.deepEqual(kept,[true,true])
+          }
+        }
+        await t.page.waitForFunction(()=>walk.ui.read().owner==='play'&&!document.body.classList.contains('flying')&&walk.info().x>200,null,{timeout:120000})
+        const r=await t.page.evaluate(b=>{const {x,y,z,yaw,pitch}=walk.info();return {pose:[x,y,z,yaw,pitch],flights:flights-b[0],ms:Math.round(performance.now()-b[1])}},before)
+        log.trips.push({query,choice,way,...r,kept})
+        console.log(name,JSON.stringify(r))
+        await t.page.evaluate(()=>{walk.freeze();walk.update(0,true)})
+        await t.world(name,false);await t.world(name,true)
+        assert.equal(r.flights,fly?1:0,name)
+        for(const [i,v] of [268.4,6.966,-239.2,.534,.069].entries())assert(Math.abs(r.pose[i]-v)<.005,name+' '+r.pose)
+      }
+      if(!only)assert.deepEqual([log.trips.length,log.trips.filter(r=>r.flights).length],[12,3])
+    })
+  },
+  async 13(visit){
+    await visit({},async t=>{
+      const choose=async(choice)=>{await t.open('accessibility');await t.click(still(choice));await t.press('Escape');await t.press('Escape');assert.equal((await t.read()).owner,'play')}
+      const pickup=async()=>{
+        await t.page.evaluate(()=>{
+          window.seen=[];window.watching=true
+          const look=()=>{const p=document.querySelector('#phonePanel'),b=p.getBoundingClientRect()
+            if(!p.hidden&&b.width)seen.push({box:[b.x,b.y,b.width,b.height],moves:p.getAnimations().map(a=>[a.animationName,a.effect.getTiming().duration])})
+            if(watching)requestAnimationFrame(look)}
+          requestAnimationFrame(look)
+        })
+        await t.page.keyboard.press('p');await t.page.waitForTimeout(600)
+        const r=await t.page.evaluate(()=>{watching=false;return seen})
+        await t.press('Escape');assert.equal((await t.read()).owner,'play')
+        return {first:r[0].box,rest:r.at(-1).box,moves:r[0].moves,frames:r.length}
+      }
+      log.phone={}
+      for(const query of ['no-preference','reduce'])for(const choice of ['on','off','device']){
+        await t.page.emulateMedia({reducedMotion:query});await choose(choice)
+        const r=log.phone[query+' '+choice]=await pickup()
+        if(choice==='on'||choice==='device'&&query==='reduce'){assert.deepEqual(r.first,r.rest);assert.deepEqual(r.moves,[])}
+        else{assert.deepEqual(r.moves,[['pickUp',240]]);assert(r.first[1]>r.rest[1]+100)}
+      }
+      await t.page.emulateMedia({reducedMotion:'no-preference'})
+      // The flash term over one whole cycle, then the pictures at its brightest and darkest.
+      const cycle=()=>t.page.evaluate(()=>{let most=0;for(let i=0;i<=22521;i++){walk.atmosphere.set({...walk.waterloo.value,storm:true},i/1000);most=Math.max(most,walk.atmosphere.air.flash.value)};return most})
+      const storm=(name,at)=>t.page.evaluate(at=>walk.atmosphere.set({...walk.waterloo.value,storm:true},at),at).then(()=>t.world(name,false))
+      // The game's own loop through a flash, with the storm held in the weather
+      // service. Each drawn frame is compared with the same moment drawn
+      // without a storm, so passers-by do not count and only light can differ.
+      const loop=start=>t.page.evaluate(start=>{
+        walk.environmentQA.capture({storm:true},[]);walk.p.elapsed=start;walk.update(0,true)
+        const from=walk.renderer.domElement,copy=document.createElement('canvas');copy.width=from.width;copy.height=from.height
+        const pen=copy.getContext('2d',{willReadFrequently:true}),flags=[],mean=[],most=[]
+        const draw=()=>{walk.render();pen.drawImage(from,0,0);return pen.getImageData(0,0,copy.width,copy.height).data}
+        for(let i=0;i<72;i++){
+          walk.update(1/60)
+          const seen=draw(),now=walk.waterloo.value
+          flags.push(walk.atmosphere.air.flash.value)
+          walk.atmosphere.set({...now,storm:false},walk.p.elapsed,walk.p)
+          const calm=draw()
+          walk.atmosphere.set(now,walk.p.elapsed,walk.p)
+          let sum=0,far=0
+          for(let k=0;k<seen.length;k++){const d=Math.abs(seen[k]-calm[k]);sum+=d;far=Math.max(far,d)}
+          mean.push(sum/seen.length);most.push(far)
+        }
+        return {storm:walk.waterloo.value.storm,flags,flag:Math.max(...flags),lit:flags.filter(f=>f>.001).length,most:Math.max(...most),mean:Math.max(...mean),each:mean.map(v=>+v.toFixed(3))}
+      },start)
+      log.storm={}
+      for(const [i,[query,choice]] of [['no-preference','on'],['no-preference','off'],['reduce','device'],['reduce','off']].entries()){
+        const name=query+' '+choice,less=choice!=='off'
+        await t.page.emulateMedia({reducedMotion:query});await choose(choice)
+        const most=await cycle()
+        if(i<2){
+          await storm('13-'+choice+'-peak',0);await storm('13-'+choice+'-dark',11.26)
+          log['picture '+choice]=await t.differ('13-'+choice+'-peak','13-'+choice+'-dark')
+        }
+        log.storm[name]={most}
+        if(less)assert.equal(most,0);else assert(Math.abs(most-.132)<.001)
+      }
+      assert(log['picture on'].most<=1&&log['picture on'].count<50,'A flash is in the picture')
+      assert(log['picture off'].most>5&&log['picture off'].count>1e5,'The comparison cannot see a flash')
+      // Turning motion down while a flash is lit puts it out at once.
+      await t.page.emulateMedia({reducedMotion:'no-preference'})
+      await t.open('accessibility')
+      await t.page.evaluate(()=>walk.atmosphere.set({...walk.waterloo.value,storm:true},0))
+      const lit=await t.page.evaluate(()=>walk.atmosphere.air.flash.value)
+      await t.click(still('on'));log.out=[lit,await t.page.evaluate(()=>walk.atmosphere.air.flash.value)]
+      assert(lit>.13);assert.equal(log.out[1],0)
+      await t.press('Escape');await t.press('Escape')
+      await t.page.evaluate(()=>walk.update(0,true))
+      const period=2*Math.PI/.279
+      log.loop={on:await loop(period-.6)}
+      await choose('off');log.loop.off=await loop(2*period-.6)
+      const {on,off}=log.loop
+      assert(on.storm&&off.storm,'No storm');assert.equal(on.flag,0);assert(off.flag>.13)
+      // Two drawings of one moment differ a little by themselves. The frames of
+      // the second run without a flash show how much.
+      const rest=log.loop.rest=Math.max(...off.each.filter((_,i)=>off.flags[i]<1e-6))
+      assert(off.lit>20&&off.mean>1&&rest<.02,'The comparison cannot see a flash');assert(on.mean<2*rest,'A flash is in the picture')
+    })
+  },
+  async 14(visit){
+    const undo='#settings-undo',reset='#settings-reset'
+    await visit({},async t=>{
+      const mix=()=>t.page.evaluate(()=>walk.mixQA.levels().committed)
+      const values=async()=>(await t.read()).values
+      const writes=()=>t.page.evaluate(()=>writes.splice(0))
+      const shown=()=>t.page.locator(undo).isVisible(),off=()=>t.page.locator(reset).isDisabled()
+      await t.page.evaluate(()=>{window.writes=[];const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){writes.push(k);return set.call(this,k,v)}})
+      await t.open('audio');assert(await off())
+      await t.page.locator(level('master')).evaluate(n=>{n.focus();n.value=40;n.dispatchEvent(new Event('input',{bubbles:true}))})
+      await t.click(level('radio')+'-mute')
+      await t.click('#settings-tab-accessibility');await t.click(toggles('speech'));await t.click('#settings-tab-graphics');await t.click(scale(125))
+      await t.click('#settings-tab-audio')
+      let m=await mix();assert.equal(m.master.percent,40);assert.equal(m.radio.muted,true)
+      const others=async()=>{const v=await values();return [v['subtitles-and-captions.speech'],v['settings-menu.resolution']]}
+      await writes();await t.page.locator(reset).scrollIntoViewIfNeeded();await t.shot('14-audio-before')
+      // A second press in the same place finds no Undo under it.
+      const box=await t.page.locator(reset).boundingBox()
+      await t.page.mouse.dblclick(box.x+box.width-4,box.y+box.height/2);await t.frame()
+      m=await mix();assert.deepEqual(m.master,{percent:100,muted:false});assert.deepEqual(m.radio,{percent:100,muted:false})
+      assert.deepEqual(await others(),[false,'125']);assert.deepEqual(await writes(),['waterloo.thing.1.audio-mix-and-priorities'])
+      assert(await shown()&&await off());await t.shot('14-audio-undo')
+      await t.click(undo);m=await mix()
+      assert.equal(m.master.percent,40);assert.equal(m.radio.muted,true);assert.deepEqual(await others(),[false,'125'])
+      assert.deepEqual(await writes(),['waterloo.thing.1.audio-mix-and-priorities'])
+      assert(!await shown()&&!await off());assert.equal((await t.read()).focus,'settings-reset')
+      // By keys: a held Enter does not run on into Undo.
+      await t.page.keyboard.down('Enter');await t.page.keyboard.down('Enter');await t.page.keyboard.down('Enter');await t.page.keyboard.up('Enter');await t.frame()
+      assert(await shown());assert.equal((await mix()).master.percent,100)
+      await t.click('#settings-tab-display');assert(!await shown());await t.click('#settings-tab-audio');assert(!await shown());assert(await off())
+      // Disabled with nothing to change: a press writes nothing.
+      await writes();const at=await t.page.locator(reset).boundingBox()
+      await t.page.mouse.click(at.x+20,at.y+at.height/2);await t.frame();assert.deepEqual(await writes(),[])
+      // A change in the section, and leaving the screen, end the offer.
+      await t.click(level('music')+'-less');await t.click(reset);assert(await shown());assert.equal((await t.read()).focus,'settings-undo')
+      await t.click(level('speech')+'-less');assert(!await shown());assert.equal((await mix()).music.percent,100)
+      await t.click(reset);assert(await shown());await t.press('Escape');await t.click('#settings-open');assert(!await shown())
+      // Accessibility has four rows with three owners.
+      await t.click('#settings-tab-accessibility');await t.click(toggles('sounds'));await t.page.focus(size);await t.press('End');await t.click(still('on'))
+      const mine=await values();await writes()
+      await t.page.locator(reset).scrollIntoViewIfNeeded();await t.shot('14-accessibility-before')
+      await t.click(reset)
+      let v=await values()
+      assert.deepEqual(['subtitles-and-captions.speech','subtitles-and-captions.sounds','settings-menu.subtitle-size','settings-menu.reduce-motion'].map(k=>v[k]),[true,true,1,'device'])
+      assert.equal(v['settings-menu.resolution'],'125')
+      const first=await writes();assert.equal(first.length,3);assert.equal(new Set(first).size,3)
+      await t.shot('14-accessibility-undo');await t.click(undo);assert.deepEqual(await values(),mine)
+      const second=await writes();assert.equal(second.length,3);assert.equal(new Set(second).size,3)
+      // Graphics draws the world once for each press.
+      await t.click('#settings-tab-graphics')
+      const count=()=>t.page.evaluate(()=>[walk.settingsQA.renders().count,walk.renderer.domElement.width])
+      const [n]=await count()
+      await t.click(reset);assert.deepEqual(await count(),[n+1,960]);await t.shot('14-graphics-undo');await t.click(undo);assert.deepEqual(await count(),[n+2,1200])
+      // Full screen is not a forgotten preference.
+      await t.click('#settings-tab-display');assert(await off())
+      await t.click(full);await t.page.waitForFunction(()=>document.fullscreenElement);await t.frame();assert(await off())
+      await t.click(hint('never'));await t.click(reset);assert.equal((await values())['settings-menu.hints'],'until')
+      assert(await t.page.evaluate(()=>!!document.fullscreenElement));await t.click(undo);assert.equal((await values())['settings-menu.hints'],'never')
+      await t.page.evaluate(()=>document.exitFullscreen());await t.frame();await t.shot('14-display')
+      await t.click('#settings-tab-gameplay');assert(await off());await t.click(trip('direct'));await t.click(reset)
+      assert.equal((await values())['settings-menu.travel'],'fly');await t.shot('14-gameplay-undo');await t.click(undo);assert.equal((await values())['settings-menu.travel'],'direct')
+      await t.click('#settings-tab-controls');assert(await off());await t.shot('14-controls')
+      await t.click('#settings-tab-language');assert(await off());await t.click('#settings-settings-menu-language-fr-ca')
+      await t.shot('14-language-french');await t.click(reset);assert.equal((await t.read()).lang,'en-CA');await t.click(undo);assert.equal((await t.read()).lang,'fr-CA')
+      const kept=await values();assert.equal(kept['settings-menu.reduce-motion'],'on')
+      // Everything is still there after a reload, including the calmer flash.
+      await t.page.reload({waitUntil:'commit'});await t.ready();assert.deepEqual(await values(),kept)
+      assert(await t.page.evaluate(()=>document.documentElement.classList.contains('reduce-motion')))
+      // Less motion holds while the features are stopped.
+      log.stopped=await t.page.evaluate(async()=>{walk.things.stop();const held=document.documentElement.classList.contains('reduce-motion');await walk.things.restart();walk.update(0,true);return [held,document.documentElement.classList.contains('reduce-motion')]})
+      assert.deepEqual(log.stopped,[true,true])
+    })
+    for(const [width,height] of [[320,480],[480,320]])await visit({width,height,touch:true},async t=>{
+      const moving=()=>t.page.evaluate(()=>document.querySelector('#settings-phone i').getAnimations().length)
+      await t.open('gameplay');await t.click(trip('direct'));await t.click(reset);await t.shot('14-'+width+'-gameplay')
+      await t.click('#settings-tab-accessibility');await t.click(still('on'));assert.equal(await moving(),0)
+      const seen=()=>t.page.evaluate(()=>{const a=document.querySelector('#settings-phone').getBoundingClientRect(),b=document.querySelector('#settings-panel-accessibility').getBoundingClientRect();return a.top>=b.top&&a.bottom<=b.bottom})
+      assert(await seen(),'The phone is out of sight');await t.shot('14-'+width+'-motion')
+      await t.page.evaluate(()=>{window.moved=0;document.querySelector('#settings-phone i').addEventListener('animationstart',()=>moved++)})
+      await t.click(still('off'));await t.page.waitForTimeout(400);assert.equal(await t.page.evaluate(()=>moved),1)
+      await t.click(reset);await t.shot('14-'+width+'-undo')
+      const small=await t.page.evaluate(()=>[...document.querySelectorAll('#settings-page :is(button,input)')].filter(n=>!n.disabled&&n.getClientRects().length)
+        .map(n=>[n.id,n.getBoundingClientRect()]).filter(([,b])=>b.width<44||b.height<44).map(([id])=>id))
+      assert.deepEqual(small,[]);await t.click(undo);assert.equal((await t.read()).values['settings-menu.reduce-motion'],'off')
+    })
+  },
   // Beyond the numbered checks: other devices, storage lines, late owners and enlarged text.
   async extra(visit){
     await visit({},async t=>{
@@ -586,9 +806,9 @@ const cases={
         let refused=0
         for(const bad of [[list[0]],[{...list[0],id:'probe.three',source:{}}],[{...list[0],id:'probe.three',default:1}],[{...list[0],id:'other.three'}]])
           try{walk.settingsQA.register('probe',bad)}catch{refused++}
-        return [before===document.activeElement,refused,[...document.querySelectorAll('#settings-panel-gameplay button')].map(n=>n.id)]
+        return [before===document.activeElement,refused,[...document.querySelectorAll('#settings-panel-gameplay .settings-row')].map(n=>n.querySelector('[id^=settings-]').id)]
       })
-      assert.deepEqual(same,[true,4,['settings-probe-two','settings-probe-one']])
+      assert.deepEqual(same,[true,4,['settings-probe-two','settings-probe-one','settings-settings-menu-travel-label']])
       await t.click('#settings-probe-one')
       assert.deepEqual(JSON.parse(await t.storage(own)),{version:1,data:{values:{'probe.one':true}}})
       await t.page.evaluate(()=>{window.refuse=true});await t.click('#settings-probe-one')

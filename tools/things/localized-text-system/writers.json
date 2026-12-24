@@ -251,6 +251,8 @@
     "src/things/settings-menu/controls.ts | textContent | 'cap' in cap?cap.cap:words(cap.key)",
     "src/things/settings-menu/controls.ts | textContent | words(key)",
     "src/things/settings-menu/display.ts | label | ref(`settings-menu.hints.${value}`)",
+    "src/things/settings-menu/gameplay.ts | label | ref(`settings-menu.motion.${value}`)",
+    "src/things/settings-menu/gameplay.ts | label | ref(`settings-menu.travel.${value}`)",
     "src/things/settings-menu/rows.ts | aria-valuetext | readout",
     "src/things/settings-menu/rows.ts | ariaLabel | option.mute!.name()",
     "src/things/settings-menu/rows.ts | ariaLabel | text.resolve(ref(key,{name:{literal:label}})).text",

@@ -9,6 +9,7 @@ import {rainHeight,Shelter} from './shelter.ts'
 import type {Conditions} from './weather.ts'
 import type {Air} from './horizon.ts'
 import type {Graphics} from './graphics.ts'
+import {reduced} from './motion.ts'
 
 const ramp=(a:number,b:number,x:number)=>{
   const q=clamp((x-a)/(b-a),0,1)
@@ -143,7 +144,7 @@ export class Atmosphere {
     const clear=1-ramp(.21,1.03,cloud)
     const warm=(1-ramp(2,31,alt))*ramp(-11,-1,alt)
     const day=ramp(-8,23,alt)
-    const flash=c.storm&&!matchMedia('(prefers-reduced-motion: reduce)').matches?Math.max(0,Math.cos(elapsed*.279))**1024*.132:0
+    const flash=c.storm&&!reduced()?Math.max(0,Math.cos(elapsed*.279))**1024*.132:0
     Object.assign(a.localDate,{year:c.year,month:c.month,day:c.day,hour:c.minute/60})
     a.toSun.value.set(c.east,c.up,c.south)
     a.toMoon.value.set(c.lunar.x,c.lunar.y,c.lunar.z)

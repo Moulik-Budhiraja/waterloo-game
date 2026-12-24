@@ -140,11 +140,16 @@ export type Option={
   mute?:{label:Reference,name():string,read():boolean,toggle():Change},
   // How loud a test of this level sounds, 0 to 1.
   test?:()=>number,
+  // False keeps the option out of Restore defaults.
+  resets?:false,
   run?:()=>void|Promise<void>,page?:(mount:HTMLElement)=>()=>void,
   preview?:'world'
 }
 export type Write=(values:Readonly<Record<string,Value|{value:Value,muted:boolean}>>)=>Change
 export type Values=Record<string,Value>
+// Undo is offered only for what really changed.
+export type Restored={failed:string[],changed:string[],undo():string[]}
+type Goal={id:string,value:Value,muted?:boolean}
 type Entry={owner:string,option:Option,write?:Write,committed:Value|undefined,muted?:boolean,release?:()=>void}
 type Notice={type:'rows'|'refresh'}|{type:'value',id:string,value:Value}
 
@@ -179,7 +184,13 @@ function createRegistry(){
   let stored:{values:Values,save():void}|undefined
   // Draws the world again for an option that shows it. A failure here is a failed change.
   let picture:(()=>void)|undefined
-  const redraw=(o:Option)=>{if(o.preview==='world')picture?.()}
+  // Several changes made together share one picture and one save.
+  let batch:{save:boolean,drawn:{entry:Entry,prior:Value}[]}|undefined
+  function redraw(entry:Entry,prior:Value){
+    if(entry.option.preview!=='world')return
+    if(batch)batch.drawn.push({entry,prior})
+    else picture?.()
+  }
   const read=({option,committed}:Entry)=>option.source?option.source.read():committed
   function tell(notice:Notice){for(const fn of [...views])fn(notice)}
   function publish(id:string,value:Value){
@@ -208,40 +219,92 @@ function createRegistry(){
   function commit(id:string,value:Value,preview?:Preview):Change{
     const entry=usable(id)
     if(!entry||!allows(entry.option,value)){preview?.cancel();return 'rejected'}
+    return change(id,entry,value,preview)
+  }
+  function change(id:string,entry:Entry,value:Value,preview?:Preview):Change{
     const {option}=entry,{source}=option,prior=entry.committed!
     try{
       if(source){
         let change=preview?.confirm()??'unchanged'
         if(source.read()!==value)change=source.commit(value)
-        redraw(option)
+        redraw(entry,prior)
         sync(id,entry)
         return change
       }
       if(value===prior)return 'unchanged'
-      if(option.effect!=='reload'){option.apply!(value);redraw(option)}
+      if(option.effect!=='reload'){option.apply!(value);redraw(entry,prior)}
     }catch(error){
       console.error(id,error)
-      try{source?source.commit(prior):option.apply!(prior);redraw(option)}catch{}
+      try{source?source.commit(prior):option.apply!(prior);redraw(entry,prior)}catch{}
       return 'rejected'
     }
+    keep(id,entry,value)
+    return 'changed'
+  }
+  function keep(id:string,entry:Entry,value:Value){
     entry.committed=value
     if(stored)stored.values[id]=value
     publish(id,value)
-    stored?.save()
-    return 'changed'
+    if(batch)batch.save=true
+    else stored?.save()
   }
   function mute(id:string):Change{
     const entry=usable(id)
-    if(!entry?.option.mute)return 'rejected'
+    return entry?.option.mute?flip(id,entry):'rejected'
+  }
+  function flip(id:string,entry:Entry):Change{
     let change:Change='rejected'
-    try{change=entry.option.mute.toggle()}catch(error){console.error(id,error)}
+    try{change=entry.option.mute!.toggle()}catch(error){console.error(id,error)}
     sync(id,entry)
     return change
   }
   const list=(section:Section)=>[...entries.values()].filter(e=>e.option.section===section)
     .sort((a,b)=>a.option.order-b.option.order||(a.option.id<b.option.id?-1:1))
-  const altered=(section:Section)=>list(section).filter(e=>held(e.option)&&!e.option.disabled?.()&&
+  const altered=(section:Section)=>list(section).filter(e=>held(e.option)&&e.option.resets!==false&&!e.option.disabled?.()&&
     (read(e)!==e.option.default||e.option.mute?.read()))
+  // Put rows at the given values in order. An owner that can take its rows
+  // together gets one write, and every record is saved once.
+  function put(goals:readonly Goal[]){
+    const failed=new Set<string>(),done=new Set<string>(),mine:typeof batch=batch={save:false,drawn:[]}
+    try{
+      for(const goal of goals){
+        const {id,value,muted}=goal,entry=entries.get(id)
+        if(!entry||done.has(id))continue
+        const {write,owner}=entry
+        if(!write){
+          let result=allows(entry.option,value)?change(id,entry,value):'rejected'
+          if(result!=='rejected'&&entry.option.mute&&entry.option.mute.read()!==muted)result=flip(id,entry)
+          if(result==='rejected')failed.add(id)
+          continue
+        }
+        const group=goals.filter(g=>entries.get(g.id)?.write===write),priors=group.map(g=>entries.get(g.id)!.committed!)
+        let result:Change='rejected'
+        try{result=write(Object.fromEntries(group.map(g=>[g.id,entries.get(g.id)!.option.mute?{value:g.value,muted:!!g.muted}:g.value])))}
+        catch(error){console.error(owner,error)}
+        for(const [i,g] of group.entries()){
+          const e=entries.get(g.id)!
+          done.add(g.id)
+          if(result==='rejected')failed.add(g.id)
+          else redraw(e,priors[i])
+          sync(g.id,e)
+        }
+      }
+    }finally{batch=undefined}
+    // Without a picture none of the changes it would show can stand.
+    if(mine.drawn.length)try{picture?.()}catch(error){
+      console.error('settings picture',error)
+      for(const {entry,prior} of mine.drawn.reverse())try{
+        const {id}=entry.option
+        failed.add(id)
+        if(entry.option.source){entry.option.source.commit(prior);sync(id,entry)}
+        else{entry.option.apply!(prior);entry.committed=prior;if(stored)stored.values[id]=prior;publish(id,prior)}
+      }catch(error){console.error(entry.option.id,error)}
+      try{picture?.()}catch{}
+    }
+    if(mine.save)stored?.save()
+    return [...failed]
+  }
+  const goal=(e:Entry):Goal=>({id:e.option.id,value:read(e)!,muted:e.option.mute?.read()})
   return {
     register(owner:string,options:readonly Option[],write?:Write){
       const ids=options.map(o=>o.id)
@@ -285,25 +348,18 @@ function createRegistry(){
     watch(fn:(n:Notice)=>void){views.add(fn);return ()=>{views.delete(fn)}},
     options:(section:Section)=>list(section).map(e=>e.option),
     altered:(section:Section)=>altered(section).map(e=>e.option.id),
-    // One write for each owner that can take several rows together.
-    defaults(section:Section){
-      const owners=new Map<string,Entry[]>()
-      for(const e of altered(section))owners.set(e.owner,[...owners.get(e.owner)??[],e])
-      const failed:string[]=[]
-      for(const group of owners.values()){
-        const write=group[0].write
-        if(!write||group.some(e=>e.write!==write)){
-          for(const {option} of group)if(commit(option.id,option.default!)==='rejected')failed.push(option.id)
-          continue
-        }
-        let change:Change='rejected'
-        try{change=write(Object.fromEntries(group.map(({option:o})=>[o.id,o.mute?{value:o.default!,muted:false}:o.default!])))}
-        catch(error){console.error(group[0].owner,error)}
-        for(const e of group)sync(e.option.id,e)
-        if(change==='rejected')failed.push(...group.map(e=>e.option.id))
-      }
-      return failed
+    defaults(section:Section):Restored{
+      const before=altered(section).map(goal)
+      const failed=put(before.map(({id,muted})=>({id,value:entries.get(id)!.option.default!,muted:muted===undefined?undefined:false})))
+      const changed=before.filter(({id,value,muted})=>{
+        const e=entries.get(id)
+        return e&&(read(e)!==value||e.option.mute?.read()!==muted)
+      }).reverse()
+      // These are the player's own values, so a row that has since been
+      // disabled takes its value back too.
+      return {failed,changed:changed.map(g=>g.id),undo:()=>put(changed)}
     },
+    has:(id:string)=>entries.has(id),
     commit,mute
   }
 }

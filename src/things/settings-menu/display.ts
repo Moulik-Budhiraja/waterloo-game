@@ -6,6 +6,8 @@ import {check} from './qa.ts'
 export type Display={
   canvas:HTMLCanvasElement,coarse:boolean
   setScale(scale:number):void,scaleLimit():number,render():void
+  // Travel without the flight.
+  setDirect(on:boolean):void
 }
 export const displays=new WeakMap<object,Display>()
 
@@ -81,6 +83,8 @@ export function displayOptions(text:TextService,host:Display|undefined,undo:(fn:
   let refresh=()=>{},shown=():Value|undefined=>'100'
   const options:Option[]=[{
     id:'settings-menu.full-screen',section:'display',order:10,type:'toggle',default:false,label:ref('settings-menu.full.title'),
+    // A layout change is not a forgotten preference, so Restore defaults leaves it.
+    resets:false,
     disabled:()=>missing()?ref('settings-menu.full.missing'):undefined,
     note:()=>ref(refused?'settings-menu.full.refused':'settings-menu.full.note'),
     // The browser owns this value. Only fullscreenchange moves the switch.

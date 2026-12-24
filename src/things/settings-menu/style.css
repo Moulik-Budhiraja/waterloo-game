@@ -64,6 +64,7 @@
   .settings-row[data-type=range] .settings-label{grid-area:1/1/2/-1;padding-right:5em}
   .settings-row output{grid-area:1/2/2/-1;padding-right:8px}
   .settings-row[data-type=choice] .settings-label{flex-basis:100%;padding-bottom:0}
+  .settings-row[data-type=choice]:has(#settings-phone) .settings-label{flex-basis:calc(100% - 48px)}
 }
 /* The switch beside a level needs more room, so its row folds sooner. */
 @container settings-panel (max-width:36em){
@@ -83,7 +84,10 @@
   .settings-row:has(.settings-mute)>input[type=range]{grid-area:3/2/4/5}
 }
 
-#settings-page #settings-reset{text-align:center}
+/* Undo has a place of its own, so a second press on Restore defaults cannot reach it. */
+#settings-foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#settings-page #settings-foot button{text-align:center}
+#settings-page #settings-undo{color:var(--gold)}
 
 #settings-sample{display:grid;place-items:center;border-radius:8px;background:#1c2928;overflow:auto;
   /* The line grows inside its fixed space. Do not let the panel scroll to follow it. */
@@ -97,6 +101,10 @@
 @media(max-width:620px){#settings-sample p{padding:4px 8px;font-size:calc(14px * var(--size));line-height:1.357}}
 @media(max-height:385px) and (orientation:landscape){#settings-sample{max-height:120px}}
 
+#settings-phone{flex:none;overflow:hidden;width:40px;height:44px}
+#settings-phone i{display:block;box-sizing:border-box;margin:3px auto;width:22px;height:38px;border:2px solid #fff;border-radius:5px;animation:pickUp .24s ease-out;
+  background:linear-gradient(var(--gold),var(--gold)) center calc(100% - 3px)/8px 2px no-repeat}
+.reduce-motion #settings-phone i{animation:none}
 /* Each state takes the same space, so the rows stay still. */
 #settings-hints{display:grid;place-items:center;min-height:61px;border-radius:8px;background:#1c2928}
 #settings-hints>*{grid-area:1/1;margin:0}

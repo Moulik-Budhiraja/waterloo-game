@@ -4,7 +4,7 @@ import {ref,type Literal,type Reference,type TextService} from '../localized-tex
 export type Row={
   option:Option,node:HTMLElement,refresh():void,focus():void
   // An outside change to the same setting ends a drag of the old value.
-  cancel():boolean,preview():Value|undefined,command(name:string):boolean,stop():void
+  cancel():boolean,preview():Value|undefined,fail(on:boolean):void,command(name:string):boolean,stop():void
 }
 export type Host={
   text:TextService,active():boolean,read(id:string):Value|undefined
@@ -36,17 +36,18 @@ export function row(option:Option,host:Host):Row{
   }
   function settled(result:Change,wait:boolean){
     if(result==='applied'||result==='changed')host.test(option,wait)
-    failed.textContent=result==='rejected'?text.resolve(ref('settings-menu.screen.failed')).text:''
+    fail(result==='rejected')
     base.refresh()
   }
+  function fail(on:boolean){failed.textContent=on?text.resolve(ref('settings-menu.screen.failed')).text:''}
   const blocked=()=>!host.active()||!!option.disabled?.()
-  const base:Row={option,node,refresh,focus:()=>{},cancel:()=>false,preview:()=>undefined,command:()=>false,stop(){}}
+  const base:Row={option,node,refresh,focus:()=>{},cancel:()=>false,preview:()=>undefined,fail,command:()=>false,stop(){}}
   let paint=()=>{}
   function refresh(){
     const reason=option.disabled?.()??option.note?.()
     note.textContent=reason?text.resolve(reason).text:''
     note.hidden=!reason
-    if(failed.textContent)failed.textContent=text.resolve(ref('settings-menu.screen.failed')).text
+    if(failed.textContent)fail(true)
     paint()
   }
   const describe=(n:HTMLElement)=>n.setAttribute('aria-describedby',note.id+' '+failed.id)
@@ -68,9 +69,9 @@ export function row(option:Option,host:Host):Row{
       else{
         const wrong=(error:unknown)=>{
           console.error(option.id,error)
-          failed.textContent=text.resolve(ref('settings-menu.screen.failed')).text
+          fail(true)
         }
-        failed.textContent=''
+        fail(false)
         try{option.run!()?.catch(wrong)}catch(error){wrong(error)}
       }
     }

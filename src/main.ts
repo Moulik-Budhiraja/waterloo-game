@@ -108,6 +108,7 @@ import {mixQA} from '../tools/things/audio-mix-and-priorities/qa.ts'
 import {audioQA} from './things/audio-system/qa.ts'
 import {settingsQA} from './things/settings-menu/qa.ts'
 import {displays,fitting} from './things/settings-menu/display.ts'
+import {onMotion,reduced} from './motion.ts'
 import {Lens} from './lens.ts'
 import {hosts as exposureHosts} from './things/exposure-and-tonemapping/binding.ts'
 import {LiftPanel} from './lift.ts'
@@ -594,7 +595,7 @@ async function start(){
     const adjacent=chair&&life.reading?.opened===undefined?[chair.left?'A':'',chair.right?'D':''].filter(Boolean).join(' '):''
     lift.sync(w?.label,adjacent,w&&[w.key,w.owner,w.generation,w.revision,w.activity].join(':'),'E',w?.text)
   }
-  let resolution=1
+  let resolution=1,direct=false
   const baseRatio=()=>Math.min(Math.sqrt((mobile?1400000:3350000)/(innerWidth*innerHeight)),devicePixelRatio,mobile?1.6:1.5)
   const scaleLimit=()=>renderer.capabilities.maxTextureSize/(Math.max(innerWidth,innerHeight)*baseRatio())
   function resize() {
@@ -669,11 +670,14 @@ async function start(){
   forests.set(city,woods)
   worlds.set(city,{terrain,groups:atmosphere.roof.groups,grass:grass.mesh})
   views.set(city,skyView)
+  // A flash caught by the pause must not outlast the choice to have none.
+  onMotion(()=>{if(reduced()&&gfx.air.flash.value)skyView.draw()})
   lightingScenes.set(city,atmosphere)
   exposureHosts.set(city,{lens,renderer,scene,atmosphere,instant:()=>waterloo.projection?.()??NaN,
     flight:()=>document.body.classList.contains('flying')})
   displays.set(city,{canvas:renderer.domElement,coarse:mobile,scaleLimit,render,
-    setScale(scale){if(scale!==resolution){resolution=scale;resize()}}})
+    setScale(scale){if(scale!==resolution){resolution=scale;resize()}},
+    setDirect(on){direct=on}})
   links.set(city,{weather:waterloo,homes,transit,qa,scenario:scenario!==null,duty:run?()=>run.s.seconds:undefined,
     refresh(){
       trail.close()
@@ -1111,7 +1115,7 @@ async function start(){
       let arrived=false
       const arrive=async()=>{if(a!==controls.activity||token&&a.read().action?.token!==token)return
         arrived=await go(q.x,q.z,q.yaw,q.pitch,i===-1,token)}
-      if(document.body.classList.contains('ready')&&!matchMedia('(prefers-reduced-motion:reduce)').matches){
+      if(document.body.classList.contains('ready')&&!reduced()&&!direct){
         const destination=session.world.prepare(q,'flight')
         const loaded=destination.staged.then(()=>({ok:true as const}),error=>({ok:false as const,error}))
         const start={x:p.x,y:p.y,z:p.z,yaw:chase.yaw}
