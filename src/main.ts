@@ -30,6 +30,7 @@ import {gripQA} from './things/held-props-and-grips/thing.ts'
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {voiceQA} from './things/voice-pipeline/thing.ts'
 import {residentQA} from './things/resident-model/thing.ts'
+import {traitsQA} from './things/personality-traits/thing.ts'
 import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
 import {createView,views} from './things/sun-moon-ephemeris/live.ts'
 import {timetableQA} from './things/uw-course-timetable/qa.ts'
@@ -1285,6 +1286,7 @@ async function start(){
       return {...api,reset:api.fixture,seed:api.fixture,pin:residents?.pin,renderPair:residents?.renderPair,restart:residents?.restart,flush:host.flush}
     },
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
+    get traits(){return traitsQA(city,camera,render)},
     get voiceQA(){return voiceQA(city,async x=>{
       await go(x,-688.55,-.32,.17)
       chase.distance=2.7;chase.place(-.32,.17);update(0,true);render()
