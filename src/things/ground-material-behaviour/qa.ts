@@ -4,6 +4,8 @@ import type {Vec} from '../physics-and-ragdoll/service.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {isKind,type Kind} from './kinds.ts'
 import type {Contact,Feel,Resolver} from './resolve.ts'
+import type {Holds} from './replace.ts'
+import type {GroundMaterials} from './thing.ts'
 
 // Marker colours for the test control only. The game never draws them.
 const colours:Readonly<Record<Kind,number>>={
@@ -13,7 +15,7 @@ const colours:Readonly<Record<Kind,number>>={
 }
 type Pose=readonly [number,number,number,number]
 type Cue={t:number,forward?:number,right?:number,run?:number|boolean,jump?:number|boolean}
-type Step=Feel&{time:number,foot:'left'|'right',landing:boolean,x:number,y:number,z:number}
+type Step=Feel&{time:number,side:'left'|'right',landing:boolean,layer:string,x:number,y:number,z:number}
 type Game={
   go(x:number,z:number,yaw:number,pitch:number):Promise<boolean>
   freeze(value?:boolean):void
@@ -23,7 +25,8 @@ type Game={
 }
 const tick=1/60
 
-export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null){
+export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
+  {kinds,refine,replace}:GroundMaterials,holder:Holds['holder']){
   const {player:p,controls,signal,scene,people}=ctx
   const game=()=>(window as unknown as {walk:Game}).walk
   let marks:InstancedMesh<CircleGeometry,MeshBasicMaterial>|undefined
@@ -59,6 +62,7 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null){
     if(!signal.aborted)game().freeze(false)
   }
   const api={
+    kinds,refine,replace,
     at(contact?:Contact){return contact?ground.at(contact):standing()},
     force(value?:{kind?:Kind}){
       if(value?.kind!==undefined&&!isKind(value.kind))throw Error('Unknown ground kind '+value.kind)
@@ -97,10 +101,10 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null){
         time+=tick
         const count=Math.floor(p.phase/Math.PI),landing=p.grounded&&!grounded
         if(!p.grounded||!landing&&(count===before||p.speed<=.275))continue
-        const side=count%2?.15:-.15
-        const x=p.x+side*Math.cos(p.heading),z=p.z-side*Math.sin(p.heading)
+        const across=count%2?.15:-.15
+        const x=p.x+across*Math.cos(p.heading),z=p.z-across*Math.sin(p.heading)
         const feel=ground.at({x,y:p.y,z,room:ctx.rooms.active})
-        steps.push({...feel,time,foot:count%2?'right':'left',landing,x,y:p.y,z})
+        steps.push({...feel,time,side:count%2?'right':'left',landing,layer:holder('foot-layer')??ctx.id,x,y:p.y,z})
       }
       return time
     },

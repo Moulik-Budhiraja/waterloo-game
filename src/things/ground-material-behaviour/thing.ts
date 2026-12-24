@@ -1,41 +1,58 @@
 import type {Thing} from '../feature-modules/index.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
+import type {Kind} from './kinds.ts'
+import type {Room} from '../../room.ts'
 import {parkFloor} from '../../park-plan.ts'
+import {roomPoint} from '../environment-state/geometry.ts'
+import type {SurfaceWeather} from '../surface-weather-layer/service.ts'
+import {table,type Row} from './feel.ts'
+import {createHolds,type Holds} from './replace.ts'
 import {createResolver,type Contact,type Feel,type Reader} from './resolve.ts'
 import {groundFeel} from './qa.ts'
 
-export type {Contact,Feel,Reader,Source} from './resolve.ts'
-export type {Kind} from './kinds.ts'
+export type {Contact,Feel,Reader,Refinement,Source} from './resolve.ts'
+export type {Kind,Row}
+export type {Hold,Layer} from './replace.ts'
 export type GroundMaterials=Readonly<{
   at(contact:Contact):Feel
-  // The highest priority reader that names a kind replaces the map's answer.
+  // The table every number starts from. Conditions are already in `at`.
+  kinds:Readonly<Record<Kind,Row>>
+  // The highest priority reader that answers replaces the map's row.
   refine(owner:string,priority:number,reader:Reader):()=>void
+  // One holder per layer. A second is refused and must ask again later.
+  replace:Holds['replace']
 }>
 
 const local=new WeakMap<object,ReturnType<typeof groundFeel>>()
 export const groundFeelQA=(city:object)=>local.get(city)
 
 export default {
-  id:'ground-material-behaviour',requires:['ground-surfaces'],
+  id:'ground-material-behaviour',requires:['ground-surfaces','surface-weather-layer'],
   setup(ctx){
     const {ground,plan,player:p}=ctx
     const surfaces=ctx.get<Surfaces>('ground-surfaces')
+    const weather=ctx.get<SurfaceWeather>('surface-weather-layer'),holds=createHolds()
     const resolver=createResolver({
       index:surfaces,surface:(x,z)=>ground.surface(x,z),data:()=>plan.data,
       floor:(x,z,y)=>parkFloor(x,z,plan.floor(x,z),y),
+      weather({x,y,z,room,level,normal,...at}){
+        if(room)return weather.sample({...roomPoint({x,y,z},room as unknown as Room),normal})
+        const cell=level+'/'+Math.floor(2*x)+'/'+Math.floor(2*z)
+        return weather.sample({x,y,z,level,normal,...at,...(level.startsWith('deck')?{}:{surface:cell})})
+      },
       report:(message,error)=>console.error(message,error)
     })
-    ctx.onCleanup(resolver.stop)
+    ctx.onCleanup(()=>{resolver.stop();holds.stop()})
+    const service:GroundMaterials=Object.freeze({at:resolver.at,kinds:table,refine:resolver.refine,replace:holds.replace})
     if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
       const standing=()=>{
         if(!p.grounded&&!p.swimming)return null
         return resolver.at({x:p.x,y:p.y,z:p.z,room:ctx.rooms.active,body:p,time:p.elapsed,moving:p.speed>.04})
       }
-      const qa=groundFeel(ctx,resolver,standing)
+      const qa=groundFeel(ctx,resolver,standing,service,holds.holder)
       local.set(ctx.city,qa)
       ctx.onCleanup(()=>{local.delete(ctx.city);qa.clear()})
     }
-    const service:GroundMaterials=Object.freeze({at:resolver.at,refine:resolver.refine})
     return {service}
   }
 } satisfies Thing
