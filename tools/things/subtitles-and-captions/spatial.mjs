@@ -193,13 +193,13 @@ export async function effects({page,frame,save}){
     assert.equal([...new Set(fragments)].join(' '),'[Dog barking behind you]')
   }
   await page.keyboard.press('m')
-  const menu=await frame('menu',1240,()=>page.click('#cc-open'))
+  const menu=await frame('menu',1240,async()=>{await page.click('#settings-open');await page.click('#settings-tab-accessibility')})
   assert(menu.speech&&menu.sounds)
   await page.keyboard.press('Tab');await page.keyboard.press('Tab')
   const off=await frame('sounds-off',1280,()=>page.keyboard.press('Enter'))
-  assert.equal(off.focus,'cc-sounds')
+  assert.equal(off.focus,'settings-subtitles-and-captions-sounds')
   assert(off.speech&&!off.sounds)
-  const on=await frame('sounds-on',1320,()=>page.click('#cc-sounds'))
+  const on=await frame('sounds-on',1320,()=>page.click('#settings-subtitles-and-captions-sounds'))
   assert(on.speech&&on.sounds)
   await page.keyboard.press('Escape');await page.keyboard.press('Escape')
 }
@@ -267,13 +267,13 @@ export async function recovery({page,frame,save}){
     walk.things.stop();walk.things.stop()
     let message
     try{await walk.things.restart()}catch(error){message=String(error)}
-    const rolledBack=!window.captionProbe&&!walk.ui&&!walk.sound.captions&&!document.querySelector('#cc-open,#cc-band,.cc-log')
+    const rolledBack=!window.captionProbe&&!walk.ui&&!walk.sound.captions&&!document.querySelector('#cc-open,#settings-open,#cc-band,.cc-log')
     walk.things.stop();walk.things.stop()
     await walk.things.restart()
     old.emit('return','start',{sequence:3})
     oldText.preview('confirm',handle)
     walk.update(0,true)
-    return {message,rolledBack,size:textProbe.snapshot().settings.subtitle,count:document.querySelectorAll('#cc-open').length}
+    return {message,rolledBack,size:textProbe.snapshot().settings.subtitle,count:document.querySelectorAll('#settings-open').length}
   })
   save('rollback',report)
   assert.match(report.message,/subtitles-and-captions setup.*caption probe setup/)

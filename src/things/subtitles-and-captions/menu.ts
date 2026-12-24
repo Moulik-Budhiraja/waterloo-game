@@ -1,6 +1,6 @@
-import {mapSettings} from '../../map-settings.ts'
+import {mapSettings,placeOpener,settings as options,type Value} from '../../map-settings.ts'
 import type {Context} from '../feature-modules/index.ts'
-import {overlaps,type Ui} from '../ui-framework/index.ts'
+import type {Ui} from '../ui-framework/index.ts'
 import {ref,type TextService,type Preview} from '../localized-text-system/index.ts'
 import type {Captions} from './index.ts'
 import {renderRuns} from './band.ts'
@@ -32,21 +32,7 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
   page.append(card)
   let back:(()=>void)|undefined,preview:Preview|undefined
   const locked=new Set<HTMLElement>()
-  function anchor(){
-    if(overlay.hidden)return
-    const rect=resume.getBoundingClientRect()
-    const obstacles=[rect,...['chart','place','travel','credit','weather'].map(id=>document.getElementById(id)!.getBoundingClientRect()).filter(r=>r.width)]
-    const left=rect.left-52,top=Math.max(0,rect.top+rect.height/2-22)
-    // Prefer the header. On a short map the hit target may need the free
-    // strip beside the chart, even when the smaller glyph would have fit.
-    const xs=[left,...obstacles.flatMap(r=>[r.left-52,r.right+8])]
-    const ys=[top,0,...obstacles.flatMap(r=>[r.top-52,r.bottom+8])]
-    const options=ys.flatMap(y=>xs.map(x=>({x,y,width:44,height:44,distance:Math.hypot(left-x,top-y)})))
-    const spot=options.filter(b=>b.x>=0&&b.y>=0&&b.x+44<=innerWidth&&b.y+44<=innerHeight&&
-      obstacles.every(r=>!overlaps(b,r,8))).sort((a,b)=>a.distance-b.distance)[0]??options[0]
-    if(open.style.left!==spot.x+'px')open.style.left=spot.x+'px'
-    if(open.style.top!==spot.y+'px')open.style.top=spot.y+'px'
-  }
+  const anchor=()=>placeOpener(open)
   function review(){
     const entries=service.recent()
     const lines=entries.map(e=>{
@@ -129,8 +115,33 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
   window.addEventListener('blur',cancel,{signal:ctx.signal})
   ctx.onCleanup(()=>{dismiss();open.remove();page.remove()})
   // Visually left of Resume. Preserve the existing credit → Resume Tab wrap.
-  resume.after(open);overlay.append(page)
-  ctx.onCleanup(settings.host({controls,card,refresh}))
+  function place(on:boolean){
+    if(on){resume.after(open);overlay.append(page);refresh()}
+    else{dismiss();open.remove();page.remove()}
+  }
+  place(true)
+  ctx.onCleanup(settings.host({controls,card,refresh,place}))
+  const id=(name:string)=>'subtitles-and-captions.'+name
+  const toggle=(key:'speech'|'sounds',order:number)=>({
+    id:id(key),section:'accessibility',order,type:'toggle',default:true,label:ref(`subtitles-and-captions.menu.${key}`),
+    source:{record:ctx.id,read:()=>service.settings()[key],subscribe:service.subscribe,
+      commit:(value:Value)=>service.configure({[key]:value===true})}
+  } as const)
+  const rows=options(ui).register('subtitles-and-captions',[toggle('speech',10),toggle('sounds',20),{
+    id:id('recent'),section:'accessibility',order:40,type:'page',
+    get label(){
+      const n=more()||service.recent().length
+      return n?ref('subtitles-and-captions.menu.more',{n}):ref('subtitles-and-captions.menu.recent')
+    },
+    page(mount){
+      mount.append(transcript)
+      transcript.hidden=false
+      review()
+      return ()=>{transcript.hidden=true;transcript.replaceChildren();card.append(transcript)}
+    }
+  }],values=>service.configure(Object.fromEntries((['speech','sounds'] as const)
+    .filter(key=>id(key) in values).map(key=>[key,values[id(key)]===true]))))
+  ctx.onCleanup(rows.remove)
   const observer=new ResizeObserver(anchor)
   ctx.onCleanup(()=>observer.disconnect())
   for(const id of ['resume','chart','place','travel','weather'])observer.observe(document.getElementById(id)!)
@@ -139,7 +150,7 @@ export function menu(ctx:Context,ui:Ui,text:TextService,service:Captions,more:()
     if(type==='close'&&back&&overlay.hidden)dismiss()
     if(type==='open'&&snapshot.owner==='map')refresh()
   }))
-  ctx.onCleanup(service.subscribe(()=>{if(back)refresh()}))
+  ctx.onCleanup(service.subscribe(()=>{if(back||!transcript.hidden)refresh();rows.refresh()}))
   ctx.onCleanup(text.subscribe(refresh))
   refresh()
 }

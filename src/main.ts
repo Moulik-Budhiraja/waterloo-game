@@ -106,6 +106,7 @@ import {Chase} from './camera.ts'
 import {Sound} from './sound.ts'
 import {mixQA} from '../tools/things/audio-mix-and-priorities/qa.ts'
 import {audioQA} from './things/audio-system/qa.ts'
+import {settingsQA} from './things/settings-menu/qa.ts'
 import {Lens} from './lens.ts'
 import {hosts as exposureHosts} from './things/exposure-and-tonemapping/binding.ts'
 import {LiftPanel} from './lift.ts'
@@ -1321,6 +1322,7 @@ async function start(){
     study,trail,run,response,fleet,cabins,cycles,homes,yardLife,pets,grass,city,waterloo,atmosphere,go,travel,life,action,sound,p,phys,plan,rooms,lift,avatar,chase,scene,gfx,sun,dome,arch,site,woods,terrain,transit,traffic,motors,crowd,renderer,controls,hud,lens,update,render,
     ...(recording?{advance:()=>{if(!paused&&!travelling&&!lift.visible)update(1/60)}}:{}),
     get mixQA(){return mixQA.get(sound)},
+    get settingsQA(){return settingsQA(city)},
     audioQA:audioQA(sound,p,()=>rooms.active,()=>chase.yaw,go,update,render,v=>audioFixture=v,async()=>{sound.enable(false);host.stop();await host.start()}),
     get cityServices(){return cityServicesQA.get(city)},
     get navigation(){return navigationQA.get(crowd)},

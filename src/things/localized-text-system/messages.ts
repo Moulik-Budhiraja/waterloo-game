@@ -1,5 +1,6 @@
 import {bodyMessages} from '../hud-core-readouts/messages.ts'
 import {touchMessages} from '../touch-hud-layout/messages.ts'
+import {settingsMessages} from '../settings-menu/messages.ts'
 import {craftingMessages} from '../crafting-system/messages.ts'
 import {materialMessages} from '../crafting-materials/messages.ts'
 import {sportsMessages} from '../sports-rules/messages.ts'
@@ -38,6 +39,7 @@ function food<const I extends string>(id:I,en:string,fr:string){
 export const messages=[
   ...bodyMessages,
   ...touchMessages,
+  ...settingsMessages,
   ...craftingMessages,
   ...materialMessages,
   ...traitMessages,

@@ -28,7 +28,8 @@ export function makeControl(item:Item){
 export type Target=string|{id:string,point?:number[],value?:number|string}
 export type Notice={type:string,serial:number,snapshot:Snapshot}
 export interface Ui {
-  mapSubview(back:()=>void):()=>void
+  // keys returns true for a key press that the subview used itself.
+  mapSubview(back:()=>void,keys?:(e:KeyboardEvent)=>boolean):()=>void
   refreshText():void
   bind(kind:Binding,provider:Provider):()=>void
   register(owner:string,definition:Definition):()=>void

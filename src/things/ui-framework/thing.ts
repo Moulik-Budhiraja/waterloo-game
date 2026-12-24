@@ -256,7 +256,7 @@ export default {
     }
     const textToken=(token:string)=>bindings.get('text',token,undefined,true)
     const service:Ui={
-      mapSubview:back=>campus.subview(back),
+      mapSubview:(back,keys)=>campus.subview(back,keys),
       refreshText(){
         if(signal.aborted)return
         const patches=[]

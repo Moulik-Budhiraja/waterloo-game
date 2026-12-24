@@ -54,14 +54,14 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
   }
   // Child pages retain the map's press validation and Tab order. The parent
   // keeps its cursor and pin, but cannot take shortcuts through a child.
-  let child:(()=>void)|undefined
-  function subview(close:()=>void){
+  let child:{close:()=>void,keys?:(e:KeyboardEvent)=>boolean}|undefined
+  function subview(close:()=>void,keys?:(e:KeyboardEvent)=>boolean){
     if(child||!active()||pending||signal.aborted)throw Error('Map unavailable')
     invalidate()
-    child=close
-    return ()=>{if(child===close){child=undefined;invalidate()}}
+    const own=child={close,keys}
+    return ()=>{if(child===own){child=undefined;invalidate()}}
   }
-  function goBack(){if(child)child();else resume.click()}
+  function goBack(){if(child)child.close();else resume.click()}
   function keyboard(e:KeyboardEvent){
     e.stopImmediatePropagation()
     const code=e.code,target=document.activeElement
@@ -80,6 +80,7 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
       return
     }
     if(target instanceof HTMLInputElement)return
+    if(child?.keys?.(e)){e.preventDefault();return}
     const accept=code==='Enter'||code==='Space'
     if(accept&&target!==full){
       if(e.repeat)e.preventDefault()

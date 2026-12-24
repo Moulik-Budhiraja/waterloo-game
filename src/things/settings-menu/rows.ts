@@ -1,0 +1,209 @@
+import type {Change,Option,Preview,Value} from '../../map-settings.ts'
+import {ref,type Literal,type Reference,type TextService} from '../localized-text-system/index.ts'
+
+export type Row={
+  option:Option,node:HTMLElement,refresh():void,focus():void
+  // An outside change to the same setting ends a drag of the old value.
+  cancel():boolean,preview():Value|undefined,command(name:string):boolean,stop():void
+}
+export type Host={
+  text:TextService,active():boolean,read(id:string):Value|undefined
+  commit(option:Option,value:Value,preview?:Preview):Change
+  open(option:Option):void,log(type:string,data?:object):void
+}
+export const nodeId=(id:string)=>'settings-'+id.replace('.','-')
+export function make<K extends keyof HTMLElementTagNameMap>(tag:K,id='',kind=''){
+  const node=document.createElement(tag)
+  if(id)node.id=id
+  if(kind)node.className=kind
+  return node
+}
+const say=(text:TextService,field:Reference|Literal)=>'key' in field?text.resolve(field).text:field.literal
+
+export function row(option:Option,host:Host):Row{
+  const {text}=host,id=nodeId(option.id)
+  const node=make('div','','settings-row'),note=make('small',id+'-note'),failed=make('small',id+'-failed','settings-failed')
+  node.dataset.type=option.type
+  failed.setAttribute('role','status')
+  const words=()=>say(text,option.label)
+  function change(value:Value,preview?:Preview){
+    const result=host.commit(option,value,preview)
+    failed.textContent=result==='rejected'?text.resolve(ref('settings-menu.screen.failed')).text:''
+    base.refresh()
+    return result
+  }
+  const blocked=()=>!host.active()||!!option.disabled?.()
+  const base:Row={option,node,refresh,focus:()=>{},cancel:()=>false,preview:()=>undefined,command:()=>false,stop(){}}
+  let paint=()=>{}
+  function refresh(){
+    const reason=option.disabled?.()??option.note?.()
+    note.textContent=reason?text.resolve(reason).text:''
+    note.hidden=!reason
+    if(failed.textContent)failed.textContent=text.resolve(ref('settings-menu.screen.failed')).text
+    paint()
+  }
+  const describe=(n:HTMLElement)=>n.setAttribute('aria-describedby',note.id+' '+failed.id)
+
+  if(option.type==='toggle'||option.type==='action'||option.type==='page'){
+    const button=make('button',id)
+    describe(button)
+    if(option.type==='toggle')button.setAttribute('role','switch')
+    paint=()=>{
+      const label=words()
+      if(button.textContent!==label)button.textContent=label
+      button.disabled=!!option.disabled?.()
+      if(option.type==='toggle')button.setAttribute('aria-checked',String(host.read(option.id)===true))
+    }
+    button.onclick=()=>{
+      if(blocked())return
+      if(option.type==='toggle')change(host.read(option.id)!==true)
+      else if(option.type==='page')host.open(option)
+      else{
+        const wrong=(error:unknown)=>{
+          console.error(option.id,error)
+          failed.textContent=text.resolve(ref('settings-menu.screen.failed')).text
+        }
+        failed.textContent=''
+        try{option.run!()?.catch(wrong)}catch(error){wrong(error)}
+      }
+    }
+    base.focus=()=>button.focus({preventScroll:true})
+    node.append(button)
+  }else if(option.type==='choice')choice()
+  else range()
+  node.append(note,failed)
+
+  function choice(){
+    const name=make('span',id+'-label','settings-label'),group=make('div',id,'settings-choice')
+    group.setAttribute('role','radiogroup');group.setAttribute('aria-labelledby',name.id)
+    describe(group)
+    const buttons=option.choices!.map(c=>{
+      const button=make('button',id+'-'+c.value.toLowerCase())
+      button.setAttribute('role','radio')
+      button.onclick=()=>pick(button)
+      return button
+    })
+    const chosen=()=>Math.max(0,option.choices!.findIndex(c=>c.value===host.read(option.id)))
+    function pick(button:HTMLButtonElement){
+      const {value}=option.choices![buttons.indexOf(button)]
+      if(!blocked()&&!button.disabled&&value!==host.read(option.id))change(value)
+    }
+    paint=()=>{
+      const current=chosen()
+      name.textContent=words()
+      buttons.forEach((button,i)=>{
+        const c=option.choices![i],label=say(text,c.label)
+        if(button.textContent!==label)button.textContent=label
+        if('literal' in c.label&&c.label.lang)button.lang=c.label.lang
+        button.disabled=!!option.disabled?.()||!!c.disabled?.()
+        button.setAttribute('aria-checked',String(i===current))
+        button.tabIndex=i===current?0:-1
+      })
+    }
+    base.focus=()=>buttons[chosen()].focus({preventScroll:true})
+    base.command=command=>{
+      const at=buttons.indexOf(document.activeElement as HTMLButtonElement),step={up:-1,left:-1,down:1,right:1}[command]
+      if(at<0||!step)return false
+      for(let i=1;i<buttons.length;i++){
+        const next=buttons[(at+step*i+buttons.length*i)%buttons.length]
+        if(next.disabled)continue
+        pick(next);next.focus({preventScroll:true})
+        next.scrollIntoView({block:'nearest'})
+        break
+      }
+      return true
+    }
+    group.append(...buttons)
+    node.append(name,group)
+  }
+
+  function range(){
+    const min=option.min!,max=option.max!,size=option.step!
+    const name=make('label',id+'-label','settings-label'),input=make('input',id),value=make('output',id+'-value')
+    const less=make('button',id+'-less','settings-step'),more=make('button',id+'-more','settings-step')
+    input.type='range';input.min=String(min);input.max=String(max);input.step=String(size)
+    name.htmlFor=input.id;value.htmlFor.add(input.id)
+    describe(input)
+    const snap=(n:number)=>Math.min(max,Math.max(min,min+Math.round((n-min)/size)*size))
+    const committed=()=>{const v=host.read(option.id);return typeof v==='number'?v:min}
+    let drag:{id:number,shown:number,preview?:Preview}|undefined
+    // From a press until its pointer has gone, native slider events are stale.
+    let contact:number|undefined
+    paint=()=>{
+      const shown=drag?.shown??committed(),label=words(),readout=option.format?.(shown)??text.format('decimal',shown)
+      name.textContent=label
+      input.valueAsNumber=shown
+      input.setAttribute('aria-valuetext',readout)
+      value.value=readout
+      input.disabled=!!option.disabled?.()
+      for(const [button,key,end] of [[less,'settings-menu.range.less',min],[more,'settings-menu.range.more',max]] as const){
+        button.ariaLabel=text.resolve(ref(key,{name:{literal:label}})).text
+        const off=input.disabled||committed()===end
+        // Keep keyboard focus in the row when its button reaches the end.
+        if(off&&document.activeElement===button)input.focus({preventScroll:true})
+        button.disabled=off
+      }
+    }
+    function finish(commit:boolean){
+      if(!drag)return false
+      const {id,shown,preview}=drag
+      drag=undefined
+      if(input.hasPointerCapture(id))input.releasePointerCapture(id)
+      if(commit&&!blocked())change(shown,preview)
+      else{preview?.cancel();host.log('cancel',{id:option.id});refresh()}
+      return true
+    }
+    function move(e:PointerEvent){
+      if(drag?.id!==e.pointerId)return
+      const r=input.getBoundingClientRect()
+      const next=snap(min+(max-min)*(e.clientX-r.left-8)/(r.width-16))
+      if(next!==drag.shown||!drag.preview){
+        drag.shown=next
+        drag.preview=option.source?.preview?.(next)
+        host.log('preview',{id:option.id,value:next})
+      }
+      paint()
+    }
+    input.onpointerdown=e=>{
+      e.preventDefault()
+      if(contact!==undefined||blocked()||!e.isPrimary||e.button!==0)return
+      const pointer=contact=e.pointerId,gone=new AbortController()
+      for(const type of ['pointerup','pointercancel'] as const)window.addEventListener(type,end=>{
+        if(end.pointerId!==pointer)return
+        gone.abort()
+        setTimeout(()=>{contact=undefined})
+      },{signal:gone.signal,capture:true})
+      input.focus({preventScroll:true})
+      input.setPointerCapture(pointer)
+      drag={id:pointer,shown:committed()}
+      move(e)
+    }
+    input.onpointermove=move
+    input.onpointerup=e=>{if(drag?.id===e.pointerId){move(e);finish(true)}}
+    input.onpointercancel=input.onlostpointercapture=e=>{if(drag?.id===e.pointerId)finish(false)}
+    input.onblur=()=>{finish(false)}
+    // Keys and assistive technology arrive as native input events.
+    input.oninput=()=>{
+      if(contact===undefined&&!blocked())change(snap(input.valueAsNumber))
+      else paint()
+    }
+    const step=(by:number)=>{
+      const next=snap(committed()+by*size)
+      if(contact===undefined&&!blocked()&&next!==committed())change(next)
+    }
+    less.onclick=()=>step(-1)
+    more.onclick=()=>step(1)
+    base.focus=()=>input.focus({preventScroll:true})
+    base.cancel=()=>finish(false)
+    base.preview=()=>drag?.shown
+    base.stop=()=>{finish(false)}
+    base.command=command=>{
+      const by={up:1,right:1,down:-1,left:-1}[command]
+      if(document.activeElement!==input||!by)return false
+      step(by)
+      return true
+    }
+    node.append(name,value,less,input,more)
+  }
+  return base
+}

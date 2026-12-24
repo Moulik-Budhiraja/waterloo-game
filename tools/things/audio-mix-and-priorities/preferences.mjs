@@ -4,13 +4,13 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
   const stored='waterloo.thing.1.audio-mix-and-priorities'
   const key=k=>page.keyboard.press(k)
   const state=()=>page.evaluate(()=>walk.mixQA.levels())
-  const captions=()=>page.evaluate(()=>['cc-speech','cc-sounds','cc-scale'].map(id=>{
-    const n=document.getElementById(id)
+  const captions=()=>page.evaluate(()=>['subtitles-and-captions-speech','subtitles-and-captions-sounds','settings-menu-subtitle-size'].map(id=>{
+    const n=document.getElementById('settings-'+id)
     return n.getAttribute('aria-checked')??n.value
   }))
   const open=async touch=>{
     await key('m')
-    for(const id of ['#cc-open','#mix-open'])await page.locator(id)[touch?'tap':'click']()
+    for(const id of ['#settings-open','#settings-tab-audio','#mix-open'])await page.locator(id)[touch?'tap':'click']()
     assert.equal(await page.evaluate(()=>document.activeElement.id),'mix-master')
     assert.equal(await page.getByRole('dialog',{name:'Audio',exact:true}).count(),1)
   }
@@ -18,7 +18,7 @@ export async function preferences({page,pose,O,P,report,snap,enable,ready}){
     await key('Escape')
     assert.equal(await page.evaluate(()=>document.activeElement.id),'mix-open')
     await key('Escape')
-    assert.equal(await page.evaluate(()=>document.activeElement.id),'cc-open')
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'settings-open')
     await key('Escape')
     assert(await page.isHidden('#overlay'))
   }

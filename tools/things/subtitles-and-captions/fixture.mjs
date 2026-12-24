@@ -57,7 +57,7 @@ function instrument(ctx){
     const q=s=>document.querySelector(s),band=q('#cc-band'),panel=q('#cc-band [data-slot=caption]')
     const box=n=>n?.getBoundingClientRect().toJSON()
     return {now,observers,signals:signals.slice(),ready:captions.read().ready,...captions.read(),recent:captions.recent(),
-      focus:document.activeElement?.id,shortcut:box(q('#cc-open')),ui:ui.read(),primary:box(q('#primary')),bounds:box(panel),
+      focus:document.activeElement?.id,shortcut:box(q('#settings-open')),ui:ui.read(),primary:box(q('#primary')),bounds:box(panel),
       text:panel?.innerText,aria:q('.cc-log').innerHTML,lines:[...band.querySelectorAll('article>div')].map(n=>{
         const s=getComputedStyle(n)
         return {text:n.textContent,arrow:n.querySelector('.cc-arrow')?.style.transform,weight:s.fontWeight,size:s.fontSize,line:s.lineHeight,visible:s.visibility,

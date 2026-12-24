@@ -26,8 +26,8 @@ export async function porter({page,pose,O,report,snap}){
     if(i===42||i===83)await page.waitForFunction(()=>walk.sound.engine.ctx.state==='suspended')
     if(i===54)await pose(O)
     if(i===82)await page.keyboard.press('m')
-    if(i===84)await page.click('#cc-open')
-    if(i===85)await page.focus('#cc-scale')
+    if(i===84){await page.click('#settings-open');await page.click('#settings-tab-accessibility')}
+    if(i===85)await page.focus('#settings-settings-menu-subtitle-size')
     if(i===86)await page.keyboard.press('ArrowRight')
     if(i===87||i===89)await page.keyboard.press('Escape')
     if(i===79||i===90)await page.waitForFunction(()=>walk.sound.engine.ctx.state==='running')
@@ -36,8 +36,8 @@ export async function porter({page,pose,O,report,snap}){
       if(i&&i<82&&i!==54){w.update(1/30);await w.rooms.active?.ready}
       w.render()
       return {i,mask:w.mixQA.levels().mask,room:w.rooms.active?.level,on:w.sound.enabled,active:e.active,state:e.ctx.state,steps:e.footsteps,
-        same:original===e,map:!document.querySelector('#overlay').hidden,settings:!document.querySelector('#cc-page').hidden,
-        range:document.querySelector('#cc-scale').value}
+        same:original===e,map:!document.querySelector('#overlay').hidden,settings:!document.querySelector('#settings-page').hidden,
+        range:document.querySelector('#settings-settings-menu-subtitle-size').value}
     },i)
     report.frames.push(row)
     if(i===17||i===71)await snap('porter-'+i)

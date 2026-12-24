@@ -108,17 +108,18 @@ export async function switches({page,frame,load,save}){
     const r=map.ui.occupied[key]
     assert(cc.right+7.9<=r.x||r.x+r.width+7.9<=cc.left||cc.bottom+7.9<=r.y||r.y+r.height+7.9<=cc.top,key)
   }
-  const open=()=>page.click('#cc-open')
+  const speech='settings-subtitles-and-captions-speech'
+  const open=async()=>{await page.click('#settings-open');await page.click('#settings-tab-accessibility')}
   await frame('settings',40,open)
-  assert.equal((await frame('focus',80,()=>press('Tab'))).focus,'cc-speech')
-  const b=await page.locator('#cc-speech').boundingBox()
+  assert.equal((await frame('focus',80,()=>press('Tab'))).focus,speech)
+  const b=await page.locator('#'+speech).boundingBox()
   const start=async()=>{await page.mouse.move(b.x+12,b.y+15);await page.mouse.down()}
   await frame('hold',120,start)
   const miss=await frame('miss',200,async()=>{await page.mouse.move(2,2);await page.mouse.up()})
   assert(miss.speech)
   await frame('cancel-hold',240,start)
   const cancel=await frame('cancel',320,async()=>{
-    await page.dispatchEvent('#cc-speech','pointercancel',{pointerId:1,pointerType:'mouse'})
+    await page.dispatchEvent('#'+speech,'pointercancel',{pointerId:1,pointerType:'mouse'})
     await page.mouse.up()
   })
   assert(cancel.speech)
@@ -126,7 +127,7 @@ export async function switches({page,frame,load,save}){
   const off=await frame('off',440,()=>page.mouse.up())
   assert(!off.speech&&!off.pin&&!off.world.length)
   assert.deepEqual(map.position,off.position)
-  assert.equal((await frame('closed',480,()=>press('Escape'))).focus,'cc-open')
+  assert.equal((await frame('closed',480,()=>press('Escape'))).focus,'settings-open')
   await frame('play',520,()=>press('Escape'))
   const muted=await frame('disabled',560,()=>page.evaluate(()=>{
     captionProbe.emit('off');captionProbe.emit('off','end')
@@ -136,7 +137,7 @@ export async function switches({page,frame,load,save}){
   await frame('settings-again',640,open)
   await press('Tab')
   assert((await frame('on',680,()=>press('Enter'))).speech)
-  await page.click('#cc-close')
+  await page.click('#settings-back')
   await press('Escape')
   const enabled=await frame('enabled',720,()=>page.evaluate(()=>captionProbe.emit('next')))
   assert.equal(enabled.recent.length,1)
@@ -154,13 +155,13 @@ export async function switches({page,frame,load,save}){
   save('denied',denied)
   await load()
   assert((await frame('restored',0)).speech)
-  await press('m');await open();await page.click('#cc-speech')
+  await press('m');await open();await page.click('#'+speech)
   const saved=await frame('saved',40,()=>page.evaluate(()=>walk.things.flush()))
   assert.deepEqual(JSON.parse(saved.storage),{version:1,data:{speech:false,sounds:true}})
   await load()
   const cold=await frame('cold',0,()=>page.evaluate(()=>captionProbe.emit('cold')))
   assert(!cold.speech&&!cold.recent.length&&cold.ui.owner==='play')
-  await press('m');await open();await page.click('#cc-reset')
+  await press('m');await open();await page.click('#settings-reset')
   await press('Escape');await press('Escape')
   await page.evaluate(()=>{
     captionProbe.reset()
@@ -174,7 +175,7 @@ export async function switches({page,frame,load,save}){
   assert.equal(history.recent.length,64)
   assert.equal(history.recent[0].onset,2560)
   assert.equal(history.recent.at(-1).onset,40)
-  await press('m');await open();await page.click('#cc-recent')
+  await press('m');await open();await page.click('#settings-subtitles-and-captions-recent')
   await frame('review',2600)
   const count=await page.locator('#cc-transcript').evaluate(n=>{
     for(const child of n.children){
@@ -187,6 +188,8 @@ export async function switches({page,frame,load,save}){
   assert.equal(count,64)
   await frame('oldest',2640)
   save('burst',await page.evaluate(()=>captionProbe.trace().map(e=>[e.now,e.type,e.entry?.token,e.snapshot.active.length])))
+  // The transcript is a page of its own section now, one Escape deeper.
+  await press('Escape')
   await press('Escape')
   await press('Escape')
   // A second live panel with no world tick and an unrelated written conversation.

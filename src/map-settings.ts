@@ -1,16 +1,19 @@
-import type {Ui} from './things/ui-framework/index.ts'
+import {overlaps,type Ui} from './things/ui-framework/index.ts'
+import type {Literal,Reference} from './things/localized-text-system/index.ts'
 
-// A map subview may host a settings section before the full settings menu
-// exists. Neither owner needs a dependency on the other or its saved state.
-type Section={
+// Owners share settings here without depending on the settings menu or on each
+// other's saved state. Without that menu, one map subview hosts the section.
+type Page={
   entry:HTMLButtonElement
   page:HTMLElement
   open():void
   cancel():void
   command(command:string,phase:string):void
 }
-type Host={controls:HTMLElement,card:HTMLElement,refresh():void}
-type Slot={host?:Host,section?:Section,active?:Section,taken?:symbol}
+// place() takes a fallback host's own opener and page in or out of the document.
+type Host={controls:HTMLElement,card:HTMLElement,refresh():void,place?(on:boolean):void}
+type Command=(command:string,phase:string)=>boolean
+type Slot={host?:Host,section?:Page,active?:Page,taken?:symbol,lease?:{command?:Command},fallback?:Host}
 const slots=new WeakMap<Ui,Slot>()
 export function mapSettings(ui:Ui){
   const slot:Slot=slots.get(ui)??{}
@@ -45,6 +48,8 @@ export function mapSettings(ui:Ui){
       section.open()
     }
   }
+  function bind(host:Host){slot.host=host;attach()}
+  function unbind(host:Host){if(slot.host===host){detach();slot.host=undefined}}
   return {
     back,
     current:()=>slot.active,
@@ -57,11 +62,38 @@ export function mapSettings(ui:Ui){
       return ()=>{if(slot.taken===token){slot.taken=undefined;attach()}}
     },
     host(host:Host){
-      if(slot.host)throw Error('Settings host already bound')
-      slot.host=host;attach()
-      return ()=>{if(slot.host===host){detach();slot.host=undefined}}
+      if(slot.host&&!slot.lease||slot.fallback)throw Error('Settings host already bound')
+      if(slot.lease){slot.fallback=host;host.place?.(false)}
+      else bind(host)
+      return ()=>{
+        if(slot.fallback===host)slot.fallback=undefined
+        unbind(host)
+      }
     },
-    section(section:Section){
+    // The settings menu replaces the fallback host while it holds this lease.
+    // A fallback that arrives meanwhile is only remembered.
+    takeHost(command?:Command){
+      if(slot.lease)throw Error('Settings host already taken')
+      const lease=slot.lease={command},prior=slot.host
+      if(prior){unbind(prior);slot.fallback=prior;prior.place?.(false)}
+      let own:Host|undefined
+      return {
+        host(host:Host){
+          if(slot.lease!==lease||slot.host)throw Error('Settings host already bound')
+          own=host;bind(host)
+          return ()=>unbind(host)
+        },
+        release(){
+          if(slot.lease!==lease)return
+          if(own)unbind(own)
+          slot.lease=undefined
+          const next=slot.fallback
+          slot.fallback=undefined
+          if(next){next.place?.(true);bind(next)}
+        }
+      }
+    },
+    section(section:Page){
       if(slot.section)throw Error('Settings section already bound')
       slot.section=section;attach()
       return ()=>{if(slot.section===section){detach();slot.section=undefined}}
@@ -69,5 +101,199 @@ export function mapSettings(ui:Ui){
   }
 }
 export function settingsCommand(ui:Ui,command:string,phase:string){
-  slots.get(ui)?.active?.command(command,phase)
+  const slot=slots.get(ui)
+  if(!slot?.lease?.command?.(command,phase))slot?.active?.command(command,phase)
 }
+
+// Keep a 44 px opener beside Resume, clear of the map's own controls.
+export function placeOpener(open:HTMLElement){
+  const overlay=document.getElementById('overlay')!,resume=document.getElementById('resume')!
+  if(overlay.hidden||!open.isConnected)return
+  const rect=resume.getBoundingClientRect()
+  const obstacles=[rect,...['chart','place','travel','credit','weather'].map(id=>document.getElementById(id)!.getBoundingClientRect()).filter(r=>r.width)]
+  const left=rect.left-52,top=Math.max(0,rect.top+rect.height/2-22)
+  // Prefer the header. On a short map the hit target may need the free
+  // strip beside the chart, even when the smaller glyph would have fit.
+  const xs=[left,...obstacles.flatMap(r=>[r.left-52,r.right+8])]
+  const ys=[top,0,...obstacles.flatMap(r=>[r.top-52,r.bottom+8])]
+  const options=ys.flatMap(y=>xs.map(x=>({x,y,width:44,height:44,distance:Math.hypot(left-x,top-y)})))
+  const spot=options.filter(b=>b.x>=0&&b.y>=0&&b.x+44<=innerWidth&&b.y+44<=innerHeight&&
+    obstacles.every(r=>!overlaps(b,r,8))).sort((a,b)=>a.distance-b.distance)[0]??options[0]
+  if(open.style.left!==spot.x+'px')open.style.left=spot.x+'px'
+  if(open.style.top!==spot.y+'px')open.style.top=spot.y+'px'
+}
+
+export const sections=['display','graphics','audio','controls','gameplay','accessibility','language'] as const
+export type Section=typeof sections[number]
+export type Value=boolean|number|string
+export type Change='applied'|'changed'|'unchanged'|'rejected'
+export type Preview={confirm():Change,cancel():Change}
+export type Source={read():Value,commit(value:Value):Change,preview?(value:Value):Preview|undefined,subscribe(fn:()=>void):()=>void,record:string}
+export type Option={
+  id:string,section:Section,order:number,label:Reference,note?:()=>Reference|undefined,
+  type:'toggle'|'choice'|'range'|'action'|'page',
+  choices?:readonly {value:string,label:Reference|Literal,disabled?:()=>Reference|undefined}[],
+  min?:number,max?:number,step?:number,format?:(value:number)=>string,
+  default?:Value,disabled?:()=>Reference|undefined,effect?:'live'|'reload',
+  apply?:(value:Value)=>void,
+  source?:Source,
+  mute?:{label:Reference,name():string,read():boolean,toggle():Change},
+  run?:()=>void|Promise<void>,page?:(mount:HTMLElement)=>()=>void,
+  preview?:'world'
+}
+export type Write=(values:Readonly<Record<string,Value|{value:Value,muted:boolean}>>)=>Change
+export type Values=Record<string,Value>
+type Entry={owner:string,option:Option,write?:Write,committed:Value|undefined,release?:()=>void}
+type Notice={type:'rows'|'refresh'}|{type:'value',id:string,value:Value}
+
+const word='[a-z0-9]+(?:-[a-z0-9]+)*',pattern=RegExp('^('+word+')\\.('+word+')$')
+export function validId(id:unknown):id is string{
+  const parts=typeof id==='string'&&pattern.exec(id)
+  return !!parts&&parts[1].length<=60&&parts[2].length<=60
+}
+const held=(o:Option)=>o.type==='toggle'||o.type==='choice'||o.type==='range'
+export function allows(o:Option,value:unknown):value is Value{
+  if(o.type==='toggle')return typeof value==='boolean'
+  if(o.type==='choice')return !!o.choices?.some(c=>c.value===value)
+  if(o.type!=='range'||typeof value!=='number'||!Number.isFinite(value)||value<o.min!||value>o.max!)return false
+  const steps=(value-o.min!)/o.step!
+  return Math.abs(steps-Math.round(steps))<1e-6
+}
+function valid(owner:string,o:Option){
+  if(!validId(o.id)||!o.id.startsWith(owner+'.')||!sections.includes(o.section)||!Number.isFinite(o.order)||!o.label)return false
+  if(o.type==='action')return typeof o.run==='function'
+  if(o.type==='page')return typeof o.page==='function'
+  if(!held(o)||!!o.apply===!!o.source||o.mute&&(o.type!=='range'||!o.source))return false
+  if(o.type==='range'&&(![o.min,o.max,o.step].every(Number.isFinite)||o.min!>=o.max!||o.step!<=0))return false
+  if(o.type==='choice'){
+    const values=o.choices?.map(c=>c.value)??[]
+    if(values.length<2||values.length>6||new Set(values).size!==values.length||!values.every(v=>typeof v==='string'))return false
+  }
+  return allows(o,o.default)
+}
+
+function createRegistry(){
+  const entries=new Map<string,Entry>(),listeners=new Map<string,Set<(value:Value)=>void>>(),views=new Set<(n:Notice)=>void>()
+  let stored:{values:Values,save():void}|undefined
+  const read=({option,committed}:Entry)=>option.source?option.source.read():committed
+  function tell(notice:Notice){for(const fn of [...views])fn(notice)}
+  function publish(id:string,value:Value){
+    for(const fn of [...listeners.get(id)??[]])try{fn(value)}catch(error){console.error(id,error)}
+    tell({type:'value',id,value})
+  }
+  // A source publishes for every change its owner makes. Pass on only its own.
+  function sync(id:string,entry:Entry){
+    const value=read(entry)
+    if(value===undefined||value===entry.committed||entries.get(id)!==entry)return
+    entry.committed=value
+    publish(id,value)
+  }
+  function restore(id:string,entry:Entry){
+    const {option}=entry,value=stored&&Object.hasOwn(stored.values,id)?stored.values[id]:undefined
+    if(!option.apply||!allows(option,value))return
+    try{option.apply(value);entry.committed=value}catch(error){console.error(id,error)}
+  }
+  const usable=(id:string)=>{
+    const entry=entries.get(id)
+    return entry&&!entry.option.disabled?.()?entry:undefined
+  }
+  function commit(id:string,value:Value,preview?:Preview):Change{
+    const entry=usable(id)
+    if(!entry||!allows(entry.option,value)){preview?.cancel();return 'rejected'}
+    const {option}=entry,{source}=option,prior=entry.committed!
+    try{
+      if(source){
+        let change=preview?.confirm()??'unchanged'
+        if(source.read()!==value)change=source.commit(value)
+        sync(id,entry)
+        return change
+      }
+      if(value===prior)return 'unchanged'
+      if(option.effect!=='reload')option.apply!(value)
+    }catch(error){
+      console.error(id,error)
+      try{source?source.commit(prior):option.apply!(prior)}catch{}
+      return 'rejected'
+    }
+    entry.committed=value
+    if(stored)stored.values[id]=value
+    publish(id,value)
+    stored?.save()
+    return 'changed'
+  }
+  const list=(section:Section)=>[...entries.values()].filter(e=>e.option.section===section)
+    .sort((a,b)=>a.option.order-b.option.order||(a.option.id<b.option.id?-1:1))
+  const altered=(section:Section)=>list(section).filter(e=>held(e.option)&&!e.option.disabled?.()&&
+    (read(e)!==e.option.default||e.option.mute?.read()))
+  return {
+    register(owner:string,options:readonly Option[],write?:Write){
+      const ids=options.map(o=>o.id)
+      if(new Set(ids).size!==ids.length||ids.some(id=>entries.has(id))||!options.every(o=>valid(owner,o)))
+        throw Error('Invalid settings from '+owner)
+      const mine=options.map(option=>{
+        const entry:Entry={owner,option,write,committed:option.source?option.source.read():option.default}
+        entries.set(option.id,entry)
+        restore(option.id,entry)
+        entry.release=option.source?.subscribe(()=>sync(option.id,entry))
+        return entry
+      })
+      tell({type:'rows'})
+      return {
+        refresh(){tell({type:'refresh'})},
+        remove(){
+          const live=mine.filter(e=>entries.get(e.option.id)===e)
+          if(!live.length)return
+          for(const e of live){e.release?.();entries.delete(e.option.id)}
+          tell({type:'rows'})
+        }
+      }
+    },
+    value(id:string){
+      const entry=entries.get(id)
+      return entry&&read(entry)
+    },
+    subscribe(id:string,fn:(value:Value)=>void){
+      let set=listeners.get(id)
+      if(!set)listeners.set(id,set=new Set())
+      set.add(fn)
+      return ()=>{set.delete(fn)}
+    },
+    // The settings menu alone uses the rest.
+    load(values:Values,save:()=>void){
+      const store=stored={values,save}
+      for(const [id,entry] of entries)restore(id,entry)
+      return ()=>{if(stored===store)stored=undefined}
+    },
+    watch(fn:(n:Notice)=>void){views.add(fn);return ()=>{views.delete(fn)}},
+    options:(section:Section)=>list(section).map(e=>e.option),
+    altered:(section:Section)=>altered(section).map(e=>e.option.id),
+    // One write for each owner that can take several rows together.
+    defaults(section:Section){
+      const owners=new Map<string,Entry[]>()
+      for(const e of altered(section))owners.set(e.owner,[...owners.get(e.owner)??[],e])
+      const failed:string[]=[]
+      for(const group of owners.values()){
+        const write=group[0].write
+        if(!write||group.some(e=>e.write!==write)){
+          for(const {option} of group)if(commit(option.id,option.default!)==='rejected')failed.push(option.id)
+          continue
+        }
+        let change:Change='rejected'
+        try{change=write(Object.fromEntries(group.map(({option:o})=>[o.id,o.mute?{value:o.default!,muted:false}:o.default!])))}
+        catch(error){console.error(group[0].owner,error)}
+        for(const e of group)sync(e.option.id,e)
+        if(change==='rejected')failed.push(...group.map(e=>e.option.id))
+      }
+      return failed
+    },
+    commit
+  }
+}
+export type Registry=ReturnType<typeof createRegistry>
+const registries=new WeakMap<Ui,Registry>()
+export function registry(ui:Ui){
+  let found=registries.get(ui)
+  if(!found)registries.set(ui,found=createRegistry())
+  return found
+}
+export function settings(ui:Ui):Pick<Registry,'register'|'value'|'subscribe'>{return registry(ui)}
