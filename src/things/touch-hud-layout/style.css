@@ -10,7 +10,8 @@
   --left:var(--touch-left); --right:var(--touch-right); --top:var(--touch-top); --bottom:var(--touch-bottom)
 }
 .touch-hud:not(.paused) #credit { bottom:var(--bottom); max-width:calc(100% - var(--left) - var(--right)) }
-.touch-hud.ui-ready:not(.paused) #place { max-width:max(44px,calc(100% - var(--left) - var(--right) - 104px)) }
+.touch-hud.ui-ready:not(.paused) #place.touch-three { max-width:max(44px,calc(100% - var(--left) - var(--right) - 156px)) }
+.touch-hud.ui-ready:not(.paused) #place:not(.touch-three) { max-width:max(44px,calc(100% - var(--left) - var(--right) - 104px)) }
 .touch-hud:not(.paused) #place.touch-plain .brand { display:none }
 .touch-hud:not(.paused) #place.touch-compact h1 {
   display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:22px; line-height:1.05; margin:0
@@ -23,17 +24,18 @@
   min-width:0; min-height:0; max-width:none; max-height:none; margin:0; padding:0; transform:none;
   border:0; border-radius:0; box-shadow:none; touch-action:none; isolation:isolate
 }
-.touch-hud:not(.paused,.in-call,.lifting,.flying,.ui-modal,.duty) #hud :is(#stick,#jump,#sprint,#phone,#audio,#pause) { display:grid; place-items:center }
+.touch-hud:not(.paused,.in-call,.lifting,.flying,.ui-modal,.duty) #hud :is(#stick,#jump,#sprint,#phone,#audio,#pause,#review) { display:grid; place-items:center }
 .touch-hud:not(.paused,.in-call,.lifting,.flying,.ui-modal,.duty) #game #hud :is(#act,#primary):not([hidden]) {
-  display:flex; align-items:center; justify-content:center; text-align:center; gap:4px; overflow:hidden; padding:3px 6px;
-  background:none; color:#fff; overflow-wrap:break-word;
+  display:flex; align-items:center; justify-content:center; text-align:center; gap:4px; overflow:hidden; padding:3px 6px; flex-wrap:nowrap;
+  background:none; color:#fff; overflow-wrap:normal;
   font:600 calc(14px * var(--ui-text,1))/calc(19px * var(--ui-text,1)) Inter,sans-serif
 }
-#hud #sprint { display:none; color:#fff }
+#hud :is(#sprint,#review) { display:none; color:#fff }
+.touch-hud #game #hud #review[hidden] { display:none }
 
 /* Square targets keep their corners. Only the artwork is round. */
-.touch-hud #hud :is(#stick,#jump,#sprint,#phone,#audio,#pause) { background:none }
-.touch-hud #hud :is(#stick,#jump,#sprint,#phone,#audio,#pause)::before {
+.touch-hud #hud :is(#stick,#jump,#sprint,#phone,#audio,#pause,#review) { background:none }
+.touch-hud #hud :is(#stick,#jump,#sprint,#phone,#audio,#pause,#review)::before {
   content:""; position:absolute; inset:0; z-index:-1; border-radius:50%; background:#172222
 }
 .touch-hud #hud :is(#act,#primary)::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:8px; background:#172222 }
@@ -42,16 +44,16 @@
   width:min(48px,calc(.36 * var(--w))); height:min(48px,calc(.36 * var(--w)));
   background:#fff; box-shadow:inset 0 0 0 2px #172222
 }
-.touch-hud #hud :is(#jump,#sprint) svg {
+.touch-hud #hud :is(#jump,#sprint,#review) svg {
   width:50%; height:50%; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round
 }
 .touch-hud #hud #jump svg { stroke-width:2.7 }
 .touch-hud #game #hud #map { overflow:visible; background:none }
 .touch-hud #hud #mini { border:2px solid #ffffffbb; border-radius:50%; background:#21302d }
 
-.touch-hud #hud :is(#jump,#sprint,#phone,#audio,#pause):is(.touch-pressed,:active,[data-on])::before,
+.touch-hud #hud :is(#jump,#sprint,#phone,#audio,#pause,#review):is(.touch-pressed,:active,[data-on])::before,
 .touch-hud #hud #stick.touch-pressed i { box-shadow:inset 0 0 0 3px var(--gold) }
-.touch-hud #hud :is(#jump,#sprint,#phone,#audio,#pause):is(.touch-pressed,:active)::after,
+.touch-hud #hud :is(#jump,#sprint,#phone,#audio,#pause,#review):is(.touch-pressed,:active)::after,
 .touch-hud #hud :is(#act,#primary).touch-pressed::after {
   content:""; position:absolute; left:50%; top:50%; width:8px; height:8px; margin:-4px; border-radius:50%;
   background:var(--gold); box-shadow:0 0 0 2px #172222
@@ -59,28 +61,41 @@
 .touch-hud #hud :is(#act,#primary).touch-pressed::after { top:auto; bottom:6px }
 .touch-hud #hud :is(#act,#primary).touch-pressed::before { box-shadow:inset 0 0 0 3px var(--gold) }
 .touch-hud #hud #map:active #mini { border-color:var(--gold) }
-.touch-hud #hud #sprint[aria-disabled=true]::after {
+.touch-hud #hud :is(#sprint,#jump)[aria-disabled=true]::after, .touch-hud #hud #primary[aria-disabled=true]::after {
   content:""; position:absolute; left:20%; top:calc(50% - 1px); width:60%; height:2px; transform:rotate(-45deg);
   background:#fff; box-shadow:0 0 0 1px #172222; border-radius:0; margin:0
 }
+.touch-hud #hud #primary[aria-disabled=true]::after { left:auto; right:2px; top:8px; width:16px }
 .touch-hud #hud .touch-box:focus-visible { outline:3px solid var(--gold); outline-offset:-3px }
 
-/* The complete words move to the caption when a button cannot hold them. */
+/* The button keeps every word. When they do not fit, a passive face draws the verb or symbol. */
 .touch-hud:not(.touch-recovery) #game #hud .touch-symbol:not([hidden]) { font-size:0!important; line-height:0 }
 .touch-hud:not(.touch-recovery) #game #hud .touch-symbol > :not(progress) { display:none }
-/* Shapes only. A data URL would need every packer to know about it. */
-.touch-hud:not(.touch-recovery) #hud .touch-symbol::after { position:static; width:24px; height:24px; margin:0; flex:none; border-radius:0; box-shadow:none }
-.touch-hud:not(.touch-recovery) #hud #act.touch-symbol::after {
-  content:""; background:#fff;
-  clip-path:path(evenodd,"M1 1h22v22H1z M3 3v18h18V3z M9 7h7v2h-5v2h4v2h-4v2h5v2H9z")
+.touch-hud:not(.touch-recovery) #game #hud .touch-timed:not([hidden]):is(#act,#primary) { padding-right:30px }
+.touch-face {
+  position:absolute; left:var(--x); top:var(--y); width:var(--w); height:var(--h); display:flex; align-items:center; justify-content:center;
+  gap:4px; padding:3px 6px; pointer-events:none; color:#fff;
+  font:600 calc(14px * var(--ui-text,1))/calc(19px * var(--ui-text,1)) Inter,sans-serif
 }
-.touch-hud:not(.touch-recovery) #hud #primary.touch-symbol::after {
-  content:""; background:#fff;
-  clip-path:path("M3 6a2 2 0 0 1 4 0v5H3zM8 4a2 2 0 0 1 4 0v7H8zM13 4a2 2 0 0 1 4 0v7h-4zM18 6a2 2 0 0 1 4 0v5h-4zM3 13h19v3l-4 5H8l-5-5z")
-}
+.touch-face[hidden], .touch-hud:is(.paused,.in-call,.lifting,.flying,.ui-modal,.duty,.touch-recovery) .touch-face { display:none }
+.touch-face svg { flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round }
+.touch-mark { width:24px; height:24px }
+.touch-face:is([data-face=words],[data-face=verb]) .touch-mark, .touch-face:not([data-face=verb]) span { display:none }
+.touch-ring { width:20px; height:20px; display:none }
+.touch-timed .touch-ring { display:block }
+.touch-face[data-face=words] .touch-ring { margin-left:auto }
+.touch-ring path:first-child { stroke-opacity:.35 }
+.touch-ring path:last-child { stroke:var(--gold); stroke-width:3; stroke-linecap:butt }
+.touch-face[data-face=ring] .touch-mark { position:absolute; width:12px; height:12px }
+.touch-hud #hud :is(#act,#primary):focus { outline:3px solid var(--gold); outline-offset:-3px }
+
+/* The jump button borrows its artwork from the current body state. */
+.touch-hud #hud #jump .touch-variant, .touch-hud #hud #jump[data-variant]:not([data-variant=jump]) svg:not(.touch-variant) { display:none }
+.touch-hud #hud #jump[data-variant]:not([data-variant=jump]) .touch-variant { display:block; stroke-width:2 }
 .touch-caption { position:absolute; left:var(--x); top:var(--y); width:max-content; max-width:min(304px,calc(100% - var(--left) - var(--right)));
   padding:4px 8px; border-radius:8px; background:#172222; color:#fff; pointer-events:none; white-space:pre-line; text-align:center;
-  font:600 calc(14px * var(--ui-text,1))/calc(19px * var(--ui-text,1)) Inter,sans-serif; overflow-wrap:anywhere }
+  font:600 calc(14px * var(--ui-text,1))/calc(19px * var(--ui-text,1)) Inter,sans-serif; overflow-wrap:normal }
+.touch-caption.touch-nofit { visibility:hidden }
 .touch-hud:is(.paused,.in-call,.lifting,.flying,.ui-modal,.duty) .touch-caption { display:none }
 .touch-hud #hud .touch-float { left:var(--x); top:var(--y); right:auto; bottom:auto; transform:none; margin:0;
   max-width:min(480px,calc(100% - var(--left) - var(--right))) }
@@ -96,7 +111,7 @@
   position:relative; left:auto; top:auto; width:100%; min-width:44px; height:auto; min-height:44px; touch-action:pan-y; border:1px solid #fff; border-radius:8px
 }
 .touch-recovery:not(.paused,.in-call,.lifting,.flying,.ui-modal,.duty) #game #hud :is(#act,#primary) { grid-column:1/-1 }
-.touch-recovery:not(.paused,.in-call,.lifting,.flying,.ui-modal,.duty) #game #hud :is(#stick,#sprint) { display:none }
+.touch-recovery:not(.paused,.in-call,.lifting,.flying,.ui-modal,.duty) #game #hud :is(#stick,#sprint,#review) { display:none }
 .touch-recovery #hud #mini { width:40px; height:40px; margin:auto }
 .touch-recovery #hud #jump svg { width:22px; height:22px }
 .touch-recovery #hud > :is(.ui-value,.touch-caption,#routeHint,#boundary,.body-message) { display:none!important }
@@ -110,7 +125,7 @@
 
 @media(forced-colors:active) {
   .touch-hud #hud .touch-box { forced-color-adjust:none; color:CanvasText }
-  .touch-hud #hud :is(#stick,#jump,#sprint,#phone,#audio,#pause)::before { background:Canvas; border:2px solid CanvasText; box-shadow:none }
+  .touch-hud #hud :is(#stick,#jump,#sprint,#phone,#audio,#pause,#review)::before { background:Canvas; border:2px solid CanvasText; box-shadow:none }
   .touch-hud #hud :is(#act,#primary)::before { background:Canvas; border:2px solid CanvasText }
   .touch-hud #hud :is(#jump,#sprint,#phone,#audio,#pause,#act,#primary):is(.touch-pressed,:active)::after { background:Highlight }
   .touch-hud #hud .touch-pressed::before { border-color:Highlight }

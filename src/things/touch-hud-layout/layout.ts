@@ -35,8 +35,8 @@ export function boxes({stick:S,jump:J,radar:M,action:A}:Row,safe:Edges,D:number)
   }
 }
 export function top(safe:Edges){
-  const [pause,audio]=[1,2].map(n=>square(safe.right-n*target-(n-1)*gap,safe.top,target))
-  return {pause,audio}
+  const [pause,audio,review]=[1,2,3].map(n=>square(safe.right-n*target-(n-1)*gap,safe.top,target))
+  return {pause,audio,review}
 }
 export const aim=(game:Edges):Rect=>square((game.left+game.right-target)/2,(game.top+game.bottom-target)/2,target)
 

@@ -78,8 +78,8 @@ async function visit(browser,temp,files,{width,height,touch=true,wide=false,init
 async function prepare(){
   await document.fonts.ready
   const w=walk,events=[],edges=[]
-  w.controls.arbitration.service.subscribe(e=>events.push({event:e.event,key:e.key}))
-  for(const type of ['pointerdown','pointerup','pointercancel','click'])
+  w.controls.arbitration.service.subscribe(e=>events.push({event:e.event,key:e.key,slot:e.slot,serial:e.serial,time:e.time,reason:e.reason}))
+  for(const type of ['pointerdown','pointerup','pointercancel','gotpointercapture','lostpointercapture','click'])
     window.addEventListener(type,e=>edges.push({type,id:e.pointerId,target:e.target.id??''}),true)
   const box=n=>{const {x,y,width,height}=n.getBoundingClientRect();return [x,y,width,height]}
   window.touchProbe={events,edges,box,
@@ -115,14 +115,73 @@ async function prepare(){
     read(){
       const {input,stickX,stickY,sprint}=w.controls,{x,y,z}=w.p
       const visible=n=>n&&!n.hidden&&n.getClientRects().length&&getComputedStyle(n).visibility==='visible'
-      const nodes={};for(const id of ['stick','map','jump','sprint','phone','audio','pause','primary','act','place','credit','routeHint','boundary']){
+      const nodes={};for(const id of ['stick','map','jump','sprint','phone','audio','pause','primary','act','place','credit','routeHint','boundary','review']){
         const n=document.getElementById(id);if(visible(n))nodes[id]=box(n)
+      }
+      for(const [id,q] of [['status','.body-strip'],['balance','.money-strip'],['caption','.touch-caption']]){
+        const n=document.querySelector(q);if(visible(n))nodes[id]=box(n)
       }
       const contacts=[...document.querySelectorAll('.touch-pressed')].map(n=>n.id)
       return {owner:touchQa.ui.read().owner,layout:touchQa.read(),nodes,contacts,input:{...input},stick:[stickX,stickY],sprint,
         thumb:document.querySelector('#stick i').style.transform,yaw:w.chase.yaw,pitch:w.chase.pitch,player:[x,y,z],level:w.rooms.active?.level,
         act:act.textContent.trim(),primary:primary.textContent,focus:document.activeElement?.id||document.activeElement?.dataset.stop,
         title:document.querySelector('h1').textContent,events:events.splice(0),edges:edges.splice(0)}
+    },
+    // A clocked provider for each slot, registered with the real resolver.
+    offers:{},calls:[],
+    setWinners(offers){
+      const s=w.controls.arbitration.service
+      this.offers=offers
+      if(!this.unbind){
+        const stops=['interact','primary'].map(slot=>s.register({id:'probe-'+slot,
+          query:v=>{const o=this.offers[slot];return o?[{id:'fixture',generation:1,revision:1,slot,self:'fixture',priority:255,kind:o.verb,
+            item:slot==='primary'?v.item:undefined,intent:slot==='primary'?'fight':'interact',context:{owner:slot==='primary'?'combat':'walker'},
+            continuation:slot==='interact',...o,label:o.label}]:[]},
+          begin:h=>{this.calls.push({slot,phase:'begin',verb:h.winner.verb,revision:h.winner.revision,generation:h.winner.generation});return !!h.winner.timed},
+          hold:(h,_,crossed)=>{if(crossed&&h.report('commit'))this.calls.push({slot,phase:'held'})},
+          release:(h,_,tap)=>{if(tap&&h.report('commit'))this.calls.push({slot,phase:'tap'})},
+          cancel:(h,reason)=>this.calls.push({slot,phase:'cancel',reason})}))
+        this.unbind=()=>{for(const stop of stops)stop();this.unbind=undefined;this.offers={}}
+      }
+    },
+    words(key,args){const text=touchQa.text.ref(key,args);return {text,label:touchQa.text.resolve(text).text}},
+    present(){w.controls.arbitration.present(w.chase.yaw,true)},
+    // Exact integer milliseconds on the resolver's own clock.
+    start(){this.base=Math.ceil(w.p.elapsed*1000)+1000;this.at(0)},
+    at(ms){w.controls.arbitration.service.advance((this.base+ms)/1000);this.present()},
+    ring:slot=>document.querySelectorAll('.touch-face .touch-ring path:last-child')[slot==='primary'?1:0].getAttribute('stroke-dasharray'),
+    setBody(variant){
+      this.body?.();this.body=undefined
+      if(variant)this.body=w.controls.bindVertical({id:'probe',variant,enabled:()=>true,input:e=>this.calls.push({slot:'vertical',phase:e.phase})})
+      w.things.flush?.()
+    },
+    // Real hand state. Only the check for an owned portion is answered here.
+    setHand(product){
+      const l=w.life
+      this.portion??={fn:l.canConsume}
+      l.canConsume=product?()=>true:this.portion.fn
+      if(l.product===product)return
+      l.product=product;w.controls.reconcile();this.present()
+    },
+    // Two rows give the exact 100 by 46 and 176 by 46 compact strips.
+    setReadings(on){
+      for(const h of this.readings??[])h.remove()
+      this.readings=on?['status','balance'].flatMap(slot=>['a','b'].map(id=>touchQa.readouts.attach('touch-probe',slot+id,slot))):[]
+      const name=touchQa.text.ref('shell.play.jump'),value=touchQa.text.ref('shell.play.phone')
+      for(const h of this.readings)if(!h.publish(0,{name,value,urgency:'ordinary',lifetime:'active'}))throw Error('Reading refused')
+    },
+    // Exact boundaries come from synthetic timestamps at the browser listener.
+    tap(ms,path,pointerType='touch'){
+      const n=document.getElementById('scene'),set=n.setPointerCapture,x=innerWidth/2,y=innerHeight/2
+      n.setPointerCapture=()=>{}
+      const fire=(type,dx,t)=>{
+        const e=new PointerEvent(type,{pointerId:91,pointerType,clientX:x+dx,clientY:y,bubbles:true,button:0})
+        Object.defineProperty(e,'timeStamp',{value:1000+t});n.dispatchEvent(e)
+      }
+      fire('pointerdown',0,0)
+      for(const dx of path)fire('pointermove',dx,ms/2)
+      fire('pointerup',path.at(-1)??0,ms)
+      n.setPointerCapture=set
     },
     // Each target must own its centre and the four points one pixel inside its corners.
     hits(ids){
@@ -166,6 +225,7 @@ function driver(page,cdp,facts){
       if(!facts.touch)return
       await this.insets(0,0,0,0);await this.viewport(width,height)
       await page.evaluate(()=>{
+        touchProbe.unbind?.();touchProbe.setHand();touchProbe.setReadings(false);touchProbe.setBody();window.large?.cancel()
         if(document.body.matches('.touch-recovery'))document.querySelector('.touch-resume').click()
         if(document.body.matches('.paused'))document.getElementById('resume').click()
         if(walk.city.open)walk.city.close()

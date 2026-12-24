@@ -37,10 +37,10 @@ export function inject(items){
     on()
     window.touchQa={on,off,read:()=>session?.instance.service.read(),
       subscribe:fn=>session.instance.service.subscribe(fn),
-      counts:()=>({resize:live.resize.size,mutation:live.mutation.size,owned:document.querySelectorAll('#sprint,.touch-probe,.touch-caption,.touch-note,.touch-resume').length,
-        marked:document.querySelectorAll('.touch-hud,.touch-box,.touch-float,.touch-plain,.touch-compact,.touch-symbol').length,
+      counts:()=>({resize:live.resize.size,mutation:live.mutation.size,owned:document.querySelectorAll('#sprint,#review,.touch-probe,.touch-caption,.touch-note,.touch-resume,.touch-face,.touch-variant').length,
+        marked:document.querySelectorAll('.touch-hud,.touch-box,.touch-float,.touch-plain,.touch-compact,.touch-three,.touch-symbol,.touch-timed').length,
         reserved:Object.keys(ctx.get('ui-framework').read().occupied).filter(k=>k.includes(id)).length}),
-      ui:ctx.get('ui-framework'),text:ctx.get('localized-text-system')}
+      ui:ctx.get('ui-framework'),text:ctx.get('localized-text-system'),readouts:ctx.get('hud-core-readouts')}
     ctx.onCleanup(()=>{off();delete window.touchQa})
     return {service:{read:()=>window.touchQa.read()},update:f=>session?.instance.update?.(f)}
   }})

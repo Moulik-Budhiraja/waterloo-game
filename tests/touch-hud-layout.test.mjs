@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import thing from '../src/things/touch-hud-layout/thing.ts'
 import {aim,boundary,boxes,reachable,roles,rows,safeEdges,solve,top} from '../src/things/touch-hud-layout/layout.ts'
+import {face,look,wrapped} from '../src/things/touch-hud-layout/actions.ts'
 import {touchMessages} from '../src/things/touch-hud-layout/messages.ts'
 import {overlaps} from '../src/things/ui-framework/index.ts'
 
@@ -75,4 +76,42 @@ test('foreign reservations fail at 7.99 px and pass at 8, and empty ones are ign
   assert.notEqual(fit(768,1024,none,[beside(7.99)]).found?.row,0)
   assert.equal(fit(768,1024,none,[{...jump,width:0}]).found.row,0)
   assert.deepEqual(boxes(rows[0],safeEdges(edges(768,1024),edges(768,1024),edges(768,1024),none),987).jump,jump)
+})
+
+// Fixed-width runs keep the arithmetic visible: 7 px a character at scale 1.
+const run=scale=>t=>t.length*7*scale
+test('words wrap at spaces only and no-break amounts stay whole',()=>{
+  assert.equal(wrapped('Sit down',56,run(1)),1)
+  assert.equal(wrapped('Sit down',55,run(1)),2)
+  assert.equal(wrapped('Elevator',55,run(1)),Infinity)
+  assert.equal(wrapped('Order 2,50 $',42,run(1)),2)
+  assert.equal(wrapped('Order 2,50 $',41,run(1)),Infinity)
+})
+test('each action tries its words, then its verb, then its symbol',()=>{
+  const at=(action,scale,extra={})=>face({full:'Take the parcel',short:'Take',action,scale,progress:false,measure:run(scale),...extra})
+  assert.equal(at(120,1),'words')
+  assert.equal(at(96,1),'words')      // Two lines of 19 px fit 38 px.
+  assert.equal(at(120,1.5),'verb')    // One line of 28.5 px.
+  assert.equal(at(120,2),'verb')
+  assert.equal(at(96,1,{progress:true}),'words')
+  assert.equal(at(68,1),'words')
+  assert.equal(at(68,2),'verb')
+  assert.equal(at(44,1),'verb')
+  assert.equal(at(44,2),'symbol')
+  assert.equal(at(44,2,{progress:true}),'ring')
+  assert.equal(at(68,2,{progress:true}),'symbol')
+  assert.equal(at(120,2,{short:undefined}),'symbol')
+})
+test('symbols follow the winner, and unknown actions get the labelled key',()=>{
+  const see=(key,verb,text)=>look({key,verb,text:text&&{key:text}})
+  assert.equal(see('lift/a/use','use').mark,'lift')
+  assert.equal(see('vehicle/a/enter','enter').mark,'car')
+  assert.equal(see('equipment/fists/swing','swing').mark,'fists')
+  assert.equal(see('satchel/1/pickup','pickup').mark,'parcel')
+  assert.equal(see('equipment/coffee/eat','eat','interaction.action.sip').mark,'cup')
+  assert.equal(see('equipment/meal/eat','eat','interaction.action.bite').mark,'bite')
+  for(const verb of ['use','constructor','__proto__'])assert.deepEqual(see('picnic/a/'+verb,verb),{mark:'key'})
+  assert.deepEqual(look(),{mark:'key'})
+  const ids=new Set(touchMessages.map(m=>m.id))
+  for(const [key,verb] of [['a','pickup'],['a','sit'],['vehicle','exit'],['vehicle','brake'],['a','serve']])assert(ids.has(see(key+'/x/y',verb).short))
 })

@@ -7,7 +7,8 @@ import {resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
 
 const out=resolve(process.argv[3]??'.'),filter=new RegExp(process.argv[4]??'.')
-assert.equal(process.argv[2],'1','Milestones 2 and 3 are not built')
+assert(['1','2'].includes(process.argv[2]),'Milestone 3 is not built')
+const stage=Number(process.argv[2])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep),'Pass a proof directory outside source')
 mkdirSync(out,{recursive:true})
 const sizes=[[320,480],[480,320],[768,1024]],log={}
@@ -18,7 +19,7 @@ const play=['stick','map','jump','sprint','phone','audio','pause','primary']
 function sound(r,[width,height],{aim=true}={}){
   const {safe,limit,bounds}=r.layout,nodes=Object.entries(r.nodes).filter(([id])=>id!=='credit')
   for(const [id,[x,y,w,h]] of nodes){
-    if(['place','routeHint','boundary'].includes(id))continue
+    if(['place','routeHint','boundary','status','balance','caption'].includes(id))continue
     assert(w>=44&&h>=44,id+' is '+w+' by '+h)
     assert(x>=safe.x&&y>=safe.y&&x+w<=safe.x+safe.width&&y+h<=limit,id+' leaves the safe rectangle')
   }
@@ -305,6 +306,7 @@ async function difference(a,b){
 }
 for(const [width,height,touch] of [...sizes.map(s=>[...s,true]),[960,540,false]])both('11-'+width,{width,height,touch},async p=>{
   await p.reset('Q')
+  if(stage>1&&touch){await p.page.evaluate(()=>touchProbe.setReadings(true));await p.frame()}
   const settle=async()=>{
     await p.page.evaluate(()=>walk.streaming.drain())
     if(p.wide)await p.page.evaluate(()=>touchProbe.view())
@@ -332,7 +334,7 @@ for(const [width,height,touch] of [...sizes.map(s=>[...s,true]),[960,540,false]]
   if(touch)assert.equal(await p.page.evaluate(()=>{try{touchQa.on(true)}catch(e){return e.message}return JSON.stringify([touchQa.read(),matchMedia('(pointer:coarse)').matches,document.body.className])}),'probe rollback')
   assert.deepEqual(await counts(),bare)
   await p.page.evaluate(()=>touchQa.on());await settle();await p.frame()
-  assert.deepEqual(await counts(),mounted);assert.equal(mounted.owned,touch?5:1)
+  assert.deepEqual(await counts(),mounted);assert.equal(mounted.owned,touch?9:1)
   const before=p.requests.length
   const idle=await p.page.evaluate(async()=>{
     let mutations=0,layouts=0
@@ -347,11 +349,219 @@ for(const [width,height,touch] of [...sizes.map(s=>[...s,true]),[960,540,false]]
   log['11-'+width+(p.wide?'-wide':'')]={...on.counts,delta}
 })
 
+// Milestone 2. Fixtures go through the real resolver, input and readouts.
+const only=new RegExp(stage>1?'.':'^(?![5-8])')
+const kinds=r=>r.events.filter(e=>['begin','refusal','contact','commit','miss','cancel','finish'].includes(e.event)).map(e=>e.event)
+both('5-punch',Q,async p=>{
+  await p.reset('Q');await p.step(600);await p.frame();await p.read()
+  const at=await p.centre('primary'),seen=[]
+  let t=0
+  const next=async()=>{const r=await p.read();seen.push(...r.events.map(e=>({...e,at:t})));return r}
+  const go=async ms=>{await p.step(ms);t+=ms;return next()}
+  const start=await p.page.evaluate(()=>walk.p.elapsed)
+  await p.down(1,at);await p.seen('pointerdown');let r=await next()
+  assert.deepEqual(r.contacts,['primary']);await p.shot(out,'5-punch-down')
+  await go(40);await p.up(1);await p.seen('pointerup');await next()
+  await go(40);await p.down(1,at);await p.seen('pointerdown');await next()
+  r=await p.page.evaluate(()=>[primary.getAttribute('aria-disabled'),primary.textContent,primary.hidden])
+  assert.deepEqual(r,['true','Punch',false],'A busy hand keeps its caption');await p.shot(out,'5-punch-busy')
+  await go(40);await p.up(1);await p.seen('pointerup');await next()
+  while(t<600)await go(40)
+  const list=kinds({events:seen})
+  assert.deepEqual([...list].sort(),['begin','finish','miss','refusal'])
+  const when=k=>seen.find(e=>e.event===k)
+  assert(when('miss').at>=320&&when('miss').at<=360,'miss at '+when('miss').at)
+  assert(when('finish').at>=480&&when('finish').at<=520,'finish at '+when('finish').at)
+  assert.equal(await p.page.evaluate(()=>primary.getAttribute('aria-disabled')),'false')
+  log['5-punch'+(p.wide?'-wide':'')]={start,events:seen.filter(e=>e.event!=='selection'&&e.event!=='reject')}
+})
+both('5-lift',Q,async p=>{
+  await p.reset('L');await p.step(600);await p.frame();await p.read()
+  await p.down(1,await p.centre('act'));await p.seen('pointerdown');await p.up(1);await p.seen('pointerup')
+  const r=await p.read()
+  assert.equal(r.owner,'lift');assert(!r.events.some(e=>/fists/.test(e.key)&&e.event!=='selection'&&e.event!=='reject'))
+  await p.press('closeLift')
+})
+both('5-taps',Q,async p=>{
+  await p.reset('Q')
+  const rows=[['414',414,[],'touch',1],['415',415,[],'touch',0],['6+6',200,[6,0],'touch',0],['5.5+5.5',200,[5.5,0],'touch',1],['pen 5',200,[5],'pen',1],['pen 6',200,[6],'pen',0]]
+  const found=[]
+  for(const [name,ms,path,type,want] of rows){
+    await p.page.evaluate(()=>{walk.controls.clear();touchProbe.step(1000)});const before=await p.read()
+    assert.equal(before.act,'',name+' needs no direct action')
+    await p.page.evaluate(a=>touchProbe.tap(...a),[ms,path,type])
+    const r=await p.read(),n=r.events.filter(e=>e.event==='begin').length
+    found.push([name,n]);assert.equal(n,want,name+' '+JSON.stringify([r.events,r.act,r.primary]))
+  }
+  log.taps=found
+})
+for(const [width,height] of sizes)both('6-'+width,{width,height},async p=>{
+  await p.reset('L');await p.step(600);await p.frame()
+  await p.page.evaluate(()=>{
+    const say=label=>({label,text:touchQa.text.ref('interaction.action.original',{action:{literal:label,lang:'en-CA'}})})
+    window.say=say;touchProbe.calls.length=0
+    touchProbe.setWinners({interact:{verb:'enter',...say('Enter car')},primary:{verb:'swing',...touchProbe.words('interaction.action.punch')}})
+    touchProbe.start()
+  })
+  await p.frame();let r=await p.read()
+  assert.equal(r.act,'E Enter car');assert.equal(r.primary,'Punch');sound(r,[width,height]);await p.shot(out,'6-'+width+'-car')
+  const act=await p.centre('act')
+  await p.page.evaluate(()=>{touchProbe.setWinners({...touchProbe.offers,interact:{verb:'pickup',revision:1,...say('Pick up')}});touchProbe.at(40)})
+  await p.frame();r=await p.read();assert.equal(r.act,'E Pick up');await p.shot(out,'6-'+width+'-pickup')
+  await p.page.evaluate(()=>{touchProbe.offers.interact.revision=2})
+  await p.down(1,act);await p.seen('pointerdown');await p.up(1);await p.seen('pointerup')
+  r=await p.read();assert.deepEqual(kinds(r),['refusal']);assert.deepEqual(await p.page.evaluate(()=>touchProbe.calls),[])
+  await p.page.evaluate(()=>touchProbe.at(140));await p.frame()
+  await p.down(1,act);await p.seen('pointerdown');await p.page.evaluate(()=>touchProbe.at(200));await p.up(1);await p.seen('pointerup')
+  assert.deepEqual(await p.page.evaluate(()=>touchProbe.calls.splice(0)),[{slot:'interact',phase:'begin',verb:'pickup',revision:2,generation:1}])
+  // The upward swim is a separate owner's meaning for the same button.
+  await p.page.evaluate(()=>touchProbe.setBody('rise'));await p.step(40);await p.frame()
+  const y=(await p.read()).player[1],name=()=>p.page.evaluate(()=>[jump.getAttribute('aria-label'),jump.dataset.variant])
+  assert.deepEqual(await name(),['Swim up','rise']);await p.shot(out,'6-'+width+'-swim')
+  await p.down(2,await p.centre('jump'));await p.seen('pointerdown');await p.step(40);await p.cancel();await p.seen('pointercancel');await p.step(40)
+  r=await p.read();near(r.player[1],y,.001);assert.equal(r.input.jump,false);assert.equal(r.input.jumpHeld,false)
+  assert.equal(await p.page.evaluate(()=>walk.p.dive),0)
+  assert.deepEqual(await p.page.evaluate(()=>touchProbe.calls.splice(0)),[{slot:'vertical',phase:'down'},{slot:'vertical',phase:'cancel'}])
+  await p.page.evaluate(()=>touchProbe.setBody());await p.step(40);assert.deepEqual(await name(),['Jump','jump'])
+  // The hand changes after the drawing and before the press.
+  await p.page.evaluate(()=>{touchProbe.unbind();touchProbe.setHand('coffee')});await p.frame()
+  r=await p.read();assert.equal(r.primary,'Take a sip');await p.shot(out,'6-'+width+'-drink')
+  const before=await p.page.evaluate(()=>JSON.stringify([walk.life.portions,walk.city.state.data.item]))
+  await p.page.evaluate(()=>{walk.life.product='meal'})
+  await p.down(1,await p.centre('primary'));await p.seen('pointerdown');await p.up(1);await p.seen('pointerup')
+  r=await p.read();assert.deepEqual(kinds(r),['refusal'])
+  assert.equal(await p.page.evaluate(()=>JSON.stringify([walk.life.portions,walk.city.state.data.item])),before)
+  await p.page.evaluate(()=>touchProbe.setHand())
+})
+both('7-hold',Q,async p=>{
+  await p.reset('Q');await p.step(600)
+  const timed={policy:{duration:.4,on:'crossing',tap:true}}
+  const fresh=async()=>{
+    await p.page.evaluate(timed=>{
+      touchProbe.calls.length=0
+      const o=touchProbe.words('interaction.action.sit'),q=touchProbe.words('interaction.action.punch')
+      touchProbe.setWinners({interact:{verb:'sit',...o,...timed},primary:{verb:'swing',...q,...timed}});touchProbe.start()
+    },timed);await p.frame();await p.read()
+  }
+  const at=ms=>p.page.evaluate(ms=>touchProbe.at(ms),ms),calls=()=>p.page.evaluate(()=>touchProbe.calls.map(c=>[c.slot,c.phase]))
+  await fresh();const act=await p.centre('act'),hand=await p.centre('primary')
+  const down=async(id,point)=>{await p.page.evaluate(()=>touchProbe.edges.splice(0));await p.down(id,point);await p.seen('pointerdown')}
+  const up=async id=>{await p.page.evaluate(()=>touchProbe.edges.splice(0));await p.up(id);await p.seen('pointerup')}
+  await down(1,act);await at(200)
+  const ring=()=>p.page.evaluate(()=>parseFloat(touchProbe.ring('interact')))
+  near(await ring(),.5,1e-9)
+  // The stylesheet must not hide the drawn arc.
+  near(await p.page.evaluate(()=>parseFloat(getComputedStyle(document.querySelector('.touch-face .touch-ring path:last-child')).strokeDasharray)),.5,1e-9);await p.shot(out,'7-half')
+  await at(399);near(await ring(),.9975,1e-9);assert.deepEqual(await calls(),[['interact','begin']])
+  await at(400);await up(1)
+  assert.deepEqual(await calls(),[['interact','begin'],['interact','held']]);assert.deepEqual(kinds(await p.read()),['begin','commit','finish'])
+  await fresh();await down(1,act);await at(399);await up(1);await at(480)
+  assert.deepEqual(await calls(),[['interact','begin'],['interact','tap']])
+  // One finger is lost while the other keeps its own hold.
+  await fresh();await down(1,act)
+  const id=await p.page.evaluate(()=>touchProbe.edges.find(e=>e.type==='pointerdown').id)
+  await at(40);await down(2,hand);await at(200)
+  // Chrome applies a capture, and reports its loss, only with that finger's next event.
+  await p.move({1:[act[0]-8,act[1]]});await p.seen('gotpointercapture')
+  await p.page.evaluate(id=>document.getElementById('act').releasePointerCapture(id),id)
+  await p.move({1:[act[0]-16,act[1]]});await p.seen('lostpointercapture');await p.frame()
+  let r=await p.read();assert.deepEqual(r.contacts,['primary']);assert.deepEqual(await calls(),[['interact','begin'],['primary','begin'],['interact','cancel']])
+  await p.shot(out,'7-one-lost')
+  await at(440);await up(1);r=await p.read();assert.deepEqual(r.contacts,['primary'])
+  await at(480);await up(2);r=await p.read();assert.deepEqual(r.contacts,[])
+  assert.deepEqual(await calls(),[['interact','begin'],['primary','begin'],['interact','cancel'],['primary','held']])
+  await fresh();await down(1,act);await at(160)
+  await p.page.evaluate(()=>{touchProbe.offers.interact.generation=2});await at(200);await p.frame()
+  r=await p.read();assert.equal(r.act,'E Sit down');assert.deepEqual(r.contacts,[]);assert.equal(kinds(r).filter(k=>k==='cancel').length,1)
+  await at(440);await up(1);assert.deepEqual(await calls(),[['interact','begin'],['interact','cancel']])
+  await fresh();await down(1,act);await at(400);await at(440);await p.page.keyboard.press('m');await p.frame()
+  r=await p.read();assert.equal(r.owner,'map');assert.equal(kinds(r).filter(k=>k==='commit').length,1)
+  await up(1);assert.equal((await calls()).filter(c=>c[1]==='held').length,1);await p.press('resume')
+  await p.page.evaluate(()=>touchProbe.unbind())
+})
+for(const [width,height] of sizes)both('8-'+width,{width,height},async p=>{
+  for(const place of ['Q','P','L']){
+    await p.reset(place);await p.step(600)
+    // An earlier case may have left a passing notice. It expires on the real clock.
+    await p.page.waitForFunction(()=>!Object.keys(touchQa.readouts.read().deadlines).length)
+    await p.page.evaluate(place=>{
+      if(place!=='L')touchProbe.setWinners({interact:{verb:'enter',...touchProbe.words('interaction.car.enter')},primary:{verb:'swing',...touchProbe.words('interaction.action.punch')}})
+      touchProbe.setReadings(true);touchProbe.present()
+    },place)
+    await p.frame();await p.frame();let r=await p.read()
+    const tag='8-'+width+'-'+place
+    await p.shot(out,tag+'-en')
+    assert(r.nodes.status&&r.nodes.balance,'Both strips are placed')
+    assert.deepEqual([r.nodes.status.slice(2),r.nodes.balance.slice(2)],[[100,46],[176,46]])
+    assert(r.nodes.act&&r.nodes.primary);sound(r,[width,height])
+    // The published bounds are the drawn ones.
+    for(const [k,id] of [['status','status'],['balance','balance']]){
+      const b=await p.page.evaluate(k=>Object.values(touchQa.readouts.read()[k]??{}),k);assert.deepEqual(b.map(Math.round),r.nodes[id].map(Math.round))
+    }
+    const key=await p.page.evaluate(()=>['interact','primary'].map(k=>walk.controls.arbitration.service.current()[k].key))
+    await p.page.evaluate(()=>{window.large=touchQa.text.preview({locale:'fr-CA',text:2})})
+    await p.page.evaluate(()=>document.fonts.ready);await p.page.evaluate(()=>touchProbe.present());await p.frame();await p.frame()
+    r=await p.read();await p.shot(out,tag+'-fr2');sound(r,[width,height])
+    assert.deepEqual(await p.page.evaluate(()=>['interact','primary'].map(k=>walk.controls.arbitration.service.current()[k].key)),key)
+    const seen=await p.page.evaluate(()=>[act,primary].map((n,i)=>{
+      const f=document.querySelectorAll('.touch-face')[i],s=f.querySelector('span'),b=n.getBoundingClientRect(),t=s.getBoundingClientRect()
+      return {name:n.getAttribute('aria-label'),face:f.dataset.face,inside:f.dataset.face==='words'?n.scrollWidth<=n.clientWidth&&n.scrollHeight<=n.clientHeight:!t.width||t.width<=b.width-12+.5&&t.height<=b.height}
+    }))
+    assert(seen.every(s=>s.inside),JSON.stringify(seen))
+    if(place==='L')assert.match(seen[0].name,/Ascenseur/)
+    assert.match(seen[1].name,/Frapper/)
+    if(seen.some(s=>s.face!=='words')){
+      assert(r.nodes.review,'A shortened action offers its full terms')
+      await p.press('review');await p.frame()
+      const menu=await p.page.evaluate(()=>[...document.querySelectorAll('.ui-menu .ui-list button')].map(n=>[n.textContent,n.offsetHeight]))
+      const full=await p.page.evaluate(()=>touchQa.ui.read().owner)
+      assert.equal(full,'touch-hud-layout');assert.equal(menu.length,2);assert(menu.every(m=>m[1]>=44))
+      if(place==='L')assert.deepEqual(menu.map(m=>m[0]),['Ascenseur','Frapper'])
+      await p.shot(out,tag+'-review')
+      const count=await p.page.evaluate(()=>touchProbe.calls.length)
+      await p.page.tap('.ui-menu .ui-list button');await p.page.evaluate(()=>touchProbe.present());await p.frame();await p.step(40);await p.frame()
+      const after=await p.read()
+      assert.equal(after.owner,'play');assert.equal(after.focus,'act');assert.equal(await p.page.evaluate(()=>touchProbe.calls.length),count)
+      assert(!after.events.some(e=>e.event==='begin'))
+    }
+    log[tag+(p.wide?'-wide':'')]={faces:seen,nodes:r.nodes}
+    await p.press('phone');await p.frame();r=await p.read()
+    assert.equal(r.owner,'phone');for(const id of ['act','primary','status','balance','review','caption','stick'])assert.equal(r.nodes[id],undefined,id)
+    await p.shot(out,tag+'-phone')
+    await p.press('phonePanel > button');await p.page.evaluate(()=>touchProbe.present());await p.frame()
+    assert.equal((await p.read()).owner,'play')
+    await p.page.evaluate(()=>{large.cancel();touchProbe.present()});await p.frame();await p.frame()
+    r=await p.read();assert(r.nodes.status&&r.nodes.balance&&!r.nodes.review);sound(r,[width,height])
+    await p.page.evaluate(()=>{touchProbe.setReadings(false);touchProbe.unbind?.()})
+  }
+})
+for(const [width,height] of sizes)test('8-apps-'+width,{width,height},async p=>{
+  await p.reset('Q');await p.step(40)
+  const open=async()=>{await p.press('phone');await p.frame()}
+  await open()
+  const list=()=>p.page.evaluate(()=>{
+    const all=[...document.querySelectorAll('#phonePanel .ui-pages button')].filter(n=>n.getClientRects().length),tops=[...new Set(all.map(n=>n.offsetTop))].sort((a,b)=>a-b)
+    all.forEach(n=>n.toggleAttribute('data-second',n.offsetTop===tops[1]));return all.filter(n=>n.offsetTop===tops[1]).map(n=>n.textContent)
+  })
+  const apps=await list();assert(apps.length>1,JSON.stringify(apps));const got=[]
+  for(let i=0;i<apps.length;i++){
+    if(i){await open();await list()}
+    await p.read()
+    const n=p.page.locator('#phonePanel [data-second]').nth(i)
+    await n.scrollIntoViewIfNeeded();await n.tap();await p.frame()
+    const r=await p.read(),page=await p.page.evaluate(()=>touchQa.ui.read().page)
+    got.push([apps[i],r.owner,page]);assert(['phone','map'].includes(r.owner));assert(!r.events.some(e=>e.event==='begin'))
+    if(r.owner==='map')await p.press('resume');else await p.page.evaluate(()=>walk.city.close())
+    await p.frame();assert.equal((await p.read()).owner,'play')
+  }
+  assert.equal(new Set(got.map(g=>g[1]+g[2])).size,got.length,JSON.stringify(got));log['apps-'+width]=got
+})
+
 const failed=[]
 await game(out,async visit=>{
   // One empty context per view size and camera pass. Each case resets the place, insets and size.
   const passes=new Map()
-  for(const row of tests)if(filter.test(row[0])){
+  for(const row of tests)if(filter.test(row[0])&&only.test(row[0])){
     const key=JSON.stringify(row[1])
     passes.set(key,[...passes.get(key)??[],row])
   }

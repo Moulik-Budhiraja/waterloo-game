@@ -4,6 +4,10 @@ import {clamp} from './geo.ts'
 import type {Chase} from './camera.ts'
 import type {Winner,Slot} from './things/interaction-arbitration/index.ts'
 import type {Input} from './physics.ts'
+// One owner may give the jump button a different meaning, such as swimming up.
+// It receives the press itself. The controls add no jump of their own.
+export type Vertical=Readonly<{id:string,variant:'jump'|'grab'|'dive'|'rise',enabled:()=>boolean,
+  input:(e:Readonly<{phase:'down'|'up'|'cancel',device:string,control:string}>)=>void}>
 export class Controls {
   blocked=false
   filter?:(e:KeyboardEvent)=>void
@@ -31,6 +35,7 @@ export class Controls {
   sprint=false;sprintToggle=false
   // Touch play has no usable surface. Discrete actions still work, movement and looking don't.
   suspended=false
+  vertical?:Vertical
   lastInput=-1
   private release=()=>{}
   constructor(cam:Chase,paused:()=>boolean,toggle:()=>void,teleport:(i:number)=>void){
@@ -38,7 +43,8 @@ export class Controls {
     let jumping=-1,pointer=-1,stick=-1,lastX=0,lastY=0,drag=0,start=0
     let tap:((x:number,y:number)=>void)|undefined
     let suppress=false
-    const buttons=new Map<HTMLElement,number>()
+    const buttons=new Map<HTMLElement,{id:number,slot:Slot,device:string}>()
+    let held:{binding:Vertical,device:string}|undefined
     const press=(node:HTMLElement,on:boolean)=>{node.classList.toggle('touch-pressed',on)}
     let runner:HTMLElement|undefined,running=-1
     const letGo=(node:HTMLElement|undefined,id:number)=>{if(node&&id!==-1&&node.hasPointerCapture(id))node.releasePointerCapture(id)}
@@ -81,13 +87,22 @@ export class Controls {
       letGo(jump,jumping);letGo(runner,running)
       dropButtons();tap=undefined
       jumping=pointer=stick=running=-1
+      dropVertical('cancel')
       thumb.style.transform=''
       for(const n of [s,jump,runner])if(n)press(n,false)
     }
-    const dropButtons=()=>{
-      const held=[...buttons]
-      buttons.clear()
-      for(const [b,id] of held){press(b,false);letGo(b,id)}
+    const dropButton=(b:HTMLElement)=>{
+      const own=buttons.get(b)
+      if(!own)return
+      buttons.delete(b);press(b,false);letGo(b,own.id)
+      this.arbitration?.service.cancelControl(own.slot,own.device,String(own.id),'pointer')
+    }
+    const dropButtons=()=>{for(const b of [...buttons.keys()])dropButton(b)}
+    const dropVertical=(phase:'up'|'cancel')=>{
+      const own=held
+      held=undefined
+      own?.binding.input({phase,device:own.device,control:'jump'})
+      return !!own
     }
     // Drop only the contacts whose control or coordinate frame has moved.
     this.interrupt=nodes=>{
@@ -95,10 +110,7 @@ export class Controls {
       if(nodes.includes(s)&&stick!==-1){const id=stick;endStick();letGo(s,id)}
       if(nodes.includes(jump)&&jumping!==-1){const id=jumping;endJump(true);letGo(jump,id)}
       if(runner&&nodes.includes(runner))endSprint(true)
-      if([...buttons.keys()].some(b=>nodes.includes(b))){
-        // The resolver cancels every slot together.
-        dropButtons();this.arbitration?.cancel('pointer')
-      }
+      for(const b of [...buttons.keys()])if(nodes.includes(b))dropButton(b)
     }
     const endSprint=(reset:boolean)=>{
       const id=running
@@ -205,33 +217,55 @@ export class Controls {
     const jump=el('jump')
     jump.onpointerdown=e=>{
       e.preventDefault()
-      if(paused()||jumping!==-1||!this.permits('jump'))return
+      const binding=this.vertical
+      if(paused()||jumping!==-1||!(binding?binding.enabled():this.permits('jump')))return
       jumping=e.pointerId
       jump.setPointerCapture(e.pointerId)
-      this.input.jump=true;this.touchJump=true
       press(jump,true)
+      if(binding){
+        held={binding,device:e.pointerType}
+        binding.input({phase:'down',device:e.pointerType,control:'jump'})
+      }else this.input.jump=this.touchJump=true
     }
     const endJump=(cancelled:boolean)=>{
-      jumping=-1;this.touchJump=false;press(jump,false)
+      jumping=-1;press(jump,false)
+      if(dropVertical(cancelled?'cancel':'up'))return
+      this.touchJump=false
       // A Space edge from the same step is not the finger's to withdraw.
       if(cancelled){this.input.jump=this.spaceEdge;this.onClear?.()}
     }
     jump.onpointerup=jump.onpointercancel=jump.onlostpointercapture=e=>{
       if(jumping===e.pointerId)endJump(e.type!=='pointerup')
     }
-    jump.onclick=e=>{if(!e.detail&&!paused()&&this.permits('jump'))this.input.jump=true}
+    jump.onclick=e=>{
+      if(e.detail||paused())return
+      const binding=this.vertical
+      if(!binding){if(this.permits('jump'))this.input.jump=true;return}
+      if(jumping===-1&&binding.enabled())for(const phase of ['down','up'] as const)binding.input({phase,device:'keyboard',control:'jump'})
+    }
+    this.bindVertical=binding=>{
+      if(this.vertical)throw Error('Vertical control already bound')
+      // A finger already on the button belongs to the old meaning.
+      const swap=(next?:Vertical)=>{
+        const id=jumping
+        if(id!==-1){endJump(true);letGo(jump,id)}
+        this.vertical=next
+      }
+      swap(binding)
+      return ()=>{if(this.vertical===binding)swap()}
+    }
     const button=(b:HTMLElement,slot:Slot)=>{
       b.onpointerdown=e=>{
         if(e.button!==0||paused()||buttons.has(b)||b.hidden||slot==='interact'&&this.overridden?.())return
-        e.preventDefault();const id=e.pointerId;buttons.set(b,id)
+        e.preventDefault();const id=e.pointerId;buttons.set(b,{id,slot,device:e.pointerType})
         b.setPointerCapture(id);press(b,true)
         this.arbitration?.edge(slot,true,String(id),e.pointerType)
       }
       b.onpointerup=b.onlostpointercapture=b.onpointercancel=e=>{
-        if(e.pointerId!==buttons.get(b))return
+        if(e.pointerId!==buttons.get(b)?.id)return
+        if(e.type!=='pointerup'){dropButton(b);return}
         buttons.delete(b);press(b,false)
-        if(e.type!=='pointerup'){dropButtons();this.arbitration?.cancel('pointer')}
-        else this.arbitration?.edge(slot,false,String(e.pointerId),e.pointerType)
+        this.arbitration?.edge(slot,false,String(e.pointerId),e.pointerType)
       }
       b.onclick=e=>{
         if(e.detail||paused()||b.hidden)return
@@ -247,6 +281,7 @@ export class Controls {
   readonly relative:(x:number,y:number)=>void
   readonly bindSprint:(node:HTMLElement)=>()=>void
   readonly interrupt:(nodes:readonly Element[])=>void
+  readonly bindVertical:(binding:Vertical)=>()=>void
   private touchJump=false
   private spaceEdge=false
   clear(){this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}

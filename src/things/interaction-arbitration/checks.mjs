@@ -177,3 +177,38 @@ test('live adapters preserve one owner per input and cannot fall through on refu
   cleanup.reverse().forEach(dispose=>dispose())
   assert.equal(s.registered,0)
 })
+
+test('one lost press ends alone and a stale token does nothing',()=>{
+  const {s,events}=setup()
+  const cancelled=[],effects=[]
+  const policy={duration:.4,on:'crossing',tap:true}
+  const provider=(id,o)=>s.register({id,query:()=>[{...o,policy}],begin:()=>true,cancel(h,reason){cancelled.push([id,reason])},
+    hold(h,_,crossed){if(crossed&&h.report('commit'))effects.push(id)},release(h,_,tap){if(tap&&h.report('commit'))effects.push(id+'-tap')}})
+  provider('near',offer);provider('hand',fist)
+  const at=ms=>{s.advance(ms/1000);s.present(view)}
+  const press=(slot,control,down=true)=>s.input({slot,device:'touch',control,down})
+  at(0)
+  assert.equal(s.current().interact.timed,true)
+  press('interact','1');at(40);press('primary','2');at(200)
+  assert.equal(s.current().interact.progress,.5)
+  assert.equal(s.cancelControl('interact','touch','2','pointer'),false)
+  assert.equal(s.cancelControl('interact','pen','1','pointer'),false)
+  assert.equal(s.cancelControl('interact','touch','1','pointer'),true)
+  assert.equal(s.cancelControl('interact','touch','1','pointer'),false)
+  assert.deepEqual(cancelled,[['near','pointer']])
+  press('interact','1',false);at(440)
+  assert.deepEqual(effects,['hand'])
+  // The committed hold keeps its effect when its contact is lost.
+  assert.equal(s.cancelControl('primary','touch','2','pointer'),true)
+  assert.deepEqual(cancelled,[['near','pointer']])
+  assert.equal(events.filter(e=>e.event==='finish').length,1)
+  press('interact','3');at(480);press('interact','3',false)
+  assert.deepEqual(effects,['hand','near-tap'])
+  assert.deepEqual(events.filter(e=>e.event==='cancel').map(e=>e.slot),['interact'])
+})
+test('an action that clears its own controls while starting still completes',()=>{
+  const {s,events,edge}=setup()
+  s.register({id:'p',query:()=>[offer],begin(){assert.equal(s.cancelControl('interact','keyboard','k','pointer'),true);return true}})
+  s.present(view);edge();edge(false);edge()
+  assert.deepEqual(events.filter(e=>e.event!=='selection').map(e=>e.event),['begin','commit','finish','begin','commit','finish'])
+})

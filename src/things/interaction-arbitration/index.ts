@@ -14,7 +14,7 @@ export type Offer={
   layer?:string,continuation?:boolean,eligible?:(view:View)=>boolean,policy?:Policy,metadata?:Readonly<Record<string,unknown>>
 }
 export type Winner=Readonly<Pick<Offer,'generation'|'verb'|'revision'|'label'|'text'|'kind'|'slot'|'priority'> & {
-  key:string,owner:number,activity:number,point?:Point,binding:string,glyph:string,progress:number,
+  key:string,owner:number,activity:number,point?:Point,binding:string,glyph:string,progress:number,timed?:true,
   error:number,distance:number,rank:number,target?:Winner
 }>
 type Outcome='contact'|'commit'|'miss'|'finish'|'cancel'|'refusal'
@@ -30,7 +30,7 @@ type Entry={provider:Provider,generation:number}
 type Picked={entry:Entry,offer:Offer,winner:Winner}
 type Pair=Readonly<Partial<Record<Slot,Winner>>>
 type Edge={slot:Slot,device:string,control:string,down:boolean,repeat?:boolean}
-type Notice=Readonly<{event:string,time:number,key:string,serial:number,reason?:string,progress?:number,target?:string}>
+type Notice=Readonly<{event:string,time:number,key:string,serial:number,reason?:string,progress?:number,target?:string,slot?:Slot}>
 type Press={token?:string,pick:Picked,handle:Handle,controller:AbortController,start:number,crossed:boolean,committed:boolean,missed:boolean,contact:boolean,released:boolean}
 const slots:Slot[]=['interact','primary']
 const freeze=Object.freeze
@@ -78,12 +78,12 @@ export function project(v:View,o:Offer){
 }
 
 export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=>v){
-  let generation=0,serial=0,time=0,view:View|undefined,current:Pair=freeze({}),busy=false,disposed=false
+  let generation=0,serial=0,time=0,view:View|undefined,current:Pair=freeze({}),busy=false,starting=0,disposed=false
   const providers=new Map<string,Entry>(),pressed=new Map<Slot,string>(),active=new Map<number,Press>()
   const listeners=new Set<(n:Notice)=>void>(),queue:Notice[]=[]
   const taps=new Map<Slot,{winner:Winner,time:number}>()
   function emit(event:string,w?:Winner,id=0,reason?:string,progress?:number){
-    if(listeners.size)queue.push(freeze({event,key:w?.key??'',time,serial:id,reason,progress,target:w?.target?.key,owner:w?.owner,generation:w?.generation}))
+    if(listeners.size)queue.push(freeze({event,key:w?.key??'',time,serial:id,reason,progress,target:w?.target?.key,owner:w?.owner,generation:w?.generation,slot:w?.slot}))
   }
   function flush(){
     if(busy)return
@@ -163,7 +163,7 @@ export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=
           if(!hit){reject('geometry');continue}
           const {generation,verb,revision,label,kind,slot,priority}=o
           const winner=freeze({...hit,rank:o.continuation?3:hit.rank,key,owner:entry.generation,generation,verb,revision,label,text:o.text,kind,slot,priority,
-            activity:decision.revision,point:o.space&&freeze({...o.space.aim}),binding:slot==='primary'?'Mouse0':'KeyE',glyph:slot==='primary'?'primary':'E',progress:0})
+            activity:decision.revision,point:o.space&&freeze({...o.space.aim}),binding:slot==='primary'?'Mouse0':'KeyE',glyph:slot==='primary'?'primary':'E',progress:0,...h?{timed:true as const}:{}})
           admitted.push({entry,offer:o,winner})
         }
         for(const pick of admitted){
@@ -242,13 +242,28 @@ export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=
       const p:Press={pick,controller,handle,start:time,crossed:false,committed:false,missed:false,contact:false,released:false}
       active.set(id,p)
       const pos=queue.length
+      starting=id
       invoke(p,()=>{
         const result=pick.entry.provider.begin(handle,pick.offer)
         if(!result){report(id,'refusal');return}
         if(listeners.size)queue.splice(pos,0,freeze({event:'begin',key:pick.winner.key,time,serial:id}))
         if(result===true&&!pick.offer.policy){report(id,'commit');report(id,'finish')}
       })
-    }finally{busy=false;flush()}
+    }finally{busy=false;starting=0;flush()}
+  }
+  // End one lost press. A stale token does nothing and every other slot keeps its own.
+  // An action that is clearing the controls from inside its own start still completes.
+  function cancelControl(slot:Slot,device:string,control:string,reason:string){
+    if(pressed.get(slot)!==device+'/'+control)return false
+    pressed.delete(slot)
+    for(const [id,p] of [...active]){
+      const {handle,pick}=p
+      if(id===starting||pick.offer.slot!==slot||handle.device!==device||handle.control!==control)continue
+      if(!p.committed&&!p.missed)report(id,'cancel',reason)
+      // Without a release to come, a committed hold ends here and keeps its effect.
+      else if(pick.offer.policy){p.released=true;report(id,'finish')}
+    }
+    return true
   }
   function cancel(reason:string){
     pressed.clear();taps.clear()
@@ -281,7 +296,7 @@ export function createResolver(activity:PlayerActivity,refresh:(v:View)=>View=v=
       }
     }
   }
-  return {tap,register,resolve,get registered(){return providers.size},current:()=>current,input,cancel,present,
+  return {tap,register,resolve,cancelControl,get registered(){return providers.size},current:()=>current,input,cancel,present,
     advance(now:number){
       time=now
       if(busy)return
