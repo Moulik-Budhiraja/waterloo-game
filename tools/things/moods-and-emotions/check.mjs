@@ -15,6 +15,7 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {coverage} from './coverage.mjs'
 import {lovely,novelty,revision,warmth} from '../../../src/things/moods-and-emotions/background.ts'
+import {watch,cases} from './bodies.mjs'
 import {events} from '../../../src/things/moods-and-emotions/index.ts'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},baseline:{type:'string'}}})
@@ -85,16 +86,20 @@ const steps={
       await date(season)
       result[season]=await page.evaluate(id=>({mood:walk.moods.read(id),expression:walk.moods.expression(id),
         weather:[walk.environmentQA.current().celsius,walk.environmentQA.current().sky]}),nora)
-      const on=await shot(season+'-on'),wideOn=await shot(season+'-wide-on',true)
-      await page.evaluate(()=>walk.moods.enable(false))
-      const off=await shot(season+'-off'),wideOff=await shot(season+'-wide-off',true)
-      await page.evaluate(()=>walk.moods.enable(true))
-      result[season].difference=[await difference(on,off),await difference(wideOn,wideOff)]
+      // Milestone 2 draws the feeling, so the switch now has to take it away again.
+      const added=async on=>{
+        await page.evaluate(on=>{walk.moods.enable(on);probe.step(60)},on)
+        await shot(season+(on?'-on':'-off'))
+        return page.evaluate(id=>probe.delta(id),nora)
+      }
+      result[season].off=await added(false);result[season].on=await added(true)
     }
     const {december:d,april:a}=result
     near(d.mood.stressed,.812754);assert.equal(d.expression.leading,'stressed')
     near(a.mood.stressed,.152327);near(a.mood.happy,.65);assert.equal(a.expression.leading,'happy')
-    for(const s of [d,a])assert.deepEqual(s.difference,[{pixels:0,max:0},{pixels:0,max:0}])
+    for(const s of [d,a]){
+      assert.ok(Object.values(s.off).every(v=>v===0));assert.ok(Object.values(s.on).some(v=>v))
+    }
     return result
   },
   base:tools=>steps[4](tools,[false]),
@@ -278,6 +283,7 @@ const steps={
     assert.ok(result.perception.struck&&result.perception.records);assert.deepEqual(result.perception.saw,[])
     return result
   },
+  ...cases({out,near,difference,nora,L,G,F,wideQ}),
   // One additional case outside the numbered list: the other live producers.
   async live({page,go,alex}){
     await go(G)
@@ -318,7 +324,7 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
-    browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+    browser=await chromium.launch({channel:process.env.CHANNEL??'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     for(const name of wanted){
       const context=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1})
       const page=await context.newPage(),errors=[]
@@ -358,9 +364,10 @@ await withViewBuild(out,async root=>{
           walk.residents.pin()
           if(!again)walk.moods?.reset()
           const r=walk.residents.service
-          for(const id of [nora,r.resolve('city',100064),r.resolve('city',100063)])if(id)walk.traits?.force(id,[])
+          for(const id of [nora,...[100064,100063,0,100057,100055,100058,573,585,580,616,395,869,407].map(n=>r.resolve('city',n))])if(id)walk.traits?.force(id,[])
         },[again,nora])
         await go(L)
+        await page.evaluate(watch)
       }
       /** Alex, with no traits, so composure is 0. */
       const alex=()=>page.evaluate(()=>{
@@ -369,13 +376,13 @@ await withViewBuild(out,async root=>{
         return r.resolve('city',100064)
       })
       async function date(name,sky){
-        const pin=name==='december'?['2026-12-15T14:00-05:00']:name==='april'?['2027-04-06T14:00-04:00','Clear']:[name,sky]
+        const pin=name==='december'?['2026-12-15T14:00-05:00']:name==='monday'?['2026-12-14T14:00-05:00']:name==='april'?['2027-04-06T14:00-04:00','Clear']:[name,sky]
         await page.evaluate(([t,sky,winter])=>{
           walk.environmentQA.clearPins('moods-check')
           walk.clockQA.pin(t,sky)
           if(winter)walk.environmentQA.replacePins('moods-check',{sky:'Overcast',precipitation:'none',rateMmH:0,cloud:1,storm:false})
           for(let n=0;n<10;n++)walk.step(1/60)
-        },[at(pin[0]),pin[1],name==='december'])
+        },[at(pin[0]),pin[1],name==='december'||name==='monday'])
       }
       async function shot(label,wide){
         const png=await page.evaluate(wide=>{

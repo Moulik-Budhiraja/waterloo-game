@@ -154,6 +154,11 @@ export function owns(h:Body|undefined,joint:string){
   if(h)for(const l of states.get(h)?.active??[])if(l.mask[joint])return true
   return false
 }
+/** Whether a layer is holding this hand at a place in the world. */
+export function contacted(h:Body|undefined,side:Side){
+  if(h)for(const l of states.get(h)?.active??[])if(l.mask['Arm'+side]&&l.targets?.some(t=>t.side===side))return true
+  return false
+}
 export function applyLayers(h:Body,time:number){
   const s=states.get(h)
   if(!s||h.controlled)return

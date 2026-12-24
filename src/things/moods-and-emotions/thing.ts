@@ -11,20 +11,28 @@ import type {SaveState} from '../save-state/service.ts'
 import type {Comfort} from '../temperature-and-comfort/index.ts'
 import type {Timetable} from '../uw-course-timetable/index.ts'
 import {moods,type SourceName} from './index.ts'
+import {bodies,taken} from './bodies.ts'
 import {producers} from './producers.ts'
 
 type Point=[number,number,number]
 type Bond={stage:string,trust:number}
-function probe(feature:ReturnType<typeof moods>,bond:(id:string,stage?:string,trust?:number)=>Bond,forget:()=>void){
+function probe(feature:ReturnType<typeof moods>,drawn:ReturnType<typeof bodies>,bond:(id:string,stage?:string,trust?:number)=>Bond,forget:()=>void){
   const {service,force,enable,trace,entries,flush}=feature
   return {...service,service,force,enable,trace,entries,flush,bond,read:service.readMood,
     source:(name:SourceName,on:boolean)=>feature.source(name,on),
-    reset(){forget();feature.reset()}}
+    phase:feature.body.phase,cycle:feature.body.cycle,hold:drawn.hold,cost:drawn.cost,
+    reset(){forget();drawn.reset();feature.reset()}}
 }
 const probes=new WeakMap<object,ReturnType<typeof probe>>()
 export function moodsQA(city:object,camera:PerspectiveCamera,render:()=>void){
   const api=probes.get(city)
   return api&&{...api,
+    /** Level of detail as chosen, or everything in full. */
+    detail(mode:'auto'|'full'){
+      const service=(window as {courtDetail?:{full:boolean}}).courtDetail
+      if(!service)throw Error('Missing detail controls')
+      service.full=mode==='full'
+    },
     view(from:Point,to:Point,fov:number){
       const previous=camera.clone()
       try{
@@ -78,13 +86,15 @@ export default {
       outdoors:outdoors(ctx,r),
       talking:person=>city.open&&cityId(crowd.hold)===person,
       yielded:person=>[...crowd.encounters.active.keys()].some(n=>cityId(n)===person)||
-        crowd.selected.some(s=>!!s.actor?.person.body?.controlled&&cityId(s.id)===person),
+        crowd.selected.some(s=>taken(crowd,s)&&cityId(s.id)===person),
       durable:()=>['durable','upgraded'].includes(store.snapshot('resident-model').status)
     },ctx.saved,ctx.checkpoint)
     ctx.onCleanup(feature.stop)
     ctx.onCleanup(traits.subscribe(person=>feature.refresh(person)))
     const live=producers(ctx,r,ctx.get<Perception>('perception'),feature.feel,feature.soothe,()=>feature.on('perception'))
     ctx.onCleanup(live.stop)
+    const drawn=bodies(ctx,r,feature.body)
+    ctx.onCleanup(drawn.stop)
     if(links.get(city)?.qa&&['localhost','127.0.0.1'].includes(location.hostname)){
       const bonds=new Map<string,Bond>()
       const bond=(person:string,name?:string,trust?:number)=>{
@@ -93,12 +103,14 @@ export default {
         const e=relationships.read(person,'player')
         return bonds.get(person)??{stage:e?stage(e):'stranger',trust:e?.trust??0}
       }
-      probes.set(city,probe(feature,bond,()=>bonds.clear()))
+      drawn.measure=true
+      probes.set(city,probe(feature,drawn,bond,()=>bonds.clear()))
       ctx.onCleanup(()=>probes.delete(city))
     }
     return {service:feature.service,save:feature.save,update(){
       // Actions, falls and records of this frame are complete by now.
-      live.update();feature.update()
+      const start=drawn.clock()
+      live.update();feature.update();drawn.update(start)
     }}
   }
 } satisfies Thing

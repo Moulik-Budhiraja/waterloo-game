@@ -6,7 +6,8 @@ import {calendarBook} from '../src/things/game-clock/calendar.ts'
 import {resolve} from '../src/things/game-clock/calendar.ts'
 import {exams,normal,novelty,origin,pleasant,revision,student,warmth} from '../src/things/moods-and-emotions/background.ts'
 import {events,feelings,leader,moods,readEntry,readWarmDays} from '../src/things/moods-and-emotions/index.ts'
-import {posture} from '../src/things/moods-and-emotions/posture.ts'
+import {Bone,Vector3} from 'three'
+import {motion,movement,posture} from '../src/things/moods-and-emotions/posture.ts'
 import {producers} from '../src/things/moods-and-emotions/producers.ts'
 import {coverage} from '../tools/things/moods-and-emotions/coverage.mjs'
 
@@ -221,4 +222,112 @@ test('producers read encounters, records and receipts',()=>{
   commit('household',[{...line('p0003','delivered'),event:'books',objects:['books']}])
   assert.deepEqual([felt,eased],[[['p0011','helped','player'],['p0003','helped','player']],[['p0010','player']]])
   live.stop();m.stop()
+})
+
+// Milestone 2: the same rules on a small rig, without a page.
+const frame=1/60
+function rig(){
+  const bones={},make=(name,parent,y,x=0)=>{
+    const b=bones[name]=new Bone()
+    b.position.set(x,y,0)
+    if(parent)bones[parent].add(b)
+  }
+  make('Hips',undefined,.95);make('Spine','Hips',.1);make('Chest','Spine',.25);make('Head','Chest',.4)
+  for(const [s,x] of [['L',-.2],['R',.2]]){make('Arm'+s,'Chest',.3,x);make('Fore'+s,'Arm'+s,-.28);make('Hand'+s,'Fore'+s,-.25)}
+  const reset=(arm=-.1,fore=.145)=>{
+    for(const b of Object.values(bones))b.rotation.set(0,0,0)
+    for(const s of ['L','R']){bones['Arm'+s].rotation.x=arm;bones['Fore'+s].rotation.x=fore}
+  }
+  reset()
+  return {bones,reset}
+}
+const free={seated:false,walking:false,strides:true}
+function stage(leading,strength=.8){
+  const row={lead:{leading,strength}},npc=rig(),m=motion(()=>row.lead,()=>2**31)
+  let n=0
+  return {m,npc,force(leading,strength=.8){row.lead={leading,strength}},
+    step(count=1,s=free,arm,fore){
+      for(let i=0;i<count;i++){npc.reset(arm,fore);m.draw('a',npc,s,++n*frame)}
+      return npc.bones
+    },at:()=>n*frame}
+}
+test('a new feeling eases from the angles on the body and never snaps',()=>{
+  const w=stage(undefined,0)
+  w.step(2);w.force('sad');near(w.step(27).Head.rotation.x,-.14);near(w.step(27).Head.rotation.x,-.28)
+  w.force(undefined,0);near(w.step(27).Head.rotation.x,-.14)
+  const names=['Spine','Chest','Head','ArmL','ForeL','ArmR','ForeR'],read=b=>names.map(k=>b[k].rotation.x)
+  let old=read(w.step()),largest=0
+  for(const next of [...feelings,...feelings.toReversed()]){
+    w.force(next)
+    for(let i=0;i<13;i++){const now=read(w.step(1,{...free,walking:true}));largest=Math.max(largest,...now.map((v,j)=>Math.abs(v-old[j])));old=now}
+  }
+  assert.ok(largest<.05&&largest>.01,String(largest))
+})
+test('people who come into view already hold their feeling',()=>{
+  const w=stage('sad')
+  near(w.step().Head.rotation.x,-.28)
+  w.force('angry');w.step(3)
+  const {m,npc}=w
+  npc.reset();m.draw('a',npc,free,9);near(npc.bones.ForeL.rotation.x,.145+.45)
+})
+test('a yielded body starts again from neutral',()=>{
+  const w=stage('angry')
+  w.step(3);w.m.release('a',w.at()+frame)
+  assert.equal(w.m.read('a').yielded,true);assert.equal(w.m.read('a').angles.fore,0)
+  const {npc,m}=w
+  npc.reset();m.draw('a',npc,free,w.at()+2*frame);assert.ok(npc.bones.ForeL.rotation.x-.145<.01)
+  npc.reset();for(let i=3;i<28;i++){npc.reset();m.draw('a',npc,free,w.at()+i*frame)}
+  near(npc.bones.ForeL.rotation.x,.145+.45,1e-3)
+})
+test('movements keep the counted times and wait for a clear feeling',()=>{
+  const at=(k,t)=>movement(k,t)
+  near(at('scared',.18)[0],.5);near(at('scared',1.38)[0],.5);near(at('scared',1.74)[0],-.5)
+  near(at('scared',2.94)[0],-.5);near(at('scared',3.12)[0],0);near(at('scared',5)[0],0)
+  near(at('angry',.425)[2],.45);near(at('angry',1.275)[2],.45);assert.equal(at('angry',2)[2],0);assert.equal(at('angry',.4)[1],0)
+  near(at('excited',.4)[1],.6);near(at('excited',1.2)[2],.6)
+  const w=stage('scared',.3)
+  w.step(200);assert.equal(w.m.cycle('a'),undefined)
+  w.force('angry');w.step(60,{...free,walking:true});assert.equal(w.m.cycle('a'),undefined)
+  w.step(60);assert.equal(w.m.cycle('a').kind,'angry')
+})
+test('an embarrassed person looks away and lets the ordinary look go',()=>{
+  const w=stage('embarrassed')
+  w.step(3);near(w.m.look('a'),1)
+  assert.ok(w.step(30,{...free,toward:.4}).Head.rotation.y<-.349);near(w.m.look('a'),0)
+  // Walking round the person never swings the head across.
+  assert.ok(w.step(5,{...free,toward:-.4}).Head.rotation.y<-.349)
+  near(w.step(30).Head.rotation.y,0)
+})
+test('seated hands stay where they rest',()=>{
+  const w=stage(undefined,0),s={...free,seated:true,strides:false}
+  const place=()=>['L','R'].flatMap(k=>{
+    w.npc.bones.Hips.updateWorldMatrix(false,true)
+    return w.npc.bones['Hand'+k].getWorldPosition(new Vector3()).toArray()
+  })
+  w.step(1,s,.63,1.03)
+  const before=place()
+  w.force('sad');w.step(60,s,.63,1.03)
+  near(w.npc.bones.Chest.rotation.x,-.14);near(w.npc.bones.Spine.rotation.x,0)
+  place().forEach((v,i)=>near(v,before[i],1e-9))
+})
+test('pace adds route time and leaves a held route alone',()=>{
+  const w=stage('sad'),route={time:5}
+  const go=(i,held=0)=>{const extra=w.m.pace('a',route,frame,i*frame);route.time+=extra+held;return extra}
+  assert.equal(go(1),0);near(go(2),-.18*frame);near(go(3,-frame),-.18*frame)
+  assert.equal(go(4),0);near(go(5),-.18*frame)
+  const back=w.m.claim('a','speed','gait')
+  assert.equal(w.m.claim('a','speed','other'),undefined)
+  near(go(6),0);back();assert.ok(Math.abs(go(7))<.18*frame/5)
+})
+test('expression is eased, and a claim stops the drawing only',()=>{
+  const {m,w}=world(),id='p0010',s=m.service
+  m.force(id,{sad:.8});near(s.expression(id).angles.head,-.28);near(s.expression(id).speed,.82)
+  const npc=rig()
+  m.body.draw(id,npc,free,1);m.force(id,{angry:.8})
+  for(let i=1;i<14;i++){npc.reset();m.body.draw(id,npc,free,1+i*frame)}
+  assert.ok(s.expression(id).angles.fore>.1&&s.expression(id).angles.fore<.44)
+  const back=s.claim(id,'posture','gait')
+  npc.reset();m.body.draw(id,npc,free,1+14*frame);near(npc.bones.Head.rotation.x,0);assert.ok(s.expression(id).angles.fore>.2)
+  back();m.stop();assert.equal(s.expression(id).e,0);assert.equal(s.claim(id,'posture','x'),undefined)
+  assert.equal(w.now,T)
 })

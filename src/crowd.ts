@@ -55,6 +55,9 @@ export class Crowd {
   flee=new Map<number,number>()
   greeting?:{id:number,time:number}
   selected:Resident[]=[]
+  /** Moods change how a resident carries themselves and how fast they walk. */
+  mood?:{pace(r:Resident,route:Stroll,elapsed:number):number,look(r:Resident):number,
+    pose(r:Resident,npc:Person,moving:number,toward:number|undefined,elapsed:number):void}
   coach?:{x:number,z:number,dx:number,dz:number,dt:number,y:number}
 
   phys:Physics
@@ -310,10 +313,16 @@ export class Crowd {
       if(f){
         s.x=f.x;s.y=f.y;s.z=f.z;s.a=f.a
       }else if(m){
+        const extra=this.mood?.pace(s,m,p.elapsed)??0
+        if(extra)m.time+=extra
         sample(m,p.elapsed)
         const b=this.coach
         if(b&&b.dt>0&&Math.abs(plan.floor(m.x,m.z)-b.y)<2.5){
-          clearCoach(m,b,()=>sample(m,p.elapsed),smooth)
+          clearCoach(m,b,()=>{
+            // A walker held by the coach stands still at any pace.
+            m.time-=extra
+            sample(m,p.elapsed)
+          },smooth)
         }
         s.x=m.x;s.z=m.z;s.a=m.a
       }
@@ -355,10 +364,11 @@ export class Crowd {
       if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
       npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,!!this.detailAt?.(s.x,s.z)||d<19,f?'walk':s.action,!f&&s.terrace!==undefined)
       if(f)reactionPose(npc,f,p.elapsed)
-      if(d<4.35&&Math.abs(p.y-s.y)<1.56&&(m||s.action==='counter'||s.action==='browse')){
-        const dif=wrap(Math.atan2(dx,dz)-s.a)
-        npc.bones.Head.rotation.y+=clamp(dif,-.65,.65)*(1-smooth(2.16,4.35,d))*(1-smooth(1.28,2.68,Math.abs(dif)))
+      const near=d<4.35&&Math.abs(p.y-s.y)<1.56,dif=near?wrap(Math.atan2(dx,dz)-s.a):undefined
+      if(dif!==undefined&&(m||s.action==='counter'||s.action==='browse')){
+        npc.bones.Head.rotation.y+=clamp(dif,-.65,.65)*(1-smooth(2.16,4.35,d))*(1-smooth(1.28,2.68,Math.abs(dif)))*(this.mood?.look(s)??1)
       }
+      this.mood?.pose(s,npc,q.moving,dif,p.elapsed)
       if(this.greeting?.id===s.id&&p.elapsed-this.greeting.time<1.72){
         const t=p.elapsed-this.greeting.time
         wave(npc,t)

@@ -41,7 +41,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
   const floor=(x:number,z:number)=>phys.height(x,z)
 
   let last=-1,lastSaved=-1,failed=false,preview=false,visible=0
-  const guard:{projectGrip?:(holder:Person)=>boolean,property?:()=>boolean,canSave:()=>boolean,resident?:(line?:string)=>Save['phase']}={canSave:()=>true}
+  const guard:{projectGrip?:(holder:Person)=>boolean,property?:()=>boolean,canSave:()=>boolean,resident?:(line?:string)=>Save['phase'],mood?:(actor:Person,moving:number)=>void}={canSave:()=>true}
   function save(){
     if(guard.property&&!guard.property())return false
     guard.resident?.()
@@ -337,6 +337,7 @@ export async function neighbours(scene:T.Scene,phys:Physics,p:Walker,life:Life,a
       const heading=walking?Math.atan2(old.x-q.x,old.z-q.z):d<5?Math.atan2(q.x-p.x,q.z-p.z):i>1?2.06:.4
       const y=floor(q.x,q.z)
       a.pose({...q,y,heading,moving:+walking,phase:p.elapsed*5.6,elapsed:p.elapsed+i,grounded:true,running:0,land:0,vy:0},floor)
+      guard.mood?.(a,+walking)
       walkers.push({...q,y,a:heading,route:{speed:1.42,moving:+walking}})
     })
     const holder=s.inventory.books==='player'?avatar:s.inventory.books==='p0001'?actors[0]:undefined

@@ -1,8 +1,8 @@
 // Feelings that rise with events, fade by the clock and are remembered through
 // resident-model. design/specs/moods-and-emotions.md
-import type {Change,Residents} from '../resident-model/index.ts'
+import {seed,type Change,type Residents} from '../resident-model/index.ts'
 import {bored,exams,fade,hour,lovely,novelty,period,pleasant,shiftMinute,since,student,type Calendar,type Exams} from './background.ts'
-import {posture} from './posture.ts'
+import {motion,posture,type Lead,type Part} from './posture.ts'
 
 export const provider='moods-and-emotions'
 /** The order is shared with the facial item and settles ties. */
@@ -91,8 +91,9 @@ export type Mood=Readonly<Strengths&{instant:number,revision:number,step:boolean
 type Listener=(mood:Mood)=>void
 type Day={key:string,alive:boolean,factor:number,exam:Exams,happy:number,bored:number}
 type State={entries:Map<string,Entry>,revision:number,step:boolean,changedAt:number|null,leading?:Feeling,
-  day?:Day,exam?:Exams['state'],unsaved?:boolean}
+  day?:Day,exam?:Exams['state'],unsaved?:boolean,lead?:Lead&{second:number,revision:number,generation:number}}
 type Note={kind:'event'|'leader'|'write'|'diagnostic',instant:number,[field:string]:unknown}
+const nobody:Lead=Object.freeze({strength:0})
 const none=()=>Object.fromEntries(feelings.map(n=>[n,0])) as Strengths
 
 export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscribe'|'current'>,src:Sources,saved?:unknown,checkpoint=()=>{}){
@@ -133,6 +134,24 @@ export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscrib
       if(old!==id&&!listeners.has(old)&&!dirty.has(old)&&!forced.has(old)&&!modifiers.has(old)&&!row.unsaved){states.delete(old);break}
     return s
   }
+
+  /** The leading feeling now. A fade is slow, so it is read once a second. */
+  function lead(id:string):Lead{
+    const s=stopped?undefined:state(id)
+    if(!s)return nobody
+    const now=src.now(),at=Math.floor(now/1000),old=s.lead
+    if(old?.second===at&&old.revision===s.revision&&old.generation===generation)return old
+    settle(id,s,false)
+    const strength=s.leading?strengths(id,s,now)[s.leading]:0
+    // An unchanged feeling keeps its object, so nobody works on it again.
+    if(old&&old.leading===s.leading&&old.strength===strength){
+      old.second=at;old.revision=s.revision;old.generation=generation
+      return old
+    }
+    s.lead={leading:s.leading,strength,second:at,revision:s.revision,generation}
+    return s.lead
+  }
+  const body=motion(lead,seed)
 
   // The exam period and the time of day are the same for everybody.
   let shared:{key:number,minute:number,date:string,period:ReturnType<typeof period>}|undefined
@@ -326,24 +345,25 @@ export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscrib
         if(set?.delete(token)&&!set.size)listeners.delete(id)
       }
     },
-    /** What the body should express. Nothing draws it until milestone 2. */
+    /** What the body expresses: eased for people on screen, held for others. */
     expression(id:string){
-      const s=stopped?undefined:state(id)
-      if(!s)return Object.freeze({...posture(undefined,0),yielded:false})
-      settle(id,s,false)
-      const mood=strengths(id,s,src.now())
-      return Object.freeze({...posture(s.leading,s.leading?mood[s.leading]:0),yielded:!!src.yielded?.(id)})
-    }
+      const {leading,strength}=lead(id),yielded=!stopped&&!!src.yielded?.(id),drawn=stopped?undefined:body.read(id)
+      const held=posture(leading,strength)
+      if(yielded)return Object.freeze({...posture(undefined,0),leading,e:held.e,yielded})
+      return Object.freeze({...held,...drawn&&{angles:drawn.angles,speed:drawn.speed},yielded})
+    },
+    /** A later owner draws one part itself. Undefined when someone else has it. */
+    claim(id:string,part:Part,owner:string){return stopped||!person(id)?undefined:body.claim(id,part,owner)}
   })
   const offRecords=r.subscribe(undefined,e=>{
-    if(e.producer!==provider)for(const id of e.ids){const s=states.get(id);if(s)s.day=undefined}
+    if(e.producer!==provider)for(const id of e.ids){const s=states.get(id);if(s)s.day=s.lead=undefined}
   })
   let sky=''
-  return {service,flush,feel,soothe,on,
+  return {service,flush,feel,soothe,on,body,
     /** Late facts such as a changed trait take effect at the next read. */
     refresh(id?:string){
       if(id===undefined)generation++
-      else{const s=states.get(id);if(s)s.day=undefined}
+      else{const s=states.get(id);if(s)s.day=s.lead=undefined}
     },
     update(){
       if(stopped)return
@@ -375,7 +395,7 @@ export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscrib
     save:()=>({version:1,warmDays:[...warmDays]}),
     stop(){
       flush()
-      stopped=true;offRecords()
+      stopped=true;offRecords();body.clear()
       states.clear();listeners.clear();modifiers.clear();forced.clear();dirty.clear();made.clear()
     },
     // Test controls.
@@ -395,7 +415,7 @@ export function moods(r:Pick<Residents,'get'|'facts'|'commit'|'serial'|'subscrib
     },
     reset(){
       const held=[...forced.keys()]
-      forced.clear();warmDays=[];generation++
+      forced.clear();warmDays=[];generation++;body.reset()
       for(const [id,list] of made){
         const s=state(id)
         if(!s)continue
