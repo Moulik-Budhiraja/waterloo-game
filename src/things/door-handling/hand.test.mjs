@@ -1,0 +1,160 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createCanvas} from '@napi-rs/canvas'
+import {Vector3} from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {Person} from '../../people.ts'
+import {Bounds,Walker} from '../../physics.ts'
+import {choose,follow,reachLayer} from './hand.ts'
+import {rate} from './hinge.ts'
+import {fixture} from './district-fixture.mjs'
+
+async function student(){
+  const original=globalThis.document
+  globalThis.document={createElement:()=>createCanvas(96,96)}
+  try{
+    const bytes=readFileSync('public/assets/student.glb')
+    const model=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
+    const actor=new Person(model.scene)
+    actor.body=await actor.bindings.bindBody('student',1,actor.model,37,new AbortController().signal)
+    return actor
+  }finally{globalThis.document=original}
+}
+// A shop door in a wall. The wall strips are the ones Physics lays either
+// side of an opening, 105 mm in radius and ending at its edges.
+async function shop(width,extra=()=>{},x=width<1.5?width/2-.35:0,height=2.3){
+  const walls=new Bounds()
+  for(const s of [-1,1])walls.line([s*width/2,0],[s*3,0],.105,-1,5)
+  extra(walls)
+  const f=fixture({width,height,single:width<1.5},undefined,undefined,walls),actor=await student()
+  const p=Object.assign(new Walker(),{x,y:0,z:.7,heading:0,elapsed:1,grounded:true})
+  f.ctx.player=p;f.ctx.avatar=actor
+  const get=f.ctx.get
+  f.ctx.get=id=>id==='inventory-and-ownership'?{held:()=>[]}:get(id)
+  f.enter()
+  const pose=()=>{actor.pose(p,()=>0);actor.group.updateWorldMatrix(true,true)}
+  pose()
+  const leaves=f.world.audit('Waterloo').map(({key})=>f.world.district.find(key))
+  const reach=(l,pitch=-.15)=>choose(f.ctx,l,{lens:new Vector3(p.x,1.6,2.5),ray:new Vector3(0,pitch,-1).normalize()})
+  // Tap E and run frames as the host does. Movement, then physics, then the hand.
+  const tap=(l,frames,each=()=>{},pitch)=>{
+    Object.assign(f.ctx.physics,{move:(x,z,y,dx,dz)=>[x+dx,z+dz],roof:()=>9})
+    const {choice,aim}=reach(l,pitch),offer=f.world.offer(l,choice,aim),{provider}=f.world
+    const handle={serial:1,device:'test',winner:offer,metadata:offer.metadata,signal:new AbortController().signal,report:()=>true}
+    assert.equal(provider.begin(handle,offer),'pending')
+    provider.release(handle,.05,true)
+    for(let i=0;i<frames;i++){
+      p.elapsed+=1/60
+      f.world.prepare(1/60,0);f.solver.advance(1/60);pose();f.world.update()
+      each(i)
+    }
+  }
+  return {...f,p,pose,leaves,reach,tap}
+}
+
+test('a narrow shop door offers its pull beside the wall, a wall across the handle still blocks it',async()=>{
+  for(const width of [.94,1.09]){
+    const f=await shop(width)
+    const fit=f.reach(f.leaves[0])
+    assert(fit?.choice.pull,'Pull on a '+width+' m door')
+    f.close()
+  }
+  for(const z of [.16,.3]){
+    const f=await shop(.94,walls=>walls.line([-2,z],[2,z],.02,0,3))
+    assert.equal(f.reach(f.leaves[0]),undefined,'Wall '+z+' m in front')
+    f.close()
+  }
+})
+test('the hand stays on the pull through the first frames of a swing at 20 to 120 fps',async()=>{
+  for(const width of [.94,1.89])for(const fps of [20,30,60,120]){
+    const f=await shop(width),{p}=f
+    const [l,fit]=f.leaves.map(l=>[l,f.reach(l)]).find(row=>row[1])
+    const layer=reachLayer(f.ctx,l,fit.choice,'test')
+    assert(layer)
+    // Finish the short step into the stance the reach asked for.
+    const [x,,z]=fit.choice.stance
+    Object.assign(p,{x,z});p.elapsed+=.3;f.pose()
+    assert(follow(layer),'Contact')
+    Object.assign(l,{operator:'player',motion:'stroke',speed:rate(1)})
+    for(let i=1;i<=.2*fps;i++){
+      // Physics takes 120 steps a second whatever the frame rate. The
+      // controller steps back with a tapped pull.
+      p.z+=2.5/fps;f.run(120/fps);f.pose()
+      assert(l.q>i/fps/.48-1e-6)
+      assert(follow(layer),width+' m at '+fps+' fps, frame '+i)
+    }
+    f.close()
+  }
+})
+test('one tap swings a single of any width clear of the student and leaves them facing the way in',async()=>{
+  // Start on either side of the handle, which sits 0.125 m in from the edge.
+  for(const width of [.94,1.06,1.14,1.28,1.45])for(const beside of [-.225,.1]){
+    const f=await shop(width,undefined,width/2-.125+beside),[l]=f.leaves
+    let gap=Infinity
+    f.tap(l,60,()=>{gap=Math.min(gap,l.distance({id:'player',x:f.p.x,y:0,z:f.p.z,r:.30,h:1.74}))})
+    assert.equal(l.q,1,width+' m door fully open')
+    assert(gap>-.001,width+' m door stays off the student')
+    assert(!f.events.some(e=>e.event==='blocked'))
+    // Straight ahead, a 0.29 m body has to miss both 0.105 m wall ends.
+    assert(Math.abs(f.p.x)<width/2-.395,width+' m door, student at '+f.p.x.toFixed(2))
+    f.close()
+  }
+})
+test('one tap on either leaf of a pair leaves the student facing the gap beside the closed leaf',async()=>{
+  // The narrowest shop pair is 1.50 m and leaves 32 mm either side.
+  for(const width of [1.5,1.54,1.89,2.4])for(const x of [-.2,0,.2]){
+    const f=await shop(width,undefined,x),l=f.leaves.find(l=>f.reach(l))
+    f.tap(l,60)
+    assert.equal(l.q,1,width+' m pair fully open')
+    // Clear of the other leaf's edge and of the wall end, by 20 mm.
+    const u=(f.p.x-l.pivot[0])*l.sign
+    assert(u>.395+.02&&u<l.width-.29-.02,width+' m pair from '+x+', student '+u.toFixed(3)+' m from the hinge')
+    f.close()
+  }
+})
+test('every pull on offer opens, wherever the student stands and however far they turn to reach it',async()=>{
+  for(const width of [.94,1.11,1.26,1.55]){
+    let offers=0
+    for(const x of [-.6,-.5,-.1,0,.1,.2,.3,.4,.5,.6])for(const z of [.45,.55]){
+      const f=await shop(width,undefined,x)
+      f.p.z=z;f.pose()
+      const l=f.leaves.find(l=>f.reach(l))
+      if(l){
+        offers++;f.tap(l,60)
+        assert.equal(l.q,1,width+' m door from '+x+', '+z+': '+f.events.map(e=>e.event).join(' '))
+      }
+      f.close()
+    }
+    assert(offers>7,offers+' offers on a '+width+' m door')
+  }
+})
+test('a hand rising to a high grip stays in front of the leaf',async()=>{
+  // The pulls on a tall campus entrance reach 1.42 m.
+  for(const width of [.94,1.55]){
+    const f=await shop(width,undefined,undefined,2.8),l=f.leaves.find(l=>f.reach(l,-.05))
+    assert(f.reach(l,-.05).choice.height>1.38)
+    let near=Infinity
+    f.tap(l,60,i=>{
+      const at=i<17&&f.world.attempt?.layer.results[0]?.actual
+      if(at)near=Math.min(near,at.elements[14])
+    },-.05)
+    // The face of the stile is at 50 mm. Leave a centimetre.
+    assert(near>.06,'Hand '+near.toFixed(3)+' m out')
+    assert.equal(l.q,1,width+' m door')
+    f.close()
+  }
+})
+test('the clearance test keeps the solid leaf, corners and rails included, off the controller capsule',async()=>{
+  const f=await shop(1.11),[l]=f.leaves,body={id:'player',y:0,r:.30,h:1.74}
+  for(const [tip,stand] of [[l.width,0],[l.width-.125,.071],[.05,-.041],[l.width-.05,-.041]])for(let i=0;i<72;i++){
+    const a=i*Math.PI/36,at=r=>{const [x,z]=l.point(tip+r*Math.cos(a),stand+r*Math.sin(a));return {x,z}}
+    // Walk in from outside to where the leaf reports contact.
+    let lo=0,hi=1.5
+    for(let k=0;k<40;k++){const r=(lo+hi)/2;if(l.distance({...body,...at(r)})>0)hi=r;else lo=r}
+    const {x,z}=at(hi)
+    const hits=f.solver.overlap({kind:'capsule',radius:.29,halfLength:.58},{position:[x,.87,z]},{owner:'door-handling'})
+    assert.equal(hits.length,0,'Solid '+hits[0]?.part+' inside the capsule at '+tip.toFixed(2)+', '+i*5+' degrees')
+  }
+  f.close()
+})
