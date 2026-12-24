@@ -1,4 +1,4 @@
-// From source: node tools/things/sports-rules/check.mjs 2 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
+// From source: node tools/things/sports-rules/check.mjs 3 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join,sep,dirname,extname} from 'node:path'
@@ -8,7 +8,7 @@ import {chromium} from 'playwright-core'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 
-assert.equal(process.argv[2],'2','Milestone 2 is built, and its run repeats the trials of milestone 1')
+assert.equal(process.argv[2],'3','Milestone 3 is built, and its run repeats the trials of milestones 1 and 2')
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -406,7 +406,7 @@ try{
     await go(0,95)
     for(let i=0;i<80&&!(await own()).n;i++){await step(page,.1);await page.waitForTimeout(100)}
     await step(page,.5);out.start=await own()
-    assert.equal(out.start.n,6,JSON.stringify(await page.evaluate(()=>[sports.air(),walk.info(),walk.waterloo.value.minute])));assert.equal(out.start.s.id.startsWith('park-court/'),true)
+    assert.equal(out.start.n,8,JSON.stringify(await page.evaluate(()=>[sports.air(),walk.info(),walk.waterloo.value.minute])));assert.equal(out.start.s.id.startsWith('park-court/'),true)
     assert.deepEqual(await prompts(),[0,0,0,0])
     await step(page,20);await go(0,8.5);await step(page,.4)
     await shoot(page,'8-park')
@@ -447,7 +447,7 @@ try{
     assert(gone[0]>160,JSON.stringify(gone));assert.deepEqual([gone[1],await prompts()],[0,[1,1,1,1]],JSON.stringify(gone))
     await go(0,95);await step(page,.6)
     const back=await own()
-    assert.deepEqual([back.n,back.s.id,back.s.score.a>=before.s.score.a],[6,before.s.id,true])
+    assert.deepEqual([back.n,back.s.id,back.s.score.a>=before.s.score.a],[8,before.s.id,true])
     const left=await page.evaluate(()=>{walk.things.stop();return {n:sports.owned().length,balls:walk.scene.getObjectsByProperty('name','basketball').length}})
     assert.deepEqual(left,{n:0,balls:0});assert.deepEqual(await prompts(),[1,1,1,1])
     return out
@@ -464,15 +464,221 @@ try{
       }
     },until)
     const before=await play('score')
-    assert(before.n===6&&before.score.a+before.score.b>=2,JSON.stringify(before))
+    assert(before.n===8&&before.score.a+before.score.b>=2,JSON.stringify(before))
     await step(page,12)
     await arrive()
     const after=await play('game')
-    assert.deepEqual([after.id,after.line,after.n],[before.id,before.line,6]);assert(after.score.a>=before.score.a&&after.score.b>=before.score.b)
+    assert.deepEqual([after.id,after.line,after.n],[before.id,before.line,8]);assert(after.score.a>=before.score.a&&after.score.b>=before.score.b)
     await step(page,25)
     const on=await page.evaluate(()=>({restarts:sports.marks().filter(m=>m.kind==='restart').length,known:sports.bodies().every(b=>b.known&&b.drawn)}))
     assert(on.restarts>=1&&on.known,JSON.stringify(on))
     return {before,after,on}
+  })
+  // Milestone 3: the player in the park game. Keys are real key presses.
+  const at=(u,v)=>[727.26+.8648*u+.5021*v,444.91-.5021*u+.8648*v]
+  const stand=(page,u,v,yaw=.526)=>page.evaluate(async([x,z,yaw])=>{
+    if(!await walk.go(x,z,yaw,.1))throw Error('No way')
+    await walk.streaming.drain();walk.update(.05,true)
+  },[...at(u,v),yaw])
+  const where=page=>page.evaluate(()=>{const {x,z}=walk.info(),dx=x-727.26,dz=z-444.91;return {u:dx*.8648-dz*.5021,v:dx*.5021+dz*.8648}})
+  const queue=page=>page.evaluate(()=>({...sports.queue(),said:sports.said(),prompt:sports.prompt(),phase:sports.parkState()?.phase,line:sports.parkState()?.line}))
+  /** The shipped game, found on the way in, with the player at the sideline view. */
+  async function park(page){
+    await page.evaluate(()=>{for(let i=0;i<320;i++)walk.step(.05);sports.park(true)});await step(page,1)
+    await stand(page,0,95)
+    for(let i=0;i<80&&!(await page.evaluate(()=>sports.owned().length));i++){await step(page,.1);await page.waitForTimeout(100)}
+    await step(page,20);await stand(page,0,8.5);await step(page,.3)
+  }
+  async function press(page){await page.keyboard.down('e');await step(page,.05);await page.keyboard.up('e')}
+  /** Turn towards a court point and hold W until there. */
+  async function walkTo(page,u,v,near=.45,most=400){
+    const [x,z]=at(u,v)
+    await page.keyboard.down('w')
+    const r=await page.evaluate(([x,z,near,most])=>{
+      let i=0
+      for(;i<most;i++){
+        const p=walk.info()
+        if(Math.hypot(x-p.x,z-p.z)<near)break
+        walk.chase.yaw=Math.atan2(p.x-x,p.z-z);walk.step(.05)
+      }
+      return i*.05
+    },[x,z,near,most])
+    await page.keyboard.up('w');await step(page,.05)
+    return r
+  }
+  const face=(page,u,v)=>page.evaluate(([x,z])=>{const p=walk.info();walk.chase.yaw=Math.atan2(p.x-x,p.z-z);walk.p.heading=walk.chase.yaw;walk.step(.05);walk.step(.05)},at(u,v))
+  await visit('8-join',async page=>{
+    const out={}
+    await park(page)
+    out.start=await queue(page)
+    assert.deepEqual([out.start.phase==='live'||out.start.phase==='dead',out.start.groups.map(g=>g.length),out.start.prompt],[true,[2],'Call next'],JSON.stringify(out.start))
+    await shoot(page,'8-join-prompt')
+    await press(page);await step(page,.5)
+    const early=await queue(page);await step(page,.1);const now=await queue(page)
+    assert.deepEqual([early.said,early.groups.at(-1),now.said.length,now.said[0].id,now.prompt],[[],['player'],1,'sports-rules.court.next','Leave the queue'],JSON.stringify([early,now]))
+    await shoot(page,'8-join-reply',false)
+    out.reply=now.said[0]
+    for(let i=0;i<120&&(await queue(page)).phase!=='final';i++)await page.evaluate(()=>{for(let i=0;i<200&&sports.parkState().phase!=='final';i++)walk.step(.05)})
+    const final=await page.evaluate(()=>sports.parkState())
+    assert.equal(final.phase,'final')
+    await step(page,3.2)
+    const picked=await queue(page),won=final.line[final.winner].active,lost=final.line[final.winner==='a'?'b':'a'].active
+    const [mine,rest]=picked.sides.a.includes('player')?[picked.sides.a,picked.sides.b]:[picked.sides.b,picked.sides.a]
+    assert(mine.includes('player'),JSON.stringify(picked));assert.deepEqual([...rest].sort(),[...won].sort());assert(!lost.some(p=>[...mine,...rest].includes(p)))
+    assert.equal(picked.said.at(-1).id,'sports-rules.court.picked');assert(picked.call>59)
+    out.final={score:final.score,winner:final.winner,sides:picked.sides,said:picked.said.at(-1)}
+    await step(page,8);await shoot(page,'8-join-picked')
+    out.walk=await walkTo(page,2.5,0,.6)
+    const on=await queue(page)
+    assert(on.playing&&on.own,JSON.stringify(on))
+    // Teammates come on, and the ball goes to a defender and to the player.
+    out.check=await page.evaluate(()=>{
+      let from,t=0,shown=false
+      for(;t<40&&sports.parkState().phase!=='live';t+=.05){walk.step(.05);if(from===undefined&&sports.queue().check.stage)from=t}
+      return {total:t,took:t-from,by:sports.ball().by}
+    })
+    assert(out.check.by==='player'&&out.check.took>=.95&&out.check.took<=5.1,JSON.stringify(out.check))
+    await step(page,.3);await face(page,12.4,0);await shoot(page,'8-join-ball')
+    const mate=(await page.evaluate(()=>sports.bodies().filter(b=>b.side===sports.queue().own.side)))[0]
+    await face(page,mate.u,mate.v)
+    out.prompt=(await queue(page)).prompt
+    assert(/^Pass to [A-Z]/.test(out.prompt),out.prompt)
+    await press(page);await page.evaluate(()=>{for(let i=0;i<60&&sports.ball().mode!=='pass';i++)walk.step(1/60)})
+    assert.equal((await page.evaluate(()=>sports.ball().mode)),'pass')
+    await shoot(page,'8-join-pass',false)
+    // Run to an open place that a teammate has, and time from the moment it is the nearest until it is free.
+    // Only an attack that lasts until then counts, so this waits for one.
+    const tries=[]
+    for(let i=0;i<40&&!tries.some(t=>t.free!==undefined);i++){
+      const ready=await page.evaluate(()=>{
+        const q=()=>sports.queue(),mine=()=>sports.bodies().filter(b=>b.side===q().own.side)
+        for(let i=0;i<400;i++){
+          const holder=mine().find(b=>b.id===sports.ball().by),other=mine().find(b=>b.id!==holder?.id)
+          // Early in an attack there is time to get there.
+          if(holder&&sports.parkState().phase==='live'&&!q().own.held&&Math.abs(holder.u)<8)return {n:other.spot,side:q().own.side}
+          walk.step(.05)
+        }
+      })
+      if(!ready)continue
+      const spots=[[5.251,0],[6.717,4.015],[6.717,-4.015]].map(p=>p.map(x=>ready.side==='a'?x:-x))
+      await page.keyboard.down('Shift');await page.keyboard.down('w')
+      tries.push(await page.evaluate(([spots,n])=>{
+        const q=()=>sports.queue(),mine=()=>sports.bodies().filter(b=>b.side===q().own.side),to=spots[n],gap=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+        const world=([u,v])=>[727.26+.8648*u+.5021*v,444.91-.5021*u+.8648*v]
+        let near,t=0
+        for(;t<9;t+=.05){
+          const s=sports.parkState(),ball=sports.ball(),own=q().own,me=[own.u,own.v]
+          const attack=s.phase==='live'&&(ball.by==='player'||mine().some(b=>b.id===ball.by||b.id===ball.to)||ball.to==='player')
+          if(!attack)return {n,lost:t}
+          if(near===undefined&&spots.every((p,i)=>i===n||gap(p,me)>=gap(to,me)))near=t
+          if(near!==undefined&&!mine().some(b=>b.spot===n||gap([b.u,b.v],to)<1))return {n,near,free:t-near,own:own.spot,gap:gap(me,to)}
+          const p=walk.info(),[x,z]=world(to)
+          if(gap(me,to)>.5)walk.chase.yaw=Math.atan2(p.x-x,p.z-z)
+          walk.step(.05)
+        }
+        return {n,late:t}
+      },[spots,ready.n]))
+      await page.keyboard.up('w');await page.keyboard.up('Shift')
+    }
+    out.share=tries
+    await shoot(page,'8-join-share')
+    const shared=tries.at(-1)
+    assert(shared?.free<=1.5&&shared.own===shared.n&&!tries.some(t=>t.late),JSON.stringify(tries))
+    // Play until somebody scores. With the ball the player goes for the rim.
+    const before=await page.evaluate(()=>sports.parkState().score)
+    let shots=0
+    for(let i=0;i<400;i++){
+      const q=await page.evaluate(before=>{
+        const s=()=>sports.parkState().score,same=()=>s().a===before.a&&s().b===before.b
+        for(let i=0;i<20&&same()&&!sports.queue().own.held;i++)walk.step(.05)
+        return {same:same(),score:s(),held:sports.queue().own.held,live:sports.parkState().phase==='live',side:sports.queue().own.side}
+      },before)
+      if(!q.same){out.score=q.score;break}
+      if(q.held&&q.live){
+        const u=q.side==='a'?12.45:-12.45
+        await walkTo(page,u*.72,0,.5,60);await face(page,u,0)
+        const p=(await queue(page)).prompt
+        if(p==='Shoot'){
+          await press(page);shots++
+          if(shots===1){await step(page,.15);await shoot(page,'8-join-shoot',false)}
+        }
+        await step(page,1)
+      }else await step(page,.2)
+    }
+    assert(out.score,'no score');out.shots=shots
+    await shoot(page,'8-join-score')
+    return out
+  })
+  await visit('9-away',async page=>{
+    const out={}
+    await park(page);await press(page);await step(page,1)
+    assert.deepEqual((await queue(page)).groups.at(-1),['player'])
+    await stand(page,0,48.5)
+    // The next game must not call the player in the meantime, so the people already waiting come first.
+    const long=await page.evaluate(()=>{
+      const has=()=>sports.queue().groups.flat().includes('player')||!!sports.queue().sides&&[...sports.queue().sides.a,...sports.queue().sides.b].includes('player')
+      let t=0
+      while(t<310&&has()){walk.step(.05);t+=.05}
+      return {t,said:sports.said().at(-1).id,away:sports.queue().away,games:sports.parkState().id}
+    })
+    out.long=long
+    assert(Math.abs(long.t-300)<.6&&long.said==='sports-rules.court.dropped',JSON.stringify(long))
+    await stand(page,0,8.5);await step(page,.3)
+    const back=await queue(page)
+    assert.deepEqual([back.groups.flat().includes('player'),back.prompt],[false,'Call next'],JSON.stringify(back))
+    await press(page);await step(page,1)
+    // The present game is given its last baskets, so that the player's own begins.
+    const game=await page.evaluate(()=>sports.win('a',dt=>walk.step(dt))?.phase)
+    assert.equal(game,'final')
+    await step(page,3.3);await walkTo(page,2.5,0,.6)
+    await page.evaluate(()=>{for(let i=0;i<800&&sports.parkState().phase!=='live';i++)walk.step(.05)})
+    const on=await queue(page)
+    assert(on.playing&&on.phase==='live',JSON.stringify(on))
+    await stand(page,0,23.5);await step(page,9.8)
+    const still=await queue(page);await shoot(page,'9-away-before',true);await step(page,.4)
+    const gone=await queue(page),side=on.own.side,i=on.line[side].active.indexOf('player')
+    assert.deepEqual([still.playing,gone.playing,gone.line[side].active.length,gone.line[side].active.includes('player'),gone.respect],[true,false,3,false,on.respect-1],JSON.stringify([on,still,gone]))
+    out.replaced={by:gone.line[side].active[i],said:gone.said.at(-1),respect:[on.respect,gone.respect],phase:gone.phase}
+    assert.equal(gone.said.at(-1).id,'sports-rules.court.left')
+    await step(page,6);await shoot(page,'9-away-after',true)
+    // The player walks on as before.
+    const a=await where(page);await walkTo(page,6,23.5,.5);const b=await where(page)
+    out.moved=b.u-a.u;assert(out.moved>5,JSON.stringify([a,b]))
+    await face(page,0,0);await step(page,.2)
+    out.six=await page.evaluate(()=>sports.bodies().map(b=>[b.id,b.drawn,b.u,b.v]))
+    assert(out.six.length===6&&out.six.every(b=>b[1]),JSON.stringify(out.six))
+    return out
+  })
+  // The same side wins three in a row on the shipped court. Two people are waiting, and in one of the trials the player calls next as well.
+  for(const groups of [2,1])await visit('10-stay-'+groups,async page=>{
+    await park(page)
+    let side='a',names
+    const rows=[]
+    for(let game=0;game<3;game++){
+      if(game===2&&groups===2){await stand(page,0,8.5);await step(page,.3);await press(page);await step(page,1)}
+      const r=await page.evaluate(side=>{
+        const waiting=sports.queue().groups,s=sports.win(side,dt=>walk.step(dt)),q=sports.queue()
+        return {id:s.id,waiting,won:s.line[side].active,lost:s.line[side==='a'?'b':'a'].active,winner:s.winner,score:s.score,wins:q.streak?.wins??0,groups:q.groups}
+      },side)
+      assert.equal(r.winner,side);names??=r.won
+      assert.deepEqual([...r.won].sort(),[...names].sort(),'the same three')
+      rows.push(r)
+      if(game===2&&groups===2){await step(page,3.2);await walkTo(page,2.5,0,.6)}
+      const next=await page.evaluate(old=>{for(let i=0;i<4000&&sports.parkState().id===old;i++)walk.step(.05);return sports.parkState()},r.id)
+      assert.notEqual(next.id,r.id)
+      r.next=next.line
+      side=['a','b'].find(k=>next.line[k].active.filter(p=>names.includes(p)).length===3)
+      if(game<2)assert(side,'the winners stay')
+    }
+    await step(page,10);await shoot(page,'10-stay-'+groups,true)
+    const last=rows[2],on=Object.values(last.next).flatMap(l=>l.active),after=await queue(page)
+    if(groups===2){
+      assert.deepEqual([last.wins,last.groups.at(-1)],[0,names],JSON.stringify(rows))
+      assert(!on.some(p=>names.includes(p))&&on.includes('player')&&last.waiting.flat().every(p=>on.includes(p)),'all three sit down')
+      assert.deepEqual(after.groups,[names])
+    }else{assert.equal(last.wins,3);assert(names.every(p=>on.includes(p)))}
+    // Before the last basket: the people who were waiting besides the game's own six.
+    return {names,rows:rows.map(({id,won,...r})=>r),waiting:after.groups}
   })
   await visit('5-cost',async page=>{
     const r=await page.evaluate(()=>{const idle=sports.timing(1800);sports.scene('feed-league',1);sports.pass(2);sports.feed([{kind:'restart',actor:'b1'}]);

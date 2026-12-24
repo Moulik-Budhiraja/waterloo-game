@@ -6,7 +6,8 @@ import {parks} from '../../../src/things/sports-rules/thing.ts'
 
 const five=k=>Array.from({length:7},(_,i)=>k+(i+1))
 let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people
-const statuses=[],waits=new Set(),seen=[]
+let resolver
+const statuses=[],waits=new Set(),seen=[],said=[]
 const place=()=>({world:'waterloo',x:basketball.x,y:ground.at(basketball.x,basketball.z),z:basketball.z,yaw:basketball.yaw,
   length:basketball.length,width:basketball.width})
 const now=()=>match.snapshot().instant
@@ -99,11 +100,11 @@ const api={
   air:()=>{const {precipitation,storm}=air.current();return {precipitation,storm,away:Math.hypot(game.player.x-basketball.x,game.player.z-basketball.z)}},
   run(){for(const b of court.field.bodies)court.field.order(b.id,{u:b.u+400,v:b.v,through:true})},
   /** Where the drawn residents are on the court, read back from the crowd. */
-  bodies(){
+  bodies(everyone=false){
     const c=court??park.court
-    return c?c.field.bodies.map(b=>{
+    return c?c.field.bodies.filter(b=>!b.self&&(everyone||!b.waits)).map(b=>{
       const id=c.numbers.get(b.id),g=game.people.guidance.get(id),r=game.people.selected.find(r=>r.id===id),p=c.into(g.x,g.z)
-      return {id:b.id,number:id,side:b.side,u:p.u,v:p.v,x:g.x,y:g.y,z:g.z,speed:b.speed,top:b.top,energy:b.energy,purpose:b.intent.purpose,action:g.action,
+      return {id:b.id,number:id,side:b.side,waits:b.waits,spot:b.spot,u:p.u,v:p.v,x:g.x,y:g.y,z:g.z,speed:b.speed,top:b.top,energy:b.energy,purpose:b.intent.purpose,action:g.action,
         moving:g.moving,running:g.running,drawn:!!r?.actor?.person.group.visible,known:residents.resolve('city',id)===b.id,bag:!!game.city.satchels.pool.some(o=>o.visible&&o.position.distanceTo(r?.actor?.person.group.position??o.position)<.01)}
     }):[]
   },
@@ -112,6 +113,25 @@ const api={
   marks:()=>structuredClone((court??park.court).field.marks),
   /** Give the park court back to the shipped game, or take it again. */
   park(on){court?.stop();court=undefined;park.hold(!on)},
+  /** The queue of the park court, and the player's own part in the game there. */
+  queue(){
+    const c=park.court,own=c?.field.bodies.find(b=>b.self)
+    return {...structuredClone(park.queue.book),sides:structuredClone(park.sides),call:park.call,playing:park.playing(),check:c&&{...c.field.check},
+      own:own&&{side:own.side,spot:own.spot,held:own.held,u:own.u,v:own.v,speed:own.speed,act:own.act?.kind??null}}
+  },
+  line(groups){park.queue.book.groups=structuredClone(groups)},
+  said:()=>structuredClone(said),
+  prompt:()=>resolver.current().interact?.label??null,
+  /** Baskets for one side of the shipped game, one whenever play is live, until it is won. */
+  win(side,step,most=20000){
+    const m=park.court.match
+    for(let i=0;i<most;i++){
+      const s=m.snapshot()
+      if(s.phase==='final')return s
+      if(s.phase==='live')m.event({source:'page',serial:(s.serials.page??0)+1,instant:s.instant,kind:'score',actor:s.line[side].active[0],data:{points:1}})
+      step(.05)
+    }
+  },
   parkState:()=>park.court&&structuredClone(park.court.match.snapshot()),
   owned:()=>[...game.people.guidance.keys()].filter(n=>n>=9.2e9),
   adopt(id){match=service.match(id);serial=match?.snapshot().serials.page??0;return !!match},
@@ -137,8 +157,12 @@ const api={
 }
 export function overlay(entries){
   return [...entries.map(item=>item.id!=='sports-rules'?item:{...item,async setup(ctx){return instance=await item.setup(ctx)}}),{
-    id:'sports-page',requires:['sports-rules','hud-core-readouts','localized-text-system','resident-model','environment-state'],
+    id:'sports-page',requires:['sports-rules','interaction-arbitration','hud-core-readouts','localized-text-system','resident-model','environment-state'],
     async setup(ctx){
+      resolver=ctx.get('interaction-arbitration')
+      const notify=ctx.city.notify
+      ctx.city.notify=function(t){said.push(typeof t==='string'?t:{id:t.key,text:text.resolve(t).text});return notify.call(this,t)}
+      ctx.onCleanup(()=>{ctx.city.notify=notify})
       game=ctx;residents=ctx.get('resident-model');air=ctx.get('environment-state')
       people=await roster(residents,ctx.city.workers,1)
       service=ctx.get('sports-rules');hud=ctx.get('hud-core-readouts');text=ctx.get('localized-text-system');ground=ctx.ground

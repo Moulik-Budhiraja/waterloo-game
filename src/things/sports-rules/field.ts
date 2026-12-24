@@ -12,20 +12,22 @@ const tau=1.1,gravity=9.81,halfLength=13.4,halfWidth=7
 export const hands={hold:[.36,1.02],shoot:[.34,1.901],pass:[.47,1.27],dribble:[.42,.93]} as const,sideways=.27
 const release={shoot:.25,pass:.18},follow={shoot:.84,pass:.45}
 
-export type Entry=Readonly<{id:string,side:Side,pace:number,basketball:number,stamina:number,scale?:number}>
+/** Somebody with `waits` stands at the benches for a later game, and `self` is moved by the person playing. */
+export type Entry=Readonly<{id:string,side:Side,pace:number,basketball:number,stamina:number,scale?:number,waits?:boolean,self?:boolean}>
 export type Purpose='handle'|'drive'|'spot'|'receive'|'mark'|'guard'|'fetch'|'rebound'|'rest'|'order'
 export type Intent={u:number,v:number,purpose:Purpose
   /** Run past the point without slowing for it. */
   through?:boolean,limit?:number,face?:{u:number,v:number}}
 export type Body={id:string,side:Side,scale:number,top:number,skill:number,stamina:number
   u:number,v:number,heading:number,vu:number,vv:number,speed:number,energy:number,phase:number,metres:number
-  intent:Intent,act:null|{kind:'shoot'|'pass',t:number,aim:{u:number,v:number},to?:string},spot:number,held:boolean}
+  intent:Intent,act:null|{kind:'shoot'|'pass',t:number,aim:{u:number,v:number},to?:string},spot:number,held:boolean
+  waits:boolean,self:boolean}
 type Point={u:number,v:number,h:number}
 export type Ball=Point&{spin:number,mode:'held'|'pass'|'shot'|'loose'
   by:string|null,to:string|null,t:number,time:number,from:Point,end:Point,made:boolean,points:number
   vu:number,vv:number,vh:number,slip:Point}
 export type Rules={phase:Phase,ball:Side|null,ready:number,at:number}
-export type Mark={kind:Kind|'rim',actor:string,at:number,u:number,v:number,h:number,made?:boolean,chance?:number,from?:number,near?:number}
+export type Mark={kind:Kind|'rim'|'check',actor:string,at:number,u:number,v:number,h:number,made?:boolean,chance?:number,from?:number,near?:number}
 export type Options={seed:number,entries:readonly Entry[]
   /** An earlier game by the same people, who start from where it left them. */
   from?:Pick<Field,'bodies'|'ball'>
@@ -42,6 +44,8 @@ export function openSpot(side:Side,n:number){
   const [r,k]=[[7.2,0],[7,35],[7,-35]][n%3],a=k*Math.PI/180
   return {u:hoop(side)-Math.sign(hoop(side))*r*Math.cos(a),v:r*Math.sin(a)}
 }
+/** Where the people waiting for a game stand: by turns at the two benches. */
+export const bench=(n:number)=>({u:(n%2?1:-1)*(6+Math.floor(n/2)*.95),v:8.5})
 const gap=(a:{u:number,v:number},b:{u:number,v:number})=>Math.hypot(a.u-b.u,a.v-b.v)
 /** Free flight from one point to another in a given time. */
 function flight(a:Point,b:Point,t:number,time:number):Point{
@@ -56,21 +60,32 @@ export function createField(options:Options){
     const b=options.from?.bodies.find(b=>b.id===id)
     return b&&{u:b.u,v:b.v,heading:b.heading,phase:b.phase,metres:b.metres,energy:b.energy}
   }
-  const bodies:Body[]=entries.map((e,i)=>{
-    const n=entries.slice(0,i).filter(x=>x.side===e.side).length,d=e.side==='a'?1:-1
+  const make=(e:Entry,i:number,n:number):Body=>{
+    const d=e.side==='a'?1:-1
     // Side a waits outside the arc with the ball, and side b stands between it and the rim.
     const spot=openSpot('a',n),u=e.side==='a'?spot.u-1.2:spot.u+1.6,v=e.side==='a'?spot.v:spot.v*.8
     return {id:e.id,side:e.side,scale:e.scale??1,top:topSpeed(e.pace),skill:e.basketball,stamina:e.stamina,
       u,v,heading:d>0?0:Math.PI,vu:0,vv:0,speed:0,energy:1,phase:i*1.7,metres:0,
-      intent:{u,v,purpose:'spot'},act:null,spot:n,held:false,...pose(e.id)}
+      intent:{u,v,purpose:'spot'},act:null,spot:n%3,held:false,waits:!!e.waits,self:!!e.self,...pose(e.id)}
+  }
+  const bodies:Body[]=entries.map((e,i)=>{
+    const b=make(e,i,entries.slice(0,i).filter(x=>x.side===e.side&&!x.waits===!e.waits).length)
+    if(b.waits&&!pose(b.id))Object.assign(b,bench(entries.slice(0,i).filter(x=>x.waits).length),{heading:-Math.PI/2})
+    return b
   })
   const at=(id:string|null)=>bodies.find(b=>b.id===id)
+  /** Those in the game now. The player counts while they are near the court. */
+  let team:Body[]=[]
+  const gather=()=>{team=bodies.filter(b=>!b.waits&&!(b.self&&!guest))}
   const zero=():Point=>({u:0,v:0,h:0})
   const ball:Ball={u:0,v:0,h:0,spin:0,mode:'held',by:null,to:null,t:0,time:1,from:zero(),end:zero(),made:false,points:1,
     vu:0,vv:0,vh:0,slip:zero()}
   const orders=new Map<string,Intent>(),marks:Mark[]=[]
   let time=0,thinkAt=0,since=0,possession=0,attack:Side|null=null,plan:'bring'|'drive'='bring',driveFrom=0,marker:string|null=null
-  let guest:{u:number,v:number}|null=null,check=1.2+1.8*rng()
+  let guest:{u:number,v:number,heading?:number}|null=null,sharing=0,call=0,begun=false
+  // The ball goes to a defender and back before the first restart.
+  const check={stage:0,after:.4+.8*rng(),since:0,hold:.35+.6*rng(),from:'',to:'',side:'a' as Side}
+  gather()
 
   const note=(kind:Mark['kind'],actor:string,p:Point,more:Partial<Mark>={})=>{
     marks.push({kind,actor,at:time,u:p.u,v:p.v,h:p.h,...more})
@@ -100,34 +115,39 @@ export function createField(options:Options){
   }
   function begin(side:Side){
     if(attack===side)return
-    attack=side;possession=time;plan='bring'
+    attack=side;sharing=0;possession=time;plan='bring'
     // Each attacker keeps one open place until the ball changes hands.
-    const mine=bodies.filter(b=>b.side===side),free=mine.map((_,i)=>i)
-    for(const b of [...mine].sort((x,y)=>Number(y.held)-Number(x.held)||(x.id<y.id?-1:1))){
+    const mine=team.filter(b=>b.side===side),free=[0,1,2,3,4].slice(0,Math.max(3,mine.length))
+    // Whatever place the player is nearest is theirs, and the others share the rest.
+    for(const b of [...mine].sort((x,y)=>Number(y.self)-Number(x.self)||Number(y.held)-Number(x.held)||(x.id<y.id?-1:1))){
       const n=free.reduce((m,i)=>gap(openSpot(side,i),b)<gap(openSpot(side,m),b)?i:m,free[0])
       b.spot=n;free.splice(free.indexOf(n),1)
     }
   }
   const nearest=(list:readonly Body[],p:{u:number,v:number},keep?:string|null)=>
     list.reduce<Body|undefined>((m,b)=>!m||gap(b,p)-(b.id===keep?.4:0)<gap(m,p)-(m.id===keep?.4:0)?b:m,undefined)
-  const pressure=(b:Body)=>Math.min(Infinity,...bodies.filter(x=>x.side!==b.side).map(x=>gap(x,b)))
+  const pressure=(b:Body)=>Math.min(Infinity,...team.filter(x=>x.side!==b.side).map(x=>gap(x,b)))
 
   /** The handler's next choice. */
   function decide(b:Body,ready:boolean){
     const target={u:hoop(b.side),v:0},r=gap(b,target),spent=time-possession,kept=time-since
-    const foes=bodies.filter(x=>x.side!==b.side),near=pressure(b)
+    const foes=team.filter(x=>x.side!==b.side),near=pressure(b)
     const shoot=()=>{b.act={kind:'shoot',t:-1,aim:target}}
     const pass=()=>{
-      const mates=bodies.filter(m=>m.side===b.side&&m!==b&&!held(m)&&foes.every(f=>{
+      const mates=team.filter(m=>m.side===b.side&&m!==b&&!held(m)&&foes.every(f=>{
         // Nobody of the other side stands in the lane.
         const d=gap(b,m),k=((f.u-b.u)*(m.u-b.u)+(f.v-b.v)*(m.v-b.v))/(d*d||1)
         return k<.08||k>1.02||Math.abs((f.u-b.u)*(m.v-b.v)-(f.v-b.v)*(m.u-b.u))/d>.55
       })&&gap(b,m)<13&&gap(b,m)>2.4)
-      const to=mates.sort((p,q)=>pressure(q)-pressure(p)||(p.id<q.id?-1:1))[0]
+      // The player gets the ball a little more readily than somebody as open.
+      const room=(m:Body)=>pressure(m)+(m.self?1.5:0)
+      const to=mates.sort((p,q)=>room(q)-room(p)||(p.id<q.id?-1:1))[0]
       if(to)b.act={kind:'pass',t:-1,aim:{u:to.u,v:to.v},to:to.id}
       return !!to
     }
     if(!ready||kept<.35)return
+    // With the player on the side the ball moves more, or they would only watch.
+    if(kept>.6&&team.some(m=>m.self&&m.side===b.side)&&rng()<.3&&pass())return
     if(plan==='drive'){
       if(r<1.5||r<3.2&&near>1.7||time-driveFrom>3.2&&r<arc)return shoot()
       if(time-driveFrom>3.2)plan='bring'
@@ -151,36 +171,44 @@ export function createField(options:Options){
   }
   function think(){
     const s=rules(),holder=at(ball.by),live=s.phase==='live',playing=live||s.phase==='dead'
-    const set=(b:Body,intent:Intent)=>{b.intent=intent}
+    const set=(b:Body,intent:Intent)=>{if(!b.self||intent.purpose==='receive')b.intent=intent}
+    const wait=(b:Body)=>set(b,{...bench(bodies.filter(x=>x.waits).indexOf(b)),purpose:'rest',limit:1.4,face:ball})
+    const me=team.find(b=>b.self)
+    if(me)me.intent={u:me.u,v:me.v,purpose:'spot'}
     if(!playing&&s.phase!=='gathering'&&s.phase!=='planned'){
       // After the final both sides walk to the benches along the near line.
-      for(const b of bodies){
-        const n=bodies.filter(x=>x.side===b.side).indexOf(b)
+      for(const b of bodies)if(!b.self){
+        if(b.waits){wait(b);continue}
+        const n=bodies.filter(x=>x.side===b.side&&!x.waits).indexOf(b)
         set(b,{u:(b.side==='a'?-6:6)+(n-1)*.95,v:7.9,purpose:'rest',limit:1.4,face:{u:0,v:0}})
       }
       return
     }
-    const side=holder?.side??(live&&ball.mode!=='pass'?null:s.ball)??attack??'a'
+    for(const b of bodies)if(b.waits)wait(b)
+    const side=(live?holder?.side:undefined)??(live&&ball.mode!=='pass'?null:s.ball??(check.stage?check.side:null))??holder?.side??attack??'a'
     if(holder&&live)begin(holder.side)
-    if(!live&&s.ball&&s.ball!==attack)begin(s.ball)
+    if(!live&&(s.ball??(begun?null:'a'))!==attack)begin(s.ball??attack??'a')
     const loose=ball.mode==='loose'||ball.mode==='shot'
     const going=new Set<Body>()
     if(loose){
       // The ball is met where it will be shortly, by the nearest of each side that may have it.
       const p=ball.mode==='shot'?{u:ball.end.u-Math.sign(ball.end.u)*1.5,v:ball.end.v}:{u:clamp(ball.u+ball.vu*.35,-halfLength,halfLength),v:clamp(ball.v+ball.vv*.35,-halfWidth,halfWidth)}
       for(const k of live?['a','b'] as const:[s.ball??'a'] as const){
-        const b=nearest(bodies.filter(x=>x.side===k&&(ball.mode!=='shot'||x.id!==ball.by)),p)
+        const b=nearest(team.filter(x=>!x.self&&x.side===k&&(ball.mode!=='shot'||x.id!==ball.by)),p)
         if(b){going.add(b);set(b,{...p,purpose:ball.mode==='shot'?'rebound':'fetch',face:ball,through:ball.mode==='loose'&&live})}
       }
     }
-    const foes=bodies.filter(b=>b.side!==side),mates=bodies.filter(b=>b.side===side),target={u:hoop(side),v:0}
+    const foes=team.filter(b=>b.side!==side),mates=team.filter(b=>b.side===side),target={u:hoop(side),v:0}
     const receiver=ball.mode==='pass'?at(ball.to):undefined
     for(const b of mates){
       if(going.has(b))continue
       const spot=openSpot(side,b.spot)
       if(b===receiver)set(b,{u:ball.end.u,v:ball.end.v,purpose:'receive',face:ball.from})
       else if(b!==holder)set(b,{...spot,purpose:'spot',face:holder??ball})
-      else if(!live)set(b,{u:b.u,v:b.v,purpose:'handle',face:target})
+      // The first ball is walked out to the arc, where the check is taken.
+      else if(!live&&!begun&&!check.stage)set(b,{...spot,purpose:'handle',face:target,limit:3})
+      else if(!live)set(b,{u:b.u,v:b.v,purpose:'handle',face:at(check.stage===1?check.to:null)??target})
+      else if(b.self)continue
       else{
         decide(b,!b.act)
         const r=gap(b,target)||1
@@ -195,7 +223,10 @@ export function createField(options:Options){
       return {u:p.u+(target.u-p.u)*k,v:p.v+(target.v-p.v)*k}
     }
     const threat=holder?.side===side?holder:receiver??(ball.mode==='held'||loose&&live?undefined:nearest(mates,ball))
-    let left=foes.filter(b=>!going.has(b))
+    // A defender with the ball at the check, or waiting for it, stands still. The player marks whom they like.
+    const checking=foes.find(b=>b===receiver||b===holder)
+    if(checking)set(checking,receiver?{u:ball.end.u,v:ball.end.v,purpose:'receive',face:ball.from}:{u:checking.u,v:checking.v,purpose:'handle',face:at(check.from)})
+    let left=foes.filter(b=>!going.has(b)&&b!==checking&&!b.self)
     const free=mates.filter(m=>m!==threat)
     if(threat){
       const b=nearest(left,threat,marker)
@@ -212,7 +243,7 @@ export function createField(options:Options){
     }
   }
   function legal(b:Body,u:number,v:number){
-    for(const o of bodies)if(o!==b){
+    for(const o of bodies)if(o!==b&&!o.self){
       const d=Math.hypot(o.u-u,o.v-v)
       if(d<apart&&d<gap(o,b)+1e-9)return false
     }
@@ -254,11 +285,13 @@ export function createField(options:Options){
     if(want>0&&!orders.has(b.id)){
       // Lean past whoever stands in the way.
       let su=0,sv=0
-      for(const o of [...bodies,...(guest?[guest]:[])])if(o!==b){
+      for(const o of [...bodies,...(guest?[guest]:[])])if(o!==b&&!(o as Body).self){
         const eu=o.u-b.u,ev=o.v-b.v,d=Math.hypot(eu,ev)
         if(d>1.5||d>far+.3||(eu*cu+ev*cv)<.35*d)continue
         const turn=cu*ev-cv*eu>0?-1:1,k=(1.5-d)*1.1
         su+=-cv*turn*k;sv+=cu*turn*k
+        // Right behind the player there is no way ahead, so go round.
+        if(o===guest&&d<1){const out=(1-d)*3.6;su-=eu/d*out+cv*turn*out*.6;sv-=ev/d*out-cu*turn*out*.6}
       }
       const n=Math.hypot(cu+su,cv+sv)||1
       cu=(cu+su)/n;cv=(cv+sv)/n
@@ -298,6 +331,15 @@ export function createField(options:Options){
   }
   const paused=new Set<string>()
   const held=(b:Body)=>paused.has(b.id)
+  /** Throw to somebody, leading them, so that it arrives in front of their hands and not in the chest. */
+  function toss(b:Body,to:Body){
+    const from=carried(b)
+    const lead=(t:number)=>({u:clamp(to.u+to.vu*t,-halfLength,halfLength),v:clamp(to.v+to.vv*t,-halfWidth,halfWidth)})
+    const seconds=Math.max(.22,gap(from,lead(gap(from,to)/9))/9)
+    const p=lead(seconds),d=Math.hypot(from.u-p.u,from.v-p.v)||1
+    const end={u:p.u+(from.u-p.u)*hands.hold[0]/d,v:p.v+(from.v-p.v)*hands.hold[0]/d,h:hands.hold[1]*to.scale+.1}
+    return {from,put(){Object.assign(ball,{mode:'pass',by:null,to:to.id,t:0,time:seconds,from,end})}}
+  }
   function act(b:Body,dt:number){
     const a=b.act!
     if(a.t<0){
@@ -312,19 +354,15 @@ export function createField(options:Options){
       a.t=release[a.kind]
       const from=carried(b),to=at(a.to??null)
       const live=rules().phase==='live'
-      if(!live){b.act=null;return}
+      if(!live&&!(check.stage&&to)){b.act=null;return}
       if(a.kind==='pass'&&to){
-        const lead=(t:number)=>({u:clamp(to.u+to.vu*t,-halfLength,halfLength),v:clamp(to.v+to.vv*t,-halfWidth,halfWidth)})
-        const seconds=Math.max(.22,gap(from,lead(gap(from,to)/9))/9)
-        const p=lead(seconds),d=Math.hypot(from.u-p.u,from.v-p.v)||1
-        // It arrives in front of the hands, not in the chest.
-        const end={u:p.u+(from.u-p.u)*hands.hold[0]/d,v:p.v+(from.v-p.v)*hands.hold[0]/d,h:hands.hold[1]*to.scale+.1}
-        if(!emit('pass',b.id)){b.act=null;return}
-        Object.assign(ball,{mode:'pass',by:null,to:to.id,t:0,time:seconds,from,end})
-        note('pass',b.id,from)
+        const throwing=toss(b,to)
+        if(live&&!emit('pass',b.id)){b.act=null;return}
+        throwing.put()
+        note(live?'pass':'check',b.id,from)
       }else{
         const target={u:hoop(b.side),v:0},r=gap(b,target)
-        const foe=nearest(bodies.filter(x=>x.side!==b.side),b),near=foe?gap(foe,b):Infinity
+        const foe=nearest(team.filter(x=>x.side!==b.side),b),near=foe?gap(foe,b):Infinity
         const p=chance(r,b.skill,foe?.skill,near),made=rng()<p
         if(!emit('shot',b.id)){b.act=null;return}
         const angle=rng()*Math.PI*2,end={u:target.u+(made?0:.15*Math.cos(angle)),v:made?0:.15*Math.sin(angle),h:rim}
@@ -357,7 +395,7 @@ export function createField(options:Options){
       const vh=(ball.end.h-ball.from.h)/ball.time-gravity*.5*ball.time
       if(ball.mode==='pass'){
         const to=at(ball.to)
-        if(to&&gap(to,ball)<.95&&emit('caught',to.id)){note('caught',to.id,ball);return take(to)}
+        if(to&&gap(to,ball)<.95&&(s.phase==='dead'?check.stage:emit('caught',to.id))){note(s.phase==='dead'?'check':'caught',to.id,ball);return take(to)}
         Object.assign(ball,{mode:'loose',to:null,vu:vu*.6,vv:vv*.6,vh})
       }else{
         const by=ball.by!,{made,points}=ball
@@ -387,7 +425,7 @@ export function createField(options:Options){
     if(Math.abs(ball.u)>halfLength){ball.u=clamp(ball.u,-halfLength,halfLength);ball.vu*=-.4}
     if(Math.abs(ball.v)>halfWidth){ball.v=clamp(ball.v,-halfWidth,halfWidth);ball.vv*=-.4}
     if(ball.t<.2||s.phase!=='live'&&s.phase!=='dead')return
-    const may=bodies.filter(b=>(s.phase==='live'||!s.ball||b.side===s.ball)&&!held(b)&&!(b.act&&b.act.t>=0))
+    const may=team.filter(b=>(s.phase==='live'||b.side===(s.ball??(begun?b.side:'a')))&&!held(b)&&!(b.act&&b.act.t>=0))
     const b=nearest(may,ball)
     if(b&&gap(b,ball)<.62&&ball.h<2.15*b.scale){
       if(s.phase==='live'){
@@ -399,20 +437,74 @@ export function createField(options:Options){
     }
   }
   /** At the first check everybody is somewhere near their place. */
-  const settled=()=>marks.some(m=>m.kind==='restart')||bodies.every(b=>gap(b,b.intent)<2.5)
-  function tick(dt:number){
+  const settled=()=>marks.some(m=>m.kind==='restart')||bodies.every(b=>b.waits||b.self||gap(b,b.intent)<2.5)
+  const restart=(b:Body)=>{
+    if(!emit('restart',b.id))return
+    note('restart',b.id,ball)
+    check.stage=0;begun=true
+    possession=since=time;plan='bring';ball.t=0;ball.slip=zero();attack=null;begin(b.side);thinkAt=0
+  }
+  /** The first restart: out to a defender, and back to whoever starts. The player takes it when they are on that side. */
+  function begins(b:Body|undefined,side:Side){
+    if(!check.stage){
+      if(!b||held(b)||!(time>=check.after&&settled()&&(b.self||gap(b,b.intent)<1.3)||time>20))return
+      // Whoever stands nearest the middle of the attack answers it, or the player when they defend.
+      const foes=team.filter(x=>x.side!==side&&!held(x)),to=foes.find(x=>x.self&&gap(x,b)<9)??nearest(foes,b)
+      if(!to)return restart(b)
+      Object.assign(check,{stage:1,side,since:time,to:to.id,from:(team.find(x=>x.self&&x.side===side&&gap(x,to)<13)??b).id})
+      if(b.self)toss(b,to).put(),b.held=false;else b.act={kind:'pass',t:-.3,aim:to,to:to.id}
+      return
+    }
+    const to=at(check.to),from=at(check.from)??team.find(x=>x.side===side)
+    const past=time-check.since
+    if(b?.side===side&&check.stage===2)return past>=1?restart(b):undefined
+    if(b&&b===to&&from&&!b.act){
+      if(check.stage===1){check.stage=2;call=time}
+      if(!held(b)&&time-call>=(b.self?2.2:check.hold))b.act={kind:'pass',t:b.self?0:-.3,aim:from,to:from.id}
+    }
+    if(past>5){
+      // Play starts anyway.
+      const one=from??b
+      if(!one)return
+      for(const x of bodies)x.act=null
+      if(ball.by!==one.id)take(one)
+      restart(one)
+    }
+  }
+  /** Follow the player, whom nobody else moves. */
+  function track(b:Body,p:{u:number,v:number,heading?:number},k:number,dt:number){
+    const u=lerp(b.u,p.u,k),v=lerp(b.v,p.v,k),d=Math.hypot(u-b.u,v-b.v),e=1-Math.exp(-dt/.08)
+    // A step of more than a sprint is a jump in space, not a run.
+    const [x,y]=d/dt<12?[(u-b.u)/dt,(v-b.v)/dt]:[0,0]
+    b.vu+=(x-b.vu)*e;b.vv+=(y-b.vv)*e
+    b.u=u;b.v=v;b.speed=Math.hypot(b.vu,b.vv);b.metres+=d
+    if(p.heading!==undefined)b.heading=p.heading
+  }
+  /** The open place nearest the player is theirs. Whoever had it takes the one left over. */
+  function share(dt:number){
+    const me=team.find(b=>b.self)
+    if(!me||me.side!==attack){sharing=0;return}
+    const n=[0,1,2].reduce((m,i)=>gap(openSpot(me.side,i),me)<gap(openSpot(me.side,m),me)?i:m,0)
+    if(me.spot===n){sharing=0;return}
+    sharing+=dt
+    if(sharing<.3)return
+    const mate=team.find(b=>b.side===me.side&&b!==me&&b.spot===n)
+    if(mate)mate.spot=me.spot
+    me.spot=n;sharing=0;thinkAt=0
+  }
+  function tick(dt:number,k=1){
     time+=dt
     const s=rules()
+    for(const b of bodies)if(b.self&&guest)track(b,guest,k,dt)
     if(s.phase==='dead'&&!orders.size){
-      const b=at(ball.by)
-      if(b&&ball.mode==='held'){
+      const b=at(ball.by),side=s.ball??(check.stage?check.side:b?.side)
+      if(!begun&&side&&(check.stage||b?.side===side))begins(ball.mode==='held'?b:undefined,side)
+      else if(b&&ball.mode==='held'){
         if(s.ball&&b.side!==s.ball){ball.mode='loose';ball.t=0;ball.by=null;b.held=false;Object.assign(ball,{vu:0,vv:0,vh:0})}
-        else if(s.at>=s.ready&&(time>=check&&settled()||time>20)&&!held(b)&&emit('restart',b.id)){
-          note('restart',b.id,ball)
-          possession=since=time;plan='bring';ball.t=0;ball.slip=zero();attack=null;begin(b.side);thinkAt=0
-        }
+        else if(s.at>=s.ready&&!held(b))restart(b)
       }
     }
+    share(dt)
     if(time>=thinkAt){
       if(!orders.size)think()
       thinkAt=time+.25
@@ -420,14 +512,14 @@ export function createField(options:Options){
     for(const b of bodies){
       const o=orders.get(b.id)
       if(o)b.intent=o
-      run(b,dt)
+      if(!b.self)run(b,dt)
       if(b.act)act(b,dt)
     }
     fly(dt)
     // Everybody answers an event at once, not at the next quarter second.
     if(!thinkAt&&!orders.size){think();thinkAt=time+.25}
   }
-  const first=bodies.find(b=>b.side===(rules().ball??'a'))
+  const first=bodies.find(b=>b.side===(rules().ball??'a')&&!b.waits&&!b.self)
   const left=options.from?.ball
   if(left)Object.assign(ball,{mode:'loose',u:left.u,v:left.v,h:left.h,spin:left.spin})
   else if(first){first.held=true;ball.by=first.id;Object.assign(ball,carried(first))}
@@ -435,13 +527,53 @@ export function createField(options:Options){
     bodies:bodies as readonly Body[],ball:ball as Readonly<Ball>,marks,
     get time(){return time},
     /** `player` is where the player stands on the court, if they are near it. `talking` stand still and face them. */
-    step(dt:number,player:{u:number,v:number}|null=null,talking:readonly string[]=[]){
+    step(dt:number,player:{u:number,v:number,heading?:number}|null=null,talking:readonly string[]=[]){
+      const me=bodies.find(b=>b.self)
+      if(me&&player&&!guest)Object.assign(me,{u:player.u,v:player.v,vu:0,vv:0})
       guest=player
+      // A player who has gone too far to play leaves the ball where they were.
+      if(me&&!guest&&me.held){me.held=false;me.act=null;Object.assign(ball,{mode:'loose',by:null,t:0,vu:0,vv:0,vh:0})}
+      gather()
       paused.clear()
       for(const id of talking)paused.add(id)
       const n=Math.max(1,Math.ceil(dt*60-1e-6))
-      for(let i=0;i<n;i++)tick(dt/n)
+      for(let i=0;i<n;i++)tick(dt/n,1/(n-i))
     },
+    /** What the player does with the ball: throw it to somebody, or at the rim they attack. */
+    use(to?:string){
+      const b=bodies.find(b=>b.self),mate=at(to??null)
+      if(!b?.held||b.act||ball.mode!=='held'||to!==undefined&&!mate)return false
+      b.act=mate?{kind:'pass',t:0,aim:mate,to:mate.id}:{kind:'shoot',t:0,aim:{u:hoop(b.side),v:0}}
+      return true
+    },
+    /** Somebody comes into the game, or to the benches, while it goes on. */
+    enter(e:Entry){
+      if(at(e.id))return
+      const same=team.filter(b=>b.side===e.side),b=make(e,bodies.length,0)
+      b.spot=[0,1,2].find(n=>!same.some(x=>x.spot===n))??0
+      if(!pose(e.id))Object.assign(b,bench(bodies.filter(x=>x.waits).length))
+      bodies.push(b);gather();thinkAt=0
+    },
+    /** Somebody already at the benches goes into the game, on a side. */
+    bring(id:string,side:Side){
+      const b=at(id)
+      if(!b)return
+      const same=team.filter(x=>x.side===side)
+      b.waits=false;b.side=side;b.spot=[0,1,2].find(n=>!same.some(x=>x.spot===n))??0
+      gather();thinkAt=0
+    },
+    /** Somebody is out of the game: they go back to the benches, or away. */
+    retire(id:string,stay=true){
+      const b=at(id)
+      if(!b)return
+      if(b.held){b.held=false;Object.assign(ball,{mode:'loose',by:null,t:0,vu:0,vv:0,vh:0})}
+      if(ball.to===id)ball.to=null
+      b.act=null;b.waits=true
+      if(!stay||b.self)bodies.splice(bodies.indexOf(b),1)
+      gather();thinkAt=0
+    },
+    /** Whether the ball is out for the check, and with whom. */
+    get check():Readonly<{stage:number,from:string,to:string}>{return check},
     /** Send bodies somewhere instead of playing. */
     order(id:string,intent:Omit<Intent,'purpose'>|null){
       if(intent)orders.set(id,{...intent,purpose:'order'});else orders.delete(id)

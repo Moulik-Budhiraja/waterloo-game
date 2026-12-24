@@ -5,8 +5,13 @@ import type {TextService} from '../localized-text-system/index.ts'
 import {crosses} from '../perception/scene.ts'
 import {accepts,createRules,type Snapshot} from './index.ts'
 import {scoreLine} from './line.ts'
-import {parkGame} from './court.ts'
+import {parkGame,type Choice,type Say} from './court.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
+import {limits} from './queue.ts'
+import {caption} from '../localized-text-system/controls.ts'
+import {literal,ref} from '../localized-text-system/index.ts'
+import type {InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
+import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {skillOf} from './skills.ts'
 import type {Residents} from '../resident-model/index.ts'
 
@@ -22,11 +27,33 @@ function sees(ctx:Context,{place}:Snapshot){
     })
   })
 }
+type Park=ReturnType<typeof parkGame>
+/** Every prompt of a match comes from here. */
+function prompts(ctx:Context,park:Park,name:(id:string)=>string){
+  const words=(c:Choice)=>caption(c.verb==='pass'?ref('sports-rules.court.pass',{name:literal(name(c.target!),'en-CA')}):ref(`sports-rules.court.${c.verb}`))
+  ctx.onCleanup(ctx.get<PlayerActivity>('player-activity-state').register('sports-rules',{use:0}))
+  ctx.onCleanup(ctx.get<InteractionArbitration>('interaction-arbitration').register({id:'sports-rules',
+    query(view){
+      if(view.actor!=='player'||ctx.controls.arbitration?.qa?.isolated)return []
+      const {feet,lens,ray}=view,flat=Math.hypot(ray.x,ray.z)||1,facing={x:ray.x/flat,z:ray.z/flat}
+      return park.choices(facing).map((c):Offer=>{
+        // On the court the prompt is for whatever is ahead. At the sideline it gives way to a person the player looks straight at.
+        const far=Math.hypot(feet.x-lens.x,feet.z-lens.z)+1,court=c.verb!=='call'&&c.verb!=='quit'
+        const y=Math.max(feet.y+.6,Math.min(feet.y+2.2,lens.y+ray.y*far/flat-(court?0:.3)))
+        return {id:'court',generation:1,verb:c.verb,revision:c.target??c.verb,slot:'interact',intent:'use',context:{owner:'sports-rules',target:'court'},
+          priority:170,kind:'use',...words(c),space:{base:feet,aim:{x:lens.x+facing.x*far,y,z:lens.z+facing.z*far},reach:1,allowance:1,radius:court?.6:.01},
+          metadata:{choice:c}}
+      })
+    },
+    begin:handle=>park.act((handle.metadata as {choice:Choice}).choice)
+  }))
+}
 /** For the test page, which plays its own scenes on the same court. */
 export const parks=new WeakMap<object,ReturnType<typeof parkGame>>()
 export default {
   id:'sports-rules',version:1,scope:'world',accepts,
-  requires:['save-state','game-clock','hud-core-readouts','localized-text-system','resident-model','environment-state'],
+  requires:['save-state','game-clock','hud-core-readouts','localized-text-system','resident-model','environment-state',
+    'interaction-arbitration','player-activity-state'],
   setup(ctx){
     const clock=ctx.get<GameClock>('game-clock')
     const residents=ctx.get<Residents>('resident-model'),air=ctx.get<EnvironmentState>('environment-state')
@@ -34,7 +61,15 @@ export default {
       skill:(person,key)=>skillOf(residents,person,key)})
     const line=scoreLine(ctx.get<HudReadouts>('hud-core-readouts'),ctx.get<TextService>('localized-text-system'),engine.service,
       ()=>({world:'waterloo',x:ctx.player.x,y:ctx.player.y,z:ctx.player.z}),s=>sees(ctx,s))
-    const park=parkGame(ctx,engine.service,residents,()=>clock.now().instant,()=>{const e=air.current();return e.precipitation==='none'&&!e.storm})
+    const activity=ctx.get<PlayerActivity>('player-activity-state')
+    const say:Say=({kind,name='',count=0})=>{
+      const who={name:literal(name,'en-CA')}
+      ctx.city.notify(kind==='ahead'?ref('sports-rules.court.ahead',{...who,count}):kind==='picked'?ref('sports-rules.court.picked',{...who,seconds:limits.call}):
+        kind==='missed'||kind==='dropped'||kind==='out'?ref(`sports-rules.court.${kind}`):ref(`sports-rules.court.${kind}`,who))
+    }
+    const park=parkGame(ctx,engine,residents,()=>clock.now().instant,()=>{const e=air.current();return e.precipitation==='none'&&!e.storm},say,
+      ()=>{const s=activity.read();return {travelling:!!s.support,down:!!s.status.down||s.restraint!=='free'}})
+    prompts(ctx,park,id=>(residents.get(id)?.name??id).split(' ')[0])
     parks.set(engine.service,park)
     ctx.onCleanup(park.stop)
     return {service:engine.service,save:engine.save,

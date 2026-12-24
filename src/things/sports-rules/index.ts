@@ -2,6 +2,7 @@ import {freeze,exact} from '../localized-text-system/catalogue.ts'
 import {rulesets,valid,dated,type Ruleset} from './rulesets.ts'
 import {initial,advance,next,reduce,order,over,pass,pastHalf,gather,suspend,resume,reopened,without,shorten,names,phases,kinds,
   type State,type Side,type Pair,type Line,type PlayEvent,type Phase} from './families.ts'
+import {fresh,validBook,type Book} from './queue.ts'
 import type {SkillKey} from './skills.ts'
 export type {Ruleset,State,Side,PlayEvent,Phase}
 
@@ -20,7 +21,8 @@ export type Notice=Readonly<{type:'opened'|'score'|'foul'|'period'|'substitution
 export interface Match {
   snapshot():Snapshot
   event(e:PlayEvent):Status
-  join(person:string,side?:Side):Status
+  /** `queued` when the game is full and its court has a queue. */
+  join(person:string,side?:Side):Status|'queued'
   leave(person:string,reason:string):Status
   substitute(off:string,on?:string):Status
   suspend(reason:string):Status
@@ -43,7 +45,9 @@ export interface SportsRules {
   skill(person:string,key:SkillKey):number
 }
 type Record_={def:MatchDef,serials:Record<string,number>,revision:number,half:boolean,state:State}
-export type Saved={matches:Record_[],finals:Final[]}
+export type Saved={matches:Record_[],finals:Final[],courts?:Record<string,Book>}
+/** Whoever runs a court with a queue. `next` is the person who goes on when somebody leaves. */
+export type Host={join(match:string,person:string):boolean,leave(match:string,person:string):boolean,next(match:string):string|undefined}
 type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,serials:Record<string,number>
   /** The state before the events of `state.at`, which are sorted again whenever another arrives. */
   base:State,batch:PlayEvent[],state:State,mark:Record_|null,handle:Match}
@@ -81,7 +85,9 @@ function validState(s:unknown){
 }
 /** A ruleset this build does not know is accepted, because a refused record could never be written again. */
 export function accepts(data:unknown){
-  if(!object(data)||!exact(data,['matches','finals'])||!Array.isArray(data.matches)||!Array.isArray(data.finals))return false
+  // Records from before milestone 3 have no courts.
+  if(!object(data)||!exact(data,data.courts===undefined?['matches','finals']:['matches','finals','courts'])||
+    data.courts!==undefined&&(!object(data.courts)||!Object.entries(data.courts).every(([k,b])=>text(k)&&validBook(b)))||!Array.isArray(data.matches)||!Array.isArray(data.finals))return false
   return data.matches.every(m=>object(m)&&exact(m,['def','serials','revision','half','state'])&&validDef(m.def)&&object(m.serials)&&
       Object.values(m.serials).every(count)&&count(m.revision)&&typeof m.half==='boolean'&&validState(m.state))&&
     data.finals.every(f=>object(f)&&exact(f,['id','rules','start','at','phase','score','names','winner'])&&text(f.id)&&text(f.rules)&&
@@ -99,6 +105,8 @@ export function distance(p:Place,x:number,z:number){
 export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:()=>void,skill?:SportsRules['skill']}){
   const book=new Map(rulesets.map(r=>[r.id,r])),live=new Map<string,Live>(),waiting=new Map<string,Record_>()
   const listeners=new Map<string,Set<(e:Notice)=>void>>(),queue:Notice[]=[]
+  const courts=new Map<string,Book>()
+  let host:Host|undefined
   let finals:Final[]=[],stopped=false,telling=false,dirty=false,settled=false
 
   function tell(m:Live,type:Notice['type']){
@@ -186,9 +194,13 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     return 'committed'
   }
   const lineOf=(m:Live,person:string)=>names.find(k=>[...m.state.line[k].active,...m.state.line[k].bench].includes(person))
-  function join(m:Live,person:string,want?:Side):Status{
+  function join(m:Live,person:string,want?:Side):Status|'queued'{
     if(!text(person)||want!==undefined&&!names.includes(want))return 'invalid'
     if(!stopped&&!over(m.state.phase)&&lineOf(m,person))return 'duplicate'
+    if(!stopped&&!m.rules.organised&&host&&!over(m.state.phase)&&!m.state.out.includes(person)){
+      const {active:a}=m.state.line.a,{active:b}=m.state.line.b,full=m.rules.players[0]
+      if(m.state.phase==='live'||(want?m.state.line[want].active.length:Math.min(a.length,b.length))>=full)return host.join(m.def.id,person)?'queued':'duplicate'
+    }
     return change(m,s=>{
       if(s.out.includes(person))return 'invalid'
       const size=(k:Side)=>s.line[k].active.length+s.line[k].bench.length
@@ -201,8 +213,15 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     })
   }
   function leave(m:Live,person:string):Status{
-    if(!text(person)||!stopped&&!over(m.state.phase)&&!lineOf(m,person))return 'invalid'
-    return change(m,s=>without(m.rules,s,person))
+    if(!text(person))return 'invalid'
+    if(!stopped&&!over(m.state.phase)&&!lineOf(m,person))return host?.leave(m.def.id,person)?'committed':'invalid'
+    return change(m,s=>{
+      const side=names.find(k=>s.line[k].active.includes(person)),on=side&&!m.rules.organised?host?.next(m.def.id):undefined
+      if(!side||on===undefined)return without(m.rules,s,person)
+      // The next in the queue goes on in the same place, and the game does not stop for it.
+      const active=s.line[side].active.map(p=>p===person?on:p)
+      return {...s,line:{...s.line,[side]:{...s.line[side],active}}}
+    })
   }
   function substitute(m:Live,off:string,on?:string):Status{
     return change(m,s=>{
@@ -252,6 +271,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
   if(options.saved!==undefined&&accepts(options.saved)){
     const data=structuredClone(options.saved) as Saved
     finals=data.finals.map(f=>freeze(f))
+    for(const [id,b] of Object.entries(data.courts??{}))courts.set(id,b)
     for(const r of data.matches){
       const rules=book.get(dated(r.def.rules,r.def.start))
       if(rules)restore(r,rules);else waiting.set(r.def.id,r)
@@ -306,6 +326,10 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     }
   }
   return {service,
+    /** The queue and respect of one court, which its host changes and then keeps. */
+    court(id:string){let b=courts.get(id);if(!b)courts.set(id,b=fresh());return b},
+    keep(){dirty=true},
+    host(h:Host|undefined){host=h},
     update(dt:number){
       if(stopped||!(dt>0)||!Number.isFinite(dt))return
       if(!settled)settle()
@@ -327,14 +351,16 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
       const matches=[...waiting.values(),...[...live.values()].filter(m=>!over(m.state.phase)).map(m=>m.mark??image(m))]
       const encoder=new TextEncoder(),size=(v:unknown)=>encoder.encode(JSON.stringify(v)).length+1
       // Old results go first, until the league tables of milestone 7 fold them.
-      let room=bytes-size(matches)-40,from=finals.length
+      const books=Object.fromEntries([...courts].filter(([,b])=>JSON.stringify(b)!==JSON.stringify(fresh())))
+      const extra=Object.keys(books).length?{courts:books}:{}
+      let room=bytes-size(matches)-size(extra)-40,from=finals.length
       while(from>0&&finals.length-from<kept){
         room-=size(finals[from-1])
         if(room<0)break
         from--
       }
       if(from)finals=finals.slice(from)
-      return structuredClone({matches,finals})
+      return structuredClone({matches,finals,...extra})
     },
     stop(){stopped=true;listeners.clear();queue.length=0;live.clear();waiting.clear()}
   }

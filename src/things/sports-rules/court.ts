@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {firstName} from '../../city-state.ts'
 import {random} from '../../geo.ts'
-import {basketball} from '../../park-plan.ts'
+import {basketball,basketOffset} from '../../park-plan.ts'
 import {crew} from '../../picnic.ts'
 import {basketballMesh,practiceAt} from '../../park-games.ts'
 import {character} from '../../encounters.ts'
@@ -11,8 +11,9 @@ import type {Context} from '../feature-modules/index.ts'
 import {seed,type Residents} from '../resident-model/index.ts'
 import {createField,type Entry,type Field} from './field.ts'
 import {over,type Kind,type Side} from './families.ts'
-import type {Match,Place,SportsRules} from './index.ts'
+import {distance,type createRules,type Match,type Place} from './index.ts'
 import {playPose} from './pose.ts'
+import {createQueue,limits,me as player,type CourtQueue,type Sides} from './queue.ts'
 import {skillOf} from './skills.ts'
 
 const world='waterloo'
@@ -33,9 +34,11 @@ export function numberOf(id:string,name?:string){
   return base
 }
 
-export type Player={id:string,side:Side,name?:string,pace?:number,basketball?:number,stamina?:number}
+export type Player={id:string,side:Side,name?:string,pace?:number,basketball?:number,stamina?:number
+  /** At the benches, not in this game. */
+  waits?:boolean}
 /** One match drawn on a court: bodies for its players, the ball, and the events their play makes. */
-export function createCourt(ctx:Context,residents:Residents,match:Match,players:readonly Player[],dice:number,from?:Field){
+export function createCourt(ctx:Context,residents:Residents,match:Match,players:readonly Player[],dice:number,from?:Pick<Field,'bodies'|'ball'>){
   const {place}=match.snapshot(),c=Math.cos(place.yaw),s=Math.sin(place.yaw),{people:crowd,physics,ground}=ctx
   const out=(u:number,v:number)=>[place.x+u*c+v*s,place.z-u*s+v*c] as const
   const into=(x:number,z:number)=>({u:(x-place.x)*c-(z-place.z)*s,v:(x-place.x)*s+(z-place.z)*c})
@@ -44,13 +47,15 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
   let serial=match.snapshot().serials[source]??0
   const rules=()=>{const {phase,ball,ready,instant}=match.snapshot();return {phase,ball,ready,at:instant}}
   let state=rules()
-  const entries:Entry[]=players.map(p=>{
+  const entryOf=(p:Player):Entry=>{
+    if(p.id===player)return {id:player,side:p.side,self:true,pace:50,basketball:skillOf(residents,player,'sport/basketball'),stamina:5,scale:1}
     const n=numberOf(p.id,p.name)
     numbers.set(p.id,n)
     const role=crowd.outfit({id:n,x:0,y:0,z:0,a:0,action:'play',rank:0})
     return {id:p.id,side:p.side,pace:p.pace??skillOf(residents,p.id,'sport/pace'),basketball:p.basketball??skillOf(residents,p.id,'sport/basketball'),
-      stamina:p.stamina??character(n).stamina,scale:crowd.appearance(role,n).scale}
-  })
+      stamina:p.stamina??character(n).stamina,scale:crowd.appearance(role,n).scale,waits:!!p.waits}
+  }
+  const entries=players.map(entryOf)
   const field=createField({seed:dice,entries,from,rules:()=>state,
     emit(kind:Kind,actor,data){
       const status=match.event({source,serial:serial+1,instant:match.snapshot().instant,kind,actor,...(data?{data}:{})})
@@ -71,7 +76,7 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
   ctx.scene.add(ball)
   const practice=practiceAt(place)
   practice(false)
-  for(const b of field.bodies){
+  for(const b of field.bodies)if(!b.self){
     const id=numbers.get(b.id)!,g:Guidance={x:0,y:0,z:0,a:0,phase:0,moving:0,running:0,action:'play',
       gesture:npc=>playPose(npc,b,field.ball,state.phase==='live')}
     mine.set(id,g)
@@ -85,7 +90,7 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
     ball.rotation.set(field.ball.spin,place.yaw+.17,field.ball.spin*.23,'YXZ')
   }
   function guide(){
-    for(const b of field.bodies){
+    for(const b of field.bodies)if(!b.self){
       const id=numbers.get(b.id)!,g=mine.get(id)!,[x,z]=out(b.u,b.v)
       const {moving,running}=movement(b.speed)
       const cu=Math.cos(b.heading),cv=Math.sin(b.heading)
@@ -94,15 +99,31 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
     }
   }
   guide();show()
-  let stopped=false,free=false
+  let stopped=false,free=false,greeting='',greets=0
+  /** Bodies go on and off as the match's own list of players changes. */
+  function sync(){
+    const {line,phase}=match.snapshot()
+    if(over(phase))return
+    for(const side of ['a','b'] as const)for(const id of line[side].active){
+      const b=field.bodies.find(b=>b.id===id)
+      if(id===player&&!b)field.enter({...entryOf({id,side}),side})
+      else if(b?.waits)field.bring(id,side)
+    }
+    for(const b of [...field.bodies])if(!b.waits&&!line[b.side].active.includes(b.id))field.retire(b.id)
+  }
   return {field,numbers,ball,match,out,into,
     get state(){return state},
+    /** One of the people here turns to the player for a moment. */
+    greet(id:string){greeting=id;greets=1.8},
     update(dt:number){
       if(stopped||!(dt>0))return
       show()
       state=rules()
       const p=ctx.player,me=into(p.x,p.z),here=Math.hypot(me.u,me.v)<40&&Math.abs(p.y-place.y)<1.5
+      const dx=-Math.sin(p.heading),dz=-Math.cos(p.heading),heading=Math.atan2(dx*s+dz*c,dx*c-dz*s)
       const talking:string[]=[]
+      if((greets-=dt)>0)talking.push(greeting)
+      sync()
       for(const [person,n] of numbers){
         const fight=crowd.encounters.active.get(n)
         if(crowd.hold===n)talking.push(person)
@@ -110,14 +131,20 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
           // A fight moves the body itself. Play picks it up where the fight leaves it.
           const q=into(fight.x,fight.z)
           field.place(person,q.u,q.v,field.bodies.find(b=>b.id===person)!.heading);talking.push(person)
-          if(fight.mode==='down'&&!over(state.phase))match.leave(person,'hurt')
+          if(fight.mode==='down'&&!over(state.phase)&&field.bodies.some(b=>b.id===person&&!b.waits))match.leave(person,'hurt')
         }
       }
-      field.step(dt,here?me:null,talking)
+      field.step(dt,here?{...me,heading}:null,talking)
       state=rules()
       // Between games anybody can practise again.
       if(over(state.phase)&&!free){free=true;practice(true)}
       guide()
+      const own=field.bodies.find(b=>b.self)
+      if(own&&here){
+        // The player's own body is drawn already this frame, so the ball and the arms follow it at once.
+        if(own.held)show()
+        if(!over(state.phase)&&!ctx.avatar.body?.controlled)playPose(ctx.avatar,own,field.ball,state.phase==='live')
+      }
     },
     stop(){
       if(stopped)return
@@ -167,17 +194,31 @@ export function regulars(workers:readonly Worker[],residents:Residents,day:numbe
 }
 
 // Metres and seconds. Players may be there when the player loads in beside the court, but never appear beside them later.
-const begins=130,ends=160,unseen=60,settling=15,rest=90,stale=3*3600000,hours=[9,21]
+const begins=130,ends=160,unseen=60,settling=15,rest=90,stale=3*3600000,hours=[9,21],beside=2.5
+const chat={reply:.6,after:3,ready:5}
+export type Say=(line:{kind:'next'|'ahead'|'straight'|'picked'|'missed'|'dropped'|'out'|'left',name?:string,count?:number})=>void
+/** What the player could do on the court now. The provider in thing.ts offers it. */
+export type Choice={verb:'call'|'quit'|'pass'|'shoot'|'check',target?:string,at?:{x:number,y:number,z:number}}
 /** The shipped game keeps one pickup game going on the park court by day in dry weather. */
-export function parkGame(ctx:Context,service:SportsRules,residents:Residents,now:()=>number,dry:()=>boolean){
+export function parkGame(ctx:Context,engine:ReturnType<typeof createRules>,residents:Residents,now:()=>number,dry:()=>boolean,
+  say:Say=()=>{},status:()=>{travelling:boolean,down:boolean}=()=>({travelling:false,down:false})){
+  const {service}=engine,key='park-court',prefix=key+'/'
   // The ground under the court arrives with its tile, so its height is read when a game is near.
   const spot=()=>parkPlace(ctx),place=basketball
+  const queue:CourtQueue=createQueue(engine.court(key),id=>skillOf(residents,id,'sport/basketball'),
+    id=>id===player||(residents.get(id) as {death?:unknown}|undefined)?.death===undefined,engine.keep)
+  const {book}=queue
   let known:{day:number,list?:readonly Worker[]}|undefined
   let court:Court|undefined,players:readonly Player[]=[],matchId='',wait=0,age=0,held=false,asking=''
-  const prefix='park-court/'
+  /** Between games: who plays next once they are picked, and how long the player has to come. */
+  let settled='',sides:Sides|null=null,call=0,out=0,reply:null|{t:number,straight:boolean}=null
+  let last:{x:number,z:number}|undefined
   const away=()=>Math.hypot(ctx.player.x-place.x,ctx.player.z-place.z)
   const today=()=>Math.floor(now()/86400000)
-  function call(){
+  const nameOf=(id:string)=>(known?.list?.find(w=>w.id===id)?.name??residents.get(id)?.name??id).split(' ')[0]
+  engine.host({join:(id,person)=>id.startsWith(prefix)&&queue.join(person),leave:(id,person)=>id.startsWith(prefix)&&queue.leave(person),
+    next:id=>id.startsWith(prefix)?queue.next():undefined})
+  function summon(){
     const day=today(),mine:typeof known=known={day}
     roster(residents,ctx.city.workers,day).then(list=>{mine.list=list},error=>{
       // Without the pages of the town, whoever lives nearby plays.
@@ -185,67 +226,219 @@ export function parkGame(ctx:Context,service:SportsRules,residents:Residents,now
       mine.list=[...ctx.city.workers]
     })
   }
-  const team=(k:Side)=>players.filter(p=>p.side===k).map(p=>p.id)
+  const taken=(id:string,name:string)=>ctx.people.guidance.has(numberOf(id,name))
+  /** Two more people come along to wait for the next game. */
+  function company(){
+    const homes=new Set(players.map(p=>known?.list?.find(w=>w.id===p.id)?.household)),found:string[]=[]
+    for(const w of known?.list??[]){
+      if(found.length===2)break
+      const age=residents.get(w.id)?.age??0
+      if(age<17||age>45||cast.has(w.id)||homes.has(w.household)||players.some(p=>p.id===w.id)||taken(w.id,w.name))continue
+      homes.add(w.household);found.push(w.id)
+    }
+    return found
+  }
+  const line=()=>court&&!over(court.state.phase)?court.match.snapshot().line:undefined
+  const playing=()=>{const l=line();return !!l&&(l.a.active.includes(player)||l.b.active.includes(player))}
+  /** Where the player is: metres outside the lines, and metres inside them. */
+  function edge(){
+    const p=ctx.player,c=Math.cos(place.yaw),s=Math.sin(place.yaw),dx=p.x-place.x,dz=p.z-place.z
+    const level=Math.abs(p.y-ctx.ground.at(place.x,place.z))<1.5
+    return {out:level?distance({...place,world,y:0},p.x,p.z):Infinity,in:Math.min(place.length/2-Math.abs(dx*c-dz*s),place.width/2-Math.abs(dx*s+dz*c))}
+  }
   function start(minute:number,from?:Field){
     const place=spot()
     if(!Number.isFinite(place.y))return
     const kept=service.near(world,place.x,place.y,place.z,1).find(m=>m.snapshot().id.startsWith(prefix)&&!over(m.snapshot().phase))
     let match=kept??null
-    if(kept&&now()-kept.snapshot().start>stale){kept.leave(kept.snapshot().line.a.active[0],'left');return}
+    // Everybody has long gone home. No one is sent on for them.
+    if(kept&&now()-kept.snapshot().start>stale){book.groups=[];while(!over(kept.snapshot().phase))kept.leave(kept.snapshot().line.a.active[0]??kept.snapshot().line.b.active[0],'left');return}
+    const member=(id:string,side:Side,waits=false):Player=>({id,side,waits,name:known?.list?.find(w=>w.id===id)?.name??residents.get(id)?.name})
+    const bystanders=()=>queue.people().filter(id=>id!==player).map((id,i)=>member(id,i%2?'b':'a',true))
     if(kept){
-      const {line}=kept.snapshot(),names=new Map((known?.list??[]).map(w=>[w.id,w.name]))
-      players=(['a','b'] as const).flatMap(side=>line[side].active.map(id=>({id,side,name:names.get(id)??residents.get(id)?.name})))
-      const missing=players.filter(p=>!residents.get(p.id))
+      const {line}=kept.snapshot()
+      players=[...(['a','b'] as const).flatMap(side=>line[side].active.map(id=>member(id,side))),...bystanders()]
+      const missing=players.filter(p=>p.id!==player&&!residents.get(p.id))
       if(missing.length){
         // After a reload the game waits for its players' own pages.
         if(asking!==kept.snapshot().id){
           asking=kept.snapshot().id
-          Promise.all(missing.map(p=>residents.loadIdentity?.(p.id))).then(()=>{if(missing.some(p=>!residents.get(p.id)))kept.leave(missing[0].id,'gone')},
-            error=>{if(!ctx.signal.aborted){console.warn('sports-rules players',error);kept.leave(missing[0].id,'gone')}})
+          const gone=()=>{for(const p of missing)if(!residents.get(p.id)&&!queue.leave(p.id))kept.leave(p.id,'gone')}
+          Promise.all(missing.map(p=>residents.loadIdentity?.(p.id))).then(gone,
+            error=>{if(!ctx.signal.aborted){console.warn('sports-rules players',error);gone()}})
         }
         return
       }
     }else{
       // Somebody else's game has the court.
       if(service.near(world,place.x,place.y,place.z,1).some(m=>!over(m.snapshot().phase)))return
-      if(!from)players=regulars(known?.list??ctx.city.workers,residents,today(),minute,(id,name)=>ctx.people.guidance.has(numberOf(id,name)))
-      if(players.length!==6)return
+      if(from&&sides){
+        const next=sides
+        players=[...next.a.map(id=>member(id,'a')),...next.b.map(id=>member(id,'b')),...bystanders()]
+      }else{
+        players=regulars(known?.list??ctx.city.workers,residents,today(),minute,taken)
+        if(players.length!==6)return
+        const mine=queue.has(player)
+        book.groups=[];book.streak=null
+        const two=company()
+        if(two.length)book.groups.push(two)
+        if(mine)book.groups.push([player])
+        players=[...players,...bystanders()]
+      }
+      const team=(k:Side)=>players.filter(p=>p.side===k&&!p.waits).map(p=>p.id)
       matchId=prefix+Math.floor(now())
+      for(let n=1;service.match(matchId)||service.finals().some(f=>f.id===matchId);n++)matchId=prefix+Math.floor(now())+'/'+n
       const {status}=service.open('sports-rules',{id:matchId,rules:'basketball-pickup',start:Math.floor(now()),place,
         sides:{a:{name:'Home',players:team('a')},b:{name:'Away',players:team('b')}}})
       if(status!=='committed')return
       match=service.match(matchId)
     }
     if(!match)return
-    court?.stop()
+    court?.stop();sides=null;call=0;out=0
     court=createCourt(ctx,residents,match,players,seed(match.snapshot().id),from)
   }
+  const called=()=>!!sides&&[...sides.a,...sides.b].includes(player)
+  /** The end of a game: the winners stay or not, and the player's respect. */
+  function finish(){
+    const s=court!.match.snapshot()
+    if(settled===s.id)return
+    settled=s.id
+    const teams={a:s.line.a.active,b:s.line.b.active} as Sides,winner=s.winner==='a'||s.winner==='b'?s.winner:null
+    const mine=(['a','b'] as const).find(k=>teams[k].includes(player))
+    // A game without a called foul is worth as much as a win. Nobody can call one until milestone 4.
+    if(mine&&winner)queue.respect((mine===winner?1:0)+(s.fouls[player]?0:1))
+    queue.finish(teams,winner)
+    sides=null;call=0;wait=queue.has(player)||mine===winner&&winner?chat.after:rest
+  }
+  function between(dt:number,hour:number){
+    finish()
+    if(!sides&&queue.has(player))wait=Math.min(wait,chat.after)
+    wait-=dt
+    if(wait>0)return
+    const open=hour>=hours[0]&&hour<hours[1]&&dry()
+    if(!open){if(away()>unseen*1.8){court!.stop();court=undefined}wait=rest;return}
+    if(!sides){
+      sides=queue.pick()
+      if(!sides){wait=rest;return}
+      if(called()){
+        call=limits.call
+        const team=sides.a.includes(player)?sides.a:sides.b,captain=team.find(p=>p!==player)!
+        court!.greet(captain);say({kind:'picked',name:nameOf(captain)})
+      }
+    }
+    if(called()&&!(edge().in>=0&&edge().out===0)){
+      call-=dt
+      if(call>0)return
+      sides=queue.miss(sides)
+      say({kind:'missed'})
+    }
+    start(hour*60,court!.field)
+    if(sides)wait=chat.ready
+  }
+  /** The rule for leaving a live game, and the one for a place in the queue. */
+  function presence(dt:number){
+    const p=ctx.player,{travelling,down}=status(),jumped=!!last&&Math.hypot(p.x-last.x,p.z-last.z)>30
+    last={x:p.x,z:p.z}
+    if(queue.tick(dt,away(),!!sides&&called())){
+      if(sides&&called()){sides=queue.miss(sides);queue.leave(player)}
+      say({kind:'dropped'})
+    }
+    if(!playing()){out=0;return}
+    if(down){court!.match.leave(player,'hurt');return}
+    if(edge().out<=limits.out){out=0;return}
+    out+=dt
+    if(out<limits.leaving&&!travelling&&!jumped)return
+    const before=line()!,side=before.a.active.includes(player)?'a':'b',i=before[side].active.indexOf(player)
+    if(court!.match.leave(player,'left')!=='committed')return
+    queue.respect(-1);out=0
+    const on=line()?.[side].active[i]
+    say(on?{kind:'left',name:nameOf(on)}:{kind:'out'})
+  }
+  /** A side that is short is filled at a dead ball: the player if they stand on the court, else a resident. */
+  function fill(){
+    const l=line()
+    if(!l||court!.state.phase!=='dead'||l.a.active.length>=3&&l.b.active.length>=3)return
+    const first=queue.people().find(p=>p!==player||edge().out===0)
+    if(!first)return
+    queue.leave(first)
+    if(court!.match.join(first)!=='committed')queue.join(first)
+  }
   return {
+    queue,
     get court(){return court},
+    get sides(){return sides},
+    get call(){return call},
+    playing,
     /** A test page takes the court for its own scenes, and gives it back. */
     hold(on:boolean){if(on){court?.stop();court=undefined}held=on},
+    /** What E does here, most useful first. */
+    choices(facing:{x:number,z:number}):Choice[]{
+      if(!court||held)return []
+      const {field}=court,own=field.bodies.find(b=>b.self)
+      if(playing()&&own){
+        if(!own.held||own.act||field.ball.mode!=='held')return []
+        const height=ctx.ground.at(place.x,place.z)
+        const spot=(u:number,v:number,h:number)=>{const [x,z]=court!.out(u,v);return {x,y:height+h,z}}
+        const off=(at:{x:number,z:number})=>{
+          const dx=at.x-ctx.player.x,dz=at.z-ctx.player.z,d=Math.hypot(dx,dz)||1
+          return Math.acos(Math.max(-1,Math.min(1,(dx*facing.x+dz*facing.z)/d)))
+        }
+        if(court.state.phase!=='live'){
+          const {stage,from,to}=field.check
+          return stage===2&&to===player?[{verb:'check',target:from}]:[]
+        }
+        const mates=field.bodies.filter(b=>b.side===own.side&&!b.self&&!b.waits).map(b=>({b,at:spot(b.u,b.v,1.2)})).map(o=>({...o,k:off(o.at)})).sort((a,b)=>a.k-b.k)
+        const rim=spot(own.side==='a'?basketOffset:-basketOffset,0,3.05),k=off(rim),near=Math.hypot(rim.x-ctx.player.x,rim.z-ctx.player.z)<9
+        // Whatever the player faces: the rim, or else whichever teammate is closest to straight ahead.
+        if(near&&k<.45&&!(mates[0]&&mates[0].k<k-.12&&mates[0].k<.2))return [{verb:'shoot',at:rim}]
+        return mates.length?[{verb:'pass',target:mates[0].b.id,at:mates[0].at}]:[]
+      }
+      const e=edge()
+      if(e.out>beside||e.in>beside||called())return []
+      const dx=place.x-ctx.player.x,dz=place.z-ctx.player.z
+      if((dx*facing.x+dz*facing.z)/(Math.hypot(dx,dz)||1)<.2)return []
+      return [{verb:queue.has(player)?'quit':'call'}]
+    },
+    act(c:Choice):boolean{
+      if(!court)return false
+      if(c.verb==='pass'||c.verb==='check')return court.field.use(c.target)
+      if(c.verb==='shoot')return court.field.use()
+      if(c.verb==='quit'){
+        if(!queue.leave(player))return false
+        reply=null;say({kind:'out'})
+        return true
+      }
+      const answer=over(court.state.phase)?queue.join(player)?'queued':'duplicate':court.match.join(player)
+      if(answer!=='queued'&&answer!=='committed')return false
+      reply={t:chat.reply,straight:answer==='committed'}
+      return true
+    },
     update(dt:number,hour:number){
       age+=dt
       if(held)return
+      presence(dt)
       const d=away()
       if(court){
+        if(reply&&(reply.t-=dt)<=1e-9){
+          // Whoever stands nearest among those waiting answers, or anybody when nobody waits.
+          const p=court.into(ctx.player.x,ctx.player.z),{bodies}=court.field
+          const one=[...bodies].filter(b=>!b.self).sort((a,b)=>Number(b.waits)-Number(a.waits)||Math.hypot(a.u-p.u,a.v-p.v)-Math.hypot(b.u-p.u,b.v-p.v))[0]
+          const count=queue.ahead(player)
+          if(one){court.greet(one.id);say(reply.straight?{kind:'straight',name:nameOf(one.id)}:count>0&&count>=3?{kind:'ahead',name:nameOf(one.id),count}:{kind:'next',name:nameOf(one.id)})}
+          reply=null
+        }
         court.update(dt)
-        if(d>ends){court.stop();court=undefined;wait=0;return}
-        if(!over(court.state.phase)){wait=rest;return}
-        wait-=dt
-        if(wait>0)return
-        const open=hour>=hours[0]&&hour<hours[1]&&dry()
-        if(open)start(hour*60,court.field)
-        else if(d>unseen*1.8){court.stop();court=undefined}
-        wait=rest
+        if(d>ends){court.stop();court=undefined;wait=0;sides=null;return}
+        if(!over(court.state.phase)){fill();return}
+        between(dt,hour)
         return
       }
       if(d>begins||hour<hours[0]||hour>=hours[1]||!dry()||age>settling&&d<unseen)return
       wait-=dt
       if(wait>0)return
-      if(known?.day!==today())call()
+      if(known?.day!==today())summon()
       if(known!.list){start(hour*60);wait=court?rest:5}
     },
-    stop(){court?.stop();court=undefined}
+    stop(){engine.host(undefined);court?.stop();court=undefined}
   }
 }

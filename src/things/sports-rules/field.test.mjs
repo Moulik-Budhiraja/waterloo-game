@@ -154,7 +154,7 @@ test('the next game starts from where the last one ended',()=>{
   const before=g.field.bodies.map(b=>[b.u,b.v]),next=game(5,{from:g.field})
   assert.deepEqual(next.field.bodies.map(b=>[b.u,b.v]),before)
   for(let i=0;i<20*30;i++)next.step(1/20)
-  assert.equal(next.match.snapshot().phase!=='gathering'&&next.field.marks[0].kind,'restart')
+  assert.equal(next.match.snapshot().phase!=='gathering'&&next.field.marks.find(m=>m.kind!=='check').kind,'restart')
 })
 test('open places are outside the arc and on the court',()=>{
   for(const side of ['a','b'])for(const n of [0,1,2]){
@@ -181,4 +181,71 @@ test('body numbers and the regulars',()=>{
   for(const p of pick){const {age}=residents.get(p.id);assert(age>=17&&age<=45&&p.id!=='p20')}
   const pace=pick.map(p=>skillOf(residents,p.id,'sport/pace'))
   assert(Math.max(...pace)-Math.min(...pace)>25,'visibly different pace')
+})
+/** The same six with the player in place of one of them, from the side that starts or the side that defends. */
+function withPlayer(seed,side){
+  const engine=createRules({now:()=>1}),serials={n:0},ids=six.map(id=>id===side+'2'?'player':id)
+  const team=k=>({name:k,players:ids.filter((id,i)=>six[i][0]===k)})
+  engine.service.open('t',{id:'g',rules:'basketball-pickup',start:0,place:{world:'w',x:0,y:0,z:0,yaw:0,length:28.04,width:14.91},sides:{a:team('a'),b:team('b')}})
+  const match=engine.service.match('g'),refused=[]
+  const field=createField({seed,entries:ids.map((id,i)=>({id,side:six[i][0],pace:55,basketball:50,stamina:4,self:id==='player'})),
+    rules:()=>{const {phase,ball,ready,instant}=match.snapshot();return {phase,ball,ready,at:instant}},
+    emit(kind,actor,data){
+      const status=match.event({source:'court',serial:++serials.n,instant:match.snapshot().instant,kind,actor,...(data?{data}:{})})
+      if(status!=='committed')refused.push([kind,actor,status])
+      return status==='committed'
+    }})
+  return {match,field,refused,own:field.bodies.find(b=>b.self),step(p,dt=1/30){engine.update(dt);field.step(dt,p)}}
+}
+test('the check goes out to a defender and back within five seconds, and the player takes it',()=>{
+  for(const seed of [1,2,3,4,5,6])for(const side of ['a','b']){
+    const g=withPlayer(seed,side),me={u:side==='a'?3:6.5,v:0,heading:0}
+    let from,t=0,used=false
+    while(g.match.snapshot().phase==='dead'&&t<30){
+      g.step(me);t+=1/30
+      if(from===undefined&&g.field.check.stage)from=t
+      if(side==='b'&&seed%2&&g.own.held&&!used)used=g.field.use(g.field.check.from)
+    }
+    assert.equal(g.match.snapshot().phase,'live')
+    assert(t-from>=.99&&t-from<=5.1,`${side} ${seed} took ${t-from}`)
+    if(side==='a')assert.equal(g.field.ball.by,'player')
+    else assert(g.field.marks.some(m=>m.kind==='check'&&m.actor==='player'),'the player answered the check')
+    assert.deepEqual(g.refused,[]);assert.equal(used,side==='b'&&seed%2===1)
+  }
+})
+test('acceptance 8: teammates leave the place nearest the player, who passes, catches and shoots',()=>{
+  let caught=0,shots=0,points=0
+  for(const seed of [1,2,3,4,5,6]){
+    const g=withPlayer(seed,'a'),me={u:3,v:0,heading:0}
+    while(g.match.snapshot().phase==='dead')g.step(me)
+    assert(g.field.use('a1'),'the player has the ball');assert(!g.field.use('a1'),'one throw at a time')
+    for(let i=0;i<60;i++)g.step(me)
+    const attack=()=>g.match.snapshot().phase==='live'&&g.field.bodies.find(b=>b.id===g.field.ball.by)?.side==='a'
+    for(const n of [1,2,0,1]){
+      // Go straight to another open place, as fast as a runner, and see it left free.
+      const to=openSpot('a',n)
+      for(let i=0;i<200;i++){
+        const d=Math.hypot(to.u-me.u,to.v-me.v),k=Math.min(1,.18/(d||1))
+        me.u+=(to.u-me.u)*k;me.v+=(to.v-me.v)*k
+        g.step(me)
+        if(d<.01)break
+      }
+      let wait=0
+      const mates=()=>g.field.bodies.filter(b=>b.side==='a'&&!b.self)
+      while(wait<1.5&&attack()&&mates().some(b=>b.spot===n||b.intent.purpose==='spot'&&Math.hypot(b.u-to.u,b.v-to.v)<1)){g.step(me);wait+=1/30}
+      if(attack())assert(wait<1.5&&g.own.spot===n,`place ${n} was free after ${wait}: ${JSON.stringify([g.own.spot,mates().map(b=>[b.spot,b.intent,b.u,b.v,b.speed]),me,g.field.ball.by])}`)
+    }
+    for(let t=0;t<120&&!['final'].includes(g.match.snapshot().phase);t+=1/30){
+      g.step(me)
+      if(g.own.held&&g.match.snapshot().phase==='live'&&g.field.use())shots++
+    }
+    caught+=g.field.marks.filter(m=>m.kind==='caught'&&m.actor==='player').length
+    points+=g.field.marks.filter(m=>m.kind==='score'&&m.actor==='player').length
+    assert.deepEqual(g.refused,[])
+    // Then the player walks off, and somebody from the benches takes the place.
+    g.field.enter({id:'w1',side:'b',pace:50,basketball:50,stamina:3,waits:true})
+    assert(g.field.bodies.at(-1).waits);g.field.retire('player');g.field.bring('w1','a')
+    assert.equal(g.field.bodies.length,6);assert(g.field.bodies.every(b=>!b.waits&&!b.self))
+  }
+  assert(caught>5&&shots>5&&points>0,JSON.stringify({caught,shots,points}))
 })

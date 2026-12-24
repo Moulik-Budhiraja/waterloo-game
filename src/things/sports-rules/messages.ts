@@ -15,7 +15,26 @@ function line<const K extends string,const P extends Row['params']>(key:K,contex
   return {id:`sports-rules.line.${key}` as const,owner:'sports-rules',context,channel:'interface',params,
     'en-CA':en,'fr-CA':fr,status:'translated'} as const satisfies Row
 }
+function said<const K extends string,const P extends Row['params']>(key:K,context:string,params:P,en:string,fr:string){
+  return {id:`sports-rules.court.${key}` as const,owner:'sports-rules',context,channel:'interface',params,
+    'en-CA':en,'fr-CA':fr,status:'translated'} as const satisfies Row
+}
 export const sportsMessages=[
+  said('call','Prompt at the sideline: ask to play in the next pickup game',{},'Call next','Demander la prochaine'),
+  said('quit','Prompt at the sideline: give up a place in the queue',{},'Leave the queue','Quitter la file'),
+  said('pass','Prompt with the ball: throw it to a named teammate',{name:'literal'},'Pass to {name}','Passer à {name}'),
+  said('shoot','Prompt with the ball: shoot at the basket',{},'Shoot','Tirer'),
+  said('check','Prompt before the first play: give the ball back to the other side',{},'Check the ball','Rendre le ballon'),
+  said('next','Somebody waiting says the player is in the next game',{name:'literal'},'{name}: “You’ve got next.”','{name} : « Tu joues la prochaine. »'),
+  said('ahead','Somebody waiting says the player is in the queue behind others',{name:'literal',count:'count'},
+    '{name}: “You’re in. People ahead of you: {count}.”','{name} : « C’est noté. Personnes devant toi : {count}. »'),
+  said('straight','Somebody on the court says the player can come on now',{name:'literal'},'{name}: “We’re short. Come on.”','{name} : « Il nous manque quelqu’un. Viens. »'),
+  said('picked','A captain picks the player, who has a minute to come',{name:'literal',seconds:'count'},
+    '{name}: “You’re with us.” Step on the court within {seconds} s','{name} : « Tu es avec nous. » Entrez sur le terrain d’ici {seconds} s'),
+  said('missed','The player did not come when called',{},'Someone took your place. You are first in the queue','Quelqu’un a pris votre place. Vous êtes en tête de la file'),
+  said('dropped','The player was away for five minutes',{},'You were gone too long and lost your place in the queue','Absence trop longue : vous avez perdu votre place dans la file'),
+  said('out','The player has left the queue or a game nobody took over',{},'You are out','Vous ne jouez plus'),
+  said('left','The player left a live game and somebody took the place',{name:'literal'},'You left the game. {name} took your place','Vous avez quitté la partie. {name} vous remplace'),
   line('clock','Part of a game and the time left in it',{part:parts,clock:'literal'},timed(en),timed(fr)),
   line('part','Part of a game without a clock',{part:parts},en,fr),
   line('target','A game played to a number of points',{points:'count'},'To {points}','Jusqu’à {points}'),
