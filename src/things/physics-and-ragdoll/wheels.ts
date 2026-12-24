@@ -4,6 +4,7 @@ import type {Build} from '../../stalls.ts'
 import {Body,dt,type Definition,type Handle,type Support} from './body.ts'
 import {k} from './impulses.ts'
 import {check,clamp,vec,type Vec} from './shapes.ts'
+import type {Tread} from './ground.ts'
 
 export const masses=[1480,1980,1150,1380]
 // A family index, or the frame of a vehicle somebody built.
@@ -20,7 +21,10 @@ export function chassis(id:string,family:Frame,position:Vec,angle:number,mass=ty
 }
 
 export type Contact={point:V,normal:V,compression:number,support?:Body,world?:string,part:string}
-export type Wheel=Contact&{load:number,slip:V,index:number,revision?:number}
+export type Wheel=Contact&{load:number,slip:V,index:number,revision?:number
+  // Force the built-in tyre was asked for, as a share of what it can pass on,
+  // and whether that was to push the car along rather than to hold it.
+  asked?:number,driving?:boolean}
 export type Request={acceleration:number,yaw:number,grip:number}
 // A handling owner can supply the complete FL, FR, RL, RR sample for
 // one step. Null means airborne. A partial or stale set never mixes with
@@ -83,14 +87,16 @@ export function wheelSupport(w:Wheel):Support{
 
 // Force couples at the two axles track the requested yaw rate. Opposing
 // lateral forces use the same friction budget as braking and acceleration.
-export function tyreForces(b:Body,wheels:Wheel[],request:Request,apply:Apply){
+export function tyreForces(b:Body,wheels:Wheel[],request:Request,apply:Apply,treads?:readonly Tread[]){
   const count=wheels.length
   if(!count)return
   const right=new V(1,0,0).applyQuaternion(b.q)
   const forward=new V(0,0,-1).applyQuaternion(b.q)
   const yaw=clamp((request.yaw-b.w.y)/dt,-12,12)*b.mass*b.tensor.elements[4]/axle
-  const lateral=b.v.dot(right),speed=b.v.dot(forward)
+  const lateral=b.v.dot(right),speed=b.v.dot(forward),along=new V()
   const drive=b.mass*request.acceleration
+  // Anything beyond what would stop the car in this step pushes it along.
+  const driving=request.acceleration*speed>0||Math.abs(request.acceleration)>Math.abs(speed)/dt+1e-6
   for(const w of wheels){
     const {support,point,normal,load}=w
     if(w.compression>=.4){
@@ -103,12 +109,25 @@ export function tyreForces(b:Body,wheels:Wheel[],request:Request,apply:Apply){
     }
     const side=lateral-(support?.pointVelocity(point).dot(right)??0)
     const corner=-b.mass*(side/dt+speed*request.yaw)
+    const turn=w.index<2?-yaw:yaw
     const tyre=forward.clone().multiplyScalar(drive/count)
-      .addScaledVector(right,(corner+(w.index<2?-yaw:yaw))/count)
+      .addScaledVector(right,(corner+turn)/count)
     // Static traction also balances gravity along a grade, within the
     // same friction circle. Otherwise a braked car creeps every step.
     tyre.y+=load*normal.y
-    tyre.projectOnPlane(normal).clampLength(0,load*request.grip)
+    tyre.projectOnPlane(normal)
+    const tread=treads?.[w.index],limit=load*request.grip*(tread?.grip??1)
+    const asked=tyre.length()
+    // The couple that turns the car asks for its yaw rate within one step, far
+    // more than any driver does, so it does not count as asking.
+    w.asked=limit?along.copy(right).projectOnPlane(normal).multiplyScalar(-turn/count).add(tyre).length()/limit:0
+    w.driving=driving
+    // A sliding tyre has already spent its friction on the slide.
+    if(tread?.drag&&asked<limit){
+      const rolling=speed-(support?.pointVelocity(point).dot(forward)??0)
+      tyre.addScaledVector(along.copy(forward).projectOnPlane(normal),-tread.drag*load*clamp(rolling/.5,-1,1))
+    }
+    tyre.clampLength(0,limit)
     const force=tyre.addScaledVector(normal,load)
     apply(b,force,point)
     if(support?.im)apply(support,force.clone().negate(),point)

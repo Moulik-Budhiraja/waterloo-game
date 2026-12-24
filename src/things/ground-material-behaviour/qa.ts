@@ -11,6 +11,8 @@ import {shoe} from '../../sound.ts'
 import {random} from '../../geo.ts'
 import type {Holds} from './replace.ts'
 import type {GroundMaterials} from './thing.ts'
+import type {Tyres} from './tyres.ts'
+import {slide} from './roller.ts'
 import type {PlayerController} from '../player-controller/controller.ts'
 
 // Marker colours for the test control only. The game never draws them.
@@ -39,7 +41,7 @@ type Game={
 const tick=1/60
 
 export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
-  {kinds,refine,replace,onStep}:GroundMaterials,holder:Holds['holder'],footsteps:Pick<Steps,'restart'>,controller:PlayerController){
+  {kinds,refine,replace,onStep,onTyre,rolling,handling}:GroundMaterials,holder:Holds['holder'],footsteps:Pick<Steps,'restart'>,controller:PlayerController,tyres:Tyres){
   const {player:p,controls,signal,scene,people,sound}=ctx
   const game=()=>(window as unknown as {walk:Game}).walk
   let marks:InstancedMesh<CircleGeometry,MeshBasicMaterial>|undefined
@@ -92,7 +94,9 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
   }
   const trace=()=>({time,position:[p.x,p.y,p.z],speed:p.speed,steps:steps.map(s=>({...s}))})
   const api={
-    kinds,refine,replace,onStep,
+    kinds,refine,replace,onStep,onTyre,rolling,handling,
+    // The grip, drag and slip in use at each wheel right now.
+    wheels:tyres.wheels,
     // The live movement owner, so a check can read or outbid a coating.
     controller,
     at(contact?:Contact){return contact?ground.at(contact):standing()},
@@ -140,6 +144,20 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
         for(const [i,s] of steps.slice(from).entries())s.sound=starts[i]??null
       }
       return time
+    },
+    // Slides a bicycle's wheel pair away from where the player stands, along
+    // the way they face. Without a kind it crosses whatever the map has.
+    // Nothing in it is drawn at random, so one seed is as good as another.
+    roller({kind,speed=6.94,locked='rear',seed=138}:{kind?:Kind,speed?:number,locked?:'rear',seed?:number}={}){
+      if(locked!=='rear'||!Number.isFinite(seed)||kind!==undefined&&!isKind(kind))throw Error('Invalid roller')
+      const {x,z,y,heading}=p
+      if(kind)ground.force(kind)
+      try{
+        return slide((d,time)=>{
+          const u=x-Math.sin(heading)*d,v=z-Math.cos(heading)*d
+          return ground.at({x:u,z:v,y:d?ctx.physics.height(u,v):y,room:ctx.rooms.active,time,moving:true})
+        },speed)
+      }finally{if(kind)ground.force()}
     },
     trace,
     // The traced walk as 48 kHz samples, from its start to a second after it.

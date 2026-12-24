@@ -278,7 +278,11 @@ export class Cars{
     return {acceleration,yaw:-speed*right*tune.steer/(1+.0045*speed**2),grip}
   }
   before(space:Space,solver:Solver){
-    if(!this.rows.size)return
+    if(this.rows.size)this.roll(space,solver)
+    this.ctx.physics.ground?.settle()
+  }
+  private roll(space:Space,solver:Solver){
+    const {ground}=this.ctx.physics
     const supports=nearbySupports(space.bodies.values())
     const apply=(b:Body,v:V,point:V)=>{
       if(b.mode==='sleeping')solver.wake(b)
@@ -293,10 +297,15 @@ export class Cars{
           if(b.mode==='sleeping')solver.wake(b)
           row.wheels=supplied
           b.wheelGrounded=supplied.some(w=>w.load>0&&!w.support?.mobile&&!w.support?.moving)
-          for(const {support,point,force} of supplied){
+          for(const w of supplied){
+            const {support,point,force}=w
+            w.slip=b.pointVelocity(point)
+            if(support)w.slip.sub(support.pointVelocity(point))
             apply(b,force,point)
             if(support?.im)apply(support,force.clone().negate(),point)
           }
+          // Its owner has already put the ground into these forces.
+          ground?.rolled(b.handle,supplied)
           continue
         }
       }
@@ -315,7 +324,8 @@ export class Cars{
         if(b.wheelGrounded||b.support)continue
         solver.wake(b)
       }
-      tyreForces(b,row.wheels,this.request(row),apply)
+      tyreForces(b,row.wheels,this.request(row),apply,ground?.treads(b.handle,row.wheels))
+      ground?.rolled(b.handle,row.wheels)
     }
   }
   after(){
@@ -344,6 +354,7 @@ export class Cars{
     }
   }
   finish(seconds:number){
+    this.ctx.physics.ground?.publish()
     const {city,player:p}=this.ctx,{drive,cam}=city
     for(const row of this.rows.values()){
       const {car,b,parked,driver}=row

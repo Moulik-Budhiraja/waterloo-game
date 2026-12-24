@@ -148,6 +148,7 @@ export class Physics {
   movingDoors?:Bounds
   homeDoors?:Bounds
   bodies?:import('./things/physics-and-ragdoll/service.ts').PhysicsService
+  ground?:import('./things/physics-and-ragdoll/ground.ts').GroundLink
   private curbs?:ReturnType<typeof stationCurbs>
   streetActivity?:import('./site.ts').CampusProps
   walls=new Bounds()

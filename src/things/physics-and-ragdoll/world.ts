@@ -7,29 +7,54 @@ import type {Context} from '../feature-modules/index.ts'
 import {exterior} from '../audio-system/panes.ts'
 import {Body} from './body.ts'
 import {axes,cross,delta,type Geometry} from './shapes.ts'
+import type {Face,GroundLink} from './ground.ts'
+import type {Material} from './impulses.ts'
 
 export type Plane={axis:V,min:number,max:number}
 export type World=(swept:Box3,planes?:Plane[],moving?:Body)=>Body[]
+type Named=string|(()=>string)
 type Span=Pick<Barrier,'a'|'b'|'r'|'base'|'top'>
 
 // Borrow the spatial indexes, never the camera visibility or walker height.
 // All candidates are short-lived. Changing rooms, removing glass or rebuilding
 // a vehicle grid cannot leave a second collision representation behind.
-export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'sound'>):World{
+// `register` receives each ground material before a triangle first uses it.
+export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'sound'>,register?:(name:string,material:Material)=>void):World{
   const {physics,ground,plan,rooms,sound}=ctx
   // A Faces sheet belongs to one published terrain revision. Keep only
   // recently touched triangles, and never carry them into a new sheet.
   const cached=new WeakMap<object,Map<number,{body:Body,bounds:Box3}>>()
+  // Triangles are rebuilt far more often than they are touched, so a face asks
+  // for its ground only when a contact needs it, and keeps the answer.
+  const named=new Map<string,string>(),registered=new Set<string>()
+  let link:GroundLink|undefined,version=-1,sheets:number|undefined
+  const made=(id:string,fallback:string,face:()=>Face)=>()=>{
+    const now=physics.ground
+    if(!now||!register)return fallback
+    const revision=ground.surfaces?.revision
+    if(now!==link||now.version!==version||revision!==sheets||named.size>=2048){
+      named.clear()
+      link=now;version=now.version;sheets=revision
+    }
+    let name=named.get(id)
+    if(name===undefined){
+      const material=now.material(face())
+      name=material.name
+      if(!registered.has(name)){register(name,material);registered.add(name)}
+      named.set(id,name)
+    }
+    return name
+  }
   return (box,planes,moving)=>{
     const {min,max}=box,center=box.getCenter(new V()),extent=Math.max(max.x-min.x,max.z-min.z)/2
     const result=new Map<string,Body>(),seen=new Set<Barrier>()
-    function add(id:string,part:string,g:Geometry,level:number,material:string){
+    function add(id:string,part:string,g:Geometry,level:number,material:Named){
       if(result.has(id))return
       const p=g.vertices[0].clone()
       const vertices=g.vertices.map(v=>delta(v,p))
       const reach=Math.max(...vertices.map(v=>v.length()))+g.radius
       result.set(id,new Body({id,owner:'world',mode:'static',group:'world',level,parts:[],position:p.toArray()},0,
-        {lobes:[{...g,vertices,reach,id:part,material}],center:new V(),tensor:new Matrix3()}))
+        {lobes:[{...g,vertices,reach,id:part,get material(){return typeof material==='string'?material:material()}}],center:new V(),tensor:new Matrix3()}))
     }
     function span(name:string,{a,b,r,base,top}:Span,level=0,id=name+'/'+[...a,...b,r,base,top].join('/')){
       if(max.y<base||min.y>top||Math.max(a[0],b[0])+r<min.x||Math.min(a[0],b[0])-r>max.x||
@@ -61,7 +86,14 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
         span('waterline',{a,b,r,base:y-1,top:y+2},0,'waterline/'+[...a,...b,r].join('/'))
       }
     }
-    function triangle(id:string,part:string,vertices:V[],material='hard',level=0){
+    // The middle of a triangle stands for all of it: it belongs to one part.
+    function on(id:string,vertices:V[],fallback:string,face:{part:string,code?:number,room?:Room}):Named{
+      return made(id,fallback,()=>{
+        const [a,b,c]=vertices
+        return {...face,x:(a.x+b.x+c.x)/3,y:(a.y+b.y+c.y)/3,z:(a.z+b.z+c.z)/3}
+      })
+    }
+    function triangle(id:string,part:string,vertices:V[],material:Named='hard',level=0){
       const [a,b,c]=vertices
       if(planes)for(const {axis,min,max} of planes){
         const x=a.dot(axis),y=b.dot(axis),z=c.dot(axis)
@@ -87,7 +119,7 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
           const {v,part}=sheet.face(id)
           if(v.every(p=>p[1]<min.y)||v.every(p=>p[1]>max.y))continue
           const vertices=v.map(p=>new V().fromArray(p)),name='terrain/'+tile+'/'+id
-          triangle(name,part.id,vertices,[1,2,7].includes(part.code)?'turf':part.code===5?'road':'hard')
+          triangle(name,part.id,vertices,on(name,vertices,[1,2,7].includes(part.code)?'turf':part.code===5?'road':'hard',{part:part.id,code:part.code}))
           const body=result.get(name)
           if(body&&!planes){
             if(recent.size>=128)recent.clear()
@@ -105,8 +137,10 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
       }
       if(sheet&&Math.abs(plan.floor(x+1,z+1)-ground.finished(x+1,z+1))<1e-6)continue
       const a=floor(x,z),b=floor(x+2,z),c=floor(x,z+2),d=floor(x+2,z+2)
-      triangle('plan/'+i+'/'+j+'/0','floor',[a,c,b])
-      triangle('plan/'+i+'/'+j+'/1','floor',[b,c,d])
+      for(const [k,face] of [[a,c,b],[b,c,d]].entries()){
+        const id='plan/'+i+'/'+j+'/'+k
+        triangle(id,'floor',face,on(id,face,'hard',{part:'floor'}))
+      }
     }
     function leaf(id:string,x:number,z:number,yaw:number,width:number,base:number,height:number,r:number,level=0){
       const end=(s:number)=>local(x,z,yaw,s*Math.max(0,width/2-r),0)
@@ -140,8 +174,12 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
           const [x,z]=r.world(pos[j],pos[j+2])
           return new V(x,r.y+pos[j+1],z)
         }
-        for(const i of index.facesIn(rect.min.x,min.y-r.y,rect.min.z,rect.max.x,max.y-r.y,rect.max.z))
-          triangle(key+prop+'/'+i,glass?'glass':'room',[point(i),point(i+1),point(i+2)],'wall',r.level)
+        for(const i of index.facesIn(rect.min.x,min.y-r.y,rect.min.z,rect.max.x,max.y-r.y,rect.max.z)){
+          const id=key+prop+'/'+i,face=[point(i),point(i+1),point(i+2)]
+          // Only what lies level underfoot is floor. The rest is wall.
+          const flat=!glass&&Math.max(...face.map(p=>p.y))-Math.min(...face.map(p=>p.y))<.02
+          triangle(id,glass?'glass':'room',face,flat?on(id,face,'wall',{part:'room',room:r}):'wall',r.level)
+        }
       }
     }
     const candidates=new Set(plan.blocks.around(center.x,center.z,extent+4))

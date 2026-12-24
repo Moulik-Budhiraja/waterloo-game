@@ -19,7 +19,7 @@ export default {
     if(bindings!==ctx.avatar.bindings)throw Error('Unavailable actor bindings')
     const world=ctx.get<WorldStreaming>('world-streaming')
     const create=(saved?:Saved)=>{
-      const service=new PhysicsService(liveWorld(ctx))
+      const service:PhysicsService=new PhysicsService(liveWorld(ctx,(name,material)=>{service.material(name,material)}))
       try{
         ctx.signal.throwIfAborted()
         service.connectRegions(availability(world,ctx))

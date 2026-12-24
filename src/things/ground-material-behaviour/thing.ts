@@ -11,12 +11,15 @@ import {createResolver,type Contact,type Feel,type Reader} from './resolve.ts'
 import {createSteps,type Steps} from './steps.ts'
 import {createCarry,createFooting} from './footing.ts'
 import type {PlayerController} from '../player-controller/controller.ts'
+import {createTyres,type Tyres} from './tyres.ts'
+import {createBodies} from './bodies.ts'
 import {groundFeel} from './qa.ts'
 
 export type {Contact,Feel,Reader,Refinement,Source} from './resolve.ts'
 export type {Kind,Row}
 export type {Hold,Layer} from './replace.ts'
 export type {Step} from './steps.ts'
+export type {TyreEvent,Handling} from './tyres.ts'
 export type GroundMaterials=Readonly<{
   at(contact:Contact):Feel
   // The table every number starts from. Conditions are already in `at`.
@@ -28,13 +31,24 @@ export type GroundMaterials=Readonly<{
   // Every footstep and landing of the player, on its contact frame, whether
   // or not the sound is on. Returns the call that stops listening.
   onStep:Steps['onStep']
+  // Start and end of every skid, for any vehicle the physics service rolls.
+  onTyre:Tyres['onTyre']
+  // The ground under each wheel, front left to rear right.
+  rolling:Tyres['rolling']
+  // A wheel model names itself here, so its slip decides what is a skid. It
+  // reads `at(contact).tyre` and `.drag` for its forces, which arrive through
+  // the physics service and are never multiplied by ours as well.
+  handling:Tyres['handling']
 }>
+
+// Metres from the player within which every wheel of a car reads for itself.
+const nearby=30
 
 const local=new WeakMap<object,ReturnType<typeof groundFeel>>()
 export const groundFeelQA=(city:object)=>local.get(city)
 
 export default {
-  id:'ground-material-behaviour',requires:['ground-surfaces','surface-weather-layer','player-controller'],
+  id:'ground-material-behaviour',requires:['ground-surfaces','surface-weather-layer','player-controller','physics-and-ragdoll'],
   setup(ctx){
     const {ground,plan,player:p,sound}=ctx
     const surfaces=ctx.get<Surfaces>('ground-surfaces')
@@ -52,6 +66,20 @@ export default {
     const steps=createSteps({at:resolver.at,held:()=>!!holds.holder('foot-layer'),
       report:(message,error)=>console.error(message,error)})
     sound.ground=steps.strike
+    const tyres=createTyres({at:resolver.at,close:(x,z)=>(x-p.x)**2+(z-p.z)**2<nearby**2,report:(message,error)=>console.error(message,error)})
+    const bodies=createBodies(resolver.at)
+    const link=ctx.physics.ground=Object.freeze({
+      get version(){return bodies.version},
+      material:bodies.material,treads:tyres.treads,rolled:tyres.rolled,settle:tyres.settle,publish:tyres.publish
+    })
+    const deaf=weather.subscribe(ctx.id,bodies.weather)
+    const changed=()=>{bodies.changed();tyres.changed()}
+    // Whoever changes what the ground is also changes what things land on.
+    const refine:GroundMaterials['refine']=(...reader)=>{
+      const release=resolver.refine(...reader)
+      changed()
+      return ()=>{release();changed()}
+    }
     const {city,rooms,physics}=ctx,controller=ctx.get<PlayerController>('player-controller')
     const carried=()=>!!physics.riding||!!city.drive.car
     const footing=createFooting(controller,{at:resolver.at,carried,contact:()=>({room:rooms.active,body:p,time:p.elapsed})})
@@ -62,19 +90,23 @@ export default {
       footing.stop();carry.stop()
       if(city.stepCarry===carry.share)city.stepCarry=undefined
       if(sound.ground===steps.strike)sound.ground=undefined
-      steps.stop();resolver.stop();holds.stop()
+      deaf()
+      if(physics.ground===link)physics.ground=undefined
+      tyres.stop();steps.stop();resolver.stop();holds.stop()
     })
-    const service:GroundMaterials=Object.freeze({at:resolver.at,kinds:table,refine:resolver.refine,replace:holds.replace,onStep:steps.onStep})
+    const service:GroundMaterials=Object.freeze({at:resolver.at,kinds:table,refine,replace:holds.replace,
+      onStep:steps.onStep,onTyre:tyres.onTyre,rolling:tyres.rolling,handling:tyres.handling})
     if(['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
       const standing=()=>{
         if(!p.grounded&&!p.swimming)return null
         return resolver.at({x:p.x,y:p.y,z:p.z,room:ctx.rooms.active,body:p,time:p.elapsed,moving:p.speed>.04})
       }
-      const qa=groundFeel(ctx,resolver,standing,service,holds.holder,steps,controller)
+      const force=(kind?:Kind)=>{resolver.force(kind);changed()}
+      const qa=groundFeel(ctx,{...resolver,force},standing,service,holds.holder,steps,controller,tyres)
       local.set(ctx.city,qa)
       ctx.onCleanup(()=>{local.delete(ctx.city);qa.clear()})
     }
     // A flight or a drive between two questions also ends the last step.
-    return {service,update(){carry.share()}}
+    return {service,update(){carry.share();bodies.update(p.elapsed)}}
   }
 } satisfies Thing
