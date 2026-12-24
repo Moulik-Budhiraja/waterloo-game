@@ -1,4 +1,5 @@
-// From source: node tools/things/crafting-materials/check.mjs 1 ../proof1 [UNPATCHED_SOURCE]
+// From source: node tools/things/crafting-materials/check.mjs 1|2 ../proof [UNPATCHED_SOURCE]
+// 1 runs checks 1 to 5 and 9. 2 runs those and then 6 to 8 with real benches and stock.
 // With an unpatched copy of the same source it also compares cost and pixels against that build.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -12,7 +13,8 @@ import {prime,settle,boundary,draw} from '../../../src/things/capture-harness/br
 import {catalogSource} from '../feature-modules/catalog.mjs'
 import {withViewBuild} from '../../build.mjs'
 
-assert.equal(process.argv[2],'1','Only milestone 1 is built')
+const milestone=process.argv[2]
+assert(['1','2'].includes(milestone))
 const out=resolve(process.argv[3]),plain=process.argv[4]&&resolve(process.argv[4]),here=process.cwd()
 assert(!out.startsWith(here+sep)&&out!==here)
 fs.mkdirSync(out,{recursive:true});process.env.TMPDIR=out
@@ -58,6 +60,7 @@ async function visit(files,run){
       if(!fs.existsSync(file)){errors.push('Missing '+name);return route.fulfill({status:404})}
       return route.fulfill({path:file})
     })
+    async function arrive(){
     await page.goto('http://127.0.0.1/?qa')
     await page.waitForFunction(()=>window.walk?.things.ready&&document.body.matches('.ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:150000})
       .catch(async e=>{
@@ -68,7 +71,9 @@ async function visit(files,run){
     await page.evaluate(async()=>{await walk.rooms.active.ready;await __take.drain()})
     assert.deepEqual([pose.x,pose.z,pose.level].map(n=>+(+n).toFixed(3)),[-22.71,39.35,2]);assert(Math.abs(pose.y-6.788)<.001)
     await page.evaluate(boundary,{tick:0,views:[]})
-    await run(page,warnings,errors)
+    }
+    await arrive()
+    await run(page,warnings,errors,arrive)
     // Restarting every feature can drop a graphics context. The plain game has to show the same.
     const lost=errors.filter(e=>e.includes('Lost WebGL context'))
     assert.deepEqual(errors.filter(e=>!lost.includes(e)),[])
@@ -117,12 +122,46 @@ async function around(page,name,run){
   results[name]={...row,before,after,pixels};console.log(name,JSON.stringify(row),JSON.stringify(pixels),JSON.stringify([before.following.rows[3],after.following.rows[3],before.wide.rows[3],after.wide.rows[3]]))
   return results[name]
 }
+// Checks 7 and 8, then 9 again with every offer and preview in it.
+async function benches(page){
+  const seven=await around(page,'check7',()=>query(page,'seven'));equal(seven)
+  const eight=await around(page,'check8',async()=>({...await query(page,'eight'),choose:await query(page,'choose',40)}));equal(eight)
+  const nine=await around(page,'check9b',async()=>({first:await query(page,'again'),reattached:await query(page,'again',true),...await query(page,'lookups',100)}))
+  equal(nine);assert.deepEqual([nine.first,nine.reattached,nine.hits,nine.writes],[{writes:0,commits:0,mine:0},{writes:0,commits:0,mine:0},20400,0])
+  results.restocked=await query(page,'sevenAgain',JSON.parse(JSON.stringify(seven.saved)))
+  assert.equal(results.restocked,0)
+}
+// Check 6 through the owners, with a page reload in the middle.
+async function work(page,arrive){
+  const before=await look(page,'check6-before'),money=await query(page,'money')
+  const six=results.check6=await query(page,'six');assert.equal(await query(page,'money'),money)
+  await page.evaluate(()=>walk.things.flush());await arrive();await warm(page)
+  six.reloaded=await query(page,'reloaded',six.saved);assert.equal(await query(page,'sevenAgain',JSON.parse(JSON.stringify(results.check7.saved))),0)
+  const after=await look(page,'check6-after')
+  six.pixels=await Promise.all(['following','wide'].map(v=>gap('check6-before-'+v,'check6-after-'+v)))
+  console.log('check6',JSON.stringify(six),JSON.stringify([before.following.rows[3],after.following.rows[3]]))
+  for(const v of ['following','wide'])assert.deepEqual(after[v].rows[3],before[v].rows[3])
+  // Another page load can round a few pixels differently.
+  assert(six.pixels.every(r=>r.most<=1&&r.count<=20))
+}
+// The same choice once more, with the real key at a bench beside the player.
+async function press(page){
+  const [maple,pine]=await query(page,'lay',['lumber/sugar-maple/2','lumber/eastern-white-pine/2'])
+  const refresh=()=>page.evaluate(()=>{walk.update(0,true);walk.render()}),shot=name=>page.screenshot({path:join(out,name+'.png')})
+  await refresh();const offer=await query(page,'offer');assert.deepEqual([offer?.verb,offer?.units],['work',[pine]],JSON.stringify(offer))
+  await shot('press-offer')
+  await page.keyboard.press('e');await query(page,'work',1);await refresh();await shot('press-working')
+  await query(page,'work',2);await refresh();await shot('press-done')
+  results.press={offer:offer.label,pine:await query(page,'holds',pine),maple:await query(page,'holds',maple),next:await query(page,'offer')}
+  console.log('press',JSON.stringify(results.press))
+  assert.deepEqual([results.press.pine,results.press.maple,results.press.next?.verb],[false,true,'collect'])
+}
 const restart=page=>page.evaluate(async()=>{walk.things.stop();await walk.things.restart();return walk.things.ready})
 const equal=r=>{assert.deepEqual(r.after,r.before);assert.deepEqual(r.pixels.map(p=>p.most),[0,0])}
 try{await withViewBuild(out,async root=>{
   site=root;browser=await open()
   const mine=await bundle(here,true)
-  results.lost=await visit(mine,async(page,warnings,errors)=>{
+  results.lost=await visit(mine,async(page,warnings,errors,arrive)=>{
     await warm(page)
     const first=await query(page,'trace')
     for(const [i,name] of ['one','two','three','four'].entries())equal(await around(page,'check'+(i+1),()=>query(page,'query',name)))
@@ -131,6 +170,7 @@ try{await withViewBuild(out,async root=>{
     const {writes,callbacks}=await query(page,'trace')
     assert.deepEqual([callbacks,writes.length-first.writes.length,writes.filter(k=>k.includes('crafting-materials')).length],[0,0,0])
     assert.deepEqual(errors,[])
+    if(milestone==='2'){await benches(page);await work(page,arrive)}
     await around(page,'check5',async()=>{
       const row={detached:{}}
       for(const name of ['duplicate','measure','source']){
@@ -153,10 +193,12 @@ try{await withViewBuild(out,async root=>{
       await query(page,'query','one')
       return row
     })
+    if(milestone==='2'){await arrive();await warm(page);await press(page)}
     results.warnings=warnings.filter(w=>w.includes('crafting-materials'))
   })
   if(plain){
-    assert(!fs.existsSync(join(plain,'src/things/crafting-materials')))
+    // The same source before this milestone, or before the feature.
+    assert.notEqual(fs.existsSync(join(plain,'src/things/crafting-materials/bridge.ts')),true)
     const files=await bundle(plain,false)
     results.lostUnpatched=await visit(files,async page=>{
       await warm(page);results.unpatched=await look(page,'unpatched')

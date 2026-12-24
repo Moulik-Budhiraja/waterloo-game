@@ -8,7 +8,9 @@ export type Slot={id:string,require:Require|readonly Require[],count?:number,
   turn?:boolean,contaminated?:boolean,name?:string,source?:string,retain?:boolean}
 // What the owners of the unit say about it. A fact nobody stated never passes.
 export type Condition={state:'intact'|'broken'|'spent'|'retired',available:boolean,reserved:boolean,permitted:boolean,contaminated:boolean,
-  spoiled?:boolean,charge?:number,grade?:string}
+  spoiled?:boolean,charge?:number,grade?:string,
+  // Stolen by this actor. It is usable, and picked only when nothing else will do.
+  taken?:boolean}
 export type Unit={id:string,revision:number,kind:string,catalogue:number,condition:Condition}
 export type Pins=Readonly<Record<string,string|readonly string[]>>
 export type Chosen=Readonly<{slot:string,id:string,revision:number,definition:Definition,facts:Facts,condition:Condition,pinned:boolean}>
@@ -49,7 +51,7 @@ export function unfit(s:Slot,d:Definition):Failure[]|undefined{
   }
   return failures
 }
-function barred({condition:c}:Unit,d:Definition){
+export function barred({condition:c}:Pick<Unit,'condition'>,d:Definition){
   if(!c||!['intact','broken','spent','retired'].includes(c.state)||[c.available,c.reserved,c.permitted,c.contaminated].some(v=>typeof v!=='boolean'))return 'facts'
   if(c.state!=='intact')return c.state
   if(!c.available)return 'unavailable'
@@ -67,7 +69,7 @@ function barred({condition:c}:Unit,d:Definition){
 }
 const canonical=(v:unknown):string=>JSON.stringify(v,(_,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.entries(x).sort(([a],[b])=>a<b?-1:1)):x)
 
-type Piece={d:Definition,slots:number[]}
+export type Piece={d:Definition,slots:readonly number[],taken?:boolean}
 type Solution={at:(number|undefined)[],worth:string}
 // Taking pieces from cheapest to dearest and keeping each one that still leaves everybody
 // placed gives the largest set, and the cheapest set of that size. What a piece
@@ -85,21 +87,21 @@ function solve(pieces:readonly Piece[],room:readonly number[],fixed:ReadonlyMap<
     }
     return false
   }
-  for(const i of pieces.map((_,i)=>i).filter(i=>!fixed.has(i)).sort((a,b)=>cheapest(pieces[a].d,pieces[b].d)||a-b))put(i,new Set())
+  for(const i of pieces.map((_,i)=>i).filter(i=>!fixed.has(i)).sort((a,b)=>Number(!!pieces[a].taken)-Number(!!pieces[b].taken)||cheapest(pieces[a].d,pieces[b].d)||a-b))put(i,new Set())
   let size=0
-  const sum=[0n,0n,0n,0n]
+  const sum=[0n,0n,0n,0n,0n]
   at.forEach((s,i)=>{
     if(s===undefined)return
-    const {d}=pieces[i];size++
-    sum[0]+=BigInt(d.rarity==='rare');sum[1]+=BigInt(d.rarity==='uncommon');sum[2]+=BigInt(d.cents);sum[3]+=BigInt(d.def.mass)
+    const {d,taken}=pieces[i];size++
+    sum[0]+=BigInt(d.rarity==='rare');sum[1]+=BigInt(d.rarity==='uncommon');sum[2]+=BigInt(d.cents);sum[3]+=BigInt(d.def.mass);sum[4]+=BigInt(!!taken)
   })
-  return {at,worth:[size,...sum].join()}
+  return {at,worth:[size,sum[4],...sum.slice(0,4)].join()}
 }
 // Pieces come in ID order. Among equally good sets the first slot gets the first ID it can.
-function assign(pieces:readonly Piece[],counts:readonly number[],pinned:ReadonlyMap<number,number>){
+export function assign(pieces:readonly Piece[],counts:readonly number[],pinned:ReadonlyMap<number,number>){
   const room=counts.map(n=>Math.min(n,pieces.length)),fixed=new Map(pinned)
   let best=solve(pieces,room,fixed)
-  const {worth}=best,twin=pieces.map(p=>[p.d.id,p.d.revision,...p.slots].join())
+  const {worth}=best,twin=pieces.map(p=>[p.d.id,p.d.revision,!!p.taken,...p.slots].join())
   for(let s=0;s<room.length;s++){
     const failed=new Set<string>()
     let used=[...fixed.values()].filter(x=>x===s).length
@@ -134,7 +136,7 @@ export function match(all:readonly Definition[],catalogue:number,find:(kind:stri
       const d=find(unit.kind,unit.catalogue),why=d?barred(unit,d):'unresolved'
       if(!d||why){rejected.push(...slots.map(s=>({slot:s.id,id:unit.id,reason:why!})));continue}
       const wrong=slots.map(s=>unfit(s,d)),out=slots.map(s=>unit.condition.contaminated&&!s.contaminated?'contaminated':undefined)
-      pieces.push({unit,d,wrong,out,slots:slots.flatMap((_,i)=>wrong[i]||out[i]?[]:[i])})
+      pieces.push({unit,d,wrong,out,taken:unit.condition.taken,slots:slots.flatMap((_,i)=>wrong[i]||out[i]?[]:[i])})
     }
     const pinned=new Map<number,number>()
     for(const [slot,ids] of Object.entries(pins)){

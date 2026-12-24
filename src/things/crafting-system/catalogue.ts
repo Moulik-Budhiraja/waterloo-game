@@ -4,8 +4,17 @@ import {channels,type Channel} from './stock.ts'
 import {disciplines,strokes,validLevel,type Discipline,type Need,type Tool} from './rules.ts'
 
 // Mass in grams and lengths in millimetres. Wood lengths run along the grain.
-const kinds={mass_g:'number',length_mm:'number',width_mm:'number',thickness_mm:'number',
-  voltage_v:'number',power_w:'number',form:'string',material:'string',foodSafe:'boolean',reclaimed:'boolean',sound:'boolean'} as const
+// The one list of what a recipe can ask for and what stock can be, for every material owner.
+export const kinds={mass_g:'number',length_mm:'number',width_mm:'number',thickness_mm:'number',
+  voltage_v:'number',power_w:'number',form:'string',material:'string',foodSafe:'boolean',reclaimed:'boolean',sound:'boolean',
+  usable_mass_g:'number',usable_length_mm:'number',density_kg_m3:'number',area_mass_g_m2:'number',section_mm2:'number',diameter_um:'number',
+  heat_class_c:'number',voltage_mv:'number',speed_rpm:'number',analog_inputs:'number',
+  species:'string',face_species:'string',core:'string',polymer:'string',clarity:'string',flexibility:'string',weave:'string',treatment:'string',
+  ingredient:'string',food_group:'string',socket:'string',function:'string',senses:'string',interface:'string',
+  wood:'boolean',solid:'boolean',sheet:'boolean',sawable:'boolean',magnetic:'boolean',conductive:'boolean',insulated:'boolean',stretch:'boolean',
+  rechargeable:'boolean',programmable:'boolean'} as const
+// These come from the inventory definition, so no material can claim others.
+const measured=new Set(['mass_g','length_mm','width_mm','thickness_mm'])
 export type Property=keyof typeof kinds
 type Value=string|number|boolean
 export type Bound=Value|{min?:number,max?:number}
@@ -157,8 +166,8 @@ export function checkMaterial(m:Material){
   check(!m.channels||m.channels.length&&m.channels.every(c=>valid(c.from)&&['retail','salvage','specialist','constrained','made'].includes(c.kind)),'source')
   integer(m.def.mass,1);volume(m.def.size)
   for(const [name,value] of Object.entries(m.properties))
-    check(Object.hasOwn(kinds,name)&&!/_(g|mm)$/.test(name)&&typeof value===kinds[name as Property]&&
-      (typeof value!=='number'||Number.isSafeInteger(value)&&value>0),'property')
+    check(Object.hasOwn(kinds,name)&&!measured.has(name)&&typeof value===kinds[name as Property]&&
+      (typeof value!=='number'||Number.isSafeInteger(value)&&value>=(name==='analog_inputs'?0:1)),'property')
 }
 export function checkProduct(p:Product){
   // An unknown use fails closed, so a renamed gun or an inert token cannot register.

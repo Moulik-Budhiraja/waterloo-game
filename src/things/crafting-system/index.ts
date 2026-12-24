@@ -23,6 +23,15 @@ export type Known='hidden'|'seen'|'known'
 export type Knowledge={read:(actor:string,product:string)=>Known,allow?:(actor:string,token:string,route:string)=>boolean,spend?:(actor:string,token:string)=>void}
 export type Silhouette=Readonly<{status:'seen',silhouette:string,product?:undefined,route?:undefined,plan?:undefined,reason?:undefined}>
 type Unit=Plan['units'][number]
+// One accessible piece of stock. It is taken when this actor stole it and forbidden when they have no right to use it.
+export type Eligible=Readonly<{unit:View,right:'own'|'taken'|'none'}>
+// The owner of a material catalogue judges the state of its own units, and chooses
+// among them when every piece that fits a route is its own.
+export type Steward={
+  refuse?:(unit:View)=>string|undefined,
+  pick?:(options:readonly (readonly string[])[],pins:readonly (string|undefined)[],unit:(id:string)=>Eligible)=>(string|undefined)[]|undefined
+}
+export type Requirement=Readonly<{id:string,revision:number,known:Known,product:string,slots:readonly Slot[]}>
 export type Shortage={slot:string,name:string,source:string}
 export type Preview=Readonly<{
   status:'ready'|'blocked',reason?:string,product:string,name:string,route:string,method:string,verb:string,
@@ -69,7 +78,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   const selected=new Map<string,string>(),listeners=new Set<{filter:Partial<Event>,fn:(e:Event)=>void}>(),queue:Event[]=[]
   const index=new LocalIndex<Station>(),bindings=new Map<string,Entry<Binding>>(),single=new Map<string,{revision:number,value:Station,remove:()=>void}>()
   const orders=new Map<string,string[]>(),spent=new Set<string>()
-  let knowledge:Knowledge|undefined
+  let knowledge:Knowledge|undefined,steward:Steward|undefined
   const live=()=>signal.throwIfAborted()
 
   function emit(type:string,actor:string,extra:Partial<Event>={}){
@@ -173,12 +182,12 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(v.owner===actor||v.grants?.some(g=>g.actor===actor&&g.uses.includes('convert')&&(g.end===undefined||minute()<g.end)))return 0
     if(v.thefts?.length&&inventory.history(v.id).some(e=>e.actor===actor&&e.terms.changes.some(c=>c.kind==='take'&&v.thefts!.includes(c.case!))))return 1
   }
-  function stock(actor:string,s:Station){
+  function stock(actor:string,s:Station,all=false){
     const rank=['common','uncommon','rare'],busy=new Set([...[...jobs.values()].filter(j=>j.status==='working').map(j=>j.plan),...state.machines.map(m=>m.deposit.plan)].flatMap(units))
     const rows:{v:View,m:Material,order:(number|string)[],right?:0|1}[]=[]
     for(const v of new Set([...inventory.held(actor),...inventory.contents(s.input.unit),...inventory.at(s.place.anchor)])){
       const m=materials.get(v.def.kind)?.value
-      if(!m||busy.has(v.id))continue
+      if(!m||busy.has(v.id)||!all&&steward?.refuse?.(v))continue
       const where=access(actor,s,v)
       if(where===undefined)continue
       const right=mayConvert(v,actor)
@@ -188,6 +197,12 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       const i=a.order.findIndex((n,i)=>n!==b.order[i])
       return i<0?0:a.order[i]<b.order[i]?-1:1
     })
+  }
+  const rights=['own','taken'] as const
+  const offered=({v,right}:{v:View,right?:0|1}):Eligible=>freeze({unit:v,right:right===undefined?'none' as const:rights[right]})
+  function requirement(actor:string,id:string):Requirement|undefined{
+    const [product,name]=JSON.parse(id) as string[],recipe=products.get(product),route=recipe?.value.routes.find(r=>r.id===name)
+    return recipe&&route&&freeze({id,revision:recipe.version,known:known(actor,product),product,slots:route.slots})
   }
   function sampled(s:Station,actor:string,stroke=0){
     return s.sample?s.sample(actor,stroke):{open:true,power:true,permitted:true}
@@ -257,7 +272,8 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     const row=progress(state,actor,r.discipline),skill=level(row.points),now=sampled(s,actor)
     const rows=shared??stock(actor,s),byId=new Map(rows.map(x=>[x.v.id,x]))
     const options=(lawful:boolean)=>r.slots.map(slot=>rows.filter(x=>(x.right!==undefined)===lawful&&fits(slot,x.m,x.v.def)).map(x=>x.v.id))
-    const picked=match(options(true),r.slots.map(slot=>pins[slot.id]))
+    const lists=options(true),wanted=r.slots.map(slot=>pins[slot.id])
+    const picked=steward?.pick?.(lists,wanted,id=>offered(byId.get(id)!))??match(lists,wanted)
     const chosen=r.slots.flatMap((slot,i):Unit[]=>picked[i]?[{slot:slot.id,id:picked[i]!,revision:byId.get(picked[i]!)!.v.revision}]:[])
     const shortages=r.slots.filter((_,i)=>!picked[i]).map(({id,name,source})=>({slot:id,name,source}))
     // A loaded machine keeps its slot after the worker's own job is over.
@@ -746,6 +762,19 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       knowledge=k
       return ()=>{if(knowledge===k)knowledge=undefined}
     },
+    registerSteward(s:Steward){
+      live();check(!steward,'duplicate')
+      steward=s
+      return ()=>{if(steward===s)steward=undefined}
+    },
+    // All the stock this actor can reach from here, also what its steward would refuse.
+    eligible(actor:string,station:string){
+      live()
+      const s=stations.get(station)?.value
+      return s&&freeze(stock(actor,s,true).map(offered))
+    },
+    requirement(actor:string,route:string){live();return requirement(actor,route)},
+    requirements(actor:string){live();return freeze([...products.values()].map(e=>e.value).sort(byName).flatMap(p=>[...p.routes].sort(byName).map(r=>requirement(actor,key(p.id,r.id))!)))},
     list,job,product,use,
     preview:(actor:string,station:string,route:string,pins?:Record<string,string>,experiment?:string)=>preview(actor,station,route,pins,experiment),
     matches(slot:Slot,unit:string){
@@ -891,12 +920,12 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       return transact(v.owner,[{id,kind:'settle',place:{anchor:vehicles,...where,xyz,q},cause:'parked'}]).status==='committed'
     },
     // A material owner issues stock here after its own purchase or salvage step.
-    supply(actor:string,name:string,material:string,owner:string,place:Place,source:string,size?:Definition['size'],mass?:number){
+    supply(actor:string,name:string,material:string,owner:string,place:Place,source:string,size?:Definition['size'],mass?:number,condition?:string){
       live();check(valid(source)&&valid(name))
       const m=materials.get(material)?.value
       check(m,'missing')
       const id=itemId(producer,key('stock',name),1)
-      return {id,...transact(actor,[{id,kind:'issue',owner,place,def:{...m.def,...(size?{size}:{}),...(mass?{mass}:{})},cause:JSON.stringify({phase:'supply',source})}])}
+      return {id,...transact(actor,[{id,kind:'issue',owner,place,def:{...m.def,...(size?{size}:{}),...(mass?{mass}:{}),...(condition?{condition}:{})},cause:JSON.stringify({phase:'supply',source})}])}
     },
     subscribe(filter:Partial<Pick<Event,'job'|'station'|'actor'|'type'>>,fn:(e:Event)=>void){
       live()

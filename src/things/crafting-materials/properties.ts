@@ -1,25 +1,24 @@
 import {check,integer,valid,volume} from '../inventory-and-ownership/graph.ts'
+import {kinds,type Property} from '../crafting-system/catalogue.ts'
 import {camel,materialMessages} from './messages.ts'
 import type {Definition} from './rows.ts'
 
-// Every property names its own unit. Mass and the three sides use crafting's names
-// and come from the inventory definition, so they can never disagree with it.
+// Crafting owns the names. Mass and the three sides come from the inventory
+// definition, so they can never disagree with it.
 const units={
   mass_g:'g',length_mm:'mm',width_mm:'mm',thickness_mm:'mm',usable_mass_g:'g',usable_length_mm:'mm',density_kg_m3:'kg/m³',area_mass_g_m2:'g/m²',
-  section_mm2:'mm²',diameter_um:'µm',heat_class_c:'°C',voltage_mv:'mV',speed_rpm:'rpm',analog_inputs:'channels'
-} as const
-const words=['form','species','face_species','core','material','polymer','clarity','flexibility','weave','treatment','ingredient','food_group','socket','function','senses','interface'] as const
-const flags=['wood','solid','sheet','sawable','magnetic','conductive','insulated','stretch','rechargeable','programmable'] as const
-export type Measure=keyof typeof units
-export type Property=Measure|typeof words[number]|typeof flags[number]
+  section_mm2:'mm²',diameter_um:'µm',heat_class_c:'°C',voltage_mv:'mV',speed_rpm:'rpm',analog_inputs:'channels',
+  voltage_v:'V',power_w:'W'
+} as const satisfies Partial<Record<Property,string>>
+export type {Property}
 export type Value=string|number|boolean
 // One value, any of several words, or a closed range that may name its unit.
 export type Bound=Value|readonly string[]|{min?:number|string,max?:number|string,unit?:string}
 export type Require=Readonly<Partial<Record<Property,Bound>>>
 const levels=['low','medium','high']
-const measures=new Set<string>(Object.keys(units)),sides=new Set(['mass_g','length_mm','width_mm','thickness_mm'])
-const kind=(name:string)=>measures.has(name)?'number':(words as readonly string[]).includes(name)?'string':(flags as readonly string[]).includes(name)?'boolean':undefined
-export const unitOf=(name:string):string|undefined=>Object.hasOwn(units,name)?units[name as Measure]:undefined
+const sides=new Set(['mass_g','length_mm','width_mm','thickness_mm'])
+const kind=(name:string)=>Object.hasOwn(kinds,name)?kinds[name as Property]:undefined
+export const unitOf=(name:string):string|undefined=>Object.hasOwn(units,name)?units[name as keyof typeof units]:undefined
 const plain=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 
 export type Facts=Readonly<Partial<Record<Property,Value>>>
