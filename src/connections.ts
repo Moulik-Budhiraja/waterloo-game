@@ -45,7 +45,8 @@ export class Connections {
     options:(choices:Choice[])=>void
   }
   // What someone says about themselves. Absent while nobody's character is known.
-  pastimes?:{known:(id:number)=>boolean,next:(id:number)=>Reference|undefined}
+  // `text` follows the chosen language, `speech` keeps the English a voice would say.
+  pastimes?:{known:(id:number)=>boolean,next:(id:number)=>{text:Line,speech:Reference}|undefined}
   recovery?:()=>void
   offerCare?:(r:Resident)=>boolean
   reconcileRepairs?:(job?:import('./repairs.ts').Incident)=>void
@@ -763,10 +764,11 @@ export class Connections {
   }
   private pastime(r:Resident){
     if(!this.near(r)||this.crowd.encounters.active.has(r.id)){this.close();return}
-    const line=this.state.remember(r.id).trust<0?undefined:this.pastimes?.next(r.id)
-    if(!line){this.ask(r);return}
+    const said=this.state.remember(r.id).trust<0?undefined:this.pastimes?.next(r.id)
+    if(!said){this.ask(r);return}
+    const {text:line,speech}=said
     this.show(firstName(r.id),line,this.parting(r))
-    if(r.actor)this.voice?.turn(r.actor.person,line,()=>this.speaking(r))
+    if(r.actor)this.voice?.turn(r.actor.person,speech,()=>this.speaking(r))
   }
   get out(){
     const fall=this.crowd.phys?.bodies?.falls?.player

@@ -6,7 +6,8 @@ import type {Town} from '../../household.ts'
 import {character} from '../../encounters.ts'
 import {audit,personalities,type Personalities} from './index.ts'
 import {traitMessages} from './messages.ts'
-import {fixed} from '../localized-text-system/screen.ts'
+import {english,fixed,wording} from '../localized-text-system/screen.ts'
+import {literal,ref,type Reference} from '../localized-text-system/index.ts'
 
 const id='personality-traits'
 type Point=[number,number,number]
@@ -33,7 +34,12 @@ function probe(city:object,feature:ReturnType<typeof personalities>,r:Residents,
     },
     failNext(){failures.add(city)}}
 }
-type Said=Extract<typeof traitMessages[number]['id'],`personality-traits.line.${string}`>
+type Named<K extends string>=Extract<typeof traitMessages[number]['id'],`personality-traits.${K}.${string}`>
+const quote=(field:Reference)=>{
+  const {text,runs}=wording(field)
+  return literal(text,runs[0].lang)
+}
+const original=(field:Reference)=>literal(english(field),'en-CA')
 /** Lets fights and conversations ask about the resident behind a body number. */
 function connect({city,people:{encounters:e}}:Context,r:Residents,service:Personalities,installed=()=>{}){
   const person=(n:number)=>r.resolve('city',n)??''
@@ -45,9 +51,14 @@ function connect({city,people:{encounters:e}}:Context,r:Residents,service:Person
     known:n=>!!service.traits(person(n)).length,
     next(n){
       const id=person(n),trait=service.line(id)
-      if(!trait)return service.traits(id).length?fixed('personality-traits.answer.all-told'):undefined
+      if(!trait){
+        const told=fixed('personality-traits.answer.all-told')
+        return service.traits(id).length?{text:told,speech:told}:undefined
+      }
       service.told(id,trait)
-      return fixed(`personality-traits.line.${trait}` as Said)
+      const line=fixed(`personality-traits.line.${trait}` as Named<'line'>),hobby=fixed(`personality-traits.hobby.${trait}` as Named<'hobby'>)
+      const say=(read:typeof quote)=>ref('personality-traits.answer.line',{line:read(line),hobby:read(hobby)})
+      return {text:()=>say(quote),speech:say(original)}
     }
   }
   function off(){

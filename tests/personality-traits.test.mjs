@@ -2,13 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import town from '../public/assets/population.json' with {type:'json'}
 import people from '../tools/things/personality-traits/people.json' with {type:'json'}
-import {audit,catalogue,derive,personalities,sums} from '../src/things/personality-traits/index.ts'
+import {audit,catalogue,derive,offsets,personalities,sums} from '../src/things/personality-traits/index.ts'
 import {traitMessages} from '../src/things/personality-traits/messages.ts'
 import {Encounters,character} from '../src/encounters.ts'
 import {offers} from '../src/things/events-calendar/attendance.ts'
 import {createCalendar} from '../src/things/events-calendar/index.ts'
 import {createClock} from '../src/things/game-clock/index.ts'
 import {accepts,createResidents} from '../src/things/resident-model/index.ts'
+import {ref,literal,resolve} from '../src/things/localized-text-system/index.ts'
+import {count,habit} from '../tools/things/personality-traits/plan.mjs'
 
 const reset=saved=>createResidents(1023,town,saved)
 const fixture=(id,age)=>({id,age,personality:{resolve:.5,interest:.5}})
@@ -109,14 +111,19 @@ test('nobody without a record has traits, and stopping clears everything',()=>{
   assert.deepEqual(s.traits('p0004'),[])
   assert.equal(s.change('p0004',{add:['brave']},0),'disposed')
 })
-test('every line is registered in both languages, word for word',()=>{
+test('every line and hobby is registered in both languages, word for word',()=>{
   const rows=new Map(traitMessages.map(m=>[m.id,m]))
   for(const t of catalogue){
     const row=rows.get('personality-traits.line.'+t.id)
     assert.equal(row['en-CA'],t.line)
     assert.ok(row['fr-CA'].trim());assert.equal(row.channel,'speech')
+    const hobby=rows.get('personality-traits.hobby.'+t.id)
+    assert.equal(hobby['en-CA'],t.hobby);assert.ok(hobby['fr-CA'].trim())
+    const said=ref('personality-traits.answer.line',{line:literal(t.line),hobby:literal(t.hobby)})
+    assert.equal(resolve(said,'en-CA').text,t.line+" Lately it's mostly "+t.hobby+'.')
   }
-  assert.equal(rows.size,62)
+  assert.equal(new Set(catalogue.map(t=>rows.get('personality-traits.hobby.'+t.id)['fr-CA'])).size,60)
+  assert.equal(rows.size,123)
 })
 test('traits move 118 adults to fighting, 93 to running and 594 to another message voice',()=>{
   const r=reset(),{service:s}=personalities(r),band=n=>Math.min(2,Math.floor(n*3))
@@ -165,4 +172,33 @@ test('the calendar decides an evening with everyone’s own taste',()=>{
     assert.ok(Math.abs(extra)<1e-9||Math.abs(extra-.25)<1e-9,id)
   }
   calendar.stop();clock.stop()
+})
+test('traits move activities between people and keep the city totals',()=>{
+  const {people,activities}=count(town,personalities(reset()).service)
+  assert.equal(people,2077)
+  const pick=key=>Object.values(activities).map(row=>row[key])
+  assert.deepEqual(pick('without'),[1433,570,670,428,532,1236])
+  assert.deepEqual(pick('with'),[1431,568,683,433,547,1249])
+  for(const {least,most,mean} of Object.values(activities))assert.ok(least>=20&&most<=980&&Number.isFinite(mean))
+  // The offsets are the average sums, rounded.
+  assert.deepEqual(pick('mean').map(Math.round),Object.values(offsets))
+})
+test('waking, leaving, clothes and hobbies follow the traits',()=>{
+  const {service:s,force,stop}=personalities(reset()),wake=id=>s.wake(id,habit(id))
+  assert.deepEqual(['p0004','p0161','p0269'].map(wake),[390,467,354])
+  assert.deepEqual(s.styles('p0004'),['classic','outdoors'])
+  assert.deepEqual(s.hobbies('p0004').map(h=>h.hobby),['train timetables','dog park visits','closet organizing'])
+  assert.equal(s.hobby('p0004','active').hobby,'dog park visits')
+  assert.equal(s.hobby('p0004','sport'),undefined)
+  const lead=ids=>{force('p0004',ids);return [s.lead('p0004'),s.lead('p0004',true)]}
+  assert.deepEqual(lead(['scatterbrained','impatient']),[-6,0])
+  assert.deepEqual(lead(['punctual','anxious']),[12,12])
+  assert.equal(420-30+(force('p0004',['early-bird','energetic','tidy']),s.modifiers('p0004').wake),300)
+  assert.equal(s.cutoff('p0004','sport',199),199+30+140-27)
+  force('p0004',['lazy','messy']);assert.equal(s.cutoff('p0004','sport',100),20)
+  force('p0004',['homebody','lazy']);assert.equal(s.cutoff('p0004','passive',900),980)
+  // Without a record, or once stopped, the planner keeps its own numbers.
+  assert.deepEqual([s.cutoff('nobody','social',340),s.wake('nobody',420),s.lead('nobody'),s.hobby('nobody','social')],[340,420,0,undefined])
+  stop()
+  assert.deepEqual([s.cutoff('p0004','social',340),wake('p0004'),s.lead('p0004')],[340,405,0])
 })

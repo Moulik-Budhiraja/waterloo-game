@@ -212,6 +212,9 @@ function readTold(saved:unknown):Told{
   const entries=Object.entries(s.told)
   return entries.every(([,ids])=>Array.isArray(ids)&&ids.every(id=>typeof id==='string'))?Object.fromEntries(structuredClone(entries)):{}
 }
+// The average activity sums of the 2,077 residents aged 15 or older. Taking them
+// off keeps the city's totals near the planner's sourced rates.
+export const offsets:Readonly<Record<Activity,number>>=Object.freeze({household:5,shopping:3,social:10,sport:27,active:25,passive:10})
 const none:readonly string[]=Object.freeze([])
 const zero=sums(none)
 type Entry={revision:number,age:number,base:Subject['personality'],set:readonly string[],sums:Modifiers}
@@ -287,7 +290,23 @@ export function personalities(r:Pick<Residents,'get'|'commit'|'serial'|'subscrib
       return e&&clamp(e.base.interest+e.sums.social/400,0,1)
     },
     styles:(id:string)=>[...new Set(traits(id).map(t=>byId.get(t)!.style))],
-    hobbies:(id:string)=>traits(id).map(t=>({hobby:byId.get(t)!.hobby,family:byId.get(t)!.family})),
+    hobbies:(id:string)=>traits(id).map(t=>({trait:t,hobby:byId.get(t)!.hobby,family:byId.get(t)!.family})),
+    /** The ranked preference once the planner has selected a family. Undefined keeps the planner's rotation. */
+    hobby(id:string,family:Family){
+      return service.hobbies(id).find(h=>h.family===family)
+    },
+    /** The planner's cutoff per 1,000 for one activity. Compare the unchanged draw with it. */
+    cutoff(id:string,activity:Activity,base:number){
+      const e=read(id)
+      return e?clamp(base+e.sums[activity]-offsets[activity],20,980):base
+    },
+    /** Minutes after midnight for a day without a duty, from the planner's own habit time. */
+    wake:(id:string,habit:number)=>habit+service.modifiers(id).wake,
+    /** Minutes to leave before the planned departure. Nobody is made late for a duty. */
+    lead(id:string,duty=false){
+      const {lead}=service.modifiers(id)
+      return duty?Math.max(0,lead):lead
+    },
     /** The strongest trait this person has not described to the player yet. */
     line:(id:string)=>untold(id,traits(id)),
     told(id:string,trait:string){

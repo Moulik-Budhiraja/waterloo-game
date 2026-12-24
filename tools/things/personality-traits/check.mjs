@@ -13,6 +13,7 @@ import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import people from './people.json' with {type:'json'}
+import {count,habit} from './plan.mjs'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},baseline:{type:'string'}}})
 const out=resolve(values.out),wanted=values.case.split(',')
@@ -39,7 +40,8 @@ async function difference(a,b){
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,a+' vs '+b)
 const activity='What are you up to?',question='What do you do for fun?'
-const lines=["No rush. It'll still be there in ten minutes.",'I have opinions about noodles. Strong ones.',"I'm told I wink too much.",'You know me by now.']
+const lines=["No rush. It'll still be there in ten minutes. Lately it's mostly tai chi.","I have opinions about noodles. Strong ones. Lately it's mostly dumpling making.",
+  "I'm told I wink too much. Lately it's mostly salsa.",'You know me by now.']
 const force=(page,ids)=>page.evaluate(ids=>walk.traits.force(walk.residents.service.resolve('city',100064),ids),ids)
 /** One real click, stepped to the frame of contact. */
 async function blow(page){
@@ -437,6 +439,129 @@ const steps={
     await other.done()
     return result
   },
+  async 12({page}){
+    const {personalities}=await import('../../../src/things/personality-traits/index.ts')
+    const {createResidents}=await import('../../../src/things/resident-model/index.ts')
+    const town=JSON.parse(readFileSync('public/assets/population.json')),{service}=personalities(createResidents(1023,town))
+    const result=count(town,service),rows=Object.values(result.activities)
+    assert.equal(result.people,2077)
+    assert.deepEqual(rows.map(r=>r.without),[1433,570,670,428,532,1236])
+    assert.deepEqual(rows.map(r=>r.with),[1431,568,683,433,547,1249])
+    for(const r of rows)assert.ok(r.least>=20&&r.most<=980)
+    // The running game must answer with the same cutoffs.
+    const bases={household:695,shopping:263,social:340,sport:199,active:258,passive:592}
+    const asked=town.people.filter(p=>p.age>=15).map(p=>p.id)
+    const live=await page.evaluate(async([ids,bases])=>{
+      await walk.streaming.auditTown()
+      return ids.map(id=>Object.entries(bases).map(([a,n])=>walk.traits.cutoff(id,a,n)))
+    },[asked,bases])
+    assert.deepEqual(live,asked.map(id=>Object.entries(bases).map(([a,n])=>service.cutoff(id,a,n))))
+    return {...result,live:live.length}
+  },
+  async 13({page}){
+    const wanted={p0004:[['punctual','dog-lover','tidy'],-15,'06:30'],p0161:[['homebody','night-owl','energetic'],-23,'07:47'],
+      p0269:[['playful','early-bird','punctual'],9,'05:54']}
+    const result=await page.evaluate(async habits=>{
+      await walk.streaming.auditTown()
+      const t=walk.traits
+      return Object.fromEntries(habits.map(([id,habit])=>[id,{traits:t.traits(id),wake:t.wake(id,habit),styles:t.styles(id),
+        hobbies:t.hobbies(id).map(h=>h.hobby+' ('+h.family+')'),active:t.hobby(id,'active')?.hobby}]))
+    },Object.keys(wanted).map(id=>[id,habit(id)]))
+    for(const [id,[traits,offset,time]] of Object.entries(wanted)){
+      const r=result[id]
+      r.habit=habit(id)-420;r.time=[r.wake/60|0,r.wake%60].map(n=>String(n).padStart(2,'0')).join(':')
+      assert.deepEqual([r.traits,r.habit,r.time],[traits,offset,time])
+    }
+    assert.deepEqual(result.p0004.styles,['classic','outdoors'])
+    assert.deepEqual(result.p0004.hobbies,['train timetables (passive)','dog park visits (active)','closet organizing (passive)'])
+    assert.equal(result.p0004.active,'dog park visits')
+    return result
+  },
+  // Every answer fits on a desktop and on a phone, in both languages.
+  async 14({page,go,load}){
+    const {catalogue}=await import('../../../src/things/personality-traits/index.ts')
+    const rows=new Map((await import('../../../src/things/personality-traits/messages.ts')).traitMessages.map(m=>[m.id,m]))
+    const screens=[['desktop',960,540],['phone',390,844]],result={},fits=result.fits=[]
+    const said=(id,locale)=>rows.get('personality-traits.line.'+id)[locale]+(locale==='en-CA'?" Lately it's mostly ":' Ces temps-ci, c’est surtout ')+
+      rows.get('personality-traits.hobby.'+id)[locale]+'.'
+    for(const locale of ['en-CA','fr-CA']){
+      if(locale==='fr-CA'){
+        await page.evaluate(([key,data])=>{walk.things.stop();localStorage.setItem(key,JSON.stringify({version:1,data}))},
+          [stored+'localized-text-system',{locale,text:1,subtitle:1}])
+        await load(true,true)
+      }
+      await go(F);await greet(page)
+      await page.evaluate(()=>{walk.city.ask(walk.crowd.selected.find(r=>r.id===100064));walk.step(1/60)})
+      // The control keeps its English name, while its label is translated.
+      await page.locator('#phonePanel button[data-control="'+question+'"]').click()
+      await page.evaluate(()=>walk.step(1/60))
+      for(const [name,width,height] of screens){
+        await page.setViewportSize({width,height})
+        // The resize clears the canvas a frame later, so draw after it.
+        await page.waitForFunction(([w,h])=>innerWidth===w&&innerHeight===h,[width,height])
+        await page.evaluate(async()=>{await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));walk.step(1/60);walk.render()})
+        const now=result[name+' '+locale]=await panel(page)
+        assert.equal(now.text,locale==='en-CA'?lines[0]:said('calm',locale))
+        assert.ok(!now.cut,name)
+        await page.screenshot({path:join(out,'14-'+name+'-'+locale+'.png')})
+        let longest=0
+        for(const t of catalogue){
+          await page.evaluate(()=>walk.traits.reset())
+          await force(page,[t.id])
+          await page.evaluate(()=>{walk.city.pastime(walk.crowd.selected.find(r=>r.id===100064));walk.step(1/60)})
+          const next=await panel(page)
+          assert.equal(next.text,said(t.id,locale));assert.ok(!next.cut,t.id+' '+name+' '+locale)
+          if(next.text.length>longest){
+            longest=next.text.length
+            await page.screenshot({path:join(out,'14-longest-'+name+'-'+locale+'.png')})
+          }
+        }
+        await page.evaluate(()=>walk.traits.reset())
+        await page.evaluate(()=>{walk.city.pastime(walk.crowd.selected.find(r=>r.id===100064));walk.step(1/60)})
+        fits.push({name,locale,answers:catalogue.length,longest})
+      }
+      await page.setViewportSize({width:960,height:540})
+    }
+    return result
+  },
+  async 15({page,go}){
+    await go(F)
+    const wide=async label=>{
+      const {png,...info}=await page.evaluate(()=>{
+        walk.traits.view([53.57,10.54,49.16],[46.57,6.54,42.16],72)
+        const {calls,triangles,textures}=walk.info()
+        return {png:walk.renderer.domElement.toDataURL('image/png'),calls,triangles,textures}
+      })
+      const file=join(out,label+'.png')
+      writeFileSync(file,Buffer.from(png.split(',')[1],'base64'))
+      return {file,info}
+    }
+    const people=await page.evaluate(()=>{
+      const r=walk.residents.service
+      return walk.crowd.selected.map(a=>{
+        const id=r.resolve('city',a.id)
+        return {body:a.id,person:id,age:r.get(id)?.age,traits:walk.traits.traits(id),styles:walk.traits.styles(id),hobbies:walk.traits.hobbies(id).map(h=>h.hobby)}
+      })
+    })
+    assert.equal(people.length,43)
+    for(const p of people)if(p.age>=3)assert.ok(p.styles.length&&p.hobbies.length===p.traits.length,JSON.stringify(p))
+    // Connect these two and change this check once either one is built.
+    const {existsSync}=await import('node:fs')
+    for(const id of ['wardrobe-generator','daily-routine-planner'])assert.ok(!existsSync('src/things/'+id),id+' is built')
+    const on=await wide('15-on')
+    await page.evaluate(()=>walk.traits.enable(false))
+    const off=await wide('15-off')
+    await page.evaluate(()=>walk.traits.enable(true))
+    const toggle=await difference(on.file,off.file)
+    assert.deepEqual(on.info,off.info);assert.deepEqual(toggle,{pixels:0,max:0})
+    await force(page,['scatterbrained','impatient'])
+    const trips=await page.evaluate(()=>{
+      const t=walk.traits,id=walk.residents.service.resolve('city',100064),planned=1080
+      return {lead:t.modifiers(id).lead,optional:planned-t.lead(id),duty:planned-t.lead(id,true),planned}
+    })
+    assert.deepEqual(trips,{lead:-6,optional:1086,duty:1080,planned:1080})
+    return {wardrobe:'wardrobe not connected',planner:'planner not connected',toggle,info:on.info,trips,people}
+  },
   // The remaining test controls, used by the checks of later milestones.
   async controls({page,go}){
     await go(F)
@@ -472,7 +597,7 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
-    browser=await chromium.launch({channel:'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+    browser=await chromium.launch({channel:process.env.CHANNEL??'chrome',args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     async function open(){
       const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1}),errors=[]
       page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
