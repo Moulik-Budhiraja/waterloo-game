@@ -17,6 +17,7 @@ import {cityServicesQA} from './things/offscreen-city-simulation/qa.ts'
 import {navigationQA,navigationTraffic} from './things/navigation/thing.ts'
 import {worlds,roomPoint} from './things/environment-state/geometry.ts'
 import {environmentQA,readers} from "./things/environment-state/thing.ts"
+import {groundFeelQA} from './things/ground-material-behaviour/thing.ts'
 import {forests} from "./things/surface-weather-layer/render.ts"
 import {surfaceWeatherQA} from "./things/surface-weather-layer/thing.ts"
 import {weatherQA} from "./things/weather-system/thing.ts"
@@ -1304,6 +1305,7 @@ async function start(){
       return api&&{...api,pin:()=>{freeze=true},renderPair:residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})?.renderPair,reload:()=>location.reload()}
     },
     get groundQA(){return groundQA.get(ground)},
+    get groundFeel(){return groundFeelQA(city)},
     get skyQA(){return skyQA(gfx)},
     get plateQA(){return plateProbes.get(rooms)},
     get materialQA(){return materialGraphics.get(gfx)?.qa},

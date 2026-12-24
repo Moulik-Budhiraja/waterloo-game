@@ -1,0 +1,50 @@
+artificial_turf on 7 -> turf: 4
+asphalt on 3 -> asphalt: 404
+asphalt on 4 -> asphalt: 10
+asphalt on 5 -> asphalt: 2404
+asphalt on 7 -> asphalt: 2
+compacted on 2 -> stoneDust: 49
+compacted on 3 -> stoneDust: 3
+compacted on 5 -> stoneDust: 1
+concrete on 3 -> concrete: 3061
+concrete on 5 -> asphalt (code): 1
+concrete on 7 -> concrete: 8
+concrete:plates on 3 -> concrete: 35
+dirt on 2 -> dirt: 31
+fine_gravel on 2 -> stoneDust: 17
+fine_gravel on 3 -> stoneDust: 1
+garden on 2 -> dirt: 3
+grass on 1 -> grass: 23
+grass on 5 -> asphalt (code): 21
+grass on 7 -> grass: 6
+gravel on 2 -> gravel: 25
+gravel on 3 -> gravel: 6
+gravel on 5 -> gravel: 2
+ground on 2 -> dirt: 14
+metal on 4 -> pavers: 2
+metal on 5 -> steel: 3
+mud on 3 -> concrete (code): 1
+mud on 5 -> asphalt (code): 1
+none on 1 -> grass (code): 276
+none on 2 -> litter (code): 160
+none on 3 -> concrete (code): 1031
+none on 4 -> pavers (code): 88
+none on 5 -> asphalt (code): 699
+none on 6 -> bed (code): 81
+none on 7 -> grass (code): 43
+parking on 5 -> asphalt: 354
+paved on 4 -> pavers (code): 20
+paved on 5 -> asphalt (code): 59
+paved on 7 -> grass (code): 1
+paving_stones on 3 -> pavers: 4
+paving_stones on 4 -> pavers: 286
+paving_stones on 5 -> asphalt (code): 1
+pebblestone on 5 -> gravel: 1
+sand on 2 -> sand: 6
+sand on 7 -> sand: 10
+sett on 4 -> pavers: 9
+unpaved on 2 -> dirt: 3
+unpaved on 3 -> concrete (code): 1
+wood on 3 -> wood: 6
+wood on 7 -> wood: 2
+unknown tags []
