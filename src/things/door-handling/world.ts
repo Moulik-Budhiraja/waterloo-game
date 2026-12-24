@@ -10,7 +10,7 @@ import {Residents,type Traveller} from './residents.ts'
 import {Admissions} from './admission.ts'
 import {Desk,type loadStrap} from './desk.ts'
 import {pacLamps} from '../../life-desk.ts'
-import {local} from '../../geo.ts'
+import {local,type Pt} from '../../geo.ts'
 import {impact} from './impact.ts'
 import {ref} from '../localized-text-system/index.ts'
 import {verbatim} from '../localized-text-system/city.ts'
@@ -28,7 +28,7 @@ import {Telescope,slideKey} from './telescope.ts'
 import type {Panel} from '../../buildings.ts'
 import {Acoustics} from './acoustics.ts'
 import {Linkage,Plate} from './pair.ts'
-import {assist,brace,choose,platePoint,follow,occupied,reachLayer,retract,type Choice} from './hand.ts'
+import {assist,brace,choose,clearing,platePoint,follow,occupied,reachLayer,retract,type Choice} from './hand.ts'
 import {owner,Leaf,bindPhysics,site,sweep,drive,limit,width,key,rate,seating,type Volume} from './hinge.ts'
 
 type Attempt={handle:Handle,token:string,choice:Choice,leaf:Leaf,layer:Layer,start:number,marker:number,
@@ -68,6 +68,8 @@ export class DoorWorld {
   leaves:Leaf[]=[]
   index=new LocalIndex<Leaf>()
   attempt?:Attempt
+  // The short walk back from a tapped pull. It outlasts the grip.
+  private retreat?:{leaf:Leaf,choice:Choice,to?:Pt,until:number}
   generation=0
   isolated=false
   initialOpen=false
@@ -390,10 +392,15 @@ export class DoorWorld {
     }
     if(this.district.count)this.castAt(p,8)
     else if(!this.slide&&!this.leaves.length&&this.cast&&this.ctx.physics.viewCast===this.cast)this.ctx.physics.viewCast=this.oldCast
-    const a=this.attempt
+    const a=this.attempt,back=this.retreat
     this.plate?.spring(p.elapsed)
     this.residents.prepare()
     this.poseVisitors?.(seconds)
+    if(back){
+      const left=back.until-(p.elapsed-seconds)
+      if(left<1e-9||this.ctx.avatar.body?.controlled)this.retreat=undefined
+      else assist(this.ctx,back.leaf,back.choice,Math.min(seconds,left),true,back.to)
+    }
     if(!a||a.recovery!==undefined)return
     if(a.choice.part==='plate'){
       if(a.layer.ended)this.plate?.release(p.elapsed)
@@ -401,7 +408,7 @@ export class DoorWorld {
     }
     if(!this.valid(a)||a.layer.ended&&!a.layer.results.length){this.cancel('ownership');return}
     if(!a.committed)assist(this.ctx,a.leaf,a.choice,Math.min(seconds,Math.max(0,.30-(p.elapsed-seconds-a.start))),false)
-    else if(a.tap&&a.choice.pull)assist(this.ctx,a.leaf,a.choice,Math.min(seconds,Math.max(0,.78-(p.elapsed-seconds-a.start))),true)
+    else if(a.tap&&a.choice.pull&&!a.leaf.ordinary)assist(this.ctx,a.leaf,a.choice,Math.min(seconds,Math.max(0,.78-(p.elapsed-seconds-a.start))),true)
   }
   private offer(l:Leaf,c:Choice,aim:V):Offer{
     const plate=c.part==='plate'
@@ -517,6 +524,7 @@ export class DoorWorld {
       l.operator='player';l.motion=a.tap?'stroke':'held';l.speed=a.tap?rate(choice.closing?-1:1):0
       l.revision++;a.committed=true;return true
     }})){this.cancel('commit');return}
+    if(a.tap&&choice.pull&&l.ordinary)this.retreat={leaf:l,choice,to:clearing(l,choice,this.ctx.player),until:a.start+.78}
     this.cue(l,'release')
     h.report('commit');this.emit('commit',l,{serial:h.serial,tap:a.tap})
     if(!a.tap)this.emit('held',l,{serial:h.serial})
@@ -542,7 +550,7 @@ export class DoorWorld {
   cancel(reason:string){
     const a=this.attempt
     if(!a)return
-    this.attempt=undefined
+    this.attempt=this.retreat=undefined
     if(a.choice.part==='plate')this.plate?.release(this.ctx.player.elapsed)
     else if(a.committed&&a.recovery===undefined){
       a.leaf.release()
@@ -604,6 +612,8 @@ export class DoorWorld {
     }
     const path=l.clearance(next,bodies)
     const hit=sweep(this.solver,l,path.q)
+    // The leaf comes no faster than the student pulling it steps back.
+    if(path.hit==='player'&&!hit&&this.retreat?.leaf===l)return drive(this.solver,l,path.q,tick)
     const to=hit?l.q+(path.q-l.q)*hit.fraction:path.q
     const blocked=hit?.body.id??path.hit
     // A limit may split the tick. Use the velocity arriving at the
@@ -633,6 +643,7 @@ export class DoorWorld {
     return changed
   }
   drop(l:Leaf){
+    if(this.retreat?.leaf===l)this.retreat=undefined
     if(this.attempt?.leaf===l)this.cancel('unload')
     if(this.residents.grip?.leaf===l)this.residents.release()
     this.transfers.get(l)?.dispose();this.transfers.delete(l)

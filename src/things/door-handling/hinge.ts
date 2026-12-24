@@ -124,11 +124,30 @@ export class Leaf {
         gap=Math.min(gap,Math.sqrt(distSq(p.x,p.z,this.point(u,0,q),this.point(v,0,q)))-this.depth/2-p.r)
       return gap
     }
+    if(this.ordinary)return this.solid(p.x,p.z,y,p.h,q)-p.r
     const {a,b}=this.geometry(q)
     let d=Math.sqrt(distSq(p.x,p.z,a,b))-this.depth/2
     for(const h of this.handles(q))if(y+p.h>=h.low&&y<=h.high)
       d=Math.min(d,Math.sqrt(distSq(p.x,p.z,h.a,h.b))-h.r)
     return d-p.r
+  }
+  // The body bound for an ordinary leaf is a box. Its corners reach 14 mm
+  // past a round edge, more than the 10 mm between the 0.30 m test and the
+  // controller's 0.29 m capsule. The solver would stop the leaf there and
+  // leave it behind. Measure the same shapes here.
+  private solid(x:number,z:number,y:number,h:number,q:number){
+    const [ox,oz]=this.point(0,0,q),[u,v]=local(0,0,-this.yaw(q),x-ox,z-oz)
+    const box=(at:number,half:number,stand:number,r:number)=>{
+      const a=Math.abs(u*this.sign-at)-half,b=Math.abs(v-stand)-r
+      return Math.hypot(Math.max(0,a),Math.max(0,b))+Math.min(0,Math.max(a,b))
+    }
+    let d=box(this.width/2,this.width/2,0,this.depth/2)
+    if(!this.track&&this.attached)for(const side of [1,-1]){
+      const g=this.hardware(side),dy=(g.horizontal?0:g.span/2)+g.radius
+      if(y+h<g.height-dy||y>g.height+dy)continue
+      d=Math.min(d,g.horizontal?box(g.reach,g.span/2,side*g.stand,g.radius):Math.hypot(u*this.sign-g.reach,v-side*g.stand)-g.radius)
+    }
+    return d
   }
   // The fastest stroke moves an edge less than 27 mm per substep.
   // Use the distance to the convex sections to bound every advance.

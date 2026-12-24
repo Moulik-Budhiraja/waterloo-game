@@ -4,9 +4,12 @@ import {DoorWorld} from './world.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {createActivity} from '../player-activity-state/index.ts'
 import {createResolver} from '../interaction-arbitration/index.ts'
+import {liveWorld} from '../physics-and-ragdoll/world.ts'
 
-export function fixture(options={},saved,enabled=()=>true){
-  const solver=new PhysicsService(),activity=createActivity(),resolver=createResolver(activity)
+export function fixture(options={},saved,enabled=()=>true,walls){
+  // Pass a Bounds of wall strips to test against the shapes the game uses.
+  const solver=new PhysicsService(walls&&liveWorld({physics:{walls},ground:{},rooms:{live:new Map()},sound:{},
+    plan:{floor:()=>0,blocks:{around:()=>[]}}})),activity=createActivity(),resolver=createResolver(activity)
   const register=solver.beforeStep.bind(solver)
   solver.beforeStep=fn=>register((...args)=>{if(enabled())fn(...args)})
   const services={'physics-and-ragdoll':solver,'player-activity-state':activity,'interaction-arbitration':resolver}
