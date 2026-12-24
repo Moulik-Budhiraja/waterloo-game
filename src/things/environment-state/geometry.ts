@@ -118,7 +118,12 @@ function atlas(ctx:Context,r:Room,p:Point){
 }
 export function geometry(ctx:Context,w:World){
   const roof=roofs(w.groups,w.grass)
-  const hits=(a:Point,b:Point)=>liveScene(ctx,ctx.clock.current()).hits(a,b)
+  // A line to the sun or a lamp can cross land that is not loaded. No terrain
+  // is drawn there, so it blocks nothing until its page arrives.
+  const loaded:Context=Object.create(ctx,{ground:{value:Object.create(ctx.ground,{
+    at:{value:(x:number,z:number)=>ctx.ground.known(x,z)?ctx.ground.at(x,z):-Infinity}
+  })}})
+  const hits=(a:Point,b:Point)=>liveScene(loaded,ctx.clock.current()).hits(a,b)
   function site(p:Point):Site{
     for(const base of ctx.rooms.live.values())for(const r of base.layers??[base]){
       if(p.y<r.y-.05||p.y>=r.y+r.h)continue

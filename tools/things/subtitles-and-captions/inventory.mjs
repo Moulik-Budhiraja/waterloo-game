@@ -15,6 +15,7 @@ const json=file=>JSON.parse(read(file))
 const arrival='subtitles-and-captions.speech.arrival'
 const routes={
   'wheels.channel':['vehicles','Continuous motor and tread of road traffic or train'],
+  'skid.channel':['vehicles',null,'skid'],
   'constructor.channel':['ambience','Continuous rain and park, creek, road and hall beds'],
   'foot.shot':['effects','Regular player footstep'],
   'tick.tone':['effects','Player landing'],
@@ -119,7 +120,7 @@ function classify(file,source){
     if(category){
       const event=args.at(-1)
       if(!event.includes("category:'"+category+"'")&&!(event==='event'&&source.slice(0,node.pos).split('const event').at(-1).includes("category:'"+category+"'")))reject()
-      if(!args.includes("'"+bus+"'"))reject()
+      if(!args.includes("'"+bus+"'")&&!args.some(a=>a.includes("bus:'"+bus+"'")))reject()
     }
     const textKey=category?effectCue({},{category}).textKey:null
     rows.push({where,route,bus,channel:category?'sound':null,semanticEvent:category??null,

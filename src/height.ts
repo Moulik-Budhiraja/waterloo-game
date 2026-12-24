@@ -22,6 +22,8 @@ export class Ground {
     if(this.width%2!==1)throw Error('Invalid terrain dimensions')
     this.half=(this.width-1)/2
   }
+  // Whether the height here can be read now. A streamed ground holds only part.
+  known(_x:number,_z:number){return true}
   async sampleView(points:[number,number][]){return points.map(([x,z])=>this.at(x,z))}
   surface(x:number,z:number) {
     if(!this.cover&&this.code===Ground.prototype.code)return 0

@@ -10,7 +10,7 @@ export function accepts(data:unknown):data is Preferences{
 export type Sector=0|1|2|3|4|5|6|7|'above'|'below'
 export type Category='siren'|'alarm'|'rail'|'crossing'|'horn'|'bell'|'footsteps'|'bark'|'cry'|'shot'|
   'explosion'|'glass'|'impact'|'door'|'elevator'|'validation'|'refusal'|'call'|'hearing'|'collision'|
-  'transit'|'purchase'|'shout'|'other'
+  'transit'|'purchase'|'skid'|'shout'|'other'
 export type Signal=Readonly<{
   phase:'start'|'update'|'end',token:number,category:Category,right:number,forward:number,
   elevation:number,sector?:Sector,gain:number,time:number

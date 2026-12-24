@@ -1,6 +1,7 @@
 import type {Thing} from '../feature-modules/index.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
 import type {Kind} from './kinds.ts'
+import type {Car} from '../../stalls.ts'
 import type {Room} from '../../room.ts'
 import {parkFloor} from '../../park-plan.ts'
 import {roomPoint} from '../environment-state/geometry.ts'
@@ -12,6 +13,7 @@ import {createSteps,type Steps} from './steps.ts'
 import {createCarry,createFooting} from './footing.ts'
 import type {PlayerController} from '../player-controller/controller.ts'
 import {createTyres,type Tyres} from './tyres.ts'
+import {createRolling} from './rolling.ts'
 import {createBodies} from './bodies.ts'
 import {groundFeel} from './qa.ts'
 
@@ -67,6 +69,11 @@ export default {
       report:(message,error)=>console.error(message,error)})
     sound.ground=steps.strike
     const tyres=createTyres({at:resolver.at,close:(x,z)=>(x-p.x)**2+(z-p.z)**2<nearby**2,report:(message,error)=>console.error(message,error)})
+    const rolling=createRolling({held:()=>!!holds.holder('tyre-layer'),wheels(car){
+      const handle=ctx.physics.bodies?.cars?.handle(car as Car)
+      return handle&&{tyres:tyres.wheels(handle)}
+    }})
+    sound.tyres=rolling.sounds
     const bodies=createBodies(resolver.at)
     const link=ctx.physics.ground=Object.freeze({
       get version(){return bodies.version},
@@ -90,6 +97,7 @@ export default {
       footing.stop();carry.stop()
       if(city.stepCarry===carry.share)city.stepCarry=undefined
       if(sound.ground===steps.strike)sound.ground=undefined
+      if(sound.tyres===rolling.sounds)sound.tyres=undefined
       deaf()
       if(physics.ground===link)physics.ground=undefined
       tyres.stop();steps.stop();resolver.stop();holds.stop()
@@ -102,7 +110,7 @@ export default {
         return resolver.at({x:p.x,y:p.y,z:p.z,room:ctx.rooms.active,body:p,time:p.elapsed,moving:p.speed>.04})
       }
       const force=(kind?:Kind)=>{resolver.force(kind);changed()}
-      const qa=groundFeel(ctx,{...resolver,force},standing,service,holds.holder,steps,controller,tyres)
+      const qa=groundFeel(ctx,{...resolver,force},standing,service,holds.holder,steps,controller,tyres,rolling)
       local.set(ctx.city,qa)
       ctx.onCleanup(()=>{local.delete(ctx.city);qa.clear()})
     }

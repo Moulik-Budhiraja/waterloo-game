@@ -1310,6 +1310,7 @@ export const messages=[
   message('subtitles-and-captions.sound.glass','Caption · sound.glass',{},'[Glass breaks]','[Bris de verre]','sound'),
   message('subtitles-and-captions.sound.impact','Caption · sound.impact',{},'[Something breaks]','[Bruit de casse]','sound'),
   message('subtitles-and-captions.sound.door','Caption · sound.door',{},'[Door moves]','[Bruit de porte]','sound'),
+  message('subtitles-and-captions.sound.skid','Caption · sound.skid',{},'[Tires skidding]','[Dérapage de pneus]','sound'),
   message('subtitles-and-captions.sound.elevator','Caption · sound.elevator',{},'[Elevator chime]','[Carillon d’ascenseur]','sound'),
   message('subtitles-and-captions.sound.validation','Caption · sound.validation',{},'[Validation tone]','[Signal de validation]','sound'),
   message('subtitles-and-captions.sound.refusal','Caption · sound.refusal',{},'[Refusal tone]','[Signal de refus]','sound'),

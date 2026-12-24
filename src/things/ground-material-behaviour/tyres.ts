@@ -159,7 +159,7 @@ export function createTyres({at,report,close=()=>true}:World){
     // air, on another body, or on a distant car whose turn has not come.
     rolling:(vehicle:Handle):readonly (Feel|null)[]=>Object.freeze(rigs.get(vehicle)?.tyres.map(t=>t.feel)??[null,null,null,null]),
     // The numbers in use now, for our own sound and spray.
-    wheels:(vehicle:Handle)=>rigs.get(vehicle)?.tyres.map(({feel,grip,drag,slip,slipSpeed,skid})=>({feel,grip,drag,slip,slipSpeed,skidding:skid.active})),
+    wheels:(vehicle:Handle)=>rigs.get(vehicle)?.tyres.map(({feel,down,grip,drag,slip,slipSpeed,skid})=>({feel,down,grip,drag,slip,slipSpeed,skidding:skid.active})),
     handling(owner:string,source:Handling){
       if(typeof owner!=='string'||!owner.trim()||typeof source?.read!=='function')throw Error('Invalid wheel model '+owner)
       if(model)throw Error('Wheels already modelled by '+model.owner)

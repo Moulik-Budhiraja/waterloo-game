@@ -19,7 +19,8 @@ const effects={
   elevator:'subtitles-and-captions.sound.elevator',validation:'subtitles-and-captions.sound.validation',
   refusal:'subtitles-and-captions.sound.refusal',call:'subtitles-and-captions.sound.call',
   hearing:'subtitles-and-captions.sound.hearing',collision:'subtitles-and-captions.sound.collision',
-  transit:'subtitles-and-captions.sound.transit',purchase:'subtitles-and-captions.sound.purchase'
+  transit:'subtitles-and-captions.sound.transit',purchase:'subtitles-and-captions.sound.purchase',
+  skid:'subtitles-and-captions.sound.skid'
 } satisfies Partial<Record<Category,Key>>
 
 export function effectCue(cue:Cue,d:Description){

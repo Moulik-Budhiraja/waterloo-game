@@ -7,7 +7,9 @@ import {combine,dry,type Condition} from './feel.ts'
 import type {Contact,Feel,Resolver} from './resolve.ts'
 import {plan,strike,type Step,type Steps} from './steps.ts'
 import {Variations,sprite} from '../sound-asset-pipeline/variations.ts'
-import {shoe} from '../../sound.ts'
+import {shoe,skidVoice,tyreVoice,wheelLoop} from '../../sound.ts'
+import {roll,type Tyre} from './rolling.ts'
+import type {createRolling} from './rolling.ts'
 import {random} from '../../geo.ts'
 import type {Holds} from './replace.ts'
 import type {GroundMaterials} from './thing.ts'
@@ -39,9 +41,16 @@ type Game={
   motors:{group:Object3D}
 }
 const tick=1/60
+// Four tyres on one ground. A named mud is soft mud, as in the spec's table.
+type Ride={kind:Kind,pins?:Partial<Condition>,speed?:number,slip?:number,seconds?:number}
+function ride({kind,pins,slip=0}:Ride):Tyre[]{
+  if(!isKind(kind))throw Error('Unknown ground kind '+kind)
+  const feel={kind,...combine(kind,{...dry,...pins},kind==='mud'?{soft:1}:{})}
+  return Array.from({length:4},()=>({feel,down:true,slip,skidding:slip>1.2}))
+}
 
 export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
-  {kinds,refine,replace,onStep,onTyre,rolling,handling}:GroundMaterials,holder:Holds['holder'],footsteps:Pick<Steps,'restart'>,controller:PlayerController,tyres:Tyres){
+  {kinds,refine,replace,onStep,onTyre,rolling,handling}:GroundMaterials,holder:Holds['holder'],footsteps:Pick<Steps,'restart'>,controller:PlayerController,tyres:Tyres,treads:ReturnType<typeof createRolling>){
   const {player:p,controls,signal,scene,people,sound}=ctx
   const game=()=>(window as unknown as {walk:Game}).walk
   let marks:InstancedMesh<CircleGeometry,MeshBasicMaterial>|undefined
@@ -66,7 +75,7 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
   }
   function clear(){
     generation++
-    ground.force()
+    ground.force();treads.drive()
     unmark();look()
     cues=[];steps=[];time=frame=next=0
     for(const [o,value] of shown)o.visible=value
@@ -175,6 +184,34 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
       out.set(strike({feel,seed,landing}).layer?.(48000)??[])
       return Array.from(out)
     },
+    // Plays stretches of road one after the other through the game's own tread
+    // code into one mono buffer at the car, before its level, distance and room.
+    async tyreLayer(rides:Ride|Ride[]){
+      const list=[rides].flat(),rate=48000,sounds=treads.sounds
+      const ends=list.map((sum=>(r:Ride)=>sum+=r.seconds??1)(0)),total=ends.at(-1)??0
+      const c=new OfflineAudioContext(1,Math.ceil(total*rate),rate),loop=wheelLoop(c),out=c.createGain()
+      const grains:[number,string][]=[],read:Record<string,number>[][]=list.map(()=>[])
+      const voice=tyreVoice(c,loop,sounds,138,(at,name)=>grains.push([at,name]))
+      loop.traction.gain.value=0
+      loop.volume.connect(out);out.connect(c.destination)
+      let slide:ReturnType<typeof skidVoice>|undefined
+      for(let i=0,k=0;i*tick<total-1e-9;i++){
+        const t=i*tick
+        while(t>=ends[k]-1e-9)k++
+        const {speed=10}=list[k],now=roll(ride(list[k]),speed)
+        voice.set(now,t)
+        loop.noise.playbackRate.setTargetAtTime(.617+.847*Math.min(1,speed/14),t,.096)
+        if(!now.skid){slide?.end(t);slide=undefined}
+        else {slide??=skidVoice(c,out,sounds,now.skid,t);slide.set(now.skid,t)}
+      }
+      // The settings in use 0.08 s after each change, and at its end.
+      for(const [k,end] of ends.entries())for(const at of [end-(list[k].seconds??1)+.085,end-.01])
+        void c.suspend(at).then(()=>{read[k].push(voice.read());void c.resume()})
+      const samples=Array.from((await c.startRendering()).getChannelData(0))
+      return {samples,read,ends,grains}
+    },
+    // Rolls the player's own car over this ground for the ear alone.
+    driveTyres(on?:Ride){treads.drive(on&&ctx.city.drive.car,on&&ride(on),on?.speed??10)},
     view(position:Vec,target:Vec,fov=55){
       look()
       const bridge=graphics.get(ctx.gfx)

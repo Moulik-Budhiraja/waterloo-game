@@ -1,7 +1,7 @@
 import type {Campus,Block,Tree} from '../../data.ts'
 import {LocalScene} from './local.ts'
 import {validReceipt} from '../../custody.ts'
-import {insideWorld} from '../../geo.ts'
+import {clamp,insideWorld} from '../../geo.ts'
 import {Ground} from '../../height.ts'
 import {header,key,select,WorldStreaming,type AreaKey,type Ticket,type Position,type Page} from './index.ts'
 import type {Plan} from '../../layout.ts'
@@ -20,6 +20,16 @@ export class LocalGround extends Ground{
     super(new ArrayBuffer(2))
     this.width=1825;this.half=912
     this.queries=new DataView(queries)
+  }
+  override known(x:number,z:number){
+    const cell=(v:number)=>Math.floor(clamp(v*.5+this.half,0,this.width-1.000001))
+    const i=cell(x),j=cell(z),ix=Math.floor((i-912)/128),iz=Math.floor((j-912)/128)
+    for(let u=ix-1;u<=ix+1;u++)for(let v=iz-1;v<=iz+1;v++){
+      const dx=i-912-u*128+2,dz=j-912-v*128+2
+      if(dx>=0&&dx<132&&dz>=0&&dz<132&&this.pages.has(`${u}_${v}`))return true
+    }
+    const p=j*1825+i
+    return [p,p+1,p+1825,p+1826].every(k=>!!(this.queries.getUint32(8+(k>>>5)*8,true)&1<<(k&31)))
   }
   private vertex(k:number){
     const q=this.queries,offset=8+(k>>>5)*8,mask=q.getUint32(offset,true),bit=1<<(k&31)

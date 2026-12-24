@@ -125,7 +125,8 @@ test('fold, observer ordering, queued edits, lower pin recovery and frozen feed'
 
 import {sandbox} from '../src/things/environment-state/sandbox.ts'
 import {ground,accepts} from '../src/things/environment-state/local.ts'
-import {roofs} from '../src/things/environment-state/geometry.ts'
+import {roofs,geometry} from '../src/things/environment-state/geometry.ts'
+import {LocalGround,grid} from '../src/things/world-streaming/ground.ts'
 import {Mesh,MeshBasicMaterial,PlaneGeometry,Group} from 'three'
 import {Driving} from '../src/driving.ts'
 import {YardLife,yards,choreTime} from '../src/yard-life.ts'
@@ -145,6 +146,34 @@ test('height tolerance, continuity, glass, transform and unload',()=>{
   panel.scale.x=1;panel.rotation.x=0;roof.sync();assert.equal(roof.sample(p).exposure,'open')
   root.remove(panel);roof.sync();assert.equal(roof.sample(p).exposure,'open')
   roof.stop()
+})
+test('land that is not loaded casts no shadow until it arrives',()=>{
+  const queries=new ArrayBuffer(8+Math.ceil(1825**2/32)*8+16),view=new DataView(queries)
+  // One square, at x 800 and z 800, has its corners in the start file.
+  const corner=(800/2+912)*1825+800/2+912
+  for(const k of [corner,corner+1,corner+1825,corner+1826]){
+    const at=8+(k>>>5)*8
+    view.setUint32(at,view.getUint32(at,true)|1<<(k&31),true);view.setUint32(at+4,queries.byteLength-16,true)
+  }
+  const land=new LocalGround(queries),page=height=>{
+    const g=grid(new ArrayBuffer(133*266+512*256))
+    g.height.fill(height)
+    return g
+  }
+  land.pages.set('0_0',page(0))
+  for(const [x,z,known] of [[0,0,true],[-3.9,10,true],[-4.1,10,false],[259.9,100,true],[260,100,false],[801,801,true],[803,801,false],[9000,9000,false]]){
+    assert.equal(land.known(x,z),known,x+' '+z)
+    if(known)assert.equal(land.at(x,z),0)
+    else assert.throws(()=>land.at(x,z),/Missing height query/)
+  }
+  const ctx={city:{},ground:land,physics:{},rooms:{live:new Map()},clock:{current:()=>({})}}
+  const {shadow}=geometry(ctx,{groups:new Set()}),p={x:250,y:0,z:100},low=[.96,.28,0]
+  assert.equal(shadow(p,low),false)
+  land.pages.set('1_0',page(1000))
+  assert.equal(shadow(p,low),true)
+  assert.equal(shadow(p,[-.96,.28,0]),false)
+  // A point on land that is not there is still an error.
+  assert.throws(()=>shadow({x:600,y:0,z:100},low),/Missing height query/)
 })
 test('lasting changes are atomic, validated and independent of pins and loaded layers',()=>{
   for(const [x,i] of [[-.5,-1],[-.001,-1],[0,0],[.499,0],[.5,1]])assert.equal(ground(x,x),'ground/'+i+'/'+i)

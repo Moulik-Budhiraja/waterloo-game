@@ -892,7 +892,7 @@ async function start(){
     if(!controller?.pending)sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
     sound.listener(p,rooms.active,local.rain,sample)
     sound.engine?.train(p,chase.yaw,transit,snap)
-    sound.engine?.road(p,chase.yaw,traffic,!!rooms.active,snap)
+    sound.engine?.road(p,chase.yaw,traffic,!!rooms.active,snap,drive.car&&{car:drive.car,speed:drive.speed})
     terrain.group.visible=!(rooms.active&&!rooms.active.ground&&!rooms.active.joined&&rooms.active.level<2)
     arch.upstairs(rooms.active?.l,rooms.active?.level)
     gfx.inside.value+=(+(!!rooms.active)-gfx.inside.value)*(snap?1:1-Math.exp(-dt*5))

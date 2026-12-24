@@ -1,5 +1,5 @@
-// Milestone 1 to 5 acceptance checks of design/specs/ground-material-behaviour.md.
-// node tools/things/ground-material-behaviour/check.mjs OUTPUT [1] [2] [3] [extra] [4] [5] [6] [weather] [cost] [7] [8] [9] [steps] [10] [11] [12] [ends] [same] [13] [14] [15] [model] [load] [drive]
+// Milestone 1 to 6 acceptance checks of design/specs/ground-material-behaviour.md.
+// node tools/things/ground-material-behaviour/check.mjs OUTPUT [1] [2] [3] [extra] [4] [5] [6] [weather] [cost] [7] [8] [9] [steps] [10] [11] [12] [ends] [same] [13] [14] [15] [model] [load] [drive] [16] [17] [18] [tyres]
 // `same` only records how the player moves on firm dry ground. Run it here and
 // on a copy without the change, then compare the two same.json files. `drive`
 // does the same for a car on dry asphalt.
@@ -1018,6 +1018,243 @@ const checks={
     }
     await page.evaluate(()=>walk.bodyLab.clear())
     return r
+  },
+  // The tread of the player's own car, live in the mixer and as a recording.
+  async 16(page,shot){
+    const r={audio:await listen(page),live:{}}
+    const order=[['asphalt',731,0],['concrete',900,0],['pavers',650,50],['gravel',520,60],['bed',520,60],['stoneDust',600,60],['dirt',420,20],
+      ['litter',420,20],['mud',300,30],['grass',350,10],['turf',350,10],['sand',300,10],['wood',480,60],['steel',1100,0],['tile',700,0],
+      ['carpet',700,0],['snow',380,40],['slush',1500,0],['ice',600,0]]
+    const ride=([kind])=>({...(kind==='slush'?{kind:'asphalt',pins:{wetness:1,snowDepthM:.05}}:{kind}),speed:10,slip:0,seconds:1})
+    await lab(page,null)
+    r.placed=await page.evaluate(()=>{
+      const placed=walk.bodyLab.place({id:'sedan',car:'player',family:0,position:[4,0,0],yaw:-1.5708,speed:0})
+      walk.bodyLab.cars.input(0,0,true)
+      return placed.ok
+    })
+    for(const row of order){
+      const v=r.live[row[0]]=await page.evaluate(async ride=>{
+        const e=walk.sound.engine,wait=async until=>{while(e.ctx.currentTime<until)await new Promise(d=>setTimeout(d,4))}
+        walk.groundFeel.driveTyres(ride)
+        hear()
+        const from=e.ctx.currentTime
+        await wait(from+.085)
+        const at=e.ctx.currentTime-from
+        return {at,...e.own.voice.read(),motor:e.own.traction.gain.value}
+      },ride(row))
+      near(v.low,row[1],row[1]*1e-4,row[0]+' live');assert.equal(v.motor,0)
+    }
+    await shot('16-player')
+    await page.evaluate(()=>{walk.groundFeel.driveTyres();walk.bodyLab.clear()})
+    const {samples,...sheet}=await page.evaluate(list=>walk.groundFeel.tyreLayer(list),order.map(ride))
+    // The recording comes before the level of the car, at most .198 at speed.
+    // The mixer starts to press down at .8.
+    r.peak=samples.reduce((a,v)=>Math.max(a,Math.abs(v)),0)
+    writeFileSync(join(out,'16-tread.wav'),wav(samples.map(v=>v/r.peak)))
+    console.log('peak',r.peak);assert(r.peak*.198<.8)
+    r.kinds=Object.fromEntries(order.map(([name,low,grit],i)=>{
+      // Stones already on their way still land just after a change of ground.
+      const from=i?sheet.ends[i-1]:0,count=late=>sheet.grains.filter(([t])=>t>=from+late&&t<from+1).length
+      const part=samples.slice(Math.round((from+.1)*48000),Math.round((from+1)*48000))
+      return [name,{low:sheet.read[i].map(v=>v.low),grains:count(.1),second:count(0),...bands(part,48000)}]
+    }))
+    for(const [name,low,grit] of order){
+      const k=r.kinds[name];console.log(name,JSON.stringify(k))
+      for(const v of k.low)near(v,low,low*1e-4,name);near(k.grains,grit*.9,3,name+' grains')
+      if(name==='pavers'||name==='gravel')near(k.second,grit,3,name+' second')
+    }
+    // Wet and sliding, for the record and for the pitch of each skid.
+    const more=[['wet asphalt',{kind:'asphalt',pins:{wetness:1},speed:14}],...['asphalt','pavers','wood','gravel','grass','sand'].map(kind=>['skid '+kind,{kind,slip:3}]),
+      ['skid snow',{kind:'asphalt',pins:{snowDepthM:.05},slip:3}],['skid ice',{kind:'asphalt',pins:{ice:1},slip:3}]]
+    const second=await page.evaluate(list=>walk.groundFeel.tyreLayer(list),more.map(m=>m[1]))
+    writeFileSync(join(out,'16-wet-and-skids.wav'),wav(second.samples.map(v=>v/2)))
+    r.more=Object.fromEntries(more.map(([name],i)=>[name,bands(second.samples.slice(48000*i+4800,48000*(i+1)),48000)]))
+    for(const [k,v] of Object.entries(r.more))console.log(k,JSON.stringify(v))
+    near(second.read[0][1].hiss,.8,1e-4,'hiss')
+    const db=k=>r.more[k].db,dry=r.kinds.asphalt.db
+    assert(r.more['wet asphalt'].shares.slice(5).reduce((a,b)=>a+b)>.4)
+    assert(db('skid asphalt')>dry+3&&db('skid ice')<db('skid asphalt')-3)
+    return r
+  },
+  async 17(page,shot){
+    const r={audio:await listen(page)}
+    for(const [name,global] of [['dry',null],['wet',{wetness:1}]]){
+      await lab(page,global)
+      r[name]=await page.evaluate(async()=>{
+        const l=walk.bodyLab,e=walk.sound.engine,rows=[]
+        const placed=l.place({id:'t',car:'traffic',family:0,position:[25,0,20],yaw:0,speed:8})
+        if(!placed.ok)throw Error(placed.reason)
+        window.labTraffic=l.service.cars.traffic
+        await paced(3,t=>{
+          const u=e.cars.find(u=>u.driver>=0),d=labTraffic.visible[0]
+          if(u)rows.push({t,...u.voice.read(),motor:u.motor.frequency.value,speed:d.velocity,x:d.x,z:d.z,kinds:walk.groundFeel.rolling(l.handle('t')).map(f=>f?.kind??null)})
+        })
+        const u=e.cars.find(u=>u.driver>=0)
+        await new Promise(d=>setTimeout(d,900))
+        const active=walk.sound.service.activeCues().filter(c=>c.bus==='vehicles').map(c=>[c.kind,c.key,c.gain])
+        walk.groundFeel.view([14,34,-900],[14,8,-945],55);walk.update(0,true);walk.render()
+        return {rows,motor:u.motor.frequency.value,end:u.voice.read(),active}
+      })
+      await shot('17-'+name,false)
+      await page.evaluate(()=>{window.labTraffic=undefined;walk.groundFeel.clear();walk.freeze();walk.bodyLab.clear()})
+      const {rows,...rest}=r[name]
+      console.log(name,rows.length,JSON.stringify({first:rows[0],last:rows.at(-1),...rest}))
+    }
+    await pin(page,null)
+    const {dry,wet}=r
+    for(const run of [dry,wet])assert(run.rows.length>60&&run.active.length)
+    for(const v of dry.rows)assert.equal(v.hiss,0)
+    const settled=wet.rows.filter(v=>v.t>1)
+    for(const v of settled)near(v.hiss,.8*(8/14)**2,.02,'wet hiss at '+v.t)
+    near(wet.motor,dry.motor,.5,'motor')
+    return r
+  },
+  async 18(page,shot){
+    const r={audio:await listen(page)}
+    const start=async global=>{
+      await lab(page,global)
+      await page.evaluate(()=>{
+        const l=walk.bodyLab,e=walk.sound.engine,a=walk.sound.service,log=window.skidLog={tyre:[],cues:[],gains:[],captions:[]}
+        const placed=l.place({id:'sedan',car:'player',family:0,position:[4,0,0],yaw:-1.5708,speed:13.89})
+        if(!placed.ok)throw Error(placed.reason)
+        const h=l.handle('sedan'),off=[
+          walk.groundFeel.onTyre('check',v=>v.vehicle===h&&log.tyre.push([v.phase,v.wheel,e.ctx.currentTime,v.feel.kind])),
+          a.observe(c=>c.phase!=='update'&&c.bus==='vehicles'&&log.cues.push([c.kind,c.phase,c.time,c.key,!!c.interrupted]))]
+        log.stop=()=>off.forEach(f=>f())
+        l.cars.input(0,0,true)
+      })
+    }
+    const finish=()=>page.evaluate(()=>{const {stop,...log}=skidLog;stop();walk.bodyLab.clear();return log})
+    // A whole stop on ice, paced by the audio clock.
+    await start({ice:1})
+    await page.evaluate(()=>paced(1.5,()=>skidLog.gains.push([walk.sound.engine.ctx.currentTime,walk.sound.engine.own?.skid?.read()?.gain??0])))
+    await shot('18-ice-sliding')
+    r.caption=await page.evaluate(()=>[...document.querySelectorAll('#cc-band')].map(n=>n.textContent))
+    await page.evaluate(()=>paced(9,()=>skidLog.gains.push([walk.sound.engine.ctx.currentTime,walk.sound.engine.own?.skid?.read()?.gain??0])))
+    r.stop=await finish()
+    const cue=(log,phase)=>log.cues.filter(c=>c[0]==='skid'&&c[1]===phase)
+    const {gains,...log}=r.stop
+    console.log('stop',JSON.stringify(log),'gain',Math.max(...gains.map(g=>g[1])),'caption',r.caption)
+    // The road loop leaves with its family and comes back with it.
+    await start({ice:1})
+    r.held=await page.evaluate(async()=>{
+      const a=walk.sound.service,on=()=>a.activeCues().filter(c=>c.bus==='vehicles').map(c=>c.kind).sort(),seen=[]
+      await paced(.7);seen.push(on())
+      const release=a.replace('road');await paced(.2);seen.push(on())
+      release();await paced(.2);seen.push(on())
+      const layer=walk.groundFeel.replace('tyre-layer','check');await paced(.2);seen.push(on())
+      layer.release();await paced(.2);seen.push(on())
+      return seen
+    })
+    console.log('held',JSON.stringify(r.held));await finish()
+    // Out of the car in the middle of a skid.
+    await start({ice:1})
+    r.leave=await page.evaluate(async()=>{
+      await paced(.7)
+      const e=walk.sound.engine,at=e.ctx.currentTime,before=skidLog.cues.length
+      walk.city.leave(true);const left=!walk.city.drive.car
+      await paced(.3)
+      return {left,at,after:skidLog.cues.slice(before).map(c=>[c[0],c[1],c[2]-at]),active:walk.sound.service.activeCues().filter(c=>c.bus==='vehicles').length}
+    })
+    console.log('leave',JSON.stringify(r.leave));await finish()
+    // Muted and back again during a skid: nothing is saved up.
+    await start({ice:1})
+    r.mute=await page.evaluate(async()=>{
+      const on=()=>walk.sound.service.activeCues().filter(c=>c.bus==='vehicles').map(c=>c.kind).sort(),seen=[]
+      await paced(.5);seen.push(on());walk.sound.enable(false);seen.push(on())
+      for(let i=0;i<30;i++){hear();walk.bodyLab.advance(1/60)}
+      seen.push(on(),walk.sound.service.stats().dropped)
+      walk.sound.enable(true)
+      while(walk.sound.engine.ctx.state!=='running')await new Promise(d=>setTimeout(d,4))
+      await paced(.3);seen.push(on())
+      return seen
+    })
+    console.log('mute',JSON.stringify(r.mute));await finish()
+    await pin(page,null)
+    const starts=log.tyre.filter(e=>e[0]==='skid-start'),ends=log.tyre.filter(e=>e[0]==='skid-end')
+    assert.equal(starts.length,4);assert.equal(ends.length,4)
+    assert.equal(cue(log,'start').length,1);assert.equal(cue(log,'end').length,1)
+    r.delay={start:cue(log,'start')[0][2]-starts[0][2],end:cue(log,'end')[0][2]-ends.at(-1)[2]}
+    console.log('delay',JSON.stringify(r.delay))
+    assert(r.delay.start>=-.01&&r.delay.start<.1,'start');assert(r.delay.end<=.1,'end')
+    near(Math.max(...gains.map(g=>g[1])),.5,.001,'half as loud on ice')
+    assert.deepEqual(r.held,[['road','skid'],[],['road','skid'],[],['road','skid']])
+    assert(r.leave.left&&r.leave.active===0&&r.leave.after.length===2&&r.leave.after.every(c=>c[1]==='end'&&c[2]<=.1))
+    assert.deepEqual([r.mute[0],r.mute[1],r.mute[2],r.mute[4]],[['road','skid'],[],[],['road','skid']])
+    return r
+  },
+  // Beyond the spec: live traffic through the mixer, its cost, and stopping
+  // and starting the item while cars are heard.
+  async tyres(page){
+    const r={audio:await listen(page)}
+    for(const [name,global] of [['dry',null],['snow',{snowDepthM:.05}]]){
+      await arrive(page,poses.LOT)
+      // Beside a road where at least two cars are passing now.
+      const place=await page.evaluate(async()=>{
+        const {traffic}=walk,moving=traffic.visible.filter(d=>d.velocity>5)
+        const busy=d=>moving.filter(o=>Math.hypot(o.x-d.x,o.z-d.z)<30).length
+        for(const d of moving.sort((a,b)=>busy(b)-busy(a)).slice(0,20))for(const side of [7,-7,10,-10]){
+          const x=d.x+15*d.rx-side*d.rz,z=d.z+15*d.rz+side*d.rx
+          if(await walk.go(x,z,Math.atan2(-(d.x-x),-(d.z-z)),.18).catch(()=>false))return [walk.p.x,walk.p.z,walk.chase.yaw,.18]
+        }
+      })
+      assert(place,'no place beside traffic');console.log(name,'at',JSON.stringify(place))
+      await arrive(page,place);await pin(page,global)
+      r[name]=await page.evaluate(async()=>{
+        const e=walk.sound.engine,a=walk.sound.service,seen={},most={cars:0,voices:0},skids=[]
+        const off=a.observe(c=>c.kind==='skid'&&c.phase!=='update'&&skids.push([c.phase,+c.time.toFixed(2)]))
+        const tyres=[],deaf=walk.groundFeel.onTyre('check',e=>{
+          if(Math.hypot(e.point.x-walk.p.x,e.point.z-walk.p.z)<41)tyres.push([+walk.p.elapsed.toFixed(2),e.phase,e.wheel,+e.speed.toFixed(1),+e.slip.toFixed(1),+e.point.x.toFixed(),+e.point.z.toFixed()])
+        })
+        await paced(10,()=>{
+          for(const u of e.cars)if(u.driver>=0){const k=Math.round(u.voice.read().low);seen[k]=(seen[k]??0)+1}
+          most.cars=Math.max(most.cars,e.cars.filter(u=>u.driver>=0).length);most.voices=Math.max(most.voices,a.stats().sounding)
+        },true)
+        off();deaf()
+        return {seen,most,skids,tyres,stats:a.stats(),grains:e.cars.map(u=>u.voice.read().grains)}
+      })
+      const cars=()=>page.evaluate(n=>{
+        const {engine:e,tyres}=walk.sound,road=e.road
+        // The same frame with the road part left out of every other group.
+        const run=on=>{e.road=on?road:()=>{};for(let i=0;i<n;i++)walk.update(1/60)}
+        window.runRoad=run;return !!tyres
+      },30)
+      await cars()
+      const times={on:[],off:[]}
+      for(let i=0;i<41;i++){const on=!!(i%2),t=performance.now();await page.evaluate(on=>runRoad(on),on);if(i)times[on?'on':'off'].push((performance.now()-t)/30)}
+      await page.evaluate(()=>runRoad(true))
+      const middle=v=>+v.toSorted((a,b)=>a-b)[v.length>>1].toFixed(3)
+      r[name].cost={with:middle(times.on),without:middle(times.off)}
+      console.log(name,JSON.stringify(r[name]))
+      assert(r[name].most.cars>0&&r[name].most.cars<=4)
+    }
+    await pin(page,null)
+    r.restart=await page.evaluate(async()=>{
+      const e=walk.sound.engine
+      walk.things.stop();const gone=walk.sound.tyres===undefined
+      await walk.things.restart();walk.freeze()
+      return [gone,!!walk.sound.tyres]
+    })
+    console.log('restart',JSON.stringify(r.restart));assert.deepEqual(r.restart,[true,true])
+    return r
+  }
+}
+// Runs in the page. Laboratory steps skip the frame that asks for sound, so
+// `hear` asks as that frame does, for the laboratory's own cars alone. `paced`
+// steps the game by the audio clock, so times on the two can be compared.
+function pacing(){
+  window.hear=()=>{
+    const {sound,city:{drive},p,chase}=walk
+    sound.engine.road(p,chase.yaw,window.labTraffic??{visible:[]},false,false,drive.car&&{car:drive.car,speed:drive.speed})
+    sound.pose(p,chase.camera)
+  }
+  window.paced=async(seconds,each,city=false)=>{
+    const c=walk.sound.engine.ctx,from=c.currentTime
+    for(let t=0;t<seconds-1e-9;){
+      while(t<seconds-1e-9&&t<=c.currentTime-from){if(city)walk.update(1/60);else {hear();walk.bodyLab.advance(1/60)}t+=1/60}
+      each?.(t)
+      await new Promise(d=>setTimeout(d,4))
+    }
   }
 }
 // The physics laboratory at LOT, without the walls live traffic left there.
@@ -1069,6 +1306,7 @@ async function ran([pose,script,seconds]){
 // click on the scene would throw a punch, which holds off the next jump.
 async function listen(page){
   if(!await page.evaluate(()=>walk.sound.enabled))await page.click('#audio')
+  await page.evaluate(pacing)
   await page.waitForFunction(()=>walk.sound.engine?.active&&walk.sound.engine.ctx.state==='running')
   return page.evaluate(()=>[walk.sound.engine.ctx.state,walk.sound.engine.ctx.sampleRate,walk.sound.failure??null])
 }
