@@ -12,6 +12,7 @@ export const touchMessages=[
   control('review.name','Current actions','Actions en cours'),
   control('review.note','Choosing an action only moves to its button. Press that button to use it.',
     'Choisir une action mène seulement à son bouton. Appuyez sur ce bouton pour l’utiliser.'),
+  control('control.unavailable','Not available right now','Pas disponible pour le moment'),
   control('verb.take','Take','Prendre'),
   control('verb.sit','Sit','S’asseoir'),
   control('verb.stand','Stand','Se lever'),

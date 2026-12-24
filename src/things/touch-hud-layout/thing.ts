@@ -1,19 +1,26 @@
 import type {Thing} from '../feature-modules/index.ts'
 import {position,type Rect,type Ui} from '../ui-framework/index.ts'
-import type {TextService,StaticKey} from '../localized-text-system/index.ts'
+import type {Reference,TextService,StaticKey} from '../localized-text-system/index.ts'
 import type {Slot,Winner} from '../interaction-arbitration/index.ts'
 import {face,look,marks,type Face,type Look,type Mark} from './actions.ts'
 import {copy} from '../localized-text-system/screen.ts'
 import {aim,gap,roles,safeEdges,solve,target,top,type Boxes,type Edges,type Role} from './layout.ts'
+import {createControls,type Cell,type ControlDefinition,type ControlHandle} from './registry.ts'
+export type {ControlDefinition,ControlHandle,ControlInput,ControlMode,ControlRole,ControlState} from './registry.ts'
 
 export type Mode='off'|'play'|'recovery'|'suspended'
-export type TouchSnapshot=Readonly<{generation:number,revision:number,mode:Mode,enabled:boolean,row?:number,
+// Which cells have a control now, whose it is, and what a finger is doing to it.
+export type Assignment=Readonly<{owner:string,driving:boolean,roles:readonly Role[],bindings:Readonly<Partial<Record<Role,string>>>,
+  pressed:readonly Role[],disabled:readonly Role[],selected?:string}>
+export type TouchSnapshot=Assignment&Readonly<{generation:number,revision:number,mode:Mode,enabled:boolean,row?:number,
   safe?:Readonly<Rect>,limit?:number,bounds:Readonly<Partial<Record<Role|'audio'|'pause'|'review'|'caption',Readonly<Rect>>>>,
-  faces?:Readonly<Partial<Record<Slot,Face>>>}>
+  faces?:Readonly<Partial<Record<Slot|'auxiliary',Face>>>}>
 export type TouchListener=(event:Readonly<{previous:TouchSnapshot,current:TouchSnapshot,reason:string}>)=>void
 export interface TouchLayout {
   read():TouchSnapshot
   subscribe(fn:TouchListener):()=>void
+  // One control of one feature. README.md explains each role.
+  register(owner:string,definition:ControlDefinition):ControlHandle
 }
 const media=['(pointer:coarse)','(any-pointer:coarse)','(max-width:620px)']
 // These states own the screen. Their fixed controls stay in place but reserve nothing.
@@ -21,6 +28,8 @@ const blockers=['paused','in-call','lifting','flying','ui-modal','duty']
 const rect=(n:Element):Rect=>{const {x,y,width,height}=n.getBoundingClientRect();return {x,y,width,height}}
 const edges=(b:Rect):Edges=>({left:b.x,top:b.y,right:b.x+b.width,bottom:b.y+b.height})
 const same=(a:Rect|undefined,b:Rect)=>!!a&&a.x===b.x&&a.y===b.y&&a.width===b.width&&a.height===b.height
+type Place=Slot|'auxiliary'
+type Faces=Partial<Record<Place,Face>>
 const slots:readonly Slot[]=['interact','primary'],ns='http://www.w3.org/2000/svg'
 let sessions=0
 
@@ -50,7 +59,7 @@ function mask(){
 export default {
   id:'touch-hud-layout',requires:['ui-framework','localized-text-system','interaction-arbitration','hud-core-readouts'],
   setup(ctx){
-    const {controls,player,signal,onCleanup}=ctx,ui=ctx.get<Ui>('ui-framework'),text=ctx.get<TextService>('localized-text-system')
+    const {city,controls,player,signal,onCleanup}=ctx,ui=ctx.get<Ui>('ui-framework'),text=ctx.get<TextService>('localized-text-system')
     const node=(id:string)=>{
       const n=document.getElementById(id)
       if(!n)throw Error('touch-hud-layout: missing '+id)
@@ -63,8 +72,16 @@ export default {
     const floats=[node('boundary'),node('routeHint')]
     const generation=++sessions,listeners=new Set<TouchListener>()
     const queries=media.map(q=>matchMedia(q))
-    let snapshot:TouchSnapshot=Object.freeze({generation,revision:0,mode:'off',enabled:false,bounds:Object.freeze({})})
+    const none:Assignment={owner:'play',driving:false,roles:[],bindings:{},pressed:[],disabled:[]}
+    let snapshot:TouchSnapshot=Object.freeze({...none,generation,revision:0,mode:'off',enabled:false,bounds:Object.freeze({})})
     let bound:ReturnType<typeof mount>|undefined,busy=false,again=false
+    // Controls that other features registered. Their presses arrive through the shared input owner.
+    const extra=createControls({
+      say(r){const {text:s,fallback}=text.resolve(r);return fallback==='unknown'||fallback==='arguments'?undefined:s},
+      changed(){if(!signal.aborted){assign();fit('control');relist()}},
+      dropped:cell=>controls.interrupt([fixed[cell]!]),
+      unavailable(reason){if(bound)city.notify(reason??text.ref('touch-hud-layout.control.unavailable'))}
+    })
 
     const probe=document.createElement('div')
     probe.className='touch-probe';probe.setAttribute('aria-hidden','true')
@@ -81,7 +98,7 @@ export default {
     }
     function toggle(n:Element,name:string,on:boolean){if(n.classList.contains(name)!==on)n.classList.toggle(name,on)}
     const at=(r:Rect,canvas:Rect)=>({'--x':r.x-canvas.x,'--y':r.y-canvas.y,'--w':r.width,'--h':r.height})
-    const words=(key:StaticKey)=>text.resolve(text.ref(key))
+    const words=(key:StaticKey|Reference)=>text.resolve(typeof key==='string'?text.ref(key):key)
     const blocked=()=>blockers.some(c=>body.classList.contains(c))
     const wanted=()=>queries[0].matches||queries[2].matches||navigator.maxTouchPoints>0&&queries[1].matches
 
@@ -93,32 +110,34 @@ export default {
         undo.push(claim.release)
         const sprint=document.createElement('button')
         sprint.id='sprint';sprint.type='button'
-        sprint.append(glyph('M5 12l7-7 7 7M5 20l7-7 7 7'))
+        sprint.append(glyph(marks.sprint))
         const review=document.createElement('button'),variant=glyph('','touch-variant')
         review.id='review';review.type='button';review.className='touch-box';review.hidden=true
         review.append(glyph(marks.list))
         review.onclick=openReview
-        const masks={interact:mask(),primary:mask()}
+        const masks={interact:mask(),primary:mask(),auxiliary:mask()}
+        const auxiliary=document.createElement('button'),label=document.createElement('span'),wheel=glyph(marks.wheel,'touch-wheel')
+        auxiliary.id='auxiliary';auxiliary.type='button';auxiliary.hidden=true;auxiliary.append(label);masks.auxiliary.root.classList.add('touch-extra')
         const caption=document.createElement('div')
         caption.className='touch-caption';caption.hidden=true;caption.setAttribute('aria-hidden','true')
         const note=document.createElement('p'),resume=document.createElement('button')
         note.className='touch-note';note.setAttribute('role','status')
         resume.className='touch-resume';resume.type='button';resume.hidden=true
         resume.onclick=()=>{controls.clear();setMode('play');fit('resume')}
-        fixed.jump!.before(sprint)
-        hud.prepend(note,resume);hud.append(review,masks.interact.root,masks.primary.root,caption)
-        jump.append(variant)
+        fixed.jump!.before(sprint);jump.after(auxiliary)
+        hud.prepend(note,resume);hud.append(review,masks.interact.root,masks.primary.root,masks.auxiliary.root,caption)
+        jump.append(variant);fixed.stick!.append(wheel)
         undo.push(()=>{
-          for(const n of [sprint,caption,note,resume,review,variant,masks.interact.root,masks.primary.root])n.remove()
+          for(const n of [sprint,caption,note,resume,review,variant,wheel,auxiliary,...Object.values(masks).map(m=>m.root)])n.remove()
           delete jump.dataset.variant
-          jump.setAttribute('aria-label',copy('shell.play.jump'));jump.removeAttribute('aria-disabled')
+          jump.setAttribute('aria-label',copy('shell.play.jump'));jump.removeAttribute('aria-disabled');jump.hidden=false
         })
         const menu=ui.register('touch-hud-layout',{id:'review',title:words('touch-hud-layout.review.name').text,kind:'menu',slot:'menu',
-          capture:'blocking'})
+          capture:'blocking',close(){if(bound)bound.open=false}})
         undo.push(menu)
         undo.push(controls.bindSprint(sprint))
-        fixed.sprint=sprint
-        undo.push(()=>{delete fixed.sprint})
+        fixed.sprint=sprint;fixed.auxiliary=auxiliary
+        undo.push(()=>{delete fixed.sprint;delete fixed.auxiliary})
         const nodes=Object.values(fixed)
         body.classList.add('touch-hud')
         for(const n of nodes)n.classList.add('touch-box')
@@ -135,10 +154,13 @@ export default {
             if(!n.getAttribute('style'))n.removeAttribute('style')
           }
         })
-        const b={claim,sprint,caption,note,resume,review,masks,nodes,release,mode:'play' as Exclude<Mode,'off'>,
+        const taken=new Map<Cell,{key?:string,release:()=>void}>()
+        undo.push(()=>{for(const t of taken.values())t.release();taken.clear()})
+        const b={claim,sprint,auxiliary,label,taken,caption,note,resume,review,masks,nodes,release,mode:'play' as Exclude<Mode,'off'>,
+          driving:false,open:false,crowded:'',
           placed:new Map<string,Rect>(),canvas:undefined as Rect|undefined,language:-1,
-          looks:{} as Partial<Record<Slot,Look>>,faces:{} as Partial<Record<Slot,Face>>,
-          revision:0,focus:undefined as {slot:Slot,key?:string}|undefined}
+          looks:{} as Partial<Record<Place,Look>>,faces:{} as Faces,
+          rows:[] as readonly {slot:Slot,key?:string,full:string}[],revision:0,focus:undefined as {slot:Place,key?:string}|undefined}
         return b
       }catch(error){release();throw error}
     }
@@ -158,14 +180,61 @@ export default {
       const b=bound!,revision=text.read().revision*2+Number(ready)
       if(b.language===revision)return
       b.language=revision
-      const name=words('touch-hud-layout.sprint.name'),info=words(ready?'touch-hud-layout.recovery.ready':'touch-hud-layout.recovery.note')
+      const info=words(ready?'touch-hud-layout.recovery.ready':'touch-hud-layout.recovery.note')
       const back=words('map.page.resume')
-      b.sprint.lang=name.locale;b.sprint.setAttribute('aria-label',name.text)
       b.note.lang=info.locale;b.note.textContent=info.text
       b.resume.lang=back.locale;b.resume.textContent=back.text
       const review=words('touch-hud-layout.review.name')
       b.review.lang=review.locale;b.review.setAttribute('aria-label',review.text)
       if(b.mode!=='play')hud.setAttribute('aria-label',words('touch-hud-layout.recovery.name').text)
+    }
+    // Give each registered control its cell. The input owner cancels a finger that is already there.
+    function assign(){
+      const b=bound
+      if(!b)return
+      const started=extra.driving&&!b.driving
+      b.driving=extra.driving
+      const usable=(cell:Cell)=>extra.ready(cell)&&!(extra.driving&&controls.suspended)
+      for(const cell of ['stick','sprint','auxiliary'] as const){
+        const own=b.taken.get(cell),want=extra.cell(cell)
+        if(want&&!own)b.taken.set(cell,{release:controls.bindGrip(fixed[cell]!,
+          {enabled:()=>usable(cell),refuse:()=>extra.refuse(cell),input:e=>extra.input(cell,e)})})
+        else if(!want&&own){b.taken.delete(cell);own.release()}
+      }
+      const want=extra.cell('jump'),own=b.taken.get('jump'),key=want&&want.key+extra.driving
+      if(own&&own.key!==key){b.taken.delete('jump');own.release()}
+      // On foot, a body owner that already has the button keeps it.
+      if(want&&!b.taken.has('jump')&&(extra.driving||!controls.vertical))b.taken.set('jump',{key,release:controls.bindVertical({id:want.key,variant:'jump',
+        enabled:()=>usable('jump'),refuse:()=>extra.refuse('jump'),
+        input:e=>extra.input('jump',{phase:e.phase,device:e.device,pointer:e.pointer??''})},extra.driving)})
+      if(started)controls.interrupt([jump,b.sprint])
+    }
+    function put(n:Element,name:string,value?:string){
+      if(value===undefined){if(n.hasAttribute(name))n.removeAttribute(name)}
+      else if(n.getAttribute(name)!==value)n.setAttribute(name,value)
+    }
+    function title(n:HTMLElement,name:{text:string,locale:string}){
+      if(n.getAttribute('aria-label')!==name.text)n.setAttribute('aria-label',name.text)
+      put(n,'lang',name.locale)
+    }
+    function hide(n:HTMLElement,off:boolean){if(n.hidden!==off)n.hidden=off}
+    // Names, symbols and states of the cells that a registered control can take.
+    function dress(){
+      const b=bound!,run=extra.cell('sprint'),aux=extra.cell('auxiliary')
+      const describe=(n:HTMLElement,own:typeof run)=>put(n,'aria-description',own?.state!.reason&&!own.state!.enabled?words(own.state!.reason).text:undefined)
+      title(b.sprint,words(run?.def.name??'touch-hud-layout.sprint.name'))
+      ink(b.sprint.querySelector('svg')!,run?.def.mark??'sprint');describe(b.sprint,run)
+      hide(b.sprint,extra.driving&&!run);hide(jump,extra.driving&&!extra.cell('jump'))
+      describe(jump,b.taken.has('jump')?extra.cell('jump'):undefined)
+      toggle(fixed.stick!,'touch-steer',extra.driving)
+      hide(b.auxiliary,!aux||extra.driving&&b.mode!=='play')
+      if(!aux)return
+      const own=words(aux.def.name)
+      title(b.auxiliary,own);describe(b.auxiliary,aux)
+      if(b.label.textContent!==own.text)b.label.textContent=own.text
+      put(b.auxiliary,'aria-disabled',String(!extra.ready('auxiliary')));put(b.auxiliary,'aria-busy',aux.busy?'true':undefined)
+      toggle(b.masks.auxiliary.root,'touch-timed',aux.state!.progress!==undefined)
+      progress('auxiliary',aux.state!.progress??0)
     }
     // The visible words of an action, without its key glyph or seat hint.
     function sentence(n:HTMLElement){
@@ -174,39 +243,49 @@ export default {
     const winner=(slot:Slot):Winner|undefined=>slot==='interact'&&controls.overridden?.()?undefined:controls.arbitration?.service.current()[slot]
     // Measure the real run in the real font. The scale applies once.
     function appearance(action:number){
-      const b=bound!,scale=text.read().text,faces:Partial<Record<Slot,Face>>={}
+      const b=bound!,scale=text.read().text,faces:Faces={},measure=(t:string)=>pen.measureText(t).width
       pen.font='600 '+14*scale+'px Inter, sans-serif'
       slots.forEach((slot,i)=>{
         const n=actions[i],w=winner(slot)
         if(n.hidden)return
         // A busy hand keeps its last look, like its last words.
-        const shape=w||slot==='interact'?look(w):b.looks[slot]??look()
+        const note=w&&extra.annotation(w.key.split('/')[0],w.verb)
+        const shape=note??(w||slot==='interact'?look(w):b.looks[slot]??look())
         b.looks[slot]=shape
         const kbd=n.querySelector('kbd')
         faces[slot]=face({full:sentence(n),short:shape.short&&words(shape.short).text,action,scale,progress:!!w?.timed||!!n.querySelector('progress'),
-          taken:kbd?.offsetWidth?kbd.offsetWidth+4:0,measure:t=>pen.measureText(t).width})
+          taken:kbd?.offsetWidth?kbd.offsetWidth+4:0,measure})
       })
+      const aux=extra.cell('auxiliary')
+      if(aux&&!b.auxiliary.hidden){
+        const {def,state}=aux
+        b.looks.auxiliary=def
+        faces.auxiliary=face({full:words(def.name).text,short:def.short&&words(def.short).text,action:target,scale,progress:state!.progress!==undefined,measure})
+      }
       return faces
     }
-    const terse=(faces:Partial<Record<Slot,Face>>)=>slots.some(slot=>faces[slot]&&faces[slot]!=='words')
+    const terse=(faces:Faces)=>slots.some(slot=>faces[slot]&&faces[slot]!=='words')
     // The button keeps all its words and its accessible name. Only the drawing changes.
-    function draw(faces:Partial<Record<Slot,Face>>){
+    function draw(faces:Faces){
       const b=bound!,overflow:string[]=[]
       b.faces=faces
-      slots.forEach((slot,i)=>{
-        const n=actions[i],{root,mark,short}=b.masks[slot],shown=faces[slot],shape=b.looks[slot]
+      for(const slot of [...slots,'auxiliary'] as const){
+        const n=fixed[slot]!,{root,mark,short}=b.masks[slot],shown=faces[slot],shape=b.looks[slot]
         if(root.hidden!==!shown)root.hidden=!shown
         toggle(n,'touch-symbol',!!shown&&shown!=='words')
-        const timed=!!winner(slot)?.timed
-        toggle(n,'touch-timed',timed);toggle(root,'touch-timed',timed)
-        if(!shown||!shape)return
+        if(slot!=='auxiliary'){
+          const timed=!!winner(slot)?.timed
+          toggle(n,'touch-timed',timed);toggle(root,'touch-timed',timed)
+        }
+        if(!shown||!shape)continue
         if(root.dataset.face!==shown)root.dataset.face=shown
         ink(mark,shape.mark)
-        const brief=shown==='verb'?words(shape.short!):undefined
+        const brief=shown==='verb'?words(shape.short!):shown==='words'&&slot==='auxiliary'?words(extra.cell(slot)!.def.name):undefined
         if(short.textContent!==(brief?.text??''))short.textContent=brief?.text??''
         if(brief&&short.lang!==brief.locale)short.lang=brief.locale
-        if(shown!=='words')overflow.push(sentence(n))
-      })
+        // A pedal keeps to its symbol and its accessible name.
+        if(shown!=='words'&&!(slot==='auxiliary'&&extra.driving))overflow.push(slot==='auxiliary'?b.label.textContent!:sentence(n))
+      }
       const line=overflow.join('\n')
       if(b.caption.textContent!==line)b.caption.textContent=line
       if(b.caption.hidden!==!line)b.caption.hidden=!line
@@ -216,28 +295,41 @@ export default {
     function openReview(){
       const b=bound
       if(!b||b.mode!=='play'||blocked()||b.review.hidden)return
-      const rows=slots.flatMap((slot,i)=>actions[i].hidden?[]:[{slot,key:winner(slot)?.key,full:sentence(actions[i])}])
-      if(!rows.length)return
-      list(rows)
+      list(slots.flatMap((slot,i)=>actions[i].hidden?[]:[{slot,key:winner(slot)?.key,full:sentence(actions[i])}]))
     }
+    // A blocking screen suspends the winners, so an open list keeps the ones it started with.
+    function relist(){if(bound?.open)list(bound.rows)}
     function list(rows:readonly {slot:Slot,key?:string,full:string}[]){
-      const b=bound!,title=words('touch-hud-layout.review.name').text
-      ui.present('touch-hud-layout','review',{revision:++b.revision,title,text:words('touch-hud-layout.review.note').text,
-        items:rows.map(row=>({id:row.slot,label:row.full,command(){
+      const b=bound!,more=extra.extras()
+      if(!rows.length&&!more.length){if(b.open)ui.dismiss('touch-hud-layout','review');return}
+      b.rows=rows
+      const title=words('touch-hud-layout.review.name').text
+      const picked=extra.cell('auxiliary')?.key
+      b.open=ui.present('touch-hud-layout','review',{revision:++b.revision,title,text:words('touch-hud-layout.review.note').text,
+        selected:more.length&&picked?'extra '+picked:undefined,
+        items:[...rows.map(row=>({id:row.slot as string,label:row.full,command(){
           ui.dismiss('touch-hud-layout','review')
           b.focus={slot:row.slot,key:row.key}
-        }}))})
+        }})),...more.map(({key,def,state})=>({id:'extra '+key,label:words(def.name).text,detail:!state!.enabled&&state!.reason?'· '+words(state!.reason).text:undefined,
+          command(){
+            ui.dismiss('touch-hud-layout','review')
+            if(extra.select(key))b.focus={slot:'auxiliary',key}
+          }}))]})||b.open
     }
     // Jump shows what the button does now. Its owner still decides what happens.
     function vertical(){
       const b=bound!,custom=controls.vertical
       let variant:Mark='jump',on=controls.permits('jump')
-      if(custom){variant=custom.variant;on=custom.enabled()}
+      // The body's owner may have let the button go since the last change.
+      if(extra.cell('jump')&&!custom)assign()
+      const own=b.taken.has('jump')?extra.cell('jump'):undefined
+      if(own){variant=own.def.mark;on=extra.ready('jump')}
+      else if(custom){variant=custom.variant;on=custom.enabled()}
       else if(player.swimming){
         // Surface water dives only from a moving stroke in full depth.
         variant='dive';on&&=Math.hypot(controls.input.right,controls.input.forward)>.1&&player.swimDepth===1
       }else if(player.mantle||!player.grounded&&player.elapsed-player.lastGround>=.09)variant='grab'
-      const name=variant==='jump'?{text:copy('shell.play.jump'),locale:text.read().locale}:words(('touch-hud-layout.'+variant+'.name') as StaticKey)
+      const name=own?words(own.def.name):variant==='jump'?{text:copy('shell.play.jump'),locale:text.read().locale}:words(('touch-hud-layout.'+variant+'.name') as StaticKey)
       if(jump.dataset.variant!==variant){
         jump.dataset.variant=variant
         ink(jump.querySelector<SVGElement>('.touch-variant')!,variant)
@@ -274,19 +366,58 @@ export default {
       return best&&{...best.found,upper}
     }
     function publish(reason:string,mode:Mode,data:Partial<TouchSnapshot>={}){
-      const next={generation,mode,enabled:mode==='play'&&!blocked(),bounds:{},...data}
+      const next={...assignment(mode),generation,mode,enabled:mode==='play'&&!blocked(),bounds:{},...data}
       const {revision,...old}=snapshot
       if(JSON.stringify(old)===JSON.stringify(next))return
       const previous=snapshot
       snapshot=Object.freeze({...next,revision:revision+1,bounds:Object.freeze(next.bounds)})
-      for(const fn of [...listeners])try{fn(Object.freeze({previous,current:snapshot,reason}))}catch{listeners.delete(fn)}
+      changes.push(Object.freeze({previous,current:snapshot,reason}))
+      if(telling)return
+      // A change made by a listener waits until everyone has heard this one.
+      telling=true
+      try{while(changes.length){
+        const change=changes.shift()!
+        for(const fn of [...listeners])try{fn(change)}catch{listeners.delete(fn)}
+      }}finally{telling=false}
+    }
+    const changes:Parameters<TouchListener>[0][]=[]
+    let telling=false
+    function assignment(mode:Mode):Assignment{
+      const b=bound
+      if(!b||mode==='off')return none
+      const {owner}=ui.read(),{pressed,disabled,bindings}=contacts()
+      return {owner,driving:extra.driving,roles:mode==='play'&&!blocked()?roles.filter(k=>!fixed[k]?.hidden):[],bindings,pressed,disabled,
+        selected:extra.extras().length?extra.cell('auxiliary')?.key:undefined}
+    }
+    function contacts(){
+      const b=bound!,on:Role[]=[],off:Role[]=[],bindings:Partial<Record<Role,string>>={}
+      for(const k of ['stick','jump','sprint','primary','interact','auxiliary'] as const){
+        const n=fixed[k]!
+        if(n.hidden)continue
+        if(n.classList.contains('touch-pressed'))on.push(k)
+        if(n.getAttribute('aria-disabled')==='true')off.push(k)
+        const id=k==='primary'||k==='interact'?winner(k)?.key:b.taken.has(k)?extra.cell(k)?.key:k==='jump'?controls.vertical?.id??'original':k==='auxiliary'?undefined:'original'
+        if(id!==undefined)bindings[k]=id
+      }
+      return {pressed:on,disabled:off,bindings}
+    }
+    // Presses and winners change without moving anything.
+    let signature=''
+    function sync(){
+      if(!bound)return
+      const next=JSON.stringify(contacts())
+      if(signature===next)return
+      signature=next
+      const {row,safe,limit,bounds,faces}=snapshot
+      publish('input',snapshot.mode,{row,safe,limit,bounds,faces})
     }
     function pass(reason:string){
       if(!wanted()){
         if(bound){const b=bound;bound=undefined;b.release();publish(reason,'off')}
         return
       }
-      const b=bound??=mount()
+      const fresh=!bound,b=bound??=mount()
+      if(fresh)assign()
       // The map and duty screens hide the measured HUD. Closing them fits again.
       if(['paused','duty'].some(c=>body.classList.contains(c))){publish(reason,b.mode,{row:snapshot.row,safe:snapshot.safe,limit:snapshot.limit,bounds:snapshot.bounds});return}
       const {canvas,safe}=measure()
@@ -306,8 +437,10 @@ export default {
       // A blocking screen suspends the winners, so the last look waits behind it.
       const waiting=blocked()
       let three=waiting&&!b.review.hidden,fitted=choose(safe,canvas,three)
+      dress()
+      const many=extra.extras().length>1,tight=()=>b.crowded!==''&&b.crowded===b.caption.textContent+JSON.stringify([area,text.read().text])
       let faces=waiting?b.faces:fitted?appearance(fitted.boxes.primary.width):{}
-      if(!waiting&&fitted&&terse(faces)){
+      if(!waiting&&fitted&&(terse(faces)||many||tight())){
         const next=choose(safe,canvas,true)
         if(next){fitted=next;faces=appearance(next.boxes.primary.width);three=true}
         else fitted=choose(safe,canvas,false)
@@ -317,7 +450,7 @@ export default {
         else if(b.mode==='suspended')setMode('recovery')
       }
       translate(!!fitted)
-      vertical()
+      dress();vertical()
       if(b.resume.hidden!==!fitted)b.resume.hidden=!fitted
       if(!fitted){b.claim.set(area,{});publish(reason,b.mode,{safe:area});return}
       const {review,...upper}=fitted.upper
@@ -333,39 +466,55 @@ export default {
         b.placed.set(k,r)
         vars(n,at(r,canvas))
       }
-      slots.forEach(slot=>vars(b.masks[slot].root,at(bounds[slot]!,canvas)))
+      for(const slot of [...slots,'auxiliary'] as const)vars(b.masks[slot].root,at(bounds[slot]!,canvas))
       if(three)vars(b.review,at(review,canvas))
       if(b.mode!=='play'){draw({});if(!b.review.hidden)b.review.hidden=true;b.claim.set(area,{});publish(reason,b.mode,{safe:area,row:fitted.row,limit:fitted.limit,bounds:{}});return}
       if(b.review.hidden!==!three)b.review.hidden=!three
       if(!waiting)draw(faces)
       const reserve:Record<string,Rect>={}
       if(!blocked()){
-        reserve.look=bounds.look!;reserve.pedal=bounds.sprint!
+        reserve.look=bounds.look!
+        if(!b.sprint.hidden)reserve.pedal=bounds.sprint!
+        if(!b.auxiliary.hidden)reserve.context=bounds.auxiliary!
         if(!actions[1].hidden)reserve.primary=bounds.primary!
-        const taken=[rect(place),aim(edges(canvas)),...roles.filter(k=>k!=='auxiliary'&&(k!=='primary'||!actions[1].hidden)&&(k!=='interact'||!actions[0].hidden)).map(k=>bounds[k]!),
+        const taken=[rect(place),aim(edges(canvas)),...roles.filter(k=>!fixed[k]?.hidden).map(k=>bounds[k]!),
           bounds.audio!,bounds.pause!,...three?[review]:[]]
         if(three)reserve.action=review
         const field={...area,height:fitted.limit-safe.top}
-        for(const [n,slot] of [[b.caption,'caption'],[floats[0],'boundary'],[floats[1],'route']] as const){
-          const size=rect(n)
-          if(!size.width||!size.height)continue
-          const free=position(slot,size,field,taken,bounds.radar!,bounds.interact!)
+        const strips=[[b.caption,'caption'],[floats[0],'boundary'],[floats[1],'route']] as const
+        const lay=(order:readonly (typeof strips)[number][])=>{
+          const used=[...taken],spots:{n:HTMLElement,slot:string,free?:Rect,size:Rect}[]=[]
+          for(const [n,slot] of order){
+            const size=rect(n)
+            if(!size.width||!size.height)continue
+            const free=position(slot,size,field,used,bounds.radar!,bounds.interact!)
+            spots.push({n,slot,free,size})
+            if(free)used.push(free)
+          }
+          return spots
+        }
+        const full=(spots:ReturnType<typeof lay>)=>spots.every(s=>s.free||s.n===b.caption)
+        let spots=lay(strips)
+        // A notice has no other place to be read. The terms do, in the list.
+        if(!full(spots)){const other=lay([strips[1],strips[2],strips[0]]);if(full(other))spots=other}
+        for(const {n,slot,free,size} of spots){
           if(n===b.caption){
-            // The review keeps the terms when no strip is clear for them.
             toggle(n,'touch-nofit',!free)
-            if(!free)continue
+            if(!free){
+              // The terms move into the list when no strip is clear for them.
+              if(!three&&!tight()){b.crowded=n.textContent+JSON.stringify([area,text.read().text]);again=true}
+              continue
+            }
             bounds.caption=free
           }
           const spot=free??{...size,x:safe.left+(area.width-size.width)/2,y:safe.top+target+gap}
           vars(n,{'--x':spot.x-canvas.x,'--y':spot.y-canvas.y})
-          taken.push(spot);reserve[slot]=spot
+          reserve[slot]=spot
         }
       }
       b.claim.set(area,reserve)
       const shown={...bounds}
-      delete shown.auxiliary
-      if(actions[0].hidden)delete shown.interact
-      if(actions[1].hidden)delete shown.primary
+      for(const k of roles)if(fixed[k]?.hidden)delete shown[k]
       publish(reason,'play',{safe:area,row:fitted.row,limit:fitted.limit,bounds:shown,faces})
     }
     // Reservations and class changes can notify us again inside one pass.
@@ -381,7 +530,7 @@ export default {
 
     const size=new ResizeObserver(()=>fit('size'))
     onCleanup(()=>size.disconnect())
-    onCleanup(()=>{const b=bound;bound=undefined;b?.release();listeners.clear()})
+    onCleanup(()=>{extra.stop();const b=bound;bound=undefined;b?.release();listeners.clear();changes.length=0})
     for(const n of [game,place,credit,...floats,...probe.children])size.observe(n)
     let state='',offers=''
     const classes=new MutationObserver(()=>{
@@ -419,7 +568,7 @@ export default {
       const next=JSON.stringify(slots.map(k=>{const w=winner(k);return w&&[w.key,w.timed]}))
       if(shown!==next){shown=next;fit('action')}
     }
-    function progress(slot:Slot,value:number){
+    function progress(slot:Place,value:number){
       const fill=bound?.masks[slot].ring.lastElementChild,dash=value+' 1'
       if(fill&&fill.getAttribute('stroke-dasharray')!==dash)fill.setAttribute('stroke-dasharray',dash)
     }
@@ -433,12 +582,13 @@ export default {
     fit('start')
 
     const service:TouchLayout={
-      read:()=>snapshot,
-      subscribe(fn){if(!signal.aborted)listeners.add(fn);return ()=>{listeners.delete(fn)}}
+      read(){sync();return snapshot},
+      subscribe(fn){if(!signal.aborted)listeners.add(fn);return ()=>{listeners.delete(fn)}},
+      register:extra.register
     }
     return {service,update(){
       if(!bound)return
-      const available=String(!controls.permits('run')),{sprint}=bound
+      const {sprint}=bound,available=String(extra.cell('sprint')?!extra.ready('sprint'):!controls.permits('run'))
       if(sprint.getAttribute('aria-disabled')!==available)sprint.setAttribute('aria-disabled',available)
       sprint.toggleAttribute('data-on',controls.sprint)
       vertical()
@@ -447,8 +597,9 @@ export default {
         // The winner returns after the menu closes. Another one under the same words is not the row chosen.
         bound.focus=undefined
         const n=fixed[next.slot]!
-        if(!n.hidden&&winner(next.slot)?.key===next.key)n.focus({preventScroll:true})
+        if(!n.hidden&&(next.slot==='auxiliary'?extra.cell(next.slot):winner(next.slot))?.key===next.key)n.focus({preventScroll:true})
       }
+      sync()
     }}
   }
 } satisfies Thing

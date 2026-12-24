@@ -1,5 +1,5 @@
 import type {Winner} from '../interaction-arbitration/index.ts'
-import type {StaticKey} from '../localized-text-system/index.ts'
+import type {Reference,StaticKey} from '../localized-text-system/index.ts'
 
 // Original 24 px outlines, drawn with the shared 2 px stroke.
 export const marks={
@@ -17,10 +17,16 @@ export const marks={
   grab:'M3 9h18M6 9V6a1.5 1.5 0 0 1 3 0V5a1.5 1.5 0 0 1 3 0 1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0v3M12 22v-9M8 17l4-4 4 4',
   dive:'M12 2v13M7 10l5 5 5-5M2 8c2-2 4-2 5 0M17 8c1-2 3-2 5 0M2 20c3-3 5-3 7 0 3 3 5 3 7 0 2-2 4-2 6 0',
   rise:'M12 22V4M7 9l5-5 5 5M2 13c2-2 4-2 6 0M16 13c2-2 4-2 6 0M2 19c2-2 4-2 6 0M16 19c2-2 4-2 6 0',
+  sprint:'M5 12l7-7 7 7M5 20l7-7 7 7',
+  wheel:'M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18M12 10a2 2 0 1 1 0 4a2 2 0 1 1 0-4M3 12h7M14 12h7M12 14v7',
+  throttle:'M8 3h8l2 18H6zM10 8h4M10 12h4M10 16h4',
+  brake:'M3 7h18v9H3zM7 10v3M12 10v3M17 10v3M12 16v5',
+  handbrake:'M4 20h16M7 20l3-6 8-10 3 2-9 10-1 4M6 12a5 5 0 0 1 2-6',
+  horn:'M3 9v6h4l8 5V4L7 9zM18 9a4 4 0 0 1 0 6',
   list:'M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11'
 } as const
 export type Mark=keyof typeof marks
-export type Look={mark:Mark,short?:StaticKey}
+export type Look={mark:Mark,short?:StaticKey|Reference}
 const verbs:Record<string,Look>={
   swing:{mark:'fists'},pickup:{mark:'parcel',short:'touch-hud-layout.verb.take'},
   sit:{mark:'seat',short:'touch-hud-layout.verb.sit'},stand:{mark:'seat',short:'touch-hud-layout.verb.stand'},

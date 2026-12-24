@@ -36,12 +36,12 @@ export function inject(items){
     }
     on()
     window.touchQa={on,off,read:()=>session?.instance.service.read(),
-      subscribe:fn=>session.instance.service.subscribe(fn),
-      counts:()=>({resize:live.resize.size,mutation:live.mutation.size,owned:document.querySelectorAll('#sprint,#review,.touch-probe,.touch-caption,.touch-note,.touch-resume,.touch-face,.touch-variant').length,
-        marked:document.querySelectorAll('.touch-hud,.touch-box,.touch-float,.touch-plain,.touch-compact,.touch-three,.touch-symbol,.touch-timed').length,
+      subscribe:fn=>session.instance.service.subscribe(fn),register:(...a)=>session.instance.service.register(...a),
+      counts:()=>({resize:live.resize.size,mutation:live.mutation.size,owned:document.querySelectorAll('#sprint,#review,#auxiliary,.touch-wheel,.touch-probe,.touch-caption,.touch-note,.touch-resume,.touch-face,.touch-variant').length,
+        marked:document.querySelectorAll('.touch-hud,.touch-box,.touch-float,.touch-plain,.touch-compact,.touch-three,.touch-symbol,.touch-timed,.touch-steer').length,
         reserved:Object.keys(ctx.get('ui-framework').read().occupied).filter(k=>k.includes(id)).length}),
       ui:ctx.get('ui-framework'),text:ctx.get('localized-text-system'),readouts:ctx.get('hud-core-readouts')}
     ctx.onCleanup(()=>{off();delete window.touchQa})
-    return {service:{read:()=>window.touchQa.read()},update:f=>session?.instance.update?.(f)}
+    return {service:{read:()=>window.touchQa.read(),subscribe:fn=>window.touchQa.subscribe(fn),register:(...a)=>window.touchQa.register(...a)},update:f=>session?.instance.update?.(f)}
   }})
 }

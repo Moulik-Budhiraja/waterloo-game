@@ -7,7 +7,13 @@ import type {Input} from './physics.ts'
 // One owner may give the jump button a different meaning, such as swimming up.
 // It receives the press itself. The controls add no jump of their own.
 export type Vertical=Readonly<{id:string,variant:'jump'|'grab'|'dive'|'rise',enabled:()=>boolean,
-  input:(e:Readonly<{phase:'down'|'up'|'cancel',device:string,control:string}>)=>void}>
+  input:(e:Readonly<{phase:'down'|'up'|'cancel',device:string,control:string,pointer?:string}>)=>void,
+  // Called for a press while the control is unavailable.
+  refuse?:()=>void}>
+// An owner that takes the pad, the sprint button or an extra button receives its raw presses.
+// Only the pad moves, from -1 to 1 to the right and forward.
+export type Grip=Readonly<{enabled:()=>boolean,refuse?:()=>void,
+  input:(e:Readonly<{phase:'down'|'change'|'up'|'cancel',device:string,pointer:string,x?:number,y?:number}>)=>void}>
 export class Controls {
   blocked=false
   filter?:(e:KeyboardEvent)=>void
@@ -44,7 +50,8 @@ export class Controls {
     let tap:((x:number,y:number)=>void)|undefined
     let suppress=false
     const buttons=new Map<HTMLElement,{id:number,slot:Slot,device:string}>()
-    let held:{binding:Vertical,device:string}|undefined
+    let held:{binding:Vertical,device:string,pointer:string}|undefined
+    const taken=new Map<HTMLElement,Grip>(),grips=new Map<HTMLElement,{grip:Grip,id:number,device:string}>()
     const press=(node:HTMLElement,on:boolean)=>{node.classList.toggle('touch-pressed',on)}
     let runner:HTMLElement|undefined,running=-1
     const letGo=(node:HTMLElement|undefined,id:number)=>{if(node&&id!==-1&&node.hasPointerCapture(id))node.releasePointerCapture(id)}
@@ -85,6 +92,7 @@ export class Controls {
       if(pointer!==-1&&a.hasPointerCapture(pointer))a.releasePointerCapture(pointer)
       if(stick!==-1&&s.hasPointerCapture(stick))s.releasePointerCapture(stick)
       letGo(jump,jumping);letGo(runner,running)
+      for(const n of [...grips.keys()])endGrip(n,'cancel')
       dropButtons();tap=undefined
       jumping=pointer=stick=running=-1
       dropVertical('cancel')
@@ -101,8 +109,57 @@ export class Controls {
     const dropVertical=(phase:'up'|'cancel')=>{
       const own=held
       held=undefined
-      own?.binding.input({phase,device:own.device,control:'jump'})
+      own?.binding.input({phase,device:own.device,control:'jump',pointer:own.pointer})
       return !!own
+    }
+    const endGrip=(n:HTMLElement,phase:'up'|'cancel')=>{
+      const own=grips.get(n)
+      if(!own)return
+      grips.delete(n);press(n,false);letGo(n,own.id)
+      if(n===s)thumb.style.transform=''
+      own.grip.input({phase,device:own.device,pointer:String(own.id)})
+    }
+    // True when an owner has taken this control, whether or not it accepts the press.
+    const startGrip=(n:HTMLElement,e:PointerEvent,axes?:{x:number,y:number})=>{
+      const grip=taken.get(n)
+      if(!grip)return false
+      if(e.button!==0)return true
+      e.preventDefault()
+      if(paused()||grips.has(n))return true
+      if(!grip.enabled()){grip.refuse?.();return true}
+      grips.set(n,{grip,id:e.pointerId,device:e.pointerType})
+      n.setPointerCapture(e.pointerId);press(n,true)
+      grip.input({phase:'down',device:e.pointerType,pointer:String(e.pointerId),...axes})
+      return true
+    }
+    this.bindGrip=(node,grip)=>{
+      if(taken.has(node))throw Error('Control already taken')
+      // A finger already on the control belongs to its old meaning.
+      this.interrupt([node])
+      taken.set(node,grip)
+      const extra=node!==s&&node!==runner
+      if(extra){
+        node.onpointerdown=e=>{startGrip(node,e)}
+        node.onpointerup=node.onpointercancel=node.onlostpointercapture=e=>{
+          if(grips.get(node)?.id===e.pointerId)endGrip(node,e.type==='pointerup'?'up':'cancel')
+        }
+        node.onclick=e=>{if(!e.detail)tapGrip(node)}
+      }
+      return ()=>{
+        if(taken.get(node)!==grip)return
+        endGrip(node,'cancel')
+        taken.delete(node)
+        if(extra)node.onpointerdown=node.onpointerup=node.onpointercancel=node.onlostpointercapture=node.onclick=null
+      }
+    }
+    // Keyboard and assistive activation has no finger, so it presses and releases at once.
+    const tapGrip=(n:HTMLElement)=>{
+      const grip=taken.get(n)
+      if(!grip)return false
+      if(paused()||grips.has(n))return true
+      if(!grip.enabled())grip.refuse?.()
+      else for(const phase of ['down','up'] as const)grip.input({phase,device:'keyboard',pointer:n.id})
+      return true
     }
     // Drop only the contacts whose control or coordinate frame has moved.
     this.interrupt=nodes=>{
@@ -111,6 +168,7 @@ export class Controls {
       if(nodes.includes(jump)&&jumping!==-1){const id=jumping;endJump(true);letGo(jump,id)}
       if(runner&&nodes.includes(runner))endSprint(true)
       for(const b of [...buttons.keys()])if(nodes.includes(b))dropButton(b)
+      for(const n of [...grips.keys()])if(nodes.includes(n))endGrip(n,'cancel')
     }
     const endSprint=(reset:boolean)=>{
       const id=running
@@ -122,7 +180,7 @@ export class Controls {
       if(runner)throw Error('Sprint control already bound')
       runner=node
       node.onpointerdown=e=>{
-        if(e.button!==0)return
+        if(startGrip(node,e)||e.button!==0)return
         e.preventDefault()
         if(paused()||running!==-1||!this.permits('run'))return
         running=e.pointerId
@@ -132,9 +190,10 @@ export class Controls {
       }
       node.onpointerup=node.onpointercancel=node.onlostpointercapture=e=>{
         if(running===e.pointerId)endSprint(e.type!=='pointerup')
+        else if(grips.get(node)?.id===e.pointerId)endGrip(node,e.type==='pointerup'?'up':'cancel')
       }
       // Assistive activation has no hold, so it switches the run on or off.
-      node.onclick=e=>{if(!e.detail&&!paused()&&this.permits('run'))this.sprint=!this.sprint}
+      node.onclick=e=>{if(!e.detail&&!tapGrip(node)&&!paused()&&this.permits('run'))this.sprint=!this.sprint}
       return ()=>{
         if(runner!==node)return
         endSprint(true)
@@ -201,30 +260,44 @@ export class Controls {
     }
     a.oncontextmenu=e=>e.preventDefault()
     a.addEventListener('wheel',e=>{e.preventDefault();if(!paused())cam.zoom(e.deltaY)},{passive:false})
-    const move=(e:PointerEvent)=>{
-      if(stick!==e.pointerId||paused())return
+    const tilt=(e:PointerEvent)=>{
       const r=s.getBoundingClientRect(),x=(e.clientX-r.x-r.width/2)/(r.width*.32),y=(e.clientY-r.y-r.height/2)/(r.height*.32)
       const d=Math.max(1,Math.hypot(x,y))
-      this.stickX=x/d;this.stickY=-y/d
       thumb.style.transform='translate('+x/d*r.width*.30+'px,'+y/d*r.height*.30+'px)'
+      return {x:x/d,y:-y/d}
     }
-    s.onpointerdown=e=>{if(stick!==-1||paused())return;stick=e.pointerId;s.setPointerCapture(stick);press(s,true);move(e)}
+    const move=(e:PointerEvent)=>{
+      if(paused())return
+      const own=grips.get(s)
+      if(own?.id===e.pointerId)own.grip.input({phase:'change',device:own.device,pointer:String(own.id),...tilt(e)})
+      else if(stick===e.pointerId){const {x,y}=tilt(e);this.stickX=x;this.stickY=y}
+    }
+    s.onpointerdown=e=>{
+      if(taken.has(s)){
+        startGrip(s,e,!grips.has(s)&&!paused()&&taken.get(s)!.enabled()?tilt(e):undefined)
+        return
+      }
+      if(stick!==-1||paused())return
+      stick=e.pointerId;s.setPointerCapture(stick);press(s,true);move(e)
+    }
     const endStick=()=>{stick=-1;this.stickX=this.stickY=0;thumb.style.transform='';press(s,false)}
     s.onpointermove=move
     s.onpointerup=s.onpointercancel=s.onlostpointercapture=e=>{
       if(stick===e.pointerId)endStick()
+      else if(grips.get(s)?.id===e.pointerId)endGrip(s,e.type==='pointerup'?'up':'cancel')
     }
     const jump=el('jump')
     jump.onpointerdown=e=>{
       e.preventDefault()
       const binding=this.vertical
-      if(paused()||jumping!==-1||!(binding?binding.enabled():this.permits('jump')))return
+      if(paused()||jumping!==-1)return
+      if(!(binding?binding.enabled():this.permits('jump'))){binding?.refuse?.();return}
       jumping=e.pointerId
       jump.setPointerCapture(e.pointerId)
       press(jump,true)
       if(binding){
-        held={binding,device:e.pointerType}
-        binding.input({phase:'down',device:e.pointerType,control:'jump'})
+        held={binding,device:e.pointerType,pointer:String(jumping)}
+        binding.input({phase:'down',device:e.pointerType,control:'jump',pointer:String(jumping)})
       }else this.input.jump=this.touchJump=true
     }
     const endJump=(cancelled:boolean)=>{
@@ -241,18 +314,25 @@ export class Controls {
       if(e.detail||paused())return
       const binding=this.vertical
       if(!binding){if(this.permits('jump'))this.input.jump=true;return}
-      if(jumping===-1&&binding.enabled())for(const phase of ['down','up'] as const)binding.input({phase,device:'keyboard',control:'jump'})
+      if(jumping!==-1)return
+      if(!binding.enabled())binding.refuse?.()
+      else for(const phase of ['down','up'] as const)binding.input({phase,device:'keyboard',control:'jump',pointer:'jump'})
     }
-    this.bindVertical=binding=>{
-      if(this.vertical)throw Error('Vertical control already bound')
+    let under:Vertical|undefined,top=false
+    this.bindVertical=(binding,over=false)=>{
+      if(this.vertical&&(over===top||under))throw Error('Vertical control already bound')
       // A finger already on the button belongs to the old meaning.
       const swap=(next?:Vertical)=>{
         const id=jumping
         if(id!==-1){endJump(true);letGo(jump,id)}
         this.vertical=next
       }
-      swap(binding)
-      return ()=>{if(this.vertical===binding)swap()}
+      if(top)under=binding
+      else{under=this.vertical;top=over;swap(binding)}
+      return ()=>{
+        if(under===binding)under=undefined
+        else if(this.vertical===binding){const next=under;under=undefined;top=false;swap(next)}
+      }
     }
     const button=(b:HTMLElement,slot:Slot)=>{
       b.onpointerdown=e=>{
@@ -281,7 +361,9 @@ export class Controls {
   readonly relative:(x:number,y:number)=>void
   readonly bindSprint:(node:HTMLElement)=>()=>void
   readonly interrupt:(nodes:readonly Element[])=>void
-  readonly bindVertical:(binding:Vertical)=>()=>void
+  // A vehicle may take the button over the body's own meaning, which returns afterwards.
+  readonly bindVertical:(binding:Vertical,over?:boolean)=>()=>void
+  readonly bindGrip:(node:HTMLElement,grip:Grip)=>()=>void
   private touchJump=false
   private spaceEdge=false
   clear(){this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}

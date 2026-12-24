@@ -5,6 +5,7 @@ import {aim,boundary,boxes,reachable,roles,rows,safeEdges,solve,top} from '../sr
 import {face,look,wrapped} from '../src/things/touch-hud-layout/actions.ts'
 import {touchMessages} from '../src/things/touch-hud-layout/messages.ts'
 import {overlaps} from '../src/things/ui-framework/index.ts'
+import {createControls} from '../src/things/touch-hud-layout/registry.ts'
 
 const edges=(w,h)=>({left:0,top:0,right:w,bottom:h}),none=edges(0,0)
 function fit(w,h,inset=none,extra=[],lift=0){
@@ -114,4 +115,104 @@ test('symbols follow the winner, and unknown actions get the labelled key',()=>{
   assert.deepEqual(look(),{mark:'key'})
   const ids=new Set(touchMessages.map(m=>m.id))
   for(const [key,verb] of [['a','pickup'],['a','sit'],['vehicle','exit'],['vehicle','brake'],['a','serve']])assert(ids.has(see(key+'/x/y',verb).short))
+})
+
+const say=key=>({key,args:{}})
+function registry({words={name:'Honk',reason:'Too fast'}}={}){
+  const log=[],r=createControls({say:({key})=>words[key],changed:reason=>log.push(reason),dropped:cell=>log.push('drop '+cell),
+    unavailable:reason=>log.push('sorry '+(reason?.key??''))})
+  const heard=[]
+  const add=(id,def={},owner='o')=>{
+    const h=r.register(owner,{id,role:'auxiliary',mode:'extension',name:say('name'),mark:'horn',binding:'KeyH',
+      ...def.role==='annotation'?{}:{input(e){heard.push(id+' '+e.phase+' '+e.serial)}},...def})
+    let n=0
+    return {...h,show:(state={})=>h.publish(n++,{active:true,enabled:true,...state})}
+  }
+  const cell=name=>r.cell(name)?.def.id,press=(phase,cell='auxiliary',pointer='1')=>r.input(cell,{phase,device:'touch',pointer})
+  return {r,log,heard,add,cell,press}
+}
+test('the first extra action wins in either order, and a choice lasts only while it is legal',()=>{
+  for(const order of [['a','b'],['b','a']]){
+    const t=registry(),h=Object.fromEntries(order.map(id=>[id,t.add(id)]))
+    for(const id of order)assert.equal(h[id].show(),true)
+    assert.equal(t.cell('auxiliary'),'a');assert.deepEqual(t.r.extras().map(e=>e.def.id),['a','b'])
+    assert.equal(t.r.select(JSON.stringify(['o','b'])),true);assert.equal(t.cell('auxiliary'),'b');assert.deepEqual(t.heard,[])
+    h.b.show({active:false});assert.equal(t.cell('auxiliary'),'a')
+    h.b.show();assert.equal(t.cell('auxiliary'),'a','A choice that ended does not come back')
+    assert.equal(t.r.select('nothing'),false)
+  }
+})
+test('removing a pressed control cancels it once and gives the finger nothing new',async()=>{
+  const t=registry(),a=t.add('a');let settle
+  const b=t.add('b',{input(e){t.heard.push('b '+e.phase);return e.phase==='down'?new Promise(done=>{settle=done}):undefined}})
+  a.show();b.show();t.r.select(JSON.stringify(['o','b']))
+  t.press('down');assert.equal(t.r.ready('auxiliary'),false,'A pending result keeps it busy')
+  assert.equal(b.remove(),true);assert.equal(b.remove(),false);assert.equal(b.show(),false)
+  assert.deepEqual(t.heard,['b down','b cancel']);assert(t.log.includes('drop auxiliary'))
+  settle();await null;await null;t.press('up')
+  assert.deepEqual(t.heard,['b down','b cancel']);assert.equal(t.cell('auxiliary'),'a');assert.equal(t.r.ready('auxiliary'),true)
+  // A handle that was removed can't reach the next control with its name.
+  const next=t.add('b');next.show();assert.equal(b.remove(),false);assert.equal(b.clear(9),false);assert.equal(t.r.extras().length,2)
+})
+test('a new target or new terms end a press, and new words do not',()=>{
+  const t=registry(),a=t.add('a');a.show({target:'x',terms:'1'})
+  t.press('down');a.show({target:'x',terms:'1',progress:.5});assert.deepEqual(t.heard,['a down 1'])
+  a.show({target:'x',terms:'2'});assert.deepEqual(t.heard,['a down 1','a cancel 1'])
+  t.press('change');t.press('up');assert.equal(t.heard.length,2)
+  t.press('down');a.show({target:'x',terms:'2',enabled:false});assert.deepEqual(t.heard.slice(2),['a down 2','a cancel 2'])
+  t.press('down');assert.equal(t.heard.length,4);t.r.refuse('auxiliary');assert.equal(t.log.at(-1),'sorry ')
+})
+test('revisions rise from zero to the largest safe integer, also after a clear',()=>{
+  const t=registry(),h=t.r.register('o',{id:'a',role:'auxiliary',mode:'extension',name:say('name'),mark:'horn',binding:'KeyH',input(){}}),on={active:true,enabled:true}
+  for(const bad of [-1,.5,NaN,Infinity,'0'])assert.equal(h.publish(bad,on),false)
+  assert.equal(h.publish(0,on),true);assert.equal(h.publish(0,on),false);assert.equal(h.clear(0),false)
+  assert.equal(h.clear(1),true);assert.equal(t.cell('auxiliary'),undefined);assert.equal(h.publish(1,on),false)
+  assert.equal(h.publish(Number.MAX_SAFE_INTEGER,on),true);assert.equal(h.publish(Number.MAX_SAFE_INTEGER+1,on),false);assert.equal(h.clear(Number.MAX_SAFE_INTEGER),false)
+  assert.equal(t.cell('auxiliary'),'a');h.remove()
+  const again=t.add('a');assert.equal(again.show(),true)
+  for(const bad of [null,{},{active:1,enabled:true},{...on,progress:2},{...on,progress:NaN},{...on,target:4},{...on,reason:say('missing')}])assert.equal(again.publish(50,bad),false)
+  assert.equal(again.publish(50,on),true,'A rejected publication leaves its revision free')
+})
+test('bad and duplicate registrations are refused before anything is drawn',()=>{
+  const t=registry({words:{name:'Honk',html:'<b>Honk</b>',blank:' '}});t.add('a').show()
+  const bad=[{id:''},{role:'wing'},{mode:'swim'},{mark:'none'},{mark:'constructor'},{binding:''},{name:say('missing')},{name:say('html')},{name:say('blank')},{input:undefined},
+    {role:'steering'},{role:'pedal',mode:'transport'},{pedal:'brake'},{role:'annotation',verb:'sit',input(){}},{role:'annotation'},{verb:'sit'}]
+  for(const def of bad)assert.throws(()=>t.add('b',def),/Invalid/,JSON.stringify(def))
+  assert.throws(()=>t.add('b',{},' '),/Invalid/);assert.throws(()=>t.add('a'),/Duplicate/)
+  assert.deepEqual(t.r.extras().map(e=>e.def.id),['a'])
+})
+test('a vehicle takes every foot cell and gives them back',()=>{
+  const t=registry(),drive={mode:'transport'}
+  const horn=t.add('horn'),swim=t.add('swim',{role:'vertical',mode:'body',mark:'rise'}),fins=t.add('fins',{role:'sprint',mode:'body'})
+  for(const h of [horn,swim,fins])h.show()
+  const gas=t.add('gas',{role:'pedal',pedal:'throttle',...drive},'car'),stop=t.add('stop',{role:'pedal',pedal:'brake',...drive},'car')
+  gas.show();stop.show();assert.deepEqual([t.cell('sprint'),t.cell('auxiliary'),t.r.driving],['fins','horn',false],'Pedals need steering')
+  t.press('down','sprint')
+  const wheel=t.add('wheel',{role:'steering',...drive},'car');wheel.show()
+  assert.deepEqual(['stick','jump','sprint','auxiliary'].map(t.cell),['wheel',undefined,'gas','stop']);assert.deepEqual(t.r.extras(),[])
+  assert.deepEqual(t.heard,['fins down 1','fins cancel 1'])
+  const hand=t.add('hand',{role:'vertical',...drive},'car'),other=t.add('other',{role:'vertical',...drive},'aaa')
+  hand.show();other.show();assert.equal(t.cell('jump'),'hand','Another vehicle does not mix in')
+  stop.show({active:false});assert.equal(t.cell('auxiliary'),'horn')
+  wheel.remove();assert.deepEqual(['stick','jump','sprint','auxiliary'].map(t.cell),[undefined,'swim','fins','horn'])
+})
+test('a client that throws loses only its own control',async()=>{
+  const t=registry(),good=t.add('good');good.show()
+  const seen=[],bad=t.add('bad',{role:'vertical',input(e){seen.push(e.phase);if(e.phase==='down')throw Error('client')}});bad.show()
+  t.press('down','jump');assert.deepEqual(seen,['down','cancel']);assert.equal(t.cell('jump'),undefined);assert.equal(bad.show(),false)
+  assert.equal(t.cell('auxiliary'),'good')
+  const late=t.add('late',{role:'vertical',input:e=>e.phase==='down'?Promise.reject(Error('no')):undefined});late.show({reason:say('reason')})
+  t.press('down','jump');t.press('up','jump');assert.equal(t.r.ready('jump'),false);await null;await null;await null
+  assert.equal(t.r.ready('jump'),true);assert.equal(t.log.filter(l=>l==='sorry reason').length,1);assert.equal(t.cell('jump'),'late')
+})
+test('stopping cancels what is held and leaves every handle inert',()=>{
+  const t=registry(),a=t.add('a');a.show();t.press('down');t.r.stop();t.r.stop()
+  assert.deepEqual(t.heard,['a down 1','a cancel 1']);assert.equal(a.show(),false);assert.equal(a.remove(),false);t.press('up');assert.equal(t.heard.length,2)
+  assert.throws(()=>t.add('b'),/Invalid/)
+})
+test('an annotation dresses only its own winner',()=>{
+  const t=registry(),n=t.add('note',{role:'annotation',verb:'sit',provider:'bench',mark:'seat'})
+  assert.equal(t.r.annotation('bench','sit'),undefined);n.show()
+  assert.equal(t.r.annotation('bench','sit').mark,'seat');assert.equal(t.r.annotation('car','sit'),undefined);assert.equal(t.r.annotation('bench','use'),undefined)
+  assert.deepEqual(t.r.extras(),[])
 })

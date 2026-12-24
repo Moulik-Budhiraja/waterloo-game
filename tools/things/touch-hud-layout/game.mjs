@@ -27,7 +27,7 @@ export async function game(out,run){
         b.onLoad({filter:/.*/,namespace:'game'},({path})=>({contents:readFileSync(path),loader:path.endsWith('.mjs')?'js':extname(path).slice(1)}))
       }}]})
     const files=new Map(bundle.outputFiles.map(f=>[basename(f.path),f.text]))
-    browser=await chromium.launch({channel:'chrome',args:['--disable-partial-raster','--mute-audio','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']})
+    browser=await chromium.launch({channel:process.env.CHANNEL??'chrome',args:['--disable-partial-raster','--mute-audio','--enable-gpu','--ignore-gpu-blocklist','--use-angle=metal']})
     console.log('Chrome',browser.version())
     await run((options,fn)=>visit(browser,temp,files,options,fn))
     assert.equal(browser.contexts().length,0)
@@ -78,11 +78,13 @@ async function visit(browser,temp,files,{width,height,touch=true,wide=false,init
 async function prepare(){
   await document.fonts.ready
   const w=walk,events=[],edges=[]
-  w.controls.arbitration.service.subscribe(e=>events.push({event:e.event,key:e.key,slot:e.slot,serial:e.serial,time:e.time,reason:e.reason}))
+  // A restarted feature host brings a new resolver.
+  const listen=()=>w.controls.arbitration.service.subscribe(e=>events.push({event:e.event,key:e.key,slot:e.slot,serial:e.serial,time:e.time,reason:e.reason}))
+  listen()
   for(const type of ['pointerdown','pointerup','pointercancel','gotpointercapture','lostpointercapture','click'])
     window.addEventListener(type,e=>edges.push({type,id:e.pointerId,target:e.target.id??''}),true)
   const box=n=>{const {x,y,width,height}=n.getBoundingClientRect();return [x,y,width,height]}
-  window.touchProbe={events,edges,box,
+  window.touchProbe={events,edges,box,listen,
     async reset(place){
       w.controls.clear()
       const c=w.chase.camera
@@ -115,7 +117,7 @@ async function prepare(){
     read(){
       const {input,stickX,stickY,sprint}=w.controls,{x,y,z}=w.p
       const visible=n=>n&&!n.hidden&&n.getClientRects().length&&getComputedStyle(n).visibility==='visible'
-      const nodes={};for(const id of ['stick','map','jump','sprint','phone','audio','pause','primary','act','place','credit','routeHint','boundary','review']){
+      const nodes={};for(const id of ['stick','map','jump','sprint','phone','audio','pause','primary','act','auxiliary','place','credit','routeHint','boundary','review']){
         const n=document.getElementById(id);if(visible(n))nodes[id]=box(n)
       }
       for(const [id,q] of [['status','.body-strip'],['balance','.money-strip'],['caption','.touch-caption']]){
@@ -154,6 +156,24 @@ async function prepare(){
       this.body?.();this.body=undefined
       if(variant)this.body=w.controls.bindVertical({id:'probe',variant,enabled:()=>true,input:e=>this.calls.push({slot:'vertical',phase:e.phase})})
       w.things.flush?.()
+    },
+    // Clients of the shipped registration, with a journal of what each one receives.
+    clients:{},heard:[],
+    client(id,def,owner='probe'){
+      const t=touchQa.text,h=touchQa.register(owner,{mode:'extension',mark:'horn',binding:'KeyV',name:t.ref('touch-hud-layout.verb.'+(def.word??'talk')),
+        ...def.role==='annotation'?{}:{input:e=>{
+          this.heard.push({id,...e})
+          return this.answer?.(id,e)
+        }},...def,id,word:undefined})
+      return this.clients[id]={...h,revision:0,show(state={}){return h.publish(this.revision++,{active:true,enabled:true,...state})}}
+    },
+    unregister(){for(const c of Object.values(this.clients))c.remove();this.clients={};this.heard.length=0;this.answer=undefined},
+    drive(){
+      this.client('wheel',{role:'steering',mode:'transport',mark:'wheel',binding:'KeyA',word:'enter'},'driver')
+      this.client('gas',{role:'pedal',pedal:'throttle',mode:'transport',mark:'throttle',binding:'KeyW',word:'open'},'driver')
+      this.client('brake',{role:'pedal',pedal:'brake',mode:'transport',mark:'brake',binding:'KeyS',word:'brake'},'driver')
+      this.client('hand',{role:'vertical',mode:'transport',mark:'handbrake',binding:'Space',word:'exit'},'driver')
+      for(const id of ['wheel','gas','brake','hand'])if(!this.clients[id].show())throw Error('Refused '+id)
     },
     // Real hand state. Only the check for an owned portion is answered here.
     setHand(product){
@@ -225,7 +245,7 @@ function driver(page,cdp,facts){
       if(!facts.touch)return
       await this.insets(0,0,0,0);await this.viewport(width,height)
       await page.evaluate(()=>{
-        touchProbe.unbind?.();touchProbe.setHand();touchProbe.setReadings(false);touchProbe.setBody();window.large?.cancel()
+        touchProbe.unregister();touchProbe.unbind?.();touchProbe.setHand();touchProbe.setReadings(false);touchProbe.setBody();window.large?.cancel()
         if(document.body.matches('.touch-recovery'))document.querySelector('.touch-resume').click()
         if(document.body.matches('.paused'))document.getElementById('resume').click()
         if(walk.city.open)walk.city.close()
