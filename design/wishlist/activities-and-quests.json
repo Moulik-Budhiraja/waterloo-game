@@ -5285,16 +5285,17 @@
   },
   {
     "id": "hobby-winter-play",
-    "title": "Snowball fights and snow forts",
+    "title": "Snowball fights, snow forts and snow angels",
     "kind": "activity",
     "basis": "feel",
     "tier": 2,
     "deps": [
       "activity-proficiency",
       "snow-cover-accumulation",
-      "weather-system"
+      "weather-system",
+      "footprints-and-tracks"
     ],
-    "want": "Build snowmen and forts and throw snowballs, which residents may return, dodge or take as an attack.",
+    "want": "Build snowmen and forts and throw snowballs, which residents may return, dodge or take as an attack. The player can also fall back into fresh snow to leave a snow angel that stays until it fills in or melts, and tip their head back to catch snowflakes, and children and friends join in.",
     "refs": []
   },
   {
@@ -7978,5 +7979,43 @@
       "https://www.regionofwaterloo.ca/en/living-here/emergency-shelters-and-transitional-housing.aspx",
       "https://www.cbc.ca/lite/story/1.7645289"
     ]
+  },
+  {
+    "id": "everyday-pranks",
+    "title": "Small pranks on neighbours, strangers and roommates",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "house-numbers-and-mailboxes",
+      "building-elevators",
+      "alarm-clocks",
+      "social-roommates",
+      "grudges-and-revenge",
+      "perception",
+      "reactions-to-player"
+    ],
+    "want": "Harmless pranks on ordinary people, done with the ordinary controls: ring a doorbell and run before the door opens, press every button in a full elevator, or change a roommate's alarm. People laugh, shout, chase or get even depending on their personality and what it cost them. A video doorbell records the player's face, and a house that has been hit several nights running has someone waiting behind the door.",
+    "refs": [],
+    "needs": []
+  },
+  {
+    "id": "coin-operated-amusements",
+    "title": "Claw machines, photo booths and jukeboxes",
+    "kind": "activity",
+    "basis": "feel",
+    "tier": 3,
+    "deps": [
+      "amusement-venue-interiors",
+      "pub-and-bar-interiors",
+      "venue-and-event-music",
+      "economy",
+      "inventory-and-ownership",
+      "physics-and-ragdoll",
+      "phone-camera-photos"
+    ],
+    "want": "Coin-operated machines in arcades, bars, malls and cinemas. A claw machine holds real prizes that slip, drop and can be kept or given away, a photo booth prints a strip of poses with whoever squeezes in, and a jukebox plays the chosen original track for the whole room. Residents use them too, cheer a near miss, and dance to or complain about the player's song.",
+    "refs": [],
+    "needs": []
   }
 ]

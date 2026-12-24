@@ -2534,9 +2534,10 @@
     "tier": 3,
     "deps": [
       "shop-purchase-interface",
-      "supermarket-and-grocer-interiors"
+      "supermarket-and-grocer-interiors",
+      "player-ragdoll-and-get-up"
     ],
-    "want": "Vending machines that take coins and cards and can jam, and self-checkouts that scan, weigh and complain about unexpected items, with staff who come to help.",
+    "want": "Vending machines that take coins and cards and can jam, and self-checkouts that scan, weigh and complain about unexpected items, with staff who come to help. A snack stuck on its coil can be shaken loose by rocking the machine, which may drop two, bring staff over or tip the machine onto the player and knock them down for a moment.",
     "refs": []
   },
   {
