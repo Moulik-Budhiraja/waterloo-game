@@ -96,7 +96,6 @@ export function build(item,deps){
 
 // Keep a bounded number of items between spec and accepted build, so specs
 // stay close to the code they describe. Add the next items in tier order.
-// WORLD_OPEN_ITEMS overrides this number on the machine that runs the planner.
 export const room=400
 export function plan(items,board,open=room){
  const have=new Set(board.map(t=>t.id)),byId=new Map(board.map(t=>[t.id,t]))
@@ -185,7 +184,7 @@ export async function main(){
  await repo.pull(call)
  const read=id=>{try{return repo.text('show','refs/world/shared:design/specs/'+id+'.md')}catch{return undefined}}
  const {add,depends}=stages(items,board,read)
- const next=[...add,...plan(items,[...board,...add],Number(process.env.WORLD_OPEN_ITEMS||room))]
+ const next=[...add,...plan(items,[...board,...add])]
  // The board refuses a request over 64 KiB, so post small batches.
  for(let i=0;i<next.length;i+=20)console.log(await call('add',{tasks:next.slice(i,i+20)}))
  for(const d of depends)console.log(await call('depends',d))
