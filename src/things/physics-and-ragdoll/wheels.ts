@@ -1,15 +1,19 @@
 import {Quaternion,Vector3 as V} from 'three'
 import {lengths,roofs,widths} from '../../road-contact.ts'
+import type {Build} from '../../stalls.ts'
 import {Body,dt,type Definition,type Handle,type Support} from './body.ts'
 import {k} from './impulses.ts'
 import {check,clamp,vec,type Vec} from './shapes.ts'
 
 export const masses=[1480,1980,1150,1380]
-export const centre=(family:number)=>(roofs[family]+.16)/2
+// A family index, or the frame of a vehicle somebody built.
+export type Frame=number|Pick<Build,'half'|'len'|'top'|'axle'|'track'|'radius'>
+export const centre=(f:Frame)=>((typeof f==='number'?roofs[f]:f.top)+.16)/2
 export const radius=.34
 const axle=1.36,droop=.2
-export function chassis(id:string,family:number,position:Vec,angle:number,mass=masses[family]):Definition{
-  const half:Vec=[widths[family],centre(family)-.16,lengths[family]]
+export function chassis(id:string,family:Frame,position:Vec,angle:number,mass=typeof family==='number'?masses[family]:0):Definition{
+  const [width,length]=typeof family==='number'?[widths[family],lengths[family]]:[family.half,family.len]
+  const half:Vec=[width,centre(family)-.16,length]
   return {owner:'cars',id,group:'car',material:'road',mass,position,
     orientation:new Quaternion().setFromAxisAngle(new V(0,1,0),angle).toArray(),
     parts:[{id:'chassis',shape:{kind:'box',half}}]}
@@ -50,11 +54,12 @@ export function spring(mass:number,compression:number,speed:number){
 
 // Order matches the four instance attributes, from front left to rear right.
 // Sweep from full bump to full droop. Only supported wheels can drive or steer.
-export function suspension(b:Body,family:number,sweep:Sweep){
+export function suspension(b:Body,family:Frame,sweep:Sweep){
   const wheels:Wheel[]=[]
+  const f=typeof family==='number'?{track:widths[family]-.16,axle,radius}:family
   if(new V(0,1,0).applyQuaternion(b.q).y<=0)return wheels
   for(let index=0;index<4;index++){
-    const hub=new V((index%2?1:-1)*(widths[family]-.16),radius-centre(family),index<2?-axle:axle)
+    const hub=new V((index%2?1:-1)*f.track,f.radius-centre(family),index<2?-f.axle:f.axle)
       .applyQuaternion(b.q).add(b.p)
     const hit=sweep(hub)
     if(!hit||hit.compression<0||hit.normal.y<=0)continue

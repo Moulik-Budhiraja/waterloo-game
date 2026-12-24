@@ -2,10 +2,11 @@ import {check,freeze,integer,key,valid,type Definition,type Place,type View} fro
 import {itemId,type Inventory,type Request,type Change} from '../inventory-and-ownership/index.ts'
 import {reachable} from '../inventory-and-ownership/rights.ts'
 import {LocalIndex} from '../interaction-arbitration/geometry.ts'
-import {award,draw,equip,grade,level,markers,match,quality,risk,strokes,period,tolerance,type Discipline,type Marker,type Need} from './rules.ts'
+import {award,draw,equip,grade,level,markers,match,quality,risk,runs,setup,strokes,period,tolerance,type Discipline,type Marker,type Need} from './rules.ts'
 import {checkMaterial,checkProduct,checkStation,fits,materials as baseMaterials,products as baseProducts,
-  type Material,type Point,type Product,type Route,type Station,type Vessel} from './catalogue.ts'
-import {apply,evidence,fresh,producer,progress,type Data,type Evidence} from './record.ts'
+  type Bay,type Material,type Point,type Product,type Route,type Station,type Vessel} from './catalogue.ts'
+import {apply,evidence,fresh,producer,progress,restore,type Cause,type Data,type Deposit,type Evidence,type Machine,type Plan} from './record.ts'
+import type {Rentals} from './rentals.ts'
 export type * from './catalogue.ts'
 export type * from './record.ts'
 export type {Discipline,Need,Tool} from './rules.ts'
@@ -15,13 +16,14 @@ const reach=1.2,allowance=.45,shoulder=1.374,near=1.5,height=.75,tip=.02,recover
 export type Body={feet:Point,city:string,room:string,level:number,ready:boolean}
 // A player actor also claims the body for the length of the job.
 export type Actor={read:()=>Body|undefined,hold?:(plan:Plan)=>Hold|undefined}
-type Unit={slot:string,id:string,revision:number}
-export type Plan={actor:string,station:string,product:string,route:string,beneficiary:string,units:Unit[],versions:[number,number],terms:string}
+type Unit=Plan['units'][number]
 export type Shortage={slot:string,name:string,source:string}
 export type Preview=Readonly<{
   status:'ready'|'blocked',reason?:string,product:string,name:string,route:string,method:string,verb:string,
   units:Unit[],shortages:Shortage[],tools:string[],missing:Need[],seconds:number,strokes:number,
-  points:number,skill:number,failure:number,quality:number,grade:string,waste:number,loss:string,plan?:Plan
+  points:number,skill:number,failure:number,quality:number,grade:string,waste:number,loss:string,machine:boolean,
+  // Units taken from somebody else, and the deposit this station still wants.
+  stolen:string[],deposit?:number,plan?:Plan
 }>
 export type Event=Readonly<{sequence:number,type:string,job?:string,actor:string,station?:string,route?:string,elapsed:number,
   ids:readonly string[],index?:number,reason?:string,result?:Evidence}>
@@ -33,20 +35,28 @@ export type Hold={
 type Entry<T>={value:T,version:number}
 type Job={
   id:string,start:number,plan:Plan,terms:string,station:Entry<Station>,recipe:Entry<Product>,route:Route,tools:string[],compartment?:string,
-  markers:Marker[],next:number,elapsed:number,total:number,hold:Hold,status:'working'|'recovering'|'missed',outcome?:Evidence
+  markers:Marker[],next:number,elapsed:number,total:number,hold:Hold,status:'working'|'recovering'|'missed',outcome?:Evidence,loaded?:boolean
+}
+// The physical owner judges the space and stands the result up. Nothing it stages
+// may touch the world before commit.
+export type Placement={
+  check:(bay:Bay,p:Product,worker?:Point)=>string|undefined,
+  stage:(id:string,p:Product,bay:Bay,quality:number)=>{commit:()=>void,dispose:()=>void}|undefined
 }
 export type Status=Readonly<{id:string,actor:string,status:string,elapsed:number,total:number,progress:number,remaining:number,result?:Evidence,reason?:string}>
 type Options={
   inventory:Inventory,minute:()=>number,clear:(a:Point,b:Point)=>boolean,saved?:Data,seed?:number,signal?:AbortSignal,
-  checkpoint?:()=>void,
+  checkpoint?:()=>void,placement?:Placement,rentals?:Rentals,
   // True when that owner's latest state is confirmed on disk.
   durable?:(owner:'crafting'|'inventory')=>boolean
 }
+// Built vehicles share one inventory anchor, so their owner can list them.
+export const vehicles='built-vehicles'
 const flat=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)
 const units=(p:Plan)=>p.units.map(u=>u.id)
 
-export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new AbortController().signal,checkpoint=()=>{},durable=()=>true}:Options){
-  let state:Data=structuredClone(saved??fresh(seed>>>0)),confirmed:Data|undefined
+export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new AbortController().signal,checkpoint=()=>{},durable=()=>true,placement,rentals}:Options){
+  let state:Data=saved?restore(saved):fresh(seed>>>0),confirmed:Data|undefined
   let sequence=0,delivering=false,forced:number|undefined,visits=0
   const materials=new Map<string,Entry<Material>>(),products=new Map<string,Entry<Product>>(),stations=new Map<string,Entry<Station>>()
   const vessels=new Map<string,Vessel>(),actors=new Map<string,Actor>(),jobs=new Map<string,Job>(),ended=new Map<string,Status>()
@@ -122,7 +132,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   }
   // 0 carried, 1 in the open station store, 2 loose beside the work point.
   function access(actor:string,s:Station,v:View){
-    if(v.def.fixed||v.sealedBy||v.thefts?.length||['sealed','locked'].includes(v.def.closure??'')||v.def.condition==='broken'||inventory.contents(v.id).length)return
+    if(v.def.fixed||v.sealedBy||['sealed','locked'].includes(v.def.closure??'')||v.def.condition==='broken'||inventory.contents(v.id).length)return
     if(v.holder)return reachable(v,actor,inventory.get)?0:undefined
     const p=v.place
     if('parent' in p)return p.parent===s.input.unit&&p.slot===s.input.slot&&open(p.parent)?1:undefined
@@ -131,17 +141,21 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(!body||flat(at,s.point)>near+tolerance||Math.abs(y-s.point.y)>height+tolerance)return
     return clear(s.point,at)&&clear(shoulderOf(body),at)?2:undefined
   }
+  // 0 by right, 1 because this actor already took it. Being near something never counts.
   function mayConvert(v:View,actor:string){
-    return v.owner===actor||!!v.grants?.some(g=>g.actor===actor&&g.uses.includes('convert')&&(g.end===undefined||minute()<g.end))
+    if(v.owner===actor||v.grants?.some(g=>g.actor===actor&&g.uses.includes('convert')&&(g.end===undefined||minute()<g.end)))return 0
+    if(v.thefts?.length&&inventory.history(v.id).some(e=>e.actor===actor&&e.terms.changes.some(c=>c.kind==='take'&&v.thefts!.includes(c.case!))))return 1
   }
   function stock(actor:string,s:Station){
-    const rank=['common','uncommon','rare'],busy=new Set([...jobs.values()].filter(j=>j.status==='working').flatMap(j=>units(j.plan)))
-    const rows:{v:View,m:Material,order:(number|string)[],lawful:boolean}[]=[]
+    const rank=['common','uncommon','rare'],busy=new Set([...[...jobs.values()].filter(j=>j.status==='working').map(j=>j.plan),...state.machines.map(m=>m.deposit.plan)].flatMap(units))
+    const rows:{v:View,m:Material,order:(number|string)[],right?:0|1}[]=[]
     for(const v of new Set([...inventory.held(actor),...inventory.contents(s.input.unit),...inventory.at(s.place.anchor)])){
       const m=materials.get(v.def.kind)?.value
       if(!m||busy.has(v.id))continue
       const where=access(actor,s,v)
-      if(where!==undefined)rows.push({v,m,lawful:mayConvert(v,actor),order:[rank.indexOf(m.rarity),where,v.id]})
+      if(where===undefined)continue
+      const right=mayConvert(v,actor)
+      rows.push({v,m,right,order:[right??2,rank.indexOf(m.rarity),where,v.id]})
     }
     return rows.sort((a,b)=>{
       const i=a.order.findIndex((n,i)=>n!==b.order[i])
@@ -157,12 +171,13 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(!recipe||!found)throw Error('missing')
     return {recipe,route:found}
   }
-  function compartments(s:Station){
+  function compartments(s:Station,except?:string){
     const bin=inventory.get(s.output.unit)?.def.bins?.[s.output.slot]
     if(!bin||!open(s.output.unit))return []
     if(!bin.separate)return [undefined]
     const taken=new Set(inventory.contents(s.output.unit).flatMap(v=>'parent' in v.place&&v.place.slot===s.output.slot?[v.place.position]:[]))
-    for(const j of jobs.values())if(j.status==='working'&&j.plan.station===s.id)taken.add(j.compartment)
+    for(const j of jobs.values())if(j.id!==except&&j.status==='working'&&j.plan.station===s.id)taken.add(j.compartment)
+    for(const {id,deposit} of state.machines)if(id!==except&&deposit.station===s.id)taken.add(deposit.compartment)
     return Array.from({length:bin.count},(_,i)=>'c'+(i+1)).filter(c=>!taken.has(c))
   }
   const store=(s:Station,position?:string):Place=>({parent:s.output.unit,slot:s.output.slot,...(position?{position}:{})})
@@ -179,11 +194,18 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     const r=inventory.commit(q)
     return r.status==='committed'?{status:'committed'} as const:{status:'refused',reason:r.status==='refused'?r.reason:r.status} as const
   }
-  function made(p:Product,id:string,owner:string,place:Place,q:number,cause:string):Change{
-    return {id,kind:'issue',owner,place,cause,def:{...p.def,use:producer,condition:`${grade(q)} ${q}/${q}`}}
+  const floor=({place}:Station,{position:p,yaw}:Bay):Place=>({anchor:vehicles,city:place.city,room:place.room,level:place.level,
+    xyz:[p.x,p.y,p.z],q:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)]})
+  function made(p:Product,id:string,owner:string,place:Place,q:number,cause:string,claims?:string[]):Change{
+    return {id,kind:'issue',owner,place,cause,...(claims?{claims}:{}),def:{...p.def,use:producer,condition:`${grade(q)} ${q}/${q}`}}
   }
   function nextItem(p:Product,actor:string,start:number){return itemId(producer,key(p.id,actor,start),1)}
 
+  // Why the result has nowhere to go right now.
+  function room(s:Station,p:Product,actor:string,except?:string){
+    if(p.output!=='bay')return compartments(s,except).length?undefined:'output'
+    return s.bay&&placement?placement.check(s.bay,p,actors.get(actor)?.read()?.feet):'output'
+  }
   function preview(actor:string,station:string,route:string,pins:Record<string,string>={}):Preview{
     live();visits++
     const entry=stations.get(station)
@@ -191,30 +213,39 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     const s=entry.value,{recipe,route:r}=find(route),p=recipe.value
     const row=progress(state,actor,r.discipline),skill=level(row.points),now=sampled(s,actor)
     const rows=stock(actor,s),byId=new Map(rows.map(x=>[x.v.id,x]))
-    const options=(lawful:boolean)=>r.slots.map(slot=>rows.filter(x=>x.lawful===lawful&&fits(slot,x.m,x.v.def)).map(x=>x.v.id))
+    const options=(lawful:boolean)=>r.slots.map(slot=>rows.filter(x=>(x.right!==undefined)===lawful&&fits(slot,x.m,x.v.def)).map(x=>x.v.id))
     const picked=match(options(true),r.slots.map(slot=>pins[slot.id]))
     const chosen=r.slots.flatMap((slot,i):Unit[]=>picked[i]?[{slot:slot.id,id:picked[i]!,revision:byId.get(picked[i]!)!.v.revision}]:[])
     const shortages=r.slots.filter((_,i)=>!picked[i]).map(({id,name,source})=>({slot:id,name,source}))
-    const reserved=new Set([...jobs.values()].filter(j=>j.plan.station===station).flatMap(j=>j.tools))
+    // A loaded machine keeps its slot after the worker's own job is over.
+    const here=[...jobs.values()].filter(j=>j.plan.station===station),loaded=state.machines.filter(m=>m.deposit.station===station)
+    const reserved=new Set([...here.flatMap(j=>j.tools),...loaded.flatMap(m=>m.deposit.tools)])
     const {chosen:tools,missing,surplus}=equip(r.needs,s.tools,t=>!!now?.permitted&&(!t.powered||now.power),slot=>{
       const unit=chosen.find(u=>u.slot===slot)
       return unit&&byId.get(unit.id)!.v.def.size[0]
+    },slot=>{
+      const unit=chosen.find(u=>u.slot===slot)
+      return unit&&byId.get(unit.id)!.m.properties.material as string|undefined
     })
-    const mass=chosen.reduce((n,u)=>n+byId.get(u.id)!.v.gross,0)
+    const mass=chosen.reduce((n,u)=>r.slots.find(x=>x.id===u.slot)!.retain?n:n+byId.get(u.id)!.v.gross,0)
+    const stolen=chosen.filter(u=>byId.get(u.id)!.right===1).map(u=>u.id)
+    const run=r.machine?s.run?.(p.id,route)??runs[r.difficulty-1]:0
     const q=quality(r.difficulty,skill,surplus),failure=risk(r.difficulty,skill,surplus)
     const used=new Set(chosen.map(u=>u.id))
     const hands=inventory.held(actor).some(v=>v.grip&&!used.has(v.id))
-    const running=[...jobs.values()].filter(j=>j.plan.station===station).length
-    const reason=stance(actor,s)??(!now?'unavailable':!now.open?'closed':!now.permitted?'permission':!r.families.includes(s.family)?'station':
-      [...jobs.values()].some(j=>j.plan.actor===actor)||running>=s.slots||tools.some(t=>reserved.has(t.id))?'busy':
+    const running=here.length+loaded.filter(m=>!here.some(j=>j.id===m.id)).length
+    const deposit=s.rental&&!rentals?.held(actor,station)?s.rental.cents:undefined
+    const reason=stance(actor,s)??(!now?'unavailable':!now.open?'closed':!now.permitted?'permission':deposit!==undefined?'rental':!r.families.includes(s.family)?'station':
+      [...jobs.values()].some(j=>j.plan.actor===actor)||state.machines.some(m=>m.deposit.actor===actor&&m.deposit.discipline===r.discipline)||running>=s.slots||tools.some(t=>reserved.has(t.id))?'busy':
       missing.length?'tools':shortages.length?options(false).some((list,i)=>!picked[i]&&list.length)?'authority':'stock':
-      hands?'hands':mass<p.def.mass?'mass':!compartments(s).length?'output':undefined)
+      hands?'hands':mass<p.def.mass?'mass':!r.machine||Number.isInteger(run)&&run>=1&&run<=86400?room(s,p,actor):'run')
     const base={product:p.id,name:p.name,route,method:r.name,verb:r.verb,units:chosen,shortages,tools:tools.map(t=>t.id),missing,
-      seconds:Math.round(strokes[r.difficulty-1]*period*10)/10,strokes:strokes[r.difficulty-1],points:row.points,skill,failure,
+      seconds:Math.round((r.machine?period+run:strokes[r.difficulty-1]*period)*10)/10,strokes:r.machine?1:strokes[r.difficulty-1],machine:!!r.machine,stolen,
+      ...(deposit===undefined?{}:{deposit}),points:row.points,skill,failure,
       quality:q,grade:grade(q),waste:Math.max(0,mass-p.def.mass),loss:r.slots.find(x=>x.id===r.loss)!.name}
     if(reason)return freeze({status:'blocked' as const,reason,...base})
     const plan:Plan={actor,station,product:p.id,route,beneficiary:actor,units:chosen,versions:[entry.version,recipe.version],
-      terms:JSON.stringify([base.tools,failure,q,row.next])}
+      terms:JSON.stringify([base.tools,failure,q,row.next,run,stolen])}
     return freeze({status:'ready' as const,...base,plan})
   }
   function list(actor:string,station:string){
@@ -228,20 +259,26 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   const same=(a:Plan,b:Plan)=>JSON.stringify(a)===JSON.stringify(b)
   function describe(j:Job,status:string=j.status,reason?:string):Status{
     return freeze({id:j.id,actor:j.plan.actor,status,elapsed:j.elapsed,total:j.total,progress:Math.min(1,Math.max(0,j.elapsed/j.total)),
-      remaining:Math.ceil(Math.max(0,j.total-j.elapsed)*10-tolerance)/10,...(j.outcome?{result:j.outcome}:{}),...(reason?{reason}:{})})
+      remaining:Math.max(0,Math.ceil(Math.max(0,j.total-j.elapsed)*10-tolerance))/10,...(j.outcome?{result:j.outcome}:{}),...(reason?{reason}:{})})
+  }
+  const machine=(id:string)=>state.machines.find(m=>m.id===id)
+  function status(m:Machine):Status{
+    const total=setup.end+m.deposit.run
+    return freeze({id:m.id,actor:m.deposit.actor,status:m.paused?'paused':m.phase,elapsed:m.elapsed,total,progress:Math.min(1,m.elapsed/total),
+      remaining:Math.max(0,Math.ceil(Math.max(0,total-m.elapsed)*10-tolerance))/10,...(m.paused?{reason:m.paused}:{})})
   }
   function job(id:string){
     live()
-    const j=jobs.get(id),old=j?undefined:state.results.find(r=>r.job===id)
-    return j?describe(j):ended.get(id)??(old&&freeze({id,actor:old.actor,status:old.outcome,elapsed:0,total:0,progress:1,remaining:0,result:structuredClone(old)}))
+    const j=jobs.get(id),m=machine(id),old=j||m?undefined:state.results.find(r=>r.job===id)
+    return j&&!j.loaded?describe(j):m?status(m):ended.get(id)??(old&&freeze({id,actor:old.actor,status:old.outcome,elapsed:0,total:0,progress:1,remaining:0,result:structuredClone(old)}))
   }
   const nextStart=(actor:string)=>1+Math.max(state.starts[actor]??0,...[...jobs.values()].filter(j=>j.plan.actor===actor).map(j=>j.start))
   function start(input:Plan,serial:number):{status:'started'|'duplicate'|'refused',job?:Status,reason?:string}{
     live()
     const refuse=(reason:string)=>{emit('refusal',input.actor,{station:input.station,route:input.route,reason});flush();return {status:'refused' as const,reason}}
     if(delivering)return {status:'refused',reason:'busy'}
-    const id=key(input.actor,serial),running=jobs.get(id)
-    if(running)return same(running.plan,input)?{status:'duplicate',job:describe(running)}:refuse('conflict')
+    const id=key(input.actor,serial),running=jobs.get(id)?.plan??machine(id)?.deposit.plan
+    if(running)return same(running,input)?{status:'duplicate',job:job(id)}:refuse('conflict')
     if(terms.has(id))return terms.get(id)===JSON.stringify(input)?{status:'duplicate',job:job(id)}:refuse('conflict')
     if(serial!==nextStart(input.actor))return refuse('gap')
     if(!writable())return refuse('save')
@@ -251,12 +288,12 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(!now.plan)return refuse(now.reason!)
     if(!same(now.plan,input))return refuse('stale')
     const station=stations.get(input.station)!,{recipe,route}=find(input.route)
-    const list=markers(route.difficulty),compartment=compartments(station.value)[0]
+    const list=markers(route.difficulty,route.machine),compartment=recipe.value.output==='bay'?undefined:compartments(station.value)[0]
     const body=actors.get(input.actor)!
     const j:Job={id,start:serial,plan:freeze(structuredClone(now.plan)),terms:JSON.stringify(input),station,recipe,route,tools:now.tools as string[],compartment,
       markers:list,next:0,elapsed:0,total:list.at(-1)!.time,hold:{},status:'working'}
-    // Both endings must fit the inventory now. Contact checks them again.
-    const ready=batch(j,true,now.quality)
+    // The next inventory step must fit now. Contact checks it again.
+    const ready=route.machine?load(j):batch(j,true,now.quality)
     if(!ready.request)return refuse(ready.reason??'output')
     const hold=body.hold?body.hold(j.plan):{}
     if(!hold)return refuse('activity')
@@ -269,8 +306,9 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   const terms=new Map<string,string>()
   function close(j:Job,status:string,reason?:string){
     jobs.delete(j.id)
-    ended.set(j.id,describe(j,status,reason));terms.set(j.id,j.terms)
-    if(ended.size>256){const old=ended.keys().next().value!;ended.delete(old);terms.delete(old)}
+    if(!j.loaded)ended.set(j.id,describe(j,status,reason))
+    terms.set(j.id,j.terms)
+    while(terms.size>256){const old=terms.keys().next().value!;ended.delete(old);terms.delete(old)}
     state.starts={...state.starts,[j.plan.actor]:Math.max(j.start,state.starts[j.plan.actor]??0)}
   }
   function interrupt(j:Job,reason:string){
@@ -301,21 +339,46 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(j.tools.some(id=>{const t=s.tools.find(t=>t.id===id);return !t||t.powered&&!now.power}))return 'power'
     for(const u of plan.units){
       const v=inventory.get(u.id)
-      if(!v||v.revision!==u.revision||!mayConvert(v,plan.actor)||access(plan.actor,s,v)===undefined)return 'stock'
+      if(!v||v.revision!==u.revision||mayConvert(v,plan.actor)===undefined||access(plan.actor,s,v)===undefined)return 'stock'
     }
     if(!open(s.output.unit))return 'output'
   }
-  function batch(j:Job,success:boolean,q:number){
-    const {plan,route,recipe}=j,p=recipe.value,row=progress(state,plan.actor,route.discipline)
-    const mass=plan.units.reduce((n,u)=>n+inventory.get(u.id)!.gross,0)
+  type Attempt={id:string,start:number,plan:Plan,station:Entry<Station>,recipe:Entry<Product>,route:Route,compartment?:string}
+  function batch(j:Attempt,success:boolean,q:number){
+    const {plan,route,recipe}=j,p=recipe.value,s=j.station.value,row=progress(state,plan.actor,route.discipline)
+    const whole=new Set(route.slots.filter(x=>x.retain).map(x=>x.id))
+    const kept=plan.units.filter(u=>whole.has(u.slot)),spent=plan.units.filter(u=>!whole.has(u.slot))
+    const mass=spent.reduce((n,u)=>n+inventory.get(u.id)!.gross,0)
     const lost=plan.units.find(u=>u.slot===route.loss)!,item=nextItem(p,plan.actor,j.start)
+    // Theft follows the material. The first affected owner holds the disputed title.
+    const taken=(success?spent:[lost]).map(u=>inventory.get(u.id)!).filter(v=>v.owner!==plan.beneficiary&&v.thefts?.length).sort((a,b)=>a.id<b.id?-1:1)
+    const claims=taken.length?[...new Set(taken.flatMap(v=>v.thefts!))]:undefined
     const e:Evidence={phase:'terminal',job:j.id,actor:plan.actor,start:j.start,discipline:route.discipline,ordinal:row.next,outcome:success?'made':'failed',
       before:row.points,points:award(row.points,success),station:plan.station,product:p.id,route:plan.route,quality:success?q:0,grade:success?grade(q):'failed',
-      used:success?units(plan):[lost.id],waste:success?mass-p.def.mass:inventory.get(lost.id)!.gross,...(success?{item}:{lost:lost.id,operation:route.verb})}
-    const cause=JSON.stringify(e)
-    const changes:Change[]=success?[...units(plan).map((id):Change=>({id,kind:'retire',cause,successors:[item]})),
-      made(p,item,plan.beneficiary,store(j.station.value,j.compartment),q,cause)]:[{id:lost.id,kind:'retire',cause}]
+      used:success?units(plan):[lost.id],waste:success?mass-p.def.mass:inventory.get(lost.id)!.gross,
+      ...(success&&kept.length?{kept:kept.map(u=>u.id)}:{}),...(claims?{claims}:{}),...(success?{item}:{lost:lost.id,operation:route.verb})}
+    const cause=JSON.stringify(e),spare=p.output==='bay'?[]:compartments(s,j.id)
+    const place=p.output==='bay'?s.bay&&floor(s,s.bay):spare.length?store(s,spare.find(c=>c===j.compartment)??spare[0]):undefined
+    if(success&&!place)return {evidence:e,reason:'output'}
+    const changes:Change[]=success?[...spent.map(({id}):Change=>({id,kind:'retire',cause,successors:[item]})),
+      made(p,item,taken[0]?.owner??plan.beneficiary,place!,q,cause,claims),
+      ...kept.map(({slot,id}):Change=>({id,kind:'attach',place:{parent:item,slot},cause}))]:[{id:lost.id,kind:'retire',cause}]
     return {evidence:e,...request(plan.actor,changes)}
+  }
+  // The deposit batch carries the whole job, so a machine can be rebuilt from it alone.
+  function load(j:Job){
+    const {plan,route,station:{value:s}}=j,at=s.deposit??s.input,row=progress(state,plan.actor,route.discipline)
+    const [,failure,q,,run]=JSON.parse(plan.terms) as [string[],number,number,number,number]
+    const e:Deposit={phase:'setup',job:j.id,actor:plan.actor,start:j.start,discipline:route.discipline,ordinal:row.next,station:plan.station,
+      product:plan.product,route:plan.route,quality:q,plan,tools:j.tools,run,failure,store:at,...(j.compartment?{compartment:j.compartment}:{})}
+    const bin=inventory.get(at.unit)?.def.bins?.[at.slot],inside=inventory.contents(at.unit).filter(v=>'parent' in v.place&&v.place.slot===at.slot)
+    if(!bin||!open(at.unit))return {evidence:e,reason:'deposit'}
+    const taken=new Set(inside.map(v=>'parent' in v.place?v.place.position:undefined))
+    const spare=Array.from({length:bin.separate?bin.count:0},(_,i)=>'c'+(i+1)).filter(c=>!taken.has(c)),cause=JSON.stringify(e)
+    return {evidence:e,...request(plan.actor,plan.units.map(({id}):Change=>{
+      const old=inside.find(v=>v.id===id)
+      return {id,kind:'move',cause,place:old?.place??{parent:at.unit,slot:at.slot,...(bin.separate?{position:spare.shift()??'full'}:{})}}
+    }))}
   }
   function writable(){
     if(durable('crafting'))return true
@@ -324,7 +387,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   }
   // Save the exact request first. After a reload the inventory's own journal
   // decides whether it happened. Progress is projected only once that journal is on disk.
-  function dispatch(q:Request,e:Evidence){
+  function dispatch(q:Request,e:Cause){
     if(!state.intents.length)confirmed=structuredClone(state)
     state.intents=[...state.intents,q]
     checkpoint()
@@ -341,6 +404,10 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(!state.intents.length||durable('inventory')){state.intents=[];confirmed=undefined}
     checkpoint()
   }
+  const nothing={commit(){},dispose(){}}
+  function stage(e:Evidence,p:Product,s:Station){
+    return e.item&&p.output==='bay'?s.bay&&placement?.stage(e.item,p,s.bay,e.quality):nothing
+  }
   function strike(j:Job){
     const {plan,route,station}=j,last=j.markers[j.next+1].kind==='end'
     const gap=sampled(station.value,plan.actor,j.markers[j.next].index)?.tip??0
@@ -353,24 +420,121 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     }
     note(j,'stroke',{index})
     if(!last)return
+    if(route.machine){
+      const {request:q,evidence:e,reason}=load(j)
+      if(!q){interrupt(j,reason??'deposit');return}
+      if(j.hold.contact&&!j.hold.contact()){interrupt(j,'contact');return}
+      note(j,'contact',{index})
+      const effect=()=>dispatch(q,e)
+      if(!(j.hold.commit?j.hold.commit(effect):effect())){interrupt(j,'commit');return}
+      j.status='recovering';j.loaded=true
+      note(j,'commit');j.hold.recover?.();note(j,'recover')
+      return
+    }
     const row=progress(state,plan.actor,route.discipline)
     const [,failure,q]=JSON.parse(plan.terms) as [string[],number,number]
     const made=batch(j,true,q),lost=batch(j,false,q)
     if(!made.request||!lost.request){interrupt(j,made.reason??lost.reason??'output');return}
+    const full=room(station.value,j.recipe.value,plan.actor,j.id)
+    if(full){interrupt(j,full);return}
     if(j.hold.contact&&!j.hold.contact()){interrupt(j,'contact');return}
     note(j,'contact',{index})
     const roll=forced??draw(state.seed,plan.actor,route.discipline,row.next)
     const chosen=roll<failure?lost:made
+    const staged=stage(chosen.evidence,j.recipe.value,station.value)
+    if(!staged){interrupt(j,'output');return}
     const effect=()=>dispatch(chosen.request!,chosen.evidence)
-    if(!(j.hold.commit?j.hold.commit(effect):effect())){interrupt(j,'commit');return}
+    if(!(j.hold.commit?j.hold.commit(effect):effect())){staged.dispose();interrupt(j,'commit');return}
+    staged.commit()
     j.status='recovering';j.outcome=freeze(chosen.evidence)
-    const result=j.outcome,ids=result.item?[...result.used,result.item]:result.used
+    const result=j.outcome,ids=facts(result)
     note(j,'commit',{ids});note(j,'result',{result,ids});note(j,'practice',{result,ids})
     j.hold.recover?.()
     note(j,'recover')
   }
+  const facts=(e:Evidence)=>e.item?[...e.used,e.item]:e.used
+  // Machines work from the saved deposit. They need the station and its stock, never the worker.
+  const told=new Set<string>(),rest=new Map<string,number>()
+  const tell=(m:Machine,type:string,extra:Partial<Event>={})=>emit(type,m.deposit.actor,{job:m.id,station:m.deposit.station,route:m.deposit.route,
+    elapsed:m.elapsed,ids:units(m.deposit.plan),...extra})
+  const stocked=({deposit:{plan,store}}:Machine)=>units(plan).filter(id=>{
+    const p=inventory.get(id)?.place
+    return p&&'parent' in p&&p.parent===store.unit&&p.slot===store.slot
+  })
+  function halted({deposit:d,phase}:Machine){
+    const entry=stations.get(d.station),recipe=products.get(d.product)
+    if(!entry)return 'station'
+    if(!recipe||recipe.version!==d.plan.versions[1])return 'recipe'
+    if(phase==='clearance')return
+    const s=entry.value,now=sampled(s,d.actor),route=find(d.route).route
+    if(!now)return 'station'
+    if(now.run===false)return 'permission'
+    const tools=s.tools.filter(t=>d.tools.includes(t.id))
+    if(tools.some(t=>t.powered)&&!now.power)return 'power'
+    if(tools.length!==d.tools.length||equip(route.needs,tools,()=>true,()=>undefined).missing.length)return 'tools'
+  }
+  function release(m:Machine,reason:string){
+    const ids=stocked(m),e:Cause={phase:'cancel',job:m.id,actor:m.deposit.actor,start:m.deposit.start,reason}
+    // Moving the stock to where it already lies is the durable end of the job.
+    const q=ids.length?request(m.deposit.actor,ids.map((id):Change=>({id,kind:'move',place:inventory.get(id)!.place,cause:JSON.stringify(e)}))).request:undefined
+    if(q){
+      if(!writable()||!dispatch(q,e)){rest.set(m.id,1);return false}
+    }else{
+      state.machines=state.machines.filter(x=>x!==m)
+      checkpoint()
+    }
+    forget(m)
+    ended.set(m.id,freeze({...status({...m,paused:undefined}),status:'cancelled',reason}))
+    tell(m,'cancel',{reason,ids})
+    return true
+  }
+  function forget(m:Machine){told.delete(m.id);rest.delete(m.id);terms.set(m.id,JSON.stringify(m.deposit.plan))}
+  // The outcome is fixed at the last marker. A full store only delays it.
+  function complete(m:Machine){
+    const {deposit:d}=m,station=stations.get(d.station)!,{recipe,route}=find(d.route)
+    const attempt={id:m.id,start:d.start,plan:d.plan,station,recipe,route,compartment:d.compartment}
+    const {request:q,evidence:e}=batch(attempt,m.made!,d.quality)
+    const staged=q&&!(m.made&&room(station.value,recipe.value,d.actor,m.id))&&stage(e,recipe.value,station.value)
+    if(!q||!staged){
+      if(!told.has(m.id)){told.add(m.id);tell(m,'clearance');checkpoint()}
+      return
+    }
+    if(!writable()||!dispatch(q,e)){staged.dispose();rest.set(m.id,1);return}
+    staged.commit();forget(m)
+    const result=freeze(e),ids=facts(e)
+    for(const type of ['commit','result','practice'])tell(m,type,{ids,...(type==='commit'?{}:{result})})
+  }
+  function operate(m:Machine,dt:number){
+    const wait=rest.get(m.id)
+    if(wait!==undefined){
+      if(wait>dt){rest.set(m.id,wait-dt);return}
+      rest.delete(m.id)
+    }
+    if(stocked(m).length!==m.deposit.plan.units.length){release(m,'stock');return}
+    const why=halted(m)
+    if(why!==m.paused){
+      if(why)m.paused=why;else delete m.paused
+      tell(m,why?'paused':'resumed',{reason:why});checkpoint()
+    }
+    if(why)return
+    const before=m.elapsed,total=setup.end+m.deposit.run
+    if(m.phase!=='clearance'){
+      m.elapsed=Math.min(total,before+dt)
+      if(m.phase==='setup'&&m.elapsed>=setup.end-tolerance){m.phase='running';tell(m,'running',{elapsed:setup.end});checkpoint()}
+      if(m.elapsed<total-tolerance){
+        // A crash may cost a few seconds of running time, never the job.
+        if(Math.floor(m.elapsed/5)>Math.floor(before/5))checkpoint()
+        return
+      }
+      m.elapsed=total;m.phase='clearance'
+      m.made=(forced??draw(state.seed,m.deposit.actor,m.deposit.discipline,m.deposit.ordinal))>=m.deposit.failure
+      tell(m,'contact')
+    }
+    complete(m)
+  }
   function advance(dt:number){
     if(signal.aborted||!(dt>0)||!Number.isFinite(dt))return
+    const idle=new Set(state.machines.map(m=>m.id)),carry=new Map<string,number>()
     for(const j of [...jobs.values()].sort((a,b)=>a.plan.actor<b.plan.actor?-1:1)){
       const until=j.elapsed+dt
       while(jobs.has(j.id)){
@@ -382,23 +546,31 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
         if(mark.time>until+tolerance){j.elapsed=until;break}
         j.elapsed=mark.time
         if(mark.kind==='peak')note(j,'peak',{index:mark.index})
-        else if(mark.kind==='stroke')strike(j)
+        else if(mark.kind==='stroke'){strike(j);if(j.loaded)carry.set(j.id,until-j.elapsed)}
         else{finish(j);break}
         if(j.status!=='missed')j.next++
         flush()
       }
     }
+    for(const m of [...state.machines].sort((a,b)=>a.deposit.station<b.deposit.station?-1:a.deposit.station>b.deposit.station?1:a.id<b.id?-1:1)){
+      const seconds=idle.has(m.id)?dt:carry.get(m.id)??0
+      if(seconds>0&&state.machines.includes(m))operate(m,seconds)
+      flush()
+    }
     flush()
   }
 
+  const origin=(id:string)=>{
+    const source=inventory.history(id).flatMap(e=>e.terms.changes).find(c=>c.id===id&&c.kind==='issue')?.cause
+    return source?JSON.parse(source) as Evidence:undefined
+  }
   function product(id:string){
     live()
     const v=inventory.get(id),p=v&&products.get(v.def.kind)?.value
     const wear=v?.def.condition?.match(/^(rough|standard|fine) (\d+)\/(\d+)$/)
     if(!v||!p||!wear)return
-    const source=inventory.history(id).flatMap(e=>e.terms.changes).find(c=>c.id===id&&c.kind==='issue')?.cause
     return freeze({id,definition:p.id,owner:v.owner,holder:v.holder,mass:v.gross,grade:wear[1],uses:Number(wear[2]),quality:Number(wear[3]),
-      history:source?JSON.parse(source) as Evidence:undefined})
+      thefts:v.thefts??[],history:origin(id)})
   }
   function use(actor:string,id:string){
     live()
@@ -408,12 +580,13 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     if(!v||!item||v.holder!==actor||!v.grip)return refuse('hands')
     if(!item.uses)return refuse('repair')
     if(!body)return refuse('actor')
-    const target=[...vessels.values()].map(vessel=>({vessel,now:vessel.read()})).filter(({now})=>now?.open&&flat(now.point,body.feet)<=reach+tolerance&&
+    const action=products.get(item.definition)!.value.use
+    const target=[...vessels.values()].filter(t=>(t.use??'stir')===action).map(vessel=>({vessel,now:vessel.read()})).filter(({now})=>now?.open&&flat(now.point,body.feet)<=reach+tolerance&&
       Math.abs(now.point.y-body.feet.y-shoulder)<=height+tolerance&&clear(shoulderOf(body),now.point))
       .sort((a,b)=>flat(a.now!.point,body.feet)-flat(b.now!.point,body.feet)||(a.vessel.id<b.vessel.id?-1:1))[0]?.vessel
     if(!target)return refuse('vessel')
     const def:Definition={...v.def,condition:`${item.grade} ${item.uses-1}/${item.quality}`}
-    const done=transact(actor,[{id,kind:'update',def,cause:JSON.stringify({phase:'use',use:'stir',target:target.id,uses:item.uses-1})}])
+    const done=transact(actor,[{id,kind:'update',def,cause:JSON.stringify({phase:'use',use:action,target:target.id,uses:item.uses-1})}])
     if(done.status!=='committed')return refuse(done.reason??'inventory')
     target.mix({actor,unit:id})
     emit('use',actor,{ids:[id,target.id]})
@@ -423,7 +596,10 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
   function waiting(actor:string,station:string){
     const s=stations.get(station)?.value
     if(!s||stance(actor,s)||!open(s.output.unit))return
-    return inventory.contents(s.output.unit).find(v=>v.owner===actor&&'parent' in v.place&&v.place.slot===s.output.slot&&products.has(v.def.kind))
+    const now=sampled(s,actor)
+    if(!now||!(now.collect??(now.open&&now.permitted)))return
+    // The maker may carry off a piece whose title is disputed. The claim goes with it.
+    return inventory.contents(s.output.unit).find(v=>(v.owner===actor||!!v.thefts?.length&&origin(v.id)?.actor===actor)&&'parent' in v.place&&v.place.slot===s.output.slot&&products.has(v.def.kind))
   }
   const holding=(id:string):Change[]=>[{id,kind:'hold',holder:null,cause:'collect'}]
   // Recover attempts whose progress write was lost. A request the inventory never
@@ -460,7 +636,47 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       live()
       const j=jobs.get(id)
       if(j)interrupt(j,'cancelled')
+      const m=machine(id)
+      if(m)release(m,'cancelled')
+      flush()
       return job(id)
+    },
+    // Loaded machines here, or everywhere.
+    machines:(station?:string)=>{live();return freeze(state.machines.filter(m=>station===undefined||m.deposit.station===station)
+      .map(m=>({...status(m),station:m.deposit.station,product:m.deposit.product})))},
+    // The machine itself is gone for good. Whatever it held can be picked up again.
+    destroyed(station:string){
+      live()
+      for(const j of [...jobs.values()])if(j.plan.station===station)interrupt(j,'station')
+      for(const m of state.machines.filter(m=>m.deposit.station===station))release(m,'destroyed')
+      flush()
+    },
+    // Late news from a machine that has since been replaced does nothing.
+    attach(station:string){
+      live()
+      const entry=stations.get(station)
+      check(entry,'missing')
+      return Object.freeze({ready(id:string){
+        const m=machine(id)
+        if(signal.aborted||stations.get(station)!==entry||m?.deposit.station!==station||m.phase!=='clearance'||halted(m))return false
+        complete(m);flush()
+        return !machine(id)
+      }})
+    },
+    // A deposit buys access and nothing else. It never changes the price of the work.
+    rent(actor:string,station:string,cents:number,serial:number){
+      live()
+      const s=stations.get(station)?.value
+      return s&&rentals?rentals.pay(actor,s,cents,serial):{status:'missing'}
+    },
+    rental(actor:string,station:string){live();const h=rentals?.held(actor,station);return h&&freeze({...h})},
+    nextRental:(actor:string)=>rentals?.next(actor)??1,
+    returnDeposit(actor:string,station:string,serial?:number){
+      live()
+      const s=stations.get(station)?.value
+      if(!s||!rentals)return {status:'missing'}
+      const used=[...jobs.values()].some(j=>j.plan.actor===actor&&j.plan.station===station)||state.machines.some(m=>m.deposit.actor===actor&&m.deposit.station===station)
+      return used?{status:'busy'}:rentals.giveBack(actor,s,serial)
     },
     practice(actor:string,discipline:Discipline){
       live()
@@ -485,6 +701,26 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
       live()
       return transact(actor,[{id,kind:'give',recipient,place,cause:'gift'}])
     },
+    // The taking owner has already judged the theft. This moves the unit and marks the case.
+    take(actor:string,id:string,evidence:{case:string,location:string}){
+      live()
+      return transact(actor,[{id,kind:'take',...evidence,place:{actor,slot:'right'},cause:'taken'}])
+    },
+    // Exact delivery terms for the money owner to settle.
+    delivery(seller:string,id:string,buyer:string,cents:number,place:Place):Request|{reason?:string}{
+      live()
+      const q:Request={producer,serial:inventory.serial(producer),actor:seller,minute:minute(),expected:{},receipt:'economy',
+        sale:{seller,buyer,currency:'CAD',cents},changes:[{id,kind:'sell',place}]}
+      const plan=inventory.preview(q)
+      return plan.status==='valid'?{...q,expected:plan.expected}:{reason:plan.status==='refused'?plan.reason:plan.status}
+    },
+    // The vehicle owner reports where a built vehicle came to rest.
+    parked(id:string,xyz:[number,number,number],q:number[],where:{city:string,room:string,level:number}){
+      live()
+      const v=inventory.get(id)
+      if(!v||products.get(v.def.kind)?.value.output!=='bay')return false
+      return transact(v.owner,[{id,kind:'settle',place:{anchor:vehicles,...where,xyz,q},cause:'parked'}]).status==='committed'
+    },
     // A material owner issues stock here after its own purchase or salvage step.
     supply(actor:string,name:string,material:string,owner:string,place:Place,source:string,size?:Definition['size'],mass?:number){
       live();check(valid(source)&&valid(name))
@@ -507,6 +743,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
     save():Data{return structuredClone(confirmed?{...confirmed,intents:state.intents}:state)},
     dispose(){
       for(const j of [...jobs.values()]){jobs.delete(j.id);j.hold.cancel?.('unload')}
+      rentals?.dispose()
       listeners.clear();queue.length=0
     },
     // Loopback fixtures only. Nothing in play reaches these.
@@ -516,7 +753,7 @@ export function createCrafting({inventory,minute,clear,saved,seed=0,signal=new A
         const row=progress(state,actor,discipline)
         state.practice=[...state.practice.filter(p=>p!==row),{...row,points}]
       },
-      audit:()=>({visits,stations:stations.size,jobs:jobs.size,listeners:listeners.size,actors:actors.size,products:products.size,sequence})
+      audit:()=>({visits,stations:stations.size,jobs:jobs.size,machines:state.machines.length,listeners:listeners.size,actors:actors.size,products:products.size,sequence})
     }}
 }
 export type Runtime=ReturnType<typeof createCrafting>

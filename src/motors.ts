@@ -141,7 +141,7 @@ export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
   g.setAttribute('_wet',new T.InstancedBufferAttribute(new Float32Array(n).fill(-1),1).setUsage(T.DynamicDrawUsage))
   return values
 }
-export type RoadCar=Pick<Driver,'suspension'|'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
+export type RoadCar=Pick<Driver,'build'|'suspension'|'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
 export class Motors {
   group=new T.Group()
   panes:T.InstancedMesh[]=[]
@@ -222,7 +222,8 @@ export class Motors {
     const many=[]
     for(const car of this.map.around(x,z,206)){
       const d=(x-car.x)**2+(z-car.z)**2
-      if(car!==this.openDoor&&d<206**2)many.push({car,d})
+      // The owner of a built vehicle draws it.
+      if(!car.build&&car!==this.openDoor&&d<206**2)many.push({car,d})
     }
     many.sort((a,b)=>a.d-b.d)
     this.near=0
@@ -270,11 +271,14 @@ export class Motors {
     beams?.begin(this.night.value,this.rain.value)
     const flash=(d:RoadCar)=>(time+d.priority)% .846<.42?d.blinker:0
     if(beams?.shared)for(const d of population){
+      // An open frame carries no lamps.
+      if(d.build)continue
       const distance=Math.hypot(x-d.x,z-d.z)
       beams.vehicle(d,distance,flash(d),d===this.occupied&&this.coating>=0?this.coating:this.rain.value)
     }
     for(let i=0;i<8;i++)this.bins[i].count=this.parked[i]
     for(const d of cars){
+      if(d.build)continue
       const rr=(x-d.x)**2+(z-d.z)**2,i=d.body+(rr<69**2?0:4)
       const b=this.bins[i]
       if(b.count===b.instanceMatrix.count)continue

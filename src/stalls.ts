@@ -9,7 +9,10 @@ import {accessMark,paint,white} from './streets-paint.ts'
 import type {CampusProps} from './site.ts'
 import {lotAt,lotId,lotYaw,parkedCars} from './tatham-lot.ts'
 
-export type Car={suspension?:[number,number,number,number],parking?:{key:string,half:number,len:number,top:number,walls:import('./physics.ts').Barrier[]},x:number,y:number,z:number,a:number,body:number,coat:number,matrix:T.Matrix4}
+// A vehicle somebody built brings its own frame. Without one the body index picks the family.
+export type Build={mass:number,half:number,len:number,top:number,axle:number,track:number,radius:number,owner:()=>string,
+  tune:ReturnType<typeof import('./road-contact.ts').family>}
+export type Car={build?:Build,suspension?:[number,number,number,number],parking?:{key:string,half:number,len:number,top:number,walls:import('./physics.ts').Barrier[]},x:number,y:number,z:number,a:number,body:number,coat:number,matrix:T.Matrix4}
 const finishes=[0xeef2ef,0x13171d,0xbac1ca,0x25374a,0x181b1e,0x601a21,0xd8d9d8,0xdcdedb,0x434b52,0x0d1b28,0xeee9e5,0x902524,0x202227,0x666361,0x244d62,0x24312e]
 
 export type Mark={x:number,z:number,line:[Pt,Pt,number,number]}|{x:number,z:number,access:[number,number,number]}

@@ -2,9 +2,12 @@ import {check,integer,key} from '../inventory-and-ownership/graph.ts'
 
 export const disciplines=['wood','metal','digital','printing','electronics','textiles','cooking'] as const
 export type Discipline=typeof disciplines[number]
-export type Tool={id:string,capability:string,level:number,powered?:boolean,maxLength?:number,exclusive?:boolean}
-export type Need={capability:string,level:number,covers?:string}
+export type Tool={id:string,capability:string,level:number,powered?:boolean,maxLength?:number,exclusive?:boolean,materials?:string[]}
+// covers names a slot the tool must be long enough for, works one whose material it must handle.
+export type Need={capability:string,level:number,covers?:string,works?:string}
 export const strokes=[4,8,16,32,64],period=.6,peak=.35,contact=.5,tolerance=1e-9
+// A machine takes one setup stroke, then runs alone for this many seconds.
+export const setup={contact,end:period},runs=[15,30,60,120,240]
 const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n))
 
 export const level=(points:number)=>Math.floor(clamp(points,0,100)/10)
@@ -23,20 +26,22 @@ export function draw(seed:number,actor:string,discipline:string,ordinal:number){
 }
 
 export type Marker={time:number,kind:'peak'|'stroke'|'end',index:number}
-export function markers(difficulty:number):Marker[]{
-  const n=strokes[difficulty-1],list:Marker[]=[]
+export function markers(difficulty:number,machine=false):Marker[]{
+  const n=machine?1:strokes[difficulty-1],list:Marker[]=[]
   for(let i=0;i<n;i++)list.push({time:i*period+peak,kind:'peak',index:i},{time:i*period+contact,kind:'stroke',index:i})
   return [...list,{time:n*period,kind:'end',index:n}]
 }
 
 // The highest usable level counts. Several weak tools never add up to a better one.
-export function equip(needs:readonly Need[],tools:readonly Tool[],usable:(t:Tool)=>boolean,length:(slot:string)=>number|undefined){
+export function equip(needs:readonly Need[],tools:readonly Tool[],usable:(t:Tool)=>boolean,
+  length:(slot:string)=>number|undefined,material:(slot:string)=>string|undefined=()=>undefined){
   const chosen:Tool[]=[],missing:Need[]=[]
   let surplus=2
   for(const need of needs){
     const span=need.covers===undefined?0:length(need.covers)
+    const stuff=need.works===undefined?undefined:material(need.works)
     const best=tools.filter(t=>t.capability===need.capability&&t.level>0&&usable(t)&&
-      (need.covers===undefined||span===undefined||t.maxLength!==undefined&&t.maxLength>=span))
+      (need.covers===undefined||span===undefined||t.maxLength!==undefined&&t.maxLength>=span)&&(stuff===undefined||t.materials?.includes(stuff)))
       .sort((a,b)=>b.level-a.level||(a.id<b.id?-1:1))[0]
     if(!best||best.level<need.level)missing.push(need)
     else{chosen.push(best);surplus=Math.min(surplus,best.level-need.level)}

@@ -420,7 +420,7 @@ export class Connections {
       this.close()
     },{physical:true},true))
     const car=!c&&this.drive.nearby(this.p)
-    if(car&&!trafficKey(car.parking!.key)&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
+    if(car&&!car.build&&!trafficKey(car.parking!.key)&&this.canDrive())choices.push([names[car.body],()=>this.vehicle(car)])
     const picnic=d.picnic
     if(picnic&&!picnic.checked)choices.push(choice(label('phone.home.art'),()=>{
       const {permit,loose,bag,helper,trip}=picnic,status:Line[]=[]
@@ -456,7 +456,7 @@ export class Connections {
   listings(){
     if(!this.remote())return
     const d=this.state.data
-    const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
+    const car=[...this.motors.map.around(this.p.x,this.p.z,250)].filter(c=>c.parking&&!c.build&&!trafficKey(c.parking.key)).sort((a,b)=>range(this.p,a)-range(this.p,b))[0]
     const shop=this.crowd.phys.plan.layouts.find(l=>l.b.ref==='HLTH')
     const cafe=shop&&local(...shop.origin,shop.yaw,27.26,45.566)
     this.show(label('connections.page.waterloo-local-listings'),[
@@ -956,6 +956,20 @@ export class Connections {
     if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p)!==c)return
     const id=c.parking!.key,d=this.state.data
     if(trafficKey(id))return
+    const seated=()=>{
+      this.activity?.sync('transport',{support:{role:'driver',id}})
+      this.state.property?.equip(false)
+      this.life.product=undefined
+      this.motors.update(c.x,c.z)
+    }
+    if(c.build){
+      if(d.custody||c.build.owner()!=='player')this.notify(label('crafting-system.notice.not-yours'))
+      else if(this.drive.enter(c,this.p,this.cam)){
+        seated()
+        this.notify(label('connections.notice.steer-with-wasd-or-the-stick-jump-to-brake'))
+      }
+      return
+    }
     const start=(pay:boolean)=>{
       const theft=!pay&&!d.keys.includes(id)&&!d.taken.includes(id)
       if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p)!==c||d.custody||(!theft&&!this.state.access(id,pay,[]))){
@@ -965,10 +979,7 @@ export class Connections {
       this.close()
       if(!this.drive.enter(c,this.p,this.cam))return
       if(theft)this.state.access(id,false,evidence?.()??this.witnesses())
-      this.activity?.sync('transport',{support:{role:'driver',id}})
-      this.state.property?.equip(false)
-      this.life.product=undefined
-      this.motors.update(c.x,c.z)
+      seated()
       this.notify(!pay?d.history[0]:label('connections.notice.steer-with-wasd-or-the-stick-jump-to-brake'))
     }
     if(d.keys.includes(id)||d.taken.includes(id)){start(true);return}

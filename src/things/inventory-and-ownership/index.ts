@@ -175,7 +175,10 @@ export function createInventory(saved?:Data,checkpoint=()=>{},signal=new AbortCo
         const k=key(provider,source)
         check(!old&&provider===producer&&issue===(numbers.get(k)??0)+1&&change.def&&change.owner&&change.place)
         numbers.set(k,issue)
-        next.set(id,{id,def:change.def,owner:change.owner,place:change.place,revision:0,version:1})
+        const {claims}=change
+        if(claims)check(Array.isArray(claims)&&claims.length&&new Set(claims).size===claims.length&&change.owner!==actor&&claims.every(n=>
+          changes.some(r=>r.kind==='retire'&&r.successors?.includes(id)&&units.get(r.id)?.thefts?.includes(n))),'claims')
+        next.set(id,{id,def:change.def,owner:change.owner,place:change.place,revision:0,version:1,...(claims?{thefts:[...claims]}:{})})
         continue
       }
       check(old,'missing')

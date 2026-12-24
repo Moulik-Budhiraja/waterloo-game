@@ -11,26 +11,29 @@ import type {PhysicsService} from './service.ts'
 import type {Space} from './space.ts'
 import type {Parked} from './product.ts'
 import {clamp,type Pose} from './shapes.ts'
-import {centre,chassis,masses,radius,suspension,tyreForces,wheelSet,wheelSupport,type Supplied,type WheelInput,type Wheel,type Request} from './wheels.ts'
+import {centre,chassis,masses,radius,suspension,tyreForces,wheelSet,wheelSupport,type Frame,type Supplied,type WheelInput,type Wheel,type Request} from './wheels.ts'
 import {nearbySupports,Road} from './road.ts'
 import {progress,steer} from './lane.ts'
 
 type Row={
   car:Car,b:Body,driver?:Driver,parked:boolean,goal:number,wheels:Wheel[],supplied?:Supplied[],remove:()=>void
 }
-function reference(family:number,p:V,q:Quaternion){
+const frame=(c:Car)=>c.build??c.body
+function reference(family:Frame,p:V,q:Quaternion){
   return new V(0,-centre(family),0).applyQuaternion(q).add(p)
 }
 function pose(c:Car,b:Body){
-  const p=reference(c.body,b.p,b.q)
+  const p=reference(frame(c),b.p,b.q)
   c.x=p.x;c.y=p.y;c.z=p.z
   c.a=new Euler().setFromQuaternion(b.q,'YXZ').y
 }
 function project(c:Car,s:Pose){
   const q=new Quaternion().fromArray(s.orientation!)
-  c.matrix.makeRotationFromQuaternion(q).setPosition(reference(c.body,new V().fromArray(s.position),q))
+  c.matrix.makeRotationFromQuaternion(q).setPosition(reference(frame(c),new V().fromArray(s.position),q))
 }
 function forward(b:Body){return new V(0,0,-1).applyQuaternion(b.q)}
+// Keys of vehicles somebody built start like this.
+export const made='made/'
 const keyOf=(c:Car)=>c.parking?.key
 const temporary=(key:string)=>key.startsWith('driver/')
 
@@ -115,9 +118,9 @@ export class Cars{
       const slope=floor(c.x-.8*d.rz,c.z+.8*d.rx)-floor(c.x+.8*d.rz,c.z-.8*d.rx)
       q.setFromEuler(new Euler(Math.atan2(a-b,2.72),c.a,Math.atan2(slope,1.6),'YXZ'))
     }
-    const mass=this.trial||d?masses[c.body]:handling(c).mass
-    const point=new V(0,centre(c.body),0).applyQuaternion(q).add(new V(c.x,c.y,c.z))
-    const def=chassis(key,c.body,point.toArray(),c.a,mass)
+    const mass=!c.build&&(this.trial||d)?masses[c.body]:handling(c).mass
+    const point=new V(0,centre(frame(c)),0).applyQuaternion(q).add(new V(c.x,c.y,c.z))
+    const def=chassis(key,frame(c),point.toArray(),c.a,mass)
     def.orientation=q.toArray()
     if(!temporary(key))def.persistenceOwner='driving'
     if(prior){
@@ -196,9 +199,14 @@ export class Cars{
     row.goal=Math.max(0,prior+(goal-prior)*slices)
     return true
   }
+  // Where a built vehicle last stood. The caller owns it from here.
+  recall(key:string){this.waiting.delete(key);return this.saved.get(key)}
+  discard(key:string){this.waiting.delete(key);this.saved.delete(key)}
   private restore(){
     const drive=this.ctx.city.drive
     for(const key of this.waiting){
+      // Its maker rebuilds the vehicle and asks for the pose.
+      if(key.startsWith(made))continue
       const [x,z]=key.split('/').map(Number)
       if(!Number.isSafeInteger(Math.floor(x))||!Number.isSafeInteger(Math.floor(z))){
         this.waiting.delete(key);this.saved.delete(key);continue
@@ -301,7 +309,7 @@ export class Cars{
         if(throttle||changed)solver.wake(b)
       }
       const near=supports(b)
-      row.wheels=suspension(b,car.body,hub=>this.road.sample(hub,near))
+      row.wheels=suspension(b,frame(car),hub=>this.road.sample(hub,near,car.build?.radius))
       b.wheelGrounded=row.wheels.some(w=>w.load>0&&!w.support?.mobile&&!w.support?.moving)
       if(b.mode==='sleeping'){
         if(b.wheelGrounded||b.support)continue
@@ -330,7 +338,7 @@ export class Cars{
         if(car!==drive.car)continue
         drive.speed=Math.abs(v)<1e-6?0:v
         drive.distance+=distance
-        drive.moving!.wheel=wrap(drive.moving!.wheel-Math.sign(v)*distance/radius)
+        drive.moving!.wheel=wrap(drive.moving!.wheel-Math.sign(v)*distance/(car.build?.radius??radius))
         if(Math.abs(v)<.005)drive.braking=false
       }
     }
@@ -341,7 +349,7 @@ export class Cars{
       const {car,b,parked,driver}=row
       if(b.suspended)continue
       if(parked){
-        const point=reference(car.body,b.p,b.q)
+        const point=reference(frame(car),b.p,b.q)
         if(Math.hypot(point.x-car.x,point.y-car.y,point.z-car.z)<1e-7&&b.mode==='sleeping')continue
         if(!drive.unstore(car))continue
         pose(car,b);drive.store(car)

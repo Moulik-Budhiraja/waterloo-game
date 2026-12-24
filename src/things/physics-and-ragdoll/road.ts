@@ -2,7 +2,7 @@ import {Box3,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import {Body} from './body.ts'
 import {at,pair,sweepTime} from './collision.ts'
-import {radius,type Contact} from './wheels.ts'
+import {radius as standard,type Contact} from './wheels.ts'
 
 type Floor=Pick<Context,'ground'|'plan'>
 // Intersect the vertical axle path with the same indexed triangles as the
@@ -28,12 +28,20 @@ export function pavement({ground,plan}:Floor,x:number,z:number){
 // A tyre is a query, not a second body. Reuse its mass geometry and never
 // submit a second chassis collision for the suspension travel.
 export class Road {
-  private tyre=new Body({id:'wheel',owner:'query',position:[0,0,0],gravity:false,
-    parts:[{id:'tyre',shape:{kind:'sphere',radius}}]},0)
+  private tyres=new Map<number,Body>()
   private floor?:Floor
-  constructor(floor?:Floor){this.floor=floor;this.tyre.v.y=-.4}
-  sample(hub:V,supports:Body[]):Contact|undefined{
-    const tyre=this.tyre
+  constructor(floor?:Floor){this.floor=floor}
+  private wheel(radius:number){
+    let tyre=this.tyres.get(radius)
+    if(!tyre){
+      tyre=new Body({id:'wheel',owner:'query',position:[0,0,0],gravity:false,parts:[{id:'tyre',shape:{kind:'sphere',radius}}]},0)
+      tyre.v.y=-.4
+      this.tyres.set(radius,tyre)
+    }
+    return tyre
+  }
+  sample(hub:V,supports:Body[],radius=standard):Contact|undefined{
+    const tyre=this.wheel(radius)
     let best:Contact|undefined
     if(this.floor){
       const ground=pavement(this.floor,hub.x,hub.z)

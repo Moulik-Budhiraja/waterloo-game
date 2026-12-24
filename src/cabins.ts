@@ -40,7 +40,8 @@ export class Cabins {
   showDoor(motors:Motors,time:number){
     for(const d of this.doors.values())d.root.visible=false
     const driver=this.exiting?.car||this.returning?.car||this.pulling?.driver
-    if(!driver)return
+    // An open frame has no door to swing.
+    if(!driver||driver.build)return
     const side=this.exiting?.sign??-1,key=driver.body+(side>0?4:0)
     let d=this.doors.get(key)
     if(!d){
@@ -281,6 +282,7 @@ export class Cabins {
     const dist=(d:Driver)=>(p.x-d.x)**2+(p.z-d.z)**2
     near.sort((a,b)=>dist(a)-dist(b))
     const show=(car:Car,id?:number,t=0)=>{
+      const seatX=car.build?0:-.374,seatY=car.build?car.build.top-.99:.12+(roofs[car.body]-1.46)*.79
       const role=id===undefined?this.models.length-1:city.crowd.outfit({id,action:'walk',x:0,y:0,z:0,a:0,rank:0})
       const look=id===undefined?{palette:-1,scale:1,width:1}:city.crowd.appearance(role,id)
       let list=this.pool.get(role)
@@ -299,9 +301,9 @@ export class Cabins {
       const [u,v]=back?local(0,0,-car.a,back.x-car.x,back.z-car.z):exit?[1.61*exit.sign,exit.v]:entering?local(0,0,-car.a,p.x-car.x,p.z-car.z):q?.driver===car?local(0,0,-car.a,q.x-car.x,q.z-car.z):[-1.7,.39]
       // Clear the front door opening before turning along the pavement.
       const along=removing?smooth(.43,.8,t):smooth(.53,1,k)
-      const [x,z]=local(car.x,car.z,car.a,-.374+(u+.374)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
+      const [x,z]=local(car.x,car.z,car.a,seatX+(u-seatX)*k,-.11*Math.sin(Math.PI*k)+.04+(v-.04)*along)
       const pavement=back?.y??exit?.y??(entering?p.y:q?.driver===car?q.y:car.y)
-      const y=car.y+(pavement-car.y)*stand+(.12+(roofs[car.body]-1.46)*.79)*(1-stand)
+      const y=car.y+(pavement-car.y)*stand+seatY*(1-stand)
       person.resident(id===undefined?['player','car']:['city',id])
       person.group.userData.resident=id
       person.group.visible=true
@@ -315,7 +317,7 @@ export class Cabins {
       // The restrained driver belongs to the interpolated seat frame.
       // Blend out its roll and pitch as the cabin owner crosses the sill.
       if(city.drive.phys.bodies?.cars?.owns(car)&&k<1){
-        const seat=new Vector3(-.374,.12+(roofs[car.body]-1.46)*.79,.04).applyMatrix4(car.matrix)
+        const seat=new Vector3(seatX,seatY,.04).applyMatrix4(car.matrix)
         const rotation=new Quaternion().setFromRotationMatrix(car.matrix)
         person.group.position.lerp(seat,1-k)
         person.group.quaternion.slerp(rotation,1-k)

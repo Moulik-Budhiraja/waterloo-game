@@ -2,7 +2,9 @@ import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Inventory,Data as Journal} from '../inventory-and-ownership/index.ts'
 import type {Handle,InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
-import {original} from '../localized-text-system/controls.ts'
+import {caption} from '../localized-text-system/controls.ts'
+import type {Economy} from '../economy/thing.ts'
+import type {GameClock} from '../game-clock/index.ts'
 import {literal,ref} from '../localized-text-system/index.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import type {Residents} from '../resident-model/index.ts'
@@ -11,14 +13,17 @@ import {space} from '../held-props-and-grips/impact.ts'
 import {links} from '../game-clock/live.ts'
 import {createCrafting,producer,type Crafting,type Evidence,type Plan,type Preview,type Runtime} from './index.ts'
 import {accepts} from './record.ts'
+import {createGarage} from './garage.ts'
+import {createRentals} from './rentals.ts'
 export type {Crafting}
 
 const id='crafting-system',belongings='inventory-and-ownership',owner='crafting',actor='player'
 // Loopback checks only.
-export const runtimes=new WeakMap<object,Runtime>()
+export const runtimes=new WeakMap<object,Runtime&{garage:ReturnType<typeof createGarage>}>()
 
 export function terms(p:Preview){
-  return `${p.verb} a ${p.name} (${p.seconds.toFixed(1)} s, ${p.grade}, ${p.failure}% risk)`
+  const words={verb:literal(p.verb,'en-CA'),name:literal(p.name,'en-CA'),seconds:p.seconds,grade:p.grade as 'rough'|'standard'|'fine',risk:p.failure}
+  return p.stolen.length?ref('crafting-system.offer.stolen',words):ref('crafting-system.offer.work',words)
 }
 export function outcome(crafting:Crafting,e:Evidence){
   const {points,level,toNext}=crafting.practice(e.actor,e.discipline)
@@ -46,9 +51,12 @@ function bind(ctx:Context){
     const s=store.snapshot(belongings)
     return s.status==='durable'&&(s.record?.data as Journal).entries.length===inventory.save().entries.length
   }
-  const runtime=createCrafting({inventory,minute:residents.minute,signal:ctx.signal,checkpoint:ctx.checkpoint,durable,
+  const garage=createGarage(ctx,inventory),clock=ctx.get<GameClock>('game-clock')
+  const rentals=createRentals(ctx.get<Economy>('economy'),()=>clock.now().instant)
+  const runtime=createCrafting({placement:garage.placement,rentals,inventory,minute:residents.minute,signal:ctx.signal,checkpoint:ctx.checkpoint,durable,
     clear:(a,b)=>clear(ctx.physics,a,b),saved:accepts(ctx.saved)?ctx.saved:undefined,seed:Math.floor(Math.random()*2**32)})
   const {service}=runtime
+  garage.connect(service)
   const broken=new WeakSet<object>()
   let press:Handle|undefined,token:string|undefined
   const context=(station:string)=>({owner,target:station,hands:2 as const,subtype:'crafting',movement:'cancel-on-move' as const})
@@ -94,15 +102,22 @@ function bind(ctx:Context){
         // A finished piece on the bench comes before starting another.
         const done=service.waiting(actor,s.id)
         if(done){
-          const label='Pick up the '+(service.result(done.def.kind)?.name??done.def.kind)
-          offers.push({...base,verb:'collect',kind:'pickup',intent:'use',context:{owner,target:s.id},label,text:original(label),
+          const text=ref('crafting-system.offer.collect',{name:literal(service.result(done.def.kind)?.name??done.def.kind,'en-CA')})
+          offers.push({...base,verb:'collect',kind:'pickup',intent:'use',context:{owner,target:s.id},...caption(text),
             revision:done.id+'/'+done.revision,metadata:{station:s.id,item:done.id}})
           continue
         }
         const offer=service.offer(actor,s.id)
-        if(!offer?.plan)continue
-        const label=terms(offer)
-        offers.push({...base,verb:'work',kind:'work',label,text:original(label),revision:JSON.stringify(offer.plan),metadata:{plan:offer.plan}})
+        if(!offer?.plan){
+          // Access comes before the choice of route, and the money goes back once nothing is left to do.
+          const cents=s.rental?.cents,held=cents&&service.rental(actor,s.id)
+          if(!cents||(held?service.machines(s.id).some(m=>m.actor===actor):!service.list(actor,s.id).some(p=>p.reason==='rental')))continue
+          offers.push({...base,verb:held?'return':'deposit',kind:'use',intent:'use',context:{owner,target:s.id},
+            ...caption(held?ref('crafting-system.offer.return',{amount:held.cents}):ref('crafting-system.offer.deposit',{amount:cents})),
+            revision:held?held.serial:cents,metadata:{station:s.id,money:held?'back':'pay',cents}})
+          continue
+        }
+        offers.push({...base,verb:'work',kind:'work',...caption(terms(offer)),revision:JSON.stringify(offer.plan),metadata:{plan:offer.plan}})
       }catch(error){
         if(!broken.has(s))console.warn('crafting station',s.id,(error as Error).message)
         broken.add(s)
@@ -110,7 +125,14 @@ function bind(ctx:Context){
       return offers
     },
     begin(handle){
-      const {plan,station,item}=handle.metadata as {plan?:Plan,station:string,item:string}
+      const {plan,station,item,money,cents}=handle.metadata as {plan?:Plan,station:string,item:string,money?:'pay'|'back',cents:number}
+      if(money==='back')return service.returnDeposit(actor,station).status==='committed'
+      if(money){
+        const paid=service.rent(actor,station,cents,service.nextRental(actor))
+        if(paid.status==='committed')return true
+        city.notify('shortfall' in paid&&paid.shortfall?ref('crafting-system.notice.short',{amount:paid.shortfall}):ref('crafting-system.notice.refused'))
+        return false
+      }
       if(!plan)return service.collect(actor,station,item).status==='committed'
       press=handle
       try{
@@ -121,14 +143,31 @@ function bind(ctx:Context){
     },
     cancel(_,reason){runtime.interrupt(actor,reason)}
   }))
-  ctx.onCleanup(inventory.bindUse(producer,unit=>{
+  // A protected inventory save takes no commands for the whole visit, so there is nothing to bind.
+  const use=(unit:string)=>{
     const s=activity.read()
     if(s.focus||s.action||s.restraint!=='free')return
     const r=service.use(actor,unit)
     if(r.status==='refused'&&r.reason==='repair')city.notify(ref('crafting-system.notice.worn'))
-    else if(r.status==='refused'&&r.reason==='vessel')city.notify(ref('crafting-system.notice.vessel'))
-  }))
+    else if(r.status==='refused'&&r.reason==='vessel')
+      city.notify(service.result(inventory.get(unit)!.def.kind)?.use==='fasten'?ref('crafting-system.notice.fasten'):ref('crafting-system.notice.vessel'))
+  }
+  let unbind:(()=>void)|undefined
+  try{unbind=inventory.bindUse(producer,use)}
+  catch(error){if((error as Error).message!=='busy')throw error}
+  ctx.onCleanup(()=>unbind?.())
   ctx.onCleanup(service.subscribe({actor,type:'practice'},e=>city.notify(outcome(service,e.result!))))
+  // The worker can be far away when a machine has news.
+  ctx.onCleanup(service.subscribe({actor},e=>{
+    if(!e.route||!e.job)return
+    const [product,method]=JSON.parse(e.route) as string[],found=service.result(product),name=literal(found?.name??product,'en-CA')
+    // Handwork is reported where it happens.
+    if(!found?.routes.find(r=>r.id===method)?.machine)return
+    if(e.type==='running')city.notify(ref('crafting-system.notice.running',{name,seconds:Math.ceil(service.job(e.job)?.remaining??0)}))
+    else if(e.type==='paused')city.notify(ref('crafting-system.notice.held',{name}))
+    else if(e.type==='clearance')city.notify(ref('crafting-system.notice.full',{name}))
+    else if(e.type==='cancel'&&['stock','destroyed'].includes(e.reason??''))city.notify(ref('crafting-system.notice.stopped',{name}))
+  }))
   // Only listen for the inventory's disk write while progress is waiting on it.
   let watching:(()=>void)|undefined
   function follow(){
@@ -138,13 +177,14 @@ function bind(ctx:Context){
   }
   ctx.onCleanup(()=>watching?.())
   if(links.get(city)?.qa){
-    runtimes.set(city,runtime)
-    ctx.onCleanup(()=>{if(runtimes.get(city)===runtime)runtimes.delete(city)})
+    const mine={...runtime,garage}
+    runtimes.set(city,mine)
+    ctx.onCleanup(()=>{if(runtimes.get(city)===mine)runtimes.delete(city)})
   }
-  return {service,save:runtime.save,update({dt}:{dt:number}){runtime.advance(dt);follow()}}
+  return {service,save:runtime.save,update({dt}:{dt:number}){runtime.advance(dt);garage.update(space(ctx));follow()}}
 }
 export default {
   id:'crafting-system',version:1,scope:'world',accepts,
-  requires:['inventory-and-ownership','interaction-arbitration','save-state','economy','physics-and-ragdoll','player-activity-state','resident-model'],
+  requires:['inventory-and-ownership','interaction-arbitration','save-state','economy','game-clock','physics-and-ragdoll','player-activity-state','resident-model'],
   setup:bind
 } satisfies Thing

@@ -8,7 +8,9 @@ export type Rights={
 export type Change={id:string,kind:'hold'|'stow'|'move'|'drop'|'throw'|'settle'|'attach'|'detach'|'retire'|'issue'|'update'|
   'give'|'loan'|'take'|'lose'|'lodge'|'recover'|'seize'|'release'|'sell'|'grant'|'revoke'|'rekey'|'claim',
   place?:Place,def?:Definition,owner?:string,cause?:string,holder?:string|null,case?:string,location?:string,
-  recipient?:string,uses?:string[],end?:number,lock?:string,disposition?:string,successors?:string[]}
+  recipient?:string,uses?:string[],end?:number,lock?:string,disposition?:string,successors?:string[],
+  // On an issue: theft cases carried over from stolen stock retired in the same batch.
+  claims?:string[]}
 export type Sale={seller:string,buyer:string,currency:string,cents:number,illicit?:boolean}
 export type Request={producer:string,serial:number,actor:string,minute:number,marks?:string[],changes:Change[],
   expected:Record<string,number>,sale?:Sale,receipt?:string}

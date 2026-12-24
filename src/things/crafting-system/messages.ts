@@ -25,11 +25,30 @@ const madeFr=(top:boolean)=>graded(g=>fr(`Fabrication : {name}, finition ${finis
 const failedEn=(top:boolean)=>en('{operation} failed. Lost the {loss}, {waste} g. ',top)
 const failedFr=(top:boolean)=>fr('Échec : {operation}. Perte : {loss}, {waste} g. ',top)
 
+const work={verb:'literal',name:'literal',seconds:'decimal',grade:grades,risk:'count'} as const
+const offer=(end:string)=>graded(g=>`{verb} a {name} ({seconds} s, ${g}, {risk}% risk)`+end)
+const offerFr=(end:string)=>graded(g=>`{verb} : {name} ({seconds} s, finition ${finishes[g]}, risque de {risk} %)`+end)
+
 export const craftingMessages=[
   message('notice.unsaved','start refused by the save',{},'Your progress cannot be saved, so nothing was started',
     'Votre progression ne peut pas être enregistrée. Rien n’a été commencé.'),
   message('notice.worn','worn tool or utensil',{},'This is worn out and needs a repair','Cet objet est usé et doit être réparé.'),
   message('notice.vessel','no container nearby',{},'Nothing within reach to stir','Rien à remuer à portée de main'),
+  message('notice.fasten','no cable nearby',{},'Nothing within reach to clip','Rien à attacher à portée de main'),
+  message('notice.not-yours','vehicle built by somebody else',{},'This belongs to someone else','Ceci appartient à quelqu’un d’autre.'),
+  message('notice.running','machine started',{name:'literal',seconds:'count'},'The {name} will be ready in {seconds} s. You can leave it running',
+    'Prêt dans {seconds} s : {name}. Vous pouvez laisser la machine tourner.'),
+  message('notice.held','machine paused',{name:'literal'},'The machine making your {name} has stopped for now','La machine est à l’arrêt pour l’instant : {name}.'),
+  message('notice.full','no room for a finished piece',{name:'literal'},'Your {name} is waiting for a free space at the machine','En attente d’une place libre à la machine : {name}.'),
+  message('notice.stopped','machine job ended early',{name:'literal'},'Your {name} was not finished. Any material left is still at the machine',
+    'Fabrication interrompue : {name}. Le reste du matériau est encore à la machine.'),
+  message('notice.short','not enough cash for a deposit',{amount:'cents'},'You need {amount} more for the deposit','Il vous manque {amount} pour la caution.'),
+  message('notice.refused','deposit not taken',{},'The deposit could not be taken','La caution n’a pas pu être versée.'),
+  message('offer.work','start a route',work,offer(''),offerFr('')),
+  message('offer.stolen','start a route with stolen stock',work,offer(', with stolen material'),offerFr(', avec du matériau volé')),
+  message('offer.collect','finished piece',{name:'literal'},'Pick up the {name}','Prendre : {name}'),
+  message('offer.deposit','pay for access',{amount:'cents'},'Leave a {amount} deposit','Verser une caution de {amount}'),
+  message('offer.return','end the rental',{amount:'cents'},'Take back your {amount} deposit','Reprendre votre caution de {amount}'),
   message('result.made','finished piece',{...made,...rising},madeEn(false),madeFr(false)),
   message('result.made-top','finished piece at the top level',{...made,...reached},madeEn(true),madeFr(true)),
   message('result.failed','failed attempt',{...failed,...rising},failedEn(false),failedFr(false)),

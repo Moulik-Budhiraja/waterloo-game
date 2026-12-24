@@ -1,35 +1,88 @@
-import {check,integer,valid,volume,type Definition} from '../inventory-and-ownership/graph.ts'
+import {bin,check,integer,valid,volume,type Definition} from '../inventory-and-ownership/graph.ts'
 import {disciplines,strokes,validLevel,type Discipline,type Need,type Tool} from './rules.ts'
 
 // Mass in grams and lengths in millimetres. Wood lengths run along the grain.
 const kinds={mass_g:'number',length_mm:'number',width_mm:'number',thickness_mm:'number',
-  form:'string',material:'string',foodSafe:'boolean',reclaimed:'boolean',sound:'boolean'} as const
+  voltage_v:'number',power_w:'number',form:'string',material:'string',foodSafe:'boolean',reclaimed:'boolean',sound:'boolean'} as const
 export type Property=keyof typeof kinds
 type Value=string|number|boolean
 export type Bound=Value|{min?:number,max?:number}
 export type Material={id:string,name:string,rarity:'common'|'uncommon'|'rare',sources:string[],def:Definition,
   properties:Partial<Record<Property,Value>>}
 export type Slot={id:string,name:string,source:string,require:Partial<Record<Property,Bound>>,retain?:boolean}
-export type Route={id:string,name:string,verb:string,discipline:Discipline,difficulty:number,families:string[],needs:Need[],slots:Slot[],loss:string}
-export type Product={id:string,name:string,def:Definition,use:string,routes:Route[]}
+export type Route={id:string,name:string,verb:string,discipline:Discipline,difficulty:number,families:string[],needs:Need[],slots:Slot[],loss:string,
+  // The worker only loads it. The station does the rest.
+  machine?:boolean}
+// A bay result stands on the floor of the station's bay. Everything else goes into its output store.
+export type Product={id:string,name:string,def:Definition,use:string,output?:'bay',routes:Route[]}
 export type Point=Readonly<{x:number,y:number,z:number}>
-export type Sample={open:boolean,power:boolean,permitted:boolean,tip?:number}
+// A running job follows run, and a finished piece follows collect. Both may differ from new work.
+export type Sample={open:boolean,power:boolean,permitted:boolean,tip?:number,run?:boolean,collect?:boolean}
+// The finished vehicle comes in from the exit and rests at position, both on the floor.
+export type Bay={position:Point,yaw:number,exit:Point}
 export type Station={
   id:string,family:string,place:{anchor:string,city:string,room:string,level:number},base:Point,point:Point,
   slots:number,tools:Tool[],input:{unit:string,slot:string},output:{unit:string,slot:string},
+  // Where a loaded machine keeps its stock. The input store unless named.
+  deposit?:{unit:string,slot:string},bay?:Bay,
+  // A refundable deposit held by the owner in exchange for access.
+  rental?:{owner:string,cents:number},
+  // Seconds this station needs for one run of a machine route.
+  run?:(product:string,route:string)=>number|undefined,
   // Read before every stroke. The tip is the tool's distance from the work point in metres.
   sample?:(actor:string,stroke:number)=>Sample|undefined
 }
-export type Vessel={id:string,read:()=>{open:boolean,point:Point}|undefined,mix:(event:{actor:string,unit:string})=>void}
+// Something a utensil works on. It takes stirring unless it names another use.
+export type Target={id:string,use?:string,read:()=>{open:boolean,point:Point}|undefined,mix:(event:{actor:string,unit:string})=>void}
 
-const actions=new Set(['stir'])
+export type Vessel=Target
+const actions=new Set(['stir','fasten','drive'])
+const exactly=(n:number)=>({min:n,max:n})
 const hardwood={material:'hardwood',foodSafe:true,sound:true} as const
 export const materials:Material[]=[
   {id:'hardwood-blank',name:'hardwood blank',rarity:'common',sources:['lumber retailer','workshop offcuts'],
     def:{kind:'hardwood-blank',mass:200,size:[310,50,20]},properties:{...hardwood,form:'blank',reclaimed:false}},
   {id:'hardwood-rail',name:'reclaimed hardwood rail',rarity:'common',sources:['broken chair','reuse store'],
-    def:{kind:'hardwood-rail',mass:260,size:[400,50,20]},properties:{...hardwood,form:'rail',reclaimed:true}}
+    def:{kind:'hardwood-rail',mass:260,size:[400,50,20]},properties:{...hardwood,form:'rail',reclaimed:true}},
+  {id:'print-filament',name:'PETG filament',rarity:'common',sources:['electronics retailer','print room leftovers'],
+    def:{kind:'print-filament',mass:30,size:[120,120,20]},properties:{form:'filament',material:'petg',sound:true}},
+  {id:'polypropylene-offcut',name:'polypropylene offcut',rarity:'common',sources:['packaging supplier','sign shop offcuts'],
+    def:{kind:'polypropylene-offcut',mass:40,size:[150,80,4]},properties:{form:'sheet',material:'polypropylene',sound:true}},
+  ...([
+    ['steel-kart-frame','steel kart frame','uncommon',['kart track surplus','metal shop order'],18000,[1500,700,250],{form:'kart-frame',material:'steel'}],
+    ['aluminium-kart-frame','aluminium kart frame','uncommon',['student team surplus','metal shop order'],14000,[1500,700,250],{form:'kart-frame',material:'aluminium'}],
+    ['kart-wheel','kart wheel module','common',['garden tractor','kart parts retailer'],3000,[280,280,130],{form:'wheel-module'}],
+    ['kart-steering','kart steering unit','common',['scrapped kart','kart parts retailer'],5000,[700,350,300],{form:'steering-unit'}],
+    ['kart-brake','kart brake unit','common',['scrapped motorcycle','kart parts retailer'],4000,[300,250,200],{form:'brake-unit'}],
+    ['kart-seat','kart seat','common',['scrapped kart','furniture retailer'],3000,[450,420,400],{form:'seat'}],
+    ['drive-motor','48 V drive motor','rare',['intact e-bike or mobility scooter','student team surplus with access'],8000,[260,200,200],{form:'drive-motor',voltage_v:48,power_w:1000}],
+    ['drive-battery','48 V battery','uncommon',['e-bike shop','student team surplus'],10000,[400,220,250],{form:'drive-battery',voltage_v:48}],
+    ['motor-controller','48 V motor controller','uncommon',['e-bike shop','electronics specialist'],2000,[220,160,90],{form:'motor-controller',voltage_v:48,power_w:1000}],
+    ['fitting-pack','fitting pack','common',['hardware store','kart parts retailer'],1000,[200,150,80],{form:'fitting-pack'}]
+  ] as const).map(([id,name,rarity,sources,mass,size,properties]):Material=>({id,name,rarity,sources:[...sources],
+    def:{kind:id,mass,size:[...size]},properties:{...properties,sound:true}}))
 ]
+// Both kart builds share everything but the frame. The fittings disappear into the
+// joints, so the shell weighs what they did and every other part keeps its identity.
+const shared:Slot[]=[
+  ...['front left','front right','rear left','rear right'].map((where):Slot=>({id:'wheel-'+where.replace(' ','-'),name:where+' wheel module',
+    source:'Garden tractors and kart retailers',require:{form:'wheel-module',sound:true,mass_g:exactly(3000)},retain:true})),
+  {id:'steering',name:'steering unit',source:'Scrapped karts and kart retailers',require:{form:'steering-unit',sound:true,mass_g:exactly(5000)},retain:true},
+  {id:'brake',name:'brake unit',source:'Scrapped motorcycles and kart retailers',require:{form:'brake-unit',sound:true,mass_g:exactly(4000)},retain:true},
+  {id:'seat',name:'seat',source:'Scrapped karts and furniture retailers',require:{form:'seat',sound:true,mass_g:exactly(3000)},retain:true},
+  {id:'motor',name:'48 V motor of at least 1000 W',source:'An intact e-bike, or a student team with parts to spare',
+    require:{form:'drive-motor',sound:true,mass_g:exactly(8000),voltage_v:48,power_w:{min:1000}},retain:true},
+  {id:'battery',name:'48 V battery',source:'E-bike shops and student teams',require:{form:'drive-battery',sound:true,mass_g:exactly(10000),voltage_v:48},retain:true},
+  {id:'controller',name:'48 V controller of at least 1000 W',source:'E-bike shops and electronics specialists',
+    require:{form:'motor-controller',sound:true,mass_g:exactly(2000),voltage_v:48,power_w:{min:1000}},retain:true},
+  {id:'fittings',name:'fitting pack',source:'Hardware stores',require:{form:'fitting-pack',sound:true,mass_g:exactly(1000)}}
+]
+const kart=(id:string,name:string,material:string,mass:number,level:number,verb:string):Route=>({id,name,verb,discipline:'metal',difficulty:5,
+  families:['vehicle-bay'],loss:'fittings',
+  needs:[{capability:'assembly',level:2},{capability:'electrical-testing',level:2},{capability:'metal-joining',level,works:'frame'}],
+  slots:[{id:'frame',name:material+' kart frame',source:material==='steel'?'Kart track surplus and metal shops':'Student team surplus and metal shops',
+    require:{form:'kart-frame',material,sound:true,mass_g:exactly(mass)},retain:true},...shared]})
+const mount=(kind:string)=>{const {size,mass}=materials.find(m=>m.id===kind)!.def;return bin([...size],mass,1)}
 export const products:Product[]=[{
   id:'wooden-spoon',name:'wooden spoon',use:'stir',def:{kind:'wooden-spoon',mass:60,size:[300,45,16]},
   routes:[
@@ -42,6 +95,25 @@ export const products:Product[]=[{
       slots:[{id:'wood',name:'reclaimed hardwood rail',source:'Broken chairs and reuse stores',
         require:{...hardwood,form:'rail',reclaimed:true,mass_g:{min:260},length_mm:{min:400},width_mm:{min:50},thickness_mm:{min:20}}}]}
   ]
+},{
+  id:'cable-clip',name:'cable clip',use:'fasten',def:{kind:'cable-clip',mass:20,size:[60,30,15]},
+  routes:[
+    {id:'print',name:'Print it',verb:'Print',discipline:'printing',difficulty:2,families:['3d-printer'],machine:true,
+      needs:[{capability:'printing',level:1}],loss:'filament',
+      slots:[{id:'filament',name:'PETG filament',source:'Electronics retailers and print rooms',
+        require:{form:'filament',material:'petg',sound:true,mass_g:{min:30}}}]},
+    {id:'laser',name:'Cut and fold a sheet offcut',verb:'Laser cut',discipline:'digital',difficulty:2,families:['laser-cutter'],machine:true,
+      needs:[{capability:'laser-cutting',level:2,covers:'sheet'}],loss:'sheet',
+      slots:[{id:'sheet',name:'polypropylene offcut',source:'Packaging suppliers and sign shops',
+        require:{form:'sheet',material:'polypropylene',sound:true,mass_g:{min:40},length_mm:{min:120},width_mm:{min:60}}}]}
+  ]
+},{
+  id:'go-kart',name:'go-kart',use:'drive',output:'bay',def:{kind:'go-kart',mass:1000,size:[1600,1000,850],bins:{
+    frame:mount('steel-kart-frame'),steering:mount('kart-steering'),brake:mount('kart-brake'),seat:mount('kart-seat'),motor:mount('drive-motor'),
+    battery:mount('drive-battery'),controller:mount('motor-controller'),
+    ...Object.fromEntries(shared.filter(s=>s.id.startsWith('wheel')).map(s=>[s.id,mount('kart-wheel')]))
+  }},
+  routes:[kart('steel','Weld a steel frame','steel',18000,2,'Assemble'),kart('aluminium','Weld an aluminium frame','aluminium',14000,3,'Assemble')]
 }]
 
 export function properties(m:Material,def:Definition):Partial<Record<Property,Value>>{
@@ -61,11 +133,12 @@ export function checkMaterial(m:Material){
   check(valid(m.id)&&valid(m.name)&&m.def.kind===m.id&&['common','uncommon','rare'].includes(m.rarity)&&m.sources.length&&m.sources.every(valid),'material')
   integer(m.def.mass,1);volume(m.def.size)
   for(const [name,value] of Object.entries(m.properties))
-    check(Object.hasOwn(kinds,name)&&!/_(g|mm)$/.test(name)&&typeof value===kinds[name as Property],'property')
+    check(Object.hasOwn(kinds,name)&&!/_(g|mm)$/.test(name)&&typeof value===kinds[name as Property]&&
+      (typeof value!=='number'||Number.isSafeInteger(value)&&value>0),'property')
 }
 export function checkProduct(p:Product){
   // An unknown use fails closed, so a renamed gun or an inert token cannot register.
-  check(valid(p.id)&&valid(p.name)&&p.def.kind===p.id&&actions.has(p.use),'result')
+  check(valid(p.id)&&valid(p.name)&&p.def.kind===p.id&&actions.has(p.use)&&(p.output===undefined||p.output==='bay')&&(p.use==='drive')===(p.output==='bay'),'result')
   integer(p.def.mass,1);volume(p.def.size)
   check(p.routes.length>=2&&new Set(p.routes.map(r=>r.id)).size===p.routes.length,'routes')
   const methods=new Set<string>()
@@ -75,9 +148,11 @@ export function checkProduct(p:Product){
     check(r.slots.length>=1&&r.slots.length<=32&&new Set(r.slots.map(s=>s.id)).size===r.slots.length,'slots')
     const lost=r.slots.find(s=>s.id===r.loss)
     check(lost&&!lost.retain,'loss')
+    // A whole part needs its own mount on the result.
+    check(r.slots.every(s=>!s.retain||p.def.bins?.[s.id]?.count===1),'mount')
     for(const n of r.needs){
       validLevel(n.level,1)
-      check(valid(n.capability)&&(n.covers===undefined||r.slots.some(s=>s.id===n.covers)),'capability')
+      check(valid(n.capability)&&[n.covers,n.works].every(id=>id===undefined||r.slots.some(s=>s.id===id)),'capability')
     }
     for(const s of r.slots){
       check(valid(s.name)&&valid(s.source)&&Object.keys(s.require).length,'slot')
@@ -105,5 +180,7 @@ export function checkStation(s:Station){
     check(valid(t.id)&&valid(t.capability));validLevel(t.level,0)
     if(t.maxLength!==undefined)integer(t.maxLength,1)
   }
-  for(const store of [s.input,s.output])check(valid(store.unit)&&valid(store.slot),'store')
+  if(s.bay)check(finite(s.bay.position)&&finite(s.bay.exit)&&Number.isFinite(s.bay.yaw),'bay')
+  if(s.rental){check(valid(s.rental.owner),'rental');integer(s.rental.cents,1)}
+  for(const store of [s.input,s.output,s.deposit??s.input])check(valid(store.unit)&&valid(store.slot),'store')
 }
