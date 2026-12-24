@@ -5,12 +5,23 @@ import type {Ui} from '../ui-framework/index.ts'
 import {literal,ref,type TextService} from '../localized-text-system/index.ts'
 import {controlsPage} from './controls.ts'
 import {accepts,type Saved} from './record.ts'
-import {displayOptions,displays} from './display.ts'
+import {displayOptions,displays,resolutionOption} from './display.ts'
 import {motionOptions} from './gameplay.ts'
-import {screen} from './screen.ts'
+import {screen,type Mount,type Mounted} from './screen.ts'
 import {check} from './qa.ts'
 
+// A host puts the screen in its own container. back() is called when the player
+// asks to leave, and the host then calls remove(). Only one mount can exist.
+export type SettingsMenu={
+  mount(container:HTMLElement,back?:()=>void):Mounted
+  // Chosen rows alone, in the given order, saved in the same place.
+  mountOptions(container:HTMLElement,ids:readonly string[]):Mounted
+}
 const unavailable=()=>{throw Error('Settings unavailable')}
+const broken:SettingsMenu={mount:unavailable,mountOptions:unavailable}
+// A record that cannot be read is never replaced. Choices made over it still
+// last until the page closes, so keep them across a restart of the features.
+const unsaved=new WeakMap<object,Saved['values']>()
 
 // The text service reads out its preview. Keep the committed size beside it.
 export function subtitleSize(text:TextService):Source{
@@ -31,13 +42,17 @@ export function subtitleSize(text:TextService):Source{
 
 export function setup(ctx:Context){
   const undo:(()=>void)[]=[]
-  const values:Saved['values']=accepts(ctx.saved)?{...ctx.saved.values}:{}
+  let mount:Mount
+  const values:Saved['values']=accepts(ctx.saved)?{...ctx.saved.values}:unsaved.get(ctx.city)??{}
   try{
     const ui=ctx.get<Ui>('ui-framework'),text=ctx.get<TextService>('localized-text-system')
     const options=registry(ui)
-    const display=displays.get(ctx.city),shown=displayOptions(text,display,fn=>undo.push(fn))
-    const moving=motionOptions(display,fn=>undo.push(fn))
-    undo.push(options.load(values,()=>ctx.checkpoint()))
+    const saves=ctx.get<SaveState>('save-state'),display=()=>displays.get(ctx.city)
+    const shown=displayOptions(fn=>undo.push(fn)),moving=motionOptions(display,fn=>undo.push(fn))
+    undo.push(options.load(values,()=>{
+      ctx.checkpoint()
+      if(!saves.snapshot(ctx.id).record)unsaved.set(ctx.city,values)
+    }))
     const rows=options.register('settings-menu',[...shown.options,...moving.options,{
       id:'settings-menu.controls',section:'controls',order:10,type:'page',label:ref('settings-menu.controls.title'),
       page:mount=>controlsPage(text,mount)
@@ -51,23 +66,39 @@ export function setup(ctx:Context){
         commit:value=>text.configure({locale:String(value)}),subscribe:text.subscribe}
     }])
     undo.push(rows.remove)
-    shown.bind(rows.refresh,options.value)
+    shown.bind(rows.refresh)
     moving.bind(rows.refresh,options.value)
-    const view=screen(ctx,ui,text,ctx.get<SaveState>('save-state'),options,{display,leave:shown.leave},fn=>undo.push(fn))
+    // The picture's own row lasts as long as its host.
+    let drawn:(()=>void)|undefined
+    function picture(){
+      drawn?.();drawn=undefined
+      const host=display()
+      if(!host)return
+      host.setDirect(options.value('settings-menu.travel')==='direct')
+      const row=options.register('settings-menu',[resolutionOption(text,host,options.value)])
+      drawn=()=>{row.remove();host.setScale(1)}
+    }
+    picture()
+    undo.push(()=>drawn?.(),displays.watch(ctx.city,picture))
+    const view=screen(ctx,ui,text,saves,options,{display,leave:shown.leave},fn=>undo.push(fn))
     check('setup')
     // Take the fallback's place last, when nothing below can fail.
     const lease=mapSettings(ui).takeHost(view.command)
     undo.push(lease.release)
     view.install()
+    mount=view.mount
   }catch(error){
     // A setup that throws would stop every feature and the map.
     console.error('settings-menu setup',error)
     while(undo.length)try{undo.pop()!()}catch(failure){console.error('settings-menu undo',failure)}
-    return {service:{mount:unavailable,mountOptions:unavailable},save:()=>({values})}
+    return {service:broken,save:()=>({values})}
   }
   ctx.onCleanup(()=>{while(undo.length)undo.pop()!()})
-  // Mounting for the pause and title screens belongs to milestone 4.
-  return {service:{mount:unavailable,mountOptions:unavailable},save:():Saved=>({values:{...values}})}
+  const service:SettingsMenu={
+    mount:(container,back)=>mount(container,{back}),
+    mountOptions:(container,ids)=>mount(container,{only:ids})
+  }
+  return {service,save:():Saved=>({values:{...values}})}
 }
 
 export default {

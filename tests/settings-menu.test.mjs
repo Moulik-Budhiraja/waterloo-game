@@ -257,3 +257,43 @@ test('no device query is read outside the shared rule',async()=>{
   const found=readdirSync('src',{recursive:true}).filter(f=>/\.(ts|css)$/.test(f)&&/prefers-reduced-motion/.test(readFileSync('src/'+f,'utf8')))
   assert.deepEqual(found,['motion.ts'])
 })
+
+test('an option for the next start is saved now and used then',()=>{
+  const applied=[],values={},option=()=>toggle('later.one',{effect:'reload',apply:v=>applied.push(v)})
+  let saves=0
+  const first=registry({}),early=first.register('later',[option()])
+  assert.deepEqual(first.waiting(),[])
+  first.load(values,()=>saves++)
+  assert.equal(first.commit('later.one',true),'changed')
+  assert.deepEqual([applied,values,saves,first.waiting(),first.waiting('audio'),first.value('later.one')],[[],{'later.one':true},1,['later.one'],[],true])
+  // The owner returns, then every feature restarts. The page has not reloaded.
+  early.remove();assert.deepEqual(first.waiting(),[]);first.register('later',[option()]);assert.deepEqual(first.waiting('gameplay'),['later.one'])
+  const second=registry({});second.load(values,()=>saves++);second.register('later',[option()])
+  assert.deepEqual([applied,second.waiting(),second.value('later.one')],[[],['later.one'],true])
+  assert.equal(second.commit('later.one',false),'changed');assert.deepEqual(second.waiting(),[])
+  second.save();assert.equal(saves,3)
+  // A page that starts with a saved value uses it, and tells an owner that returns the same.
+  const third=registry({});third.load({'later.two':true},()=>{})
+  const two=()=>toggle('later.two',{effect:'reload',apply:v=>applied.push(v)}),lease=third.register('later',[two()])
+  assert.deepEqual(applied,[true]);third.commit('later.two',false);assert.deepEqual(third.waiting(),['later.two'])
+  lease.remove();third.register('later',[two()]);assert.deepEqual([applied,third.value('later.two')],[[true,true],false])
+})
+test('a call that names a broken owner or label changes nothing',()=>{
+  const ui={},all=registry(ui),source={read:()=>false,commit:()=>'changed',subscribe:()=>()=>{},record:'a'}
+  const range={type:'range',min:0,max:4,step:1,default:0,apply:undefined,source:{...source,read:()=>0}}
+  for(const bad of [toggle('a.two',{label:'Text'}),toggle('a.two',{effect:'soon'}),toggle('a.two',{preview:'sky'}),toggle('a.two',{note:'x'}),toggle('a.two',{apply:true}),
+    toggle('a.two',{apply:undefined,source:{...source,commit:undefined}}),toggle('a.two',{apply:undefined,source:{...source,record:undefined}}),
+    toggle('a.two',{...range,mute:{label}}),toggle('a.two',{type:'choice',default:'x',choices:[{value:'x',label},{value:'y'}]}),
+    toggle('a.two',{apply:undefined,source:{...source,read(){throw Error('Owner has gone')}}})])
+    assert.throws(()=>all.register('a',[toggle('a.one'),bad]))
+  assert.deepEqual(all.options('gameplay'),[])
+})
+import {displays} from '../src/things/settings-menu/display.ts'
+test('a display host that arrives late or leaves is told to those who wait',()=>{
+  const city={},other={};let told=0
+  const release=displays.watch(city,()=>told++)
+  displays.set(other,{});assert.equal(told,0)
+  displays.set(city,{});assert(displays.get(city));displays.delete(city);displays.delete(city)
+  assert.deepEqual([told,displays.get(city)],[2,undefined])
+  release();displays.set(city,{});assert.equal(told,2)
+})

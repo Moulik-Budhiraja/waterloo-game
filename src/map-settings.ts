@@ -166,18 +166,30 @@ export function allows(o:Option,value:unknown):value is Value{
   const steps=(value-o.min!)/o.step!
   return Math.abs(steps-Math.round(steps))<1e-6
 }
+const named=(v:unknown)=>!!v&&typeof v==='object'&&('key' in v||'literal' in v)
+const maybe=(...all:unknown[])=>all.every(f=>f===undefined||typeof f==='function')
 function valid(owner:string,o:Option){
-  if(!validId(o.id)||!o.id.startsWith(owner+'.')||!sections.includes(o.section)||!Number.isFinite(o.order)||!o.label)return false
+  if(!validId(o.id)||!o.id.startsWith(owner+'.')||!sections.includes(o.section)||!Number.isFinite(o.order)||!named(o.label)||
+    !maybe(o.note,o.disabled,o.format,o.test)||![undefined,'live','reload'].includes(o.effect)||![undefined,'world'].includes(o.preview))return false
   if(o.type==='action')return typeof o.run==='function'
   if(o.type==='page')return typeof o.page==='function'
   if(!held(o)||!!o.apply===!!o.source||o.mute&&(o.type!=='range'||!o.source))return false
+  const {source,mute}=o
+  if(source?typeof source.record!=='string'||[source.read,source.commit,source.subscribe].some(f=>typeof f!=='function')||!maybe(source.preview):
+    typeof o.apply!=='function')return false
+  if(mute&&(!named(mute.label)||[mute.name,mute.read,mute.toggle].some(f=>typeof f!=='function')))return false
   if(o.type==='range'&&(![o.min,o.max,o.step].every(Number.isFinite)||o.min!>=o.max!||o.step!<=0))return false
   if(o.type==='choice'){
     const values=o.choices?.map(c=>c.value)??[]
-    if(values.length<2||values.length>6||new Set(values).size!==values.length||!values.every(v=>typeof v==='string'))return false
+    if(values.length<2||values.length>6||new Set(values).size!==values.length||!values.every(v=>typeof v==='string')||
+      !o.choices!.every(c=>named(c.label)&&maybe(c.disabled)))return false
   }
   return allows(o,o.default)
 }
+
+// What each option made for the next start had when this page began. Engine
+// objects built once outlive a restart of the features, so this does too.
+const began=new Map<string,Value>()
 
 function createRegistry(){
   const entries=new Map<string,Entry>(),listeners=new Map<string,Set<(value:Value)=>void>>(),views=new Set<(n:Notice)=>void>()
@@ -208,10 +220,21 @@ function createRegistry(){
     else if(!quiet)tell({type:'value',id,value})
   }
   function restore(id:string,entry:Entry){
-    const {option}=entry,value=stored&&Object.hasOwn(stored.values,id)?stored.values[id]:undefined
-    if(!option.apply||!allows(option,value))return
-    try{option.apply(value);entry.committed=value}catch(error){console.error(id,error)}
+    const {option}=entry,found=stored&&Object.hasOwn(stored.values,id)?stored.values[id]:undefined
+    const value=option.apply&&allows(option,found)?found:undefined
+    if(option.effect!=='reload'){
+      if(value!==undefined)try{option.apply!(value);entry.committed=value}catch(error){console.error(id,error)}
+      return
+    }
+    if(value!==undefined)entry.committed=value
+    if(!stored&&option.apply)return
+    if(!began.has(id))began.set(id,read(entry)!)
+    // An owner that returns hears what the game is using, not what is waiting.
+    const now=began.get(id)!
+    if(option.apply&&now!==option.default&&allows(option,now))try{option.apply(now)}catch(error){console.error(id,error)}
   }
+  const waiting=(section?:Section)=>[...entries.values()].filter(e=>e.option.effect==='reload'&&(!section||e.option.section===section)&&
+    began.has(e.option.id)&&read(e)!==began.get(e.option.id)).map(e=>e.option.id)
   const usable=(id:string)=>{
     const entry=entries.get(id)
     return entry&&!entry.option.disabled?.()?entry:undefined
@@ -310,13 +333,14 @@ function createRegistry(){
       const ids=options.map(o=>o.id)
       if(new Set(ids).size!==ids.length||ids.some(id=>entries.has(id))||!options.every(o=>valid(owner,o)))
         throw Error('Invalid settings from '+owner)
-      const mine=options.map(option=>{
-        const entry:Entry={owner,option,write,committed:option.source?option.source.read():option.default,muted:option.mute?.read()}
-        entries.set(option.id,entry)
+      // Read every owner first, so a call that fails leaves nothing behind.
+      const mine=options.map((option):Entry=>({owner,option,write,committed:option.source?option.source.read():option.default,muted:option.mute?.read()}))
+      for(const entry of mine)entries.set(entry.option.id,entry)
+      for(const entry of mine){
+        const {option}=entry
         restore(option.id,entry)
         entry.release=option.source?.subscribe(()=>sync(option.id,entry))
-        return entry
-      })
+      }
       tell({type:'rows'})
       return {
         refresh(){tell({type:'refresh'})},
@@ -360,6 +384,9 @@ function createRegistry(){
       return {failed,changed:changed.map(g=>g.id),undo:()=>put(changed)}
     },
     has:(id:string)=>entries.has(id),
+    find:(id:string)=>entries.get(id)?.option,
+    // Options saved for the next start whose value differs from this one's.
+    waiting,save(){stored?.save()},
     commit,mute
   }
 }

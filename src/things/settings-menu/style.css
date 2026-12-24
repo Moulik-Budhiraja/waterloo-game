@@ -7,7 +7,7 @@
 #settings-card{width:min(880px,100%);height:100%;min-height:0;background:#172222;color:#fff;border-radius:14px;
   container:settings-card/inline-size;font:600 calc(16px * var(--ui-text,1))/1.375 Inter,sans-serif}
 #settings-page [hidden]{display:none!important}
-#overlay #settings-page :focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+#settings-page#settings-page :focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 #settings-frame{height:100%;padding:12px;display:grid;gap:8px;grid-template:
   "head back" minmax(44px,auto) "tabs tabs" minmax(44px,auto) "status status" auto "body body" minmax(0,1fr)/minmax(0,1fr) auto}
 #settings-frame:has(#settings-status[hidden]){grid-template:
@@ -30,7 +30,7 @@
 #settings-tabs [aria-selected=true]::before{content:"";position:absolute;inset:auto 8px 0;height:4px;border-radius:2px;background:var(--gold)}
 
 .settings-panel,#settings-sub{min-height:0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;border-radius:8px;
-  display:flex;flex-direction:column;gap:8px;container:settings-panel/inline-size}
+  display:flex;flex-direction:column;gap:8px;container:settings-panel/inline-size;overflow-anchor:none}
 .settings-panel>*{flex:none}
 #settings-sub:has(>#cc-transcript){overflow:hidden}
 #settings-page #cc-transcript{max-height:100%}
@@ -88,6 +88,19 @@
 #settings-foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 #settings-page #settings-foot button{text-align:center}
 #settings-page #settings-undo{color:var(--gold)}
+#settings-page #settings-reload{grid-column:1/-1;background:var(--gold);color:#192123}
+/* Enlarged text: each button and each label gets the whole width before a word would break. */
+@container settings-panel (max-width:20em){
+  #settings-foot{grid-template-columns:minmax(0,1fr)}
+}
+
+/* In another host's container the host gives the ground and the size. */
+#settings-page.settings-mounted{position:relative;inset:auto;z-index:auto;width:100%;height:100%;min-height:0;padding:0;background:none}
+#settings-page.settings-alone{height:auto;max-height:100%}
+.settings-alone #settings-card{height:auto;max-height:100%}
+#settings-page.settings-alone #settings-frame{max-height:100%;display:flex;flex-wrap:wrap;align-items:center;overflow:hidden auto}
+.settings-alone #settings-heading{flex:1 1 60%}
+.settings-alone :is(#settings-status,#settings-body){flex:1 0 100%}
 
 #settings-sample{display:grid;place-items:center;border-radius:8px;background:#1c2928;overflow:auto;
   /* The line grows inside its fixed space. Do not let the panel scroll to follow it. */
@@ -125,6 +138,7 @@
 .settings-keys dt{display:flex;flex-wrap:wrap;gap:8px}
 .settings-keys dd{margin:0;overflow-wrap:break-word}
 #settings-page kbd{font-size:.875em;line-height:1.36}
+@container settings-panel (max-width:20em){.settings-keys>div{grid-template-columns:minmax(0,1fr);gap:4px;padding-block:8px}}
 
 @container settings-card (min-width:38.75em){
   #settings-frame{padding:16px;grid-template:"head head back" minmax(44px,auto) "tabs status status" auto "tabs body body" minmax(0,1fr)/200px minmax(0,1fr) auto;column-gap:16px}
@@ -132,6 +146,12 @@
   #settings-tabs{flex-direction:column;overflow:hidden auto;touch-action:pan-y}
   #settings-tabs button{white-space:normal;padding-left:16px}
   #settings-tabs [aria-selected=true]::before{inset:8px auto 8px 0;width:4px;height:auto}
+}
+/* Enlarged text on a narrow phone: the section name takes a line of its own. */
+@container settings-card (max-width:12em){
+  #settings-frame{grid-template:"head" auto "back" minmax(44px,auto) "tabs" minmax(44px,auto) "status" auto "body" minmax(0,1fr)/minmax(0,1fr)}
+  #settings-frame:has(#settings-status[hidden]){grid-template:"head" auto "back" minmax(44px,auto) "tabs" minmax(44px,auto) "body" minmax(0,1fr)/minmax(0,1fr)}
+  #settings-back{justify-self:start}
 }
 @media(forced-colors:active){
   #settings-page button,.settings-row{border:1px solid CanvasText}

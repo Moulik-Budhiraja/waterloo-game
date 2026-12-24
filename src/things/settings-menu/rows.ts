@@ -7,7 +7,7 @@ export type Row={
   cancel():boolean,preview():Value|undefined,fail(on:boolean):void,command(name:string):boolean,stop():void
 }
 export type Host={
-  text:TextService,active():boolean,read(id:string):Value|undefined
+  text:TextService,active():boolean,opening():number,waiting(id:string):boolean,read(id:string):Value|undefined
   commit(option:Option,value:Value,preview?:Preview):Change
   toggle(option:Option):Change,test(option:Option,wait:boolean):void
   open(option:Option):void,log(type:string,data?:object):void
@@ -23,9 +23,9 @@ const say=(text:TextService,field:Reference|Literal)=>'key' in field?text.resolv
 
 export function row(option:Option,host:Host):Row{
   const {text}=host,id=nodeId(option.id)
-  const node=make('div','','settings-row'),note=make('small',id+'-note'),failed=make('small',id+'-failed','settings-failed')
+  const node=make('div','','settings-row'),note=make('small',id+'-note'),later=make('small',id+'-later'),failed=make('small',id+'-failed','settings-failed')
   node.dataset.type=option.type
-  note.setAttribute('aria-live','polite')
+  note.setAttribute('aria-live','polite');later.setAttribute('aria-live','polite')
   failed.setAttribute('role','status')
   const words=()=>say(text,option.label)
   // A range tells its test tone to wait when more of the same key may follow.
@@ -47,13 +47,17 @@ export function row(option:Option,host:Host):Row{
     const reason=option.disabled?.()??option.note?.()
     note.textContent=reason?text.resolve(reason).text:''
     note.hidden=!reason
+    const waits=host.waiting(option.id)
+    later.textContent=waits?text.resolve(ref('settings-menu.reload.note')).text:''
+    later.hidden=!waits
     if(failed.textContent)fail(true)
     paint()
   }
-  const describe=(n:HTMLElement)=>n.setAttribute('aria-describedby',note.id+' '+failed.id)
+  const describe=(n:HTMLElement)=>n.setAttribute('aria-describedby',[note,later,failed].map(p=>p.id).join(' '))
 
   if(option.type==='toggle'||option.type==='action'||option.type==='page'){
     const button=make('button',id)
+    let busy=false
     describe(button)
     if(option.type==='toggle')button.setAttribute('role','switch')
     paint=()=>{
@@ -67,19 +71,27 @@ export function row(option:Option,host:Host):Row{
       if(option.type==='toggle')change(host.read(option.id)!==true)
       else if(option.type==='page')host.open(option)
       else{
+        // One run at a time. A press during it is dropped, and an answer that
+        // comes after Settings closed changes nothing on screen.
+        if(busy)return
+        const opening=host.opening()
         const wrong=(error:unknown)=>{
           console.error(option.id,error)
-          fail(true)
+          if(host.active()&&host.opening()===opening)fail(true)
         }
+        const done=()=>{busy=false;button.removeAttribute('aria-busy')}
         fail(false)
-        try{option.run!()?.catch(wrong)}catch(error){wrong(error)}
+        try{
+          const work=option.run!()
+          if(work){busy=true;button.setAttribute('aria-busy','true');void work.catch(wrong).finally(done)}
+        }catch(error){wrong(error)}
       }
     }
     base.focus=()=>button.focus({preventScroll:true})
     node.append(button)
   }else if(option.type==='choice')choice()
   else range()
-  node.append(note,failed)
+  node.append(note,later,failed)
 
   function choice(){
     const name=make('span',id+'-label','settings-label'),group=make('div',id,'settings-choice')
@@ -99,6 +111,7 @@ export function row(option:Option,host:Host):Row{
     paint=()=>{
       const current=chosen()
       name.textContent=words()
+      let stop=current
       buttons.forEach((button,i)=>{
         const c=option.choices![i],why=c.disabled?.(),name=say(text,c.label)
         const label=why?name+' · '+text.resolve(why).text:name
@@ -106,10 +119,12 @@ export function row(option:Option,host:Host):Row{
         if('literal' in c.label&&c.label.lang)button.lang=c.label.lang
         button.disabled=!!option.disabled?.()||!!why
         button.setAttribute('aria-checked',String(i===current))
-        button.tabIndex=i===current?0:-1
+        if(!button.disabled&&buttons[stop].disabled)stop=i
       })
+      // A saved choice that no longer fits must not shut keys out of the row.
+      buttons.forEach((button,i)=>{button.tabIndex=i===stop?0:-1})
     }
-    base.focus=()=>buttons[chosen()].focus({preventScroll:true})
+    base.focus=()=>buttons.find(b=>b.tabIndex===0)?.focus({preventScroll:true})
     base.command=command=>{
       const at=buttons.indexOf(document.activeElement as HTMLButtonElement),step={up:-1,left:-1,down:1,right:1}[command]
       if(at<0||!step)return false

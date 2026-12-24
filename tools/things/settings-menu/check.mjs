@@ -537,6 +537,10 @@ const cases={
       await choose('always');await t.page.setViewportSize({width:700,height:540});await t.frame()
       assert(await t.page.locator(hint('never')).isDisabled());assert.equal(await t.page.textContent('#settings-settings-menu-hints-note'),'Shown only on a larger screen with a keyboard')
       await t.shot('10-small')
+      // Logged, not judged: a headless browser may not give Escape its usual meaning.
+      await t.page.setViewportSize({width:960,height:540});await t.page.evaluate(()=>{delete document.documentElement.requestFullscreen;dispatchEvent(new Event('resize'))});await t.frame()
+      await t.click(full);await t.page.waitForTimeout(400);const went=await t.page.evaluate(()=>!!document.fullscreenElement)
+      await t.press('Escape');await t.page.waitForTimeout(400);log.escape={went,still:await t.page.evaluate(()=>!!document.fullscreenElement),open:(await t.read()).open}
     })
   },
   async 12(visit){
@@ -758,6 +762,286 @@ const cases={
       assert.deepEqual(small,[]);await t.click(undo);assert.equal((await t.read()).values['settings-menu.reduce-motion'],'off')
     })
   },
+  async 15(visit){
+    await visit({},async t=>{
+      const id=n=>'#settings-fixture-'+n
+      const register=()=>t.page.evaluate(()=>{
+        const label={key:'shell.help.run',args:{}},base={section:'gameplay',label}
+        window.applied=[];window.ran=0;window.shut=0
+        const apply=n=>v=>applied.push([n,v]),choices=[...'abcdef'].map(value=>({value,label:{literal:value.toUpperCase()}}))
+        window.fixture=[
+          {...base,id:'fixture.toggle',order:1,type:'toggle',default:false,apply:apply('toggle')},
+          {...base,id:'fixture.choice',order:2,type:'choice',default:'a',choices,apply:apply('choice')},
+          {...base,id:'fixture.range',order:3,type:'range',min:0,max:10,step:1,default:5,apply:apply('range')},
+          {...base,id:'fixture.action',order:20,type:'action',run(){ran++;return new Promise((yes,no)=>{window.answer={yes,no}})}},
+          {...base,id:'fixture.page',order:21,type:'page',page(mount){const b=document.createElement('button');b.id='fixture-inside';b.textContent='Inside';mount.append(b);return ()=>{shut++}}},
+          {...base,id:'fixture.reload',order:22,type:'toggle',default:false,effect:'reload',apply:apply('reload')}]
+        window.lease=walk.settingsQA.register('fixture',fixture)
+      })
+      const where=()=>t.page.evaluate(()=>{const p=document.querySelector('#settings-panel-gameplay');return {focus:document.activeElement.id,scroll:p.scrollTop,y:document.activeElement.getBoundingClientRect().y,
+        rows:[...p.querySelectorAll('.settings-row')].map(n=>n.querySelector('[id^=settings-]').id),fill:p.scrollHeight}})
+      await t.open('gameplay');await t.press('Tab')
+      const before=await where();assert.equal(before.focus,'settings-settings-menu-travel-fly')
+      await register();await t.frame()
+      const after=await where()
+      log.arrival=[before,after]
+      assert.equal(after.focus,before.focus);assert(after.y-before.y+after.scroll-before.scroll<=after.fill)
+      assert.deepEqual(after.rows,['toggle','choice-label','range-label'].map(n=>'settings-fixture-'+n).concat('settings-settings-menu-travel-label',['action','page','reload'].map(n=>'settings-fixture-'+n)))
+      assert.deepEqual(await t.page.evaluate(()=>applied),[])
+      await t.shot('15-arrived')
+      await t.click(id('toggle'));await t.click(id('choice-f'));await t.page.focus(id('range'));await t.press('ArrowRight');await t.press('ArrowRight')
+      // An action runs once at a time, and its late failure says so only in the same opening.
+      await t.click(id('action'));await t.click(id('action'));assert.equal(await t.page.evaluate(()=>ran),1)
+      await t.page.evaluate(()=>answer.no(Error('Injected settings fault: action')));await t.frame()
+      assert.equal(await t.page.textContent(id('action-failed')),'Could not change this setting')
+      await t.click(id('action'));assert.equal(await t.page.evaluate(()=>ran),2);assert.equal(await t.page.textContent(id('action-failed')),'')
+      await t.click(id('page'));let r=await t.read();assert.equal(r.page,'fixture.page');assert.equal(r.focus,'fixture-inside');await t.shot('15-page')
+      await t.press('Escape');assert.equal((await t.read()).focus,'settings-fixture-page');assert.equal(await t.page.evaluate(()=>shut),1)
+      await t.press('Escape');await t.page.evaluate(()=>answer.no(Error('Injected settings fault: late')));await t.click('#settings-open')
+      assert.equal(await t.page.textContent(id('action-failed')),'')
+      assert.equal(await t.page.locator('#settings-reload').isVisible(),false)
+      await t.click(id('reload'));await t.page.locator('#settings-reload').scrollIntoViewIfNeeded();await t.shot('15-reload')
+      assert.equal(await t.page.textContent(id('reload-later')),'Takes effect after a reload');assert.equal(await t.page.locator('#settings-reload').count(),1)
+      assert(await t.page.locator('#settings-reload').isVisible())
+      await t.click(id('reload'));assert.equal(await t.page.locator('#settings-reload').isVisible(),false);await t.click(id('reload'))
+      await t.click('#settings-tab-display');assert.equal(await t.page.locator('#settings-reload').isVisible(),false);await t.click('#settings-tab-gameplay')
+      assert.deepEqual(await t.page.evaluate(()=>applied),[['toggle',true],['choice','f'],['range',6],['range',7]])
+      const saved=await t.storage(own)
+      assert.deepEqual(JSON.parse(saved).data.values,{'fixture.toggle':true,'fixture.choice':'f','fixture.range':7,'fixture.reload':true})
+      // The owner leaves while its page is open, then while a row before others has focus.
+      await t.click(id('page'));await t.page.evaluate(()=>lease.remove());await t.frame()
+      r=await t.read();assert.equal(r.page,null);assert.equal(await t.page.evaluate(()=>shut),2);assert.equal(r.focus,'settings-settings-menu-travel-fly')
+      assert.equal(await t.storage(own),saved);await t.shot('15-left')
+      await register();await t.frame()
+      assert.deepEqual(await t.page.evaluate(()=>applied),[['toggle',true],['choice','f'],['range',7]])
+      r=await t.read();assert.deepEqual(['toggle','choice','range','reload'].map(n=>r.values['fixture.'+n]),[true,'f',7,true]);assert.deepEqual(r.waiting,['fixture.reload'])
+      await t.page.focus(id('choice-f'));await t.page.evaluate(()=>lease.remove());await t.frame()
+      assert.equal((await t.read()).focus,'settings-settings-menu-travel-fly');assert.equal(await t.storage(own),saved)
+      // Leaving during a drag cancels it. An arrival above a scrolled view leaves that view in place.
+      await register();await t.page.locator(id('range')).scrollIntoViewIfNeeded();const b=await t.page.locator(id('range')).boundingBox()
+      await t.page.mouse.move(b.x+8,b.y+22);await t.page.mouse.down();await t.frame();assert.equal((await t.read()).previews['fixture.range'],0)
+      await t.page.evaluate(()=>lease.remove());await t.page.mouse.up();await t.frame();assert.equal(await t.storage(own),saved);assert.deepEqual((await t.read()).previews,{})
+      await register();await t.page.evaluate(()=>{document.querySelector('#settings-panel-gameplay').scrollTop=60});await t.frame();await t.frame()
+      const top=()=>t.page.evaluate(()=>{const p=document.querySelector('#settings-panel-gameplay').getBoundingClientRect();const n=[...document.querySelectorAll('#settings-panel-gameplay .settings-row')].find(n=>n.getBoundingClientRect().bottom>p.top+1);return [n.querySelector('[id^=settings-]').id,n.getBoundingClientRect().top-p.top]})
+      const seen=await top()
+      await t.page.evaluate(()=>{window.extra=walk.settingsQA.register('early',[{id:'early.row',section:'gameplay',order:0,type:'toggle',default:false,label:{key:'shell.help.run',args:{}},apply(){}}])});await t.frame()
+      log.kept=[seen,await top()];assert.deepEqual(log.kept[0][0],log.kept[1][0]);assert(Math.abs(log.kept[0][1]-log.kept[1][1])<1)
+      await t.page.evaluate(()=>{extra.remove();lease.remove()})
+      const refused=await t.page.evaluate(()=>{
+        const [toggle,choice,range]=fixture,good={...toggle,id:'fixture.good'},source={read:()=>false,commit:()=>'changed',subscribe:()=>()=>{},record:'fixture'}
+        window.lease=walk.settingsQA.register('fixture',[toggle])
+        return [toggle,{...choice,choices:[...choice.choices,{value:'g',label:choice.label}]},{...range,min:10},{...toggle,id:'fixture.both',source}].map(bad=>{
+          let threw=false
+          try{walk.settingsQA.register('fixture',[good,bad])}catch{threw=true}
+          return [threw,document.querySelectorAll('[id^=settings-fixture-]:is(button,input)').length]})
+      })
+      assert.deepEqual(refused,Array(4).fill([true,1]))
+      t.errors.splice(0,t.errors.length,...t.errors.filter(e=>!/Injected settings fault/.test(e)))
+    })
+  },
+  async 16(visit){
+    const first='Not saved on this device. Your choices last until you close the game.'
+    const second='Older settings could not be read. Defaults are in use, and changes last until you close the game.'
+    const line=t=>t.page.evaluate(()=>{const n=document.querySelector('#settings-status');return n.getClientRects().length?n.textContent:null})
+    const travel=async t=>(await t.read()).values['settings-menu.travel']
+    const clean=async t=>assert.deepEqual((await t.page.evaluate(()=>walk.settingsQA.image())).rows.filter(r=>r.id==='settings-menu'),[])
+    const again=async t=>{await t.page.reload({waitUntil:'commit'});await t.ready();await t.open('gameplay')}
+    const only=option('state')?.split(',')
+    const block=(t,read)=>t.page.evaluate(([key,read])=>{
+      const {setItem,getItem}=Storage.prototype
+      window.mend=()=>{Storage.prototype.setItem=setItem;Storage.prototype.getItem=getItem}
+      Storage.prototype.setItem=function(k,v){if(k===key)throw Error('Full');return setItem.call(this,k,v)}
+      if(read)Storage.prototype.getItem=function(k){if(k===key)throw Error('Denied');return getItem.call(this,k)}
+    },[own,read])
+    for(const state of ['pending','unavailable'])if(!only||only.includes(state))await visit({},async t=>{
+      await t.open('gameplay');assert.equal(await line(t),null)
+      await block(t,state==='unavailable');await t.click(trip('direct'))
+      assert.equal(await line(t),first);assert.equal(await travel(t),'direct');assert.equal((await t.page.evaluate(()=>walk.settingsQA.storage()))['settings-menu'],state)
+      await t.shot('16-'+state);await clean(t)
+      // The line belongs to the owners in view.
+      await t.click('#settings-tab-language');assert.equal(await line(t),null);await t.click('#settings-tab-gameplay')
+      await t.page.evaluate(()=>mend());await t.click(trip('fly'));assert.equal(await line(t),null);await t.click(trip('direct'))
+      await again(t);assert.equal(await travel(t),'direct');assert.equal(await line(t),null);await t.shot('16-'+state+'-mended')
+      if(state!=='pending')return
+      // Reload now stays while the choice cannot be saved, and goes once it can.
+      const fixture=()=>t.page.evaluate(()=>{window.applied=[];walk.settingsQA.register('fixture',[{id:'fixture.reload',section:'gameplay',order:30,type:'toggle',default:false,effect:'reload',label:{key:'shell.help.run',args:{}},apply(v){applied.push(v)}}])})
+      await fixture();await block(t);await t.click('#settings-fixture-reload');await t.page.evaluate(()=>{window.here=true})
+      await t.click('#settings-reload');await t.page.waitForTimeout(1500)
+      assert.equal(await t.page.evaluate(()=>window.here),true);assert.equal(await line(t),first);await t.shot('16-reload-held')
+      await t.page.evaluate(()=>mend());await t.page.click('#settings-reload',{noWaitAfter:true})
+      await t.page.waitForFunction(()=>!window.here,null,{timeout:60000});await t.ready()
+      await fixture();assert.deepEqual(await t.page.evaluate(()=>applied),[true]);await t.open('gameplay')
+      assert.deepEqual((await t.read()).waiting,[]);assert.equal(await t.page.locator('#settings-reload').isVisible(),false);await t.shot('16-reload-done')
+    })
+    if(!only||only.includes('conflict'))await visit({},async t=>{
+      const other=JSON.stringify({version:1,data:{values:{'settings-menu.travel':'fly','settings-menu.hints':'never'}}})
+      await t.open('gameplay');await t.click(trip('direct'));assert.equal(await line(t),null)
+      await t.page.evaluate(([k,v])=>localStorage.setItem(k,v),[own,other])
+      await t.click('#settings-tab-display');await t.click(hint('always'))
+      assert.equal(await line(t),first);assert.equal((await t.read()).values['settings-menu.hints'],'always');assert.equal(await t.storage(own),other)
+      await t.shot('16-conflict');await clean(t)
+      // It stays through a restart of the features, with the values in use.
+      await t.press('Escape');await t.press('Escape')
+      await t.page.evaluate(async()=>{walk.things.stop();await walk.things.restart();walk.update(0,true)})
+      await t.open('gameplay');assert.equal(await line(t),first);assert.equal(await travel(t),'direct');assert.equal(await t.storage(own),other)
+      await again(t);assert.equal(await line(t),null);assert.equal(await travel(t),'fly');assert.equal((await t.read()).values['settings-menu.hints'],'never')
+      assert.equal(await t.storage(own),other)
+    })
+    for(const [state,bytes] of [['corrupt','{'],['newer',JSON.stringify({version:9,data:{values:{'settings-menu.travel':'direct'}}})]])if(!only||only.includes(state))await visit({},async t=>{
+      await t.page.evaluate(([k,v])=>localStorage.setItem(k,v),[own,bytes]);await again(t)
+      // The page that wrote the bytes had no record of its own to put over them.
+      assert.equal(await t.storage(own),bytes);assert.equal(await line(t),second);assert.equal(await travel(t),'fly')
+      await t.click(trip('direct'));assert.equal(await travel(t),'direct');assert.equal(await line(t),second);assert.equal(await t.storage(own),bytes)
+      await t.shot('16-'+state);await clean(t)
+      await t.press('Escape');await t.press('Escape')
+      await t.page.evaluate(async()=>{walk.things.stop();await walk.things.restart();walk.update(0,true)})
+      await t.open('gameplay');assert.equal(await travel(t),'direct');assert.equal(await line(t),second);assert.equal(await t.storage(own),bytes)
+    })
+  },
+  async 17(visit){
+    const part=option('part')
+    if(!part||part==='mount')await visit({},async t=>{
+      const box=(id,css)=>t.page.evaluate(([id,css])=>{const n=document.createElement('div');n.id=id;n.style.cssText='position:fixed;z-index:60;background:#1c2928;'+css;document.body.append(n)},[id,css])
+      await t.page.evaluate(async()=>{walk.things.stop();walk.settingsQA.display(false);await walk.things.restart()})
+      await box('host','inset:12px 40px')
+      await t.page.evaluate(()=>{window.left=0;window.mounted=walk.settingsQA.mount(document.querySelector('#host'),()=>{left++})})
+      let r=await t.read()
+      assert(r.mounted&&r.open&&!r.map);assert.equal(r.tabs.length,7);assert.equal(r.focus,'settings-tab-'+r.section)
+      assert.equal(await t.page.locator('#settings-world').count(),0)
+      const labels=[]
+      for(const id of order){await t.click('#settings-tab-'+id);assert.equal((await t.read()).section,id);await t.shot('17-mount-'+id);labels.push(await t.page.locator('#settings-panel-'+id).isVisible())}
+      assert.deepEqual(labels,Array(7).fill(true))
+      await t.click('#settings-tab-graphics');assert.match(await t.page.textContent('#settings-panel-graphics'),/^Nothing to set here yet/)
+      const second=()=>t.page.evaluate(()=>{const n=document.createElement('div');document.body.append(n);const threw=[];for(const f of [()=>walk.settingsQA.mount(n),()=>walk.settingsQA.mountOptions(n,['settings-menu.reduce-motion'])])try{f();threw.push('')}catch(e){threw.push(e.message)}const empty=!n.childElementCount;n.remove();return [threw,empty]})
+      assert.deepEqual(await second(),[['Settings already open','Settings already open'],true])
+      // The first still works, by keys as well, and nothing pressed in it reaches the street.
+      const pose=r.pose
+      await t.click('#settings-tab-gameplay');await t.press('Tab');await t.press('ArrowRight');assert.equal((await t.read()).values['settings-menu.travel'],'direct')
+      await t.click('#settings-tab-gameplay');await t.press('ArrowDown');assert.equal((await t.read()).section,'accessibility');await t.press('ArrowUp')
+      await t.page.focus('#settings-back');for(const key of ['w','ArrowUp',' '])if(key!==' ')await t.page.keyboard.down(key)
+      await t.page.evaluate(()=>{for(let i=0;i<30;i++)walk.update(1/60)});for(const key of ['w','ArrowUp'])await t.page.keyboard.up(key)
+      r=await t.read();assert(!r.map)
+      // The street runs on here, so the standing height may settle by a hair.
+      for(const [i,v] of pose.entries())assert(Math.abs(r.pose[i]-v)<=(i===1?.001:0),'The street moved')
+      await t.click('#settings-tab-controls');await t.click('#settings-settings-menu-controls');await t.press('Escape');assert.equal((await t.read()).page,null);assert.equal(await t.page.evaluate(()=>left),0)
+      await t.press('Escape');assert.equal(await t.page.evaluate(()=>left),1);await t.click('#settings-back');assert.equal(await t.page.evaluate(()=>left),2);assert((await t.read()).open)
+      // Then the picture arrives.
+      await t.click('#settings-tab-graphics');await t.page.evaluate(()=>walk.settingsQA.display(true));await t.frame()
+      assert.equal(await t.page.locator('#settings-world-view').isVisible(),true);await t.click(scale(125));await t.shot('17-mount-picture')
+      assert.deepEqual(await t.page.evaluate(()=>[walk.renderer.domElement.width,walk.settingsQA.renders().count]),[1200,2])
+      await t.click(scale(100))
+      await t.page.evaluate(()=>{mounted.remove();mounted.remove()});r=await t.read()
+      assert(!r.open&&!r.mounted);assert.equal(await t.page.evaluate(()=>document.querySelector('#host').childElementCount),0)
+      await t.page.evaluate(()=>document.querySelector('#host').remove());await t.page.evaluate(()=>walk.update(0,true))
+      await t.open('accessibility');r=await t.read();assert.deepEqual(r.dialogs,['settings-page']);assert.deepEqual(r.card,[40,12,880,516]);await t.shot('17-map-again');await t.press('Escape');await t.press('Escape')
+      // One row alone.
+      await box('host','left:300px;top:150px;width:360px')
+      await t.page.evaluate(()=>{window.mounted=walk.settingsQA.mountOptions(document.querySelector('#host'),['settings-menu.reduce-motion'])});await t.frame()
+      assert.deepEqual(await t.page.evaluate(()=>[...document.querySelectorAll('#settings-page .settings-row')].filter(n=>n.getClientRects().length).map(n=>n.querySelector('[role=radiogroup]').id)),['settings-settings-menu-reduce-motion'])
+      assert.deepEqual(await t.page.evaluate(()=>['settings-tabs','settings-back','settings-reset','settings-heading'].map(id=>!!document.getElementById(id).getClientRects().length)),[false,false,false,false])
+      await t.shot('17-alone');await t.click(still('on'));await t.shot('17-alone-on')
+      assert.equal(JSON.parse(await t.storage(own)).data.values['settings-menu.reduce-motion'],'on')
+      await t.page.evaluate(()=>mounted.remove());await t.page.evaluate(()=>document.querySelector('#host').remove())
+      await t.open('accessibility')
+      assert.deepEqual(await t.page.evaluate(()=>[...document.querySelectorAll('#settings-panel-accessibility .settings-row')].map(n=>n.querySelector('[id^=settings-]').id)),
+        ['settings-subtitles-and-captions-speech','settings-subtitles-and-captions-sounds','settings-settings-menu-subtitle-size-label','settings-subtitles-and-captions-recent','settings-settings-menu-reduce-motion-label'])
+      assert.equal(await t.page.getAttribute(still('on'),'aria-checked'),'true')
+    })
+    if(!part||part==='text')for(const [width,height,touch] of [[960,540,false],[320,480,true],[480,320,true]])if(!option('size')||Number(option('size'))===width)await visit({width,height,touch},async t=>{
+      await t.page.evaluate(k=>localStorage.setItem(k,JSON.stringify({version:1,data:{locale:'fr-CA',text:2,subtitle:1}})),record)
+      await t.page.reload({waitUntil:'commit'});await t.ready();await t.open()
+      assert.equal(await t.page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--ui-text').trim()),'2')
+      const faults=log['text-'+width]={}
+      const inspect=()=>t.page.evaluate(()=>{
+        const cut=[],wide=[],page=document.querySelector('#settings-page'),walker=document.createTreeWalker(page,NodeFilter.SHOW_TEXT)
+        while(walker.nextNode()){
+          const node=walker.currentNode,parent=node.parentElement
+          if(!parent.getClientRects().length||getComputedStyle(parent).visibility==='hidden')continue
+          for(const m of node.data.matchAll(/[^\s-]+-?/g)){
+            const r=document.createRange();r.setStart(node,m.index);r.setEnd(node,m.index+m[0].length)
+            const rects=[...r.getClientRects()].filter(b=>b.width)
+            if(new Set(rects.map(b=>Math.round(b.top))).size>1)cut.push(m[0])
+            const box=page.querySelector('#settings-card').getBoundingClientRect()
+            if(!parent.closest('#settings-tabs')&&rects.some(b=>b.left<box.left-1||b.right>box.right+1))cut.push('outside '+m[0])
+          }
+        }
+        for(const n of page.querySelectorAll('*'))if(n.id!=='settings-tabs'&&n.clientWidth&&n.scrollWidth>n.clientWidth)wide.push([n.id||n.className||n.tagName,n.scrollWidth,n.clientWidth])
+        return {cut,wide}
+      })
+      const reach=async selector=>{
+        await t.page.locator(selector).scrollIntoViewIfNeeded();await t.frame()
+        return t.page.evaluate(s=>{const n=document.querySelector(s),b=n.getBoundingClientRect(),hit=document.elementFromPoint(b.x+b.width/2,b.y+Math.min(b.height,innerHeight)/2);return b.height>=44&&b.width>=44&&b.top>=0&&b.left>=0&&b.right<=innerWidth&&b.bottom<=innerHeight&&(n===hit||n.contains(hit))},selector)
+      }
+      for(const id of order){
+        await t.click('#settings-tab-'+id);await t.shot('17-'+width+'-'+id)
+        const got=await inspect(),room=await t.page.evaluate(id=>document.querySelector('#settings-panel-'+id).clientHeight,id)
+        if(id==='graphics')await t.click(scale(125)).then(async()=>{const more=await inspect();got.cut.push(...more.cut);got.wide.push(...more.wide)})
+        faults[id]={...got,room,reset:await reach('#settings-reset')};await t.shot('17-'+width+'-'+id+'-end');faults[id].back=await reach('#settings-back')
+        const inner={controls:'#settings-settings-menu-controls',accessibility:'#settings-subtitles-and-captions-recent'}[id]
+        if(inner){await t.click(inner);await t.shot('17-'+width+'-'+id+'-page');faults[id+'-page']={...await inspect(),room:1,reset:true,back:await reach('#settings-back')};await t.click('#settings-back')}
+      }
+      const bad=Object.entries(faults).filter(([,f])=>f.cut.length||f.wide.length||!f.reset||!f.back||f.room<1)
+      assert.deepEqual(bad,[],JSON.stringify(bad))
+      // A turn keeps the section, the focus and the first row in view.
+      if(!touch)return
+      await t.click('#settings-tab-accessibility');await t.page.focus(still('device'))
+      const first=()=>t.page.evaluate(()=>{const p=document.querySelector('#settings-panel-accessibility').getBoundingClientRect();return [document.activeElement.id,[...document.querySelectorAll('#settings-panel-accessibility .settings-row')].findIndex(n=>n.getBoundingClientRect().bottom>p.top+1)]})
+      for(const row of [1,3]){
+        await t.page.evaluate(i=>{const p=document.querySelector('#settings-panel-accessibility'),n=p.querySelectorAll('.settings-row')[i];p.scrollTop+=n.getBoundingClientRect().top-p.getBoundingClientRect().top},row);await t.frame();await t.frame()
+        const was=await first();await t.page.setViewportSize({width:height,height:width});await t.frame();const now=await first();await t.shot('17-'+width+'-turned-'+row)
+        await t.page.setViewportSize({width,height});await t.frame();const back=await first()
+        ;(log['turn-'+width]??=[]).push([was,now,back]);assert.equal(was[1],row);assert.deepEqual(now,was);assert.deepEqual(back,was)
+      }
+    })
+  },
+  // --plain measures the scene alone, for a private copy without this feature.
+  async 18(visit){
+    const plain=process.argv.includes('--plain')
+    await visit({},async t=>{
+      const scene=()=>t.page.evaluate(()=>{walk.update(0,true);walk.render();const {calls,triangles}=walk.renderer.info.render;return {calls,triangles}})
+      const memory=async()=>{
+        for(let i=0;i<2;i++)await t.cdp.send('HeapProfiler.collectGarbage')
+        const dom=await t.cdp.send('Memory.getDOMCounters'),gpu=await t.page.evaluate(()=>({...walk.renderer.info.memory}))
+        return {listeners:dom.jsEventListeners,nodes:dom.nodes,geometries:gpu.geometries,textures:gpu.textures}
+      }
+      log.scene=[];for(let i=0;i<5;i++)log.scene.push(await scene())
+      if(plain)return
+      await t.world('18-start',false);await t.world('18-start',true)
+      await t.page.evaluate(()=>{window.slow=[];new PerformanceObserver(l=>{for(const e of l.getEntries())if(['keydown','click'].includes(e.name))slow.push(e.processingEnd-e.processingStart)}).observe({type:'event',durationThreshold:16})})
+      // Each step is one input task with the layout it asks for. A world picture
+      // is drawn after the press, so it is not in these times.
+      const pass=()=>t.page.evaluate(async()=>{
+        const times=[],step=async(name,fn)=>{const at=performance.now();fn();document.querySelector('#settings-card').getBoundingClientRect();times.push([name,performance.now()-at]);await new Promise(r=>requestAnimationFrame(r))}
+        const q=s=>document.querySelector(s)
+        if(q('#overlay').hidden)q('#map').click()
+        await step('open',()=>q('#settings-open').click())
+        for(const tab of document.querySelectorAll('#settings-tabs button'))await step(tab.id.slice(13),()=>tab.click())
+        await step('close',()=>q('#settings-back').click())
+        q('#resume').click()
+        return times
+      })
+      const times=[...await pass()];await t.frame();const early=await memory()
+      for(let i=1;i<50;i++)times.push(...await pass())
+      await t.frame();const late=await memory()
+      const sorted=times.map(r=>r[1]).sort((a,b)=>a-b),at=f=>+sorted[Math.min(sorted.length-1,Math.floor(sorted.length*f))].toFixed(2)
+      log.times={n:sorted.length,median:at(.5),p95:at(.95),most:at(1)}
+      log.each=Object.fromEntries([...new Set(times.map(r=>r[0]))].map(n=>{const v=times.filter(r=>r[0]===n).map(r=>r[1]).sort((a,b)=>a-b);return [n,[+v[v.length>>1].toFixed(2),+v.at(-1).toFixed(2)]]}))
+      log.memory={early,late};log.closed=await scene()
+      // The same by real keys, as the browser itself times them. Quicker ones are not listed.
+      for(let i=0;i<8;i++){await t.open();await t.press('Home');for(let k=0;k<6;k++)await t.press('ArrowDown');await t.press('Escape');await t.press('Escape')}
+      log.real=await t.page.evaluate(()=>{const v=slow.splice(0).sort((a,b)=>a-b);return {listed:v.length,median:v[v.length>>1],most:v.at(-1)}})
+      await t.world('18-end',false);await t.world('18-end',true)
+      log.frames={}
+      for(const n of [100,125,150]){
+        await t.open('graphics');if(n!==100)await t.click(scale(n));await t.press('Escape');await t.press('Escape')
+        log.frames[n]=await t.page.evaluate(()=>{const gl=walk.renderer.getContext(),v=[];for(let i=0;i<300;i++){const at=performance.now();walk.step(1/60);gl.finish();v.push(performance.now()-at)}v.sort((a,b)=>a-b);return {median:+v[150].toFixed(1),p95:+v[285].toFixed(1),size:[gl.drawingBufferWidth,gl.drawingBufferHeight]}})
+      }
+      log.updates=await t.page.evaluate(()=>{const u=walk.things.trace().filter(e=>e.phase==='update');return {all:u.length,mine:u.filter(e=>e.id==='settings-menu').length}})
+      assert(log.times.median<=16&&log.times.p95<=50,JSON.stringify(log.times))
+      for(const k of ['listeners','geometries','textures'])assert(late[k]-early[k]<=2,k+' '+early[k]+' '+late[k])
+      assert(log.updates.all>0);assert.equal(log.updates.mine,0)
+    })
+  },
   // Beyond the numbered checks: other devices, storage lines, late owners and enlarged text.
   async extra(visit){
     await visit({},async t=>{
@@ -817,7 +1101,7 @@ const cases={
       await t.shot('extra-failed')
       t.errors.splice(0,t.errors.length,...t.errors.filter(e=>!/Injected settings fault/.test(e)))
       await t.page.evaluate(()=>{window.refuse=false;lease.remove();applied.length=0})
-      assert.equal((await t.read()).focus,'settings-tab-gameplay')
+      assert.equal((await t.read()).focus,'settings-settings-menu-travel-fly','The next enabled row')
       // A full disk is said plainly, and the choice still holds.
       await t.click('#settings-tab-accessibility')
       await t.page.evaluate(()=>{const set=Storage.prototype.setItem;window.mend=()=>{Storage.prototype.setItem=set};Storage.prototype.setItem=()=>{throw Error('Full')}})

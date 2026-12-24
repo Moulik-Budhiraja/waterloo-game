@@ -9,7 +9,22 @@ export type Display={
   // Travel without the flight.
   setDirect(on:boolean):void
 }
-export const displays=new WeakMap<object,Display>()
+// The title screen can come before the picture, so its arrival is news.
+function hosts(){
+  const found=new WeakMap<object,Display>(),waiting=new WeakMap<object,Set<()=>void>>()
+  function tell(city:object){for(const fn of [...waiting.get(city)??[]])fn()}
+  return {
+    get:(city:object)=>found.get(city),
+    set(city:object,host:Display){found.set(city,host);tell(city)},
+    delete(city:object){if(found.delete(city))tell(city)},
+    watch(city:object,fn:()=>void){
+      const set=waiting.get(city)??new Set()
+      waiting.set(city,set);set.add(fn)
+      return ()=>{set.delete(fn)}
+    }
+  }
+}
+export const displays=hosts()
 
 const scales=[1,1.25,1.5]
 // The largest offered scale within both the player's choice and the device.
@@ -30,14 +45,14 @@ export function worldWindow(host:Display){
   const renders:{width:number,height:number,copied:Copied,preview:[number,number]}[]=[]
   node.id='settings-world';canvas.id='settings-world-view'
   node.append(canvas)
-  let wanted=false,count=0
+  let wanted=false,fresh=false,count=0
   function draw(){
     wanted=false
     const room=node.getBoundingClientRect(),{canvas:from}=host
     if(!room.width||!from.clientWidth)return
     check('render')
     host.render()
-    count++
+    count++;fresh=true
     const ratio=from.width/from.clientWidth
     const box={width:Math.min(320,Math.floor(room.width-2),from.clientWidth),height:Math.min(180,Math.floor(room.height-2),from.clientHeight)}
     const at=centre(from.width,from.height,ratio,box)
@@ -58,7 +73,7 @@ export function worldWindow(host:Display){
       wanted=true
       queueMicrotask(()=>{if(wanted)try{draw()}catch(error){console.error('settings-menu picture',error)}})
     },
-    forget(){wanted=false}}
+    drawn:()=>fresh,forget(){wanted=fresh=false}}
 }
 
 const hint=ref('settings-menu.hints.small')
@@ -71,7 +86,19 @@ function hints(value:Value){
   document.body.classList.toggle('hints-never',value==='never')
 }
 
-export function displayOptions(text:TextService,host:Display|undefined,undo:(fn:()=>void)=>void){
+export function resolutionOption(text:TextService,host:Display,read:(id:string)=>Value|undefined):Option{
+  const id='settings-menu.resolution',large=ref('settings-menu.resolution.large')
+  return {
+    id,section:'graphics',order:10,type:'choice',default:'100',label:ref('settings-menu.resolution.title'),
+    preview:'world',choices:scales.slice(0,host.coarse?2:3).map(scale=>({value:String(scale*100),
+      get label(){return literal(text.format('percent',scale))},
+      disabled:()=>host.scaleLimit()<scale&&scale>1?large:undefined})),
+    note:()=>(read(id)??'100')==='100'?undefined:ref('settings-menu.resolution.note'),
+    apply:value=>host.setScale(Number(value)/100)
+  }
+}
+
+export function displayOptions(undo:(fn:()=>void)=>void){
   const root=document.documentElement,changed=new Set<()=>void>()
   let refused=false,attempt=0
   const missing=()=>!document.fullscreenEnabled||typeof root.requestFullscreen!=='function'
@@ -80,7 +107,7 @@ export function displayOptions(text:TextService,host:Display|undefined,undo:(fn:
   document.addEventListener('fullscreenchange',moved)
   undo(()=>document.removeEventListener('fullscreenchange',moved))
   undo(()=>hints('until'))
-  let refresh=()=>{},shown=():Value|undefined=>'100'
+  let refresh=()=>{}
   const options:Option[]=[{
     id:'settings-menu.full-screen',section:'display',order:10,type:'toggle',default:false,label:ref('settings-menu.full.title'),
     // A layout change is not a forgotten preference, so Restore defaults leaves it.
@@ -102,22 +129,10 @@ export function displayOptions(text:TextService,host:Display|undefined,undo:(fn:
     choices:(['until','always','never'] as const).map(value=>({value,label:ref(`settings-menu.hints.${value}`)})),
     disabled:hintsDisabled,apply:hints
   }]
-  if(host){
-    const large=ref('settings-menu.resolution.large')
-    undo(()=>host.setScale(1))
-    options.push({
-      id:'settings-menu.resolution',section:'graphics',order:10,type:'choice',default:'100',label:ref('settings-menu.resolution.title'),
-      preview:'world',choices:scales.slice(0,host.coarse?2:3).map(scale=>({value:String(scale*100),
-        get label(){return literal(text.format('percent',scale))},
-        disabled:()=>host.scaleLimit()<scale&&scale>1?large:undefined})),
-      note:()=>shown()==='100'?undefined:ref('settings-menu.resolution.note'),
-      apply:value=>host.setScale(Number(value)/100)
-    })
-  }
   return {options,
     // An answer to a request made before Settings closed says nothing later.
     leave(){attempt++;refused=false},
-    bind(update:()=>void,read:(id:string)=>Value|undefined){refresh=update;shown=()=>read('settings-menu.resolution')??'100'}}
+    bind(update:()=>void){refresh=update}}
 }
 
 // A copy of the strip shown in play. It fades once after a choice, late enough to be seen first.

@@ -13,6 +13,8 @@ export const settingsMessages=[
   setting('screen.unread',{},'Older settings could not be read. Defaults are in use, and changes last until you close the game.',
     'Les anciens réglages n’ont pas pu être lus. Les réglages par défaut sont utilisés et vos changements durent jusqu’à la fermeture du jeu.'),
   setting('screen.undo',{},'Undo','Annuler'),
+  setting('reload.note',{},'Takes effect after a reload','Prend effet après un rechargement'),
+  setting('reload.now',{},'Reload now','Recharger maintenant'),
   setting('section.display',{},'Display','Affichage'),
   setting('section.graphics',{},'Graphics','Graphismes'),
   setting('section.controls',{},'Controls','Commandes'),
