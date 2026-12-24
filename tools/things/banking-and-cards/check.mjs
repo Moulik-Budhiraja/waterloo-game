@@ -1,4 +1,4 @@
-// From source: node tools/things/banking-and-cards/check.mjs 1 ../proof
+// From source: node tools/things/banking-and-cards/check.mjs 2 ../proof (1 runs milestone 1 alone)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join,sep,dirname,extname} from 'node:path'
@@ -8,7 +8,8 @@ import {chromium} from 'playwright-core'
 import {catalogSource,catalogPlugin} from '../feature-modules/catalog.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 
-assert.equal(process.argv[2],'1','Only milestone 1 is built')
+const milestone=Number(process.argv[2])
+assert([1,2].includes(milestone),'Milestones 1 and 2 are built')
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -35,10 +36,10 @@ async function bundle(plugin){
 }
 const files=await bundle(alias),shipped=await bundle(catalogPlugin())
 const origin='http://127.0.0.1/?qa',noon=Date.parse('2026-12-19T17:00:00Z'),results={}
-const browser=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
+const browser=await chromium.launch({channel:process.env.CHANNEL??'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
 
 async function visit(name,options,run){
-  if(only&&!only.test(name))return
+  if(only&&!only.test(name)||milestone===1&&/^[5-9]/.test(name))return
   const context=await browser.newContext({viewport:{width:960,height:540},deviceScaleFactor:1}),started=Date.now()
   try{
     const page=await context.newPage(),errors=[],code=options.shipped?shipped:files
@@ -315,6 +316,243 @@ try{
     assert(middle(r.batches)<=8,String(middle(r.batches)))
     return {draw:r.first,batches:r.batches.map(b=>b[0]),median:middle(r.batches),cashProjection:middle(r.legacy),timerStep:Math.min(...r.steps)}
   })
+  for(const kind of ['debit','credit'])await visit('5-taps-'+kind,{chequing:100000},async page=>{
+    const r=await page.evaluate(kind=>{
+      const p=walk.bankProbe,n=(cents,q)=>p.pay(cents,{kind,...q}),left=()=>kind==='debit'?p.inspect().chequing:p.line('credit').room
+      const rows=[n(25000),n(25000),n(1)],mid=left(),wrong=n(25001,{entry:'insert',proof:'pin:wrong'}),pin=n(25001,{entry:'insert'}),after=left()
+      const over=n(25001),last=n(24999),dry=n(1),end=left()
+      // One cent and then two, at 49,999 tapped.
+      const edge=kind==='credit'?[n(25000),n(2),n(1)]:[]
+      return {rows,mid,wrong,pin,after,over,last,dry,end,edge,shop:p.economy.balance(p.till)}
+    },kind)
+    const start=kind==='debit'?100000:200000
+    assert.deepEqual(r.rows.map(x=>x.reason??x.status),['committed','committed','pin-required'])
+    assert.equal(r.mid,start-50000);assert.equal(r.wrong.reason,'pin');assert.equal(r.pin.status,'committed')
+    assert.equal(r.after,start-75001);assert.equal(r.over.reason,'pin-required');assert.equal(r.last.status,'committed')
+    if(kind==='debit'){
+      assert.equal(r.end,0);assert.equal(r.dry.reason,'insufficient');assert.equal(r.dry.quote.tap,25000);assert.equal(r.shop,100000)
+    }else assert.deepEqual([r.dry.status,...r.edge.map(x=>x.reason??x.status)],['committed','committed','pin-required','pin-required'])
+    return {after:r.after,end:r.end}
+  })
+  await visit('5-stock',{chequing:5000},async page=>{
+    const a=await page.evaluate(()=>{
+      const p=walk.bankProbe,missing=p.pay(300,{before:(_,n)=>p.spoil(n)}),before=p.inspect()
+      const sale=p.pay(300,{unit:2})
+      return {missing,before,sale,after:p.inspect().chequing}
+    })
+    assert.equal(a.missing.quote.status,'ready');assert.equal(a.missing.reason,'stock')
+    money(a.before,{chequing:5000,receipts:0});assert.equal(a.before.data.outcomes.length,0)
+    assert.equal(a.sale.status,'committed');assert.equal(a.after,4700);return a.missing.reason
+  })
+  await visit('5-replay',{chequing:5000},async(page,reload)=>{
+    const a=await page.evaluate(()=>{const p=walk.bankProbe,sale=p.pay(300);walk.things.flush();return {sale,owner:p.owner(p.item(1))}})
+    assert.deepEqual([a.sale.status,a.sale.repeat,a.owner],['committed','duplicate','player'])
+    await reload()
+    const b=await page.evaluate(({sale})=>{
+      const p=walk.bankProbe,direct=p.service.outcome(sale.terms),again=p.pay(300,{serial:1})
+      return {direct,again,owner:p.owner(p.item(1)),after:p.inspect(),shop:p.economy.balance(p.till)}
+    },a)
+    assert.equal(b.direct.status,'duplicate');assert.deepEqual(b.direct.receipt,a.sale.receipt);assert.equal(b.again.status,'duplicate')
+    assert.equal(b.owner,'player');money(b.after,{chequing:4700,receipts:1});assert.equal(b.shop,300)
+    return b.after.chequing
+  })
+  await visit('6-stolen',{},async(page,reload)=>{
+    const a=await page.evaluate(()=>{
+      const p=walk.bankProbe,id=p.card('p0001'),tap=(cents,q)=>p.pay(cents,{who:'p0001',...q})
+      p.fund('p0001',10000)
+      const theft=p.steal(id),access=p.access('player',id),paid=tap(2500),victim=p.economy.balance(p.chequing('p0001')),shop=p.economy.balance(p.till)
+      const uses=p.inspect().data.outcomes,lock=p.control({type:'lock',card:id},'p0001'),shut=tap(1)
+      const unlock=p.control({type:'unlock',card:id},'p0001')
+      const cancelled=tap(100,{before:()=>p.control({type:'cancel',card:id},'p0001')})
+      walk.things.flush()
+      return {theft,access,paid,victim,shop,uses,lock,shut,unlock,cancelled}
+    })
+    assert.equal(a.theft,'committed');assert.deepEqual([a.access.physical,a.access.permission],[true,false])
+    assert.equal(a.paid.status,'committed');assert.equal(a.victim,7500);assert.equal(a.shop,2500)
+    assert.equal(a.uses.length,1)
+    assert.deepEqual([a.uses[0].unlawful,a.uses[0].case,a.uses[0].terms.actor,a.uses[0].terms.owner,a.uses[0].terms.cents,a.uses[0].terms.terminal],
+      [true,'theft-1','player','p0001',2500,'market'])
+    // Nothing the bearer gets back can show what the owner has.
+    assert(!('available' in a.paid.quote)&&!('receipt' in a.paid)&&!JSON.stringify(a.paid).includes('7500'))
+    assert.deepEqual([a.lock.status,a.shut.reason,a.unlock.status],['locked','card','active'])
+    assert.equal(a.cancelled.quote.status,'ready');assert.equal(a.cancelled.reason,'card')
+    await reload()
+    const b=await page.evaluate(()=>{
+      const p=walk.bankProbe,id=p.card('p0001'),pay=q=>p.pay(1,{who:'p0001',...q})
+      const dead=[pay(),pay({entry:'insert'})],next=p.control({type:'replace',card:id},'p0001'),old=pay({entry:'insert'})
+      return {dead,next,old,fresh:p.pay(1,{who:'p0001',actor:'p0001',issue:2,serial:2}),card:p.card('p0001','debit',2),
+        thief:p.access('player',p.card('p0001','debit',2)).physical,victim:p.economy.balance(p.chequing('p0001'))}
+    })
+    assert.deepEqual(b.dead.map(x=>x.reason),['card','card']);assert.deepEqual([b.next.status,b.next.card],['active',b.card])
+    assert.equal(b.old.reason,'card');assert.equal(b.fresh.status,'committed');assert.equal(b.thief,false);assert.equal(b.victim,7499)
+    return {victim:b.victim,uses:a.uses.length}
+  })
+  await visit('6-sealed',{},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe,id=p.card('p0001')
+      p.fund('p0001',10000)
+      const custody=p.seal('p0001')
+      return {custody,access:p.access('player',id).physical,tap:p.pay(2500,{who:'p0001'}),victim:p.economy.balance(p.chequing('p0001'))}
+    })
+    assert.deepEqual(r.custody,['committed','committed']);assert.equal(r.access,false);assert.equal(r.tap.reason,'card');assert.equal(r.victim,10000)
+    return r.tap.reason
+  })
+  await visit('6-credit',{},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe,id=p.card('p0001','credit'),theft=p.steal(id),paid=p.pay(2500,{who:'p0001',kind:'credit'}),owed=p.line('credit','p0001')
+      const n=p.inspect().data.outcomes[0].sequence
+      const back=(serial,cents)=>p.service.refund({producer:'market-refund',serial,merchant:'market',actor:'market',proof:'pin:market',sale:n,cents,
+        delivery:p.basket(1,cents,'market','player')})
+      const first=back(1,2500),after=p.line('credit','p0001')
+      return {theft,paid,owed,first,after,again:back(1,2500),more:back(2,1),shop:p.economy.balance(p.till),item:p.owner(p.item(1))}
+    })
+    assert.equal(r.theft,'committed');assert.equal(r.paid.status,'committed');assert.deepEqual([r.owed.principal,r.owed.room],[2500,197500])
+    assert.equal(r.first.status,'committed');assert.deepEqual([r.after.principal,r.after.room],[0,200000])
+    assert.equal(r.again.status,'duplicate');assert.equal(r.more.status,'refused');assert.equal(r.shop,0);assert.equal(r.item,'market')
+    return {owed:r.owed.principal,room:r.owed.room,after:r.after.principal}
+  })
+  await visit('7-transfers',{chequing:300001},async(page,reload)=>{
+    const a=await page.evaluate(()=>{
+      const p=walk.bankProbe,send=cents=>p.remote({kind:'send',cents,alias:'p5@campus'}),over=send(300001),one=send(299999),two=send(2),three=send(1)
+      walk.things.flush()
+      return {over,one,two,three,after:p.inspect(),friend:p.economy.balance(p.chequing('p0005'))}
+    })
+    assert.deepEqual([a.over.reason,a.one.status,a.two.reason,a.three.status],['limit','committed','daily','committed'])
+    assert.deepEqual(a.one.quote.recipient.name,'Resident five');assert.equal(a.one.quote.recipient.institution,'grand')
+    money(a.after,{chequing:1,receipts:2});assert.equal(a.friend,300000);assert.equal(a.after.events.length,2)
+    await reload()
+    const b=await page.evaluate(()=>{
+      const p=walk.bankProbe,late=[]
+      p.service.watch('p0005',e=>late.push([e.kind,e.cents,e.from]))
+      const again=p.remote({kind:'send',cents:1,alias:'p5@campus'},{serial:2}),friend=p.economy.balance(p.chequing('p0005')),mine=p.inspect().events.length
+      const own=p.remote({kind:'move',cents:1},{serial:3})
+      return {late,again,friend,mine,own,after:p.inspect()}
+    })
+    assert.deepEqual(b.late,[['receive',299999,'player'],['receive',1,'player']]);assert.equal(b.mine,0)
+    assert.equal(b.again.status,'duplicate');assert.equal(b.friend,300000)
+    assert.equal(b.own.status,'committed');money(b.after,{chequing:0,savings:1})
+    return {friend:b.friend,notices:[a.after.events.length,b.late.length]}
+  })
+  for(const [name,want] of [['self','self'],['missing','recipient'],['reassigned','recipient']])await visit('7-alias-'+name,{chequing:500},async page=>{
+    const r=await page.evaluate(name=>{
+      const p=walk.bankProbe,s=p.phone(),alias={self:'player',missing:'nobody',reassigned:'p5@campus'}[name]
+      const quote=s.preview({producer:'probe',serial:1,kind:'send',cents:100,alias})
+      if(name==='reassigned')p.names([{alias,person:'p0001'}])
+      const result=s.contact()
+      return {quote,result,after:p.inspect(),others:['p0001','p0005'].map(w=>p.economy.balance(p.chequing(w)))}
+    },name)
+    assert.equal(r.quote.status,name==='reassigned'?'ready':'refused');assert.equal(r.result.reason,want)
+    money(r.after,{chequing:500,receipts:0});assert.deepEqual(r.others,[0,0]);return r.result.reason
+  })
+  await visit('7-bill-and-order',{chequing:500},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe,bill=p.bill(500),paid=p.remote({kind:'bill',cents:300,bill:bill.id}),after=p.inspect().chequing
+      const rest=p.economy.obligations('landlord').find(b=>b.id===bill.id).remaining
+      const s=p.phone(),grant=s.authorize({card:p.card('player'),merchant:'market',order:'web-1',cents:100})
+      const order=q=>p.service.order({producer:'web',serial:1,merchant:'market',order:'web-1',cents:100,delivery:p.basket(1,100),...q},grant)
+      const wrong=order({merchant:'other'}),held=p.inspect().chequing,right=order(),again=order(),second=order({serial:2})
+      s.end()
+      return {bill,paid,after,rest,wrong,held,right,again,second,end:p.inspect().chequing,item:p.owner(p.item(1)),shop:p.economy.balance(p.till)}
+    })
+    assert.equal(r.paid.status,'committed');assert.deepEqual([r.after,r.rest],[200,200])
+    assert.equal(r.wrong.reason,'grant');assert.equal(r.held,200);assert.equal(r.right.status,'committed')
+    assert.deepEqual([r.again.status,r.second.reason,r.end,r.item,r.shop],['duplicate','grant',100,'player',100])
+    return [r.after,r.rest,r.end]
+  })
+  await visit('8-overdraft',{chequing:100},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe,off=p.pay(101,{entry:'insert'}),on=p.control({type:'overdraft',on:true})
+      const over=p.pay(50101,{entry:'insert'})
+      p.fault('issuer');const failed=p.pay(50100,{entry:'insert'}),kept=[p.inspect().chequing,p.line('overdraft').principal,p.owner(p.item(1))];p.release('issuer')
+      const paid=p.pay(50100,{entry:'insert'}),after=[p.inspect().chequing,p.line('overdraft')]
+      p.day('2026-12-20');const night=p.line('overdraft')
+      p.fund('player',50030,'/repay');const none=[0,50031].map(cents=>p.remote({kind:'repay',cents,line:'overdraft'}).quote.reason)
+      const repaid=p.remote({kind:'repay',cents:50030,line:'overdraft'}),end=[p.inspect().chequing,p.line('overdraft')]
+      return {off,on,over,failed,kept,none,paid,after,night,repaid,end}
+    })
+    assert.equal(r.off.reason,'insufficient');assert.equal(r.over.reason,'insufficient');assert.equal(r.paid.status,'committed')
+    assert.deepEqual([r.after[0],r.after[1].principal,r.after[1].room],[0,50000,0]);assert.deepEqual([r.night.principal,r.night.interest],[50000,30])
+    assert.equal(r.failed.status,'refused');assert.deepEqual(r.kept,[100,0,'market']);assert.deepEqual(r.none,['invalid','excess'])
+    assert.equal(r.repaid.status,'committed');assert.deepEqual([r.end[0],r.end[1].principal,r.end[1].interest,r.end[1].room],[0,0,0,50000])
+    return {interest:r.night.interest,room:r.end[1].room}
+  })
+  await visit('8-savings',{savings:18250},async(page,reload)=>{
+    const a=await page.evaluate(()=>{
+      const p=walk.bankProbe,held=()=>{const v=p.profile().accounts[1].cents;return v}
+      p.day('2026-12-20');const one=held()
+      p.day('2026-12-21');p.fault('issuer');const failed=held(),blocked=p.remote({kind:'move',cents:1,account:p.savings})
+      const other=p.phone('p0001');other.end()
+      p.release('issuer');const two=held()
+      p.day('2026-12-19','12:00');held();p.day('2026-12-21');const rewound=held()
+      walk.things.flush()
+      return {one,failed,blocked:blocked.quote.reason,two,rewound,row:p.inspect().data.accruals.find(a=>a.person==='player'&&a.kind==='savings')}
+    })
+    assert.deepEqual([a.one,a.failed,a.blocked,a.two,a.rewound,a.row.rest],[18251,18251,'closing',18252,18252,200])
+    await reload()
+    const b=await page.evaluate(()=>{const p=walk.bankProbe;p.day('2026-12-21');return p.profile().accounts[1].cents})
+    assert.equal(b,18252);return [a.one,a.failed,a.two,b]
+  })
+  await visit('8-carry',{savings:18249},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe,row=()=>p.inspect().data.accruals.find(a=>a.person==='player'&&a.kind==='savings'),look=()=>[p.profile().accounts[1].cents,row().rest]
+      p.day('2026-12-20');const first=look();p.day('2026-12-21');const second=look()
+      p.remote({kind:'move',cents:second[0],account:p.savings});p.day('2026-12-25')
+      return {first,second,zero:look()}
+    })
+    // The fraction joins the next night and then waits unchanged while the account is empty.
+    assert.deepEqual([r.first,r.second,r.zero],[[18249,3649800],[18250,3649600],[0,3649600]]);return r.second
+  })
+  await visit('8-full',{limit:true},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe,L=1e12,row=()=>p.inspect().data.accruals.find(a=>a.person==='player'&&a.kind==='savings')
+      p.mint(L);const moved=p.remote({kind:'move',cents:L})
+      p.day('2026-12-20');const full=p.profile().accounts[1].cents,waiting=row().unposted
+      const out=p.remote({kind:'move',cents:2e8,account:p.savings})
+      p.day('2026-12-21')
+      return {moved:moved.status,full,waiting,out:out.status,end:p.profile().accounts[1].cents,left:row().unposted??null}
+    })
+    assert.deepEqual(r,{moved:'committed',full:1e12,waiting:'54794520',out:'committed',end:1e12-2e8+54794520+54783562,left:null});return r.waiting
+  })
+  await visit('9-credit',{},async(page,reload)=>{
+    const a=await page.evaluate(()=>{
+      const p=walk.bankProbe,paid=p.pay(36500,{kind:'credit',entry:'insert'}),at=(d,t)=>{p.day(d,t);return p.line('credit')}
+      const rows=[p.line('credit'),at('2027-01-01'),at('2027-01-21','23:59'),at('2027-01-22')],refused=p.pay(1,{kind:'credit'})
+      rows.push(at('2027-01-23'));const carried=p.inspect().data.accruals.find(a=>a.person==='player'&&a.kind==='credit').rest
+      rows.push(at('2027-01-24'));walk.things.flush()
+      return {paid,rows,refused,carried,notices:p.inspect().events.filter(e=>['statement','overdue'].includes(e.kind)).map(e=>[e.kind,e.cents,e.date])}
+    })
+    assert.equal(a.paid.status,'committed');assert.equal(a.rows[0].room,163500);assert.equal(a.rows[1].statement,36500)
+    assert.deepEqual(a.rows.map(r=>r.interest),[0,0,0,0,19,39]);assert.deepEqual(a.rows.map(r=>r.overdue),[false,false,false,true,true,true])
+    assert.equal(a.refused.reason,'overdue');assert.equal(a.carried,3613500)
+    assert.deepEqual(a.notices,[['statement',36500,'2027-01-01'],['overdue',36500,'2027-01-22']])
+    await reload()
+    const b=await page.evaluate(()=>{const p=walk.bankProbe;p.day('2027-01-24');return [p.line('credit').interest,p.line('credit').principal]})
+    assert.deepEqual(b,[39,36500]);return a.rows.map(r=>r.interest)
+  })
+  await visit('9-paid',{chequing:36500},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe
+      p.pay(36500,{kind:'credit',entry:'insert'});p.day('2027-01-21','23:59')
+      const paid=p.remote({kind:'repay',cents:36500,line:'credit'})
+      p.day('2027-01-24');return {paid:paid.status,line:p.line('credit'),after:p.inspect()}
+    })
+    assert.equal(r.paid,'committed');assert.deepEqual([r.line.interest,r.line.principal,r.line.room],[0,0,200000]);money(r.after,{chequing:0});return r.line.room
+  })
+  await visit('9-skip',{},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe
+      p.pay(36500,{kind:'credit',entry:'insert'});p.day('2027-01-24')
+      return {line:p.line('credit'),rest:p.inspect().data.accruals.find(a=>a.person==='player'&&a.kind==='credit').rest}
+    })
+    assert.deepEqual([r.line.interest,r.rest],[39,3577000]);return r.line.interest
+  })
+  await visit('9-line',{},async page=>{
+    const r=await page.evaluate(()=>{
+      const p=walk.bankProbe,n=cents=>p.pay(cents,{kind:'credit',entry:'insert'})
+      return {over:n(200001),full:n(200000),line:p.line('credit')}
+    })
+    assert.equal(r.over.reason,'insufficient');assert.equal(r.full.status,'committed');assert.deepEqual([r.line.principal,r.line.room],[200000,0]);return r.line.room
+  })
   // The normal catalogue: no probe, so the machines exist and refuse until a reader is attached.
   await visit('0-shipped',{shipped:true},async(page,reload)=>{
     const look=()=>page.evaluate(()=>{
@@ -324,7 +562,7 @@ try{
         opened:read('economy').journal.filter(r=>r.request.input.producer.startsWith('banking-and-cards/open/')).length,probe:!!walk.bankProbe}
     })
     const first=await look()
-    assert.deepEqual(first,{cash:45,sources:[['campus',1],['player',1]],people:['player'],cards:['awaiting'],opened:13,probe:false})
+    assert.deepEqual(first,{cash:45,sources:[['campus',1],['player',1]],people:['player'],cards:['awaiting','awaiting'],opened:13,probe:false})
     assert.equal(await page.evaluate(()=>!!walk.city.state.purchase('coffee')),true)
     await reload()
     const second=await look()

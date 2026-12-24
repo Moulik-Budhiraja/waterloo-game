@@ -248,11 +248,31 @@ export function connect(ctx:Context,policy:Policy){
   const service={
     ...market,
     // A bank moves its own float and settlement for a customer in one posting.
-    // Its single binding decides authority for its own transfers and nothing else.
+    // Its single binding decides authority for its own postings and nothing else.
     bindBank(allow:Authorize){
       live();check(!bankBound,'duplicate')
       bankBound=true
-      return {transfer:(input:Transfer)=>{check(bankBound,'unbound');return run({kind:'transfer',input},allow)},
+      const bound=()=>check(bankBound,'unbound')
+      return {transfer:(input:Transfer)=>{bound();return run({kind:'transfer',input},allow)},
+        pay:(input:Base & {value:Extract<Operation,{type:'pay'}>['value']})=>{
+          bound()
+          const {value,...envelope}=input
+          return run({kind:'business',input:{...envelope,op:{type:'pay',value}}},allow)
+        },
+        /** Post a run of interest closes together, or none of them. */
+        batch(requests:Receipt['request'][]){
+          bound();live()
+          if(busy)return {status:'busy',durability}
+          if(protectedRead||durability==='conflict')return {status:'protected',durability}
+          busy=true
+          try{
+            const draft=new Ledger(ledger.save()),rows=requests.map(q=>draft.post(q,allow))
+            check(rows.every(r=>!r.duplicate),'conflict')
+            ledger=draft;ctx.checkpoint()
+            for(const {receipt} of rows)emit(receipt)
+            return {status:'committed',durability}
+          }catch(error){return {status:error instanceof Error?error.message:'invalid',durability}}finally{busy=false}
+        },
         release(){bankBound=false}}
     },
     settle(input:Base & {value:Extract<Operation,{type:'sale'}>['value']}){

@@ -10,7 +10,9 @@ const prefix='waterloo.thing.1.',thing='banking-and-cards'
 const centre='laurel-slc-atm-2',left='laurel-slc-atm-1',teller='offsite-teller-1'
 const operator=()=>options.operator??'laurel-ledger'
 const savings=account('player','savings','banking-and-cards:player')
-const card=who=>itemId(thing,key('debit',who),1)
+const card=(who,kind='debit',issue=1)=>itemId(thing,key(kind,who),issue)
+const chequing=who=>who==='player'?bank:account(who,'chequing',thing+':'+who)
+const till=account('market','till','counter')
 const state={clock:Date.parse('2026-12-19T17:00:00Z'),faults:new Set(),events:[],writes:[],bindings:0,trace:[]}
 let service,economy,inventory,store,held,detach,world,save,serial=0
 const backend={
@@ -26,12 +28,13 @@ const backend={
 function reach({actor,terminal}){
   if(state.faults.has('glass'))return 'glass'
   if(state.faults.has('level'))return 'level'
-  if(actor!=='player'||terminal===teller)return true
-  const row=campus.locations.find(l=>l.id===terminal).reader,room=world.rooms.active
+  if(actor!=='player'||terminal===teller||terminal==='phone')return true
+  // The shop's reader stands where the middle machine is.
+  const row=campus.locations.find(l=>l.id===(terminal==='market'?centre:terminal)).reader,room=world.rooms.active
   if(room?.l.b.ref!==row.room||room.level!==row.level)return 'level'
   const [x,z]=room.world(row.x,row.z)
   // The second machine is a registered fixture beside the player's one.
-  return Math.hypot(world.player.x-x,world.player.z-z)<=(terminal===centre?1.5:2.6)||'reach'
+  return Math.hypot(world.player.x-x,world.player.z-z)<=(terminal===left?2.6:1.5)||'reach'
 }
 const provider={
   status:()=>state.faults.has('reader')?'reader':state.faults.has('closed')?'closed':true,
@@ -47,6 +50,82 @@ function attach(){
       level:0,entrance:'offsite',services:['deposit','withdraw']}],
     provider})
 }
+// One shop, a phone session and a credit union customer, used from milestone 2.
+const names=[{alias:'p5@campus',person:'p0005',name:'Resident five'}]
+let contacts
+function market(){
+  if(economy.balance(till)==='missing')economy.open({producer:'market-open',serial:1,actor:'world',reason:'opening',place:'offsite',instant:state.clock,id:till,cents:0})
+  service.register('market',1,{networks:[{id:'grand',name:'Grand fixture credit union',kind:'credit-union'}],
+    people:[{id:'p0005',age:30,institution:'grand',branch:'laurel-slc'}],merchants:[{id:'market',till}],remotes:['phone'],provider})
+  contacts=service.register('contacts',1,{contacts:names})
+}
+function custody(producer,actor,change){
+  const q={producer,serial:inventory.serial(producer),actor,minute:Math.floor(state.clock/60000),changes:[change],expected:{}}
+  return inventory.commit({...q,expected:inventory.preview(q).expected}).status
+}
+const item=n=>itemId('market','basket',n)
+/** An order for one unit on the shelf, or the same unit handed back when the buyer sells it. */
+function basket(n,cents,buyer='player',seller='market'){
+  if(!inventory.get(item(n)))custody('market','market',{id:item(n),kind:'issue',owner:'market',
+    def:{kind:'basket',mass:500,size:[200,200,200]},place:{anchor:'market shelf',offsite:true}})
+  const q={producer:'market',serial:inventory.serial('market'),actor:seller,minute:Math.floor(state.clock/60000),expected:{},receipt:'economy',
+    sale:{seller,buyer,currency:'CAD',cents},changes:[{id:item(n),kind:'sell',place:{anchor:'market counter',offsite:true}}]}
+  return {...q,expected:inventory.preview(q).expected}
+}
+/** down, preview, hold, contact, repeat, release at the shop's reader. */
+function pay(cents,q={}){
+  const {actor='player',entry='tap',kind='debit',who='player',issue=1,proof,unit=q.serial??serial+1,before}=q,id=card(who,kind,issue)
+  const s=service.begin({actor,terminal:'market',card:id,entry,proof:proof??'pin:'+id})
+  if(!s.session)return {status:'refused',reason:s.status}
+  const n=q.serial??serial+1,delivery=basket(unit,cents,actor)
+  const quote=s.session.preview({producer:'probe',serial:n,kind:'purchase',cents,order:'order '+n,delivery})
+  before?.(s.session,n)
+  const result=s.session.contact(),repeat=s.session.contact()
+  s.session.release()
+  if(result.status==='committed')serial=n
+  return {...result,quote,repeat:repeat.status}
+}
+function phone(owner='player',actor=owner){return service.begin({actor,owner,terminal:'phone',proof:'pin:'+owner}).session}
+function remote(ask,q={}){
+  const s=phone(q.owner),n=q.serial??serial+1
+  const quote=s.preview({producer:'probe',serial:n,...ask}),result=s.contact()
+  s.end()
+  if(result.status==='committed')serial=n
+  return {...result,quote}
+}
+function control(change,owner){const s=phone(owner),r=s.control(change);s.end();return r}
+function profile(who='player'){const s=phone(who),p=service.profile(who,s.grant);s.end();return p}
+const line=(kind,who)=>profile(who).borrowing.find(l=>l.line===kind)
+function bill(cents){
+  const landlord=account('landlord','till','rent')
+  const say={actor:'landlord',place:'offsite',reason:'rent',instant:state.clock}
+  economy.open({...say,actor:'world',producer:'rent-open',serial:1,id:landlord,cents:0})
+  const revision=id=>[id,economy.wallet(JSON.parse(id)[0]).find(p=>p.id===id).revision]
+  const r=economy.issue({...say,producer:'rent',serial:1,expected:[revision(landlord),revision(bank)],
+    value:{creditor:landlord,debtor:bank,event:'rent',due:state.clock,city:'Waterloo',charge:{cents}}})
+  return {id:r.receipt?.invoiceIds[0],status:r.status}
+}
+const m2={till,card,chequing,item,basket,pay,phone,remote,control,profile,line,bill,
+  steal:id=>custody(thing,'player',{id,kind:'take',case:'theft-1',location:'laurel-slc',place:{actor:'player',slot:'right'}}),
+  /** The whole wallet is taken and then sealed as evidence in the player's pocket. */
+  seal(who){
+    const id=walletId(who),place={actor:'player',slot:'pocket2'}
+    return [custody('resident-model','player',{id,kind:'take',case:'theft-2',location:'laurel-slc',place}),
+      custody('resident-model','player',{id,kind:'seize',case:'theft-2',place})]
+  },
+  access:(actor,id)=>inventory.access(actor,id,JSON.parse(service&&save().cards.find(c=>c.id===id).account)[2],'pay',{minute:Math.floor(state.clock/60000)}),
+  spoil:n=>custody('market','market',{id:item(n),kind:'retire',cause:'spoiled'}),
+  owner:id=>inventory.get(id)?.owner,
+  fund(who,cents,n){fund(chequing(who),cents,n)},
+  /** A whole ledger's worth of money, issued by a counterparty outside the city. */
+  mint(cents){
+    const from=account('probe','clearing','mint'),say={place:'offsite',reason:'fixture opening',instant:state.clock}
+    economy.open({...say,producer:'mint',serial:1,actor:'world',id:from,cents:0})
+    return economy.transfer({...say,producer:'mint',serial:2,actor:'probe',legs:[{id:from,cents:-cents,revision:0},
+      {id:bank,cents,revision:economy.wallet('player').find(p=>p.id===bank).revision}]}).status
+  },
+  names(rows){contacts();if(rows)contacts=service.register('contacts '+rows[0].person,1,{contacts:rows})},
+  day(date,time='00:00'){state.clock=Date.parse(date+'T'+time+':00-05:00')}}
 function open(q={}){
   const {actor='player',terminal=centre,proof}=q
   return service.begin({actor,terminal,...(terminal===teller?{owner:actor}:{card:card('player')}),
@@ -71,15 +150,15 @@ function input(kind,cents,q={}){
   state.trace.push(steps)
   return {...result,quote,repeat,steps}
 }
-function fund(to,cents){
+function fund(to,cents,n=''){
   if(!cents)return
-  const from=account('probe','chequing','fund/'+to)
+  const from=account('probe','chequing','fund/'+to+n)
   const ok=r=>{if(r.status!=='committed')throw Error('fund '+r.status)}
   const say={place:'offsite',reason:'fixture opening',instant:state.clock}
-  ok(economy.open({...say,producer:'probe-open/'+to,serial:1,actor:'world',id:from,cents}))
-  ok(economy.transfer({...say,producer:'probe-fund/'+to,serial:1,actor:'probe',legs:[
+  ok(economy.open({...say,producer:'probe-open/'+to+n,serial:1,actor:'world',id:from,cents}))
+  ok(economy.transfer({...say,producer:'probe-fund/'+to+n,serial:1,actor:'probe',legs:[
     {id:from,cents:-cents,revision:1,credential:'probe'},
-    {id:to,cents,revision:economy.wallet('player').find(p=>p.id===to).revision}]}))
+    {id:to,cents,revision:economy.wallet(JSON.parse(to)[0]).find(p=>p.id===to).revision}]}))
 }
 function inspect(){
   const box=(t,network)=>['till:'+t,'chequing:settlement:'+t,'chequing:fees:'+t].map(k=>{
@@ -95,7 +174,7 @@ function inspect(){
     status:{bank:store.snapshot(thing).status,economy:store.snapshot('economy').status},
     events:structuredClone(state.events),writes:state.writes.length,bindings:state.bindings,data:save?.()}
 }
-window.controller={state,centre,left,teller,bank,savings,open,input,inspect,
+window.controller={...m2,state,centre,left,teller,bank,savings,open,input,inspect,
   get service(){return service},get economy(){return economy},
   fault(name){
     if(name==='hold'){
@@ -128,14 +207,14 @@ export function overlay(entries){
       world=ctx;store=ctx.get('save-state');inventory=ctx.get('inventory-and-ownership');economy=ctx.get('economy')
       const fresh=store.snapshot('economy').status==='empty'
       inventory.adopt({people:['player','p0001','p0005'],marks:[],items:[]})
-      const instance=createBanking(ctx,{now:()=>state.clock})
+      const instance=createBanking(ctx,{now:()=>state.clock,allow:()=>!state.faults.has('issuer')})
       if(held&&!held.used){
         held.used=true;held.started.resolve(instance.service)
         await held.end.promise
         ctx.signal.throwIfAborted()
       }
       service=instance.service;save=instance.save
-      attach()
+      attach();market()
       service.register('people',1,{people:[player,{id:'p0001',age:30,institution:'laurel-ledger',branch:'laurel-slc'}]})
       if(fresh)fund(bank,options.chequing),fund(savings,options.savings)
       state.bindings++

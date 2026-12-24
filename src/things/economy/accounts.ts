@@ -1,4 +1,4 @@
-import {canonical,owner,Shortfall,type Envelope,type Ledger,type Leg,type Authorize} from './ledger.ts'
+import {canonical,owner,Shortfall,type Envelope,type Ledger,type Leg,type Authorize,type Transfer} from './ledger.ts'
 import {validRow,amount,check,text,round,prices,type Quote,type Key,type Row} from './prices.ts'
 import {boundary,key,integer,iso,day} from '../game-clock/calendar.ts'
 import type {Request} from '../inventory-and-ownership/index.ts'
@@ -271,4 +271,46 @@ export function prepare(l:Ledger,c:Command,authorize:Authorize){
     default:throw Error('invalid')
   }
   return {book:b,legs,gross}
+}
+
+/** What a bank adds to a transfer: money it lends, debts it collects and a sale it reverses. */
+export type BankTerms={sale?:true,issue?:Issue[],pay?:[string,number][],refund?:{original:number,cents:number,reduce?:[string,number][]}}
+// Post a loan, collection or refund with its money in one receipt. The net amount
+// each lender moves must equal the change in what it is owed.
+export function prepareBankTerms(l:Ledger,c:Transfer,authorize:Authorize){
+  const {sale,issue=[],pay=[],refund}=c.bank!,b=structuredClone(l.book),seq=l.sequence+1,owed=new Map<string,number>()
+  check(Object.keys(c.bank!).every(k=>['sale','issue','pay','refund'].includes(k))&&(sale===undefined||sale===true))
+  check([issue,pay,refund?.reduce??[]].every(Array.isArray)&&(sale||issue.length||pay.length||refund))
+  const lend=(id:string,n:number)=>{
+    check(authorize(c,id,'issue'),'unauthorized')
+    owed.set(id,(owed.get(id)??0)+n)
+  }
+  for(const v of issue){
+    check('cents' in v.charge&&Object.keys(v.charge).length===1&&[v.city,v.event].every(text)&&v.creditor!==v.debtor)
+    check(l.positions.has(v.creditor)&&l.positions.has(v.debtor),'missing')
+    integer(v.due)
+    const id=eventId(v.creditor,v.event),cents=amount(v.charge.cents,1)
+    check(!b.bills.has(id),'conflict')
+    b.bills.set(id,{...v,id,items:[cents],original:cents,remaining:cents,paid:0,reduced:0,disputed:false,void:false,links:[seq],currency:'CAD',reason:c.reason})
+    lend(v.creditor,cents)
+  }
+  for(const [rows,field] of [[pay,'paid'],[refund?.reduce??[],'reduced']] as const)for(const [id,n] of rows){
+    const i=b.bills.get(id)
+    check(i,'missing');check(!i.disputed&&!i.void,'disputed')
+    i[field]+=amount(n,1,i.remaining);i.remaining-=n;i.links.push(seq)
+    lend(i.creditor,-n)
+  }
+  for(const [id,n] of owed)check(c.legs.reduce((sum,x)=>sum+(x.id===id?x.cents:0),0)===-n,'unbalanced')
+  if(refund){
+    const {original,cents}=refund,row=l.bySequence.get(integer(original,1))
+    check(row?.request.kind==='transfer'&&row.request.input.bank?.sale&&!sale,'missing')
+    const paid=row.entries.filter(e=>e.delta>0),total=(l.refunded.get(original)??0)+amount(cents,1)
+    check(paid.length===1&&total<=paid[0].delta,'excess')
+    check(c.legs.some(x=>x.id===paid[0].id&&x.cents===-cents))
+    const sent=row.request.input.delivery,back=c.delivery
+    if(sent&&total===paid[0].delta)check(back?.actor===sent.sale!.buyer&&back.sale?.buyer===sent.actor&&back.sale.cents===cents&&
+      canonical(back.changes.map(x=>x.id))===canonical(sent.changes.map(x=>x.id)),'delivery')
+    else check(!back)
+  }
+  return {book:b}
 }
