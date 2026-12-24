@@ -2,12 +2,14 @@ import type {Context,Thing} from '../feature-modules/index.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import type {HudReadouts} from '../hud-core-readouts/index.ts'
 import type {TextService} from '../localized-text-system/index.ts'
-import {crosses} from '../perception/scene.ts'
 import {accepts,createRules,type Snapshot} from './index.ts'
 import {scoreLine} from './line.ts'
-import {parkGame,type Choice,type Say} from './court.ts'
+import {numberOf,open,parkGame,type Choice,type Say} from './court.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
 import {limits} from './queue.ts'
+import {bounds} from './officials.ts'
+import {character} from '../../encounters.ts'
+import type {Personalities} from '../personality-traits/index.ts'
 import {caption} from '../localized-text-system/controls.ts'
 import {literal,ref} from '../localized-text-system/index.ts'
 import type {InteractionArbitration,Offer} from '../interaction-arbitration/index.ts'
@@ -17,14 +19,11 @@ import type {Residents} from '../resident-model/index.ts'
 
 /** Whether walls leave any of the court's centre and corners open to the player's eyes. */
 function sees(ctx:Context,{place}:Snapshot){
-  const {player:p,physics}=ctx,eye={x:p.x,y:p.y+1.6,z:p.z},c=Math.cos(place.yaw),s=Math.sin(place.yaw)
+  const {player:p}=ctx,eye={x:p.x,y:p.y+1.6,z:p.z},c=Math.cos(place.yaw),s=Math.sin(place.yaw)
   return [[0,0],[-1,-1],[1,-1],[1,1],[-1,1]].some(([i,j])=>{
     const u=i*place.length*.45,v=j*place.width*.45
     const to={x:place.x+u*c+v*s,y:place.y+1.2,z:place.z-u*s+v*c}
-    return (['walls','closure','sight'] as const).every(name=>{
-      const grid=physics[name]?.grid
-      return !grid||![...grid.around((eye.x+to.x)/2,(eye.z+to.z)/2,Math.max(Math.abs(eye.x-to.x),Math.abs(eye.z-to.z))/2)].some(w=>crosses(eye,to,w))
-    })
+    return open(ctx,eye,to)
   })
 }
 type Park=ReturnType<typeof parkGame>
@@ -39,6 +38,9 @@ function prompts(ctx:Context,park:Park,name:(id:string)=>string){
       return park.choices(facing).map((c):Offer=>{
         // On the court the prompt is for whatever is ahead. At the sideline it gives way to a person the player looks straight at.
         const far=Math.hypot(feet.x-lens.x,feet.z-lens.z)+1,court=c.verb!=='call'&&c.verb!=='quit'
+        // A foul or an official is somewhere particular, and the prompt stays there.
+        if(c.verb==='foul'||c.verb==='argue')return {id:'court',generation:1,verb:c.verb,revision:c.target!,slot:'interact',intent:'use',context:{owner:'sports-rules',target:c.target!},
+          priority:172,kind:'use',...words(c),space:{base:feet,aim:c.at!,reach:1,allowance:1,radius:1},metadata:{choice:c}}
         const y=Math.max(feet.y+.6,Math.min(feet.y+2.2,lens.y+ray.y*far/flat-(court?0:.3)))
         return {id:'court',generation:1,verb:c.verb,revision:c.target??c.verb,slot:'interact',intent:'use',context:{owner:'sports-rules',target:'court'},
           priority:170,kind:'use',...words(c),space:{base:feet,aim:{x:lens.x+facing.x*far,y,z:lens.z+facing.z*far},reach:1,allowance:1,radius:court?.6:.01},
@@ -53,19 +55,22 @@ export const parks=new WeakMap<object,ReturnType<typeof parkGame>>()
 export default {
   id:'sports-rules',version:1,scope:'world',accepts,
   requires:['save-state','game-clock','hud-core-readouts','localized-text-system','resident-model','environment-state',
-    'interaction-arbitration','player-activity-state'],
+    'interaction-arbitration','player-activity-state','personality-traits'],
   setup(ctx){
     const clock=ctx.get<GameClock>('game-clock')
     const residents=ctx.get<Residents>('resident-model'),air=ctx.get<EnvironmentState>('environment-state')
     const engine=createRules({now:()=>clock.now().instant,saved:ctx.saved,checkpoint:()=>ctx.checkpoint(),
-      skill:(person,key)=>skillOf(residents,person,key)})
+      skill:(person,key)=>skillOf(residents,person,key),
+      person:id=>({resolve:traits.temper(id)??character(numberOf(id)).resolve,age:residents.get(id)?.age??20})})
+    const traits=ctx.get<Personalities>('personality-traits')
     const line=scoreLine(ctx.get<HudReadouts>('hud-core-readouts'),ctx.get<TextService>('localized-text-system'),engine.service,
       ()=>({world:'waterloo',x:ctx.player.x,y:ctx.player.y,z:ctx.player.z}),s=>sees(ctx,s))
     const activity=ctx.get<PlayerActivity>('player-activity-state')
     const say:Say=({kind,name='',count=0})=>{
       const who={name:literal(name,'en-CA')}
       ctx.city.notify(kind==='ahead'?ref('sports-rules.court.ahead',{...who,count}):kind==='picked'?ref('sports-rules.court.picked',{...who,seconds:limits.call}):
-        kind==='missed'||kind==='dropped'||kind==='out'?ref(`sports-rules.court.${kind}`):ref(`sports-rules.court.${kind}`,who))
+        kind==='ejected'?ref('sports-rules.court.ejected',{seconds:bounds.leave/1000}):
+        kind==='missed'||kind==='dropped'||kind==='out'||kind==='flagrant'||kind==='captains'||kind==='heard'||kind==='technical'?ref(`sports-rules.court.${kind}`):ref(`sports-rules.court.${kind}`,who))
     }
     const park=parkGame(ctx,engine,residents,()=>clock.now().instant,()=>{const e=air.current();return e.precipitation==='none'&&!e.storm},say,
       ()=>{const s=activity.read();return {travelling:!!s.support,down:!!s.status.down||s.restraint!=='free'}})

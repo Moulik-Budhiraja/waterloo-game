@@ -2,10 +2,12 @@
 import {basketball} from '../../../src/park-plan.ts'
 import {chance} from '../../../src/things/sports-rules/skills.ts'
 import {createCourt,regulars,roster} from '../../../src/things/sports-rules/court.ts'
+import {judge} from '../../../src/things/sports-rules/officials.ts'
+import {random} from '../../../src/geo.ts'
 import {parks} from '../../../src/things/sports-rules/thing.ts'
 
 const five=k=>Array.from({length:7},(_,i)=>k+(i+1))
-let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people
+let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many
 let resolver
 const statuses=[],waits=new Set(),seen=[],said=[]
 const place=()=>({world:'waterloo',x:basketball.x,y:ground.at(basketball.x,basketball.z),z:basketball.z,yaw:basketball.yaw,
@@ -56,7 +58,30 @@ function bodies(id,seed,count=6){
   open('basketball-pickup',id,{sides:{a:team('a'),b:team('b')}})
   court=createCourt(game,residents,match,players,seed)
 }
+/** Five against five on the park court with two officials. The player can be the captain of the first side. */
+function drawnLeague(id,seed,captain,skill=50){
+  const list=many.slice(0,captain?9:10).map(w=>({id:w.id,name:w.name})),rest=many.slice(10,12)
+  if(captain)list.unshift({id:'player',name:'player'})
+  const players=list.map((p,i)=>({...p,side:i<5?'a':'b'})),team=k=>({name:k==='a'?'Warriors':'Visitors',players:players.filter(p=>p.side===k).map(p=>p.id)})
+  open('basketball-league',id,{sides:{a:team('a'),b:team('b')}})
+  court=createCourt(game,residents,match,players,seed,undefined,park.engine,rest.map(w=>({id:w.id,name:w.name,skill})))
+  park.visit(court)
+}
 const scenes={
+  'league-play'(id,seed){drawnLeague(id,seed,false)},
+  'league-captain'(id,seed){drawnLeague(id,seed,true,100)},
+  /** One resident stands on the middle of the court with the player ten metres off, on the other side. */
+  bump(id,seed){
+    const six=regulars(people,residents,seed,720,()=>false),players=[{id:'player',side:'a'},...six.slice(0,5).map((p,i)=>({...p,side:i<2?'a':'b'}))]
+    const team=k=>({name:k==='a'?'Home':'Away',players:players.filter(p=>p.side===k).map(p=>p.id)})
+    open('basketball-pickup',id,{sides:{a:team('a'),b:team('b')}})
+    court=createCourt(game,residents,match,players,seed,undefined,park.engine)
+    must({kind:'restart',actor:players[1].id})
+    court.field.drop(0,-6.8)
+    for(const [i,p] of players.slice(1).entries()){
+      const [u,v]=i===4?[0,0]:[-9+6*i,-6];court.field.place(p.id,u,v,Math.PI/2);court.field.order(p.id,{u,v,face:{u,v:20}})
+    }
+  },
   'six-play'(id,seed){bodies(id,seed)},
   /** Two residents side by side at one end, with the ball out of the way. */
   race(id,seed){
@@ -79,11 +104,28 @@ const scenes={
 const api={
   scene(name,seed=0){
     if(!scenes[name])throw Error('No scene '+name)
-    seen.length=0;court?.stop();court=undefined
+    seen.length=0;court?.stop();court=undefined;park.visit(undefined)
     scenes[name](name+'/'+seed,seed)
     return api.state()
   },
   feed,pass,play,chance,
+  /** What the engine is doing about the people of the match on show. */
+  desk(){const c=court??park.court,d=c&&park.engine.desk(c.match.snapshot().id);return d&&structuredClone(d)},
+  /** The officials as they are drawn, with their distance from the ball. */
+  officials(){
+    return court.field.officials.map(b=>{
+      const n=court.numbers.get(b.id),r=game.people.selected.find(r=>r.id===n),g=game.people.guidance.get(n),p=court.into(g.x,g.z)
+      return {id:b.id,number:n,u:p.u,v:p.v,x:g.x,y:g.y,z:g.z,a:g.a,away:Math.hypot(p.u-court.field.ball.u,p.v-court.field.ball.v),signal:b.signal,drawn:!!r?.actor?.person.group.visible,
+        off:Math.abs(Math.atan2(Math.sin(b.heading-Math.atan2(court.field.ball.v-b.v,court.field.ball.u-b.u)),Math.cos(b.heading-Math.atan2(court.field.ball.v-b.v,court.field.ball.u-b.u))))}
+    })
+  },
+  /** A sport reports a contact, in the match on show. */
+  contact(by,against,data){
+    const m=(court??park.court).match,s=m.snapshot()
+    return m.event({source:'page',serial:(s.serials.page??0)+1,instant:s.instant,kind:'contact',actor:by,target:against,data})
+  },
+  share(clear,n=10000){const rng=random(7);let k=0;for(let i=0;i<n;i++)k+=judge(true,[{id:'r',skill:50,metres:8,clear}],rng).called;return k/n},
+  stagger:()=>Math.max(...(court??park.court).field.bodies.map(b=>b.stagger)),
   /** Keep a skill with the resident, as practice will, and have the court use it. */
   skill(id,key,value){
     const p=residents.get(id),status=residents.commit('sports-page',residents.serial('sports-page')+1,{[id]:p.revision??0},[{kind:'skill',id,key,value}]).status
@@ -165,6 +207,8 @@ export function overlay(entries){
       ctx.onCleanup(()=>{ctx.city.notify=notify})
       game=ctx;residents=ctx.get('resident-model');air=ctx.get('environment-state')
       people=await roster(residents,ctx.city.workers,1)
+      many=await roster(residents,ctx.city.workers,2,2493,14,400)
+      if(many.length<12)throw Error('Only '+many.length+' people for a league')
       service=ctx.get('sports-rules');hud=ctx.get('hud-core-readouts');text=ctx.get('localized-text-system');ground=ctx.ground
       park=parks.get(service);park.hold(true)
       ctx.onCleanup(()=>court?.stop())

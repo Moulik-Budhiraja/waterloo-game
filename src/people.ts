@@ -34,6 +34,9 @@ const palettes=[
   [0xe2dddb,0x2d423e,0xc28c6d,0x161316,0x7b3d31],
 ]
 const original=[0xd96e34,0x273445,0xc58a64,0x241a17,0x273237]
+/** An official's plain black and white striped shirt over black trousers. The shader finds the shirt by this blue-green, which no other cloth has. */
+export const uniform=1000
+const official=[0x00ffff,0x15161a,0xc58a64,0x241a17,0x101114]
 const spotCanvas=()=>{
   const c=document.createElement('canvas');c.width=c.height=96
   const g=c.getContext('2d')!,f=g.createRadialGradient(48,48,0,48,48,48)
@@ -148,6 +151,10 @@ export class Person {
       s.fragmentShader='uniform float pageView,roomLight; varying float handView; varying vec3 vFabric;\n'+s.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         if(pageView>.5 && handView<.5)discard;
+        if(vColor.g>.02 && vColor.r<vColor.g*.02){
+          float band=vFabric.x*11.,edge=fwidth(band),w=abs(fract(band)-.5);
+          diffuseColor.rgb=vec3(vColor.g*mix(.035,.86,smoothstep(.25-edge,.25+edge,w)));
+        }
         vec3 f=fract(floor(vFabric*640.)*.1249); f+=dot(f,f.zyx+31.4);
         float thread=fract((f.x+f.y)*f.z);
         diffuseColor.rgb*=.935+thread*.13;`).replace('#include <opaque_fragment>',`
@@ -169,7 +176,7 @@ export class Person {
           shade[i]=(Math.max(color.getX(i),color.getY(i),color.getZ(i))+Math.min(color.getX(i),color.getY(i),color.getZ(i)))*.5
         }
         this.dyes.push(index=>{
-          const pal=palettes[index%palettes.length].map((c,i)=>new T.Color(c).multiplyScalar(1/Math.max(.002,new T.Color(original[i]).getHSL({h:0,s:0,l:0}).l)))
+          const pal=(index===uniform?official:palettes[index%palettes.length]).map((c,i)=>new T.Color(c).multiplyScalar(1/Math.max(.002,new T.Color(original[i]).getHSL({h:0,s:0,l:0}).l)))
           for(let i=0;i<color.count;i++){
             const key=Math.round(regions.getX(i))-1
             if(key<0)continue

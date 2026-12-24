@@ -141,7 +141,11 @@ export class Crowd {
       place(4,-.732,1.038,1)
     }
   }
+  /** Bodies that wear something for their work, by number. */
+  readonly uniforms=new Map<number,{role:number,palette:number}>()
   outfit(r:Resident){
+    const uniform=this.uniforms.get(r.id)
+    if(uniform)return uniform.role
     const kind=r.usualAction??r.action,id=r.id
     if(kind==='counter')return 5+id%2
     if(r.terrace!==undefined||kind==='seated'||kind==='study'||kind==='dining')return [1,3,4,1,3][id%5]
@@ -150,7 +154,7 @@ export class Crowd {
   }
   appearance(role:number,id:number){
     const rng=random(65376+role*723+id*131)
-    const palette=Math.floor(rng()*20)
+    const own=Math.floor(rng()*20),palette=this.uniforms.get(id)?.palette??own
     const scale=(role===1||role===2||role===6?.866:.913)+rng()*.115
     return {palette,scale,width:1+(rng()-.51)*.12}
   }

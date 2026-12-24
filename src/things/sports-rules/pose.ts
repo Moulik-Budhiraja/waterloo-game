@@ -8,6 +8,14 @@ export function playPose(npc:Person,b:Body,ball:Readonly<Ball>,live:boolean){
   if(npc.body?.controlled)return
   const bones=npc.bones,act=b.act&&b.act.t>=0?b.act:null
   // The ball in the figure's own space: x to the right, z behind.
+  if(b.stagger>0){
+    // Knocked back: the chest folds over, and both arms come up for balance.
+    const k=smooth(0,.12,b.stagger)
+    bones.Spine.rotation.x-=.26*k
+    bones.Head.rotation.x-=.14*k
+    for(const side of [-1,1])reach(npc,side>0,.44*side,1.16,-.22,.8*k)
+    return
+  }
   const du=(ball.u-b.u)/b.scale,dv=(ball.v-b.v)/b.scale,h=ball.h/b.scale
   const c=Math.cos(b.heading),s=Math.sin(b.heading),f=du*c+dv*s,x=dv*c-du*s
   if(act?.kind==='shoot'){
@@ -54,5 +62,20 @@ export function playPose(npc:Person,b:Body,ball:Readonly<Ball>,live:boolean){
       bones['Foot'+n].rotation.x+=.22*k
     }
     for(const side of [-1,1])reach(npc,side>0,.46*side,1.2,-.3,.85*k)
+  }
+}
+
+/** One arm straight up, held as long as the call is signalled. */
+export function officialPose(npc:Person,signal:number){
+  if(npc.body?.controlled||signal<=0)return
+  reach(npc,true,.2,2.05,-.06,smooth(0,.14,signal))
+}
+/** Hands that make a point, or open palms that answer it. */
+export function talkPose(npc:Person,t:number,speaks:boolean){
+  if(npc.body?.controlled)return
+  const beat=Math.sin(t*(speaks?7:3.1))
+  for(const side of [-1,1]){
+    const own=speaks?Math.max(0,beat*side):.4+.15*beat
+    reach(npc,side>0,(.24+.08*own)*side,1.08+.16*own,-.36,speaks?.85:.6)
   }
 }

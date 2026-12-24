@@ -3,6 +3,7 @@ import type {TextService} from '../localized-text-system/index.ts'
 import type {Match,Snapshot,Ruleset,SportsRules} from './index.ts'
 import {over} from './families.ts'
 import type {Part} from './messages.ts'
+import {bounds} from './officials.ts'
 
 export const reach=25
 /** Minutes and seconds left, so that a period shows 0:00 only once it is over. */
@@ -20,7 +21,9 @@ export function part(r:Ruleset,s:Snapshot):Part{
 }
 export function reading(text:Pick<TextService,'ref'>,r:Ruleset,s:Snapshot):Reading|undefined{
   if(s.phase==='planned'||s.phase==='gathering')return
-  const ended=over(s.phase),name=ended?text.ref('sports-rules.line.final'):
+  const ended=over(s.phase),since=s.foul?s.instant-s.foul.at:-1,name=ended?text.ref('sports-rules.line.final'):
+    // The foul takes the place of the clock until play can start again.
+    s.foul&&since>=bounds.shown&&since<bounds.restart?text.ref('sports-rules.line.foul',{kind:s.foul.kind}):
     s.clock!==null?text.ref('sports-rules.line.clock',{part:part(r,s),clock:{literal:figures(s.clock)}}):
     r.target!==undefined&&s.phase!=='suspended'&&!s.overtime?text.ref('sports-rules.line.target',{points:r.target}):
     text.ref('sports-rules.line.part',{part:part(r,s)})
@@ -66,7 +69,7 @@ export function scoreLine(hud:HudReadouts,text:TextService,rules:SportsRules,vie
       put(rules.match(e.match)!.snapshot())
       // The strip drops a result by itself after 3.2 seconds.
       shown=undefined;last='';due=3.3
-    }else if(e.match===shown)due=0
+    }else if(e.match===shown)due=e.type==='foul'?Math.min(due,(bounds.shown-bounds.whistle)/1000):0
   })
   return {
     update(dt:number){

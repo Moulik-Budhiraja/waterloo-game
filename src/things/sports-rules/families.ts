@@ -16,7 +16,11 @@ export type Data=Readonly<{
   /** A free throw, or a shootout attempt. */
   free?:boolean,made?:boolean
   /** The judged grade of a contact. Without one it is ordinary contact. */
-  foul?:Grade,shooting?:boolean}>
+  foul?:Grade,shooting?:boolean
+  /** Metres a second of the offender towards the victim, and whether the victim had the place first. */
+  speed?:number,set?:boolean
+  /** Milliseconds from the contact to the whistle. */
+  since?:number}>
 export const grades=['common','hard','technical','flagrant'] as const
 export type Grade=typeof grades[number]
 export type Line={active:string[],bench:string[]}
@@ -149,8 +153,7 @@ function decided(r:Ruleset,s:State):Side|null{
 export function shorten(r:Ruleset,s:State,side:Side):State{
   if(s.line[side].active.length>=r.minimum||!['live','dead','break'].includes(s.phase))return s
   if(!r.organised)return settle(s,'abandoned',null)
-  const [won,lost]=r.fallback,win=other(side)
-  return settle({...s,score:win==='a'?{a:won,b:lost}:{a:lost,b:won},short:[side]},'defaulted',win)
+  return forfeit(r,{...s,short:[side]},side)
 }
 /** Take a person out of the game, and bring on the first one waiting. */
 export function without(r:Ruleset,s:State,person:string,banned=false):State{
@@ -227,20 +230,31 @@ export function reduce(r:Ruleset,s:State,e:PlayEvent):State|Refusal{
       const {foul,shooting}=data
       if(!foul)return closed(s)?'late':s
       if(!grades.includes(foul))return 'invalid'
-      if(!playing)return refused
-      const victim=other(side),rules=r.fouls,count=s.team[side]+1,mine=(s.fouls[e.actor]??0)+1
-      const extra=rules?.throws&&(foul!=='common'||rules.bonus&&count>=rules.bonus||close(r,s)&&s.clock!==null&&s.clock<=r.periods!.late!.ms)
-      const left=!rules?.throws?0:shooting?data.points??Math.min(...r.scoring):extra?2:0
-      let after:State={...s,phase:'dead',stopped:s.at,ready:s.at+waits.restart,ball:victim,shot:null,
-        // Only the shot that was being taken can still count.
-        flight:s.flight===victim?victim:null,
-        throws:left?{side:victim,left,...(shooting?{act:true}:{})}:null,
-        team:{...s.team,[side]:count},fouls:{...s.fouls,[e.actor]:mine}}
-      if(foul==='flagrant'||rules?.out&&mine>=rules.out)after=without(r,after,e.actor,true)
-      return after
+      // A whistle follows its contact by a moment, and an argument or a blow can come at a dead ball.
+      const dead=s.phase==='dead'&&s.closing===null&&(foul==='technical'||foul==='flagrant'||s.begun&&data.since!==undefined)
+      if(!playing&&!dead)return refused
+      return penalty(r,s,side,e.actor,data)
     }
   }
   return 'invalid'
+}
+function penalty(r:Ruleset,s:State,side:Side,actor:string,{foul,shooting,points,since=0}:Data):State{
+  const victim=other(side),rules=r.fouls,count=s.team[side]+1,mine=(s.fouls[actor]??0)+1
+  const extra=rules?.throws&&(foul!=='common'||rules.bonus&&count>=rules.bonus||close(r,s)&&s.clock!==null&&s.clock<=r.periods!.late!.ms)
+  let left=!rules?.throws?0:shooting?points??Math.min(...r.scoring):extra?2:0,to=victim
+  const due=s.phase==='dead'?s.throws:null
+  if(due){
+    // Shots already owed to the same side add up. Those owed to the other side cancel.
+    if(due.side===victim)left+=due.left
+    else{left=left-due.left;if(left<0){left=-left;to=side}}
+  }
+  const after:State={...s,phase:'dead',stopped:s.at,ready:Math.max(s.phase==='dead'?s.ready:0,s.at+waits.restart-Math.min(since,waits.restart)),
+    ball:left?to:victim,shot:null,
+    // Only the shot that was being taken can still count.
+    flight:s.flight===victim?victim:null,
+    throws:left?{side:to,left,...(shooting?{act:true}:{})}:null,
+    team:{...s.team,[side]:count},fouls:{...s.fouls,[actor]:mine}}
+  return foul==='flagrant'||rules?.out&&mine>=rules.out?without(r,after,actor,true):after
 }
 function thrown(s:State,side:Side,points:number):State{
   const left=s.throws!.left-1
@@ -251,6 +265,19 @@ function thrown(s:State,side:Side,points:number):State{
 function finish(r:Ruleset,s:State):State{
   const win=decided(r,s)
   return win?settle(s,'final',win):s
+}
+
+/** A disputed call: nobody gets it, and the ball starts again with one side. */
+export function replay(s:State,side:Side,ms:number):State|Refusal{
+  if(closed(s))return 'late'
+  if(s.phase!=='live'&&s.phase!=='dead')return 'invalid'
+  return {...s,phase:'dead',stopped:s.at,ready:Math.max(s.phase==='dead'?s.ready:0,s.at+ms),ball:side,flight:null,shot:null}
+}
+/** The side of somebody who would not leave loses at once. */
+export function forfeit(r:Ruleset,s:State,side:Side):State{
+  if(!r.organised)return settle(s,'abandoned',null)
+  const [won,lost]=r.fallback,win=other(side)
+  return settle({...s,score:win==='a'?{a:won,b:lost}:{a:lost,b:won}},'defaulted',win)
 }
 
 /** Danger, a storm or a missing surface stops everything until it is safe. */

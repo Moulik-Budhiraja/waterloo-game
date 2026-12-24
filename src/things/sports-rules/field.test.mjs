@@ -249,3 +249,44 @@ test('acceptance 8: teammates leave the place nearest the player, who passes, ca
   }
   assert(caught>5&&shots>5&&points>0,JSON.stringify({caught,shots,points}))
 })
+test('acceptance 11: the player runs into somebody who stands still: one common contact at 0.75 m, and the player is never moved',()=>{
+  const got=[],entries=[{id:'player',side:'a',pace:50,basketball:50,stamina:5,self:true},runner('b1',50),runner('a2',50)].map((e,i)=>i===1?{...e,side:'b'}:e)
+  for(const dt of [1/60,.05]){
+    const field=createField({seed:1,entries,rules:()=>({phase:'live',ball:'a',ready:0,at:0}),emit:(kind,by,data,on)=>{if(kind==='contact')got.push({by,on,...data});return true}})
+    field.drop(0,7);field.place('b1',0,0,Math.PI);field.place('a2',-10,5,0)
+    for(const id of ['b1','a2']){const b=field.find(id);field.order(id,{u:b.u,v:b.v,face:{u:-20,v:0}})}
+    got.length=0
+    const b=field.find('b1');let u=-4,most=0
+    for(let t=0;t<.75;t+=dt){u+=5.8*dt;field.step(dt,{u,v:0,heading:0});most=Math.max(most,b.stagger)}
+    assert.equal(got.length,1,JSON.stringify(got));const c=got[0]
+    assert.deepEqual([c.by,c.on,c.set,c.shooting],['player','b1',true,false]);close(c.speed,5.8,.05)
+    const {gap}=field.marks.find(m=>m.kind==='contact');assert(gap<=.75&&gap>.65,String(gap))
+    assert(most>.4&&most<=.6);assert.equal(field.find('player').u,u,'the player is where they walked')
+    assert(b.u>.2,'the other one gives ground')
+  }
+})
+test('five against five with two officials: fouls, free throws and a whole half without a stop',()=>{
+  const engine=createRules({now:()=>1}),serial={n:0},near=[]
+  const side=k=>({name:k,players:Array.from({length:5},(_,i)=>k+i)})
+  engine.service.open('t',{id:'l',rules:'basketball-league',start:1,place:{world:'w',x:0,y:0,z:0,yaw:0,length:28.04,width:14.91},sides:{a:side('a'),b:side('b')}})
+  const match=engine.service.match('l')
+  const rules=()=>{const {phase,ball,ready,instant,throws}=match.snapshot();return {phase,ball,ready,throws,at:instant}}
+  engine.update(.05)
+  const field=createField({seed:3,entries:['a','b'].flatMap(k=>side(k).players.map((id,i)=>({id,side:k,pace:20+i*15,basketball:50,stamina:4}))),worth:[2,3],
+    officials:[{id:'r1',pace:65},{id:'r2',pace:65}],rules,
+    emit(kind,actor,data,target){const s=match.event({source:'c',serial:serial.n+1,instant:match.snapshot().instant,kind,actor,...(target?{target}:{}),...(data?{data}:{})});if(s!=='stale')serial.n++;return s==='committed'}})
+  engine.officials('l',c=>field.officials.map(o=>({id:o.id,skill:50,metres:5,clear:true})))
+  let dead=0,longest=0,thrown=0,was=0,least=9
+  for(let t=0;t<20*60;t+=.05){
+    engine.update(.05);field.step(.05)
+    const s=match.snapshot(),all=[...field.bodies,...field.officials]
+    for(const b of all)for(const o of all)if(o!==b)least=Math.min(least,Math.hypot(b.u-o.u,b.v-o.v))
+    if(s.phase==='live'){dead=0;near.push(Math.min(...field.officials.map(o=>Math.hypot(o.u-field.ball.u,o.v-field.ball.v))))}else if(s.phase==='dead')longest=Math.max(longest,dead+=.05)
+    if(field.ball.free&&field.ball.mode==='shot'&&was!==field.ball.from){thrown++;was=field.ball.from}
+  }
+  const s=match.snapshot();near.sort((a,b)=>a-b)
+  assert(s.score.a>25&&s.score.b>25&&s.team.a+s.team.b>5&&thrown>4,JSON.stringify([s.score,s.team,thrown]))
+  assert(longest<25,String(longest));assert(least>=apart-1e-6,'nobody stands in anybody, and '+least)
+  const inside=near.filter(d=>d>=6&&d<=10).length/near.length
+  assert(inside>.9,`the nearer official is 6 to 10 m from the ball for ${inside} of the live game`)
+})

@@ -1,9 +1,13 @@
 import {freeze,exact} from '../localized-text-system/catalogue.ts'
 import {rulesets,valid,dated,type Ruleset} from './rulesets.ts'
 import {initial,advance,next,reduce,order,over,pass,pastHalf,gather,suspend,resume,reopened,without,shorten,names,phases,kinds,
-  type State,type Side,type Pair,type Line,type PlayEvent,type Phase} from './families.ts'
+  other,replay,forfeit,
+  type State,type Grade,type Side,type Pair,type Line,type PlayEvent,type Phase} from './families.ts'
 import {fresh,validBook,type Book} from './queue.ts'
 import type {SkillKey} from './skills.ts'
+import {random} from '../../geo.ts'
+import {seed} from '../resident-model/index.ts'
+import {accepts as admits,add as grieve,bounds,callsIt,calm,fade,grade,grief,judge,stage,validTemper,type Contact,type Official,type Temper} from './officials.ts'
 export type {Ruleset,State,Side,PlayEvent,Phase}
 
 export type Status='committed'|'duplicate'|'stale'|'late'|'invalid'|'disposed'
@@ -16,18 +20,25 @@ export type Snapshot=Omit<State,'at'> & Readonly<{id:string,rules:string,sport:s
   /** The match's own time in milliseconds. New events carry this. */
   instant:number,revision:number
   /** The last serial taken from each source. The next event of a source is one higher. */
-  serials:Readonly<Record<string,number>>}>
-export type Notice=Readonly<{type:'opened'|'score'|'foul'|'period'|'substitution'|'suspended'|'final',match:string,instant:number,revision:number}>
+  serials:Readonly<Record<string,number>>
+  /** The last foul that was called, or argument that cost something, dated from its contact. */
+  foul:Readonly<{person:string,kind:Grade,at:number}>|null}>
+export type Notice=Readonly<{type:'opened'|'score'|'foul'|'argument'|'period'|'substitution'|'suspended'|'final',match:string,instant:number,revision:number}>
 export interface Match {
   snapshot():Snapshot
   event(e:PlayEvent):Status
   /** `queued` when the game is full and its court has a queue. */
   join(person:string,side?:Side):Status|'queued'
   leave(person:string,reason:string):Status
+  /** Where there are no officials, the person fouled says so. `disputed` when the other side will not have it. */
+  call(by:string,against:string,kind:string):Status|'disputed'
+  /** Speak to an official about the last whistle, which never changes. */
+  argue(person:string):Answer
   substitute(off:string,on?:string):Status
   suspend(reason:string):Status
   resume():Status
 }
+export type Answer='heard'|'technical'|'out'|'ignored'
 /** A finished game as it is kept. */
 export type Final=Readonly<{id:string,rules:string,start:number,at:number,phase:Phase,score:readonly [number,number],
   names:readonly [string,string],winner:State['winner']}>
@@ -44,13 +55,21 @@ export interface SportsRules {
   /** How good somebody is at a sport, or how quick they are, from 0 to 100. */
   skill(person:string,key:SkillKey):number
 }
-type Record_={def:MatchDef,serials:Record<string,number>,revision:number,half:boolean,state:State}
+type Record_={def:MatchDef,serials:Record<string,number>,revision:number,half:boolean,state:State,temper?:Temper}
 export type Saved={matches:Record_[],finals:Final[],courts?:Record<string,Book>}
 /** Whoever runs a court with a queue. `next` is the person who goes on when somebody leaves. */
 export type Host={join(match:string,person:string):boolean,leave(match:string,person:string):boolean,next(match:string):string|undefined}
 type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,serials:Record<string,number>
   /** The state before the events of `state.at`, which are sorted again whenever another arrives. */
-  base:State,batch:PlayEvent[],state:State,mark:Record_|null,handle:Match}
+  base:State,batch:PlayEvent[],state:State,mark:Record_|null,handle:Match
+  contacts:Touch[],temper:Temper,whistle:Whistle|null,foul:Snapshot['foul'],replay:Side|null,quarrels:Quarrel[],scored:Record<Side,number>,rng:()=>number}
+type Touch=Contact&{real:Grade|null,seen:readonly Official[],judged:boolean,called:boolean,ball:Side|null}
+/** `at` is when it blew, and `judge` who blew it. */
+type Whistle={at:number,judge:string|null,argued:string[]}
+/** Two people with something to say. `with` is null for whichever official is nearest. */
+export type Quarrel=Readonly<{person:string,with:string|null,until:number}>
+/** Varsity teams have a coach. In a campus league only the captain speaks to an official. */
+const campus=(r:Ruleset)=>r.organised&&!r.id.includes('varsity')
 
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const text=(v:unknown,most=120):v is string=>typeof v==='string'&&v.trim().length>0&&v.length<=most
@@ -88,7 +107,9 @@ export function accepts(data:unknown){
   // Records from before milestone 3 have no courts.
   if(!object(data)||!exact(data,data.courts===undefined?['matches','finals']:['matches','finals','courts'])||
     data.courts!==undefined&&(!object(data.courts)||!Object.entries(data.courts).every(([k,b])=>text(k)&&validBook(b)))||!Array.isArray(data.matches)||!Array.isArray(data.finals))return false
-  return data.matches.every(m=>object(m)&&exact(m,['def','serials','revision','half','state'])&&validDef(m.def)&&object(m.serials)&&
+  return data.matches.every(m=>object(m)&&exact(m,['def','serials','revision','half','state',...(m.temper===undefined?[]:['temper'])])&&
+      // Records from before milestone 4 have no tempers.
+      (m.temper===undefined||validTemper(m.temper))&&validDef(m.def)&&object(m.serials)&&
       Object.values(m.serials).every(count)&&count(m.revision)&&typeof m.half==='boolean'&&validState(m.state))&&
     data.finals.every(f=>object(f)&&exact(f,['id','rules','start','at','phase','score','names','winner'])&&text(f.id)&&text(f.rules)&&
       finite(f.start)&&finite(f.at)&&over(f.phase as Phase)&&Array.isArray(f.score)&&f.score.length===2&&f.score.every(count)&&
@@ -102,11 +123,16 @@ export function distance(p:Place,x:number,z:number){
   return Math.hypot(Math.max(0,Math.abs(dx*c-dz*s)-p.length/2),Math.max(0,Math.abs(dx*s+dz*c)-p.width/2))
 }
 
-export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:()=>void,skill?:SportsRules['skill']}){
+export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:()=>void,skill?:SportsRules['skill'],
+  /** From 0 to 1, how firmly somebody stands their ground, and their age. */
+  person?:(id:string)=>{resolve:number,age:number}}){
   const book=new Map(rulesets.map(r=>[r.id,r])),live=new Map<string,Live>(),waiting=new Map<string,Record_>()
   const listeners=new Map<string,Set<(e:Notice)=>void>>(),queue:Notice[]=[]
   const courts=new Map<string,Book>()
   let host:Host|undefined
+  /** Whoever draws a match says which officials could see a contact. */
+  const sights=new Map<string,(c:Contact)=>readonly Official[]>()
+  const nature=(id:string)=>id==='player'?{resolve:.5,age:20}:options.person?.(id)??{resolve:.5,age:20}
   let finals:Final[]=[],stopped=false,telling=false,dirty=false,settled=false
 
   function tell(m:Live,type:Notice['type']){
@@ -123,7 +149,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     }finally{telling=false}
   }
   const image=(m:Live):Record_=>({def:m.def,serials:{...m.serials},revision:m.revision,half:pastHalf(m.rules,m.state),
-    state:pass(m.rules,m.state,m.now)})
+    state:pass(m.rules,m.state,m.now),...(JSON.stringify(m.temper)===JSON.stringify({...calm(),at:m.temper.at})?{}:{temper:structuredClone(m.temper)})})
   /** Make `state` the present one, and say what changed. */
   function commit(m:Live,state:State,steps=1){
     const was=m.state
@@ -134,6 +160,9 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
         score:[state.score.a,state.score.b] as const,names:[m.def.sides.a.name,m.def.sides.b.name] as const,winner:state.winner}))
       dirty=true
     }else if(state.phase!=='live'&&state.phase!=='planned'&&state.phase!=='gathering'){m.mark=image(m);dirty=true}
+    for(const k of names)if(state.score[k]!==was.score[k])m.scored[k]=state.at
+    // A possession that is being replayed ends with a score or with the other side's ball.
+    if(m.replay&&(state.ball&&state.ball!==m.replay||state.score.a!==was.score.a||state.score.b!==was.score.b))m.replay=null
     if(state.score.a!==was.score.a||state.score.b!==was.score.b)tell(m,'score')
     if(state.team.a+state.team.b>was.team.a+was.team.b)tell(m,'foul')
     if(state.period!==was.period||state.phase==='break'&&was.phase!=='break')tell(m,'period')
@@ -177,6 +206,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     m.serials[source]=serial
     reach(m,instant)
     if(instant<m.state.at||over(m.state.phase))return 'late'
+    // Nothing starts again while somebody who was sent off is still here.
+    if(m.temper.leaving&&(kind==='restart'||data?.free))return 'invalid'
     const same=instant===m.state.at&&m.batch.length>0
     const base=same?m.base:pass(m.rules,m.state,instant),arrived=same?m.batch:[]
     const row:PlayEvent=freeze({source,serial,instant,kind,actor,...(target===undefined?{}:{target}),...(data?{data:structuredClone(data)}:{})})
@@ -190,8 +221,132 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     // Play that begins at this instant follows what ended before it, so the order starts again.
     const fresh=kind==='restart'||kind==='ready'
     m.base=fresh?state:base;m.batch=fresh?[]:[...arrived,row]
+    if(kind==='contact')noted(m,row)
     commit(m,state)
     return 'committed'
+  }
+  /** Keep a contact until it has been judged and can no longer be called. */
+  function noted(m:Live,{actor,target,instant,data={}}:PlayEvent){
+    const {foul,speed,shooting=false,set=false,points,since=0}=data
+    if(foul){
+      m.foul={person:actor,kind:foul,at:instant-since}
+      // What an argument costs is not another whistle to argue about.
+      if(m.rules.organised&&foul!=='technical')m.whistle={at:instant,judge:null,argued:[]}
+      if(foul==='flagrant'&&m.rules.organised)eject(m,actor,instant)
+      return
+    }
+    if(!finite(speed)||!target)return
+    const c={by:actor,against:target,at:instant,speed,shooting,set,...(points===undefined?{}:{points})}
+    m.contacts=m.contacts.filter(x=>instant-x.at<=bounds.call)
+    m.contacts.push({...c,real:grade(c),seen:sights.get(m.def.id)?.(c)??[],judged:false,called:false,ball:m.state.ball})
+  }
+  const eject=(m:Live,person:string,at:number)=>{m.temper.leaving={person,until:at+bounds.leave};dirty=true}
+  /** An event the engine makes by itself. */
+  const own=(m:Live,actor:string,target:string|undefined,data:PlayEvent['data'],instant=m.now)=>
+    event(m,{source:'officials',serial:(m.serials.officials??0)+1,instant:Math.max(instant,m.state.at),kind:'contact',actor,...(target?{target}:{}),data})
+  function whistle(m:Live,c:Touch,kind:Grade,instant:number){
+    const side=lineOf(m,c.against)
+    // A basket that has gone in since leaves a single throw.
+    const points=c.shooting&&side&&m.scored[side]>=c.at?1:c.points
+    c.called=true
+    return own(m,c.by,c.against,{foul:kind,shooting:c.shooting,since:Math.max(0,Math.max(instant,m.state.at)-c.at),...(points===undefined?{}:{points})},instant)
+  }
+  function call(m:Live,by:string,against:string,kind:string):Status|'disputed'{
+    if(stopped)return 'disposed'
+    if(over(m.state.phase))return 'late'
+    if(!text(by)||!text(against)||kind!=='foul'&&!['common','hard'].includes(kind)||m.rules.organised)return 'invalid'
+    const mine=m.contacts.filter(c=>c.against===by&&c.by===against)
+    const c=mine.filter(c=>!c.called&&m.now-c.at<=bounds.call).at(-1)
+    if(!c)return mine.length?'late':'invalid'
+    const agrees=against==='player'||m.rng()<admits(!!c.real,nature(against).resolve)
+    if(agrees)return whistle(m,c,c.real??'common',m.now)
+    c.called=true
+    const attack=c.ball??lineOf(m,by)!,again=m.replay===attack
+    const status=change(m,s=>replay(s,again?other(attack):attack,bounds.dispute))
+    if(status!=='committed')return status
+    m.replay=again?null:attack
+    m.quarrels=[{person:by,with:against,until:m.now+bounds.dispute},{person:against,with:by,until:m.now+bounds.dispute}]
+    tell(m,'argument')
+    return 'disputed'
+  }
+  /** What an argument costs: nothing, a technical foul, or the rest of the game. */
+  function punish(m:Live,person:string,step:1|2|3){
+    m.quarrels=[{person,with:null,until:m.now+(step===3?1500:bounds.dispute)}]
+    if(step===1){
+      if(m.state.phase==='dead')change(m,s=>({...s,ready:Math.max(s.ready,s.at+bounds.dispute)}))
+    }else if(step===2)own(m,person,undefined,{foul:'technical'})
+    else{
+      m.foul={person,kind:'flagrant',at:m.now-bounds.shown}
+      change(m,s=>{
+        const stopped=s.phase==='live'?replay(s,s.ball??'a',bounds.restart):s
+        return typeof stopped==='string'?stopped:without(m.rules,stopped,person,true)
+      })
+      if(!over(m.state.phase))eject(m,person,m.now)
+    }
+    tell(m,'argument')
+  }
+  function argue(m:Live,person:string):Answer{
+    const w=m.whistle,t=m.temper,side=names.find(k=>[...m.state.line[k].active,...m.state.line[k].bench].includes(person))
+    if(stopped||over(m.state.phase)||!m.rules.organised||!side||!w||m.now-w.at>bounds.argue||w.argued.includes(person)||m.state.out.includes(person))return 'ignored'
+    w.argued.push(person)
+    if(campus(m.rules)&&m.def.sides[side].players[0]!==person&&!t.told.includes(person)){t.told.push(person);return 'ignored'}
+    const step=Math.min(3,(t.heard[person]??0)+1) as 1|2|3
+    t.heard[person]=step;dirty=true
+    punish(m,person,step)
+    return step===1?'heard':step===2?'technical':'out'
+  }
+  /** Everything about people that waits for time to pass: whistles, calls, tempers and those who should be gone. */
+  function officiate(m:Live){
+    const t=m.temper
+    for(const c of [...m.contacts])if(!c.judged&&m.now-c.at>=bounds.whistle){
+      c.judged=true
+      const at=c.at+bounds.whistle
+      if(over(m.state.phase))return
+      if(!m.rules.organised){
+        if(c.against!=='player'&&c.real&&!c.called&&m.state.phase==='live'&&(c.real!=='common'||m.rng()<callsIt(nature(c.against).resolve)))call(m,c.against,c.by,'foul')
+        continue
+      }
+      const v=judge(!!c.real,c.seen,m.rng)
+      if(!v.by)continue
+      if(v.called){
+        if(whistle(m,c,c.real??'common',at)!=='committed')continue
+        if(m.whistle)m.whistle.judge=v.by
+        grieve(t,c.by,c.real?grief.right:grief.wrong)
+      }else if(c.real)grieve(t,c.against,grief.missed)
+    }
+    m.contacts=m.contacts.filter(c=>m.now-c.at<=bounds.call+1000)
+    m.quarrels=m.quarrels.filter(q=>m.now<q.until)
+    if(!m.rules.organised||over(m.state.phase))return
+    fade(t,m.now)
+    const {state:s}=m,win=s.score.a===s.score.b?null:s.score.a>s.score.b?'a':'b',last=m.rules.periods
+    if(win&&last&&s.period>=last.count&&!s.overtime&&s.phase!=='break'&&s.clock!==null&&s.clock<=120000&&!t.trailed.length){
+      const side=other(win)
+      t.trailed.push(side)
+      for(const p of [...s.line[side].active,...s.line[side].bench])grieve(t,p,grief.trailing)
+    }
+    if(t.leaving){
+      const {person,until}=t.leaving
+      // Nobody has to be waited for in a match that is not drawn.
+      if(m.now>=until||person!=='player'&&!sights.has(m.def.id)){
+        t.leaving=null
+        // Residents always go. A player who will not costs the side its game.
+        if(person==='player'){
+          const side=names.find(k=>m.def.sides[k].players.includes(person))
+          if(side)change(m,x=>forfeit(m.rules,x,side))
+        }
+      }
+      return
+    }
+    if(s.phase!=='dead'||!s.begun||m.quarrels.length)return
+    for(const k of names)for(const p of s.line[k].active){
+      const g=t.grievance[p]
+      if(!g||p==='player')continue
+      const {resolve,age}=nature(p),next=stage(g,resolve)
+      if(age<16||next<=(t.stage[p]??0))continue
+      t.stage[p]=next
+      punish(m,p,next as 1|2|3)
+      return
+    }
   }
   const lineOf=(m:Live,person:string)=>names.find(k=>[...m.state.line[k].active,...m.state.line[k].bench].includes(person))
   function join(m:Live,person:string,want?:Side):Status|'queued'{
@@ -234,18 +389,21 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
       return shorten(m.rules,{...s,line:{...s.line,[side]:line}},side)
     })
   }
-  function add(def:MatchDef,rules:Ruleset,state:State,serials:Record<string,number>={},revision=0){
-    const m:Live={def,rules,total:state.at,now:state.at,revision,serials,base:state,batch:[],state,mark:null,handle:null!}
+  function add(def:MatchDef,rules:Ruleset,state:State,serials:Record<string,number>={},revision=0,temper=calm()){
+    const m:Live={def,rules,total:state.at,now:state.at,revision,serials,base:state,batch:[],state,mark:null,handle:null!,
+      contacts:[],temper,whistle:null,foul:null,replay:null,quarrels:[],scored:{a:-1,b:-1},rng:random(seed('officials/'+def.id+'/'+revision))}
     m.handle=Object.freeze({
       snapshot(){
         // What the rules will do at this very instant is not done yet, so later events of the instant can still count.
         const {at,...rest}=pass(m.rules,m.state,over(m.state.phase)?m.state.at:m.now)
         return freeze(structuredClone({...rest,id:def.id,rules:m.rules.id,sport:m.rules.sport,start:def.start,place:def.place,
-          names:{a:def.sides.a.name,b:def.sides.b.name},instant:at,revision:m.revision,serials:m.serials}))
+          names:{a:def.sides.a.name,b:def.sides.b.name},instant:at,revision:m.revision,serials:m.serials,foul:m.foul}))
       },
       event:(e:PlayEvent)=>event(m,e),
       join:(p:string,side?:Side)=>join(m,p,side),
       leave:(p:string,_reason:string)=>leave(m,p),
+      call:(by:string,against:string,kind:string)=>call(m,by,against,kind),
+      argue:(p:string)=>argue(m,p),
       substitute:(off:string,on?:string)=>substitute(m,off,on),
       suspend:(_reason:string)=>change(m,suspend),
       resume:()=>change(m,resume)
@@ -254,7 +412,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     return m
   }
   function restore(r:Record_,rules:Ruleset){
-    const m=add(freeze(structuredClone(r.def)),rules,reopened(structuredClone(r.state)),{...r.serials},r.revision+1)
+    const m=add(freeze(structuredClone(r.def)),rules,reopened(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper))
     m.mark=image(m)
   }
   /** Rows of other items arrive while features start. What is still unknown at the first update never will. */
@@ -330,6 +488,18 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     court(id:string){let b=courts.get(id);if(!b)courts.set(id,b=fresh());return b},
     keep(){dirty=true},
     host(h:Host|undefined){host=h},
+    /** Whoever draws a match reports who sees each contact, and asks what its people are doing about it. */
+    officials(id:string,sees:(c:Contact)=>readonly Official[]){sights.set(id,sees);return ()=>{if(sights.get(id)===sees)sights.delete(id)}},
+    desk(id:string){
+      const m=live.get(id)
+      if(!m)return null
+      return {now:m.now,contacts:m.contacts as readonly Touch[],whistle:m.whistle as Readonly<Whistle>|null,quarrels:m.quarrels as readonly Quarrel[],temper:m.temper as Readonly<Temper>}
+    },
+    /** Somebody who was sent off is off the playing area. */
+    gone(id:string,person:string){
+      const m=live.get(id)
+      if(m?.temper.leaving?.person===person){m.temper.leaving=null;dirty=true}
+    },
     update(dt:number){
       if(stopped||!(dt>0)||!Number.isFinite(dt))return
       if(!settled)settle()
@@ -342,6 +512,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
         }
         m.total+=dt*1000;m.now=Math.floor(m.total+1e-6)
         reach(m,m.now)
+        officiate(m)
         // At most ten seconds of a game are lost with the page.
         if(!over(m.state.phase)&&m.now-(m.mark?.state.at??0)>=mark){m.mark=image(m);dirty=true}
       }
