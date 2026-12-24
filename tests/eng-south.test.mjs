@@ -10,7 +10,7 @@ import {Life} from '../src/life.ts'
 import {wrightStairs,pollockStairs} from '../src/eng-south-interior.ts'
 import {ground,where,phys,site} from './world.mjs'
 import {walk,floor} from './routes.mjs'
-import {actions,approaches,rowRoutes} from './activity.mjs'
+import {actions,approaches,look,rowRoutes} from './activity.mjs'
 import {headroom} from '../tools/survey/clearance.mjs'
 import {facades} from '../tools/survey/facades.mjs'
 import {geometry,shell,sightlines} from '../tools/survey/sight.mjs'
@@ -154,9 +154,8 @@ test('The thirteen POETS steps reach both study rooms and the open balcony, incl
     const [a,b,angle]=positions.sort((p,q)=>distance(p)-distance(q))[0]
     const {p,cam,scene,world}=walk([...stairs,...aisle,...to([a,b])])
     assert.ok(Math.abs(p.y-point.y)<.018)
-    cam.place(angle,.157)
-    cam.tick(0,p,world,true)
     const life=new Life()
+    assert.ok(look(point,angle,{p,cam,life,rooms:scene}),'Cannot see the chair at '+[x,z])
     life.act(p,cam,scene,site,{selected:[]},{})
     assert.ok(life.seat?.point===point,'Cannot sit at '+[x,z])
   }
@@ -249,11 +248,10 @@ test('The low end of 1501 connects to both the vestibule and the elevated rear d
   assert.deepEqual(deckSteps(r,{area:[.25,304.998,19.216,315.304],step:.093}).hits,[])
   const {p,cam,scene,world}=walk([...front,...D([3.633,310.209],[3.646,312.696])])
   assert.ok(Math.abs(p.y-r.y+.524)<.015)
-  cam.place(-Math.PI/2+r.yaw,.153)
-  cam.tick(0,p,world,true)
   const life=new Life(),crowd={selected:[]}
-  const point=life.offer(p,cam,scene,site,crowd)?.point
-  assert.equal(point?.label,'Start presentation')
+  // The wall holds the camera close, so look down at the lectern.
+  const point=actions(r).find(q=>q.label==='Start presentation')
+  assert.ok(look(point,-Math.PI/2+r.yaw,{p,cam,life,rooms:scene}))
   life.act(p,cam,scene,site,crowd,{})
   assert.equal(point.label,'Next slide')
 })

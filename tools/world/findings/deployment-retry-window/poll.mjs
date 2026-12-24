@@ -36,9 +36,10 @@ const local=fn=>(...args)=>{
 process.env.PATH=home
 const fixture={
  text:local((...args)=>{
-  assert.deepEqual(args,['diff','--name-only',readFileSync('served-revision','utf8').trim(),head,'--',
-   'src','public','tools/build.mjs','tools/server.mjs','tools/conditions.mjs','index.html',
-   'REFERENCES.md','package.json','package-lock.json'])
+  // The release watches more files as the game grows. It must never drop these.
+  assert.deepEqual(args.slice(0,5),['diff','--name-only',readFileSync('served-revision','utf8').trim(),head,'--'])
+  for(const file of ['src','public','tools/build.mjs','tools/server.mjs','tools/conditions.mjs','index.html',
+   'REFERENCES.md','package.json','package-lock.json'])assert.ok(args.includes(file,5),file)
   return repo.text(...args)
  }),
  materialize:local((id,cwd)=>{

@@ -131,7 +131,12 @@ test('local rail beds restore the same supports and draw work, then release ever
     physics:Object.assign(Object.create(site.physics),{outdoor:new Bounds()})})
   const original=fixture(),candidate=fixture()
   for(const track of original.tracks)rails(original,track)
-  const walls=s=>[...new Set([...s.physics.outdoor.grid.cells.values()].flat())].map(w=>JSON.stringify(w)).sort()
+  // Walls with no owner or placement are numbered as they load. Nothing saved
+  // refers to that number, so compare everything else about them.
+  const walls=s=>[...new Set([...s.physics.outdoor.grid.cells.values()].flat())].map(({segment,...w})=>{
+    assert(!w.owner&&!w.placement)
+    return JSON.stringify(w)
+  }).sort()
   const work=s=>[...s.cells].map(([k,v])=>[k,v.work.length,!!v.rail]).sort((a,b)=>a[0]-b[0])
   const pages=data.tiles.map(k=>railPage(candidate,k))
   assert.equal(candidate.physics.outdoor.grid.cells.size,0)
