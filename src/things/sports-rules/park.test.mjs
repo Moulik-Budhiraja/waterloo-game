@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {basketball} from '../../park-plan.ts'
 import {createRules} from './index.ts'
-import {createCourt,parkGame} from './court.ts'
+import {parkGame} from './court.ts'
+import {leagueGame} from './game.ts'
 
 const c=Math.cos(basketball.yaw),s=Math.sin(basketball.yaw)
 const at=(u,v)=>({x:basketball.x+u*c+v*s,z:basketball.z-u*s+v*c})
@@ -128,15 +129,21 @@ test('acceptance 13: in the park the player calls a foul with E for three second
   w.ctx.people.encounters.active.set(n,{x:g.x,z:g.z,hits:1,mode:'run'});w.step(.1)
   assert.deepEqual([w.snap().out,w.park.playing(),w.park.queue.book.respect,w.said.at(-1).kind],[['player'],false,before-2,'flagrant'])
 })
+test('a league game planned for next week does not keep the pickup players off the court',async()=>{
+  const w=await world(),{place}=w.snap();w.go(0,400);w.step(1);assert.equal(w.park.court,undefined)
+  for(const m of w.engine.service.near('waterloo',basketball.x,0,basketball.z,9))while(!['final','abandoned'].includes(m.snapshot().phase))m.leave(m.snapshot().line.a.active[0],'x')
+  assert.equal(w.engine.service.open('t',{id:'week',rules:'basketball-league',start:Date.parse('2026-06-23T12:00:00-04:00'),place,sides:{a:{name:'a',players:['x']},b:{name:'b',players:['y']}}}).status,'committed')
+  w.go(0,95);w.step(200,()=>w.park.court);assert(w.park.court,'a game starts')
+})
 test('acceptance 13: beside an official E argues three times, and the player who stays loses the game without being moved',async()=>{
   const w=await world(),{park,ctx}=w,ids=ctx.city.workers.map(p=>p.id)
   park.hold(true);w.go(0,8.5)
   const players=['player',...ids.slice(20,29)].map((id,i)=>({id,side:i<5?'a':'b'})),team=k=>({name:k,players:players.filter(p=>p.side===k).map(p=>p.id)})
   const {place}=w.engine.service.near('waterloo',basketball.x,0,basketball.z,9)[0].snapshot()
   assert.equal(w.engine.service.open('t',{id:'l',rules:'basketball-league',start:0,place,sides:{a:team('a'),b:team('b')}}).status,'committed')
-  const match=w.engine.service.match('l'),court=createCourt(ctx,ctx.residents,match,players,1,undefined,w.engine,ids.slice(30,32).map(id=>({id,skill:100})))
-  park.visit(court);let serial=0
-  const step=(seconds,each)=>{for(let i=0;i<Math.round(seconds*20);i++){w.engine.update(.05);court.update(.05);if(each?.())return i*.05}return seconds}
+  const match=w.engine.service.match('l'),game=leagueGame(ctx,w.engine,ctx.residents,match,{judges:ids.slice(30,32).map(id=>({id,skill:100})),now:()=>0,say:e=>w.said.push(e)}),{court}=game
+  park.visit(game.visit);let serial=0
+  const step=(seconds,each)=>{for(let i=0;i<Math.round(seconds*20);i++){w.engine.update(.05);game.update(.05);if(each?.())return i*.05}return seconds}
   assert(court.field.officials.length===2&&ctx.people.uniforms.size===2)
   for(let n=0;n<3;n++){
     for(let i=0;i<30&&w.engine.desk('l').whistle?.argued.length!==0;i++){
@@ -153,5 +160,5 @@ test('acceptance 13: beside an official E argues three times, and the player who
   }
   w.go(0,3);step(59);assert.equal(match.snapshot().phase,'dead');step(1.2)
   assert.deepEqual([match.snapshot().phase,match.snapshot().winner],['defaulted','b'])
-  assert.deepEqual([ctx.player.x,ctx.player.z],[at(0,3).x,at(0,3).z]);court.stop();assert.equal(ctx.people.uniforms.size,0)
+  assert.deepEqual([ctx.player.x,ctx.player.z],[at(0,3).x,at(0,3).z]);game.stop();assert.equal(ctx.people.uniforms.size,0)
 })

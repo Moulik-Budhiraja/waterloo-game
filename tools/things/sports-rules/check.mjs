@@ -1,4 +1,4 @@
-// From source: node tools/things/sports-rules/check.mjs 4 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
+// From source: node tools/things/sports-rules/check.mjs 5 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join,sep,dirname,extname} from 'node:path'
@@ -8,7 +8,7 @@ import {chromium} from 'playwright-core'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 
-assert.equal(process.argv[2],'4','Milestone 4 is built, and its run repeats the trials of milestones 1 to 3')
+assert.equal(process.argv[2],'5','Milestone 5 is built, and its run repeats the trials of milestones 1 to 4')
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -870,6 +870,175 @@ try{
       return {out:sports.parkState().out,playing:sports.queue().playing,respect:sports.queue().respect,said:sports.said().map(s=>s.id).slice(-2)}
     })
     assert.deepEqual([out.blow.out,out.blow.playing,out.blow.respect],[['player'],false,before.respect-2],JSON.stringify(out.blow))
+    return out
+  })
+  // Milestone 5: benches, a skip, defaults, a whole game and its rating.
+  const league=page=>page.evaluate(()=>({...sports.league(),prompt:sports.prompt(),said:sports.said()}))
+  const kind=s=>s.said.at(-1)?.id.split('.').at(-1)
+  const startClock=page=>page.evaluate(()=>{walk.clockQA.live();walk.clockQA.unpin();const a=sports.now();walk.step(.05);return sports.now()-a})
+  /** At the bench of the visitors, once play is on and the player has no ball. */
+  async function sitDown(page){
+    await stand(page,6,8.5);await face(page,0,0)
+    const ready=await page.evaluate(()=>{for(let i=0;i<4000;i++){if(sports.state().phase==='live'&&sports.prompt()==='Come off')return true;if(/^Pass|^Shoot|^Check/.test(sports.prompt()??''))return 'ball';walk.step(.05)}return sports.prompt()})
+    if(ready==='ball'){await press(page);await step(page,1);return sitDown(page)}
+    assert.equal(ready,true)
+  }
+  const sub=page=>page.evaluate(()=>{const n=sports.notices().length;for(let i=0;i<6000&&sports.league().part?.active;i++)walk.step(.05);walk.step(.05);return sports.notices().slice(n).filter(e=>e.type==='substitution').length})
+  await visit('14-bench',async page=>{
+    const out={ticks:await startClock(page)}
+    assert.equal(out.ticks,50,'the clock runs')
+    await page.evaluate(()=>{sports.scene('league-bench',3);for(let i=0;i<20;i++)walk.step(.05)})
+    await sitDown(page);await shoot(page,'14-bench-off')
+    await press(page);await step(page,.2);const asked=await league(page)
+    assert.deepEqual([kind(asked),asked.asks,asked.prompt,asked.part.active],['waiting',['player'],'Stay on',true],JSON.stringify(asked))
+    await press(page);await step(page,.2);const back=await league(page)
+    assert.deepEqual([kind(back),back.asks,back.prompt],['staying',[],'Come off'],JSON.stringify(back))
+    await press(page);out.changes=await sub(page)
+    const seated=await league(page);out.benched={said:seated.said.at(-1),line:seated.line.b,prompt:seated.prompt}
+    assert.deepEqual([out.changes>=1,seated.part,kind(seated),seated.prompt],[true,{side:'b',active:false},'benched','Next shift'],JSON.stringify(seated))
+    await step(page,4);await shoot(page,'14-bench-seated')
+    // In custody the world refuses, and nothing moves.
+    const a=await league(page);out.took=await page.evaluate(()=>sports.refused());const b=await league(page)
+    assert.deepEqual([kind(b),b.world-a.world,b.instant-a.instant,b.score],['unskipped',0,0,a.score],JSON.stringify([a,b]))
+    out.refused={world:b.world-a.world,said:b.said.at(-1).text}
+    const from=await league(page);await press(page);const to=await league(page)
+    out.skip={world:(to.world-from.world)/1000,match:(to.instant-from.instant)/1000,left:(150000-to.since.b)/1000,from:from.score,to:to.score,said:to.said.at(-1).text,bench:to.line.b.bench,clock:[from.clock,to.clock]}
+    assert.equal(kind(to),'skipped',JSON.stringify(to));assert.equal(to.world-from.world,to.instant-from.instant)
+    assert(Math.abs(out.skip.left-60)<=.06&&out.skip.world>2&&to.line.b.bench[0]==='player',JSON.stringify(out.skip))
+    assert(to.score.a>=from.score.a&&to.score.b>=from.score.b,JSON.stringify(out.skip))
+    const people=await page.evaluate(()=>{walk.step(.05);return sports.bodies(true).map(b=>[b.id,b.drawn,b.waits])})
+    assert(people.length===13&&people.every(p=>p[1]),JSON.stringify(people));await shoot(page,'14-bench-later')
+    out.on=await page.evaluate(()=>{const a=sports.league().instant;for(let i=0;i<4000&&!sports.league().part.active;i++)walk.step(.05);walk.step(.05);return {after:(sports.league().instant-a)/1000,said:sports.said().at(-1)}})
+    assert(out.on.after>=59&&out.on.after<110&&out.on.said.id.endsWith('.on'),JSON.stringify(out.on))
+    // The player was never moved, and walks on to play.
+    const p=await where(page);assert(Math.hypot(p.u-6,p.v-8.5)<.4,JSON.stringify(p))
+    await walkTo(page,3,3,.6);await step(page,1);out.walked=await where(page);await shoot(page,'14-bench-on',true)
+    const other=await page.evaluate(()=>{sports.scene('league-play',5);return sports.league().line.a.bench.length});assert.equal(other,0)
+    return out
+  })
+  await visit('15-default',async page=>{
+    const out={}
+    out.cut=await page.evaluate(()=>{
+      const go=k=>{for(let i=0;i<k*20;i++)walk.step(.05)},m=()=>sports.service().match('league-play/2')
+      sports.scene('league-play',2);go(6);const {line}=sports.state(),rows=[]
+      for(const p of line.b.active.slice(0,2)){m().leave(p,'hurt');rows.push({n:sports.state().line.b.active.length,phase:sports.state().phase,score:sports.state().score,winner:sports.state().winner});go(3)}
+      return rows
+    })
+    assert.deepEqual(out.cut,[{n:4,phase:out.cut[0].phase,score:out.cut[0].score,winner:null},{n:3,phase:'defaulted',score:{a:1,b:0},winner:'a'}],JSON.stringify(out.cut))
+    assert(['live','dead'].includes(out.cut[0].phase));await shoot(page,'15-default',true)
+    await startClock(page)
+    out.wait=await page.evaluate(()=>{
+      const side=(k,n)=>({name:k,players:Array.from({length:n},(_,i)=>k+(i+1))}),start=sports.now()-598000
+      sports.opened('wait',{start,sides:{a:side('a',5),b:side('b',3)}});sports.pass(.05)
+      const at=()=>({since:sports.now()-start,phase:sports.state().phase,score:sports.state().score})
+      while(sports.now()-start<599000)walk.step(.05);const early=at()
+      while(sports.now()-start<600000)walk.step(.05);walk.step(.05);return [early,at()]
+    })
+    assert.deepEqual(out.wait.map(w=>[w.phase,w.score]),[['gathering',{a:0,b:0}],['defaulted',{a:1,b:0}]],JSON.stringify(out.wait));assert.equal(out.wait[0].since,599000)
+    out.spirit=await page.evaluate(()=>{
+      sports.scene('league-bench',7);for(let i=0;i<80;i++)walk.step(.05)
+      const {line}=sports.state()
+      sports.contact(line.b.active[1],undefined,{foul:'technical'});const one={...sports.league().spirit}
+      sports.contact(line.a.active[0],line.b.active[1],{foul:'flagrant'});return [one,{...sports.league().spirit},sports.state().out,line.a.active[0]]
+    })
+    assert.deepEqual([out.spirit[0],out.spirit[1],out.spirit[2]],[{a:8,b:6},{a:1,b:6},[out.spirit[3]]],JSON.stringify(out.spirit))
+    return out
+  })
+  await visit('15-stopped',async page=>{
+    const out={}
+    await startClock(page)
+    out.first=await page.evaluate(()=>{
+      sports.scene('league-full',4);sports.late(1,30)
+      while(sports.league().clock>1000)walk.step(.05)
+      const before=sports.league(),m=sports.service().match('league-full/4');m.suspend('storm');for(let i=0;i<20;i++)walk.step(.05)
+      const during=sports.league();sports.storm(true);sports.pass(896);const last=sports.league();sports.pass(4)
+      return {before:{clock:before.clock,score:before.score},during:{phase:during.phase,clock:during.clock},last:last.phase,after:sports.state().phase,again:sports.week('league-full/4/replay'),start:sports.state().start}
+    })
+    const {first}=out
+    assert.deepEqual([first.during.phase,first.last,first.after,first.again.phase,first.again.score,first.again.start-first.start],['suspended','suspended','abandoned','planned',{a:0,b:0},604800000],JSON.stringify(first))
+    assert(first.before.clock<=1000&&first.before.clock>900&&first.during.clock===first.before.clock&&first.before.score.a>0)
+    out.half=await page.evaluate(()=>{
+      sports.scene('league-full',5);sports.late(1,20)
+      while(sports.state().phase!=='break')walk.step(.05)
+      const score=sports.league().score;sports.storm(true);walk.step(.5);for(let i=0;i<12;i++)walk.step(.05)
+      const phase=sports.state().phase;sports.pass(901);return {score,phase,after:sports.state().phase,end:sports.state().score,again:sports.week('league-full/5/replay')??null}
+    })
+    assert.deepEqual([out.half.phase,out.half.after,out.half.end,out.half.again],['suspended','final',out.half.score,null],JSON.stringify(out.half))
+    // A storm over the shipped park game, and a clear minute after it.
+    // The replay planned for next week does not keep it away.
+    await park(page)
+    out.park=await page.evaluate(()=>{
+      const until=(f,n)=>{let i=0;for(;i<n&&!f();i++)walk.step(.05);return i*.05}
+      until(()=>sports.parkState().phase==='live',3000);sports.weather(true);const stop=until(()=>sports.parkState().phase==='suspended',60)
+      for(let i=0;i<200;i++)walk.step(.05)
+      return {stop,away:sports.bodies().map(b=>[b.u,b.v]),row:sports.review().filter(r=>/–/.test(r))}
+    })
+    await shoot(page,'15-stopped-park')
+    out.back=await page.evaluate(()=>{sports.weather(false);let i=0;for(;i<2000&&sports.parkState().phase==='suspended';i++)walk.step(.05);const wait=i*.05;for(i=0;i<1200&&sports.parkState().phase!=='live';i++)walk.step(.05);return {wait,live:sports.parkState().phase}})
+    assert(out.park.stop<=.6&&out.park.away.every(b=>Math.abs(b[1])>5.5),JSON.stringify(out.park));assert(/[Ss]topped/.test(out.park.row.join()),JSON.stringify(out.park.row))
+    assert(out.back.wait>=59&&out.back.wait<61.5&&out.back.live==='live',JSON.stringify(out.back))
+    return out
+  })
+  await visit('15-full',async page=>{
+    const out={}
+    await page.evaluate(()=>{sports.scene('league-full',11);for(let i=0;i<20;i++)walk.step(.05)})
+    // Every part of a league game is played by the drawn bodies, at ten steps a second for most of it.
+    out.first=await page.evaluate(()=>{
+      const n=()=>sports.notices().filter(e=>e.type==='substitution').length
+      let i=0;for(;i<6000&&!n();i++)walk.step(.05)
+      return {at:sports.state().instant/1000,line:sports.state().line}
+    })
+    await step(page,1.4);await shoot(page,'15-full-change')
+    out.game=await page.evaluate(()=>{
+      const on={},rows=[];let last='',t=0,least=9
+      for(;t<4200;t+=.5){
+        sports.pass(.5);const s=sports.league(),key=s.phase==='break'?'break':s.period+(s.overtime?'+':'')
+        if(s.phase==='live')for(const k of ['a','b'])for(const p of s.line[k].active)on[p]=(on[p]??0)+.5
+        const all=sports.bodies().filter(b=>b.speed>0);if(s.phase==='live')for(const a of all)for(const b of all)if(a!==b)least=Math.min(least,Math.hypot(a.u-b.u,a.v-b.v))
+        if(key!==last){rows.push([key,Math.round(t),s.score.a,s.score.b]);last=key}
+        if(['final','defaulted'].includes(s.phase))break
+      }
+      const s=sports.state();return {t,rows,least,phase:s.phase,score:s.score,played:Object.values(on).sort((a,b)=>a-b),changes:sports.notices().filter(e=>e.type==='substitution').length,fouls:s.team,spirit:s.spirit,finals:sports.finals().at(-1)}
+    })
+    assert.equal(out.game.phase,'final',JSON.stringify(out.game));assert.equal(out.game.played.length,14);assert(out.game.played[0]>300&&out.game.changes>=20,JSON.stringify(out.game))
+    assert(out.game.least>.449,String(out.game.least));assert.deepEqual(out.game.rows.map(r=>r[0]).slice(0,3),['1','break','2'],JSON.stringify(out.game.rows))
+    assert.deepEqual(out.game.finals.spirit,[out.game.spirit.a,out.game.spirit.b])
+    await step(page,8);await shoot(page,'15-full-final',true)
+    out.cost=await page.evaluate(()=>{sports.scene('league-full',12);for(let i=0;i<40;i++)walk.step(.05);const a=performance.now();for(let i=0;i<1800;i++)sports.pass(1/60);return {mean:(performance.now()-a)/1800}})
+    assert(out.cost.mean<1.5,JSON.stringify(out.cost))
+    return out
+  })
+  await visit('15-overtime',async page=>{
+    const out={}
+    await page.evaluate(()=>{sports.scene('league-bench',9);sports.late(2,45)})
+    // The side behind is given baskets until the scores are level at the end.
+    out.level=await page.evaluate(()=>{
+      const m=sports.service().match(sports.state().id);let given=0
+      for(let i=0;i<6000&&sports.league().period===2&&sports.league().phase!=='final';i++){
+        const s=sports.state(),d=s.score.a-s.score.b
+        if(s.phase==='live'&&d&&(s.clock<40000)){
+          const [side,points]=Math.abs(d)===1?[d>0?'b':'a',3]:[d>0?'b':'a',Math.abs(d)===3?3:2]
+          given+=m.event({source:'level',serial:(s.serials.level??0)+1,instant:s.instant,kind:'score',actor:s.line[side].active[1],data:{points}})==='committed'
+        }
+        walk.step(.05)
+      }
+      return {given,score:sports.league().score}
+    })
+    out.over=await page.evaluate(()=>{for(let i=0;i<3000&&!sports.league().overtime&&sports.league().phase!=='final';i++)walk.step(.05);walk.step(.2);return {...sports.league(),row:sports.review().filter(r=>/–/.test(r))}})
+    if(out.over.overtime){await step(page,2);await shoot(page,'15-overtime')}
+    out.end=await page.evaluate(()=>{const seen=[];for(let i=0;i<20000&&sports.league().phase!=='final';i++){walk.step(.05);const s=sports.league();if(seen.at(-1)?.[0]!==s.period)seen.push([s.period,s.clock])}return {seen,score:sports.league().score,phase:sports.league().phase}})
+    assert(out.over.overtime&&/OT/.test(out.over.row.join()),JSON.stringify(out.over));assert(out.end.phase==='final'&&out.end.score.a!==out.end.score.b,JSON.stringify(out.end))
+    assert.equal(out.end.seen[0][0],3)
+    // The player is the visitors' captain, and has a minute to rate the other side.
+    const o=await page.evaluate(()=>{for(let i=0;i<60;i++)walk.step(.05);return sports.officials()[0]})
+    await stand(page,o.u-Math.sign(o.u||1)*1.8,o.v);await step(page,.1)
+    const now=await page.evaluate(id=>sports.officials().find(x=>x.id===id),o.id);await face(page,now.u,now.v)
+    const start=await league(page);out.rate=[{prompt:start.prompt,spirit:start.spirit}];assert.match(start.prompt??'',/^Rate opponents/,JSON.stringify([start,now,await where(page)]))
+    assert.equal(start.captains.b,'player');await shoot(page,'15-rate-prompt',false)
+    for(let i=0;i<3;i++){await press(page);await step(page,.2);const s=await league(page);out.rate.push({prompt:s.prompt,spirit:s.spirit,said:s.said.at(-1).text})}
+    const part=out.rate.slice(1).map(r=>r.spirit.a);assert.deepEqual([part[0]-part[1],part[1]-part[2]],[1,1],JSON.stringify(out.rate));await shoot(page,'15-rate-given',false)
+    await stand(page,0,13);await step(page,.3);await stand(page,now.u-Math.sign(now.u||1)*1.8,now.v);await face(page,now.u,now.v);const late=await league(page)
+    assert(!/^Rate/.test(late.prompt??''),'walking away settles it');assert.deepEqual(await page.evaluate(()=>sports.finals().at(-1).spirit),[part[2],late.spirit.b])
     return out
   })
   await visit('5-cost',async page=>{

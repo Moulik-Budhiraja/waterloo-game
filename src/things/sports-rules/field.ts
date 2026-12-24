@@ -15,7 +15,7 @@ export const hands={hold:[.36,1.02],shoot:[.34,1.901],pass:[.47,1.27],dribble:[.
 const release={shoot:.25,pass:.18},follow={shoot:.84,pass:.45}
 
 /** Somebody with `waits` stands at the benches for a later game, and `self` is moved by the person playing. */
-export type Entry=Readonly<{id:string,side:Side,pace:number,basketball:number,stamina:number,scale?:number,waits?:boolean,self?:boolean}>
+export type Entry=Readonly<{id:string,side:Side,pace:number,basketball:number,stamina:number,scale?:number,waits?:boolean,self?:boolean,energy?:number}>
 export type Purpose='handle'|'drive'|'spot'|'receive'|'mark'|'guard'|'fetch'|'rebound'|'rest'|'order'|'throw'|'judge'|'argue'|'leave'
 export type Intent={u:number,v:number,purpose:Purpose
   /** Run past the point without slowing for it. */
@@ -43,6 +43,10 @@ export type Options={seed:number,entries:readonly Entry[]
   rules:()=>Rules
   emit:(kind:Kind,actor:string,data?:Data,target?:string)=>boolean
   officials?:readonly Referee[]
+  /** Each side has a bench of its own, where its substitutes stand. */
+  benches?:boolean
+  /** The game started before this field did, so nobody checks the ball. */
+  begun?:boolean
   /** What a basket is worth from inside the arc and from outside. */
   worth?:readonly [number,number]
   /** Move a body one short step past walls and posts. */
@@ -57,6 +61,8 @@ export function openSpot(side:Side,n:number){
 }
 /** Where the people waiting for a game stand: by turns at the two benches. */
 export const bench=(n:number)=>({u:(n%2?1:-1)*(6+Math.floor(n/2)*.95),v:8.5})
+/** The same for the substitutes of a side. The first place at `±6` stays free for the player. */
+export const sideBench=(side:Side,n:number)=>({u:(side==='a'?-1:1)*(6+(n+1)*.95),v:8.5})
 /** Metres from the middle of the rim to the free throw line. */
 const line=4.2
 const gap=(a:{u:number,v:number},b:{u:number,v:number})=>Math.hypot(a.u-b.u,a.v-b.v)
@@ -78,12 +84,12 @@ export function createField(options:Options){
     // Side a waits outside the arc with the ball, and side b stands between it and the rim.
     const spot=openSpot('a',n),u=e.side==='a'?spot.u-1.2:spot.u+1.6,v=e.side==='a'?spot.v:spot.v*.8
     return {id:e.id,side:e.side,scale:e.scale??1,top:topSpeed(e.pace),skill:e.basketball,stamina:e.stamina,
-      u,v,heading:d>0?0:Math.PI,vu:0,vv:0,speed:0,energy:1,phase:i*1.7,metres:0,
+      u,v,heading:d>0?0:Math.PI,vu:0,vv:0,speed:0,energy:e.energy??1,phase:i*1.7,metres:0,
       intent:{u,v,purpose:'spot'},act:null,spot:n%5,held:false,waits:!!e.waits,self:!!e.self,stagger:0,signal:0,out:false,...pose(e.id)}
   }
   const bodies:Body[]=entries.map((e,i)=>{
     const b=make(e,i,entries.slice(0,i).filter(x=>x.side===e.side&&!x.waits===!e.waits).length)
-    if(b.waits&&!pose(b.id))Object.assign(b,bench(entries.slice(0,i).filter(x=>x.waits).length),{heading:-Math.PI/2})
+    if(b.waits&&!pose(b.id))Object.assign(b,options.benches?sideBench(b.side,entries.slice(0,i).filter(x=>x.waits&&x.side===b.side).length):bench(entries.slice(0,i).filter(x=>x.waits).length),{heading:-Math.PI/2})
     return b
   })
   /** The officials, who start by turns on either side of the middle. */
@@ -99,7 +105,7 @@ export function createField(options:Options){
     vu:0,vv:0,vh:0,slip:zero()}
   const orders=new Map<string,Intent>(),marks:Mark[]=[]
   let time=0,thinkAt=0,since=0,possession=0,attack:Side|null=null,plan:'bring'|'drive'='bring',driveFrom=0,marker:string|null=null
-  let guest:{u:number,v:number,heading?:number}|null=null,victim='',sharing=0,call=0,begun=false
+  let guest:{u:number,v:number,heading?:number}|null=null,victim='',sharing=0,call=0,begun=!!options.begun
   // The ball goes to a defender and back before the first restart.
   const check={stage:0,after:.4+.8*rng(),since:0,hold:.35+.6*rng(),from:'',to:'',side:'a' as Side}
   gather()
@@ -209,7 +215,7 @@ export function createField(options:Options){
   function think(){
     const s=rules(),holder=at(ball.by),live=s.phase==='live',playing=live||s.phase==='dead'
     const set=(b:Body,intent:Intent)=>{if(!b.self||intent.purpose==='receive')b.intent=intent}
-    const wait=(b:Body)=>set(b,b.out?{u:b.u>0?17:-17,v:13,purpose:'leave',limit:1.8}:{...bench(bodies.filter(x=>x.waits).indexOf(b)),purpose:'rest',limit:1.4,face:ball})
+    const wait=(b:Body)=>set(b,b.out?{u:b.u>0?17:-17,v:13,purpose:'leave',limit:1.8}:{...options.benches?sideBench(b.side,bodies.filter(x=>x.waits&&!x.out&&x.side===b.side).indexOf(b)):bench(bodies.filter(x=>x.waits).indexOf(b)),purpose:'rest',limit:options.benches?2.6:1.4,face:ball})
     const me=team.find(b=>b.self)
     if(me)me.intent={u:me.u,v:me.v,purpose:'spot'}
     for(const b of judges)officiate(b)
@@ -405,7 +411,7 @@ export function createField(options:Options){
     }
     b.speed=Math.hypot(b.vu,b.vv)
     b.phase+=Math.hypot(b.u-u0,b.v-v0)*2*Math.PI/(movement(b.speed).span*b.scale)
-    b.energy=clamp(b.energy+dt*(b.speed>.8*b.top?-1/(12*b.stamina):1/90),0,1)
+    b.energy=clamp(b.energy+dt*(b.speed>.8*b.top?-1/(12*b.stamina):b.waits?1/45:1/90),0,1)
     const look=b.act?b.act.aim:held(b)&&guest?guest:quarrel.get(b.id)&&b.speed<.7?quarrel.get(b.id)!:b.speed>.7?{u:b.u+b.vu,v:b.v+b.vv}:intent.face
     if(look&&gap(look,b)>.05){
       const turn=wrap(Math.atan2(look.v-b.v,look.u-b.u)-b.heading),most=(b.act?13:9)*dt
@@ -665,7 +671,7 @@ export function createField(options:Options){
       if(at(e.id))return
       const same=team.filter(b=>b.side===e.side),b=make(e,bodies.length,0)
       b.spot=[0,1,2,3,4].find(n=>!same.some(x=>x.spot===n))??0
-      if(!pose(e.id))Object.assign(b,bench(bodies.filter(x=>x.waits).length))
+      if(!pose(e.id))Object.assign(b,options.benches?sideBench(e.side,bodies.filter(x=>x.waits&&x.side===e.side).length):bench(bodies.filter(x=>x.waits).length))
       bodies.push(b);gather();thinkAt=0
     },
     /** Somebody already at the benches goes into the game, on a side. */

@@ -8,6 +8,9 @@ import type {SkillKey} from './skills.ts'
 import {random} from '../../geo.ts'
 import {seed} from '../resident-model/index.ts'
 import {accepts as admits,add as grieve,bounds,callsIt,calm,fade,grade,grief,judge,stage,validTemper,type Contact,type Official,type Temper} from './officials.ts'
+import {allowed,benchOf,changed,exchange,following,longest,newShifts,turns,type Fit,type Shifts} from './bench.ts'
+import {playOn,strength} from './model.ts'
+import {clean,rating,validCards,window as rates,type Cards} from './spirit.ts'
 export type {Ruleset,State,Side,PlayEvent,Phase}
 
 export type Status='committed'|'duplicate'|'stale'|'late'|'invalid'|'disposed'
@@ -22,7 +25,13 @@ export type Snapshot=Omit<State,'at'> & Readonly<{id:string,rules:string,sport:s
   /** The last serial taken from each source. The next event of a source is one higher. */
   serials:Readonly<Record<string,number>>
   /** The last foul that was called, or argument that cost something, dated from its contact. */
-  foul:Readonly<{person:string,kind:Grade,at:number}>|null}>
+  foul:Readonly<{person:string,kind:Grade,at:number}>|null
+  /** Who comes off at the next moment their side may change. */
+  asks:readonly string[]
+  /** Who speaks for each side of an organised game: the first on its roster, or else the most skilled person here. */
+  captains:Pair<string|null>
+  /** Each side's Spirit of Competition rating as it stands, in a campus game. */
+  spirit:Pair<number>|null}>
 export type Notice=Readonly<{type:'opened'|'score'|'foul'|'argument'|'period'|'substitution'|'suspended'|'final',match:string,instant:number,revision:number}>
 export interface Match {
   snapshot():Snapshot
@@ -35,13 +44,19 @@ export interface Match {
   /** Speak to an official about the last whistle, which never changes. */
   argue(person:string):Answer
   substitute(off:string,on?:string):Status
+  /** Somebody would like to sit down at the next moment the rules allow, or takes that back. */
+  ask(person:string):Status|'waiting'|'cancelled'
+  /** After the final a captain rates the other side, and may change it for a minute. */
+  rate(captain:string,opponent:0|1|2):Status
   suspend(reason:string):Status
   resume():Status
 }
 export type Answer='heard'|'technical'|'out'|'ignored'
 /** A finished game as it is kept. */
 export type Final=Readonly<{id:string,rules:string,start:number,at:number,phase:Phase,score:readonly [number,number],
-  names:readonly [string,string],winner:State['winner']}>
+  names:readonly [string,string],winner:State['winner']
+  /** The two spirit ratings of a campus game. */
+  spirit?:readonly [number,number]}>
 export interface SportsRules {
   rules(id:string):Ruleset|null
   /** Add a row for as long as its owner lives. Throws when the row is malformed or its ID is taken. */
@@ -55,14 +70,19 @@ export interface SportsRules {
   /** How good somebody is at a sport, or how quick they are, from 0 to 100. */
   skill(person:string,key:SkillKey):number
 }
-type Record_={def:MatchDef,serials:Record<string,number>,revision:number,half:boolean,state:State,temper?:Temper}
+type Record_={def:MatchDef,serials:Record<string,number>,revision:number,half:boolean,state:State,temper?:Temper,cards?:Pair<Cards>}
 export type Saved={matches:Record_[],finals:Final[],courts?:Record<string,Book>}
 /** Whoever runs a court with a queue. `next` is the person who goes on when somebody leaves. */
 export type Host={join(match:string,person:string):boolean,leave(match:string,person:string):boolean,next(match:string):string|undefined}
 type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,serials:Record<string,number>
   /** The state before the events of `state.at`, which are sorted again whenever another arrives. */
   base:State,batch:PlayEvent[],state:State,mark:Record_|null,handle:Match
-  contacts:Touch[],temper:Temper,whistle:Whistle|null,foul:Snapshot['foul'],replay:Side|null,quarrels:Quarrel[],scored:Record<Side,number>,rng:()=>number}
+  contacts:Touch[],temper:Temper,whistle:Whistle|null,foul:Snapshot['foul'],replay:Side|null,quarrels:Quarrel[],scored:Record<Side,number>,rng:()=>number
+  cards:Pair<Cards>,asks:Set<string>,shifts:Shifts,
+  /** Milliseconds since the final, its captains, and what each side was given by the other. */
+  after:number,captains:Pair<string|null>|null,given:Pair<0|1|2|null>}
+/** What whoever draws an organised match knows about its people. */
+export type Floor=Readonly<{energy(person:string):number,here(person:string):boolean,beside(person:string):boolean}>
 type Touch=Contact&{real:Grade|null,seen:readonly Official[],judged:boolean,called:boolean,ball:Side|null}
 /** `at` is when it blew, and `judge` who blew it. */
 type Whistle={at:number,judge:string|null,argued:string[]}
@@ -107,11 +127,12 @@ export function accepts(data:unknown){
   // Records from before milestone 3 have no courts.
   if(!object(data)||!exact(data,data.courts===undefined?['matches','finals']:['matches','finals','courts'])||
     data.courts!==undefined&&(!object(data.courts)||!Object.entries(data.courts).every(([k,b])=>text(k)&&validBook(b)))||!Array.isArray(data.matches)||!Array.isArray(data.finals))return false
-  return data.matches.every(m=>object(m)&&exact(m,['def','serials','revision','half','state',...(m.temper===undefined?[]:['temper'])])&&
+  return data.matches.every(m=>object(m)&&exact(m,['def','serials','revision','half','state',...(m.temper===undefined?[]:['temper']),...(m.cards===undefined?[]:['cards'])])&&
       // Records from before milestone 4 have no tempers.
-      (m.temper===undefined||validTemper(m.temper))&&validDef(m.def)&&object(m.serials)&&
+      (m.temper===undefined||validTemper(m.temper))&&(m.cards===undefined||validCards(m.cards))&&validDef(m.def)&&object(m.serials)&&
       Object.values(m.serials).every(count)&&count(m.revision)&&typeof m.half==='boolean'&&validState(m.state))&&
-    data.finals.every(f=>object(f)&&exact(f,['id','rules','start','at','phase','score','names','winner'])&&text(f.id)&&text(f.rules)&&
+    data.finals.every(f=>object(f)&&exact(f,['id','rules','start','at','phase','score','names','winner',...(f.spirit===undefined?[]:['spirit'])])&&
+      (f.spirit===undefined||Array.isArray(f.spirit)&&f.spirit.length===2&&f.spirit.every(count))&&text(f.id)&&text(f.rules)&&
       finite(f.start)&&finite(f.at)&&over(f.phase as Phase)&&Array.isArray(f.score)&&f.score.length===2&&f.score.every(count)&&
       Array.isArray(f.names)&&f.names.length===2&&f.names.every(n=>text(n))&&[null,'a','b','draw'].includes(f.winner as null))&&
     new Set([...data.matches,...data.finals].map(m=>(m as Final).id??(m as Record_).def.id)).size===data.matches.length+data.finals.length
@@ -125,13 +146,16 @@ export function distance(p:Place,x:number,z:number){
 
 export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:()=>void,skill?:SportsRules['skill'],
   /** From 0 to 1, how firmly somebody stands their ground, and their age. */
-  person?:(id:string)=>{resolve:number,age:number}}){
+  person?:(id:string)=>{resolve:number,age:number}
+  /** The same time of day a week later. */
+  week?:(start:number)=>number}){
   const book=new Map(rulesets.map(r=>[r.id,r])),live=new Map<string,Live>(),waiting=new Map<string,Record_>()
   const listeners=new Map<string,Set<(e:Notice)=>void>>(),queue:Notice[]=[]
   const courts=new Map<string,Book>()
   let host:Host|undefined
   /** Whoever draws a match says which officials could see a contact. */
   const sights=new Map<string,(c:Contact)=>readonly Official[]>()
+  const floors=new Map<string,Floor>()
   const nature=(id:string)=>id==='player'?{resolve:.5,age:20}:options.person?.(id)??{resolve:.5,age:20}
   let finals:Final[]=[],stopped=false,telling=false,dirty=false,settled=false
 
@@ -149,7 +173,16 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     }finally{telling=false}
   }
   const image=(m:Live):Record_=>({def:m.def,serials:{...m.serials},revision:m.revision,half:pastHalf(m.rules,m.state),
-    state:pass(m.rules,m.state,m.now),...(JSON.stringify(m.temper)===JSON.stringify({...calm(),at:m.temper.at})?{}:{temper:structuredClone(m.temper)})})
+    state:pass(m.rules,m.state,m.now),...(JSON.stringify(m.temper)===JSON.stringify({...calm(),at:m.temper.at})?{}:{temper:structuredClone(m.temper)}),
+    ...(JSON.stringify(m.cards)===JSON.stringify(clean())?{}:{cards:structuredClone(m.cards)})})
+  /** The captain is the first on the roster, or else the most skilled resident who is here. */
+  function captain(m:Live,side:Side){
+    const {active,bench}=m.state.line[side],here=[...active,...bench],first=m.def.sides[side].players[0]
+    if(here.includes(first))return first
+    const skill=(p:string)=>options.skill?.(p,'sport/basketball')??50
+    return here.filter(p=>p!=='player').reduce<string|null>((b,p)=>b===null||skill(p)>skill(b)?p:b,null)
+  }
+  const spirit=(m:Live)=>({a:rating(m.cards.a,m.given.a),b:rating(m.cards.b,m.given.b)})
   /** Make `state` the present one, and say what changed. */
   function commit(m:Live,state:State,steps=1){
     const was=m.state
@@ -157,8 +190,10 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     if(over(state.phase)){
       m.mark=null;m.batch=[]
       finals.push(freeze({id:m.def.id,rules:m.rules.id,start:m.def.start,at:options.now(),phase:state.phase,
-        score:[state.score.a,state.score.b] as const,names:[m.def.sides.a.name,m.def.sides.b.name] as const,winner:state.winner}))
-      dirty=true
+        score:[state.score.a,state.score.b] as const,names:[m.def.sides.a.name,m.def.sides.b.name] as const,winner:state.winner,
+        ...(campus(m.rules)&&state.phase!=='abandoned'?{spirit:[spirit(m).a,spirit(m).b] as const}:{})}))
+      m.captains=m.rules.organised?{a:captain(m,'a'),b:captain(m,'b')}:null
+      m.asks.clear();dirty=true
     }else if(state.phase!=='live'&&state.phase!=='planned'&&state.phase!=='gathering'){m.mark=image(m);dirty=true}
     for(const k of names)if(state.score[k]!==was.score[k])m.scored[k]=state.at
     // A possession that is being replayed ends with a score or with the other side's ball.
@@ -169,6 +204,9 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     if(state.line!==was.line&&JSON.stringify(state.line)!==JSON.stringify(was.line))tell(m,'substitution')
     if((state.phase==='suspended')!==(was.phase==='suspended')&&!over(state.phase))tell(m,'suspended')
     if(over(state.phase))tell(m,'final')
+    // A campus game that was stopped for good in its first half is played again a week later.
+    if(state.phase==='abandoned'&&was.phase==='suspended'&&campus(m.rules)&&!stopped)
+      service.open('sports-rules',{...m.def,id:(m.def.id+'/replay').slice(-120),start:options.week?.(m.def.start)??m.def.start+7*86400000})
   }
   /** Bring a match up to an instant. Only a rule that acts by itself is a commit. */
   function reach(m:Live,to:number){
@@ -232,6 +270,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
       m.foul={person:actor,kind:foul,at:instant-since}
       // What an argument costs is not another whistle to argue about.
       if(m.rules.organised&&foul!=='technical')m.whistle={at:instant,judge:null,argued:[]}
+      const side=teamOf(m,actor)
+      if(side&&(foul==='technical'||foul==='flagrant'))m.cards[side][foul]++
       if(foul==='flagrant'&&m.rules.organised)eject(m,actor,instant)
       return
     }
@@ -240,7 +280,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     m.contacts=m.contacts.filter(x=>instant-x.at<=bounds.call)
     m.contacts.push({...c,real:grade(c),seen:sights.get(m.def.id)?.(c)??[],judged:false,called:false,ball:m.state.ball})
   }
-  const eject=(m:Live,person:string,at:number)=>{m.temper.leaving={person,until:at+bounds.leave};dirty=true}
+  const eject=(m:Live,person:string,at:number)=>{const side=teamOf(m,person);if(side)m.cards[side].out++;m.temper.leaving={person,until:at+bounds.leave};dirty=true}
   /** An event the engine makes by itself. */
   const own=(m:Live,actor:string,target:string|undefined,data:PlayEvent['data'],instant=m.now)=>
     event(m,{source:'officials',serial:(m.serials.officials??0)+1,instant:Math.max(instant,m.state.at),kind:'contact',actor,...(target?{target}:{}),data})
@@ -289,7 +329,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     const w=m.whistle,t=m.temper,side=names.find(k=>[...m.state.line[k].active,...m.state.line[k].bench].includes(person))
     if(stopped||over(m.state.phase)||!m.rules.organised||!side||!w||m.now-w.at>bounds.argue||w.argued.includes(person)||m.state.out.includes(person))return 'ignored'
     w.argued.push(person)
-    if(campus(m.rules)&&m.def.sides[side].players[0]!==person&&!t.told.includes(person)){t.told.push(person);return 'ignored'}
+    if(campus(m.rules)&&captain(m,side)!==person&&!t.told.includes(person)){t.told.push(person);return 'ignored'}
     const step=Math.min(3,(t.heard[person]??0)+1) as 1|2|3
     t.heard[person]=step;dirty=true
     punish(m,person,step)
@@ -348,6 +388,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
       return
     }
   }
+  const teamOf=(m:Live,person:string)=>lineOf(m,person)??names.find(k=>m.def.sides[k].players.includes(person))
   const lineOf=(m:Live,person:string)=>names.find(k=>[...m.state.line[k].active,...m.state.line[k].bench].includes(person))
   function join(m:Live,person:string,want?:Side):Status|'queued'{
     if(!text(person)||want!==undefined&&!names.includes(want))return 'invalid'
@@ -379,7 +420,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     })
   }
   function substitute(m:Live,off:string,on?:string):Status{
-    return change(m,s=>{
+    const at=names.find(k=>m.state.line[k].active.includes(off)),next=on??(at&&m.state.line[at].bench[0])
+    const status=change(m,s=>{
       const side=names.find(k=>s.line[k].active.includes(off)),changes=m.rules.changes
       if(!side||changes==='none'||s.phase==='live'&&changes!=='fly'||s.phase==='suspended')return 'invalid'
       const {active,bench}=s.line[side],next=on??bench[0]
@@ -388,16 +430,77 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
         {active:active.map(p=>p===off?next:p),bench:[...bench.filter(p=>p!==next),off]}
       return shorten(m.rules,{...s,line:{...s.line,[side]:line}},side)
     })
+    // The side has changed, so its next turn is a whole shift away.
+    if(status==='committed'&&at){m.asks.delete(off);if(next)changed(m.shifts,at,next,m.now)}
+    return status
   }
-  function add(def:MatchDef,rules:Ruleset,state:State,serials:Record<string,number>={},revision=0,temper=calm()){
+  const fit=(m:Live):Fit=>p=>{
+    const f=floors.get(m.def.id)
+    return !m.state.out.includes(p)&&(!f||f.here(p)&&(p==='player'||f.energy(p)>=turns.rested))
+  }
+  const may=(m:Live,person:string)=>allowed(m.rules,m.state,Math.max(m.scored.a,m.scored.b),floors.get(m.def.id)?.beside(person)??true)
+  function ask(m:Live,person:string):Status|'waiting'|'cancelled'{
+    if(stopped)return 'disposed'
+    if(over(m.state.phase))return 'late'
+    if(m.asks.delete(person))return 'cancelled'
+    const side=names.find(k=>m.state.line[k].active.includes(person))
+    if(!m.rules.organised||m.rules.changes==='none'||!side||!m.state.line[side].bench.length)return 'invalid'
+    m.asks.add(person)
+    return 'waiting'
+  }
+  /** Those who are tired or have played a whole shift sit down, and whoever has sat longest goes on. */
+  function rotate(m:Live,ms:number){
+    const f=floors.get(m.def.id),r=m.rules
+    if(!r.organised||r.changes==='none'||!f&&!m.asks.size||over(m.state.phase))return
+    const ready=fit(m)
+    for(const k of names){
+      if(m.state.phase==='live'||m.state.phase==='dead')m.shifts.since[k]+=ms
+      const line=m.state.line[k]
+      if(f){
+        for(const p of line.active)if(p!=='player'&&line.bench.some(ready)&&f.energy(p)<turns.tired)m.asks.add(p)
+        const off=line.active.some(p=>m.asks.has(p))?undefined:longest(line,m.shifts,k,ready)
+        if(off)m.asks.add(off)
+        // A side that is short takes back whoever can play as soon as it may.
+        const extra=line.active.length<r.players[1]?following(line,ready):undefined
+        if(extra&&may(m,extra)&&change(m,s=>({...s,line:{...s.line,[k]:{active:[...s.line[k].active,extra],bench:s.line[k].bench.filter(p=>p!==extra)}}}))==='committed')
+          changed(m.shifts,k,extra,m.now)
+      }
+    }
+    for(const p of [...m.asks]){
+      const side=names.find(k=>m.state.line[k].active.includes(p))
+      if(!side){m.asks.delete(p);continue}
+      if(!may(m,p))continue
+      // Nobody has to stay on because the others are out of breath.
+      const on=following(m.state.line[side],ready,p==='player')
+      if(on===undefined||change(m,s=>exchange(s,side,p,on))!=='committed')continue
+      m.asks.delete(p);changed(m.shifts,side,on,m.now)
+    }
+  }
+  /** What a game does while the player sits: the same dice from the same moment, for as long as it takes. */
+  const ahead=(m:Live,until:number,before?:string)=>playOn(m.rules,pass(m.rules,m.state,m.now),m.shifts,{rng:random(seed('bench/'+m.def.id+'/'+m.revision)),until,before,
+    rate:p=>strength(options.skill?.(p,'sport/basketball')??50,options.skill?.(p,'sport/pace')??50),fit:p=>!m.state.out.includes(p)})
+  function rate(m:Live,by:string,points:0|1|2):Status{
+    if(stopped)return 'disposed'
+    const side=m.captains&&names.find(k=>m.captains![k]===by)
+    if(!over(m.state.phase)||!campus(m.rules)||m.state.phase==='abandoned'||!side||![0,1,2].includes(points))return 'invalid'
+    if(m.after>=rates)return 'late'
+    const rated=other(side)
+    m.given[rated]=points
+    finals=finals.map(f=>f.id===m.def.id?freeze({...f,spirit:[spirit(m).a,spirit(m).b] as const}):f)
+    m.revision++;dirty=true
+    return 'committed'
+  }
+  function add(def:MatchDef,rules:Ruleset,state:State,serials:Record<string,number>={},revision=0,temper=calm(),cards=clean()){
     const m:Live={def,rules,total:state.at,now:state.at,revision,serials,base:state,batch:[],state,mark:null,handle:null!,
-      contacts:[],temper,whistle:null,foul:null,replay:null,quarrels:[],scored:{a:-1,b:-1},rng:random(seed('officials/'+def.id+'/'+revision))}
+      contacts:[],temper,whistle:null,foul:null,replay:null,quarrels:[],scored:{a:-1,b:-1},rng:random(seed('officials/'+def.id+'/'+revision)),
+      cards,asks:new Set(),shifts:newShifts(),after:0,captains:null,given:{a:null,b:null}}
     m.handle=Object.freeze({
       snapshot(){
         // What the rules will do at this very instant is not done yet, so later events of the instant can still count.
         const {at,...rest}=pass(m.rules,m.state,over(m.state.phase)?m.state.at:m.now)
         return freeze(structuredClone({...rest,id:def.id,rules:m.rules.id,sport:m.rules.sport,start:def.start,place:def.place,
-          names:{a:def.sides.a.name,b:def.sides.b.name},instant:at,revision:m.revision,serials:m.serials,foul:m.foul}))
+          names:{a:def.sides.a.name,b:def.sides.b.name},instant:at,revision:m.revision,serials:m.serials,foul:m.foul,asks:[...m.asks],
+          captains:m.captains??(rules.organised?{a:captain(m,'a'),b:captain(m,'b')}:{a:null,b:null}),spirit:campus(rules)?spirit(m):null}))
       },
       event:(e:PlayEvent)=>event(m,e),
       join:(p:string,side?:Side)=>join(m,p,side),
@@ -405,6 +508,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
       call:(by:string,against:string,kind:string)=>call(m,by,against,kind),
       argue:(p:string)=>argue(m,p),
       substitute:(off:string,on?:string)=>substitute(m,off,on),
+      ask:(p:string)=>ask(m,p),
+      rate:(by:string,points:0|1|2)=>rate(m,by,points),
       suspend:(_reason:string)=>change(m,suspend),
       resume:()=>change(m,resume)
     } satisfies Match)
@@ -412,7 +517,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     return m
   }
   function restore(r:Record_,rules:Ruleset){
-    const m=add(freeze(structuredClone(r.def)),rules,reopened(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper))
+    const m=add(freeze(structuredClone(r.def)),rules,reopened(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards))
     m.mark=image(m)
   }
   /** Rows of other items arrive while features start. What is still unknown at the first update never will. */
@@ -489,11 +594,33 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     keep(){dirty=true},
     host(h:Host|undefined){host=h},
     /** Whoever draws a match reports who sees each contact, and asks what its people are doing about it. */
-    officials(id:string,sees:(c:Contact)=>readonly Official[]){sights.set(id,sees);return ()=>{if(sights.get(id)===sees)sights.delete(id)}},
+    officials(id:string,sees:(c:Contact)=>readonly Official[],floor?:Floor){
+      sights.set(id,sees);if(floor)floors.set(id,floor)
+      return ()=>{if(sights.get(id)===sees)sights.delete(id);if(floors.get(id)===floor)floors.delete(id)}
+    },
+    /** How many milliseconds somebody on the bench can skip: to a minute before their turn, or to the end of the period. */
+    waits(id:string,person:string){
+      const m=live.get(id)
+      if(!m||over(m.state.phase)||m.state.phase==='suspended'||m.temper.leaving||!benchOf(m.state,person)||m.rules.changes!=='dead'||m.rules.sport!=='basketball')return 0
+      return Math.ceil(ahead(m,m.now+3600000,person).state.at-m.now)
+    },
+    /** The game goes on by itself for so many milliseconds, which the world has just skipped. */
+    skip(id:string,ms:number){
+      const m=live.get(id)
+      if(stopped||!m||!count(ms)||!ms||over(m.state.phase))return false
+      const {state,shifts,events}=ahead(m,m.now+ms)
+      m.now+=ms;m.total=m.now;m.shifts=shifts;m.batch=[];m.asks.clear()
+      Object.assign(m,{contacts:[],whistle:null,foul:null,quarrels:[],replay:null})
+      commit(m,state,Math.max(1,events));m.base=m.state;m.scored={a:-1,b:-1}
+      if(!over(m.state.phase)){m.mark=image(m);dirty=true}
+      return true
+    },
+    /** Everybody who signed up for a match, side by side. */
+    roster:(id:string)=>{const m=live.get(id);return m?{a:m.def.sides.a.players,b:m.def.sides.b.players}:null},
     desk(id:string){
       const m=live.get(id)
       if(!m)return null
-      return {now:m.now,contacts:m.contacts as readonly Touch[],whistle:m.whistle as Readonly<Whistle>|null,quarrels:m.quarrels as readonly Quarrel[],temper:m.temper as Readonly<Temper>}
+      return {now:m.now,contacts:m.contacts as readonly Touch[],whistle:m.whistle as Readonly<Whistle>|null,quarrels:m.quarrels as readonly Quarrel[],temper:m.temper as Readonly<Temper>,shifts:m.shifts as Readonly<Shifts>,after:m.after}
     },
     /** Somebody who was sent off is off the playing area. */
     gone(id:string,person:string){
@@ -504,15 +631,24 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
       if(stopped||!(dt>0)||!Number.isFinite(dt))return
       if(!settled)settle()
       for(const m of [...live.values()]){
-        if(over(m.state.phase))continue
+        if(over(m.state.phase)){m.after=Math.min(rates,m.after+dt*1000);continue}
         if(m.state.phase==='planned'||m.state.phase==='gathering'){
-          const state=gather(m.rules,m.state,options.now(),m.def.start)
-          if(state!==m.state){commit(m,state);m.base=m.state}
+          const now=options.now(),here=floors.get(m.def.id)?.here
+          // Whoever is not here at the start is not in the first line. They join the bench when they come.
+          const present=here&&m.rules.organised&&now>=m.def.start?{...m.state,line:Object.fromEntries(names.map(k=>{
+            const all=[...m.state.line[k].active,...m.state.line[k].bench].filter(here),full=m.rules.players[1]
+            return [k,{active:all.slice(0,full),bench:all.slice(full)}]
+          })) as Pair<Line>}:m.state
+          const state=gather(m.rules,present,now,m.def.start)
+          if(state.phase!==m.state.phase){commit(m,state.phase==='gathering'?{...state,line:m.state.line}:state);m.base=m.state}
+          if(m.state.phase==='gathering'&&now>=m.def.start&&m.rules.organised)
+            for(const k of names)if(present.line[k].active.length<m.rules.minimum&&!m.cards[k].late){m.cards[k].late=true;dirty=true}
           continue
         }
         m.total+=dt*1000;m.now=Math.floor(m.total+1e-6)
         reach(m,m.now)
         officiate(m)
+        rotate(m,dt*1000)
         // At most ten seconds of a game are lost with the page.
         if(!over(m.state.phase)&&m.now-(m.mark?.state.at??0)>=mark){m.mark=image(m);dirty=true}
       }

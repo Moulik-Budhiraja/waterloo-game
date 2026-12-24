@@ -4,10 +4,11 @@ import {chance} from '../../../src/things/sports-rules/skills.ts'
 import {createCourt,regulars,roster} from '../../../src/things/sports-rules/court.ts'
 import {judge} from '../../../src/things/sports-rules/officials.ts'
 import {random} from '../../../src/geo.ts'
+import {leagueGame} from '../../../src/things/sports-rules/game.ts'
 import {parks} from '../../../src/things/sports-rules/thing.ts'
 
 const five=k=>Array.from({length:7},(_,i)=>k+(i+1))
-let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many
+let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many,league,clock
 let resolver
 const statuses=[],waits=new Set(),seen=[],said=[]
 const place=()=>({world:'waterloo',x:basketball.x,y:ground.at(basketball.x,basketball.z),z:basketball.z,yaw:basketball.yaw,
@@ -27,7 +28,10 @@ function must(...events){
 }
 const noon={minute:720}
 /** Game time without frames: the module's own update, so every clock rule runs. */
-function pass(seconds){for(let left=seconds;left>1e-9;left-=.1){const dt=Math.min(.1,left);instance.update({dt,elapsed:0,local:noon,tick:0});court?.update(dt)}}
+function pass(seconds){for(let left=seconds;left>1e-9;left-=.1){const dt=Math.min(.1,left);instance.update({dt,elapsed:0,local:noon,tick:0});move(dt)}}
+/** A league game is drawn again after a skip, so its court is read back every time. */
+function move(dt){if(league){league.update(dt);court=league.court}else court?.update(dt)}
+function clear(){if(league){league.stop();league=undefined}else court?.stop();court=undefined;park.visit(undefined)}
 const restart=side=>({kind:'restart',actor:(match.snapshot().ball??side)+'1'})
 const basket=(side,points)=>({kind:'score',actor:side+'1',data:{points}})
 function play(rows){for(const [side,points] of rows){must(restart(side));pass(1);must(basket(side,points));pass(2)}}
@@ -40,7 +44,7 @@ function open(rules,id,extra={}){
   match=service.match(id)
 }
 /** A league game live in its second half, after `a` and `b` baskets of two and any other rows. */
-function league(id,a,b,clock,rows=[]){
+function feedLeague(id,a,b,clock,rows=[]){
   open('basketball-league',id)
   for(let i=0;i<Math.max(a,b);i++){if(i<a)rows.push(['a',2]);if(i<b)rows.push(['b',2])}
   play(rows)
@@ -59,17 +63,24 @@ function bodies(id,seed,count=6){
   court=createCourt(game,residents,match,players,seed)
 }
 /** Five against five on the park court with two officials. The player can be the captain of the first side. */
-function drawnLeague(id,seed,captain,skill=50){
-  const list=many.slice(0,captain?9:10).map(w=>({id:w.id,name:w.name})),rest=many.slice(10,12)
-  if(captain)list.unshift({id:'player',name:'player'})
-  const players=list.map((p,i)=>({...p,side:i<5?'a':'b'})),team=k=>({name:k==='a'?'Warriors':'Visitors',players:players.filter(p=>p.side===k).map(p=>p.id)})
-  open('basketball-league',id,{sides:{a:team('a'),b:team('b')}})
-  court=createCourt(game,residents,match,players,seed,undefined,park.engine,rest.map(w=>({id:w.id,name:w.name,skill})))
-  park.visit(court)
+function drawnLeague(id,seed,captain,skill=50,each=5,extra={}){
+  // A captain on a side with a bench plays for the visitors, whose bench is at (6,8.5).
+  const list=many.slice(0,each*2-(captain?1:0)).map(w=>w.id),rest=many.slice(14,16)
+  if(captain)list.splice(each>5?each:0,0,'player')
+  const team=k=>({name:k==='a'?'Warriors':'Visitors',players:k==='a'?list.slice(0,each):list.slice(each)})
+  open('basketball-league',id,{sides:{a:team('a'),b:team('b')},...extra})
+  league=leagueGame(game,park.engine,residents,match,{judges:rest.map(w=>({id:w.id,name:w.name,skill})),now:()=>clock.now().instant,say:park.say,
+    storm:()=>stormy})
+  court=league.court;park.visit(league.visit)
 }
+let stormy=false
 const scenes={
   'league-play'(id,seed){drawnLeague(id,seed,false)},
   'league-captain'(id,seed){drawnLeague(id,seed,true,100)},
+  /** Seven a side, and the player is the captain of the visitors. */
+  'league-bench'(id,seed){drawnLeague(id,seed,true,50,7)},
+  /** The same people without the player. */
+  'league-full'(id,seed){drawnLeague(id,seed,false,50,7)},
   /** One resident stands on the middle of the court with the player ten metres off, on the other side. */
   bump(id,seed){
     const six=regulars(people,residents,seed,720,()=>false),players=[{id:'player',side:'a'},...six.slice(0,5).map((p,i)=>({...p,side:i<2?'a':'b'}))]
@@ -93,24 +104,51 @@ const scenes={
   'feed-pickup'(id){open('basketball-pickup',id)},
   'feed-league'(id){
     // 22-16, then a three and a two, the second of them at 3:41.
-    league(id,11,8,231000)
+    feedLeague(id,11,8,231000)
     must(basket('b',3));pass(2);must(restart('a'))
     pass((match.snapshot().clock-221000)/1000);must(basket('a',2))
   },
   /** Two minutes left with a chosen lead, live. */
-  'last-ten'(id){league(id,20,15,120000)},
-  'last-eleven'(id){league(id,9,5,120000,[['a',3]])}
+  'last-ten'(id){feedLeague(id,20,15,120000)},
+  'last-eleven'(id){feedLeague(id,9,5,120000,[['a',3]])}
 }
 const api={
   scene(name,seed=0){
     if(!scenes[name])throw Error('No scene '+name)
-    seen.length=0;court?.stop();court=undefined;park.visit(undefined)
+    seen.length=0;stormy=false;clear()
     scenes[name](name+'/'+seed,seed)
     return api.state()
   },
   feed,pass,play,chance,
   /** What the engine is doing about the people of the match on show. */
   desk(){const c=court??park.court,d=c&&park.engine.desk(c.match.snapshot().id);return d&&structuredClone(d)},
+  /** The part of the player in the league game, its benches and its changes. */
+  league(){
+    const s=match.snapshot(),d=park.engine.desk(s.id)
+    return {part:league.part,asks:s.asks,line:s.line,score:s.score,instant:s.instant,clock:s.clock,period:s.period,phase:s.phase,overtime:s.overtime,since:{...d.shifts.since},spirit:s.spirit,captains:s.captains,world:clock.now().instant,after:d.after}
+  },
+  storm(on){stormy=on},
+  /** The sky itself, as every feature sees it. */
+  weather(on){if(on)air.replacePins('sports-page',{storm:true});else air.clearPins('sports-page')},
+  /** Press "Next shift" in custody. E itself belongs to the officer there, so this is the prompt's own action. */
+  refused(){
+    const d=game.city.state.data
+    d.custody={remaining:20,deadline:12,attempted:true,reply:'none',escaped:true}
+    try{return league.visit.act({verb:'skip'})}finally{delete d.custody}
+  },
+  /** Let the unseen game run on to so many seconds before the end of a period. */
+  late(period,seconds){
+    for(let i=0;i<400;i++){
+      const s=match.snapshot(),left=s.period===period&&s.phase!=='break'?s.clock-seconds*1000:s.clock+1000
+      if(s.period===period&&left<=0)break
+      park.engine.skip(s.id,Math.max(1,Math.min(20000,Math.round(left))))
+    }
+    // The scores are made level, so that the period does not settle it.
+    return match.snapshot()
+  },
+  opened:(id,extra)=>{open('basketball-league',id,extra);return match.snapshot()},
+  now:()=>clock.now().instant,
+  week:id=>{const m=service.match(id)?.snapshot();return m&&{phase:m.phase,start:m.start,score:m.score,line:m.line,local:clock.at(m.start)}},
   /** The officials as they are drawn, with their distance from the ball. */
   officials(){
     return court.field.officials.map(b=>{
@@ -154,7 +192,7 @@ const api={
   acting:(kind,t)=>court.field.bodies.some(b=>b.act?.kind===kind&&b.act.t>=t),
   marks:()=>structuredClone((court??park.court).field.marks),
   /** Give the park court back to the shipped game, or take it again. */
-  park(on){court?.stop();court=undefined;park.hold(!on)},
+  park(on){clear();park.hold(!on)},
   /** The queue of the park court, and the player's own part in the game there. */
   queue(){
     const c=park.court,own=c?.field.bodies.find(b=>b.self)
@@ -199,25 +237,25 @@ const api={
 }
 export function overlay(entries){
   return [...entries.map(item=>item.id!=='sports-rules'?item:{...item,async setup(ctx){return instance=await item.setup(ctx)}}),{
-    id:'sports-page',requires:['sports-rules','interaction-arbitration','hud-core-readouts','localized-text-system','resident-model','environment-state'],
+    id:'sports-page',requires:['sports-rules','game-clock','interaction-arbitration','hud-core-readouts','localized-text-system','resident-model','environment-state'],
     async setup(ctx){
       resolver=ctx.get('interaction-arbitration')
       const notify=ctx.city.notify
       ctx.city.notify=function(t){said.push(typeof t==='string'?t:{id:t.key,text:text.resolve(t).text});return notify.call(this,t)}
       ctx.onCleanup(()=>{ctx.city.notify=notify})
-      game=ctx;residents=ctx.get('resident-model');air=ctx.get('environment-state')
+      clock=ctx.get('game-clock');game=ctx;residents=ctx.get('resident-model');air=ctx.get('environment-state')
       people=await roster(residents,ctx.city.workers,1)
-      many=await roster(residents,ctx.city.workers,2,2493,14,400)
-      if(many.length<12)throw Error('Only '+many.length+' people for a league')
+      many=await roster(residents,ctx.city.workers,2,2493,16,400)
+      if(many.length<16)throw Error('Only '+many.length+' people for a league')
       service=ctx.get('sports-rules');hud=ctx.get('hud-core-readouts');text=ctx.get('localized-text-system');ground=ctx.ground
       park=parks.get(service);park.hold(true)
-      ctx.onCleanup(()=>court?.stop())
+      ctx.onCleanup(()=>clear())
       ctx.onCleanup(service.subscribe('sports-page',e=>{
         seen.push(e)
         for(const w of [...waits])if(w.type===e.type){waits.delete(w);w.done(e)}
       }))
       window.sports=api
-      return {update({dt}){court?.update(dt)}}
+      return {update({dt}){move(dt)}}
     }
   }]
 }

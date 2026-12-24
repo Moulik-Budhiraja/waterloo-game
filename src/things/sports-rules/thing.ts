@@ -29,7 +29,8 @@ function sees(ctx:Context,{place}:Snapshot){
 type Park=ReturnType<typeof parkGame>
 /** Every prompt of a match comes from here. */
 function prompts(ctx:Context,park:Park,name:(id:string)=>string){
-  const words=(c:Choice)=>caption(c.verb==='pass'?ref('sports-rules.court.pass',{name:literal(name(c.target!),'en-CA')}):ref(`sports-rules.court.${c.verb}`))
+  const words=(c:Choice)=>caption(c.verb==='pass'?ref('sports-rules.court.pass',{name:literal(name(c.target!),'en-CA')}):
+    c.verb==='rate'?ref('sports-rules.court.rate',{points:{literal:c.points===undefined?'':`(${c.points})`}}):ref(`sports-rules.court.${c.verb}`))
   ctx.onCleanup(ctx.get<PlayerActivity>('player-activity-state').register('sports-rules',{use:0}))
   ctx.onCleanup(ctx.get<InteractionArbitration>('interaction-arbitration').register({id:'sports-rules',
     query(view){
@@ -37,9 +38,9 @@ function prompts(ctx:Context,park:Park,name:(id:string)=>string){
       const {feet,lens,ray}=view,flat=Math.hypot(ray.x,ray.z)||1,facing={x:ray.x/flat,z:ray.z/flat}
       return park.choices(facing).map((c):Offer=>{
         // On the court the prompt is for whatever is ahead. At the sideline it gives way to a person the player looks straight at.
-        const far=Math.hypot(feet.x-lens.x,feet.z-lens.z)+1,court=c.verb!=='call'&&c.verb!=='quit'
+        const far=Math.hypot(feet.x-lens.x,feet.z-lens.z)+1,court=!['call','quit','off','stay','skip'].includes(c.verb)
         // A foul or an official is somewhere particular, and the prompt stays there.
-        if(c.verb==='foul'||c.verb==='argue')return {id:'court',generation:1,verb:c.verb,revision:c.target!,slot:'interact',intent:'use',context:{owner:'sports-rules',target:c.target!},
+        if(c.verb==='foul'||c.verb==='argue'||c.verb==='rate')return {id:'court',generation:1,verb:c.verb,revision:c.target!+(c.points??''),slot:'interact',intent:'use',context:{owner:'sports-rules',target:c.target!},
           priority:172,kind:'use',...words(c),space:{base:feet,aim:c.at!,reach:1,allowance:1,radius:1},metadata:{choice:c}}
         const y=Math.max(feet.y+.6,Math.min(feet.y+2.2,lens.y+ray.y*far/flat-(court?0:.3)))
         return {id:'court',generation:1,verb:c.verb,revision:c.target??c.verb,slot:'interact',intent:'use',context:{owner:'sports-rules',target:'court'},
@@ -61,6 +62,7 @@ export default {
     const residents=ctx.get<Residents>('resident-model'),air=ctx.get<EnvironmentState>('environment-state')
     const engine=createRules({now:()=>clock.now().instant,saved:ctx.saved,checkpoint:()=>ctx.checkpoint(),
       skill:(person,key)=>skillOf(residents,person,key),
+      week:start=>{const d=clock.at(start);return clock.nextOccurrence(new Date((d.dayKey+7)*86400000).toISOString().slice(0,10),d.minuteOfDay,start)??start+7*86400000},
       person:id=>({resolve:traits.temper(id)??character(numberOf(id)).resolve,age:residents.get(id)?.age??20})})
     const traits=ctx.get<Personalities>('personality-traits')
     const line=scoreLine(ctx.get<HudReadouts>('hud-core-readouts'),ctx.get<TextService>('localized-text-system'),engine.service,
@@ -68,12 +70,14 @@ export default {
     const activity=ctx.get<PlayerActivity>('player-activity-state')
     const say:Say=({kind,name='',count=0})=>{
       const who={name:literal(name,'en-CA')}
-      ctx.city.notify(kind==='ahead'?ref('sports-rules.court.ahead',{...who,count}):kind==='picked'?ref('sports-rules.court.picked',{...who,seconds:limits.call}):
+      ctx.city.notify(kind==='rated'?ref('sports-rules.court.rated',{count}):kind==='waiting'||kind==='staying'||kind==='onto'||kind==='seat'||kind==='skipped'||kind==='period'||kind==='unskipped'?ref(`sports-rules.court.${kind}`):
+        kind==='ahead'?ref('sports-rules.court.ahead',{...who,count}):kind==='picked'?ref('sports-rules.court.picked',{...who,seconds:limits.call}):
         kind==='ejected'?ref('sports-rules.court.ejected',{seconds:bounds.leave/1000}):
         kind==='missed'||kind==='dropped'||kind==='out'||kind==='flagrant'||kind==='captains'||kind==='heard'||kind==='technical'?ref(`sports-rules.court.${kind}`):ref(`sports-rules.court.${kind}`,who))
     }
+    const status=()=>{const s=activity.read();return {travelling:!!s.support,down:!!s.status.down||s.restraint!=='free'}}
     const park=parkGame(ctx,engine,residents,()=>clock.now().instant,()=>{const e=air.current();return e.precipitation==='none'&&!e.storm},say,
-      ()=>{const s=activity.read();return {travelling:!!s.support,down:!!s.status.down||s.restraint!=='free'}})
+      status,()=>!!air.current().storm)
     prompts(ctx,park,id=>(residents.get(id)?.name??id).split(' ')[0])
     parks.set(engine.service,park)
     ctx.onCleanup(park.stop)

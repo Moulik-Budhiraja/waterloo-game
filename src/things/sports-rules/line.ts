@@ -36,7 +36,7 @@ export function scoreLine(hud:HudReadouts,text:TextService,rules:SportsRules,vie
   const row=hud.attach('sports-rules','match','balance')
   let revision=0,shown:string|undefined,last='',due=0,sight=0,clear:string|undefined
   const mine=(s:Snapshot)=>[s.line.a,s.line.b].some(l=>l.active.includes('player')||l.bench.includes('player'))
-  const playing=(m:Match)=>!over(m.snapshot().phase)
+  const playing=(m:Match)=>{const {phase}=m.snapshot();return !over(phase)&&phase!=='planned'&&phase!=='gathering'}
   function hide(){
     if(shown===undefined)return
     shown=undefined;last=''
