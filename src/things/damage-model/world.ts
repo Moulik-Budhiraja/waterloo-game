@@ -7,7 +7,7 @@ import type {Room} from '../../room.ts'
 import type {Car} from '../../stalls.ts'
 import type {ActionPoint,Activity} from '../../actions.ts'
 import {distSq} from '../../geo.ts'
-import {exterior,type Pane} from '../audio-system/panes.ts'
+import {exterior,windows,type Pane} from '../audio-system/panes.ts'
 import type {DamageModel,Surface} from './model.ts'
 import type {PartRegistration as Def} from './parts.ts'
 import type {Vec} from './body.ts'
@@ -138,11 +138,11 @@ export function bindMaterials(ctx:Context,model:DamageModel,solver:PhysicsServic
     for(const {def,walls} of interior(r))close.push(bind(wallBinding(def,walls,'furniture',r.activity)))
     for(const {def,q} of seats(r))close.push(bind({def,origin:[q.x,q.y,q.z],faces:[],seats:[q]}))
     const triangles=glazing(r)
-    for(const [i,p] of r.panes.entries()){
-      const [x,z]=r.world(...p.a)
-      const world={a:[x,z] as [number,number],b:r.world(...p.b),base:r.y+p.base,top:r.y+p.top}
-      close.push(bind({def:pane(roomKey(r),i,'room'),origin:[x,world.base,z],faces:triangles[i],
-        clear:()=>unoccupied(world,.005)}))
+    const at=new Map(r.panes.map((p,i)=>[p,triangles[i]]))
+    for(const [i,parts] of windows(r.panes)){
+      const world=parts.map(p=>({a:r.world(...p.a),b:r.world(...p.b),base:r.y+p.base,top:r.y+p.top}))
+      close.push(bind({def:pane(roomKey(r),i,'room'),origin:span(world[0]),faces:parts.flatMap(p=>at.get(p)!),
+        clear:()=>world.every(p=>unoccupied(p,.005))}))
     }
   }
   const skins=new Map<number,{group:object,close:Release[]}>()
@@ -157,8 +157,9 @@ export function bindMaterials(ctx:Context,model:DamageModel,solver:PhysicsServic
       for(const off of old?.close??[])off()
       const close:Release[]=[]
       skins.set(id,{group:obj.group,close})
-      for(const [i,p] of (exterior.get(obj.group)??[]).entries())
-        close.push(bind({def:pane('shell:'+id+'/0',i,'shell'),origin:span(p),faces:[faceId('glass',p,.005)],clear:()=>unoccupied(p,.005)}))
+      for(const [i,parts] of windows(exterior.get(obj.group)??[]))
+        close.push(bind({def:pane('shell:'+id+'/0',i,'shell'),origin:span(parts[0]),faces:parts.map(p=>faceId('glass',p,.005)),
+          clear:()=>parts.every(p=>unoccupied(p,.005))}))
     }
     for(const [id,row] of skins)if(!keep.has(id)){skins.delete(id);for(const off of row.close)off()}
   }

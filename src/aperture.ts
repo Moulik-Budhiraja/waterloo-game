@@ -1,5 +1,6 @@
 import type {Batch} from './mesh.ts'
 import type {Portal} from './links.ts'
+import {Envelope} from './things/audio-system/panes.ts'
 
 // Clip triangles in the wall plane. Retain the facade modules, texture
 // coordinates and bevels even when the entrance crosses a window mullion.
@@ -50,4 +51,5 @@ export function aperture(m:Batch,start:number,port:Pick<Portal,'x'|'z'|'w'|'y'|'
       poly=inside
     }
   }
+  if(m instanceof Envelope)m.open(start,port,range,height)
 }

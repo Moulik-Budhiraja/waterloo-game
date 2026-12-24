@@ -423,7 +423,7 @@ function northFrame(m:Batch,w:number,h:number){
 export type Panel={telescoping?:boolean,graduate?:boolean,sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
-import {Envelope,exterior,type Pane} from './things/audio-system/panes.ts'
+import {Envelope,exterior,type Drawn} from './things/audio-system/panes.ts'
 export class Architecture {
   plan:Plan;gfx:Graphics
   skyline:CitySkyline
@@ -531,7 +531,7 @@ export class Architecture {
   make(l:Layout,near:boolean):Model{
     const group=new T.Group(),panels:Panel[]=[]
     if(terminal(l.b.id)||isCage(l.b))return {group,panels,near}
-    const panes:Pane[]=[]
+    const panes:Drawn[]=[]
     exterior.set(group,panes)
     const b=l.b,m=new Envelope(panes),windows=new Envelope(panes,true),st=style(b)
     windows.glazing=true
