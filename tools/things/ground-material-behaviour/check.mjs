@@ -1,5 +1,5 @@
-// Milestone 1 to 7 acceptance checks of design/specs/ground-material-behaviour.md.
-// node tools/things/ground-material-behaviour/check.mjs OUTPUT [1] [2] [3] [extra] [4] [5] [6] [weather] [cost] [7] [8] [9] [steps] [10] [11] [12] [ends] [same] [13] [14] [15] [model] [load] [drive] [16] [17] [18] [tyres] [19] [20] [21] [thrown] [grounds]
+// Milestone 1 to 8 acceptance checks of design/specs/ground-material-behaviour.md.
+// node tools/things/ground-material-behaviour/check.mjs OUTPUT [1] [2] [3] [extra] [4] [5] [6] [weather] [cost] [7] [8] [9] [steps] [10] [11] [12] [ends] [same] [13] [14] [15] [model] [load] [drive] [16] [17] [18] [tyres] [19] [20] [21] [thrown] [grounds] [22] [23] [24] [25] [26] [roads] [ride]
 // `same` only records how the player moves on firm dry ground. Run it here and
 // on a copy without the change, then compare the two same.json files. `drive`
 // does the same for a car on dry asphalt.
@@ -1453,7 +1453,273 @@ const checks={
     })
     console.log('restart',JSON.stringify(r.restart));assert.deepEqual(r.restart,[true,true])
     return r
+  },
+  // The drawn part of check 25 is here. The sweep of the map is sweep.mjs.
+  async 22(page,shot){
+    await lab(page,null)
+    const r=await page.evaluate(slideOn,['gravel','asphalt',.5,2.6])
+    for(const at of [.2,.4,.6]){
+      await lab(page,null)
+      await page.evaluate(slideOn,['gravel','asphalt',.5,at])
+      await shot('22-player-'+at)
+      await page.evaluate(()=>{walk.groundFeel.view([4,11,-928],[-6,8,-952],55);walk.update(0);walk.render()})
+      await shot('22-side-'+at,false)
+    }
+    await page.evaluate(()=>{walk.groundFeel.clear();walk.bodyLab.clear()})
+    const by=(from,puff)=>r.launched.filter(l=>l.from===from&&l.puff===puff)
+    const on=r.launched.filter(l=>l.t<=.5+1e-9),after=r.launched.filter(l=>l.t>.5+1e-9),last=Math.max(...after.map(l=>l.t))
+    r.summary={wheels:[0,1,2,3].map(i=>({grit:by('grit',false).filter(l=>l.wheel===i).length,dust:by('dust',true).filter(l=>l.wheel===i).length})),
+      before:on.length,tenths:[0,1,2,3].map(k=>after.filter(l=>l.t>.5+k*.05+1e-6&&l.t<=.55+k*.05+1e-6).length),lastThrow:last,gone:r.gone,most:r.most,kinds:[...new Set(r.launched.map(l=>l.from+(l.puff?'*':'')))]}
+    console.log(JSON.stringify(r.summary))
+    assert(r.summary.wheels.every(w=>w.grit>5)&&r.summary.wheels.slice(0,2).every(w=>!w.dust)&&r.summary.wheels.slice(2).every(w=>w.dust>=2))
+    assert.deepEqual(r.summary.kinds.sort(),['dust*','grit'])
+    assert(after.length>0&&last<=.5+.2+2/60&&r.summary.tenths[0]>=r.summary.tenths[3])
+    const puff=Math.max(...by('dust',true).map(l=>l.t));near(r.gone,puff+1.2,.034,'last puff gone')
+    return r
+  },
+  async 23(page,shot){
+    const r={}
+    for(const [name,global] of [['wet',{wetness:1}],['slush',{wetness:1,snowDepthM:.05}]]){
+      await lab(page,global)
+      r[name]=await page.evaluate(slideOn,[null,null,9,3])
+      for(const at of [.4,.8]){
+        await lab(page,global)
+        await page.evaluate(slideOn,[null,null,9,at])
+        await shot('23-'+name+'-player-'+at)
+        await page.evaluate(()=>{walk.groundFeel.view([14,34,-900],[14,8,-945],55);walk.update(0);walk.render()})
+        await shot('23-'+name+'-wide-'+at,false)
+        await page.evaluate(()=>{walk.groundFeel.view([4,11,-928],[-6,8,-952],55);walk.update(0);walk.render()})
+        await shot('23-'+name+'-side-'+at,false)
+      }
+      const {launched,most,top,ahead}=r[name]
+      r[name].summary={thrown:launched.reduce((o,l)=>{const k=l.from+(l.puff?'*':'');o[k]=(o[k]??0)+1;return o},{}),most,top,ahead}
+      console.log(name,JSON.stringify(r[name].summary))
+    }
+    await pin(page,null);await page.evaluate(()=>{walk.groundFeel.clear();walk.bodyLab.clear()})
+    assert.deepEqual(Object.keys(r.wet.summary.thrown).sort(),['drops','mist*']);assert.deepEqual(Object.keys(r.slush.summary.thrown),['slush'])
+    for(const k of ['wet','slush']){assert(r[k].top<1.3&&r[k].top>.2,k+' rises '+r[k].top);assert(r[k].ahead<.5,k+' ahead '+r[k].ahead)}
+    return r
+  },
+  async 24(page,shot){
+    await lab(page,null)
+    await page.evaluate(slideOn,['gravel',null,9,.4])
+    const r=await page.evaluate(()=>{
+      const q=walk.groundFeel
+      q.view([14,10,-860],[14,8,-945],55);walk.update(0)
+      const read=pixels=>{
+        q.detail(pixels);walk.render()
+        const from=walk.renderer.domElement,c=document.createElement('canvas');c.width=from.width;c.height=from.height
+        const g=c.getContext('2d');g.drawImage(from,0,0);return g.getImageData(0,0,c.width,c.height).data
+      }
+      read(.15)
+      const group=walk.scene.getObjectByName('Thrown from the ground')
+      const ruled=read(.15),again=read(.15),every=read(0)
+      group.visible=false;const none=read(.15);group.visible=true
+      const most=(a,b)=>{let m=0,n=0;for(let i=0;i<a.length;i++){const d=Math.abs(a[i]-b[i]);if(d)n++;m=Math.max(m,d)}return {most:m,channels:n}}
+      const eye=[14,10,-860],all=q.flying(),wide=all.filter(f=>!f.puff).map(f=>f.size*600/(2*Math.tan(27.5*Math.PI/180)*Math.hypot(f.x-eye[0],f.y-eye[1],f.z-eye[2])))
+      q.detail()
+      return {size:[walk.renderer.domElement.width,walk.renderer.domElement.height],rule:most(ruled,every),repeat:most(ruled,again),dust:most(ruled,none),
+        specks:wide.length,puffs:all.length-wide.length,widest:Math.max(...wide),drawn:wide.filter(w=>w>=.15).length}
+    })
+    for(const [name,p] of [['ruled',.15],['every',0]]){await page.evaluate(p=>{walk.groundFeel.detail(p);walk.render()},p);await shot('24-'+name,false)}
+    await page.evaluate(()=>{walk.groundFeel.clear();walk.bodyLab.clear()})
+    console.log(JSON.stringify(r))
+    assert(r.specks>40&&r.puffs>3&&r.rule.most<=6)
+    return r
+  },
+  async 25(page,shot){
+    const r=await page.evaluate(async pose=>{
+      const q=walk.groundFeel
+      await q.reset(pose,138)
+      const one=q.emit({vehicles:1,kind:'gravel',q:1,seconds:2})
+      await q.reset(pose,138);q.script([{t:0,forward:-1,run:1},{t:2,forward:0}])
+      const steps=[],off=q.onStep('check',s=>steps.push(walk.p.elapsed))
+      const six=q.emit({vehicles:6,kind:'gravel',q:1,seconds:2});off()
+      return {one,six,steps,feet:q.trace().steps.map(s=>s.kind)}
+    },poses.LOT)
+    r.stepGrit=await page.evaluate(async pose=>{
+      const q=walk.groundFeel,own=[]
+      await q.reset(pose,138);q.script([{t:0,forward:-1,run:1}])
+      const off=q.onStep('check',()=>{const now=walk.p.elapsed;queueMicrotask(()=>own.push(q.flying().filter(f=>f.lane==='feet'&&f.born===now&&f.from==='grit').length))})
+      // The same six, a tick at a time, so each step can be looked at.
+      for(let i=0;i<8;i++){q.emit({vehicles:6,kind:'gravel',q:1,seconds:.25});await 0}
+      off();return own
+    },poses.LOT)
+    await page.evaluate(()=>{walk.groundFeel.view([-8,17,-938],[-8,8,-956],55);walk.groundFeel.emit({vehicles:6,kind:'gravel',q:1,seconds:.5});walk.render()})
+    await shot('25-six',false);await page.evaluate(()=>walk.groundFeel.clear())
+    console.log(JSON.stringify(r))
+    assert(r.six.most.specks<=512&&r.six.most.puffs<=128);assert.deepEqual(r.six.busy,[6])
+    for(const t of r.six.thrown){near(t.grit,320*4/6,6,'grit');near(t.dust,48*4/6,3,'dust')}
+    near(r.one.thrown[0].grit,320,6);assert(r.stepGrit.length>=4&&r.stepGrit.every(n=>n===4))
+    return r
+  },
+  // Also runs on a copy without this milestone, for the difference.
+  async 26(page){
+    const r={}
+    const groups=setup=>page.evaluate(async([setup,pose])=>{
+      const l=walk.bodyLab,q=walk.groundFeel,all=[],means=[]
+      for(let g=0;g<21;g++){
+        if(setup!=='rest'||!g){
+          q.clear();await l.reset(pose,138);walk.phys.vehicles.grid.cells.clear();l.traceSteps(false)
+          if(setup!=='empty')l.place({id:'sedan',car:'player',family:0,position:[4,0,0],yaw:-1.5708,speed:setup==='slide'?13.89:0})
+          if(setup==='slide'){q.force({kind:'gravel'});l.cars.input(0,0,true)}
+          for(let i=0;i<(setup==='rest'?120:3);i++)walk.update(1/60)
+        }
+        // This browser's timer steps by 0.1 ms, so each group is also timed whole.
+        const from=realNow()
+        for(let i=0;i<30;i++){const t=realNow();walk.update(1/60);const d=realNow()-t;if(g)all.push(d)}
+        if(g)means.push((realNow()-from)/30)
+      }
+      all.sort((a,b)=>a-b);means.sort((a,b)=>a-b)
+      return {n:all.length,group:+((means[9]+means[10])/2).toFixed(4),median:+all[all.length>>1].toFixed(4),p95:+all[Math.floor(all.length*.95)].toFixed(4)}
+    },[setup,poses.LOT])
+    for(let k=0;k<2;k++)for(const setup of ['empty','rest','slide']){(r[setup]??=[]).push(await groups(setup));console.log(setup,JSON.stringify(r[setup].at(-1)))}
+    r.draw=await page.evaluate(async([pose,lot])=>{
+      const l=walk.bodyLab,q=walk.groundFeel,{info}=walk.renderer
+      l.clear();q.clear()
+      const read=()=>{const auto=info.autoReset;info.autoReset=false;info.reset();walk.render();info.autoReset=auto
+        return {calls:info.render.calls,triangles:info.render.triangles,textures:info.memory.textures,geometries:info.memory.geometries}}
+      await q.reset(pose,138);read();const idle=read()
+      q.script([{t:0,forward:1,run:1}]);q.advance(1.5);read();const run=read(),out={idle,run}
+      const group=walk.scene.getObjectByName('Thrown from the ground')
+      group.visible=false;out.runWithout=read();group.visible=true
+      q.clear();await l.reset(lot,138);l.place({id:'sedan',car:'player',family:0,position:[4,0,0],yaw:-1.5708,speed:13.89});q.force({kind:'gravel'});l.cars.input(0,0,true)
+      l.advance(.6);read();out.slide=read();out.flying=q.flying().length;group.visible=false;out.slideWithout=read();group.visible=true
+      q.clear();l.clear()
+      return out
+    },[poses.GRAVEL,poses.LOT])
+    console.log(JSON.stringify(r.draw))
+    // Ten seconds at a time with collections before each reading, first with
+    // nobody moving and then, where it exists, with six emitters at full rate.
+    const heap=await page.context().newCDPSession(page)
+    const used=async()=>{for(let i=0;i<3;i++)await heap.send('HeapProfiler.collectGarbage');return +((await heap.send('Runtime.getHeapUsage')).usedSize/1048576).toFixed(2)}
+    r.memory={}
+    for(const name of ['still',...await page.evaluate(()=>walk.groundFeel.emit?['spray']:[])]){
+      await page.evaluate(pose=>walk.groundFeel.reset(pose,138),poses.LOT)
+      r.memory[name]=[]
+      for(let i=0;i<5;i++){
+        await page.evaluate(name=>{const q=walk.groundFeel;if(name==='spray')q.emit({vehicles:6,kind:'gravel',q:1,seconds:10});else q.advance(10);walk.render()},name)
+        r.memory[name].push([await used(),...await page.evaluate(()=>[walk.renderer.info.memory.geometries,walk.renderer.info.memory.textures])])
+      }
+      console.log('memory',name,JSON.stringify(r.memory[name]))
+    }
+    await page.evaluate(()=>walk.groundFeel.clear())
+    return r
+  },
+  // Beyond the spec: what the driver sees at a cruise and under braking on
+  // every kind of ground, from the ordinary camera.
+  async roads(page,shot){
+    const r={}
+    for(const [name,kind,global] of [['gravel','gravel',null],['sand','sand',null],['dirt','dirt',null],['grass','grass',null],['wet',null,{wetness:1}],
+      ['mud','mud',{wetness:1}],['snow',null,{snowDepthM:.05}],['slush',null,{wetness:1,snowDepthM:.05}],['dry',null,null]]){
+      for(const drive of ['cruise','brake']){
+        await lab(page,global)
+        r[name+drive]=await page.evaluate(([kind,drive])=>{
+          const l=walk.bodyLab,q=walk.groundFeel
+          if(kind)q.force({kind})
+          l.place({id:'sedan',car:'player',family:0,position:[4,0,0],yaw:-1.5708,speed:13.89})
+          l.cars.input(drive==='brake'?0:.6,0,drive==='brake')
+          l.advance(drive==='brake'?.55:1.3);walk.render()
+          return q.flying().reduce((o,f)=>{const k=f.from+(f.puff?'*':'');o[k]=(o[k]??0)+1;return o},{})
+        },[kind,drive])
+        await shot('roads-'+name+'-'+drive)
+        // The same camera, turned as the driver turns it with the mouse.
+        await page.evaluate(()=>{const {chase,bodyLab:l}=walk;chase.yaw=.1;l.advance(1/60);walk.render()})
+        await shot('roads-'+name+'-'+drive+'-turned')
+      }
+      console.log(name,JSON.stringify(r[name+'cruise']),JSON.stringify(r[name+'brake']))
+    }
+    await pin(page,null);await page.evaluate(()=>{walk.groundFeel.clear();walk.bodyLab.clear()})
+    return r
+  },
+  // Beyond the spec: live traffic on a wet road, the travel rule, the holder,
+  // a held clock and stopping the item with material in the air.
+  async ride(page,shot){
+    const r={}
+    await arrive(page,poses.LOT)
+    await page.evaluate(()=>walk.bodyLab.clear())
+    const place=await page.evaluate(async()=>{
+      const moving=walk.traffic.visible.filter(d=>d.velocity>7),busy=d=>moving.filter(o=>Math.hypot(o.x-d.x,o.z-d.z)<40).length
+      for(const d of moving.sort((a,b)=>busy(b)-busy(a)).slice(0,20))for(const side of [7,-7,10,-10]){
+        const x=d.x+15*d.rx-side*d.rz,z=d.z+15*d.rz+side*d.rx
+        if(await walk.go(x,z,Math.atan2(-(d.x-x),-(d.z-z)),.18).catch(()=>false))return [walk.p.x,walk.p.z,walk.chase.yaw,.18]
+      }
+    })
+    assert(place,'no place beside traffic')
+    await arrive(page,place);await pin(page,{wetness:1})
+    r.traffic=await page.evaluate(()=>{
+      const q=walk.groundFeel,n=[],flying=[]
+      for(let i=0;i<360;i++){walk.update(1/60);n.push(q.emitting());flying.push(q.flying().length)}
+      const mid=v=>v.toSorted((a,b)=>a-b)
+      return {emitting:[mid(n)[0],mid(n)[180],mid(n)[359]],flying:[mid(flying)[0],mid(flying)[180],mid(flying)[359]]}
+    })
+    for(let i=0;i<3;i++){await page.evaluate(()=>{for(let i=0;i<40;i++)walk.update(1/60);walk.render()});await shot('ride-traffic-'+i)}
+    console.log(JSON.stringify(r.traffic))
+    await lab(page,{wetness:1})
+    r.rules=await page.evaluate(async poses=>{
+      const l=walk.bodyLab,q=walk.groundFeel,out={}
+      const hold=q.replace('tyre-throws','check')
+      l.place({id:'sedan',car:'player',family:0,position:[4,0,0],yaw:-1.5708,speed:13.89});l.cars.input(.6,0,false)
+      l.advance(.5);out.held=q.flying().length;hold.release();l.advance(.5);out.free=q.flying().length
+      const a=JSON.stringify(q.flying());walk.update(0);out.still=a===JSON.stringify(q.flying())
+      l.clear();await walk.go(...poses.GRAVEL);walk.update(1/60);out.travelled=q.flying().length
+      return out
+    },poses)
+    await lab(page,{wetness:1})
+    r.restart=await page.evaluate(async()=>{
+      const l=walk.bodyLab,q=walk.groundFeel
+      l.place({id:'sedan',car:'player',family:0,position:[4,0,0],yaw:-1.5708,speed:13.89});l.advance(.5)
+      const before=q.flying().length;l.clear();walk.things.stop();const gone=q.flying().length
+      await walk.things.restart();return [before,gone,walk.groundFeel.flying().length]
+    })
+    console.log(JSON.stringify([r.rules,r.restart]))
+    await page.evaluate(()=>walk.freeze());await pin(page,null)
+    // The rider's machine as the game reports it, then the same report driven
+    // across the lot at its top speed, since its stand lets it only creep.
+    r.cycle=await page.evaluate(async pose=>{
+      const c=walk.cycles,{phys}=walk,q=walk.groundFeel,out={before:phys.cycle()??null}
+      const at=c.vehicles[1].at;await walk.go(at.x+2,at.y,0,.18);walk.update(0,true)
+      c.active=1;c.mounted=true;c.speed=1;out.mounted=phys.cycle();c.mounted=false;c.active=-1;c.speed=0
+      const real=phys.cycle
+      await q.reset(pose,138);walk.environmentQA.replacePins('ground-feel',{global:{wetness:1}});walk.update(0,true)
+      let x=pose[0]+4
+      phys.cycle=()=>({x,z:pose[1]-4,yaw:-Math.PI/2,speed:10,half:.745})
+      const thrown={}
+      for(let i=0;i<120;i++){x+=10/60;q.advance(1/60);for(const f of q.flying())if(f.age<1e-9)thrown[f.from+(f.puff?'*':'')]=(thrown[f.from+(f.puff?'*':'')]??0)+1}
+      phys.cycle=real;q.clear();return {...out,thrown}
+    },poses.LOT)
+    console.log('cycle',JSON.stringify(r.cycle));await pin(page,null)
+    // Two tyres at q 0.18 for 2 s: 29 drops, and 4 clouds from the rear one.
+    near(r.cycle.thrown.drops,28.8,4,'cycle drops');near(r.cycle.thrown['mist*'],4.3,2,'cycle mist');assert(r.cycle.before===null&&r.cycle.mounted?.half===.745)
+    assert(r.traffic.emitting[2]>0&&r.rules.held===0&&r.rules.free>5&&r.rules.still&&r.rules.travelled===0);assert(r.restart[0]>5&&r.restart[1]===0&&r.restart[2]===0)
+    return r
   }
+}
+// The sedan of check 13 braking, with every launch and which wheel it is from.
+// At `change` seconds the forced ground becomes `then`.
+function slideOn([kind,then,change,seconds]){
+  const l=walk.bodyLab,q=walk.groundFeel,launched=[],most={specks:0,puffs:0}
+  if(kind)q.force({kind})
+  const placed=l.place({id:'sedan',car:'player',family:0,position:[4,0,0],yaw:-1.5708,speed:13.89})
+  if(!placed.ok)throw Error(placed.reason)
+  l.cars.input(0,0,true)
+  let top=0,ahead=-9,gone=null
+  for(let i=1;i<=Math.round(seconds*60);i++){
+    l.advance(1/60)
+    const all=q.flying(),{position:[x,,z]}=l.service.read(l.handle('sedan'))
+    for(const f of all){
+      top=Math.max(top,f.y-f.floor+(f.puff?f.size/2:0));ahead=Math.max(ahead,f.x-x-1.36)
+      if(f.age<1e-9){
+        // The car drives east. Front tyres are ahead and left is north.
+        const front=f.x>x-.3,right=f.z>z
+        launched.push({t:i/60,from:f.from,puff:f.puff,wheel:(front?0:2)+ +right})
+      }
+    }
+    most.specks=Math.max(most.specks,all.filter(f=>!f.puff).length);most.puffs=Math.max(most.puffs,all.filter(f=>f.puff).length)
+    if(launched.length&&!all.length)gone??=i/60
+    if(Math.abs(i/60-change)<1e-6&&then)q.force({kind:then})
+  }
+  return {launched,most,top,ahead,gone}
 }
 // Runs in the page. Laboratory steps skip the frame that asks for sound, so
 // `hear` asks as that frame does, for the laboratory's own cars alone. `paced`
@@ -1595,6 +1861,8 @@ await withViewBuild(out,async root=>{
     let clock,minute
     await page.route('**/conditions',r=>r.fulfill({json:{clock,report:null}}))
     await page.addInitScript(()=>{
+      // The capture harness freezes the page's timer. Keep the real one.
+      window.realNow=performance.now.bind(performance)
       let seed=138
       Math.random=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
     })

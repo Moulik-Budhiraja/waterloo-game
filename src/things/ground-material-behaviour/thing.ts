@@ -18,6 +18,8 @@ import {createBodies} from './bodies.ts'
 import {createPool} from './pool.ts'
 import {createDust} from './dust.ts'
 import {createFootThrows} from './throws.ts'
+import {createSpray,type Rolling,type Tyre} from './spray.ts'
+import {Frustum,Matrix4,Sphere} from 'three'
 import {graphics} from '../material-library/bridge.ts'
 import type {WindField} from '../wind-field/index.ts'
 import {groundFeel} from './qa.ts'
@@ -50,6 +52,9 @@ export type GroundMaterials=Readonly<{
 
 // Metres from the player within which every wheel of a car reads for itself.
 const nearby=30
+// Metres around a tyre that its material reaches, and the least move of the
+// player that counts as travel.
+const spread=8,jump=10
 
 const local=new WeakMap<object,ReturnType<typeof groundFeel>>()
 export const groundFeelQA=(city:object)=>local.get(city)
@@ -112,17 +117,56 @@ export default {
         try{return wind.sample(point).wind}catch(error){console.error('No wind at the ground',error)}
       }
     })
-    // Travel and every other jump of the player leave nothing behind.
-    let place=controller.generation
+    const view=new Frustum(),lens=new Matrix4(),ball=new Sphere(undefined,spread)
+    const spray=createSpray({
+      launch(list){pool.launch(list,p.elapsed)},
+      held:()=>!!holds.holder('tyre-throws'),
+      seen(x,y,z){ball.center.set(x,y,z);return view.intersectsSphere(ball)},
+      air(point){try{return wind.sample(point).wind}catch(error){console.error('No wind at the ground',error)}}
+    })
+    // The scooter and the motorcycle follow a route, so their two tyres are
+    // read here once for each step they move.
+    const bike={},pair:Tyre[]=[]
+    function cycle():Rolling|undefined{
+      const at=physics.cycle?.()
+      if(!at||at.speed<.1)return
+      const s=Math.sin(at.yaw),c=Math.cos(at.yaw)
+      for(const [i,d] of [-at.half,at.half].entries()){
+        const x=at.x+d*s,z=at.z+d*c,y=plan.floor(x,z)
+        const feel=resolver.at({x,y,z,body:bike,time:p.elapsed,moving:true}),n=feel.normal
+        pair[i]={feel,down:true,slipSpeed:0,spot:{x,y,z,east:n?-n.x/n.y:0,south:n?-n.z/n.y:0,u:-s*at.speed,w:-c*at.speed}}
+      }
+      return {key:bike,tyres:pair,rear:1}
+    }
+    let staged:{list:readonly Rolling[],q?:number}|undefined,emitting=0
+    function roll(dt:number){
+      const list:Rolling[]=[]
+      if(staged)list.push(...staged.list)
+      else tyres.each((key,tyres)=>list.push({key,tyres,rear:2}))
+      const rode=cycle(),car=city.drive.car,mine=rode?.key??(car&&physics.bodies?.cars?.handle(car))
+      if(rode)list.push(rode)
+      if(list.length){
+        const eye=graphics.get(ctx.gfx)?.camera??ctx.camera
+        eye.updateMatrixWorld()
+        view.setFromProjectionMatrix(lens.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
+      }
+      emitting=spray.step(list,dt,mine,staged?.q)??0
+    }
+    // Travel leaves nothing behind. A driver's seat also moves the player anew
+    // in every frame, so what was thrown goes only with a real distance.
+    let place=controller.generation,was=[p.x,p.z]
     function arrive(){
+      const far=Math.hypot(p.x-was[0],p.z-was[1])>jump
+      was=[p.x,p.z]
       if(place===controller.generation)return
       place=controller.generation
-      throws.forget();pool.clear();draw()
+      throws.forget()
+      if(far){pool.clear();spray.forget();draw()}
     }
     steps.onStep(ctx.id+'/throws',step=>{arrive();throws.step(step)})
     ctx.scene.add(dust.group)
     ctx.onCleanup(()=>{
-      throws.forget();pool.clear();dust.dispose()
+      throws.forget();pool.clear();spray.forget();dust.dispose()
       footing.stop();carry.stop()
       if(city.stepCarry===carry.share)city.stepCarry=undefined
       if(sound.ground===steps.strike)sound.ground=undefined
@@ -139,17 +183,18 @@ export default {
         return resolver.at({x:p.x,y:p.y,z:p.z,room:ctx.rooms.active,body:p,time:p.elapsed,moving:p.speed>.04})
       }
       const force=(kind?:Kind)=>{resolver.force(kind);changed()}
-      const qa=groundFeel(ctx,{...resolver,force},standing,service,holds.holder,steps,controller,tyres,rolling,{pool,dust,draw})
+      const qa=groundFeel(ctx,{...resolver,force},standing,service,holds.holder,steps,controller,tyres,rolling,{pool,dust,draw,
+        stage(list,q){staged=list&&{list,q}},emitting:()=>emitting})
       local.set(ctx.city,qa)
       ctx.onCleanup(()=>{local.delete(ctx.city);qa.clear()})
     }
     // A flight or a drive between two questions also ends the last step.
-    return {service,update(){
+    return {service,update({dt}){
       carry.share();bodies.update(p.elapsed)
       arrive()
       if(carried())throws.forget()
       else throws.update()
-      pool.advance(p.elapsed);draw()
+      pool.advance(p.elapsed);roll(dt);draw()
     }}
   }
 } satisfies Thing

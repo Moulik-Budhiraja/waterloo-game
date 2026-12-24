@@ -15,6 +15,7 @@ import type {Holds} from './replace.ts'
 import type {GroundMaterials} from './thing.ts'
 import type {Tyres} from './tyres.ts'
 import type {Pool} from './pool.ts'
+import type {Rolling} from './spray.ts'
 import type {createDust} from './dust.ts'
 import {slide} from './roller.ts'
 import type {PlayerController} from '../player-controller/controller.ts'
@@ -53,7 +54,7 @@ function ride({kind,pins,slip=0}:Ride):Tyre[]{
 
 export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
   {kinds,refine,replace,onStep,onTyre,rolling,handling}:GroundMaterials,holder:Holds['holder'],footsteps:Pick<Steps,'restart'>,controller:PlayerController,tyres:Tyres,treads:ReturnType<typeof createRolling>,
-  {pool,dust,draw}:{pool:Pool,dust:ReturnType<typeof createDust>,draw():void}){
+  {pool,dust,draw,stage,emitting}:{pool:Pool,dust:ReturnType<typeof createDust>,draw():void,stage(list?:readonly Rolling[],q?:number):void,emitting():number}){
   const {player:p,controls,signal,scene,people,sound}=ctx
   const game=()=>(window as unknown as {walk:Game}).walk
   let marks:InstancedMesh<CircleGeometry,MeshBasicMaterial>|undefined
@@ -78,7 +79,7 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
   }
   function clear(){
     generation++
-    ground.force();treads.drive()
+    ground.force();treads.drive();stage()
     pool.clear();dust.detail();draw()
     unmark();look()
     cues=[];steps=[];time=frame=next=0
@@ -133,6 +134,8 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
       p.elapsed=p.phase=0
       controls.clear()
       walk.update(0,true)
+      // Cars that are not drawn throw nothing either.
+      stage([])
       // The same seed now gives the same steps, recorded takes included.
       footsteps.restart(seed);sound.assets?.clear()
       return standing()
@@ -175,6 +178,37 @@ export function groundFeel(ctx:Context,ground:Resolver,standing:()=>Feel|null,
     trace,
     // Everything thrown and still about, where it is drawn this frame.
     flying:()=>pool.flying(),
+    // Vehicles that threw something in the last frame.
+    emitting,
+    // Runs four-wheel emitters in rows of three beside the player, without
+    // cars, each at 10 m/s on the spot. Reports the fullest the pool became
+    // and what each one threw.
+    emit({vehicles=1,kind,q=1,seconds=2}:{vehicles?:number,kind:Kind,q?:number,seconds?:number}){
+      if(!isKind(kind)||!(vehicles>0&&q>=0&&q<=1))throw Error('Invalid emitters')
+      ground.force(kind)
+      const list=Array.from({length:vehicles},(_,i):Rolling=>{
+        const x=p.x+6*(1+i%3),z=p.z-6*(1+Math.floor(i/3))
+        return {key:{},rear:2,tyres:[0,1,2,3].map(n=>{
+          const u=x+(n%2?.75:-.75),w=z+(n<2?-1.36:1.36),y=ctx.physics.height(u,w)
+          return {feel:ground.at({x:u,y,z:w}),down:true,slipSpeed:0,spot:{x:u,y,z:w,east:0,south:0,u:0,w:-10}}
+        })}
+      })
+      const thrown=list.map(()=>({}) as Record<string,number>),most={specks:0,puffs:0},busy=new Set<number>()
+      stage(list,q)
+      try{
+        for(let n=Math.round(seconds/tick);n>0;n--){
+          api.advance(tick)
+          busy.add(emitting())
+          const all=pool.flying()
+          most.specks=Math.max(most.specks,all.filter(f=>!f.puff).length);most.puffs=Math.max(most.puffs,all.filter(f=>f.puff).length)
+          for(const f of all)if(f.lane==='tyres'&&f.born===p.elapsed){
+            const i=list.findIndex(({tyres:[a]})=>Math.abs(f.x-a.spot.x-.75)<3&&Math.abs(f.z-a.spot.z-1.36)<3)
+            if(i>=0)thrown[i][f.from]=(thrown[i][f.from]??0)+1
+          }
+        }
+      }finally{stage(frozen?[]:undefined);ground.force()}
+      return {most,busy:[...busy],thrown}
+    },
     // The least width a speck is drawn at, in pixels. Zero draws them all.
     detail:dust.detail,
     // The traced walk as 48 kHz samples, from its start to a second after it.

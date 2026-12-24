@@ -31,7 +31,7 @@ export function shapePixels(){
     (u:number,v:number)=>soft(.86,Math.hypot(u,v)),
     (u:number,v:number)=>{
       const n=waves.reduce((s,[a,b,c])=>s+Math.sin(a*u*3+b*v*3+c),0)/9,d=Math.hypot(u,v)
-      return Math.max(0,1-(d/.96)**2)**1.2*(.95+.6*n)
+      return Math.max(0,1-(d/.96)**2)**1.1*(1.05+.8*n)
     }
   ]
   for(let j=0;j<side;j++)for(let i=0;i<side;i++){
@@ -79,7 +79,7 @@ const colour=`
 float mask=texture2D(shapes,vShape).a;
 // A speck a few pixels wide reads a blurred shape. Give it its edge back.
 if(vCloud.x<.5)mask=smoothstep(.12,.55,mask);
-else mask*=smoothstep(0.,.16*vCloud.z,vCloud.y);
+else mask*=smoothstep(0.,.1*vCloud.z,vCloud.y);
 diffuseColor.a=abs(vTint.a)*mask;
 diffuseColor.rgb=vTint.rgb;
 `

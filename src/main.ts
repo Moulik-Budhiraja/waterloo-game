@@ -323,6 +323,11 @@ async function start(){
     return !s||!!(s.status.duty||s.status.shift||s.status.household||s.support)
   }
   cycles.changed=()=>controls.reconcile?.()
+  phys.cycle=()=>{
+    if(!cycles.mounted)return
+    const {at:{x,y:z},yaw}=cycles.vehicles[cycles.active]
+    return {x,z,yaw,speed:cycles.speed,half:cycles.active?.745:.57}
+  }
   const learning=city.learning=new Learning(city,rooms)
   city.atTill=()=>servicePoint()?.till==='biryani'
   const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{

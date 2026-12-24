@@ -164,6 +164,9 @@ export class Physics {
   vehicles=new Bounds()
   carFloor?:(x:number,z:number)=>number|undefined
   riding=false
+  // The scooter or motorcycle the player rides, which follows a route and is
+  // no body of the solver. `half` is from its middle to each wheel.
+  cycle?:()=>{x:number,z:number,yaw:number,speed:number,half:number}|undefined
   streams=new Grid<Line|Area>(18)
   bridges=new Grid<Line>(18)
   plan:Plan

@@ -33,11 +33,16 @@ type Listener={owner:string,fn(event:TyreEvent):void}
 type Tyre={
   feel:Feel|null,down:boolean,grip:number,drag:number,goal:Tread,x:number,z:number,age:number
   slip:number,slipSpeed:number,skid:ReturnType<typeof createSkid>,last?:TyreEvent
+  spot:Spot
 }
+// Where a tyre touches, the rise of the ground there per metre east and south,
+// and its speed over that ground.
+export type Spot={x:number,y:number,z:number,east:number,south:number,u:number,w:number}
 type Rig={vehicle:Handle,tyres:Tyre[],step:number,read:number,seen:boolean}
 
 const firm:Tread=Object.freeze({grip:1,drag:0})
-const fresh=():Tyre=>({feel:null,down:false,grip:1,drag:0,goal:firm,x:0,z:0,age:0,slip:0,slipSpeed:0,skid:createSkid()})
+const fresh=():Tyre=>({feel:null,down:false,grip:1,drag:0,goal:firm,x:0,z:0,age:0,slip:0,slipSpeed:0,skid:createSkid(),
+  spot:{x:0,y:0,z:0,east:0,south:0,u:0,w:0}})
 const toward=(a:number,b:number)=>a+clamp(b-a,-most,most)
 
 // How fast the rubber rubs along the ground, from how far past its peak it is.
@@ -130,6 +135,9 @@ export function createTyres({at,report,close=()=>true}:World){
         const t=r.tyres[w.index]
         if(!t?.feel)continue
         const speed=w.slip.length(),through=w.slip.dot(w.normal),over=Math.sqrt(Math.max(0,speed*speed-through*through))
+        const {x,y,z}=w.point,{normal:n,slip:s}=w,spot=t.spot
+        spot.x=x;spot.y=y;spot.z=z;spot.east=-n.x/n.y;spot.south=-n.z/n.y
+        spot.u=s.x-through*n.x;spot.w=s.z-through*n.z
         const own=theirs?.[w.index],driving=!own&&!!w.driving
         const asked=own?own.slip:(w.asked??0)*(driving?1:Math.min(1,over/creep))
         t.slip=Number.isFinite(asked)?clamp(asked,0,10):0
@@ -160,6 +168,8 @@ export function createTyres({at,report,close=()=>true}:World){
     rolling:(vehicle:Handle):readonly (Feel|null)[]=>Object.freeze(rigs.get(vehicle)?.tyres.map(t=>t.feel)??[null,null,null,null]),
     // The numbers in use now, for our own sound and spray.
     wheels:(vehicle:Handle)=>rigs.get(vehicle)?.tyres.map(({feel,down,grip,drag,slip,slipSpeed,skid})=>({feel,down,grip,drag,slip,slipSpeed,skidding:skid.active})),
+    // Every vehicle the solver rolls, for what its tyres throw.
+    each(fn:(vehicle:Handle,tyres:readonly Readonly<Tyre>[])=>void){for(const r of rigs.values())fn(r.vehicle,r.tyres)},
     handling(owner:string,source:Handling){
       if(typeof owner!=='string'||!owner.trim()||typeof source?.read!=='function')throw Error('Invalid wheel model '+owner)
       if(model)throw Error('Wheels already modelled by '+model.owner)
@@ -167,7 +177,11 @@ export function createTyres({at,report,close=()=>true}:World){
       return ()=>{if(model===entry)model=undefined}
     },
     // Something changed what the ground is, so shared readings are void.
-    changed(){far.clear()},
+    // Tyres near the player read again at once. The rest still take turns.
+    changed(){
+      far.clear()
+      for(const r of rigs.values())if(r.tyres.some(t=>t.feel&&close(t.x,t.z))){r.read=r.step;for(const t of r.tyres)t.age=rest}
+    },
     stop(){rigs.clear();far.clear();queue.length=0;listeners.length=0;model=undefined}
   }
 }

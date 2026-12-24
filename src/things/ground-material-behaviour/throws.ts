@@ -5,33 +5,34 @@ import type {Kind} from './kinds.ts'
 import type {Step} from './steps.ts'
 import type {Launch,Support,Vec} from './pool.ts'
 
-// What one footstep throws off the ground, and how. Sizes, lives and counts
-// are in design/specs/ground-material-behaviour.md.
+// What feet and tyres throw off the ground, and how. Sizes, lives, counts and
+// rates are in design/specs/ground-material-behaviour.md.
 type Pair=readonly [number,number]
-type Row=Readonly<{size:Pair,life:number,step:number,shape:number,puff?:boolean}>
+// `step` is for one footstep, `rate` a second from each tyre at its worst.
+type Row=Readonly<{size:Pair,life:number,step:number,rate:number,shape:number,puff?:boolean}>
 // Cells of the shape texture in dust.ts.
 export const shapes=Object.freeze({chip:0,blade:1,drop:2,puff:3})
 const {chip,blade,drop,puff}=shapes
 export const rows:Readonly<Record<Throw,Row>>=Object.freeze({
-  dust:{size:[.15,.8],life:1.2,step:1,shape:puff,puff:true},
-  grit:{size:[.008,.02],life:.7,step:4,shape:chip},
-  sand:{size:[.004,.01],life:.5,step:6,shape:chip},
-  clods:{size:[.01,.03],life:.7,step:5,shape:chip},
-  blades:{size:[.01,.025],life:.6,step:1,shape:blade},
-  drops:{size:[.006,.015],life:.27,step:6,shape:drop},
+  dust:{size:[.15,.8],life:1.2,step:1,rate:12,shape:puff,puff:true},
+  grit:{size:[.008,.02],life:.7,step:4,rate:40,shape:chip},
+  sand:{size:[.004,.01],life:.5,step:6,rate:40,shape:chip},
+  clods:{size:[.01,.03],life:.7,step:5,rate:30,shape:chip},
+  blades:{size:[.01,.025],life:.6,step:1,rate:15,shape:blade},
+  drops:{size:[.006,.015],life:.27,step:6,rate:40,shape:drop},
   // No foot raises mist. Its rate belongs to tyres.
-  mist:{size:[.2,.9],life:.8,step:0,shape:puff,puff:true},
-  slush:{size:[.01,.035],life:.6,step:6,shape:chip},
-  powder:{size:[.006,.02],life:.6,step:5,shape:chip}
+  mist:{size:[.2,.9],life:.8,step:0,rate:12,shape:puff,puff:true},
+  slush:{size:[.01,.035],life:.6,step:6,rate:40,shape:chip},
+  powder:{size:[.006,.02],life:.6,step:5,rate:30,shape:chip}
 })
 // Snow comes up on the toe as the foot leaves. The rest leaves on contact.
 export const lifted:ReadonlySet<Throw>=new Set<Throw>(['powder'])
-const hazy=.25,watery=.35,wind=.6
+const hazy=.25,watery=.35,follow=.6
 // A fleck of exactly the ground's colour cannot be seen against it. Loose
 // stones show a clean face or a shaded one, fine dust is paler than the
 // ground, and snow in the air catches a low sun that level snow does not. So
 // each keeps the hue of the ground and moves in brightness.
-const dark:Pair=[.4,.6],bright:Pair=[1.6,2.2],airy:Pair=[1.4,1.9],pale=2.4
+const dark:Pair=[.4,.6],bright:Pair=[1.6,2.2],airy:Pair=[1.4,1.9],pale=3.4
 const shades:Partial<Record<Throw,readonly Pair[]>>={clods:[dark],slush:[[.6,1.1]],powder:[airy]}
 const walk:Pair=[.6,1.6],run:Pair=[1.2,3],up:Pair=[25*Math.PI/180,55*Math.PI/180]
 // Half the angle behind the foot that specks spread over.
@@ -42,6 +43,7 @@ const ahead=.28
 // No stride is longer than this, in metres.
 const reach=3
 
+const mix=([a,b]:Pair,t:number)=>a+(b-a)*t
 const linear=(hex:number):Vec=>[16,8,0].map(s=>{
   const c=(hex>>s&255)/255
   return c<=.04045?c/12.92:((c+.055)/1.055)**2.4
@@ -62,6 +64,20 @@ export function groundColour({kind,source,code}:Pick<Feel,'kind'|'source'|'code'
   return kind==='sand'||source==='forced'||source==='refined'||code===null?byKind[kind]:byCode[code]??byKind[kind]
 }
 
+// The looks of one entry. It draws from the generator in a fixed order.
+export function looks(from:Throw,cloud:boolean,feel:Feel,size:Pair,rng:()=>number){
+  const wet=from==='drops'||from==='mist',colour=from==='powder'||from==='slush'?snow:groundColour(feel)
+  // Mostly from the upper end of the range, or few would show to the player.
+  const across=mix(size,Math.sqrt(rng())),tones=shades[from]??[dark,bright]
+  const light=cloud?from==='powder'?airy[0]:pale:mix(tones[Math.floor(rng()*tones.length)],rng())
+  // Nothing but snow in the sun is lighter than white.
+  const shade=(1-.4*feel.wetness)*(from==='powder'?light:Math.min(light,1/Math.max(...colour)))
+  return {size:cloud?size:[across,across] as const,life:rows[from].life,sky:wet,
+    colour:colour.map(c=>c*shade) as unknown as Vec,opacity:wet?watery:cloud?hazy:1,shape:cloud?puff:rows[from].shape}
+}
+// How much of the wind a cloud follows.
+export const drift=(wind?:Pair):Pair|undefined=>wind&&[follow*wind[0],follow*wind[1]]
+
 export type Foot=Readonly<{feel:Feel,seed:number,run:number,landing:boolean,point:Step['point']
   // The way the player faces, as Walker.heading, and the height of the
   // support under the middle of the body.
@@ -71,30 +87,22 @@ export type Foot=Readonly<{feel:Feel,seed:number,run:number,landing:boolean,poin
 // weather never changes the others.
 export function toss(foot:Foot,names:readonly Throw[]):Launch[]{
   const {feel,seed,run:pace,landing,point,heading,support}=foot,out:Launch[]=[]
-  const ground=groundColour(feel),damp=1-.4*feel.wetness
-  const mix=([a,b]:Pair,t:number)=>a+(b-a)*t
   const lead=landing?[0,0]:[-ahead*Math.sin(heading),-ahead*Math.cos(heading)]
   for(const from of names){
     const amount=feel.throws[from]*rows[from].step
     if(!(amount>0))continue
     const row=rows[from],rng=random(seed^Math.imul(throwNames.indexOf(from)+1,0x5bd1e995))
-    const wet=from==='drops'||from==='mist',colour=from==='powder'||from==='slush'?snow:ground
     const add=(cloud:boolean,size:Pair)=>{
       // A landing presses material out on every side, a step only behind.
       const angle=heading+(2*rng()-1)*(landing?Math.PI:fan),pitch=mix(up,rng())
       const speed=mix([mix([walk[0],run[0]],pace),mix([walk[1],run[1]],pace)],rng())*(cloud?.5:1)
       const back:Pair=[Math.sin(angle),Math.cos(angle)],flat=speed*Math.cos(pitch),side=(rng()-.5)*.08
       const x=point.x+lead[0]+.03*back[0]+side*back[1],z=point.z+lead[1]+.03*back[1]-side*back[0]
-      const across=mix(size,rng()),tones=shades[from]??[dark,bright]
-      const light=cloud?from==='powder'?airy[0]:pale:mix(tones[Math.floor(rng()*tones.length)],rng())
-      // Nothing but snow in the sun is lighter than white.
-      const shade=damp*(from==='powder'?light:Math.min(light,1/Math.max(...colour)))
+      const seen=looks(from,cloud,feel,size,rng)
       const y=support.at[1]+support.east*(x-support.at[0])+support.south*(z-support.at[2])
-      out.push({from,lane:'feet',puff:cloud,at:[x,y+(cloud?0:across/2+.005),z],support,
+      out.push({from,lane:'feet',puff:cloud,at:[x,y+(cloud?0:seen.size[0]/2+.005),z],support,
         velocity:[flat*back[0],cloud?0:speed*Math.sin(pitch),flat*back[1]],
-        size:cloud?size:[across,across],life:row.life,sky:wet,
-        colour:colour.map(c=>c*shade) as unknown as Vec,opacity:wet?watery:cloud?hazy:1,
-        shape:cloud?puff:row.shape,turn:2*Math.PI*rng(),wind:cloud&&foot.wind?[wind*foot.wind[0],wind*foot.wind[1]]:undefined})
+        ...seen,turn:2*Math.PI*rng(),wind:cloud?drift(foot.wind):undefined})
     }
     for(let n=Math.floor(amount+rng());n>0;n--)add(!!row.puff,row.size)
     // Dry snow also hangs for a moment as one small cloud.
