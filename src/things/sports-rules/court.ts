@@ -40,13 +40,15 @@ export function numberOf(id:string,name?:string){
   return base
 }
 
+/** What people on the court are called. A visiting player goes by a number. */
+export const shortName=(residents:Pick<Residents,'get'>,id:string)=>id.startsWith('guest/')?'#'+id.split('/').at(-1):(residents.get(id)?.name??id).split(' ')[0]
 export type Player={id:string,side:Side,name?:string,pace?:number,basketball?:number,stamina?:number
   /** At the benches, not in this game. */
   waits?:boolean
   /** From 0 to 1, where somebody has been playing already. */
   energy?:number}
 export type Judge=Readonly<{id:string,name?:string,skill:number,pace?:number}>
-type Desk=Pick<ReturnType<typeof createRules>,'officials'|'desk'|'gone'>
+type Desk=Pick<ReturnType<typeof createRules>,'officials'|'desk'|'gone'|'script'>
 /** The substitutes' bench of a side, on the court. */
 export const benchAt=(side:Side)=>({u:side==='a'?-6:6,v:8.5})
 /** A player this far outside the lines is not here. */
@@ -64,6 +66,10 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
   const first=match.snapshot(),{place,id:key}=first,c=Math.cos(place.yaw),s=Math.sin(place.yaw),{people:crowd,physics,ground}=ctx
   const out=(u:number,v:number)=>[place.x+u*c+v*s,place.z-u*s+v*c] as const
   const into=(x:number,z:number)=>({u:(x-place.x)*c-(z-place.z)*s,v:(x-place.x)*s+(z-place.z)*c})
+  // A gym's floor lies above or below the ground that the building stands on.
+  const outside=ground.at(place.x,place.z),inside=Number.isFinite(outside)&&Math.abs(outside-place.y)>.05
+  const floor=(x:number,z:number)=>inside?place.y:ground.at(x,z)
+  const script=()=>desk?.script(key)??null
   const numbers=new Map<string,number>(),mine=new Map<number,Guidance>()
   const source='court'
   let serial=first.serials[source]??0
@@ -87,7 +93,8 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
     crowd.uniforms.set(n,{role:shirt,palette:uniform})
     return {id:o.id,pace:o.pace??65,scale:crowd.appearance(shirt,n).scale}
   })
-  const field=createField({seed:dice,entries,from,officials,benches:organised,begun:organised&&first.instant>1000,worth:first.rules==='basketball-pickup'?[1,2]:[2,3],rules:()=>state,
+  const field=createField({seed:dice,entries,from,officials,benches:organised,begun:organised&&first.instant>1000,script,
+    rim:Math.abs(place.length-basketball.length)<.01?basketOffset:place.length/2-1.566,worth:first.rules==='basketball-pickup'?[1,2]:[2,3],rules:()=>state,
     emit(kind:Kind,actor,data?:Data,target?:string){
       const status=match.event({source,serial:serial+1,instant:match.snapshot().instant,kind,actor,...(target?{target}:{}),...(data?{data}:{})})
       if(status==='committed'||status==='late'||status==='invalid')serial++
@@ -96,13 +103,13 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
     },
     walk(u,v,du,dv){
       const [x,z]=out(u,v),[tx,tz]=out(u+du,v+dv)
-      const [px,pz]=physics.move(x,z,ground.at(x,z),tx-x,tz-z)
+      const [px,pz]=physics.move(x,z,floor(x,z),tx-x,tz-z)
       // Turning there and back costs a few parts in 1e16. A free step is taken exactly.
       if(Math.hypot(px-tx,pz-tz)<1e-9)return [u+du,v+dv]
       const p=into(px,pz)
       return [p.u,p.v]
     },
-    clear(u,v){const [x,z]=out(u,v);return !physics.blocked(x,ground.at(x,z)+.14,z,.3,1.56)}})
+    clear(u,v){const [x,z]=out(u,v);return !physics.blocked(x,floor(x,z)+.14,z,.3,1.56)}})
   /** Where every official stands at a contact, and whether a body or a wall is on the line. */
   const blind=desk?.officials(key,(c:Contact)=>{
     const a=field.find(c.by),b=field.find(c.against)
@@ -131,7 +138,9 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
   /** Who is arguing now, and whether they speak first or answer. */
   const arguing=new Map<string,boolean>()
   let blown=-1,spoken:{id:string,until:number}|null=null
-  const practice=practiceAt(place)
+  /** Balls left for practice are put away, and so are those of a gym that is entered while the game is on. */
+  const practice=(on:boolean)=>practiceAt(place)(on)
+  let tidy=1
   practice(false)
   const drawnHere=()=>[...field.bodies,...field.officials].filter(b=>!b.self)
   let talk=0
@@ -152,7 +161,7 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
   /** Bodies are drawn from the last step, before features update, so the ball is shown where that step left it. */
   function show(){
     const [x,z]=out(field.ball.u,field.ball.v)
-    ball.position.set(x,ground.at(x,z)+field.ball.h,z)
+    ball.position.set(x,floor(x,z)+field.ball.h,z)
     ball.rotation.set(field.ball.spin,place.yaw+.17,field.ball.spin*.23,'YXZ')
   }
   function guide(){
@@ -160,12 +169,12 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
       const id=numbers.get(b.id)!,g=mine.get(id)!,[x,z]=out(b.u,b.v)
       const {moving,running}=movement(b.speed)
       const cu=Math.cos(b.heading),cv=Math.sin(b.heading)
-      g.x=x;g.z=z;g.y=ground.at(x,z);g.a=Math.atan2(-(cu*c+cv*s),-(cv*c-cu*s))
+      g.x=x;g.z=z;g.y=floor(x,z);g.a=Math.atan2(-(cu*c+cv*s),-(cv*c-cu*s))
       g.phase=b.phase;g.moving=moving;g.running=running
     }
   }
   guide();show()
-  let stopped=false,free=false,greeting='',greets=0
+  let stopped=false,free=false,greeting='',greets=0,instant=first.instant
   /** Bodies go on and off as the match's own list of players changes. */
   function sync(){
     const {line,phase,out:banned}=match.snapshot()
@@ -211,7 +220,7 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
     }
   }
   const struck=new Set<number>()
-  return {field,numbers,ball,match,out,into,
+  return {field,numbers,ball,match,out,into,floor,
     get state(){return state},
     /** The official the player could speak to about the last whistle. */
     listener(){
@@ -239,11 +248,16 @@ export function createCourt(ctx:Context,residents:Residents,match:Match,players:
       if(stopped||!(dt>0))return
       show()
       state=rules()
+      if((tidy-=dt)<=0){tidy=1;if(!free)practice(false)}
       const p=ctx.player,me=into(p.x,p.z),here=Math.hypot(me.u,me.v)<40&&Math.abs(p.y-place.y)<1.5
       const dx=-Math.sin(p.heading),dz=-Math.cos(p.heading),heading=Math.atan2(dx*s+dz*c,dx*c-dz*s)
       const talking:string[]=[]
       if((greets-=dt)>0)talking.push(greeting)
       sync()
+      // After a jump in time everybody is somewhere else, and nobody runs there.
+      const now=match.snapshot().instant
+      if(now-instant>dt*1000+3000&&script()&&!over(state.phase))field.arrange()
+      instant=now
       for(const [person,n] of numbers){
         const fight=crowd.encounters.active.get(n)
         if(crowd.hold===n)talking.push(person)
@@ -342,7 +356,7 @@ export function facingAngle(ctx:Pick<Context,'player'>,at:{x:number,z:number},fa
 export function ballChoices(ctx:Context,court:Court,facing:{x:number,z:number}):Choice[]{
   const {field}=court,{place}=court.match.snapshot(),own=field.bodies.find(b=>b.self)
   if(!own?.held||own.act||field.ball.mode!=='held')return []
-  const height=ctx.ground.at(place.x,place.z)
+  const height=place.y
   const spot=(u:number,v:number,h:number)=>{const [x,z]=court.out(u,v);return {x,y:height+h,z}}
   const off=(at:{x:number,z:number})=>facingAngle(ctx,at,facing)
   if(court.state.phase!=='live'){

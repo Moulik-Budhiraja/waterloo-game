@@ -25,7 +25,7 @@ function plain({a=team('a',5),b=team('b',5),rules='basketball-league',begin=star
     feed(kind,actor,data,target){const x=match.event({source:'page',serial:serial+1,instant:match.snapshot().instant,kind,actor,...(target?{target}:{}),...(data?{data}:{})});if(x!=='stale'&&x!=='duplicate')serial++;return x}})
 }
 /** A league game on the park court, on flat empty ground. */
-function drawn({a=['player',...team('a',6)],b=team('b',7),clock=true,sub}={}){
+function drawn({a=['player',...team('a',6)],b=team('b',7),clock=true,sub,give=true}={}){
   const w={now:start-5000,free:true,said:[],storm:false,state:{travelling:false,down:false},cars:null,elapsed:[]},player={x:0,y:0,z:0,heading:0}
   const residents={get:id=>({id,name:id.toUpperCase()+' Someone',age:25,values:{}}),alias(){},loadIdentity:async()=>null}
   const ctx={player,scene:new T.Scene(),signal:{aborted:false},ground:{at:()=>0},avatar:{body:{controlled:true}},
@@ -40,7 +40,7 @@ function drawn({a=['player',...team('a',6)],b=team('b',7),clock=true,sub}={}){
   return Object.assign(w,{ctx,engine,match,game,player,snap:()=>match.snapshot(),go(u,v){Object.assign(player,at(u,v))},
     step(seconds,each){for(let i=0;i<Math.round(seconds*20);i++){if(clock)w.now+=50;engine.update(.05);game.update(.05)
       // The player gives up the ball whenever they get it.
-      const [c]=w.choices();if(c?.verb==='pass'||c?.verb==='check'||c?.verb==='shoot')game.visit.act(c)
+      const [c]=give?w.choices():[];if(c?.verb==='pass'||c?.verb==='check'||c?.verb==='shoot')game.visit.act(c)
       if(each?.())return i*.05}return seconds},
     choices(u=0,v=0){const to=at(u,v),dx=to.x-player.x,dz=to.z-player.z,d=Math.hypot(dx,dz)||1;return game.visit.choices({x:dx/d,z:dz/d})}})
 }
@@ -185,4 +185,31 @@ test('leaving a league game, coming back to the bench, and coming late',()=>{
   const v=drawn();v.go(0,30);v.step(6);assert.deepEqual([v.game.part,v.snap().line.a.active.length,v.said],[null,5,[]])
   v.go(0,0);v.step(.2);assert.deepEqual([v.snap().line.a.bench.at(-1),v.said.at(-1).kind],['player','seat'])
   v.state.down=true;v.step(.1);assert.equal(v.game.part,null)
+})
+test('a skip past the first restart leaves no check to be played',()=>{
+  const w=drawn({a:team('a',7),b:['player',...team('b',6)],give:false});w.go(0,8.14);w.step(5.2)
+  for(let i=0;i<400&&w.snap().phase!=='live';i++)w.engine.skip('g',500)
+  assert.equal(w.snap().phase,'live');assert(!w.game.court.field.marks.some(m=>m.kind==='restart'))
+  w.step(.1);w.match.event({source:'level',serial:1,instant:w.snap().instant,kind:'contact',actor:'a1',target:'b1',data:{foul:'common',shooting:true,points:2}})
+  assert(w.snap().throws,'two free throws')
+  const t=w.step(60,()=>!w.snap().throws);assert(t<45,'thrown after '+t+' s')
+})
+test('a dead ball behind the player and a marker beside them still gets back into play',()=>{
+  for(const n of [0,8,34,36,39]){
+    const w=drawn({a:team('a',7),b:['player',...team('b',6)],give:false});w.go(11,0);w.step(12+.35*n)
+    // The unseen game runs on to 45 seconds before the end.
+    for(let i=0;i<400;i++){
+      const s=w.snap(),left=s.period===2&&s.phase!=='break'?s.clock-45000:s.clock+1000
+      if(s.period===2&&left<=0)break
+      w.engine.skip(s.id,Math.max(1,Math.min(20000,Math.round(left))))
+    }
+    let dead=0,most=0
+    w.step(150,()=>{
+      const s=w.snap(),d=s.score.a-s.score.b,side=d>0?'b':'a'
+      if(s.phase==='live'&&d&&s.clock<40000)w.match.event({source:'level',serial:(s.serials.level??0)+1,instant:s.instant,kind:'score',actor:s.line[side].active[1],data:{points:Math.abs(d)%2?3:2}})
+      most=Math.max(most,dead=s.phase==='dead'?dead+.05:0)
+      return s.period===3||s.phase==='final'
+    })
+    assert(most<25,n+': dead for '+most.toFixed(1)+' s')
+  }
 })

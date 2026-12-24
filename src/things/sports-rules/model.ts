@@ -4,81 +4,146 @@ import type {Ruleset} from './rulesets.ts'
 
 /** Milliseconds one possession takes, and the chances of two points, of three and of one from the line, for equal sides. */
 export const possession={least:9340,most:24000,two:.3,three:.09,one:.08} as const
-export const strength=(basketball:number,pace:number)=>.7*basketball+.3*pace
+/** World seconds for each second of a clock that stops with the ball. */
+export const pace=1.9
+/** What playing at home adds to the difference between two sides. */
+export const advantage:Readonly<Record<string,number>>={basketball:.07,hockey:.1,'ball-hockey':.1,broomball:.1,soccer:.25}
+/** Goals one side scores against an equal one, and the milliseconds of play they take. The last two are chosen. */
+const goals:Readonly<Record<string,readonly [number,number]>>={hockey:[3,3600000],soccer:[1.25,5400000],'ball-hockey':[3,3600000],broomball:[3,3600000]}
+/** Whether a game of these rules can go on without anybody playing it. */
+export const modelled=(r:Ruleset)=>r.family==='possession'&&(r.sport==='basketball'||!!goals[r.sport])
+export const strength=(sport:number,pace:number)=>.7*sport+.3*pace
+/** One thing that happened: an event of play, a change of players, or a rule that acted by itself. */
+export type Step=Readonly<{at:number,state:State,event?:Readonly<{kind:Kind,actor:string,target?:string,data?:Data}>}>
 export type Played={state:State,shifts:Shifts,events:number,stopped:boolean}
 export type Model=Readonly<{rng:()=>number,until:number
   /** What each person adds to their side, from 0 to 100. */
   rate:(person:string)=>number
   fit?:Fit
   /** Stop a minute before this person's next turn, or when the period or the break ends if that is sooner. */
-  before?:string}>
-/** Play a basketball game nobody is watching, from any moment on. The same dice give the same game. */
+  before?:string
+  /** Who plays at home, if anybody does. */
+  home?:Side|null
+  /** Everything that happens, in order. */
+  steps?:Step[]}>
+/** Cut what is left of a period into possessions, drawn evenly and then stretched a little so that they fill it. */
+export function divide(ms:number,rng:()=>number){
+  const {least,most}=possession,n=Math.max(1,Math.round(ms/((least+most)/2)),Math.ceil(ms/most))
+  if(n===1)return [ms]
+  const all=Array.from({length:n},()=>Math.round(least+rng()*(most-least)))
+  for(let i=0;i<60;i++){
+    const off=ms-all.reduce((a,b)=>a+b,0)
+    if(!off)break
+    const room=all.map((_,k)=>k).filter(k=>off>0?all[k]<most:all[k]>least)
+    if(!room.length)break
+    const each=Math.trunc(off/room.length)
+    for(const [i,k] of room.entries())all[k]=Math.max(least,Math.min(most,all[k]+(each||(i<Math.abs(off)?Math.sign(off):0))))
+  }
+  // Too little time for so many. The last one takes what there is.
+  const off=ms-all.reduce((a,b)=>a+b,0)
+  if(off)all[n-1]=Math.max(1,all[n-1]+off)
+  return all
+}
+/** Play a game nobody is watching, from any moment on. The same dice give the same game. */
 export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
   const {rng,until}=m,fit=m.fit??(()=>true),mine=structuredClone(shifts) as Shifts
   const side=m.before===undefined?undefined:names.find(k=>from.line[k].bench.includes(m.before!))
-  let s=from,events=0,stopped=false,last=from.at,scored=-1
+  const goal=goals[r.sport],home=m.home?advantage[r.sport]??0:0
+  /** Whoever scores or takes a throw is dated by the clock, so a stopped one needs its pauses planned. */
+  const paced=!goal&&r.periods?.clock==='stopped'
+  let s=from,events=0,stopped=false,last=from.at,scored=-1,fouled='',plan:number[]=[],due=from.at
   const pick=<T>(list:readonly T[])=>list[Math.floor(rng()*list.length)]
   const done=()=>stopped||over(s.phase)||s.at>=until
   const begins=(was:State)=>side!==undefined&&(s.phase==='break')!==(was.phase==='break')||side!==undefined&&s.period!==was.period
-  /** Let time pass, with everything the rules do by themselves in it. */
-  function go(to:number){
+  const keep=(event?:Step['event'])=>{events++;m.steps?.push({at:s.at,state:s,...(event?{event}:{})})}
+  /** Let time pass, with everything the rules do by themselves in it. With `stay`, what falls on the very end waits. */
+  function go(to:number,stay=false){
     // A match counts whole milliseconds.
     to=Math.round(to)
     while(!done()&&s.at<to){
       const n=next(r,s),was=s,playing=s.phase==='live'||s.phase==='dead'
       let end=Math.min(to,n,until)
       if(side&&playing&&s.line[side].bench.find(fit)===m.before){
-        const due=Math.round(s.at+turns.shift-turns.early-mine.since[side])
-        if(due<=end){end=Math.max(s.at,due);stopped=true}
+        const turn=Math.round(s.at+turns.shift-turns.early-mine.since[side])
+        if(turn<=end){end=Math.max(s.at,turn);stopped=true}
       }
       if(playing)for(const k of names)mine.since[k]+=end-s.at
       s=pass(r,s,end)
-      if(stopped||n!==end)continue
-      s=cross(r,s);events++
+      if(stopped||n!==end||stay&&n===to)continue
+      s=cross(r,s);keep()
       if(begins(was))stopped=true
     }
   }
-  function event(kind:Kind,actor:string,data?:Data){
+  function event(kind:Kind,actor:string,data?:Data,target?:string){
     const after=reduce(r,s,{source:'model',serial:1,instant:s.at,kind,actor,...(data?{data}:{})})
     if(typeof after==='string')return false
     if(after.score!==s.score&&(after.score.a!==s.score.a||after.score.b!==s.score.b))scored=s.at
-    s=after;events++
+    s=after;keep({kind,actor,...(target?{target}:{}),...(data?{data}:{})})
     return true
   }
   function change(){
     for(const k of names){
       const off=longest(s.line[k],mine,k,fit),on=off&&following(s.line[k],fit)
       if(!off||!on||!allowed(r,s,scored,true))continue
-      s=exchange(s,k,off,on);changed(mine,k,on,s.at);events++
+      s=exchange(s,k,off,on);changed(mine,k,on,s.at);keep()
     }
   }
   const rate=(k:Side)=>{const {active}=s.line[k];return active.reduce((n,p)=>n+m.rate(p),0)/(active.length||1)}
+  /** How much better one side is than the other, from -1 to 1. */
+  const edge=(k:Side)=>Math.max(-1,Math.min(1,(rate(k)-rate(other(k)))/100+(m.home===k?home:-home)))
+  /** How long the next possession lasts, so that those of a period fill its clock exactly. */
+  function length(){
+    if(!paced)return possession.least+rng()*(possession.most-possession.least)
+    if(Math.abs(plan.reduce((a,b)=>a+b,0)-s.clock!)>1)plan=divide(s.clock!,rng)
+    return plan.shift()!
+  }
+  let spent=0
   for(let i=0;i<20000&&!done();i++){
+    if(s.phase==='live'&&goal){
+      const k=rng()*(Math.exp(.9*edge('a'))+Math.exp(.9*edge('b')))<Math.exp(.9*edge('a'))?'a':'b'
+      const mean=goal[1]/goal[0]/(Math.exp(.9*edge('a'))+Math.exp(.9*edge('b')))
+      const at=Math.round(s.at+Math.max(1,-Math.log(1-rng())*mean)),{period}=s
+      go(at,true)
+      if(!done()&&s.phase==='live'&&s.period===period&&s.at===at)event('score',pick(s.line[k].active),{points:1})
+      continue
+    }
     if(s.phase==='live'){
-      const k=s.ball??pick(names),by=pick(s.line[k].active),q=1+Math.max(-1,Math.min(1,(rate(k)-rate(other(k)))/100))/2
-      const spent=possession.least+rng()*(possession.most-possession.least),end=Math.max(s.at+2000,last+spent)
+      if(!spent){spent=length();if(paced){if(s.shot!==null)spent=Math.min(spent,s.shot);due=s.at+spent}}
+      const k=s.ball??pick(names),by=pick(s.line[k].active),q=1+edge(k)/2
+      const end=paced?s.at+spent:Math.max(s.at+2000,last+spent)
+      spent=0
       const x=rng(),{two,three,one}=possession,points=x<two*q?2:x<(two+three)*q?3:x<(two+three+one)*q?1:0
-      // The foul comes early enough for its throws to end the possession.
-      go(points===1?Math.max(s.at,end-4000):end)
+      // Without pauses the foul comes early enough for its throws to end the possession.
+      go(points===1&&!paced?Math.max(s.at,end-4000):end,paced)
       if(done()||s.phase!=='live'){last=s.at;continue}
-      if(points===1)event('contact',pick(s.line[other(k)].active),{foul:'common',shooting:true,points:2})
+      if(points===1){fouled=by;event('contact',pick(s.line[other(k)].active),{foul:'common',shooting:true,points:2},by)}
       else if(points)event('score',by,{points:r.scoring.includes(points)?points:r.scoring[0]})
+      else if(paced)event('out',by)
       else event('touch',pick(s.line[other(k)].active))
       last=points===1?end:s.at
       continue
     }
     change()
+    if(s.phase==='break')due+=s.clock!
     if(s.phase!=='dead'){go(next(r,s)+1);continue}
     if(s.closing!==null){go(s.closing+1);continue}
-    go(s.ready)
-    if(done()||s.phase!=='dead'||s.at<s.ready)continue
     if(s.throws){
       // One of two goes in, so a trip to the line is worth its point.
-      const {side:k,left}=s.throws,by=s.line[k].active[0],made=left%2===1
+      const {side:k,left}=s.throws,by=s.line[k].active.includes(fouled)?fouled:s.line[k].active[0],made=left%2===1
+      // With a stopped clock they are spread over the pause before the next possession.
+      const rest=(pace-1)*(plan[0]??possession.least)
+      go(Math.max(s.ready,paced?due+rest*(made?.78:.38):0))
+      if(done()||s.phase!=='dead'||!s.throws)continue
       if(!event(made?'score':'shot',by,{free:true,points:1}))break
-      if(s.throws)go(s.at+500)
+      if(s.throws&&!paced)go(s.at+500)
       continue
     }
+    if(paced&&s.clock){
+      spent=length()
+      due+=pace*spent
+      go(Math.max(s.ready,due-spent))
+    }else go(s.ready)
+    if(done()||s.phase!=='dead'||s.at<s.ready)continue
     if(s.shootout){
       const k=s.ball??'a'
       if(!event('shot',s.line[k].active[0],{free:true,made:rng()<.35}))break

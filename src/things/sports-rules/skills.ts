@@ -12,6 +12,8 @@ export function talent(id:string,key:SkillKey,age:number,varsity=false){
 /** A practised or taught value kept with the resident wins over the seeded one. The player is average at everything. */
 export function skillOf(residents:Pick<Residents,'get'>,id:string,key:SkillKey){
   if(id==='player')return 50
+  // Guests are the visiting players of varsity teams, who have no resident row.
+  if(id.startsWith('guest/'))return talent(id,key,22,true)
   const p=residents.get(id)
   const kept=(p as {values?:Record<string,unknown>}|undefined)?.values?.[JSON.stringify(['skill',key])]
   return typeof kept==='number'&&Number.isFinite(kept)?clamp(kept,0,100):talent(id,key,p?.age??25)

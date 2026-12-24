@@ -80,10 +80,13 @@ export function basketballMesh(){
   ball.castShadow=true
   return ball
 }
-let courtPractice:{at:Pt,put:(on:boolean)=>void}[]=[]
+type Spare={at:Pt,put:(on:boolean)=>void}
+/** Every practice basketball there is, outdoors and in rooms. Its ball keeps the entry, so it goes when its room does. */
+const courtPractice=new Set<WeakRef<Spare>>()
 /** The practice balls and prompts inside a level rectangle, put away while a game has the court. */
 export function practiceAt(p:{x:number,z:number,yaw:number,length:number,width:number}){
-  const mine=courtPractice.filter(({at})=>{
+  const spares=[...courtPractice].flatMap(ref=>{const spare=ref.deref();if(!spare)courtPractice.delete(ref);return spare??[]})
+  const mine=spares.filter(({at})=>{
     const [u,v]=local(0,0,-p.yaw,at[0]-p.x,at[1]-p.z)
     return Math.abs(u)<=p.length/2&&Math.abs(v)<=p.width/2
   })
@@ -199,11 +202,16 @@ export function practice(activity:Activity,group:T.Group,play:Play,ground:(x:num
     place()
   })
   const {radius:near}=point
-  return (on:boolean)=>{
+  const put=(on:boolean)=>{
     t=-1;place()
     ball.visible=on
     // Nothing offers a prompt whose radius is below zero.
     point.radius=on?near:-1
+  }
+  if(kind==='basketball'){
+    const spare:Spare={at:world,put}
+    ball.userData.spare=spare
+    courtPractice.add(new WeakRef(spare))
   }
 }
 
@@ -218,11 +226,9 @@ export function freeThrow(r:Room,side:number){
 }
 export function parkGames(site:CampusProps){
   const ground=(x:number,z:number)=>site.plan.terrain.at(x,z)
-  courtPractice=[]
   for(const play of plays()){
     const {kind,origin,yaw}=play,{reach,offset}=gear[kind]
-    const put=practice(site,site.group,play,ground,origin,ground(...origin),yaw)
-    if(kind==='basketball')courtPractice.push({at:origin,put})
+    practice(site,site.group,play,ground,origin,ground(...origin),yaw)
     if(kind==='baseball')fixture(site,local(...origin,yaw,offset,reach),yaw,m=>{
       m.post(0,.054,0,.369,.037,0x252b2b)
       m.post(0,.412,0,.473,.022,0x302e29,8,.032)

@@ -5,10 +5,11 @@ import {createCourt,regulars,roster} from '../../../src/things/sports-rules/cour
 import {judge} from '../../../src/things/sports-rules/officials.ts'
 import {random} from '../../../src/geo.ts'
 import {leagueGame} from '../../../src/things/sports-rules/game.ts'
-import {parks} from '../../../src/things/sports-rules/thing.ts'
+import {parks,watches} from '../../../src/things/sports-rules/thing.ts'
+import {varsity} from '../../../src/things/events-calendar/varsity.ts'
 
 const five=k=>Array.from({length:7},(_,i)=>k+(i+1))
-let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many,league,clock
+let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many,league,clock,watch
 let resolver
 const statuses=[],waits=new Set(),seen=[],said=[]
 const place=()=>({world:'waterloo',x:basketball.x,y:ground.at(basketball.x,basketball.z),z:basketball.z,yaw:basketball.yaw,
@@ -27,6 +28,12 @@ function must(...events){
   if(answers.some(a=>a!=='committed'))throw Error(JSON.stringify([events,answers,match.snapshot()]))
 }
 const noon={minute:720}
+const guests=(team,n)=>Array.from({length:n},(_,i)=>`guest/${team}/mens-basketball/${i+1}`)
+/** The middle of the varsity court in the PAC, as its room has it, and the way its lines run. */
+function gym(){
+  const r=window.walk.rooms.active,[x,z]=r.world(-17.663,-5.132)
+  return {world:'waterloo',x,y:r.y,z,yaw:r.yaw,length:28.108,width:15.075}
+}
 /** Game time without frames: the module's own update, so every clock rule runs. */
 function pass(seconds){for(let left=seconds;left>1e-9;left-=.1){const dt=Math.min(.1,left);instance.update({dt,elapsed:0,local:noon,tick:0});move(dt)}}
 /** A league game is drawn again after a skip, so its court is read back every time. */
@@ -146,6 +153,52 @@ const api={
     // The scores are made level, so that the period does not settle it.
     return match.snapshot()
   },
+  /** Calendar row 9472 as a match that goes on by itself, which the shipped game then draws. */
+  fixture(){
+    const row=varsity.find(r=>r[2]==='9472'),id='warriors-9472/'+row[3].slice(0,10)
+    serial=0;seen.length=0
+    const {status}=service.open('page',{id,rules:'basketball-varsity',start:Date.parse(row[3]+'-05:00'),place:gym(),background:'a',
+      sides:{a:{name:'Waterloo Warriors',players:guests('waterloo-warriors',10)},b:{name:row[5],players:guests('ontario-tech-ridgebacks',10)}}})
+    if(status!=='committed')throw Error('open '+status)
+    match=service.match(id)
+    return {id,row,at:gym()}
+  },
+  /** A league game on the park court that began `ago` milliseconds back and goes on by itself, with the player on a roster. */
+  halfway(ago){
+    clear();park.hold(true);serial=0;seen.length=0
+    const ids=many.slice(0,13).map(w=>w.id),t=clock.now().instant
+    const {status}=service.open('page',{id:'half/'+t,rules:'basketball-league',start:t-ago,place:place(),background:'neutral',
+      sides:{a:{name:'Warriors',players:ids.slice(0,7)},b:{name:'Visitors',players:['player',...ids.slice(7)]}}})
+    if(status!=='committed')throw Error('open '+status)
+    match=service.match('half/'+t)
+    return match.snapshot()
+  },
+  /** The game on show as the shipped module draws it: who decides, what is next, and every body. */
+  watched(){
+    const s=match.snapshot(),g=watch.games.get(s.id),list=park.engine.script(s.id)
+    const next=list&&[0,1,2,3].map(n=>list.at(n)).filter(Boolean).map(x=>({at:x.at,...x.event}))
+    return {drawn:!!g,listed:!!list,next,world:clock.now().instant,part:g?.part??null,state:s,finals:service.finals().filter(f=>f.id===s.id),
+      desk:park.engine.desk(s.id)?.shifts.since,
+      ball:g&&{...structuredClone(g.court.field.ball),shown:!!g.court.ball.parent,at:g.court.ball.position.toArray()},
+      own:g?.court.field.bodies.filter(b=>b.self).map(b=>({held:b.held,u:b.u,v:b.v,spot:b.spot}))[0]??null,
+      bodies:g?[...g.court.field.bodies,...g.court.field.officials].filter(b=>!b.self).map(b=>{
+        const n=g.court.numbers.get(b.id),p=game.people.guidance.get(n),r=game.people.selected.find(r=>r.id===n),q=g.court.into(p.x,p.z)
+        return {id:b.id,side:b.side,waits:b.waits,judge:g.court.field.officials.includes(b),u:q.u,v:q.v,x:p.x,y:p.y,z:p.z,speed:b.speed,drawn:!!r?.actor?.person.group.visible}
+      }):[]}
+  },
+  /** Practice balls that lie about on the varsity court. */
+  spares(){
+    const g=gym(),c=Math.cos(g.yaw),s=Math.sin(g.yaw);let n=0
+    window.walk.rooms.active.group.traverse(o=>{
+      if(o.name!=='basketball ball'||!o.visible)return
+      const {x,y,z}=o.getWorldPosition(o.position.clone()),dx=x-g.x,dz=z-g.z
+      if(Math.abs(dx*c-dz*s)<14&&Math.abs(dx*s+dz*c)<7.5&&Math.abs(y-g.y)<1)n++
+    })
+    return n
+  },
+  /** Shots that reached the rim since a listed game was first drawn. */
+  rims:()=>[...watch.games.values()].flatMap(g=>g.court.field.marks.filter(m=>m.kind==='rim').map(m=>({...m}))),
+  marked:()=>[...watch.games.values()].flatMap(g=>g.court.field.marks.map(m=>({...m}))),
   opened:(id,extra)=>{open('basketball-league',id,extra);return match.snapshot()},
   now:()=>clock.now().instant,
   week:id=>{const m=service.match(id)?.snapshot();return m&&{phase:m.phase,start:m.start,score:m.score,line:m.line,local:clock.at(m.start)}},
@@ -248,7 +301,7 @@ export function overlay(entries){
       many=await roster(residents,ctx.city.workers,2,2493,16,400)
       if(many.length<16)throw Error('Only '+many.length+' people for a league')
       service=ctx.get('sports-rules');hud=ctx.get('hud-core-readouts');text=ctx.get('localized-text-system');ground=ctx.ground
-      park=parks.get(service);park.hold(true)
+      park=parks.get(service);park.hold(true);watch=watches.get(service)
       ctx.onCleanup(()=>clear())
       ctx.onCleanup(service.subscribe('sports-page',e=>{
         seen.push(e)

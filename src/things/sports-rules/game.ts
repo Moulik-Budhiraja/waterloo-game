@@ -3,7 +3,7 @@ import type {Residents} from '../resident-model/index.ts'
 import {seed} from '../resident-model/index.ts'
 import {names,other,over,type Side} from './families.ts'
 import {window as rates} from './spirit.ts'
-import {ballChoices,benchAt,createCourt,facingAngle,guard,type Choice,type Court,type Judge,type Player,type Say,type Visit} from './court.ts'
+import {ballChoices,benchAt,createCourt,facingAngle,guard,shortName,type Choice,type Court,type Judge,type Player,type Say,type Visit} from './court.ts'
 import {distance,type createRules,type Match} from './index.ts'
 import {turns} from './bench.ts'
 import {limits,me} from './queue.ts'
@@ -14,7 +14,7 @@ export type GameOptions=Readonly<{judges:readonly Judge[],now:()=>number,say?:Sa
 /** An organised match with rosters, benches and officials, drawn on its court, and the player's own part in it. */
 export function leagueGame(ctx:Context,engine:ReturnType<typeof createRules>,residents:Residents,match:Match,options:GameOptions){
   const {id,place}=match.snapshot(),{say=()=>{},status=()=>({travelling:false,down:false})}=options
-  const nameOf=options.name??((p:string)=>(residents.get(p)?.name??p).split(' ')[0]),safe=guard(ctx,options.storm??(()=>false))
+  const nameOf=options.name??((p:string)=>shortName(residents,p)),safe=guard(ctx,options.storm??(()=>false))
   let court:Court|undefined,out=0,last:{x:number,z:number}|undefined,given:0|1|2|null=null,held:null|0|1|2=null
   const roster=names.find(k=>engine.roster(id)?.[k].includes(me))
   function draw(){
@@ -78,7 +78,7 @@ export function leagueGame(ctx:Context,engine:ReturnType<typeof createRules>,res
       if(!court)return []
       const s=match.snapshot(),beside=(verb:'argue'|'rate',b:{id:string,u:number,v:number}|null):Choice|null=>{
         if(!b)return null
-        const [x,z]=court!.out(b.u,b.v),at={x,y:ctx.ground.at(x,z)+1.3,z}
+        const [x,z]=court!.out(b.u,b.v),at={x,y:court!.floor(x,z)+1.3,z}
         return facingAngle(ctx,at,facing)<.9?{verb,target:b.id,at,...(verb==='rate'&&given!==null?{points:given}:{})}:null
       }
       if(over(s.phase)){

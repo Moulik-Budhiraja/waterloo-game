@@ -1,4 +1,4 @@
-// From source: node tools/things/sports-rules/check.mjs 5 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
+// From source: node tools/things/sports-rules/check.mjs 6 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join,sep,dirname,extname} from 'node:path'
@@ -8,7 +8,7 @@ import {chromium} from 'playwright-core'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 
-assert.equal(process.argv[2],'5','Milestone 5 is built, and its run repeats the trials of milestones 1 to 4')
+assert.equal(process.argv[2],'6','Milestone 6 is built, and its run repeats the trials of milestones 1 to 5')
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -34,7 +34,7 @@ const code=Object.fromEntries(outputFiles.map(f=>[f.path.split('/').pop(),f.text
 const noon=Date.parse('2026-06-16T12:00:00-04:00'),results={},failed=[],elsewhere={}
 const browser=await chromium.launch({channel:process.env.CHANNEL??'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--mute-audio']})
 
-async function visit(name,run){
+async function visit(name,run,when=noon){
   if(only&&!only.test(name))return
   const context=await browser.newContext({viewport:{width:960,height:600},deviceScaleFactor:1}),started=Date.now()
   try{
@@ -46,22 +46,23 @@ async function visit(name,run){
     page.on('console',m=>{if(m.type()==='error'){
       if(m.text().startsWith('No weather at the ground Error: Missing height query')){elsewhere[name]=(elsewhere[name]??0)+1;return}
       errors.push(m.text());console.error(m.text())}})
-    await page.clock.setFixedTime(noon)
-    await page.addInitScript(()=>{
-      localStorage.setItem('waterloo.atmosphere.v1','{"sky":"Clear","minute":720}')
+    await page.clock.setFixedTime(when)
+    const minute=Math.floor((when-Date.parse(new Date(when-5*3600000).toISOString().slice(0,10)+'T00:00:00-05:00'))/60000)
+    await page.addInitScript(minute=>{
+      localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky:'Clear',minute}))
       let s=12345
       Math.random=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296)
       new MutationObserver((_,o)=>{
         if(document.body?.matches('.ready')&&window.walk){walk.freeze();o.disconnect()}
       }).observe(document,{subtree:true,attributes:true,attributeFilter:['class'],childList:true})
-    })
+    },when===noon?720:minute)
     await page.route('**/*',route=>{
       const u=new URL(route.request().url()),file=u.pathname.slice(1)
       assert.equal(u.hostname,'127.0.0.1')
       if(!file)return route.fulfill({path:'index.html',contentType:'text/html'})
       if(file.startsWith('assets/things/world-streaming/'))return route.fulfill({path:join(out,file)})
       if(file==='core.js')return route.fulfill({path:'node_modules/three/build/three.core.js',contentType:'text/javascript'})
-      if(file==='conditions')return route.fulfill({json:{clock:noon,report:null}})
+      if(file==='conditions')return route.fulfill({json:{clock:when,report:null}})
       if(code[file])return route.fulfill({body:code[file],contentType:file.endsWith('css')?'text/css':'text/javascript'})
       const font=file.match(/^assets\/(inter|barlow-condensed)-(600|700)\.woff2$/)
       return route.fulfill({path:font?'node_modules/@fontsource/'+font[1]+'/files/'+font[1]+'-latin-'+font[2]+'-normal.woff2':'public/'+file})
@@ -105,18 +106,18 @@ const read=page=>page.evaluate(async()=>{
     right:strip?box(strip).x+box(strip).width:null,top:strip?box(strip).y:null,review:sports.review().filter(r=>/–/.test(r))}
 })
 /** The sideline as the player sees it, and the wide view across the court. */
-async function shoot(page,name,which){
+async function shoot(page,name,which,view=[740.315,3.86,467.395,.526,.3243]){
   for(const wide of which===undefined?[false,true]:[which]){
-    await page.evaluate(wide=>{
+    await page.evaluate(([wide,[x,y,z,yaw,pitch]])=>{
       const c=walk.chase.camera
       window.savedCamera=c.clone()
       if(wide){
-        const yaw=.526,pitch=.3243,k=Math.cos(pitch)
-        c.position.set(740.315,3.86,467.395);c.fov=56;c.updateProjectionMatrix()
-        c.lookAt(740.315-k*Math.sin(yaw),3.86-Math.sin(pitch),467.395-k*Math.cos(yaw));c.updateMatrixWorld(true)
+        const k=Math.cos(pitch)
+        c.position.set(x,y,z);c.fov=56;c.updateProjectionMatrix()
+        c.lookAt(x-k*Math.sin(yaw),y-Math.sin(pitch),z-k*Math.cos(yaw));c.updateMatrixWorld(true)
       }
       walk.render()
-    },wide)
+    },[wide,view])
     const path=join(out,name+(wide?'-wide':'-close')+'.jpg')
     await page.screenshot({path,quality:92})
     assert(fs.statSync(path).size>10000)
@@ -1013,7 +1014,7 @@ try{
     await page.evaluate(()=>{sports.scene('league-bench',9);sports.late(2,45)})
     // The side behind is given baskets until the scores are level at the end.
     out.level=await page.evaluate(()=>{
-      const m=sports.service().match(sports.state().id);let given=0
+      const m=sports.service().match(sports.state().id),trace=[];let given=0
       for(let i=0;i<6000&&sports.league().period===2&&sports.league().phase!=='final';i++){
         const s=sports.state(),d=s.score.a-s.score.b
         if(s.phase==='live'&&d&&(s.clock<40000)){
@@ -1021,13 +1022,15 @@ try{
           given+=m.event({source:'level',serial:(s.serials.level??0)+1,instant:s.instant,kind:'score',actor:s.line[side].active[1],data:{points}})==='committed'
         }
         walk.step(.05)
+        const b=sports.ball(),row=[s.phase,b.mode,b.by,b.to].join();if(trace.at(-1)?.[1]!==row)trace.push([s.instant,row,+b.u.toFixed(2),+b.v.toFixed(2),+b.h.toFixed(2),s.clock,s.ball,s.ready,s.throws])
       }
+      window.trail={trace:trace.slice(-14),ball:sports.ball(),bodies:sports.bodies(true).map(b=>[b.id,b.side,b.waits,b.u,b.v,b.speed,b.purpose,b.action])}
       return {given,score:sports.league().score}
     })
     out.over=await page.evaluate(()=>{for(let i=0;i<3000&&!sports.league().overtime&&sports.league().phase!=='final';i++)walk.step(.05);walk.step(.2);return {...sports.league(),row:sports.review().filter(r=>/–/.test(r))}})
     if(out.over.overtime){await step(page,2);await shoot(page,'15-overtime')}
     out.end=await page.evaluate(()=>{const seen=[];for(let i=0;i<20000&&sports.league().phase!=='final';i++){walk.step(.05);const s=sports.league();if(seen.at(-1)?.[0]!==s.period)seen.push([s.period,s.clock])}return {seen,score:sports.league().score,phase:sports.league().phase}})
-    assert(out.over.overtime&&/OT/.test(out.over.row.join()),JSON.stringify(out.over));assert(out.end.phase==='final'&&out.end.score.a!==out.end.score.b,JSON.stringify(out.end))
+    assert(out.over.overtime&&/OT/.test(out.over.row.join()),JSON.stringify([out.over,await page.evaluate(()=>window.trail)]));assert(out.end.phase==='final'&&out.end.score.a!==out.end.score.b,JSON.stringify(out.end))
     assert.equal(out.end.seen[0][0],3)
     // The player is the visitors' captain, and has a minute to rate the other side.
     const o=await page.evaluate(()=>{for(let i=0;i<60;i++)walk.step(.05);return sports.officials()[0]})
@@ -1039,6 +1042,116 @@ try{
     const part=out.rate.slice(1).map(r=>r.spirit.a);assert.deepEqual([part[0]-part[1],part[1]-part[2]],[1,1],JSON.stringify(out.rate));await shoot(page,'15-rate-given',false)
     await stand(page,0,13);await step(page,.3);await stand(page,now.u-Math.sign(now.u||1)*1.8,now.v);await face(page,now.u,now.v);const late=await league(page)
     assert(!/^Rate/.test(late.prompt??''),'walking away settles it');assert.deepEqual(await page.evaluate(()=>sports.finals().at(-1).spirit),[part[2],late.spirit.b])
+    return out
+  })
+  // Milestone 6: games that go on by themselves, seen from their start, half way and with the player in them.
+  const hall=[-330.928,8.985,-267.635,2.6896,.3807],tip=Date.parse('2027-01-22T20:00:00-05:00'),arrivals={}
+  /** Go to level 1 of the PAC, at the side of the varsity court. */
+  const enterGym=page=>page.evaluate(async()=>{
+    const w=walk,x=-329.534,z=-247.904
+    await w.go(x,z,1.2796,0)
+    const r=w.rooms.load(w.plan.layouts.find(l=>l.b.ref==='PAC'),1)
+    await r.ready
+    w.rooms.enter(r);w.p.teleport(x,r.y,z,1.2796);w.chase.place(1.2796,0)
+    await w.streaming.drain();w.update(0,true);w.render()
+    const i=w.info()
+    return {x:i.x,y:i.y,z:i.z,blocked:!!i.blocked,room:r.at(x,z),floor:r.y,yaw:r.yaw}
+  })
+  const told=s=>({score:s.score,fouls:s.fouls,team:s.team,period:s.period,phase:s.phase,clock:s.clock,line:s.line})
+  /** Watch the drawn game for some seconds, and measure its bodies and its ball. */
+  const watch=(page,seconds)=>page.evaluate(async seconds=>{
+    let least=9,unseen=0,checks=0,fast=0,sunk=0,apart=9
+    // The baskets from before the player came have been told already.
+    const last=new Map(),told=()=>sports.notices().filter(e=>e.type==='score').length,before=sports.rims().length?0:told()
+    for(let i=0;i<seconds*20;i++){
+      walk.step(.05)
+      if(i%4)continue
+      const w=sports.watched(),p=walk.p
+      checks++
+      for(const [k,a] of w.bodies.entries()){
+        if(!a.drawn)unseen++
+        for(const b of w.bodies.slice(k+1))least=Math.min(least,Math.hypot(a.u-b.u,a.v-b.v))
+        const was=last.get(a.id);if(was)fast=Math.max(fast,Math.hypot(a.u-was.u,a.v-was.v)/.2)
+        last.set(a.id,a);sunk=Math.max(sunk,Math.abs(a.y-w.state.place.y));apart=Math.min(apart,Math.hypot(a.x-p.x,a.z-p.z))
+      }
+    }
+    const w=sports.watched(),rims=sports.rims()
+    return {checks,bodies:w.bodies.length,least,unseen,fast,sunk,apart,rims:rims.length,worst:Math.max(0,...rims.map(m=>Math.abs(m.off))),
+      cast:rims.filter(m=>m.cast===m.actor).length,made:rims.filter(m=>m.made).length,scores:told()-before}
+  },seconds)
+  function sound(m){
+    assert(m.unseen===0&&m.least>=.449&&m.fast<8.5&&m.sunk<.01&&m.apart>=.65,JSON.stringify(m))
+    assert(m.rims>0&&m.worst<=250&&m.cast>=m.rims*.8,JSON.stringify(m))
+  }
+  await visit('16-start',async page=>{
+    const out={pose:await enterGym(page)}
+    assert(!out.pose.blocked,JSON.stringify(out.pose))
+    out.ticks=await startClock(page);out.spares=[await page.evaluate(()=>sports.spares())]
+    out.fixture=await page.evaluate(()=>{const f=sports.fixture();for(let i=0;i<10;i++)walk.step(.05);return {...f,world:new Date(sports.now()).toISOString(),row:f.row.slice(1)}})
+    const first=await page.evaluate(()=>sports.watched())
+    assert(first.drawn&&first.listed&&first.state.instant<2000,JSON.stringify([out,first.state]))
+    out.spares.push(await page.evaluate(()=>sports.spares()));assert.deepEqual(out.spares,[2,0],'practice balls are put away')
+    await shoot(page,'16-start',undefined,hall)
+    out.watched=await watch(page,75);sound(out.watched);assert.equal(out.watched.made,out.watched.scores,'every basket is seen')
+    out.line=(await read(page)).rows.map(r=>r.text);await shoot(page,'16-first',undefined,hall)
+    // Most of the hour passes while the player waits, and the last minute of it is watched again.
+    out.skipped=await page.evaluate(to=>walk.city.elapse((to-sports.now())/60000,'sports'),tip+3582000)
+    await page.evaluate(()=>{for(let i=0;i<4;i++)walk.step(.05)});await shoot(page,'16-after-skip',undefined,hall)
+    const end=await page.evaluate(to=>{while(sports.now()<to)walk.step(.05);return sports.watched()},tip+3642050)
+    arrivals.start=[end.state.instant,told(end.state)];out.at=[end.state.instant,end.state.clock,end.state.period,end.state.score]
+    assert(end.drawn&&end.listed);await shoot(page,'16-start-at-21-00-42',undefined,hall)
+    return out
+  },tip)
+  await visit('16-late',async page=>{
+    const out={pose:await enterGym(page)};out.ticks=await startClock(page)
+    const s=await page.evaluate(async to=>{await walk.city.elapse((to-sports.now())/60000,'sports');sports.fixture();walk.step(.05);return sports.watched()},tip+3642000)
+    out.world=new Date(s.world).toISOString();arrivals.late=[s.state.instant,told(s.state)]
+    out.at=[s.state.instant,s.state.clock,s.state.period,s.state.score,s.state.fouls]
+    assert(s.listed&&Math.abs(s.state.clock-420000)<14000,JSON.stringify(s.state))
+    // They are on their places in the first picture.
+    // The watch looks for games four times a second, so and the crowd picks whom to draw as often, so everybody is there within a second.
+    out.steps=await page.evaluate(()=>{let n=1;const all=()=>{const w=sports.watched();return w.drawn&&w.bodies.every(b=>b.drawn)};while(!all()&&n<40){walk.step(.05);n++}return n});assert(out.steps<=20,'drawn after '+out.steps+' steps')
+    const placed=(await page.evaluate(()=>sports.watched())).bodies;assert(placed.every(b=>b.drawn)&&placed.length===23,JSON.stringify(placed.map(b=>b.drawn)))
+    await shoot(page,'16-late',undefined,hall)
+    out.watched=await watch(page,100);sound(out.watched);assert.equal(out.watched.made,out.watched.scores)
+    out.line=(await read(page)).rows.map(r=>r.text);await shoot(page,'16-late-play',undefined,hall)
+    if(arrivals.start){assert.deepEqual(arrivals.late,arrivals.start);out.same=true}
+    return out
+  },tip+3642000)
+  await visit('18-join',async page=>{
+    const out={ticks:await startClock(page)};await stand(page,0,40)
+    const begun=await page.evaluate(()=>{sports.halfway(1500000);for(let i=0;i<20;i++)walk.step(.05);return sports.watched()})
+    assert(begun.drawn&&begun.listed&&!begun.part&&begun.state.score.a+begun.state.score.b>20,JSON.stringify(begun.state))
+    out.before=begun.state.score;await stand(page,6,8.5);await face(page,0,0);await step(page,.6)
+    const seated=await page.evaluate(()=>sports.watched());out.seated={part:seated.part,listed:seated.listed,score:seated.state.score,said:await page.evaluate(()=>sports.said().at(-1))}
+    assert.deepEqual([seated.part,seated.listed,seated.state.score],[{side:'b',active:false},false,begun.state.score],JSON.stringify(out.seated));await shoot(page,'18-join-bench')
+    // The wait for a turn is skipped as in milestone 5.
+    const next=await page.evaluate(()=>{for(let i=0;i<4000&&sports.prompt()!=='Next shift';i++)walk.step(.05);return sports.prompt()});assert.equal(next,'Next shift');await press(page);await step(page,.2)
+    out.on=await page.evaluate(()=>{const a=sports.watched().state.instant;for(let i=0;i<8000&&!sports.watched().part.active;i++)walk.step(.05);const w=sports.watched();return {part:w.part,after:(w.state.instant-a)/1000,score:w.state.score,said:sports.said().at(-1)}})
+    assert(out.on.part.active,JSON.stringify(out.on))
+    // Near the rim the player waits for a pass, and shoots until one drops.
+    out.tries=[]
+    for(let n=0;n<14;n++){
+      const w=await page.evaluate(()=>sports.watched()),k=1
+      await stand(page,-9.6*k,.8);await face(page,-12.45*k,0)
+      const got=await page.evaluate(()=>{for(let i=0;i<5000;i++){const p=sports.prompt();if(p==='Shoot')return p;if(sports.watched().state.phase==='final')return 'final';walk.step(.05)}return sports.prompt()})
+      if(got!=='Shoot'){out.tries.push(got);break}
+      const a=await page.evaluate(()=>sports.watched().state.score);await shoot(page,'18-join-shot',false);await press(page)
+      const b=await page.evaluate(()=>{const m=sports.marked().length;for(let i=0;i<80;i++){walk.step(.05);const r=sports.marked().slice(m).find(m=>m.kind==='rim'&&m.actor==='player');if(r){walk.step(.05);return {made:r.made,score:sports.watched().state.score}}}return null})
+      out.tries.push(b&&{made:b.made,from:a.b,to:b.score.b})
+      if(b?.made){assert.equal(b.score.b,a.b+2);break}
+    }
+    assert(out.tries.at(-1)?.made,JSON.stringify(out.tries))
+    const kept=await page.evaluate(()=>sports.watched().state);await shoot(page,'18-join-scored')
+    // More than fifteen metres off for ten seconds is leaving.
+    await stand(page,0,26);const left=await page.evaluate(()=>{for(let i=0;i<260&&!sports.watched().listed;i++)walk.step(.05);return {...sports.watched(),said:sports.said().at(-1)}})
+    out.left={listed:left.listed,part:left.part,score:left.state.score,said:left.said,drawn:left.drawn,instant:left.state.instant}
+    assert(left.listed&&!left.part&&left.drawn&&left.state.score.a>=kept.score.a&&left.state.score.b>=kept.score.b,JSON.stringify(out.left));await shoot(page,'18-join-left')
+    const n=await page.evaluate(()=>sports.notices().length),m=await page.evaluate(()=>{const n=sports.rims().length;for(let i=0;i<1600;i++)walk.step(.05);return sports.rims().slice(n).map(r=>Math.abs(r.off??999))})
+    out.goesOn={rims:m.length,worst:Math.max(0,...m)};assert(m.length>1&&m.every(x=>x<=250),JSON.stringify(m))
+    out.end=await page.evaluate(async()=>{await walk.city.elapse(60,'sports');for(let i=0;i<4;i++)walk.step(.05);const w=sports.watched();return {phase:w.state.phase,score:w.state.score,finals:w.finals}})
+    assert.equal(out.end.phase,'final');assert.equal(out.end.finals.length,1);assert(out.end.score.a>=left.state.score.a&&out.end.score.b>=left.state.score.b)
+    assert.deepEqual(out.end.finals[0].score,[out.end.score.a,out.end.score.b]);await shoot(page,'18-join-final')
     return out
   })
   await visit('5-cost',async page=>{

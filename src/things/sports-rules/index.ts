@@ -9,7 +9,7 @@ import {random} from '../../geo.ts'
 import {seed} from '../resident-model/index.ts'
 import {accepts as admits,add as grieve,bounds,callsIt,calm,fade,grade,grief,judge,stage,validTemper,type Contact,type Official,type Temper} from './officials.ts'
 import {allowed,benchOf,changed,exchange,following,longest,newShifts,turns,type Fit,type Shifts} from './bench.ts'
-import {playOn,strength} from './model.ts'
+import {modelled,playOn,strength,type Step} from './model.ts'
 import {clean,rating,validCards,window as rates,type Cards} from './spirit.ts'
 export type {Ruleset,State,Side,PlayEvent,Phase}
 
@@ -18,7 +18,9 @@ export type Status='committed'|'duplicate'|'stale'|'late'|'invalid'|'disposed'
 export type Place=Readonly<{world:string,x:number,y:number,z:number,yaw:number,length:number,width:number}>
 export type MatchDef=Readonly<{id:string,rules:string
   /** The world instant of the first restart. */
-  start:number,place:Place,sides:Pair<Readonly<{name:string,players:readonly string[]}>>}>
+  start:number,place:Place,sides:Pair<Readonly<{name:string,players:readonly string[]}>>
+  /** The match goes on by itself at its own time whenever the player has no part in it. Says who is at home. */
+  background?:Side|'neutral'}>
 export type Snapshot=Omit<State,'at'> & Readonly<{id:string,rules:string,sport:string,start:number,place:Place,names:Pair<string>
   /** The match's own time in milliseconds. New events carry this. */
   instant:number,revision:number
@@ -70,7 +72,9 @@ export interface SportsRules {
   /** How good somebody is at a sport, or how quick they are, from 0 to 100. */
   skill(person:string,key:SkillKey):number
 }
-type Record_={def:MatchDef,serials:Record<string,number>,revision:number,half:boolean,state:State,temper?:Temper,cards?:Pair<Cards>}
+/** A match that goes on by itself is kept as the state its list of events began from. The list itself can be made again. */
+type Origin={from:number,world:number,rates:Pair<number[]>}
+type Record_={def:MatchDef,serials:Record<string,number>,revision:number,half:boolean,state:State,temper?:Temper,cards?:Pair<Cards>,list?:Origin}
 export type Saved={matches:Record_[],finals:Final[],courts?:Record<string,Book>}
 /** Whoever runs a court with a queue. `next` is the person who goes on when somebody leaves. */
 export type Host={join(match:string,person:string):boolean,leave(match:string,person:string):boolean,next(match:string):string|undefined}
@@ -80,7 +84,11 @@ type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,se
   contacts:Touch[],temper:Temper,whistle:Whistle|null,foul:Snapshot['foul'],replay:Side|null,quarrels:Quarrel[],scored:Record<Side,number>,rng:()=>number
   cards:Pair<Cards>,asks:Set<string>,shifts:Shifts,
   /** Milliseconds since the final, its captains, and what each side was given by the other. */
-  after:number,captains:Pair<string|null>|null,given:Pair<0|1|2|null>}
+  after:number,captains:Pair<string|null>|null,given:Pair<0|1|2|null>
+  /** Everything that will happen in a match nobody plays by hand. `i` is the next step. */
+  list:Origin&{base:State,steps:readonly Step[],i:number}|null
+  /** Seconds the player has been in a match that nobody draws. */
+  alone:number}
 /** What whoever draws an organised match knows about its people. */
 export type Floor=Readonly<{energy(person:string):number,here(person:string):boolean,beside(person:string):boolean}>
 type Touch=Contact&{real:Grade|null,seen:readonly Official[],judged:boolean,called:boolean,ball:Side|null}
@@ -103,12 +111,15 @@ function validPlace(p:unknown){
     [p.x,p.y,p.z,p.yaw].every(finite)&&finite(p.length)&&p.length>0&&finite(p.width)&&p.width>0
 }
 function validDef(d:unknown):d is MatchDef{
-  if(!object(d)||!exact(d,['id','rules','start','place','sides'])||!text(d.id)||!text(d.rules)||!Number.isSafeInteger(d.start)||
+  if(!object(d)||!exact(d,['id','rules','start','place','sides',...(d.background===undefined?[]:['background'])])||
+    d.background!==undefined&&!['a','b','neutral'].includes(d.background as string)||!text(d.id)||!text(d.rules)||!Number.isSafeInteger(d.start)||
     !validPlace(d.place)||!object(d.sides)||!exact(d.sides,names))return false
   const {a,b}=d.sides as Record<Side,unknown>
   return [a,b].every(s=>object(s)&&exact(s,['name','players'])&&text(s.name)&&people(s.players))&&
     people([...(a as {players:string[]}).players,...(b as {players:string[]}).players])
 }
+const validOrigin=(l:unknown,d:MatchDef)=>object(l)&&exact(l,['from','world','rates'])&&count(l.from)&&Number.isSafeInteger(l.world)&&
+  object(l.rates)&&exact(l.rates,names)&&names.every(k=>{const v=(l.rates as Pair<unknown>)[k];return Array.isArray(v)&&v.length===d.sides[k].players.length&&v.every(finite)})
 function validState(s:unknown){
   if(!object(s))return false
   const pair=(v:unknown,fn:(x:unknown)=>boolean)=>object(v)&&exact(v,names)&&names.every(k=>fn(v[k]))
@@ -127,9 +138,9 @@ export function accepts(data:unknown){
   // Records from before milestone 3 have no courts.
   if(!object(data)||!exact(data,data.courts===undefined?['matches','finals']:['matches','finals','courts'])||
     data.courts!==undefined&&(!object(data.courts)||!Object.entries(data.courts).every(([k,b])=>text(k)&&validBook(b)))||!Array.isArray(data.matches)||!Array.isArray(data.finals))return false
-  return data.matches.every(m=>object(m)&&exact(m,['def','serials','revision','half','state',...(m.temper===undefined?[]:['temper']),...(m.cards===undefined?[]:['cards'])])&&
+  return data.matches.every(m=>object(m)&&exact(m,['def','serials','revision','half','state',...(m.temper===undefined?[]:['temper']),...(m.cards===undefined?[]:['cards']),...(m.list===undefined?[]:['list'])])&&
       // Records from before milestone 4 have no tempers.
-      (m.temper===undefined||validTemper(m.temper))&&(m.cards===undefined||validCards(m.cards))&&validDef(m.def)&&object(m.serials)&&
+      (m.temper===undefined||validTemper(m.temper))&&(m.cards===undefined||validCards(m.cards))&&validDef(m.def)&&(m.list===undefined||validOrigin(m.list,m.def))&&object(m.serials)&&
       Object.values(m.serials).every(count)&&count(m.revision)&&typeof m.half==='boolean'&&validState(m.state))&&
     data.finals.every(f=>object(f)&&exact(f,['id','rules','start','at','phase','score','names','winner',...(f.spirit===undefined?[]:['spirit'])])&&
       (f.spirit===undefined||Array.isArray(f.spirit)&&f.spirit.length===2&&f.spirit.every(count))&&text(f.id)&&text(f.rules)&&
@@ -173,7 +184,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     }finally{telling=false}
   }
   const image=(m:Live):Record_=>({def:m.def,serials:{...m.serials},revision:m.revision,half:pastHalf(m.rules,m.state),
-    state:pass(m.rules,m.state,m.now),...(JSON.stringify(m.temper)===JSON.stringify({...calm(),at:m.temper.at})?{}:{temper:structuredClone(m.temper)}),
+    state:m.list?m.list.base:pass(m.rules,m.state,m.now),...(m.list?{list:{from:m.list.from,world:m.list.world,rates:m.list.rates}}:{}),...(JSON.stringify(m.temper)===JSON.stringify({...calm(),at:m.temper.at})?{}:{temper:structuredClone(m.temper)}),
     ...(JSON.stringify(m.cards)===JSON.stringify(clean())?{}:{cards:structuredClone(m.cards)})})
   /** The captain is the first on the roster, or else the most skilled resident who is here. */
   function captain(m:Live,side:Side){
@@ -184,17 +195,17 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
   }
   const spirit=(m:Live)=>({a:rating(m.cards.a,m.given.a),b:rating(m.cards.b,m.given.b)})
   /** Make `state` the present one, and say what changed. */
-  function commit(m:Live,state:State,steps=1){
+  function commit(m:Live,state:State,steps=1,at=options.now()){
     const was=m.state
     m.state=state;m.revision+=steps
     if(over(state.phase)){
       m.mark=null;m.batch=[]
-      finals.push(freeze({id:m.def.id,rules:m.rules.id,start:m.def.start,at:options.now(),phase:state.phase,
+      finals.push(freeze({id:m.def.id,rules:m.rules.id,start:m.def.start,at,phase:state.phase,
         score:[state.score.a,state.score.b] as const,names:[m.def.sides.a.name,m.def.sides.b.name] as const,winner:state.winner,
         ...(campus(m.rules)&&state.phase!=='abandoned'?{spirit:[spirit(m).a,spirit(m).b] as const}:{})}))
       m.captains=m.rules.organised?{a:captain(m,'a'),b:captain(m,'b')}:null
       m.asks.clear();dirty=true
-    }else if(state.phase!=='live'&&state.phase!=='planned'&&state.phase!=='gathering'){m.mark=image(m);dirty=true}
+    }else if(!m.list&&state.phase!=='live'&&state.phase!=='planned'&&state.phase!=='gathering'){m.mark=image(m);dirty=true}
     for(const k of names)if(state.score[k]!==was.score[k])m.scored[k]=state.at
     // A possession that is being replayed ends with a score or with the other side's ball.
     if(m.replay&&(state.ball&&state.ball!==m.replay||state.score.a!==was.score.a||state.score.b!==was.score.b))m.replay=null
@@ -217,10 +228,63 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     commit(m,state,crossed)
     m.base=m.state
   }
+  const place=(m:Live)=>m.def.background==='neutral'?null:m.def.background??null
+  const inside=(m:Live)=>names.some(k=>m.state.line[k].active.includes('player')||m.state.line[k].bench.includes('player'))
+  /** Work out the rest of a match from where it stands. The same match, moment and people give the same rest. */
+  function foresee(m:Live,world:number,rates?:Origin['rates']){
+    m.state=pass(m.rules,m.state,m.now)
+    const from=m.state.at,{sides}=m.def
+    rates??={a:[],b:[]}
+    for(const k of names)if(rates[k].length!==sides[k].players.length)
+      rates[k]=sides[k].players.map(p=>Math.round(100*strength(options.skill?.(p,'sport/basketball')??50,options.skill?.(p,'sport/pace')??50))/100)
+    const known=new Map(names.flatMap(k=>sides[k].players.map((p,i)=>[p,rates![k][i]] as const))),steps:Step[]=[]
+    playOn(m.rules,m.state,newShifts(),{rng:random(seed('sports-rules/'+m.def.id+(from?'/'+from:''))),until:Infinity,home:place(m),steps,
+      rate:p=>known.get(p)??50,fit:p=>!m.state.out.includes(p)})
+    m.list={from,world,rates,base:m.state,steps,i:0}
+    Object.assign(m,{batch:[],contacts:[],whistle:null,quarrels:[],replay:null,base:m.state})
+    m.temper.leaving=null;m.asks.clear()
+    m.mark=image(m);dirty=true
+  }
+  /** From here on what people do decides, and not the list. */
+  function byHand(m:Live){
+    if(!m.list)return
+    m.list=null;m.base=m.state;m.batch=[];m.shifts=newShifts();m.total=m.now
+    m.mark=image(m);dirty=true
+  }
+  /** Start a match that goes on by itself, or take it up again once the player has no part in it. */
+  function begin(m:Live){
+    const {phase}=m.state,now=options.now(),{start}=m.def
+    if(m.list||phase==='suspended')return
+    if(phase!=='planned'&&phase!=='gathering'){if(!inside(m))foresee(m,now);return}
+    if(now<start)return
+    // A player who is not here at the start is not in the first line. They join the bench when they come.
+    const away=!floors.get(m.def.id)?.here('player')
+    const line=Object.fromEntries(names.map(k=>{
+      const all=[...m.state.line[k].active,...m.state.line[k].bench].filter(p=>p!=='player'||!away),full=m.rules.players[1]
+      return [k,{active:all.slice(0,full),bench:all.slice(full)}]
+    })) as Pair<Line>
+    const state=gather(m.rules,{...m.state,line},now,start)
+    if(state.phase==='planned'||state.phase==='gathering')return
+    commit(m,state);m.base=m.state
+    if(!over(m.state.phase)&&!inside(m))foresee(m,start)
+  }
+  /** What the list has up to an instant. */
+  function follow(m:Live,to:number){
+    const list=m.list!
+    while(m.list===list&&list.i<list.steps.length&&list.steps[list.i].at<=to){
+      const x=list.steps[list.i++]
+      m.now=Math.max(m.now,x.at)
+      if(x.event?.kind==='contact')m.foul={person:x.event.actor,kind:x.event.data!.foul!,at:x.at-bounds.shown}
+      commit(m,x.state,1,list.world+x.at-list.from)
+    }
+    m.now=Math.max(m.now,to);m.total=Math.max(m.total,m.now);m.base=m.state
+    if(over(m.state.phase))m.list=null
+  }
   /** Something other than a play event changes the state now. */
   function change(m:Live,fn:(s:State)=>State|'late'|'invalid'):Status{
     if(stopped)return 'disposed'
     if(over(m.state.phase))return 'late'
+    byHand(m)
     reach(m,m.now)
     if(over(m.state.phase))return 'late'
     const state=fn(pass(m.rules,m.state,m.now))
@@ -239,7 +303,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     const last=Object.hasOwn(m.serials,source)?m.serials[source]:0
     if(serial<=last)return 'duplicate'
     if(serial>last+1)return 'stale'
-    if(instant>m.now)return 'invalid'
+    // A match that goes on by itself takes nobody's word for what happens in it.
+    if(instant>m.now||m.list)return 'invalid'
     // From here on the serial is spent, whatever becomes of the event.
     m.serials[source]=serial
     reach(m,instant)
@@ -493,7 +558,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
   function add(def:MatchDef,rules:Ruleset,state:State,serials:Record<string,number>={},revision=0,temper=calm(),cards=clean()){
     const m:Live={def,rules,total:state.at,now:state.at,revision,serials,base:state,batch:[],state,mark:null,handle:null!,
       contacts:[],temper,whistle:null,foul:null,replay:null,quarrels:[],scored:{a:-1,b:-1},rng:random(seed('officials/'+def.id+'/'+revision)),
-      cards,asks:new Set(),shifts:newShifts(),after:0,captains:null,given:{a:null,b:null}}
+      cards,asks:new Set(),shifts:newShifts(),after:0,captains:null,given:{a:null,b:null},list:null,alone:0}
     m.handle=Object.freeze({
       snapshot(){
         // What the rules will do at this very instant is not done yet, so later events of the instant can still count.
@@ -517,6 +582,11 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     return m
   }
   function restore(r:Record_,rules:Ruleset){
+    if(r.list){
+      const m=add(freeze(structuredClone(r.def)),rules,freeze(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards))
+      foresee(m,r.list.world,structuredClone(r.list.rates))
+      return
+    }
     const m=add(freeze(structuredClone(r.def)),rules,reopened(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards))
     m.mark=image(m)
   }
@@ -559,14 +629,15 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
       if(waiting.has(id)||finals.some(f=>f.id===id))return {status:'duplicate',id}
       const rules=book.get(dated(def.rules,def.start))
       // The other seven families follow in milestone 9.
-      if(!rules||rules.family!=='possession'||rules.unconfirmed?.length)return {status:'invalid',id}
+      if(!rules||rules.family!=='possession'||rules.unconfirmed?.length||def.background&&!(rules.organised&&modelled(rules)))return {status:'invalid',id}
       const line=(k:Side):Line=>{
         const {players}=def.sides[k],full=rules.players[1]
         return {active:players.slice(0,full),bench:players.slice(full)}
       }
       if(!rules.organised&&names.some(k=>def.sides[k].players.length>rules.players[1]))return {status:'invalid',id}
       const m=add(freeze(structuredClone(def)),rules,initial({a:line('a'),b:line('b')}))
-      const first=gather(rules,m.state,options.now(),def.start)
+      // One that goes on by itself starts at its own time, however late it is opened.
+      const first=def.background?m.state:gather(rules,m.state,options.now(),def.start)
       if(first!==m.state){commit(m,first);m.base=m.state}
       tell(m,'opened')
       return {status:'committed',id}
@@ -607,7 +678,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
     /** The game goes on by itself for so many milliseconds, which the world has just skipped. */
     skip(id:string,ms:number){
       const m=live.get(id)
-      if(stopped||!m||!count(ms)||!ms||over(m.state.phase))return false
+      if(stopped||!m||m.list||!count(ms)||!ms||over(m.state.phase))return false
       const {state,shifts,events}=ahead(m,m.now+ms)
       m.now+=ms;m.total=m.now;m.shifts=shifts;m.batch=[];m.asks.clear()
       Object.assign(m,{contacts:[],whistle:null,foul:null,quarrels:[],replay:null})
@@ -627,13 +698,33 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
       const m=live.get(id)
       if(m?.temper.leaving?.person===person){m.temper.leaving=null;dirty=true}
     },
+    /** What is still to come in a match that goes on by itself, next first, or null where people decide. */
+    script(id:string){
+      const list=live.get(id)?.list
+      return list?{at:(n:number)=>list.steps[list.i+n] as Step|undefined}:null
+    },
+    /** Whether somebody draws the people of a match now. */
+    drawn:(id:string)=>sights.has(id),
+    /** Matches of a world that go on by themselves, or could, and are not over. */
+    background:(world:string)=>[...live.values()].filter(m=>m.def.background&&m.def.place.world===world&&!over(m.state.phase)).map(m=>m.handle),
     update(dt:number){
       if(stopped||!(dt>0)||!Number.isFinite(dt))return
       if(!settled)settle()
+      // After a long skip results arrive in the order in which the games ended.
+      const mine=[...live.values()].filter(m=>m.def.background&&!over(m.state.phase))
+      for(const m of mine)begin(m)
+      const ends=(m:Live)=>m.list?m.list.world+m.list.steps.at(-1)!.at-m.list.from:Infinity
+      for(const m of mine.filter(m=>m.list).sort((a,b)=>ends(a)-ends(b)||(a.def.id<b.def.id?-1:1))){
+        // The world's clock dates it. In sight it also moves with the picture, because that clock can stand still.
+        const list=m.list!
+        follow(m,Math.floor(Math.max(m.now,list.from+options.now()-list.world,sights.has(m.def.id)?m.total+=dt*1000:0)+1e-6))
+      }
       for(const m of [...live.values()]){
+        if(m.list||mine.includes(m)&&over(m.state.phase))continue
         if(over(m.state.phase)){m.after=Math.min(rates,m.after+dt*1000);continue}
         if(m.state.phase==='planned'||m.state.phase==='gathering'){
           const now=options.now(),here=floors.get(m.def.id)?.here
+          if(m.def.background&&now>=m.def.start)continue
           // Whoever is not here at the start is not in the first line. They join the bench when they come.
           const present=here&&m.rules.organised&&now>=m.def.start?{...m.state,line:Object.fromEntries(names.map(k=>{
             const all=[...m.state.line[k].active,...m.state.line[k].bench].filter(here),full=m.rules.players[1]
@@ -647,6 +738,9 @@ export function createRules(options:{now:()=>number,saved?:unknown,checkpoint?:(
         }
         m.total+=dt*1000;m.now=Math.floor(m.total+1e-6)
         reach(m,m.now)
+        // A player whose game nobody draws has left it.
+        if(m.def.background&&!over(m.state.phase)&&!floors.has(m.def.id)&&inside(m)&&(m.alone+=dt)>=10)leave(m,'player')
+        else if(floors.has(m.def.id))m.alone=0
         officiate(m)
         rotate(m,dt*1000)
         // At most ten seconds of a game are lost with the page.

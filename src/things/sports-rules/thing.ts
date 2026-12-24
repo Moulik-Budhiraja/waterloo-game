@@ -4,7 +4,8 @@ import type {HudReadouts} from '../hud-core-readouts/index.ts'
 import type {TextService} from '../localized-text-system/index.ts'
 import {accepts,createRules,type Snapshot} from './index.ts'
 import {scoreLine} from './line.ts'
-import {numberOf,open,parkGame,type Choice,type Say} from './court.ts'
+import {numberOf,open,parkGame,shortName,type Choice,type Say} from './court.ts'
+import {createWatch} from './watch.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
 import {limits} from './queue.ts'
 import {bounds} from './officials.ts'
@@ -52,7 +53,7 @@ function prompts(ctx:Context,park:Park,name:(id:string)=>string){
   }))
 }
 /** For the test page, which plays its own scenes on the same court. */
-export const parks=new WeakMap<object,ReturnType<typeof parkGame>>()
+export const parks=new WeakMap<object,ReturnType<typeof parkGame>>(),watches=new WeakMap<object,ReturnType<typeof createWatch>>()
 export default {
   id:'sports-rules',version:1,scope:'world',accepts,
   requires:['save-state','game-clock','hud-core-readouts','localized-text-system','resident-model','environment-state',
@@ -78,11 +79,14 @@ export default {
     const status=()=>{const s=activity.read();return {travelling:!!s.support,down:!!s.status.down||s.restraint!=='free'}}
     const park=parkGame(ctx,engine,residents,()=>clock.now().instant,()=>{const e=air.current();return e.precipitation==='none'&&!e.storm},say,
       status,()=>!!air.current().storm)
-    prompts(ctx,park,id=>(residents.get(id)?.name??id).split(' ')[0])
+    const watch=createWatch(ctx,engine,residents,{now:()=>clock.now().instant,say,status,storm:()=>!!air.current().storm,
+      sees:s=>sees(ctx,s),visit:v=>park.visit(v)})
+    watches.set(engine.service,watch)
+    prompts(ctx,park,id=>shortName(residents,id))
     parks.set(engine.service,park)
     ctx.onCleanup(park.stop)
     return {service:engine.service,save:engine.save,
-      update({dt,local}){engine.update(dt);park.update(dt,local.minute/60);line.update(dt)},
-      teardown(){park.stop();line.stop();engine.stop()}}
+      update({dt,local}){engine.update(dt);park.update(dt,local.minute/60);watch.update(dt);line.update(dt)},
+      teardown(){watch.stop();park.stop();line.stop();engine.stop()}}
   }
 } satisfies Thing
