@@ -4,10 +4,22 @@ import type {Physics,Barrier} from '../../physics.ts'
 import {local,wrap} from '../../geo.ts'
 
 type Point={x:number,y:number,z:number}
-export const boards=new WeakMap<ActionPoint,()=>{lip:number,hip:Point,terminal?:Barrier,timber?:boolean}|undefined>()
+export const boards=new WeakMap<ActionPoint,()=>{lip:number,hip:Point,terminal?:Barrier,timber?:boolean,street?:boolean,backed?:boolean}|undefined>()
 export function board(q:ActionPoint,depth:number,top:number){
   const lip=depth/2,[x,z]=local(q.x,q.z,q.seat!,0,lip-.15)
   boards.set(q,()=>({lip,hip:{x,y:top,z}}))
+}
+// A streamed street bench has one authored centre socket. The traversal
+// owner supplies the plane, and the barrier objects identify its lifetime.
+export function streetBench(q:ActionPoint,depth:number,walls:Barrier[],phys:Physics){
+  const a=q.seat!,lip=depth/2
+  const terminal=walls.find(w=>[w.a,w.b].every(([x,z])=>
+    (x-q.x)*Math.sin(a)+(z-q.z)*Math.cos(a)>lip-.001))
+  const backed=depth<.52||Math.hypot(q.x-47,q.z-51)>22
+  boards.set(q,()=>{
+    if(!terminal||walls.some(w=>w.breached||!phys.outdoor.grid.at(...w.a)?.includes(w)))return
+    return {lip,hip:{x:q.x,y:q.y+.481,z:q.z},terminal,street:true,backed}
+  })
 }
 export const arc=(d:number)=>wrap(d)===Math.PI?-Math.PI:wrap(d)
 export function route(q:ActionPoint,origin:Point,phys:Physics,traversal?:TraversalService){
@@ -26,10 +38,11 @@ export function route(q:ActionPoint,origin:Point,phys:Physics,traversal?:Travers
   function socket(){
     const {x,y,z}=hip
     return traversal?.query({origin:[x,y,z],bounds:[[x-.02,y-.02,z-.02],[x+.02,y+.02,z+.02]],
-      level:0,kinds:['seat']}).marks.find(c=>c.owner==='arts-furniture'&&c.active)
+      level:0,kinds:['seat']}).marks.find(c=>c.owner===(support?.street?'site':'arts-furniture')&&c.active)
   }
-  const mark=support.timber&&traversal?socket():undefined
-  if(traversal&&support.timber){
+  const marked=support.timber||support.street
+  const mark=marked&&traversal?socket():undefined
+  if(traversal&&marked){
     if(!mark)return
     const [u,h,v]=mark.point
     const result=traversal.approach({level:0,feet:[origin.x,origin.y,origin.z],origin:[origin.x,h,origin.z],

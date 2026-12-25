@@ -67,5 +67,18 @@ test('student keeps the seat and loaded heel sockets on their planes',async()=>{
       assert(Math.abs(h.y-top)<.001)
       if(clock.name!=='crossed')assert(Math.max(Math.abs(left.y),Math.abs(right.y))<.002)
     }
+    // The lawn at G drops toward the feet. Sample heels and palms
+    // independently, including the first fully settled frame.
+    const {phys}=await import('../../../tests/world.mjs')
+    const floor=(x,z)=>phys.height(x,z)
+    const clock=restClock('ground',0),x=-705,z=-694,top=floor(x,z)
+    clock.tick(0,false,()=>true);clock.settle(1)
+    actor.pose({x,y:top-.461,z,heading:0,moving:0,running:0,grounded:true,elapsed:.8,phase:0,land:0,vy:0},()=>top,true,'seated')
+    restPose(actor,clock,'ground',top,false,()=>fitSeat(actor,top),floor)
+    for(const side of ['L','R']){
+      const palm=socket('palm'+side),heel=socket('heel'+side)
+      assert(Math.abs(palm.y-floor(palm.x,palm.z))<.005)
+      assert(Math.abs(heel.y-floor(heel.x,heel.z))<.002)
+    }
   }finally{globalThis.document=original}
 })

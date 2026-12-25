@@ -1,3 +1,6 @@
+import {siteSupport} from './site.ts'
+import {passenger} from './passenger.ts'
+import {terrain,terrainSeats,touchPatch} from './terrain.ts'
 import {chases} from '../../camera.ts'
 import {lerp} from '../../geo.ts'
 import type {Input} from '../../physics.ts'
@@ -26,6 +29,7 @@ function bind(ctx:Context){
     let q=c.point!,key=pointKey(q,c.scope)
     const body=avatar.body
     const origin={x:p.x,y:p.y,z:p.z,heading:p.heading}
+    const ride=c.scope==='transit'&&q.aisle||c.scope==='site'&&q.radius===1.122?passenger(q,origin,life,phys):undefined
     const plan=route(q,origin,phys,traversal)
     if(!plan||!p.grounded||avatar.body?.controlled||!plan.walkable(origin,plan.stance)||!plan.bend())return
     const {hip,stance,length,walkable,bend,valid}=plan
@@ -46,7 +50,10 @@ function bind(ctx:Context){
       return walkable(from,origin)
     }
     let owner=root
-    const profile=()=>owner?.profile??(boards.get(q)?.()?.terminal?'backed':'backless')
+    const profile=()=>{
+      const seat=boards.get(q)?.()
+      return owner?.profile??((seat?.backed??seat?.terminal)?'backed':'backless')
+    }
     let clock=restClock(profile(),0)
     function visit(){
       const count=visits.get(q)??0
@@ -193,8 +200,8 @@ function bind(ctx:Context){
       pose(avatar,phase==='settling'?250+elapsed:weight===1?450:phase==='rising'?250*(1-elapsed/up):
         phase==='reversing'?(reverse-elapsed)*250/down:elapsed*250/down,false)
       if(weight===1){
-        if(phase==='seated'){
-          restPose(avatar,clock,profile(),owner?.footHeight??stance.y,!!(life.motion||life.product||life.reading||device||lift),fit)
+        if(phase==='seated'||phase==='settling'&&profile()==='ground'){
+          restPose(avatar,clock,profile(),owner?.footHeight??stance.y,!!(life.motion||life.product||life.reading||device||lift),fit,profile()==='ground'&&terrainSeats.has(q)?(x,z)=>phys.height(x,z):undefined)
           display()
         }
         else if(phase!=='shifting'&&phase!=='unshifting')fit()
@@ -257,6 +264,20 @@ function bind(ctx:Context){
       emit('shifted');a.recover(token);end();enter('seated');return true
     }
     function step(dt:number,input:Input){
+      if(ride){
+        const {angle,velocity:v}=ride.advance([origin,stance,hip,...links.map(l=>l.at)],dt)
+        velocity=v
+        heading=arc(heading+angle);origin.heading+=angle
+        if(q.aisle){
+          const at=q.aisle()
+          Object.assign(stance,{x:at.x,y:at.y,z:at.z})
+          if(loaded&&life.seat)Object.assign(life.seat,at)
+          if(phase==='rising'||phase==='recovering'||phase==='returning')Object.assign(origin,at)
+        }else{
+          // A bus row translates without rotating. Links share one aisle.
+          offset={x:hip.x-owner!.hip.x,y:hip.y-owner!.hip.y,z:hip.z-owner!.hip.z}
+        }
+      }
       if(root?.offset){
         const at=root.offset()
         for(const axis of ['x','y','z'] as const){
@@ -272,7 +293,7 @@ function bind(ctx:Context){
       if(loaded&&life.seat?.point!==q||body!==avatar.body||avatar.body?.controlled||a.read().status.down||a.read().restraint!=='free'){
         reset();return false
       }
-      if(loaded&&(!valid()||owner&&!owner.valid())){
+      if(loaded&&(life.usable&&!life.usable(q)||!valid()||owner&&!owner.valid())){
         emit('detached');reset();p.grounded=false;p.vx=velocity.x;p.vy=velocity.y;p.vz=velocity.z
         p.elapsed+=dt;return true
       }
@@ -317,6 +338,9 @@ function bind(ctx:Context){
         if(done)elapsed=duration
         if(phase==='approaching')walk(length?elapsed/(500*length):1)
         if(phase==='lowering')lower(elapsed)
+        if(phase==='settling'&&profile()==='ground'){
+          rest(0);clock.settle(elapsed/200)
+        }
         if(phase==='reversing'&&reverse)lower(reverse-elapsed)
         if(phase==='rising'){lower(down*(1-elapsed/up));p.heading=heading}
         if(phase==='recovering')p.heading=arc(heading+arc(exitYaw-heading)*smooth(elapsed,200))
@@ -355,6 +379,20 @@ function bind(ctx:Context){
       read:()=>({phase,key,token,length,pose:clock.name,device,velocity:{...velocity},hip:{...hip},stance:{...stance},loaded})}
   }
   const service={
+    terrain:terrain(ctx,traversal),
+    aim(o:Action,q:ActionPoint,view:Handle['view']){
+      if(!terrainSeats.has(q))return
+      const s=supports.get(q)!
+      if(s.profile==='ground'){
+        o.priority=80
+        if(!view.touch){o.space=undefined;return}
+        const hit=touchPatch(ctx,view,s,q)
+        if(!hit||!o.space){o.eligible=()=>false;return}
+        o.space={...o.space,aim:hit,contact:hit}
+        o.directOnly=true;return
+      }
+      if(o.space)o.space={...o.space,aim:s.hip,contact:s.hip}
+    },
     bindSupport(q:ActionPoint,s:Support){
       supports.set(q,s)
       return ()=>{if(supports.get(q)===s)supports.delete(q)}
@@ -386,7 +424,12 @@ function bind(ctx:Context){
     get key(){return current?.key},
     use(c:Offer,h:Handle){
       if(h.winner.verb==='stand'&&current)return current.stand(h)
-      if(!c.point||!supports.has(c.point)&&(!boards.has(c.point)||ctx.rooms.active)||c.perform)return
+      if(!c.point||c.perform)return
+      const vehicle=c.scope==='transit'&&c.point.aisle||c.scope==='site'&&c.point.radius===1.122&&c.point.seat!==undefined
+      if(!vehicle&&!current&&!life.seat&&c.scope==='site'&&c.point.seat!==undefined&&
+        !boards.has(c.point)&&!c.point.run&&!c.point.motion&&!c.point.slide&&!c.point.aisle&&!c.point.left&&!c.point.right)
+        siteSupport(c.point,p,phys)
+      if(!vehicle&&!supports.has(c.point)&&(!boards.has(c.point)||ctx.rooms.active))return
       if(current||life.seat)return false
       current=operation(c,h)
       if(!current)return false

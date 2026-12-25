@@ -1,3 +1,4 @@
+import {board,streetBench} from './things/sit-anywhere/bench.ts'
 import {placements as traversalPlacements} from './things/traversal-markup/bridge.ts'
 import {clippedShrubs} from './park-planting.ts'
 import {waterloop} from './waterloop.ts'
@@ -423,6 +424,7 @@ export class CampusProps extends Activity {
           traversalPlacements.set(side,placement)
           if(row!==undefined)side.placement='props:'+row+'/0/'+type
         }
+        return walls
       }
       const r=type==='bin'?.297:.07
       if(type==='table-cafe'){
@@ -435,16 +437,14 @@ export class CampusProps extends Activity {
         return
       }
       if(type==='bench-compact'){
-        furniture(.884,.506,h-.063,.986)
-        this.seat(x,h,z,ang)
+        streetBench(this.seat(x,h,z,ang),.506,furniture(.884,.506,h-.063,.986),phy)
         this.add(x,z,m=>m.frame(x,h,z,ang,()=>bench(m,true,.887)))
         return
       }
-      if(type==='bench')furniture(1.93,.53,h-.1,.96)
+      if(type==='bench')streetBench(this.seat(x,h,z,ang),.53,furniture(1.93,.53,h-.1,.96),phy)
       else if(type==='table')furniture(1.926,1.59,h-.03,.85)
       else if(type==='rack')phy.outdoor.box(x,z,3.14,1.35,ang,h-.06,1.09)
       else if(type!=='shrub'&&type!=='lamp')phy.outdoor.circle(x,z,r,h-.35,type==='bin'?1.43:2.96)
-      if(type==='bench')this.seat(x,h,z,ang)
       if(type==='table')this.picnic(x,h,z,ang)
       if(type==='stop')this.stopFaces.push(new T.Matrix4().makeRotationY(ang).setPosition(x,h,z))
       this.add(x,z,m=>m.frame(x,h,z,ang,()=>{
@@ -545,7 +545,7 @@ export class CampusProps extends Activity {
           m.box(x,top+.042,z,len-.011,.084,.449,0xd3cabb,STONE,yaw)
           m.box(x,top-.024,z,len,.047,.337,0x867e72,STONE,yaw)
         })
-        if(j%2===1&&high<.56&&high>.265)this.seat(x,top+.084-.446,z,yaw+(left<right?pi:0))
+        if(j%2===1&&high<.56&&high>.265)board(this.seat(x,top+.084-.446,z,yaw+(left<right?pi:0)),.449,top+.084)
         return
       }
       physics.outdoor.line([u,v],[r,s],hedge?.27:.047,level(x,z)-.8,level(x,z)+h)

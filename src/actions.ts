@@ -1,3 +1,4 @@
+import {picnicPlaces} from './things/sit-anywhere/site.ts'
 import {action,caption} from './things/localized-text-system/controls.ts'
 import type {LawnView} from './west-lawn-camera.ts'
 import {Grid,local} from './geo.ts'
@@ -47,7 +48,7 @@ export class Activity {
   picnic(x:number,y:number,z:number,yaw:number){
     for(const s of [-1,1])for(const u of [-.45,.45]){
       const [X,Z]=local(x,z,yaw,u,s*.686)
-      this.seat(X,y,Z,s>0?yaw+Math.PI:yaw)
+      picnicPlaces.add(this.seat(X,y,Z,s>0?yaw+Math.PI:yaw))
     }
   }
   interact(x:number,y:number,z:number,label:string|import('./things/localized-text-system/index.ts').Reference,run:(note:PlayNote,heading?:number)=>void,radius=2.3,motion?:Motion,yaw?:number){

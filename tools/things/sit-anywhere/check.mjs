@@ -7,6 +7,7 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {join,sep} from 'node:path'
 import {mkdirSync,realpathSync,writeFileSync} from 'node:fs'
+import {createCanvas,loadImage} from '@napi-rs/canvas'
 import assert from 'node:assert/strict'
 
 const out=process.argv[2]
@@ -43,6 +44,7 @@ await withViewBuild(out,async root=>{
    try{
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(when),report:null}}))
 
+    await page.addInitScript(()=>{window.elapsedNow=performance.now.bind(performance)})
     await page.addInitScript(prime,c)
     await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
     await page.waitForFunction(()=>{
@@ -94,10 +96,32 @@ await withViewBuild(out,async root=>{
       console.log(name,label,JSON.stringify(r))
       writeFileSync(join(out,name+'-'+label+'.json'),JSON.stringify(r,null,2))
       if(!process.env.PROBE)for(const view of c.cameras){
-        const {png}=await page.evaluate(draw,{view,tick:0})
+        const {png,calls,triangles}=await page.evaluate(draw,{view,tick:0})
         const path=join(out,name+'-'+label+'-'+view.id+'.png')
         if(png)writeFileSync(path,Buffer.from(png,'base64'))
         else await page.screenshot({path})
+        if(label==='seated'&&process.env.PARITY){
+          // These three supports and student have one resident representation.
+          const repeat=await page.evaluate(draw,{view,tick:0})
+          const second=path.replace('.png','-repeat.png')
+          if(repeat.png)writeFileSync(second,Buffer.from(repeat.png,'base64'))
+          else await page.screenshot({path:second})
+          const pixels=async file=>{
+            const ctx=createCanvas(960,540).getContext('2d')
+            ctx.drawImage(await loadImage(file),0,0)
+            return ctx.getImageData(0,0,960,540).data
+          }
+          const a=await pixels(path),b=await pixels(second)
+          let max=0,changed=0
+          for(let i=0;i<a.length;i+=4){
+            let diff=0
+            for(let j=i;j<i+4;j++)diff=Math.max(diff,Math.abs(a[j]-b[j]))
+            if(diff)changed++
+            max=Math.max(max,diff)
+          }
+          console.log('parity',name,view.id,{changed,max,calls,triangles,callDelta:repeat.calls-calls,triangleDelta:repeat.triangles-triangles})
+          assert(max<=1&&calls===repeat.calls&&triangles===repeat.triangles)
+        }
       }
       return r
     }

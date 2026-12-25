@@ -110,6 +110,10 @@ export class Life{
   detachSeat(){this.seat=undefined;this.clearSeat()}
   stand(p:Walker){
     if(this.seat){
+      if(this.bench?.key&&this.usable&&!this.usable(this.seat.point)){
+        this.bench.step(0,{forward:0,right:0,jump:false,run:false})
+        return
+      }
       const {x,y,z,heading}=this.seat.point.aisle?.()??this.seat
       const floor=p.standY?p.standY(x,y,z):y
       if(floor===undefined)return
@@ -330,7 +334,14 @@ export class Life{
       return aim?undefined:consume
     }
     if(rooms.active)for(const room of rooms.active.layers||[rooms.active])consider(room.activity,room.l?.b?.ref+'@'+room.level)
-    else consider(site,'site')
+    else {
+      consider(site,'site')
+      if(!service&&this.bench)for(const q of this.bench.terrain(cam.yaw,cam.pitch,!!aim)){
+        if(this.usable&&!this.usable(q)||this.occupancy&&!this.occupancy.free(q)||
+          crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<.6))continue
+        result.push({point:q,...action('interaction.action.sit'),scope:'terrain'})
+      }
+    }
     if(service)return
     for(const who of crowd.selected){
       if(consume&&!aim&&who.id!==steward&&who.id!==this.deliveryTarget?.())continue

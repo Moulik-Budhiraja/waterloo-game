@@ -606,6 +606,7 @@ async function start(){
           Object.assign(q,caption(price))
         }
         const o=choice(q,!!aim,h=>use(q,h),!!life.seat,life.gesture==='folding')
+        if(q.point&&q.scope==='terrain')life.bench?.aim(o,q.point,v)
         if(o.verb==='stand')life.bench?.decorate(o)
         const reach=reaches.get(p)
         if(reach)reach.decorate(o,q.point)

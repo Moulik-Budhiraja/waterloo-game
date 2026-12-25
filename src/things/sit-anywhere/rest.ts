@@ -31,6 +31,7 @@ export function restClock(profile:Profile,visit:number){
     return name
   }
   return {tick,get name(){return name},mirror:visit%2===1,
+    settle:(fraction:number)=>{blend=duration*Math.min(1,fraction)},
     amount:(pose:Rest)=>Number(last===pose)*(1-smooth(blend,duration))+Number(name===pose)*smooth(blend,duration)}
 }
 
@@ -44,7 +45,7 @@ function limb(a:Object3D,b:Object3D,end:Object3D,goal:V,pole:V){
   a.quaternion.setFromUnitVectors(b.position.clone().normalize(),elbow.clone().normalize())
   b.quaternion.setFromUnitVectors(end.position.clone().normalize(),axis.multiplyScalar(d).sub(elbow).normalize().applyQuaternion(a.quaternion.clone().invert()))
 }
-export function restPose(actor:Person,clock:ReturnType<typeof restClock>,profile:Profile,floor:number,busy:boolean,anchor:()=>boolean){
+export function restPose(actor:Person,clock:ReturnType<typeof restClock>,profile:Profile,floor:number,busy:boolean,anchor:()=>boolean,surface?:(x:number,z:number)=>number){
   const b=actor.bones,k=clock.amount,c=k('crossed'),e=k('elbows'),l=k('lean-back'),s=k('slouch')
   const rad=Math.PI/180
   b.Hips.rotation.x=10*s*rad
@@ -59,12 +60,20 @@ export function restPose(actor:Person,clock:ReturnType<typeof restClock>,profile
     const cross=(ground||clock.mirror===(side==='L'))?c:0
     const h=floor-actor.group.position.y
     const target=world(sign*(.12-.235*cross),h+.094*actor.group.scale.y+cross*(ground?.045:.56),-.49+.14*cross)
+    if(surface){
+      const heel=world(sign*.124,0,-.416)
+      target.y+=surface(heel.x,heel.z)-floor
+    }
     limb(thigh,shin,foot,target,new V(sign*(.05+cross),.25,-1))
     foot.quaternion.copy(shin.getWorldQuaternion(new Quaternion()).invert().multiply(actor.group.getWorldQuaternion(new Quaternion())))
     foot.rotation.z-=sign*cross*1.15
     if(busy)continue
     const arm=b['Arm'+side],fore=b['Fore'+side],hand=b['Hand'+side]
     const goal=world(sign*(.125-.07*e+.125*l),.69-.217*l-.065*e,-.34-.19*e+.483*l)
+    if(surface&&l){
+      const palm=world(sign*.22,0,.2)
+      goal.y+=l*(surface(palm.x,palm.z)-floor)
+    }
     limb(arm,fore,hand,goal,
       new V(sign*.28,-1,.1-.6*e))
     if(l)hand.quaternion.slerp(fore.getWorldQuaternion(new Quaternion()).invert().multiply(actor.group.getWorldQuaternion(new Quaternion())).multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-Math.PI/2)),l)
