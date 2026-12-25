@@ -1,3 +1,10 @@
+import {condition} from './condition.ts'
+import {DamageModel,type Saved} from '../damage-model/model.ts'
+import {station as createStation,valid,type State,type Station} from './station.ts'
+import {furniturePose} from './motion.ts'
+import {controller} from './controls.ts'
+type Saves=Record<string,State>
+function accepts(data:unknown):data is Saves{return !!data&&typeof data==='object'&&!Array.isArray(data)}
 import {deskSeats,clearDeskPose} from './pose.ts'
 import {batch} from './batch.ts'
 import {Group,Mesh,Box3,type Scene} from 'three'
@@ -15,7 +22,7 @@ import {laboratory} from './qa.ts'
 
 export const labs=new WeakMap<object,ReturnType<typeof laboratory>>()
 export type Interactions=ReturnType<typeof setup>
-export type Slot={id:string,room:Room,x:number,z:number,yaw:number,desk:Desk,chair:Chair,space:RoomFit,scene?:Scene}
+export type Slot={id:string,room:Room,x:number,z:number,yaw:number,desk:Desk,chair:Chair,space:RoomFit,scene?:Scene,initial?:State,damage?:Saved}
 export function disposeModel(group:Group){
   group.removeFromParent()
   group.traverse(o=>{
@@ -26,7 +33,9 @@ export function disposeModel(group:Group){
   })
 }
 function desks(ctx:Context,world:Interactions){
-  const active=new Map<string,{id:string,q:import('../../actions.ts').ActionPoint,fit:ReturnType<typeof candidate>,group:Group,read:()=>ReturnType<Interactions['read']>,release:()=>void}>()
+  const saved:Saves=accepts(ctx.saved)?structuredClone(ctx.saved):{}
+  const controls=controller(ctx,world.arbitration)
+  const active=new Map<string,{persistent:boolean,id:string,condition:ReturnType<typeof condition>,work:Station,refresh:()=>void,q:import('../../actions.ts').ActionPoint,fit:ReturnType<typeof candidate>,group:Group,read:()=>ReturnType<Interactions['read']>,release:()=>void}>()
   type Recovery={actor:string,id:string,remaining:number}
   const recovering=new Map<string,Recovery>()
   const listeners=new Set<(event:{actor:string,id:string,event:string})=>void>()
@@ -34,6 +43,8 @@ function desks(ctx:Context,world:Interactions){
     for(const listener of listeners)try{listener({actor,id,event})}catch{/* isolate observers */}
   }
   function tick(dt:number){
+    controls.step(dt*1000)
+    for(const a of active.values()){a.work.tick(dt*1000);a.refresh()}
     for(const r of recovering.values()){
       r.remaining-=1000*dt
       if(r.remaining<=1e-6){recovering.delete(r.id);emitRecovery(r,'recovered')}
@@ -64,7 +75,7 @@ function desks(ctx:Context,world:Interactions){
       for(const name of [desk,chair]){
         signal.throwIfAborted();ctx.signal.throwIfAborted()
         const model=await loader.loadAsync('/assets/things/desks-and-office-chairs-home/'+name+'.glb')
-        batch(model.scene)
+        if(name!=='lift'&&name!=='secretary')batch(model.scene)
         group.add(model.scene)
         if(name===chair)model.scene.position.set(fit.axis/1000,0,-fit.out/1000)
       }
@@ -100,6 +111,24 @@ function desks(ctx:Context,world:Interactions){
     const q=room.activity.seat(X(fit.axis,-fit.out),room.y,Z(fit.axis,-fit.out),yaw)
     const place={kind:'chair' as const,centre:q,target:'left'}
     const off=world.register(q,place)
+    let motor:OscillatorNode|undefined
+    const sound=(event:string)=>{
+      if(event==='silence'){motor?.stop();motor=undefined;return}
+      const e=ctx.sound.engine
+      if(!e?.active)return
+      const pos={x,y:room.y+.74,z}
+      if(event==='motor')e.shot('desk-lift',pos,'effects',0,(input,t)=>{
+        const c=input.context,osc=c.createOscillator(),gain=c.createGain()
+        gain.gain.value=.018;osc.type='triangle';osc.frequency.value=91
+        osc.connect(gain).connect(input);osc.start(t);motor=osc;return [osc]
+      })
+      else e.tone(event==='key'?1020:224,.026,.043,0,.35,pos)
+    }
+    const work=createStation(id,desk,chair,slot.initial??(!slot.scene?saved[id]:undefined),state=>{
+      if(!slot.scene){saved[id]=structuredClone(state);ctx.checkpoint()}
+    },sound,()=>ctx.city.life.seat?.point===q,()=>{if(ctx.city.life.seat?.point===q)world.end('support')})
+    const parts=condition(work,id,slot.scene?new DamageModel(slot.damage):ctx.get<DamageModel>('damage-model'))
+    const uncontrol=controls.add({id,work,group,room})
     const pan=group.children[1].getObjectByName('pan') as Mesh
     // The seat authority checks this again on the contact tick, before
     // converting its token. The pan must still underlie both thigh patches.
@@ -124,27 +153,64 @@ function desks(ctx:Context,world:Interactions){
       recovering.set(id,recovery)
       emitRecovery(recovery,'miss')
     })
-    guards.set(q,()=>!recovering.has(id)&&fitted()&&candidate(desk,chair,slot.space).ok)
+    guards.set(q,()=>work.canSit()&&!recovering.has(id)&&fitted()&&candidate(desk,chair,slot.space).ok)
     deskSeats.set(q,chair)
-    const barriers=new Set(stock[desk].parts.flatMap(({bounds:[u,y,v,U,Y,V]})=>{
-      if(Y-y<20||Y<25)return []
-      const a=(u+U)/2,b=(v+V)/2
-      return room.barriers.box(X(a,b),Z(a,b),(U-u)/1000,(V-v)/1000,yaw,room.y+y/1000,(Y-y)/1000,false)
-    }))
-    barriers.add(room.barriers.circle(q.x,q.z,fit.half/1000-.025,q.y,q.y+.461,false))
+    const barriers=new Set<import('../../physics.ts').Barrier>()
+    function clearShapes(){
+      for(const list of room.barriers.grid.cells.values())
+        for(let i=list.length-1;i>=0;i--)if(barriers.has(list[i]))list.splice(i,1)
+      barriers.clear()
+    }
+    function rebuild(){
+      clearShapes()
+      const {height,leaf,drawer,placement}=work.s
+      for(const part of stock[desk].parts){
+        let [u,y,v,U,Y,V]=part.bounds
+        if(Y-y<20||Y<25)continue
+        if(desk==='lift'&&!/^(foot|column|collar)/.test(part.id)){
+          if(!part.id.startsWith('piston'))y+=height-740
+          Y+=height-740
+        }
+        if(desk==='secretary'){
+          if(/^(leaf|stay|strut)/.test(part.id)){
+            const mesh=group.children[0].getObjectByName(part.id.replaceAll('.',''))
+            if(mesh instanceof Mesh){
+              mesh.geometry.computeBoundingBox()
+              const b=mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrix)
+              ;[u,y,v,U,Y,V]=[...b.min.toArray(),...b.max.toArray()].map(n=>n*1000)
+            }else if(leaf===0)continue
+          }
+          if(/^(drawer|pull)/.test(part.id)){v-=drawer;V-=drawer}
+        }
+        const a=(u+U)/2,b=(v+V)/2
+        for(const shape of room.barriers.box(X(a,b),Z(a,b),(U-u)/1000,(V-v)/1000,yaw,room.y+y/1000,(Y-y)/1000,false))barriers.add(shape)
+      }
+      if(placement!=='held'){
+        const here=placement==='desk'
+        barriers.add(room.barriers.circle(here?q.x:X(2150,0),here?q.z:Z(2150,0),fit.half/1000-.025,q.y,.461,false))
+      }
+    }
     ;(slot.scene??ctx.scene).add(group)
-    const station={id,q,fit,group,read:()=>world.read(q),release(){
+    let previousPose=''
+    function refresh(){
+      const {height,drawer,leaf,placement}=work.s
+      const key=[height,drawer,leaf,placement].join('/')
+      if(previousPose===key)return
+      previousPose=key
+      furniturePose(group,work.s);rebuild()
+    }
+    refresh()
+    const station={persistent:!slot.scene,id,q,fit,group,condition:parts,work,refresh,read:()=>world.read(q),release(){
       if(active.get(id)!==station)return
       if(ctx.city.life.seat?.point===q||world.player.read()&&world.player.read()?.id===world.binding(place).id)world.end('unloaded')
-      cancel();recovering.delete(id)
+      work.suspend();parts.dispose();uncontrol();cancel();recovering.delete(id)
       deskSeats.delete(q)
       off();guards.delete(q);active.delete(id)
       for(const list of room.activity.points.cells.values()){
         const i=list.indexOf(q)
         if(i>=0)list.splice(i,1)
       }
-      for(const list of room.barriers.grid.cells.values())
-        for(let i=list.length-1;i>=0;i--)if(barriers.has(list[i]))list.splice(i,1)
+      clearShapes()
       const i=room.cleanup.indexOf(station.release)
       if(i>=0)room.cleanup.splice(i,1)
       release(group)
@@ -159,12 +225,16 @@ function desks(ctx:Context,world:Interactions){
     for(const g of pending)release(g)
     pending.clear()
   })
-  return {candidate,catalogue,prepare,publish,tick,subscribe,station:(id:string)=>active.get(id),
+  return {save:()=>{
+    const copy=structuredClone(saved)
+    for(const a of active.values())if(a.persistent)copy[a.id]=structuredClone(a.work.s)
+    return copy
+  },controls,riding:(id:string)=>active.get(id)?.work.riding(),candidate,catalogue,prepare,publish,tick,subscribe,station:(id:string)=>active.get(id),
     release:(id:string)=>active.get(id)?.release(),stats:()=>({pending:pending.size,active:active.size})}
 }
 export type HomeDesks=ReturnType<typeof desks>
 export default {
-  id:'desks-and-office-chairs-home',scope:'world',requires:['furniture-asset-contract','furniture-interactions','material-library'],
+  id:'desks-and-office-chairs-home',scope:'world',version:1,accepts,requires:['damage-model','player-activity-state','furniture-asset-contract','furniture-interactions','material-library'],
   setup(ctx){
     const world=ctx.get<Interactions>('furniture-interactions')
     if(world.api!==ctx.get<Furniture>('furniture-asset-contract'))throw Error('Mismatched furniture service')
@@ -175,6 +245,6 @@ export default {
       ctx.onCleanup(registerCapture('desks-and-office-chairs-home',{observe:qa.inspect,dispose:qa.reset}))
       ctx.onCleanup(()=>{labs.delete(ctx.city.life);qa.dispose()})
     }
-    return {service,update:({dt})=>service.tick(dt)}
+    return {service,save:service.save,update:({dt})=>service.tick(dt)}
   }
 } satisfies Thing

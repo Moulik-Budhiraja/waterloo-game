@@ -16,7 +16,7 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-    browser=await chromium.launch({channel:'chromium',timeout:90000,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+    browser=await chromium.launch({channel:'chrome',timeout:90000,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto',locale:'en-CA'})
     page.setDefaultTimeout(180000)
     const errors=[]
@@ -35,6 +35,7 @@ await withViewBuild(out,async root=>{
       })
       obs.observe(document,{subtree:true,attributes:true,attributeFilter:['class']})
     })
+    async function enter(){
     await page.goto(url,{waitUntil:'domcontentloaded'})
     await page.waitForFunction(()=>window.walk?.things.ready&&walk.furnitureQA&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
     await page.evaluate(async()=>{
@@ -56,6 +57,8 @@ await withViewBuild(out,async root=>{
       walk.chase.place(-.836163,.54)
       walk.update(0,true)
     })
+    }
+    await enter()
     const call=(name,...args)=>page.evaluate(([k,...a])=>walk.homeDesksQA[k](...a),[name,...args])
     const at=ms=>call('advanceTo',ms)
     const log={}
@@ -69,7 +72,7 @@ await withViewBuild(out,async root=>{
     }
     const {desks,chairs}=await import('../../../src/things/desks-and-office-chairs-home/fit.ts')
     const failures=[]
-    if(n===1){
+    if(n>=4){for(const i of n===47?[4,5,6,7]:[n]){await (await import("./work.mjs")).exercise({n:i,call,at,page,capture,log,out,enter});console.log("passed",i)}}else if(n===1){
       for(const desk of desks)for(const chair of chairs){
         const f=await call('fixture',desk,chair)
         assert(f.fit.ok)
