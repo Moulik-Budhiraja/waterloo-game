@@ -9,14 +9,17 @@ import {createResolver} from '../interaction-arbitration/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import {homeLights,type Ticket,type Unit} from './service.ts'
 import {operator,type Actor,type Event} from './operator.ts'
+import {activities} from './activity.ts'
+import type {Style} from './stock.ts'
 import {room,X,Y,Z} from './room.ts'
 
 export function laboratory(ctx:Context){
   const {controls,camera:c,avatar}=ctx,cam=chases.get(c)!
   const original=controls.arbitration!,parent=avatar.group.parent!
   let current:ReturnType<typeof run>|undefined
-  function run(){
-    const r=room(),scope=new AbortController(),signal=scope.signal,events:Event[]=[]
+  function run(style:Style,kelvin:number,extra:boolean){
+    const floor=style==='floor',desk=style==='desk'||style==='clip',plate=desk||style==='string'?1.4:0
+    const r=room(style,extra),scope=new AbortController(),signal=scope.signal,events:Event[]=[]
     const resolver=createResolver(controls.activity!)
     let now=0,access=true,error=0,revision=0,power=true,actor:Actor={id:'player',body:avatar,p:ctx.player}
     let resident:Actor|undefined,unit:Unit|undefined,serial=0
@@ -29,20 +32,24 @@ export function laboratory(ctx:Context){
     },cancel:reason=>resolver.cancel(reason),present:()=>present()}
     window.addEventListener('blur',()=>resolver.cancel('blur'),{signal})
     function pin(){
-      actor.p.teleport(X,Y,Z-1.54,0)
+      actor.p.teleport(X+plate,Y,floor?Z+.46:Z-1.54,0)
       cam.place(0,.23)
       r.scene.add(actor.body.group)
       actor.body.group.visible=true
     }
     pin()
-    const ticket:Ticket={id:'qa/dry/main',branch:'lighting',city:'Waterloo',level:1,room:'dry',plate:[X,Y+1.27,Z-2],
-      dome:[X,Y+2.75,Z],owner:'household',permitted:['player','R'],power:true,scene:r.scene,supported:()=>true,route:()=>access}
+    const ticket:Ticket={id:'qa/dry/main',branch:'lighting',city:'Waterloo',level:1,room:'dry',plate:[X+plate,Y+1.27,Z-2],
+      style,kelvin,cut:true,outlet:([x,y,z])=>(x===X||x===X+1)&&y===Y&&z===Z,lead:desk?1000:0,tableHeight:['pendant','chandelier'].includes(style)?.75:undefined,
+      dome:floor?[X,Y,Z]:desk?[X+(style==='clip'?-.48:-.49),Y+.74,Z-1.845]:style==='string'?[X,Y+2.25,Z-2]:[X,Y+2.75,Z],owner:'household',permitted:['player','R'],power:true,scene:r.scene,supported:()=>true,route:()=>access}
     const inventory=createInventory(undefined,()=>{},signal),damage=new DamageModel()
     const api=furniture(signal,{inventory,damage})
     const work=operator(ctx,api,resolver,r.physics,player,()=>now,e=>events.push(e),()=>error)
-    function service(saved?:unknown){return homeLights(api,r.host.service,signal,()=>{},saved,()=>now)}
+    const plans=activities(work)
+    const other={...ticket,id:'qa/dry/ceiling',branch:'dome',style:'dome' as const,dome:[X,Y+2.75,Z] as Ticket['dome'],kelvin:3000}
+    function service(saved?:unknown){return homeLights(api,r.host.service,signal,()=>{},saved,()=>now,inventory)}
     let live=service()
     async function stage(finish?:()=>Promise<void>){
+      if(extra)await live.attach(other,signal)
       const next=await live.attach(ticket,signal,finish)
       signal.throwIfAborted()
       unit=next;work.add(next);record()
@@ -64,7 +71,7 @@ export function laboratory(ctx:Context){
       const previous=cam.safety.resolver
       cam.safety.resolver=undefined
       try{
-        const pos=new Vector3(X,Y+1.27,Z-1.964)
+        const pos=floor?new Vector3(...(unit?.origin??ticket.dome)).add(new Vector3(0,.9,.036)):new Vector3(X+plate,Y+1.27,Z-1.964)
         let yaw=0,pitch=.49,best=Infinity
         function place(a:number,b:number){
           cam.place(a,b);cam.tick(0,actor.p,r.physics,true,false);c.updateMatrixWorld()
@@ -81,24 +88,63 @@ export function laboratory(ctx:Context){
       }finally{cam.safety.resolver=previous}
       return present()
     }
-    function camera(renderer:WebGLRenderer,wide=false){
+    function camera(renderer:WebGLRenderer,wide:boolean|string=false){
       const saved=c.clone()
       try{
-        if(wide){c.position.set(X+2.6,Y+1.70,Z+2.6);c.lookAt(X,Y+1.55,Z-.5);c.fov=68;c.updateProjectionMatrix()}
-        r.paint();renderer.render(r.scene,c)
+        if(wide==='outside'){c.position.set(X,Y+1.36,Z+8);c.lookAt(X,Y+1.36,Z);c.fov=55;c.updateProjectionMatrix()}
+        else if(wide){c.position.set(X+2.6,Y+1.70,Z+2.6);c.lookAt(X,Y+1.55,Z-.5);c.fov=68;c.updateProjectionMatrix()}
+        r.paint(actor.p);renderer.render(r.scene,c)
         return renderer.domElement.toDataURL().split(',')[1]
       }finally{c.copy(saved);c.updateMatrixWorld()}
     }
     function stats(){
       const p=actor.p
-      return {now,...unit?.read(),feet:[p.x,p.y,p.z],controls:live.audit('Waterloo').length,
+      const sources=r.host.service.current().sources
+      return {now,...unit?.read(),style,kelvin,live:sources.filter(s=>s.effectiveCandela).length,
+        dome:live.read(other.id)?.cd,position:unit&&inventory.get(unit.body.id)?.place,
+        sources:sources.map(s=>[s.id,s.effectiveCandela,s.kelvin,s.position]),
+        outside:live.window(r.opening,{x:X,y:Y+1.36,z:Z+8}),jamb:live.window(r.opening,{x:X+6,y:Y+1.36,z:Z+8}),feet:[p.x,p.y,p.z],controls:live.audit('Waterloo').length,
         heads:r.host.service.current().sources.length,inventory:inventory.audit(),winner:resolver.current().interact?.label,
         lux:r.host.service.at({x:X,y:Y+1.629,z:Z,level:1},{x:0,y:1,z:0}).lux,
         eye:c.position.toArray(),cost:unit?.cost,events:[...events]}
     }
     let atContact:string|undefined
     let resolveOld:()=>void,old:Promise<unknown>
-    return {pin,stage,record,camera,stats,remove,trace:()=>events.slice(),barrier(kind:string){r.barrier(kind);record()},
+    function damageHead(i:number,repair:boolean){
+      const producer='furniture-asset-contract',target=unit!.body.keys['lens'+i]
+      function terms(){
+        const serial=damage.next(producer)
+        return {producer,serial,target,actor:'R',incident:'qa',revision:damage.readPart(target)!.revision,
+          authorizedBy:unit!.body.id,receipt:'receipt'+serial,job:'replace'}
+      }
+      if(!repair)return damage.applyBatch([{producer,target,actor:'R',serial:damage.next(producer),revision:damage.readPart(target)!.revision,incident:'qa',event:'break',point:[0,0,0],normal:[1,0,0],
+        zone:'torso',time:now,cause:'explicit',dose:100}])
+      damage.beginRepair(terms());damage.advanceRepair({...terms(),phase:'working'})
+      return damage.finishRepair({...terms(),amount:100,clear:true,replacement:true})
+    }
+    let inference:ReturnType<typeof r.host.service.register>,claim:ReturnType<typeof live.claimBay>
+    function bays(step:number){
+      if(step===0){
+        const a={id:'first',key:'bay1',world:'waterloo',level:1,position:{x:X,y:Y+1.5,z:Z+3},
+          kind:'point' as const,rangeM:6,candela:60,kelvin:3000,inferred:true,evidence:{all:'simulation'}}
+        inference=r.host.service.register('fallback')
+        inference.replace(1,[a,{...a,id:'second',key:'bay2'}])
+        claim=live.claimBay('window',a)
+      }
+      if(step===1)claim.withdraw(2)
+      if(step===2){let stale=false;try{claim.withdraw(1)}catch{stale=true}if(!stale)throw Error('Accepted stale pane')}
+      if(step===3)claim.dispose()
+      return r.host.service.current().sources.filter(s=>s.inferred&&s.effectiveCandela).map(s=>s.id)
+    }
+    return {pin,stage,record,camera,stats,remove,trace:()=>events.slice(),damageHead,bays,screen:r.screen,
+      park:(x=-2,z=0)=>{actor.p.teleport(X+x,Y,Z+z,0);record()},
+      read:(lux:number)=>plans.start(actor,unit!,{activity:'read',lux,twilight:1},1),
+      depart:()=>plans.leave(actor,unit!,2),
+      compete:()=>work.request(player,unit!,true,1,99),
+      share:()=>plans.start(player,unit!,{activity:'read',lux:0,twilight:1},100),
+      connect:(v:boolean,lead=0)=>unit!.connect(v,lead),
+      move:(solo=false)=>unit!.relocate([X+1,Y,Z],{team:solo?['R']:['player','R'],grams:6200,minute:1320,clear:true}),
+      barrier(kind:string){r.barrier(kind);record()},
       actor(){
         resident??={id:'R',p:new Walker(),body:ctx.people.createBody(ctx.people.models[0],0).identify('home-light','R')}
         avatar.group.visible=false;actor=resident;pin();record()
@@ -161,8 +207,8 @@ export function laboratory(ctx:Context){
     save:()=>active().save(),reload:()=>active().reload(),trace:()=>active().trace(),stats:()=>active().stats(),
     camera:(renderer:WebGLRenderer,wide=false)=>active().camera(renderer,wide),
     reference:()=>({origin:[X,Y,Z],level:1,wide:[2.6,1.70,2.6],target:[0,1.55,-.5]}),
-    async stage(mode='normal'){
-    reset();current=run()
+    async stage(mode='normal',style:Style='dome',kelvin=3000,extra=false){
+    reset();current=run(style,kelvin,extra)
     if(mode==='delay')await current.delay()
     else if(mode==='reject')await current.reject()
     else await current.stage()

@@ -4,19 +4,22 @@ import type {setup} from '../furniture-interactions/thing.ts'
 import type {NightLights} from '../night-light-rendering/index.ts'
 import {accepts,homeLights,type Ticket,type Unit} from './service.ts'
 import {operator,type Actor} from './operator.ts'
+import {activities,type Plan} from './activity.ts'
+import type {Inventory} from '../inventory-and-ownership/index.ts'
 import {laboratory} from './qa.ts'
 
 export const labs=new WeakMap<object,ReturnType<typeof laboratory>>()
 export default {id:'home-lighting-fixtures',scope:'world',version:1,accepts,
-  requires:['furniture-interactions','furniture-asset-contract','night-light-rendering'],
+  requires:['furniture-interactions','furniture-asset-contract','night-light-rendering','inventory-and-ownership'],
   setup(ctx){
     const api=ctx.get<Furniture>('furniture-asset-contract')
     const interactions=ctx.get<ReturnType<typeof setup>>('furniture-interactions')
     const lights=ctx.get<NightLights>('night-light-rendering')
     let time=0
-    const live=homeLights(api,lights,ctx.signal,ctx.checkpoint,ctx.saved,()=>time)
+    const live=homeLights(api,lights,ctx.signal,ctx.checkpoint,ctx.saved,()=>time,ctx.get<Inventory>('inventory-and-ownership'))
     const player={id:'player',p:ctx.player,body:ctx.avatar}
     const work=operator(ctx,api,interactions.arbitration,ctx.physics,player,()=>time,()=>{})
+    const plans=activities(work)
     const units=new Map<string,Unit>()
     const service={...live,async attach(t:Ticket,signal?:AbortSignal){
       const u=await live.attach(t,signal)
@@ -26,6 +29,10 @@ export default {id:'home-lighting-fixtures',scope:'world',version:1,accepts,
       const u=units.get(id)
       if(u)work.remove(u)
       units.delete(id);live.release(id)
+    },plan(actor:Actor,id:string,plan:Plan|null,serial:number){
+      const u=units.get(id)
+      if(!u)return 'missing'
+      return plan?plans.start(actor,u,plan,serial):plans.leave(actor,u,serial)
     },request(actor:Actor,id:string,desired:boolean,revision:number,serial:number){
       const u=units.get(id)
       return u?work.request(actor,u,desired,revision,serial):'missing'

@@ -19,10 +19,11 @@ export function operator(ctx:Context,api:Furniture,resolver:InteractionArbitrati
   const units=new Set<Unit>(),history=new Map<string,{terms:string,result:string}>()
   let session:ReturnType<typeof start>,serial=0
   function target(u:Unit){
-    const [x,y,z]=u.t.plate
-    const s:Station={x,y:y-1.27,z,key:u.t.id,a:0,side:1,room:{level:u.t.level} as Station['room'],
-      height:1.27,width:.132,kind:'switch',state:{...initial(),...u.read()}}
-    return {s,base:{x,y:s.y,z:z+.46},aim:grip(s)}
+    const floor=u.t.style==='floor',height=floor?.9:1.27
+    const [x,y,z]=floor?u.origin:u.t.plate
+    const s:Station={x,y:floor?y:y-height,z,key:u.t.id,a:0,side:1,room:{level:u.t.level} as Station['room'],
+      height,width:floor?.032:.132,kind:'switch',state:{...initial(),...u.read()}}
+    return {s,base:{x,y:s.y,z:z+.46},aim:floor?{x,y:y+height,z:z+.036}:grip(s)}
   }
   function valid(u:Unit,{p,body,id}:Actor){
     if(!units.has(u)||!p.grounded||!body.body||body.body.controlled||!u.permitted(id))return false
@@ -86,7 +87,7 @@ export function operator(ctx:Context,api:Furniture,resolver:InteractionArbitrati
           emit('contact')
           const effect=()=>{
             if(!api.contact(ticket!,{...evidence,actor:id,target:'operate',confirmed:true}).ok)return false
-            hit=true;u.commit()
+            hit=true;u.commit(id)
             ctx.sound.engine?.piano(537,.033,.061,0,s,'effects');emit('sound',537)
             h?.report('commit');return true
           }
@@ -111,7 +112,7 @@ export function operator(ctx:Context,api:Furniture,resolver:InteractionArbitrati
   const off=resolver.register(adapter('home-lighting-fixtures',()=>session?[]:[...units].filter(u=>valid(u,player)).map(u=>{
     const {aim,base}=target(u),{on,revision,id}=u.read()
     return action(id,'toggle',on?'Turn off':'Turn on',160,h=>request(player,u,!on,revision,++press,h)==='accepted'?'pending':false,
-      {intent:'use',context:{owner:'life',target:id,hands:1},revision,space:space(base,1.77,.79,0,.06342,aim)})
+      {intent:'use',context:{owner:'life',target:id,hands:1},revision,space:space(base,1.77,.79,0,u.t.style==='floor'?.02721:.06342,aim)})
   }),()=>{}))
   return {add:(unit:Unit)=>units.add(unit),remove(u:Unit){if(session?.u===u)session.cancel();units.delete(u)},
     request,draw:()=>session?.draw(),step:(ms:number,input:Input,beforeContact?:()=>void)=>session?.step(ms,input,beforeContact),cancel:()=>session?.cancel(),

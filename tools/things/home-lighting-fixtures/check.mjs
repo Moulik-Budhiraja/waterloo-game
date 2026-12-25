@@ -6,7 +6,7 @@ import {once} from 'node:events'
 import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const n=Number(process.argv[2]),out=resolve(process.argv[3])
-assert([0,1,2].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert([0,1,2,3,4,5].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
@@ -82,7 +82,7 @@ await withViewBuild(out,async root=>{
       assert.deepEqual(times(s,'commit'),[t]);assert.deepEqual(times(s,'sound'),[t])
       assert.deepEqual(times(s,'contact'),[t]);assert.equal(s.angle,.3)
     }
-    if(n!==2)for(const mode of ['player','resident','interrupt','hold','touch','unpowered']){
+    if(n===1||!n)for(const mode of ['player','resident','interrupt','hold','touch','unpowered']){
       await stage()
       if(mode==='resident')await call('actor')
       if(mode==='unpowered')await call('supply',false)
@@ -125,7 +125,7 @@ await withViewBuild(out,async root=>{
       const loaded=await take(mode+'-reload',1000)
       confirmed(loaded);assert.equal(loaded.cd,105);assert.equal(loaded.controls,1);assert.equal(loaded.heads,1)
     }
-    if(n!==2){
+    if(n===1||!n){
       // Leave the bay on a dead branch, stream out, then re-enter with power still absent.
       await stage();await call('supply',false);await take('away-initial',0);await advance(100);await down();await advance(150);await up()
       confirmed(await take('away-off',700));assert(await call('save'))
@@ -139,7 +139,7 @@ await withViewBuild(out,async root=>{
       const flipped=await take('return-manual',1600)
       assert.deepEqual(times(flipped,'commit'),[550,1450]);assert(!flipped.on&&!flipped.cd)
     }
-    if(n!==1){
+    if(n===2||!n){
       for(const kind of ['door','glass','wall','floor']){
         await stage();await call('barrier',kind)
         const start=await take(kind+'-initial',0)
@@ -175,6 +175,106 @@ await withViewBuild(out,async root=>{
       assert.equal((await call('stats')).heads,0)
       await call('stage');const retry=await take('finish-retry',300)
       assert.equal(retry.heads,1);assert.equal(retry.controls,1)
+    }
+    const install=(style,kelvin,extra=false)=>page.evaluate(args=>walk.homeLightsQA.stage('normal',...args),[style,kelvin,extra])
+    async function outside(name){
+      const bytes=await page.evaluate(()=>walk.homeLightsQA.active.camera(walk.renderer,'outside'))
+      writeFileSync(join(out,name+'-outside.png'),Buffer.from(bytes,'base64'))
+    }
+    if(n===3||!n){
+      const stock={floor:1,track:3,string:10,pot:1,desk:1,clip:1,pendant:1,chandelier:5,dome:1}
+      for(const k of [3000,4000,2700])for(const resident of [false,true]){
+        let total=0
+        for(const [style,count] of Object.entries(stock)){
+          if(k===2700&&style!=='floor')continue
+          const name=style+'-'+k+(resident?'-R':'-P')
+          await install(style,k)
+          if(resident)await call('actor')
+          const start=await take(name+'-start',0)
+          assert.equal(start.heads,count);assert(!start.live)
+          await advance(100)
+          if(resident)assert.equal(await call('plan'),'accepted')
+          else{await down();await advance(150);await up()}
+          const hit=await take(name+'-hit',550)
+          confirmed(hit);assert.equal(hit.live,count)
+          assert(hit.sources.every(s=>s[2]===k))
+          const end=await take(name+'-end',700)
+          assert.deepEqual(times(end,'finish'),[700]);total+=end.live
+          if(style==='track'||style==='string'){
+            const index=style==='track'?1:2
+            await advance(800)
+            const loss=await call('damageHead',index,false)
+            assert.equal(loss.status,'accepted',JSON.stringify(loss))
+            assert.equal((await take(name+'-broken',800)).live,count-1)
+            await advance(900);await call('supply',false)
+            assert.equal((await take(name+'-cut',900)).live,0)
+            await advance(1000);await call('supply',true)
+            assert.equal((await take(name+'-restore',1000)).live,count-1)
+            await advance(1100)
+            const repair=await call('damageHead',index,true)
+            assert.equal(repair.status,'accepted',JSON.stringify(repair))
+            assert.equal((await take(name+'-repair',1100)).live,count)
+          }
+        }
+        assert.equal(total,k===2700?1:24)
+      }
+    }
+    if(n===4||!n)for(const trial of ['leave','shared','bright']){
+      await install('floor',2700,true);await call('actor')
+      await take(trial+'-start',0);await advance(100)
+      const bright=trial==='bright'
+      assert.equal(await call('read',bright?100:0),bright?'skip':'accepted')
+      await advance(200)
+      if(!bright)assert.equal(await call('compete'),'busy')
+      const hit=await take(trial+'-hit',550)
+      assert.equal(hit.dome,0)
+      const end=await take(trial+'-end',700)
+      if(bright){assert.deepEqual(end.events,[]);continue}
+      confirmed(hit);assert.equal(hit.live,1)
+      await advance(900)
+      const shared=trial==='shared'
+      if(shared)assert.equal(await call('share'),'skip')
+      await advance(1000);assert.equal(await call('depart'),shared?'skip':'accepted')
+      const off=await take(trial+'-off',1450)
+      assert.deepEqual(times(off,'commit'),shared?[550]:[550,1450])
+      assert.equal(off.live,+shared)
+      await take(trial+'-recovered',1600)
+      if(!shared){await advance(1700);await call('park',-3.4,1);await take('exit',1700);continue}
+      await advance(1700);assert(await call('connect',false))
+      assert.equal((await take('unplug',1700)).live,0)
+      assert(!await call('move',true));assert(!await call('connect',true,2001))
+      await advance(1800);assert(await call('move'))
+      assert.equal((await take('move',1800)).live,0)
+      await advance(1900);assert(await call('connect',true))
+      const moved=await take('connected',1900)
+      assert.equal(moved.live,1);assert(await call('save'))
+      await advance(2000);await call('reload')
+      const back=await take('moved-reload',2000)
+      assert.equal(back.live,1);assert.equal(back.heads,2);assert.equal(back.inventory.count,3)
+      assert.equal(back.position.xyz[0],-378.51147)
+      assert.equal(back.sources.find(s=>s[1])[3].x,back.position.xyz[0])
+      confirmed(back)
+    }
+    if(n===5||!n){
+      await install('floor',2700,true);await call('actor')
+      await take('pane-start',0);await advance(100);assert.equal(await call('read',0),'accepted')
+      confirmed(await take('pane-hit',550));await take('pane-end',700)
+      await advance(800);await call('park')
+      const lit=await take('clear',800);await outside('clear')
+      assert.equal(lit.outside[0].transmission,.8);assert.equal(lit.jamb.length,0)
+      await call('supply',false);await take('dark',800);await outside('dark')
+      await advance(900);await call('supply',true);await call('screen','blind')
+      const blind=await take('blind',900);await outside('blind')
+      assert.equal(blind.outside.length,0);assert.equal(blind.live,1)
+      await advance(1000);await call('screen','open');await take('open',1000);await outside('open')
+      await advance(1100);await call('screen','case')
+      const screened=await take('case',1100);await outside('case')
+      assert.equal(screened.outside.length,0);assert.equal(screened.live,1)
+      for(let i=0;i<4;i++){
+        await advance(1200+i*100)
+        assert.deepEqual(await call('bays',i),i<3?['second']:['first','second'])
+        await take('bays-'+i,1200+i*100)
+      }
     }
     await page.evaluate(()=>walk.homeLightsQA.reset())
     assert.deepEqual(errors,[])

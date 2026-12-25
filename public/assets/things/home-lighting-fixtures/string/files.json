@@ -1,0 +1,802 @@
+{
+  "files": {
+    "clean-l0.glb": {
+      "bytes": 54652,
+      "sha256": "ce4a314704079ad41396fcf24967d4f2cd41aad0494ebb63319c68a6b09ce576",
+      "textureBytes": 0,
+      "parts": {
+        "mount": {
+          "triangles": 56,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "cable": {
+          "triangles": 348,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm0": {
+          "triangles": 16,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens0": {
+          "triangles": 36,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "arm1": {
+          "triangles": 16,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens1": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm2": {
+          "triangles": 16,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens2": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm3": {
+          "triangles": 16,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens3": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm4": {
+          "triangles": 16,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens4": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm5": {
+          "triangles": 16,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens5": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm6": {
+          "triangles": 16,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens6": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm7": {
+          "triangles": 16,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens7": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm8": {
+          "triangles": 16,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens8": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm9": {
+          "triangles": 16,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens9": {
+          "triangles": 36,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      },
+      "bounds": [
+        2.0210000861910133,
+        0.14400000201187713,
+        0.055000004941997256
+      ]
+    },
+    "clean-l1.glb": {
+      "bytes": 27968,
+      "sha256": "ea5e8e8aed3461ac3a005528db2b16a8c4e946285b0a97f3edb4346d7217b235",
+      "textureBytes": 0,
+      "parts": {
+        "mount": {
+          "triangles": 12,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "cable": {
+          "triangles": 68,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm0": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens0": {
+          "triangles": 8,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "arm1": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens1": {
+          "triangles": 8,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm2": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens2": {
+          "triangles": 8,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm3": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens3": {
+          "triangles": 8,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm4": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens4": {
+          "triangles": 8,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm5": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens5": {
+          "triangles": 8,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm6": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens6": {
+          "triangles": 8,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm7": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens7": {
+          "triangles": 8,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm8": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens8": {
+          "triangles": 8,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm9": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens9": {
+          "triangles": 8,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      },
+      "bounds": [
+        2.018783437481379,
+        0.1434966286844498,
+        0.054064778219831085
+      ]
+    },
+    "clean-l2.glb": {
+      "bytes": 20388,
+      "sha256": "3990aeb06559c14fd3be8105e81d4b44ab3fe0fc1c733b3a4c7203db73f4e9fd",
+      "textureBytes": 0,
+      "parts": {
+        "mount": {
+          "triangles": 2,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "cable": {
+          "triangles": 11,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm0": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens0": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm1": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens1": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm2": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens2": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm3": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens3": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm4": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens4": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm5": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens5": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm6": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens6": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm7": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens7": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm8": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens8": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "arm9": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        },
+        "lens9": {
+          "triangles": 1,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      },
+      "bounds": [
+        2.0106333053086916,
+        0.14124789541431793,
+        0.052688625588119084
+      ]
+    }
+  },
+  "parts": {
+    "mount": {
+      "slot": "ivory",
+      "center": [
+        5.960464477539063e-8,
+        0,
+        0.023000001500047246
+      ],
+      "size": [
+        2.0100001096725464,
+        0.010000007227063179,
+        0.04600000462930004
+      ],
+      "volume": 0.000006505376219437019
+    },
+    "cable": {
+      "slot": "black",
+      "center": [
+        0.007848918437957764,
+        -0.049826528411358595,
+        0.022500001545108006
+      ],
+      "size": [
+        2.016301989555359,
+        0.10358282271772623,
+        0.04500000793664327
+      ],
+      "volume": 0.000051730375902614335
+    },
+    "arm0": {
+      "slot": "black",
+      "center": [
+        -0.9000000357627869,
+        -0.026000001467764378,
+        0.04057295247912407
+      ],
+      "size": [
+        0.011412620544433594,
+        0.014000004157423973,
+        0.010854102671146393
+      ],
+      "volume": 0.0000011983247199697174
+    },
+    "lens0": {
+      "slot": "opal",
+      "center": [
+        -0.9000000357627869,
+        -0.04400000348687172,
+        0.04000000283122063
+      ],
+      "size": [
+        0.025980710983276367,
+        0.030000001192092896,
+        0.030000001192092896
+      ],
+      "volume": 0.00000997918735177952
+    },
+    "arm1": {
+      "slot": "black",
+      "center": [
+        -0.7000000476837158,
+        -0.05800000578165054,
+        0.04057295434176922
+      ],
+      "size": [
+        0.011412620544433594,
+        0.013999998569488525,
+        0.010854106396436691
+      ],
+      "volume": 0.0000011983245605373227
+    },
+    "lens1": {
+      "slot": "opal",
+      "center": [
+        -0.7000000476837158,
+        -0.07600000500679016,
+        0.04000000283122063
+      ],
+      "size": [
+        0.025980710983276367,
+        0.030000001192092896,
+        0.030000001192092896
+      ],
+      "volume": 0.000009979187351779482
+    },
+    "arm2": {
+      "slot": "black",
+      "center": [
+        -0.4999999850988388,
+        -0.0820000022649765,
+        0.04057295434176922
+      ],
+      "size": [
+        0.011412650346755981,
+        0.013999998569488525,
+        0.010854106396436691
+      ],
+      "volume": 0.0000011983282243197854
+    },
+    "lens2": {
+      "slot": "opal",
+      "center": [
+        -0.4999999850988388,
+        -0.10000000149011612,
+        0.04000000283122063
+      ],
+      "size": [
+        0.025980740785598755,
+        0.030000001192092896,
+        0.030000001192092896
+      ],
+      "volume": 0.000009979186657400073
+    },
+    "arm3": {
+      "slot": "black",
+      "center": [
+        -0.30000001192092896,
+        -0.09800000488758087,
+        0.04057295247912407
+      ],
+      "size": [
+        0.01141268014907837,
+        0.013999998569488525,
+        0.010854102671146393
+      ],
+      "volume": 0.0000011983318881022467
+    },
+    "lens3": {
+      "slot": "opal",
+      "center": [
+        -0.30000001192092896,
+        -0.11600000038743019,
+        0.04000000283122063
+      ],
+      "size": [
+        0.025980770587921143,
+        0.0299999937415123,
+        0.030000001192092896
+      ],
+      "volume": 0.000009979182758768499
+    },
+    "arm4": {
+      "slot": "black",
+      "center": [
+        -0.10000000149011612,
+        -0.10600000619888306,
+        0.04057295434176922
+      ],
+      "size": [
+        0.01141268014907837,
+        0.013999998569488525,
+        0.010854106396436691
+      ],
+      "volume": 0.0000011983311883820407
+    },
+    "lens4": {
+      "slot": "opal",
+      "center": [
+        -0.10000000521540642,
+        -0.12400000169873238,
+        0.04000000283122063
+      ],
+      "size": [
+        0.025980763137340546,
+        0.0299999937415123,
+        0.030000001192092896
+      ],
+      "volume": 0.000009979182130126409
+    },
+    "arm5": {
+      "slot": "black",
+      "center": [
+        0.10000000149011612,
+        -0.10600000619888306,
+        0.04057295434176922
+      ],
+      "size": [
+        0.01141268014907837,
+        0.013999998569488525,
+        0.010854106396436691
+      ],
+      "volume": 0.0000011983311883820412
+    },
+    "lens5": {
+      "slot": "opal",
+      "center": [
+        0.09999999776482582,
+        -0.12400000169873238,
+        0.04000000283122063
+      ],
+      "size": [
+        0.025980763137340546,
+        0.0299999937415123,
+        0.030000001192092896
+      ],
+      "volume": 0.000009979182130126424
+    },
+    "arm6": {
+      "slot": "black",
+      "center": [
+        0.30000001192092896,
+        -0.09800000488758087,
+        0.04057295247912407
+      ],
+      "size": [
+        0.01141268014907837,
+        0.013999998569488525,
+        0.010854102671146393
+      ],
+      "volume": 0.0000011983318881022484
+    },
+    "lens6": {
+      "slot": "opal",
+      "center": [
+        0.30000001192092896,
+        -0.11600000038743019,
+        0.04000000283122063
+      ],
+      "size": [
+        0.025980770587921143,
+        0.0299999937415123,
+        0.030000001192092896
+      ],
+      "volume": 0.000009979182758768511
+    },
+    "arm7": {
+      "slot": "black",
+      "center": [
+        0.4999999850988388,
+        -0.0820000022649765,
+        0.04057295434176922
+      ],
+      "size": [
+        0.011412650346755981,
+        0.013999998569488525,
+        0.010854106396436691
+      ],
+      "volume": 0.0000011983282243197671
+    },
+    "lens7": {
+      "slot": "opal",
+      "center": [
+        0.4999999850988388,
+        -0.10000000149011612,
+        0.04000000283122063
+      ],
+      "size": [
+        0.025980740785598755,
+        0.030000001192092896,
+        0.030000001192092896
+      ],
+      "volume": 0.00000997918665739985
+    },
+    "arm8": {
+      "slot": "black",
+      "center": [
+        0.7000000476837158,
+        -0.05800000578165054,
+        0.04057295434176922
+      ],
+      "size": [
+        0.011412620544433594,
+        0.013999998569488525,
+        0.010854106396436691
+      ],
+      "volume": 0.0000011983245605373244
+    },
+    "lens8": {
+      "slot": "opal",
+      "center": [
+        0.7000000476837158,
+        -0.07600000500679016,
+        0.04000000283122063
+      ],
+      "size": [
+        0.025980710983276367,
+        0.030000001192092896,
+        0.030000001192092896
+      ],
+      "volume": 0.000009979187351779556
+    },
+    "arm9": {
+      "slot": "black",
+      "center": [
+        0.9000000357627869,
+        -0.026000001467764378,
+        0.04057295247912407
+      ],
+      "size": [
+        0.011412620544433594,
+        0.014000004157423973,
+        0.010854102671146393
+      ],
+      "volume": 0.0000011983247199697276
+    },
+    "lens9": {
+      "slot": "opal",
+      "center": [
+        0.9000000357627869,
+        -0.04400000348687172,
+        0.04000000283122063
+      ],
+      "size": [
+        0.025980710983276367,
+        0.030000001192092896,
+        0.030000001192092896
+      ],
+      "volume": 0.0000099791873517795
+    }
+  },
+  "heads": [
+    {
+      "id": "lens0",
+      "p": [
+        -0.9,
+        -0.044,
+        0.04
+      ],
+      "cd": 10,
+      "range": 3,
+      "axis": null,
+      "cone": null
+    },
+    {
+      "id": "lens1",
+      "p": [
+        -0.7000000000000001,
+        -0.076,
+        0.04
+      ],
+      "cd": 10,
+      "range": 3,
+      "axis": null,
+      "cone": null
+    },
+    {
+      "id": "lens2",
+      "p": [
+        -0.5,
+        -0.1,
+        0.04
+      ],
+      "cd": 10,
+      "range": 3,
+      "axis": null,
+      "cone": null
+    },
+    {
+      "id": "lens3",
+      "p": [
+        -0.3,
+        -0.116,
+        0.04
+      ],
+      "cd": 10,
+      "range": 3,
+      "axis": null,
+      "cone": null
+    },
+    {
+      "id": "lens4",
+      "p": [
+        -0.1,
+        -0.124,
+        0.04
+      ],
+      "cd": 10,
+      "range": 3,
+      "axis": null,
+      "cone": null
+    },
+    {
+      "id": "lens5",
+      "p": [
+        0.1,
+        -0.124,
+        0.04
+      ],
+      "cd": 10,
+      "range": 3,
+      "axis": null,
+      "cone": null
+    },
+    {
+      "id": "lens6",
+      "p": [
+        0.3,
+        -0.116,
+        0.04
+      ],
+      "cd": 10,
+      "range": 3,
+      "axis": null,
+      "cone": null
+    },
+    {
+      "id": "lens7",
+      "p": [
+        0.5,
+        -0.1,
+        0.04
+      ],
+      "cd": 10,
+      "range": 3,
+      "axis": null,
+      "cone": null
+    },
+    {
+      "id": "lens8",
+      "p": [
+        0.7000000000000001,
+        -0.076,
+        0.04
+      ],
+      "cd": 10,
+      "range": 3,
+      "axis": null,
+      "cone": null
+    },
+    {
+      "id": "lens9",
+      "p": [
+        0.9,
+        -0.044,
+        0.04
+      ],
+      "cd": 10,
+      "range": 3,
+      "axis": null,
+      "cone": null
+    }
+  ]
+}

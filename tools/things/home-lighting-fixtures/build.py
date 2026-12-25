@@ -53,7 +53,7 @@ def finish(objects,name,mat,pivot=(0,0,0)):
     o.data.calc_loop_triangles()
     costs[name]=dict(triangles=len(o.data.loop_triangles),colourDraws=1,shadowDraws=1)
 
-for model in ['dome','plate']:
+for model in (['dome','plate'] if __name__=='__main__' else []):
     path=root/model
     path.mkdir(exist_ok=True)
     files={}
@@ -95,7 +95,7 @@ for model in ['dome','plate']:
         data=(path/file).read_bytes()
         files[file]=dict(bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),textureBytes=0,parts=costs)
     (path/'files.json').write_text(json.dumps(files,indent=2)+'\n')
-if '--' in sys.argv:
+if __name__=='__main__' and '--' in sys.argv:
     out=Path(sys.argv[-1])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for file,pos in [('campus-bench.glb',(-1,0,0)),('things/furniture-interactions/switch.glb',(1,0,0)),('things/home-lighting-fixtures/dome/clean-l0.glb',(0,0,2.75)),('things/home-lighting-fixtures/plate/clean-l0.glb',(0,0,1.27))]:

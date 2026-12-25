@@ -11,12 +11,12 @@ import {registry} from '../src/things/night-light-rendering/index.ts'
 function setup(t){
   t.mock.method(globalThis,'fetch',async path=>new Response(await readFile('public'+path)))
   const scope=new AbortController(),inventory=createInventory(),host=registry()
-  const api=furniture(scope.signal,{inventory,damage:new DamageModel()})
-  const lights=homeLights(api,host.service,scope.signal,()=>{},[],()=>0)
+  const damage=new DamageModel(),api=furniture(scope.signal,{inventory,damage})
+  const lights=homeLights(api,host.service,scope.signal,()=>{},[],()=>0,inventory)
   const ticket={id:'a',branch:'lights',level:1,city:'Kitchener',room:'north',owner:'H',permitted:['player','R'],
-    plate:[0,1.27,-2],dome:[0,2.75,0],scene:new Scene(),power:true,supported:()=>true,route:()=>true}
+    outlet:([x,y,z])=>[0,1].includes(x)&&!y&&!z,plate:[0,1.27,-2],dome:[0,2.75,0],scene:new Scene(),power:true,supported:()=>true,route:()=>true}
   t.after(()=>{lights.stop();api.clear();host.stop();scope.abort()})
-  return {ticket,api,lights,host,inventory}
+  return {ticket,api,lights,host,inventory,damage}
 }
 test('fixed dome, clear stance, actual hand point, optical pole and supply revisions',async t=>{
   const {ticket,api,lights,host}=setup(t)
@@ -82,4 +82,135 @@ test('all authored levels meet geometry limits, only full detail is enabled',asy
   assert.equal(bowl.material.emissive.r,0)
   u.commit();assert.equal(bowl.material.emissive.r,2)
   lights.setSupply(ticket.branch,false,1);assert.equal(bowl.material.emissive.r,0)
+})
+
+for(const [style,count] of Object.entries({dome:1,floor:1,desk:1,clip:1,string:10,track:3,chandelier:5,pot:1,pendant:1})){
+  test(style+' fits and transports independent heads',async t=>{
+    const {ticket,lights,host,inventory}=setup(t)
+    const u=await lights.attach({...ticket,style,tableHeight:.75,cut:true,kelvin:4000,...(style==='floor'?{dome:[0,0,0]}:{})})
+    const live=()=>host.service.current().sources.filter(s=>s.effectiveCandela)
+    assert.equal(live().length,0)
+    u.commit()
+    assert.equal(live().length,count)
+    assert(live().every(s=>s.kelvin===4000))
+    if(style==='pot'){
+      for(const [angle,factor] of [[35,1],[47.5,.5],[60,0]]){
+        const a=angle*Math.PI/180,x=Math.sin(a),y=-Math.cos(a)
+        const lux=host.service.at({x,y:2.747+y,z:0,level:1},{x:-x,y:-y,z:0}).lux
+        assert(Math.abs(lux-159.744*factor)<.001,String(lux))
+      }
+    }
+    if(style==='floor'){
+      const receipt={team:['player','R'],grams:6200,clear:true,minute:1320}
+      assert(!u.relocate([1,0,0],receipt))
+      assert(u.connect(false));assert(!live().length)
+      assert(!u.relocate([1,0,0],{...receipt,team:['R']}))
+      assert(!u.relocate([2,0,0],receipt))
+      assert(u.relocate([1,0,0],receipt))
+      assert.deepEqual(inventory.get(u.control).place.xyz,[1,0,0])
+      assert(!u.connect(true,2001));assert(u.connect(true))
+      assert.equal(live()[0].position.x,1)
+    }
+    lights.setSupply('lights',false,1);assert(!live().length)
+    lights.setSupply('lights',true,2);assert.equal(live().length,count)
+    lights.release(ticket.id);assert.equal(ticket.scene.children.length,0)
+  })
+}
+
+test('head failure, cancelled repair, branch cut and confirmed replacement',async t=>{
+  const {ticket,lights,host,damage}=setup(t)
+  const u=await lights.attach({...ticket,style:'string',dome:[0,2.25,-2]})
+  u.commit('R')
+  const count=()=>host.service.current().sources.filter(s=>s.effectiveCandela).length
+  const producer='furniture-asset-contract',target=u.body.keys.lens2
+  function terms(){
+    const serial=damage.next(producer)
+    return {producer,serial,target,actor:'R',incident:'qa',revision:damage.readPart(target).revision,
+      authorizedBy:u.body.id,receipt:'receipt'+serial,job:'replace'}
+  }
+  assert.equal(damage.applyBatch([{producer,target,actor:'R',serial:damage.next(producer),revision:damage.readPart(target).revision,incident:'qa',event:'break',point:[0,0,0],normal:[1,0,0],
+    zone:'torso',time:800,cause:'explicit',dose:100}]).status,'accepted')
+  assert.equal(count(),9)
+  lights.setSupply('lights',false,1);assert.equal(count(),0)
+  lights.setSupply('lights',true,2);assert.equal(count(),9)
+  assert.equal(damage.beginRepair({...terms(),job:'cancel'}).status,'accepted')
+  assert.equal(damage.cancelRepair({...terms(),job:'cancel'}).status,'accepted')
+  assert.equal(count(),9)
+  assert.equal(damage.beginRepair(terms()).status,'accepted')
+  assert.equal(damage.advanceRepair({...terms(),phase:'working'}).status,'accepted')
+  assert.equal(damage.finishRepair({...terms(),amount:100,clear:true,replacement:true}).status,'accepted')
+  assert.equal(count(),10)
+})
+test('resident thresholds and unknown daylight use the same twilight decision',async()=>{
+  const {needsLight}=await import('../src/things/home-lighting-fixtures/activity.ts')
+  for(const [activity,limit] of [['study',100],['read',100],['cook',50],['gather',50]]){
+    assert(!needsLight({activity,lux:limit,twilight:1}))
+    assert(needsLight({activity,lux:limit-.001,twilight:0}))
+    assert(needsLight({activity,twilight:.5}))
+    assert(!needsLight({activity,twilight:.499}))
+    assert(needsLight({activity,lux:limit,explicit:true}))
+  }
+})
+test('moving a generated glass leaf and opaque stile changes transport at the same receiver',async()=>{
+  const {room,X,Y,Z}=await import('../src/things/home-lighting-fixtures/room.ts')
+  const r=room('floor'),h=r.host.service.register('test')
+  h.replace(1,[{id:'a',key:'a',world:'waterloo',level:1,position:{x:X,y:Y+1.5,z:Z},
+    kind:'point',rangeM:6,candela:60,kelvin:3000,gate:'owner',evidence:{all:'chosen'}}])
+  for(const [offset,lux] of [[1,14.814815],[0,11.851852],[-.285,0],[1,14.814815]]){
+    r.slide(offset)
+    assert(Math.abs(r.host.service.at({x:X,y:Y+1.5,z:Z+2,level:1}).lux-lux)<1e-6)
+  }
+  h.dispose();r.dispose()
+})
+
+test('another manual choice outlives the reading plan, control and branch stay independent',async t=>{
+  const {lights,ticket}=setup(t)
+  const {activities}=await import('../src/things/home-lighting-fixtures/activity.ts')
+  const u=await lights.attach({...ticket,style:'floor',dome:[0,0,0]})
+  const other=await lights.attach({...ticket,id:'b',branch:'other'})
+  const requests=[]
+  const activity=activities({request(actor,unit,desired){requests.push(desired);unit.commit(actor.id);return 'accepted'}})
+  const R={id:'R'}
+  assert.equal(activity.start(R,u,{activity:'read',lux:0},1),'accepted')
+  assert(!other.read().cd)
+  u.commit('player');u.commit('player')
+  assert.equal(activity.leave(R,u,2),'skip')
+  assert.deepEqual(requests,[true])
+  other.commit('player')
+  lights.setSupply('lights',false,1)
+  assert(!u.read().cd);assert.equal(other.read().cd,105)
+  assert(!lights.propose({...ticket,style:'pot',cut:false}))
+  assert(!lights.propose({...ticket,style:'pendant'}))
+  assert(!lights.propose({...ticket,style:'desk',lead:2001}))
+})
+
+test('restore rejects a corrupt move or a malformed use claim',()=>{
+  const state={id:'a',branch:'b',serial:1,revision:1,on:true,users:['R'],location:[1,0,0]}
+  assert(accepts([state]))
+  assert(!accepts([{...state,location:[1,0,Infinity]}]))
+  assert(!accepts([{...state,users:[1]}]))
+})
+
+test('all exported components resolve at all three levels with matching budgets',async t=>{
+  const {api}=setup(t)
+  const {loadStock}=await import('../src/things/home-lighting-fixtures/stock.ts')
+  const {loadLevel,costFor}=await import('../src/things/asset-pipeline/index.ts')
+  const signal=new AbortController().signal
+  for(const style of ['chandelier','pendant','track','pot','floor','desk','clip','string']){
+    const stocks=await loadStock(api,signal,style)
+    for(const [level,limit] of [2000,500,100].entries()){
+      let sum=0
+      for(const {definition:{asset,data}} of stocks){
+        const m=await loadLevel(asset,'clean',level,signal)
+        let triangles=0
+        m.scene.traverse(o=>{if(o.isMesh)triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3})
+        const cost=costFor(asset,'clean',level,{instance:style},1)
+        assert.equal(triangles,cost.triangles)
+        assert.equal(data.roles.reduce((n,r)=>n+r.grams,0),data.dryGrams)
+        sum+=triangles
+        m.release()
+      }
+      assert(sum<=limit,style+' '+level+' '+sum)
+    }
+  }
 })
