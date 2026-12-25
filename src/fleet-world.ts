@@ -317,7 +317,7 @@ export async function installFleet(site:CampusProps,motors:Motors,p:Walker,selle
     packet.position.y+=.052
     packet.rotation.y=yaw
   }
-  return {approach,stranger,packet,seller,buyer,handoff,read:load,step,draw,get moving(){return trip.length>0},collide(){
+  return {get position(){return [...pose]},approach,stranger,packet,seller,buyer,handoff,read:load,step,draw,get moving(){return trip.length>0},collide(){
     if(trip.length)return
     if(state.visitor){
       const [x,y,z,a]=stops.return,b=site.physics.vehicles

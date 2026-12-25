@@ -1,9 +1,12 @@
+import {isolated} from './images.ts'
+import {exercise,census} from './coverage.ts'
+import type {providers} from './providers.ts'
 import {trials} from './fixtures.ts'
 import type {DamageModel} from '../damage-model/model.ts'
 import {residents} from './residents.ts'
 import type {WebGLRenderer} from 'three'
 import type {Context} from '../feature-modules/index.ts'
-import {identity,placements,resolve,type VehicleService} from './index.ts'
+import {identity,placements,resolve,type RoadService} from './index.ts'
 
 import type {SaveState} from '../save-state/service.ts'
 import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
@@ -18,13 +21,13 @@ type Game={
 }
 type Command='charge'|'debit'|'lock'|'dark'|'lamps'|'break'|'repeat'|'remove'|'probe'|'lens'|'tank'|'drain'|'fill'|'ignite'|'fail'|'engine'|'pedal'|'bumper'|'race'|'pane'|'floor'|'clear'|'retry'|'contact'|'stale'|'loss'|'release'|'reverse'|'duplicate'|'cycle'|'unsupported'|'abort'
 export const vehicleLabs=new WeakMap<object,ReturnType<typeof lab>>()
-export function installLab(ctx:Context,service:VehicleService,sync:()=>void){
-  const api=lab(ctx,service,sync)
+export function installLab(ctx:Context,service:RoadService,sync:()=>void,fleet:ReturnType<typeof providers>){
+  const api=lab(ctx,service,sync,fleet)
   vehicleLabs.set(ctx.city,api)
   return ()=>{if(vehicleLabs.get(ctx.city)===api){api.dispose();vehicleLabs.delete(ctx.city)}}
 }
 
-function lab(ctx:Context,service:VehicleService,sync:()=>void){
+function lab(ctx:Context,service:RoadService,sync:()=>void,fleet:ReturnType<typeof providers>){
   const {city,player:p,camera}=ctx,m=city.motors
   const game=()=> (window as unknown as {walk:Game}).walk
   let time=0,id='',ready=false
@@ -112,7 +115,15 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
     if(ready&&!ctx.signal.aborted){sync();game().clockQA.unpin()}
     trial=fixture=undefined;ready=false;queue.length=log.length=0
   }
-  return {snapshot,advance,dispose,trace:()=>structuredClone(log),
+  return {exercise,census:()=>{
+    const result=census(service,fleet)
+    const expected=new Set<string>()
+    for(const area of world.current()?.keys??[]){
+      const records=world.sample(area,'props','props')
+      if(Array.isArray(records))for(const k of records)if(k.startsWith('parked:'))expected.add(k)
+    }
+    return {...result,expected:expected.size}
+  },snapshot,advance,dispose,trace:()=>structuredClone(log),
     checkpoint:ctx.checkpoint,
     restartClock(){time=0},
     stage(){
@@ -154,6 +165,14 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
       if(!ready||!Number.isFinite(t)||t<time)throw Error('Invalid command time')
       queue.push({t,input});queue.sort((a,b)=>a.t-b.t)
       if(t===time)advance(0)
+    },
+    isolated(view:'normal'|'wide',body:number,broken:boolean){
+      const eye=camera.clone()
+      if(view==='wide'){
+        eye.position.set(p.x+8,p.y+9,p.z+8);eye.lookAt(p.x,p.y+.7,p.z)
+        eye.fov=72;eye.updateProjectionMatrix()
+      }
+      return isolated(game().renderer,eye,m,body,broken)
     },
     record(view:'normal'|'wide'){
       const saved=camera.clone(),w=game()

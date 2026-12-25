@@ -152,7 +152,25 @@ export class Motors {
   bins:T.InstancedMesh[]=[]
   receivers:T.Matrix4[][]=[]
   state:T.InstancedBufferAttribute[]=[]
-  openDoor?:Car
+  private opening?:Car
+  private splits=new Map<Car,number>()
+  get openDoor(){return this.opening}
+  set openDoor(car:Car|undefined){
+    if(this.opening!==car){this.opening=car;this.moved=true}
+  }
+  split(car:Car){
+    this.splits.set(car,(this.splits.get(car)??0)+1)
+    this.moved=true
+    let live=true
+    return ()=>{
+      if(!live)return
+      live=false
+      const n=this.splits.get(car)!
+      if(n===1)this.splits.delete(car)
+      else this.splits.set(car,n-1)
+      this.moved=true
+    }
+  }
   parked:number[]=[]
   shadows=0
   color=new T.Color()
@@ -236,7 +254,7 @@ export class Motors {
     for(const car of this.map.around(x,z,206)){
       const d=(x-car.x)**2+(z-car.z)**2
       // The owner of a built vehicle draws it.
-      if(!car.build&&car!==this.openDoor&&d<206**2)many.push({car,d})
+      if(!car.build&&car!==this.openDoor&&!this.splits.has(car)&&d<206**2)many.push({car,d})
     }
     many.sort((a,b)=>a.d-b.d)
     this.near=0

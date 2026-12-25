@@ -117,6 +117,10 @@ export class Traffic{
   private covered?:Set<string>
   private away=new Map<string,Driver[]>()
   private area(x:number,z:number){return Math.floor(x/256)+'_'+Math.floor(z/256)}
+  *vehicles(){
+    yield* this.cars
+    for(const group of this.away.values())yield* group
+  }
   isDistant(d:Driver){return !!this.away.get(this.area(d.x,d.z))?.includes(d)}
   private parkDistant(){
     if(!this.covered)return

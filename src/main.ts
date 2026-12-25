@@ -1,6 +1,7 @@
 import {admissions} from './things/smart-object-actions/city.ts'
 import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
 import {smartCourts} from './things/smart-object-actions/thing.ts'
+import {hosts as vehicleHosts} from './things/vehicle-framework/providers.ts'
 import {catalogueLabs} from './things/vehicle-catalogue/lab.ts'
 import {vehicleLabs} from './things/vehicle-framework/lab.ts'
 import {ambientView} from './things/ambient-light-and-occlusion/view.ts'
@@ -362,12 +363,13 @@ async function start(){
     const a=controls.activity
     if(!a||test?.isolated())return
     const train=phys.riding?transit.trains.find(t=>t.boarded):undefined
-    const support:Snapshot['support']=run?{role:'driver',id:'duty-30'}:
+    const legacyRide:Snapshot['support']=run?{role:'driver',id:'duty-30'}:
       drive.car?{role:'driver',seat:'driver',id:drive.car.parking?.key??'traffic'}:
       cycles.mounted?{role:'rider',id:'cycle-'+cycles.active}:
       train?{role:'passenger',id:'train-'+transit.trains.indexOf(train)}:
       shift?.aboard?{role:'passenger',id:'bus-'+shift.aboard}:
       fleet.moving?{role:'passenger',id:'fleet'}:undefined
+    const support=legacyRide&&city.transfers?{...legacyRide,id:city.transfers.identify(legacyRide.id)}:legacyRide
     const chair=life.seat?.point,bag=crowd.encounters.carrying
     const hands:Snapshot['hands']=city.propHands?.()??(homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
       pets.s.phase==='walking'?{owner:'pets',id:'lead/'+pets.s.index,kind:'prop',hands:1}:
@@ -709,6 +711,7 @@ async function start(){
     sound.ui()
     primaryText(el('primary'),controls.arbitration?.service.current().primary)
   }
+  vehicleHosts.set(city,{site,traffic,cycles,transit,fleet,run,yardLife})
   const host=createHost(catalogue(),{scene,ground,physics:phys,people:crowd,player:p,avatar,rooms,
     plan,camera,controls,sound,hud,gfx,city,clock:{current:()=>current}},undefined,qa?event=>events.push(event):undefined)
   let savedPrompt:boolean|undefined

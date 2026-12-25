@@ -1,9 +1,9 @@
 import type {DamageModel} from '../damage-model/model.ts'
-import type {VehicleService} from './index.ts'
+import type {RoadService} from './index.ts'
 import {target,propulsion,type Request} from './condition.ts'
 
 type Payload<T>=T extends Request?Omit<T,'producer'|'serial'|'revision'|'time'>:never
-export function trials(id:string,s:VehicleService,m:DamageModel){
+export function trials(id:string,s:RoadService,m:DamageModel){
   const producer='vehicle-framework'
   let serial=s.next(id,'lab')-1,replay:()=>unknown
   const state=()=>s.read(id)!.condition!

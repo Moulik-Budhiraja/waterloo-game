@@ -1,7 +1,7 @@
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import type {Car} from '../../stalls.ts'
 
-type Place='driver'|'passenger'
+type Place=string
 type Move=Readonly<{id:string,actor:string,place:Place,passage:string,exit:boolean}>
 type Check=()=>boolean
 export function occupancy(){
@@ -65,10 +65,10 @@ export function roadTransfers(seats:ReturnType<typeof occupancy>,activity:Player
     if(travel)return seats.commit(seat,effect)
     const action=activity.begin(exit?'exit':'enter',{owner:'transport',target:key})
     if(!action){seats.cancel(seat);return false}
-    const ok=activity.commit(action,{finish:true,support:exit?null:{role:'driver',id:key,seat:'driver'},
+    const ok=activity.commit(action,{finish:true,support:exit?null:{role:'driver',id:seat.id,seat:'driver'},
       effect:()=>seats.commit(seat,effect)})
     if(!ok){seats.cancel(seat);activity.cancel(action,'vehicle contact failed')}
     return !!ok
   }
-  return {transfer,cancel,exit(car:Car,side:number){return !leaving&&!!(leaving=claim(car,true,side))}}
+  return {identify,transfer,cancel,exit(car:Car,side:number){return !leaving&&!!(leaving=claim(car,true,side))}}
 }

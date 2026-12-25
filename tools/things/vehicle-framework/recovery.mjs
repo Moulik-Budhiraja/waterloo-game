@@ -36,10 +36,26 @@ export async function checks(page,shot,tap,advance,phase,settle){
     assert(durable.status==='durable'&&durable.effects===1&&await raw()!==previous)
     await restart();await visit();await command('dark')
     const after=await shot('restarted')
+    const duplicate=await page.evaluate(()=>{
+      const found=new Set()
+      walk.scene.traverse(o=>{
+        for(const m of [o.material].flat()){
+          if(!m||m.customProgramCacheKey().split('-ambient-v2-').length<3)continue
+          let name=o.name
+          for(let p=o.parent;p;p=p.parent)if(p.name)name=p.name+'/'+name
+          found.add(name+' '+m.type+' '+m.customProgramCacheKey().slice(-180))
+        }
+      })
+      return [...found]
+    })
+    console.log('Ambient wrappers after host restart',duplicate)
     assert(after.effects===1&&!after.unit.condition.requested&&after.unit.condition.revision===2)
     const newer=JSON.stringify({version:2,data:{opaque:'preserve'}})
     await page.evaluate(([k,v])=>{walk.things.stop();localStorage.setItem(k,v)},[key,newer])
-    await page.evaluate(()=>walk.things.restart())
+    // Isolate the foreign-version startup from the hot-restart case.
+    await page.reload()
+    await page.waitForFunction(()=>window.walk?.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
+    await settle()
     await visit();await command('lamps');await checkpoint()
     assert.equal((await shot('protected')).status,'newer')
     assert.equal(await raw(),newer)

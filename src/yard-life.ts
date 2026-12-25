@@ -61,7 +61,9 @@ export class YardLife {
   private models:T.Object3D[]
   private floor:(x:number,z:number)=>number
   private cars:CampusProps['cars']
+  washTarget?:()=>CampusProps['cars'][number]|undefined
   private get car(){
+    if(this.washTarget)return this.washTarget()
     const yard=yards.find(y=>y.wash)!
     return this.cars.find(c=>c.body===2&&Math.hypot(c.x-yard.x,c.z-yard.z)<.01)
   }

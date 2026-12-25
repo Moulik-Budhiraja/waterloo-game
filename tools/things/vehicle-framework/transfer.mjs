@@ -34,19 +34,26 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-    const recovery=process.argv.includes('--recovery')
+    const phases=process.argv.slice(3).filter(a=>['coverage','legacy','cycles','images'].includes(a))
+    if(phases.length){
+      const {audit}=await import('./coverage.mjs')
+      const {migration}=await import('./migration.mjs')
+      audit(root,out)
+      migration(root,out,process.env.VEHICLE_BASELINE)
+    }
+    const recovery=process.argv.includes('--recovery')||process.argv.includes('--failure')
     const conditions=process.argv.includes('--condition')
     const states={},failures=[]
-    for(const phase of recovery?['travel','failure']:conditions?['winter','sedan']:['transfer']){
+    for(const phase of phases.length?phases:recovery?(process.argv.includes('--failure')?['failure']:['travel','failure']):conditions?['winter','sedan']:['transfer']){
     browser=await chromium.launch({executablePath:chromium.executablePath(),args:['--disable-gpu-watchdog','--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
     const errors=[]
     page.setDefaultTimeout(90000)
-    page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,200))})
+    page.on('console',m=>{if(m.type()==='error'){console.error(m.text().slice(0,1200));if(m.text().includes('Shader Error'))errors.push(m.text())}})
     page.on('pageerror',e=>{console.error(e.message);errors.push(e.message)})
     await page.route('**/conditions*',r=>r.fulfill({json:{clock:Date.parse(when),report:null}}))
     await page.addInitScript({content:'('+prime.toString()+')('+JSON.stringify(c)+')'})
-    console.log('Opening game');await page.goto(url)
+    console.log('Opening game');await page.goto(url+(phase==='legacy'?'&legacyFleet':''))
     await page.waitForFunction(()=>{
       if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
       return window.walk?.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
@@ -67,6 +74,15 @@ await withViewBuild(out,async root=>{
         writeFileSync(resolve(out,name+'-'+view+'.jpg'),Buffer.from(data.split(',')[1],'base64'))
       }
       return s
+    }
+    if(phases.length){
+      try{
+        await (await import('./migration.mjs')).checkWalk(page)
+        await (await import('./coverage.mjs')).checks(page,shot,advance,out,phase)
+        assert.deepEqual(errors,[])
+      }catch(e){console.error(phase,e);failures.push(e)}
+      finally{await browser.close()}
+      continue
     }
     if(recovery){
       const {checks}=await import('./recovery.mjs')
