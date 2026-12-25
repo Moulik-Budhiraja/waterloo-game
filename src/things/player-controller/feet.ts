@@ -2,7 +2,7 @@ import {Matrix4,Quaternion,Vector3,type Bone} from 'three'
 import {stepTop,stepWalk} from '../../arts-steps.ts'
 import type {Physics,Walker} from '../../physics.ts'
 import type {Person} from '../../people.ts'
-import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
+import type {PhysicsService,Pose} from '../physics-and-ragdoll/service.ts'
 import type {Support} from '../character-animation/feet.ts'
 import {sides,sole,type Side} from '../character-animation/rig.ts'
 import {reach} from '../character-animation/feet.ts'
@@ -29,7 +29,7 @@ export class SoleSupport {
     }
     this.support=undefined
   }
-  prepare(p:Walker&{fitSoles?:()=>void},phys:Physics,service:PhysicsService,q?:Floor){
+  prepare(p:Walker&{fitSoles?:()=>void},phys:Physics,service:PhysicsService,q?:Floor,shown?:Pose){
     p.fitSoles=undefined
     const feet=this.actor.feet
     if(!p.grounded||!q||feet.support&&feet.support!==this.support){this.clear();return}
@@ -49,8 +49,12 @@ export class SoleSupport {
     const revision=body?.revision??phys.plan.terrain.surfaces?.revision??0
     // Foot locks live in the same local frame as the rider. Reusing
     // world space here plants both shoes on the street under a bus.
-    const deck=body&&body.mode!=='static'?new Matrix4().makeRotationFromQuaternion(
-      new Quaternion().fromArray(body.orientation!)).setPosition(...body.position):undefined
+    const display=shown??body
+    const deck=display&&body&&body.mode!=='static'?new Matrix4().makeRotationFromQuaternion(
+      new Quaternion().fromArray(display.orientation!)).setPosition(...display.position):undefined
+    const toSolved=shown&&body&&deck?new Matrix4().makeRotationFromQuaternion(
+      new Quaternion().fromArray(body.orientation!)).setPosition(...body.position).multiply(deck.clone().invert()):undefined
+    const toDisplay=toSolved?.clone().invert()
     p.fitSoles=()=>{
       if(ceiling-y<1.94)this.fitCrown(ceiling)
       this.finish(!p.moving&&stone)
@@ -59,12 +63,16 @@ export class SoleSupport {
       let height=stone?stoneAt(x,z):undefined,normal:Vector3|undefined,part='steps',frame=identity
       if(height!==undefined)normal=new Vector3(0,1,0)
       else{
-        const face=service.ray([x,p.y+.25,z],[x,p.y-.25,z],{...solid,
+        const ray=(h:number)=>new Vector3(x,p.y+h,z).applyMatrix4(toSolved??identity).toArray()
+        const carried=toSolved&&service.ray(ray(.25),ray(-.25),{...solid,test:b=>b===q.hit?.body})[0]
+        const face=carried??service.ray([x,p.y+.25,z],[x,p.y-.25,z],{...solid,
           test:(b,id)=>b.owner!=='world'||id==='room'||q.terrain&&b.id.startsWith('terrain/')})[0]
         if(face){
-          if(!walkable(face.normal[1])&&!sliding)return
+          normal=new Vector3().fromArray(face.normal)
+          if(carried&&toDisplay)normal.transformDirection(toDisplay)
+          if(!walkable(normal.y)&&!sliding)return
           if(deck&&face.body===q.hit?.body)frame=deck
-          height=face.point[1];part=face.part;normal=new Vector3().fromArray(face.normal)
+          height=carried&&toDisplay?new Vector3(...face.point).applyMatrix4(toDisplay).y:face.point[1];part=face.part
         }else{
           height=phys.height(x,z);part='plan'
         }
@@ -119,11 +127,13 @@ export class SoleSupport {
       const {min:clearance,max}=gaps(ankle)
       if(lock){
         const pivot=offsets[lock.pivot],point=ankle.clone().add(pivot)
-        if(point.distanceTo(lock.point)<=.005&&clearance>=-.002&&(!rest||max<=.002))continue
+        const frame=this.support.probe(point.x,point.z,side)?.frame??identity
+        const target=lock.point.clone().applyMatrix4(frame)
+        if(point.distanceTo(target)<=.005&&clearance>=-.002&&(!rest||max<=.002))continue
         // A step under the other end of the shoe made the old pivot
         // unreachable. Seek the closest clear plant on the same stone.
         // At rest fit the whole shoe to the closest reachable tread.
-        const preferred=lock.point.clone().sub(pivot)
+        const preferred=target.sub(pivot)
         let planted=false
         for(let j=0;j<=30&&!planted;j++)for(const sign of [-1,1]){
           const at=preferred.clone().addScaledVector(lock.heading,sign*j*.01)
@@ -133,7 +143,7 @@ export class SoleSupport {
           const span=gaps(at)
           if(span.min<-.002||rest&&span.max>.002)continue
           if(!place(actor,side,at,pose))continue
-          feet.locks[side]={...lock,point:next}
+          feet.locks[side]={...lock,point:next.applyMatrix4(hit.frame.clone().invert())}
           planted=true;break
         }
         if(planted)continue

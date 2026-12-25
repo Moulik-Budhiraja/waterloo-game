@@ -5,14 +5,16 @@ import type {Handle,PhysicsService,Vec} from '../physics-and-ragdoll/service.ts'
 import type {Walker} from '../../physics.ts'
 import type {Candidate} from './step.ts'
 import {cast,span,type Posture} from './cast.ts'
+import {headingDelta} from '../moving-platform-riding/frame.ts'
 import {filter} from './support.ts'
 
 export type Anchor={body:Handle,local:Vec,velocity:Vec,position:Vec,orientation:[number,number,number,number],revision:number}
 export const feet=(p:Walker):Vec=>[p.x,p.y,p.z]
 const vec=(p:Walker)=>new V(p.x,p.y,p.z)
-export function anchor(body:Body,p:Walker):Anchor{
-  return {body:body.handle,local:vec(p).sub(body.p).applyQuaternion(body.q.clone().invert()).toArray(),
-    velocity:body.pointVelocity(vec(p)).toArray(),position:body.p.toArray(),orientation:body.q.toArray(),revision:body.revision}
+export function anchor(body:Body,p:Walker,sole=p.y):Anchor{
+  const point=vec(p).setY(sole)
+  return {body:body.handle,local:point.clone().sub(body.p).applyQuaternion(body.q.clone().invert()).toArray(),
+    velocity:body.pointVelocity(point).toArray(),position:body.p.toArray(),orientation:body.q.toArray(),revision:body.revision}
 }
 
 // Falls publishes world velocity. On standing up, keep only locomotion
@@ -52,6 +54,8 @@ function shorten({body:b,moving,seconds}:Drive,t:number,now:number){
 export class Moving {
   floor?:Body
   restage=false
+  yaw=0
+  private origin?:{p:V,q:Q}
   turn?:Q
   carried?:V
   stopped:{body:Handle,fraction:number}[]=[]
@@ -67,9 +71,14 @@ export class Moving {
       }else if(b.mobile&&b.group==='solid')this.props.push(b)
     }
   }
-  reserve(s:PhysicsService,p:Walker,q:Candidate,shape:Posture,now:number){
+  reserve(s:PhysicsService,p:Walker,q:Candidate,shape:Posture,now:number,assembly?:(body:Handle)=>string|undefined){
     const deck=this.drives.find(d=>d.body===this.floor)
     const start=vec(p),end=vec(q.p)
+    if(this.floor&&q.floor?.body===this.floor.handle&&q.p.grounded){
+      this.origin={p:this.floor.p.clone(),q:this.floor.q.clone()}
+      // Transform the material sole, never the world-up capsule offset.
+      if(q.ground&&!q.ground.edge)end.y=q.ground.sole
+    }
     const lift=span(shape)/2
     if(deck){
       const {body,moving,seconds}=deck
@@ -124,6 +133,23 @@ export class Moving {
         this.stopped.push({body:d.body.handle,fraction:t/d.seconds})
       }
     }
+    // Commit each registered companion at the same safe instant.
+    // Pick the earliest stop before writing any remaining trajectories.
+    if(assembly&&this.stopped.length){
+      const limits=new Map<string,number>()
+      for(const stop of this.stopped){
+        const key=assembly(stop.body),d=this.drives.find(d=>d.body.handle===stop.body)!
+        if(key)limits.set(key,Math.min(limits.get(key)??Infinity,stop.fraction*d.seconds))
+      }
+      for(const d of this.drives){
+        const key=assembly(d.body.handle),t=key&&limits.get(key)
+        if(typeof t!=='number'||t>=d.seconds)continue
+        shorten(d,t,now)
+        const stop=this.stopped.find(s=>s.body===d.body.handle)
+        if(stop)stop.fraction=t/d.seconds
+        else this.stopped.push({body:d.body.handle,fraction:t/d.seconds})
+      }
+    }
     // Only ordinary loose props use this trajectory. Rig, car and thrown
     // pairs have their own actual impact shapes and one damage decision.
     // Offer the unspent normal travel to the solver, once. It moves
@@ -141,10 +167,16 @@ export class Moving {
   }
   apply(q:Candidate){
     const p=q.p
+    if(this.origin&&this.floor&&q.ground&&p.grounded&&q.floor?.body===this.floor.handle){
+      this.turn=this.floor.q.clone().multiply(this.origin.q.clone().invert())
+      this.carried=vec(p)
+      if(!q.ground.edge)this.carried.y=q.ground.sole
+      this.carried.sub(this.origin.p).applyQuaternion(this.turn).add(this.floor.p)
+    }
     if(this.carried&&this.turn){
       const v=new V(p.vx,p.vy,p.vz).applyQuaternion(this.turn)
-      const f=new V(0,0,1).applyQuaternion(this.turn)
-      p.heading+=Math.atan2(f.x,f.z)
+      this.yaw=headingDelta(this.turn,p.heading)
+      p.heading+=this.yaw
       p.vx=v.x;p.vz=v.z;p.vy=v.y
       p.x=this.carried.x;p.y=this.carried.y;p.z=this.carried.z
     }

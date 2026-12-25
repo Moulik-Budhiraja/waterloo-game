@@ -66,6 +66,16 @@ export class PlayerController {
   private checkpoint?:{feet:Vec,level:number,region:string,revision:number,part:string,anchor?:Anchor}
   private shape:Posture=capsule
   private anchor?:Anchor
+  private riding?: (delta:number)=>void
+  private assembly?:(body:Anchor['body'])=>string|undefined
+  bindRiding(turn:(delta:number)=>void,assembly?:(body:Anchor['body'])=>string|undefined){
+    if(this.riding||this.stopped)throw Error('Unavailable riding binding')
+    this.assembly=assembly
+    this.riding=turn
+    return ()=>{if(this.riding===turn)this.assembly=this.riding=undefined}
+  }
+  get ridingPhysics(){return this.service}
+  private presentedDeck?:Moving['floor']
   private moving?:Moving
   private dynamic=false
   private profiles=new Profiles()
@@ -106,7 +116,7 @@ export class PlayerController {
     this.resolver?.reset?.()
     this.soles?.clear()
     this.generation++
-    this.proposals.clear();this.profiles.clear();this.anchor=this.moving=this.checkpoint=undefined
+    this.proposals.clear();this.profiles.clear();this.presentedDeck=this.anchor=this.moving=this.checkpoint=undefined
     this.shape=capsule;this.faulted=false;this.physical=false
     this.cancel()
     this.tick=this.service.tick
@@ -179,7 +189,7 @@ export class PlayerController {
         if(!this.before||!this.dynamic)return
         const now=(step-1)*dt
         this.moving=new Moving(bodies,this.before,now)
-        return this.moving.reserve(service,this.p,this.before,this.shape,now)
+        return this.moving.reserve(service,this.p,this.before,this.shape,now,this.assembly)
       },
       approveRise:(token,from,to,normal,low)=>this.approveRise(token,to,[from],normal,low)
     }
@@ -301,7 +311,8 @@ export class PlayerController {
     if(!this.valid(q,step))return
     this.faulted=false
     const deck=this.moving?.floor
-    this.anchor=deck&&q.floor?.body===deck.handle?anchor(deck,q.p):undefined
+    this.anchor=deck&&q.floor?.body===deck.handle?anchor(deck,q.p,q.ground?.sole):undefined
+    this.presentedDeck=this.anchor?deck:undefined
     this.previous=start
     this.path=q.contacts
     this.outgoing=q.outgoing
@@ -318,6 +329,10 @@ export class PlayerController {
     if(q.p.lastJump<0)this.buffered=0
     const {elapsed}=p
     Object.assign(p,q.p,{elapsed})
+    if(this.anchor&&this.moving?.yaw&&this.riding){
+      this.intent.yaw+=this.moving.yaw
+      this.riding(this.moving.yaw)
+    }
     if(q.landing?.hard){
       p.vy=q.landing.speed
       p.hardLanding?.(q.landing.origin-q.landing.floor,-q.landing.speed)
@@ -435,8 +450,13 @@ export class PlayerController {
     // A sliding shoe follows the plane but grants no gameplay support.
     const q=this.ground,offset=q&&!q.edge&&!q.flight?q.y-q.sole:0
     const pose=Object.assign(new Walker(),this.p,{x,y:y-offset,z,grounded:this.p.grounded||this.sliding})
-    this.soles?.prepare(pose,this.phys,this.service,this.ground)
+    this.soles?.prepare(pose,this.phys,this.service,this.ground,this.deckPose())
     return pose
+  }
+  deckPose(){
+    const deck=this.presentedDeck
+    if(deck&&deck.handle===this.anchor?.body&&deck.revision===this.anchor.revision)
+      return deck.interpolate(this.service.remaining)
   }
   interpolatedFeet():Vec{
     let from=this.previous,t=0
@@ -552,6 +572,9 @@ export class PlayerController {
     if(this.moving?.carried||this.moving?.floor){
       if(p.grounded){
         const floor=floorAt(this.phys,this.service,p)
+        if(this.moving.carried&&!floor.edge&&Math.abs(floor.sole-p.y)<1e-6){
+          p.y=at[1]=floor.y
+        }
         if(floor.hit?.body!==q.floor?.body||Math.abs(floor.y-p.y)>.001)return this.fault(at,'support changed')
         q.ground=floor;q.floor=floor.hit
       }
