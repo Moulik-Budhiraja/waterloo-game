@@ -14,7 +14,7 @@ export type Definition={
 }
 
 // Reproduced single-mesh shells. The compatibility catalogue has no independently
-// removable selectors for either file. Keep the opaque and pane batches intact.
+// removable selectors. Use the original batches with local masks at the door and trim seams.
 export const shells=immutable([
   {path:'assets/sedan.glb',sha256:'24dfaf9ea2e94dea3297c307a25f243ffefda7d1a919658d7388d84b9a188224'},
   {path:'assets/utility.glb',sha256:'5684aac37a35ea48251c8652d96e0c85e242f8e1e8bbb98da49db4b07f15e26d'}
@@ -26,7 +26,7 @@ export function roadRow(body:0|1):Definition{
   const row:Definition={version:1,model:['sedan','utility'][body],revision:1,owner:'vehicle-framework',
     family:'road',asset:shell.path,sha256:shell.sha256,units:'m',bounds:[2*half,roof,2*lengths[body]],
     source:{date:'2026-12-25',url:'https://github.com/Moulik-Budhiraja/waterloo-game/blob/main/tools/vehicles.py',
-      inferred:['passenger mirror','nominal mass','seat support']},
+      inferred:['passenger mirror','nominal mass','seat support','low beam socket','store capacity','pane and trim collision']},
     parts:[{key:'body',parent:null,mass:[1480,1980][body],...frame()}],sockets:[],wheels:[],places:[],passages:[]}
   const part=(key:string,parent='body',pose=frame())=>row.parts.push({key,parent,mass:0,...pose})
   const socket=(key:string,part:string,pose:Frame)=>row.sockets.push({key,part,...pose})
@@ -34,6 +34,7 @@ export function roadRow(body:0|1):Definition{
   for(const side of [-1,1]){
     const end=side<0?'left':'right',front='front-'+end
     for(const prefix of ['mirror','lamp-low','lamp-tail'])part(prefix+'-'+end)
+    socket('low-'+end,'lamp-low-'+end,frame(side*.624,[.73,.88][body],-lengths[body]-.02))
     for(const sign of [-1,1]){
       const at=(sign<0?'front-':'rear-')+end,wheel='wheel-'+at,r=[.337,.375][body]
       part('door-'+at)

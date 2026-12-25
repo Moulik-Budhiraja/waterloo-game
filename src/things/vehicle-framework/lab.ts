@@ -1,3 +1,5 @@
+import {trials} from './fixtures.ts'
+import type {DamageModel} from '../damage-model/model.ts'
 import {residents} from './residents.ts'
 import type {WebGLRenderer} from 'three'
 import type {Context} from '../feature-modules/index.ts'
@@ -11,7 +13,7 @@ type Game={
   terrain:{loadStart(x:number,z:number,r:number):Promise<unknown>},update(dt:number,snap?:boolean):void,
   render():void,renderer:WebGLRenderer
 }
-type Command='race'|'pane'|'floor'|'clear'|'retry'|'contact'|'stale'|'loss'|'release'|'reverse'|'duplicate'|'cycle'|'unsupported'|'abort'
+type Command='lamps'|'break'|'repeat'|'remove'|'probe'|'lens'|'tank'|'drain'|'fill'|'ignite'|'fail'|'engine'|'pedal'|'bumper'|'race'|'pane'|'floor'|'clear'|'retry'|'contact'|'stale'|'loss'|'release'|'reverse'|'duplicate'|'cycle'|'unsupported'|'abort'
 export const vehicleLabs=new WeakMap<object,ReturnType<typeof lab>>()
 export function installLab(ctx:Context,service:VehicleService,sync:()=>void){
   const api=lab(ctx,service,sync)
@@ -23,6 +25,7 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
   const {city,player:p,camera}=ctx,m=city.motors
   const game=()=> (window as unknown as {walk:Game}).walk
   let time=0,id='',ready=false
+  let trial:ReturnType<typeof trials>|undefined
   let fixture:ReturnType<typeof residents>|undefined
   const log:unknown[]=[]
   const queue:{t:number,input:Command}[]=[]
@@ -35,12 +38,16 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
     const walls=car.parking.walls
     const references=[...ctx.physics.outdoor.grid.cells.values()].flatMap(cell=>cell.filter(w=>walls.includes(w)))
     const draws=m.receivers[car.body].slice(0,m.parked[car.body]).filter(matrix=>matrix.equals(car.matrix)).length
-    return {time,unit,fixture:fixture?.read(),bounds:row.bounds,hinge:h&&service.socket(h,'hinge-front-left'),grants:city.state.data.keys.length,offer:city.open,driving:!!city.drive.car,draws,
+    return {time,unit,probe:trial&&service.probe(id),lock:car.parking.key,fixture:fixture?.read(),bounds:row.bounds,hinge:h&&service.socket(h,'hinge-front-left'),grants:city.state.data.keys.length,offer:city.open,driving:!!city.drive.car,draws,
       panes:m.panes[car.body].instanceMatrix===m.bins[car.body].instanceMatrix&&m.panes[car.body].count===m.bins[car.body].count,
       bodies:grid.length,walls:new Set(references).size,wallRefs:references.length,expectedWalls:walls.length,
       activity:city.activity?.read(),cash:city.state.data.cash,arm:game().chase.arm,y:p.y,modelRevision:service.definition('alternate')?.revision}
   }
   function command(input:Command){
+    if(['lamps','break','repeat','remove','probe','lens','tank','drain','fill','ignite','fail','engine','pedal','bumper'].includes(input)){
+      trial??=trials(id,service,ctx.get<DamageModel>('damage-model'))
+      return trial(input,time)
+    }
     if(['race','pane','floor','clear','retry','contact','stale','loss'].includes(input)){
       fixture??=residents(id,service.definition(service.read(id)!.model)!)
       return fixture.run(input)
@@ -87,14 +94,14 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
   }
   function dispose(){
     if(ready&&!ctx.signal.aborted){sync();game().clockQA.unpin()}
-    fixture=undefined;ready=false;queue.length=log.length=0
+    trial=fixture=undefined;ready=false;queue.length=log.length=0
   }
   return {snapshot,advance,dispose,trace:()=>structuredClone(log),
     async reset(pose:keyof typeof poses,preset='Clear'){
       dispose()
       const w=game(),[x,z,yaw,pitch]=poses[pose]
       w.freeze();ctx.controls.clear()
-      w.clockQA.pin(Date.parse('2026-06-16T16:00:00Z'),preset)
+      w.clockQA.pin(Date.parse(preset==='Snow'?'2026-12-15T02:00:00Z':'2026-06-16T16:00:00Z'),preset)
       w.chase.distance=4.85
       if(!await w.go(x,z,yaw,pitch))throw Error('Arrival failed')
       await w.terrain.loadStart(x,z,410)
@@ -125,6 +132,7 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
           camera.fov=72;camera.updateProjectionMatrix()
         }
         w.render()
+        if(w.renderer.getContext().isContextLost())throw Error('WebGL context lost')
         return w.renderer.domElement.toDataURL('image/jpeg',.94)
       }finally{camera.copy(saved);camera.updateMatrixWorld()}
     }}

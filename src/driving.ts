@@ -67,6 +67,7 @@ export class Driving {
     this.phys.bodies?.cars?.unstore(c)
     return true
   }
+  powered?:(c:Car)=>boolean
   operable?:(c:Car)=>boolean
   enter(c:Car,p:Walker,cam:Chase,authorize?:()=>boolean){
     if(this.car||!c.parking||this.operable&&!this.operable(c)||this.nearby(p,c)!==c)return false
@@ -127,6 +128,7 @@ export class Driving {
     p.elapsed+=dt
     p.vx=p.vz=0
     if(this.operable&&!this.operable(c))input={...input,forward:0,jump:true}
+    if(this.powered&&!this.powered(c)&&input.forward*this.speed>=0)input={...input,forward:0}
     if(input.jump)this.braking=true
     if(phys.bodies?.cars?.control(c,input))return
     const throttle=clamp(input.forward,-1,1),braking=this.braking||this.speed*throttle<0

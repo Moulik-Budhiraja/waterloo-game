@@ -30,9 +30,26 @@ export function resolve(row:Definition,key:string,root:Matrix4){
 }
 
 import {occupancy} from './occupancy.ts'
-export function createVehicles(){
+import type {DamageModel} from '../damage-model/model.ts'
+import {condition,refineHits,type Request} from './condition.ts'
+import {project} from './projection.ts'
+export function createVehicles(damage?:DamageModel,redraw=()=>{}){
+  const systems=new Map<string,ReturnType<typeof condition>>()
+  function refresh(id:string){
+    const u=units.get(id)
+    if(u?.car){project(u.car.matrix,systems.get(id),rows.get(u.model)!.bounds[2]/2);redraw()}
+  }
   const seats=occupancy()
   const rows=new Map<string,Definition>(),units=new Map<string,Unit>()
+  const removeHits=damage&&refineHits(damage,alias=>{
+    const p=placements.find(p=>p.alias===alias)
+    if(!p)return
+    const id=identity(p.source),unit=units.get(id)
+    if(!unit?.car)return
+    const [,roof,len]=rows.get(unit.model)!.bounds
+    return {id,matrix:unit.car.matrix,length:len/2,post:p.body?.159:.246,base:p.body?1.089:.944,roof,
+      bumper:systems.get(id)!.read().free.length===0}
+  })
   let closed=false
   function define(input:Definition,signal?:AbortSignal){
     signal?.throwIfAborted()
@@ -48,9 +65,10 @@ export function createVehicles(){
     if(!unit){
       unit={model:p.model,alias:p.alias,trim:handling(car),generation:0,leases:new Map()}
       units.set(id,unit)
+      if(damage)systems.set(id,condition(id,rows.get(p.model)!,unit.trim.mass,unit.trim.electric,damage,()=>refresh(id)))
     }
     if(unit.car&&unit.car!==car)throw Error(id+' conflicting body')
-    if(!unit.car){unit.car=car;unit.generation++}
+    if(!unit.car){unit.car=car;unit.generation++;if(systems.has(id))project(car.matrix,systems.get(id),rows.get(unit.model)!.bounds[2]/2)}
     const handle=unit.leases.get(page)??Object.freeze({id,page,generation:unit.generation})
     unit.leases.set(page,handle)
     return handle
@@ -59,13 +77,13 @@ export function createVehicles(){
     const unit=units.get(h.id)
     if(!unit||unit.leases.get(h.page)!==h)return false
     unit.leases.delete(h.page)
-    if(!unit.leases.size)unit.car=undefined
+    if(!unit.leases.size){if(unit.car)project(unit.car.matrix,undefined,0);unit.car=undefined}
     return true
   }
   function read(id:string){
     const u=units.get(id)
     if(!u)return null
-    return immutable({id,alias:u.alias,model:u.model,...seats.manifest(id),trim:{...u.trim},generation:u.generation,
+    return immutable({id,condition:systems.get(id)?.read(),alias:u.alias,model:u.model,...seats.manifest(id),trim:{...u.trim},generation:u.generation,
       presentation:u.car?'live':'unloaded',leases:[...u.leases.keys()].sort(),matrix:u.car?.matrix.toArray()})
   }
   function socket(h:Handle,key:string){
@@ -73,7 +91,15 @@ export function createVehicles(){
     return u?.car&&u.leases.get(h.page)===h?resolve(rows.get(u.model)!,key,u.car.matrix):null
   }
   return {...seats,define,definition:(model:string)=>rows.get(model)??null,attach,detach,read,socket,
+    powered:(id:string)=>systems.get(id)?.running()??true,
+    part:(id:string,key:string)=>systems.get(id)?.part(key)??null,
+    probe:(id:string)=>systems.get(id)?.probe(),
+    ray:(id:string,...args:Parameters<ReturnType<typeof condition>['ray']>)=>systems.get(id)?.ray(...args),
+    apply:(id:string,q:Request)=>systems.get(id)?.apply(q,units.get(id)?.car?.matrix),
     handle:(id:string,page:string)=>units.get(id)?.leases.get(page)??null,
-    dispose(){closed=true;seats.close();units.clear();rows.clear()}}
+    dispose(){closed=true;removeHits?.()
+      for(const u of units.values())if(u.car)project(u.car.matrix,undefined,0)
+      for(const c of systems.values())c.dispose()
+      systems.clear();seats.close();units.clear();rows.clear()}}
 }
 export type VehicleService=ReturnType<typeof createVehicles>

@@ -1,3 +1,4 @@
+import {mask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {clearPull,extract,canOpen,latch,opened,openPanel,openingStep} from './driver-contact.ts'
 import type {Reaction} from './encounters.ts'
@@ -53,6 +54,7 @@ export class Cabins {
     const age=this.exiting?time-this.exiting.start:this.returning?time-this.returning.start:this.elapsed(time)
     d.root.matrix.copy(driver.matrix);d.root.matrixWorldNeedsUpdate=true
     d.root.visible=true;d.paint.setHex(driver.coat)
+    d.conditionMask.copy(mask(driver.matrix))
     d.travel.fromArray(driver.suspension??[0,0,0,0])
     if(this.exiting){
       d.hinge.rotation.y=side*1.14*smooth(0,.34,age)*smooth(1.3,.92,age)
@@ -363,7 +365,7 @@ function opening(car:Car,motors:Motors,side:number){
   hinge.position.set(side*widths[k],0,-.92)
   root.add(hinge)
   const belt=[.944,1.089,.972,.917][k]
-  const paint=new Color(car.coat),travel=new Vector4(0,0,0,0)
+  const conditionMask=new Vector4(),paint=new Color(car.coat),travel=new Vector4(0,0,0,0)
   for(const leaf of [false,true])for(const glass of [false,true]){
     const geometry=(glass?motors.panes:motors.bins)[k].geometry
     const mat=new MeshPhongMaterial({side:DoubleSide,vertexColors:!glass,transparent:glass,
@@ -374,6 +376,7 @@ function opening(car:Car,motors:Motors,side:number){
       // The weather layer identifies the same motor geometry while the
       // door is open. Preserve its material ID and the solved wheel travel.
       const surface=glass?'':'flat varying float typeID; '
+      shader.uniforms.conditionMask={value:conditionMask}
       shader.uniforms.travel={value:travel}
       shader.uniforms.coat={value:paint}
       shader.uniforms.belt={value:belt}
@@ -387,8 +390,9 @@ function opening(car:Car,motors:Motors,side:number){
           }
         `))
         .replace('#include <color_vertex>','#include <color_vertex>\n'+(glass?'':'if (_surface==1.) vColor.rgb*=coat;'))
-      shader.fragmentShader=surface+'varying vec3 panelPos; uniform float belt,roof;\n'+shader.fragmentShader
+      shader.fragmentShader=surface+'varying vec3 panelPos; uniform vec4 conditionMask; uniform float belt,roof;\n'+shader.fragmentShader
         .replace('#include <clipping_planes_fragment>',`
+          ${glass?paneCut:bumperCut}
           vec3 q=panelPos;
           float top=smoothstep(belt,roof,q.y);
           bool door=q.x*${side.toFixed(1)}>.53 && q.y>.22 && q.y<roof && q.z<.18 && q.z>-.92+.53*top;
@@ -399,5 +403,5 @@ function opening(car:Car,motors:Motors,side:number){
     if(leaf)part.position.copy(hinge.position).negate()
     ;(leaf?hinge:root).add(part)
   }
-  return {root,hinge,paint,travel}
+  return {root,hinge,paint,travel,conditionMask}
 }

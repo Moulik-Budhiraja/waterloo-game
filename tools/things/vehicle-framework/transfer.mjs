@@ -34,6 +34,9 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
+    const conditions=process.argv.includes('--condition')
+    const states={}
+    for(const phase of conditions?['winter','sedan']:['transfer']){
     browser=await chromium.launch({executablePath:chromium.executablePath(),args:['--disable-gpu-watchdog','--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
     const errors=[]
@@ -51,7 +54,6 @@ await withViewBuild(out,async root=>{
     const reset=()=>page.evaluate(()=>walk.vehicleLab.reset('A'))
     const advance=n=>page.evaluate(n=>walk.vehicleLab.advance(n),n)
     const tap=async(key,hold=.05)=>{await page.keyboard.down(key);await advance(hold);await page.keyboard.up(key);await advance(.05)}
-    const states={}
     async function shot(name){
       const s=states[name]=await page.evaluate(()=>{
         const {vehicleLab:l,cabins}=walk
@@ -64,6 +66,13 @@ await withViewBuild(out,async root=>{
         writeFileSync(resolve(out,name+'-'+view+'.jpg'),Buffer.from(data.split(',')[1],'base64'))
       }
       return s
+    }
+    if(conditions){
+      const {checks}=await import('./condition.mjs')
+      await checks(page,shot,tap,advance,out,phase)
+      assert.deepEqual(errors,[])
+      await browser.close()
+      continue
     }
     for(const barrier of process.argv.includes('--road-only')?[]:['pane','floor']){
       await reset();await shot(barrier+'Start')
@@ -110,5 +119,6 @@ await withViewBuild(out,async root=>{
     const parked=await shot('parked')
     assert(!parked.driving&&parked.bodies===1&&!parked.unit.held.length&&!parked.unit.occupants.length)
     assert.deepEqual(errors,[])
+    }
   }finally{await browser?.close();server.kill()}
 })

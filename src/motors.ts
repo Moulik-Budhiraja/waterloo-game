@@ -1,3 +1,4 @@
+import {mask,intact,parkedLights,filterLights,writeMask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import type {Driver} from './traffic.ts'
@@ -43,8 +44,8 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
   body.onBeforeCompile=s=>{
     s.uniforms.street={value:reflection}
     Object.assign(s.uniforms,{night,rain,sun})
-    const vars='varying vec3 wn,wp; flat varying float typeID; varying vec4 lamps; flat varying float roadWet;\n'
-    s.vertexShader='attribute float _wet; attribute float _surface; attribute vec2 _axle; attribute vec4 _cruise; attribute vec4 _travel;\n'+vars+s.vertexShader
+    const vars='flat varying vec4 conditionMask; varying vec3 panelPos; varying vec3 wn,wp; flat varying float typeID; varying vec4 lamps; flat varying float roadWet;\n'
+    s.vertexShader='attribute vec4 _condition; attribute float _wet; attribute float _surface; attribute vec2 _axle; attribute vec4 _cruise; attribute vec4 _travel;\n'+vars+s.vertexShader
       .replace('#include <beginnormal_vertex>',`
         #include <beginnormal_vertex>
         mat2 rolling=mat2(_cruise.x,_cruise.y,-_cruise.y,_cruise.x);
@@ -57,7 +58,7 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
           vec2 pairTravel=_axle.y<0.?_travel.xy:_travel.zw;
           transformed.y+=position.x<0.?pairTravel.x:pairTravel.y;
         }
-        roadWet=_wet;
+        roadWet=_wet;conditionMask=_condition;panelPos=position;
         lamps=vec4(step(.5,_cruise.z),step(.0,position.z),max(0.,_cruise.z-1.),step(.22,position.x*_cruise.w));
       `)
       .replace('#include <color_vertex>',T.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;','if(_surface==1.)vColor.xyz*=instanceColor.xyz;'))
@@ -67,6 +68,7 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
         #include <project_vertex>`)
     s.fragmentShader=vars+'uniform samplerCube street; uniform float night,rain; uniform vec3 sun;\n'+s.fragmentShader
       .replace('#include <opaque_fragment>',`
+      ${bumperCut}
       if(typeID>0.){
         float coating=roadWet<0.?rain:roadWet;
         vec3 n=normalize(wn),viewDir=normalize(cameraPosition-wp);
@@ -84,18 +86,20 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
         }else {
             outgoingLight+=diffuseColor.rgb*.23*(1.-night)+reflection*(.19+fr*.44);
             if(typeID==4.){
+              float overrideLow=panelPos.z<0.?(panelPos.x<0.?conditionMask.x:conditionMask.y):0.;
+              float enabled=overrideLow<0.?0.:max(lamps.x,overrideLow);
               // Night tails and brake lights occupy the red lenses. The
               // white front strips switch from DRL to a brighter low beam.
               #ifdef NIGHT_LIGHTS
               vec3 front=nightLens(wp,4,.85).rgb*smoothstep(.18,.56,diffuseColor.b)*2.88;
               vec3 back=nightLens(wp,5,.85).rgb*3.137;
-              outgoingLight+=lamps.x*mix(front,back,lamps.y)+3.38*lamps.w*nightLens(wp,6,.85).rgb;
+              outgoingLight+=enabled*mix(front,back,lamps.y)+3.38*lamps.w*nightLens(wp,6,.85).rgb;
               #else
-              float low=max(smoothstep(.03,.67,night),smoothstep(.13,.73,coating));
+              float low=max(overrideLow,max(smoothstep(.03,.67,night),smoothstep(.13,.73,coating)));
               float white=smoothstep(.18,.56,diffuseColor.b);
               vec3 front=vec3(.957,.962,1.)*white*(.45+2.43*low);
               vec3 back=vec3(.727,.015,.004)*low+vec3(2.41,.037,.009)*lamps.z;
-              outgoingLight+=lamps.x*mix(front,back,lamps.y);
+              outgoingLight+=enabled*mix(front,back,lamps.y);
               outgoingLight+=vec3(3.38,.822,.018)*lamps.w;
               #endif
             }
@@ -190,8 +194,15 @@ export class Motors {
     this.group.add(this.shade)
     const glazing=new T.MeshPhongMaterial({color:0x7190a0,transparent:true,opacity:.245,depthWrite:false,
       side:T.DoubleSide,envMap:target.texture,reflectivity:.32,combine:T.MixOperation})
+    glazing.onBeforeCompile=s=>{
+      const vars='flat varying vec4 conditionMask; varying vec3 panelPos;\n'
+      s.vertexShader=vars+'attribute vec4 _condition;\n'+s.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nconditionMask=_condition;panelPos=position;')
+      s.fragmentShader=vars+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n'+paneCut)
+    }
     for(let i=0;i<8;i++){
       const batch=new T.InstancedMesh(i<4?models[i]:distant(i%4),mat,i<4?136:468)
+      batch.geometry.setAttribute('_condition',new T.InstancedBufferAttribute(new Float32Array(batch.instanceMatrix.count*4),4))
       if(i<4){
         const g=batch.geometry,surface=g.getAttribute('_surface'),index=g.index
         const panes:number[]=[],opaque:number[]=[]
@@ -202,7 +213,7 @@ export class Motors {
         }
         const glass=new T.BufferGeometry()
         for(const name of ['position','normal'])glass.setAttribute(name,g.getAttribute(name))
-        glass.setIndex(panes);g.setIndex(opaque)
+        glass.setAttribute('_condition',g.getAttribute('_condition'));glass.setIndex(panes);g.setIndex(opaque)
         const panel=new T.InstancedMesh(glass,glazing,batch.instanceMatrix.count)
         panel.instanceMatrix=batch.instanceMatrix;panel.frustumCulled=false;panel.count=0
         this.group.add(panel);this.panes.push(panel)
@@ -215,7 +226,9 @@ export class Motors {
     }
     for(const car of cars)this.map.add(car,car.x,car.z)
   }
+  private lit:Car[]=[]
   update(x:number,z:number) {
+    this.lit.length=0
     const color=new T.Color()
     for(const b of this.bins)b.count=0
     this.shade.count=0
@@ -228,11 +241,14 @@ export class Motors {
     many.sort((a,b)=>a.d-b.d)
     this.near=0
     for(const {car,d} of many){
-      const detail=d<43**2&&this.near<78
+      const state=mask(car.matrix)
+      const detail=state!==intact||d<43**2&&this.near<78
       if(detail)this.near++
       const m=this.bins[car.body+(detail?0:4)]
       if(m.count>=m.instanceMatrix.count)continue
       this.receivers[car.body+(detail?0:4)][m.count]=car.matrix
+      writeMask(m.geometry.getAttribute('_condition') as T.InstancedBufferAttribute,m.count,car.matrix)
+      if(state.x>0||state.y>0)this.lit.push(car)
       m.setColorAt(m.count,color.setHex(car.coat))
       const travel=m.geometry.getAttribute('_travel') as T.InstancedBufferAttribute
       travel.setXYZW(m.count,...(car.suspension??[0,0,0,0] as const))
@@ -270,20 +286,24 @@ export class Motors {
     const beams=this.beams
     beams?.begin(this.night.value,this.rain.value)
     const flash=(d:RoadCar)=>(time+d.priority)% .846<.42?d.blinker:0
+    if(beams?.shared)for(const car of this.lit)parkedLights(beams.shared,car)
     if(beams?.shared)for(const d of population){
       // An open frame carries no lamps.
       if(d.build)continue
       const distance=Math.hypot(x-d.x,z-d.z)
+      const first=beams.shared.rows.length
       beams.vehicle(d,distance,flash(d),d===this.occupied&&this.coating>=0?this.coating:this.rain.value)
+      filterLights(beams.shared,first,d.matrix)
     }
     for(let i=0;i<8;i++)this.bins[i].count=this.parked[i]
     for(const d of cars){
       if(d.build)continue
-      const rr=(x-d.x)**2+(z-d.z)**2,i=d.body+(rr<69**2?0:4)
+      const rr=(x-d.x)**2+(z-d.z)**2,i=d.body+(rr<69**2||mask(d.matrix)!==intact?0:4)
       const b=this.bins[i]
       if(b.count===b.instanceMatrix.count)continue
       const signal=flash(d)
       const n=b.count++
+      writeMask(b.geometry.getAttribute('_condition') as T.InstancedBufferAttribute,n,d.matrix)
       this.receivers[i][n]=d.matrix
       const wet=b.geometry.getAttribute('_wet') as T.InstancedBufferAttribute
       const travel=b.geometry.getAttribute('_travel') as T.InstancedBufferAttribute
