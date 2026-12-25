@@ -23,6 +23,8 @@ const routes={
   'transit.tone':['interface',null,'transit'],
   'elevator.tone':['effects',null,'elevator'],
   'door.tone':['effects',null,'door'],
+  'coach.bell':['effects',null,'transit'],
+  'coach.reader':['effects',null,'validation'],
   'ring.shot':['effects',null,'bell'],
   'offer.read':['effects','Player turning a page'],
   'offer.consume':['effects','Player eating or drinking'],
@@ -159,6 +161,8 @@ export function classify(file,source){
     if(!['tone','piano','shot','channel'].includes(call))return
     if(call==='channel'&&file!=='src/sound.ts'&&!/\basset\b/.test(args.join()))return
     let route
+    if(file==='src/things/grt-bus-fleet/controls.ts'&&call==='tone'&&args[0]==='880')route='coach.bell'
+    if(file==='src/things/grt-bus-fleet/validator.ts'&&call==='tone'&&args[5]==='pad.center')route='coach.reader'
     for(let p=node.parent;p&&!route;p=p.parent){
       if(file==='src/sound.ts'){
         if(ts.isMethodDeclaration(p))route=p.name.text+'.'+call

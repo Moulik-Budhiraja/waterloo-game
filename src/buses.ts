@@ -270,7 +270,7 @@ function movingCoach(site:CampusProps,t:Trip){
     fallback.add(obj)
     return {obj,d}
   })
-  let distance=0,folds=0
+  let distance=0,folds=0,rearShut=false
   site.route13=(shift,p,seat)=>{
     const now=shift.now,service=shift.service()
     let i=service.length
@@ -287,6 +287,7 @@ function movingCoach(site:CampusProps,t:Trip){
     const equipment=accessDecks.get(t)
     if(equipment){
       const a=equipment.read()
+      if(equipment.site.automatic)equipment.site.manualRear=moving&&distance>=23&&!!shift.aboard
       shift.capacity=a.capacity
       if(equipment.site.automatic&&shut&&a.open&&!a.deploy)equipment.operate('close')
       // A clock jump can request motion, but never complete a stroke.
@@ -297,7 +298,9 @@ function movingCoach(site:CampusProps,t:Trip){
     const d=23*(1-Math.cos(Math.PI*seconds/10))/2
     const banks=equipment?.banks
     const mask=(banks?.left.fraction===1?1:0)+(banks?.right.fraction===1?2:0)
-    if(distance===d&&t.closed===shut&&folds===mask)return
+    const rearClosed=shut||!!equipment&&equipment.read().rearDoor!==1
+    if(distance===d&&t.closed===shut&&folds===mask&&rearShut===rearClosed)return
+    rearShut=rearClosed
     folds=mask
     distance=d
     t.closed=shut
@@ -338,8 +341,8 @@ function movingCoach(site:CampusProps,t:Trip){
         w.r,w.base+offset.y,w.top+offset.y,w.camera))
     }
     for(const {obj,d} of doors){
-      obj.visible=shut
-      if(shut)owned.add(bounds.line(local(a,b,angle,d-span/2,1.274),local(a,b,angle,d+span/2,1.274),.04,height,height+2.3))
+      obj.visible=d<0?rearShut:shut
+      if(obj.visible)owned.add(bounds.line(local(a,b,angle,d-span/2,1.274),local(a,b,angle,d+span/2,1.274),.04,height,height+2.3))
     }
   }
 }

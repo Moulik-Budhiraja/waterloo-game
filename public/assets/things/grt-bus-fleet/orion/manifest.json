@@ -17,7 +17,7 @@
   "inputs": [
     {
       "path": "../coach.py",
-      "sha256": "9759c39d6dce071a20899a4665a1c13d3c7368ff9282ae24573723cdd119a4e9"
+      "sha256": "4446ff2e4805edc2245cfd18d2d1317d2878c35b3890cd3e69774883c4febc0d"
     }
   ],
   "sources": [
@@ -1446,9 +1446,9 @@
   "clips": [],
   "files": {
     "orion-l0.glb": {
-      "sha256": "b6b55b125efe80130a9b7c803d89f07c834216140849f6226a77054454f70b74",
-      "canonical": "8cd4eba0948e79ca121088617a0569caca7b86a38797e457dcdc535f01f36af2",
-      "bytes": 699172,
+      "sha256": "f6833c1c1367833f9e062533e51cacefa095a892da13e479b14c56c568975d3d",
+      "canonical": "ddc40507f04663ab60c4b5e5c503c1a7f1aedc18f4d5a132fb1f59d61dc6a51f",
+      "bytes": 708412,
       "textureBytes": 0,
       "dimensions": [
         3.2399569749832153,
@@ -1458,14 +1458,14 @@
       "contacts": [],
       "parts": {
         "body": {
-          "triangles": 5936,
+          "triangles": 6068,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "body",
               "first": 0,
-              "count": 17808
+              "count": 18204
             }
           ]
         },
@@ -1482,14 +1482,14 @@
           ]
         },
         "doors": {
-          "triangles": 540,
+          "triangles": 504,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 1620
+              "count": 1512
             }
           ]
         },
@@ -1518,25 +1518,25 @@
           ]
         },
         "display": {
-          "triangles": 120,
+          "triangles": 156,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "display",
               "first": 0,
-              "count": 360
+              "count": 468
             }
           ]
         }
       },
-      "triangles": 10436,
+      "triangles": 10568,
       "colourDraws": 6
     },
     "orion-l1.glb": {
-      "sha256": "74cba6e3f2f10bdbb40ff489bf9df8728acc63d718095425562409a5b1690fb9",
-      "canonical": "9e39535e47078412dc1c9ded22ca8ea7b061f099b07ceaa1ba7046262533030b",
-      "bytes": 571012,
+      "sha256": "2cadd7c5a398246d41a621c38be4b64335c969f9dc178bd90148a5fc3cd85ba7",
+      "canonical": "eefce283fb4ea83cedb8e67eefe55a7d72b57b874f5aad56bd269236767857f1",
+      "bytes": 580252,
       "textureBytes": 0,
       "dimensions": [
         3.2399569749832153,
@@ -1546,14 +1546,14 @@
       "contacts": [],
       "parts": {
         "body": {
-          "triangles": 5936,
+          "triangles": 6068,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "body",
               "first": 0,
-              "count": 17808
+              "count": 18204
             }
           ]
         },
@@ -1570,14 +1570,14 @@
           ]
         },
         "doors": {
-          "triangles": 540,
+          "triangles": 504,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 1620
+              "count": 1512
             }
           ]
         },
@@ -1606,19 +1606,19 @@
           ]
         },
         "display": {
-          "triangles": 120,
+          "triangles": 156,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "display",
               "first": 0,
-              "count": 360
+              "count": 468
             }
           ]
         }
       },
-      "triangles": 8276,
+      "triangles": 8408,
       "colourDraws": 6
     },
     "orion-l2.glb": {
@@ -1712,7 +1712,7 @@
   },
   "peak": {
     "orion": {
-      "triangles": 5601440,
+      "triangles": 5670080,
       "colourDraws": 4680,
       "shadowDraws": 4680,
       "uniqueTextureBytes": 0,

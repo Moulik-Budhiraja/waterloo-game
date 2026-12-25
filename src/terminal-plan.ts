@@ -106,7 +106,7 @@ function busLevel(x:number,z:number,near:number,ceiling:boolean){
     if(ceiling)return t.y+2.958-dip
     const h=t.y+busAisle(t.go,u)+(fittedCoaches.has(t)?.097:0)-dip
     if(v<=1.05||access?.ramp===1&&u>4.7)return h
-    if(!t.closed&&t.doors.some(a=>Math.abs(u-a)<t.span/2)){
+    if(!t.closed&&t.doors.some(a=>(a>=0||!access||access.rearDoor===1)&&Math.abs(u-a)<t.span/2)){
       const [a,b]=busway.uv(x,z),deck=busway.y(a,b)+.16
       return h+clamp((v-1.05)/.796,0,1)*(deck-h)
     }

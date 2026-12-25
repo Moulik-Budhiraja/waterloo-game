@@ -142,6 +142,7 @@ export class Shift {
       this.declinedUntil=this.now+3
       return false
     }
+    this.declinedUntil=0
     r.ticket=this.aboard
     this.city?.record(words('ion.history.route-13-transfer-with-pass'))
     r.stage=5

@@ -143,7 +143,11 @@ def build(level):
             for j in [-1,1]:box(u+j*.266,v,z,.042,.066,2.1,seal,'doors')
             for y in [.432,1.16,2.382]:box(u,v,y,.574,.064,.148,seal,'doors')
             box(u,v,z,.512,.026,1.871,'567583','doors')
-            if near:box(u-.21,v-.036,1.411,.022,.022,.71,yellow,'doors')
+            if near and u<0 and u>-1.551:
+                if model in ['hev','lfse']:
+                    box(u,v-.047,1.411,.14,.038,.12,seal,'doors')
+                    box(u,v-.068,1.411,.061,.008,.049,aqua,'doors')
+                else:box(u,v-.046,1.411,.047,.028,.71,yellow,'doors')
         if key.startswith('seat-') or key=='driver':
             a=math.pi/2-s['angle'] if key!='driver' else 0
             fold=.08<u<2.04 and abs(v)>.9
@@ -200,8 +204,17 @@ def build(level):
                 box(-.54+j*.76,k*.376,1.986,.137,.032,.03,yellow)
             box(1.064,k*.79,.361,1.65,.76,.008,blue)
             box(1.96,k*.79,1.11,.091,.41,.65,seal)
-        box(4.823,.7045,.842,.14,.15,.971,seal)
-        box(4.823,.7045,1.31,.19,.226,.175,aqua)
+            for left,right,floor in [(-5.44,-3.10,.87),(-.91,4.45,.356)]:
+                box((left+right)/2,k*1.186,floor+.95,right-left,.022,.045,yellow)
+                box((left+right)/2,k*1.174,floor+1.05,right-left,.013,.013,yellow)
+            box(1.83,k*.56,1.156,.045,.109,.104,'c82535')
+        # Passenger matrix, cab telltale and exit permission lamp
+        box(4.32,0,2.386,.058,1.52,.194,seal)
+        box(4.289,0,2.386,.006,1.48,.165,seal,'display')
+        box(5.284,-.644,1.322,.035,.127,.061,'ab1427','display')
+        box(-1.551,w-.11,2.525,.292,.051,.085,'15884f','display')
+        box(4.823,.7045,.922,.14,.15,1.142,seal)
+        box(4.823,.7045,1.526,.19,.226,.175,aqua)
         box(5.563,-.682,.808,.478,1.081,.917,grey)
         for i in range(4):
             box(5.461,-.437+i*.071,1.269,.098,.056,.037,['cb3730',yellow,blue,aqua][i])

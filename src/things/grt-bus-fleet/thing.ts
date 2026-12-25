@@ -1,8 +1,11 @@
+import {bindCabin} from './controls.ts'
+import type {Operation,CallEvent} from './cabin.ts'
 import type {VehicleAudio} from '../vehicle-audio/index.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {VehicleService} from '../vehicle-framework/index.ts'
 import {hosts} from '../vehicle-framework/providers.ts'
 import {vehicleId} from '../vehicle-framework/carrier.ts'
+import {validator} from './validator.ts'
 import {parts} from '../reach-and-press/fit.ts'
 import {caption} from '../localized-text-system/controls.ts'
 import {fixed} from '../localized-text-system/screen.ts'
@@ -14,11 +17,11 @@ import {stands,flipParts} from './stand.ts'
 import {stage,type Coach} from './coach.ts'
 import {carrier,variants,type Variant,type Assignment} from './index.ts'
 
-type Command={action?:Control,side?:"left"|"right",device?:{width:number,length:number,kg:number},cube?:boolean,occupied?:boolean,duplicate?:boolean,destination?:Assignment,broken?:string,delta?:number,buffer?:boolean,restart?:boolean,speed?:number,lights?:boolean,circuit?:boolean}
+type Command={cabin?:Operation,action?:Control,side?:"left"|"right",device?:{width:number,length:number,kg:number},cube?:boolean,occupied?:boolean,duplicate?:boolean,destination?:Assignment,broken?:string,delta?:number,buffer?:boolean,restart?:boolean,speed?:number,lights?:boolean,circuit?:boolean}
 type Game={freeze():void,go(x:number,z:number,a:number,p:number):Promise<boolean>,clockQA:{pin(t:number,s:string):void},update(dt:number,snap?:boolean):void,render():void}
 export const labs=new WeakMap<object,unknown>()
 export default {
-  id:'grt-bus-fleet',requires:['vehicle-framework','asset-pipeline','vehicle-audio'],
+  id:'grt-bus-fleet',requires:['vehicle-framework','asset-pipeline','vehicle-audio','interaction-arbitration','reach-and-press','inventory-and-ownership'],
   async setup(ctx){
     const service=ctx.get<VehicleService>('vehicle-framework')
     const host=hosts.get(ctx.city)
@@ -39,12 +42,13 @@ export default {
         const part=parts.get(q)
         if(part){
           if(q.route13){
-            // Preserve the approach trigger. Move contact to the aisle face
-            // of the exported head, 1.31 above datum at v=.7045-.113.
+            // The upright pad faces the boarding stream across the entrance.
             const dir=Math.sign(d)
-            part.center.x-=dir*.113*Math.sin(t.angle)
-            part.center.z-=dir*.113*Math.cos(t.angle)
-            part.center.y+=dir*(1.31-.259-1.107)
+            part.yaw=t.angle+(dir>0?Math.PI/2:Math.PI)
+            part.center.x+=dir*.095*Math.cos(t.angle)
+            part.center.z-=dir*.095*Math.sin(t.angle)
+            part.center.y+=dir*(1.526-.259-1.107)
+            part.face?.makeRotationY(part.yaw)
           }else part.center.y+=d
           part.face?.setPosition(part.center)
         }
@@ -108,6 +112,9 @@ export default {
         await swap(t,t.stop===1260?'lfs-express':t.stop===1078?'xd40':'lfs')
       }catch(e){if(!ctx.signal.aborted)console.warn('GRT legacy fallback',t.stop,e)}
     }))
+    const reader=rows.get(route13)?.points.find(q=>q.route13)
+    const tickCabin=bindCabin(ctx,()=>lab?undefined:live.get(route13))
+    const checkTap=validator(ctx,reader,()=>!lab&&live.has(route13))
     // A rider can signal from beside the swept space before boarding.
     // Keep the existing shift operator bindings separate from this stand.
     const [sx,sz]=coords(route13.x,route13.z,route13.angle,5.278,1.48)
@@ -133,13 +140,13 @@ export default {
     }
     function snapshot(){
       const c=active(),a=c.asset
-      return {time,access:c.equipment.read(),model:a.model,number:a.number,bodies:rows.get(route13)!.parent.children.filter(o=>o.name.startsWith('GRT ')).length,
+      return {time,cabin:c.passengers.read(),signals:c.passengers.events,access:c.equipment.read(),model:a.model,number:a.number,bodies:rows.get(route13)!.parent.children.filter(o=>o.name.startsWith('GRT ')).length,
         drivers:c.unit.read().occupants.length,sign:c.sign.read(time),power:c.motor.read(speed),cost:c.cost,lights,
         wheels:c.row.wheels,places:c.row.places.length,doors:c.row.passages,dimensions:a.levels[0].bounds}
     }
     function draw(){
       adjust(route13,active().equipment.read().knee)
-      rider?.project(active().body,active().equipment,time)
+      rider?.project(active().body,active().equipment,time,active())
       active().syncCoach(time,ctx.clock.current().up<0,lights)
     }
     function cue(){
@@ -151,6 +158,7 @@ export default {
       if(!lab)throw Error('Reset the coach first')
       const c=active()
       const eq=c.equipment
+      if(cmd.cabin&&!c.passengers.operate(cmd.cabin))return false
       if(cmd.cube!==undefined){
         eq.boxes.length=0
         if(cmd.cube)eq.boxes.push({u:5.278,...eq.tip(.5),du:.1,dv:.1,dh:.1})
@@ -160,7 +168,10 @@ export default {
       if(cmd.duplicate!==undefined){
         try{carrier(c.asset,cmd.duplicate)}catch(e){events.push({time,error:String(e)});return false}
       }
-      if(cmd.destination&&!c.sign.set(cmd.destination,time))return false
+      if(cmd.destination){
+        if(!c.sign.set(cmd.destination,time))return false
+        c.passengers.announce(cmd.destination.run,c.sign.read(time).next)
+      }
       if(cmd.circuit!==undefined)c.sign.circuit(cmd.circuit)
       if(cmd.broken)c.sign.lens(cmd.broken,false)
       if(cmd.lights!==undefined)lights=cmd.lights
@@ -174,8 +185,9 @@ export default {
     function at(to:number,cmd?:Command){
       if(!Number.isFinite(to)||to<time)throw Error('Invalid coach time')
       if(to-time>3600)throw Error('Use clockQA for schedule jumps')
-      while(time+.05<to){active().equipment.tick(.05);time+=.05;draw()}
+      while(time+.05<to){active().equipment.tick(.05);active().passengers.tick(.05);time+=.05;draw()}
       active().equipment.tick(to-time)
+      active().passengers.tick(to-time)
       time=to
       draw()
       return cmd?fixture(cmd):snapshot()
@@ -183,7 +195,7 @@ export default {
     const game=()=>(window as unknown as {walk:Game}).walk
     const qa={
       variants,record:snapshot,fixture,at,trace:()=>structuredClone(events),wait:(seconds:number)=>at(time+seconds),
-      async reset(model:Variant='lfs',last=false,sky='Clear',setup:'high'|'open'|'bank'='high'){
+      async reset(model:Variant='lfs',last=false,sky='Clear',setup:'high'|'open'|'bank'|'low'='high'){
         const w=game()
         w.freeze()
         ctx.controls.clear()
@@ -196,7 +208,7 @@ export default {
         lab=true;time=speed=0;lights=true;events.length=0
         w.update(0,true)
         const eq=active().equipment
-        if(setup!=='high'){eq.operate(setup==='open'?'open':'fold');eq.tick(1.5)}
+        if(setup!=='high'){eq.operate(setup==='open'?'open':setup==='low'?'lower':'fold');eq.tick(1.5)}
         draw();cue();w.render()
         return snapshot()
       },
@@ -223,8 +235,17 @@ export default {
     return {service:{
       doorState:(t:Layover)=>live.get(t)?.equipment.read(),
       operate:(t:Layover,cmd:Control,side?:'left'|'right')=>live.get(t)?.equipment.operate(cmd,side)??false,
-      profile:(t:Layover)=>live.get(t)?.row,setDestination:(t:Layover,a:Assignment)=>live.get(t)?.sign.set(a,elapsed)},
+      subscribe:(t:Layover,fn:(event:CallEvent)=>void)=>live.get(t)?.passengers.subscribe(fn),
+      occupancy:(t:Layover)=>live.get(t)?.passengers.read(),
+      passenger:(t:Layover,op:Operation)=>live.get(t)?.passengers.operate(op),
+      profile:(t:Layover)=>live.get(t)?.row,setDestination:(t:Layover,a:Assignment)=>{
+        const c=live.get(t)
+        if(!c?.sign.set(a,elapsed))return false
+        c.passengers.announce(a.run,c.sign.read(elapsed).next)
+        return true
+      }},
       update({dt,local}){
+        checkTap()
         elapsed+=dt
         for(const [t,c] of live){
           if(t===route13&&lab){signal.radius=-1;draw();continue}
@@ -249,6 +270,19 @@ export default {
             if(a.deploy&&!host.transit.shift?.boarding()&&clear&&!a.blocked)eq.operate('stow')
           }
           eq.tick(dt)
+          if(t===route13){
+            const shift=host.transit.shift,seat=ctx.city.life.seat?.point
+            const i=rows.get(t)!.points.filter(q=>q.seat!==undefined).findIndex(q=>q===seat)
+            c.passengers.place('player',shift?.aboard?(i<0?'stand-8':'seat-'+i):'')
+            for(const side of ['left','right'] as const)eq.banks[side].occupied=!!seat&&flipParts.get(seat)===side
+            const arrived=host.site.coachGroup.position.length()>=23
+            const a=eq.read()
+            if(arrived&&shift?.aboard&&a.knee===1&&!a.rearDoor&&!a.released)
+              c.passengers.operate({green:true})
+            if(!arrived)c.passengers.operate({green:false})
+            tickCabin(c,dt)
+          }
+          else c.passengers.tick(dt)
           adjust(t,eq.read().knee)
           c.syncCoach(elapsed,local.up<0)
           if(t===route13&&dt>0){

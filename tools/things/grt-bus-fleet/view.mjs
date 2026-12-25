@@ -52,6 +52,9 @@ await withViewBuild(out,async root=>{
       const details=await page.evaluate(view=>{
         const w=walk,c=w.chase.camera,o=c.position.clone(),q=c.quaternion.clone()
         if(view===1){c.position.set(78,16,-420);c.lookAt(90,7,-447)}
+        if(view===12){c.position.set(87.88,8.14,-444.98);c.lookAt(88.29,7.83,-445.83)}
+        if(view===10){c.position.set(92.212,8.12,-447.145);c.lookAt(89.163,8.47,-445.525)}
+        if(view===11){c.position.set(94.74,7.98,-447.62);c.lookAt(93.56,8,-449.34)}
         if(view===8){c.position.set(85.12,8.09,-448.82);c.lookAt(87.75,7.38,-446.3)}
         const visible=w.avatar.group.visible
         // The pinned observer stands in the synthetic sweep. Exclude only
@@ -97,6 +100,44 @@ await withViewBuild(out,async root=>{
       await page.keyboard.up('w')
       await page.evaluate(()=>{for(let i=0;i<6;i++)walk.update(.05)})
     }
+    // Ordinary aisle walk and camera aim.
+    const request=async()=>{
+      await move(-2.653,11)
+      await move(-1.0825,39)
+      const result=await page.evaluate(()=>{
+        const c=walk.chase.camera,a=3.629899,u=2.21,v=-.376
+        const pad=c.position.clone().set(92.980363+u*Math.cos(a)+v*Math.sin(a),6.428704+1.456-.079,-447.551523-u*Math.sin(a)+v*Math.cos(a))
+        let yaw=-1.95,pitch=.56
+        for(let i=0;i<14;i++){
+          walk.chase.place(yaw,pitch)
+          for(let n=0;n<4;n++)walk.update(.05)
+          c.updateMatrixWorld()
+          const q=pad.clone().project(c)
+          if(Math.hypot(q.x,q.y)<.02)break
+          yaw-=q.x*c.aspect*.45
+          pitch=Math.min(1.2,Math.max(-.38,pitch-q.y*.45))
+        }
+        return {yaw,pitch,offer:walk.controls.arbitration.service.current().interact,trace:walk.reachQA.snapshot().resolver.slice(-3)}
+      })
+      console.log('aim',result)
+      await shot('button-aim')
+      await page.keyboard.down('e')
+      await page.evaluate(()=>walk.update(.05))
+      await page.keyboard.up('e')
+      await page.evaluate(()=>{for(let i=0;i<7;i++)walk.update(.05)})
+      await shot('button-pressed')
+      const r=await page.evaluate(()=>walk.grtLab.record())
+      console.log('pressed',r.cabin)
+      assert.deepEqual([r.cabin.lit,r.cabin.bells,r.cabin.last,r.cabin.next],[true,1,'button','2531'])
+      assert.equal(r.signals.filter(e=>e.type==='requestStop').length,1)
+      await shot('requested-live',10)
+    }
+    if(process.argv.includes('--button')){
+      await start(27)
+      await move(-2.653)
+      await request()
+      return
+    }
     if(!process.argv.includes('--ride-only')){
     const lab=(op,...args)=>page.evaluate(async([op,args])=>{
       let timer
@@ -114,7 +155,59 @@ await withViewBuild(out,async root=>{
       console.log('binding',JSON.stringify(r))
       return r
     }
-    if(process.argv.includes('--access')){
+    if(process.argv.includes('--cabin')){
+      const op=async(t,cabin)=>assert(await lab('at',t,{cabin}))
+      const inspect=async(t,name)=>{
+        const r=await lab('at',t)
+        await pair(name)
+        console.log('cabin',name,t,r.cabin,r.access.rearDoor)
+        return r
+      }
+      await reset('lfs',false,'Clear','low')
+      for(const [t,x] of [[0,{place:'seat-19'}],[.5,{place:'seat-20'}],[1,{place:'stand-4'}],[1.5,{press:'grip'}],[1.9,{release:true}]]){
+        await op(t,x)
+        const {cabin}=await inspect(t===1.5?1.7:t,'support-'+t)
+        assert.equal(cabin.places.length,1)
+        assert.equal(cabin.grips.length,Number(t===1.5))
+      }
+      for(const [t,press] of [[2,'strip'],[2.5,'cord'],[3,'button']]){
+        await op(t,{press})
+        const {cabin}=await inspect(t+.2,press)
+        assert.deepEqual([cabin.lit,cabin.bells,cabin.next],[true,1,'2531'])
+      }
+      await shot('panel',10)
+      await op(4,{arrival:'2531'})
+      assert(await lab('fixture',{action:'open'}))
+      assert((await inspect(4.95,'opening')).cabin.lit)
+      assert(!(await inspect(5,'served')).cabin.lit)
+      for(const press of ['strip','cord','button','pad']){
+        await reset('lfs',false,'Clear','low')
+        await op(0,{place:'stand-4',press})
+        await pair(press+'-start')
+        await op(.1,{glass:true})
+        assert.equal((await inspect(.2,press+'-blocked')).cabin.bells,0)
+        await op(.5,{glass:false,press})
+        assert.equal((await inspect(.7,press+'-retry')).cabin.bells,1)
+      }
+      for(const green of [true,false]){
+        await reset('hev',false,'Clear','low')
+        await op(0,{place:'stand-3',green})
+        await pair('sensor-'+green)
+        await shot('lamp-'+green,11)
+        assert.equal(await lab('fixture',{cabin:{press:'sensor'}}),green)
+        await op(2.199,{release:true})
+        assert.equal((await inspect(2.199,'short-'+green)).access.rearDoor,0)
+        assert.equal(await lab('at',3,{cabin:{press:'sensor'}}),green)
+        await op(5.2,{release:true})
+        const r=await inspect(6.2,'held-'+green)
+        assert.deepEqual([r.access.rearDoor,r.access.door,r.cabin.bells],[Number(green),0,0])
+      }
+      await reset('lfs',false,'Clear','low')
+      await op(0,{green:true,place:'stand-3',press:'exit'})
+      await pair('exit-strip')
+      const r=await inspect(1.2,'rear-only')
+      assert.deepEqual([r.access.rearDoor,r.access.door,r.cabin.bells],[1,0,0])
+    }else if(process.argv.includes('--access')){
       const at=async(t,action,extra={})=>lab('at',t,action?{action,...extra}:undefined)
       async function capture(name,t){
         const a=(await at(t)).access
@@ -299,77 +392,48 @@ await withViewBuild(out,async root=>{
     await move(-2.653)
     const back=await shot('recovered')
     assert.deepEqual([back.aboard,back.seats,back.ticket],[4235941,40,0])
-    // Supply the transfer prerequisite separately. No rail journey is simulated here.
-    await page.evaluate(()=>{
-      const r=walk.transit.shift.resident
-      r.stage=4
-      r.ready=0
-      pin(27)
-    })
-    // Stop inside the aisle, then turn back to the reader. At the end
-    // of the first walk the player can still be on its curb side.
-    await move(-2.653,11)
-    const look=async(yaw,pitch)=>page.evaluate(([yaw,pitch])=>{
-      walk.chase.place(yaw,pitch)
-      for(let i=0;i<5;i++)walk.update(.05)
-      const {offer,reason,state}=walk.reachQA.snapshot()
-      return {offer,reason,state,position:obs().position}
-    },[yaw,pitch])
-    const pass=await page.evaluate(()=>{
-      const data=walk.city.state.data,original=data.transitPass
-      data.transitPass={owner:'other',valid:true}
-      walk.update(0,true)
-      return original
-    })
-    async function tap(){
-      await page.keyboard.down('e')
-      await page.evaluate(()=>walk.update(.05))
-      await page.keyboard.up('e')
-      await page.evaluate(()=>{for(let i=0;i<108;i++)walk.update(1/60)})
-      return page.evaluate(()=>{
-        const {offer,reason,state,events,resolver}=walk.reachQA.snapshot()
-        return {offer,reason,state,events:events.slice(-5),resolver:resolver.slice(-3),declined:walk.transit.shift.declinedUntil,ticket:obs().ticket}
-      })
-    }
-    // Aim the ordinary chase at the aisle face of the kneeling reader.
-    // Reproject after obstruction shortens or offsets the camera boom.
-    const aimed=await page.evaluate(()=>{
-      const c=walk.chase.camera
-      const pad=c.position.clone().set(88.44354,7.6411,-445.81127)
-      let yaw=-.28,pitch=.56
-      for(let i=0;i<10;i++){
-        walk.chase.place(yaw,pitch)
-        for(let n=0;n<5;n++)walk.update(.05)
-        c.updateMatrixWorld()
-        const q=pad.clone().project(c)
-        if(Math.hypot(q.x,q.y)<.01)break
-        yaw-=q.x*c.aspect*.45
-        pitch=Math.min(1.2,Math.max(-.38,pitch-q.y*.45))
+    await move(.48859)
+    await page.evaluate(()=>walk.transit.shift.passengers.clear())
+    const pass=await page.evaluate(()=>walk.city.state.data.transitPass)
+    for(const owned of [false,true]){
+      await start(27)
+      await page.evaluate(pass=>{
+        walk.city.state.data.transitPass=pass
+        Object.assign(walk.transit.shift.resident,{stage:4,ready:0,ticket:0})
+      },owned?pass:{owner:'other',valid:true})
+      await shot('start-'+owned)
+      await shot('start-wide-'+owned,1)
+      await move(-2.653)
+      const entry=await shot('entry-'+owned)
+      await shot('entry-wide-'+owned,1)
+      assert.deepEqual([entry.seats,entry.ticket],[1,0])
+      for(const frames of [7,12]){
+        await page.keyboard.down('e')
+        await page.evaluate(()=>walk.update(.05))
+        await page.keyboard.up('e')
+        await page.evaluate(n=>{for(let i=0;i<n;i++)walk.update(.05)},frames)
       }
-      return [yaw,pitch]
-    })
-    console.log('reader aim',aimed)
-    for(const [yaw,pitch] of [aimed,[-.28,.6],[.14,.7]]){
-      console.log('reader',await look(yaw,pitch))
-      const r=await tap()
-      console.log('foreign tap',r)
-      if(r.declined)break
+      const ticket=await shot(owned?'ticket':'foreign')
+      await shot('receipt-wide-'+owned,1)
+      assert.deepEqual([ticket.ticket,ticket.history-back.history],[owned?4235941:0,Number(owned)])
+      if(owned){
+        assert.equal(await page.evaluate(()=>walk.transit.shift.declinedUntil),0)
+        await shot('reader',12)
+      }
+      if(!owned){
+        assert(await page.evaluate(()=>walk.transit.shift.declinedUntil>0))
+        await move(.48859)
+      }
     }
-    const foreign=await shot('foreign')
-    assert.deepEqual([foreign.ticket,foreign.history],[0,back.history])
-    await page.evaluate(pass=>{walk.city.state.data.transitPass=pass;pin(31)},pass)
-    await look(...aimed)
-    console.log('owned tap',await tap())
-    console.log('repeat',await tap())
-    const ticket=await shot('ticket')
-
+    await request()
     for(const t of [60,65,70]){
       await page.evaluate(t=>{pin(t);for(let i=0;i<33;i++)walk.update(.05)},t)
       const {offset:[x,,z],aboard}=await shot('pull'+t)
       assert.equal(aboard,4235941)
       assert(Math.abs(Math.hypot(x,z)-(t-60)*2.3)<.001)
     }
-    assert.deepEqual([ticket.ticket,ticket.history-back.history],[4235941,1])
+
+    assert(await page.evaluate(()=>walk.grtLab.record().cabin.lit))
     assert.deepEqual(errors,[])
     console.log('Passed UW legacy bus observations')
   }finally{try{await browser?.close()}finally{server.kill()}}

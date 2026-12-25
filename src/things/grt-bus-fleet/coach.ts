@@ -1,3 +1,4 @@
+import {cabin} from './cabin.ts'
 import {access,leaf,fitting} from './access.ts'
 import {Batch} from '../../mesh.ts'
 import {slopingRamp} from '../../bus-interior.ts'
@@ -69,6 +70,8 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
     }
     // Retain the terminal's walkable transition at the new deck height.
     const equipment=access(asset.w)
+    const passengers=cabin(equipment,model==='hev'||model==='lfse',asset.w)
+    passengers.announce(t.stop===1262?boardwalk.run:t.code,sign.read(0).next)
     const deck=new Batch()
     for(const u of t.doors)slopingRamp(deck,t,u,.097)
     const bridge=deck.mesh(gfx.walls)
@@ -86,10 +89,23 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
     doors.setAttribute('color',new T.Float32BufferAttribute(rgba,4))
     Object.assign(mesh('doors').material,{transparent:true,side:T.DoubleSide,forceSinglePass:true})
     const surface=bridge.geometry.getAttribute('position'),rest=surface.array.slice()
+    // The rail controls share the shell draw. Move just the measured
+    // corners of their boxes, always from rest so repeated taps cannot drift.
+    const shell=mesh('body').geometry,vertices=shell.getAttribute('position')
+    const home=vertices.array.slice()
+    const moving:number[]=[]
+    let stroke=false
+    for(let i=0;i<vertices.count;i++){
+      const x=Math.abs(vertices.getX(i)),y=vertices.getY(i),z=vertices.getZ(i)
+      if(Math.abs(x-1.174)<.007&&Math.abs(y-(z<-3?1.92:1.406))<.007||
+         Math.abs(x-1.186)<.012&&Math.abs(y-(z<-3?1.82:1.306))<.024||
+         Math.abs(x-.376)<.034&&Math.abs(y-(z<-3?1.97:1.456))<.04||
+         Math.abs(x-.56)<.055&&Math.abs(y-1.156)<.053&&Math.abs(z-1.83)<.024)moving.push(i)
+    }
     let lastPose=''
     function syncCoach(time:number,night:boolean,lights=true){
       const a=equipment.read(),k=a.knee
-      const pose=[k,a.door,a.angle,a.left.fraction,a.right.fraction,a.left.belt,a.right.belt,a.passage].join('/')
+      const pose=[k,a.door,a.rearDoor,a.angle,a.left.fraction,a.right.fraction,a.left.belt,a.right.belt,a.passage].join('/')
       if(lastPose!==pose){
         lastPose=pose
         const pitch=Math.asin(.051*k/6.829)
@@ -105,7 +121,7 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
           surface.setY(i,rest[3*i+1]-(.051*k+(u+1.551)*Math.sin(pitch))*T.MathUtils.clamp((1.846-v)/.796,0,1))
         }
         surface.needsUpdate=true
-        const {out,slide}=leaf(a.door)
+        const front=leaf(a.door),rear=leaf(a.rearDoor)
         // Blender packs the blade below the lower door seal and the two
         // banks between the openings to keep the six-draw distant mesh.
         for(let i=0;i<door.count;i++){
@@ -121,6 +137,7 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
             }
             angle=-Math.sign(x)*b.fraction*Math.PI/2;px=Math.sign(x)*1.15;py=.796
           }else{
+            const {out,slide}=u>0?front:rear
             const mid=u>0?5.278:-1.551
             door.setXYZ(i,x-out,y,u+(u>mid?slide:-slide))
             continue
@@ -134,10 +151,24 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
       }
       spin((t.x-stand.x)*Math.cos(t.angle)-(t.z-stand.z)*Math.sin(t.angle))
       lamps.emissiveIntensity=lights?(night?.72:.18):0
-      paint(sign.read(time),night)
+      const {lit,green,next,pressed,deflection}=passengers.read()
+      if(pressed&&(stroke||deflection)){
+        for(const i of moving){
+          const j=3*i,x=home[j],y=home[j+1],u=home[j+2]
+          const {key,v,h}=pressed
+          const cord=key==='cord',strip=key==='strip',pad=key==='pad'
+          const match=Math.abs(x+v)<(cord?.007:strip?.012:pad?.055:.034)&&Math.abs(y-h)<(cord?.007:strip?.024:pad?.053:.04)&&
+            (cord||strip||Math.abs(u-pressed.u)<.034)
+          const d=match?deflection:0
+          vertices.setXYZ(i,x+(cord?0:Math.sign(x)*d),y-(cord?d:0),u)
+        }
+        vertices.needsUpdate=true
+        stroke=!!deflection
+      }
+      paint(sign.read(time),night,lit,green,next)
     }
     syncCoach(0,false)
-    return {equipment,body,asset,row,unit,cost,shapes,sockets,sign,motor,syncCoach,release}
+    return {passengers,equipment,body,asset,row,unit,cost,shapes,sockets,sign,motor,syncCoach,release}
   }catch(e){release();throw e}
 }
 export type Coach=Awaited<ReturnType<typeof stage>>

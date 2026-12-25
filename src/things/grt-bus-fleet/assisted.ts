@@ -1,6 +1,7 @@
 import {Group,Mesh,type Object3D} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Person} from '../../people.ts'
+import type {Coach} from './coach.ts'
 import type {Equipment} from './access.ts'
 
 // The boarding owner normally supplies the rider. The local replay reuses
@@ -12,11 +13,22 @@ export async function assisted(model:Object3D){
   group.rotation.y=-Math.PI/2
   group.add(person.group)
   person.group.add(chair)
-  function project(body:Object3D,e:Equipment,time:number){
+  function project(body:Object3D,e:Equipment,time:number,c:Coach){
     const a=e.read(),pose=a.device
-    group.visible=!!pose
-    if(!pose)return
+    const place=c.passengers.read().places.find(([id])=>id==='R')?.[1]
+    const socket=place&&c.sockets.find(s=>s.id===place)
+    group.visible=!!pose||!!socket
+    chair.visible=!!pose
+    if(!group.visible)return
     if(group.parent!==body)body.add(group)
+    if(!pose){
+      if(!socket)return
+      const [x,h,u]=socket.center,seated=socket.id.startsWith('seat-')
+      const y=h-(seated?.44:0)-a.knee*(.051+.051*(u+1.551)/6.829)
+      person.pose({x:u,y,z:-x,heading:seated?0:Math.PI/2,phase:0,elapsed:time,moving:0,
+        running:0,grounded:true,land:0,vy:0},()=>y,true,seated?'seated':'walk')
+      return
+    }
     person.pose({x:pose.u,y:pose.h,z:pose.v,heading:pose.heading,phase:0,elapsed:time,moving:0,
       running:0,grounded:true,land:0,vy:0},()=>pose.h,true,'seated')
   }

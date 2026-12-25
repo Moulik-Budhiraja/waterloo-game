@@ -17,7 +17,7 @@
   "inputs": [
     {
       "path": "../coach.py",
-      "sha256": "9759c39d6dce071a20899a4665a1c13d3c7368ff9282ae24573723cdd119a4e9"
+      "sha256": "4446ff2e4805edc2245cfd18d2d1317d2878c35b3890cd3e69774883c4febc0d"
     }
   ],
   "sources": [
@@ -1446,9 +1446,9 @@
   "clips": [],
   "files": {
     "hev-l0.glb": {
-      "sha256": "a343557059fae844f35231d8c2e83362a83bd8e3073f23024b6b47c963652a26",
-      "canonical": "e56e42fc32286739401ab8af86926c314edf53818b6e19e3f8b0f5654ceb4b5a",
-      "bytes": 719624,
+      "sha256": "cfdd8e83fb46de9def23d91862bf1f4a7197880b23f2dc62da3cd6cadf9375be",
+      "canonical": "220213f762a2f69cd56c36c2d831266fadb0462e583a9481d6f9d5edbf4a7642",
+      "bytes": 729704,
       "textureBytes": 0,
       "dimensions": [
         3.2399849891662598,
@@ -1458,14 +1458,14 @@
       "contacts": [],
       "parts": {
         "body": {
-          "triangles": 6056,
+          "triangles": 6188,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "body",
               "first": 0,
-              "count": 18168
+              "count": 18564
             }
           ]
         },
@@ -1482,14 +1482,14 @@
           ]
         },
         "doors": {
-          "triangles": 540,
+          "triangles": 516,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 1620
+              "count": 1548
             }
           ]
         },
@@ -1518,25 +1518,25 @@
           ]
         },
         "display": {
-          "triangles": 120,
+          "triangles": 156,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "display",
               "first": 0,
-              "count": 360
+              "count": 468
             }
           ]
         }
       },
-      "triangles": 10772,
+      "triangles": 10916,
       "colourDraws": 6
     },
     "hev-l1.glb": {
-      "sha256": "7771da677ed61500c7b93b77d1b2362fea0cb6dc7949f5eff9902222488d24ff",
-      "canonical": "35b7a8d1a147624731e43426403c0145ab56c36e1d37e0103c7ca781a393eea5",
-      "bytes": 591460,
+      "sha256": "03c83419fc08a37cae0ce83d3cbb0e560ea0c1f025d97d9712b931d40a1195fe",
+      "canonical": "cdf409b9d5adf29431ef96d347a06791a567d2293bdbee13d16e2f19252a7fb3",
+      "bytes": 601544,
       "textureBytes": 0,
       "dimensions": [
         3.2399849891662598,
@@ -1546,14 +1546,14 @@
       "contacts": [],
       "parts": {
         "body": {
-          "triangles": 6056,
+          "triangles": 6188,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "body",
               "first": 0,
-              "count": 18168
+              "count": 18564
             }
           ]
         },
@@ -1570,14 +1570,14 @@
           ]
         },
         "doors": {
-          "triangles": 540,
+          "triangles": 516,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 1620
+              "count": 1548
             }
           ]
         },
@@ -1606,19 +1606,19 @@
           ]
         },
         "display": {
-          "triangles": 120,
+          "triangles": 156,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "display",
               "first": 0,
-              "count": 360
+              "count": 468
             }
           ]
         }
       },
-      "triangles": 8612,
+      "triangles": 8756,
       "colourDraws": 6
     },
     "hev-l2.glb": {
@@ -1712,7 +1712,7 @@
   },
   "peak": {
     "hev": {
-      "triangles": 5863520,
+      "triangles": 5938400,
       "colourDraws": 4680,
       "shadowDraws": 4680,
       "uniqueTextureBytes": 0,
