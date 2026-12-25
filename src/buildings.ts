@@ -520,19 +520,24 @@ export class Architecture {
     gfx.finishes?.track(this.doorGlass,'door')
     if(gfx.air)receiver(gfx.air,this.glazing,'glazing')
   }
-  private obstruction=new WeakMap<T.BufferGeometry,CameraMesh>()
-  viewCast(l:Layout,x:number,y:number,z:number,u:number,v:number,w:number){
+  private obstruction=new WeakMap<T.BufferGeometry,CameraMesh>();
+  *cameraMeshes(l:Layout){
     const item=this.live.get(l)
-    if(!item)return 1
-    let t=1
+    if(!item)return
     for(const panel of item.group.children){
       if(!(panel instanceof T.Mesh)||!panel.visible||!panel.geometry.index)continue
       if(panel.material!==this.gfx.walls&&panel.material!==this.glazing&&panel.material!==this.shopGlass.material)continue
       const g=panel.geometry
       let lens=this.obstruction.get(g)
       if(!lens)this.obstruction.set(g,lens=new CameraMesh(g.getAttribute('position').array,g.index.array))
-      t=lens.cast(x,y,z,u,v,w,t)
+      yield lens
     }
+  }
+  viewCast(l:Layout,x:number,y:number,z:number,u:number,v:number,w:number){
+    const item=this.live.get(l)
+    if(!item)return 1
+    let t=1
+    for(const lens of this.cameraMeshes(l))t=lens.cast(x,y,z,u,v,w,t)
     for(const d of item.panels)if(d.storefront)t=storefront.leafCast(d,x,y,z,u,v,w,t)
     return t
   }

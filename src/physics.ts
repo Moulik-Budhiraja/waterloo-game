@@ -155,6 +155,7 @@ export class Physics {
   walls=new Bounds()
   furniture=new Bounds()
   sight?:Bounds
+  shellMeshes?:(l:Layout)=>Iterable<import('./camera-mesh.ts').CameraMesh>
   shellCast?:(l:Layout,x:number,y:number,z:number,u:number,v:number,w:number)=>number
   viewCast?:(x:number,y:number,z:number,u:number,v:number,w:number)=>number
   headers=new Bounds()

@@ -202,6 +202,7 @@ async function start(){
   terrain.group.add(grass.mesh)
   const arch=new Architecture(plan,gfx,mobile),woods=new Woods(plan,gfx,!!session.local)
   phys.shellCast=arch.viewCast.bind(arch)
+  phys.shellMeshes=arch.cameraMeshes.bind(arch)
   const rooms=new Interiors(phys,gfx,mobile)
   const mirror=courtMirror(plan,camera,mobile)
   if(mirror)scene.add(mirror)
@@ -935,13 +936,18 @@ async function start(){
     const passing=city.devices.handoff??(receiver?{
       start:transfer.start,reverseAt:transfer.reverseAt,x:receiver.x,z:receiver.z
     }:undefined)
-    if(!controller?.pending&&(!solving||!drive.car))chase.tick(dt,p,phys,snap,!!life.seat,passing)
+    const immediateView=!controller?.pending&&(!solving||!drive.car)
+    // A level placement can move the feet a whole storey before the rig.
+    // Resolve a standing snap after posing, once, against the new head.
+    const placedView=immediateView&&snap&&!life.seat&&!passing&&!!chase.safety.resolver
+    if(immediateView&&!placedView)chase.tick(dt,p,phys,snap,!!life.seat,passing)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     cycles.resetPose()
     // A door reach owns the contact pose before the hinge decision.
     // Ordinary gait instead consumes this frame's solved motion below.
     const poseAfterSolve=controller?.pending&&!door?.reaching
     if(!poseAfterSolve)life.pose(p,avatar,phys,chase)
+    if(placedView)chase.tick(dt,p,phys,true,false)
     fleet.handoff()
     drawResponse(p)
     homeLife.update(p,local,admissions.get(city))

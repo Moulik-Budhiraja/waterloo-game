@@ -13,9 +13,13 @@ export class Safety {
   recovery=new Recovery()
   previous?:Vector3
   private corners:Vector3[]=[]
-  resolver?:(request:Request)=>Result
+  resolver?:(request:Request,max:number)=>Result
   resolve(q:Request,physics:Physics,max:number):Result{
-    if(this.resolver)return this.resolver(q)
+    if(this.resolver){
+      const result=this.resolver(q,max)
+      this.previous=result.eye
+      return result
+    }
     const {direction:f,anchor,head,near,aspect}=q
     const right=new Vector3(-f.z,0,f.x).normalize(),up=right.clone().cross(f)
     const tan=Math.tan(q.field*Math.PI/360)

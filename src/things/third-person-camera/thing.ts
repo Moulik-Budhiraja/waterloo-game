@@ -1,3 +1,4 @@
+import {reduced,onMotion} from '../../motion.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {PlayerController} from '../player-controller/controller.ts'
 import type {Ui} from '../ui-framework/index.ts'
@@ -17,7 +18,11 @@ export default {
     if(!chase||!body||!ui)throw Error('Missing follow services')
     const look=new Look(),id=++generation
     look.reset(chase.yaw,chase.pitch)
-    look.reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+    look.reduced=reduced()
+    ctx.onCleanup(onMotion(()=>{
+      look.reduced=reduced()
+      if(look.reduced)look.reset(chase.yaw,chase.pitch)
+    }))
     let serial=0,owner=ui.read().owner
     const listeners=new Set<(name:string,state:unknown)=>void>()
     let state:unknown=null
