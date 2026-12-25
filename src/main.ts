@@ -1,3 +1,4 @@
+import {finishBench} from './things/sitting-leaning-lying-poses/thing.ts'
 import {calls as liftCalls} from './things/reach-and-press/surfaces.ts'
 import {boards} from './things/sit-anywhere/bench.ts'
 import {admissions} from './things/smart-object-actions/city.ts'
@@ -857,7 +858,7 @@ async function start(){
         const pose=controller?.presentation()??p
         if(!reaching&&!phys.bodies?.falls?.player)life.pose(pose,avatar,phys,chase)
         chase.tick(dt,pose,phys,false,false)
-        life.bench?.draw()
+        life.bench?.draw();finishBench(avatar)
         finishPose(avatar,p.elapsed)
         controls.arbitration?.present(chase.bearing,host.ready)
         return
@@ -1106,7 +1107,7 @@ async function start(){
     finishResidents(avatar,p.elapsed)
     restWorlds.get(life)?.player.draw()
     restWorlds.get(life)?.work.player.draw()
-    life.bench?.draw()
+    life.bench?.draw();finishBench(avatar)
     finishPose(avatar,p.elapsed)
     reach?.after()
     controls.arbitration?.present(chase.bearing,host.ready)

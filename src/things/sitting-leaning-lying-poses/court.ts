@@ -1,0 +1,114 @@
+import {BoxGeometry,Group,Mesh,MeshStandardMaterial,Vector3 as V} from 'three'
+import type {Context} from '../feature-modules/index.ts'
+import {registerCapture} from '../capture-harness/thing.ts'
+import type {SmartActions} from '../smart-object-actions/index.ts'
+import {createRest,planRest,type Support} from './index.ts'
+import {tracks} from './tracks.ts'
+import {resident} from './resident.ts'
+
+export function court(ctx:Context,smart:SmartActions){
+  const {avatar,scene,people}=ctx,site=ctx.physics.streetActivity!,bench=site.furniture.items[0]
+  const fixture=new Group(),geometry=new BoxGeometry(),mat=new MeshStandardMaterial({color:0xb48a5e})
+  const service=createRest(),events:[string,number][]=[]
+  service.subscribeRest(e=>events.push([e.type,e.time]))
+  const base={x:17.65,y:5.6905,z:66.7,heading:2.45,moving:0,running:0,elapsed:0,grounded:true,land:0,phase:0,vy:0}
+  let person=avatar,mode='',number=1,variant=0,now=0,pressed=false,available=true,started=false
+  let support:Support,trial:ReturnType<typeof resident>|undefined,release:(()=>void)|undefined
+  let sample:ReturnType<typeof service.sampleRest>,state:ReturnType<ReturnType<typeof resident>['step']>|undefined
+  let platform:Mesh|undefined
+  const token='rest-court'
+  function box(x:number,y:number,z:number,w:number,h:number,d:number){
+    const m=new Mesh(geometry,mat)
+    m.scale.set(w,h,d);m.position.set(x,y,z);fixture.add(m);return m
+  }
+  function stop(){
+    if(mode==='live'&&!bench.timber)site.furniture.set(0,{timber:true})
+    service.endRest(token,'dispose',now)
+    release?.();release=undefined;trial?.dispose();trial=undefined
+    if(person!==avatar){person.group.removeFromParent();person.releaseRig();person=avatar}
+    avatar.group.visible=true
+    fixture.clear();fixture.removeFromParent();platform=undefined
+  }
+  function start(t:number,direct=false){
+    const b=person.body!
+    const plan=planRest(person,support,{actor:b.id,generation:b.generation,seed:b.seed,token,profile:number,variant})
+    return plan.ok&&service.startRest(plan,()=>available,t,direct)
+  }
+  function draw(t:number,phase=''){
+    if(person.body?.controlled)return false
+    const east=number===8?.2*Math.min(1,Math.max(0,(t-750)/200)):0
+    fixture.position.x=base.x+east
+    if(trial&&t>=300&&!started)started=start(300)
+    if(phase==='recovering'||phase==='exiting')service.endRest(token,phase==='recovering'?'cancel':'exit',state?.events.at(-1)?.[1]??t)
+    const shift=service.travel(token,t)*.45
+    const pose={...base,x:base.x+east+Math.sin(base.heading)*shift,z:base.z+Math.cos(base.heading)*shift,elapsed:t/1000}
+    person.pose(pose,()=>base.y,true,'standing')
+    if(started)sample=service.sampleRest(token,t)??sample
+    if(platform)platform.visible=t<=550||t>=1150
+    return !(mode==='miss'&&t===550)
+  }
+  function resetRest(n:number,v:number,m:string){
+    stop();events.length=0;state=sample=undefined;mode=m;number=n;variant=v;now=0;started=pressed=false;available=m!=='occupied'
+    const live=m==='live',npc=live||m.startsWith('npc')
+    if(npc){
+      person=people.createBody(0,people.appearance(0,38).palette)
+      person.identify('resident','a',38)
+      avatar.group.visible=live
+    }
+    person.group.scale.setScalar(1)
+    const f=tracks.find(q=>q.number===n)!.fixture
+    const floor=base.y-f.rise,top=floor+f.height
+    support={key:'court',revision:1,slots:['1'],height:top,permitted:m!=='denied',
+      valid:()=>available,clear:(_,p)=>mode!=='glass'&&!(p==='contact'&&mode==='miss'),returns:[()=>mode!=='blocked'],
+      floor:()=>floor-(n===6?.4:0),rung:n===3&&m!=='hang'?floor+.3:undefined}
+    if(live)return
+    fixture.position.set(base.x,base.y,base.z);fixture.rotation.y=base.heading;scene.add(fixture)
+    const h=top-base.y
+    box(0,h-.035,.15+f.depth/2,f.width,.07,f.depth)
+    for(const x of [-1,1])for(const z of [.21,.15+f.depth-.06])box(x*(f.width/2-.06),h-f.height/2,z,.045,f.height,.045)
+    if([1,4,8,9,10].includes(n))box(0,h+.31,n===4?.88:n===10?.84:n===8?.82:.785,f.width,.62,.05)
+    if(n===9)box(0,.745,-.5,.9,.03,.48)
+    if(n===3&&m!=='hang')box(0,-.021,-.12,.42,.042,.05)
+    if(n===6||f.rise)platform=box(0,-.03,-.08,.6,.06,.41)
+    if(npc){mode=m.slice(3);trial=resident(person.body!,mode,draw)}
+    draw(0)
+  }
+  function command(t:number,down=true){
+    if(!down){pressed=false;return}
+    if(pressed)return
+    pressed=true
+    if(started)service.endRest(token,'exit',t)
+    else started=start(t+300)
+  }
+  function advanceTo(t:number){
+    if(trial){state=trial.step(t);if(state.taken)service.endRest(token,'takeover',t)}
+    else if(mode==='live'){
+      if(t===1200){service.endRest(token,'dispose',t);release?.();release=undefined;person.group.visible=false}
+      if(t===1300||t===1400){site.furniture.set(0,{timber:t===1400});support.revision++}
+      if([100,1300,1500].includes(t)){
+        const hip=site.furniture.surface(0,0,.165)
+        const key=JSON.stringify(['smart-object-actions/furniture',bench.id,0,'seat'])
+        release=hip&&smart.occupy(key,['1'],'court-resident','import')
+        started=false
+        if(hip&&release){
+          support.height=hip.y;support.depth=.14;support.floor=(x,z)=>ctx.plan.floor(x,z)
+          support.valid=()=>bench.timber&&bench.present
+          const heading=bench.yaw+Math.PI
+          support.normal=new V(0,1,0).transformDirection(bench.matrix)
+          person.group.visible=true
+          person.pose({...base,x:hip.x,y:bench.y,z:hip.z,heading},support.floor,true,'seated')
+          started=start(t,true)
+        }
+      }
+      if(release)sample=service.sampleRest(token,t)
+    }else if(t>=300)draw(t)
+    now=t
+    return snapshot()
+  }
+  function snapshot(){return {events,state,sample,started,held:!!release,timber:bench.timber,barriers:bench.barriers.length,now}}
+  function probe(m:string,gap?:number){mode=m;if(gap!==undefined)support.measuredGap=()=>gap}
+  const unregister=registerCapture('sitting-leaning-lying-poses',{observe:()=>({events,now})})
+  const target=window as Window&{restCourt?:unknown}
+  target.restCourt={resetRest,command,probe,advanceTo,snapshot,stop}
+  return ()=>{stop();unregister();delete target.restCourt;service.dispose();geometry.dispose();mat.dispose()}
+}
