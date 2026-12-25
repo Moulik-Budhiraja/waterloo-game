@@ -1,3 +1,4 @@
+import {wear} from './ledger.ts'
 import {rack as createRack} from './rack.ts'
 import {tray} from './tray.ts'
 import {cabin} from './cabin.ts'
@@ -14,17 +15,18 @@ import type {Layover} from '../../terminal-plan.ts'
 import type {Stand} from './stand.ts'
 import {axleHeight} from '../../buses.ts'
 
-export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,signal:AbortSignal,last=false){
+export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,signal:AbortSignal,last=false,serial?:number,level=0){
   const res=await fetch('/assets/things/grt-bus-fleet/'+model+'/manifest.json',{signal})
   if(!res.ok)throw Error('Missing coach '+model)
-  const asset=readAsset(await res.json()) as Manifest
+  const manifest=readAsset(await res.json()) as Manifest
+  const asset=serial?{...manifest,number:serial}:manifest
   if(asset.model!==model)throw Error('Coach mismatch')
   const state={instance:t.code,present:true,removed:[]}
   const parts=partsFor(asset,state),sockets=socketsFor(asset,state),shapes=shapesFor(asset,state)
-  const cost=costFor(asset,model,0,state,1)
+  const cost=costFor(asset,model,level,state,1)
   const row=profile(asset),unit=route(vehicleId('terminal',t.code),row,0,'terminal')
   if(!unit.board('D','driver',()=>true))throw Error('No driver')
-  const glb=await loadLevel(asset,model,0,signal)
+  const glb=await loadLevel(asset,model,level,signal)
   let sharedBridge:T.Mesh|undefined
   let rackView:Awaited<ReturnType<typeof tray>>|undefined
   function release(){
@@ -48,6 +50,21 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
       o.material.roughness=.57
     }
     Object.assign(mesh('glass').material,{opacity:.399,transparent:true,depthWrite:false,side:T.DoubleSide})
+    // The front pane is packed with the side windows. Remove its triangles
+    // only, retaining the mullions and the other glass in the same draw.
+    const glass=mesh('glass').geometry
+    const intact=glass.index
+    function windshield(present:boolean){
+      if(!intact)throw Error('Missing pane indices')
+      if(present){glass.setIndex(intact);return}
+      const p=glass.getAttribute('position'),indices:number[]=[]
+      for(let i=0;i<intact.count;i+=3){
+        const tri=[intact.getX(i),intact.getX(i+1),intact.getX(i+2)]
+        if(!tri.every(j=>p.getZ(j)>6&&Math.abs(p.getX(j))<1.22))indices.push(...tri)
+      }
+      if(indices.length===intact.count||!indices.length)throw Error('Missing windshield')
+      glass.setIndex(indices)
+    }
     const lamps=mesh('lamps').material
     lamps.emissive.set(0xffefcd)
     const paint=signs(mesh('display'),asset)
@@ -107,6 +124,16 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
         vertices.setXYZ(i,0,.58,asset.b+.12)
     }
     vertices.needsUpdate=true
+    // Stable lower-panel scuffs in body coordinates, including across reloads.
+    const coat=shell.getAttribute('color'),mask=wear(asset.number).mask
+    for(let i=0;i<vertices.count;i++){
+      const y=vertices.getY(i)
+      if(y>.88||Math.abs(vertices.getX(i))<asset.w-.06)continue
+      const cell=Math.floor(vertices.getZ(i)*4)
+      const seed=Math.sin(cell*73+asset.number)*43758.5453
+      if(seed-Math.floor(seed)<mask)coat.setXYZ(i,coat.getX(i)*.84,coat.getY(i)*.84,coat.getZ(i)*.82)
+    }
+    coat.needsUpdate=true
     const home=vertices.array.slice()
     const moving:number[]=[]
     let stroke=false
@@ -184,7 +211,7 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
       paint(sign.read(time),night,lit,green,next)
     }
     syncCoach(0,false)
-    return {rack,cyclePositions:projection.positions,passengers,equipment,body,asset,row,unit,cost,shapes,sockets,sign,motor,syncCoach,release}
+    return {windshield,rack,cyclePositions:projection.positions,passengers,equipment,body,asset,row,unit,cost,shapes,sockets,sign,motor,syncCoach,release}
   }catch(e){release();throw e}
 }
 export type Coach=Awaited<ReturnType<typeof stage>>

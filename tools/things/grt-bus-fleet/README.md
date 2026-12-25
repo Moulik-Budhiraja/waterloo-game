@@ -49,4 +49,24 @@ node tools/things/grt-bus-fleet/view.mjs "$OUT/hand" --rack-input
 
 [GRT carry-on rules](https://www.grt.ca/rider-information/how-to-ride/what-can-i-bring/) and [Bike Waterloo Region](https://bikewr.com/bus-n-bike/) checked 25 December 2026 support two positions, space-dependent cabin fallback and the marked ION restriction. Dimensions, fit envelope, stroke durations and test loads are design choices. The independent accessory uses local +Z forward, –X curb. Its four Blender parts share geometries across slots. Keep the original bumper mounting stubs. The asset loader suppresses fixed rails on the legacy body.
 
-Use bindBikeHand for a dismounted bicycle under the player's control. read returns the held bicycle or undefined. clear checks the return space and actor. transfer updates the owner's independent body and permission on commit. A controller may differ from the owner. The local QA bikeHand fixture substitutes this owner for the E replay. The live rental is powered. Leave it with its owner on unmarked buses. For a crew or resident use operateRack, then read rack and occupancy. The isolated apron uses synthetic grants, a stationary rider proxy and a one-metre motion sample. Hold, slot and damage state are local to the current coach binding.
+Use bindBikeHand for a dismounted bicycle under the player's control. read returns the held bicycle or undefined. clear checks the return space and actor. transfer updates the owner's independent body and permission on commit. A controller may differ from the owner. The local QA bikeHand fixture substitutes this owner for the E replay. The live rental is powered. Leave it with its owner on unmarked buses. For a crew or resident use operateRack, then read rack and occupancy. The isolated apron uses synthetic grants, a stationary rider proxy and a one-metre motion sample. The fleet checkpoint retains hold, slot and damage state.
+
+## Fleet dispatch and saves
+
+Run these from the source root. Use a fresh absolute output directory outside the checkout for each replay.
+
+```sh
+node --test tools/things/grt-bus-fleet/ledger.test.mjs
+python3 tools/things/grt-bus-fleet/blocks.py "$ZIP" 20261224 | node tools/things/grt-bus-fleet/blocks.mjs
+node tools/things/grt-bus-fleet/view.mjs "$OUT/photos" --dispatch
+node tools/things/grt-bus-fleet/view.mjs "$OUT/pixels" --dispatch --levels
+node tools/things/grt-bus-fleet/view.mjs "$OUT/restart" --dispatch --restart
+```
+
+The [Region's static feed](https://webapps.regionofwaterloo.ca/api/grt-routes/api/staticfeeds/1) downloaded December 25, 2026 (3469e4e7e81c813b6a0c14ffa9c4832f9e6d418ef86ea941fd5ee4e2546d1a5e) starts December 24. The rehearsal groups trips by block, ordering by first departure then block, and retains a single unit across route changes. On December 24 there were 4,046 regional trips, 3,348 on 42 city routes, 190 blocks, 1,017 changes of route and 442 trips outside the initial coach preference. This is an offline allocation check. It does not authorize new service. The December 17 interline test uses the network's archived calls. GRT [reports more than 300 buses](https://www.grt.ca/about-grt/about-us/). The 259 conventional units and heritage coach here follow the design allocation. The year bands and lower panel scuff placement are inferred.
+
+The timetable can call dispatch with confirmed blocks, or acquire with one block, public route and departure in service seconds. Use public 301R for route ID 3011. Keep the returned handle and revision. Release without completion for a remote handoff, with completion at end of work. A repeated block retains its coach. The inventory is a copy. The three installed stands retain their legacy carrier keys and reserve 21421, 21213 and 21729 when present. GO and the duty replacement keep their owners. No additional service roads, depots, schedules or bicycle hand provider are installed here.
+
+Version 1 stores the block ledger and committed equipment samples in feature storage. Model, year and mask derive from immutable lot keys. The active vehicle carrier remains the authority for live motion. The replay's detach and retry are local fixtures. The restart check also writes through the real host, stops twice and checks the newly registered projection. Look for unrelated shader errors on hot restart.
+
+The photo replay prints paired full-scene counters with and without the fleet. The pixel replay compares each candidate against the full coach and a hidden-coach frame without UI. Coverage uses changed RGB pixels including shadows. Each pass key includes the body, camera and target. Counts include the separate rack and any rider fixture under its parent. The manifest omits those draws and the dynamic LED canvas. Keep L0 on all devices.

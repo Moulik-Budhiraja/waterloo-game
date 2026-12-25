@@ -1,3 +1,4 @@
+import {fleet,accepts,capture,resume,type Saved} from './ledger.ts'
 import {bindRack,rackBarrier} from './rack-controls.ts'
 import type {Cycle,RackCommand} from './rack.ts'
 import {bindCabin} from './controls.ts'
@@ -23,7 +24,7 @@ type Command={rack?:RackCommand,motion?:number,cabin?:Operation,action?:Control,
 type Game={freeze():void,go(x:number,z:number,a:number,p:number):Promise<boolean>,clockQA:{pin(t:number,s:string):void},update(dt:number,snap?:boolean):void,render():void}
 export const labs=new WeakMap<object,unknown>()
 export default {
-  id:'grt-bus-fleet',requires:['vehicle-framework','asset-pipeline','vehicle-audio','interaction-arbitration','reach-and-press','inventory-and-ownership'],
+  id:'grt-bus-fleet',version:1,accepts,requires:['vehicle-framework','asset-pipeline','vehicle-audio','interaction-arbitration','reach-and-press','inventory-and-ownership'],
   async setup(ctx){
     const service=ctx.get<VehicleService>('vehicle-framework')
     const host=hosts.get(ctx.city)
@@ -33,6 +34,8 @@ export default {
     const id=vehicleId('terminal',route13.code)
     ctx.onCleanup(()=>audio?.remove(id))
     const rows=stands(host.site.coachGroup),live=new Map<Layover,Coach>()
+    const pool=fleet(ctx.saved as Saved|undefined)
+    const serials=new Map<Layover,number>()
     const generations=new Map<Layover,number>()
     let closed=false,elapsed=0,lab=false,time=0,speed=0,lights=true
     let rider:Awaited<ReturnType<typeof assisted>>|undefined
@@ -88,13 +91,20 @@ export default {
       for(const t of live.keys())drop(t)
     }
     ctx.onCleanup(stop)
-    async function swap(t:Layover,model:Variant,last=false){
+    async function swap(t:Layover,model:Variant,last=false,serial?:number){
       if(closed||!variants.includes(model)||!rows.has(t))throw Error('Unavailable coach')
       const generation=(generations.get(t)??0)+1
       generations.set(t,generation)
       const stand=rows.get(t)!
-      const fresh=await stage(ctx.gfx,t,stand,model,ctx.signal,last)
+      const fresh=await stage(ctx.gfx,t,stand,model,ctx.signal,last,serial)
       if(closed||ctx.signal.aborted||generation!==generations.get(t)){fresh.release();return false}
+      if(serial){
+        const sample=pool.sample(serial)
+        if(sample)try{
+          resume(fresh,sample,elapsed)
+          fresh.syncCoach(elapsed,ctx.clock.current().up<0)
+        }catch(error){fresh.release();throw error}
+      }
       const old=live.get(t)
       if(!old)lift(t,.097)
       stand.parent.add(fresh.body)
@@ -102,7 +112,7 @@ export default {
       stand.fallback.visible=false
       adjust(t,0)
       accessDecks.set(t,fresh.equipment)
-      if(t!==route13){fresh.equipment.operate('open');fresh.equipment.tick(1.5)}
+      if(t!==route13&&(!serial||!pool.sample(serial))){fresh.equipment.operate('open');fresh.equipment.tick(1.5)}
       live.set(t,fresh)
       if(t===route13)rider?.detach()
       old?.release()
@@ -111,7 +121,10 @@ export default {
     await Promise.all([...rows.keys()].map(async t=>{
       try{
         if(service.passages(vehicleId('terminal',t.code)).length!==2)throw Error('Missing terminal carrier')
-        await swap(t,t.stop===1260?'lfs-express':t.stop===1078?'xd40':'lfs')
+        const assignment=pool.bind(t.stop,t.head.trim().split(/ +/)[0])
+        if(!assignment)throw Error('Unavailable stand')
+        serials.set(t,assignment.handle.serial)
+        await swap(t,assignment.model,false,assignment.handle.serial)
       }catch(e){if(!ctx.signal.aborted)console.warn('GRT legacy fallback',t.stop,e)}
     }))
     const reader=rows.get(route13)?.points.find(q=>q.route13)
@@ -216,7 +229,62 @@ export default {
     // supplies the held cycle only. It still has to win the normal E resolver.
     let fixtureBike:Cycle|undefined,unbind:(()=>void)|undefined
     ctx.onCleanup(()=>unbind?.())
+    function save(){
+      for(const [t,c] of live)if(t!==route13||!lab)pool.park(serials.get(t)!,capture(c,elapsed))
+      return pool.save()
+    }
+    const comparisons:Coach[]=[]
+    function clearLevels(){
+      for(const c of comparisons.splice(0))c.release()
+      const c=live.get(route13)
+      if(c)c.body.visible=true
+    }
+    ctx.onCleanup(clearLevels)
     const qa={
+      clearLevels,
+      async prepareLevels(model:Variant,glass=true){
+        clearLevels()
+        const original=active(),stand=rows.get(route13)!
+        for(const level of [1,2]){
+          const c=await stage(ctx.gfx,route13,stand,model,ctx.signal,false,undefined,level)
+          if(closed||original!==live.get(route13)){c.release();return false}
+          comparisons.push(c)
+          resume(c,structuredClone(capture(original,time)),time)
+          c.equipment.site.automatic=false
+          c.syncCoach(time,ctx.clock.current().up<0)
+          c.body.visible=false
+          if(!glass)c.windshield(false)
+          stand.parent.add(c.body)
+        }
+        return true
+      },
+      level(i:number){
+        active().body.visible=i===0
+        comparisons.forEach((c,j)=>c.body.visible=i===j+1)
+      },
+      inventory:()=>pool.audit(ctx.clock.current().year),
+      visible(on:boolean){for(const c of live.values())c.body.visible=on},
+      glass(on:boolean){if(lab)active().windshield(on)},
+      checkpoint(){
+        if(!lab||active().asset.number!==serials.get(route13))throw Error('Wrong stand')
+        pool.park(serials.get(route13)!,capture(active(),time))
+        ctx.checkpoint()
+      },
+      detach(){
+        if(!lab)throw Error('Lab only')
+        const sample=JSON.parse(JSON.stringify(capture(active(),time)))
+        generations.set(route13,generations.get(route13)!+1)
+        drop(route13)
+        return sample
+      },
+      async restore(sample:ReturnType<typeof capture>){
+        if(!lab||!await swap(route13,'lfs'))return false
+        resume(active(),sample,time)
+        active().equipment.site.automatic=false
+        draw()
+        return snapshot()
+      },
+      abort(){if(lab)generations.set(route13,generations.get(route13)!+1)},
       bikeHand(bike?:Cycle){
         unbind?.()
         fixtureBike=bike
@@ -227,6 +295,7 @@ export default {
       variants,record:snapshot,fixture,at,trace:()=>structuredClone(events),wait:(seconds:number)=>at(time+seconds),
       async reset(model:Variant='lfs',last=false,sky='Clear',setup:'high'|'open'|'bank'|'low'|'rack'='high'){
         const w=game()
+        if(!lab)save()
         w.freeze()
         ctx.controls.clear()
         w.clockQA.pin(Date.parse('2026-12-17T13:16:27Z'),sky)
@@ -250,7 +319,7 @@ export default {
         unbind?.();unbind=undefined;fixtureBike=undefined
         rider?.release()
         rider=undefined
-        if(lab&&await swap(route13,'lfs')){lab=false;active().syncCoach(elapsed,ctx.clock.current().up<0)}
+        if(lab&&await swap(route13,'lfs',false,serials.get(route13))){lab=false;active().syncCoach(elapsed,ctx.clock.current().up<0)}
       }
     }
     if(typeof window!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))labs.set(ctx.city,qa)
@@ -267,7 +336,11 @@ export default {
         rpm:drive.hz*20,load:speed?.6:0,gear:'drive',ready:!!drive.hz,wheels:[],
         occupied:!!host?.transit.shift?.aboard})
     }
-    return {service:{
+    return {save,service:{
+      acquire:(b:Parameters<typeof pool.acquire>[0])=>pool.acquire(b,ctx.clock.current().year),
+      dispatch:(b:Parameters<typeof pool.dispatch>[0])=>pool.dispatch(b,ctx.clock.current().year),
+      release:pool.release,available:pool.available,
+      inventory:()=>pool.audit(ctx.clock.current().year),
       bindBikeHand:rackControls.bind,
       rack:(t:Layover)=>structuredClone(live.get(t)?.rack.read()),
       operateRack:(t:Layover,q:RackCommand)=>live.get(t)?.rack.operate(q)??false,

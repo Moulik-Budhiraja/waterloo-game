@@ -204,6 +204,143 @@ await withViewBuild(out,async root=>{
       console.log('binding',JSON.stringify(r))
       return r
     }
+    if(process.argv.includes('--dispatch')){
+      const rows=await lab('inventory')
+      assert.equal(rows.length,260)
+      console.log('stands',rows.filter(r=>r.assignment))
+      const bike={id:'A',owner:'R',kg:15,wheel:.68,base:1.10,tyre:.04,bars:.6,kind:'ordinary',condition:93}
+      await reset('lfs',false,'Clear','rack')
+      assert(await lab('fixture',{rack:{action:'load',actor:'R',bike},broken:'rear'}))
+      await lab('at',1.55)
+      assert(await lab('fixture',{cabin:{place:'stand-4'}}))
+      assert(await lab('fixture',{cabin:{press:'strip'}}))
+      const initial=await lab('at',1.9)
+      assert.equal(initial.cabin.bells,1)
+      await pair('checkpoint')
+      const sample=await lab('detach')
+      const restored=await lab('restore',sample)
+      assert.deepEqual([restored.rack.slots[0].bike.id,restored.sign.rear,restored.cabin.next,restored.cabin.bells,restored.cabin.lit],['A','','2531',1,true])
+      await pair('returned')
+      const late=await page.evaluate(async s=>{
+        const q=walk.grtLab,p=q.restore(s)
+        q.abort()
+        const fresh=await q.restore(s)
+        return [await p,fresh.bodies,fresh.sign.rear,fresh.cabin.bells]
+      },sample)
+      assert.deepEqual(late,[false,1,'',1])
+      console.log('stale',late)
+      if(process.argv.includes('--restart')){
+        await lab('checkpoint')
+        const stopped=await page.evaluate(async()=>{
+          walk.things.stop()
+          walk.things.stop()
+          const stale=!!walk.grtLab
+          await walk.things.restart()
+          return {stale,errors:walk.things.trace().filter(x=>x.id==='grt-bus-fleet'&&x.error)}
+        })
+        console.log('restart',stopped)
+        assert.deepEqual(stopped,{stale:false,errors:[]})
+        const r=await lab('record')
+        console.log('live reload',JSON.stringify(r))
+        assert.deepEqual([r.bodies,r.number,r.rack.slots[0]?.bike.id,r.cabin.next,r.cabin.bells,r.sign.rear],[1,21213,'A','2531',1,''])
+        await pair('restarted')
+        assert.deepEqual(errors,[])
+        return
+      }
+      for(const model of await page.evaluate(()=>walk.grtLab.variants)){
+        for(const mode of ['Clear','Snow','rack','ramp','glass']){
+          await reset(model,false,mode==='Snow'?'Snow':'Clear',mode==='rack'?'rack':'high')
+          if(mode==='rack'){
+            assert(await lab('fixture',{rack:{action:'load',actor:'R',bike}}))
+            assert.equal((await lab('at',1.55)).rack.kg,15)
+          }
+          if(mode==='ramp'){
+            assert(await lab('fixture',{action:'deploy'}))
+            assert.equal((await lab('at',4.5)).access.ramp,1)
+          }
+          if(mode==='glass')await lab('glass',false)
+          if(process.argv.includes('--levels')){
+            if(mode==='glass')await pair(model+'-windshield')
+            assert(await lab('prepareLevels',model,mode!=='glass'))
+            for(let view=0;view<5;view++){
+              const result=await page.evaluate(view=>{
+                const w=walk,c=w.chase.camera,gl=w.renderer.getContext(),q=w.grtLab
+                const pos=c.position.clone(),rot=c.quaternion.clone()
+                if(view===1){c.position.set(78,16,-420);c.lookAt(90,7,-447)}
+                if(view>=2){
+                  c.position.set(87.29,[26,81,202][view-2],-447.01)
+                  c.rotation.set(-Math.PI/2,-2.653,0,'YXZ')
+                }
+                c.updateMatrixWorld()
+                const draw=i=>{
+                  q.level(i)
+                  w.render()
+                  const pixels=new Uint8Array(960*540*4)
+                  if(gl.drawingBufferWidth!==960||gl.drawingBufferHeight!==540)throw Error('wrong viewport')
+                  gl.readPixels(0,0,960,540,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+                  return pixels
+                }
+                const renderer=w.renderer,original=renderer.renderBufferDirect
+                const passes={},maps=new Set()
+                renderer.renderBufferDirect=function(camera,scene,geometry,material,object,group){
+                  let root=object
+                  while(root&&!root.name.startsWith('GRT '))root=root.parent
+                  if(root){
+                    const pass=[root.name,root.id,camera.id,scene?'colour':'shadow',renderer.getRenderTarget()?.texture.uuid??'screen'].join('/')
+                    const row=passes[pass]??=[0,0]
+                    row[0]++
+                    row[1]+=(group?.count??geometry.index?.count??geometry.attributes.position.count)/3
+                    if(material.map?.isCanvasTexture)maps.add(material.map)
+                  }
+                  return original.call(this,camera,scene,geometry,material,object,group)
+                }
+                let base
+                try{base=draw(0)}finally{renderer.renderBufferDirect=original}
+                const textures=[...maps].map(m=>[m.image.width,m.image.height,m.type,m.format,m.generateMipmaps,!!renderer.properties.get(m).__webglTexture])
+                const blank=draw(-1)
+
+                const results=[1,2].map(i=>{
+                  const test=draw(i)
+                  let max=0,mask=0,count=0,over=0
+                  for(let k=0;k<base.length;k+=4){
+                    let a=false,b=false,d=0
+                    for(let j=k;j<k+3;j++){
+                      a||=base[j]!==blank[j]
+                      b||=test[j]!==blank[j]
+                      d=Math.max(d,Math.abs(base[j]-test[j]))
+                    }
+                    if(a)count++
+                    if(a!==b)mask++
+                    if(d>1)over++
+                    max=Math.max(max,d)
+                  }
+                  return {count,mask,max,over,pass:count>0&&!mask&&max<=1}
+                })
+                q.level(0)
+                c.position.copy(pos);c.quaternion.copy(rot);c.updateMatrixWorld()
+                return {results,passes,textures}
+              },view)
+              console.log('levels',model,mode,view,JSON.stringify(result))
+            }
+            await lab('clearLevels')
+            continue
+          }
+          if(model==='lfs'&&mode==='Clear')await shot('detail',5)
+          for(let view=0;view<5;view++){
+            const name=model+'-'+mode+'-'+view
+            await shot(name,view)
+            if(mode==='Clear'){
+              await lab('visible',false)
+              await shot(name+'-off',view)
+              await lab('visible',true)
+            }
+          }
+        }
+      }
+      assert.deepEqual(errors,[])
+      console.log('fleet replay passed')
+      return
+    }
     if(process.argv.includes('--rack')){
       const A={id:'A',owner:'R',kg:15,wheel:.68,base:1.10,tyre:.04,bars:.6,kind:'ordinary',condition:93}
       const op=async(t,action,actor='R',extra={},ok=true)=>{

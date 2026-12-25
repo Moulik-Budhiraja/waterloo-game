@@ -137,6 +137,15 @@ export function rack(eq:ReturnType<typeof access>,bumper:number,ion:()=>boolean)
       kg:loads.reduce((a,l)=>a+l.bike.kg,inside?.bike.kg??0),events,
       motion:stroke&&{slot:stroke.slot,actor:stroke.actor,load:stroke.load,progress:stroke.reverse?1-f:f}}
   }
-  return {operate,read,tick,pin}
+  const save=()=>({slots,inside,loose,velocity,hold,ahead,broken,down,notices:[...notices]})
+  function restore(s:ReturnType<typeof save>){
+    ;({inside,velocity,hold,ahead,broken,down}=s)
+    slots.splice(0,2,...s.slots)
+    loose.splice(0,loose.length,...s.loose)
+    notices.clear()
+    for(const id of s.notices)notices.add(id)
+    sync()
+  }
+  return {save,restore,operate,read,tick,pin}
 }
 export type Rack=ReturnType<typeof rack>

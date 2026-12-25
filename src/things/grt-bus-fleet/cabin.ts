@@ -129,5 +129,12 @@ export function cabin(e:Equipment,sensor:boolean,w:number){
     return {run,next,green,assistance,lit:!!intents.size,bells,intents:[...intents],grips:[...grips],places:[...riders],
       pending:hand?.key,last,pressed,deflection:Math.max(0,until-now)/.15*(last==='cord'?.06:last==='strip'?.005:.008)}
   }
-  return {subscribe,read,operate,tick,announce,events,targets,place,enabled}
+  const save=()=>({run,next,arrival,green,bells,assistance,intents:[...intents],grips:[...grips],places:[...riders]})
+  function restore(s:ReturnType<typeof save>){
+    ;({run,next,arrival,green,bells,assistance}=s)
+    for(const actor of s.intents)intents.add(actor)
+    for(const actor of s.grips)grips.add(actor)
+    for(const [actor,key] of s.places)if(!place(actor,key))throw Error('Invalid cabin placement')
+  }
+  return {save,restore,subscribe,read,operate,tick,announce,events,targets,place,enabled}
 }

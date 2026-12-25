@@ -53,7 +53,16 @@ export function destination(initial:Assignment=boardwalk,withdrawn='Out of Servi
     return {route:valid?route:'',front:page('front',42),side:page('side',32),rear:supply&&valid&&!dark.has('rear')?route:'',
       next:valid?next:undefined,announcement:valid?route+' '+text:withdrawn,boarding:valid,revision}
   }
-  return {set,read,circuit(on:boolean){supply=on},lens(face:string,healthy:boolean){if(healthy)dark.delete(face);else dark.add(face)}}
+  const save=(time:number)=>({current,phase:Math.max(0,time-origin),dark:[...dark],supply})
+  function restore(s:ReturnType<typeof save>,time:number){
+    current={...s.current}
+    origin=time-s.phase
+    updated=time
+    supply=s.supply
+    dark.clear()
+    for(const face of s.dark)dark.add(face)
+  }
+  return {save,restore,set,read,circuit(on:boolean){supply=on},lens(face:string,healthy:boolean){if(healthy)dark.delete(face);else dark.add(face)}}
 }
 export type Manifest=ReturnType<typeof readAsset>&{number:number,b:number,w:number,h:number,axles:number[]}
 export function carrier(a:Manifest,duplicate=false){

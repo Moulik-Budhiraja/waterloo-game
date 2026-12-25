@@ -170,6 +170,14 @@ export function access(w:number){
       front:.356-.102*knee,rear:.356-.051*knee,angle:angle(ramp),rise:rise(),run:run(),tip:tip(ramp),
       capacity:capacity(),left:{...banks.left},right:{...banks.right},open,deploy,low}
   }
-  return {site,boxes,banks,operate,tick,read,tip,passage,capacity}
+  const save=()=>({rearDoor,released,knee,door,ramp,low,open,deploy,blocked,crossing,passenger,bay,load,banks,hold:site.hold,manualRear:site.manualRear})
+  function restore(s:ReturnType<typeof save>){
+    ;({rearDoor,released,knee,door,ramp,low,open,deploy,blocked,crossing,passenger,bay,load}=s)
+    Object.assign(banks.left,s.banks.left)
+    Object.assign(banks.right,s.banks.right)
+    site.hold=s.hold
+    site.manualRear=s.manualRear
+  }
+  return {save,restore,site,boxes,banks,operate,tick,read,tip,passage,capacity}
 }
 export type Equipment=ReturnType<typeof access>
