@@ -25,6 +25,7 @@ export class Controls {
   overridden?:()=>boolean
   display?:(w?:Winner)=>void
   afterAction?:()=>void
+  beforePrimary?:()=>void
   arbitration?:import('./things/interaction-arbitration/thing.ts').Binding
   activity?:import('./things/player-activity-state/index.ts').PlayerActivity
   binding?:{signal:AbortSignal,service:NonNullable<Controls['activity']>,sample:()=>void,update:()=>void,teardown:()=>void}
@@ -110,6 +111,7 @@ export class Controls {
       lock()
       if(!reacquire){
         mouseHeld=true
+        this.beforePrimary?.()
         this.arbitration?.edge('primary',true,'Mouse0','mouse')
       }
     })
@@ -392,6 +394,7 @@ export class Controls {
         if(e.button!==0||paused()||buttons.has(b)||b.hidden||slot==='interact'&&this.overridden?.())return
         e.preventDefault();const id=e.pointerId;buttons.set(b,{id,slot,device:e.pointerType})
         b.setPointerCapture(id);press(b,true)
+        if(slot==='primary')this.beforePrimary?.()
         this.arbitration?.edge(slot,true,String(id),e.pointerType)
       }
       b.onpointerup=b.onlostpointercapture=b.onpointercancel=e=>{
@@ -402,6 +405,7 @@ export class Controls {
       }
       b.onclick=e=>{
         if(e.detail||paused()||b.hidden)return
+        if(slot==='primary')this.beforePrimary?.()
         this.arbitration?.edge(slot,true,b.id)
         this.arbitration?.edge(slot,false,b.id)
       }

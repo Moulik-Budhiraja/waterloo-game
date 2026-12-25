@@ -31,6 +31,8 @@ import {phenologyQA} from './things/seasonal-phenology/thing.ts'
 import {comfortQA} from "./things/temperature-and-comfort/thing.ts"
 import {worlds as gossipWorlds} from './things/reputation-and-gossip/thing.ts'
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
+import {parts as reachParts} from './things/reach-and-press/fit.ts'
+import {reaches,labs as reachLabs} from './things/reach-and-press/thing.ts'
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
 import {pointKey,choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
 import {gripQA} from './things/held-props-and-grips/thing.ts'
@@ -565,6 +567,9 @@ async function start(){
           Object.assign(q,caption(price))
         }
         const o=choice(q,!!aim,h=>use(q,h),!!life.seat,life.gesture==='folding')
+        const reach=reaches.get(p)
+        if(reach)reach.decorate(o,q.point)
+        else if(q.point&&reachParts.has(q.point))o.eligible=()=>false
         restWorlds.get(life)?.decorate(o,q.point)
         if(q.pet&&!['bag','check','call','report'].includes(q.pet)){
           const dog=q.pet==='sight'||q.pet==='tag',at=pets.at(dog?pets.s.t:0)
@@ -740,6 +745,15 @@ async function start(){
   const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
   let audioFixture=false
   function update(dt:number,snap=false) {
+    const reach=reaches.get(p)
+    if(!snap&&reach?.active){
+      let slice=reach.slice(dt)
+      while(dt-slice>1e-9){
+        update(slice)
+        dt-=slice
+        slice=reach.slice(dt)
+      }
+    }
     const controller=controllers.get(p),door=doorWorlds.get(phys)
     controller?.frame()
     if(qa&&!snap&&bodyLabs.get(phys)?.active&&!controllerTests.get(p)?.active&&!jumpTests.get(p)?.ordinary){
@@ -803,7 +817,8 @@ async function start(){
       if(detained()||city.out||homes.busy||cabins.pulling){input.right=input.forward=0;input.jump=input.run=false}
       if(dishDrop.playing&&(input.jump||input.forward||input.right||city.open||detained()||city.out))release()
       if(dishDrop.playing)p.elapsed+=dt
-      const n=dishDrop.playing?0:Math.ceil(dt*72)
+      const assisted=dt>0&&reach?.step(dt,input)
+      const n=dishDrop.playing||assisted?0:Math.ceil(dt*72)
       const held=life.product
       const separate=(x:number,z:number)=>{
         if(!audioFixture&&crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
@@ -1030,6 +1045,7 @@ async function start(){
     restWorlds.get(life)?.player.draw()
     restWorlds.get(life)?.work.player.draw()
     finishPose(avatar,p.elapsed)
+    reach?.after()
     controls.arbitration?.present(chase.bearing,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
       let text:Reference|undefined
@@ -1374,6 +1390,7 @@ async function start(){
     get clockQA(){return clockQA(city)},
     get timetableQA(){return timetableQA(city,camera,render)},
     get ephemerisQA(){return ephemerisQA(city)},
+    get reachQA(){return reachLabs.get(p)},
     get arbitrationQA(){return host.ready?controls.arbitration?.qa:undefined},
     get activityTest(){return host.ready?test?.api:undefined},
     things:{get ready(){return host.ready},trace:()=>structuredClone(events),flush:host.flush,

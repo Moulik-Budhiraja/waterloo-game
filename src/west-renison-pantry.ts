@@ -1,4 +1,6 @@
 import {label as words} from './things/localized-text-system/city.ts'
+import {parts} from './things/reach-and-press/fit.ts'
+import type {PlayNote} from './actions.ts'
 import * as T from 'three'
 import {local,smooth} from './geo.ts'
 import {Batch,LIGHT,SLATS,STEEL,STONE,TILE,WOOD} from './mesh.ts'
@@ -115,23 +117,36 @@ function microwave(r:Room,x:number,z:number,a:number){
   bowl.name='My Pantry turntable'
   const lamp=new T.Mesh(new T.BoxGeometry(.493,.334,.014),new T.MeshBasicMaterial({color:0xffc064}))
   const [lx,lz]=local(x,z,a,-.083,-.102)
+  lamp.name='My Pantry light'
   lamp.position.set(lx,1.199,lz);lamp.rotation.y=a;lamp.visible=false
   const button=new T.Mesh(new T.BoxGeometry(.114,.054,.021),new T.MeshBasicMaterial({color:0xb1f78f}))
-  const [qx,qz]=local(x,z,a,.244,.294)
-  button.position.set(qx,1.27,qz);button.rotation.y=a;button.visible=false
+  const [qx,qz]=local(x,z,a,.244,.2845)
+  button.position.set(qx,1.271,qz);button.rotation.y=a;button.visible=false
   r.group.add(lamp,bowl,button)
   r.cleanup.push(()=>{lamp.material.dispose();button.material.dispose()})
   let time=-1
   const [px,pz]=r.world(...local(x,z,a,.244-.28,.305+.49))
-  r.activity.interact(px,r.y,pz,words('west-renison-pantry.action.start-the-microwave'),note=>{
-    time=0
-    note(1272,.046,.116,.257)
-    for(let i=0;i<3;i++)note(1196,.037,.193,4.397+i*.226)
-  },1.48,'push',r.yaw+a+pi)
+  function start(note:PlayNote,age:number){
+    time=age
+    lamp.visible=button.visible=age===.25
+    note(1272,.046,.116,.257-age)
+    for(let i=0;i<3;i++)note(1196,.037,.193,4.397+i*.226-age)
+    return true
+  }
+  const point=r.activity.interact(px,r.y,pz,words('west-renison-pantry.action.start-the-microwave'),
+    note=>start(note,0),1.48,'push',r.yaw+a+pi)
+  const [cx,cz]=r.world(...local(x,z,a,.244,.295))
+  const center=new T.Vector3(cx,r.y+1.271,cz)
+  const terminal=r.barriers.grid.at(cx,cz)?.find(w=>w.partition?.w===9.489&&w.partition.d===1.173&&
+    Math.hypot(w.a[0]-w.b[0],w.a[1]-w.b[1])>9&&Math.abs((cx-w.a[0])*Math.sin(r.yaw+a)+(cz-w.a[1])*Math.cos(r.yaw+a))<.1)
+  parts.set(point,{room:r,point,center,terminal,yaw:r.yaw+a,width:.112,height:.051,revision:1,
+    reset:()=>{time=-1;lamp.visible=button.visible=false;bowl.rotation.y=0},
+    guard:()=>parts.has(point),effect:note=>start(note,.25)})
+  r.cleanup.push(()=>parts.delete(point))
   r.activity.animate(dt=>{
     if(time<0)return
     time+=dt
-    lamp.visible=time>.25&&time<4.367
+    lamp.visible=time>=.25&&time<4.367-1e-9
     button.visible=lamp.visible
     bowl.rotation.y+=dt*1.647*smooth(.25,.439,time)*(1-smooth(4.113,4.346,time))
     if(time>=4.397)time=-1
