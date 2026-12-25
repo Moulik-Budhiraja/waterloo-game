@@ -77,15 +77,25 @@ function draw(root:Group,e:Equipment){
       ctx.fillStyle='white'
       // Five-row LED cells on the physical equipment.
       const glyph:Record<string,number[]>={
+        B:[6,5,6,5,6],F:[7,4,6,4,4],G:[7,4,5,5,7],H:[5,5,7,5,5],K:[5,5,6,5,5],
+        M:[5,7,7,5,5],N:[5,7,7,7,5],P:[7,5,7,4,4],U:[5,5,5,5,7],V:[5,5,5,5,2],
+        '2':[7,1,7,4,7],'3':[7,1,7,1,7],'4':[5,5,7,1,1],'5':[7,4,7,1,7],
+        '6':[7,4,7,5,7],'7':[7,1,2,2,2],'8':[7,5,7,5,7],'9':[7,5,7,1,7],
         A:[2,5,7,5,5],C:[7,4,4,4,7],D:[6,5,5,5,6],E:[7,4,6,4,7],I:[7,2,2,2,7],
         L:[4,4,4,4,7],O:[7,5,5,5,7],R:[6,5,6,5,5],S:[7,4,7,1,7],T:[7,2,2,2,2],
         Y:[5,5,2,2,2],'!':[2,2,2,0,2],'×':[5,5,2,5,5],'✓':[0,1,1,5,2],
         '1':[2,6,2,2,7],'0':[7,5,5,5,7],'.':[0,0,0,0,2],'$':[2,7,6,3,2]
       }
-      const size=Math.floor(452/(4*label.length))
-      Array.from(label).forEach((letter,i)=>glyph[letter]?.forEach((bits,j)=>{
-        for(let k=0;k<3;k++)if(bits&(4>>k))ctx.fillRect(256+(4*i+k-2*label.length)*size,96+(j-2.5)*size,size-1,size-1)
-      }))
+      function row(word:string,cy:number,max:number){
+        const size=Math.min(max,Math.floor(452/(4*word.length)))
+        Array.from(word).forEach((letter,i)=>glyph[letter]?.forEach((bits,j)=>{
+          for(let k=0;k<3;k++)if(bits&(4>>k))ctx.fillRect(256+(4*i+k-2*word.length)*size,cy+(j-2.5)*size,size-1,size-1)
+        }))
+      }
+      if(e.message&&e.powered&&label[0]!=='$'){
+        row(label.toUpperCase(),50,16)
+        row(e.detail||e.lines+' ITEMS',144,14)
+      }else row(label,96,32)
       map.flipY=false
       o.rotation.set(Math.PI/2,reverse?Math.PI:0,0,'YXZ')
     }else{
@@ -106,8 +116,10 @@ function draw(root:Group,e:Equipment){
   }else{
     const [text,bg]=!e.powered?[' ','#151515']:e.status==='ready'?['✓ READY','#308455']:
       e.status==='assistance'?['! ASSIST','#db920f']:['× CLOSED','#ae392d']
-    if(e.self)face(h,y+296,-120,260,92,text,bg)
-    else for(const side of [-1,1])face(h,y+208,side*30,252,70,text,bg,side<0)
+    const message=e.powered&&e.message?e.message:text
+    const color=e.powered&&['declined','change','blocked','interrupted','miss','refused'].includes(e.message)?'#ae392d':bg
+    if(e.self)face(h,y+296,-120,260,92,message,color)
+    else for(const side of [-1,1])face(h,y+208,side*30,252,70,message,color,side<0)
     const rx=e.self?h+300:h,rz=e.self?-160:d/2-100
     add('dock',rx,y,rz)
     add(e.portable?'portable':'reader',rx,y+30+(e.lifted?130:0),rz+(e.lifted?120:0))

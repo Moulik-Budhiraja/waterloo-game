@@ -3,18 +3,22 @@
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {mkdirSync,realpathSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readFileSync,realpathSync,writeFileSync} from 'node:fs'
 import {resolve,sep} from 'node:path'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {execFileSync} from 'node:child_process'
 const n=Number(process.argv[process.argv.indexOf('--case')+1])
-assert.ok([0,1,2].includes(n),'Use 1, 2 or 0 for both equipment cases')
+assert.ok([0,1,2,3,4,5].includes(n),'Use 1 through 5 or 0 for all cases')
 const out=resolve(process.argv[process.argv.indexOf('--out')+1])
 mkdirSync(out,{recursive:true})
 assert(!((realpathSync(out)+sep).startsWith(realpathSync('.')+sep)))
 const rows=[],errors=[],actions=[]
 execFileSync(process.execPath,['--test','src/things/checkout-counters-and-tills/equipment.test.mjs'],{stdio:'inherit'})
+const frameFile=resolve(out,'frames.json')
+if(!n||n>=3)execFileSync(process.execPath,['--test','src/things/checkout-counters-and-tills/lane.test.mjs'],
+  {stdio:'inherit',env:{...process.env,CHECKOUT_FRAMES:frameFile}})
+const frames=!n||n>=3?JSON.parse(readFileSync(frameFile)):{}
 const audit=JSON.parse(execFileSync(process.execPath,['tools/world/findings/spec-checkout-counters-and-tills/audit.mjs'],{maxBuffer:8000000}))
 for(const room of audit.rooms.filter(r=>r.navigation)){
   const {components,probes}=room.navigation
@@ -47,6 +51,7 @@ await withViewBuild(out,async root=>{
       })
       watch.observe(document,{subtree:true,attributes:true,attributeFilter:['class']})
     })
+    async function start(){
     await page.goto(url)
     await page.waitForFunction(()=>{
       if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
@@ -54,9 +59,21 @@ await withViewBuild(out,async root=>{
         +getComputedStyle(document.querySelector('#loading')).opacity===0
     },null,{timeout:90000})
     assert.equal(await page.evaluate(n=>walk.checkoutCase.prepare(n!==1),n),7)
+    }
+    await start()
     const outside=[345.5755,-250.51835,.462,-.08]
-    for(const spot of ['nuri','portrait','large','market']){
-      const grocery=spot==='market',large=spot==='large'
+    for(const spot of ['nuri','portrait','large','market',...frames['C-return']?['return']:[]]){
+      if(spot==='return'){
+        await page.evaluate(async outside=>{
+          if(!await walk.go(...outside))throw Error('travel N')
+          const room=walk.rooms.load(walk.plan.layouts.find(l=>l.b.id===39606026),1)
+          await room.ready
+          walk.rooms.enter(room)
+          walk.update(0,true)
+        },outside)
+        await start()
+      }
+      const grocery=spot==='market'||spot==='return',large=spot==='large'
       await page.setViewportSize(spot==='portrait'?{width:392,height:843}:{width:1060,height:648})
       await page.waitForFunction(()=>Math.abs(walk.chase.camera.aspect-innerWidth/innerHeight)<1e-6)
       const pose=await page.evaluate(async({grocery,large,outside})=>{
@@ -77,12 +94,14 @@ await withViewBuild(out,async root=>{
           offer:w.life.offer(...args)?.label,prompt:document.querySelector('#act').innerText}
       },{grocery,large,outside})
       console.log(spot,pose)
-      const stages=grocery?['zero',...n===2?[]:['guard','straight','compact','rack','portable'],
-        ...n===1?[]:['travel','end','blocked','half','open','shut','reopen','shortRoll','printed'],'restore']:
-        large?['zero','assist','closed']:['zero']
+      const results=Object.keys(frames).filter(k=>spot==='return'?k==='C-return':k!=='C-return'&&(large?k.startsWith('T-'):grocery&&k.startsWith('C-')))
+      const stages=n>=3?['zero',...results,...grocery?['restore']:[]]:grocery?['zero',...n===2?[]:['guard','straight','compact','rack','portable'],
+        ...n===1?[]:['travel','end','blocked','half','open','shut','reopen','shortRoll','printed'],...results,'restore']:
+        large?['zero','assist','closed',...results]:['zero']
       for(const stage of stages){
         if(grocery||large){
-          const result=await page.evaluate(({stage,large})=>{
+          const result=await page.evaluate(({stage,large,state})=>{
+            if(state)return {stage,at:walk.checkoutCase.show(walk.rooms.active,large?5:2,Object.assign(walk.checkoutCase.equipment(state.model),state))}
             const api=walk.checkoutCase
             const e=api.equipment(large?'conversion':['rack','straight','compact'].includes(stage)?stage:'short')
             const pack={id:'parcel',width:200,height:200,depth:200,grams:350}
@@ -122,12 +141,12 @@ await withViewBuild(out,async root=>{
             }
             const at=api.show(walk.rooms.active,large?5:2,e)
             return {stage,at,run:e.run,extension:e.extension,wells:e.wells,paper:e.paper,slips:e.slips}
-          },{stage,large})
+          },{stage,large,state:frames[stage]})
           assert.ok(Math.abs(result.at[0]-(large?-21.486:-4.146))<1e-6)
           console.log(result)
         }
         if(stage==='restore')continue
-        for(const view of grocery?['follow','wide','drawer','reader',...stage==='open'||stage==='printed'?['wells']:[],...stage==='rack'?['rack']:[]]:large?['follow','wide','reader']:['follow','wide']){
+        for(const view of grocery?['follow','wide','drawer','reader',...stage==='open'||stage==='printed'||frames[stage]?.extension===300?['wells']:[],...stage==='rack'?['rack']:[]]:large?['follow','wide','reader']:['follow','wide']){
           const row=await page.evaluate(({view,grocery,large,stage})=>{
             const w=walk,r=w.rooms.active,c=w.chase.camera,old=c.clone()
             const at=(u,y,v)=>{const [x,z]=r.world(u,v);return [x,r.y+y,z]}
@@ -199,7 +218,7 @@ await withViewBuild(out,async root=>{
     await read('away')
     assert.deepEqual(actions.map(r=>r.cash),[45,43,43,43,43])
     assert.ok(actions.slice(1).every(r=>r.item==='drink'&&r.history===actions[1].history))
-    assert.equal(actions[1].portions,3)
+    assert.ok(actions.slice(1).every(r=>r.portions===3))
     assert.equal(actions.at(-1).inside,undefined)
     await page.close()
     assert.deepEqual(errors,[])

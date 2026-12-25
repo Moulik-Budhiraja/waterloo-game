@@ -1,3 +1,7 @@
+import type {SaveState} from '../save-state/service.ts'
+import type {InteractionArbitration} from '../interaction-arbitration/index.ts'
+import type {Economy} from '../economy/thing.ts'
+import {Lane} from './lane.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Furniture,Room} from '../furniture-asset-contract/index.ts'
 import {readAsset} from '../asset-pipeline/index.ts'
@@ -30,13 +34,19 @@ export function checkouts(furniture:Furniture){
     propose:(model:Model,raw:unknown)=>propose(furniture,model,raw),
     fit:furniture.fit,bind:furniture.bind,atStation:furniture.read,points:furniture.points,
     catalogue:()=>furniture.catalogue({family:'checkout'}),
-    equipment:(model:Model)=>new Equipment(model)
+    lane:(...args:ConstructorParameters<typeof Lane>)=>new Lane(...args),equipment:(model:Model)=>new Equipment(model)
   }
+}
+type RecordData=ReturnType<Lane['save']>
+function accepts(value:unknown){
+  return Array.isArray(value)&&value.every(row=>row&&typeof row.key==='string'&&row.key&&
+    Object.hasOwn(models,row.model)&&Array.isArray(row.counts)&&Array.isArray(row.loads))&&
+    new Set(value.map(row=>row.key)).size===value.length
 }
 export type Checkouts=ReturnType<typeof checkouts>
 export let installed:Checkouts|undefined
 export default {
-  id:'checkout-counters-and-tills',
+  id:'checkout-counters-and-tills',version:1,scope:'world',accepts,
   requires:['furniture-asset-contract','economy','inventory-and-ownership','save-state','interaction-arbitration'],
   setup(ctx){
     const service=checkouts(ctx.get<Furniture>('furniture-asset-contract'))
@@ -44,6 +54,46 @@ export default {
       installed=service
       ctx.onCleanup(()=>{if(installed===service)installed=undefined})
     }
-    return {service}
+    const saved=new Map(((ctx.saved??[]) as RecordData[]).map(row=>[row.key,row]))
+    const stations=new Map<string,Lane>()
+    const store=ctx.get<SaveState>('save-state')
+    const resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
+    const economy=ctx.get<Economy>('economy')
+    const safe=()=>['empty','pending','durable'].includes(store.snapshot('checkout-counters-and-tills').status)
+    ctx.onCleanup(store.watch('checkout-counters-and-tills',()=>{
+      if(!safe())for(const lane of stations.values())lane.cancel('save conflict')
+    }))
+    function attach(e:Equipment,providers:Omit<ConstructorParameters<typeof Lane>[1],'economy'|'furniture'|'checkpoint'|'cash'>,
+      select:Parameters<Lane['provider']>[0]){
+      const key=providers.key
+      if(!safe()||stations.has(key))throw Error('Unavailable checkout')
+      const lane=new Lane(e,{...providers,cash:undefined,economy,furniture:ctx.get<Furniture>('furniture-asset-contract'),
+        checkpoint:()=>ctx.checkpoint()})
+      const row=saved.get(key)
+      if(row)lane.restore(row)
+      const off=resolver.register(lane.provider(v=>safe()?select(v):undefined))
+      stations.set(key,lane)
+      function release(){
+        if(stations.get(key)!==lane)return
+        lane.cancel()
+        off()
+        saved.set(key,lane.save())
+        stations.delete(key)
+      }
+      ctx.onCleanup(release)
+      return {lane,release}
+    }
+    let elapsed=0
+    return {service:{...service,attach},update({dt}){
+      const before=Math.round(elapsed)
+      elapsed+=dt*1000
+      for(const lane of stations.values()){
+        const e=lane.equipment
+        if(lane.active||e.printing||e.loads.length)lane.advance(lane.time+Math.round(elapsed)-before)
+      }
+    },save(){
+      for(const [key,lane] of stations)saved.set(key,lane.save())
+      return [...saved.values()]
+    }}
   }
 } satisfies Thing

@@ -20,6 +20,9 @@ export class Equipment {
   portable=false
   lifted=false
   status:'ready'|'assistance'|'closed'='ready'
+  message=''
+  detail=''
+  lines=0
   paper=12000
   feed=0
   printing=false
