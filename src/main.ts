@@ -43,6 +43,7 @@ import {parts as reachParts} from './things/reach-and-press/fit.ts'
 import {reaches,labs as reachLabs} from './things/reach-and-press/thing.ts'
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
 import {pointKey,choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
+import {pickups,pickupQA} from './things/pick-up-and-hold/thing.ts'
 import {gripQA} from './things/held-props-and-grips/thing.ts'
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {voiceQA} from './things/voice-pipeline/thing.ts'
@@ -385,7 +386,7 @@ async function start(){
       fleet.moving?{role:'passenger',id:'fleet'}:undefined
     const support=city.passage?.support??(legacyRide&&city.transfers?{...legacyRide,id:(drive.car&&city.passage?.driverFit(drive.car)?.id)??city.transfers.identify(legacyRide.id)}:legacyRide)
     const chair=life.seat?.point,bag=crowd.encounters.carrying
-    const hands:Snapshot['hands']=city.propHands?.()??(homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
+    const hands:Snapshot['hands']=pickups.get(city)?.held('player')??city.propHands?.()??(homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
       pets.s.phase==='walking'?{owner:'pets',id:'lead/'+pets.s.index,kind:'prop',hands:1}:
       bag!==undefined?{owner:'bag',id:String(bag),kind:'satchel',hands:1}:
       life.product?{owner:'life',id:life.product,kind:'food',hands:life.hands.plate?2:1}:
@@ -807,6 +808,12 @@ async function start(){
   const dutyDelta=(dt:number)=>Math.min(.4,dt*5)
   let audioFixture=false
   function update(dt:number,snap=false) {
+    const part=pickups.get(city)?.slice(dt)??dt
+    if(!snap&&dt-part>1e-9){
+      update(part)
+      update(dt-part)
+      return
+    }
     const reach=reaches.get(p)
     if(!snap&&reach?.active){
       let slice=reach.slice(dt)
@@ -839,6 +846,7 @@ async function start(){
     current=waterloo.value
     if(!snap&&!run){
       const raw=controls.tick(dt,chase)
+      pickups.get(city)?.input(raw.jump||Math.hypot(raw.forward,raw.right)>.075)
       const movement=city.satchels.movement(p,city.propMotion?.(raw)??raw)
       // At a dining bank end an outward shift is a no-op. Forward and jump still exit.
       const bank=life.seat?.point
@@ -1125,8 +1133,10 @@ async function start(){
     restWorlds.get(life)?.player.draw()
     restWorlds.get(life)?.work.player.draw()
     life.bench?.draw();finishBench(avatar)
+    pickups.get(city)?.draw()
     finishPose(avatar,p.elapsed)
     reach?.after()
+    if(qa)pickupQA.get(city)?.focus()
     controls.arbitration?.present(chase.bearing,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
       let text:Reference|undefined
@@ -1479,6 +1489,7 @@ async function start(){
     get skyQA(){return skyQA(gfx)},
     get plateQA(){return plateProbes.get(rooms)},
     get materialQA(){return materialGraphics.get(gfx)?.qa},
+    get pickupQA(){return pickupQA.get(city)},
     get gripQA(){return gripQA(city,render)},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
