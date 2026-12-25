@@ -3,8 +3,10 @@ import type {Captions,Lease} from '../subtitles-and-captions/index.ts'
 import {advance,contact,programme,targets,type Sample,type Targets,type Phase} from './model.ts'
 import {createSkid} from '../ground-material-behaviour/skid.ts'
 import {instrument,type Kind} from './instruments.ts'
-export type {Sample}
-type Voice={unit:Unit,handle:Handle,live?:ReturnType<typeof instrument>,description?:Lease,sequence?:number,key:string}
+import {signals} from './signals.ts'
+import type {Signal} from './events.ts'
+export type {Sample,Signal}
+type Voice={failed?:{device:unknown},unit:Unit,handle:Handle,live?:ReturnType<typeof instrument>,description?:Lease,sequence?:number,key:string}
 type Unit={sample:Sample,q:Targets,phase:Phase,voices:Map<Kind,Voice>}
 const owner='vehicle-audio'
 const kinds:Kind[]=['motor','hum','skid']
@@ -17,13 +19,16 @@ function position(s:Sample,kind:Kind):Point{
 }
 type Event={phase:'committed'|'started'|'changed'|'ended',id:string,pose:Point,programme:Phase,
   occurrence?:string,gain:number,reason:string,sequence?:number}
-export function createAudio(audio:AudioService,captions?:Captions,isolated=false){
+export function createAudio(audio:AudioService,captions?:Captions,isolated=false,clock=()=>0,device:()=>unknown=()=>undefined){
   const units=new Map<string,Unit>(),voices=new Map<string,Voice>()
   let serial=0,closed=false
   const listeners=new Set<(event:Event)=>void>()
   function emit(event:Event){
     for(const fn of listeners)try{fn(structuredClone(event))}catch{listeners.delete(fn)}
   }
+  const events=signals(audio,captions,isolated,clock,e=>{
+    if(listeners.size)emit({...e,programme:units.get(e.id)?.phase??programme(e.id)})
+  })
   const unwatch=audio.observe(e=>{
     if(e.owner!==owner)return
     const v=voices.get(e.key)
@@ -37,6 +42,7 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
     v.handle.dispose();voices.delete(v.key);v.description?.dispose()
   }
   function remove(id:string){
+    events.remove(id)
     const u=units.get(id)
     if(!u)return
     for(const v of u.voices.values())drop(v)
@@ -49,7 +55,13 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
     const handle=audio.register(owner,key,{bus:'vehicles',kind,point,textKey,r:4.2,R:41,send:isolated?0:1,
       priority:player?25:ordinary?10:15,mix:{role:player?'player':ordinary?'ordinary':'environment'},
       gain:u.q[kind],asset:{instrument:(c,input,t)=>{
-        const node=instrument(c,input,t,kind,u.phase,u.q)
+        let node
+        try{node=instrument(c,input,t,kind,u.phase,u.q)}
+        catch(error){
+          v.failed={device:device()}
+          console.warn('Vehicle instrument unavailable',kind,error)
+          throw error
+        }
         v.live=node
         return {ended:node.ended,stop:()=>{node.stop();if(v.live===node)v.live=undefined}}
       }}})
@@ -73,6 +85,7 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
     }
     if(listeners.size)emit({phase:'committed',id:s.id,pose:s.point,programme:u.phase,
       gain:Math.max(q.motor,q.hum,q.skid),reason:'sample'})
+    events.sample(s)
     for(const kind of kinds){
       const v=u.voices.get(kind)
       if(!q[kind]){
@@ -94,6 +107,10 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
       const p=position(s,kind)
       if(!v)u.voices.set(kind,start(u,kind,p))
       else{
+        if(v.failed&&v.failed.device!==device()){
+          v.failed=undefined
+          v.handle.start({loop:true,programme:()=>u.phase.elapsed})
+        }
         v.handle.move(p);v.handle.setGain(q[kind]);v.live?.set(q)
         if(v.sequence)v.description?.update(v.sequence,{closingSpeed:s.closing})
       }
@@ -102,7 +119,7 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
   }
   const producers=new Map<string,{generation:number,dispose:()=>void}>()
   function register(name:string,generation:number){
-    const owned=new Map<string,number>()
+    const owned=new Map<string,number>(),retired=new Map<string,number>()
     const detectors=new Map<string,ReturnType<typeof createSkid>[]>()
     const previous=producers.get(name)
     let last=0,done=false
@@ -112,13 +129,16 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
       producers.set(name,{generation,dispose})
     }
     function release(id:string){
-      if(!done&&owned.delete(id)){detectors.delete(id);remove(id)}
+      const binding=owned.get(id)
+      if(done||binding===undefined)return
+      retired.set(id,binding);owned.delete(id);detectors.delete(id)
+      if(units.get(id)?.sample.generation===binding)remove(id)
     }
     function dispose(){for(const id of owned.keys())release(id);done=true}
     return {
       sample(s:Omit<Sample,'wheels'>&{wheels:readonly (Omit<Sample['wheels'][number],'skidding'>&{skidding?:boolean})[]}){
 
-        if(closed||done||!Number.isSafeInteger(s.serial)||s.serial<=last||s.generation<(owned.get(s.id)??0))return 'stale'
+        if(closed||done||!Number.isSafeInteger(s.serial)||s.serial<=last||s.generation<(owned.get(s.id)??0)||s.generation<=(retired.get(s.id)??0))return 'stale'
         if(!s.id||!Number.isSafeInteger(s.generation)||s.generation<1||
           ![s.rpm,s.speed,s.load,s.time,s.yaw,s.halfLength,s.closing??0,s.regen??0].every(Number.isFinite)||
           [s.point,s.contact,s.bumper,s.velocity].some(p=>p&&![p.x,p.y,p.z].every(Number.isFinite))||
@@ -139,10 +159,17 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
         audio.batchLevels(()=>feed({...copy,wheels}))
         return 'accepted'
       },
+      signal(e:Signal){
+        if(closed||done||!Number.isSafeInteger(e.serial)||e.serial<=last||owned.get(e.id)!==e.generation)return 'stale'
+        const s=units.get(e.id)?.sample
+        if(!s||s.generation!==e.generation||e.time<s.time)return 'stale'
+        last=e.serial
+        return events.signal(e,s)
+      },
       remove:release,dispose
     }
   }
-  return {feed,register,remove,
+  return {feed,register,remove,signal:events.signal,sweep:events.sweep,interrupt:events.interrupt,endEpisode:events.endEpisode,
     observe(fn:(event:Event)=>void){if(!closed)listeners.add(fn);return ()=>listeners.delete(fn)},
     motion(id:string){
       const s=units.get(id)?.sample
@@ -150,6 +177,6 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
     },
     read:(id:string)=>structuredClone(units.get(id)?.sample??null),
     trace:()=>Array.from(units,([id,u])=>({id,q:u.q,phase:{...u.phase},occupied:u.sample.occupied,voices:[...u.voices.keys()]})),
-    dispose(){closed=true;unwatch();for(const v of voices.values())drop(v);units.clear();producers.clear();listeners.clear()}}
+    dispose(){closed=true;unwatch();events.dispose();for(const v of voices.values())drop(v);units.clear();producers.clear();listeners.clear()}}
 }
 export type VehicleAudio=ReturnType<typeof createAudio>

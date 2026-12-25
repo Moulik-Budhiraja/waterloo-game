@@ -641,7 +641,7 @@ class Stage {
   }
 }
 export class Sound {
-  roadAdapter?:{drivers:readonly {driver:number}[],sample:(traffic:Traffic)=>void,flush:(snap:boolean)=>void}
+  roadAdapter?:{interrupt?:(travel:boolean)=>void,latch?:(car:Car,sign:number)=>void,drivers:readonly {driver:number}[],sample:(traffic:Traffic)=>void,flush:(snap:boolean)=>void}
   captions?:CaptionHooks
   beforeMix?:(paused:boolean)=>void
   // Set by ground-material-behaviour. Hears of every step, also while the
@@ -652,6 +652,7 @@ export class Sound {
   tyres?:TyreSounds
   get isPaused(){return this.paused}
   travel(away:boolean,target?:{x:number,z:number}){
+    if(away)this.roadAdapter?.interrupt?.(true)
     this.captions?.travel(away)
     this.assets?.travel(away,target)
     const service=this.service
@@ -709,7 +710,7 @@ export class Sound {
     document.addEventListener('visibilitychange',()=>this.sync())
     window.addEventListener('pagehide',e=>{if(e.persisted){this.hidden=true;this.sync()}})
     window.addEventListener('pageshow',e=>{if(e.persisted){this.hidden=false;this.sync()}})
-    window.addEventListener('blur',()=>{this.focused=false;this.sync()})
+    window.addEventListener('blur',()=>{this.focused=false;this.roadAdapter?.interrupt?.(false);this.sync()})
     window.addEventListener('focus',()=>{this.focused=true;this.sync()})
   }
   ui(){

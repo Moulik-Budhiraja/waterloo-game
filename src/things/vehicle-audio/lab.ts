@@ -1,3 +1,6 @@
+import {session} from '../subtitles-and-captions/session.ts'
+import type {TextService} from '../localized-text-system/index.ts'
+import type {Signal} from './events.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {AudioService,type Cue} from '../audio-system/index.ts'
 import {combine,dry} from '../ground-material-behaviour/feel.ts'
@@ -6,7 +9,7 @@ import type {Name} from '../ground-material-behaviour/rolling.ts'
 import {vehicleLabs} from '../vehicle-framework/lab.ts'
 import {createAudio,type VehicleAudio,type Sample} from './index.ts'
 
-type Input=Partial<Sample>&{time:number,material?:Name,wet?:boolean,slip?:number,lift?:boolean,solved?:boolean}
+type Input=Partial<Sample>&{signal?:Partial<Signal>,gate?:boolean,travel?:boolean,retire?:boolean,rebind?:boolean,finishOld?:boolean,time:number,material?:Name,wet?:boolean,slip?:number,lift?:boolean,solved?:boolean}
 function fixture(){
   const detector=createSkid()
   let serial=0
@@ -28,24 +31,68 @@ function encode(data:Float32Array){
 }
 // Pause on the render quantum immediately before each solver edge. Web Audio
 // automation and source starts are stamped at the exact requested sample.
-async function offline(events:Input[],duration:number,open=true,fault=false){
+async function offline(text:TextService,events:Input[],duration:number,open=true,fault=false){
   const rate=48000,c=new OfflineAudioContext(2,Math.round(duration*rate),rate)
   let now=0
   const clock=new Proxy(c,{get(target,k){
     if(k==='currentTime')return now
-    if(fault&&k==='createOscillator')return ()=>{fault=false;throw Error('Injected motor failure')}
+    if(fault&&k==='createBufferSource')return ()=>{fault=false;throw Error('Injected motor failure')}
     const v=Reflect.get(target,k)
     return typeof v==='function'?v.bind(target):v
   }}) as unknown as AudioContext
-  const audio=new AudioService(()=>()=>{}),service=createAudio(audio,undefined,true)
+  const captions=session(text,{speech:true,sounds:true},()=>now*1000,()=>{})
+  captions.start()
+  let generation=1
+  const audio=new AudioService(()=>()=>{}),service=createAudio(audio,captions.service,true,()=>now,()=>generation)
+  audio.observe(e=>captions.receive(e))
+  // Hold the first motor's completion across release. Stop still tears down
+  // its graph at the normal time, just as on a delayed device callback.
+  let finishOld:(()=>void)|undefined
+  if(events.some(e=>e.finishOld)){
+    const allocate=audio.register.bind(audio)
+    let first=true
+    audio.register=(name,key,source)=>{
+      if(first&&source.kind==='motor'&&'instrument' in source.asset){
+        first=false
+        const build=source.asset.instrument
+        source={...source,asset:{instrument:(...args)=>{
+          const live=build(...args)
+          return {...live,ended:new Promise<void>(resolve=>{finishOld=resolve})}
+        }}}
+      }
+      return allocate(name,key,source)
+    }
+  }
+  let priorities:number[]=[]
+  audio.setPolicy(list=>{
+    priorities=list.map(q=>q.priority)
+    return list.map(q=>q.id)
+  })
+  const notices:unknown[]=[]
+  service.observe(e=>notices.push(e))
   const output=c.createGain(),cues:Cue[]=[],make=fixture()
   output.connect(c.destination);audio.attach(clock,output);audio.observe(e=>cues.push(e));audio.gate(open)
   function send(e:Input){
     now=e.time
+    if(e.finishOld){
+      if(!finishOld)throw Error('Missing old completion')
+      finishOld()
+    }
+    if(e.gate!==undefined)audio.gate(e.gate)
+    if(e.travel)service.interrupt(true)
+    if(e.travel!==undefined)audio.travel(e.travel)
+    if(e.rebind){audio.detach();generation++;audio.attach(clock,output);audio.gate(true)}
     const s=make(e)
     let q
-    audio.batchLevels(()=>{q=service.feed(s)})
-    return {time:now,q}
+    audio.batchLevels(()=>{
+      if(e.retire)service.remove(s.id)
+      else{
+        q=service.feed(s)
+        if(e.signal)service.signal({id:s.id,generation:s.generation,serial:s.serial,receipt:String(s.serial),time:now,...e.signal} as Signal,s)
+      }
+    })
+    service.sweep()
+    return {time:now,q,priorities,active:audio.stats().active,descriptions:captions.active().map(r=>r.entry)}
   }
   const trace=[send(events[0])]
   const holds=events.slice(1).map(e=>c.suspend(Math.floor(e.time*rate/128)*128/rate))
@@ -56,17 +103,27 @@ async function offline(events:Input[],duration:number,open=true,fault=false){
     await c.resume()
   }
   const pcm=await rendered
-  service.dispose();audio.dispose()
-  return {trace,cues,pcm:[0,1].map(i=>encode(pcm.getChannelData(i)))}
+  service.dispose();service.dispose()
+  const handles=audio.stats().handles
+  audio.dispose();captions.stop()
+  return {trace,cues,notices,handles,pcm:[0,1].map(i=>encode(pcm.getChannelData(i)))}
 }
 export const vehicleAudioLabs=new WeakMap<object,unknown>()
 export function install(ctx:Context,service:VehicleAudio){
+  const render=offline.bind(null,ctx.get<TextService>('localized-text-system'))
+  const markers:unknown[]=[]
+  ctx.onCleanup(service.observe(e=>{
+    if(e.phase==='committed'&&e.reason!=='sample'){
+      markers.push({...e,time:ctx.player.elapsed})
+      if(markers.length>256)markers.shift()
+    }
+  }))
   const lab=()=>vehicleLabs.get(ctx.city)!
   let queue:Input[]=[],open=true,fail=false
   vehicleAudioLabs.set(ctx.city,{
-    reset:(p:'A'|'C')=>{queue=[];open=true;fail=false;return lab().reset(p)},wait:()=>lab().wait('ready'),
+    reset:(p:'A'|'C')=>{markers.length=0;queue=[];open=true;fail=false;return lab().reset(p)},wait:()=>lab().wait('ready'),
     get record(){return lab().record},feed:(v:Input)=>queue.push(structuredClone(v)),
-    step:(duration:number)=>offline(queue,duration,open,fail),offline,trace:service.trace,
+    step:(duration:number)=>render(queue,duration,open,fail),offline:render,markers:()=>markers.slice(),trace:service.trace,
     gate:(v:boolean)=>open=v,fault:(v=true)=>fail=v,bench:(samples:Input[])=>{
       const make=fixture(),audio=new AudioService(),test=createAudio(audio)
       for(const v of samples)test.feed(make(v))

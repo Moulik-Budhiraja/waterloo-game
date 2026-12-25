@@ -50,6 +50,17 @@ function classify(file,source){
     if(!call)return
     const args=node.arguments.map(a=>a.getText(tree))
     if(call==='register'){
+      if(file==='src/things/vehicle-audio/signals.ts'){
+        if(node.expression.getText(tree)!=='audio.register'||args[0]!=='owner'||args[1]!=='key'||rows.length||
+          !args[2]?.startsWith("{bus:'vehicles',kind,point,textKey,r:dash?2:4.2,R:dash?32:door?41:64,")||
+          !source.includes("const textKey=kind==='belt'?'vehicle-audio.sound.belt':undefined")||
+          !source.includes("const category=horn?'horn':door?'door':glass?'glass':dash?'other':'impact'"))reject()
+        for(const [route,category] of Object.entries({horn:'horn',door:'door',slider:'door',trim:'impact',panel:'impact',body:'impact',crack:'glass',burst:'glass'}))
+          rows.push({where,route,bus:'vehicles',channel:'sound',textKey:effectCue({},{category}).textKey})
+        rows.push({where,route:'belt',bus:'vehicles',channel:'sound',textKey:'vehicle-audio.sound.belt'})
+        for(const route of ['lit','dark'])rows.push({where,route,bus:'vehicles',excluded:'private relay tick'})
+        return
+      }
       if(file==='src/things/vehicle-audio/index.ts'){
         if(node.expression.getText(tree)!=='audio.register'||args[0]!=='owner'||args[1]!=='key'||
           !args[2]?.startsWith("{bus:'vehicles',kind,point,textKey,r:4.2,R:41,")||
@@ -91,6 +102,9 @@ function classify(file,source){
       return
     }
     if(call==='createBufferSource'||call==='createOscillator'){
+      if(file==='src/things/vehicle-audio/events.ts'&&node.expression.getText(tree)==='c.'+call&&
+        ts.findAncestor(node,ts.isFunctionDeclaration)?.name?.text==='play'&&
+        node.parent.name?.getText(tree)===(call==='createOscillator'?'tone':'noise'))return
       if(file==='src/things/vehicle-audio/instruments.ts'&&node.expression.getText(tree)==='c.createOscillator'&&
         ts.findAncestor(node,ts.isFunctionDeclaration)?.name?.text==='partial'&&node.parent.name?.getText(tree)==='node')return
       // A stream schedules successive chunks inside one producer instrument.

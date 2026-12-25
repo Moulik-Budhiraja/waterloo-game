@@ -115,7 +115,9 @@ export class Entry{
       return true
     }
     const emit=(event:Event,time:number)=>{
-      if(event==='rattle'||event==='open'||event==='closed')sound.engine?.door(false,q.grip)
+      if(sound.roadAdapter?.latch){
+        if(event==='closed')sound.roadAdapter.latch(car,sign)
+      }else if(event==='rattle'||event==='open'||event==='closed')sound.engine?.door(false,q.grip)
       if(event==='miss')city.notify(ref('interaction.action.original',{action:literal(this.words('Door locked','Portière verrouillée'))}))
       this.publish({event,time,id,role,token,elapsed:p.elapsed})
     }

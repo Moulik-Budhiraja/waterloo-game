@@ -431,6 +431,7 @@ async function start(){
   }
   traffic.obstacles=drive.obstacles
   const cabins=new Cabins(models.street,models.student)
+  cabins.latch=(car,sign)=>sound.roadAdapter?.latch?.(car,sign)
   scene.add(cabins.group)
   drive.impact=(r,vx,vz)=>city.collision(r,vx,vz)
   const choice=choices()

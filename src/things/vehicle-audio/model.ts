@@ -12,7 +12,7 @@ export type Drive={
   electric?:boolean,regen?:number,warning?:boolean,gear:'drive'|'reverse'|'neutral'|'park',speed:number,
   closing?:number,ready:boolean
 }
-export type Sample=Drive & {
+export type Sample=Drive & import('./events.ts').Equipment & {
   id:string,generation:number,time:number,serial:number,point:Point,yaw:number,halfLength:number,
   occupied?:boolean,wheels:readonly Tyre[],contact?:Point,bumper?:Point,velocity?:Point
 }

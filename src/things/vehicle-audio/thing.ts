@@ -10,12 +10,13 @@ import type {Car} from '../../stalls.ts'
 import {handling,lengths} from '../../road-contact.ts'
 import {createAudio} from './index.ts'
 import {contact,inferred} from './model.ts'
+import {contacts} from './contacts.ts'
 import {install} from './lab.ts'
 
 export default {
   id:'vehicle-audio',
   requires:['vehicle-framework','vehicle-catalogue','audio-system','ground-material-behaviour',
-    'physics-and-ragdoll','damage-model','subtitles-and-captions'],
+    'physics-and-ragdoll','damage-model','localized-text-system','subtitles-and-captions'],
   setup(ctx){
     const {city,sound,player:p,physics}=ctx,{drive}=city
     const qa=typeof location!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
@@ -23,7 +24,7 @@ export default {
     if(qa&&new URLSearchParams(location.search).has('legacyRoad'))return {}
     const audio=ctx.get<AudioService>('audio-system'),ground=ctx.get<GroundMaterials>('ground-material-behaviour')
     const fleet=ctx.get<VehicleService>('vehicle-framework'),catalogue=ctx.get<VehicleCatalogue>('vehicle-catalogue')
-    const service=createAudio(audio,ctx.get<Captions>('subtitles-and-captions'))
+    const service=createAudio(audio,ctx.get<Captions>('subtitles-and-captions'),false,()=>sound.engine?.ctx.currentTime??0,()=>sound.engine)
     let traffic:Traffic|undefined,prior=new Set<string>(),serial=0,number=0,pending=false
     const identities=new WeakMap<Car,number>(),slides=new WeakMap<object,Map<number,TyreEvent>>()
     const off=ground.onTyre(ctx.id,e=>{
@@ -57,7 +58,8 @@ export default {
         const slide=handle&&[...slides.get(handle)?.values()??[]].sort((a,b)=>b.slip-a.slip||a.wheel-b.wheel)[0]
         const hit=slide&&support?.find(w=>w.index===slide.wheel)?.point
         service.feed({id,point,yaw,generation:state?.generation??identities.get(c)!,serial:++serial,time:p.elapsed,
-          speed,occupied,ready,load,closing,halfLength:c.build?.len??lengths[c.body],gear:speed<0?'reverse':'drive',
+          speed,occupied,ready,load,closing,supply:ready,horn:c.body===2?'compact':'passenger',
+          flasher:occupied&&drive.moving?.blinker?(p.elapsed+drive.moving.priority)%.846<.42:undefined,halfLength:c.build?.len??lengths[c.body],gear:speed<0?'reverse':'drive',
           profile:electric?undefined:c.body===1?'v6':c.body===3&&tune.rare?'v8':'four',turbo:c.body===3&&!tune.rare,
           electric,warning:electric,rpm:inferred(speed,load),wheels,contact:hit?{x:hit[0],y:hit[1],z:hit[2]}:slide?.point},
           contact(wheels,speed,measured))
@@ -80,19 +82,21 @@ export default {
     }
     // Sound.pose runs before the solver on ordinary frames. Snapshots
     // have no solver pass. Consume each queued road sample exactly once.
-    const adapter={get drivers(){return drivers},sample(t:Traffic){traffic=t;pending=true},flush(snap:boolean){if(snap)flush(true)}}
     let release:()=>void
     try{release=audio.replace('road')}catch{off();service.dispose();return {}}
+    let hooks:ReturnType<typeof contacts>
+    try{hooks=contacts(ctx,fleet,service)}catch(error){release();off();service.dispose();throw error}
     sound.engine?.clearRoad()
-    sound.roadAdapter=adapter
+    const installed=sound.roadAdapter={get drivers(){return drivers},latch:hooks.latch,interrupt:service.interrupt,
+      sample(t:Traffic){traffic=t;pending=true},flush(snap:boolean){if(snap)flush(true)}}
     ctx.onCleanup(()=>{
       off();service.dispose()
-      if(sound.roadAdapter===adapter)sound.roadAdapter=undefined
+      if(sound.roadAdapter===installed)sound.roadAdapter=undefined
       sound.engine?.clearRoad()
       if(traffic)sound.engine?.road(p,0,traffic,false,true,drive.car&&{car:drive.car,speed:drive.speed})
       release()
     })
     if(qa)install(ctx,service)
-    return {service,update(){if(pending)audio.batchLevels(()=>flush(false))}}
+    return {service,update(){hooks.connect();service.sweep();if(pending)audio.batchLevels(()=>flush(false))}}
   }
 } satisfies Thing

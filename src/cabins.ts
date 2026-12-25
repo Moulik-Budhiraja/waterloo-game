@@ -145,6 +145,7 @@ export class Cabins {
     const r=this.returning
     if(r){
       if(p.elapsed-r.start<1.46)return
+      this.latch?.(r.car,-1)
       if(city.drive.unstore(r.car)){
         this.displaced.delete(r.car)
         r.driver.stunned=0
@@ -190,6 +191,7 @@ export class Cabins {
       return
     }
   }
+  latch?:(car:Car,sign:number)=>void
   step(traffic:Traffic,p:Walker,city:Connections){
     const exit=this.exiting
     if(exit){
@@ -209,6 +211,7 @@ export class Cabins {
           city.drive.phys.bodies?.cars?.door(c,sill)
         }
       }else{
+        this.latch?.(c,exit.sign)
         this.exiting=undefined
         // The sweep has finished. Only the actual landing must still be
         // free of pedestrians. Driving.park rechecks the solid geometry.
@@ -267,6 +270,7 @@ export class Cabins {
       city.state.incident('Assault',15,evidence?.()??city.witnesses(),800000+d.id)
       q.phase='vacant';q.start=p.elapsed
     }else if(q.phase==='enter'&&q.car&&t+1e-9>=1.05){
+      this.latch?.(q.car,-1)
       const key=q.car.parking!.key
       const theft=!city.state.data.custody&&!city.state.data.keys.includes(key)&&!city.state.data.taken.includes(key)
       const evidence=theft?city.perception?.entry(q.car):undefined

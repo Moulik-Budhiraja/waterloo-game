@@ -11,7 +11,7 @@ import {shells} from '../../../src/things/vehicle-framework/models.ts'
 import {createHash} from 'node:crypto'
 
 const n=process.argv[2]==='all'?0:Number(process.argv[2]),out=resolve(process.argv[3])
-assert([0,1,2,3].includes(n))
+assert([0,1,2,3,4,5,6,7,8].includes(n))
 assert(!(out+sep).startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 const when='2026-06-16T12:00:00-04:00'
@@ -76,8 +76,12 @@ await withViewBuild(out,async root=>{
     }
 
     const {checks}=await import('./checks.mjs')
-    for(const number of n?[n]:[1,2,3]){
-      await page.evaluate(p=>walk.vehicleLab.reset(p),number===2?'A':'C')
+    for(const number of n?[n]:[1,2,3,5,6,7,8,4]){
+      await page.evaluate(p=>walk.vehicleLab.reset(p),[2,4,5,8].includes(number)?'A':'C')
+      if(number===4||number===7||number===8){
+        const {game}=await import('./game.mjs')
+        await game(page,number,out)
+      }
       await checks(page,number,out)
     }
     await page.evaluate(()=>walk.vehicleLab.reset('A'))
@@ -94,9 +98,11 @@ await withViewBuild(out,async root=>{
       writeFileSync(resolve(out,'proof.json'),JSON.stringify(results,null,2))
       return v
     }
-    await tap('e');await tap('Escape')
-    assert.equal((await record('cancel')).own.length,0)
-    await advance(.2);await tap('e');await advance(.1);await tap('1')
+    const priorGrant=await page.evaluate(()=>walk.vehicleLab.snapshot().grants>0)
+    if(!priorGrant){await tap('e');await tap('Escape')}
+    assert.equal((await record(priorGrant?'parked':'cancel')).own.length,0)
+    await advance(.2);await tap('e')
+    if(!priorGrant){await advance(.1);await tap('1')}
     // The entry owner now moves the player to the grip before seating.
     for(let i=0;i<45;i++){
       if(await page.evaluate(()=>!!walk.city.drive.car&&!walk.city.passage?.active))break
@@ -104,7 +110,7 @@ await withViewBuild(out,async root=>{
     }
     await advance(.1)
     const seated=await record('share')
-    assert.equal(seated.cash,33)
+    assert.equal(seated.cash,priorGrant?45:33)
     assert.equal(seated.own[0].q.hum,.08)
     await page.keyboard.down('w');await advance(.45)
     const moving=await record('drive')

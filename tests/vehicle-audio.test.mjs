@@ -67,3 +67,93 @@ test('handling-only samples use the ground detector once per wheel, release on l
   assert.equal(service.read(s.id),null)
   service.dispose();a.dispose()
 })
+
+import {tier,score} from '../src/things/vehicle-audio/events.ts'
+test('structural thresholds use the larger moving-side crush and never mutate a body',()=>{
+  const a=Object.freeze({mass:1000}),b=Object.freeze({mass:2000})
+  for(const [impulse,kind] of [[843.6,undefined],[855,'trim'],[2850,'panel'],[9120,'body']]){
+    for(const sides of [[a,b],[b,a]])assert.equal(tier({impulse,sides}),kind)
+  }
+  assert.equal(tier({impulse:855,sides:[{mass:1,fixed:true},b]}),undefined)
+  assert.equal(tier({impulse:1,sides:[{mass:1000,crush:8}]}),'body')
+  assert.equal(tier({impulse:NaN,sides:[a]}),undefined)
+  for(const [kind,hz,ms,f] of [['trim',1900,60,210],['panel',1200,120,130],['body',820,180,85]]){
+    const {layers}=score(kind)
+    assert.equal(layers[3].hz,f)
+    for(let i=0;i<3;i++){
+      assert.equal(layers[i].hz,hz);close(layers[i].start,.0003*i*ms);close(layers[i].length,.0004*ms)
+    }
+  }
+})
+test('tempered glass has one snap and twelve staggered grains, retained laminate only snaps',()=>{
+  const {layers}=score('burst')
+  assert.equal(layers.length,13);assert.equal(layers[0].hz,4500)
+  for(const [i,l] of layers.slice(1).entries()){
+    close(l.start,.02+i*.025);assert.equal(l.hz,2600+300*(i%6));close(l.level,.04)
+  }
+  close(layers.at(-1).start+layers.at(-1).length,.395)
+  assert.equal(score('crack').layers.length,1)
+})
+test('a lost station cancels the second beep, stale edges and repeated pane receipts stay silent',()=>{
+  const audio=new AudioService(),service=createAudio(audio),port=service.register('operator',1)
+  const heard=[]
+  service.observe(e=>{if(e.phase==='committed'&&e.reason!=='sample')heard.push(e.reason)})
+  const car={...s,horn:'heavy',authorized:true,supply:true}
+  port.sample(car)
+  const down={id:s.id,generation:1,serial:2,time:0,receipt:'a',kind:'horn',edge:'double'}
+  assert.equal(port.signal(down),'accepted')
+  assert.equal(port.signal(down),'stale')
+  port.sample({...car,time:.25,serial:3,authorized:false})
+  port.sample({...car,time:.32,serial:4})
+  port.signal({...down,time:.33,serial:5,edge:'repeat'})
+  const pane={...down,time:.4,serial:6,kind:'pane',installation:1,part:'left',burst:true}
+  port.signal(pane)
+  assert.equal(port.signal({...pane,serial:7}),'duplicate')
+  port.signal({...pane,serial:8,installation:2,claimed:true})
+  port.signal({...pane,serial:9,installation:3})
+  assert.deepEqual(heard,['horn','burst','burst'])
+  service.dispose();assert.equal(audio.stats().handles,0);audio.dispose()
+})
+
+import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
+import {contacts} from '../src/things/vehicle-audio/contacts.ts'
+test('the live solver emits one panel contact with unchanged rebound, and disconnects on teardown',()=>{
+  function solve(listen){
+    const solver=new PhysicsService(),off=[],hits=[],calls=[],retired=[]
+    const ctx={player:{elapsed:0},city:{drive:{}},onCleanup:f=>off.push(f),
+      get:id=>id==='damage-model'?{subscribe:()=>()=>{}}:solver}
+    if(listen)contacts(ctx,{}, {signal:e=>calls.push(e),endEpisode:e=>retired.push(e)})
+    solver.on('impact',e=>hits.push(e))
+    for(const side of [-1,1]){
+      assert(solver.registerBody({owner:'cars',id:String(side),mass:1000,position:[side*.51,0,0],
+        gravity:false,velocity:[-side*5,0,0],parts:[{id:'chassis',shape:{kind:'box',half:[.5,.5,.5]}}]}).ok)
+    }
+    for(let i=0;i<15;i++)solver.advance(1/120)
+    const result=solver.states().map(s=>s.velocity)
+    for(const fn of off.reverse())fn()
+    solver.dispose()
+    if(listen){
+      assert.equal(calls.length,1);assert.equal(hits.length,1);assert.deepEqual(retired,[calls[0].episode])
+      const {x,y,z}=calls[0].point
+      assert.deepEqual([x,y,z],hits[0].point)
+      assert.equal(tier(calls[0]),'panel')
+    }
+    return result
+  }
+  assert.deepEqual(solve(true),solve(false))
+})
+test('an interrupted hold cannot return on repeat or a retired binding',()=>{
+  const a=new AudioService(),service=createAudio(a),port=service.register('player',1)
+  const car={...s,supply:true,authorized:true,horn:'compact'}
+  const e={id:s.id,generation:1,serial:2,time:0,receipt:'test',kind:'horn',edge:'down'}
+  port.sample(car);port.signal(e)
+  assert.equal(a.stats().handles,2)
+  service.interrupt(false)
+  port.signal({...e,edge:'repeat',serial:3})
+  assert.equal(a.stats().handles,1)
+  port.remove(s.id)
+  assert.equal(port.sample({...car,serial:4}),'stale')
+  assert.equal(port.sample({...car,serial:5,generation:2}),'accepted')
+  assert.equal(port.signal({...e,serial:6}),'stale')
+  service.dispose();a.dispose()
+})

@@ -5,8 +5,9 @@ import {rows} from '../../../src/things/ground-material-behaviour/rolling.ts'
 const close=(a,b,e=.0001)=>assert(Math.abs(a-b)<e,a+' expected '+b)
 const rate=48000
 export async function checks(page,n,out){
-  async function render(name,events,duration){
-    const {trace,cues,pcm}=await page.evaluate(([e,d])=>walk.vehicleAudioLab.offline(e,d),[events,duration])
+  async function render(name,events,duration,fault=false){
+    const {trace,cues,pcm,handles,notices}=await page.evaluate(([e,d,f])=>walk.vehicleAudioLab.offline(e,d,true,f),[events,duration,fault])
+    assert.equal(handles,0)
     const [left,right]=pcm.map(s=>new Float32Array(Buffer.from(s,'base64').buffer))
     const data=new Float32Array(left.length*2)
     for(let i=0;i<left.length;i++){
@@ -27,8 +28,8 @@ export async function checks(page,n,out){
       return rms(t+skip,Math.min(1,interval-skip))
     })
     console.log(name,levels.slice(0,6),cues.length)
-    writeFileSync(resolve(out,name+'.json'),JSON.stringify({events,trace,cues,levels},null,2))
-    return {q:trace.map(a=>a.q),project,rms,cues}
+    writeFileSync(resolve(out,name+'.json'),JSON.stringify({events,trace,cues,levels,notices},null,2))
+    return {q:trace.map(a=>a.q),project,rms,cues,trace,starts:cues.filter(e=>e.phase==="start")}
   }
   if(n===1){
     for(const [profile,hz,idle,row] of [['four',100,.045,[.08,1,.6,.35,.25]],['v6',150,.05,[.18,1,.38,.56,.16]],
@@ -101,5 +102,82 @@ export async function checks(page,n,out){
     assert.equal(cues.filter(e=>e.kind==='skid'&&e.phase==='start').length,2)
     const gravel=await render('gravel',[{...drive,time:0,material:'gravel'}],1)
     close(gravel.q[0].road.grit.rate,60);close(gravel.q[0].road.grit.gain,Math.sqrt(2.8))
+  }
+  const stationary={rpm:0,supply:true,authorized:true,horn:'passenger',bumper:{x:4.2,y:0,z:0}}
+  const horn=edge=>({kind:'horn',edge})
+  const run=(name,steps,end,base=stationary,fault=false)=>render(name,steps.map(([time,signal,extra])=>({...base,time,signal,...extra})),end,fault)
+  if(n===4){
+    for(const heavy of [false,true]){
+      const e={kind:'latch',catch:'driver',heavy,receipt:'close'}
+      const r=await run(heavy?'slider':'door',[[0,e],[.1,e]],.4)
+      assert.equal(r.starts.length,1);assert.equal(r.trace[0].descriptions.length,1)
+      assert(r.rms(.01,.12)>.01);close(r.rms(.25,.1),0,.00001)
+    }
+  }
+  if(n===5){
+    for(const [name,notes] of Object.entries({compact:[500],passenger:[400,500],van:[350,415],heavy:[180,240]})){
+      const base={...stationary,horn:name}
+      const r=await run(name,[[0,horn('double')],[.18],[.32],[.5],[1,horn('down')],[1.2,horn('down')],[2,horn('up')]],2.2,base)
+      assert.deepEqual(r.starts.map(c=>c.time),[0,.32,1])
+      for(const t of [.2,.52,2.02])close(r.rms(t,.1),0,.00001)
+      const hold=await run(name+'-hold',[[0,horn('down')]],1.2,base)
+      for(const f of notes)for(const [i,v] of [1,.35,.15].entries())close(hold.project(.2,f*(i+1)),.32*v/(1.5*notes.length))
+    }
+    const cancel=await run('cancel',[[0,horn('double')],[.18],[.25,horn('cancel')],[.32],[.9,null,{supply:false}],[1,horn('down'),{supply:false}]],1.3)
+    assert.equal(cancel.starts.length,1)
+    const moving=await run('imminent',[[0,{...horn('down'),imminent:true},{closing:.5}],[.2,null,{closing:0}],[.4,null,{closing:-.5}]],.6)
+    assert.deepEqual(moving.trace[0].priorities,[40])
+    const entries=moving.trace.map(t=>t.descriptions[0])
+    assert(entries.every(e=>e.urgent&&e.token===entries[0].token))
+    assert.equal(new Set(entries.map(e=>JSON.stringify(e.runs))).size,3)
+    const muted=await run('gated',[[0,horn('down'),{gate:false}]],.3)
+    assert(!muted.starts.length&&!muted.trace[0].descriptions.length)
+  }
+  if(n===6){
+    const base={...stationary,occupied:true,speed:2,lift:true,belts:[{occupied:true,monitored:true,fastened:false}]}
+    const r=await run('dash',[[0,true],[.42,false],[.846,true],[1,true],[1.266,false],[1.3],[2]].map(([t,flasher])=>
+      [t,null,{flasher,...t===2?{belts:[]}:null}]),2.4,base)
+    assert.deepEqual(r.starts.filter(e=>e.kind!=='belt').map(e=>[e.kind,e.time]),[['lit',0],['dark',.42],['lit',.846],['dark',1.266]])
+    assert.deepEqual(r.starts.filter(e=>e.kind==='belt').map(e=>e.time),[0,1])
+    assert.equal(r.trace[0].descriptions.length,1)
+    for(const [i,v] of [{speed:1.999},{belts:[{occupied:true,monitored:true}]},{belts:[]}].entries()){
+      assert.equal((await run('quiet'+i,[[0]],.3,{...base,...v})).starts.length,0)
+    }
+    const stop=await run('leave',[[0],[.1,null,{occupied:false}]],.4,base)
+    assert(stop.rms(0,.1)>.01);close(stop.rms(.12,.2),0,.00001)
+  }
+  if(n===7){
+    const hits=[843.6,855,2850,9120,855].flatMap((impulse,i)=>{
+      const t=Math.min(i,3.12),sides=[{mass:1000,id:1},{mass:1000,id:2}]
+      const e={kind:'impact',episode:String(i),sides,impulse}
+      return [[t,e],[t+.01,{...e,sides:sides.toReversed()}]]
+    })
+    const r=await run('crush',hits,3.7)
+    assert.deepEqual(r.starts.map(e=>e.kind),['trim','panel','body','trim'])
+    assert(r.rms(3.13,.08)>.01&&r.rms(3.24,.08)>.001)
+    for(const burst of [true,false]){
+      const e={kind:'pane',installation:1,part:'left',burst}
+      const g=await run(burst?'burst':'crack',[[0,e],[.1,e]],.5)
+      assert.equal(g.starts.length,1);assert(g.trace[0].descriptions[0].urgent)
+      assert(g.rms(0,.05)>0);assert.equal(g.rms(.2,.15)>0,burst)
+    }
+  }
+  if(n===8){
+    for(const mode of ['trip','failure','mute','fault']){
+      const trip=mode==='trip',mute=mode==='mute',fault=mode==='fault'
+      const steps=[[0,horn('down')],[.1,null,mute?{gate:false}:fault?{}:{travel:true}],[.15,horn('up')],
+        [.2,null,{retire:trip}],[.3,null,{retire:trip,travel:false,gate:true,rebind:fault}],[.4,null,{retire:trip,finishOld:trip}],
+        [1,null,{generation:trip?2:1}]]
+      const r=await run(mode,steps,1.5,{...stationary,rpm:3000},fault)
+      assert.equal(r.starts.filter(e=>e.kind==='horn').length,1)
+      assert.equal(r.trace.at(-1).active.length,1);assert(r.trace.at(-1).active[0].includes('motor'))
+      assert(!r.trace.at(-1).descriptions.length);assert(r.rms(1.1,.3)>.001)
+      if(trip){
+        assert.deepEqual(r.trace[5].active,[])
+        assert.deepEqual(r.trace[5].descriptions,[])
+        close(r.rms(.41,.5),0,.00001)
+      }
+      if(fault)assert.deepEqual(r.starts.filter(e=>e.kind==='motor').map(e=>e.time),[.3])
+    }
   }
 }
