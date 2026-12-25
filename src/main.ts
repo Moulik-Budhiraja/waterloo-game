@@ -636,6 +636,10 @@ async function start(){
           o.continuation=true
         }
         if(q.consume)o.context.target='gesture'
+        // Aim above the Williams high chair's setback rail. Keep both
+        // visibility casts, the original feet, radius and reach.
+        if(o.space&&q.point?.seat!==undefined&&rooms.active?.l.b.id===39606059&&Math.abs(q.point.y-rooms.active.y-.224)<.001)
+          o.space.aim={x:q.point.x,y:rooms.active.y+1.112,z:q.point.z}
         if(o.space&&q.point?.seat!==undefined)o.space.terminal=boards.get(q.point)?.()?.terminal??chairBack(phys,q.point)
         if(a&&['folding','reading'].includes(a.subtype!)){
           o.intent='cancel';o.context={owner:a.owner,token:a.token};o.continuation=true

@@ -3,7 +3,8 @@ import {createInventory} from '../../../src/things/inventory-and-ownership/index
 import {DamageModel} from '../../../src/things/damage-model/model.ts'
 import {furniture} from '../../../src/things/furniture-asset-contract/index.ts'
 import {register,layout} from '../../../src/things/restaurant-seating/catalogue.ts'
-import {attach,plan,contactsFit} from '../../../src/things/restaurant-seating/placement.ts'
+import {costFor,peakCost} from '../../../src/things/asset-pipeline/index.ts'
+import {placementLoader,attach,plan,contactsFit} from '../../../src/things/restaurant-seating/placement.ts'
 import {nest} from '../../../src/things/restaurant-seating/stack.ts'
 import {pose,box,room} from '../furniture-asset-contract/fixture.mjs'
 const api=furniture(new AbortController().signal,{inventory:createInventory(),damage:new DamageModel()})
@@ -63,4 +64,27 @@ assert.ok(!contactsFit(loaded.slice(1)))
 for(const patch of [{target:.685,actual:.7135,angle:0},{target:.46,actual:.463,angle:0},{target:.46,actual:.46,angle:.053}]){
   assert.ok(!contactsFit([patch,...loaded.slice(1)]))
 }
+const loader=placementLoader(api,new AbortController().signal)
+const pending=Promise.withResolvers()
+const old=loader.start(()=>pending.promise)
+loader.stop();loader.stop()
+let releases=0
+const delivery=()=>({bindings:[binding],release:()=>releases++})
+const fresh=await loader.start(async()=>delivery())
+pending.resolve(delivery())
+await assert.rejects(old,{name:'AbortError'})
+assert.equal(releases,1)
+assert.ok(api.read(fresh.ids[0],'R').available.includes('sit-0'))
+fresh.dispose();loader.stop()
+assert.equal(releases,2)
+const costs=[]
+for(const [key,{asset}] of defs){
+  const variant=key.split('/')[1],peak=peakCost(asset,variant)
+  const levels=asset.levels.map((_,i)=>costFor(asset,variant,i,{instance:'survey'},1))
+  assert.equal(peak.uniqueTextureBytes,0)
+  assert.equal(peak.coldTextureBytes,0)
+  assert.deepEqual(asset.levels.map(l=>l.eligible),[true,false,false])
+  costs.push({key,levels,peak})
+}
+console.log('Manifest peaks',Object.fromEntries(['triangles','colourDraws','shadowDraws'].map(k=>[k,Math.max(...costs.map(c=>c.peak[k]))])))
 api.clear()

@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,GLASS,LIGHT,PANEL,STEEL,TILE,UPHOLSTERY,type V} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
@@ -60,6 +61,7 @@ function jukebox(r:Room,x:number,z:number){
   })
 }
 function booth(r:Room,x:number,z:number,occupied=0){
+  const finishGroup=tableGroup(r,'booth',x,z,0,1.218,.743,.7685)
   const {m}=r
   r.block(x,z,1.256,1.826,0,1.105,false)
   m.frame(x,0,z,0,()=>{
@@ -81,9 +83,11 @@ function booth(r:Room,x:number,z:number,occupied=0){
     m.box(-.491,.836,0,.191,.121,.113,chrome,STEEL)
     m.box(-.491,.915,0,.143,.062,.064,ivory)
   })
+  finishGroup()
 }
 
 function stool(r:Room,x:number,z:number,guest=false){
+  const finishGroup=tableGroup(r,'stool',x,z,half)
   const {m}=r
   m.post(x,.003,z,.06,.275,chrome,13,.218,STEEL)
   m.post(x,.062,z,.616,.047,silver,9)
@@ -94,6 +98,7 @@ function stool(r:Room,x:number,z:number,guest=false){
   r.block(x,z,.469,.451,0,1.104,false)
   if(guest)r.patron('seated',x,z,half,.268)
   else r.seat(x,z,half,.246)
+  finishGroup()
 }
 export function dinerRoom(r:Room,t:Tenant){
   const {m}=r

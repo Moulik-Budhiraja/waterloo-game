@@ -1,3 +1,4 @@
+import {patioSeat} from './things/restaurant-seating/groups.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PAINT,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import {strips,type Edge,type Layout} from './layout.ts'
 import type {Signs} from './graphics.ts'
@@ -161,7 +162,7 @@ export function arcadeProps(phys:Physics,l:Layout,site?:CampusProps) {
       phys.outdoor.box(u,v,1.616,.725,e.yaw,base-.121,1.003,false)
       for(const side of [-1,1]){
         const [a,b]=local(u,v,e.yaw,side*.598,0)
-        site?.seat(a,base,b,e.yaw-side*Math.PI/2)
+        if(site)patioSeat(site,'sweet',u,v,e.yaw,site.seat(a,base,b,e.yaw-side*Math.PI/2))
       }
     }
   }

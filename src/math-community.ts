@@ -1,3 +1,4 @@
+import {tableGroup,support} from './things/restaurant-seating/groups.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {essentials} from './w-store.ts'
 import {bay,pane,suite} from './academic-space.ts'
@@ -13,6 +14,7 @@ const black=0x222224,walnut=0x674630,pink=0xe04681
 const colors=[0x307288,0x4e535e,0x784249,0x475b50,0x41687c]
 function cabaret(r:Room,x:number,z:number,n:number,a=0){
   const m=r.m
+  const finishCabaret=tableGroup(r,'cabaret',x,z,a,1.1,1.1,.764)
   m.post(x,.008,z,.033,.292,black,12)
   m.post(x,.019,z,.717,.046,black,10)
   m.post(x,.71,z,.054,.546,0x443526,20,.544,WOOD)
@@ -29,9 +31,13 @@ function cabaret(r:Room,x:number,z:number,n:number,a=0){
     if(r.rnd()<.26){
       r.patron('dining',u,v,q+pi)
       cup(m,...[x+.353*Math.sin(q),.765,z+.353*Math.cos(q)] as const)
+    }else{
+      const [x,z]=r.world(u,v)
+      support(r,{x,y:r.y,z,angle:r.yaw+q+pi,decor:true})
     }
   }
   if(r.rnd()>.66)r.prop('laptop',x,z,a,.766)
+  finishCabaret()
 }
 function counter(r:Room){
   const {m}=r

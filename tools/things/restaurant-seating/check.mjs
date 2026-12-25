@@ -9,7 +9,13 @@ import {withViewBuild} from '../../build.mjs'
 import {models,finishes} from '../../../src/things/restaurant-seating/catalogue.ts'
 const option=k=>process.argv[process.argv.indexOf(k)+1]
 const n=Number(option('--case'))
-assert.ok([0,1,2,3,4,5,6].includes(n)&&process.argv.includes('--out'))
+assert.ok([0,1,2,3,4,5,6,7,8,9].includes(n)&&process.argv.includes('--out'))
+if(n>=7){
+  await import('./city.mjs')
+  await import('./rail.mjs')
+  await import('./accept.mjs')
+  await import('./census.mjs')
+}
 const frames=n>=3?(await import('./turnover.mjs')).frames:{}
 if(n!==2)await import('./rooms.mjs')
 if(n===0||n===2){await import('./accept.mjs');await import('./geometry.mjs')}
@@ -99,6 +105,13 @@ await withViewBuild(out,async root=>{
         const frame=await page.evaluate(()=>seatCase.snapshot([...walk.site.points.cells.values()].flat()))
         writeFileSync(resolve(out,site+'.json'),JSON.stringify(frame,null,2))
         console.log(site,frame.groups.length,frame.heights.length)
+        if(n>=7){
+          const audit=await page.evaluate(()=>seatCase.audit('Waterloo'))
+          assert.equal(audit.occupied+audit.available,shared?48:patio?116:58)
+          const keys=new Set(audit.groups.flatMap(t=>t.places.map(p=>p.key)))
+          for(const p of frame.groups.flatMap(t=>t.places))assert.ok(keys.has(p.key),p.key)
+          console.log('active',site,audit.groups.length,audit.occupied,audit.available)
+        }
       }
       if(shared&&(n===0||n===2)){
         for(const m of models)for(const f of finishes){
@@ -139,15 +152,38 @@ await withViewBuild(out,async root=>{
               gl.readPixels(1,1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
               if(i>=0&&timed)samples.push(performance.now()-t)
             }
+            // No reduced level is certified. Compare the selected fallback
+            // with a second full frame before any screenshot encoding.
+            let comparison
+            if(n>=7){
+              const width=gl.drawingBufferWidth,height=gl.drawingBufferHeight
+              const read=()=>{
+                const data=new Uint8Array(width*height*4)
+                gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,data)
+                return data
+              }
+              const full=read()
+              w.render()
+              const chosen=read()
+              const error=()=>{
+                let peak=0
+                for(let i=0;i<full.length;i++)peak=Math.max(peak,Math.abs(chosen[i]-full[i]))
+                return peak
+              }
+              const peak=error()
+              chosen[0]=full[0]+(full[0]>252?-2:2)
+              comparison={peak,rejected:error()>1,nonempty:full.some((x,i)=>i%4!==3&&x>0)}
+            }
             const copies=n>=3?0:seatCase.drawCopy(r?.group??w.site.group,()=>w.render())
             const {x,y,z,yaw,pitch,inside,blocked,wet,calls,triangles}=w.info()
-            return {view,copies,x,y,z,yaw,pitch,inside,blocked,wet,calls,triangles,minute:w.waterloo.value.minute,
+            return {view,comparison,copies,x,y,z,yaw,pitch,inside,blocked,wet,calls,triangles,minute:w.waterloo.value.minute,
               sky:w.waterloo.value.sky,fov:c.fov,eye:c.position.toArray(),aspect:c.aspect,samples:samples.sort((a,b)=>a-b)}
           }finally{c.copy(old);c.updateMatrixWorld(true)}
         },{view,shared,patio,n})
         console.log(site,JSON.stringify(record))
         rows.push({site,...pose,...record})
         await page.screenshot({path:resolve(out,site+'-'+view+'.png')})
+        if(n>=7)assert.deepEqual(record.comparison,{peak:0,rejected:true,nonempty:true})
         assert.equal(record.minute,1023)
         assert.equal(record.sky,'Clear')
         assert.ok(!record.blocked&&!record.wet)
@@ -164,7 +200,13 @@ await withViewBuild(out,async root=>{
         await advance(1250)
         const seated=await observe('E')
         const hit=await contact()
+        async function profile(label){
+          const bins=await page.evaluate(()=>seatCase.backProfile())
+          console.log(label,bins)
+          if(n>=7)assert.ok(Math.max(...bins)>0&&Math.max(...bins)<324)
+        }
         console.log('contact',hit)
+        await profile('back profile')
         if(n>=3){
           assert.ok(Math.abs(hit.height-.685)<.002)
           assert.ok(Math.abs(seated.base-.224)<.001)
@@ -185,6 +227,7 @@ await withViewBuild(out,async root=>{
           previous=next
         }
         if(n>=3){
+          await profile('row end profile')
           const groups=await page.evaluate(()=>seatCase.dining())
           console.log('Live',groups.length,groups[0].places.filter(p=>p.occupied))
           assert.equal(groups[0].places.filter(p=>p.occupied).length,1)

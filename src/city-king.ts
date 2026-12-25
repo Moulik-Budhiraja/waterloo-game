@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {BOARD,GLASS,LIGHT,PANEL,SLATS,STEEL,TILE,WOOD,type Batch} from './mesh.ts'
 import {half,pi,silver} from './furniture.ts'
@@ -106,6 +107,7 @@ export function kingRoom(r:Room,t:Tenant){
     if(who)meal(m,x-.312,z-.091)
     r.lamp(x,z,0xffe4ae,.163,2.284)
   }
+  const finishRail=tableGroup(r,'rail',-3.166,8.769,pi,3.841,.531,1.0395)
   m.box(-3.166,.999,8.769,3.841,.081,.531,wood,BOARD)
   r.block(-3.166,8.281,3.947,1.328,0,1.152,false)
   for(let i=0;i<4;i++){
@@ -115,6 +117,7 @@ export function kingRoom(r:Room,t:Tenant){
     r.seat(x,8.038,0,.227)
     r.lamp(x,8.471,0xffecbd,.141,2.23)
   }
+  finishRail()
 }
 
 const metalBand=0x605d57

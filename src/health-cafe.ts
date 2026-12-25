@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {cup,half,ink,ivory,oak,pi,silver,tableTop} from './furniture.ts'
 import {local} from './geo.ts'
@@ -167,6 +168,7 @@ function seating(r:Room){
   r.block(27.144,46.542,5.124,.677,0,.912,false)
   for(let i=0;i<4;i++){
     const x=25.166+i*1.315
+    const finishPair=tableGroup(r,'pair',x,47.303,0,.619,.684,.754)
     m.frame(x,0,47.303,0,()=>tableTop(m,.619,.684,oak,.754,true))
     r.block(x,47.303,.619,.684,0,.791,false)
     chair(x,48.025,pi)
@@ -175,8 +177,10 @@ function seating(r:Room){
       r.prop('laptop',x,47.31,pi,.758)
     }else r.seat(x,46.711)
     if(i%2===0)cup(m,x+.234,.766,47.259)
+    finishPair()
   }
   // Edge bar, small circular tables and dark metal chairs.
+  const finishEdge=tableGroup(r,'edge',21.419,49.36,half,.616,6.867,1.01)
   m.box(21.419,.969,49.36,.616,.082,6.867,walnut,WOOD)
   m.box(21.214,.448,49.36,.144,.893,6.82,plank,WOOD)
   r.block(21.419,49.36,.616,6.867,0,1.01,false)
@@ -185,7 +189,9 @@ function seating(r:Room){
     chair(21.985,z,-half,.255)
     if(j%3===0)cup(m,21.467,1.015,z+.144)
   }
+  finishEdge()
   const table=(x:number,z:number,a:number)=>{
+    const finishRoundCafe=tableGroup(r,'roundCafe',x,z,a,.81,.81,.777)
     m.post(x,.012,z,.043,.237,dark,10,.235,STEEL)
     m.post(x,.041,z,.701,.036,dark,8,.036,STEEL)
     m.post(x,.707,z,.057,.404,dark,14,.405,STEEL)
@@ -196,6 +202,7 @@ function seating(r:Room){
       chair(u,v,a+(s>0?pi:0))
     }
     if(r.rnd()>.497)cup(m,x-.14,.777,z-.125)
+    finishRoundCafe()
   }
   for(const x of [23.78,25.949,28.155])for(const z of [50.148,52.244])table(x,z,half+.076)
   for(const z of [46.182,48.71,51.02])table(30.921,z,.008)

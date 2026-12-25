@@ -145,7 +145,26 @@ export function inspection(ctx:Context,definitions:()=>ReturnType<typeof registe
       return restore.length
     }finally{for(const fn of restore.reverse())fn()}
   }
-  return {snapshot,render,drawCopy,events,dispose(){
+  // Seated mesh depth above the cushion in the bank's coordinate frame.
+  // Include the extreme loose-chair rotations, even for a centred actor.
+  function backProfile(){
+    const q=ctx.city.life.seat?.point
+    if(q?.seat===undefined)throw Error('Sit first')
+    const mesh=ctx.avatar.model.getObjectByProperty('isSkinnedMesh',true) as T.SkinnedMesh
+    const v=new T.Vector3(),p=new T.Vector3(),origin=new T.Vector3(q.x,q.y+.461,q.z)
+    const bins=Array(18).fill(0)
+    for(let i=0;i<mesh.geometry.attributes.position.count;i++){
+      mesh.getVertexPosition(i,v).applyMatrix4(mesh.matrixWorld).sub(origin)
+      const bin=Math.floor(v.y/.025)
+      if(bin<0||bin>=bins.length)continue
+      for(const turn of [-.112,0,.112]){
+        p.copy(v).applyAxisAngle(T.Object3D.DEFAULT_UP,-q.seat-turn)
+        if(Math.abs(p.x)<.21)bins[bin]=Math.max(bins[bin],Math.ceil(-p.z*1000))
+      }
+    }
+    return bins
+  }
+  return {snapshot,render,drawCopy,backProfile,events,dispose(){
     off();for(const v of cache.values())v.release()
     cache.clear();materials?.release();wall.material.dispose();wall.geometry.dispose();renderer?.dispose();floor.geometry.dispose();floor.material.dispose()
   }}

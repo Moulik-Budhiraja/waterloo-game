@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {front,moving} from './things/furniture-interactions/fronts.ts'
 import {display,table} from './things/food-and-drink-items/placements.ts'
 import {label as words} from './things/localized-text-system/city.ts'
@@ -152,6 +153,7 @@ function snackChair(m:Batch,stool=false){
   m.box(0,.695,-.213,.434,.147,.055,chocolate,WOOD)
 }
 function lazeezTable(r:Room,x:number,z:number,n:number,who:number,pitch=.729,depth=.763){
+  const finishGroup=tableGroup(r,'lazeezTable',x,z,0,n*pitch,depth,.784)
   const {m}=r,w=n*pitch,seat=depth/2+.186
   m.frame(x,0,z,0,()=>{
     for(let i=0;i<n;i++){
@@ -178,6 +180,7 @@ function lazeezTable(r:Room,x:number,z:number,n:number,who:number,pitch=.729,dep
     }
   })
   r.block(x,z,w+.014,2*seat+.391,0,.878,false)
+  finishGroup()
 }
 
 // The narrow end of the pass in the side-on view has two wire baskets
@@ -272,6 +275,7 @@ export function lazeez(r:Room) {
   // actually stops at a jamb, including those at the inactive leaf.
   for(const [left,right,n] of [[-5.663,lazWindow-.6,2],[lazWindow+.614,-.203,2],[.241,lazEntrance-.672,2],[lazEntrance+.684,5.416,2]]){
     const span=right-left,x=(left+right)/2
+    const finishWindow=tableGroup(r,'window',x,9.333,pi,span,.465,1.0495)
     m.box(x,1.023,9.333,span,.053,.465,chocolate,WOOD)
     for(const j of [-1,1]){
       m.box(x+j*(span/2-.181),.511,9.338,.039,1.023,.399,dark)
@@ -290,6 +294,7 @@ export function lazeez(r:Room) {
         table(r,u,1.0495,9.333,pi,span/n-.04,.42)
       }
     }
+    finishWindow()
   }
   // Cream return bin with a tray support in front of the sealed door.
   m.frame(lazWindow,0,9.136,pi,()=>{

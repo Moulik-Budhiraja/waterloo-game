@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {LIGHT,STEEL,STONE,TILE,WOOD,SLATS,GLASS,type Batch} from './mesh.ts'
@@ -15,6 +16,7 @@ const smoke=0x424042,creamTile=0xe2d4b3
 
 function cafeTable(r:Room,x:number,z:number){
   const m=r.m
+  const finishRoundCafe=tableGroup(r,'roundCafe',x,z,0,1.234,1.234,.77)
   m.post(x,.012,z,.038,.337,iron,12,.337,STEEL)
   m.post(x,.036,z,.682,.061,trim,8,.061,STEEL)
   m.post(x,.701,z,.062,.613,0xad9276,20,.616,WOOD)
@@ -25,6 +27,7 @@ function cafeTable(r:Room,x:number,z:number){
     cafeChair(r,...local(x,z,a,0,-.824),a,smoke)
   }
   if(r.rnd()<.5)cup(m,x,.77,z+.267)
+  finishRoundCafe()
 }
 
 // A round island directly below the 'Smoothies / Salads' light well.

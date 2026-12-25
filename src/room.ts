@@ -1,3 +1,4 @@
+import {support} from './things/restaurant-seating/groups.ts'
 import {callButtons} from './things/reach-and-press/surfaces.ts'
 import {buildings} from './things/night-light-rendering/anchors.ts'
 import {threshold,record as recordSign,separate as separateSigns} from './things/room-plates/inventory.ts'
@@ -173,7 +174,9 @@ export class Room {
   seat(x:number,z:number,a=0,y=0){
     if(this.rowSeats){this.rowSeats.push({x,z,a,y});return}
     const p=this.world(x,z)
-    return this.activity.seat(p[0],this.y+y,p[1],a+this.yaw)
+    const point=this.activity.seat(p[0],this.y+y,p[1],a+this.yaw)
+    support(this,{point})
+    return point
   }
   patrons:Decor[]=[]
   stairs:Flight[]=[]
@@ -343,7 +346,9 @@ export class Room {
       this.rowSeats.push({x,z,a,y,visitor:type})
       return
     }
-    this.patrons.push({type,p:this.world(x,z),a:this.yaw+a,base:this.y+y})
+    const p=this.world(x,z)
+    this.patrons.push({type,p,a:this.yaw+a,base:this.y+y})
+    support(this,{x:p[0],y:this.y+y,z:p[1],angle:this.yaw+a})
   }
   plate(name:string,x:number,y:number,z:number,a=0,bg=ink,fg=ivory){
     const sign=recordSign(this,'plate',name,x,y,z,a,bg,fg)

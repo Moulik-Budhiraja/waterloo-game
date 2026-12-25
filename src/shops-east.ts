@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD,UPHOLSTERY} from './mesh.ts'
 import type {Room} from './room.ts'
@@ -459,6 +460,7 @@ function molly(r:Room,t:Tenant){
   r.patron('counter',4.868,-1.162,-half+.234)
   r.counter(words('shops-east.counter.order-fish-and-chips'),x-.629,3.867,'meal')
   r.counter(words('shops-east.counter.order-a-ginger-ale'),x-.609,-1.328,'drink')
+  const finishPubRail=tableGroup(r,'pubRail',x,-.493,-half)
   for(let k=0;k<9;k++){
     if(k===3)continue
     const z=-3.837+k*.836
@@ -469,6 +471,7 @@ function molly(r:Room,t:Tenant){
     if(k===5||k===1)r.patron('dining',2.991,z,half,.215)
     else r.seat(2.991,z,half,.215)
   }
+  finishPubRail()
   const style:Style={...dark,back:'cross',dish:'pub',top:0x75412a,seat:walnut,detail:'placard'}
   for(const x of [-4.736,-1.445])for(let j=0;j<3;j++){
     if(x<-3&&j===2)continue

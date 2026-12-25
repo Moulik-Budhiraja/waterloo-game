@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {local} from './geo.ts'
 import {Batch,LIGHT,STEEL,WOOD,UPHOLSTERY,SLATS,PANEL,STONE,tint} from './mesh.ts'
@@ -105,6 +106,7 @@ export function cafeChair(r:Room,x:number,z:number,a:number,c:number,study=false
   else r.seat(x,z,a)
 }
 export function cafeRow(r:Room,x:number,z:number,a:number,chairs:number,c:number,seat:number,study=false){
+  const finishHall=study?undefined:tableGroup(r,'hall',x,z,a,chairs*.849,.872,.7675)
   const {m}=r,w=chairs*.849
   m.frame(x,0,z,a,()=>{
     const n=Math.ceil(chairs/2)
@@ -130,6 +132,7 @@ export function cafeRow(r:Room,x:number,z:number,a:number,chairs:number,c:number
       }
     }
   }
+  finishHall?.()
 }
 export function writingBoard(r:Room,x:number,z:number,w:number,a:number){
   const m=r.m

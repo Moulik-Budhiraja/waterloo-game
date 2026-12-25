@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {BOARD,BRICK,GLASS,LIGHT,PAINT,PANEL,SLATS,STEEL,TILE,WOOD,type Batch} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
@@ -46,6 +47,7 @@ function tea(r:Room,t:Tenant){
 // The tea shop has pale plank stools and tables, a light brick finish,
 // exposed dark ductwork and a backlit checkerboard of tea tins.
 function matchaTable(r:Room,x:number,z:number,busy=false){
+  const finishGroup=tableGroup(r,'matchaTable',x,z,0,1.414,.697,.779)
   const {m}=r,c=0xd4bc98
   m.box(x,.733,z,1.414,.092,.697,c,BOARD)
   for(const s of [-1,1]){
@@ -64,6 +66,7 @@ function matchaTable(r:Room,x:number,z:number,busy=false){
   m.box(x,.858,z,.161,.154,.087,coffee,BOARD)
   m.box(x,.942,z,.145,.027,.091,ivory)
   r.block(x,z,1.422,1.485,0,.773,false)
+  finishGroup()
 }
 function matcha(r:Room,t:Tenant){
   const {m}=r

@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {Batch,BOARD,BRICK,CARPET,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD,tint,type V} from './mesh.ts'
 import {cup,pi,half,ink,ivory,mahogany,oak,silver,teal} from './furniture.ts'
 import {local,random,type Pt} from './geo.ts'
@@ -97,6 +98,7 @@ export function placeMeal(m:Batch,x:number,y:number,z:number,style:Style){
   })
 }
 export function dinerTable(r:Room,x:number,z:number,a:number,style:Style,w:number,d:number,seats:number,busy=0,bench=0){
+  const finishGroup=tableGroup(r,'dinerTable',x,z,a,w,d,style.height??.755)
   const {m}=r,h=style.height??.755
   m.frame(x,0,z,a,()=>{
     const count=Math.max(1,Math.round(w/.944))
@@ -144,8 +146,10 @@ export function dinerTable(r:Room,x:number,z:number,a:number,style:Style,w:numbe
     }
   })
   r.block(x,z,w+.044,d+.781,a,h+.183,false)
+  finishGroup()
 }
 export function ledge(r:Room,x:number,z:number,a:number,width:number,n:number,style:Style,guest=-1){
+  const finishGroup=tableGroup(r,'ledge',x,z,a,width,.516,style.height??1.052)
   const {m}=r,h=style.height??1.052
   m.frame(x,0,z,a,()=>{
     m.box(0,h-.033,0,width,.066,.516,style.top,BOARD)
@@ -163,6 +167,7 @@ export function ledge(r:Room,x:number,z:number,a:number,width:number,n:number,st
     })
   })
   r.block(...local(x,z,a,0,.222),width,.989,a,h,false)
+  finishGroup()
 }
 export function serving(r:Room,x:number,z:number,a:number,w:number,menu:string[],finish:number,top=0xd1c1a3,glass=false){
   const {m,h}=r

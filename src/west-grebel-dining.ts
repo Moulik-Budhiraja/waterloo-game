@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
@@ -12,6 +13,7 @@ import type {Room} from './room.ts'
 
 const oak=0x9d6641,pearl=0xece6dc,teal=0x63879a,red=0xa64f39,slate=0x535657
 export function roundTable(r:Room,x:number,z:number,top=pearl){
+  const finishGroup=tableGroup(r,'roundTable',x,z,0,1.398,1.398,.771)
   const {m}=r
   m.post(x,.68,z,.077,.696,iron,18,.696)
   m.post(x,.752,z,.019,.699,top,18,.693)
@@ -33,6 +35,7 @@ export function roundTable(r:Room,x:number,z:number,top=pearl){
       cup(m,qx,.773,qz)
     }else r.seat(...p,a)
   }
+  finishGroup()
 }
 
 function hall(r:Room){

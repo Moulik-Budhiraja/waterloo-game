@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PANEL,SLATS,STEEL,TILE,WOOD} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
@@ -184,6 +185,7 @@ export function noodleRoom(r:Room,t:Tenant){
     if(j%2===1)m.box(1.131,2.684,z,1.156,.047,.052,0xffd488,LIGHT)
   }
   for(const x of [.398,1.114,1.883])m.box(x,2.967,0,.162,.22,10.661,0xac7650,WOOD)
+  const finishNoodle=tableGroup(r,'noodle',1.154,.019,-half)
   for(let j=0;j<5;j++){
     const z=.943*(j-2)
     m.post(.306,.021,z,.643,.049,metal,8)
@@ -193,6 +195,7 @@ export function noodleRoom(r:Room,t:Tenant){
     else r.seat(.274,z,half,.196)
     bowl(m,.971,z,.993)
   }
+  finishNoodle()
   banquette(r,-3.151,0,18.94,half,0x342519,0x50362b)
   for(let i=0;i<8;i++){
     const z=-8.223+i*2.354

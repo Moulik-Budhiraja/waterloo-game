@@ -49,3 +49,24 @@ export function contactsFit(patches:readonly Contact[]){
   return patches.length===6&&patches.every(({target,actual,angle})=>
     Math.abs(target-actual)<=.005000001&&actual-target<=.002000001&&Math.abs(angle)<=.05236)
 }
+
+// A loader retains ownership of an unfinished delivery. Superseded deliveries
+// may return their own resources but must never release the replacement.
+export function placementLoader(api:Furniture,lifetime:AbortSignal){
+  let current:AbortController|undefined
+  const stop=()=>{current?.abort();current=undefined}
+  async function start(load:(signal:AbortSignal)=>Promise<{bindings:Binding[],release:()=>void}>){
+    stop()
+    const controller=current=new AbortController()
+    const signal=AbortSignal.any([lifetime,controller.signal])
+    signal.throwIfAborted()
+    const delivery=await load(signal)
+    try{
+      signal.throwIfAborted()
+      const binding=attach(api,delivery.bindings,signal)
+      signal.addEventListener('abort',delivery.release,{once:true})
+      return {ids:binding.ids,dispose:()=>controller.abort()}
+    }catch(error){delivery.release();throw error}
+  }
+  return {start,stop}
+}

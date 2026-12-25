@@ -16,7 +16,9 @@ const families={
 globalThis.seatingCount=(name,r,count)=>calls.push({name,id:r.l.b.id,level:r.level,count,shop:!!r.l.b.shop})
 globalThis.seatingScore=(label,priority,hit)=>{if(scoring)scores.push({label,priority,hit:hit??null})}
 globalThis.seatingPatio=(file,site,...args)=>{
-  patios.push({file,point:site.seat(...args)})
+  const point=site.seat(...args)
+  patios.push({file,point})
+  return point
 }
 registerHooks({load(url,context,next){
   const file=url.split('/').at(-1),selection=url.endsWith('/interaction-arbitration/live.ts')

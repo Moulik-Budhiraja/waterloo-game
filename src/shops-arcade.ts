@@ -1,3 +1,4 @@
+import {patioSeat} from './things/restaurant-seating/groups.ts'
 import {Batch,BOARD,BRICK,LIGHT,PAINT,PLASTER,SLATS,STEEL,STONE,WOOD,type V} from './mesh.ts'
 import {local,type Pt} from './geo.ts'
 import {strips,type Layout,type Edge} from './layout.ts'
@@ -18,9 +19,9 @@ export function diningWalk(l:Layout,e:Edge,t:Tenant,m?:Batch,signs?:Signs,phy?:P
   function solid(x:number,z:number,a:number,b:number,height:number,opaque=false){
     phy?.outdoor.box(...at(x,z),a,b,e.yaw,h-.114,height+.114,opaque)
   }
-  function seat(x:number,z:number,a:number){
+  function seat(x:number,z:number,a:number,center:number){
     const [u,v]=at(x,z)
-    site?.seat(u,h,v,e.yaw+a)
+    if(site)patioSeat(site,'molly',...at(center,z),e.yaw,site.seat(u,h,v,e.yaw+a))
   }
   const depth=walkDepth(id)
   const posts:Pt[]=[]
@@ -101,7 +102,7 @@ export function diningWalk(l:Layout,e:Edge,t:Tenant,m?:Batch,signs?:Signs,phy?:P
     for(let k=0;k<5;k++)m?.box(x,.727,z+(k-2)*.158,.976,.054,.148,cork,BOARD)
     for(const s of [-1,1]){
       const a=-s*Math.PI/2,u=x+s*.689
-      seat(u,z,a)
+      seat(u,z,a,x)
       if(m)m.frame(u,.022,z,a,()=>{
         for(const f of [-1,1])for(const g of [-1,1])m.box(f*.187,.223,g*.176,.048,.444,.058,walnut,WOOD)
         for(let j=0;j<4;j++)m.box(0,.418,(j-1.5)*.117,.416,.05,.105,cork,BOARD)

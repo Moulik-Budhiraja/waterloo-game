@@ -1,3 +1,4 @@
+import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {cafeTable} from './city-bistro.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PANEL,SLATS,STEEL,STONE,TILE,UPHOLSTERY,WOOD} from './mesh.ts'
@@ -46,6 +47,7 @@ function ken(r:Room,t:Tenant){
   }
   printed(r,t,5.294,-6.669,0,1.225,2.477)
   function bar(x:number,z:number,a:number,w:number,seat:boolean,staff=false){
+    const finishSushi=tableGroup(r,'sushi',x,z,a,w,1.21,1.06)
     m.frame(x,0,z,a,()=>{
       m.box(0,.499,0,w+.052,.988,.831,0x733d24,BOARD)
       m.box(0,1.014,.138,w+.061,.092,1.21,maple,WOOD)
@@ -62,6 +64,7 @@ function ken(r:Room,t:Tenant){
     })
     r.block(x,z,w+.039,1.14,a,1.167,false)
     if(seat)padded(r,...local(x,z,a,0,1.14),a+pi,0x29252c,staff,true)
+    finishSushi()
     if(staff)r.patron('counter',...local(x,z,a,0,-.889),a)
   }
   for(let i=0;i<9;i++)bar(-6.137+i*.866,-3.432,0,.866,i!==7,i===2||i===5)
@@ -74,9 +77,11 @@ function ken(r:Room,t:Tenant){
   order(r,5.119,-3.811)
   r.counter(words('city-square-rooms.counter.pick-up-a-sushi-roll'),5.056,-3.206,'snack')
   // Red waiting and counter chairs by the front windows.
+  const finishWindow=tableGroup(r,'window',-3.544,7.568,pi,7.788,.624,.7975)
   m.box(-3.544,.762,7.568,7.788,.071,.624,maple,BOARD)
   r.block(-3.544,7.562,7.788,.638,0,.808,false)
   for(let j=0;j<8;j++)padded(r,-6.711+j*.906,6.891,0,red,j===2)
+  finishWindow()
   for(const z of [.203,2.848,5.029]){
     for(const x of [-5.948,-3.353,-.775]){
       cafeTable(r,x,z,0,'sushi',4,x===-3.353&&z===2.848?7:0)
