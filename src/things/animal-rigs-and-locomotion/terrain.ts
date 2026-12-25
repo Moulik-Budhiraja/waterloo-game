@@ -2,7 +2,7 @@ import {Quaternion,Vector3 as V} from 'three'
 import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {up} from './pose.ts'
 
-export function terrain(physics:PhysicsService,H:number){
+export function terrain(physics:Pick<PhysicsService,"ray"|"sweep">,H:number){
   function probe(at:V,range=.4*H){
     const hit=physics.ray(at.clone().addScaledVector(up,range).toArray(),at.clone().addScaledVector(up,-range).toArray()).find(h=>h.normal[1]>0.01)
     if(!hit)return

@@ -1,3 +1,4 @@
+import {transfer} from './transfer.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {writeFileSync} from 'node:fs'
@@ -11,7 +12,7 @@ import {mkdirSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 const args=process.argv.slice(2),which=args[args.indexOf('--case')+1]
-if(!args.includes('--out')||!['1','2','3','4','5','6','all'].includes(which))throw Error('--case 1|2|3|4|5|6|all --out PATH')
+if(!args.includes('--out')||!['1','2','3','4','5','6','7','8','9','m4','all'].includes(which))throw Error('--case 1|2|3|4|5|6|7|8|9|all --out PATH')
 const out=resolve(args[args.indexOf('--out')+1])
 mkdirSync(out,{recursive:true})
 await withGame(out,async root=>{
@@ -24,7 +25,6 @@ await withGame(out,async root=>{
  page.on('pageerror',e=>console.error(e))
  const {prime}=await import(resolve('src/things/capture-harness/browser.mjs'))
  await page.addInitScript(prime,{seed:138,when:'2026-06-16T12:00:00-04:00',sky:'Clear'})
- await page.clock.setFixedTime(new Date('2026-06-16T16:00:00Z'))
  await page.addInitScript(()=>{let seed=138;Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)})
  await page.route('**/conditions',r=>r.fulfill({json:{report:null}}))
  await page.route('**/core.js',r=>r.fulfill({path:resolve('node_modules/three/build/three.core.js'),contentType:'text/javascript'}))
@@ -238,6 +238,7 @@ await withGame(out,async root=>{
    assert.match(results.rejected,/duplicate foot/);assert.equal(results.invalid.count,0)
    console.log('gate',view,results.rejected)
  }
+ for(const n of ['7','8','9'])if([n,'m4','all'].includes(which))await transfer(page,n,out,jpg,near)
  await page.keyboard.down('w')
  const distance=await page.evaluate(()=>{
    const {p,update}=walk,x=p.x,z=p.z

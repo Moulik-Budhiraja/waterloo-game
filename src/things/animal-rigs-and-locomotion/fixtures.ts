@@ -14,7 +14,7 @@ export function fixture(solver:PhysicsService,deck:Object3D,[x,y,z]:number[],kin
     const mesh=deck.clone()
     mesh.visible=true;mesh.position.copy(top);mesh.quaternion.copy(q);mesh.scale.set(width/12,id==='pane'?.2:id==='step'?2:1,depth/7)
     deck.parent?.add(mesh);pieces.push(mesh)
-    const r=solver.registerBody({owner:'lab',group:'fixture',accepts:['solid'],id,mode:'static',orientation:q.toArray(),
+    const r=solver.registerBody({owner:'lab',group:'fixture',accepts:['solid','animal'],id,mode:'static',orientation:q.toArray(),
       position:top.add(new Vector3(0,id==='pane'?-.01:id==='step'?-.1:-.05,0).applyQuaternion(q)).toArray(),
       parts:[{id,shape:{kind:'box',half:[width/2,id==='pane'?.01:id==='step'?.1:.05,depth/2]}}]})
     if(!r.ok)throw Error(r.reason)

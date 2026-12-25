@@ -33,7 +33,7 @@ export function plan(path:Path,start:V,yaw:number,inverted:boolean){
 
 // A continuous clearance envelope covers both banks of feathers, the bill
 // and the trailing tail. The lower stroke is limited separately by the deck.
-export function corridor(physics:PhysicsService,H:number,W:number,B:number,span:number,roost?:import('../physics-and-ragdoll/body.ts').Handle){
+export function corridor(physics:Pick<PhysicsService,"ray"|"sweep">,H:number,W:number,B:number,span:number,roost?:import('../physics-and-ragdoll/body.ts').Handle){
   return (a:V,b:V,yaw:number)=>{
     const orientation=new Quaternion().setFromAxisAngle(up,yaw).toArray()
     const pose=(v:V)=>({position:v.clone().addScaledVector(up,H+.33*span).toArray(),orientation})

@@ -10,7 +10,7 @@ const rot=(o:Object3D)=>o.getWorldQuaternion(new Q())
 function orient(o:Object3D,q:Q){
   o.quaternion.copy(rot(o.parent!).invert().multiply(q)).normalize()
 }
-export async function gauge(name:string,signal:AbortSignal,duplicate=false){
+export async function gauge(name:string,signal:AbortSignal,duplicate=false,detail=0){
   if(!['dog','cat','small','hoof','bird'].includes(name))throw Error('Unknown gauge')
   const raw=await (await fetch('/assets/things/animal-rigs-and-locomotion/'+name+'/manifest.json',{signal})).json()
   const a=readAsset(raw),p:Profile=raw.animal,state={instance:name}
@@ -21,11 +21,11 @@ export async function gauge(name:string,signal:AbortSignal,duplicate=false){
     const [beats,stance,period]=p.scores[gait]
     if(!(stance>0&&stance<1&&period>0&&beats.length===p.legs.length&&beats.every(b=>b>=0&&b<1)))throw Error('Invalid score')
   }
-  const cost=costFor(a,name,0,state,1)
+  const cost=costFor(a,name,detail,state,1)
   if(partsFor(a,state).length!==1||shapesFor(a,state).length||socketsFor(a,state).length||
     cost.triangles>2000||cost.colourDraws!==1||cost.shadowDraws!==1||cost.textureBytes)throw Error('Invalid gauge')
-  const level=await loadLevel(a,name,0,signal)
-  try{return {...pose(level.scene,p),cost,release:level.release}}
+  const level=await loadLevel(a,name,detail,signal)
+  try{return {...pose(level.scene,p),revision:Object.values(a.files).map(f=>f.sha256).join("/"),cost,release:level.release}}
   catch(e){level.release();throw e}
 }
 export function pose(root:Object3D,p:Profile){
@@ -131,5 +131,5 @@ export function pose(root:Object3D,p:Profile){
   function sample(){
     return Object.fromEntries([...sockets].map(([id,o])=>[id,{position:pos(o).toArray(),orientation:rot(o).toArray()}]))
   }
-  return {root,p,legs,body,sample,span,spread}
+  return {root,p,legs,body,sample,span,spread,bone,bones}
 }
