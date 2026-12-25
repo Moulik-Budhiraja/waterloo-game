@@ -79,6 +79,7 @@ import {stops} from './fleet.ts'
 import {installFleet} from './fleet-world.ts'
 import {Shift} from './ion.ts'
 import {Cabins} from './cabins.ts'
+import {probes as bicycleProbes} from './things/bicycle-riding/thing.ts'
 import {installCycles} from './cycles.ts'
 import {neighbours} from './neighbours.ts'
 import {meadow} from './grass.ts'
@@ -533,6 +534,13 @@ async function start(){
     satchel:()=>ordinary()?city.bags().map(b=>actionOffer(String(b.id),'pickup',fixed('interaction.bag.pickup'),190,()=>city.pickup(b.id),
       {space:space(b,1.6,.65,.22),intent:'pickup',context:{owner:'bag',target:String(b.id)}})):[],
     vehicle:()=>{
+      if(cycles.enabled()&&cycles.near()===0){
+        const riding=cycles.mounted,brake=cycles.speed>.55
+        const verb=riding?brake?'brake':'dismount':!cycles.resident.lease?'rent':cycles.helmet?'mount':'helmet'
+        const label=verb==='rent'?ref('cycle.action.rent',{amount:100,rate:35}):fixed(verb==='brake'?'cycle.action.brake':verb==='dismount'?'cycle.action.dismount':verb==='mount'?'cycle.action.mount':'cycle.action.helmet')
+        return [actionOffer('cycle-0',verb,label,riding?240:185,()=>cycles.act(),
+          {intent:riding?brake?'control':'exit':'enter',context:{owner:'transport',speed:cycles.speed}})]
+      }
       if(!world())return []
       if(drive.car){
         const speed=drive.exitSpeed,brake=drive.brakeBeforeExit
@@ -847,7 +855,7 @@ async function start(){
           }
         }
       }
-      if(drive.car)input.jump=false
+      if(drive.car||cycles.mounted)input.jump=false
       if(held&&!life.product&&account.item)city.remove()
       if(steps<3){
         steps+=p.speed*dt
@@ -955,7 +963,8 @@ async function start(){
     const passing=city.devices.handoff??(receiver?{
       start:transfer.start,reverseAt:transfer.reverseAt,x:receiver.x,z:receiver.z
     }:undefined)
-    const immediateView=!controller?.pending&&(!solving||!drive.car)
+    const ridingBike=cycles.active===0&&!snap&&dt>0
+    const immediateView=!ridingBike&&!controller?.pending&&(!solving||!drive.car)
     // A level placement can move the feet a whole storey before the rig.
     // Resolve a standing snap after posing, once, against the new head.
     const placedView=immediateView&&snap&&!life.seat&&!passing&&!!chase.safety.resolver
@@ -992,7 +1001,7 @@ async function start(){
     if(transfer&&!city.out)avatar.feet.refit(avatar)
     recovery.restore(rooms.active?.activity)
     if(fleet.moving||cabins.pulling?.phase==='enter')avatar.group.visible=false
-    cycles.draw()
+    if(!ridingBike)cycles.draw()
     pets.open=local.minute>=360&&local.minute<1380
     pets.draw(p)
     if(snap||Math.abs(lastYaw-chase.yaw)>.08||p.elapsed>lastLook+.23||dirty){
@@ -1024,6 +1033,13 @@ async function start(){
     // An interaction (including voluntary rest) can commit a clock skip
     // after the lighting sample. Give every host owner the reached instant.
     if(!snap&&dt>0)host.update({dt,elapsed:p.elapsed,local:waterloo.value})
+    if(ridingBike){
+      // Publish the stopped/moving revision before presenting the exit edge.
+      controls.reconcile?.()
+      cycles.draw()
+      chase.tick(dt,p,phys,false,false)
+      gfx.sky.position.copy(camera.position)
+    }
     if(controller?.pending){
       recovery.step(dt,oldX,oldZ)
       sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
@@ -1380,6 +1396,7 @@ async function start(){
       const api=socialProbes.get(city)
       return api&&{...api,pin:()=>{freeze=true},renderPair:residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})?.renderPair,reload:()=>location.reload()}
     },
+    get bicycleQA(){return bicycleProbes.get(cycles)},
     get groundQA(){return groundQA.get(ground)},
     get groundFeel(){return groundFeelQA(city)},
     get skyQA(){return skyQA(gfx)},

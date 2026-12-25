@@ -431,6 +431,10 @@ export class Controls {
     this.input.jumpHeld=this.touchJump||this.keys.has('Space')
     this.input.right=down('KeyD')-down('KeyA')+this.stickX
     this.input.forward=down('KeyW')-down('KeyS')+this.stickY
+    if(this.activity?.read().support?.role==='rider'&&!this.suspended&&this.permits('move')){
+      this.input.bicycle={pedal:Math.max(down('KeyW'),this.stickY),brake:Math.max(down('KeyS'),-this.stickY),
+        steer:Math.max(down('KeyD'),this.stickX)-Math.max(down('KeyA'),-this.stickX)}
+    }else this.input.bicycle=undefined
     this.input.run=!!down('ShiftLeft','ShiftRight')||this.sprint||Math.hypot(this.stickX,this.stickY)>.91
     if(!this.permits('move'))this.input.forward=this.input.right=0
     if(this.suspended)this.input.forward=this.input.right=0

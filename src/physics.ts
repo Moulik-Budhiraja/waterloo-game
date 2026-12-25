@@ -463,7 +463,7 @@ export class Physics {
     return max
   }
 }
-export type Input={right:number,forward:number,run:boolean,jump:boolean,jumpHeld?:boolean,facing?:number}
+export type Input={bicycle?:import('./things/bicycle-riding/index.ts').Levels,right:number,forward:number,run:boolean,jump:boolean,jumpHeld?:boolean,facing?:number}
 export class Walker {
   x=0;y=0;z=0;heading=0;vx=0;vz=0;vy=0
   speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0

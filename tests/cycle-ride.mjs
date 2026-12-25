@@ -1,7 +1,7 @@
 import {chromium} from 'playwright-core'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
+const browser=await chromium.launch({executablePath:chromium.executablePath(),headless:true,args:['--enable-unsafe-swiftshader','--no-first-run']})
 try{
 const page=await browser.newPage({hasTouch:true,viewport:{width:1120,height:720}})
 page.on('console',msg=>{if(msg.text().startsWith('travel'))console.log(msg.text())})
@@ -99,21 +99,57 @@ await tap();await key();console.log('bike',await state())
 await check(()=>walk.cycles.active===0&&walk.avatar.model.visible&&walk.avatar.group.visible&&walk.avatar.bones.Head.getObjectByName('PlayerHelmet').visible)
 await check(()=>walk.cycles.root.getObjectByName('PedalRight').parent.name==='bike')
 await page.keyboard.down('w')
-await page.evaluate(()=>{for(let i=0;i<24;i++)walk.update(.08)})
+await page.evaluate(()=>{for(let i=0;i<15;i++)walk.update(.08)})
 await page.keyboard.up('w')
 await check(()=>walk.cycles.distance>1)
 await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+await check(()=>walk.cycles.speed>0)
+await page.evaluate(()=>{for(let i=0;i<10;i++)walk.update(.08)})
 await check(()=>walk.cycles.speed===0)
+await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
 await key()
 await check(()=>!walk.cycles.mounted&&walk.cycles.resident.lease)
 await key();await key()
-const session=await page.context().newCDPSession(page)
-const pt=await page.evaluate(()=>{const r=document.querySelector('#stick').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height*.19}})
-await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pt]})
-await page.evaluate(()=>{for(let i=0;i<60;i++)walk.update(.08)})
-await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
-await check(()=>walk.cycles.distance>5)
-await photo('bike',.56,4.2,.2)
+// Follow the aisle out and make a three-arc turn back onto the same line.
+// Each change of lock includes the 15 tick ramp through centre.
+async function returnBike(){
+ const cdp=await page.context().newCDPSession(page)
+ const pt=await page.evaluate(()=>{const r=document.querySelector('#stick').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height*.14}})
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pt]})
+ await page.evaluate(()=>{for(let i=0;i<11;i++)walk.update(.08)})
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+ await check(()=>walk.cycles.speed>1)
+ await photo('bike',.56,4.2,.2)
+ await page.keyboard.down('w')
+ for(const [key,metres] of [['a',2.10],['d',10.45],['a',2.10],['',12]]){
+  if(key)await page.keyboard.down(key)
+  const result=await page.evaluate(([key,metres])=>{
+   const c=walk.cycles
+   let rail=Infinity
+   const start=c.distance
+   for(let i=0;i<2400&&c.distance-start<metres;){
+    const left=c.vehicles[0].at.distanceTo({x:255.031,y:-244.709})
+    if(!key&&left<=Math.max(.15,c.speed**2/12.24))break
+    const n=key&&metres-(c.distance-start)>.2?8:1
+    walk.update(n/120);i+=n
+    if(!c.speed)throw Error('Blocked on '+key+' at '+c.vehicles[0].at.toArray())
+    for(const {path} of walk.transit.trains){
+     const q=path.sample(path.nearest(walk.p.x,walk.p.z))
+     rail=Math.min(rail,Math.hypot(q.x-walk.p.x,q.z-walk.p.z))
+    }
+   }
+   return [rail,c.vehicles[0].at.toArray()]
+  },[key,metres])
+  assert(result[0]>60)
+  if(key)await page.keyboard.up(key)
+ }
+ await page.keyboard.up('w');await page.keyboard.down('s')
+ await page.evaluate(()=>{for(let i=0;i<10;i++)walk.update(.08)})
+ await page.keyboard.up('s')
+ await check(()=>walk.cycles.arrived)
+ await page.evaluate(()=>{walk.cycles.resident.started=walk.p.elapsed-270})
+}
+await returnBike()
 async function ride(){
  await page.keyboard.down('w')
  const leg=await page.evaluate(()=>walk.cycles.active?walk.cycles.leg:0)
@@ -155,7 +191,6 @@ async function ride(){
  }),await state())
  await page.keyboard.up('w')
 }
-await ride()
 await check(()=>walk.cycles.arrived)
 await key()
 await check(()=>!walk.cycles.mounted)
