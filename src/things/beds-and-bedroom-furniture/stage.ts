@@ -3,13 +3,15 @@ import type {Context} from '../feature-modules/index.ts'
 import {furniture} from '../furniture-asset-contract/index.ts'
 import {DamageModel} from '../damage-model/model.ts'
 import {createInventory} from '../inventory-and-ownership/index.ts'
+import {cabinet,supply,empty} from './storage.ts'
+import {display} from './display.ts'
 import {station,type Conditions} from './index.ts'
 import type {prepare} from './thing.ts'
 import {smooth} from '../furniture-interactions/motion.ts'
 import {createRest,planRest} from '../sitting-leaning-lying-poses/index.ts'
 import type {Person} from '../../people.ts'
 type Ticket=Awaited<ReturnType<typeof prepare>>
-type Service={prepare:(key:string,signal:AbortSignal)=>Promise<Ticket>,release:(t:Ticket)=>void,audit:()=>object}
+type Service={prepare:(key:string,signal:AbortSignal)=>Promise<Ticket>,release:(t:Ticket)=>void,audit:()=>object,stats:()=>object}
 
 export function stage(ctx:Context,service:Service){
  let ticket:Ticket|undefined,api:ReturnType<typeof furniture>|undefined,bed:ReturnType<typeof station>|undefined
@@ -18,7 +20,18 @@ export function stage(ctx:Context,service:Service){
  let drawn=-1
  const bearings=new Map<string,T.Vector3>()
  const markers:{time:number,type:string,token:string}[]=[]
- const clock=()=>bed!.now()
+ let store:ReturnType<typeof cabinet>|undefined,visual:Awaited<ReturnType<typeof display>>|undefined
+ let inv=createInventory(),damage=new DamageModel(),saved=empty()
+ const clock=()=>store?.inspect().time??bed!.now()
+ function breakPart(part:string){
+   const target=(store?.handle??bed!.binding).keys[part],producer='furniture-asset-contract',serial=damage.next(producer)
+   return damage.applyBatch([{target,actor:'P',producer,serial,event:'damage'+serial,incident:'test',revision:damage.readPart(target)!.revision,
+      point:[0,.2,0],normal:[1,0,0],zone:'torso',time:clock(),cause:'explicit',dose:100}])
+ }
+ async function reload(){
+   const key=ticket!.b.key
+   return fixture(key,1,!!store,false,{inventory:inv.save(),damage:damage.save(),state:structuredClone(saved)})
+ }
  function reset(){
 
    for(const [key,p] of people){
@@ -27,6 +40,7 @@ export function stage(ctx:Context,service:Service){
    }
    drawn=-1;bearings.clear();people.clear();samples.clear();rest=createRest();markers.length=0
    rest.subscribeRest(({time,type,token})=>markers.push({time,type,token}))
+   visual?.dispose();visual=undefined;store?.release();store=undefined
    bed?.release();api?.clear();bed=undefined;api=undefined
    controller.abort();controller=new AbortController()
    if(ticket)service.release(ticket)
@@ -43,12 +57,23 @@ export function stage(ctx:Context,service:Service){
    p.group.position.set(x,y,z);p.group.rotation.set(0,heading,0);p.group.updateMatrixWorld(true)
  }
  const linen=()=>ticket!.model.parts.get('linen') as T.Mesh
- async function fixture(key:string,tidy=1){
+ async function fixture(key:string,tidy=1,storage=false,stock=false,restore?:{inventory:ReturnType<typeof inv.save>,damage:ReturnType<typeof damage.save>,state:typeof saved}){
    reset()
    const signal=controller.signal
-   ticket=await service.prepare(key,signal)
-   api=furniture(signal,{inventory:createInventory(),damage:new DamageModel()})
-   bed=station(api,ticket.b,tidy,conditions)
+   const loaded=await service.prepare(key,signal)
+   if(signal.aborted){service.release(loaded);signal.throwIfAborted()}
+   ticket=loaded
+   inv=createInventory(restore?.inventory);damage=new DamageModel(restore?.damage);saved=restore?.state??empty()
+   api=furniture(signal,{inventory:inv,damage})
+   if(storage||!ticket.b.places.length){
+     store=cabinet(api,inv,ticket.b,saved)
+     if(stock)supply(inv,store.handle.id,'drawer2')
+     const result=await display(ticket,store,signal)
+     if(signal.aborted){result.dispose();signal.throwIfAborted()}
+     visual=result
+   }else{
+     bed=station(api,ticket.b,tidy,conditions,saved)
+   }
    scene=new T.Scene()
    scene.background=new T.Color(0xd6d0c4)
    scene.environment=ctx.scene.environment
@@ -57,11 +82,12 @@ export function stage(ctx:Context,service:Service){
    const sky=new T.HemisphereLight(0xfff9ed,0xc1b4a9,1.65),sun=new T.DirectionalLight(0xfff1d9,2)
    sun.position.set(-3,5,2);scene.add(sky,sun)
    place(person('observer'),0,0,3.5,0)
-   base=new Float32Array(linen().geometry.attributes.position.array)
+   if(bed)base=new Float32Array(linen().geometry.attributes.position.array)
    const dims=new T.Box3().setFromObject(ticket.model.scene,true).getSize(new T.Vector3()).toArray()
-   return {dims,size:ticket.b.size,points:bed.def.data.points,places:ticket.b.places,providers:service.audit(),cost:ticket.cost}
+   return {dims,size:ticket.b.size,points:(store??bed!).def.data.points,places:ticket.b.places,providers:service.audit(),cost:ticket.cost}
  }
  function request(actor:string,target:string,variant=0){
+   if(store)return store.request(actor,target)
    if(!bed||!ticket)return false
    if(target==='exit'){
      if(!bed.exit(actor))return false
@@ -79,6 +105,7 @@ export function stage(ctx:Context,service:Service){
    return true
  }
  function draw(){
+   if(store){visual!.draw(!!store.handle.keys.glass&&damage.readPart(store.handle.keys.glass)?.cp===0);return}
    if(drawn===clock())return
    drawn=clock()
    const {b}=ticket!,s=bed!,g=linen().geometry,pos=g.attributes.position,color=g.attributes.color
@@ -170,18 +197,22 @@ export function stage(ctx:Context,service:Service){
    }
    pos.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()
  }
- function inspect(){return {...bed!.inspect(),markers,samples:Object.fromEntries(samples)}}
+ function inspect(){if(store)return store.inspect();return {...bed!.inspect(),markers,samples:Object.fromEntries(samples)}}
  function capture(view:string){
    draw()
    const c=new T.PerspectiveCamera(view==='normal'?68:55,16/9,.02,60)
-   if(view==='normal'){c.position.set(.46,2.27,6.1);c.rotation.x=-.25}
+   if(view==='eye'){c.position.set(-.55,1.45,2.2);c.lookAt(-.20,1.1,.30)}
+   else if(view==='drawer'){c.position.set(.79,1.21,1.32);c.lookAt(0,.58,.26)}
+   else if(view==='normal'){c.position.set(.46,2.27,6.1);c.rotation.x=-.25}
    else if(view==='wide'){c.position.set(3,2.4,4);c.lookAt(0,.75,0)}
    else{c.position.set(1.63,1.56,1.86);c.lookAt(0,.47,0)}
    const renderer=(window as unknown as {walk:{renderer:T.WebGLRenderer}}).walk.renderer
    renderer.render(scene,c)
    return {image:renderer.domElement.toDataURL('image/jpeg',.94),eye:c.position.toArray(),cost:{...renderer.info.render}}
  }
- return {reset,fixture,prepare:fixture,settled:()=>!!bed,request,advanceTo:(ms:number)=>bed!.advanceTo(ms),
-   force:(id:string,c:Conditions)=>bed!.fit(id,c),fault:(c:Conditions)=>Object.assign(conditions,c),
+ return {stats:service.stats,reset,fixture,prepare:fixture,settled:()=>!!bed||!!store,request,advanceTo:(ms:number)=>(store??bed!).advanceTo(ms),
+   reload,breakPart,student:(x:number)=>place(people.get('student')??person('student'),x,0,1.8,0),
+   transfer:(...a:Parameters<ReturnType<typeof cabinet>['transfer']>)=>store!.transfer(...a),
+   force:(id:string,c:Conditions)=>bed!.fit(id,c),fault:(c:Conditions)=>Object.assign(store?.fault??conditions,c),
    make:(i:number,r:string)=>{drawn=-1;return bed!.make(i,r)},inspect,capture,dispose:reset}
 }

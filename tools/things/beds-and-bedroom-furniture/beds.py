@@ -2,6 +2,10 @@
 import bpy,bmesh,json,hashlib,math
 from pathlib import Path
 from mathutils import Vector
+import sys
+sys.dont_write_bytecode=True
+sys.path.insert(0,str(Path(__file__).parent))
+from storage import storage,cases
 root=Path(__file__).resolve().parents[3]
 out=root/'public/assets/things/beds-and-bedroom-furniture'
 rows=[
@@ -15,7 +19,7 @@ rows=[
 wood='996d45'; dark='624430'; cream='e7decc'; blue='435475'; metal='445053'; teal='396568'
 def rgb(c):return [((v/255+.055)/1.055)**2.4 for v in bytes.fromhex(c)]+[1]
 def build(model,W,L,w,l,t,kg,dollars,top):
-    key=model+('-raised' if top==500 and model!='high' else '')
+    key=model+('-raised' if top==500 and model not in ('high','stand') else '')
     folder=out/key;folder.mkdir(exist_ok=True,parents=True)
     stack=model in ('bunk','loft')
     double=w>1000
@@ -51,7 +55,11 @@ def build(model,W,L,w,l,t,kg,dollars,top):
                 if r and not level:bmesh.ops.bevel(b,geom=list(b.edges),offset=r,segments=2 if r>10 else 1,affect='EDGES')
             add(b,x,y,z,a,h,d,c,part)
         deck=top-t
-        if stack:
+        stores=[]
+        if model in cases:
+            places=[]
+            stores=storage(model,box,W,L)
+        elif stack:
             for x in (-505,505):
                 for z in (-1005,1005):box(x,925,z,40,1850,40,wood,3)
             for y in ([1830] if level==2 else [1630,1730,1830]):
@@ -74,14 +82,12 @@ def build(model,W,L,w,l,t,kg,dollars,top):
             height=620 if child else 900
             for s in (-1,1):
                 for q in (-1,1):box(s*(W/2-28),deck/2,q*(L/2-28),56,deck,56,dark,3)
-                box(s*(W/2-20),deck-54,0,40,108,L,wood,3)
+                if s<0 or model not in ("day","captain"):box(s*(W/2-20),deck-54,0,40,108,L,wood,3)
                 if double:box(s*(W+w)/4,deck+t/2,0,(W-w)/2,t,L,cream,12,'linen')
             box(0,deck-22,0,W-80,44,L,dark)
             box(0,deck-55,L/2-18,W,110,36,wood,3)
             if model in ('day','captain'):
-                for z in (-620,0,620):
-                    box(488,150,z,24,244,600,wood,3)
-                    box(500-2,150,z,4,30,100,dark)
+                stores=storage(model,box,W,L)
             if model=='day':box(-480,(deck+900)/2,0,40,900-deck,L)
             else:
                 z=-L/2+min(8,(L-l)/4);depth=min(16,(L-l)/2)
@@ -118,6 +124,20 @@ def build(model,W,L,w,l,t,kg,dollars,top):
                         f=[idx(0,j,i),idx(0,j,i+1),idx(1,j,i+1),idx(1,j,i)]
                         face(f if j else f[::-1],teal)
         costs={}
+        if level and stores:
+            # The static proxy is ineligible while parts can move.
+            vs,fs,cs=groups['frame']
+            for name,(v,f,c) in list(groups.items()):
+                if name in ('frame','linen'):continue
+                if level==2 and name.startswith('drawer'):
+                    v,f,c=v[32:40],[[i-32 for i in face] for face in f[24:30]],c[24:30]
+                if level<2 or not name.startswith('rail'):
+                    fs.extend([[i+len(vs) for i in face] for face in f])
+                    vs.extend(v);cs.extend(c)
+                del groups[name]
+                marker=bpy.data.objects.new(f'part__{name}__{name}__l{level}',None)
+                bpy.context.collection.objects.link(marker)
+                costs[name]=dict(triangles=0,colourDraws=0,shadowDraws=0)
         for name,(vs,fs,cs) in groups.items():
             mesh=bpy.data.meshes.new(name);mesh.from_pydata(vs,[],fs);mesh.update()
             attr=mesh.color_attributes.new(name='Color',type='FLOAT_COLOR',domain='CORNER')
@@ -135,7 +155,9 @@ def build(model,W,L,w,l,t,kg,dollars,top):
         data=path.read_bytes();files[path.name]=dict(parts=costs,bytes=len(data),textureBytes=0,sha256=hashlib.sha256(data).hexdigest())
         print(key,level,sum(v['triangles'] for v in costs.values()))
     H=round(max(p[2] for v,_,_ in groups.values() for p in v)*1000)
-    (folder/'bed.json').write_text(json.dumps(dict(key=key,model=model,size=[W,H,L],insert=[w,t,l],kg=kg,dollars=dollars,places=places,files=files,shapes=shapes,volume=vol),separators=(',',':')))
+    (folder/'bed.json').write_text(json.dumps(dict(key=key,model=model,size=[W,H,L],insert=[w,t,l],kg=kg,dollars=dollars,places=places,stores=stores,files=files,shapes=shapes,volume=vol),separators=(',',':')))
+for key,(W,D,H,kg,price) in cases.items():build(key,W,D,0,0,0,kg,price,H)
 for row in rows:
+    if '--storage' in sys.argv and row[0] not in ('day','captain'):continue
     model=row[0]
     for top in dict(floor=[152],high=[500],crib=[320],child=[320],bunk=[1520],loft=[1520]).get(model,[461,500]):build(*row,top)

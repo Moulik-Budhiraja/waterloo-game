@@ -1,15 +1,18 @@
 import type {Extension,Room,Vec,Pose,Furniture} from '../furniture-asset-contract/index.ts'
 import type {Asset} from '../furniture-asset-contract/geometry.ts'
+import type {RecordV1} from './storage.ts'
 import {approach} from '../furniture-interactions/motion.ts'
 export const family='beds-and-bedroom-furniture'
 export const catalogue=['single','short','captain','floor','high','child','crib','day','double','wide','queen','king','bunk','loft']
 export const variants=catalogue.flatMap(k=>['floor','high','child','crib','bunk','loft'].includes(k)?[k]:[k,k+'-raised'])
 export const student=(draw:number,raised=false)=>raised?'high':draw<.15?'floor':'single'
 export const fold=(tidy:number)=>tidy<1/3?600:tidy<2/3?250:0
-export type Bed={key:string,model:string,size:Vec,insert:Vec,kg:number,dollars:number,places:[number,number][],
+export const cases=['dresser','vanity','chest','stand','wardrobe','mirror','low','shelf']
+export type BinRow=[string,number,number,number,number,number,number,number,number]
+export type Bed={stores?:BinRow[],key:string,model:string,size:Vec,insert:Vec,kg:number,dollars:number,places:[number,number][],
   files:Asset['files'],shapes:Record<string,Asset['parts'][number]['shapes']>,volume:Record<string,number>}
 export const origin=(gap=0):Pose=>({center:[0,gap,0],rotation:[0,0,0,1]})
-export function recipe(b:Bed){
+export function recipe(b:Bed,storage=true){
  const {key,model,size,insert,kg,dollars,places,files,shapes,volume}=b
  const [W,H,L]=size,[w,,l]=insert,day=model==='day',cot=model==='crib',child=model==='child'
  const bounds=size.map(v=>v/1000) as Vec
@@ -21,10 +24,13 @@ export function recipe(b:Bed){
  const bearings=[-1,1].flatMap((x,i)=>[-1,1].map((z,j)=>socket('base-'+i+'-'+j,[x*(W/2-22),0,z*(L/2-22)])))
  const operators=[-1,1].map((z,i)=>[-150,150].map((x,j)=>socket('grip-'+i+'-'+j,[x,Math.min(750,H/2),z*L/2])))
  const dryGrams=kg*1000
- const timber=volume.frame||0
- const frameGrams=timber?1+Math.round((dryGrams-2)*timber/(timber+.1*volume.linen)):0
- const roles:Extension['roles']=ids.map(id=>({id,component:id,grams:id==='frame'?frameGrams:dryGrams-frameGrams,
-    profile:id==='frame'?'wood':'upholstery',children:[],breakable:true,removable:id!==root}))
+ const weight=ids.map(k=>volume[k]*(k==='linen'?.1:k==='glass'?3:k.startsWith('rail')?10:1))
+ const total=weight.reduce((a,b)=>a+b,0),shares=weight.map(v=>v*(dryGrams-ids.length)/total)
+ const grams=shares.map(n=>1+Math.floor(n))
+ const order=ids.map((_,i)=>i).sort((a,b)=>shares[b]%1-shares[a]%1||ids[a].localeCompare(ids[b]))
+ for(const i of order.slice(0,dryGrams-grams.reduce((a,b)=>a+b,0)))grams[i]++
+ const roles:Extension['roles']=ids.map((id,i)=>({id,component:id,grams:grams[i],
+    profile:id==='linen'?'upholstery':id==='glass'?'glass':id.startsWith('rail')?'metal':'wood',children:[],breakable:true,removable:id!==root}))
  const parts:Asset['parts']=roles.map(({id,grams})=>({id,parent:id===root?null:root,slots:[id],pivot:[0,0,0],mass:grams/1000,
     anchor:'free',status:'solid',intact:id,replacement:null,shapes:shapes[id]}))
  const points:Extension['points']=[]
@@ -42,7 +48,7 @@ export function recipe(b:Bed){
    points.push({id,part:'linen',socket:pelvis,verb:sit?'sit':'lie',handler:sit?'sit':'lie',
      profiles:[cot?'infant':child?'child':'adult'],entry,exit:entry,
      body:sit?add('body',[x,y+450,z],[550,900,550]):add('body',[x,y+280,0],[550,560,l]),
-     required:ids,spaces:day&&!sit?['seat-a','seat-b']:[id],targets})
+     required:ids.filter(k=>k===root||k==="linen"),spaces:day&&!sit?['seat-a','seat-b']:[id],targets})
  }
  for(const [x,y] of places){
    const upper=y===1520,lower=model==='bunk'&&!upper
@@ -55,14 +61,42 @@ export function recipe(b:Bed){
    socket('rail-a',[490,1750,-270]);socket('rail-b',[490,1750,270])
    socket('transfer',[490,2020,0],[500,1000,500])
  }
+ const stores:Extension['stores']=[],slots:Extension['slots']=[]
+ const side=day||model==='captain',face=side?500:L/2
+ for(const [id,x,y,width,depth,height,grams,count,sign] of storage?b.stores??[]:[]){
+   const bay=id.startsWith('bay'),part=bay?root:id,inside:Vec=[width,depth,height]
+   const map=(u:number,h:number,v:number):Vec=>side?[v,h,-u]:[u,h,v]
+   const handle=sign?sign*(model==='mirror'&&sign<0?21:52):x
+   const hand=socket(id+'-pull',map(handle,y,face),undefined,part)
+   const stance=socket(id+'-entry',map(sign?-348*sign:x,1000,face+350+(sign||bay?0:depth)),[700,2000,700])
+   const entry=[stance]
+   if(sign){
+     parts.find(p=>p.id===id)!.pivot=[.398*sign,0,.3]
+     for(const u of [-348*sign-150,-348*sign+150,x])
+       entry.push(socket(id+'-alt-'+entry.length,[u,1000,u===x?1046:650],[700,2000,700]))
+     if(sign<0&&model==='mirror')parts.find(p=>p.id==='glass')!.parent=id
+   }
+   const motion:Extension['points'][number]['motion']=bay?undefined:{
+     part,kind:sign?'hinge':'slide',axis:sign?[0,1,0]:side?[1,0,0]:[0,0,1],travel:sign?sign*Math.PI/2:depth/1000,
+     sweep:socket(id+'-sweep',map(x,sign?950:y,face+(sign?188:-16)),
+       sign?[450,1900,430]:side?[2*depth+32,260,610]:[W,260,2*depth+32])}
+   points.push({id,part,socket:hand,verb:'use',handler:'storage',profiles:['adult'],entry,exit:entry,body:stance,
+     required:bay?[root]:[root,id,...(sign?[]:['rail'+id.slice(-1)])],spaces:[id],targets:{hand,stance,facing:hand},motion,store:id})
+   stores.push({id,point:id,anchor:id,inside,opening:inside,grams,count,volume:width*depth*height,rotations:[0],
+     types:['garment','parcel','shoes'],closure:bay?'open':'moving',lock:null})
+ }
+ if(model==='stand'||model==='shelf'){
+   const shelf=model==='shelf'
+   slots.push({id:'top',plane:socket('plane',[0,H,0]),bounds:socket('patch',[0,H,0],shelf?[320,1,200]:[380,1,340]),grams:shelf?2000:5000})
+ }
  const levels=[0,1,2]
- const asset:Asset={version:1,item:family,model:key,reference:'campus-bench',origin:'floor',budget:'prop',seed:421,
+ const asset:Asset={version:1,item:family,model:key,reference:'campus-bench',origin:'floor',budget:Math.max(...bounds)<=.5?'small':'prop',seed:421,
    sources:[{date:'2026-12-25',url:'https://uwaterloo.ca/campus-housing/residences/v1',dimensions:bounds}],inputs:[],
    variants:[{id:'standard',outputs:levels.map(n=>'standard-l'+n+'.glb'),tint:{}}],
    levels:levels.map(n=>({bounds,eligible:n===0,maxInstances:1})),parts,slots:ids.map(id=>({id})),sockets,joints:[],clips:[],files}
  const data:Extension={version:1,variant:'standard',revision:1,family,kind:'functional',mount:'free',supports:['floor'],
-   bearings,installation:[],size,hands:2,dryGrams,cents:dollars*100,valuationRevision:1,roles,points,stores:[],
-   grips:[{id:'lift',operators,rating:{grams:100000,size:[2200,2200,2200]}}],slots:[],levels:levels.map(()=>structuredClone(sockets))}
+   bearings,installation:[],size,hands:2,dryGrams,cents:dollars*100,valuationRevision:1,roles,points,stores,
+   grips:[{id:'lift',operators,rating:{grams:100000,size:[2200,2200,2200]}}],slots,levels:levels.map(()=>structuredClone(sockets))}
  return {asset,data}
 }
 export type Conditions={gap?:number,wall?:number,sign?:number,ceiling?:number,returning?:boolean,ladder?:boolean,
@@ -80,17 +114,21 @@ export function supported(b:Bed,i:number,c:Conditions){
  return !(b.model==='floor'&&c.wet)&&(!c.provider||c.provider===y)&&
    (y!==1520||c.ladder!==false)&&(c.ceiling??2600)>=y+1000
 }
-export function station(api:Furniture,b:Bed,tidy=1,c:Conditions={}){
- const {asset,data}=recipe(b),result=api.define(asset,data)
+export function station(api:Furniture,b:Bed,tidy=1,c:Conditions={},state?:RecordV1,permanent=b.key,checkpoint=()=>{}){
+ const {asset,data}=recipe(b,false),result=api.define(asset,data)
  if(!result.ok)throw Error(JSON.stringify(result.errors))
  const def=result.definition
  const ready=(id:string)=>supported(b,Math.max(0,data.points.findIndex(p=>p.id===id))%b.places.length,c)
  const fit=(id:string,test:Conditions)=>supported(b,data.points.findIndex(p=>p.id===id)%b.places.length,test)&&
    api.fit(def,origin(test.gap),room(b,test,[id])).ok
- const binding=api.bind(def,{provider:family,key:b.key,revision:1,owner:'household',permitted:['P','R2','third'],
+ const binding=api.bind(def,{provider:family,key:permanent,revision:1,owner:'household',permitted:['P','R2','third'],
     place:{city:'Waterloo',level:1,room:'bedroom',anchor:'floor',support:'floor',xyz:[0,0,0],q:[0,0,0,1]}},
-    {room:()=>room(b,c),ready,dismount:()=>{}})
- const folds=b.places.map(()=>b.model==='crib'?0:fold(tidy)),made=new Set<string>()
+    {room:()=>room(b,c),ready,clear:()=>!c.blocked&&active.size===0,dismount:actor=>{const a=active.get(actor);if(a){api.release(a.ticket,"physics");active.delete(actor);events.push({actor,time,event:"handoff",id:data.points[a.index].id},{actor,time,event:"cancel",id:data.points[a.index].id})}}})
+ const folds=b.places.map((_,i)=>b.model==='crib'?0:state?.folds[permanent]?.[i]??fold(tidy))
+ function persist(){
+   if(state){state.folds[permanent]=[...folds];checkpoint()}
+ }
+ const made=new Set<string>(state?.receipts)
  const events:{actor:string,time:number,event:string,id:string}[]=[]
  type Ticket=NonNullable<ReturnType<Furniture['reserve']>['token']>
  const active=new Map<string,{ticket:Ticket,start:number,exit?:number,blocked?:boolean,loaded:boolean,done:boolean,index:number,variant:number}>()
@@ -123,7 +161,7 @@ export function station(api:Furniture,b:Bed,tidy=1,c:Conditions={}){
          if(c.returning===false){if(!a.blocked)emit('exitBlocked');a.blocked=true;a.exit++;continue}
          if(time-a.exit===(sit?350:low?2040:1490)){
            api.release(a.ticket,'exit');active.delete(actor)
-           if(!sit&&b.model!=='crib')folds[a.index]=600
+           if(!sit&&b.model!=='crib'){folds[a.index]=600;persist()}
            emit('vacated');emit('commit');emit('finish')
          }
          continue
@@ -145,10 +183,11 @@ export function station(api:Furniture,b:Bed,tidy=1,c:Conditions={}){
    }
  }
  function make(i:number,receipt:string){
-   if(!receipt||made.has(receipt)||!folds[i]||[...active.values()].some(a=>a.index===i))return false
-   made.add(receipt);folds[i]=0;return true
+   const key=JSON.stringify([permanent,receipt])
+   if(!receipt||made.has(key)||!folds[i]||[...active.values()].some(a=>a.index===i))return false
+   made.add(key);state?.receipts.push(key);folds[i]=0;persist();return true
  }
- return {def,fit,request,advanceTo,exit,make,events,active,folds,now:()=>time,
+ return {binding,def,fit,request,advanceTo,exit,make,events,active,folds,now:()=>time,
    inspect:()=>({time,events,folds,record:api.read(binding.id,'household'),actors:[...active.keys()]}),
    release(){for(const a of active.values())api.release(a.ticket,a.loaded?'exit':'shutdown');active.clear();binding.release()}}
 }

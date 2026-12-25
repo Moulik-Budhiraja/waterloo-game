@@ -4,7 +4,7 @@ import {resolve,sep} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 const n=Number(process.argv[process.argv.indexOf('--case')+1]),out=resolve(process.argv[process.argv.indexOf('--out')+1])
-assert([1,2,3].includes(n)&&!existsSync(out)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert([1,2,3,4,5,6].includes(n)&&!existsSync(out)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 if(n===2)execFileSync(process.execPath,['tools/world/findings/spec-beds-and-bedroom-furniture/probe.mjs'],{stdio:'inherit'})
 let failed
@@ -21,7 +21,7 @@ chromium.launch=async opts=>{
  }
  browser.close=async()=>{
    try{
-     if(existsSync(out+'/baseline.json'))await (await import('./trials.mjs')).run(page,n,out)
+     if(existsSync(out+'/baseline.json'))await (await (n>3?import('./storage-trials.mjs'):import('./trials.mjs'))).run(page,n,out)
    }catch(e){failed=e}finally{await close()}
  }
  return browser
