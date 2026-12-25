@@ -1,0 +1,124 @@
+import type {WebGLRenderer} from 'three'
+import type {Context} from '../feature-modules/index.ts'
+import {identity,placements,resolve,type VehicleService} from './index.ts'
+
+const poses={A:[255.994428,-245.412750,-1.08041905,.18],C:[254.025232,-244.020095,2.05725591,.18]} as const
+type Game={
+  traffic:import('../../traffic.ts').Traffic
+  freeze():void,go(x:number,z:number,yaw:number,pitch:number):Promise<boolean>,
+  clockQA:{pin(time:number,sky:string):void,unpin():void},chase:{distance:number,arm:number},
+  terrain:{loadStart(x:number,z:number,r:number):Promise<unknown>},update(dt:number,snap?:boolean):void,
+  render():void,renderer:WebGLRenderer
+}
+type Command='release'|'reverse'|'duplicate'|'cycle'|'unsupported'|'abort'
+export const vehicleLabs=new WeakMap<object,ReturnType<typeof lab>>()
+export function installLab(ctx:Context,service:VehicleService,sync:()=>void){
+  const api=lab(ctx,service,sync)
+  vehicleLabs.set(ctx.city,api)
+  return ()=>{if(vehicleLabs.get(ctx.city)===api){api.dispose();vehicleLabs.delete(ctx.city)}}
+}
+
+function lab(ctx:Context,service:VehicleService,sync:()=>void){
+  const {city,player:p,camera}=ctx,m=city.motors
+  const game=()=> (window as unknown as {walk:Game}).walk
+  let time=0,id='',ready=false
+  const log:unknown[]=[]
+  const queue:{t:number,input:Command}[]=[]
+  function snapshot(){
+    const car=city.drive.nearby(p),unit=service.read(id)
+    if(!car?.parking||!unit||car.parking.key!==unit.alias)throw Error('Missing aimed vehicle')
+    const row=service.definition(unit.model)!,h=service.handle(id,unit.leases[0])!
+    const grid=m.map.at(car.x,car.z)!.filter(c=>c.parking?.key===unit.alias)
+    const walls=car.parking.walls
+    const references=[...ctx.physics.outdoor.grid.cells.values()].flatMap(cell=>cell.filter(w=>walls.includes(w)))
+    const draws=m.receivers[car.body].slice(0,m.parked[car.body]).filter(matrix=>matrix.equals(car.matrix)).length
+    return {time,unit,bounds:row.bounds,hinge:service.socket(h,'hinge-front-left'),draws,
+      panes:m.panes[car.body].instanceMatrix===m.bins[car.body].instanceMatrix&&m.panes[car.body].count===m.bins[car.body].count,
+      bodies:grid.length,walls:new Set(references).size,wallRefs:references.length,expectedWalls:walls.length,
+      activity:city.activity?.read(),cash:city.state.data.cash,arm:game().chase.arm,y:p.y,modelRevision:service.definition('alternate')?.revision}
+  }
+  function command(input:Command){
+    const unit=service.read(id)!,row=structuredClone(service.definition(unit.model)!)
+    if(input==='release'){
+      const h=service.handle(id,'0_-1')
+      if(!h||unit.leases.length<2)throw Error('Missing duplicate lease')
+      service.detach(h)
+      return
+    }
+    row.model='alternate'
+    row.revision=(service.definition(row.model)?.revision??0)+1
+    for(const list of [row.parts,row.sockets,row.places,row.passages,row.wheels])list.reverse()
+    if(input==='duplicate')row.wheels.push(row.wheels[0])
+    if(input==='cycle')row.parts.find(p=>p.key==='body')!.parent='door-front-left'
+    if(input==='unsupported')row.places[0].support='missing'
+    try{
+      const alternate=service.define(row,input==='abort'?AbortSignal.abort():undefined)
+      const car=city.drive.nearby(p)!,h=service.handle(id,unit.leases[0])!
+      return alternate.sockets.map(s=>{
+        if(JSON.stringify(resolve(alternate,s.key,car.matrix))!==JSON.stringify(service.socket(h,s.key)))throw Error(s.key)
+        return s.key
+      })
+    }catch(e){return String(e)}
+  }
+  function advance(seconds:number){
+    if(!ready||!Number.isFinite(seconds)||seconds<0)throw Error('Invalid advance')
+    const end=time+seconds
+    while(queue.length&&queue[0].t<=end+1e-9){
+      const {t,input}=queue.shift()!
+      step(t)
+      log.push({time,input,result:command(input),state:snapshot()})
+    }
+    step(end)
+  }
+  function step(end:number){
+    while(time<end-1e-10){
+      const dt=Math.min(1/60,end-time)
+      game().update(dt)
+      time+=dt
+    }
+    time=end
+  }
+  function dispose(){
+    if(ready&&!ctx.signal.aborted){sync();game().clockQA.unpin()}
+    ready=false;queue.length=log.length=0
+  }
+  return {snapshot,advance,dispose,trace:()=>structuredClone(log),
+    async reset(pose:keyof typeof poses,preset='Clear'){
+      dispose()
+      const w=game(),[x,z,yaw,pitch]=poses[pose]
+      w.freeze();ctx.controls.clear()
+      w.clockQA.pin(Date.parse('2026-06-16T16:00:00Z'),preset)
+      w.chase.distance=4.85
+      if(!await w.go(x,z,yaw,pitch))throw Error('Arrival failed')
+      await w.terrain.loadStart(x,z,410)
+      await (window as unknown as {__take?:{drain():Promise<void>}}).__take?.drain()
+      ctx.signal.throwIfAborted()
+      if(city.state.data.cash!==45)city.state.money?.adjust?.(4500)
+      p.phase=p.elapsed=time=0
+      w.update(0,true);sync()
+      id=identity(placements[pose==='A'?1:0].source)
+      const state=snapshot()
+      ready=true
+      const people=ctx.people.selected.map(({id,x,y,z,route})=>({id,x,y,z,route:route?.tag,time:route?.time}))
+      const traffic=w.traffic.visible.map(({id,x,z,segment,s,velocity})=>({id,x,z,segment,s,velocity}))
+      log.push({event:'ready',state,people,traffic})
+      return state
+    },
+    async wait(event:string){if(!ready||event!=='ready')throw Error('Unavailable '+event);return snapshot()},
+    at(t:number,input:Command){
+      if(!ready||!Number.isFinite(t)||t<time)throw Error('Invalid command time')
+      queue.push({t,input});queue.sort((a,b)=>a.t-b.t)
+      if(t===time)advance(0)
+    },
+    record(view:'normal'|'wide'){
+      const saved=camera.clone(),w=game()
+      try{
+        if(view==='wide'){
+          camera.position.set(p.x+8,p.y+9,p.z+8);camera.lookAt(p.x,p.y+.7,p.z)
+          camera.fov=72;camera.updateProjectionMatrix()
+        }
+        w.render()
+        return w.renderer.domElement.toDataURL('image/jpeg',.94)
+      }finally{camera.copy(saved);camera.updateMatrixWorld()}
+    }}
+}
