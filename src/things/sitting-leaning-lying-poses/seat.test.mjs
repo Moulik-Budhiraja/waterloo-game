@@ -164,3 +164,99 @@ test('first brace after relocating the controller agrees with a rendered replay'
   person.group.updateMatrixWorld(true)
   assert.deepEqual(draw(450).gaps,a.gaps)
 })
+
+test('unsigned choice, one fallback, explicit refusal and thin pane on the way in',()=>{
+  const {person,req,s}=setup(2)
+  for(const seed of [0,1,37,4294967294,4294967295])
+    assert.equal(planRest(person,s,{...req,seed,variant:undefined}).track.variant,seed&1)
+  let denied=0
+  s.clear=v=>!v||!(++denied)
+  assert.equal(planRest(person,s,{...req,variant:undefined}).track.variant,0)
+  assert.equal(denied,1)
+  assert(!planRest(person,s,{...req,variant:1}).ok)
+  s.solids=[[-1,.5,-.33,1,1.5,-.329]]
+  assert(!planRest(person,s,req).ok)
+  s.solids=[];s.occupied=()=>true
+  assert(!planRest(person,s,req).ok)
+})
+
+test('stop, restart, obsolete decode, failed decode and retry keep the old skin',async()=>{
+  const {person,service,s,req,events}=setup(2)
+  const body=person.body,plan=planRest(person,s,req),released=[]
+  let time=0,first,second
+  const load=decode=>service.prepare(plan,decode,()=>true,()=>time)
+  const a=load(()=>new Promise(r=>first=r))
+  time=100;service.cancelLoad('t')
+  time=200
+  const b=load(()=>new Promise(r=>second=r))
+  time=300;second(()=>released.push(2));assert(await b)
+  time=400;first(()=>released.push(1));assert(!await a)
+  assert.deepEqual(released,[1]);assert.deepEqual(events,[['ready',300]])
+  service.detach('t')
+  assert(!await load(async()=>{throw Error('decode')}))
+  assert.equal(person.body,body);assert(person.model.visible)
+  assert.equal(events.filter(e=>e[0]==='failed').length,1)
+  assert(await load(async()=>()=>released.push(3)))
+  service.dispose();service.dispose()
+  assert.deepEqual(released,[1,2,3])
+})
+
+test('active smart record survives visual detachment only on its original revision',()=>{
+  for(const revision of [1,2]){
+    const {person,service,s,req,events,draw,start}=setup(2)
+    const trial=resident(person.body,'restore',(t,phase)=>{
+      if(phase==='entering'&&!events.length)assert(start())
+      if(phase==='active'&&!service.readRest('t'))assert(service.startRest(planRest(person,s,req),()=>true,t,true))
+      if(phase==='exiting')service.endRest('t','exit',2750)
+      draw(t);return true
+    })
+    for(const t of [0,300,550,750,1000])trial.step(t)
+    trial.detach();service.detach('t')
+    trial.step(1300)
+    trial.attach();trial.step(1500);trial.step(1700)
+    service.detach('t')
+    const state=trial.reload(revision)
+    assert.equal(state.free,revision===2)
+    if(revision===1){
+      assert.equal(state.remaining,1050)
+      for(const t of [2750,2900,3100])trial.step(t)
+      assert(trial.events.some(([type,t])=>type==='released'&&t===3100))
+    }
+    assert(!service.readRest('t'))
+    for(const log of [events,trial.events])assert.equal(log.filter(e=>e[0]==='contact').length,1)
+    trial.dispose();service.dispose()
+  }
+})
+
+test('committed holds require the owning world and respect local driver controls',async()=>{
+  const {worlds,importSeat}=await import('./city.ts')
+  const {unload}=await import('./pads.ts')
+  const {person}=setup()
+  const parent=new Group()
+  parent.add(person.group)
+  const skin=person.model.getObjectByProperty('isSkinnedMesh',true),bind=skin.skeleton.boneInverses
+  importSeat(person,1,0)
+  assert.equal(skin.skeleton.boneInverses,bind)
+  worlds.add(parent)
+  importSeat(person,1,0)
+  assert.notEqual(skin.skeleton.boneInverses,bind)
+  const wrist=person.bones.HandL.quaternion.clone()
+  parent.rotation.y=1.3;parent.position.y=7
+  importSeat(person,10,1)
+  assert.equal(skin.skeleton.boneInverses,bind)
+  assert(wrist.equals(person.bones.HandL.quaternion))
+  assert.equal(person.bones.Spine.rotation.x,-tracksForTest(10))
+  function tracksForTest(n){return profiles().find(t=>t.number===n&&t.variant===1).entry[3][2]*Math.PI/180}
+  unload(person);worlds.delete(parent)
+})
+
+test('glance is relative even if the owner holds a frozen base',()=>{
+  const {person,service,start,draw}=setup(2)
+  assert(start());draw(750)
+  const head=person.bones.Head.rotation,base=head.x
+  assert(service.glance('t',750))
+  for(const t of [800,1000,1300,1300])draw(t)
+  assert(Math.abs(head.x-base+Math.PI/18)<1e-8)
+  draw(1900);assert.equal(head.x,base)
+  service.dispose()
+})

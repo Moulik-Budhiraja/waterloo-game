@@ -1,3 +1,4 @@
+import {importSeat} from './things/sitting-leaning-lying-poses/city.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
 import {stationBenches} from './stations.ts'
 import {pickupSpot,steward} from './supply.ts'
@@ -375,6 +376,10 @@ export class Crowd {
       if(s.evacuating){q.phase=elapsed*6;q.moving=1}
       if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
       npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,!!this.detailAt?.(s.x,s.z)||d<19,f||guided?'walk':s.action,!f&&s.terrace!==undefined)
+      if(!f&&!guided&&!m){
+        const profile=s.seat?8:s.action==='seated'?1:s.action==='study'||s.action==='dining'?9:0
+        if(profile)importSeat(npc,profile,elapsed,s.terrace!==undefined)
+      }
       if(f)reactionPose(npc,f,p.elapsed)
       else guided?.gesture?.(npc)
       const near=d<4.35&&Math.abs(p.y-s.y)<1.56,dif=near?wrap(Math.atan2(dx,dz)-s.a):undefined

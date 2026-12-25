@@ -9,7 +9,7 @@ import {withViewBuild} from '../../build.mjs'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'}}})
 const n=Number(values.case),out=resolve(values.out)
-assert([0,1,2,3,4,5,6,7].includes(n)&&!out.startsWith(process.cwd()+'/'))
+assert([0,1,2,3,4,5,6,7,8,9,10,11].includes(n)&&!out.startsWith(process.cwd()+'/'))
 mkdirSync(out)
 const near=(a,b,e=.001)=>assert(Math.abs(a-b)<=e,a+' expected '+b)
 await withViewBuild(out,async root=>{
@@ -159,6 +159,7 @@ await withViewBuild(out,async root=>{
       assert.deepEqual(r[1200].events.filter(([e])=>e==='release'),[['release',1200]])
     }
     if(!n||n>=5)await page.evaluate(()=>restCourt.ready())
+    if(n>=8)await (await import("./matrix.mjs")).matrix(page,out,frame,n)
     async function transfer(p,v,mode='',shots=[]){
       const id=[p,v,mode].join('-'),couch=mode.startsWith('couch'),lean=p>=15
       const marks=couch?[0,250,450,930,1590,1760,2000,3140,4280,4500,5000,6490]:

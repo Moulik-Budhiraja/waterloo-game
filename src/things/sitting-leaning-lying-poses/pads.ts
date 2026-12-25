@@ -92,11 +92,28 @@ export function contactSkin(person:Person,planes:Record<string,number>,wall:bool
   const fitted=sk.boneInverses=bind.slice()
   active.set(person,()=>{if(sk.boneInverses===fitted)sk.boneInverses=bind})
   // Recheck shared seam vertices after the opposing panel moves.
-  for(const limit of [.055,.009])for(const name of names){
+  for(const limit of [.055,.009,.008,.004])for(const name of names){
     const bone=person.bones[name],index=sk.bones.indexOf(bone)
-    const d=Math.max(-limit,Math.min(limit,.001-gap(name)))
+    const bound=name==="Spine"&&limit===.055?.105:name==="Hips"&&limit===.055?.070:limit
+    const d=Math.max(-bound,Math.min(bound,.001-gap(name)))
     const offset=axis.clone().transformDirection(person.group.matrixWorld).transformDirection(bone.matrixWorld.clone().invert()).multiplyScalar(d)
     fitted[index]=new Matrix4().makeTranslation(offset).multiply(fitted[index])
   }
   return names.map(gap)
+}
+
+// Measure the dressed bind mesh once per geometry. The backpack is part
+// of the Chest weights on some skins, absent entirely on others.
+const depths=new WeakMap<object,number>()
+export function backDepth(person:Person){
+  const mesh=person.model.getObjectByProperty('isSkinnedMesh',true) as SkinnedMesh
+  if(!mesh)return .346
+  const g=mesh.geometry,cached=depths.get(g)
+  if(cached!==undefined)return cached
+  const {skinIndex,position}=g.attributes
+  const chest=mesh.skeleton.bones.indexOf(person.bones.Chest)
+  let depth=0
+  for(let i=0;i<position.count;i++)if(skinIndex.getX(i)===chest)depth=Math.max(depth,position.getZ(i))
+  depths.set(g,depth)
+  return depth
 }

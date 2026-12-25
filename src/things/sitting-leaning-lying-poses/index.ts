@@ -1,6 +1,7 @@
 import {transfers} from './transfers.ts'
 import {movement,layout,clearVolume,envelope} from './transfer.ts'
 import type {Vector3} from 'three'
+import {sampleBody} from '../character-animation/rig.ts'
 import {owns} from '../character-animation/layers.ts'
 import {unload} from './pads.ts'
 import type {Person} from '../../people.ts'
@@ -45,10 +46,11 @@ export function planRest(person:Person,s:Support,r:Request){
         returns:s.returns.filter(f=>f()),patches})
     }
     const track=tracks.find(t=>t.number===r.profile&&t.variant===variant)
-    if(!track||track.hands&busy||!['approach','entry','hold','exit'].every(p=>s.clear(variant,p)))continue
+    const sweep=[-.51,-.02,-.86,.51,Math.max(1.95,s.height-person.group.position.y+1.35),.88]
+    if(!track||!clearVolume(s,sweep)||track.hands&busy||!['approach','entry','hold','exit'].every(p=>s.clear(variant,p)))continue
     return Object.freeze({ok:true as const,person,body,track,request:{...r,busy},times:[...times],revision:s.revision,
       support:s,slots:[...s.slots],freeHands:3&~(track.hands|busy),
-      root:track.keys.map(([ms,u])=>({ms,back:.45*u})),entry:track.keys.slice(0,4),loop:[450,4450],exit:track.keys.slice(4),
+      sweep,root:track.keys.map(([ms,u])=>({ms,back:.45*u})),entry:track.keys.slice(0,4),loop:[450,4450],exit:track.keys.slice(4),
       returns:s.returns.filter(f=>f()),patches:['seat','thighL','thighR']})
   }
   return refuse('clearance or grip')
@@ -57,11 +59,31 @@ type Plan=Extract<ReturnType<typeof planRest>,{ok:true}>
 type Sample=ReturnType<typeof fit>
 type Event={actor:string,generation:number,token:string,sequence:number,time:number,type:string,profile:number,
   variant:number,slots:string[],revision:number,patch?:string,sample?:Sample}
-type Handle={motion?:ReturnType<typeof movement>,plan:Plan,arrival:number,sequence:number,last:number,started?:boolean,loaded:boolean,settled:boolean,
+type Handle={glance?:number,head?:{base:number,applied:number},release?:()=>void,motion?:ReturnType<typeof movement>,plan:Plan,arrival:number,sequence:number,last:number,started?:boolean,loaded:boolean,settled:boolean,
   exit?:number,back?:number,from?:number,blocked?:boolean,sample?:Sample,direct:boolean}
 const fraction=(x:number,d:number)=>Math.min(1,Math.max(0,x/d))
 export function createRest(){
   const live=new Map<string,Handle>(),listeners=new Set<(e:Event)=>void>()
+  const pending=new Map<string,AbortController>()
+  function cancelLoad(token:string){
+    pending.get(token)?.abort()
+    pending.delete(token)
+  }
+  async function prepare(plan:Plan,decode:(signal:AbortSignal)=>Promise<()=>void>,grant:()=>boolean,now:()=>number){
+    const {token}=plan.request
+    cancelLoad(token)
+    const controller=new AbortController()
+    pending.set(token,controller)
+    try{
+      const release=await decode(controller.signal)
+      if(controller.signal.aborted||!startRest(plan,grant,now())){release();return false}
+      live.get(token)!.release=release
+      return true
+    }catch{
+      if(!controller.signal.aborted)emit({plan,arrival:0,last:0,sequence:0,loaded:false,settled:false,direct:false},'failed',now())
+      return false
+    }finally{if(pending.get(token)===controller)pending.delete(token)}
+  }
   function emit(h:Handle,type:string,time:number,patch?:string){
     const {request,track,slots,revision}=h.plan
     const e=Object.freeze({...request,type,time,patch,variant:h.motion?.track.variant??track.variant,revision,slots,sequence:++h.sequence,sample:h.motion?.sample??h.sample})
@@ -72,8 +94,9 @@ export function createRest(){
     if(!Number.isFinite(time)||person.body!==body||live.has(r.token)||[...live.values()].some(h=>h.plan.body===body)||!grant()||s.revision!==plan.revision||
       !planRest(person,s,{...r,variant:track.variant}).ok)return false
     const h:Handle={plan,arrival:time,last:time,sequence:0,loaded:direct,settled:direct,direct}
+    if(s.slots.length!==plan.slots.length||s.slots.some((k,i)=>k!==plan.slots[i]))return false
     if('footprint' in plan){
-      if(direct||s.slots.length!==plan.slots.length||s.slots.some((k,i)=>k!==plan.slots[i]))return false
+      if(direct)return false
       h.motion=movement(person,s,plan.track,time,r.busy??0,(type,t,key)=>emit(h,type,t,key))
     }
     live.set(r.token,h)
@@ -82,6 +105,7 @@ export function createRest(){
   }
   function drop(h:Handle,time:number,type:string){
     live.delete(h.plan.request.token);unload(h.plan.person)
+    h.release?.()
     h.motion?.release(time)
     if(h.loaded){h.loaded=false;emit(h,'release',time)}
     emit(h,type,time)
@@ -115,7 +139,7 @@ export function createRest(){
     const h=live.get(token)
     if(!h||time<h.last)return
     const {support:s,track,person,body,times:[down,settle,up,end]}=h.plan
-    if(body.controlled||person.body!==body||body.released||s.revision!==h.plan.revision||!s.valid()||track.number===12&&!s.jacket?.()){
+    if(body.id!==h.plan.request.actor||body.generation!==h.plan.request.generation||body.controlled||person.body!==body||body.released||s.revision!==h.plan.revision||!s.valid()||track.number===12&&!s.jacket?.()){
       drop(h,time,body.controlled?'takeover':'lost');return
     }
     if(!h.started&&!h.direct){h.started=true;emit(h,'started',h.arrival)}
@@ -144,10 +168,40 @@ export function createRest(){
     const done=h.exit!==undefined?h.exit+end:h.back!==undefined?h.back+100:Infinity
     h.last=time
     draw(Math.min(done,time))
+    if(h.head){
+      if(person.bones.Head.rotation.x===h.head.applied)person.bones.Head.rotation.x=h.head.base
+      h.head=undefined
+    }
+    if(h.glance!==undefined){
+      const dt=time-h.glance
+      if(dt>=1150||h.exit!==undefined||owns(body,'Head'))h.glance=undefined
+      else if(dt>=0){
+        const u=dt<=550?dt/550:(1150-dt)/600
+        const base=person.bones.Head.rotation.x
+        h.head={base,applied:base-Math.PI/18*u*u*(3-2*u)}
+        person.bones.Head.rotation.x=h.head.applied
+        sampleBody(body,time/1000)
+      }
+    }
     if(time>=done)drop(h,done,'finished')
     return h.sample
   }
-  return {startRest,sampleRest,endRest,planRest,profiles,
+  function detach(token:string){
+    const h=live.get(token)
+    if(!h)return
+    live.delete(token);unload(h.plan.person);h.release?.()
+  }
+  return {startRest,sampleRest,endRest,planRest,profiles,prepare,cancelLoad,detach,
+    freeHands(token:string){
+      const h=live.get(token)
+      if(!h||h.exit!==undefined||h.back!==undefined||!(h.motion?h.motion.sample?.ms===h.plan.times[1]:h.settled))return 0
+      return 3&~((h.motion?.track??h.plan.track).hands|(h.plan.request.busy??0))
+    },
+    glance(token:string,time:number){
+      const h=live.get(token)
+      if(!h?.settled||time<h.last||h.exit!==undefined||h.glance!==undefined||owns(h.plan.body,'Head'))return false
+      h.glance=time;return true
+    },
     changeRest(token:string,variant:number,time:number){
       const h=live.get(token)
       if(!h?.motion||h.plan.support.revision!==h.plan.revision)return false
@@ -160,5 +214,5 @@ export function createRest(){
     },
     readRest:(token:string)=>live.get(token)?.motion?.sample??live.get(token)?.sample,
     subscribeRest(l:(e:Event)=>void){listeners.add(l);return ()=>listeners.delete(l)},
-    dispose(){listeners.clear();for(const h of live.values())unload(h.plan.person);live.clear()}}
+    dispose(){listeners.clear();for(const token of pending.keys())cancelLoad(token);for(const token of live.keys())detach(token)}}
 }

@@ -1,3 +1,4 @@
+import {importSeat} from './things/sitting-leaning-lying-poses/city.ts'
 import {travel} from './things/surface-weather-layer/vehicles.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
@@ -260,6 +261,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
     if(s.ramp)fitRamp()
     cash.visible=card.visible=false
     driver.pose({x:5.15,y:.259,z:-.697,heading:-Math.PI/2,phase:0,elapsed:p.elapsed,moving:0,running:0,grounded:true,land:0,vy:0},()=>.259,true,'seated')
+    importSeat(driver,8,p.elapsed)
     let n=0
     people.forEach((a,i)=>{
       const r=s.residents[i],inside=r.status==='aboard',arrived=r.status==='arrived'&&r.to===s.stop&&!s.driving
@@ -305,6 +307,7 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
         }
       }
       a.pose({x,y:h,z,heading,phase:p.elapsed*2,elapsed:p.elapsed,moving:cross&&cross.phase!=='contact'&&!r.aid?1:0,running:0,grounded:true,land:0,vy:0},()=>h,true,inside&&!cross||r.aid?'seated':'walk')
+      if(inside&&!cross&&!r.aid)importSeat(a,8,p.elapsed)
       if(cross&&!cross.out&&cross.phase){
         const remaining=(readerProgress(r)-cross.f)*(r.aid?14:9)
         if(remaining<.85&&remaining>-.35){

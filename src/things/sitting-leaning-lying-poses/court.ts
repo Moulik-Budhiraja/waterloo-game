@@ -1,6 +1,8 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {Quaternion} from 'three'
+import {playLayer} from '../character-animation/layers.ts'
 import {transfers} from './transfers.ts'
-import {BoxGeometry,Group,Mesh,MeshStandardMaterial,Vector3 as V} from 'three'
+import {BoxGeometry,Group,Mesh,MeshStandardMaterial,SkinnedMesh,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import type {SmartActions} from '../smart-object-actions/index.ts'
@@ -24,6 +26,7 @@ export function court(ctx:Context,smart:SmartActions){
     jacket=(await new GLTFLoader().loadAsync('/assets/things/sitting-leaning-lying-poses/court-jacket.glb')).scene
     jacket.traverse(o=>{if(o instanceof Mesh)o.material.color.setHex(o.name==='collar'?0xffc848:0x3483a4)})
   }
+  let cast:Group|undefined,seed=37
   const lift=()=>number>=11&&number<=14&&!support.furniture?0.065:0
   const transfer=()=>number>=11&&number<=17
   const token='rest-court'
@@ -35,9 +38,29 @@ export function court(ctx:Context,smart:SmartActions){
     if(mode==='live'&&!bench.timber)site.furniture.set(0,{timber:true})
     service.endRest(token,'dispose',now)
     release?.();release=undefined;trial?.dispose();trial=undefined
-    if(person!==avatar){person.group.removeFromParent();person.releaseRig();person=avatar}
+    if(person!==avatar){
+      person.group.removeFromParent();person.releaseRig()
+      person.model.traverse(o=>{
+        if(o instanceof SkinnedMesh){
+          o.skeleton.dispose()
+          if(mode!=='cast')o.geometry.dispose()
+        }
+      })
+      person.material.dispose()
+      for(const m of [...person.shadow,person.footShade])m.geometry.dispose()
+      person=avatar
+    }
     avatar.group.visible=true
     fixture.clear();fixture.removeFromParent();platform=undefined
+  }
+  function releaseCast(){
+    cast?.traverse(o=>{
+      if(o instanceof Mesh){
+        o.geometry.dispose()
+        for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose()
+      }
+    })
+    cast=undefined
   }
   function start(t:number,direct=false){
     const b=person.body!
@@ -55,12 +78,16 @@ export function court(ctx:Context,smart:SmartActions){
     const pose={...base,y:base.y+lift(),x:base.x+east+Math.sin(base.heading)*(shift-offset),z:base.z+Math.cos(base.heading)*(shift-offset),elapsed:t/1000}
     person.pose(pose,()=>base.y,true,'standing')
     if(started)sample=service.sampleRest(token,t)??sample
-    if(platform)platform.visible=t<=550||t>=1150
+    if(platform)platform.visible=mode==='cast'?t<250||t>=2650:t<=550||t>=1150
     return !(mode==='miss'&&t===550)
   }
   function resetRest(n:number,v:number,m:string){
     stop();events.length=0;state=sample=undefined;mode=m;number=n;variant=v;now=0;started=pressed=false;available=m!=='occupied'
     const live=m==='live',npc=live||m.startsWith('npc')
+    if(m==='cast'&&cast){
+      person=people.createBody(cast,-1).identify('court','cast',seed)
+      scene.add(person.group);avatar.group.visible=false
+    }
     if(npc){
       person=people.createBody(0,people.appearance(0,38).palette)
       person.identify('resident','a',38)
@@ -106,7 +133,13 @@ export function court(ctx:Context,smart:SmartActions){
     const h=top-base.y
     box(0,h-.035,.15+f.depth/2,f.width,.07,f.depth)
     for(const x of [-1,1])for(const z of [.21,.15+f.depth-.06])box(x*(f.width/2-.06),h-f.height/2,z,.045,f.height,.045)
-    if([1,4,8,9,10].includes(n))box(0,h+.31,n===4?.88:n===10?.84:n===8?.82:.785,f.width,.62,.05)
+    if([1,4,8,9,10].includes(n)){
+      const back=n===4?.88:n===10?.84:n===8?.82:.785
+      box(0,h+.31,back,f.width,.62,.05)
+      // Join the back panel below the bearing plane, outside the pack.
+      const rear=.15+f.depth
+      if(back>rear)box(0,h-.035,(rear+back)/2,f.width,.07,back-rear)
+    }
     if(n===9)box(0,.745,-.5,.9,.03,.48)
     if(n===3&&m!=='hang')box(0,-.021,-.12,.42,.042,.05)
     if(n===6||f.rise)platform=box(0,-.03,-.08,.6,.06,.41)
@@ -141,7 +174,7 @@ export function court(ctx:Context,smart:SmartActions){
         }
       }
       if(release)sample=service.sampleRest(token,t)
-    }else if(transfer()||t>=300)draw(t)
+    }else if(mode==='cast'||transfer()||t>=300)draw(t)
     now=t
     return snapshot()
   }
@@ -150,8 +183,33 @@ export function court(ctx:Context,smart:SmartActions){
   const unregister=registerCapture('sitting-leaning-lying-poses',{observe:()=>({events,now})})
   const target=window as Window&{restCourt?:unknown}
   target.restCourt={resetRest,command,probe,advanceTo,snapshot,stop,ready,
+    async load(path:string){
+      stop();releaseCast()
+      cast=(await new GLTFLoader().loadAsync('/'+path)).scene
+    },
+    begin(n:number,v:number,choice=37){
+      seed=choice;resetRest(n,v,'cast');started=start(0)
+      if(!started)throw Error('cast plan')
+    },
+    visible(on:boolean){person.group.visible=on},
+    fixture(on:boolean){fixture.visible=on},
+    gesture(side:'L'|'R'){
+      if(!(service.freeHands(token)&(side==='L'?1:2)))return false
+      const joint='Hand'+side
+      return playLayer(person.body!,{kind:'gesture',token:'wave'+side,start:2.2,rate:1,mask:{[joint]:1},
+        clip:{duration:.2,sample:t=>({[joint]:new Quaternion().setFromAxisAngle(new V(0,0,1),.25*Math.sin(Math.PI*t/.2))})}}).accepted
+    },
+    switchBody(){
+      const old=person.body!
+      if(service.readRest(token))throw Error('retained token')
+      person.identify('court','next',38)
+      person.pose(base,()=>base.y,true,'standing')
+      return old.released&&!old.listeners.size&&!old.history.length&&!person.desk?.visible&&person.bones.Hips.position.y>.8
+    },
+    glance:(t:number)=>service.glance(token,t),
+    head:()=>person.bones.Head.rotation.x,
     change:(v:number,t:number)=>service.changeRest(token,v,t),
     leave(t:number,move=false){if(move)walkAt=t;return service.endRest(token,move?'move':'exit',t)}}
-  return ()=>{stop();unregister();delete target.restCourt;service.dispose();geometry.dispose();mat.dispose();grass.dispose()
+  return ()=>{stop();releaseCast();unregister();delete target.restCourt;service.dispose();geometry.dispose();mat.dispose();grass.dispose()
     jacket?.traverse(o=>{if(o instanceof Mesh){o.geometry.dispose();o.material.dispose()}})}
 }

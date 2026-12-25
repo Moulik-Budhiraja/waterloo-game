@@ -1,3 +1,4 @@
+import {importSeat} from './things/sitting-leaning-lying-poses/city.ts'
 import type {Fitting} from './things/vehicle-enter-and-exit/fittings.ts'
 import {mask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
 import {label as words} from './things/localized-text-system/city.ts'
@@ -337,6 +338,7 @@ export class Cabins {
       if(back)heading+=wrap(back.a-heading)*smooth(.86,1.16,t)
       person.group.rotation.set(0,0,0)
       person.pose({x,y,z,heading,elapsed:p.elapsed,land:0,moving:0,phase:0,running:0,vy:0,grounded:true},()=>y,false,'seated')
+      if(!k&&!stand)importSeat(person,10,p.elapsed)
       // The restrained driver belongs to the interpolated seat frame.
       // Blend out its roll and pitch as the cabin owner crosses the sill.
       if(city.drive.phys.bodies?.cars?.owns(car)&&k<1){

@@ -1,3 +1,4 @@
+import {unload as unloadRest} from './things/sitting-leaning-lying-poses/pads.ts'
 import {actors as contactActors} from './things/ambient-light-and-occlusion/motion.ts'
 import {stableSeed,variation} from './things/character-animation/layers.ts'
 import {evaluate} from './things/character-animation/base.ts'
@@ -98,6 +99,7 @@ export class Person {
     return this
   }
   releaseRig(){
+    unloadRest(this)
     if(this.body)this.bindings.releaseBody(this.body)
     this.body=undefined
     this.poseTime=this.airWeight=this.reading.value=0
@@ -207,6 +209,7 @@ export class Person {
   stance?:T.Vector3
   reception?:()=>((p:Pose)=>void)|undefined
   pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk',terrace=false,flight?:ReturnType<Physics['flightAt']>){
+    unloadRest(this)
     if(!this.body)this.ensureRig()
     if(this.body?.controlled)return
     if(this.body&&!this.body.root){

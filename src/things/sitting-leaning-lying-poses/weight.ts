@@ -1,10 +1,11 @@
+import {owns} from '../character-animation/layers.ts'
 import {Quaternion,Vector3 as V} from 'three'
 import type {Person} from '../../people.ts'
 import {sampleBody} from '../character-animation/rig.ts'
 import {chain} from './solve.ts'
 import type {Support} from './index.ts'
 import type {Track} from './transfer.ts'
-import {unload,contactSkin} from './pads.ts'
+import {unload,contactSkin,backDepth} from './pads.ts'
 
 const ease=(x:number)=>{const u=Math.min(1,Math.max(0,x));return u*u*(3-2*u)}
 const mix=(a:number,b:number,t:number)=>a+(b-a)*t
@@ -28,16 +29,18 @@ export function poseTransfer(person:Person,s:Support,track:Track,ms:number,time:
   const point=(x:number,y:number,z:number)=>root.localToWorld(local(x,y,z))
   const hips=b.Hips
   const depth=lean?(n===15?.022:.025+.10*fore)*w:0
+  const missing=Math.max(0,.346-backDepth(person))
+  const arch=Math.max(0,1-missing/.205)
   const floorHip=side?.19:front?.16:.133
   const y=lean?.934-depth:couch?mix(.934,h+.098,sit):ms<=450?mix(.934,.245,w):mix(.245,h+.098,ease((ms-450)/250))
-  hips.position.set(0,mix(y,h+floorHip,lower),centre+(n===15?(.047+.018*alt)*w:0))
+  hips.position.set(0,mix(y,h+floorHip,lower),centre+(n===15?(.047+.018*alt+missing*(.86+.22*alt))*w:0))
   hips.quaternion.copy(turn)
   hips.rotateX(Math.PI/2*lower)
   hips.rotateY((side?Math.PI/2:front?Math.PI:0)*lower)
   const angle=to?mix(track.keys.at(-1)![2],to.keys.at(-1)![2],ease(u)):track.keys.at(-1)![2]
   const pitch=lean?angle*w:mix(mix(couch?18*w:52*w,5,couch?ease((ms-250)/200):ease((ms-450)/450)),track.keys.at(-2)![2],swing)*(1-lower)
-  b.Spine.rotation.set(-pitch*rad+(prop?.436:front?.05:side?0:-1.04)*lower,0,n===15?alt*w*.175:side?-.12*lower:0)
-  b.Chest.rotation.set((front||side?0:1.44)*lower,.004*Math.sin(time*.00265),0)
+  b.Spine.rotation.set(-pitch*rad+(prop?.436:front?.05:side?0:-1.04*arch)*lower,0,n===15?alt*w*.175:side?-.12*lower:0)
+  b.Chest.rotation.set((front||side?0:1.44*arch)*lower,.004*Math.sin(time*.00265),0)
   b.Chest.scale.y=1
   b.Head.rotation.set(lean?.18*w*(1-ease((ms-450)/600)):prop?-.48*lower:side?-.32*lower:front?0:.09*w,front&&!prop?1.38*lower:0,side?.43*lower:0)
   const feet:number[][]=[],knees:number[][]=[],shoes:number[]=[],arms:number[][]=[]
@@ -91,6 +94,7 @@ export function poseTransfer(person:Person,s:Support,track:Track,ms:number,time:
     }
     const strength=w*(n===16&&sign>0?1-alt:1)
     arm.quaternion.slerp(a,1-strength);forearm.quaternion.slerp(f,1-strength)
+    if(owns(person.body,'Hand'+k)&&!(track.hands&(sign<0?1:2)))continue
     hand.quaternion.copy(forearm.getWorldQuaternion(new Quaternion()).invert().multiply(root.getWorldQuaternion(new Quaternion()))).multiply(turn)
     hand.rotateX(Math.PI/2-(front?Math.PI*lower:0))
     hand.rotateY(sign*1.45)
