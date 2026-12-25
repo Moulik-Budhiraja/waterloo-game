@@ -27,7 +27,9 @@ export function makeControl(item:Item){
 }
 export type Target=string|{id:string,point?:number[],value?:number|string}
 export type Notice={type:string,serial:number,snapshot:Snapshot}
+export type ControlResult=Readonly<{owner:string,control:string,revision:number,device:string,outcome:'select'|'hover'|'back'}>
 export interface Ui {
+  observeResult?(fn:(event:ControlResult)=>void):()=>void
   // keys returns true for a key press that the subview used itself.
   mapSubview(back:()=>void,keys?:(e:KeyboardEvent)=>boolean):()=>void
   refreshText():void

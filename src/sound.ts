@@ -651,7 +651,9 @@ export class Sound {
   bicycle?:()=>{car:Point,speed:number,sample:Roll}|undefined
   tyres?:TyreSounds
   get isPaused(){return this.paused}
+  interfaceGate?:(away?:boolean)=>void
   travel(away:boolean,target?:{x:number,z:number}){
+    this.interfaceGate?.(away)
     if(away)this.roadAdapter?.interrupt?.(true)
     this.captions?.travel(away)
     this.assets?.travel(away,target)
@@ -755,6 +757,7 @@ export class Sound {
     const param=e.output.gain
     param.cancelScheduledValues(c.currentTime)
     param.setTargetAtTime(e.active?1:0,c.currentTime,.018)
+    if(!e.active)this.interfaceGate?.()
     if(e.active)this.assets?.update()
     const service=this.service
     service?.batchLevels(()=>{this.beforeMix?.(this.paused);service.gate(e.active)})

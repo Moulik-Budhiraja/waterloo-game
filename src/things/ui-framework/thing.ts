@@ -4,7 +4,7 @@ import {navigate,paint,providers,type Entry} from './panels.ts'
 import {validItems,type Item} from './index.ts'
 import {bindMap} from './map.ts'
 import type {Thing} from '../feature-modules/index.ts'
-import {position,overlaps,queue,rise,step,tokens,type Definition,type Model,type Rect,type Ui} from './index.ts'
+import {position,overlaps,queue,rise,step,tokens,type Definition,type Model,type Rect,type Ui,type ControlResult} from './index.ts'
 
 const rect=(node:Element):Rect=>{
   const {x,y,width,height}=node.getBoundingClientRect()
@@ -129,6 +129,24 @@ export default {
       inert.clear()
       for(const n of under)n.classList.remove('ui-covered')
     }
+    const results=new Set<(event:ControlResult)=>void>()
+    let hovered:HTMLElement|null=null
+    function report(outcome:ControlResult['outcome'],button:HTMLElement|null,input=device){
+      const event={owner:'lift',control:button?.dataset.stop||button?.id||'lift',revision,device:input,outcome}
+      for(const fn of results)try{fn(event)}catch{results.delete(fn)}
+    }
+    function dismissLift(){
+      if(!lift?.visible)return
+      lift.close()
+      report('back',null)
+    }
+    function moved(previous:HTMLElement|null){
+      const next=focus()
+      if(previous!==next&&next&&dialog.contains(next)){
+        hovered=next
+        report('hover',next)
+      }
+    }
     function changed(type:'open'|'close'|'change'){
       if(panel&&type==='change')return
       cancelSpace()
@@ -141,7 +159,8 @@ export default {
         }
         ;(stops.querySelector<HTMLButtonElement>('.current')??node('closeLift')).focus({preventScroll:true})
       }
-      if(type==='close')restore()
+      if(type==='close'){hovered=null;restore()}
+      if(type==='open'){hovered=focus();report('select',null)}
       layout()
       emit(type)
     }
@@ -270,6 +289,7 @@ export default {
         layout()
       },
       read,tokens:()=>tokens(read().safe),
+      observeResult(fn){results.add(fn);return ()=>{results.delete(fn)}},
       subscribe(fn){return signal.aborted?()=>{}:events.subscribe(fn)},
       bind(kind,fn){signal.throwIfAborted();return bindings.bind(kind,fn)},
       reserve(owner,slot,bounds){
@@ -383,9 +403,13 @@ export default {
         }
         if(lift.visible){
           if(phase==='down'){
-            if(command==='back')lift.close()
+            if(command==='back')dismissLift()
             else if(command==='accept'&&dialog.contains(focus()))focus()?.click()
-            else if(['next','previous','left','right','up','down'].includes(command))navigate(dialog,['next','previous'].includes(command)?'Tab':'Arrow'+command[0].toUpperCase()+command.slice(1),command==='previous')
+            else if(['next','previous','left','right','up','down'].includes(command)){
+              const previous=focus()
+              navigate(dialog,['next','previous'].includes(command)?'Tab':'Arrow'+command[0].toUpperCase()+command.slice(1),command==='previous')
+              moved(previous)
+            }
           }
           return 'consumed'
         }
@@ -444,8 +468,8 @@ export default {
       }
       e.preventDefault()
       if(e.repeat)return
-      if(['KeyE','KeyM','Escape'].includes(e.code)){lift!.close();return}
-      const buttons=[...stops.querySelectorAll('button')]
+      if(['KeyE','KeyM','Escape'].includes(e.code)){dismissLift();return}
+      const previous=focus(),buttons=[...stops.querySelectorAll('button')]
       if(e.code==='Tab'){
         const list=[node('closeLift'),...buttons.filter(b=>!b.disabled)]
         list[(list.indexOf(focus()!)+(e.shiftKey?-1:1)+list.length)%list.length].focus()
@@ -456,17 +480,27 @@ export default {
         const n=e.code[5]
         ;(buttons.find(b=>b.dataset.stop===n)??(n==='0'&&buttons.find(b=>b.dataset.stop==='10')||undefined))?.click()
       }
+      if(e.code==='Tab'||e.code.startsWith('Arrow'))moved(previous)
     }
     const opts={capture:true,signal}
     const owned=(n:HTMLElement)=>phone.contains(n)||!!n.closest('.ui-menu,.ui-value,.ui-display,[data-ui-body]')||n===node('phone')
     const target=(e:Event)=>e.target instanceof Element?e.target.closest<HTMLElement>('button,#full'):null
+    node('closeLift').addEventListener('click',()=>{if(!lift.visible)report('back',null)},{signal})
+    window.addEventListener('pointermove',e=>{
+      if(!lift.visible||e.pointerType!=='mouse'||e.buttons||!(e.movementX||e.movementY))return
+      const button=target(e)
+      const next=button&&dialog.contains(button)&&!button.matches(':disabled')?button:null
+      if(next&&next!==hovered)report('hover',next,'mouse')
+      hovered=next
+    },opts)
+    onCleanup(()=>results.clear())
     window.addEventListener('pointerdown',e=>{
       log(e)
       if(device!==e.pointerType){device=e.pointerType;emit('device')}
       dismissed.delete(e.pointerId)
       presses.delete(e.pointerId)
       if(lift.visible&&!dialog.contains(e.target as Node)){
-        eat(e);dismissed.add(e.pointerId);lift.close();return
+        eat(e);dismissed.add(e.pointerId);dismissLift();return
       }
       const button=target(e)
       if(button&&(owned(button)||button===prompt||dialog.contains(button)||campus.owns(button))&&!button.matches(':disabled'))

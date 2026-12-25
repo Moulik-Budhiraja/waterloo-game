@@ -35,7 +35,9 @@ const routes={
   sport:['effects','Ordinary nonbreaking sports contact']
 }
 
-function classify(file,source){
+export const interfaceIds='hover select back error toggle slider map-open map-close waypoint phone-raise phone-lower unlock money-in money-out notification urgent'.split(' ')
+export function classify(file,source){
+  let oscillator=false
   const rows=[]
   if(/\bspeechSynthesis\b|\bnew Audio\s*\(|\bcreateMediaElementSource\b/.test(source))
     throw Error('Unclassified source '+file)
@@ -50,6 +52,14 @@ function classify(file,source){
     if(!call)return
     const args=node.arguments.map(a=>a.getText(tree))
     if(call==='register'){
+      if(file==='src/things/interface-sound-set/index.ts'){
+        if(rows.length||node.expression.getText(tree)!=='audio.register'||args.length!==3||
+          args[0]!=='occurrence.owner'||args[1]!=='key'||args[2].replace(/\s/g,'')!==
+          "{bus:'interface',kind:cue,send:0,gain:score[cue].gain,asset:{instrument},priority,mix:{occurrence:key,role:'player'}}"||
+          ts.findAncestor(node,ts.isMethodDeclaration)?.name.getText(tree)!=='play')reject()
+        for(const route of interfaceIds)rows.push({where,route,bus:'interface',excluded:'visible interface result'})
+        return
+      }
       if(file==='src/things/vehicle-audio/signals.ts'){
         if(node.expression.getText(tree)!=='audio.register'||args[0]!=='owner'||args[1]!=='key'||rows.length||
           !args[2]?.startsWith("{bus:'vehicles',kind,point,textKey,r:dash?2:4.2,R:dash?32:door?41:64,")||
@@ -102,6 +112,13 @@ function classify(file,source){
       return
     }
     if(call==='createBufferSource'||call==='createOscillator'){
+      if(file==='src/things/interface-sound-set/bank.ts'){
+        if(oscillator||node.getText(tree)!=='c.createOscillator()'||node.parent.name?.getText(tree)!=='node'||
+          ts.findAncestor(node,ts.isFunctionDeclaration)?.name?.text!=='partial'||
+          !source.includes('node.stop(off)')||!source.includes('node.connect(gain).connect(input)'))reject()
+        oscillator=true
+        return
+      }
       if(file==='src/things/vehicle-audio/events.ts'&&node.expression.getText(tree)==='c.'+call&&
         ts.findAncestor(node,ts.isFunctionDeclaration)?.name?.text==='play'&&
         node.parent.name?.getText(tree)===(call==='createOscillator'?'tone':'noise'))return
@@ -215,6 +232,13 @@ function cities(samples){
   return {revision,...result}
 }
 
+export function negativeRoutes(){
+  assert.throws(()=>classify('src/probe.ts','sound.engine.tone(123)'),/Unclassified source/)
+  assert.throws(()=>classify('src/things/voice-pipeline/index.ts',"audio.register(owner,key,{asset,textKey:'unknown'})"),/Unclassified source/)
+  assert.throws(()=>classify('src/things/voice-pipeline/effort.ts',"audio.register('voice-pipeline',key,{asset,bus:'speech'})"),/Unclassified source/)
+  assert.throws(()=>classify('src/probe.ts','radio.register(owner,key,{asset})'),/Unclassified source/)
+}
+
 export function audit(samples){
   const rows=sources(),pending=json('tools/things/localized-text-system/fr-CA-pending.json')
   const keyed=messages.filter(m=>['sound','speech'].includes(m.channel))
@@ -232,10 +256,7 @@ export function audit(samples){
   assert.throws(()=>check(arrival,'speech',[]),/Missing English/)
   assert.throws(()=>check(arrival,'sound'),/Wrong channel/)
   assert.throws(()=>inspect('src/probe.ts','label.textContent="raw"',()=>{}),/direct UI text/)
-  assert.throws(()=>classify('src/probe.ts','sound.engine.tone(123)'),/Unclassified source/)
-  assert.throws(()=>classify('src/things/voice-pipeline/index.ts',"audio.register(owner,key,{asset,textKey:'unknown'})"),/Unclassified source/)
-  assert.throws(()=>classify('src/things/voice-pipeline/effort.ts',"audio.register('voice-pipeline',key,{asset,bus:'speech'})"),/Unclassified source/)
-  assert.throws(()=>classify('src/probe.ts','radio.register(owner,key,{asset})'),/Unclassified source/)
+  negativeRoutes()
   assert.throws(()=>timeline({programme:()=>0,segments:[line,{...line,onset:1,end:2}]}),/Invalid/)
   return {rows,untranslated:keyed.filter(m=>!m['fr-CA']).map(m=>m.id),
     coverage:renderCatalogue(keyed).coverage,cities:cities(samples),
