@@ -1,3 +1,4 @@
+import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
 import {smartCourts} from './things/smart-object-actions/thing.ts'
 import {vehicleLabs} from './things/vehicle-framework/lab.ts'
 import {ambientView} from './things/ambient-light-and-occlusion/view.ts'
@@ -28,7 +29,7 @@ import {comfortQA} from "./things/temperature-and-comfort/thing.ts"
 import {worlds as gossipWorlds} from './things/reputation-and-gossip/thing.ts'
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
 import {chairBack} from './things/interaction-arbitration/geometry.ts'
-import {choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
+import {pointKey,choices,action as actionOffer,space} from './things/interaction-arbitration/live.ts'
 import {gripQA} from './things/held-props-and-grips/thing.ts'
 import {inventoryQA,primary as inventoryPrimary} from './things/inventory-and-ownership/thing.ts'
 import {voiceQA} from './things/voice-pipeline/thing.ts'
@@ -432,6 +433,8 @@ async function start(){
     const intent=q.consume?'use':h.winner.verb==='stand'?'stand':q.point?.seat!==undefined&&!q.perform?'sit':undefined
     if(!intent)return life.execute(p,chase,rooms,site,crowd,sound,q)
     const target=q.consume?'gesture':h.winner.key
+    const result=restWorlds.get(life)?.use(q,h,q.point?pointKey(q.point,q.scope):'')
+    if(result!==undefined)return result
     const token=a.begin(intent,{owner:'life',target,subtype:q.consume?'eat':intent,movement:q.consume?'free':'anchored'})
     if(!token)return false
     try{
@@ -557,6 +560,7 @@ async function start(){
           Object.assign(q,caption(price))
         }
         const o=choice(q,!!aim,h=>use(q,h),!!life.seat,life.gesture==='folding')
+        restWorlds.get(life)?.decorate(o,q.point)
         if(q.pet&&!['bag','check','call','report'].includes(q.pet)){
           const dog=q.pet==='sight'||q.pet==='tag',at=pets.at(dog?pets.s.t:0)
           const base={x:at.hx,y:phys.plan.floor(at.hx,at.hz),z:at.hz}
@@ -812,7 +816,9 @@ async function start(){
         }else{
           const {x,z}=p
           recovery.limit()
-          life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys,walk)
+          const rest=restWorlds.get(life)
+          rest?.tick(dt/n)
+          if(!rest?.player.step(dt/n,input))life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys,walk)
           if(!controller?.pending){
             controls.binding?.sample()
             separate(x,z)
@@ -1004,6 +1010,7 @@ async function start(){
     }
     presentations.get(city)?.()
     finishResidents(avatar,p.elapsed)
+    restWorlds.get(life)?.player.draw()
     finishPose(avatar,p.elapsed)
     controls.arbitration?.present(chase.bearing,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
@@ -1312,6 +1319,7 @@ async function start(){
       const residents=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
       return {...api,reset:api.fixture,seed:api.fixture,pin:residents?.pin,renderPair:residents?.renderPair,restart:residents?.restart,flush:host.flush}
     },
+    get furnitureQA(){return restLabs.get(life)},
     get smartQA(){return smartCourts.get(city)},
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
     get traits(){return traitsQA(city,camera,render)},

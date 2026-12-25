@@ -29,6 +29,7 @@ export type Offer=Caption & {order?:boolean,relief?:boolean,pet?:string,revision
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,press:.74,pool:1.15,foosball:.847}
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
+  furnitureFree?:(point:ActionPoint)=>boolean
   occupancy?:{free:(point:ActionPoint)=>boolean,take:(point:ActionPoint)=>(()=>void)|false|undefined}
   private releaseSeat?:()=>void
   private releaseFrom?:()=>void
@@ -100,6 +101,7 @@ export class Life{
     this.started=t
     this.motion=what
   }
+  detachSeat(){this.seat=undefined;this.clearSeat()}
   stand(p:Walker){
     if(this.seat){
       const {x,y,z,heading}=this.seat.point.aisle?.()??this.seat
@@ -131,7 +133,7 @@ export class Life{
     }
     if(!s.shift)return false
     const {from,time,yaw}=s.shift,q=s.point
-    const f=Math.min(1,(p.elapsed+dt-time)/.328),t=f*f*(3-2*f),rise=4*f*(1-f)
+    const f=Math.min(1,(p.elapsed+dt-time+1e-10)/.328),t=f*f*(3-2*f),rise=4*f*(1-f)
     const a=from.seat!+Math.PI,b=wrap(q.seat!-from.seat!)
     p.teleport(from.x+(q.x-from.x)*t,from.y+(q.y-from.y)*t+rise*.149,from.z+(q.z-from.z)*t,a+b*t)
     cam.yaw=yaw+b*t
@@ -298,6 +300,7 @@ export class Life{
           if(!aim&&back<-.235&&phys.blocked(q.x+dx*.47,q.y+.845,q.z+dz*.47,.13,.125))continue
         }
         // Window and aisle passengers can sit side by side on the ION.
+        if(sit&&this.furnitureFree&&!this.furnitureFree(q))continue
         if(sit&&this.occupancy&&!this.occupancy.free(q))continue
         if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<(q.aisle?.441:.494)))continue
         if(!reachable(q,aim&&sit?2.344:q.radius))continue
