@@ -52,6 +52,8 @@ await withViewBuild(out,async root=>{
       const details=await page.evaluate(view=>{
         const w=walk,c=w.chase.camera,o=c.position.clone(),q=c.quaternion.clone()
         if(view===1){c.position.set(78,16,-420);c.lookAt(90,7,-447)}
+        if(view===13){c.position.set(84.1,8.16,-443.65);c.lookAt(87.1,7.41,-444.4)}
+        if(view===14){c.position.set(85,8.69,-446.98);c.lookAt(87.1,7.41,-444.4)}
         if(view===12){c.position.set(87.88,8.14,-444.98);c.lookAt(88.29,7.83,-445.83)}
         if(view===10){c.position.set(92.212,8.12,-447.145);c.lookAt(89.163,8.47,-445.525)}
         if(view===11){c.position.set(94.74,7.98,-447.62);c.lookAt(93.56,8,-449.34)}
@@ -132,6 +134,53 @@ await withViewBuild(out,async root=>{
       assert.equal(r.signals.filter(e=>e.type==='requestStop').length,1)
       await shot('requested-live',10)
     }
+    if(process.argv.includes('--rack-input')){
+      await start(27)
+      await page.evaluate(()=>walk.grtLab.bikeHand({id:'A',owner:'player',kg:15,wheel:.68,base:1.10,
+        tyre:.04,bars:.6,kind:'ordinary',condition:93}))
+      const press=async(name,u,v,height)=>{
+        const aim=await page.evaluate(async([name,u,v,height])=>{
+          const a=3.629899,world=(u,v)=>[92.980363+u*Math.cos(a)+v*Math.sin(a),-447.551523-u*Math.sin(a)+v*Math.cos(a)]
+          const [x,z]=world(u,v)
+          if(name==='handle'){
+            const [px,pz]=world(6.52,1.39)
+            if(!await walk.go(px,pz,-2.653,.36))throw Error('Apron unavailable')
+            for(let i=0;i<8;i++)walk.update(.05)
+          }
+          const c=walk.chase.camera,goal=c.position.clone().set(x,6.428704+height-.109,z)
+          let yaw=Math.atan2(walk.p.x-x,walk.p.z-z),pitch=.3
+          for(let i=0;i<16;i++){
+            walk.chase.place(yaw,pitch)
+            for(let n=0;n<4;n++)walk.update(.05)
+            c.updateMatrixWorld()
+            const q=goal.clone().project(c)
+            if(Math.hypot(q.x,q.y)<.02)break
+            yaw-=q.x*c.aspect*.45
+            pitch=Math.min(1.2,Math.max(-.38,pitch-q.y*.45))
+          }
+          return {yaw,pitch,offer:walk.controls.arbitration.service.current().interact,obs:obs(),goal:goal.toArray()}
+        },[name,u,v,height])
+        console.log('rack aim',name,JSON.stringify(aim))
+        await shot(name+'-aim')
+        await page.keyboard.down('e')
+        await page.evaluate(()=>walk.update(.05))
+        await page.keyboard.up('e')
+        await page.evaluate(()=>{for(let i=0;i<33;i++)walk.update(.05)})
+        const r=await page.evaluate(()=>walk.grtLab.record().rack)
+        console.log('rack E',name,JSON.stringify(r))
+        await shot(name+'-result')
+        return r
+      }
+      assert.equal((await press('driver',5.278,.86,1.62)).hold,'player')
+      assert((await press('handle',6.215,1.025,1.055)).down)
+      assert.equal((await press('load',6.415,1.025,.68)).kg,15)
+      assert.equal(await page.evaluate(()=>walk.grtLab.held()),undefined)
+      assert.equal((await press('unload',6.415,1.025,.68)).kg,0)
+      assert.equal(await page.evaluate(()=>walk.grtLab.held().id),'A')
+      assert(!(await press('fold',6.655,1.025,.615)).down)
+      console.log('Passed rack E')
+      return
+    }
     if(process.argv.includes('--button')){
       await start(27)
       await move(-2.653)
@@ -154,6 +203,89 @@ await withViewBuild(out,async root=>{
       assert.deepEqual([r.bodies,r.drivers,r.wheels.length,r.places],[1,1,6,41])
       console.log('binding',JSON.stringify(r))
       return r
+    }
+    if(process.argv.includes('--rack')){
+      const A={id:'A',owner:'R',kg:15,wheel:.68,base:1.10,tyre:.04,bars:.6,kind:'ordinary',condition:93}
+      const op=async(t,action,actor='R',extra={},ok=true)=>{
+        assert.equal(await lab('at',t,{rack:{actor,action,...extra}}),ok,action+' '+t)
+      }
+      async function inspect(t,name){
+        const r=await lab('at',t)
+        console.log(name,JSON.stringify(r.rack),r.travel)
+        await pair(name)
+        return r
+      }
+      async function lower(model='lfs'){
+        await reset(model)
+        await pair('start-rack-'+model)
+        await op(0,'signal')
+        await op(0,'handle')
+        assert((await lab('at',1.10)).rack.down)
+      }
+      await lower()
+      await inspect(1.1,'latched')
+      await op(1.3,'load','R',{bike:A})
+      assert.equal((await inspect(2.7,'inner')).rack.slots[0].bike.id,'A')
+      await op(2.9,'clear')
+      await op(3,'signal','S')
+      await op(3,'load','S',{bike:{...A,id:'B',owner:'S'}})
+      const two=await inspect(4.4,'loaded-pair')
+      assert.equal(two.rack.kg,30)
+      assert(!two.access.ready)
+      await shot('rack-close',13)
+      await shot('rack-side',14)
+      const C={bike:{...A,id:'C',owner:'T'}}
+      await op(5,'load','T',C,false)
+      await op(5,'cabin','T',{...C,standing:true,aisle:true},false)
+      await inspect(5,'full-rack')
+      await op(6,'clear','S')
+      assert(await lab('at',6,{motion:1}))
+      assert(await lab('at',7,{motion:0}))
+      const moved=await inspect(7,'moved')
+      assert(Math.abs(moved.travel-1)<.001)
+      assert.equal(moved.rack.kg,30)
+      for(let i=0;i<2;i++){
+        const distance=Math.hypot(...moved.cycles[i].map((n,k)=>n-two.cycles[i][k]))
+        console.log('measured bicycle travel',i,distance)
+        assert(Math.abs(distance-1)<.001)
+      }
+      await op(7,'signal','S')
+      await op(7.5,'unload','S',{slot:1})
+      await inspect(8.9,'outer-return')
+      await op(9.1,'clear','S')
+      await op(9.2,'signal')
+      await op(9.2,'unload','R',{slot:0})
+      const empty=await inspect(10.6,'inner-return')
+      assert.deepEqual(empty.rack.events.filter(e=>e.name==='returned').map(e=>e.id),['B','A'])
+      assert(!empty.access.ready)
+      await op(11,'handle')
+      await op(12.2,'clear')
+      assert((await inspect(12.2,'folded')).access.ready)
+      await reset('lfs',false,'Clear','rack')
+      await inspect(0,'down-empty')
+      await op(0,'load','R',{bike:A})
+      await op(.7,'cancel')
+      assert.equal((await inspect(1.4,'cancelled')).rack.kg,0)
+      await op(1.5,'load','R',{bike:A})
+      await op(3,'cancel','R',{},false)
+      assert.equal((await inspect(3,'retained')).rack.kg,15)
+      await op(3.5,'break')
+      await op(3.5,'break','R',{},false)
+      const detached=await inspect(3.5,'released')
+      assert.deepEqual([detached.rack.kg,detached.rack.loose.length],[0,1])
+      await inspect(4,'settled-rack')
+      await shot('loose-close',13)
+      for(const model of ['lfs','xd40-ion']){
+        for(const bike of [{...A,kind:'assist'},{...A,kg:25},{...A,kg:25.01}]){
+          await lower(model)
+          assert(await lab('fixture',{destination:{revision:2,route:'302',head:'Fairway',run:'test'}}))
+          const ok=bike.kind==='assist'?model==='xd40-ion':bike.kg<=25
+          await op(1.3,'load','R',{bike},ok)
+          const r=await inspect(2.7,model+'-'+bike.kind+'-'+bike.kg)
+          assert.equal(r.rack.kg,ok?bike.kg:0)
+        }
+      }
+      console.log('Passed rack checks')
     }
     if(process.argv.includes('--cabin')){
       const op=async(t,cabin)=>assert(await lab('at',t,{cabin}))
@@ -207,7 +339,8 @@ await withViewBuild(out,async root=>{
       await pair('exit-strip')
       const r=await inspect(1.2,'rear-only')
       assert.deepEqual([r.access.rearDoor,r.access.door,r.cabin.bells],[1,0,0])
-    }else if(process.argv.includes('--access')){
+    }
+    if(process.argv.includes('--access')){
       const at=async(t,action,extra={})=>lab('at',t,action?{action,...extra}:undefined)
       async function capture(name,t){
         const a=(await at(t)).access
@@ -267,7 +400,7 @@ await withViewBuild(out,async root=>{
       assert.equal(await at(0,'fold',{occupied:true}),false)
       assert.equal((await capture('occupied',.8)).capacity,40)
       console.log('Passed access checks')
-    }else{
+    }else if(!process.argv.includes('--rack')&&!process.argv.includes('--cabin')){
     for(const model of await page.evaluate(()=>walk.grtLab.variants)){
       await reset(model)
       await pair(model)
@@ -328,6 +461,7 @@ await withViewBuild(out,async root=>{
     }
     }
     await lab('dispose')
+    if(process.argv.includes('--equipment-only')){assert.deepEqual(errors,[]);return}
     }
     if(process.argv.includes('--access')){
       await start(27)

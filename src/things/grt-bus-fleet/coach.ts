@@ -1,3 +1,5 @@
+import {rack as createRack} from './rack.ts'
+import {tray} from './tray.ts'
 import {cabin} from './cabin.ts'
 import {access,leaf,fitting} from './access.ts'
 import {Batch} from '../../mesh.ts'
@@ -24,7 +26,9 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
   if(!unit.board('D','driver',()=>true))throw Error('No driver')
   const glb=await loadLevel(asset,model,0,signal)
   let sharedBridge:T.Mesh|undefined
+  let rackView:Awaited<ReturnType<typeof tray>>|undefined
   function release(){
+    rackView?.release()
     sharedBridge?.removeFromParent()
     sharedBridge?.geometry.dispose()
     glb.release()
@@ -70,6 +74,9 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
     }
     // Retain the terminal's walkable transition at the new deck height.
     const equipment=access(asset.w)
+    const rack=createRack(equipment,asset.b,()=>model==='xd40-ion'&&sign.read(0).route==='302')
+    const projection=rackView=await tray(body,rack,model==='xd40-ion',signal)
+    signal.throwIfAborted()
     const passengers=cabin(equipment,model==='hev'||model==='lfse',asset.w)
     passengers.announce(t.stop===1262?boardwalk.run:t.code,sign.read(0).next)
     const deck=new Batch()
@@ -92,6 +99,14 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
     // The rail controls share the shell draw. Move just the measured
     // corners of their boxes, always from rest so repeated taps cannot drift.
     const shell=mesh('body').geometry,vertices=shell.getAttribute('position')
+    // Retire only the four upright and four cross tubes of the fixed
+    // legacy rack. Keep the bumper mounting stubs in the original draw.
+    for(let i=0;i<vertices.count;i++){
+      const d=vertices.getZ(i)-asset.b
+      if([.10,.14,.0995,.1385].some(v=>Math.abs(d-v)<.0002)&&vertices.getY(i)<1.37)
+        vertices.setXYZ(i,0,.58,asset.b+.12)
+    }
+    vertices.needsUpdate=true
     const home=vertices.array.slice()
     const moving:number[]=[]
     let stroke=false
@@ -149,7 +164,7 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
         doors.computeVertexNormals()
         doors.computeBoundingSphere()
       }
-      spin((t.x-stand.x)*Math.cos(t.angle)-(t.z-stand.z)*Math.sin(t.angle))
+      spin((equipment.site.automatic?0:unit.read().x)+(t.x-stand.x)*Math.cos(t.angle)-(t.z-stand.z)*Math.sin(t.angle))
       lamps.emissiveIntensity=lights?(night?.72:.18):0
       const {lit,green,next,pressed,deflection}=passengers.read()
       if(pressed&&(stroke||deflection)){
@@ -165,10 +180,11 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
         vertices.needsUpdate=true
         stroke=!!deflection
       }
+      projection.draw(mesh('body'),time)
       paint(sign.read(time),night,lit,green,next)
     }
     syncCoach(0,false)
-    return {passengers,equipment,body,asset,row,unit,cost,shapes,sockets,sign,motor,syncCoach,release}
+    return {rack,cyclePositions:projection.positions,passengers,equipment,body,asset,row,unit,cost,shapes,sockets,sign,motor,syncCoach,release}
   }catch(e){release();throw e}
 }
 export type Coach=Awaited<ReturnType<typeof stage>>

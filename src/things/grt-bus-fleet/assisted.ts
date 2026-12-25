@@ -17,10 +17,17 @@ export async function assisted(model:Object3D){
     const a=e.read(),pose=a.device
     const place=c.passengers.read().places.find(([id])=>id==='R')?.[1]
     const socket=place&&c.sockets.find(s=>s.id===place)
-    group.visible=!!pose||!!socket
+    const rack=c.rack.read()
+    const handling=rack.ahead&&!rack.broken
+    group.visible=!!pose||!!socket||handling
     chair.visible=!!pose
     if(!group.visible)return
     if(group.parent!==body)body.add(group)
+    if(handling&&!pose&&!socket){
+      person.pose({x:c.rack.pin+.35,y:.118,z:1.79,heading:0,phase:0,elapsed:time,moving:0,
+        running:0,grounded:true,land:0,vy:0},()=>.118,true,'walk')
+      return
+    }
     if(!pose){
       if(!socket)return
       const [x,h,u]=socket.center,seated=socket.id.startsWith('seat-')

@@ -35,3 +35,18 @@ Run `node tools/things/grt-bus-fleet/view.mjs "$OUT/cabin" --cabin` with an abso
 The [GRT riding guide](https://www.grt.ca/rider-information/how-to-ride/riding-the-bus/) distinguishes the yellow request cord and red stop button from the green-authorized exit strip or two-second sensor. The horizontal yellow request strip is a design addition. The sensor allocation, hand timings, equipment locations and 1.526 m reader height above datum are inferred. Stop 2531 is from the archived December 17 call sequence. The short UW pullout does not constitute arrival there.
 
 The network adapter accepts passenger operations, exposes occupancy and publishes per-coach requestStop, assistance, announcement (announce), contact and served events. Assign a replacement next stop on the same run to retain the request. Report actual arrival before opening. A separate cabin fixture stages a passenger, an intervening barrier and release authority. It shares the coach's real leaf drives, controls, panel and event logic. Its rider pose illustrates support, without simulating a walk to each hand target. The real passenger uses the interaction resolver. Fare contact checks the animated fingertip on the reader and lets the existing commuter decide pass ownership and record the transfer.
+
+## Front rack
+
+Run the standard replay with an absolute output directory outside the checkout.
+
+```sh
+blender -b -t 4 -P tools/things/grt-bus-fleet/rack.py -- "$PWD/public/assets/things/grt-bus-fleet/rack.glb"
+node --test tools/things/grt-bus-fleet/rack.test.mjs
+node tools/things/grt-bus-fleet/view.mjs "$OUT/rack" --rack --cabin --access
+node tools/things/grt-bus-fleet/view.mjs "$OUT/hand" --rack-input
+```
+
+[GRT carry-on rules](https://www.grt.ca/rider-information/how-to-ride/what-can-i-bring/) and [Bike Waterloo Region](https://bikewr.com/bus-n-bike/) checked 25 December 2026 support two positions, space-dependent cabin fallback and the marked ION restriction. Dimensions, fit envelope, stroke durations and test loads are design choices. The independent accessory uses local +Z forward, –X curb. Its four Blender parts share geometries across slots. Keep the original bumper mounting stubs. The asset loader suppresses fixed rails on the legacy body.
+
+Use bindBikeHand for a dismounted bicycle under the player's control. read returns the held bicycle or undefined. clear checks the return space and actor. transfer updates the owner's independent body and permission on commit. A controller may differ from the owner. The local QA bikeHand fixture substitutes this owner for the E replay. The live rental is powered. Leave it with its owner on unmarked buses. For a crew or resident use operateRack, then read rack and occupancy. The isolated apron uses synthetic grants, a stationary rider proxy and a one-metre motion sample. Hold, slot and damage state are local to the current coach binding.

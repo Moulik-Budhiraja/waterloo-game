@@ -6,7 +6,7 @@ export type Box={u:number,v:number,h:number,du:number,dv:number,dh:number}
 type Load={width:number,length:number,kg:number,grade?:number}
 export type Control='rear'|'open'|'lower'|'raise'|'deploy'|'close'|'stow'|'retry'|'cross'|'fold'|'unfold'|'park'|'belt'|'lock'|'release'|'leave'
 type Side='left'|'right'
-const bank=()=>({fraction:0,target:0,occupied:false,chair:false,belt:false,locked:false})
+const bank=()=>({fraction:0,target:0,occupied:false,cycle:false,chair:false,belt:false,locked:false})
 const step=(x:number,to:number,d:number)=>Math.abs(x-to)<d+1e-9?to:x+Math.sign(to-x)*d
 // Distinguish the low blade edge rails from the door jambs, whose
 // bottom vertices also sit just below the nominal .356 deck.
@@ -21,7 +21,7 @@ export function leaf(f:number){
 export function access(w:number){
   const banks={left:bank(),right:bank()}
   const site={automatic:true,manualRear:false,grant:true,brake:true,speed:0,wheels:true,operator:true,firm:true,curb:.118,gap:.17,
-    step:0,area:2,gapGrant:true,power:true,hold:false,drive:true}
+    step:0,area:2,gapGrant:true,power:true,hold:false,rackHold:false,drive:true}
   let rearDoor=0,released=false,knee=0,door=0,ramp=0,low=false,open=false,deploy=false,blocked='',crossing=0,passenger=false
   let bay:Side='left',load:Load|undefined
   const boxes:Box[]=[]
@@ -59,7 +59,7 @@ export function access(w:number){
   function foldHit(side:Side){
     return boxes.some(b=>Math.abs(b.u-1.064)<.98+b.du/2&&Math.abs(b.v-(side==='left'?-.79:.79))<.38+b.dv/2&&b.h-b.dh/2<1.4)
   }
-  const capacity=()=>40-Object.values(banks).filter(b=>b.fraction||b.target).length*3
+  const capacity=()=>40-Object.values(banks).filter(b=>b.fraction||b.target).length*3-Number(banks.left.cycle)
   const passage=()=>stopped()&&landing()&&!blocked&&door===1&&open&&low&&knee===1&&
     (deploy?ramp===1&&safe():!ramp&&Math.abs(rise())<=.2)
   function operate(action:Control,side:Side='left',device?:Load){
@@ -82,7 +82,7 @@ export function access(w:number){
         released=deploy=open=low=false;break
       case 'retry': if(!blocked||!landing()||(deploy&&!safe()))return false;break
       case 'cross':
-        if(!device||!passage()||!deploy||crossing||passenger||b.fraction!==1||!b.target||b.chair||foldHit(side)||
+        if(!device||!passage()||!deploy||crossing||passenger||b.fraction!==1||!b.target||b.chair||b.occupied||foldHit(side)||
           ![device.width,device.length,device.kg,device.grade??1].every(x=>Number.isFinite(x)&&x>0)||
           device.width>.75||device.length>1.65||device.kg>272||Math.abs(rise())/run()>(device.grade??1))return false
         crossing=14;bay=side;load={...device};return true
@@ -90,7 +90,7 @@ export function access(w:number){
         if(b.occupied||b.chair||crossing&&bay===side||foldHit(side))return false
         b.target=action==='fold'?1:0;return true
       case 'park':
-        if(b.fraction!==1||!b.target||b.chair||crossing||foldHit(side))return false
+        if(b.fraction!==1||!b.target||b.chair||b.occupied||crossing||foldHit(side))return false
         b.chair=b.locked=true;return true
       case 'lock': if(!b.chair)return false;b.locked=true;return true
       case 'belt': if(!b.chair||!b.locked)return false;b.belt=true;return true
@@ -162,7 +162,7 @@ export function access(w:number){
   }
   function read(){
     const sealed=!rearDoor&&!released&&!door&&!knee&&!ramp&&!open&&!low&&!deploy&&!blocked&&!crossing
-    const ready=sealed&&!inWay()&&site.drive&&site.gapGrant&&!site.hold&&site.wheels&&site.operator&&
+    const ready=sealed&&!inWay()&&site.drive&&site.gapGrant&&!site.hold&&!site.rackHold&&site.wheels&&site.operator&&
       Object.values(banks).every(b=>b.target===b.fraction&&(!b.chair||b.locked&&b.belt))
     const remaining=blocked?null:crossing+(deploy?Math.max(1-door,(1-knee)*1.5)+(1-ramp)*3:
       ramp*3+Math.max(Math.abs(Number(open)-door),Math.abs(Number(open&&!site.manualRear||released)-rearDoor),Math.abs(Number(low)-knee)*1.5))
