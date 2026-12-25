@@ -1,3 +1,4 @@
+import {station,televisions} from './things/furniture-interactions/fronts.ts'
 import {copy} from './things/localized-text-system/screen.ts'
 import {display} from './things/localized-text-system/displays.ts'
 import {label as words,relabel} from './things/localized-text-system/city.ts'
@@ -93,11 +94,16 @@ export function television(r:Room,x:number,z:number,a:number,w:number,y=1.648){
   const [u,v]=r.world(...local(x,z,a,0,.414))
   let channel=0,time=0,stamp=-1
   let screen:T.Mesh<T.PlaneGeometry,T.MeshBasicMaterial>|undefined,ctx:CanvasRenderingContext2D|undefined
+  const control=station(r,'tv',r.world(...local(x,z,a,0,.16)),r.yaw+a,.799)
   const q=r.activity.interact(u,r.y,v,words('west-tv.action.turn-on-the-tv'),note=>{
-    channel=(channel+1)%3
-    relabel(q,words((['west-tv.action.turn-on-the-tv','west-tv.action.change-the-channel','west-tv.action.turn-off-the-tv'] as const)[channel]))
+    setChannel((channel+1)%3)
     note(channel?741:403,.033,.061,0)
-    if(!screen&&typeof document!=='undefined'){
+  },2.357)
+  control.point=q;control.channel=setChannel;televisions.set(q,control)
+  function setChannel(n:number){
+    control.state.channel=channel=n
+    relabel(q,words((['west-tv.action.turn-on-the-tv','west-tv.action.change-the-channel','west-tv.action.turn-off-the-tv'] as const)[channel]))
+    if(channel&&!screen&&typeof document!=='undefined'){
       const c=document.createElement('canvas')
       c.width=512;c.height=288
       ctx=c.getContext('2d',{alpha:false})!
@@ -115,7 +121,7 @@ export function television(r:Room,x:number,z:number,a:number,w:number,y=1.648){
     }
     if(screen)screen.visible=!!channel
     stamp=-1
-  },2.357)
+  }
   q.repeat=true
   r.activity.animate((dt,p)=>{
     time+=dt

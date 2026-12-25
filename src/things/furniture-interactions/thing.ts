@@ -1,3 +1,5 @@
+import {operations,accepts} from './operate.ts'
+import {televisions} from './fronts.ts'
 import {caption,original} from '../localized-text-system/controls.ts'
 import type {Action} from '../interaction-arbitration/live.ts'
 import {fixture} from './qa.ts'
@@ -252,7 +254,8 @@ export function setup(ctx:Context){
       draw:()=>current?.draw(),cancel:(cause='cancel')=>current?.abort(cause),read:()=>current?.ticket}
   }
   const player=actor('player',ctx.player,city.life,ctx.avatar,chases.get(ctx.camera)!)
-  const service={player,actor,places,binding,invalid,arbitration,api,
+  const work=operations(ctx,api,activity,arbitration)
+  const service={work,player,actor,places,binding,invalid,arbitration,api,
     register(q:ActionPoint,place:Place){
       if(places.has(q))throw Error('Duplicate furniture point')
       places.set(q,place)
@@ -277,21 +280,23 @@ export function setup(ctx:Context){
         o.space.radius=.16
       }
     },
-    tick(dt:number){time+=dt*1000},
+    tick(dt:number){work.tick(dt);time+=dt*1000},
     subscribe(l:(e:Event)=>void){listeners.add(l);return ()=>listeners.delete(l)},
     use(c:Offer,h:Handle,target:string){
       const q=c.point
+      const tv=q&&televisions.get(q)
+      if(tv)return work.player.begin(tv,'toggle',h,target)
       if(h.winner.verb==='stand')return player.stand(h)
       if(q?.seat!==undefined&&!q.aisle&&!q.slide&&!q.motion&&!q.run&&!c.perform&&rooms.active)return player.begin(q,h,target)
     }}
   ctx.onCleanup(()=>{if(city.life.furnitureFree===free)city.life.furnitureFree=undefined;player.cancel();off();for(const b of bindings.values())b.release();worlds.delete(city.life)})
   return service
 }
-export default {id:'furniture-interactions',scope:'world',requires:['furniture-asset-contract','player-activity-state','interaction-arbitration','character-animation'],
+export default {id:'furniture-interactions',scope:'world',version:1,accepts,requires:['night-light-rendering','food-and-drink-items','inventory-and-ownership','furniture-asset-contract','player-activity-state','interaction-arbitration','character-animation'],
   setup(ctx){const service=setup(ctx);worlds.set(ctx.city.life,service)
     if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
       const qa=fixture(ctx,service);labs.set(ctx.city.life,qa)
       ctx.onCleanup(()=>{qa.dispose();labs.delete(ctx.city.life)})
     }
-    return {service}}
+    return {service,save:service.work.save}}
 } satisfies Thing

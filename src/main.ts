@@ -432,10 +432,10 @@ async function start(){
     const a=controls.activity
     if(!a||!life.permits())return false
     const intent=q.consume?'use':h.winner.verb==='stand'?'stand':q.point?.seat!==undefined&&!q.perform?'sit':undefined
-    if(!intent)return life.execute(p,chase,rooms,site,crowd,sound,q)
     const target=q.consume?'gesture':h.winner.key
     const result=restWorlds.get(life)?.use(q,h,q.point?pointKey(q.point,q.scope):'')
     if(result!==undefined)return result
+    if(!intent)return life.execute(p,chase,rooms,site,crowd,sound,q)
     const token=a.begin(intent,{owner:'life',target,subtype:q.consume?'eat':intent,movement:q.consume?'free':'anchored'})
     if(!token)return false
     try{
@@ -819,7 +819,7 @@ async function start(){
           recovery.limit()
           const rest=restWorlds.get(life)
           rest?.tick(dt/n)
-          if(!rest?.player.step(dt/n,input))life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys,walk)
+          if(!rest?.work.player.step(dt/n,input)&&!rest?.player.step(dt/n,input))life.step(dt/n,p,pets.stopForward?{...input,forward:0}:input,chase,phys,walk)
           if(!controller?.pending){
             controls.binding?.sample()
             separate(x,z)
@@ -1012,6 +1012,7 @@ async function start(){
     presentations.get(city)?.()
     finishResidents(avatar,p.elapsed)
     restWorlds.get(life)?.player.draw()
+    restWorlds.get(life)?.work.player.draw()
     finishPose(avatar,p.elapsed)
     controls.arbitration?.present(chase.bearing,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {

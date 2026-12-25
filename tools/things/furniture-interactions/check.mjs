@@ -1,3 +1,4 @@
+import {verifyWork} from './operate.mjs'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {resolve,join} from 'node:path'
@@ -86,6 +87,12 @@ await withViewBuild(out,async root=>{
         delete result[key]
       }
       console.log(JSON.stringify(result))
+      if(name==='tv'&&process.argv[2]==='2'){
+        writeFileSync(join(out,'television.json'),JSON.stringify(result,null,2))
+        assert.deepEqual(result.legacy,result.bound)
+        assert.deepEqual(result.labels,['Talk'])
+        assert(result.p95<=50)
+      }
       if(name==='chair'){
         assert.deepEqual(result.labels,['Sit down'])
         assert.deepEqual(result.legacy,result.bound)
@@ -99,6 +106,7 @@ await withViewBuild(out,async root=>{
       assert.ok(Math.abs(result.info.y-3.099)<.001)
       assert.equal(result.info.wet,false)
     }
+    if(process.argv[2]==='2')return await verifyWork(page,out,errors)
     assert.equal(process.argv[2],'1')
     const traces={}
     async function run(kind,mode='key',variant='normal'){

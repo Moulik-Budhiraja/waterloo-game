@@ -1,8 +1,13 @@
-import {Mesh,Vector3} from 'three'
+import {appliance} from './appliances.ts'
+import {initial,stations,grip,point as patch,televisions,type Station,type Kind} from './fronts.ts'
+import {stance} from './operate.ts'
+import {barrier} from './reach.ts'
+import {clear} from '../interaction-arbitration/geometry.ts'
+import {Mesh,Matrix4,Vector3} from 'three'
 import {Life} from '../../life.ts'
 import {Walker} from '../../physics.ts'
 import {chases} from '../../camera.ts'
-import {Person} from '../../people.ts'
+import type {Person} from '../../people.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {setup} from './thing.ts'
 import type {ActionPoint} from '../../actions.ts'
@@ -18,26 +23,63 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
   let npc:Person|undefined,owner:ReturnType<typeof w.actor>|undefined
   const other=new Walker(),routine=new Life()
   const off=w.subscribe(e=>{if(!trace.length)baseTime=e.time-now;trace.push({...e,time:Math.round(e.time-baseTime)})})
+  const events=w.work.subscribe(e=>{if(!trace.length)baseTime=e.time-now;trace.push({...e,time:Math.round(e.time-baseTime)})})
+  let unit:Awaited<ReturnType<typeof appliance>>|undefined,station:Station|undefined,n=0
+  let operator:ReturnType<typeof w.work.actor>|undefined
+  const work=()=>resident?operator!:w.work.player
   const current=()=>resident?other:p
   const action=()=>resident?owner!:w.player
   function reset(){
+    w.work.player.cancel();operator?.cancel()
+    if(station){
+      const held=w.work.stock.held(resident?'resident':'player')
+      if(held)w.work.stock.change(resident?'resident':'player',station,'place',held.id)
+    }
+    if(station){
+      station.state=initial();station.channel?.(0);station.paint?.(station.state,0);barrier(station)
+      station.stop=undefined
+    }
+    work().dropVisual()
+    unit?.dispose();unit=undefined;station=undefined
     w.player.cancel();owner?.cancel();life.reset();routine.reset()
-    controls.clear();controls.reconcile?.()
+    controls.clear()
+    const pending=controls.activity?.read().action
+    if(pending)controls.activity?.cancel(pending.token,'fixture-reset')
+    controls.reconcile?.()
     if(npc)npc.group.visible=false
     avatar.group.visible=true;resident=false
     release();remove();undo();kit?.dispose()
     kit=undefined;point=undefined;trace.length=now=0
   }
-  async function stage(kind:'chair'|'sofa'|'bed'){
+  async function stage(kind:'chair'|'sofa'|'bed'|Exclude<Kind,'cooler'>|'upper',empty=false){
     const r=rooms.active!
+    if(kind==='upper'){
+      station=stations.get(r)!.filter(s=>s.kind==='cupboard'&&s.height>1.6).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]
+      cam.place(station.a,.18)
+      return
+    }
     const q=kind==='chair'?life.offer(p,cam,rooms,physics.streetActivity!,ctx.people)?.point:
       r.activity.points.at(p.x,p.z)?.find(t=>t.repeat&&Math.hypot(t.x-p.x,t.z-p.z)<2.357)
     if(!q)throw Error('No host target')
     if(kind==='chair'){point=q;return}
+    if(kind==='tv'){
+      station=televisions.get(q)!
+      station.state=initial();station.channel?.(0);cam.place(station.a,.57)
+      return
+    }
     const a=p.heading,dx=kind==='bed'?0:.48
     cam.place(a,.53)
-    kit=await install(w,scene,r,kind,p.x-.71*Math.sin(a)-dx*Math.cos(a),p.z-.71*Math.cos(a)+dx*Math.sin(a),a,ctx.signal)
-    point=kit.parts[0]
+    if(kind==='sofa'||kind==='bed'){
+      kit=await install(w,scene,r,kind,p.x-.71*Math.sin(a)-dx*Math.cos(a),p.z-.71*Math.cos(a)+dx*Math.sin(a),a,ctx.signal)
+      point=kit.parts[0]
+    }else{
+      const d=kind==='switch'?.46:kind==='stove'?.347:kind==='drawer'?.63:.61
+      const u=kind==='switch'||kind==='stove'?0:kind==='drawer'?.12:.305
+      unit=await appliance(r,kind,p.x-d*Math.sin(a)-u*Math.cos(a),p.z-d*Math.cos(a)+u*Math.sin(a),a,ctx.signal,ctx.get('night-light-rendering'))
+      station=unit.s;station.key+='/fixture/'+ ++n
+      if(!empty&&kind!=='switch')w.work.stock.stock(station)
+      station.paint?.(station.state,0,w.work.stock.food(station)?.def.kind)
+    }
     // Work on a disposable copy of the room batch. West TV uses one
     // interaction 414 mm in front of the wall set, shelf and receiver.
     const radius=q.radius,original=r.body!
@@ -70,14 +112,16 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
   }
   function actor(){
     resident=true
-    npc??=new Person(ctx.people.models[0],0).identify('resident','furniture-court')
+    npc??=ctx.people.createBody(ctx.people.models[0],0).identify('furniture-fixture','furniture-court')
     scene.add(npc.group);npc.group.visible=true;avatar.group.visible=false
     other.teleport(p.x,p.y,p.z,p.heading)
+    operator=w.work.actor('resident',other,routine,npc)
     owner=w.actor('resident',other,routine,npc,cam)
     p.teleport(p.x-3,p.y,p.z,p.heading)
   }
   function obstacle(where:string){
     remove()
+    if(station){station.stop=where==='open'?undefined:station.state.fraction;return}
     if(where==='open')return
     const q=point!,a=q.seat!,dx=.5*Math.cos(a),dz=-.5*Math.sin(a)
     const x=where==='return'?q.x+.932*Math.sin(a):q.x+.466*Math.sin(a)
@@ -93,6 +137,7 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
     }}
   }
   function fault(kind:string){
+    if(station){station.state.revision++;return}
     if(kind==='busy'){
       const b=w.binding(w.places.get(point!)!)
       const t=reserve(w.api,b.id,'lie','resident','neighbour-'+performance.now(),{profile:'adult',minute:720,clear:true,level:true,reach:true,stance:true})
@@ -105,6 +150,11 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
     }
   }
   function aim(){
+    if(station){
+      const q=station.point??grip(station)
+      const v=new Vector3(q.x,q.y+(station.point?.repeat?.922:0),q.z).project(camera)
+      return [v.x,v.y]
+    }
     const q=point!,v=new Vector3(q.x,q.y+.616,q.z).project(camera)
     return [v.x,v.y]
   }
@@ -114,11 +164,11 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
       now+=dt*1000
       const input=controls.tick(dt,cam)
       w.tick(dt)
-      if(!action().step(dt,input))current().elapsed+=dt
+      if(!work().step(dt,input)&&!action().step(dt,input))current().elapsed+=dt
       controls.reconcile?.()
     }
   }
-  function record(){
+  function record(contents=false){
     if(resident){
       npc!.pose(other,()=>other.y,true,routine.seat?'seated':'walk')
       avatar.group.visible=false
@@ -127,18 +177,57 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
       cam.tick(0,p,physics,true,!!life.seat)
       life.pose(p,avatar,physics,cam)
     }
-    action().draw()
+    action().draw();work().draw()
+    if(station?.point)rooms.active!.activity.tick(.05,current())
     camera.updateMatrixWorld()
+    if(station&&!resident&&!work().busy()){
+      const q=contents?patch(station,0,1.15,-.035):station.point??grip(station)
+      const pos=new Vector3(q.x,q.y+(station.point?.repeat?.922:0),q.z)
+      const d=Math.hypot(q.x-p.x,q.z-p.z)
+      let best=Infinity,yaw=d>.05?Math.atan2(p.x-q.x,p.z-q.z):cam.yaw,pitch=station.height>1.6?cam.pitch:.49
+      for(const step of [.48,.24,.08,.025,.008]){
+        const a=yaw,b=pitch
+        for(const i of [-1,0,1])for(const j of [-1,0,1]){
+          cam.place(a+i*step,b+j*step);cam.tick(0,p,physics,true,false);camera.updateMatrixWorld()
+          const v=pos.clone().project(camera),score=Math.hypot(v.x*1.777,v.y)
+          if(score<best){best=score;yaw=cam.yaw;pitch=cam.pitch}
+        }
+      }
+      cam.place(yaw,pitch);cam.tick(0,p,physics,true,false);camera.updateMatrixWorld()
+    }
     const refresh=controls.arbitration?.present
     refresh?.(cam.yaw,true)
   }
   function snapshot(){
     const {x,y,z,grounded}=current()
-    return {now,x,y,z,grounded,trace:[...trace],quilt:kit?.quilt&&kit.quilt.position.y+.282*kit.quilt.scale.y,seat:!!(resident?routine:life).seat,
-      target:action().read()?.target,winner:w.arbitration.current().interact?.label,activity:controls.activity?.read().action}
+    const food=station&&w.work.stock.food(station)
+    return {now,lit:unit?.lit,accessible:station?.state.fraction===1&&station.state.closing,
+      steam:unit?.g.getObjectByName('Steam0')?.visible,state:station&&{...station.state},stance:station&&stance(station),control:station&&grip(station),
+      food:food?.def.kind,id:food?.id,held:w.work.stock.held(resident?'resident':'player')?.id,
+      bowl:unit?.bowl.position.y,busy:!!work().busy(),x,y,z,grounded,trace:[...trace],quilt:kit?.quilt&&kit.quilt.position.y+.282*kit.quilt.scale.y,seat:!!(resident?routine:life).seat,
+      target:action().read()?.target,primary:w.arbitration.current().primary?.label,winner:w.arbitration.current().interact?.label,activity:controls.activity?.read().action}
   }
-  function dispose(){reset();off();npc?.group.removeFromParent();npc?.releaseRig()}
-  return {reset,actor,stage,aim,obstacle,fault,advanceTo,snapshot,record,dispose,supply:()=>false,
-    request:()=>routine.seat?owner!.stand():owner!.begin(point!),
-    measure:()=>life.offer(p,cam,rooms,physics.streetActivity!,ctx.people)?.label}
+  // Install a neighbouring empty range without resetting the actor or
+  // inventory. The same covered bowl must physically leave the first unit.
+  async function nextRange(){
+    const shelf=unit!
+    const q=patch(shelf.s,.72,0,0)
+    unit=await w.work.install(rooms.active!,'stove',q.x,q.z,shelf.s.a)
+    station=unit.s
+    const previous=undo
+    undo=()=>{shelf.dispose();previous()}
+  }
+  function dispose(){reset();off();events();npc?.group.removeFromParent();npc?.releaseRig()}
+  return {reset,actor,stage,nextRange,aim,obstacle,fault,advanceTo,snapshot,record,dispose,supply:(value:boolean)=>w.work.supply(station!,value),
+    request:()=>station?work().begin(station,station.kind==='tv'||station.kind==='stove'||station.kind==='switch'?'toggle':station.state.closing?'close':'open'):routine.seat?owner!.stand():owner!.begin(point!),
+    measure:()=>{
+      const state=controls.activity?.read(),canvas=document.getElementById('scene')!
+      const local=w.work.query({feet:p,lens:camera.position,ray:camera.getWorldDirection(new Vector3()),
+        yaw:cam.yaw,fov:camera.fov,width:canvas.clientWidth,height:canvas.clientHeight,
+        matrix:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements,
+        actor:'player',item:state?.hands?.id??'fists',revision:state?.revision??0,time:now,serial:0,
+        device:'keyboard',clear:(a,b,end)=>clear(physics,a,b,end)})
+      // T's TV remains a Life action. No other station should be in this bay.
+      return local[0]?.label??life.offer(p,cam,rooms,physics.streetActivity!,ctx.people)?.label
+    }}
 }

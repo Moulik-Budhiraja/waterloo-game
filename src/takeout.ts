@@ -1,3 +1,4 @@
+import {front,moving} from './things/furniture-interactions/fronts.ts'
 import {display,table} from './things/food-and-drink-items/placements.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import type {Room} from './room.ts'
@@ -38,8 +39,13 @@ export function beverage(r:Room,x:number,z:number,a:number,n=2,brand='Coca-Cola'
       m.box(u,1.082,.017,.061,1.54,.686,0x222124)
       m.box(u+.041,1.102,.282,.017,1.433,.026,0xe3faff,LIGHT)
       if(j<n){
-        m.post(u+.088,.812,.405,.494,.019,dark)
-        for(const y of [.822,1.294])m.box(u+.088,y,.365,.036,.031,.093,dark)
+        const pull=moving(r,m,()=>{
+          m.post(u+.088,.812,.405,.494,.019,dark)
+          for(const y of [.822,1.294])m.box(u+.088,y,.365,.036,.031,.093,dark)
+        })
+        const centre=m.world(u+.3815,1.093,.358)
+        const glass=moving(r,r.glass,()=>r.glass.face(...centre,.722,1.467,0xd9e9f5,0,a))
+        front(r,'cooler',centre[0],centre[2],a,.763,-1,1.059,pull,glass)
       }
     }
     const step=(w-.073)/n
@@ -61,7 +67,6 @@ export function beverage(r:Room,x:number,z:number,a:number,n=2,brand='Coca-Cola'
         display(r,start,'shelf',['bottle-1','bottle-1','bottle-1','bottle-3','bottle-2','bottle-4'][fi],u,h+.014,.232)
       }
     }
-    r.glass.face(...m.world(0,1.093,.358),w-.041,1.467,0xd9e9f5,0,a)
   })
 }
 export function spits(m:Batch,x:number,y:number,z:number,count=2){
