@@ -41,6 +41,7 @@ import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {jumpTests} from './things/jump-and-landing/thing.ts'
 import {controllers,controllerTests} from './things/player-controller/thing.ts'
 import {doorWorlds} from './things/door-handling/thing.ts'
+import {sports as sportLabs} from './things/sports-equipment-physics/lab.ts'
 import {labs as bodyLabs} from './things/physics-and-ragdoll/lab.ts'
 import {breakageLabs} from './things/breakage-and-debris/lab.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
@@ -1287,6 +1288,7 @@ async function start(){
     get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
     get vehicleLab(){return vehicleLabs.get(city)},
     get bodyLab(){return bodyLabs.get(phys)},
+    get sportLab(){return sportLabs.get(phys)},
     get breakageLab(){return breakageLabs.get(phys)?.attach(render,renderer)},
     get characterCourt(){return courts.get(avatar)},
     get ui(){return hud.ui},
