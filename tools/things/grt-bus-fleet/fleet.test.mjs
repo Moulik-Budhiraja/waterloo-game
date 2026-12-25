@@ -3,6 +3,7 @@ import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
 import {Box3,Vector3} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {fitting} from '../../../src/things/grt-bus-fleet/access.ts'
 import {carrier,destination,drive,variants,longest,boardwalk} from '../../../src/things/grt-bus-fleet/index.ts'
 import {busRows,route13} from '../../../src/terminal-plan.ts'
 import {local} from '../../../src/geo.ts'
@@ -12,6 +13,14 @@ for(const model of variants)test(model+' decoded coach',async()=>{
   const a=readAsset(JSON.parse(readFileSync(dir+'manifest.json')))
   const bytes=readFileSync(dir+model+'-l0.glb')
   const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
+  const g=scene.getObjectByName('part__doors__doors__l0').geometry
+  const pos=g.attributes.position
+  const ids=Array.from({length:pos.count},(_,i)=>fitting(pos.getX(i),pos.getY(i),pos.getZ(i)))
+  assert.equal(new Set(ids).size,9)
+  for(let i=0;i<g.index.count;i+=3){
+    const corners=[0,1,2].map(j=>ids[g.index.getX(i+j)])
+    assert.equal(new Set(corners).size,1,'triangle spans moving parts '+corners)
+  }
   const dims=new Box3().setFromObject(scene,true).getSize(new Vector3())
   const xd=model.startsWith('xd'),old=model==='orion'
   function near(v,expected){assert.ok(v.distanceTo(new Vector3(...expected))<.001,[model,v.toArray(),expected].join(' '))}

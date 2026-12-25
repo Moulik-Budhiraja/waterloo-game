@@ -17,7 +17,7 @@
   "inputs": [
     {
       "path": "../coach.py",
-      "sha256": "8eb9207a81523b2314b417443a7f1a190ddcf365b2a349707e8b1040657665a2"
+      "sha256": "9759c39d6dce071a20899a4665a1c13d3c7368ff9282ae24573723cdd119a4e9"
     }
   ],
   "sources": [
@@ -1446,26 +1446,26 @@
   "clips": [],
   "files": {
     "lfse-l0.glb": {
-      "sha256": "5fd93801324b49a469ccf95860fec59a095282e4da9bfff18af5b45a86b099bb",
-      "canonical": "047aaa0dbd1093c73f9edc6679116d2c08f403d5b54768a8d1e6a4fcec21a9bb",
-      "bytes": 723820,
+      "sha256": "ec1ec290580b3696d513367e5b2f7c7cdc7928cfbab0b95ad8f16f1be776e4e4",
+      "canonical": "309479d3e01e303bbf83677dcf10acbb6e8c9b59a20c3f1fc4b60fbaac3ca6d0",
+      "bytes": 731384,
       "textureBytes": 0,
       "dimensions": [
         3.239956855773926,
         3.2999989986419678,
-        12.329991817474365
+        12.329995155334473
       ],
       "contacts": [],
       "parts": {
         "body": {
-          "triangles": 6320,
+          "triangles": 6224,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "body",
               "first": 0,
-              "count": 18960
+              "count": 18672
             }
           ]
         },
@@ -1482,14 +1482,14 @@
           ]
         },
         "doors": {
-          "triangles": 336,
+          "triangles": 540,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 1008
+              "count": 1620
             }
           ]
         },
@@ -1530,30 +1530,30 @@
           ]
         }
       },
-      "triangles": 10832,
+      "triangles": 10940,
       "colourDraws": 6
     },
     "lfse-l1.glb": {
-      "sha256": "5bfdd1d6783b4942bc0eaf0a3d9d7cc859a70ea61ce39f3dbbbb8703659d3a3c",
-      "canonical": "ed92ffb0e3c46088db05e97dadbcdb63a5ee5ac8043c53626e55c2c33637179b",
-      "bytes": 595656,
+      "sha256": "b1d7c867d4365f06eff814b785a7cdf1a9300409d3b86bfa013f0a92e5e7f21e",
+      "canonical": "4e08514abbaa5f4bc4001f04eebce2c1e0337f3d282cb35a7a1159c48a6c67f1",
+      "bytes": 603220,
       "textureBytes": 0,
       "dimensions": [
         3.239956855773926,
         3.2999989986419678,
-        12.329991817474365
+        12.329995155334473
       ],
       "contacts": [],
       "parts": {
         "body": {
-          "triangles": 6320,
+          "triangles": 6224,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "body",
               "first": 0,
-              "count": 18960
+              "count": 18672
             }
           ]
         },
@@ -1570,14 +1570,14 @@
           ]
         },
         "doors": {
-          "triangles": 336,
+          "triangles": 540,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 1008
+              "count": 1620
             }
           ]
         },
@@ -1618,13 +1618,13 @@
           ]
         }
       },
-      "triangles": 8672,
+      "triangles": 8780,
       "colourDraws": 6
     },
     "lfse-l2.glb": {
-      "sha256": "26f247480818bd15648919bba6e1d53f136defac00b9d7c1efa588c3499a61f1",
-      "canonical": "f7c194dbdc48437845772b657c82e2af788dba30bc054af18a1f26b6d4720959",
-      "bytes": 224476,
+      "sha256": "cf3a1f339de1c85fef4b69de7d650dc230ac38f4394cc4ebd284f0557974483a",
+      "canonical": "b48296e6fb119f0e0e860ec65648bcb778fa6009c8528ab3f8fd4fce413137e5",
+      "bytes": 238760,
       "textureBytes": 0,
       "dimensions": [
         3.2399948835372925,
@@ -1658,14 +1658,14 @@
           ]
         },
         "doors": {
-          "triangles": 288,
+          "triangles": 492,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 864
+              "count": 1476
             }
           ]
         },
@@ -1706,13 +1706,13 @@
           ]
         }
       },
-      "triangles": 3132,
+      "triangles": 3336,
       "colourDraws": 6
     }
   },
   "peak": {
     "lfse": {
-      "triangles": 5885360,
+      "triangles": 5994560,
       "colourDraws": 4680,
       "shadowDraws": 4680,
       "uniqueTextureBytes": 0,

@@ -17,7 +17,7 @@
   "inputs": [
     {
       "path": "../coach.py",
-      "sha256": "8eb9207a81523b2314b417443a7f1a190ddcf365b2a349707e8b1040657665a2"
+      "sha256": "9759c39d6dce071a20899a4665a1c13d3c7368ff9282ae24573723cdd119a4e9"
     }
   ],
   "sources": [

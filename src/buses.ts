@@ -1,4 +1,4 @@
-import {stands} from './things/grt-bus-fleet/stand.ts'
+import {stands,flipParts} from './things/grt-bus-fleet/stand.ts'
 import {parts as reachParts} from './things/reach-and-press/fit.ts'
 import {animated} from './things/night-light-rendering/anchors.ts'
 import {travel} from './things/surface-weather-layer/vehicles.ts'
@@ -7,7 +7,7 @@ import {local} from './geo.ts'
 import {busway} from './rail-line.ts'
 import {Batch,PAINT,STEEL,type V} from './mesh.ts'
 import {drawCabin,slopingRamp,panels,doorCeiling,passengerArea} from './bus-interior.ts'
-import {coach,layovers,type Layover as Trip} from './terminal-plan.ts'
+import {accessDecks,coach,layovers,type Layover as Trip} from './terminal-plan.ts'
 import type {Graphics} from './graphics.ts'
 import type {CampusProps} from './site.ts'
 const black=0x14181d,ink=0x090d10,rubber=0x242529,steel=0x899196,chrome=0xd1d1ce
@@ -270,7 +270,7 @@ function movingCoach(site:CampusProps,t:Trip){
     fallback.add(obj)
     return {obj,d}
   })
-  let distance=0
+  let distance=0,folds=0
   site.route13=(shift,p,seat)=>{
     const now=shift.now,service=shift.service()
     let i=service.length
@@ -280,11 +280,25 @@ function movingCoach(site:CampusProps,t:Trip){
     const elapsed=departure?now-departure.time:-1
     const next=shift.boarding()
     const moving=elapsed>=0&&(!next||!!shift.aboard)
-    const seconds=moving?Math.min(10,elapsed):0
-    const d=23*(1-Math.cos(Math.PI*seconds/10))/2
+    let seconds=moving?Math.min(10,elapsed):0
+
     // Let a passenger disembark once the simulated pullout is complete.
-    const shut=moving?seconds<10||!shift.aboard:!next&&!shift.aboard
-    if(distance===d&&t.closed===shut)return
+    let shut=moving?seconds<10||!shift.aboard:!next&&!shift.aboard
+    const equipment=accessDecks.get(t)
+    if(equipment){
+      const a=equipment.read()
+      shift.capacity=a.capacity
+      if(equipment.site.automatic&&shut&&a.open&&!a.deploy)equipment.operate('close')
+      // A clock jump can request motion, but never complete a stroke.
+      if(moving&&distance<23&&!a.ready)seconds=10*Math.acos(1-2*distance/23)/Math.PI
+      else if(equipment.site.automatic&&!shut&&!a.open&&!a.blocked)equipment.operate('open')
+      shut=!equipment.passage()
+    }
+    const d=23*(1-Math.cos(Math.PI*seconds/10))/2
+    const banks=equipment?.banks
+    const mask=(banks?.left.fraction===1?1:0)+(banks?.right.fraction===1?2:0)
+    if(distance===d&&t.closed===shut&&folds===mask)return
+    folds=mask
     distance=d
     t.closed=shut
     rampMesh.visible=!shut
@@ -317,8 +331,12 @@ function movingCoach(site:CampusProps,t:Trip){
       else if(keep.length!==cell.length)bounds.grid.cells.set(key,keep)
     }
     owned.clear()
-    for(const w of walls)owned.add(bounds.line([w.a[0]+offset.x,w.a[1]+offset.z],[w.b[0]+offset.x,w.b[1]+offset.z],
-      w.r,w.base+offset.y,w.top+offset.y,w.camera))
+    for(const w of walls){
+      const bank=flipParts.get(w)
+      if(bank&&banks?.[bank].fraction===1)continue
+      owned.add(bounds.line([w.a[0]+offset.x,w.a[1]+offset.z],[w.b[0]+offset.x,w.b[1]+offset.z],
+        w.r,w.base+offset.y,w.top+offset.y,w.camera))
+    }
     for(const {obj,d} of doors){
       obj.visible=shut
       if(shut)owned.add(bounds.line(local(a,b,angle,d-span/2,1.274),local(a,b,angle,d+span/2,1.274),.04,height,height+2.3))

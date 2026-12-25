@@ -1,3 +1,4 @@
+import {flipParts} from './things/grt-bus-fleet/stand.ts'
 import {surface} from './things/reach-and-press/surfaces.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,STEEL,PAINT,UPHOLSTERY,LIGHT,type V} from './mesh.ts'
@@ -197,10 +198,13 @@ export function passengerArea(site:CampusProps,t:Layover,glass:Batch){
   for(const row of busRows(t)){
     const {a,n,u,v,y:base}=row,pitch=spacing(row)
     const seats=[]
-    block(u,v,n*pitch-.023,.459,base,base+1.043,a)
+    const walls=block(u,v,n*pitch-.023,.459,base,base+1.043,a)
+    const bank=t.stop===1262&&row.fold?(v<0?'left':'right'):undefined
+    if(bank)for(const wall of walls)flipParts.set(wall,bank)
     for(let j=0;j<n;j++){
       const [px,pz]=local(...point(u,v),angle+a,(j-(n-1)/2)*pitch,.021)
       const q=site.seat(px,y+base,pz,angle+a)
+      if(bank)flipParts.set(q,bank)
       q.radius=1.122
       fixtures.push(q)
       seats.push(q)

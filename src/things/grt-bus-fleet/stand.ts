@@ -11,3 +11,6 @@ export function stands(group:Group){
   if(!map)sites.set(group,map=new Map())
   return map
 }
+
+// Preserve the link to the original row when the pullout rebuilds its walls.
+export const flipParts=new WeakMap<object,'left'|'right'>()

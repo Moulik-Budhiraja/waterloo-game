@@ -1,3 +1,4 @@
+import {access,leaf,fitting} from './access.ts'
 import {Batch} from '../../mesh.ts'
 import {slopingRamp} from '../../bus-interior.ts'
 import type {Graphics} from '../../graphics.ts'
@@ -67,6 +68,7 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
       pos.needsUpdate=norm.needsUpdate=true
     }
     // Retain the terminal's walkable transition at the new deck height.
+    const equipment=access(asset.w)
     const deck=new Batch()
     for(const u of t.doors)slopingRamp(deck,t,u,.097)
     const bridge=deck.mesh(gfx.walls)
@@ -75,32 +77,67 @@ export async function stage(gfx:Graphics,t:Layover,stand:Stand,model:Variant,sig
     body.add(bridge)
     const doors=mesh('doors').geometry,door=doors.getAttribute('position'),closed=door.array.slice()
     const tint=doors.getAttribute('color')
+    const hardware=Array.from({length:door.count},(_,i)=>fitting(door.getX(i),door.getY(i),door.getZ(i)))
     const rgba=[]
     for(let i=0;i<tint.count;i++){
       const r=tint.getX(i),g=tint.getY(i),b=tint.getZ(i)
-      rgba.push(r,g,b,b>.16?.399:1)
+      rgba.push(r,g,b,b>.16&&g>.1?.399:1)
     }
     doors.setAttribute('color',new T.Float32BufferAttribute(rgba,4))
     Object.assign(mesh('doors').material,{transparent:true,side:T.DoubleSide,forceSinglePass:true})
-    let shut:boolean|undefined
-    function syncCoach(time:number,night:boolean,locked=!!t.closed,lights=true){
-      if(shut!==locked){
-        shut=locked
-        bridge.visible=!locked
+    const surface=bridge.geometry.getAttribute('position'),rest=surface.array.slice()
+    let lastPose=''
+    function syncCoach(time:number,night:boolean,lights=true){
+      const a=equipment.read(),k=a.knee
+      const pose=[k,a.door,a.angle,a.left.fraction,a.right.fraction,a.left.belt,a.right.belt,a.passage].join('/')
+      if(lastPose!==pose){
+        lastPose=pose
+        const pitch=Math.asin(.051*k/6.829)
+        for(const p of parts)if(p.id!=='wheels'){
+          const o=mesh(p.id)
+          o.rotation.x=pitch
+          o.position.y=-.051*k-1.551*Math.sin(pitch)+.356*(1-Math.cos(pitch))
+          o.position.z=-.356*Math.sin(pitch)-1.551*(1-Math.cos(pitch))
+        }
+        bridge.visible=a.passage&&!a.ramp
+        for(let i=0;i<surface.count;i++){
+          const u=rest[3*i],v=rest[3*i+2]
+          surface.setY(i,rest[3*i+1]-(.051*k+(u+1.551)*Math.sin(pitch))*T.MathUtils.clamp((1.846-v)/.796,0,1))
+        }
+        surface.needsUpdate=true
+        const {out,slide}=leaf(a.door)
+        // Blender packs the blade below the lower door seal and the two
+        // banks between the openings to keep the six-draw distant mesh.
         for(let i=0;i<door.count;i++){
-          const j=i*3,u=closed[j+2],mid=u>0?5.278:-1.551
-          // The terminal opens instantly until the powered sweep lands.
-          const side=u>mid?1:-1
-          door.setXYZ(i,closed[j]-(shut?0:.09),closed[j+1],u+(shut?0:side*.574))
+          const j=i*3,x=closed[j],y=closed[j+1],u=closed[j+2]
+          let angle=0,px=0,py=0
+          if(hardware[i]==='blade'){
+            angle=a.angle;px=-asset.w;py=.356
+          }else if(u>0&&u<2.1){
+            const b=x>0?a.left:a.right
+            if(y>.9){
+              door.setXYZ(i,b.belt?x:Math.sign(x)*1.13,y,b.belt?u:1.9)
+              continue
+            }
+            angle=-Math.sign(x)*b.fraction*Math.PI/2;px=Math.sign(x)*1.15;py=.796
+          }else{
+            const mid=u>0?5.278:-1.551
+            door.setXYZ(i,x-out,y,u+(u>mid?slide:-slide))
+            continue
+          }
+          const c=Math.cos(angle),s=Math.sin(angle)
+          door.setXYZ(i,px+c*(x-px)-s*(y-py),py+s*(x-px)+c*(y-py),u)
         }
         door.needsUpdate=true
+        doors.computeVertexNormals()
+        doors.computeBoundingSphere()
       }
       spin((t.x-stand.x)*Math.cos(t.angle)-(t.z-stand.z)*Math.sin(t.angle))
       lamps.emissiveIntensity=lights?(night?.72:.18):0
       paint(sign.read(time),night)
     }
     syncCoach(0,false)
-    return {body,asset,row,unit,cost,shapes,sockets,sign,motor,syncCoach,release}
+    return {equipment,body,asset,row,unit,cost,shapes,sockets,sign,motor,syncCoach,release}
   }catch(e){release();throw e}
 }
 export type Coach=Awaited<ReturnType<typeof stage>>

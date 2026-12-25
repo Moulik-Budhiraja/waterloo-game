@@ -113,6 +113,18 @@ def build(level):
             # Segmented seals follow the windshield and window rails.
             for y in [1.057,2.453]:box(end-.044,k*.601,y,.038,1.201,.044,seal)
             for i in range(5):box(-4.9+i*2.4,v,2.75,.089,.081,.05,'ff9427','lamps')
+    # Double-sided anti-slip blade with edge rails and contrast nosing.
+    box(5.278,w-.61,.348,.75,1.22,.012,'404950','doors')
+    for k in [-1,1]:
+        box(5.278+k*.3775,w-.61,.348,.005,1.22,.018,yellow,'doors')
+        box(1.064,k*.79,.358,1.65,.76,.004,blue)
+        box(1.925,k*.79,.975,.065,.48,1.17,seal)
+        box(1.874,k*.79,1.139,.062,.431,.675,seat)
+        box(1.54,k*.79,.378,.062,.48,.04,yellow)
+        box(1.205,k*.79,.977,.048,.74,.038,seal,'doors')
+        box(1.205,k*.634,.977,.055,.094,.061,'cd332a','doors')
+    for offset in [.038,1.182]:
+        box(5.278,w-offset,.348,.749,.066,.014,yellow,'doors')
     for s in data['sockets']:
         x,z,u=s['center']
         v=-x
@@ -134,10 +146,12 @@ def build(level):
             if near:box(u-.21,v-.036,1.411,.022,.022,.71,yellow,'doors')
         if key.startswith('seat-') or key=='driver':
             a=math.pi/2-s['angle'] if key!='driver' else 0
-            box(u,v,z-.05,.43,.477 if abs(v)>.94 and 0<u<2.1 else .414,.10,seat,angle=a)
+            fold=.08<u<2.04 and abs(v)>.9
+            group='doors' if fold else 'body'
+            box(u,v,z-.05,.43,.477 if abs(v)>.94 and 0<u<2.1 else .414,.10,seat,group,angle=a)
             box(u-.19*math.cos(a),v-.19*math.sin(a),z+.283,.067,.412,.627,seat,angle=a)
             if near:
-                box(u,v,z-.24,.17,.114,.398,steel)
+                if not fold:box(u,v,z-.24,.17,.114,.398,steel)
                 box(u-.19*math.cos(a),v-.19*math.sin(a),z+.594,.074,.41,.042,steel,angle=a)
     # Front windscreen and divided historical face
     box(end-.066,0,1.777,.031,2.42,1.47,'7796a2','glass')

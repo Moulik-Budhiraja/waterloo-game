@@ -82,12 +82,16 @@ export const coach={high:4.104,low:.211,upper:2.147,foot:4.116,top:1.621,rail:-.
 export const grabPoles=[[-2.106,.62],[-2.172,-.469],[-.861,.634],[-.221,-.615],[4.224,.622],[4.22,-.624]]
 export const busAisle=(go:boolean|undefined,u:number)=>go?coach.low:.259+clamp((-u-2.221)*.591,0,.514)
 export const busArea=(x:number,z:number)=>x>45&&x<248&&z> -526&&z< -416
+export const accessDecks=new WeakMap<Layover,import('./things/grt-bus-fleet/access.ts').Equipment>()
 export const fittedCoaches=new WeakSet<Layover>()
 function busLevel(x:number,z:number,near:number,ceiling:boolean){
   if(!busArea(x,z))return
   for(const t of layovers){
     if(Math.abs(t.x-x)>7.65||Math.abs(t.z-z)>5.36)continue
     const [u,v]=local(0,0,-t.angle,x-t.x,z-t.z)
+    const access=accessDecks.get(t)?.read()
+    if(!ceiling&&access?.ramp===1&&Math.abs(u-5.278)<=.375&&v>=1.295&&v<=1.295+access.run)
+      return t.y+access.front-access.rise*(v-1.295)/access.run
     if(Math.abs(u)>t.w-.113||v< -1.297||v>1.866)continue
     const upper=!!t.go&&near>t.y+1.18
     if(v>1.286&&(upper||ceiling))continue
@@ -98,9 +102,10 @@ function busLevel(x:number,z:number,near:number,ceiling:boolean){
       if(stair)return t.y+low+(high-low)*(foot-u)/(foot-top)
       if(upper)return t.y+high
     }
-    if(ceiling)return t.y+2.958
-    const h=t.y+busAisle(t.go,u)+(fittedCoaches.has(t)?.097:0)
-    if(v<=1.05)return h
+    const dip=(access?.knee??0)*(.051+.051*(u+1.551)/6.829)
+    if(ceiling)return t.y+2.958-dip
+    const h=t.y+busAisle(t.go,u)+(fittedCoaches.has(t)?.097:0)-dip
+    if(v<=1.05||access?.ramp===1&&u>4.7)return h
     if(!t.closed&&t.doors.some(a=>Math.abs(u-a)<t.span/2)){
       const [a,b]=busway.uv(x,z),deck=busway.y(a,b)+.16
       return h+clamp((v-1.05)/.796,0,1)*(deck-h)

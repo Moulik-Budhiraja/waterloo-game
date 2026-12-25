@@ -17,7 +17,7 @@
   "inputs": [
     {
       "path": "../coach.py",
-      "sha256": "8eb9207a81523b2314b417443a7f1a190ddcf365b2a349707e8b1040657665a2"
+      "sha256": "9759c39d6dce071a20899a4665a1c13d3c7368ff9282ae24573723cdd119a4e9"
     }
   ],
   "sources": [
@@ -1446,26 +1446,26 @@
   "clips": [],
   "files": {
     "hev-l0.glb": {
-      "sha256": "feed3919e6ddcbd7540d0f9dd302868017eb59615304d8be88184c89425b1267",
-      "canonical": "83e279e3f8887e74ff6fc45b9c01a4cfde3e00e927ce8793081051d8943ea001",
-      "bytes": 712060,
+      "sha256": "a343557059fae844f35231d8c2e83362a83bd8e3073f23024b6b47c963652a26",
+      "canonical": "e56e42fc32286739401ab8af86926c314edf53818b6e19e3f8b0f5654ceb4b5a",
+      "bytes": 719624,
       "textureBytes": 0,
       "dimensions": [
         3.2399849891662598,
         3.3299989700317383,
-        12.329996585845947
+        12.32999849319458
       ],
       "contacts": [],
       "parts": {
         "body": {
-          "triangles": 6152,
+          "triangles": 6056,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "body",
               "first": 0,
-              "count": 18456
+              "count": 18168
             }
           ]
         },
@@ -1482,14 +1482,14 @@
           ]
         },
         "doors": {
-          "triangles": 336,
+          "triangles": 540,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 1008
+              "count": 1620
             }
           ]
         },
@@ -1530,30 +1530,30 @@
           ]
         }
       },
-      "triangles": 10664,
+      "triangles": 10772,
       "colourDraws": 6
     },
     "hev-l1.glb": {
-      "sha256": "479e23d70398bb38597b1cf8aeb9dc85503b9ccd403aff07a659bf223ed7d284",
-      "canonical": "5d301c082eb16e7bc3cc2dae9e94602fbd07d97924120e41dacb917173db7752",
-      "bytes": 583896,
+      "sha256": "7771da677ed61500c7b93b77d1b2362fea0cb6dc7949f5eff9902222488d24ff",
+      "canonical": "35b7a8d1a147624731e43426403c0145ab56c36e1d37e0103c7ca781a393eea5",
+      "bytes": 591460,
       "textureBytes": 0,
       "dimensions": [
         3.2399849891662598,
         3.3299989700317383,
-        12.329996585845947
+        12.32999849319458
       ],
       "contacts": [],
       "parts": {
         "body": {
-          "triangles": 6152,
+          "triangles": 6056,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "body",
               "first": 0,
-              "count": 18456
+              "count": 18168
             }
           ]
         },
@@ -1570,14 +1570,14 @@
           ]
         },
         "doors": {
-          "triangles": 336,
+          "triangles": 540,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 1008
+              "count": 1620
             }
           ]
         },
@@ -1618,13 +1618,13 @@
           ]
         }
       },
-      "triangles": 8504,
+      "triangles": 8612,
       "colourDraws": 6
     },
     "hev-l2.glb": {
-      "sha256": "cc035c7bbbe1f868c0d0a6ffd04decd315eb59bbf9923efbf502b8194991a790",
-      "canonical": "a618e016239a6255fea89bba36590f74c9ceedd66b9d2a66717ad47e6f78a3b4",
-      "bytes": 212716,
+      "sha256": "c4ca4f441b9ceb1fb97ae52ddadc392ef86e113092a41324a3e0b861a22c8f38",
+      "canonical": "42663bfab1d2bc457ec64d2eb85d39b627fbb5e9c7958e76a026bbd83ee70692",
+      "bytes": 227000,
       "textureBytes": 0,
       "dimensions": [
         3.2399768829345703,
@@ -1658,14 +1658,14 @@
           ]
         },
         "doors": {
-          "triangles": 288,
+          "triangles": 492,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 864
+              "count": 1476
             }
           ]
         },
@@ -1706,13 +1706,13 @@
           ]
         }
       },
-      "triangles": 2964,
+      "triangles": 3168,
       "colourDraws": 6
     }
   },
   "peak": {
     "hev": {
-      "triangles": 5754320,
+      "triangles": 5863520,
       "colourDraws": 4680,
       "shadowDraws": 4680,
       "uniqueTextureBytes": 0,

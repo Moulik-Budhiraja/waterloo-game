@@ -17,7 +17,7 @@
   "inputs": [
     {
       "path": "../coach.py",
-      "sha256": "8eb9207a81523b2314b417443a7f1a190ddcf365b2a349707e8b1040657665a2"
+      "sha256": "9759c39d6dce071a20899a4665a1c13d3c7368ff9282ae24573723cdd119a4e9"
     }
   ],
   "sources": [
@@ -1446,26 +1446,26 @@
   "clips": [],
   "files": {
     "xd40-express-l0.glb": {
-      "sha256": "72ad5d7369c7329884c09ec809d83f4bc5929a664a600a8be56857a75183b1d1",
-      "canonical": "c9d355d25d519749457e15e675f70ba384f78031c493eae67ebfd605d9d76bc1",
-      "bytes": 702532,
+      "sha256": "67a4538562511eb6f67a0d7b0fca6a4168597aeedd512dc9577105a4264a41c5",
+      "canonical": "a9ed1ab38879c9d0d9ee997a35451bdfa5d4595046a74f2355cad6571d867f70",
+      "bytes": 710096,
       "textureBytes": 0,
       "dimensions": [
         3.239983916282654,
         3.1999988555908203,
-        12.63999319076538
+        12.639991283416748
       ],
       "contacts": [],
       "parts": {
         "body": {
-          "triangles": 6164,
+          "triangles": 6068,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "body",
               "first": 0,
-              "count": 18492
+              "count": 18204
             }
           ]
         },
@@ -1482,14 +1482,14 @@
           ]
         },
         "doors": {
-          "triangles": 336,
+          "triangles": 540,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 1008
+              "count": 1620
             }
           ]
         },
@@ -1530,30 +1530,30 @@
           ]
         }
       },
-      "triangles": 10484,
+      "triangles": 10592,
       "colourDraws": 6
     },
     "xd40-express-l1.glb": {
-      "sha256": "43bdad2bf5eaf38be4c14cc039b819166186f7b220ea078f4ae1aa52c190bf62",
-      "canonical": "5e586108c1ee3d27635ba63b128f68f0c4038dd19288b167fd80ac14b7cfd3f9",
-      "bytes": 574372,
+      "sha256": "df3004337b0d5d234cbf57033eb60537f36854aea51345d55629212938eb725e",
+      "canonical": "18a7ef174961e781dd25ba5f9196bf516a4b6146e082c77f5709f9fb59482d3c",
+      "bytes": 581936,
       "textureBytes": 0,
       "dimensions": [
         3.239983916282654,
         3.1999988555908203,
-        12.63999319076538
+        12.639991283416748
       ],
       "contacts": [],
       "parts": {
         "body": {
-          "triangles": 6164,
+          "triangles": 6068,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "body",
               "first": 0,
-              "count": 18492
+              "count": 18204
             }
           ]
         },
@@ -1570,14 +1570,14 @@
           ]
         },
         "doors": {
-          "triangles": 336,
+          "triangles": 540,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 1008
+              "count": 1620
             }
           ]
         },
@@ -1618,13 +1618,13 @@
           ]
         }
       },
-      "triangles": 8324,
+      "triangles": 8432,
       "colourDraws": 6
     },
     "xd40-express-l2.glb": {
-      "sha256": "c7a7707ea4d57fe5419d64d436d7bdd41ae96e40c6f3788908d37e314f94166b",
-      "canonical": "ea174f03a215cd1bb2ad5683b7565d4fd0acd2a8a7011b68539a0630f1592549",
-      "bytes": 203192,
+      "sha256": "9790af898e9f21d398cd057b1fa5662c044855f0de80ae24b0f20c07654bcc1b",
+      "canonical": "9971926bbb61aa339f4952beade5cbfecc9f53db533000503b253589349d62f4",
+      "bytes": 217472,
       "textureBytes": 0,
       "dimensions": [
         3.239975929260254,
@@ -1658,14 +1658,14 @@
           ]
         },
         "doors": {
-          "triangles": 288,
+          "triangles": 492,
           "colourDraws": 1,
           "shadowDraws": 1,
           "ranges": [
             {
               "slot": "doors",
               "first": 0,
-              "count": 864
+              "count": 1476
             }
           ]
         },
@@ -1706,13 +1706,13 @@
           ]
         }
       },
-      "triangles": 2784,
+      "triangles": 2988,
       "colourDraws": 6
     }
   },
   "peak": {
     "xd40-express": {
-      "triangles": 5613920,
+      "triangles": 5723120,
       "colourDraws": 4680,
       "shadowDraws": 4680,
       "uniqueTextureBytes": 0,
