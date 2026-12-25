@@ -1,3 +1,4 @@
+import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
 import {checkoutCase} from './things/checkout-counters-and-tills/view.ts'
 import {finishBench} from './things/sitting-leaning-lying-poses/thing.ts'
@@ -1465,6 +1466,7 @@ async function start(){
     get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
     get passageLab(){return city.passage?.lab},
     get vehicleAudioLab(){return vehicleAudioLabs.get(city)},
+    get grtQA(){return timetableLabs.get(city)},
     get grtLab(){return grtLabs.get(city)},
     get vehicleLab(){return vehicleLabs.get(city)},
     get catalogueLab(){return catalogueLabs.get(city)},
