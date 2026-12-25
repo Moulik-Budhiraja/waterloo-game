@@ -6,7 +6,7 @@ import {once} from 'node:events'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const n=Number(process.argv[2]),out=resolve(process.argv[3])
-assert([0,1,2,3,4,34].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert([0,1,2,3,4,34,5,6,56].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
@@ -140,7 +140,7 @@ await withViewBuild(out,async root=>{
       assert(!returned.lit)
       assert.deepEqual(revisions,[5,5,6,7]);console.log('off revisions',revisions)
       await page.evaluate(()=>walk.furnitureQA.reset())
-      for(const trial of n===34?[3,4]:[n])await trials(page,trial)
+      for(const trial of n===34?[3,4]:n===56?[5,6]:[n])await trials(page,trial)
     }
     assert.deepEqual(errors,[])
     await page.context().close()
@@ -168,6 +168,92 @@ async function trials(page,n){
     writeFileSync(join(out,'trace'+(n>=3?n:'')+'.json'),JSON.stringify(records,null,2))
     console.log(name,s.now,s.winner,s.lamp.cd,s.watts,s.events.map(e=>[e.event,e.time,e.detail]))
     return s
+  }
+  if(n===5||n===6){
+    const L=60000000
+    async function press(){
+      await advance(100);await page.keyboard.down('e');await advance(150);await page.keyboard.up('e')
+    }
+    if(n===5){
+      for(const model of ['electric-tank','gas-tank']){
+        for(const pressure of [true,false]){
+          const name=model+(pressure?'':'-dry')
+          await stage('feed',model);await call('observe')
+          await take(name+'0',0)
+          await advance(100);await call('source','block',false)
+          if(!pressure)await call('source','water',false)
+          await take(name+'100',100)
+          await advance(200)
+          assert.equal((await call('hot',2*L)).hot,pressure?2*L:0)
+          await take(name+'200',200)
+          await advance(300);await call('source','block',true)
+          const t=(await take(name+'300',300)).state.water.tank
+          assert.equal(t.volume,150*L);assert.equal(t.hot,(pressure?148:150)*L)
+          assert.equal((await take(name+'30300',30300)).state.water.tank.hot,(pressure&&model==='electric-tank'?149:150)*L)
+        }
+        await stage('feed',model);await take(model+'-valve',0);await advance(50)
+        assert(await call('failure','vessel'));assert(!await call('failure','vessel'))
+        await take(model+'-jet',50);await press()
+        const r=await take(model+'-closed',550)
+        assert(!r.state.water.tank.open);assert.equal(r.state.water.spilled,String(150.15*L))
+        await advance(700);await call('checkpoint');await call('reload')
+        assert.equal((await take(model+'-reload',700)).state.water.spilled,r.state.water.spilled)
+      }
+      await stage('wheel','boiler',19);await call('observe');await take('charged',0);await advance(200)
+      assert(await call('breaches',[{room:'second',part:'radiator'},{room:'dry',part:'radiator'}]))
+      assert.equal((await take('empty',200)).state.water.spilled,String(24*L))
+      await advance(300)
+      assert(!await call('repairLoop','dry','radiator',{committed:false,authorized:true,clear:true,cp:100}))
+      const cancelled=await take('unrepaired',300)
+      assert.equal(cancelled.watts,0)
+      assert(cancelled.state.climate.zones.every(z=>z.failed.includes('radiator')))
+      await stage('feed','electric-tank')
+      await advance(50);await call('failure','vessel');await call('record')
+      await press();await advance(200);await page.keyboard.down('w');await advance(250);await page.keyboard.up('w')
+      const interrupted=await take('valve-cancel',700)
+      assert(interrupted.state.water.tank.open)
+      assert.equal(interrupted.state.water.spilled,String(150*L+650*18000))
+      assert(interrupted.events.some(e=>e.event==='cancel'&&e.time===200))
+    }else{
+      let baseline
+      for(const name of ['sump','remote','off-pump','float','wet']){
+        await stage('pump-enable',name)
+        if(name!=='off-pump')await call('observe')
+        await call('source','block',false);await take(name+'0',0)
+        if(name==='off-pump'){
+          await press();assert(!(await take(name+'550',550)).state.water.pit.enabled);await take(name+'700',700)
+        }
+        if(name==='float'){await advance(550);await call('failure','float');await take(name+'550',550)}
+        if(name==='remote'){
+          await advance(1000);await call('unloaded',210000);await call('checkpoint');await call('reload')
+        }else{
+          const full=(await take(name+'-full',200000)).state.water
+          assert.equal(full.pit.volume,60*L);assert.equal(full.spilled,'0')
+          if(name==='wet'){
+            assert.equal((await advance(201249)).state.switches.outlets.position,'closed')
+            assert.equal((await take('trip-wet',201250)).state.switches.outlets.position,'tripped')
+          }
+        }
+        const spill=(name==='remote'?await call('stats'):await take(name+'-spill',210000)).state.water
+        assert.equal(spill.floor.volume,L)
+        await call('liquid',0);await call('source','block',true)
+        if(name==='remote')await call('unloaded',230000,true)
+        const result=(await take(name+'-return',230000)).state.water
+        assert.equal(result.floor.volume,.98*L)
+        if(name==='sump')baseline=result
+        if(name==='remote')assert.deepEqual(result,baseline)
+        if(['off-pump','float'].includes(name)){assert.equal(result.pit.volume,60*L);continue}
+        assert.equal(result.pit.volume,17*L)
+        const low=(await take(name+'-low',233256)).state.water.pit
+        assert(!low.running&&low.volume<=10*L&&low.volume>10*L-129000)
+        if(name==='wet'){
+          const dry=(await take('dried',1210000)).state
+          assert.equal(dry.water.floor.volume,0);assert.equal(dry.switches.outlets.position,'tripped')
+        }
+      }
+    }
+    await page.evaluate(()=>walk.utilitiesQA.reset())
+    return
   }
   if(n===3||n===4){
     async function tap(model,key,temperature,tag){

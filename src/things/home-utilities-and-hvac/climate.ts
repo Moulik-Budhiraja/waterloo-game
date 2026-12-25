@@ -1,6 +1,6 @@
 import type {Key} from './index.ts'
 export type System='furnace'|'boiler'|'strip'
-export type Button='enable'|'plus'|'minus'|'wheel'|'selector'|'power'
+export type Button='feed'|'tank-enable'|'pump-enable'|'enable'|'plus'|'minus'|'wheel'|'selector'|'power'
 export type Fault='supply'|'return'|'core'|'fan'|'motor'|'loop'|'radiator'|'strip'|'cooler'|'thermostat'
 export function zone(id:string,temperature=20,window=false){
   return {id,temperature,window,selector:false,valve:true,enabled:true,target:21,call:false,cold:false,
@@ -41,9 +41,9 @@ export function adjust(c:Climate,z:Zone,k:Button){
   }
 }
 // Retain requested watts behind an open breaker so Reset previews the full restart.
-export function settle(c:Climate,supply:(k:Key|'gas')=>boolean){
+export function settle(c:Climate,supply:(k:Key|'gas')=>boolean,charged=true){
   const shared=c.system!=='strip',air=c.system==='furnace'
-  const plant=c.enabled&&supply('gas')&&!c.zones.some(z=>z.failed.some(f=>f==='core'||f==='motor'||f===(air?'fan':'loop')))
+  const plant=(air||charged)&&c.enabled&&supply('gas')&&!c.zones.some(z=>z.failed.some(f=>f==='core'||f==='motor'||f===(air?'fan':'loop')))
   let requested=false
   c.running=false
   for(const z of c.zones){

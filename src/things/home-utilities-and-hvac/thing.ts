@@ -8,6 +8,7 @@ import {mount,stock,type Ticket,type Panel} from './panel.ts'
 import * as adapters from './consumers.ts'
 import {install,stockEquipment,type Equipment} from './equipment.ts'
 import {fitBay,type Button} from './climate.ts'
+import {pool,spread} from './pool.ts'
 import {laboratory} from './qa.ts'
 export const labs=new WeakMap<object,ReturnType<typeof laboratory>>()
 export default {id:'home-utilities-and-hvac',scope:'world',version:1,accepts,
@@ -30,8 +31,12 @@ export default {id:'home-utilities-and-hvac',scope:'world',version:1,accepts,
           // Sample the effective weather at the beginning of each commissioned minute.
           let elapsed=s.climate?.elapsed??0
           for(let t=from;t<to;){
-            if(s.climate&&!elapsed)g.outdoor(weather.effectiveAt(t,weather.snapshotOverrides()).celsius)
-            const dt=Math.min(to-t,s.climate?60000-elapsed:Infinity)
+            if((s.climate&&!elapsed)||s.water?.pit){
+              const sample=weather.effectiveAt(t,weather.snapshotOverrides())
+              if(s.climate&&!elapsed)g.outdoor(sample.celsius)
+              g.liquid(sample.precipitation==='snow'?0:sample.rateMmH)
+            }
+            const dt=Math.min(to-t,s.climate||s.water?.pit?60000-elapsed:Infinity)
             t+=dt;g.advance(s.time+(t-from));elapsed=0
           }
           Object.assign(s,g.read())
@@ -54,7 +59,7 @@ export default {id:'home-utilities-and-hvac',scope:'world',version:1,accepts,
     window.addEventListener('pagehide',suspend,{signal:ctx.signal})
     document.getElementById('scene')?.addEventListener('webglcontextlost',suspend,{signal:ctx.signal})
     ctx.onCleanup(()=>{suspend();work.dispose();labs.delete(ctx.city.life)})
-    const service={release,adapters,
+    const service={release,adapters,pool,spread,
       room:(id:string)=>panels.get(id)?.controls[0].t.room().instance,
       audit:(city:string)=>[...panels].filter(([,p])=>p.controls[0].t.city===city).map(([id])=>id).sort(),
       previewLoad:(id:string,...args:Parameters<Graph['previewLoad']>)=>graphs.get(id)?.previewLoad(...args),
@@ -94,6 +99,7 @@ export default {id:'home-utilities-and-hvac',scope:'world',version:1,accepts,
         const p=panels.get(id)
         if(p&&'condition' in api.read(p.h.id,observer))return graphs.get(id)?.read()
       },
+      draw:(id:string,...args:Parameters<Graph['draw']>)=>graphs.get(id)?.draw(...args),
       supply:(id:string,k:Parameters<Graph['supply']>[0])=>graphs.get(id)?.supply(k),
       setSource:(id:string,...args:Parameters<Graph['setSource']>)=>graphs.get(id)?.setSource(...args),
       stats:()=>({installed:graphs.size,equipment:machines.size,local:panels.size,pending:pending.size})}

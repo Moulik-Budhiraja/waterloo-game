@@ -2,7 +2,9 @@ import {electronics,catalogue,hands} from '../home-electronics/index.ts'
 import {readAsset} from '../asset-pipeline/index.ts'
 import type {Placement,Vec} from '../furniture-asset-contract/index.ts'
 import {lighting,legacy,electronic} from './consumers.ts'
-import {Scene,Matrix4,Vector3,BoxGeometry,Mesh,MeshStandardMaterial,HemisphereLight,PointLight,type WebGLRenderer} from 'three'
+import {pool,spread} from './pool.ts'
+import {water,L,type Tank} from './water.ts'
+import {Shape,Path,ShapeGeometry,Scene,Matrix4,Vector3,BoxGeometry,Mesh,MeshStandardMaterial,HemisphereLight,PointLight,type WebGLRenderer} from 'three'
 import {chases} from '../../camera.ts'
 import {Walker,Bounds,type Physics} from '../../physics.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -26,14 +28,29 @@ export function laboratory(ctx:Context){
   const original=controls.arbitration!,parent=avatar.group.parent!
   let current:ReturnType<typeof run>|undefined
   function run(key:Key|Button,mode:string,temp=20){
-    const hvac=['furnace','boiler','strip'].includes(mode)
+    const tank=mode.endsWith('-tank'),pump=key==='pump-enable'
+    const hvac=tank||pump||['furnace','boiler','strip'].includes(mode)
     const scene=new Scene(),walls=new Bounds(),closure=new Bounds(),host=registry({trace:()=>[]})
     const surfaces:Mesh<BoxGeometry,MeshStandardMaterial>[]=[]
     function box(x:number,y:number,z:number,w:number,h:number,d:number,color:number){
       const o=new Mesh(new BoxGeometry(w,h,d),new MeshStandardMaterial({color,roughness:.8}))
       o.position.set(X+x,Y+y,Z+z);scene.add(o);surfaces.push(o)
     }
-    box(0,-.05,3.5,8,.1,7,0x80817c);box(0,3.05,3.5,8,.1,7,0xe6e5df)
+    let floor:Mesh<ShapeGeometry,MeshStandardMaterial>|undefined
+    if(pump){
+      const shape=new Shape()
+      shape.moveTo(-4,0);shape.lineTo(4,0);shape.lineTo(4,-7);shape.lineTo(-4,-7);shape.closePath()
+      const hole=new Path();hole.absarc(0,-1.5,.25,0,2*Math.PI,true);shape.holes.push(hole)
+      floor=new Mesh(new ShapeGeometry(shape,48),new MeshStandardMaterial({color:0x80817c,roughness:.8}))
+      floor.rotation.x=-Math.PI/2;floor.position.set(X,Y,Z);scene.add(floor)
+      box(-.09,.55,1.5,.04,1.1,.04,0xb9bfc1)
+      box(-.37,1.1,1.5,.6,.04,.04,0xb9bfc1)
+      box(-.65,1.1,.74,.04,.04,1.48,0xb9bfc1)
+      box(-.65,1.1,.02,.08,.08,.04,0x575859)
+      box(-.14,1.27,.02,.075,.1,.04,0x575859)
+      box(-.075,1.27,.01,.08,.01,.01,0x30363a)
+    }else box(0,-.05,3.5,8,.1,7,0x80817c)
+    box(0,3.05,3.5,8,.1,7,0xe6e5df)
     if(key==='selector'){
       for(const side of [-1,1])box(side*2.2,1.5,-.05,3.6,3,.1,0xafa99d)
       box(0,.5,-.05,.8,1,.1,0xafa99d);box(0,2.3,-.05,.8,1.4,.1,0xafa99d)
@@ -73,8 +90,26 @@ export function laboratory(ctx:Context){
     const inventory=createInventory(undefined,()=>{},signal),damage=new DamageModel(),api=furniture(signal,{inventory,damage})
     const work=operator(ctx,api,resolver,physics,player,()=>now,e=>events.push(e),()=>mode==='miss'?.006:0)
     const seed=initial('qa/panel',{electric:true,account:true,block:true,water:true,waterAccount:true,gas:true,gasAccount:true},mode==='strip'?['dry']:[])
-    if(hvac)seed.climate=climate(mode as System,[zone('dry',temp,key==='selector')],temp)
+    if(tank||pump||mode==='boiler'){
+      const w=seed.water=water(tank?mode as Tank:undefined,pump)
+      w.floor.cells=64
+      if(w.pit){w.pit.volume=40*L;w.pit.inflow=6000}
+      if(mode==='wet')w.floor.contacts.push({branch:'outlets',index:0,mm:2})
+    }
+    if(hvac&&!tank&&!pump)seed.climate=climate(mode as System,mode==='boiler'&&temp===19?[zone('dry'),zone('second')]:[zone('dry',temp,key==='selector')],temp)
     const g=graph(seed)
+    const cells=Array.from({length:64},(_,i)=>({column:i%8,row:Math.floor(i/8),edges:[i-8,i-1,i+1,i+8]}))
+    const films=seed.water&&pool(scene,spread(cells,0).map(i=>[
+      X+(tank?-.875:.625)+cells[i].column*.25,Y,Z+(tank?.7:.625)+cells[i].row*.25]))
+    if(tank)box(.08,.54,.567,.012,1.08,.012,0x75b8c6)
+    const jet=tank?surfaces.at(-1):undefined
+    function paintFlow(){
+      const w=g.read().water
+      if(!w)return
+      panel.paint()
+      films?.paint(w)
+      if(jet)jet.visible=g.supply('water')&&(w.failed.includes('feed')||w.tank!.open&&w.failed.some(k=>k==='inlet'||k==='vessel'))
+    }
     const lights=homeLights(api,host.service,signal,()=>{},undefined,()=>now,inventory)
     let panel:Panel|Awaited<ReturnType<typeof suite>>,unit:Unit
     const point=()=>panel.controls.find(u=>u.key===key)!
@@ -121,7 +156,7 @@ export function laboratory(ctx:Context){
       actor.p.teleport(point().aim.x,Y,point().aim.z+.46,0)
       cam.place(0,.23);scene.add(actor.body.group);actor.body.group.visible=true
     }
-    let observing=false
+    let observing=false,evicted=false
     function observe(){
       observing=true
       actor.p.teleport(X,Y,Z+3,0)
@@ -165,12 +200,15 @@ export function laboratory(ctx:Context){
       return present()
     }
     function camera(renderer:WebGLRenderer,wide:boolean|string=false,tier=0){
+      paintFlow()
       if(panel.select(tier)!==0)throw Error('Unloaded detail')
       const saved=c.clone()
       try{
-        if(wide==='back'){c.position.set(X,Y+1.4,Z-3);c.lookAt(X,Y+1.15,Z);c.fov=55}
+        if(wide==='close'&&pump){
+          c.position.set(X+.013,Y+.74,Z+1.59);c.lookAt(X,Y,Z+1.5);c.fov=54;actor.body.group.visible=false
+        }else if(wide==='back'){c.position.set(X,Y+1.4,Z-3);c.lookAt(X,Y+1.15,Z);c.fov=55}
         else if(wide==='close'&&hvac){
-          const p=point().aim,offset=key==='selector'?.85:key==='power'?1.1:key==='wheel'?.9:.22
+          const p=point().aim,offset=tank?.65:key==='selector'?.85:key==='power'?1.1:key==='wheel'?.9:.22
           c.position.set(X+.055,p.y+.03,p.z+offset);c.lookAt(X,p.y+(offset<.3?.026:0),p.z);c.fov=48
           actor.body.group.visible=false
         }else if(wide==='close'){c.position.set(X+.065,Y+1.32,Z+.426);c.lookAt(X,Y+1.32,Z);c.fov=102}
@@ -187,7 +225,19 @@ export function laboratory(ctx:Context){
         lights:g.supply('lights'),outlets:g.supply('outlets'),state:g.read(),...g.stats()}
     }
     function source(k:Parameters<typeof g.setSource>[0],v:boolean,r?:number){return g.setSource(k,v,r??g.read().gates[k].revision+1)}
-    return {observe,impact,fitBay:(patch:Partial<Bay>)=>fitBay({...bay,...patch}),fault:g.fault,stage,stats,record,camera,aim:record,source,trace:()=>events.slice(),room:()=>[X,Y,Z],damage:g.damage,force:g.confirmed,
+    return {observe,impact,repairLoop:g.repairLoop,breaches:g.breaches,liquid:g.liquid,failure:g.failure,hot:(n:number)=>g.draw(n,now,++serial),
+      async unloaded(ms:number,returning=false){
+        if(!evicted){
+          work.cancel()
+          panel.controls.forEach(work.remove);panel.release();evicted=true
+        }
+        const remote=graph(g.read())
+        remote.advance(ms);now=ms;g.restore(remote.read())
+        if(returning){
+          panel=await suite(api,g,scene,signal,[X,Y,Z],key as Button,walls)
+          panel.controls.forEach(work.add);evicted=false
+        }
+      },fitBay:(patch:Partial<Bay>)=>fitBay({...bay,...patch}),fault:g.fault,stage,stats,record,camera,aim:record,source,trace:()=>events.slice(),room:()=>[X,Y,Z],damage:g.damage,force:g.confirmed,
       draw:(length:number,bend:number,watts:number)=>g.route(length,bend,true)&&!!g.previewLoad('test','outlets',watts),
       drain:(v:boolean)=>tap.state.drain=v,
       actor(){
@@ -205,10 +255,11 @@ export function laboratory(ctx:Context){
         return stats()
       },
       checkpoint(){localStorage.setItem('qa.utilities',JSON.stringify(g.read()))},
-      reload(){work.cancel();g.restore(JSON.parse(localStorage.getItem('qa.utilities')!));panel.paint()},
+      reload(){work.cancel();g.restore(JSON.parse(localStorage.getItem('qa.utilities')!));if(!evicted)panel.paint()},
       dispose(){
         work.dispose();resolver.dispose();controls.arbitration=original;controls.clear()
         leases.forEach(l=>l.release());devices.dispose();panel?.release();lights.stop();api.clear();scope.abort();host.stop()
+        films?.release();floor?.geometry.dispose();floor?.material.dispose()
         for(const m of surfaces){m.geometry.dispose();m.material.dispose()}
         resident?.body.group.removeFromParent();parent.add(avatar.group);avatar.group.visible=true
         player.p.teleport(origin.x,origin.y,origin.z,origin.heading)

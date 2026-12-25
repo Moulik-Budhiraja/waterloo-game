@@ -77,7 +77,7 @@ test('sash bounds and paired collision',()=>{
 })
 test('equipment recipes, part mass, strip clearance including one millimetre obstruction',()=>{
   const api=furniture(new AbortController().signal)
-  for(const m of ['thermostat','boiler','furnace','grille','radiator','strip','cooler','duct','branch','pipe']){
+  for(const m of ['electric-tank','gas-tank','sump','pump-switch','thermostat','boiler','furnace','grille','radiator','strip','cooler','duct','branch','pipe']){
     const files=JSON.parse(readFileSync('public/assets/things/home-utilities-and-hvac/'+m+'/files.json'))
     const {definition,cost}=stockEquipment(api,m,files)
     assert(cost.triangles<=3600)

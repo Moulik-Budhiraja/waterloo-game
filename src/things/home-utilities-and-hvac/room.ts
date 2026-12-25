@@ -3,7 +3,7 @@ import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import type {Furniture,Vec} from '../furniture-asset-contract/index.ts'
 import type {Bounds} from '../../physics.ts'
 import type {Graph} from './index.ts'
-import {install,type Equipment} from './equipment.ts'
+import {specs,install,type Equipment} from './equipment.ts'
 import type {Button,Fault} from './climate.ts'
 
 export const bay={width:800,height:600,sliding:true,escape:false,supported:true,approved:true,clear:true,lead:1000}
@@ -12,15 +12,13 @@ export async function suite(api:Furniture,g:Graph,scene:Scene,signal:AbortSignal
   const units:Awaited<ReturnType<typeof install>>[]=[]
   const release=()=>{while(units.length)units.pop()!.release()}
   async function add(model:Equipment['model'],x:number,y:number,z:number,fault?:Fault,rotation?:Equipment['rotation']){
-    const support=model==='cooler'?'sill':['boiler','radiator','furnace'].includes(model)?'floor':
+    const support=model==='cooler'?'sill':['boiler','radiator','furnace','electric-tank','gas-tank','sump'].includes(model)?'floor':
       ['duct','branch','pipe'].includes(model)?'channel':'wall'
     const id='qa/'+model+'-'+units.length
-    const width={thermostat:.15,boiler:.5,furnace:.356,cooler:.407,strip:1.207,radiator:.7,duct:.3,branch:.15,pipe:.022,grille:.3}[model]
-    const depth={thermostat:.032,boiler:.62,furnace:.737,cooler:.394,strip:.065,radiator:.12,duct:1,branch:1,pipe:1,grille:.015}[model]
-    const height={thermostat:.1,boiler:.85,furnace:.877,cooler:.305,strip:.155,radiator:.46,duct:.2,branch:.1,pipe:.022,grille:.125}[model]
+    const [width,height,depth]=specs[model].map(mm=>mm/1000)
     const terminal=rotation?undefined:walls.line([X+x-width/2,Z+z+depth-.022],[X+x+width/2,Z+z+depth-.022],.001,Y+y,Y+y+height)
-    const m=await install(api,{model,id,city:'Waterloo',zone:'dry',owner:'household',permitted:['player','R'],level:1,
-      xyz:[X+x,Y+y,Z+z],rotation,scene,route:()=>true,bay,flue:true,channel:true,fault,terminal,
+    const m=await install(api,{model,id,city:'Waterloo',zone:model==='radiator'&&x===-3?'second':'dry',owner:'household',permitted:['player','R'],level:1,
+      xyz:[X+x,Y+y,Z+z],rotation,scene,route:()=>true,bay,cut:true,flue:true,channel:true,fault,terminal,
       sash:(id,h)=>{if(leaf||h!==331)return;leaf=id;return ()=>{leaf=undefined}},
       room:()=>({instance:'dry',support:{id:support,pose:{center:[0,0,0],rotation:[0,0,0,1]},ancestors:[],
         gap:p=>support==='wall'?p[2]-Z-z:support==='floor'||support==='sill'?p[1]-Y-y:p[0]-X-x},
@@ -28,9 +26,13 @@ export async function suite(api:Furniture,g:Graph,scene:Scene,signal:AbortSignal
     units.push(m)
   }
   try{
-    const system=g.read().climate!.system,plant=key==='power'?0:-1.6
+    const system=g.read().climate?.system!,plant=key==='power'?0:-1.6
     const root=Math.SQRT1_2
-    if(key==='selector')await add('cooler',0,1,-.294)
+    if(key==='feed'||key==='tank-enable')await add(g.read().water!.tank!.kind,0,0,0)
+    else if(key==='pump-enable'){
+      await add('sump',0,-.555,1.22)
+      await add('pump-switch',0,1.22,0)
+    }else if(key==='selector')await add('cooler',0,1,-.294)
     else{
       await add('thermostat',key==='power'||key==='wheel'?1.6:0,1.22,0)
       await add(system,plant,system==='strip'?.08:0,0)
@@ -49,6 +51,7 @@ export async function suite(api:Furniture,g:Graph,scene:Scene,signal:AbortSignal
       if(system==='boiler'){
         const x=key==='wheel'?0:-1.6
         await add('radiator',x,0,0)
+        if(g.read().climate!.zones.some(z=>z.id==='second'))await add('radiator',-3,0,0)
         for(const side of [-1,1])await add('pipe',x+side*.322,.089,.075,'loop',[0,1,0,0])
       }
     }

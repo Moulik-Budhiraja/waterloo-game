@@ -27,7 +27,7 @@ def box(x,y,z,w,h,d,c=ivory,part='mount',edge=False):
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     paint(c,part,edge)
 def drum(x,y,z,r,d,c,part='mount',axis='z'):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=16 if not level else 6,radius=r/1000,depth=d/1000,
+    bpy.ops.mesh.primitive_cylinder_add(vertices=(48 if r>200 else 16) if not level else 6,radius=r/1000,depth=d/1000,
         location=(x/1000,-z/1000,y/1000),rotation={'z':(pi/2,0,0),'x':(0,pi/2,0),'y':(0,0,0)}[axis])
     bpy.ops.object.transform_apply(location=False,rotation=True,scale=False)
     paint(c,part,False)
@@ -35,6 +35,61 @@ def draw(name,w,h,d):
     if level==2 or (level and name=='thermostat'):
         box(0,h/2,d/2,w,h,d)
         return
+    if name.endswith('-tank'):
+        drum(0,710,265,265,1370,ivory if h==1500 else grey,axis='y')
+        for y,r,a in [(18,267,36),(1398,267,18),(1365,266,5),(60,266,8)]:
+            drum(0,y,267 if r==267 else 266,r,a,iron,axis='y')
+        for x in [-130,130]:
+            drum(x,1450,256,11,100,steel,axis='y')
+            for y in [1420,1485]:drum(x,y,256,19,18,'B38A50',axis='y')
+        drum(0,1450,256,11,260,steel,axis='x')
+        drum(0,1450,256,23,60,'B38A50')
+        drum(0,1450,290,18,10,red)
+        if h>1500:
+            drum(0,1510,130,71,206,dark,axis='y')
+            drum(0,1585,130,63,70,steel,axis='y')
+            box(65,1530,130,97,95,105,iron,edge=True)
+        drum(0,8,280,280,16,iron,axis='y')
+        box(0,1100,510,252,130,54,dark,edge=True)
+        for x in [-80,80]:box(x,1100,539,70,100,5,steel,edge=True)
+        box(-80,1100,551,32,44,18,iron,'tank-enable',True)
+        drum(80,1100,548,14,14,iron,'feed')
+        box(80,1100,555,62,13,10,red,'feed',True)
+        drum(0,114,535,14,40,'B38A50')
+        drum(0,114,556,19,8,dark)
+        box(0,1240,531,124,54,14,dark,edge=True)
+        box(0,1240,539,110,42,2,'9EB6A8')
+        for x in [-34,-10,14]:
+            for y in [1228,1240,1252]:box(x,y,540.5,12,2,1,dark)
+            for dx in [-7,7]:
+                for y in [1234,1246]:box(x+dx,y,540.5,2,9,1,dark)
+        box(37,1240,540.5,10,10,1,red)
+        for y in [235,862]:
+            box(0,y,530,138,164,12,steel,edge=True)
+            for dy in [-70,70]:drum(0,y+dy,538,3,4,iron)
+    if name=='pump-switch':
+        box(0,50,7,70,100,14,steel,edge=True)
+        box(0,50,20,32,44,12,dark,'pump-enable',True)
+    if name=='sump':
+        # Open liner and split circular cover with a 40 mm clear slot.
+        from math import sin,cos,sqrt
+        drum(0,6,280,245,12,dark,axis='y')
+        for i in range(40):
+            a=i*pi/20
+            box(237*sin(a),278,280+237*cos(a),38,546,16,iron)
+            bpy.context.object.rotation_euler.z=a
+            box(254*sin(a),550,280+254*cos(a),45,14,52,dark)
+            bpy.context.object.rotation_euler.z=a
+        for side in [-1,1]:
+            for i in range(18):
+                x=26+i*12
+                box(side*x,552,280,12,16,2*sqrt(244**2-x**2),grey)
+            for z in [135,425]:drum(side*166,557,z,5,6,steel,axis='y')
+        box(0,558,280,40,3,458,'C2D8DB','glass')
+        drum(-90,140,280,88,268,iron,axis='y')
+        drum(-90,400,280,20,320,steel,axis='y')
+        drum(0,30,342,18,42,red,'float','y')
+        drum(0,15,280,227,3,'488594','surface','y')
     if name in ['furnace','boiler']:
         color=grey if name=='furnace' else ivory
         box(0,h/2,(d-28)/2,w,h,d-28,dark)
@@ -124,6 +179,8 @@ def draw(name,w,h,d):
         for z in [5,d-5]:box(0,h/2,z,w,h,10,grey)
 models=dict(furnace=(356,877,737),boiler=(500,850,620),thermostat=(150,100,32),strip=(1207,155,65),
     radiator=(700,460,120),cooler=(407,305,394),duct=(300,200,1000),branch=(150,100,1000),grille=(300,125,15),wing=(196.5,305,20),pipe=(22,22,1000))
+if 'water' in sys.argv:
+    models={'electric-tank':(560,1500,560),'gas-tank':(560,1620,560),'sump':(560,560,560),'pump-switch':(70,100,26)}
 for model,dims in models.items():
     path=root/model
     path.mkdir(exist_ok=True)
