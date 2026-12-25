@@ -7,6 +7,17 @@ import {shells,texture,mipBytes,sha} from './measure.mjs'
 // A published model declares its own budget, sheets and collision.
 export function conformance(path,g,bin,nodes,records,model){
   const defects=[],textures=new Map()
+  // Animation-only manifests have no geometry to weld. The motion checker
+  // validates decoded tracks and bind frames on every level before publication.
+  if(model?.asset.motion?.version===1&&!g.meshes){
+    const {asset,file}=model
+    if(g.skins||g.images||g.textures||g.materials||!g.animations?.length||
+       g.animations.length!==asset.clips.length||asset.clips.some(c=>!g.animations.some(a=>a.name===c.id))||
+       asset.parts.some(p=>p.status!=='decorative'||p.shapes.length||p.reason!=='animation data only')||
+       file.textureBytes||Object.values(file.parts).some(cost=>Object.values(cost).some(Boolean)))
+      defects.push({reason:'Invalid motion-only export'})
+    return {defects,textures:[]}
+  }
   const slots=model?.asset.slots??[]
   function attribute(index){
     const a=g.accessors[index],v=g.bufferViews[a.bufferView]

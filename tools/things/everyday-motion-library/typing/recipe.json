@@ -1,0 +1,815 @@
+{
+  "version": 1,
+  "owner": "everyday-motion-library",
+  "family": "typing",
+  "revision": 1,
+  "rig": 1,
+  "units": "metres",
+  "axes": "Y up, -Z forward",
+  "seed": 37,
+  "bind": [
+    {
+      "name": "Root",
+      "parent": "",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Hips",
+      "parent": "Root",
+      "position": [
+        0,
+        0.9480000138282776,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -0.9480000138282776,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Spine",
+      "parent": "Hips",
+      "position": [
+        0,
+        0.07499998807907104,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1.0230000019073486,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Chest",
+      "parent": "Spine",
+      "position": [
+        0,
+        0.24800002574920654,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1.2710000276565552,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "Head",
+      "parent": "Chest",
+      "position": [
+        0,
+        0.2659999132156372,
+        -0.02199999988079071
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        -1.5369999408721924,
+        0.02199999988079071,
+        1
+      ]
+    },
+    {
+      "name": "ArmL",
+      "parent": "Chest",
+      "position": [
+        -0.19200000166893005,
+        0.1929999589920044,
+        -0.006000000052154064
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.19200000166893005,
+        -1.4639999866485596,
+        0.006000000052154064,
+        1
+      ]
+    },
+    {
+      "name": "ForeL",
+      "parent": "ArmL",
+      "position": [
+        -0.058999985456466675,
+        -0.30400002002716064,
+        0.02499999850988388
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.25099998712539673,
+        -1.159999966621399,
+        -0.018999998457729816,
+        1
+      ]
+    },
+    {
+      "name": "HandL",
+      "parent": "ForeL",
+      "position": [
+        -0.009000003337860107,
+        -0.26799994707107544,
+        -0.06000000238418579
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.25999999046325684,
+        -0.8920000195503235,
+        0.041000003926455975,
+        1
+      ]
+    },
+    {
+      "name": "ThighL",
+      "parent": "Hips",
+      "position": [
+        -0.09600000083446503,
+        -0.013999998569488525,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.09600000083446503,
+        -0.9340000152587891,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "ShinL",
+      "parent": "ThighL",
+      "position": [
+        -0.0040000006556510925,
+        -0.4230000376701355,
+        -0.010999999940395355
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.10000000149011612,
+        -0.5109999775886536,
+        0.010999999940395355,
+        1
+      ]
+    },
+    {
+      "name": "FootL",
+      "parent": "ShinL",
+      "position": [
+        -0.004999995231628418,
+        -0.41099998354911804,
+        0.01900000125169754
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0.10499999672174454,
+        -0.09999999403953552,
+        -0.008000001311302185,
+        1
+      ]
+    },
+    {
+      "name": "ArmR",
+      "parent": "Chest",
+      "position": [
+        0.19200000166893005,
+        0.1929999589920044,
+        -0.006000000052154064
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.19200000166893005,
+        -1.4639999866485596,
+        0.006000000052154064,
+        1
+      ]
+    },
+    {
+      "name": "ForeR",
+      "parent": "ArmR",
+      "position": [
+        0.058999985456466675,
+        -0.30400002002716064,
+        0.02499999850988388
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.25099998712539673,
+        -1.159999966621399,
+        -0.018999998457729816,
+        1
+      ]
+    },
+    {
+      "name": "HandR",
+      "parent": "ForeR",
+      "position": [
+        0.009000003337860107,
+        -0.26799994707107544,
+        -0.06000000238418579
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.25999999046325684,
+        -0.8920000195503235,
+        0.041000003926455975,
+        1
+      ]
+    },
+    {
+      "name": "ThighR",
+      "parent": "Hips",
+      "position": [
+        0.09600000083446503,
+        -0.013999998569488525,
+        0
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.09600000083446503,
+        -0.9340000152587891,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "ShinR",
+      "parent": "ThighR",
+      "position": [
+        0.0040000006556510925,
+        -0.4230000376701355,
+        -0.010999999940395355
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.10000000149011612,
+        -0.5109999775886536,
+        0.010999999940395355,
+        1
+      ]
+    },
+    {
+      "name": "FootR",
+      "parent": "ShinR",
+      "position": [
+        0.004999995231628418,
+        -0.41099998354911804,
+        0.01900000125169754
+      ],
+      "inverse": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        -0.10499999672174454,
+        -0.09999999403953552,
+        -0.008000001311302185,
+        1
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "adult-broad-a",
+      "pitch": 0,
+      "pole": 0.24,
+      "yaw": -0.09,
+      "peak": 0.05
+    },
+    {
+      "id": "adult-broad-b",
+      "pitch": 0,
+      "pole": 0.24,
+      "yaw": -0.03,
+      "peak": 0.08
+    },
+    {
+      "id": "adult-broad-c",
+      "pitch": 0,
+      "pole": 0.24,
+      "yaw": 0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "adult-broad-d",
+      "pitch": 0,
+      "pole": 0.24,
+      "yaw": 0.09,
+      "peak": 0.15
+    },
+    {
+      "id": "adult-narrow-a",
+      "pitch": 0,
+      "pole": 0.16,
+      "yaw": -0.09,
+      "peak": 0.05
+    },
+    {
+      "id": "adult-narrow-b",
+      "pitch": 0,
+      "pole": 0.16,
+      "yaw": -0.03,
+      "peak": 0.08
+    },
+    {
+      "id": "adult-narrow-c",
+      "pitch": 0,
+      "pole": 0.16,
+      "yaw": 0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "adult-narrow-d",
+      "pitch": 0,
+      "pole": 0.16,
+      "yaw": 0.09,
+      "peak": 0.15
+    },
+    {
+      "id": "adult-regular-a",
+      "pitch": 0,
+      "pole": 0.2,
+      "yaw": -0.09,
+      "peak": 0.05
+    },
+    {
+      "id": "adult-regular-b",
+      "pitch": 0,
+      "pole": 0.2,
+      "yaw": -0.03,
+      "peak": 0.08
+    },
+    {
+      "id": "adult-regular-c",
+      "pitch": 0,
+      "pole": 0.2,
+      "yaw": 0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "adult-regular-d",
+      "pitch": 0,
+      "pole": 0.2,
+      "yaw": 0.09,
+      "peak": 0.15
+    },
+    {
+      "id": "older-broad-a",
+      "pitch": 0.03,
+      "pole": 0.24,
+      "yaw": -0.09,
+      "peak": 0.05
+    },
+    {
+      "id": "older-broad-b",
+      "pitch": 0.03,
+      "pole": 0.24,
+      "yaw": -0.03,
+      "peak": 0.08
+    },
+    {
+      "id": "older-broad-c",
+      "pitch": 0.03,
+      "pole": 0.24,
+      "yaw": 0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "older-broad-d",
+      "pitch": 0.03,
+      "pole": 0.24,
+      "yaw": 0.09,
+      "peak": 0.15
+    },
+    {
+      "id": "older-narrow-a",
+      "pitch": 0.03,
+      "pole": 0.16,
+      "yaw": -0.09,
+      "peak": 0.05
+    },
+    {
+      "id": "older-narrow-b",
+      "pitch": 0.03,
+      "pole": 0.16,
+      "yaw": -0.03,
+      "peak": 0.08
+    },
+    {
+      "id": "older-narrow-c",
+      "pitch": 0.03,
+      "pole": 0.16,
+      "yaw": 0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "older-narrow-d",
+      "pitch": 0.03,
+      "pole": 0.16,
+      "yaw": 0.09,
+      "peak": 0.15
+    },
+    {
+      "id": "older-regular-a",
+      "pitch": 0.03,
+      "pole": 0.2,
+      "yaw": -0.09,
+      "peak": 0.05
+    },
+    {
+      "id": "older-regular-b",
+      "pitch": 0.03,
+      "pole": 0.2,
+      "yaw": -0.03,
+      "peak": 0.08
+    },
+    {
+      "id": "older-regular-c",
+      "pitch": 0.03,
+      "pole": 0.2,
+      "yaw": 0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "older-regular-d",
+      "pitch": 0.03,
+      "pole": 0.2,
+      "yaw": 0.09,
+      "peak": 0.15
+    },
+    {
+      "id": "youth-broad-a",
+      "pitch": 0.06,
+      "pole": 0.24,
+      "yaw": -0.09,
+      "peak": 0.05
+    },
+    {
+      "id": "youth-broad-b",
+      "pitch": 0.06,
+      "pole": 0.24,
+      "yaw": -0.03,
+      "peak": 0.08
+    },
+    {
+      "id": "youth-broad-c",
+      "pitch": 0.06,
+      "pole": 0.24,
+      "yaw": 0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "youth-broad-d",
+      "pitch": 0.06,
+      "pole": 0.24,
+      "yaw": 0.09,
+      "peak": 0.15
+    },
+    {
+      "id": "youth-narrow-a",
+      "pitch": 0.06,
+      "pole": 0.16,
+      "yaw": -0.09,
+      "peak": 0.05
+    },
+    {
+      "id": "youth-narrow-b",
+      "pitch": 0.06,
+      "pole": 0.16,
+      "yaw": -0.03,
+      "peak": 0.08
+    },
+    {
+      "id": "youth-narrow-c",
+      "pitch": 0.06,
+      "pole": 0.16,
+      "yaw": 0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "youth-narrow-d",
+      "pitch": 0.06,
+      "pole": 0.16,
+      "yaw": 0.09,
+      "peak": 0.15
+    },
+    {
+      "id": "youth-regular-a",
+      "pitch": 0.06,
+      "pole": 0.2,
+      "yaw": -0.09,
+      "peak": 0.05
+    },
+    {
+      "id": "youth-regular-b",
+      "pitch": 0.06,
+      "pole": 0.2,
+      "yaw": -0.03,
+      "peak": 0.08
+    },
+    {
+      "id": "youth-regular-c",
+      "pitch": 0.06,
+      "pole": 0.2,
+      "yaw": 0.03,
+      "peak": 0.12
+    },
+    {
+      "id": "youth-regular-d",
+      "pitch": 0.06,
+      "pole": 0.2,
+      "yaw": 0.09,
+      "peak": 0.15
+    }
+  ],
+  "role": "solo",
+  "prerequisites": [
+    "ready stance",
+    "two clear hands",
+    "station"
+  ],
+  "mask": [
+    "Spine",
+    "Chest",
+    "Head",
+    "ArmL",
+    "ForeL",
+    "HandL",
+    "ArmR",
+    "ForeR",
+    "HandR"
+  ],
+  "targets": [
+    [
+      0.11,
+      -0.3,
+      0.35
+    ],
+    [
+      0.11,
+      -0.318,
+      0.365
+    ]
+  ],
+  "handX": 1.38,
+  "poleDown": 0.3,
+  "keys": [
+    0,
+    0.2,
+    0.4
+  ],
+  "rotations": {
+    "Chest": [
+      "-pitch",
+      "-0.05 at peak",
+      0
+    ],
+    "Head": [
+      0,
+      "yaw",
+      0
+    ]
+  },
+  "entry": {
+    "duration": 0.2,
+    "pose": "station"
+  },
+  "exit": {
+    "duration": 0.1,
+    "pose": "base"
+  },
+  "loop": true,
+  "root": "stationary",
+  "markers": [
+    {
+      "name": "right-low",
+      "time": 0.2
+    },
+    {
+      "name": "left-low",
+      "time": 0.4
+    }
+  ],
+  "observations": [
+    {
+      "url": "https://media1.tenor.com/m/XykzLHBZW9YAAAAC/the-sims.gif",
+      "published": "2021-02-06",
+      "accessed": "2026-12-25",
+      "sha256": "a6e3e0a9571b3067c7c4c885a3be9a60865364e4eede024c6a775f2c97e476b7",
+      "fps": 20,
+      "frames": [
+        0,
+        4,
+        8
+      ],
+      "times": [
+        0,
+        0.2,
+        0.4
+      ],
+      "description": "Screen-left wrist over, down, back. Opposite hand moves independently.",
+      "status": "measured",
+      "inferred": "Alternation and travel chosen for legibility and reach because the view gives no scale or depth."
+    }
+  ]
+}

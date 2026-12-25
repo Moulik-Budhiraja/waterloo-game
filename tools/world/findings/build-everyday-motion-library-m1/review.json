@@ -1,0 +1,370 @@
+{
+  "version": 1,
+  "approved": false,
+  "command": {
+    "family": "typing",
+    "clip": "everyday-motion-library/typing/adult-regular-a/solo",
+    "against": "everyday-motion-library/typing/adult-regular-a/solo"
+  },
+  "results": {
+    "typing": {
+      "keys": 36,
+      "digest": "9c715e9425c7a913f40078274323ed5004f61234ef28e6bc3243d067eedc0e9a",
+      "matrix": "97e5e33b1f462bcc6375c1ae2c4fa02ebc9ca044340edfc05f5762fc7665679c",
+      "frames": {
+        "front-0.png": "8a81e09f1748fc767bdc20c958028d5038a9547e72e67d03cf0dbad38d72018a",
+        "front-1.png": "9b8429d83f3766529c811e34bba5c370da984f0734951dfb4728e42b5baad01b",
+        "front-2.png": "70e42d8735ff734ef5d1f292e0fd3f78040b6eccf9ca53c39bd039b446ba88de",
+        "front-3.png": "8e5890e9d041c77cd454b977ceec3715e0d613ad9a95d10707211979334fc6f0",
+        "front-4.png": "387821fb510089852f9b95a866edf7bbe1925cd3741fb7063194313d941d7b86",
+        "front-5.png": "bc557121eeea6e07fdb6ff41ba8abb333adf56352bcbc6f1c3f4f2f9f5e7e41f",
+        "front-6.png": "05607d020ce0a3f2252e8023684bbc5dbca0ebd2a4509671811aadec3161c3e4",
+        "front-7.png": "f697772d9bab9327c21fed4aaba369762091e39ce72c5048a229358127f8c51f",
+        "front-8.png": "31c67e8cc827c549b07c1c4d2876bdb6f0d84079a9c3c35b0d7574c79c4df9ed",
+        "front-9.png": "37bddcbd046833594d27c673e8b954be7bd37b3886deb53940962f87333bf581",
+        "front-10.png": "84e74c8b74c707de167d939252cc1630c7fad59f80ec0ec32be368ef044b77f5",
+        "front-11.png": "d9f8bc7048d313f0c7a7c07ff3fca5f14122b91a5537b7f43912e409cda0bece",
+        "front-12.png": "893ec8df28979e8c8c8ae2027377ddc7c1f10f724e51093f46685efcd430f768",
+        "side-0.png": "886d30b2851fca98355b7c4dbe5c688d59ae013a43cbb4cdbf27acdbfc6e506a",
+        "side-1.png": "93cf7598287ac2718974d6eb84bdbca3330753cc447b8921b0657d6a58e943a3",
+        "side-2.png": "20f708433e6bc5bcc6d4b8438361ab8b3645a02b306724185279a9bd51ad73e6",
+        "side-3.png": "6fb4c3edb88febe8bd13ddf67562efb93e46efaa0a28222c6345cec90a1cc2d4",
+        "side-4.png": "51832f6907327cb9b268e88ce4ac3782433ca28ae352824cb7d1298745c53582",
+        "side-5.png": "4da8573ae2e7b7dc5c87f7cdcfa2ea5cd60f517f2cc5275d988c973b8a7a55f0",
+        "side-6.png": "a04a8c6202292e2ef3d7ae7591e5635a71824bc95221e0b0baf2f49bb533672a",
+        "side-7.png": "911395f5fe25e2c43d579e0aa76e2f83e45c7d48097204a1577aa94d1933cf8d",
+        "side-8.png": "a7ccfa4ed65076312dbcb203876784838e136556ed79f5bf14f710915700a3e7",
+        "side-9.png": "c267fb5ff6257a248058cd3bc9d45f0770ee51b1a5fccd229aec949546bb8033",
+        "side-10.png": "b6336e3fb8b5a907ba6e74dab1c3a51d7e343416d9c045fd499b454f2ac47fee",
+        "side-11.png": "956ebf0e497909a3f2d8c1c85f1419964db80b6e5ef6ffb225f958fce8f63b67",
+        "side-12.png": "8a3dcd71bbb1441576eab7a811dd19311f5f17648f84ca58760ccb9fc557b2db"
+      }
+    }
+  },
+  "cases": [
+    {
+      "case": 1,
+      "position": [
+        20.091504192808458,
+        9.511500373230113,
+        63.092834491327125
+      ],
+      "ground": 5.690499776990681,
+      "count": 28,
+      "maxMetres": 2.0097183471152322e-14,
+      "maxRadians": 0.0008509192741443963,
+      "samples": {
+        "stroke0": {
+          "time": 0,
+          "root": [
+            17.65,
+            5.6905,
+            66.7
+          ],
+          "wrists": [
+            [
+              -0.10999999999999488,
+              -0.3179999999999996,
+              0.36499999999999844
+            ],
+            [
+              0.10999999999998927,
+              -0.2999999999999998,
+              0.350000000000018
+            ]
+          ],
+          "events": [
+            [
+              "fitted",
+              "",
+              0
+            ]
+          ],
+          "leases": 1
+        },
+        "stroke12": {
+          "time": 0.2,
+          "root": [
+            17.65,
+            5.6905,
+            66.7
+          ],
+          "wrists": [
+            [
+              -0.11000000000000767,
+              -0.29994012196237385,
+              0.34999999999999615
+            ],
+            [
+              0.1099999999999891,
+              -0.31794012196237365,
+              0.3649999999999912
+            ]
+          ],
+          "events": [
+            [
+              "fitted",
+              "",
+              0
+            ],
+            [
+              "marker",
+              "right-low",
+              0.2
+            ]
+          ],
+          "leases": 1
+        },
+        "stroke24": {
+          "time": 0.4,
+          "root": [
+            17.65,
+            5.6905,
+            66.7
+          ],
+          "wrists": [
+            [
+              -0.11000000000000038,
+              -0.3178937769692789,
+              0.36499999999999394
+            ],
+            [
+              0.10999999999999543,
+              -0.2998937769692809,
+              0.35000000000000475
+            ]
+          ],
+          "events": [
+            [
+              "fitted",
+              "",
+              0
+            ],
+            [
+              "marker",
+              "right-low",
+              0.2
+            ],
+            [
+              "marker",
+              "left-low",
+              0.4
+            ]
+          ],
+          "leases": 1
+        },
+        "jump": {
+          "time": 1.2,
+          "root": [
+            17.65,
+            5.6905,
+            66.7
+          ],
+          "wrists": [
+            [
+              -0.11000000000000038,
+              -0.31796646531508976,
+              0.36499999999999394
+            ],
+            [
+              0.10999999999998639,
+              -0.29996646531508997,
+              0.35000000000001574
+            ]
+          ],
+          "events": [
+            [
+              "fitted",
+              "",
+              0
+            ],
+            [
+              "marker",
+              "right-low",
+              0.2
+            ],
+            [
+              "marker",
+              "left-low",
+              0.4
+            ],
+            [
+              "marker",
+              "right-low",
+              0.6
+            ],
+            [
+              "marker",
+              "left-low",
+              0.8
+            ],
+            [
+              "marker",
+              "right-low",
+              1
+            ],
+            [
+              "marker",
+              "left-low",
+              1.2
+            ]
+          ],
+          "leases": 1
+        },
+        "stop": {
+          "time": 1.25,
+          "root": [
+            17.65,
+            5.6905,
+            66.7
+          ],
+          "wrists": [
+            [
+              -0.10999999999999921,
+              -0.31516920123383674,
+              0.362656249999999
+            ],
+            [
+              0.109999999999988,
+              -0.30279420123383627,
+              0.35234375000001283
+            ]
+          ],
+          "events": [
+            [
+              "fitted",
+              "",
+              0
+            ],
+            [
+              "marker",
+              "right-low",
+              0.2
+            ],
+            [
+              "marker",
+              "left-low",
+              0.4
+            ],
+            [
+              "marker",
+              "right-low",
+              0.6
+            ],
+            [
+              "marker",
+              "left-low",
+              0.8
+            ],
+            [
+              "marker",
+              "right-low",
+              1
+            ],
+            [
+              "marker",
+              "left-low",
+              1.2
+            ],
+            [
+              "lost",
+              "stop",
+              1.25
+            ],
+            [
+              "cancelled",
+              "stop",
+              1.25
+            ]
+          ],
+          "leases": 0
+        },
+        "base": {
+          "time": 1.35,
+          "root": [
+            17.65,
+            5.6905,
+            66.7
+          ],
+          "wrists": [
+            [
+              -0.28281766497671385,
+              -0.5539916534474756,
+              0.008652317843901969
+            ],
+            [
+              0.25288411300926544,
+              -0.5727464851288921,
+              0.00835287204221391
+            ]
+          ],
+          "events": [
+            [
+              "fitted",
+              "",
+              0
+            ],
+            [
+              "marker",
+              "right-low",
+              0.2
+            ],
+            [
+              "marker",
+              "left-low",
+              0.4
+            ],
+            [
+              "marker",
+              "right-low",
+              0.6
+            ],
+            [
+              "marker",
+              "left-low",
+              0.8
+            ],
+            [
+              "marker",
+              "right-low",
+              1
+            ],
+            [
+              "marker",
+              "left-low",
+              1.2
+            ],
+            [
+              "lost",
+              "stop",
+              1.25
+            ],
+            [
+              "cancelled",
+              "stop",
+              1.25
+            ]
+          ],
+          "leases": 0
+        }
+      },
+      "identicalReplays": 39,
+      "frames": 39
+    },
+    {
+      "case": 2,
+      "position": [
+        20.091504192808458,
+        9.511500373230113,
+        63.092834491327125
+      ],
+      "ground": 5.690499776990681,
+      "count": 44,
+      "maxMetres": 2.864289338439558e-14,
+      "maxRadians": 0.0010315051178403792,
+      "identicalReplays": 90,
+      "frames": 90
+    }
+  ],
+  "warning": "ambient-light-and-occlusion binding TypeError: Illegal invocation"
+}
