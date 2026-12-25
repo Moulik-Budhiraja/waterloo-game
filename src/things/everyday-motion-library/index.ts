@@ -7,10 +7,10 @@ type Asset=ReturnType<typeof readAsset>
 type Level=Awaited<ReturnType<typeof loadLevel>>
 type Variant={id:string,pitch:number,yaw:number,pole:number,peak:number}
 type Recipe={version:number,rig:number,owner:string,family:string,revision:number,units:string,axes:string,
-  bind:{name:string,parent:string,position:number[],inverse:number[]}[],variants:Variant[],role:string,
+  bind:{name:string,parent:string,position:number[],inverse:number[]}[],variants:Variant[],role:string,roles?:string[],loop:boolean,effort?:number,weights?:number[],
   mask:string[],markers:{name:string,time:number}[],keys:number[],targets:number[][],handX:number,poleDown:number,
   observations:{url:string,published:string,accessed:string,sha256:string,fps:number,frames:number[],times:number[],description:string,status:string,inferred?:string}[]}
-type Row={key:string,revision:number,variant:string,clip:string,glb:string,duration:number,bytes:number,
+type Row={role:string,key:string,revision:number,variant:string,clip:string,glb:string,duration:number,bytes:number,
   sha256:string,source:string,recipe:string,seed:number,rig:number,review:{approved:boolean,digest:string}}
 export type Family=Asset & {motion:{version:number,recipe:Recipe,index:Row[]}}
 type Entry={asset:Family,row:Row,variant:Variant}
@@ -36,7 +36,10 @@ export function validateFamily(input:Family){
     valid(m.clone().invert().elements.every((x,i)=>Math.abs(x-b.inverse[i])<1e-5))
     world.set(b.name,m)
   }
-  valid(asset.clips.length===1&&asset.clips[0].id===r.family+'-'+r.role&&asset.clips[0].joint==='root')
+  const roles=r.roles??[r.role]
+  valid(r.family==='hug'?roles.join('/')==='lead/reply'&&!r.loop&&finite(r.weights!,2):roles.length===1)
+  valid(asset.clips.length===roles.length&&roles.every((role,i)=>asset.clips[i].id===r.family+'-'+role&&asset.clips[i].joint==='root'))
+  if(r.effort)valid(r.targets.length===2*r.keys.length&&r.keys.includes(r.effort))
   valid(asset.joints.length===17&&r.bind.every(b=>asset.joints.some(j=>j.id===joint(b.name).slice(7))))
   const duration=r.keys.at(-1)!
   valid(r.keys[0]===0&&duration>0&&r.keys.every((x,i)=>Number.isFinite(x)&&(!i||x>r.keys[i-1])))
@@ -44,16 +47,17 @@ export function validateFamily(input:Family){
   valid(r.markers.length&&r.markers.every((m,i)=>slug.test(m.name)&&m.time>=0&&m.time<=duration&&(!i||m.time>r.markers[i-1].time)))
   valid(r.observations.length&&r.observations.every(o=>o.url.startsWith('https://')&&hash.test(o.sha256)&&o.description&&
     (o.published==='undated'||Number.isFinite(Date.parse(o.published)))&&Number.isFinite(Date.parse(o.accessed))&&
-    (o.status==='measured'||o.status==='inferred'&&o.inferred)&&o.fps>0&&o.frames.length===3&&o.times.length===3&&
+    (o.status==='measured'||o.status==='inferred'&&o.inferred)&&o.fps>0&&o.frames.length>=3&&o.times.length===o.frames.length&&
     o.frames.every((f,i)=>Number.isInteger(f)&&f>=0&&Math.abs(f/o.fps-o.times[i])<1e-6)))
-  valid(index.length===asset.variants.length&&index.length===r.variants.length)
+  valid(index.length===asset.variants.length*roles.length&&asset.variants.length===r.variants.length)
   valid(asset.parts.length===1&&asset.parts[0].status==='decorative'&&!asset.sockets.length)
   return index.map((row,i)=>{
-    const variant=r.variants[i],v=asset.variants[i],f=asset.files[row.glb]
+    const j=Math.floor(i/roles.length),role=roles[i%roles.length]
+    const variant=r.variants[j],v=asset.variants[j],f=asset.files[row.glb]
     valid(variant.id===v.id&&row.variant===v.id&&finite([variant.pitch,variant.yaw,variant.peak,variant.pole],4)&&
       variant.peak>0&&variant.peak<duration&&variant.pole>0)
-    valid(row.key===[r.owner,r.family,v.id,r.role].join('/')&&(!i||row.key>index[i-1].key)&&row.revision===r.revision)
-    valid(row.clip===r.family+'-'+r.role&&row.duration===duration&&row.glb===v.outputs[0]&&row.rig===r.rig&&row.seed===asset.seed)
+    valid(row.role===role&&row.key===[r.owner,r.family,v.id,role].join('/')&&(!i||row.key>index[i-1].key)&&row.revision===r.revision)
+    valid(row.clip===r.family+'-'+role&&row.duration===duration&&row.glb===v.outputs[0]&&row.rig===r.rig&&row.seed===asset.seed)
     valid(row.bytes===f.bytes&&row.sha256===f.sha256&&hash.test(row.source)&&hash.test(row.review.digest))
     for(let l=0;l<3;l++){
       const {downloadBytes,...cost}=costFor(asset,v.id,l,{instance:'motion'},1)
@@ -65,7 +69,8 @@ export function validateFamily(input:Family){
 export function decode(entry:Entry,level:Level){
   const {row,asset:{motion:{recipe:r}}}=entry
   const {scene,animations}=level
-  valid(animations.length===1&&animations[0].name===row.clip&&animations[0].tracks.length===r.mask.length)
+  const clip=animations.find(a=>a.name===row.clip)
+  valid(clip&&animations.length===(r.roles?.length??1)&&clip.tracks.length===r.mask.length)
   let count=0
   scene.traverse(o=>{valid(!('geometry' in o));if(o.name.startsWith('joint__'))count++})
   valid(count===17)
@@ -74,7 +79,7 @@ export function decode(entry:Entry,level:Level){
     valid(o&&(!b.parent||o.parent?.name===joint(b.parent))&&o.position.distanceTo(new V().fromArray(b.position))<1e-6)
   }
   const tracks=r.mask.map(name=>{
-    const track=animations[0].tracks.find(t=>t.name===joint(name)+'.quaternion')
+    const track=clip.tracks.find(t=>t.name===joint(name)+'.quaternion')
     valid(track&&track.getValueSize()===4)
     const {times,values}=track
     valid(times[0]===0&&Math.abs(times.at(-1)!-row.duration)<1e-6&&values.length===4*times.length)
@@ -107,10 +112,10 @@ export function decode(entry:Entry,level:Level){
   }
 }
 type Compile=ReturnType<typeof decode>
-type Load={controller:AbortController,promise:Promise<Compile>,refs:number,free?:()=>void}
+type Load={controller:AbortController,promise:Promise<Map<string,Compile>>,refs:number,free?:()=>void}
 export type Lease=Entry & {compile:Compile,release:()=>void,closed:boolean}
 export function library(loader=loadLevel){
-  const registry=new Map<string,Entry>(),pending=new Map<Entry,Load>()
+  const registry=new Map<string,Entry>(),pending=new Map<Row,Load>()
   const leases=new Set<Lease>()
   function registerFamily(input:Family){
     const entries=validateFamily(input)
@@ -131,19 +136,21 @@ export function library(loader=loadLevel){
     const entry=registry.get(key)
     if(!entry)throw Error('missing')
     if(entry.row.revision!==revision)throw Error('stale')
-    let load=pending.get(entry)
+    const siblings=entry.asset.motion.index.filter(r=>r.glb===entry.row.glb)
+    const file=siblings[0]
+    let load=pending.get(file)
     if(!load){
       const controller=new AbortController()
       const task:Load={controller,refs:0,promise:Promise.resolve().then(async()=>{
         const level=await loader(entry.asset,entry.row.variant,0,controller.signal)
         try{
-          if(pending.get(entry)!==task)throw Error('stale')
-          const result=decode(entry,level)
+          if(pending.get(file)!==task)throw Error('stale')
+          const result=new Map(siblings.map(row=>[row.key,decode({...entry,row},level)]))
           task.free=level.release
           return result
         }catch(e){level.release();throw e}
       })}
-      pending.set(entry,load=task)
+      pending.set(file,load=task)
     }
     const task=load
     task.refs++
@@ -154,7 +161,7 @@ export function library(loader=loadLevel){
         closed=true
         signal.removeEventListener('abort',abort)
         if(!--task.refs){
-          if(pending.get(entry)===task)pending.delete(entry)
+          if(pending.get(file)===task)pending.delete(file)
           task.controller.abort();task.free?.();task.free=undefined
         }
       }
@@ -162,9 +169,9 @@ export function library(loader=loadLevel){
       signal.addEventListener('abort',abort,{once:true})
       task.promise.then(compile=>{
         if(closed)return
-        if(pending.get(entry)!==task){release();reject(Error('stale'));return}
+        if(pending.get(file)!==task){release();reject(Error('stale'));return}
         signal.removeEventListener('abort',abort)
-        const lease={...entry,compile,get closed(){return closed},release(){leases.delete(lease);release()}}
+        const lease={...entry,compile:compile.get(key)!,get closed(){return closed},release(){leases.delete(lease);release()}}
         leases.add(lease);resolve(lease)
       },e=>{release();reject(Error(/invalid|digest/i.test(e.message)?'invalid':'load-failed'))})
     })
@@ -179,3 +186,24 @@ export function library(loader=loadLevel){
 export const {registerFamily,listMotions,prepareMotion,dispose,resources}=library()
 export const describeMotion=(l:Lease)=>l.row
 export const releaseMotion=(l:Lease)=>l.release()
+
+// Do not hand a half-loaded pair to an owner. The caller can invalidate
+// a request generation while a shared download is still in flight.
+export async function prepareRoles(keys:string[],revision:number,signal:AbortSignal,current:()=>boolean|Promise<boolean>=()=>true){
+  const results=await Promise.allSettled(keys.map(key=>prepareMotion(key,revision,signal)))
+  const leases=results.flatMap(r=>r.status==='fulfilled'?[r.value]:[])
+  try{
+    const failed=results.find(r=>r.status==='rejected')
+    if(failed)throw failed.reason
+    if(signal.aborted)throw Error('aborted')
+    if(!await current())throw Error('stale')
+    if(signal.aborted||leases.some(l=>l.closed))throw Error('aborted')
+    const first=leases[0]
+    valid(first&&first.asset.clips.length===leases.length&&leases.every((l,i)=>
+      l.asset===first.asset&&l.row.glb===first.row.glb&&l.row.clip===first.asset.clips[i].id))
+    return leases
+  }catch(error){
+    for(const l of leases)l.release()
+    throw error
+  }
+}

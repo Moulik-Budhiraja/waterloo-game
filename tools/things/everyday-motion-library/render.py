@@ -13,9 +13,20 @@ rig = next(o for o in objects if o.type=='ARMATURE')
 basis = Matrix.Rotation(math.pi/2,4,'X')
 def matrix(values):
     return Matrix([values[i:i+4] for i in range(0,16,4)]).transposed()
+rigs = [rig]
+if config['frames'][0].get('other'):
+    bpy.ops.import_scene.gltf(disable_bone_shape=True, filepath=config['file'])
+    other = next(o for o in s.objects if o.type=='ARMATURE' and o!=rig)
+    root = other
+    while root.parent:
+        root = root.parent
+    root.parent=pivot
+    root.location-=centre
+    rigs.append(other)
 for frame in config['frames']:
-    for b in rig.pose.bones:
-        delta = matrix(frame['pose'][b.name]) @ matrix(config['inverse'][b.name])
+    for rig,role in zip(rigs,['pose','other']):
+      for b in rig.pose.bones:
+        delta = matrix(frame[role][b.name]) @ matrix(frame['inverse'][b.name])
         b.matrix = basis @ delta @ basis.inverted() @ b.bone.matrix_local
         bpy.context.view_layer.update()
     for view,xyz in [('front',(0,5,0)),('side',(5,0,0))]:

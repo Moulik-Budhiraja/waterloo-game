@@ -6,7 +6,7 @@ import {court} from './court.ts'
 export default {
   id:'everyday-motion-library',requires:['character-animation'],
   setup(ctx){
-    ctx.onCleanup(motions.dispose)
+    ctx.onCleanup(()=>{sessions.disposeSessions();motions.dispose()})
     if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))
       ctx.onCleanup(court(ctx))
     return {service:{...motions,...sessions}}

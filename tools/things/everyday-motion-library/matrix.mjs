@@ -1,3 +1,4 @@
+import {paired} from './pair.mjs'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -23,17 +24,21 @@ export async function skin(path='assets/student.glb',build){
   }
   return new Bindings().attach(build??path,1,scene,37)
 }
+export function reviewTimes(d){
+  return [...Array.from({length:Math.ceil(d*30)},(_,i)=>i/30),d]
+}
 export function poses(e,h,scale=1,full=false){
+  const duration=e.row.duration,times=reviewTimes(duration)
   const r=e.asset.motion.recipe
   const {targets}=station(h,r,e.variant.pole,scale,0)
   const sample=e.compile(h)
-  const request={token:'review',mask:masks.upper,rate:1,start:0,kind:'gesture',loop:true,clip:{duration:.4,sample},targets:targets(0)}
+  const request={token:'review',mask:masks.upper,rate:1,start:0,kind:r.family==='typing'?'gesture':'held',loop:true,clip:{duration,sample},targets:targets(0)}
   const first=previewPose(h,request,0,37)
   const {layer}=playLayer(h,request)
   const bounds=new Box3(),frames=[]
   let error=0,angle=0
   try{
-    for(const t of full?[...new Set([...times,...Array.from({length:41},(_,i)=>i/100)])].sort((a,b)=>a-b):times){
+    for(const t of full?[...new Set([...times,e.variant.peak,...Array.from({length:Math.round(duration*100)+1},(_,i)=>i/100)])].sort((a,b)=>a-b):times){
       layer.targets=targets(t)
       applyLayers(h,t);fitLayers(h,t)
       if(layer.ended)throw Error([e.row.key,h.id,t,layer.results.map(a=>a.status)].join(' '))
@@ -42,7 +47,7 @@ export function poses(e,h,scale=1,full=false){
       for(const [n,b] of Object.entries(h.bones)){
         bounds.expandByPoint(new V().setFromMatrixPosition(b.matrixWorld))
         pose[n]=b.matrixWorld.toArray()
-        if(t===0||t===.4)assert(first[n].elements.every((x,i)=>Math.abs(x-pose[n][i])<1e-5))
+        if(t===0||t===duration)assert(first[n].elements.every((x,i)=>Math.abs(x-pose[n][i])<1e-5))
       }
       for(const c of layer.results){
         assert(c.status==='fit')
@@ -52,10 +57,10 @@ export function poses(e,h,scale=1,full=false){
       assert(h.bones.HandL.matrixWorld.elements[12]<h.bones.HandR.matrixWorld.elements[12])
       if(times.includes(t))frames.push({t,pose,contacts:layer.results.map(c=>[c.side,c.status,c.position,c.angle])})
     }
-    const effort=sample(.2),prep=sample(e.variant.peak)
+    const effort=sample(r.effort??.2),prep=sample(e.variant.peak)
     const near=(a,b)=>assert(Math.abs(a-b)<.00001)
-    near(2*Math.asin(effort.Head.y),e.variant.yaw)
-    near(2*Math.asin(effort.Chest.x),-e.variant.pitch)
+    near(2*Math.atan2(effort.Head.y,effort.Head.w),e.variant.yaw)
+    near(2*Math.atan2(effort.Chest.x,effort.Chest.w),-e.variant.pitch-(r.push??0))
     near(Math.abs(2*Math.atan2(prep.Chest.y,prep.Chest.w)),.05)
     return {frames,bounds,error,angle,digest:sha(JSON.stringify(frames))}
   }finally{
@@ -69,11 +74,30 @@ export async function matrix(entries){
   const bodies=new Map()
   for(const f of files)bodies.set(f.name,await skin(f.path))
   for(const build of ['regular','narrow','broad'])bodies.set(build,await skin(undefined,build))
-  for(const e of entries){
+  const twins=new Map()
+  if(entries[0].row.role==='lead'){
+    for(const f of files)twins.set(f.name,await skin(f.path))
+    for(const build of ['regular','narrow','broad'])twins.set(build,await skin(undefined,build))
+  }
+  for(const [index,e] of entries.entries()){
+    if(e.row.role==='reply')continue
+    const replies=[]
     const chosen=e.variant.id.split('-')[1]
     const rows=[]
     for(const [name,h] of bodies){
       if(['regular','narrow','broad'].includes(name)&&name!==chosen)continue
+      if(twins.size){
+        const args=[entries.slice(index,index+2),[h,twins.get(name)]]
+        const pair=paired(...args)
+        let wrap
+        try{wrap=paired(...args,false,true).map(({frames,...result})=>result)}
+        catch(err){
+          if(!err.message.includes('unreachable'))throw err
+          wrap=[err.message,err.message]
+        }
+        pair.forEach(({frames,...result},i)=>(i?replies:rows).push({name,...result,wrap:wrap[i]}))
+        continue
+      }
       let scale=1,result,refusal
       try{result=poses(e,h,scale,true)}catch(err){
         if(!err.message.includes('unreachable'))throw err
@@ -84,6 +108,7 @@ export async function matrix(entries){
       rows.push({name,scale,refusal,...summary})
     }
     table.push({key:e.row.key,rows})
+    if(replies.length)table.push({key:entries[index+1].row.key,rows:replies})
   }
   assert.equal(new Set(table.map(t=>t.rows.find(a=>a.name==='student').digest)).size,entries.length)
   return {files,table}

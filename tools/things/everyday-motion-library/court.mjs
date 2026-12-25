@@ -1,3 +1,4 @@
+import {scenarios} from './scenarios.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
@@ -9,7 +10,7 @@ import {withViewBuild} from '../../build.mjs'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'}}})
 const n=Number(values.case),out=resolve(values.out)
-assert([1,2].includes(n)&&!out.startsWith(process.cwd()+'/'))
+assert([1,2,3,4].includes(n)&&!out.startsWith(process.cwd()+'/'))
 mkdirSync(out)
 const near=(a,b,e=.001)=>assert(Math.abs(a-b)<=e,a+' expected '+b)
 await withViewBuild(out,async root=>{
@@ -79,6 +80,10 @@ await withViewBuild(out,async root=>{
       await page.evaluate(()=>{motionCourt.dispose();walk.characterCourt.resetCourt(1,'speed')})
       await frame(pass+'-ready','CW')
       await page.evaluate(()=>{walk.chase.camera.copy(original);walk.render()})
+      if(n>=3){
+        await scenarios({page,n,pass,save,near})
+        continue
+      }
       await reset()
       if(n===1){
         for(let i=0;i<=24;i++){

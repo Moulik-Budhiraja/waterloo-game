@@ -31,7 +31,7 @@ let child,aborted=false
 for(const sig of ['SIGTERM','SIGINT'])process.on(sig,()=>{aborted=true;child?.kill()})
 async function run(script,args){
   assert(!aborted)
-  child=spawn('blender',['-b','--factory-startup','--offline-mode','--python-exit-code','1','-P',resolve(script),'--',...args],{stdio:'inherit'})
+  child=spawn('blender',['-b','-t','4','--factory-startup','--offline-mode','--python-exit-code','1','-P',resolve(script),'--',...args],{stdio:'inherit'})
   const [code]=await once(child,'exit')
   child=undefined
   assert.equal(code,0,script)

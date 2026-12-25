@@ -11,6 +11,8 @@ export const base='tools/things/everyday-motion-library'
 export function manifest(path,dir){
   const r=read(path+'/recipe.json')
   const inputs=['build.py','recipe.json'].map(name=>({path:path+'/'+name,sha256:sha(fs.readFileSync(path+'/'+name))}))
+  const roles=r.roles??[r.role]
+  if(r.effort)inputs.push({path:base+'/bake.py',sha256:sha(fs.readFileSync(base+'/bake.py'))})
   const source=sha(JSON.stringify(inputs))
   const files={},index=[]
   const variants=r.variants.map(({id})=>{
@@ -26,17 +28,17 @@ export function manifest(path,dir){
       files[name]={bytes:b.length,sha256:sha(b),textureBytes:0,parts:{rig:{triangles:0,colourDraws:0,shadowDraws:0}}}
     }
     const glb=outputs[0],{bytes,sha256}=files[glb]
-    index.push({key:[r.owner,r.family,id,r.role].join('/'),revision:r.revision,variant:id,role:r.role,recipe:inputs[1].path,
-      source,glb,clip:r.family+'-'+r.role,bytes,sha256,duration:r.keys.at(-1),rig:r.rig,seed:r.seed,
+    for(const role of roles)index.push({key:[r.owner,r.family,id,role].join('/'),revision:r.revision,variant:id,role,recipe:inputs[1].path,
+      source,glb,clip:r.family+'-'+role,bytes,sha256,duration:r.keys.at(-1),rig:r.rig,seed:r.seed,
       review:{approved:false,reference:'student',digest:sha(source+sha256)}})
     return {id,tint:{},outputs}
   })
   return {version:1,item:r.owner,model:r.family,reference:'student',origin:'root',seed:r.seed,budget:'body',inputs,
-    sources:r.observations.map(o=>({url:o.url,date:o.accessed,dimensions:[.22,.018,.015]})),variants,files,
+    sources:r.observations.map(o=>({url:o.url,date:o.accessed,dimensions:r.effort?[0,1,2].map(i=>Math.max(...r.targets.map(t=>Math.abs(t[i])))):[.22,.018,.015]})),variants,files,
     levels:[0,1,2].map(()=>({bounds:[.0005,.0005,.0005],maxInstances:100,eligible:true})),
     parts:[{id:'rig',parent:null,slots:['motion'],pivot:[0,0,0],mass:0,anchor:'rigid',status:'decorative',
       reason:'animation data only',shapes:[],intact:'rig',replacement:null}],slots:[{id:'motion'}],sockets:[],
-    clips:[{id:r.family+'-'+r.role,joint:'root'}],joints:r.bind.map(b=>({id:b.name.replace(/([LR])$/,'-$1').toLowerCase()})),
+    clips:roles.map(role=>({id:r.family+'-'+role,joint:'root'})),joints:r.bind.map(b=>({id:b.name.replace(/([LR])$/,'-$1').toLowerCase()})),
     motion:{version:1,recipe:r,index}}
 }
 export async function checked(asset,dir){

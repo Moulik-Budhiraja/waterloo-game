@@ -1,3 +1,4 @@
+import {actions} from './actions.ts'
 import {Box3,Matrix4,SkinnedMesh,Vector3 as V} from 'three'
 import {registerCapture} from '../capture-harness/thing.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -10,7 +11,7 @@ import {startMotion,stopMotion,updateMotion,observeMotion,type Session} from './
 import {corrupt,delayed,lengths} from './probes.ts'
 
 export function court(ctx:Context){
-  const actor=ctx.avatar
+  const actor=ctx.avatar,extra=actions(ctx)
   let session:Session|undefined,time=0,asset:Family,fixture:ReturnType<typeof station>
   let forced={ready:true,eligible:true,blocked:false,revision:1}
   let restore=()=>{}
@@ -87,7 +88,7 @@ export function court(ctx:Context){
     step(t)
     return snapshot()
   }
-  const adapter={reset,advanceTo,snapshot,force:(patch:Partial<typeof forced>)=>Object.assign(forced,patch),
+  const adapter={extra,reset,advanceTo,snapshot,force:(patch:Partial<typeof forced>)=>Object.assign(forced,patch),
     list:()=>listMotions().map(row=>row.variant),lengths,corrupt:()=>corrupt(asset),
     race:(both:boolean)=>delayed(asset,both),
     send(command:string){
@@ -98,5 +99,5 @@ export function court(ctx:Context){
   const host=window as Window & {motionCourt?:typeof adapter}
   host.motionCourt=adapter
   const unregister=registerCapture('everyday-motion-library',{observe:()=>session?snapshot():null})
-  return ()=>{clear();unregister();delete host.motionCourt}
+  return ()=>{extra.clear();clear();unregister();delete host.motionCourt}
 }
