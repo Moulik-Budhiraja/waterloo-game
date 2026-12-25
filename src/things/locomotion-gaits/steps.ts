@@ -1,3 +1,4 @@
+import {span,smooth,type Arc} from './steering.ts'
 import type {Side} from '../character-animation/rig.ts'
 import type {StepPlan} from '../character-animation/feet.ts'
 import type {library} from './clips.ts'
@@ -7,6 +8,10 @@ export class Steps {
   feet={L:rest(),R:rest()}
   state='idle'
   next:Side='R'
+  direction=[1,0,0,0]
+  arc?:Arc
+  look=0
+  pivot?:{side:Side,tick:number,from:number,angle:number,lag:number,transfer?:number}
   private start=0
   private distance=0
   private first=true
@@ -34,7 +39,12 @@ export class Steps {
     }
     if(!d)return
     const row=this.clips.profile(speed)
+    const [,right,back,left]=this.direction
+    row.span=span(speed,this.direction[0],row.span)
+    const lateral=right+left
+    const sideways=lateral*(row.i===0?1-row.t:0)
     if(!this.age){
+      if(lateral>=.5-1e-9)this.next=right>left?'R':'L'
       this.start=cycle-d/row.span
       this.released[this.next]=this.start
     }
@@ -49,7 +59,10 @@ export class Steps {
       this.mark=this.first?cycle:this.mark+.5
       this.first=false
       this.at[plant]=this.mark
-      this.stance[plant]=row.stance
+      // A closing shoe starts below the hip, leaving less reach behind it.
+      const closing=plant==='R'?left:right
+      const reach=closing>.2?.35:lateral>.8?.49:1
+      this.stance[plant]=Math.min(row.stance,reach,lateral>.2?.78/row.span:1)
       this.next=plant==='R'?'L':'R'
     }
     this.state=this.brake?'brake':this.first?'start':'travel'
@@ -59,28 +72,76 @@ export class Steps {
       const initial=this.first?s!==this.next:!this.stance[s]
       const age=cycle-this.at[s]
       const planted=s===plant||foot.planted&&(initial?this.distance<.33:age<this.stance[s])
-      const travel=Math.min(.405,row.span*row.stance*.46,speed*.31)
+      const outward=s==='R'?right:left
+      const travel=Math.min(.405,row.span*row.stance*.46,speed*.31)*(1-sideways)
+        +Math.min(1,speed/1.4)*(row.i===0?1-row.t:0)*(.39*outward-.075*(lateral-outward))
+      const reverse=back>=.5-1e-9
       if(planted){
         const u=initial?.5:age/this.stance[s]
         this.feet[s]={planted,u,travel:initial?0:travel-age*row.span,lift:0,
-          roll:.175*(1-ease(u/.22))-.43*ease((u-.74)/.26)}
+          pivot:reverse?(u<.22?1:0):undefined,
+          roll:(reverse?-1:1)*(.175*(1-ease(u/.22))-.43*ease((u-.74)/.26))}
       }else{
         if(foot.planted)this.released[s]=cycle
         const opening=this.first&&s===this.next
         const end=this.mark+(s===this.next?.5:1)
         const u=opening?entry:this.first?0:Math.min(1,(cycle-this.released[s])/Math.max(.001,end-this.released[s]))
         const wave=Math.sin(Math.PI*u),gain=1-ease(this.brake/24)
-        this.feet[s]={planted,u,travel:travel*((opening?0:-1)+(opening?1:2)*ease(u))*gain,
-          lift:wave*row.lift*(opening?.5:1)*gain,roll:opening?0:(-.43-.24*wave+.605*ease((u-.49)/.51))*gain}
+        this.feet[s]={planted,u,travel:(opening?travel*ease(u):
+            (-Math.abs(travel)*(1-sideways)-.33*sideways)*(1-ease(u))+travel*ease(u))*gain,
+          lift:wave*row.lift*(opening?.5:1)*gain,roll:opening?0:(reverse?-1:1)*(-.43-.24*wave+.605*ease((u-.49)/.51))*gain}
       }
     }
     return plant
+  }
+  redirect(heading:number,speed:number){
+    const p=this.pivot!
+    const s=p.side
+    this.state='pivot'
+    // Load the opening shoe at the zero crossing, then bring the
+    // previous support around it instead of winding up both legs.
+    if(!p.transfer){
+      if(!speed){p.transfer=p.tick;this.next=s==='R'?'L':'R'}
+      const u=smooth(p.transfer?1:Math.min(.98,p.tick/24))
+      this.feet[s]={...rest(),planted:!!p.transfer,lift:.09*Math.sin(Math.PI*u),
+        yaw:p.from+p.angle*.54*u}
+    }
+    const u=p.transfer===undefined?Math.min(1,p.tick/24):1+(p.tick-p.transfer)/36
+    const displayed=p.from+p.angle*(u<=1?.5*smooth(u):.5+.5*smooth(u-1))
+    p.lag=displayed-heading
+    this.look=-p.lag*.4
+  }
+  stationary(arc:Arc){
+    this.state='turn'
+    this.arc=arc
+    const u=arc.tick/arc.ticks
+    for(const s of ['L','R'] as const){
+      const v=Math.min(1,Math.max(0,2*u-(s===arc.side?0:1)))
+      this.feet[s]={...rest(),planted:v===0||v===1,u:v,lift:.075*Math.sin(Math.PI*v),
+        yaw:arc.from+(arc.to-arc.from)*smooth(v)}
+    }
+    this.look=(arc.to-arc.from)*(smooth(3*u)-smooth(u))*.55
   }
   pose(){
     if(!this.age&&this.weight){
       this.clips.pose(this.rate,2,1,this.weight)
     }else if(this.weight)this.clips.pose(this.rate,this.brake?2:this.first&&this.age?1:0,
       this.brake?Math.min(1,this.brake/24):this.phase,this.weight)
+    const a=this.arc
+    if(a)this.clips.layer(a.side==='R'?3:4,a.tick/a.ticks,.75)
+    else if(this.pivot)this.clips.layer(this.pivot.side==='R'?5:6,this.pivot.tick/60,.8)
+    else if(this.age){
+      const row=this.clips.profile(this.rate)
+      const walk=this.weight*(row.i?0:1-row.t)
+      let remaining=1
+      for(let i=3;i>0;i--){
+        const w=this.direction[i]*walk
+        if(w)this.clips.layer(i-1,this.phase,w/remaining)
+        remaining-=w
+      }
+    }
+    if(this.pivot)this.clips.hips(this.pivot.lag)
+    if(this.look)this.clips.look(this.look)
     return this.feet
   }
 }

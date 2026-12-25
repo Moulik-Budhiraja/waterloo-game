@@ -38,7 +38,7 @@ function solve(thigh:Bone,shin:Bone,foot:Bone,target:V,q:Quaternion,pole:V,scale
   foot.quaternion.copy(rotation(shin).invert().multiply(q))
   foot.updateWorldMatrix(true,false)
 }
-export type StepPlan={planted:boolean,u:number,travel:number,lift:number,roll:number}
+export type StepPlan={yaw?:number,pivot?:number,planted:boolean,u:number,travel:number,lift:number,roll:number}
 export class Feet {
   gaitDirection?:V
   gait?:()=>Record<Side,StepPlan>|undefined
@@ -124,22 +124,23 @@ export class Feet {
       const u=plan?.u??swing??(planted?phase/stance:(phase-stance)/(1-stance))
       const stride=lerp(.407,.45,p.running),span=lerp(1.62,3.79,p.running)
       const travel=planted?stride-phase*span:lerp(stride-stance*span,stride,smooth(0,1,u))
-      const side=new V(sign*(plan?.106:.109),0,plan?0:.008).multiplyScalar(scale).applyQuaternion(group.quaternion)
+      const basis=plan?.yaw===undefined?group.quaternion:new Quaternion().setFromAxisAngle(up,plan.yaw)
+      const side=new V(sign*(plan?.106:.109),0,plan?0:.008).multiplyScalar(scale).applyQuaternion(basis)
       const center=root.clone().add(side).addScaledVector(direction,plan?.travel??travel*p.moving*scale*entry)
       const roll=plan?.roll??entry*p.moving*(planted?.175*(1-smooth(0,.22,u))-.43*smooth(.74,1,u):-.43-.24*Math.sin(u*Math.PI)+.605*smooth(.49,.95,u))
       const pitch=new Quaternion().setFromAxisAngle(across,roll)
       const lift=plan?.lift??(planted?0:entry*Math.sin(u*Math.PI)*(.13+.32*p.running))
       const local=sole.map(z=>new V(sign*.004,-.094,z).multiplyScalar(scale))
-      const pivot=(plan?plan.roll>0:p.moving&&u<.22)?0:1
+      const pivot=plan?.pivot??((plan?plan.roll>0:p.moving&&u<.22)?0:1)
       let lock=this.locks[s]
       if(!planted){release(s,'swing');lock=undefined}
-      const heading=lock?.heading??forward
+      const heading=lock?.heading??new V(0,0,-1).applyQuaternion(basis)
       const frame=(normal:V)=>{
         const z=heading.clone().negate().projectOnPlane(normal).normalize()
         return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new V().crossVectors(normal,z),normal,z)).multiply(pitch)
       }
       let q:Quaternion
-      const anchor=center.clone().add(new V(0,0,sole[pivot]*scale).applyQuaternion(group.quaternion))
+      const anchor=center.clone().add(new V(0,0,sole[pivot]*scale).applyQuaternion(basis))
       let hit=lock&&!this.support?undefined:probe(anchor.x,anchor.z,s)
       if(lock&&!this.support){anchor.copy(lock.point);hit=probe(anchor.x,anchor.z,s)}
       else if(lock&&hit){
@@ -192,7 +193,7 @@ export class Feet {
       const correction=target.y+Math.sqrt(Math.max(0,max*max-horizontal))-start.y
       if(planted&&correction<-.130001){release(s,'reach');return}
       if(planted&&!lock){
-        lock=this.locks[s]={point:this.support?anchor.clone().applyMatrix4(h.frame.clone().invert()):anchor.clone(),part:h.part,revision:h.revision,level:h.level,time:t,pivot,heading:forward}
+        lock=this.locks[s]={point:this.support?anchor.clone().applyMatrix4(h.frame.clone().invert()):anchor.clone(),part:h.part,revision:h.revision,level:h.level,time:t,pivot,heading}
         change('plant',s,lock,'support')
       }
       if(planted)this.planted[s]={target,q}

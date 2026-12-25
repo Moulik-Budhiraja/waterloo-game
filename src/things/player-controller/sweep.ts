@@ -160,7 +160,7 @@ function path(p:Walker,phys:Physics,service:PhysicsService,move:Vector,q:Floor|u
   return {hits,dest,drop}
 }
 
-export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,floor?:Floor,shape:Posture=capsule,acceleration=1,stride?:(speed:number)=>number){
+export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,floor?:Floor,shape:Posture=capsule,acceleration=1,stride?:(speed:number,move:Vector,heading:number)=>number){
   let cycles=0,driven=0,metres=0,attempt={x:0,z:0}
   let time=h,distance=0,v={x:p.vx,z:p.vz},lost=false
   const planes:Vector[]=[],contacts:Contact[]=[]
@@ -191,7 +191,7 @@ export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,
     if(stride&&accepted){
       const t=first?hitTime(start,end,horizontal(first),f):1
       const at={x:start.x+(end.x-start.x)*t,z:start.z+(end.z-start.z)*t}
-      cycles+=accepted/stride(length(at))
+      cycles+=accepted/stride(length(at),bounded,p.heading)
       if(dot(bounded,target)>0&&dot(start,target)>=-1e-12){
         driven+=duration*t
         metres+=length(bounded)*f

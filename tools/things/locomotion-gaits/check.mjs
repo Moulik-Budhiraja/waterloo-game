@@ -8,7 +8,7 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
 const [, ,milestone,destination]=process.argv
-assert(milestone==='1'&&destination&&isAbsolute(destination),'Pass 1 and an absolute output directory')
+assert(['1','2'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1 or 2 and an absolute output directory')
 const out=resolve(destination)
 assert(!(out+sep).startsWith(resolve('.')+sep),'Output must be outside source')
 mkdirSync(out,{recursive:true})
@@ -100,6 +100,111 @@ await withViewBuild(out,async root=>{
         return {last,markers:walk.gaitTest.markers().map(e=>[e.type,e.side]),plants:a.filter(r=>r.strike).map(r=>[r.tick,r.side]),locks:walk.controllerTest.shoes(true)}
       })
       const stick=(v,x=0)=>page.evaluate(([v,x])=>walk.controllerTest.signal(v,x),[v,x])
+      if(milestone==='2'){
+        const aim=yaw=>page.evaluate(y=>y===null?walk.gaitTest.clearAim('aim-mode',1):walk.gaitTest.setAim('aim-mode',1,y),yaw)
+        const camera=yaw=>page.evaluate(y=>walk.chase.place(y,.18),yaw)
+        const trace=()=>page.evaluate(()=>walk.gaitTest.trace())
+        const angle=(a,b)=>near(Math.atan2(Math.sin(a-b),Math.cos(a-b)),0,Math.PI/180)
+        for(const pivot of [false,true]){
+          const id=pivot?'pivot':'reverse'
+          await reset(id);await down('w');near((await advance(1)).d,1.19)
+          if(pivot)await camera(Math.PI)
+          else{await up('w');await down('s')}
+          const stop=await advance(.2)
+          await snap(id+'-load')
+          const out=await advance(.3),r=(await state()).last
+          await snap(id+'-entry')
+          await up(pivot?'w':'s')
+          const end=await advance(.4)
+          save(id,{stop:stop.d,out:out.d,velocity:out.vz,heading:r.heading,direction:r.direction,end:end.d,markers:(await state()).markers})
+          near(stop.d,1.33);near(stop.speed,0);near(out.d,1.12);near(out.vz,1.4);near(end.d,.98)
+          angle(r.heading,pivot?Math.PI:0)
+          if(!pivot)near(r.direction[2],1)
+        }
+        await reset('opposed');await down('w','s');near((await advance(1)).d,0);await up('w','s')
+        assert.equal((await state()).plants.length,0)
+        for(const [id,keys,x,z] of [['east',['d'],1,0],['west',['a'],-1,0],['back',['s'],0,1],
+          ['diagonal',['s','d'],Math.SQRT1_2,Math.SQRT1_2],['release',['d'],1,0]]){
+          await reset(id)
+          assert(await aim(0))
+          await down(...keys)
+          await advance(.3);await snap(id+'-entry')
+          const first=(await state()).last
+          await advance(.2)
+          if(id==='release')assert(await aim(null))
+          await advance(.5);await up(...keys)
+          const r=(await state()).last
+          await snap(id+'-stride')
+          const end=await advance(.4)
+          await aim(null)
+          const a=await trace()
+          save(id,{x:end.x,z:-end.d,heading:r.heading,first:first.side,pivot:first.pivot,weights:first.direction,plants:(await state()).plants,markers:(await state()).markers})
+          near(end.x,x*1.33);near(-end.d,z*1.33);angle(r.heading,id==='release'?-Math.PI/2:0)
+          assert(!a.some(r=>r.side&&!r.strike))
+          assert.equal(first.side,x<0?'L':'R')
+          assert.equal(a.filter((v,i)=>v.state==='start'&&a[i-1]?.state!=='start').length,1)
+          if(id==='back')assert.equal(first.pivot,1)
+          if(id==='diagonal'){near(first.direction[1],.5);near(first.direction[2],.5)}
+        }
+        for(const [id,degrees] of [['quarter',90],['orbit',0],['threshold',30],['half',180],['interrupt',90],['left',-45]]){
+          await reset(id)
+          const yaw=-degrees*Math.PI/180
+          await camera(yaw||-Math.PI/2)
+          if(degrees)assert(await aim(yaw))
+          await advance(.1);await snap(id+'-open')
+          if(id==='interrupt'){
+            await down('w')
+            const start=await advance(1/60)
+            assert(start.x>0)
+            const end=await advance(17/60)
+            await up('w');await aim(null);await advance(.4)
+            near(end.x,.21);save(id,{first:start.x,end:end.x})
+            continue
+          }
+          const end=await advance(.9)
+          await snap(id+'-end')
+          const a=await trace(),ticks=a.filter(v=>v.turn).length
+          const r=(await state())
+          await aim(null);await advance(.4)
+          save(id,{ticks,heading:r.last.heading,markers:r.markers,feet:r.locks})
+          near(end.phase,0);near(end.x,0);near(end.d,0);assert.equal(r.plants.length,0)
+          assert.equal(ticks,Math.abs(degrees)>30?Math.abs(degrees)*.6:0)
+          angle(r.last.heading,ticks?yaw:0)
+          if(id==='quarter'){
+            assert.deepEqual(a[0].loaded.map(l=>l.side),['L'])
+            assert.equal(a[26].loaded.length,2)
+            assert.equal(a[53].loaded.length,2)
+          }
+        }
+        await reset('owner')
+        assert(await aim(-Math.PI/2))
+        assert.deepEqual(await page.evaluate(()=>[
+          walk.gaitTest.setAim('aim-mode',2,0),walk.gaitTest.clearAim('aim-mode',2),
+          walk.gaitTest.setAim('other',1,0),walk.gaitTest.setAim('aim-mode',1,null)
+        ]),[false,false,false,true])
+        await advance(.1)
+        const pending=(await state()).last
+        angle(pending.aim,-Math.PI/2)
+        await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+        await advance(.4)
+        const cancelled=(await state()).last
+        assert.equal(cancelled.aim,null);assert.equal(cancelled.turn,null)
+        angle(cancelled.heading,pending.heading)
+        await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+        save('owner',{aim:pending.aim,cancelled:cancelled.heading})
+        await reset('mouse')
+        await page.mouse.move(480,300);await page.mouse.down({button:'right'})
+        await down('Shift','d')
+        await advance(.3)
+        const hold=(await state()).last
+        await page.mouse.up({button:'right'});await advance(.3)
+        const released=(await state()).last
+        await up('Shift','d')
+        save('mouse',{aim:hold.aim,speed:hold.speed,released:released.aim,free:released.speed})
+        assert.equal(hold.aim,0);near(hold.speed,1.4);assert.equal(released.aim,null);near(released.speed,7)
+        assert.deepEqual(errors,[])
+        return
+      }
       for(const [id,m,speed] of [['walk',null,1.4],['shift',null,7],['quarter',.25,1.4],['jog',.5,3],['run',.91,5.8],['sprint',1,7]]){
         for(const hold of m?[1,1.5]:[1]){
           const name=id+hold

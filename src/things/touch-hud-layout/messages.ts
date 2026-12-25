@@ -5,6 +5,7 @@ function control<const K extends string>(key:K,en:string,fr:string){
     channel:'interface',params:{},'en-CA':en,'fr-CA':fr,status:'translated'} as const satisfies Row
 }
 export const touchMessages=[
+  control('aim.name','Hold to aim','Maintenir pour viser'),
   control('sprint.name','Sprint','Sprinter'),
   control('grab.name','Grab','S’agripper'),
   control('dive.name','Dive','Plonger'),

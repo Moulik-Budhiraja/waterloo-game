@@ -42,8 +42,9 @@ def append(data, kind, **extra):
     binary.extend(payload)
     return len(accessors)-1
 
-for name,speed,period,span,stance,lean,elbow,lift in r['tracks']:
-    for mode,duration in [('cycle',period),('start',.30),('stop',.20)]:
+directions = [('right',1.1),('back',1.1),('left',1.1),('turn-r',.45),('turn-l',.45),('pivot-r',.5),('pivot-l',.5)]
+for name,speed,period,span,stance,lean,elbow,lift in r['tracks']+[[n,1,d,d,.575,4,25,.13] for n,d in directions]:
+    for mode,duration in [('cycle',period)] if (name,period) in directions else [('cycle',period),('start',.30),('stop',.20)]:
         action = dict(channels=[],samplers=[],name=name+'-'+mode)
         clips.append(action)
         times = sorted({i/32 for i in range(33)}|{stance,(stance+.5)%1})
@@ -68,7 +69,27 @@ for name,speed,period,span,stance,lean,elbow,lift in r['tracks']:
                 pose['Foot'+side] = -pose['Thigh'+side]-pose['Shin'+side]
             for n,x in pose.items():
                 obj=joints[n]
-                obj.rotation_quaternion=Q((1,0,0),x)
+                q=Q((1,0,0),x)
+                if name in ('right','left','back'):
+                    if n.startswith(('Thigh','Shin','Foot')):
+                        if name=='back' and n.startswith('Thigh'):
+                            q=Q((1,0,0),x-.90*math.cos(2*math.pi*(u+(.5 if n.endswith('R') else 0))))
+                        elif name!='back' and n.startswith('Thigh'):
+                            sign=1 if name=='right' else -1
+                            q=Q((0,0,1),sign*(1 if n.endswith('R') else -1)*.34*math.sin(math.pi*u)**2) @ Q((1,0,0),x*.35)
+                elif name.startswith(('turn','pivot')):
+                    sign=-1 if name.endswith('r') else 1
+                    lead=math.sin(math.pi*u)
+                    a=u if n.lower().endswith(name[-1]) else u-.5
+                    knee=max(0,math.sin(2*math.pi*a))
+                    bend=.18+.42*knee
+                    if n in ('Head','Spine'):
+                        q=Q((0,1,0),sign*lead*(.23 if n=='Head' else .16))
+                    elif n.startswith('Thigh'): q=Q((1,0,0),bend*.55)
+                    elif n.startswith('Shin'): q=Q((1,0,0),-bend)
+                    elif n.startswith('Foot'): q=Q((1,0,0),bend*.45)
+                    else: q=Q((1,0,0),x*.4*lead)
+                obj.rotation_quaternion=q
                 obj.keyframe_insert('rotation_quaternion',frame=i)
         def curves(obj):
             return obj.animation_data.action.layers[0].strips[0].channelbags[0].fcurves

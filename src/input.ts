@@ -41,6 +41,7 @@ export class Controls {
     return {x:dx/d,y:-dy/d}
   }
   pad?:()=>[number,number]
+  aimHold?:(held:boolean)=>void
   padReset?:()=>void
   touching=false
   stickX=0;stickY=0
@@ -113,6 +114,7 @@ export class Controls {
       try{a.requestPointerLock()?.catch(()=>{if(pending===attempt)reject()})}catch{reject()}
     }
     a.addEventListener('mousedown',e=>{
+      if(!suppress&&active()&&e.button===2)this.aimHold?.(true)
       if(suppress||!active()||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
       const reacquire=free
       lock()
@@ -123,10 +125,14 @@ export class Controls {
       }
     })
     window.addEventListener('mouseup',e=>{
+      if(e.button===2)this.aimHold?.(false)
       if(e.button===0&&mouseHeld){mouseHeld=false;this.arbitration?.edge('primary',false,'Mouse0','mouse')}
     })
     window.addEventListener('focus',()=>{focused=true})
     window.addEventListener('pageshow',()=>{focused=true})
+    for(const event of ['pointercancel','lostpointercapture'] as const)
+      document.addEventListener(event,e=>{if(e.pointerType==='mouse')this.aimHold?.(false)})
+    document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement)this.aimHold?.(false)})
     window.addEventListener('pagehide',()=>this.clear())
     this.release=()=>{
       entered=owned=mouseHeld=false

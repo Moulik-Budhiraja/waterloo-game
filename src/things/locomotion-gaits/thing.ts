@@ -5,6 +5,10 @@ import {loadLevel,readAsset} from '../asset-pipeline/index.ts'
 import type {PlayerController,MotionEvent} from '../player-controller/controller.ts'
 import {library} from './clips.ts'
 import {demand,pad} from './drive.ts'
+import {bearing,smooth,span,turn,weights} from './steering.ts'
+import {wrap} from '../../geo.ts'
+import type {TouchLayout} from '../touch-hud-layout/thing.ts'
+import {ref} from '../localized-text-system/index.ts'
 import {Steps} from './steps.ts'
 import {readers as environment} from '../environment-state/thing.ts'
 import {finishPose} from '../character-animation/thing.ts'
@@ -18,7 +22,61 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
   const warn=(key:string,error:unknown)=>{
     if(!warnings.has(key)){warnings.add(key);console.warn('locomotion-gaits',key,error)}
   }
-  function target(input:Readonly<Input>){
+  let held=false,release=0,releaseFrom=0
+  let aimOwner:{token:unknown,yaw:number,generation:number}|undefined
+  const available=()=>!controls.blocked&&!controls.suspended&&!controls.activity?.read().focus&&controls.permits('move')&&controls.permits('look')
+  function setAim(owner:string,token:unknown,yaw:number|null){
+    if(owner!=='aim-mode'||token==null||aimOwner&&aimOwner.token!==token||yaw!==null&&!Number.isFinite(yaw))return false
+    aimOwner={token,yaw:yaw??aimOwner?.yaw??p.heading,generation:controller.generation}
+    held=false
+    return true
+  }
+  function clearAim(owner:string,token:unknown){
+    if(owner!=='aim-mode'||!aimOwner||aimOwner.token!==token)return false
+    aimOwner=undefined
+    return true
+  }
+  controls.aimHold=on=>{held=on&&available()&&!aimOwner}
+  const button=ctx.get<TouchLayout>('touch-hud-layout').register('locomotion-gaits',{
+    id:'aim',role:'auxiliary',mode:'extension',name:ref('touch-hud-layout.aim.name'),mark:'aim',binding:'Mouse2',
+    input:e=>controls.aimHold?.(e.pressed)
+  })
+  button.publish(1,{active:true,enabled:true})
+  ctx.onCleanup(()=>{button.remove();controls.aimHold=undefined})
+  function target(input:Readonly<Input>,yaw:number,current:number){
+    const aim=(held||aimOwner)&&available()&&generation===controller.generation?
+      (aimOwner?.generation===generation?aimOwner.yaw:held?yaw:null):null
+    const action=ctx.people.encounters.swing?.yaw
+    const sameInput=last&&last.request.forward===input.forward&&last.request.right===input.right
+    const moving=Math.hypot(input.forward,input.right)>.075
+    const arc=aim!==null&&!moving&&!p.speed&&p.grounded&&action===undefined?turn(steps.arc,current,aim,steps.next):undefined
+    // Preview both landings before releasing an anchor. A rejected arc
+    // stays quiet until the desired bearing or the supporting part changes.
+    const probe=avatar.feet.support?.probe
+    let turnBlocked=false
+    if(arc?.tick===1&&probe){
+      const floor=controller.readMotion().floor
+      turnBlocked=last?.state==='turn-blocked'&&last.aim===aim&&
+        last.floor?.part===floor?.part&&last.floor?.revision===floor?.revision
+      if(!turnBlocked)turnBlocked=sides.some(side=>{
+        const lateral=side==='R'?.106:-.106
+        return [.074,-.204].some(z=>{
+          const c=Math.cos(arc.to),s=Math.sin(arc.to)
+          const hit=probe(p.x+lateral*c+z*s,p.z-lateral*s+z*c,side)
+          return !hit||hit.blocked||Math.abs(hit.height-p.y)>.25
+        })
+      })
+    }
+    let heading=action
+    if(heading===undefined&&aim!==null){
+      heading=arc&&!turnBlocked?bearing(arc):moving?current+wrap(aim-current)*(1-Math.exp(-16/120)):current
+    }else if(heading===undefined&&moving&&(release&&sameInput||last?.aim!=null)){
+      const travel=yaw+Math.atan2(-input.right,input.forward)
+      const from=last?.aim!=null?current:releaseFrom
+      heading=from+wrap(travel-from)*smooth((release+1)/22)
+    }else if(heading===undefined&&moving&&input.facing!==undefined&&Math.abs(wrap(input.facing-current))>Math.PI-1e-8){
+      heading=current+(steps.next==='R'?-1:1)*Math.PI*(1-Math.exp(-16/120))
+    }
     const request=Object.freeze(demand(input))
     let limit=Infinity,owner:string|null=null
     for(const [id,reader] of [...readers].sort(([a],[b])=>a<b?-1:1)){
@@ -29,7 +87,8 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
         if(v<limit){limit=v;owner=id}
       }catch(error){warn(id,error)}
     }
-    return {...request,limit,owner}
+    if(aim!==null&&limit>1.4){limit=1.4;owner='aim-mode'}
+    return {...request,limit,owner,aim,heading,turnBlocked}
   }
   function registerSpeedLimit(id:string,reader:Reader){
     if(!id||readers.has(id))throw Error('Duplicate speed limit')
@@ -37,7 +96,7 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
     return ()=>{if(readers.get(id)===reader)readers.delete(id)}
   }
   let neutral=false,hardware:[number,number]|undefined
-  controls.padReset=()=>{neutral=true;hardware=undefined}
+  controls.padReset=()=>{held=false;aimOwner=undefined;release=0;neutral=true;hardware=undefined}
   controls.pad=()=>{
     const device=hardware?undefined:Array.from(navigator.getGamepads?.()??[]).find(g=>g?.connected&&g.mapping==='standard')
     const axes=hardware??device?.axes
@@ -47,7 +106,7 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
   }
   let steps=new Steps(clips),generation=controller.generation,enabled=true,active=true
   const install=()=>controller.bindGaits('locomotion-gaits',{walk:1.4,run:5.8,walkSpan:1.54,runSpan:4.06,
-    target,stride:v=>clips.profile(v).span})
+    target,stride:(v,m,h)=>span(v,weights(m.x,m.z,h)[0],clips.profile(v).span)})
   let unbind=install()
   sound.gaitActor=p
   avatar.feet.gait=()=>enabled&&active&&!body.released&&avatar.body===body&&generation===controller.generation?steps.pose():undefined
@@ -64,7 +123,32 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
       const direction=avatar.feet.gaitDirection??=new Vector3()
       direction.set(a.relative[0],0,a.relative[2])
     }
+    const aim=r.aim??null
+    const moving=Math.hypot(r.input.right,r.input.forward)>.075
+    if(!active||(held||aimOwner)&&!available()||aimOwner&&aimOwner.generation!==generation){held=false;aimOwner=undefined}
+    if(!moving||!active||aim!==null||release&&last&&
+      (last.request.forward!==r.input.forward||last.request.right!==r.input.right)){release=0}
+    else if(last?.aim!=null||release){
+      if(!release)releaseFrom=e.before.heading
+      release=Math.min(22,release+1)
+    }
+    steps.arc=active&&!r.turnBlocked&&aim!==null&&!moving&&!a.speed&&!ctx.people.encounters.swing?
+      turn(steps.arc,e.before.heading,aim,steps.next):undefined
+    steps.look=aim===null?0:Math.max(-Math.PI/6,Math.min(Math.PI/6,wrap(aim-a.heading)))
+    if(a.speed)steps.direction=weights(a.relative[0],a.relative[2],a.heading)
+    if(!active||!moving||aim!==null)steps.pivot=undefined
+    else if(steps.pivot){
+      const pivot=steps.pivot
+      if(++pivot.tick>60||Math.abs(wrap((r.input.facing??a.heading)-pivot.from-pivot.angle))>.1)
+        steps.pivot=undefined
+    }else if(e.before.speed&&r.input.facing!==undefined&&Math.abs(wrap(a.heading-e.before.heading))>.30){
+      const from=e.before.heading,delta=wrap(r.input.facing-from)
+      const angle=Math.abs(delta)>Math.PI-1e-8?Math.sign(a.heading-from)*Math.PI:delta
+      steps.pivot={side:steps.next,tick:1,from,angle,lag:0}
+    }
     const side=active?steps.advance(a.speed,a.phase,a.stride,r.goal):undefined
+    if(steps.arc)steps.stationary(steps.arc)
+    if(steps.pivot)steps.redirect(a.heading,a.speed)
     // Resolve the loaded pivot on the committed root even between presentation frames.
     const transition=active&&sides.some(s=>!!avatar.feet.locks[s]!==steps.feet[s].planted)
     if(side||transition){
@@ -91,9 +175,9 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
     return Object.freeze({...a,tick:a.step,time:e.time,request:r.input,magnitude:Math.min(1,Math.hypot(r.input.right,r.input.forward)),
       sprint:r.sprint,driveSeconds:seconds,driveMetres:metres,runningMetres:r.goal>=5.8?metres:0,
       sprintSeconds:sprint?seconds:0,sprintMetres:sprint?metres:0,
-      limit:r.cap,limitOwner:r.owner,target:r.goal,uncapped:r.speed,attempt:e.attempt,aim:null,
+      limit:r.cap,limitOwner:r.owner,target:r.goal,uncapped:r.speed,attempt:e.attempt,aim,direction:Object.freeze(steps.direction),turn:steps.arc??null,
       track:a.speed?row.name:'idle',weights:Object.freeze([0,1,2,3].map(i=>i===row.i?1-row.t:i===row.j?row.t:0)),
-      state:active?steps.state:'suspended',support:a.floor,side:side??null,pivot:lock?.pivot??null,
+      state:!active?'suspended':r.turnBlocked?'turn-blocked':steps.state,support:a.floor,side:side??null,pivot:lock?.pivot??null,
       loaded:contacts,next:steps.next,strike:!!lock,cancellation:active?null:a.owner})
   }
   type Record=ReturnType<typeof resolve>
@@ -114,11 +198,11 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
     steps=new Steps(clips);generation=controller.generation;active=true
     avatar.feet.reset();avatar.pose(p,()=>p.y)
   }
-  const service={readGait:()=>generation===controller.generation?last:undefined,registerSpeedLimit,subscribeResolved(fn:(r:Record)=>void){
+  const service={setAim,clearAim,readGait:()=>generation===controller.generation?last:undefined,registerSpeedLimit,subscribeResolved(fn:(r:Record)=>void){
     listeners.add(fn);return ()=>{listeners.delete(fn)}
   }}
   if(qa)gaitTests.set(p,{ready:true,reset,trace:()=>trace,markers:()=>markers,read:service.readGait,
-    owner:registerSpeedLimit,legacy(on:boolean){
+    setAim,clearAim,owner:registerSpeedLimit,legacy(on:boolean){
       if(on!==enabled)return
       if(on)unbind();else unbind=install()
       enabled=!on;sound.gaitActor=enabled?p:undefined;reset()
@@ -141,7 +225,7 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
   return service
 }
 export default {
-  id:'locomotion-gaits',requires:['player-controller','character-animation'],
+  id:'locomotion-gaits',requires:['player-controller','character-animation','touch-hud-layout'],
   setup(ctx){
     const controller=ctx.get<PlayerController>('player-controller'),body=ctx.avatar.body!
     let service:ReturnType<typeof binding>|undefined
@@ -156,6 +240,7 @@ export default {
       return ()=>{waiting.delete(pending);remove?.()}
     }
     const api:Service={
+      setAim:(o,t,y)=>service?.setAim(o,t,y)??false,clearAim:(o,t)=>service?.clearAim(o,t)??false,
       readGait:()=>service?.readGait(),
       registerSpeedLimit:(id,fn)=>connect(s=>s.registerSpeedLimit(id,fn)),
       subscribeResolved:fn=>connect(s=>s.subscribeResolved(fn))

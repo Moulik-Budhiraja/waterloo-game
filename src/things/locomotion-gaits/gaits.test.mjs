@@ -37,19 +37,20 @@ test('Blender clips retarget to the student and hold the same loaded pivot throu
     const clips=library(actor.body,level.animations,level.parts.get('rig').userData.tracks)
     level.release()
     for(const [speed,span] of [[2.2,1.97],[4.4,3.23],[6.4,3.885]])near(clips.profile(speed).span,span)
-    for(const speed of speeds){
+    for(const [x,z] of [[0,-1],[1,0],[-1,0],[0,1],[Math.SQRT1_2,Math.SQRT1_2]])for(const speed of speeds){
+      const forward=z===-1
       const p=new Walker(),steps=new Steps(clips),anchors={},plants=[]
-      actor.feet.reset();actor.feet.gaitDirection=new Vector3(0,0,-1);actor.feet.gait=()=>steps.pose()
+      actor.feet.reset();steps.direction=weights(x,z,0);actor.feet.gaitDirection=new Vector3(x,0,z);actor.feet.gait=()=>steps.pose()
       let min=Infinity,drift=0,lost=0
       for(let i=0;i<=228;i++){
         const v=speed*Math.min(1,i/36,Math.max(0,(204-i)/24))
         const d=(v+p.speed)/240
-        p.z-=d;p.speed=v;p.elapsed=i/120;p.phase+=d*2*Math.PI/clips.profile(v).span
+        p.x+=x*d;p.z+=z*d;p.speed=v;p.elapsed=i/120;p.phase+=d*2*Math.PI/span(v,steps.direction[0],clips.profile(v).span)
         p.moving=Math.min(1,v/1.4);p.running=Math.max(0,Math.min(1,(v-2.3)/3.1))
         const side=steps.advance(v,p.phase,d,i<=180?speed:0)
         if(side)plants.push([i,side])
         actor.pose(p,()=>0);actor.group.updateWorldMatrix(true,true)
-        if(i===36&&speed>=3){
+        if(forward&&i===36&&speed>=3){
           // A display sample behind the solved root must not reverse the free shoe.
           const display={...p,z:p.z+d}
           actor.pose(display,()=>0)
@@ -67,9 +68,38 @@ test('Blender clips retarget to the student and hold the same loaded pivot throu
           drift=Math.max(drift,points[lock.pivot].distanceTo(anchors[s].initial))
         }
       }
-      console.log({speed,min,drift,lost,plants})
+      console.log({x,z,speed,min,drift,lost,plants})
       assert.equal(plants[0][0],36)
       assert(min>=-.002&&drift<=.005&&!lost)
     }
   }finally{globalThis.document=before;globalThis.fetch=fetch}
+})
+
+import {weights,span,turn,bearing} from './steering.ts'
+test('cardinal weights wrap around north and shorten only walk spans',()=>{
+  assert.deepEqual(weights(1,1,0),[0,.5,.5,0])
+  assert.deepEqual(weights(-1,-1,0),[.5,0,0,.5])
+  near(weights(1,0,-Math.PI/2)[0],1)
+  near(span(1.4,.5,1.54),1.32)
+  near(span(.7,0,1.54),1.10)
+  near(span(2.2,0,1.97),1.75)
+  near(span(3,0,2.4),2.4)
+})
+test('turns stay quiet at thirty degrees, split a half turn and replan at transfer',()=>{
+  assert.equal(turn(undefined,0,-Math.PI/6,'R'),undefined)
+  for(const [angle,n] of [[30.01,18],[45,27],[90,54],[180,108]]){
+    let arc,yaw=0
+    for(let i=0;i<n;i++){
+      arc=turn(arc,yaw,-angle*Math.PI/180,'R')
+      assert.equal(arc.side,'R')
+      yaw=bearing(arc)
+    }
+    near(yaw,-angle*Math.PI/180)
+    assert.equal(turn(arc,yaw,yaw,'R'),undefined)
+  }
+  let a=turn(undefined,0,Math.PI,'L')
+  for(let i=1;i<27;i++)a=turn(a,bearing(a),0,'R')
+  assert.equal(a.side,'L')
+  near(bearing(a),Math.PI/4)
+  assert.equal(turn(a,bearing(a),0,'R').side,'R')
 })
