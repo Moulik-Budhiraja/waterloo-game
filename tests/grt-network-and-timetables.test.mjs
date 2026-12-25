@@ -88,3 +88,114 @@ test('shared pending generation, timeout, retry and late rejection',async()=>{
   o.stop();o.stop()
   assert(!o.current)
 })
+
+import {advance,queue,withdraw,stage,forecast,confirm,handoff,speedLimit,remainingLeg} from '../src/things/grt-network-and-timetables/block.ts'
+const fixture=network([sample()])
+const dateUW='2026-12-17',zeroUW=serviceInstant(dateUW,29760)
+const uw=(aboard=[])=>stage(fixture.trip('4235941',dateUW),'2706',zeroUW,fixture.trip('4236054',dateUW).at(-1),0,40,aboard)
+const stepUW=(b,s)=>advance(b,zeroUW+s*1000)
+test('UW interline, ordered admission, traffic and prediction',()=>{
+  const b=uw()
+  for(const id of ['B','A'])assert(queue(b,{id,ready:b.at,to:'2531'}))
+  assert.equal(forecast(b).arrival,zeroUW+180000)
+  stepUW(b,16)
+  assert.equal(b.active.id,'A')
+  assert.equal(handoff(b,1,true),false)
+  stepUW(b,20)
+  assert.deepEqual(b.aboard,['A','B'])
+  b.merge=false;stepUW(b,72)
+  assert.equal(forecast(b),null)
+  b.merge=true;stepUW(b,72)
+  assert.equal(forecast(b).arrival,zeroUW+192000)
+  assert.equal(b.delay,12000)
+  assert(handoff(b,1,true));assert(!handoff(b,1,true))
+  stepUW(b,82)
+  assert(b.distance>23&&b.speed===4)
+})
+test('blocked crossing survives serialization without repeat fare',()=>{
+  const b=uw()
+  queue(b,{id:'A',ready:b.at+58000})
+  stepUW(b,59);b.blocked=true;stepUW(b,60)
+  const copy=JSON.parse(JSON.stringify(b))
+  assert(!confirm(copy,'A',1))
+  stepUW(copy,62);copy.blocked=false;stepUW(copy,64)
+  assert.equal(copy.delay,4000)
+  assert.deepEqual(copy.aboard,['A'])
+  assert.equal(copy.receipts.length,1)
+  assert(!confirm(copy,'A',1))
+})
+test('withdrawal, support, accessibility, cutoff and closure obstruction',()=>{
+  const b=uw()
+  for(const r of [{id:'A'},{id:'B',support:'1260'},{id:'C',assisted:true},{id:'D',ready:b.at+59000}])
+    queue(b,{ready:b.at,...r})
+  stepUW(b,15.5);assert(withdraw(b,'A'))
+  stepUW(b,59.5);b.blocked=true;stepUW(b,61)
+  assert.equal(b.phase,'opened')
+  b.blocked=false;stepUW(b,62)
+  assert.equal(b.delay,2000)
+  assert.equal(b.receipts.length,0)
+  assert.deepEqual(b.events.filter(e=>e.state==='denied').map(e=>e.reason),['support','ramp','closed'])
+})
+test('coach clearance and remaining leg lower bound',()=>{
+  assert.deepEqual([-1,0,1,4,50].map(d=>speedLimit(d,false)),[0,0,2,4,13.89])
+  assert.equal(remainingLeg(0,138.9,0),10000)
+  assert.equal(remainingLeg(120,1200,.5),60000)
+})
+
+import {progress} from '../src/things/grt-network-and-timetables/block.ts'
+test('receiving owner accepts just the next call and updates arrival once',()=>{
+  const b=uw()
+  b.merge=false;stepUW(b,72);b.merge=true;stepUW(b,72)
+  assert.equal(handoff(b,1,false),false)
+  assert(handoff(b,1,true))
+  const saved=JSON.parse(JSON.stringify(b)),next=b.calls[1].call
+  assert(!progress(saved,1,next,b.at,0,120000))
+  assert(!progress(saved,2,b.calls[2].call,b.at,0,120000))
+  assert(progress(saved,2,next,b.at,0,120000))
+  assert(!progress(saved,2,next,b.at,0,120000))
+  assert.equal(forecast(saved).arrival,zeroUW+192000)
+  assert(progress(saved,2,next,b.at+60000,.5,60000))
+  assert(progress(saved,2,next,b.at+120000,1,0))
+  assert.equal(saved.index,1)
+  assert.equal(saved.events.filter(e=>e.state==='prediction').length,1)
+})
+
+test('committed game clock controls the UW stand, preview and restart preserve receipts',async()=>{
+  const {createClock}=await import('../src/things/game-clock/index.ts')
+  const {hosts}=await import('../src/things/vehicle-framework/providers.ts')
+  const {terminal}=await import('../src/things/grt-network-and-timetables/terminal.ts')
+  const {Shift}=await import('../src/ion.ts')
+  const clock=createClock(zeroUW),shift=new Shift(),city={},cleanup=[]
+  const signs=[]
+  hosts.set(city,{transit:{shift}})
+  const ctx={city,player:{x:85,z:-449},onCleanup:f=>cleanup.push(f),
+    get:id=>id==='navigation'?{registerGate:()=>()=>{}}:{setDestination:(_,a)=>{signs.push(a);return true}}}
+  const before=globalThis.location
+  globalThis.location={search:''}
+  try{
+    const stand=terminal(ctx,clock,()=>fixture,false)
+    stand.start()
+    assert.equal(signs[0].route,'13')
+    assert.equal(shift.network.id,4235941)
+    assert.equal(clock.between('grt-network-and-timetables/uw',zeroUW,zeroUW+61000).length,1)
+    assert(stand.queue(signs[0].run,{id:'A',ready:zeroUW,to:'2531'}))
+    clock.preview({owner:'probe',id:'1',reason:'probe',durationMs:70000})
+    assert.equal(stand.save().at,zeroUW)
+    clock.step(17)
+    const saved=JSON.parse(JSON.stringify({block:stand.save()}))
+    assert.equal(saved.block.remaining,1000)
+    for(const stop of cleanup.splice(0).reverse())stop()
+    const resumed=terminal({...ctx,saved},clock,()=>fixture,false)
+    resumed.start()
+    clock.step(53)
+    assert.equal(resumed.save().receipts.length,1)
+    assert(shift.network.distance>23)
+    assert.equal(resumed.assignment('393542',dateUW).delay,0)
+  }finally{
+    for(const stop of cleanup.reverse())stop()
+    clock.stop()
+    hosts.delete(city)
+    if(before===undefined)delete globalThis.location
+    else globalThis.location=before
+  }
+})

@@ -279,15 +279,16 @@ function movingCoach(site:CampusProps,t:Trip){
     const departure=shift.aboard?service.find(b=>b.id===shift.aboard):last
     const elapsed=departure?now-departure.time:-1
     const next=shift.boarding()
-    const moving=elapsed>=0&&(!next||!!shift.aboard)
+    const network=shift.network
+    const moving=network?network.distance>0:elapsed>=0&&(!next||!!shift.aboard)
     let seconds=moving?Math.min(10,elapsed):0
 
     // Let a passenger disembark once the simulated pullout is complete.
-    let shut=moving?seconds<10||!shift.aboard:!next&&!shift.aboard
+    let shut=network?!network.open:moving?seconds<10||!shift.aboard:!next&&!shift.aboard
     const equipment=accessDecks.get(t)
     if(equipment){
       const a=equipment.read()
-      if(equipment.site.automatic)equipment.site.manualRear=moving&&distance>=23&&!!shift.aboard
+      if(equipment.site.automatic)equipment.site.manualRear=!network&&moving&&distance>=23&&!!shift.aboard
       shift.capacity=a.capacity
       if(equipment.site.automatic&&shut&&a.open&&!a.deploy)equipment.operate('close')
       // A clock jump can request motion, but never complete a stroke.
@@ -295,7 +296,7 @@ function movingCoach(site:CampusProps,t:Trip){
       else if(equipment.site.automatic&&!shut&&!a.open&&!a.blocked)equipment.operate('open')
       shut=!equipment.passage()
     }
-    const d=23*(1-Math.cos(Math.PI*seconds/10))/2
+    const d=network?network.distance:23*(1-Math.cos(Math.PI*seconds/10))/2
     const banks=equipment?.banks
     const mask=(banks?.left.fraction===1?1:0)+(banks?.right.fraction===1?2:0)
     const rearClosed=shut||!!equipment&&equipment.read().rearDoor!==1

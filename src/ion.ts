@@ -11,6 +11,7 @@ type Gate={progress:number,alarm:boolean}
 const a=1.118
 const fmt=(t:number)=>[Math.floor(t/3600),Math.floor(t/60)%60].map(n=>String(n).padStart(2,'0')).join(':')
 export class Shift {
+  network?:{rows:{time:number,id:number}[],id:number,distance:number,open:boolean,admit:boolean}
   now=28760
   serviceDay?:number
   estimated=false
@@ -25,7 +26,7 @@ export class Shift {
       seconds=previousSeconds
     }
     const rollover=this.serviceDay!==day
-    if(rollover&&this.serviceDay!==undefined){
+    if(rollover&&this.serviceDay!==undefined&&!this.network){
       this.passengers.clear();this.full.clear();this.cancelled.clear();this.delays.clear()
       this.previousBus=this.declinedUntil=this.resident.ready=0
       this.holding='';this.emergency=false
@@ -75,6 +76,7 @@ export class Shift {
   declinedUntil=0
   private timetable=pickups.map(([time,id])=>({time,id}))
   service(){
+    if(this.network)return this.network.rows
     if(!this.delays.size&&!this.cancelled.size)return this.timetable
     return pickups.map(([time,id])=>({time:time+(this.delays.get(id)??0),id}))
       .filter(b=>!this.cancelled.has(b.id)).sort((a,b)=>a.time-b.time)
@@ -88,6 +90,10 @@ export class Shift {
     return this.service().find(b=>this.available(b.id)&&b.time>this.now&&b.time>=r.ready)
   }
   boarding(){
+    if(this.network){
+      const n=this.network
+      return n.admit&&this.available(n.id)?n.rows.find(r=>r.id===n.id):undefined
+    }
     const b=this.service().find(b=>b.time>this.now)
     return b&&this.now>=b.time-45&&this.available(b.id)?b:undefined
   }

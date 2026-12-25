@@ -1,3 +1,5 @@
+import {terminal} from './terminal.ts'
+import {replay} from './replay.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {GameClock} from '../game-clock/index.ts'
 import type {GRT,Pack} from './index.ts'
@@ -13,7 +15,7 @@ function controls(clock:GameClock,live:ReturnType<typeof owner>){
     gates.clear()
     elapsed=0
   }
-  return {reset,seedActors(){return []},
+  return {reset,get:()=>test.current,
     query(name:keyof GRT,args:never[],production=false){
       const service=(production?live:test).current
       if(!service)throw Error('No timetable')
@@ -43,13 +45,16 @@ export default {
     for(const id of ['navigation','world-streaming','grt-bus-fleet'])ctx.get(id)
     const live=owner(clock)
     const qa=controls(clock,live)
-    function stop(){labs.delete(ctx.city);qa.stop();live.stop()}
+    const manual=typeof location!=='undefined'&&new URLSearchParams(location.search).has('qa')
+    const bus=terminal(ctx,clock,()=>live.current,manual)
+    function stop(){bus.stop();labs.delete(ctx.city);qa.stop();live.stop()}
     ctx.onCleanup(stop)
     ctx.signal.addEventListener('abort',stop,{once:true})
-    if(typeof location!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))labs.set(ctx.city,qa)
+    if(typeof location!=='undefined'&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))labs.set(ctx.city,{...qa,...replay(ctx,qa.get,bus.display)})
     const refresh=()=>live.refresh('published',read)
+    live.on(state=>{if(state==='ready')bus.start()})
     const ready=refresh()
-    const service={ready,refresh,stats:live.stats,on:live.on,
+    const service={assignment:bus.assignment,queue:bus.queue,cancelIntent:bus.cancelIntent,ready,refresh,stats:live.stats,on:live.on,
       calendar:(...args:Parameters<GRT['calendar']>)=>live.current?.calendar(...args),
       station:(...args:Parameters<GRT['station']>)=>live.current?.station(...args),
       trip:(...args:Parameters<GRT['trip']>)=>live.current?.trip(...args),
@@ -57,7 +62,7 @@ export default {
       stops:(...args:Parameters<GRT['stops']>)=>live.current?.stops(...args),
       arrivals:(...args:Parameters<GRT['arrivals']>)=>live.current?.arrivals(...args),
       departures:(...args:Parameters<GRT['departures']>)=>live.current?.departures(...args)}
-    return {service,update({dt}){if(!document.hidden)live.advance(dt*1000)},
-      save:()=>({revision:live.revision||((ctx.saved as {revision?:string})?.revision??'')}),teardown:stop}
+    return {service,update({dt}){bus.publish();if(!document.hidden)live.advance(dt*1000)},
+      save:()=>({block:bus.save(),revision:live.revision||((ctx.saved as {revision?:string})?.revision??'')}),teardown:stop}
   }
 } satisfies Thing

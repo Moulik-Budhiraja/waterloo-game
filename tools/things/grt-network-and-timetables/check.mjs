@@ -8,7 +8,8 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
-assert.deepEqual(process.argv.slice(2,5),['--through','1','--out'])
+assert.deepEqual(process.argv.slice(2,5),['--through',process.argv[3],'--out'])
+assert(['1','2'].includes(process.argv[3]))
 const out=resolve(process.argv[5])
 assert(isAbsolute(out)&&!out.startsWith(process.cwd()+'/'))
 mkdirSync(out)
@@ -37,6 +38,7 @@ await withViewBuild(out,async root=>{
     await page.waitForFunction(()=>walk.grtQA?.stats(true).ready)
     const {verify}=await import('./verify.mjs')
     await verify(page,out)
+    if(process.argv[3]==='2')await (await import('./terminal.mjs')).terminal(page,out)
     assert.deepEqual(errors,[])
   }finally{try{await browser?.close()}finally{server.kill()}}
 })
