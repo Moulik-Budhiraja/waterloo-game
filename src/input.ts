@@ -1,6 +1,5 @@
 import {route} from './things/player-activity-state/live.ts'
 import {el} from './hud.ts'
-import {clamp} from './geo.ts'
 import type {Chase} from './camera.ts'
 import type {Winner,Slot} from './things/interaction-arbitration/index.ts'
 import type {Input} from './physics.ts'
@@ -43,6 +42,7 @@ export class Controls {
   suspended=false
   vertical?:Vertical
   lastInput=-1
+  pointerState=()=>"unlocked"
   private release=()=>{}
   constructor(cam:Chase,paused:()=>boolean,toggle:()=>void,teleport:(i:number)=>void){
     const a=el('scene'),s=el('stick'),thumb=s.firstElementChild as HTMLElement
@@ -56,39 +56,74 @@ export class Controls {
     let runner:HTMLElement|undefined,running=-1
     const letGo=(node:HTMLElement|undefined,id:number)=>{if(node&&id!==-1&&node.hasPointerCapture(id))node.releasePointerCapture(id)}
     window.addEventListener('pointerdown',e=>{suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus},true)
-    let free=false,releasing=false,entered=false
+    let free=false,owned=false,entered=false,mouseHeld=false,focused=true
+    let pending:{valid:boolean,timer:number}|undefined
+    const active=()=>focused&&!paused()&&!document.hidden&&innerWidth>0&&innerHeight>0&&(!cam.follow||this.permits('look'))
+    this.pointerState=()=>owned?'locked':free?'free':pending?.valid?'pending':'unlocked'
     const cursor=(value:boolean)=>{
       free=value
       document.body.classList.toggle('free-cursor',value)
     }
+    const finish=()=>{
+      if(pending)clearTimeout(pending.timer)
+      pending=undefined;entered=false
+    }
+    const reject=()=>{
+      if(pending?.valid)cursor(false)
+      finish()
+    }
+    document.addEventListener('pointerlockerror',reject)
     document.addEventListener('pointerlockchange',()=>{
-      if(document.pointerLockElement===a&&paused())document.exitPointerLock()
-      cursor(document.pointerLockElement!==a&&!releasing&&!paused())
-      releasing=false
+      if(document.pointerLockElement===a){
+        if(owned)return
+        owned=!!pending?.valid&&active()
+        finish()
+        if(!owned)document.exitPointerLock()
+        else cursor(false)
+      }else if(owned){
+        owned=false;entered=false
+        if(mouseHeld)this.arbitration?.cancel('unlock')
+        mouseHeld=false
+        if(!paused())cursor(true)
+      }
     })
     a.addEventListener('mouseleave',()=>{entered=false})
-    this.relative=(x,y)=>{if(!paused()&&!free)cam.rotate(x,y)}
+    this.relative=(x,y)=>{if(active()&&!free)cam.rotate(x,y)}
     document.addEventListener('mousemove',e=>{
-      if(paused()||free||document.pointerLockElement!==a&&e.target!==a)return
-      if(!entered&&document.pointerLockElement!==a){entered=true;return}
+      if(!active()||free||(!owned&&e.target!==a)||
+        (e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
+      if(!entered&&!owned){entered=true;return}
       this.relative(e.movementX,e.movementY)
     })
     const lock=()=>{
-      cursor(false)
-      if(!document.pointerLockElement&&a.requestPointerLock){
-        try{a.requestPointerLock()?.catch(()=>{})}catch{/* Mouse movement still works without capture. */}
-      }
+      if(!active()||document.pointerLockElement||pending?.valid)return
+      if(pending||!a.requestPointerLock){cursor(false);return}
+      const attempt=pending={valid:true,timer:0}
+      attempt.timer=window.setTimeout(()=>{
+        if(pending===attempt&&pending.valid){pending.valid=false;entered=false;cursor(false)}
+      },1000)
+      try{a.requestPointerLock()?.catch(()=>{if(pending===attempt)reject()})}catch{reject()}
     }
     a.addEventListener('mousedown',e=>{
-      if(suppress||paused()||e.button!==0||(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
+      if(suppress||!active()||e.button!==0||e.altKey||e.ctrlKey||e.metaKey||(e as MouseEvent & {sourceCapabilities?:{firesTouchEvents:boolean}}).sourceCapabilities?.firesTouchEvents)return
       const reacquire=free
       lock()
-      if(!reacquire&&!e.altKey&&!e.ctrlKey&&!e.metaKey)this.arbitration?.edge('primary',true,'Mouse0','mouse')
+      if(!reacquire){
+        mouseHeld=true
+        this.arbitration?.edge('primary',true,'Mouse0','mouse')
+      }
     })
-    window.addEventListener('mouseup',e=>{if(e.button===0)this.arbitration?.edge('primary',false,'Mouse0','mouse')})
+    window.addEventListener('mouseup',e=>{
+      if(e.button===0&&mouseHeld){mouseHeld=false;this.arbitration?.edge('primary',false,'Mouse0','mouse')}
+    })
+    window.addEventListener('focus',()=>{focused=true})
+    window.addEventListener('pageshow',()=>{focused=true})
+    window.addEventListener('pagehide',()=>this.clear())
     this.release=()=>{
-      entered=false;cursor(false)
-      if(document.pointerLockElement===a){releasing=true;document.exitPointerLock()}
+      entered=owned=mouseHeld=false
+      if(pending)pending.valid=false
+      cam.interrupt()
+      if(document.pointerLockElement===a)document.exitPointerLock()
       if(pointer!==-1&&a.hasPointerCapture(pointer))a.releasePointerCapture(pointer)
       if(stick!==-1&&s.hasPointerCapture(stick))s.releasePointerCapture(stick)
       letGo(jump,jumping);letGo(runner,running)
@@ -214,6 +249,9 @@ export class Controls {
         if(this.activity?.can('menuChoice',{owner:'map'}).allowed&&/^Digit\d$/.test(e.code)&&!e.repeat)teleport((Number(e.code[5])+9)%10)
         return
       }
+      // Some browsers resume keyboard delivery before dispatching focus.
+      if(!e.repeat&&document.hasFocus())focused=true
+      if(!focused||e.isComposing||e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable]'))return
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
       if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
       if(e.repeat)return
@@ -231,7 +269,7 @@ export class Controls {
       this.lastInput=performance.now()
     })
     window.addEventListener('keyup',e=>{this.keys.delete(e.code);if(e.code==='KeyE')this.arbitration?.edge('interact',false,'KeyE')})
-    window.addEventListener('blur',()=>this.clear())
+    window.addEventListener('blur',()=>{focused=false;this.clear()})
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.clear()})
     a.onpointerdown=e=>{if(pointer!==-1||paused())return
       if(e.pointerType==='mouse'){a.focus();return}
@@ -259,7 +297,7 @@ export class Controls {
       tap?.(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height);tap=undefined
     }
     a.oncontextmenu=e=>e.preventDefault()
-    a.addEventListener('wheel',e=>{e.preventDefault();if(!paused())cam.zoom(e.deltaY)},{passive:false})
+    a.addEventListener('wheel',e=>{e.preventDefault();if(!free&&active())cam.zoom(e.deltaY)},{passive:false})
     const tilt=(e:PointerEvent)=>{
       const r=s.getBoundingClientRect(),x=(e.clientX-r.x-r.width/2)/(r.width*.32),y=(e.clientY-r.y-r.height/2)/(r.height*.32)
       const d=Math.max(1,Math.hypot(x,y))
@@ -369,8 +407,8 @@ export class Controls {
   clear(){this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
-    cam.yaw+=dt*2.16*(down('ArrowLeft')-down('ArrowRight'))
-    cam.pitch=clamp(cam.pitch+dt*1.36*(down('ArrowUp')-down('ArrowDown')),-.38,1.22)
+    const look=!cam.follow||this.permits('look')
+    cam.arrows(dt,look?down('ArrowLeft')-down('ArrowRight'):0,look?down('ArrowUp')-down('ArrowDown'):0)
     this.input.jumpHeld=this.touchJump||this.keys.has('Space')
     this.input.right=down('KeyD')-down('KeyA')+this.stickX
     this.input.forward=down('KeyW')-down('KeyS')+this.stickY

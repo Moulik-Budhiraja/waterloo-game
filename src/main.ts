@@ -586,7 +586,7 @@ async function start(){
         const before=city.strike
         hud.recordInput?.('strike')
         inventoryPrimary(city,()=>{
-          if(city.fistsReady?.()!==false)city.punch({...h.view.touch??{x:0,y:0},pad:0})
+          if(city.fistsReady?.()!==false)city.punch({...h.view.touch??{x:0,y:0},pad:0},h.view.yaw)
         })
         if(city.strike===before)return !!city.satchels.move
         city.strikeReport=h
@@ -753,6 +753,9 @@ async function start(){
     if(!snap&&!run){
       const raw=controls.tick(dt,chase)
       const input=city.satchels.movement(p,city.propMotion?.(raw)??raw)
+      if(chase.ordinary&&Math.hypot(input.right,input.forward)>.075)
+        input.facing=crowd.encounters.swing?.yaw??chase.yaw
+      else delete input.facing
       const walk=controller&&!p.swimming&&!p.mantle?controller.collect:undefined
       if(door?.isolated||test?.isolated()){
         if(input.jump)test?.effect(controls.activity?.read().body==='swimming'?'dive':'jump')
@@ -781,7 +784,7 @@ async function start(){
         chase.tick(dt,pose,phys,false,false)
         if(!reaching&&!phys.bodies?.falls?.player)life.pose(pose,avatar,phys,chase)
         finishPose(avatar,p.elapsed)
-        controls.arbitration?.present(chase.yaw,host.ready)
+        controls.arbitration?.present(chase.bearing,host.ready)
         return
       }
       if(cabins.pulling&&(Math.abs(input.forward)>.2||Math.abs(input.right)>.2||input.jump))cabins.retreat(p.elapsed)
@@ -1001,7 +1004,7 @@ async function start(){
     presentations.get(city)?.()
     finishResidents(avatar,p.elapsed)
     finishPose(avatar,p.elapsed)
-    controls.arbitration?.present(chase.yaw,host.ready)
+    controls.arbitration?.present(chase.bearing,host.ready)
     if(snap||dirty||p.elapsed-lastDraw>1/30) {
       let text:Reference|undefined
       const place=placeName(value=>text=value)

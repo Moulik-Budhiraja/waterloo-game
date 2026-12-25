@@ -455,7 +455,7 @@ export class Physics {
     return max
   }
 }
-export type Input={right:number,forward:number,run:boolean,jump:boolean,jumpHeld?:boolean}
+export type Input={right:number,forward:number,run:boolean,jump:boolean,jumpHeld?:boolean,facing?:number}
 export class Walker {
   x=0;y=0;z=0;heading=0;vx=0;vz=0;vy=0
   speed=0;phase=0;grounded=true;moving=0;running=0;land=0;elapsed=0
@@ -595,7 +595,7 @@ export class Walker {
       this.vx/=scale;this.vz/=scale
     }
     if(mag>.075){
-      const target=Math.atan2(-wx,-wz)
+      const target=this.swimming?Math.atan2(-wx,-wz):input.facing??Math.atan2(-wx,-wz)
       const turn=wrap(target-this.heading)*(1-Math.exp(-dt*16))
       this.heading+=this.elapsed<this.easeTurnUntil?clamp(turn,-11*dt,11*dt):turn
     }

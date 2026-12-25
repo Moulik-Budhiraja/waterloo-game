@@ -521,7 +521,7 @@ export class Life{
         actor.bones['Fore'+key].rotation.set(.911,0,-side*.155)
       }
     }
-    actor.visibility(cam.arm*Math.max(0,1-cam.detail.blend/.65))
+    actor.visibility((cam.ordinary?4.85:cam.arm)*Math.max(0,1-cam.detail.blend/.65))
     if(cam.table&&!this.motion&&!this.seat&&!this.product)this.hands.pose(actor,'swing',.115)
     else this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat,this.hotLines,this.portions)
     if(p.swimming||p.mantle){

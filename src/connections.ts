@@ -790,12 +790,12 @@ export class Connections {
     if(this.damage?.incapacitated)return true
     return fall?fall.phase!=='low'&&fall.phase!=='expand':this.p.elapsed<this.crowd.encounters.outUntil
   }
-  punch(aim:Aim){
+  punch(aim:Aim,bearing=this.cam.yaw){
     const {p,life,crowd,cam}=this,e=crowd.encounters
     if(!this.enabled()||!this.allows('fight','combat',1)||!p.grounded||p.elapsed-this.strike<.48)return
     // Click toward a person, or swing into empty space. Contact is decided
     // at extension, after the target has had time to move away.
-    const yaw=cam.yaw-Math.atan(aim.x*cam.camera.aspect*Math.tan(cam.camera.fov*Math.PI/360))
+    const yaw=bearing-Math.atan(aim.x*cam.camera.aspect*Math.tan(cam.camera.fov*Math.PI/360))
     const move=this.satchels.move
     if(move){
       this.satchels.buffer(p.elapsed,yaw)

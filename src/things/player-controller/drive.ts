@@ -27,7 +27,8 @@ export function target(p:Walker,input:Input,yaw:number,h:number,gaits=legacy){
   const c=Math.cos(yaw),s=Math.sin(yaw),full=input.run?gaits.run:gaits.walk
   const v={x:right*c-forward*s,z:-forward*c-right*s}
   if(magnitude>.075){
-    const turn=wrap(Math.atan2(-v.x,-v.z)-p.heading)*(1-Math.exp(-16*h))
+    const error=wrap((input.facing??Math.atan2(-v.x,-v.z))-p.heading)
+    const turn=(error===-Math.PI?Math.PI:error)*(1-Math.exp(-16*h))
     p.heading+=p.elapsed<p.easeTurnUntil?clamp(turn,-11*h,11*h):turn
   }
   const cap=Math.max(0,Math.min(p.pace,gaits.cap??Infinity)),speed=Math.hypot(p.vx,p.vz)

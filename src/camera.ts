@@ -7,7 +7,42 @@ import * as T from 'three'
 import {clamp,lerp,smooth,wrap} from './geo.ts'
 import {stairLength,onStair,type Physics,type Walker} from './physics.ts'
 import {CloseView} from './close-view.ts'
+import type {Look} from './things/third-person-camera/look.ts'
+export const chases=new WeakMap<T.PerspectiveCamera,Chase>()
 export class Chase {
+  constructor(){chases.set(this.camera,this)}
+  follow?:{look:Look,emit:(name:string)=>void,present:()=>void}
+  ordinary=false
+  get bearing(){
+    const m=this.camera.matrixWorld.elements
+    return this.follow?Math.atan2(m[8],m[10]):this.yaw
+  }
+  private syncLook(){
+    const look=this.follow?.look
+    if(look){
+      if(look.yaw.command!==this.yaw)look.yaw.reset(this.yaw)
+      if(look.pitch.command!==this.pitch)look.pitch.reset(this.pitch)
+    }
+    return look
+  }
+  arrows(dt:number,x:number,y:number){
+    const look=this.syncLook()
+    if(!look){
+      this.yaw+=dt*2.16*x
+      this.pitch=clamp(this.pitch+dt*1.36*y,-.38,1.22)
+      return
+    }
+    look.advance(dt,x,y)
+    this.yaw=look.yaw.command;this.pitch=look.pitch.command
+    if(x||y)this.follow?.emit('inputAccepted')
+  }
+  interrupt(){
+    const look=this.syncLook()
+    if(look){
+      this.yaw=look.a;this.pitch=look.b
+      look.reset(this.yaw,this.pitch)
+    }
+  }
   camera=new T.PerspectiveCamera(56,1,.052,1250)
   yaw=1.4
   pitch=.2
@@ -26,13 +61,23 @@ export class Chase {
   table?:{x:number,z:number,heading:number,turn:number}
   detail=new CloseView()
   rotate(x:number,y:number){
+    if(!Number.isFinite(x+y))return
     if(x||y)this.detail.release()
+    const look=this.syncLook()
+    if(look){
+      look.change(-x*.004,y*.0036)
+      this.yaw=look.yaw.command;this.pitch=look.pitch.command
+      this.follow?.emit('inputAccepted')
+      return
+    }
     this.yaw-=x*.004
     this.pitch=clamp(this.pitch+y*.0036,-.38,1.23)
   }
   zoom(d:number){this.detail.release();this.distance=clamp(this.distance+d*.004,2.7,7.2)}
-  place(yaw:number,pitch:number){this.detail.clear();this.table=undefined;this.lawn=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance}
+  place(yaw:number,pitch:number){this.detail.clear();this.table=undefined;this.lawn=undefined;this.pitch=pitch;this.yaw=yaw;this.arm=this.distance;this.follow?.look.reset(yaw,pitch)}
   tick(dt:number,p:Walker,physics:Physics,snap=false,sitting=false,passing?:{start:number,reverseAt?:number,x:number,z:number,market?:{x:number,z:number}}) {
+    const look=this.syncLook()
+    if(snap){look?.reset(this.yaw,this.pitch);this.follow?.emit('followReset')}
     const cabin=onboardBus(p.x,p.z)
     const indoor=physics.current||physics.riding||cabin?1:0
     const smoothY=snap?1:1-Math.exp(-dt*16)
@@ -48,7 +93,9 @@ export class Chase {
     // Cast from above the capstones too. A low ray shortens the arm
     // enough to trigger first-person hiding even when the lens is clear.
     const base=p.swimming?Math.max(this.base,shore<4?beach-.86:silverLevel-.49):this.base
-    const y=base+1.38+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
+    const follow=this.ordinary=!!look&&!cabin&&!physics.riding&&focusY===undefined&&!p.swimming&&!this.table&&!this.lawn&&
+      !sitting&&this.sit<.001&&!passing&&!this.orbit&&this.encounter<.001&&!this.detail.blend&&!this.detail.dismiss
+    const y=base+(follow?1.60:1.38)+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
     // Orbit only the boom. Input yaw still steers the player and can turn
     // the view throughout the exchange. Pick a clear arc once per return.
     if(snap){this.handoff=undefined;this.orbit=0}
@@ -96,7 +143,7 @@ export class Chase {
     const duration=showing&&this.handoff?.receiverSide ? .34 : .46
     this.orbit=clamp(this.orbit+(showing?1:-1)*dt/duration,0,1)
     const blend=smooth(0,1,this.orbit)
-    const yaw=this.yaw+(this.handoff?.offset??0)*blend
+    const yaw=(look?.a??this.yaw)+(this.handoff?.offset??0)*blend
     const c=Math.cos(yaw),s=Math.sin(yaw)
     const market=blend>0?this.handoff?.market:undefined
     desired=lerp(desired,market?Math.hypot(market.x-p.x,market.z-p.z)+1.45:clamp(desired-1.77,2.7,3.08),blend)
@@ -125,7 +172,7 @@ export class Chase {
     this.incline=lerp(this.incline,slope,snap?1:1-Math.exp(-dt*(slope>this.incline?14:5)))
     const close=this.sit*this.inside
     if(close>.002)desired=lerp(desired,2.034,close)
-    const pitch=clamp(Math.max(shore<4?0:-.38,this.pitch+.245*blend,standPitch(p.x,p.z,this.yaw),this.incline>.001?this.incline-.034:-.38,close>.01?.179*close:-.38),-.38,1.22)
+    const pitch=clamp(Math.max(shore<4?0:-.38,(look?.b??this.pitch)+.245*blend,standPitch(p.x,p.z,this.yaw),this.incline>.001?this.incline-.034:-.38,close>.01?.179*close:-.38),-.38,1.22)
     const dy=Math.sin(pitch),cp=Math.cos(pitch)
     const dx=s*cp,dz=c*cp
     if(physics.current){
@@ -149,9 +196,14 @@ export class Chase {
     // Bring the focus over the right shoulder when a wall shortens the arm.
     // Test the diagonal as well, so a jamb can't get between the lens and the player.
     const near=1-smooth(1.7,4.21,d)
-    const headRoom=near*(1-smooth(.61,1.84,d))*.209
+    const field=lerp(55,68,this.inside)+portrait*5+p.running*4
+    const rise=follow?.18*Math.tan(field*Math.PI/360):0
+    // Translate the optical axis along camera up. Scale the lift with
+    // available reach so the reference stays below aim on short arms.
+    const bx=dx-rise*s*dy,bz=dz-rise*c*dy
+    const headRoom=follow?rise*cp*d:near*(1-smooth(.61,1.84,d))*.209
     let cy=y+dy*d+headRoom
-    let shift=(.105*this.inside+.386*near+1.84*this.encounter)*(1-portrait*.535)*smooth(.68,1.686,d)
+    let shift=follow?.42*(1-portrait*.535)*Math.min(1,d/2.7):(.105*this.inside+.386*near+1.84*this.encounter)*(1-portrait*.535)*smooth(.68,1.686,d)
     if(cabin&&this.sit>.01){
       // A window passenger needs the boom over the aisle. The usual
       // right shoulder may lie outside the vehicle or inside a grab rail.
@@ -160,15 +212,21 @@ export class Chase {
       const amount=smooth(.67,1.35,d)*this.sit
       shift=lerp(shift,clamp(-side*across,-.877,.877),amount)
     }
-    while(Math.abs(shift)>.004){
+    this.follow?.emit('poseRequested')
+    if(follow){
+      const ax=bx*d+shift*c,ay=cy-y,az=bz*d-shift*s,r=Math.hypot(ax,ay,az)
+      const t=r>0?physics.cameraLimit(p.x,y,p.z,ax/r,ay/r,az/r,r)/r:1
+      if(t<1){d=this.arm=d*t;shift*=t;cy=y+ay*t}
+    }
+    while(!follow&&Math.abs(shift)>.004){
       const ax=dx*d+shift*c,ay=cy-y,az=dz*d-shift*s,reach=Math.hypot(ax,ay,az)
       if(physics.cameraLimit(p.x,y,p.z,ax/reach,ay/reach,az/reach,reach)>=reach-.03)break
       shift*=.47
     }
-    this.shoulder=snap||Math.abs(shift)<Math.abs(this.shoulder)||shift*this.shoulder<0?shift:lerp(this.shoulder,shift,1-Math.exp(-dt*9))
+    this.shoulder=follow||snap||Math.abs(shift)<Math.abs(this.shoulder)||shift*this.shoulder<0?shift:lerp(this.shoulder,shift,1-Math.exp(-dt*9))
     if(physics.viewCast){
-      const focus=this.base+1.374-.073*this.sit
-      const f=physics.viewCast(p.x,focus,p.z,p.x+dx*d+c*this.shoulder,cy,p.z+dz*d-s*this.shoulder)
+      const focus=follow?y:this.base+1.374-.073*this.sit
+      const f=physics.viewCast(p.x,focus,p.z,p.x+bx*d+c*this.shoulder,cy,p.z+bz*d-s*this.shoulder)
       if(f<1){
         const t=Math.min(1,Math.max(.12/d,f-.116/d))
         cy=focus+t*(cy-focus)
@@ -178,7 +236,7 @@ export class Chase {
     }
     if(cabin)cy=Math.min(cy,physics.roof(p.x,p.z,p.y)-.191)
     // The shoulder offset can carry the lens under a lower part of the ceiling.
-    if(physics.soffit)cy=Math.min(cy,Math.max(y,physics.soffit(p.x+dx*d+c*this.shoulder,p.z+dz*d-s*this.shoulder,p.y)-.15))
+    if(physics.soffit)cy=Math.min(cy,Math.max(y,physics.soffit(p.x+bx*d+c*this.shoulder,p.z+bz*d-s*this.shoulder,p.y)-.15))
     if(p.swimming){
       // Keep the sight line clear of the raised shore behind a swimmer.
       d=Math.min(3.7,d)
@@ -197,7 +255,7 @@ export class Chase {
       d=Math.min(d,3.7-1.56*lift)
       cy=Math.max(cy,lerp(silverLevel+.86,beach+1.85,lift),p.y+2.25)
     }
-    this.camera.position.set(p.x+dx*d+c*this.shoulder,cy,p.z+dz*d-s*this.shoulder)
+    this.camera.position.set(p.x+bx*d+c*this.shoulder,cy,p.z+bz*d-s*this.shoulder)
     const aim=lerp(lerp(1.235,1.94+portrait*.14,smooth(2.64,4.94,desired)),1.37,this.inside)
     // When a shelf or wall collapses the boom, a fixed vertical offset
     // would point the lens at the ceiling. Preserve the chosen inclination
@@ -211,14 +269,16 @@ export class Chase {
     const targetShoulder=this.shoulder*(cabin?1-.614*this.sit:1-.81*this.encounter)
     const tx=market?lerp(p.x,market.x,blend):p.x-length*Math.sin(turn)
     const tz=market?lerp(p.z,market.z,blend):p.z-length*Math.cos(turn)
-    this.camera.lookAt(tx+c*targetShoulder,
+    if(follow)this.camera.rotation.set(-pitch,yaw,0,'YXZ')
+    else this.camera.lookAt(tx+c*targetShoulder,
       lerp(targetY,this.base+1.075,framed?length/1.835:blend),tz-s*targetShoulder)
-    const normal=lerp(lerp(55,68,this.inside)+portrait*5+p.running*4+near*7,
+    const normal=lerp(field+(follow?0:near*7),
       41.86+portrait*8+this.inside*9+near*8,length/1.835)
     const lens=this.lawn?.frame(dt,p,this.yaw,this.pitch,this.camera,normal)??normal
     if(this.lawn?.free())this.lawn=undefined
     const fov=this.detail.view(dt,p,physics,this.camera,lens)
     if(Math.abs(this.camera.fov-fov)>.01){this.camera.fov=fov;this.camera.updateProjectionMatrix()}
     this.camera.updateMatrixWorld()
+    this.follow?.present()
   }
 }
