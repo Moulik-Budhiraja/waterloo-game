@@ -9,9 +9,10 @@ import {withViewBuild} from '../../build.mjs'
 import {models,finishes} from '../../../src/things/restaurant-seating/catalogue.ts'
 const option=k=>process.argv[process.argv.indexOf(k)+1]
 const n=Number(option('--case'))
-assert.ok([0,1,2].includes(n)&&process.argv.includes('--out'))
+assert.ok([0,1,2,3,4,5,6].includes(n)&&process.argv.includes('--out'))
+const frames=n>=3?(await import('./turnover.mjs')).frames:{}
 if(n!==2)await import('./rooms.mjs')
-if(n!==1){await import('./accept.mjs');await import('./geometry.mjs')}
+if(n===0||n===2){await import('./accept.mjs');await import('./geometry.mjs')}
 const out=resolve(option('--out'))
 mkdirSync(out,{recursive:true})
 assert(!((realpathSync(out)+sep).startsWith(realpathSync('.')+sep)))
@@ -99,7 +100,7 @@ await withViewBuild(out,async root=>{
         writeFileSync(resolve(out,site+'.json'),JSON.stringify(frame,null,2))
         console.log(site,frame.groups.length,frame.heights.length)
       }
-      if(shared&&n!==1){
+      if(shared&&(n===0||n===2)){
         for(const m of models)for(const f of finishes){
           const jpeg=await page.evaluate(([m,f])=>seatCase.render(m,f),[m,f])
           writeFileSync(resolve(out,m+'-'+f+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'))
@@ -108,7 +109,7 @@ await withViewBuild(out,async root=>{
         writeFileSync(resolve(out,'stack.jpg'),Buffer.from(stack.split(',')[1],'base64'))
       }
       for(const view of patio?['follow','wide','low','middle','high']:['follow','wide']){
-        const record=await page.evaluate(({view,shared,patio})=>{
+        const record=await page.evaluate(({view,shared,patio,n})=>{
           const w=walk,c=w.chase.camera,r=w.rooms.active,old=c.clone()
           const at=(u,y,v)=>{const [x,z]=r.world(u,v);return [x,r.y+y,z]}
           try{
@@ -138,12 +139,12 @@ await withViewBuild(out,async root=>{
               gl.readPixels(1,1,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
               if(i>=0&&timed)samples.push(performance.now()-t)
             }
-            const copies=seatCase.drawCopy(r?.group??w.site.group,()=>w.render())
+            const copies=n>=3?0:seatCase.drawCopy(r?.group??w.site.group,()=>w.render())
             const {x,y,z,yaw,pitch,inside,blocked,wet,calls,triangles}=w.info()
             return {view,copies,x,y,z,yaw,pitch,inside,blocked,wet,calls,triangles,minute:w.waterloo.value.minute,
               sky:w.waterloo.value.sky,fov:c.fov,eye:c.position.toArray(),aspect:c.aspect,samples:samples.sort((a,b)=>a-b)}
           }finally{c.copy(old);c.updateMatrixWorld(true)}
-        },{view,shared,patio})
+        },{view,shared,patio,n})
         console.log(site,JSON.stringify(record))
         rows.push({site,...pose,...record})
         await page.screenshot({path:resolve(out,site+'-'+view+'.png')})
@@ -157,12 +158,18 @@ await withViewBuild(out,async root=>{
       if(patio)assert.equal(initial.seat,undefined)
       if(shared){
         assert.equal(initial.offer,'Sit down')
+        await advance(200)
+        await page.bringToFront()
         await page.keyboard.press('e')
         await advance(1250)
         const seated=await observe('E')
         const hit=await contact()
         console.log('contact',hit)
-        assert.ok(Math.abs(hit.legacyError)<.005)
+        if(n>=3){
+          assert.ok(Math.abs(hit.height-.685)<.002)
+          assert.ok(Math.abs(seated.base-.224)<.001)
+        }
+        assert.ok(hit.legacyError!==null&&Math.abs(hit.legacyError)<.005)
         assert.ok(hit.events.some(e=>e.event==='contact'))
         writeFileSync(resolve(out,'contact.json'),JSON.stringify(hit,null,2))
         await page.screenshot({path:resolve(out,'contact.png')})
@@ -174,8 +181,26 @@ await withViewBuild(out,async root=>{
           await page.keyboard.up('a')
           await advance(450)
           const next=await observe('A '+i)
-          assert.deepEqual(next.seat,previous.left)
+          assert.deepEqual(next.seat,previous.left??previous.seat)
           previous=next
+        }
+        if(n>=3){
+          const groups=await page.evaluate(()=>seatCase.dining())
+          console.log('Live',groups.length,groups[0].places.filter(p=>p.occupied))
+          assert.equal(groups[0].places.filter(p=>p.occupied).length,1)
+          assert.ok(Math.abs(previous.seat[1]-6.352)<.001)
+          await page.keyboard.press('a');await advance(450)
+          assert.deepEqual((await observe('end')).seat,previous.seat)
+          for(const wide of [false,true]){
+            await page.evaluate(wide=>{
+              const w=walk,c=w.chase.camera,r=w.rooms.active,old=c.clone()
+              const at=(u,y,v)=>{const [x,z]=r.world(u,v);return [x,r.y+y,z]}
+              if(wide){c.position.set(...at(3.85,2.56,8.21));c.lookAt(...at(.491,.82,4.36));c.fov=72}
+              else{c.position.set(...at(2.4,1.52,7.64));c.lookAt(...at(1.132,.94,6.352))}
+              c.updateProjectionMatrix();c.updateMatrixWorld(true);w.render();c.copy(old);c.updateMatrixWorld(true)
+            },wide)
+            await page.screenshot({path:resolve(out,wide?'wide.jpg':'close.jpg'),quality:94})
+          }
         }
         await page.keyboard.press('e')
         await advance(480)
@@ -200,6 +225,28 @@ await withViewBuild(out,async root=>{
         })
         assert.ok(!outside.seat&&!outside.inside&&outside.cash===initial.cash)
         actions.push(outside)
+        if(n>=3){
+          const results=await page.evaluate(async()=>{
+            const w=walk
+            await w.go(275.5,-261.2,.5,.18)
+            const r=w.rooms.load(w.plan.layouts.find(l=>l.b.id===39606059),1)
+            await r.ready;w.rooms.enter(r);const [x,z]=r.world(2.35,4.36)
+            w.p.teleport(x,r.y,z,r.yaw);w.update(0,true)
+            for(let i=0;i<20;i++)w.update(.01)
+            const trial=(...args)=>seatCase.pairTrial(()=>walk.update(0,true),...args)
+            return [trial(false,true),trial(false),trial(false,false,true),trial(true)]
+          })
+            for(const [period,items] of Object.entries(frames))for(const near of [true,false]){
+              const jpeg=await page.evaluate(([near,items])=>seatCase.render('pair','formal',near,1,items),[near,items])
+              writeFileSync(resolve(out,period+(near?'-near':'-wide')+'.jpg'),Buffer.from(jpeg.split(',')[1],'base64'))
+            }
+          console.log('pair',JSON.stringify(results))
+          assert.ok(results[0].events.some(([t,e])=>t===749&&e==='cancel'))
+          for(const result of results.slice(1)){
+            assert.deepEqual(result.events.filter(([,e])=>e==='contact'||e==='finish'),[[750,'contact'],[950,'finish'],[1550,'finish']])
+            assert.ok(result.exit<.003&&!result.occupied)
+          }
+        }
       }
     }
     await page.close()

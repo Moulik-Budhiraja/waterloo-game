@@ -831,7 +831,12 @@ async function start(){
     current=waterloo.value
     if(!snap&&!run){
       const raw=controls.tick(dt,chase)
-      const input=city.satchels.movement(p,city.propMotion?.(raw)??raw)
+      const movement=city.satchels.movement(p,city.propMotion?.(raw)??raw)
+      // At a dining bank end an outward shift is a no-op. Forward and jump still exit.
+      const bank=life.seat?.point
+      const input=bank&&rooms.active?.l.b.id===39606059&&Math.abs(bank.y-rooms.active.y-.224)<.001&&
+        !movement.jump&&Math.abs(movement.forward)<Math.abs(movement.right)*.72&&
+        !(movement.right<0?bank.left:bank.right)?{...movement,right:0,forward:0}:movement
       if(chase.ordinary&&Math.hypot(input.right,input.forward)>.075)
         input.facing=crowd.encounters.swing?.yaw??chase.yaw
       else delete input.facing

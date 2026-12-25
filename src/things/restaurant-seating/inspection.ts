@@ -5,6 +5,7 @@ import type {ActionPoint} from '../../actions.ts'
 import {loadLevel} from '../asset-pipeline/index.ts'
 import {bind,openMaterials} from '../material-library/index.ts'
 import {layout,wear,type Model,type Finish,type register} from './catalogue.ts'
+import {preset,offsets} from './service.ts'
 import {fitSurvey,stations} from './survey.ts'
 
 // QA only. Never add a fixture to a live room, the site grid or a save.
@@ -42,7 +43,7 @@ export function inspection(ctx:Context,definitions:()=>ReturnType<typeof registe
     return {groups,heights,player:{x,y,z,heading},clock:ctx.clock.current().minute,
       occupants:r?.patrons.map(({a,p,base,type})=>({a,p,base,type})),camera:ctx.camera.matrixWorld.toArray()}
   }
-  async function render(model:Model,finish:Finish,near=false,stack=1){
+  async function render(model:Model,finish:Finish,near=false,stack=1,items?:{name:string,x:number,z:number}[]){
     const r=ctx.rooms.active
     if(!r||r.l.b.id!==39606059)throw Error('Use the Williams inspection floor')
     renderer??=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})
@@ -103,22 +104,15 @@ export function inspection(ctx:Context,definitions:()=>ReturnType<typeof registe
         const dish=(name:string,right:number,inward:number)=>put(name,'stock',
           a+right*Math.cos(p.yaw)+inward*Math.sin(p.yaw),h,
           b-right*Math.sin(p.yaw)+inward*Math.cos(p.yaw),p.yaw)
-        const round=model==='round'
-        if(finish==='formal'){
-          await dish('plate',round?-.05:-.04,0)
-          await dish('fork',round?.093:-.21,round?-.035:0)
-          await dish('knife',round?.127:.115,round?-.035:-.04)
-          await dish('spoon',round?.161:.145,round?-.035:-.04)
-          await dish('tumbler',round?.14:.2,round?.102:.11)
-        }else if(finish==='cafe'){
-          await dish('saucer',round?-.05:-.04,0)
-          await dish('napkin',round?.135:-.21,round?-.035:0)
-          await dish('spoon',round?.09:.13,round?-.035:-.04)
-        }else if(finish==='pub'){
-          await dish('coaster',round?.14:.2,round?.102:.11)
-          await dish('napkin',round?-.12:-.21,0)
-          await dish('fork',.115,-.04)
-          await dish('knife',.145,-.04)
+        if(items&&p.id==='place-0'){
+          for(const item of items)await dish(item.name,item.x,item.z)
+          continue
+        }
+        const names=preset(finish,'dinner')
+        const positions=offsets(names,model==='round')
+        for(const [i,name] of names.entries()){
+          const [right,inward]=positions[i]
+          await dish(name,right/1000,inward/1000)
         }
       }
       const dist=places.length?model==='round'||model==='shared'?3.15:2.45:1.42

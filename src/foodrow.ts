@@ -170,7 +170,9 @@ export function potato(r:Room){
 
 type Style='seoul'|'rani'|'williams'|'pho'|'teashop'|'pub'|'diner'
 function bistroChair(m:Batch,style:Style,high=false){
-  const h=high?.679:.453
+  // Williams uses a .224 m root lift and a .461 m loaded hip patch.
+  const back=high?.679:.453
+  const h=high&&style==='williams'?.224+.461-.069/2:back
   const metal=style==='seoul'||style==='teashop',timber=style==='williams'||style==='pho'||style==='pub'
   const paint=timber?0x41281e:metal?0x1b2021:0x231611
   const seat=style==='rani'?0x801e26:metal?0x254b45:style==='pho'?0x9e472e:0x392520
@@ -178,7 +180,7 @@ function bistroChair(m:Batch,style:Style,high=false){
     for(const f of [-1,1])m.tube([s*.195,.013,f*.186],[s*.173,h-.041,f*.173],metal?.016:.02,metal?.018:.028,paint,6,metal?STEEL:WOOD)
     if(high||timber)m.box(.177*s,h*.421,0,.025,.021,.368,paint,WOOD)
     m.box(0,h*.328,s*.181,.372,.024,.021,paint,WOOD)
-    if(!metal)m.box(s*.184,h+.172,-.184,.041,.506,.04,paint,WOOD)
+    if(!metal)m.box(s*.184,back+.172,-.184,.041,.506,.04,paint,WOOD)
     m.box(0,h-.035,s*.171,.374,.042,.035,paint)
   }
   m.box(0,h,.004,.414,.069,.428,seat,metal||style==='rani'?PAINT:WOOD)
@@ -192,8 +194,8 @@ function bistroChair(m:Batch,style:Style,high=false){
   }else{
     if(style==='rani')for(let j=0;j<4;j++)m.box(0,h+.167+j*.078,-.193,.409,.054,.037,paint,WOOD)
     else {
-      m.box(0,h+.361,-.191,.417,.144,.044,paint,WOOD)
-      for(let j=-1;j<=1;j++)m.box(.082*j,h+.16,-.183,.024,.305,.027,paint,WOOD)
+      m.box(0,back+.361,-.191,.417,.144,.044,paint,WOOD)
+      for(let j=-1;j<=1;j++)m.box(.082*j,(h+back)/2+.16,-.183,.024,.305+(back-h),.027,paint,WOOD)
     }
   }
 }
