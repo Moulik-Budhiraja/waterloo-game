@@ -1,3 +1,5 @@
+import type {Specialist} from "./specialist.ts"
+import type {Legacy} from "./global.ts"
 import {immutable} from '../vehicle-framework/models.ts'
 import {build,legacy,positive,type Bundle,type Model} from './data.ts'
 import {production,type Planned} from './production.ts'
@@ -5,8 +7,8 @@ import {published} from './manifest.ts'
 import {empty,type Distribution} from './distribution.ts'
 import {matrices,evidence} from './registrations.ts'
 
-export type Entry=(Model|Planned)&{shares?:Distribution,share:Model["share"]}
-export type Release=Omit<Bundle,'rows'>&{rows:Entry[],fleet?:typeof evidence & {matrices:typeof matrices,planned:number,bound:number,retired:number}}
+export type Entry=(Model|Planned|Specialist|Legacy)&{fleetShare?:Model["share"],shares?:Distribution,share:Model["share"]}
+export type Release=Omit<Bundle,'rows'>&{rows:Entry[],report?:Record<string,unknown>,fleet?:typeof evidence & {matrices:typeof matrices,planned:number,bound:number,retired:number}}
 export function fleet(rows=[...production()],weights=published):Release{
   const prior=build(2,legacy())
   const all:Entry[]=prior.rows.map(r=>({...r,shares:empty()}))

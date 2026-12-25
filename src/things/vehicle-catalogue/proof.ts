@@ -44,7 +44,7 @@ export function proof(api:VehicleCatalogue,n:number,reverse:boolean){
     equal(weights.get(fourth.id)!.joint.share,scale(api.model(x.id,1)!.shares!.joint.share,3,4),'fourth trim')
     const targets=Object.entries({ev:4.33,hatch06:15.77,pickup:6.65,sedan:10.30,exotic:3.20}).map(([profile,time])=>{
       const group=rows.filter(r=>r.profile===profile)
-      equal(group.length>0&&group.every(r=>r.targets['0–100 s']===time),true,profile)
+      equal(group.length>0&&group.every(r=>r.targets?.['0–100 s']===time),true,profile)
       return {profile,time,count:group.length}
     })
     return {counts,preferences,residual,targets,fourth:weights.get(fourth.id)!.joint.share}
@@ -55,7 +55,7 @@ export function proof(api:VehicleCatalogue,n:number,reverse:boolean){
     try{api.draw('light',u);return false}catch(e){return e instanceof RangeError}
   })
   equal(rejected,[true,true,true],'invalid')
-  const ref=rows.find(r=>r.installed)!
+  const ref=rows.find(r=>r.host==='sedan')!
   const paint=[0,.279,.281,.5,1].map(u=>api.paint(ref,u)?.name)
   equal(paint,['white','white','black','grey','violet'],'paint')
   const unavailable=api.draw('convertible',.37,{requiredBody:true})
@@ -67,4 +67,56 @@ export function proof(api:VehicleCatalogue,n:number,reverse:boolean){
   const restored=api.draw('van',.5,{fuel:'electric'})
   equal(restored.status,'ok','restore')
   return {picks,rejected,paint,unavailable,failure,restored}
+}
+
+import {inventory,visitors,pairs} from './inventory.ts'
+import {owners,required,roster} from './global.ts'
+import {parking} from '../vehicle-framework/parking.ts'
+export function finalProof(api:VehicleCatalogue,n:number,reverse:boolean){
+ const rows=api.rows(),digest=api.release().pointer?.digest
+ const hosts=Object.keys(api.audit().report!.hosts as object)
+ equal(owners(required,hosts),{missing:[],ambiguous:[]},'hosts')
+ if(n===6){
+  const tokens=new Set(rows.map(r=>r.token)),lines=new Set(rows.map(r=>r.make+'/'+r.token))
+  equal([tokens.size,lines.size,inventory.consumers.length],[41,152,87],'coverage')
+  const bodies=[0,0,0,0],trim=[0,0,0,0]
+  for(const p of reverse?[...parking].reverse():parking){
+   const row=api.forLegacy('parked',p.record)!
+   equal(row.host,p.model,p.record)
+   bodies[p.body]++;trim[['normal','electric','worn','rare'].indexOf(row.tag)]++
+   if(api.forLegacy('parked',p.source)!==row)throw Error(p.record)
+  }
+  equal({bodies,trim},{bodies:inventory.counts.bodies,trim:inventory.counts.trim},'parked')
+  const fixtures=Object.fromEntries(inventory.consumers.map(id=>{
+   const r=rows.find(r=>r.family===id)??api.forLegacy('parked','parked:6258')!
+   const p=api.project(id,r)!
+   equal([p.vacancy,p.cargo,p.accessible,p.standing],[null,null,null,null],id)
+   return [id,{fixture:r.id,adapter:!inventory.absent.includes(id)}]
+  }))
+  equal(new Set(pairs.map(String)).size,37,'visitor lines')
+  return {digest,tokens:tokens.size,lines:lines.size,fixtures,hosts,counts:inventory.counts,planned:rows.filter(r=>!r.installed).length}
+ }
+ const listings=[...visitors]
+ if(reverse)listings.reverse()
+ for(const v of listings){
+  const row=api.visitor(v)!,i=visitors.indexOf(v)
+  equal(row.id,'visitor-'+i,'visitor')
+  equal([('no' in row)&&row.no,row.token],pairs[i],'line')
+ }
+ const samples=[0,20,2].map(i=>{
+  const r=api.forLegacy('visitor',String(i))!
+  return [r.make,r.token,r.usedCents/100,r.year,'evidence' in r&&(r.evidence as typeof visitors[number]).km]
+ })
+ equal(samples.map(a=>a.slice(0,3)),[['ruskell','X',8999],['ruskell','X',3499],['neraku','',7985]],'asks')
+ equal(samples[2].slice(3),[2013,244832],'mileage')
+ equal(api.forLegacy('visitor','52'),null,'unknown')
+ const [a,b]=rows.filter(r=>r.class==='truck')
+ const units=[{unit:'a',id:a.id},{unit:'b',id:a.id},{unit:'c',id:b.id}]
+ const shares=roster([...units,units[0]])
+ equal(shares,roster(units),'dedup')
+ equal([shares[a.id],shares[b.id],a.share,b.share],[fraction(2,3),fraction(1,3),fraction(0),fraction(0)],'truck')
+ const fault=owners(required,[...hosts.slice(1),hosts[1]])
+ equal(fault,{missing:[hosts[0]],ambiguous:[hosts[1]]},'fault')
+ equal(api.release().pointer?.digest,digest,'digest')
+ return {samples,shares,fault,digest}
 }

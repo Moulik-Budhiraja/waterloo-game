@@ -38,13 +38,13 @@ function windows(s:string){
     default:return [[s==='M'?2007:2008,2018],[2019,2026]]
   }
 }
-function identity(no:number,token:string,grade:string){
+export function identity(no:number,token:string,grade:string){
   const [maker,r]=makers[no]
   const model=!token?r:no===13||no>=7&&no<=9?r+'-'+token:no>=10&&no<=12?token+' '+r:
-    no>=19?token+'/'+r:no>=17?r+'.'+token:r+' '+token
+    no>=24?r+token:no>=19?token+'/'+r:no>=17?r+'.'+token:r+' '+token
   return {no,make:maker.toLowerCase(),maker,model,token,grade,face:grade,display:[maker,model,grade].join(' ')}
 }
-function specification(s:string,body:string,f:string,start:number){
+export function specification(s:string,body:string,f:string,start:number){
   const [length,width,height,massKg,handling,places,tank,newCAD,usedCAD,appeal]=defaults[s]
   const cab=['regular','extended','crew'].indexOf(body.split('-')[0])
   const seats=s==='H1'?2:s==='F'?3+cab:places

@@ -1,4 +1,4 @@
-import {currentDigest} from './current.ts'
+import {latest} from './latest.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {build,legacy,digestOf} from './data.ts'
@@ -23,7 +23,7 @@ test('stable canonical rows and pinned digest',async()=>{
 })
 test('all plaza identifiers preserve the same exact row and frozen definition',async()=>{
   const {service:s,save,controller}=await probe()
-  assert.deepEqual(save(),{release:2,digest:currentDigest})
+  assert.deepEqual(save(),{release:3,digest:latest})
   for(const p of placements){
     const r=s.forLegacy('parked',p.alias)
     assert.equal(s.model(r.id,1),r)
@@ -37,7 +37,7 @@ test('all plaza identifiers preserve the same exact row and frozen definition',a
     assert.equal(s.priceRow(r,'Waterloo','used').cents,p.body?2200000:749900)
   }
   assert.equal(s.forLegacy('visitor',placements[0].alias),null)
-  assert.equal(s.rows({year:2012,equipment:'front-left',fuel:'petrol'}).length,2)
+  assert.equal(s.rows({release:2,year:2012,equipment:'front-left',fuel:'petrol'}).length,2)
   assert.equal(s.rows({release:1}).length,6)
   assert.throws(()=>s.rows({bogus:true}))
   controller.abort()
@@ -53,7 +53,7 @@ test('production entry passes static feature discovery and boots',async()=>{
   const {service}=await item.setup({signal:new AbortController().signal,onCleanup(){},
     get:id=>id==='save-state'?store:prices(()=>{},[])})
   assert.equal(service.release().status,'ready')
-  assert.equal(service.rows().length,1324)
+  assert.equal(service.rows({release:2}).length,1324)
 })
 
 test('registration cells, fourth grade, handling, paint and missing van replay in either order',async()=>{
@@ -83,7 +83,7 @@ test('year bands, ordinary versus convertible and exact endpoints',async()=>{
 })
 test('unbuilt vehicles carry only planning comparisons and rated stores',async()=>{
   const {service:s}=await probe()
-  const all=s.rows({installed:false})
+  const all=s.rows({installed:false,release:2})
   assert.equal(new Set(all.map(r=>r.make+'/'+r.token)).size,124)
   for(const r of all){
     assert.equal(s.binding(r),null)
@@ -148,8 +148,59 @@ A 7-9,19 gdbo high-roof,low-roof 2008,2019`
       }
     }
   }
-  const rows=s.rows({installed:false}).filter(r=>!r.donor)
+  const rows=s.rows({installed:false,release:2}).filter(r=>!r.donor)
   assert.equal(rows.length,expected.size)
   for(const r of rows)assert.ok(expected.delete([r.no,r.token||'bare',r.first,r.last,r.body,r.grade,r.fuel].join('/')),r.id)
   assert.equal(expected.size,0)
+})
+test('global audit and evidence replay are order independent',async()=>{
+  for(const n of [6,7])assert.deepEqual(await replay(n),await replay(n,true))
+})
+test('specialist pools, passive equipment and unknown sources',async()=>{
+  const {service:s}=await probe()
+  const {add,fraction}=await import('./exact.ts')
+  for(const category of new Set(s.rows().map(r=>r.pool).filter(Boolean))){
+    const rows=s.rows({class:category})
+    assert.deepEqual(rows.reduce((m,r)=>add(m,r.fleetShare),fraction(0)),fraction(1))
+    assert.ok(rows.every(r=>r.share.numerator==='0'))
+    for(const u of [0,.5,1])assert.equal(s.draw(category,u).status,'ok')
+  }
+  assert.equal(s.draw('truck',1,{requiredBody:true}).status,'unavailable')
+  assert.equal(s.draw('truck',0,{pool:'new'}).status,'empty')
+  assert.equal(s.draw('motorcycle',1,{pool:'new'}).status,'ok')
+  assert.equal(s.forLegacy('host','exchange').capacity,46900)
+  assert.equal(s.forLegacy('host','wash'),s.forLegacy('parked','parked:6258'))
+  assert.equal(s.forLegacy('host','motorcycle').capacity,11200)
+  assert.equal(s.rows({body:'stand'})[0].seats,0)
+  assert.equal(s.rows({body:'stand'})[0].installed,false)
+  assert.equal(s.forLegacy('terminal','1260').no,23)
+  assert.equal(s.forLegacy('terminal','1078'),s.forLegacy('host','duty-30'))
+  assert.equal(s.binding(s.forLegacy('host','ion')).layout.places.length,16)
+  assert.equal(s.binding(s.forLegacy('host','coach')).layout.places.length,81)
+  assert.deepEqual(s.rows({family:'grt-bus-fleet',fuel:'electric'})[0].fleetShare,fraction(11,259))
+  assert.equal(s.rows({body:'manual'})[0].fuel,'human')
+  assert.ok(s.rows({segment:'TR'}).every(r=>!r.stores.length&&r.motion.top===null))
+  assert.equal(s.visitor({...s.forLegacy('visitor','0').evidence,km:0}),null)
+  assert.equal(s.project('absent',s.rows()[0]),null)
+  const {roster}=await import('./global.ts')
+  assert.deepEqual(roster([]),{})
+  assert.throws(()=>roster([{unit:'a',id:'x'},{unit:'a',id:'y'}]))
+})
+test('remaining book pairs supplement the independent 124 light lines exactly',async()=>{
+  const {service:s}=await probe()
+  const lines=rows=>new Set(rows.map(r=>r.make+'/'+r.token))
+  const {makers}=await import('./book.ts')
+  const expected=lines(s.rows({release:2,installed:false}))
+  for(const [token,numbers] of Object.entries({
+    ...Object.fromEntries(Array.from({length:10},(_,i)=>['B'+(i||''),[25]])),
+    K:[4,24],Q:[24],Y:[7,19,20,21],T:[20,21],TR:[21],CB:[22,23],SB:[22],LR:[23],EQ:[20,21,25],MR:[21]
+  }))for(const no of numbers)expected.add(makers[no][0].toLowerCase()+'/'+token)
+  assert.equal(expected.size,152)
+  assert.deepEqual(lines(s.rows()),expected)
+  assert.equal(new Set(s.rows().map(r=>r.model)).size,152)
+  for(const row of s.rows({installed:true}))assert.ok(s.binding(row))
+  assert.equal(s.forLegacy('cycles','0').token,'B9')
+  assert.equal(s.forLegacy('cycles','1').token,'K')
+  assert.equal(s.forLegacy('host','rack').token,'B')
+  assert.deepEqual(s.audit().report.traffic,[3,3,2,1])
 })

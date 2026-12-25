@@ -69,12 +69,16 @@ async function comparison(reverse:boolean){
     return {price,failures,inclusiveMm:1,release:api.release(),keys:api.rows().map(r=>r.id)}
   }finally{host.stop()}
 }
-import {proof} from './proof.ts'
+import {proof,finalProof} from './proof.ts'
 import {fleet} from './fleet.ts'
 import {production} from './production.ts'
 import {allocate} from './distribution.ts'
 
 export async function replay(n:number,reverse=false){
+  if(n===6||n===7){
+    const {host,api}=await fixture().boot(...await bundled())
+    try{return finalProof(api,n,reverse)}finally{host.stop()}
+  }
   if(n===4||n===5){
     const stages=await bundled()
     const rows=[...production()]
