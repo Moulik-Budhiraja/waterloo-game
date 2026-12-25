@@ -26,7 +26,7 @@ export function initial(r:HandlingRow,speed:number){
   while(gear<r.gears.length&&Math.abs(speed)*r.final*r.gears[gear-1]*30/(Math.PI*r.R)>.97*r.redline)gear++
   return {gear,rpm:Math.max(r.idle,Math.abs(speed)*r.final*r.gears[gear-1]*30/(Math.PI*r.R)),shifting:0,
     steerAngle:0,rack:0,held:false,airborne:false,slideAngle:0,throttle:0,brake:1,hand:0,speed,
-    wheels:Array.from({length:4},()=>({load:0,z:0,slip:0,slipAlong:0,slipAcross:0,omega:speed/r.R,
+    wheels:Array.from({length:4},()=>({load:0,z:0,landing:false,slip:0,slipAlong:0,slipAcross:0,omega:speed/r.R,
       surface:1,point:[0,0,0] as Vec,locked:false}))}
 }
 const curves={
@@ -44,6 +44,77 @@ function power(r:HandlingRow,rpm:number){
   return 0
 }
 export const dry:Surface={kind:'asphalt',wetness:0,snowDepthM:0,ice:0}
+type State=ReturnType<typeof initial>
+type Sample=Parameters<WheelModel>[1]
+// Sweep all four corners before evaluating either end of a bar.
+function suspension(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,surface:Surface){
+  const upright=new V(0,1,0).applyQuaternion(b.q).y>0
+  const hits=s.wheels.map((w,i)=>{
+    const hub=new V((i%2?.5:-.5)*r.track,0,(i<2?-.5:.5)*r.wb).sub(new V(...cg)).applyQuaternion(b.q).add(b.p)
+    hub.y+=r.R
+    const hit=upright?sample(hub,r.R):undefined
+    w.z=hit?clamp(hit.compression-.2,-r.droop,r.bump):-r.droop
+    w.load=w.slip=w.slipAlong=w.slipAcross=0
+    w.surface=friction(surface)
+    return hit&&hit.compression>=.2-r.droop?hit:undefined
+  })
+  const spring=r.f.map((f,i)=>(2*Math.PI*f)**2*r.m*(i?1-r.front:r.front)/2)
+  const bar=Math.max(0,r.m*g*r.h*(1/(rad*r.roll)+1)/r.track**2-(spring[0]+spring[1])/2)
+  return hits.map((hit,i)=>{
+    if(!hit)return null
+    const {point,normal,support}=hit,w=s.wheels[i],front=i<2
+    w.point=point.toArray()
+    const vel=b.pointVelocity(point)
+    if(support)vel.sub(support.pointVelocity(point))
+    const u=-vel.dot(normal),mc=r.m*(front?r.front:1-r.front)/2,k=spring[front?0:1]
+    const stop=12*k*Math.max(0,w.z-.8*r.bump)*(u>0?1:.1)
+    // Catch the return from a hard stop at critical damping once the
+    // wheel extends past neutral. Ordinary bumps retain the row damping.
+    if(w.z>=r.bump-1e-8&&u>0)w.landing=true
+    if(w.landing&&w.z<0&&u>=0&&Math.abs(w.z)<.001)w.landing=false
+    const damping=2*Math.sqrt(k*mc)*(w.landing&&w.z<0&&u>=0?1:r.ζ*(u>0?.8:1.2))
+    const n=mc*g+k*w.z+damping*u+bar*(front?.58:.42)*(w.z-s.wheels[i^1].z)+stop
+    w.load=clamp(n,0,5*mc*g)
+    if(w.z>=r.bump-1e-8&&u>0)w.load=Math.max(w.load,Math.min(12*mc*g,u*mc/dt))
+    return {hit,vel,mc,front,w}
+  })
+}
+
+// Keep the existing acceleration and yaw requests until the drivetrain takes over.
+export function requested(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,request:Request,surface=dry){
+  const contacts=suspension(r,cg,s,b,sample,surface)
+  const forward=new V(0,0,-1).applyQuaternion(b.q),right=new V(1,0,0).applyQuaternion(b.q)
+  const speed=b.v.dot(forward),side=b.v.dot(right)
+  const yaw=clamp((request.yaw-b.w.y)/dt,-12,12)*b.mass*b.tensor.elements[4]*2/r.wb
+  const count=contacts.filter(c=>c?.w.load).length
+  s.airborne=!count
+  s.held=count>=3&&b.v.length()<.15&&(s.held||b.w.length()<.15)&&Math.abs(request.acceleration+speed/dt)<1e-5
+  // A slow pitch oscillation can pass the solver's rigid sleep threshold
+  // before the axle loads have converged.
+  if(s.held&&contacts.some(c=>c&&Math.abs(c.vel.dot(c.hit.normal))>.001))b.quiet=0
+  const external=new V()
+  if(s.held)for(const load of b.loads)if(load.point)external.add(load.v)
+  const samples=contacts.map((contact):WheelInput=>{
+    if(!contact)return null
+    const {hit,vel,front,w}=contact,{normal,support,part}=hit
+    const share=w.load/g
+    const tyre=new V(0,w.load/normal.y,0)
+    if(s.held){
+      // Balance a sustained push at the contact patches. The resulting
+      // moment still acts on the chassis through the full CG height.
+      tyre.addScaledVector(external,-share/b.mass).addScaledVector(vel,-.5*share/dt)
+    }else if(count){
+      const lateral=side-(support?.pointVelocity(hit.point).dot(right)??0)
+      tyre.addScaledVector(forward,b.mass*request.acceleration/count)
+        .addScaledVector(right,((front?-yaw:yaw)-b.mass*(lateral/dt+speed*request.yaw))/count)
+    }
+    tyre.projectOnPlane(normal).clampLength(0,request.grip*w.surface*w.load).addScaledVector(normal,w.load)
+    w.omega=s.held?0:vel.dot(forward)/r.R
+    return {body:support?.handle??{owner:'world',id:hit.world!,generation:0},part,point:w.point,
+      normal:normal.toArray(),force:tyre.toArray(),compression:.2+w.z}
+  })
+  return {samples}
+}
 // Same four contact queries on the analytic pad and the QA chassis.
 export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,sample:Parameters<WheelModel>[1],
   input:Control,surface=dry,wind=[0,0],guide?:Request){
@@ -67,28 +138,9 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
   s.rpm=Math.max(launch,wheelRPM)
   const converter=1+(r.conv-1)*Math.max(0,1-wheelRPM/Math.max(1,launch))
   const torque=s.shifting||r.gov&&v*3.6>=r.gov?0:s.throttle*power(r,s.rpm)*converter*ratio*r.eff
-  const hits=s.wheels.map((w,i)=>{
-    const hub=new V((i%2?.5:-.5)*r.track,r.R,(i<2?-.5:.5)*r.wb).sub(new V(...cg)).applyQuaternion(b.q).add(b.p)
-    const hit=sample(hub,r.R)
-    w.z=hit?clamp(hit.compression-.2,-r.droop,r.bump):-r.droop
-    w.load=w.slip=w.slipAlong=w.slipAcross=0
-    w.surface=friction(surface)
-    return hit&&hit.compression>=.2-r.droop?hit:undefined
-  })
-  const spring=r.f.map((f,i)=>(2*Math.PI*f)**2*r.m*(i?1-r.front:r.front)/2)
-  const bar=Math.max(0,r.m*g*r.h*(1/(rad*r.roll)+1)/r.track**2-(spring[0]+spring[1])/2)
-  const samples=hits.map((hit,i):WheelInput=>{
-    if(!hit)return null
-    const {point,normal,support,part}=hit,w=s.wheels[i],front=i<2
-    w.point=point.toArray()
-    const vel=b.pointVelocity(point)
-    if(support)vel.sub(support.pointVelocity(point))
-    const u=-vel.dot(normal),mc=r.m*(front?r.front:1-r.front)/2,k=spring[front?0:1]
-    const stop=12*k*Math.max(0,w.z-.8*r.bump)*(u>0?1:.1)
-    const damping=2*r.ζ*Math.sqrt(k*mc)*(u>0?.8:1.2)
-    const n=mc*g+k*w.z+damping*u+bar*(front?.58:.42)*(w.z-s.wheels[i^1].z)+stop
-    w.load=clamp(n,0,5*mc*g)
-    if(w.z>=r.bump-1e-8&&u>0)w.load=Math.max(w.load,Math.min(12*mc*g,u*mc/dt))
+  const samples=suspension(r,cg,s,b,sample,surface).map((contact,i):WheelInput=>{
+    if(!contact)return null
+    const {hit,vel,mc,front,w}=contact,{normal,support,part}=hit
     const a=front?s.steerAngle:0
     const along=forward.clone().multiplyScalar(Math.cos(a)).addScaledVector(right,Math.sin(a)).projectOnPlane(normal).normalize()
     const across=along.clone().cross(normal),vl=vel.dot(along),vs=vel.dot(across),V0=Math.max(3,Math.abs(vl))

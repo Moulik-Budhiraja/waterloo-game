@@ -1,13 +1,35 @@
 import type {Thing} from '../feature-modules/index.ts'
 import {setupLab} from './lab.ts'
-import {rows,register,rowFor} from './rows.ts'
-import {attitude} from './model.ts'
+import {rows,register,rowFor,lookup,properties} from './rows.ts'
+import {centre} from '../physics-and-ragdoll/wheels.ts'
+import type {WheelModel} from '../physics-and-ragdoll/cars.ts'
+import type {Car} from '../../stalls.ts'
+import {attitude,initial,requested} from './model.ts'
+
+export function playerWheels(current:()=>Car|undefined):WheelModel{
+  const fitted=new WeakMap<Parameters<WheelModel>[0],ReturnType<typeof initial>>()
+  return (b,sample,request,car)=>{
+    let state=fitted.get(b)
+    if(!state&&(car!==current()||car.build))return
+    const r=lookup(rowFor(car))??rows.sedan
+    const props=properties(r)
+    if(!state){
+      const [x,y,z]=props.centre
+      b.properties({centre:[x,y-centre(car.body),z],inertia:props.inertia},props.mass)
+      state=initial(r,b.v.length())
+      fitted.set(b,state)
+    }
+    return requested(r,props.centre,state,b,sample,request)
+  }
+}
 
 export default {
   id:'vehicle-handling-physics',requires:['physics-and-ragdoll','vehicle-framework'],
   async setup(ctx){
     if(typeof location!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)&&
       new URLSearchParams(location.search).has('qa'))await setupLab(ctx)
+    const cars=ctx.physics.bodies?.cars
+    if(cars)ctx.onCleanup(cars.useWheels(playerWheels(()=>ctx.city.drive.car)))
     return {service:{rows,register,rowFor,attitude}}
   }
 } satisfies Thing

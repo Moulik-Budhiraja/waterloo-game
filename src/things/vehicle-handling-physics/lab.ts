@@ -9,7 +9,7 @@ import {check,clamp,type Vec} from '../physics-and-ragdoll/shapes.ts'
 import {family} from '../../road-contact.ts'
 import type {Build,Car} from '../../stalls.ts'
 import {lookup,properties,register,rowFor,rows} from './rows.ts'
-import {initial,attitude,solve,type Control,type Surface} from './model.ts'
+import {initial,attitude,requested,solve,type Control,type Surface} from './model.ts'
 import {bench,loads} from './bench.ts'
 
 const sizes:Record<string,Vec>={minivan:[5.15,2,1.73],pickup:[5.89,2.03,1.96],boxtruck:[7,2.4,3.1],bus:[12.19,2.59,3.15]}
@@ -59,6 +59,8 @@ export function install(ctx:Context,fixture:Group){
         input.steer=clamp(-4*Math.atan2(Math.sin(error),Math.cos(error))-.08*offset,-1,1)
       }
       const lane=current(e.lane,t)
+      if(!lane&&!input.throttle&&!input.steer&&!input.hand&&input.hold===undefined)
+        return requested(r,e.cg,e.state,b,sample,request,surface)
       return solve(r,e.cg,e.state,b,sample,input,surface,wind,lane?{...request,...lane}:undefined)
     })
   }
@@ -155,6 +157,20 @@ export function install(ctx:Context,fixture:Group){
       }
       entries.set(id,entry);byHandle.set(handle,entry)
       return handle
+    },
+    park(id:string){
+      const {drive,cam}=ctx.city
+      check(drive.car===find(id).car&&drive.park(ctx.player,cam),'cannot park fixture')
+      ctx.avatar.group.visible=true
+    },
+    enter(id:string){
+      const {car}=find(id)
+      const {drive,cam}=ctx.city
+      ctx.player.teleport(car.x-1.52*Math.cos(car.a),car.y,car.z+1.52*Math.sin(car.a),car.a)
+      check(!drive.car&&drive.enter(car,ctx.player,cam),'cannot enter fixture')
+      lab.cars!.keyboard=true
+      ctx.avatar.group.visible=false
+      cam.tick(0,ctx.player,ctx.physics,true)
     },
     start(){
       epoch=lab.tick*dt

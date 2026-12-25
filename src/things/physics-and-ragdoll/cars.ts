@@ -423,7 +423,10 @@ export class Cars{
   }
   private remember({b}:Row){
     const key=b.handle.id
-    this.saved.set(key,{key,position:b.p.toArray(),orientation:b.q.toArray(),velocity:b.v.toArray(),spin:b.w.toArray()})
+    // Saves still use the original chassis centre. A handling model can
+    // move the CG again on restore without shifting the mesh a second time.
+    const origin=b.center.clone().negate().applyQuaternion(b.q).add(b.p)
+    this.saved.set(key,{key,position:origin.toArray(),orientation:b.q.toArray(),velocity:b.pointVelocity(origin).toArray(),spin:b.w.toArray()})
   }
   save(){
     for(const row of this.rows.values())if(this.saved.has(row.b.handle.id))this.remember(row)
