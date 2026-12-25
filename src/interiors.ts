@@ -1,3 +1,4 @@
+import {bindCounters} from './things/checkout-counters-and-tills/view.ts'
 import {counters} from './things/reach-and-press/surfaces.ts'
 import {localLabel,roomCaption} from './things/campus-building-registry/presentation.ts'
 import {barricade,kitchenFire} from './repairs.ts'
@@ -69,6 +70,7 @@ import {instituteRoom} from './perimeter.ts'
 import {enterprise} from './eng-enterprise.ts'
 export function buildInterior(r:Room){
   const result=buildRooms(r)
+  bindCounters(r)
   counters(r)
   return result
 }

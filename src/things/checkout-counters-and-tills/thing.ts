@@ -1,3 +1,6 @@
+import {registerCounters} from './budget.ts'
+import {portable} from './portable.ts'
+import {directory,consumers,survey} from './city.ts'
 import type {SaveState} from '../save-state/service.ts'
 import type {InteractionArbitration} from '../interaction-arbitration/index.ts'
 import type {Economy} from '../economy/thing.ts'
@@ -31,6 +34,9 @@ export function fixture(instance:string):Room{
 }
 export function checkouts(furniture:Furniture){
   return {
+    ...directory(),consumers,survey,portable,
+    displays:new Map<object,{remaining:number,restore:()=>void}>(),
+    groups:new Set<{visible:boolean}>(),
     propose:(model:Model,raw:unknown)=>propose(furniture,model,raw),
     fit:furniture.fit,bind:furniture.bind,atStation:furniture.read,points:furniture.points,
     catalogue:()=>furniture.catalogue({family:'checkout'}),
@@ -51,6 +57,7 @@ export default {
   setup(ctx){
     const service=checkouts(ctx.get<Furniture>('furniture-asset-contract'))
     if(typeof window!=='undefined'){
+      ctx.onCleanup(registerCounters(service.groups))
       installed=service
       ctx.onCleanup(()=>{if(installed===service)installed=undefined})
     }
@@ -85,6 +92,13 @@ export default {
     }
     let elapsed=0
     return {service:{...service,attach},update({dt}){
+      for(const [key,screen] of service.displays){
+        screen.remaining-=dt
+        if(screen.remaining<=0){
+          service.displays.delete(key)
+          screen.restore()
+        }
+      }
       const before=Math.round(elapsed)
       elapsed+=dt*1000
       for(const lane of stations.values()){

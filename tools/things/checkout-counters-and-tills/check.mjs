@@ -9,16 +9,16 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {execFileSync} from 'node:child_process'
 const n=Number(process.argv[process.argv.indexOf('--case')+1])
-assert.ok([0,1,2,3,4,5].includes(n),'Use 1 through 5 or 0 for all cases')
+assert.ok([0,1,2,3,4,5,6,7,8].includes(n),'Use 1 through 8 or 0 for all cases')
 const out=resolve(process.argv[process.argv.indexOf('--out')+1])
 mkdirSync(out,{recursive:true})
 assert(!((realpathSync(out)+sep).startsWith(realpathSync('.')+sep)))
-const rows=[],errors=[],actions=[]
+const errors=[]
 execFileSync(process.execPath,['--test','src/things/checkout-counters-and-tills/equipment.test.mjs'],{stdio:'inherit'})
 const frameFile=resolve(out,'frames.json')
-if(!n||n>=3)execFileSync(process.execPath,['--test','src/things/checkout-counters-and-tills/lane.test.mjs'],
+if(!n||n>=3&&n<=5)execFileSync(process.execPath,['--test','src/things/checkout-counters-and-tills/lane.test.mjs'],
   {stdio:'inherit',env:{...process.env,CHECKOUT_FRAMES:frameFile}})
-const frames=!n||n>=3?JSON.parse(readFileSync(frameFile)):{}
+const frames=!n||n>=3&&n<=5?JSON.parse(readFileSync(frameFile)):{}
 const audit=JSON.parse(execFileSync(process.execPath,['tools/world/findings/spec-checkout-counters-and-tills/audit.mjs'],{maxBuffer:8000000}))
 for(const room of audit.rooms.filter(r=>r.navigation)){
   const {components,probes}=room.navigation
@@ -27,6 +27,10 @@ for(const room of audit.rooms.filter(r=>r.navigation)){
   assert.ok(components[0]>0&&[...components,...probes.map(p=>p[1])].every(i=>i===components[0]))
 }
 writeFileSync(resolve(out,'audit.json'),JSON.stringify(audit))
+if(n>=6){
+  execFileSync(process.execPath,['--test','src/things/checkout-counters-and-tills/city.test.mjs'],{stdio:'inherit'})
+  execFileSync(process.execPath,['tools/things/checkout-counters-and-tills/coverage.mjs',resolve(out,'audit.json'),resolve(out,'coverage.json')],{stdio:'inherit'})
+}
 
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
@@ -38,6 +42,8 @@ await withViewBuild(out,async root=>{
     browser=await chromium.launch({executablePath:process.env.CHROME_PATH||chromium.executablePath(),headless:true,
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const utc='2026-09-17T21:03:00Z'
+    for(const control of n>=6?[true,false]:[false]){
+    const rows=[],actions=[]
     const page=await browser.newPage({viewport:{width:1060,height:648},deviceScaleFactor:1})
     page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
     await page.clock.setFixedTime(new Date(utc))
@@ -52,13 +58,13 @@ await withViewBuild(out,async root=>{
       watch.observe(document,{subtree:true,attributes:true,attributeFilter:['class']})
     })
     async function start(){
-    await page.goto(url)
+    await page.goto(url+(control?'&legacyCheckouts':''))
     await page.waitForFunction(()=>{
       if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
       return window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&
         +getComputedStyle(document.querySelector('#loading')).opacity===0
     },null,{timeout:90000})
-    assert.equal(await page.evaluate(n=>walk.checkoutCase.prepare(n!==1),n),7)
+    if(n<6)assert.equal(await page.evaluate(n=>walk.checkoutCase.prepare(n!==1),n),7)
     }
     await start()
     const outside=[345.5755,-250.51835,.462,-.08]
@@ -94,12 +100,18 @@ await withViewBuild(out,async root=>{
           offer:w.life.offer(...args)?.label,prompt:document.querySelector('#act').innerText}
       },{grocery,large,outside})
       console.log(spot,pose)
+      if(n>=6&&(grocery||large)){
+        const live=await page.evaluate(id=>walk.checkoutCase.audit().filter(row=>JSON.parse(row.key.split('/register/')[0])[1]===id),pose.id)
+        assert.equal(await page.evaluate(()=>walk.checkoutCase.mounted(walk.rooms.active)),control?0:large?9:3)
+        assert.equal(live.length,large?9:4)
+        assert.equal(live.filter(r=>r.model!=='desk'&&r.point).length,large?6:3)
+      }
       const results=Object.keys(frames).filter(k=>spot==='return'?k==='C-return':k!=='C-return'&&(large?k.startsWith('T-'):grocery&&k.startsWith('C-')))
-      const stages=n>=3?['zero',...results,...grocery?['restore']:[]]:grocery?['zero',...n===2?[]:['guard','straight','compact','rack','portable'],
+      const stages=n>=6?['zero']:n>=3?['zero',...results,...grocery?['restore']:[]]:grocery?['zero',...n===2?[]:['guard','straight','compact','rack','portable'],
         ...n===1?[]:['travel','end','blocked','half','open','shut','reopen','shortRoll','printed'],...results,'restore']:
         large?['zero','assist','closed',...results]:['zero']
       for(const stage of stages){
-        if(grocery||large){
+        if(n<6&&(grocery||large)){
           const result=await page.evaluate(({stage,large,state})=>{
             if(state)return {stage,at:walk.checkoutCase.show(walk.rooms.active,large?5:2,Object.assign(walk.checkoutCase.equipment(state.model),state))}
             const api=walk.checkoutCase
@@ -179,12 +191,48 @@ await withViewBuild(out,async root=>{
             }finally{c.copy(old);c.updateMatrixWorld(true)}
           },{view,grocery,large,stage})
           rows.push({spot,stage,...pose,...row})
-          await page.screenshot({path:resolve(out,spot+'-'+stage+'-'+view+'.jpg')})
+          await page.screenshot({path:resolve(out,(control?'legacy-':'')+spot+'-'+stage+'-'+view+'.jpg')})
           assert.equal(row.minute,1023)
           assert.equal(row.sky,'Clear')
           assert.ok(!row.blocked&&!row.wet)
           assert.equal(pose.level,1)
         }
+      }
+      if(n>=6&&!control&&(large||grocery)){
+        const parity=await page.evaluate(async large=>{
+          const w=walk,r=w.rooms.active,api=w.checkoutCase,gl=w.renderer.getContext()
+          const lane=large?5:2,model=large?'conversion':'short',c=w.chase.camera,old=c.clone()
+          const capture=()=>{
+            w.render()
+            const a=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+            gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,a)
+            return a
+          }
+          const rows=[]
+          try{
+            for(const state of ['intact','active','outage']){
+              const e=api.equipment(model)
+              if(state==='active'){e.message='DUE';e.detail='$2.00'}
+              if(state==='outage')e.power(false)
+              api.show(r,lane,e)
+              for(const distance of [0,12,60,180]){
+                c.copy(old)
+                c.translateZ(distance)
+                c.updateMatrixWorld(true)
+                for(const level of [1,2])rows.push({state,distance,...await api.compare(r,lane,model,level,capture)})
+              }
+            }
+          }finally{
+            c.copy(old);c.updateMatrixWorld(true)
+            const e=api.equipment(model)
+            if(large)e.status='closed'
+            api.show(r,lane,e)
+            w.render()
+          }
+          return rows
+        },large)
+        writeFileSync(resolve(out,spot+'-parity.json'),JSON.stringify(parity,null,2))
+        assert.ok(parity.every(r=>!r.eligible))
       }
     }
     async function read(stage){
@@ -210,19 +258,48 @@ await withViewBuild(out,async root=>{
     await page.keyboard.press('e')
     await tick(60)
     await read('second press')
+    if(n>=6&&!control){
+      assert.equal(await page.evaluate(()=>walk.checkoutCase.displayed()),1)
+      await page.screenshot({path:resolve(out,'paid-follow.jpg')})
+      await page.evaluate(()=>{
+        const w=walk,r=w.rooms.active,c=w.chase.camera,old=c.clone()
+        const at=(u,y,v)=>{const [x,z]=r.world(u,v);return [x,r.y+y,z]}
+        c.position.set(...at(-3.39,1.56,13.006))
+        c.lookAt(...at(-4.146,1.19,13.647))
+        c.fov=58;c.updateProjectionMatrix();c.updateMatrixWorld(true)
+        w.render()
+        c.copy(old);c.updateMatrixWorld(true)
+      })
+      await page.screenshot({path:resolve(out,'paid-reader.jpg')})
+    }
     await page.evaluate(async loc=>{
       if(!await walk.go(...loc))throw Error('return')
       walk.update(0,true)
       walk.render()
     },outside)
     await read('away')
-    assert.deepEqual(actions.map(r=>r.cash),[45,43,43,43,43])
-    assert.ok(actions.slice(1).every(r=>r.item==='drink'&&r.history===actions[1].history))
-    assert.ok(actions.slice(1).every(r=>r.portions===3))
+    // Reach-and-press can spend the first edge aligning to the device.
+    const first=actions.findIndex(r=>r.cash===43)
+    assert.ok(first>=1&&first<=3)
+    assert.ok(actions.slice(0,first).every(r=>r.cash===45&&!r.item))
+    assert.ok(actions.slice(first).every(r=>r.cash===43&&r.item==='drink'&&r.history===actions[first].history&&r.portions===3))
     assert.equal(actions.at(-1).inside,undefined)
     await page.close()
     assert.deepEqual(errors,[])
-    writeFileSync(resolve(out,'baseline.json'),JSON.stringify({rows,actions},null,2)+'\n')
+    writeFileSync(resolve(out,control?'legacy.json':'baseline.json'),JSON.stringify({rows,actions},null,2)+'\n')
+    }
+    if(n>=6){
+      const [old,live]=['legacy','baseline'].map(k=>JSON.parse(readFileSync(resolve(out,k+'.json'))).rows)
+      const [before,after]=['legacy','baseline'].map(k=>JSON.parse(readFileSync(resolve(out,k+'.json'))).actions)
+      // A replacement must reach the first contact, even if the old inferred
+      // handoff misses and needs a retry. Neither may debit on initial motion.
+      for(const take of [before,after])assert.equal(take[1].cash,45)
+      assert.equal(after[2].cash,43)
+      assert.deepEqual(...[before,after].map(take=>take.slice(3).map(r=>[r.cash,r.item,r.portions,r.history])))
+      console.log('Balances by edge',before.map(r=>r.cash),after.map(r=>r.cash))
+      for(const [i,row] of live.entries())if(row.times.length===20)
+        console.log(row.spot,row.view,[old[i],row].map(r=>[r.calls,r.triangles,r.times[18]]))
+    }
   }finally{
     try{await browser?.close()}finally{server.kill()}
   }

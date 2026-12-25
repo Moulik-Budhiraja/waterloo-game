@@ -1,7 +1,8 @@
-import {Group,Mesh,MeshStandardMaterial,MeshBasicMaterial,CanvasTexture,SRGBColorSpace,RepeatWrapping} from 'three'
+import {Group,Mesh,InstancedMesh,MeshStandardMaterial,MeshBasicMaterial,CanvasTexture,SRGBColorSpace,RepeatWrapping} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {surface} from '../reach-and-press/surfaces.ts'
 import type {Room} from '../../room.ts'
-import {loadLevel} from '../asset-pipeline/index.ts'
+import {readAsset,loadLevel} from '../asset-pipeline/index.ts'
 import {Equipment,Generation,models,type Model} from './equipment.ts'
 import {installed,fixture} from './thing.ts'
 
@@ -16,7 +17,11 @@ async function loadKit(signal:AbortSignal){
     extras.traverse(o=>{if(o instanceof Mesh){o.geometry.dispose();o.material.dispose()}})
   }
   try{
-    for(const model of Object.keys(models) as Model[]){
+    for(const name of ['surface','dock','reader','roller','tray']){
+      if(!(extras.getObjectByName(name) instanceof Mesh))throw Error('Missing checkout part '+name)
+    }
+    // Wait for all handles even on failure so release cannot miss a late load.
+    const results=await Promise.allSettled((Object.keys(models) as Model[]).map(async model=>{
       signal.throwIfAborted()
       const manifest=await (await fetch(base+model+'/manifest.json',{signal})).json()
       signal.throwIfAborted()
@@ -24,37 +29,79 @@ async function loadKit(signal:AbortSignal){
       const fit=api.fit(def,{center:[0,0,0],rotation:[0,0,0,1]},fixture(model))
       if(!fit.ok)throw Error(model+' '+fit.reasons)
       levels.set(model,await loadLevel(def.asset,'used',0,signal))
-    }
+    }))
+    for(const result of results)if(result.status==='rejected')throw result.reason
     return {levels,extras,release}
   }catch(error){release();throw error}
 }
 const kit=new Generation<Awaited<ReturnType<typeof loadKit>>>()
 const lanes=new WeakMap<Room,Map<number,Group>>()
 export function mount(room:Room,i:number,x:number,z:number,angle:number,model:Model){
-  if(!kit.current)return false
+  if(!kit.current||!installed)return false
   const group=new Group()
   group.position.set(x,0,z)
   group.rotation.y=angle
   const stations=lanes.get(room)??new Map<number,Group>()
   stations.set(i,group)
   lanes.set(room,stations)
+  const {groups,displays}=installed
+  groups.add(group)
   room.group.add(group)
-  room.cleanup.push(()=>{clear(group);stations.delete(i)})
-  draw(group,new Equipment(model))
+  room.cleanup.push(()=>{groups.delete(group);displays.delete(group);clear(group);stations.delete(i)})
+  const equipment=new Equipment(model)
+  if(equipment.self)equipment.status='closed'
+  draw(group,equipment)
   return true
+}
+
+export function bindCounters(room:Room){
+  const service=installed,matrices=room.items.entries.get('register')
+  if(!service||!matrices)return
+  const desks=new Map<number,Group>()
+  service.bindRoom(room,(lane,price)=>{
+    if(!kit.current||installed!==service)return
+    const counter=lanes.get(room)?.get(lane)
+    const group=counter??desks.get(lane)??new Group()
+    if(!counter&&!desks.has(lane)){
+      // Keep the authored desk and its instanced register. Its screen is
+      // 327 × 180 mm before the instance transform (furniture.ts).
+      group.applyMatrix4(matrices[lane-1])
+      room.group.add(group)
+      desks.set(lane,group)
+    }
+    const e=new Equipment(room.l.b.id===555850424?'short':'long')
+    e.message='PAID'
+    e.detail='$'+price.toFixed(2)
+    draw(group,e,!counter)
+    service.displays.set(group,{remaining:3,restore:()=>{
+      if(counter&&kit.current)draw(group,new Equipment(e.model))
+      else clear(group)
+    }})
+  },(station,point)=>{
+    // Batch inference cannot see a GLB. Retain the surveyed 120 mm
+    // handoff square, inset 60 mm from the original worktop edge.
+    if(!lanes.get(room)?.has(station.lane))return
+    const short=station.model==='short'
+    const [x,z]=room.toRoom([point.x,point.z])
+    surface(room,point,x+(short?-.1865:.2935),short ? .9805 : .9995,z,station.yaw,.12,.12,{flat:true}).inferred=true
+  })
+  room.cleanup.push(()=>{
+    for(const group of desks.values()){service.displays.delete(group);clear(group)}
+  })
 }
 
 function clear(root:Group){
   root.traverse(o=>{
+    if(o instanceof InstancedMesh)o.dispose()
     if(o instanceof Mesh&&o.userData.dynamic){o.material.map.dispose();o.material.dispose()}
   })
   root.clear()
 }
 
-function draw(root:Group,e:Equipment){
+function draw(root:Group,e:Equipment,desk=false){
   const {levels,extras}=kit.current!
   clear(root)
-  root.add(levels.get(e.model)!.scene.clone())
+  if(!desk)root.add(levels.get(e.model)!.scene.clone())
   function add(name:string,x:number,y:number,z:number){
     const o=extras.getObjectByName(name)!.clone() as Mesh
     o.position.set(x/1000,y/1000,z/1000)
@@ -66,11 +113,12 @@ function draw(root:Group,e:Equipment){
     const o=add('surface',x,y,z)
     o.userData.dynamic=true
     const canvas=document.createElement('canvas')
-    canvas.width=512
-    canvas.height=label?192:64
+    canvas.width=128
+    canvas.height=label?48:16
     const ctx=canvas.getContext('2d')!
+    ctx.scale(.25,.25)
     ctx.fillStyle=bg
-    ctx.fillRect(0,0,512,canvas.height)
+    ctx.fillRect(0,0,512,canvas.height*4)
     const map=new CanvasTexture(canvas)
     map.colorSpace=SRGBColorSpace
     if(label){
@@ -110,7 +158,8 @@ function draw(root:Group,e:Equipment){
     o.scale.set(w/1000,1,height/1000)
     o.material=new MeshBasicMaterial({map})
   }
-  if(e.model==='rack'){
+  if(desk)face(0,234,29,327,180,e.message,'#308455')
+  else if(e.model==='rack'){
     for(let i=0;i<12;i++)face(-165+i%4*110,308+260*Math.floor(i/4),121,76,19,'$1.00','#293339')
     e.stock.forEach((_,i)=>add('pack',-165+110*(i%4),320+260*Math.floor(i/8),i%8<4?-46:46))
   }else{
@@ -144,11 +193,16 @@ function draw(root:Group,e:Equipment){
     if(e.belt){
       const short=e.model==='short',a=short?-1017:-1604.5,t=short?1008.5:1022
       face(a+e.belt/2,t+.3,0,e.belt-28,short?661:667,'','#292a29')
-      for(const x of [a+14,a+e.belt-14]){
-        const roller=add('roller',x,t-14,0)
-        roller.rotation.z=-e.run/14
-        roller.scale.z=short?1:667/661
+      const roller=extras.getObjectByName('roller')!.clone() as Mesh
+      const pair=new InstancedMesh(roller.geometry,roller.material,2)
+      roller.rotation.z=-e.run/14
+      roller.scale.z=short?1:667/661
+      for(const [i,x] of [a+14,a+e.belt-14].entries()){
+        roller.position.set(x/1000,(t-14)/1000,0)
+        roller.updateMatrix()
+        pair.setMatrixAt(i,roller.matrix)
       }
+      root.add(pair)
       for(const p of e.loads){
         const o=add('parcel',a+p.x+p.width/2,t,0)
         o.scale.set(p.width/200,p.height/200,p.depth/200)
@@ -159,7 +213,33 @@ function draw(root:Group,e:Equipment){
 }
 const acrylic=new MeshStandardMaterial({transparent:true,opacity:.18,color:0xbadceb,roughness:.15,depthWrite:false})
 export const checkoutCase={
+  audit:()=>installed?.audit('Waterloo'),
+  displayed:()=>installed?.displays.size,
+  mounted:(room:Room)=>lanes.get(room)?.size??0,
+  async compare(room:Room,i:number,model:Model,level:number,capture:()=>Uint8Array){
+    const lane=lanes.get(room)!.get(i)!,original=lane.children[0]
+    const base='/assets/things/checkout-counters-and-tills/'+model+'/'
+    const asset=readAsset(await (await fetch(base+'manifest.json')).json())
+    const candidate=await loadLevel(asset,'used',level,new AbortController().signal)
+    try{
+      const a=capture()
+      original.visible=false
+      lane.add(candidate.scene)
+      const b=capture()
+      let changed=0,max=0
+      for(let j=0;j<a.length;j++){
+        const d=Math.abs(a[j]-b[j])
+        if(d>1)changed++
+        max=Math.max(max,d)
+      }
+      return {level,changed,max,eligible:asset.levels[level].eligible}
+    }finally{
+      original.visible=true
+      candidate.release()
+    }
+  },
   async prepare(restart=false){
+    if(kit.current&&!restart)return installed!.catalogue().length
     const c=new AbortController()
     if(restart){
       // Hold a complete offscreen generation across cancellation. Its disposal

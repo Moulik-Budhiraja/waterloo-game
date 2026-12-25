@@ -19,6 +19,7 @@ export class Equipment {
   powered=true
   portable=false
   lifted=false
+  readerRevision=0
   status:'ready'|'assistance'|'closed'='ready'
   message=''
   detail=''
@@ -59,6 +60,7 @@ export class Equipment {
   }
   lift(portable:boolean){
     if(!this.portable||this.lifted===portable)return false
+    this.readerRevision++
     this.lifted=portable
     return true
   }
@@ -114,6 +116,7 @@ export class Equipment {
     }
   }
   power(on:boolean){
+    if(this.powered!==on)this.readerRevision++
     if(!on){
       this.direction=0
       this.printing=false

@@ -1,3 +1,4 @@
+import {paid as counterPaid} from './things/checkout-counters-and-tills/city.ts'
 import {collecting} from './things/reach-and-press/fit.ts'
 import {choice,alias,bindLines,cents,historyLines,label,original,type Line,type Lines,type Choice,verbatim} from './things/localized-text-system/city.ts'
 import {phrase,english,fixed,revision as textRevision} from './things/localized-text-system/screen.ts'
@@ -333,6 +334,7 @@ export class Connections {
         label('shifts.response.finish-other-duties-and-free-your-hands-first'))
       return false
     }
+    if(!steal&&point)counterPaid(point,prices[type])
     if(steal)this.state.incident('Shoplifting',prices[type]*2,evidence?.()??this.witnesses())
     const paid=this.readouts?.payment()
     this.notify(!steal&&paid!==undefined&&before!==paid?ref('inventory.food.bought',{product:type}):

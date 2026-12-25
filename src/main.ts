@@ -1395,7 +1395,10 @@ async function start(){
     }
   }
   try{
-    const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start()])
+    const [,modelsAt,lampsAt]=await Promise.all([initial,installTerminalModels(scene,site.stopFaces,site.coachGroup),installLamps(scene,gfx.walls,site.lamps),site.parking.load(),site.furniture.load().then(model=>site.southTables.adopt(model)),site.waste.load(),site.edgeStones.load(),site.patioPosts.load(),site.couttsSteps.load(),site.artsSteps.load(),site.surrounds.load(),site.cage.load(),host.start().then(async()=>{
+      if(qa&&new URLSearchParams(location.search).has('legacyCheckouts'))return
+      try{await checkoutCase.prepare()}catch(error){console.warn('Using authored registers',error)}
+    })])
     terminalModels=(x,z)=>{modelsAt(x,z);lampsAt(x,z)}
     bridge(city)?.ready()
     status.textContent=copy('shell.boot.opening')
