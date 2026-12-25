@@ -7,10 +7,9 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
 import {createActions,keyOf,type Action,type Placement} from './index.ts'
 
-export const owner='smart-object-actions'
-export function benchAction(name:string,stay:number,permit:Action['permit']):Action{
-  return {id:owner+'/'+name,stay:[stay,stay],permit,entry:{ms:450,markers:{contact:250}},loop:{ms:1600,markers:{}},exit:{ms:350,markers:{unload:150}}}
-}
+import {owner,starters} from './work.ts'
+import {city} from './city.ts'
+export {owner,benchAction} from './work.ts'
 export function connect(ctx:Context,residents:Residents,extra:Action[]=[],checkpoint:(()=>void|boolean)|null=ctx.checkpoint,gate?:(phase:string)=>boolean){
   const core=createActions(id=>{
     const person=residents.get(id)
@@ -24,11 +23,10 @@ export function connect(ctx:Context,residents:Residents,extra:Action[]=[],checkp
     const off=core.attach(actor,{...rig.driver,sample:pose=>pose.offer.key===key&&residents.forBody(person)===actor&&rig.driver.sample(pose)})
     return {...rig,dispose(){off();rig.dispose()}}
   }
-  const service={...core,attachSeat}
-  const actions=[benchAction('sit',30000,q=>q.hands!==undefined&&Number.isInteger(q.hands)&&q.hands>=0&&q.hands<=2),
-    benchAction('read',60000,q=>!!q.book&&q.hands===2),
-    benchAction('eat',45000,q=>!!q.portion&&(q.hands===1||q.hands===2)&&q.consume===true),...extra]
-  service.define(owner,actions)
+  const {actions,supply}=starters()
+  const service={...core,attachSeat,supply}
+  service.define(owner,[...actions,...extra])
+  const verbs=[...actions.slice(0,3),...extra].map(a=>a.id)
   const site=ctx.physics.streetActivity,life=ctx.city.life
   const points=new Map<object,{key:string,id:string}>(),rows=new Map<string,Placement>()
   for(const source of ['furniture','southTables'] as const){
@@ -41,7 +39,7 @@ export function connect(ctx:Context,residents:Residents,extra:Action[]=[],checkp
         const mark={x,y:ctx.plan.floor(x,z),z,yaw}
         return {id:String(i),frame:{x:q.x,y:q.y,z:q.z,yaw},approaches:{front:mark},exits:[mark],clearance:.247,resources:[]}
       })
-      const data={id:f.id,level:0,part:'seat',revision:1,tags:['bench'],slots,verbs:actions.map(a=>a.id)}
+      const data={id:f.id,level:0,part:'seat',revision:1,tags:['bench'],slots,verbs}
       const provider=owner+'/'+source,key=keyOf(provider,data)
       rows.set(key,data);pieces.set(key,f)
       service.place(provider,[data])
@@ -68,6 +66,7 @@ export function connect(ctx:Context,residents:Residents,extra:Action[]=[],checkp
       })
     }
   }
+  const live=!extra.length?city(ctx,service,points,residents):undefined
   const bridge={
     free(point:ActionPoint){
       const row=points.get(point)
@@ -79,8 +78,8 @@ export function connect(ctx:Context,residents:Residents,extra:Action[]=[],checkp
     }
   }
   life.occupancy=bridge
-  return {service,rows,bridge,dispose(){
+  return {sync:live?.sync,service,rows,bridge,dispose(){
     if(life.occupancy===bridge)life.occupancy=undefined
-    service.stop()
+    live?.dispose();service.stop()
   }}
 }

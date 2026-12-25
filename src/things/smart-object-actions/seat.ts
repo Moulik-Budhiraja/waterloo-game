@@ -3,6 +3,7 @@ import type {Person} from '../../people.ts'
 import type {Furnishing} from '../../arts-furniture.ts'
 import {describeBody,readPose,readSocket,sampleBody,subscribeBody} from '../character-animation/rig.ts'
 import {masks,playLayer,smoothWeight,stopLayer,type Layer} from '../character-animation/layers.ts'
+import {motion,owner} from './work.ts'
 import type {Driver} from './run.ts'
 
 // Controller for the existing pedestrian rig. The board is tilted with the
@@ -16,7 +17,7 @@ export function seatDriver(person:Person,f:Furnishing,floor:(x:number,z:number)=
     if(layer)stopLayer(layer,'release')
     layer=undefined
   }
-  const driver:Driver={stop,controlled:()=>taken||!!body.controlled,sample({token,ms,step,load,offer,originYaw}){
+  const driver:Driver={stop,controlled:()=>taken||!!body.controlled,sample({token,ms,step,load,offer,originYaw,workMs}){
     if(taken||body.controlled||body.released||layer?.ended||!f.present||!f.timber)return false
     const q=offer.frame,t=ms/1000
     weight=smoothWeight(load)
@@ -62,6 +63,20 @@ export function seatDriver(person:Person,f:Furnishing,floor:(x:number,z:number)=
           thigh.rotation.x+=delta;shin.rotation.x-=delta
         }
         soles.push(clearance())
+      }
+    }
+    if(workMs!==undefined&&offer.verb.startsWith(owner+'/')){
+      const m=motion(offer.verb.slice(owner.length+1),workMs,offer.stay)
+      if(m.lift!==undefined){
+        body.bones.Head.rotation.x-=.124*(m.gaze??0)
+        for(const side of ['L','R']){
+          body.bones['Arm'+side].rotation.x+=.338*m.lift
+          body.bones['Fore'+side].rotation.x+=.122*m.lift
+        }
+      }
+      if(m.bite!==undefined){
+        body.bones.ArmR.rotation.x+=.338*m.bite
+        body.bones.ForeR.rotation.x+=1.1*m.bite
       }
     }
     sampleBody(body,t)

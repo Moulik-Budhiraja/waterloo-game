@@ -23,6 +23,7 @@ export default {
     if(accepts(ctx.saved))live.service.restore(ctx.saved)
     let ms=live.service.save().time
     return {service:live.service,save:live.service.save,update(frame){
+      live.sync?.()
       if(frame.dt>0)live.service.dispatch(frame.tick,ms+=frame.dt*1000)
     }}
   }

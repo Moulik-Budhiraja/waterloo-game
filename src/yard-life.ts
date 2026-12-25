@@ -83,17 +83,18 @@ export class YardLife {
       this.actors.set(yard,{actor,tool})
     }catch(error){console.warn('Yard prop unavailable',error)}
   }
-  update(p:Pick<Walker,'x'|'z'|'elapsed'>,c:Conditions,reserved=false,sample?:Sample){
+  update(p:Pick<Walker,'x'|'z'|'elapsed'>,c:Conditions,reserved=false,sample?:Sample,admit?:(id:number,active:boolean)=>boolean){
     for(const yard of yards){
       const near=Math.hypot(p.x-yard.x,p.z-yard.z)<65
       const car=near&&yard.wash?this.car:undefined
-      const active=near&&(!yard.wash||!reserved&&car)&&
+      let active=near&&(!yard.wash||!reserved&&car)&&
         choreTime(yard,sample?{...c,...sample('yard',{x:yard.x,z:yard.z,y:this.floor(yard.x,yard.z)})}:c)
       const pair=this.actors.get(yard)
       if(!pair){
         if(active&&!this.loading.has(yard))void this.load(yard)
         continue
       }
+      if(!yard.wash&&admit)active=admit(yard.home,!!active)
       const {actor,tool}=pair
       actor.group.visible=tool.visible=!!active
       if(!active)continue

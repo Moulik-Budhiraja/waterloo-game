@@ -68,16 +68,17 @@ export class HomeLife {
     return person.bones
   }
 
-  update(p:Walker,time:Clock){
+  update(p:Walker,time:Clock,admit?:(id:string,active:boolean)=>boolean){
     const room=this.rooms.active
     this.root.visible=false
-    if(room?.l.b.ref!=='RSH'||room.level!==1)return
+    if(room?.l.b.ref!=='RSH'||room.level!==1){admit?.('RSH',false);return}
     const [x,z]=room.world(...alongResidence(0,0))
     this.root.position.set(x,room.y,z)
     this.root.rotation.y=room.yaw+residenceAngle
     const {x:u,z:v}=this.root.worldToLocal(new T.Vector3(p.x,room.y,p.z))
     const kitchen=Math.hypot(u-sink[0],v-sink[1])<15
     const party=Math.hypot(u-54,v+6)<17&&partyNight(time)
+    if(!kitchen||!this.plate||!this.sponge)admit?.('RSH',false)
     if(!kitchen&&!party)return
     this.root.visible=true
     for(const person of this.people)if(person)person.group.visible=false
@@ -88,7 +89,8 @@ export class HomeLife {
       this.dishes.position.set(sink[0],.0305,sink[1])
       this.dishes.rotation.y=half
       const m=time.minute
-      if(m>=480&&m<510||m>=765&&m<795||m>=1110&&m<1170){
+      const open=m>=480&&m<510||m>=765&&m<795||m>=1110&&m<1170
+      if(admit?admit('RSH',open):open){
         const b=this.pose(0,sink[0]+.68,sink[1],half,t)
         const rub=Math.sin(5*t),lift=.012*Math.sin(2*t)
         b.Spine.rotation.x=.17

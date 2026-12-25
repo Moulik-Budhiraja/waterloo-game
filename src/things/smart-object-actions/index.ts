@@ -4,11 +4,14 @@ export type {Sample,Driver,Save,Receipt} from './run.ts'
 type ID=number|string
 export type Frame={x:number,y:number,z:number,yaw:number}
 export type Slot={id:string,frame:Frame,approaches:Record<string,Frame>,exits:Frame[],clearance:number,resources:string[]}
-export type Placement={id:ID,level:ID,part:string,revision:number,tags:string[],slots:Slot[],verbs:string[]}
+export type Placement={id:ID,platform?:string,level:ID,part:string,revision:number,tags:string[],slots:Slot[],verbs:string[]}
 export type Track={ms:number,markers:Record<string,number>,sample?:(ms:number)=>void}
 export type Action={id:string,sets?:string[][],resources?:string[],stay:[number,number],entry:Track,loop:Track,exit:Track,
-  permit:(q:Query)=>boolean|undefined,continue?:(q:Query)=>boolean,result?:(token:string,mode:'commit'|'query')=>Receipt,prop?:(token:string)=>void}
+  permit:(q:Query)=>boolean|undefined,continue?:(q:Query)=>boolean,result?:(token:string,mode:'commit'|'query',actor?:string)=>Receipt,prop?:(token:string)=>void,cap?:boolean,earlyExit?:string,
+  available?:(q:Query,key:string)=>boolean,end?:(token:string,q:Query)=>void,
+  work?:(token:string,q:Query,o:Offer,t:number,marker?:string,cycle?:number)=>boolean}
 export type Query={actor:string,origin:Frame,level:ID,radius:number,destination?:string,verb?:string,tags?:string[],
+  home?:number,assigned?:boolean,minute?:number,weather?:import('../../weather.ts').Conditions,trip?:string,platform?:string,
   access?:boolean,hands?:number,book?:string,portion?:string,consume?:boolean,stay?:number,windowMs?:number,group?:string[],deadlineMinute?:number,fallback?:boolean,
   route:(slot:Slot,approach:Frame,level:ID)=>number|undefined}
 export type Geometry={ready:()=>boolean,clear:(slots:string[],approach:string,phase:'approach'|'contact'|'exit')=>boolean}
@@ -174,10 +177,10 @@ export function createActions(alive:(actor:string)=>boolean,residents?:Residents
   function resources(key:string,slots:Slot[],extra:string[]=[]){
     return [...new Set([...slots.flatMap(s=>[resource(key,s.id),...s.resources]),...extra])].sort()
   }
-  function free(key:string,slots:string[]){
+  function free(key:string,slots:string[],imported=false){
     const s=sites.get(key),row=s?.data.slots.filter(x=>slots.includes(x.id))
     return !!(s&&row&&slots.length&&row.length===slots.length&&s.geometry?.ready()&&resources(key,row).every(k=>!locks.has(k))&&
-      s.geometry.clear(slots,'','contact'))
+      (imported||s.geometry.clear(slots,'','contact')))
   }
   function inspect(key:string){
     const s=sites.get(key)
@@ -200,7 +203,9 @@ export function createActions(alive:(actor:string)=>boolean,residents?:Residents
       for(const verb of p.verbs){
         const a=actions.get(verb)
         if(!a||q.verb&&verb!==q.verb||a.permit(q)!==true)continue
-        const stay=q.stay??a.stay[0]
+        if(p.platform&&verb==='smart-object-actions/wait'&&q.platform!==p.platform)continue
+        if(runner&&a.available&&!a.available(q,key))continue
+        const stay=a.cap?Math.min(q.stay??a.stay[0],a.stay[1]):q.stay??a.stay[0]
         if(!Number.isInteger(stay)||stay<a.stay[0]||stay>a.stay[1]||Object.values(a.loop.markers).some(n=>n>stay))continue
         for(const ids of sets(p,a)){
           if(ids.length!==group.length)continue
@@ -232,8 +237,8 @@ export function createActions(alive:(actor:string)=>boolean,residents?:Residents
     emit('released',key,slots,{ms:time,actor:h.actor,attempt:token,verb,revision})
     if(slots.some(id=>free(key,[id])))emit('available',key,slots,{ms:time})
   }
-  function occupy(key:string,ids:string[],actor:string,token:string){
-    if(notifying||!valid(actor)||!valid(token)||!free(key,ids))return
+  function occupy(key:string,ids:string[],actor:string,token:string,established=false){
+    if(notifying||!valid(actor)||!valid(token)||!free(key,ids,established))return
     const s=sites.get(key)!,slots=s.data.slots.filter(x=>ids.includes(x.id)),keys=resources(key,slots)
     const id=JSON.stringify([world,++physical,token])
     for(const k of keys)locks.set(k,id)
@@ -289,6 +294,31 @@ export function createActions(alive:(actor:string)=>boolean,residents?:Residents
   function stop(){
     stopped=true;runner?.stop();deferred.length=0;listeners.clear();queue.clear();states.clear();sites.clear();cells.clear();actions.clear();locks.clear();holds.clear();serials.clear()
   }
-  return {save,restore,attach:runner?.attach,reconcile:runner?.reconcile,settle:runner?.settle,cleared:runner?.cleared,define,place,bind,replace,withdraw,offers,inspect,request,status:(token:string)=>structuredClone(states.get(token)),cancel,occupy,subscribe,dispatch,free,stop}
+  function lookup(level:ID,origin:Frame,key:string){
+    const bucket=cells.get(JSON.stringify([level,Math.floor(origin.x/8),Math.floor(origin.z/8)]))
+    const s=bucket?.has(key)&&sites.get(key)
+    return s&&s.geometry?.ready()?s.data.slots.map(slot=>slot.id):undefined
+  }
+  return {lookup,save,restore,attach:runner?.attach,reconcile:runner?.reconcile,settle:runner?.settle,cleared:runner?.cleared,define,place,bind,replace,withdraw,offers,inspect,request,status:(token:string)=>structuredClone(states.get(token)),cancel,occupy,subscribe,dispatch,free,stop}
 }
 export type SmartActions=ReturnType<typeof import('./benches.ts').connect>['service']
+export type {Motion,Evidence} from './work.ts'
+
+// The placement owner refits on every revision. Never transform the returned
+// world sockets again, or import a storage bin as a human place.
+export function fittedSeat(def:import('../furniture-asset-contract/index.ts').Definition,
+  fit:ReturnType<typeof import('../furniture-asset-contract/index.ts').fit>,
+  match:{id:ID,level:ID,point:string,handler:string,profile:string,part:string,verbs:string[],revision:number}):Placement|undefined{
+  const spec=def.data.points.find(p=>p.id===match.point)
+  const point=fit.points.find(p=>p.id===match.point)
+  if(!fit.ok||!point?.usable||spec?.verb!=='sit'||spec.part!==match.part||spec.handler!==match.handler||
+    !spec.profiles.includes(match.profile)||!point.targets.pelvis)return
+  const frame=(s:typeof fit.sockets[number])=>{
+    const [x,y,z]=s.center
+    return {x,y,z,yaw:Math.atan2(s.forward[0],s.forward[2])+Math.PI}
+  }
+  const socket=(id:string)=>frame(fit.sockets.find(s=>s.id===id)!)
+  return {id:match.id,level:match.level,part:match.part,revision:match.revision,verbs:match.verbs,tags:[match.profile],
+    slots:[{id:point.id,frame:frame(point.targets.pelvis),clearance:.247,resources:[],
+      approaches:Object.fromEntries(point.entry.map(id=>[id,socket(id)])),exits:point.exit.map(socket)}]}
+}

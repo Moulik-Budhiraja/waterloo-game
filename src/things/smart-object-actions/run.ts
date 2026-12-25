@@ -2,7 +2,7 @@ import type {Residents,Change} from '../resident-model/index.ts'
 import type {Action,Decision,Geometry,Offer,Query} from './index.ts'
 
 export type Receipt='pending'|'rejected'|{id:string,meal?:boolean}
-export type Sample={token:string,offer:Offer,originYaw:number,ms:number,step:number,load:number,phase:string}
+export type Sample={token:string,offer:Offer,originYaw:number,workMs?:number,ms:number,step:number,load:number,phase:string}
 export type Driver={controlled?:()=>boolean,sample:(pose:Sample)=>boolean,stop:()=>void}
 type Phase='approaching'|'entering'|'contact'|'active'|'exitBlocked'|'exiting'|'recovering'|'physics'|'released'
 type Run={token:string,offer:Offer,query:Omit<Query,'route'>,phase:Phase,start:number,since:number,
@@ -69,6 +69,7 @@ export function timeline(residents:Residents,checkpoint:()=>void|boolean,h:Hooks
   function depart(r:Run,t:number){
     const g=h.geometry(r.offer)
     if(!g?.ready()){release(r,t);return}
+    if(r.phase!=='exitBlocked')h.action(r.offer)?.end?.(r.token,{...r.query,route:()=>r.offer.distance})
     const clear=g.clear(r.offer.slots,r.offer.approach,'exit')
     if(clear)phase(r,'exiting',t)
     else if(r.phase!=='exitBlocked')phase(r,'exitBlocked',t)
@@ -108,14 +109,14 @@ export function timeline(residents:Residents,checkpoint:()=>void|boolean,h:Hooks
     r.pending=true
     const durable=checkpoint()!==false
     let result:Receipt='pending'
-    try{if(!a.result)result={id:r.token};else if(durable)result=a.result(r.token,'commit')}
+    try{if(!a.result)result={id:r.token};else if(durable)result=a.result(r.token,'commit',r.query.actor)}
     catch(error){console.warn('Pending owner receipt',r.token,error)}
     if(!settle(r.token,result,t))h.publish(r,'pending',t)
     depart(r,t);checkpoint()
   }
-  function sample(r:Run,t:number,step:number,load:number){
+  function sample(r:Run,t:number,step:number,load:number,workMs?:number){
     const driver=drivers.get(r.query.actor)
-    if(driver&&!driver.sample({token:r.token,offer:structuredClone(r.offer),originYaw:r.query.origin.yaw,ms:t,phase:r.phase,step,load}))return false
+    if(driver&&!driver.sample({token:r.token,offer:structuredClone(r.offer),originYaw:r.query.origin.yaw,ms:t,phase:r.phase,step,load,workMs}))return false
     r.step=step;r.load=load
     return true
   }
@@ -128,7 +129,7 @@ export function timeline(residents:Residents,checkpoint:()=>void|boolean,h:Hooks
     const entry=r.start+align,active=entry+a.entry.ms,contact=entry+(a.entry.markers.contact??a.entry.ms)
     const marks=Object.entries(a.loop.markers)
     if(q.deadlineMinute!==undefined&&residents.minute()>=q.deadlineMinute&&end<r.start+o.total)interrupt(r,end,'deadline')
-    if(!h.alive(q.actor)||a.permit(q)!==true||a.continue&&!a.continue(q))interrupt(r,end,'access')
+    if(!h.alive(q.actor)||a.permit(q)!==true||a.available&&!a.available(q,o.key)||a.continue&&!a.continue(q))interrupt(r,end,'access')
     while(runs.has(r.token)){
       const p=r.phase
       if(p==='exitBlocked'){depart(r,end);if(r.phase==='exitBlocked')return;checkpoint();continue}
@@ -164,7 +165,8 @@ export function timeline(residents:Residents,checkpoint:()=>void|boolean,h:Hooks
         const next=mark?cycle*a.loop.ms+mark[1]:Infinity
         const elapsed=Math.min(end-active,next,o.stay),t=active+elapsed
         a.loop.sample?.(elapsed%a.loop.ms)
-        if(!g.clear(o.slots,o.approach,'contact')||!sample(r,t,1,1)){interrupt(r,t,'lost fit');return}
+        if(!g.clear(o.slots,o.approach,'contact')||!sample(r,t,1,1,elapsed)){interrupt(r,t,'lost fit');return}
+        if(a.work&&!a.work(r.token,q,o,elapsed,elapsed===next?mark[0]:undefined,cycle)){interrupt(r,t,'work fit');return}
         if(elapsed===next){r.cursor++;h.publish(r,'work',t,{marker:mark[0],cycle})}
         else if(elapsed===o.stay)finish(r,a,t)
         else return
@@ -175,7 +177,7 @@ export function timeline(residents:Residents,checkpoint:()=>void|boolean,h:Hooks
   function reconcile(token:string){
     const r=runs.get(token)
     if(!r?.pending)return false
-    try{return settle(token,h.action(r.offer)?.result?.(token,'query')??'pending')}
+    try{return settle(token,h.action(r.offer)?.result?.(token,'query',r.query.actor)??'pending')}
     catch(error){console.warn('Owner not ready',token,error);return false}
   }
   return {attach,settle,reconcile,
@@ -192,7 +194,10 @@ export function timeline(residents:Residents,checkpoint:()=>void|boolean,h:Hooks
     cancel(token:string,t=now,reason='cancel'){
       const r=runs.get(token)
       if(!r)return false
-      interrupt(r,t,reason,reason==='physics'||reason==='support')
+      const a=h.action(r.offer)
+      if(r.phase==='active'&&a?.earlyExit===reason&&!a.result&&h.alive(r.query.actor)&&h.geometry(r.offer)?.ready()){
+        finish(r,a,t)
+      }else interrupt(r,t,reason,reason==='physics'||reason==='support')
       return true
     },
     cleared(token:string){const r=runs.get(token);if(r?.phase==='physics')release(r,now)},

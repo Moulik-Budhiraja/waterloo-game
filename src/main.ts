@@ -1,3 +1,4 @@
+import {admissions} from './things/smart-object-actions/city.ts'
 import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
 import {smartCourts} from './things/smart-object-actions/thing.ts'
 import {vehicleLabs} from './things/vehicle-framework/lab.ts'
@@ -943,10 +944,10 @@ async function start(){
     if(!poseAfterSolve)life.pose(p,avatar,phys,chase)
     fleet.handoff()
     drawResponse(p)
-    homeLife.update(p,local)
+    homeLife.update(p,local,admissions.get(city))
     homes.update(local,snap?0:dt,waterloo.choice.minute!==undefined)
     crowd.reserved=homes.count
-    yardLife.update(p,local,homes.held,sample)
+    yardLife.update(p,local,homes.held,sample,admissions.get(city))
     learning.tick()
     study.update(rooms.active)
     picnic.update()

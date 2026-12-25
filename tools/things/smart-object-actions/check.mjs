@@ -9,6 +9,12 @@ import {mkdirSync,statSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
+if(process.argv[2]==='3'){
+  const extensions=spawn(process.execPath,['tools/things/smart-object-actions/extension.mjs',out],{stdio:'inherit'})
+  assert.equal((await once(extensions,'exit'))[0],0)
+  const proc=spawn(process.execPath,['tools/things/smart-object-actions/census.mjs',resolve(out,'rows.json')],{stdio:'inherit'})
+  assert.equal((await once(proc,'exit'))[0],0)
+}
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -34,7 +40,7 @@ await withViewBuild(out,async root=>{
       const raf=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=f=>raf(t=>{if(window.walk)walk.freeze();f(t)})
     },epoch)
-    assert(['1','2'].includes(process.argv[2]))
+    assert(['1','2','3'].includes(process.argv[2]))
     await page.goto(url+'?qa')
     await page.waitForFunction(()=>window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:420000})
     async function setup(e,disabled=false){
@@ -84,7 +90,12 @@ await withViewBuild(out,async root=>{
       }
       await page.evaluate(()=>walk.render())
     }
-    if(process.argv[2]==='2')await recovery(page,setup,views)
+    if(process.argv[2]==='3'){
+      const {cityChecks,compare}=await import('./city.mjs')
+      await cityChecks(page,setup,views,resolve(out,'rows.json'))
+      await compare(page,setup,views)
+    }
+    if(process.argv[2]!=='1')await recovery(page,setup,views)
     let trace
     for(const branch of ['ba','ab','partial','invalid','front']){
       await setup(branch==='front')
@@ -135,7 +146,7 @@ await withViewBuild(out,async root=>{
     await views('control-after')
     console.log({held,free,control})
     assert.deepEqual(free,control)
-    if(process.argv[2]==='2'){
+    if(process.argv[2]!=='1'){
       // Exercise the unmodified resolver on an adjacent backless bench.
       await setup(true)
       const selected=await page.evaluate(async()=>{
@@ -210,6 +221,26 @@ await withViewBuild(out,async root=>{
       return !w.life.seat&&!w.smartQA.service.inspect(w.smartQA.fixture().key).excluded.length
     }))
     await views('student-standing')
+    if(process.argv[2]==='3'){
+      // Restore the real world bridge, including city occupants and damage.
+      await page.evaluate(async()=>{
+        const w=walk
+        w.smartQA.stop()
+        await w.go(20.365764,82.803618,-1.410676,.33)
+        w.chase.place(-1.410676,.33);w.update(.016)
+      })
+      for(const expected of [2,-1]){
+        await page.keyboard.down('e')
+        await page.evaluate(()=>walk.update(.016))
+        await page.keyboard.up('e')
+        const actual=await page.evaluate(()=>{
+          walk.update(.016)
+          return walk.site.furniture.items[26].seats.indexOf(walk.life.seat?.point)
+        })
+        console.log('production E bench 26',actual)
+        assert.equal(actual,expected)
+      }
+    }
     assert.deepEqual(errors,[])
   }finally{await browser?.close();server.kill()}
 })

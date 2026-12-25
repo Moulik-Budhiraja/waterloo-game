@@ -73,6 +73,7 @@ export function court(ctx:Context){
     while(ms<end){ms=Math.min(end,ms+10);link.service.dispatch(Math.ceil(ms/10),ms)}
   }
   return {reset,stop,start,fixture,act,advanceTo,
+    showActor(visible:boolean){if(body)body.group.visible=visible},
     sight(){
       const f=site.furniture.items[31],q=f.seats[1],aim={x:q.x,y:q.y+.616,z:q.z}
       const eye={x:ctx.player.x,y:ctx.player.y+1.374,z:ctx.player.z}
