@@ -4,9 +4,9 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
-import {trials,verify} from '../../../src/things/breakage-and-debris/trials.mjs'
+const {trials,verify}=await import('../../../src/things/breakage-and-debris/'+(process.argv[2]==='2'?'recovery':'trials')+'.mjs')
 
-if(process.argv[2]!=='1'||!process.argv[3])throw Error('usage: check.mjs 1 ../proof')
+if(!['1','2'].includes(process.argv[2])||!process.argv[3])throw Error('usage: check.mjs N ../proof')
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
@@ -42,13 +42,14 @@ await withViewBuild(out,async root=>{
    const result={states:{}}
    await page.evaluate(async options=>{await walk.breakageLab.reset(options);if(!walk.breakageLab.ready)throw Error('not ready')},options)
    for(const tick of [-1,...ticks]){
-    const {state,close,wide,error}=await page.evaluate(({tick,commands,fault})=>{
+    const {state,close,wide,error}=await page.evaluate(async ({tick,commands,fault,name})=>{
      const lab=walk.breakageLab
      if(tick===-1)commands.forEach(c=>lab.schedule(c))
      const error=tick===0&&fault?lab.fault(fault):null
-     const state=tick===-1?lab.snapshot():lab.advance(tick)
+     let state=tick===-1?lab.snapshot():lab.advance(tick)
+     if(name==='flight'&&tick===120){await lab.stream();state=lab.snapshot()}
      return {state,close:lab.record(),wide:lab.record(true),error}
-    },{tick,commands,fault})
+    },{tick,commands,fault,name})
     if(error)result.error=error
     result.states[tick]=state
     for(const [view,image] of Object.entries({close,wide}))
