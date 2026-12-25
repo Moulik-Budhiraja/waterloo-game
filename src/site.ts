@@ -1,3 +1,4 @@
+import {placements as traversalPlacements} from './things/traversal-markup/bridge.ts'
 import {clippedShrubs} from './park-planting.ts'
 import {waterloop} from './waterloop.ts'
 import {EdgeStones} from './edge-stones.ts'
@@ -416,7 +417,10 @@ export class CampusProps extends Activity {
       const phy=this.physics
       const furniture=(width:number,depth:number,y:number,height:number,camera=true)=>{
         const row=this.sourceRows.get(JSON.stringify([x,z,type,ang]))
-        for(const side of phy.outdoor.box(x,z,width,depth,ang,y,height,camera)){
+        const walls=phy.outdoor.box(x,z,width,depth,ang,y,height,camera)
+        const placement={prop:[x,z,type,ang] as Prop,y:h,walls,umbrella}
+        for(const side of walls){
+          traversalPlacements.set(side,placement)
           if(row!==undefined)side.placement='props:'+row+'/0/'+type
         }
       }

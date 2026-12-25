@@ -63,6 +63,9 @@ test('5 and 6: live provider, legacy owner and all eight treads',async()=>{
     reserved=site.furniture.items[0].seats[0]
     assert.equal(s.approach(actor,slot).status,'occupied')
     reserved=undefined
+    life.furnitureFree=q=>q!==site.furniture.items[0].seats[0]
+    assert.equal(s.approach(actor,slot).status,'occupied')
+    delete life.furnitureFree
     assert.equal(s.approach(actor,slot).status,'geometry-only')
     for(const op of ['strip','absent','restore'])verifyLive(5,await qa.run(5,op),initial)
     verifyLive(6,await qa.run(6,'profiles'))

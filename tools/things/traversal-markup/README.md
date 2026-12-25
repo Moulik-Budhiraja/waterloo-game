@@ -76,3 +76,40 @@ fixed obstacles in a private PhysicsService. Case 7 controls completion and
 failure of private family transports. The capture driver repeats the isolated
 trials for each named operation group. The adjacent service.test.mjs covers
 movement, occlusion across levels, reentrant removal and ignored aborts.
+
+### City coverage
+
+Run checks 8 through 11 with separate external output directories. Check 9
+writes the offline inventory in its fixtures directory and the live inventory
+at each stop in baseline.json. Run `node tools/things/traversal-markup/rooms.mjs ../rooms`
+to instantiate the registered storeys one at a time and compare prop and seat
+inputs with actual bindings. The counts have different units. One prop may have
+several sockets and many legacy seats are authored directly into a batch.
+The pinned paths in sources.json and the ordered map digest require review
+when the map or asset list changes. Preserve a new path only after checking
+the owner and source. The negative checks work on a private copy.
+
+The site bridge retains drawing inputs weakly against the very same barriers
+that streaming publishes. They supply identity and controller obstruction,
+never a top face. Room bindings use rigid owner matrices and keep reserved
+seats unavailable. The service refreshes resident sets on read. Ground and
+room support queries borrow the installed terrain and room triangles.
+Use service.world?.restAt(point, facing, kind) for a dry grass seat or lie
+rectangle. A water-entry query also returns shores. The wet mask has no bed
+data, so those intervals are inactive. A survey can be read with readPlacements
+and an owner resolver. Release the result or abort the caller when it unloads.
+An unresolved placement stays unavailable. No survey is registered twice.
+
+The round rail adapter takes a frame at the paving datum. Width is along
+local X. Height measures to the tube centre. The positive Lester trial uses
+inferred dimensions only. The horizontal Porter rails offer lean candidates.
+No vault is inferred without paving. Supply the intended sweep path, carried
+shape and hand rays when rechecking a move. A stationary check only tests
+the supplied trajectory, support and endpoint.
+
+The asset inventory includes individual mesh nodes, owner manifest variants,
+each single part removal, whole removal, and raw compatibility status through
+the source catalogue. File coverage does not certify usable contacts. Props
+without verified bearing profiles, sloping rails, vehicles, tree branches
+without owner graphs and unverified replacement meshes require further owner
+bindings. Decorative faces and actor geometry are never promoted by bounds.

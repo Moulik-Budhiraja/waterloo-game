@@ -20,12 +20,12 @@ export type Contact={
   stand?:Point|null,exit?:Point,landing?:Point,polygon:Point[],local:Mark,velocity:Point,active:boolean
 }
 export type Actor={
-  feet:Point,level:number,facing?:Point,origin:Point,reach:number,path?:Point[],body?:Handle,
+  feet:Point,level:number,facing?:Point,origin:Point,reach:number,path?:Point[],body?:Handle,rigId?:string,
   palms?:Point[],handRadius?:number,shape?:Shape,offset?:Point,low?:boolean,required?:Point[]
 }
 export type Change={instance:string,kind:'ready'|'removed'|'state'|'moved'|'unavailable',
   before:number|null,after:number|null,velocity:Point,keys:string[]}
-type Surface={polygon:Point[],holes:Point[][],normal:Point,transform:number[],owner:string,instance:string,
+export type Surface={polygon:Point[],holes:Point[][],normal:Point,transform:number[],owner:string,instance:string,
   material:string,level:number,revision:number,part:string,boards?:number[][],lip:Point[]}
 type Entry={def:Binding,generation:number,revision:number,contacts:Contact[],faces:Surface[],cells:string[],velocity:Point}
 const cell=(l:number,x:number,z:number)=>[l,x,z].join('/')
@@ -114,7 +114,7 @@ function nearest(c:Contact,box:Box3,o:V){
   if(lo>hi+1e-10)return null
   const at=a.clone().addScaledVector(d,Math.max(lo,Math.min(hi,o.clone().sub(a).dot(d))))
   const shift=at.clone().sub(vec(c.point)),move=(p:Point)=>vec(p).add(shift).toArray()
-  return freeze({...c,point:at.toArray(),hands:c.hands?.map(move),exit:c.exit&&move(c.exit),
+  return freeze({...c,point:at.toArray(),hands:c.hands?.map(move),feet:c.feet?.map(move),exit:c.exit&&move(c.exit),
     landing:c.landing&&move(c.landing),stand:c.stand&&lo<=hi&&width>=.6?
       vec(c.stand).addScaledVector(d,Math.max(.30,Math.min(width-.30,at.distanceTo(a)))-width/2).toArray():null})
 }
@@ -131,6 +131,13 @@ export class TraversalService {
   private moving=new Map<Handle,()=>void>()
   readonly loads=new Loads()
   visits={cells:0,tests:0,decodes:0}
+  world?:ReturnType<typeof import('./world.ts').world>
+  refresh?:(bounds?:[Point,Point])=>void
+  inventory(){
+    this.refresh?.()
+    return [...this.entries.values()].map(({def,contacts})=>({id:def.instance,level:def.level,
+      owner:def.owner,variant:def.variant,active:def.active!==false,contacts:contacts.length}))
+  }
   get size(){return this.cells.size}
   constructor(physics:PhysicsService){
     this.physics=physics
@@ -200,11 +207,16 @@ export class TraversalService {
     })
     return {generation,update,release}
   }
-  ready(level:number){return this.loads.ready(level)}
+  async ready(level:number){
+    this.refresh?.()
+    if(level!==0&&this.world?.loaded(level))return
+    await this.loads.ready(level)
+  }
   query({bounds:[min,max],origin,level,kinds,radius}:Search){
     check([...min,...max].every(n=>Math.abs(n)<Number.MAX_SAFE_INTEGER),'invalid bounds')
     const o=vec(origin),box=new Box3(vec(min),vec(max))
     check(!box.isEmpty()&&Number.isInteger(level)&&(radius===undefined||Number.isFinite(radius)&&radius>=0),'invalid bounds')
+    this.refresh?.([min,max])
     const found=new Set<Entry>(),marks:Contact[]=[]
     this.visits.cells=this.visits.tests=0
     const visit=(key:string)=>{
@@ -226,18 +238,22 @@ export class TraversalService {
       if(hit&&(radius===undefined||distance(hit)<=radius**2))marks.push(hit)
     }
     marks.sort((a,b)=>distance(a)-distance(b)||order(a.instance,b.instance)||order(a.part,b.part)||order(a.key,b.key))
-    return freeze({marks,unavailable:this.loads.missing(level)})
+    const shores=level===0&&kinds?.includes('water-entry')?this.world?.shores([min,max])??[]:[]
+    return freeze({marks,unavailable:this.loads.missing(level),shores})
   }
   surface(id:string,part:string){
+    this.refresh?.()
     const e=this.entries.get(id)
     const faces=e?.def.active===false?[]:e?.faces.filter(f=>f.part===part)
     return faces?.length?freeze(faces):null
   }
   supportAt(point:Point,level:number){
     check(Number.isInteger(level),'invalid level')
+    this.refresh?.([point,point])
     const ray=new Ray(vec(point),new V(0,-1,0))
     let best:{point:Point,face:Surface,walking?:number}|null=null
     for(const e of this.cells.get(cell(level,last(point[0]),last(point[2])))??[])for(const f of e.faces){
+      if(f.polygon.length<4)continue
       const p=f.polygon.map(q=>vec(q))
       for(let i=1;i<3;i++){
         const q=ray.intersectTriangle(p[0],p[i],p[i+1],false,new V())
@@ -246,6 +262,11 @@ export class TraversalService {
         if(f.boards&&!f.boards.some(([a,b])=>local.z>=a-1e-8&&local.z<=b+1e-8))continue
         best={point:q.toArray(),face:f,walking:e.def.walking?.(q.x,q.z)}
       }
+    }
+    if(!best&&this.world){
+      const supported=this.world.support(point,level)
+      if(supported===undefined)return {unavailable:true as const}
+      best=supported
     }
     if(!best&&this.loads.missing(level).length)return {unavailable:true as const}
     if(best&&point[1]>best.point[1]+.001){
@@ -256,11 +277,12 @@ export class TraversalService {
     return freeze(best)
   }
   approach(actor:Actor,c:Contact){
+    this.refresh?.([c.point,c.point])
     const e=this.entries.get(c.instance),{feet,level,origin,reach,path,facing}=actor
     let solid:ReturnType<typeof obstruction>=null,controller:Hit|undefined
     const result=(status:'geometry-only'|'clear'|'unavailable'|'stale'|'inactive'|'occupied'|'wrong-level'|
       'wrong-side'|'out-of-reach'|'unsupported'|'hazardous'|'blocked',hit?:Hit)=>freeze({
-        status,contact:c,hit,solid,controller,stance:c.feet,exit:c.landing??c.stand,group:[c.instance,c.part,c.key],
+        status,contact:c,hit,solid,controller,stance:c.feet,exit:status==='clear'||status==='geometry-only'?c.landing??c.stand:undefined,group:[c.instance,c.part,c.key],
         height:c.point[1]-feet[1],distance:solid?.distance??(hit?hit.fraction*vec(origin).distanceTo(vec(c.point)):undefined)})
     if(this.stopped)return result('unavailable')
     if(!e||e.generation!==c.generation||e.revision!==c.revision)return result('stale')
@@ -279,8 +301,11 @@ export class TraversalService {
     }
     if(rays.some(([a,b])=>vec(a).distanceTo(vec(b))>reach))return result('out-of-reach')
     if(!path)return result('geometry-only')
-    const filter={actors:true,sensors:false,ignore:actor.body?[actor.body]:[]}
-    for(const p of actor.required??[]){
+    const filter={actors:true,sensors:false,ignore:actor.body?[actor.body]:[],
+      test:(body:Handle)=>body.id!==actor.rigId||!(body.owner.startsWith('rig/')||body.owner==='throw-target')}
+    const landing=c.local.checkLanding?c.landing:undefined
+    const samples=[...(actor.required??[]),...(landing?[landing]:[]),...(c.local.checkStance?c.feet??[]:[])]
+    for(const p of samples){
       const top=vec(p).add(new V(0,.002,0)).toArray(),below=vec(p).sub(new V(0,.002,0)).toArray()
       const face=this.supportAt(top,level)
       if(!(face&&'point' in face&&Math.abs(face.point[1]-p[1])<=.001)&&
@@ -289,6 +314,11 @@ export class TraversalService {
     const h=actor.low?.29:.87
     const shape:Shape=actor.shape??{kind:'capsule',radius:.29,halfLength:h-.29}
     const pose=(p:Point)=>({position:vec(p).add(vec(actor.offset??[0,h,0])).toArray()})
+    if(landing){
+      const blocked=this.physics.overlap(shape,pose(landing),filter).find(q=>
+        !(q.normal[1]>.999&&Math.abs(q.point[1]-landing[1])<=.001))
+      if(blocked)return result('blocked',blocked)
+    }
     let from=feet
     for(const p of [feet,...path]){
       const hits=p===from?this.physics.overlap(shape,pose(p),filter):this.physics.sweep(shape,pose(from),pose(p),filter)
@@ -316,6 +346,8 @@ export class TraversalService {
   recheck(result:{contact:Contact},actor:Actor){return this.approach(actor,result.contact)}
   stop(){
     if(this.stopped)return
+    this.world=undefined
+    this.refresh=undefined
     this.stopped=true
     this.loads.stop()
     this.off.splice(0).forEach(fn=>fn())

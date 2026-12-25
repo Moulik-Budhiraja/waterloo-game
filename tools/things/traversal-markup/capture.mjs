@@ -52,6 +52,7 @@ await withViewBuild(out,async root=>{
       ['court',[17.65,66.70,2.45,.38],[28,20.6905,55],[19,6.1905,73]],
       ['steps',[...porterPoint(0,35),porterYaw,.23],[1,16,64],[-8,6,58]],
 
+      ['lester',[435,-736,-1.17,.2],[424,23,-732],[442.25,12,-739.09]],
     ]){
       console.log('ready for',place)
       const setup=await page.evaluate(async pose=>{
@@ -74,8 +75,8 @@ await withViewBuild(out,async root=>{
       console.log(place,setup)
       writeFileSync(resolve(out,'baseline.json'),JSON.stringify({records,errors},null,2)+'\n')
 
-      assert(Math.abs(setup.y-(place==='court'?5.6905:5.44))<.001)
-      if(place!==(n%2?'court':'steps'))continue
+      assert(Math.abs(setup.y-(place==='court'?5.6905:place==='steps'?5.44:10.82))<.001)
+      if(n===8?place!=='lester':n===9?place==='lester':n!==11&&place!==(n===10||n%2?'court':'steps'))continue
       const baseline=[]
       // Prime both projections before the matched baseline. Wide first exposes extra textures.
       await page.evaluate(({eye,target})=>{
@@ -109,15 +110,15 @@ await withViewBuild(out,async root=>{
           const canvas=createCanvas(960,540),ctx=canvas.getContext('2d')
           ctx.drawImage(await loadImage(buffer),0,0)
           const pixels=ctx.getImageData(0,0,960,540).data
-          const file=label+(wide?'-wide':'-close')
+          const file=(n>=8?place+'-':'')+label+(wide?'-wide':'-close')
           writeFileSync(resolve(out,file+'.jpg'),canvas.toBuffer('image/jpeg',94))
           let delta=0
           if(label==='before'||save)refs[+wide]={pixels,first}
           else{
             const ref=refs[+wide]
-            assert.deepEqual(first,ref.first)
+            if(label!=='full')assert.deepEqual(first,ref.first)
             for(let i=0;i<pixels.length;i++)delta=Math.max(delta,Math.abs(pixels[i]-ref.pixels[i]))
-            assert(delta<=1,'pixel delta '+delta)
+            assert(delta<=(label==='full'?2:1),'pixel delta '+delta)
           }
           records.push({file,tick:tick+(label==='before'&&wide?1:0),first,second,delta})
         }
@@ -125,9 +126,11 @@ await withViewBuild(out,async root=>{
       await pair('before',0)
       let tick=2,initial
       for(const op of operations){
+        if(n===11&&place!=='court'&&['strip','restore'].includes(op.operation))continue
         const obs=await page.evaluate(async ({op,n,place,tick})=>{
+          if(n===11)window.courtDetail.full=op.operation==='full'
           const id='traversal-markup'
-          const prepared=await capture.prepare({[id]:{...op,case:n}},17)
+          const prepared=await capture.prepare({[id]:{...op,case:n,place}},17)
           await capture.ready([id+'/'+place,id+'/'+op.operation])
           capture.target(id+'/'+place)
           return prepared[id]
@@ -149,6 +152,7 @@ await withViewBuild(out,async root=>{
           await pair(op.operation,tick++,refs)
         }else await pair(op.operation,tick++)
       }
+      if(n===9&&place==='court'||n===11&&place!=='lester')continue
       await page.evaluate(()=>capture.dispose())
       if(n===5){
         await page.evaluate(()=>localStorage.clear())

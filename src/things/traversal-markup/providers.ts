@@ -28,7 +28,7 @@ export async function family(name:string,signal:AbortSignal,read=get){
   if(data.source!==manifest.source||!data.profiles.length)throw Error(name+' source')
   return data
 }
-export function install(service:TraversalService,physics:Physics,signal:AbortSignal,life:Pick<Life,'occupancy'|'seat'>){
+export function install(service:TraversalService,physics:Physics,signal:AbortSignal,life:Pick<Life,'occupancy'|'seat'|'furnitureFree'>){
   const site=physics.streetActivity
   if(!site)return
   const steps=service.loads.read(0,'steps',signal,s=>family('steps',s),data=>{
@@ -68,7 +68,7 @@ export function install(service:TraversalService,physics:Physics,signal:AbortSig
             hit.body.id==='outdoor/'+[...b.a,...b.b,b.r,b.base,b.top].join('/')),owner:'arts-furniture',variant,level:0,revision:data.source,
           pose:item.matrix,parts:['timber'],patches:[patch],active:active(),
           occupied:key=>seats.some((p,i)=>!!p&&patch.profile.sockets?.[i].id===key&&
-            (p===life.seat?.point||life.occupancy?.free(p)===false)),
+            (p===life.seat?.point||life.furnitureFree?.(p)===false||life.occupancy?.free(p)===false)),
           walking:(x,z)=>site.plan.terrain.at(x,z)})
         cleanup.push(h.release,watch(item,()=>h.update({active:active(),pose:item.matrix})))
       }

@@ -1,3 +1,7 @@
+import {readPlacements} from './placements.ts'
+import {railTrial,locality,consumers} from './trials.ts'
+import type {PlacementService} from '../placement-data/index.ts'
+import {storeys} from '../../levels.ts'
 import {Matrix4} from 'three'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {check} from '../physics-and-ragdoll/shapes.ts'
@@ -150,6 +154,35 @@ export function live(ctx:Context,service:TraversalService){
     },
     async run(n:number,op:string){
       await service.ready(0)
+      if(n===8){
+        const house=ctx.plan.data.blocks.find(b=>b.id===219956329)
+        check(house?.city?.front,'missing house')
+        const [x,z]=house.city.front
+        const nearby=service.query({origin:[x,house.base,z],bounds:[[x-4,house.base-1,z-4],[x+4,house.base+4,z+4]],level:0})
+        return {anchor:[x,z],rails:nearby.marks.filter(c=>c.local.model==='rail').length,
+          missing:'city-homes has no porch rail part',trial:railTrial()}
+      }
+      if(n===10)return locality()
+      if(n===9){
+        const provider=ctx.get<PlacementService>('placement-data'),layers=provider.layers()
+        const survey=await readPlacements(service,provider,'street-furniture-survey/benches',[-500,-500,500,500],ctx.signal,()=>undefined)
+        const surveyed=survey.rows.map(({row,available})=>[row.id,row.city,row.confidence,available])
+        survey.release()
+        const registered=ctx.plan.layouts.filter(l=>l.b.visit).map(l=>[l.b.id,storeys(l)])
+        const loaded=[...ctx.rooms.live.values()].flatMap(r=>(r.layers??[r]).map(q=>[q.l.b.id,q.level]))
+        const absent=ctx.plan.layouts.filter(l=>l.b.visit).flatMap(l=>storeys(l).filter(n=>
+          !loaded.some(([id,level])=>id===l.b.id&&level===n)).map(n=>[l.b.id,n]))
+        const tiles=[...ctx.ground.surfaces?.tiles.keys()??[]]
+        const inventory=service.inventory()
+        const items=ctx.physics.streetActivity!
+        check(inventory.filter(e=>e.owner==='arts-furniture').length===items.furniture.items.length+items.southTables.items.length,'missing furnishing')
+        return {consumers:await consumers(),layers,loaded,registered,absent,inventory,tiles,surveyed}
+      }
+      if(n===11&&op!=='strip'&&op!=='restore'){
+        const {x,y,z}=ctx.player
+        return service.query({origin:[x,y,z],level:0,bounds:[[x-12,y-4,z-12],[x+12,y+6,z+12]]}).marks.map(c=>
+          [c.instance,c.part,c.key,c.point,c.normal,service.approach({feet:[x,y,z],origin:[x,y+1,z],level:0,reach:16,path:[],rigId:'player'},c).status])
+      }
       if(n===7)return recovery()
       if(n===6){
         const rows=Array.from({length:8},(_,i)=>{

@@ -54,3 +54,20 @@ export function authored(e:Example){
     default:throw Error('unknown example')
   }
 }
+
+// Owner-validated local profiles. Lines and openings are indexed but do
+// not contribute weight-bearing faces to supportAt.
+import type {Patch} from './service.ts'
+export function graphPatch(profile:Patch['profile'],input:Extract<Example,{kind:'ladder'|'branch'|'lean'|'hide'}>):Patch{
+  const data=authored(input)
+  const marks:Patch['marks']=[]
+  function add(point:Point,polygon:number[][],key:string){
+    marks.push({...profile,kind:input.kind,point,polygon,key,rule:'owner profile',graph:data,
+      parts:[profile.part],states:['intact'],confidence:'interpreted',side:'+Z',rotation:[0,0,0,1],normal:[0,0,1]})
+  }
+  if(data.rung)for(const r of data.rung)add([r.ends[1][0]/2,r.y,0],r.ends,'rung/'+r.y)
+  if(data.nodes)for(const n of data.nodes)add(n.axis[0],n.axis,'branch/'+JSON.stringify(n.axis))
+  if(input.kind==='lean')add([0,input.height/2,0],[[-input.width/2,0,0],[input.width/2,input.height,0]],'lean')
+  if(input.kind==='hide'&&data.poses?.[0].clear)add([0,0,0],[[-input.width/2,0,-input.depth],[input.width/2,input.height,0]],'opening')
+  return {profile,marks}
+}

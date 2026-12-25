@@ -183,3 +183,7 @@ export function extract(input:Profile,revision:string,layers:Correction[][]=[]){
 function normal(g:number){const n=Math.hypot(1,g);return [0,1/n,g/n]}
 
 export type {TraversalService,Binding,Contact,Search,Actor,Change} from './service.ts'
+export {graphPatch} from './authored.ts'
+export {rail} from './rail.ts'
+export {readPlacements} from './placements.ts'
+export type {Shore,Support} from './world.ts'
