@@ -10,6 +10,10 @@ import {records} from './generated.ts'
 import {fixture,furnished} from './room.ts'
 import {upholster,type Cover} from './fabric.ts'
 
+import {createResolver} from '../interaction-arbitration/index.ts'
+import {controls} from './controls.ts'
+import {settle} from './pose.ts'
+import type {Receipt} from './history.ts'
 export function laboratory(ctx:Context,service:Seating){
  const renderer=graphics.get(ctx.gfx)!.renderer
  const scene=new T.Scene(),camera=ctx.camera.clone()
@@ -21,6 +25,44 @@ export function laboratory(ctx:Context,service:Seating){
  let room:T.Group|undefined,actor:T.Object3D|undefined
  let materials:ReturnType<typeof openMaterials>|undefined,seat:ReturnType<typeof upholster>|undefined
  let binding:ReturnType<typeof furnished>|undefined
+ let resolver:ReturnType<typeof createResolver>|undefined,adapter:ReturnType<typeof controls>|undefined
+ let target='bay1'
+ const residents=new Map<string,T.Object3D>()
+ function at(key:string){
+  const s=service.definition(frame).asset.sockets.find(s=>s.id===key)!
+  return new T.Vector3(...s.center).add(new T.Vector3(4,0,3))
+ }
+ function attach(saved?:ReturnType<NonNullable<typeof binding>['checkpoint']>){
+  resolver?.dispose();binding?.dispose()
+  binding=furnished(frame,()=>tables,saved,event=>{
+   const audio=ctx.sound.engine
+   if(audio?.active)audio.tone(event==='click'?830:frame==='recliner'?108:155,.04,event==='click'?.04:.13,0,.5)
+  })
+  resolver=createResolver(binding.activity)
+  adapter=controls(resolver,binding.id,generation,service.definition(frame),binding.motion,()=>binding!.read()?.available??[],key=>at(key))
+ }
+ function refreshView(){
+  const m=binding!.motion.snapshot(),feet=adapter!.point(target).stance
+  resolver!.advance(m.time)
+  const {present:select}=resolver!
+  return select({serial:m.time,time:m.time,actor:'player',item:'fists',revision:1,feet,
+   lens:camera.position.clone(),ray:camera.getWorldDirection(new T.Vector3()),yaw:camera.rotation.y,
+   matrix:new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements,
+   fov:camera.fov,width:960,height:540,device:'keyboard',clear:()=>binding!.flags.route})
+ }
+ function edge(key:string,down=true,repeat=false){
+  if(!binding)return
+  const m=binding.motion
+  if(key==='KeyE')resolver!.input({slot:'interact',control:key,device:'keyboard',down,repeat})
+  else if(down&&!repeat){
+   if((key==='KeyD'||key==='KeyA')&&m.snapshot().actors.some(a=>a.actor==='player'&&a.phase==='rest'&&a.target!=='lie'))m.shift('player',key==='KeyD'?1:-1)
+   else if(['Space','KeyW','KeyS','KeyA','KeyD','Escape'].includes(key))m.interrupt('player')
+  }
+ }
+ function keyEvent(e:KeyboardEvent){
+  if(!binding||!['KeyE','Space','KeyW','KeyS','KeyA','KeyD','Escape'].includes(e.code))return
+  e.stopImmediatePropagation();e.preventDefault();edge(e.code,e.type==='keydown',e.repeat)
+ }
  let tables:Obstacle[]=[],level=0
  // Analytic contact under closed plinths, feet and table proxies. No private shadow map.
  const shadows=Array.from({length:4},()=>new T.Vector4())
@@ -57,10 +99,16 @@ export function laboratory(ctx:Context,service:Seating){
    if(pressure&&s.part===pressure.pad)center[1]-=pressure.sag/1000
    return [key,center]
   }))}))
-  return {frame,input,level,state:binding?.read(),fit,contacts}
+  const measurements=actor?{feet:actor.position.toArray(),heading:actor.rotation.y,
+   hand:actor.getObjectByName('HandR')?.getWorldPosition(new T.Vector3()).toArray()}:undefined
+  return {frame,input,level,measurements,motion:binding?.motion.snapshot(),history:binding?.history(),requests:binding?.requests(),state:binding?.read(),fit,contacts}
  }
  function reset(){
-  generation++;binding?.dispose();binding=undefined
+  generation++
+  window.removeEventListener('keydown',keyEvent,true);window.removeEventListener('keyup',keyEvent,true)
+  resolver?.dispose();resolver=undefined
+  residents.forEach(r=>{r.removeFromParent();r.traverse(o=>{if(o instanceof T.SkinnedMesh)o.skeleton.dispose()})});residents.clear()
+  binding?.dispose();binding=undefined
   if(seat){seat.mesh.removeFromParent();seat.release();seat=undefined}
   actor?.traverse(o=>{if(o instanceof T.SkinnedMesh)o.skeleton.dispose()})
   actor?.removeFromParent();actor=undefined
@@ -85,14 +133,28 @@ export function laboratory(ctx:Context,service:Seating){
   return inspect()
  }
  function pose(view='C'){
-  const entry=service.definition(frame).asset.sockets.find(s=>s.id===(['track','floral','left','right'].includes(frame)?'bay1-in':'bay0-in'))!
-  const x=4+entry.center[0],z=3+entry.center[2]
-  actor!.position.set(x,0,z)
-  actor!.rotation.y=0
+  const entry=at(target+'-in'),{x,z}=entry
+  const m=binding!.motion.snapshot()
+  const load=m.actors.find(a=>a.actor==='player')
+  seat!.animate(input,binding!.history(),m)
+  const place=binding!.read()?.place
+  seat!.mesh.rotation.y=place&&'xyz' in place&&place.q[1]===1?Math.PI:0
+  actor!.position.set(x,0,z);actor!.rotation.y=target==='operate'?Math.PI/2:0
+  if(load)settle(actor!,frame,load,at)
+  else{
+   actor!.traverse(o=>{if(o instanceof T.Bone){const src=ctx.avatar.group.getObjectByName(o.name);if(src){o.position.copy(src.position);o.quaternion.copy(src.quaternion)}}})
+  }
+  residents.forEach(r=>r.visible=false)
+  for(const a of m.actors)if(a.actor!=='player'){
+   if(!residents.has(a.actor)){const r=clone(ctx.avatar.group);residents.set(a.actor,r);scene.add(r)}
+   const r=residents.get(a.actor)!;r.visible=true;settle(r,frame,a,at)
+  }
   camera.aspect=ctx.camera.aspect;camera.fov=68
   if(view==='C'){
    camera.position.set(x+.37,2.86,z+2.05)
    camera.rotation.set(-.53,0,0,'YXZ')
+   if(target==='operate')camera.position.set(x+1.95,2.18,z+.37)
+   if(target==='operate'||target==='lie'||target.startsWith('bay'))camera.lookAt(at(target==='lie'?'aim':target==='operate'?'handle':target+'-pelvis'))
   }else{
    if(view==='rear')camera.position.set(1.2,2.7,1.2)
    else if(view==='detail')camera.position.set(5.3,1.25,4.8)
@@ -100,7 +162,7 @@ export function laboratory(ctx:Context,service:Seating){
    camera.lookAt(4,.65,3)
   }
   actor!.visible=view!=='detail'
-  camera.updateProjectionMatrix();camera.updateMatrixWorld()
+  camera.updateProjectionMatrix();camera.updateMatrixWorld();if(view==='C')refreshView()
  }
  async function prepare(name:Frame='track',lod=0){
   reset();const ticket=generation
@@ -117,7 +179,9 @@ export function laboratory(ctx:Context,service:Seating){
   const model=await loadLevel(def.asset,'home',level,ctx.signal)
   try{
    if(ticket!==generation)return
-   binding=furnished(frame,()=>tables)
+   target=['track','floral','left','right'].includes(frame)?'bay1':'bay0'
+   attach()
+   window.addEventListener('keydown',keyEvent,true);window.addEventListener('keyup',keyEvent,true)
    seat=upholster(model,materials,input)
    seat.mesh.position.set(4,0,3)
    actor=clone(ctx.avatar.group)
@@ -139,5 +203,15 @@ export function laboratory(ctx:Context,service:Seating){
  }
  return {reset,prepare,pose,record,obstacle,inspect,dispose,
   force(change:Partial<Cover>){input={...input,...change};return pressure=seat!.update(input)},
-  input:(key:string,down:boolean)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{key,code:key}))}
+  aim(key:string){target=key;pose();const p=at(key==='lie'?'aim':key==='operate'?'handle':key+'-pelvis').project(camera);return [p.x,p.y]},
+  touch(x:number,y:number){resolver!.tap(x,y,'finger','screen')?.(x,y)},
+  actor:(id:string,key:string,end?:number)=>binding!.decisions.decide(id,key,end),
+  receipt:(q:Receipt)=>binding!.receipt(q),move:(team:string[])=>binding!.move(team),
+  interrupt:(id='player')=>binding!.motion.interrupt(id),
+  nap:()=>binding!.motion.nap('player'),wake:()=>binding!.wake(),
+  checkpoint:()=>({...binding!.checkpoint(),cover:{...input}}),
+  restore(saved:ReturnType<NonNullable<typeof binding>['checkpoint']>&{cover:Cover}){input={...saved.cover};attach(saved)},
+  flags:(patch:Partial<NonNullable<typeof binding>['flags']>)=>{Object.assign(binding!.flags,patch)},
+  advance(ms:number){binding!.motion.advance(ms);binding!.decisions.update();return binding!.motion.snapshot()},
+  input:edge}
 }

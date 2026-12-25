@@ -1,3 +1,4 @@
+import {play} from './play.mjs'
 // Reproduce the RSH sofa control with the Dining baseline clock and seed.
 import {withViewBuild} from '../../build.mjs'
 import {spawn} from 'node:child_process'
@@ -14,7 +15,7 @@ const cases=option('--case').split(',').map(Number)
 const out=resolve(option('--out'))
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
-for(const n of cases)verify(n)
+for(const n of cases)if(n<4)verify(n)
 if(cases.includes(2))await import('../../world/findings/spec-sofas-and-armchairs/fit.mjs')
 await withViewBuild(out,async root=>{
  const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -105,6 +106,7 @@ await withViewBuild(out,async root=>{
    writeFileSync(join(out,key+'.jpg'),Buffer.from(data,'base64'))
   }
   for(const n of cases){
+   if(n>=4){report[n]=await play(n,page,snap);continue}
    for(const name of n===1?frames:n===2?['track','right']:['recliner','futon']){
     for(const lod of n===1?[2,1,0]:[0]){
      const result=await page.evaluate(([name,lod])=>walk.softSeatingQA.prepare(name,lod),[name,lod])

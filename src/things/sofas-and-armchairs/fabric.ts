@@ -4,6 +4,8 @@ import type {loadLevel} from '../asset-pipeline/index.ts'
 import {bind,wearStates} from '../material-library/index.ts'
 import type {Materials} from '../material-library/resources.ts'
 
+import type {History} from './history.ts'
+import type {controller} from './motion.ts'
 const palette='484A4D 676C71 878B8F ADAFAE D7CAB2 BA9E78 9B754F B46E51 9E5153 7B3847 C78F96 C2A055 807D4A 5F7459 42665B 316567 40637B 334258 6F637D 806254 362C28 613B2D 955C37 242427'.split(' ').map(hex=>new T.Color('#'+hex))
 export const grounds=['plain','basket','twill','cord','chenille','velvet','leather']
 export const motifs=['solid','stripe','check','floral']
@@ -18,7 +20,9 @@ export function cover({recipe,colour,wear}:Cover){
 }
 const header=`
 varying vec3 restP,restN;
-varying float surface;
+varying float surface,partNo;
+uniform int countMarks;
+uniform vec4 discs[32];
 uniform vec3 tint,accent;
 uniform vec4 weave;
 uniform vec3 wearCut;
@@ -55,6 +59,7 @@ export function upholster(level:Awaited<ReturnType<typeof loadLevel>>,materials:
   const slot=mesh.material.name
   const value=slot==='steel'?2:slot==='wood'?1:id==='west'?3:id==='east'?4:id.startsWith('welt')||id.includes('stitch')||id.includes('pleat')?5:0
   g.setAttribute('surfaceId',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(value),1))
+  g.setAttribute('panelIndex',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(ids.length),1))
   g.computeBoundingBox()
   pieces.push(g);ids.push(id)
  }
@@ -62,16 +67,16 @@ export function upholster(level:Awaited<ReturnType<typeof loadLevel>>,materials:
  const mesh=new T.Mesh(geometry,material)
  const rest=geometry.attributes.position.clone()
  geometry.setAttribute('uncut',rest)
- const uniforms={tint:{value:new T.Color()},accent:{value:new T.Color()},weave:{value:new T.Vector4()},wearCut:{value:new T.Vector3()}}
+ const uniforms={countMarks:{value:0},discs:{value:Array.from({length:32},()=>new T.Vector4())},tint:{value:new T.Color()},accent:{value:new T.Color()},weave:{value:new T.Vector4()},wearCut:{value:new T.Vector3()}}
  const handle=bind(mesh,{owner:'sofas-and-armchairs',part:'cover',family:'fabric',seed:0,wear:'clean'},materials)
  const before=material.onBeforeCompile
  material.customProgramCacheKey=()=> 'soft-seat-v1'
  material.onBeforeCompile=(shader,r)=>{
   before.call(material,shader,r)
   Object.assign(shader.uniforms,uniforms)
-  shader.vertexShader='attribute float surfaceId;attribute vec3 uncut;varying vec3 restP,restN;varying float surface;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+  shader.vertexShader='attribute float surfaceId,panelIndex;varying float partNo;attribute vec3 uncut;varying vec3 restP,restN;varying float surface;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   restP=uncut;restN=normal;surface=surfaceId;`)
+   partNo=panelIndex;restP=uncut;restN=normal;surface=surfaceId;`)
   shader.fragmentShader=header+shader.fragmentShader.replace('vec2 mlUV=mlRest.xy;',`
    vec3 weights=abs(restN);
    vec2 mlUV=weights.y>max(weights.x,weights.z)?restP.xz:weights.x>weights.z?restP.zy:restP.xy;
@@ -102,6 +107,19 @@ export function upholster(level:Awaited<ReturnType<typeof loadLevel>>,materials:
    }
    if(hide&&wearCut.y==2.&&surface==wearCut.x-1.&&abs(restP.y-.65)<.06&&abs(restP.z)<.0225)cloth=vec3(.235,.227,.202);
    diffuseColor.rgb=timber?vec3(.3185,.1529,.0595):metal?vec3(.0561,.063,.0685):cloth*(hide?vec3(1.):diffuseColor.rgb);
+   if(countMarks>0&&restN.y>.45){
+    vec2 cell=(floor(restP.xz*200.)+.5)*5.;
+    float ink=0.;
+    for(int i=0;i<32;i++){
+     if(i>=countMarks)break;
+     vec4 disc=discs[i];
+     if(abs(disc.w-partNo)>.1)continue;
+     float d=length(cell-disc.xy);
+     if(d<=abs(disc.z))ink=max(ink,disc.z<0.?(d<=20.?4.:3.):d>disc.z-5.?2.:1.);
+    }
+    if(ink>0.)diffuseColor.rgb=ink==4.?vec3(.02956,.01764,.01229):ink==3.?vec3(.21953,.08228,.0382):
+      mix(diffuseColor.rgb,vec3(.12477,.04519,.02217),ink==2.?.55:.35);
+   }
    roughnessFactor=timber?.57:metal?.33:mix(wearCut.z,.32,polish);`).replace('#include <metalnessmap_fragment>',`
    #include <metalnessmap_fragment>
    metalnessFactor=metal?.86:0.;`).replace('#include <normal_fragment_maps>',`
@@ -129,5 +147,64 @@ export function upholster(level:Awaited<ReturnType<typeof loadLevel>>,materials:
   return {...c,pad}
  }
  update(initial)
- return {mesh,update,release(){handle.release();material.dispose();geometry.dispose();pieces.forEach(g=>g.dispose())}}
+ const normals=geometry.attributes.normal.clone()
+ function animate(input:Cover,r:History,state:ReturnType<ReturnType<typeof controller>['snapshot']>){
+  update(input)
+  uniforms.countMarks.value=Math.min(32,r.marks.length)
+  r.marks.slice(-32).forEach((m,i)=>uniforms.discs.value[i].set(m.x,m.z,m.burn?-m.radius:m.radius,ids.indexOf(m.part)))
+  const {slide,angle,extension}=state.joint
+  const pos=geometry.attributes.position,normal=geometry.attributes.normal
+  const v=new T.Vector3(),n=new T.Vector3(),axis=new T.Vector3(1,0,0)
+  let i=0
+  for(const [index,g] of pieces.entries()){
+   const key=ids[index],pad=key.replace('welt','pad')
+   let sag=0
+   for(const a of state.actors){
+    const supports=(target:string)=>target==='lie'?/^pad[012]$/.test(pad):pad===(target==='chaise'?'padlong':r.frame==='futon'?'pad0':target.replace('bay','pad'))
+    if(supports(a.target)||a.next&&supports(a.next))sag=Math.max(sag,a.compression*(a.next?1-Math.sin(Math.PI*a.shift):1))
+   }
+   for(let j=0;j<g.attributes.position.count;j++,i++){
+    v.set(rest.getX(i),pos.getY(i),rest.getZ(i))
+    n.fromBufferAttribute(normals,i)
+    if(sag)v.y-=sag/1000*T.MathUtils.smoothstep(v.y,g.boundingBox!.min.y,g.boundingBox!.max.y-.028)
+    if(r.frame==='futon'){
+     if(['slide','pad0','rail'].includes(key))v.z+=slide/1000
+     if(key==='back0'||key.startsWith('tuft')){
+      const f=angle/90,y=v.y-.2,z=v.z+.245
+      // Undo the authored rake as the quilt unfolds onto the moving base.
+      const reach=y*.67/.7,thickness=T.MathUtils.clamp((z+y*.195+.104)*1.05,0,.11)
+      const theta=-f*Math.PI/2
+      v.y=.2+y*(1-f)+f*(reach*Math.cos(theta)-thickness*Math.sin(theta))
+      v.z=-.245+slide/1000+z*(1-f)+f*(reach*Math.sin(theta)+thickness*Math.cos(theta))
+      n.applyAxisAngle(axis,theta)
+     }
+    }else if(r.frame==='recliner'){
+     if(['pad0','welt0'].includes(key))v.z+=slide/1000
+     if(key==='back0'||key==='head'){
+      const pivot=new T.Vector3(0,.546,-.038),theta=-(angle-12)*Math.PI/180
+      v.sub(pivot);v.z*=1-.55*slide/300;v.applyAxisAngle(axis,theta).add(pivot);v.z+=slide/1000
+      n.applyAxisAngle(axis,theta)
+     }
+     if(key==='calf'){
+      const f=extension/838,theta=f*Math.PI/2
+      v.sub(new T.Vector3(0,.2485,.522)).applyAxisAngle(axis,theta)
+      v.y+=.2485+.249*f;v.z+=.522+.7225*f
+      n.applyAxisAngle(axis,theta)
+     }
+     if(key.endsWith('-link')){
+      // The nested steel rail stays anchored under the pan as the pad lifts.
+      const f=extension/838,u=(v.y-.09)/.265,edge=v.z-.525
+      v.z=T.MathUtils.lerp(v.z,.49+.67*u,f)
+      v.y=T.MathUtils.lerp(v.y,.235+.24*u-edge,f)
+      v.x*=1-.23*f
+      n.applyAxisAngle(axis,1.23*f)
+     }
+    }
+    pos.setXYZ(i,v.x,v.y,v.z);normal.setXYZ(i,n.x,n.y,n.z)
+   }
+  }
+  normal.needsUpdate=pos.needsUpdate=true
+  geometry.computeBoundingSphere()
+ }
+ return {mesh,update,animate,release(){handle.release();material.dispose();geometry.dispose();pieces.forEach(g=>g.dispose())}}
 }

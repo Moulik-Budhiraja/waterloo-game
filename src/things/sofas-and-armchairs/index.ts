@@ -94,7 +94,30 @@ export function box(id:string,x:number,z:number,w:number,d:number,h:number,kind:
  return {id,type:'box',center:metric(x,h/2,z),rotation,size:metric(w,h,d),kind}
 }
 export type Request={frame:Frame,pose:Pose,room:Room,permitted:boolean,revision:number}
-export function seating(api:Furniture){
+import {controller,ready,type Hooks} from './motion.ts'
+import type {InteractionArbitration} from '../interaction-arbitration/index.ts'
+import {controls} from './controls.ts'
+import {blank,mark,type History,type Receipt} from './history.ts'
+export function seating(api:Furniture,saved:[string,History][]=[],checkpoint=()=>{},resolver?:InteractionArbitration){
+ let changing=false
+ const histories=new Map(saved)
+ const unbind=new Map<string,()=>void>()
+ const sessions=new Map<string,ReturnType<typeof controller>>()
+ function connect(id:string,hooks:Hooks){
+  if(!live.has(id)||sessions.has(id))throw Error('Missing or busy seating')
+  const r=histories.get(id)!
+  const session=controller(api,id,r.frame,r.joint,hooks,checkpoint)
+  if(resolver&&hooks.activity){
+   const adapter=controls(resolver,id,live.get(id)!.handle.generation,definition(r.frame),session,
+    ()=>read(id,'player')?.available??[],key=>{
+     const [x,y,z]=api.sockets(id)(key)!.center
+     return {x,y,z}
+    })
+   unbind.set(id,adapter.remove)
+  }
+  sessions.set(id,session)
+  return session
+ }
  const definitions=new Map<Frame,Definition>()
  function definition(frame:Frame){
   if(!definitions.has(frame))definitions.set(frame,defineFrame(api,frame))
@@ -131,12 +154,21 @@ export function seating(api:Furniture){
   if(placement.revision!==request.revision||placement.place.support!==request.room.support.id||
     placement.place.xyz.some((v,i)=>v!==request.pose.center[i])||placement.place.q.some((v,i)=>v!==request.pose.rotation[i])||
     !candidate(request).ok)return
-  const handle=api.bind(definition(request.frame),placement,providers)
+  let id=''
+  const handle=api.bind(definition(request.frame),placement,{...providers,ready:target=>{
+   const r=histories.get(id)
+   return (!r||ready(r.frame,r.joint,target)||target==='operate'&&sessions.get(id)?.snapshot().actors.some(a=>a.target==='operate')===true)&&providers.ready?.(target)!==false
+  }})
+  id=handle.id
+  if(!histories.has(id))histories.set(id,blank(request.frame))
+  if(histories.get(id)!.frame!==request.frame){handle.release();return}
   live.set(handle.id,{frame:request.frame,handle})
   return handle
  }
  function release(handle:ReturnType<Furniture['bind']>){
   if(live.get(handle.id)?.handle!==handle)return
+  unbind.get(handle.id)?.();unbind.delete(handle.id)
+  sessions.get(handle.id)?.dispose();sessions.delete(handle.id)
   handle.release();live.delete(handle.id)
  }
  function read(id:string,observer:string){
@@ -153,7 +185,16 @@ export function seating(api:Furniture){
    return freeze({socket:s,spaces,free:spaces.every(k=>state.available.includes(k))})
   })
  }
- return {definition,candidate,preview:candidate,propose,publish,release,read,crevices,
+ return {connect,save:()=>structuredClone([...histories]),history:(id:string)=>structuredClone(histories.get(id)),
+  mark(id:string,q:Receipt,confirm:()=>boolean){
+   const r=histories.get(id)
+   if(!r||changing)return false
+   changing=true
+   try{
+    if(!mark(r,q,confirm))return false
+    checkpoint();return true
+   }finally{changing=false}
+  },definition,candidate,preview:candidate,propose,publish,release,read,crevices,
   rests:(id:string,actor:string)=>read(id,actor)?.available.filter(p=>p==='lie')??[],
   catalogue:(filter?:Filter)=>catalogue(frames.map(definition),filter),
   stats:()=>({roots:live.size,definitions:definitions.size}),
