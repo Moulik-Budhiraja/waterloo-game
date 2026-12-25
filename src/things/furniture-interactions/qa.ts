@@ -2,6 +2,7 @@ import {appliance} from './appliances.ts'
 import {initial,stations,grip,point as patch,televisions,type Station,type Kind} from './fronts.ts'
 import {stance} from './operate.ts'
 import {barrier} from './reach.ts'
+import {type View} from '../interaction-arbitration/index.ts'
 import {clear} from '../interaction-arbitration/geometry.ts'
 import {Mesh,Matrix4,Vector3} from 'three'
 import {Life} from '../../life.ts'
@@ -20,6 +21,7 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
   const trace:unknown[]=[]
   let baseTime=0,now=0,kit:Awaited<ReturnType<typeof install>>|undefined,point:ActionPoint|undefined
   let undo=()=>{},remove=()=>{},release=()=>{},resident=false
+  let visitor:Person|undefined
   let npc:Person|undefined,owner:ReturnType<typeof w.actor>|undefined
   const other=new Walker(),routine=new Life()
   const off=w.subscribe(e=>{if(!trace.length)baseTime=e.time-now;trace.push({...e,time:Math.round(e.time-baseTime)})})
@@ -31,6 +33,8 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
   const action=()=>resident?owner!:w.player
   function reset(){
     w.work.player.cancel();operator?.cancel()
+    if(visitor)visitor.group.visible=false
+    if(station)w.work.queue.leave(station,'visitor')
     if(station){
       const held=w.work.stock.held(resident?'resident':'player')
       if(held)w.work.stock.change(resident?'resident':'player',station,'place',held.id)
@@ -49,10 +53,16 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
     if(npc)npc.group.visible=false
     avatar.group.visible=true;resident=false
     release();remove();undo();kit?.dispose()
+    release=remove=undo=()=>{}
     kit=undefined;point=undefined;trace.length=now=0
   }
   async function stage(kind:'chair'|'sofa'|'bed'|Exclude<Kind,'cooler'>|'upper',empty=false){
     const r=rooms.active!
+    if(kind==='sink'){
+      station=stations.get(r)!.find(s=>s.kind==='sink'&&s.dishes)!
+      station.state=initial();station.paint?.(station.state,0)
+      return
+    }
     if(kind==='upper'){
       station=stations.get(r)!.filter(s=>s.kind==='cupboard'&&s.height>1.6).sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]
       cam.place(station.a,.18)
@@ -73,11 +83,12 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
       kit=await install(w,scene,r,kind,p.x-.71*Math.sin(a)-dx*Math.cos(a),p.z-.71*Math.cos(a)+dx*Math.sin(a),a,ctx.signal)
       point=kit.parts[0]
     }else{
-      const d=kind==='switch'?.46:kind==='stove'?.347:kind==='drawer'?.63:.61
-      const u=kind==='switch'||kind==='stove'?0:kind==='drawer'?.12:.305
+      const d=kind==='shower'?.45:kind==='toilet'?.76:kind==='switch'?.46:kind==='stove'?.347:kind==='drawer'?.63:.61
+      const u=kind==='shower'||kind==='toilet'||kind==='switch'||kind==='stove'?0:kind==='drawer'?.12:.305
       unit=await appliance(r,kind,p.x-d*Math.sin(a)-u*Math.cos(a),p.z-d*Math.cos(a)+u*Math.sin(a),a,ctx.signal,ctx.get('night-light-rendering'))
       station=unit.s;station.key+='/fixture/'+ ++n
-      if(!empty&&kind!=='switch')w.work.stock.stock(station)
+      if(kind==='toilet')station.state.soiled=true
+      if(!empty&&kind!=='switch'&&kind!=='toilet'&&kind!=='shower')w.work.stock.stock(station)
       station.paint?.(station.state,0,w.work.stock.food(station)?.def.kind)
     }
     // Work on a disposable copy of the room batch. West TV uses one
@@ -201,7 +212,7 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
   function snapshot(){
     const {x,y,z,grounded}=current()
     const food=station&&w.work.stock.food(station)
-    return {now,lit:unit?.lit,accessible:station?.state.fraction===1&&station.state.closing,
+    return {now,dirt:w.work.dirt(resident?'resident':'player'),lit:unit?.lit,accessible:station?.state.fraction===1&&station.state.closing,
       steam:unit?.g.getObjectByName('Steam0')?.visible,state:station&&{...station.state},stance:station&&stance(station),control:station&&grip(station),
       food:food?.def.kind,id:food?.id,held:w.work.stock.held(resident?'resident':'player')?.id,
       bowl:unit?.bowl.position.y,busy:!!work().busy(),x,y,z,grounded,trace:[...trace],quilt:kit?.quilt&&kit.quilt.position.y+.282*kit.quilt.scale.y,seat:!!(resident?routine:life).seat,
@@ -217,17 +228,58 @@ export function fixture(ctx:Context,w:ReturnType<typeof setup>){
     const previous=undo
     undo=()=>{shelf.dispose();previous()}
   }
-  function dispose(){reset();off();events();npc?.group.removeFromParent();npc?.releaseRig()}
-  return {reset,actor,stage,nextRange,aim,obstacle,fault,advanceTo,snapshot,record,dispose,supply:(value:boolean)=>w.work.supply(station!,value),
-    request:()=>station?work().begin(station,station.kind==='tv'||station.kind==='stove'||station.kind==='switch'?'toggle':station.state.closing?'close':'open'):routine.seat?owner!.stand():owner!.begin(point!),
+  let showKit=(visible:boolean)=>{}
+  async function stress(){
+    const r=rooms.active!,a=p.heading
+    const kinds=['bed','sofa','sink','shower','toilet','fridge','cupboard','drawer','switch','stove','sink','toilet','drawer','fridge','switch'] as const
+    const before=new Set([...r.group.children,...scene.children])
+    const remove=await w.furnish(r,kinds.map((kind,i)=>({kind,x:p.x+(i%5-2)*2.4,z:p.z-2-2*Math.floor(i/5),yaw:a})))
+    const meshes:Mesh[]=[]
+    for(const m of [...r.group.children,...scene.children])if(!before.has(m))m.traverse(o=>{
+      if(o instanceof Mesh){o.frustumCulled=false;meshes.push(o)}
+    })
+    const triangles=meshes.reduce((n,m)=>n+(m.geometry.index?.count??m.geometry.attributes.position.count)/3,0)
+    const count=meshes.reduce((n,m)=>n+(m.geometry.groups.length||1),0)
+    const previous=undo
+    showKit=visible=>{for(const mesh of meshes)mesh.visible=visible}
+    undo=()=>{remove();previous();showKit=()=>{}}
+    return {count,triangles,stations:kinds.length+1}
+  }
+  function dispose(){reset();off();events();npc?.group.removeFromParent();npc?.releaseRig();visitor?.group.removeFromParent();visitor?.releaseRig()}
+  return {dirty:()=>w.work.dirty(resident?'resident':'player',15),
+    wait:(active:boolean)=>{
+      const s=station!
+      if(!active){
+        if(visitor)visitor.group.visible=false
+        return w.work.queue.leave(s,'visitor')
+      }
+      visitor??=ctx.people.createBody(ctx.people.models[1],1).identify('furniture-fixture','waiting')
+      scene.add(visitor.group);visitor.group.visible=true
+      visitor.pose({x:-378.707092,y:s.y,z:82.444245,heading:Math.atan2(-378.707092-s.x,82.444245-s.z),
+        phase:0,moving:0,running:0,elapsed:0,grounded:true,land:0,vy:0},()=>s.y,true,'walk')
+      return w.work.queue.enter(s,{actor:'visitor',time:now,valid:()=>rooms.active===s.room&&!physics.blocked(-378.707092,s.y+.11,82.444245),
+        grant:()=>trace.push({event:'grant',time:now})})
+    },
+    breakDrain:()=>{station!.state.drain=false;station!.state.revision++},
+    returnState:()=>structuredClone(w.work.save()),
+    reset,actor,stage,stress,showKit:(visible:boolean)=>showKit(visible),nextRange,aim,obstacle,fault,advanceTo,snapshot,record,dispose,supply:(value:boolean)=>w.work.supply(station!,value),
+    request:()=>station?work().begin(station,['sink','shower','toilet'].includes(station.kind)?'use':station.kind==='tv'||station.kind==='stove'||station.kind==='switch'?'toggle':station.state.closing?'close':'open'):routine.seat?owner!.stand():owner!.begin(point!),
     measure:()=>{
       const state=controls.activity?.read(),canvas=document.getElementById('scene')!
-      const local=w.work.query({feet:p,lens:camera.position,ray:camera.getWorldDirection(new Vector3()),
+      const view:View={feet:p,lens:camera.position,ray:camera.getWorldDirection(new Vector3()),
         yaw:cam.yaw,fov:camera.fov,width:canvas.clientWidth,height:canvas.clientHeight,
         matrix:new Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).elements,
         actor:'player',item:state?.hands?.id??'fists',revision:state?.revision??0,time:now,serial:0,
-        device:'keyboard',clear:(a,b,end)=>clear(physics,a,b,end)})
-      // T's TV remains a Life action. No other station should be in this bay.
-      return local[0]?.label??life.offer(p,cam,rooms,physics.streetActivity!,ctx.people)?.label
+        device:'keyboard',clear:(a,b,end)=>clear(physics,a,b,end)}
+      // Measure the local providers. Occlusion and ranking are part of
+      // the resolver and checked at each actual input in the replay.
+      const local=w.work.query(view)
+      const legacy=life.offer(p,cam,rooms,physics.streetActivity!,ctx.people)
+      const selected=w.arbitration.current().interact
+      if(selected?.key.startsWith('furniture-interactions/')){
+        const key=decodeURIComponent(selected.key.split('/')[1])
+        return local.find(o=>o.id===key&&o.verb===selected.verb)?.label
+      }
+      return legacy?.label??local[0]?.label
     }}
 }

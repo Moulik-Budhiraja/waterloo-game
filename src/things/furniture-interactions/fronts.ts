@@ -3,12 +3,12 @@ import type {ActionPoint} from '../../actions.ts'
 import type {Barrier} from '../../physics.ts'
 import type {Batch} from '../../mesh.ts'
 import {local,type Pt} from '../../geo.ts'
-export type Kind='tv'|'cooler'|'fridge'|'cupboard'|'drawer'|'switch'|'stove'
-export type State={fraction:number,closing:boolean,on:boolean,power:boolean,channel:number,revision:number}
+export type Kind='sink'|'toilet'|'shower'|'tv'|'cooler'|'fridge'|'cupboard'|'drawer'|'switch'|'stove'
+export type State={fraction:number,closing:boolean,on:boolean,power:boolean,channel:number,revision:number,refill?:number,soiled?:boolean,drain?:boolean,dirt?:number}
 export const initial=():State=>({fraction:0,closing:false,on:false,power:true,channel:0,revision:1})
 export type Station={room:Room,key:string,kind:Kind,x:number,y:number,z:number,a:number,width:number,side:number,height:number,
   state:State,point?:ActionPoint,channel?:(n:number)=>void,paint?:(s:State,t:number,food?:string)=>void,
-  bowl?:import('three').Group,blocked?:(fraction:number)=>boolean,wall?:Barrier,stop?:number,disposed?:boolean}
+  allowed?:(actor:string,verb:string)=>boolean,dishes?:boolean,bowl?:import('three').Group,blocked?:(fraction:number)=>boolean,wall?:Barrier,stop?:number,disposed?:boolean}
 export const stations=new WeakMap<Room,Station[]>()
 export const televisions=new WeakMap<ActionPoint,Station>()
 export function station(room:Room,kind:Kind,[x,z]:Pt,a:number,height:number,width=.494,side=1){
@@ -27,6 +27,9 @@ export function travel(kind:Kind,f:number,depth=.4){
   return kind==='drawer'?depth*.75*f:Math.PI*.5*f
 }
 export function grip(s:Station,f=s.state.fraction){
+  if(s.kind==='sink')return point(s,.14,s.bowl?1.105:1.124,s.bowl?.066:.281)
+  if(s.kind==='shower')return point(s,.15,1.27,.074)
+  if(s.kind==='toilet')return point(s,.265,1.035,.393)
   if(s.kind==='tv')return point(s,0,.799,.015)
   if(s.kind==='switch')return point(s,0,1.27,.036)
   if(s.kind==='stove')return point(s,.15,.84,.057)

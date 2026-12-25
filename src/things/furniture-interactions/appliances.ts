@@ -1,3 +1,4 @@
+import {stationBatch} from './batch.ts'
 import type {NightLights} from '../night-light-rendering/index.ts'
 import {Mesh,Group,MeshStandardMaterial} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -25,7 +26,8 @@ export async function appliance(room:Room,kind:Exclude<Kind,'tv'|'cooler'>,x:num
   for(const name of ['Leaf','Grip','Runner','Runner001','Tray'])if(part(name)){
     const m=part(name);m.position.x+=.247;hinge.add(m)
   }
-  if(kind!=='switch')for(const name of ['Dish','Lid','Food']){
+  const plumbing=kind==='sink'||kind==='shower'||kind==='toilet'
+  if(kind!=='switch'&&!plumbing)for(const name of ['Dish','Lid','Food']){
     const m=part(name);m.position.y-=1.135;m.position.z+=.137;bowl.add(m)
   }
   const ceiling=kind==='switch'
@@ -43,6 +45,24 @@ export async function appliance(room:Room,kind:Exclude<Kind,'tv'|'cooler'>,x:num
   const mat=(name:string)=>part(name).material as MeshStandardMaterial
   s.paint=(state,t,food)=>{
     const {fraction:f,on,power}=state
+    if(plumbing){
+      const flowing=on&&power
+      part('Control').rotation.z=on?.68:0
+      if(kind==='sink')part('Stream').visible=flowing
+      if(kind==='shower'){
+        for(let i=0;i<8;i++)part('Jet'+i).visible=flowing
+        curtain!.scale.x=flowing?1:.08
+        curtain!.position.x=flowing?0:-.422
+      }
+      if(kind==='toilet'){
+        part('Soil').visible=!!state.soiled
+        const swirl=part('Swirl'),ms=3000-(state.refill??0)
+        swirl.visible=ms<2000
+        swirl.position.set(.073*Math.cos(ms*.012),.47,.26+.09*Math.sin(ms*.012))
+        swirl.rotation.y=-ms*.012
+      }
+      return
+    }
     if(kind==='drawer')hinge.position.z=.3*f
     else hinge.rotation.y=-f*Math.PI/2
     if(kind==='fridge')illuminate(power&&f>0)
@@ -70,15 +90,31 @@ export async function appliance(room:Room,kind:Exclude<Kind,'tv'|'cooler'>,x:num
       }
     }
   }
-  room.group.add(g)
+  // Keep the frosted screen in the transparent pass. The occupant and
+  // jets remain visible through it while the enclosure is shut.
+  const curtain=kind==='shower'?part('Curtain'):undefined
+  curtain?.removeFromParent()
+  const batch=stationBatch(g),paint=s.paint
+  if(curtain){
+    const material=new MeshStandardMaterial({color:0xb9e3ed,transparent:true,opacity:.28,roughness:.65,depthWrite:false})
+    curtain.material=material
+    batch.mesh.add(curtain)
+  }
+  s.paint=(state,t,food)=>{paint(state,t,food);batch.update()}
+  s.paint(s.state,0)
+  room.group.add(batch.mesh)
   function dispose(){
     if(s.disposed)return
-    lamp?.dispose()
+    if(curtain){
+      curtain.geometry.dispose()
+      for(const m of [curtain.material].flat())m.dispose()
+    }
+    batch.dispose();lamp?.dispose()
     s.disposed=true;barrier(s)
     const list=stations.get(room)!
     list.splice(list.indexOf(s),1)
     release()
   }
   room.cleanup.push(dispose)
-  return {s,dispose,g,bowl,get lit(){return lit}}
+  return {s,dispose,g,bowl,mesh:batch.mesh,get lit(){return lit}}
 }

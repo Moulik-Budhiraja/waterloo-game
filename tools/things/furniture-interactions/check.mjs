@@ -1,10 +1,11 @@
+import {verifyWater} from './water.mjs'
 import {verifyWork} from './operate.mjs'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {resolve,join} from 'node:path'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {mkdirSync,statSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdirSync,statSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
@@ -16,6 +17,18 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]
     browser=await chromium.launch({channel:'chromium',timeout:90000,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+    // Optional combined regression run. Use separate contexts and traces
+    // for each milestone against the exact same built game.
+    const cases=[[process.argv[2],out]]
+    if(process.argv[2]==='2'&&existsSync(join(out,'include-water')))cases.unshift(['3',join(out,'water')])
+    const failures=[]
+    for(const [milestone,folder] of cases){
+      mkdirSync(folder,{recursive:true})
+      try{await runMilestone(milestone,folder)}catch(e){console.error(e);failures.push(e)}
+      finally{for(const context of browser.contexts())await context.close()}
+    }
+    if(failures.length)throw new AggregateError(failures)
+    async function runMilestone(milestone,out){
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:"America/Toronto",locale:"en-CA"})
     page.setDefaultTimeout(90000)
     const errors=[]
@@ -87,7 +100,13 @@ await withViewBuild(out,async root=>{
         delete result[key]
       }
       console.log(JSON.stringify(result))
-      if(name==='tv'&&process.argv[2]==='2'){
+      if(name==='sink'&&milestone==='3'){
+        writeFileSync(join(out,'kitchen.json'),JSON.stringify(result,null,2))
+        assert.deepEqual(result.legacy,result.bound)
+        assert.deepEqual(result.labels,[result.info.offer.label])
+        if(result.p95>50)errors.push('K p95 '+result.p95)
+      }
+      if(name==='tv'&&milestone==='2'){
         writeFileSync(join(out,'television.json'),JSON.stringify(result,null,2))
         assert.deepEqual(result.legacy,result.bound)
         assert.deepEqual(result.labels,['Talk'])
@@ -106,8 +125,9 @@ await withViewBuild(out,async root=>{
       assert.ok(Math.abs(result.info.y-3.099)<.001)
       assert.equal(result.info.wet,false)
     }
-    if(process.argv[2]==='2')return await verifyWork(page,out,errors)
-    assert.equal(process.argv[2],'1')
+    if(milestone==='3')return await verifyWater(page,out,errors)
+    if(milestone==='2')return await verifyWork(page,out,errors)
+    assert.equal(milestone,'1')
     const traces={}
     async function run(kind,mode='key',variant='normal'){
       const name=kind+'-'+mode+'-'+variant
@@ -271,5 +291,6 @@ await withViewBuild(out,async root=>{
     assert(sat.seat&&!stood.seat&&!stood.target)
     await page.evaluate(()=>walk.furnitureQA.dispose())
     if(errors.length)throw Error(errors.join('\n'))
+    }
 }finally{await browser?.close();server.kill()}
 })

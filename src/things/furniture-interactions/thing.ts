@@ -1,3 +1,5 @@
+import {families} from './families.ts'
+import {furnish,type EquipmentSlot} from './kit.ts'
 import {operations,accepts} from './operate.ts'
 import {televisions} from './fronts.ts'
 import {caption,original} from '../localized-text-system/controls.ts'
@@ -255,7 +257,10 @@ export function setup(ctx:Context){
   }
   const player=actor('player',ctx.player,city.life,ctx.avatar,chases.get(ctx.camera)!)
   const work=operations(ctx,api,activity,arbitration)
-  const service={work,player,actor,places,binding,invalid,arbitration,api,
+  const family=families(work)
+  ctx.onCleanup(family.dispose)
+  const service={family,work,player,actor,places,binding,invalid,arbitration,api,
+    furnish:(r:import('../../room.ts').Room,slots:readonly EquipmentSlot[]):Promise<()=>void>=>furnish(service,ctx.scene,r,slots,ctx.signal),
     register(q:ActionPoint,place:Place){
       if(places.has(q))throw Error('Duplicate furniture point')
       places.set(q,place)
@@ -292,7 +297,7 @@ export function setup(ctx:Context){
   ctx.onCleanup(()=>{if(city.life.furnitureFree===free)city.life.furnitureFree=undefined;player.cancel();off();for(const b of bindings.values())b.release();worlds.delete(city.life)})
   return service
 }
-export default {id:'furniture-interactions',scope:'world',version:1,accepts,requires:['night-light-rendering','food-and-drink-items','inventory-and-ownership','furniture-asset-contract','player-activity-state','interaction-arbitration','character-animation'],
+export default {id:'furniture-interactions',scope:'world',version:1,accepts,requires:['resident-model','night-light-rendering','food-and-drink-items','inventory-and-ownership','furniture-asset-contract','player-activity-state','interaction-arbitration','character-animation'],
   setup(ctx){const service=setup(ctx);worlds.set(ctx.city.life,service)
     if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
       const qa=fixture(ctx,service);labs.set(ctx.city.life,qa)

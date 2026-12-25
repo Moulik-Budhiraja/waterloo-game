@@ -951,7 +951,13 @@ async function start(){
     if(placedView)chase.tick(dt,p,phys,true,false)
     fleet.handoff()
     drawResponse(p)
-    homeLife.update(p,local,admissions.get(city))
+    homeLife.update(p,local,(id,open)=>{
+      const admit=admissions.get(city)
+      const allowed=admit?admit(id,open):open
+      const used=restWorlds.get(life)?.work.kitchenUse(allowed)??allowed
+      if(allowed&&!used)admit?.(id,false)
+      return used
+    })
     homes.update(local,snap?0:dt,waterloo.choice.minute!==undefined)
     crowd.reserved=homes.count
     yardLife.update(p,local,homes.held,sample,admissions.get(city))

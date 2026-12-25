@@ -30,6 +30,7 @@ export class HomeLife {
   private plate?:T.Object3D
   private sponge?:T.Object3D
   private loading=false
+  private generation=0
   private people:Person[]=[]
   private models:T.Object3D[]
   private rooms:Interiors
@@ -43,17 +44,22 @@ export class HomeLife {
   }
 
   private async load(){
+    const generation=++this.generation
     this.loading=true
     try{
       const {scene}=await new GLTFLoader().loadAsync(URL_BASE+'sink.glb')
+      if(generation!==this.generation){
+        scene.traverse(m=>{if(m instanceof T.Mesh){m.geometry.dispose();for(const mat of [m.material].flat())mat.dispose()}})
+        return
+      }
       // The community kitchen already has a built-in basin and mixer.
       // Register loose items against its 930.5 mm worktop.
-      for(const name of ['Stack_0','Stack_1','Stack_2','Mug','WashPlate','Sponge']){
-        this.dishes.add(scene.getObjectByName(name)!)
-      }
+      const items=['Stack_0','Stack_1','Stack_2','Mug','WashPlate','Sponge'].map(k=>scene.getObjectByName(k))
+      if(items.some(m=>!m))throw Error('Incomplete dish set')
+      this.dishes.add(...items as T.Object3D[])
       this.plate=this.dishes.getObjectByName('WashPlate')
       this.sponge=this.dishes.getObjectByName('Sponge')
-    }catch(error){console.warn('Could not load kitchen dishes',error)}
+    }catch(error){if(generation===this.generation)this.loading=false;console.warn('Could not load kitchen dishes',error)}
   }
 
   private pose(i:number,x:number,z:number,heading:number,elapsed:number){
@@ -71,7 +77,8 @@ export class HomeLife {
   update(p:Walker,time:Clock,admit?:(id:string,active:boolean)=>boolean){
     const room=this.rooms.active
     this.root.visible=false
-    if(room?.l.b.ref!=='RSH'||room.level!==1){admit?.('RSH',false);return}
+    if(room?.l.b.ref!=='RSH'||room.level!==1){if(this.loading&&!this.plate){this.generation++;this.loading=false}
+      admit?.('RSH',false);return}
     const [x,z]=room.world(...alongResidence(0,0))
     this.root.position.set(x,room.y,z)
     this.root.rotation.y=room.yaw+residenceAngle

@@ -1,4 +1,4 @@
-import {front,moving} from './things/furniture-interactions/fronts.ts'
+import {front,moving,station} from './things/furniture-interactions/fronts.ts'
 import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {local,type Pt,type Ring} from './geo.ts'
 import {LIGHT,PANEL,STEEL,STONE,WOOD} from './mesh.ts'
@@ -102,6 +102,22 @@ export function kitchenette(r:Room,x:number,z:number,a:number,w:number,coffee=fa
     m.box(tap,.945,.067,.596,.008,.439,0x51555a,STEEL)
     m.tube([tap,.944,-.211],[tap,1.218,-.211],.021,.021,trim,8,STEEL)
     m.tube([tap,1.218,-.211],[tap,1.195,.044],.023,.021,trim,8,STEEL)
+    const basin=station(r,'sink',r.world(...local(x,z,a,tap,0)),r.yaw+a,1.105)
+    basin.dishes=coffee
+    m.tube([tap,.978,-.211],[tap+.14,1.105,.25],.016,.019,trim,8,STEEL)
+    const lever=moving(r,m,()=>m.box(tap+.14,1.105,.25,.079,.029,.046,trim,STEEL))
+    const first=m.kinds.length
+    m.tube([tap,.951,.044],[tap,1.186,.044],.013,.009,0x87d9fa,8,LIGHT)
+    m.post(tap,.95,.044,.009,.048,0x87d9fa,10)
+    const heights=m.positions.slice(first*3).filter((_,i)=>i%3===1)
+    for(let i=0;i<heights.length;i++)m.positions[3*(first+i)+1]=.934
+    basin.paint=state=>{
+      lever(local(x,z,a,tap+.14,.25),state.on?.68:0)
+      const pos=r.body?.getAttribute('position')
+      if(!pos)return
+      heights.forEach((y,i)=>pos.setY(first+i,state.on&&state.power?y:.934))
+      pos.needsUpdate=true
+    }
     if(coffee){
       for(const k of [-1,1]){
         const u=w*.221+.177*k

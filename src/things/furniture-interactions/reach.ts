@@ -43,3 +43,36 @@ export function barrier(s:Station){
   const [a,b]=edge(s,s.state.fraction)
   s.wall=grid.line([a.x,a.z],[b.x,b.z],.015,a.y-.31,a.y+.45,false)
 }
+
+import {sampleBody} from '../character-animation/rig.ts'
+// Sample the pose after IK. A clear route for the walker's centre does
+// not imply clearance at a bent elbow, the back of a knee or the head.
+export function bodySweep(person:Person,physics:Physics){
+  let last=new Map<string,Vector3>()
+  return (others:readonly Point[])=>{
+    const body=person.body
+    if(!body||body.controlled||body.released)return false
+    const pose=sampleBody(body,person.poseTime??0)
+    const current=new Map<string,Vector3>()
+    for(const name of Object.keys(body.bones)){
+      if(name==='Root')continue
+      const p=new Vector3().setFromMatrixPosition(pose[name])
+      const r=/Head|Spine|Chest|Hips/.test(name)?.112:/Thigh/.test(name)?.078:.046
+      const from=last.get(name)??p
+      for(const bounds of [physics.walls,physics.sight,physics.headers,physics.closure,physics.furniture]){
+        if(!bounds)continue
+        for(const b of bounds.grid.around(p.x,p.z,r+from.distanceTo(p))){
+          if(b.breached||b.top<p.y-r&&b.top<from.y-r||b.base>p.y+r&&b.base>from.y+r)continue
+          if(intersects(from,p,{...b,r:b.r+r,base:b.base-r,top:b.top+r}))return false
+        }
+      }
+      for(const other of others){
+        if(Math.abs(other.x-p.x)>.6||Math.abs(other.z-p.z)>.6)continue
+        if(intersects(from,p,{a:[other.x,other.z],b:[other.x,other.z],r:.215+r,base:other.y,top:other.y+1.79,camera:false}))return false
+      }
+      current.set(name,p)
+    }
+    last=current
+    return true
+  }
+}

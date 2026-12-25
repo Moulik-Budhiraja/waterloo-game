@@ -45,3 +45,31 @@ export async function install(world:ReturnType<typeof setup>,scene:Scene,r:Room,
   scene.add(model)
   return {parts,dispose,quilt}
 }
+
+// Room owners supply only published, floor-supported sockets. Existing
+// televisions keep their room callback and do not allocate a second canvas.
+export type EquipmentSlot={kind:'bed'|'sofa'|'sink'|'shower'|'toilet'|'fridge'|'cupboard'|'drawer'|'switch'|'stove',x:number,z:number,yaw:number}
+export async function furnish(world:ReturnType<typeof setup>,scene:Scene,r:Room,slots:readonly EquipmentSlot[],signal:AbortSignal){
+  const parts:{dispose:()=>void}[]=[]
+  const local=new AbortController()
+  const active=AbortSignal.any([local.signal,signal])
+  function dispose(){
+    local.abort()
+    for(const p of parts.splice(0))p.dispose()
+  }
+  r.cleanup.push(dispose)
+  try{
+    const used=new Set<string>()
+    for(const {kind,x,z,yaw} of slots){
+      active.throwIfAborted()
+      const key=[kind,x,z].join('/')
+      if(used.has(key)||![x,z,yaw].every(Number.isFinite))throw Error('Invalid equipment slot')
+      used.add(key)
+      const part=kind==='sofa'||kind==='bed'?await install(world,scene,r,kind,x,z,yaw,active):
+        await world.work.install(r,kind,x,z,yaw,active)
+      parts.push(part)
+      active.throwIfAborted()
+    }
+    return dispose
+  }catch(error){dispose();throw error}
+}
