@@ -1,3 +1,4 @@
+import {flight} from './flight.mjs'
 import {tour,input} from './tour.mjs'
 // Lester camera protocol from spec-business-signage-family/measure.mjs
 import assert from 'node:assert/strict'
@@ -8,7 +9,7 @@ import {resolve,sep} from 'node:path'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 
-assert(['1','2'].includes(process.argv[2]))
+assert(['1','2','3'].includes(process.argv[2]))
 const out=resolve(process.argv[3])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -47,7 +48,8 @@ await withViewBuild(out,async root=>{
       if(process.argv[2]==='2'&&process.env.STOREFRONT_INPUT){
         await input(page,stage,out);await page.close();continue
       }
-      if(process.argv[2]==='2'){await tour(page,stage,out,rows);await page.close();continue}
+      if(process.argv[2]==='3')await flight(page,stage,out)
+      if(process.argv[2]!=='1'){await tour(page,stage,out,rows);await page.close();continue}
       await page.evaluate(async()=>{
         await walk.go(505.5,-601.5,-1.074,-.08)
         walk.chase.distance=2.7

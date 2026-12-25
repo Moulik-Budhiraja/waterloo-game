@@ -115,7 +115,7 @@ export async function input(page,stage,out){
     const d=walk.arch.live.get(l).panels[0]
     for(let i=0;i<n;i++)walk.update(1/60)
     const {x,y,z,blocked,inside}=walk.info()
-    return {x,y,z,blocked,inside,q:d.open,v:(x-d.center[0])*Math.sin(d.yaw)+(z-d.center[1])*Math.cos(d.yaw),
+    return {x,y,z,blocked,inside,events:storefrontQA.interaction(),grip:storefrontQA.grip(l.b.id),q:d.open,v:(x-d.center[0])*Math.sin(d.yaw)+(z-d.center[1])*Math.cos(d.yaw),
       prompt:document.querySelector('#primary')?.textContent}
   },n)
   const key=async(k,n)=>{
@@ -150,6 +150,26 @@ export async function input(page,stage,out){
     trial.push({aimed:label??null})
     await key('e',3);trial.push(await observe(60))
     await key('w',44);trial.push(await observe(5))
+  }
+  // Test reachable stances relative to the supplied grip. The default
+  // chase pitch can miss a waist-height pull from the foot of the door.
+  if(trial.at(-1).v>0){
+    for(const [u,v] of [[-.16,.4],[-.35,.46],[-.52,.48],[-.22,.55],[0,.48],[-.12,.34],[-.157,.465],[-.157,.515],[-.25,.42],[-.06,.39]]){
+      const probe=await page.evaluate(async({u,v})=>{
+        const l=walk.plan.layouts.find(l=>l.b.id===39606058),d=l.doors[0],yaw=l.edges[0].yaw
+        await walk.go(d.x+Math.cos(yaw)*u+Math.sin(yaw)*v,d.z-Math.sin(yaw)*u+Math.cos(yaw)*v,yaw,.095)
+        walk.chase.place(yaw,.095)
+        await storefrontQA.visit(l.b.id)
+        for(let i=0;i<15;i++)walk.update(1/60)
+        return {u,v,aimed:storefrontQA.aim(l.b.id)??null,rejected:storefrontQA.rejections(),grip:storefrontQA.grip(l.b.id)}
+      },{u,v})
+      trial.push(probe)
+      if(probe.aimed==='Pull'||probe.aimed==='Push'){
+        await key('e',3);trial.push(await observe(60))
+        await key('w',44);trial.push(await observe(5))
+        if(trial.at(-1).v<0)break
+      }
+    }
   }
   console.log('approach',trial.filter(r=>'aimed' in r))
   console.log('free roam',stage,trial.map(r=>[r.q,r.v,r.prompt]))

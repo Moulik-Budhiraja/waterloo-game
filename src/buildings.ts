@@ -1,3 +1,4 @@
+import {Display} from './things/storefront-kit/coverage.ts'
 import * as storefront from './things/storefront-kit/index.ts'
 import {transfer} from './things/door-handling/mounts.ts'
 import {buildings} from './things/night-light-rendering/anchors.ts'
@@ -433,6 +434,7 @@ export class Architecture {
   operate?:(l:Layout,item:Model,d:Panel,forced?:boolean)=>boolean
   telescope?:(d:Panel)=>boolean
   glazing=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,side:T.DoubleSide,depthWrite:false})
+  displayGlass=storefront.glass().material
   shopGlass=storefront.glass()
   coatShopGlass:ReturnType<typeof storefront.weather>
   doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false})
@@ -513,6 +515,7 @@ export class Architecture {
           #include <opaque_fragment>`)
     }
     gfx.finishes?.track(this.glazing,'pane')
+    gfx.finishes?.track(this.displayGlass,'pane')
     gfx.finishes?.track(this.shopGlass.material,'pane')
     this.coatShopGlass=storefront.weather(this.shopGlass.material,gfx.air?.wetness)
     const program=this.shopGlass.material.customProgramCacheKey.bind(this.shopGlass.material)
@@ -526,7 +529,7 @@ export class Architecture {
     if(!item)return
     for(const panel of item.group.children){
       if(!(panel instanceof T.Mesh)||!panel.visible||!panel.geometry.index)continue
-      if(panel.material!==this.gfx.walls&&panel.material!==this.glazing&&panel.material!==this.shopGlass.material)continue
+      if(panel.material!==this.gfx.walls&&panel.material!==this.glazing&&panel.material!==this.displayGlass&&panel.material!==this.shopGlass.material)continue
       const g=panel.geometry
       let lens=this.obstruction.get(g)
       if(!lens)this.obstruction.set(g,lens=new CameraMesh(g.getAttribute('position').array,g.index.array))
@@ -546,7 +549,7 @@ export class Architecture {
     if(terminal(l.b.id)||isCage(l.b))return {group,panels,near}
     const panes:Drawn[]=[]
     exterior.set(group,panes)
-    const b=l.b,m=new Envelope(panes),windows=new Envelope(panes,true),st=style(b)
+    const b=l.b,m=new Envelope(panes),windows=new Display(panes,true),st=style(b)
     windows.glazing=true
     const H=storyHeight(b)
     if(b.ref==='CSB'){
@@ -601,10 +604,11 @@ export class Architecture {
       return {group,panels,near}
     }
     if(b.id===craftsId){
+      windows.edge=l.doors[0]?.edge??-1
       craftsExterior(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
       group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
+      if(windows.indices.length)group.add(windows.mesh(this.displayGlass,false))
       return {group,panels,near}
     }
     if(parkSkin(m,windows,l,this.gfx,near)){
@@ -655,7 +659,7 @@ export class Architecture {
           }
           return
         }
-        if(!near&&!storefront.fits(l)&&b.ref!=='LIB'&&!['E5','PSE','E6'].includes(b.ref||'')){
+        if(!near&&!(b.shop&&b.visit)&&b.ref!=='LIB'&&!['E5','PSE','E6'].includes(b.ref||'')){
           const base=b.lifted||0
           const top=low?H:b.h
           m.face(0,(top+base)/2,0,w,top-base,st.wall,w>2.25&&b.h>4?OFFICE:st.kind,0,[0,0,w,top-base],.6)
@@ -668,6 +672,7 @@ export class Architecture {
         if(b.shop){
           // Retail glazing uses the same local shopfront coordinates as
           // the facade. Batch transforms are independent for each material.
+          windows.edge=l.edges.indexOf(e)
           windows.frame(e.x,b.base,e.z,e.yaw,()=>{
             if(universityFront(m,windows,l,e,this.gfx.poster))return
             if(cornerShop(b.id)&&isCornerWindow(l,e))cornerFacade(m,windows,l,e,this.gfx.poster)
@@ -689,7 +694,7 @@ export class Architecture {
           }
         }
         if(e.door){
-          if(near||storefront.fits(l))portal(m,this.gfx.poster,l,e,e.door,panels)
+          if(near||b.shop)portal(m,this.gfx.poster,l,e,e.door,panels)
           else m.face(-w/2+e.door.t,H/2,0,e.door.w,H,dark,GLASS)
         }
       })
@@ -709,7 +714,7 @@ export class Architecture {
       m.face((a[0]+c[0])/2,b.base+b.h/2,(a[1]+c[1])/2,len,b.h,st.wall,OFFICE,yaw+pi)
     }
     group.add(m.mesh(this.gfx.walls))
-    if(windows.indices.length)group.add(windows.mesh(storefront.fits(l)?this.shopGlass.material:this.glazing,false))
+    if(windows.indices.length)group.add(windows.mesh(storefront.fits(l)?this.shopGlass.material:b.shop?this.displayGlass:this.glazing,false))
     if(!hall)return {group,panels,near}
     const open=new Batch(),shut=new Batch()
     hallBay(open,l,near);hallSide(shut,l,near)

@@ -1,3 +1,4 @@
+import {stress} from './stress.ts'
 import * as T from 'three'
 import type {Layout} from '../../layout.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -5,12 +6,12 @@ import type {ExteriorDoors} from '../exterior-door-family/index.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {building,contact,fixed,hours,key,mounts,moving,panes} from './index.ts'
 import {build} from './bind.ts'
-import {assemble,surveyed,type Schedule} from './families.ts'
+import {assemble,lazeez,surveyed,type Schedule} from './families.ts'
 import {conditions,staging} from './state.ts'
 import {projection} from './project.ts'
 import {local} from '../../geo.ts'
 
-export function controls(ctx:Context,l:Layout){
+export function controls(ctx:Context,l:Layout,views:ReturnType<typeof import('./detail.ts').stream>,census:(city:string)=>unknown,consumer:ReturnType<typeof import('./consumer.ts').channel>['consumer']){
   const doors=ctx.get<ExteriorDoors>('exterior-door-family')
   const arch=()=>ctx.sound.architecture!,model=()=>arch().live.get(l)!,panel=()=>model().panels[0]
   const banks=()=>doors.live().filter(r=>Number(r.bank.assembly.cut.building)===building)
@@ -177,6 +178,29 @@ export function controls(ctx:Context,l:Layout){
       return {image:canvas.toDataURL('image/png'),weight}
     }finally{renderer.setRenderTarget(saved);renderer.autoClear=auto;fixture.release()}
   }
+  const rejected:string[]=[],interaction:object[]=[]
+  ctx.onCleanup(doors.subscribe('',event=>{
+    if(event.key.includes('39606058')&&event.event!=='changed')interaction.push(event)
+    if(interaction.length>128)interaction.shift()
+  }))
+  const offInput=ctx.controls.arbitration?.service.subscribe(e=>{
+    if(e.slot==='interact'&&e.event!=='reject')interaction.push(e)
+    if(interaction.length>128)interaction.shift()
+  })
+  if(offInput)ctx.onCleanup(offInput)
+  function grip(id:number){
+    const layout=ctx.plan.layouts.find(a=>a.b.id===id)!
+    const d=arch().live.get(layout)?.panels[0],obj=d?.parts?.[0]
+    const active=doors.live().find(r=>Number(r.bank.assembly.cut.building)===id)
+    const leaf=active?.bank.named('main')
+    const socket=leaf&&doors.read(leaf.m.key)?.sockets.find(s=>s.id==='grip-out')?.center
+    const recipe=id===39606058?lazeez.find(p=>p.id==='pull'):id===building?moving.find(p=>p.id==='leaf-pull'):undefined
+    if(!obj||!socket||!recipe)return
+    const pull=obj.localToWorld(new T.Vector3(...recipe.center)),target=new T.Vector3(...socket)
+    const eye=ctx.camera.position,player=ctx.player
+    return {socket,pull:pull.toArray(),offset:pull.distanceTo(target),grounded:player.grounded,
+      heading:player.heading,yaw:d.yaw,cast:ctx.physics.viewCast?.(eye.x,eye.y,eye.z,socket[0],socket[1],socket[2])}
+  }
   function aim(id:number){
     const active=doors.live().find(r=>Number(r.bank.assembly.cut.building)===id)
     const bank=active?.bank,leaf=bank?.named('main')
@@ -185,14 +209,19 @@ export function controls(ctx:Context,l:Layout){
     if(!point)throw Error('Missing pull')
     ctx.camera.lookAt(point[0],point[1],point[2]);ctx.camera.updateMatrixWorld(true)
     const refreshResolver=ctx.controls.arbitration?.present
-    refreshResolver?.(bank.frame.yaw,true)
+    rejected.length=0
+    const off=ctx.controls.arbitration?.service.subscribe(event=>{
+      if(event.event==='reject'&&event.reason?.includes('exterior-door-family'))rejected.push(event.reason)
+    })
+    try{refreshResolver?.(bank.frame.yaw,true)}finally{off?.()}
     return ctx.controls.arbitration?.service.current().interact?.label
   }
-  return {aim,hostFixture:assemble,visit,condition,restore,advance,restart:pending.start,fault:pending.stop,
+  return {aim,grip,interaction:()=>interaction.splice(0),rejections:()=>rejected.slice(),hostFixture:assemble,visit,condition,restore,advance,restart:pending.start,fault:pending.stop,
     coating:arch().coatShopGlass,renderFixture,
     prepare:()=>({key}),ready,target:():[number,number,number]=>[e.x,l.b.base+1.45,e.z],
     observe:inspect,dispose:()=>{restore();if(model()?.panels[0]?.parts)reset()},reset,install:ready,inspect,contact,snapDoor,swap,
     isolate:contribution,contribution,pin:snapDoor,pose:()=>ctx.camera.clone(),
-    forceLevel:(n:number)=>{if(n!==0)throw Error('Uncertified reduction');return 0},
+    stress:()=>stress(graphics.get(ctx.gfx)!.renderer,arch().displayGlass,ctx.signal),
+    census,consumer,overlap:views.stats,forceLevel:views.force,refresh:views.sync,
     pairedCost:()=>({...graphics.get(ctx.gfx)!.renderer.info.render})}
 }

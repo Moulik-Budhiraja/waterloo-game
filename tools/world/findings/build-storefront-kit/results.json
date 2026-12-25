@@ -1,0 +1,371 @@
+{
+  "results": {
+    "day": {
+      "poses": [
+        {
+          "view": "C",
+          "calls": 442,
+          "triangles": 2081270,
+          "medianDelta": 0,
+          "p95Delta": -2,
+          "instances": 106,
+          "changedChannelsWhenHidden": 165993,
+          "indexBytes": [
+            4056,
+            2028
+          ]
+        },
+        {
+          "view": "W",
+          "calls": 583,
+          "triangles": 2419862,
+          "medianDelta": 0,
+          "p95Delta": -27,
+          "instances": 106,
+          "changedChannelsWhenHidden": 20153,
+          "indexBytes": [
+            4056,
+            2028
+          ]
+        },
+        {
+          "view": "H",
+          "calls": 664,
+          "triangles": 2519894,
+          "medianDelta": -5,
+          "p95Delta": -22,
+          "instances": 106,
+          "changedChannelsWhenHidden": 1117,
+          "indexBytes": [
+            4056,
+            2028
+          ]
+        }
+      ],
+      "frames": 36,
+      "unstable": 0,
+      "flipped": 0,
+      "peak": 0,
+      "tour": 30,
+      "tourUnstable": 0,
+      "gripOffset": 0.1397917675159517,
+      "offers": [
+        [
+          -0.16,
+          0.4,
+          "Pull"
+        ],
+        [
+          -0.35,
+          0.46,
+          "Pull"
+        ],
+        [
+          -0.52,
+          0.48,
+          "Pull"
+        ],
+        [
+          -0.12,
+          0.34,
+          "Pull"
+        ],
+        [
+          -0.25,
+          0.42,
+          "Pull"
+        ]
+      ],
+      "maximumOpening": 0,
+      "crossed": false,
+      "events": [
+        [
+          "hand",
+          {
+            "clear": true,
+            "status": "blocked",
+            "error": 0.060793787044645796,
+            "angle": 0.34385278971919775
+          }
+        ],
+        [
+          "miss",
+          "blocked or out of reach"
+        ],
+        [
+          "miss",
+          {}
+        ],
+        [
+          "hand",
+          {
+            "clear": true,
+            "status": "blocked",
+            "error": 0.07138197278926015,
+            "angle": 0.2544271136096015
+          }
+        ],
+        [
+          "miss",
+          "blocked or out of reach"
+        ],
+        [
+          "miss",
+          {}
+        ],
+        [
+          "hand",
+          {
+            "clear": true,
+            "status": "blocked",
+            "error": 0.07896648903956073,
+            "angle": 0.32550355442948115
+          }
+        ],
+        [
+          "miss",
+          "blocked or out of reach"
+        ],
+        [
+          "miss",
+          {}
+        ],
+        [
+          "hand",
+          {
+            "clear": true,
+            "status": "blocked",
+            "error": 0.05369326775567447,
+            "angle": 0.37033848780804873
+          }
+        ],
+        [
+          "miss",
+          "blocked or out of reach"
+        ],
+        [
+          "miss",
+          {}
+        ],
+        [
+          "hand",
+          {
+            "clear": true,
+            "status": "blocked",
+            "error": 0.060968271212103076,
+            "angle": 0.2967157325314721
+          }
+        ],
+        [
+          "miss",
+          "blocked or out of reach"
+        ],
+        [
+          "miss",
+          {}
+        ]
+      ]
+    },
+    "night": {
+      "poses": [
+        {
+          "view": "C",
+          "calls": 271,
+          "triangles": 1329123,
+          "medianDelta": 25,
+          "p95Delta": 100,
+          "instances": 106,
+          "changedChannelsWhenHidden": 180249,
+          "indexBytes": [
+            4056,
+            2028
+          ]
+        },
+        {
+          "view": "W",
+          "calls": 376,
+          "triangles": 1500895,
+          "medianDelta": -23,
+          "p95Delta": 13,
+          "instances": 106,
+          "changedChannelsWhenHidden": 21519,
+          "indexBytes": [
+            4056,
+            2028
+          ]
+        },
+        {
+          "view": "H",
+          "calls": 385,
+          "triangles": 1433747,
+          "medianDelta": -6,
+          "p95Delta": -4,
+          "instances": 106,
+          "changedChannelsWhenHidden": 1178,
+          "indexBytes": [
+            4056,
+            2028
+          ]
+        }
+      ],
+      "frames": 36,
+      "unstable": 0,
+      "flipped": 0,
+      "peak": 0,
+      "tour": 30,
+      "tourUnstable": 0,
+      "gripOffset": 0.1397917675159517,
+      "offers": [
+        [
+          -0.16,
+          0.4,
+          "Pull"
+        ],
+        [
+          -0.35,
+          0.46,
+          "Pull"
+        ],
+        [
+          -0.52,
+          0.48,
+          "Pull"
+        ],
+        [
+          -0.12,
+          0.34,
+          "Pull"
+        ],
+        [
+          -0.25,
+          0.42,
+          "Pull"
+        ]
+      ],
+      "maximumOpening": 0,
+      "crossed": false,
+      "events": [
+        [
+          "hand",
+          {
+            "clear": true,
+            "status": "blocked",
+            "error": 0.060793787044645796,
+            "angle": 0.34385278971919775
+          }
+        ],
+        [
+          "miss",
+          "blocked or out of reach"
+        ],
+        [
+          "miss",
+          {}
+        ],
+        [
+          "hand",
+          {
+            "clear": true,
+            "status": "blocked",
+            "error": 0.07138197278926015,
+            "angle": 0.2544271136096015
+          }
+        ],
+        [
+          "miss",
+          "blocked or out of reach"
+        ],
+        [
+          "miss",
+          {}
+        ],
+        [
+          "hand",
+          {
+            "clear": true,
+            "status": "blocked",
+            "error": 0.07896648903956073,
+            "angle": 0.32550355442948115
+          }
+        ],
+        [
+          "miss",
+          "blocked or out of reach"
+        ],
+        [
+          "miss",
+          {}
+        ],
+        [
+          "hand",
+          {
+            "clear": true,
+            "status": "blocked",
+            "error": 0.05369326775567447,
+            "angle": 0.37033848780804873
+          }
+        ],
+        [
+          "miss",
+          "blocked or out of reach"
+        ],
+        [
+          "miss",
+          {}
+        ],
+        [
+          "hand",
+          {
+            "clear": true,
+            "status": "blocked",
+            "error": 0.060968271212103076,
+            "angle": 0.2967157325314721
+          }
+        ],
+        [
+          "miss",
+          "blocked or out of reach"
+        ],
+        [
+          "miss",
+          {}
+        ]
+      ]
+    }
+  },
+  "stress": {
+    "batches": [
+      {
+        "side": "source",
+        "pass": "colour",
+        "calls": 6,
+        "triangles": 256800,
+        "unbatched": 480
+      },
+      {
+        "side": "source",
+        "pass": "depth",
+        "calls": 3,
+        "triangles": 253440,
+        "unbatched": 240
+      },
+      {
+        "side": "destination",
+        "pass": "colour",
+        "calls": 6,
+        "triangles": 256800,
+        "unbatched": 480
+      },
+      {
+        "side": "destination",
+        "pass": "depth",
+        "calls": 3,
+        "triangles": 253440,
+        "unbatched": 240
+      }
+    ],
+    "geometry": 347688,
+    "instance": 61440,
+    "ids": 160
+  }
+}
