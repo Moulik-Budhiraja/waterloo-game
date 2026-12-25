@@ -1,3 +1,6 @@
+import {grip,plan,type Request,type Motion} from './motion.ts'
+import {profile} from './profiles.ts'
+import {smoothWeight} from '../character-animation/layers.ts'
 import {Vector3 as V,type Object3D,type Mesh,type WebGLRenderer} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Context} from '../feature-modules/index.ts'
@@ -15,8 +18,11 @@ export function lab(ctx:Context){
   const game=()=> (window as unknown as {walk:{update:(dt:number,snap?:boolean)=>void,render:()=>void,renderer:WebGLRenderer}}).walk
   let library:Object3D|undefined,service:SportsEquipment|undefined,env:Conditions={}
   const origin=new V(),objects:Object3D[]=[],forces:object[]=[],handles:Handle[]=[]
-  let raised=false
+  const actions:object[]=[]
+  let raised=false,move:((t:number)=>void)|undefined
+  let input:((edge:string)=>unknown)|undefined
   function clear(){
+    actions.length=0;move=input=undefined
     service?.dispose();service=undefined
     if(raised)avatar.group.position.y-=.3
     raised=false
@@ -63,13 +69,14 @@ export function lab(ctx:Context){
         if(env.support&&b.position[1]-origin.y>.06)return {...env,support:undefined}
         return env
       })
+      service.actions.on(e=>actions.push(e))
       service.trace=f=>forces.push(f)
       return origin.toArray()
     },
     actor(){return avatar.body&&avatar.body.description},
     environment(change:Conditions){Object.assign(env,change)},
     command(index:number,source:string,value:number){return service?.brush(handles[index],source,value)},
-    place(kind:Kind,position:Vec,velocity:Vec=[0,0,0],spin:Vec=[0,0,0],orientation?:Pose['orientation'],gravity=true){
+    place(kind:Kind,position:Vec,velocity:Vec=[0,0,0],spin:Vec=[0,0,0],orientation?:Pose['orientation'],gravity=true,held=false){
       check(service,'reset first')
       let mesh:Object3D,center:V
       const writePose=(pose:Pose)=>{
@@ -77,21 +84,62 @@ export function lab(ctx:Context){
         mesh.position.fromArray(pose.position).sub(center.clone().applyQuaternion(mesh.quaternion))
       }
       const r=service.register({kind,id:kind+handles.length,owner:'sports',position:vec(position).add(origin).toArray(),
-        velocity,spin,orientation,gravity,writePose})
+        velocity,spin,orientation,gravity,writePose,mode:held?'held':'awake'})
       if(!r.ok)return r
       handles.push(r.handle)
       const b=service.read(r.handle)!
       mesh=borrow(kind);center=vec(b.center);writePose(b)
-      return {ok:true,body:b}
+      return {ok:true as const,body:b}
     },
+    cue(kind:Kind,motion:Motion,route='mouse',speed=10,gap=2,cancel=-1,reason='cancel'){
+      check(service,'reset first')
+      const resident=route==='resident',stone=motion==='stone',p=profile(kind)
+      if(resident)check(body().resident(1.6,-3,.3),'missing resident')
+      const rig=resident?body().service.throws!.targets.residents![0].actor!.person.body!:avatar.body!
+      const root=rig.root!,bones=rig.bones,home=root.position.clone()
+      if(resident)root.rotation.y=0
+      const hips=bones.Hips.position.clone()
+      if(stone){
+        move=t=>{
+          const u=1-smoothWeight((t-.7)/.3)
+          root.position.copy(home);root.position.z-=2.5*Math.min(t,.49)
+          bones.Hips.position.copy(hips);bones.Hips.position.y-=.50*u
+          bones.Spine.rotation.x=-1.50*u
+          for(const s of ['L','R']){
+            bones['Thigh'+s].rotation.x=1.17*u
+            bones['Shin'+s].rotation.x=-2.2*u
+            bones['Foot'+s].rotation.x=1.03*u
+          }
+        }
+        move(0)
+        body().service.beforeStep((_,tick)=>move?.(tick/120))
+      }
+      const patch=bones.ArmR.getWorldPosition(new V()).add(new V(0,-.10,-.35))
+      let serial=0,owner=''
+      const req:Request={actor:resident?'321':'0',body:rig,side:route==='left'?'L':'R',motion,
+        serial:'',object:handles[0],revision:1,allowed:()=>true,aim:()=>({heading:0,velocity:stone?[0,0,-2.5]:[0,0,0]}),
+        patch:()=>patch,commit:op=>{if(op==='held'&&owner)return false;owner=op==='held'?'actor':'';return true},
+        interrupt:t=>cancel>=0&&t>=cancel-1e-9?reason:undefined,
+        reaction:(impulse,angular,point)=>actions.push({kind:'reaction',impulse,angular,point})}
+      const receive=plan(p,motion)!.receive
+      const {center,orientation}=grip(req,p,0,req.aim())
+      const pos=receive?patch.clone().add(new V(0,0,-gap-p.radius)):center
+      const placed=api.place(kind,pos.sub(origin).toArray(),[0,0,receive?speed:0],undefined,orientation.toArray(),!receive,!receive)
+      check(placed.ok,placed.ok?'':placed.reason)
+      req.object=handles[0]
+      if(route==='far')patch.x+=2
+      input=edge=>edge==='up'?false:service!.act({...req,serial:route+(++serial)})
+      return input('down')
+    },
+    press(edge:string){return input?.(edge)},
     advance(seconds:number,hz=60){
       while(seconds>1e-10){
         const dt=Math.min(seconds,1/hz)
-        game().update(dt);seconds-=dt
+        move?.(body().time+dt);game().update(dt);move?.(body().time);seconds-=dt
       }
       return handles.map(h=>service!.read(h))
     },
-    trace(){return {...body().trace(),forces:forces.slice(),origin:origin.toArray()}},
+    trace(){return {...body().trace(),actions:actions.slice(),forces:forces.slice(),origin:origin.toArray()}},
     record(view='normal'){
       const before=camera.clone()
       try{

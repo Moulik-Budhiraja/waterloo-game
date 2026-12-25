@@ -1,3 +1,4 @@
+import {Actions} from './actions.ts'
 import {groundMaterial} from '../ground-material-behaviour/bodies.ts'
 import {kinds as groundNames} from '../ground-material-behaviour/kinds.ts'
 import type {Definition,Handle,PhysicsService,State} from '../physics-and-ragdoll/service.ts'
@@ -7,7 +8,7 @@ import {couple,flight,ground,type Conditions} from './forces.ts'
 
 type Registration=Omit<Definition,'parts'|'mass'|'material'|'resistance'>&{kind:Kind}
 type Provider=(state:State)=>Conditions
-type Entry={name:string,p:Profile,brush:Map<string,number>,dispose:()=>void,pairs:Set<()=>void>,surface?:string}
+type Entry={current:Handle,hold:(state:State)=>boolean,holder?:string,name:string,p:Profile,brush:Map<string,number>,dispose:()=>void,pairs:Set<()=>void>,surface?:string}
 function classify(name:string){
   const s=name.replace(/^ground-/,'')
   return s==='grass'?'turf':s==='dirt'||s==='stoneDust'?'soil':s
@@ -20,11 +21,15 @@ export class SportsEquipment {
   private cleanup:(()=>void)[]=[]
   private detach:(()=>void)[]=[]
   private physics:PhysicsService
+  readonly actions:Actions
+  act=(r:Parameters<Actions["act"]>[0])=>this.actions.act(r)
+  cancel=(token:string,cause?:string)=>this.actions.cancel(token,cause)
   private serial=0
   private stopped=false
   trace?:(sample:object)=>void
   constructor(physics:PhysicsService,weather?:Provider){
     this.physics=physics
+    this.actions=new Actions(physics,h=>this.entries.get(h))
     if(weather)this.providers.add(weather)
   }
   supplySurface(fn:Provider){
@@ -36,7 +41,7 @@ export class SportsEquipment {
     for(const fn of this.providers)Object.assign(e,fn(b))
     return e
   }
-  read(h:Handle){return this.entries.has(h)?this.physics.read(h):null}
+  read(h:Handle){return this.entries.has(h)?this.physics.read(this.entries.get(h)!.current):null}
   brush(h:Handle,source:string,intensity:number){
     const entry=this.entries.get(h)
     if(!entry||entry.p.kind!=='stone'||!source||!Number.isFinite(intensity))return false
@@ -52,16 +57,27 @@ export class SportsEquipment {
     const p=profile(d.kind),name='sport/'+(++this.serial)
     const material=physics.material(name,pair(p,'hard'))
     if(!material.ok)return material
-    const body=physics.registerBody({...d,mass:p.mass,material:name,parts:parts(p),resistance:0})
+    const definition={...d,mass:p.mass,material:name,parts:parts(p),resistance:0}
+    const body=physics.registerBody(definition)
     if(!body.ok){material.remove();return body}
     const h=body.handle,pairs=new Set<()=>void>()
     const dispose=()=>{
       if(!this.entries.delete(h))return
       for(const remove of pairs)remove()
-      body.remove();material.remove()
+      physics.remove(entry.current);material.remove()
       if(!this.entries.size)for(const off of this.detach.splice(0))off()
     }
-    const entry:Entry={name,p,brush:new Map(),pairs,dispose}
+    // Physics exposes release but no inverse mode change. Swap the solver
+    // registration between solves, preserving the public equipment handle.
+    const entry:Entry={name,p,brush:new Map(),pairs,dispose,current:h,hold:state=>{
+      if(physics.notifying||!physics.remove(entry.current).ok)return false
+      const pose={position:state.position,orientation:state.orientation}
+      const held=physics.registerBody({...definition,...pose,mode:'held'})
+      if(held.ok){entry.current=held.handle;return true}
+      const restored=physics.registerBody({...definition,...pose,mode:'awake',velocity:state.velocity,spin:state.spin})
+      if(restored.ok)entry.current=restored.handle
+      return false
+    }}
     for(const other of this.entries.values()){
       const r=physics.surface(name,other.name,between(p,other.p))
       if(r.ok){
@@ -83,7 +99,7 @@ export class SportsEquipment {
       }
       const r=physics.surface(name,s,(states,tick)=>{
         if(sampled!==tick){
-          const state=states.find(b=>b.generation===h.generation)
+          const state=states.find(b=>b.generation===entry.current.generation)
           if(state){
             const e=this.environment(state)
             wet=e.wet??0
@@ -97,8 +113,9 @@ export class SportsEquipment {
       if(r.ok)pairs.add(r.remove)
     }
     if(!this.entries.size){
-      this.detach.push(physics.beforeStep((_,tick)=>this.step(tick)),physics.on('*',event=>{
-        for(const [key,item] of this.entries){
+      this.detach.push(physics.beforeStep((_,tick)=>{this.actions.prepare();this.step(tick)}),physics.afterStep(()=>this.actions.finish()),physics.on('*',event=>{
+        for(const item of this.entries.values()){
+          const key=item.current
           if(event.a===key&&event.kind==='removed')item.dispose()
           if(event.materials&&(event.a===key||event.b===key))item.surface=classify(event.materials[event.a===key?1:0])
         }
@@ -108,8 +125,8 @@ export class SportsEquipment {
     return {ok:true as const,handle:h,dispose}
   }
   private step(tick:number){
-    for(const [h,entry] of this.entries){
-      const b=this.read(h)
+    for(const entry of this.entries.values()){
+      const h=entry.current,b=this.physics.read(h)
       if(!b||!(b.mode==='awake'||b.mode==='sleeping')||this.physics.location(h)?.suspended)continue
       const {p,brush}=entry,e={surface:entry.surface,...this.environment(b)}
       const air=flight(p,b,e),contact=ground(p,b,e,air.n,Math.max(0,...brush.values()))
@@ -131,6 +148,7 @@ export class SportsEquipment {
   }
   dispose(){
     this.stopped=true
+    this.actions.dispose()
     for(const entry of this.entries.values())entry.dispose()
     for(const remove of this.cleanup.splice(0))remove()
     this.providers.clear()

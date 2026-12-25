@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {writeFileSync} from 'node:fs'
@@ -12,7 +13,7 @@ import {withViewBuild as withGame} from '../../build.mjs'
 import {mkdirSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 const {values:args}=parseArgs({options:{case:{type:'string'},out:{type:'string'}}})
-if(!['1','2','3','all'].includes(args.case)||!args.out)throw Error('--case 1|2|3 --out DIR')
+if(!['1','2','3','4','5','all'].includes(args.case)||!args.out)throw Error('--case 1|2|3|4|5 --out DIR')
 const out=resolve(args.out)
 mkdirSync(out,{recursive:true})
 await withGame(out,async root=>{
@@ -30,8 +31,9 @@ await withGame(out,async root=>{
  await page.route('**/conditions',r=>r.fulfill({json:{report:null}}))
  await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
  await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready'),null,{timeout:600000})
- for(const number of args.case==='all'?['1','2','3']:[args.case]){
+ for(const number of args.case==='all'?['1','2','3','4','5']:[args.case]){
  console.log('Field ready',number)
+ if(+number>=4){await handCases(page,number,out);continue}
  // The isolated matrix has no scenery or input. Use the same solver and
  // registrations in Node to avoid loading the pitch for every single row.
  if(number==='2')execFileSync(process.execPath,['--test','--test-name-pattern=material matrix',
@@ -121,3 +123,74 @@ await withGame(out,async root=>{
  }
  }finally{try{await browser?.close()}finally{server.kill()}}
 })
+
+async function handCases(page,number,out){
+ const rows=number==='4'?['basketball set','volleyball set','football spiral','baseball pitch','tennis pass','disc disc','stone stone','tennis toss','baseball drop']
+   .flatMap(row=>['mouse','touch','resident'].map(route=>row+' '+route)):
+   ['baseball catch mouse 10 2','baseball catch mouse 10 3','baseball catch mouse 10 3.1',
+    'baseball catch mouse 15 3','baseball catch mouse 15.01 3.002','baseball catch far 10 2','baseball pickup mouse 0 0',
+    ...[.19,.2,.21,.1].map(t=>'basketball set mouse 0 0 '+t),'disc disc left']
+ for(const row of rows){
+  const result=await page.evaluate(async row=>{
+   localStorage.clear()
+   const [kind,motion,route,speed,gap,cancel]=row.split(' '),lab=walk.sportLab
+   const images={},snap=(tag,...views)=>{for(const view of views)images[tag+'-'+view]=lab.record(view)}
+   await lab.reset(kind==='stone'?'ice':'hard',{air:false})
+   const start=lab.cue(kind,motion,route,+speed||0,+gap||0,+cancel,cancel==='0.1'?'takeover':'cancel')
+   let t=0
+   const advance=at=>{lab.advance(at-t);t=at}
+   advance(.1)
+   const repeat=lab.press('down')
+   advance(.15)
+   if(row==='basketball set mouse')snap('guide','normal','wide','side','close')
+   advance(.2)
+   if(row==='basketball set mouse')snap('release','side')
+   if(row==='baseball catch mouse 10 2')snap('catch','wide','close')
+   advance(.25);lab.press('up')
+   if(row==='stone stone mouse')snap('delivery','side')
+   advance(['pitch','spiral'].includes(motion)?1.87:kind==='stone'?1:.5)
+   const {actions}=lab.trace()
+   return {images,actions,start,repeat}
+  },row)
+  const key=number+'-'+row.replaceAll(' ','-')
+  for(const [name,url] of Object.entries(result.images))writeFileSync(resolve(out,key+'-'+name+'.jpg'),Buffer.from(url.split(',')[1],'base64'))
+  delete result.images
+  writeFileSync(resolve(out,key+'.json'),JSON.stringify(result))
+  const markers=result.actions.filter(e=>e.kind!=='sample')
+  const [kind,motion,route,speed,gap,cancel]=row.split(' ')
+  const events=name=>markers.filter(e=>e.kind===name)
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<=1/120+1e-8,row+' '+a+' vs '+b)
+  assert.ok(result.start.ok&&!result.repeat.ok,row)
+  const [shot]=events('released')
+  if(motion==='catch'||motion==='pickup'){
+   const win=route!=='far'&&+speed<=15&&+gap<=3
+   assert.equal(events('held').length,+win,row)
+   assert.equal(events('ownership').length,+win,row)
+   if(win){
+    near(events('held')[0].time,+gap===3&&+speed===10?.3:.2)
+    near(events('reaction')[0].impulse[2],.145*+speed)
+   }
+  }else if(cancel){
+   assert.equal(events('cancelled').length,1)
+   assert.equal(events('released').length,+(+cancel>.2||+cancel===.1))
+   if(shot)assert.equal(shot.drop,+cancel===.1)
+  }else{
+   assert.equal(events('released').length,1,row)
+   const [v,angle,w,t,end]={
+    set:kind==='basketball'?[8,55,12,.2,.5]:[7,70,2,.2,.5],
+    pitch:[30,4,150,1.26,1.86],spiral:[20,22,60,1.26,1.86],pass:[10,12,0,.2,.5],
+    disc:[10,12,55,.2,.5],stone:[2.5,0,1,.49,1],toss:[4.6,90,0,.2,.5],drop:[0,0,0,0,.3]
+   }[motion]
+   near(shot.time,t);near(events('finished')[0].time,end)
+   near(shot.velocity[1],v*Math.sin(angle*Math.PI/180));near(shot.velocity[2],-v*Math.cos(angle*Math.PI/180))
+   near(Math.hypot(...shot.spin),w)
+   if(motion==='spiral')near(shot.spin[2],3*shot.velocity[2])
+   if(motion==='pitch'||motion==='set')near(shot.spin[0],w)
+   for(const sample of result.actions.filter(e=>e.kind==='sample')){
+    if(motion==='set')assert.equal(sample.hands.length,sample.age<=.1500001?2:1)
+    assert.ok(sample.hands.every(h=>h.status==='fit'&&h.error<=.005&&h.angle<=.05236))
+   }
+  }
+  console.log('pass',row)
+ }
+}
