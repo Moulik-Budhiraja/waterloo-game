@@ -1,3 +1,4 @@
+import {coverage} from './coverage.mjs'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 import {contact} from '../../../tests/cycle-contact.mjs'
@@ -8,7 +9,7 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
 const out=resolve(process.argv[3])
-assert(['1','2'].includes(process.argv[2])&&!out.startsWith(process.cwd()+sep))
+assert(['1','2','3'].includes(process.argv[2])&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 const bay=[254.153,-244.229,-2.64,.19],laurel=[830.36,325.4,-2.450673538,.35]
 const c={seed:713,when:'2026-10-06T13:00:00-04:00',sky:'Clear',pose:bay,
@@ -25,7 +26,7 @@ await withViewBuild(out,async root=>{
  const errors=[]
  page.on('pageerror',e=>{errors.push(String(e));console.log(e)})
  await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(c.when),report:null}}))
- await page.addInitScript(prime,c)
+ await page.addInitScript(()=>window.nativeNow=performance.now.bind(performance));await page.addInitScript(prime,c)
  await page.goto(url)
  await page.waitForFunction(()=>{
   if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
@@ -39,14 +40,23 @@ await withViewBuild(out,async root=>{
   const result=await page.evaluate(()=>({...walk.bicycleQA.read(),look:walk.chase.yaw,message:walk.cycles.message}))
   console.log(name,result);log[name]=result;return result
  }
- const photo=async name=>{
+ const photo=async (name,resident=false)=>{
   for(const wide of [false,true]){
-   await page.evaluate(wide=>{
+   await page.evaluate(([wide,resident])=>{
     const {chase,p}=walk
     walk.update(0,true)
+    if(resident){
+     walk.bicycleQA.present()
+     // Follow the resident with the spec's measured Laurel eye offset.
+     // The player camera otherwise shortens its arm against the vacant saddle.
+     const cam=chase.camera
+     cam.position.set(p.x-3.12764,p.y+3.68996,p.z-3.12336)
+     cam.rotation.set(-.35,-2.450673538,0,'YXZ')
+     cam.updateMatrixWorld()
+    }
     if(wide){const cam=chase.camera;cam.position.set(p.x,p.y+12,p.z+6);cam.lookAt(p.x,p.y,p.z);cam.updateMatrixWorld()}
     walk.render()
-   },wide)
+   },[wide,resident])
    await page.screenshot({path:join(out,name+(wide?'-wide':'')+'.jpg'),quality:91})
   }
   await page.evaluate(()=>walk.update(0,true))
@@ -59,6 +69,7 @@ await withViewBuild(out,async root=>{
   if(!await walk.go(...pose))throw Error('go')
   await walk.groundQA.settled();await __take.drain()
  },pose)
+ if(process.argv[2]==='3'){await coverage({page,reset,laurel,bay,photo,out,tap,time,c,url});assert.deepEqual(errors,[]);return}
  if(process.argv[2]==='2'){
   await reset(laurel)
   const start=async(speed=5,patch='asphalt',lock=false,obstacle)=>page.evaluate(({speed,patch,lock,obstacle})=>{

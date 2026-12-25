@@ -5,10 +5,16 @@ export const rows={
  hybrid:{v:7,a:1.9,mass:100}, rental:{v:5.55,a:1.6,mass:100}
 }
 export type Profile=keyof typeof rows
-export type Levels={pedal:number,brake:number,steer:number}
+export type Levels={pedal:number,brake:number,steer:number,throttle?:number}
 const dt=1/120,loss=.012*9.81,bank=Math.atan(6/9.81)
 export class BicycleService {
  profile:Profile='rental'
+ fixed=false
+ single=false
+ highLift=false
+ wheelbase=1.14
+ radii=[.35,.35]
+ get impulse(){return this.highLift?2.943:this.profile==='cargo'?1.962:2.4525}
  gear=1
  phase=0
  rpm=0
@@ -58,19 +64,19 @@ export class BicycleService {
  motion(speed:number,distance:number,brake:number){
   this.metres+=distance
   for(const [i,w] of this.wheels.entries()){
-   if(!this.air)w.spin=w.locked?0:distance/.35*120
+   if(!this.air)w.spin=w.locked?0:distance/this.radii[i]*120
    else if(i&&brake)w.spin=0
    w.roll+=w.spin/120
   }
   if(this.air){
    this.height+=this.vertical*dt-4.905*dt*dt
    this.vertical-=9.81*dt
-   this.dip=Math.max(0,this.vertical/(this.profile==='cargo'?1.962:2.4525))
+   this.dip=Math.max(0,this.vertical/(this.impulse))
   }else{
    this.dip=approach(this.dip,this.compress?1:0,1/18)
    if(this.compress&&--this.compress===0){
     if(speed<1||this.wheels.some(w=>w.skidding||!w.down)){this.event('cancelled');return}
-    this.air=true;this.vertical=this.profile==='cargo'?1.962:2.4525
+    this.air=true;this.vertical=this.impulse
     for(const w of this.wheels)w.detach()
     this.event('takeoff',speed)
    }
@@ -101,20 +107,21 @@ export class BicycleService {
   this.ticks++
   const {v,a,mass}=rows[this.profile],q=speed/v
   this.steer=approach(this.steer,input.steer,1/15)
-  this.bar=this.steer*Math.min(.52,Math.atan2(6*1.14,speed*speed))
+  this.bar=this.steer*Math.min(.52,Math.atan2(6*this.wheelbase,speed*speed))
   if(this.air)return {speed,travel:speed*dt,yaw:0,turns:0,powered:false}
-  if(!this.wheels.some(w=>w.skidding)){
+  if(!this.single&&!this.wheels.some(w=>w.skidding)){
    if(q>=(this.gear===1?.37:.65)&&this.gear<3)this.gear++
    else if(q<(this.gear===3?.55:.30)&&this.gear>1)this.gear--
   }
-  const brake=this.stopping||(!speed&&(!input.pedal||this.inhibit))?1:input.brake
+  const brake=this.stopping||(!speed&&(!(input.pedal||input.throttle)||this.inhibit))?1:input.brake
   if(!input.pedal)this.inhibit=false
   const pedal=!this.chain||brake||this.inhibit||q>1.2?0:input.pedal
-  const lateral=speed*speed*Math.tan(this.bar)/1.14
+  const lateral=speed*speed*Math.tan(this.bar)/this.wheelbase
   const target=Math.atan(lateral/9.81)
   this.lean=approach(this.lean,target,bank/(Math.abs(target)<Math.abs(this.lean)?30:18))
   const factor=Math.max(.5,Math.min(1.25,mass/(this.mass??mass)))
-  const drive=Math.min(pedal*(a*[1,.8,.6][this.gear-1]*factor+loss),speed>limit?0:(limit-speed)/dt+loss)
+  const effort=brake||this.inhibit?0:Math.max(pedal,input.throttle??0)
+  const drive=Math.min(effort*(a*[1,.8,.6][this.gear-1]*factor+loss),speed>limit?0:(limit-speed)/dt+loss)
   const [front,rear]=this.wheels,up=Math.cos(grade)
   const f=front.force(front.brake?-3*brake:0,lateral/2,speed,!!brake&&front.brake,false,up)
   const r=rear.force(drive-(rear.brake?3*brake:0),lateral/2,speed,!!brake&&rear.brake,true,up)
@@ -129,9 +136,9 @@ export class BicycleService {
   const next=time<dt?0:Math.max(0,speed+accel*time)
   const travel=(speed+next)*time/2
   const yaw=speed?-(f.side+r.side)*time/speed:0
-  const development=.6*v*[.34,.6,1][this.gear-1]
-  this.rpm=pedal?Math.min(120,60*next/development):0
-  return {speed:next,travel,yaw,turns:pedal?Math.min(2*dt,travel/development):0,powered:drive>0}
+  const development=.6*v*(this.single?1:[.34,.6,1][this.gear-1])
+  this.rpm=this.fixed?60*next/development:pedal?Math.min(120,60*next/development):0
+  return {speed:next,travel,yaw,turns:this.fixed?travel/development:pedal?Math.min(2*dt,travel/development):0,powered:drive>0}
  }
  commit(speed:number,turns:number){
   this.phase+=turns*2*Math.PI

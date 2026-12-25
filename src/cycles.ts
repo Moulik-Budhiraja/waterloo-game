@@ -1,6 +1,6 @@
-import {contacts,stepFace,crash,frameAt,rimStrike} from './things/bicycle-riding/road.ts'
+import {solve,crash,frameAt,type Policy} from './things/bicycle-riding/road.ts'
 import type {GroundMaterials} from './things/ground-material-behaviour/thing.ts'
-import {BicycleService,rows} from './things/bicycle-riding/index.ts'
+import {BicycleService} from './things/bicycle-riding/index.ts'
 import {fork,grip} from './things/bicycle-riding/frame.ts'
 import {animated,socketsByOwner} from './things/night-light-rendering/anchors.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
@@ -40,7 +40,8 @@ export class Cycles {
  bike=new BicycleService()
  bars!:T.Group
  landingBlocked=(side:number)=>false
- private footSide=-1
+ bicyclePolicy?:()=>Policy|undefined
+ footSide=-1
  private lastYaw=0
  private manualUntil=0
  key:T.Object3D
@@ -311,51 +312,10 @@ export class Cycles {
   const people=this.people()
   bike.advance(dt,()=>{
    if(this.active!==0)return
-   const x=v.at.x,z=v.at.y,s=Math.sin(v.yaw),c=Math.cos(v.yaw)
-   const grade=contacts(this,this.groundMaterials)
-   const oldSpeed=this.speed,air=bike.air
-   const limit=bike.profile!=='rental'?rows[bike.profile].v:v.at.distanceTo(bay(0))<32?1.66:this.charge>0?5.55:3
-   const step=bike.step(this.speed,levels,limit,grade)
-   const mid=v.yaw+step.yaw/2,d=step.travel*Math.cos(grade)
-   const u=x-d*Math.sin(mid),w=z-d*Math.cos(mid)
-   const face=stepFace(bike,this.distance+d)
-   const pose=frameAt(u,w,v.yaw+step.yaw,bike.offset)
-   let floor=face.floor
-   const blocked=face.strike||!bike.bench&&d>0&&[.57,0,-.57].some(t=>{
-    const a=pose.x-t*Math.sin(pose.yaw),b=pose.z-t*Math.cos(pose.yaw)
-    const y=this.phys.height(a,b),base=air?bike.height:y
-    floor=t===.57?y:Math.max(floor,y)
-    return !Number.isFinite(y)||t===.57&&rimStrike(this,a,b,base,pose.yaw,grade)||(!air&&y-bike.height-t*Math.sin(grade)>.04)||
-     this.phys.blocked(a,base+.04,b,.34,2)||this.phys.wet(a,b)||
-     people.some(p=>Math.abs(base-p.y)<1.8&&Math.hypot(p.x-a,p.z-b)<.77)
-   })
-   if(blocked){
-    bike.cancel()
-    if(bike.impact(oldSpeed)){crash(this,oldSpeed);return}
-    if(air&&bike.vertical>0)bike.vertical=0
-   }else if(d)bike.touching=false
-   this.steering=bike.bar
-   this.speed=blocked?0:step.speed
-   if(!this.speed&&!bike.foot){
-    this.footSide=[-1,1].find(side=>{
-     const fx=x+.27*side*c,fz=z-.27*side*s,y=this.phys.height(fx,fz)
-     return Math.abs(y-this.p.y)<.12&&!this.phys.wet(fx,fz)&&!this.phys.blocked(fx,y+.03,fz,.09,.35)
-    })??0
-   }
-   bike.commit(this.speed,blocked?0:step.turns)
-   bike.motion(this.speed,blocked?0:step.travel,levels.brake)
-   if(!blocked){
-    if(d)this.note=undefined
-    v.at.set(u,w);v.yaw+=step.yaw
-    if(d&&(bike.ticks%12===0||!this.speed))this.locate()
-    v.roll=bike.wheels[0].roll;this.distance+=step.travel
-    if(step.powered&&bike.profile==='rental')this.charge=Math.max(0,this.charge-step.travel*.003)
-   }
-   if(air&&bike.vertical<0&&bike.height<=floor+1e-8){
-    if(bike.vertical< -4){crash(this,this.speed);return}
-    bike.land(floor);contacts(this,this.groundMaterials)
-   }
-   if(bike.balance>=36){crash(this,this.speed);return}
+   const before=this.distance
+   const policy=this.bicyclePolicy?.()
+   if(!solve(this,levels,people,speed=>{crash(this,speed);return false},!policy&&v.at.distanceTo(bay(0))<32,policy))return
+   if(this.distance>before){this.note=undefined;if(bike.ticks%12===0||!this.speed)this.locate()}
    if(this.p.elapsed>=this.manualUntil&&!cam.views.active)
     cam.yaw+=Math.atan2(Math.sin(v.yaw-cam.yaw),Math.cos(v.yaw-cam.yaw))/30
    this.lastYaw=cam.yaw
@@ -532,8 +492,8 @@ export class Cycles {
    this.resident.cents>=550000&&!this.resident.title&&Math.hypot(this.p.x-q.x,this.p.z-q.z)<.79
  }
  // Solve a two-link limb in world coordinates using the student's own bone lengths.
- reach(side:string,arm:boolean,target:T.Vector3,pole:T.Vector3){
-  const b=this.actor.bones,a=b[(arm?'Arm':'Thigh')+side],m=b[(arm?'Fore':'Shin')+side],end=b[(arm?'Hand':'Foot')+side]
+ reach(side:string,arm:boolean,target:T.Vector3,pole:T.Vector3,actor=this.actor){
+  const b=actor.bones,a=b[(arm?'Arm':'Thigh')+side],m=b[(arm?'Fore':'Shin')+side],end=b[(arm?'Hand':'Foot')+side]
   const start=a.getWorldPosition(new T.Vector3()),delta=target.clone().sub(start)
   const l=m.position.length(),r=end.position.length(),d=T.MathUtils.clamp(delta.length(),Math.abs(l-r)+.001,l+r-.001)
   const along=(d*d+l*l-r*r)/(2*d),axis=delta.normalize()
@@ -543,7 +503,7 @@ export class Cycles {
    bone.quaternion.setFromUnitVectors(child.position.clone().normalize(),dir)
   }
   aim(a,m,joint);aim(m,end,target)
-  end.quaternion.copy(m.getWorldQuaternion(new T.Quaternion()).invert()).multiply(this.actor.group.quaternion)
+  end.quaternion.copy(m.getWorldQuaternion(new T.Quaternion()).invert()).multiply(actor.group.quaternion)
  }
  player(){
   const {group,bones:b}=this.actor
@@ -580,25 +540,30 @@ export class Cycles {
   if(!this.mounted)return
   this.posed=true
   const motor=this.active===1,model=this.root.getObjectByName(motor?'moto':'bike')!
+  this.poseRider(this.actor,model,motor,this.bike)
+ }
+ poseRider(actor:Cycles['actor'],model:T.Object3D,motor:boolean,bike:BicycleService){
+  if(actor.body?.controlled)return
+  const {group,bones:b}=actor,key=this.key
   const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z)
   const at=(v:T.Vector3)=>model.localToWorld(v)
   group.visible=true;group.position.copy(model.position);group.quaternion.copy(model.quaternion)
-  this.actor.footShade.visible=false;for(const shade of this.actor.shadow)shade.visible=false
-  b.Hips.position.set(0,motor?.79:1.035-.08*this.bike.dip,.22);b.Hips.rotation.set(0,0,0)
+  actor.footShade.visible=false;for(const shade of actor.shadow)shade.visible=false
+  b.Hips.position.set(0,motor?.79:1.035-.08*bike.dip,.22);b.Hips.rotation.set(0,0,0)
   b.Spine.rotation.set(motor?-.34:-.54,0,0);b.Chest.rotation.set(0,0,0);b.Head.rotation.set(motor?.26:.45,0,0)
-  if(!motor)b.Spine.rotation.z=this.bike.lean*.25
+  if(!motor)b.Spine.rotation.z=bike.lean*.25
   if(motor)key.position.copy(at(V(0,.972,-.25)))
   for(const s of [-1,1]){
    const side=s<0?'L':'R'
    const foot=motor?V(s*.248,.345,.064):model.getObjectByName(s<0?'PedalLeft':'PedalRight')!.position.clone().add(V(0,.106,.06))
-   if(!motor&&s===this.footSide&&this.bike.foot)foot.lerp(V(s*.27,.105,.13),this.bike.foot)
-   this.reach(side,false,at(foot),V(.22*s,0,-1).applyQuaternion(group.quaternion))
+   if(!motor&&s===this.footSide&&bike.foot)foot.lerp(V(s*.27,.105,.13),bike.foot)
+   this.reach(side,false,at(foot),V(.22*s,0,-1).applyQuaternion(group.quaternion),actor)
    const hand=motor&&s<0?model.getObjectByName('RiderPalm')!.position.clone():V(s*(motor?.365:.31),1.06,-.255)
-   if(!motor)grip(hand,this.bars.rotation.y)
+   if(!motor)grip(hand,-bike.bar)
    const passing=motor&&s<0&&this.exchange
    const angle=passing?0:1.1
    const wrist=V(0,.09,0).applyAxisAngle(V(1,0,0),angle)
-   this.reach(side,true,at(hand.add(wrist)),V(.45*s,-1,.2).applyQuaternion(group.quaternion))
+   this.reach(side,true,at(hand.add(wrist)),V(.45*s,-1,.2).applyQuaternion(group.quaternion),actor)
    b['Hand'+side].rotateX(angle)
   }
  }
