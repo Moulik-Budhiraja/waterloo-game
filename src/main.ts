@@ -5,6 +5,7 @@ import {worlds as restWorlds,labs as restLabs} from './things/furniture-interact
 import {smartCourts} from './things/smart-object-actions/thing.ts'
 import {hosts as vehicleHosts} from './things/vehicle-framework/providers.ts'
 import {catalogueLabs} from './things/vehicle-catalogue/lab.ts'
+import {vehicleAudioLabs} from './things/vehicle-audio/lab.ts'
 import {vehicleLabs} from './things/vehicle-framework/lab.ts'
 import {ambientView} from './things/ambient-light-and-occlusion/view.ts'
 import {drawNight} from './things/night-light-rendering/view.ts'
@@ -964,6 +965,7 @@ async function start(){
     if(!controller?.pending)sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
     sound.listener(p,rooms.active,local.rain,sample)
     sound.engine?.train(p,chase.yaw,transit,snap)
+    if(!sound.engine)sound.roadAdapter?.sample(traffic)
     sound.engine?.road(p,chase.yaw,traffic,!!rooms.active,snap,drive.car&&{car:drive.car,speed:drive.speed})
     terrain.group.visible=!(rooms.active&&!rooms.active.ground&&!rooms.active.joined&&rooms.active.level<2)
     arch.upstairs(rooms.active?.l,rooms.active?.level)
@@ -1383,6 +1385,7 @@ async function start(){
     get controllerTest(){return controllerTests.get(p)},
     get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
     get passageLab(){return city.passage?.lab},
+    get vehicleAudioLab(){return vehicleAudioLabs.get(city)},
     get vehicleLab(){return vehicleLabs.get(city)},
     get catalogueLab(){return catalogueLabs.get(city)},
     get bodyLab(){return bodyLabs.get(phys)},

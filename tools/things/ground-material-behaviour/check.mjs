@@ -1869,7 +1869,7 @@ await withViewBuild(out,async root=>{
     const open=async(when,at)=>{
       [clock,minute]=[when,at]
       await page.addInitScript(minute=>localStorage.setItem('waterloo.atmosphere.v1',JSON.stringify({sky:'Clear',minute})),minute)
-      await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
+      await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa&legacyRoad')
       await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
       await page.evaluate(minute=>{walk.freeze();walk.waterloo.set({sky:'Clear',minute})},minute)
     }

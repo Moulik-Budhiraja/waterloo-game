@@ -20,6 +20,7 @@ export class Driving {
   private touching=new Set<number>()
   speed=0
   braking=false
+  demand=0
   distance=0
   get brakeBeforeExit(){return this.exitSpeed>.55+1e-9}
   get exitSpeed(){
@@ -76,7 +77,7 @@ export class Driving {
     this.obstacles.add(c)
     this.profile=handling(c)
     this.touching.clear()
-    this.car=c;this.braking=false
+    this.car=c;this.braking=false;this.demand=0
     this.zoom=cam.distance;if(!blend){cam.distance=7.15;cam.place(c.a,.31)}
     this.moving={...c,priority:0,blinker:0,rx:-Math.sin(c.a),rz:-Math.cos(c.a),half:c.parking.len,gap:0,forward:21,brake:0,wheel:0}
     p.teleport(c.x,c.y,c.z,c.a)
@@ -129,6 +130,7 @@ export class Driving {
     if(this.operable&&!this.operable(c))input={...input,forward:0,jump:true}
     if(this.powered&&!this.powered(c)&&input.forward*this.speed>=0)input={...input,forward:0}
     if(input.jump)this.braking=true
+    this.demand=this.braking||input.forward*this.speed<0?0:clamp(input.forward,-1,1)
     if(phys.bodies?.cars?.control(c,input))return
     const throttle=clamp(input.forward,-1,1),braking=this.braking||this.speed*throttle<0
     const coast=1.23+.0015*this.speed**2+(tune.electric?.76:0)

@@ -50,6 +50,16 @@ function classify(file,source){
     if(!call)return
     const args=node.arguments.map(a=>a.getText(tree))
     if(call==='register'){
+      if(file==='src/things/vehicle-audio/index.ts'){
+        if(node.expression.getText(tree)!=='audio.register'||args[0]!=='owner'||args[1]!=='key'||
+          !args[2]?.startsWith("{bus:'vehicles',kind,point,textKey,r:4.2,R:41,")||
+          !source.includes("const textKey=kind==='hum'&&!player?'vehicle-audio.sound.approach':undefined")||
+          !source.includes("category:textKey?'other':'skid'")||rows.length)reject()
+        rows.push({where,route:'motor',bus:'vehicles',excluded:'continuous motor and tread'},
+          {where,route:'hum',bus:'vehicles',channel:'sound',textKey:'vehicle-audio.sound.approach',excluded:'own cabin'},
+          {where,route:'skid',bus:'vehicles',channel:'sound',textKey:effectCue({},{category:'skid'}).textKey})
+        return
+      }
       if(file==='src/things/voice-pipeline/effort.ts'){
         // An unimportant breath is deliberately uncaptioned. Keep it separate
         // from spoken player lines and every other effects registration.
@@ -81,6 +91,8 @@ function classify(file,source){
       return
     }
     if(call==='createBufferSource'||call==='createOscillator'){
+      if(file==='src/things/vehicle-audio/instruments.ts'&&node.expression.getText(tree)==='c.createOscillator'&&
+        ts.findAncestor(node,ts.isFunctionDeclaration)?.name?.text==='partial'&&node.parent.name?.getText(tree)==='node')return
       // A stream schedules successive chunks inside one producer instrument.
       // Only that producer registers a semantic event, never the transport.
       if(file==='src/things/voice-pipeline/transport.ts'&&call==='createBufferSource'&&

@@ -32,7 +32,7 @@ await withGame(out,async root=>{
       const raf=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=f=>raf(t=>{if(window.walk)walk.freeze();f(t)})
     },epoch)
-    await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
+    await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa&legacyRoad')
     await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:90000})
     const snap=async name=>page.screenshot({path:resolve(out,name+'.jpg'),quality:90})
     await page.click('#audio')

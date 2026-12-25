@@ -153,7 +153,7 @@ function white(c:BaseAudioContext){
   return source
 }
 // Moves a setting in a straight line from wherever it has got to.
-function glide(param:AudioParam,seconds=.08){
+export function glide(param:AudioParam,seconds=.08){
   let from=param.value,to=from,start=-Infinity
   const at=(t:number)=>from+(to-from)*Math.min(1,(t-start)/seconds)
   const cut=(t:number)=>{
@@ -165,9 +165,9 @@ function glide(param:AudioParam,seconds=.08){
     return now
   }
   return {
-    set(target:number,t:number){
+    set(target:number,t:number,duration=seconds){
       if(target===to)return
-      from=cut(t);to=target;start=t
+      from=cut(t);to=target;start=t;seconds=duration
       param.linearRampToValueAtTime(to,t+seconds)
     },
     // Hands the setting back to whoever had it before.
@@ -182,23 +182,27 @@ export function wheelLoop(c:BaseAudioContext){
   motor.frequency.value=60
   traction.gain.value=.073
   motor.connect(traction).connect(volume)
+  motor.start()
+  return {motor,traction,...treadLoop(c,volume)}
+}
+export function treadLoop(c:BaseAudioContext,volume=c.createGain(),t=0,offset=0){
   const noise=c.createBufferSource(),filter=c.createBiquadFilter(),tread=c.createGain()
-  const randomValue=random(160306)
-  const buffer=c.createBuffer(1,Math.floor(c.sampleRate*3.513),c.sampleRate)
-  const samples=buffer.getChannelData(0)
-  for(let i=0;i<samples.length;i++){
-    const phase=(i/samples.length*16)%1
-    const ripple=.72+.28*Math.exp(-phase*21)+.21*Math.exp(-Math.abs(phase-.35)*36)
-    samples[i]=(randomValue()*2-1)*ripple
-  }
-  noise.buffer=buffer
+  noise.buffer=sample(c,'tread',()=>{
+    const randomValue=random(160306),samples=new Float32Array(Math.floor(c.sampleRate*3.513))
+    for(let i=0;i<samples.length;i++){
+      const phase=(i/samples.length*16)%1
+      const ripple=.72+.28*Math.exp(-phase*21)+.21*Math.exp(-Math.abs(phase-.35)*36)
+      samples[i]=(randomValue()*2-1)*ripple
+    }
+    return samples
+  })!
   noise.loop=true
   filter.type='lowpass'
   filter.frequency.value=731
   tread.gain.value=treadLevel
   noise.connect(filter).connect(tread).connect(volume)
-  noise.start();motor.start()
-  return {volume,motor,traction,noise,filter,tread}
+  noise.start(t,offset%noise.buffer.duration)
+  return {volume,noise,filter,tread}
 }
 const treadLevel=2.4
 // How far ahead grains are laid down. Longer than one slow frame.
@@ -394,7 +398,15 @@ class Stage {
     layer.traction.gain.setTargetAtTime(.037+.053*speed,t,k)
     layer.filter.frequency.setTargetAtTime((riding?91:168)+speed*(riding?282:1160),t,k)
   }
-  cars:Rolling[]=[]
+  clearRoad(){
+    for(const u of this.own?[this.own,...this.legacyCars]:this.legacyCars){
+      this.settle(u);this.release(u.handle);u.voice?.close(this.ctx.currentTime)
+      for(const node of [u.motor,u.noise]){node.stop();node.disconnect();this.sources.delete(node)}
+    }
+    this.own=undefined;this.legacyCars=[];this.nextRoad=0
+  }
+  private legacyCars:Rolling[]=[]
+  get cars():readonly {driver:number}[]{return this.owner.roadAdapter?.drivers??this.legacyCars}
   // The player's own vehicle. It has tyres here and no motor yet.
   own?:Rolling
   nextRoad=0
@@ -454,11 +466,12 @@ class Stage {
     mine.noise.playbackRate.setTargetAtTime(.617+.847*pace,this.ctx.currentTime,.096)
   }
   road(p:Walker,yaw:number,traffic:Traffic,indoor:boolean,snap:boolean,own?:{car:Car,speed:number}){
+    if(this.owner.roadAdapter){this.owner.roadAdapter.sample(traffic);return}
     if(!this.active)return
     this.drive(own??this.owner.bicycle?.())
     const quiet=(u:Rolling)=>{u.driver=-1;u.handle.setGain(0);this.settle(u)}
     if(!snap&&p.elapsed<this.nextRoad){
-      for(const u of this.cars){
+      for(const u of this.legacyCars){
         const driver=traffic.visible.find(d=>d.id===u.driver)
         if(driver){u.handle.move(driver);this.tyres(u,driver,driver.velocity,driver)}
         else quiet(u)
@@ -479,11 +492,11 @@ class Stage {
     }
     const best=candidates.sort((a,b)=>b.gain-a.gain).slice(0,4),t=this.ctx.currentTime
     const lag=snap?.014:.096
-    for(const u of this.cars)if(!best.some(q=>q.id===u.driver))quiet(u)
+    for(const u of this.legacyCars)if(!best.some(q=>q.id===u.driver))quiet(u)
     for(const q of best){
-      let u=this.cars.find(m=>m.driver===q.id)||this.cars.find(m=>m.driver<0)
+      let u=this.legacyCars.find(m=>m.driver===q.id)||this.legacyCars.find(m=>m.driver<0)
       if(!u){
-        u={...this.wheels('road',q.d),driver:q.id,level:0};this.cars.push(u)
+        u={...this.wheels('road',q.d),driver:q.id,level:0};this.legacyCars.push(u)
       }
       u.driver=q.id;u.level=q.level
       u.handle.move(q.d);u.handle.setGain(q.level)
@@ -628,6 +641,7 @@ class Stage {
   }
 }
 export class Sound {
+  roadAdapter?:{drivers:readonly {driver:number}[],sample:(traffic:Traffic)=>void,flush:(snap:boolean)=>void}
   captions?:CaptionHooks
   beforeMix?:(paused:boolean)=>void
   // Set by ground-material-behaviour. Hears of every step, also while the
@@ -669,6 +683,7 @@ export class Sound {
     if(snap&&this.engine?.active)this.assets?.update()
     if(this.service)this.service.batching=true
     this.beforeMix?.(this.paused)
+    this.roadAdapter?.flush(snap)
     this.captions?.pose()
     this.service?.commit({ear:{x:p.x,y:p.y+1.6,z:p.z},right:axis(1,0),forward:axis(0,-1)},snap)
     this.engine?.prune()
