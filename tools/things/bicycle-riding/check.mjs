@@ -8,7 +8,7 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
 const out=resolve(process.argv[3])
-assert(process.argv[2]==='1'&&!out.startsWith(process.cwd()+sep))
+assert(['1','2'].includes(process.argv[2])&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 const bay=[254.153,-244.229,-2.64,.19],laurel=[830.36,325.4,-2.450673538,.35]
 const c={seed:713,when:'2026-10-06T13:00:00-04:00',sky:'Clear',pose:bay,
@@ -59,6 +59,126 @@ await withViewBuild(out,async root=>{
   if(!await walk.go(...pose))throw Error('go')
   await walk.groundQA.settled();await __take.drain()
  },pose)
+ if(process.argv[2]==='2'){
+  await reset(laurel)
+  const start=async(speed=5,patch='asphalt',lock=false,obstacle)=>page.evaluate(({speed,patch,lock,obstacle})=>{
+   const q=walk.bicycleQA
+   window.dispatchEvent(new Event('focus'))
+   q.reset();walk.controls.clear();q.place(speed);q.pin('bench');q.patches(patch)
+   if(lock)walk.cycles.bike.steer=1
+   if(obstacle)q.obstacle(...obstacle)
+   walk.update(0,true)
+  },{speed,patch,lock,obstacle})
+  const solved=async(name)=>{
+   const r=await page.evaluate(()=>walk.bicycleQA.read())
+   console.log(name,r.tick,r.speed,r.d,r.events,r.mounted,r.recovered)
+   log[name]=r;return r
+  }
+  const count=(r,name)=>r.events.filter(e=>e.name===name).length
+  for(const [kind,d] of Object.entries({asphalt:2.043,paint:2.043,gravel:2.317,ice:11.798,wetIce:16.766})){
+   await start(5,kind)
+   const r=await page.evaluate(()=>{
+    const q=walk.bicycleQA
+    q.commands({steer:0,pedal:0,brake:1})
+    const last=q.advance(7)
+    return {last,onset:q.trace()[2]}
+   })
+   log[kind]=r;console.log(kind,r.last.d)
+   near(r.last.d,d);assert(r.last.mounted&&!r.last.speed)
+   if(kind==='ice')assert(r.onset.wheels[1].locked&&r.onset.events[0].tick===3)
+  }
+  for(const [front,rear,v] of [['asphalt','asphalt',4.88228],['gravel','gravel',4.7057],['gravel','asphalt',4.79399]]){
+   await start()
+   await page.evaluate(([a,b])=>walk.bicycleQA.patches(a,b),[front,rear])
+   await time(120)
+   const r=await solved(front+'-'+rear)
+   near(r.speed,v)
+   if(front!==rear){
+    assert(r.wheels[0].grit&&!r.wheels[1].grit)
+    await photo('mixed')
+   }
+  }
+  const recover=async()=>{
+   await page.evaluate(()=>{
+    for(let i=0;i<600&&!walk.bicycleQA.read().recovered;i++)walk.update(1/60)
+   })
+   assert((await solved('recovery')).recovered)
+  }
+  for(const [kind,ticks] of [['ice',12],['asphalt',36],['ice',36]]){
+   await start(5,kind,true)
+   await page.keyboard.down('d');await time(ticks);await page.keyboard.up('d')
+   const r=await solved(kind+ticks)
+   if(ticks===12){
+    assert(r.offset<0&&r.sound.skid.band===3200&&r.sound.skid.gain>0)
+    await photo('slide');await time(60)
+    const end=await solved('straight')
+    assert(end.mounted&&!end.wheels[1].skid);near(end.offset,0)
+   }else if(kind==='ice'){
+    assert(!r.mounted&&count(r,'crash')===1&&r.tick===36)
+    await recover()
+   }else assert(r.mounted&&!r.wheels[1].skid)
+  }
+  for(const mode of ['step','level','early','late','strike']){
+   await start(5,'asphalt',false,['step','strike'].includes(mode)?[1.5,.12]:undefined)
+   if(mode==='strike'){
+    await time(36);assert.equal(count(await solved(mode),'impact'),1);await recover();continue
+   }
+   await tap('Space',6);await time(6)
+   if(mode==='early')await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+   if(mode==='level')await tap('Space',6)
+   else await time(6)
+   const launch=await solved(mode+'18')
+   if(mode!=='early'){near(launch.speed,4.98234);near(launch.d,.74868)}
+   await time(6)
+   if(mode==='late')await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+   await time(24)
+   if(mode==='step'){near((await solved('apex')).height,.30656);await photo('air')}
+   await time(36)
+   const end=await solved(mode)
+   assert.equal(count(end,'takeoff'),+(mode!=='early'))
+   if(mode!=='early'){
+    assert.equal(count(end,'land'),1)
+    near(end.events.find(e=>e.name==='land').tick,mode==='step'?71.4:78,1.01)
+    near(end.height,mode==='step'?.12:0)
+   }
+  }
+  for(const mode of ['slow','right','locked','save']){
+   await start(mode==='slow'?3.999:4,'asphalt',false,[.35,3])
+   await time(60)
+   const r=await solved(mode)
+   assert.equal(count(r,'impact'),1);assert(!r.speed)
+   await page.evaluate(()=>walk.bicycleQA.obstacle())
+   if(mode==='slow'){assert(r.mounted);continue}
+   assert(!r.mounted&&r.fallen)
+   const data=await page.evaluate(()=>walk.bicycleQA.snapshot())
+   await recover()
+   if(mode==='save'){
+    await time(120)
+    await page.reload()
+    await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:120000})
+    await page.evaluate(settle,c)
+    await page.evaluate(async()=>{await walk.groundQA.settled();await __take.drain()})
+    assert.deepEqual(await page.evaluate(()=>walk.bicycleQA.snapshot()),data)
+    await page.evaluate(async pose=>{await walk.go(...pose);await __take.drain()},laurel)
+    assert.deepEqual(await page.evaluate(()=>walk.bicycleQA.snapshot()),data)
+    const after=await solved('restored')
+    assert(!after.mounted&&after.cents===r.cents&&!count(after,'impact'))
+   }else{
+    await page.evaluate(lock=>walk.bicycleQA.left(lock),mode==='locked')
+    await time(12)
+    if(mode==='right')await photo('fallen')
+    await tap('e',3)
+    console.log('approach',await page.evaluate(()=>{const c=walk.cycles;return [c.near(),c.enabled(),c.bike.lifting,c.helmet,c.resident.lease,c.message,walk.controls.activity.read()]}))
+    await time(47)
+    const end=await solved('remount-'+mode)
+    assert.equal(end.mounted,mode==='right')
+    if(end.mounted)assert.equal(count(end,'mounted'),1)
+   }
+  }
+  assert.deepEqual(errors,[])
+  writeFileSync(join(out,'results.json'),JSON.stringify(log,null,2))
+  return
+ }
  async function mount(){
   await reset(bay);await pin('person');await tap('r')
   const denied=await read('refused');assert(!denied.lease&&denied.cents===4500)
@@ -154,6 +274,53 @@ await withViewBuild(out,async root=>{
  await place(3);await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
  near((await read('blur')).speed,3);await time(72);near((await read('stopped')).speed,0)
 
+ await reset(bay)
+ for(let i=0;i<3;i++)await tap('r',24)
+ await page.keyboard.down('w');await time(144);await page.keyboard.up('w')
+ await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+ await time(96);await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
+ await tap('r');await tap('r');await tap('r')
+async function returnBike(){
+ const cdp=await page.context().newCDPSession(page)
+ const pt=await page.evaluate(()=>{const r=document.querySelector('#stick').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height*.14}})
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pt]})
+ await page.evaluate(()=>{for(let i=0;i<11;i++)walk.update(.08)})
+ await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+ assert((await read("touch-start")).speed>1)
+ await photo('return')
+ await page.keyboard.down('w')
+ for(const [key,metres] of [['a',2.10],['d',10.45],['a',2.10],['',12]]){
+  if(key)await page.keyboard.down(key)
+  const result=await page.evaluate(([key,metres])=>{
+   const c=walk.cycles
+   let rail=Infinity
+   const start=c.distance
+   for(let i=0;i<2400&&c.distance-start<metres;){
+    const left=c.vehicles[0].at.distanceTo({x:255.031,y:-244.709})
+    if(!key&&left<=Math.max(.15,c.speed**2/12.24))break
+    const n=key&&metres-(c.distance-start)>.2?8:1
+    walk.update(n/120);i+=n
+    if(!c.speed)throw Error('Blocked on '+key+' at '+c.vehicles[0].at.toArray())
+    for(const {path} of walk.transit.trains){
+     const q=path.sample(path.nearest(walk.p.x,walk.p.z))
+     rail=Math.min(rail,Math.hypot(q.x-walk.p.x,q.z-walk.p.z))
+    }
+   }
+   return [rail,c.vehicles[0].at.toArray()]
+  },[key,metres])
+  assert(result[0]>60)
+  if(key)await page.keyboard.up(key)
+ }
+ await page.keyboard.up('w');await page.keyboard.down('s')
+ await page.evaluate(()=>{for(let i=0;i<10;i++)walk.update(.08)})
+ await page.keyboard.up('s')
+ assert(await page.evaluate(()=>walk.cycles.arrived))
+ await page.evaluate(()=>{walk.cycles.resident.started=walk.p.elapsed-270})
+}
+await returnBike()
+
+ await tap('e');await tap('f');await tap('f')
+ assert.equal((await read('five-minutes')).cents,4090)
  assert.deepEqual(errors,[])
  writeFileSync(join(out,'results.json'),JSON.stringify(log,null,2))
  }finally{await browser?.close();server.kill()}

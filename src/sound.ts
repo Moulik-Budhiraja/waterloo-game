@@ -400,13 +400,13 @@ class Stage {
   nextRoad=0
   // The tread and the skids of one vehicle. False means that nobody has
   // answered for its ground, and the loop should play as it is.
-  private tyres(u:Rolling,car:object,speed:number,at:Point){
+  private tyres(u:Rolling,car:object,speed:number,at:Point,sample?:Roll){
     const {tyres}=this.owner,t=this.ctx.currentTime
     if(u.sounds!==tyres){
       u.voice?.close(t);u.sounds=tyres
       u.voice=tyres&&tyreVoice(this.ctx,u,tyres,++this.serial)
     }
-    const r=tyres?.read(car,speed)
+    const r=tyres&&(sample??tyres.read(car,speed))
     if(r)u.voice!.set(r,t)
     else u.voice?.rest(t)
     if(!r?.skid)this.settle(u)
@@ -439,7 +439,7 @@ class Stage {
       read:()=>live?.read()
     }
   }
-  private drive(own:{car:Car,speed:number}|undefined){
+  private drive(own:{car:Point,speed:number,sample?:Roll}|undefined){
     const u=this.own
     if(!own){
       if(u){this.settle(u);u.handle.setGain(0)}
@@ -449,13 +449,13 @@ class Stage {
     const mine=u??(this.own={...this.wheels('road',car,{role:'player'}),driver:-1,level:0,mix:{role:'player'}})
     if(!u)mine.traction.gain.value=0
     mine.level=loudness(pace)
-    const rolls=this.tyres(mine,car,speed,car)
+    const rolls=this.tyres(mine,car,speed,car,own.sample)
     mine.handle.move(car);mine.handle.setGain(rolls?mine.level:0)
     mine.noise.playbackRate.setTargetAtTime(.617+.847*pace,this.ctx.currentTime,.096)
   }
   road(p:Walker,yaw:number,traffic:Traffic,indoor:boolean,snap:boolean,own?:{car:Car,speed:number}){
     if(!this.active)return
-    this.drive(own)
+    this.drive(own??this.owner.bicycle?.())
     const quiet=(u:Rolling)=>{u.driver=-1;u.handle.setGain(0);this.settle(u)}
     if(!snap&&p.elapsed<this.nextRoad){
       for(const u of this.cars){
@@ -634,6 +634,7 @@ export class Sound {
   // sound is off. Undefined plays the recorded shoe alone.
   ground?:(step:Footfall)=>Strike|undefined
   // Set by ground-material-behaviour for every vehicle this class plays.
+  bicycle?:()=>{car:Point,speed:number,sample:Roll}|undefined
   tyres?:TyreSounds
   get isPaused(){return this.paused}
   travel(away:boolean,target?:{x:number,z:number}){

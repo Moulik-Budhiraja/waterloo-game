@@ -1,3 +1,5 @@
+import {contacts,stepFace,crash,frameAt,rimStrike} from './things/bicycle-riding/road.ts'
+import type {GroundMaterials} from './things/ground-material-behaviour/thing.ts'
 import {BicycleService,rows} from './things/bicycle-riding/index.ts'
 import {fork,grip} from './things/bicycle-riding/frame.ts'
 import {animated,socketsByOwner} from './things/night-light-rendering/anchors.ts'
@@ -33,6 +35,8 @@ type Journey={delivered?:number,inventory:Cycles['resident']['inventory'],licens
   fuel:number,charge:number,leg:number,guest:number,met:boolean,hasHelmet:boolean}
 export class Cycles {
  saddle=(exit:boolean,forced=false)=>true
+ groundMaterials?:GroundMaterials
+ checkpoint=()=>{}
  bike=new BicycleService()
  bars!:T.Group
  landingBlocked=(side:number)=>false
@@ -77,7 +81,7 @@ export class Cycles {
   const r=this.resident,d=this.city.data as CityState['data']&{cycles?:Journey}
   d.cycles={delivered:this.delivered,inventory:r.inventory,licensed:r.licensed,lease:r.lease,elapsed:this.p.elapsed-r.started,debt:r.debt,
    fuel:this.fuel,charge:this.charge,leg:this.leg,guest:this.guest,met:this.met,hasHelmet:this.hasHelmet}
-  this.city.save()
+  this.city.save();this.checkpoint()
  }
 
  resident={cents:0,inventory:{helmet:true,spare:true,bagKg:3,keys:false},title:false,licensed:true,lease:false,started:0,debt:0}
@@ -159,6 +163,7 @@ export class Cycles {
  }
  perform(secondary:boolean){
   const i=this.near(),r=this.resident,g=r.inventory
+  if(this.bike.lifting){this.bike.lifting=0;return}
   if(this.buying){this.buying=0;return}
   if(this.exchange||this.transition>0){if(!secondary)this.cancel();return}
   if(this.transition||i<0||!this.enabled()||this.life.motion||this.life.seat||this.phys.riding)return
@@ -166,7 +171,7 @@ export class Cycles {
   this.note=undefined
   if(this.mounted){
    if(i===0){
-    if(secondary)return
+    if(secondary||this.bike.air)return
     if(this.speed>.55){this.bike.stop();return}
     this.off()
     return
@@ -235,6 +240,11 @@ export class Cycles {
   if(!i&&this.people().some(a=>Math.abs(a.y-this.p.y)<1.7&&Math.hypot(a.x-v.at.x,a.z-v.at.y)<.75)){this.note=fixed('cycle.status.rental');return}
   if(!g.helmet||g.bagKg>(i?84:7)||i&&(!r.licensed||!g.keys||this.fuel<=0)){this.note=fixed('cycle.status.gear');return}
   if(!this.helmet){this.helmet=true;return}
+  if(!i&&this.bike.locked)return
+  if(!i&&this.bike.fallen){
+   if(this.bike.fallTicks>48){this.bike.lifting=48;this.bike.event('righting')}
+   return
+  }
   if(!i&&!this.saddle(false))return
   this.active=i;this.mounted=true
   this.segment=this.offset=this.distance=this.steering=this.lateral=0
@@ -246,7 +256,7 @@ export class Cycles {
  sync(){
   const v=this.vehicles[this.active],{x,y:z}=v.at
   if(this.active===0){
-   Object.assign(this.p,{x,z,y:this.phys.height(x,z),heading:v.yaw,vy:0,moving:0,running:0,grounded:true})
+   Object.assign(this.p,{x,z,y:this.bike.air&&!this.bike.bench?this.bike.height:this.phys.height(x,z),heading:v.yaw,vy:0,moving:0,running:0,grounded:true})
   }else this.p.teleport(x,this.phys.height(x,z),z,v.yaw)
   this.p.speed=this.speed;this.p.vx=-Math.sin(v.yaw)*this.speed;this.p.vz=-Math.cos(v.yaw)*this.speed
  }
@@ -263,6 +273,7 @@ export class Cycles {
     if(!this.saddle(true,forced))return
     this.rideInput=undefined
     this.speed=this.distance=this.steering=this.lateral=this.offset=this.segment=0
+    this.bike.cancel();this.bike.offset=this.bike.balance=this.bike.dip=0
     this.bike.stopping=this.bike.inhibit=false
     this.bike.steer=this.bike.bar=this.bike.lean=this.bike.rpm=this.bike.foot=0
    }else if(this.phys.blocked(x,y+.04,z)||this.phys.wet(x,z))continue
@@ -299,18 +310,30 @@ export class Cycles {
   const levels=input.bicycle??{pedal:Math.max(0,input.forward),brake:Math.max(0,-input.forward),steer:input.right}
   const people=this.people()
   bike.advance(dt,()=>{
+   if(this.active!==0)return
    const x=v.at.x,z=v.at.y,s=Math.sin(v.yaw),c=Math.cos(v.yaw)
-   const height=(d:number)=>this.phys.height(x-d*s,z-d*c)
-   const grade=bike.bench?0:Math.atan2(height(.57)-height(-.57),1.14)
+   const grade=contacts(this,this.groundMaterials)
+   const oldSpeed=this.speed,air=bike.air
    const limit=bike.profile!=='rental'?rows[bike.profile].v:v.at.distanceTo(bay(0))<32?1.66:this.charge>0?5.55:3
    const step=bike.step(this.speed,levels,limit,grade)
    const mid=v.yaw+step.yaw/2,d=step.travel*Math.cos(grade)
    const u=x-d*Math.sin(mid),w=z-d*Math.cos(mid)
-   const blocked=!bike.bench&&d>0&&[-.57,0,.57].some(t=>{
-    const a=u-t*Math.sin(v.yaw+step.yaw),b=w-t*Math.cos(v.yaw+step.yaw),y=this.phys.height(a,b)
-    return !Number.isFinite(y)||this.phys.blocked(a,y+.04,b,.34,2)||this.phys.wet(a,b)||
-     people.some(p=>Math.abs(y-p.y)<1.8&&Math.hypot(p.x-a,p.z-b)<.77)
+   const face=stepFace(bike,this.distance+d)
+   const pose=frameAt(u,w,v.yaw+step.yaw,bike.offset)
+   let floor=face.floor
+   const blocked=face.strike||!bike.bench&&d>0&&[.57,0,-.57].some(t=>{
+    const a=pose.x-t*Math.sin(pose.yaw),b=pose.z-t*Math.cos(pose.yaw)
+    const y=this.phys.height(a,b),base=air?bike.height:y
+    floor=t===.57?y:Math.max(floor,y)
+    return !Number.isFinite(y)||t===.57&&rimStrike(this,a,b,base,pose.yaw,grade)||(!air&&y-bike.height-t*Math.sin(grade)>.04)||
+     this.phys.blocked(a,base+.04,b,.34,2)||this.phys.wet(a,b)||
+     people.some(p=>Math.abs(base-p.y)<1.8&&Math.hypot(p.x-a,p.z-b)<.77)
    })
+   if(blocked){
+    bike.cancel()
+    if(bike.impact(oldSpeed)){crash(this,oldSpeed);return}
+    if(air&&bike.vertical>0)bike.vertical=0
+   }else if(d)bike.touching=false
    this.steering=bike.bar
    this.speed=blocked?0:step.speed
    if(!this.speed&&!bike.foot){
@@ -320,13 +343,19 @@ export class Cycles {
     })??0
    }
    bike.commit(this.speed,blocked?0:step.turns)
+   bike.motion(this.speed,blocked?0:step.travel,levels.brake)
    if(!blocked){
     if(d)this.note=undefined
     v.at.set(u,w);v.yaw+=step.yaw
     if(d&&(bike.ticks%12===0||!this.speed))this.locate()
-    v.roll+=step.travel/.35;this.distance+=step.travel
+    v.roll=bike.wheels[0].roll;this.distance+=step.travel
     if(step.powered&&bike.profile==='rental')this.charge=Math.max(0,this.charge-step.travel*.003)
    }
+   if(air&&bike.vertical<0&&bike.height<=floor+1e-8){
+    if(bike.vertical< -4){crash(this,this.speed);return}
+    bike.land(floor);contacts(this,this.groundMaterials)
+   }
+   if(bike.balance>=36){crash(this,this.speed);return}
    if(this.p.elapsed>=this.manualUntil&&!cam.views.active)
     cam.yaw+=Math.atan2(Math.sin(v.yaw-cam.yaw),Math.cos(v.yaw-cam.yaw))/30
    this.lastYaw=cam.yaw
@@ -354,6 +383,7 @@ export class Cycles {
   if(i<0)return false
   this.p.elapsed+=dt
   if(!i){
+   if(input.jump){this.bike.hop(this.speed);input.jump=false}
    this.rideInput=input
    return true
   }
@@ -554,7 +584,7 @@ export class Cycles {
   const at=(v:T.Vector3)=>model.localToWorld(v)
   group.visible=true;group.position.copy(model.position);group.quaternion.copy(model.quaternion)
   this.actor.footShade.visible=false;for(const shade of this.actor.shadow)shade.visible=false
-  b.Hips.position.set(0,motor?.79:1.035,.22);b.Hips.rotation.set(0,0,0)
+  b.Hips.position.set(0,motor?.79:1.035-.08*this.bike.dip,.22);b.Hips.rotation.set(0,0,0)
   b.Spine.rotation.set(motor?-.34:-.54,0,0);b.Chest.rotation.set(0,0,0);b.Head.rotation.set(motor?.26:.45,0,0)
   if(!motor)b.Spine.rotation.z=this.bike.lean*.25
   if(motor)key.position.copy(at(V(0,.972,-.25)))
@@ -581,14 +611,14 @@ export class Cycles {
    }
 
    const part=(s:string)=>model.getObjectByName(k+s)!
-   part('Stand').visible=!on
+   part('Stand').visible=!on&&(!!i||!this.bike.fallen)
    if(i)part('Guest').visible=on&&this.passenger&&!this.transition
    else {
     part('Bag').visible=on&&this.resident.inventory.bagKg>0
     this.pedal(model,this.bike.phase)
     this.bars.rotation.y=on?-this.steering:0
    }
-   for(const wheel of ['Front','Rear'])part(wheel).rotation.x=-v.roll
+   for(const wheel of ['Front','Rear'])part(wheel).rotation.x=i?-v.roll:-this.bike.wheels[wheel==='Front'?0:1].roll
    let turn=0
    if(i&&on){
     const route=routes[this.leg],look=route[Math.min(this.segment+7,route.length-1)].clone().sub(v.at)
@@ -605,6 +635,19 @@ export class Cycles {
    const lean=on&&!i?-this.bike.lean:on?T.MathUtils.clamp(-turn*this.speed*.12,-.21,.21):0
    model.position.set(v.at.x,(road(span)+road(-span))/2,v.at.y)
    model.rotation.set(pitch,v.yaw,lean,'YXZ')
+   if(!i){
+    const b=this.bike
+    if(on){
+     const pose=frameAt(v.at.x,v.at.y,v.yaw,b.offset)
+     model.rotation.y=pose.yaw
+     model.position.x=pose.x;model.position.z=pose.z
+     if(b.air){model.rotation.x=b.pitch;model.position.y=b.bench?road(0)+b.height:b.height}
+     else if(b.bench)model.position.y+=b.height
+    }else if(b.fallen){
+     model.rotation.z=-b.fallen*1.45*(b.lifting?b.lifting:Math.min(48,b.fallTicks))/48
+     model.position.y+=.25*Math.abs(Math.sin(model.rotation.z))**4
+    }
+   }
    for(const s of ['Light','Brake']){
     const lamp=part(s) as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
     if(!lamp.userData.unique){lamp.material=lamp.material.clone();lamp.userData.unique=true}

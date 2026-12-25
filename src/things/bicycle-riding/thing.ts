@@ -1,3 +1,7 @@
+import {recover,frameAt} from './road.ts'
+import {accepts,snapshot,restore} from './save.ts'
+import {roll} from '../ground-material-behaviour/rolling.ts'
+import type {Patch} from './contact.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import {hosts} from '../vehicle-framework/providers.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
@@ -10,6 +14,9 @@ function probe(c:Cycles){
  const trace:unknown[]=[]
  const read=()=>({tick:c.bike.ticks,x:v.at.x,z:v.at.y,yaw:v.yaw,speed:c.speed,d:c.distance,
   gear:c.bike.gear,rpm:c.bike.rpm,phase:c.bike.phase,roll:v.roll,lean:c.bike.lean,bar:c.bike.bar,
+  wheels:c.bike.wheels.map(w=>w.read()),sound:roll(c.bike.wheels,c.speed),offset:c.bike.offset,
+  air:c.bike.air,height:c.bike.height,fallen:c.bike.fallen,lifting:c.bike.lifting,
+  recovered:c.bike.fallTicks>48,events:c.bike.events.slice(),
   mounted:c.mounted,lease:c.resident.lease,helmet:c.helmet,cents:c.resident.cents,charge:c.charge})
  let levels:Levels={pedal:0,brake:0,steer:0}
  const reset=()=>{
@@ -29,6 +36,7 @@ function probe(c:Cycles){
   v.at.set(830.36,325.40);v.yaw=-2.450673538
   if(!c.saddle(false,true))throw Error('Unoccupied saddle required')
   c.active=0;c.mounted=c.helmet=true;c.speed=speed
+  c.resident.lease=true;c.resident.started=p.elapsed
   c.bike.profile=profile
   c.bike.gear=speed>=.65*rows[profile].v?3:speed>=.37*rows[profile].v?2:1
   c.sync();c.chase.place(v.yaw,.35);c.changed()
@@ -40,6 +48,15 @@ function probe(c:Cycles){
    c.bike.bench=name==='bench'
    c.people=()=>name==='person'?[{x:v.at.x,y:p.y,z:v.at.y}]:[]
    c.landingBlocked=side=>name==='blocked'||name==='right'&&side===1
+  },
+  patches:(front:Patch,rear=front)=>{c.bike.patches=[front,rear]},
+  obstacle:(distance?:number,height=3)=>{c.bike.obstacle=distance===undefined?undefined:{distance,height}},
+  interrupt:()=>c.bike.stop(),
+  snapshot:()=>snapshot(c),restore:(data:unknown)=>restore(c,data),
+  left(locked=false){
+   c.bike.locked=locked
+   const x=v.at.x-Math.cos(v.yaw),z=v.at.y+Math.sin(v.yaw)
+   p.teleport(x,c.phys.height(x,z),z,v.yaw-Math.PI/2);c.chase.place(p.heading,.35);c.changed()
   },
   commands:(input:Levels)=>levels=input,
   advance:(seconds:number,hz=60)=>{
@@ -53,10 +70,16 @@ import type {occupancy} from '../vehicle-framework/occupancy.ts'
 import {vehicleId} from '../vehicle-framework/carrier.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 export default {
- id:'bicycle-riding',requires:['vehicle-framework','character-animation','player-activity-state','physics-and-ragdoll','ground-material-behaviour'],
+ id:'bicycle-riding',version:1,accepts,requires:['vehicle-framework','character-animation','player-activity-state','physics-and-ragdoll','ground-material-behaviour'],
  setup(ctx){
   const c=hosts.get(ctx.city)?.cycles
   if(!c)return {}
+  c.groundMaterials=ctx.get('ground-material-behaviour')
+  restore(c,ctx.saved)
+  let safe=snapshot(c)
+  c.checkpoint=ctx.checkpoint
+  ctx.sound.bicycle=()=>c.active===0?{car:c.p,speed:c.speed,sample:roll(c.bike.wheels,c.speed)}:undefined
+  ctx.onCleanup(()=>{c.groundMaterials=undefined;c.checkpoint=()=>{};ctx.sound.bicycle=undefined})
   const seats=ctx.get<ReturnType<typeof occupancy>>('vehicle-framework')
   const activity=ctx.get<PlayerActivity>('player-activity-state')
   const id=vehicleId('cycles','0')
@@ -72,13 +95,24 @@ export default {
   }
   if(c.active===0)c.saddle(false,true)
   ctx.onCleanup(()=>{c.saddle=()=>false})
+  // Keep the existing ground spray pool and motorcycle reader. During a
+  // slide it needs the actual wheel centres, and in flight neither is down.
+  const prior=ctx.physics.cycle
+  ctx.physics.cycle=()=>{
+   const at=prior?.()
+   if(c.active!==0||!at)return at
+   if(c.bike.air)return
+   return {...at,...frameAt(at.x,at.z,at.yaw,c.bike.offset)}
+  }
+  ctx.onCleanup(()=>{ctx.physics.cycle=prior})
   const physics=ctx.physics.bodies!
   // Only spend motion, charge and crank phase on committed solver ticks.
   ctx.onCleanup(physics.afterStep(()=>{
-   if(c.active===0&&c.rideInput)c.ride(1/120,c.rideInput)
+   if(c.bike.fallen)recover(c)
+   else if(c.active===0&&c.rideInput)c.ride(1/120,c.rideInput)
   }))
   const previous=ctx.controls.onClear
-  ctx.controls.onClear=()=>{previous?.();if(c.active===0)c.bike.stop()}
+  ctx.controls.onClear=()=>{previous?.();c.bike.lifting=0;if(c.active===0)c.bike.stop()}
   ctx.onCleanup(()=>{ctx.controls.onClear=previous})
   if('__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)){
    const qa=probe(c),people=c.people
@@ -86,6 +120,6 @@ export default {
    ctx.onCleanup(registerCapture(ctx.id,{observe:qa.read,ready:async()=>{await qa.settled()}}))
    ctx.onCleanup(()=>{probes.delete(c);c.people=people;c.landingBlocked=()=>false;c.bike.onSolve=undefined;c.bike.bench=false})
   }
-  return {service:{get rider(){return ctx.signal.aborted?undefined:c.bike}}}
+  return {save(){if(!c.bike.air)safe=snapshot(c);return safe},service:{get rider(){return ctx.signal.aborted?undefined:c.bike}}}
  }
 } satisfies Thing
