@@ -1,4 +1,7 @@
 import {Box3,Matrix4 as M,Object3D,Vector3 as V} from 'three'
+import {landing,lapRise,obstructed,required} from './carry.ts'
+import type {ActionPoint} from '../../actions.ts'
+import {route as seatRoute} from '../sit-anywhere/bench.ts'
 import {wrap} from '../../geo.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Inventory,Request} from '../inventory-and-ownership/index.ts'
@@ -19,12 +22,12 @@ export type Source={
   id:string,generation:number,root:Object3D,promptText:Parameters<typeof action>[2],profile:Profile,
   support:{top:number,kind:'ground'|'table'|'shelf'},revision:()=>number,available:()=>boolean,
   blocked:(box:Box3)=>boolean,arm:(a:V,b:V,r:number)=>boolean,
-  inventory?:Inventory,residual?:()=>number
+  inventory?:Inventory,residual?:(side:"L"|"R")=>number
 }
 type Event={type:string,time:number,id:string,sequence:number,token:string,reason:string,generation:number,pose:readonly number[]}
-type Move={r:Source,start:number,heading:number,feet:V,token:string,layer:Layer,handle:Handle,
+type Move={hands:1|2,offset:number,r:Source,start:number,heading:number,feet:V,token:string,layer:Layer,handle:Handle,
   source:M,goal:M,request:Request,key:string,done:boolean,finished:boolean,reverse?:number,miss?:boolean}
-const load=(id:string)=>({owner,id,hands:1 as const,kind:'prop' as const})
+const load=(id:string,hands:1|2)=>({owner,id,hands,kind:'prop' as const})
 export class Pickup {
   readonly version=1
   private index=new LocalIndex<Source>()
@@ -33,6 +36,9 @@ export class Pickup {
   private listeners=new Set<(e:Event)=>void>()
   private seq=0
   private move?:Move
+  private flights=new Map<Source,{start:number,route:NonNullable<ReturnType<typeof landing>>}>()
+  private refusal=''
+  fits:{side:string,status:string,position:number,angle:number,gap:number,bend:number}[]=[]
   private activity:PlayerActivity
   private inventory:Inventory
   private world:ReturnType<typeof sceneSweep>
@@ -66,7 +72,7 @@ export class Pickup {
     return ()=>{
       for(const r of records)if(this.sources.get(r.id)===r){
         if(this.move?.r===r)this.reset()
-        this.sources.delete(r.id);this.index.remove(r);this.emit('unavailable',r)
+        this.flights.delete(r);this.sources.delete(r.id);this.index.remove(r);this.emit('unavailable',r)
       }
     }
   }
@@ -81,8 +87,8 @@ export class Pickup {
       token:this.move?.token??'',pose:Object.freeze(r.root.matrixWorld.toArray())})
     for(const fn of this.listeners)try{fn(e)}catch(error){console.warn('Pickup observer',error)}
   }
-  held(who:string){if(who===actor&&this.move?.done)return Object.freeze(load(this.move.r.id))}
-  inspect(who:string){if(who===actor)return Object.freeze({held:this.held(who),token:this.move?.token,side:this.move?'R':undefined})}
+  held(who:string){if(who===actor&&this.move?.done)return Object.freeze(load(this.move.r.id,this.move.hands))}
+  inspect(who:string){if(who===actor)return Object.freeze({held:this.held(who),token:this.move?.token,sides:this.move?.hands===2?['R','L']:this.move?['R']:[]})}
   bounds(who:string){if(this.held(who)&&this.move)return bounds(this.move.r.profile,this.move.r.root.matrixWorld)}
   private key(r:Source){return JSON.stringify([r.generation,r.revision(),this.graph(r).get(r.id)?.revision,
     this.ctx.avatar.body?.generation,r.support.top,r.root.matrixWorld.elements])}
@@ -102,7 +108,7 @@ export class Pickup {
     if(range(base.y-v.feet.y,ground,Math.hypot(base.x-v.feet.x,base.z-v.feet.z))==='outside')return []
     // Only this matching operation may acknowledge the just-published hands.
     const service=this
-    return [action(id,'pickup',r.promptText,190,h=>this.begin(id,h),{intent:'pickup',context:{owner,target:id,hands:1,get exchange(){return service.move?.r===r&&service.activity.read().action?.token===service.move.token&&service.activity.read().hands?.id===id}},
+    return [action(id,'pickup',r.promptText,190,h=>this.begin(id,h),{intent:'pickup',context:{owner,target:id,hands:r.profile.minimum,get exchange(){return service.move?.r===r&&service.activity.read().action?.token===service.move.token&&service.activity.read().hands?.id===id}},
       directOnly:true,generation:r.generation,revision:this.key(r),space:{aim,base,reach:1.6,allowance:ground?.65:1.65,radius:0}})]
   }
   private path(r:Source,source:M,goal:M){
@@ -112,31 +118,36 @@ export class Pickup {
   }
   plan(id:string){
     const r=this.sources.get(id),{player:p,avatar}=this.ctx,h=avatar.body
-    if(!r||!h||h.controlled||this.move||!this.local(r)||this.activity.read().hands)return
+    this.refusal='No clear grip'
+    if(!r||!h||h.controlled||this.move||!this.local(r))return
     const graph=this.graph(r),unit=graph.get(id)!,source=r.root.matrixWorld.clone(),a=point(source)
-    if(unit.gross>5000||unit.def.hands===2||r.profile.minimum!==1||Math.max(...unit.def.size)>600||
-      range(r.support.top-p.y,r.support.kind==='ground',Math.hypot(a.x-p.x,a.z-p.z))!=='reach'||
-      (p.x-a.x)*Math.sin(p.heading)+(p.z-a.z)*Math.cos(p.heading)<-1e-9)return
+    if(range(r.support.top-p.y,r.support.kind==='ground',Math.hypot(a.x-p.x,a.z-p.z))!=='reach'){
+      this.refusal='Move closer';return
+    }
+    const hands=required(graph,id)
+    if(typeof hands==='string'){this.refusal=hands;return}
+    if(this.activity.read().hands||graph.held(actor).some(v=>v.grip)){this.refusal='Hands occupied';return}
+    if(hands!==r.profile.minimum||(p.x-a.x)*Math.sin(p.heading)+(p.z-a.z)*Math.cos(p.heading)<-1e-9)return
     // Preflight the end of the turn, not the actor's initial heading.
     const rotation=new M().makeRotationY(wrap(Math.atan2(p.x-a.x,p.z-a.z)-avatar.group.rotation.y))
     const goal=new M().makeTranslation(p.x,0,p.z).multiply(rotation).multiply(new M().makeTranslation(-p.x,0,-p.z))
       .multiply(transport(h,r.profile,'R'))
-    if(!this.path(r,source,goal))return
+    if(!this.path(r,source,goal)){this.refusal='Blocked exit';return}
     const request:Request={actor,producer:owner,serial:graph.serial(owner),minute:Math.floor(this.ctx.clock.current().minute),
       expected:{[id]:unit.revision},changes:[{kind:'hold',id,holder:null}]}
     const preview=graph.preview(request)
     if(preview.status!=='valid'||!('actor' in preview.after[id])||preview.after[id].slot!=='right')return
     request.expected=preview.expected
-    return {source,goal,request,key:this.key(r)}
+    return {hands:hands as 1|2,offset:0,source,goal,request,key:this.key(r)}
   }
   begin(id:string,handle:Handle){
     const r=this.sources.get(id),plan=this.plan(id),p=this.ctx.player
     if(!r)return false
-    if(!plan&&handle.winner.distance>.94)this.ctx.city.notify(fixed('connections.notice.move-closer-and-try-again'))
-    if(!plan||plan.key!==handle.winner.revision){this.emit('refusal',r,'unavailable');return false}
-    const token=this.activity.begin('pickup',{owner,target:id,hands:1,movement:'cancel-on-move'})
+    if(!plan)this.ctx.city.notify(this.refusal==='Move closer'?fixed('connections.notice.move-closer-and-try-again'):this.refusal)
+    if(!plan||plan.key!==handle.winner.revision){this.emit('refusal',r,plan?'stale':this.refusal);return false}
+    const token=this.activity.begin('pickup',{owner,target:id,hands:plan.hands,movement:'cancel-on-move'})
     if(!token)return false
-    const result=playLayer(this.ctx.avatar.body!,{kind:'held',token,start:p.elapsed,rate:1,loop:true,mask:masks.R,clip:{duration:1}})
+    const result=playLayer(this.ctx.avatar.body!,{kind:'held',token,start:p.elapsed,rate:1,loop:true,mask:plan.hands===2?{...masks.R,...masks.L}:masks.R,clip:{duration:1}})
     if(!result.accepted){this.activity.cancel(token,'busy');return false}
     this.move={...plan,r,token,handle,layer:result.layer,start:p.elapsed,feet:new V(p.x,p.y,p.z),heading:p.heading,done:false,finished:false}
     this.emit('begin',r)
@@ -177,7 +188,66 @@ export class Pickup {
   input(moving:boolean){
     if(moving&&this.move)this.cancel(this.move.token,'movement')
   }
+  use(){
+    const m=this.move
+    if(!m?.finished||!m.done)return false
+    const graph=this.graph(m.r)
+    if(graph.selection(actor)!==m.r.id)return false
+    graph.dispatch(actor,()=>{})
+    return true
+  }
+  canSit(seat:ActionPoint){
+    const m=this.move,h=this.ctx.avatar.body
+    if(!m?.done||!h)return true
+    const p=this.ctx.player,plan=seatRoute(seat,p,this.ctx.physics)
+    const hip=plan?.hip??{x:seat.x,y:seat.y+.461,z:seat.z}
+    const turn=new M().makeRotationY((plan?.heading??(seat.seat??0)+Math.PI)-p.heading)
+    for(let i=0;i<13;i++){
+      const pose=transport(h,m.r.profile,'R',i)
+      const centre=point(pose).sub(new V(p.x,p.y,p.z)).applyMatrix4(turn).add(new V(hip.x,hip.y-.88,hip.z))
+      const box=bounds(m.r.profile,turn.clone().multiply(pose).setPosition(centre))
+      // Seat tops and knee clearance are measured from the hip contact.
+      box.translate(new V(0,Math.max(0,hip.y+.21-box.min.y),0)).expandByScalar(.004)
+      if(!m.r.blocked(box)&&!obstructed(this.ctx,box))return true
+    }
+    this.ctx.city.notify(fixed('connections.notice.move-to-a-clear-spot'))
+    return false
+  }
+  release(token=this.move?.token){
+    const m=this.move,p=this.ctx.player
+    if(!m?.done||!m.finished||token!==m.token||!this.activity.can('drop',{owner}).allowed||!p.grounded)return false
+    const r=m.r,route=landing(this.ctx,r.profile,r.root.matrixWorld.clone(),r.blocked)
+    if(!route){
+      this.ctx.city.notify(fixed('connections.notice.move-to-a-clear-spot'))
+      this.emit('refusal',r,'blocked drop');return false
+    }
+    const graph=this.graph(r),id=r.id
+    const req:Request={actor,producer:owner,serial:graph.serial(owner),minute:Math.floor(this.ctx.clock.current().minute),
+      expected:{[id]:graph.get(id)!.revision},changes:[{kind:'drop',id,holder:actor,place:{...space(this.ctx),
+        anchor:id,xyz:point(route.end).toArray(),q:rotation(route.end).toArray()}}]}
+    const preview=graph.preview(req)
+    if(preview.status!=='valid'||graph.commit({...req,expected:preview.expected}).status!=='committed')return false
+    this.index.remove(r);this.flights.set(r,{start:p.elapsed,route})
+    this.emit('release',r);this.reset()
+    return true
+  }
+  private place(r:Source,world:M){
+    const pose=r.root.parent?r.root.parent.matrixWorld.clone().invert().multiply(world):world
+    r.root.position.copy(point(pose));r.root.quaternion.copy(rotation(pose));r.root.updateMatrixWorld(true)
+  }
   draw(){
+    for(const [r,{start,route}] of this.flights){
+      const t=Math.min(1,(this.ctx.player.elapsed-start)/.34)
+      const pose=route.sample(t)
+      const swept=bounds(r.profile,pose).union(bounds(r.profile,r.root.matrixWorld))
+      if(r.blocked(swept)||obstructed(this.ctx,swept))continue
+      this.place(r,pose)
+      if(t>=1){
+        this.flights.delete(r);r.support={top:route.y,kind:'ground'}
+        this.index.put(r,point(pose),1.6+bounds(r.profile,pose).getSize(new V()).length())
+        this.emit('settled',r)
+      }
+    }
     const m=this.move
     if(!m)return
     const {avatar,player:p,city}=this.ctx,h=avatar.body,r=m.r,t=p.elapsed,age=t-m.start
@@ -195,9 +265,26 @@ export class Pickup {
     if(!m.finished&&m.reverse===undefined)p.heading=avatar.group.rotation.y=m.heading+
       wrap(Math.atan2(p.x-a.x,p.z-a.z)-m.heading)*smoothWeight(age/.36)
     if(!weight)return
-    const b=avatar.bones,profile=r.profile,goal=transport(h,profile,'R')
-    const world=track(m.source,goal,age,r.support.kind==='shelf'),local=patchFrame(h,'R',profile.patches.R)
-    const target=world.clone().multiply(local)
+    const b=avatar.bones,profile=r.profile
+    const sides=m.hands===2?['R','L'] as const:['R'] as const
+    const patches=sides.map(side=>({side,local:patchFrame(h,side,profile.patches[side])}))
+    const carry=(offset:number)=>{
+      const pose=transport(h,profile,'R',offset)
+      pose.elements[13]+=lapRise(h,profile,pose)
+      return pose
+    }
+    let goal=carry(m.offset)
+    if(m.finished){
+      let found=false
+      for(const i of new Set([m.offset,...Array.from({length:13},(_,i)=>i)])){
+        const candidate=carry(i),box=bounds(profile,candidate).expandByScalar(.004)
+        if(r.blocked(box)||obstructed(this.ctx,box)||patches.some(q=>!reachable(h,q.side,candidate.clone().multiply(q.local))))continue
+        goal=candidate;m.offset=i;found=true;break
+      }
+      if(!found&&this.release(m.token))return
+    }
+    const world=track(m.source,goal,age,r.support.kind==='shelf')
+    const targets=patches.map(q=>({...q,target:world.clone().multiply(q.local)}))
     // Search in chest space, retaining the planted ankle position.
     const hips=b.Hips.position.clone(),spine=b.Spine.rotation.x
     function bend(k:number){
@@ -205,7 +292,7 @@ export class Pickup {
       b.Spine.rotation.x=spine-1.39*k
     }
     let k=0
-    while(k<1&&!reachable(h,'R',target)){k=Math.min(1,k+.025);bend(k)}
+    while(k<1&&targets.some(q=>!reachable(h,q.side,q.target))){k=Math.min(1,k+.025);bend(k)}
     k*=weight;bend(k)
     const flex=Math.acos(Math.hypot(.834-.53*k,.115*k)/.837)-Math.acos(.834/.837)
     const tilt=Math.atan2(-.115*k,.834-.53*k)
@@ -214,29 +301,38 @@ export class Pickup {
       b['Thigh'+s].rotation.x+=flex+tilt;b['Shin'+s].rotation.x-=2*flex;b['Foot'+s].rotation.x+=flex-tilt
     }
     const level=String(space(this.ctx).level)
-    const fit=fitContact(h,{side:'R',socket:'palm',object:r.id,part:profile.patches.R.part,revision:r.generation,
-      level,frame:world,local,sweep:(u,v,radius)=>r.arm(u,v,radius)?0:this.world(u,v,radius,'hand',level)?.fraction},weight)
-    avatar.group.updateMatrixWorld(true)
-    const position=Math.max(fit.position??Infinity,r.residual?.()??0),angle=fit.angle??Infinity
-    const gap=separation(h,'R',profile,world)
-    this.lastFit={status:fit.status,position,angle,gap,bend:k}
+    let attached=world
+    this.fits=targets.map(({side,local})=>{
+      const fit=fitContact(h,{side,socket:'palm',object:r.id,part:profile.patches[side].part,revision:r.generation,
+        level,frame:world,local,sweep:(u,v,radius)=>r.arm(u,v,radius)?0:this.world(u,v,radius,'hand',level)?.fraction},weight)
+      avatar.group.updateMatrixWorld(true)
+      // During extraction the primary palm drives the one visible root.
+      // Grade the other hand against that same pose as well as its IK goal.
+      if(side==='R'&&age>.64+1e-9&&fit.status==='fit'&&fit.actual)
+        attached=fit.actual.clone().multiply(local.clone().invert())
+      const expected=attached.clone().multiply(local)
+      const position=Math.max(fit.position??Infinity,r.residual?.(side)??0,
+        fit.actual?point(fit.actual).distanceTo(point(expected)):Infinity)
+      const angle=Math.max(fit.angle??Infinity,fit.actual?rotation(fit.actual).angleTo(rotation(expected)):Infinity)
+      return {side,status:fit.status,position,angle,gap:separation(h,side,profile,attached),bend:k}
+    })
+    this.lastFit=this.fits[0]
     if(m.reverse!==undefined)return
-    if(!m.done&&fit.status==='blocked')return this.cancel(m.token,'blocked')
+    if(!m.done&&this.fits.some(f=>f.status==='blocked'))return this.cancel(m.token,'blocked')
     if(!m.done&&age>=.58-1e-9){
-      if(fit.status!=='fit'||!withinFit(position,angle)||gap<-.002)return this.cancel(m.token,'miss')
+      if(this.fits.some(f=>f.status!=='fit'||!withinFit(f.position,f.angle)||f.gap<-.002))return this.cancel(m.token,'miss')
       if(!this.path(r,m.source,goal))return this.cancel(m.token,'blocked')
       this.emit('fit',r)
       if(!m.handle.report('contact'))return this.cancel(m.token,'permission')
       this.emit('contact',r)
-      if(!this.activity.commit(m.token,{hands:load(r.id),effect:()=>!this.activity.read().hands&&
+      if(!this.activity.commit(m.token,{hands:load(r.id,m.hands),effect:()=>!this.activity.read().hands&&
         this.graph(r).commit(m.request).status==='committed'}))return this.cancel(m.token,'issuer')
       m.done=true
       m.handle.report('commit')
       this.emit('commit',r);this.emit('attach',r)
     }
     if(m.done){
-      const pose=r.root.parent?r.root.parent.matrixWorld.clone().invert().multiply(world):world
-      r.root.position.copy(point(pose));r.root.quaternion.copy(rotation(pose));r.root.updateMatrixWorld(true)
+      this.place(r,attached)
       if(!m.finished&&age>=1.12-1e-9){
         m.finished=true
         this.activity.recover(m.token);this.activity.finish(m.token);m.handle.report('finish');this.emit('finish',r)

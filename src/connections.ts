@@ -66,6 +66,7 @@ export class Connections {
   devices=new Devices(this)
   satchels=new Satchels()
   fistsReady?:()=>boolean
+  dropProp?:()=>boolean
   propHands?:()=>import('./things/player-activity-state/index.ts').Snapshot['hands']
   reversePropReach?:()=>void
   propMotion?:(input:import('./physics.ts').Input)=>import('./physics.ts').Input
@@ -167,7 +168,7 @@ export class Connections {
           const all=[...this.panel.querySelectorAll('button')]
           all[(all.findIndex(el=>el===document.activeElement)+(e.shiftKey?-1:1)+all.length)%all.length].focus()
         }
-      }else if(!this.state.data.custody&&e.code==='KeyT'&&!e.repeat){if(this.crowd.encounters.carrying!==undefined)this.drop();else this.throwItem()}
+      }else if(!this.state.data.custody&&e.code==='KeyT'&&!e.repeat){if(this.crowd.encounters.carrying!==undefined)this.drop();else if(this.life.product)this.throwItem();else this.dropProp?.()}
     },true)
   }
   learning?:import('./learning.ts').Learning

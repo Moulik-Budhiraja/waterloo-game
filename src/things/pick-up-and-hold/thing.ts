@@ -10,6 +10,8 @@ export default {
   setup(ctx){
     const service=new Pickup(ctx)
     pickups.set(ctx.city,service)
+    ctx.city.dropProp=()=>service.release()
+    ctx.onCleanup(()=>{ctx.city.dropProp=undefined})
     ctx.onCleanup(()=>pickups.delete(ctx.city))
     if(typeof window!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
       const qa=fixture(ctx,service)

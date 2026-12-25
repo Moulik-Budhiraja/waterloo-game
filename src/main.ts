@@ -456,6 +456,7 @@ async function start(){
     if(!a||!life.permits())return false
     const intent=q.consume?'use':h.winner.verb==='stand'?'stand':q.point?.seat!==undefined&&!q.perform?'sit':undefined
     const target=q.consume?'gesture':h.winner.key
+    if(intent==="sit"&&q.point&&pickups.get(city)?.canSit(q.point)===false)return false
     const bench=life.bench?.use(q,h)
     if(bench!==undefined)return bench
     const result=restWorlds.get(life)?.use(q,h,q.point?pointKey(q.point,q.scope):'')
@@ -659,6 +660,8 @@ async function start(){
         const label=fixed(['coffee','drink','tea'].includes(life.product)?'interaction.action.sip':'interaction.action.bite')
         return [actionOffer(v.item,'eat',label,0,h=>use({consume:true,...caption(label)},h),{slot:'primary',item:v.item,intent:'use',context:{owner:'life',target:'gesture'}})]
       }
+      const pickup=pickups.get(city),load=pickup?.held("player")
+      if(pickup&&load)return [actionOffer(load.id,"use","Use",0,()=>pickup.use(),{slot:"primary",item:v.item,intent:"use",context:{owner:"pick-up-and-hold",target:load.id}})]
       if(life.seat||p.elapsed-city.strike<.48)return []
       if(v.item!=='fists'&&controls.activity?.read().hands?.kind!=='satchel')return []
       return [actionOffer('fists','swing',fixed('interaction.action.punch'),0,h=>{
