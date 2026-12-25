@@ -65,3 +65,37 @@ export function ground(p:Profile,b:State,e:Conditions,up:V,brush:number){
   change.addScaledVector(n,-Math.sign(axial)*Math.min(Math.abs(axial),twist/120))
   return {change,curl,brush:flat?brush:0}
 }
+
+// Dropped implements tumble. Project the compound hull onto the plane
+// normal to the relative wind and count overlapping lobes only once.
+export function silhouette(lobes:import('../physics-and-ragdoll/shapes.ts').Lobe[],axis:V){
+  const x=new V(0,1,0)
+  if(Math.abs(axis.y)>.9)x.set(1,0,0)
+  x.cross(axis).normalize()
+  const y=axis.clone().cross(x)
+  type Point=[number,number]
+  const points:Point[]=[]
+  for(const {vertices,radius} of lobes)for(const p of vertices){
+    const a=x.dot(p),b=y.dot(p)
+    if(!radius)points.push([a,b])
+    else for(let i=0;i<32;i++)points.push([a+radius*Math.cos(i*Math.PI/16),b+radius*Math.sin(i*Math.PI/16)])
+  }
+  points.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
+  const cross=(a:Point,b:Point)=>a[0]*b[1]-a[1]*b[0]
+  function chain(){
+    const stack:Point[]=[]
+    for(const p of points){
+      while(stack.length>=2){
+        const a=stack[stack.length-2],b=stack[stack.length-1]
+        if(cross(a,b)+cross(b,p)+cross(p,a)>0)break
+        stack.pop()
+      }
+      stack.push(p)
+    }
+    return stack.slice(0,-1)
+  }
+  const lower=chain()
+  points.reverse()
+  const hull=lower.concat(chain())
+  return hull.reduce((s,p,i)=>s+cross(p,hull[(i+1)%hull.length]),0)/2
+}

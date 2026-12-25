@@ -1,3 +1,4 @@
+import {reference,strokes,type Stroke} from './tools.ts'
 import {grip,plan,type Request,type Motion} from './motion.ts'
 import {profile} from './profiles.ts'
 import {smoothWeight} from '../character-animation/layers.ts'
@@ -16,13 +17,14 @@ export function lab(ctx:Context){
   const {camera,scene,avatar}=ctx
   const body=()=>labs.get(ctx.physics)!
   const game=()=> (window as unknown as {walk:{update:(dt:number,snap?:boolean)=>void,render:()=>void,renderer:WebGLRenderer}}).walk
-  let library:Object3D|undefined,service:SportsEquipment|undefined,env:Conditions={}
+  let tools:Object3D|undefined,library:Object3D|undefined,service:SportsEquipment|undefined,env:Conditions={}
   const origin=new V(),objects:Object3D[]=[],forces:object[]=[],handles:Handle[]=[]
   const actions:object[]=[]
   let raised=false,move:((t:number)=>void)|undefined
+  let snapStrike:(()=>void)|undefined
   let input:((edge:string)=>unknown)|undefined
   function clear(){
-    actions.length=0;move=input=undefined
+    actions.length=0;snapStrike=move=input=undefined
     service?.dispose();service=undefined
     if(raised)avatar.group.position.y-=.3
     raised=false
@@ -131,6 +133,75 @@ export function lab(ctx:Context){
       input=edge=>edge==='up'?false:service!.act({...req,serial:route+(++serial)})
       return input('down')
     },
+    async strike(motion:Stroke,variant='normal'){
+      check(service,'reset first')
+      tools??=(await new GLTFLoader().loadAsync('/assets/things/sports-equipment-physics/implements.glb')).scene
+      const resident=variant==='resident',serve=motion==='serve',left=variant==='left'
+      const physics=body().service,[kind,,hit]=strokes[motion]
+      if(resident)check(body().resident(1.6,-3,.3),'missing resident')
+      const rig=resident?physics.throws!.targets.residents![0].actor!.person.body!:avatar.body!
+      const root=rig.root!,home=root.position.clone()
+      root.rotation.y=0
+      const aim=()=>{
+        const heading=variant==='turn'?Math.PI/2*smoothWeight((physics.tick/120-.21)/.29):0
+        if(variant==='turn')root.rotation.y=heading
+        return {heading}
+      }
+      const req:Request={actor:resident?'321':'0',body:rig,side:left?'L':'R',motion,serial:motion,object:handles[0],
+        revision:1,allowed:()=>true,aim,commit:()=>true,
+        reaction:(impulse,angular,point)=>actions.push({kind:'reaction',impulse,angular,point}),
+        interrupt:t=>variant==='cancel'&&t>=.3-1e-9||variant==='vacuum'&&t>=.21?'cancel':undefined}
+      const target=vec(reference(motion)).add(home).sub(origin)
+      if(left)target.x*=-1
+      const pos=serve?grip({...req,motion:'toss',side:left?'R':'L'},profile(kind),0,aim()).center.sub(origin):target.clone()
+      if(variant==='miss')pos.x+=2
+      if(variant==='toe')pos.x+=.12
+      if(variant==='spin')pos.x+=.038
+      const feed=variant==='feed'||variant==='spin'
+      if(feed)pos.z-=hit*5
+      const placed=api.place(kind,pos.toArray(),[0,0,feed?5:0],variant==='spin'?[12,35,0]:undefined,undefined,serve||motion==='hockey',serve)
+      check(placed.ok,placed.ok?'':placed.reason)
+      req.object=handles[0]
+      // Fixed event stills use the completed solver sample for both meshes.
+      // The normal renderer interpolates one step behind the driven rig.
+      const ball=objects.at(-1)!
+      snapStrike=()=>{
+        const b=service!.read(handles[0])!
+        ball.quaternion.copy(rotation(b.orientation))
+        ball.position.copy(vec(b.position).sub(vec(b.center).applyQuaternion(ball.quaternion)))
+        const sample=actions.at(-1)
+        if(sample&&'kind' in sample&&sample.kind==='finished')return
+        const tool=physics.states().find(b=>b.owner==='stroke')
+        if(tool)req.writeTool?.({position:vec(tool.position).sub(vec(tool.center).applyQuaternion(rotation(tool.orientation))).toArray(),
+          orientation:tool.orientation})
+      }
+      const name=serve||motion==='badminton'?'racket':motion
+      if(name!=='kick'&&name!=='palm'){
+        const tool=tools.getObjectByName(name)!.clone()
+        objects.push(tool);scene.add(tool)
+        req.writeTool=p=>{
+          tool.visible=!!p
+          if(p){tool.position.fromArray(p.position);tool.quaternion.copy(rotation(p.orientation))}
+        }
+      }
+      if(['ceiling','wall','glass','door'].includes(variant)){
+        const ceiling=variant==='ceiling'
+        const position=ceiling?new V(0,2.105,0):new V(target.x,1.5,target.z+profile(kind).radius+.105)
+        const half:Vec=ceiling?[1.5,.005,1.5]:[1.5,1.5,.005]
+        const panel=physics.registerBody({owner:'field',id:variant,position:position.add(origin).toArray(),
+          mode:'static',material:variant==='glass'?'glass':'wall',parts:[{id:variant,shape:{kind:'box',half}}]})
+        check(panel.ok,panel.ok?'':panel.reason)
+        const mesh=borrow('glass');mesh.scale.x=.3;mesh.position.copy(position)
+        if(ceiling)mesh.rotation.x=Math.PI/2
+      }
+      input=edge=>edge==='up'?false:service!.act(req)
+      return input('down')
+    },
+    shift(){
+      const p=vec(service!.read(handles[0])!.position)
+      p.x++
+      return service!.placeFree(handles[0],p.toArray())
+    },
     press(edge:string){return input?.(edge)},
     advance(seconds:number,hz=60){
       while(seconds>1e-10){
@@ -141,6 +212,7 @@ export function lab(ctx:Context){
     },
     trace(){return {...body().trace(),actions:actions.slice(),forces:forces.slice(),origin:origin.toArray()}},
     record(view='normal'){
+      snapStrike?.()
       const before=camera.clone()
       try{
         camera.fov=view==='wide'?65:55
@@ -151,8 +223,8 @@ export function lab(ctx:Context){
           camera.position.set(3,1.4,-.6).add(origin)
           camera.lookAt(new V(0,1.2,-.4).add(origin))
         }else if(view==='close'){
-          const target=objects.at(-1)!.position
-          camera.position.copy(target).add(new V(.48,.25,.5))
+          const target=objects.find(o=>kinds.includes(o.name as Kind))!.position
+          camera.position.copy(target).add(new V(.48,.25,objects.some(o=>o.name==='puck')?-.5:.5))
           camera.lookAt(target)
         }
         camera.updateProjectionMatrix()
@@ -164,7 +236,7 @@ export function lab(ctx:Context){
   sports.set(ctx.physics,api)
   ctx.onCleanup(()=>{
     clear();sports.delete(ctx.physics)
-    library?.traverse(o=>{
+    for(const group of [library,tools])group?.traverse(o=>{
       const mesh=o as Mesh
       mesh.geometry?.dispose()
       if(mesh.material&&!Array.isArray(mesh.material))mesh.material.dispose()

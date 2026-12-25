@@ -1,3 +1,6 @@
+import type {Conditions} from './forces.ts'
+import {Swing} from './stroke.ts'
+import type {Event} from '../physics-and-ragdoll/service.ts'
 import {Matrix3,Quaternion as Q,Vector3 as V} from 'three'
 import {angular,freeze,dt,compare} from '../physics-and-ragdoll/body.ts'
 import {vec,rotation,rotateTensor} from '../physics-and-ragdoll/shapes.ts'
@@ -6,8 +9,8 @@ import {masks,playLayer,stopLayer,smoothWeight,type Layer} from '../character-an
 import {aimFrame,fit,grip,launch,plan,type Request} from './motion.ts'
 import type {Profile} from './profiles.ts'
 
-type Item={p:Profile,current:Handle,hold:(state:State)=>boolean,holder?:string}
-type Track={r:Request,item:Item,layer:Layer,start:number,previous:State,free:boolean,held:boolean,
+type Item={name:string,p:Profile,current:Handle,hold:(state:State)=>boolean,holder?:string}
+type Track={swing?:Swing,r:Request,item:Item,layer:Layer,start:number,previous:State,free:boolean,held:boolean,
   pose:Record<string,Q>,last?:V,relative?:Q,velocity:Vec,spin:Vec}
 type Notice={kind:string,time:number,actor:string,object:Handle,serial:string,[key:string]:unknown}
 const fail=(reason:string)=>Object.freeze({ok:false as const,reason})
@@ -18,7 +21,10 @@ export class Actions {
   private listeners=new Set<(e:Notice)=>void>()
   private physics:PhysicsService
   private lookup:(h:Handle)=>Item|undefined
-  constructor(service:PhysicsService,lookup:(h:Handle)=>Item|undefined){
+  private dropped=new Map<Handle,()=>void>()
+  private environment:(state:State)=>Conditions
+  constructor(service:PhysicsService,lookup:(h:Handle)=>Item|undefined,environment:(state:State)=>Conditions){
+    this.environment=environment
     this.physics=service;this.lookup=lookup
   }
   on(fn:(e:Notice)=>void){this.listeners.add(fn);return ()=>this.listeners.delete(fn)}
@@ -38,7 +44,11 @@ export class Actions {
     if(!item||!b||!r.serial||r.motion==='catch'&&!r.patch||!r.actor||r.revision!==b.revision||!r.allowed()||h.controlled||h.released||
       !h.bones['Hand'+r.side]||!h.bones['Fore'+r.side])return fail('unavailable')
     const conf=plan(item.p,r.motion)
-    if(!conf||!(conf.receive?b.mode==='awake'||b.mode==='sleeping':b.mode==='held'&&(!item.holder||item.holder===r.actor)))return fail('invalid possession')
+    const strike=conf?.hit!==undefined,serve=r.motion==='serve'
+    const free=b.mode==='awake'||b.mode==='sleeping'
+    const held=b.mode==='held'&&(!item.holder||item.holder===r.actor)
+    if(!conf||!(conf.receive||strike&&!serve?free:held))return fail('invalid possession')
+    if(serve&&!((r.heightRatio??1)>=.5&&(r.heightRatio??1)<=2))return fail('height')
     const prior=this.active.get(r.actor)
     if(prior&&!(prior.held&&prior.item===item&&!conf.receive))return fail('busy')
     if(!conf.receive&&[...this.active.values()].some(x=>x.item===item&&!x.free&&x!==prior))return fail('reserved')
@@ -46,13 +56,25 @@ export class Actions {
     if(prior)this.end(prior)
     const pose:Record<string,Q>={}
     const start=this.physics.tick*dt
-    const result=playLayer(h,{token:r.serial,kind:'held',mask:r.motion==='stone'||conf.long?masks.full:conf.two?masks.upper:masks[r.side],
+    const result=playLayer(h,{token:r.serial,kind:'held',mask:strike||r.motion==='stone'||conf.long?masks.full:conf.two?masks.upper:masks[r.side],
       start,rate:1,clip:{duration:1e9,sample:()=>pose}})
     if(!result.accepted)return fail(result.refusal)
     const x:Track={r,item,start,previous:b,free:false,held:false,layer:result.layer,pose,velocity:b.velocity,spin:b.spin}
+    if(strike){
+      x.free=!serve
+      try{
+        x.swing=new Swing(r,this.physics)
+        if(x.swing.skin){
+          const pair=this.physics.surface(item.name,'flesh',{friction:.45,restitution:r.motion==='kick'?.5:.35})
+          if(!pair.ok)throw Error(pair.reason)
+          x.swing.untag=pair.remove
+        }
+        x.swing.sample(0,b,pose)
+      }catch(e){this.end(x);return fail(String(e))}
+    }
     this.active.set(r.actor,x)
-    if(!conf.receive)item.holder=r.actor
-    this.emit(r,'started')
+    if(!conf.receive&&!x.free)item.holder=r.actor
+    this.emit(r,'started',x.swing?{tool:x.swing.handle,level:b.level}:{})
     if(r.motion==='drop'&&!this.release(x,b,true)){
       this.cancel(r.serial,'refused')
       return fail('refused')
@@ -60,12 +82,13 @@ export class Actions {
     return Object.freeze({ok:true,token:r.serial})
   }
   private end(x:Track,cause='finished'){
+    x.swing?.dispose()
     stopLayer(x.layer,cause,this.physics.tick*dt)
     this.active.delete(x.r.actor)
   }
   private release(x:Track,b:State,drop=false){
     const {r,item}=x
-    const {velocity,spin}=drop?x:launch(item.p,r.motion,r.aim())
+    const {velocity,spin}=drop?x:r.motion==='serve'?launch(item.p,'toss',{...r.aim(),speed:2*(1.07375*(r.heightRatio??1)+1.22625),spin:[0,0,0]}):launch(item.p,r.motion,r.aim())
     if(!r.commit('released'))return false
     const result=this.physics.release(item.current,{position:b.position,orientation:b.orientation,velocity,spin,transaction:r.serial})
     if(!result.ok){this.emit(r,'fault',{reason:result.reason});return false}
@@ -84,12 +107,22 @@ export class Actions {
     if(!x)return false
     const b=this.physics.read(x.item.current)
     if(!x.free&&b?.mode==='held'&&x.item.holder===x.r.actor&&['takeover','lost'].includes(cause))this.release(x,b,true)
+    if(cause==='takeover'||x.r.body.controlled){
+      const drop=x.swing?.drop(this.environment)
+      if(drop){
+        this.dropped.set(drop.handle,drop.clear)
+        this.emit(x.r,'toolReleased',{tool:drop.handle,transaction:drop.transaction})
+        x.swing=undefined
+      }
+    }
     this.end(x,cause==='takeover'?'physical':cause)
     this.emit(x.r,'cancelled',{cause})
     return true
   }
   private sample(x:Track,t:number,b:State,drive:boolean){
-    const {r,item,pose}=x,{p}=item,a=r.aim(),{receive,long,two,release}=plan(p,r.motion)!
+    const {item,pose}=x
+    const r:Request=x.r.motion==='serve'?{...x.r,side:x.r.side==='R'?'L':'R'}:x.r
+    const {p}=item,a=r.aim(),{receive,long,two,release}=plan(p,r.motion)!
     const h=r.body,side=r.side
     const reaching=receive&&!x.held
     let {center,orientation}=grip(r,p,t,a)
@@ -101,7 +134,7 @@ export class Actions {
       center=x.last!.clone().applyQuaternion(frame).add(h.bones['Arm'+side].getWorldPosition(new V()))
       orientation=frame.multiply(x.relative!)
     }
-    const ignore=[item.current]
+    const ignore=[item.current,...(x.swing?.handle?[x.swing.handle]:[])]
     const sweep=(from:V,to:V,radius:number)=>this.physics.sweep({kind:'sphere',radius},
       {position:from.toArray()},{position:to.toArray()},{ignore,sensors:false,actors:false,level:b.level})[0]?.fraction
     const hands=fit(r,p,t,a,center,orientation,sweep,reaching?smoothWeight(t/.2):1)
@@ -133,11 +166,12 @@ export class Actions {
       const {r,item}=x,b=this.physics.read(item.current)
       if(!b||this.physics.location(item.current)?.suspended)continue
       const t=(this.physics.tick+1)*dt-x.start
-      if(x.free||!x.held&&plan(item.p,r.motion)!.receive&&t>.3+1e-9)continue
+      if(x.free&&!x.swing||!x.held&&plan(item.p,r.motion)!.receive&&t>.3+1e-9)continue
       if(r.body.controlled||r.body.released||x.layer.ended||!r.allowed()){this.cancel(r.serial,'lost');continue}
       try{
-        if(!this.sample(x,Math.min(t,plan(item.p,r.motion)!.release),b,true))this.cancel(r.serial,'fit')
-      }catch{this.cancel(r.serial,'invalid')}
+        if(!x.free&&!this.sample(x,Math.min(t,plan(item.p,r.motion)!.release),b,true)){this.cancel(r.serial,'fit');continue}
+        if(x.swing)this.emit(r,'swing',x.swing.sample(Math.min(t,plan(item.p,r.motion)!.end),b,x.pose))
+      }catch(e){this.cancel(r.serial,String(e))}
     }
   }
   finish(){
@@ -148,7 +182,7 @@ export class Actions {
       if(this.physics.location(item.current)?.suspended){x.start+=dt;continue}
       const cause=r.interrupt?.(t)
       if(cause||!r.allowed()||r.body.controlled){this.cancel(r.serial,cause??'lost');continue}
-      const {receive,release,end}=plan(item.p,r.motion)!
+      const {receive,release,end,hit}=plan(item.p,r.motion)!
       if(x.held)continue
       if(receive){
         if(t>=.2-1e-9&&t<=.3+1e-9){
@@ -167,7 +201,14 @@ export class Actions {
       }else if(!x.free&&t>=release-1e-9){
         if(!this.release(x,b)){this.cancel(r.serial,'refused');continue}
       }
-      if(x.free||receive&&t>.3){
+      if(x.swing&&hit!==undefined){
+        // Impact notifications for this solve arrive after afterStep. Give
+        // the inclusive endpoint one publication cycle before expiring.
+        if(!x.swing.expired&&t>hit+.05+1e-9){
+          x.swing.expired=true
+          if(!x.swing.hit)this.emit(r,'miss',{time:x.start+hit+.05})
+        }
+      }else if(x.free||receive&&t>.3){
         x.layer.weight=1-smoothWeight((t-(receive?.3:release))/(end-(receive?.3:release)))
         x.layer.envelope=()=>x.layer.weight
       }
@@ -186,7 +227,26 @@ export class Actions {
       for(const other of [...this.active.values()])if(other!==x&&other.item===item&&!other.free)this.cancel(other.r.serial,'claimed')
     }
   }
+  impact(e:Event){
+    for(const {r,item,swing,start} of this.active.values()){
+      if(!swing?.handle)continue
+      const index=e.a===swing.handle?0:e.b===swing.handle?1:-1
+      if(index===-1||!e.point||!e.reaction)continue
+      const age=e.time-start,hit=plan(item.p,r.motion)!.hit!
+      if(!swing.hit&&!swing.expired&&(index?e.a:e.b)===item.current&&Math.abs(age-hit)<=.05+1e-9&&
+        e.materials?.[index]!=='shaft'&&(e.closing??0)>0){
+        swing.hit=true
+        this.emit(r,'hit',{...e,kind:'hit',tool:swing.handle,spin:this.physics.read(item.current)?.spin})
+      }
+      r.reaction(e.reaction[index],[0,0,0],e.point)
+    }
+  }
+  removed(h:Handle){
+    const clear=this.dropped.get(h)
+    if(clear){this.dropped.delete(h);clear()}
+  }
   dispose(){
+    for(const h of this.dropped.keys())this.removed(h)
     for(const x of this.active.values())this.end(x,'release')
     this.listeners.clear();this.receipts.clear()
   }

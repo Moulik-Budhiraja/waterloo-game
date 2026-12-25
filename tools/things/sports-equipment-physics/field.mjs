@@ -1,3 +1,4 @@
+import {strokes} from '../../../src/things/sports-equipment-physics/tools.ts'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -13,7 +14,7 @@ import {withViewBuild as withGame} from '../../build.mjs'
 import {mkdirSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 const {values:args}=parseArgs({options:{case:{type:'string'},out:{type:'string'}}})
-if(!['1','2','3','4','5','all'].includes(args.case)||!args.out)throw Error('--case 1|2|3|4|5 --out DIR')
+if(!['1','2','3','4','5','6','7','strikes','all'].includes(args.case)||!args.out)throw Error('--case 1|2|3|4|5|6|7|strikes --out DIR')
 const out=resolve(args.out)
 mkdirSync(out,{recursive:true})
 await withGame(out,async root=>{
@@ -31,8 +32,9 @@ await withGame(out,async root=>{
  await page.route('**/conditions',r=>r.fulfill({json:{report:null}}))
  await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
  await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready'),null,{timeout:600000})
- for(const number of args.case==='all'?['1','2','3','4','5']:[args.case]){
+ for(const number of args.case==='all'?['1','2','3','4','5','6','7']:args.case==='strikes'?['6','7']:[args.case]){
  console.log('Field ready',number)
+ if(+number>=6){await strikeCases(page,number,out);continue}
  if(+number>=4){await handCases(page,number,out);continue}
  // The isolated matrix has no scenery or input. Use the same solver and
  // registrations in Node to avoid loading the pitch for every single row.
@@ -193,4 +195,98 @@ async function handCases(page,number,out){
   }
   console.log('pass',row)
  }
+}
+
+async function strikeCases(page,number,out){
+ const rows=number==='6'?['normal','resident','left','vacuum','cancel','shift','turn','ceiling'].map(v=>['serve',v]):
+   Object.keys(strokes).filter(m=>m!=='serve').flatMap(m=>['normal','miss',
+    ...(m==='hockey'?['resident','toe']:[]),...(strokes[m][2]===.11&&m!=='palm'?['feed']:[]),
+    ...(m==='racket'?['spin','wall','glass','door','clear']:[])].map(v=>[m,v]))
+ const errors=[]
+ let bladeX
+ for(const [motion,variant] of rows){
+  const key=number+'-'+motion+'-'+variant
+  const [,peak,hit,end]=strokes[motion]
+  const data=await page.evaluate(async ({motion,variant,peak,hit,end})=>{
+   localStorage.clear()
+   const lab=walk.sportLab,images={},serve=motion==='serve'
+   const origin=await lab.reset(motion==='hockey'?'ice':'hard',{air:serve&&variant!=='vacuum'})
+   if(!lab.ready||!lab.actor())throw Error('not ready')
+   const start=await lab.strike(motion,variant)
+   let t=0
+   const advance=at=>{const [b]=lab.advance(at-t,60);t=at;return b}
+   const snap=(tag,...views)=>{for(const v of views)images[tag+'-'+v]=lab.record(v)}
+   if(serve){
+    advance(.04);lab.press('up');advance(.2)
+    if(variant==='normal')snap('toss','normal','side','wide')
+    advance(.4)
+    if(variant==='shift'&&!lab.shift())throw Error('placement')
+   }
+   if(peak){
+    advance(peak)
+    if(variant==='normal'&&motion!=='club')snap('peak','normal','wide',...(serve?['side']:[]))
+   }
+   const before=advance(hit-1/120)
+   const contact=advance(hit)
+   if(variant==='normal'&&(serve||motion==='hockey'))snap('contact','normal','wide','close',...(serve?['side']:[]))
+   if(variant==='shift')snap('miss','side')
+   const final=advance(end+.009)
+   if(variant==='normal'&&(serve||motion==='hockey'))snap('finish','normal')
+   const {actions,events}=lab.trace()
+   return {start,images,actions,events:events.filter(e=>e.kind==='impact'),origin,before,contact,final}
+  },{motion,variant,peak,hit,end})
+  for(const [name,url] of Object.entries(data.images))writeFileSync(resolve(out,key+'-'+name+'.jpg'),Buffer.from(url.split(',')[1],'base64'))
+  delete data.images
+  writeFileSync(resolve(out,key+'.json'),JSON.stringify(data))
+  const all=k=>data.actions.filter(e=>e.kind===k)
+  console.log(key,data.start.reason??'',data.actions.filter(e=>!['sample','swing','reaction'].includes(e.kind)).map(e=>e.kind+' '+(e.cause??e.time)).join(', '))
+  try{
+   const blocked=['wall','glass','door','ceiling'].includes(variant)
+   const miss=['miss','turn','shift'].includes(variant)
+   const cancel=['cancel','vacuum'].includes(variant)
+   assert.equal(all('hit').length,+(!miss&&!cancel&&!blocked))
+   assert.equal(all('miss').length,+miss)
+   if(blocked){
+    assert.ok(!data.start.ok||all('cancelled').length)
+    if(variant==='ceiling'){
+     assert.ok(data.events.some(e=>e.a.id==='ceiling'||e.b.id==='ceiling'))
+     assert.ok(all('cancelled')[0].cause.includes('ceiling'))
+    }
+    continue
+   }
+   assert.ok(data.start.ok)
+   assert.equal(all('released').length,+(motion==='serve'))
+   if(variant==='vacuum')assert.ok(Math.abs(data.contact.position[1]-data.origin[1]-2.57375)<.005)
+   if(cancel){assert.equal(all('cancelled').length,1);continue}
+   assert.ok(Math.abs(all('finished')[0].time-end)<=1/120)
+   assert.ok(data.final&&all('swing').every(e=>e.hands.every(h=>h.error<=.005&&h.angle<=.05236)))
+   if(miss)assert.ok(Math.abs(all('miss')[0].time-hit-.05)<1e-8)
+   if(!miss){
+    const e=all('hit')[0]
+    assert.ok(Math.abs(e.time-hit)<=.05&&e.episode&&e.impulse>0)
+    assert.ok(data.events.some(i=>i.episode===e.episode))
+    if(motion==='serve'){
+     assert.equal(data.events.filter(i=>i.a.owner==='stroke'||i.b.owner==='stroke').length,1)
+     assert.ok(e.materials.includes('face'))
+     assert.ok(Math.abs(all('released')[0].time-.2)<1e-8)
+     const face=all('swing').find(s=>Math.abs(s.age-.70)<1e-8).point
+     const distance=(e.point[2]-face[2])*Math.cos(Math.PI/36)+(e.point[1]-face[1])*Math.sin(Math.PI/36)
+     assert.ok(Math.abs(distance+.0015)<.005)
+    }
+    if(motion==='hockey'){
+     assert.ok(Math.hypot(...data.before.velocity)<.01)
+     assert.ok(all('swing').every(s=>s.hands.length===2))
+     if(variant==='normal')bladeX=e.point[0]
+     if(variant==='toe')assert.ok(Math.abs(e.point[0]-bladeX-.12)<.005)
+    }
+    if(variant==='spin'){
+     const solver=data.events.find(i=>i.episode===e.episode)
+     assert.ok(Math.hypot(...e.friction)>0)
+     assert.deepEqual(solver.friction,e.friction)
+     assert.ok(e.spin.every((v,i)=>Math.abs(v-data.final.spin[i])<.01))
+    }
+   }
+  }catch(e){errors.push(key+' '+e.message)}
+ }
+ if(errors.length){console.error(errors);process.exitCode=1}
 }

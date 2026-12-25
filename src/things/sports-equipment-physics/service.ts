@@ -8,7 +8,7 @@ import {couple,flight,ground,type Conditions} from './forces.ts'
 
 type Registration=Omit<Definition,'parts'|'mass'|'material'|'resistance'>&{kind:Kind}
 type Provider=(state:State)=>Conditions
-type Entry={current:Handle,hold:(state:State)=>boolean,holder?:string,name:string,p:Profile,brush:Map<string,number>,dispose:()=>void,pairs:Set<()=>void>,surface?:string}
+type Entry={place:(state:State)=>boolean,current:Handle,hold:(state:State)=>boolean,holder?:string,name:string,p:Profile,brush:Map<string,number>,dispose:()=>void,pairs:Set<()=>void>,surface?:string}
 function classify(name:string){
   const s=name.replace(/^ground-/,'')
   return s==='grass'?'turf':s==='dirt'||s==='stoneDust'?'soil':s
@@ -29,7 +29,7 @@ export class SportsEquipment {
   trace?:(sample:object)=>void
   constructor(physics:PhysicsService,weather?:Provider){
     this.physics=physics
-    this.actions=new Actions(physics,h=>this.entries.get(h))
+    this.actions=new Actions(physics,h=>this.entries.get(h),b=>this.environment(b))
     if(weather)this.providers.add(weather)
   }
   supplySurface(fn:Provider){
@@ -42,6 +42,11 @@ export class SportsEquipment {
     return e
   }
   read(h:Handle){return this.entries.has(h)?this.physics.read(this.entries.get(h)!.current):null}
+  /** Field replay control. Replace the free solver body between steps. */
+  placeFree(h:Handle,position:State['position']){
+    const b=this.read(h)
+    return b?.mode==='awake'&&!this.physics.notifying&&this.entries.get(h)!.place({...b,position})
+  }
   brush(h:Handle,source:string,intensity:number){
     const entry=this.entries.get(h)
     if(!entry||entry.p.kind!=='stone'||!source||!Number.isFinite(intensity))return false
@@ -69,7 +74,15 @@ export class SportsEquipment {
     }
     // Physics exposes release but no inverse mode change. Swap the solver
     // registration between solves, preserving the public equipment handle.
-    const entry:Entry={name,p,brush:new Map(),pairs,dispose,current:h,hold:state=>{
+    const entry:Entry={name,p,brush:new Map(),pairs,dispose,current:h,place:state=>{
+      const next=physics.registerBody({...definition,id:d.id+'-placed',mode:'awake',position:state.position,
+        orientation:state.orientation,velocity:state.velocity,spin:state.spin})
+      if(!next.ok)return false
+      const old=entry.current
+      entry.current=next.handle
+      physics.remove(old)
+      return true
+    },hold:state=>{
       if(physics.notifying||!physics.remove(entry.current).ok)return false
       const pose={position:state.position,orientation:state.orientation}
       const held=physics.registerBody({...definition,...pose,mode:'held'})
@@ -114,6 +127,8 @@ export class SportsEquipment {
     }
     if(!this.entries.size){
       this.detach.push(physics.beforeStep((_,tick)=>{this.actions.prepare();this.step(tick)}),physics.afterStep(()=>this.actions.finish()),physics.on('*',event=>{
+        if(event.kind==='removed')this.actions.removed(event.a)
+        if(event.kind==='impact')this.actions.impact(event)
         for(const item of this.entries.values()){
           const key=item.current
           if(event.a===key&&event.kind==='removed')item.dispose()
