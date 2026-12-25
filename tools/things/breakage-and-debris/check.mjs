@@ -4,9 +4,9 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
-const {trials,verify}=await import('../../../src/things/breakage-and-debris/'+(process.argv[2]==='2'?'recovery':'trials')+'.mjs')
+const {trials,verify}=await import('../../../src/things/breakage-and-debris/'+(process.argv[2]==='3'?'fight':process.argv[2]==='2'?'recovery':'trials')+'.mjs')
 
-if(!['1','2'].includes(process.argv[2])||!process.argv[3])throw Error('usage: check.mjs N ../proof')
+if(!['1','2','3'].includes(process.argv[2])||!process.argv[3])throw Error('usage: check.mjs N ../proof')
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
@@ -42,6 +42,10 @@ await withViewBuild(out,async root=>{
    const result={states:{}}
    await page.evaluate(async options=>{await walk.breakageLab.reset(options);if(!walk.breakageLab.ready)throw Error('not ready')},options)
    for(const tick of [-1,...ticks]){
+    console.log(name,tick)
+    if(name==='long'&&tick===14280){
+     for(let t=240;t<tick;t+=120)await page.evaluate(t=>walk.breakageLab.advance(t).tick,t)
+    }
     const {state,close,wide,error}=await page.evaluate(async ({tick,commands,fault,name})=>{
      const lab=walk.breakageLab
      if(tick===-1)commands.forEach(c=>lab.schedule(c))
@@ -50,11 +54,46 @@ await withViewBuild(out,async root=>{
      if(name==='flight'&&tick===120){await lab.stream();state=lab.snapshot()}
      return {state,close:lab.record(),wide:lab.record(true),error}
     },{tick,commands,fault,name})
+    if(name==='capacity'&&(tick===24||tick===120)){
+     const diff=await page.evaluate(()=>{
+      const gl=walk.renderer.getContext(),lab=walk.breakageLab
+      function pixels(wide,full){
+       window.courtDetail.full=full
+       lab.record(wide)
+       if(gl.isContextLost())throw Error('context lost')
+       const data=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+       gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,data)
+       if(!data.some((n,i)=>i%4!==3&&n))throw Error('empty view')
+       return data
+      }
+      return [false,true].map(wide=>{
+       const a=pixels(wide,true),b=pixels(wide,false)
+       let rgb=0,alpha=0,residual=0
+       const prior=(window.gridDiff??={})[wide],next=new Int16Array(a.length)
+       for(let i=0;i<a.length;i++){
+        const d=next[i]=a[i]-b[i]
+        if(i%4===3)alpha=Math.max(alpha,Math.abs(d))
+        else rgb=Math.max(rgb,Math.abs(d))
+        if(prior)residual=Math.max(residual,Math.abs(prior[i]-d))
+       }
+       window.gridDiff[wide]=next
+       return {wide,rgb,alpha,residual}
+      })
+     })
+     console.log('detail',tick,diff)
+     ;(result.detail??={})[tick]=diff
+    }
+    if(name==='consumers'&&tick===120)result.audit=await page.evaluate(()=>walk.breakageLab.audit())
+    if(name==='long'){
+     const bytes=await page.evaluate(()=>walk.breakageLab.cost().buffers)
+     ;(result.buffers??=[]).push(bytes)
+    }
     if(error)result.error=error
     result.states[tick]=state
     for(const [view,image] of Object.entries({close,wide}))
      writeFileSync(resolve(out,name+'-'+tick+'-'+view+'.jpg'),Buffer.from(image.split(',')[1],'base64'))
    }
+   if(name==='consumers')result.audit.ok=await page.evaluate(()=>walk.breakageLab.audit().ok)
    result.events=await page.evaluate(()=>walk.breakageLab.trace())
    writeFileSync(resolve(out,name+'.json'),JSON.stringify(result,null,2))
    verify(name,result);console.log(name,'passed')

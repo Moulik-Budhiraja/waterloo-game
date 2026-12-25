@@ -2,16 +2,16 @@ import {validate} from '../feature-modules/storage.ts'
 import {rotation,vec} from '../physics-and-ragdoll/shapes.ts'
 import type {PhysicsService,Vec,Rotation,Handle} from '../physics-and-ragdoll/service.ts'
 
-export type Trace={kind:'dust'|'glass',offset?:Vec,radius?:number}
+export type Trace={chip?:boolean,kind:'dust'|'glass',offset?:Vec,radius?:number}
 export type Water={source:string,mm:number,flow:'rain'|'runoff',connected:boolean,blocked?:boolean}
 export type Patch={key:string,id:string,revision:number,kind:Trace['kind'],position:Vec,radius:number,level:number,
  support?:{owner:string,id:string,part:string,local:Vec,normal:Vec},progress:number,high:[string,number][]}
-export type Stock={id:string,revision:number,piece:string,material:string,position:Vec,orientation:Rotation,
+export type Stock={pending?:number,episodes?:string[],id:string,revision:number,piece:string,material:string,position:Vec,orientation:Rotation,
  velocity:Vec,spin:Vec,level:number,sleeping:boolean}
 export type SavedPart={key:string,source:string,generation:number,revision:number,receipt:string,stock:Stock[],patches:Patch[]}
 export type Claim={id:string,token:string,position:Vec,claimant:string,revision:number}
 export type Result={status:string,accepted:string[],skipped:string[],revision:number,mass?:number,material?:string}
-export type Saved={parts:SavedPart[],claims:Claim[],sequence:number,receipts:[string,string,Result][]}
+export type Saved={cursors?:[string,number][],parts:SavedPart[],claims:Claim[],sequence:number,receipts:[string,string,Result][]}
 const count=(i:number)=>Number.isSafeInteger(i)&&i>=0
 const valid=(s:string)=>typeof s==='string'&&!!s
 const vector=(p:Vec)=>Array.isArray(p)&&p.length===3&&p.every(Number.isFinite)
@@ -20,6 +20,8 @@ export function accepts(value:unknown):value is Saved{
   validate(value)
   const v=value as Saved,keys=new Set<string>(),ids=new Set<string>(),pieces=new Set<string>()
   if(!count(v.sequence)||![v.parts,v.claims,v.receipts].every(Array.isArray))return false
+  if(v.cursors&&(!Array.isArray(v.cursors)||new Set(v.cursors.map(c=>c[0])).size!==v.cursors.length||
+   !v.cursors.every(([source,n])=>valid(source)&&count(n)&&n>0&&n<=v.sequence&&v.receipts.some(r=>r[0]===source+'/'+n))))return false
   for(const p of v.parts){
    if(!Array.isArray(p.stock)||!Array.isArray(p.patches)||!valid(p.key)||keys.has(p.key)||!valid(p.source)||!count(p.revision)||!count(p.generation)||typeof p.receipt!=='string')return false
    keys.add(p.key)
@@ -30,7 +32,7 @@ export function accepts(value:unknown):value is Saved{
     ids.add(x.id)
    }
    for(const x of p.stock){
-    if(JSON.stringify([...JSON.parse(x.id).slice(0,3),x.piece])!==x.id||!valid(x.piece)||!valid(x.material)||!vector(x.velocity)||!vector(x.spin)||typeof x.sleeping!=='boolean'||
+    if(x.pending!==undefined&&(!count(x.pending)||x.sleeping)||x.episodes!==undefined&&(!Array.isArray(x.episodes)||!x.episodes.every(valid)||new Set(x.episodes).size!==x.episodes.length)||JSON.stringify([...JSON.parse(x.id).slice(0,3),x.piece])!==x.id||!valid(x.piece)||!valid(x.material)||!vector(x.velocity)||!vector(x.spin)||typeof x.sleeping!=='boolean'||
      !Array.isArray(x.orientation)||x.orientation.length!==4||!x.orientation.every(Number.isFinite)||Math.abs(Math.hypot(...x.orientation)-1)>1e-6)return false
     pieces.add(x.id)
    }
@@ -47,9 +49,9 @@ export function accepts(value:unknown):value is Saved{
  }catch{return false}
 }
 
-export function project(physics:PhysicsService,p:Patch):Handle|undefined{
+export function project(physics:PhysicsService,p:Patch,ignore?:Handle):Handle|undefined{
  const [x,y,z]=p.position
- const hit=physics.ray([x,y+.0001,z],[x,y-1000,z]).find(h=>h.normal[1]>0)
+ const hit=physics.ray([x,y+.0001,z],[x,y-1000,z],ignore?{ignore:[ignore]}:undefined).find(h=>h.normal[1]>0)
  if(!hit)return
  const state=physics.read(hit.body),inverse=rotation(state?.orientation).invert()
  p.position=hit.point;p.level=hit.level
