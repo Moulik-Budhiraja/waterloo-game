@@ -12,6 +12,8 @@ function batch():Batch{return {vertices:[],normals:[],uv:[],colour:[],recipe:[],
 export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signal:AbortSignal){
  const root=new T.Group(),materials=lib.open(),defs=new Map<string,Definition>(),cleanup=[()=>materials.release()]
  const dispose=()=>{root.removeFromParent();for(const fn of cleanup.splice(0).reverse())fn()}
+ const ranges:{piece:string,part:string,data:Batch,start:number,end:number}[]=[]
+ const buffers=new Map<Batch,T.BufferGeometry>()
  const opaque=batch(),glass=batch()
  try{
   await materials.ready
@@ -38,6 +40,7 @@ export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signa
      const slot=part.slots[0],recipe=lib.describe(slot==='band'?'wood':slot)
      const color=new T.Color(slot==='band'?0xb9956f:parseInt(recipe.hex,16))
      const target=slot==='glass'?glass:opaque
+     const start=target.vertices.length/3
      const offset=lib.hash(piece.id,part.id,421)%97
      level.parts.get(part.id)!.traverse(mesh=>{
       if(!(mesh instanceof T.Mesh))return
@@ -57,6 +60,7 @@ export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signa
        target.recipe.push(recipe.layer,recipe.side,recipe.scale)
       }
      })
+     ranges.push({piece:piece.id,part:part.id,data:target,start,end:target.vertices.length/3})
     }
    }finally{level.release()}
   }
@@ -66,7 +70,7 @@ export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signa
    for(const [name,values] of Object.entries({position:data.vertices,normal:data.normals,homeUV:data.uv,color:data.colour,homeRecipe:data.recipe,homeMean:data.mean}))
     geometry.setAttribute(name,new T.Float32BufferAttribute(values,name==='homeUV'?2:3))
    const mesh=new T.Mesh(geometry,material)
-   root.add(mesh)
+   root.add(mesh);buffers.set(data,geometry)
    const binding=lib.bind(mesh,{owner:family,part:data===glass?'insert':'frame',family:data===glass?'glass':'wood',
     wear:r.wear??'clean',seed:421,frame:lib.plane([0,0,0],[1,0,0],[0,0,1])},materials)
    cleanup.push(()=>{binding.release();geometry.dispose();material.dispose()})
@@ -81,7 +85,33 @@ export async function assemble(g:Group,r:Request,api:Furniture,lib:Library,signa
      .replaceAll('mlRecipe.z','vRecipe.z').replace('ml.colour/mlMean','ml.colour/vMean')
    }
   }
-  return {root,defs,dispose}
+  // Always transform from rest coordinates so reversals never accumulate drift.
+  function project(id:string,hidden:Set<string>,angle:number,inverted:boolean,offset:number[]){
+   const piece=g.pieces.find(p=>p.id===id)!,x=piece.x/1000,z=piece.z/1000
+   const v=new T.Vector3(),n=new T.Vector3()
+   for(const {piece:key,part,data,start,end} of ranges){
+    if(key!==id)continue
+    const geo=buffers.get(data)!,pos=geo.getAttribute('position'),norm=geo.getAttribute('normal')
+    const index=Number(part.split('-')[1])
+    const a=[-1,1,1,-1][index],b=[-1,-1,1,1][index]
+    const axis=a===b?new T.Vector3(0,0,-b):new T.Vector3(-a,0,0)
+    const pivot=new T.Vector3(x+a*.37,.705,z+b*.37)
+    const rotates=inverted&&/^(leg|shoe)-/.test(part)
+    for(let i=start;i<end;i++){
+     v.fromArray(data.vertices,3*i);n.fromArray(data.normals,3*i)
+     if(rotates){
+      v.sub(pivot).applyAxisAngle(axis,angle*Math.PI/180).add(pivot)
+      n.applyAxisAngle(axis,angle*Math.PI/180)
+     }
+     if(inverted){v.x=2*x-v.x;v.y=.75-v.y;n.x*=-1;n.y*=-1}
+     if(hidden.has(part))v.set(x,0,z)
+     pos.setXYZ(i,v.x+offset[0],v.y+offset[1],v.z+offset[2]);norm.setXYZ(i,n.x,n.y,n.z)
+    }
+    pos.needsUpdate=norm.needsUpdate=true
+    geo.boundingSphere=geo.boundingBox=null
+   }
+  }
+  return {root,defs,dispose,project}
  }catch(e){dispose();throw e}
 }
 export async function enclosure(){
@@ -95,6 +125,17 @@ export async function enclosure(){
     o.position.z=r.single==='stool'?(key==='counter'?4.425:4.6):(key==='counter'?4:3.825)
     o.position.y=(r.height??900)/1000-(key==='counter'?.015:.465)
    }
+  }
+ },dispose(){scene.removeFromParent();scene.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose()}})}}
+}
+
+export async function contents(){
+ const {scene}=await new GLTFLoader().loadAsync('/assets/things/'+family+'/props.glb')
+ return {scene,arrange(loads:import('./use.ts').Load[],height:number){
+  for(const obj of scene.children){
+   const q=loads.find(l=>obj.name.replace(/[_0-9.]+$/,'')===l.id)
+   obj.visible=!!q
+   if(q)obj.position.set(4+q.x/1000,height,4+q.z/1000)
   }
  },dispose(){scene.removeFromParent();scene.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose()}})}}
 }

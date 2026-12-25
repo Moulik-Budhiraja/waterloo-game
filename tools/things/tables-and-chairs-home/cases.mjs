@@ -134,6 +134,7 @@ export async function run(page,out,requested){
    await shot('lounge-'+gap)
   }
  }
+ await (await import('./actions.mjs')).actions(call,prepare,shot,records,requested)
  await call('dispose')
  writeFileSync(join(out,'frames.json'),JSON.stringify({frames,records}))
 }

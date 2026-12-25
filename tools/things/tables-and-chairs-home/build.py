@@ -126,12 +126,12 @@ def geometry():
         u=705 if fold else under
         part('leg-'+str(i),frame,x,u/2,z,a,u,a,'round' if fold else 'taper',0 if fold else 2)
         if fold:
-            part('hinge-'+str(i),frame,x,705,z,30,30,30,bevel=3)
-            part('link-'+str(i),frame,x-k*53,678,z,110,12,12)
-            part('shoe-'+str(i),'plastics',x,9,z,27,18,27,'round',2)
-        if era=='early':
+            part('hinge-'+str(i),frame,x,705,z,30,24,30,bevel=3)
+            part('link-'+str(i),frame,x-l*30 if k==l else x,702,z+k*30 if k!=l else z,60 if k==l else 12,10,12 if k==l else 60)
+            part('shoe-'+str(i),'plastics',x,9,z,24,18,24,'round',2)
+        if era=='early' and not fold:
             part('collar-'+str(i),frame,x-k*5,u-17,z-l*5,60,25,60,'round')
-        elif era=='recent':
+        elif era=='recent' and not fold:
             part('bolt-'+str(i),'metals',x,u-15,z+l*(a/2-2),10,10,3)
     if not fold:
         for i,k in enumerate([-1,1]):
@@ -139,7 +139,7 @@ def geometry():
             height=55 if era=='middle' else 25
             part('brace-'+str(i),frame,k*abs(x),under-height/2,0,25,height,depth,bevel=2)
             if era=='middle':part('edge-'+str(i),'band',k*(abs(x)+13.5),under-45,0,2,2,depth)
-    else:part('bar',frame,0,710,387,160,16,12,bevel=2)
+    else:part('bar',frame,0,710,390,160,16,12,bevel=2)
 index=[]
 for name,w,d,h,g,c,load in models:
     for era in ['early','middle','recent']:

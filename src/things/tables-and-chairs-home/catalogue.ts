@@ -1,6 +1,6 @@
 import models from './models.json' with {type:'json'}
 import {freeze} from '../inventory-and-ownership/graph.ts'
-import type {Furniture,Vec} from '../furniture-asset-contract/index.ts'
+import type {Furniture,Vec,Definition} from '../furniture-asset-contract/index.ts'
 import type {Asset} from '../furniture-asset-contract/geometry.ts'
 export type Design=typeof models[number]
 export const family='tables-and-chairs-home'
@@ -26,7 +26,10 @@ export function define(api:Furniture,m:Design,raw:Pick<Asset,'files'|'parts'>){
   body:socket('body',0,800,0,[490,1600,400]),targets:{pelvis:'pan',facing:'pan',left:socket('left',-a,y,z),right:socket('right',a,y,z),
   back:socket('back',0,stool?810:680,stool?-180:-210),leftThigh:socket('left-thigh',-a,sy,stool?90:110),rightThigh:socket('right-thigh',a,sy,stool?90:110)}}]:[]
  const slots=seat?[]:[{id:'surface',plane:socket('plane',0,h,0),bounds:socket('field',0,h,0,[w-40,1,d-40]),grams:m.load}]
- const grips=[{id:'pair',operators:[[-1,1].map(k=>socket(k<0?'grip-l':'grip-r',k*(seat?stool?190:220:200),seat?sy-25:h-30,seat?0:m.name.endsWith('round')?Math.sqrt((d/2)**2-40000):d/2))]}]
+ const grips:Definition['data']['grips']=[{id:'pair',operators:[[-1,1].map(k=>socket(k<0?'grip-l':'grip-r',k*(seat?stool?190:220:200),seat?sy-25:h-30,seat?0:m.name.endsWith('round')?Math.sqrt((d/2)**2-40000):d/2))]}]
+ if(m.name==='laminate-end')grips.push({id:'single',operators:[[socket('handle',0,h-30,d/2)]]})
+ if(m.grams>20000||Math.max(...m.size)>1200)grips.push({id:'team',rating:{grams:m.grams,size:m.size.map(Math.ceil) as Vec},
+  operators:[-1,1].map(i=>[-1,1].map(k=>socket('end'+(i+1)+(k+1),i*w/2,h-30,k*120)))})
  const outputs=Object.keys(raw.files).sort(),size=m.size.map(Math.ceil)
  const asset={...raw,item:family,model:m.model,version:1,reference:'campus-bench',seed:421,origin:'floor',budget:'prop',
   sources:[{date:'2026-12-25',url:'https://uwaterloo.ca/campus-housing/suite-style/columbia-lake-village-south',dimensions:m.size.map(n=>n/1000)}],

@@ -1,3 +1,5 @@
+import {itemId} from '../inventory-and-ownership/index.ts'
+import type {Saved} from './operations.ts'
 import {cushion,unload} from './cushion.ts'
 import {action as caption} from '../localized-text-system/controls.ts'
 import {Bone,Matrix4,PerspectiveCamera,Quaternion,Vector3 as V} from 'three'
@@ -52,24 +54,30 @@ export function contact(body:Person,p:Walker,stool:boolean,miss=false){
  const thighs=miss?[.01,.01]:gaps
  return {hip,feet,thighs,knees,penetration,height:h,ok:hip&&penetration<=.002&&Math.max(...feet)<.001&&Math.max(...thighs)<.005}
 }
-export function session(api:Furniture,g:Group,defs:Map<string,Definition>,floor:number,city:string,roomId:string){
+export function session(api:Furniture,g:Group,defs:Map<string,Definition>,floor:number,city:string,roomId:string,saved:Saved={}){
  const handles=new Map<string,ReturnType<Furniture['bind']>>()
- let barrier=new Bounds(),failure=false,serial=0
+ let obstructed=false,barrier=new Bounds(),failure=false,serial=0
  const trace:{event:string,time:number,actor:string}[]=[]
  const legs=new Bounds()
  for(const b of g.blocks)legs.box(b.x/1000,b.z/1000,b.w/1000,b.d/1000,0,floor,1.6)
  const lost=new Set<string>()
  try{
-  for(const s of g.seats){
-   const def=defs.get(s.id)!,q:[number,number,number,number]=s.dir<0?[0,1,0,0]:[0,0,0,1]
+  for(const piece of g.pieces){
+   const seat=g.seats.find(s=>s.id===piece.id)
+   if(!seat&&!defs.has(piece.id))continue
+   const s=seat??{...piece,paths:[]}
+
+   const def=defs.get(s.id)!,q:[number,number,number,number]=s.dir<0?[0,1,0,0]:s.dir?[0,0,0,1]:[0,Math.SQRT1_2,0,Math.SQRT1_2]
    const xyz:[number,number,number]=[s.x/1000,floor,s.z/1000]
-   const env=()=>room(g,s,floor)
+   const env=()=>({...room(g,s,floor),required:seat?['sit']:[]})
    const fit=api.fit(def,{center:xyz,rotation:q},env())
    if(!fit.ok){if(s.paths.length)throw Error(JSON.stringify([s.id,fit.blocking]));continue}
    const key=roomId+'/'+s.id
-   handles.set(s.id,api.bind(def,{provider:family+'/'+key,key,revision:1,owner:'household',permitted:['player','resident'],
+   const packed=piece.name==='folding'&&saved[itemId(family+'/'+key,key)]?.joint.progress===400
+   const mounted:Definition=packed?{...def,data:{...def.data,size:[800,57,800]}}:def
+   handles.set(s.id,api.bind(mounted,{provider:family+'/'+key,key,revision:1,owner:'household',permitted:['player','resident'],
     place:{city,level:0,room:roomId,anchor:'floor',support:'floor',xyz,q}},
-    {room:env,dismount:id=>lost.add(id),ready:()=>!lost.size,clear:()=>!lost.size}))
+    {room:env,dismount:id=>lost.add(id),ready:()=>!lost.size,clear:()=>!lost.size&&!obstructed}))
   }
  }catch(e){for(const h of handles.values())h.release();throw e}
  function actor(s:Seat,body:Person,id:string){
@@ -212,5 +220,38 @@ export function session(api:Furniture,g:Group,defs:Map<string,Definition>,floor:
    },inspect:()=>({id,phase,now,proof,trace:[...trace],occupied:!!life.seat,position:[p.x,p.z],original:[sx,sz],offer:offer()[0]?.verb}),
    dispose(){unload(body);if(ticket)api.release(ticket,life.seat?'exit':'cancel');resolver.dispose();activity.dispose();body.group.removeFromParent()}}
  }
- return {actor,dispose(){for(const h of handles.values())h.release();handles.clear()}}
+ return {actor,handles,lost,obstruct(v:boolean){obstructed=v},dispose(){for(const h of handles.values())h.release();handles.clear()}}
+}
+
+// Fit the student's palm to the recessed bar. The hips move back while
+// the knees plant outside the panel and the forearms reach between them.
+export function kneel(body:Person,floor:number,weight:number){
+ const p=new Walker()
+ p.teleport(4,floor,4.75,0)
+ body.pose(p,()=>floor,true,'walk')
+ const b=body.bones,scale=body.group.scale.y
+ b.Hips.rotation.set(0,0,0)
+ b.Hips.position.set(0,.395/scale,.12/scale)
+ b.Spine.rotation.set(-1.31,0,0);b.Chest.rotation.set(0,0,0);b.Head.rotation.set(.5,0,0)
+ body.group.updateMatrixWorld(true)
+ for(const side of sides){
+  const sign=side==='L'?-1:1
+  const thigh=b['Thigh'+side],shin=b['Shin'+side],foot=b['Foot'+side]
+  const drop=(world(thigh).y-floor-.08)/(shin.position.length()*scale)
+  aim(thigh,shin.position,new V(.14,-drop,-Math.sqrt(Math.max(0,1-drop*drop-.14**2))))
+  aim(shin,foot.position,new V(0,.35,1))
+  foot.quaternion.copy(shin.getWorldQuaternion(new Quaternion()).invert().multiply(new Quaternion().setFromAxisAngle(new V(1,0,0),-1.22)))
+  const arm=b['Arm'+side],fore=b['Fore'+side],hand=b['Hand'+side]
+  const palm=new V(-sign*.03,-.057,-.012)
+  const point=new V(side==='R'?4+.15*(1-weight):3.72,floor+(side==='R'?.04+.15*(1-weight):.06),4.39+.12*(1-weight))
+  const wrist=point.clone().sub(palm.clone().multiplyScalar(scale)),start=world(arm)
+  const axis=wrist.clone().sub(start),length=axis.length(),a=fore.position.length()*scale,c=hand.position.length()*scale
+  const x=(a*a-c*c+length*length)/(2*length)
+  axis.normalize()
+  const elbow=new V(sign,0,.8).projectOnPlane(axis).normalize().multiplyScalar(Math.sqrt(Math.max(0,a*a-x*x))).addScaledVector(axis,x)
+  aim(arm,fore.position,elbow.clone());aim(fore,hand.position,axis.multiplyScalar(length).sub(elbow))
+  hand.quaternion.copy(fore.getWorldQuaternion(new Quaternion()).invert())
+ }
+ body.group.updateMatrixWorld(true)
+ return b.HandR.localToWorld(new V(-.03,-.057,-.012)).distanceTo(new V(4,floor+.04,4.39))
 }

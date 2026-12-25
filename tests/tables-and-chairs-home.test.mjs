@@ -76,3 +76,78 @@ test('real adult rigs reserve, sit, plant both soles and return to the side',asy
   body.releaseRig()
  }
 })
+
+import {use,grip,valid} from '../src/things/tables-and-chairs-home/use.ts'
+test('a round insert supports every corner and revokes a game once',()=>{
+ const u=use(design('glass-round'))
+ const q={game:'chess',seats:['N','S'],id:'board',grams:1000,w:500,d:500,x:0,z:0}
+ assert(!u.claim({...q,x:10}))
+ assert(u.claim(q))
+ assert(!u.claim({...q,id:'cards'}))
+ u.support(false);u.support(false)
+ assert.equal(u.inspect().events.filter(e=>e.name==='revoke').length,1)
+ assert(!u.inspect().lift)
+})
+test('resuming either direction keeps the original interpolation',()=>{
+ const m=design('folding'),a=use(m)
+ assert(a.invert(true));assert(a.fold());a.advance(1000)
+ assert(a.fold());a.advance(1650);a.interrupt()
+ assert.equal(a.inspect().angle,45)
+ const b=use(m,a.inspect().joint)
+ assert(!b.inspect().lift);assert(b.fold());b.advance(649);assert(b.inspect().angle>0)
+ b.advance(650);assert.equal(b.inspect().angle,0)
+ assert(!valid({...b.inspect().joint,progress:Infinity}))
+ assert(!grip(8001,[950]).throwable);assert(!grip(8000,[951]).throwable)
+})
+
+import {blocksFold} from '../src/things/tables-and-chairs-home/use.ts'
+test('each inverted foot path hits a midpoint cube and clears the centre',()=>{
+ const l=705/Math.SQRT2,cube={x:0,y:45+l,z:0,w:10,h:10,d:10}
+ assert(!blocksFold(cube))
+ for(const [x,z] of [[370-l,-370],[-370,-370+l],[-370+l,370],[370,370-l]])assert(blocksFold({...cube,x,z}))
+})
+
+test('the packed envelope survives a fresh binding and release remains exclusive',async()=>{
+ const {session}=await import('../src/things/tables-and-chairs-home/seating.ts')
+ const {operations}=await import('../src/things/tables-and-chairs-home/operations.ts')
+ const {createInventory}=await import('../src/things/inventory-and-ownership/index.ts')
+ const {DamageModel}=await import('../src/things/damage-model/model.ts')
+ const g=layout({single:'folding'}),defs=new Map([['piece-0',def(design('folding'))]])
+ const bind=({saved={},inventory,damage}={})=>{
+  const owners={inventory:createInventory(inventory),damage:new DamageModel(damage)}
+  const f=furniture(new AbortController().signal,owners)
+  const seats=session(f,g,defs,3.099,'Waterloo','test',saved)
+  const ops=operations(f,owners,seats,{project(){}},g,'test',3.099,'Waterloo',saved,()=>{})
+  return {piece:ops.pieces[0],close(){
+   const snapshot=JSON.parse(JSON.stringify({inventory:owners.inventory.save(),damage:owners.damage.save(),saved}))
+   ops.dispose();seats.dispose();f.clear()
+   return snapshot
+  }}
+ }
+ const a=bind()
+ assert(a.piece.invert(true));assert(a.piece.fold());a.piece.advance(849)
+ assert.equal(a.piece.inspect().envelope[1],750)
+ a.piece.advance(1000)
+ assert.equal(a.piece.inspect().envelope[1],57)
+ const b=bind(a.close())
+ assert.equal(b.piece.inspect().envelope[1],57)
+ assert(b.piece.receipt('request',1));assert(!b.piece.fold())
+ assert(b.piece.receipt('cancel',2));assert(b.piece.fold());b.piece.advance(1000)
+ assert.equal(b.piece.inspect().envelope[1],750)
+ b.close()
+})
+
+test('inverted bar contact fits the student palm',async t=>{
+ const old=globalThis.document
+ t.after(()=>{globalThis.document=old})
+ const {kneel}=await import('../src/things/tables-and-chairs-home/seating.ts')
+ const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js')
+ const {Crowd}=await import('../src/crowd.ts')
+ globalThis.document={createElement:()=>({getContext:()=>({createRadialGradient:()=>({addColorStop(){}}),fillRect(){}})})}
+ const bytes=readFileSync('public/assets/student.glb')
+ const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
+ const body=Crowd.prototype.createBody.call({},scene,-1).identify('fold','player')
+ const miss=kneel(body,3.099,1)
+ assert(miss<.005,String(miss))
+ body.releaseRig()
+})
