@@ -1,0 +1,27 @@
+import type {Thing} from '../feature-modules/index.ts'
+import type {Furniture} from '../furniture-asset-contract/index.ts'
+import type * as Library from '../material-library/index.ts'
+import {registerCapture} from '../capture-harness/thing.ts'
+import {seating,family} from './index.ts'
+import {laboratory} from './qa.ts'
+
+export const labs=new WeakMap<object,ReturnType<typeof laboratory>>()
+export default {
+ id:'sofas-and-armchairs',scope:'world',requires:['furniture-asset-contract','furniture-interactions','material-library'],
+ setup(ctx){
+  const service=seating(ctx.get<Furniture>('furniture-asset-contract'))
+  ctx.get('furniture-interactions')
+  const library=ctx.get<typeof Library>('material-library')
+  ctx.onCleanup(service.clear)
+  if(library){
+   ctx.onCleanup(library.registerFinish('soft-leather','fabric',{roughness:.48}))
+   if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
+    const qa=laboratory(ctx,service)
+    labs.set(ctx.city.life,qa)
+    ctx.onCleanup(registerCapture(family,{observe:()=>qa.inspect(),dispose:qa.reset}))
+    ctx.onCleanup(()=>{labs.delete(ctx.city.life);qa.dispose()})
+   }
+  }
+  return {service}
+ }
+} satisfies Thing

@@ -7,6 +7,7 @@ import {admissions} from './things/smart-object-actions/city.ts'
 import {labs as homeLightLabs} from './things/home-lighting-fixtures/thing.ts'
 import {labs as utilityLabs} from './things/home-utilities-and-hvac/thing.ts'
 import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
+import {labs as seatingLabs} from "./things/sofas-and-armchairs/thing.ts"
 import {smartCourts} from './things/smart-object-actions/thing.ts'
 import {hosts as vehicleHosts} from './things/vehicle-framework/providers.ts'
 import {catalogueLabs} from './things/vehicle-catalogue/lab.ts'
@@ -1479,6 +1480,7 @@ async function start(){
     get homeLightsQA(){return homeLightLabs.get(life)},
     get utilitiesQA(){return utilityLabs.get(life)},
     get furnitureQA(){return restLabs.get(life)},
+    get softSeatingQA(){return seatingLabs.get(life)},
     get smartQA(){return smartCourts.get(city)},
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
     get traits(){return traitsQA(city,camera,render)},
