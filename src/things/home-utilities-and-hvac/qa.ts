@@ -14,6 +14,8 @@ import {clear} from '../interaction-arbitration/geometry.ts'
 import {homeLights,type Unit} from '../home-lighting-fixtures/service.ts'
 import {registry} from '../night-light-rendering/index.ts'
 import {operator,type Actor,type Event} from './operator.ts'
+import {bay,suite,impact} from './room.ts'
+import {zone,climate,fitBay,type Button,type System,type Bay} from './climate.ts'
 import {mount,type Panel} from './panel.ts'
 import {initial,graph,type Key,type Notice} from './index.ts'
 import {initial as defaults,type Station} from '../furniture-interactions/fronts.ts'
@@ -23,7 +25,8 @@ export function laboratory(ctx:Context){
   const {controls,camera:c,avatar}=ctx,cam=chases.get(c)!
   const original=controls.arbitration!,parent=avatar.group.parent!
   let current:ReturnType<typeof run>|undefined
-  function run(key:Key,mode:string){
+  function run(key:Key|Button,mode:string,temp=20){
+    const hvac=['furnace','boiler','strip'].includes(mode)
     const scene=new Scene(),walls=new Bounds(),closure=new Bounds(),host=registry({trace:()=>[]})
     const surfaces:Mesh<BoxGeometry,MeshStandardMaterial>[]=[]
     function box(x:number,y:number,z:number,w:number,h:number,d:number,color:number){
@@ -31,21 +34,27 @@ export function laboratory(ctx:Context){
       o.position.set(X+x,Y+y,Z+z);scene.add(o);surfaces.push(o)
     }
     box(0,-.05,3.5,8,.1,7,0x80817c);box(0,3.05,3.5,8,.1,7,0xe6e5df)
-    box(0,1.5,-.05,8,3,.1,0xafa99d)
+    if(key==='selector'){
+      for(const side of [-1,1])box(side*2.2,1.5,-.05,3.6,3,.1,0xafa99d)
+      box(0,.5,-.05,.8,1,.1,0xafa99d);box(0,2.3,-.05,.8,1.4,.1,0xafa99d)
+      box(0,.974,-.04,.9,.052,.32,0xd5cdbf);box(0,1.318,-.01,.8,.026,.08,0x536477)
+      box(0,1.4655,-.04,.8,.269,.014,0xc2d8db)
+      Object.assign(surfaces.at(-1)!.material,{transparent:true,opacity:.35})
+    }else box(0,1.5,-.05,8,3,.1,0xafa99d)
     for(const side of [-1,1]){
       box(side*4.05,1.5,3.5,.1,3,7,0xb2b5ae);box(side*2.3,1.5,7.05,3.4,3,.1,0xafaca2)
       walls.line([X+side*4,Z],[X+side*4,Z+7],.001,Y,Y+3)
       walls.line([X+side*.6,Z+7],[X+side*4,Z+7],.001,Y,Y+3)
     }
     walls.line([X-4,Z],[X+4,Z],.001,Y,Y+3)
-    const terminal=walls.line([X-.19,Z+.044],[X+.19,Z+.044],.044,Y+.95,Y+1.69)
+    const terminal=hvac?undefined:walls.line([X-.19,Z+.044],[X+.19,Z+.044],.044,Y+.95,Y+1.69)
     if(mode==='glass')closure.line([X-.5,Z+.342],[X+.5,Z+.342],.004,Y,Y+2)
     if(mode==='glass'){
       box(0,1,.342,1,2,.008,0xc2d8db)
       Object.assign(surfaces.at(-1)!.material,{transparent:true,opacity:.26,roughness:.11})
     }
     const bulb=new PointLight(0xffe6c0,0,6)
-    bulb.position.set(X-1.6,Y+2.78,Z+1.6)
+    bulb.position.set(X+(hvac?1:-1.6),Y+2.78,Z+1.6)
     scene.add(new HemisphereLight(0xfffaf0,0xbfcbdc,1.15),bulb)
     const physics={walls,closure,current:{doors:[]},stairs:[],cameraLimit:(x:number,y:number,z:number,a:number,b:number,d:number,n:number)=>
       Math.min(n,b>0?(Y+2.9-y)/b:n),viewCast:()=>1,blocked:(x:number,y:number,z:number)=>[walls,closure].some(b=>b.blocked(x,y,z,.3,1.89))} as unknown as Physics
@@ -58,14 +67,16 @@ export function laboratory(ctx:Context){
     controls.clear()
     controls.arbitration={...original,service:resolver,edge(slot,down,control,device='keyboard'){
       if(down&&slot==='interact'&&!resolver.current().interact&&!clear(physics,{x:player.p.x,y:Y+1.62,z:player.p.z},point().aim))
-        work.request(player,point(),g.verb(key)!,g.stats().revision,++serial)
+        work.request(player,point(),point().verb()!,g.stats().revision,++serial)
       resolver.input({slot,down,device,control})
     },cancel:reason=>resolver.cancel(reason),present:()=>present()}
     const inventory=createInventory(undefined,()=>{},signal),damage=new DamageModel(),api=furniture(signal,{inventory,damage})
     const work=operator(ctx,api,resolver,physics,player,()=>now,e=>events.push(e),()=>mode==='miss'?.006:0)
-    const g=graph(initial('qa/panel',{electric:true,account:true,block:true,water:true,waterAccount:true,gas:true,gasAccount:true}))
+    const seed=initial('qa/panel',{electric:true,account:true,block:true,water:true,waterAccount:true,gas:true,gasAccount:true},mode==='strip'?['dry']:[])
+    if(hvac)seed.climate=climate(mode as System,[zone('dry',temp,key==='selector')],temp)
+    const g=graph(seed)
     const lights=homeLights(api,host.service,signal,()=>{},undefined,()=>now,inventory)
-    let panel:Panel,unit:Unit
+    let panel:Panel|Awaited<ReturnType<typeof suite>>,unit:Unit
     const point=()=>panel.controls.find(u=>u.key===key)!
     const tap={key:'qa/tap',kind:'sink',state:defaults()} as Station
     const devices=electronics(api,inventory,undefined,()=>{})
@@ -90,13 +101,13 @@ export function laboratory(ctx:Context){
       }
     }
     async function stage(){
-      panel=await mount(api,{terminal,id:'qa/panel',city:'Waterloo',level:1,owner:'household',permitted:['player','R'],xyz:[X,Y+.95,Z],scene,
+      panel=hvac?await suite(api,g,scene,signal,[X,Y,Z],key as Button,walls):await mount(api,{terminal,id:'qa/panel',city:'Waterloo',level:1,owner:'household',permitted:['player','R'],xyz:[X,Y+.95,Z],scene,
         route:()=>true,room:()=>({instance:'dry',support:{id:'wall',pose:{center:[0,0,0],rotation:[0,0,0,1]},ancestors:[],gap:p=>p[2]-Z},
           connected:true,obstacles:[],required:[key],route:()=>true})},g,signal)
       signal.throwIfAborted()
       panel.controls.forEach(work.add)
-      unit=await lights.attach({id:'qa/lamp',branch:'lights',city:'Waterloo',level:1,room:'dry',plate:[X-1.6,Y+1.27,Z],
-        dome:[X-1.6,Y+3,Z+1.6],owner:'household',permitted:['player'],power:true,scene,supported:()=>true,route:()=>true},signal)
+      unit=await lights.attach({id:'qa/lamp',branch:'lights',city:'Waterloo',level:1,room:'dry',plate:[X+(hvac?3:-1.6),Y+1.27,Z],
+        dome:[X+(hvac?1:-1.6),Y+3,Z+1.6],owner:'household',permitted:['player'],power:true,scene,supported:()=>true,route:()=>true},signal)
       signal.throwIfAborted()
       unit.commit('player')
       g.on(e=>changes.push(e))
@@ -107,8 +118,15 @@ export function laboratory(ctx:Context){
       pin();return record()
     }
     function pin(){
-      actor.p.teleport(point().aim.x,Y,Z+.572,0)
+      actor.p.teleport(point().aim.x,Y,point().aim.z+.46,0)
       cam.place(0,.23);scene.add(actor.body.group);actor.body.group.visible=true
+    }
+    let observing=false
+    function observe(){
+      observing=true
+      actor.p.teleport(X,Y,Z+3,0)
+      cam.place(0,.23)
+      return record()
     }
     function present(){
       const p=actor.p
@@ -128,6 +146,12 @@ export function laboratory(ctx:Context){
         function place(a:number,b:number){
           cam.place(a,b);cam.tick(0,actor.p,physics,true,false);c.updateMatrixWorld()
         }
+        if(observing){place(0,.23);return present()}
+        if(hvac){
+          place(0,.23)
+          c.lookAt(pos);c.updateMatrixWorld()
+          return present()
+        }
         for(const step of [.48,.24,.08,.025,.008,.003,.001,.0003]){
           const a=yaw,b=pitch
           for(const i of [-1,0,1])for(const j of [-1,0,1]){
@@ -144,13 +168,18 @@ export function laboratory(ctx:Context){
       if(panel.select(tier)!==0)throw Error('Unloaded detail')
       const saved=c.clone()
       try{
-        if(wide==='close'){c.position.set(X+.065,Y+1.32,Z+.426);c.lookAt(X,Y+1.32,Z);c.fov=102}
+        if(wide==='back'){c.position.set(X,Y+1.4,Z-3);c.lookAt(X,Y+1.15,Z);c.fov=55}
+        else if(wide==='close'&&hvac){
+          const p=point().aim,offset=key==='selector'?.85:key==='power'?1.1:key==='wheel'?.9:.22
+          c.position.set(X+.055,p.y+.03,p.z+offset);c.lookAt(X,p.y+(offset<.3?.026:0),p.z);c.fov=48
+          actor.body.group.visible=false
+        }else if(wide==='close'){c.position.set(X+.065,Y+1.32,Z+.426);c.lookAt(X,Y+1.32,Z);c.fov=102}
         else if(wide){c.position.set(X+2.8,Y+2.55,Z+5.8);c.lookAt(X,Y+1,Z+.6);c.fov=65}
         c.updateProjectionMatrix()
         bulb.intensity=unit.read().cd?14:0
         renderer.render(scene,c)
         return renderer.domElement.toDataURL().split(',')[1]
-      }finally{c.copy(saved);c.updateMatrixWorld()}
+      }finally{actor.body.group.visible=true;c.copy(saved);c.updateMatrixWorld()}
     }
     function stats(){
       return {now,winner:resolver.current().interact?.label,events,changes,router:!!records.get('router')?.load(),tv:!!records.get('full')?.load(),
@@ -158,14 +187,14 @@ export function laboratory(ctx:Context){
         lights:g.supply('lights'),outlets:g.supply('outlets'),state:g.read(),...g.stats()}
     }
     function source(k:Parameters<typeof g.setSource>[0],v:boolean,r?:number){return g.setSource(k,v,r??g.read().gates[k].revision+1)}
-    return {stage,stats,record,camera,aim:record,source,trace:()=>events.slice(),room:()=>[X,Y,Z],damage:g.damage,force:g.confirmed,
+    return {observe,impact,fitBay:(patch:Partial<Bay>)=>fitBay({...bay,...patch}),fault:g.fault,stage,stats,record,camera,aim:record,source,trace:()=>events.slice(),room:()=>[X,Y,Z],damage:g.damage,force:g.confirmed,
       draw:(length:number,bend:number,watts:number)=>g.route(length,bend,true)&&!!g.previewLoad('test','outlets',watts),
       drain:(v:boolean)=>tap.state.drain=v,
       actor(){
         resident??={id:'R',p:new Walker(),body:ctx.people.createBody(ctx.people.models[0],0).identify('utilities','R')}
         avatar.group.visible=false;actor=resident;pin();record()
       },
-      request:()=>work.request(actor,point(),g.verb(key)!,g.stats().revision,1),
+      request:()=>work.request(actor,point(),point().verb()!,g.stats().revision,1),
       advanceTo(ms:number){
         while(now<ms){
           const dt=Math.min(10,ms-now),input=controls.tick(dt/1000,cam)
@@ -196,7 +225,7 @@ export function laboratory(ctx:Context){
     force:(...args:Parameters<ReturnType<typeof run>['force']>)=>active().force(...args),
     draw:(...args:Parameters<ReturnType<typeof run>['draw']>)=>active().draw(...args),
     advanceTo:(ms:number)=>active().advanceTo(ms),checkpoint:()=>active().checkpoint(),reload:()=>active().reload(),
-    trace:()=>active().trace(),stats:()=>active().stats(),async stage(key:Key='lights',mode='normal'){
-    reset();current=run(key,mode);return current.stage()
+    trace:()=>active().trace(),stats:()=>active().stats(),async stage(key:Key|Button='lights',mode='normal',temp=20){
+    reset();current=run(key,mode,temp);return current.stage()
   },get active(){return current!}}
 }

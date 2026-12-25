@@ -6,7 +6,7 @@ import {once} from 'node:events'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const n=Number(process.argv[2]),out=resolve(process.argv[3])
-assert([0,1,2].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert([0,1,2,3,4,34].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
@@ -140,16 +140,16 @@ await withViewBuild(out,async root=>{
       assert(!returned.lit)
       assert.deepEqual(revisions,[5,5,6,7]);console.log('off revisions',revisions)
       await page.evaluate(()=>walk.furnitureQA.reset())
-      await trials(page)
+      for(const trial of n===34?[3,4]:[n])await trials(page,trial)
     }
     assert.deepEqual(errors,[])
     await page.context().close()
     }
   }finally{await browser?.close();server.kill()}
 })
-async function trials(page){
+async function trials(page,n){
   const call=(method,...args)=>page.evaluate(([method,args])=>walk.utilitiesQA.active[method](...args),[method,args])
-  const stage=(key,mode)=>page.evaluate(([key,mode])=>walk.utilitiesQA.stage(key,mode),[key,mode])
+  const stage=(...args)=>page.evaluate(args=>walk.utilitiesQA.stage(...args),args)
   const advance=ms=>call('advanceTo',ms)
   const records=[]
   async function take(name,ms){
@@ -162,12 +162,82 @@ async function trials(page){
         if(q.camera(r,false,tier)!==follow||q.camera(r,true,tier)!==wide)throw Error('Panel detail changed')
       }
       return [q.stats(),follow,wide,q.camera(r,'close')]
-    },name==='tap0'||name==='tap550')
+    },name==='tap0'||name==='tap550'||n>=3)
     for(const [view,bytes] of Object.entries({follow,wide,close}))writeFileSync(join(out,name+'-'+view+'.png'),Buffer.from(bytes,'base64'))
     records.push({name,...s})
-    writeFileSync(join(out,'trace.json'),JSON.stringify(records,null,2))
+    writeFileSync(join(out,'trace'+(n>=3?n:'')+'.json'),JSON.stringify(records,null,2))
     console.log(name,s.now,s.winner,s.lamp.cd,s.watts,s.events.map(e=>[e.event,e.time,e.detail]))
     return s
+  }
+  if(n===3||n===4){
+    async function tap(model,key,temperature,tag){
+      console.log('stage',tag,await stage(key,model,temperature))
+      await take(tag+'-0',0)
+      await advance(100);await page.keyboard.down('e');await advance(150);await page.keyboard.up('e')
+      const before=await advance(549)
+      assert(!before.events.some(e=>e.event==='commit'))
+      const result=await take(tag+'-550',550)
+      assert.deepEqual(result.events.filter(e=>e.event==='commit').map(e=>e.time),[550])
+      const end=await take(tag+'-700',700)
+      assert.equal(end.events.at(-1).event,'finish')
+      return result
+    }
+    if(n===3){
+      const z=s=>s.state.climate.zones[0]
+      for(const t of [20,22.5,23,21.5]){
+        const r=await tap('furnace','plus',t,'raise'+t)
+        assert.equal(z(r).target,22);assert.equal(r.watts,t<=21.5?500:0)
+        assert.equal(records.at(-3).watts,t===20?500:0)
+        if(t===20){
+          const m=await take('minute',60000)
+          assert.equal(z(m).temperature,20.1);assert.equal(m.state.energy,'30000000')
+        }
+        if(t===21.5){
+          await call('fault','dry','return',true)
+          assert.equal((await take('broken',700)).watts,0)
+        }
+      }
+      for(const at of [200,551]){
+        await stage('plus','furnace')
+        await advance(100);await page.keyboard.down('e');await advance(150);await page.keyboard.up('e')
+        await advance(at);await page.keyboard.down('w');await advance(at+50);await page.keyboard.up('w')
+        await call('checkpoint');await call('reload')
+        const stopped=await take('cancel'+at,800)
+        assert.equal(stopped.events.at(-1).event,'cancel')
+        assert.equal(z(stopped).target,at===200?21:22)
+      }
+      for(const model of ['strip','boiler']){
+        await stage('plus',model);await call('observe')
+        const watts=model==='strip'?1000:150
+        assert.equal((await take(model+'-0',0)).watts,watts)
+        for(const [ms,kind,on,w] of [[700,'electric',false,0],[800,'electric',true,watts],[900,'gas',false,model==='strip'?watts:0]]){
+          await advance(ms);await call('source',kind,on)
+          assert.equal((await take(model+ms,ms)).watts,w)
+        }
+      }
+      for(const [m,k] of [['boiler','wheel'],['furnace','power'],['boiler','power']])
+        assert.equal((await tap(m,k,20,m+k)).watts,0)
+    }else{
+      const r=await tap('strip','selector',24,'cool')
+      assert.equal(r.watts,455)
+      await call('checkpoint');await call('reload')
+      const m=await take('cooled',60550)
+      assert.equal(m.state.energy,'27300000')
+      assert(Math.abs(m.state.climate.zones[0].temperature-23.9009167)<.0001)
+      const png=await page.evaluate(()=>walk.utilitiesQA.active.camera(walk.renderer,'back'))
+      writeFileSync(join(out,'rear.png'),Buffer.from(png,'base64'))
+      await stage('selector','strip',24);await call('observe');await advance(100)
+      for(const width of [584,585,800,914,915]){
+        const f=await call('fitBay',{width})
+        assert.equal(f?.wing,width>=585&&width<=914?(width-407)/2:undefined)
+      }
+      for(const p of [{sliding:false},{escape:true},{clear:false},{lead:2001}])assert(!await call('fitBay',p))
+      const impact=await call('impact')
+      console.log(impact)
+      assert.deepEqual(impact.position,[0,1.1525,-.097]);assert.equal(impact.pairs.length,1)
+    }
+    await page.evaluate(()=>walk.utilitiesQA.reset())
+    return
   }
   if(n!==2)for(const mode of ['tap','hold','touch','resident','interrupt','loss','glass','miss','after']){
     await stage('lights',mode)

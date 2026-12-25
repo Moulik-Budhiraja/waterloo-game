@@ -89,7 +89,8 @@ export async function mount(api:Furniture,t:Ticket,g:Graph,signal:AbortSignal){
     t.scene.add(loaded.scene,batch.mesh)
     // Keep the full mesh whenever a requested tier lacks certified visual parity.
     const select=(wanted:number)=>model.definition.asset.levels[wanted]?.eligible?wanted:0
-    return {h,release,paint,select,controls:controls.map(({id,x,y})=>({key:id,control:h.id,t,g,
+    return {h,release,paint,select,controls:controls.map(({id,x,y})=>({key:id,control:h.id,t,g,feet:t.xyz[1]-.95,width:.028,height:.024,
+      revision:()=>g.stats().revision,verb:()=>g.verb(id),apply:(r:number)=>g.operate(id,r),allowed:(actor:string)=>t.route(actor,id),
       aim:{x:t.xyz[0]+x,y:t.xyz[1]+y,z:t.xyz[2]+.112},paint}))}
   }catch(e){release();throw e}
 }

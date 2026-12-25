@@ -1,3 +1,4 @@
+import {adjust,integrate,label,settle,valid,watts,type Button,type Climate,type Fault} from './climate.ts'
 export const family='home-utilities-and-hvac'
 export const ratings={main:24000,lights:1800,outlets:1800,plant:1800,tank:7200,pump:1800,cooler:1800}
 export type Key=keyof typeof ratings|`strip/${string}`
@@ -10,7 +11,7 @@ type Port=Key|'water'|'gas'
 type Switch={position:'open'|'closed'|'tripped',fault:boolean,wet:boolean,broken:boolean}
 type Feed={available:boolean,revision:number}
 type Load={port:Key,watts:number}
-export type State={id:string,revision:number,time:number,energy:string,mainFailed:boolean,
+export type State={climate?:Climate,id:string,revision:number,time:number,energy:string,mainFailed:boolean,
   gates:Record<Gate,Feed>,switches:Record<Key,Switch>,loads:Record<string,Load>,losses:Record<string,number>}
 const natural=(n:number)=>Number.isSafeInteger(n)&&n>=0
 export function accepts(v:unknown):v is State[]{
@@ -18,7 +19,7 @@ export function accepts(v:unknown):v is State[]{
     typeof s?.id==='string'&&s.id&&natural(s.time)&&natural(s.revision)&&s.revision>0&&typeof s.mainFailed==='boolean'&&
     typeof s.energy==='string'&&/^\d+$/.test(s.energy)&&gates.every(k=>typeof s.gates?.[k]?.available==='boolean'&&natural(s.gates[k].revision))&&
     s.switches&&keys.every(k=>Object.hasOwn(s.switches,k))&&Object.keys(s.switches).every(key=>{const b=s.switches[key as Key];if(!validKey(key))return false;return b&&['open','closed','tripped'].includes(b.position)&&[b.wet,b.broken,b.fault].every(x=>typeof x==='boolean')})&&
-    s.loads&&s.losses&&!Array.isArray(s.loads)&&!Array.isArray(s.losses)&&
+    (s.climate===undefined||valid(s.climate,s.switches))&&s.loads&&s.losses&&!Array.isArray(s.loads)&&!Array.isArray(s.losses)&&
     Object.values(s.losses).every(n=>natural(n)&&n<=s.revision)&&Object.entries(s.loads).every(([id,l])=>
       id&&!(id in Object.prototype)&&l&&l.port!=='main'&&Object.hasOwn(s.switches,l.port)&&natural(l.watts)))
 }
@@ -45,22 +46,32 @@ export function graph(seed:State,checkpoint=()=>{}){
     if(k==='gas')return gate(k)&&gate('gasAccount')
     return upstream()&&closed('main')&&closed(k)
   }
-  const demand=(k:Key,except='',loads=s.loads)=>Object.entries(loads).reduce((n,[id,l])=>n+(id!==except&&l.port===k?l.watts:0),0)
+  let plant=0
+  function refresh(){plant=s.climate?settle(s.climate,supply):0}
+  refresh()
+  const demand=(k:Key,except='',loads=s.loads)=>(s.climate?watts(s.climate,k,plant):0)+Object.entries(loads).reduce((n,[id,l])=>n+(id!==except&&l.port===k?l.watts:0),0)
   const total=()=>branches.reduce((n,k)=>n+(closed(k)?demand(k):0),0)
   function advance(time:number){
     if(!natural(time)||time<s.time)throw Error('Invalid utility time')
-    if(supply('main'))s.energy=String(BigInt(s.energy)+BigInt(total())*BigInt(time-s.time))
-    s.time=time
+    while(time>s.time){
+      const dt=Math.min(time-s.time,s.climate?60000-s.climate.elapsed:Infinity)
+      if(supply('main'))s.energy=String(BigInt(s.energy)+BigInt(total())*BigInt(dt))
+      s.time+=dt
+      if(s.climate){
+        integrate(s.climate,dt)
+        if(!s.climate.elapsed)change('temperature',refresh)
+      }
+    }
   }
   function change(cause:string,apply:()=>void){
     if(publishing){queue.push(()=>change(cause,apply));return}
     const before=ports.map(supply),old=s.revision
-    apply()
+    apply();refresh()
     for(const k of [...branches,'main'] as Key[]){
       const b=s.switches[k]
       if(closed(k)&&(b.fault||b.wet||supply(k)&&(k==='main'?total():demand(k))>rating(k)))b.position='tripped'
     }
-    s.revision++
+    refresh();s.revision++
     const changes=ports.filter((k,i)=>before[i]!==supply(k)).sort()
     for(const k of changes)if(!supply(k))s.losses[k]=s.revision
     publishing=true
@@ -116,7 +127,32 @@ export function graph(seed:State,checkpoint=()=>{}){
     }
     clients.set(id,disconnect);return disconnect
   }
-  return {observe(f:()=>void){updates.add(f);return ()=>{updates.delete(f)}},advance,supply,setSource,verb,operate,previewLoad,commitLoad,on,connect,
+  function control(room:string){
+    const find=()=>s.climate?.zones.find(z=>z.id===room)
+    function verb(k:Button){const z=find();return z&&label(s.climate!,z,k)}
+    return {verb,stats:()=>({revision:s.revision}),operate(k:Button,revision:number){
+      if(revision!==s.revision||!verb(k))return false
+      change(k,()=>adjust(s.climate!,find()!,k));return true
+    }}
+  }
+  function outdoor(value:number){
+    if(!Number.isFinite(value)||!s.climate||s.climate.outdoor===value)return
+    change('outdoor',()=>{s.climate!.outdoor=value})
+  }
+  function fault(room:string,part:Fault,failed:boolean){
+    const z=s.climate?.zones.find(a=>a.id===room)
+    if(!z||z.failed.includes(part)===failed)return
+    change(part,()=>{
+      if(failed)z.failed.push(part)
+      else{
+        z.failed=z.failed.filter(f=>f!==part)
+        if(part==='cooler')z.selector=false
+        else if(s.climate!.system==='strip')z.enabled=false
+        else s.climate!.enabled=false
+      }
+    })
+  }
+  return {control,fault,outdoor,observe(f:()=>void){updates.add(f);return ()=>{updates.delete(f)}},advance,supply,setSource,verb,operate,previewLoad,commitLoad,on,connect,
     route:(length:number,bend:number,approved:boolean)=>approved&&natural(length)&&length>=bend&&length<=2000&&Number.isFinite(bend)&&bend>=25,
     confirmed(loads:State['loads']){
       if(!accepts([{...s,loads}]))return false
@@ -134,8 +170,8 @@ export function graph(seed:State,checkpoint=()=>{}){
       })
     },
     read:()=>structuredClone(s),restore(next:State){
-      if(!accepts([next])||next.id!==s.id)throw Error('Invalid service snapshot')
-      s=structuredClone(next)
+      if(!accepts([next])||next.id!==s.id||Object.keys(next.switches).length!==branches.length+1||branches.some(k=>!Object.hasOwn(next.switches,k)))throw Error('Invalid service snapshot')
+      s=structuredClone(next);refresh();for(const f of updates)f()
     },stats:()=>({watts:supply('main')?total():0,clients:clients.size,revision:s.revision,time:s.time})}
 }
 export type Graph=ReturnType<typeof graph>
