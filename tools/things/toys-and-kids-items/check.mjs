@@ -8,10 +8,10 @@ import {join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {createServer} from 'node:net'
-assert.equal(process.argv[process.argv.indexOf('--case')+1],'1')
-const out=resolve(process.argv[process.argv.indexOf('--out')+1])
-assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
-mkdirSync(out,{recursive:true})
+const cases=process.argv[process.argv.indexOf('--case')+1].split(',').map(Number);assert(cases.every(n=>[1,2,3,4,5].includes(n)))
+const base=resolve(process.argv[process.argv.indexOf('--out')+1])
+assert(base!==process.cwd()&&!base.startsWith(process.cwd()+sep))
+mkdirSync(base,{recursive:true})
 const socket=createServer()
 await new Promise(r=>socket.listen(0,'127.0.0.1',r))
 const url='http://127.0.0.1:'+socket.address().port+'/?qa'
@@ -20,12 +20,12 @@ const {blocks}=JSON.parse(readFileSync('public/assets/campus.json'))
 const {outputFiles}=await build({
   entryPoints:{main:'src/main.ts','assets/things/ambient-light-and-occlusion/worker':'src/things/ambient-light-and-occlusion/worker.ts'},
   define:{__WIND_HEIGHTS__:JSON.stringify(blocks.map(b=>b.ref||b.shop||b.visit||b.h>=12?null:[b.id,b.base,b.h,...b.holes??[]]))},
-  write:false,outdir:out,plugins:[catalogPlugin(),{name:'kids-qa',setup(b){
+  write:false,outdir:base,plugins:[catalogPlugin(),{name:'kids-qa',setup(b){
     b.onLoad({filter:/\/src\/main\.ts$/},({path})=>({loader:'ts',contents:readFileSync(path,'utf8')+"\nimport '../tools/things/toys-and-kids-items/qa.mjs'"}))
   }}],preserveSymlinks:true,bundle:true,minify:true,
   external:['/assets/*'],target:['es2022','safari16'],format:'esm'
 })
-const scratch=mkdtempSync(join(out,'kids-'))
+const scratch=mkdtempSync(join(base,'kids-'))
 let browser
 try{
   for(const name of ['world-streaming','navigation']){
@@ -33,8 +33,11 @@ try{
     pack(scratch)
   }
   console.log("Waiting for Chrome")
-  browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+  browser=await chromium.launch({channel:'chrome',headless:true,timeout:180000,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
   console.log("Chrome ready")
+  for(const n of cases){
+  const out=cases.length===1?base:join(base,'case'+n)
+  mkdirSync(out,{recursive:true})
   const runs=[]
   {
     const kind='chair'
@@ -48,7 +51,7 @@ try{
     await page.route('**/*',r=>{
       const u=new URL(r.request().url()),path=u.pathname
       if(u.origin!==new URL(url).origin||path.includes('..'))return r.abort()
-      const item=outputFiles.find(f=>f.path===out+path)
+      const item=outputFiles.find(f=>f.path===base+path)
       if(item)return r.fulfill({body:Buffer.from(item.contents),contentType:path.endsWith('.css')?'text/css':'text/javascript'})
       if(path==='/')return r.fulfill({path:'index.html',contentType:'text/html'})
       const match=path.match(/^\/assets\/([a-z-]+)-(\d+)\.woff2$/)
@@ -171,7 +174,18 @@ try{
     assert.equal(audit.models.length,32)
     assert(audit.eye.every((x,i)=>Math.abs(x-[-383.615279,6.159057,81.095370][i])<.001))
     const evidence=[]
-    for(const [index,model] of audit.models.entries())for(let palette=0;palette<4;palette++){
+    if(n!==1){
+      const {result,stages}=await page.evaluate(n=>window.kidsQA.trials(n),n)
+      evidence.push({result,stages})
+      const seen=new Map()
+      for(const s of stages){
+        const id=JSON.stringify({...s,name:undefined})
+        const frames=seen.get(id)??await page.evaluate(s=>window.kidsQA.renderStage(s),s)
+        seen.set(id,frames)
+        for(const [view,png] of Object.entries(frames))writeFileSync(join(out,s.name+'-'+view+'.png'),Buffer.from(png,'base64'))
+        console.log(s.name)
+      }
+    }else for(const [index,model] of audit.models.entries())for(let palette=0;palette<4;palette++){
       const name=model+'-'+palette
       const {frames,receipt}=await page.evaluate(async({index,palette})=>{
         const q=window.kidsQA
@@ -201,5 +215,6 @@ try{
     for(const [marker,ms] of interrupt?[['cancel',210]]:[['contact',650],['commit',650],['finish',850],['vacated',1350]]){
       assert.equal(events.find(e=>e.event===marker)?.time,ms)
     }
+  }
   }
 }finally{await browser?.close();rmSync(scratch,{recursive:true,force:true})}

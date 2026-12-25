@@ -1,3 +1,4 @@
+import {trials,renderStage} from "./views.mjs"
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {collections,fixture,origin,seat,canLift} from '../../../src/things/toys-and-kids-items/index.ts'
@@ -47,7 +48,7 @@ if(location.hostname==='127.0.0.1'&&location.search==='?qa')window.kidsQA=async(
    child:!!seat(def,fit,e),adult:!!seat(def,fit,{...e,profile:'adult'}),cost:service.cost(def),
    calls:active.group.children.length,parts:[...active.ranges]}
  }
- return window.kidsQA={reset,draw,evidence,advance(ms){now=ms},audit:()=>({models:rows.map(d=>d.asset.model),materials:materials.stats(),eye:normal.position.clone().add(center).toArray(),fov:normal.fov}),
+ return window.kidsQA={trials:n=>trials(n,service),renderStage:s=>renderStage(s,{scene,student,service,materials,camera,normal,renderer}),reset,draw,evidence,advance(ms){now=ms},audit:()=>({models:rows.map(d=>d.asset.model),materials:materials.stats(),eye:normal.position.clone().add(center).toArray(),fov:normal.fov}),
   async stage(index,palette){
    reset();now=100;def=rows[index]
    loaded=await service.load(def)

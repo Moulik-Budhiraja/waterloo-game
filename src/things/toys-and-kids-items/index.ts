@@ -1,3 +1,8 @@
+import {propose,type Programme,type Context,provider} from './household.ts'
+import {transfers} from './transfer.ts'
+import {itemId} from '../inventory-and-ownership/index.ts'
+import type {Placement,Providers} from '../furniture-asset-contract/index.ts'
+import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {define,fit,type Furniture,type Extension,type Definition,type Pose,type Room,type Vec} from '../furniture-asset-contract/index.ts'
 import {readAsset,loadLevel,costFor} from '../asset-pipeline/index.ts'
 import {bin,freeze} from '../inventory-and-ownership/graph.ts'
@@ -71,8 +76,34 @@ export function eligible(key:string,age:number){
 }
 export function collection(owner:Furniture,inventory:Inventory,signal:AbortSignal){
  let rows:Definition[]=[]
+ const listeners=new Set<(event:object)=>void>()
+ const handles=new Map<string,()=>void>()
+ let generation=0
+ function emit(event:object){
+  for(const fn of [...listeners])try{fn(freeze(event))}catch{/* independent observers */}
+ }
+ async function attach(def:Definition,p:Placement,pending:Promise<Providers&{release:()=>void}>){
+  const id=itemId(p.provider,p.key,p.issue),current=generation
+  const h=await pending
+  try{
+   signal.throwIfAborted()
+   if(current!==generation)throw new DOMException('Stopped','AbortError')
+   if(!inventory.get(id))throw Error('unissued')
+   const handle=owner.bind(def,p,h)
+   const off=owner.subscribe({id},e=>emit({...e,generation:current,state:'changed'}))
+   function release(){
+    if(handles.get(id)!==release)return
+    handle.release();off();handles.delete(id);h.release()
+    emit({id,generation:current,state:'removed'})
+   }
+   handles.set(id,release)
+   emit({id,generation:current,state:'ready',revision:inventory.get(id)?.revision})
+   return {...handle,release}
+  }catch(e){h.release();if(current===generation&&!signal.aborted)emit({id,state:'unavailable',generation:current});throw e}
+ }
  let pending:Promise<Definition[]>|undefined
  async function prepare(){
+  const start=generation
   const all=await Promise.all(models.flatMap(k=>[0,1].map(async style=>{
    const model=k+'-'+style
    const response=await fetch('/assets/things/toys-and-kids-items/'+model+'/manifest.json',{signal})
@@ -83,11 +114,28 @@ export function collection(owner:Furniture,inventory:Inventory,signal:AbortSigna
    return a
   })))
   signal.throwIfAborted()
+  if(start!==generation)throw new DOMException("Stopped","AbortError")
   rows=freeze(all.map(a=>accepted(a,owner)).sort((a,b)=>a.key.localeCompare(b.key)))
   return rows
  }
  return {
-  ready:()=>pending??=prepare().catch(e=>{pending=undefined;throw e}),
+  ready(){
+   const current=generation
+   return pending??=prepare().catch(e=>{if(generation===current)pending=undefined;throw e})
+  },
+  attach,
+  transfers:(activity:PlayerActivity)=>transfers(inventory,owner,activity,signal),
+  propose(p:Programme,c:Context){signal.throwIfAborted();return propose(rows,p,c)},
+  read(id:string,observer:string){
+   if(!inventory.get(id)||!inventory.byProvider(provider).some(v=>v.id===id))return
+   return handles.has(id)?owner.read(id,observer):inventory.view(observer,id)
+  },
+  on(fn:(event:object)=>void){listeners.add(fn);return ()=>{listeners.delete(fn)}},
+  audit(city:string){
+   const stock=inventory.byProvider(provider).filter(v=>'city' in v.root&&v.root.city===city)
+   return freeze({city,source:provider,installed:stock.filter(v=>handles.has(v.id)).length,
+    issued:stock.length,roles:stock.map(v=>v.def.kind).sort()})
+  },
   catalogue(role?:string,age?:number){
    signal.throwIfAborted()
    return freeze(rows.filter(d=>{const k=(d.asset as Model).kids.key
@@ -99,7 +147,7 @@ export function collection(owner:Furniture,inventory:Inventory,signal:AbortSigna
   },
   fit:owner.fit,inventory,control:stroller(.48),load:(d:Definition,level=0)=>loadLevel(d.asset,d.data.variant,level,signal),
   cost:(d:Definition,level=0)=>costFor(d.asset,d.data.variant,level,{instance:d.key},1),
-  clear(){rows=[];pending=undefined}
+  clear(){generation++;for(const release of [...handles.values()].reverse())release();listeners.clear();rows=[];pending=undefined}
  }
 }
 export type KidsItems=ReturnType<typeof collection>
