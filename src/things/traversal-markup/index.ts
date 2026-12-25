@@ -181,3 +181,5 @@ export function extract(input:Profile,revision:string,layers:Correction[][]=[]){
   return marks.sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0)
 }
 function normal(g:number){const n=Math.hypot(1,g);return [0,1/n,g/n]}
+
+export type {TraversalService,Binding,Contact,Search,Actor,Change} from './service.ts'

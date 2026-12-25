@@ -34,3 +34,45 @@ A complete socket set replaces the whole seat row. Keep the frame clearance shap
 The court recipe reads the asset manifest, original full-detail GLB, Blender dimensions and ArtsFurniture layout. The Porter recipe uses porter-plan dimensions and mirrors rail centres and trim boxes in porter-skin. The walking ramp has no tread profile. Case 4 shows the independent authored geometry examples, including an inferred rail using the Porter section. It has no house assignment.
 
 The QA adapter only runs on local capture pages. A private browser and ephemeral port isolate each run. The driver uses prepare's result directly so it does not call unrelated adapters that expect their own scene setup. Each operation group runs on the frozen clock, compares browser and offline outputs, then records both projections. The fixture owner adds no scene objects, world bodies, saves or actions.
+
+## Live contact queries
+
+Declare traversal-markup in the consuming Thing's requires list. Use the type
+export from src/things/traversal-markup/index.ts. The service uses numeric
+physics levels, with 0 for outdoors. The initial providers cover the two Arts
+furniture collections (court, Tatham and South Campus Hall) and the Porter
+approach. Await readiness in setup or QA. During play read unavailable keys
+synchronously and let the existing controller continue.
+
+```ts
+const service = ctx.get<TraversalService>('traversal-markup')
+await service.ready(0)
+const {marks, unavailable} = service.query({
+  bounds: [[14, 5, 66], [18, 7, 70]], origin: [17, 6, 67], level: 0, kinds: ['seat']
+})
+```
+
+Each contact has a world point and a local mark. Surface returns an array
+because a single tread has three patches. Support probes use actual board
+intervals and return the walking height separately. A sitting footprint can
+span a drainage gap. The approach path contains successive world foot
+positions after the actor's current feet. Omit it for geometry only, or pass
+an empty array for a stationary probe. Pass required support samples, actual
+hand origins and any carried envelope for the intended action. Recheck the
+returned result immediately before commitment. The service never reserves
+a seat or changes the controller. A blocked controller proxy is reported
+separately from an obstruction in the detailed frame or trim.
+
+Bind a rigid placement with one or more pre-split patches. With a physics
+handle, pose is the local offset from the body at registration. Keep the
+handle for updates and release. The owner supplies occupancy and active
+state. Retire the handle on separation and bind a fresh validated part after
+replacement. Stop and level unload invalidate the current readers. No save
+payload is involved.
+
+Run cases 5 through 7 with the same check.mjs command above. Case 5 also
+reloads from cleared local storage. Case 6 reads the live treads and runs
+fixed obstacles in a private PhysicsService. Case 7 controls completion and
+failure of private family transports. The capture driver repeats the isolated
+trials for each named operation group. The adjacent service.test.mjs covers
+movement, occlusion across levels, reentrant removal and ignored aborts.

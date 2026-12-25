@@ -1,3 +1,4 @@
+import {edited} from './things/traversal-markup/bridge.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -183,6 +184,7 @@ export class ArtsFurniture{
     for(const b of f.barriers)b.top=f.present?top:-Infinity
     f.seats.forEach((s,i)=>{s.y=sit?f.y+(f.matrix.elements[1]/Math.hypot(f.matrix.elements[0],f.matrix.elements[2]))*places[i]:-1e4})
     this.dirty=true
+    edited(f)
     return true
   }
   // A loose copy in the same place for knocks or breakage. Each mesh carries

@@ -1,3 +1,4 @@
+import {verifyLive} from './live.mjs'
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -84,7 +85,7 @@ await withViewBuild(out,async root=>{
           c.updateProjectionMatrix();c.updateMatrixWorld();walk.render()
         }finally{c.copy(old);c.updateMatrixWorld()}
       },{eye,target})
-      async function pair(label,tick){
+      async function pair(label,tick,refs=baseline,save=false){
         for(const wide of [false,true]){
           const row=await page.evaluate(({eye,target,wide})=>{
             const w=walk,c=w.chase.camera,old=c.clone()
@@ -111,9 +112,9 @@ await withViewBuild(out,async root=>{
           const file=label+(wide?'-wide':'-close')
           writeFileSync(resolve(out,file+'.jpg'),canvas.toBuffer('image/jpeg',94))
           let delta=0
-          if(label==='before')baseline[+wide]={pixels,first}
+          if(label==='before'||save)refs[+wide]={pixels,first}
           else{
-            const ref=baseline[+wide]
+            const ref=refs[+wide]
             assert.deepEqual(first,ref.first)
             for(let i=0;i<pixels.length;i++)delta=Math.max(delta,Math.abs(pixels[i]-ref.pixels[i]))
             assert(delta<=1,'pixel delta '+delta)
@@ -122,7 +123,7 @@ await withViewBuild(out,async root=>{
         }
       }
       await pair('before',0)
-      let tick=2
+      let tick=2,initial
       for(const op of operations){
         const obs=await page.evaluate(async ({op,n,place,tick})=>{
           const id='traversal-markup'
@@ -132,12 +133,39 @@ await withViewBuild(out,async root=>{
           return prepared[id]
         },{op,n,place,tick})
         assert.equal(obs.operation,op.operation)
+        if(n>=5){
+          initial??=structuredClone(obs.result)
+          verifyLive(n,obs.result,initial)
+          if(n===5)delete obs.result.other
+        }else{
         const expected={marks:op.profiles.map(p=>extract(p,p.source,op.layers)),examples:op.examples.map(authored)}
         assert.deepEqual(obs.result,JSON.parse(JSON.stringify(expected)))
+        }
         records.push(obs)
-        await pair(op.operation,tick++)
+        if(['strip','absent'].includes(op.operation)){
+          const refs=[]
+          await pair(op.operation+'-owner',tick,refs,true)
+          if(op.operation==='strip')for(const i of [0,1])assert.equal(baseline[i].first[1]-refs[i].first[1],560)
+          await pair(op.operation,tick++,refs)
+        }else await pair(op.operation,tick++)
       }
       await page.evaluate(()=>capture.dispose())
+      if(n===5){
+        await page.evaluate(()=>localStorage.clear())
+        await page.reload({waitUntil:'domcontentloaded'})
+        await page.waitForFunction(()=>window.walk&&walk.things.ready&&walk.avatar.body&&document.body.classList.contains('ready'))
+        const reload=await page.evaluate(async pose=>{
+          walk.freeze()
+          await walk.go(...pose);walk.update(0,true)
+          return (await capture.prepare({'traversal-markup':{case:5,operation:'reload'}},17))['traversal-markup'].result
+        },pose)
+        verifyLive(n,reload,initial)
+        assert.equal(reload.sockets,3)
+        assert.equal(reload.id,initial.id)
+        delete reload.other
+        records.push({reload})
+        await page.evaluate(()=>capture.dispose())
+      }
       break
     }
     for(const setup of records.filter(r=>r.date)){
