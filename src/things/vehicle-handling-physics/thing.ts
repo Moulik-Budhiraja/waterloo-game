@@ -7,9 +7,9 @@ import {rows,register,rowFor,lookup,properties} from './rows.ts'
 import {centre} from '../physics-and-ragdoll/wheels.ts'
 import type {WheelModel} from '../physics-and-ragdoll/cars.ts'
 import type {Car} from '../../stalls.ts'
-import {attitude,initial,requested} from './model.ts'
+import {attitude,initial,requested,solve} from './model.ts'
 
-export function playerWheels(current:()=>Car|undefined):WheelModel{
+export function playerWheels(current:()=>Car|undefined,braking=()=>false):WheelModel{
   const fitted=new WeakMap<Parameters<WheelModel>[0],ReturnType<typeof initial>>()
   return (b,sample,request,car)=>{
     let state=fitted.get(b)
@@ -25,6 +25,8 @@ export function playerWheels(current:()=>Car|undefined):WheelModel{
     steering.set(car.matrix,state)
     const speed=b.v.dot(new Vector3(0,0,-1).applyQuaternion(b.q))
     const right=driverInput.get(car)??(speed?-request.yaw*(1+.0045*speed**2)/(speed*family(car).steer):0)
+    // Cars still owns pedal direction and the exit latch until the input milestone.
+    if(car===current()&&braking())return solve(r,props.centre,state,b,sample,{brake:1,steer:right})
     return requested(r,props.centre,state,b,sample,request,undefined,car===current()?right:0)
   }
 }
@@ -35,7 +37,7 @@ export default {
     if(typeof location!=='undefined'&&['127.0.0.1','localhost'].includes(location.hostname)&&
       new URLSearchParams(location.search).has('qa'))await setupLab(ctx)
     const cars=ctx.physics.bodies?.cars
-    if(cars)ctx.onCleanup(cars.useWheels(playerWheels(()=>ctx.city.drive.car)))
+    if(cars)ctx.onCleanup(cars.useWheels(playerWheels(()=>ctx.city.drive.car,()=>!!ctx.city.drive.moving?.brake)))
     return {service:{rows,register,rowFor,attitude}}
   }
 } satisfies Thing

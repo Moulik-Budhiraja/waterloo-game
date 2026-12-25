@@ -25,7 +25,7 @@ export function initial(r:HandlingRow,speed:number){
   let gear=1
   while(gear<r.gears.length&&Math.abs(speed)*r.final*r.gears[gear-1]*30/(Math.PI*r.R)>.97*r.redline)gear++
   return {gear,rpm:Math.max(r.idle,Math.abs(speed)*r.final*r.gears[gear-1]*30/(Math.PI*r.R)),shifting:0,
-    steerAngle:0,rack:0,held:false,airborne:false,slideAngle:0,throttle:0,brake:1,hand:0,speed,
+    steerAngle:0,rack:0,still:0,held:false,airborne:false,slideAngle:0,throttle:0,brake:1,hand:0,speed,
     wheels:Array.from({length:4},()=>({load:0,z:0,landing:false,slip:0,slipAlong:0,slipAcross:0,omega:speed/r.R,
       surface:1,point:[0,0,0] as Vec,locked:false}))}
 }
@@ -72,7 +72,9 @@ function suspension(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,surface:Su
     // wheel extends past neutral. Ordinary bumps retain the row damping.
     if(w.z>=r.bump-1e-8&&u>0)w.landing=true
     if(w.landing&&w.z<0&&u>=0&&Math.abs(w.z)<.001)w.landing=false
-    const damping=2*Math.sqrt(k*mc)*(w.landing&&w.z<0&&u>=0?1:r.ζ*(u>0?.8:1.2))
+    // Settle the pitch rebound as the brakes bring the wheels to rest.
+    const dampingRatio=s.brake&&!w.landing?Math.max(r.ζ,s.held?.72:.46):r.ζ
+    const damping=2*Math.sqrt(k*mc)*(w.landing&&w.z<0&&u>=0?1:dampingRatio*(u>0?.8:1.2))
     const n=mc*g+k*w.z+damping*u+bar*(front?.58:.42)*(w.z-s.wheels[i^1].z)+stop
     w.load=clamp(n,0,5*mc*g)
     if(w.z>=r.bump-1e-8&&u>0)w.load=Math.max(w.load,Math.min(12*mc*g,u*mc/dt))
@@ -103,6 +105,7 @@ function capacity(r:HandlingRow,{w,front,mc}:NonNullable<ReturnType<typeof suspe
 
 // The longitudinal request remains until the drivetrain takes over.
 export function requested(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,request:Request,surface=dry,steer=0){
+  s.brake=0;s.still=0
   const contacts=suspension(r,cg,s,b,sample,surface)
   const forward=new V(0,0,-1).applyQuaternion(b.q),right=new V(1,0,0).applyQuaternion(b.q)
   const speed=b.v.dot(forward)
@@ -163,17 +166,41 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
   s.rpm=Math.max(launch,wheelRPM)
   const converter=1+(r.conv-1)*Math.max(0,1-wheelRPM/Math.max(1,launch))
   const torque=s.shifting||r.gov&&v*3.6>=r.gov?0:s.throttle*power(r,s.rpm)*converter*ratio*r.eff
-  const samples=suspension(r,cg,s,b,sample,surface).map((contact,i):WheelInput=>{
+  const contacts=suspension(r,cg,s,b,sample,surface)
+  const normalSum=new V()
+  let loaded=0
+  for(const c of contacts)if(c?.w.load){
+    normalSum.addScaledVector(c.hit.normal,c.w.load)
+    loaded++
+  }
+  const flat=Math.hypot(normalSum.x,normalSum.z)<.03*normalSum.y
+  const resting=!guide&&loaded>=3&&pedal<.05&&(s.brake>0||s.hand>0||flat)&&b.v.length()<.15&&b.w.length()<.15
+  s.still=resting?Math.min(12,s.still+1):0
+  s.held=s.still===12
+  const external=new V()
+  if(s.held)for(const load of b.loads)if(load.point)external.add(load.v)
+  const samples=contacts.map((contact,i):WheelInput=>{
+    s.wheels[i].locked=false
     if(!contact)return null
     const {hit,vel,mc,front,w}=contact,{normal,support,part}=hit
     const a=front?s.steerAngle:0
     const along=forward.clone().multiplyScalar(Math.cos(a)).addScaledVector(right,Math.sin(a)).projectOnPlane(normal).normalize()
     const across=along.clone().cross(normal),vl=vel.dot(along),vs=vel.dot(across),V0=Math.max(3,Math.abs(vl))
     const limit=capacity(r,contact)
+    if(s.held){
+      w.omega=0
+      const force=new V(0,g,0).addScaledVector(vel,-.5/dt).addScaledVector(external,-1/b.mass)
+        .multiplyScalar(w.load/g).projectOnPlane(normal).clampLength(0,limit).addScaledVector(normal,w.load)
+      if(Math.abs(vel.dot(normal))>.001)b.quiet=0
+      return {body:support?.handle??{owner:'world',id:hit.world!,generation:0},part,point:w.point,
+        normal:normal.toArray(),force:force.toArray(),compression:.2+w.z}
+    }
     const drive=(front?r.drive:1-r.drive)/2,hand=!front&&s.hand>0
     const I=r.I+(input.engine!==false&&drive&&!s.shifting&&!hand?r.Ie*ratio**2/(r.drive===0||r.drive===1?2:4):0)
     const brake=(front?r.split:1-r.split)*s.brake*r.brake*r.m*g*r.R/2+(hand?2*r.μ*mc*g*r.R*s.hand:0)
-    const T=hand?0:drive*torque
+    const drag=s.brake&&input.engine!==false&&pedal<.05?
+      (r.curve==='motor'?.10:.07)*r.m*g*r.R*clamp(speed/3,-1,1):0
+    const T=hand?0:drive*(torque-drag)
     const sy=-vs/(V0*Math.tan(rad*r.sa))
     let fx=0,fy=0
     function residual(omega:number){
@@ -193,7 +220,10 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
     }
     let omega=(lo+hi)/2
     if(T>0)omega=Math.min(omega,(vl+r.spin*r.sr*V0)/r.R)
-    if(s.brake&&vl>1.5&&!hand)omega=Math.max(omega,(vl-r.sr*V0)/r.R)
+    if(s.brake&&Math.abs(vl)>1.5&&!hand){
+      const direction=Math.sign(vl)
+      omega=direction*Math.max(direction*omega,(Math.abs(vl)-r.sr*V0)/r.R)
+    }
     residual(omega)
     w.omega=omega;w.locked=omega===0&&Math.abs(vl)>1
     w.slipAlong=(omega*r.R-vl)/(V0*r.sr);w.slipAcross=sy;w.slip=Math.hypot(w.slipAlong,sy)

@@ -10,7 +10,7 @@ import {check,clamp,type Vec} from '../physics-and-ragdoll/shapes.ts'
 import {family} from '../../road-contact.ts'
 import type {Build,Car} from '../../stalls.ts'
 import {lookup,properties,register,rowFor,rows} from './rows.ts'
-import {initial,attitude,requested,solve,type Control,type Surface} from './model.ts'
+import {initial,attitude,solve,type Control,type Surface} from './model.ts'
 import {bench,loads} from './bench.ts'
 
 const sizes:Record<string,Vec>={minivan:[5.15,2,1.73],pickup:[5.89,2.03,1.96],boxtruck:[7,2.4,3.1],bus:[12.19,2.59,3.15]}
@@ -38,7 +38,7 @@ export function install(ctx:Context,fixture:Group){
   function read(id:string|Handle){
     const {handle,row,state,faults,car}=find(id),pose=lab.service.read(handle)!
     const speed=new V(...pose.velocity).dot(new V(0,0,-1).applyQuaternion(new Quaternion(...pose.orientation!)))
-    return {...structuredClone(state),speed,row,faults,redline:lookup(row)!.redline,
+    return {...structuredClone(state),speed:Math.abs(speed)<.005?0:speed,row,faults,redline:lookup(row)!.redline,
       engine:current(find(id).controls,lab.tick*dt-epoch)?.engine!==false&&car===ctx.city.drive.car?'running':'off',position:pose.position,orientation:pose.orientation,
       velocity:pose.velocity,spin:pose.spin,time:lab.time}
   }
@@ -61,8 +61,8 @@ export function install(ctx:Context,fixture:Group){
       }
       const lane=current(e.lane,t)
       steering.set(e.car.matrix,e.state)
-      if(!lane&&!input.throttle&&!input.hand&&input.hold===undefined&&b.v.length()<.15)
-        return requested(r,e.cg,e.state,b,sample,request,surface,input.steer)
+      const drive=ctx.city.drive
+      if(e.car===drive.car&&drive.moving)drive.moving.brake=Number(!!input.brake)
       return solve(r,e.cg,e.state,b,sample,input,surface,wind,lane?{...request,...lane}:undefined)
     })
   }
@@ -79,6 +79,10 @@ export function install(ctx:Context,fixture:Group){
     ctx.physics.vehicles.grid.cells.clear()
     service.on('*',event=>{
       for(const h of [event.a,event.b])if(h)byHandle.get(h)?.events.push(event)
+    })
+    service.beforeStep(()=>{
+      const t=lab.tick*dt-epoch
+      for(const e of entries.values())if(current(e.controls,t)!==current(e.controls,t-dt))service.wake(e.handle)
     })
     service.afterStep(tick=>{
       if(!entries.size&&!coach)return
@@ -107,6 +111,11 @@ export function install(ctx:Context,fixture:Group){
             if(i<2)tyre.rotation.y=-snapshot.steerAngle
           }
           e.box.matrixWorldNeedsUpdate=true
+        }
+        const prev=e.samples.at(-1) as typeof snapshot|undefined
+        if(snapshot.held&&!prev?.held)e.events.push({type:'held',tick})
+        for(const [wheel,w] of snapshot.wheels.entries()){
+          if(w.locked&&!prev?.wheels[wheel].locked)e.events.push({type:'lock',wheel,tick})
         }
         e.samples.push(snapshot)
       }
