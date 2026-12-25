@@ -82,6 +82,7 @@ export const coach={high:4.104,low:.211,upper:2.147,foot:4.116,top:1.621,rail:-.
 export const grabPoles=[[-2.106,.62],[-2.172,-.469],[-.861,.634],[-.221,-.615],[4.224,.622],[4.22,-.624]]
 export const busAisle=(go:boolean|undefined,u:number)=>go?coach.low:.259+clamp((-u-2.221)*.591,0,.514)
 export const busArea=(x:number,z:number)=>x>45&&x<248&&z> -526&&z< -416
+export const fittedCoaches=new WeakSet<Layover>()
 function busLevel(x:number,z:number,near:number,ceiling:boolean){
   if(!busArea(x,z))return
   for(const t of layovers){
@@ -98,7 +99,7 @@ function busLevel(x:number,z:number,near:number,ceiling:boolean){
       if(upper)return t.y+high
     }
     if(ceiling)return t.y+2.958
-    const h=t.y+busAisle(t.go,u)
+    const h=t.y+busAisle(t.go,u)+(fittedCoaches.has(t)?.097:0)
     if(v<=1.05)return h
     if(!t.closed&&t.doors.some(a=>Math.abs(u-a)<t.span/2)){
       const [a,b]=busway.uv(x,z),deck=busway.y(a,b)+.16

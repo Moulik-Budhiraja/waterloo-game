@@ -39,14 +39,14 @@ function chair(m:Batch,go:boolean,fold:boolean){
   }
 }
 const spacing=(r:SeatRow)=>r.fold?.489:.428
-export function slopingRamp(m:Batch,t:Layover,u:number){
+export function slopingRamp(m:Batch,t:Layover,u:number,rise=0){
   const half=t.span*.428
   const outer=(x:number)=>{
     const a=busway.uv(...local(t.x,t.z,t.angle,x,1.846))
     return busway.y(...a)+.16-t.y+.006
   }
   const l=u-half,r=u+half
-  const y=busAisle(t.go,u)+.009
+  const y=busAisle(t.go,u)+.009+rise
   const a:V=[l,outer(l),1.846],b:V=[r,outer(r),1.846],c:V=[r,y,1.05],d:V=[l,y,1.05]
   m.quad(a,b,c,d,vinyl,STEEL)
   for(const [p,q] of [[a,b],[a,d],[b,c]])m.tube(p,q,.013,.013,yellow,4)

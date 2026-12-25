@@ -1,0 +1,1447 @@
+{
+  "version": 1,
+  "item": "grt-bus-fleet",
+  "model": "hev",
+  "number": 22442,
+  "axles": [
+    3.462,
+    -2.7356
+  ],
+  "w": 1.295,
+  "b": 6.095,
+  "h": 3.33,
+  "reference": "sedan",
+  "origin": "ground",
+  "budget": "body",
+  "seed": 22442,
+  "inputs": [
+    {
+      "path": "../coach.py",
+      "sha256": "8eb9207a81523b2314b417443a7f1a190ddcf365b2a349707e8b1040657665a2"
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://novabus.com/wp-content/uploads/2017/09/LFS_Diesel_brochure_march2021_EN.pdf",
+      "date": "2026-12-20",
+      "dimensions": [
+        2.59,
+        3.33,
+        12.19
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "body"
+    },
+    {
+      "id": "glass"
+    },
+    {
+      "id": "doors"
+    },
+    {
+      "id": "wheels"
+    },
+    {
+      "id": "lamps"
+    },
+    {
+      "id": "display"
+    }
+  ],
+  "parts": [
+    {
+      "id": "body",
+      "parent": null,
+      "slots": [
+        "body"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "intact": "body",
+      "replacement": null,
+      "anchor": "rigid",
+      "mass": 0,
+      "status": "solid",
+      "reason": "Terminal owner supplies collision",
+      "shapes": [
+        {
+          "id": "wall-0",
+          "type": "box",
+          "center": [
+            1.295,
+            1.5,
+            0
+          ],
+          "size": [
+            0.06,
+            2.5,
+            12
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wall-1",
+          "type": "box",
+          "center": [
+            -1.295,
+            1.5,
+            -4.0625
+          ],
+          "size": [
+            0.06,
+            2.5,
+            3.875
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wall-2",
+          "type": "box",
+          "center": [
+            -1.295,
+            1.5,
+            1.8635
+          ],
+          "size": [
+            0.06,
+            2.5,
+            5.681
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "wall-3",
+          "type": "box",
+          "center": [
+            -1.295,
+            1.5,
+            5.926
+          ],
+          "size": [
+            0.06,
+            2.5,
+            0.1479999999999997
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "glass",
+      "parent": "body",
+      "slots": [
+        "glass"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "intact": "glass",
+      "replacement": null,
+      "anchor": "rigid",
+      "mass": 0,
+      "status": "decorative",
+      "reason": "Terminal owner supplies collision",
+      "shapes": []
+    },
+    {
+      "id": "doors",
+      "parent": "body",
+      "slots": [
+        "doors"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "intact": "doors",
+      "replacement": null,
+      "anchor": "rigid",
+      "mass": 0,
+      "status": "decorative",
+      "reason": "Terminal owner supplies collision",
+      "shapes": []
+    },
+    {
+      "id": "wheels",
+      "parent": "body",
+      "slots": [
+        "wheels"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "intact": "wheels",
+      "replacement": null,
+      "anchor": "rigid",
+      "mass": 0,
+      "status": "decorative",
+      "reason": "Terminal owner supplies collision",
+      "shapes": []
+    },
+    {
+      "id": "lamps",
+      "parent": "body",
+      "slots": [
+        "lamps"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "intact": "lamps",
+      "replacement": null,
+      "anchor": "rigid",
+      "mass": 0,
+      "status": "decorative",
+      "reason": "Terminal owner supplies collision",
+      "shapes": []
+    },
+    {
+      "id": "display",
+      "parent": "body",
+      "slots": [
+        "display"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "intact": "display",
+      "replacement": null,
+      "anchor": "rigid",
+      "mass": 0,
+      "status": "decorative",
+      "reason": "Terminal owner supplies collision",
+      "shapes": []
+    }
+  ],
+  "probes": [
+    {
+      "point": [
+        -1.295,
+        1,
+        5.278
+      ],
+      "solid": false
+    },
+    {
+      "point": [
+        -1.295,
+        1,
+        4.5
+      ],
+      "solid": true
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        3.24,
+        3.33,
+        12.33
+      ],
+      "maxInstances": 260,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        3.24,
+        3.33,
+        12.33
+      ],
+      "maxInstances": 260,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        3.24,
+        3.33,
+        12.33
+      ],
+      "maxInstances": 260,
+      "eligible": false
+    }
+  ],
+  "variants": [
+    {
+      "id": "hev",
+      "tint": {},
+      "outputs": [
+        "hev-l0.glb",
+        "hev-l1.glb",
+        "hev-l2.glb"
+      ]
+    }
+  ],
+  "sockets": [
+    {
+      "id": "seat-0",
+      "part": "body",
+      "center": [
+        -0.856,
+        1.31,
+        -5.186
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-1",
+      "part": "body",
+      "center": [
+        -0.428,
+        1.31,
+        -5.186
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-2",
+      "part": "body",
+      "center": [
+        -1.285879139104721e-18,
+        1.31,
+        -5.186
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-3",
+      "part": "body",
+      "center": [
+        0.428,
+        1.31,
+        -5.186
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-4",
+      "part": "body",
+      "center": [
+        0.856,
+        1.31,
+        -5.186
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-5",
+      "part": "body",
+      "center": [
+        0.549,
+        1.31,
+        -4.393
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-6",
+      "part": "body",
+      "center": [
+        0.977,
+        1.31,
+        -4.393
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-7",
+      "part": "body",
+      "center": [
+        -0.977,
+        1.31,
+        -4.393
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-8",
+      "part": "body",
+      "center": [
+        -0.549,
+        1.31,
+        -4.393
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-9",
+      "part": "body",
+      "center": [
+        0.549,
+        1.31,
+        -3.609
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-10",
+      "part": "body",
+      "center": [
+        0.977,
+        1.31,
+        -3.609
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-11",
+      "part": "body",
+      "center": [
+        -0.977,
+        1.31,
+        -3.609
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-12",
+      "part": "body",
+      "center": [
+        -0.549,
+        1.31,
+        -3.609
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-13",
+      "part": "body",
+      "center": [
+        0.549,
+        0.796,
+        -0.5549999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-14",
+      "part": "body",
+      "center": [
+        0.977,
+        0.796,
+        -0.5549999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-15",
+      "part": "body",
+      "center": [
+        -0.977,
+        0.796,
+        -0.5549999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-16",
+      "part": "body",
+      "center": [
+        -0.549,
+        0.796,
+        -0.5549999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-17",
+      "part": "body",
+      "center": [
+        0.549,
+        0.796,
+        -1.5530000000000002
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-18",
+      "part": "body",
+      "center": [
+        0.977,
+        0.796,
+        -1.5530000000000002
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 1.5707963267948966
+    },
+    {
+      "id": "seat-19",
+      "part": "body",
+      "center": [
+        0.9359999999999999,
+        0.796,
+        0.3305
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "seat-20",
+      "part": "body",
+      "center": [
+        0.9359999999999999,
+        0.796,
+        0.8195000000000001
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "seat-21",
+      "part": "body",
+      "center": [
+        0.9359999999999999,
+        0.796,
+        1.3085
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "seat-22",
+      "part": "body",
+      "center": [
+        0.9359999999999999,
+        0.796,
+        1.7975
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "seat-23",
+      "part": "body",
+      "center": [
+        0.977,
+        0.796,
+        2.71
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": -1.5707963267948966
+    },
+    {
+      "id": "seat-24",
+      "part": "body",
+      "center": [
+        0.549,
+        0.796,
+        2.71
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": -1.5707963267948966
+    },
+    {
+      "id": "seat-25",
+      "part": "body",
+      "center": [
+        -0.936,
+        0.796,
+        1.7975
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 3.141592653589793
+    },
+    {
+      "id": "seat-26",
+      "part": "body",
+      "center": [
+        -0.9359999999999999,
+        0.796,
+        1.3085
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 3.141592653589793
+    },
+    {
+      "id": "seat-27",
+      "part": "body",
+      "center": [
+        -0.9359999999999999,
+        0.796,
+        0.8195000000000001
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 3.141592653589793
+    },
+    {
+      "id": "seat-28",
+      "part": "body",
+      "center": [
+        -0.9359999999999998,
+        0.796,
+        0.3305
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 3.141592653589793
+    },
+    {
+      "id": "seat-29",
+      "part": "body",
+      "center": [
+        -0.549,
+        0.796,
+        2.71
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": -1.5707963267948966
+    },
+    {
+      "id": "seat-30",
+      "part": "body",
+      "center": [
+        -0.977,
+        0.796,
+        2.71
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": -1.5707963267948966
+    },
+    {
+      "id": "stand-0",
+      "part": "body",
+      "center": [
+        0,
+        0.87,
+        -4.2
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "stand-1",
+      "part": "body",
+      "center": [
+        0,
+        0.87,
+        -3.45
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "stand-2",
+      "part": "body",
+      "center": [
+        0,
+        0.639089,
+        -2.7
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "stand-3",
+      "part": "body",
+      "center": [
+        0,
+        0.356,
+        -0.65
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "stand-4",
+      "part": "body",
+      "center": [
+        0,
+        0.356,
+        0.05
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "stand-5",
+      "part": "body",
+      "center": [
+        0,
+        0.356,
+        0.75
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "stand-6",
+      "part": "body",
+      "center": [
+        0,
+        0.356,
+        1.45
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "stand-7",
+      "part": "body",
+      "center": [
+        0,
+        0.356,
+        2.15
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "stand-8",
+      "part": "body",
+      "center": [
+        0,
+        0.356,
+        3
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "wheel-0",
+      "part": "wheels",
+      "center": [
+        1.07,
+        0.5,
+        3.462
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "wheel-1",
+      "part": "wheels",
+      "center": [
+        -1.07,
+        0.5,
+        3.462
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "wheel-2",
+      "part": "wheels",
+      "center": [
+        1.12,
+        0.5,
+        -2.7356
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "wheel-3",
+      "part": "wheels",
+      "center": [
+        0.8,
+        0.5,
+        -2.7356
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "wheel-4",
+      "part": "wheels",
+      "center": [
+        -0.8,
+        0.5,
+        -2.7356
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "wheel-5",
+      "part": "wheels",
+      "center": [
+        -1.12,
+        0.5,
+        -2.7356
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "leaf-0",
+      "part": "doors",
+      "center": [
+        -1.26,
+        1.406,
+        4.991
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "leaf-1",
+      "part": "doors",
+      "center": [
+        -1.26,
+        1.406,
+        5.5649999999999995
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "leaf-2",
+      "part": "doors",
+      "center": [
+        -1.26,
+        1.406,
+        -1.8379999999999999
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "leaf-3",
+      "part": "doors",
+      "center": [
+        -1.26,
+        1.406,
+        -1.264
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "reader",
+      "part": "body",
+      "center": [
+        -0.089,
+        1.21,
+        5.062
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "driver",
+      "part": "body",
+      "center": [
+        0.78,
+        0.796,
+        5
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "rack",
+      "part": "body",
+      "center": [
+        0,
+        0.58,
+        6.215
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    },
+    {
+      "id": "ramp",
+      "part": "body",
+      "center": [
+        -1.295,
+        0.356,
+        5.278
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.01,
+        0.01,
+        0.01
+      ],
+      "angle": 0
+    }
+  ],
+  "joints": [],
+  "clips": []
+}

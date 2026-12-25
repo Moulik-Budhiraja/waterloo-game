@@ -1,3 +1,4 @@
+import {stands} from './things/grt-bus-fleet/stand.ts'
 import {parts as reachParts} from './things/reach-and-press/fit.ts'
 import {animated} from './things/night-light-rendering/anchors.ts'
 import {travel} from './things/surface-weather-layer/vehicles.ts'
@@ -209,6 +210,17 @@ export function buses(site:CampusProps,glass:Batch){
       movingCoach(site,trip)
       continue
     }
+    if(!go){
+      const fallback=new T.Group(),windows=new Batch(),body=new Batch()
+      const points=passengerArea(site,trip,windows)
+      body.frame(x,y,z,angle,()=>bus(body,site.gfx,trip))
+      fallback.add(body.mesh(site.gfx.walls),windows.mesh(new T.MeshPhongMaterial({
+        color:0xa0bdc0,transparent:true,opacity:.399,side:T.DoubleSide,depthWrite:false
+      }),false))
+      site.group.add(fallback)
+      stands(site.coachGroup).set(trip,{fallback,parent:site.group,points,x,y,z})
+      continue
+    }
     passengerArea(site,trip,glass)
     site.add(x,z,m=>m.frame(x,y,z,angle,()=>{
       bus(m,site.gfx,trip)
@@ -226,18 +238,23 @@ function movingCoach(site:CampusProps,t:Trip){
   const windows=new Batch(),body=new Batch(),group=site.coachGroup
   animated.set(group,'coach')
   travel(group,x,y+3.3,z)
+  const bounds=site.physics.coach
+  const existing=new Set([...bounds.grid.cells.values()].flat())
   const points=passengerArea(site,t,windows)
   body.frame(x,y,z,angle,()=>bus(body,site.gfx,t))
-  group.add(body.mesh(site.gfx.walls),windows.mesh(new T.MeshPhongMaterial({
+  const fallback=new T.Group()
+  group.add(fallback)
+  stands(group).set(t,{fallback,parent:group,points,x,y,z})
+  fallback.add(body.mesh(site.gfx.walls),windows.mesh(new T.MeshPhongMaterial({
     color:0xa0bdc0,transparent:true,opacity:.399,side:T.DoubleSide,depthWrite:false
   }),false))
   site.group.add(group)
-  const bounds=site.physics.coach
-  const walls=[...new Set([...bounds.grid.cells.values()].flat())]
+  const walls=[...new Set([...bounds.grid.cells.values()].flat())].filter(w=>!existing.has(w))
+  const owned=new Set(walls)
   const ramps=new Batch()
   ramps.frame(x,y,z,angle,()=>{for(const d of t.doors)slopingRamp(ramps,t,d)})
   const rampMesh=ramps.mesh(site.gfx.walls)
-  group.add(rampMesh)
+  fallback.add(rampMesh)
   const doors=t.doors.map(d=>{
     const leaves=new Batch()
     leaves.frame(x,y,z,angle,()=>{
@@ -250,7 +267,7 @@ function movingCoach(site:CampusProps,t:Trip){
     })
     const obj=leaves.mesh(site.gfx.walls)
     obj.visible=false
-    group.add(obj)
+    fallback.add(obj)
     return {obj,d}
   })
   let distance=0
@@ -294,12 +311,17 @@ function movingCoach(site:CampusProps,t:Trip){
     }
     t.x=a;t.y=height;t.z=b;t.u=u-d
     const offset=group.position.set(a-x,height-y,b-z)
-    bounds.grid.cells.clear()
-    for(const w of walls)bounds.line([w.a[0]+offset.x,w.a[1]+offset.z],[w.b[0]+offset.x,w.b[1]+offset.z],
-      w.r,w.base+offset.y,w.top+offset.y,w.camera)
+    for(const [key,cell] of bounds.grid.cells){
+      const keep=cell.filter(w=>!owned.has(w))
+      if(!keep.length)bounds.grid.cells.delete(key)
+      else if(keep.length!==cell.length)bounds.grid.cells.set(key,keep)
+    }
+    owned.clear()
+    for(const w of walls)owned.add(bounds.line([w.a[0]+offset.x,w.a[1]+offset.z],[w.b[0]+offset.x,w.b[1]+offset.z],
+      w.r,w.base+offset.y,w.top+offset.y,w.camera))
     for(const {obj,d} of doors){
       obj.visible=shut
-      if(shut)bounds.line(local(a,b,angle,d-span/2,1.274),local(a,b,angle,d+span/2,1.274),.04,height,height+2.3)
+      if(shut)owned.add(bounds.line(local(a,b,angle,d-span/2,1.274),local(a,b,angle,d+span/2,1.274),.04,height,height+2.3))
     }
   }
 }
