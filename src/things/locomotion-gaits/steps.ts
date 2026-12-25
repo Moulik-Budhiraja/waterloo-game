@@ -5,6 +5,49 @@ import type {library} from './clips.ts'
 const ease=(n:number)=>{const x=Math.min(1,Math.max(0,n));return x*x*(3-2*x)}
 const rest=():StepPlan=>({planted:true,u:.5,travel:0,roll:0,lift:0})
 export class Steps {
+  stair?:number
+  private since=0
+  private paved=false
+  tread(d:number,sign:number,double:boolean,load:boolean,going:number,approach:number){
+    this.stair=sign<0?9:double?8:7
+    this.state='stairs'
+    this.age++
+    this.rate=double?2.5:1.25
+    this.weight=Math.min(1,this.weight+.05)
+    this.since+=d
+    // Insert ordinary transfers on paving, leaving the final half metre
+    // clear for the first rise. Never count these as tread crossings.
+    const paving=approach>.46&&this.since>=(this.distance===0 ? .23 : .48)
+    if(paving){load=true;this.distance+=this.since}
+    const lead=this.next,trail=lead==='R'?'L':'R'
+    const length=Math.min(1.1,going*(double?2:1))
+    const u=Math.min(1,this.since/length)
+    this.phase=(lead==='R'?0:.5)+u*.5
+    // Centre the sole (ankle to centre is 65 mm) on the new top.
+    const backward=this.direction[2]>.5
+    const reach=paving?.015:Math.min(sign<0?.155:.185,going*.5-.065)+(backward?.13:0)
+    this.feet[lead]={...rest(),planted:load,u,travel:(this.age===1?0:Math.min(0,this.feet[lead].travel))*(1-ease(u))+reach*ease(u),
+      lift:load?0:.025+(double?.25:.145)*Math.sin(Math.PI*u)}
+    if(this.since>(this.paved?.14:approach<=-1?.21:Math.min(.43,going*.89))||!this.feet[trail].planted)
+      this.feet[trail]={...rest(),planted:false,travel:-.23,lift:.09}
+    if(load){
+      // The lower landing can still slope away below the toes.
+      // Load the uphill end first, including a toe-first backpedal.
+      if(sign<0&&!paving)this.feet[lead].pivot=backward?1:0
+      this.feet[lead].travel=reach
+      this.paved=paving
+      this.next=trail
+      this.since=0
+      return lead
+    }
+  }
+  leave(){
+    if(this.stair){
+      this.paved=false
+      this.stair=undefined;this.since=this.age=this.distance=0;this.first=true
+      this.stance={L:0,R:0}
+    }
+  }
   feet={L:rest(),R:rest()}
   state='idle'
   next:Side='R'
@@ -27,6 +70,7 @@ export class Steps {
   private clips:ReturnType<typeof library>
   constructor(clips:ReturnType<typeof library>){this.clips=clips}
   advance(speed:number,phase:number,d:number,goal:number){
+    this.leave()
     const cycle=phase/(2*Math.PI)
     if(!speed){
       this.weight=Math.max(0,this.weight-1/(.18*120))
@@ -128,7 +172,8 @@ export class Steps {
     }else if(this.weight)this.clips.pose(this.rate,this.brake?2:this.first&&this.age?1:0,
       this.brake?Math.min(1,this.brake/24):this.phase,this.weight)
     const a=this.arc
-    if(a)this.clips.layer(a.side==='R'?3:4,a.tick/a.ticks,.75)
+    if(this.stair)this.clips.layer(this.stair,this.phase,this.weight)
+    else if(a)this.clips.layer(a.side==='R'?3:4,a.tick/a.ticks,.75)
     else if(this.pivot)this.clips.layer(this.pivot.side==='R'?5:6,this.pivot.tick/60,.8)
     else if(this.age){
       const row=this.clips.profile(this.rate)

@@ -5,22 +5,22 @@ import {mix,speeds} from './drive.ts'
 type Row=[string,number,number,number,number,number,number,number]
 const joints=['Spine','Head',...['L','R'].flatMap(s=>['Arm','Fore','Thigh','Shin','Foot'].map(k=>k+s))]
 export function library(body:Body,clips:AnimationClip[],rows:Row[]){
-  if(rows.length!==4||clips.length!==19)throw Error('Incomplete gait set')
+  if(rows.length!==4||clips.length!==22)throw Error('Incomplete gait set')
   function compile(name:string,duration:number){
       const clip=clips.find(c=>c.name===name)
       if(!clip||clip.tracks.length!==joints.length||Math.abs(clip.duration-duration)>.0001)throw Error('Invalid gait '+name)
       const tracks=joints.map(joint=>{
         const id='joint__'+joint.replace(/([LR])$/,'-$1').toLowerCase()
         const track=clip.tracks.find(t=>t.name===id+'.quaternion')
-        if(!track||track.times.length>64||track.values.length!==4*track.times.length)throw Error('Missing '+id)
+        if(!track||track.times.length<2||!track.values.every(Number.isFinite)||track.times.some((t,i)=>!Number.isFinite(t)||i>0&&t<=track.times[i-1])||track.times.length>64||track.values.length!==4*track.times.length)throw Error('Missing '+id)
         return {joint,length:1,bind:new Quaternion(),keys:Array.from(track.times,(time,i)=>({
           time,offset:new Vector3(),rotation:new Quaternion().fromArray(track.values,i*4)}))}
       })
       const sample=compileBase(body,tracks,joints)
       return (u:number)=>sample(u*clip.duration)
   }
-  const directional=['right','back','left','turn-r','turn-l','pivot-r','pivot-l'].map((name,i)=>
-    compile(name+'-cycle',i<3?1.1:i<5?.45:.5))
+  const directional=['right','back','left','turn-r','turn-l','pivot-r','pivot-l','up','bound','down'].map((name,i)=>
+    compile(name+'-cycle',i<3?1.1:i<5?.45:i<7?.5:.8))
   const actions=rows.map(([name,speed,period,span,stance],i)=>{
     if(speed!==speeds[i]||!(period>0&&Math.abs(period*speed-span)<.001&&stance>0&&stance<1&&
       rows[i].slice(1).every(Number.isFinite)))throw Error('Invalid stride '+name)

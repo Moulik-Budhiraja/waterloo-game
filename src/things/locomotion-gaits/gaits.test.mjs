@@ -103,3 +103,42 @@ test('turns stay quiet at thirty degrees, split a half turn and replan at transf
   near(bearing(a),Math.PI/4)
   assert.equal(turn(a,bearing(a),0,'R').side,'R')
 })
+
+import {route,schedule,surface} from './stairs.ts'
+import {Physics,onStair} from '../../physics.ts'
+
+test('Arts nosings are directional and grouped by landing, not by speed',()=>{
+  const phys={stairs:[]}
+  for(const sign of [1,-1]){
+    const crossings=[]
+    let last
+    for(let i=0;i<=7600;i++){
+      const x=(sign>0?-13.25:-5.65)+i*sign*.001
+      const r=route(phys,x,4.8,105,sign,0)
+      if(last&&last.part===r?.part&&r.index!==last.index)crossings.push(r.index)
+      last=r
+    }
+    assert.deepEqual(crossings,Array(3).fill(sign>0?[1,2,3]:[2,1,0]).flat())
+  }
+  assert.equal(route({...phys,current:{}},-12,4.5,105,1,0),undefined)
+  assert.equal(route(phys,-12,9,105,1,0),undefined)
+})
+
+test('registered straight and curved flights respect level, tread width, odd finish and descent',()=>{
+  for(const arc of [undefined,{center:[100,100],radius:3,start:0,sweep:1.1}]){
+    const stair={bottom:[100,100],top:[103.3,100],rise:1.65,width:1.2,landing:0,treads:11,y:12,lower:3,arc}
+    const phys={stairs:[stair],flightAt:Physics.prototype.flightAt}
+    const [x,z]=onStair(stair,.36),[a,b]=onStair(stair,.361)
+    const dx=(a-x)*1000,dz=(b-z)*1000
+    const r=route(phys,x,12.18,z,dx,dz)
+    assert.equal(r.index,2)
+    assert(Math.abs(schedule(r,false,true).limit-1.5)<.001)
+    assert.equal(schedule({...r,index:10},false,true).double,false)
+    assert.equal(schedule({...r,index:10},true,true).double,true)
+    assert.equal(schedule(route(phys,x,12.18,z,-dx,-dz),false,true).double,false)
+    near(surface(phys,x,12.18,z)(x,z),12.305)
+    assert.equal(route(phys,x,17,z,dx,dz),undefined)
+    delete stair.treads
+    assert.equal(route(phys,x,12.18,z,dx,dz),undefined)
+  }
+})

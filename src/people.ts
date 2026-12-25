@@ -206,6 +206,7 @@ export class Person {
   body?:Body
   airWeight=0
   poseTime=0
+  gaitFloor?:()=>((x:number,z:number)=>number|undefined)|undefined
   stance?:T.Vector3
   reception?:()=>((p:Pose)=>void)|undefined
   pose(p:Pose,floor:(x:number,z:number)=>number,detail=true,activity='walk',terrace=false,flight?:ReturnType<Physics['flightAt']>){
@@ -226,8 +227,18 @@ export class Person {
       tryFrames(this.model,this.bones.Head,p)
     }
     const receive=activity==='walk'&&p.grounded&&!terrace?this.reception?.():undefined
-    evaluate.call(this,receive?{...p,land:0}:p,floor,detail,activity,terrace,flight)
-    if(activity==='walk'&&!terrace&&!flight?.stair.treads)p.fitSoles?.()
+    // Opted-in gait owners resolve each sole independently. Keep the
+    // original whole-body aisle shift for unbound actors.
+    const tread=activity==='walk'&&!terrace&&p.grounded?this.gaitFloor?.():undefined
+    const support=this.feet?.support,probe=support?.probe
+    if(tread&&support&&probe)support.probe=(x,z,side)=>{
+      const hit=probe(x,z,side),height=tread(x,z)
+      return hit&&height!==undefined?{...hit,height,normal:new T.Vector3(0,1,0)}:hit
+    }
+    try{
+      evaluate.call(this,receive?{...p,land:0}:p,tread?(x,z)=>tread(x,z)??floor(x,z):floor,detail,activity,terrace,tread?undefined:flight)
+      if(activity==='walk'&&!terrace&&(tread||!flight?.stair.treads))p.fitSoles?.()
+    }finally{if(tread&&support&&probe)support.probe=probe}
     receive?.(p)
     const t=p.elapsed
     if(terrace&&(activity==='reading'||activity==='typing')){

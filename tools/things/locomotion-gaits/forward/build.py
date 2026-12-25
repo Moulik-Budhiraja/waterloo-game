@@ -43,8 +43,12 @@ def append(data, kind, **extra):
     return len(accessors)-1
 
 directions = [('right',1.1),('back',1.1),('left',1.1),('turn-r',.45),('turn-l',.45),('pivot-r',.5),('pivot-l',.5)]
+stairs = [('up',.8),('bound',.8),('down',.8)]
+directions += stairs
 for name,speed,period,span,stance,lean,elbow,lift in r['tracks']+[[n,1,d,d,.575,4,25,.13] for n,d in directions]:
     for mode,duration in [('cycle',period)] if (name,period) in directions else [('cycle',period),('start',.30),('stop',.20)]:
+        if (name,period) in stairs:
+            lean,elbow,lift = {'up':(10,46,.23),'bound':(17,76,.34),'down':(3,32,.16)}[name]
         action = dict(channels=[],samplers=[],name=name+'-'+mode)
         clips.append(action)
         times = sorted({i/32 for i in range(33)}|{stance,(stance+.5)%1})
@@ -67,6 +71,11 @@ for name,speed,period,span,stance,lean,elbow,lift in r['tracks']+[[n,1,d,d,.575,
                 pose['Thigh'+side] = (.47*wave+lift*math.sin(math.pi*swing))*gain
                 pose['Shin'+side] = -(.18+3*lift*math.sin(math.pi*swing))*gain
                 pose['Foot'+side] = -pose['Thigh'+side]-pose['Shin'+side]
+                if name == 'down':
+                    compression = .24 * max(0,wave)
+                    pose['Thigh'+side] += compression
+                    pose['Shin'+side] -= 2*compression
+                    pose['Foot'+side] += compression
             for n,x in pose.items():
                 obj=joints[n]
                 q=Q((1,0,0),x)

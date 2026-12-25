@@ -9,6 +9,7 @@ import {bearing,smooth,span,turn,weights} from './steering.ts'
 import {wrap} from '../../geo.ts'
 import type {TouchLayout} from '../touch-hud-layout/thing.ts'
 import {ref} from '../localized-text-system/index.ts'
+import {route,schedule,surface,type Route} from './stairs.ts'
 import {Steps} from './steps.ts'
 import {readers as environment} from '../environment-state/thing.ts'
 import {finishPose} from '../character-animation/thing.ts'
@@ -43,6 +44,8 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
   })
   button.publish(1,{active:true,enabled:true})
   ctx.onCleanup(()=>{button.remove();controls.aimHold=undefined})
+  let preview:Route|undefined,double=false,pending=false,committed:Route|undefined
+  let dx=0,dz=0
   function target(input:Readonly<Input>,yaw:number,current:number){
     const aim=(held||aimOwner)&&available()&&generation===controller.generation?
       (aimOwner?.generation===generation?aimOwner.yaw:held?yaw:null):null
@@ -88,6 +91,32 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
       }catch(error){warn(id,error)}
     }
     if(aim!==null&&limit>1.4){limit=1.4;owner='aim-mode'}
+    const m=Math.hypot(input.right,input.forward)
+    if(m){
+      dx=(input.right*Math.cos(yaw)-input.forward*Math.sin(yaw))/m
+      dz=(-input.forward*Math.cos(yaw)-input.right*Math.sin(yaw))/m
+    }
+    preview=p.grounded&&(m||p.speed)?route(ctx.physics,p.x,p.y,p.z,dx,dz):undefined
+    double=false
+    if(preview){
+      const paired=pending&&committed?.part===preview.part&&committed.sign===preview.sign
+      const plan=schedule(preview,paired,Math.min(limit,p.pace,request.speed)>6.4)
+      double=plan.double
+      // Preview the next lip in the travel direction only. A wall in
+      // the shoe sweep cancels a bound before it cancels a single.
+      const left=preview.sign>0?preview.count-preview.index:preview.index
+      const edge=preview.remaining-(left-1)*preview.going
+      if(left>0&&edge<.3){
+        const x=p.x,z=p.z,y=p.y+.32
+        const clear=(d:number)=>controller.probeMove({kind:'sphere',radius:.055},[x,y,z],
+          [x+dx*d,y+preview!.sign*.08,z+dz*d],{actors:false,sensors:false,group:'solid'}).clear
+        if(double&&!clear(edge+preview.going+.2)){
+          double=false;plan.limit/=2
+        }
+        if(edge<.04&&!clear(edge+.2))plan.limit=0
+      }
+      if(limit>plan.limit){limit=plan.limit;owner='stairs'}
+    }
     return {...request,limit,owner,aim,heading,turnBlocked}
   }
   function registerSpeedLimit(id:string,reader:Reader){
@@ -106,10 +135,12 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
   }
   let steps=new Steps(clips),generation=controller.generation,enabled=true,active=true
   const install=()=>controller.bindGaits('locomotion-gaits',{walk:1.4,run:5.8,walkSpan:1.54,runSpan:4.06,
-    target,stride:(v,m,h)=>span(v,weights(m.x,m.z,h)[0],clips.profile(v).span)})
+    target,stride:(v,m,h)=>preview?2*preview.going*(double?2:1):span(v,weights(m.x,m.z,h)[0],clips.profile(v).span)})
   let unbind=install()
   sound.gaitActor=p
-  avatar.feet.gait=()=>enabled&&active&&!body.released&&avatar.body===body&&generation===controller.generation?steps.pose():undefined
+  const live=()=>enabled&&active&&!body.released&&avatar.body===body&&generation===controller.generation
+  avatar.feet.gait=()=>live()?steps.pose():undefined
+  avatar.gaitFloor=()=>live()?surface(ctx.physics,p.x,p.y,p.z):undefined
   const trace:unknown[]=[],markers:unknown[]=[]
   const qa=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   if(qa)ctx.onCleanup(subscribeBody(body,e=>{
@@ -117,7 +148,7 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
   }))
   function resolve(e:MotionEvent){
     const a=e.after,r=e.request!
-    if(generation!==a.generation||!active){generation=a.generation;steps=new Steps(clips)}
+    if(generation!==a.generation||!active){generation=a.generation;steps=new Steps(clips);pending=false;committed=undefined}
     active=a.state==='supported'&&a.owner==='walker'&&!a.slide&&!e.landing&&!body.controlled&&!body.released&&!e.interrupted
     if(active&&a.speed>0){
       const direction=avatar.feet.gaitDirection??=new Vector3()
@@ -146,7 +177,15 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
       const angle=Math.abs(delta)>Math.PI-1e-8?Math.sign(a.heading-from)*Math.PI:delta
       steps.pivot={side:steps.next,tick:1,from,angle,lag:0}
     }
-    const side=active?steps.advance(a.speed,a.phase,a.stride,r.goal):undefined
+    const after=active&&preview?route(ctx.physics,p.x,p.y,p.z,dx,dz):undefined
+    const crossed=!!after&&after.part===preview?.part&&(after.index-preview.index)*after.sign>0
+    if(!double||after?.part!==committed?.part||!a.speed)pending=false
+    const skip=crossed&&double&&!pending
+    if(crossed)pending=skip
+    committed=after
+    const stair=active&&preview&&a.speed&&a.stride
+    const side=!active?undefined:stair?steps.tread(a.stride,preview!.sign,double,crossed&&!skip,preview!.going,preview!.remaining-(preview!.count-1)*preview!.going):
+      steps.advance(a.speed,a.phase,a.stride,r.goal)
     if(steps.arc)steps.stationary(steps.arc)
     if(steps.pivot)steps.redirect(a.heading,a.speed)
     // Resolve the loaded pivot on the committed root even between presentation frames.
@@ -178,6 +217,7 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
       limit:r.cap,limitOwner:r.owner,target:r.goal,uncapped:r.speed,attempt:e.attempt,aim,direction:Object.freeze(steps.direction),turn:steps.arc??null,
       track:a.speed?row.name:'idle',weights:Object.freeze([0,1,2,3].map(i=>i===row.i?1-row.t:i===row.j?row.t:0)),
       state:!active?'suspended':r.turnBlocked?'turn-blocked':steps.state,support:a.floor,side:side??null,pivot:lock?.pivot??null,
+      stair:after?Object.freeze({...after,double,crossed,load:crossed&&!skip&&!!lock}):null,
       loaded:contacts,next:steps.next,strike:!!lock,cancellation:active?null:a.owner})
   }
   type Record=ReturnType<typeof resolve>
@@ -185,7 +225,7 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
   const listeners=new Set<(r:Record)=>void>()
   const off=controller.onMotion(e=>{
     if(body.released||body!==avatar.body){
-      if(enabled){unbind();enabled=false;sound.gaitActor=undefined;avatar.feet.gait=undefined;controls.pad=controls.padReset=undefined}
+      if(enabled){unbind();enabled=false;sound.gaitActor=undefined;avatar.gaitFloor=avatar.feet.gait=undefined;controls.pad=controls.padReset=undefined}
       return
     }
     if(!enabled||e.kind!=='motion'||!e.request)return
@@ -194,6 +234,7 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
     for(const fn of [...listeners])try{fn(last)}catch(error){warn('observer',error)}
   })
   const reset=()=>{
+    preview=committed=undefined;pending=double=false
     controls.clear();neutral=false;markers.length=trace.length=0;last=undefined
     steps=new Steps(clips);generation=controller.generation;active=true
     avatar.feet.reset();avatar.pose(p,()=>p.y)
@@ -220,9 +261,13 @@ function binding(ctx:Context,controller:PlayerController,clips:ReturnType<typeof
   ctx.onCleanup(()=>{
     unbind();off();listeners.clear();readers.clear();gaitTests.delete(p)
     controls.pad=controls.padReset=undefined;sound.gaitActor=undefined
+    avatar.gaitFloor=undefined
     avatar.feet.gaitDirection=avatar.feet.gait=avatar.feet.plan=undefined;avatar.feet.reset()
   })
-  return service
+  return {...service,replace(next:typeof clips){
+    clips=next;steps=new Steps(clips);avatar.feet.reset()
+    committed=preview=undefined;pending=double=false
+  }}
 }
 export default {
   id:'locomotion-gaits',requires:['player-controller','character-animation','touch-hud-layout'],
@@ -239,26 +284,59 @@ export default {
       waiting.add(pending)
       return ()=>{waiting.delete(pending);remove?.()}
     }
-    const api:Service={
+    const api:Omit<Service,'replace'>={
       setAim:(o,t,y)=>service?.setAim(o,t,y)??false,clearAim:(o,t)=>service?.clearAim(o,t)??false,
       readGait:()=>service?.readGait(),
       registerSpeedLimit:(id,fn)=>connect(s=>s.registerSpeedLimit(id,fn)),
       subscribeResolved:fn=>connect(s=>s.subscribeResolved(fn))
     }
-    ctx.onCleanup(()=>{waiting.clear();service=undefined})
-    async function load(){
-      const url='/assets/things/locomotion-gaits/forward/manifest.json'
-      const asset=readAsset(await (await fetch(url,{signal:ctx.signal})).json())
-      const level=await loadLevel(asset,'student',0,ctx.signal)
+    let ticket=0,faults=0,handles=0
+    const delayed=new Map<number,(partial:boolean)=>void>()
+    function interrupt(){ticket++}
+    ctx.onCleanup(()=>{
+      interrupt()
+      for(const finish of delayed.values())finish(false)
+      delayed.clear();waiting.clear();service=undefined
+    })
+    async function load(hold=false){
+      const id=++ticket,generation=controller.generation
+      const current=()=>id===ticket&&!ctx.signal.aborted&&!body.released&&body===ctx.avatar.body&&
+        (!service||generation===controller.generation)
+      const fault=(e:unknown)=>{if(current()){faults++;console.warn('locomotion-gaits load',e)}}
       try{
-        if(ctx.signal.aborted||body.released||body!==ctx.avatar.body)return
-        const clips=library(body,level.animations,level.parts.get('rig')!.userData.tracks)
-        service=binding(ctx,controller,clips)
-        for(const connect of waiting)try{connect(service)}catch(error){console.warn('gait subscriber',error)}
-        waiting.clear()
-      }finally{level.release()}
+        const url='/assets/things/locomotion-gaits/forward/manifest.json'
+        const asset=readAsset(await (await fetch(url,{signal:ctx.signal})).json())
+        const level=await loadLevel(asset,'student',0,ctx.signal)
+        handles++
+        function finish(partial:boolean){
+          delayed.delete(id)
+          try{
+            if(!current())return
+            const actions=level.animations.slice()
+            if(partial){
+              actions[0]=actions[0].clone()
+              actions[0].tracks.length=1
+            }
+            const clips=library(body,actions,level.parts.get('rig')!.userData.tracks)
+            if(service)service.replace(clips)
+            else{
+              service=binding(ctx,controller,clips)
+              for(const connect of waiting)try{connect(service)}catch(error){console.warn('gait subscriber',error)}
+              waiting.clear()
+              const qa=gaitTests.get(ctx.player)
+              if(qa)Object.assign(qa,{request:()=>load(true),interrupt,
+                deliver:(id:number,partial=false)=>delayed.get(id)?.(partial),
+                status:()=>({faults,handles}),observe:service.subscribeResolved,
+                providers:()=>ctx.physics.stairs.map(s=>({treads:s.treads,level:s.level,rise:s.rise}))})
+            }
+          }catch(e){fault(e)}finally{handles--;level.release()}
+        }
+        if(hold&&current())delayed.set(id,finish)
+        else finish(false)
+      }catch(e){fault(e)}
+      return id
     }
-    void load().catch(e=>{if(!ctx.signal.aborted)console.error('locomotion-gaits load',e)})
+    void load()
     return {service:api}
   }
 } satisfies Thing
