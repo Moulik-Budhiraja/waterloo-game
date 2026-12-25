@@ -1,3 +1,4 @@
+import devices from '../../../src/things/home-electronics/devices.ts'
 // Source-only game probe using the interaction check poses and tests/shifts-play.mjs request isolation.
 import {build} from 'esbuild'
 import {catalogPlugin} from '../feature-modules/catalog.mjs'
@@ -11,7 +12,7 @@ import {mkdirSync} from 'node:fs'
 import {stock,candidate} from '../../../src/things/home-electronics/index.ts'
 const value=k=>process.argv[process.argv.indexOf(k)+1]
 const test=Number(value('--case'))
-assert([1,2].includes(test))
+assert([1,2,3,4,5].includes(test))
 const out=resolve(value('--out'))
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
@@ -20,7 +21,7 @@ if(!process.argv.includes('--diagnostic')){
   mkdirSync(base)
   execFileSync(process.execPath,['tools/world/findings/spec-living-and-family-rooms-generator/baseline.mjs',base],{stdio:'inherit'})
 }
-const url='http://127.0.0.1:54728/?qa'
+const url='http://127.0.0.1:55283/?qa'
 const {blocks}=JSON.parse(readFileSync('public/assets/campus.json'))
 const {outputFiles}=await build({
   entryPoints:{main:'src/main.ts','assets/things/ambient-light-and-occlusion/worker':'src/things/ambient-light-and-occlusion/worker.ts'},
@@ -36,7 +37,7 @@ try{
     pack(scratch)
   }
   browser=await chromium.launch({channel:'chromium',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-  for(const group of test===1?['sets']:['TC','CT','mixed']){
+  for(const group of test===4?['lawful','taking']:test!==2?['sets']:['TC','CT','mixed']){
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:"America/Toronto",locale:"en-CA"})
     page.setDefaultTimeout(360000)
     const errors=[]
@@ -120,14 +121,14 @@ try{
       const qa=(fn,...args)=>page.evaluate(([fn,args])=>electronicsQA[fn](...args),[fn,args])
       async function start(model,mode){
         name=model+'-'+mode;log=[]
-        await qa('reset',model)
+        await qa('reset',model,mode)
         console.log(name)
         return at(0,undefined,true)
       }
       async function at(ms,fault,photo=false){
         const state=await qa('advance',ms,fault)
         log.push(state)
-        if(photo)for(const view of photo==='eyes'?['eyes']:name.endsWith('cycle')?['follow','wide','detail']:['follow','wide']){
+        if(photo)for(const view of photo==='eyes'?['eyes']:(name.endsWith('cycle')||name.endsWith('charge'))?['follow','wide','detail']:['follow','wide']){
           const frame=await page.evaluate(v=>electronicsQA.capture(walk.renderer,v),view)
           assert(frame.jpg.length>7000&&frame.triangles>0)
           writeFileSync(join(out,name+'-'+ms+'-'+view+'.jpg'),Buffer.from(frame.jpg,'base64'))
@@ -156,7 +157,83 @@ try{
         await at(t+100);await key('w',true);await at(t+150);await key('w',false)
       }
       const count=(s,event)=>s.events.filter(e=>e.event===event).length
-      if(test===1){
+      if(test===3){
+        for(const model of Object.keys(devices)){
+          const passive=['keyboard','mouse','controller'].includes(model)
+          const before=await start(model,'cycle')
+          if(!passive)await press(100)
+          const hit=await at(550,passive?'unlink':undefined,true)
+          console.log(model,before.winner,hit.events.slice(-4),hit.state,hit.result)
+          if(passive)assert(!hit.linked&&!hit.notes.length)
+          else{
+            assert.equal(hit.state.channel,1-before.state.channel)
+            assert.equal(hit.state.watts,model==='pad'?0:hit.state.channel*devices[model].watts)
+            assert.equal(hit.notes.length,1)
+            await at(700);await press(900)
+          }
+          const end=await at(1350,passive?'connect':undefined,true)
+          assert.deepEqual(end.result,before.result)
+          assert.equal(end.state.watts,before.state.watts)
+          assert.equal(end.notes.length,passive?0:2)
+          await at(1500)
+        }
+        await start('console','unplug');await press(100)
+        assert.equal((await at(550,undefined,true)).result.picture,3)
+        const unplug=await at(800,'unlink',true)
+        assert.equal(unplug.result.picture,1);assert.equal(unplug.result.loop,1)
+        await start('pad','charge')
+        const charge=await qa('charging')
+        save('charge',charge);await at(100,undefined,true)
+        assert.deepEqual([charge.flat.charge,charge.half.charge,charge.half.percent,charge.standby.charge,charge.replaced],[0,86400000,50,86399999,false])
+      }else if(test===4){
+        for(const mode of group==='lawful'?['revoke','glass','resident','route','empty','loan']:['theft']){
+          const before=await start('notebook',mode)
+          if(['resident','route','empty'].includes(mode)){
+            const at200=await at(200)
+            const contact=await at(550,undefined,true)
+            console.log(mode,contact.events)
+            assert.equal(contact.state.channel,Number(mode==='resident'))
+            if(mode==='route')assert.equal(at200.events.at(-1).event,'replan')
+            await at(700);continue
+          }
+          await press(100)
+          const attach=await at(680,mode==='revoke'?'revoke':undefined,true)
+          console.log(mode,before.winner,attach.events,attach.arbitration.slice(-4),attach.custody)
+          const ok=['loan','theft'].includes(mode)
+          assert.equal(attach.held,ok)
+          const finish=await at(1220,undefined,true)
+          if(!ok){assert(!finish.custody.holder);continue}
+          assert.equal(finish.events.at(-1).event,'finish');assert.equal(finish.custody.holder,'player')
+          assert.equal(finish.custody.grams,1500)
+          assert.equal(finish.custody.thefts.length,Number(mode==='theft'))
+          assert.equal(finish.custody.owner,'A')
+          await at(1500,'entry',true)
+          const restored=await qa('restore')
+          save(mode+'-restore',restored)
+          assert.equal(restored.id,before.custody.id);assert.equal(restored.file,before.custody.file)
+          assert.equal(restored.holder,'player');assert.equal(restored.desk,0)
+          assert.deepEqual(restored.thefts,finish.custody.thefts)
+        }
+      }else if(test===5){
+        assert.equal((await start('full','backing')).paneCP,1);await press(100);await at(550)
+        const failed=await at(560,'pane',true)
+        assert.equal(failed.paneCP,0);assert(!failed.state.pane);assert.deepEqual(failed.notes,[741])
+        assert.equal(failed.state.channel,1)
+        assert.equal((await at(700,'backing',true)).handoffs,1)
+        assert.equal((await at(710,'backing')).handoffs,1)
+        assert.equal((await at(1050,undefined,true)).settled,true)
+        await start('full','load')
+        const checkpoint=await qa('denied');save('denied',checkpoint)
+        assert.deepEqual(checkpoint,{pending:true,retry:true,writes:1,same:true})
+        const reload=await qa('retry');save('timeout',reload)
+        assert.deepEqual(reload,{pending:true,timeout:true,installed:true,late:false})
+        await press(100);const first=await at(700,undefined,true)
+        for(let i=1;i<=20;i++){await at(700+i*100);await qa('lease',i)}
+        const last=await at(2800,undefined,true)
+        for(const k of ['leases','claims','loops','listeners','instances','allocations'])assert.equal(last.stats[k],first.stats[k])
+        assert.deepEqual(first.state,last.state)
+      }else if(test===1){
+
         assert.equal(candidate('tube',{depth:400,width:1600,rating:25000,vent:50,bend:25,cable:50,approved:true}),'support')
         for(const model of ['full','compact','tube','standing']){
           await start(model,'cycle')

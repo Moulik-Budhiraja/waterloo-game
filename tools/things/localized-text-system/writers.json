@@ -1,5 +1,7 @@
 {
   "non-text": [
+    "src/things/home-electronics/qa.ts | present | cam.yaw",
+    "src/things/home-electronics/qa.ts | present | cam.yaw",
     "src/cabins.ts | body | 800000+q.driver.id",
     "src/cabins.ts | body | 800000+r.driver.id",
     "src/cabins.ts | body | undefined",

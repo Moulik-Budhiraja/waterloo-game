@@ -20,6 +20,7 @@ export default {id:'home-electronics',scope:'world',version:1,accepts,
       Object.assign(window,{electronicsQA:qa})
       ctx.onCleanup(()=>{qa.dispose();Reflect.deleteProperty(window,'electronicsQA')})
     }
-    return {service:{...service,attach:controls.attach},save:service.save,update:({dt})=>controls.step(dt)}
+    let elapsed=0
+    return {service:{...service,attach:controls.attach},save:service.save,update:({dt})=>{elapsed+=dt*1000;controls.step(dt);service.tick(elapsed)}}
   }
 } satisfies Thing

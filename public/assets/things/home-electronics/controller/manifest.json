@@ -1,0 +1,426 @@
+{
+  "version": 1,
+  "item": "home-electronics",
+  "model": "controller",
+  "origin": "support",
+  "reference": "campus-bench",
+  "seed": 0,
+  "budget": "small",
+  "inputs": [],
+  "sources": [
+    {
+      "date": "2026-12-25",
+      "url": "https://uwaterloo.ca/campus-housing/technology",
+      "dimensions": [
+        0.155,
+        0.06,
+        0.11
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "graphite",
+      "outputs": [
+        "graphite-l0.glb",
+        "graphite-l1.glb",
+        "graphite-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.155,
+        0.06,
+        0.11
+      ],
+      "eligible": true,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.155,
+        0.06,
+        0.11
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.155,
+        0.06,
+        0.11
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    }
+  ],
+  "parts": [
+    {
+      "id": "shell",
+      "parent": null,
+      "slots": [
+        "plastic"
+      ],
+      "mass": 0.159,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "shell",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "shell",
+          "type": "box",
+          "center": [
+            0,
+            0.03,
+            0
+          ],
+          "size": [
+            0.155,
+            0.06,
+            0.11
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "circuit",
+      "parent": "shell",
+      "slots": [
+        "metal"
+      ],
+      "mass": 0.106,
+      "anchor": "free",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "status": "solid",
+      "intact": "circuit",
+      "replacement": null,
+      "shapes": [
+        {
+          "id": "circuit",
+          "type": "box",
+          "center": [
+            0,
+            0.03,
+            0
+          ],
+          "size": [
+            0.124,
+            0.012,
+            0.055
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "plastic"
+    },
+    {
+      "id": "metal"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "handle",
+      "part": "shell",
+      "center": [
+        0,
+        0.03,
+        0.055
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "stance",
+      "part": "shell",
+      "center": [
+        0,
+        -0.74,
+        0.679
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "entry",
+      "part": "shell",
+      "center": [
+        0,
+        0.16,
+        0.679
+      ],
+      "size": [
+        0.6,
+        1.8,
+        0.6
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "port",
+      "part": "shell",
+      "center": [
+        0,
+        0.03,
+        -0.055
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "image",
+      "part": "shell",
+      "center": [
+        0,
+        0.03,
+        0
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "left",
+      "part": "shell",
+      "center": [
+        -0.057499999999999996,
+        0.06,
+        0.055
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-0-0",
+      "part": "shell",
+      "center": [
+        -0.0775,
+        0,
+        -0.055
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-0-1",
+      "part": "shell",
+      "center": [
+        -0.0775,
+        0,
+        0.055
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "right",
+      "part": "shell",
+      "center": [
+        0.057499999999999996,
+        0.06,
+        0.055
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-1-0",
+      "part": "shell",
+      "center": [
+        0.0775,
+        0,
+        -0.055
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "base-1-1",
+      "part": "shell",
+      "center": [
+        0.0775,
+        0,
+        0.055
+      ],
+      "size": [
+        0.005,
+        0.005,
+        0.005
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "files": {
+    "graphite-l0.glb": {
+      "sha256": "8f457a6ddef1045594ea3a007b74f4bca60bae7be47b9988e4fdcf02148a58e8",
+      "bytes": 30256,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 252,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 192,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "graphite-l1.glb": {
+      "sha256": "9d6b5240a76345933b40f8f6ae777a322b3f35b753b08a543bd50a4459a3db44",
+      "bytes": 6320,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 72,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    },
+    "graphite-l2.glb": {
+      "sha256": "cd55988aa3bf1a39ecf63ddab00aead180713dc4765d715d0a9370a8debf5cbb",
+      "bytes": 6320,
+      "textureBytes": 0,
+      "parts": {
+        "shell": {
+          "triangles": 72,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        },
+        "circuit": {
+          "triangles": 0,
+          "colourDraws": 0,
+          "shadowDraws": 0
+        }
+      }
+    }
+  }
+}
