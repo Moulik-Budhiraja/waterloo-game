@@ -4,7 +4,25 @@ import type {Person} from '../../people.ts'
 import type {Walker} from '../../physics.ts'
 import type {Contact} from '../traversal-markup/service.ts'
 
-export type Stroke={face:Contact,gap:number,yaw:number,from:number}
+export type Stroke={face:Contact,gap:number,yaw:number,from:number,
+  request?:import('../player-controller/step.ts').AirMove,
+  validate?:(p:Walker,elapsed:number)=>string|undefined}
+
+export function releaseStroke(p:Walker,elapsed:number){
+  const q=p.mantle?.stroke?.request
+  if(!q)return
+  p.mantle=undefined
+  p.lastJump=p.lastGround=p.catchUntil=-1
+  p.grounded=false
+  if(elapsed<.1-1e-9){
+    p.launchY=q.airOrigin
+    ;[p.vx,p.vy,p.vz]=q.velocity
+    p.vy-=15.8*elapsed
+  }else{
+    p.launchY=p.y
+    p.vx=p.vy=p.vz=0
+  }
+}
 
 // Called on a disposable Walker, including the interval that accepted the grip.
 export function advanceStroke(p:Walker,end:number){

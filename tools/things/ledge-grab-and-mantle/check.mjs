@@ -8,7 +8,7 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
 const [, ,milestone,destination]=process.argv
-assert(milestone==='1'&&destination&&isAbsolute(destination),'Pass 1 and an absolute output directory')
+assert(['1','2'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1 or 2 and an absolute output directory')
 const out=resolve(destination)
 assert(!(out+sep).startsWith(resolve('.')+sep),'Output must be outside source')
 mkdirSync(out,{recursive:true})
@@ -64,6 +64,11 @@ await withViewBuild(out,async root=>{
       if(type!=='touchStart')await touch.send('Emulation.setTouchEmulationEnabled',{enabled:false})
     }
     try{
+      if(milestone==='2'&&!process.argv.includes('--regression')){
+        await interruption({page,save,out,near,down,up,settle,config})
+        assert.deepEqual(errors,[])
+        return
+      }
       const failures=[]
       let keyboard
       const cases=[['default',{},true],['touch',{},true],['high',{H:2.8},true],['above',{H:2.801},false],
@@ -144,6 +149,7 @@ await withViewBuild(out,async root=>{
       assert.deepEqual(ordinary.markers,['launch','gripAccepted'])
       assert(ordinary.grounded&&ordinary.z< -1.15)
       assert.deepEqual(failures,[])
+      if(milestone==='2')await interruption({page,save,out,near,down,up,settle,config})
       assert.deepEqual(errors,[])
     }finally{await page.evaluate(()=>walk.mantleTest?.clear())}
   }finally{
@@ -151,3 +157,129 @@ await withViewBuild(out,async root=>{
     if(server.exitCode===null){const closed=once(server,'exit');server.kill();await closed}
   }
 })
+
+async function interruption({page,save,out,near,down,up,settle,config}){
+  const reset=o=>page.evaluate(o=>walk.mantleTest.reset(o),o)
+  const signal=o=>page.evaluate(o=>walk.mantleTest.signal(o),o)
+  async function sample(name,t,photo=true){
+    const row=await page.evaluate(t=>{
+      const {bodyLab:l,mantleTest:m,p}=walk
+      if(t>l.tick)l.advance((t-l.tick)/120,120)
+      const {events,sample:s,health,markers,palms,probe}=m.trace()
+      return {t:l.tick,probe,y:p.y-l.origin[1],z:p.z-l.origin[2],vy:p.vy,origin:p.launchY-l.origin[1],
+        grounded:p.grounded,hp:health.hp,edge:s.edge,events,markers:markers.map(e=>e.kind),palms,
+        record:m.readMantle(),land:markers.filter(e=>e.kind==='landingResolved').map(e=>({
+          drop:e.drop,closing:e.closing,outcome:e.outcome,loss:e.receipt?.results[0]?.loss}))}
+    },t)
+    assert.equal(row.t,t)
+    writeFileSync(resolve(out,name+'-'+t+'.json'),JSON.stringify(row))
+    if(photo&&!process.argv.includes('--metrics')){
+      for(const w of name==='short'&&t===12?[false,true,'shoe']:[false,true]){
+        const data=await page.evaluate(w=>walk.mantleTest.record(w),w)
+        const bytes=Buffer.from(data.split(',')[1],'base64')
+        assert(bytes.length>5000)
+        writeFileSync(resolve(out,name+'-'+t+'-'+(w||'follow')+'.jpg'),bytes)
+      }
+    }
+    return row
+  }
+  const kinds=r=>r.events.map(e=>e.kind)
+  const clear=['reserved','planted','handsFree','supported','finished']
+  let old
+  for(const name of ['short','lintel','retire','stop','return']){
+    await reset({})
+    if(old)assert(await page.evaluate(o=>!walk.mantleTest.resumeFromGrip(o)&&!walk.mantleTest.trace().events.length,old))
+    if(name==='short')await signal({departure:11.999,vy:-14})
+    await sample(name,0)
+    await down('Space')
+    const first=await sample(name,1)
+    await sample(name,3,false);await up('Space')
+    assert.deepEqual(kinds(first),['reserved'])
+    if(name==='retire'){
+      old=(await sample(name,6)).record
+      await signal({remove:true})
+      const r=await sample(name,7)
+      save(name,r);near(r.vy,-.79-15.8/120);near(r.origin,.9)
+      assert.deepEqual(kinds(r),['reserved','aborted'])
+      continue
+    }
+    await sample(name,12)
+    const pull=await sample(name,24)
+    if(name==='stop'){
+      old=pull.record
+      await page.evaluate(()=>{walk.mantleTest.clear();walk.mantleTest.clear()})
+      await reset({ordinary:true})
+      await down('Space');await sample('restart',3,false);await up('Space')
+      const r=await sample('restart',12)
+      save('restart',r);assert.deepEqual(r.markers,['launch']);assert(!r.events.length)
+      continue
+    }
+    if(name==='lintel'){
+      await signal({lintel:true})
+      const r=await sample(name,25);save('abort',r)
+      assert.deepEqual(kinds(r),['reserved','planted','aborted'])
+      near(r.origin,1.1);near(r.vy,-15.8/120)
+      const end=await sample(name,90);save(name,end)
+      assert.deepEqual(kinds(end),kinds(r));assert.equal(end.land[0].outcome,'soft')
+      near(end.land[0].drop,.7);assert.equal(end.hp,100)
+      continue
+    }
+    await sample(name,38)
+    const r=await sample(name,63);save(name,r)
+    assert.deepEqual(kinds(r),clear);assert(r.grounded&&r.hp===100&&!r.land.length)
+  }
+  for(const panel of [false,true]){
+    await reset({panel})
+    const probes=await page.evaluate(()=>{
+      const m=walk.mantleTest,before=m.trace().sample
+      return ['ledge-hang-and-shimmy','vault-and-hurdle','wall-scramble','fence-climbing','tree-climbing',
+        'water-entry-and-exit','climb-onto-vehicles','sport-rock-climbing','sport-parkour'].map(owner=>{
+        const q=m.probeGrip()
+        return {owner,reason:q.reason,hands:q.hands?.length,exit:q.exit,frozen:Object.isFrozen(q),
+          same:JSON.stringify(before)===JSON.stringify(m.trace().sample)}
+      })
+    })
+    save('probes-'+panel,probes)
+    assert(probes.every(q=>q.same&&q.frozen&&(panel?q.reason==='blocked':q.hands===2&&q.exit)))
+  }
+  for(const [age,stick,ok,stale] of [[34,0,true],[35,0,false],[35,.1,false],[35,.101,true],[34,0,false,true]]){
+    const name='age'+age+'-'+stick+(stale?'-old':'')
+    await reset({panel:true})
+    await sample(name,0)
+    await down('Space');await sample(name,3);if(!stick)await up('Space')
+    await signal({age,stick,generation:stale?old.generation:undefined})
+    const r=await sample(name,4);if(stick)await up('Space')
+    save(name,r);assert.equal(r.events.length,+ok)
+  }
+  let hit
+  for(const tap of [true,false]){
+    const name=tap?'long':'without'
+    if(!tap){
+      // Reload preserves the prior landing's injury. Use an independent
+      // ephemeral context, leaving the first profile untouched.
+      const url=page.url()
+      await page.evaluate(()=>walk.mantleTest.clear())
+      page=await page.context().browser().newPage({viewport:{width:640,height:400},deviceScaleFactor:1,timezoneId:'America/Toronto'})
+      page.on('pageerror',e=>{throw e})
+      page.setDefaultTimeout(180000)
+      await page.route('**/conditions*',r=>r.fulfill({json:{clock:Date.parse(when),report:null}}))
+      await page.addInitScript({content:'window.wallClock=performance.now.bind(performance);('+prime.toString()+')('+JSON.stringify(config)+')'})
+      await page.goto(url)
+      await page.waitForFunction(()=>window.walk?.things.ready&&walk.avatar.body&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0')
+      await page.evaluate(settle,config)
+    }
+    await reset({});await signal({departure:12,vy:-14})
+    await sample(name,0)
+    if(tap)await down('Space')
+    const first=await sample(name,1)
+    await sample(name,3,false);if(tap)await up('Space')
+    const r=await sample(name,6);save(name,{first,r})
+    assert.equal(first.hp,100);near(first.y,.782785);near(first.vy,-14.131667)
+    assert(!r.events.length&&r.hp===40&&r.land.length===1)
+    const [e]=r.land
+    near(e.drop,12.5);near(e.closing,14.553);assert.equal(e.outcome,'down')
+    if(hit)assert.deepEqual(e,hit)
+    hit=e
+    if(!tap)await page.evaluate(()=>walk.mantleTest.clear())
+  }
+}

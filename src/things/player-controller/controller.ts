@@ -31,7 +31,7 @@ let serial=0
 const neutral=():Input=>({forward:0,right:0,jump:false,run:false})
 type Kind='repair'|'transfer'|'supportLoss'|'supportGain'|'driveStop'|'step'|'slideStart'|'slideEnd'|'contact'|'launch'|'landing'|'motion'
 type Sample=ReturnType<PlayerController['readMotion']>
-export type MotionEvent={request?:Candidate['request'],attempt?:{x:number,z:number},driven?:number,metres?:number,kind:Kind,interrupted?:boolean,before:Sample,after:Sample,launch?:number,edge?:number,time?:number,contact?:Contact,landing?:Candidate['landing'],
+export type MotionEvent={abort?:string,request?:Candidate['request'],attempt?:{x:number,z:number},driven?:number,metres?:number,kind:Kind,interrupted?:boolean,before:Sample,after:Sample,launch?:number,edge?:number,time?:number,contact?:Contact,landing?:Candidate['landing'],
   fault?:{candidate:Vec,reason:string,limiting?:string},stop?:Moving['stopped'][number]}
 
 export class PlayerController {
@@ -49,6 +49,7 @@ export class PlayerController {
   private offset=0
   private outgoing=legacy.walk
   private intent:Intent={input:neutral(),yaw:0,edge:0}
+  private spentGrip=false
   private commands=0
   private buffered=0
   private descendingEdge=0
@@ -94,7 +95,14 @@ export class PlayerController {
     this.intent={input:neutral(),yaw:0,edge:0}
     this.before=undefined;this.buffered=this.descendingEdge=0
   }
+  private retire=new Set<()=>void>()
+  onRetire(fn:()=>void){
+    this.retire.add(fn)
+    return ()=>{this.retire.delete(fn)}
+  }
   reset=()=>{
+    for(const fn of [...this.retire])fn()
+    this.spentGrip=false
     this.resolver?.reset?.()
     this.soles?.clear()
     this.generation++
@@ -145,7 +153,10 @@ export class PlayerController {
       // A hinge can have accepted a new endpoint in its own pre-step
       // callback. The door owner sweeps its arc against the old body.
       // Recheck our path against the solved leaf before committing.
-      const q=this.before&&!this.moving?.restage&&this.doors===this.phys.movingDoors?this.before:this.stage(step)
+      // A blocker can leave as well as enter during this solve.
+      const recheck=this.p.mantle?.stroke||this.before?.p.mantle?.stroke||
+        this.resolver?.managed?.()&&!this.p.grounded&&(this.p.catchUntil>=0||this.intent.input.jump||this.intent.input.jumpHeld)
+      const q=this.before&&!recheck&&!this.moving?.restage&&this.doors===this.phys.movingDoors?this.before:this.stage(step)
       this.before=undefined
       if(!q&&this.allowed())this.fault(feet(this.p),'nonfinite')
       if(q&&this.allowed()){
@@ -202,12 +213,13 @@ export class PlayerController {
     if(service)this.connect(service)
     if(!this.active)this.offset=this.p.elapsed-this.service.time
     this.active=true
+    if(input.jump&&!this.p.mantle?.stroke)this.spentGrip=false
     const edge=input.jump?++this.commands:this.intent.edge
     // A sub-tick frame may finish before the first solver dispatch.
     // Timestamp once, before Life's subdivisions advance the outer clock.
     if(input.jump)this.descendingEdge=!this.p.grounded&&this.p.vy<0?edge:0
     const pressed=input.jump?this.service.time+this.offset:this.intent.pressed
-    this.intent={input:{...input,jump:!!edge},yaw,edge,pressed}
+    this.intent={input:{...input,jump:!!edge,jumpHeld:this.spentGrip?false:input.jumpHeld},yaw,edge,pressed}
     input.jump=false
     this.p.elapsed+=seconds
   }
@@ -294,10 +306,12 @@ export class PlayerController {
     this.path=q.contacts
     this.outgoing=q.outgoing
     this.tick=step
+    if(q.p.mantle?.stroke)this.spentGrip=true
+    if(q.abort){this.intent.edge=0;this.intent.input.jump=this.intent.input.jumpHeld=false}
     if(this.intent.edge===q.edge){this.intent.edge=0;this.intent.input.jump=false}
     if(q.edge)this.buffered=q.edge
     if(q.p.lastJump<0)this.buffered=0
-    if((p.grounded||this.sliding)&&!q.p.grounded&&!q.sliding)this.flight++
+    if((p.grounded||this.sliding||q.abort&&p.mantle&&q.p.elapsed-p.mantle.start>=.1-1e-9)&&!q.p.grounded&&!q.sliding)this.flight++
     const generation=this.generation
     this.resolve(q,step)
     if(generation!==this.generation||!this.allowed())return
@@ -371,7 +385,7 @@ export class PlayerController {
     if(!before)return
     const after=this.last=this.readMotion()
     const send=(kind:Kind,contact?:Contact)=>{
-      const event=freeze({kind,before,after,request:q.request,attempt:q.attempt,driven:q.driven,metres:q.metres,contact,interrupted:q.interrupted,landing:q.landing,launch:q.lift,edge:q.edge||before!.edge,time:q.p.elapsed})
+      const event=freeze({kind,before,after,abort:q.abort,request:q.request,attempt:q.attempt,driven:q.driven,metres:q.metres,contact,interrupted:q.interrupted,landing:q.landing,launch:q.lift,edge:q.edge||before!.edge,time:q.p.elapsed})
       this.dispatch(event)
     }
     for(const hit of begin)send('contact',hit)

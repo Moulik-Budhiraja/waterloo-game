@@ -1,4 +1,4 @@
-import {advanceStroke} from '../ledge-grab-and-mantle/stroke.ts'
+import {advanceStroke,releaseStroke} from '../ledge-grab-and-mantle/stroke.ts'
 import {lerp,smooth} from '../../geo.ts'
 import {Walker,supported,type Input,type Physics} from '../../physics.ts'
 import {coveClearance} from '../../park-lake-plan.ts'
@@ -27,7 +27,7 @@ export type FlightPlan=Decision&{
   groundMove?:(time:number)=>GroundMove|undefined
 }
 type Landing={speed:number,origin:number,floor:number,hard:boolean,fraction:number}
-export type Candidate={request?:ReturnType<typeof target>['request'],attempt?:Vector,driven?:number,metres?:number,
+export type Candidate={abort?:string,request?:ReturnType<typeof target>['request'],attempt?:Vector,driven?:number,metres?:number,
   initial?:Floor,p:Walker,outgoing:number,contacts:Contact[],distance:number,launch:boolean,lift?:number,
   interrupted?:boolean,landing?:Landing,floor:Hit|null,edge:number,ground?:Floor,sliding?:boolean,slip?:number
 }
@@ -70,7 +70,18 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
     }
     return result
   }
-  if(p.mantle?.stroke)return climb()
+  if(p.mantle?.stroke){
+    const elapsed=time-p.mantle.start
+    const reason=p.mantle.stroke.validate?.(p,elapsed)
+    if(!reason)return climb()
+    releaseStroke(p,elapsed)
+    // Re-enter normal swept flight at the last safe root, without
+    // replaying the input that was spent by this climb.
+    const fall=propose(p,phys,service,time,{...intent,edge:0,input:{...input,jump:false,jumpHeld:false}},
+      outgoing,gaits,false,0,plan,shape)
+    fall.abort=reason
+    return fall
+  }
   let ground=p.grounded||sliding?floorAt(phys,service,p):undefined
   result.initial=ground
   if(ground&&p.y-ground.y>.2+1e-9){

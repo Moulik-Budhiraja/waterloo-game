@@ -4,6 +4,8 @@ import type {Walker} from '../../physics.ts'
 import {jumpTests} from '../jump-and-landing/thing.ts'
 import {labs} from '../physics-and-ragdoll/lab.ts'
 import type {PlayerController} from '../player-controller/controller.ts'
+import {clearance} from './clearance.ts'
+import {journal} from './events.ts'
 import {select} from './select.ts'
 import {TraversalService} from '../traversal-markup/service.ts'
 import {extract,slab,type Profile,type Point} from '../traversal-markup/index.ts'
@@ -11,24 +13,39 @@ import {readers} from '../environment-state/thing.ts'
 import {freeze} from '../physics-and-ragdoll/body.ts'
 import type {Stroke} from './stroke.ts'
 
-function fixture(ctx:Context,j:NonNullable<ReturnType<typeof jumpTests.get>>){
-  const {player:p,avatar,physics,sound}=ctx,c=ctx.get<PlayerController>('player-controller')!
+function fixture(ctx:Context,log:ReturnType<typeof journal>,j:NonNullable<ReturnType<typeof jumpTests.get>>){
+  const {player:p,avatar,physics,sound}=ctx
   const lab=labs.get(physics)!
+  const controller=ctx.get<PlayerController>('player-controller')!
+  let detach:(()=>void)|undefined
   let off:(()=>void)|undefined,marks:TraversalService|undefined,unhook:(()=>void)|undefined
+  let retire:(()=>void)|undefined,changed:(()=>void)|undefined
   let probe=''
-  let start=-1,stroke:Stroke|undefined
+  let stroke:Stroke|undefined
   const events:{kind:string,step:number,time:number,gain?:number,fraction:number}[]=[]
   const vertices:[SkinnedMesh,number,number][]=[]
   function clear(){
-    off?.();unhook?.();marks?.stop()
+    log.reset();detach?.();detach=undefined;off?.();unhook?.();changed?.();marks?.stop()
+    changed=retire=undefined
     if(marks){
-      if(p.mantle?.stroke){p.mantle=undefined;p.lastGround=p.lastJump=p.catchUntil=-1}
+      avatar.body?.history.splice(0)
       j.clear()
     }
     off=unhook=marks=stroke=undefined
-    events.length=0;start=-1;probe=''
+    events.length=0;probe=''
   }
-  function signal({yaw=0,departure=0,vy=0}={}){
+  function signal({yaw=0,departure=0,vy=0,lintel=false,remove=false,age=-1,stick=0,generation=0}={}){
+    if(lintel)return j.place([{id:'lintel',position:[0,3.3,-1],half:[1.5,.05,.35]}])
+    if(remove)return retire?.()
+    if(age>=0){
+      lab.traceSteps(true)
+      lab.command(lab.time,{kind:'remove',id:'panel'})
+      p.catchUntil=-1
+      if(generation&&generation!==controller.generation)return
+      p.y=lab.origin[1]+.9;p.z=lab.origin[2];p.grounded=false
+      p.vx=p.vz=0;p.lastJump=-1;p.catchUntil=p.elapsed+.29-age/120
+      j.signal({stick})
+    }
     p.heading=yaw;p.launchY=p.y+departure;p.vy=vy;p.lastGround=-1
     j.pose(true)
   }
@@ -47,33 +64,37 @@ function fixture(ctx:Context,j:NonNullable<ReturnType<typeof jumpTests.get>>){
       const profile:Profile={version:1,owner:'lab',model:'box',variant:'plain',part:'lip',surface:'front',
         material:'concrete',date:'2026-12-25',reason:'field gauge',source:'test',floor:-H/2,triangles:slab(-1.5,1.5,1,2,H/2)}
       await s.loads.read(0,'lip',ctx.signal,async()=>({body,instance:'lip',owner:'lab',variant:'plain',revision:'test',level:0,pose:new Matrix4(),
-        parts:['lip'],patches:[{profile,marks:extract(profile,'test')}]}),value=>s.bind(value).release)
+        parts:['lip'],patches:[{profile,marks:extract(profile,'test')}]}),value=>retire=s.bind(value).release)
       await s.ready(0)
       if(!ordinary){j.release(.5);signal({yaw})}
+      log.bind(s)
+      let valid=true
+      const service=lab.service
+      const fit=clearance(avatar,service)
+      changed=s.changed(e=>{if(e.instance==='lip')valid=false})
+      function allowed(){
+        const a=ctx.controls.activity?.read()
+        return valid&&physics.bodies===service&&!physics.riding&&!p.swimming&&!!a&&
+          !a.hands?.hands&&!a.status.sliding&&!a.status.down&&!a.action&&a.restraint==='free'
+      }
       unhook=j.flight.registerGrip(q=>{
         probe='permission/'+ctx.controls.activity?.read().body
-        if(!ctx.controls.activity?.can('grab',{owner:'walker',hands:2}).allowed||physics.riding)return
-        return select(s,q,reason=>{probe=reason})
+        if(!allowed()||!ctx.controls.activity?.can('grab',{owner:'walker',hands:2}).allowed||physics.riding)return
+        return select(s,q,reason=>{probe=reason},allowed,fit)
       },true)
-      off=c.onMotion(({kind,after})=>{
-        if(kind!=='motion')return
-        const step=after.step
-        function emit(kind:string,time:number,gain?:number){
-          events.push({kind,step,time,gain,fraction:Math.max(0,Math.min(1,time*120-(step-start)))})
-          if(gain===undefined)return
-          const [x,y,z]=stroke!.face.point
-          if(kind==='supported'){sound.grounded=true;sound.lastStep=Math.floor(p.phase/Math.PI)}
-          sound.strike(p,gain,false,ctx.ground,ctx.rooms.active,readers.get(ctx.city),
-            kind==='planted'?{right:0,x,y,z}:undefined)
-        }
-        if(p.mantle?.stroke&&!stroke){
-          stroke=p.mantle.stroke;start=step;emit('reserved',0)
-        }
-        if(!stroke)return
-        const tick=step-start+1
-        if(tick===12)emit('planted',.1,.35)
-        if(tick===32)emit('handsFree',.26)
-        if(tick===63&&p.grounded){emit('supported',.52,1);emit('finished',.52)}
+      detach=controller.onRetire(()=>{
+        valid=false
+        unhook?.()
+      })
+      off=log.api.onMantle(({kind,step,time,gain,fraction})=>{
+        events.push({kind,step,time,gain,fraction})
+        if(kind==='reserved')stroke=p.mantle?.stroke
+        if(kind==='aborted'){stroke=undefined;avatar.body?.history.splice(0)}
+        if(gain===undefined)return
+        const [x,y,z]=stroke!.face.point
+        if(kind==='supported'){sound.grounded=true;sound.lastStep=Math.floor(p.phase/Math.PI)}
+        sound.strike(p,gain,false,ctx.ground,ctx.rooms.active,readers.get(ctx.city),
+          kind==='planted'?{right:0,x,y,z}:undefined)
       })
       return lab.origin
     }catch(error){clear();throw error}
@@ -100,17 +121,22 @@ function fixture(ctx:Context,j:NonNullable<ReturnType<typeof jumpTests.get>>){
     }
     return {hands,gaps,penetration}
   }
-  return {reset,signal,clear,record:j.record,trace:()=>freeze({...j.trace(),probe,events:events.slice(),palms:palms()})}
+  return {...log.api,reset,signal,clear,record:j.record,trace:()=>freeze({...j.trace(),probe,events:events.slice(),palms:palms()})}
 }
 export const mantleTests=new WeakMap<Walker,ReturnType<typeof fixture>>()
 export default {
   id:'ledge-grab-and-mantle',scope:'world',requires:['player-controller','jump-and-landing','traversal-markup'],
   setup(ctx){
     const j=jumpTests.get(ctx.player)
-    if(!j)return {}
-    const test=fixture(ctx,j)
+    const controller=ctx.get<PlayerController>('player-controller')
+    const world=ctx.get<TraversalService>('traversal-markup')
+    if(!controller||!world)return {}
+    const log=journal(ctx.player,controller,world)
+    ctx.onCleanup(log.stop)
+    if(!j)return {service:log.api}
+    const test=fixture(ctx,log,j)
     mantleTests.set(ctx.player,test)
     ctx.onCleanup(()=>{test.clear();mantleTests.delete(ctx.player)})
-    return {service:test}
+    return {service:log.api}
   }
 } satisfies Thing

@@ -8,9 +8,10 @@ import {PlayerController} from '../player-controller/controller.ts'
 import {JumpFlight} from '../jump-and-landing/flight.ts'
 import {TraversalService} from '../traversal-markup/service.ts'
 import {extract,slab} from '../traversal-markup/index.ts'
+import {journal} from './events.ts'
 import {select} from './select.ts'
 
-function run({g=.4,H=1.6,yaw=0,panel=false,ceiling=false,departure=0,forward=0}={}){
+function run({g=.4,H=1.6,yaw=0,panel=false,ceiling=false,departure=0,forward=0,deny=-1,travel=-1}={}){
   const p=new Walker(),plan={floor:()=>0,terrain:{},blocks:{around:()=>[]}}
   const physics={plan,wet:()=>false,swimmable:()=>false,roof:()=>Infinity,height:()=>0,furniture:new Bounds()}
   const s=physics.bodies=new PhysicsService(liveWorld({physics,ground:{},plan,rooms:{live:new Map()},sound:{}}))
@@ -32,14 +33,23 @@ function run({g=.4,H=1.6,yaw=0,panel=false,ceiling=false,departure=0,forward=0}=
   p.teleport(0,.9,0,yaw)
   p.launchY=.9+departure;p.grounded=false;p.lastGround=-1
   flight.onFlight(e=>events.push(e.kind))
-  const off=flight.registerGrip(q=>select(marks,q),true)
+  const log=journal(p,c,marks),records=[],late=[]
+  let allowed=true
+  log.api.onMantle(e=>{
+    assert(Object.isFrozen(e)&&Object.isFrozen(e.contacts[0]))
+    records.push(e)
+    if(e.kind==='supported')log.api.onMantle(r=>late.push(r))
+  })
+  const off=flight.registerGrip(q=>select(marks,q,undefined,()=>allowed),true)
   for(let i=0;i<90;i++){
-    c.frame();c.collect(1/120,{forward,right:0,jump:i===0||i===20&&!!forward,run:false},0)
+    allowed=i!==deny
+    if(i===travel)p.teleport(0,.4,3,0)
+    c.frame();c.collect(1/120,{forward,jumpHeld:deny>=0,right:0,jump:i===0||i===20&&!!forward&&deny<0,run:false},0)
     s.advance(1/120)
     rows.push([p.y,p.z,p.heading,p.grounded])
   }
-  off();marks.stop();flight.stop();s.dispose()
-  return {events,rows}
+  log.stop();log.stop();off();marks.stop();flight.stop();s.dispose()
+  return {events,rows,records,late}
 }
 test('inclusive limits and ordinary return to support',()=>{
   for(const options of [{},{H:2.8},{g:.56},{yaw:Math.PI/3},{departure:11.999}]){
@@ -65,4 +75,22 @@ test('continued forward input exits without a queued jump',()=>{
   const {events,rows}=run({forward:1})
   assert.deepEqual(events,['gripAccepted'])
   assert(rows[89][1]<-.8)
+})
+test('committed plant and finish lose ties to denial, without recycling held input',()=>{
+  for(const deny of [11,24,62]){
+    const {records,events}=run({deny,forward:.2})
+    assert.equal(records.at(-1).kind,'aborted')
+    assert.equal(records.at(-1).step,deny+1)
+    assert.equal(records.filter(e=>e.kind==='planted').length,Number(deny>=12))
+    assert.equal(events.filter(e=>e==='gripAccepted').length,1)
+  }
+})
+test('teleport retires once and listener changes wait for the next solve',()=>{
+  const {records,rows}=run({travel:24})
+  assert.deepEqual(records.map(e=>e.kind),['reserved','planted','aborted'])
+  assert.equal(rows.at(-1)[1],3)
+  const done=run()
+  assert.deepEqual(done.late,[])
+  assert.deepEqual(done.records.map(e=>e.step),[1,12,32,63,63])
+  assert(Math.abs(done.records.at(-1).fraction-.4)<1e-8)
 })

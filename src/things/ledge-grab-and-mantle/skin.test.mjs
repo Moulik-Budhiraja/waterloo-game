@@ -8,6 +8,8 @@ import {phys} from '../../../tests/world.mjs'
 import {Walker} from '../../physics.ts'
 import {Life} from '../../life.ts'
 import {getModels,Person} from '../../people.ts'
+import {clearance} from './clearance.ts'
+import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {advanceStroke} from './stroke.ts'
 
 // Independently check the skinned mesh, including the fingers during approach
@@ -26,6 +28,13 @@ test('student clears the solid and plants both palms without sliding',async t=>{
     p.teleport(0,.9,0,from);p.grounded=false
     p.mantle={x:0,y:.9,z:0,tx:0,ty:top,tz:-gap-.3,start:0,
       stroke:{gap,from,yaw:0,face:{outward:[0,0,1],point:[0,top,-gap]}}}
+    const service=new PhysicsService()
+    service.registerBody({owner:'lab',id:'lip',mode:'static',position:[0,top/2,-gap-1],
+      parts:[{id:'lip',shape:{kind:'box',half:[1.5,top/2,1]}}]})
+    const check=clearance(actor,service)({...p.mantle.stroke,request:{feet:[0,.9,0]},
+      face:{...p.mantle.stroke.face,stand:[0,top,-gap-.3],hands:[[-.2,top,-gap-.02],[.2,top,-gap-.02]]}})
+    assert(check?.(0),JSON.stringify({top,gap,from,fit:!!check}))
+    service.dispose()
     for(let i=1;i<=62;i++){
       p.elapsed=i/120
       advanceStroke(p,p.elapsed)
