@@ -1,3 +1,4 @@
+import {mount} from './things/checkout-counters-and-tills/view.ts'
 import {snackFacing} from './things/food-and-drink-items/placements.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 // A walk from the pair of automatic doors past lane 9 faces the hot kitchen.
@@ -120,14 +121,18 @@ function checkout(r:Room){
   for(let j=0;j<9;j++){
     const x=-30.21+j*2.181,z=10.002
     r.block(x,z,.991,3.407,0,1.24)
-    m.box(x,.445,z,.87,.89,3.287,0xc6c5b4,STEEL)
-    m.box(x,.941,z,.949,.117,3.35,silver,STEEL)
-    m.box(x,1.009,z-.794,.667,.026,1.621,black)
-    m.box(x,1.044,z+.131,.507,.102,.389,ink)
-    m.box(x+.187,1.281,z+.202,.061,.537,.058,black)
-    m.box(x+.188,1.525,z+.222,.432,.279,.065,ink)
-    m.box(x+.185,1.525,z+.186,.353,.196,.021,0xaed1c9,LIGHT)
+    const adopted=mount(r,j+1,x,z,-half,j%3===1?'conversion':'long')
+    if(!adopted){
+      m.box(x,.445,z,.87,.89,3.287,0xc6c5b4,STEEL)
+      m.box(x,.941,z,.949,.117,3.35,silver,STEEL)
+      m.box(x,1.009,z-.794,.667,.026,1.621,black)
+      m.box(x,1.044,z+.131,.507,.102,.389,ink)
+      m.box(x+.187,1.281,z+.202,.061,.537,.058,black)
+      m.box(x+.188,1.525,z+.222,.432,.279,.065,ink)
+      m.box(x+.185,1.525,z+.186,.353,.196,.021,0xaed1c9,LIGHT)
+    }
     r.prop('register',x+.133,z+.613,-half,1.016,.836)
+    if(adopted)r.items.replaceDraw(r.items.entries.get('register')!.at(-1)!)
     m.post(x-.348,1.004,z+.135,1.879,.037,black,7)
     m.box(x-.35,2.68,z+.138,.414,.577,.267,green)
     for(const s of [-1,1])r.label(String(j+1),x-.35,2.681,z+.283*s,.34,.434,s<0?pi:0,green,white)

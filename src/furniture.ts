@@ -307,6 +307,12 @@ export function supply(name:string,shape:T.BufferGeometry){
 }
 export class Furnishings {
   entries=new Map<string,T.Matrix4[]>()
+  // A bound model replaces the draw only. Survey and service still read its matrix.
+  private replacements?:WeakSet<T.Matrix4>
+  replaceDraw(matrix:T.Matrix4){
+    this.replacements??=new WeakSet()
+    this.replacements.add(matrix)
+  }
   add(name:string,x:number,y:number,z:number,a=0,scale=1) {
     let row=this.entries.get(name)
     if(!row)this.entries.set(name,row=[])
@@ -316,7 +322,9 @@ export class Furnishings {
     return mat
   }
   populate(g:T.Group,mat:T.Material){
-    for(const [name,instances] of this.entries){
+    for(const [name,row] of this.entries){
+      const instances=this.replacements?row.filter(m=>!this.replacements!.has(m)):row
+      if(!instances.length)continue
       let shape=shapes.get(name)
       if(!shape){
         const b=new Batch()

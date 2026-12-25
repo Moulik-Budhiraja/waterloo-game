@@ -1,3 +1,4 @@
+import {mount} from './things/checkout-counters-and-tills/view.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {BOARD,GLASS,LIGHT,PANEL,STEEL,TILE,type Batch} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
@@ -22,11 +23,15 @@ function lantern(m:Batch,x:number,z:number){
 }
 function checkstand(r:Room,x:number,z:number,i:number){
   const {m}=r
-  service(r,x,z,2.418,half,0x95ac36,cream)
+  const adopted=mount(r,i,x,z,half,'short')
+  if(!adopted){
+    service(r,x,z,2.418,half,0x95ac36,cream)
+    m.box(x,.994,z+.39,.661,.029,1.254,0x292a29)
+    m.box(x+.163,1.054,z+.726,.397,.084,.366,0xf3cb95)
+  }else r.block(x,z,2.418,.787,half,.973,false)
   const [u,v]=local(x,z,half,.744,0)
   r.prop('register',u,v,half,.983,.83)
-  m.box(x,.994,z+.39,.661,.029,1.254,0x292a29)
-  m.box(x+.163,1.054,z+.726,.397,.084,.366,0xf3cb95)
+  if(adopted)r.items.replaceDraw(r.items.entries.get('register')!.at(-1)!)
   m.post(x+.217,.963,z-.932,1.561,.026,silver,7)
   m.box(x+.217,2.476,z-.932,.316,.351,.309,green)
   r.label(String(i),x+.217,2.474,z-.767,.277,.301,0,green,white)

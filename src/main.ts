@@ -1,3 +1,4 @@
+import {checkoutCase} from './things/checkout-counters-and-tills/view.ts'
 import {finishBench} from './things/sitting-leaning-lying-poses/thing.ts'
 import {calls as liftCalls} from './things/reach-and-press/surfaces.ts'
 import {boards} from './things/sit-anywhere/bench.ts'
@@ -1410,6 +1411,7 @@ async function start(){
   }
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
+    checkoutCase,
     get jumpTest(){return jumpTests.get(p)},
     get controllerTest(){return controllerTests.get(p)},
     get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
