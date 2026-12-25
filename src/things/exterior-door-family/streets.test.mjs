@@ -1,0 +1,43 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {fixture} from '../door-handling/district-fixture.mjs'
+import {storefrontCuts} from './storefront.ts'
+import {fit} from './fit.ts'
+import {Mechanism} from './mechanism.ts'
+import {Bodies} from './bodies.ts'
+
+test('a pair hands off together, opens independently and keeps its original opposite pull',async()=>{
+  const host=fixture({width:1.896,height:2.284})
+  const {world,item,panel,layout,solver}=host
+  item.near=true;layout.b.shop=true
+  const cuts=storefrontCuts(layout,item,panel,{source:'test',confidence:'fixture',floor:'ground',ready:true,route:'door'})
+  const banks=cuts.map(c=>new Mechanism(fit(c,new Map()),1))
+  const keys=cuts.map(c=>c.legacy.key)
+  const bodies=[]
+  let lease
+  try{
+    host.enter()
+    lease=world.bind('pair',1,banks.map((exterior,i)=>({exterior,key:keys[i]})))
+    await lease.ready
+    for(const [i,bank] of banks.entries()){
+      bank.changed=()=>cuts[i].legacy.setFraction(bank.named('main').q)
+      bodies.push(new Bodies(bank,solver,false))
+      assert.equal(world.read(keys[i]).owner,'exterior-door-family')
+    }
+    for(const [i,b] of banks.entries()){
+      const p=b.named('main')
+      assert.equal(b.sweep(keys[i],0,1),undefined)
+      assert.equal(b.request(keys[i],p.revision,'player',1,{phase:'contact',generation:1,side:1,part:'pull'}).status,'committed')
+      b.drive=undefined
+      b.advance(.48)
+      assert.equal(p.q,1)
+      assert.equal(panel.parts[i].rotation.y,i?1.554:-1.554)
+      assert.equal(panel.parts[1-i].rotation.y,0)
+      b.pin(p,0)
+    }
+  }finally{
+    lease?.release();for(const row of bodies)row.dispose()
+    for(const b of banks)b.dispose()
+    host.close()
+  }
+})

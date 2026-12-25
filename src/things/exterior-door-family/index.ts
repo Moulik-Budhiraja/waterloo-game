@@ -10,6 +10,7 @@ import {Bodies,sight} from './bodies.ts'
 import {sounds} from './sound.ts'
 import {Damage,DoorMaterials} from './damage.ts'
 import type {DamageModel} from '../damage-model/model.ts'
+import {streets} from './streets.ts'
 import {contacts} from './contact.ts'
 
 export {storefrontCut} from './storefront.ts'
@@ -20,6 +21,7 @@ type Installed={bank:Mechanism,bodies:Bodies,model:ReturnType<typeof graphics>,s
 type Notice={event:string,key:string,time:number,q:number,revision:number,generation:number,details:object}
 type Lease={fixture:boolean,session?:{materials:DoorMaterials,saved:Saved[]},manual?:boolean,bucket?:number,occupants?:()=>Volume[]}
 export class ExteriorDoors {
+  street:ReturnType<typeof streets>
   private ctx:Context
   private handling:DoorHandling
   solver:PhysicsService
@@ -44,7 +46,7 @@ export class ExteriorDoors {
   private interaction?:ReturnType<typeof contacts>
   get input(){return this.interaction??=contacts(this.ctx,()=>this.live(),this.note)}
   constructor(ctx:Context){
-    this.ctx=ctx;this.materials=new DoorMaterials(ctx.get<DamageModel>('damage-model'));this.handling=ctx.get<DoorHandling>('door-handling')
+    this.street=streets(ctx,this);this.ctx=ctx;this.materials=new DoorMaterials(ctx.get<DamageModel>('damage-model'));this.handling=ctx.get<DoorHandling>('door-handling')
     this.solver=ctx.get<PhysicsService>('physics-and-ragdoll')
     if(accepts(ctx.saved))for(const s of ctx.saved)this.saved.set(s.key,s)
   }
@@ -112,6 +114,7 @@ export class ExteriorDoors {
   }
   save(){this.remember(this.live());return Array.from(this.saved.values())}
   update(seconds:number){
+    this.street.update(!this.live().some(r=>r.fixture))
     if(!this.active.size)return
     this.input.step(seconds)
     for(const r of this.live())r.sound.update()
@@ -248,6 +251,7 @@ export class ExteriorDoors {
   dispose(){
     if(this.stopped)return
     this.stopped=true
+    this.street.update(false)
     for(const e of this.inflight.values())e.abort.abort()
     for(const group of Array.from(this.active.values()))group.release()
     this.interaction?.dispose();this.observers.clear();this.materials.dispose()

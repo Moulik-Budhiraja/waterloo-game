@@ -85,3 +85,20 @@ Use HOME_DOOR_CASES to split the Chrome run into wood, steel, ordinary, laminate
 * The local bay uses reversible stock. Only the shop case takes over a real near single shop panel, including its original indexed hardware, notice faces and glass. The StorefrontKit subscriber is a fixture. City placement remains the host and milestone 4's responsibility.
 
 The [Waterloo spring 2026 imagery](https://gis.waterloo.ca/maps/rest/services/Public/Public_Imagery_Archive/MapServer/44) establishes the walks beside the driveway and apartment block at 10 cm per pixel. Roofs obscure the hardware. The [Region's housing guide, sections 2.13–2.14](https://www.regionofwaterloo.ca/media/eh4apibh/wrh-affordable-housing-design-guidelines.pdf#page=15), PDF modified 15 November 2021, distinguishes the glazed sensor entrance, blank emergency exit face and insulated powered garage. These are construction references. Damage steps, hand injury, timing, mass allocation, coating marks, cracks and the temporary room are simulation choices. M3 reuses the existing Blender exports and their indexed ranges without adding geometry or texture maps.
+
+## City coverage · M4
+
+Use a fresh external directory for the capture. The census writes one JSON document to stdout. It uses the current plan and classification cells, including unloaded buildings.
+
+```sh
+node tools/world/findings/spec-exterior-door-family/audit.mjs
+node tools/world/findings/spec-storefront-kit/audit.mjs
+node tools/things/exterior-door-family/census.mjs > "$DIR/census.json"
+node tools/things/exterior-door-family/check.mjs 4 "$DIR/continuity"
+```
+
+The census separates classification points, edge probes, split roof probes, model leaves and unsupported outlets. Status shares use all input rows per city. Use the leaf rows alone for ownership. Adopted means the panel passed a real near-model handoff fit, left and right transforms and pane mask restoration. The runtime takes over only while the connected ground floor is furnished and visible. Runtime counts are in the live JSON files. The telescope uses an explicit AL north track crosswalk. The maximum density calculation places a disc against every pair of thresholds. The 87 m result includes the room unloading margin.
+
+The street adapter transfers paired leaves together on their District keys. The existing glass, notice ranges, return, hardware and hand stay on the original groups. The two stiles overlap by 5 mm at rest. Only a joint sweep ignores its own opposite mate, which swings away around the other jamb. Movement and camera queries still see both. The service restores the original indexed ranges on release. Repairs keeps its fire override. Fixed homes and lobbies have no connected host cut. A point on the classification layer alone never creates one.
+
+The capture reads raw RGBA before JPEG encoding. The second pass skips the damage attribute and fragment calculations on batches with no visible damage marks. Any visible mark restores the full shader for its batch. The saved field counts bytes of per-vertex attribute input omitted, without claiming GPU allocation savings. Host shop meshes keep their existing material. The mask measures stock pixels by hiding the door alone. At 202 m the fixture roof hides the opening. The garage control keeps the room and removes only the door. The peak pass uses two isolated scenes of 200 instances each sharing the real sectional batches. This measures colour submissions without shadows. With no proven lower triangle mesh it retains full geometry at every distance and exceeds the proposed triangle ceiling. The stress batches are diagnostic and do not replace production shops.

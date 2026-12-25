@@ -139,33 +139,45 @@ function drawBatch(parent:Group,b:Mechanism,stock:Stock,kind:string,batch:Batch)
   }
   const marks=new BufferAttribute(new Float32Array(pos.count*4),4)
   g.setAttribute('doorMark',marks)
+  let reduced=false,marked=false,requested=true
+  function level(value:boolean){
+    requested=value
+    if(reduced===(value&&!marked))return
+    reduced=value&&!marked
+    material.needsUpdate=true
+  }
   const compile=material.onBeforeCompile
   material.onBeforeCompile=(shader,renderer)=>{
     compile.call(material,shader,renderer)
+    if(reduced)return
     shader.vertexShader=vertex+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhit=doorMark;')
     shader.fragmentShader=fragment+shader.fragmentShader.replace('#include <roughnessmap_fragment>',
       (glass?crazing:scuff)+'\n#include <roughnessmap_fragment>')
   }
-  material.customProgramCacheKey=()=>id+'-wear-'+kind+'-'+!!binding
+  material.customProgramCacheKey=()=>id+'-wear-'+kind+'-'+!!binding+'-'+reduced
   let version=-1
   function refresh(){
     if(version===(b.damage?.version??0))return
     version=b.damage?.version??0
+    marked=false
     let count=0
     for(const {p,name,start,end,first,last} of batch.ranges){
       if(p.missing.has(name))continue
       for(let i=start;i<end;i++)g.index!.array[count++]=batch.indices[i]
       const mark=p.marks.get(name)
+      if(mark)marked=true
       for(let i=first;i<last;i++){
         if(!mark)marks.setXYZW(i,0,0,0,0)
         else marks.setXYZW(i,batch.xyz[3*i]-mark.point[0],batch.xyz[3*i+1]-mark.point[1],
           batch.xyz[3*i+2]-mark.point[2],(1-mark.cp/100)*(mark.char?-1:1))
       }
     }
+    level(requested)
     g.setDrawRange(0,count);g.index!.needsUpdate=true;marks.needsUpdate=true;mesh.visible=count>0
   }
   const v=new Vector3()
   return {
+    level,saved:()=>reduced?marks.array.byteLength:0,
     update(){
       refresh()
       for(const {p,node,first,last} of batch.ranges){
@@ -208,7 +220,11 @@ export function graphics(bank:Mechanism,stock:Stock){
     for(const [kind,batch] of batches)draws.push(drawBatch(parent,bank,stock,kind,batch))
     const update=()=>draws.forEach(d=>d.update())
     update()
-    return {parent,update,dispose,draws:draws.length}
+    function forceLevel(full:boolean){
+      for(const d of draws)d.level(!full)
+      return draws.reduce((n,d)=>n+d.saved(),0)
+    }
+    return {parent,update,dispose,draws:draws.length,forceLevel}
   }catch(e){dispose();throw e}
 }
 

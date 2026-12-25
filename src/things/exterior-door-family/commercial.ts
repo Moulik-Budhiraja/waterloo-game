@@ -6,7 +6,7 @@ export type Commercial='sectional'|'rolling'|'service'|'shop'|'sensor'|'lobby'
 export type Hardware={
   exitOnly?:boolean,glazed?:boolean,depth?:number,overhead?:number,keySwitch?:boolean,
   storefront?:StorefrontKit,stage?:(signal:AbortSignal)=>Promise<void>,
-  legacy?:{key:string,mask:string,scale:number,current:()=>number,valid:()=>boolean,setFraction:(q:number)=>void,maskParts:(names:Set<string>)=>void,restore:()=>void},
+  legacy?:{sibling?:string,arc?:number,key:string,mask:string,scale:number,current:()=>number,valid:()=>boolean,setFraction:(q:number)=>void,maskParts:(names:Set<string>)=>void,restore:()=>void},
   // Permission and available power are independent host inputs.
   credential?:(actor:string,side:number)=>boolean,paired?:(actor:string)=>boolean
 }
@@ -25,7 +25,7 @@ export function commercial(c:Cut,o:Options,member:MemberFor,add:Add){
   if(c.legacy){
     const {scale,valid,key}=c.legacy
     if(stock!=='shop'||!valid())throw Error('Stale shop host')
-    const m=member('main',stock,0,0,hand,28,-1.531)
+    const m=member('main',stock,0,0,hand,28,c.legacy.arc??-1.531)
     m.key=key;m.pivot=[-hand*half,0,0];m.locked=c.locked??false
     // Keep the existing section and measured hardware instead of fitting a
     // second stock pull, bar, rail, or seal over the host's glass.

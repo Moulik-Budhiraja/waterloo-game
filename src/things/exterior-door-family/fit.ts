@@ -52,7 +52,7 @@ export function select(c:Cut,override?:number){
     powered&&(!Number.isFinite(c.depth)||!Number.isFinite(c.overhead)||!(width>=1.72&&width<=5.05)||c.trim<.152||!(c.depth!>=(stock==='rolling'?.56:2.7436))||
       !(c.overhead!>=(stock==='rolling'?.48:.45)))||
     stock==='lobby'&&!(width>=1.8&&width<=2.4||width>=.8&&width<=1.2)||
-    stock==='shop'&&!(width>=.8&&width<=1.5)||stock==='sensor'&&c.trim<1.02||c.recess<0||!entry&&(head||sides||c.storm)||
+    stock==='shop'&&!(width>=(c.legacy?.7:.8)&&width<=1.5)||stock==='sensor'&&c.trim<1.02||c.recess<0||!entry&&(head||sides||c.storm)||
     Math.abs(c.width-width)>.001||Math.abs(c.height-height)>.001||c.trim<(patio?0:.045)||
     c.clear&&!c.clear(hand,false)||!storm&&(c.storm||c.screen))throw Error('Unready or unsafe reservation '+key)
   if(c.insert&&(!entry||!['diamond','rectangle'].includes(c.insert)))throw Error('Unsupported insert')

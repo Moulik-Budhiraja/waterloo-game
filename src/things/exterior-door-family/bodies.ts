@@ -33,6 +33,13 @@ export class Bodies {
   private surfaces=new Map<string,ReturnType<AudioService['surface']>>()
   private rows=new Map<Pose,{center:Vec,handle:Handle,remove:()=>void}>()
   private handles=new Set<Handle>()
+  // The original meeting stiles overlap by 5 mm. The paired shop
+  // leaves turn away from each other on opposite jambs. Exclude just
+  // this mate from joint sweeps, never from body or sight queries.
+  private external=(h:Handle)=>{
+    const mate=this.bank.assembly.cut.legacy?.sibling
+    return !this.handles.has(h)&&!(mate&&h.owner===id&&h.id.startsWith(mate+'/'))
+  }
   private tick=0
   private version=0
   constructor(bank:Mechanism,solver:PhysicsService,fixture:boolean){
@@ -47,7 +54,7 @@ export class Bodies {
     if(bank.operator){
       const {frame,assembly:{options:{width,height}}}=bank
       const accepts=fixture?['door-stop']:['solid','thrown','car','door-stop','home']
-      const filter={actors:false,sensors:false,accepts,test:(body:Handle)=>!this.handles.has(body)}
+      const filter={actors:false,sensors:false,accepts,test:this.external}
       bank.operator.beam=()=>solver.overlap({kind:'box',half:[width/2,height/2,.20]},{
         position:[frame.x,frame.y+height/2,frame.z],orientation:new Quaternion().setFromAxisAngle(up,frame.yaw).toArray()},filter)[0]?.body.id
       bank.operator.visible=(o,receiver)=>{
@@ -89,14 +96,14 @@ export class Bodies {
       const {size:[w,h,d],center}=box
       const hit=solver.sweep({kind:'box',half:[w/2,h/2,d/2]},transform(bank,p,from,center),transform(bank,p,to,center),{
         actors:false,sensors:false,accepts:this.fixture?['door-stop']:['solid','thrown','car','door-stop','world','home'],
-        test:(b,part)=>!this.handles.has(b)&&!(b.owner==='world'&&(part==='terrain'||part==='plan'))})[0]
+        test:(b,part)=>this.external(b)&&!(b.owner==='world'&&(part==='terrain'||part==='plan'))})[0]
       if(hit)return hit.body.id
     }
   }
   occupied(){
     const {bank,solver}=this,{width,height}=bank.assembly.options,{x,y,z,yaw}=bank.frame
     const filter={actors:false,sensors:false,accepts:this.fixture?['door-stop']:['solid','thrown','car','door-stop','home'],
-      test:(h:Handle)=>!this.handles.has(h)}
+      test:this.external}
     if(solver.overlap({kind:'box',half:[width/2,height/2,.2]},
       {position:[x,y+height/2,z],orientation:new Quaternion().setFromAxisAngle(up,yaw).toArray()},filter).length)return true
     for(const [i,p] of bank.leaves.entries())for(const box of bank.assembly.members[i].boxes){

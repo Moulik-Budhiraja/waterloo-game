@@ -4,7 +4,7 @@ import {accepts,type Saved} from './mechanism.ts'
 import type {Vec} from './fit.ts'
 import {storefrontCut} from './storefront.ts'
 import type {StorefrontKit} from '../door-handling/providers.ts'
-import {Quaternion,Vector3} from 'three'
+import {InstancedMesh,Matrix4,Mesh,Scene,Quaternion,Vector3,type WebGLRenderer} from 'three'
 import {local} from '../../geo.ts'
 import {exterior} from '../audio-system/panes.ts'
 import {Bounds} from '../../physics.ts'
@@ -180,7 +180,7 @@ export function fixture(ctx:Context,service:ExteriorDoors){
   async function reset(input:Options={}){
     restore()
     const game=win.walk
-    game.freeze();controls.clear()
+    game.freeze();controls.clear();service.street.update(false)
     const garage=input.visit==='garage'
     const [x,z]=garage?[-621.046,707.925]:[-625.50,704.96]
     const frame={x,y:garage?5.719270:6.015514,z,yaw:-.587558}
@@ -325,7 +325,48 @@ export function fixture(ctx:Context,service:ExteriorDoors){
     const to=point(bank.frame,leaf.m,leaf.q,[u,h,-depth]).toArray()
     return {from,to}
   }
-  const api={reset,fit:reset,aim,snap,inspect,advance,contact,fault,restore,receipts,
+  const api={
+    peak(renderer:WebGLRenderer){
+      const {pack}=current().stock.materials
+      const scenes=[new Scene(),new Scene()],instances:InstancedMesh[]=[]
+      const groups=[8,32,160],results=[]
+      const lens=camera.clone()
+      lens.position.set(0,18,85);lens.lookAt(0,18,0);lens.updateMatrixWorld()
+      const gl=renderer.getContext(),pixel=new Uint8Array(4)
+      try{
+        for(const scene of scenes){
+          let start=0
+          for(const n of groups){
+            for(const mesh of api.shell()){
+              if(!(mesh instanceof Mesh))continue
+              const batch=new InstancedMesh(mesh.geometry,mesh.material,n)
+              for(let i=0;i<n;i++){
+                const j=start+i
+                batch.setMatrixAt(i,new Matrix4().makeTranslation((j%20-9.5)*4,Math.floor(j/20)*4,0))
+              }
+              scene.add(batch);instances.push(batch)
+            }
+            start+=n
+          }
+          renderer.info.reset()
+          renderer.render(scene,lens)
+          gl.readPixels(480,270,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+          const {calls,triangles}=renderer.info.render
+          results.push({calls,triangles})
+        }
+        return {results,groups,bytes:pack?.bytes,compressed:pack?.compressed,mips:pack?.arrays.map(a=>a.mipmaps?.length)}
+      }finally{for(const mesh of instances)mesh.dispose()}
+    },
+    forceLevel(full:boolean){return service.live().reduce((sum,r)=>sum+r.model.forceLevel(full),0)},
+    pairedCost(enabled:boolean){
+      return api.shell().map(mesh=>{
+        const m=mesh as import('three').Mesh
+        m.visible=enabled&&m.geometry.drawRange.count>0
+        return {name:m.name,triangles:m.geometry.drawRange.count/3,shadow:m.castShadow,
+          bytes:Object.values(m.geometry.attributes).reduce((n,a)=>n+a.array.byteLength,m.geometry.index!.array.byteLength)}
+      })
+    },
+    async census(){service.street.update();return {...await service.street.ready(),rows:service.audit('Waterloo')}},reset,fit:reset,aim,snap,inspect,advance,contact,fault,restore,receipts,
     archive(){
       const {bank}=current()
       if(!session)throw Error('Only the isolated session can be exported')

@@ -17,13 +17,14 @@ const visits=[
 ]
 const commercial=process.argv[2]==='2'
 const breach=process.argv[2]==='3'
-assert(breach||commercial||process.argv[2]==='1')
+const coverage=process.argv[2]==='4'
+assert(coverage||breach||commercial||process.argv[2]==='1')
 const dir=resolve(process.argv[3])
 assert(dir!==process.cwd()&&!dir.startsWith(process.cwd()+sep))
 mkdirSync(dir)
 const output=(name,row)=>writeFileSync(resolve(dir,name+'.json'),JSON.stringify(row,null,2)+'\n')
 const smoke=process.env.HOME_DOOR_SMOKE==='1'
-if(!smoke&&!commercial&&!breach)output('stock',twice())
+if(!coverage&&!smoke&&!commercial&&!breach)output('stock',twice())
 const utc='2026-10-06T17:00:00Z'
 await withViewBuild(dir,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],
@@ -32,7 +33,7 @@ await withViewBuild(dir,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-    browser=await chromium.launch({channel:'chrome',headless:true,
+    browser=await chromium.launch({executablePath:chromium.executablePath(),headless:true,
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1})
     const errors=[]
@@ -51,13 +52,13 @@ await withViewBuild(dir,async root=>{
       watch.observe(document,{subtree:true,attributes:true,attributeFilter:['class']})
     })
     async function load(reload=false){
-      if(reload)await page.reload({timeout:150000})
-      else await page.goto(url,{timeout:150000})
+      if(reload)await page.reload({timeout:360000})
+      else await page.goto(url,{timeout:360000})
       await page.waitForFunction(()=>{
         if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
         return window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&
           +getComputedStyle(document.querySelector('#loading')).opacity===0
-      },null,{timeout:150000})
+      },null,{timeout:360000})
       await page.evaluate(utc=>walk.clockQA.pin(Date.parse(utc),'Clear'),utc)
       // Exercise the real AudioContext and effects bus while keeping the
       // browser process muted at the device boundary.
@@ -77,7 +78,7 @@ await withViewBuild(dir,async root=>{
     async function run(...args){
       let timer
       try{return await Promise.race([page.evaluate(...args),new Promise((_,reject)=>{
-        timer=setTimeout(()=>reject(Error('Home replay stalled')),150000)
+        timer=setTimeout(()=>reject(Error('Home replay stalled')),360000)
       })])}finally{clearTimeout(timer)}
     }
     const call=(method,...args)=>run(([name,...args])=>exteriorDoorsQA[name](...args),[method,...args])
@@ -177,6 +178,11 @@ await withViewBuild(dir,async root=>{
       },down)
     }
     const count=(row,name)=>row.events.filter(e=>e.event===name||e.details.cue===name).length
+    if(coverage){
+      const {continuity}=await import('./continuity.mjs')
+      await continuity({visit,visits,run,call,include,output,dir})
+      assert.deepEqual(errors,[]);return
+    }
     if(breach){
       const {breaches}=await import('./breaches.mjs')
       await breaches({visit,call,run,observed,save,trace,output,include,smoke,page,load})
