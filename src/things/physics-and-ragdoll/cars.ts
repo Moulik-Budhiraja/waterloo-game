@@ -10,26 +10,28 @@ import type {Solver,Event} from './solver.ts'
 import type {PhysicsService} from './service.ts'
 import type {Space} from './space.ts'
 import type {Parked} from './product.ts'
-import {clamp,type Pose} from './shapes.ts'
+import {clamp,vec,type Vec,type Pose} from './shapes.ts'
 import {centre,chassis,masses,radius,suspension,tyreForces,wheelSet,wheelSupport,type Frame,type Supplied,type WheelInput,type Wheel,type Request} from './wheels.ts'
 import {nearbySupports,Road} from './road.ts'
 import {progress,steer} from './lane.ts'
 
+export type WheelModel=(body:Body,sample:(hub:V,radius?:number)=>ReturnType<Road['sample']>,
+  request:Request,car:Car)=>{samples:readonly WheelInput[],force?:Vec,torque?:Vec}|undefined
 type Row={
   car:Car,b:Body,driver?:Driver,parked:boolean,goal:number,wheels:Wheel[],supplied?:Supplied[],remove:()=>void
 }
 const frame=(c:Car)=>c.build??c.body
-function reference(family:Frame,p:V,q:Quaternion){
-  return new V(0,-centre(family),0).applyQuaternion(q).add(p)
+function reference(family:Frame,p:V,q:Quaternion,b:Body){
+  return new V(0,-centre(family),0).sub(b.center).applyQuaternion(q).add(p)
 }
 function pose(c:Car,b:Body){
-  const p=reference(frame(c),b.p,b.q)
+  const p=reference(frame(c),b.p,b.q,b)
   c.x=p.x;c.y=p.y;c.z=p.z
   c.a=new Euler().setFromQuaternion(b.q,'YXZ').y
 }
-function project(c:Car,s:Pose){
+function project(c:Car,s:Pose,b:Body){
   const q=new Quaternion().fromArray(s.orientation!)
-  c.matrix.makeRotationFromQuaternion(q).setPosition(reference(frame(c),new V().fromArray(s.position),q))
+  c.matrix.makeRotationFromQuaternion(q).setPosition(reference(frame(c),new V().fromArray(s.position),q,b))
 }
 function forward(b:Body){return new V(0,0,-1).applyQuaternion(b.q)}
 // Keys of vehicles somebody built start like this.
@@ -71,6 +73,12 @@ export class Cars{
     return freeze((this.rows.get(car)?.wheels??[]).map(w=>({
       index:w.index,compression:w.compression,load:w.load,...wheelSupport(w)
     })))
+  }
+  private model?:WheelModel
+  useWheels(model:WheelModel){
+    if(this.model)throw Error('wheel model already installed')
+    this.model=model
+    return ()=>{if(this.model===model)this.model=undefined}
   }
   supplyWheels(handle:Handle,samples:readonly WheelInput[]){
     const row=this.handles.get(handle)
@@ -143,7 +151,7 @@ export class Cars{
       if(w)return wheelSupport(w)
     }
     this.rows.set(c,row);this.handles.set(b.handle,row)
-    if(d||prior){pose(c,b);project(c,b.pose())}
+    if(d||prior){pose(c,b);project(c,b.pose(),b)}
     return row
   }
   private reach(box:Box3){
@@ -289,13 +297,36 @@ export class Cars{
       b.loads.push({point,v,steps:1})
     }
     for(const row of this.rows.values()){
-      const {b,car,supplied}=row
+      const {b,car}=row
       if(b.suspended)continue
+      let supplied=row.supplied,request:Request|undefined
+      if(!supplied&&this.model&&b.mode==='awake'){
+        const near=supports(b)
+        request=this.request(row)
+        try{
+          const result=this.model(b,(hub,r)=>this.road.sample(hub,near,r??car.build?.radius),{...request},car)
+          if(result){
+            const force=vec(result.force),torque=vec(result.torque)
+            supplied=wheelSet(result.samples,h=>h===b.handle?undefined:space.bodies.get(idOf(h)))
+            if(force.lengthSq())apply(b,force,b.p.clone())
+            if(torque.lengthSq())b.loads.push({v:torque,steps:1})
+          }
+        }catch{ /* Reject the whole step before applying any model load. */ }
+      }
       if(supplied){
         row.supplied=undefined
         if(supplied.every(w=>!w.support||space.bodies.get(w.support.key)===w.support&&w.support.revision===w.revision)){
           if(b.mode==='sleeping')solver.wake(b)
           row.wheels=supplied
+          b.wheelPlane=undefined
+          if(b.lobes.some(l=>l.clearance)){
+            const loaded=supplied.filter(w=>w.load>0)
+            if(loaded.length>=2){
+              const point=new V(),normal=new V()
+              for(const w of loaded){point.add(w.point);normal.add(w.normal)}
+              b.wheelPlane={point:point.divideScalar(loaded.length),normal:normal.normalize()}
+            }
+          }
           b.wheelGrounded=supplied.some(w=>w.load>0&&!w.support?.mobile&&!w.support?.moving)
           for(const w of supplied){
             const {support,point,force}=w
@@ -318,13 +349,14 @@ export class Cars{
         if(throttle||changed)solver.wake(b)
       }
       const near=supports(b)
+      b.wheelPlane=undefined
       row.wheels=suspension(b,frame(car),hub=>this.road.sample(hub,near,car.build?.radius))
       b.wheelGrounded=row.wheels.some(w=>w.load>0&&!w.support?.mobile&&!w.support?.moving)
       if(b.mode==='sleeping'){
         if(b.wheelGrounded||b.support)continue
         solver.wake(b)
       }
-      tyreForces(b,row.wheels,this.request(row),apply,ground?.treads(b.handle,row.wheels))
+      tyreForces(b,row.wheels,request??this.request(row),apply,ground?.treads(b.handle,row.wheels))
       ground?.rolled(b.handle,row.wheels)
     }
   }
@@ -360,12 +392,12 @@ export class Cars{
       const {car,b,parked,driver}=row
       if(b.suspended)continue
       if(parked){
-        const point=reference(frame(car),b.p,b.q)
+        const point=reference(frame(car),b.p,b.q,b)
         if(Math.hypot(point.x-car.x,point.y-car.y,point.z-car.z)<1e-7&&b.mode==='sleeping')continue
         if(!drive.unstore(car))continue
         pose(car,b);drive.store(car)
       }
-      project(car,b.interpolate(this.service.remaining))
+      project(car,b.interpolate(this.service.remaining),b)
       const travel=car.suspension??=[0,0,0,0]
       travel.fill(-.2)
       for(const w of row.wheels)travel[w.index]=clamp(w.compression-.2,-.2,.2)
@@ -398,7 +430,7 @@ export class Cars{
     return [...this.saved.values()]
   }
   dispose(){
-    this.unsubscribe();this.space.reach=undefined;this.space.road.clear()
+    this.model=undefined;this.unsubscribe();this.space.reach=undefined;this.space.road.clear()
     this.rows.clear();this.handles.clear();this.traffic=undefined
   }
 }

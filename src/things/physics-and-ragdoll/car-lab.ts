@@ -1,6 +1,6 @@
 import {Matrix4,Quaternion,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
-import type {Car} from '../../stalls.ts'
+import type {Car,Build} from '../../stalls.ts'
 import type {Cabins} from '../../cabins.ts'
 import type {RoadCar} from '../../motors.ts'
 import {Lane,Traffic,type Driver} from '../../traffic.ts'
@@ -9,7 +9,7 @@ import {centre,chassis} from './wheels.ts'
 import {check,type Vec} from './shapes.ts'
 import type {Handle,PhysicsService} from './service.ts'
 
-export type CarFixture={car:'free'|'player'|'traffic'|'parked',id:string,family:number,position:Vec,yaw:number,speed:number}
+export type CarFixture={car:'free'|'player'|'traffic'|'parked',id:string,family:number,build?:Build,position:Vec,yaw:number,speed:number}
 type TestCar={car:Car,handle:Handle,driver?:Driver,draw:RoadCar}
 export function carLab(ctx:Context,s:PhysicsService,origin:V,cabins:Cabins){
   const {city:{drive,cam,motors},player:p,physics}=ctx
@@ -23,6 +23,7 @@ export function carLab(ctx:Context,s:PhysicsService,origin:V,cabins:Cabins){
     const rows:RoadCar[]=[]
     for(const v of vehicles.values()){
       const c=v.car
+      if(c.build)continue
       rows.push(v.driver??(drive.car===c?drive.moving:undefined)??Object.assign(v.draw,{
         x:c.x,y:c.y,z:c.z,suspension:c.suspension,rx:-Math.sin(c.a),rz:-Math.cos(c.a)}))
     }
@@ -37,15 +38,15 @@ export function carLab(ctx:Context,s:PhysicsService,origin:V,cabins:Cabins){
       check(!vehicles.has(id)&&Number.isInteger(k)&&k>=0&&k<4,'bad car')
       const pos=new V(...f.position).add(origin)
       const q=new Quaternion().setFromAxisAngle(new V(0,1,0),yaw)
-      let car:Car={x:pos.x,y:pos.y,z:pos.z,body:k,a:yaw,coat:vehicles.size?0x923132:0x285986,
+      let car:Car={build:f.build,x:pos.x,y:pos.y,z:pos.z,body:k,a:yaw,coat:vehicles.size?0x923132:0x285986,
         matrix:new Matrix4().makeRotationFromQuaternion(q).setPosition(pos)}
       let handle:Handle|undefined,driver:Driver|undefined
       if(f.car==='free'){
-        const def=chassis(id,k,pos.toArray(),yaw)
+        const def=chassis(id,f.build??k,pos.toArray(),yaw,f.build?.mass)
         def.gravity=false;def.velocity=new V(0,0,-speed).applyQuaternion(q).toArray()
         def.writePose=pose=>{
           const rotation=new Quaternion().fromArray(pose.orientation!)
-          const foot=new V(0,-centre(k),0).applyQuaternion(rotation).add(new V(...pose.position))
+          const foot=new V(0,-centre(f.build??k),0).sub(new V(...s.read(handle!)!.center)).applyQuaternion(rotation).add(new V(...pose.position))
           car.matrix.makeRotationFromQuaternion(rotation).setPosition(foot)
           car.x=foot.x;car.z=foot.z;car.y=foot.y
         }
@@ -84,8 +85,10 @@ export function carLab(ctx:Context,s:PhysicsService,origin:V,cabins:Cabins){
       vehicles.set(id,{car,driver,handle,draw:{...car,priority:0,blinker:0,rx:-Math.sin(yaw),rz:-Math.cos(yaw),
         half:lengths[k],gap:0,forward:21,brake:0,wheel:0}})
       draw()
-      return {ok:true,handle}
+      return {ok:true as const,handle}
     },
+    keyboard:false,
+    vehicle(id:string){return vehicles.get(id)?.car},
     handle(id:string){return vehicles.get(id)?.handle},
     input(forward:number,right=0,stop=false){throttle=forward;steer=right;brake=stop},
     wheels(id:string){
@@ -94,7 +97,9 @@ export function carLab(ctx:Context,s:PhysicsService,origin:V,cabins:Cabins){
     prepare(dt:number){
       if(drive.car){
         const elapsed=p.elapsed
-        drive.step(dt,p,{forward:throttle,right:steer,jump:brake,run:false},cam,[])
+        const keys=ctx.controls.keys
+        const forward=this.keyboard&&keys.has('KeyW')?1:this.keyboard&&keys.has('KeyS')?-1:throttle
+        drive.step(dt,p,{forward,right:steer,jump:brake,run:false},cam,[])
         p.elapsed=elapsed
       }
       if(traffic){

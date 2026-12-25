@@ -108,6 +108,11 @@ export class Space {
     const hits:Body[]=[]
     for(const f of entry.faces)if(f.box.intersectsBox(box)){
       const lobe=f.body.lobes[0]
+      if(l.clearance&&a.wheelPlane&&f.body.handle.id.startsWith('terrain/')){
+        const {point,normal}=a.wheelPlane
+        const height=normal.dot(point)+l.clearance-normal.dot(f.body.p)
+        if(lobe.vertices.every(v=>normal.dot(v)<height))continue
+      }
       if(limits.every(({axis,min,max})=>{
         const origin=f.body.p.dot(axis)
         let lo=Infinity,hi=-Infinity

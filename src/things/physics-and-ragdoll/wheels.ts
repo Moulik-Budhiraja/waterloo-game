@@ -64,7 +64,7 @@ export function suspension(b:Body,family:Frame,sweep:Sweep){
   if(new V(0,1,0).applyQuaternion(b.q).y<=0)return wheels
   for(let index=0;index<4;index++){
     const hub=new V((index%2?1:-1)*f.track,f.radius-centre(family),index<2?-f.axle:f.axle)
-      .applyQuaternion(b.q).add(b.p)
+      .sub(b.center).applyQuaternion(b.q).add(b.p)
     const hit=sweep(hub)
     if(!hit||hit.compression<0||hit.normal.y<=0)continue
     const {point,normal,support}=hit

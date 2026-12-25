@@ -9,11 +9,11 @@ export type Shape=
   | {kind:'capsule',radius:number,halfLength:number} // cylinder half length, local Y
   | {kind:'box',half:Vec}
   | {kind:'hull',vertices:Vec[]}
-export type Part={id:string,shape:Shape,offset?:Vec,orientation?:Rotation,material?:string,share?:number}
+export type Part={id:string,shape:Shape,offset?:Vec,orientation?:Rotation,material?:string,share?:number,clearance?:number}
 export type Geometry={
   vertices:V[],faces:V[],edges:[number,number][],radius:number,flat?:boolean
 }
-export type Lobe=Geometry & {id:string,material:string,reach:number}
+export type Lobe=Geometry & {id:string,material:string,reach:number,clearance?:number}
 export const axes=[new V(1,0,0),new V(0,1,0),new V(0,0,1)]
 export const delta=(a:V,b:V)=>new V().subVectors(a,b)
 export const cross=(a:V,b:V)=>new V().crossVectors(a,b)
@@ -112,7 +112,8 @@ export function compound(parts:Part[],material:string){
     add(tensor,inertia(outer(delta(c,center))),share/sum)
     const vertices=shape.vertices.map(v=>v.applyQuaternion(q).add(offset).sub(center))
     const reach=Math.max(...vertices.map(v=>v.length()))+shape.radius
-    return {id:p.id,material:p.material??material,vertices,reach,edges:shape.edges,
+    check(p.clearance===undefined||Number.isFinite(p.clearance)&&p.clearance>=0,'invalid clearance')
+    return {id:p.id,clearance:p.clearance,material:p.material??material,vertices,reach,edges:shape.edges,
       faces:shape.faces.map(n=>n.clone().applyQuaternion(q)),radius:shape.radius}
   })
   const e=tensor.elements

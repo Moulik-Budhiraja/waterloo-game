@@ -199,6 +199,14 @@ export class PhysicsService {
     return ()=>{if(this.masks.delete(id))this.refresh()}
   }
   wake(h:Handle){return this.change(h,b=>this.solver.wake(b))}
+  setMassProperties(h:Handle,properties:NonNullable<Definition['massProperties']>,mass?:number){
+    return this.change(h,b=>{
+      check(b.mobile,'immobile body')
+      b.properties(properties,mass??b.mass)
+      this.space.road.delete(b)
+      this.solver.wake(b)
+    })
+  }
   setMass(h:Handle,mass:number,load?:{momentum:Vec,angular:Vec}){
     return this.change(h,b=>{
       check(b.mobile&&Number.isFinite(mass)&&mass>0,'invalid mass')

@@ -3,8 +3,9 @@ import {compound,cross,delta,vec,check,rotateTensor,rotation,type Pose,type Vec,
 
 export type Handle=Readonly<{owner:string,id:string,generation:number}>
 export type Mode='static'|'driven'|'held'|'awake'|'sleeping'|'sensor'
+export type MassProperties={centre:Vec,inertia:Vec}
 export type Definition=Pose & {
-  owner:string,id:string,parts:Part[],mass?:number,mode?:Mode,level?:number,material?:string,
+  owner:string,id:string,parts:Part[],mass?:number,massProperties?:MassProperties,mode?:Mode,level?:number,material?:string,
   velocity?:Vec,spin?:Vec,gravity?:boolean,resistance?:number,group?:string,accepts?:string[],
   persistenceOwner?:string,instigator?:string,writePose?:(pose:Pose)=>void
 }
@@ -66,6 +67,7 @@ export class Body {
   get reach(){let r=0;for(const l of this.lobes)r=Math.max(r,l.reach);return r}
   quiet=0
   revision=1
+  wheelPlane?:{point:V,normal:V}
   wheelGrounded=false
   wheelSupport?:()=>Support|undefined
   support?:Support
@@ -95,11 +97,34 @@ export class Body {
     this.lobes=geometry.lobes
     this.tensor=geometry.tensor
     this.center=geometry.center
+    if(d.massProperties)this.properties(d.massProperties,this.mass,false)
     this.writePose=d.writePose
     this.inertia()
     this.setSpin(this.w)
     check(this.finite(),'nonfinite mass or motion')
     this.seed()
+  }
+  // Local parts are stored relative to the CG. A runtime change must keep
+  // both the world transform and the velocity of the modelling origin.
+  properties({centre,inertia}:MassProperties,mass:number,preserve=true){
+    check(centre&&inertia&&Number.isFinite(mass)&&mass>0,'invalid mass properties')
+    const next=vec(centre),diag=vec(inertia).divideScalar(mass)
+    check(Number.isFinite(next.lengthSq())&&diag.toArray().every(x=>x>0&&Number.isFinite(x))&&
+      Number.isFinite(diag.x*diag.y*diag.z)&&diag.x*diag.y*diag.z>0,'invalid principal inertia')
+    const shift=delta(next,this.center)
+    if(preserve){
+      const world=shift.clone().applyQuaternion(this.q)
+      this.p.add(world)
+      this.v.add(cross(this.w,world))
+    }
+    for(const l of this.lobes){
+      l.reach=0
+      for(const v of l.vertices)l.reach=Math.max(l.reach,v.sub(shift).length()+l.radius)
+    }
+    this.center=next
+    this.mass=mass
+    this.tensor=new M().set(diag.x,0,0,0,diag.y,0,0,0,diag.z)
+    if(preserve){this.inertia();this.setSpin(this.w);this.seed()}
   }
   get mobile(){return this.mode==='awake'||this.mode==='sleeping'}
   get im(){return this.mobile?1/this.mass:0}

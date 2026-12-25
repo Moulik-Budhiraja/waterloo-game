@@ -62,6 +62,7 @@ import {controllers,controllerTests} from './things/player-controller/thing.ts'
 import {doorWorlds} from './things/door-handling/thing.ts'
 import {sports as sportLabs} from './things/sports-equipment-physics/lab.ts'
 import {labs as bodyLabs} from './things/physics-and-ragdoll/lab.ts'
+import {handlingLabs} from './things/vehicle-handling-physics/lab.ts'
 import {labs as animalLabs} from './things/animal-rigs-and-locomotion/thing.ts'
 import {impactLabs} from './things/material-impact-sounds/qa.ts'
 import {breakageLabs} from './things/breakage-and-debris/lab.ts'
@@ -1465,6 +1466,7 @@ async function start(){
     get vehicleLab(){return vehicleLabs.get(city)},
     get catalogueLab(){return catalogueLabs.get(city)},
     get bodyLab(){return bodyLabs.get(phys)},
+    get handling(){return handlingLabs.get(phys)},
     get animalRigQA(){return animalLabs.get(phys)},
     get impactLab(){return impactLabs.get(phys)},
     get sportLab(){return sportLabs.get(phys)},

@@ -49,7 +49,9 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
   const root=new Group()
   root.name='Temporary body laboratory'
   let box:BoxGeometry|undefined,paint:MeshStandardMaterial|undefined
+  const listeners=new Set<(service?:PhysicsService)=>void>()
   function clear(){
+    if(active)for(const fn of listeners)fn()
     generation++;ready=active=false
     detach?.();detach=undefined;grid?.dispose();grid=undefined;retain=true
     falls?.clear();falls=undefined
@@ -84,6 +86,11 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
     if(!result.ok)throw Error(result.reason)
   }
   const api={
+    session(fn:(service?:PhysicsService)=>void){
+      listeners.add(fn)
+      if(active)fn(service)
+      return ()=>listeners.delete(fn)
+    },
     get active(){return active},
     get ready(){return ready},
     get service(){check(service,'reset first');return service},
@@ -119,6 +126,7 @@ export function bodyLab(ctx:Context,create:()=>PhysicsService){
       physics.bodies=service
       api.traceSteps(true)
       ready=active=true
+      for(const fn of listeners)fn(service)
       return origin.toArray()
     },
     // Timed replays need the real solve without retaining two deep copies of
