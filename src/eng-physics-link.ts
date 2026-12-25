@@ -1,3 +1,4 @@
+import {callButtons} from './things/reach-and-press/surfaces.ts'
 import {e2Wall,linkRise} from './eng-physics-plan.ts'
 import {flight} from './stairs.ts'
 import {stopHeight} from './levels.ts'
@@ -21,6 +22,7 @@ export function physicsLanding(r:Room){
   const lift={x:X,z:Z,angle:r.yaw,stops:back,name:'Museum',home:1}
   throughLift(r,lift)
   r.elevators.push(lift)
+  callButtons(r,lift,x,z,0,.986,.16,[1.146],.073,.069)
   // The lower landing backs straight onto six rising treads in the
   // museum. Keep the bottom of the camera frame above their nosings
   // after the walker has stepped across the joint into Physics.

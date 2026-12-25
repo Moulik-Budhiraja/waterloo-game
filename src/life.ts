@@ -1,3 +1,4 @@
+import {carry as carryFromContact} from './things/reach-and-press/carry.ts'
 import {fixed} from './things/localized-text-system/screen.ts'
 import {action,caption,type Caption} from './things/localized-text-system/controls.ts'
 import {ref} from './things/localized-text-system/index.ts'
@@ -94,6 +95,7 @@ export class Life{
     this.stopTap()
     this.stopFold()
     this.clearSeat()
+    this.pickupContact=undefined
     this.seat=this.motion=this.product=undefined
     this.reading=undefined
     if(this.volume)this.volume.group.visible=false
@@ -411,19 +413,7 @@ export class Life{
       sound.engine?.tone(398+20*this.hotLines,.012,.123,.293,1,p)
       return
     }
-    if(q.product||q.refill){
-      if(q.refill){
-        if(!this.refill?.())return false
-      }else if(q.product&&this.charge&&!this.charge(q.product,q))return false
-      p.heading=face
-      if(q.renisonLunch&&this.takeawayOpen()&&this.returns.item==='renison-token'){this.returns.item='meal';this.returns.changed?.()}
-      this.product=q.product??'drink';this.portions=portions[this.product];this.hotLines=0
-      this.begin(p.elapsed,'collect')
-      const event={category:'purchase'} as const
-      sound.engine?.tone(810,.027,.256,.106,1,q,'effects',undefined,event)
-      sound.engine?.tone(1215,.017,.304,.2,1,q,'effects',undefined,event)
-      return
-    }
+    if(q.product||q.refill)return this.receiveProduct(q,p,sound,face)
     const aimAt=cam.yaw+(q.volley?cam.table?.turn??0:0)
     const cricket=q.motion==='deliver'||q.motion==='drive'
     const sport=cricket||q.motion==='shuffle'||q.motion==='slapshot'||q.motion==='rub'||q.motion==='pool'||q.motion==='foosball'||q.motion==='push'||q.motion==='press'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
@@ -494,6 +484,22 @@ export class Life{
       }
     }
   }
+  pickupContact?:number
+  receiveProduct(q:ActionPoint,p:Walker,sound:Sound,face?:number){
+      if(this.product)return false
+      if(q.refill){
+        if(!this.refill?.())return false
+      }else if(q.product&&this.charge&&!this.charge(q.product,q))return false
+      if(face!==undefined)p.heading=face
+      if(q.renisonLunch&&this.takeawayOpen()&&this.returns.item==='renison-token'){this.returns.item='meal';this.returns.changed?.()}
+      this.product=q.product??'drink';this.portions=portions[this.product];this.hotLines=0
+      this.pickupContact=face===undefined?p.elapsed:undefined
+      if(face!==undefined)this.begin(p.elapsed,'collect')
+      const event={category:'purchase'} as const
+      sound.engine?.tone(810,.027,.256,.106,1,q,'effects',undefined,event)
+      sound.engine?.tone(1215,.017,.304,.2,1,q,'effects',undefined,event)
+      return true
+  }
   pose(p:Walker,actor:Person,phys:Physics,cam:Chase){
   if(actor.body?.controlled)return
     if(this.aboard&&!phys.riding)this.validatedAt=undefined
@@ -547,7 +553,9 @@ export class Life{
     }
     actor.visibility((cam.ordinary?(cam.visible?4.85:0):cam.arm)*Math.max(0,1-cam.detail.blend/.65))
     if(cam.table&&!this.motion&&!this.seat&&!this.product)this.hands.pose(actor,'swing',.115)
-    else this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat,this.hotLines,this.portions)
+    else if(this.product&&this.pickupContact!==undefined&&p.elapsed-this.pickupContact<.3){
+      carryFromContact(actor,this.hands,.3+p.elapsed-this.pickupContact,()=>this.hands.pose(actor,undefined,.72,this.product,!!this.seat,this.hotLines,this.portions))
+    }else this.hands.pose(actor,this.motion,p.elapsed-this.started,this.product,!!this.seat,this.hotLines,this.portions)
     if(p.swimming||p.mantle){
       const b=actor.bones
       actor.footShade.visible=false

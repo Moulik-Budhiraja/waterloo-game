@@ -1,3 +1,4 @@
+import {callButtons} from './things/reach-and-press/surfaces.ts'
 import {buildings} from './things/night-light-rendering/anchors.ts'
 import {threshold,record as recordSign,separate as separateSigns} from './things/room-plates/inventory.ts'
 import {clinicPublic,clinicInside,clinicCeiling} from './eye-clinic-plan.ts'
@@ -468,6 +469,7 @@ export class Room {
         // The stone face is at -.005. Run the back into it so the sign is fixed.
         m.box(u,2.585,.0545,.53,.224,.139,ink)
         this.label(this.l.b.ref==='STC'&&this.level<1?this.level<0?'B':'MB':String(this.level).padStart(2,'0'),u,2.58,.136,.311,.209,0,0x091711,0xffbb52)
+        callButtons(this,elevator,x,z,a,button,.067,[1.089,1.186],.062,.06)
         m.box(button,1.141,.028,.163,.46,.065,ink)
         m.face(button,1.186,.067,.062,.06,0xedbc41,LIGHT)
         m.face(button,1.089,.067,.062,.06,ivory,LIGHT)

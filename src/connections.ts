@@ -1,3 +1,4 @@
+import {collecting} from './things/reach-and-press/fit.ts'
 import {choice,alias,bindLines,cents,historyLines,label,original,type Line,type Lines,type Choice,verbatim} from './things/localized-text-system/city.ts'
 import {phrase,english,fixed,revision as textRevision} from './things/localized-text-system/screen.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
@@ -297,7 +298,10 @@ export class Connections {
       this.crowd.encounters.active.has(id)||(this.crowd.flee.get(id)??0)>this.p.elapsed)
   }
   buy(type:Product,steal=false,collect=false,point?:import('./actions.ts').ActionPoint){
-    if(!this.allows('pickup','life',1))return false
+    const token=collect&&point?collecting.get(point):undefined
+    if(token){
+      if(this.activity?.read().hands||!this.activity?.can('use',{owner:'life',token,hands:1}).allowed)return false
+    }else if(!this.allows('pickup','life',1))return false
     if(box(type)&&!this.state.data.item){
       const missing=shortage(this.stock(),type)
       if(missing){this.notify(ref('connections.hint.missing-stock',{missing:verbatim(missing)}));return false}

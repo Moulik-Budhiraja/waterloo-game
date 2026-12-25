@@ -1,3 +1,4 @@
+import {parts as reachParts} from './things/reach-and-press/fit.ts'
 import {animated} from './things/night-light-rendering/anchors.ts'
 import {travel} from './things/surface-weather-layer/vehicles.ts'
 import * as T from 'three'
@@ -284,6 +285,11 @@ function movingCoach(site:CampusProps,t:Trip){
           if(cell&&index>=0)cell.splice(index,1)
         }
       q.x+=dx;q.y+=dy;q.z+=dz
+      const part=reachParts.get(q)
+      if(part){
+        part.center.add(new T.Vector3(dx,dy,dz))
+        part.face?.setPosition(part.center)
+      }
       site.points.add(q,q.x,q.z,2.35)
     }
     t.x=a;t.y=height;t.z=b;t.u=u-d

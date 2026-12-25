@@ -33,7 +33,7 @@ import {createActivity} from '../player-activity-state/index.ts'
 import {createReach} from './service.ts'
 const bytes=readFileSync('public/assets/student.glb')
 const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'')
-function fixture(effect=()=>true){
+function fixture(effect=()=>true,options={}){
   const p=Object.assign(new Walker(),{heading:-.3,z:.30,elapsed:.1})
   const model=clone(scene),body=new Bindings().attach('student',1,model,37),group=new Group()
   group.add(model);body.root=group
@@ -44,10 +44,12 @@ function fixture(effect=()=>true){
   controllers.set(p,{readMotion:()=>({}),canStand:()=>({clear:true}),probeMove:()=>({clear:true}),
     requestMove({delta}){p.x+=delta[0];p.z+=delta[2];return {ok:true}}})
   const events=[],abort=new AbortController(),handle={signal:abort.signal,serial:1,report:type=>{events.push(type);return true}}
-  const service=createReach({player:p,avatar:{body,bones,feet:{}},controls:{activity},physics,
+  const life={}
+  const service=createReach({city:{life},player:p,avatar:{body,bones,feet:{}},controls:{activity},physics,
     get:()=>({held:()=>[]}),rooms:{active:room},sound:{}})
-  const remove=service.registerPart('a',{room,point:{label:'pad',x:0,y:0,z:0,radius:1.48},
-    center:new Vector3(.28,1.271,-.5),yaw:0,width:.112,height:.051,revision:1,guard:()=>true,effect})
+  const part={room,point:{label:'pad',x:0,y:0,z:0,radius:1.48},
+    center:new Vector3(.28,1.271,-.5),yaw:0,width:.112,height:.051,revision:1,guard:()=>true,effect,...options}
+  const remove=service.registerPart('a',part)
   function pose(){
     group.position.set(p.x,p.y,p.z);group.rotation.y=p.heading
     Object.values(bones).forEach((b,i)=>b.quaternion.copy(rest[i]))
@@ -62,7 +64,7 @@ function fixture(effect=()=>true){
       pose()
     }
   }
-  return {begin,advance,events,abort,service,activity,remove,p,body}
+  return {life,part,begin,advance,events,abort,service,activity,remove,p,body}
 }
 test('rapid presses, pause, withdrawal, late removal and disposal',()=>{
   const f=fixture()
@@ -166,5 +168,141 @@ test('primary and jump stop an attempt without taking the input',()=>{
     else assert(!f.service.step(.01,input))
     assert(input.jump);assert(!f.activity.read().action)
     assert.deepEqual(f.events,['cancel'])
+  }
+})
+
+import {Matrix4} from 'three'
+function probe(name,x,y,effect,extra={}){
+  const center=new Vector3(x,y,-.5)
+  const face=new Matrix4().makeRotationX(name==='counter'?-Math.PI/2:0).setPosition(center)
+  return fixture(effect,{center,face,palm:name==='crossing',...extra})
+}
+for(const [name,x,y] of [['lift down',.28,1.064],['lift up',.28,1.199],['crossing',.28,1.15],
+  ['switch',.28,1.08],['ticket',.28,1.30],['counter',.28,1.20],
+  ...Array.from({length:12},(_,i)=>['digit '+i,.28+(i%3-1)*.041,1.425-Math.floor(i/3)*.043])]){
+  test('detached owner contact '+name,()=>{
+    const attempts=[]
+    const f=probe(name,x,y,()=>{attempts.push(name);return true},name.startsWith('digit')?{width:.031,height:.031}:{})
+    assert(f.begin());f.advance(699)
+    assert.deepEqual(attempts,[])
+    f.advance(700)
+    assert.deepEqual(attempts,[name],JSON.stringify([f.events,f.service.debug(),f.service.read()]))
+    f.advance(1000)
+    assert.deepEqual(f.events,['contact','commit','finish'])
+    assert.equal(attempts.length,1)
+  })
+}
+test('counter refusal, revoked terms, unreachable part and panel handoff',()=>{
+  const f=probe('counter',.28,1.2,()=>false)
+  f.begin();f.advance(1000);assert.deepEqual(f.events,['contact','refusal'])
+  const g=probe('counter',.28,1.2)
+  g.begin();g.advance(699);g.service.invalidate();g.advance(700);assert.deepEqual(g.events,['cancel'])
+  assert(!probe('high',.28,2.5).begin())
+  let count=0
+  const h=probe('lift',.28,1.199,()=>true,{panel:()=>{assert(!h.activity.read().action);count++}})
+  h.begin();h.advance(700);assert.equal(count,1)
+})
+test('moving crossing plate follows its common support once and cancels on loss',()=>{
+  for(const lost of [true,false]){
+    const support=new Vector3()
+    const f=probe('crossing',.28,1.15,()=>true,{support:()=>lost&&f.p.elapsed>=.59-1e-9?undefined:support})
+    f.begin();f.advance(400)
+    for(let n=1;n<=30;n++){
+      f.p.x=support.x=n/300
+      f.part.center.x=.28+support.x;f.part.face.setPosition(f.part.center)
+      f.advance(400+n*10)
+    }
+    assert.deepEqual(f.events,lost?['cancel']:['contact','commit'])
+    if(!lost)assert(Math.abs(f.service.read().stance[0]-.1)<1e-10)
+  }
+})
+
+import {paired,pairReady,placement} from './handoff.ts'
+test('shared slot released exactly once on cancellation and completion',()=>{
+  for(const cancel of [true,false]){
+    let held=false,releases=0
+    const slot=placement({free:()=>!held,occupy:()=>{held=true;return ()=>{held=false;releases++}}},'station',['panel'])
+    const f=probe('ticket',.28,1.30,()=>true,{slot})
+    assert(f.begin());assert(held)
+    if(cancel)f.abort.abort()
+    f.advance(1000);f.service.stop()
+    assert(!held);assert.equal(releases,1)
+  }
+})
+test('paired evidence rejects denied, stale or missing recipient without transfer',()=>{
+  const a=fixture(),b=fixture()
+  const first=paired(a.body,'R',.1,1),second=paired(b.body,'L',.1,2)
+  const confirm=body=>({revision:body===a.body?1:2,clear:true,inside:true,position:0,gap:0,angle:0})
+  assert(pairReady(first,second,confirm))
+  assert(!pairReady(first,second,body=>body===b.body?undefined:confirm(body)))
+  assert(!pairReady(first,false,confirm))
+  sampleBody(b.body,.2)
+  assert(!pairReady(first,second,confirm))
+})
+test('rocker follows its lower hinge after one committed contact',()=>{
+  let angle=0,calls=0
+  const f=probe('switch',.28,1.08,()=>{calls++;return true},{width:.04,height:.04,follow:t=>{
+    const u=Math.max(0,Math.min(1,(t-.3)/.1))
+    angle=.12*u*u*(3-2*u)
+    const {face,center}=f.part
+    face.makeRotationX(angle)
+    center.set(0,.02,0).applyMatrix4(face).add(new Vector3(.28,1.06,-.5))
+    face.setPosition(center)
+  }})
+  assert(f.begin());f.advance(750)
+  assert(Math.abs(angle-.06)<1e-7)
+  f.advance(1000);assert.equal(calls,1);assert.equal(angle,.12)
+})
+
+import {createResolver} from '../interaction-arbitration/index.ts'
+import {PerspectiveCamera} from 'three'
+test('direct touch projects each keypad centre and binds only its own pending serial',()=>{
+  const cam=new PerspectiveCamera(68,960/540,.052,1250)
+  cam.position.set(0,2.15,2.35);cam.lookAt(0,1.3,-.5);cam.updateMatrixWorld()
+  const matrix=cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse).elements
+  for(let i=0;i<12;i++){
+    const selected=[]
+    const points=Array.from({length:12},(_,id)=>new Vector3(.28+((id%3)-1)*.041,1.425-Math.floor(id/3)*.043,-.5))
+    const f=probe('digit',points[i].x,points[i].y,()=>{selected.push(i);return true},{width:.031,height:.031})
+    const s=createResolver(f.activity)
+    s.register({id:'vending',query:()=>points.map((aim,id)=>({
+      id:String(id),generation:1,revision:1,slot:'interact',verb:'key',kind:'key',label:'Key '+id,
+      priority:160,directOnly:true,intent:'use',context:{owner:'life',target:'a'},
+      space:{base:new Vector3(),aim,radius:.0155,reach:1.2,allowance:.3}
+    })),begin(h,o){
+      assert.equal(o.id,String(i))
+      return f.service.begin(h,'a')?'pending':false
+    }})
+    s.present({actor:'player',serial:1,time:.05,revision:1,device:'finger',item:'fists',lens:cam.position,feet:new Vector3(0,0,.3),
+      width:960,height:540,fov:68,yaw:0,matrix,clear:()=>true})
+    const {x,y}=points[i].clone().project(cam)
+    const up=s.tap(x,y,'finger',String(i))
+    up(x,y)
+    f.advance(699);assert.deepEqual(selected,[])
+    f.advance(700);assert.deepEqual(selected,[i])
+    f.advance(1000);assert(!f.activity.read().action)
+  }
+})
+
+import {owns} from '../character-animation/layers.ts'
+import {collecting} from './fit.ts'
+test('the inventory owner receives a free wrist and exactly its own active payment token',()=>{
+  for(const permitted of [true,false]){
+    const f=probe('vending',.28,1.299)
+    f.part.point.product='drink'
+    let calls=0
+    f.life.receiveProduct=q=>{
+      calls++
+      assert(!owns(f.body,'HandR'))
+      assert.equal(collecting.get(q),f.activity.read().action.token)
+      assert.equal(collecting.get({...q}),undefined)
+      return permitted
+    }
+    assert(f.begin());f.advance(699)
+    assert.equal(calls,0)
+    f.advance(1000)
+    assert.equal(calls,1)
+    assert.equal(collecting.get(f.part.point),undefined)
+    assert.deepEqual(f.events,permitted?['contact','commit','finish']:['contact','refusal'])
   }
 })

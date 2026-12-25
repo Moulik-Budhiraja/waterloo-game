@@ -1,3 +1,4 @@
+import {machine} from './things/reach-and-press/surfaces.ts'
 import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {type Reference as BoardField} from './things/localized-text-system/index.ts'
 import * as T from 'three'
@@ -57,13 +58,14 @@ export function copier(r:Room,x:number,z:number,label:string|BoardField=boardTex
   r.group.add(card)
   const [a,b]=r.world(...local(x,z,yaw,-.247,1.087))
   let elapsed=-1
-  r.activity.interact(a,r.y,b,label,note=>{
+  const control=r.activity.interact(a,r.y,b,label,note=>{
     if(elapsed>=0)return
     elapsed=0
     note(698,.028,.113,0)
     for(let i=0;i<7;i++)note(113+i%2*13,.023,.129,.339+i*.158)
     note(1051,.021,.129,1.572)
   },1.552,'push',r.yaw+yaw+pi)
+  machine(r,control,x,z,yaw,.388,1.015,.4935,.061,.029,{guard:()=>elapsed<0})
   r.activity.animate(dt=>{
     if(elapsed<0)return
     elapsed+=dt

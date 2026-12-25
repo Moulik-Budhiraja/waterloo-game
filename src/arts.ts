@@ -1,3 +1,4 @@
+import {callButtons} from './things/reach-and-press/surfaces.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {notices,pane} from './academic-space.ts'
 import {artsVoids,halls,bigEnd} from './arts-halls.ts'
@@ -101,7 +102,9 @@ function steps(r:Room){
     })
     r.wall([1.03,z],[3.69,z])
     const p=r.world(x,z+.926)
-    r.elevators.push({name:'Arts',x:p[0],z:p[1],angle:r.yaw,stops:doors,home:1})
+    const lift={name:'Arts',x:p[0],z:p[1],angle:r.yaw,stops:doors,home:1}
+    r.elevators.push(lift)
+    callButtons(r,lift,x,z,0,.973,.051,[1.238],.054,.063,west)
   }
 }
 

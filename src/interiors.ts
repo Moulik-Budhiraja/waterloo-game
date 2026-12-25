@@ -1,3 +1,4 @@
+import {counters} from './things/reach-and-press/surfaces.ts'
 import {localLabel,roomCaption} from './things/campus-building-registry/presentation.ts'
 import {barricade,kitchenFire} from './repairs.ts'
 import {clinicPublic} from './eye-clinic-plan.ts'
@@ -67,6 +68,11 @@ import {academic} from './campus.ts'
 import {instituteRoom} from './perimeter.ts'
 import {enterprise} from './eng-enterprise.ts'
 export function buildInterior(r:Room){
+  const result=buildRooms(r)
+  counters(r)
+  return result
+}
+function buildRooms(r:Room){
   if(ecThree(r.l.b))return ecThreeRoom(r)
   if(r.l.b.ref==='EC5'&&r.plan.data.assembly?.['EC5-1'])return enterprise(r)
   if(r.l.b.ref==='PI')return instituteRoom(r)

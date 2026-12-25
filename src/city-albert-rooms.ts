@@ -1,3 +1,4 @@
+import {surface} from './things/reach-and-press/surfaces.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PANEL,SLATS,STEEL,TILE,WOOD} from './mesh.ts'
 import {half,pi,ivory,silver} from './furniture.ts'
@@ -288,13 +289,14 @@ function slush(r:Room,x:number,z:number){
   let time=5
   drink.visible=stream.visible=false
   const [a,b]=r.world(x-.362,z+.852)
-  r.activity.interact(a,r.y,b,words('city-albert-rooms.action.fill-a-slush-cup'),note=>{
+  const control=r.activity.interact(a,r.y,b,words('city-albert-rooms.action.fill-a-slush-cup'),note=>{
     if(time<2.98)return
     time=0
     for(let j=0;j<8;j++)note(97+j*3,.024,.217,.192*j)
     note(594,.034,.08,1.632)
     note(843,.04,.113,1.713)
   },1.934,'push',r.yaw+Math.PI)
+  surface(r,control,x,1.568,z+.4045,0,.051,.291,{guard:()=>time>=2.98})
   r.activity.animate(dt=>{
     if(time>=3.03)return
     time=Math.min(3.04,time+dt)

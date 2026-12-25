@@ -1,3 +1,4 @@
+import {callButtons} from './things/reach-and-press/surfaces.ts'
 import {museumLeavesAt} from './eng-east-leaves.ts'
 import {museumLink,throughLift,inLink} from './eng-physics-link.ts'
 import {museumGallery} from './eng-earth-gallery.ts'
@@ -114,6 +115,7 @@ function shafts(r:Room){
       m.box(side*1.273,h*.5,0,.18,h,2.895,0xa4a8a8,STEEL)
       m.box(side*1.148,.867,0,.051,.048,2.127,0x605f5c,STEEL)
       r.block(x+side*1.273,z,.18,2.91,0,h)
+      callButtons(r,origin,x,z+side*1.376,side>0?0:pi,.9,.14,[1.101,1.251],.074,.074)
       m.frame(0,0,side*1.376,side>0?0:pi,()=>{
         m.box(0,(h+2.318)*.5,0,2.612,h-2.318,.208,0xbcb6a6,STONE)
         for(const sign of [-1,1]){

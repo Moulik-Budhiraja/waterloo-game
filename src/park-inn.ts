@@ -1,8 +1,9 @@
+import {surface} from './things/reach-and-press/surfaces.ts'
 import {fixed as boardText} from './things/localized-text-system/screen.ts'
 import {local,random,type Pt} from './geo.ts'
 import {Batch,SOIL,STEEL,STONE,TILE,tint,type V} from './mesh.ts'
 import {aluminium,charcoal,fixture} from './park-kit.ts'
-import {counterFront,counterPitch,innFrame,inn,innHeight,innMaples,innRisers,innTables,innYaw,patio,patioStairs,patioUV,patioYaw,paverY,pavingWeight} from './park-inn-plan.ts'
+import {innId,counterY,counterFront,counterPitch,innFrame,inn,innHeight,innMaples,innRisers,innTables,innYaw,patio,patioStairs,patioUV,patioYaw,paverY,pavingWeight} from './park-inn-plan.ts'
 import type {CampusProps} from './site.ts'
 
 const patioCentre=patio(-10.077,-5.016)
@@ -191,7 +192,9 @@ export function innCourt(site:CampusProps){
   for(const [i,label,product] of [[-1,boardText('city.counter.get-a-cold-drink'),'drink'],[0,boardText('city.counter.get-ice-cream'),'cone'],[1,boardText('city.counter.get-a-burger'),'burger']] as const){
     const [a,b]=innFrame(counterPitch*i,counterFront+.273)
     const y=paverY(...patioUV(a,b))
-    site.serve(a,y,b,label,product)
+    const point=site.serve(a,y,b,label,product)
+    const base=site.plan.layouts.find(l=>l.b.id===innId)?.b.base
+    if(base!==undefined)surface(undefined,point,a,base+counterY+.058,b,innYaw,.12,.12,{flat:true})
     site.gfx.air?.add(a,y+2.546,b,5.169,.595,true)
   }
 }

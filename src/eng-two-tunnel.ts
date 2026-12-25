@@ -1,3 +1,4 @@
+import {callButtons} from './things/reach-and-press/surfaces.ts'
 import type {Room} from './room.ts'
 import {local,clamp,type Pt} from './geo.ts'
 import {ink,pi,ivory,silver} from './furniture.ts'
@@ -14,6 +15,7 @@ function accessLift(r:Room){
   const p=r.world(...local(x,z,yaw,0,.703))
   const e={x:p[0],z:p[1],angle:r.yaw+yaw,stops:[0,1],name:'Coutts passage',home:1}
   r.elevators.push(e)
+  callButtons(r,e,x,z,yaw,.771,.087,[1.131],.052,.037)
   r.lift??=e
   m.frame(x,0,z,yaw,()=>{
     m.box(0,1.145,0,1.277,2.275,.113,ink)

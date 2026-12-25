@@ -1,3 +1,4 @@
+import {surface} from './things/reach-and-press/surfaces.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
 import {animated} from './things/night-light-rendering/anchors.ts'
 import {label as words} from './things/localized-text-system/city.ts'
@@ -156,11 +157,14 @@ export class Spray {
     site.group.add(drops)
     spray(site.gfx,drops)
     let remaining=0,elapsed=0
-    site.interact(jetMark[0],quay,jetMark[1],words('park-spray.action.start-the-splash-jets'),note=>{
+    const [cx,cz]=local(...fountain(...controlUV),jetHeading,0,-.031)
+    const pad=[cx,quay+1.269,cz] as const
+    const control=site.interact(jetMark[0],quay,jetMark[1],words('park-spray.action.start-the-splash-jets'),note=>{
       remaining=21.25
       note?.(698,.023,.191,.255)
       note?.(1046,.019,.267,.381)
     },2.184,'push',jetHeading)
+    surface(undefined,control,...pad,jetHeading+Math.PI,.087,.082,{effect:note=>{remaining=21;note(698,.023,.191,.005);note(1046,.019,.267,.131);return true}})
     site.animate((dt,p)=>{
       elapsed+=dt
       remaining=Math.max(0,remaining-dt)

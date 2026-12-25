@@ -1,3 +1,4 @@
+import {machine} from './things/reach-and-press/surfaces.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,CARPET,LIGHT,PAINT,STEEL,STONE,UPHOLSTERY,WOOD} from './mesh.ts'
 import {Group,MeshBasicMaterial} from 'three'
@@ -75,13 +76,14 @@ function queue(r:Room){
     })
     r.block(x,z,.599,.365,a,1.606)
     const [X,Z]=r.world(...local(x,z,a,0,.344))
-    r.activity.interact(X,r.y,Z,words('needles-centre.action.check-in-at-the-centre'),play=>{
+    const control=r.activity.interact(X,r.y,Z,words('needles-centre.action.check-in-at-the-centre'),play=>{
       number=number%99+1
       select()
       time=4.48
       play(661,.026,.15,0)
       play(884,.029,.37,.184)
     },1.473,'push',r.yaw+a+pi)
+    machine(r,control,x,z,a,0,1.212,.194,.339,.081)
   }
   r.activity.animate(dt=>{
     if(time<=0)return

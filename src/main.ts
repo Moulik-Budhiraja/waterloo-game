@@ -1,3 +1,4 @@
+import {calls as liftCalls} from './things/reach-and-press/surfaces.ts'
 import {boards} from './things/sit-anywhere/bench.ts'
 import {admissions} from './things/smart-object-actions/city.ts'
 import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
@@ -562,9 +563,23 @@ async function start(){
         ()=>{if(!cabins.resume(car,city))city.vehicle(car)},{intent:'enter',context:{owner:'transport'},space:space(car,2.41,.54,1,.484,{x,y:car.y+1,z})})))
       return doors
     },
-    lift:()=>ordinary()&&canLift()?rooms.active!.elevators.filter(l=>rooms.liftAt(p,l)).map(l=>
-      actionOffer([l.x,l.z,rooms.active!.level].join(':'),'use',fixed('lift.picker.name'),180,()=>{controls.clear();lift.open(rooms,p,l)},
-        {intent:'openMenu',context:{owner:'lift'},space:space({x:l.x,y:rooms.active!.y,z:l.z},1.82,.79,1.18)})):[],
+    lift:()=>ordinary()&&canLift()?rooms.active!.elevators.filter(l=>rooms.liftAt(p,l)).flatMap(l=>{
+      const id=[l.x,l.z,rooms.active!.level].join(':'),open=()=>{controls.clear();lift.open(rooms,p,l)}
+      const points=liftCalls.get(l),reach=reaches.get(p)
+      if(!points||!reach)return [actionOffer(id,'use',fixed('lift.picker.name'),180,open,
+        {intent:'openMenu',context:{owner:'lift'},space:space({x:l.x,y:rooms.active!.y,z:l.z},1.82,.79,1.18)})]
+      return points.flatMap((point,i)=>{
+        const part=reachParts.get(point)
+        if(!part||points.length>1&&!l.stops.some(n=>i%2?n>rooms.active!.level:n<rooms.active!.level))return []
+        part.guard=()=>!!rooms.liftAt(p,l)&&rooms.active===part.room
+        part.panel=open
+        const key=id+'/'+i
+        const o=actionOffer(key,'use',fixed('lift.picker.name'),180,()=>false,
+          {intent:'use',context:{owner:'lift',target:key},space:space(point,1.82,.79,1.18)})
+        reach.decorate(o,point)
+        return [o]
+      })
+    }):[],
     life:v=>{
       if(!ordinary()||repairs.inside&&repairs.closed)return []
       const a=controls.activity?.read().action

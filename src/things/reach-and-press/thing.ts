@@ -1,3 +1,4 @@
+import {furniture,placement,pairReady,paired} from './handoff.ts'
 import {fixture} from './qa.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Walker} from '../../physics.ts'
@@ -18,6 +19,6 @@ export default {
     ctx.onCleanup(()=>{labs.delete(ctx.player);service.stop();reaches.delete(ctx.player)})
     if(ctx.controls.capture)labs.set(ctx.player,fixture(ctx,service))
     const {registerPart,preview,begin,cancel,read,subscribe}=service
-    return {service:{registerPart,preview,begin,cancel,read,subscribe}}
+    return {service:{furniture,placement,paired,pairReady,registerPart,preview,begin,cancel,read,subscribe}}
   }
 } satisfies Thing

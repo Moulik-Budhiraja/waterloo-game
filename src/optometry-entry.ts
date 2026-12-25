@@ -1,3 +1,4 @@
+import {surface} from './things/reach-and-press/surfaces.ts'
 import {roomMount,slider} from './things/door-handling/mounts.ts'
 import {label as words,relabel} from './things/localized-text-system/city.ts'
 import * as T from 'three'
@@ -55,6 +56,7 @@ export function visitorDoor(r:Room){
     relabel(control,words('optometry-entry.action.calling-the-desk'))
     buzzer=.496
   },1.723,'push',r.yaw+half)
+  surface(r,control,x-.245,1.159,z-1.115,-half,.078,.078,{guard:()=>buzzer<=0})
   r.activity.animate((dt,p)=>{
     const [u,v]=r.toRoom([p.x,p.z])
     const inside=Math.abs(p.y-r.y)<1.36&&Math.abs(v-z)<1.582

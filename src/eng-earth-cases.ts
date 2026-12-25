@@ -1,3 +1,4 @@
+import {machine} from './things/reach-and-press/surfaces.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {MeshBasicMaterial,type Mesh} from 'three'
 import {local,random} from './geo.ts'
@@ -87,7 +88,7 @@ export function galleryCase(r:Room,x:number,z:number,w:number,a:number,id:number
   r.label('Push & Wait',...tag(x,z,a,.226,.744,.362),.29,.087,a,ink,ivory)
   let light:Mesh|undefined,age=0
   const [X,Z]=r.world(...local(x,z,a,.027,.482))
-  r.activity.interact(X,r.y,Z,words('eng-earth-cases.action.illuminate-minerals'),note=>{
+  const control=r.activity.interact(X,r.y,Z,words('eng-earth-cases.action.illuminate-minerals'),note=>{
     if(!light){
       const material=new MeshBasicMaterial({vertexColors:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2})
       light=glow.mesh(material,false)
@@ -102,6 +103,7 @@ export function galleryCase(r:Room,x:number,z:number,w:number,a:number,id:number
     note(313,.028,.049,.216)
     note(225,.026,.076,.342)
   },1.629,'push',r.yaw+a+pi)
+  machine(r,control,x,z,a,.02,.735,.394,.096,.096)
   r.activity.animate(dt=>{
     if(!light||!age)return
     age+=dt

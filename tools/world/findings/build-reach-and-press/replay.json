@@ -1,0 +1,739 @@
+{
+  "summary": {
+    "outside": 3281,
+    "floors": 346,
+    "rooms": 36640,
+    "lifts": 255,
+    "clinics": 1,
+    "families": {
+      "push": 43,
+      "validator": 4,
+      "product": 346,
+      "lift": 588,
+      "refill": 8,
+      "press": 1
+    },
+    "totals": {
+      "measured": 627,
+      "reader": 4,
+      "activity": 7,
+      "inferred": 337,
+      "no matching worktop or panel": 12,
+      "exhibit without control": 1,
+      "door owner": 1,
+      "floor switch": 1
+    },
+    "unfit": 9
+  },
+  "remaining": [
+    {
+      "scope": "39606011/1",
+      "family": "product",
+      "label": "Order fruit tea",
+      "base": [
+        392.62526898703703,
+        9.496,
+        -271.0508622097746
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "43250590/1",
+      "family": "product",
+      "label": "Pour a smoothie",
+      "base": [
+        -995.8558546855265,
+        2.884,
+        -34.19501190759285
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "43250610/4",
+      "family": "product",
+      "label": "Pour coffee",
+      "base": [
+        -230.8373963119089,
+        11.675,
+        423.929302681619
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "43250611/1",
+      "family": "refill",
+      "label": "Fill water bottle",
+      "base": [
+        -342.30663977106445,
+        0.40700000000000003,
+        -39.00587098483993
+      ],
+      "status": "inferred",
+      "center": [
+        -342.32628475845615,
+        1.1480000000000001,
+        -39.107896885817965
+      ],
+      "fit": false,
+      "reason": "limb or clearance pose outside rig limits"
+    },
+    {
+      "scope": "43250627/1",
+      "family": "product",
+      "label": "Grab a snack at Flock Stop",
+      "base": [
+        -272.0335763502215,
+        2.1310000000000002,
+        -149.70223146538544
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "43250631/1",
+      "family": "refill",
+      "label": "Fill water bottle",
+      "base": [
+        14.886335085077889,
+        3.46,
+        -63.612518862650035
+      ],
+      "status": "inferred",
+      "center": [
+        14.839927716722428,
+        4.201,
+        -63.7054788871892
+      ],
+      "fit": false,
+      "reason": "limb or clearance pose outside rig limits"
+    },
+    {
+      "scope": "43250635/1",
+      "family": "product",
+      "label": "Choose a cold drink",
+      "base": [
+        228.01351696157425,
+        2.0669999999999997,
+        -67.02608977634858
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "43250643/1",
+      "family": "product",
+      "label": "AHSUM snack shop",
+      "base": [
+        -251.7867599564085,
+        7.9719999999999995,
+        -412.0977750556069
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "43250643/1",
+      "family": "refill",
+      "label": "Fill water bottle",
+      "base": [
+        -253.16060139818848,
+        7.9719999999999995,
+        -419.9365048438346
+      ],
+      "status": "inferred",
+      "center": [
+        -253.19066192963425,
+        8.713,
+        -419.8370484491222
+      ],
+      "fit": false,
+      "reason": "limb or clearance pose outside rig limits"
+    },
+    {
+      "scope": "43250643/2",
+      "family": "refill",
+      "label": "Fill water bottle",
+      "base": [
+        -255.32911024665333,
+        11.665000000000001,
+        -420.59402242848887
+      ],
+      "status": "inferred",
+      "center": [
+        -255.29904971520756,
+        12.406,
+        -420.69347882320125
+      ],
+      "fit": false,
+      "reason": "limb or clearance pose outside rig limits"
+    },
+    {
+      "scope": "43250643/3",
+      "family": "refill",
+      "label": "Fill water bottle",
+      "base": [
+        -252.9164857409989,
+        15.38,
+        -419.8731680779327
+      ],
+      "status": "inferred",
+      "center": [
+        -252.94654627244472,
+        16.121000000000002,
+        -419.7737116832202
+      ],
+      "fit": false,
+      "reason": "limb or clearance pose outside rig limits"
+    },
+    {
+      "scope": "141712445/1",
+      "family": "product",
+      "label": "Pick up a snack",
+      "base": [
+        -635.3445993922354,
+        9.895,
+        -177.4110683551257
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "141712445/1",
+      "family": "product",
+      "label": "Pick up a snack",
+      "base": [
+        -642.1266765754057,
+        9.895,
+        -173.91530605177604
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "144575025/1",
+      "family": "product",
+      "label": "Pour a coffee",
+      "base": [
+        260.431471853846,
+        -0.45499999999999996,
+        772.9438641455372
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "188703119/1",
+      "family": "push",
+      "label": "Illuminate minerals",
+      "base": [
+        1.2468531584698184,
+        1.345,
+        -163.872045301656
+      ],
+      "status": "measured",
+      "center": [
+        1.3224607675262021,
+        2.08,
+        -163.91761381548716
+      ],
+      "fit": false,
+      "reason": "limb or clearance pose outside rig limits"
+    },
+    {
+      "scope": "188703119/1",
+      "family": "push",
+      "label": "Watch mastodon fossilization",
+      "base": [
+        1.6363865186134632,
+        1.345,
+        -162.4581592520271
+      ],
+      "status": "exhibit without control"
+    },
+    {
+      "scope": "188703119/1",
+      "family": "push",
+      "label": "Hear the mine",
+      "base": [
+        -33.63277573003641,
+        1.345,
+        -130.82866669715975
+      ],
+      "status": "floor switch"
+    },
+    {
+      "scope": "193325266/1",
+      "family": "product",
+      "label": "Get a drink",
+      "base": [
+        915.8363602749288,
+        3.8649999999999998,
+        75.05449632001356
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "225058918/1",
+      "family": "product",
+      "label": "Pick up a pastry",
+      "base": [
+        277.15992509024966,
+        -0.613,
+        820.7205887461988
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "240741299/1",
+      "family": "product",
+      "label": "Black Hole Bistro",
+      "base": [
+        1159.678428605111,
+        -4.202999999999999,
+        498.2320415914493
+      ],
+      "status": "no matching worktop or panel"
+    },
+    {
+      "scope": "382726586/1",
+      "family": "refill",
+      "label": "Fill water bottle",
+      "base": [
+        -338.0398218540128,
+        8.584,
+        -392.3802590832581
+      ],
+      "status": "inferred",
+      "center": [
+        -338.132657278139,
+        9.325,
+        -392.3336029579656
+      ],
+      "fit": false,
+      "reason": "limb or clearance pose outside rig limits"
+    },
+    {
+      "scope": "382726586/2",
+      "family": "refill",
+      "label": "Fill water bottle",
+      "base": [
+        -335.00951058413574,
+        13.078000000000001,
+        -393.47678751775317
+      ],
+      "status": "inferred",
+      "center": [
+        -335.1023460082619,
+        13.819,
+        -393.4301313924606
+      ],
+      "fit": false,
+      "reason": "limb or clearance pose outside rig limits"
+    },
+    {
+      "scope": "382726586/3",
+      "family": "refill",
+      "label": "Fill water bottle",
+      "base": [
+        -334.5478528503079,
+        17.095,
+        -392.75861404511795
+      ],
+      "status": "inferred",
+      "center": [
+        -334.64068827443407,
+        17.836,
+        -392.7119579198254
+      ],
+      "fit": false,
+      "reason": "limb or clearance pose outside rig limits"
+    }
+  ],
+  "card": [
+    {
+      "elapsed": 450,
+      "light": true,
+      "proof": 0.45000000000000023,
+      "card": "HandR",
+      "last": {
+        "point": [
+          83.26603934514945,
+          7.342164090705981,
+          -337.64228472150734
+        ],
+        "position": 0.00023321366614411143,
+        "gap": -0.00014052011989817037,
+        "angle": 0,
+        "min": -0.00014052011989817037,
+        "clear": true,
+        "inside": true
+      }
+    },
+    {
+      "elapsed": 800,
+      "light": false,
+      "proof": 0.45000000000000023,
+      "card": null,
+      "last": {
+        "point": [
+          83.26603934514945,
+          7.342164090705981,
+          -337.64228472150734
+        ],
+        "position": 0.00023321366614411143,
+        "gap": -0.00014052011989817037,
+        "angle": 0,
+        "min": -0.00014052011989817037,
+        "clear": true,
+        "inside": true
+      }
+    },
+    {
+      "elapsed": 1350,
+      "light": false,
+      "proof": 0.45000000000000023,
+      "card": "HandR",
+      "last": {
+        "point": [
+          83.26604699271799,
+          7.342422659601174,
+          -337.6422895877257
+        ],
+        "position": 0.000025518479659090914,
+        "gap": 0.000014974052724953048,
+        "angle": 0.03433801066729315,
+        "min": 0.000014974052724953048,
+        "clear": true,
+        "inside": true
+      }
+    },
+    {
+      "elapsed": 1700,
+      "light": false,
+      "proof": 0.45000000000000023,
+      "card": null,
+      "last": {
+        "point": [
+          83.26604699271799,
+          7.342422659601174,
+          -337.6422895877257
+        ],
+        "position": 0.000025518479659090914,
+        "gap": 0.000014974052724953048,
+        "angle": 0.03433801066729315,
+        "min": 0.000014974052724953048,
+        "clear": true,
+        "inside": true
+      }
+    }
+  ],
+  "events": [
+    {
+      "type": "begin",
+      "time": 0.09999999999999999,
+      "token": "1/1",
+      "serial": 1,
+      "side": "R",
+      "revision": 1,
+      "ms": 100
+    },
+    {
+      "type": "plant",
+      "time": 0.09999999999999999,
+      "token": "1/1",
+      "serial": 1,
+      "side": "R",
+      "revision": 1,
+      "ms": 100
+    },
+    {
+      "type": "contact",
+      "time": 0.45000000000000023,
+      "token": "1/1",
+      "serial": 1,
+      "side": "R",
+      "revision": 1,
+      "ms": 450
+    },
+    {
+      "type": "commit",
+      "time": 0.45000000000000023,
+      "token": "1/1",
+      "serial": 1,
+      "side": "R",
+      "revision": 1,
+      "ms": 450
+    },
+    {
+      "type": "finish",
+      "time": 0.8000000000000005,
+      "token": "1/1",
+      "serial": 1,
+      "side": "R",
+      "revision": 1,
+      "ms": 800
+    },
+    {
+      "type": "begin",
+      "time": 1.0000000000000007,
+      "token": "1/2",
+      "serial": 2,
+      "side": "R",
+      "revision": 1,
+      "ms": 1000
+    },
+    {
+      "type": "plant",
+      "time": 1.0000000000000007,
+      "token": "1/2",
+      "serial": 2,
+      "side": "R",
+      "revision": 1,
+      "ms": 1000
+    },
+    {
+      "type": "contact",
+      "time": 1.3500000000000008,
+      "token": "1/2",
+      "serial": 2,
+      "side": "R",
+      "revision": 1,
+      "ms": 1350
+    },
+    {
+      "type": "commit",
+      "time": 1.3500000000000008,
+      "token": "1/2",
+      "serial": 2,
+      "side": "R",
+      "revision": 1,
+      "ms": 1350
+    },
+    {
+      "type": "finish",
+      "time": 1.700000000000001,
+      "token": "1/2",
+      "serial": 2,
+      "side": "R",
+      "revision": 1,
+      "ms": 1700
+    }
+  ],
+  "notes": [
+    [
+      790,
+      0.45000000000000023
+    ],
+    [
+      320,
+      1.3500000000000008
+    ]
+  ],
+  "setup": {
+    "front": [
+      [
+        366,
+        2944210,
+        117
+      ],
+      [
+        366,
+        2944210,
+        117
+      ]
+    ],
+    "back": [
+      [
+        431,
+        3175972,
+        117
+      ],
+      [
+        431,
+        3175972,
+        117
+      ]
+    ],
+    "chase": {
+      "subject": 41763,
+      "delta": 0
+    },
+    "wide": {
+      "subject": 26425,
+      "delta": 0
+    }
+  },
+  "contact": {
+    "front": [
+      [
+        368,
+        2944238,
+        118
+      ],
+      [
+        368,
+        2944238,
+        118
+      ]
+    ],
+    "back": [
+      [
+        433,
+        3176000,
+        118
+      ],
+      [
+        433,
+        3176000,
+        118
+      ]
+    ],
+    "chase": {
+      "subject": 48281,
+      "delta": 0
+    },
+    "wide": {
+      "subject": 28710,
+      "delta": 0
+    }
+  },
+  "milliseconds": {
+    "base": 5,
+    "near": 141,
+    "far": 141,
+    "distant": 0
+  },
+  "lift": {
+    "point": {
+      "x": -433.51376762429743,
+      "y": 7.8660000000000005,
+      "z": 104.02212867825797
+    },
+    "price": "Elevator",
+    "open": true,
+    "events": [
+      {
+        "type": "begin",
+        "time": 0,
+        "token": "1/1",
+        "serial": 1,
+        "side": "R",
+        "revision": 1,
+        "ms": 0
+      },
+      {
+        "type": "plant",
+        "time": 0,
+        "token": "1/1",
+        "serial": 1,
+        "side": "R",
+        "revision": 1,
+        "ms": 0
+      },
+      {
+        "type": "contact",
+        "time": 0.3000000000000001,
+        "token": "1/1",
+        "serial": 1,
+        "side": "R",
+        "revision": 1,
+        "ms": 300
+      },
+      {
+        "type": "commit",
+        "time": 0.3000000000000001,
+        "token": "1/1",
+        "serial": 1,
+        "side": "R",
+        "revision": 1,
+        "ms": 300
+      },
+      {
+        "type": "finish",
+        "time": 0.3000000000000001,
+        "token": "1/1",
+        "serial": 1,
+        "side": "R",
+        "revision": 1,
+        "ms": 300
+      }
+    ],
+    "last": {
+      "point": [
+        -433.5137444210957,
+        7.865995980888995,
+        104.02213044879393
+      ],
+      "position": 0.00000561279799306042,
+      "gap": -0.0000031543280556434183,
+      "angle": 0.0003553926112194258,
+      "min": -0.0000031543280556434183,
+      "clear": true,
+      "inside": true
+    }
+  },
+  "drink": {
+    "point": {
+      "x": -443.0521940197383,
+      "y": 7.979000000000001,
+      "z": 102.0070548879571
+    },
+    "price": "Buy a drink · $2",
+    "open": false,
+    "product": "drink",
+    "events": [
+      {
+        "type": "begin",
+        "time": 0.45000000000000023,
+        "token": "1/2",
+        "serial": 2,
+        "side": "R",
+        "revision": 1,
+        "ms": 0
+      },
+      {
+        "type": "plant",
+        "time": 0.45000000000000023,
+        "token": "1/2",
+        "serial": 2,
+        "side": "R",
+        "revision": 1,
+        "ms": 0
+      },
+      {
+        "type": "contact",
+        "time": 0.7500000000000004,
+        "token": "1/2",
+        "serial": 2,
+        "side": "R",
+        "revision": 1,
+        "ms": 300
+      },
+      {
+        "type": "commit",
+        "time": 0.7500000000000004,
+        "token": "1/2",
+        "serial": 2,
+        "side": "R",
+        "revision": 1,
+        "ms": 300
+      },
+      {
+        "type": "finish",
+        "time": 1.0500000000000007,
+        "token": "1/2",
+        "serial": 2,
+        "side": "R",
+        "revision": 1,
+        "ms": 600
+      }
+    ],
+    "last": {
+      "point": [
+        -443.0522172233184,
+        7.9789959653353,
+        102.00705311790689
+      ],
+      "position": 0.000005624332074416292,
+      "gap": -0.0000031546153991257597,
+      "angle": 0.000575677865897045,
+      "min": -0.0000031546153991257597,
+      "clear": true,
+      "inside": true
+    }
+  }
+}

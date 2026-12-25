@@ -1,3 +1,4 @@
+import {surface} from './things/reach-and-press/surfaces.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,STEEL,PAINT,UPHOLSTERY,LIGHT,type V} from './mesh.ts'
 import {local} from './geo.ts'
@@ -210,11 +211,14 @@ export function passengerArea(site:CampusProps,t:Layover,glass:Batch){
     }
   }
   const [px,pz]=point(t.doors[0]-.216,.089)
+  const [cx,cz]=point(t.doors[0]-.455,.7045)
   const reader=site.interact(px,y+busAisle(go,0),pz,go?words('bus-interior.action.tap-presto-card'):words('bus-interior.action.tap-easygo-on-board'),note=>{
     note(1126,.058,.116,.34)
     if(go)note(1511,.046,.103,.477)
   },.989,'push',angle+pi)
+  const pad=surface(undefined,reader,cx,y+busAisle(go,0)+1.107,cz,angle+pi,.179,.141,{effect:note=>{note(1126,.058,.116,0);if(go)note(1511,.046,.103,.137);return true}})
   reader.route13=t.stop===1262
+  if(reader.route13)pad.support=()=>pad.center
   fixtures.push(reader)
   glass.frame(x,y,z,angle,()=>{
     const tint=go?0x93adba:0x506778

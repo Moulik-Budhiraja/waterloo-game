@@ -1,3 +1,4 @@
+import {surface} from './things/reach-and-press/surfaces.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import * as T from 'three'
 import type {Room} from './room.ts'
@@ -65,11 +66,12 @@ function mist(r:Room,x:number,z:number,j:number){
   r.cleanup.push(()=>{drops.dispose();mat.dispose()})
   let time=-1
   const [X,Z]=r.world(stop,z+.669)
-  r.activity.interact(X,r.y,Z,words('growing-rooms.action.mist-the-seedlings'),note=>{
+  const control=r.activity.interact(X,r.y,Z,words('growing-rooms.action.mist-the-seedlings'),note=>{
     time=0
     note(281,.058,.21,.297)
     note(197,.046,.183,4.532)
   },1.237,'push',r.yaw)
+  surface(r,control,stop,1.177,z+.028,0,.142,.101,{effect:note=>{time=.297;note(281,.058,.21,0);note(197,.046,.183,4.235);return true}})
   r.activity.animate(dt=>{
     if(time<0)return
     time+=dt
