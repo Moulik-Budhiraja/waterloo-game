@@ -1,3 +1,4 @@
+import {fits,front} from './things/storefront-kit/index.ts'
 import {BRICK,GLASS,PANEL,STEEL,STONE,type Batch} from './mesh.ts'
 import type {Signs,Graphics} from './graphics.ts'
 import type {StoreRow} from './city-data.ts'
@@ -122,8 +123,9 @@ function top(m:Batch,w:number,h:number,n:number){
 
 export function lesterFront(m:Batch,windows:Batch,l:Layout,e:Edge,t:Tenant,signs:Signs){
   const w=e.length,d=e.door!,u=d.t-w*.5,n=lesterUnit(t.id),h=l.b.h
-  streetGlass(m,windows,e,t,frame)
-  const belt=top(m,w,h,n)
+  const adopted=fits(l)&&e===l.edges[0]
+  if(!adopted)streetGlass(m,windows,e,t,frame)
+  const belt=adopted?front(m,windows):top(m,w,h,n)
   const side=Math.max(.185,Math.min(.42,(w*.5-Math.abs(u)-d.w*.5-.104)*1.8))
   for(const s of [-1,1]){
     const accent=n===106&&s>0||n===105||n===104||n===103&&s<0
@@ -137,7 +139,7 @@ export function lesterFront(m:Batch,windows:Batch,l:Layout,e:Edge,t:Tenant,signs
   const y=(h+belt)*.5
   m.box(0,y,.336,width+.103,ht+.064,.112,dark,STEEL)
   signs.sign(m,t.sign,0,y,.405,width,ht,0,t.back,t.ink,'shop')
-  signs.sign(m,n===109?'109–110':String(n),u,2.408,.148,n===109?.59:.32,.156,0,dark,ivory)
+  signs.sign(m,n===109?'109–110':String(n),u,2.408,adopted?.151:.148,n===109?.59:.32,.156,0,dark,ivory)
   if(n===111){
     const span=(w-.34)*.5
     for(const s of [-1,1])canopy(m,span*.5*s,span-.056,belt-.512,t.back)

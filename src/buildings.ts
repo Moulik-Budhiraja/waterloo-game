@@ -1,3 +1,4 @@
+import * as storefront from './things/storefront-kit/index.ts'
 import {transfer} from './things/door-handling/mounts.ts'
 import {buildings} from './things/night-light-rendering/anchors.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
@@ -211,11 +212,11 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   const telescoping=b.ref==='AL'&&door.edge===4
   // Generic Physics leaves extend 13 mm below their origin.
   const lift=telescoping?.031:b.ref==='GH'?.044:flush?lobbyRise+.001+.013+.005:0
-  panels.push({telescoping,graduate:b.ref==='GH',center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift-(telescoping?.037:0),single:w<1.5,timber,arts:b.ref==='ECH',
+  panels.push({storefront:storefront.fits(l)&&e===l.edges[0],telescoping,graduate:b.ref==='GH',center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift-(telescoping?.037:0),single:w<1.5,timber,arts:b.ref==='ECH',
     sliding:wmrcPublic(b)||w>3.15, leftSwingWidth:clinicPublic(b)?.798:undefined,rightHinge:b.id===39606058,notice:shopNotices(l,e),
     light:health||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)||!!eastSection(b)})
   // The modelled portal brings its own jambs and head.
-  const fitted=surrounded(b.ref,l.edges.indexOf(e))
+  const fitted=storefront.fits(l)&&e===l.edges[0]||surrounded(b.ref,l.edges.indexOf(e))
   if(!fitted)for(const j of [-1,1]){
     m.box(x+j*(w/2+.052),h*.5,.014,.12,h,.24,trim)
     if(!timber)m.box(x+j*(w/2+.055),Math.min(1.32,h*.5),.15,.035,Math.min(2.46,h-.156),.025,aluminum)
@@ -420,7 +421,7 @@ function northFrame(m:Batch,w:number,h:number){
   for(const [y,height] of [[.132,.264],[1.012,.143],[2.465,.101],[h-.037,.074]])
     m.box(0,y,0,w-.112,height,.026,frame,STEEL)
 }
-export type Panel={telescoping?:boolean,graduate?:boolean,sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
+export type Panel={storefront?:boolean,telescoping?:boolean,graduate?:boolean,sliding?:boolean,arts?:boolean,center:Pt,y:number,yaw:number,width:number,open:number,height:number,single:boolean,light?:boolean,timber?:boolean,
   leftSwingWidth?:number,rightHinge?:boolean,notice?:(m:Batch,signs:Signs,scale?:number)=>void,parts?:T.Group[]}
 export type Model={group:T.Group,panels:Panel[],near:boolean,bank?:T.Group,recess?:T.Mesh}
 import {Envelope,exterior,type Drawn} from './things/audio-system/panes.ts'
@@ -432,6 +433,7 @@ export class Architecture {
   operate?:(l:Layout,item:Model,d:Panel,forced?:boolean)=>boolean
   telescope?:(d:Panel)=>boolean
   glazing=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,side:T.DoubleSide,depthWrite:false})
+  shopGlass=storefront.glass()
   doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false})
   constructor(plan:Plan,gfx:Graphics,mobile=false){
     this.plan=plan;this.gfx=gfx
@@ -510,6 +512,9 @@ export class Architecture {
           #include <opaque_fragment>`)
     }
     gfx.finishes?.track(this.glazing,'pane')
+    gfx.finishes?.track(this.shopGlass.material,'pane')
+    const program=this.shopGlass.material.customProgramCacheKey.bind(this.shopGlass.material)
+    this.shopGlass.material.customProgramCacheKey=()=>program()+'-storefront'
     gfx.finishes?.track(this.doorGlass,'door')
     if(gfx.air)receiver(gfx.air,this.glazing,'glazing')
   }
@@ -520,12 +525,13 @@ export class Architecture {
     let t=1
     for(const panel of item.group.children){
       if(!(panel instanceof T.Mesh)||!panel.visible||!panel.geometry.index)continue
-      if(panel.material!==this.gfx.walls&&panel.material!==this.glazing)continue
+      if(panel.material!==this.gfx.walls&&panel.material!==this.glazing&&panel.material!==this.shopGlass.material)continue
       const g=panel.geometry
       let lens=this.obstruction.get(g)
       if(!lens)this.obstruction.set(g,lens=new CameraMesh(g.getAttribute('position').array,g.index.array))
       t=lens.cast(x,y,z,u,v,w,t)
     }
+    for(const d of item.panels)if(d.storefront)t=storefront.leafCast(d,x,y,z,u,v,w,t)
     return t
   }
   make(l:Layout,near:boolean):Model{
@@ -642,7 +648,7 @@ export class Architecture {
           }
           return
         }
-        if(!near&&b.ref!=='LIB'&&!['E5','PSE','E6'].includes(b.ref||'')){
+        if(!near&&!storefront.fits(l)&&b.ref!=='LIB'&&!['E5','PSE','E6'].includes(b.ref||'')){
           const base=b.lifted||0
           const top=low?H:b.h
           m.face(0,(top+base)/2,0,w,top-base,st.wall,w>2.25&&b.h>4?OFFICE:st.kind,0,[0,0,w,top-base],.6)
@@ -676,7 +682,7 @@ export class Architecture {
           }
         }
         if(e.door){
-          if(near)portal(m,this.gfx.poster,l,e,e.door,panels)
+          if(near||storefront.fits(l))portal(m,this.gfx.poster,l,e,e.door,panels)
           else m.face(-w/2+e.door.t,H/2,0,e.door.w,H,dark,GLASS)
         }
       })
@@ -696,7 +702,7 @@ export class Architecture {
       m.face((a[0]+c[0])/2,b.base+b.h/2,(a[1]+c[1])/2,len,b.h,st.wall,OFFICE,yaw+pi)
     }
     group.add(m.mesh(this.gfx.walls))
-    if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
+    if(windows.indices.length)group.add(windows.mesh(storefront.fits(l)?this.shopGlass.material:this.glazing,false))
     if(!hall)return {group,panels,near}
     const open=new Batch(),shut=new Batch()
     hallBay(open,l,near);hallSide(shut,l,near)
@@ -713,8 +719,15 @@ export class Architecture {
   // through the unloaded lobby. Keep a single, inexpensive closed bank per
   // building and swap it atomically with the real doors and their glazing.
   private bank(item:Model){
-    const m=new Batch()
+    const m=new Batch(),group=new T.Group()
     for(const d of item.panels)m.frame(d.center[0],d.y,d.center[1],d.yaw,()=>{
+      if(d.storefront){
+        const leaf=storefront.leaf(this.gfx.walls,this.shopGlass.material)
+        leaf.rotation.y=d.yaw
+        leaf.position.set(...m.world(0,0,.011))
+        group.add(leaf)
+        return
+      }
       if(d.telescoping){
         for(let i=0;i<4;i++){
           const [x,z]=northTrack(d.width,i,0),w=northLeafWidth(d.width),h=d.height
@@ -742,8 +755,7 @@ export class Architecture {
         d.notice?.(m,this.gfx.poster)
       }
     })
-    const group=new T.Group()
-    group.add(m.mesh(this.gfx.walls,false))
+    if(m.indices.length)group.add(m.mesh(this.gfx.walls,false))
     item.group.add(group)
     item.bank=group
     return group
@@ -752,7 +764,7 @@ export class Architecture {
     for(const [l,item] of this.live){
       if(!item.panels.length)continue
       const bank=item.bank??this.bank(item)
-      const animate=furnished?.(l)||item.panels.some(d=>
+      const animate=item.panels.some(d=>d.storefront&&d.open>0)||furnished?.(l)||item.panels.some(d=>
         Math.abs(p.y-d.y)<3&&Math.hypot(p.x-d.center[0],p.z-d.center[1])<(furnished?7.5:18.4))
       if(!animate){
         if(!bank.visible){
@@ -775,6 +787,12 @@ export class Architecture {
       d.parts=[]
       for(let j=0;j<(d.telescoping?4:d.single?1:2);j++){
         const half=d.leftSwingWidth?(j?d.width-d.leftSwingWidth:d.leftSwingWidth):d.width/(d.single?1:2),m=new Batch(),leaf=new T.Group(),frame=d.light?0xe4dfd4:dark
+        if(d.storefront){
+          const fitted=storefront.leaf(this.gfx.walls,this.shopGlass.material)
+          fitted.rotation.y=d.yaw
+          item.group.add(fitted);d.parts.push(fitted)
+          continue
+        }
         if(d.telescoping){
           const w=northLeafWidth(d.width),h=d.height
           northFrame(m,w,h)

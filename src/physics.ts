@@ -1,3 +1,4 @@
+import * as storefront from './things/storefront-kit/index.ts'
 import {graduateRails} from './graduate-steps.ts'
 import {Batch} from './mesh.ts'
 import {curb} from './streets.ts'
@@ -273,6 +274,12 @@ export class Physics {
           const next=e.upperLink
           panel(Math.max(a,left),Math.min(c,right),Math.max(min,link.y+2.796),next?Math.min(max,next.y-.091):max)
           if(next)panel(Math.max(a,left),Math.min(c,right),Math.max(min,next.y+2.796),max)
+        }
+        if(e===l.edges[0]&&storefront.fits(l)&&!limits&&!joints?.length&&!e.link){
+          for(const [a,c] of strips(e))section(a,c,base,y)
+          section(0,e.length,y+b.h,roof)
+          storefront.barriers(l,this.walls)
+          continue
         }
         for(const [a,c] of strips(e))section(a,c,limits?.[0]??base,limits?.[1]??roof)
         if(e.door){
