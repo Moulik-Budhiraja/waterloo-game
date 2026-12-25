@@ -4,6 +4,10 @@ import type {Context} from '../feature-modules/index.ts'
 import type {ExteriorDoors} from '../exterior-door-family/index.ts'
 import {graphics} from '../material-library/bridge.ts'
 import {building,contact,fixed,hours,key,mounts,moving,panes} from './index.ts'
+import {build} from './bind.ts'
+import {assemble,surveyed,type Schedule} from './families.ts'
+import {conditions,staging} from './state.ts'
+import {projection} from './project.ts'
 import {local} from '../../geo.ts'
 
 export function controls(ctx:Context,l:Layout){
@@ -78,7 +82,10 @@ export function controls(ctx:Context,l:Layout){
         }
         return {min,max,n}
       }
-      return {id:field.id,clear:run(1),removed:run(0),ink:run(1,true),duplicate:run(2)}
+      const result={id:field.id,clear:run(1),removed:run(0),ink:run(1,true),duplicate:run(2)}
+      copy.position.set(-3*Math.sin(e.yaw),0,-3*Math.cos(e.yaw))
+      camera.far=5;camera.updateProjectionMatrix()
+      return {...result,banks:run(2)}
     }finally{
       glass.print(null);renderer.setRenderTarget(saved);renderer.setClearColor(clear,alpha)
       renderer.toneMapping=mode;renderer.autoClear=auto
@@ -86,8 +93,105 @@ export function controls(ctx:Context,l:Layout){
     }
   }
   function reset(){if(banks().length){snapDoor(0);swap(false)}arch().shopGlass.print(null)}
-  return {prepare:()=>({key}),ready,target:():[number,number,number]=>[e.x,l.b.base+1.45,e.z],
-    observe:inspect,dispose:()=>{if(model()?.panels[0]?.parts)reset()},reset,install:ready,inspect,contact,snapDoor,swap,
+  let snapshot=conditions(),project=projection(ctx,l,snapshot),revision=0
+  const events:string[]=[]
+  let clock=0
+  const timers=new Map<()=>void,number>()
+  const pending=staging<{release():void}>(name=>events.push(name),(fn,dt)=>{
+    timers.set(fn,clock+dt);return ()=>timers.delete(fn)
+  })
+  function advance(seconds:number){
+    const end=clock+seconds*1000
+    for(;;){
+      const next=[...timers.entries()].sort((a,b)=>a[1]-b[1])[0]
+      if(!next||next[1]>end)break
+      clock=next[1];timers.delete(next[0]);next[0]()
+    }
+    clock=end
+    return {events,pending:timers.size,generation:pending.inspect().generation}
+  }
+  function condition(id:string,patch:Parameters<typeof snapshot.apply>[2]){
+    project.sync()
+    const changed=snapshot.apply(++revision,id,patch)
+    project.sync(true)
+    const row=project.records()?.find(r=>r.p.id===id)
+    return {changed,shapes:row?.walls.filter(w=>!w.breached).length,ordinal:row?.face?.of,state:snapshot.save()}
+  }
+  function restore(){
+    arch().coatShopGlass('dry',1);pending.dispose();project.release();snapshot=conditions();project=projection(ctx,l,snapshot)
+    revision=0;clock=0;events.length=0
+  }
+  async function visit(id:number,q?:number){
+    const layout=ctx.plan.layouts.find(a=>a.b.id===id)!
+    await ctx.rooms.live.get(layout)?.ready
+    doors.street.update()
+    const status=await doors.street.ready()
+    const live=doors.live().filter(r=>Number(r.bank.assembly.cut.building)===id)
+    if(q!==undefined){
+      if(!live.length)throw Error('Unregistered door '+id+JSON.stringify(status))
+      for(const r of live){r.bank.pin(r.bank.named('main')!,q);r.bodies.snap()}
+      doors.refresh()
+    }
+    const d=arch().live.get(layout)?.panels[0]
+    return {frames:surveyed(layout),banks:live.length,status,room:ctx.rooms.live.get(layout)?.group.visible,
+      q:d?.open,yaw:d?.parts?.[0].rotation.y! - d?.yaw!,right:d?.rightHinge,scale:d?.parts?.[0].scale.y}
+  }
+  async function renderFixture(schedule:Schedule){
+    const renderer=graphics.get(ctx.gfx)!.renderer
+    const fixture=await build({...schedule,key:'isolated',floor:1,at:[0,0,0],yaw:0},arch().shopGlass.material,ctx.signal)
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,16/9,.01,100)
+    const sky=new T.HemisphereLight(0xf4f8ff,0x958a75,1.9),sun=new T.DirectionalLight(0xfff5df,2.2)
+    sun.position.set(4,7,4)
+    scene.background=new T.Color(0xb9c9da)
+    scene.add(sky,sun,fixture.group)
+    const canvas=renderer.domElement
+    const box=schedule.family==='box'
+    camera.position.set(box?5:3,box?3.4:1.7,box?11:6)
+    camera.lookAt(0,box?3.2:1.9,0)
+    const saved=renderer.getRenderTarget(),auto=renderer.autoClear
+    let weight:number|undefined
+    try{
+      renderer.autoClear=true
+      if(box&&schedule.depth){
+        const ortho=new T.OrthographicCamera(-.2,.2,.18,-.18,.01,8)
+        ortho.position.set(-.5,1.55,1)
+        const target=new T.WebGLRenderTarget(96,84,{type:T.FloatType,samples:0})
+        try{
+          renderer.setRenderTarget(target)
+          const read=(value:number)=>{
+            scene.background=new T.Color(value)
+            renderer.render(scene,ortho)
+            const pixels=new Float32Array(96*84*4)
+            renderer.readRenderTargetPixels(target,0,0,96,84,pixels)
+            return pixels
+          }
+          const black=read(0),white=read(0xffffff)
+          let error=0
+          for(let i=0;i<black.length;i++)if(i%4!==3)error=Math.max(error,Math.abs(white[i]-black[i]-.6724))
+          if(error>.01)throw Error('Transmission deviation '+error)
+          weight=white[0]-black[0]
+        }finally{target.dispose()}
+        scene.background=new T.Color(0xb9c9da)
+      }
+      renderer.setRenderTarget(null);renderer.render(scene,camera)
+      return {image:canvas.toDataURL('image/png'),weight}
+    }finally{renderer.setRenderTarget(saved);renderer.autoClear=auto;fixture.release()}
+  }
+  function aim(id:number){
+    const active=doors.live().find(r=>Number(r.bank.assembly.cut.building)===id)
+    const bank=active?.bank,leaf=bank?.named('main')
+    if(!bank||!leaf)throw Error('Missing active door')
+    const point=doors.read(leaf.m.key)?.sockets.find(s=>s.id==='grip-out')?.center
+    if(!point)throw Error('Missing pull')
+    ctx.camera.lookAt(point[0],point[1],point[2]);ctx.camera.updateMatrixWorld(true)
+    const refreshResolver=ctx.controls.arbitration?.present
+    refreshResolver?.(bank.frame.yaw,true)
+    return ctx.controls.arbitration?.service.current().interact?.label
+  }
+  return {aim,hostFixture:assemble,visit,condition,restore,advance,restart:pending.start,fault:pending.stop,
+    coating:arch().coatShopGlass,renderFixture,
+    prepare:()=>({key}),ready,target:():[number,number,number]=>[e.x,l.b.base+1.45,e.z],
+    observe:inspect,dispose:()=>{restore();if(model()?.panels[0]?.parts)reset()},reset,install:ready,inspect,contact,snapDoor,swap,
     isolate:contribution,contribution,pin:snapDoor,pose:()=>ctx.camera.clone(),
     forceLevel:(n:number)=>{if(n!==0)throw Error('Uncertified reduction');return 0},
     pairedCost:()=>({...graphics.get(ctx.gfx)!.renderer.info.render})}

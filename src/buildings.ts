@@ -212,7 +212,7 @@ function portal(m:Batch,signs:Signs,l:Layout,e:Edge,door:Entrance,panels:Panel[]
   const telescoping=b.ref==='AL'&&door.edge===4
   // Generic Physics leaves extend 13 mm below their origin.
   const lift=telescoping?.031:b.ref==='GH'?.044:flush?lobbyRise+.001+.013+.005:0
-  panels.push({storefront:storefront.fits(l)&&e===l.edges[0],telescoping,graduate:b.ref==='GH',center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift-(telescoping?.037:0),single:w<1.5,timber,arts:b.ref==='ECH',
+  panels.push({storefront:storefront.fits(l)&&e===l.edges[0]||b.id===39606058&&Math.abs(w-.944)<.001,telescoping,graduate:b.ref==='GH',center:[dx,dz],y:y+lift,yaw:door.yaw,width:w,open:0,height:h-lift-(telescoping?.037:0),single:w<1.5,timber,arts:b.ref==='ECH',
     sliding:wmrcPublic(b)||w>3.15, leftSwingWidth:clinicPublic(b)?.798:undefined,rightHinge:b.id===39606058,notice:shopNotices(l,e),
     light:health||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.ref==='AL'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)||!!eastSection(b)})
   // The modelled portal brings its own jambs and head.
@@ -434,6 +434,7 @@ export class Architecture {
   telescope?:(d:Panel)=>boolean
   glazing=new T.MeshPhongMaterial({color:0x7395a1,transparent:true,opacity:.23,shininess:95,specular:0xc1d3d4,side:T.DoubleSide,depthWrite:false})
   shopGlass=storefront.glass()
+  coatShopGlass:ReturnType<typeof storefront.weather>
   doorGlass=new T.MeshPhongMaterial({color:0x658b99,transparent:true,opacity:.34,side:T.DoubleSide,depthWrite:false})
   constructor(plan:Plan,gfx:Graphics,mobile=false){
     this.plan=plan;this.gfx=gfx
@@ -513,6 +514,7 @@ export class Architecture {
     }
     gfx.finishes?.track(this.glazing,'pane')
     gfx.finishes?.track(this.shopGlass.material,'pane')
+    this.coatShopGlass=storefront.weather(this.shopGlass.material,gfx.air?.wetness)
     const program=this.shopGlass.material.customProgramCacheKey.bind(this.shopGlass.material)
     this.shopGlass.material.customProgramCacheKey=()=>program()+'-storefront'
     gfx.finishes?.track(this.doorGlass,'door')
@@ -722,7 +724,7 @@ export class Architecture {
     const m=new Batch(),group=new T.Group()
     for(const d of item.panels)m.frame(d.center[0],d.y,d.center[1],d.yaw,()=>{
       if(d.storefront){
-        const leaf=storefront.leaf(this.gfx.walls,this.shopGlass.material)
+        const leaf=storefront.leaf(this.gfx.walls,this.shopGlass.material,d.notice?()=>d.notice!(m,this.gfx.poster):undefined)
         leaf.rotation.y=d.yaw
         leaf.position.set(...m.world(0,0,.011))
         group.add(leaf)
@@ -764,9 +766,9 @@ export class Architecture {
     for(const [l,item] of this.live){
       if(!item.panels.length)continue
       const bank=item.bank??this.bank(item)
-      const animate=item.panels.some(d=>d.storefront&&d.open>0)||furnished?.(l)||item.panels.some(d=>
+      const near=furnished?.(l)||item.panels.some(d=>
         Math.abs(p.y-d.y)<3&&Math.hypot(p.x-d.center[0],p.z-d.center[1])<(furnished?7.5:18.4))
-      if(!animate){
+      if(!near&&!item.panels.some(d=>d.storefront&&d.open>0)){
         if(!bank.visible){
           bank.visible=true
           for(const d of item.panels)for(const part of d.parts??[])part.visible=false
@@ -778,6 +780,11 @@ export class Architecture {
         bank.visible=false
       }
       for(const d of item.panels)this.moveDoor(d,item,p,dt,override?.(l),l)
+      // A departing shopper can finish the closing stroke in this frame.
+      if(!near&&item.panels.every(d=>d.open===0)){
+        bank.visible=true
+        for(const d of item.panels)for(const part of d.parts??[])part.visible=false
+      }
     }
   }
   private moveDoor(d:Panel,item:Model,p:Walker,dt:number,forced?:boolean,layout?:Layout){
@@ -788,7 +795,7 @@ export class Architecture {
       for(let j=0;j<(d.telescoping?4:d.single?1:2);j++){
         const half=d.leftSwingWidth?(j?d.width-d.leftSwingWidth:d.leftSwingWidth):d.width/(d.single?1:2),m=new Batch(),leaf=new T.Group(),frame=d.light?0xe4dfd4:dark
         if(d.storefront){
-          const fitted=storefront.leaf(this.gfx.walls,this.shopGlass.material)
+          const fitted=storefront.leaf(this.gfx.walls,this.shopGlass.material,d.notice?m=>d.notice!(m,this.gfx.poster):undefined)
           fitted.rotation.y=d.yaw
           item.group.add(fitted);d.parts.push(fitted)
           continue
