@@ -21,6 +21,10 @@ import {campusPlayers} from './rosters.ts'
 import type {SaveState} from '../save-state/thing.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {SkillKey} from './skills.ts'
+import type {Moods} from '../moods-and-emotions/index.ts'
+import type {Perception} from '../perception/index.ts'
+import {over} from './families.ts'
+import {createMemories,hold,lineOf,type News} from './memories.ts'
 
 /** Whether walls leave any of the court's centre and corners open to the player's eyes. */
 function sees(ctx:Context,{place}:Snapshot){
@@ -57,11 +61,11 @@ function prompts(ctx:Context,park:Park,name:(id:string)=>string){
   }))
 }
 /** For the test page, which plays its own scenes on the same court. */
-export const parks=new WeakMap<object,ReturnType<typeof parkGame>>(),watches=new WeakMap<object,ReturnType<typeof createWatch>>()
+export const parks=new WeakMap<object,ReturnType<typeof parkGame>>(),watches=new WeakMap<object,ReturnType<typeof createWatch>>(),memories=new WeakMap<object,ReturnType<typeof createMemories>>()
 export default {
   id:'sports-rules',version:1,scope:'world',accepts,
   requires:['save-state','game-clock','hud-core-readouts','localized-text-system','resident-model','environment-state',
-    'interaction-arbitration','player-activity-state','personality-traits'],
+    'interaction-arbitration','player-activity-state','personality-traits','moods-and-emotions','perception','reputation-and-gossip'],
   setup(ctx){
     const clock=ctx.get<GameClock>('game-clock')
     const residents=ctx.get<Residents>('resident-model'),air=ctx.get<EnvironmentState>('environment-state')
@@ -91,8 +95,27 @@ export default {
     prompts(ctx,park,id=>shortName(residents,id))
     parks.set(engine.service,park)
     ctx.onCleanup(park.stop)
+    const {news}=ctx.get<{news:News}>('reputation-and-gossip')
+    const shown=()=>[...(park.court?[park.court]:[]),...[...watch.games.values()].map(g=>g.court)]
+    const memory=createMemories({engine,residents,calendar,news,moods:ctx.get<Moods>('moods-and-emotions'),perception:ctx.get<Perception>('perception'),
+      now:()=>clock.now().instant,signal:ctx.signal,
+      games:()=>shown().filter(c=>!over(c.state.phase)).map(({match,ball:{position:{x,z}}})=>({match,x,z}))})
+    memories.set(engine.service,memory)
+    // What somebody says about a game, one topic after another.
+    const said=new Map<string,string>(),games:typeof ctx.city.games={
+      known:n=>!!memory.talk(residents.resolve('city',n)??'').length,
+      next(n){
+        const id=residents.resolve('city',n)??'',all=memory.talk(id).map(t=>({t,key:hold(t)}))
+        if(!all.length)return
+        const {t,key}=all[(all.findIndex(o=>o.key===said.get(id))+1)%all.length],text=lineOf(t)
+        said.set(id,key)
+        return {text,speech:text}
+      }
+    }
+    ctx.city.games=games
+    ctx.onCleanup(()=>{if(ctx.city.games===games)ctx.city.games=undefined;memory.stop()})
     return {service:engine.service,save:engine.save,
-      update({dt,local}){engine.update(dt);park.update(dt,local.minute/60);watch.update(dt);line.update(dt)},
-      teardown(){watch.stop();park.stop();line.stop();engine.stop()}}
+      update({dt,local}){engine.update(dt);park.update(dt,local.minute/60);watch.update(dt);memory.update(dt);line.update(dt)},
+      teardown(){memory.stop();watch.stop();park.stop();line.stop();engine.stop()}}
   }
 } satisfies Thing

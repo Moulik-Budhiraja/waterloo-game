@@ -80,3 +80,19 @@ test('car belt and rail glazing distinguish panels, windows and open doors',()=>
  assert.deepEqual(ray(-1.044,1.5,0,-1.044,-3),[])
  assert.deepEqual(ray(-1.044,1.5,0,-1.044,3),['tinted'])
 })
+test('the ground outside does not block a ray inside one room, and still does through its wall',()=>{
+ // A gym three metres down: the land around it is higher than the players' heads.
+ const room={origin:[0,0],yaw:0,outer:[[-15,-9],[15,-9],[15,9],[-15,9]],holes:[],floorVoids:[],bounds:[-15,-9,15,9],
+  level:0,l:{b:{id:124}},y:0,h:4.75,patrons:[],sight:{},barriers:{},toRoom:p=>p}
+ const ctx={rooms:{active:room,live:new Map([[1,room]])},ground:{at:()=>3},physics:{sight:room.sight,furniture:room.barriers}}
+ const see=(s,a,b)=>s.hits({x:a,y:1.6,z:0},{x:b,y:1.2,z:0}).map(h=>h.kind)
+ const cache=interiors(ctx);cache.refresh()
+ for(const s of [liveScene(ctx,{altitude:45}),liveScene(ctx,{altitude:45},undefined,cache.floors)]){
+  assert.deepEqual(see(s,-7,8),[])
+  assert.deepEqual(see(s,-7,20),['terrain'])
+  assert.deepEqual(see(s,20,40),['terrain'])
+ }
+ // Also after the player has left the room.
+ ctx.rooms.active=undefined
+ assert.deepEqual(see(liveScene(ctx,{altitude:45},undefined,cache.floors),-7,8),[])
+})

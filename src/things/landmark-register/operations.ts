@@ -249,7 +249,10 @@ export function operations(records:readonly Landmark[],revision:string,check:()=
   cleanup(()=>{listeners.clear();for(const p of providers.values())p.release();providers.clear()})
   cleanup(residents.subscribe(undefined,event=>{
     if(!listeners.size)return
-    const ids=records.filter(p=>event.ids.some(id=>residents.get(id)?.assignments.some(a=>a.place===p.id))).map(p=>p.id)
+    // Most events are about people with no duty at a recorded place. Working out every building's state for them is slow.
+    const places=new Set(event.ids.flatMap(id=>residents.get(id)?.assignments.map(a=>a.place)??[]))
+    const ids=places.size?records.filter(p=>places.has(p.id)).map(p=>p.id):[]
+    if(!ids.length)return
     dispatch(snapshot(clock.now().instant),ids)
   }))
   // Closures are persisted once. Expiry is derived from the committed cursor even after rollback.

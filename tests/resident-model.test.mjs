@@ -272,3 +272,19 @@ test('appointment wins over ambient body and cleanup releases callbacks and bind
   assert.equal(crowd.residentPatron,undefined)
   assert.equal(r.forBody(ambient),undefined)
 })
+test('after a reload somebody with a record does not keep the rest of their family from being read',()=>{
+  const near=new Set(town.households.slice(0,6).map(h=>h.id)),far=town.households.find(h=>!near.has(h.id)&&h.members.length>1)
+  const only=ids=>{const people=town.people.filter(p=>ids.has(p.household)),own=new Set(people.map(p=>p.id))
+    return structuredClone({people,households:town.households.filter(h=>ids.has(h.id)),fleet:town.fleet.filter(v=>ids.has(v.household)),edges:town.edges.filter(([a,,b])=>own.has(a)&&own.has(b))})}
+  const page=()=>only(new Set([far.id])),[one,two]=far.members,s=createResidents(1023,only(near))
+  assert.equal(s.identityPage(page()),true)
+  assert.equal(s.commit('t',1,{[one]:0},[{kind:'skill',id:one,key:'sport/basketball',value:40}]).status,'committed')
+  const again=createResidents(1023,only(near),s.save())
+  assert.ok(again.get(one));assert.equal(again.get(two),undefined)
+  assert.equal(again.identityPage(page()),true);assert.equal(again.identityPage(page()),false)
+  assert.ok(again.get(two));assert.equal(again.get(one).values[JSON.stringify(['skill','sport/basketball'])],40)
+  assert.deepEqual(again.household(far.id).members,[...far.members].sort());assert.ok(accepts(again.save()))
+  // A stranger with the same ID is still refused.
+  const other=page();other.households[0].id='elsewhere';for(const p of other.people)p.household='elsewhere';for(const v of other.fleet)v.household='elsewhere'
+  assert.throws(()=>again.register('family/elsewhere',1,other),/Duplicate/)
+})

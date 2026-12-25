@@ -110,6 +110,9 @@ export function transmit(layers:readonly Layer[]){
   return value
 }
 export type Trace=(from:Vec,to:Vec,source:Source)=>readonly Layer[]
+/** Whether a lit lamp hangs over a point but too high for its range to reach it. */
+export const overhead=(p:Vec,lamps:readonly Fixture[],lit:(key:string)=>boolean)=>
+  lamps.some(l=>l.position.y-p.y>=l.rangeM&&Math.hypot(l.position.x-p.x,l.position.z-p.z)<l.rangeM&&lit(l.key))
 export function resolve(sources:readonly Source[],p:Point,normal?:Vec,trace?:Trace){
   point(p)
   const n=normal&&normalize(normal),ids:string[]=[],linearRGB:[number,number,number]=[0,0,0]

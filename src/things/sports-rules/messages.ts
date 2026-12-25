@@ -19,7 +19,31 @@ function said<const K extends string,const P extends Row['params']>(key:K,contex
   return {id:`sports-rules.court.${key}` as const,owner:'sports-rules',context,channel:'interface',params,
     'en-CA':en,'fr-CA':fr,status:'translated'} as const satisfies Row
 }
+const results=['won','lost','tied'] as const
+/** What somebody says about a game. */
+function told<const K extends string,const P extends Row['params']>(key:K,context:string,params:P,en:Pattern,fr:Pattern){
+  return {id:`sports-rules.talk.${key}` as const,owner:'sports-rules',context,channel:'speech',params,
+    'en-CA':en,'fr-CA':fr,status:'translated'} as const satisfies Row
+}
+const how=(won:string,lost:string,tied:string):Pattern=>({select:'result',branches:{won,lost,tied}})
 export const sportsMessages=[
+  {id:'sports-rules.talk.ask',owner:'sports-rules',context:'Conversation choice for somebody who knows about a game',channel:'interface',params:{},
+    'en-CA':'Ask about the game','fr-CA':'Parler du match',status:'translated'} as const satisfies Row,
+  told('played','A resident about a pickup game they were in',{result:results,us:'count',them:'count'},
+    how('We won {us}–{them}.','We lost {us}–{them}.','We tied {us}–{them}.'),how('On a gagné {us} à {them}.','On a perdu {us} à {them}.','On a fait match nul, {us} à {them}.')),
+  told('against','A resident about a game they were in, against a named team',{result:results,name:'literal',us:'count',them:'count'},
+    how('We beat {name} {us}–{them}.','We lost to {name} {us}–{them}.','We tied {name} {us}–{them}.'),
+    how('On a battu {name} {us} à {them}.','On a perdu contre {name} {us} à {them}.','On a fait match nul contre {name}, {us} à {them}.')),
+  told('ended','A resident about a pickup game they watched to the end',{a:'count',b:'count'},'I watched them play. It ended {a}–{b}.','Je les ai regardés jouer. Ça s’est terminé {a} à {b}.'),
+  told('part','A resident about a game they watched and left',{a:'count',b:'count'},'I saw part of it. It was {a}–{b} when I left.','J’en ai vu une partie. C’était {a} à {b} à mon départ.'),
+  told('watched','A resident about a game between two teams that they watched',{winner:'literal',loser:'literal',a:'count',b:'count'},
+    'I watched {winner} beat {loser} {a}–{b}.','J’ai vu {winner} battre {loser} {a} à {b}.'),
+  told('heard','A resident about a game of a team they follow',{winner:'literal',loser:'literal',a:'count',b:'count'},
+    'I heard {winner} beat {loser} {a}–{b}.','Il paraît que {winner} a battu {loser} {a} à {b}.'),
+  told('level','A resident about a tied game between two teams',{winner:'literal',loser:'literal',a:'count',b:'count'},
+    '{winner} and {loser} tied {a}–{b}.','{winner} et {loser} ont fait match nul, {a} à {b}.'),
+  told('table','A resident about where their own team stands',{team:'literal',rank:'count',of:'count'},
+    '{team}: number {rank} of {of} in the table.','{team} : rang {rank} sur {of} au classement.'),
   said('call','Prompt at the sideline: ask to play in the next pickup game',{},'Call next','Demander la prochaine'),
   said('quit','Prompt at the sideline: give up a place in the queue',{},'Leave the queue','Quitter la file'),
   said('pass','Prompt with the ball: throw it to a named teammate',{name:'literal'},'Pass to {name}','Passer à {name}'),

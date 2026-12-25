@@ -44,6 +44,10 @@ export function liveScene(ctx:Context,local:Frame['local'],vehicles?:(ctx:Contex
   const [x,z]=room.toRoom([p.x,p.z])
   return inRing(x,z,room.outer)&&!room.holes.some(h=>inRing(x,z,h))
  }
+ const within=(p:Vec)=>!!room&&p.y>=room.y&&p.y<=room.y+room.h&&inside(p)
+ /** Whether two points are in one room, on a floor of its own. */
+ const indoors=(a:Vec,b:Vec)=>within(a)&&within(b)||
+  !!floors&&[...floors.values()].some(f=>[a,b].every(p=>p.y>=f.y&&p.y<=f.y+f.h&&f.contains(...f.toRoom([p.x,p.z]))))
  const hits=(a:Vec,b:Vec)=>{
   const layers:Layer[]=[],phys=ctx.physics
   for(const name of ['walls','headers','closure','furniture','parcels','coach','vehicles','outdoor','sight'] as const){
@@ -87,7 +91,8 @@ export function liveScene(ctx:Context,local:Frame['local'],vehicles?:(ctx:Contex
    const p={x:a.x+(b.x-a.x)*t,y,z:a.z+(b.z-a.z)*t},[x,z]=room.toRoom([p.x,p.z])
    if(inside(p)&&!room.floorVoids.some(h=>inRing(x,z,h)))layers.push({id:'slab/'+y,kind:'floor'})
   }
-  if(underground(a,b,ctx))layers.push({id:'ground',kind:'terrain'})
+  // Inside one room there is a floor, and the ground around the building may lie above it.
+  if(!indoors(a,b)&&underground(a,b,ctx))layers.push({id:'ground',kind:'terrain'})
   return layers
  }
  const sky=sunlight.get(ctx.city)
@@ -98,7 +103,7 @@ export function liveScene(ctx:Context,local:Frame['local'],vehicles?:(ctx:Contex
    hits(p,{x:p.x+east*40,y:p.y+up*40,z:p.z+south*40}).some(h=>h.kind!=='clear'&&h.kind!=='open')}
  }
  return {hits,altitude:local.altitude,sky:local.sky,shadow:p=>daylight(p).shadow(),light(p){
-  if(!room||p.y<room.y||p.y>room.y+room.h||!inside(p)){
+  if(!room||!within(p)){
    if(floors)for(const f of floors.values())if(p.y>=f.y&&p.y<=f.y+f.h&&f.contains(...f.toRoom([p.x,p.z])))return 0
    return light(daylight(p),p)
   }

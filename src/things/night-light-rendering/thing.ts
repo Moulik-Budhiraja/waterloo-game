@@ -3,7 +3,7 @@ import {bindViews} from './view.ts'
 import {Bounds} from '../../physics.ts'
 import {crosses} from '../perception/scene.ts'
 import {roomResponses} from '../../lighting.ts'
-import {collect,presentations} from './live.ts'
+import {collect,halls,presentations} from './live.ts'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
 import {roomPoint} from '../environment-state/geometry.ts'
@@ -19,7 +19,7 @@ import {interiors} from '../perception/rooms.ts'
 import {cabins} from '../perception/cabins.ts'
 import type {Layer,Perception,Vec} from '../perception/index.ts'
 import {registry} from './index.ts'
-import {world} from './photometry.ts'
+import {overhead,world} from './photometry.ts'
 import {id,renderBinding} from './renderer.ts'
 import {bindMaterials} from './material.ts'
 import {staticLights} from './static.ts'
@@ -27,14 +27,16 @@ import {controls} from './fixture.ts'
 
 // Match the environment's room and floor test, including the exact surface
 // override at a doorway. Never re-enter environment.at() from its own reader.
-function fixedRooms(ctx:Context){
+function fixedRooms(ctx:Context,lit:(key:string)=>boolean){
   const maps=new WeakMap<HTMLImageElement,ImageData>()
   return (p:Point)=>{
     for(const base of ctx.rooms.live.values())for(const r of base.layers??[base]){
       if(p.y<r.y-.05||p.y>=r.y+r.h)continue
       const [x,z]=r.toRoom([p.x,p.z])
       if(!r.inside(x,z)&&p.surface!==roomPoint(p,r).surface)continue
-      if(roomResponses.get(r)?.w)return 0
+      // The lamps of a tall hall hang farther up than they reach. What they
+      // give the floor is only in the baked map.
+      if(roomResponses.get(r)?.w&&!overhead(p,halls.get(r)??[],lit))return 0
       const image=ctx.gfx.lights.maps.get(r.l.b.id+'_'+r.level)?.sampler.value.image
       if(!(image instanceof HTMLImageElement))return 0
       let pixels=maps.get(image)
@@ -63,7 +65,7 @@ export default {
     const environment=ctx.get<EnvironmentState>('environment-state')
     const perception=ctx.get<Perception>('perception')
     const scene=renderBinding(ctx.scene,ctx.physics,renderer)
-    const atlas=fixedRooms(ctx)
+    const atlas=fixedRooms(ctx,key=>!!host.face(key)?.effectiveCandela)
     // Perception owns resident registration. Only borrow its geometric index.
     const floors=interiors({...ctx,people:Object.create(ctx.people,{residentPatron:{value:undefined}})})
     floors.refresh()

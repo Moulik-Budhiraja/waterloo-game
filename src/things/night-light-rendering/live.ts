@@ -16,6 +16,8 @@ import type {Obstacle} from './occlusion.ts'
 import {exterior,type Pane} from '../audio-system/panes.ts'
 
 export const presentations=new WeakMap<object,()=>void>()
+/** The lamps of each bound room that hang above its recorded height, as in a gym. */
+export const halls=new WeakMap<Room,readonly Fixture[]>()
 type Lamp=T.Mesh|T.Points
 const evidence={position:'animated model',colour:'linear material',rangeM:'inferred',candela:'inferred'}
 function visible(o:T.Object3D){
@@ -158,8 +160,9 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
       }
       const converted=new Set([...next.values()].filter(r=>r.circuit?.startsWith('room/')&&r.face==='bulb').map(r=>r.circuit))
       for(const r of rooms.values()){
-        const size=roomResponses.get(r),bound=converted.has('room/'+r.l.b.id+'/'+r.level)
+        const circuit='room/'+r.l.b.id+'/'+r.level,size=roomResponses.get(r),bound=converted.has(circuit)
         if(size)size.w=+bound
+        halls.set(r,[...next.values()].filter(l=>l.circuit===circuit&&l.face==='bulb'&&l.position.y>r.y+r.h))
         if(bound)for(const [id,s] of next)if(s.face==='window'&&s.circuit==='exterior/'+r.l.b.id&&
           s.position.y>=r.y&&s.position.y<r.y+r.h&&
           [...next.values()].some(l=>l.circuit==='room/'+r.l.b.id+'/'+r.level&&l.face==='bulb'&&

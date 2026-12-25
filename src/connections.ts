@@ -53,6 +53,8 @@ export class Connections {
   // What someone says about themselves. Absent while nobody's character is known.
   // `text` follows the chosen language, `speech` keeps the English a voice would say.
   pastimes?:{known:(id:number)=>boolean,next:(id:number)=>{text:Line,speech:Reference}|undefined}
+  // Games that someone played, watched or heard of. Absent without a sports service.
+  games?:{known:(id:number)=>boolean,next:(id:number)=>{text:Line,speech:Reference}|undefined}
   recovery?:()=>void
   offerCare?:(r:Resident)=>boolean
   reconcileRepairs?:(job?:import('./repairs.ts').Incident)=>void
@@ -691,6 +693,7 @@ export class Connections {
       }))
     }
     this.devices.conversation(r,choices)
+    if(mem.trust>=0&&this.games?.known(id))choices.push(this.about(r))
     if(!line&&mem.trust>=0)choices.push(choice(label('connections.choice.ask-directions'),
       ()=>this.talk(r,
       w?this.target():
@@ -764,18 +767,22 @@ export class Connections {
     this.show(name,text,choices)
     if(r.actor)this.voice?.turn(r.actor.person,speech,()=>this.speaking(r))
   }
+  private about(r:Resident){
+    return choice(label('sports-rules.talk.ask'),()=>this.answer(r,()=>this.games?.next(r.id),()=>[this.about(r)]))
+  }
   private parting(r:Resident){
     const choices=[choice(label('phone.home.back'),()=>this.talk(r)),choice(label('connections.choice.see-you-around'),()=>this.close())]
     if(this.pastimes?.known(r.id)&&this.state.remember(r.id).trust>=0)
       choices.unshift(choice(label('personality-traits.choice.fun'),()=>this.pastime(r)))
     return choices
   }
-  private pastime(r:Resident){
+  private pastime(r:Resident){this.answer(r,()=>this.pastimes?.next(r.id))}
+  private answer(r:Resident,next:()=>{text:Line,speech:Reference}|undefined,more:()=>Choice[]=()=>[]){
     if(!this.near(r)||this.crowd.encounters.active.has(r.id)){this.close();return}
-    const said=this.state.remember(r.id).trust<0?undefined:this.pastimes?.next(r.id)
+    const said=this.state.remember(r.id).trust<0?undefined:next()
     if(!said){this.ask(r);return}
     const {text:line,speech}=said
-    this.show(firstName(r.id),line,this.parting(r))
+    this.show(firstName(r.id),line,[...more(),...this.parting(r)])
     if(r.actor)this.voice?.turn(r.actor.person,speech,()=>this.speaking(r))
   }
   get out(){

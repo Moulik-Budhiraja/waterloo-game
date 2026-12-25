@@ -171,6 +171,8 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
   let stopped=false,notifying=false
   let state:Data={origin,cursor:origin,sequence:0,marks:{},rows:{},items:{},edges:{},events:[],sources:{},keys:[]}
   const ranges=new Map<string,number>()
+  /** People known from the save alone, whose family's page has not been read again yet. */
+  const restored=new Set<string>()
   const human=(id:string):boolean=>people.has(id)||Object.hasOwn(state.rows,id)||!!generated(id)
   const endpoint=(id:string)=>id==='player'||human(id)||families.has(id)
   type Projection={edge?:(from:string,to:string)=>Edge|undefined,item?:(id:string)=>Item|undefined,
@@ -225,7 +227,7 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     check(revision===(state.sources[source]??0)+1)
     const ids=new Set<string>(),persons=new Map<string,Person>(),homes=new Map<string,Family>(),cars=new Map<string,Item>(),edges=new Map<string,Edge>()
     function add(id:string){
-      check(valid(id)&&!ids.has(id)&&id!=='player'&&(!endpoint(id)&&!items.has(id)||aliases.has(key(source,id))),'Duplicate or invalid '+id)
+      check(valid(id)&&!ids.has(id)&&id!=='player'&&(!endpoint(id)&&!items.has(id)||aliases.has(key(source,id))||restored.has(id)),'Duplicate or invalid '+id)
       ids.add(id)
     }
     for(const p of sorted.people as Person[]){
@@ -264,7 +266,8 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     }
     const profiles=[...persons.values()].map(profile)
     social?.seed(edges,state.cursor)
-    for(const p of profiles)people.set(p.id,p)
+    // What the save has of somebody is newer than the page they came from.
+    for(const p of profiles)if(!restored.delete(p.id))people.set(p.id,p)
     for(const [id,h] of homes)families.set(id,h)
     for(const [id,v] of cars)items.set(id,copy(v))
     for(const [id,e] of edges)ties.set(id,e)
@@ -371,7 +374,10 @@ export function createResidents(origin:number,town?:Town,saved?:Data,checkpoint=
     state=structuredClone(saved)
     for(const [k,id] of Object.entries(state.links??{}))aliases.set(k,id)
     for(const h of state.units??[])families.set(h.id,structuredClone(h))
-    for(const d of Object.values(state.rows))people.set(d.profile.id,profile(d.profile))
+    for(const d of Object.values(state.rows)){
+      if(!people.has(d.profile.id)&&!d.profile.id.startsWith('['))restored.add(d.profile.id)
+      people.set(d.profile.id,profile(d.profile))
+    }
     for(const id of Object.keys(state.rows))if(id.startsWith('[')){
       const [ns,k]=JSON.parse(id)
       role(ns,k)

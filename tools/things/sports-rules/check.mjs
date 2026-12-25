@@ -1,4 +1,4 @@
-// From source: node tools/things/sports-rules/check.mjs 7 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
+// From source: node tools/things/sports-rules/check.mjs 8 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join,sep,dirname,extname} from 'node:path'
@@ -8,7 +8,7 @@ import {chromium} from 'playwright-core'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 
-assert.equal(process.argv[2],'7','Milestone 7 is built, and its run repeats the trials of milestones 1 to 6')
+assert.equal(process.argv[2],'8','Milestone 8 is built, and its run repeats the trials of milestones 1 to 7')
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -1211,6 +1211,137 @@ try{
     out.table=await page.evaluate(()=>{const t=performance.now(),rows=sports.table('oua/mens-basketball/2026');return {ms:performance.now()-t,rows:rows.map(r=>[r.rank,r.name,r.played,r.won,r.lost,r.points])}})
     assert(out.table.rows.some(r=>r[1]==='Waterloo Warriors'));return out
   },Date.parse('2027-01-22T12:00:00-05:00'))
+  // Milestone 8: what people remember, feel and say.
+  const mind=(page,ids)=>page.evaluate(ids=>Object.fromEntries(ids.map(id=>[id,sports.mind(id)])),ids)
+  /** Frames and the time that a town needs to answer, until no result is waiting for its people. */
+  async function remembered(page,most=80){
+    for(let i=0;i<most;i++){if(!(await page.evaluate(()=>sports.owed().length)))return i;await step(page,.5);await page.waitForTimeout(60)}
+    throw Error('still owed '+JSON.stringify(await page.evaluate(()=>sports.owed())))
+  }
+  /** The shipped park game from its first restart. Somebody ends it with baskets for one side. */
+  async function fromStart(page){
+    await park(page)
+    const {phase}=await page.evaluate(()=>sports.parkState())
+    assert(phase!=='final',phase)
+  }
+  const end=(page,side)=>page.evaluate(side=>{const s=sports.win(side,dt=>walk.step(dt));return s&&{id:s.id,score:s.score,winner:s.winner,line:s.line}},side)
+  await visit('22-park',async page=>{
+    const out={};await fromStart(page)
+    const [one,two]=await page.evaluate(()=>sports.onlook([[-3,-9],[3,-9]]))
+    out.spots=[one,two].map(o=>o.blocked);assert.deepEqual(out.spots,[false,false])
+    await step(page,75)
+    const [three]=await page.evaluate(()=>sports.onlook([[0,-9]]));assert(!three.blocked)
+    out.five=await page.evaluate(ids=>{for(let i=0;i<8000&&sports.parkState().phase!=='final';i++){walk.step(.05);const l=sports.looks();if(ids.every(id=>l[id]?.[0]>=300))break}return sports.looks()},[one.id,two.id])
+    assert([one,two].every(o=>out.five[o.id]?.[0]>=300),JSON.stringify(out.five));await shoot(page,'22-watchers')
+    const line=await page.evaluate(()=>sports.parkState().line),six=[...line.a.active,...line.b.active];assert.equal(six.length,6)
+    const before=await mind(page,six)
+    const last=await end(page,'a');out.score=last.score;out.winner=last.winner
+    assert(out.five[three.id][0]<=250,JSON.stringify(out.five))
+    const frame=await mind(page,six);assert(six.every(id=>!frame[id].memories.length),'nobody has it before the commit')
+    out.owed=await page.evaluate(()=>sports.owed());assert.equal(out.owed.length,1,JSON.stringify([last,out.five]));assert.deepEqual([...out.owed[0].a,...out.owed[0].b].sort(),[...six].sort(),JSON.stringify(out.owed))
+    out.waited=await remembered(page)
+    const after=await mind(page,[...six,one.id,two.id,three.id]);assert(Object.values(after).some(m=>m.memories.length),JSON.stringify([out.waited,out.owed,after]))
+    for(const id of [...six,one.id,two.id])assert.equal(after[id].memories.length,1,id+JSON.stringify(after[id].memories))
+    assert.equal(after[three.id].memories.length,0);assert.deepEqual(after[three.id].talk.filter(t=>t.kind!=='heard'&&t.kind!=='table'),[])
+    out.memories=[six[0],one.id].map(id=>{const {event,outcome,channel,subject,place}=after[id].memories[0];return {event,outcome,channel,own:subject===id,place}})
+    const wins=last.line[last.winner].active,loses=last.line[last.winner==='a'?'b':'a'].active
+    out.feelings=[...wins.map(id=>[id,'happy',frame[id].mood.happy,after[id].mood.happy,1-(1-frame[id].mood.happy)*.65]),
+      ...loses.map(id=>{const P=.25*(1.2-.4*after[id].resolve-after[id].composure/100);return [id,'sad',frame[id].mood.sad,after[id].mood.sad,1-(1-frame[id].mood.sad)*(1-P)]})]
+    assert(out.feelings.every(([,,was,is,want])=>is>was&&Math.abs(is-want)<.02),JSON.stringify(out.feelings))
+    out.skills=six.map(id=>[before[id].skill,after[id].skill]);assert(out.skills.every(([a,b])=>a>=65&&a===b||b>a&&b-a<=.2001),JSON.stringify(out.skills))
+    // The losers go. The player asks one of them on the way.
+    await shoot(page,'22-walking-off')
+    const near=await page.evaluate(async losers=>{
+      const all=sports.bodies(true).filter(b=>losers.includes(b.id)&&b.drawn),b=all.sort((p,q)=>q.speed-p.speed)[0]
+      if(!await walk.go(b.x+1.1*.5021,b.z+1.1*.8648,.526,.1))throw Error('No way')
+      walk.update(.05,true)
+      const r=walk.crowd.selected.find(r=>r.id===b.number);walk.city.talk(r)
+      return {id:b.id,speed:b.speed,count:all.length,open:walk.city.open,choices:[...document.querySelector('#phone-heading').parentElement.querySelectorAll('button')].map(n=>n.textContent)}
+    },loses)
+    out.asked=near;assert(near.open&&near.choices.includes('Ask about the game'),JSON.stringify(near))
+    const press1=page=>page.evaluate(()=>{const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='Ask about the game');b.click();walk.step(.05);return document.querySelector('#phone-heading').parentElement.querySelector('p').textContent})
+    out.said=await press1(page)
+    const [them,us]=last.winner==='a'?[last.score.a,last.score.b]:[last.score.b,last.score.a];assert.equal(out.said,`We lost ${us}–${them}.`)
+    await page.waitForTimeout(400);await shoot(page,'22-talk',false)
+    await page.evaluate(()=>sports.locale('fr-CA'));out.fr=await page.evaluate(()=>document.querySelector('#phone-heading').parentElement.querySelector('p').textContent)
+    assert.equal(out.fr,`On a perdu ${us} à ${them}.`);await page.evaluate(()=>{sports.locale('en-CA');walk.city.close()})
+    // The two who watched know it, and the third has nothing to say about it.
+    out.others=await page.evaluate(async list=>{
+      const said=[]
+      for(const o of list){
+        walk.city.close();if(!await walk.go(o.x+1.1*.5021,o.z+1.1*.8648,.526,.1))throw Error('No way')
+        walk.update(.05,true);walk.city.talk(walk.crowd.selected.find(r=>r.id===o.number))
+        const b=[...document.querySelectorAll('button')].find(b=>b.textContent==='Ask about the game');if(b){b.click();walk.step(.05)}
+        said.push([walk.city.open,b?document.querySelector('#phone-heading').parentElement.querySelector('p').textContent:null])
+      }
+      walk.city.close();return said
+    },[one,two,three])
+    const told=`I watched them play. It ended ${last.score.a}–${last.score.b}.`
+    assert.deepEqual(out.others.map(o=>o[0]),[true,true,true]);assert.deepEqual(out.others.slice(0,2).map(o=>o[1]),[told,told],JSON.stringify(out.others))
+    if(!after[three.id].talk.length)assert.equal(out.others[2][1],null)
+    // Everybody who is drawn, or was met: nobody has a game that they did not play, see or follow.
+    out.town=await page.evaluate(ids=>{
+      const all=walk.crowd.selected.length;let topics=0
+      for(const w of walk.city.workers){const m=sports.mind(w.id);for(const t of m.talk){topics++;if(['played','watched','left'].includes(t.kind)&&!m.facts.some(([k])=>k==='knows/match/'+t.game))throw Error(w.id+JSON.stringify(t))}}
+      return {all,topics}
+    })
+    out.cost=await page.evaluate(()=>({look:sports.looking(40),one:sports.commitTime(1),twelve:sports.commitTime(12),all:sports.commitTime(26)}))
+    assert(out.cost.twelve<=3&&out.cost.one<=3,JSON.stringify(out.cost))
+    out.teams=await page.evaluate(async()=>{for(let i=0;i<400&&!sports.teams();i++){walk.step(.5);await new Promise(r=>setTimeout(r,30))}return sports.teams()})
+    assert(out.teams?.revision===1&&out.teams.rows.length>=20&&out.teams.rows.every(g=>g.kind==='team'&&g.members.every(m=>!m.id.startsWith('guest/'))),JSON.stringify(out.teams));out.teams=out.teams.rows.length
+    return out
+  })
+  await visit('22-gym',async page=>{
+    const out={pose:await enterGym(page)};assert(!out.pose.blocked);await startClock(page)
+    await page.evaluate(async()=>{await sports.fixture();for(let i=0;i<10;i++)walk.step(.05)})
+    const own=(await page.evaluate(()=>sports.fixture())).residents.map(r=>r[0])
+    // At the end line, so that the middle of the court is 15 m away, and on the side.
+    const spots=await page.evaluate(()=>sports.onlook([[-13.4,-6.6],[2,-8.2]]));out.spots=spots.map(s=>s.blocked)
+    await step(page,20);out.early=await page.evaluate(()=>sports.looks());out.sees=await page.evaluate(id=>[5,15,28,40].map(m=>[m,sports.sees(id,m)]),spots[0].id)
+    assert(out.sees[1][1].seen&&out.sees[1][1].ground>1,JSON.stringify([out.sees,out.early]));assert(!out.sees[3][1].seen)
+    await step(page,300);out.looks=await page.evaluate(()=>sports.looks())
+    assert(spots.some(s=>out.looks[s.id]?.[0]>=200),JSON.stringify(out.looks))
+    await shoot(page,'22-gym',undefined,hall)
+    // The rest of the hour passes, up to the last minutes, which they see.
+    await page.evaluate(to=>walk.city.elapse((to-sports.now())/60000,'sports'),tip+5400000)
+    out.phase=await page.evaluate(()=>{for(let i=0;i<20000&&sports.watched().state.phase!=='final';i++)walk.step(.05);return [sports.watched().state.phase,sports.watched().state.score]})
+    assert.equal(out.phase[0],'final');out.waited=await remembered(page)
+    const all=await mind(page,[...own,...spots.map(s=>s.id)]);out.people=Object.entries(all).map(([id,m])=>[id,m.memories.map(x=>[x.channel,x.outcome,x.event]),m.talk.map(t=>[t.kind,t.score??t.rank])])
+    for(const id of own)assert.equal(all[id].memories.length,1)
+    for(const s of spots)assert.deepEqual(all[s.id].memories.map(m=>m.channel),['sight'],JSON.stringify(out.people))
+    const {a,b}=out.phase[1];assert(all[spots[0].id].memories[0].outcome.endsWith(`${a}-${b}`));await shoot(page,'22-gym-final',undefined,hall)
+    return out
+  },tip)
+  for(const lost of ['stale','receipt'])await visit('23-'+lost,async(page,arrive)=>{
+    const out={};await fromStart(page)
+    const line=await page.evaluate(()=>sports.parkState().line),six=[...line.a.active,...line.b.active],[,good]=six
+    // The first of the six is on a varsity team, and goes on past 65.
+    await page.evaluate(id=>sports.skill(id,'sport/basketball',64.9),good)
+    await page.evaluate(lost=>lost==='stale'?sports.refuse(1):sports.noReceipt(),lost)
+    const last=await end(page,'b');out.score=last.score
+    if(lost==='stale'){
+      for(let i=0;i<60&&!(await page.evaluate(()=>sports.refused8()));i++){await step(page,.1);await page.waitForTimeout(40)}
+      assert.equal(await page.evaluate(()=>sports.refused8()),1)
+      const m=await mind(page,six);assert(six.every(id=>!m[id].memories.length));assert.equal(await page.evaluate(()=>sports.owed().length),1)
+    }else{
+      out.first=await remembered(page)
+      const m=await mind(page,six);assert(six.every(id=>m[id].memories.length===1));assert.equal(m[good].skill,65)
+    }
+    await arrive();out.owed=await page.evaluate(()=>sports.owed().map(d=>d.id));assert.deepEqual(out.owed,[last.id],'the result is still owed after the reload')
+    await page.evaluate(()=>sports.park(false));out.waited=await remembered(page)
+    const m=await mind(page,six);out.people=six.map(id=>[id,m[id].memories.length,m[id].skill])
+    assert(six.every(id=>m[id].memories.length===1),JSON.stringify(out.people));assert.equal(m[good].skill,65)
+    await arrive();const again=await mind(page,six);assert.deepEqual(six.map(id=>again[id].memories.length),[1,1,1,1,1,1]);assert.equal(again[good].skill,65)
+    assert.deepEqual(await page.evaluate(()=>sports.owed()),[])
+    return out
+  })
+  await visit('23-dead',async page=>{
+    const out={};await fromStart(page)
+    const line=await page.evaluate(()=>sports.parkState().line),six=[...line.a.active,...line.b.active]
+    await end(page,'a');assert.equal(await page.evaluate(id=>sports.die(id),six[4]),'committed');out.waited=await remembered(page)
+    const m=await mind(page,six);out.people=six.map(id=>[id,m[id].dead,m[id].memories.length])
+    assert.deepEqual(out.people.map(p=>p[2]),[1,1,1,1,0,1],JSON.stringify(out.people));return out
+  })
   await visit('5-cost',async page=>{
     const r=await page.evaluate(()=>{const idle=sports.timing(1800);sports.scene('feed-league',1);sports.pass(2);sports.feed([{kind:'restart',actor:'b1'}]);
       return {idle,live:sports.timing(1800),bytes:localStorage.getItem('waterloo.thing.1.sports-rules').length}})

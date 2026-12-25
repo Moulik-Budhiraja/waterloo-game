@@ -70,3 +70,18 @@ test('posted service may outlast the common route without admitting a visitor',t
  assert.equal(v.reason,'route closed')
  assert.deepEqual(reader.approaches(place.id,'restaurant',closing),[])
 })
+test('only people with a duty at a recorded place cost a look at every building',t=>{
+ const id='waterloo-public-library-main',town=JSON.parse(readFileSync('public/assets/population.json'))
+ const world=isolated({},{...config,batch:town}),r=world.residents,[one,two]=town.people.map(p=>p.id).filter(p=>!r.get(p).assignments.length)
+ t.after(world.stop)
+ const batches=[]
+ world.reader.subscribe(undefined,b=>batches.push(b.ids))
+ const commit=(serial,who,change)=>r.commit('t',serial,{[who]:r.get(who).revision??0},[{id:who,...change}]).status
+ assert.equal(commit(1,one,{kind:'skill',key:'sport/basketball',value:40}),'committed')
+ assert.deepEqual(batches,[])
+ const value=place=>({provider:'t',key:'job',start:r.minute(),end:null,primary:false,duty:'desk',place})
+ assert.equal(commit(2,one,{kind:'assignment',value:value('elsewhere')}),'committed');assert.deepEqual(batches,[])
+ assert.equal(commit(3,one,{kind:'assignment',value:value(id)}),'committed');assert.deepEqual(batches,[[id]])
+ assert.equal(commit(4,two,{kind:'skill',key:'sport/basketball',value:40}),'committed');assert.deepEqual(batches,[[id]])
+ assert.equal(commit(5,one,{kind:'skill',key:'sport/basketball',value:41}),'committed');assert.deepEqual(batches,[[id],[id]])
+})

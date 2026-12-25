@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Air} from '../src/horizon.ts'
 import {registry} from '../src/things/night-light-rendering/index.ts'
-import {attenuation,colour,legacyPower,source,transmit,resolve} from '../src/things/night-light-rendering/photometry.ts'
+import {attenuation,colour,legacyPower,overhead,source,transmit,resolve} from '../src/things/night-light-rendering/photometry.ts'
 import {pack,page} from '../src/things/night-light-rendering/field.ts'
 import {MeshStandardMaterial} from 'three'
 import {bindMaterials,receiver,uniforms} from '../src/things/night-light-rendering/material.ts'
@@ -265,6 +265,15 @@ test('room fixtures, a sign, rotated bay and junction lenses retain actual local
     assert(signalOn({phase:0,code:5},sec,[1]))
   }
   mesh.geometry.dispose();mesh.material.dispose()
+})
+
+test('a lit gym lamp out of reach of the floor leaves that floor to the baked map',()=>{
+  const lamp={...point,key:'gym',position:{x:0,y:13.8,z:0},rangeM:6},on=()=>true
+  assert(overhead({x:4,y:1.2,z:4},[lamp],on))
+  assert(!overhead({x:4,y:1.2,z:4},[lamp],()=>false))
+  assert(!overhead({x:0,y:9,z:0},[lamp],on))
+  assert(!overhead({x:5,y:1.2,z:5},[lamp],on))
+  assert(!overhead(p,[],on))
 })
 
 test('a real pane replaces only its wall interval and the swept obstacle index follows a changing door',()=>{

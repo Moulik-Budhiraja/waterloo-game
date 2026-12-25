@@ -4,6 +4,7 @@ import {initial,advance,next,reduce,order,over,pass,pastHalf,gather,suspend,resu
   other,replay,forfeit,
   type State,type Grade,type Side,type Pair,type Line,type PlayEvent,type Phase} from './families.ts'
 import {fresh,validBook,type Book} from './queue.ts'
+import {note,receipt,sight,spectator,validDue,validPeople,type Due,type People,type Topic} from './crew.ts'
 import type {SkillKey} from './skills.ts'
 import {random} from '../../geo.ts'
 import {seed} from '../resident-model/index.ts'
@@ -15,7 +16,7 @@ import {campusPoints,last,schedule,semis,table,type Game,type Points,type Result
 import {campusPlace,elsewhere,longest as whole,seasonOf,tableOf,type Calendar} from './fixtures.ts'
 import {athleteOf} from './skills.ts'
 import {iso,key as dayKey} from '../game-clock/calendar.ts'
-export type {Ruleset,State,Side,PlayEvent,Phase,Row,Result,Game}
+export type {Ruleset,State,Side,PlayEvent,Phase,Row,Result,Game,Topic}
 
 export type Status='committed'|'duplicate'|'stale'|'late'|'invalid'|'disposed'
 /** A level rectangle around the playing area. `length` runs along `yaw`'s local x axis, as in src/park-plan.ts. */
@@ -104,17 +105,23 @@ export interface SportsRules {
   /** Finished games that ended after one instant and not after another, in order. */
   results(from:number,until:number,filter?:Readonly<{sport?:string,team?:string,person?:string}>):readonly Outcome[]
   subscribe(owner:string,fn:(e:Notice)=>void):()=>void
+  /** At most three things that somebody truly knows, newest first: games they played, watched or heard of, and how their team stands. */
+  talk(person:string):readonly Topic[]
   /** How good somebody is at a sport, or how quick they are, from 0 to 100. */
   skill(person:string,key:SkillKey):number
 }
 /** A match that goes on by itself is kept as the state its list of events began from. The list itself can be made again. */
 type Origin={from:number,world:number,rates:Pair<number[]>}
-type Record_={def:MatchDef,serials:Record<string,number>,revision:number,half:boolean,state:State,temper?:Temper,cards?:Pair<Cards>,list?:Origin}
+type Record_={def:MatchDef,serials:Record<string,number>,revision:number,half:boolean,state:State,temper?:Temper,cards?:Pair<Cards>,list?:Origin,people?:People}
 /** A league with its receipts. Once it is a season old only the rows and the champion stay. */
 type League={id:string,def?:LeagueDef,results:Result[],champion?:string|null,rows?:Row[]}
 /** `since` is when this world began to play the calendar's games, and `through` how far it has come. */
 type Seen={since:number,through:number}
-export type Saved={matches:Record_[],finals:Final[],courts?:Record<string,Book>,leagues?:League[],calendar?:Seen}
+export type Saved={matches:Record_[],finals:Final[],courts?:Record<string,Book>,leagues?:League[],calendar?:Seen
+  /** Results that nobody remembers yet, oldest first, and the player's own games. */
+  due?:Due[],mine?:Own[]}
+/** A game the player was in, and on which side. A resident keeps their own. */
+type Own=Readonly<{id:string,side:Side}>
 /** Whoever runs a court with a queue. `next` is the person who goes on when somebody leaves. */
 export type Host={join(match:string,person:string):boolean,leave(match:string,person:string):boolean,next(match:string):string|undefined}
 type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,serials:Record<string,number>
@@ -127,7 +134,9 @@ type Live={def:MatchDef,rules:Ruleset,total:number,now:number,revision:number,se
   /** Everything that will happen in a match nobody plays by hand. `i` is the next step. */
   list:Origin&{base:State,steps:readonly Step[],i:number}|null
   /** Seconds the player has been in a match that nobody draws. */
-  alone:number}
+  alone:number
+  /** Who has played and who has looked on, once it has begun. */
+  people:People|null}
 /** What whoever draws an organised match knows about its people. */
 export type Floor=Readonly<{energy(person:string):number,here(person:string):boolean,beside(person:string):boolean}>
 type Touch=Contact&{real:Grade|null,seen:readonly Official[],judged:boolean,called:boolean,ball:Side|null}
@@ -143,7 +152,7 @@ const text=(v:unknown,most=120):v is string=>typeof v==='string'&&v.trim().lengt
 const finite=(v:unknown):v is number=>Number.isFinite(v)
 const count=(v:unknown):v is number=>Number.isSafeInteger(v)&&(v as number)>=0
 const people=(v:unknown)=>Array.isArray(v)&&v.length<=60&&v.every(p=>text(p))&&new Set(v).size===v.length
-const mark=10000,bytes=256000,kept=1200,shelf=64000
+const mark=10000,bytes=256000,kept=1200,shelf=64000,owed=200
 /** Matches are opened this long before they start, and a day at a time after a skip. */
 const lead=45*60000,day=86400000,year=366*day
 
@@ -205,12 +214,15 @@ function validState(s:unknown){
 /** A ruleset this build does not know is accepted, because a refused record could never be written again. */
 export function accepts(data:unknown){
   // Records from before milestone 3 have no courts.
-  if(!object(data)||!exact(data,['matches','finals',...optional(data,'courts','leagues','calendar')])||
+  if(!object(data)||!exact(data,['matches','finals',...optional(data,'courts','leagues','calendar','due','mine')])||
+    // And those from before milestone 8 know nothing about who played.
+    data.due!==undefined&&!(Array.isArray(data.due)&&data.due.every(validDue))||
+    data.mine!==undefined&&!(Array.isArray(data.mine)&&data.mine.every(o=>object(o)&&exact(o,['id','side'])&&text(o.id)&&(o.side==='a'||o.side==='b')))||
     // Nor do those from before milestone 7 have leagues.
     data.leagues!==undefined&&!(Array.isArray(data.leagues)&&data.leagues.every(validRecord)&&new Set(data.leagues.map(l=>l.id)).size===data.leagues.length)||
     data.calendar!==undefined&&!(object(data.calendar)&&exact(data.calendar,['since','through'])&&finite(data.calendar.since)&&finite(data.calendar.through))||
     data.courts!==undefined&&(!object(data.courts)||!Object.entries(data.courts).every(([k,b])=>text(k)&&validBook(b)))||!Array.isArray(data.matches)||!Array.isArray(data.finals))return false
-  return data.matches.every(m=>object(m)&&exact(m,['def','serials','revision','half','state',...(m.temper===undefined?[]:['temper']),...(m.cards===undefined?[]:['cards']),...(m.list===undefined?[]:['list'])])&&
+  return data.matches.every(m=>object(m)&&exact(m,['def','serials','revision','half','state',...(m.temper===undefined?[]:['temper']),...(m.cards===undefined?[]:['cards']),...(m.list===undefined?[]:['list']),...(m.people===undefined?[]:['people'])])&&(m.people===undefined||validPeople(m.people))&&
       // Records from before milestone 4 have no tempers.
       (m.temper===undefined||validTemper(m.temper))&&(m.cards===undefined||validCards(m.cards))&&validDef(m.def)&&(m.list===undefined||validOrigin(m.list,m.def))&&object(m.serials)&&
       Object.values(m.serials).every(count)&&count(m.revision)&&typeof m.half==='boolean'&&validState(m.state))&&
@@ -251,6 +263,9 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   const leagues=new Map<string,League>(),unsaved=new Set<string>(),plans=new Map<string,readonly Game[]>(),{calendar}=options
   /** `wake` is when the agenda has to be looked at again, and `retry` the seconds until a failed save is tried again. */
   let seen:Seen|undefined,wake=-Infinity,retry=0,failures=0
+  let due:Due[]=[],mine:Own[]=[]
+  /** What residents remember. Whoever keeps their memories answers for them. */
+  let recall:{played(person:string,id:string):boolean,talk(person:string):readonly Topic[]}|undefined
 
   const tell=(m:Live,type:Notice['type'])=>say({type,match:m.def.id,instant:m.state.at,revision:m.revision})
   function say(notice:Notice){
@@ -268,7 +283,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   }
   const image=(m:Live):Record_=>({def:m.def,serials:{...m.serials},revision:m.revision,half:pastHalf(m.rules,m.state),
     state:m.list?m.list.base:pass(m.rules,m.state,m.now),...(m.list?{list:{from:m.list.from,world:m.list.world,rates:m.list.rates}}:{}),...(JSON.stringify(m.temper)===JSON.stringify({...calm(),at:m.temper.at})?{}:{temper:structuredClone(m.temper)}),
-    ...(JSON.stringify(m.cards)===JSON.stringify(clean())?{}:{cards:structuredClone(m.cards)})})
+    ...(JSON.stringify(m.cards)===JSON.stringify(clean())?{}:{cards:structuredClone(m.cards)}),...(m.people?{people:structuredClone(m.people)}:{})})
   /** The captain is the first on the roster, or else the most skilled resident who is here. */
   function captain(m:Live,side:Side){
     const {active,bench}=m.state.line[side],here=[...active,...bench],first=m.def.sides[side].players[0]
@@ -282,6 +297,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     const was=m.state
     let league:League|undefined
     m.state=state;m.revision+=steps
+    m.people=note(m.people,state)
     if(over(state.phase)){
       m.mark=null;m.batch=[]
       finals.push(freeze({id:m.def.id,rules:m.rules.id,start:m.def.start,at,phase:state.phase,
@@ -289,6 +305,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         ...(campus(m.rules)&&state.phase!=='abandoned'?{spirit:[spirit(m).a,spirit(m).b] as const}:{}),
         ...(state.overtime||state.shootout?{overtime:true as const}:{})}))
       league=receive(m)
+      remember(m)
       m.captains=m.rules.organised?{a:captain(m,'a'),b:captain(m,'b')}:null
       m.asks.clear();dirty=true
     }else if(!m.list&&state.phase!=='live'&&state.phase!=='planned'&&state.phase!=='gathering'){m.mark=image(m);dirty=true}
@@ -305,6 +322,15 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     // A campus game that was stopped for good in its first half is played again a week later.
     if(state.phase==='abandoned'&&was.phase==='suspended'&&campus(m.rules)&&!stopped)
       service.open('sports-rules',{...m.def,id:(m.def.id+'/replay').slice(-120),start:options.week?.(m.def.start)??m.def.start+7*86400000})
+  }
+  /** Owe everybody who played or looked on their memory of the game that is over. */
+  function remember(m:Live){
+    const f=finals.at(-1)!,row=receipt(m.people,m.state,{id:f.id,at:f.at,place:m.def.place,sport:m.rules.sport,now:m.now,
+      big:!!f.title||m.cards.a.out+m.cards.b.out>0})
+    if(!row)return
+    const side=names.find(k=>m.people![k].includes('player'))
+    if(side)mine=[...mine,{id:f.id,side}].slice(-owed)
+    if(row.a.length+row.b.length+row.saw.length)due=[...due,row].slice(-owed)
   }
   /** What a league game of this engine leaves in its table. A game that was stopped for good leaves nothing. */
   function receive(m:Live){
@@ -750,7 +776,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     }
   }
   /** What a game does while the player sits: the same dice from the same moment, for as long as it takes. */
-  const ahead=(m:Live,until:number,before?:string)=>playOn(m.rules,pass(m.rules,m.state,m.now),m.shifts,{rng:random(seed('bench/'+m.def.id+'/'+m.revision)),until,before,
+  const ahead=(m:Live,until:number,before?:string,steps?:Step[])=>playOn(m.rules,pass(m.rules,m.state,m.now),m.shifts,{rng:random(seed('bench/'+m.def.id+'/'+m.revision)),until,before,steps,
     rate:p=>strength(options.skill?.(p,`sport/${m.rules.sport}`)??50,options.skill?.(p,'sport/pace')??50),fit:p=>!m.state.out.includes(p)})
   function rate(m:Live,by:string,points:0|1|2):Status{
     if(stopped)return 'disposed'
@@ -768,10 +794,10 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     m.revision++;dirty=true
     return 'committed'
   }
-  function add(def:MatchDef,rules:Ruleset,state:State,serials:Record<string,number>={},revision=0,temper=calm(),cards=clean()){
+  function add(def:MatchDef,rules:Ruleset,state:State,serials:Record<string,number>={},revision=0,temper=calm(),cards=clean(),people:People|null=null){
     const m:Live={def,rules,total:state.at,now:state.at,revision,serials,base:state,batch:[],state,mark:null,handle:null!,
       contacts:[],temper,whistle:null,foul:null,replay:null,quarrels:[],scored:{a:-1,b:-1},rng:random(seed('officials/'+def.id+'/'+revision)),
-      cards,asks:new Set(),shifts:newShifts(),after:0,captains:null,given:{a:null,b:null},list:null,alone:0}
+      cards,asks:new Set(),shifts:newShifts(),after:0,captains:null,given:{a:null,b:null},list:null,alone:0,people}
     m.handle=Object.freeze({
       snapshot(){
         // What the rules will do at this very instant is not done yet, so later events of the instant can still count.
@@ -796,11 +822,11 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   }
   function restore(r:Record_,rules:Ruleset){
     if(r.list){
-      const m=add(freeze(structuredClone(r.def)),rules,freeze(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards))
+      const m=add(freeze(structuredClone(r.def)),rules,freeze(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
       foresee(m,r.list.world,structuredClone(r.list.rates))
       return
     }
-    const m=add(freeze(structuredClone(r.def)),rules,reopened(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards))
+    const m=add(freeze(structuredClone(r.def)),rules,reopened(structuredClone(r.state)),{...r.serials},r.revision+1,r.temper&&structuredClone(r.temper),r.cards&&structuredClone(r.cards),r.people?structuredClone(r.people):null)
     m.mark=image(m)
   }
   /** Rows of other items arrive while features start. What is still unknown at the first update never will. */
@@ -825,7 +851,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     }
     if(calendar)finals=same(finals)
     for(const l of data.leagues??[])leagues.set(l.id,{...l,results:calendar?same(l.results):l.results})
-    seen=data.calendar
+    seen=data.calendar;due=data.due??[];mine=data.mine??[]
     for(const r of data.matches){
       const id=calendar?.canonical(r.def.id)??r.def.id
       if(id!==r.def.id){
@@ -937,10 +963,11 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     },
     results(from,until,filter={}){
       if(![from,until].every(finite))return []
+      const played=(p:string,id:string)=>p==='player'?mine.some(o=>o.id===id):!!recall?.played(p,id)
       const out:Outcome[]=[],sportOf=(rules:string)=>book.get(rules)?.sport??rules,taken=new Set<string>(),{sport,team,person}=filter
       const add=(o:Outcome,also:string|undefined,squads?:()=>readonly (readonly string[])[])=>{
         if(taken.has(o.id)||o.at<=from||o.at>until||sport!==undefined&&o.sport!==sport&&also!==sport||team!==undefined&&!o.teams.includes(team)||
-          person!==undefined&&!squads?.().some(s=>s.includes(person)))return
+          person!==undefined&&!played(person,o.id)&&!squads?.().some(s=>s.includes(person)))return
         taken.add(o.id);out.push(Object.freeze(o))
       }
       for(const f of finals){
@@ -972,6 +999,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         .filter(o=>o.d<=metres).sort((a,b)=>a.d-b.d||(a.m.def.id<b.m.def.id?-1:1)).map(o=>o.m.handle)
     },
     finals:()=>[...finals],
+    talk:person=>text(person)?recall?.talk(person)??[]:[],
     skill:(person,key)=>options.skill?.(person,key)??50,
     subscribe(owner,fn){
       if(!text(owner)||typeof fn!=='function')throw Error('Invalid sports subscriber')
@@ -986,6 +1014,23 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     court(id:string){let b=courts.get(id);if(!b)courts.set(id,b=fresh());return b},
     keep(){dirty=true},
     host(h:Host|undefined){host=h},
+    recall(r:typeof recall){recall=r},
+    /** Results that nobody remembers yet, oldest first. Each is struck off once its people have it. */
+    owed:():readonly Due[]=>due,
+    settled(id:string){const n=due.length;due=due.filter(d=>d.id!==id);if(due.length<n)dirty=true},
+    /** The player's own games. */
+    own:():readonly Own[]=>mine,
+    /** These people have looked at the ball for so many seconds more. */
+    looked(id:string,persons:Iterable<string>,seconds:number){
+      const m=live.get(id)
+      if(!m?.people||over(m.state.phase)||m.state.phase==='suspended')return
+      const were=m.people.saw,here=[...persons].filter(p=>!teamOf(m,p))
+      m.people=sight(m.people,here,seconds,m.now,m.state.score)
+      // The save of a game that goes on by itself is otherwise not renewed until its end.
+      if(m.list&&here.some(p=>(were[p]?.[0]??0)<spectator.seconds&&m.people!.saw[p]?.[0]>=spectator.seconds))dirty=true
+    },
+    /** Leagues that are still being played. */
+    leagues:()=>[...leagues.values()].flatMap(l=>l.def&&l.champion===undefined?[l.def]:[]),
     /** Whoever draws a match reports who sees each contact, and asks what its people are doing about it. */
     officials(id:string,sees:(c:Contact)=>readonly Official[],floor?:Floor){
       sights.set(id,sees);if(floor)floors.set(id,floor)
@@ -1001,7 +1046,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     skip(id:string,ms:number){
       const m=live.get(id)
       if(stopped||!m||m.list||!count(ms)||!ms||over(m.state.phase))return false
-      const {state,shifts,events}=ahead(m,m.now+ms)
+      const steps:Step[]=[],{state,shifts,events}=ahead(m,m.now+ms,undefined,steps)
+      for(const x of steps)m.people=note(m.people,x.state)
       m.now+=ms;m.total=m.now;m.shifts=shifts;m.batch=[];m.asks.clear()
       Object.assign(m,{contacts:[],whistle:null,foul:null,quarrels:[],replay:null})
       commit(m,state,Math.max(1,events));m.base=m.state;m.scored={a:-1,b:-1}
@@ -1083,11 +1129,13 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       }
     },
     save():Saved{
-      const matches=[...waiting.values(),...[...live.values()].filter(m=>!over(m.state.phase)).map(m=>m.mark??image(m))]
+      const matches=[...waiting.values(),...[...live.values()].filter(m=>!over(m.state.phase)).map(m=>
+        // Its list gives the same game again. Only those who looked on are not in it.
+        m.mark?m.list&&m.people&&Object.keys(m.people.saw).length?{...m.mark,people:m.people}:m.mark:image(m))]
       const encoder=new TextEncoder(),size=(v:unknown)=>encoder.encode(JSON.stringify(v)).length+1
       // Old results go first. The tables have their own receipts.
       const books=Object.fromEntries([...courts].filter(([,b])=>JSON.stringify(b)!==JSON.stringify(fresh())))
-      const extra={...(Object.keys(books).length?{courts:books}:{}),...(leagues.size?{leagues:[...leagues.values()]}:{}),...(seen?{calendar:seen}:{})}
+      const extra={...(Object.keys(books).length?{courts:books}:{}),...(leagues.size?{leagues:[...leagues.values()]}:{}),...(seen?{calendar:seen}:{}),...(due.length?{due}:{}),...(mine.length?{mine}:{})}
       let room=bytes-size(matches)-size(extra)-40,from=finals.length
       while(from>0&&finals.length-from<kept){
         room-=size(finals[from-1])

@@ -1,7 +1,7 @@
 // Test page only: opens matches on the park court and feeds them events. The shipped catalogue never loads this file.
 import {basketball} from '../../../src/park-plan.ts'
 import {chance} from '../../../src/things/sports-rules/skills.ts'
-import {createCourt,regulars,roster} from '../../../src/things/sports-rules/court.ts'
+import {createCourt,numberOf,regulars,roster} from '../../../src/things/sports-rules/court.ts'
 import {judge} from '../../../src/things/sports-rules/officials.ts'
 import {random} from '../../../src/geo.ts'
 import {leagueGame} from '../../../src/things/sports-rules/game.ts'
@@ -10,7 +10,7 @@ import {varsity} from '../../../src/things/events-calendar/varsity.ts'
 import {convert,surfaces} from '../../../src/things/sports-rules/fixtures.ts'
 
 const five=k=>Array.from({length:7},(_,i)=>k+(i+1))
-let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many,league,clock,watch
+let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many,league,clock,watch,moods,sight,news,traits
 let resolver
 const statuses=[],waits=new Set(),seen=[],said=[]
 const place=()=>({world:'waterloo',x:basketball.x,y:ground.at(basketball.x,basketball.z),z:basketball.z,yaw:basketball.yaw,
@@ -37,7 +37,14 @@ function gym(){
 /** Game time without frames: the module's own update, so every clock rule runs. */
 function pass(seconds){for(let left=seconds;left>1e-9;left-=.1){const dt=Math.min(.1,left);instance.update({dt,elapsed:0,local:noon,tick:0});move(dt)}}
 /** A league game is drawn again after a skip, so its court is read back every time. */
-function move(dt){if(league){league.update(dt);court=league.court}else court?.update(dt)}
+/** Residents who stand beside the game that is drawn, by body number, and turn to its ball. */
+const onlookers=new Map()
+const drawnCourt=()=>park.court??[...watch.games.values()][0]?.court
+function turn(){
+  const c=drawnCourt()
+  for(const g of onlookers.values())if(c)g.a=Math.atan2(g.x-c.ball.position.x,g.z-c.ball.position.z)
+}
+function move(dt){turn();if(league){league.update(dt);court=league.court}else court?.update(dt)}
 function clear(){if(league){league.stop();league=undefined}else court?.stop();court=undefined;park.visit(undefined)}
 const restart=side=>({kind:'restart',actor:(match.snapshot().ball??side)+'1'})
 const basket=(side,points)=>({kind:'score',actor:side+'1',data:{points}})
@@ -80,7 +87,7 @@ function drawnLeague(id,seed,captain,skill=50,each=5,extra={}){
     storm:()=>stormy})
   court=league.court;park.visit(league.visit)
 }
-let stormy=false
+let stormy=false,refusals=0
 const scenes={
   'league-play'(id,seed){drawnLeague(id,seed,false)},
   'league-captain'(id,seed){drawnLeague(id,seed,true,100)},
@@ -263,6 +270,66 @@ const api={
   ball(){const c=court??park.court;return c&&{...structuredClone(c.field.ball),shown:!!c.ball.parent,at:c.ball.position.toArray()}},
   acting:(kind,t)=>court.field.bodies.some(b=>b.act?.kind===kind&&b.act.t>=t),
   marks:()=>structuredClone((court??park.court).field.marks),
+  /** Residents who are in no game stand on the court's sides and watch. */
+  onlook(spots){
+    const c=drawnCourt(),{line}=c.match.snapshot(),busy=new Set([...line.a.active,...line.a.bench,...line.b.active,...line.b.bench,...c.numbers.keys()])
+    const free=many.filter(p=>!busy.has(p.id)&&![...onlookers.values()].some(g=>g.who===p.id)&&!residents.resolve('city',numberOf(p.id,p.name)))
+    return spots.map(([u,v],i)=>{
+      const p=free[i],n=numberOf(p.id,p.name),[x,z]=c.out(u,v),g={x,y:c.floor(x,z),z,a:0,phase:0,moving:0,running:0,action:'talk',who:p.id}
+      residents.alias(n,p.id);onlookers.set(n,g);game.people.guidance.set(n,g);turn()
+      return {id:p.id,number:n,x,z,blocked:game.physics.blocked(x,g.y+.14,z,.3,1.5)}
+    })
+  },
+  leaveOff(){for(const [n,g] of onlookers)if(game.people.guidance.get(n)===g)game.people.guidance.delete(n);onlookers.clear()},
+  /** What somebody has of the games: memories, facts, skill, feelings and what they would say. */
+  mind(id){
+    const row=residents.save().rows[id]
+    return {name:residents.get(id)?.name,resolve:residents.get(id)?.personality.resolve,composure:traits.modifiers(id).composure,dead:residents.get(id)?.death!==undefined,
+      memories:(row?.memories??[]).filter(m=>m.source==='sports-rules'),facts:residents.facts(id,'sports-rules').map(([k,v])=>[JSON.parse(k)[2],v.value]),
+      skill:service.skill(id,'sport/basketball'),mood:{...moods.readMood(id)},talk:structuredClone(service.talk(id))}
+  },
+  owed:()=>structuredClone(park.engine.owed()),
+  own:()=>structuredClone(park.engine.own()),
+  looks:()=>structuredClone(instance.save().matches.find(m=>m.def.id===drawnCourt()?.match.snapshot().id)?.people?.saw??{}),
+  /** Whether somebody sees a point so many metres from them, the way they look now, 1.2 m over the court. */
+  sees(id,metres){
+    const g=[...onlookers.values()].find(g=>g.who===id),{place}=drawnCourt().match.snapshot()
+    const point={role:'ball',x:g.x-metres*Math.sin(g.a),y:place.y+1.2,z:g.z-metres*Math.cos(g.a)}
+    const {facts}=sight.prepare({world:'waterloo',revision:0,points:[point]})
+    return {seen:!!facts.get(id)?.visible?.points.length,ground:ground.at(g.x,g.z)-place.y}
+  },
+  looking:n=>{const c=drawnCourt(),{x,z}=c.ball.position,t=performance.now();for(let i=0;i<n;i++)sight.prepare({world:'waterloo',revision:0,points:[{role:'ball',x,y:c.match.snapshot().place.y+1.2,z}]});return (performance.now()-t)/n},
+  /** The resident record says that it is out of date, so many times. */
+  refuse(times){
+    const commit=residents.commit;refusals=0
+    residents.commit=(owner,...x)=>{
+      if(owner!=='sports-rules'||refusals>=times)return commit.call(residents,owner,...x)
+      refusals++;return {status:'stale'}
+    }
+  },
+  refused8:()=>refusals,
+  /** Once a result is owed, no save of this feature may say that it is settled, as when the page dies between two writes. */
+  noReceipt(){
+    const set=Storage.prototype.setItem;let owes=false
+    Storage.prototype.setItem=function(k,v){
+      if(String(k).includes('sports-rules')){if(String(v).includes('"due"'))owes=true;else if(owes)throw Error('full')}
+      return set.call(this,k,v)
+    }
+  },
+  die:id=>residents.commit('sports-page',residents.serial('sports-page')+1,{[id]:residents.get(id).revision??0},[{kind:'death',id}]).status,
+  /** Milliseconds of one commit for so many people. */
+  commitTime(n,times=20){
+    const ids=game.city.workers.slice(0,n).map(w=>w.id),out=[]
+    for(let i=0;i<times;i++){
+      const expected=Object.fromEntries(ids.map(id=>[id,residents.get(id).revision??0])),t=performance.now()
+      const {status}=residents.commit('sports-page',residents.serial('sports-page')+1,expected,ids.map(id=>({kind:'fact',id,provider:'sports-page',key:'time',version:1,value:i})))
+      if(status!=='committed')throw Error('commit '+status)
+      out.push(performance.now()-t)
+    }
+    return out.sort((a,b)=>a-b)[out.length>>1]
+  },
+  teams:()=>structuredClone(news.save().registries.find(r=>r.owner==='sports-rules')??null),
+  heading:n=>{const g=game.people.guidance.get(n),r=game.people.selected.find(r=>r.id===n);return {x:g?.x,z:g?.z,a:r?.a,drawn:!!r?.actor?.person.group.visible}},
   /** Give the park court back to the shipped game, or take it again. */
   park(on){clear();park.hold(!on)},
   /** The queue of the park court, and the player's own part in the game there. */
@@ -311,13 +378,14 @@ const api={
 }
 export function overlay(entries){
   return [...entries.map(item=>item.id!=='sports-rules'?item:{...item,async setup(ctx){return instance=await item.setup(ctx)}}),{
-    id:'sports-page',requires:['sports-rules','game-clock','interaction-arbitration','hud-core-readouts','localized-text-system','resident-model','environment-state'],
+    id:'sports-page',requires:['sports-rules','game-clock','interaction-arbitration','hud-core-readouts','localized-text-system','resident-model','environment-state','moods-and-emotions','perception','reputation-and-gossip','personality-traits'],
     async setup(ctx){
       resolver=ctx.get('interaction-arbitration')
       const notify=ctx.city.notify
       ctx.city.notify=function(t){said.push(typeof t==='string'?t:{id:t.key,text:text.resolve(t).text});return notify.call(this,t)}
       ctx.onCleanup(()=>{ctx.city.notify=notify})
       clock=ctx.get('game-clock');game=ctx;residents=ctx.get('resident-model');air=ctx.get('environment-state')
+      moods=ctx.get('moods-and-emotions');traits=ctx.get('personality-traits');sight=ctx.get('perception');news=ctx.get('reputation-and-gossip').news
       people=await roster(residents,ctx.city.workers,1)
       many=await roster(residents,ctx.city.workers,2,2493,16,400)
       if(many.length<16)throw Error('Only '+many.length+' people for a league')
