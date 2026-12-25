@@ -4,10 +4,13 @@ import type {Input} from '../../physics.ts'
 import type {Offer} from '../../life.ts'
 import type {Context,Thing} from '../feature-modules/index.ts'
 import type {Handle} from '../interaction-arbitration/index.ts'
-import {pointKey} from '../interaction-arbitration/live.ts'
+import {pointKey,type Action} from '../interaction-arbitration/live.ts'
 import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {fitSeat,pose,smooth} from '../furniture-interactions/motion.ts'
-import {arc,boards,route} from './bench.ts'
+import {restClock,restPose,lateral} from './rest.ts'
+import {reach,wrist} from '../../gestures.ts'
+import type {ActionPoint} from '../../actions.ts'
+import {arc,boards,route,supports,type Support} from './bench.ts'
 
 type Event=Readonly<{event:string,time:number,key:string,sequence:number,length:number,serial?:number}>
 export type Bench=ReturnType<typeof bind>
@@ -17,19 +20,99 @@ function bind(ctx:Context){
   const a=ctx.get<PlayerActivity>('player-activity-state')
   const traversal=ctx.get<import('../traversal-markup/service.ts').TraversalService>('traversal-markup')
   const listeners=new Set<(e:Event)=>void>()
+  const visits=new WeakMap<ActionPoint,number>()
   let current:ReturnType<typeof operation>,sequence=0
   function operation(c:Offer,handle:Handle){
-    const q=c.point!,key=pointKey(q,c.scope)
+    let q=c.point!,key=pointKey(q,c.scope)
     const body=avatar.body
     const origin={x:p.x,y:p.y,z:p.z,heading:p.heading}
     const plan=route(q,origin,phys,traversal)
     if(!plan||!p.grounded||avatar.body?.controlled||!plan.walkable(origin,plan.stance)||!plan.bend())return
-    const {hip,stance,length,heading,walkable,bend,valid}=plan
+    const {hip,stance,length,walkable,bend,valid}=plan
+    let heading=plan.heading
+    const root=supports.get(q)
+    const low=root&&(root.profile==='ground'||hip.y-stance.y<.30)
+    const down=low?500:250,up=low?400:150
+    const links:{point:ActionPoint,at:typeof stance}[]=[]
+    const exit=()=>links.at(-1)?.at??origin
+    function canExit(){
+      if(!valid()||!(owner?owner.clear(hip,stance):bend()))return false
+      let from=stance
+      for(let i=links.length-1;i>=0;i--){
+        const to=links[i].at
+        if(!walkable(from,to))return false
+        from=to
+      }
+      return walkable(from,origin)
+    }
+    let owner=root
+    const profile=()=>owner?.profile??(boards.get(q)?.()?.terminal?'backed':'backless')
+    let clock=restClock(profile(),0)
+    function visit(){
+      const count=visits.get(q)??0
+      visits.set(q,count+1);clock=restClock(profile(),count)
+    }
+    let offset=root?.offset?.()??{x:0,y:0,z:0},velocity={x:0,y:0,z:0}
+    let next:ActionPoint|undefined,pending:(()=>void)|undefined,back=0
+    let destination:Support|undefined
+    let device='',lift=0,gaze=0
+    let presented:typeof ctx.city.devices.mobile
+    function putAway(){
+      if(!presented)return
+      presented.rotation.x=0
+      presented.visible=false
+      presented=undefined
+    }
+    const devices=ctx.city.devices
+    function hands(){
+      const d=devices
+      if(!ctx.city.open||life.product||life.reading||d.inspecting||!a.read().focus)return ''
+      if(d.client==='Laptop'&&d.laptop&&d.working)return 'Laptop'
+      if(d.client==='Phone'&&d.mobile&&!d.a.left&&!d.a.revoked&&ctx.city.state.property?.online('phone')!==false)return 'Phone'
+      return ''
+    }
+    function rest(dt:number){
+      device=hands()
+      lift=device==='Laptop'?0:Math.max(0,Math.min(1,lift+(device==='Phone'?dt:-dt)/.98))
+      gaze=device==='Laptop'?Math.min(.4,gaze+dt):0
+      const before=clock.name
+      clock.tick(dt,!!(life.product||life.motion||life.reading||device||lift),pose=>{
+        if(owner?.fits)return owner.fits(pose,clock.mirror)
+        if(pose!=='crossed')return true
+        const sign=clock.mirror?-1:1
+        const x=hip.x-.115*sign*Math.cos(heading)-.35*Math.sin(heading)
+        const z=hip.z+.115*sign*Math.sin(heading)-.35*Math.cos(heading)
+        return !phys.blocked(x,hip.y+.09,z,.075,.14,false,false,boards.get(q)?.()?.terminal)
+      })
+      if(!device&&!lift)putAway()
+      if(before!==clock.name)emit('pose')
+    }
+    function display(){
+      const laptop=device==='Laptop',obj=laptop?devices.working:devices.mobile
+      if(!obj||!laptop&&!lift||devices.inspecting||life.product||!laptop&&devices.a.left)return
+      if(presented!==obj)putAway()
+      presented=obj
+      // Student's upper thigh envelope measured at 0.599 m on the
+      // 0.45 m fixture. The device-models base has its origin underneath.
+      const k=smooth(lift,1),y=laptop?.611:.69+.35*k,z=laptop?-.31:-.25-.23*k
+      obj.visible=true
+      obj.position.set(0,y/ avatar.group.scale.y,z/avatar.group.scale.z)
+      avatar.group.localToWorld(obj.position)
+      if(laptop&&owner?.table)obj.position.copy(owner.table)
+      obj.rotation.set(laptop?0:1.12*k,heading,0,'YXZ')
+      const local=avatar.group.worldToLocal(obj.position.clone())
+      for(const right of [true,false]){
+        reach(avatar,right,(right?1:-1)*(laptop?.102:.053),local.y+(laptop?.04:0),local.z+(laptop?.117:.03),1)
+        wrist(avatar,right,laptop?1.33:.5,laptop?(right?.12:-.12):0)
+      }
+      avatar.bones.Head.rotation.x-=laptop?.38-.23*smooth(gaze,.4):.23
+    }
     const release=life.occupancy?.take(q)
     if(release===false)return
     let hold=release
     let token=a.begin('sit',{owner:'life',target:key,movement:'cancel-on-move'})
     if(!token){hold?.();return}
+    owner?.fold?.(true)
     let h:Handle|undefined=handle
     let phase='approaching',elapsed=0,travel=length*500,loaded=false,weight=0
     let exitYaw=0,manual=false,last=cam.yaw,reverse=0,missed=false
@@ -39,7 +122,10 @@ function bind(ctx:Context){
       const e=Object.freeze({event,time:p.elapsed,key,sequence:++sequence,length,serial:h?.serial})
       for(const l of listeners)try{l(e)}catch{/* observer isolation */}
     }
-    function unlock(){hold?.();hold=undefined}
+    function dropNext(){
+      pending?.();pending=undefined;destination?.fold?.(false);destination=next=undefined
+    }
+    function unlock(){dropNext();hold?.();hold=undefined;owner?.fold?.(false)}
     function end(cancel=false){
       h?.report(cancel?'cancel':'finish')
       if(token)cancel?a.cancel(token,'interrupted'):a.finish(token)
@@ -47,27 +133,47 @@ function bind(ctx:Context){
       token=h=undefined
     }
     function reset(){
+      putAway()
+      life.cancelServing?.()
       if(token)end(true)
       if(loaded&&life.seat?.point===q)life.detachSeat()
       unlock();current=undefined
     }
-    function enter(name:string){phase=name;elapsed=0;emit(name)}
+    function enter(name:string){
+      if(name!=='seated')putAway()
+      phase=name;elapsed=0;emit(name)
+    }
+    function breakShift(request:Handle){
+      if(phase!=='shifting'||!canExit())return false
+      back=elapsed;exitYaw=cam.yaw;end(true)
+      enter('unshifting')
+      token=a.begin('stand',{owner:'life',target:key,movement:'cancel-on-move'})
+      if(!token){exitYaw=NaN;return false}
+      h=request
+      return 'pending' as const
+    }
     function stand(request?:Handle){
-      if(phase!=='seated'||!valid()||!bend()||!walkable(stance,origin))return false
+      if(phase!=='seated'||!canExit())return false
       token=a.begin('stand',{owner:'life',target:key,movement:'cancel-on-move'})
       if(!token)return false
       h=request;exitYaw=cam.yaw;enter('rising')
       return 'pending' as const
     }
+    function returnLeg(){
+      const to=exit()
+      travel=Math.hypot(stance.x-to.x,stance.z-to.z)*500
+      enter('returning')
+    }
     function walk(t:number){
-      const x=lerp(origin.x,stance.x,t),z=lerp(origin.z,stance.z,t)
+      const to=exit()
+      const x=lerp(to.x,stance.x,t),z=lerp(to.z,stance.z,t)
       p.phase+=2*Math.PI*Math.hypot(x-p.x,z-p.z)/1.62
-      p.x=x;p.z=z;p.y=phys.height(x,z)
+      p.x=x;p.z=z;p.y=root?lerp(to.y,stance.y,t):phys.height(x,z)
       p.moving=t>0&&t<1?1:0;p.speed=p.moving*2
       p.heading=phase==='returning'&&!missed?exitYaw:origin.heading
     }
     function lower(t:number){
-      weight=smooth(t,250)
+      weight=low?(t<250?smooth(t,250)/2:.5+.5*smooth(t-250,250)):smooth(t,250)
       p.x=lerp(stance.x,hip.x,weight);p.z=lerp(stance.z,hip.z,weight)
       p.y=lerp(stance.y,hip.y-.461,weight)
       p.heading=arc(origin.heading+arc(heading-origin.heading)*weight)
@@ -84,9 +190,15 @@ function bind(ctx:Context){
     }
     function draw(){
       if(!weight||avatar.body?.controlled)return
-      pose(avatar,phase==='settling'?250+elapsed:weight===1?450:phase==='rising'?250*(1-elapsed/150):
-        phase==='reversing'?reverse-elapsed:elapsed,false)
-      if(weight===1)fit()
+      pose(avatar,phase==='settling'?250+elapsed:weight===1?450:phase==='rising'?250*(1-elapsed/up):
+        phase==='reversing'?(reverse-elapsed)*250/down:elapsed*250/down,false)
+      if(weight===1){
+        if(phase==='seated'){
+          restPose(avatar,clock,profile(),owner?.footHeight??stance.y,!!(life.motion||life.product||life.reading||device||lift),fit)
+          display()
+        }
+        else if(phase!=='shifting'&&phase!=='unshifting')fit()
+      }
     }
     function transfer(sit:boolean){
       if(!token||!a.can(sit?'sit':'stand',{owner:'life',target:key,token}).allowed)return false
@@ -97,7 +209,7 @@ function bind(ctx:Context){
       if(h&&!h.report('contact'))return false
       const ok=a.commit(token,{seat:sit?key:null,effect:()=>{
         loaded=sit
-        if(sit)life.seat={...origin,point:q}
+        if(sit){life.seat={...origin,point:q};visit()}
         else {life.detachSeat();unlock()}
         h?.report('commit')
         return true
@@ -114,34 +226,90 @@ function bind(ctx:Context){
       unlock();p.speed=p.moving=0
       enter('reversing')
     }
+    function shift(right:number){
+      const link=right<0?q.left:q.right
+      const dest=link&&supports.get(link)
+      if(!link||!dest||!dest.valid()||!dest.clear(hip,dest.hip)||life.usable&&!life.usable(link))return
+      const lock=life.occupancy?.take(link)
+      if(lock===false)return
+      token=a.begin('shiftSeat',{owner:'life',target:pointKey(link,c.scope),movement:'cancel-on-move'})
+      if(!token){lock?.();return}
+      pending=lock;next=link;destination=dest;dest.fold?.(true);enter('shifting')
+    }
+    function cross(ms:number){
+      const dest=destination!.hip,f=ms/328,t=smooth(f,1)
+      p.x=lerp(hip.x,dest.x+offset.x,t);p.z=lerp(hip.z,dest.z+offset.z,t)
+      p.y=lerp(hip.y,dest.y+offset.y,t)-.461+.596*f*(1-f)
+      p.heading=arc(heading+arc(next!.seat!-q.seat!)*t)
+    }
+    function land(){
+      const link=next!,dest=destination!,id=pointKey(link,c.scope)
+      if(!token||!a.commit(token,{seat:id,effect:()=>{
+        hold?.();owner?.fold?.(false);hold=pending;pending=undefined
+        if(links.at(-1)?.point===link)links.pop()
+        else links.push({point:q,at:{...stance}})
+        for(const axis of ['x','y','z'] as const)stance[axis]=dest.stance[axis]+offset[axis]
+        q=link;key=id;owner=dest;next=destination=undefined
+        life.seat!.point=q;heading=p.heading
+        Object.assign(hip,{x:p.x,y:p.y+.461,z:p.z});visit()
+        return true
+      }}))return false
+      emit('shifted');a.recover(token);end();enter('seated');return true
+    }
     function step(dt:number,input:Input){
+      if(root?.offset){
+        const at=root.offset()
+        for(const axis of ['x','y','z'] as const){
+          const delta=at[axis]-offset[axis]
+          if(dt)velocity[axis]=delta/dt
+          for(const v of [origin,stance,hip,p])v[axis]+=delta
+          for(const link of links)link.at[axis]+=delta
+          if(loaded&&life.seat)life.seat[axis]+=delta
+        }
+        offset={...at}
+      }
       const move=input.jump||Math.hypot(input.forward,input.right)>.1
       if(loaded&&life.seat?.point!==q||body!==avatar.body||avatar.body?.controlled||a.read().status.down||a.read().restraint!=='free'){
         reset();return false
       }
-      if(loaded&&!valid()){reset();p.grounded=false;return false}
+      if(loaded&&(!valid()||owner&&!owner.valid())){
+        emit('detached');reset();p.grounded=false;p.vx=velocity.x;p.vy=velocity.y;p.vz=velocity.z
+        p.elapsed+=dt;return true
+      }
+      if(phase==='shifting'&&(input.jump||a.read().action?.token!==token||!destination?.valid()||!destination.clear(hip,destination.hip))){
+        back=elapsed;exitYaw=cam.yaw;end(true);enter('unshifting')
+        if(!input.jump)exitYaw=NaN
+      }
       if(cam.yaw!==last||cam.pitch!==pitch)manual=true
       if(phase==='settling'&&move){end();enter('seated')}
       if(phase==='seated'){
+        rest(dt)
         if(!move)return false
-        if(life.motion){input.jump=false;input.forward=input.right=0;return false}
-        input.jump=false
-        if(!stand()){p.elapsed+=dt;return true}
+        if(!q.aisle&&(q.left||q.right)&&lateral(input.right,input.forward,input.jump)){
+          if(!life.motion&&!device)shift(input.right)
+          if(!next){input.forward=input.right=0;return false}
+        }
+        if(!next){
+          life.cancelServing?.()
+          if(life.motion){input.jump=false;input.forward=input.right=0;return false}
+          input.jump=false
+          if(!stand()){p.elapsed+=dt;return true}
+        }
       }
       const aborted=h?.signal.aborted||token&&a.read().action?.token!==token
       if(phase==='approaching'||phase==='lowering'){
         if(move||aborted)interrupt(true)
         else if(!valid()||life.usable&&!life.usable(q)||!bend()||
           phase==='approaching'&&!walkable(p,stance)||ctx.people.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<.494))interrupt(false)
-      }else if(phase==='rising'&&(aborted||!bend()||!walkable(stance,origin))){
-        lower(250);end(true);enter('seated')
-      }else if(phase==='returning'&&(move||!walkable(p,origin))){
+      }else if(phase==='rising'&&(aborted||!canExit())){
+        lower(down);end(true);enter('seated')
+      }else if(phase==='returning'&&(move||!walkable(p,exit()))){
         p.speed=p.moving=0;end();current=undefined;return false
       }
       input.jump=false
       let left=dt*1000
       while(current&&phase!=='seated'){
-        const duration=phase==='lowering'?250:phase==='rising'?150:phase==='settling'||phase==='recovering'?200:
+        const duration=phase==='shifting'?328:phase==='unshifting'?back:phase==='lowering'?down:phase==='rising'?up:phase==='settling'||phase==='recovering'?200:
           phase==='reversing'?reverse:travel
         const d=Math.min(left,duration-elapsed)
         elapsed+=d;p.elapsed+=d/1000;left-=d
@@ -150,32 +318,75 @@ function bind(ctx:Context){
         if(phase==='approaching')walk(length?elapsed/(500*length):1)
         if(phase==='lowering')lower(elapsed)
         if(phase==='reversing'&&reverse)lower(reverse-elapsed)
-        if(phase==='rising'){lower(250*(1-elapsed/150));p.heading=heading}
+        if(phase==='rising'){lower(down*(1-elapsed/up));p.heading=heading}
         if(phase==='recovering')p.heading=arc(heading+arc(exitYaw-heading)*smooth(elapsed,200))
-        if(phase==='returning')walk(length?(travel-elapsed)/(500*length):0)
+        if(phase==='returning')walk(missed&&length?(travel-elapsed)/(500*length):travel?1-elapsed/travel:0)
+        if(phase==='shifting'||phase==='unshifting')cross(phase==='shifting'?elapsed:back-elapsed)
         if(!done)return true
         switch(phase){
+          case 'shifting':if(!land()){back=328;exitYaw=NaN;end(true);enter('unshifting')}break
+          case 'unshifting':{
+            const yaw=exitYaw
+            dropNext();enter('seated')
+            if(token&&h){
+              if(h.signal.aborted||a.read().action?.token!==token)end(true)
+              else enter('rising')
+            }else if(Number.isFinite(yaw)&&stand())exitYaw=yaw
+            break
+          }
           case 'approaching':enter('lowering');break
           case 'lowering':if(transfer(true))enter('settling');else interrupt(false);break
           case 'settling':end();enter('seated');break
-          case 'rising':if(transfer(false))enter('recovering');else{lower(250);end(true);enter('seated')}break
-          case 'recovering':emit('stable');enter('returning');break
+          case 'rising':if(transfer(false))enter('recovering');else{lower(down);end(true);enter('seated')}break
+          case 'recovering':emit('stable');returnLeg();break
           case 'reversing':if(missed)enter('returning');else current=undefined;break
-          case 'returning':end();current=undefined;break
+          case 'returning':
+            if(links.length){Object.assign(stance,links.pop()!.at);returnLeg()}
+            else {end();current=undefined}
+            break
         }
       }
+      if(phase==='seated')rest(left/1000)
       p.elapsed+=left/1000
       return true
     }
     p.vx=p.vy=p.vz=p.moving=p.speed=p.running=0
-    return {step,draw,stand,reset,emit,get key(){return loaded?key:undefined},
-      read:()=>({phase,key,token,length,hip:{...hip},stance:{...stance},loaded})}
+    return {step,draw,stand,breakShift,reset,emit,get shifting(){return phase==='shifting'},get key(){return loaded?key:undefined},
+      read:()=>({phase,key,token,length,pose:clock.name,device,velocity:{...velocity},hip:{...hip},stance:{...stance},loaded})}
   }
   const service={
+    bindSupport(q:ActionPoint,s:Support){
+      supports.set(q,s)
+      return ()=>{if(supports.get(q)===s)supports.delete(q)}
+    },
+    get shifting(){return current?.shifting},
+    breakShift:(h:Handle)=>current?.breakShift(h),
+    decorate(o:Action){
+      const target=current?.key
+      if(!target)return
+      o.context.target=target
+      const action=a.read().action
+      if(action?.owner!=='life')return
+      const shifting=action.subtype==='shiftSeat'&&current?.shifting
+      const cancel=action.subtype==='eat'&&life.cancelServing
+      if(!shifting&&!cancel)return
+      // Cancellation belongs to the old action (gesture or neighbour).
+      // Bind the same press to the incumbent seat before beginning stand.
+      const run=o.run
+      o.intent='cancel';o.context={owner:'life',token:action.token}
+      o.run=h=>{
+        if(a.read().action?.token!==action.token||current?.key!==target)return false
+        o.intent='stand';o.context={owner:'life',target}
+        if(shifting)return current.breakShift(h)
+        if(!cancel||cancel!==life.cancelServing)return false
+        cancel()
+        return run(h)
+      }
+    },
     get key(){return current?.key},
     use(c:Offer,h:Handle){
       if(h.winner.verb==='stand'&&current)return current.stand(h)
-      if(!c.point||!boards.has(c.point)||c.perform||ctx.rooms.active)return
+      if(!c.point||!supports.has(c.point)&&(!boards.has(c.point)||ctx.rooms.active)||c.perform)return
       if(current||life.seat)return false
       current=operation(c,h)
       if(!current)return false

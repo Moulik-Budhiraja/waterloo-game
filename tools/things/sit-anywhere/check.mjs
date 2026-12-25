@@ -60,7 +60,7 @@ await withViewBuild(out,async root=>{
       p.heading=walk.chase.yaw
       const start=p.elapsed
       window.initial=controls.arbitration.service.registered
-      window.A=walk.site.points.at(p.x,p.z).find(q=>Math.abs(q.x-36.02867085)<.001)
+      window.A=walk.site.points.at(p.x,p.z)?.find(q=>Math.abs(q.x-36.02867085)<.001)
       window.oldBench=life.bench
       window.saved=life.occupancy
       window.events=[]
@@ -80,7 +80,7 @@ await withViewBuild(out,async root=>{
     const read=()=>page.evaluate(()=>{
       const {p,life,chase,avatar}=walk
       const hip=avatar.bones.Hips
-      return {events,inputs,free:window.A&&life.occupancy?.free(A),state:life.bench?.read(),prompt:document.querySelector('#act').innerText,
+      return {events,inputs,motion:life.motion,portions:life.portions,product:life.product,free:window.A&&life.occupancy?.free(A),state:life.bench?.read(),prompt:document.querySelector('#act').innerText,
        seat:life.seat?.point.x,x:p.x,y:p.y,z:p.z,heading:p.heading,yaw:chase.yaw,
        heels:['L','R'].map(side=>{
          const foot=avatar.bones['Foot'+side]
@@ -117,7 +117,7 @@ await withViewBuild(out,async root=>{
     const press=touch?()=>button(true):key(true),up=touch?()=>button(false):key(false)
     const near=(x,y,tol=.01)=>assert.ok(Math.abs(x-y)<=tol,x+' != '+y)
     const mark=(r,event,n=0)=>r.events.filter(e=>e.event===event)[n]?.time
-    Object.assign(seatReplay,{keyboard:page.keyboard,read,at:atTime,after:async(event,ms,input,label)=>{
+    Object.assign(seatReplay,{page,keyboard:page.keyboard,read,at:atTime,after:async(event,ms,input,label)=>{
       const t=mark(await read(),event)
       assert(Number.isFinite(t))
       return atTime(t+ms,input,label)

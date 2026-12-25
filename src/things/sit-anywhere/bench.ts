@@ -11,6 +11,13 @@ export function board(q:ActionPoint,depth:number,top:number){
 }
 export const arc=(d:number)=>wrap(d)===Math.PI?-Math.PI:wrap(d)
 export function route(q:ActionPoint,origin:Point,phys:Physics,traversal?:TraversalService){
+  const owner=supports.get(q)
+  if(owner){
+    const {stance,hip}=owner,length=Math.hypot(origin.x-stance.x,origin.z-stance.z)
+    if(q.radius<0||length>2.344||!owner.valid()||owner.fits?.('neutral',false)===false)return
+    return {hip:{...hip},stance:{...stance},length,heading:arc(q.seat!+Math.PI),
+      bend:()=>owner.clear(stance,hip),valid:()=>supports.get(q)===owner&&owner.valid(),walkable:owner.clear}
+  }
   const support=boards.get(q)?.()
   if(!support||q.radius<0)return
   const {lip,hip}=support,yaw=q.seat!
@@ -67,3 +74,13 @@ export function route(q:ActionPoint,origin:Point,phys:Physics,traversal?:Travers
   }
   return {hip,stance,length,bend,valid,walkable,heading:arc(yaw+Math.PI)}
 }
+
+// Optional owner geometry in the same world frame as the authored place.
+// Translation is absolute relative to the frame at reservation.
+export type Support={
+  profile:import('./rest.ts').Profile,hip:Point,stance:Point,
+  valid:()=>boolean,clear:(from:Point,to:Point)=>boolean,
+  fits?:(pose:import('./rest.ts').Rest,mirror:boolean)=>boolean,
+  offset?:()=>Point,fold?:(down:boolean)=>void,table?:Point,footHeight?:number
+}
+export const supports=new WeakMap<ActionPoint,Support>()

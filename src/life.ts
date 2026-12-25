@@ -54,6 +54,7 @@ export class Life{
   checkPortion?:()=>boolean
   seasonOrder?:()=>boolean
   finishPortion?:()=>boolean
+  cancelServing?:()=>void
   portionReceipt?:string
   portionTaken?:(product:NonNullable<ActionPoint['product']>,receipt?:string)=>void
   used?:(point:ActionPoint)=>void
@@ -90,6 +91,7 @@ export class Life{
   reading?:Reading
   private volume?:PocketBook
   reset(){
+    this.cancelServing?.()
     this.bench?.reset()
     this.finishPortion=undefined;this.checkPortion=undefined;this.portionReceipt=undefined
     this.stopTap()
@@ -160,7 +162,9 @@ export class Life{
       return
     }
     const interrupted=this.motion==='eat'&&this.checkPortion&&!this.checkPortion()
+    if(interrupted&&this.cancelServing)this.cancelServing()
     if(this.motion&&(interrupted||p.elapsed-this.started>durations[this.motion])){
+      this.cancelServing=undefined
       const complete=this.finishPortion
       this.finishPortion=undefined;this.checkPortion=undefined
       const before=this.portions,product=this.product,receipt=this.portionReceipt
@@ -176,7 +180,7 @@ export class Life{
       }
       this.motion=undefined
     }
-    if(this.shift(dt,p,input,cam,phys)){
+    if(!this.bench?.key&&this.shift(dt,p,input,cam,phys)){
       p.elapsed+=dt
       return
     }
@@ -241,6 +245,7 @@ export class Life{
     return result
   }
   private collect(p:Walker,cam:Chase,rooms:Interiors,site:Activity,crowd:Crowd,result:Offer[],aim?:Aim,service=false):Offer|undefined{
+    if(!service&&!aim&&this.bench?.key&&(this.cancelServing&&this.motion==='eat'||this.bench.shifting)&&this.seat)return action('interaction.action.stand')
     if(!service&&!this.permits())return
     if(this.folding)return {...action('interaction.action.fold'),point:this.folding.point}
     if(this.tap||this.motion||!p.grounded||this.seat?.point.slide)return

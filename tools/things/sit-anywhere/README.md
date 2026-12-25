@@ -26,3 +26,17 @@ export default async function replay(seatReplay){
 ```
 
 The legacy base remains the action identity. The cap height and lip come from quadWalls in src/arts-quad.ts. The other benches use the installed [Waterloo MultipliCITY](https://www.landscapeforms.com/ideas/univsersity-of-waterloo) model, its survey in tools/world/findings/model-campus-bench and its live traversal sockets. The high rectangular proxy on a backed seat represents a solid back, but its front edge above the seat is empty in tools/campus-bench.py. Only that edge is exempted during the bend and the terminal sight test. A walk across the bench still fails. The glass test inserts a collision segment at lower start because the 100 ms torso envelope would overlap by 1.2 mm.
+
+## Posture, linked seats and serving replay
+
+From the same root, run the second milestone with a fresh output directory.
+
+```sh
+SEAT_REPLAY_MODULE="$PWD/tools/things/sit-anywhere/m2.mjs" node tools/things/sit-anywhere/check.mjs "$PWD/../seated"
+```
+
+Append case names to select a subset. The default runs backless, blocked, backed, stool, desk, flip, low, ground, step, pair, reverse, taken, moving, lost, coffee, slice, coffee-stop, slice-stop, coffee-invalid, slice-invalid, phone, laptop and revoked. Append bench, touch, leaf, yellow or silver for the earlier regression cases. PROBE=1 omits images. The serving setup issues an actual unit through the local food lab. The invalidation cases withdraw Life's pending receipt. They leave ownership and the inventory unit alone.
+
+The B replay keeps the live cap for the backless cycle. The other profiles use private support frames on the original interaction or a temporary point at S or G. These are logical replacements. The captured environment still shows the original furniture, not a rendered fixture. The private reader assumes a clear aisle and uses the inferred dimensions in checks 3 and 4. The folding animator test supplies two instance matrices and a stationary patron. The row tests check opening, both claims, reversal and the moving exit with the real activity service. The rig test loads student.glb and measures heel, seat and palm sockets.
+
+For a hosted row, bind each ActionPoint with bench.bindSupport and keep the returned disposer. Supply a fresh valid() check and a clear(from,to) sweep in world metres, including the opening and link paths. offset() returns the current displacement from the authored frame, not a per-tick delta. The fold callback forwards the reservation to the matching index returned by foldingSeats. An owner can veto a pose through fits and supply a fitted table centre or foot bar height. The controller leaves unregistered room and transit owners on their original path.

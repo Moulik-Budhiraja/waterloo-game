@@ -457,7 +457,14 @@ async function start(){
         life.execute(p,chase,rooms,site,crowd,sound,q,true)
         const stamp=food?.stamp()
         life.portionReceipt=stamp&&JSON.stringify([stamp,life.portions])
-        life.checkPortion=portion?()=>!h.signal.aborted&&portion.valid():undefined
+        const receipt=life.portionReceipt
+        life.checkPortion=portion?()=>!h.signal.aborted&&life.portionReceipt===receipt&&portion.valid():undefined
+        if(life.bench?.key)life.cancelServing=()=>{
+          life.cancelServing=life.checkPortion=life.finishPortion=life.portionReceipt=undefined
+          life.motion=undefined
+          h.report('cancel')
+          a.cancel(token,'interrupted')
+        }
         life.finishPortion=()=>{
           if(h.signal.aborted||!a.commit(token,{effect:portion?.commit})){
             a.cancel(token,'interrupted')
@@ -585,7 +592,8 @@ async function start(){
       })
     }):[],
     life:v=>{
-      if(!ordinary()||repairs.inside&&repairs.closed)return []
+      const stopping=life.bench?.key&&(life.cancelServing||life.bench.shifting)&&free()&&!drive.car&&!cycles.mounted
+      if(!ordinary()&&!stopping||repairs.inside&&repairs.closed)return []
       const a=controls.activity?.read().action
       const aim=v.touch&&{...v.touch,pad:0}
       return life.candidates(p,chase,rooms,site,crowd,aim).map(q=>{
@@ -597,7 +605,7 @@ async function start(){
           Object.assign(q,caption(price))
         }
         const o=choice(q,!!aim,h=>use(q,h),!!life.seat,life.gesture==='folding')
-        if(o.verb==='stand'&&life.bench?.key)o.context.target=life.bench.key
+        if(o.verb==='stand')life.bench?.decorate(o)
         const reach=reaches.get(p)
         if(reach)reach.decorate(o,q.point)
         else if(q.point&&reachParts.has(q.point))o.eligible=()=>false

@@ -407,7 +407,9 @@ export class Gestures{
       return
     }
     if(carry&&(!action||action==='collect'||action==='eat')){
-      const cup=carry==='coffee'||carry==='drink'||carry==='tea',lift=action==='eat'?blend(t,.08,.57,.994,1.462):0
+      const cup=carry==='coffee'||carry==='drink'||carry==='tea',lift=action!=='eat'?0:!seated?blend(t,.08,.57,.994,1.462):
+        cup?smooth(0,.28,t)*(1-smooth(.88,1.48,t)):smooth(0,.2,t)*(1-smooth(.2,.6,t))
+      const tilt=seated&&cup?lift*(1-smooth(.28,.88,t)):lift
       const pickup=action==='collect'?blend(t,0,.178,.253,.64):0
       const cone=carry==='cone'
       const h=(seated?-.389:0)-(cone?.131*lift:0)
@@ -420,7 +422,7 @@ export class Gestures{
       obj.position.x-=.074
       obj.position.z-=.089
       obj.position.y+=.026
-      obj.rotation.set(lift*(cone?.414:cup?.776:.502),0,.141*lift)
+      obj.rotation.set(tilt*(cone?.414:cup?.776:.502),0,.141*lift)
       obj.scale.setScalar(action==='collect'?smooth(.159,.324,t):1)
     }
   }
