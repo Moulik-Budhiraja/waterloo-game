@@ -24,9 +24,10 @@ export class Profiles {
   private nominal:Gaits=legacy
   private coatings=new Map<string,Coating>()
   bind(owner:'locomotion-gaits',g:Gaits){
+    if([g.target,g.stride].some(f=>f!==undefined&&typeof f!=='function'))throw Error('Invalid gait callback')
     if(owner!=='locomotion-gaits'||this.nominal!==legacy||![g.walk,g.run,g.walkSpan??1,g.runSpan??1].every(valid))
       throw Error('Invalid or duplicate gait provider')
-    const profile=this.nominal=freeze({walk:g.walk,run:g.run,walkSpan:g.walkSpan,runSpan:g.runSpan})
+    const profile=this.nominal=freeze({...(g.target&&{target:g.target}),...(g.stride&&{stride:g.stride}),walk:g.walk,run:g.run,walkSpan:g.walkSpan,runSpan:g.runSpan})
     return ()=>{if(this.nominal===profile)this.nominal=legacy}
   }
   apply(q:Coating){

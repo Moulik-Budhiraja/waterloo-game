@@ -169,12 +169,12 @@ export function fixture(ctx:Context,controller:PlayerController,without:(draw:()
     return {legacy:summary(legacy),managed:summary(managed),
       paired:{median:differences[10],p95:differences[19],batches:differences.length}}
   }
-  function shoes(){
+  function shoes(plate=false){
     avatar.group.updateWorldMatrix(true,true)
     return sides.map((s,i)=>{
       const lock=avatar.feet.locks[s]
       const points=sole.map(v=>new Vector3(i?.004:-.004,-.094,v).applyMatrix4(avatar.bones['Foot'+s].matrixWorld))
-      const gap=points.map(v=>v.y-(stoneAt(v.x,v.z)??physics.height(v.x,v.z)))
+      const gap=points.map(v=>v.y-(plate?lab.service.ray([v.x,p.y+.25,v.z],[v.x,p.y-.25,v.z],{owner:'lab'}).find(hit=>hit.body.id==='plate')?.point[1]??NaN:stoneAt(v.x,v.z)??physics.height(v.x,v.z)))
       return {side:s,gap,pivot:lock?.pivot,drift:lock?points[lock.pivot].distanceTo(lock.point):null}
     })
   }
@@ -200,7 +200,12 @@ export function fixture(ctx:Context,controller:PlayerController,without:(draw:()
       await game().terrain.loadStart(x,z,410)
       arts=x===-13.25&&z===105
     },
-    signal,shoes,compare,controller}
+    signal,shoes,compare,controller,
+    legacyGaits(on:boolean){
+      const qa=(window as unknown as {walk:{gaitTest?:{legacy(on:boolean):void}}}).walk.gaitTest
+      if(!qa)throw Error('Gait fixture not ready')
+      qa.legacy(on)
+    }}
   ctx.onCleanup(clear)
   if('__take' in window)ctx.onCleanup(registerCapture(ctx.id,{
     prepare:params=>reset((params as {start?:'F'|'P'}).start),

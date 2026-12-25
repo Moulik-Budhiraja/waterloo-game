@@ -160,7 +160,8 @@ function path(p:Walker,phys:Physics,service:PhysicsService,move:Vector,q:Floor|u
   return {hits,dest,drop}
 }
 
-export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,floor?:Floor,shape:Posture=capsule,acceleration=1){
+export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,floor?:Floor,shape:Posture=capsule,acceleration=1,stride?:(speed:number)=>number){
+  let cycles=0,driven=0,metres=0,attempt={x:0,z:0}
   let time=h,distance=0,v={x:p.vx,z:p.vz},lost=false
   const planes:Vector[]=[],contacts:Contact[]=[]
   if(!floor){
@@ -172,6 +173,7 @@ export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,
     const part=floor?segment(start,target,full,outgoing,time,acceleration):
       {duration:time,end:start,move:scale(start,time),rate:outgoing}
     const {duration,end}=part
+    if(!advance)attempt=part.move
     v=end
     const move=floor?alongPlane(floor.normal,part.move):part.move
     if(length(move)<1e-13){time-=duration;outgoing=part.rate;continue}
@@ -184,7 +186,17 @@ export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,
     const {hits,dest,drop}=path(p,phys,service,bounded,floor,shape)
     const first=hits[0],f=first?.fraction??1
     p.x+=bounded.x*f;p.z+=bounded.z*f
-    distance+=length(bounded)*f*length(part.move)/length(move)
+    const accepted=length(bounded)*f*length(part.move)/length(move)
+    distance+=accepted
+    if(stride&&accepted){
+      const t=first?hitTime(start,end,horizontal(first),f):1
+      const at={x:start.x+(end.x-start.x)*t,z:start.z+(end.z-start.z)*t}
+      cycles+=accepted/stride(length(at))
+      if(dot(bounded,target)>0&&dot(start,target)>=-1e-12){
+        driven+=duration*t
+        metres+=length(bounded)*f
+      }
+    }
     if(floor&&f>0){
       const next=f===1?dest!:floorAt(phys,service,p)
       if(drop&&floor.sole-next.sole>stepLimit){lost=true;floor=undefined;p.grounded=false;p.vy=0}
@@ -210,7 +222,7 @@ export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,
     p.vy=pitch(floor.normal,v)
   }
   p.vx=v.x;p.vz=v.z
-  return {distance,outgoing,contacts,floor,lost}
+  return {distance,outgoing,contacts,floor,lost,cycles,attempt,driven,metres}
 }
 
 export function slide(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,q:Floor,shape:Posture=capsule){

@@ -26,7 +26,7 @@ export type FlightPlan=Decision&{
   groundMove?:(time:number)=>GroundMove|undefined
 }
 type Landing={speed:number,origin:number,floor:number,hard:boolean,fraction:number}
-export type Candidate={
+export type Candidate={request?:ReturnType<typeof target>['request'],attempt?:Vector,driven?:number,metres?:number,
   initial?:Floor,p:Walker,outgoing:number,contacts:Contact[],distance:number,launch:boolean,lift?:number,
   interrupted?:boolean,landing?:Landing,floor:Hit|null,edge:number,ground?:Floor,sliding?:boolean,slip?:number
 }
@@ -66,7 +66,8 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   // A committed reception can temporarily replace voluntary drive. It
   // still uses travel, the moving-platform solver and final validation.
   const motor=p.grounded&&!phys.riding?plan?.groundMove?.(time):undefined
-  const {want,full}=target(p,input,yaw,dt,gaits)
+  const {want,full,request}=target(p,input,yaw,dt,gaits)
+  result.request=request
   if(motor&&Number.isFinite(motor.heading)&&Math.hypot(motor.x,motor.z)<=1.8+1e-9){
     p.heading=motor.heading
     const limit=Math.min(p.pace,gaits.cap??Infinity),scale=Math.min(1,limit/(Math.hypot(motor.x,motor.z)||1))
@@ -113,8 +114,9 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   }
   const stride=p.grounded
   const arc=!ground&&sweep?.(p,phys,service,drive,shape)
-  const path=arc?{floor:undefined,contacts:arc.contacts,outgoing,distance:0}:skidding?slide(p,phys,service,want,full,outgoing,dt,ground!,shape):
-    travel(p,phys,service,ground?want:drive,full,outgoing,dt,ground,shape,gaits.acceleration)
+  const path:{floor?:Floor,distance:number,contacts:Contact[],outgoing:number,cycles?:number,attempt?:Vector,driven?:number,metres?:number}=arc?{floor:undefined,contacts:arc.contacts,outgoing,distance:0}:skidding?slide(p,phys,service,want,full,outgoing,dt,ground!,shape):
+    travel(p,phys,service,ground?want:drive,full,outgoing,dt,ground,shape,gaits.acceleration,gaits.stride)
+  result.attempt=path.attempt
   ground=path.floor
   if(ground&&steep(ground)){
     result.sliding=true;p.grounded=false
@@ -170,6 +172,10 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   p.running=smooth(2.3,5.4,p.speed)
   p.moving=smooth(.04,1.28,p.speed)
   result.distance=stride&&!motor&&!result.sliding?Math.max(0,path.distance-(slip+result.slip)*dt/2):0
-  p.phase+=2*Math.PI*result.distance/lerp(gaits.walkSpan??1.62,gaits.runSpan??3.79,p.running)
+  const share=path.distance?result.distance/path.distance:0
+  result.driven=(path.driven??0)*share
+  result.metres=(path.metres??0)*share
+  p.phase+=2*Math.PI*(path.cycles!==undefined&&gaits.stride?
+    path.cycles*share:result.distance/lerp(gaits.walkSpan??1.62,gaits.runSpan??3.79,p.running))
   return result
 }

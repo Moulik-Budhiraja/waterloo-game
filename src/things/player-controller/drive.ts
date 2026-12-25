@@ -2,7 +2,8 @@ import type {Input,Walker} from '../../physics.ts'
 import {clamp,wrap} from '../../geo.ts'
 
 export type Vector={x:number,z:number}
-export type Gaits={walk:number,run:number,walkSpan?:number,runSpan?:number,acceleration?:number,cap?:number}
+export type Request={speed:number,full:number,limit:number,owner:string|null,sprint:boolean}
+export type Gaits={target?:(input:Readonly<Input>)=>Request,stride?:(speed:number)=>number,walk:number,run:number,walkSpan?:number,runSpan?:number,acceleration?:number,cap?:number}
 export const legacy:Gaits={walk:1.93,run:5.8}
 export const length=(v:Vector)=>Math.hypot(v.x,v.z)
 export const dot=(a:Vector,b:Vector)=>a.x*b.x+a.z*b.z
@@ -24,16 +25,17 @@ export function project(v:Vector,planes:Vector[]){
 
 export function target(p:Walker,input:Input,yaw:number,h:number,gaits=legacy){
   const {right,forward}=input,magnitude=Math.hypot(right,forward)
-  const c=Math.cos(yaw),s=Math.sin(yaw),full=input.run?gaits.run:gaits.walk
+  const c=Math.cos(yaw),s=Math.sin(yaw),request=gaits.target?.(Object.freeze({...input})),full=request?.full??(input.run?gaits.run:gaits.walk)
   const v={x:right*c-forward*s,z:-forward*c-right*s}
   if(magnitude>.075){
     const error=wrap((input.facing??Math.atan2(-v.x,-v.z))-p.heading)
     const turn=(error===-Math.PI?Math.PI:error)*(1-Math.exp(-16*h))
     p.heading+=p.elapsed<p.easeTurnUntil?clamp(turn,-11*h,11*h):turn
   }
-  const cap=Math.max(0,Math.min(p.pace,gaits.cap??Infinity)),speed=Math.hypot(p.vx,p.vz)
+  const cap=Math.max(0,Math.min(p.pace,gaits.cap??Infinity,request?.limit??Infinity)),speed=Math.hypot(p.vx,p.vz)
   if(speed>cap){p.vx*=cap/speed;p.vz*=cap/speed}
-  return {full,want:scale(v,Math.min(full*Math.min(1,magnitude),cap)/(magnitude||1))}
+  const goal=Math.min(request?.speed??full*Math.min(1,magnitude),cap)
+  return {full,want:scale(v,goal/(magnitude||1)),request:request&&{...request,cap,goal,input:{...input}}}
 }
 
 // One constant-acceleration interval. At a reversal the next interval

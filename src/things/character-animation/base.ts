@@ -130,6 +130,7 @@ export function evaluate(this:Person,p:Pose,floor:(x:number,z:number)=>number,de
       }
       this.shadow[j].visible=detail&&p.grounded&&lift*gait<.15
     }
+    if(this.feet)this.feet.plan=fit&&p.grounded?this.feet.gait?.():undefined
     if(body)applyLayers(body,t)
     if(fit)this.feet.fit(this,p,floor)
     else if(this.feet?.last)this.feet.reset()

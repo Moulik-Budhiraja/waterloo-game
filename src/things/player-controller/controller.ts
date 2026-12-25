@@ -31,7 +31,7 @@ let serial=0
 const neutral=():Input=>({forward:0,right:0,jump:false,run:false})
 type Kind='repair'|'transfer'|'supportLoss'|'supportGain'|'driveStop'|'step'|'slideStart'|'slideEnd'|'contact'|'launch'|'landing'|'motion'
 type Sample=ReturnType<PlayerController['readMotion']>
-export type MotionEvent={kind:Kind,interrupted?:boolean,before:Sample,after:Sample,launch?:number,edge?:number,time?:number,contact?:Contact,landing?:Candidate['landing'],
+export type MotionEvent={request?:Candidate['request'],attempt?:{x:number,z:number},driven?:number,metres?:number,kind:Kind,interrupted?:boolean,before:Sample,after:Sample,launch?:number,edge?:number,time?:number,contact?:Contact,landing?:Candidate['landing'],
   fault?:{candidate:Vec,reason:string,limiting?:string},stop?:Moving['stopped'][number]}
 
 export class PlayerController {
@@ -321,6 +321,12 @@ export class PlayerController {
             !inspect(phys,this.service,[p.x,next.y,p.z],this.shape,p.grounded).clear){
           ;[p.x,p.y,p.z]=end
         }else if(p.grounded){p.y=next.y;q.ground=next;q.floor=next.hit}
+        if(q.request&&q.distance){
+          const dx=end[0]-start[0],dz=end[2]-start[2]
+          const kept=Math.max(0,Math.min(1,((p.x-start[0])*dx+(p.z-start[2])*dz)/(dx*dx+dz*dz||1)))
+          q.driven=(q.driven??0)*kept;q.metres=(q.metres??0)*kept
+          q.distance*=kept;p.phase=phase+(p.phase-phase)*kept
+        }
         if(p.x===start[0]&&p.z===start[2]){
           p.phase=phase
           q.distance=p.vx=p.vz=p.speed=p.moving=p.running=0
@@ -365,7 +371,7 @@ export class PlayerController {
     if(!before)return
     const after=this.last=this.readMotion()
     const send=(kind:Kind,contact?:Contact)=>{
-      const event=freeze({kind,before,after,contact,interrupted:q.interrupted,landing:q.landing,launch:q.lift,edge:q.edge||before!.edge,time:q.p.elapsed})
+      const event=freeze({kind,before,after,request:q.request,attempt:q.attempt,driven:q.driven,metres:q.metres,contact,interrupted:q.interrupted,landing:q.landing,launch:q.lift,edge:q.edge||before!.edge,time:q.p.elapsed})
       this.dispatch(event)
     }
     for(const hit of begin)send('contact',hit)

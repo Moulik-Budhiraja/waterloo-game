@@ -36,6 +36,13 @@ export class Controls {
   permits(intent:'move'|'run'|'jump'|'look'|'interact'){return !!this.activity&&route(this.activity,intent)}
   keys=new Set<string>()
   input:Input={right:0,forward:0,run:false,jump:false}
+  tilt(dx:number,dy:number,width:number){
+    const d=Math.max(width*.32,Math.hypot(dx,dy))
+    return {x:dx/d,y:-dy/d}
+  }
+  pad?:()=>[number,number]
+  padReset?:()=>void
+  touching=false
   stickX=0;stickY=0
   // A second run source beside Shift and the stick rim. The comfort settings may turn it into a toggle.
   sprint=false;sprintToggle=false
@@ -316,10 +323,9 @@ export class Controls {
       else cam.zoom(e.deltaY)
     },{passive:false})
     const tilt=(e:PointerEvent)=>{
-      const r=s.getBoundingClientRect(),x=(e.clientX-r.x-r.width/2)/(r.width*.32),y=(e.clientY-r.y-r.height/2)/(r.height*.32)
-      const d=Math.max(1,Math.hypot(x,y))
-      thumb.style.transform='translate('+x/d*r.width*.30+'px,'+y/d*r.height*.30+'px)'
-      return {x:x/d,y:-y/d}
+      const r=s.getBoundingClientRect(),v=this.tilt(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2,r.width)
+      thumb.style.transform='translate('+v.x*r.width*.30+'px,'+-v.y*r.height*.30+'px)'
+      return v
     }
     const move=(e:PointerEvent)=>{
       if(paused())return
@@ -333,9 +339,9 @@ export class Controls {
         return
       }
       if(stick!==-1||paused())return
-      stick=e.pointerId;s.setPointerCapture(stick);press(s,true);move(e)
+      this.touching=true;stick=e.pointerId;s.setPointerCapture(stick);press(s,true);move(e)
     }
-    const endStick=()=>{stick=-1;this.stickX=this.stickY=0;thumb.style.transform='';press(s,false)}
+    const endStick=()=>{this.touching=false;stick=-1;this.stickX=this.stickY=0;thumb.style.transform='';press(s,false)}
     s.onpointermove=move
     s.onpointerup=s.onpointercancel=s.onlostpointercapture=e=>{
       if(stick===e.pointerId)endStick()
@@ -423,22 +429,28 @@ export class Controls {
   readonly bindGrip:(node:HTMLElement,grip:Grip)=>()=>void
   private touchJump=false
   private spaceEdge=false
-  clear(){this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
+  clear(){this.touching=false;this.padReset?.();this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=this.input.explicit=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
     const look=!cam.follow||!cam.views.active&&cam.camera.aspect>0&&this.permits('look')
     cam.arrows(dt,look?down('ArrowLeft')-down('ArrowRight'):0,look?down('ArrowUp')-down('ArrowDown'):0)
     this.input.jumpHeld=this.touchJump||this.keys.has('Space')
-    this.input.right=down('KeyD')-down('KeyA')+this.stickX
-    this.input.forward=down('KeyW')-down('KeyS')+this.stickY
+    const x=down('KeyD')-down('KeyA'),y=down('KeyW')-down('KeyS')
+    const touch=this.touching||this.stickX||this.stickY
+    const [sx,sy]=touch?[this.stickX,this.stickY]:this.pad?.()??[0,0]
+    this.input.right=x+sx
+    this.input.forward=y+sy
+    this.input.source=x||y?'keyboard':touch?'touch':'pad'
+    this.input.explicit=!!down('ShiftLeft','ShiftRight')||this.sprint
+    this.input.runAllowed=!this.suspended&&this.permits('run')
     if(this.activity?.read().support?.role==='rider'&&!this.suspended&&this.permits('move')){
       this.input.bicycle={pedal:Math.max(down('KeyW'),this.stickY),brake:Math.max(down('KeyS'),-this.stickY),
         steer:Math.max(down('KeyD'),this.stickX)-Math.max(down('KeyA'),-this.stickX)}
     }else this.input.bicycle=undefined
-    this.input.run=!!down('ShiftLeft','ShiftRight')||this.sprint||Math.hypot(this.stickX,this.stickY)>.91
+    this.input.run=this.input.explicit||Math.hypot(sx,sy)>.91
     if(!this.permits('move'))this.input.forward=this.input.right=0
     if(this.suspended)this.input.forward=this.input.right=0
-    if(this.suspended||!this.permits('run')){
+    if(!this.input.runAllowed){
       this.input.run=false
       // A finger still holding the button may resume. A toggle may not.
       if(this.sprintToggle)this.sprint=false

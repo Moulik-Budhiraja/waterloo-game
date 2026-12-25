@@ -43,7 +43,7 @@ export class SoleSupport {
     }
     if(!stone&&!q.hit&&!q.edge&&q.normal[1]>.9999&&ceiling-y>1.94){this.clear();return}
     const sliding=steep(q)
-    if(sliding||!this.support||!p.moving&&feet.moving)feet.reset()
+    if(sliding||!this.support||!feet.gait&&!p.moving&&feet.moving)feet.reset()
     const level=String(phys.upper??q.hit?.level??0)
     const body=q.hit&&service.read(q.hit.body)
     const revision=body?.revision??phys.plan.terrain.surfaces?.revision??0

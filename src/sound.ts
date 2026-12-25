@@ -782,11 +782,12 @@ export class Sound {
     this.lastStep=Math.floor(p.phase/Math.PI)
     this.strike(p,weight,true,terrain,room,sample)
   }
-  private strike(p:Walker,weight:number,landing:boolean,terrain:Ground,room?:Room,sample?:Sample){
-    const right=Math.floor(p.phase/Math.PI)%2,side=right?.15:-.15
-    const place={x:p.x+side*Math.cos(p.heading),y:p.y+.05,z:p.z-side*Math.sin(p.heading)}
-    const ground=this.ground?.({x:place.x,y:p.y,z:place.z,room,right:!!right,run:p.running,landing,weight,time:p.elapsed})
-    if(this.engine?.active)this.engine.foot(right,floorType(terrain,p.x,p.z,room),p.running,weight,place,
+  gaitActor?:Walker
+  strike(p:Walker,weight:number,landing:boolean,terrain:Ground,room?:Room,sample?:Sample,foot?:{right:number,x:number,y:number,z:number}){
+    const right=foot?.right??Math.floor(p.phase/Math.PI)%2,side=right?.15:-.15
+    const place=foot??{x:p.x+side*Math.cos(p.heading),y:p.y+.05,z:p.z-side*Math.sin(p.heading)}
+    const ground=this.ground?.({x:place.x,y:foot?.y??p.y,z:place.z,room,right:!!right,run:p.running,landing,weight,time:p.elapsed})
+    if(this.engine?.active)this.engine.foot(right,floorType(terrain,foot?.x??p.x,foot?.z??p.z,room),p.running,weight,place,
       sample?.('foot',roomPoint(place,room)),ground)
   }
   tick(p:Walker,terrain:Ground,room:Room|undefined,yaw:number,snap:boolean,sample?:Sample){
@@ -803,7 +804,7 @@ export class Sound {
         this.nextMix=p.elapsed+.166
       }
     }
-    if(!snap&&p.grounded&&(!this.grounded||step!==this.lastStep&&p.speed>.275)){
+    if(!snap&&p.grounded&&(!this.grounded||this.gaitActor!==p&&step!==this.lastStep&&p.speed>.275)){
       this.strike(p,this.grounded?0:p.land,!this.grounded,terrain,room,sample)
       if(!this.grounded&&e?.active)e.tone(97,.052,.238,0,.502,{x:p.x,y:p.y+.05,z:p.z},'effects','footsteps')
     }
