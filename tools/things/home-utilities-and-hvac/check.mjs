@@ -6,7 +6,7 @@ import {once} from 'node:events'
 import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const n=Number(process.argv[2]),out=resolve(process.argv[3])
-assert([0,1,2,3,4,34,5,6,56].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert([0,1,2,3,4,34,5,6,56,78].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
@@ -106,6 +106,14 @@ await withViewBuild(out,async root=>{
       return rec.state
     }
     await take(0,'initial')
+    if(n===78&&mode==='off'){
+      await take(0,'paired')
+      for(const k of ['follow','wide']){
+        const [a,b]=records.map(r=>r.views[k])
+        console.log('paired',k,a,b)
+        assert.deepEqual([a.calls,a.triangles],[b.calls,b.triangles])
+      }
+    }
     await take(100)
     if(mode==='resident')await page.evaluate(()=>walk.furnitureQA.request())
     else await page.keyboard.down('e')
@@ -140,7 +148,8 @@ await withViewBuild(out,async root=>{
       assert(!returned.lit)
       assert.deepEqual(revisions,[5,5,6,7]);console.log('off revisions',revisions)
       await page.evaluate(()=>walk.furnitureQA.reset())
-      for(const trial of n===34?[3,4]:n===56?[5,6]:[n])await trials(page,trial)
+      if(n===78)await coverage(page)
+      for(const trial of n===78?[78,1]:n===34?[3,4]:n===56?[5,6]:[n])await trials(page,trial)
     }
     assert.deepEqual(errors,[])
     await page.context().close()
@@ -168,6 +177,18 @@ async function trials(page,n){
     writeFileSync(join(out,'trace'+(n>=3?n:'')+'.json'),JSON.stringify(records,null,2))
     console.log(name,s.now,s.winner,s.lamp.cd,s.watts,s.events.map(e=>[e.event,e.time,e.detail]))
     return s
+  }
+  if(n===78){
+    await stage('power','basement')
+    const start=await take('basement',0)
+    assert(start.state.climate.running)
+    await advance(100);await page.keyboard.down('e');await advance(150);await page.keyboard.up('e')
+    assert((await advance(549)).state.climate.running)
+    const stopped=await take('shutdown',550)
+    assert(!stopped.state.climate.running&&stopped.state.water.tank.enabled)
+    await take('withdraw',700)
+    await page.evaluate(()=>walk.utilitiesQA.reset())
+    return
   }
   if(n===5||n===6){
     const L=60000000
@@ -385,5 +406,51 @@ async function trials(page,n){
       if(ms===1200)assert.deepEqual(s.changes.filter(e=>e.port==='lights').map(e=>e.instant),[100,900])
     }
   }
+  await page.evaluate(()=>walk.utilitiesQA.reset())
+}
+
+async function coverage(page){
+  await page.evaluate(async()=>{
+    const q=walk.utilitiesQA
+    await q.stage('lights')
+    q.advanceTo(100);q.active.record()
+    window.gallery=await q.active.gallery()
+    window.measure=render=>{
+      const r=walk.renderer,gl=r.getContext(),times=[]
+      function frame(){
+        r.info.reset()
+        const start=performance.now()
+        render()
+        times.push(performance.now()-start)
+        gl.finish()
+      }
+      frame();times.pop()
+      for(let i=0;i<5;i++)frame()
+      const {calls,triangles}=r.info.render
+      return {calls,triangles,median:times.sort((a,b)=>a-b)[2],textures:r.info.memory.textures}
+    }
+  })
+  const panel=await page.evaluate(()=>[false,true].map(w=>measure(()=>walk.utilitiesQA.active.camera(walk.renderer,w,0,false))))
+  console.log('panel room',panel)
+  const unique=new Set()
+  for(let i=0;i<108;i++){
+    const pair=await page.evaluate(i=>gallery.pair(walk.renderer,Math.floor(i/9),Math.floor(i/3)%3,i%3),i)
+    unique.add(pair[0])
+    for(const [j,bytes] of pair.entries())writeFileSync(join(out,'style-'+String(i).padStart(3,'0')+'-'+j+'.png'),Buffer.from(bytes,'base64'))
+  }
+  assert.equal(unique.size,108)
+  const stress=await page.evaluate(()=>{
+    gallery.stress()
+    const r=walk.renderer,gl=r.getContext(),debug=gl.getExtension('WEBGL_debug_renderer_info')
+    const views=[false,true,false,true].map(w=>measure(()=>gallery.render(r,w)))
+    gallery.release()
+    return {views,remaining:gallery.count(),device:debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)}
+  })
+  console.log('stress',stress)
+  writeFileSync(join(out,'costs.json'),JSON.stringify({panel,stress},null,2))
+  assert.equal(stress.remaining,0)
+  assert(stress.views.every(v=>v.calls>0&&v.triangles>0))
+  assert(stress.views.reduce((s,v)=>s+v.calls,0)<=36)
+  assert(stress.views.reduce((s,v)=>s+v.triangles,0)<=541440)
   await page.evaluate(()=>walk.utilitiesQA.reset())
 }

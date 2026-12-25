@@ -37,10 +37,14 @@ export async function suite(api:Furniture,g:Graph,scene:Scene,signal:AbortSignal
       await add('thermostat',key==='power'||key==='wheel'?1.6:0,1.22,0)
       await add(system,plant,system==='strip'?.08:0,0)
       if(system==='furnace'){
+        if(g.read().water?.tank){
+          await add('electric-tank',-1.6,0,0)
+          for(const x of [-1.73,-1.47])await add('pipe',x,1.49,.267,undefined,[-root,0,0,root])
+        }
         for(const [x,f] of [[plant,'supply'],[plant-.328,'return']] as const){
           if(f==='return')await add('duct',x,.001,.4,f,[-root,0,0,root])
           for(const y of f==='return'?[1.001,2.001]:[.877,1.877])await add('duct',x,y,.4,f,[-root,0,0,root])
-          await add('duct',x,2.5,.4,f)
+          await add('duct',x,2.5,.2,f,[0,1,0,0])
         }
         // The host supplies capped service paths behind the two opposing cuts.
         await add('branch',1.6,.1625,-1,'supply')

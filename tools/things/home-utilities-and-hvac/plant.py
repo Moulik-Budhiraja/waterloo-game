@@ -27,7 +27,7 @@ def box(x,y,z,w,h,d,c=ivory,part='mount',edge=False):
     bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
     paint(c,part,edge)
 def drum(x,y,z,r,d,c,part='mount',axis='z'):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=(48 if r>200 else 16) if not level else 6,radius=r/1000,depth=d/1000,
+    bpy.ops.mesh.primitive_cylinder_add(vertices=(48 if r>200 else 16) if not level else (8 if r in (280,32.5) else 6),radius=r/1000,depth=d/1000,
         location=(x/1000,-z/1000,y/1000),rotation={'z':(pi/2,0,0),'x':(0,pi/2,0),'y':(0,0,0)}[axis])
     bpy.ops.object.transform_apply(location=False,rotation=True,scale=False)
     paint(c,part,False)
@@ -74,16 +74,18 @@ def draw(name,w,h,d):
         # Open liner and split circular cover with a 40 mm clear slot.
         from math import sin,cos,sqrt
         drum(0,6,280,245,12,dark,axis='y')
-        for i in range(40):
-            a=i*pi/20
-            box(237*sin(a),278,280+237*cos(a),38,546,16,iron)
+        segments=16 if level else 40
+        for i in range(segments):
+            a=i*2*pi/segments
+            box(237*sin(a),278,280+237*cos(a),96 if level else 38,546,16,iron)
             bpy.context.object.rotation_euler.z=a
-            box(254*sin(a),550,280+254*cos(a),45,14,52,dark)
+            box(254*sin(a),550,280+254*cos(a),110 if level else 45,14,52,dark)
             bpy.context.object.rotation_euler.z=a
         for side in [-1,1]:
-            for i in range(18):
-                x=26+i*12
-                box(side*x,552,280,12,16,2*sqrt(244**2-x**2),grey)
+            step=27 if level else 12
+            for i in range(216//step):
+                x=20+(i+.5)*step
+                box(side*x,552,280,step,16,2*sqrt(244**2-x**2),grey)
             for z in [135,425]:drum(side*166,557,z,5,6,steel,axis='y')
         box(0,558,280,40,3,458,'C2D8DB','glass')
         drum(-90,140,280,88,268,iron,axis='y')
@@ -184,12 +186,16 @@ if 'water' in sys.argv:
 for model,dims in models.items():
     path=root/model
     path.mkdir(exist_ok=True)
-    files={}
+    middle='middle' in sys.argv
+    if middle and model not in ['radiator','electric-tank','gas-tank','sump']:continue
+    files=json.loads((path/'files.json').read_text()) if middle else {}
     for level in range(3):
+        if middle and level==2:continue
         bpy.ops.wm.read_factory_settings(use_empty=True)
         groups={}
         draw(model,*dims)
         if not level:keys=list(groups)
+        if middle and not level:continue
         mat=bpy.data.materials.new('coat')
         mat.diffuse_color=(1,1,1,1)
         mat.roughness=.48
@@ -215,7 +221,7 @@ for model,dims in models.items():
         data=(path/file).read_bytes()
         files[file]=dict(bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),textureBytes=0,parts=costs)
     (path/'files.json').write_text(json.dumps(files,indent=2)+'\n')
-if '--' in sys.argv:
+if '--' in sys.argv and 'middle' not in sys.argv:
     out=Path(sys.argv[-1])
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for i,file in enumerate([Path('public/assets/campus-bench.glb'),Path('public/assets/things/furniture-interactions/switch.glb')]+[root/m/'clean-l0.glb' for m in models]):

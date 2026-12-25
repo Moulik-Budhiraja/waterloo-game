@@ -22,12 +22,12 @@
     }
   },
   "clean-l1.glb": {
-    "bytes": 81028,
-    "sha256": "3860d4aa5ca7a85b4728c81ca3add6325601dca4bb626cb4b7e5572314a2daa2",
+    "bytes": 81604,
+    "sha256": "7c828fd7784b3261b564aff41f80eef8a78b0f2e3027e516731d4c4c2c46dcfa",
     "textureBytes": 0,
     "parts": {
       "mount": {
-        "triangles": 820,
+        "triangles": 828,
         "colourDraws": 1,
         "shadowDraws": 1
       },

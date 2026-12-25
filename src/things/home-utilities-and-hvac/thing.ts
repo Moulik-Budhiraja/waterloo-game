@@ -1,3 +1,7 @@
+import {plan,cohort,reservations} from './planning.ts'
+import {page} from './pages.ts'
+import type {BuildingClassification} from '../building-classification/index.ts'
+import type {WorldStreaming} from '../world-streaming/index.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {Furniture} from '../furniture-asset-contract/index.ts'
 import type {WeatherSystem} from '../weather-system/index.ts'
@@ -12,11 +16,17 @@ import {pool,spread} from './pool.ts'
 import {laboratory} from './qa.ts'
 export const labs=new WeakMap<object,ReturnType<typeof laboratory>>()
 export default {id:'home-utilities-and-hvac',scope:'world',version:1,accepts,
-  requires:['furniture-asset-contract','inventory-and-ownership','damage-model','furniture-interactions','interaction-arbitration',
+  requires:['building-classification','world-streaming','furniture-asset-contract','inventory-and-ownership','damage-model','furniture-interactions','interaction-arbitration',
     'player-activity-state','character-animation','game-clock','weather-system','audio-system'],
   setup(ctx){
     const api=ctx.get<Furniture>('furniture-asset-contract'),clock=ctx.get<GameClock>('game-clock')
     const weather=ctx.get<WeatherSystem>('weather-system')
+    const buildings=ctx.get<BuildingClassification>('building-classification'),stream=ctx.get<WorldStreaming>('world-streaming')
+    const hosts=reservations(ctx.signal)
+    function coverage(city?:string){
+      const rows=(stream.current()?.keys??[]).flatMap(key=>buildings.inArea(key)??[])
+      return cohort(rows.filter(r=>!city||r.city===city))
+    }
     let now=0
     const work=operator(ctx,api,ctx.get('interaction-arbitration'),ctx.physics,{id:'player',p:ctx.player,body:ctx.avatar},()=>now,()=>{})
     const graphs=new Map<string,Graph>(),panels=new Map<string,Panel>(),pending=new Map<string,AbortController>()
@@ -50,6 +60,7 @@ export default {id:'home-utilities-and-hvac',scope:'world',version:1,accepts,
       panels.delete(id);p.controls.forEach(work.remove);p.release()
     }
     function suspend(){
+      hosts.release()
       for(const id of [...pending.keys(),...panels.keys(),...machines.keys()])release(id)
       labs.get(ctx.city.life)?.reset()
     }
@@ -59,8 +70,10 @@ export default {id:'home-utilities-and-hvac',scope:'world',version:1,accepts,
     window.addEventListener('pagehide',suspend,{signal:ctx.signal})
     document.getElementById('scene')?.addEventListener('webglcontextlost',suspend,{signal:ctx.signal})
     ctx.onCleanup(()=>{suspend();work.dispose();labs.delete(ctx.city.life)})
-    const service={release,adapters,pool,spread,
-      room:(id:string)=>panels.get(id)?.controls[0].t.room().instance,
+    const service={release,adapters,pool,spread,page,coverage,hosts,
+      plan:(b:Parameters<typeof plan>[0],units:string[],rooms:Parameters<typeof plan>[2],services:Parameters<typeof plan>[3],seed?:typeof import('./planning.ts').draw)=>
+        plan(b,units,rooms,services,seed,api.fit),prepare:hosts.prepare,
+      room:(id:string)=>panels.get(id)?.controls[0].t.room().instance??machines.get(id)?.room().instance,
       audit:(city:string)=>[...panels].filter(([,p])=>p.controls[0].t.city===city).map(([id])=>id).sort(),
       previewLoad:(id:string,...args:Parameters<Graph['previewLoad']>)=>graphs.get(id)?.previewLoad(...args),
       commitLoad:(id:string,...args:Parameters<Graph['commitLoad']>)=>graphs.get(id)?.commitLoad(...args),

@@ -1,3 +1,4 @@
+import {finish} from './finish.ts'
 import {Mesh,Vector3,type Scene} from 'three'
 import {readAsset,loadLevel,costFor,shapesFor,socketsFor,partsFor} from '../asset-pipeline/index.ts'
 import type {Furniture,Room,Extension,Vec} from '../furniture-asset-contract/index.ts'
@@ -72,7 +73,7 @@ export function stockEquipment(api:Furniture,model:Exclude<Model,'wing'>,files:u
   return {definition:result.definition,load,shapes:shapesFor(asset,state),sockets:socketsFor(asset,state),cost:costFor(asset,'clean',0,state,1)}
 }
 // The LCD is part of the moulding. Switch the authored segment vertices in place.
-function display(mesh:Mesh){
+export function display(mesh:Mesh){
   const p=mesh.geometry.getAttribute('position'),color=mesh.geometry.getAttribute('color')
   const cells:number[][]=Array.from({length:38},()=>[])
   const v=new Vector3()
@@ -128,6 +129,7 @@ export async function install(api:Furniture,t:Equipment,g:Graph,signal:AbortSign
       if(o instanceof Mesh&&o.geometry.hasAttribute('color_1'))o.geometry.setAttribute('color',o.geometry.getAttribute('color_1'))
     }
     root.traverse(colors)
+    finish(loaded.scene,t.id)
     root.position.fromArray(xyz);root.quaternion.fromArray(pose.rotation)
     if(model==='cooler'&&bay){
       const releaseLeaf=t.sash?.(t.id,bay.sash)
@@ -207,11 +209,11 @@ export async function install(api:Furniture,t:Equipment,g:Graph,signal:AbortSign
       feet:xyz[1]-(model==='thermostat'||model==='pump-switch'?1.22:model==='cooler'?1:0),allowed:id=>!broken&&t.route(id,key),
       revision:()=>g.stats().revision,verb:()=>controller.verb(key),apply:r=>controller.operate(key,r),paint,
       aim:{x:xyz[0]+x/1000,y:xyz[1]+y/1000,z:xyz[2]+specs[model][2]/1000}}))
-    return {controls,h,release,paint,select:()=>0}
+    return {room:t.room,controls,h,release,paint,select:()=>0}
   }catch(e){release();throw e}
 }
 
-function tankDisplay(mesh:Mesh){
+export function tankDisplay(mesh:Mesh){
   const p=mesh.geometry.getAttribute('position'),color=mesh.geometry.getAttribute('color')
   const cells:number[][]=Array.from({length:22},()=>[]),v=new Vector3()
   for(let i=0;i<p.count;i++){

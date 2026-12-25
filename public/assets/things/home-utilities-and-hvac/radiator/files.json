@@ -17,8 +17,8 @@
     }
   },
   "clean-l1.glb": {
-    "bytes": 42972,
-    "sha256": "0e40ea3a2227124515d94e0fdeb1f58b85f5520323cc6d311298f387f588ada5",
+    "bytes": 43548,
+    "sha256": "09f43ca106a5db200167476ec615b1fecded43c6bb07969eb442de0025cf6eac",
     "textureBytes": 0,
     "parts": {
       "mount": {
@@ -27,7 +27,7 @@
         "shadowDraws": 1
       },
       "wheel": {
-        "triangles": 32,
+        "triangles": 40,
         "colourDraws": 1,
         "shadowDraws": 1
       }

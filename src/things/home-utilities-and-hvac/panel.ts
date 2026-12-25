@@ -1,3 +1,4 @@
+import {finish} from './finish.ts'
 import {readAsset,loadLevel,costFor,partsFor,shapesFor,socketsFor} from '../asset-pipeline/index.ts'
 import type {Furniture,Vec,Extension,Room} from '../furniture-asset-contract/index.ts'
 import {Group,Mesh,type Scene} from 'three'
@@ -63,6 +64,7 @@ export async function mount(api:Furniture,t:Ticket,g:Graph,signal:AbortSignal){
       const paint=frame.geometry.getAttribute('color_1')
       if(paint)frame.geometry.setAttribute('color',paint)
     }
+    finish(loaded.scene,t.id)
     const moving=new Group()
     for(const k of keys)moving.add(loaded.parts.get(k)!)
     moving.position.fromArray(t.xyz)

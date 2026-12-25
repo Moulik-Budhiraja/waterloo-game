@@ -1,3 +1,4 @@
+import {gallery} from './gallery.ts'
 import {electronics,catalogue,hands} from '../home-electronics/index.ts'
 import {readAsset} from '../asset-pipeline/index.ts'
 import type {Placement,Vec} from '../furniture-asset-contract/index.ts'
@@ -29,7 +30,8 @@ export function laboratory(ctx:Context){
   let current:ReturnType<typeof run>|undefined
   function run(key:Key|Button,mode:string,temp=20){
     const tank=mode.endsWith('-tank'),pump=key==='pump-enable'
-    const hvac=tank||pump||['furnace','boiler','strip'].includes(mode)
+    const basement=mode==='basement'
+    const hvac=basement||tank||pump||['furnace','boiler','strip'].includes(mode)
     const scene=new Scene(),walls=new Bounds(),closure=new Bounds(),host=registry({trace:()=>[]})
     const surfaces:Mesh<BoxGeometry,MeshStandardMaterial>[]=[]
     function box(x:number,y:number,z:number,w:number,h:number,d:number,color:number){
@@ -90,17 +92,18 @@ export function laboratory(ctx:Context){
     const inventory=createInventory(undefined,()=>{},signal),damage=new DamageModel(),api=furniture(signal,{inventory,damage})
     const work=operator(ctx,api,resolver,physics,player,()=>now,e=>events.push(e),()=>mode==='miss'?.006:0)
     const seed=initial('qa/panel',{electric:true,account:true,block:true,water:true,waterAccount:true,gas:true,gasAccount:true},mode==='strip'?['dry']:[])
-    if(tank||pump||mode==='boiler'){
-      const w=seed.water=water(tank?mode as Tank:undefined,pump)
+    if(basement||tank||pump||mode==='boiler'){
+      const w=seed.water=water(basement?'electric-tank':tank?mode as Tank:undefined,pump)
       w.floor.cells=64
       if(w.pit){w.pit.volume=40*L;w.pit.inflow=6000}
       if(mode==='wet')w.floor.contacts.push({branch:'outlets',index:0,mm:2})
     }
-    if(hvac&&!tank&&!pump)seed.climate=climate(mode as System,mode==='boiler'&&temp===19?[zone('dry'),zone('second')]:[zone('dry',temp,key==='selector')],temp)
+    if(hvac&&!tank&&!pump)seed.climate=climate(basement?'furnace':mode as System,mode==='boiler'&&temp===19?[zone('dry'),zone('second')]:[zone('dry',temp,key==='selector')],temp)
     const g=graph(seed)
     const cells=Array.from({length:64},(_,i)=>({column:i%8,row:Math.floor(i/8),edges:[i-8,i-1,i+1,i+8]}))
     const films=seed.water&&pool(scene,spread(cells,0).map(i=>[
       X+(tank?-.875:.625)+cells[i].column*.25,Y,Z+(tank?.7:.625)+cells[i].row*.25]))
+    if(basement)for(const x of [-1.73,-1.47])box(x,2.49,.1335,.022,.022,.267,0xc1c5c8)
     if(tank)box(.08,.54,.567,.012,1.08,.012,0x75b8c6)
     const jet=tank?surfaces.at(-1):undefined
     function paintFlow(){
@@ -199,7 +202,7 @@ export function laboratory(ctx:Context){
       }finally{cam.safety.resolver=previous}
       return present()
     }
-    function camera(renderer:WebGLRenderer,wide:boolean|string=false,tier=0){
+    function camera(renderer:WebGLRenderer,wide:boolean|string=false,tier=0,capture=true){
       paintFlow()
       if(panel.select(tier)!==0)throw Error('Unloaded detail')
       const saved=c.clone()
@@ -216,7 +219,7 @@ export function laboratory(ctx:Context){
         c.updateProjectionMatrix()
         bulb.intensity=unit.read().cd?14:0
         renderer.render(scene,c)
-        return renderer.domElement.toDataURL().split(',')[1]
+        return !capture?'':renderer.domElement.toDataURL().split(',')[1]
       }finally{actor.body.group.visible=true;c.copy(saved);c.updateMatrixWorld()}
     }
     function stats(){
@@ -237,7 +240,7 @@ export function laboratory(ctx:Context){
           panel=await suite(api,g,scene,signal,[X,Y,Z],key as Button,walls)
           panel.controls.forEach(work.add);evicted=false
         }
-      },fitBay:(patch:Partial<Bay>)=>fitBay({...bay,...patch}),fault:g.fault,stage,stats,record,camera,aim:record,source,trace:()=>events.slice(),room:()=>[X,Y,Z],damage:g.damage,force:g.confirmed,
+      },gallery:()=>gallery(api,signal),fitBay:(patch:Partial<Bay>)=>fitBay({...bay,...patch}),fault:g.fault,stage,stats,record,camera,aim:record,source,trace:()=>events.slice(),room:()=>[X,Y,Z],damage:g.damage,force:g.confirmed,
       draw:(length:number,bend:number,watts:number)=>g.route(length,bend,true)&&!!g.previewLoad('test','outlets',watts),
       drain:(v:boolean)=>tap.state.drain=v,
       actor(){
