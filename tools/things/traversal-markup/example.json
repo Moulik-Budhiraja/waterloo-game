@@ -1,0 +1,7 @@
+{
+  "version":1,"owner":"example","model":"slab","variant":"plain","part":"top",
+  "surface":"front","material":"wood","date":"2026-12-25","reason":"Isolated measured threshold fixture",
+  "source":"fixture-1","floor":0,
+  "triangles":[[[-0.6,0.45,0],[0.6,0.45,0],[0.6,0.45,-0.4]],[[-0.6,0.45,0],[0.6,0.45,-0.4],[-0.6,0.45,-0.4]]],
+  "sockets":[{"id":"east","center":[0.31,0.45,-0.15],"size":[0.6,0.001,0.4],"rotation":[0,0,0,1]}]
+}
