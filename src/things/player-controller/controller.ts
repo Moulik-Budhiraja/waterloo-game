@@ -1,3 +1,4 @@
+import {brake,mismatch,type Drift} from '../moving-platform-riding/momentum.ts'
 import {Walker,type Physics,type Input} from '../../physics.ts'
 import {dt,freeze} from '../physics-and-ragdoll/body.ts'
 import type {Filter,PhysicsService,Shape,State,Vec} from '../physics-and-ragdoll/service.ts'
@@ -31,7 +32,7 @@ let serial=0
 const neutral=():Input=>({forward:0,right:0,jump:false,run:false})
 type Kind='repair'|'transfer'|'supportLoss'|'supportGain'|'driveStop'|'step'|'slideStart'|'slideEnd'|'contact'|'launch'|'landing'|'motion'
 type Sample=ReturnType<PlayerController['readMotion']>
-export type MotionEvent={abort?:string,request?:Candidate['request'],attempt?:{x:number,z:number},driven?:number,metres?:number,kind:Kind,interrupted?:boolean,before:Sample,after:Sample,launch?:number,edge?:number,time?:number,contact?:Contact,landing?:Candidate['landing'],
+export type MotionEvent={carriage?:Vec,abort?:string,request?:Candidate['request'],attempt?:{x:number,z:number},driven?:number,metres?:number,kind:Kind,interrupted?:boolean,before:Sample,after:Sample,launch?:number,edge?:number,time?:number,contact?:Contact,landing?:Candidate['landing'],
   fault?:{candidate:Vec,reason:string,limiting?:string},stop?:Moving['stopped'][number]}
 
 export class PlayerController {
@@ -68,11 +69,15 @@ export class PlayerController {
   private anchor?:Anchor
   private riding?: (delta:number)=>void
   private assembly?:(body:Anchor['body'])=>string|undefined
-  bindRiding(turn:(delta:number)=>void,assembly?:(body:Anchor['body'])=>string|undefined){
+  private ice?:(body:Anchor['body'])=>boolean
+  private traction(body?:Anchor['body']){
+    return body&&this.ice?.(body)?0:this.coated?.traction??1
+  }
+  bindRiding(turn:(delta:number)=>void,assembly?:(body:Anchor['body'])=>string|undefined,ice?:(body:Anchor['body'])=>boolean){
     if(this.riding||this.stopped)throw Error('Unavailable riding binding')
-    this.assembly=assembly
+    this.ice=ice;this.assembly=assembly
     this.riding=turn
-    return ()=>{if(this.riding===turn)this.assembly=this.riding=undefined}
+    return ()=>{if(this.riding===turn)this.ice=this.assembly=this.riding=undefined}
   }
   get ridingPhysics(){return this.service}
   private presentedDeck?:Moving['floor']
@@ -85,6 +90,10 @@ export class PlayerController {
   private faulted=false
   private ground?:Candidate['ground']
   private sliding=false
+  // The shoe pivot leaves at the seam. The wider collision hemisphere
+  // can still ride the departing rim briefly during a free stride.
+  private rim?:{body:Anchor['body'],sole:number,vy:number,offset:number,previous:number}
+  private drift?:Drift
   private slip=0
   private support?:Candidate['floor']
   private stopped=false
@@ -124,7 +133,7 @@ export class PlayerController {
     this.episodes.clear();this.doors=undefined
     this.active=false
     this.path=[];this.previous=this.safe=undefined
-    this.displacement=[0,0,0];this.stride=0;this.support=null;this.ground=undefined;this.sliding=false;this.slip=0
+    this.displacement=[0,0,0];this.stride=0;this.support=null;this.ground=undefined;this.sliding=false;this.slip=0;this.drift=undefined;this.rim=undefined
     this.last=undefined
   }
   connect(service:PhysicsService){
@@ -170,7 +179,7 @@ export class PlayerController {
       this.before=undefined
       if(!q&&this.allowed())this.fault(feet(this.p),'nonfinite')
       if(q&&this.allowed()){
-        this.moving?.apply(q)
+        this.moving?.apply(q,this.traction(q.floor?.body))
         this.commit(q,step)
       }
       this.moving=undefined
@@ -182,7 +191,7 @@ export class PlayerController {
     const bridge:NonNullable<PhysicsService['movement']>={
       prepare:(bodies,step)=>{
         if(!this.allowed())return
-        if(!this.before||this.doors!==this.phys.movingDoors){
+        if(!this.before||this.before.initial?.hit&&!service.read(this.before.initial.hit.body)||this.doors!==this.phys.movingDoors){
           this.doors=this.phys.movingDoors
           this.before=this.stage(step)
         }
@@ -251,13 +260,16 @@ export class PlayerController {
     }:undefined
     const p=this.p
     let source=p
+    const drift=this.drift&&{...this.drift,traction:this.traction(this.anchor?.body)}
+    const u=this.anchor?.velocity
+    const carriage:Vec|undefined=u||drift?[(u?.[0]??0)+(drift?.x??0),u?.[1]??0,(u?.[2]??0)+(drift?.z??0)]:undefined
     if(this.anchor&&!this.service.read(this.anchor.body)){
-      const [x,y,z]=this.anchor.velocity
+      const [x,y,z]=carriage!
       source=Object.assign(new Walker(),p,{grounded:false,lastGround:-1,vx:p.vx+x,vy:p.vy+y,vz:p.vz+z})
     }
     const gaits=this.profiles.read(this.checkpoint?.part,this.checkpoint?.revision)
     return propose(source,this.phys,this.service,Math.max(0,(step-1)*dt+this.offset),
-      this.intent,this.outgoing,gaits,this.sliding,this.slip,plan,this.shape)
+      this.intent,this.outgoing,gaits,this.sliding,this.slip,plan,this.shape,drift,carriage)
   }
 
   // Dispatch only after the real solve, never from a suspended or
@@ -297,8 +309,20 @@ export class PlayerController {
     }
     if(answer.outcome==='hard'||answer.outcome==='roll'||answer.outcome==='injury'||answer.outcome==='down'){
       q.p.vx=q.p.vy=q.p.vz=q.p.speed=q.p.running=q.p.moving=0
-    }else if(frame){
-      q.p.vx-=frame.velocity[0];q.p.vz-=frame.velocity[2]
+    }else if(frame||q.carriage?.some(Boolean)){
+      // Flight ends at contact. Spend the rest of this tick on the new
+      // floor, preserving just the difference between the two frames.
+      const incoming=q.carriage??[0,0,0]
+      const rest=dt*(1-landing.fraction)
+      const v=event.pointVelocity
+      const d=brake(mismatch(incoming,v,event.normal,this.traction(frame?.body)),rest)
+      q.p.vx-=incoming[0];q.p.vz-=incoming[2]
+      const from=feet(q.p),to:Vec=[from[0]+v[0]*rest+d.move.x,from[1],from[2]+v[2]*rest+d.move.z]
+      const hit=cast(this.service,from,to,filter(false),this.shape)[0]
+      const f=hit?.fraction??1
+      q.p.x+=(to[0]-from[0])*f;q.p.z+=(to[2]-from[2])*f
+      if(!hit)q.drift=d.end
+      if(frame)this.anchor=attached(this.service,frame.body,q.p)
     }
     q.p.land=Math.min(1,Math.max(0,event.pointVelocity[1]-landing.speed)/5)
     landing.hard=false
@@ -312,7 +336,8 @@ export class PlayerController {
     this.faulted=false
     const deck=this.moving?.floor
     this.anchor=deck&&q.floor?.body===deck.handle?anchor(deck,q.p,q.ground?.sole):undefined
-    this.presentedDeck=this.anchor?deck:undefined
+    if(!this.anchor&&q.floor&&q.p.grounded)this.anchor=attached(this.service,q.floor.body,q.p)
+    this.presentedDeck=this.anchor?.body===deck?.handle?deck:undefined
     this.previous=start
     this.path=q.contacts
     this.outgoing=q.outgoing
@@ -362,10 +387,30 @@ export class PlayerController {
         }
       }
     }
+    if(p.grounded||q.launch||p.swimming||p.mantle)this.rim=undefined
+    else if(q.split!==undefined&&q.initial?.hit&&q.carriage){
+      const t=dt*(1-q.split),vy=q.carriage[1]
+      const sole=q.initial.sole+(vy-7.9*t)*t
+      this.rim={body:q.initial.hit.body,sole,vy:vy-15.8*t,offset:Math.max(0,p.y-sole),previous:0}
+    }else if(this.rim){
+      const r=this.rim
+      r.previous=r.offset
+      r.sole+=(r.vy-7.9*dt)*dt
+      r.vy-=15.8*dt
+      // Keep the visual root above real lower floors. Bound flexion
+      // while the cap rolls off, then recover as the feet clear.
+      const floor=floorAt(phys,this.service,p)
+      const gap=p.y-Math.max(floor.sole,r.sole)
+      const touching=cast(this.service,feet(p),[p.x,p.y-.001,p.z],filter(false),this.shape)
+        .some(h=>h.body===r.body&&h.normal[1]>0)
+      r.offset=Math.max(0,Math.min(gap,.015,touching?Infinity:r.previous-.001))
+      if(!r.offset&&!r.previous)this.rim=undefined
+    }
     this.stride=q.distance
     this.displacement=[p.x-start[0],p.y-start[1],p.z-start[2]]
     const wasSliding=this.sliding,was=this.ground
     this.ground=q.ground;this.sliding=!!q.sliding;this.slip=q.slip??0
+    this.drift=p.grounded&&q.drift&&Math.hypot(q.drift.x,q.drift.z)>1e-10?q.drift:undefined
     this.support=q.floor
     if(!p.grounded)this.profiles.clear()
     phys.walkY=p.y
@@ -400,7 +445,7 @@ export class PlayerController {
     if(!before)return
     const after=this.last=this.readMotion()
     const send=(kind:Kind,contact?:Contact)=>{
-      const event=freeze({kind,before,after,abort:q.abort,request:q.request,attempt:q.attempt,driven:q.driven,metres:q.metres,contact,interrupted:q.interrupted,landing:q.landing,launch:q.lift,edge:q.edge||before!.edge,time:q.p.elapsed})
+      const event=freeze({kind,before,after,carriage:q.carriage,abort:q.abort,request:q.request,attempt:q.attempt,driven:q.driven,metres:q.metres,contact,interrupted:q.interrupted,landing:q.landing,launch:q.lift,edge:q.edge||before!.edge,time:q.p.elapsed})
       this.dispatch(event)
     }
     for(const hit of begin)send('contact',hit)
@@ -428,16 +473,17 @@ export class PlayerController {
     const hit=phys.plan.terrain.surfaces?.groundContact(p)
     const normal=this.ground?.normal,down=normal&&Math.hypot(normal[0],normal[2])
     const slide=this.sliding&&normal&&down?[normal[0]*normal[1]/down,-down,normal[2]*normal[1]/down]:null
-    const relative:Vec=[p.vx,p.vy,p.vz]
+    const residual:Vec=[this.drift?.x??0,0,this.drift?.z??0]
+    const relative:Vec=[p.vx+residual[0],p.vy,p.vz+residual[2]]
     const v=this.anchor?.velocity
-    const velocity:Vec=v?[p.vx+v[0],p.vy+v[1],p.vz+v[2]]:relative
+    const velocity:Vec=v?[relative[0]+v[0],p.vy+v[1],relative[2]+v[2]]:relative
     return freeze({session:this.session,generation:this.generation,step:this.tick,
       fraction:this.path[0]?.fraction??1,contacts:this.path,actor:'player',
       owner:this.service.falls?.player?'physics':p.swimming?'swim':p.mantle?'climb':'walker',
       state:p.grounded?'supported':'airborne',feet:feet(p),heading:p.heading,shape:this.shape,
-      velocity,relative,displacement:this.displacement,stride:this.stride,phase:p.phase,
+      velocity,relative,residual,displacement:this.displacement,stride:this.stride,phase:p.phase,
       speed:p.speed,gait:!p.moving?'idle':p.running?'running':'walking',moving:p.moving,running:p.running,
-      level:this.support?.level??phys.upper??0,slide,sole:this.ground?.sole,normal,stone:this.ground?.stone,airOrigin:p.launchY,lastGround:p.lastGround,
+      level:this.support?.level??phys.upper??0,slide,sole:this.rim?p.y-this.rim.offset:this.ground?.sole,normal,stone:this.ground?.stone,airOrigin:p.launchY,lastGround:p.lastGround,
       lastJump:p.lastJump,edge:this.intent.edge||this.buffered,flight:this.flight,lastSafe:this.safe,history:this.checkpoint,land:p.land,
       floor:!p.grounded&&!this.sliding?null:{part:this.support?.part??hit?.part??'floor',
         region:region(p.x,p.z),revision:this.anchor?.revision??hit?.revision??0,body:this.support?.body,transform:this.anchor,
@@ -448,7 +494,9 @@ export class PlayerController {
     const [x,y,z]=this.interpolatedFeet()
     // Keep the lifted lower hemisphere out of the animation root.
     // A sliding shoe follows the plane but grants no gameplay support.
-    const q=this.ground,offset=q&&!q.edge&&!q.flight?q.y-q.sole:0
+    const q=this.ground,r=this.rim
+    const offset=r?r.previous+(r.offset-r.previous)*Math.min(1,this.service.remaining/dt):
+      q&&!q.edge&&!q.flight?q.y-q.sole:0
     const pose=Object.assign(new Walker(),this.p,{x,y:y-offset,z,grounded:this.p.grounded||this.sliding})
     this.soles?.prepare(pose,this.phys,this.service,this.ground,this.deckPose())
     return pose

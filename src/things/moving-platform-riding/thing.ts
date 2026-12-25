@@ -9,7 +9,7 @@ import {follow} from './frame.ts'
 import {fixture} from './qa.ts'
 
 export const rideTests=new WeakMap<object,ReturnType<typeof fixture>>()
-type Carrier={owner:string,assembly:string,part:string,handle:Handle,revision:number,level:number,allowed?:(fraction:number)=>void}
+type Carrier={owner:string,assembly:string,part:string,handle:Handle,revision:number,level:number,frictionless?:boolean,allowed?:(fraction:number)=>void}
 type Motion=MotionEvent['after']
 function sample(m:Motion,bindings:Map<Handle,Carrier>){
   const a=m.floor?.transform
@@ -18,7 +18,7 @@ function sample(m:Motion,bindings:Map<Handle,Carrier>){
   return freeze({session:m.session,generation:m.generation,step:m.step,body:a.body,part:m.floor.part,
     carrier:b?.revision===a.revision?b.assembly:JSON.stringify([a.body.owner,a.body.id,a.body.generation]),
     local:a.local,point:a.velocity,relative:m.relative,velocity:m.velocity,phase:m.phase,
-    slip:[0,0,0],grip:null,change:[0,0,0],band:'quiet',angle:0,requested:0,accepted:0})
+    slip:m.residual,grip:null,change:[0,0,0],band:'quiet',angle:0,requested:0,accepted:0})
 }
 type Ride=ReturnType<typeof sample>
 type Event={kind:'attach'|'detach'|'sample',before:Ride,after:Ride,fraction:number,velocity:Vec}
@@ -34,7 +34,7 @@ export default {
     clean.push(c.bindRiding(delta=>follow(chase,delta),h=>{
       const b=carriers.get(h)
       return b&&c.ridingPhysics.read(h)?.revision===b.revision?JSON.stringify([b.owner,b.assembly]):undefined
-    }))
+    },h=>carriers.get(h)?.frictionless===true))
     clean.push(c.onMotion(e=>{
       if(e.stop)carriers.get(e.stop.body)?.allowed?.(e.stop.fraction)
       if(!listeners.size||!['motion','transfer','repair'].includes(e.kind))return

@@ -261,8 +261,8 @@ export class JumpFlight {
       }
       lift=this.bounce(q)??departure(q,accepted,planes)
     }
-    const carry=q.grounded?zero:this.carry
-    return {session,generation,step,edge,flight,lift,grip,
+    const carry=q.carriage??(q.grounded?zero:this.carry)
+    return {session,generation,step,edge,flight,lift,grip,carriage:carry,
       sweep:carry===zero?motion:trajectory(carry,lift?carry[1]:0)}
   }
   private headroom=()=>{
@@ -337,7 +337,7 @@ export class JumpFlight {
     }
     if(this.response){this.finish();publish('interrupted',{fraction:0})}
     if(before.state==='supported'){
-      const carried=before.floor?.velocity
+      const carried=event.carriage??before.floor?.velocity
       this.carry=carried?.some(v=>v!==0)?carried:zero
       this.departure=before.relative
       if(!event.launch)publish('edgeLeave')

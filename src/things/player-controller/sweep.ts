@@ -1,3 +1,4 @@
+import {brake,type Drift} from '../moving-platform-riding/momentum.ts'
 import {CENTER,edgeRadius,RADIUS} from '../../geo.ts'
 import type {Physics,Walker} from '../../physics.ts'
 import type {Hit,PhysicsService,Vec} from '../physics-and-ragdoll/service.ts'
@@ -160,7 +161,7 @@ function path(p:Walker,phys:Physics,service:PhysicsService,move:Vector,q:Floor|u
   return {hits,dest,drop}
 }
 
-export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,floor?:Floor,shape:Posture=capsule,acceleration=1,stride?:(speed:number,move:Vector,heading:number)=>number){
+export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,floor?:Floor,shape:Posture=capsule,acceleration=1,stride?:(speed:number,move:Vector,heading:number)=>number,drift?:Drift){
   let cycles=0,driven=0,metres=0,attempt={x:0,z:0}
   let time=h,distance=0,v={x:p.vx,z:p.vz},lost=false
   const planes:Vector[]=[],contacts:Contact[]=[]
@@ -175,7 +176,11 @@ export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,
     const {duration,end}=part
     if(!advance)attempt=part.move
     v=end
-    const move=floor?alongPlane(floor.normal,part.move):part.move
+    const drive=floor?alongPlane(floor.normal,part.move):part.move
+    const initial=drift&&{...drift,...project(drift,planes)}
+    const slide=initial&&brake(initial,duration)
+    if(slide)drift=slide.end
+    const move=slide?{x:drive.x+slide.move.x,z:drive.z+slide.move.z}:drive
     if(length(move)<1e-13){time-=duration;outgoing=part.rate;continue}
     const bounded=fence(phys,p,move)
     if(bounded!==move){
@@ -204,7 +209,8 @@ export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,
     }
     if(!first){outgoing=part.rate;time-=duration;continue}
     const n0=horizontal(first)
-    const t=hitTime(start,end,n0,f)
+    const t=initial?f:hitTime(start,end,n0,f)
+    if(initial)drift=brake(initial,duration*t).end
     time-=duration*t
     v={x:start.x+(end.x-start.x)*t,z:start.z+(end.z-start.z)*t}
     for(const hit of hits){
@@ -215,14 +221,15 @@ export function travel(p:Walker,phys:Physics,service:PhysicsService,want:Vector,
         blocked:Math.max(0,-dot(move,n)*(1-f))})
     }
     v=project(v,planes)
-    if(length(v)<epsilon&&length(project(want,planes))<epsilon)break
+    if(drift)Object.assign(drift,project(drift,planes))
+    if(!drift&&length(v)<epsilon&&length(project(want,planes))<epsilon)break
   }
   if(floor){
     v=alongPlane(floor.normal,v)
     p.vy=pitch(floor.normal,v)
   }
   p.vx=v.x;p.vz=v.z
-  return {distance,outgoing,contacts,floor,lost,cycles,attempt,driven,metres}
+  return {drift,distance,outgoing,contacts,floor,lost,cycles,attempt,driven,metres}
 }
 
 export function slide(p:Walker,phys:Physics,service:PhysicsService,want:Vector,full:number,outgoing:number,h:number,q:Floor,shape:Posture=capsule){

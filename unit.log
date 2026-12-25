@@ -1,0 +1,26 @@
+file:///Users/ralph/Library/Application%20Support/Waterloo%20Walk/world/work/runs/build-moving-platform-riding-m2/t3/source-3eG7Tv/src/things/moving-platform-riding/momentum.test.mjs:4
+test('opposed surfaces, exact stop and traction',()=>{
+^
+
+ReferenceError: test is not defined
+    at file:///Users/ralph/Library/Application%20Support/Waterloo%20Walk/world/work/runs/build-moving-platform-riding-m2/t3/source-3eG7Tv/src/things/moving-platform-riding/momentum.test.mjs:4:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:430:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:655:26)
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:101:5)
+
+Node.js v25.6.1
+✖ momentum.test.mjs (3992.894416ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 0
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4023.706625
+
+✖ failing tests:
+
+test at momentum.test.mjs:1:1
+✖ momentum.test.mjs (3992.894416ms)
+  'test failed'

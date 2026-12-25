@@ -1,3 +1,4 @@
+import type {Drift} from '../moving-platform-riding/momentum.ts'
 import {advanceStroke,releaseStroke} from '../ledge-grab-and-mantle/stroke.ts'
 import {lerp,smooth} from '../../geo.ts'
 import {Walker,supported,type Input,type Physics} from '../../physics.ts'
@@ -12,7 +13,7 @@ import {steep,type Floor} from './support.ts'
 
 export type Intent={input:Input,yaw:number,edge:number,pressed?:number}
 type Decision={session:number,generation:number,step:number,flight:number,edge:number}
-export type AirMove=Decision&{
+export type AirMove=Decision&{carriage?:Vec,
   airOrigin:number,time:number,pressed:number,lastGround:number,velocity:Vec,input:Input,launchAllowed:boolean,target:Vector,
   grounded:boolean,feet:Vec,heading:number,reach:boolean,shape:Posture
 }
@@ -20,14 +21,14 @@ export type AirMove=Decision&{
 // Support, transfers, validation and publication stay in the controller.
 export type AirSweep=(p:Walker,phys:Physics,service:PhysicsService,target:Vector,shape:Posture)=>
   {contacts:Contact[],fraction?:number}
-export type AirTarget=Decision&{lift?:number,target?:Vector,sweep?:AirSweep,grip?:Walker['mantle']}
+export type AirTarget=Decision&{carriage?:Vec,lift?:number,target?:Vector,sweep?:AirSweep,grip?:Walker['mantle']}
 export type GroundMove=Vector&{heading:number,interrupted?:boolean}
 export type FlightPlan=Decision&{
   managed?:boolean,beforeMove:(request:Readonly<AirMove>)=>AirTarget|undefined,
   groundMove?:(time:number)=>GroundMove|undefined
 }
 type Landing={speed:number,origin:number,floor:number,hard:boolean,fraction:number}
-export type Candidate={abort?:string,request?:ReturnType<typeof target>['request'],attempt?:Vector,driven?:number,metres?:number,
+export type Candidate={startDrift?:Drift,drift?:Drift,carriage?:Vec,split?:number,abort?:string,request?:ReturnType<typeof target>['request'],attempt?:Vector,driven?:number,metres?:number,
   initial?:Floor,p:Walker,outgoing:number,contacts:Contact[],distance:number,launch:boolean,lift?:number,
   interrupted?:boolean,landing?:Landing,floor:Hit|null,edge:number,ground?:Floor,sliding?:boolean,slip?:number
 }
@@ -48,11 +49,11 @@ const validAge=(time:number,start:number,duration:number)=>
 // Stage only. The public Walker, ground contacts, sounds, damage and
 // activity state must not change while physics can still suspend the tick.
 export function propose(player:Walker,phys:Physics,service:PhysicsService,time:number,
-  intent:Intent,outgoing:number,gaits:Gaits,sliding=false,slip=0,plan?:FlightPlan,shape:Posture=capsule):Candidate{
+  intent:Intent,outgoing:number,gaits:Gaits,sliding=false,slip=0,plan?:FlightPlan,shape:Posture=capsule,drift?:Drift,carriage?:Vec):Candidate{
   const height=span(shape)
   const p=Object.assign(new Walker(),player,{elapsed:time})
   const {input,yaw,edge}=intent
-  const result:Candidate={p,outgoing,edge,contacts:[],distance:0,launch:false,floor:null}
+  const result:Candidate={startDrift:drift,p,outgoing,edge,contacts:[],distance:0,launch:false,floor:null}
   function climb(){
     if(advanceStroke(p,time+dt)){
       // Finish inside this solve. Only continuous drive survives the stroke.
@@ -121,7 +122,7 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   // and air target, but cannot grant a denied press or bypass a sweep.
   if(plan&&!skidding&&(launchAllowed||!p.grounded)){
     const {session,generation,step,flight}=plan,edge=p.lastJump<0?0:plan.edge
-    const answer=plan.beforeMove(freeze<AirMove>({session,generation,step,flight,edge,time,airOrigin:p.launchY,
+    const answer=plan.beforeMove(freeze<AirMove>({carriage,session,generation,step,flight,edge,time,airOrigin:p.launchY,
       feet:[p.x,p.y,p.z],heading:p.heading,grounded:p.grounded,reach,shape,
       pressed:p.lastJump,lastGround:p.lastGround,velocity:[p.vx,p.vy,p.vz],input:{...input},launchAllowed,target:want}))
     if(answer&&answer.session===session&&answer.generation===generation&&answer.step===step&&
@@ -132,21 +133,43 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
         p.lastJump=p.lastGround=p.catchUntil=-1
         return p.mantle.stroke?climb():result
       }
-      sweep=answer.sweep
+      sweep=answer.sweep;result.carriage=answer.carriage
       const {target,lift:requested}=answer
       if(requested!==undefined&&Number.isFinite(requested)&&requested>=0&&requested<=6.32)lift=requested
       if(target&&Math.hypot(target.x,target.z)<=Math.min(full,p.pace)+1e-10)drive=target
     }
   }
   if(launchAllowed&&lift>0){
+    if(result.carriage&&p.grounded){
+      p.vx+=result.carriage[0];p.vz+=result.carriage[2]
+    }
     p.vy=lift;p.lastJump=p.lastGround=p.catchUntil=-1
     p.grounded=false;ground=undefined;result.launch=true;result.lift=lift
   }
   const stride=p.grounded
   const arc=!ground&&sweep?.(p,phys,service,drive,shape)
-  const path:{floor?:Floor,distance:number,contacts:Contact[],outgoing:number,cycles?:number,attempt?:Vector,driven?:number,metres?:number}=arc?{floor:undefined,contacts:arc.contacts,outgoing,distance:0}:skidding?slide(p,phys,service,want,full,outgoing,dt,ground!,shape):
-    travel(p,phys,service,ground?want:drive,full,outgoing,dt,ground,shape,gaits.acceleration,gaits.stride)
+  const path:{drift?:Drift,floor?:Floor,distance:number,contacts:Contact[],outgoing:number,cycles?:number,attempt?:Vector,driven?:number,metres?:number}=arc?{floor:undefined,contacts:arc.contacts,outgoing,distance:0}:skidding?slide(p,phys,service,want,full,outgoing,dt,ground!,shape):
+    travel(p,phys,service,ground?want:drive,full,outgoing,dt,ground,shape,gaits.acceleration,gaits.stride,ground&&!motor?drift:undefined)
+  result.drift=path.drift
   result.attempt=path.attempt
+  // Locate the change of support under the sole axis, independently
+  // of the rounded cap which can already touch the next riser.
+  if(ground&&ground.hit?.body!==path.floor?.hit?.body&&
+     (carriage||path.floor?.hit&&service.read(path.floor.hit.body)?.mode==='driven')){
+    let lo=0,hi=1
+    for(let i=0;i<22;i++){
+      const f=(lo+hi)/2
+      const test=floorAt(phys,service,p,player.x+(p.x-player.x)*f,player.z+(p.z-player.z)*f)
+      if(test.hit?.body===ground.hit?.body)lo=f
+      else hi=f
+    }
+    result.split=hi
+    if(!path.floor){
+      path.distance*=hi
+      if(path.cycles)path.cycles*=hi
+      p.lastGround=path.distance?time+dt*hi:-1
+    }
+  }
   ground=path.floor
   if(ground&&steep(ground)){
     result.sliding=true;p.grounded=false
@@ -170,8 +193,9 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
     p.lastGround=time+dt
   }else if(!result.sliding){
     const from=p.y
-    if(!arc)p.vy-=15.8*dt
-    const dy=(p.vy+(plan&&!arc?7.9*dt:0))*dt
+    const falling=dt*(1-(result.split??0))
+    if(!arc)p.vy-=15.8*falling
+    const dy=(p.vy+(plan&&!arc?7.9*falling:0))*falling
     const hit=!arc&&cast(service,[x,from,z],[x,from+dy,z],
       {test:b=>b.owner!=='world'||!b.id.startsWith('terrain/')&&!b.id.startsWith('plan/')},shape)[0]
     const limit=Math.max(from,roof(phys,p)-height)

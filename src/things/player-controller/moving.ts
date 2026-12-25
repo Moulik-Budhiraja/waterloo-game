@@ -1,3 +1,4 @@
+import {brake,mismatch} from '../moving-platform-riding/momentum.ts'
 import {Vector3 as V,Quaternion as Q} from 'three'
 import {Body,angular,accepts,dt} from '../physics-and-ragdoll/body.ts'
 import {at,pair,sweepTime} from '../physics-and-ragdoll/collision.ts'
@@ -53,6 +54,7 @@ function shorten({body:b,moving,seconds}:Drive,t:number,now:number){
 // Vehicles already carried by Transit.tick do not supply a body here.
 export class Moving {
   floor?:Body
+  destination?:Body
   restage=false
   yaw=0
   private origin?:{p:V,q:Q}
@@ -65,6 +67,7 @@ export class Moving {
     const under=q.initial?.hit?.body
     for(const b of bodies){
       if(b.suspended||b.rig||b.mode==='sensor')continue
+      if(b.handle===q.floor?.body&&b.mode!=='static')this.destination=b
       if(b.handle===under&&b.mode!=='static')this.floor=b
       if(b.drive&&b.mode==='driven'){
         this.drives.push({body:b,moving:motion(b),seconds:Math.min(dt,b.drive.to.t-now)})
@@ -80,7 +83,7 @@ export class Moving {
       if(q.ground&&!q.ground.edge)end.y=q.ground.sole
     }
     const lift=span(shape)/2
-    if(deck){
+    if(deck&&!q.launch){
       const {body,moving,seconds}=deck
       const local=end.clone().sub(body.p).applyQuaternion(body.q.clone().invert())
       const angle=moving.w.length()*seconds
@@ -111,7 +114,7 @@ export class Moving {
     // The obstacle owner has priority over an uncommitted voluntary
     // move. Reserve the current body plus imposed carriage, then re-sweep
     // voluntary motion against the obstacle's solved endpoint.
-    if(deck)body.v.subVectors(to,body.p).divideScalar(dt)
+    if(deck&&!q.launch)body.v.subVectors(to,body.p).divideScalar(dt)
     else this.restage=this.drives.length>0
     // Use the same relative convex sweep as physics. A powered leaf must
     // stop before it can cross a stationary capsule between two endpoints.
@@ -119,6 +122,16 @@ export class Moving {
       if(d===deck||!accepts(body,d.body))continue
       let t=d.seconds
       for(const lobe of d.body.lobes){
+        // A flat top translating in its own plane cannot enter the cap.
+        // At a nosing travel already swept the up and across legs. The
+        // chord between those endpoints would cut through the riser.
+        const witnesses=[q.initial?.edge,q.ground?.edge,q.floor]
+        const touches=witnesses.some(h=>h?.body===d.body.handle&&h.part===lobe.id)
+        if(deck&&touches&&!deck.moving.w.lengthSq()&&!d.moving.w.lengthSq()){
+          if(deck.moving.v.distanceToSquared(d.moving.v)<1e-16)continue
+          if(q.floor?.body===d.body.handle&&q.floor.part===lobe.id&&q.floor.normal[1]>1-1e-10&&
+             Math.abs(body.v.y-d.moving.v.y)<1e-10&&Math.abs(p.y-q.floor.point[1])<1e-9)continue
+        }
         const test=pair(body,d.moving,body.lobes[0],lobe)
         const time=sweepTime(test,t)
         if(time===undefined)continue
@@ -165,7 +178,7 @@ export class Moving {
     body.drive={from:body.sample(now),to:{p:to,q:body.q.clone(),t:now+dt}}
     return body
   }
-  apply(q:Candidate){
+  apply(q:Candidate,traction=1){
     const p=q.p
     if(this.origin&&this.floor&&q.ground&&p.grounded&&q.floor?.body===this.floor.handle){
       this.turn=this.floor.q.clone().multiply(this.origin.q.clone().invert())
@@ -175,14 +188,40 @@ export class Moving {
     }
     if(this.carried&&this.turn){
       const v=new V(p.vx,p.vy,p.vz).applyQuaternion(this.turn)
+      if(q.drift){
+        const slip=new V(q.drift.x,0,q.drift.z).applyQuaternion(this.turn)
+        q.drift.x=slip.x;q.drift.z=slip.z
+      }
       this.yaw=headingDelta(this.turn,p.heading)
       p.heading+=this.yaw
       p.vx=v.x;p.vz=v.z;p.vy=v.y
       p.x=this.carried.x;p.y=this.carried.y;p.z=this.carried.z
     }
-    if(this.floor&&q.floor?.body!==this.floor.handle){
+    if(q.launch&&q.carriage)return
+    if(q.split!==undefined&&p.grounded&&q.ground){
+      const here=vec(p)
+      const from=this.floor?.pointVelocity(here)??new V()
+      const to=this.destination?.pointVelocity(here)??new V()
+      const t=dt*(1-q.split)
+      // travel already integrated the previous residual, and carry
+      // advanced the old frame for the whole tick. Replace only its tail.
+      const old=q.startDrift
+      const d=mismatch(from.toArray(),to.toArray(),q.ground.normal,traction)
+      const prior=old?brake(brake(old,dt-t).end,t):undefined
+      if(old){
+        const at=brake(old,dt-t).end
+        d.x+=at.x;d.z+=at.z
+      }
+      const next=brake(d,t)
+      p.x+=(to.x-from.x)*t+next.move.x-(prior?.move.x??0)
+      p.z+=(to.z-from.z)*t+next.move.z-(prior?.move.z??0)
+      q.drift=next.end
+    }else if(this.floor&&q.floor?.body!==this.floor.handle){
       const v=this.floor.pointVelocity(vec(p))
+      v.x+=q.drift?.x??0;v.z+=q.drift?.z??0
+      q.carriage=v.toArray()
       p.vx+=v.x;p.vy+=v.y;p.vz+=v.z
+
     }
   }
 }

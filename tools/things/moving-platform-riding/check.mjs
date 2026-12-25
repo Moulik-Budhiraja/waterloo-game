@@ -8,7 +8,7 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
 const [, ,milestone,destination]=process.argv
-assert(['1'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1 and an absolute output directory')
+assert(['1','2'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1 or 2 and an absolute output directory')
 const out=resolve(destination)
 assert(!(out+sep).startsWith(resolve('.')+sep),'Output must be outside source')
 mkdirSync(out)
@@ -62,6 +62,104 @@ await withViewBuild(out,async root=>{
       }
     }
     try{
+      if(milestone==='2')for(const name of ['exit','entry','tread','edge','jump','blur','remove']){
+        const walking=['exit','entry','tread','edge'].includes(name)
+        await page.evaluate(async({name,walking})=>{
+          const t=walk.rideTest
+          const near={id:'near',position:[0,.35,1.5],half:[5,.05,2.5],driven:true}
+          const far={id:'far',position:[0,name==='tread'?.45:.35,-3],half:[5,.05,2],driven:true}
+          if(walking)await t.reset('F',name==='edge'?[near]:[near,far],[0,.4,0])
+          else await t.reset('P',[],undefined,true)
+          await capture.ready(['player-controller/ready','player-activity-state/ready'])
+          await __take.drain()
+          if(!walking)t.drive('plate',[2,0,0],2)
+          else{
+            if(name!=='entry')t.drive('near',[2.9,0,0],2)
+            if(name==='entry'||name==='tread')t.drive('far',[2.9,0,0],2)
+          }
+        },{name,walking})
+        await snap(name+'-start')
+        if(walking)await down('w')
+        let last=0
+        const times=walking?[.5,81/120,.7,1,1.2]:[.5,62/120,.6,.7,1.2,146/120,1.3]
+        for(const time of times){
+          const q=await page.evaluate(seconds=>{
+            const {rideTest:t,bodyLab:l}=walk
+            t.advance(seconds)
+            const a=t.trace(),[x,y,z]=a.motion.feet.map((v,i)=>v-l.origin[i])
+            const [u,v,w]=a.motion.feet
+            const pitch=l.service.ray([u,v+.01,w],[u,v-.05,w],{actors:false,sensors:false})[0]
+            return {...a,x,y,z,origin:l.origin[1],pitchHeight:pitch&&pitch.point[1]-l.origin[1],plate:!!l.handle('plate')}
+          },time-last)
+          last=time
+          if(walking&&time===1)await up('w')
+          if(!walking&&time===.5){
+            if(name==='remove')await page.evaluate(()=>{
+              const l=walk.bodyLab
+              l.traceSteps(true);l.command(.5,{kind:'remove',id:'plate'})
+            })
+            else{
+              await down('Space')
+              if(name==='blur')await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+              await up('Space')
+            }
+          }
+          await snap(name+'-'+time)
+          const m=q.motion,events=q.events.filter(e=>e.kind!=='motion')
+          writeFileSync(resolve(out,name+'-'+time+'.json'),JSON.stringify(q))
+          save(name+time,[q.tick,m.step,q.x,q.y,q.z,m.velocity,m.relative,m.floor?.part,events.slice(0,6)])
+          const count=kind=>events.filter(e=>e.kind===kind&&e.step>1).length
+          assert.equal(q.tick,Math.round(time*120))
+          assert.equal(m.step,q.tick)
+          assert.equal(q.events.filter(e=>e.kind==='motion').length,q.tick)
+          assert(!events.some(e=>e.fault||e.kind==='driveStop'))
+          if(walking&&name!=='edge'){
+            assert(!q.events.some(e=>e.state==='airborne'))
+            if(time>=.675){
+              assert.equal(count('supportLoss'),1)
+              assert.equal(count('supportGain'),1)
+              assert.equal(m.floor.part,'far')
+              const sign=name==='entry'?-1:name==='exit'?1:0
+              const crossing=.3+(1-.2895)/1.93
+              near(m.residual[0],sign*Math.max(0,1.45-29*(time-crossing)))
+              near(q.y,name==='tread'?.5:.4)
+              if(time===1.2){
+                near(q.x,name==='entry'?.734955:name==='exit'?1.005045:1.74)
+                near(q.z,-1.8335)
+              }
+            }
+          }else if(name==='edge'){
+            if(time===.7){
+              assert.equal(m.state,'airborne')
+              near(m.velocity[0],1.45);near(q.x,1.015)
+              near(m.sole-q.origin,.391978)
+              near(q.y,.4-.29+Math.sqrt(.29**2-.0615**2))
+            }
+            if(time===1.2){
+              assert.equal(count('landing'),1)
+              assert.equal(m.state,'supported')
+              near(q.y,q.pitchHeight)
+            }
+          }else{
+            assert.equal(count('launch'),name==='jump'&&time>.5?1:0)
+            if(name==='remove'&&time>.5){
+              assert(!q.plate)
+              assert.equal(count('supportLoss'),1)
+              if(time===.6){near(q.x,.6);near(q.y,.321);assert.equal(m.lastGround,-1)}
+            }else near(q.x,time)
+            if(name==='jump'&&time===.7)near(q.y,1.194)
+            if(time===1.3){
+              assert.equal(count('landing'),name==='blur'?0:1)
+              if(name==='jump'){
+                near(events.find(e=>e.kind==='landing').step/120,1.202532,1/120)
+                near(m.relative[0],0)
+              }
+            }
+          }
+
+        }
+      }
+      else
       for(const name of ['idle','aisle','turn','rock','lift','pinch']){
         const walk=name==='aisle',east=walk||name==='idle'
         const boxes=walk?[-1,1].map(i=>({...box('wall'+i,.35*i,-1.5,.05,1),driven:true})):
