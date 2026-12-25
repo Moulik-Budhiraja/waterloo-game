@@ -3,6 +3,7 @@ import {calls as liftCalls} from './things/reach-and-press/surfaces.ts'
 import {boards} from './things/sit-anywhere/bench.ts'
 import {admissions} from './things/smart-object-actions/city.ts'
 import {labs as homeLightLabs} from './things/home-lighting-fixtures/thing.ts'
+import {labs as utilityLabs} from './things/home-utilities-and-hvac/thing.ts'
 import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
 import {smartCourts} from './things/smart-object-actions/thing.ts'
 import {hosts as vehicleHosts} from './things/vehicle-framework/providers.ts'
@@ -1439,6 +1440,7 @@ async function start(){
       return {...api,reset:api.fixture,seed:api.fixture,pin:residents?.pin,renderPair:residents?.renderPair,restart:residents?.restart,flush:host.flush}
     },
     get homeLightsQA(){return homeLightLabs.get(life)},
+    get utilitiesQA(){return utilityLabs.get(life)},
     get furnitureQA(){return restLabs.get(life)},
     get smartQA(){return smartCourts.get(city)},
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},

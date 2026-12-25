@@ -1,0 +1,158 @@
+{
+  "clean-l0.glb": {
+    "bytes": 172536,
+    "sha256": "139a154df69d42d9359104a87ef6482f70a34698d8e1549d50dce5405d921e97",
+    "textureBytes": 0,
+    "parts": {
+      "mount": {
+        "triangles": 220,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "casing": {
+        "triangles": 1345,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "main": {
+        "triangles": 44,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "lights": {
+        "triangles": 44,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "outlets": {
+        "triangles": 44,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "plant": {
+        "triangles": 44,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "tank": {
+        "triangles": 44,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "pump": {
+        "triangles": 44,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "cooler": {
+        "triangles": 44,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      }
+    }
+  },
+  "clean-l1.glb": {
+    "bytes": 12908,
+    "sha256": "d5cf77eadd236fdd91395adbb8aba516f113b17d29a824f294ca643452a1d2d8",
+    "textureBytes": 0,
+    "parts": {
+      "mount": {
+        "triangles": 60,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "casing": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "main": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "lights": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "outlets": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "plant": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "tank": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "pump": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "cooler": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      }
+    }
+  },
+  "clean-l2.glb": {
+    "bytes": 9548,
+    "sha256": "e8c8182836adcde5aea5cb02c61226cb24d7c3590ef455c50724d37e326cdb60",
+    "textureBytes": 0,
+    "parts": {
+      "mount": {
+        "triangles": 12,
+        "colourDraws": 1,
+        "shadowDraws": 1
+      },
+      "casing": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "main": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "lights": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "outlets": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "plant": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "tank": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "pump": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      },
+      "cooler": {
+        "triangles": 12,
+        "colourDraws": 0,
+        "shadowDraws": 0
+      }
+    }
+  }
+}
