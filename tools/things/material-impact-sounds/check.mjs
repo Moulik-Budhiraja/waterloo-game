@@ -1,3 +1,4 @@
+import {coverage} from './coverage.mjs'
 import {replay} from './replay.mjs'
 import assert from 'node:assert/strict'
 // Run with Node 24 from the checkout root, passing an external directory.
@@ -30,7 +31,8 @@ await withViewBuild(out,async root=>{
     browser=await chromium.launch({...engine,headless:true,timeout:120000,
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const motion=process.argv.includes('--motion')
-    for(const mode of motion?['slide','rollWide','rollNormal','transfer','mute','continuous','recover']:['glass','sheet','pipe','edge','retry','coffee']){
+    const m3=process.argv.includes('--coverage')
+    for(const mode of m3?(process.argv.slice(4).length?process.argv.slice(4):['throw','silent','ports','examples','burst','matrix','costOff','costOn']):motion?['slide','rollWide','rollNormal','transfer','mute','continuous','recover']:['glass','sheet','pipe','edge','retry','coffee']){
       console.log(mode)
       const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
       page.on('pageerror',e=>console.error(e.message))
@@ -46,6 +48,11 @@ await withViewBuild(out,async root=>{
       await page.click('#audio')
       await page.waitForFunction(()=>walk.sound.engine?.active&&walk.sound.engine.ctx.state==='running')
       await page.evaluate(()=>walk.sound.engine.ready)
+      if(m3){
+        await coverage(page,mode,out,result)
+        writeFileSync(resolve(out,'coverage.json'),JSON.stringify(result,null,2))
+        await page.close();continue
+      }
       if(motion){await replay(page,mode,out,result);await page.close();continue}
       const data=await page.evaluate(async mode=>{
         const lab=walk.impactLab,l=walk.bodyLab,audio=walk.sound.service

@@ -8,14 +8,13 @@ export default {
   setup(ctx){
     const audio=ctx.get<import('../audio-system/index.ts').AudioService>('audio-system')
     const service=new MaterialImpacts(audio,ctx.get('sound-asset-pipeline'),
-      ()=>ctx.sound.engine?.ctx.currentTime??0,ctx.city.damage)
+      ()=>ctx.sound.engine?.ctx.currentTime??0,()=>ctx.city.damage)
     ctx.onCleanup(()=>service.dispose())
     const connect=()=>service.connect(ctx.get<PhysicsService>('physics-and-ragdoll'))
     connect()
-    if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa'))
-      install(ctx,service)
+    const lab=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')?install(ctx,service):undefined
     return {service,update({dt}){
-      if(dt>0&&!ctx.signal.aborted){connect();service.flush()}
+      if(dt>0&&!lab?.disconnected&&!ctx.signal.aborted){connect();service.flush()}
     }}
   }
 } satisfies Thing

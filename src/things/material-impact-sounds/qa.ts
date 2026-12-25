@@ -2,7 +2,8 @@ import type {Context} from '../feature-modules/index.ts'
 import {labs} from '../physics-and-ragdoll/lab.ts'
 import type {MaterialImpacts,Decision,Face} from './index.ts'
 import {sustain} from './motion.ts'
-import {rows,play} from './bank.ts'
+import {Variations} from '../sound-asset-pipeline/variations.ts'
+import {rows,play,bytes} from './bank.ts'
 
 export const impactLabs=new WeakMap<Context['physics'],ReturnType<typeof install>>()
 export function install(ctx:Context,service:MaterialImpacts){
@@ -11,11 +12,16 @@ export function install(ctx:Context,service:MaterialImpacts){
   let serial=0,now=0
   ctx.onCleanup(service.observe(e=>{if(events.length<2048)events.push(e)}))
   const lab={
+    service,rows,variations:()=>new Variations(),
+    bytes:()=>ctx.sound.engine?bytes(ctx.sound.engine.ctx):0,
+    disconnected:false,
+    disconnect(){lab.disconnected=true;service.disconnect()},
     async reset(mode:'A'|'empty'|'S'|'R',seed=138,pair?:[Face,Face]){
       const origin=await body.reset('F',seed)
       await (window as unknown as {__take:{drain():Promise<void>}}).__take.drain()
       ctx.signal.throwIfAborted()
       if(!body.ready||!ctx.player.grounded||body.tick)throw Error('Field unavailable')
+      lab.disconnected=false
       service.connect(body.service,seed)
       serial=now=events.length=0
       body.service.surface('hard','hard',{friction:0,restitution:mode==='A'?.5:0})

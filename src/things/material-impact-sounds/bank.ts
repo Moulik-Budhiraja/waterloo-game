@@ -18,6 +18,7 @@ export function validate(){
   }
 }
 const banks=new WeakMap<BaseAudioContext,Map<number,AudioBuffer>>()
+export const bytes=(c:BaseAudioContext)=>(banks.get(c)?.size??0)*96000*4
 export function clear(c:BaseAudioContext){banks.delete(c)}
 export function driver(c:BaseAudioContext,seed:number){
   let bank=banks.get(c)

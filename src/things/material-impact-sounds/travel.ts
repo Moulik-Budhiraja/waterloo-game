@@ -42,6 +42,10 @@ export class Travel{
     if(!f)this.pending.set(step,f={parts:new Map(),ends:[]})
     return f
   }
+  cancel(parent:string){
+    for(const f of this.pending.values())for(const [key,row] of f.parts)
+      if(row.parent===parent)f.parts.delete(key)
+  }
   add(row:Sample){
     const parts=this.frame(row.step).parts
     const key=JSON.stringify([row.parent,row.handles?.map(id),row.parts])

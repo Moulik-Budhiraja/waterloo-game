@@ -1,3 +1,5 @@
+import {registration,name,type ImpactPort} from './ports.ts'
+export type {ImpactPort,Contact,Notice} from './ports.ts'
 import {sustain,rates,validateMotion} from './motion.ts'
 import {Travel,type Moving,type Sample,type Track} from './travel.ts'
 import {transfer,type AudioService,type Handle as Voice,type Cue,type Point} from '../audio-system/index.ts'
@@ -19,11 +21,18 @@ const ground:Record<string,Face>={
 }
 export function material(raw:string,part:string,who:string):Face|undefined{
   if(Object.hasOwn(rows,raw))return raw as Face
-  if(/glass|pane\b|windscreen|screen/.test(part))return 'glass'
+  if(/glass|pane\b|windscreen|screen/i.test(part))return 'glass'
   if(who==='cars'&&/hood|chassis|panel/.test(part))return 'sheet'
   if(who==='throws')return 'paper'
-  if(/rail|post|frame/.test(part))return 'pipe'
-  const [,base,snow,ice]=/^(.*?)(?:-snow-(\d+)-ice-(\d+))?$/.exec(raw.replace(/^ground-/,''))!
+  const object=(who+' '+part).toLowerCase()
+  if(/\b(sole|tyre|tire)\b/.test(object))return 'rubber'
+  if(/\b(phone|phones|bin|bins)\b/.test(object))return 'plastic'
+  if(/\bbottles?\b/.test(object))return 'glass'
+  if(/\b(clothing|cloth|flesh)\b/.test(object))return 'fabric'
+  if(/\b(carton|corrugated)\b/.test(object))return 'cardboard'
+  if(/\btimber\b/.test(object))return 'wood'
+  if(/\b(rail|railing|post|frame)\b/.test(object))return 'pipe'
+  const [,base,snow,ice]=/^([\s\S]*?)(?:-snow-(\d+)-ice-(\d+))?$/.exec(raw.replace(/^ground-/,''))!
   if(+ice>=5)return 'ceramic'
   if(+snow>=5)return 'soil'
   if(Object.hasOwn(rows,base))return base as Face
@@ -34,7 +43,7 @@ export function strength(c:number,E:number){
   const logMass=1+Math.log2(E)-2*Math.log2(c)
   return {gain:Math.min(1,(E/64)**.25),firm:E>=4,pitch:2**(-Math.max(-2,Math.min(6,logMass))/12)}
 }
-export type Hit={key:string,actor:string,time:number,point:Point,pair:readonly [Face,Face],player:boolean,
+export type Hit={key:string,actor:string,owner?:string,level?:number,time:number,point:Point,pair:readonly [Face,Face],player:boolean,
   closing:number,energy:number,parts?:string[],raw?:string[],pointSpeeds?:boolean,group?:string,fail?:boolean,
   handles?:Handle[],inferred?:boolean[],step?:number,impulse?:number,normal?:Vec}
 type Shot=Hit&Strike&{gain:number}
@@ -44,28 +53,61 @@ export type Decision=Readonly<Hit&Partial<Shot>&{phase:'resolved'|'suppressed'|'
 const faceKey=(h:Handle,p:string)=>JSON.stringify([h.owner,h.id,h.generation,p])
 
 export class MaterialImpacts {
+  private fractures?: (receipt:string)=>void
+  private forwarded=new Set<string>()
+  onFracture(fn:(receipt:string)=>void){
+    if(this.fractures||this.stopped)return
+    this.fractures=fn
+    return ()=>{if(this.fractures===fn)this.fractures=undefined}
+  }
+  // A false result leaves the window owner's local break cue in charge.
+  fracture(receipt:string){
+    if(!name(receipt)||!this.fractures)return false
+    if(this.forwarded.has(receipt))return true
+    this.forwarded.add(receipt)
+    try{this.fractures(receipt);return true}
+    catch{this.forwarded.delete(receipt);return false}
+  }
+  private ports=new Map<string,ImpactPort>()
+  private token=0
+  register(owner:string,generation:number){
+    if(!this.solver||!name(owner)||!Number.isSafeInteger(generation)||generation<0)return
+    const id=JSON.stringify([owner,generation])
+    if(this.ports.has(id))return
+    const port=registration(this,owner,generation,++this.token,()=>this.ports.delete(id))
+    this.ports.set(id,port)
+    return port
+  }
   private travel=new Travel()
   private solver?:PhysicsService
   private generation=0
   private off:(()=>void)[]=[]
   private receipts=new Set<string>()
+  private deferred:(()=>void)[]=[]
+  private dispatching=false
+  submitContact(commit:()=>void){
+    if(this.dispatching)this.deferred.push(commit)
+    else commit()
+  }
   private queue:Hit[]=[]
   private live=new Map<string,Entry>()
   private observers=new Set<(e:Decision)=>void>()
-  private bindings=new Map<string,{revision:number,face:Face}>()
+  private bindings=new Map<string,{revision:number,face:Face,substrate?:Face}>()
   private audio:AudioService
   private assets:SoundAssets
   private clock:()=>number
-  private damage?:DamageModel
+  private damage?:DamageModel|(()=>DamageModel|undefined)
   private context?:AudioContext
   private seed=0
   private stopped=false
-  constructor(audio:AudioService,assets:SoundAssets,clock:()=>number,damage?:DamageModel){
+  constructor(audio:AudioService,assets:SoundAssets,clock:()=>number,damage?:DamageModel|(()=>DamageModel|undefined)){
     validate();validateMotion()
     this.audio=audio;this.assets=assets;this.clock=clock;this.damage=damage
   }
-  bind(h:Handle,part:string,revision:number,face:Face){
-    const key=faceKey(h,part),record={revision,face}
+  bind(h:Handle,part:string,revision:number,face:Face,substrate?:Face){
+    if(!this.solver||!name(h?.owner)||!name(h.id)||!Number.isSafeInteger(h.generation)||!name(part)||
+      substrate!==undefined&&!Object.hasOwn(rows,substrate))return
+    const key=faceKey(h,part),record={revision,face,substrate}
     if(!part||!Number.isSafeInteger(revision)||revision<1||!Object.hasOwn(rows,face)||
       (this.bindings.get(key)?.revision??0)>=revision)return
     this.bindings.set(key,record)
@@ -73,10 +115,17 @@ export class MaterialImpacts {
   }
   resolve(h:Handle,part:string,point:Vec,raw:string){
     const binding=this.bindings.get(faceKey(h,part))
-    if(binding)return Object.freeze({material:binding.face,source:'binding',inferred:false})
+    if(binding){
+      const revision=this.solver?.read?.(h)?.revision
+      if(revision===undefined||revision<=binding.revision)
+        return Object.freeze({material:binding.face,source:'binding',inferred:false})
+      if(revision>binding.revision&&binding.substrate&&raw===binding.substrate)
+        return Object.freeze({material:binding.substrate,source:'substrate',inferred:false})
+    }
     if(Object.hasOwn(rows,raw))return Object.freeze({material:raw as Face,source:'physical',inferred:false})
-    const surface=this.damage?.surface(h,part,point)
-    const profile=surface&&this.damage?.readPart(surface.key)?.profile
+    const damage=typeof this.damage==='function'?this.damage():this.damage
+    const surface=damage?.surface(h,part,point)
+    const profile=surface&&damage?.readPart(surface.key)?.profile
     const face=material(profile??raw,part,h.owner)??material(raw,part,h.owner)
     return Object.freeze({material:face??'concrete',source:profile?'damage':face?'mapping':'fallback',inferred:!profile,raw,part,owner:h.owner})
   }
@@ -121,8 +170,9 @@ export class MaterialImpacts {
     const parts=e.contacts?.reduce<typeof e.contacts[number]|undefined>((a,b)=>a&&a.closing>b.closing?a:b,undefined)?.parts??e.parts?.[0]
     if(!parts)return
     const handles=[e.a,e.b],states=handles.map(h=>s.read(h))
-    const rig=handles.findIndex(h=>h.owner.startsWith('rig/'))
-    if(rig>=0&&handles[1-rig].id===handles[rig].id&&handles[1-rig].owner.startsWith('rig/'))return
+    const actor=(h:Handle)=>h.owner.startsWith('rig/')||h.owner==='throw-target'
+    const rig=handles.findIndex(actor)
+    if(rig>=0&&handles[1-rig].id===handles[rig].id&&actor(handles[1-rig]))return
     const speed=e.incoming.map(v=>Math.hypot(...v))
     const [a,b]=states.map(v=>free(v?.mode))
     const i=a!==b?Number(b):speed[0]!==speed[1]?Number(speed[1]>speed[0]):
@@ -149,6 +199,9 @@ export class MaterialImpacts {
   }
   endMotion(parent:string,time:number){
     const t=this.travel.active.get(parent)
+    if(time===Infinity&&t)time=t.shot.time
+    if(t&&time<t.shot.time)return false
+    this.travel.cancel(parent)
     if(!t||t.shot.handles||!Number.isFinite(time)||time<t.shot.time)return false
     this.travel.active.delete(parent)
     this.emit({...t.shot,time},'ended','removed',this.live.get(t.shot.key))
@@ -194,17 +247,26 @@ export class MaterialImpacts {
     }
   }
   flush(){
+    if(this.dispatching)return
+    this.dispatching=true
+    try{
+      for(const commit of this.deferred.splice(0))commit()
+      this.dispatch()
+    }finally{this.dispatching=false}
+  }
+  private dispatch(){
+    const batch=this.queue.splice(0)
     this.sweep()
     const now=this.clock()
     if(this.solver)this.travel.flush(this.solver,now,this.generation,(shot,end)=>
       this.emit(shot,end?'ended':'resolved',end,this.live.get(shot.key)))
-    if(!this.queue.length&&!this.travel.active.size){
+    if(!batch.length&&!this.travel.active.size){
       if(this.live.size)this.audio.batchLevels(()=>{
         for(const e of this.live.values())if(e.track||!transfer(this.audio.pose,e.shot.point).gain)this.remove(e)
       })
       return
     }
-    const batch=this.queue.splice(0),shots:Shot[]=[],groups=new Map<string,Shot>()
+    const shots:Shot[]=[],groups=new Map<string,Shot>()
     for(const hit of batch){
       const scale=strength(hit.closing,hit.energy)
       if(!scale||![hit.time,hit.point.x,hit.point.y,hit.point.z].every(Number.isFinite)){
@@ -248,13 +310,18 @@ export class MaterialImpacts {
   }
   private detach(){
     this.generation++
+    this.fractures=undefined;this.forwarded.clear()
+    this.solver=undefined
+    for(const port of this.ports.values())port.dispose()
     for(const off of this.off.splice(0))off()
     for(const e of this.live.values())this.remove(e)
-    this.travel=new Travel();this.queue=[];this.receipts.clear();this.bindings.clear()
+    this.travel=new Travel();this.queue=[];this.deferred=[];this.receipts.clear();this.bindings.clear()
     if(this.context)clear(this.context)
     this.context=undefined;this.solver=undefined
   }
   dispose(){this.stopped=true;this.detach();this.observers.clear()}
+  disconnect(){this.detach()}
+  get voices(){return this.live.size}
   get epoch(){return this.generation}
 }
 
