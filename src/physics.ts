@@ -99,10 +99,10 @@ export class Bounds {
     return this.line([x,z],[x,z],r,base,base+height,camera)
   }
   // The camera arm passes slender stems. 'stem' tests for those alone.
-  blocked(x:number,y:number,z:number,r:number,h:number,camera:boolean|'arm'|'stem'=false,skipTraffic=false){
+  blocked(x:number,y:number,z:number,r:number,h:number,camera:boolean|'arm'|'stem'=false,skipTraffic=false,terminal?:Barrier){
     const set=this.grid.at(x,z)
     if(set)for(const w of set){
-      if(w.breached||skipTraffic&&w.traffic||y>w.top||y+h<w.base||camera&&!w.camera||camera==='arm'&&w.slender||camera==='stem'&&!w.slender)continue
+      if(w===terminal||w.breached||skipTraffic&&w.traffic||y>w.top||y+h<w.base||camera&&!w.camera||camera==='arm'&&w.slender||camera==='stem'&&!w.slender)continue
       if(distSq(x,z,w.a,w.b)<(w.r+r)**2)return true
     }
     return false
@@ -376,8 +376,8 @@ export class Physics {
     if(faces)for(const face of faces)y=Math.max(y,face(x,z))
     return parkFloor(x,z,y+this.elevation,this.walkY)
   }
-  blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false){
-    return !!this.homeDoors?.blocked(x,y,z,r,h,camera)||!!this.movingDoors?.blocked(x,y,z,r,h,camera)||!!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.coach.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
+  blocked(x:number,y:number,z:number,r=.29,h=1.74,camera:boolean|'arm'=false,skipTraffic=false,terminal?:Barrier){
+    return !!this.homeDoors?.blocked(x,y,z,r,h,camera)||!!this.movingDoors?.blocked(x,y,z,r,h,camera)||!!this.closure?.blocked(x,y,z,r,h,camera)||this.parcels.blocked(x,y,z,r,h,camera)||this.walls.blocked(x,y,z,r,h,camera)||this.furniture.blocked(x,y,z,r,h,camera)||this.coach.blocked(x,y,z,r,h,camera)||this.outdoor.blocked(x,y,z,r,h,camera,false,terminal)||this.vehicles.blocked(x,y,z,r,h,camera,skipTraffic)
   }
   move(x:number,z:number,y:number,dx:number,dz:number,swim=false) {
     let px=x+dx,pz=z+dz

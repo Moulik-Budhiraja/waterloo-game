@@ -1,3 +1,4 @@
+import {boards} from './things/sit-anywhere/bench.ts'
 import {edited} from './things/traversal-markup/bridge.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -153,7 +154,16 @@ export class ArtsFurniture{
     // of a backrest for the pack, and back from a table edge for the hands.
     if(model!=='Table')for(const k of places){
       const [a,c]=local(x,z,yaw,k,model==='Backed'?.165:beside?-.125:0)
-      item.seats.push(this.site.seat(a,y+X.y/Math.hypot(X.x,X.z)*k,c,yaw))
+      const seat=this.site.seat(a,y+X.y/Math.hypot(X.x,X.z)*k,c,yaw)
+      item.seats.push(seat)
+      if(!beside)boards.set(seat,()=>{
+        const hip=this.surface(item.id,k,model==='Backed'?.165:0)
+        // Only the front of the full-height walking proxy is empty above
+        // the timber. The rear rail, sides and every other piece remain solid.
+        const terminal=model==='Backed'?item.barriers.find(({a,b})=>
+          [a,b].every(([u,v])=>(u-x)*Math.sin(yaw)+(v-z)*Math.cos(yaw)>d/2-.001)):undefined
+        if(hip)return {hip,terminal,timber:true,lip:d/2-(model==='Backed'?.165:0)}
+      })
     }
     this.items.push(item)
   }

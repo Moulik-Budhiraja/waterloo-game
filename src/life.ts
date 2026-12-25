@@ -74,6 +74,7 @@ export class Life{
   counterLabel?:(q:ActionPoint)=>string|Caption & {order?:boolean,relief?:boolean}|undefined
   refill?:()=>boolean
   charge?:(type:NonNullable<ActionPoint['product']>,point:ActionPoint)=>boolean
+  bench?:import('./things/sit-anywhere/thing.ts').Bench
   seat?:Seat
   ride?:Activity
   motion?:Gesture
@@ -88,6 +89,7 @@ export class Life{
   reading?:Reading
   private volume?:PocketBook
   reset(){
+    this.bench?.reset()
     this.finishPortion=undefined;this.checkPortion=undefined;this.portionReceipt=undefined
     this.stopTap()
     this.stopFold()
@@ -141,6 +143,7 @@ export class Life{
     return true
   }
   step(dt:number,p:Walker,input:Input,cam:Chase,phys:Physics,walk?:(dt:number,input:Input,yaw:number)=>void){
+    if(this.bench?.step(dt,input))return
     const slide=this.seat?.point.slide
     if(slide){
       // Advance along the chute even if the walk key is still held.
@@ -250,7 +253,7 @@ export class Life{
     }
     if(aim&&this.seat)return
     const consume=this.product&&(!this.canConsume||this.canConsume())?{...action(this.product==='drink'||this.product==='coffee'||this.product==='tea'?'interaction.action.sip':'interaction.action.bite'),consume:true}:book?{...action('interaction.action.read'),read:true}:undefined
-    if(this.seat)return consume||action('interaction.action.stand')
+    if(this.seat)return (!this.bench?.key&&consume)||action('interaction.action.stand')
     const phys=rooms.phys
     if(phys.passage||phys.riding&&!this.ride)return aim?undefined:consume
     const reachable=(q:{x:number,z:number,y:number},radius:number)=>

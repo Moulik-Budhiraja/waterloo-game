@@ -1,3 +1,4 @@
+import {board} from './things/sit-anywhere/bench.ts'
 import {planting} from './west-gardens.ts'
 import {clippedShrubs} from './park-planting.ts'
 import type {CampusProps} from './site.ts'
@@ -81,7 +82,8 @@ export function quadWalls(m:Batch,phy:Physics,site?:Activity){
         for(let t=0;t<Math.floor(pitch/1.215);t++){
           const b=(t-(Math.floor(pitch/1.215)-1)/2)*1.215
           const [px,pz]=local(p,q,r,c+b,0)
-          site?.seat(px,h-.437,pz,r)
+          const seat=site?.seat(px,h-.437,pz,r)
+          if(seat&&i<2&&Math.abs(b)+.12<=pitch*.681/2)board(seat,d,h-.036+.061/2)
         }
       }
     })

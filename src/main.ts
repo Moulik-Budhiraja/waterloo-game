@@ -1,3 +1,4 @@
+import {boards} from './things/sit-anywhere/bench.ts'
 import {admissions} from './things/smart-object-actions/city.ts'
 import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
 import {smartCourts} from './things/smart-object-actions/thing.ts'
@@ -380,7 +381,7 @@ async function start(){
       life.product?{owner:'life',id:life.product,kind:'food',hands:life.hands.plate?2:1}:
       life.reading?{owner:'life',id:String(life.reading.id),kind:'reading',hands:1}:
       account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:undefined)
-    reconcile(a,support,support?.seat??(chair?[chair.x,chair.y,chair.z].join('/'):undefined),hands,{
+    reconcile(a,support,support?.seat??life.bench?.key??(chair?[chair.x,chair.y,chair.z].join('/'):undefined),hands,{
       duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:city.out,
       moving:!!(drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
       working:!!account.work,wanted:response.active?.state==='follow',sliding:!!chair?.slide,equipped:!!life.product
@@ -440,6 +441,8 @@ async function start(){
     if(!a||!life.permits())return false
     const intent=q.consume?'use':h.winner.verb==='stand'?'stand':q.point?.seat!==undefined&&!q.perform?'sit':undefined
     const target=q.consume?'gesture':h.winner.key
+    const bench=life.bench?.use(q,h)
+    if(bench!==undefined)return bench
     const result=restWorlds.get(life)?.use(q,h,q.point?pointKey(q.point,q.scope):'')
     if(result!==undefined)return result
     if(!intent)return life.execute(p,chase,rooms,site,crowd,sound,q)
@@ -575,6 +578,7 @@ async function start(){
           Object.assign(q,caption(price))
         }
         const o=choice(q,!!aim,h=>use(q,h),!!life.seat,life.gesture==='folding')
+        if(o.verb==='stand'&&life.bench?.key)o.context.target=life.bench.key
         const reach=reaches.get(p)
         if(reach)reach.decorate(o,q.point)
         else if(q.point&&reachParts.has(q.point))o.eligible=()=>false
@@ -589,7 +593,7 @@ async function start(){
           o.continuation=true
         }
         if(q.consume)o.context.target='gesture'
-        if(o.space&&q.point?.seat!==undefined)o.space.terminal=chairBack(phys,q.point)
+        if(o.space&&q.point?.seat!==undefined)o.space.terminal=boards.get(q.point)?.()?.terminal??chairBack(phys,q.point)
         if(a&&['folding','reading'].includes(a.subtype!)){
           o.intent='cancel';o.context={owner:a.owner,token:a.token};o.continuation=true
         }
@@ -816,6 +820,7 @@ async function start(){
         const pose=controller?.presentation()??p
         if(!reaching&&!phys.bodies?.falls?.player)life.pose(pose,avatar,phys,chase)
         chase.tick(dt,pose,phys,false,false)
+        life.bench?.draw()
         finishPose(avatar,p.elapsed)
         controls.arbitration?.present(chase.bearing,host.ready)
         return
@@ -1060,6 +1065,7 @@ async function start(){
     finishResidents(avatar,p.elapsed)
     restWorlds.get(life)?.player.draw()
     restWorlds.get(life)?.work.player.draw()
+    life.bench?.draw()
     finishPose(avatar,p.elapsed)
     reach?.after()
     controls.arbitration?.present(chase.bearing,host.ready)
