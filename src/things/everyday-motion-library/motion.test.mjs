@@ -43,7 +43,7 @@ test('immutable sorted registry, monotone revisions and pinned playback',async()
   lib.dispose();assert(lease.closed)
 })
 test('descriptors, malformed files, segment scale and coalesced abort races',async()=>{
-  const selected=(months,width)=>selectMotion({id:'person',slot:0,months,width,height:1.5}).key?.split('/')[2]
+  const selected=(months,width)=>{const a=selectMotion({id:'person',slot:0,months,width,height:1.5});a.release?.();return a.key?.split('/')[2]}
   assert.deepEqual([0,215,216,779,780].map(a=>selected(a,.3).split('-')[0]),['youth','youth','adult','adult','older'])
   assert.deepEqual([.285,.30,.36].map(w=>selected(300,w).split('-')[1]),['narrow','regular','broad'])
   assert.equal(selected(-1,.3),undefined);assert.equal(selected(1,1.5),undefined)

@@ -38,24 +38,28 @@ export function poses(e,h,scale=1,full=false){
   const bounds=new Box3(),frames=[]
   let error=0,angle=0
   try{
-    for(const t of full?[...new Set([...times,e.variant.peak,...Array.from({length:Math.round(duration*100)+1},(_,i)=>i/100)])].sort((a,b)=>a-b):times){
+    const samples=full?[...new Set([...times,...r.markers.map(m=>m.time),e.variant.peak,...Array.from({length:Math.round(duration*100)+1},(_,i)=>i/100)])].sort((a,b)=>a-b):times
+    for(const elapsed of full?[...samples,...samples.slice(1).map(t=>t+duration)]:samples){
+      const t=elapsed>duration?elapsed-duration:elapsed
       layer.targets=targets(t)
-      applyLayers(h,t);fitLayers(h,t)
+      applyLayers(h,elapsed);fitLayers(h,elapsed)
       if(layer.ended)throw Error([e.row.key,h.id,t,layer.results.map(a=>a.status)].join(' '))
       h.model.updateMatrixWorld(true)
       const pose={}
       for(const [n,b] of Object.entries(h.bones)){
-        bounds.expandByPoint(new V().setFromMatrixPosition(b.matrixWorld))
+        if(elapsed<=duration)bounds.expandByPoint(new V().setFromMatrixPosition(b.matrixWorld))
         pose[n]=b.matrixWorld.toArray()
         if(t===0||t===duration)assert(first[n].elements.every((x,i)=>Math.abs(x-pose[n][i])<1e-5))
       }
       for(const c of layer.results){
         assert(c.status==='fit')
+        assert(c.position<=.005&&c.angle<=.05236)
+        if(elapsed>duration)continue
         error=Math.max(error,c.position);angle=Math.max(angle,c.angle)
       }
       assert(h.bones.ForeL.matrixWorld.elements[12]<h.bones.ForeR.matrixWorld.elements[12])
       assert(h.bones.HandL.matrixWorld.elements[12]<h.bones.HandR.matrixWorld.elements[12])
-      if(times.includes(t))frames.push({t,pose,contacts:layer.results.map(c=>[c.side,c.status,c.position,c.angle])})
+      if(elapsed<=duration&&times.includes(t))frames.push({t,pose,contacts:layer.results.map(c=>[c.side,c.status,c.position,c.angle])})
     }
     const effort=sample(r.effort??.2),prep=sample(e.variant.peak)
     const near=(a,b)=>assert(Math.abs(a-b)<.00001)

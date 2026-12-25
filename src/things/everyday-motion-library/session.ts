@@ -1,29 +1,21 @@
 import {Quaternion,Vector3} from 'three'
-import {listMotions,type Lease} from './index.ts'
-import {masks,pairBodies,smoothWeight,type Request,type Layer,playLayer,setTargets,stopLayer,stableSeed} from '../character-animation/layers.ts'
+import {type Lease} from './index.ts'
+import {masks,pairBodies,smoothWeight,type Request,type Layer,playLayer,setTargets,stopLayer} from '../character-animation/layers.ts'
 import {subscribeBody,type Body,type Marker} from '../character-animation/rig.ts'
 import {fitContact,type Target} from '../character-animation/hands.ts'
 
-export function selectMotion({id,months=300,width,height,family='typing',role=family==='hug'?'lead':'solo',slot=stableSeed(family,id)%128}:{
-  id:string,family?:string,role?:string,months?:number,width?:number,height?:number,slot?:number}){
-  const w=Math.round((width??0)*1e6),h=Math.round((height??0)*1e6)
-  const inferred=width===undefined&&height===undefined
-  if(!id||!Number.isSafeInteger(months)||months<0||!Number.isInteger(slot)||slot<0||slot>=128||
-      !inferred&&!(w>0&&w<h&&Number.isSafeInteger(h)))return {refusal:'invalid'}
-  const age=months<216?'youth':months<780?'adult':'older'
-  const build=inferred?'regular':w*100<h*20?'narrow':w*100<h*24?'regular':'broad'
-  const key='everyday-motion-library/'+family+'/'+age+'-'+build+'-'+'abcd'[slot%4]+'/'+role
-  return listMotions(row=>row.key===key).length?{key,slot,inferred}:{refusal:'missing'}
-}
+import {sampler,type Allocation} from './rhythm.ts'
+export {selectMotion,selectBatch} from './rhythm.ts'
 export type Owner={body:Body,token:string,start:number,ready:boolean,eligible:boolean,revision:number,
   targets:(t:number)=>Target[],pose:(time:number)=>void,signal:AbortSignal,enter?:boolean,
-  bodyRevision?:number,slot?:number,gazeOwned?:boolean,partner?:{lease:Lease,owner:Owner}}
+  allocation?:Allocation,rebind?:boolean,bodyRevision?:number,slot?:number,gazeOwned?:boolean,partner?:{lease:Lease,owner:Owner}}
 type Event=Marker & {key:string,role:string,revision:number,errors:number[][]}
 type Track={owner:Owner,lease:Lease,layer:Layer,revision:number,identity:string}
 export type Session={owner:Owner,lease:Lease,layer:Layer,tracks:Track[],time:number,start:number,
   closed:boolean,exiting:boolean,confirmed:boolean,listeners:Set<(e:Event)=>void>,off:(()=>void)[],silent:boolean}
 const reserved=new WeakMap<Body,Session>()
 const active=new Set<Session>()
+const assigned=new WeakSet<Allocation>()
 export function disposeSessions(){
   for(const s of active)stopMotion(s,'release')
 }
@@ -76,6 +68,11 @@ function finish(s:Session,cause:string){
   if(s.closed)return false
   s.closed=true
   active.delete(s)
+  if(s.owner.allocation){
+    assigned.delete(s.owner.allocation)
+    if(cause==='stream')s.silent=true
+    else s.owner.allocation.release()
+  }
   for(const off of s.off)off()
   for(const a of s.tracks){
     stopLayer(a.layer,cause,s.time)
@@ -103,22 +100,26 @@ export function startMotion(l:Lease,owner:Owner){
   const r=l.asset.motion.recipe,pair=owner.partner
   if(!!r.roles!==!!pair||pair&&(pair.lease.asset!==l.asset||pair.lease.row.variant!==l.row.variant||
     l.row.role!=='lead'||pair.lease.row.role!=='reply'||pair.owner.start!==owner.start))return {refusal:'invalid partner'} as const
+  const allocation=owner.allocation
+  if(allocation&&assigned.has(allocation))return {refusal:'busy'} as const
+  if(allocation&&(allocation.closed||allocation.key!==l.row.key||allocation.revision!==l.row.revision||
+    (pair||owner.enter)&&allocation.phase))return {refusal:'stale'} as const
   const participants=[{lease:l,owner},...pair?[pair]:[]]
   const entry=!pair&&owner.enter ? .2 : 0,start=owner.start+entry
   const requests:Request[]=[]
   for(const [i,{owner:o,lease}] of participants.entries()){
     if(reserved.has(o.body))return {refusal:'busy'} as const
     if(!o.eligible||!o.ready||!o.token||!Number.isFinite(o.start)||o.signal.aborted||lease.closed||o.body.released)return {refusal:'refused'} as const
-    const targets=frames(lease,o,0)
+    const targets=frames(lease,o,(allocation?.phase??0)*lease.row.duration)
     if(!targets)return {refusal:'invalid targets'} as const
     const refusal=preflight(o.body,targets)
     if(refusal)return {refusal} as const
-    const sample=lease.compile(o.body)
+    const {sample}=sampler(lease,o.body,allocation,entry)
     const mask={...masks.upper}
     if(o.gazeOwned)delete mask.Head
     requests.push({token:o.token,start:o.start,rate:1,kind:pair?'paired':r.family==='typing'?'gesture':'held',mask,
-      loop:!pair&&!entry,targets,envelope:pair?t=>approach(t,r.weights![i]):entry?t=>smoothWeight(t/entry):undefined,
-      clip:{duration:entry?Number.MAX_SAFE_INTEGER:lease.row.duration,sample:entry?t=>sample(Math.max(0,t-entry)%lease.row.duration):sample}})
+      loop:!pair&&!entry&&!allocation,targets,envelope:pair?t=>approach(t,r.weights![i]):entry?t=>smoothWeight(t/entry):undefined,
+      clip:{duration:entry||allocation&&!pair?Number.MAX_SAFE_INTEGER:lease.row.duration,sample}})
   }
   const layers=pair?pairBodies(owner.body,pair.owner.body,[requests[0],requests[1]]):[playLayer(owner.body,requests[0]).layer]
   if(!layers?.[0])return {refusal:'occupied'} as const
@@ -126,6 +127,7 @@ export function startMotion(l:Lease,owner:Owner){
   const session:Session={tracks,layer:layers[0],owner,lease:l,listeners:new Set(),time:owner.start,start,
     closed:false,exiting:false,confirmed:false,off:[],silent:false}
   active.add(session)
+  if(allocation)assigned.add(allocation)
   for(const a of tracks){reserved.set(a.owner.body,session);watch(session,a)}
   return {session} as const
 }
@@ -158,12 +160,13 @@ export function updateMotion(s:Session,time:number){
   const end=us(time),from=us(s.time),period=Math.round(s.lease.row.duration*1e6)
   if(s.closed||!Number.isSafeInteger(end)||end<from)return false
   const r=s.lease.asset.motion.recipe
+  const rate=s.owner.allocation?.rate??1,offset=(s.owner.allocation?.phase??0)*period
   function step(at:number,marker='',cycle=0){
     s.time=at===end ? time : Math.round((s.start+at/1e6)*1e6)/1e6
-    const t=Math.max(0,r.loop?at%period:at)/1e6
+    const t=(r.loop?(Math.max(0,at)*rate+offset)%period:Math.max(0,at))/1e6
     for(const a of s.tracks){
       const o=a.owner
-      if(a.lease.closed||!o.eligible||!o.ready||o.body.released||o.revision!==a.revision){finish(s,'refused');return false}
+      if(s.owner.allocation?.closed||a.lease.closed||!o.eligible||!o.ready||o.body.released||o.revision!==a.revision){finish(s,'refused');return false}
       if(s.exiting)continue
       const next=frames(a.lease,o,t)
       if(!next||identity(next)!==a.identity||!setTargets(a.layer,next)){finish(s,'refused');return false}
@@ -183,9 +186,9 @@ export function updateMotion(s:Session,time:number){
   if(s.layer.sampled===undefined&&!s.exiting)for(const a of s.tracks){emit(s,a,'started');emit(s,a,'entry')}
   if(from<0&&end>0&&!step(0))return false
   let last=NaN
-  for(let i=Math.max(0,Math.floor(from/period));i<=(r.loop?Math.floor(end/period):0);i++)for(const m of r.markers){
-    const at=i*period+Math.round(m.time*1e6)
-    if(at>from&&at<=end){
+  for(let i=Math.max(0,Math.floor((from*rate+offset)/period)-1);i<=(r.loop?Math.floor((end*rate+offset)/period)+1:0);i++)for(const m of r.markers){
+    const at=Math.round((i*period+Math.round(m.time*1e6)-offset)/rate)
+    if(at>0&&at>from&&at<=end){
       if(!step(at,m.name,i))return false
       last=at
     }
@@ -193,13 +196,17 @@ export function updateMotion(s:Session,time:number){
   return last===end||step(end)
 }
 export function saveMotion(s:Session){
+  const a=s.owner.allocation,rate=a?.rate??1,phase=a?.phase??0
   return {key:s.lease.row.key,revision:s.lease.row.revision,elapsed:s.time-s.owner.start,start:s.owner.start,
-    cycle:Math.floor(Math.max(0,s.time-s.start)/s.lease.row.duration),cursor:s.layer.cursor,slot:s.owner.slot,rate:1,
+    cycle:Math.floor(Math.max(0,s.time-s.start)*rate/s.lease.row.duration+phase),cursor:s.layer.cursor,slot:a?.slot??s.owner.slot,block:a?.block,rate,phase,shift:a?.shift,
     exit:s.exiting?s.tracks.map(a=>Object.fromEntries(Object.entries(a.layer.clip.sample!(0)).map(([n,q])=>[n,q.toArray()]))):undefined,
     actors:s.tracks.map(a=>({id:a.owner.body.id,generation:a.owner.body.generation,seed:a.owner.body.seed,
       role:a.lease.row.role,token:a.owner.token,bodyRevision:a.owner.bodyRevision,identity:a.identity}))}
 }
 export function restoreMotion(record:{key:string,revision:number,elapsed:number}&Partial<ReturnType<typeof saveMotion>>,lease:Lease,owner:Owner){
+  const a=owner.allocation
+  if(record.block!==undefined&&(!a||record.slot!==a.slot||record.block!==a.block||record.rate!==a.rate||
+    record.phase!==a.phase||record.shift!==a.shift))return {refusal:'stale'}
   if(record.key!==lease.row.key||record.revision!==lease.row.revision||!(record.elapsed>=0&&Number.isFinite(record.elapsed))||
     record.start!==undefined&&record.start!==owner.start)return {refusal:'stale'}
   const result=startMotion(lease,owner)
@@ -207,6 +214,11 @@ export function restoreMotion(record:{key:string,revision:number,elapsed:number}
   const s=result.session
   s.silent=true
   const current=saveMotion(s)
+  if(owner.rebind&&record.actors&&a&&record.block!==undefined){
+    // A streamed skin has a fresh binding generation. Keep all owner,
+    // object and body revision checks, and never reuse the old lease.
+    current.actors.forEach((actor,i)=>{actor.generation=record.actors![i]?.generation})
+  }
   if(record.actors&&JSON.stringify(current.actors)!==JSON.stringify(record.actors)){
     finish(s,'stale');return {refusal:'stale'}
   }

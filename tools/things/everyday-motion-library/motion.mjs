@@ -1,3 +1,4 @@
+import {coverage} from './coverage.mjs'
 import fs from 'node:fs'
 import {execFileSync,spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -88,6 +89,7 @@ async function main(){
     const record={command,options,blender,platform:platform(),release:release(),arch:arch(),node:process.version,sources,results:{}}
     if(previous)assert.deepEqual(previous.sources,sources)
     const families=registrations()
+    if(command==='audit')record.coverage=coverage(families)
     assert(options.family==='all'||families.has(options.family),'unknown family')
     for(const id of [...families.keys()].sort()){
       if(options.family!=='all'&&options.family!==id)continue
@@ -136,10 +138,7 @@ async function main(){
         assert.deepEqual(read(installed+'/manifest.json'),JSON.parse(JSON.stringify(asset)))
         await checked(asset,installed)
         assert.deepEqual(fs.readdirSync(installed).sort(),[...Object.keys(asset.files),'manifest.json'].sort())
-        result.pending=fs.readdirSync('design/wishlist').filter(f=>f.endsWith('.json')).flatMap(f=>{
-          const a=read('design/wishlist/'+f)
-          return Array.isArray(a)?a.filter(x=>x.deps?.includes('everyday-motion-library')&&![...families.values()].includes('tools/things/'+x.id+'/'+id)).map(x=>x.id):[]
-        }).sort()
+        result.pending=record.coverage.pending
       }
       write(stage+'/'+id+'.json',asset)
       if(!previous&&(values.publish||command==='publish')){
