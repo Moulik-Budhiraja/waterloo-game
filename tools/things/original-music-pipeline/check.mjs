@@ -11,7 +11,9 @@ import {audit,verify} from '../sound-asset-pipeline/pack.mjs'
 import {sha} from '../sound-asset-pipeline/rights.mjs'
 import {exercise,faults} from './qa.mjs'
 
-assert.equal(process.argv[2],'1')
+import {control,scenarios} from './controls.mjs'
+const second=process.argv[2]==='2'
+assert(second||process.argv[2]==='1')
 const out=resolve(process.argv[3])
 assert(!(out+sep).startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -37,7 +39,7 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     browser=await chromium.launch({args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const scenario of ['speaker','outside','cancel',...Object.keys(faults)]){
+    for(const scenario of second?scenarios:['speaker','outside','cancel',...Object.keys(faults)]){
       await replay(scenario)
     }
     async function replay(scenario){
@@ -93,7 +95,9 @@ await withViewBuild(out,async root=>{
       const wide=await capture('')
       assert.equal(requests.length,0)
       const frames=[]
-      if(scenario==='speaker'){
+      if(second){
+        frames.push(scenario==='loops'?await (await import('./trial.mjs')).trial(page,folder):control(scenario))
+      }else if(scenario==='speaker'){
         await page.locator('#audio').hover()
         for(let i=0;i<=15;i++){
           if(i===1||i===8||i===13)await page.mouse.down()
