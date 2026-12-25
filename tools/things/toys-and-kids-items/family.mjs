@@ -18,8 +18,8 @@ const layout={stroller:['entry',-2,-1.6,Math.PI/2],scooter:['entry',2,-1.6,-Math
 const box=(x,y,z,w,h,d)=>new Box3(new Vector3(x-w/2,y-h/2,z-d/2),new Vector3(x+w/2,y+h/2,z+d/2))
 const route=box(0,1,0,.9,2,12)
 const sight=new Ray(new Vector3(0,1.1,2),new Vector3(0,-.6,-2).normalize())
-export function family(service,tidiness=.5,fault='',people=home.people){
- return service.propose({...home,people,tidiness},{draw:zero,slots:(r,key)=>{
+export function family(service,tidiness=.5,fault='',people=home.people,base=home){
+ return service.propose({...base,people,tidiness},{draw:zero,slots:(r,key)=>{
   if(!layout[key])return []
   const [zone,x,z,yaw=0]=layout[key]
   return [{key,zone,x,z,yaw,rank:0,path:1,route:true,rest:true,dry:true,approach:true,wall:key==='stroller'?1:0,
@@ -253,4 +253,62 @@ export async function breaking(service){
  check(!after.occupants.length&&!after.available.length&&after.grade===0&&replay.length===1&&exit.length===1,after)
  attached.release()
  return {events,exit,receipt,after}
+}
+
+export async function cities(service){
+ const {people,households}=await (await fetch('/assets/population.json')).json()
+ const residents=Object.groupBy(people,r=>r.household)
+ const homes=households.map(h=>({unit:String(h.home??'unlinked'),city:'unresolved',household:h.id,
+  occupied:true,tidiness:.5,people:residents[h.id].map(({id,age})=>({id,age}))}))
+ const before=service.inventory.byProvider(provider).length
+ const roster=homes.sort((a,b)=>a.household.localeCompare(b.household))
+ const queries=[0,.999].map((x,j)=>{
+  const run=list=>service.reconcile(list,()=>undefined,()=>x)
+  const all=run(roster),pieces=all.flatMap(h=>h.pieces)
+  check(JSON.stringify(all)===JSON.stringify(run([...roster].reverse())))
+  check(pieces.length===[4876,3808][j]&&pieces.every(p=>p.status==='unmet')&&all.every(h=>!h.pieces.length||h.unit==='unlinked'))
+  return {unmet:pieces.length,ids:pieces.map(r=>r.id).sort(),byRole:Object.fromEntries(Object.entries(Object.groupBy(pieces,r=>r.role)).map(([k,v])=>[k,v.length]))}
+ })
+ check(before===0&&service.inventory.byProvider(provider).length===0)
+ const cities=['Kitchener','Waterloo']
+ const sets=cities.map(city=>{
+  const base={...home,unit:city+'/1',household:city+'/H',city}
+  const people=home.people.map(r=>({...r,id:city+'/'+r.id}))
+  const plans=family(service,.5,'',people,base)
+  check(plans.length===17&&plans.every(r=>r.at)&&JSON.stringify(plans)===JSON.stringify(family(service,.5,'',people.reverse(),base)))
+  return plans
+ })
+ const {inventory:i,kids}=setup(),units=[],placements=[]
+ const well={...bin([760,240,360],5000,12),separate:true,rotations:[0]}
+ for(const [j,plans] of sets.entries()){
+  const city=cities[j]
+  for(const name of ['case','common/0'])units.push({key:city+name,owner:city+'/H',place:{...floor(-1.6,city),xyz:[-1.6,0,-1.4]},
+   def:{kind:'case',size:[800,600,400],mass:18000,bins:{bottom:well,top:well}}})
+  for(const r of plans){
+   const {x,y,z,zone,parent,yaw}=r.at
+   const p={...place(r.key,x),grants:rights.grants.map(g=>({...g,lender:r.owner})),owner:r.owner,place:{...floor(x,city),room:zone,xyz:[x,y,z],q:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)]}}
+   const def=service.catalogue(r.model)[r.style],unit=kids.registration(def,p)
+   if(parent)unit.place={parent:itemId(provider,city+parent),slot:r.at.bin,position:r.role}
+   else if(!j)placements.push([def,p])
+   units.push(unit)
+  }
+ }
+ i.register(provider,1,{units})
+ const ids=sets.flat().map(r=>r.id)
+ check(new Set(ids).size===34&&ids.every(id=>i.get(id)))
+ for(const ms of [100,400]){
+  const active=[]
+  for(const [d,p] of placements)active.push(await kids.attach(d,p,Promise.resolve(hooks(d))))
+  check(kids.audit('Kitchener').installed===placements.length,ms)
+  for(const h of active.reverse())h.release()
+  check(!kids.audit('Kitchener').installed)
+ }
+ const ball=sets[0].find(r=>r.role==='ball')
+ move(i,'P',{id:ball.id,kind:'move',place:{...floor(-1,'Waterloo'),room:'entry',xyz:[-1,0,-.6]}})
+ const store=disk('inventory-and-ownership',inventorySave)
+ store.save(i.save())
+ const restored=createInventory(store.load())
+ const counts=cities.map(city=>ids.filter(id=>restored.get(id).root.city===city).length)
+ check(counts[0]===16&&counts[1]===18&&restored.get(ball.id).owner===ball.owner&&restored.get(ball.id).place.xyz[0]===-1,counts)
+ return {roster,queries,sets,counts,ball:ball.id,installed:before}
 }

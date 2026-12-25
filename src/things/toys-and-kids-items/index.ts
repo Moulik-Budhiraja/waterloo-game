@@ -1,4 +1,4 @@
-import {propose,type Programme,type Context,provider} from './household.ts'
+import {reconcile,propose,type Programme,type Context,provider} from './household.ts'
 import {transfers} from './transfer.ts'
 import {itemId} from '../inventory-and-ownership/index.ts'
 import type {Placement,Providers} from '../furniture-asset-contract/index.ts'
@@ -125,6 +125,7 @@ export function collection(owner:Furniture,inventory:Inventory,signal:AbortSigna
   },
   attach,
   transfers:(activity:PlayerActivity)=>transfers(inventory,owner,activity,signal),
+  reconcile(homes:Programme[],context:(p:Programme)=>Context|undefined,draw:Context["draw"]){signal.throwIfAborted();return reconcile(rows,homes,context,draw)},
   propose(p:Programme,c:Context){signal.throwIfAborted();return propose(rows,p,c)},
   read(id:string,observer:string){
    if(!inventory.get(id)||!inventory.byProvider(provider).some(v=>v.id===id))return

@@ -99,3 +99,31 @@ export function propose(rows:Definition[],p:Programme,c:Context){
  }
  return freeze(plans)
 }
+
+// Include offscreen programmes. An address alone is never placement authority.
+export function reconcile(rows:Definition[],homes:Programme[],context:(p:Programme)=>Context|undefined,draw:Draw){
+ const units=new Map<string,Programme>()
+ for(const p of homes){
+  const id=JSON.stringify([p.city,p.unit,p.household])
+  const prior=units.get(id)
+  units.set(id,prior?{...prior,people:[...prior.people,...p.people]}:{...p})
+ }
+ const seen=new Set<string>()
+ return freeze([...units.entries()].sort(([a],[b])=>order({key:a},{key:b})).map(([,p])=>{
+  p.people=[...new Map(p.people.map(r=>[r.id,r])).values()].sort((a,b)=>order({key:a.id},{key:b.id}))
+  const c=context(p)
+  const requested=demand({...p,excluded:undefined},c?.draw??draw)
+  const fitted=new Map(c?propose(rows,p,c).map(r=>[r.key,r]):[])
+  const pieces=requested.map(r=>{
+   const plan=fitted.get(r.key)
+   const reason=plan?.reason??(p.excluded?.includes(r.key)?'excluded':p.issued||p.assigned?.[r.key]?'retained':'no programme')
+   const status=reason==='placed'?'fulfilled':reason==='excluded'||reason==='retained'?reason:'unmet'
+   if(status!=='excluded'){
+    if(seen.has(r.id))throw Error('Duplicate child stock '+r.id)
+    seen.add(r.id)
+   }
+   return {...(plan??r),reason,status}
+  })
+  return {city:p.city,unit:p.unit,household:p.household,joined:!!c,pieces}
+ }))
+}

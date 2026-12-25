@@ -48,3 +48,15 @@ test('seventh shared animal needs another bay',()=>{
  assert.equal(list.filter(r=>r.at).length,6)
  assert.equal(list.at(-1).reason,'slot')
 })
+import {cities} from './family.mjs'
+test('city demand, unload and durable cross-city transfer',async()=>{
+ globalThis.fetch=async file=>({ok:true,json:()=>read(file)})
+ try{await cities(service)}finally{globalThis.fetch=prior}
+})
+test('programme join preserves exclusions and offsite stock without duplication',()=>{
+ const key=demand(p,ctx.draw)[0].key
+ const run=h=>service.reconcile([h,h],()=>ctx,ctx.draw)[0].pieces.map(r=>r.status)
+ assert.deepEqual(run(p),['fulfilled'])
+ assert.deepEqual(run({...p,excluded:[key]}),['excluded'])
+ assert.deepEqual(run({...p,assigned:{[key]:'away'}}),['retained'])
+})

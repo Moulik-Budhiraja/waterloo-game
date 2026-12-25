@@ -1,12 +1,19 @@
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshStandardMaterial} from 'three'
-import {placements,ages,custody,breaking,family} from './family.mjs'
+import {placements,ages,custody,breaking,cities,family} from './family.mjs'
 import {finish} from '../../../src/things/toys-and-kids-items/render.ts'
 export async function trials(n,service){
  const stages=[]
  const stage=(name,zone,units,opts={})=>stages.push({name,zone,units:units.filter(r=>r.at&&(!r.at.zone||r.at.zone===zone)),...opts})
  let result
- if(n===2){
+ if(n===6){
+  result=await cities(service)
+  for(const [i,set] of result.sets.entries()){
+   for(const zone of ["bedroom","entry","lounge","dining"])stage("city"+i+zone,zone,set)
+   const moved=result.sets[0].find(r=>r.id===result.ball)
+   stage("reload"+i,"entry",i?[...set,{...moved,at:{...moved.at,x:-1}}]:set.filter(r=>r!==moved))
+  }
+ }else if(n===2){
   result=placements(service,await (await fetch('/assets/things/storage-and-shelving-home/catalogue.json')).json())
   for(const zone of ['bedroom','entry','dining','lounge'])stage(zone,zone,result.plans)
   for(const [name,rows] of Object.entries(result.variants))stage(name,name==='door'?'entry':['opaque','glass'].includes(name)?'lounge':'bedroom',rows)
@@ -64,7 +71,7 @@ export async function renderStage(s,{scene,student,service,materials,camera,norm
   if(s.loaded)for(let j=0;j<s.loaded;j++)entries.push({model:'block',style:0,palette:(3+j)%4,
    at:{x:1.4+(s.loaded===1?0:j%3-1)*.065,y:.028+Math.floor(j/3)*.06,z:0,yaw:0}})
   for(const r of entries){
-   const def=service.catalogue(r.model)[r.style],level=await service.load(def)
+   const def=service.catalogue(r.model)[r.style],level=await service.load(def,s.level??0)
    release.push(()=>level.release())
    if(s.broken){
     level.parts.delete('leg-0')
@@ -97,7 +104,8 @@ export async function renderStage(s,{scene,student,service,materials,camera,norm
   if(s.zone==='bedroom')shot('room',[.7,1.22,1.55],[-.89,.16,-.86],39)
   if(s.units.some(r=>r.model==='stroller'))shot('gear',[-3.1,1.35,.55],[-2,.52,-1.6],38)
   if(s.zone==='dining'&&s.units.length)shot('seat',[-1.85,1.18,-1.84],[-.6,.5,-.725],40)
-  if(s.units.some(r=>r.model==='pack-s'))shot('pack',[1.4,.93,.008],[1.4,.15,0],35)
+  const pack=s.units.find(r=>r.model==='pack-s')?.at
+  if(pack)shot('pack',[pack.x,.93,pack.z+.008],[pack.x,.15,pack.z],35)
   if(s.zone==='chair')shot('leg',[-1,.61,1.45],[0,.43,0],39)
   return frames
  }finally{for(const fn of release.reverse())fn()}

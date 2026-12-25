@@ -1,3 +1,4 @@
+import {addresses} from './addresses.mjs'
 // Source-only game probe using the interaction check poses and tests/shifts-play.mjs request isolation.
 import {build} from 'esbuild'
 import {catalogPlugin} from '../../things/feature-modules/catalog.mjs'
@@ -8,7 +9,7 @@ import {join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
 import {createServer} from 'node:net'
-const cases=process.argv[process.argv.indexOf('--case')+1].split(',').map(Number);assert(cases.every(n=>[1,2,3,4,5].includes(n)))
+const cases=process.argv[process.argv.indexOf('--case')+1].split(',').map(Number);assert(cases.every(n=>[1,2,3,4,5,6,7].includes(n)))
 const base=resolve(process.argv[process.argv.indexOf('--out')+1])
 assert(base!==process.cwd()&&!base.startsWith(process.cwd()+sep))
 mkdirSync(base,{recursive:true})
@@ -25,10 +26,11 @@ const {outputFiles}=await build({
   }}],preserveSymlinks:true,bundle:true,minify:true,
   external:['/assets/*'],target:['es2022','safari16'],format:'esm'
 })
-const scratch=mkdtempSync(join(base,'kids-'))
+const packed=process.env.KIDS_PACKED
+const scratch=packed||mkdtempSync(join(base,'kids-'))
 let browser
 try{
-  for(const name of ['world-streaming','navigation']){
+  if(!packed)for(const name of ['world-streaming','navigation']){
     const {pack}=await import('../../things/'+name+'/pack.mjs')
     pack(scratch)
   }
@@ -44,7 +46,7 @@ try{
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:"America/Toronto",locale:"en-CA"})
     page.setDefaultTimeout(720000)
     const errors=[]
-    page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,400))})
+    page.on('console',msg=>{if(msg.type()==='error'||msg.text().startsWith('detail'))console.error(msg.text().slice(0,400))})
     page.on('pageerror',error=>{errors.push(String(error));console.error(error)})
     const clock=Date.parse('2026-10-06T16:00:00Z')
     await page.clock.setFixedTime(new Date(clock))
@@ -174,8 +176,23 @@ try{
     assert.equal(audit.models.length,32)
     assert(audit.eye.every((x,i)=>Math.abs(x-[-383.615279,6.159057,81.095370][i])<.001))
     const evidence=[]
-    if(n!==1){
+    if(n===7){
+      await page.exposeFunction('saveKids',(name,png)=>writeFileSync(join(out,name+'.png'),Buffer.from(png,'base64')))
+      const control=await page.evaluate(()=>window.kidsQA.controls())
+      for(const [state,pair] of Object.entries(control))for(const [i,v] of pair.entries()){
+       writeFileSync(join(out,state+i+'.png'),Buffer.from(v.png,'base64'))
+      }
+      assert.deepEqual(control.enabled,control.disabled,'unassigned control changed')
+      evidence.push(control.enabled.map(({png,...v})=>v))
+      evidence.push(await page.evaluate(()=>window.kidsQA.vacancy()))
+      const {grid,...result}=await page.evaluate(()=>window.kidsQA.detail())
+      writeFileSync(join(out,'grid.png'),Buffer.from(grid,'base64'))
+      console.log(result.costs,result.levels,result.next)
+      evidence.push(result)
+      assert.deepEqual([...result.levels].sort(),[0,1,2])
+    }else if(n!==1){
       const {result,stages}=await page.evaluate(n=>window.kidsQA.trials(n),n)
+      if(n===6)Object.assign(result,addresses())
       evidence.push({result,stages})
       const seen=new Map()
       for(const s of stages){
@@ -217,4 +234,4 @@ try{
     }
   }
   }
-}finally{await browser?.close();rmSync(scratch,{recursive:true,force:true})}
+}finally{await browser?.close();if(!packed)rmSync(scratch,{recursive:true,force:true})}

@@ -1,3 +1,4 @@
+import {vacancy,detail} from './detail.mjs'
 import {trials,renderStage} from "./views.mjs"
 import * as T from 'three'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -48,7 +49,7 @@ if(location.hostname==='127.0.0.1'&&location.search==='?qa')window.kidsQA=async(
    child:!!seat(def,fit,e),adult:!!seat(def,fit,{...e,profile:'adult'}),cost:service.cost(def),
    calls:active.group.children.length,parts:[...active.ranges]}
  }
- return window.kidsQA={trials:n=>trials(n,service),renderStage:s=>renderStage(s,{scene,student,service,materials,camera,normal,renderer}),reset,draw,evidence,advance(ms){now=ms},audit:()=>({models:rows.map(d=>d.asset.model),materials:materials.stats(),eye:normal.position.clone().add(center).toArray(),fov:normal.fov}),
+ return window.kidsQA={controls,vacancy:()=>vacancy(service,window.kidsQA.renderStage),detail:()=>detail({renderer,service,materials,normal,camera,scene,student}),trials:n=>trials(n,service),renderStage:s=>renderStage(s,{scene,student,service,materials,camera,normal,renderer}),reset,draw,evidence,advance(ms){now=ms},audit:()=>({models:rows.map(d=>d.asset.model),materials:materials.stats(),eye:normal.position.clone().add(center).toArray(),fov:normal.fov}),
   async stage(index,palette){
    reset();now=100;def=rows[index]
    loaded=await service.load(def)
@@ -59,4 +60,30 @@ if(location.hostname==='127.0.0.1'&&location.search==='?qa')window.kidsQA=async(
   pair:()=>Object.fromEntries(['N','W','front','back',...(Math.max(...def.data.size)<=500?['close']:[])].map(v=>[v,draw(v)])),
   release(){reset();renderer.shadowMap.enabled=saved;key.shadow.dispose();surface.release();floor.material.dispose();floor.geometry.dispose();materials.release()}
  }
+}
+
+export async function controls(){
+ const w=window.walk,c=w.chase.camera,save=c.clone(),service=collections.get(w.scene)
+ const pair=()=>{
+  const result=[]
+  for(const wide of [false,true]){
+   c.copy(save)
+   if(wide){
+    c.position.set(-381.885329,5.549,81.760245)
+    c.lookAt(-381.689371,3.899,79.157612)
+    c.fov=55;c.updateProjectionMatrix();c.updateMatrixWorld()
+   }
+   w.render()
+   const {calls,triangles,textures}=w.info()
+   result.push({calls,triangles,textures,png:w.renderer.domElement.toDataURL().split(',')[1]})
+  }
+  c.copy(save);c.updateMatrixWorld()
+  return result
+ }
+ pair()
+ service.clear();collections.delete(w.scene)
+ const disabled=pair()
+ collections.set(w.scene,service);await service.ready()
+ const enabled=pair()
+ return {enabled,disabled}
 }
