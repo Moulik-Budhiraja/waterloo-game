@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {accepts,createRules} from './index.ts'
-import {rounds,ratio} from './league.ts'
+import {rounds,ratio,table} from './league.ts'
 import {convert,createCalendar,squad,surfaces} from './fixtures.ts'
 import {athleteOf,skillOf} from './skills.ts'
 import {campusPlayers,varsityRosters} from './rosters.ts'
@@ -144,8 +144,8 @@ test('a league game gives way to the calendar on the same court, and a game stop
 })
 test('a league needs a sound definition, a future start and rules that can play by themselves',()=>{
   const {service}=world().engine,ask=x=>service.league('t',{...three,...x}).status
-  assert.equal(ask({id:'a/b'}),'invalid');assert.equal(ask({first:'2026-02-30'}),'invalid');assert.equal(ask({rules:'tennis'}),'invalid')
-  assert.equal(ask({rules:'ultimate'}),'invalid');assert.equal(ask({rules:'basketball-pickup'}),'invalid');assert.equal(ask({teams:[three.teams[0]]}),'invalid')
+  assert.equal(ask({id:'a/b'}),'invalid');assert.equal(ask({first:'2026-02-30'}),'invalid');assert.equal(ask({rules:'roller-derby'}),'invalid')
+  assert.equal(ask({rules:'basketball-pickup'}),'invalid');assert.equal(ask({teams:[three.teams[0]]}),'invalid')
   assert.equal(ask({teams:[{...three.teams[0],players:['x']},{...three.teams[1],players:['x']}]}),'invalid')
   assert.equal(ask({first:'2026-09-10'}),'late');assert.equal(ask({places:[]}),'invalid');assert.equal(ask({minutes:[1200,1100]}),'invalid')
   assert.equal(service.table('nothing').length,0);assert.equal(service.report('t','nothing',{game:'x',score:[1,0]}),'invalid')
@@ -154,10 +154,10 @@ test('a league needs a sound definition, a future start and rules that can play 
     assert.equal(all.flat().length,n*(n-1)/2);for(const r of all)assert.equal(new Set(r.flat()).size,r.length*2)
   }
 })
-test('21: the calendar becomes 183 matches, 63 rows for later and 3 without an opponent',()=>{
+test('21 and 24: the calendar becomes 246 matches, no row waits and 3 have no opponent',()=>{
   const a=convert(varsity,2026)
   // Rows keep their month, so a year of rows is a calendar year.
-  assert.deepEqual([a.rows,a.schools,a.matches.length,a.waiting.length,a.rejected.length,a.merged],[249,{warriors:132,laurier:117},183,63,3,0])
+  assert.deepEqual([a.rows,a.schools,a.matches.length,a.waiting.length,a.rejected.length,a.merged],[249,{warriors:132,laurier:117},246,0,3,0])
   assert.deepEqual(a.rejected.map(r=>r.id.split('/')[0]).sort(),['laurier-10874','laurier-10923','warriors-9666'])
   assert(a.rejected.every(r=>r.why==='no opponent')&&a.waiting.every(r=>r.why==='awaiting ruleset'))
   for(const row of ['warriors-9407','laurier-10589'])assert.equal(a.matches.find(m=>m.row===row).rules,'football-varsity')
@@ -219,6 +219,17 @@ test('a season of the calendar is played as its days come, each game once, and i
   const near=late.engine.service.results(at('2027-01-20T00:00:00-05:00'),at('2027-01-25T00:00:00-05:00'),{team:'waterloo-warriors',sport:'mens-basketball'})
   assert(near.length>0&&near.every(o=>o.estimated&&o.names.includes('Waterloo Warriors')))
 })
+test('24: the Ontario volleyball table goes by wins, then match points, sets and rally points',()=>{
+  const worth={win:3,draw:0,loss:0,default:0,close:[2,1]},order={id:'v',ties:'oua',sets:true,worth,names:t=>t},r=(id,a,b,x,y,totals)=>({id,a,b,score:[x,y],winner:x>y?'a':'b',at:0,...(totals?{totals}:{})})
+  const all=[r('1','A','B',3,2),r('2','C','D',3,0),r('3','E','F',3,1,[100,80]),r('4','G','H',3,1,[100,90]),r('5','B','D',3,2),r('6','D','C',3,2)]
+  const rows=table('ABCDEFGH'.split(''),all,order),of=t=>rows.find(r=>r.team===t)
+  assert.deepEqual(['A','B','C','D'].map(t=>[of(t).won,of(t).points]),[[1,2],[1,3],[1,4],[1,3]])
+  // One win each: C has four points, then those with three by sets and rally points.
+  assert.deepEqual(rows.map(r=>r.team).slice(0,4),['C','E','G','B'])
+  const w=world(at('2026-10-20T12:00:00-04:00'),{rows:varsity}),id='oua/mens-volleyball/2026';w.engine.update(.05);w.to(at('2027-04-01T12:00:00-04:00'),1200)
+  const own=w.engine.service.table(id);assert(own.length>5&&own.every((r,i)=>!i||own[i-1].won>=r.won)&&own.every(r=>r.points<=3*r.won+r.lost&&r.points>=2*r.won))
+  const kept=w.engine.save().leagues.find(l=>l.id===id).results;assert(kept.length>=8&&kept.every(r=>r.totals&&Math.max(...r.score)===3));assert(accepts(w.engine.save()))
+})
 test('leagues more than a season old keep a champion and a final table',()=>{
   const w=world(noon,{rows:varsity}),{service}=w.engine;service.league('t',{id:'autumn',rules:'basketball-league',first:'2026-09-17'})
   w.to(at('2027-06-01T12:00:00-04:00'),1200)
@@ -245,9 +256,9 @@ test('a varsity roster has at most two residents, on one team only, and visitors
 })
 test('every match of the calendar opens and ends, and the quick scores agree with the played ones',()=>{
   const seenRules=new Set()
-  for(const rules of ['football-varsity','rugby-varsity','lacrosse-varsity','field-hockey-varsity','hockey-varsity','soccer-varsity','basketball-varsity']){
-    const r=rulesets.find(r=>r.id===rules),line=k=>({active:Array.from({length:r.players[1]},(_,i)=>k+i),bench:[]}),n=rules==='basketball-varsity'?1500:6000
-    const begin=gather(r,initial({a:line('a'),b:line('b')}),0,0);let played=0,fast=0,won=0,first=0
+  for(const rules of ['football-varsity','rugby-varsity','lacrosse-varsity','field-hockey-varsity','hockey-varsity','soccer-varsity','basketball-varsity','volleyball-varsity','baseball-varsity','softball-varsity','tennis-varsity','squash-varsity','swimming-varsity']){
+    const r=rulesets.find(r=>r.id===rules),line=k=>({active:Array.from({length:r.players[1]},(_,i)=>k+i),bench:[]}),n=rules==='swimming-varsity'?300:rules==='basketball-varsity'||rules==='volleyball-varsity'?1500:6000
+    const begin=gather(r,initial({a:line('a'),b:line('b')},r),0,0);let played=0,fast=0,won=0,first=0
     for(let i=0;i<n;i++){
       const {state:s}=playOn(r,begin,newShifts(),{rng:random(i),until:Infinity,rate:()=>50,home:'a'});assert.equal(s.phase,'final')
       played+=s.score.a+s.score.b;won+=s.winner==='a'
@@ -256,7 +267,7 @@ test('every match of the calendar opens and ends, and the quick scores agree wit
     }
     const expect={football:21.56,rugby:19.6,lacrosse:10,'field-hockey':1.5}[r.sport]
     if(expect){assert(Math.abs(played/n/2/expect-1)<.03,rules+played/n/2);assert(Math.abs(fast/n/2/expect-1)<.03,rules+fast/n/2)}
-    assert(Math.abs(played/fast-1)<.03,rules+' '+played/fast);assert(Math.abs(won-first)/n<.045,rules+' '+won/n+' '+first/n);seenRules.add(rules)
+    assert(Math.abs(played/fast-1)<.03,rules+' '+played/fast);assert(Math.abs(won-first)/n<(n<1000?.12:.045),rules+' '+won/n+' '+first/n);seenRules.add(rules)
   }
   assert(convert(varsity,2026).matches.every(m=>seenRules.has(m.rules)))
 })

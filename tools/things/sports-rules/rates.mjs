@@ -19,13 +19,16 @@ const cases=[
   {rules:'football-varsity',home:null,won:[.5,.01],points:[21.56,.3]},
   {rules:'rugby-varsity',home:null,won:[.5,.01],points:[19.6,.3]},
   {rules:'lacrosse-varsity',home:null,won:[.5,.01],points:[10,.1]},
-  {rules:'field-hockey-varsity',home:null,won:[.5,.01],points:[1.5,.03]}
+  {rules:'field-hockey-varsity',home:null,won:[.5,.01],points:[1.5,.03]},
+  // The other families between equal sides. A home side wins a little more often.
+  ...['volleyball-varsity','volleyball-league','tennis-varsity','squash-varsity','baseball-varsity','softball-varsity','slo-pitch','curling','dodgeball'].map(rules=>({rules,home:null,won:[.5,.015]})),
+  ...['volleyball-varsity','baseball-varsity','softball-varsity','tennis-varsity','squash-varsity'].map(rules=>({rules,home:'a',won:[.6,.1]}))
 ]
 let failed=0
 for(const {rules,home,won,points} of cases){
   const r=rulesets.find(r=>r.id===rules),people=k=>Array.from({length:r.players[1]+3},(_,i)=>k+(i+1))
   const line=k=>({active:people(k).slice(0,r.players[1]),bench:people(k).slice(r.players[1])})
-  const begin=gather(r,initial({a:line('a'),b:line('b')}),0,0),t=performance.now(),n={a:0,b:0,draw:0}
+  const begin=gather(r,initial({a:line('a'),b:line('b')},r),0,0),t=performance.now(),n={a:0,b:0,draw:0}
   let sum=0,regular=0,extra=0,length=0,most=0
   for(let i=0;i<games;i++){
     const {state:s}=playOn(r,begin,newShifts(),{rng:random(seed('sports-rules/'+rules+'/'+home+'/'+i)),until:Infinity,rate:()=>50,home})

@@ -1,4 +1,4 @@
-// From source: node tools/things/sports-rules/check.mjs 8 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
+// From source: node tools/things/sports-rules/check.mjs 9 ../proof   (ONLY=regex picks trials, CHANNEL picks the browser)
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {resolve,join,sep,dirname,extname} from 'node:path'
@@ -8,7 +8,7 @@ import {chromium} from 'playwright-core'
 import {catalogSource} from '../feature-modules/catalog.mjs'
 import {pack} from '../world-streaming/pack.mjs'
 
-assert.equal(process.argv[2],'8','Milestone 8 is built, and its run repeats the trials of milestones 1 to 7')
+assert.equal(process.argv[2],'9','Milestone 9 is built, and its run repeats the trials of milestones 1 to 8')
 const out=resolve(process.argv[3])
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
 fs.mkdirSync(out,{recursive:true})
@@ -1206,7 +1206,7 @@ try{
   await visit('21-audit',async page=>{
     const {all,derby}=await page.evaluate(()=>({all:sports.audit(),derby:sports.audit([['athletics.uwaterloo.ca','mens-soccer','1','2026-10-02T18:00:00','Warrior Field','Laurier Golden Hawks'],['laurierathletics.com','mens-soccer','2','2026-10-02T18:00:00','Warrior Field','Waterloo']])}))
     const out={rows:all.rows,schools:all.schools,matches:all.matches.length,waiting:all.waiting,rejected:all.rejected,football:all.matches.filter(m=>['warriors-9407','laurier-10589'].includes(m.row)).map(m=>m.id),derby:derby.matches.map(m=>[m.id,m.aliases,m.home])}
-    assert.deepEqual([out.rows,out.schools,out.matches,out.waiting,out.rejected.length,out.football.length],[249,{warriors:132,laurier:117},183,63,3,2])
+    assert.deepEqual([out.rows,out.schools,out.matches,out.waiting,out.rejected.length,out.football.length],[249,{warriors:132,laurier:117},246,0,3,2])
     assert.deepEqual(out.derby,[['warriors-1/2026-10-02',['laurier-2/2026-10-02'],'waterloo-warriors']])
     out.table=await page.evaluate(()=>{const t=performance.now(),rows=sports.table('oua/mens-basketball/2026');return {ms:performance.now()-t,rows:rows.map(r=>[r.rank,r.name,r.played,r.won,r.lost,r.points])}})
     assert(out.table.rows.some(r=>r[1]==='Waterloo Warriors'));return out
@@ -1341,6 +1341,71 @@ try{
     await end(page,'a');assert.equal(await page.evaluate(id=>sports.die(id),six[4]),'committed');out.waited=await remembered(page)
     const m=await mind(page,six);out.people=six.map(id=>[id,m[id].dead,m[id].memories.length])
     assert.deepEqual(out.people.map(p=>p[2]),[1,1,1,1,0,1],JSON.stringify(out.people));return out
+  })
+  // Milestone 9: the other seven families, drivers, the whistle and offside.
+  await visit('24-gym',async page=>{
+    const start=Date.parse('2027-01-08T19:00:00-05:00'),id='warriors-9509/2027-01-08',out={pose:await enterGym(page)}
+    assert(!out.pose.blocked);await page.evaluate(()=>sports.driver('volleyball'));await startClock(page)
+    // Into the first set.
+    await page.evaluate(to=>walk.city.elapse((to-sports.now())/60000,'sports'),start+600000);await step(page,20)
+    const look=()=>page.evaluate(id=>{sports.adopt(id);return {state:sports.state(),pins:sports.pins(),told:sports.driver(),finals:sports.finals().filter(f=>f.id===id)}},id)
+    const a=await look(),s=a.state;out.first={phase:s.phase,period:s.period,score:s.score,extra:s.extra,line:s.line.a.active.length,names:s.names}
+    assert.deepEqual([s.sport,s.rules,a.pins.length>=12,a.told[0].slice(0,2)],['volleyball','volleyball-varsity',true,['start',id]],JSON.stringify([out.first,a.told.slice(0,4)]))
+    assert(s.extra.points.a+s.extra.points.b>0&&a.told.some(t=>t[2]==='serve')&&a.told.some(t=>t[2]==='receive'),JSON.stringify(a.told.slice(-6)))
+    // Six a side on the court, each on its own half, and the floor of the room under them.
+    const {x,y,z,yaw}=s.place,active=[...s.line.a.active.map(p=>'a/'+p),...s.line.b.active.map(p=>'b/'+p)],u=p=>(p.x-x)*Math.cos(yaw)-(p.z-z)*Math.sin(yaw)
+    const on=a.pins.filter(p=>active.includes(p.id));assert.equal(on.length,12);out.sides=['a','b'].map(k=>on.filter(p=>p.id[0]===k).map(p=>+u(p).toFixed(2)))
+    assert(out.sides.every(l=>new Set(l.map(Math.sign)).size===1)&&Math.sign(out.sides[0][0])!==Math.sign(out.sides[1][0])&&on.every(p=>Math.abs(p.y-y)<.001),JSON.stringify(out.sides))
+    out.text=(await read(page)).rows;await shoot(page,'24-gym',undefined,hall)
+    await page.evaluate(()=>{sports.locale('fr-CA');walk.step(.3)});out.french=(await read(page)).rows;await shoot(page,'24-gym-french',false,hall);await page.evaluate(()=>sports.locale('en-CA'))
+    const of=rows=>rows.find(r=>/Warriors/.test(r.text)&&/S\d/.test(r.text)||/\d+–\d+/.test(r.text));assert(of(out.text)&&of(out.french)&&!of(out.text).overflow&&!of(out.french).overflow,JSON.stringify([out.text,out.french]))
+    // It goes on by itself, set by set, to its end.
+    await step(page,30);const b=await look();assert(b.state.instant>s.instant&&b.told.length>a.told.length);out.later=b.state.extra.points
+    await page.evaluate(to=>walk.city.elapse((to-sports.now())/60000,'sports'),start+4*3600000);await step(page,2)
+    const c=await look();out.final=c.finals[0];assert(c.finals.length===1&&Math.max(...out.final.score)===3&&Math.min(...out.final.score)<3,JSON.stringify(c.finals))
+    out.table=await page.evaluate(()=>sports.table('oua/mens-volleyball/2026').map(r=>[r.rank,r.name,r.won,r.lost,r.points]));assert(out.table.length>5)
+    // Out of sight the driver is told to stop, and its cleanup leaves nothing.
+    await page.evaluate(()=>walk.go(731.528,452.261,.526,.10));await step(page,2)
+    out.end=await page.evaluate(()=>{const had=sports.driver().filter(t=>t[0]==='stop').length;sports.undrive();return {had,left:sports.pins().length,last:sports.driver().at(-1)}})
+    assert.deepEqual(out.end,{had:1,left:0,last:['clear']});return out
+  },Date.parse('2027-01-08T19:00:00-05:00'))
+  await visit('24-families',async(page,arrive)=>{
+    const out={};await startClock(page)
+    const {all,rows}=await page.evaluate(()=>sports.everything());out.all=all;assert(rows.every(r=>r[2]==='committed'),JSON.stringify(rows));assert(new Set(rows.map(r=>r[1])).size>=6)
+    const ended=()=>page.evaluate(()=>sports.finals().filter(f=>f.id.startsWith('all/')).map(f=>[f.rules,f.phase,f.score.join('-'),f.winner]).sort())
+    // Half an hour in, some have ended and the others are kept as they stand.
+    out.ms=await page.evaluate(()=>{const t=performance.now();walk.city.elapse(30,'sports');return Math.round(performance.now()-t)});await step(page,1);out.early=(await ended()).length
+    assert(out.early<rows.length);await arrive();await startClock(page)
+    for(let i=0;i<4&&(await ended()).length<rows.length;i++){await page.evaluate(()=>walk.city.elapse(120,'sports'));await step(page,1)}
+    out.finals=await ended();assert.deepEqual(out.finals.map(f=>f[0]),rows.map(r=>r[0]).sort());assert(out.finals.every(f=>f[1]==='final'),JSON.stringify(out.finals))
+    await arrive();assert.deepEqual(await ended(),out.finals);return out
+  })
+  await visit('25-offside',async page=>{
+    const out={pose:await page.evaluate(async()=>{
+      const ok=await walk.go(570.68,194.78,-.662,.18);await walk.streaming.drain();walk.update(0,true);walk.render();const i=walk.info();return {ok,x:i.x,y:i.y,z:i.z,blocked:!!i.blocked}})}
+    assert(out.pose.ok&&!out.pose.blocked&&Math.hypot(out.pose.x-570.68,out.pose.z-194.78)<.01,JSON.stringify(out.pose))
+    // The second-last opponent is b2, and a2 is the attacker.
+    const at=gap=>({o:[1,2.4],a1:[.4,2],a2:[14+gap,-3],a3:[-3,-12],a4:[-4,13],a5:[-12,-5],a6:[-13,7],a7:[-22,-10],a8:[-24,10],a9:[-43,0],
+      b1:[43,0],b2:[14,4],b3:[13,-9],b4:[12.5,12],b5:[6,-4],b6:[5,8],b7:[1.5,-14],b8:[2,15],b9:[-1.5,-2]})
+    const wide=[629.216,10.821,204.264,.9088,.2442];out.calls=[]
+    for(const gap of [0,.04,.06]){
+      const r=await page.evaluate(spots=>{
+        sports.youth(spots);sports.play([]);const go=(kind,actor,data)=>sports.feed([{kind,actor,...(data?{data}:{})}])[0],says=[]
+        says.push(go('restart','a1'));sports.pass(1);const spots2=sports.along();says.push(go('pass','a1',{spots:spots2}));sports.pass(.8);const flagged=sports.state().flagged??null
+        says.push(go('touch','a2'));const s=sports.state();sports.pass(.2);walk.step(.3)
+        return {says,flagged,ahead:spots2.people.a2-spots2.people.b2,phase:s.phase,ball:s.ball,score:s.score}
+      },at(gap));out.calls.push({gap,...r});await shoot(page,'25-offside-'+gap*100,undefined,wide)
+      assert(r.says.every(x=>x==='committed')&&Math.abs(r.ahead-gap)<1e-6,JSON.stringify(r))
+      assert.deepEqual([r.flagged,r.phase,r.ball],gap>.05?[['a2'],'dead','b']:[null,'live','a'],JSON.stringify(r))
+      if(gap>.05)out.strip=(await read(page)).rows
+    }
+    // The referee of the same match: a foul that is right, a card and the end of the job.
+    out.referee=await page.evaluate(spots=>{
+      sports.youth(spots);sports.feed([{kind:'restart',actor:'a1'}]);sports.pass(2);const seen=[sports.contact('b2','a2',{force:.9,offset:1,speed:4})]
+      sports.pass(.5);seen.push(sports.referee('call','b2','foul').status);const s=sports.state();seen.push(s.phase,s.ball,s.foul?.person??null);seen.push(sports.referee('caution','b2'),sports.referee('release'));return seen
+    },at(0))
+    assert.deepEqual([out.referee[1],out.referee[2],out.referee[3],out.referee[5]],['committed','dead','a','committed'],JSON.stringify(out.referee))
+    return out
   })
   await visit('5-cost',async page=>{
     const r=await page.evaluate(()=>{const idle=sports.timing(1800);sports.scene('feed-league',1);sports.pass(2);sports.feed([{kind:'restart',actor:'b1'}]);

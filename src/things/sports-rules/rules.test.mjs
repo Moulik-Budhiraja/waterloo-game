@@ -43,7 +43,7 @@ function league(clock,a,b,period=2){
   return world('basketball-league',5,{saved})
 }
 
-test('every rule row is well formed and the unconfirmed ones cannot open',()=>{
+test('every rule row is well formed and every value is confirmed',()=>{
   assert.equal(new Set(rulesets.map(r=>r.id)).size,rulesets.length)
   for(const r of rulesets){
     assert(valid(r),r.id)
@@ -53,11 +53,12 @@ test('every rule row is well formed and the unconfirmed ones cannot open',()=>{
   assert.deepEqual(rulesets.map(r=>r.id).sort(),('basketball-pickup basketball-3x3 basketball-league basketball-varsity soccer-small soccer-league '+
     'soccer-varsity hockey-shinny hockey-league hockey-varsity ball-hockey broomball flag-football football-varsity ultimate tube-polo volleyball-league '+
     'volleyball-varsity volleyball-beach volleyball-beach-league tennis pickleball badminton badminton-2027 squash table-tennis roundnet slo-pitch cricket '+
-    'curling bowls horseshoes cornhole dodgeball rugby-varsity lacrosse-varsity field-hockey-varsity baseball-varsity softball-varsity').split(' ').sort())
-  assert.deepEqual(rulesets.filter(r=>r.unconfirmed).map(r=>r.id).sort(),['baseball-varsity','softball-varsity'])
+    'curling bowls horseshoes cornhole dodgeball rugby-varsity lacrosse-varsity field-hockey-varsity baseball-varsity softball-varsity '+
+    'soccer-youth tennis-varsity squash-varsity footrace swimming-varsity golf bowling routine boxing').split(' ').sort())
+  assert.deepEqual(rulesets.filter(r=>r.unconfirmed).map(r=>r.id),[])
   const {service}=createRules({now:()=>start})
   const def={id:'x',rules:'baseball-varsity',start,place,sides:{a:{name:'A',players:[]},b:{name:'B',players:[]}}}
-  for(const id of ['baseball-varsity','tennis','nothing'])assert.equal(service.open('t',{...def,rules:id}).status,'invalid')
+  for(const id of ['nothing'])assert.equal(service.open('t',{...def,rules:id}).status,'invalid')
   assert.equal(dated('badminton',Date.parse('2027-01-03T23:59:59-05:00')),'badminton')
   assert.equal(dated('badminton',Date.parse('2027-01-04T00:00:00-05:00')),'badminton-2027')
 })

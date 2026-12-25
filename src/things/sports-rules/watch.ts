@@ -4,7 +4,7 @@ import {random} from '../../geo.ts'
 import {over} from './families.ts'
 import type {Judge,Say,Visit} from './court.ts'
 import {leagueGame,type LeagueGame} from './game.ts'
-import {distance,type createRules,type Snapshot} from './index.ts'
+import {distance,type createRules,type Match,type Snapshot} from './index.ts'
 import {rulesets} from './rulesets.ts'
 
 /** Metres from the lines: a game in sight is drawn from `near`, one this `close` is drawn before a door opens on it, and
@@ -21,7 +21,9 @@ export function judgesFor(s:Pick<Snapshot,'id'|'rules'>):Judge[]{
 /** Draws the matches that go on by themselves while the player is near enough to see them, and lets the player into them. */
 export function createWatch(ctx:Context,engine:ReturnType<typeof createRules>,residents:Residents,options:{now:()=>number,say:Say
   storm:()=>boolean,status:()=>{travelling:boolean,down:boolean},sees:(s:Snapshot)=>boolean,visit:(v:Visit|undefined)=>void}){
-  const games=new Map<string,LeagueGame>(),world='waterloo'
+  const games=new Map<string,LeagueGame>(),world='waterloo',{drivers}=engine
+  /** Matches that a sport's own driver draws. */
+  const driven=new Map<string,Match>()
   let look=0,visiting:LeagueGame|undefined
   const asked=new Set<string>()
   let asking=false
@@ -54,11 +56,24 @@ export function createWatch(ctx:Context,engine:ReturnType<typeof createRules>,re
       // A game the player is still part of stays until they have left it.
       if(over(s.phase)?d>range.far||engine.desk(id)!.after>=60000&&!options.sees(s):!g.part&&d>range.far)drop(id)
     }
+    for(const [id,m] of [...driven]){
+      const s=m.snapshot(),d=away(s)
+      if(over(s.phase)?d>range.far||!options.sees(s):d>range.far){driven.delete(id);drivers.stop(id)}
+      else if(!drivers.drives(id))driven.delete(id)
+    }
     for(const m of engine.background(world)){
       const s=m.snapshot(),d=away(s)
+      // A sport with a driver of its own needs no stand-in, unless the player is in the game already.
+      if(drivers.has(s.sport)){
+        if(games.has(s.id)&&!games.get(s.id)!.part)drop(s.id)
+        if(!games.has(s.id)){
+          if(!driven.has(s.id)&&s.phase!=='planned'&&d<=range.near&&(d<=range.close||options.sees(s))&&drivers.start(engine.stage(s.id)!,s))driven.set(s.id,m)
+          continue
+        }
+      }
       if(s.sport==='basketball'&&!games.has(s.id)&&d<=range.ask&&!known(s.id))continue
       if(s.phase==='planned'||games.has(s.id)||d>range.near||d>range.close&&!options.sees(s))continue
-      // Only basketball has bodies. Another sport's item draws its own.
+      // Without a driver only basketball has bodies.
       if(s.sport!=='basketball')continue
       // Whoever is still playing there finishes first. This game is not drawn before that.
       const {x,y,z}=s.place
@@ -75,7 +90,8 @@ export function createWatch(ctx:Context,engine:ReturnType<typeof createRules>,re
     update(dt:number){
       if((look-=dt)<=0){look=.25;survey()}
       for(const g of games.values())g.update(dt)
+      drivers.update()
     },
-    stop(){for(const id of [...games.keys()])drop(id)}
+    stop(){for(const id of [...games.keys()])drop(id);for(const id of driven.keys())drivers.stop(id);driven.clear()}
   }
 }

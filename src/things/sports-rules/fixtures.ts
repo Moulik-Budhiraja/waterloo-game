@@ -77,24 +77,28 @@ const carpet=[100.584,59.436] as const
 /** The varsity court in the PAC, both rinks and both fields, where the game has them. */
 export const surfaces={
   pac:flat('waterloo',[-339.113,-250.775],1.485,1.2796,28.108,15.075),
+  // A volleyball court in the middle of it.
+  net:flat('waterloo',[-339.113,-250.775],1.485,1.2796,18,9),
   // The room's drawing has the rink's middle here, and turns half way round from the frame.
   icefield:flat('waterloo',local(...icefield.origin as [number,number],icefield.angle-Math.PI,-25.606,-38.148),16.98,icefield.angle-Math.PI,61.126,25.974),
   recreation:flat('waterloo',wmrcWorld(79.679,136.904),wmrcBase,wmrcYaw-Math.PI/2,60.39,30.108),
   warrior:flat('waterloo',warrior.world(0,0),warrior.y,warrior.angle,...carpet),
   stadium:flat('waterloo',[turf.x,turf.z],seagramGrade,turf.yaw,...carpet)
 } as const
-const sizes:Readonly<Record<string,readonly [number,number]>>={basketball:[28.108,15.075],hockey:[60.96,25.908]}
+const sizes:Readonly<Record<string,readonly [number,number]>>={basketball:[28.108,15.075],hockey:[60.96,25.908],volleyball:[18,9],'beach-volleyball':[16,8],
+  badminton:[13.4,6.1],tennis:[23.77,10.97],squash:[9.75,6.4],dodgeball:[18,9],swimming:[25,17.5],baseball:[54.9,54.9],softball:[45.7,45.7],'slo-pitch':[45.7,45.7],curling:[45.72,5]}
 /** A ground the game has no surface for. Nobody can come near it, so its games are only played out. */
 export const elsewhere=(sport:string)=>flat('elsewhere',[0,0],0,0,...sizes[sport]??carpet)
 const places:readonly (readonly [RegExp,keyof typeof surfaces])[]=[[/^Carl Totzke/,'pac'],[/^CIF Arena/,'icefield'],[/^Sun Life/,'recreation'],
   [/^Warrior Field/,'warrior'],[/University Stadium/,'stadium']]
 const sportOf=(rules:string)=>rulesets.find(r=>r.id===rules)!.sport
-export const placeOf=(venue:string,rules:string)=>{const p=places.find(([r])=>r.test(venue));return p?surfaces[p[1]]:elsewhere(sportOf(rules))}
+export const placeOf=(venue:string,rules:string)=>{const p=places.find(([r])=>r.test(venue));return p?surfaces[p[1]==='pac'&&sportOf(rules)==='volleyball'?'net':p[1]]:elsewhere(sportOf(rules))}
 /** Where a campus league plays when it does not say. */
-export const campusPlace=(sport:string)=>sport==='basketball'?surfaces.pac:['hockey','ball-hockey','broomball'].includes(sport)?surfaces.icefield:surfaces.warrior
+export const campusPlace=(sport:string)=>sport==='basketball'?surfaces.pac:['volleyball','dodgeball','badminton'].includes(sport)?surfaces.net:['hockey','ball-hockey','broomball'].includes(sport)?surfaces.icefield:surfaces.warrior
 
 /** People on a team sheet (chosen). */
-const squads:Readonly<Record<string,number>>={basketball:10,hockey:16,soccer:16,football:22,rugby:20,lacrosse:16,'field-hockey':16}
+const squads:Readonly<Record<string,number>>={basketball:10,hockey:16,soccer:16,football:22,rugby:20,lacrosse:16,'field-hockey':16,volleyball:12,
+  baseball:18,softball:15,tennis:8,squash:6,swimming:20}
 /** The team sheet of a school. Only at home does it have residents, who come first. Visitors are always guests. */
 export function squad(team:string,sport:string,home:boolean,fit:(person:string)=>boolean=()=>true){
   const size=squads[sportOf(varsityRules[sport])]??16,own=home?(varsityRosters[team+'/'+sport]??[]).filter(fit):[]
@@ -104,6 +108,9 @@ export function squad(team:string,sport:string,home:boolean,fit:(person:string)=
 /** A sports year runs from July to June and is named after the year it starts in. */
 export const seasonOf=(date:string)=>Number(date.slice(0,4))-(date.slice(5)<'07'?1:0)
 const points:Points={win:2,draw:1,loss:0,default:0}
+/** Three match points for a win in three or four sets, two for one in five and one for losing in five (FIVB's rule, which Ontario
+ *  uses after wins). */
+const volleyball:Points={win:3,draw:0,loss:0,default:0,close:[2,1]}
 /** Three points for a win in the normal time, two for a later one and one for losing it, from an old source. */
 const hockey:Points={win:3,draw:1,loss:0,default:0,overtime:[2,1]}
 export const tableOf=(f:Pick<Fixture,'sport'|'date'|'counts'>)=>f.counts?`oua/${f.sport}/${seasonOf(f.date)}`:undefined
@@ -169,7 +176,7 @@ export function createCalendar(options:{rows?:readonly (readonly string[])[],ski
     year,find,games,teams,others,estimate,parse,
     /** The one ID of a game, whichever school's row it was opened from. */
     canonical:(id:string)=>find(id)?.id??id,
-    order:(id:string)=>{const t=parse(id)!;return {id,ties:'oua' as const,worth:t.sport.endsWith('ice-hockey')?hockey:points,share:t.sport.endsWith('basketball'),names:teamName}},
+    order:(id:string)=>{const t=parse(id)!;return {id,ties:'oua' as const,worth:t.sport.endsWith('ice-hockey')?hockey:t.sport.endsWith('volleyball')?volleyball:points,sets:t.sport.endsWith('volleyball'),share:t.sport.endsWith('basketball'),names:teamName}},
     /** Games that start after one instant and not after another. */
     between(from:number,until:number){
       const out:Fixture[]=[]

@@ -97,8 +97,8 @@ test('after a skip over several games the results are in the order in which they
 })
 test('only an organised game of a sport with a model can go on by itself, and it takes nobody else\'s word',()=>{
   const w=unseen(),open=rules=>w.engine.service.open('t',def({id:rules,rules})).status
-  assert.deepEqual(['basketball-pickup','ultimate','tube-polo','soccer-league','hockey-league'].map(open),['invalid','invalid','invalid','committed','committed'])
-  assert(modelled(byId('soccer-varsity'))&&!modelled(byId('tennis')))
+  assert.deepEqual(['basketball-pickup','hockey-shinny','ultimate','tennis','soccer-league','hockey-league'].map(open),['invalid','invalid','committed','committed','committed','committed'])
+  assert(rulesets.every(r=>!r.organised||modelled(r)))
   w.to(60000)
   assert.equal(w.match.event({source:'page',serial:1,instant:w.snap().instant,kind:'score',actor:w.snap().line.a.active[0],data:{points:2}}),'invalid')
   assert.equal(w.match.event({source:'page',serial:1,instant:w.snap().instant,kind:'touch',actor:w.snap().line.a.active[0]}),'invalid','the serial is still free')

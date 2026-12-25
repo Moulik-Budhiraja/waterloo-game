@@ -19,6 +19,7 @@ function said<const K extends string,const P extends Row['params']>(key:K,contex
   return {id:`sports-rules.court.${key}` as const,owner:'sports-rules',context,channel:'interface',params,
     'en-CA':en,'fr-CA':fr,status:'translated'} as const satisfies Row
 }
+const stages=['end','lawn','match','over','event','hole','frame','turn'] as const
 const results=['won','lost','tied'] as const
 /** What somebody says about a game. */
 function told<const K extends string,const P extends Row['params']>(key:K,context:string,params:P,en:Pattern,fr:Pattern){
@@ -89,6 +90,16 @@ export const sportsMessages=[
   line('clock','Part of a game and the time left in it',{part:parts,clock:'literal'},timed(en),timed(fr)),
   line('part','Part of a game without a clock',{part:parts},en,fr),
   line('target','A game played to a number of points',{points:'count'},'To {points}','Jusqu’à {points}'),
+  line('set','The set in play and the points or games in it',{set:'count',a:'count',b:'count'},'S{set} · {a}–{b}','S{set} · {a}–{b}'),
+  line('inning','The half inning in play',{half:['top','bottom'],n:'count'},{select:'half',branches:{top:'Top {n}',bottom:'Bottom {n}'}},
+    {select:'half',branches:{top:'Début {n}',bottom:'Fin {n}'}}),
+  line('stage','Which end, match, over, race, hole, frame or turn is in play',{stage:stages,n:'count'},
+    {select:'stage',branches:{end:'End {n}',lawn:'End {n}',match:'Match {n}',over:'Over {n}',event:'Race {n}',hole:'Hole {n}',frame:'Frame {n}',turn:'Turn {n}'}},
+    {select:'stage',branches:{end:'Bout {n}',lawn:'Mène {n}',match:'Match {n}',over:'Série {n}',event:'Course {n}',hole:'Trou {n}',frame:'Carreau {n}',turn:'Tour {n}'}}),
+  line('game','A dodgeball game and the time left in it',{n:'count',clock:'literal'},'G{n} · {clock}','M{n} · {clock}'),
+  line('round','A boxing round and the time left in it',{n:'count',clock:'literal'},'R{n} · {clock}','R{n} · {clock}'),
+  line('sudden','The time is up, and the next person out decides the game',{},'Next out','Prochain out'),
+  line('race','A single race',{},'Race','Course'),
   line('final','A game that has just ended',{},'Final','Final'),
   line('score','The two sides’ points',{a:'count',b:'count'},'{a}–{b}','{a}–{b}')
 ] as const

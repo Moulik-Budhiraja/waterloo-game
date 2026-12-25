@@ -1,4 +1,7 @@
 import type {Ruleset} from './rulesets.ts'
+import {act,ahead,calmed,due,fresh,half,nextPart,play,timeUp,type Extra} from './play.ts'
+import {offside,type Spots} from './offside.ts'
+export type {Extra}
 
 export const names=['a','b'] as const
 export type Side=typeof names[number]
@@ -22,7 +25,21 @@ export type Data=Readonly<{
   /** Metres a second of the offender towards the victim, and whether the victim had the place first. */
   speed?:number,set?:boolean
   /** Milliseconds from the contact to the whistle. */
-  since?:number}>
+  since?:number
+  /** Where everybody stands when the ball is played, for offside. */
+  spots?:Spots
+  /** Who is on first, second and third base after a play, and a wide or a no ball. */
+  bases?:readonly [boolean,boolean,boolean],extra?:boolean
+  /** The pieces at rest: whose, and how many metres from the target, or what each is worth on a board. */
+  pieces?:readonly (readonly [Side,number])[]
+  /** A ball at the head, which puts nobody out. */
+  head?:boolean
+  /** Who takes part in this race, a finish time in milliseconds, and a start before the gun. */
+  field?:readonly string[],ms?:number,early?:boolean
+  /** Games of the winner and the loser of one match in a team tie. */
+  games?:readonly [number,number]
+  /** One pair of points for each judge of a round. */
+  marks?:readonly (readonly [number,number])[]}>
 export const grades=['common','hard','technical','flagrant'] as const
 export type Grade=typeof grades[number]
 export type Line={active:string[],bench:string[]}
@@ -39,18 +56,23 @@ export type State=Readonly<{
   overtime:Pair<number>|null,shootout:Pair<{taken:number,made:number}>|null
   resume:Phase|null,limit:number|null,
   winner:Side|'draw'|null,short:readonly Side[]
+  /** What the families without possession need to know. */
+  extra?:Extra
+  /** Attackers who were offside when a teammate last played the ball. */
+  flagged?:readonly string[]
 }>
 export const waits={score:2000,restart:3000,flight:3000,suspended:15*60000}
 const pair=<T>(fn:(s:Side)=>T):Pair<T>=>({a:fn('a'),b:fn('b')})
-export function initial(line:Pair<Line>):State{
-  return {phase:'planned',at:0,period:1,clock:null,shot:null,begun:false,score:{a:0,b:0},ball:null,ready:0,stopped:null,
+export function initial(line:Pair<Line>,rules?:Ruleset):State{
+  const extra=rules&&fresh(rules)
+  return {...(extra?{extra}:{}),phase:'planned',at:0,period:1,clock:null,shot:null,begun:false,score:{a:0,b:0},ball:null,ready:0,stopped:null,
     flight:null,closing:null,throws:null,team:{a:0,b:0},fouls:{},out:[],line,overtime:null,shootout:null,
     resume:null,limit:null,winner:null,short:[]}
 }
 export const sideOf=(s:State,person:string)=>names.find(k=>s.line[k].active.includes(person))
 export const leader=(s:State):Side|null=>s.score.a===s.score.b?null:s.score.a>s.score.b?'a':'b'
 /** Half time is the break that follows half of the periods. It and everything after it can stand as a result. */
-export const pastHalf=(r:Ruleset,s:State)=>!!r.periods&&r.periods.count>1&&
+export const pastHalf=(r:Ruleset,s:State)=>r.family!=='possession'?half(r,s):!!r.periods&&r.periods.count>1&&
   (s.period>r.periods.count/2||(s.phase==='break'||s.resume==='break')&&s.period>=r.periods.count/2)
 
 function close(r:Ruleset,s:State){
@@ -78,7 +100,7 @@ export function next(r:Ruleset,s:State){
   if(over(s.phase))return Infinity
   if(s.phase==='suspended')return s.limit!
   if(s.closing!==null)return s.closing
-  let at=Infinity
+  let at=r.family==='possession'?Infinity:due(r,s)
   if(s.phase==='live'&&s.shot!==null&&!s.flight)at=s.at+s.shot
   if(s.clock!==null){
     // Free throws already given are taken after the buzzer.
@@ -90,14 +112,16 @@ export function next(r:Ruleset,s:State){
   }
   return at
 }
-const settle=(s:State,phase:Phase,winner:State['winner']):State=>
-  ({...s,phase,winner,flight:null,closing:null,throws:null,resume:null,limit:null})
+export function settle(s:State,phase:Phase,winner:State['winner']):State{
+  return {...s,phase,winner,flight:null,closing:null,throws:null,resume:null,limit:null}
+}
 function startPeriod(r:Ruleset,s:State,ms:number|null):State{
   return {...s,phase:'dead',period:s.period+1,clock:ms,shot:null,begun:false,ready:s.at,stopped:null,ball:null,closing:null,flight:null,
     // Fouls in overtime still count towards the last period.
     team:s.overtime?s.team:{a:0,b:0}}
 }
 function endPeriod(r:Ruleset,s:State):State{
+  if(r.family!=='possession')return timeUp(r,s)
   s={...s,closing:null,flight:null,shot:null,throws:null}
   const p=r.periods!
   if(s.period<p.count){
@@ -116,15 +140,16 @@ function endPeriod(r:Ruleset,s:State):State{
 export function cross(r:Ruleset,s:State):State{
   if(s.phase==='suspended'){
     const kept={...s,phase:s.resume!}
-    return r.organised&&pastHalf(r,s)?settle(kept,'final',leader(s)??'draw'):settle(kept,'abandoned',null)
+    return r.organised&&pastHalf(r,s)?settle(kept,'final',ahead(r,s)??'draw'):settle(kept,'abandoned',null)
   }
   if(s.closing!==null)return endPeriod(r,s)
+  if(r.family!=='possession'&&due(r,s)<=s.at)return act(r,s)
   if(s.phase==='live'&&s.shot===0&&!s.flight){
     const ball=s.ball?other(s.ball):null
     return {...s,phase:'dead',stopped:s.at,ready:s.at+waits.restart,ball,shot:null}
   }
   if(s.clock===0){
-    if(s.phase==='break')return startPeriod(r,s,r.periods!.ms)
+    if(s.phase==='break')return r.family==='possession'?startPeriod(r,s,r.periods!.ms):nextPart(r,s)
     if(s.flight)return {...s,phase:'dead',stopped:s.at,closing:s.at+waits.flight}
     return endPeriod(r,s)
   }
@@ -174,15 +199,30 @@ const closed=(s:State)=>s.phase==='break'||s.closing!==null||over(s.phase)
 export function order(e:PlayEvent){
   if(e.kind==='contact')return e.data?.foul?1:6
   if(e.data?.free)return 7
-  return e.kind==='shot'?0:e.kind==='score'?2:e.kind==='out'?3:e.kind==='restart'||e.kind==='ready'?7:5
+  return e.kind==='shot'?0:e.kind==='score'||e.kind==='run'?2:e.kind==='out'?3:e.kind==='restart'||e.kind==='ready'?7:5
 }
-/** The possession family: one state and one confirmed event give the next state. `s.at` is the event's instant. */
+/** One state and one confirmed event give the next state. `s.at` is the event's instant. */
 export function reduce(r:Ruleset,s:State,e:PlayEvent):State|Refusal{
+  if(!r.offside)return happens(r,s,e)
+  const {flagged,...rest}=s,side=sideOf(s,e.actor),plays=e.kind==='touch'||e.kind==='pass'||e.kind==='shot'
+  // Whoever was offside may not play the ball that a teammate sent.
+  if(flagged?.includes(e.actor)&&s.phase==='live'&&s.ball===side&&(plays||e.kind==='caught'||e.kind==='score'))
+    return {...rest,phase:'dead',stopped:s.at,ready:s.at+waits.restart,ball:other(side!),flight:null}
+  const after=happens(r,rest,e)
+  if(typeof after==='string')return after
+  if(e.kind==='contact'&&!e.data?.foul)return flagged?{...after,flagged}:after
+  if(!plays||!side||after.phase!=='live'||!e.data?.spots)return after
+  // Side a attacks towards the positive end in the first period, and the sides change ends after each.
+  const early=offside(e.data.spots,e.actor,s.line[side].active,s.line[other(side)].active,(side==='a')===(s.period%2===1)?1:-1)
+  return early.length?{...after,flagged:early}:after
+}
+function happens(r:Ruleset,s:State,e:PlayEvent):State|Refusal{
   const {data={}}=e,refused=closed(s)?'late' as const:'invalid' as const
   const side=sideOf(s,e.actor)
   if(over(s.phase))return 'late'
   if(e.kind==='ready')return s.phase==='dead'&&!s.throws&&s.closing===null&&s.ready>s.at?{...s,ready:s.at}:refused
   if(!side||s.out.includes(e.actor))return refused
+  if(r.family!=='possession')return play(r,s,e,side,refused)
   // A whistle at this very instant does not undo what happened with it.
   const playing=s.phase==='live'||s.phase==='dead'&&s.stopped===s.at&&s.begun&&s.closing===null
   if(s.shootout){
@@ -285,16 +325,16 @@ export function forfeit(r:Ruleset,s:State,side:Side):State{
 }
 
 /** Danger, a storm or a missing surface stops everything until it is safe. */
-export function suspend(s:State):State|Refusal{
+export function suspend(s:State,ms:number=waits.suspended):State|Refusal{
   if(over(s.phase))return 'late'
   if(!['live','dead','break'].includes(s.phase))return 'invalid'
-  return {...s,resume:s.phase,phase:'suspended',limit:s.at+waits.suspended}
+  return {...s,resume:s.phase,phase:'suspended',limit:s.at+ms}
 }
 export function resume(s:State):State|Refusal{
   if(over(s.phase))return 'late'
   if(s.phase!=='suspended')return 'invalid'
   const phase=s.resume==='break'?'break':'dead'
-  return {...s,phase,resume:null,limit:null,flight:null,
+  return {...calmed(s),phase,resume:null,limit:null,flight:null,
     ...(phase==='dead'?{stopped:null,ready:s.at,begun:s.clock===0,closing:s.closing===null?null:s.at}:{})}
 }
 /** Before the first restart. `now` and `start` are world instants. */
@@ -315,5 +355,5 @@ export function gather(r:Ruleset,s:State,now:number,start:number):State{
 export function reopened(s:State):State{
   if(s.phase!=='live'&&s.phase!=='dead')return s
   // A shot in the air at the buzzer is lost with the reload, so its period closes.
-  return {...s,phase:'dead',ready:s.at,stopped:null,flight:null,begun:s.clock===0,closing:s.closing===null?null:s.at}
+  return {...calmed(s),phase:'dead',ready:s.at,stopped:null,flight:null,begun:s.clock===0,closing:s.closing===null?null:s.at}
 }

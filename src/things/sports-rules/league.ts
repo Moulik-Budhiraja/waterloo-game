@@ -4,7 +4,9 @@ import {seed} from '../resident-model/index.ts'
 import type {Side} from './families.ts'
 
 /** What a game is worth in the table. `overtime` replaces a win and a loss that needed more than the normal time. */
-export type Points=Readonly<{win:number,draw:number,loss:number,default:number,overtime?:readonly [number,number]}>
+export type Points=Readonly<{win:number,draw:number,loss:number,default:number,overtime?:readonly [number,number]
+  /** What a win and a loss by a single set are worth. */
+  close?:readonly [number,number]}>
 export const campusPoints:Points={win:2,draw:1,loss:0,default:-1}
 /** One finished game of a league, kept once. `a` is at home. */
 export type Result=Readonly<{id:string,a:string,b:string,score:readonly [number,number],winner:Side|'draw'|null,at:number
@@ -13,7 +15,9 @@ export type Result=Readonly<{id:string,a:string,b:string,score:readonly [number,
   short?:readonly Side[],absent?:readonly Side[]
   spirit?:readonly [number,number]
   /** Worked out for the table alone. Nobody played it. */
-  estimated?:true}>
+  estimated?:true
+  /** Rally points, where the score counts sets. */
+  totals?:readonly [number,number]}>
 export type Row=Readonly<{rank:number,team:string,name:string,played:number,won:number,lost:number,drawn:number
   /** Games decided after the normal time. They count under won and lost too. */
   overtime:number,for:number,against:number,points:number
@@ -25,21 +29,23 @@ export type Row=Readonly<{rank:number,team:string,name:string,played:number,won:
   pending?:true
   champion?:true}>
 type Tally={team:string,played:number,won:number,lost:number,drawn:number,overtime:number,for:number,against:number,points:number,
-  spirits:number[],defaults:number,forfeits:number}
+  spirits:number[],defaults:number,forfeits:number,mine:number,theirs:number}
 
 export function tally(teams:readonly string[],results:readonly Result[],worth:Points){
-  const all=new Map(teams.map(team=>[team,{team,played:0,won:0,lost:0,drawn:0,overtime:0,for:0,against:0,points:0,spirits:[],defaults:0,forfeits:0} as Tally]))
+  const all=new Map(teams.map(team=>[team,{team,played:0,won:0,lost:0,drawn:0,overtime:0,for:0,against:0,points:0,spirits:[],defaults:0,forfeits:0,mine:0,theirs:0} as Tally]))
   for(const r of results){
     if(!all.has(r.a)||!all.has(r.b))continue
     for(const [side,i] of [['a',0],['b',1]] as const){
       const t=all.get(r[side])!,won=r.winner===side,short=r.short?.includes(side)
+      const near=worth.close&&!r.short?.length&&Math.abs(r.score[0]-r.score[1])===1?worth.close:undefined
+      if(r.totals){t.mine+=r.totals[i];t.theirs+=r.totals[1-i]}
       t.played++;t.for+=r.score[i];t.against+=r.score[1-i]
       if(r.spirit)t.spirits.push(r.spirit[i])
       if(r.overtime)t.overtime++
       if(short)r.absent?.includes(side)?t.forfeits++:t.defaults++
       if(r.winner==='draw'){t.drawn++;t.points+=worth.draw}
-      else if(won){t.won++;t.points+=r.overtime&&worth.overtime?worth.overtime[0]:worth.win}
-      else{t.lost++;t.points+=short?worth.default:r.overtime&&worth.overtime?worth.overtime[1]:worth.loss}
+      else if(won){t.won++;t.points+=near?near[0]:r.overtime&&worth.overtime?worth.overtime[0]:worth.win}
+      else{t.lost++;t.points+=short?worth.default:near?near[1]:r.overtime&&worth.overtime?worth.overtime[1]:worth.loss}
     }
   }
   return all
@@ -76,10 +82,12 @@ export type Order=Readonly<{id:string,worth:Points,names:(team:string)=>string
   /** Waterloo's order for campus games, or the Ontario one. */
   ties:'campus'|'oua'
   /** Rank by the share of games won in place of points, as Ontario basketball does. */
-  share?:boolean,pending?:ReadonlySet<string>,champion?:string|null}>
+  share?:boolean
+  /** Rank by wins, then match points, sets and rally points, as Ontario volleyball does. */
+  sets?:boolean,pending?:ReadonlySet<string>,champion?:string|null}>
 export function table(teams:readonly string[],results:readonly Result[],order:Order):Row[]{
   const all=tally(teams,results,order.worth),lot=(t:Tally)=>random(seed(order.id+'/'+t.team))()
-  const primary=(t:Tally)=>order.share?t.played?t.won/t.played:0:t.points
+  const primary=(t:Tally)=>order.share?t.played?t.won/t.played:0:order.sets?t.won:t.points
   const tossed=new Set<string>()
   const ranked=[...all.values()].sort((a,b)=>primary(b)-primary(a)||(a.team<b.team?-1:1))
   const together:Step=g=>{const among=met(g,results);return among&&by(g,t=>wins(t.team,among))}
@@ -100,7 +108,7 @@ export function table(teams:readonly string[],results:readonly Result[],order:Or
     }
     return null
   }
-  const oua:Step[]=[together,g=>{const among=met(g,results);return among&&by(g,t=>margin(t.team,among))},outside]
+  const oua:Step[]=[...(order.sets?[(g:readonly Tally[])=>by(g,t=>t.points),(g:readonly Tally[])=>by(g,t=>ratio(t.for,t.against)),(g:readonly Tally[])=>by(g,t=>ratio(t.mine,t.theirs))]:[]),together,g=>{const among=met(g,results);return among&&by(g,t=>margin(t.team,among))},outside]
   const rows:Tally[]=[]
   for(let i=0;i<ranked.length;){
     let j=i

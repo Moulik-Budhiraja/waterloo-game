@@ -9,7 +9,8 @@ export const newShifts=():Shifts=>({since:{a:0,b:0},on:{}})
 export type Fit=(person:string)=>boolean
 /** Whether a side may change at this moment. `beside` tells who stands near enough to the bench to change in play. */
 export function allowed(r:Ruleset,s:State,scored:number,beside:boolean){
-  if(r.changes==='none')return false
+  // Whoever is left in a game of dodgeball plays it out.
+  if(r.changes==='none'||s.extra?.kind==='elimination'&&s.extra.in)return false
   if(s.phase==='break')return true
   if(s.phase==='live')return r.changes==='fly'&&beside
   return s.phase==='dead'&&s.closing===null&&(r.changes!=='point'||!s.begun||s.stopped!==null&&s.stopped===scored)

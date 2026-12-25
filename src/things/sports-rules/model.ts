@@ -1,4 +1,5 @@
-import {cross,names,next,other,over,pass,reduce,type Data,type Kind,type Side,type State} from './families.ts'
+import {cross,gather,initial,names,next,other,over,pass,reduce,type Data,type Kind,type Side,type State} from './families.ts'
+import {estimate,script,type Quick} from './scripts.ts'
 import {allowed,changed,exchange,following,longest,turns,type Fit,type Shifts} from './bench.ts'
 import type {Ruleset} from './rulesets.ts'
 
@@ -7,16 +8,19 @@ export const possession={least:9340,most:24000,two:.3,three:.09,one:.08} as cons
 /** World seconds for each second of a clock that stops with the ball. */
 export const pace=1.9
 /** What playing at home adds to the difference between two sides. */
-export const advantage:Readonly<Record<string,number>>={basketball:.07,hockey:.1,'ball-hockey':.1,broomball:.1,soccer:.25}
-/** Goals one side scores against an equal one, and the milliseconds of play they take. The last two are chosen. */
+export const advantage:Readonly<Record<string,number>>={basketball:.07,hockey:.1,'ball-hockey':.1,broomball:.1,soccer:.25,
+  // Chosen, and small in volleyball because every rally counts it again.
+  volleyball:.02,baseball:.05,softball:.05,tennis:.03,squash:.03,swimming:.03}
+/** Goals one side scores against an equal one, and the milliseconds of play they take. All but the first two are chosen. */
 const goals:Readonly<Record<string,readonly [number,number]>>={hockey:[3,3600000],soccer:[1.25,5400000],'ball-hockey':[3,3600000],broomball:[3,3600000],
-  lacrosse:[10,3600000],'field-hockey':[1.5,3600000]}
+  lacrosse:[10,3600000],'field-hockey':[1.5,3600000],
+  ultimate:[8,2160000],'water-polo':[7,2160000]}
 /** Attacks of one side, the milliseconds of play they take, and what the largest score is worth without and for its conversion. */
 const attacks:Readonly<Record<string,readonly [number,number,number,number]>>={football:[11,3600000,6,1],rugby:[10,4800000,5,2]}
 /** The chances that an attack of equal sides ends with the largest score and its conversion, or with three points. */
 export const attack={seven:.22,three:.14} as const
 /** Whether a game of these rules can go on without anybody playing it. */
-export const modelled=(r:Ruleset)=>r.family==='possession'&&(r.sport==='basketball'||!!goals[r.sport]||!!attacks[r.sport])
+export const modelled=(r:Ruleset)=>r.family!=='possession'||(r.sport==='basketball'||!!goals[r.sport]||!!attacks[r.sport])
 export const strength=(sport:number,pace:number)=>.7*sport+.3*pace
 /** One thing that happened: an event of play, a change of players, or a rule that acted by itself. */
 export type Step=Readonly<{at:number,state:State,event?:Readonly<{kind:Kind,actor:string,target?:string,data?:Data}>}>
@@ -80,7 +84,7 @@ export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
     }
   }
   function event(kind:Kind,actor:string,data?:Data,target?:string){
-    const after=reduce(r,s,{source:'model',serial:1,instant:s.at,kind,actor,...(data?{data}:{})})
+    const after=reduce(r,s,{source:'model',serial:1,instant:s.at,kind,actor,...(target?{target}:{}),...(data?{data}:{})})
     if(typeof after==='string')return false
     if(after.score!==s.score&&(after.score.a!==s.score.a||after.score.b!==s.score.b))scored=s.at
     s=after;keep({kind,actor,...(target?{target}:{}),...(data?{data}:{})})
@@ -96,6 +100,10 @@ export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
   const rate=(k:Side)=>{const {active}=s.line[k];return active.reduce((n,p)=>n+m.rate(p),0)/(active.length||1)}
   /** How much better one side is than the other, from -1 to 1. */
   const edge=(k:Side)=>Math.max(-1,Math.min(1,(rate(k)-rate(other(k)))/100+(m.home===k?home:-home)))
+  if(r.family!=='possession'){
+    script(r,{state:()=>s,rng,done,go,change,edge,rate:m.rate,event:(kind,actor,data,target)=>event(kind,actor,data,target)})
+    return {state:s,shifts:mine,events,stopped}
+  }
   /** How long the next possession lasts, so that those of a period fill its clock exactly. */
   function length(){
     if(!paced)return possession.least+rng()*(possession.most-possession.least)
@@ -169,7 +177,15 @@ export function playOn(r:Ruleset,from:State,shifts:Shifts,m:Model):Played{
   return {state:s,shifts:mine,events,stopped}
 }
 /** The score alone of a game nobody will ever look into, for two sides of a mean strength. `a` is at home. */
-export function quick(r:Ruleset,a:number,b:number,rng:()=>number):{score:readonly [number,number],winner:Side|'draw',overtime?:true}{
+export function quick(r:Ruleset,a:number,b:number,rng:()=>number):Quick{
+  if(r.family!=='possession'){
+    const fast=estimate(r,Math.max(-1,Math.min(1,(a-b)/100+(advantage[r.sport]??0))),rng)
+    if(fast)return fast
+    // The others are played out between two sides of equals.
+    const line=(k:Side)=>({active:Array.from({length:r.players[1]},(_,i)=>k+i),bench:[]})
+    const {state:s}=playOn(r,gather(r,initial({a:line('a'),b:line('b')},r),0,0),{since:{a:0,b:0},on:{}},{rng,until:Infinity,rate:p=>p[0]==='a'?a:b,home:'a'})
+    return {score:[s.score.a,s.score.b],winner:s.winner??'draw',...(s.overtime?{overtime:true as const}:{})}
+  }
   const home=advantage[r.sport]??0,edge=Math.max(-1,Math.min(1,(a-b)/100+home)),goal=goals[r.sport],drives=attacks[r.sport]
   const ms=r.periods!.count*r.periods!.ms,score=[0,0] as [number,number],{two,three,one}=possession
   /** How many times something happens that is expected `n` times. */

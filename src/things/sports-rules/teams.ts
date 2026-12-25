@@ -58,9 +58,11 @@ export const sports:Readonly<Record<string,Readonly<Record<string,string>>>>={
   'laurier-golden-hawks':{...both,mhockey:'mens-ice-hockey',whock:'womens-ice-hockey',wsoc:'womens-soccer','mens-lacrosse':'mens-lacrosse',
     'womens-lacrosse':'womens-lacrosse',wsoft:'softball',mcurling:'curling',swimming:'swimming'}
 }
-/** The rules a varsity sport is played by. Those of milestone 9 and later are left out. */
+/** The rules a varsity sport is played by. */
 export const varsityRules:Readonly<Record<string,string>>={
   'mens-basketball':'basketball-varsity','womens-basketball':'basketball-varsity','mens-ice-hockey':'hockey-varsity','womens-ice-hockey':'hockey-varsity',
   'mens-soccer':'soccer-varsity','womens-soccer':'soccer-varsity',football:'football-varsity','mens-rugby':'rugby-varsity','womens-rugby':'rugby-varsity',
-  'mens-lacrosse':'lacrosse-varsity','womens-lacrosse':'lacrosse-varsity','field-hockey':'field-hockey-varsity'
+  'mens-lacrosse':'lacrosse-varsity','womens-lacrosse':'lacrosse-varsity','field-hockey':'field-hockey-varsity',
+  baseball:'baseball-varsity',softball:'softball-varsity','mens-volleyball':'volleyball-varsity','womens-volleyball':'volleyball-varsity',
+  'mens-tennis':'tennis-varsity','womens-tennis':'tennis-varsity',squash:'squash-varsity',swimming:'swimming-varsity'
 }

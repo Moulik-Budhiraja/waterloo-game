@@ -16,17 +16,36 @@ export function part(r:Ruleset,s:Snapshot):Part{
   if(s.phase==='suspended')return 'stopped'
   if(s.shootout)return 'shootout'
   if(s.overtime)return 'overtime'
-  const count=r.periods?.count
+  const count=r.family==='possession'?r.periods?.count:undefined
   return count===2?`half${s.period as 1|2}`:count===3?`period${s.period as 1|2|3}`:count===4?`quarter${s.period as 1|2|3|4}`:'only'
+}
+type Ref=ReturnType<TextService['ref']>
+/** What the strip says in place of a clock: the set, inning, end, game, race, turn or round in play. */
+function stage(text:Pick<TextService,'ref'>,r:Ruleset,s:Snapshot):Ref|undefined{
+  const x=s.extra,n=s.period
+  if(!x||s.phase==='break'||s.phase==='suspended')return
+  switch(x.kind){
+    case 'rally':
+      return r.sets!.best===1?text.ref('sports-rules.line.target',{points:r.sets!.to}):
+        text.ref('sports-rules.line.set',{set:n,...(r.games&&x.games.a+x.games.b<2*r.sets!.to?x.games:x.points)})
+    case 'tie':return text.ref('sports-rules.line.stage',{stage:'match',n})
+    case 'innings':return r.overs?text.ref('sports-rules.line.stage',{stage:'over',n:Math.max(1,Math.ceil(x.balls/6))}):
+      text.ref('sports-rules.line.inning',{half:s.ball==='a'?'bottom':'top',n})
+    case 'ends':return r.ends===undefined?text.ref('sports-rules.line.target',{points:r.target!}):text.ref('sports-rules.line.stage',{stage:r.sport==='curling'?'end':'lawn',n})
+    case 'elimination':return x.sudden?text.ref('sports-rules.line.sudden'):s.clock===null?undefined:text.ref('sports-rules.line.game',{n,clock:{literal:figures(s.clock)}})
+    case 'race':return r.race!.events===1?text.ref('sports-rules.line.race'):text.ref('sports-rules.line.stage',{stage:'event',n})
+    case 'card':return r.turns===1?text.ref('sports-rules.line.part',{part:'only'}):text.ref('sports-rules.line.stage',{stage:r.sport==='golf'?'hole':r.sport==='bowling'?'frame':'turn',n})
+    case 'bout':return s.clock===null?undefined:text.ref('sports-rules.line.round',{n,clock:{literal:figures(s.clock)}})
+  }
 }
 export function reading(text:Pick<TextService,'ref'>,r:Ruleset,s:Snapshot):Reading|undefined{
   if(s.phase==='planned'||s.phase==='gathering')return
   const ended=over(s.phase),since=s.foul?s.instant-s.foul.at:-1,name=ended?text.ref('sports-rules.line.final'):
     // The foul takes the place of the clock until play can start again.
     s.foul&&since>=bounds.shown&&since<bounds.restart?text.ref('sports-rules.line.foul',{kind:s.foul.kind}):
-    s.clock!==null?text.ref('sports-rules.line.clock',{part:part(r,s),clock:{literal:figures(s.clock)}}):
+    stage(text,r,s)??(s.clock!==null?text.ref('sports-rules.line.clock',{part:part(r,s),clock:{literal:figures(s.clock)}}):
     r.target!==undefined&&s.phase!=='suspended'&&!s.overtime?text.ref('sports-rules.line.target',{points:r.target}):
-    text.ref('sports-rules.line.part',{part:part(r,s)})
+    text.ref('sports-rules.line.part',{part:part(r,s)}))
   return {name,value:text.ref('sports-rules.line.score',s.score),urgency:'ordinary',lifetime:ended?'change':'active'}
 }
 

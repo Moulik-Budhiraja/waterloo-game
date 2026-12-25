@@ -1,11 +1,14 @@
 // Test page only: opens matches on the park court and feeds them events. The shipped catalogue never loads this file.
-import {basketball} from '../../../src/park-plan.ts'
+import {CylinderGeometry,Group,Mesh,MeshStandardMaterial,SphereGeometry} from 'three'
+import {basketball,soccer} from '../../../src/park-plan.ts'
 import {chance} from '../../../src/things/sports-rules/skills.ts'
 import {createCourt,numberOf,regulars,roster} from '../../../src/things/sports-rules/court.ts'
 import {judge} from '../../../src/things/sports-rules/officials.ts'
 import {random} from '../../../src/geo.ts'
 import {leagueGame} from '../../../src/things/sports-rules/game.ts'
 import {parks,watches} from '../../../src/things/sports-rules/thing.ts'
+import {modelled} from '../../../src/things/sports-rules/model.ts'
+import {rulesets} from '../../../src/things/sports-rules/rulesets.ts'
 import {varsity} from '../../../src/things/events-calendar/varsity.ts'
 import {convert,surfaces} from '../../../src/things/sports-rules/fixtures.ts'
 
@@ -39,6 +42,34 @@ function pass(seconds){for(let left=seconds;left>1e-9;left-=.1){const dt=Math.mi
 /** A league game is drawn again after a skip, so its court is read back every time. */
 /** Residents who stand beside the game that is drawn, by body number, and turn to its ball. */
 const onlookers=new Map()
+/** Markers in place of bodies that no sport draws yet: gold for the first side, red for the other, white for a ball or a line. */
+const pins=new Map(),paint={a:0xf2c230,b:0xb3202c,o:0xffffff}
+let board,umpire
+function pin(id,x,y,z,kind=id[0]){
+  let m=pins.get(id)
+  if(!m){
+    if(!board)game.scene.add(board=new Group())
+    const mat=new MeshStandardMaterial({color:paint[kind]??0xffffff})
+    m=new Group()
+    if(kind==='o'){const s=new Mesh(new SphereGeometry(.2,16,12),mat);s.position.y=.2;m.add(s)}
+    else{
+      const b=new Mesh(new CylinderGeometry(.16,.28,1.4,14),mat),h=new Mesh(new SphereGeometry(.16,14,10),mat);b.position.y=.7;h.position.y=1.58;m.add(b,h)
+    }
+    m.traverse(o=>{o.castShadow=true});board.add(m);pins.set(id,m)
+  }
+  m.position.set(x,y,z);m.updateMatrixWorld(true)
+}
+function unpin(){for(const m of pins.values()){board.remove(m);m.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}pins.clear()}
+const pitch=()=>{const p=match.snapshot().place,c=Math.cos(p.yaw),s=Math.sin(p.yaw);return {
+  out:(u,v)=>[p.x+c*u+s*v,p.z-s*u+c*v],into:(x,z)=>[(x-p.x)*c-(z-p.z)*s,(x-p.x)*s+(z-p.z)*c]}}
+const told=[]
+/** A sport's driver made of markers. It writes down what it hears. */
+const pinned={
+  start(stage){const s=stage.match.snapshot();told.push(['start',s.id,s.phase,stage.next(0)?.event?.kind??null])},
+  restart(m){told.push(['restart',m.snapshot().id])},
+  perform({person,side,act,x,y,z}){told.push(['perform',person,act]);pin(side+'/'+person,x,y,z,side)},
+  stop(id){told.push(['stop',id]);unpin()},clear(){told.push(['clear']);unpin()}
+}
 const drawnCourt=()=>park.court??[...watch.games.values()][0]?.court
 function turn(){
   const c=drawnCourt()
@@ -127,6 +158,30 @@ const scenes={
   'last-eleven'(id){feedLeague(id,9,5,120000,[['a',3]])}
 }
 const api={
+  /** Drive a sport with markers. Without one, hear what the driver was told. */
+  driver(sport){if(sport){told.length=0;const off=service.drive('page',sport,pinned);game.onCleanup(off);api.undrive=off}return structuredClone(told)},
+  pins:()=>[...pins].map(([id,m])=>({id,...{x:m.position.x,y:m.position.y,z:m.position.z}})),
+  /** Nine against nine at the east field of the park, with markers at places along and across the pitch. */
+  youth(spots){
+    clear();unpin();const c=soccer[0]
+    open('soccer-youth','youth/'+(++api.count),{place:{world:'waterloo',x:c.x,y:ground.at(c.x,c.z),z:c.z,yaw:c.yaw,length:c.length,width:c.width},
+      sides:{a:{name:'Park Youth',players:Array.from({length:9},(_,i)=>'a'+(i+1))},b:{name:'Uptown Youth',players:Array.from({length:9},(_,i)=>'b'+(i+1))}}})
+    api.put(spots);return match.snapshot()
+  },
+  count:0,
+  put(spots){const p=pitch();for(const [id,[u,v]] of Object.entries(spots)){const [x,z]=p.out(u,v);pin(id,x,ground.at(x,z),z)}},
+  /** Where the markers stand along the pitch, read back from the scene. */
+  along(){
+    const p=pitch(),u=m=>p.into(m.position.x,m.position.z)[0]
+    return {ball:u(pins.get('o')),people:Object.fromEntries([...pins].filter(([id])=>/^[ab]\d/.test(id)).map(([id,m])=>[id,u(m)]))}
+  },
+  /** One call of the referee of the match on show. */
+  referee(verb,...a){umpire??=service.officiate('page',match.snapshot().id);const r=umpire[verb](...a);if(verb==='release')umpire=undefined;return r===undefined?null:structuredClone(r)},
+  /** Every organised set of rules starts a match now that goes on by itself, out of anybody's sight. */
+  everything(){
+    const t=clock.now().instant,rows=rulesets.filter(r=>r.organised&&modelled(r)),side=(k,r)=>({name:k==='a'?'Home':'Away',players:Array.from({length:r.players[1]+2},(_,i)=>'guest/'+r.id+'/'+k+(i+1))})
+    return {all:rulesets.length,rows:rows.map(r=>[r.id,r.family,service.open('page',{id:'all/'+r.id,rules:r.id,start:t,background:'neutral',place:{...place(),world:'elsewhere'},sides:{a:side('a',r),b:side('b',r)}}).status])}
+  },
   scene(name,seed=0){
     if(!scenes[name])throw Error('No scene '+name)
     seen.length=0;stormy=false;clear()
@@ -238,7 +293,7 @@ const api={
   },
   /** A sport reports a contact, in the match on show. */
   contact(by,against,data){
-    const m=(court??park.court).match,s=m.snapshot()
+    const m=(court??park.court)?.match??match,s=m.snapshot()
     return m.event({source:'page',serial:(s.serials.page??0)+1,instant:s.instant,kind:'contact',actor:by,target:against,data})
   },
   share(clear,n=10000){const rng=random(7);let k=0;for(let i=0;i<n;i++)k+=judge(true,[{id:'r',skill:50,metres:8,clear}],rng).called;return k/n},
