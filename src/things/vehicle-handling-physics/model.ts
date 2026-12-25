@@ -7,7 +7,7 @@ import type {HandlingRow} from './rows.ts'
 
 const rad=Math.PI/180,g=9.81
 export type Surface={kind:string,wetness:number,snowDepthM:number,ice:number}
-export type Control={throttle?:number,brake?:number,steer?:number,hand?:number,hold?:number,line?:boolean}
+export type Control={throttle?:number,brake?:number,steer?:number,hand?:number,hold?:number,line?:boolean,engine?:boolean}
 export function friction(s:Surface){
   const [dry,wet]=s.kind==='asphalt'?[1,.75]:['concrete','paving'].includes(s.kind)?[.95,.7]:
     s.kind==='grass'?[.55,.38]:s.kind==='gravel'?[.65,.58]:[.8,.6]
@@ -80,12 +80,33 @@ function suspension(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,surface:Su
   })
 }
 
-// Keep the existing acceleration and yaw requests until the drivetrain takes over.
-export function requested(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,request:Request,surface=dry){
+// Apply the aerodynamic load 40% of the wheelbase behind the front axle.
+function aeroLoad(r:HandlingRow,b:Body,speed:number){
+  if(!r.downforce)return
+  const force=new V(0,-.6*r.downforce*speed**2,0).applyQuaternion(b.q)
+  const torque=new V(0,0,(r.front-.6)*r.wb).applyQuaternion(b.q).cross(force)
+  return {force:force.toArray(),torque:torque.toArray()}
+}
+
+function turn(r:HandlingRow,s:State,v:number,input:number){
+  s.rack+=clamp(clamp(input,-1,1)-s.rack,-dt/r.rack,dt/r.rack)
+  s.steerAngle=s.rack*Math.min(r.lock*rad,Math.atan(r.wb*.95*r.μ*g/(v*v))+.85*r.sa*rad)
+}
+
+export function grip(slip:number,slide:number){
+  if(slip<1e-9)return 0
+  return slip<=1?1.5*slip-.5*slip**3:slide+(1-slide)/(1+((slip-1)/1.5)**2)
+}
+function capacity(r:HandlingRow,{w,front,mc}:NonNullable<ReturnType<typeof suspension>[number]>){
+  return w.surface*r.μ*(front?1:r.rear)*clamp(1-.08*(w.load/(mc*g)-1),.7,1.15)*w.load
+}
+
+// The longitudinal request remains until the drivetrain takes over.
+export function requested(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,request:Request,surface=dry,steer=0){
   const contacts=suspension(r,cg,s,b,sample,surface)
   const forward=new V(0,0,-1).applyQuaternion(b.q),right=new V(1,0,0).applyQuaternion(b.q)
-  const speed=b.v.dot(forward),side=b.v.dot(right)
-  const yaw=clamp((request.yaw-b.w.y)/dt,-12,12)*b.mass*b.tensor.elements[4]*2/r.wb
+  const speed=b.v.dot(forward)
+  turn(r,s,speed,steer)
   const count=contacts.filter(c=>c?.w.load).length
   s.airborne=!count
   s.held=count>=3&&b.v.length()<.15&&(s.held||b.w.length()<.15)&&Math.abs(request.acceleration+speed/dt)<1e-5
@@ -104,16 +125,21 @@ export function requested(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,requ
       // moment still acts on the chassis through the full CG height.
       tyre.addScaledVector(external,-share/b.mass).addScaledVector(vel,-.5*share/dt)
     }else if(count){
-      const lateral=side-(support?.pointVelocity(hit.point).dot(right)??0)
-      tyre.addScaledVector(forward,b.mass*request.acceleration/count)
-        .addScaledVector(right,((front?-yaw:yaw)-b.mass*(lateral/dt+speed*request.yaw))/count)
+      const a=front?s.steerAngle:0
+      const along=forward.clone().multiplyScalar(Math.cos(a)).addScaledVector(right,Math.sin(a)).projectOnPlane(normal).normalize()
+      const across=along.clone().cross(normal),vl=vel.dot(along)
+      w.slipAcross=-vel.dot(across)/(Math.max(3,Math.abs(vl))*Math.tan(rad*r.sa))
+      w.slip=Math.abs(w.slipAcross)
+      w.omega=vl/r.R
+      tyre.copy(along).multiplyScalar(b.mass*request.acceleration/count)
+        .addScaledVector(across,Math.sign(w.slipAcross)*capacity(r,contact)*grip(w.slip,r.slide))
     }
-    tyre.projectOnPlane(normal).clampLength(0,request.grip*w.surface*w.load).addScaledVector(normal,w.load)
-    w.omega=s.held?0:vel.dot(forward)/r.R
+    tyre.projectOnPlane(normal).clampLength(0,capacity(r,contact)).addScaledVector(normal,w.load)
+    if(s.held)w.omega=0
     return {body:support?.handle??{owner:'world',id:hit.world!,generation:0},part,point:w.point,
       normal:normal.toArray(),force:tyre.toArray(),compression:.2+w.z}
   })
-  return {samples}
+  return {samples,...aeroLoad(r,b,speed)}
 }
 // Same four contact queries on the analytic pad and the QA chassis.
 export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,sample:Parameters<WheelModel>[1],
@@ -122,9 +148,8 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
   const speed=b.v.dot(forward),side=b.v.dot(right),v=Math.abs(speed)
   s.speed=speed;s.slideAngle=Math.atan2(side,v)
   s.brake=clamp(input.brake??0,0,1);s.hand=clamp(input.hand??0,0,1)
-  s.throttle=s.brake>.05?0:clamp(input.hold===undefined?input.throttle??0:.6*(input.hold/3.6-speed)+.15,-1,1)
-  s.rack+=clamp((input.steer??0)-s.rack,-dt/r.rack,dt/r.rack)
-  s.steerAngle=s.rack*Math.min(r.lock*rad,Math.atan(r.wb*.95*r.μ*g/(v*v))+.85*r.sa*rad)
+  s.throttle=input.engine===false||s.brake>.05?0:clamp(input.hold===undefined?input.throttle??0:.6*(input.hold/3.6-speed)+.15,-1,1)
+  turn(r,s,v,input.steer??0)
   const pedal=Math.abs(s.throttle),road=v/r.R*r.final*30/Math.PI,up=(.42+.55*pedal)*r.redline
   s.shifting=Math.max(0,s.shifting-dt)
   if(!s.shifting&&r.curve!=='motor'){
@@ -144,17 +169,16 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
     const a=front?s.steerAngle:0
     const along=forward.clone().multiplyScalar(Math.cos(a)).addScaledVector(right,Math.sin(a)).projectOnPlane(normal).normalize()
     const across=along.clone().cross(normal),vl=vel.dot(along),vs=vel.dot(across),V0=Math.max(3,Math.abs(vl))
-    const limit=w.surface*r.μ*(front?1:r.rear)*clamp(1-.08*(w.load/(mc*g)-1),.7,1.15)*w.load
+    const limit=capacity(r,contact)
     const drive=(front?r.drive:1-r.drive)/2,hand=!front&&s.hand>0
-    const I=r.I+(drive&&!s.shifting&&!hand?r.Ie*ratio**2/(r.drive===0||r.drive===1?2:4):0)
+    const I=r.I+(input.engine!==false&&drive&&!s.shifting&&!hand?r.Ie*ratio**2/(r.drive===0||r.drive===1?2:4):0)
     const brake=(front?r.split:1-r.split)*s.brake*r.brake*r.m*g*r.R/2+(hand?2*r.μ*mc*g*r.R*s.hand:0)
     const T=hand?0:drive*torque
     const sy=-vs/(V0*Math.tan(rad*r.sa))
     let fx=0,fy=0
     function residual(omega:number){
       const sx=(omega*r.R-vl)/(V0*r.sr),slip=Math.hypot(sx,sy)
-      const grip=slip<=1?1.5*slip-.5*slip**3:r.slide+(1-r.slide)/(1+((slip-1)/1.5)**2)
-      const x=clamp(sx,hand?-5:-2.5,2.5),scale=limit*grip/Math.max(1e-9,Math.hypot(x,sy))
+      const x=clamp(sx,hand?-5:-2.5,2.5),scale=limit*grip(slip,r.slide)/Math.max(1e-9,Math.hypot(x,sy))
       fx=x*scale;fy=sy*scale
       return (omega-w.omega)*I/dt-T+fx*r.R
     }
@@ -184,5 +208,8 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
   })
   s.airborne=!s.wheels.some(w=>w.load>0)
   const air=b.v.clone().sub(new V(wind[0],0,wind[1]))
-  return {samples,force:air.multiplyScalar(-.6*r.CdA*air.length()).toArray()}
+  const down=aeroLoad(r,b,speed)
+  air.multiplyScalar(-.6*r.CdA*air.length())
+  if(down)air.add(new V(...down.force))
+  return {samples,force:air.toArray(),torque:down?.torque}
 }

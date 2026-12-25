@@ -1,3 +1,4 @@
+import {steering} from './things/vehicle-handling-physics/steering.ts'
 import {mask,intact,parkedLights,filterLights,writeMask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -45,20 +46,28 @@ function clearCoat(reflection:T.Texture,night:{value:number},rain:{value:number}
     s.uniforms.street={value:reflection}
     Object.assign(s.uniforms,{night,rain,sun})
     const vars='flat varying vec4 conditionMask; varying vec3 panelPos; varying vec3 wn,wp; flat varying float typeID; varying vec4 lamps; flat varying float roadWet;\n'
-    s.vertexShader='attribute vec4 _condition; attribute float _wet; attribute float _surface; attribute vec2 _axle; attribute vec4 _cruise; attribute vec4 _travel;\n'+vars+s.vertexShader
+    s.vertexShader='attribute vec4 _condition; attribute float _surface; attribute vec2 _axle; attribute vec4 _cruise; attribute vec4 _travel; attribute vec3 _steer;\n'+vars+s.vertexShader
       .replace('#include <beginnormal_vertex>',`
         #include <beginnormal_vertex>
         mat2 rolling=mat2(_cruise.x,_cruise.y,-_cruise.y,_cruise.x);
+        bool frontTyre=_axle.x>0.&&_axle.y<0.;
+        float c=cos(_steer.x),s=sin(_steer.x);
+        mat2 rack=mat2(c,s,-s,c);
         if(_axle.x>0.)objectNormal.yz=rolling*objectNormal.yz;
+        if(frontTyre)objectNormal.xz=rack*objectNormal.xz;
       `)
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         if(_axle.x>0.){
           transformed.yz=rolling*(position.yz-_axle)+_axle;
+          if(frontTyre){
+            vec2 pivot=vec2(sign(position.x)*_steer.y,_axle.y);
+            transformed.xz=pivot+rack*(transformed.xz-pivot);
+          }
           vec2 pairTravel=_axle.y<0.?_travel.xy:_travel.zw;
           transformed.y+=position.x<0.?pairTravel.x:pairTravel.y;
         }
-        roadWet=_wet;conditionMask=_condition;panelPos=position;
+        roadWet=_steer.z;conditionMask=_condition;panelPos=position;
         lamps=vec4(step(.5,_cruise.z),step(.0,position.z),max(0.,_cruise.z-1.),step(.22,position.x*_cruise.w));
       `)
       .replace('#include <color_vertex>',T.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;','if(_surface==1.)vColor.xyz*=instanceColor.xyz;'))
@@ -131,8 +140,14 @@ export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
   const vertices=g.getAttribute('position'),type=g.getAttribute('_surface')
   const radius=[.337,.375,.323,.349][k],axle=[1.408,1.447,1.284,1.404][k]
   const coords=new T.BufferAttribute(new Float32Array(vertices.count*2),2)
-  if(moving)for(let i=0;i<vertices.count;i++){
+  for(let i=0;i<vertices.count;i++){
     const x=vertices.getX(i),y=vertices.getY(i),z=vertices.getZ(i)
+    if(!moving){
+      const centre=[4.73,4.82,4.29,4.62][k]*.29
+      if(Math.abs(x)>.6&&y<.71&&Math.abs(Math.abs(z)-centre)<.36&&type.getX(i)!==1)
+        coords.setXY(i,.346,Math.sign(z)*centre)
+      continue
+    }
     if(Math.abs(x)<.521||type.getX(i)===1)continue
     if((y-radius)**2+(Math.abs(z)-axle)**2<(radius+.009)**2)coords.setXY(i,radius,Math.sign(z)*axle)
   }
@@ -141,8 +156,9 @@ export function rolling(g:T.BufferGeometry,k:number,moving:boolean,n:number){
   const values=new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage)
   for(let i=0;i<n;i++)values.setX(i,1)
   g.setAttribute('_cruise',values)
+  // Share one attribute with wetness to fit the 16-slot WebGL limit.
+  g.setAttribute('_steer',new T.InstancedBufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage))
   g.setAttribute('_travel',new T.InstancedBufferAttribute(new Float32Array(n*4),4).setUsage(T.DynamicDrawUsage))
-  g.setAttribute('_wet',new T.InstancedBufferAttribute(new Float32Array(n).fill(-1),1).setUsage(T.DynamicDrawUsage))
   return values
 }
 export type RoadCar=Pick<Driver,'build'|'suspension'|'matrix'|'body'|'coat'|'x'|'y'|'z'|'rx'|'rz'|'half'|'forward'|'gap'|'brake'|'wheel'|'priority'|'blinker'>
@@ -268,6 +284,9 @@ export class Motors {
       writeMask(m.geometry.getAttribute('_condition') as T.InstancedBufferAttribute,m.count,car.matrix)
       if(state.x>0||state.y>0)this.lit.push(car)
       m.setColorAt(m.count,color.setHex(car.coat))
+      const rack=m.geometry.getAttribute('_steer') as T.InstancedBufferAttribute
+      rack.setXYZ(m.count,steering.get(car.matrix)?.steerAngle??0,[.745,.805,.72,.76][car.body],-1)
+      rack.needsUpdate=true
       const travel=m.geometry.getAttribute('_travel') as T.InstancedBufferAttribute
       travel.setXYZW(m.count,...(car.suspension??[0,0,0,0] as const))
       travel.needsUpdate=true
@@ -278,9 +297,6 @@ export class Motors {
     this.parked=this.bins.map(b=>b.count)
     this.shadows=this.shade.count
     for(const [i,v] of this.state.entries()){
-      const wet=this.bins[i].geometry.getAttribute('_wet') as T.InstancedBufferAttribute
-      wet.array.fill(-1,0,this.parked[i])
-      wet.needsUpdate=true
       for(let j=0;j<this.parked[i];j++)v.setXYZW(j,1,0,0,0)
       v.needsUpdate=true
     }
@@ -323,12 +339,12 @@ export class Motors {
       const n=b.count++
       writeMask(b.geometry.getAttribute('_condition') as T.InstancedBufferAttribute,n,d.matrix)
       this.receivers[i][n]=d.matrix
-      const wet=b.geometry.getAttribute('_wet') as T.InstancedBufferAttribute
+      const rack=b.geometry.getAttribute('_steer') as T.InstancedBufferAttribute
+      rack.setXYZ(n,steering.get(d.matrix)?.steerAngle??0,[.745,.805,.72,.76][d.body],d===this.occupied?this.coating:-1)
+      rack.needsUpdate=true
       const travel=b.geometry.getAttribute('_travel') as T.InstancedBufferAttribute
       travel.setXYZW(n,...(d.suspension??[0,0,0,0] as const))
       travel.needsUpdate=true
-      wet.setX(n,d===this.occupied?this.coating:-1)
-      wet.needsUpdate=true
       this.state[i].setXYZW(n,Math.cos(d.wheel),Math.sin(d.wheel),1+d.brake,signal)
       if(beams&&!beams.shared&&rr<106**2)beams.vehicle(d,Math.sqrt(rr))
       b.setColorAt(n,this.color.setHex(d.coat))

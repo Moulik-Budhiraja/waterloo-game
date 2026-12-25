@@ -1,3 +1,4 @@
+import {steering} from './steering.ts'
 import {Euler,Group,Mesh,Quaternion,Vector3 as V} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import type {Context} from '../feature-modules/index.ts'
@@ -38,7 +39,7 @@ export function install(ctx:Context,fixture:Group){
     const {handle,row,state,faults,car}=find(id),pose=lab.service.read(handle)!
     const speed=new V(...pose.velocity).dot(new V(0,0,-1).applyQuaternion(new Quaternion(...pose.orientation!)))
     return {...structuredClone(state),speed,row,faults,redline:lookup(row)!.redline,
-      engine:car===ctx.city.drive.car?'running':'off',position:pose.position,orientation:pose.orientation,
+      engine:current(find(id).controls,lab.tick*dt-epoch)?.engine!==false&&car===ctx.city.drive.car?'running':'off',position:pose.position,orientation:pose.orientation,
       velocity:pose.velocity,spin:pose.spin,time:lab.time}
   }
   function stop(){remove?.();remove=undefined}
@@ -59,8 +60,9 @@ export function install(ctx:Context,fixture:Group){
         input.steer=clamp(-4*Math.atan2(Math.sin(error),Math.cos(error))-.08*offset,-1,1)
       }
       const lane=current(e.lane,t)
-      if(!lane&&!input.throttle&&!input.steer&&!input.hand&&input.hold===undefined)
-        return requested(r,e.cg,e.state,b,sample,request,surface)
+      steering.set(e.car.matrix,e.state)
+      if(!lane&&!input.throttle&&!input.hand&&input.hold===undefined&&b.v.length()<.15)
+        return requested(r,e.cg,e.state,b,sample,request,surface,input.steer)
       return solve(r,e.cg,e.state,b,sample,input,surface,wind,lane?{...request,...lane}:undefined)
     })
   }

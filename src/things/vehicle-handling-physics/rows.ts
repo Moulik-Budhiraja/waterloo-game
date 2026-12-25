@@ -3,7 +3,7 @@ import {family} from '../../road-contact.ts'
 import type {Car} from '../../stalls.ts'
 
 export type HandlingRow=Readonly<{
-  m:number,wb:number,front:number,h:number,track:number,R:number,μ:number,slide:number,
+  downforce?:number,m:number,wb:number,front:number,h:number,track:number,R:number,μ:number,slide:number,
   sa:number,sr:number,rear:number,f:readonly [number,number],ζ:number,roll:number,
   bump:number,droop:number,brake:number,split:number,CdA:number,gov:number,
   drive:number,curve:'ice'|'na'|'diesel'|'motor',T:number,redline:number,idle:number,
@@ -16,11 +16,12 @@ export function register(name:string,r:HandlingRow){
   const refuse=(reason:string)=>({ok:false as const,reason})
   if(typeof name!=='string'||!name.trim()||!r)return refuse('missing row')
   for(const key of Object.keys(stock.sedan) as (keyof HandlingRow)[]){
-    if(key==='curve'||key==='gears'||key==='f')continue
+    if(key==='downforce'||key==='curve'||key==='gears'||key==='f')continue
     const value=r[key]
     if(!Number.isFinite(value)||value<0||(!value&&!['gov','drive','redline','idle','launch','shift'].includes(key)))
       return refuse('invalid '+key)
   }
+  if(r.downforce!==undefined&&(!Number.isFinite(r.downforce)||r.downforce<0))return refuse('invalid downforce')
   if(!['ice','na','diesel','motor'].includes(r.curve))return refuse('invalid curve')
   if(r.front<.2||r.front>.8)return refuse('front outside 0.2 to 0.8')
   if(r.drive>1||r.split>1||r.slide>1||r.eff>1)return refuse('invalid fraction')
@@ -35,7 +36,7 @@ export function register(name:string,r:HandlingRow){
   return {ok:true as const,row}
 }
 const stock={
-  exotic:{m:1510,wb:2.72,front:0.41,h:0.45,track:1.52,R:0.34,μ:1.5,slide:0.9,sa:7,sr:0.1,rear:1.1,f:[2.2,2.4],
+  exotic:{downforce:.8,m:1510,wb:2.72,front:0.41,h:0.45,track:1.52,R:0.34,μ:1.515,slide:0.9,sa:7,sr:0.1,rear:1.1,f:[2.2,2.4],
     ζ:0.45,roll:1.3,bump:0.08,droop:0.09,brake:1.4,split:0.62,CdA:0.7,gov:0,drive:0,curve:'na',T:470,redline:9000,
     idle:900,launch:5500,conv:1,shift:0.15,eff:0.92,spin:1.2,final:4.19,gears:[3.75,2.38,1.72,1.34,1.11,0.96,0.84],I:1.3,Ie:0.11,lock:35,rack:0.15},
   coupe:{m:1770,wb:2.72,front:0.54,h:0.5,track:1.52,R:0.34,μ:1.2,slide:0.86,sa:8,sr:0.11,rear:1.06,f:[1.75,1.85],

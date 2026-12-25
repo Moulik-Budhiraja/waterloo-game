@@ -1,3 +1,4 @@
+import {driverInput} from './things/vehicle-handling-physics/steering.ts'
 import type {Sample} from './things/environment-state/local.ts'
 import {trafficKey} from './city-state.ts'
 import {handling,overlap} from './road-contact.ts'
@@ -131,7 +132,15 @@ export class Driving {
     if(this.powered&&!this.powered(c)&&input.forward*this.speed>=0)input={...input,forward:0}
     if(input.jump)this.braking=true
     this.demand=this.braking||input.forward*this.speed<0?0:clamp(input.forward,-1,1)
-    if(phys.bodies?.cars?.control(c,input))return
+    if(phys.bodies?.cars?.control(c,input)){
+      const right=clamp(input.right,-1,1)
+      if(right!==driverInput.get(c)){
+        driverInput.set(c,right)
+        const handle=phys.bodies.cars.handle(c)
+        if(handle)phys.bodies.wake(handle)
+      }
+      return
+    }
     const throttle=clamp(input.forward,-1,1),braking=this.braking||this.speed*throttle<0
     const coast=1.23+.0015*this.speed**2+(tune.electric?.76:0)
     if(this.braking||Math.abs(throttle)<.05||braking){

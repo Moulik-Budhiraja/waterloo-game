@@ -1,3 +1,6 @@
+import {steering,driverInput} from './steering.ts'
+import {family} from '../../road-contact.ts'
+import {Vector3} from 'three'
 import type {Thing} from '../feature-modules/index.ts'
 import {setupLab} from './lab.ts'
 import {rows,register,rowFor,lookup,properties} from './rows.ts'
@@ -19,7 +22,10 @@ export function playerWheels(current:()=>Car|undefined):WheelModel{
       state=initial(r,b.v.length())
       fitted.set(b,state)
     }
-    return requested(r,props.centre,state,b,sample,request)
+    steering.set(car.matrix,state)
+    const speed=b.v.dot(new Vector3(0,0,-1).applyQuaternion(b.q))
+    const right=driverInput.get(car)??(speed?-request.yaw*(1+.0045*speed**2)/(speed*family(car).steer):0)
+    return requested(r,props.centre,state,b,sample,request,undefined,car===current()?right:0)
   }
 }
 

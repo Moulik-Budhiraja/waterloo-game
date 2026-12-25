@@ -26,7 +26,7 @@ export function bench(name:string,{load,surface}:{load?:Parameters<typeof loads>
       const result=solve(r,props.centre,s,b,(hub,radius=.34)=>hub.y>radius+.2?undefined:{
         point:new V(hub.x,0,hub.z),normal:new V(0,1,0),part:'pad',world:'pad',compression:.2+radius-hub.y},input,surface)
       b.acceleration.fromArray(result.force).divideScalar(b.mass);b.acceleration.y-=9.81
-      b.torque.setScalar(0)
+      b.torque.fromArray(result.torque??[0,0,0])
       for(const wheel of result.samples)if(wheel){
         const f=new V(...wheel.force)
         b.acceleration.addScaledVector(f,1/b.mass)
