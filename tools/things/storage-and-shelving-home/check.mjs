@@ -1,10 +1,11 @@
+import {operations} from './operations.mjs'
 // Run from the claimed source with Node 24 and a separate output directory.
 // Reproduce the interaction kit's temporary TV-bay cupboard in the actual game.
 import {withViewBuild} from '../../build.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {chromium} from 'playwright-core'
-import {writeFileSync,mkdirSync} from 'node:fs'
+import {writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
 
@@ -12,8 +13,8 @@ import {trials} from './trials.mjs'
 import {matrix} from './matrix.mjs'
 import {execFileSync} from 'node:child_process'
 const option=k=>process.argv[process.argv.indexOf(k)+1]
-const id=Number(option('--case'))
-assert([1,2].includes(id))
+const cases=option('--case').split(',').map(Number),id=cases[0]
+assert(cases.length===1?[1,2,3,4,5].includes(id):cases.every(n=>[3,4,5].includes(n)))
 const out=resolve(option('--out'))
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
@@ -26,11 +27,11 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-    browser=await chromium.launch({executablePath:process.env.CHROME_PATH??chromium.executablePath(),timeout:90000,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+    browser=await chromium.launch({executablePath:process.env.CHROME_PATH??[chromium.executablePath(),'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p=>existsSync(p)),timeout:90000,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:'America/Toronto',locale:'en-CA'})
     page.setDefaultTimeout(180000)
     const errors=[]
-    page.on('pageerror',e=>errors.push(String(e)))
+    page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
     page.on('response',r=>{if(r.status()>=400)errors.push(r.url())})
     const clock=Date.parse('2026-10-06T16:00:00Z')
     await page.clock.setFixedTime(new Date(clock))
@@ -88,7 +89,8 @@ await withViewBuild(out,async root=>{
     assert(near(['x','y','z'].map(k=>state.control[k]),[-379.212241,4.289,81.092106]))
     const records={state,eye}
     const names='tall short cube low study display console bench wall china narrow shoe boot tub wire deep'.split(' ')
-    for(const key of names){
+    if(id>2)for(const n of cases)await operations(page,out,n,image)
+    else for(const key of names){
       const steps=trials(id,key)
       const result=await page.evaluate(async({key,steps})=>{
         const q=window.storageQA

@@ -26,3 +26,19 @@ Declare storage-and-shelving-home as a dependency and await the service's open()
 Use only eligible L0. The two edge exports batch intact components by material. Each catalogue file row contains SHA-256, byte length, then per-part [first triangle, triangle count, draw contribution] within its material. Separate the named ranges before independent motion or removal. The lower levels are unapproved candidates pending the occupied-room comparison. The materials use metre face charts. The calibration bench is a provisional scale reference.
 
 No automatic publication, stock issue, operation or live QA target is installed by this milestone. The installed Electronics family supplies stand sockets but no plug envelope. Tests use an estimated 24 by 28 mm plug and a 30 mm square negative control. The room generators, Books and ContainerContents have no installed join in the checked build.
+
+## Occupied storage, milestone 2
+
+Run from the source root with a fresh output directory.
+
+```sh
+blender -b -t 2 --factory-startup --python-exit-code 1 -P tools/things/storage-and-shelving-home/goods.py
+node --test tools/things/storage-and-shelving-home/station.test.mjs
+node tools/things/storage-and-shelving-home/check.mjs --case 4,5,3 --out ../occupied
+```
+
+The driver accepts each case separately. It records identical frames once per case and maps the observations to JPEGs in the frame index. The residence cupboard uses the live keyboard handler. The remaining trials use the loopback stage, with a separate Furniture binding, Inventory journal and DamageModel per trial. The stage supplies stationary contact and obstruction evidence. It cannot certify a character animation or a published room.
+
+The stock planner takes an explicit assignment. Use vacant for an unknown household. Keep the permanent position even when a child leaves. The station reads possession from Inventory and board condition from DamageModel. A checkpoint includes both owners' journals and the interrupted hinge states. Reconstruct with the same placement, assignment and seed. The display uses the original triangle ranges for the leaves and broken boards. Reuse the recipe for the selected model when projecting a frame.
+
+The arbitrary storage interaction hook and the household programme are absent. No additional key listener or live inventory writer is installed. The next room integration must supply permanent placement keys, beneficiaries, real contact evidence and the shared save owner before publishing.

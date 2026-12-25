@@ -1,3 +1,6 @@
+import {station,type Command} from './station.ts'
+import {display} from './display.ts'
+import type {Assignment} from './stock.ts'
 import {Chase} from '../../camera.ts'
 import {Look} from '../third-person-camera/look.ts'
 import type {Walker,Physics} from '../../physics.ts'
@@ -50,14 +53,16 @@ export function stage(ctx:Host,open:()=>Promise<ReturnType<typeof HomeStorage>>)
  let extra:Partial<Context>={}
  let model='',time=0,generation=0,controls:Controls={},info:unknown
  let service:ReturnType<typeof HomeStorage>,def:Definition
+ let line:Assignment|undefined,active:ReturnType<typeof station>|undefined
+ let visual:Awaited<ReturnType<typeof display>>|undefined,save:ReturnType<ReturnType<typeof station>['checkpoint']>|undefined
  const release:(()=>void)[]=[]
  function reset(){
-  generation++;time=0;controls={};extra={};info=undefined
+  active?.dispose();active=undefined;visual=undefined;save=undefined;line=undefined;generation++;time=0;controls={};extra={};info=undefined
   for(const fn of release.splice(0).reverse())fn()
  }
  function inspect(){
   const result=service.candidate(model,{...fixture(def,controls),...extra})
-  return {time,model,info,ok:result.ok,reason:result.ok?null:result.reason,
+  return {state:active?.inspect(),time,model,info,ok:result.ok,reason:result.ok?null:result.reason,
    points:result.ok?result.fit.points.length:0}
  }
  async function prepare(){
@@ -114,6 +119,15 @@ export function stage(ctx:Host,open:()=>Promise<ReturnType<typeof HomeStorage>>)
    samples.push({error,surface:surfaceAt({object:obj}),period:describe(name).side,sample,repeated})
   }
   level.scene.position.y=height(model)/1000
+  if(line){
+   const bin=owner.get('tub')!
+   const next=station(def,line,bin)
+   try{
+    const view=await display(level,owner.recipe(model),next.inspect(),bin,ctx.signal)
+    if(token!==generation||ctx.signal.aborted){view.release();check()}
+    visual=view;release.push(view.release);active=next
+   }catch(e){next.dispose();throw e}
+  }
   root.add(level.scene)
   wall.position.z=-def.data.size[2]/2000-(height(model)?0:.02)
   const bounds=new T.Box3().setFromObject(level.scene,true)
@@ -121,6 +135,7 @@ export function stage(ctx:Host,open:()=>Promise<ReturnType<typeof HomeStorage>>)
   return inspect()
  }
  function capture(view:string){
+  if(active)visual?.update(active.inspect())
   const close=view==='detail',wide=view==='wide'
   const [w,h,d]=def.data.size.map(n=>n/1000)
   camera.fov=wide?55:close?42:68
@@ -140,8 +155,22 @@ export function stage(ctx:Host,open:()=>Promise<ReturnType<typeof HomeStorage>>)
    return renderer.domElement.toDataURL('image/jpeg',.95).split(',')[1]
   }finally{renderer.shadowMap.enabled=shadows;renderer.shadowMap.autoUpdate=auto}
  }
- return {reset,fixture:(key:string)=>{reset();model=key},force:(c:Controls,patch:Partial<Context>={})=>{controls=c;extra=patch},prepare,settled:inspect,
-  advanceTo(ms:number){if(ms<time||!Number.isSafeInteger(ms))throw RangeError('time');while(time<ms)time=Math.min(ms,time+10);return inspect()},
+ return {reset,fixture:(key:string,assignment?:Assignment)=>{reset();model=key;line=assignment},
+  command:(c:Command)=>active!.command(c),
+  fault:(name:string,on=true)=>active!.fault(name,on),
+  hit:(bay:string,dose:number,replay=false)=>active!.hit(bay,dose,replay),
+  repair:(bay:string)=>active!.repair(bay),spill:(key:string)=>active!.spill(key),
+  checkpoint:(fail=false)=>{
+   const bytes=JSON.stringify(active!.checkpoint())
+   if(fail)return false
+   save=JSON.parse(bytes);return true
+  },
+  reload:()=>{
+   if(!save||!line)throw Error('No checkpoint')
+   const next=station(def,line,service.get('tub'),save)
+   active?.dispose();active=next;time=save.time;return inspect()
+  },force:(c:Controls,patch:Partial<Context>={})=>{controls=c;extra=patch},prepare,settled:inspect,
+  advanceTo(ms:number){if(ms<time||!Number.isSafeInteger(ms))throw RangeError('time');active?.advanceTo(ms);time=ms;return inspect()},
   inspect,capture,dispose(){
    reset();light.shadow.dispose();probe?.dispose()
    for(const p of [floor,wall,ceiling,...sides]){p.geometry.dispose();p.material.dispose()}

@@ -127,7 +127,7 @@ export function HomeStorage(api:Furniture,recipes:Record<string,Recipe>){
   const def=get(id)
   return def?proposal(api,def,ctx):{ok:false as const,reason:'unknown'}
  }
- return {get,candidate,preview:({id,context}:{id:string,context:Context})=>candidate(id,context),
+ return {get,recipe:(model:string)=>recipes[model],candidate,preview:({id,context}:{id:string,context:Context})=>candidate(id,context),
   catalogue:(role?:string)=>freeze(Object.keys(recipes).sort().filter(k=>!role||role===k).map(k=>get(k)!)),
   bays:(id:string,observer:string)=>observer&&get(id)?.data.slots.filter(s=>s.id.startsWith('bay-'))||[],
   audit:(city:string)=>({city,family,definitions:entries.size,installed:0,issued:0,provider:'pending'}),
