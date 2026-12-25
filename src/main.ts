@@ -376,7 +376,7 @@ async function start(){
       train?{role:'passenger',id:'train-'+transit.trains.indexOf(train)}:
       shift?.aboard?{role:'passenger',id:'bus-'+shift.aboard}:
       fleet.moving?{role:'passenger',id:'fleet'}:undefined
-    const support=city.passage?.support??(legacyRide&&city.transfers?{...legacyRide,id:city.transfers.identify(legacyRide.id)}:legacyRide)
+    const support=city.passage?.support??(legacyRide&&city.transfers?{...legacyRide,id:(drive.car&&city.passage?.driverFit(drive.car)?.id)??city.transfers.identify(legacyRide.id)}:legacyRide)
     const chair=life.seat?.point,bag=crowd.encounters.carrying
     const hands:Snapshot['hands']=city.propHands?.()??(homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
       pets.s.phase==='walking'?{owner:'pets',id:'lead/'+pets.s.index,kind:'prop',hands:1}:

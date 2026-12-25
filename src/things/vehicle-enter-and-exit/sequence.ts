@@ -2,13 +2,15 @@ import {smooth} from '../../geo.ts'
 import type {occupancy} from '../vehicle-framework/occupancy.ts'
 type Seats=ReturnType<typeof occupancy>
 type Move=NonNullable<ReturnType<Seats['reserve']>>
-export type Event='reserved'|'grip'|'open'|'wide'|'rattle'|'contact'|'inside'|'closed'|'miss'|'cancelled'|'finished'
-export function sequence(seats:Seats,move:Move,locked:boolean,clear:()=>boolean,effect:(commit:()=>boolean)=>boolean,emit:(event:Event,time:number)=>void){
+export type Event='reserved'|'tread'|'grip'|'open'|'wide'|'rattle'|'contact'|'inside'|'closed'|'miss'|'cancelled'|'finished'
+export function sequence(seats:Seats,move:Move,locked:boolean,clear:()=>boolean,effect:(commit:()=>boolean)=>boolean,emit:(event:Event,time:number)=>void,steps=0){
+  const extra=.24*steps
   if(!clear())return
   const held=locked?null:seats.reserve(move,clear)
   if(!locked&&!held)return
   const markers:[number,Event][]=locked?[[.2,'grip'],[.26,'rattle'],[.38,'rattle'],[.54,'miss']]:
-    [[.2,'grip'],[.2,'open'],[.4,'wide'],[.9,'contact'],[1.2,'inside'],[1.58,'closed']]
+    [[.2,'grip'],[.2,'open'],[.4,'wide'],[.9+extra,'contact'],[1.2+extra,'inside'],[1.58+extra,'closed']]
+  if(!locked)for(let i=0;i<steps;i++)markers.splice(3+i,0,[.52+.24*i,'tread'])
   let time=0,committed=false,done=false,returning=false
   emit('reserved',0)
   function cancel(immediate=false){
@@ -18,7 +20,7 @@ export function sequence(seats:Seats,move:Move,locked:boolean,clear:()=>boolean,
     if(immediate||committed||time<=.2){done=true;emit('cancelled',time)}
   }
   return {held,cancel,get time(){return time},get done(){return done},get committed(){return committed},
-    get fraction(){return locked?0:smooth(.2,.4,time)*smooth(1.58,1.2,time)},
+    get fraction(){return locked?0:smooth(.2,.4,time)*smooth(1.58+extra,1.2+extra,time)},
     get tug(){return locked&&time>.2&&time<.44?.012*Math.sin((time-.2)*Math.PI/.12)**2:0},
     advance(dt:number,authorize:()=>boolean){
       if(done||!(dt>0))return

@@ -7,6 +7,7 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
+const binding=/^binding-[0-3]$/.test(process.argv[3])?process.argv[3]:undefined
 const out=resolve(process.argv[2])
 assert(!(out+sep).startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -20,7 +21,7 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({executablePath:chromium.executablePath(),args:['--disable-gpu-watchdog','--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    const page=await browser.newPage({hasTouch:process.argv[3]==='touch',viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
+    const page=await browser.newPage({hasTouch:['touch','rearTouch'].includes(process.argv[3]),viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
     const errors=[]
     page.setDefaultTimeout(90000)
     page.on('console',m=>{if(m.type()==='error'){console.error(m.text().slice(0,1200));if(m.text().includes('Shader Error'))errors.push(m.text())}})
@@ -40,9 +41,10 @@ await withViewBuild(out,async root=>{
         const {vehicleLab:l,city,p,controls,chase,cabins}=walk
         const {time,cash,offer,grants,driving,bodies,draws,activity,unit,fixture}=l.snapshot()
         const entry=city.passage.attempt
+        const ledger=city.passage.fixture?city.passage.service.manifest(city.passage.fixture.id):unit
         const hand=entry&&walk.avatar.bones[entry.choice.sign<0?'HandL':'HandR']
         const error=hand?.getWorldPosition(walk.avatar.group.position.clone()).distanceTo(entry.choice.grip)
-        return {...l.snapshot(),error,speed:city.drive.speed,wheel:city.drive.moving?.wheel,engine:unit.condition?.engine,arm:chase.arm,view:window.indoorCameraQA?.observe(0).view,time,cash,offer,grants,driving,bodies,draws,activity,held:unit.held,seats:unit.occupants,fixture,
+        return {...l.snapshot(),error,speed:city.drive.speed,wheel:city.drive.moving?.wheel,engine:unit.condition?.engine,arm:chase.arm,view:window.indoorCameraQA?.observe(0).view,time,cash,offer,grants,driving,bodies,draws,activity,held:ledger.held,seats:ledger.occupants,fixture,
           winner:controls.arbitration.service.current().interact?.label,x:p.x,y:p.y,z:p.z,elapsed:p.elapsed,
           track:city.passage.readPassage('player'),trace:walk.passageLab.trace(),distance:chase.requested?.distance,
           angle:[...cabins.doors.values()].find(d=>d.root.visible)?.hinge.rotation.y}
@@ -55,8 +57,17 @@ await withViewBuild(out,async root=>{
       }
       return s
     }
-    const reset=()=>page.evaluate(()=>walk.passageLab.reset())
-    if(process.argv[3]){
+    const reset=()=>page.evaluate(async binding=>{
+      await walk.passageLab.reset()
+      if(binding){await walk.passageLab.fit(binding);walk.update(0,true)}
+    },binding)
+    if(['fleet','rearTouch','faults','cost','climb'].includes(process.argv[3])){
+      const {fleet}=await import('./fleet.mjs')
+      await fleet({page,shot,advance,tap,reset,mode:process.argv[3],out})
+      assert.deepEqual(errors,[])
+      return
+    }
+    if(process.argv[3]&&!binding){
       const {exits}=await import('./exits.mjs')
       await exits({page,shot,advance,tap,reset,mode:process.argv[3],settle:()=>page.evaluate(settle,c)})
       assert.deepEqual(errors,[])
@@ -102,7 +113,7 @@ await withViewBuild(out,async root=>{
     assert(Math.abs((await shot('open')).angle)>1.13)
     await advance(1.1)
     assert.equal((await shot('parked')).driving,false)
-    for(const barrier of ['pane','floor']){
+    for(const barrier of binding?[]:['pane','floor']){
       await reset()
       for(const [i,input] of ['race',barrier,'clear','retry','contact','stale','loss'].entries()){
         await page.evaluate(({i,input})=>{

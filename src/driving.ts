@@ -84,18 +84,18 @@ export class Driving {
     this.phys.bodies?.cars?.enter(c)
     return true
   }
-  landing(side?:number,c=this.car){
+  landing(side?:number,c=this.car,offset=0,slide=false){
     if(!c)return
     const {x,y,z,a}=c
     for(const sign of side?[side]:[-1,1]){
       // Keep the sweep of the front door and the path out of the seat clear.
       const sweep=[[-.88,1.49],[-.48,1.64],[-.12,1.41]]
-      if(sweep.some(([v,u])=>{
-        const [px,pz]=local(x,z,a,sign*u,v)
+      if(!slide&&sweep.some(([v,u])=>{
+        const [px,pz]=local(x,z,a,sign*u,v+offset)
         return this.phys.blocked(px,y+.22,pz,.22,1.27)
       }))continue
       for(const v of [.16,.47,.78]){
-        const [px,pz]=local(x,z,a,sign*1.61,v),h=this.phys.height(px,pz)
+        const [px,pz]=local(x,z,a,sign*1.61,v+offset),h=this.phys.height(px,pz)
         if(Math.abs(h-y)>.4+1e-9||this.phys.blocked(px,h+.13,pz,.33,1.79)||this.phys.wet(px,pz))continue
         return {x:px,z:pz,y:h,sign,v}
       }

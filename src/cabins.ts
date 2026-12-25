@@ -1,3 +1,4 @@
+import type {Fitting} from './things/vehicle-enter-and-exit/fittings.ts'
 import {mask,paneCut,bumperCut} from './things/vehicle-framework/projection.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {clearPull,extract,canOpen,latch,opened,openPanel,openingStep} from './driver-contact.ts'
@@ -39,15 +40,16 @@ export class Cabins {
     return true
   }
   private doors=new Map<number,ReturnType<typeof opening>>()
-  showDoor(motors:Motors,time:number,entry?:{car:Car,sign:number,fraction:number,tug:number}){
+  showDoor(motors:Motors,time:number,entry?:{car:Car,sign:number,fraction:number,tug:number,rear:boolean,slide:boolean,fit?:Fitting,trim?:Object3D,closed?:boolean}){
     for(const d of this.doors.values())d.root.visible=false
     const driver=entry?.car||this.exiting?.car||this.returning?.car||this.pulling?.driver
     // An open frame has no door to swing.
     if(!driver||driver.build)return
-    const side=entry?.sign??this.exiting?.sign??-1,key=driver.body+(side>0?4:0)
+    const side=entry?.sign??this.exiting?.sign??-1,rear=!!entry?.rear,fit=entry?.fit
+    const key=(fit?.slide?512:0)+(entry?.closed?256:0)+(fit?.body??driver.body)+(side>0?4:0)+(rear?8:0)+(entry?.slide?16:0)+(fit?32+64*fit.treads.length:0)
     let d=this.doors.get(key)
     if(!d){
-      d=opening(driver,motors,side)
+      d=opening(driver,motors,side,rear,fit,entry?.trim,entry?.closed)
       this.doors.set(key,d)
       motors.group.add(d.root)
     }
@@ -57,7 +59,12 @@ export class Cabins {
     d.root.visible=true;d.paint.setHex(driver.coat)
     d.conditionMask.copy(mask(driver.matrix))
     d.travel.fromArray(driver.suspension??[0,0,0,0])
-    if(entry){d.hinge.rotation.y=side*1.14*entry.fraction;return driver}
+    if(entry){
+      d.hinge.rotation.y=entry.slide?0:side*1.14*entry.fraction
+      d.hinge.position.z=(rear?.18:-.92)+(entry.slide?entry.fraction:0)
+      d.hinge.position.x=side*(widths[fit?.body??driver.body]+(entry.slide?.14*smooth(0,.16,entry.fraction):0))
+      return driver
+    }
     if(this.exiting){
       d.hinge.rotation.y=side*1.14*smooth(0,.34,age)*smooth(1.3,.92,age)
       return driver
@@ -298,7 +305,7 @@ export class Cabins {
     const dist=(d:Driver)=>(p.x-d.x)**2+(p.z-d.z)**2
     near.sort((a,b)=>dist(a)-dist(b))
     const show=(car:Car,id?:number,t=0)=>{
-      const seatX=car.build?0:-.374,seatY=car.build?car.build.top-.99:.12+(roofs[car.body]-1.46)*.79
+      const seatX=car.build?0:-.374,seatY=car.build?car.build.top-.99:city.passage?.driverFit(car)?.seatY??(.12+(roofs[car.body]-1.46)*.79)
       const role=id===undefined?this.models.length-1:city.crowd.outfit({id,action:'walk',x:0,y:0,z:0,a:0,rank:0})
       const look=id===undefined?{palette:-1,scale:1,width:1}:city.crowd.appearance(role,id)
       let list=this.pool.get(role)
@@ -365,19 +372,30 @@ export class Cabins {
 
 // During an extraction, split the same Blender shell and glazing along the
 // driver's door reveals. All other vehicles stay in their instanced batches.
-function opening(car:Car,motors:Motors,side:number){
-  const root=new Group(),hinge=new Group(),k=car.body
+function opening(car:Car,motors:Motors,side:number,rear:boolean,fit?:Fitting,trim?:Object3D,closed=false){
+  const root=new Group(),hinge=new Group(),k=fit?.body??car.body
   root.matrixAutoUpdate=false
-  hinge.position.set(side*widths[k],0,-.92)
+  hinge.position.set(side*widths[k],0,rear?.18:-.92)
   root.add(hinge)
+  if(fit&&trim){
+    const add=(name:string,leaf=false)=>{
+      const mesh=trim.getObjectByName(name)!.clone() as Mesh
+      mesh.material=new MeshPhongMaterial({vertexColors:true})
+      if(leaf)mesh.position.copy(hinge.position).negate()
+      ;(leaf?hinge:root).add(mesh)
+    }
+    if(fit.treads.length)add('rises'+fit.treads.length)
+    if(fit.rear){add('bench');add('pull',rear&&side<0)}
+    if(fit.slide)add('rail')
+  }
   const tug={value:0},belt=[.944,1.089,.972,.917][k]
   const conditionMask=new Vector4(),paint=new Color(car.coat),travel=new Vector4(0,0,0,0)
-  for(const leaf of [false,true])for(const glass of [false,true]){
+  for(const leaf of closed?[false]:[false,true])for(const glass of [false,true]){
     const geometry=(glass?motors.panes:motors.bins)[k].geometry
     const mat=new MeshPhongMaterial({side:DoubleSide,vertexColors:!glass,transparent:glass,
       opacity:glass?.245:1,depthWrite:!glass,color:glass?0x7190a0:0xffffff,
       envMap:motors.sky.renderTarget.texture,reflectivity:glass?.32:.073,combine:MixOperation})
-    mat.customProgramCacheKey=()=>String(leaf)+'/'+glass+'/'+side
+    mat.customProgramCacheKey=()=>[leaf,glass,side,rear,fit?.lift,closed].join('/')
     mat.onBeforeCompile=shader=>{
       // The weather layer identifies the same motor geometry while the
       // door is open. Preserve its material ID and the solved wheel travel.
@@ -390,7 +408,7 @@ function opening(car:Car,motors:Motors,side:number){
       shader.uniforms.roof={value:[1.473,1.772,1.574,1.421][k]-.084}
       shader.uniforms.handleTug=tug
       shader.vertexShader=surface+'varying vec3 panelPos; '+(glass?'':'attribute float _surface; attribute vec2 _axle; uniform vec3 coat; uniform vec4 travel; uniform float handleTug,belt; ')+'\n'+shader.vertexShader
-        .replace('#include <begin_vertex>','#include <begin_vertex>\npanelPos=position;'+(glass?'':`
+        .replace('#include <begin_vertex>','#include <begin_vertex>\npanelPos=position;'+(fit?.lift?'transformed.y+='+fit.lift+'*smoothstep(0.76,1.17,position.y);':'')+(glass?'':`
           typeID=_surface;
           if (_surface==3. && abs(position.z-.033)<.10 && abs(position.y-belt+.124)<.025)
             transformed.x+=sign(position.x)*handleTug;
@@ -405,8 +423,8 @@ function opening(car:Car,motors:Motors,side:number){
           ${glass?paneCut:bumperCut}
           vec3 q=panelPos;
           float top=smoothstep(belt,roof,q.y);
-          bool door=q.x*${side.toFixed(1)}>.53 && q.y>.22 && q.y<roof && q.z<.18 && q.z>-.92+.53*top;
-          if(${leaf?'!':''}door)discard;
+          bool door=q.x*${side.toFixed(1)}>.53 && q.y>.22 && q.y<roof && ${rear?'q.z>.18 && q.z<1.21-.18*top && (q.z<.99 || q.y>.78)':'q.z<.18 && q.z>-.92+.53*top'};
+          if(${closed?'false':leaf?'!door':'door'})discard;
         `)
     }
     const part=new Mesh(geometry,mat)
