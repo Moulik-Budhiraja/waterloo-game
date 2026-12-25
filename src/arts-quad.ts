@@ -1,3 +1,4 @@
+import {cap as markCap} from './things/ledge-grab-and-mantle/caps.ts'
 import {board} from './things/sit-anywhere/bench.ts'
 import {planting} from './west-gardens.ts'
 import {clippedShrubs} from './park-planting.ts'
@@ -87,7 +88,8 @@ export function quadWalls(m:Batch,phy:Physics,site?:Activity){
         }
       }
     })
-    phy.outdoor.box(p,q,w,d,r,h-.997,1.015,false)
+    const walls=phy.outdoor.box(p,q,w,d,r,h-.997,1.015,false)
+    if(i>=2)markCap(walls,{x:p,z:q,w:w-.008,d:d+.01,a:r,top:h+.0015},'wall')
   }
   for(const [i,verts] of corners.entries()){
     const h=porterGrade-(i?.989:.635)

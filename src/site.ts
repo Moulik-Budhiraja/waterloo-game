@@ -1,3 +1,4 @@
+import {rejectCap} from './things/ledge-grab-and-mantle/caps.ts'
 import {board,streetBench} from './things/sit-anywhere/bench.ts'
 import {placements as traversalPlacements} from './things/traversal-markup/bridge.ts'
 import {clippedShrubs} from './park-planting.ts'
@@ -539,7 +540,8 @@ export class CampusProps extends Activity {
         const base=Math.min(left,right,level(x,z))-.303
         const top=Math.max(left,right,level(x,z))+.273
         const high=top-level(x,z)
-        physics.outdoor.line([u,v],[r,s],.176,base,top+.067,high>.891)
+        rejectCap(physics.outdoor.line([u,v],[r,s],.176,base,top+.067,high>.891),
+          'retaining wall','cap only .449 deep')
         this.add(x,z,m=>{
           m.box(x,(base+top)*.5,z,len+.012,top-base,.327,0xb3ab9e,STONE,yaw)
           m.box(x,top+.042,z,len-.011,.084,.449,0xd3cabb,STONE,yaw)

@@ -1,3 +1,4 @@
+import {cap} from './things/ledge-grab-and-mantle/caps.ts'
 import {ShapeUtils,Vector2} from 'three'
 import {local,random,segments,type Pt,type Ring} from './geo.ts'
 import {Batch,BRICK,STEEL,STONE,tint,type V} from './mesh.ts'
@@ -178,7 +179,9 @@ export function seatWall(site:CampusProps,path:Ring){
           m.quad([a,-.15,b],[x,-.15,z],[x,h,z],[a,h,b],tint(0xb4b1a5,k),STONE)
         }
       })
-      site.physics.outdoor.box(...p,w,d,angle,y-.22,h+.225,false)
+      // Exclude the four bevels from both the grip run and the standing patch.
+      cap(site.physics.outdoor.box(...p,w,d,angle,y-.22,h+.225,false),
+        {x,z,w:w-.294,d,a:angle,top:y+h},'wall',[0,2])
       site.seat(x,y+h-.46,z,angle)
     }
   }

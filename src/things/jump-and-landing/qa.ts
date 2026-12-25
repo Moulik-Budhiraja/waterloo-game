@@ -200,7 +200,11 @@ export function fixture(ctx:Context,c:PlayerController,flight:JumpFlight){
       return renderView(false)
     }finally{camera.copy(original);camera.updateMatrixWorld()}
   }
-  return {flight,get ordinary(){return ordinary},reset,place,release,signal:set,move,pose,clear,cost,record,
+  return {flight,timingSolve(){
+    if(!active||!solve||lab.service.tick)throw Error('Use a fresh fixture')
+    off?.();untrace?.();off=untrace=undefined
+    return solve
+  },get ordinary(){return ordinary},reset,place,release,signal:set,move,pose,clear,cost,record,
     trace:()=>{
       const {ShinL,ShinR,Spine,Hips,Head,ForeL}=avatar.bones
       const pose={hips:Hips.quaternion.toArray(),chin:-Head.rotation.x*180/Math.PI,elbow:ForeL.rotation.x*180/Math.PI,

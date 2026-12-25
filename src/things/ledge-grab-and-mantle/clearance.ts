@@ -1,4 +1,4 @@
-import {Bone,Group,Object3D,Vector3} from 'three'
+import {Box3,Bone,Group,Object3D,Vector3} from 'three'
 import type {Person} from '../../people.ts'
 import {Walker} from '../../physics.ts'
 import type {PhysicsService,Vec} from '../physics-and-ragdoll/service.ts'
@@ -40,14 +40,36 @@ export function clearance(actor:Person,service:PhysicsService){
       poses.push({t,points:['Head','ForeL','ForeR','Chest'].map((name,i)=>
         bones[name].localToWorld(new Vector3(0,i===0?.075:0,i===3?.16:0)).toArray())})
     }
+    // Each linear sphere sweep lies inside the union bound of its
+    // endpoints. Keep ascent and crossing separate so the empty corner
+    // between them does not include the lip. A broad hit still runs all
+    // remaining narrow sweeps, including the interval across the split.
+    const radii=[.115,.06,.06,.15]
+    function envelope(start:number,end:number){
+      const box=new Box3()
+      for(let i=Math.max(0,start-1);i<end;i++){
+        poses[i].points.forEach((p,k)=>{
+          const v=new Vector3(...p)
+          box.expandByPoint(v.clone().addScalar(radii[k]))
+          box.expandByPoint(v.addScalar(-radii[k]))
+        })
+      }
+      return {start,end,shape:{kind:'box' as const,half:box.getSize(new Vector3()).multiplyScalar(.5).toArray()},
+        pose:{position:box.getCenter(new Vector3()).toArray()}}
+    }
+    const groups=[envelope(0,6),envelope(6,poses.length)]
     return (elapsed:number)=>{
-      for(const [i,{t,points}] of poses.entries()){
-        if(t<elapsed)continue
-        for(const [k,position] of points.entries()){
-          const radius=[.115,.06,.06,.15][k],shape={kind:'sphere' as const,radius}
-          const hit=i?service.sweep(shape,{position:poses[i-1].points[k]},{position},filter):
-            service.overlap(shape,{position},filter)
-          if(hit.length)return false
+      for(const {start,end,shape,pose} of groups){
+        if(poses[end-1].t<elapsed||!service.overlap(shape,pose,filter).length)continue
+        for(let i=start;i<end;i++){
+          const {t,points}=poses[i]
+          if(t<elapsed)continue
+          for(const [k,position] of points.entries()){
+            const sphere={kind:'sphere' as const,radius:radii[k]}
+            const hit=i?service.sweep(sphere,{position:poses[i-1].points[k]},{position},filter):
+              service.overlap(sphere,{position},filter)
+            if(hit.length)return false
+          }
         }
       }
       return true

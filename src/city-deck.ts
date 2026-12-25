@@ -1,3 +1,4 @@
+import {rejectCap} from './things/ledge-grab-and-mantle/caps.ts'
 import {clamp,local,smooth,type Pt,type Ring} from './geo.ts'
 import type {Bounds} from './physics.ts'
 import type {Block} from './data.ts'
@@ -96,7 +97,7 @@ export function deckBounds(b:Bounds){
   for(const [x,z,w,d] of deckStops)b.box(...deckPoint(x,z),w,d,deckAngle,18.166,2.245)
   for(const [x,z] of gridSupports)b.box(...deckPoint(x,z),.502,.692,deckAngle,13.84,4.949)
   for(const [x,z] of deckPots){
-    b.box(...deckPoint(x,z),11,2.4,deckAngle,19,.926)
+    rejectCap(b.box(...deckPoint(x,z),11,2.4,deckAngle,19,.926)[0],'planter','soil .0985 below narrow rim')
     b.line(deckPoint(x-4.3,z),deckPoint(x+4.3,z),1.2,19,19.987)
   }
   for(const [x,z] of deckMasts)b.circle(...deckPoint(x,z),.137,19,6.84)

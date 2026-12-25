@@ -1,3 +1,4 @@
+import {rejectCap} from './things/ledge-grab-and-mantle/caps.ts'
 import {signalHead,signalColours} from './things/night-light-rendering/surfaces.ts'
 import {headSlot} from './things/junction-control-and-signal-timing/plan.ts'
 import {clayfield,clayfieldCurbs} from './clayfield.ts'
@@ -223,7 +224,8 @@ function shelter(site:CampusProps,glass:Batch,x:number,y:number,z:number,a:numbe
   const paint=wide?0x3d736c:metal
   const n=wide?6:label==='double'?8:label==='long'?5:3,bay=2*half/n
   for(const s of [-1,1])phy.outdoor.box(...point(s*half,0),.061,2*d+.036,yaw,y-.19,2.401)
-  phy.outdoor.box(...point(0,-d),half*2+.05,.063,yaw,y-.19,2.406)
+  rejectCap(phy.outdoor.box(...point(0,-d),half*2+.05,.063,yaw,y-.19,2.406)[0],
+    'bus shelter roof','curved panel without verified walk support')
   for(const centre of benches){
     phy.outdoor.box(...point(centre,-d+.426),2.144,.492,yaw,y-.03,.537)
     for(const u of [-.69,0,.69]){

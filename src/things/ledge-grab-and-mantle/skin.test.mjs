@@ -23,7 +23,7 @@ test('student clears the solid and plants both palms without sliding',async t=>{
   t.after(()=>delete globalThis.document)
   const actor=new Person((await getModels()).student),life=new Life(),v=new Vector3(),meshes=[]
   actor.model.traverse(m=>{if(m.isSkinnedMesh)meshes.push(m)})
-  for(const [top,gap,from] of [[2,.4,0],[3.2,.4,0],[2,.56,0],[2,.4,Math.PI/3]]){
+  for(const [top,gap,from] of [[1.3,.55,0],[1.03,.4,0],[1.6,.4,0],[2,.4,0],[3.2,.4,0],[2,.56,0],[2,.4,Math.PI/3]]){
     const p=new Walker()
     p.teleport(0,.9,0,from);p.grounded=false
     p.mantle={x:0,y:.9,z:0,tx:0,ty:top,tz:-gap-.3,start:0,

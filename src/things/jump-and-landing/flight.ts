@@ -1,4 +1,4 @@
-import type {Walker,Physics} from '../../physics.ts'
+import {supported,type Walker,type Physics} from '../../physics.ts'
 import type {Body} from '../character-animation/rig.ts'
 import {dt,freeze} from '../physics-and-ragdoll/body.ts'
 import type {Vec,Event as BodyEvent} from '../physics-and-ragdoll/service.ts'
@@ -237,10 +237,13 @@ export class JumpFlight {
     if(![tx,ty,tz].every(Number.isFinite)||ty-y<(this.managed ? .13-1e-9 : .13)||ty-y>(this.managed&&reply.stroke?2.30+1e-9:1.84)||Math.hypot(tx-x,tz-z)>1.2)return
     const stroke=this.managed?reply.stroke:undefined
     const above:Vec=[x,ty+(stroke ? .085 : 0),z]
-    if(!this.controller.canStand([tx,ty,tz]).clear||
+    const stand=this.controller.canStand([tx,ty,tz]),ledge=stroke?.ledge
+    // Legacy Bounds tops are Walker support planes, not solver triangles.
+    const backed=ledge&&stand.reason==='unsupported'&&ledge.top===ty&&supported(ledge,tx,tz,.30-1e-9)
+    if(!stand.clear&&!backed||
        !this.controller.probeMove(capsule,q.feet,above,filter(false)).clear||
        !this.controller.probeMove(capsule,above,[tx,above[1],tz],filter(false)).clear)return
-    return {x,y,z,tx,ty,tz,start:q.time,stroke,grip:stroke?.gap}
+    return {x,y,z,tx,ty,tz,start:q.time,stroke,ledge,grip:stroke?.gap}
   }
   private plan=(q:Readonly<AirMove>):AirTarget=>{
     const {session,generation,step,edge,flight}=q

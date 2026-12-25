@@ -1,3 +1,4 @@
+import {cap} from './things/ledge-grab-and-mantle/caps.ts'
 import {seatWall} from './park-gardens.ts'
 import {bowl,bowlProfile,parkRise,rimRadius} from './park-plan.ts'
 import {Batch,STEEL,STONE,SOIL,type V} from './mesh.ts'
@@ -68,7 +69,9 @@ function obstacle(site:CampusProps,u:number,v:number,len:number,w:number,rise:nu
       for(const side of [-1,1])m.tri([0,.037,k*side],[1.316,.037,k*side],[0,rise,k*side],0x7d7772)
     })
   })
-  site.physics.outdoor.box(...p,len+.568,w+.1,yaw,y-.102,rise+.156,false)
+  // The end ramps are not vertical faces.
+  cap(site.physics.outdoor.box(...p,len+.568,w+.1,yaw,y-.102,rise+.156,false),
+    {x:p[0],z:p[1],w:len+.044,d:w+.048,a:yaw,top:y+rise+.0465},'wall',[0,2])
 }
 
 export function skatepark(site:CampusProps){
