@@ -10,7 +10,8 @@ import {parks,watches} from '../../../src/things/sports-rules/thing.ts'
 import {modelled} from '../../../src/things/sports-rules/model.ts'
 import {rulesets} from '../../../src/things/sports-rules/rulesets.ts'
 import {varsity} from '../../../src/things/events-calendar/varsity.ts'
-import {convert,surfaces} from '../../../src/things/sports-rules/fixtures.ts'
+import {auditSurfaces,convert,surfaces} from '../../../src/things/sports-rules/fixtures.ts'
+import {placeFor} from '../../../src/things/sports-rules/surfaces.ts'
 
 const five=k=>Array.from({length:7},(_,i)=>k+(i+1))
 let instance,service,hud,text,ground,match,serial=0,game,residents,court,park,air,people,many,league,clock,watch,moods,sight,news,traits
@@ -62,6 +63,32 @@ function pin(id,x,y,z,kind=id[0]){
 function unpin(){for(const m of pins.values()){board.remove(m);m.traverse(o=>{o.geometry?.dispose();o.material?.dispose()})}pins.clear()}
 const pitch=()=>{const p=match.snapshot().place,c=Math.cos(p.yaw),s=Math.sin(p.yaw);return {
   out:(u,v)=>[p.x+c*u+s*v,p.z-s*u+c*v],into:(x,z)=>[(x-p.x)*c-(z-p.z)*s,(x-p.x)*s+(z-p.z)*c]}}
+/** Everything that sports-rules has registered with other features and not yet let go. */
+const held=new Set()
+function counted(name,service){
+  const out={},keys=new Set()
+  for(let o=service;o&&o!==Object.prototype;o=Object.getPrototypeOf(o))for(const k of Object.getOwnPropertyNames(o))if(k!=='constructor')keys.add(k)
+  for(const k of keys)Object.defineProperty(out,k,{enumerable:true,get(){
+    const v=service[k]
+    return typeof v!=='function'?v:(...a)=>{
+      const r=v.apply(service,a)
+      if(typeof r!=='function')return r
+      const token={name,k};held.add(token)
+      return (...b)=>{held.delete(token);return r(...b)}
+    }
+  }})
+  return out
+}
+/** The shipped module, which a trial can take down and start again while everything else goes on. */
+let module
+/** Milliseconds that keeping its save has taken, which is the work of save-state. */
+let saving=0
+async function begin(saved){
+  const m=module,ctrl=new AbortController(),cleanup=[]
+  m.stop=()=>{ctrl.abort();m.live?.teardown();m.live=undefined;while(cleanup.length)cleanup.pop()()}
+  m.live=await m.item.setup({...m.ctx,saved,signal:ctrl.signal,onCleanup:fn=>cleanup.push(fn),checkpoint(){const t=performance.now();m.ctx.checkpoint();saving+=performance.now()-t},get:k=>counted(k,m.ctx.get(k))})
+  return m.live
+}
 const told=[]
 /** A sport's driver made of markers. It writes down what it hears. */
 const pinned={
@@ -160,6 +187,39 @@ const scenes={
 const api={
   /** Drive a sport with markers. Without one, hear what the driver was told. */
   driver(sport){if(sport){told.length=0;const off=service.drive('page',sport,pinned);game.onCleanup(off);api.undrive=off}return structuredClone(told)},
+  undriven(){api.undrive?.();api.undrive=undefined},
+  /** What the module has put into the world. */
+  leftovers:()=>({held:[...held].map(t=>t.name+'.'+t.k).sort(),bodies:[...game.people.guidance.keys()].filter(n=>n>=9.2e9).length,guided:game.people.guidance.size,scene:game.scene.children.length,pins:pins.size,
+    rows:document.querySelectorAll('.readout-extra').length,review:hud.review().filter(r=>/–/.test(r)).length,prompt:resolver.current().interact?.label??null,games:!!game.city.games}),
+  /** Save, take the module down, look at what is left, and start it again from the save. `between` reads the page while it is gone. */
+  async restart(){
+    const id=match.snapshot().id,old=match,oldService=service,saved=structuredClone(module.live.save()),was=match.snapshot(),heard=seen.length
+    module.stop();window.walk.step(.05);await new Promise(r=>setTimeout(r,120));const gone=api.leftovers()
+    const dead=[old.event({source:'page',serial:99999,instant:was.instant,kind:'touch',actor:'nobody'}),oldService.open('page',{}).status,oldService.surfaces().length>0]
+    instance=await begin(saved);service=instance.service;park=parks.get(service);park.hold(true);watch=watches.get(service);service.subscribe('sports-page',e=>seen.push(e))
+    match=service.match(id);window.walk.step(.05)
+    return {gone,dead,heard:seen.length-heard,was:{score:was.score,instant:was.instant,phase:was.phase},is:(({score,instant,phase})=>({score,instant,phase}))(match.snapshot())}
+  },
+  /** Somebody plays on this surface now, since so many milliseconds. Sports without bodies are drawn with markers. */
+  playing(surface,rules,ago=900000){
+    clear();unpin();api.undriven();park.hold(true);const r=service.rules(rules),s=service.surfaces().find(s=>s.id===surface),t=clock.now().instant,id='on/'+surface+'/'+rules
+    if(r.sport!=='basketball')api.undrive=service.drive('page',r.sport,pinned)
+    const side=(k,name)=>({name,players:Array.from({length:r.players[1]+1},(_,i)=>'guest/'+surface+'/'+k+(i+1))})
+    const {status}=service.open('page',{id,rules,start:t-ago,background:'neutral',place:placeFor(s,r.sport),sides:{a:side('a','Blue'),b:side('b','Gold')}})
+    match=service.match(id);return {status,row:s}
+  },
+  surfaces:()=>structuredClone({rows:service.surfaces(),audit:auditSurfaces()}),
+  /** Milliseconds for one unseen game from its opening to its final, by its rules, and for a day with 40 of them. */
+  unseen(){
+    const t=clock.now().instant,side=(k,r)=>({name:k,players:Array.from({length:r.players[1]+2},(_,i)=>'guest/cost-'+r.id+'/'+k+(i+1))}),rows=rulesets.filter(r=>r.organised&&modelled(r)),one={}
+    const put=(id,r,start)=>service.open('page',{id,rules:r.id,start,background:'neutral',place:{...place(),world:'elsewhere'},sides:{a:side('a',r),b:side('b',r)}})
+    const step=()=>{const t0=performance.now(),kept=saving;instance.update({dt:1/60,elapsed:0,local:noon,tick:0});return performance.now()-t0-(saving-kept)},began=saving
+    // The page's timer counts whole milliseconds, so twenty games are timed together, one after another. Those before them are put away first.
+    const away=()=>instance.update({dt:61,elapsed:0,local:noon,tick:0})
+    for(const r of rows){away();let ms=0;for(let i=0;i<20;i++){put(`one/${r.id}/${i}`,r,t-43200000);ms+=step()}one[r.id]=ms/20}
+    const days=[];for(let d=0;d<5;d++){away();for(let i=0;i<40;i++)put(`day/${d}/${i}`,rows[i%rows.length],t-86400000+(i%20)*3600000);days.push(step());for(let i=0;i<40;i++)if(service.match(`day/${d}/${i}`)?.snapshot().phase!=='final')throw Error('not over '+d+'/'+i)}
+    return {one,days:days.sort((a,b)=>a-b),finals:service.finals().length,saves:(saving-began)/(rows.length*20)}
+  },
   pins:()=>[...pins].map(([id,m])=>({id,...{x:m.position.x,y:m.position.y,z:m.position.z}})),
   /** Nine against nine at the east field of the park, with markers at places along and across the pitch. */
   youth(spots){
@@ -282,6 +342,7 @@ const api={
   marked:()=>[...watch.games.values()].flatMap(g=>g.court.field.marks.map(m=>({...m}))),
   opened:(id,extra)=>{open('basketball-league',id,extra);return match.snapshot()},
   now:()=>clock.now().instant,
+  height:(x,z)=>ground.at(x,z),
   week:id=>{const m=service.match(id)?.snapshot();return m&&{phase:m.phase,start:m.start,score:m.score,line:m.line,local:clock.at(m.start)}},
   /** The officials as they are drawn, with their distance from the ball. */
   officials(){
@@ -432,7 +493,11 @@ const api={
   }
 }
 export function overlay(entries){
-  return [...entries.map(item=>item.id!=='sports-rules'?item:{...item,async setup(ctx){return instance=await item.setup(ctx)}}),{
+  return [...entries.map(item=>item.id!=='sports-rules'?item:{...item,async setup(ctx){
+    module={item,ctx};instance=await begin(ctx.saved)
+    // The manager keeps one instance. Behind it the module may be another one later.
+    return {get service(){return module.live.service},save:()=>module.live.save(),update:f=>module.live?.update(f),teardown:()=>module.stop()}
+  }}),{
     id:'sports-page',requires:['sports-rules','game-clock','interaction-arbitration','hud-core-readouts','localized-text-system','resident-model','environment-state','moods-and-emotions','perception','reputation-and-gossip','personality-traits'],
     async setup(ctx){
       resolver=ctx.get('interaction-arbitration')

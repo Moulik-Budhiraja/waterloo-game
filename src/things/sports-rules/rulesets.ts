@@ -80,6 +80,8 @@ export const rulesets:readonly Ruleset[]=freeze([
   possession('basketball-varsity','basketball',5,2,{scoring:[2,3],shotMs:24000,overtime:{ms:5*min},
     periods:{...quarters(10),breaks:[2*min,15*min,2*min]},fouls:{throws:true,bonus:5,out:5}}),
   possession('soccer-small','soccer',6,4,{periods:halves(20),shootout:5,changes:'fly'}),
+  // Laurier's sheet for seven a side, read 24 December 2026: five at least, halves of twenty minutes, no offside and five penalties.
+  possession('soccer-sevens','soccer',7,5,{periods:halves(20),shootout:5,changes:'fly'}),
   possession('soccer-league','soccer',11,7,{periods:halves(25,5),shootout:5,offside:true,changes:'fly'}),
   // Nine a side and halves of thirty minutes, as in soccer for children of eleven and twelve (chosen).
   possession('soccer-youth','soccer',9,6,{periods:halves(30,5),offside:true,draw:true,changes:'fly'}),

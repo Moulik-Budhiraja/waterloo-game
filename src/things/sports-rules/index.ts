@@ -15,11 +15,12 @@ import {accepts as admits,add as grieve,bounds,callsIt,calm,fade,grade,grief,jud
 import {allowed,benchOf,changed,exchange,following,longest,newShifts,turns,type Fit,type Shifts} from './bench.ts'
 import {modelled,playOn,strength,type Step} from './model.ts'
 import {clean,playoffs,rating,validCards,window as rates,type Cards} from './spirit.ts'
-import {campusPoints,last,schedule,semis,table,type Game,type Points,type Result,type Row} from './league.ts'
+import {campusPoints,last,opener,schedule,semis,table,type Game,type Points,type Result,type Row} from './league.ts'
 import {campusPlace,elsewhere,longest as whole,seasonOf,tableOf,type Calendar} from './fixtures.ts'
 import {athleteOf} from './skills.ts'
 import {iso,key as dayKey} from '../game-clock/calendar.ts'
-export type {Ruleset,State,Side,PlayEvent,Phase,Row,Result,Game,Topic,Intent,Driver,Stage}
+import {createSurfaces,validSurface,type Surface} from './surfaces.ts'
+export type {Ruleset,State,Side,PlayEvent,Phase,Row,Result,Game,Topic,Intent,Driver,Stage,Surface}
 
 export type Status='committed'|'duplicate'|'stale'|'late'|'invalid'|'disposed'
 /** A level rectangle around the playing area. `length` runs along `yaw`'s local x axis, as in src/park-plan.ts. */
@@ -90,7 +91,7 @@ export type Final=Readonly<{id:string,rules:string,start:number,at:number,phase:
   spirit?:readonly [number,number]
   /** It needed more than the normal time. */
   overtime?:true
-  /** It made a champion. */
+  /** It made a champion. After a draw the table says who that is. */
   title?:true}>
 export type Team=Readonly<{id:string,name:string,players:readonly string[]}>
 export type LeagueDef=Readonly<{id:string,rules:string
@@ -99,7 +100,13 @@ export type LeagueDef=Readonly<{id:string,rules:string
   /** Minutes after midnight at which games start, earliest first. */
   minutes:readonly number[]
   /** Varsity athletes may only play in the highest division. */
-  division:'highest'|'open',points:Points,playoffs:boolean}>
+  division:'highest'|'open',points:Points
+  /** The first four play on, or five, of whom the last two meet first. */
+  playoffs:boolean|'five'
+  /** How often each pair meets, and the days between rounds. Once and a week apart unless it says otherwise. */
+  cycles?:number,every?:number
+  /** Rules of the rounds in turn, where a league plays several sports. The playoffs use those of the league. */
+  rotation?:readonly string[]}>
 /** What a league needs to be given. Everything else has a campus default. */
 export type LeagueInput=Pick<LeagueDef,'id'|'rules'|'first'>&Partial<LeagueDef>
 /** A result from somewhere else than a match of this engine. */
@@ -112,8 +119,13 @@ export interface SportsRules {
   rules(id:string):Ruleset|null
   /** Add a row for as long as its owner lives. Throws when the row is malformed or its ID is taken. */
   define(owner:string,row:Ruleset):()=>void
+  /** `invalid` for a place in the game's world that is on no surface. */
   open(owner:string,def:MatchDef):{status:Status,id:string}
   match(id:string):Match|null
+  /** Where people can play, and on what. */
+  surfaces(filter?:Readonly<{sport?:string,world?:string}>):readonly Surface[]
+  /** Add a surface for as long as the place it is in stands. Throws when the row is malformed or its ID is taken. */
+  ground(owner:string,row:Surface):()=>void
   /** Matches within so many metres of their boundary, nearest first. */
   near(world:string,x:number,y:number,z:number,metres:number):Match[]
   finals():readonly Final[]
@@ -207,10 +219,10 @@ function validDate(v:unknown):v is string{
   try{return typeof v==='string'&&dayKey(v)>=0}catch{return false}
 }
 function validLeague(d:unknown):d is LeagueDef{
-  if(!object(d)||!exact(d,['id','rules','first','teams','places','minutes','division','points','playoffs'])||typeof d.id!=='string'||!slug.test(d.id)||!text(d.rules)||
+  if(!object(d)||!exact(d,['id','rules','first','teams','places','minutes','division','points','playoffs',...optional(d,'rotation','cycles','every')])||![d.cycles??1,d.every??7].every(n=>count(n)&&n>0&&n<15)||d.rotation!==undefined&&!(Array.isArray(d.rotation)&&d.rotation.length>0&&d.rotation.length<=8&&d.rotation.every(r=>text(r)))||typeof d.id!=='string'||!slug.test(d.id)||!text(d.rules)||
     !validDate(d.first)||!Array.isArray(d.teams)||d.teams.length<2||d.teams.length>16||!Array.isArray(d.places)||!d.places.length||d.places.length>8||!d.places.every(validPlace)||
     !Array.isArray(d.minutes)||!d.minutes.length||d.minutes.length>12||!d.minutes.every(minute)||!d.minutes.every((m,i,all)=>!i||m>all[i-1])||
-    !['highest','open'].includes(d.division as string)||!validPoints(d.points)||typeof d.playoffs!=='boolean')return false
+    !['highest','open'].includes(d.division as string)||!validPoints(d.points)||typeof d.playoffs!=='boolean'&&d.playoffs!=='five')return false
   const teams=d.teams as Team[]
   return teams.every(t=>object(t)&&exact(t,['id','name','players'])&&typeof t.id==='string'&&slug.test(t.id)&&text(t.name)&&people(t.players))&&
     new Set(teams.map(t=>t.id)).size===teams.length&&new Set(teams.flatMap(t=>t.players)).size===teams.reduce((n,t)=>n+t.players.length,0)&&
@@ -280,16 +292,21 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   calendar?:Calendar
   /** Who signs up for a campus league that comes without rosters. */
   pool?:readonly string[]
+  /** The surfaces of the map. Without them a match can be anywhere, as a test wants it. */
+  surfaces?:readonly Surface[]
   /** The same time of day a week later. */
   week?:(start:number)=>number}){
   const book=new Map(rulesets.map(r=>[r.id,r])),live=new Map<string,Live>(),waiting=new Map<string,Record_>()
   const listeners=new Map<string,Set<(e:Notice)=>void>>(),queue:Notice[]=[]
-  const courts=new Map<string,Book>()
+  const courts=new Map<string,Book>(),land=createSurfaces(options.surfaces??[])
+  const stands=(p:Place)=>!options.surfaces||p.world!=='waterloo'||land.under(p).length>0
   let host:Host|undefined
   /** Whoever draws a match says which officials could see a contact. */
   const sights=new Map<string,(c:Contact)=>readonly Official[]>()
   const floors=new Map<string,Floor>()
   const nature=(id:string)=>id==='player'?{resolve:.5,age:20}:options.person?.(id)??{resolve:.5,age:20}
+  /** A final never changes, so its size in the save is worked out once. */
+  const sized=new WeakMap<Final,number>()
   let finals:Final[]=[],stopped=false,telling=false,dirty=false,settled=false
   const leagues=new Map<string,League>(),unsaved=new Set<string>(),plans=new Map<string,readonly Game[]>(),{calendar}=options
   /** `wake` is when the agenda has to be looked at again, and `retry` the seconds until a failed save is tried again. */
@@ -398,12 +415,12 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     if(!l.def)return 'committed'
     const all=games(l)
     if(!all.every(g=>l.results.some(r=>r.id===g.id)))return 'committed'
-    // Nothing is left to play, so there is a champion or there never will be.
+    // Nothing is left to play, so there is a champion or there never will be. A final without a winner goes to the better team of the season.
     const end=l.results.find(r=>r.id===l.id+'/final')
-    l.champion=end?end.winner==='a'||end.winner==='b'?end[end.winner]:null:!l.def.playoffs?standing(l)[0].team:eligible(l)[0]??null
+    l.champion=end?end.winner==='a'||end.winner==='b'?end[end.winner]:end.winner==='draw'?standing(l).find(r=>r.team===end.a||r.team===end.b)!.team:null:!l.def.playoffs?standing(l)[0].team:eligible(l)[0]??null
     return 'committed'
   }
-  const planOf=(d:LeagueDef)=>({id:d.id,first:d.first,teams:d.teams.map(t=>t.id),minutes:d.minutes,courts:d.places.length})
+  const planOf=(d:LeagueDef)=>({id:d.id,first:d.first,teams:d.teams.map(t=>t.id),minutes:d.minutes,courts:d.places.length,cycles:d.cycles,every:d.every})
   function regular(l:League){
     let all=plans.get(l.id)
     if(!all)plans.set(l.id,all=freeze(schedule(planOf(l.def!))))
@@ -431,17 +448,21 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     const weeks=all.at(-1)!.round
     if(seeds.length<2)return all
     if(seeds.length<4)return [...all,...after(weeks,done(all),w=>last(p,w,seeds[0],seeds[1]))]
-    const half=after(weeks,done(all),w=>semis(p,w,seeds))
-    if(!half.every(result))return [...all,...half]
+    const five=d.playoffs==='five'&&seeds.length>4,early=five?after(weeks,done(all),w=>opener(p,w,seeds[3],seeds[4])):[]
+    if(!early.every(result))return [...all,...early]
+    const four=five?[...seeds.slice(0,3),result(early[0])!.winner==='b'?early[0].b:early[0].a]:seeds,first=[...all,...early]
+    const half=after(early[0]?.round??weeks,done(first),w=>semis(p,w,four))
+    if(!half.every(result))return [...first,...half]
     // Without a winner the better team of the season goes on.
     const [a,b]=half.map(g=>result(g)!.winner==='b'?g.b:g.a)
-    return [...all,...half,...after(half[0].round,done(half),w=>last(p,w,a,b))]
+    return [...first,...half,...after(half[0].round,done(half),w=>last(p,w,a,b))]
   }
   /** A game of a league as a match. The calendar's booking of a court wins, and the league then plays somewhere nobody can see. */
   function fixture(l:League,g:Game):MatchDef{
     const d=l.def!,own=d.places[g.court],side=(id:string)=>{const {name,players}=d.teams.find(t=>t.id===id)!;return {name,players}}
     const taken=calendar?.between(g.start-3*3600000,g.start+2*3600000).some(f=>{const p=calendar.def(f).place;return p.world===own.world&&Math.hypot(p.x-own.x,p.z-own.z)<1})
-    return {id:g.id,rules:d.rules,start:g.start,place:taken?elsewhere(book.get(d.rules)!.sport):own,background:'neutral',sides:{a:side(g.a),b:side(g.b)}}
+    const rules=g.stage==='round'&&d.rotation?d.rotation[(g.round-1)%d.rotation.length]:d.rules
+    return {id:g.id,rules,start:g.start,place:taken||!stands(own)?elsewhere(book.get(rules)!.sport):own,background:'neutral',sides:{a:side(g.a),b:side(g.b)}}
   }
   /** Open what begins soon. After a skip that is one day at a time, so that results come in order. Says whether more is waiting. */
   function agenda(){
@@ -452,7 +473,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     const due:{id:string,start:number,def:()=>MatchDef}[]=(calendar?.between(seen!.through,until)??[]).map(f=>({id:f.id,start:f.start,def:()=>calendar!.def(f)}))
     let later=until+3600000
     for(const l of leagues.values()){
-      if(!l.def||l.champion!==undefined||!book.has(l.def.rules))continue
+      if(!l.def||l.champion!==undefined||![l.def.rules,...l.def.rotation??[]].every(r=>book.has(r)))continue
       const open=[...live.values()].filter(m=>!over(m.state.phase)).map(m=>m.def.id.replace(/(\/replay)+$/,''))
       for(const g of games(l)){
         if(l.results.some(r=>r.id===g.id)||open.includes(g.id))continue
@@ -911,8 +932,8 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       substitute:(off:string,on?:string)=>substitute(m,off,on),
       ask:(p:string)=>ask(m,p),
       rate:(by:string,points:0|1|2)=>rate(m,by,points),
-      // A storm may hold up a ball game on grass for half an hour.
-      suspend:(_reason:string)=>change(m,s=>suspend(s,m.rules.sport==='slo-pitch'?30*60000:undefined)),
+      // A storm may hold up a ball game on grass for half an hour. On a street a car goes by whenever it does.
+      suspend:(_reason:string)=>change(m,s=>suspend(s,m.rules.sport==='slo-pitch'?30*60000:m.rules.sport==='ball-hockey'&&!m.rules.organised?year:undefined)),
       resume:()=>change(m,resume),
       intent(p:string){
         const {x,y,z,yaw,length,width}=def.place,o=spot(m.rules,m.state,p,length,width),c=Math.cos(yaw),s=Math.sin(yaw)
@@ -967,7 +988,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
 
   /** Seven teams of whoever signs up, on Thursday evenings or whichever day comes first. */
   function defaults(rules:Ruleset,input:LeagueInput):Omit<LeagueDef,'id'|'rules'|'first'>{
-    const size=rules.players[1]+3,names=['Blue','Gold','Red','Green','Orange','Purple','Grey'],pool=(options.pool??[]).filter(p=>!athleteOf(p))
+    const size=Math.max(...[rules,...(input.rotation??[]).map(r=>book.get(r)??rules)].map(r=>r.players[1]))+3,names=['Blue','Gold','Red','Green','Orange','Purple','Grey'],pool=(options.pool??[]).filter(p=>!athleteOf(p))
     const teams=input.teams??names.map((name,i)=>{
       const own=Array.from({length:size},(_,n)=>pool[i+n*names.length]).filter(Boolean)
       return {id:name.toLowerCase(),name,players:[...own,...Array.from({length:size-own.length},(_,n)=>`guest/${input.id}-${name.toLowerCase()}/campus/${own.length+n+1}`)]}
@@ -978,7 +999,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
   }
   /** One current varsity athlete of the sport while a season of theirs is on and two outside it, in the highest division alone. */
   function allowedTeams(d:LeagueDef,sport:string){
-    const end=schedule(planOf(d)).at(-1)!.round-1+(d.playoffs?2:0),until=iso(dayKey(d.first)+7*end)
+    const end=schedule(planOf(d)).at(-1)!.round-1+(d.playoffs==='five'?3:d.playoffs?2:0),until=iso(dayKey(d.first)+(d.every??7)*end)
     return d.teams.every(t=>{
       const all=t.players.map(athleteOf).filter(a=>a!==null).filter(a=>a.sport===sport)
       if(!all.length)return true
@@ -998,7 +1019,7 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     open(owner,def){
       const id=text(def?.id)?def.id:''
       if(stopped)return {status:'disposed',id}
-      if(!text(owner)||!validDef(def))return {status:'invalid',id}
+      if(!text(owner)||!validDef(def)||!stands(def.place))return {status:'invalid',id}
       const old=live.get(id)
       if(old)return {status:JSON.stringify(old.def)===JSON.stringify(def)?'duplicate':'invalid',id}
       const one=calendar?.canonical(id)??id
@@ -1021,12 +1042,12 @@ export function createRules(options:{now:()=>number,saved?:unknown,
     league(owner,input){
       const id=typeof input?.id==='string'?input.id:''
       if(stopped)return {status:'disposed',id}
-      const rules=book.get(input?.rules),invalid={status:'invalid' as const,id}
-      if(!text(owner)||!rules||!rules.organised||rules.unconfirmed?.length||!modelled(rules))return invalid
+      const rules=book.get(input?.rules),invalid={status:'invalid' as const,id},fit=(r?:Ruleset|null)=>!!r&&r.organised&&!r.unconfirmed?.length&&modelled(r)
+      if(!text(owner)||!rules||!fit(rules)||Array.isArray(input.rotation)&&!input.rotation.every(r=>fit(book.get(r))))return invalid
       const old=leagues.get(id),def=structuredClone({...defaults(rules,input),...input})
       if(!validLeague(def)||calendar?.parse(id))return invalid
       if(old)return {status:JSON.stringify(old.def)===JSON.stringify(def)?'duplicate':'invalid',id}
-      if(!allowedTeams(def,rules.sport))return invalid
+      if(!def.places.every(stands)||[rules.id,...def.rotation??[]].some(r=>!allowedTeams(def,book.get(r)!.sport)))return invalid
       if(JSON.stringify([...leagues.values(),def]).length>shelf)return invalid
       const l:League={id,def:freeze(def),results:[]}
       if(regular(l)[0].start<options.now()){plans.delete(id);return {status:'late',id}}
@@ -1092,6 +1113,11 @@ export function createRules(options:{now:()=>number,saved?:unknown,
         }
       }
       return out.sort((a,b)=>a.at-b.at||(a.id<b.id?-1:1))
+    },
+    surfaces:filter=>land.list(filter),
+    ground(owner,row){
+      if(stopped||!text(owner)||!validSurface(row)||!validPlace(row.place)||land.has(row.id))throw Error('Invalid or duplicate surface '+owner+' '+row?.id)
+      return land.add(freeze(structuredClone(row)))
     },
     near(world,x,y,z,metres){
       if(![x,y,z,metres].every(finite))return []
@@ -1247,12 +1273,14 @@ export function createRules(options:{now:()=>number,saved?:unknown,
       const extra={...(Object.keys(books).length?{courts:books}:{}),...(leagues.size?{leagues:[...leagues.values()]}:{}),...(seen?{calendar:seen}:{}),...(due.length?{due}:{}),...(mine.length?{mine}:{})}
       let room=bytes-size(matches)-size(extra)-40,from=finals.length
       while(from>0&&finals.length-from<kept){
-        room-=size(finals[from-1])
+        const f=finals[from-1];let n=sized.get(f)
+        if(n===undefined)sized.set(f,n=size(f))
+        room-=n
         if(room<0)break
         from--
       }
       if(from)finals=finals.slice(from)
-      return structuredClone({matches,finals,...extra})
+      return {...structuredClone({matches,...extra}),finals:[...finals]}
     },
     stop(){drivers.clear();stopped=true;listeners.clear();queue.length=0;live.clear();waiting.clear()}
   }

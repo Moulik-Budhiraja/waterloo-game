@@ -18,6 +18,7 @@ import type {PlayerActivity} from '../player-activity-state/index.ts'
 import {skillOf} from './skills.ts'
 import {createCalendar} from './fixtures.ts'
 import {campusPlayers} from './rosters.ts'
+import {grounds} from './grounds.ts'
 import type {SaveState} from '../save-state/thing.ts'
 import type {Residents} from '../resident-model/index.ts'
 import type {SkillKey} from './skills.ts'
@@ -71,7 +72,7 @@ export default {
     const residents=ctx.get<Residents>('resident-model'),air=ctx.get<EnvironmentState>('environment-state')
     const store=ctx.get<SaveState>('save-state'),skill=(person:string,key:SkillKey)=>skillOf(residents,person,key)
     const calendar=createCalendar({skill,fit:p=>(residents.get(p) as {death?:unknown}|undefined)?.death===undefined})
-    const engine=createRules({now:()=>clock.now().instant,saved:ctx.saved,skill,calendar,pool:campusPlayers,
+    const engine=createRules({now:()=>clock.now().instant,saved:ctx.saved,skill,calendar,pool:campusPlayers,surfaces:grounds,
       checkpoint(){ctx.checkpoint();return store.snapshot('sports-rules').status==='durable'},
       week:start=>{const d=clock.at(start);return clock.nextOccurrence(new Date((d.dayKey+7)*86400000).toISOString().slice(0,10),d.minuteOfDay,start)??start+7*86400000},
       person:id=>({resolve:traits.temper(id)??character(numberOf(id)).resolve,age:residents.get(id)?.age??20})})

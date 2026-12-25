@@ -124,7 +124,7 @@ export function table(teams:readonly string[],results:readonly Result[],order:Or
   })
 }
 
-export type Game=Readonly<{id:string,stage:'round'|'semi'|'final',round:number,date:string,start:number,a:string,b:string,court:number}>
+export type Game=Readonly<{id:string,stage:'round'|'first'|'semi'|'final',round:number,date:string,start:number,a:string,b:string,court:number}>
 /** Rounds in which nobody plays twice: one team stays and the others go round it. With an odd number one team rests each week. */
 export function rounds(teams:readonly string[]):(readonly [string,string])[][]{
   const ring:(string|null)[]=[...teams,...(teams.length%2?[null]:[])],n=ring.length
@@ -136,17 +136,22 @@ export function rounds(teams:readonly string[]):(readonly [string,string])[][]{
       .map(([a,b],i):readonly [string,string]=>(i?i:r)%2?[b,a]:[a,b])
   })
 }
-type Plan=Readonly<{id:string,first:string,teams:readonly string[],minutes:readonly number[],courts:number}>
+type Plan=Readonly<{id:string,first:string,teams:readonly string[],minutes:readonly number[],courts:number
+  /** How often each pair meets, and the days from one round to the next: once and seven unless a league says otherwise. */
+  cycles?:number,every?:number}>
 /** Games of one evening fill every court at one time before the next time. */
 function evening(p:Plan,date:string,pairs:readonly (readonly [string,string])[],row:(i:number)=>Pick<Game,'id'|'stage'|'round'>):Game[]{
   return pairs.map(([a,b],i)=>({...row(i),date,start:boundary(date,p.minutes[Math.floor(i/p.courts)]),a,b,court:i%p.courts}))
 }
-export const weekly=(first:string,weeks:number)=>iso(key(first)+7*weeks)
+const later=({first,every=7}:Plan,rounds:number)=>iso(key(first)+every*rounds)
 export function schedule(p:Plan):Game[]{
-  return rounds(p.teams).flatMap((pairs,r)=>evening(p,weekly(p.first,r),pairs,i=>({id:`${p.id}/r${r+1}/${i+1}`,stage:'round',round:r+1})))
+  const once=rounds(p.teams),all=Array.from({length:p.cycles??1},(_,c)=>c%2?once.map(r=>r.map(([a,b])=>[b,a] as const)):once).flat()
+  return all.flatMap((pairs,r)=>evening(p,later(p,r),pairs,i=>({id:`${p.id}/r${r+1}/${i+1}`,stage:'round',round:r+1})))
 }
 /** The first against the fourth and the second against the third, or the first two alone when fewer may play. */
 export function semis(p:Plan,week:number,seeds:readonly string[]){
-  return seeds.length<4?[]:evening(p,weekly(p.first,week),[[seeds[0],seeds[3]],[seeds[1],seeds[2]]],i=>({id:`${p.id}/semi/${i+1}`,stage:'semi',round:week+1}))
+  return seeds.length<4?[]:evening(p,later(p,week),[[seeds[0],seeds[3]],[seeds[1],seeds[2]]],i=>({id:`${p.id}/semi/${i+1}`,stage:'semi',round:week+1}))
 }
-export const last=(p:Plan,week:number,a:string,b:string)=>evening(p,weekly(p.first,week),[[a,b]],()=>({id:p.id+'/final',stage:'final',round:week+1}))
+export const last=(p:Plan,week:number,a:string,b:string)=>evening(p,later(p,week),[[a,b]],()=>({id:p.id+'/final',stage:'final',round:week+1}))
+/** With five in the playoffs the last two play for the fourth place. */
+export const opener=(p:Plan,week:number,a:string,b:string)=>evening(p,later(p,week),[[a,b]],()=>({id:p.id+'/first',stage:'first',round:week+1}))

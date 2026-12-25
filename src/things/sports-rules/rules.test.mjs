@@ -50,7 +50,7 @@ test('every rule row is well formed and every value is confirmed',()=>{
     assert(Object.isFrozen(r)&&Object.isFrozen(r.scoring))
   }
   // Every ID in the spec's table.
-  assert.deepEqual(rulesets.map(r=>r.id).sort(),('basketball-pickup basketball-3x3 basketball-league basketball-varsity soccer-small soccer-league '+
+  assert.deepEqual(rulesets.map(r=>r.id).sort(),('basketball-pickup basketball-3x3 basketball-league basketball-varsity soccer-small soccer-sevens soccer-league '+
     'soccer-varsity hockey-shinny hockey-league hockey-varsity ball-hockey broomball flag-football football-varsity ultimate tube-polo volleyball-league '+
     'volleyball-varsity volleyball-beach volleyball-beach-league tennis pickleball badminton badminton-2027 squash table-tennis roundnet slo-pitch cricket '+
     'curling bowls horseshoes cornhole dodgeball rugby-varsity lacrosse-varsity field-hockey-varsity baseball-varsity softball-varsity '+

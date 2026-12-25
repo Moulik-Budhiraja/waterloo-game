@@ -1,16 +1,18 @@
 import {local,random} from '../../geo.ts'
-import {warrior,icefieldEntrance as icefield} from '../../grounds.ts'
+import {warrior} from '../../grounds.ts'
 import {turf,seagramGrade} from '../../park-plan.ts'
 import {wmrcBase,wmrcWorld,wmrcYaw} from '../../city-wmrc-plan.ts'
 import {boundary} from '../game-clock/calendar.ts'
 import {onWeekday} from '../events-calendar/programmes.ts'
 import {varsity} from '../events-calendar/varsity.ts'
 import {seed} from '../resident-model/index.ts'
-import type {MatchDef,Place} from './index.ts'
+import type {LeagueInput,MatchDef,Place} from './index.ts'
 import {quick,strength} from './model.ts'
 import type {Points,Result} from './league.ts'
 import {rulesets} from './rulesets.ts'
 import {varsityRosters} from './rosters.ts'
+import {grounds,leftOut} from './grounds.ts'
+import {placeFor,sizes,surface} from './surfaces.ts'
 import type {SkillKey} from './skills.ts'
 import {inTable,sports,teamId,teamName,varsityRules} from './teams.ts'
 
@@ -29,7 +31,7 @@ export const opening='2026-08-28'
 const schools={'waterloo-warriors':'warriors','laurier-golden-hawks':'laurier'} as const
 type School=keyof typeof schools
 /** Whose ground it is. Other venues belong to whoever lists them. */
-const grounds:readonly (readonly [RegExp,School])[]=[
+const owners:readonly (readonly [RegExp,School])[]=[
   [/Carl Totzke|CIF|Warrior Field|PAC Pool|Columbia Icefield/,'waterloo-warriors'],
   [/Athletic Complex|University Stadium|Ansley|Sun Life|Bechtel|Hillside|Waterloo Park Diamond/,'laurier-golden-hawks']
 ]
@@ -60,7 +62,7 @@ export function convert(rows:readonly (readonly string[])[],year:number):Audit{
   for(const all of pairs.values()){
     const [w,l]=(['waterloo-warriors','laurier-golden-hawks'] as const).map(s=>all.filter(m=>m.school===s).sort((a,b)=>a.start-b.start||(a.id<b.id?-1:1)))
     for(let i=0;i<Math.min(w.length,l.length);i++){
-      const owner=[w[i],l[i]].map(m=>grounds.find(([r])=>r.test(m.venue))?.[1]).find(Boolean)??'waterloo-warriors'
+      const owner=[w[i],l[i]].map(m=>owners.find(([r])=>r.test(m.venue))?.[1]).find(Boolean)??'waterloo-warriors'
       const [kept,dropped]=owner==='waterloo-warriors'?[w[i],l[i]]:[l[i],w[i]]
       alias.set(kept,dropped.id);gone.add(dropped);merged++
     }
@@ -74,27 +76,79 @@ const first=(a:{start:number,id:string},b:{start:number,id:string})=>a.start-b.s
 
 const flat=(world:string,[x,z]:readonly [number,number],y:number,yaw:number,length:number,width:number):Place=>Object.freeze({world,x,y,z,yaw,length,width})
 const carpet=[100.584,59.436] as const
-/** The varsity court in the PAC, both rinks and both fields, where the game has them. */
+/** The varsity court in the PAC, both rinks and both fields. */
 export const surfaces={
   pac:flat('waterloo',[-339.113,-250.775],1.485,1.2796,28.108,15.075),
   // A volleyball court in the middle of it.
   net:flat('waterloo',[-339.113,-250.775],1.485,1.2796,18,9),
-  // The room's drawing has the rink's middle here, and turns half way round from the frame.
-  icefield:flat('waterloo',local(...icefield.origin as [number,number],icefield.angle-Math.PI,-25.606,-38.148),16.98,icefield.angle-Math.PI,61.126,25.974),
+  icefield:surface('icefield').place,
   recreation:flat('waterloo',wmrcWorld(79.679,136.904),wmrcBase,wmrcYaw-Math.PI/2,60.39,30.108),
   warrior:flat('waterloo',warrior.world(0,0),warrior.y,warrior.angle,...carpet),
   stadium:flat('waterloo',[turf.x,turf.z],seagramGrade,turf.yaw,...carpet)
 } as const
-const sizes:Readonly<Record<string,readonly [number,number]>>={basketball:[28.108,15.075],hockey:[60.96,25.908],volleyball:[18,9],'beach-volleyball':[16,8],
-  badminton:[13.4,6.1],tennis:[23.77,10.97],squash:[9.75,6.4],dodgeball:[18,9],swimming:[25,17.5],baseball:[54.9,54.9],softball:[45.7,45.7],'slo-pitch':[45.7,45.7],curling:[45.72,5]}
 /** A ground the game has no surface for. Nobody can come near it, so its games are only played out. */
 export const elsewhere=(sport:string)=>flat('elsewhere',[0,0],0,0,...sizes[sport]??carpet)
-const places:readonly (readonly [RegExp,keyof typeof surfaces])[]=[[/^Carl Totzke/,'pac'],[/^CIF Arena/,'icefield'],[/^Sun Life/,'recreation'],
-  [/^Warrior Field/,'warrior'],[/University Stadium/,'stadium']]
+/** The grounds of the calendars that are on the map, by their rows. The rest are elsewhere. */
+const venues:readonly (readonly [RegExp,keyof typeof surfaces|{surface:string}])[]=[[/^Carl Totzke/,'pac'],[/^CIF Arena/,'icefield'],[/^Sun Life/,'recreation'],
+  [/^Warrior Field/,'warrior'],[/University Stadium/,'stadium'],[/^PAC Pool/,{surface:'pac-pool'}],[/^Ansley Alumni Field/,{surface:'alumni-field'}],
+  [/^Waterloo Tennis Club/,{surface:'tennis-club-1'}],[/^KW Granite Club/,{surface:'granite-1'}],[/^Waterloo Park/,{surface:'park-diamond-1'}],
+  // The Columbia fields have one pitch with rugby posts.
+  [/^Waterloo$/,{surface:'playing-field-1'}]]
 const sportOf=(rules:string)=>rulesets.find(r=>r.id===rules)!.sport
-export const placeOf=(venue:string,rules:string)=>{const p=places.find(([r])=>r.test(venue));return p?surfaces[p[1]==='pac'&&sportOf(rules)==='volleyball'?'net':p[1]]:elsewhere(sportOf(rules))}
+export function placeOf(venue:string,rules:string){
+  const at=venues.find(([r])=>r.test(venue))?.[1],sport=sportOf(rules)
+  return !at?elsewhere(sport):typeof at==='object'?placeFor(surface(at.surface),sport):surfaces[at==='pac'&&sport==='volleyball'?'net':at]
+}
+/** The home of each campus sport (chosen where the university names no place). */
+const homes:Readonly<Record<string,string>>={badminton:'pac-badminton-1',pickleball:'cif-gym-1','beach-volleyball':'campus-sand-3',squash:'pac-squash-1',swimming:'pac-pool','water-polo':'pac-pool',
+  'slo-pitch':'playing-field-3',baseball:'playing-field-3',softball:'playing-field-3',rugby:'playing-field-1',cricket:'park-cricket',tennis:'park-tennis-1',curling:'granite-1','lawn-bowling':'luther-bocce-1',
+  roundnet:'field-house',running:'waterloo-collegiate-track','table-tennis':'e7-table-tennis',esports:'pac-esports'}
 /** Where a campus league plays when it does not say. */
-export const campusPlace=(sport:string)=>sport==='basketball'?surfaces.pac:['volleyball','dodgeball','badminton'].includes(sport)?surfaces.net:['hockey','ball-hockey','broomball'].includes(sport)?surfaces.icefield:surfaces.warrior
+export const campusPlace=(sport:string)=>sport==='basketball'?surfaces.pac:['volleyball','dodgeball'].includes(sport)?surfaces.net:['hockey','ball-hockey','broomball'].includes(sport)?surfaces.icefield:
+  homes[sport]?placeFor(surface(homes[sport]),sport):surfaces.warrior
+
+type Intramural=Readonly<{name:string,rules:string,surfaces:readonly string[]
+  /** The sports of the weeks, one after another, where a league has several. */
+  rotation?:readonly string[]
+  /** A smaller field than its surface is (chosen). */
+  size?:readonly [number,number]}>
+/** The 17 intramurals of the autumn, as the university's page listed them on 24 December 2026. Where each plays is chosen. */
+export const intramurals:readonly Intramural[]=[
+  {name:'7v7 Soccer (Outdoor)',rules:'soccer-sevens',surfaces:['playing-field-2','playing-field-4','playing-field-7'],size:[55,37]},
+  {name:'Badminton',rules:'badminton',surfaces:['pac-badminton-1','pac-badminton-2','pac-badminton-3','pac-badminton-4']},
+  {name:'Basketball',rules:'basketball-league',surfaces:['pac-main']},
+  {name:'Beach Volleyball',rules:'volleyball-beach-league',surfaces:['campus-sand-3','campus-sand-4','campus-sand-5']},
+  {name:'Dodgeball',rules:'dodgeball',surfaces:['cif-gym-3']},
+  {name:'Flag Football (Indoor)',rules:'flag-football',surfaces:['field-house'],size:[64,27.4]},
+  {name:'Flag Football (Outdoor)',rules:'flag-football',surfaces:['playing-field-2','playing-field-7'],size:[64,27.4]},
+  {name:'Ice Hockey',rules:'hockey-league',surfaces:['icefield']},
+  {name:'Innertube Water Polo',rules:'tube-polo',surfaces:['pac-pool']},
+  {name:'Multi-Sport',rules:'dodgeball',surfaces:['cif-gym-2'],rotation:['dodgeball','volleyball-league','basketball-league']},
+  {name:'Pickleball',rules:'pickleball',surfaces:['cif-gym-1']},
+  {name:'Slo Pitch',rules:'slo-pitch',surfaces:['playing-field-3']},
+  {name:'Spikeball',rules:'roundnet',surfaces:['field-house']},
+  {name:'Squash',rules:'squash',surfaces:['pac-squash-1','pac-squash-2','pac-squash-3']},
+  {name:'Ultimate (Indoor)',rules:'ultimate',surfaces:['field-house'],size:[64,30]},
+  {name:'Ultimate (Outdoor)',rules:'ultimate',surfaces:['playing-field-4','playing-field-7'],size:[91,37]},
+  {name:'Volleyball',rules:'volleyball-league',surfaces:['pac-small']}
+]
+/** What `league` needs for one of them. */
+export function intramural(name:string,id:string,first:string):LeagueInput{
+  const {rules,surfaces:at,rotation,size}=intramurals.find(i=>i.name===name)!
+  return {id,rules,first,places:at.map(s=>placeFor(surface(s),sportOf(rules),size)),...(rotation?{rotation}:{})}
+}
+export type SurfaceAudit=Readonly<{surfaces:number,sports:Readonly<Record<string,number>>
+  /** Pitches of the map without a row, and why. */
+  left:readonly Readonly<{pitch:string,why:string}>[]
+  /** Grounds of the calendars that are not on the map, with the games that nobody can watch. */
+  venues:readonly Readonly<{venue:string,games:number}>[]}>
+/** Every surface by its sports, and every place for sport that has none. */
+export function auditSurfaces(rows:readonly (readonly string[])[]=varsity,year=2026):SurfaceAudit{
+  const count:Record<string,number>={},venues=new Map<string,number>()
+  for(const g of grounds)for(const s of g.sports)count[s]=(count[s]??0)+1
+  for(const m of convert(rows,year).matches)if(placeOf(m.venue,m.rules).world==='elsewhere')venues.set(m.venue,(venues.get(m.venue)??0)+1)
+  return {surfaces:grounds.length,sports:count,left:leftOut,venues:[...venues].map(([venue,games])=>({venue,games})).sort((a,b)=>a.venue<b.venue?-1:1)}
+}
 
 /** People on a team sheet (chosen). */
 const squads:Readonly<Record<string,number>>={basketball:10,hockey:16,soccer:16,football:22,rugby:20,lacrosse:16,'field-hockey':16,volleyball:12,
