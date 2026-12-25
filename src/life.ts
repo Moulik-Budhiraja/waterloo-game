@@ -29,6 +29,14 @@ export type Offer=Caption & {order?:boolean,relief?:boolean,pet?:string,revision
 const durations={shuffle:strokeTime,season:.827,slapshot:1.161,deliver:1.129,drive:1.705,collect:.72,eat:1.48,piano:2.75,wave:1.62,rub:1.47,kick:.83,throw:.88,toss:.916,swing:.9,curl:1.35,push:.67,press:.74,pool:1.15,foosball:.847}
 export const portions={coffee:3,drink:3,meal:4,snack:2,pizza:3,tea:3,burger:4,bowl:4,cone:3,rocks:4,sticks:4,half:4}
 export class Life{
+  occupancy?:{free:(point:ActionPoint)=>boolean,take:(point:ActionPoint)=>(()=>void)|false|undefined}
+  private releaseSeat?:()=>void
+  private releaseFrom?:()=>void
+  private clearSeat(){
+    const releases=[this.releaseSeat,this.releaseFrom]
+    this.releaseSeat=this.releaseFrom=undefined
+    for(const release of releases)release?.()
+  }
   usable?:(q:ActionPoint)=>boolean
   readonly shirt:import('./fold.ts').Load={owner:'player',id:'dry-shirt',seconds:0,state:'basket'}
   watcard?:import('three').Object3D
@@ -82,6 +90,7 @@ export class Life{
     this.finishPortion=undefined;this.checkPortion=undefined;this.portionReceipt=undefined
     this.stopTap()
     this.stopFold()
+    this.clearSeat()
     this.seat=this.motion=this.product=undefined
     this.reading=undefined
     if(this.volume)this.volume.group.visible=false
@@ -99,6 +108,7 @@ export class Life{
       p.teleport(x,floor,z,heading)
       if(this.reading)this.reading.opened=undefined
       this.seat=undefined
+      this.clearSeat()
       this.motion=undefined
     }
   }
@@ -111,6 +121,10 @@ export class Life{
     if(!s.shift&&side){
       const next=input.right<0?s.point.left:s.point.right
       if(!next||this.usable&&!this.usable(next)||this.motion||!this.visible(p,phys,next.x,next.y,next.z))return true
+      const hold=this.occupancy?.take(next)
+      if(hold===false)return true
+      this.releaseFrom=this.releaseSeat
+      this.releaseSeat=hold
       s.shift={from:s.point,time:p.elapsed,yaw:cam.yaw}
       s.point=next
       if(this.reading)this.reading.opened=undefined
@@ -121,7 +135,7 @@ export class Life{
     const a=from.seat!+Math.PI,b=wrap(q.seat!-from.seat!)
     p.teleport(from.x+(q.x-from.x)*t,from.y+(q.y-from.y)*t+rise*.149,from.z+(q.z-from.z)*t,a+b*t)
     cam.yaw=yaw+b*t
-    if(f>=1)s.shift=undefined
+    if(f>=1){s.shift=undefined;this.releaseFrom?.();this.releaseFrom=undefined}
     return true
   }
   step(dt:number,p:Walker,input:Input,cam:Chase,phys:Physics,walk?:(dt:number,input:Input,yaw:number)=>void){
@@ -284,6 +298,7 @@ export class Life{
           if(!aim&&back<-.235&&phys.blocked(q.x+dx*.47,q.y+.845,q.z+dz*.47,.13,.125))continue
         }
         // Window and aisle passengers can sit side by side on the ION.
+        if(sit&&this.occupancy&&!this.occupancy.free(q))continue
         if(sit&&crowd.selected.some(n=>!n.route&&Math.abs(n.y-q.y)<.76&&Math.hypot(n.x-q.x,n.z-q.z)<(q.aisle?.441:.494)))continue
         if(!reachable(q,aim&&sit?2.344:q.radius))continue
         let record:Offer=q.hotSauce?caption(ref('interaction.action.line',{line:this.hotLines+1})):volley?{label:volley,text:hint}:
@@ -407,6 +422,9 @@ export class Life{
     const cricket=q.motion==='deliver'||q.motion==='drive'
     const sport=cricket||q.motion==='shuffle'||q.motion==='slapshot'||q.motion==='rub'||q.motion==='pool'||q.motion==='foosball'||q.motion==='push'||q.motion==='press'||q.motion==='curl'||q.motion==='kick'||q.motion==='swing'||q.motion==='throw'||q.motion==='toss'
     if(q.seat!==undefined||q.motion==='piano'){
+      const hold=this.occupancy?.take(q)
+      if(hold===false)return false
+      this.releaseSeat=hold
       this.seat={x:p.x,y:p.y,z:p.z,heading:p.heading,point:q}
       const yaw=(q.seat??q.yaw??0)+Math.PI
       p.teleport(q.x,q.y,q.z,yaw)

@@ -1,3 +1,4 @@
+import {smartCourts} from './things/smart-object-actions/thing.ts'
 import {vehicleLabs} from './things/vehicle-framework/lab.ts'
 import {ambientView} from './things/ambient-light-and-occlusion/view.ts'
 import {drawNight} from './things/night-light-rendering/view.ts'
@@ -1311,6 +1312,7 @@ async function start(){
       const residents=residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})
       return {...api,reset:api.fixture,seed:api.fixture,pin:residents?.pin,renderPair:residents?.renderPair,restart:residents?.restart,flush:host.flush}
     },
+    get smartQA(){return smartCourts.get(city)},
     get residents(){return residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()})},
     get traits(){return traitsQA(city,camera,render)},
     get moods(){return moodsQA(city,camera,render)},
