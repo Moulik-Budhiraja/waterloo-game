@@ -3,6 +3,8 @@ import {freeze,itemId,type Inventory} from '../inventory-and-ownership/index.ts'
 import {readAsset} from '../asset-pipeline/index.ts'
 
 import {leases,outputs,battery,capacity,route,type Feed} from './links.ts'
+import {ledger,validRows,leisure,type Row} from './stock.ts'
+import {dress} from './finish.ts'
 import devices from './devices.ts'
 export const stock=freeze({
   compact:{grams:9000,cents:43000,watts:60,size:[990,570,80]},
@@ -38,6 +40,10 @@ export function describe(api:Furniture,asset:Asset){
 
 type Memory={charge?:number,channel:number,revision:number,receipt:string}
 export function accepts(x:unknown){
+  if(x&&typeof x==='object'&&'rows' in x&&'devices' in x)return validRows(x.rows,catalogue)&&validMemory(x.devices)
+  return validMemory(x)
+}
+function validMemory(x:unknown){
   return Array.isArray(x)&&x.every(r=>Array.isArray(r)&&r.length===2&&typeof r[0]==='string'&&r[0]&&
     r[1]&&Number.isSafeInteger(r[1].revision)&&r[1].revision>0&&[0,1,2].includes(r[1].channel)&&typeof r[1].receipt==='string'&&
     (r[1].charge===undefined||Number.isSafeInteger(r[1].charge)&&r[1].charge>=0&&r[1].charge<=capacity))&&
@@ -52,7 +58,9 @@ export function electronics(api:Furniture,inv:Inventory,saved:unknown,checkpoint
     return !dirty
   }
   const channels=leases()
-  const memory=new Map(structuredClone(saved) as [string,Memory][]|undefined)
+  const data=saved as {rows:Row[],devices:unknown}|undefined
+  const planning=ledger(catalogue,structuredClone(data?.rows??[]),retryCheckpoint)
+  const memory=new Map(structuredClone(data?.devices??saved) as [string,Memory][]|undefined)
   const live=new Map<string,ReturnType<typeof bind>>()
   const listeners=new Set<(e:{id:string,cause:string,revision:number,receipt:string})=>void>()
   function bind(asset:Asset,p:Placement,h:Providers){
@@ -160,7 +168,8 @@ export function electronics(api:Furniture,inv:Inventory,saved:unknown,checkpoint
     if(Math.hypot(...start.map((v,i)=>end[i]-v))*1000>length+.001)return
     return freeze({id,peer,port,length,start,end})
   }
-  return {bind,candidate,connection,retryCheckpoint,opportunities,preview:outputs,registerFeed,
+  const {closePlanning,...publication}=planning
+  return {...publication,dress,leisure,bind,candidate,connection,retryCheckpoint,opportunities,preview:outputs,registerFeed,
     tick:(time:number)=>{for(const h of live.values())if(channels.feed(h.id))h.draw(time)},
     audit:(city:string)=>[...live.keys()].filter(id=>{const v=inv.get(id);return v&&'city' in v.place&&v.place.city===city}).sort(),catalogue:()=>catalogue,
     read(id:string,actor:string){
@@ -177,7 +186,11 @@ export function electronics(api:Furniture,inv:Inventory,saved:unknown,checkpoint
     ports:(id:string)=>live.get(id)?.socket('port'),
     on(fn:Parameters<typeof listeners.add>[0]){listeners.add(fn);return ()=>listeners.delete(fn)},
     stats:()=>({dirty,leases:channels.count(),instances:live.size,listeners:listeners.size}),
-    save:()=>[...memory].sort(([a],[b])=>a.localeCompare(b)).map(([id,v])=>[id,{...v}]),
-    dispose(){channels.dispose();for(const h of live.values())h.release();listeners.clear()}}
+    save:()=>{
+      const devices=[...memory].sort(([a],[b])=>a.localeCompare(b)).map(([id,v])=>[id,{...v}])
+      const rows=planning.dispositions()
+      return rows.length?{devices,rows}:devices
+    },
+    dispose(){closePlanning();channels.dispose();for(const h of live.values())h.release();listeners.clear()}}
 }
 export type SetHandle=ReturnType<ReturnType<typeof electronics>['bind']>

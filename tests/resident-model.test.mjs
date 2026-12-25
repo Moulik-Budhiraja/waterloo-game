@@ -174,10 +174,14 @@ test('each authored source releases on departure, reconnects on return and exclu
 
 test('audit human constructors and all direct provider notifications',()=>{
   const files=readdirSync('src',{recursive:true}).filter(f=>f.endsWith('.ts')&&/new Person\(/.test(readFileSync('src/'+f,'utf8')))
-  // The isolated door visitor has a fixture identity, never a town record.
+  // Each isolated actor has a fixture identity, never a town record.
+  const desk='things/home-electronics/qa'
+  const fixture=readFileSync('src/'+desk+'.ts','utf8')
+  assert.equal(fixture.match(/new Person\(/g)?.length,1)
+  assert.match(fixture,/new Person\(avatar\.model,2\)\.identify\('electronics-fixture','A'\)/)
   const visitor='things/door-handling/visitors-qa'
   assert.match(readFileSync('src/'+visitor+'.ts','utf8'),/\.identify\('door-fixture',id\)/)
-  assert.deepEqual(files.sort(),['cabins','crowd','eng-ping','fleet-world','home-life','main','neighbours','pet-walk','picnic-view','porter-practice','response-view','shift',visitor,'trail','west-lawn-game','yard-life'].map(f=>f+'.ts').sort())
+  assert.deepEqual(files.sort(),['cabins','crowd','eng-ping','fleet-world','home-life','main','neighbours','pet-walk','picnic-view','porter-practice','response-view','shift',visitor,desk,'trail','west-lawn-game','yard-life'].map(f=>f+'.ts').sort())
   const r=reset(),id='p0003',providers=load().filter(i=>i.deps.includes('resident-model'))
   assert.ok(providers.length>=56)
   for(const {id:provider} of providers){

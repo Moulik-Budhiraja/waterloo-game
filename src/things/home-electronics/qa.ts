@@ -1,3 +1,5 @@
+import {views} from './views.ts'
+import type {Finish,Wear} from './stock.ts'
 import {releasePanel} from './drop.ts'
 import {initial,type Station} from '../furniture-interactions/fronts.ts'
 import {reach} from '../furniture-interactions/reach.ts'
@@ -56,6 +58,7 @@ export function fixture(ctx:Context,seats:ReturnType<typeof setup>,service:Retur
     key.shadow.dispose();key.shadow.map=null
     root.clear()
   }
+  let style:(finish:Finish,wear:Wear)=>void,proof:Awaited<ReturnType<typeof views>>
   async function reset(model:Model,trial=''){
     mode=trial;settled=false;fall=()=>{};held=false;linked=true;permitted=true;result=undefined;handoffs=0;refresh=residentStep=carry=()=>{}
     dispose()
@@ -87,10 +90,11 @@ export function fixture(ctx:Context,seats:ReturnType<typeof setup>,service:Retur
     const asset=readAsset(await (await fetch(path+model+'/manifest.json',{signal:abort})).json())
     const unit=await loadLevel(asset,'graphite',0,abort)
     cleanup.push(unit.release)
+    style=(finish,wear)=>service.dress(unit.parts.get('shell') as T.Mesh,finish,wear)
     unit.scene.position.set(4,y,z);root.add(unit.scene)
     const companion:Partial<Record<Model,Model>>={tower:'monitor',monitor:'tower',keyboard:'tower',mouse:'tower',router:'notebook',supply:'notebook',controller:'console'}
     const other=companion[model]
-    for(const file of desk?['room','desk',...(other?['shelf']:[])]:['room',tube?'tube':compact?'compact':'panel']){
+    for(const file of desk?['room','desk',...(other?['shelf']:[])]:['room',mode==='stress'?'rack':tube?'tube':compact?'compact':'panel']){
       const glb=await new GLTFLoader().parseAsync(await (await fetch(path+file+'.glb',{signal:abort})).arrayBuffer(),'')
       root.add(glb.scene)
       glb.scene.traverse(o=>{
@@ -219,6 +223,10 @@ export function fixture(ctx:Context,seats:ReturnType<typeof setup>,service:Retur
       force('pane',1)
       if(damage.readPart(target)!.cp!==1)throw Error('Glass setup')
     }
+    if(mode==='stress'){
+      unit.scene.visible=false
+      proof=await views(root,scene,camera,feeds,abort,cleanup)
+    }
     pose(loose?'rim':'tv')
     if(loose&&mode==='glass')force('glass')
     if(mode==='resident'||mode==='route')residentStep=resident(tv,source)
@@ -332,6 +340,7 @@ export function fixture(ctx:Context,seats:ReturnType<typeof setup>,service:Retur
     renderer.shadowMap.enabled=true
     try{
       if(view==='eyes'||view==='detail'&&!(tv.model in stock))avatar.group.visible=false
+      renderer.info.reset()
       renderer.render(scene,lens)
       return {eye:lens.position.toArray(),rays,fov:lens.fov,...renderer.info.render,
         jpg:renderer.domElement.toDataURL('image/jpeg',.94).split(',')[1]}
@@ -339,7 +348,7 @@ export function fixture(ctx:Context,seats:ReturnType<typeof setup>,service:Retur
   }
   function resident(h:SetHandle,room:string){
     const api=ctx.get<import('../furniture-asset-contract/index.ts').Furniture>('furniture-asset-contract')
-    const person=new Person(avatar.model,2).identify('resident','A')
+    const person=new Person(avatar.model,2).identify('electronics-fixture','A')
     const walker=new Walker()
     walker.teleport(...h.socket('stance'),0)
     p.teleport(X+4,Y,Z+7.8,0)
@@ -430,5 +439,5 @@ export function fixture(ctx:Context,seats:ReturnType<typeof setup>,service:Retur
     service.tick(now)
     release();release()
   }
-  return {denied,restore,charging,retry,lease,reset,pose,force,input,advance,snapshot,capture,settle:record,stats,dispose}
+  return {publish:service.publish,measure:(...args:Parameters<typeof proof.measure>)=>proof.measure(...args),pair:(...args:Parameters<typeof proof.pair>)=>proof.pair(...args),style:(...args:Parameters<typeof style>)=>style(...args),denied,restore,charging,retry,lease,reset,pose,force,input,advance,snapshot,capture,settle:record,stats,dispose}
 }

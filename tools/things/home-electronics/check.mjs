@@ -1,3 +1,4 @@
+import {distance,flight,recorder} from './distance.mjs'
 import devices from '../../../src/things/home-electronics/devices.ts'
 // Source-only game probe using the interaction check poses and tests/shifts-play.mjs request isolation.
 import {build} from 'esbuild'
@@ -12,7 +13,7 @@ import {mkdirSync} from 'node:fs'
 import {stock,candidate} from '../../../src/things/home-electronics/index.ts'
 const value=k=>process.argv[process.argv.indexOf(k)+1]
 const test=Number(value('--case'))
-assert([1,2,3,4,5].includes(test))
+assert([1,2,3,4,5,6,7].includes(test))
 const out=resolve(value('--out'))
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
@@ -21,12 +22,12 @@ if(!process.argv.includes('--diagnostic')){
   mkdirSync(base)
   execFileSync(process.execPath,['tools/world/findings/spec-living-and-family-rooms-generator/baseline.mjs',base],{stdio:'inherit'})
 }
-const url='http://127.0.0.1:55283/?qa'
+const url='http://127.0.0.1:56387/?qa'
 const {blocks}=JSON.parse(readFileSync('public/assets/campus.json'))
 const {outputFiles}=await build({
   entryPoints:{main:'src/main.ts','assets/things/ambient-light-and-occlusion/worker':'src/things/ambient-light-and-occlusion/worker.ts'},
   define:{__WIND_HEIGHTS__:JSON.stringify(blocks.map(b=>b.ref||b.shop||b.visit||b.h>=12?null:[b.id,b.base,b.h,...b.holes??[]]))},
-  write:false,outdir:out,plugins:[catalogPlugin()],preserveSymlinks:true,bundle:true,minify:true,
+  write:false,outdir:out,plugins:test===7?[recorder,catalogPlugin()]:[catalogPlugin()],preserveSymlinks:true,bundle:true,minify:true,
   external:['/assets/*'],target:['es2022','safari16'],format:'esm'
 })
 const scratch=mkdtempSync(join(out,'lounge-'))
@@ -37,11 +38,12 @@ try{
     pack(scratch)
   }
   browser=await chromium.launch({channel:'chromium',headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-  for(const group of test===4?['lawful','taking']:test!==2?['sets']:['TC','CT','mixed']){
+  let path
+  for(const group of test===7?['travel','sets']:test===4?['lawful','taking']:test!==2?['sets']:['TC','CT','mixed']){
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,timezoneId:"America/Toronto",locale:"en-CA"})
     page.setDefaultTimeout(360000)
     const errors=[]
-    page.on('console',msg=>{if(msg.type()==='error')console.error(msg.text().slice(0,400))})
+    page.on('console',msg=>{if(msg.type()==='error'){errors.push(msg.text().slice(0,400));console.error(errors.at(-1))}})
     page.on('pageerror',error=>{errors.push(String(error));console.error(error)})
     const clock=Date.parse('2026-10-06T16:00:00Z')
     await page.clock.setFixedTime(new Date(clock))
@@ -91,7 +93,9 @@ try{
     await page.evaluate(async()=>{await document.fonts.ready;await walk.materialQA.settled()})
     const save=(name,data)=>writeFileSync(join(out,name+'.json'),JSON.stringify(data,null,2))
     const key=(k,down)=>down?page.keyboard.down(k):page.keyboard.up(k)
-    if(group==='CT'||group==='TC'){
+    if(group==='travel'){
+      path=await flight(page,out)
+    }else if(group==='CT'||group==='TC'){
       const trace=[]
       await page.evaluate(()=>{window.historyR=[];walk.controls.arbitration.service.subscribe(e=>historyR.push(e))})
       const tick=n=>page.evaluate(n=>{for(let i=0;i<n;i++)walk.update(.01)},n)
@@ -128,7 +132,7 @@ try{
       async function at(ms,fault,photo=false){
         const state=await qa('advance',ms,fault)
         log.push(state)
-        if(photo)for(const view of photo==='eyes'?['eyes']:(name.endsWith('cycle')||name.endsWith('charge'))?['follow','wide','detail']:['follow','wide']){
+        if(photo)for(const view of typeof photo==='string'?[photo]:(name.endsWith('cycle')||name.endsWith('charge'))?['follow','wide','detail']:['follow','wide']){
           const frame=await page.evaluate(v=>electronicsQA.capture(walk.renderer,v),view)
           assert(frame.jpg.length>7000&&frame.triangles>0)
           writeFileSync(join(out,name+'-'+ms+'-'+view+'.jpg'),Buffer.from(frame.jpg,'base64'))
@@ -157,7 +161,15 @@ try{
         await at(t+100);await key('w',true);await at(t+150);await key('w',false)
       }
       const count=(s,event)=>s.events.filter(e=>e.event===event).length
-      if(test===3){
+      if(test===7){
+        await distance(page,out,path,qa)
+      }else if(test===6){
+        await start('full','coverage')
+        await (await import('./coverage.mjs')).coverage(out)
+        await press(100)
+        assert.equal((await at(550,undefined,true)).state.channel,1)
+        await at(700,undefined,'detail')
+      }else if(test===3){
         for(const model of Object.keys(devices)){
           const passive=['keyboard','mouse','controller'].includes(model)
           const before=await start(model,'cycle')
