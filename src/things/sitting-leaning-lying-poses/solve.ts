@@ -6,7 +6,7 @@ import {reach} from '../character-animation/feet.ts'
 import type {Support} from './index.ts'
 import type {tracks} from './tracks.ts'
 
-function chain(a:Bone,b:Bone,end:Bone,target:V,pole:V){
+export function chain(a:Bone,b:Bone,end:Bone,target:V,pole:V){
   const axis=a.parent!.worldToLocal(target).sub(a.position)
   const u=b.position.length(),v=end.position.length(),d=reach(u,v,axis.length()).distance
   axis.normalize()

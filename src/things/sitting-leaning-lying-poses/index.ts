@@ -1,3 +1,5 @@
+import {transfers} from './transfers.ts'
+import {movement,layout,clearVolume,envelope} from './transfer.ts'
 import type {Vector3} from 'three'
 import {owns} from '../character-animation/layers.ts'
 import {unload} from './pads.ts'
@@ -5,12 +7,13 @@ import type {Person} from '../../people.ts'
 import {tracks} from './tracks.ts'
 import {fit,channel} from './solve.ts'
 
-export const profiles=()=>tracks.map(({name,number,variant,hands,keys})=>Object.freeze({
+export const profiles=()=>[...tracks.map(({name,number,variant,hands,keys})=>Object.freeze({
   name,number,variant,hands,entry:keys.slice(0,4),loop:[450,4450],exit:keys.slice(4),contact:250,unload:150
-}))
+ })),...transfers.map(t=>Object.freeze({...t,...layout(t),entry:t.keys,loop:[layout(t).end,layout(t).end+4000],exit:t.keys.slice().reverse()}))]
 export const bearing=(gap:number)=>gap>=-.002&&gap<=.005
 export type Support={
   key:string,revision:number,slots:string[],height:number,floor:(x:number,z:number)=>number,
+  furniture?:boolean,jacket?:()=>boolean,solids?:number[][],occupied?:(slot:string)=>boolean,
   rung?:number,permitted:boolean,valid:()=>boolean,clear:(variant:number,phase:string)=>boolean,
   measuredGap?:()=>number,returns:(()=>boolean)[],normal?:Vector3,depth?:number
 }
@@ -22,10 +25,25 @@ export function planRest(person:Person,s:Support,r:Request){
   if(!body||['Hips','ThighL','ThighR'].some(k=>owns(body,k))||body.controlled||body.released||body.id!==r.actor||body.generation!==r.generation)return refuse('body')
   if(!s.permitted||!s.valid()||!s.slots.length||!Number.isFinite(s.height)||!s.returns.some(f=>f()))return refuse('support')
   if(s.normal&&(!Number.isFinite(s.normal.lengthSq())||s.normal.y<=0||s.normal.lengthSq()<1e-8))return refuse('normal')
-  const busy=(r.busy??0)|(owns(body,'ArmL')?1:0)|(owns(body,'ArmR')?2:0)
+  const taken=(side:string)=>['Arm','Fore','Hand'].some(k=>owns(body,k+side))
+  const busy=(r.busy??0)|(taken('L')?1:0)|(taken('R')?2:0)
   const times=r.timing??[250,450,150,350]
   if(times.length!==4||!times.every(t=>Number.isFinite(t)&&t>0)||times[0]>=times[1]||times[2]>=times[3])return refuse('timing')
   for(const variant of r.variant===undefined?[r.seed&1,1-(r.seed&1)]:[r.variant]){
+    const transfer=transfers.find(t=>t.number===r.profile&&t.variant===variant)
+    if(transfer){
+      const {number:n,hands,keys}=transfer,couch=!!s.furniture
+      const footprint=envelope(n,couch)
+      if(r.timing||couch&&n!==14||n===12&&!s.jacket?.()||busy&hands||
+        !clearVolume(s,footprint)||!['approach','entry','hold','exit'].every(p=>s.clear(variant,p)))continue
+      const {end,patches,marks,duration}=layout(transfer,couch)
+      const entry=couch?[[0,0,0],[250,1,18],[450,1,5],[930,1,keys.at(-2)![2]],[1590,1,keys.at(-1)![2]]]:keys
+      const exit=couch?[0,660,1140,1290,1490]:n>=15?[0,450]:keys.map(k=>end-k[0]).reverse()
+      return Object.freeze({ok:true as const,person,body,track:transfer,request:{...r,busy},times:[marks[0],end,0,duration],
+        revision:s.revision,support:s,slots:[...s.slots],freeHands:3&~(hands|busy),footprint,
+        root:entry.map(([ms])=>({ms,back:0})),entry,loop:[end,end+4000],exit,
+        returns:s.returns.filter(f=>f()),patches})
+    }
     const track=tracks.find(t=>t.number===r.profile&&t.variant===variant)
     if(!track||track.hands&busy||!['approach','entry','hold','exit'].every(p=>s.clear(variant,p)))continue
     return Object.freeze({ok:true as const,person,body,track,request:{...r,busy},times:[...times],revision:s.revision,
@@ -38,15 +56,15 @@ export function planRest(person:Person,s:Support,r:Request){
 type Plan=Extract<ReturnType<typeof planRest>,{ok:true}>
 type Sample=ReturnType<typeof fit>
 type Event={actor:string,generation:number,token:string,sequence:number,time:number,type:string,profile:number,
-  variant:number,slots:string[],revision:number,sample?:Sample}
-type Handle={plan:Plan,arrival:number,sequence:number,last:number,started?:boolean,loaded:boolean,settled:boolean,
+  variant:number,slots:string[],revision:number,patch?:string,sample?:Sample}
+type Handle={motion?:ReturnType<typeof movement>,plan:Plan,arrival:number,sequence:number,last:number,started?:boolean,loaded:boolean,settled:boolean,
   exit?:number,back?:number,from?:number,blocked?:boolean,sample?:Sample,direct:boolean}
 const fraction=(x:number,d:number)=>Math.min(1,Math.max(0,x/d))
 export function createRest(){
   const live=new Map<string,Handle>(),listeners=new Set<(e:Event)=>void>()
-  function emit(h:Handle,type:string,time:number){
+  function emit(h:Handle,type:string,time:number,patch?:string){
     const {request,track,slots,revision}=h.plan
-    const e=Object.freeze({...request,type,time,variant:track.variant,revision,slots,sequence:++h.sequence,sample:h.sample})
+    const e=Object.freeze({...request,type,time,patch,variant:h.motion?.track.variant??track.variant,revision,slots,sequence:++h.sequence,sample:h.motion?.sample??h.sample})
     for(const l of [...listeners])l(e)
   }
   function startRest(plan:Plan,grant:()=>boolean,time:number,direct=false){
@@ -54,12 +72,17 @@ export function createRest(){
     if(!Number.isFinite(time)||person.body!==body||live.has(r.token)||[...live.values()].some(h=>h.plan.body===body)||!grant()||s.revision!==plan.revision||
       !planRest(person,s,{...r,variant:track.variant}).ok)return false
     const h:Handle={plan,arrival:time,last:time,sequence:0,loaded:direct,settled:direct,direct}
+    if('footprint' in plan){
+      if(direct||s.slots.length!==plan.slots.length||s.slots.some((k,i)=>k!==plan.slots[i]))return false
+      h.motion=movement(person,s,plan.track,time,r.busy??0,(type,t,key)=>emit(h,type,t,key))
+    }
     live.set(r.token,h)
     if(!direct)emit(h,'ready',time)
     return true
   }
   function drop(h:Handle,time:number,type:string){
     live.delete(h.plan.request.token);unload(h.plan.person)
+    h.motion?.release(time)
     if(h.loaded){h.loaded=false;emit(h,'release',time)}
     emit(h,type,time)
   }
@@ -77,6 +100,7 @@ export function createRest(){
     const h=live.get(token)
     if(!h||time<h.last)return false
     if(['lost','takeover','dispose'].includes(cause)){drop(h,time,cause);return true}
+    if(h.motion)return h.motion.exit(time,cause==='move'||cause==='cancel')
     if(h.exit!==undefined||h.back!==undefined)return false
     if(h.loaded&&!h.plan.support.returns.some(f=>f())){
       if(!h.blocked){h.blocked=true;emit(h,'exitBlocked',time)}
@@ -91,10 +115,16 @@ export function createRest(){
     const h=live.get(token)
     if(!h||time<h.last)return
     const {support:s,track,person,body,times:[down,settle,up,end]}=h.plan
-    if(body.controlled||person.body!==body||body.released||s.revision!==h.plan.revision||!s.valid()){
+    if(body.controlled||person.body!==body||body.released||s.revision!==h.plan.revision||!s.valid()||track.number===12&&!s.jacket?.()){
       drop(h,time,body.controlled?'takeover':'lost');return
     }
     if(!h.started&&!h.direct){h.started=true;emit(h,'started',h.arrival)}
+    if(h.motion){
+      h.last=time
+      const sample=h.motion.step(time)
+      if(time>=h.motion.done)drop(h,h.motion.done,'finished')
+      return sample
+    }
     if(h.blocked&&time>h.last)endRest(token,'exit',time)
     const draw=(t:number)=>h.sample=fit(person,track,s,clock(h,t),t,h.plan.request.busy)
     if(!h.direct&&h.back===undefined&&h.exit===undefined){
@@ -118,11 +148,17 @@ export function createRest(){
     return h.sample
   }
   return {startRest,sampleRest,endRest,planRest,profiles,
+    changeRest(token:string,variant:number,time:number){
+      const h=live.get(token)
+      if(!h?.motion||h.plan.support.revision!==h.plan.revision)return false
+      const preview=planRest(h.plan.person,h.plan.support,{...h.plan.request,variant})
+      return preview.ok&&h.motion.change(variant,time)
+    },
     travel(token:string,time:number){
       const h=live.get(token)
-      return h?channel(h.plan.track.keys,clock(h,time)).travel:0
+      return h&&!h.motion?channel(h.plan.track.keys,clock(h,time)).travel:0
     },
-    readRest:(token:string)=>live.get(token)?.sample,
+    readRest:(token:string)=>live.get(token)?.motion?.sample??live.get(token)?.sample,
     subscribeRest(l:(e:Event)=>void){listeners.add(l);return ()=>listeners.delete(l)},
     dispose(){listeners.clear();for(const h of live.values())unload(h.plan.person);live.clear()}}
 }

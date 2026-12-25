@@ -64,3 +64,39 @@ export function pads(person:Person,seat:V,normal:V,weight:number,depth:number){
   cache.set(mesh,{key,bind,fitted,gaps})
   return gaps
 }
+
+// Fit the loaded clothing to a local plane without changing shared geometry
+// or bone lengths. Measure again after all corrections, including blends.
+const regions=new WeakMap<SkinnedMesh,Map<string,number[]>>()
+export function contactSkin(person:Person,planes:Record<string,number>,wall:boolean){
+  const names=Object.keys(planes)
+  if(!names.length)return []
+  const mesh=person.model.getObjectByProperty('isSkinnedMesh',true) as SkinnedMesh
+  // Refresh the attached bind inverse even between renders after a controller move.
+  mesh.updateMatrixWorld(true)
+  const sk=mesh.skeleton,bind=sk.boneInverses
+  let list=regions.get(mesh)
+  if(!list){
+    list=new Map(sk.bones.map(b=>[b.name,[]]))
+    const {skinIndex,skinWeight}=mesh.geometry.attributes
+    for(let i=0;i<skinIndex.count;i++)if(skinWeight.getX(i)>.5)list.get(sk.bones[skinIndex.getX(i)].name)!.push(i)
+    regions.set(mesh,list)
+  }
+  const local=person.group.matrixWorld.clone().invert().multiply(mesh.matrixWorld)
+  const p=new V(),axis=new V(0,wall?0:1,wall?-1:0)
+  function gap(name:string){
+    let min=Infinity
+    for(const i of list!.get(name)!)min=Math.min(min,mesh.getVertexPosition(i,p).applyMatrix4(local).dot(axis))
+    return min+(wall?1:-1)*planes[name]
+  }
+  const fitted=sk.boneInverses=bind.slice()
+  active.set(person,()=>{if(sk.boneInverses===fitted)sk.boneInverses=bind})
+  // Recheck shared seam vertices after the opposing panel moves.
+  for(const limit of [.055,.009])for(const name of names){
+    const bone=person.bones[name],index=sk.bones.indexOf(bone)
+    const d=Math.max(-limit,Math.min(limit,.001-gap(name)))
+    const offset=axis.clone().transformDirection(person.group.matrixWorld).transformDirection(bone.matrixWorld.clone().invert()).multiplyScalar(d)
+    fitted[index]=new Matrix4().makeTranslation(offset).multiply(fitted[index])
+  }
+  return names.map(gap)
+}

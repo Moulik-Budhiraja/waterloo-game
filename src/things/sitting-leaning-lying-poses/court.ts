@@ -1,3 +1,5 @@
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {transfers} from './transfers.ts'
 import {BoxGeometry,Group,Mesh,MeshStandardMaterial,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
@@ -9,6 +11,7 @@ import {resident} from './resident.ts'
 export function court(ctx:Context,smart:SmartActions){
   const {avatar,scene,people}=ctx,site=ctx.physics.streetActivity!,bench=site.furniture.items[0]
   const fixture=new Group(),geometry=new BoxGeometry(),mat=new MeshStandardMaterial({color:0xb48a5e})
+  const grass=new MeshStandardMaterial({color:0x57813b})
   const service=createRest(),events:[string,number][]=[]
   service.subscribeRest(e=>events.push([e.type,e.time]))
   const base={x:17.65,y:5.6905,z:66.7,heading:2.45,moving:0,running:0,elapsed:0,grounded:true,land:0,phase:0,vy:0}
@@ -16,6 +19,13 @@ export function court(ctx:Context,smart:SmartActions){
   let support:Support,trial:ReturnType<typeof resident>|undefined,release:(()=>void)|undefined
   let sample:ReturnType<typeof service.sampleRest>,state:ReturnType<ReturnType<typeof resident>['step']>|undefined
   let platform:Mesh|undefined
+  let jacket:Group|undefined,walkAt:number|undefined,offset=0
+  async function ready(){
+    jacket=(await new GLTFLoader().loadAsync('/assets/things/sitting-leaning-lying-poses/court-jacket.glb')).scene
+    jacket.traverse(o=>{if(o instanceof Mesh)o.material.color.setHex(o.name==='collar'?0xffc848:0x3483a4)})
+  }
+  const lift=()=>number>=11&&number<=14&&!support.furniture?0.065:0
+  const transfer=()=>number>=11&&number<=17
   const token='rest-court'
   function box(x:number,y:number,z:number,w:number,h:number,d:number){
     const m=new Mesh(geometry,mat)
@@ -31,7 +41,7 @@ export function court(ctx:Context,smart:SmartActions){
   }
   function start(t:number,direct=false){
     const b=person.body!
-    const plan=planRest(person,support,{actor:b.id,generation:b.generation,seed:b.seed,token,profile:number,variant})
+    const plan=planRest(person,support,{actor:b.id,generation:b.generation,seed:b.seed,token,profile:number,variant,busy:mode==='busy'?1:0})
     return plan.ok&&service.startRest(plan,()=>available,t,direct)
   }
   function draw(t:number,phase=''){
@@ -41,7 +51,8 @@ export function court(ctx:Context,smart:SmartActions){
     if(trial&&t>=300&&!started)started=start(300)
     if(phase==='recovering'||phase==='exiting')service.endRest(token,phase==='recovering'?'cancel':'exit',state?.events.at(-1)?.[1]??t)
     const shift=service.travel(token,t)*.45
-    const pose={...base,x:base.x+east+Math.sin(base.heading)*shift,z:base.z+Math.cos(base.heading)*shift,elapsed:t/1000}
+    if(walkAt!==undefined)offset=(t-walkAt)*.001
+    const pose={...base,y:base.y+lift(),x:base.x+east+Math.sin(base.heading)*(shift-offset),z:base.z+Math.cos(base.heading)*(shift-offset),elapsed:t/1000}
     person.pose(pose,()=>base.y,true,'standing')
     if(started)sample=service.sampleRest(token,t)??sample
     if(platform)platform.visible=t<=550||t>=1150
@@ -56,13 +67,42 @@ export function court(ctx:Context,smart:SmartActions){
       avatar.group.visible=live
     }
     person.group.scale.setScalar(1)
-    const f=tracks.find(q=>q.number===n)!.fixture
+    walkAt=undefined;offset=0
+    const f=[...tracks,...transfers].find(q=>q.number===n)!.fixture
     const floor=base.y-f.rise,top=floor+f.height
     support={key:'court',revision:1,slots:['1'],height:top,permitted:m!=='denied',
       valid:()=>available,clear:(_,p)=>mode!=='glass'&&!(p==='contact'&&mode==='miss'),returns:[()=>mode!=='blocked'],
       floor:()=>floor-(n===6?.4:0),rung:n===3&&m!=='hang'?floor+.3:undefined}
     if(live)return
     fixture.position.set(base.x,base.y,base.z);fixture.rotation.y=base.heading;scene.add(fixture)
+    if(transfer()){
+      const couch=m.startsWith('couch')
+      support.furniture=couch
+      support.valid=()=>available&&mode!=='lost'
+      support.jacket=()=>!!jacket&&mode!=='absent'
+      support.occupied=k=>mode==='couchOccupied'&&k==='1'
+      if(['glass','door','overhead'].includes(m)){
+        support.solids=[m==='overhead'?[-2,.12,-2,2,.15,2]:[-1,.5,-.25,1,1.6,-.23]]
+        support.clear=()=>true
+      }
+      if(couch){
+        support.slots=['0','1','2'];support.height=base.y+.457
+        for(const i of [-1,0,1])box(i*.8,.367,.575,.8,.18,.85)
+        box(0,.16,.575,2.37,.32,.82)
+        box(0,.75,1.04,2.4,.58,.08)
+      }else if(n===15)box(0,1,f.front+.04,2,2,.08)
+      else if(n>=16){
+        box(0,.966,f.front-f.depth/2,1.6,.068,f.depth)
+        for(const x of [-.7,.7])box(x,.47,f.front-f.depth/2,.055,.94,.055)
+      }else{
+        // Keep the level test patch above the inclined painted path.
+        fixture.position.y+=lift();support.height+=lift()
+        const lawn=box(0,-.062,0,3,.124,3)
+        lawn.material=grass
+        if(n===12&&jacket&&m!=='absent'){fixture.add(jacket);jacket.position.z=.40}
+      }
+      draw(0);return
+    }
     const h=top-base.y
     box(0,h-.035,.15+f.depth/2,f.width,.07,f.depth)
     for(const x of [-1,1])for(const z of [.21,.15+f.depth-.06])box(x*(f.width/2-.06),h-f.height/2,z,.045,f.height,.045)
@@ -78,7 +118,7 @@ export function court(ctx:Context,smart:SmartActions){
     if(pressed)return
     pressed=true
     if(started)service.endRest(token,'exit',t)
-    else started=start(t+300)
+    else started=start(t+(transfer()?0:300))
   }
   function advanceTo(t:number){
     if(trial){state=trial.step(t);if(state.taken)service.endRest(token,'takeover',t)}
@@ -101,14 +141,17 @@ export function court(ctx:Context,smart:SmartActions){
         }
       }
       if(release)sample=service.sampleRest(token,t)
-    }else if(t>=300)draw(t)
+    }else if(transfer()||t>=300)draw(t)
     now=t
     return snapshot()
   }
-  function snapshot(){return {events,state,sample,started,held:!!release,timber:bench.timber,barriers:bench.barriers.length,now}}
-  function probe(m:string,gap?:number){mode=m;if(gap!==undefined)support.measuredGap=()=>gap}
+  function snapshot(){return {events,state,sample,offset,started,held:!!release,timber:bench.timber,barriers:bench.barriers.length,now}}
+  function probe(m:string,gap?:number){mode=m;fixture.visible=m!=='lost';if(gap!==undefined)support.measuredGap=()=>gap}
   const unregister=registerCapture('sitting-leaning-lying-poses',{observe:()=>({events,now})})
   const target=window as Window&{restCourt?:unknown}
-  target.restCourt={resetRest,command,probe,advanceTo,snapshot,stop}
-  return ()=>{stop();unregister();delete target.restCourt;service.dispose();geometry.dispose();mat.dispose()}
+  target.restCourt={resetRest,command,probe,advanceTo,snapshot,stop,ready,
+    change:(v:number,t:number)=>service.changeRest(token,v,t),
+    leave(t:number,move=false){if(move)walkAt=t;return service.endRest(token,move?'move':'exit',t)}}
+  return ()=>{stop();unregister();delete target.restCourt;service.dispose();geometry.dispose();mat.dispose();grass.dispose()
+    jacket?.traverse(o=>{if(o instanceof Mesh){o.geometry.dispose();o.material.dispose()}})}
 }

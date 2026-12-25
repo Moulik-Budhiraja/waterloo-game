@@ -9,7 +9,7 @@ import {withViewBuild} from '../../build.mjs'
 
 const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'}}})
 const n=Number(values.case),out=resolve(values.out)
-assert([0,1,2,3,4].includes(n)&&!out.startsWith(process.cwd()+'/'))
+assert([0,1,2,3,4,5,6,7].includes(n)&&!out.startsWith(process.cwd()+'/'))
 mkdirSync(out)
 const near=(a,b,e=.001)=>assert(Math.abs(a-b)<=e,a+' expected '+b)
 await withViewBuild(out,async root=>{
@@ -53,6 +53,7 @@ await withViewBuild(out,async root=>{
           const camera=walk.chase.camera
           camera.copy(window.original)
           if(view==='W'){camera.position.set(23,10,62);camera.lookAt(16,6.5,68)}
+          if(view==='D'){camera.position.set(15.84,6.56,65.25);camera.lookAt(17.69,6.10,66.78)}
           if(view==='S'){camera.position.set(14.3,7.05,64.5);camera.lookAt(17.43,6.7,66.97)}
           camera.updateMatrixWorld();walk.render()
           return walk.renderer.domElement.toDataURL('image/jpeg',.93).split(',')[1]
@@ -156,6 +157,86 @@ await withViewBuild(out,async root=>{
       assert.deepEqual(r[100].sample,r[1100].sample)
       r[100].sample.seat.forEach((x,i)=>near(x,[16.016822,6.129908,67.793071][i]))
       assert.deepEqual(r[1200].events.filter(([e])=>e==='release'),[['release',1200]])
+    }
+    if(!n||n>=5)await page.evaluate(()=>restCourt.ready())
+    async function transfer(p,v,mode='',shots=[]){
+      const id=[p,v,mode].join('-'),couch=mode.startsWith('couch'),lean=p>=15
+      const marks=couch?[0,250,450,930,1590,1760,2000,3140,4280,4500,5000,6490]:
+        lean?[0,450,1050,1100,1200,1300,1400,1650,1800,1817,1900,2250,2400]:
+        [0,450,700,900,1380,2040,2500,3400,3640,4540]
+      async function play(capture){
+        await page.evaluate(args=>begin(args),[p,v,mode])
+        const rows={}
+        for(const t of marks){
+          if(mode==='move'&&t===1800)await page.keyboard.down('KeyW')
+          rows[t]=await page.evaluate(([p,v,t,m,couch,lean])=>{
+            const a=restCourt
+            for(let i=Math.floor(last*.06)+1;i/0.06<t;i++)if(i/.06>last)a.advanceTo(i/.06)
+            if(m==='loss'&&(t===1100||t===1300))a.probe(t===1100?'lost':'')
+            if(couch){
+              if(m==='couchStop'&&t===930)a.leave(t)
+              if(t===2000)a.change(1,t)
+              if(t===4500){a.probe('blocked');a.leave(t)}
+              if(t===5000)a.probe('')
+            }else if(lean){
+              if(t===1200)a.change(1-v,t)
+              if(t===1800){
+                const moving=walk.controls.tick(0,walk.chase).forward>0
+                if(moving!==(m==='move'))throw Error('controller did not receive W')
+                a.leave(t,moving)
+              }
+            }else if(t===2500)a.leave(t)
+            window.last=t
+            return a.advanceTo(t)
+          },[p,v,t,mode,couch,lean])
+          if(mode==='move'&&t===2400)await page.keyboard.up('KeyW')
+          if(capture&&shots.includes(t))await frame(id+'-'+t,p===11&&t===900||p===13&&t===2040?'CWSD':'CWS')
+        }
+        return rows
+      }
+      const rows=traces[id]=await play(true),end=rows[marks.at(-1)]
+      writeFileSync(join(out,'trace.json'),JSON.stringify(traces))
+      console.log(id,JSON.stringify(end.events),rows[couch?1590:lean?1050:p===11?900:2040].sample?.gaps)
+      assert.deepEqual(await play(false),rows)
+      if(['absent','busy','overhead','glass','door','couchOccupied'].includes(mode))assert.deepEqual(end.events,[])
+      else if(mode==='loss')assert.deepEqual(end.events.filter(([k])=>k==='lost'),[['lost',1100]])
+      else{
+        const finish=couch?mode==='couchStop'?1760:6490:lean?mode==='move'?1900:2250:p===11?3400:4540
+        assert.deepEqual(end.events.at(-1),['finished',finish])
+        if(mode==='couchStop')assert(!end.events.some(([e])=>e==='supported'))
+        else{
+          const supported=couch?[1590,4280]:lean?[1050,1650]:[p===11?900:2040]
+          assert.deepEqual(end.events.filter(([k])=>k==='supported').map(e=>e[1]),supported)
+          for(const at of supported){
+            const {gaps,patches}=rows[at].sample
+            assert(gaps.length&&gaps.every(g=>g>=-.002&&g<=.005),JSON.stringify({p,v,at,gaps,patches}))
+          }
+          if(couch){
+            assert.deepEqual(end.events.filter(([k])=>k==='exitBlocked'),[['exitBlocked',4500]])
+            assert.equal(rows[3140].sample.ms,450)
+          }else if(!lean){
+            assert.deepEqual(end.events.filter(([k])=>k==='contact').map(e=>e[1]),p===11?[450,700]:[450,700,2040])
+            if(p!==11)assert.equal(rows[3640].sample.ms,900)
+          }else if(mode==='move')assert(rows[1817].offset>0)
+        }
+      }
+    }
+    if(!n||n===5){
+      for(const p of [11,12,13,14])for(const v of p===14?[0,1,2]:[0,1])
+        await transfer(p,v,'',p===11?v?[900]:[450,700,900,3400]:p===12&&!v?[900,1380,2040,3640]:[2040])
+      for(const m of ['absent','overhead','busy'])await transfer(12,0,m)
+    }
+    if(!n||n===6){
+      for(const p of [15,16,17])for(const v of [0,1]){
+        await transfer(p,v,'',v?[1050]:[450,1050,1400,1650,2250])
+        await transfer(p,v,'move')
+      }
+      for(const m of ['glass','door','opening','loss'])await transfer(16,0,m,m==='loss'?[1100]:[])
+    }
+    if(!n||n===7){
+      await transfer(14,0,'couch',[250,450,930,1590,3140,4280,4500,6490])
+      await transfer(14,0,'couchOccupied')
+      await transfer(14,0,'couchStop',[930,1760])
     }
     await page.evaluate(()=>{restCourt.stop();walk.chase.camera.copy(original)})
     if(!n||n===1){
