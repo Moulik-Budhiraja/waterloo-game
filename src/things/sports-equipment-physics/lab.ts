@@ -1,6 +1,9 @@
+import {audit} from './audit.ts'
+import type {Saved} from './session.ts'
+import type {State} from '../physics-and-ragdoll/service.ts'
 import {reference,strokes,type Stroke} from './tools.ts'
 import {grip,plan,type Request,type Motion} from './motion.ts'
-import {profile} from './profiles.ts'
+import {parts,profile} from './profiles.ts'
 import {smoothWeight} from '../character-animation/layers.ts'
 import {Vector3 as V,type Object3D,type Mesh,type WebGLRenderer} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -23,7 +26,11 @@ export function lab(ctx:Context){
   let raised=false,move:((t:number)=>void)|undefined
   let snapStrike:(()=>void)|undefined
   let input:((edge:string)=>unknown)|undefined
+  const remove:(()=>void)[]=[]
+  const fixtures:(()=>void)[]=[]
   function clear(){
+    for(const off of remove.splice(0))off()
+    for(const off of fixtures.splice(0))off()
     actions.length=0;snapStrike=move=input=undefined
     service?.dispose();service=undefined
     if(raised)avatar.group.position.y-=.3
@@ -40,20 +47,21 @@ export function lab(ctx:Context){
     const position=vec(pos).add(origin).toArray()
     const r=body().service.registerBody({owner:'field',id,position,material,mode:'static',parts:[{id,shape:{kind:'box',half}}]})
     check(r.ok,r.ok?'':r.reason)
+    fixtures.push(r.remove)
     borrow(id).position.fromArray(position)
     return r.handle
   }
   const api={
     get ready(){return !!service&&body().ready&&!!avatar.body},
     kinds,
-    async reset(surface='hard',conditions:Conditions={},glass=false){
+    async reset(surface='hard',conditions:Conditions={},glass=false,saved?:Saved){
       clear()
       origin.fromArray(await body().reset('F'))
       library??=(await new GLTFLoader().loadAsync('/assets/things/sports-equipment-physics/field.glb')).scene
       ctx.signal.throwIfAborted()
       for(const kind of kinds)check(library.getObjectByName(kind),'missing '+kind)
       const physics=body().service
-      service=new SportsEquipment(physics)
+      service=new SportsEquipment(physics,undefined,saved)
       env={surface,...conditions}
       if(surface!=='field'){
         raised=true
@@ -75,10 +83,60 @@ export function lab(ctx:Context){
       service.trace=f=>forces.push(f)
       return origin.toArray()
     },
+    save(){return {saved:service!.save(),state:service!.read(handles[0])!}},
+    async restore({saved,state}:{saved:Saved,state:State}){
+      const {kind,transfer}=saved.objects[0]
+      await api.reset('hard',{},false,saved)
+      return api.place(kind,vec(state.position).sub(origin).toArray(),state.velocity,state.spin,state.orientation,true,false,transfer)
+    },
+    cancel(token:string){return service!.cancel(token)},
+    stop:clear,
+    restart:()=>api.reset(),
+    predict(seconds:number){return service!.predict(handles[0],seconds)},
+    audit(owners:string[]){
+      const areas=body().audit(),objects=service!.audit()
+      body().traceSteps(false);service!.trace=undefined
+      return {areas,objects,...audit(service!,body().service,origin.toArray(),owners)}
+    },
+    async failLoad(){
+      const old=service!
+      const failure=await old.load(async()=>{throw Error('fixture unavailable')})
+      let finish!:()=>void,released=0
+      const pending=old.load(async()=>{
+        await new Promise<void>(resolve=>{finish=resolve})
+        return {definition:{owner:'field',id:'late',kind:'tennis',position:origin.toArray()},dispose:()=>{released++}}
+      })
+      api.stop();api.stop();await api.restart()
+      api.place('tennis',[1,2,-3],[0,0,-1])
+      api.advance(.5);finish()
+      const late=await pending
+      const [b]=api.advance(.5)
+      return {failure,late,released,count:api.count(),travel:origin.z-b!.position[2]-3}
+    },
+    grid(bare=false){
+      body().traceSteps(false)
+      service!.trace=undefined
+      for(const off of remove.splice(0))off()
+      handles.length=0
+      for(const o of objects.splice(0))o.removeFromParent()
+      for(let i=0;i<24;i++){
+        if(bare){
+          const p=profile(kinds[i%12])
+          const r=body().service.registerBody({id:p.kind+i,owner:'sports',parts:parts(p),mass:p.mass,
+            position:vec([-3.75+1.5*(i%6),2,-2-2*Math.floor(i/6)]).add(origin).toArray(),velocity:[0,0,-1],spin:[2,0,0]})
+          check(r.ok,r.ok?'':r.reason)
+          remove.push(r.remove);handles.push(r.handle);continue
+        }
+        const r=api.place(kinds[i%12],[-3.75+1.5*(i%6),2,-2-2*Math.floor(i/6)],[0,0,-1],[2,0,0])
+        check(r.ok,r.ok?'':r.reason)
+      }
+    },
+    visible(show:boolean){for(const o of objects)if(o.name!=='slab')o.visible=show},
+    count(){return [objects.length,handles.length,body().service.states().filter(b=>b.owner==='sports'||b.owner==='stroke'||b.owner==='field'&&b.id!=='slab').length]},
     actor(){return avatar.body&&avatar.body.description},
     environment(change:Conditions){Object.assign(env,change)},
     command(index:number,source:string,value:number){return service?.brush(handles[index],source,value)},
-    place(kind:Kind,position:Vec,velocity:Vec=[0,0,0],spin:Vec=[0,0,0],orientation?:Pose['orientation'],gravity=true,held=false){
+    place(kind:Kind,position:Vec,velocity:Vec=[0,0,0],spin:Vec=[0,0,0],orientation?:Pose['orientation'],gravity=true,held=false,durable?:number){
       check(service,'reset first')
       let mesh:Object3D,center:V
       const writePose=(pose:Pose)=>{
@@ -86,9 +144,11 @@ export function lab(ctx:Context){
         mesh.position.fromArray(pose.position).sub(center.clone().applyQuaternion(mesh.quaternion))
       }
       const r=service.register({kind,id:kind+handles.length,owner:'sports',position:vec(position).add(origin).toArray(),
-        velocity,spin,orientation,gravity,writePose,mode:held?'held':'awake'})
+        velocity,spin,orientation,gravity,writePose,authority:durable===undefined?undefined:{
+          revision:1,profileRevision:1,transfer:durable,holder:held?'0':undefined,acquire:()=>true,returnBody:()=>{}
+        },mode:held?'held':'awake'})
       if(!r.ok)return r
-      handles.push(r.handle)
+      remove.push(r.dispose);handles.push(r.handle)
       const b=service.read(r.handle)!
       mesh=borrow(kind);center=vec(b.center);writePose(b)
       return {ok:true as const,body:b}
@@ -114,7 +174,7 @@ export function lab(ctx:Context){
           }
         }
         move(0)
-        body().service.beforeStep((_,tick)=>move?.(tick/120))
+        fixtures.push(body().service.beforeStep((_,tick)=>move?.(tick/120)))
       }
       const patch=bones.ArmR.getWorldPosition(new V()).add(new V(0,-.10,-.35))
       let serial=0,owner=''
@@ -126,7 +186,7 @@ export function lab(ctx:Context){
       const receive=plan(p,motion)!.receive
       const {center,orientation}=grip(req,p,0,req.aim())
       const pos=receive?patch.clone().add(new V(0,0,-gap-p.radius)):center
-      const placed=api.place(kind,pos.sub(origin).toArray(),[0,0,receive?speed:0],undefined,orientation.toArray(),!receive,!receive)
+      const placed=api.place(kind,pos.sub(origin).toArray(),[0,0,receive?speed:0],undefined,orientation.toArray(),!receive,!receive,route==='session'?0:undefined)
       check(placed.ok,placed.ok?'':placed.reason)
       req.object=handles[0]
       if(route==='far')patch.x+=2
@@ -159,7 +219,7 @@ export function lab(ctx:Context){
       if(variant==='spin')pos.x+=.038
       const feed=variant==='feed'||variant==='spin'
       if(feed)pos.z-=hit*5
-      const placed=api.place(kind,pos.toArray(),[0,0,feed?5:0],variant==='spin'?[12,35,0]:undefined,undefined,serve||motion==='hockey',serve)
+      const placed=api.place(kind,pos.toArray(),[0,0,feed?5:0],variant==='spin'?[12,35,0]:undefined,undefined,serve||motion==='hockey',serve,variant==='session'?0:undefined)
       check(placed.ok,placed.ok?'':placed.reason)
       req.object=handles[0]
       // Fixed event stills use the completed solver sample for both meshes.
@@ -191,6 +251,7 @@ export function lab(ctx:Context){
         const panel=physics.registerBody({owner:'field',id:variant,position:position.add(origin).toArray(),
           mode:'static',material:variant==='glass'?'glass':'wall',parts:[{id:variant,shape:{kind:'box',half}}]})
         check(panel.ok,panel.ok?'':panel.reason)
+        fixtures.push(panel.remove)
         const mesh=borrow('glass');mesh.scale.x=.3;mesh.position.copy(position)
         if(ceiling)mesh.rotation.x=Math.PI/2
       }
@@ -211,7 +272,7 @@ export function lab(ctx:Context){
       return handles.map(h=>service!.read(h))
     },
     trace(){return {...body().trace(),actions:actions.slice(),forces:forces.slice(),origin:origin.toArray()}},
-    record(view='normal'){
+    record(view='normal',lossless=false){
       snapStrike?.()
       const before=camera.clone()
       try{
@@ -229,7 +290,7 @@ export function lab(ctx:Context){
         }
         camera.updateProjectionMatrix()
         game().render()
-        return game().renderer.domElement.toDataURL('image/jpeg',.94)
+        return game().renderer.domElement.toDataURL(lossless?'image/png':'image/jpeg',.94)
       }finally{camera.copy(before);camera.updateMatrixWorld()}
     },clear
   }

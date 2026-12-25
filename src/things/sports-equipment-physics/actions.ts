@@ -32,11 +32,17 @@ export class Actions {
     const event=freeze({kind,time:this.physics.tick*dt,serial:r.serial,actor:r.actor,object:r.object,...data})
     for(const fn of this.listeners)fn(event)
   }
+  retire(h:Handle){
+    for(const x of this.active.values())if(x.r.object===h)this.end(x,'release')
+    for(const key of this.receipts.keys())if(key.startsWith(h.generation+'/'))this.receipts.delete(key)
+  }
+  has(h:Handle,serial:string){return this.receipts.has(h.generation+'/'+serial)}
   act(r:Request){
-    const old=this.receipts.get(r.serial)
+    const key=r.object.generation+'/'+r.serial
+    const old=this.receipts.get(key)
     if(old)return old
     const result=this.begin(r)
-    this.receipts.set(r.serial,result)
+    this.receipts.set(key,result)
     return result
   }
   private begin(r:Request):Receipt{

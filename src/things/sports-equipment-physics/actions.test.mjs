@@ -75,6 +75,7 @@ async function stroke(motion,options={}){
  const {physics,sport,events}=setup(),[kind]=strokes[motion]
  const r={...await actor('0'),motion,...options}
  const serve=motion==='serve'
+ if(options.scale)r.body.root.scale.multiplyScalar(options.scale)
  const position=serve?grip({...r,motion:'toss',side:'L'},profile(kind),0,r.aim()).center.toArray():reference(motion)
  r.object=sport.register({owner:'game',kind,id:kind,gravity:serve,mode:serve?'held':'awake',position}).handle
  return {physics,sport,events,r}
@@ -198,4 +199,43 @@ for(const motion of ['kick','palm'])test('borrow the live '+motion+' collider wi
  assert.equal(hits.length,1,JSON.stringify(events.at(-1)))
  assert.equal(hits[0].tool.owner,motion==='kick'?'rig/FootR':'rig/HandR')
  assert.ok(Math.abs(hits[0].time-strokes[motion][2])<1/120)
+})
+for(const scale of [.9,1.1])test('scaled serve '+scale,async()=>{
+ const {physics,sport,r,events}=await stroke('serve',{heightRatio:scale,scale})
+ const result=sport.act(r)
+ assert.ok(result.ok,result.reason)
+ physics.advance(1)
+ const release=events.find(e=>e.kind==='released')
+ assert.ok(release,JSON.stringify(events.at(-1)))
+ assert(Math.abs(release.velocity[1]-2*(1.07375*scale+1.22625))<1e-6)
+ assert.equal(events.filter(e=>e.kind==='hit'||e.kind==='miss').length,1,JSON.stringify(events.at(-1)))
+})
+
+test('consumed set cannot release a new grip after a reload',async()=>{
+ const {physics,sport}=setup(),r={...await actor('0'),motion:'set'}
+ const {center,orientation}=grip(r,profile('basketball'),0,r.aim())
+ const d={owner:'sport-pickup-basketball',id:'one',kind:'basketball',mode:'held',
+   position:center.toArray(),orientation:orientation.toArray(),writePose(){},
+   authority:{holder:'0',revision:1,profileRevision:1,transfer:0,acquire:()=>true,returnBody(){}}}
+ const first=sport.register(d)
+ r.object=first.handle
+ const receipt=sport.act(r)
+ assert.ok(receipt.ok)
+ physics.advance(.25)
+ assert.equal(sport.act(r),receipt)
+ const saved=sport.save()
+ assert.equal(saved.objects[0].transfer,1)
+ assert.equal(saved.objects[0].outcome,'released')
+ sport.dispose()
+ const live=new SportsEquipment(physics,undefined,saved)
+ const next=live.register({...d,authority:{...d.authority,transfer:2}})
+ assert.ok(next.ok)
+ const again={...r,object:next.handle}
+ assert.equal(live.act(again).reason,'stale action')
+ assert.equal(live.read(next.handle).mode,'held')
+ assert.equal(live.read(first.handle),null)
+ assert.ok(live.act({...again,serial:'another'}).ok)
+ physics.advance(.5)
+ assert.equal(live.save().objects[0].transfer,3)
+ assert.equal(physics.states().length,1)
 })

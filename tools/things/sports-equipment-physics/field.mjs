@@ -14,7 +14,7 @@ import {withViewBuild as withGame} from '../../build.mjs'
 import {mkdirSync} from 'node:fs'
 import {parseArgs} from 'node:util'
 const {values:args}=parseArgs({options:{case:{type:'string'},out:{type:'string'}}})
-if(!['1','2','3','4','5','6','7','strikes','all'].includes(args.case)||!args.out)throw Error('--case 1|2|3|4|5|6|7|strikes --out DIR')
+if(!['1','2','3','4','5','6','7','8','9','sessions','strikes','all'].includes(args.case)||!args.out)throw Error('--case 1|2|3|4|5|6|7|8|9|sessions|strikes --out DIR')
 const out=resolve(args.out)
 mkdirSync(out,{recursive:true})
 await withGame(out,async root=>{
@@ -32,8 +32,10 @@ await withGame(out,async root=>{
  await page.route('**/conditions',r=>r.fulfill({json:{report:null}}))
  await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
  await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready'),null,{timeout:600000})
- for(const number of args.case==='all'?['1','2','3','4','5','6','7']:args.case==='strikes'?['6','7']:[args.case]){
+ for(const number of args.case==='all'?['1','2','3','4','5','6','7','8','9']:args.case==='sessions'?['8','9']:args.case==='strikes'?['6','7']:[args.case]){
  console.log('Field ready',number)
+ if(number==='8'){await sessionCase(page,out);await roam(page,out);continue}
+ if(number==='9'){await performanceCase(page,out);continue}
  if(+number>=6){await strikeCases(page,number,out);continue}
  if(+number>=4){await handCases(page,number,out);continue}
  // The isolated matrix has no scenery or input. Use the same solver and
@@ -289,4 +291,201 @@ async function strikeCases(page,number,out){
   }catch(e){errors.push(key+' '+e.message)}
  }
  if(errors.length){console.error(errors);process.exitCode=1}
+}
+
+function evidence(out,label,{images,...data}){
+ for(const [name,url] of Object.entries(images))writeFileSync(resolve(out,label+'-'+name+'.jpg'),Buffer.from(url.split(',')[1],'base64'))
+ writeFileSync(resolve(out,label+'.json'),JSON.stringify(data,null,2))
+ console.log(label,JSON.stringify(data).slice(0,900))
+}
+async function performanceCase(page,out){
+ const result=await page.evaluate(async()=>{
+   const {sportLab:l,bodyLab:b,update,p}=walk,images={},rates=[],timing=[],diff=[]
+   async function start(){
+     localStorage.clear()
+     await l.reset('field')
+     b.traceSteps(false)
+   }
+   for(const loaded of [false,true,"bare"]){
+     await start()
+     const times=[]
+     for(let i=0;i<21;i++){
+       if(loaded&&i%2===0)l.grid(loaded==="bare")
+       const t=performance.now()
+       for(let j=0;j<30;j++)update(1/60)
+       if(i)times.push((performance.now()-t)/30)
+     }
+     times.sort((a,b)=>a-b)
+     timing.push({loaded,median:times[9],p95:times[18],elapsed:p.elapsed,tick:b.tick,count:l.count(),times})
+     console.log('timing',JSON.stringify(timing.at(-1)))
+   }
+   function compare(name){
+     // Fixtures have only one detail level. Compare the complete hierarchy
+     // with ordinary culling enabled, including all its shadow passes.
+     const pixels=()=>{
+       l.record('wide',true)
+       const gl=walk.renderer.getContext(),a=new Uint8Array(960*600*4)
+       gl.readPixels(0,0,960,600,gl.RGBA,gl.UNSIGNED_BYTE,a)
+       return a
+     }
+     images[name+'-normal']=l.record()
+     images[name+'-wide']=l.record('wide')
+     window.courtDetail.full=true
+     const full=pixels()
+     window.courtDetail.full=false
+     const normal=pixels()
+     l.visible(false)
+     const empty=pixels()
+     l.visible(true)
+     let max=0,coverage=0
+     for(let i=0;i<full.length;i+=4){
+       let visible=false
+       for(let j=i;j<i+3;j++){
+         max=Math.max(max,Math.abs(full[j]-normal[j]))
+         visible||=full[j]!==empty[j]
+       }
+       if(visible)coverage++
+     }
+     diff.push({name,max,coverage})
+   }
+   let initial
+   for(const hz of [60,30,120,144,0]){
+     await start()
+     l.grid()
+     if(hz===60){l.advance(.25);compare('grid')}
+     if(!hz){update(.4);update(.1)}else l.advance(hz===60?.25:.5,hz)
+     const state=l.advance(0).flatMap(s=>[...s.position,...s.orientation,...s.velocity,...s.spin])
+     initial??=state
+     rates.push({hz,tick:b.tick,max:Math.max(...state.map((v,i)=>Math.abs(v-initial[i])))})
+   }
+   await l.reset()
+   const r=await l.strike('serve')
+   if(!r.ok)throw Error(r.reason)
+   l.advance(.59);compare('serve')
+   l.clear()
+   return {images,timing,rates,diff,disposed:l.count()}
+ })
+ evidence(out,'9',result)
+ for(const t of result.timing){assert.equal(t.tick,1260);assert(Math.abs(t.elapsed-10.5)<1e-6)}
+ for(const t of result.rates){assert.equal(t.tick,60);assert(t.max<.005)}
+ for(const d of result.diff)assert(d.coverage>0&&d.max<=1)
+ assert.deepEqual(result.disposed,[0,0,0])
+ assert(result.timing[1].p95-result.timing[0].p95<=1.5,'equipment p95')
+}
+
+async function sessionCase(page,out){
+ const {load}=await import('../../world/wishlist.mjs')
+ const owners=load().filter(i=>i.deps.includes('sports-equipment-physics')).map(i=>i.id)
+ assert.equal(owners.length,52)
+ const result=await page.evaluate(async owners=>{
+   const l=walk.sportLab,images={},trials=[]
+   function snap(name,...views){for(const v of views)images[name+'-'+v]=l.record(v)}
+   const state=b=>[...b.position,...b.orientation,...b.velocity,...b.spin]
+   const error=(a,b)=>Math.max(...state(a).map((v,i)=>Math.abs(v-state(b)[i])))
+   async function start(){
+     localStorage.clear();await l.reset()
+     if(!l.ready)throw Error('not ready')
+   }
+   for(const serve of [false,true]){
+     let reference
+     for(const reload of [false,true]){
+       await start()
+       const r=serve?await l.strike('serve','session'):l.cue('basketball','set','session')
+       if(!r.ok)throw Error(r.reason)
+       l.advance(.25)
+       const record=JSON.parse(JSON.stringify(l.save()))
+       if(record.saved.objects[0].outcome!=='released')throw Error('no transfer')
+       const label=serve?'serve':'set'
+       if(reload){
+         snap(label,'normal','wide','close')
+         if(!await walk.go(-285.43,-180.96,1.28,.09))throw Error('SLC')
+         walk.update(0,true)
+         const areas=walk.bodyLab.audit()
+         const [frozen]=l.advance(.4)
+         const missing=walk.bodyLab.service.regions.missing()
+         if(!missing.includes('2_0')||error(frozen,record.state)>.00001||
+           areas.missing.length||areas.stale.length||areas.duplicates.length)throw Error('stream suspension')
+         record.trip={pages:areas.pages.length,levels:areas.levels,descriptors:areas.descriptors,missing}
+         l.stop()
+         const result=await l.restore(record)
+         if(!result.ok)throw Error(result.reason)
+         snap(label+'-restored','normal','wide')
+       }else if(!l.cancel(r.token))throw Error('cancel')
+       const path=Array.from({length:120},()=>l.advance(1/120)[0])
+       reference??=path
+       const events=l.trace().actions.map(e=>e.kind).filter(k=>!['sample','swing','reaction'].includes(k))
+       trials.push({label,reload,trip:record.trip,events,max:Math.max(...path.map((s,i)=>error(s,reference[i]))),count:l.count(),record:record.saved})
+     }
+   }
+   await start()
+   const initial=l.place('tennis',[1,2,-3],[0,0,-10]).body
+   const before=JSON.stringify(l.trace())
+   const paths=[0,.1,4].map(s=>l.predict(s))
+   const unchanged=before===JSON.stringify(l.trace())
+   const actual=[initial]
+   while(actual.length<361&&!l.trace().events.some(e=>e.kind==='impact'))actual.push(l.advance(1/120)[0])
+   const impact=l.trace().events.find(e=>e.kind==='impact')
+   const last=paths[2].at(-1)
+   const prediction={unchanged,lengths:paths.map(p=>p.length),actual:actual.length,
+     max:Math.max(...paths.flatMap(p=>p.slice(0,actual.length-1).map((b,i)=>error(b,actual[i])))),
+     gap:Math.abs(last.position[1]-l.trace().origin[1]-.0335),time:impact?.time}
+   await start()
+   l.place('tennis',[1,2,-3],[0,0,-1])
+   const wind=[true,false,true].map(closed=>{
+     l.environment({closed,wind:[2.435925,0,-.562378]})
+     l.advance(1/120)
+     return l.trace().forces.at(-1).wind
+   })
+   const late=await l.failLoad()
+   await start()
+   l.advance(1)
+   const audit=l.audit(owners)
+   l.clear()
+   return {images,trials,prediction,wind,late,audit}
+ },owners)
+ evidence(out,'8',result)
+ const {prediction:p,late,audit}=result
+ for(const t of result.trials){
+   assert(t.max<.005&&t.count[1]===1&&t.count[2]===1)
+   assert.equal(t.events.filter(e=>e==='released').length,+!t.reload)
+   assert(!t.events.includes('hit'))
+ }
+ assert.deepEqual(p.lengths,[1,13,p.actual])
+ assert(p.unchanged&&p.gap<=.005&&p.max<=.005)
+ assert.deepEqual(result.wind,[[0,0,0],[2.435925,0,-.562378],[0,0,0]])
+ assert(!late.failure.ok&&!late.late.ok&&late.released===1&&late.count[2]===1&&late.travel>.5)
+ assert.deepEqual(audit.checked,owners)
+ assert.equal(audit.marks,22)
+ for(const key of ['missing','stale','duplicates'])assert.deepEqual(audit.areas[key],[])
+}
+
+async function roam(page,out){
+ const {plays}=await import('../../../src/park-games.ts')
+ const {local}=await import('../../../src/geo.ts')
+ const {origin,yaw}=plays().find(p=>p.kind==='football')
+ const [x,z]=local(...origin,yaw,0,-1.61)
+ await page.evaluate(async pose=>{
+   walk.bodyLab.clear()
+   if(!await walk.go(...pose))throw Error('practice mark')
+   walk.update(0,true)
+ },[x,z,yaw,.128])
+ const sample=frames=>page.evaluate(([frames,x,z])=>{
+   const {life,scene,p,update}=walk
+   for(let i=0;i<frames;i++)update(1/60)
+   const balls=[]
+   scene.traverseVisible(o=>{if(o.name==='football ball')balls.push(o.position.toArray())})
+   const dist=b=>Math.hypot(b[0]-x,b[2]-z)
+   return {motion:life.motion??null,ball:balls.sort((a,b)=>dist(a)-dist(b))[0],pose:[p.x,p.y,p.z]}
+ },[frames,...origin])
+ const before=await sample(2)
+ await page.keyboard.press('e')
+ const away=await sample(3)
+ await page.evaluate(yaw=>{walk.chase.place(yaw,.128);walk.update(0,true)},yaw+Math.PI)
+ await sample(2)
+ await page.keyboard.press('e')
+ const kick=await sample(4),flight=await sample(25),recovered=await sample(360)
+ evidence(out,'roam',{images:{},before,away,kick,flight,recovered})
+ assert(!away.motion&&kick.motion==='kick'&&!recovered.motion)
+ assert.deepEqual(recovered.ball,before.ball)
+ assert(Math.hypot(...flight.ball.map((v,i)=>v-before.ball[i]))>1)
 }
