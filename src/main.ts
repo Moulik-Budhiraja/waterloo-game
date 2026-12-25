@@ -7,6 +7,8 @@ import {boards} from './things/sit-anywhere/bench.ts'
 import {admissions} from './things/smart-object-actions/city.ts'
 import {labs as homeLightLabs} from './things/home-lighting-fixtures/thing.ts'
 import {labs as utilityLabs} from './things/home-utilities-and-hvac/thing.ts'
+import {deskPose} from './things/desks-and-office-chairs-home/pose.ts'
+import {labs as deskLabs} from './things/desks-and-office-chairs-home/thing.ts'
 import {labs as plumbingLabs} from "./things/plumbing-fixtures/thing.ts"
 import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
 import {labs as seatingLabs} from "./things/sofas-and-armchairs/thing.ts"
@@ -1160,6 +1162,7 @@ async function start(){
     life.bench?.draw();finishBench(avatar)
     pickups.get(city)?.draw()
     finishPose(avatar,p.elapsed)
+    deskPose(avatar,life.seat?.point)
     reach?.after()
     if(qa)pickupQA.get(city)?.focus()
     controls.arbitration?.present(chase.bearing,host.ready)
@@ -1496,6 +1499,7 @@ async function start(){
     },
     get homeLightsQA(){return homeLightLabs.get(life)},
     get utilitiesQA(){return utilityLabs.get(life)},
+    get homeDesksQA(){return deskLabs.get(life)},
     get furnitureQA(){return restLabs.get(life)},
     get plumbingQA(){return plumbingLabs.get(life)},
     get softSeatingQA(){return seatingLabs.get(life)},
