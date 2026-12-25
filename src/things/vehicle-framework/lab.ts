@@ -5,7 +5,10 @@ import type {WebGLRenderer} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import {identity,placements,resolve,type VehicleService} from './index.ts'
 
-const poses={A:[255.994428,-245.412750,-1.08041905,.18],C:[254.025232,-244.020095,2.05725591,.18]} as const
+import type {SaveState} from '../save-state/service.ts'
+import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
+import type {WorldStreaming} from '../world-streaming/index.ts'
+const poses={B:[194.612,-816.684,-1.100796327,.18],A:[255.994428,-245.412750,-1.08041905,.18],C:[254.025232,-244.020095,2.05725591,.18]} as const
 type Game={
   traffic:import('../../traffic.ts').Traffic
   freeze():void,go(x:number,z:number,yaw:number,pitch:number):Promise<boolean>,
@@ -13,7 +16,7 @@ type Game={
   terrain:{loadStart(x:number,z:number,r:number):Promise<unknown>},update(dt:number,snap?:boolean):void,
   render():void,renderer:WebGLRenderer
 }
-type Command='lamps'|'break'|'repeat'|'remove'|'probe'|'lens'|'tank'|'drain'|'fill'|'ignite'|'fail'|'engine'|'pedal'|'bumper'|'race'|'pane'|'floor'|'clear'|'retry'|'contact'|'stale'|'loss'|'release'|'reverse'|'duplicate'|'cycle'|'unsupported'|'abort'
+type Command='charge'|'debit'|'lock'|'dark'|'lamps'|'break'|'repeat'|'remove'|'probe'|'lens'|'tank'|'drain'|'fill'|'ignite'|'fail'|'engine'|'pedal'|'bumper'|'race'|'pane'|'floor'|'clear'|'retry'|'contact'|'stale'|'loss'|'release'|'reverse'|'duplicate'|'cycle'|'unsupported'|'abort'
 export const vehicleLabs=new WeakMap<object,ReturnType<typeof lab>>()
 export function installLab(ctx:Context,service:VehicleService,sync:()=>void){
   const api=lab(ctx,service,sync)
@@ -27,24 +30,37 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
   let time=0,id='',ready=false
   let trial:ReturnType<typeof trials>|undefined
   let fixture:ReturnType<typeof residents>|undefined
+  const store=ctx.get<SaveState>('save-state'),world=ctx.get<WorldStreaming>('world-streaming')
+  const solver=ctx.get<PhysicsService>('physics-and-ragdoll')
+  let lastWalls:import('../../physics.ts').Barrier[]=[]
+  let effects=0,stale=0,release:()=>void,loading:Promise<boolean>
+  const unsubscribe=service.subscribe(()=>effects++)
+  ctx.onCleanup(unsubscribe)
   const log:unknown[]=[]
   const queue:{t:number,input:Command}[]=[]
   function snapshot(){
     const unit=service.read(id)
+    const status=store.snapshot(ctx.id).status
+    const common={status,effects,stale,lens:service.part(id,'lamp-low-left')?.cp,pages:world.current()?.keys,
+      proxies:[...m.map.cells.values()].flat().filter(c=>c.parking?.key===unit?.alias).length}
+    if(unit?.presentation==='unloaded')return {...common,time,unit,
+      wallRefs:[...ctx.physics.outdoor.grid.cells.values()].flat().filter(w=>lastWalls.includes(w)).length,
+      playerSound:!!ctx.sound.engine?.own,handles:solver.states().filter(h=>h.id===unit.alias).length,cash:city.state.data.cash,driving:false,bodies:common.proxies,
+      grants:city.state.data.keys.length,activity:city.activity?.read(),offer:city.open,y:p.y}
     const car=city.drive.car??[...m.map.around(p.x,p.z,6)].find(c=>c.parking?.key===unit?.alias)
     if(!car?.parking||!unit||car.parking.key!==unit.alias)throw Error('Missing aimed vehicle')
     const row=service.definition(unit.model)!,h=service.handle(id,unit.leases[0])!
     const grid=(m.map.at(car.x,car.z)??[]).filter(c=>c.parking?.key===unit.alias)
-    const walls=car.parking.walls
+    const walls=lastWalls=car.parking.walls
     const references=[...ctx.physics.outdoor.grid.cells.values()].flatMap(cell=>cell.filter(w=>walls.includes(w)))
     const draws=m.receivers[car.body].slice(0,m.parked[car.body]).filter(matrix=>matrix.equals(car.matrix)).length
-    return {time,unit,probe:trial&&service.probe(id),lock:car.parking.key,fixture:fixture?.read(),bounds:row.bounds,hinge:h&&service.socket(h,'hinge-front-left'),grants:city.state.data.keys.length,offer:city.open,driving:!!city.drive.car,draws,
+    return {...common,time,unit,probe:trial&&service.probe(id),lock:car.parking.key,fixture:fixture?.read(),bounds:row.bounds,hinge:h&&service.socket(h,'hinge-front-left'),grants:city.state.data.keys.length,offer:city.open,driving:!!city.drive.car,draws,
       panes:m.panes[car.body].instanceMatrix===m.bins[car.body].instanceMatrix&&m.panes[car.body].count===m.bins[car.body].count,
       bodies:grid.length,walls:new Set(references).size,wallRefs:references.length,expectedWalls:walls.length,
       activity:city.activity?.read(),cash:city.state.data.cash,arm:game().chase.arm,y:p.y,modelRevision:service.definition('alternate')?.revision}
   }
   function command(input:Command){
-    if(['lamps','break','repeat','remove','probe','lens','tank','drain','fill','ignite','fail','engine','pedal','bumper'].includes(input)){
+    if(['charge','debit','lock','dark','lamps','break','repeat','remove','probe','lens','tank','drain','fill','ignite','fail','engine','pedal','bumper'].includes(input)){
       trial??=trials(id,service,ctx.get<DamageModel>('damage-model'))
       return trial(input,time)
     }
@@ -97,7 +113,22 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
     trial=fixture=undefined;ready=false;queue.length=log.length=0
   }
   return {snapshot,advance,dispose,trace:()=>structuredClone(log),
-    async reset(pose:keyof typeof poses,preset='Clear'){
+    checkpoint:ctx.checkpoint,
+    restartClock(){time=0},
+    stage(){
+      const row=structuredClone(service.definition('utility')!)
+      row.revision++
+      loading=service.replace(()=>new Promise(resolve=>{release=()=>resolve({row,dispose(){stale++}})}))
+    },
+    cancel:service.cancelLoad,
+    async retry(){
+      const row=structuredClone(service.definition('utility')!)
+      row.revision++
+      if(!await service.replace(async()=>({row,dispose(){}})))throw Error('Retry failed')
+      release()
+      if(await loading)throw Error('Stale load published')
+    },
+    async reset(pose:keyof typeof poses,preset='Clear',continuing=false){
       dispose()
       const w=game(),[x,z,yaw,pitch]=poses[pose]
       w.freeze();ctx.controls.clear()
@@ -107,10 +138,10 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
       await w.terrain.loadStart(x,z,410)
       await (window as unknown as {__take?:{drain():Promise<void>}}).__take?.drain()
       ctx.signal.throwIfAborted()
-      if(city.state.data.cash!==45)city.state.money?.adjust?.(4500)
+      if(!continuing&&city.state.data.cash!==45)city.state.money?.adjust?.(4500)
       p.phase=p.elapsed=time=0
       w.update(0,true);sync()
-      id=identity(placements[pose==='A'?1:0].source)
+      id=identity(placements[pose==='C'?0:1].source)
       const state=snapshot()
       ready=true
       const people=ctx.people.selected.map(({id,x,y,z,route})=>({id,x,y,z,route:route?.tag,time:route?.time}))

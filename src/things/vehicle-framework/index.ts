@@ -10,7 +10,7 @@ export const placements=[
 ] as const
 export const identity=(source:string)=>JSON.stringify(['waterloo-walk','parked',source])
 type Handle=Readonly<{id:string,generation:number,page:string}>
-type Unit={model:string,alias:string,trim:ReturnType<typeof handling>,car?:Car,generation:number,leases:Map<string,Handle>}
+type Unit={model:string,alias:string,coat:number,trim:ReturnType<typeof handling>,car?:Car,generation:number,leases:Map<string,Handle>}
 function transform(frame:Definition['parts'][number]|Definition['sockets'][number]){
   return new Matrix4().compose(new Vector3(...frame.position),new Quaternion(...frame.rotation),new Vector3(1,1,1))
 }
@@ -32,8 +32,56 @@ export function resolve(row:Definition,key:string,root:Matrix4){
 import {occupancy} from './occupancy.ts'
 import type {DamageModel} from '../damage-model/model.ts'
 import {condition,refineHits,type Request} from './condition.ts'
+import {poseOf,reconcile,type Saved,type RecordRow} from './persistence.ts'
 import {project} from './projection.ts'
-export function createVehicles(damage?:DamageModel,redraw=()=>{}){
+export function createVehicles(damage?:DamageModel,redraw=()=>{},saved?:Saved,checkpoint=()=>{},grant=(alias:string)=>false){
+  const records=new Map(structuredClone(saved?.units??[]).map(r=>[r.id,r]))
+  const recovery=new Map<string,string>()
+  for(const p of placements){
+    const row=records.get(identity(p.source))
+    if(row)recovery.set(row.id,row.alias===p.alias?reconcile(row,grant(row.alias)):'conflict')
+  }
+  const listeners=new Set<(id:string)=>void>()
+  let staging=0
+  async function replace(load:()=>Promise<{row:Definition,dispose:()=>void}>){
+    const generation=++staging
+    const result=await load()
+    try{
+      if(closed||generation!==staging)return false
+      define(result.row)
+      return true
+    }finally{result.dispose()}
+  }
+  function save():Saved{
+    const next=new Map(records)
+    for(const [id,system] of systems){
+      const condition=system.save(),prior=records.get(id)
+      if(!prior&&!condition.receipts.length&&!condition.revision)continue
+      const unit=units.get(id)!
+      const row=prior??{id,alias:unit.alias,coat:unit.coat,stop:null,sequence:0,pending:null}
+      next.set(id,{...row,condition})
+    }
+    return structuredClone({generator:1,catalogue:1,extensions:saved?.extensions??{},units:[...next.values()]})
+  }
+  function prepare(id:string,car:Car,exit:boolean){
+    const system=systems.get(id)
+    if(!system||recovery.get(id)==='conflict')return
+    const alias=car.parking!.key
+    const row:RecordRow=records.get(id)??{id,alias,coat:car.coat,condition:system.save(),stop:null,sequence:0,pending:null}
+    if(row.pending)return
+    const t=row.pending={serial:row.sequence+1,exit,source:grant(alias),ack:false as boolean,pose:poseOf(car)}
+    records.set(id,row)
+    checkpoint()
+    return (ok:boolean)=>{
+      if(row.pending!==t||closed)return
+      if(ok){
+        t.ack=true
+        checkpoint()
+        reconcile(row,grant(alias))
+      }else row.pending=null
+      checkpoint()
+    }
+  }
   const systems=new Map<string,ReturnType<typeof condition>>()
   function refresh(id:string){
     const u=units.get(id)
@@ -56,17 +104,28 @@ export function createVehicles(damage?:DamageModel,redraw=()=>{}){
     const row=validate(input)
     if(closed||row.revision<=(rows.get(row.model)?.revision??0))throw Error(row.model+' stale revision')
     rows.set(row.model,row)
+    // A checkpoint can reopen far from the original street. Hydrate only
+    // changed records, without allocating a mesh or a local physics body.
+    for(const p of placements)if(p.model===row.model){
+      const id=identity(p.source),saved=records.get(id)
+      if(saved&&!units.has(id)&&recovery.get(id)!=='conflict')initialize(p,saved.coat)
+    }
     return row
+  }
+  function initialize(p:typeof placements[number],coat:number){
+    const id=identity(p.source)
+    const unit:Unit={model:p.model,alias:p.alias,coat,
+      trim:handling({body:p.body,coat,parking:{key:p.alias,walls:[],half:0,len:0,top:0}}),
+      generation:0,leases:new Map()}
+    if(damage)systems.set(id,condition(id,rows.get(p.model)!,unit.trim.mass,unit.trim.electric,damage,
+      ()=>refresh(id),records.get(id)?.condition,checkpoint))
+    units.set(id,unit)
+    return unit
   }
   function attach(p:typeof placements[number],page:string,car:Car){
     const id=identity(p.source)
     if(closed||!rows.has(p.model)||car.body!==p.body||car.parking?.key!==p.alias)throw Error(id+' source')
-    let unit=units.get(id)
-    if(!unit){
-      unit={model:p.model,alias:p.alias,trim:handling(car),generation:0,leases:new Map()}
-      units.set(id,unit)
-      if(damage)systems.set(id,condition(id,rows.get(p.model)!,unit.trim.mass,unit.trim.electric,damage,()=>refresh(id)))
-    }
+    const unit=units.get(id)??initialize(p,car.coat)
     if(unit.car&&unit.car!==car)throw Error(id+' conflicting body')
     if(!unit.car){unit.car=car;unit.generation++;if(systems.has(id))project(car.matrix,systems.get(id),rows.get(unit.model)!.bounds[2]/2)}
     const handle=unit.leases.get(page)??Object.freeze({id,page,generation:unit.generation})
@@ -77,27 +136,49 @@ export function createVehicles(damage?:DamageModel,redraw=()=>{}){
     const unit=units.get(h.id)
     if(!unit||unit.leases.get(h.page)!==h)return false
     unit.leases.delete(h.page)
-    if(!unit.leases.size){if(unit.car)project(unit.car.matrix,undefined,0);unit.car=undefined}
+    if(!unit.leases.size){checkpoint();if(unit.car)project(unit.car.matrix,undefined,0);unit.car=undefined}
     return true
   }
   function read(id:string){
     const u=units.get(id)
     if(!u)return null
-    return immutable({id,condition:systems.get(id)?.read(),alias:u.alias,model:u.model,...seats.manifest(id),trim:{...u.trim},generation:u.generation,
+    return immutable({id,authority:u.generation*2+(u.car?0:1),controller:u.car?'local':'remote',recovery:recovery.get(id),condition:systems.get(id)?.read(),alias:u.alias,model:u.model,...seats.manifest(id),trim:{...u.trim},generation:u.generation,
       presentation:u.car?'live':'unloaded',leases:[...u.leases.keys()].sort(),matrix:u.car?.matrix.toArray()})
   }
   function socket(h:Handle,key:string){
     const u=units.get(h.id)
     return u?.car&&u.leases.get(h.page)===h?resolve(rows.get(u.model)!,key,u.car.matrix):null
   }
-  return {...seats,define,definition:(model:string)=>rows.get(model)??null,attach,detach,read,socket,
+  function apply(id:string,q:Request,generation?:number){
+    const unit=units.get(id),system=systems.get(id)
+    if(!unit||!system||generation!==undefined&&unit.generation*2+(unit.car?0:1)!==generation||recovery.get(id)==='conflict')return
+    const fresh=system.next(q.producer)===q.serial
+    const result=system.apply(q,unit.car?.matrix)
+    if(fresh&&result.status==='accepted')for(const fn of [...listeners]){
+      try{fn(id)}catch{console.warn('Vehicle listener failed')}
+    }
+    return result
+  }
+  return {...seats,save,prepare,apply,replace,cancelLoad:()=>{staging++},
+    // Keep parking coordinates in step with the solver after the exit
+    // callback, while retaining the previous safe stop during a drive.
+    parkedAt(id:string,car?:Car){
+      const row=records.get(id)
+      if(row?.stop&&car&&!row.pending&&car===units.get(id)?.car)row.stop=poseOf(car)
+      return structuredClone(row?.stop)
+    },
+
+    protected:(id:string)=>recovery.get(id)==='conflict',
+    subscribe(fn:(id:string)=>void){listeners.add(fn);return ()=>listeners.delete(fn)},
+    next:(id:string,producer:string)=>systems.get(id)?.next(producer)??1,
+    define,definition:(model:string)=>rows.get(model)??null,attach,detach,read,socket,
     powered:(id:string)=>systems.get(id)?.running()??true,
     part:(id:string,key:string)=>systems.get(id)?.part(key)??null,
     probe:(id:string)=>systems.get(id)?.probe(),
     ray:(id:string,...args:Parameters<ReturnType<typeof condition>['ray']>)=>systems.get(id)?.ray(...args),
-    apply:(id:string,q:Request)=>systems.get(id)?.apply(q,units.get(id)?.car?.matrix),
+
     handle:(id:string,page:string)=>units.get(id)?.leases.get(page)??null,
-    dispose(){closed=true;removeHits?.()
+    dispose(){if(closed)return;closed=true;listeners.clear();removeHits?.()
       for(const u of units.values())if(u.car)project(u.car.matrix,undefined,0)
       for(const c of systems.values())c.dispose()
       systems.clear();seats.close();units.clear();rows.clear()}}

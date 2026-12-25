@@ -5,11 +5,12 @@ import {target,propulsion,type Request} from './condition.ts'
 type Payload<T>=T extends Request?Omit<T,'producer'|'serial'|'revision'|'time'>:never
 export function trials(id:string,s:VehicleService,m:DamageModel){
   const producer='vehicle-framework'
-  let serial=0,replay:()=>unknown
+  let serial=s.next(id,'lab')-1,replay:()=>unknown
   const state=()=>s.read(id)!.condition!
   function send(time:number,payload:Payload<Request>){
     const q={...payload,time,revision:state().revision,producer:'lab',serial:++serial}
-    replay=()=>s.apply(id,q)
+    const authority=s.read(id)!.authority
+    replay=()=>s.apply(id,q,authority)
     return replay()
   }
   function strike(key:string,time:number,dose:number){
@@ -33,6 +34,10 @@ export function trials(id:string,s:VehicleService,m:DamageModel){
   }
   return (input:string,time:number)=>{
     switch(input){
+      case 'charge':return send(time,{op:'energy',index:0,kind:'Wh',delta:12345-state().stores[0].amount})
+      case 'debit':return send(time,{op:'energy',index:0,kind:'Wh',delta:-5})
+      case 'lock':return send(time,{op:'lock',rear:true})
+      case 'dark':return send(time,{op:'low',supply:false,requested:false})
       case 'lamps':return send(time,{op:'low',supply:true,requested:true})
       case 'break':return strike('lamp-low-left',time,20)
       case 'repeat':return replay()

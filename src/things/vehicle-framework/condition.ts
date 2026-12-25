@@ -7,11 +7,11 @@ import {immutable,type Definition} from './models.ts'
 type Fuel='petrol'|'Wh'
 type Store={kind:Fuel,capacity:number,amount:number,isolated?:boolean}
 type Motor='off'|'starting'|'running'|'disabled'|'stalled'
-export function propulsion(initial:Store[],pedals=false){
+export function propulsion(initial:Store[],pedals=false,initialEngine:Motor='off'){
   const stores=structuredClone(initial)
   if(stores.some(s=>!Number.isSafeInteger(s.capacity)||s.capacity<=0||!Number.isSafeInteger(s.amount)||
     s.amount<0||s.amount>s.capacity))throw Error('Invalid store')
-  let engine:Motor='off'
+  let engine:Motor=initialEngine
   const source=()=>stores.findIndex(s=>!s.isolated&&s.amount>0)
   function meter(index:number,kind:Fuel,delta:number){
     const s=stores[index]
@@ -33,16 +33,23 @@ export function propulsion(initial:Store[],pedals=false){
 
 export type Request={producer:string,serial:number,revision:number,time:number}&(
   {op:'energy',index:number,kind:Fuel,delta:number}|{op:'start',permission:boolean,ready:boolean}|
-  {op:'stop'}|{op:'low',supply:boolean,requested:boolean}|
+  {op:'lock',rear:boolean}|{op:'stop'}|{op:'low',supply:boolean,requested:boolean}|
   {op:'release',key:'bumper-front',velocity:Vec,spin:Vec,impulse:Vec}|
   {op:'refit',key:'bumper-front',clear:boolean,destination:string,partRevision:number})
 type Result={status:'accepted'|'unchanged'|'refused',revision:number,reason?:string,applied?:number}
 const owner='vehicle-framework'
 export const target=(id:string,key:string)=>JSON.stringify([owner,id,key])
-export function condition(id:string,row:Definition,mass:number,electric:boolean,damage:DamageModel,refresh:()=>void){
+export type ConditionSave={
+  revision:number,breaks:number,requested:boolean,supply:boolean,rear:boolean,store:Store,engine:Motor,
+  free:null|{position:Vec,orientation:[number,number,number,number],velocity:Vec,spin:Vec},
+  receipts:[string,{serial:number,signature:string,result:Result}][]
+}
+export function condition(id:string,row:Definition,mass:number,electric:boolean,damage:DamageModel,refresh:()=>void,saved?:ConditionSave,checkpoint=()=>{}){
   const capacity=electric?60000:50000
-  const power=propulsion([{kind:electric?'Wh':'petrol',capacity,amount:capacity}])
-  let revision=0,supply=false,requested=false,breaks=0
+  const power=propulsion([saved?.store??{kind:electric?'Wh':'petrol',capacity,amount:capacity}],false,
+    saved?.engine==='running'||saved?.engine==='starting'?'off':saved?.engine)
+  let rear=saved?.rear??false
+  let revision=saved?.revision??0,supply=saved?.supply??false,requested=saved?.requested??false,breaks=saved?.breaks??0
   const keys=new Set(row.parts.map(p=>p.key))
   const part=(key:string)=>keys.has(key)?damage.readPart(target(id,key)):undefined
   const off=row.parts.map(({key})=>damage.registerPart({key:target(id,key),owner,kind:'vehicle',source:row.asset,
@@ -55,7 +62,7 @@ export function condition(id:string,row:Definition,mass:number,electric:boolean,
     if(!changes.length)return
     for(const e of changes)if(e.kind==='partChanged'&&e.broken)breaks++
     power.essential(!!part('power')?.cp)
-    revision++;refresh()
+    revision++;refresh();checkpoint()
   }))
   // Detailed, vehicle-local collision queries. The street solver retains its
   // original broad parking envelope. Dimensions follow tools/vehicles.py.
@@ -65,6 +72,10 @@ export function condition(id:string,row:Definition,mass:number,electric:boolean,
   const kg=12 // inferred, already included in the handling mass
   const debris=new PhysicsService()
   let loose:ReturnType<typeof debris.registerBody>|undefined
+  if(saved?.free){
+    loose=debris.registerBody({id:target(id,bumper.id),owner,mass:kg,...saved.free,parts:[{id:bumper.id,shape:bumper.shape}]})
+    if(!loose.ok)throw Error(loose.reason)
+  }
   function shapes(){
     const parts:Part[]=loose?[]:[bumper]
     for(const side of [-1,1]){
@@ -87,15 +98,20 @@ export function condition(id:string,row:Definition,mass:number,electric:boolean,
   }
   const lamps=()=>['left','right'].map(side=>supply&&requested&&!!part('lamp-low-'+side)?.cp)
   function read(){
-    return immutable({revision,...power.read(),breaks,supply,requested,lamps:lamps(),
+    return immutable({revision,...power.read(),breaks,supply,requested,rear,lamps:lamps(),
       attachedMass:mass-(loose?kg:0),free:debris.states(),shapes:shapes().map(p=>p.id)})
   }
-  const cursors=new Map<string,{serial:number,signature:string,result:Result}>()
+  const cursors=new Map(saved?.receipts)
+  function save():ConditionSave{
+    const {engine,stores}=power.read(),body=debris.states()[0]
+    const free=body?{position:body.position,orientation:body.orientation!,velocity:body.velocity,spin:body.spin}:null
+    return structuredClone({revision,breaks,requested,supply,rear,store:stores[0],engine,free,receipts:[...cursors]})
+  }
   function apply(q:Request,root?:Matrix4):Result{
     const refuse=(reason:string):Result=>({status:'refused',reason,revision})
     if(!q||typeof q.producer!=='string'||!q.producer||!Number.isSafeInteger(q.serial)||q.serial<1||!Number.isFinite(q.time)||q.time<0||
       !Number.isSafeInteger(q.revision)||q.revision<0)return refuse('invalid')
-    if(q.op==='low'&&(typeof q.supply!=='boolean'||typeof q.requested!=='boolean')||
+    if(q.op==='lock'&&typeof q.rear!=='boolean'||q.op==='low'&&(typeof q.supply!=='boolean'||typeof q.requested!=='boolean')||
       q.op==='start'&&(typeof q.permission!=='boolean'||typeof q.ready!=='boolean')||
       q.op==='release'&&![q.spin,q.velocity,q.impulse].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))||
       q.op==='refit'&&(typeof q.destination!=='string'||typeof q.clear!=='boolean'))return refuse('invalid')
@@ -116,6 +132,7 @@ export function condition(id:string,row:Definition,mass:number,electric:boolean,
           if(!power.start(q.permission,q.ready))return refuse('interlock')
           changed=before!==power.read().engine;break
         case 'stop':power.stop();changed=before!==power.read().engine;break
+        case 'lock':changed=rear!==q.rear;rear=q.rear;break
         case 'low':
           changed=supply!==q.supply||requested!==q.requested
           supply=q.supply;requested=q.requested;break
@@ -136,14 +153,15 @@ export function condition(id:string,row:Definition,mass:number,electric:boolean,
         default:return refuse('invalid')
       }
       if(changed)revision++
-      return {status:changed?'accepted':'unchanged',revision,applied}
+      return {status:changed?'accepted':'unchanged',revision,...applied===undefined?{}:{applied}}
     }
     const result=immutable(commit())
     cursors.set(q.producer,{serial:q.serial,signature,result})
     if(result.status==='accepted'&&['low','release','refit'].includes(q.op))refresh()
+    checkpoint()
     return result
   }
-  return {read,part,apply,probe,ray,running:power.running,dispose(){if(loose?.ok)loose.remove();for(const stop of off.reverse())stop()}}
+  return {save,next:(producer:string)=>(cursors.get(producer)?.serial??0)+1,read,part,apply,probe,ray,running:power.running,dispose(){if(loose?.ok)loose.remove();for(const stop of off.reverse())stop()}}
 }
 
 // Refine the existing legacy chassis hit using the same presentation datum

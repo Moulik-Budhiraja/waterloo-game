@@ -34,9 +34,10 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
+    const recovery=process.argv.includes('--recovery')
     const conditions=process.argv.includes('--condition')
-    const states={}
-    for(const phase of conditions?['winter','sedan']:['transfer']){
+    const states={},failures=[]
+    for(const phase of recovery?['travel','failure']:conditions?['winter','sedan']:['transfer']){
     browser=await chromium.launch({executablePath:chromium.executablePath(),args:['--disable-gpu-watchdog','--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
     const errors=[]
@@ -66,6 +67,17 @@ await withViewBuild(out,async root=>{
         writeFileSync(resolve(out,name+'-'+view+'.jpg'),Buffer.from(data.split(',')[1],'base64'))
       }
       return s
+    }
+    if(recovery){
+      const {checks}=await import('./recovery.mjs')
+      try{
+        await checks(page,shot,tap,advance,phase,()=>page.evaluate(settle,c))
+        assert.deepEqual(errors,[])
+      }catch(error){
+        console.error(phase,error)
+        failures.push(error)
+      }finally{await browser.close()}
+      continue
     }
     if(conditions){
       const {checks}=await import('./condition.mjs')
@@ -120,5 +132,6 @@ await withViewBuild(out,async root=>{
     assert(!parked.driving&&parked.bodies===1&&!parked.unit.held.length&&!parked.unit.occupants.length)
     assert.deepEqual(errors,[])
     }
+    if(failures.length)throw new AggregateError(failures)
   }finally{await browser?.close();server.kill()}
 })
