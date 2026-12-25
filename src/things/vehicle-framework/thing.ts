@@ -4,12 +4,20 @@ import {createVehicles,identity,placements} from './index.ts'
 import {roadRow} from './models.ts'
 import {installLab} from './lab.ts'
 
+import {roadTransfers} from './occupancy.ts'
+import type {PlayerActivity} from '../player-activity-state/index.ts'
 export default {
   id:'vehicle-framework',
   requires:['player-activity-state','save-state','physics-and-ragdoll','world-streaming'],
   setup(ctx){
     const world=ctx.get<WorldStreaming>('world-streaming'),service=createVehicles()
     ctx.onCleanup(service.dispose)
+    const bridge=roadTransfers(service,ctx.get<PlayerActivity>('player-activity-state'),key=>{
+      const p=placements.find(p=>p.alias===key)
+      return p?identity(p.source):key
+    })
+    ctx.city.transfers=bridge
+    ctx.onCleanup(()=>{if(ctx.city.transfers===bridge)ctx.city.transfers=undefined})
     service.define(roadRow(0))
     service.define(roadRow(1))
     // LocalScene already merges overlapping memberships before ready. Borrow

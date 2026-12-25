@@ -358,7 +358,7 @@ async function start(){
     if(!a||test?.isolated())return
     const train=phys.riding?transit.trains.find(t=>t.boarded):undefined
     const support:Snapshot['support']=run?{role:'driver',id:'duty-30'}:
-      drive.car?{role:'driver',id:drive.car.parking?.key??'traffic'}:
+      drive.car?{role:'driver',seat:'driver',id:drive.car.parking?.key??'traffic'}:
       cycles.mounted?{role:'rider',id:'cycle-'+cycles.active}:
       train?{role:'passenger',id:'train-'+transit.trains.indexOf(train)}:
       shift?.aboard?{role:'passenger',id:'bus-'+shift.aboard}:
@@ -370,7 +370,7 @@ async function start(){
       life.product?{owner:'life',id:life.product,kind:'food',hands:life.hands.plate?2:1}:
       life.reading?{owner:'life',id:String(life.reading.id),kind:'reading',hands:1}:
       account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:undefined)
-    reconcile(a,support,chair?[chair.x,chair.y,chair.z].join('/'):undefined,hands,{
+    reconcile(a,support,support?.seat??(chair?[chair.x,chair.y,chair.z].join('/'):undefined),hands,{
       duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:city.out,
       moving:!!(drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
       working:!!account.work,wanted:response.active?.state==='follow',sliding:!!chair?.slide,equipped:!!life.product
@@ -524,7 +524,7 @@ async function start(){
     vehicle:()=>{
       if(!world())return []
       if(drive.car){
-        const speed=drive.exitSpeed,brake=speed>.55+1e-9
+        const speed=drive.exitSpeed,brake=drive.brakeBeforeExit
         return [actionOffer(drive.car.parking?.key??'traffic',brake?'brake':'exit',brake?ref('interaction.car.brake',{speed:Math.round(speed*3.6)}):fixed('interaction.car.exit'),240,
           ()=>{if(brake)drive.braking=true;else cabins.exit(city)},{intent:brake?'control':'exit',context:{owner:'transport',speed}})]
       }

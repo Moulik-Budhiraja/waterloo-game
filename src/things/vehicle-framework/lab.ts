@@ -1,3 +1,4 @@
+import {residents} from './residents.ts'
 import type {WebGLRenderer} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import {identity,placements,resolve,type VehicleService} from './index.ts'
@@ -10,7 +11,7 @@ type Game={
   terrain:{loadStart(x:number,z:number,r:number):Promise<unknown>},update(dt:number,snap?:boolean):void,
   render():void,renderer:WebGLRenderer
 }
-type Command='release'|'reverse'|'duplicate'|'cycle'|'unsupported'|'abort'
+type Command='race'|'pane'|'floor'|'clear'|'retry'|'contact'|'stale'|'loss'|'release'|'reverse'|'duplicate'|'cycle'|'unsupported'|'abort'
 export const vehicleLabs=new WeakMap<object,ReturnType<typeof lab>>()
 export function installLab(ctx:Context,service:VehicleService,sync:()=>void){
   const api=lab(ctx,service,sync)
@@ -22,22 +23,28 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
   const {city,player:p,camera}=ctx,m=city.motors
   const game=()=> (window as unknown as {walk:Game}).walk
   let time=0,id='',ready=false
+  let fixture:ReturnType<typeof residents>|undefined
   const log:unknown[]=[]
   const queue:{t:number,input:Command}[]=[]
   function snapshot(){
-    const car=city.drive.nearby(p),unit=service.read(id)
+    const unit=service.read(id)
+    const car=city.drive.car??[...m.map.around(p.x,p.z,6)].find(c=>c.parking?.key===unit?.alias)
     if(!car?.parking||!unit||car.parking.key!==unit.alias)throw Error('Missing aimed vehicle')
     const row=service.definition(unit.model)!,h=service.handle(id,unit.leases[0])!
-    const grid=m.map.at(car.x,car.z)!.filter(c=>c.parking?.key===unit.alias)
+    const grid=(m.map.at(car.x,car.z)??[]).filter(c=>c.parking?.key===unit.alias)
     const walls=car.parking.walls
     const references=[...ctx.physics.outdoor.grid.cells.values()].flatMap(cell=>cell.filter(w=>walls.includes(w)))
     const draws=m.receivers[car.body].slice(0,m.parked[car.body]).filter(matrix=>matrix.equals(car.matrix)).length
-    return {time,unit,bounds:row.bounds,hinge:service.socket(h,'hinge-front-left'),draws,
+    return {time,unit,fixture:fixture?.read(),bounds:row.bounds,hinge:h&&service.socket(h,'hinge-front-left'),grants:city.state.data.keys.length,offer:city.open,driving:!!city.drive.car,draws,
       panes:m.panes[car.body].instanceMatrix===m.bins[car.body].instanceMatrix&&m.panes[car.body].count===m.bins[car.body].count,
       bodies:grid.length,walls:new Set(references).size,wallRefs:references.length,expectedWalls:walls.length,
       activity:city.activity?.read(),cash:city.state.data.cash,arm:game().chase.arm,y:p.y,modelRevision:service.definition('alternate')?.revision}
   }
   function command(input:Command){
+    if(['race','pane','floor','clear','retry','contact','stale','loss'].includes(input)){
+      fixture??=residents(id,service.definition(service.read(id)!.model)!)
+      return fixture.run(input)
+    }
     const unit=service.read(id)!,row=structuredClone(service.definition(unit.model)!)
     if(input==='release'){
       const h=service.handle(id,'0_-1')
@@ -80,7 +87,7 @@ function lab(ctx:Context,service:VehicleService,sync:()=>void){
   }
   function dispose(){
     if(ready&&!ctx.signal.aborted){sync();game().clockQA.unpin()}
-    ready=false;queue.length=log.length=0
+    fixture=undefined;ready=false;queue.length=log.length=0
   }
   return {snapshot,advance,dispose,trace:()=>structuredClone(log),
     async reset(pose:keyof typeof poses,preset='Clear'){

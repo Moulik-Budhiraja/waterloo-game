@@ -21,6 +21,7 @@ export class Driving {
   speed=0
   braking=false
   distance=0
+  get brakeBeforeExit(){return this.exitSpeed>.55+1e-9}
   get exitSpeed(){
     return Math.max(Math.abs(this.speed),this.car&&this.phys.bodies?.cars?.speed(this.car)||0)
   }
@@ -67,9 +68,10 @@ export class Driving {
     return true
   }
   operable?:(c:Car)=>boolean
-  enter(c:Car,p:Walker,cam:Chase){
+  enter(c:Car,p:Walker,cam:Chase,authorize?:()=>boolean){
     if(this.car||!c.parking||this.operable&&!this.operable(c)||this.nearby(p,c)!==c)return false
     if(!this.unstore(c))return false
+    if(authorize&&!authorize()){this.store(c);return false}
     this.obstacles.add(c)
     this.profile=handling(c)
     this.touching.clear()
@@ -101,7 +103,7 @@ export class Driving {
   park(p:Walker,cam:Chase,travel=false,side?:number){
     const c=this.car
     if(!c)return true
-    if(!travel&&this.exitSpeed>.55+1e-9)return false
+    if(!travel&&this.brakeBeforeExit)return false
     const exit=this.landing(side)
     const floor=exit&&(p.standY?p.standY(exit.x,exit.y,exit.z):exit.y)
     if(exit&&floor!==undefined)p.teleport(exit.x,floor,exit.z,c.a)

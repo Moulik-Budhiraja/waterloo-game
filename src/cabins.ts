@@ -22,19 +22,20 @@ export class Cabins {
   exit(city:Connections){
     if(city.activity&&!city.activity.can('exit',{owner:'transport',speed:city.drive.exitSpeed}).allowed)return
     const car=city.drive.car
-    const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>{
-      if(!exit)return false
-      // Include people on foot in the sweep and sill check, even when
-      // their traffic driver has already been removed from the queue.
-      for(const f of city.crowd?.encounters.active.values()??[]){
-        const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
-        if(Math.abs(f.y-car.y)<1.6&&u*exit.sign>0&&u*exit.sign<2.28&&v> -1.47&&v<exit.v+.69)return false
-      }
-      return true
-    })
+    const landing=car&&[-1,1].map(side=>city.drive.landing(side)).find(exit=>exit&&this.clearExit(city,car,exit))
     if(!car||!landing){city.notify(words('cabins.notice.stop-where-there-is-room-by-a-door'));return}
+    if(city.transfers&&!city.transfers.exit(car,landing.sign))return
     city.drive.speed=0
     this.exiting={car,start:city.p.elapsed,...landing}
+  }
+  private clearExit(city:Connections,car:Car,exit:{sign:number,v:number}){
+    // Include people on foot in the sweep and sill check, even when
+    // their traffic driver has already been removed from the queue.
+    for(const f of city.crowd?.encounters.active.values()??[]){
+      const [u,v]=local(0,0,-car.a,f.x-car.x,f.z-car.z)
+      if(Math.abs(f.y-car.y)<1.6&&u*exit.sign>0&&u*exit.sign<2.28&&v> -1.47&&v<exit.v+.69)return false
+    }
+    return true
   }
   private doors=new Map<number,ReturnType<typeof opening>>()
   showDoor(motors:Motors,time:number){
@@ -126,6 +127,7 @@ export class Cabins {
     q.start=time
   }
   cancel(city:Connections){
+    city.transfers?.cancel()
     this.exiting=undefined
     if(!this.pulling)return
     this.pulling.driver.stunned=0
@@ -204,8 +206,12 @@ export class Cabins {
         }
       }else{
         this.exiting=undefined
-        city.leave(false,exit.sign)
-        if(city.drive.car)p.teleport(c.x,c.y,c.z,c.a)
+        // The sweep has finished. Only the actual landing must still be
+        // free of pedestrians. Driving.park rechecks the solid geometry.
+        const occupied=[...city.crowd?.encounters.active.values()??[]].some(f=>
+          Math.abs(f.y-exit.y)<1.6&&Math.hypot(f.x-exit.x,f.z-exit.z)<.33+.29)
+        if(!occupied)city.leave(false,exit.sign)
+        if(city.drive.car){city.transfers?.cancel();p.teleport(c.x,c.y,c.z,c.a)}
       }
       return
     }
@@ -260,10 +266,12 @@ export class Cabins {
       const key=q.car.parking!.key
       const theft=!city.state.data.custody&&!city.state.data.keys.includes(key)&&!city.state.data.taken.includes(key)
       const evidence=theft?city.perception?.entry(q.car):undefined
-      if(city.drive.enter(q.car,p,city.cam)){
+      const gesture=city.activity?.read().action
+      if(gesture?.target==='gesture'&&gesture.subtype==='door')city.activity!.finish(gesture.token)
+      const authorize=()=>city.state.access(key,false,evidence?.()??city.witnesses())
+      if(city.transfers?city.boardCar(q.car,authorize):city.drive.enter(q.car,p,city.cam,authorize)){
         const owner=city.crowd.encounters.active.get(800000+d.id)
         if(owner)owner.walking=d.a
-        city.state.access(key,false,evidence?.()??city.witnesses())
         city.life.product=undefined
       }
       this.cancel(city)

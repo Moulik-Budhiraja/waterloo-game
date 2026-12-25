@@ -68,6 +68,12 @@ export class Connections {
   reversePropReach?:()=>void
   propMotion?:(input:import('./physics.ts').Input)=>import('./physics.ts').Input
   impact?:(target:Resident|undefined,episode:string)=>boolean
+  transfers?:ReturnType<typeof import('./things/vehicle-framework/occupancy.ts').roadTransfers>
+  boardCar(c:Car,authorize?:()=>boolean){
+    const enter=()=>this.drive.enter(c,this.p,this.cam,authorize)
+    const side=(this.p.x-c.x)*Math.cos(c.a)-(this.p.z-c.z)*Math.sin(c.a)
+    return this.transfers?this.transfers.transfer(c,false,side,enter):enter()
+  }
   drive:Driving
   allows(intent:import('./things/player-activity-state/index.ts').Intent,owner:string,hands:0|1|2=0){
     return allowed(this.activity,intent,owner,hands)
@@ -989,14 +995,14 @@ export class Connections {
     const id=c.parking!.key,d=this.state.data
     if(trafficKey(id))return
     const seated=()=>{
-      this.activity?.sync('transport',{support:{role:'driver',id}})
+      if(!this.transfers)this.activity?.sync('transport',{support:{role:'driver',id}})
       this.state.property?.equip(false)
       this.life.product=undefined
       this.motors.update(c.x,c.z)
     }
     if(c.build){
       if(d.custody||c.build.owner()!=='player')this.notify(label('crafting-system.notice.not-yours'))
-      else if(this.drive.enter(c,this.p,this.cam)){
+      else if(this.boardCar(c)){
         seated()
         this.notify(label('connections.notice.steer-with-wasd-or-the-stick-jump-to-brake'))
       }
@@ -1004,13 +1010,16 @@ export class Connections {
     }
     const start=(pay:boolean)=>{
       const theft=!pay&&!d.keys.includes(id)&&!d.taken.includes(id)
-      if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p)!==c||d.custody||(!theft&&!this.state.access(id,pay,[]))){
+      if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p)!==c||d.custody||
+        pay&&!d.keys.includes(id)&&!d.taken.includes(id)&&(d.reports||d.cash<12)){
         this.close();this.notify(d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'));return
       }
       const evidence=theft?this.perception?.entry(c):undefined
       this.close()
-      if(!this.drive.enter(c,this.p,this.cam))return
-      if(theft)this.state.access(id,false,evidence?.()??this.witnesses())
+      if(!this.boardCar(c,()=>this.state.access(id,pay,theft?evidence?.()??this.witnesses():[]))){
+        this.notify(d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'))
+        return
+      }
       seated()
       this.notify(!pay?d.history[0]:label('connections.notice.steer-with-wasd-or-the-stick-jump-to-brake'))
     }
@@ -1020,8 +1029,9 @@ export class Connections {
   }
   leave(travel=false,side?:number){
     if(!travel&&this.activity&&!this.activity.can('exit',{owner:'transport',speed:this.drive.speed}).allowed)return
-    if(!this.drive.park(this.p,this.cam,travel,side)){this.notify(label('connections.notice.stop-where-there-is-room-by-a-door'));return}
-    if(!travel)this.activity?.sync('transport',{support:null})
+    const car=this.drive.car,park=()=>this.drive.park(this.p,this.cam,travel,side)
+    if(!(car&&this.transfers?this.transfers.transfer(car,true,side??-1,park,travel):park())){this.notify(label('connections.notice.stop-where-there-is-room-by-a-door'));return}
+    if(!travel&&!this.transfers)this.activity?.sync('transport',{support:null})
     this.motors.update(this.p.x,this.p.z)
     this.clear()
   }

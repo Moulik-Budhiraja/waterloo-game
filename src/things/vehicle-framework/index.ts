@@ -29,7 +29,9 @@ export function resolve(row:Definition,key:string,root:Matrix4){
   return immutable({matrix:matrix.toArray(),world:world.toArray(),local:world.applyMatrix4(root.clone().invert()).toArray() as Vec})
 }
 
+import {occupancy} from './occupancy.ts'
 export function createVehicles(){
+  const seats=occupancy()
   const rows=new Map<string,Definition>(),units=new Map<string,Unit>()
   let closed=false
   function define(input:Definition,signal?:AbortSignal){
@@ -63,15 +65,15 @@ export function createVehicles(){
   function read(id:string){
     const u=units.get(id)
     if(!u)return null
-    return immutable({id,alias:u.alias,model:u.model,revision:0,trim:{...u.trim},generation:u.generation,
+    return immutable({id,alias:u.alias,model:u.model,...seats.manifest(id),trim:{...u.trim},generation:u.generation,
       presentation:u.car?'live':'unloaded',leases:[...u.leases.keys()].sort(),matrix:u.car?.matrix.toArray()})
   }
   function socket(h:Handle,key:string){
     const u=units.get(h.id)
     return u?.car&&u.leases.get(h.page)===h?resolve(rows.get(u.model)!,key,u.car.matrix):null
   }
-  return {define,definition:(model:string)=>rows.get(model)??null,attach,detach,read,socket,
+  return {...seats,define,definition:(model:string)=>rows.get(model)??null,attach,detach,read,socket,
     handle:(id:string,page:string)=>units.get(id)?.leases.get(page)??null,
-    dispose(){closed=true;units.clear();rows.clear()}}
+    dispose(){closed=true;seats.close();units.clear();rows.clear()}}
 }
 export type VehicleService=ReturnType<typeof createVehicles>
