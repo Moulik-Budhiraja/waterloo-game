@@ -1,3 +1,4 @@
+import {publication} from './publication.mjs'
 import {compile} from '../sound-asset-pipeline/catalogue.mjs'
 import {verifyMastering} from '../sound-asset-pipeline/approval.mjs'
 import {requireField as check,sha,json} from '../sound-asset-pipeline/rights.mjs'
@@ -70,5 +71,6 @@ export function stageEdits(records,proof,now,{bank,files,deliveries,fixture=fals
   check('music','unreviewed delivery',!remaining.size)
   const catalogue={fixture,sources:[...bank.sources,...records.flatMap(r=>r.sources)],deliveries:[...bank.deliveries,...deliveries]}
   const release=compile(catalogue,files,{proof,now,fixture,view:fixture})
-  return {catalogue,release,reverse:preview.reverse,index:{release:release.manifest.revision,tracks:index.sort((a,b)=>a.track<b.track?-1:1)}}
+  const music=fixture&&records.every(r=>!r.production.public)?undefined:publication(records,preview,release,proof)
+  return {catalogue,release,music,reverse:preview.reverse,index:{release:release.manifest.revision,tracks:index.sort((a,b)=>a.track<b.track?-1:1)}}
 }

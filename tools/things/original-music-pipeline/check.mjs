@@ -12,8 +12,10 @@ import {sha} from '../sound-asset-pipeline/rights.mjs'
 import {exercise,faults} from './qa.mjs'
 
 import {control,scenarios} from './controls.mjs'
+import {cases,setup} from './replay.mjs'
+const third=process.argv[2]==='3'
 const second=process.argv[2]==='2'
-assert(second||process.argv[2]==='1')
+assert(third||second||process.argv[2]==='1')
 const out=resolve(process.argv[3])
 assert(!(out+sep).startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -32,6 +34,7 @@ const inventory={credits:sha(release.credits),creditBytes:Buffer.byteLength(rele
 console.log(inventory)
 assert.throws(()=>audit('public',{view:false}),/Production promotion refused/)
 writeFileSync(resolve(out,'pending.json'),JSON.stringify(blocked,null,2))
+const run=third&&await setup(out,consumers)
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
     env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
@@ -39,7 +42,7 @@ await withViewBuild(out,async root=>{
   try{
     const [line]=await once(server.stdout,'data')
     browser=await chromium.launch({args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const scenario of second?scenarios:['speaker','outside','cancel',...Object.keys(faults)]){
+    for(const scenario of third?cases:second?scenarios:['speaker','outside','cancel',...Object.keys(faults)]){
       await replay(scenario)
     }
     async function replay(scenario){
@@ -95,7 +98,9 @@ await withViewBuild(out,async root=>{
       const wide=await capture('')
       assert.equal(requests.length,0)
       const frames=[]
-      if(second){
+      if(third){
+        frames.push(await run(page,scenario,requests))
+      }else if(second){
         frames.push(scenario==='loops'?await (await import('./trial.mjs')).trial(page,folder):control(scenario))
       }else if(scenario==='speaker'){
         await page.locator('#audio').hover()
@@ -156,7 +161,7 @@ await withViewBuild(out,async root=>{
       writeFileSync(resolve(folder,'proof.json'),JSON.stringify(proof,null,2))
       assert.deepEqual(errors,[])
       assert(!starts.some(e=>['music','radio'].includes(e.bus)))
-      if(scenario!=='speaker'){
+      if(!third&&scenario!=='speaker'){
         assert.equal(requests.length,0)
         assert(await page.evaluate(()=>!walk.sound.enabled&&!walk.sound.engine))
       }
