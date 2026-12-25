@@ -15,7 +15,7 @@ export function character(id:number){
   const dice=random(Math.imul(id+173,90421))
   return {resolve:dice(),stamina:3+Math.floor(dice()*3),bag:dice()<.34,protective:dice()<.68,interest:dice()}
 }
-export type FistContact={point:Vec,normal:Vec,zone:'head'|'torso',bare:boolean}
+export type FistContact={cause?:'fist'|'charged'|'runningPunch',point:Vec,normal:Vec,zone:'head'|'torso',bare:boolean}
 export type Reaction=Point&{
   recoil?:{start:number,dx:number,dz:number,travel:number},
   vehicle?:Car, walking?:number, detour?:Point[], retry?:number,
@@ -135,7 +135,7 @@ export class Encounters {
     const key=this.register(r.id)
     if(this.model.stateOf(key)!=='standing')return
     if(!extraction){
-      const hit=thrown?this.model.contact(key,'player','impact',thrown):this.model.contact(key,'player','fist',fist??contactLine(source??r,r))
+      const hit=thrown?this.model.contact(key,'player','impact',thrown):this.model.contact(key,'player',fist?.cause??'fist',fist??contactLine(source??r,r))
       if(!hit)return
     }
     return this.respond(r,t,dog,key,!extraction)

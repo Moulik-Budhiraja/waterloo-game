@@ -81,6 +81,10 @@ await withViewBuild(out,async root=>{
       await page.evaluate(w=>q.record(w),wide)
       await page.screenshot({path:resolve(out,name+'.jpg'),quality:94})
     }
+    const {heavy,verify}=await import('./heavy.mjs')
+    const traces=await heavy(page,capture,row=>{actions.push(row);save()})
+    verify(traces)
+    if(process.env.ONLY_HEAVY)return
     await run('air',async()=>{setup();if(!await q.fixtureReady)throw Error(JSON.stringify(q.read()));tap(0);return q.until('',100)})
     await capture('close',false);await capture('wide',true)
     await page.evaluate(()=>q.until('',450))
@@ -161,6 +165,32 @@ await withViewBuild(out,async root=>{
         }
       }
     }
+    if(process.env.MELEE_LIVE){
+      await page.evaluate(async()=>{
+        q.leave()
+        await walk.go(37.20973231,42.02292283,Math.PI,.92)
+        walk.update(0,true);live.length=0
+      })
+      const frames=n=>page.evaluate(n=>{
+        for(let i=0;i<n;i++)walk.update(1/60)
+        return {z:walk.p.z,speed:walk.p.speed,events:live.slice()}
+      },n)
+      await page.mouse.down()
+      await frames(48)
+      await page.mouse.up()
+      const held=await frames(44)
+      console.log('live hold',held.events.map(e=>[e.event,e.kind,e.time]))
+      assert.deepEqual(held.events.filter(e=>e.event==='swing').map(e=>e.kind),['heavy'])
+      await page.keyboard.down('Shift');await page.keyboard.down('w')
+      const start=await frames(24)
+      await page.mouse.click(480,270)
+      const step=await frames(12),peak=await frames(6)
+      await page.keyboard.up('w');await page.keyboard.up('Shift')
+      console.log('live run',start.speed,step.z-start.z,peak.z-start.z,peak.events.map(e=>e.event))
+      actions.push({name:'live run',start,step,peak});save()
+      assert.equal(peak.events.filter(e=>e.event==='swing').at(-1)?.kind,'run')
+      assert(Math.abs(step.z-start.z-start.speed*.2-.4)<.04&&Math.abs(peak.z-start.z-start.speed*.3-.4)<.04)
+    }
     if(process.env.MELEE_OWNERS){
       await page.close()
       page=await fresh()
@@ -178,7 +208,9 @@ await withViewBuild(out,async root=>{
       await page.goto(url);await ready()
       const {contact}=await import('../../../tests/contact.mjs')
       const advance=(p,n)=>p.evaluate(n=>{for(let i=0;i<n;i++)walk.update(1/60);walk.render()},n)
-      try{await contact(page,advance,async()=>{})}
+      try{await contact(page,advance,async(p,name)=>{
+        if(name==='ground')await p.screenshot({path:resolve(out,'ground.jpg'),quality:94})
+      })}
       finally{console.log('free roam',await page.evaluate(()=>window.contactLog?.map(e=>[e.event,e.time,e.target,e.hp,e.style,e.line])))}
     }
     assert.deepEqual(errors,[])

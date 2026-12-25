@@ -930,7 +930,7 @@ export class Connections {
     return !phys?.bodies?.ray?.([p.x,p.y+height,p.z],[target.x,target.y+height,target.z],
       {actors:false,sensors:false,accepts:['world','solid','car','home']}).length
   }
-  solidStrike(avatar:Person,right:boolean){
+  solidStrike(avatar:Person,right:boolean,cause:'fist'|'charged'|'runningPunch'='fist'){
     const solver=this.crowd.phys?.bodies,model=this.damage,p=this.p
     const hand=right?avatar.bones?.HandR:avatar.bones?.HandL
     if(!model||!solver?.sweep||!hand)return
@@ -943,7 +943,7 @@ export class Connections {
     if(!first)return
     const surface=model.surface(first.body,first.part,first.point)
     if(!surface)return
-    return ()=>!!model.contact(surface.key,'player','fist',{point:surface.local?.(first.point)??first.point,
+    return ()=>!!model.contact(surface.key,'player',cause,{point:surface.local?.(first.point)??first.point,
       normal:first.normal,zone:right?'rightArm':'leftArm'})
   }
   resolveStrike(avatar:Person,isolated=false,contact=touches){
@@ -1007,7 +1007,7 @@ export class Connections {
       const pending=this.satchels.buffered(move,t)
       if(pending&&!this.out&&e.hurt<move.start&&!this.open&&!this.drive.car&&p.grounded){
         const {yaw}=pending
-        if(this.boundMelee)this.boundMelee.tap({x:0,y:0,pad:0},yaw)
+        if(this.boundMelee)this.boundMelee.resume(move,yaw)
         else{
           this.strikeToken=this.activity?.begin('fight',{owner:'combat',target:'aim'})
           if(this.activity&&!this.strikeToken)return

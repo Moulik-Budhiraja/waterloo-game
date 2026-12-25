@@ -1,6 +1,6 @@
 import type {AudioService,Instrument,Point} from '../audio-system/index.ts'
 
-const lengths={cloth:.09,body:.13,head:.1,solid:.09}
+const lengths={breath:.12,cloth:.09,body:.13,head:.1,solid:.09}
 type Cue=keyof typeof lengths
 function voice(cue:Cue):Instrument{
   return (ctx,input,at)=>{
@@ -13,7 +13,7 @@ function voice(cue:Cue):Instrument{
       seed=(Math.imul(seed,1664525)+1013904223)>>>0
       low+=(seed/2147483648-1-low)*(cue==='body'?.11:.42)
       const wave=cue==='solid'?363:cue==='head'?202:138-420*t
-      data[i]=cue==='cloth'?low*Math.sin(Math.PI*u)**2:
+      data[i]=cue==='breath'?low*Math.sin(Math.PI*u)**3:cue==='cloth'?low*Math.sin(Math.PI*u)**2:
         ((cue==='head'?.3:.7)*Math.sin(2*Math.PI*t*wave)+(cue==='head'?1:.55)*low)*Math.exp(-6*u)
     }
     src.buffer=buffer;src.connect(input)
@@ -28,12 +28,12 @@ export function sounds(audio:AudioService){
   try{
     for(const cue of Object.keys(lengths) as Cue[]){
       voices.set(cue,audio.register('melee-punching',cue,{
-        point:{x:0,y:0,z:0},gain:cue==='cloth'?.2:.65,r:2,R:cue==='cloth'?4:12,asset:{instrument:voice(cue)}}))
+        point:{x:0,y:0,z:0},gain:cue==='breath'?.25:cue==='cloth'?.2:.65,r:2,R:cue==='cloth'||cue==='breath'?4:12,asset:{instrument:voice(cue)}}))
     }
   }catch(error){dispose();throw error}
-  return {dispose,ready:Promise.all([...voices.values()].map(h=>h.ready)),play(point:Point,cue:Cue='cloth',hook=false){
+  return {dispose,ready:Promise.all([...voices.values()].map(h=>h.ready)),play(point:Point,cue:Cue='cloth',gain=.65){
     const h=voices.get(cue)!
-    h.move(point);if(cue!=='cloth')h.setGain(hook?.78:.65)
+    h.move(point);if(cue!=='cloth'&&cue!=='breath')h.setGain(gain)
     return h.start()
   }}
 }

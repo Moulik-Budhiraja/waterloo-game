@@ -283,9 +283,13 @@ export async function contact(p,advance,screens,interrupt=false){
   }
   if(bound){
     // Release movement at impact instead of sprinting over the falling runner.
-    await p.evaluate(()=>{
-      for(let n=0;n<14&&walk.crowd.encounters.active.get(100064)?.mode!=='down';n++)walk.update(1/60)
+    // The running drive closes at 350 ms. Allow a frame for publication.
+    const impact=await p.evaluate(()=>{
+      for(let n=0;n<22&&walk.crowd.encounters.active.get(100064)?.mode!=='down';n++)walk.update(1/60)
+      return contactLog.filter(e=>e.event==='contact'&&e.target===100064).at(-1)
     })
+    assert.equal(impact?.kind,'run')
+    assert.equal(impact?.hp,0)
   }else await trace(30,'release')
   await p.keyboard.up('w');await p.keyboard.up('Shift')
   await step(bound?45:25)

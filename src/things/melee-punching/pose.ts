@@ -30,15 +30,17 @@ export function aim(v:View,people:Resident[]){
 export function pose(actor:Person,layer:import('../character-animation/layers.ts').Layer){
   const b=actor.bones
   const rest=['Spine','Chest','ArmR','ArmL','ForeR','ForeL','HandR','HandL'].map(k=>[b[k],b[k].quaternion.clone()] as const)
-  return (right:boolean,hook:boolean,line:Vector3,t:number,weight:number,bag:boolean)=>{
+  return (right:boolean,hook:boolean,line:Vector3,t:number,weight:number,bag:boolean,wind=0,raised=0,running=false)=>{
     for(const [bone,q] of rest)bone.quaternion.copy(q)
-    const s=right?1:-1,k=ease(t/100),lift=ease(t/50)*weight
+    const s=right?1:-1,k=ease(t/100),lift=Math.max(raised,ease(t/50))*weight,load=wind*(1-k)
     if(!bag)b.Spine.rotation.x-=.36*k*weight
-    if(!bag)b.Chest.rotation.y+=s*(hook?1.08:right?.94:1.24)*k*weight
+    if(!bag)b.Chest.rotation.y+=(s*(hook?1.08:right?.94:1.24)*k-load*Math.PI/180)*weight
     const target=line.clone().applyAxisAngle(new Vector3(0,1,0),-actor.group.rotation.y).multiplyScalar(.77)
     target.y+=1.42
-    const arc=hook?.24*(1-Math.abs(2*k-1)):0
-    if(!bag)reach(actor,!right,-.19*s,1.35,-.33,ease(t/145)*weight,.55,.49,layer)
-    reach(actor,right,.21*s*(1-k)+target.x*k+arc,1.31+(target.y-1.31)*k,-.3+(target.z+.3)*k,lift,.55,.49,layer)
+    // Drive the running fist out from the leading shoulder before
+    // crossing to the centre line. The hook takes the wider path.
+    const arc=hook?.24*(1-Math.abs(2*k-1)):running?.14*4*k*(1-k):0
+    if(!bag)reach(actor,!right,-.19*s,1.35,-.33,Math.max(raised,ease(t/145))*weight,.55,.49,layer)
+    reach(actor,right,.21*s*(1-k)+target.x*k+arc,1.31+(target.y-1.31)*k,-.3+(target.z+.3)*k+load*.011,lift,.55,.49,layer)
   }
 }

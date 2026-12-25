@@ -668,7 +668,7 @@ async function start(){
       }
       const pickup=pickups.get(city),load=pickup?.held("player")
       if(pickup&&load)return [actionOffer(load.id,"use","Use",0,()=>pickup.use(),{slot:"primary",item:v.item,intent:"use",context:{owner:"pick-up-and-hold",target:load.id}})]
-      if(life.seat||city.boundMelee&&!city.satchels.move||p.elapsed-city.strike<.48)return []
+      if(life.seat||city.boundMelee||p.elapsed-city.strike<.48)return []
       if(v.item!=='fists'&&controls.activity?.read().hands?.kind!=='satchel')return []
       return [actionOffer('fists','swing',fixed('interaction.action.punch'),0,h=>{
         const before=city.strike
@@ -684,7 +684,7 @@ async function start(){
   }
   city.isolatedCombat=()=>!!test?.isolated()
   city.meleeAvailable=()=>free()&&!pickups.get(city)?.held("player")&&!(repairs.inside&&repairs.closed)&&!life.motion&&!life.reading&&!life.seat&&!life.product&&
-    !city.satchels.move&&!test?.isolated()&&!controls.arbitration?.qa?.isolated
+    !test?.isolated()&&!controls.arbitration?.qa?.isolated
   controls.afterAction=()=>{controls.reconcile?.();dirty=true}
   controls.overridden=()=>!!lift.override?.()
   controls.display=(w)=>{
@@ -911,6 +911,7 @@ async function start(){
       const n=dishDrop.playing||assisted?0:Math.ceil(dt*72)
       const held=life.product
       const separate=(x:number,z:number)=>{
+        if(!audioFixture&&controller?.pending)city.boundMelee?.stride(x,z)
         if(!audioFixture&&crowd.encounters.active.size)crowd.encounters.separate(p,x,z)
         if(!audioFixture)crowd.separateContacts(p,x,z)
         picnic.separate(x,z)
@@ -1131,7 +1132,10 @@ async function start(){
       recovery.step(dt,oldX,oldZ)
       sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
       const pose=controller.presentation()
-      if(poseAfterSolve&&!phys.bodies?.falls?.player)life.pose(pose,avatar,phys,chase)
+      if(poseAfterSolve&&!phys.bodies?.falls?.player){
+        if(pose!==p)pose.land=Math.max(pose.land,city.boundMelee?.plant()??0)
+        life.pose(pose,avatar,phys,chase)
+      }
       chase.tick(dt,pose,phys,false,!!life.seat,passing)
       gfx.sky.position.copy(camera.position)
     }

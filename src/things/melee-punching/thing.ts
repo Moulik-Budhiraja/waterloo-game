@@ -11,7 +11,10 @@ import {primary as inventoryPrimary} from '../inventory-and-ownership/thing.ts'
 import type {AudioService} from '../audio-system/index.ts'
 import {hands,receiver} from './skin.ts'
 import {aim,ease,pose} from './pose.ts'
-import {guard,next,queued,samples} from './timing.ts'
+import {advance,clip} from './stride.ts'
+import {dt} from '../physics-and-ragdoll/body.ts'
+import {controllers} from '../player-controller/thing.ts'
+import {guard,next,queued,samples,kind,extension,gain,cause,draw,qualified} from './timing.ts'
 import {sounds} from './sound.ts'
 import {playLayer,stopLayer,masks,type Layer} from '../character-animation/layers.ts'
 import {readSocket,sampleBody} from '../character-animation/rig.ts'
@@ -19,7 +22,7 @@ import type {Perception} from '../perception/index.ts'
 import {fixture} from './fixture.ts'
 
 type Intent={down:number,up?:number,h?:Handle,yaw:number,line:Vector3}
-type Stroke=Intent & {previous:Map<number,Vector3>,sampled:number,layer:Layer,hand?:string,token:string,style:number,right:boolean,start:number,drive?:number,last:number,hit?:number,stop:number,done:boolean}
+type Stroke=Intent & {running:boolean,charged:boolean,spent:number,previous:Map<number,Vector3>,sampled:number,layer:Layer,hand?:string,token:string,style:number,right:boolean,start:number,drive?:number,last:number,hit?:number,stop:number,done:boolean}
 export type Notice=Readonly<{event:string,time:number,token?:string,style?:number,side?:string,[k:string]:unknown}>
 type Listener=(e:Notice)=>void
 export type Melee=Awaited<ReturnType<typeof bind>>['service']
@@ -27,6 +30,7 @@ export type Melee=Awaited<ReturnType<typeof bind>>['service']
 async function bind(ctx:Context){
   const {city,avatar,player:p,people,controls}=ctx,e=people.encounters
   const activity=ctx.get<PlayerActivity>('player-activity-state')
+  const gait=ctx.get<{readGait():{limit:number}|undefined}>('locomotion-gaits')
   const perception=ctx.get<Perception>('perception')
   const resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
   const shape=await hands(avatar,ctx.signal)
@@ -37,12 +41,13 @@ async function bind(ctx:Context){
   const listeners=new Set<Listener>()
   const reactions=new Map<number,{start:number,stagger:boolean}>()
   let active:Stroke|undefined,pending:Intent|undefined,last=-Infinity,style=0,dispatching=false
+  let delayed:{move:NonNullable<typeof city.satchels.move>,intent:Intent}|undefined
   let serial=0
   const now=()=>Math.round(p.elapsed*1e9)/1e6
   function emit(event:string,time:number,extra:object={}){
     const s=active
     const record=Object.freeze({event,time,actor:'player',session:activity.read().session,serial,token:s?.token,
-      style:s?.style,side:s?.right?'R':'L',kind:s?.style===2?'hook':'straight',device:s?.h?.device,level:s?.h?.view.layer,...extra})
+      style:s?.style,side:s?.right?'R':'L',kind:kind[s?.style??0],device:s?.h?.device,level:s?.h?.view.layer,...extra})
     for(const v of Object.values(record))if(Array.isArray(v))Object.freeze(v)
     dispatching=true
     try{for(const fn of listeners)try{fn(record)}catch{/* listeners are observational */}}
@@ -52,7 +57,7 @@ async function bind(ctx:Context){
   ctx.onCleanup(activity.subscribe(({current,previous})=>{
     if(current.hands?.id!==previous.hands?.id||current.focus||current.status.down)last=-Infinity
   }))
-  const qa=controls.capture?fixture(ctx,subscribe,reset,step):undefined
+  const qa=controls.capture?fixture(ctx,subscribe,reset,step,stride):undefined
   const adapters=new Map<string,()=>Resident[]>()
   function targets(){
     if(qa?.isolated)return qa.targets()
@@ -64,7 +69,17 @@ async function bind(ctx:Context){
   const bag=()=>activity.read().hands?.kind==='satchel'
   const allowed=()=>city.enabled()&&p.grounded&&!p.swimming&&!p.mantle&&!city.out&&!city.drive.car&&
     !avatar.body?.controlled&&!!avatar.body&&city.fistsReady?.()!==false&&!!city.meleeAvailable?.()
-  function drive(s:Stroke,time:number){
+  function progress(s:Stroke,t:number){
+    if(s.drive!==undefined)return
+    const end=Math.min(s.up??Infinity,s.down+660)
+    if(!s.charged&&Math.min(t,end)>=s.down+200){
+      s.charged=true;s.style=3;s.right=true
+      emit('charge',Math.max(s.start,s.down+200))
+    }
+    if(t<end)return
+    const time=Math.max(s.start,end)
+    if(!s.charged&&s.running){s.style=4;s.right=true}
+    city.combination=style=s.style
     if(s.h){
       const view=s.h.view,delta=new Vector3().copy(p).sub(view.feet)
       const translated={...view,feet:p,lens:new Vector3().copy(view.lens).add(delta)}
@@ -87,7 +102,8 @@ async function bind(ctx:Context){
         if(n!==undefined&&f.visible?.action)witnesses.push(n)
       }
     }
-    emit('swing',time,{line:s.line.toArray(),peak:time+100,ready:time+guard[s.style],witnesses,swish:sound.play(hand)})
+    if(end===s.down+660)emit('breath',time,{played:sound.play(hand,'breath')})
+    emit('swing',time,{held:end-s.down,draw:draw(end-s.down),line:s.line.toArray(),peak:time+extension[s.style],ready:time+guard[s.style],witnesses,swish:sound.play(hand)})
   }
   function admit(i:Intent,time:number){
     if(!allowed()||i.h?.signal.aborted||i.h&&i.h.view.item!==(activity.read().hands?.id??'fists'))return false
@@ -98,14 +114,20 @@ async function bind(ctx:Context){
     if(!result.accepted){activity.cancel(token,'occupied');return false}
     serial++
     style=next(style,time-last)
-    active={...i,previous:new Map(),sampled:time,layer:result.layer,hand:activity.read().hands?.id,start:time,token,style,right:style!==1||bag(),last:-1,stop:0,done:false}
+    active={...i,running:qualified(controls.input.run,i.yaw,p.vx,p.vz),charged:false,spent:0,previous:new Map(),sampled:time,layer:result.layer,hand:activity.read().hands?.id,start:time,token,style,right:style!==1||bag(),last:-1,stop:0,done:false}
     city.strikeToken=token;city.strikeReport=i.h;city.combination=style
     emit('prepare',time,{device:i.h?.device,edge:i.down})
-    if(i.up!==undefined)drive(active,time)
+    progress(active,time)
     return true
   }
   function down(i:Intent){
     if(dispatching||!allowed())return false
+    if(city.satchels.move){
+      if(city.satchels.move.pending)return false
+      delayed={move:city.satchels.move,intent:i}
+      city.satchels.buffer(i.down/1000,i.yaw)
+      return true
+    }
     if(active){
       if(pending||active.drive===undefined||!queued(active.style,i.down-active.drive))return false
       pending=i;emit('queue',i.down);return true
@@ -115,10 +137,10 @@ async function bind(ctx:Context){
     return admit(i,i.down)
   }
   function release(h:Handle){
-    const i=pending?.h===h?pending:active?.h===h?active:undefined
+    const i=delayed?.intent.h===h?delayed.intent:pending?.h===h?pending:active?.h===h?active:undefined
     if(!i||i.up!==undefined)return
     i.up=now()
-    if(i===active)drive(active,i.up)
+    if(i===active)progress(active,i.up)
   }
   function end(s:Stroke,time:number,reason?:string){
     emit(reason?'cancel':'finish',time,{reason})
@@ -132,6 +154,9 @@ async function bind(ctx:Context){
     else activity.finish(s.token)
   }
   function cancel(reason:string){
+    const held=delayed;delayed=undefined
+    if(held)held.move.pending=undefined
+    held?.intent.h?.report('cancel',reason)
     const q=pending;pending=undefined
     q?.h?.report('cancel',reason)
     if(active)end(active,now(),reason)
@@ -143,11 +168,11 @@ async function bind(ctx:Context){
     // damage callbacks can take control of the receiver.
     const rig=r.actor?.person.body
     if(rig&&!rig.controlled&&!rig.released)sampleBody(rig,p.elapsed)
-    const effect=()=>qa?.isolated?qa.hit(r,point):city.hit(r,undefined,undefined,{
-      point:point.toArray(),normal:(normal??s.line.clone().negate()).toArray(),zone:point.y-r.y>1.54?'head':'torso',bare:true})
+    const effect=()=>qa?.isolated?qa.hit(r,point,cause(s.style)):city.hit(r,undefined,undefined,{
+      cause:cause(s.style),point:point.toArray(),normal:(normal??s.line.clone().negate()).toArray(),zone:point.y-r.y>1.54?'head':'torso',bare:true})
     if(!activity.commit(s.token,{effect}))return false
     const body=qa?.isolated?qa.body(r):e.model.readBody(e.register(r.id))!
-    s.hit=time-s.drive!;s.done=true;s.stop=s.style===2?60:40
+    s.hit=time-s.drive!;s.done=true;s.stop=s.style===3?80:s.style>=2?60:40
     if(e.swing)e.swing.connected=true
     const stagger=s.style===2||body.maximum===60||body.hp<=body.maximum/2
     const f=qa?.isolated?undefined:e.active.get(r.id)
@@ -160,7 +185,7 @@ async function bind(ctx:Context){
     else reactions.delete(r.id)
     s.h?.report('contact');s.h?.report('commit')
     emit('contact',time,{target:r.id,gap,point:point.toArray(),normal:normal?.toArray(),stop:s.stop,hp:body.hp,
-      receipt:body.last?.event,zone:body.last?.zone,dose:body.last?.dose,reaction,thud:sound.play(point,body.last?.zone==='head'?'head':'body',s.style===2)})
+      downMs:body.due===null?undefined:body.due-(qa?.isolated?qa.clock():e.model.now),receipt:body.last?.event,zone:body.last?.zone,dose:body.last?.dose,reaction,thud:sound.play(point,body.last?.zone==='head'?'head':'body',gain[s.style])})
     emit('commit',time);activity.recover(s.token);emit('recovery',time)
     return true
   }
@@ -173,8 +198,28 @@ async function bind(ctx:Context){
     s.previous.clear()
     for(const r of targets())if(Math.hypot(r.x-p.x,r.z-p.z)<2)s.previous.set(r.id,relative(r))
   }
+  // Use the gait rig's compression channel on the presentation copy only.
+  function plant(){
+    const s=active
+    if(s?.style!==4||s.drive===undefined)return 0
+    const t=now()-s.drive
+    return .45*ease(t/220)*ease((460-t)/200)
+  }
+  function stride(x:number,z:number,seconds=dt){
+    const s=active
+    if(!s||s.drive===undefined||s.style!==4||s.done)return
+    if(!p.grounded||!allowed()||e.hurt>s.start/1000||s.h?.signal.aborted){s.spent=.2;return}
+    if(s.spent<.2){
+      const h=Math.min(seconds,.2-s.spent)
+      const controller=qa?.isolated?undefined:controllers.get(p)
+      if(controller?.readMotion().contacts.length||controller?.coated||!advance(p,ctx.physics,s.yaw,h,controller?gait.readGait()?.limit:undefined))s.spent=.2
+      else s.spent+=h
+    }
+    if(clip(p,x,z,targets()))s.spent=.2
+  }
   function step(){
     const t=now()
+    if(delayed&&city.satchels.move!==delayed.move)cancel('transfer')
     for(const [id,a] of reactions){
       const age=t-a.start,duration=a.stagger?420:240,peak=a.stagger?120:80
       if(age>=duration){reactions.delete(id);continue}
@@ -187,22 +232,33 @@ async function bind(ctx:Context){
     const s=active
     if(!s)return
     if(s.layer.ended||s.layer.body!==avatar.body||activity.read().hands?.id!==s.hand||!allowed()||
-      activity.read().action?.token!==s.token||s.h?.signal.aborted||e.hurt>s.start/1000)return cancel('interrupted')
+      activity.read().action?.token!==s.token||!s.done&&s.h?.signal.aborted||e.hurt>s.start/1000)return cancel('interrupted')
+    progress(s,t)
     const age=t-s.start,delta=s.yaw-p.heading,turn=Math.max(0,t-s.sampled)*Math.PI*.003
     s.sampled=t
     if(!s.done)p.heading+=Math.max(-turn,Math.min(turn,Math.atan2(Math.sin(delta),Math.cos(delta))))
     avatar.group.rotation.y=p.heading
     const write=pose(avatar,s.layer)
     shape.close(Math.min(1,age/50),bag())
-    if(s.drive===undefined){write(s.right,false,s.line,Math.min(35,age),1,bag());return}
+    const held=Math.min(660,(s.up??t)-s.down)
+    const blend=ease(age/40)
+    if(s.drive===undefined){write(s.right,false,s.line,0,1,bag(),draw(held)*blend,blend);return}
+    const peakAt=extension[s.style]
+    const strike=(ms:number,weight=1)=>{
+      // Plant during the stride, then extend from guard. Extending
+      // throughout the stride buries the fist before the sweep opens.
+      const run=s.style===4
+      const lift=run?ease(ms/100):ease(held/40)*blend
+      write(s.right,s.style===2,s.line,run?Math.max(0,(ms-225)*100/75):100*ms/peakAt,weight,bag(),draw(held)*blend,lift,run)
+    }
     const d=t-s.drive,limit=guard[s.style]
-    if(!s.done&&d>=50&&s.last<150&&d>s.last){
+    if(!s.done&&d>=peakAt-50&&s.last<peakAt+50&&d>s.last){
       const candidates=targets().filter(r=>r.actor?.person.group.visible&&!r.seat&&inReach(p,s.yaw,r)&&
         (qa?.isolated||city.clearStrike(r))).sort((a,b)=>a.id-b.id).map(r=>({
           r,test:receiver(r.actor!.person),travel:relative(r).sub(s.previous.get(r.id)??relative(r))
         }))
-      if(candidates.length||qa?.isolated&&qa.hasSurface)for(const sample of samples(s.last,d)){
-        write(s.right,s.style===2,s.line,sample,1,bag())
+      if(candidates.length||qa?.isolated&&qa.hasSurface)for(const sample of samples(s.last,d,peakAt)){
+        strike(sample)
         const patch=shape.patch(s.right)
         if(qa?.isolated&&qa.blocked(patch)){
           s.done=true;s.hit=sample;s.stop=60
@@ -226,26 +282,26 @@ async function bind(ctx:Context){
     if(!active)return
     // Keep the damage owner's existing surface sweep until layered parts
     // replace it. A material hit consumes this stroke even without a victim.
-    if(!s.done&&!qa?.isolated&&s.last<100&&d>=100&&e.swing){
-      write(s.right,s.style===2,s.line,100,1,bag())
-      const effect=city.solidStrike(avatar,s.right)
+    if(!s.done&&!qa?.isolated&&s.last<peakAt&&d>=peakAt&&e.swing){
+      strike(peakAt)
+      const effect=city.solidStrike(avatar,s.right,cause(s.style))
       if(effect&&activity.commit(s.token,{effect})){
-        s.done=true;s.hit=100;s.stop=60;e.swing.connected=true
+        s.done=true;s.hit=peakAt;s.stop=s.style===3?80:60;e.swing.connected=true
         s.h?.report('contact');s.h?.report('commit')
         const hand=avatar.bones[s.right?'HandR':'HandL'].getWorldPosition(new Vector3())
-        emit('contact',s.drive+100,{surface:'solid',stop:60,knock:sound.play(hand,'solid',s.style===2)})
-        emit('commit',s.drive+100);activity.recover(s.token);emit('recovery',s.drive+100)
+        emit('contact',s.drive+peakAt,{surface:'solid',stop:s.stop,knock:sound.play(hand,'solid',gain[s.style])})
+        emit('commit',s.drive+peakAt);activity.recover(s.token);emit('recovery',s.drive+peakAt)
       }
     }
-    if(!s.done&&d>=150){
+    if(!s.done&&d>=peakAt+50){
       s.done=true;activity.commit(s.token,{success:false});s.h?.report('miss')
-      emit('miss',s.drive+150);emit('recovery',s.drive+150)
+      emit('miss',s.drive+peakAt+50);emit('recovery',s.drive+peakAt+50)
     }
     if(!s.done)remember(s)
     s.last=d
-    const peak=s.hit??100,weight=1-ease((d-peak-s.stop)/(limit-peak-s.stop))
+    const peak=s.hit??peakAt,weight=1-ease((d-peak-s.stop)/(limit-peak-s.stop))
     shape.close(Math.min(1,age/50,Math.max(0,(limit-d)/80)),bag())
-    write(s.right,s.style===2,s.line,Math.min(peak,d),weight,bag())
+    strike(Math.min(peak,d),weight)
     if(d>=limit){
       const q=pending;pending=undefined
       end(s,s.drive+limit)
@@ -259,13 +315,21 @@ async function bind(ctx:Context){
     let ok=false
     inventoryPrimary(city,()=>{
       const {yaw,ray}=h.view
-      ok=down({h,down:now(),yaw,line:new Vector3().copy(ray)})
+      const bearing=Math.hypot(ray.x,ray.z)<1e-6?yaw:Math.atan2(-ray.x,-ray.z)
+      ok=down({h,down:now(),yaw:bearing,line:new Vector3().copy(ray)})
     })
     if(ok)ctx.hud.recordInput?.('strike')
     controls.afterAction?.()
     return ok?'pending' as const:false
   }
-  const service={version:1,qa,step,travel:reset,subscribe,primary,get active(){return !!active},
+  const service={version:1,qa,step,stride,plant,travel:reset,
+    resume(move:NonNullable<typeof city.satchels.move>,yaw:number){
+      if(!delayed||delayed.move!==move){
+        return service.tap({x:0,y:0,pad:0},yaw)
+      }
+      const i=delayed.intent;delayed=undefined
+      if(!admit(i,now()))i.h?.report('cancel','permission')
+    },subscribe,primary,get active(){return !!active},
     owns:(time:number)=>!!active||time===last/1000,
     // Crowd-compatible adapters retain their resident identity and damage key.
     registerTarget(owner:string,get:()=>Resident[]){
@@ -295,9 +359,9 @@ async function bind(ctx:Context){
       }}})]
   }
   ctx.onCleanup(resolver.register({id:'melee-punching',query,begin:primary,release,
-    cancel(h,why){if(active?.h===h||pending?.h===h)cancel(why)}}))
+    cancel(h,why){if(delayed?.intent.h===h||active?.h===h||pending?.h===h)cancel(why)}}))
   ctx.onCleanup(()=>{cancel('stop');qa?.dispose();adapters.clear();listeners.clear();if(city.melee===service)delete city.melee})
   city.melee=service
   return {service}
 }
-export default {id:'melee-punching',requires:['player-activity-state','interaction-arbitration','character-animation','damage-model','audio-system','perception'],setup:bind} satisfies Thing
+export default {id:'melee-punching',requires:['player-activity-state','interaction-arbitration','character-animation','damage-model','audio-system','perception','locomotion-gaits'],setup:bind} satisfies Thing
