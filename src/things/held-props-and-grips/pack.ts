@@ -103,6 +103,6 @@ export function bindPack(ctx:Context,s:Inventory,grips:Grips,sweep:Sweep){
       }else{model.position.fromArray(u.place.xyz);model.quaternion.fromArray(u.place.q)}
     }
   }
-  return {id,profile,haul,ready:()=>!!model,draw,
+  return {id,profile,haul,root:()=>model,ready:()=>!!model,draw,
     sample:()=>model&&avatar.body&&worn()?{unit:id,pose:webbing(avatar.body)}:undefined}
 }

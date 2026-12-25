@@ -67,6 +67,8 @@ export class Connections {
   satchels=new Satchels()
   fistsReady?:()=>boolean
   dropProp?:()=>boolean
+  propertyRequest?:(resident:number)=>string|undefined
+  looseAim?:(view:import('./things/interaction-arbitration/index.ts').View,id:string,root?:import('three').Object3D)=>import('three').Vector3|null|undefined
   propHands?:()=>import('./things/player-activity-state/index.ts').Snapshot['hands']
   reversePropReach?:()=>void
   propMotion?:(input:import('./physics.ts').Input)=>import('./physics.ts').Input
@@ -626,6 +628,7 @@ export class Connections {
     this.devices.inspecting=undefined
     const id=r.id,d=this.state.data,mem=this.state.remember(id),w=d.work
     const opening=this.crowd.hold!==id||!this.open
+    if(opening&&!line)line=this.propertyRequest?.(id)
     this.crowd.hold=id
     this.p.heading=Math.atan2(this.p.x-r.x,this.p.z-r.z)
     const greeting=this.state.reply(id)
@@ -863,9 +866,9 @@ export class Connections {
     }
     return true
   }
-  taken(b:{id:number}){
+  taken(b:{id:number,witnesses?:number[]}){
     this.state.residents?.line(b.id,'bag-taken')
-    this.state.incident('Bag taken',18,this.perception?.prepare('bag',this.satchels.move?.source,undefined,b.id)()??this.witnesses(b.id))
+    this.state.incident('Bag taken',18,b.witnesses??this.perception?.prepare('bag',this.satchels.move?.source,undefined,b.id)()??this.witnesses(b.id))
     this.notify(ref('connections.hint.name-s-satchel-t-to-drop',{name:verbatim(firstName(b.id))}))
   }
   drop(){

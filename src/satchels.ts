@@ -13,6 +13,7 @@ export class Satchels {
   count=0
   falling?:(id:number)=>boolean
   available?:(b:import('./encounters.ts').Bag)=>boolean
+  observe?:(b:import('./encounters.ts').Bag,hand:Vector3)=>()=>number[]
   fitPickup?:(source:import('./encounters.ts').Bag)=>boolean
   onDraw?:(time:number)=>void
   residentPose?:(id:number,person:Person,time:number,prepare:()=>Vector3)=>ReturnType<NonNullable<Satchels['carriedPose']>>
@@ -89,7 +90,7 @@ export class Satchels {
       bag.rotation.set(0,yaw,0)
       return bag
     }
-    let result:{id:number,returned:boolean}|undefined
+    let result:{id:number,returned:boolean,witnesses?:number[]}|undefined
     let age=0,weight=0,goal:Vector3|undefined,angle=0
     const owner=m&&crowd.selected.find(r=>r.id===m.id)
     const bag=m&&(m.source??e.bags.get(m.id))
@@ -144,9 +145,13 @@ export class Satchels {
     let other:Vector3|undefined
     if(m&&goal&&m.returned&&receiver)other=grip(receiver,weight,-.186)
     if(m&&goal&&hand){
+      let publish:(()=>number[])|undefined
       const effect=()=>{
-        if(!m.returned)return !!bag&&e.bags.get(m.id)===bag&&!this.falling?.(m.id)&&
-          (!this.fitPickup||this.fitPickup(bag))&&e.pickup(p,bag)
+        if(!m.returned){
+          if(!bag||e.bags.get(m.id)!==bag||this.falling?.(m.id)||this.fitPickup?.(bag)===false)return false
+          publish=this.observe?.(bag,hand)
+          return e.pickup(p,bag)
+        }
         if(!other||other.distanceTo(goal.clone().add(new Vector3(-.186*Math.sin(angle),0,-.186*Math.cos(angle))))>=.055)return false
         if(e.property&&(!owner||!e.property('return',{id:m.id,x:owner.x,y:owner.y,z:owner.z,angle:owner.a})))return false
         e.carrying=undefined
@@ -157,7 +162,7 @@ export class Satchels {
         // Keep the receiver's original wrist on the handoff strap through
         // the arm's return and the half-second chase-camera recovery.
         if(m.returned)this.recovery={id:m.id,until:m.start+1.12+.50}
-        result={id:m.id,returned:m.returned}
+        result={id:m.id,returned:m.returned,witnesses:publish?.()}
       }
     }
     const hold=(id:number,person:Person,wrist:Vector3,k=0,reverse=false,resident?:typeof fitted)=>{

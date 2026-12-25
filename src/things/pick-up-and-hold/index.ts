@@ -1,3 +1,7 @@
+import {custody,observe,type Prepare} from './custody.ts'
+import type {Perception} from '../perception/index.ts'
+import type {Residents} from '../resident-model/index.ts'
+import type {Bag} from '../../encounters.ts'
 import {Box3,Matrix4 as M,Object3D,Vector3 as V} from 'three'
 import {landing,lapRise,obstructed,required} from './carry.ts'
 import type {ActionPoint} from '../../actions.ts'
@@ -22,19 +26,21 @@ export type Source={
   id:string,generation:number,root:Object3D,promptText:Parameters<typeof action>[2],profile:Profile,
   support:{top:number,kind:'ground'|'table'|'shelf'},revision:()=>number,available:()=>boolean,
   blocked:(box:Box3)=>boolean,arm:(a:V,b:V,r:number)=>boolean,
-  inventory?:Inventory,residual?:(side:"L"|"R")=>number
+  issuer?:string,inventory?:Inventory,residual?:(side:"L"|"R")=>number
 }
 type Event={type:string,time:number,id:string,sequence:number,token:string,reason:string,generation:number,pose:readonly number[]}
-type Move={hands:1|2,offset:number,r:Source,start:number,heading:number,feet:V,token:string,layer:Layer,handle:Handle,
-  source:M,goal:M,request:Request,key:string,done:boolean,finished:boolean,reverse?:number,miss?:boolean}
+type Move={hands:1|2,offset:number,r:Source,start:number,heading:number,feet:V,token:string,layer:Layer,handle?:Handle,
+  source:M,goal:M,request?:Request,key:string,done:boolean,finished:boolean,reverse?:number,miss?:boolean}
 const load=(id:string,hands:1|2)=>({owner,id,hands,kind:'prop' as const})
 export class Pickup {
   readonly version=1
+  private bagMesh?:Object3D
   private index=new LocalIndex<Source>()
   private sources=new Map<string,Source>()
   private revisions=new Map<string,number>()
   private listeners=new Set<(e:Event)=>void>()
   private seq=0
+  toggle!:(enabled:boolean)=>void
   private move?:Move
   private flights=new Map<Source,{start:number,route:NonNullable<ReturnType<typeof landing>>}>()
   private refusal=''
@@ -43,14 +49,55 @@ export class Pickup {
   private inventory:Inventory
   private world:ReturnType<typeof sceneSweep>
   lastFit?:{status:string,position:number,angle:number,gap:number,bend:number}
+  prepare:Prepare
+  private noticed=new Map<string,()=>boolean>()
+  private minute:()=>number
+  assisted=false
+  bagAim(view:View,b:Bag){
+    const model=this.ctx.city.satchels.model
+    if(this.assisted)return
+    if(!model)return null
+    const root=this.bagMesh??=model.clone()
+    root.position.set(b.x,b.y+.009,b.z);root.rotation.set(0,b.angle,0)
+    return hit(view,[{id:String(b.id),root}])?.aim??null
+  }
   constructor(private ctx:Context){
+    const perception=ctx.get<Perception>('perception'),people=ctx.get<Residents>('resident-model')
+    this.minute=()=>people.minute()
+    // Only an identified owner can object. Use the next ordinary conversation
+    // so the reaction cannot interrupt medical care, combat or another speaker.
+    ctx.city.propertyRequest=n=>{
+      const who=people.resolve('city',n)
+      if(!who)return
+      const held=this.noticed.get(who)
+      this.noticed.delete(who)
+      if(held?.())return 'That’s mine. Can I have it back?'
+    }
+    ctx.onCleanup(()=>{delete ctx.city.propertyRequest})
+    this.prepare=(sample,t)=>perception.prepare(sample,undefined,t)
+    ctx.city.looseAim=(view,id,root)=>this.assisted?undefined:
+      root?.visible?hit(view,[{id,root}])?.aim??null:null
+    ctx.onCleanup(()=>{delete ctx.city.looseAim})
+    const bags=ctx.city.satchels
+    bags.observe=(b,hand)=>{
+      const who=people.resolve('city',b.id)!
+      return observe(ctx,this.prepare,hand,new V(b.x,b.y+.2,b.z),who,b.id,
+        ()=>this.noticed.set(who,()=>ctx.people.encounters.carrying===b.id))
+    }
+    ctx.onCleanup(()=>{delete bags.observe})
     this.inventory=ctx.get('inventory-and-ownership')
     this.activity=ctx.get('player-activity-state')
     this.world=sceneSweep(ctx)
     ctx.onCleanup(this.activity.register(owner,{pickup:1,use:1,throw:0,drop:0}))
     const resolver=ctx.get<ReturnType<typeof createResolver>>('interaction-arbitration')
-    ctx.onCleanup(resolver.register({id:owner,query:v=>this.candidate(v),
-      begin:(h,o)=>this.begin(o.id,h),cancel:(h,c)=>{if(this.move?.handle===h)this.cancel(this.move.token,c)}}))
+    let unregister:(()=>void)|undefined
+    this.toggle=enabled=>{
+      if(!enabled){unregister?.();unregister=undefined;return}
+      unregister??=resolver.register({id:owner,query:v=>this.candidate(v),
+      begin:(h,o)=>this.begin(o.id,h),cancel:(h,c)=>{if(this.move?.handle===h)this.cancel(this.move.token,c)}})
+    }
+    this.toggle(true)
+    ctx.onCleanup(()=>this.toggle(false))
     ctx.onCleanup(()=>{this.reset();this.listeners.clear()})
   }
   private graph(r:Source){return r.inventory??this.inventory}
@@ -68,6 +115,7 @@ export class Pickup {
       this.sources.set(r.id,r)
       this.index.put(r,point(r.root.matrixWorld),1.6+bounds(r.profile,r.root.matrixWorld).getSize(new V()).length())
       this.emit('ready',r)
+      this.restore(r)
     }
     return ()=>{
       for(const r of records)if(this.sources.get(r.id)===r){
@@ -75,6 +123,22 @@ export class Pickup {
         this.flights.delete(r);this.sources.delete(r.id);this.index.remove(r);this.emit('unavailable',r)
       }
     }
+  }
+  // The issuer restores the root. Rebuild just its animation layer without
+  // entering Activity.commit or sending another observation on reload.
+  private restore(r:Source){
+    const unit=this.graph(r).get(r.id),{player:p,avatar}=this.ctx,h=avatar.body
+    if(this.move||!h||h.controlled||!r.profile.minimum||!unit||unit.holder!==actor||unit.grip!==r.profile.minimum||
+      !('actor' in unit.place)||unit.place.slot!=='right')return
+    const hands=r.profile.minimum,token='restore/'+r.id+'/'+unit.revision
+    const layer=playLayer(h,{kind:'held',token,start:p.elapsed,rate:1,loop:true,
+      mask:hands===2?{...masks.R,...masks.L}:masks.R,clip:{duration:1}})
+    if(!layer.accepted)return
+    const source=r.root.matrixWorld.clone()
+    this.move={hands,offset:0,r,start:p.elapsed-1.12,heading:p.heading,feet:new V(p.x,p.y,p.z),token,
+      layer:layer.layer,source,goal:source,key:this.key(r),done:true,finished:true}
+    this.activity.sync(owner,{hands:load(r.id,hands)})
+    this.emit('attach',r,'restored')
   }
   ready(id:string){return this.sources.get(id)?.available()}
   subscribe(filter:Partial<Pick<Event,'id'|'type'|'token'>>,fn:(e:Event)=>void){
@@ -101,7 +165,9 @@ export class Pickup {
   }
   candidate(v:View){
     if(this.move||this.ctx.controls.arbitration?.qa?.isolated)return []
-    const pick=hit(v,this.index.near(v.feet).filter(r=>this.local(r)))
+    const local=this.index.near(v.feet)
+    if(!local.length)return []
+    const pick=hit(v,local.filter(r=>this.local(r)))
     if(!pick)return []
     const {id,aim}=pick,r=this.sources.get(id)!,base=point(r.root.matrixWorld).setY(r.support.top)
     const ground=r.support.kind==='ground'
@@ -133,8 +199,9 @@ export class Pickup {
     const goal=new M().makeTranslation(p.x,0,p.z).multiply(rotation).multiply(new M().makeTranslation(-p.x,0,-p.z))
       .multiply(transport(h,r.profile,'R'))
     if(!this.path(r,source,goal)){this.refusal='Blocked exit';return}
-    const request:Request={actor,producer:owner,serial:graph.serial(owner),minute:Math.floor(this.ctx.clock.current().minute),
-      expected:{[id]:unit.revision},changes:[{kind:'hold',id,holder:null}]}
+    const producer=r.issuer??owner
+    const request=custody(unit,producer,graph.serial(producer),this.minute())
+    if(!request)return
     const preview=graph.preview(request)
     if(preview.status!=='valid'||!('actor' in preview.after[id])||preview.after[id].slot!=='right')return
     request.expected=preview.expected
@@ -159,10 +226,10 @@ export class Pickup {
     m.reverse=this.ctx.player.elapsed
     m.miss=reason==='miss'
     if(m.miss){
-      m.handle.report('miss',reason)
+      m.handle?.report('miss',reason)
       this.activity.recover(token)
     }else{
-      m.handle.report('cancel',reason)
+      m.handle?.report('cancel',reason)
       this.activity.cancel(token,reason)
     }
     this.emit(m.miss?'miss':'cancel',m.r,reason)
@@ -175,7 +242,7 @@ export class Pickup {
     stopLayer(m.layer,'reset',this.ctx.player.elapsed)
     if(m.miss)this.activity.finish(m.token)
     if(m.done){this.activity.finish(m.token);this.activity.sync(owner,{hands:null})}
-    if(!m.finished&&(m.done||m.miss))m.handle.report('finish')
+    if(!m.finished&&(m.done||m.miss))m.handle?.report('finish')
   }
   slice(dt:number){
     const m=this.move
@@ -192,7 +259,7 @@ export class Pickup {
     const m=this.move
     if(!m?.finished||!m.done)return false
     const graph=this.graph(m.r)
-    if(graph.selection(actor)!==m.r.id)return false
+    if(graph.get(m.r.id)?.loss||graph.selection(actor)!==m.r.id)return false
     graph.dispatch(actor,()=>{})
     return true
   }
@@ -221,8 +288,8 @@ export class Pickup {
       this.ctx.city.notify(fixed('connections.notice.move-to-a-clear-spot'))
       this.emit('refusal',r,'blocked drop');return false
     }
-    const graph=this.graph(r),id=r.id
-    const req:Request={actor,producer:owner,serial:graph.serial(owner),minute:Math.floor(this.ctx.clock.current().minute),
+    const graph=this.graph(r),id=r.id,producer=r.issuer??owner
+    const req:Request={actor,producer,serial:graph.serial(producer),minute:this.minute(),
       expected:{[id]:graph.get(id)!.revision},changes:[{kind:'drop',id,holder:actor,place:{...space(this.ctx),
         anchor:id,xyz:point(route.end).toArray(),q:rotation(route.end).toArray()}}]}
     const preview=graph.preview(req)
@@ -251,13 +318,20 @@ export class Pickup {
     const m=this.move
     if(!m)return
     const {avatar,player:p,city}=this.ctx,h=avatar.body,r=m.r,t=p.elapsed,age=t-m.start
+    if(m.done){
+      const current=this.graph(r).get(r.id)
+      if(current?.holder!==actor||current.grip!==m.hands)return this.reset()
+      if(h&&!h.controlled&&!h.released&&(h!==m.layer.body||m.layer.ended)){
+        this.reset();this.restore(r);return
+      }
+    }
     if(!h||h!==m.layer.body||h.controlled||h.released)return this.reset()
     r.root.updateWorldMatrix(true,true)
     if(!m.done&&m.reverse===undefined&&(m.layer.ended||!p.grounded||city.open||city.out||this.activity.read().action?.token!==m.token||
       m.feet.distanceTo(new V(p.x,p.y,p.z))>.06||!this.local(r)||m.key!==this.key(r)||!this.path(r,m.source,m.goal)))
       this.cancel(m.token,'interrupted')
     if(m.reverse!==undefined&&t-m.reverse>=.1-1e-9){
-      if(m.miss){m.handle.report('finish');m.finished=true}
+      if(m.miss){m.handle?.report('finish');m.finished=true}
       this.emit('finish',r);return this.reset()
     }
     const a=point(m.source),weight=smoothWeight(((m.reverse??t)-m.start-.19)/.39)*
@@ -322,20 +396,26 @@ export class Pickup {
     if(!m.done&&age>=.58-1e-9){
       if(this.fits.some(f=>f.status!=='fit'||!withinFit(f.position,f.angle)||f.gap<-.002))return this.cancel(m.token,'miss')
       if(!this.path(r,m.source,goal))return this.cancel(m.token,'blocked')
+      const unit=this.graph(r).get(r.id)!,q=m.request!
+      const current=custody(unit,q.producer,q.serial,this.minute())
+      if(!current||current.changes[0].kind!==q.changes[0].kind)return this.cancel(m.token,'permission')
+      q.minute=current.minute
+      const publish=q.changes[0].kind==='take'?observe(this.ctx,this.prepare,point(targets[0].target),point(world),unit.owner,undefined,
+        ()=>this.noticed.set(unit.owner,()=>this.held(actor)?.id===unit.id)):undefined
       this.emit('fit',r)
-      if(!m.handle.report('contact'))return this.cancel(m.token,'permission')
+      if(!m.handle?.report('contact'))return this.cancel(m.token,'permission')
       this.emit('contact',r)
       if(!this.activity.commit(m.token,{hands:load(r.id,m.hands),effect:()=>!this.activity.read().hands&&
-        this.graph(r).commit(m.request).status==='committed'}))return this.cancel(m.token,'issuer')
+        this.graph(r).commit(q).status==='committed'}))return this.cancel(m.token,'issuer')
       m.done=true
-      m.handle.report('commit')
-      this.emit('commit',r);this.emit('attach',r)
+      m.handle?.report('commit')
+      this.emit('commit',r);this.emit('attach',r);publish?.()
     }
     if(m.done){
       this.place(r,attached)
       if(!m.finished&&age>=1.12-1e-9){
         m.finished=true
-        this.activity.recover(m.token);this.activity.finish(m.token);m.handle.report('finish');this.emit('finish',r)
+        this.activity.recover(m.token);this.activity.finish(m.token);m.handle?.report('finish');this.emit('finish',r)
       }
     }
   }

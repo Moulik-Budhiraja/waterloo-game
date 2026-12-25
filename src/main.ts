@@ -559,8 +559,13 @@ async function start(){
       return [actionOffer('outing','use',label,200,()=>picnic.act(),{revision:account.picnic?.revision??0,intent:'use',context:{owner:'picnic'},
         space:space({x,y:phys.height(x,z),z},1.25,.5,.92)})]
     },
-    satchel:()=>ordinary()?city.bags().map(b=>actionOffer(String(b.id),'pickup',fixed('interaction.bag.pickup'),190,()=>city.pickup(b.id),
-      {space:space(b,1.6,.65,.22),intent:'pickup',context:{owner:'bag',target:String(b.id)}})):[],
+    satchel:v=>ordinary()?city.bags().flatMap(b=>{
+      const aim=pickups.get(city)?.bagAim(v,b)
+      if(aim===null)return []
+      return [actionOffer(String(b.id),'pickup',fixed('interaction.bag.pickup'),190,()=>city.pickup(b.id),
+        {space:space(b,1.6,.65,.22,aim?0:.484,aim),directOnly:!!aim,revision:[b.x,b.y,b.z,b.angle].join('/'),
+          intent:'pickup',context:{owner:'bag',target:String(b.id)}})]
+    }):[],
     vehicle:()=>{
       if(cycles.enabled()&&cycles.near()===0){
         const riding=cycles.mounted,brake=cycles.speed>.55
@@ -1053,9 +1058,9 @@ async function start(){
     cycles.resetPose()
     // A door reach owns the contact pose before the hinge decision.
     // Ordinary gait instead consumes this frame's solved motion below.
-    // A satchel reversal needs the posed wrist before it can release a
-    // buffered punch. Reposing after the solver would erase that reach.
-    const poseAfterSolve=controller?.pending&&!door?.reaching&&!transfer
+    // Satchel contact and reversal need the posed wrist before a buffered
+    // punch. Reposing after the solver also erases the free-arm carry.
+    const poseAfterSolve=controller?.pending&&!door?.reaching&&!transfer&&crowd.encounters.carrying===undefined
     if(!poseAfterSolve)life.pose(p,avatar,phys,chase)
     if(placedView)chase.tick(dt,p,phys,true,false)
     fleet.handoff()
@@ -1255,7 +1260,8 @@ async function start(){
     const a=controls.activity
     if(!a)return
     const initial=!document.body.classList.contains('ready')
-    const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:a.read().hands?.kind==='satchel'?'keep':a.read().hands?.kind==='food'?'stow':undefined})
+    const kind=a.read().hands?.kind
+    const token=initial?undefined:a.begin('travel',{owner:'map',target:q.x+'/'+q.z,keep:kind==='satchel'||kind==='prop'?'keep':kind==='food'?'stow':undefined})
     if(!initial&&!token)return
     journey=token
     const flight=new AbortController()

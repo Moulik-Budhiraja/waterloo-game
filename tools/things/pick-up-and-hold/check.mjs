@@ -1,5 +1,6 @@
+import {live} from './live.mjs'
 // From source with Node 24. Supply a new output directory outside source.
-// Run from source with milestone 1 and an absolute evidence directory.
+// Pass milestone 1, 2 or 3 and an absolute evidence directory.
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -10,7 +11,7 @@ import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
 
 const milestone=Number(process.argv[2])
-assert.ok([1,2].includes(milestone))
+assert.ok([1,2,3].includes(milestone))
 const out=resolve(process.argv[3])
 mkdirSync(out,{recursive:true})
 assert(!(realpathSync(out)+sep).startsWith(realpathSync('.')+sep))
@@ -24,7 +25,7 @@ await withViewBuild(out,async root=>{
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({executablePath:chromium.executablePath(),headless:true,
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const hasTouch of milestone===2?[false]:[false,true]){
+    for(const hasTouch of milestone>=2?[milestone===3&&/[po]/.test(process.env.PICKUP_CASES??'')]:[false,true]){
     const page=await browser.newPage({viewport:{width:960,height:540},hasTouch,deviceScaleFactor:1,
       locale:'en-CA',timezoneId:'America/Toronto'})
     page.on('pageerror',e=>{console.error(e);errors.push(e.message)})
@@ -54,7 +55,7 @@ await withViewBuild(out,async root=>{
       walk.chase.distance=2.7
       if(!await walk.go(37.20973230972723,42.02292282666313,-Math.PI/2,.6))throw Error('Travel failed')
     })
-    const qa=(name,arg)=>page.evaluate(([n,a])=>walk.pickupQA[n](a),[name,arg])
+    const qa=(name,...args)=>page.evaluate(([n,...a])=>walk.pickupQA[n](...a),[name,...args])
     async function view(label){
       if(label.endsWith('-carry-sat')){
         await qa('capture','close')
@@ -68,6 +69,21 @@ await withViewBuild(out,async root=>{
         await qa('capture',wide)
         await page.screenshot({path:resolve(out,label+(wide?'-wide':'')+'.jpg')})
       }
+    }
+    if(milestone===3){
+      const failures=[]
+      for(const part of (process.env.PICKUP_CASES??'8567s').split(',')){
+        try{await live(page,out,records,qa,view,part)}
+        catch(error){
+          failures.push(error);console.error(part,error)
+          await page.evaluate(()=>localStorage.clear())
+          await page.reload()
+          await page.waitForFunction(()=>window.walk?.things.ready&&walk.pickupQA&&walk.avatar.body&&walk.city.satchels.model&&document.body.classList.contains('ready'))
+        }
+      }
+      await page.close()
+      if(failures.length)throw failures[0]
+      continue
     }
     let label
     const mark=async(t,name)=>{
@@ -316,3 +332,7 @@ await withViewBuild(out,async root=>{
     writeFileSync(resolve(out,'trace.json'),JSON.stringify({records,errors},null,2))
   }
 })
+if(milestone===3&&!process.env.PICKUP_CASES){
+  const counter=spawn(process.execPath,['tools/things/pick-up-and-hold/orders.mjs',resolve(out,'orders')],{stdio:'inherit'})
+  assert.equal((await once(counter,'exit'))[0],0)
+}

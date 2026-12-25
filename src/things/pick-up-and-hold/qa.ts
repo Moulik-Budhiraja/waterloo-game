@@ -1,3 +1,8 @@
+import {action,adapter} from '../interaction-arbitration/live.ts'
+import {coverage} from './coverage.ts'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import type {Residents} from '../resident-model/index.ts'
+import type {Perception} from '../perception/index.ts'
 import {evaluate} from '../character-animation/base.ts'
 import {Box3,BoxGeometry,Mesh,MeshStandardMaterial,Ray,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
@@ -62,7 +67,9 @@ export function fixture(ctx:Context,service:Pickup){
     }
   }
   function stage(name:string){
-    const variant=name,bag=name==='bag',ground=name==='ground'||bag,ordinary=name==='ordinary'||name==='natural'
+    const foreign=['taking','permitted','lost'].includes(name),variant=name
+    if(foreign)name='coffee'
+    const bag=name==='bag',ground=name==='ground'||bag,ordinary=name==='ordinary'||name==='natural'
     if(['heavy','large','fixed','occupied','natural'].includes(name))name='box'
     if(ground&&!bag)name='coffee'
     if(variant==='ordinary')name='phone'
@@ -86,7 +93,7 @@ export function fixture(ctx:Context,service:Pickup){
     graph=createInventory()
     const issuer='pickup-qa'
     id=itemId(issuer,kind)
-    const units:Batch['units']=[{key:kind,owner:'player',def:{...bag?profiles.satchel:{kind,size,mass},
+    const units:Batch['units']=[{key:kind,owner:foreign?residents.resolve('city',100064)!:'player',permitted:variant==='permitted'?['player']:[],def:{...bag?profiles.satchel:{kind,size,mass},
       hands:paired?2:1,use:issuer,fixed:variant==='fixed'},
       place:{...space(ctx),anchor:'fixture',xyz:root.position.toArray(),q:root.quaternion.toArray()}}]
     if(variant==='large')units[0].def.size=[1201,220,240]
@@ -94,9 +101,14 @@ export function fixture(ctx:Context,service:Pickup){
     if(bag||variant==='occupied')units.push({key:'inside',owner:'player',def:profiles.wallet,
       place:bag?{parent:id,slot:'main'}:{actor:'player',slot:'left'}})
     graph.register(issuer,1,{units})
+    if(variant==='lost'){
+      const req={actor:units[0].owner,producer:issuer,serial:1,minute:0,expected:{},changes:[{id,kind:'lose' as const,case:'lost',location:'table'}]}
+      const plan=graph.preview(req)
+      if(plan.status!=='valid'||graph.commit({...req,expected:plan.expected}).status!=='committed')throw Error('loss')
+    }
     graph.bindUse(issuer,unit=>{if(unit===id)uses++})
     start=p.elapsed
-    remove=service.register(issuer,++gen,[{id,generation:gen,inventory:graph,profile,root,promptText:'Pick up '+kind,
+    remove=service.register(issuer,++gen,[{id,generation:gen,inventory:graph,issuer,profile,root,promptText:'Pick up '+kind,
       support:{top,kind:ground?'ground':shelf?'shelf':'table'},available:()=>allowed,revision:()=>revision,residual:side=>left&&side==="R"?0:fault,
       blocked:b=>!!panel?.intersectsBox(b),arm:(a,b,r)=>{
         if(!panel)return false
@@ -115,7 +127,7 @@ export function fixture(ctx:Context,service:Pickup){
   }
   function trace(){
     const u=graph.get(id)
-    return {kind,uses,strike:ctx.city.strike,seat:!!ctx.city.life.seat,running:p.running,speed:p.speed,arm:ctx.avatar.bones.ArmL.quaternion.toArray(),
+    return {kind,uses,thefts:u?.thefts,loss:u?.loss,owner:u?.owner,sight,strike:ctx.city.strike,seat:!!ctx.city.life.seat,running:p.running,speed:p.speed,arm:ctx.avatar.bones.ArmL.quaternion.toArray(),
       fits:service.fits,gross:u?.gross,held:graph.held('player').map(v=>[v.id,v.grip]),time:p.elapsed-start,events:[...events],fit:service.lastFit,pose:root?.matrixWorld.toArray(),feet:[p.x,p.y,p.z],
       revision:u?.revision,place:u?.place,grip:u?.grip,selection:graph.selection('player'),hands:ctx.controls.activity?.read().hands,
       winner:ctx.controls.arbitration?.service.current().interact?.key,action:ctx.controls.activity?.read().action}
@@ -153,13 +165,98 @@ export function fixture(ctx:Context,service:Pickup){
         camera.position.copy(root.position).add(new V(.75,.51,-.74))
         camera.lookAt(root.position.clone().add(new V(-.04,.045,.03)))
         camera.fov=42;camera.updateProjectionMatrix();camera.updateMatrixWorld()
-      }else if(wide){camera.position.set(39,11,46);camera.lookAt(36.57,6,40.78);camera.fov=55;camera.updateProjectionMatrix();camera.updateMatrixWorld()}
+      }else if(wide){
+        if(space(ctx).city==='Kitchener'){
+          camera.position.set(p.x+2.43,p.y+5.4,p.z+5.22);camera.lookAt(p.x,p.y+.4,p.z)
+        }else{camera.position.set(39,11,46);camera.lookAt(36.57,6,40.78)}
+        camera.fov=55;camera.updateProjectionMatrix();camera.updateMatrixWorld()
+      }
       game().render()
       return ctx.scene.uuid
     }finally{camera.copy(old);camera.updateMatrixWorld()}
   }
-  return {gait,focus,reset,stage,aim,actors:()=>ctx.people.selected.map(a=>a.id),obstacle,permission:(v:boolean)=>{allowed=v;revision++},
-    interrupt:()=>service.input(true),clock:()=>p.elapsed-start,advanceTo,trace,capture,dispose:()=>{reset();off()},
+  const residents=ctx.get<Residents>('resident-model')
+  let sight:unknown
+  const original=service.prepare
+  let removeScene:(()=>void)|undefined
+  function witness(mode:string){
+    sight=undefined;removeScene?.();service.prepare=original
+    if(mode==='live')return
+    const test=ctx.get<Perception>('perception'),world='pickup-court',who=residents.resolve('city',100065)!
+    removeScene=test.registerScene(e=>e.world!==world?undefined:({light:()=>1,hits:()=>mode==='glass'||mode==='wall'?[{id:'pane',kind:mode==='glass'?'clear':'wall'}]:[]}))
+    service.prepare=(sample,t)=>{
+      const face=sample.points.find(v=>v.role==='face')!
+      face.mask=mode==='masked'
+      const receipt=test.prepare({...sample,world},new Map(mode==='none'?[]:[[who,{world,x:p.x,y:p.y,z:p.z-2.5,
+        yaw:mode==='away'?0:Math.PI,unconscious:mode==='down'}]]),t)
+      receipt.numbers.set(who,100065)
+      const commit=receipt.commit
+      receipt.commit=()=>{
+        const ok=commit(),v=receipt.facts.get(who)?.visible
+        sight={ok,duplicate:commit(),transfer:v?.action==='transfer',face:!!v?.points.some(v=>v.role==='face')}
+        return ok
+      }
+      return receipt
+    }
+  }
+  async function skin(path:string){
+    reset()
+    const model=(await new GLTFLoader().loadAsync('/'+path)).scene,a=ctx.avatar
+    ctx.signal.throwIfAborted()
+    const helmet=a.bones.Head.getObjectByName('PlayerHelmet')
+    const generation=a.body!.generation+1
+    a.releaseRig();a.model.removeFromParent();a.model=model;a.group.add(model)
+    model.traverse(o=>{if(o instanceof Mesh){o.material=a.material;o.castShadow=true;o.receiveShadow=true}})
+    a.body=await a.bindings.bindBody('student',generation,model,37,ctx.signal)
+    Object.assign(a.bones,a.body.bones)
+    if(helmet)a.bones.Head.add(helmet)
+    game().update(0,true)
+  }
+  function cost(n:number){
+    service.toggle(n>=0)
+    if(!n||n<0)return
+    reset()
+    const issuer='remote',rows=Array.from({length:n},(_,i)=>({key:String(i),owner:'player',def:profiles.phone,
+      place:{...space(ctx),anchor:String(i),xyz:[p.x+120,p.y,p.z] as Point,q:[0,0,0,1]}}))
+    graph=createInventory();graph.register(issuer,1,{units:rows})
+    const mesh=ctx.city.life.hands.model('coffee').clone()
+    mesh.position.set(p.x+120,p.y,p.z)
+    remove=service.register(issuer,++gen,rows.map(({key})=>({id:itemId(issuer,key),root:mesh,inventory:graph,generation:gen,
+      profile:defaults[1],promptText:'Remote',support:{kind:'table',top:p.y-.072},available:()=>{throw Error('remote visit')},
+      revision:()=>1,blocked:()=>false,arm:()=>false})))
+  }
+  function bag(stage:boolean,calibrate=true){
+    const e=ctx.people.encounters,bags=ctx.city.satchels,id=100064
+    if(stage){
+      const b={id,x:p.x+.25101321,y:ctx.physics.height(p.x+.25101321,p.z-.5),z:p.z-.5,angle:Math.PI/2}
+      if(!e.property?.('drop',b))throw Error('No resident drop')
+      e.bags.set(id,b);bags.last.delete(id);bags.air.delete(id)
+    }
+    const b=e.bags.get(id)!
+    kind='bag';root=bags.model!.clone()
+    root.position.set(b.x,b.y+.18,b.z)
+    p.heading=-Math.PI/2;if(calibrate)aim()
+    return trace()
+  }
+  // Re-expose the original immediate service edge for the migration replay.
+  // Modern cooler and physical panel offers remain in the ordinary game.
+  let retireCounter:(()=>void)|undefined
+  function legacyCounter(){
+    retireCounter?.()
+    const r=ctx.rooms.active,life=ctx.city.life
+    if(!r)return
+    const q=[...new Set([...r.activity.points.cells.values()].flat())].filter(v=>v.product==='drink')
+      .sort((a,b)=>Math.hypot(a.x-p.x,a.z-p.z)-Math.hypot(b.x-p.x,b.z-p.z))[0]
+    if(!q)return
+    const w=(window as unknown as {walk:{chase:import('../../camera.ts').Chase,site:import('../../actions.ts').Activity}}).walk
+    retireCounter=ctx.controls.arbitration!.service.register(adapter('original-counter',()=>{
+      if(r!==ctx.rooms.active||life.product||life.motion||Math.hypot(q.x-p.x,q.z-p.z)>q.radius)return []
+      return [action('drink','serve',q.label,240,()=>life.execute(p,w.chase,ctx.rooms,w.site,ctx.people,ctx.sound,
+        {...q,point:q,order:true}),{intent:'use',context:{owner:'life',hands:1}})]
+    },()=>ctx.controls.afterAction?.()))
+  }
+  return {coverage:()=>coverage(ctx),legacyCounter,bag,skin,cost,witness,assisted:(v:boolean)=>service.assisted=v,gait,focus,reset,stage,aim,actors:()=>ctx.people.selected.map(a=>a.id),obstacle,permission:(v:boolean)=>{allowed=v;revision++},
+    interrupt:()=>service.input(true),clock:()=>p.elapsed-start,advanceTo,trace,capture,dispose:()=>{reset();retireCounter?.();removeScene?.();off()},
     simulateFailure:(why:string)=>{
       if(why==='left'){left=true;fault=.006}
       if(why==='miss')fault=.006

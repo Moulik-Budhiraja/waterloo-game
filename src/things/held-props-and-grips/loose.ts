@@ -106,17 +106,19 @@ export function bindLoose(ctx:Context,inventory:Inventory,grips:Grips,sweep:Swee
       source:source.m,goal:transport(h,profile,'R'),handle,done:false}
     return 'pending' as const
   }
-  ctx.onCleanup(resolver.register({id:owner,query(){
+  ctx.onCleanup(resolver.register({id:owner,query(view){
     if(move||ctx.controls.arbitration?.qa?.isolated)return []
     return [...objects.keys(),...pack.ready()?[pack.id]:[]].flatMap(id=>{
       const hit=loose(id)
       if(!hit)return []
       const order=orders.dropped(id)
       if(order?!!city.state.data.item:id!==pack.id&&!city.devices.mobile)return []
+      const aim=city.looseAim?.(view,id,id===pack.id?pack.root():objects.get(id))
+      if(aim===null)return []
       const label=id===pack.id?fixed('interaction.pack.pickup'):order?
         fixed('interaction.food.pickup'):fixed('device-services.choice.pick-up-phone')
       return [action(id,'pickup',label,190,h=>begin(id,h),{
-        revision:hit.revision,intent:'pickup',context:{owner,target:id},space:target(hit.v,order?1.20:1.60,.65,.22)})]
+        revision:hit.revision,intent:'pickup',context:{owner,target:id},directOnly:!!aim,space:target(hit.v,order?1.20:1.60,.65,.22,aim?0:.484,aim)})]
     })
   },begin:(handle,o)=>begin(o.id,handle),cancel:(_h,cause)=>finish(cause)}))
   city.propHands=()=>{
