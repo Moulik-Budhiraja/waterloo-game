@@ -3,24 +3,27 @@ import type {SaveState} from '../save-state/service.ts'
 import type {Row,prices} from '../economy/prices.ts'
 import {roadRow,immutable} from '../vehicle-framework/models.ts'
 import {identity,placements} from '../vehicle-framework/index.ts'
-import {build,digestOf,legacy,positive,seller,source,type Model,type Bundle} from './data.ts'
+import {build,digestOf,legacy,positive,seller,source,type Model} from './data.ts'
+import {currentDigest} from './current.ts'
+import {fleet,type Release,type Entry} from './fleet.ts'
+import {unit,choose,fraction,scale,add} from './exact.ts'
 import {digest} from './digest.ts'
 
 type Pointer={release:number,digest:string}
 type Ref={id:string,revision:number,release?:number}
-type Filter=Partial<Pick<Model,'class'|'segment'|'family'|'make'|'grade'|'body'|'fuel'|'duty'|'installed'|'year'>> &
+type Filter=Partial<Pick<Entry,'class'|'segment'|'family'|'make'|'grade'|'body'|'fuel'|'duty'|'installed'|'year'>> &
   {release?:number,equipment?:string}
 type Market=Pick<ReturnType<typeof prices>,'registerPrices'|'price'>
-export type Stage={release:number,rows:Model[],digest:string}
+export type Stage={release:number,rows:Model[],digest:string,expand?:()=>Release}
 const fields=['class','segment','family','make','grade','body','fuel','duty','installed','year','release','equipment']
 function accepts(value:unknown):value is Pointer{
   const p=value as Pointer
   return !!p&&Object.keys(p).length===2&&positive(p.release)&&typeof p.digest==='string'&&/^[a-f0-9]{64}$/.test(p.digest)
 }
-function index(bundle:Bundle,digest:string){
+function index(bundle:Release,digest:string){
   const models=new Map(bundle.rows.map(r=>[r.id+'/'+r.revision,r]))
-  const aliases=new Map<string,Model>()
-  const bindings=new Map<Model,ReturnType<typeof roadRow>>()
+  const aliases=new Map<string,Entry>()
+  const bindings=new Map<Entry,ReturnType<typeof roadRow>>()
   for(const row of bundle.rows)if(row.installed)bindings.set(row,immutable(roadRow(row.host==='utility'?1:0)))
   for(const p of placements){
     const row=models.get('legacy-'+p.model+(p.body?'-electric':'-worn')+'/1')
@@ -41,10 +44,10 @@ export function descriptor(load:()=>Promise<Stage[]>,publish?:(ctx:Context,api:V
       try{
         for(const stage of await load()){
           active()
-          const bundle=build(stage.release,stage.rows)
+          const bundle=stage.expand?.()??build(stage.release,stage.rows)
           const hash=await digestOf(bundle)
           active()
-          if(hash!==stage.digest||releases.has(stage.release))throw Error(seller+' release '+stage.release+' digest')
+          if(bundle.release!==stage.release||hash!==stage.digest||releases.has(stage.release))throw Error(seller+' release '+stage.release+' digest')
           releases.set(stage.release,index(bundle,hash))
         }
       }catch(error){active();failure=String(error)}
@@ -63,7 +66,8 @@ export function descriptor(load:()=>Promise<Stage[]>,publish?:(ctx:Context,api:V
       return selected?{service,save:()=>selected.pointer}:{service}
     }}
 }
-export const bundled=async()=>[{release:1,rows:legacy(),digest}]
+export const bundled=async():Promise<Stage[]>=>[{release:1,rows:legacy(),digest},
+  {release:2,rows:[],digest:currentDigest,expand:fleet}]
 type Tables=Map<number,ReturnType<typeof index>>
 function reader(active:()=>void,tables:Tables,view:ReturnType<typeof index>|undefined,reason:string,
   failure:string,durability:()=>string,market:Market,removals:Set<()=>void>){
@@ -79,15 +83,44 @@ function reader(active:()=>void,tables:Tables,view:ReturnType<typeof index>|unde
       minimum:1,tax:'ordinary',revision:r.revision,observed:'2026-12-25',url:source,basis:'Chosen CAD reference',
       start:0,end:8640000000000000,cents:condition==='new'?r.newCents:r.usedCents})
   }
+  function rows(filter:Filter={}){
+    const t=table(filter.release)
+    for(const key of Object.keys(filter))if(!fields.includes(key))throw Error('Unsupported filter '+key)
+    return immutable((t?.bundle.rows??[]).filter(r=>Object.entries(filter).every(([k,v])=>
+      k==='release'||(k==='year'?r.first<=Number(v)&&Number(v)<=r.last:k==='equipment'?r.equipment.includes(String(v)):r[k as keyof Entry]===v))))
+  }
   return Object.freeze({
     release(){active();return immutable({status:reason||'ready',durability:durability(),pointer:reason?null:view?.pointer})},
-    audit(){active();return immutable({failure,reason,inputs:view?.bundle.inputs,provenance:view?.bundle.provenance})},
+    audit(){active();return immutable({failure,reason,inputs:view?.bundle.inputs,provenance:view?.bundle.provenance,fleet:view?.bundle.fleet})},
     model,priceRow,
-    rows(filter:Filter={}){
-      const t=table(filter.release)
-      for(const key of Object.keys(filter))if(!fields.includes(key))throw Error('Unsupported filter '+key)
-      return immutable((t?.bundle.rows??[]).filter(r=>Object.entries(filter).every(([k,v])=>
-        k==='release'||(k==='year'?r.first<=Number(v)&&Number(v)<=r.last:k==='equipment'?r.equipment.includes(String(v)):r[k as keyof Model]===v))))
+    rows,
+    draw(category:string,u:number,options:Filter & {pool?:'stock'|'new',municipality?:'Waterloo'|'Kitchener',requiredBody?:boolean}={}){
+      active();unit(u)
+      const {pool='stock',municipality,requiredBody,...filter}=options
+      if(reason)return immutable({status:reason})
+      if(!['stock','new'].includes(pool)||municipality!==undefined&&!['Waterloo','Kitchener'].includes(municipality))
+        throw Error('Unsupported pool')
+      const key=pool==='stock'?'stock':municipality??'joint'
+      const intervals=rows(filter).flatMap(row=>{
+        const matches=category==='light'||(category==='passenger'?row.class==='car':
+          category==='convertible'?row.body==='convertible':category===row.class&&row.body!=='convertible')
+        if(!matches||!row.shares)return []
+        return row.shares[key].bands.filter(b=>filter.year===undefined||filter.year>=b.first&&filter.year<=b.last)
+          .map(b=>({row,...b}))
+      })
+      const pick=choose(intervals,i=>i.mass,u)
+      if(!pick)return immutable({status:'empty'})
+      const {item:{row,band,last,mass},total}=pick
+      const selected=intervals.reduce((s,i)=>i.row===row?add(s,i.mass):s,fraction(0))
+      return immutable({status:requiredBody&&!row.installed?'unavailable':'ok',installed:row.installed,
+        release:table(filter.release)!.bundle.release,id:row.id,revision:row.revision,band,year:filter.year??last,
+        share:row.shares![key].share,intervalShare:mass,filteredShare:scale(selected,total.denominator,total.numerator)})
+    },
+    paint(ref:Ref,u:number){
+      active();unit(u)
+      if(reason)return null
+      const row=model(ref.id,ref.revision,ref.release)
+      return row?choose(row.palette,p=>fraction(p.tickets),u)?.item??null:null
     },
     forLegacy(source:string,record:string){
       active()

@@ -11,7 +11,7 @@ const book=[
   {make:'neraku',maker:'Neraku',model:'Selki',token:'',segment:'bare',class:'car',body:'sedan'},
   {make:'oritsu',maker:'Oritsu',model:'Orune X',token:'X',segment:'X',class:'multi-purpose',body:'crossover'}
 ] as const
-const palette=['white','black','grey','silver','blue','red','green','beige','brown','violet'].map((name,i)=>({
+export const palette=['white','black','grey','silver','blue','red','green','beige','brown','violet'].map((name,i)=>({
   name,tickets:[28,20,16,13,9,7,4,1,1,1][i],
   srgb:['f3f4f1','181b20','797e83','c5c5c7','255180','8c151d','3c4743','cebd9e','995c43','58425e'][i]
 }))
@@ -88,7 +88,7 @@ export function build(release:number,input:Model[]){
   }})
 }
 export type Bundle=ReturnType<typeof build>
-export async function digestOf(bundle:Bundle){
+export async function digestOf(bundle:object){
   const bytes=new TextEncoder().encode(JSON.stringify(bundle))
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('')
 }

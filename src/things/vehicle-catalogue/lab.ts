@@ -69,7 +69,20 @@ async function comparison(reverse:boolean){
     return {price,failures,inclusiveMm:1,release:api.release(),keys:api.rows().map(r=>r.id)}
   }finally{host.stop()}
 }
-export async function replay(n:number){
+import {proof} from './proof.ts'
+import {fleet} from './fleet.ts'
+import {production} from './production.ts'
+import {allocate} from './distribution.ts'
+
+export async function replay(n:number,reverse=false){
+  if(n===4||n===5){
+    const stages=await bundled()
+    const rows=[...production()]
+    if(reverse)rows.reverse()
+    stages[1].expand=()=>fleet(rows,allocate(rows))
+    const {host,api}=await fixture().boot(...stages)
+    try{return proof(api,n,reverse)}finally{host.stop()}
+  }
   if(n===2){
     const forward=await comparison(false),reverse=await comparison(true)
     verify(JSON.stringify(forward)===JSON.stringify(reverse),'order')
@@ -123,7 +136,7 @@ export function lab(api:VehicleCatalogue){
   let disposed=false,reads=0
   const check=()=>{if(disposed)throw new DOMException('Disposed','AbortError')}
   return {read(alias:string){check();reads++;return api.forLegacy('parked',alias)},
-    inject(field:string){check();return inject(field)},replay(n:number){check();return replay(n)},
+    inject(field:string){check();return inject(field)},replay(n:number,reverse=false){check();return replay(n,reverse)},
     snapshot(){check();return {release:api.release(),audit:api.audit()}},count(){check();return reads},
     dispose(){disposed=true}}
 }

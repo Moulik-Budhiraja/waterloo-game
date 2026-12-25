@@ -14,7 +14,7 @@ const arg=name=>process.argv[process.argv.indexOf(name)+1]
 assert(process.argv.includes('--out')&&process.argv.includes('--case'))
 const destination=resolve(arg('--out')),cases=arg('--case').split(',').map(Number)
 for(const n of cases){
-assert([1,2,3].includes(n))
+assert([1,2,3,4,5].includes(n))
 }
 const out=destination
 assert.notEqual(out,process.cwd())
@@ -59,6 +59,7 @@ await withViewBuild(out,async root=>{
       },undefined,{timeout:300000})
       await page.evaluate(settle,c)
       const ids=new Set()
+      let previous
       for(const pose of ['A','C']){
         const a=pose==='A',prefix=(corrupt?'cold-':'')+pose
         const initial=await page.evaluate(async pose=>{
@@ -78,8 +79,13 @@ await withViewBuild(out,async root=>{
           frames.push({time:frames.length/10,file})
         }
         const operations=[]
-        if(!corrupt&&a&&n>1){
-          const result=await page.evaluate(n=>walk.catalogueLab.replay(n),n)
+        if(!corrupt&&(a||n>=4)&&n>1){
+          const result=await page.evaluate(([n,reverse])=>walk.catalogueLab.replay(n,reverse),[n,!a])
+          if(n>=4){
+            assert.equal(catalogue.release.pointer.release,2)
+            if(a)previous=JSON.stringify(result)
+            else assert.equal(JSON.stringify(result),previous)
+          }
           operations.push({time:.2,result})
         }
         for(let i=0;i<2;i++){
