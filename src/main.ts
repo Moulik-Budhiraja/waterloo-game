@@ -1053,7 +1053,14 @@ async function start(){
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2
     if(mirror)mirror.visible=!rooms.active&&camera.position.distanceToSquared(mirror.position)<65**2
-    ambientView(city,scene,lens,eye,()=>drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full))
+    // The recorder can reuse the player's camera for a second observer.
+    // Tree selection stays cached, but cutouts belong only to this draw.
+    const reveal=woods.sitter.value,mask=gfx.followMask.lens.value
+    const strength=reveal.w,scale=mask.w
+    if(lens.presentation?.primary===false){reveal.w=0;mask.w=0}
+    try{
+      ambientView(city,scene,lens,eye,()=>drawGround(terrain,eye,()=>lens.draw(renderer,scene,eye),ground.surfaces?.full))
+    }finally{reveal.w=strength;mask.w=scale}
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity

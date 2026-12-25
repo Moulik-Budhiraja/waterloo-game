@@ -117,8 +117,9 @@ export class Chase {
     // Cast from above the capstones too. A low ray shortens the arm
     // enough to trigger first-person hiding even when the lens is clear.
     const base=p.swimming?Math.max(this.base,shore<4?beach-.86:silverLevel-.49):this.base
-    const follow=this.ordinary=!!look&&!cabin&&!physics.riding&&focusY===undefined&&!p.swimming&&!this.table&&!this.lawn&&
-      !sitting&&this.sit<.001&&!passing&&!this.orbit&&this.encounter<.001&&!this.detail.blend&&!this.detail.dismiss
+    const aboard=cabin||physics.riding
+    const follow=this.ordinary=!!look&&(!aboard||!!this.safety.resolver)&&focusY===undefined&&!p.swimming&&!this.table&&!this.lawn&&
+      (!!aboard||!sitting&&this.sit<.001)&&!passing&&!this.orbit&&this.encounter<.001&&!this.detail.blend&&!this.detail.dismiss
     const y=base+(follow?1.60:1.38)+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
     // Orbit only the boom. Input yaw still steers the player and can turn
     // the view throughout the exchange. Pick a clear arc once per return.

@@ -1,3 +1,4 @@
+import {eligible} from './things/camera-collision-indoors/mask.ts'
 import {anchors,panel} from './things/night-light-rendering/anchors.ts'
 import * as T from 'three'
 import type {Pt,Ring} from './geo.ts'
@@ -103,6 +104,14 @@ export class Batch {
     this.quad(p[3],p[2],p[1],p[0],col,kind,[0,0,w,d],[0,-1,0],ao,ao)
     this.shell=false
   }
+  private spans?:number[]
+  // Explicit source tags survive merging. Do not infer eligibility from
+  // colour, thin glazing, a door frame or the bounds of a whole batch.
+  rail(...args:Parameters<Batch['tube']>){
+    const first=this.kinds.length
+    this.tube(...args)
+    if(eligible('rail',2*args[2],2*args[3]))(this.spans??=[]).push(first,this.kinds.length)
+  }
   tube(a:V,b:V,r:number,end:number,col:Color,n=7,kind=0,caps=true){
     const axis=new T.Vector3().fromArray(b).sub(new T.Vector3().fromArray(a))
     const h=axis.length()
@@ -146,7 +155,10 @@ export class Batch {
     g.setAttribute('normal',new T.Float32BufferAttribute(this.normals,3))
     g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
     g.setAttribute('uv',new T.Float32BufferAttribute(this.uvs,2))
-    g.setAttribute('surface',new T.Uint8BufferAttribute(this.kinds,1))
+    const surface=this.spans?new T.Uint16BufferAttribute(this.kinds,1):new T.Uint8BufferAttribute(this.kinds,1)
+    if(this.spans)for(let i=0;i<this.spans.length;i+=2)
+      for(let j=this.spans[i];j<this.spans[i+1];j++)surface.array[j]+=256
+    g.setAttribute('surface',surface)
     g.setIndex(this.indices)
     if(this.sockets.length)anchors.set(g,this.sockets)
     g.computeBoundingSphere()

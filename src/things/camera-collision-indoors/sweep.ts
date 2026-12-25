@@ -23,11 +23,26 @@ export function triangles(mesh:CameraMesh,a:Vector3,b:Vector3,r:number,id:string
   for(const i of mesh.facesIn(Math.min(a.x,b.x)-r,Math.min(a.y,b.y)-r,Math.min(a.z,b.z)-r,
     Math.max(a.x,b.x)+r,Math.max(a.y,b.y)+r,Math.max(a.z,b.z)+r)){
     for(let j=0;j<3;j++)points[j].fromArray(mesh.p,3*mesh.indices[i+j])
-    if(tri.getArea()<1e-13)continue
+    // A diagonal stair boom spans many half-metre grid cells. Reject
+    // triangles outside the swept interval before a closest-point solve.
+    let lo=0,hi=hit.fraction
+    for(let j=0;j<3;j++){
+      const x=tri.a.getComponent(j),y=tri.b.getComponent(j),z=tri.c.getComponent(j)
+      const start=a.getComponent(j),d=delta.getComponent(j)
+      const min=Math.min(x,y,z)-r-start,max=Math.max(x,y,z)+r-start
+      if(d===0){
+        if(min>0||max<0){hi=-1;break}
+      }else{
+        lo=Math.max(lo,(d>0?min:max)/d)
+        hi=Math.min(hi,(d>0?max:min)/d)
+        if(lo>hi)break
+      }
+    }
+    if(lo>hi||tri.getArea()<1e-13)continue
     // Advance to the supporting plane of the expanded triangle. Recompute
     // the closest feature each time, including glancing edge/vertex hits.
-    let t=0
-    for(let k=0;k<24&&t<=hit.fraction;k++){
+    let t=lo
+    for(let k=0;k<24&&t<=hi+1e-10;k++){
       p.copy(a).addScaledVector(delta,t)
       tri.closestPointToPoint(p,closest)
       n.subVectors(p,closest)
@@ -47,7 +62,26 @@ export function triangles(mesh:CameraMesh,a:Vector3,b:Vector3,r:number,id:string
   }
   return hit
 }
-export function sweep(physics:Physics,room:Room|undefined,a:Vector3,b:Vector3,r:number,plan?:Plan,ignoreSelf=true){
+// Room and shell indices are immutable and replaced as a unit. Cache a
+// small ring of exact static queries per index for idle and paused cameras.
+// Live bodies, hinged leaves and the wrapped cast always run afresh.
+type Entry={a:Vector3,b:Vector3,r:number,id:string,hit:ReturnType<typeof contact>}
+const queries=new WeakMap<CameraMesh,Entry[]>()
+function indexed(mesh:CameraMesh,a:Vector3,b:Vector3,r:number,id:string,hit:ReturnType<typeof contact>){
+  let ring=queries.get(mesh)
+  if(!ring)queries.set(mesh,ring=[])
+  let row=ring.find(e=>e.r===r&&e.id===id&&e.a.equals(a)&&e.b.equals(b))
+  if(!row){
+    row={a:a.clone(),b:b.clone(),r,id,hit:triangles(mesh,a,b,r,id)}
+    if(ring.length>=8)ring.shift()
+    ring.push(row)
+  }
+  const q=row.hit
+  if(q.part&&(q.fraction<hit.fraction||q.fraction===hit.fraction&&q.part<hit.part)){
+    hit.fraction=q.fraction;hit.part=q.part;hit.normal.copy(q.normal)
+  }
+}
+export function sweep(physics:Physics,room:Room|undefined,a:Vector3,b:Vector3,r:number,plan?:Plan,ignoreSelf=true,vehicle?:string){
   const hit=contact(),d=b.clone().sub(a),length=d.length()
   // Always enter through the live wrapper (hinges, shell and room caches).
   if(length){
@@ -60,8 +94,8 @@ export function sweep(physics:Physics,room:Room|undefined,a:Vector3,b:Vector3,r:
     }
   }
   const body=physics.bodies?.sweep({kind:'sphere',radius:r},{position:a.toArray()},{position:b.toArray()},
-    {accepts:['solid','actor','thrown'],sensors:false,
-      test:h=>!(ignoreSelf&&h.id==='player'&&h.owner.startsWith('rig/'))})[0]
+    {accepts:['solid','actor','thrown','car'],sensors:false,
+      test:h=>!(h.owner==='cars'&&h.id===vehicle)&&!(ignoreSelf&&h.id==='player'&&h.owner.startsWith('rig/'))})[0]
   if(body&&body.fraction<=hit.fraction){
     hit.fraction=body.fraction
     hit.normal.fromArray(body.normal)
@@ -73,7 +107,7 @@ export function sweep(physics:Physics,room:Room|undefined,a:Vector3,b:Vector3,r:
       if(exteriorRange(l,x,z)>range)continue
       let index=0
       for(const mesh of physics.shellMeshes(l))
-        triangles(mesh,a,b,r,l.b.ref+':shell:'+index++,hit)
+        indexed(mesh,a,b,r,l.b.ref+':shell:'+index++,hit)
     }
   }
   for(const root of [room,room?.joined]){
@@ -84,7 +118,7 @@ export function sweep(physics:Physics,room:Room|undefined,a:Vector3,b:Vector3,r:
       const from=new Vector3(x,a.y-layer.y,z),to=new Vector3(u,b.y-layer.y,w)
       const before=hit.part
       for(const [kind,mesh] of [['body',layer.lens],['glass',layer.glassLens]] as const)
-        if(mesh)triangles(mesh,from,to,r,root.l.b.ref+':'+layer.level+':'+kind,hit)
+        if(mesh)indexed(mesh,from,to,r,root.l.b.ref+':'+layer.level+':'+kind,hit)
       if(before!==hit.part)hit.normal.applyAxisAngle(new Vector3(0,1,0),root.yaw)
     }
   }

@@ -1,3 +1,4 @@
+import {Mask,maskHeader,maskFragment} from './things/camera-collision-indoors/mask.ts'
 import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
 import {tileKey} from './things/campus-building-registry/presentation.ts'
 import {clayfield} from './clayfield.ts'
@@ -60,6 +61,7 @@ export class Signs {
 
 const vertexHeader=`
 attribute float surface;
+flat varying float followSpan;
 varying vec3 vPoint;
 varying vec3 vObjectNormal;
 flat varying vec3 vAcross;
@@ -76,7 +78,7 @@ vPoint=(modelMatrix*vec4(transformed,1.)).xyz;
 vObjectNormal=mat3(modelMatrix)*objectNormal;
 vAcross=modelMatrix[0].xyz;
 #endif
-vMeter=uv; vSurface=surface;
+vMeter=uv; followSpan=step(256.,surface); vSurface=surface-256.*followSpan;
 `
 const shared=`
 varying vec3 vPoint;
@@ -1206,6 +1208,7 @@ type Tex=Record<string,T.Texture>
 import {SurfaceStage} from './things/surface-weather-layer/shader.ts'
 import {WorldFinishes} from './things/material-library/world.ts'
 export class Graphics {
+  followMask=new Mask()
   finishes=new WorldFinishes()
   surfaceStage=new SurfaceStage()
   textures:Tex={}
@@ -1240,6 +1243,10 @@ export class Graphics {
       const un:Tex={oakTex:t.oak,clothTex:t.weave,tableTex:t.counter,terrazzoTex:t.terrazzo,stoneTex:t.cement,brickTex:t.wall,barkTex:t.bark,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
       if(control)Object.assign(un,{commonsTex:t.commons,maskTex:control,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
       for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
+      s.uniforms.followLens=this.followMask.lens
+      s.uniforms.followHead=this.followMask.subject
+      s.uniforms.followPrevious=this.followMask.previous
+      s.uniforms.followFootprint=this.followMask.footprint
       s.uniforms.skyTex=this.air.reflectionMap
       if(interior)Object.assign(s.uniforms,interior.uniforms)
       s.uniforms.junctionLens=this.junctionLens;s.uniforms.time=this.time;s.uniforms.inside=this.inside
@@ -1253,8 +1260,8 @@ export class Graphics {
           float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
-      s.fragmentShader=shared+(interior?roomInputs:precipitation)+'\n'+(control?'uniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n'+mallShader:'')+s.fragmentShader
-        .replace('#include <color_fragment>','#include <color_fragment>\n'+(control?ground:interior?surface:surface+raisedPaving))
+      s.fragmentShader=maskHeader+shared+(interior?roomInputs:precipitation)+'\n'+(control?'uniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n'+mallShader:'')+s.fragmentShader
+        .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?surface:surface+raisedPaving))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){
             #ifndef NIGHT_LIGHTS

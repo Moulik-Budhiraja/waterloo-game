@@ -1,3 +1,4 @@
+import {riderFrames} from './things/camera-collision-indoors/space.ts'
 import {travel} from './things/surface-weather-layer/vehicles.ts'
 import {action as boardAction} from './things/localized-text-system/controls.ts'
 import {ref,literal} from './things/localized-text-system/index.ts'
@@ -346,6 +347,7 @@ export class Transit {
     b.grid.cells.clear()
     this.chairs.points.cells.clear()
     this.world.riding=false
+    riderFrames.delete(this.world)
     let signal=false
     const air=this.gfx.air
     this.beams.begin(air?.twilight.value??0,air?.wetness.value??0)
@@ -359,6 +361,12 @@ export class Transit {
       }
       if(train.boarded){
         this.world.riding=true
+        const aboard=nearby(train.poses,p.x,p.z)
+        if(aboard){
+          const i=aboard.i,q=train.poses[i]
+          riderFrames.set(this.world,{x:q.x,y:q.y,z:q.z,angle:q.a,w:passengerEnd,
+            code:'ion/'+this.trains.indexOf(train)+'/'+i,rail:{offset:cars[i].offset,grade:q.grade}})
+        }
         train.offerSeats(this.chairs)
       }
       if(train.chime&&train.near)signal=true

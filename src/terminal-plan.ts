@@ -79,6 +79,7 @@ export type Layover=typeof layovers[number]
 // The two-deck vehicle follows the Enviro500 body layout. The flight is
 // on the cab side, rising towards the back, opposite the boarding door.
 export const coach={high:4.104,low:.211,upper:2.147,foot:4.116,top:1.621,rail:-.368}
+export const grabPoles=[[-2.106,.62],[-2.172,-.469],[-.861,.634],[-.221,-.615],[4.224,.622],[4.22,-.624]]
 export const busAisle=(go:boolean|undefined,u:number)=>go?coach.low:.259+clamp((-u-2.221)*.591,0,.514)
 export const busArea=(x:number,z:number)=>x>45&&x<248&&z> -526&&z< -416
 function busLevel(x:number,z:number,near:number,ceiling:boolean){

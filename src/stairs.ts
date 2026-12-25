@@ -84,7 +84,7 @@ export function flight(r:Room,o:FlightOptions){
           face(outer,-.273,.03,dir,edge)
           face(inner,-.273,.03,-dir,edge)
           r.glass.quad(m.world(x0,h-.041,z),m.world(x1,h1-.041,z),m.world(x1,h1+1.129,z),m.world(x0,h+1.129,z),0x274283,0)
-          m.tube([x0,h+1.121,z],[x1,h1+1.121,z],.025,.025,silver,7,STEEL)
+          m.rail([x0,h+1.121,z],[x1,h1+1.121,z],.025,.025,silver,7,STEEL)
           const n=Math.ceil((x1-x0)/1.527)
           for(let k=0;k<=n;k++){
             const d=k/n,x=x0+(x1-x0)*d,Y=h+(h1-h)*d
@@ -100,7 +100,7 @@ export function flight(r:Room,o:FlightOptions){
           m.quad([x0,h-.294,u],[x1,h1-.294,u],[x1,h1-.294,v],[x0,h-.294,v],edge,PAINT)
           for(const l of [.171,1.014,1.119]) {
             const rr=l>1.1?.044:.019
-            m.tube([x0,h+l,z],[x1,h1+l,z],rr,rr,l>1.1?o.openRail:0x282d34,7,PAINT)
+            m.rail([x0,h+l,z],[x1,h1+l,z],rr,rr,l>1.1?o.openRail:0x282d34,7,PAINT)
           }
           const n=Math.ceil((x1-x0)/.153)
           for(let k=0;k<=n;k++){
@@ -115,11 +115,11 @@ export function flight(r:Room,o:FlightOptions){
         const right=z+side*.5,left=z-side*.5
         m.quad([x0,h+1.114,right],[x1,h1+1.114,right],[x1,h1+1.114,left],[x0,h+1.114,left],edge,PAINT)
         m.quad([x0,h-.294,left],[x1,h1-.294,left],[x1,h1-.294,right],[x0,h-.294,right],edge,PAINT)
-        m.tube([x0,h+.945,inner-dir*.081],[x1,h1+.945,inner-dir*.081],.024,.024,o.timber?0xffdc99:silverBar,9,o.timber?LIGHT:STEEL)
+        m.rail([x0,h+.945,inner-dir*.081],[x1,h1+.945,inner-dir*.081],.024,.024,o.timber?0xffdc99:silverBar,9,o.timber?LIGHT:STEEL)
         const n=Math.ceil((x1-x0)/1.7)
         for(let i=0;i<n;i++){
           const x=x0+(x1-x0)*(i+.5)/n,y=h+(h1-h)*(i+.5)/n
-          m.tube([x,y+.941,inner-dir*.081],[x,y+.854,inner],.013,.013,silver,5,STEEL)
+          m.rail([x,y+.941,inner-dir*.081],[x,y+.854,inner],.013,.013,silver,5,STEEL)
           if(o.timber)continue
           const v=x0+(x1-x0)*i/n,H=h+(h1-h)*i/n
           m.box(v,H+.413,outer,.009,1.381,.019,brushed?0xfffcf8:0x8b2733,brushed?LIGHT:0)
@@ -129,7 +129,7 @@ export function flight(r:Room,o:FlightOptions){
         const h=rise*j,x=length*j
         if(o.openRail||o.glazed)continue
         m.box(x,h+.41,z,.037,1.407,side,edge,PAINT)
-        m.tube([x,h+.948,z-dir*.148],[x+(2*j-1)*.238,h+.948,z-dir*.148],.026,.026,silverBar,8,STEEL)
+        m.rail([x,h+.948,z-dir*.148],[x+(2*j-1)*.238,h+.948,z-dir*.148],.026,.026,silverBar,8,STEEL)
       }
     }
   })
@@ -228,15 +228,15 @@ export function radialStair(r:Room,q:RadialStair){
         const [x,z]=position(i,rr-.03),[u,v]=position(i+1,rr-.03)
         m.quad([u,Y+.772,v],[x,Y-t+.772,z],[x,Y-t-.173,z],[u,Y-.173,v],q.side??0xc8c4bc,STONE)
         m.tube([p[0],Y-t+.778,p[1]],[q2[0],Y+.778,q2[1]],.049,.049,0xd2cabc,7,STONE)
-        m.tube([x,Y-t+.967,z],[u,Y+.967,v],.032,.032,silver,7,STEEL)
-        if(i%2===0)m.post(x,Y-t+.689,z,.279,.018,silver,6,.018,STEEL)
+        m.rail([x,Y-t+.967,z],[u,Y+.967,v],.032,.032,silver,7,STEEL)
+        if(i%2===0)m.rail([x,Y-t+.689,z],[x,Y-t+.968,z],.018,.018,silver,6,STEEL)
         continue
       }
       m.box((p[0]+q2[0])*.5,rise*.5+1.32,(p[1]+q2[1])*.5,
         Math.hypot(p[0]-q2[0],p[1]-q2[1])+.022,rise+2.67,.141,q.side??0xe1dace,PAINT,a)
       const [X,Z]=position(i,s*(rr-.117)),[U,V]=position(i+1,s*(rr-.117))
-      m.tube([X,Y+.926-t,Z],[U,Y+.926,V],.033,.033,0xa58c66,8,STEEL)
-      if(i%3===0)m.tube([X,Y+.886-t,Z],[p[0],Y+.798-t,p[1]],.021,.021,silver,6,STEEL)
+      m.rail([X,Y+.926-t,Z],[U,Y+.926,V],.033,.033,0xa58c66,8,STEEL)
+      if(i%3===0)m.rail([X,Y+.886-t,Z],[p[0],Y+.798-t,p[1]],.021,.021,silver,6,STEEL)
       if(i%4===1){
         const [L,H]=position(i+.5,s*(rr-.035))
         m.box(L,Y+.269,H,.142,.053,.038,0xffe4b7,LIGHT,a)
