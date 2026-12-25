@@ -6,7 +6,7 @@ import type {Style} from './stock.ts'
 import {intersects} from '../interaction-arbitration/geometry.ts'
 
 export const X=-379.511470,Y=3.099,Z=81.553753
-export function room(style:Style='dome',second=false){
+export function room(style:Style='dome',second=false,ten=false){
   const scene=new Scene(),walls=new Bounds(),closure=new Bounds()
   scene.background=new Color(0x1b2331)
   const ambient=new HemisphereLight(0xfff7eb,0xbeb3aa,.8)
@@ -56,7 +56,7 @@ export function room(style:Style='dome',second=false){
   box(2.992,.042,.5,.016,.084,4.97,0xcac4b7)
   box(-2.992,.042,-.75,.016,.084,2.47,0xcac4b7)
   box(-2.992,.042,2.25,.016,.084,1.47,0xcac4b7)
-  box(0,2.80,.5,6,.1,5)
+  box(0,ten?2.7932:2.80,.5,6,.1,5)
   // Recess behind the exposed switch, including the swept well.
   const plate=['desk','clip','string'].includes(style)?1.4:0
   if(style==='floor'&&!second)box(0,1.375,-2.05,6,2.75,.1)
@@ -153,7 +153,7 @@ export function room(style:Style='dome',second=false){
       for(let i=0;i<position.count;i++){
         p.fromBufferAttribute(position,i).add(mesh.position)
         n.fromBufferAttribute(normal,i)
-        const rgb=host.service.at({x:p.x,y:p.y,z:p.z,level:1},n).linearRGB
+        const rgb=p.y>Y+2.751||p.y<Y-.001||Math.abs(p.x-X)>3.001||p.z<Z-2.001||p.z>Z+3.001?[0,0,0]:host.service.at({x:p.x,y:p.y,z:p.z,level:1},n).linearRGB
         const face=.82+.13*n.x+.08*n.y+.06*n.z
         const edge=Math.min(1,Math.max(0,(3-Math.abs(p.x-X))/.35+Math.abs(n.x)),
           Math.max(0,(2.75-(p.y-Y))/.32+Math.abs(n.y)),Math.max(0,(p.z-Z+2)/.32+Math.abs(n.z)))

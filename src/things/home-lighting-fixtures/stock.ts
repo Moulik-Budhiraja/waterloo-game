@@ -43,7 +43,7 @@ export function stock(api:Furniture,model:'dome'|'plate',files:unknown){
   const result=api.define(asset,data)
   if(!result.ok)throw Error(JSON.stringify(result.errors))
   return {definition:result.definition,shapes:shapesFor(asset,state),sockets:socketsFor(asset,state),
-    cost:costFor(asset,'clean',0,state,1),load:(signal:AbortSignal)=>loadLevel(asset,'clean',0,signal)}
+    cost:costFor(asset,'clean',0,state,1),load:(signal:AbortSignal,level=0)=>loadLevel(asset,'clean',level,signal)}
 }
 const prices={chandelier:[5400,24000],pendant:[1600,8500],track:[2500,12000],pot:[260,2500],
   floor:[6200,7500],desk:[800,3200],clip:[480,2200],string:[580,2100]}
@@ -103,7 +103,7 @@ function fixture(api:Furniture,model:keyof typeof prices,{parts,heads,files}:Rec
   if(!result.ok)throw Error(JSON.stringify(result.errors))
   const state={instance:model}
   return {definition:result.definition,shapes:shapesFor(asset,state),sockets:socketsFor(asset,state),heads,
-    cost:costFor(asset,'clean',0,state,1),load:(signal:AbortSignal)=>loadLevel(asset,'clean',0,signal)}
+    cost:costFor(asset,'clean',0,state,1),load:(signal:AbortSignal,level=0)=>loadLevel(asset,'clean',level,signal)}
 }
 export async function loadStock(api:Furniture,signal:AbortSignal,style:Style='dome'){
   const list:(Style|'plate')[]=style==='floor'?[style]:['plate',style]

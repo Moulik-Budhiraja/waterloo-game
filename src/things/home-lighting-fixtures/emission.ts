@@ -8,6 +8,10 @@ export function emission(faces:Mesh[]){
   group.add(...faces)
   const batch=stationBatch(group)
   batch.update()
+  return {...batch,paint:radianceFor(batch,faces)}
+}
+
+export function radianceFor(batch:ReturnType<typeof stationBatch>,faces:Mesh[],mask?:(face:Mesh,i:number)=>boolean){
   const {geometry,material}=batch.mesh
   material.roughness=.34
   const radiance=new Float32BufferAttribute(new Float32Array(geometry.attributes.position.count*3),3)
@@ -18,12 +22,15 @@ export function emission(faces:Mesh[]){
     shader.fragmentShader='varying vec3 vLamp;\n'+shader.fragmentShader
       .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance += vLamp;')
   }
-  return {...batch,paint(){
+  return ()=>{
     let offset=0
     for(const face of faces){
       const c=(face.material as MeshStandardMaterial).emissive
-      for(let i=0;i<face.geometry.attributes.position.count;i++)radiance.setXYZ(offset++,c.r,c.g,c.b)
+      for(let i=0;i<face.geometry.attributes.position.count;i++){
+        if(!mask||mask(face,i))radiance.setXYZ(offset,c.r,c.g,c.b)
+        offset++
+      }
     }
     radiance.needsUpdate=true
-  }}
+  }
 }

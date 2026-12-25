@@ -214,3 +214,96 @@ test('all exported components resolve at all three levels with matching budgets'
     }
   }
 })
+
+import {grid,select,census} from '../src/things/home-lighting-fixtures/coverage.ts'
+test('one plate for ten independent fittings, failure, supply, streaming and replay',async t=>{
+  const {ticket,lights,host,inventory,damage}=setup(t)
+  const [dome,...additional]=grid([-3,2.7432,-2],6,5,10)
+  const plan={...ticket,dome,additional,style:'pot',cut:true}
+  assert(!lights.propose({...plan,additional:[dome]}))
+  const u=await lights.attach(plan)
+  u.commit()
+  assert.equal(u.read().cd,1600)
+  assert.equal(host.service.current().sources.length,10)
+  assert.equal(inventory.audit().count,11)
+  const target=u.body.keys.lens0,producer='furniture-asset-contract'
+  damage.applyBatch([{producer,target,actor:'R',serial:damage.next(producer),revision:damage.readPart(target).revision,
+    incident:'qa',event:'break',point:[0,0,0],normal:[1,0,0],zone:'torso',time:1,cause:'explicit',dose:100}])
+  assert.equal(u.read().cd,1440)
+  lights.setSupply('lights',false,1)
+  assert.equal(u.read().cd,0)
+  lights.release('a')
+  assert.equal(host.service.current().sources.length,0)
+  const next=await lights.attach(plan)
+  lights.setSupply('lights',true,2)
+  assert.equal(next.read().cd,1440)
+  assert.equal(inventory.audit().count,11)
+})
+test('allocation respects existing work, vacancies, supports and deterministic physical keys',()=>{
+  const r={city:'Waterloo',unit:'1',room:'2',seed:42,installation:1,household:'H',student:true,hooks:true,
+    existing:new Map(),tasks:[{kind:'study',id:'a',person:'R'},{kind:'study',id:'a',person:'R'}],
+    zones:[{kind:'living',id:'a'},{kind:'wet',id:'b'}],fit:(_,style)=>style!=='desk'}
+  assert.deepEqual(select(r,()=>0).map(x=>x.style),['string','pot','pot','clip'])
+  assert.deepEqual(select({...r,household:undefined},()=>0).map(x=>x.style),['pot','pot'])
+  assert.deepEqual(select({...r,complete:true,existing:new Map([['task/a','lamp']])}).map(x=>x.equipment),['lamp'])
+  assert.deepEqual(select(r),select({...r,zones:[...r.zones].reverse()}))
+  assert(select({...r,fit:undefined}).every(x=>x.status==='awaiting provider'))
+  assert(select({...r,fit:()=>false}).every(x=>x.status==='rejected'))
+  assert.throws(()=>census(r.city,[],[r,{...r,fit:()=>false}]))
+  assert.deepEqual(grid([0,3,0],2,4,4),[[.5,3,1],[1.5,3,1],[.5,3,3],[1.5,3,3]])
+})
+test('overlapping views share one emitter, drop local interaction and cancel delayed arrivals',async t=>{
+  const {lights,ticket,host}=setup(t),scene=new Scene(),a=new AbortController()
+  const u=await lights.attach(ticket)
+  u.commit()
+  const pending=lights.retain(ticket.id,scene,Promise.resolve(),a.signal)
+  a.abort()
+  await assert.rejects(pending,{name:'AbortError'})
+  assert.equal(scene.children.length,0)
+  const b=new AbortController()
+  const first=await lights.retain(ticket.id,scene,Promise.resolve(),b.signal)
+  const second=await lights.retain(ticket.id,scene,Promise.resolve(),b.signal)
+  assert.equal(scene.children.length,2)
+  assert.equal(host.service.current().sources.length,1)
+  assert.equal(scene.children[1].material,ticket.scene.children[1].material)
+  u.local(false)
+  assert.equal(ticket.scene.children.length,0)
+  assert.deepEqual(lights.opportunities(ticket.room,'player'),[])
+  lights.setSupply('lights',false,1)
+  assert.equal(scene.children[1].material.emissive.r,0)
+  first();first()
+  assert.equal(scene.children.length,2)
+  u.local(true);b.abort();second()
+  assert.equal(scene.children.length,0)
+  assert.equal(ticket.scene.children.length,2)
+  const late=lights.retain(ticket.id,scene,Promise.resolve(),new AbortController().signal)
+  lights.release(ticket.id)
+  await assert.rejects(late,{name:'AbortError'})
+  assert.equal(host.service.current().sources.length,0)
+})
+test('a documented package spans rooms once, four rejected cuts can fall back to one',()=>{
+  const r={unit:'u',city:'Kitchener',room:'west',seed:42,installation:1,existing:new Map(),
+    zones:[{id:'a',kind:'kitchen',package:true}],tasks:[],fit:()=>true}
+  const result=census(r.city,['u'],[r,{...r,room:'east'}])
+  assert.equal(result.length,1)
+  assert.equal(result[0].count,10)
+  const fallback=select({...r,zones:[{id:'a',kind:'kitchen'}],fit:(_,s,n)=>s==='pot'&&n===1},()=>0)
+  assert.equal(fallback[0].count,1)
+  const supplied={...r,existing:new Map([['task/a','lamp']])}
+  assert.throws(()=>census(r.city,[],[supplied,{...supplied,room:'east'}]),/Duplicate equipment/)
+})
+
+test('front opening clipping preserves a straddling triangle, drops reverse faces and entirely hidden copies',async()=>{
+  const {portalBatch}=await import('../src/things/home-lighting-fixtures/views.ts')
+  const {BufferGeometry,Float32BufferAttribute,Mesh}=await import('three')
+  const source=new BufferGeometry()
+  source.setAttribute('position',new Float32BufferAttribute([-2,0,0,2,0,0,0,2,0],3))
+  source.setAttribute('radiance',new Float32BufferAttribute([1,1,1,1,1,1,1,1,1],3))
+  source.setIndex([0,1,2,2,1,0])
+  const template=new Mesh(source)
+  const batch=portalBatch(template,[[0,0,0],[20,0,0]],new Vector3(0,0,6),{left:-.1,right:.1,bottom:0,top:1,z:1})
+  assert.equal(batch.geometry.index.count,3)
+  assert.equal(batch.geometry.attributes.radiance.count,3)
+  assert.equal(source.index.count,6)
+  batch.geometry.dispose();template.material.dispose();source.dispose()
+})

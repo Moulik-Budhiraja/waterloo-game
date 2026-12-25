@@ -3,10 +3,10 @@ import {withViewBuild} from '../../build.mjs'
 import {resolve,join,sep} from 'node:path'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {mkdirSync,writeFileSync} from 'node:fs'
+import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const n=Number(process.argv[2]),out=resolve(process.argv[3])
-assert([0,1,2,3,4,5].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
+assert([0,1,2,3,4,5,6,7,8].includes(n)&&out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 await withViewBuild(out,async root=>{
   const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{
@@ -274,6 +274,121 @@ await withViewBuild(out,async root=>{
         await advance(1200+i*100)
         assert.deepEqual(await call('bays',i),i<3?['second']:['first','second'])
         await take('bays-'+i,1200+i*100)
+      }
+    }
+    if(n===6||!n){
+      await import('./census.mjs')
+      await page.evaluate(()=>walk.homeLightsQA.stage('ten','pot'))
+      const start=await take('package-off',0)
+      assert.equal(start.heads,10);assert.equal(start.live,0);assert.equal(start.controls,1)
+      await advance(100);await down();await advance(150);await up()
+      assert.equal((await advance(549)).live,0)
+      const hit=await take('package-contact',550);confirmed(hit)
+      assert.equal(hit.live,10);assert.equal(hit.cd,1600)
+      await take('package-end',700)
+      await call('supply',false);assert.equal((await take('package-cut',800)).live,0)
+      await call('supply',true);assert.equal((await take('package-back',900)).live,10)
+    }
+    if(n===7||!n){
+      const {createCanvas,loadImage}=await import('@napi-rs/canvas')
+      const ctx=createCanvas(960,540).getContext('2d')
+      const pixels=async bytes=>{
+        ctx.drawImage(await loadImage(bytes),0,0)
+        return ctx.getImageData(0,0,960,540).data
+      }
+      const pairs=[]
+      async function compare(name,poses){
+        let previous
+        for(const [i,pose] of poses.entries()){
+          const [auto,full]=await page.evaluate(p=>{
+            const a=walk.homeLightsQA.active,r=walk.renderer
+            return [a.camera(r,p,true),a.camera(r,p,false,true)]
+          },pose)
+          const bytes=Buffer.from(auto,'base64')
+          writeFileSync(join(out,name+'-'+i+'.png'),bytes)
+          const a=await pixels(bytes),b=await pixels(Buffer.from(full,'base64'))
+          let peak=0,step=0,mask=0
+          const delta=new Int16Array(a.length)
+          for(let j=0;j<a.length;j++){
+            const d=delta[j]=a[j]-b[j]
+            if(j%4===3)assert.equal(d,0)
+            peak=Math.max(peak,Math.abs(d))
+            step=Math.max(step,Math.abs(d-(previous?.[j]??0)))
+            if(j%4===0&&a[j]>180)mask++
+          }
+          previous=delta
+          pairs.push({name,pose,level:0,peak,step,mask})
+          writeFileSync(join(out,'pairs.json'),JSON.stringify(pairs))
+          assert(peak<=1&&step<=1,JSON.stringify(pairs.at(-1)))
+        }
+      }
+      const poses=[false,true,'outside','53','203','up200']
+      for(const style of ['floor','dome','pot','track','string','pendant','chandelier','desk','clip']){
+        await install(style,style==='floor'?2700:3000)
+        await advance(100);await down();await advance(150);await up()
+        confirmed(await advance(700));await call('park')
+        await compare(style+'-lit',poses)
+        if(style==='track'||style==='string'){
+          await call('damageHead',style==='track'?1:2,false)
+          await compare(style+'-broken',poses)
+        }
+        await call('supply',false);await compare(style+'-cut',poses)
+        if(style!=='floor')continue
+        await call('supply',true)
+        await compare('flight',['outside','up10','up10','up50','up50','up200','up200','up50','up10','outside'])
+        for(const cover of ['blind','case']){
+          await call('screen',cover);await compare(cover,poses)
+        }
+      }
+      const view=async name=>pixels(readFileSync(join(out,name+'.png')))
+      const delta=async(a,b)=>{
+        const l=await view(a),r=await view(b)
+        let changed=0
+        for(let j=0;j<l.length;j+=4)if(Math.max(...[0,1,2].map(k=>Math.abs(l[j+k]-r[j+k])))>1)changed++
+        return changed
+      }
+      const open=await delta('floor-lit-2','floor-cut-2'),roof=await delta('floor-lit-5','floor-cut-5')
+      console.log('paired views',pairs.length,'open',open,'roof',roof)
+      assert(open>0);assert.equal(roof,0)
+    }
+    if(n===8||!n){
+      await install('dome',3000)
+      console.log('stage',await page.evaluate(()=>walk.homeLightsQA.active.cost(walk.renderer)))
+      for(const style of ['dome','string'])for(const forced of [true,false]){
+        const result=await page.evaluate(([style,forced])=>walk.homeLightsQA.active.stress(walk.renderer,style,forced),[style,forced])
+        if(!forced){
+          const reference=await page.evaluate(s=>walk.homeLightsQA.active.stress(walk.renderer,s,false,true),style)
+          const {createCanvas,loadImage}=await import('@napi-rs/canvas')
+          const ctx=createCanvas(960,540).getContext('2d')
+          const decode=async png=>{
+            ctx.drawImage(await loadImage(Buffer.from(png,'base64')),0,0)
+            return ctx.getImageData(0,0,960,540).data
+          }
+          const previous=new Int16Array(960*540*4)
+          for(const [i,f] of reference.frames.entries()){
+            writeFileSync(join(out,style+'-reference-'+i+'.png'),Buffer.from(f.png,'base64'))
+            const a=await decode(result.frames[i].png),b=await decode(f.png)
+            let peak=0,step=0,changed=0
+            for(let j=0;j<a.length;j++){
+              const d=a[j]-b[j]
+              peak=Math.max(peak,Math.abs(d));step=Math.max(step,Math.abs(d-previous[j]))
+              if(d)changed++
+              previous[j]=d
+            }
+            console.log('full comparison',style,i,{peak,step,changed},f.products)
+            if(peak>1||step>1)writeFileSync(join(out,style+'-failed-'+i+'.png'),Buffer.from(result.frames[i].png,'base64'))
+            assert(peak<=1&&step<=1)
+          }
+        }
+        for(const frame of result.frames){
+          writeFileSync(join(out,style+'-'+forced+'-'+frame.live+'.png'),Buffer.from(frame.png,'base64'))
+          delete frame.png
+          assert.equal(frame.full.triangles-frame.base.triangles,frame.products.reduce((a,b)=>a+b))
+          assert((frame.full.calls-frame.base.calls)*4<=24)
+        }
+        assert.deepEqual(result.frames.map(f=>f.live),[0,style==='string'?4480:448])
+        for(const frame of result.frames)assert(frame.products.reduce((a,b)=>a+b)<=217600)
+        console.log(style,forced,JSON.stringify(result))
       }
     }
     await page.evaluate(()=>walk.homeLightsQA.reset())

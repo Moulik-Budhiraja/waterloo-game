@@ -25,6 +25,12 @@ export default {id:'home-lighting-fixtures',scope:'world',version:1,accepts,
       const u=await live.attach(t,signal)
       units.set(t.id,u);work.add(u)
       return u.read()
+    },local(id:string,value:boolean){
+      const u=units.get(id)
+      if(!u?.local(value))return false
+      if(value)work.add(u)
+      else work.remove(u)
+      return true
     },release(id:string){
       const u=units.get(id)
       if(u)work.remove(u)

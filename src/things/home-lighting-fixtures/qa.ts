@@ -1,4 +1,6 @@
-import {Matrix4,Vector3,type WebGLRenderer} from 'three'
+import {stress,measure} from './stress.ts'
+import {grid} from './coverage.ts'
+import {Scene,Matrix4,Vector3,type WebGLRenderer} from 'three'
 import {chases} from '../../camera.ts'
 import {Walker} from '../../physics.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -17,9 +19,9 @@ export function laboratory(ctx:Context){
   const {controls,camera:c,avatar}=ctx,cam=chases.get(c)!
   const original=controls.arbitration!,parent=avatar.group.parent!
   let current:ReturnType<typeof run>|undefined
-  function run(style:Style,kelvin:number,extra:boolean){
+  function run(style:Style,kelvin:number,extra:boolean,ten:boolean){
     const floor=style==='floor',desk=style==='desk'||style==='clip',plate=desk||style==='string'?1.4:0
-    const r=room(style,extra),scope=new AbortController(),signal=scope.signal,events:Event[]=[]
+    const r=room(style,extra,ten),scope=new AbortController(),signal=scope.signal,events:Event[]=[]
     const resolver=createResolver(controls.activity!)
     let now=0,access=true,error=0,revision=0,power=true,actor:Actor={id:'player',body:avatar,p:ctx.player}
     let resident:Actor|undefined,unit:Unit|undefined,serial=0
@@ -38,9 +40,10 @@ export function laboratory(ctx:Context){
       actor.body.group.visible=true
     }
     pin()
-    const ticket:Ticket={id:'qa/dry/main',branch:'lighting',city:'Waterloo',level:1,room:'dry',plate:[X+plate,Y+1.27,Z-2],
+    const pots=grid([X-3,Y+2.7432,Z-2],6,5,10)
+    const ticket:Ticket={id:'qa/dry/main',branch:'lighting',city:ten?'Kitchener':'Waterloo',additional:ten?pots.slice(1):undefined,level:1,room:'dry',plate:[X+plate,Y+1.27,Z-2],
       style,kelvin,cut:true,outlet:([x,y,z])=>(x===X||x===X+1)&&y===Y&&z===Z,lead:desk?1000:0,tableHeight:['pendant','chandelier'].includes(style)?.75:undefined,
-      dome:floor?[X,Y,Z]:desk?[X+(style==='clip'?-.48:-.49),Y+.74,Z-1.845]:style==='string'?[X,Y+2.25,Z-2]:[X,Y+2.75,Z],owner:'household',permitted:['player','R'],power:true,scene:r.scene,supported:()=>true,route:()=>access}
+      dome:ten?pots[0]:floor?[X,Y,Z]:desk?[X+(style==='clip'?-.48:-.49),Y+.74,Z-1.845]:style==='string'?[X,Y+2.25,Z-2]:[X,Y+2.75,Z],owner:'household',permitted:['player','R'],power:true,scene:r.scene,supported:()=>true,route:()=>access}
     const inventory=createInventory(undefined,()=>{},signal),damage=new DamageModel()
     const api=furniture(signal,{inventory,damage})
     const work=operator(ctx,api,resolver,r.physics,player,()=>now,e=>events.push(e),()=>error)
@@ -88,14 +91,34 @@ export function laboratory(ctx:Context){
       }finally{cam.safety.resolver=previous}
       return present()
     }
-    function camera(renderer:WebGLRenderer,wide:boolean|string=false){
-      const saved=c.clone()
+    function camera(renderer:WebGLRenderer,wide:boolean|string=false,flight=false,full=false){
+      const saved=c.clone(),destination=new Scene()
+      let release:(()=>void)|undefined
       try{
-        if(wide==='outside'){c.position.set(X,Y+1.36,Z+8);c.lookAt(X,Y+1.36,Z);c.fov=55;c.updateProjectionMatrix()}
-        else if(wide){c.position.set(X+2.6,Y+1.70,Z+2.6);c.lookAt(X,Y+1.55,Z-.5);c.fov=68;c.updateProjectionMatrix()}
-        r.paint(actor.p);renderer.render(r.scene,c)
+        if(typeof wide==='string'&&wide.startsWith('up')){
+          c.up.set(0,0,-1);c.position.set(X,Y+Number(wide.slice(2)),Z);c.lookAt(X,Y,Z);c.fov=55
+        }else if(typeof wide==='string'){
+          c.position.set(X,Y+1.36,Z+(wide==='outside'?8:Number(wide)));c.lookAt(X,Y+1.36,Z);c.fov=55
+        }else if(wide){c.position.set(X+2.6,Y+1.70,Z+2.6);c.lookAt(X,Y+1.55,Z-.5);c.fov=68}
+        c.updateProjectionMatrix()
+        r.paint(actor.p)
+        // Reference uses the complete origin directly. No uncertified reduced
+        // asset is eligible in the automatic path.
+        if(flight&&!full){
+          destination.background=r.scene.background
+          for(const child of [...r.scene.children])if(!unit!.surfaces.includes(child)){
+            // The rig owns skinned buffers. Keep that exact pose for the second draw.
+            destination.add(child===actor.body.group?child:child.clone())
+          }
+          release=unit!.retain(destination)
+        }
+        renderer.render(release?destination:r.scene,c)
         return renderer.domElement.toDataURL().split(',')[1]
-      }finally{c.copy(saved);c.updateMatrixWorld()}
+      }finally{if(actor.body.group.parent===destination)r.scene.add(actor.body.group);release?.();c.copy(saved);c.updateMatrixWorld()}
+    }
+    function cost(renderer:WebGLRenderer){
+      r.paint(actor.p)
+      return measure(renderer,()=>renderer.render(r.scene,c))
     }
     function stats(){
       const p=actor.p
@@ -103,7 +126,7 @@ export function laboratory(ctx:Context){
       return {now,...unit?.read(),style,kelvin,live:sources.filter(s=>s.effectiveCandela).length,
         dome:live.read(other.id)?.cd,position:unit&&inventory.get(unit.body.id)?.place,
         sources:sources.map(s=>[s.id,s.effectiveCandela,s.kelvin,s.position]),
-        outside:live.window(r.opening,{x:X,y:Y+1.36,z:Z+8}),jamb:live.window(r.opening,{x:X+6,y:Y+1.36,z:Z+8}),feet:[p.x,p.y,p.z],controls:live.audit('Waterloo').length,
+        outside:live.window(r.opening,{x:X,y:Y+1.36,z:Z+8}),jamb:live.window(r.opening,{x:X+6,y:Y+1.36,z:Z+8}),feet:[p.x,p.y,p.z],controls:live.audit(ticket.city).length,
         heads:r.host.service.current().sources.length,inventory:inventory.audit(),winner:resolver.current().interact?.label,
         lux:r.host.service.at({x:X,y:Y+1.629,z:Z,level:1},{x:0,y:1,z:0}).lux,
         eye:c.position.toArray(),cost:unit?.cost,events:[...events]}
@@ -136,7 +159,7 @@ export function laboratory(ctx:Context){
       if(step===3)claim.dispose()
       return r.host.service.current().sources.filter(s=>s.inferred&&s.effectiveCandela).map(s=>s.id)
     }
-    return {pin,stage,record,camera,stats,remove,trace:()=>events.slice(),damageHead,bays,screen:r.screen,
+    return {pin,stage,record,camera,cost,stress:(renderer:WebGLRenderer,style:'dome'|'string',forced:boolean,reference=false)=>stress(renderer,api,signal,style,forced,reference),stats,remove,trace:()=>events.slice(),damageHead,bays,screen:r.screen,
       park:(x=-2,z=0)=>{actor.p.teleport(X+x,Y,Z+z,0);record()},
       read:(lux:number)=>plans.start(actor,unit!,{activity:'read',lux,twilight:1},1),
       depart:()=>plans.leave(actor,unit!,2),
@@ -208,7 +231,7 @@ export function laboratory(ctx:Context){
     camera:(renderer:WebGLRenderer,wide=false)=>active().camera(renderer,wide),
     reference:()=>({origin:[X,Y,Z],level:1,wide:[2.6,1.70,2.6],target:[0,1.55,-.5]}),
     async stage(mode='normal',style:Style='dome',kelvin=3000,extra=false){
-    reset();current=run(style,kelvin,extra)
+    reset();current=run(style,kelvin,extra,mode==='ten')
     if(mode==='delay')await current.delay()
     else if(mode==='reject')await current.reject()
     else await current.stage()
