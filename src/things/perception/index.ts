@@ -40,10 +40,27 @@ export class Perception{
  account(id:string,handle:string,fields:readonly string[]){return this.memory?.account(id,handle,fields)}
  relay(from:string,to:string,handle:string,fields:readonly string[],delivery:Delivery){return this.memory?.relay(from,to,handle,fields,delivery)}
  correct(id:string,handle:string,fields:readonly string[],time:number){return this.memory?.correct(id,handle,fields,time)}
+ private observers=new Set<(event:Readonly<Event>)=>void>()
+ onEvent(listener:(event:Readonly<Event>)=>void){
+  if(!this.stopped)this.observers.add(listener)
+  return ()=>{this.observers.delete(listener)}
+ }
  private publish(e:Event,rows:{id:string,n:Notice}[]){
   const result=this.memory?.record(e,rows.map(({id,n})=>({id,n:{...n,origin:id}})))
   if(result&&result.status!=='committed')this.diagnostic('Account '+result.status)
   this.queue.push(...rows)
+  if(!this.observers.size)return
+  const event=copy(e)
+  const freeze=(value:unknown)=>{
+   if(value&&typeof value==='object'&&!Object.isFrozen(value)){
+    Object.freeze(value)
+    Object.values(value).forEach(freeze)
+   }
+  }
+  freeze(event)
+  for(const fn of [...this.observers])if(this.observers.has(fn)){
+   try{fn(event)}catch{this.observers.delete(fn);this.diagnostic('Detached failed event listener')}
+  }
  }
  // Snapshot all rays before the action owner mutates either body.
  private population?:Population
@@ -261,6 +278,6 @@ export class Perception{
  get active(){return this.streams.size}
  stop(){
   this.stopped=true;this.population=undefined;this.memory=undefined;this.queue=[];this.listeners.clear();this.streams.clear()
-  this.scenes.clear();this.readers.clear();this.marks.clear()
+  this.observers.clear();this.scenes.clear();this.readers.clear();this.marks.clear()
  }
 }

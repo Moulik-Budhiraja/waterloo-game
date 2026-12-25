@@ -43,6 +43,7 @@ import {weatherQA} from "./things/weather-system/thing.ts"
 import {phenologyQA} from './things/seasonal-phenology/thing.ts'
 import {comfortQA} from "./things/temperature-and-comfort/thing.ts"
 import {worlds as gossipWorlds} from './things/reputation-and-gossip/thing.ts'
+import {labs as behaviourLabs} from './things/animal-behaviour-framework/thing.ts'
 import {qaWorlds as perceptionWorlds} from './things/perception/thing.ts'
 import {parts as reachParts} from './things/reach-and-press/fit.ts'
 import {reaches,labs as reachLabs} from './things/reach-and-press/thing.ts'
@@ -1485,6 +1486,7 @@ async function start(){
       const api=gossipWorlds.get(city)
       return api&&{...api,action,capture:render,restart:async()=>{host.stop();await host.start()}}
     },
+    get animals(){return behaviourLabs.get(city)?.api},
     get perception(){return perceptionWorlds.get(city)},
     get messagingQA(){
       const qa=city.devices.conversations?.qa
