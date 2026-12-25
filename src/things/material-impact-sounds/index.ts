@@ -1,3 +1,5 @@
+import {sustain,rates,validateMotion} from './motion.ts'
+import {Travel,type Moving,type Sample,type Track} from './travel.ts'
 import {transfer,type AudioService,type Handle as Voice,type Cue,type Point} from '../audio-system/index.ts'
 import type {SoundAssets,Occurrence} from '../sound-asset-pipeline/index.ts'
 import type {PhysicsService,Handle,Event,Vec} from '../physics-and-ragdoll/service.ts'
@@ -36,12 +38,13 @@ export type Hit={key:string,actor:string,time:number,point:Point,pair:readonly [
   closing:number,energy:number,parts?:string[],raw?:string[],pointSpeeds?:boolean,group?:string,fail?:boolean,
   handles?:Handle[],inferred?:boolean[],step?:number,impulse?:number,normal?:Vec}
 type Shot=Hit&Strike&{gain:number}
-type Entry={shot:Shot,choice:Occurrence,handle:Voice,take?:number,sequence?:number}
-export type Decision=Readonly<Hit&Partial<Shot>&{phase:'resolved'|'suppressed'|'admitted'|'ended',family:'hit',
+type Entry={shot:Shot,track?:Track,graph?:ReturnType<typeof sustain>,choice:Occurrence,handle:Voice,take?:number,sequence?:number}
+export type Decision=Readonly<Hit&Partial<Shot>&{phase:'resolved'|'suppressed'|'admitted'|'ended',family:'hit'|'roll'|'scrape',q?:number,attack?:boolean,slip?:number,travel?:number,
   reason?:string,take?:number,mixerGain?:number,sequence?:number,audioTime?:number}>
 const faceKey=(h:Handle,p:string)=>JSON.stringify([h.owner,h.id,h.generation,p])
 
 export class MaterialImpacts {
+  private travel=new Travel()
   private solver?:PhysicsService
   private generation=0
   private off:(()=>void)[]=[]
@@ -58,7 +61,7 @@ export class MaterialImpacts {
   private seed=0
   private stopped=false
   constructor(audio:AudioService,assets:SoundAssets,clock:()=>number,damage?:DamageModel){
-    validate()
+    validate();validateMotion()
     this.audio=audio;this.assets=assets;this.clock=clock;this.damage=damage
   }
   bind(h:Handle,part:string,revision:number,face:Face){
@@ -80,7 +83,7 @@ export class MaterialImpacts {
   observe(fn:(e:Decision)=>void){this.observers.add(fn);return ()=>this.observers.delete(fn)}
   private emit(hit:Hit,phase:Decision['phase'],reason?:string,e?:Entry,cue?:Cue){
     for(const fn of this.observers)try{
-      fn(freeze({...structuredClone(hit),phase,family:'hit' as const,reason,take:e?.take,
+      fn(freeze({...structuredClone(hit),phase,family:(hit as Moving).family??'hit',reason,take:e?.take,
         sequence:cue?.sequence,mixerGain:cue?.gain,audioTime:cue?.time}))
     }catch{}
   }
@@ -89,6 +92,10 @@ export class MaterialImpacts {
     this.detach()
     this.seed=seed>>>0;this.solver=next
     const generation=this.generation
+    for(const kind of ['slide','roll','sleep','removed','fault','regionMissing','supportChange','contactEnd'] as const)
+      this.off.push(next.on(kind,e=>{
+        if(generation===this.generation)this.travel.capture(this,next,e)
+      }))
     this.off.push(next.on('impact',e=>{
       if(generation===this.generation)this.capture(next,e)
     }),next.on('contactEnd',e=>{if(e.episode&&generation===this.generation)this.receipts.delete(e.episode)}),
@@ -96,10 +103,12 @@ export class MaterialImpacts {
       if(generation!==this.generation||cue.owner!==owner)return
       const entry=this.live.get(cue.key)
       if(!entry)return
-      if(cue.phase==='start'&&cue.active&&cue.gain>0&&this.assets.admit(entry.choice,cue.sequence)){
+      if(cue.phase==='start'&&cue.active&&cue.gain>0&&(entry.track?.take!==undefined||this.assets.admit(entry.choice,cue.sequence))){
         entry.sequence=cue.sequence
+        if(entry.track)entry.track.take=entry.take
         this.emit(entry.shot,'admitted',undefined,entry,cue)
       }else if(cue.phase==='end'&&entry.sequence===cue.sequence){
+        if(entry.track){entry.graph=undefined;return}
         this.emit(entry.shot,'ended',undefined,entry,cue)
         queueMicrotask(()=>{if(this.live.get(cue.key)===entry)this.remove(entry)})
       }
@@ -138,25 +147,45 @@ export class MaterialImpacts {
     this.live.delete(e.choice.key)
     this.assets.cancel(e.choice);e.handle.dispose()
   }
-  private propose(shot:Shot){
-    const {key,point,gain}=shot,choice={owner,key},audio=this.audio
+  endMotion(parent:string,time:number){
+    const t=this.travel.active.get(parent)
+    if(!t||t.shot.handles||!Number.isFinite(time)||time<t.shot.time)return false
+    this.travel.active.delete(parent)
+    this.emit({...t.shot,time},'ended','removed',this.live.get(t.shot.key))
+    return true
+  }
+  motion(row:Sample){
+    if(!this.solver||!row.parent||!row.actor||row.pair.length!==2||!row.normal?.every(Number.isFinite)||
+      !Math.hypot(...row.normal)||!Number.isSafeInteger(row.step)||row.step<0||
+      ![row.time,row.point.x,row.point.y,row.point.z,row.mass,row.slip,row.travel].every(Number.isFinite)||
+      row.mass<=0||row.slip<0||row.travel<0||row.time<0||!row.pair.every(f=>Object.hasOwn(rows,f)))return false
+    this.travel.add(structuredClone(row))
+    return true
+  }
+  private propose(shot:Shot,track?:Track){
+    const {key,point,gain}=shot,choice=track?.choice??{owner,key},audio=this.audio
     const instrument=(c:AudioContext,input:AudioNode,time:number)=>{
-      const id=JSON.stringify([owner,...shot.pair,'hit',shot.firm])
+      const id=JSON.stringify([owner,...shot.pair,track?.shot.family??'hit',shot.firm])
       const pick=this.assets.select({id,revision:1,ready:[0,1,2,3].map(i=>({id:String(i)})),missing:[]},
         shot.actor,choice,this.seed)
       if(!pick)throw Error('No impact take')
       entry.take=Number(pick.id)
       try{
         this.context=c
+        if(track){
+          const {elapsed}=track.phase.read(time)
+          return entry.graph=sustain(c,input,time,track.shot,entry.take,Math.max(0,time-track.start),
+            elapsed*rates[entry.take],track.shot.attack)
+        }
         return play(c,input,time,shot,entry.take,false,shot.fail)
       }catch(error){this.assets.cancel(choice);throw error}
     }
-    const handle=audio.register(owner,key,{bus:'effects',kind:'material-hit',point,gain,r:2,R:32,send:1,priority:0,
+    const handle=audio.register(owner,key,{bus:'effects',kind:track?(track.shot.family==='roll'?'material-roll':'material-scrape'):'material-hit',point,gain,r:2,R:32,send:1,priority:0,
       asset:{instrument},mix:{role:shot.player?'player':'ordinary'}})
-    const entry:Entry={shot,choice,handle}
+    const entry:Entry={shot,choice,handle,track}
     this.live.set(key,entry)
     void handle.ready.catch(()=>{})
-    handle.start({loop:false,expires:this.clock()+.04})
+    handle.start(track?{loop:true}:{loop:false,expires:this.clock()+.04})
   }
   private sweep(){
     for(const e of this.live.values())if(!e.handle.requested){
@@ -166,8 +195,13 @@ export class MaterialImpacts {
   }
   flush(){
     this.sweep()
-    if(!this.queue.length){
-      for(const e of this.live.values())if(!transfer(this.audio.pose,e.shot.point).gain)this.remove(e)
+    const now=this.clock()
+    if(this.solver)this.travel.flush(this.solver,now,this.generation,(shot,end)=>
+      this.emit(shot,end?'ended':'resolved',end,this.live.get(shot.key)))
+    if(!this.queue.length&&!this.travel.active.size){
+      if(this.live.size)this.audio.batchLevels(()=>{
+        for(const e of this.live.values())if(e.track||!transfer(this.audio.pose,e.shot.point).gain)this.remove(e)
+      })
       return
     }
     const batch=this.queue.splice(0),shots:Shot[]=[],groups=new Map<string,Shot>()
@@ -184,13 +218,27 @@ export class MaterialImpacts {
         if(!old||old.energy<hit.energy||old.energy===hit.energy&&old.key>hit.key)groups.set(hit.group,shot)
       }
     }
-    const all=[...this.live.values()].map(e=>e.shot).concat(shots)
+    const tracks=new Map([...this.travel.active.values()].map(t=>[t.shot.key,t]))
+    const all=[...this.live.values()].filter(e=>!e.track).map(e=>e.shot).concat(shots,[...tracks.values()].map(t=>t.shot))
     const ranked=all.map(s=>({s,value:s.gain*transfer(this.audio.pose,s.point).gain}))
       .filter(({s,value})=>value>0&&(!s.group||groups.get(s.group)===s||this.live.has(s.key)))
       .sort((a,b)=>Number(b.s.player)-Number(a.s.player)||b.value-a.value||ascii(a.s.key,b.s.key))
     const keep=new Set(ranked.slice(0,12).map(r=>r.s))
     this.audio.batchLevels(()=>{
-      for(const e of this.live.values())if(!keep.has(e.shot))this.remove(e)
+      for(const e of this.live.values()){
+        if(e.track)e.shot=e.track.shot
+        if(!keep.has(e.shot))this.remove(e)
+      }
+      for(const t of tracks.values()){
+        const s=t.shot
+        if(!keep.has(s))continue
+        const entry=this.live.get(s.key)
+        if(!entry)this.propose(s,t)
+        else {
+          entry.handle.move(s.point);entry.handle.setGain(s.gain)
+          entry.graph?.update(s,now)
+        }
+      }
       for(const s of shots.sort((a,b)=>a.time-b.time)){
         if(keep.has(s)&&!this.live.has(s.key))this.propose(s)
         else this.emit(s,'suppressed','rank or range')
@@ -202,7 +250,7 @@ export class MaterialImpacts {
     this.generation++
     for(const off of this.off.splice(0))off()
     for(const e of this.live.values())this.remove(e)
-    this.queue=[];this.receipts.clear();this.bindings.clear()
+    this.travel=new Travel();this.queue=[];this.receipts.clear();this.bindings.clear()
     if(this.context)clear(this.context)
     this.context=undefined;this.solver=undefined
   }

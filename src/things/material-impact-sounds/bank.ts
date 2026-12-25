@@ -19,7 +19,7 @@ export function validate(){
 }
 const banks=new WeakMap<BaseAudioContext,Map<number,AudioBuffer>>()
 export function clear(c:BaseAudioContext){banks.delete(c)}
-function driver(c:BaseAudioContext,seed:number){
+export function driver(c:BaseAudioContext,seed:number){
   let bank=banks.get(c)
   if(!bank)banks.set(c,bank=new Map())
   const cached=bank.get(seed)

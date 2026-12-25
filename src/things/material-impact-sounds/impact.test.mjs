@@ -33,7 +33,7 @@ test('all calibrated strikes satisfy the effects limits',()=>{
 test('strict caption inventory includes only the nonbreaking contact',()=>{
   negativeRoutes()
   const file='src/things/material-impact-sounds/index.ts',src=readFileSync(file,'utf8')
-  assert.deepEqual(classify(file,src).map(r=>r.route),['material-hit'])
+  assert.deepEqual(classify(file,src).map(r=>r.route),['material-hit','material-scrape','material-roll'])
   assert.throws(()=>classify(file,src.replace('material-hit','impact')),/Unclassified/)
   const bank=file.replace('index','bank')
   assert.deepEqual(classify(bank,readFileSync(bank,'utf8')),[])

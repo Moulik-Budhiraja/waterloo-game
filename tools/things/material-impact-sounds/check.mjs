@@ -1,3 +1,4 @@
+import {replay} from './replay.mjs'
 import assert from 'node:assert/strict'
 // Run with Node 24 from the checkout root, passing an external directory.
 // F, prime and settle follow tools/things/physics-and-ragdoll/check.mjs.
@@ -28,7 +29,8 @@ await withViewBuild(out,async root=>{
     const engine=existsSync(executablePath)?{executablePath}:{channel:'chrome'}
     browser=await chromium.launch({...engine,headless:true,timeout:120000,
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    for(const mode of ['glass','sheet','pipe','edge','retry','coffee']){
+    const motion=process.argv.includes('--motion')
+    for(const mode of motion?['slide','rollWide','rollNormal','transfer','mute','continuous','recover']:['glass','sheet','pipe','edge','retry','coffee']){
       console.log(mode)
       const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
       page.on('pageerror',e=>console.error(e.message))
@@ -44,6 +46,7 @@ await withViewBuild(out,async root=>{
       await page.click('#audio')
       await page.waitForFunction(()=>walk.sound.engine?.active&&walk.sound.engine.ctx.state==='running')
       await page.evaluate(()=>walk.sound.engine.ready)
+      if(motion){await replay(page,mode,out,result);await page.close();continue}
       const data=await page.evaluate(async mode=>{
         const lab=walk.impactLab,l=walk.bodyLab,audio=walk.sound.service
         const ball=['glass','sheet','pipe'].includes(mode)
@@ -112,14 +115,15 @@ await withViewBuild(out,async root=>{
         assert.equal(data.releases,1);assert(starts.length>0)
         assert.equal(starts[0].time,data.impacts[0].time)
         assert.deepEqual(starts[0].pair,['paper','soil'])
-        assert.equal(starts.length,1)
+        assert.equal(starts.filter(s=>s.family==='hit').length,1)
+        assert(starts.every(s=>s.time>=data.impacts[0].time))
       }else{
         assert.deepEqual(starts.map(s=>[s.time,s.take]),mode==='retry'?[[3,2],[4,2],[6,3]]:[[2,2],[3,2]])
         if(mode==='retry')assert(data.trace.some(e=>e.time===5&&e.reason==='instrument'&&e.take===3))
         for(const s of starts)assert(Math.abs(s.gain-(s.firm?.5:.11180))<.0001)
       }
-      await page.waitForFunction(()=>walk.impactLab.trace().filter(e=>e.phase==='ended').length===
-        walk.impactLab.trace().filter(e=>e.phase==='admitted').length,null,{timeout:5000})
+      await page.waitForFunction(()=>walk.impactLab.trace().filter(e=>e.phase==='ended'&&e.family==='hit').length===
+        walk.impactLab.trace().filter(e=>e.phase==='admitted'&&e.family==='hit').length,null,{timeout:5000})
       summary.trace=await page.evaluate(()=>walk.impactLab.trace())
       writeFileSync(resolve(out,'trace.json'),JSON.stringify(result,null,2))
       await page.close()

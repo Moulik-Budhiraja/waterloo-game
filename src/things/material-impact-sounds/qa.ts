@@ -1,6 +1,7 @@
 import type {Context} from '../feature-modules/index.ts'
 import {labs} from '../physics-and-ragdoll/lab.ts'
 import type {MaterialImpacts,Decision,Face} from './index.ts'
+import {sustain} from './motion.ts'
 import {rows,play} from './bank.ts'
 
 export const impactLabs=new WeakMap<Context['physics'],ReturnType<typeof install>>()
@@ -43,11 +44,38 @@ export function install(ctx:Context,service:MaterialImpacts){
       service.flush()
       return true
     },
+    motion(slip:number,travel:number,mass=2,pair:[Face,Face]=['glass','wood']){
+      const [x,y,z]=body.origin
+      const ok=service.motion({parent:'plate',actor:'lab/'+service.epoch,parts:['ball','top'],pair,
+        normal:[0,1,0],point:{x:x-1,y:y+.4,z:z-3},time:now,step:Math.round(now*120),player:false,mass,slip,travel})
+      service.flush()
+      return ok
+    },
+    remove(){
+      service.endMotion('plate',now)
+      service.flush()
+    },
     trace:()=>structuredClone(events),
-    async dry(side?:0|1){
-      const hits=events.filter(e=>e.phase==='admitted')
-      const duration=Math.max(.01,...hits.map(e=>e.time+Math.max(...e.pair.map(f=>rows[f][2]))/1000))
-      const c=new OfflineAudioContext(1,Math.ceil(duration*48000),48000)
+    async dry(side?:0|1,rate=48000){
+      const hits=events.filter(e=>e.phase==='admitted'&&e.family==='hit')
+      const loops=new Map(events.filter(e=>e.phase==='admitted'&&e.family!=='hit').map(e=>[e.key,e]))
+      const duration=Math.max(.01,...hits.map(e=>e.time+Math.max(...e.pair.map(f=>rows[f][2]))/1000),
+        loops.size?Math.max(now,...events.map(e=>e.time))+.05:0)
+      const c=new OfflineAudioContext(1,Math.ceil(duration*rate),rate)
+      for(const e of loops.values()){
+        const history=events.filter(v=>v.key===e.key)
+        const samples=history.filter(v=>v.phase==='resolved')
+        const first=samples[0],end=history.find(v=>v.phase==='ended')?.time??now
+        const output=c.createGain();output.connect(c.destination)
+        const pair=side===undefined?first.pair:[first.pair[side],first.pair[side]] as const
+        const texture=(v:Decision)=>({family:v.family as 'scrape'|'roll',pair,pitch:v.pitch!,q:v.q!})
+        const graph=sustain(c,output,first.time,texture(first),e.take!,0,0,first.attack)
+        for(const v of samples){
+          graph.update(texture(v),v.time)
+          output.gain.setValueAtTime(v.gain!,v.time)
+        }
+        output.gain.setValueAtTime(samples.at(-1)!.gain!,end).linearRampToValueAtTime(0,end+.02)
+      }
       for(const e of hits){
         const output=c.createGain();output.gain.value=e.gain!;output.connect(c.destination)
         const pair=side===undefined?e.pair:[e.pair[side],e.pair[side]] as const
