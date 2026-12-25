@@ -41,6 +41,7 @@ import {jumpTests} from './things/jump-and-landing/thing.ts'
 import {controllers,controllerTests} from './things/player-controller/thing.ts'
 import {doorWorlds} from './things/door-handling/thing.ts'
 import {labs as bodyLabs} from './things/physics-and-ragdoll/lab.ts'
+import {breakageLabs} from './things/breakage-and-debris/lab.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
 import {gesture,reconcile} from './things/player-activity-state/live.ts'
@@ -1284,6 +1285,7 @@ async function start(){
     get controllerTest(){return controllerTests.get(p)},
     get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
     get bodyLab(){return bodyLabs.get(phys)},
+    get breakageLab(){return breakageLabs.get(phys)?.attach(render,renderer)},
     get characterCourt(){return courts.get(avatar)},
     get ui(){return hud.ui},
     get gossipQA(){

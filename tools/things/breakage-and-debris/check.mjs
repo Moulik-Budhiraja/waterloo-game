@@ -1,0 +1,62 @@
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {chromium} from 'playwright-core'
+import {withViewBuild} from '../../build.mjs'
+import {trials,verify} from '../../../src/things/breakage-and-debris/trials.mjs'
+
+if(process.argv[2]!=='1'||!process.argv[3])throw Error('usage: check.mjs 1 ../proof')
+const out=resolve(process.argv[3])
+mkdirSync(out,{recursive:true})
+await withViewBuild(out,async root=>{
+ const server=spawn(process.execPath,['tools/server.mjs','--view-root',root],{env:{...process.env,HOST:'127.0.0.1',PORT:'0'},stdio:['ignore','pipe','inherit']})
+ let browser
+ try{
+  const [line]=await once(server.stdout,'data')
+  browser=await chromium.launch({executablePath:process.env.CHROME_PATH||chromium.executablePath(),headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
+  const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
+  page.setDefaultTimeout(300000)
+  page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,500))})
+  page.on('pageerror',e=>console.error(e))
+  await page.clock.setFixedTime(new Date('2026-06-16T16:00:00Z'))
+  await page.addInitScript(()=>{let seed=138;Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)})
+  await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse('2026-06-16T16:00:00Z'),report:null}}))
+  page.on('response',r=>{if(r.status()>=400)console.error(r.status(),r.url())})
+  await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
+  console.log('navigated')
+  await page.waitForFunction(()=>window.walk&&document.body.classList.contains('ready')&&+getComputedStyle(document.querySelector('#loading')).opacity===0,null,{timeout:600000})
+  console.log("ready")
+  await page.evaluate(async()=>{
+   const {freeze,go,waterloo,controls,p,terrain,update}=walk
+   freeze();controls.clear();waterloo.set({sky:'Clear',minute:720})
+   if(!await go(588.2,172.3,0,.18))throw Error('field unavailable')
+   await document.fonts.ready
+   await terrain.loadStart(p.x,p.z,410)
+   while(terrain.pending.size)await Promise.all(terrain.pending.values())
+   p.phase=p.elapsed=0;update(0,true)
+  })
+  console.log("field loaded")
+  for(const trial of trials){
+   const {name,options,commands,ticks,fault}=trial
+   const result={states:{}}
+   await page.evaluate(async options=>{await walk.breakageLab.reset(options);if(!walk.breakageLab.ready)throw Error('not ready')},options)
+   for(const tick of [-1,...ticks]){
+    const {state,close,wide,error}=await page.evaluate(({tick,commands,fault})=>{
+     const lab=walk.breakageLab
+     if(tick===-1)commands.forEach(c=>lab.schedule(c))
+     const error=tick===0&&fault?lab.fault(fault):null
+     const state=tick===-1?lab.snapshot():lab.advance(tick)
+     return {state,close:lab.record(),wide:lab.record(true),error}
+    },{tick,commands,fault})
+    if(error)result.error=error
+    result.states[tick]=state
+    for(const [view,image] of Object.entries({close,wide}))
+     writeFileSync(resolve(out,name+'-'+tick+'-'+view+'.jpg'),Buffer.from(image.split(',')[1],'base64'))
+   }
+   result.events=await page.evaluate(()=>walk.breakageLab.trace())
+   writeFileSync(resolve(out,name+'.json'),JSON.stringify(result,null,2))
+   verify(name,result);console.log(name,'passed')
+  }
+ }finally{await browser?.close();server.kill()}
+})
