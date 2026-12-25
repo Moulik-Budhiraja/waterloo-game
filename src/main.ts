@@ -55,6 +55,7 @@ import {controllers,controllerTests} from './things/player-controller/thing.ts'
 import {doorWorlds} from './things/door-handling/thing.ts'
 import {sports as sportLabs} from './things/sports-equipment-physics/lab.ts'
 import {labs as bodyLabs} from './things/physics-and-ragdoll/lab.ts'
+import {impactLabs} from './things/material-impact-sounds/qa.ts'
 import {breakageLabs} from './things/breakage-and-debris/lab.ts'
 import {courts,finishPose,finishResidents,resetTravel} from './things/character-animation/thing.ts'
 import {graphics as materialGraphics} from './things/material-library/bridge.ts'
@@ -1411,6 +1412,7 @@ async function start(){
     get vehicleLab(){return vehicleLabs.get(city)},
     get catalogueLab(){return catalogueLabs.get(city)},
     get bodyLab(){return bodyLabs.get(phys)},
+    get impactLab(){return impactLabs.get(phys)},
     get sportLab(){return sportLabs.get(phys)},
     get breakageLab(){return breakageLabs.get(phys)?.attach(render,renderer)},
     get characterCourt(){return courts.get(avatar)},

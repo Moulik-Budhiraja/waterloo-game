@@ -52,6 +52,13 @@ export function classify(file,source){
     if(!call)return
     const args=node.arguments.map(a=>a.getText(tree))
     if(call==='register'){
+      if(file==='src/things/material-impact-sounds/index.ts'){
+        if(rows.length||node.expression.getText(tree)!=='audio.register'||args.length!==3||
+          args[0]!=='owner'||args[1]!=='key'||args[2].replace(/\s/g,'')!==
+          "{bus:'effects',kind:'material-hit',point,gain,r:2,R:32,send:1,priority:0,asset:{instrument},mix:{role:shot.player?'player':'ordinary'}}")reject()
+        rows.push({where,route:'material-hit',bus:'effects',excluded:'Physical contact only. Breakage belongs to the semantic owner.'})
+        return
+      }
       if(file==='src/things/interface-sound-set/index.ts'){
         if(rows.length||node.expression.getText(tree)!=='audio.register'||args.length!==3||
           args[0]!=='occurrence.owner'||args[1]!=='key'||args[2].replace(/\s/g,'')!==
@@ -112,6 +119,10 @@ export function classify(file,source){
       return
     }
     if(call==='createBufferSource'||call==='createOscillator'){
+      if(file==='src/things/material-impact-sounds/bank.ts'&&node.getText(tree)==='c.'+call+'()'&&
+        node.parent.getText(tree)==='own(c.'+call+'())'&&
+        node.parent.parent.name?.getText(tree)===(call==='createOscillator'?'osc':'src')&&
+        ts.findAncestor(node,ts.isFunctionDeclaration)?.name?.text==='layer')return
       if(file==='src/things/interface-sound-set/bank.ts'){
         if(oscillator||node.getText(tree)!=='c.createOscillator()'||node.parent.name?.getText(tree)!=='node'||
           ts.findAncestor(node,ts.isFunctionDeclaration)?.name?.text!=='partial'||
