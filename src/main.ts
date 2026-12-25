@@ -781,8 +781,8 @@ async function start(){
           if(dt>0)host.update({dt,elapsed:p.elapsed,local:current})
         }
         const pose=controller?.presentation()??p
-        chase.tick(dt,pose,phys,false,false)
         if(!reaching&&!phys.bodies?.falls?.player)life.pose(pose,avatar,phys,chase)
+        chase.tick(dt,pose,phys,false,false)
         finishPose(avatar,p.elapsed)
         controls.arbitration?.present(chase.bearing,host.ready)
         return
@@ -989,8 +989,8 @@ async function start(){
       recovery.step(dt,oldX,oldZ)
       sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
       const pose=controller.presentation()
-      chase.tick(dt,pose,phys,false,!!life.seat,passing)
       if(poseAfterSolve&&!phys.bodies?.falls?.player)life.pose(pose,avatar,phys,chase)
+      chase.tick(dt,pose,phys,false,!!life.seat,passing)
       gfx.sky.position.copy(camera.position)
     }
     if(solving){

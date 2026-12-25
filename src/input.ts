@@ -58,7 +58,7 @@ export class Controls {
     window.addEventListener('pointerdown',e=>{suppress=e.pointerType!=='mouse'||paused()||!!this.activity?.read().focus},true)
     let free=false,owned=false,entered=false,mouseHeld=false,focused=true
     let pending:{valid:boolean,timer:number}|undefined
-    const active=()=>focused&&!paused()&&!document.hidden&&innerWidth>0&&innerHeight>0&&(!cam.follow||this.permits('look'))
+    const active=()=>focused&&!paused()&&!document.hidden&&innerWidth>0&&innerHeight>0&&!cam.views.active&&cam.camera.aspect>0&&(!cam.follow||this.permits('look'))
     this.pointerState=()=>owned?'locked':free?'free':pending?.valid?'pending':'unlocked'
     const cursor=(value:boolean)=>{
       free=value
@@ -255,6 +255,14 @@ export class Controls {
       if(['Space','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code))e.preventDefault()
       if(!e.repeat&&/^Key[WASD]$/.test(e.code)&&!free)lock()
       if(e.repeat)return
+      if(cam.follow&&['KeyX','BracketLeft','BracketRight'].includes(e.code)){
+        if(!e.shiftKey&&!e.defaultPrevented&&active()&&!this.keys.has(e.code)){
+          this.keys.add(e.code)
+          cam.preference(e.code==='KeyX'?0:e.code==='BracketLeft'?-1:1)
+          e.preventDefault()
+        }
+        return
+      }
       if(e.code==='Space'){
         if(!this.permits('jump'))return
         this.input.jump=this.spaceEdge=true
@@ -284,7 +292,8 @@ export class Controls {
       if(paused()||e.pointerId!==pointer)return
       const f=e.pointerType==='touch'?1.42:1
       drag+=Math.hypot(e.clientX-lastX,e.clientY-lastY)
-      cam.rotate((e.clientX-lastX)*f,(e.clientY-lastY)*f);lastX=e.clientX;lastY=e.clientY
+      if(active())cam.rotate((e.clientX-lastX)*f,(e.clientY-lastY)*f)
+      lastX=e.clientX;lastY=e.clientY
     }
     a.onlostpointercapture=a.onpointercancel=e=>{if(e.pointerId===pointer)pointer=-1}
     a.onpointerup=e=>{
@@ -297,7 +306,13 @@ export class Controls {
       tap?.(2*(e.clientX-b.left)/b.width-1,1-2*(e.clientY-b.top)/b.height);tap=undefined
     }
     a.oncontextmenu=e=>e.preventDefault()
-    a.addEventListener('wheel',e=>{e.preventDefault();if(!free&&active())cam.zoom(e.deltaY)},{passive:false})
+    a.addEventListener('wheel',e=>{
+      if(e.defaultPrevented||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey||e.deltaX||!e.deltaY||!Number.isFinite(e.deltaY)||e.deltaMode>2)return
+      e.preventDefault()
+      if(free||!active())return
+      if(cam.follow)cam.preference(e.deltaY*[1,16,innerHeight][e.deltaMode],true)
+      else cam.zoom(e.deltaY)
+    },{passive:false})
     const tilt=(e:PointerEvent)=>{
       const r=s.getBoundingClientRect(),x=(e.clientX-r.x-r.width/2)/(r.width*.32),y=(e.clientY-r.y-r.height/2)/(r.height*.32)
       const d=Math.max(1,Math.hypot(x,y))
@@ -407,7 +422,7 @@ export class Controls {
   clear(){this.onClear?.();this.input.jumpHeld=false;this.touchJump=this.spaceEdge=this.sprint=false;this.release();this.keys.clear();this.stickX=this.stickY=0;this.input.jump=this.input.run=false;this.input.right=this.input.forward=0}
   tick(dt:number,cam:Chase){
     const down=(...k:string[])=>k.some(key=>this.keys.has(key))?1:0
-    const look=!cam.follow||this.permits('look')
+    const look=!cam.follow||!cam.views.active&&cam.camera.aspect>0&&this.permits('look')
     cam.arrows(dt,look?down('ArrowLeft')-down('ArrowRight'):0,look?down('ArrowUp')-down('ArrowDown'):0)
     this.input.jumpHeld=this.touchJump||this.keys.has('Space')
     this.input.right=down('KeyD')-down('KeyA')+this.stickX

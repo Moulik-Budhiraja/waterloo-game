@@ -1659,7 +1659,7 @@ export const messages=[
   message('shell.boot.graphics','Graphics unavailable',{},'Enable WebGL 2 and reload to explore Waterloo.','Activez WebGL 2 et rechargez la page pour explorer Waterloo.'),
   message('shell.boot.brand','Waterloo wordmark',{},'WATERLOO','WATERLOO'),
   message('shell.play.landmark','Game landmark',{},'University of Waterloo free roam','Exploration libre de l’Université de Waterloo'),
-  message('shell.play.scene','Canvas controls',{},'Walk with W A S D. Look with the mouse or arrow keys. Scroll to zoom. Click to lock, Escape to release. Click again to recapture. Press M for the map.','Marchez avec W A S D. Regardez avec la souris ou les flèches. Utilisez la molette pour zoomer. Cliquez pour verrouiller le pointeur, Échap pour le libérer. Cliquez de nouveau pour le reprendre. M ouvre la carte.'),
+  message('shell.play.scene','Canvas controls',{},'Walk with W A S D. Look with the mouse or arrow keys. Scroll or press [ and ] to zoom. Press X to switch shoulders. Click to lock, Escape to release. Click again to recapture. Press M for the map.','Marchez avec W A S D. Regardez avec la souris ou les flèches. Utilisez la molette ou les touches [ et ] pour zoomer. X change d’épaule. Cliquez pour verrouiller le pointeur, Échap pour le libérer. Cliquez de nouveau pour le reprendre. M ouvre la carte.'),
   message('shell.play.brand','Campus heading',{},'UNIVERSITY OF WATERLOO','UNIVERSITÉ DE WATERLOO'),
   message('shell.play.phone','Phone button',{},'Phone','Téléphone'),
   message('shell.play.phone-tip','Phone shortcut',{},'Phone (P)','Téléphone (P)'),
