@@ -6,8 +6,18 @@ import {furniture} from './index.ts'
 export default {
   id:'furniture-asset-contract',requires:['inventory-and-ownership','damage-model'],
   setup(ctx){
-    if(!ctx.get<Inventory>('inventory-and-ownership')||!ctx.get<DamageModel>('damage-model'))throw Error('Missing furniture owners')
-    const service=furniture(ctx.signal)
+    const inventory=ctx.get<Inventory>('inventory-and-ownership'),damage=ctx.get<DamageModel>('damage-model')
+    if(!inventory||!damage)throw Error('Missing furniture owners')
+    const service=furniture(ctx.signal,{inventory,damage})
+    if(typeof window!=='undefined'){
+      const hide=()=>service.pause(true),show=()=>service.pause(false)
+      window.addEventListener('pagehide',hide)
+      window.addEventListener('pageshow',show)
+      ctx.onCleanup(()=>{
+        window.removeEventListener('pagehide',hide)
+        window.removeEventListener('pageshow',show)
+      })
+    }
     ctx.onCleanup(service.clear)
     return {service}
   }

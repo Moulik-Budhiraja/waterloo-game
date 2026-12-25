@@ -1,3 +1,5 @@
+import {runtime,type Owners} from './runtime.ts'
+export type * from './runtime.ts'
 import {Matrix4,Vector3,Quaternion} from 'three'
 import {shapesFor,socketsFor} from '../asset-pipeline/index.ts'
 import {freeze} from '../inventory-and-ownership/graph.ts'
@@ -83,7 +85,8 @@ export function fit({asset,data:d}:Definition,pose:Pose,room:Room){
   }catch{return missing()}
 }
 
-export function furniture(signal:AbortSignal){
+export function furniture(signal:AbortSignal,owners?:Owners){
+  const service=runtime(signal,owners,fit)
   const entries=new Map<string,Definition>()
   function live(){if(signal.aborted)throw new DOMException('Stopped','AbortError')}
   return {
@@ -100,7 +103,7 @@ export function furniture(signal:AbortSignal){
     },
     catalogue(filter?:Filter){live();return catalogue([...entries.values()],filter)},
     fit(...args:Parameters<typeof fit>){live();return fit(...args)},
-    clear(){entries.clear()}
+    ...service,clear(){service.stop();entries.clear()}
   }
 }
 export type Furniture=ReturnType<typeof furniture>

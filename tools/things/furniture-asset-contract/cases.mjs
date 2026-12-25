@@ -1,8 +1,10 @@
+import {trial} from './trials.mjs'
 import {court} from '../../../src/things/furniture-asset-contract/court.ts'
 import {furniture} from '../../../src/things/furniture-asset-contract/index.ts'
 import {pose,box,room,chair} from './fixture.mjs'
 
 export function caseState(n,site){
+  if(n>=3)return trial(n,site)
   const trace=[],api=furniture(new AbortController().signal)
   const record=(name,value)=>trace.push({at:2+trace.length/10,name,value})
   function check(ok,msg){if(!ok)throw Error(msg)}
