@@ -260,7 +260,7 @@ async function start(){
     hud.mapEvent?.(el('weather').hidden?'back':'weather')
   },open=>{
     if(paused)controls.activity?.sync('map',{focus:{owner:'map',page:open?'conditions':'map'}})
-  },()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,skyView.times)
+  },()=>!!controls.activity?.can('menuChoice',{owner:'map'}).allowed,skyView.times,(...args)=>hud.feedback?.(...args))
   const lift=new LiftPanel((level,otherSide)=>{
     if(!controls.activity?.can('menuChoice',{owner:'lift'}).allowed)return
     const from=rooms.active?.y
@@ -333,6 +333,7 @@ async function start(){
   const cycles:Awaited<ReturnType<typeof installCycles>>=await installCycles(scene,p,phys,chase,life,
     ()=>!!controls.activity?.can(cycles?.mounted?'control':'enter',{owner:'transport'}).allowed&&!city.out&&!onDuty&&!drive.car&&!travelling,
     ()=>crowd.selected,city.state,avatar)
+  cycles.feedback=(...args)=>hud.feedback?.(...args)
   city.workDay=localDay
   city.setMinute=minute=>waterloo.set({...waterloo.choice,minute})
   city.otherDuty=()=>{
@@ -364,7 +365,7 @@ async function start(){
   window.addEventListener('pagehide',()=>{if(account.custody||account.health)city.state.save()})
   const day=account.busDuty??newDuty()
   day.inventory=account.keys
-  const run=onDuty?await busShift(scene,gfx,models.street,data.drives!,phys,p,traffic,transit,crowd,day,city.state,()=>!!controls.activity?.can('control',{owner:'transport'}).allowed&&!paused&&!travelling&&!freeze):undefined
+  const run=onDuty?await busShift(scene,gfx,models.street,data.drives!,phys,p,traffic,transit,crowd,day,city.state,()=>!!controls.activity?.can('control',{owner:'transport'}).allowed&&!paused&&!travelling&&!freeze,(...args)=>hud.feedback?.(...args)):undefined
   life.used=point=>controls.activity?.begin('use',{owner:'life',instant:true,subtype:point.motion??'point',target:[point.x,point.y,point.z].join('/')})
   life.permits=()=>controls.permits('interact')&&!drive.car&&!cycles.mounted
   controls.reconcile=()=>{
@@ -413,6 +414,7 @@ async function start(){
     dutyButton.style.cssText='position:fixed;left:50%;bottom:92px;transform:translateX(-50%);padding:12px;background:#ffcf36;color:#192123;border-radius:6px;z-index:4'
     dutyButton.onclick=()=>{
       if(!atDesk()||day.owner==='relief')return
+      hud.feedback?.('desk','duty','select')
       if(day.owner==='depot'&&!requested){
         requested=true
         paintDesk()

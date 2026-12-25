@@ -16,7 +16,7 @@ const glyphs:Record<Sky,string>={
 const symbol=(s:Sky)=>'<svg aria-hidden="true" viewBox="0 0 24 24">'+glyphs[s]+'</svg>'
 
 export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=>void,permitted=()=>true,
-  solar=()=>w.value){
+  solar=()=>w.value,feedback?:import('./things/ui-framework/index.ts').Ui['feedback']){
   const panel=el('weather'),button=el('conditions'),overlay=el('overlay')
   const bar=el<HTMLInputElement>('timeOfDay'),follow=el<HTMLButtonElement>('autoClock'),weather=el<HTMLButtonElement>('autoWeather')
   const back=el('returnMap')
@@ -35,12 +35,21 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
   }
   button.onclick=()=>permitted()&&show(true)
   back.onclick=()=>permitted()&&show(false)
-  const time=(minute?:number)=>permitted()&&(w.select?w.select(minute):w.set({...w.choice,minute}))
+  function time(minute?:number){
+    if(!permitted())return
+    const before=Math.floor(w.value.minute),manual=w.choice.minute!==undefined
+    if(w.select)w.select(minute)
+    else w.set({...w.choice,minute})
+    if(minute===undefined)feedback?.('conditions','autoClock','toggle',manual,w.choice.minute!==undefined)
+    else feedback?.('conditions','timeOfDay','slider',before,Math.floor(w.value.minute))
+  }
   bar.oninput=()=>time(bar.valueAsNumber)
   follow.onclick=()=>time()
   weather.onclick=()=>{
     if(!permitted())return
+    const manual=!!w.choice.sky
     w.set({...w.choice,sky:undefined},false)
+    feedback?.('conditions','autoWeather','toggle',manual,!!w.choice.sky)
     if(w.status!=='live')void w.refresh()
   }
   el('dawn').onclick=()=>time(Math.round(solar().sunrise))
@@ -50,7 +59,12 @@ export function conditionsPanel(w:Waterloo,reflow:()=>void,page?:(open:boolean)=
     b.type='button'
     b.innerHTML=symbol(sky)
     b.append(document.createTextNode(copy(skyText[sky])))
-    b.onclick=()=>permitted()&&w.set({...w.choice,sky},false)
+    b.onclick=()=>{
+      if(!permitted())return
+      const previous=w.choice.sky
+      w.set({...w.choice,sky},false)
+      if(previous!==w.choice.sky)feedback?.('conditions',sky,'select')
+    }
     el('skies').append(b)
     return b
   })

@@ -59,7 +59,7 @@ function destination(){
   change(copy('bus.sign.ring'))
   return {mat,change}
 }
-export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drives:Drive[],phys:Physics,p:Walker,traffic:Traffic,transit:Transit,crowd:Crowd,s:State,city:import("./city-state.ts").CityState,enabled:()=>boolean){
+export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drives:Drive[],phys:Physics,p:Walker,traffic:Traffic,transit:Transit,crowd:Crowd,s:State,city:import("./city-state.ts").CityState,enabled:()=>boolean,reportControl?:import('./things/ui-framework/index.ts').Ui['feedback']){
   fares.set(s,(r,id,cost)=>city.money?.fare(r,id,cost)??true)
   const clockBinding={sample:(_seconds:number)=>{}}
   const save=()=>{clockBinding.sample(s.seconds);city.save()}
@@ -142,8 +142,8 @@ export async function shift(scene:T.Scene,gfx:Graphics,models:T.Object3D[],drive
   let view=0,prev='',wait=false,lastInfo=''
   function command(k:string){
     if(!enabled()||k==='l'&&!canLeave(s))return
-    if(k==='v')view=(view+1)%3
-    else if(k==='l'){save();const url=new URL(location.href);url.searchParams.delete('shift');url.hash='platform5';location.assign(url);return}
+    if(k==='v'){view=(view+1)%3;reportControl?.('duty','view','select')}
+    else if(k==='l'){save();reportControl?.('duty','leave','back');const url=new URL(location.href);url.searchParams.delete('shift');url.hash='platform5';location.assign(url);return}
     else {
       const driver=s.owner==='driver'
       message=actText(s,k)

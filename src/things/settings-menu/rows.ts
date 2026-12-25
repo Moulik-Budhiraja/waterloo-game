@@ -7,6 +7,7 @@ export type Row={
   cancel():boolean,preview():Value|undefined,fail(on:boolean):void,command(name:string):boolean,stop():void
 }
 export type Host={
+  result?(id:string,ok:boolean):void
   text:TextService,active():boolean,opening():number,waiting(id:string):boolean,read(id:string):Value|undefined
   commit(option:Option,value:Value,preview?:Preview):Change
   toggle(option:Option):Change,test(option:Option,wait:boolean):void
@@ -77,13 +78,15 @@ export function row(option:Option,host:Host):Row{
         const opening=host.opening()
         const wrong=(error:unknown)=>{
           console.error(option.id,error)
-          if(host.active()&&host.opening()===opening)fail(true)
+          if(host.active()&&host.opening()===opening){fail(true);host.result?.(option.id,false)}
         }
         const done=()=>{busy=false;button.removeAttribute('aria-busy')}
         fail(false)
         try{
+          const success=()=>{if(host.active()&&host.opening()===opening)host.result?.(option.id,true)}
           const work=option.run!()
-          if(work){busy=true;button.setAttribute('aria-busy','true');void work.catch(wrong).finally(done)}
+          if(work){busy=true;button.setAttribute('aria-busy','true');void work.then(success,wrong).finally(done)}
+          else success()
         }catch(error){wrong(error)}
       }
     }

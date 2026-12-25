@@ -57,6 +57,7 @@ export function setup(ctx:Context,clock=realtime){
     accounts=observeWallet(economy,body)
     cleanup.push(accounts.stop)
     cleanup.push(ctx.city.bindReadouts({
+      visible:()=>!body.service.read().suppressed,
       payment(){
         const s=body.service.read(),cash=s.balances?.cash
         if(!s.suppressed&&cash?.delta&&cash.delta<0&&s.deadlines.cash!==undefined)return cash.sequence

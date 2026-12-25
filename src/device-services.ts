@@ -70,6 +70,7 @@ export class Devices {
       c.show(label('device-services.page.devices'),
         a.left?label('device-services.dialogue.phone-left-at-dana-porter-middle-workstatio'):
         label('device-services.dialogue.phone-signed-out-use-your-laptop-or-ask-at'),choices)
+      if(c.open)c.feedback?.('phone','access','error')
       return true
     }
     return false

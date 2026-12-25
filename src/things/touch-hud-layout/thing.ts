@@ -296,6 +296,7 @@ export default {
       const b=bound
       if(!b||b.mode!=='play'||blocked()||b.review.hidden)return
       list(slots.flatMap((slot,i)=>actions[i].hidden?[]:[{slot,key:winner(slot)?.key,full:sentence(actions[i])}]))
+      if(b.open)ui.feedback?.('touch-hud-layout','review','select')
     }
     // A blocking screen suspends the winners, so an open list keeps the ones it started with.
     function relist(){if(bound?.open)list(bound.rows)}

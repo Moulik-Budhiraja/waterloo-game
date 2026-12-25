@@ -50,6 +50,8 @@ export function bindMap({hud,signal,onCleanup}:Context,node:(id:string)=>HTMLEle
       chart.inert=editing()
       ;(editing()?back:conditions).focus({preventScroll:true})
     }else if(kind==='clear')conditions.focus()
+    if(kind==='open'||kind==='close'||kind==='weather'||kind==='back'||kind==='clear'||kind==='failed')
+      hud.feedback?.('map',kind,kind==='open'?'map-open':kind==='close'?'map-close':kind==='weather'?'select':kind==='failed'?'error':'back')
     emit(kind==='open'||kind==='close'?kind:'change')
   }
   // Child pages retain the map's press validation and Tab order. The parent

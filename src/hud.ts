@@ -86,6 +86,8 @@ export class Hud {
   title=''
   active=0
   data:Campus
+  feedback?:import('./things/ui-framework/index.ts').Ui['feedback']
+  private marked?:string
   mapEvent?:(event:'open'|'close'|'weather'|'back'|'clear'|'pin'|'travel'|'failed'|'cancel')=>void
   private pinGeneration=0
   private pinText?:[Reference,Reference]
@@ -135,6 +137,7 @@ export class Hud {
   mark?:(x:number,z:number)=>(Destination&{offset:number})|undefined
   preview?:<T>(target:Pt,query:()=>T)=>Promise<T|undefined>
   clearPin(){
+    this.marked=undefined
     this.pinGeneration++
     this.pinText=undefined
     el('pin').hidden=el('pinTravel').hidden=true
@@ -203,6 +206,9 @@ export class Hud {
     this.pinText=q?[q.offset?ref('map.pin.offset',{metres:q.offset}):fixed('map.pin.dropped'),q.text??location(q.label)]:
       [fixed('map.pin.retry'),fixed(insideWorld(x,z)?'map.pin.blocked':'map.pin.outside')]
     this.writePin()
+    const key=q&&JSON.stringify([q.x,q.z])
+    if(!q||key!==this.marked)this.feedback?.('map','pin',q?'waypoint':'error')
+    this.marked=key||undefined
     this.mapEvent?.('pin')
     if(!q)return
     pin.style.left=50+100*(q.x-CENTER[0]-mapShift)/mapWidth+'%'

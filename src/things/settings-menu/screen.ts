@@ -76,9 +76,16 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   // there, another section or leaving the screen ends the offer.
   let restored:Restored|undefined,restoring=false
   const wording=(key:StaticKey)=>text.resolve(ref(key)).text
-  const host={text,active:()=>!!back&&!ctx.signal.aborted,opening:()=>opening,waiting:(id:string)=>options.waiting().includes(id),read:options.value,open:enter,log,
+  const host={text,result:(id:string,ok:boolean)=>ui.feedback?.('settings',id,ok?'select':'error'),active:()=>!!back&&!ctx.signal.aborted,opening:()=>opening,waiting:(id:string)=>options.waiting().includes(id),read:options.value,open:enter,log,
     commit(...[option,value,preview]:[Option,Parameters<Registry['commit']>[1],Parameters<Registry['commit']>[2]?]){
+      const previous=options.value(option.id)
       const result=options.commit(option.id,value,preview)
+      if(result==='rejected')ui.feedback?.('settings',option.id,'error')
+      else if(result!=='unchanged'&&!option.test){
+        if(typeof previous==='number'&&typeof value==='number')ui.feedback?.('settings',option.id,'slider',previous,value)
+        else if(typeof previous==='boolean'&&typeof value==='boolean')ui.feedback?.('settings',option.id,'toggle',previous,value)
+        else ui.feedback?.('settings',option.id,'select')
+      }
       log('commit',{id:option.id,value,result})
       return result
     },
@@ -239,6 +246,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
     opened=false
     current=last=id
     refresh()
+    if(moved)ui.feedback?.('settings',id,'select')
     if(moved){panels[id].scrollTop=0;spot=[]}
     if(shown){tones.stop();strip.play();world?.forget()}
     if(shown&&pictured())world?.request()
@@ -257,6 +265,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
       return
     }
     leaf={option,close:release}
+    ui.feedback?.('settings',option.id,'select')
     refresh()
     sub.scrollTop=0
     const inner=[...sub.querySelectorAll<HTMLElement>('button,input,a[href],[tabindex]')].find(n=>n.tabIndex>=0)
@@ -302,6 +311,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
     for(const entry of rows.values())entry.fail(false)
     if(held?.only){sync();showing().map(o=>rows.get(o.id)).find(r=>r&&!r.option.disabled?.())?.focus()}
     else select(current)
+    ui.feedback?.('settings','open','select')
     log('open',{opening,mounted:!!held})
   }
   // The same screen in another host's container, or a few of its rows alone.
@@ -361,10 +371,11 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
   // A pointer cannot press Back during its own drag, so only keys cancel one.
   function previous(){
     cancel()
-    if(leave())return true
+    if(leave()){ui.feedback?.('settings','page','back');return true}
     if(!held)dismiss()
     else if(held.back)held.back()
     else return false
+    ui.feedback?.('settings','close','back')
     return true
   }
   function escape(){return cancel()||previous()}
@@ -434,6 +445,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
       restored=result.changed.length?result:undefined
       return result.failed
     })
+    if(failed.length||restored)ui.feedback?.('settings','defaults',failed.length?'error':'select')
     log('defaults',{section:current,failed})
   }
   revert.onclick=()=>{
@@ -441,7 +453,9 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
     cancel();tones.stop()
     const {undo}=restored
     restored=undefined
-    log('undo',{section:current,failed:restore(undo)})
+    const failed=restore(undo)
+    ui.feedback?.('settings','undo',failed.length?'error':'back')
+    log('undo',{section:current,failed})
   }
   again.onclick=()=>{
     if(!back)return
@@ -450,6 +464,7 @@ export function screen(ctx:Context,ui:Ui,text:TextService,saves:SaveState,option
     if(!waits.length)return
     options.save()
     const safe=[...records(waits)].every(id=>kept.includes(saves.snapshot(id).status))
+    ui.feedback?.('settings','reload',safe?'select':'error')
     log('reload',{safe})
     storage()
     if(safe)location.reload()

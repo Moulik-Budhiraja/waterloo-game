@@ -152,14 +152,14 @@ export class Connections {
       if(r)this.stops.push({place,x:r.x,z:r.z,id:r.id})
     }
     const button=document.getElementById('phone')!
-    button.onclick=()=>this.open?this.close():this.phone()
+    button.onclick=()=>this.open?this.close(true):this.phone()
     window.addEventListener('keydown',e=>{
       if(this.surface&&(this.open||e.code==='KeyP'))return
       if(!enabled()||e.ctrlKey||e.metaKey||e.altKey)return
       if(e.code==='KeyP'||this.open){
         e.preventDefault();e.stopImmediatePropagation()
         if(e.repeat)return
-        if(e.code==='Escape'||e.code==='KeyP')this.open?this.close():this.phone()
+        if(e.code==='Escape'||e.code==='KeyP')this.open?this.close(true):this.phone()
         else if(/^Digit[1-9]$/.test(e.code))this.panel.querySelectorAll('div button')[+e.code[5]-1]?.dispatchEvent(new MouseEvent('click'))
         else if(e.code==='Enter'||e.code==='Space')this.panel.querySelector<HTMLButtonElement>('button:focus')?.click()
         else if(e.code==='Tab'){
@@ -170,10 +170,15 @@ export class Connections {
     },true)
   }
   learning?:import('./learning.ts').Learning
+  feedback?:import('./things/ui-framework/index.ts').Ui['feedback']
+  private freshHint=false
+  private dedicated=false
+  get reservedPayment(){return this.dedicated}
+  get balanceVisible(){return this.readouts?.visible?.()??false}
   surface?:(title?:string)=>void
   clock=()=>720
   refreshClock(){refreshClock(this.panel,this.clock())}
-  private readouts?:{payment:()=>number|undefined,wallet:(page:HTMLElement)=>()=>void}
+  private readouts?:{visible?:()=>boolean,payment:()=>number|undefined,wallet:(page:HTMLElement)=>()=>void}
   private removeDetails?:()=>void
   bindReadouts(hooks:NonNullable<Connections['readouts']>){
     if(this.readouts)throw Error('Readouts already bound')
@@ -202,7 +207,9 @@ export class Connections {
   private advice=false
   private calling=0
   private reviewing=false
-  close(){
+  close(voluntary=false){
+    const handset=this.open&&this.panel.classList.contains('handset')
+    if(voluntary&&this.open)this.feedback?.('phone','close',handset?'phone-lower':'back')
     this.removeDetails?.();this.removeDetails=undefined
     this.voice?.close()
     this.mobile?.screen(false)
@@ -232,6 +239,7 @@ export class Connections {
     const owner=this.state.data.custody?'custody':'phone'
     if(this.activity&&!this.activity.can(this.open?'menuChoice':'openMenu',{owner}).allowed)return
     this.removeDetails?.();this.removeDetails=undefined
+    const raised=this.open&&this.panel.classList.contains('handset')
     const identity=page??alias(title),home=page==='phone-home'
     this.activity?.sync(owner,{focus:{owner,page:identity}})
     this.clear()
@@ -244,7 +252,7 @@ export class Connections {
     bindLines(mast,title)
     if(text)bindLines(body,text)
     const quit=document.createElement('button')
-    quit.textContent='×';bindLines(quit,label('ui-framework.menu.close'),'aria-label');quit.onclick=()=>this.close()
+    quit.textContent='×';bindLines(quit,label('ui-framework.menu.close'),'aria-label');quit.onclick=()=>this.close(true)
     for(const option of choices){
       const [name,run,danger]=option
       const b=document.createElement('button')
@@ -252,7 +260,8 @@ export class Connections {
       b.dataset.control=name
       if(option.app!==undefined)b.dataset.app=String(option.app)
       bindLines(b,option.field??name)
-      b.onclick=()=>{if(!b.disabled&&(!this.activity||this.activity.can('menuChoice',{owner}).allowed)&&this.open&&this.panel.contains(b)&&receipt===this.state.data.custody){this.voice?.advance();run()}}
+      b.onclick=()=>{if(!b.disabled&&(!this.activity||this.activity.can('menuChoice',{owner}).allowed)&&this.open&&this.panel.contains(b)&&receipt===this.state.data.custody){this.voice?.advance();run()
+        if(!option.physical)this.feedback?.('choices',String(option.app??choices.indexOf(option)),option.field?.key==='phone.home.back'?'back':'select')}}
       if(danger)b.className='risk'
       buttons.append(b)
     }
@@ -263,6 +272,7 @@ export class Connections {
     document.body.classList.add('in-call')
     if(this.surface)this.surface(mast.textContent!)
     else this.panel.focus({preventScroll:true})
+    if(!raised&&this.panel.classList.contains('handset'))this.feedback?.('phone','present','phone-raise')
     if(page==='Wallet'&&this.readouts)
       this.removeDetails=this.readouts.wallet(this.panel.querySelector<HTMLElement>('.ui-pages')??this.panel)
   }
@@ -270,7 +280,8 @@ export class Connections {
     this.show(ref('phone.home.balance',{amount:cents(this.state.data.cash)}),text,choices,'phone-home')
   }
   private notice?:Reference
-  notify(text:string|Reference){
+  notify(text:string|Reference,mirror=false){
+    this.freshHint=!mirror
     this.message=alias(text);this.notice=typeof text==='string'?original(text):text
     this.until=this.p.elapsed+4
   }
@@ -285,6 +296,11 @@ export class Connections {
     }
     const hidden=!value||this.open
     if(this.hint.hidden!==hidden)this.hint.hidden=hidden
+    if(!active)this.freshHint=false
+    if(this.freshHint&&!hidden&&this.hint.getClientRects().length&&getComputedStyle(this.hint).visibility==='visible'){
+      this.freshHint=false
+      this.feedback?.('hud','hint','notification')
+    }
   }
   near(r:Resident,d=3){
     return !r.seat&&Math.abs(this.p.y-r.y)<1&&range(this.p,r)<d&&this.life.visible(this.p,this.crowd.phys,r.x,r.y,r.z)
@@ -308,7 +324,10 @@ export class Connections {
     }
     const evidence=steal?this.perception?.prepare('purchase'):undefined
     const before=this.readouts?.payment()
-    if(!this.state.purchase(type,steal,collect,point)){
+    let bought
+    this.dedicated=collect
+    try{bought=this.state.purchase(type,steal,collect,point)}finally{this.dedicated=false}
+    if(!bought){
       this.notify(this.state.data.item?label('connections.notice.your-bag-is-full-open-your-phone'):
         !steal&&this.state.data.cash<prices[type]?label('connections.notice.short-on-cash-check-phone-jobs'):
         label('shifts.response.finish-other-duties-and-free-your-hands-first'))
@@ -317,7 +336,7 @@ export class Connections {
     if(steal)this.state.incident('Shoplifting',prices[type]*2,evidence?.()??this.witnesses())
     const paid=this.readouts?.payment()
     this.notify(!steal&&paid!==undefined&&before!==paid?ref('inventory.food.bought',{product:type}):
-      ref('connections.hint.value-amount-left',{value:verbatim(this.state.data.history[0]),amount:Math.round((this.state.data.cash)*100)}))
+      ref('connections.hint.value-amount-left',{value:verbatim(this.state.data.history[0]),amount:Math.round((this.state.data.cash)*100)}),collect||paid!==before)
     return true
   }
   equip(){

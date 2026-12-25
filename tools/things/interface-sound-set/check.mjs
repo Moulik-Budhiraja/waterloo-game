@@ -10,7 +10,9 @@ import assert from 'node:assert/strict'
 import {build} from 'esbuild'
 import {generator} from './audit.mjs'
 import {timing,measureBank} from './proof.mjs'
-assert.equal(process.argv[2],'1')
+import {quad,library} from './screens.mjs'
+const second=process.argv[2]==='2'
+assert(second||process.argv[2]==='1')
 const out=resolve(process.argv[3])
 assert(!(out+sep).startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
@@ -148,6 +150,8 @@ await withViewBuild(out,async root=>{
     }
     await page.evaluate(async()=>{walk.audioQA.fixture(true);await walk.go(57.8,58.1,1.438,.084)})
     await pose('Q')
+    const replay={page,at,key,reset,send,pair,save,out,starts}
+    if(second)await quad(replay)
     await timing(page,out)
     await measureBank(page,out)
     console.log('Bank and timing passed')
@@ -159,6 +163,7 @@ await withViewBuild(out,async root=>{
       await r.ready;w.update(0,true);w.render()
     })
     await pose('L')
+    if(second)await library(replay)
     // The reach-and-press owner now needs a physical call button. Keep
     // the centre measurements above, then take the owner's legal approach.
     const reach=await page.evaluate(()=>!walk.lift.prompt.innerText.match(/Elevator/i))

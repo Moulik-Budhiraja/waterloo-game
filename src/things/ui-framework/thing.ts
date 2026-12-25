@@ -130,10 +130,48 @@ export default {
       for(const n of under)n.classList.remove('ui-covered')
     }
     const results=new Set<(event:ControlResult)=>void>()
-    let hovered:HTMLElement|null=null
-    function report(outcome:ControlResult['outcome'],button:HTMLElement|null,input=device){
-      const event={owner:'lift',control:button?.dataset.stop||button?.id||'lift',revision,device:input,outcome}
+    let hovered:HTMLElement|string|null=null
+    let epoch=0
+    const accepted=new WeakMap<HTMLElement,{model:Model,value:number|boolean}>()
+    const pending=new Map<Entry,()=>void>()
+    function publish(event:ControlResult){
       for(const fn of results)try{fn(event)}catch{results.delete(fn)}
+    }
+    // Capture origin and generation before the command can replace its page.
+    function begin(entry:Entry,control:string,policy?:Item['feedback']){
+      const transaction={},owner=entry.owner,origin=device,started=epoch
+      const end=(outcome:ControlResult['outcome']='cancel',previous?:number|boolean,final?:number|boolean)=>{
+        if(pending.get(entry)!==end)return
+        pending.delete(entry)
+        if(started!==epoch||signal.aborted)outcome='cancel'
+        if(policy==='back'&&outcome==='select')outcome='back'
+        const dedicated=policy==='dedicated'||policy==='transaction'&&outcome!=='error'
+        publish({owner,control,transaction,outcome,previous,final,revision,device:origin,dedicated,phase:outcome==='cancel'?'cancel':'confirmed'})
+      }
+      pending.set(entry,end)
+      publish({owner,control,transaction,outcome:'select',revision,device:origin,phase:'pending'})
+      return end
+    }
+    function feedback(owner:string,control:string,outcome:ControlResult['outcome'],previous?:number|boolean,final?:number|boolean,input=device){
+      publish({owner,control,revision,device:input,outcome,previous,final})
+    }
+    function hover(next:HTMLElement|null,input=device){
+      const place=next?.dataset.place
+      const identity=place===undefined?next:'place-'+place
+      if(next&&identity!==hovered){
+        const control=next.dataset.control||next.dataset.stop||next.id||next.dataset.uiBody||next.dataset.command||
+          (typeof identity==='string'?identity:'option')
+        feedback('navigation',control,'hover',undefined,undefined,input)
+      }
+      hovered=identity
+    }
+    function navigation(move:()=>void){
+      const before=focus()
+      move()
+      if(before!==focus())hover(focus())
+    }
+    function report(outcome:ControlResult['outcome'],button:HTMLElement|null,input=device){
+      feedback('lift',button?.dataset.stop||button?.id||'lift',outcome,undefined,undefined,input)
     }
     function dismissLift(){
       if(!lift?.visible)return
@@ -168,12 +206,13 @@ export default {
       const {def,model,owner}=entry
       if(panel||!model||entry.pending||entry!==active||signal.aborted||lift!.visible||!controls.permits('interact'))return
       entry.pending=true
-      const id=serial+1
+      const id=serial+1,end=begin(entry,def.id)
       emit('commit')
       const finish=(error=false)=>{
         if(!signal.aborted&&entry.model===model){
           entry.pending=false
           if(error)emit('error')
+          end(error||!def.command?'cancel':'select')
         }
       }
       try{
@@ -184,6 +223,7 @@ export default {
     }
     function surface(next?:HTMLElement,initial?:HTMLElement){
       if(!panel&&!next)return
+      hovered=null
       const opening=!panel
       invalidate()
       if(next){
@@ -235,12 +275,22 @@ export default {
         def.capture==='passive'||panel&&!panel.contains(n)||!entry.node?.contains(n))return
       const control=item.id,value=n instanceof HTMLInputElement?n.type==='range'?n.valueAsNumber:n.value:item.type==='toggle'?!item.value:undefined
       entry.pending=true
-      const id=serial+1
+      const id=serial+1,end=begin(entry,control,item.feedback)
       emit('commit')
       const finish=(error?:unknown)=>{
         if(signal.aborted||entry.model!==model)return
         entry.pending=false
         if(n instanceof HTMLButtonElement)n.disabled=false
+        if(item.command||def.command){
+          const last=accepted.get(n),previous=last?.model===model?last.value:item.value
+          if(error!==undefined)end('error')
+          else if(typeof value==='number'||typeof value==='boolean'){
+            accepted.set(n,{model,value})
+            if(typeof previous==='number'||typeof previous==='boolean')
+              end(item.type==='toggle'?'toggle':'slider',previous,value)
+          }else if(item.type!=='field'&&phase==='up')end('select')
+        }
+        end()
         if(error!==undefined){
           if(model.localize)model.localize(textToken,bindings.get)(entry.node!,true)
           else entry.node!.querySelector('output')!.textContent=typeof error==='string'?error:copy('ui-framework.menu.failed')
@@ -252,10 +302,13 @@ export default {
         if(result){
           if(entry.model===model&&n instanceof HTMLButtonElement)n.disabled=true
           result.then(()=>finish(),err=>finish(err??'Action failed'))
-        }else finish()
+        }else if(entry.model===model)finish()
+        else if(!signal.aborted&&phase==='up'&&(item.command||def.command)&&(!item.feedback||item.feedback==='back'))
+          feedback(owner,control,item.feedback??'select')
       }catch(error){finish(error)}
     }
     function remove(entry:Entry,reason='removed'){
+      pending.get(entry)?.()
       const open=modal===entry
       if(open)modal=undefined
       try{entry.dispose?.()}catch{emit('error')}
@@ -266,6 +319,7 @@ export default {
       if(entry.node){observer.unobserve(entry.node);entry.node.remove();entry.node=undefined;layout()}
       if(open){
         surface()
+        if(reason==='back'||reason==='close')feedback(entry.owner,entry.def.id,'back')
         try{entry.def.close?.(reason)}catch{emit('error')}
       }
       if(active===entry){
@@ -289,6 +343,7 @@ export default {
         layout()
       },
       read,tokens:()=>tokens(read().safe),
+      feedback,inventory:()=>[...entries.values()].map(({owner,def:{id,capture,kind}})=>({owner,id,capture,kind})),
       observeResult(fn){results.add(fn);return ()=>{results.delete(fn)}},
       subscribe(fn){return signal.aborted?()=>{}:events.subscribe(fn)},
       bind(kind,fn){signal.throwIfAborted();return bindings.bind(kind,fn)},
@@ -345,6 +400,7 @@ export default {
           model.progress!==undefined&&!Number.isFinite(model.progress)||model.status&&!['ready','busy','empty','error'].includes(model.status))return false
         if(entry.def.capture==='blocking'&&(panel&&entry!==modal||lift.visible||campus.active()||body.classList.contains('flying')))return false
         if(entry.def.kind==='prompt'&&(panel||campus.active()||lift.visible||active&&active!==entry))return false
+        pending.get(entry)?.()
         entry.model={...model,items:model.items?.map(i=>({...i}))};entry.pending=false
         if(entry.def.kind==='prompt'){
           active=entry
@@ -389,8 +445,8 @@ export default {
             const n=[...panel.querySelectorAll<HTMLElement>('[data-control]')].find(el=>el.dataset.control===id)
             if(n&&item)run(modal,item,n,phase,data?.point)
           }else if(phase==='down'){
-            if(command==='back')modal?remove(modal,'back'):ctx.city.close()
-            else if(['next','previous','left','right','up','down'].includes(command))navigate(panel,['next','previous'].includes(command)?'Tab':'Arrow'+command[0].toUpperCase()+command.slice(1),command==='previous')
+            if(command==='back')modal?remove(modal,'back'):ctx.city.close(true)
+            else if(['next','previous','left','right','up','down'].includes(command))navigation(()=>navigate(panel!,['next','previous'].includes(command)?'Tab':'Arrow'+command[0].toUpperCase()+command.slice(1),command==='previous'))
             else if(command==='accept'&&panel.contains(focus()))focus()?.click()
             else [...panel.querySelectorAll<HTMLElement>('[data-control]')].find(n=>n.dataset.control===(id??command))?.click()
           }
@@ -438,7 +494,7 @@ export default {
         space=e.target
         space.classList.add('ui-held')
       }
-      if(campus.active()){campus.keyboard(e);return}
+      if(campus.active()){if(e.code==='Tab'||e.code.startsWith('Arrow'))navigation(()=>campus.keyboard(e));else campus.keyboard(e);return}
       if(panel){
         e.stopImmediatePropagation()
         if(['Space','Enter'].includes(e.code)||e.target instanceof HTMLInputElement&&e.code!=='Escape'&&e.code!=='Tab'){
@@ -447,8 +503,8 @@ export default {
         }
         e.preventDefault()
         if(e.repeat)return
-        if(e.code==='Escape'||panel===phone&&e.code==='KeyP'){modal?remove(modal,'back'):ctx.city.close();return}
-        if(e.code==='Tab'||e.code.startsWith('Arrow'))navigate(panel,e.code,e.shiftKey)
+        if(e.code==='Escape'||panel===phone&&e.code==='KeyP'){modal?remove(modal,'back'):ctx.city.close(true);return}
+        if(e.code==='Tab'||e.code.startsWith('Arrow'))navigation(()=>navigate(panel!,e.code,e.shiftKey))
         else if(/^Digit[1-9]$/.test(e.code))panel.querySelectorAll<HTMLButtonElement>('div button')[+e.code[5]-1]?.click()
         else if(modal){
           const item=(modal.model?.items??modal.def.controls)?.find(i=>i.binding===e.code)
@@ -486,14 +542,22 @@ export default {
     const owned=(n:HTMLElement)=>phone.contains(n)||!!n.closest('.ui-menu,.ui-value,.ui-display,[data-ui-body]')||n===node('phone')
     const target=(e:Event)=>e.target instanceof Element?e.target.closest<HTMLElement>('button,#full'):null
     node('closeLift').addEventListener('click',()=>{if(!lift.visible)report('back',null)},{signal})
+    let mouseX:number|undefined,mouseY:number|undefined
     window.addEventListener('pointermove',e=>{
-      if(!lift.visible||e.pointerType!=='mouse'||e.buttons||!(e.movementX||e.movementY))return
-      const button=target(e)
-      const next=button&&dialog.contains(button)&&!button.matches(':disabled')?button:null
-      if(next&&next!==hovered)report('hover',next,'mouse')
-      hovered=next
+      if(e.pointerType!=='mouse')return
+      const moved=e.clientX!==mouseX||e.clientY!==mouseY
+      mouseX=e.clientX;mouseY=e.clientY
+      if(e.buttons||!moved)return
+      const b=e.target instanceof Element?e.target.closest<HTMLElement>('button,input,a[href]'):null
+      hover(b&&!b.matches(':disabled')&&!b.closest('[inert]')&&(owned(b)||dialog.contains(b)||campus.owns(b)||b===prompt)?b:null,'mouse')
     },opts)
-    onCleanup(()=>results.clear())
+    const lost=()=>{epoch++;hovered=null;for(const cancel of pending.values())cancel()}
+    window.addEventListener('blur',lost,{signal})
+    window.addEventListener('pagehide',lost,{signal})
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)lost()},{signal})
+    ctx.city.feedback=feedback
+    hud.feedback=feedback
+    onCleanup(()=>{lost();results.clear();ctx.city.feedback=hud.feedback=undefined})
     window.addEventListener('pointerdown',e=>{
       log(e)
       if(device!==e.pointerType){device=e.pointerType;emit('device')}

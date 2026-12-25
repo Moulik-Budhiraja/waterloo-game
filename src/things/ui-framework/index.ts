@@ -3,7 +3,10 @@ export type Snapshot=Readonly<{owner:string,page:string,revision:number,focus:st
   capture:string,safe:Rect,occupied:Record<string,Rect>}>
 export type Diagnostics={read():Snapshot,trace():unknown[],resetTrace():void,seek(ms:number):void}
 export type Handler=(e:{serial:number,owner:string,revision:number|string,control:string,value?:string|boolean|number,point?:number[],phase?:string,device?:string})=>void|Promise<void>
-export type Item={id:string,label:string,detail?:string,icon?:string,binding?:string,disabled?:string,command?:Handler,
+export type Item={id:string,label:string,
+  // Delegate confirmation to a dedicated effect or a pending transaction.
+  feedback?:'dedicated'|'transaction'|'back',
+  detail?:string,icon?:string,binding?:string,disabled?:string,command?:Handler,
   type?:'button'|'toggle'|'range'|'field'|'heading'|'text'|'image'|'tab',min?:number,max?:number,step?:number,value?:string|boolean|number}
 export type Definition={id:string,title:string,kind:'prompt'|'hud'|'display'|'menu'|'wheel'|'handset'|'map',slot:string,
   capture:'controls'|'passive'|'blocking',command?:Handler,initial?:string,controls?:readonly Item[],close?:(reason:string)=>void,
@@ -27,8 +30,14 @@ export function makeControl(item:Item){
 }
 export type Target=string|{id:string,point?:number[],value?:number|string}
 export type Notice={type:string,serial:number,snapshot:Snapshot}
-export type ControlResult=Readonly<{owner:string,control:string,revision:number,device:string,outcome:'select'|'hover'|'back'}>
+export type ControlResult=Readonly<{
+  owner:string,control:string,revision:number,device:string
+  outcome:'select'|'hover'|'back'|'error'|'toggle'|'slider'|'phone-raise'|'phone-lower'|'map-open'|'map-close'|'waypoint'|'notification'|'cancel'
+  previous?:boolean|number,final?:boolean|number,transaction?:object,dedicated?:boolean,phase?:'pending'|'confirmed'|'cancel'
+}>
 export interface Ui {
+  feedback?(owner:string,control:string,outcome:ControlResult['outcome'],previous?:number|boolean,final?:number|boolean):void
+  inventory?():{owner:string,id:string,capture:string,kind:string}[]
   observeResult?(fn:(event:ControlResult)=>void):()=>void
   // keys returns true for a key press that the subview used itself.
   mapSubview(back:()=>void,keys?:(e:KeyboardEvent)=>boolean):()=>void

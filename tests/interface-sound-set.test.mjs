@@ -115,3 +115,70 @@ test('a retired producer cannot report into a new owner of the same name',async(
   await Promise.resolve()
   assert.deepEqual(attempts,['select'])
 })
+
+import {bind} from '../src/things/interface-sound-set/thing.ts'
+import {cash,bank,capital,Ledger,account} from '../src/things/economy/ledger.ts'
+
+test('validated HUD transfers, hidden receipts, mirrors and dedicated terminals',async()=>{
+  const {s,attempts}=fixture(),book=new Ledger(),history=[]
+  let serial=0,deliver
+  const base={actor:'player',place:'plaza',instant:0,reason:'deposit'}
+  function post(kind,data){
+    const {receipt}=book.post({kind,input:{...base,serial:++serial,producer:kind==='open'?'opening':'probe-readouts',...data}},()=>true)
+    history.unshift(receipt)
+    return receipt
+  }
+  for(const [id,cents] of [[capital,0],[cash,4500],[bank,0],[account('player','till','other'),0]])post('open',{id,cents})
+  serial=0
+  const ledger={watch(_,fn){deliver=fn;return ()=>{deliver=undefined}},
+    wallet:()=>[...book.positions.values()],balance:id=>book.positions.get(id)?.cents,
+    statement:id=>history.filter(r=>r.entries.some(e=>e.id===id)).slice(0,1)}
+  const city={balanceVisible:true,reservedPayment:false}
+  const off=bind({observeResult:()=>()=>{}},s,ledger,city)
+  async function transfer(from,to){
+    const legs=[from,to].map(id=>({id,cents:id===from?-100:100,revision:book.positions.get(id).revision}))
+    const receipt=post('transfer',{legs})
+    deliver({receipt});await Promise.resolve();return receipt
+  }
+  await transfer(cash,bank)
+  city.balanceVisible=false
+  const hidden=await transfer(cash,account('player','till','other'))
+  city.balanceVisible=true;deliver({receipt:hidden})
+  city.reservedPayment=true;await transfer(cash,account('player','till','other'))
+  city.reservedPayment=false
+  assert.deepEqual(attempts,[])
+  const refund=await transfer(account('player','till','other'),cash)
+  deliver({receipt:refund})
+  await transfer(cash,account('player','till','other'))
+  assert.deepEqual(attempts,['money-in','money-out'])
+  off();off();assert.equal(deliver,undefined)
+})
+
+test('partial setup unwinds both producers and result observer',()=>{
+  const {s}=fixture()
+  let bound=0
+  const ui={observeResult(){bound++;return ()=>bound--}}
+  assert.throws(()=>bind(ui,s,{watch(){throw Error('offline')}},{}),/offline/)
+  assert.equal(bound,0)
+  const stop=bind(ui,s);assert.equal(bound,1);stop()
+  s.attach('wallet').dispose()
+})
+
+test('framework token is silent while pending, reserved, cancelled or interrupted',async()=>{
+  const {s,attempts}=fixture()
+  let emit
+  const off=bind({observeResult(fn){emit=fn;return ()=>{emit=null}}},s)
+  const result={owner:'menu',device:'keyboard',control:'order',revision:1,outcome:'select'}
+  for(const mode of ['reserved','cancel','interrupted','confirmed']){
+    const transaction={}
+    emit({...result,transaction,phase:'pending'})
+    await Promise.resolve()
+    assert.deepEqual(attempts,[])
+    if(mode==='interrupted')s.interrupt()
+    emit({...result,transaction,dedicated:mode==='reserved',phase:mode==='cancel'?'cancel':'confirmed'})
+    emit({...result,transaction,phase:'confirmed'})
+    await Promise.resolve()
+  }
+  assert.deepEqual(attempts,['select'])
+  off();assert.equal(emit,null)
+})

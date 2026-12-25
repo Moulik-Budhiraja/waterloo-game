@@ -155,10 +155,21 @@ export class Cycles {
   if(this.active>=0)return this.active
   return this.vehicles.findIndex(v=>this.reachable(v.at.x,v.at.y,2.45))
  }
+ feedback?:import('./things/ui-framework/index.ts').Ui['feedback']
  act(secondary=false){
   if(!this.enabled()||this.near()<0)return
   this.messageBay=this.near()
+  const previous=this.note,leased=this.resident.lease
   this.perform(secondary)
+  // A cycle menu can also initiate physical actions. Only answer the
+  // displayed choices, leaving mounting, fuel and movement to their owners.
+  const control=secondary?'cycleExtra':'cycle'
+  if(this.note&&this.note!==previous){
+   const key=this.note.key
+   if(key==='cycle.status.accept'||key==='cycle.status.need'||key==='cycle.status.returned')
+    this.feedback?.('cycles',control,'select')
+   else if(key!=='cycle.status.off'&&key!=='cycle.status.recovered')this.feedback?.('cycles',control,'error')
+  }else if(!leased&&this.resident.lease)this.feedback?.('cycles',control,'select')
   this.changed()
   this.save()
  }

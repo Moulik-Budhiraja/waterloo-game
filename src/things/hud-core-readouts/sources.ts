@@ -11,7 +11,7 @@ type Wallet=Pick<Economy,'wallet'|'balance'|'statement'|'watch'>
 
 // The city can publish several sequential receipts after installing the
 // entire batch. Advance from the individual legs, then check the final book.
-export function observeWallet(ledger:Wallet,body:Body){
+export function observeWallet(ledger:Wallet,body:Pick<Body,'money'>){
   let seen=0,queued=false,stopped=false,ready=false
   const values:Partial<Record<Account,Balance>>={},revisions:Partial<Record<Account,number>>={}
   const pending:Receipt[]=[]
