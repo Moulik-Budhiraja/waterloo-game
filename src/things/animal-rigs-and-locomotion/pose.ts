@@ -65,7 +65,7 @@ export function pose(root:Object3D,p:Profile){
     // The distal link follows the reach axis. Intersect the two remaining
     // spheres in the plane through the exported elbow/knee pole.
     const toe=bone(id+'toe0'),toeBind=toe.quaternion.clone()
-    function solve(target:V,roll=0){
+    function solve(target:V,roll=0,frame=root.quaternion){
       const start=pos(a),axis=target.clone().sub(start).normalize()
       const end=target.clone().addScaledVector(axis,-n)
       const r=Math.max(1e-8,end.distanceTo(start))
@@ -78,17 +78,18 @@ export function pose(root:Object3D,p:Profile){
         const direction=world[i+1].clone().sub(world[i]).normalize()
         orient(nodes[i],new Q().setFromUnitVectors(dirs[i],direction).multiply(bind[i]))
       }
-      orient(d,root.quaternion.clone().multiply(bind[3]))
+      orient(d,frame.clone().multiply(bind[3]))
       if(!p.scores.waddle&&!chain[3].endsWith('hoof')){
         toe.quaternion.copy(toeBind)
         toe.rotateX(-roll*.28)
       }
     }
-    return {id,offset,solve,reach,sole:()=>pos(d)}
+    return {id,offset,solve,anchor:()=>pos(a),reach,sole:()=>pos(d)}
   })
   const head=bone('head'),tail=bones.get('tail0'),pelvis=bone('pelvis')
   const neutral=pelvis.position.clone(),headBind=head.quaternion.clone(),tailBind=tail?.quaternion.clone()
-  function body(phase:number,mix:number,run=0){
+  function body(phase:number,mix:number,run=0,look=0){
+    head.quaternion.copy(headBind);head.rotateY(look)
     if(!wings.length){
       const cycle=2*Math.PI*phase
       const gather=Math.sin(cycle)*run
@@ -96,7 +97,6 @@ export function pose(root:Object3D,p:Profile){
       pelvis.position.y-=p.H*mix*(.008+.025*run)*(1-Math.cos(2*cycle))
       chest.position.copy(rest)
       chest.position.y+=p.H*.033*gather
-      head.quaternion.copy(headBind)
       head.rotateX(.026*mix*Math.sin(2*cycle)-.08*gather)
       if(tail&&tailBind){tail.quaternion.copy(tailBind);tail.rotateY(.15*mix*Math.sin(cycle))}
       return

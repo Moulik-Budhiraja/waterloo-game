@@ -11,7 +11,7 @@ import {mkdirSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 const args=process.argv.slice(2),which=args[args.indexOf('--case')+1]
-if(!args.includes('--out')||!['1','2','all'].includes(which))throw Error('--case 1|2|all --out PATH')
+if(!args.includes('--out')||!['1','2','3','4','5','all'].includes(which))throw Error('--case 1|2|3|4|5|all --out PATH')
 const out=resolve(args[args.indexOf('--out')+1])
 mkdirSync(out,{recursive:true})
 await withGame(out,async root=>{
@@ -39,33 +39,40 @@ await withGame(out,async root=>{
  },pose)
  console.log('Ready',data)
  const cases=[]
- if(which!=='2'){
+ if(['1','all'].includes(which)){
    for(const [asset,v] of Object.entries({dog:1.5,cat:1.1,small:1,hoof:1.6,bird:.9}))
      cases.push([1,asset,[[v,120],[0,30]],0])
    for(const south of [0,.25])cases.push([1,'dog',[[1,168]],south])
  }
- if(which!=='1'){
+ if(['2','all'].includes(which)){
    const speeds=[1.6,3.2,6.4,7]
    for(const speed of speeds)cases.push([2,'hoof',[[speed,60]],0])
    cases.push([2,'hoof',speeds.map(v=>[v,30]),0])
  }
+ if(['3','all'].includes(which))for(const [kind,asset] of [['east','dog'],['west','dog'],['east','cat'],['steep','dog']])
+   cases.push([3,asset,[[kind==='west'?-.5:.5,720]],0,kind])
+ if(['4','all'].includes(which))for(const [kind,steps] of Object.entries({
+   hop:[[1,36]],cancel:[[1,12],[0,36]],climb:[[.4,84]],drop:[[.4,42],[0,54]]
+ }))cases.push([4,'small',steps,0,kind])
+ if(['5','all'].includes(which))for(const kind of ['swim','ice','turn'])
+   cases.push([5,'bird',kind==='turn'?[[0,87,Math.PI,.225]]:[[.5,120,null,.225],[0,30,null,.20],[0,1,null,.1625]],0,kind])
  const jpg=(name,data)=>writeFileSync(resolve(out,name+'.jpg'),Buffer.from(data.split(',')[1],'base64'))
  const near=(a,b,tol=.00001)=>assert.ok(Math.abs(a-b)<tol,a+' != '+b)
  for(const [index,scenario] of cases.entries()){
-   const [n,asset,steps,south]=scenario
+   const [n,asset,steps,south,kind]=scenario
    let baseline
    for(const view of ['normal','wide']){
      const key=[n,index,asset,view].join('-')
      const {frames,trace,close,cost}=await page.evaluate(async({scenario,view})=>{
-       const [n,asset,steps,south]=scenario,q=walk.animalRigQA,c=walk.chase.camera,original=c.clone()
+       const [n,asset,steps,south,kind]=scenario,q=walk.animalRigQA,c=walk.chase.camera,original=c.clone()
        const frames=[],trace=[],total=steps.reduce((sum,[,t])=>sum+t,0)
        const shot=()=>{walk.render();return walk.renderer.domElement.toDataURL('image/jpeg',.93)}
        let close
        try{
-         await q.reset(n,138);q.surface(south);q.bindGauge(asset)
+         await q.reset(n,138,kind);q.surface(south);q.bindGauge(asset)
          const cost=await q.ready()
-         for(const [v,t] of steps){
-           q.request(v)
+         for(const [v,t,yaw,depth] of steps){
+           q.request(v,yaw??undefined,depth)
            for(let j=0;j<t;j++){
              q.advance(1/120)
              const sample=q.observe()
@@ -74,7 +81,7 @@ await withGame(out,async root=>{
                q.record(view,(trace.length-1)/(total-1))
                frames.push(shot())
              }
-             if(view==='normal'&&asset==='dog'&&v===1.5&&trace.length===36){
+             if(view==='normal'&&(n===3&&kind==='east'&&asset==='dog'&&trace.length===588||n===1&&v===1.5&&trace.length===36)){
                q.record('close');close=shot();c.copy(original)
              }
            }
@@ -88,6 +95,52 @@ await withGame(out,async root=>{
      if(view==='wide'&&asset==='dog'&&steps[0][0]===1.5)jpg('wide',frames[3])
      execFileSync('ffmpeg',['-loglevel','error','-y','-framerate','10','-i',resolve(out,key+'-%d.jpg'),'-pix_fmt','yuv420p','-threads','2',resolve(out,key+'.mp4')])
      const end=trace.at(-1),[x,y,z]=end.origin
+     if(n===3&&asset==='dog'&&kind==='east'&&view==='wide')jpg('wide',frames[49])
+     if(n>2){
+       const {state}=end,events=trace.flatMap(t=>t.events)
+       let error=0
+       for(const t of trace)for(const {id,face,edges} of t.contacts){
+         assert.ok(face,key+' missing '+id+' at '+t.state.time)
+         const p=t.state.sockets[id].position,l=t.state.locks[id]
+         error=Math.max(error,Math.abs(p[1]-face.point[1]),...p.map((v,i)=>Math.abs(v-l[i])))
+         for(const edge of edges??[]){
+           assert.ok(edge)
+           const residual=edge.reduce((sum,v,i)=>sum+(v-p[i])*face.normal[i],0)
+           assert.ok(Math.abs(residual)<=(asset==='cat'?.0025:.005),key+' tread '+residual)
+         }
+         delete face.body.generation
+       }
+       assert.ok(error<.003,key+' error '+error)
+       if(n===3){
+         if(asset==='cat'||kind==='steep'){
+           assert.ok(events.some(e=>e.kind==='blocked'));assert.ok(state.position[0]-x<(asset==='cat'?1.5:0))
+         }else{
+           near(state.position[0]-x,kind==='west'?-1:2);near(state.position[1]-y,kind==='west'?.25:.65)
+         }
+       }else if(kind==='hop'||kind==='cancel'){
+         near(trace[17].state.position[1]-y,.29905)
+         near(events.find(e=>e.kind==='contact').time,.25)
+         near(state.position[0]-x,kind==='hop'?-.7:-.75)
+       }else if(kind==='climb'){
+         near(state.sockets.pelvis.position[1]-y,.78);near(state.phase,0)
+       }else if(kind==='drop'){
+         assert.equal(trace[42].state.mode,'fall');assert.deepEqual(trace[42].state.locks,{})
+         assert.equal(state.mode,'ground')
+       }else if(kind==='turn'){
+         near(trace[32].state.yaw,Math.PI/2,.001);near(state.yaw,Math.PI)
+         const q=trace[32].state.sockets.eyes.orientation
+         near(2*Math.atan2(q[1],q[3]),Math.PI*.75,.002)
+       }else if(kind==='ice')assert.ok(trace.every(t=>t.state.mode==='ground'))
+       else{
+         near(state.position[0]-x,-.5);near(trace[119].state.sockets.sternum.position[1]-y,.505)
+         assert.equal(trace.filter((t,i)=>i>0&&i<120&&t.state.phase<trace[i-1].state.phase).length,2)
+         assert.equal(trace[149].state.mode,'swim');assert.equal(state.mode,'ground');assert.equal(end.contacts.length,2)
+       }
+       if(baseline)assert.deepEqual(trace,baseline)
+       baseline=trace
+       console.log(key,kind,error,state.position.map((v,i)=>v-end.origin[i]))
+       continue
+     }
      near(end.state.position[0]-x,-1+steps.reduce((sum,[v,t])=>sum+v*t/120,0))
      near(end.state.position[2]-z,-5+south*trace.length/120)
      const contacts=trace.flatMap(t=>t.events.filter(e=>e.kind==='contact'))
@@ -122,7 +175,7 @@ await withGame(out,async root=>{
      console.log(key,gaits,contacts.length,error,end.state.position)
    }
  }
- if(which!=='1')for(const view of ['normal','wide']){
+ if(['2','all'].includes(which))for(const view of ['normal','wide']){
    const results=await page.evaluate(async view=>{
      const q=walk.animalRigQA,c=walk.chase.camera,saved=c.clone()
      await q.reset(2,138)

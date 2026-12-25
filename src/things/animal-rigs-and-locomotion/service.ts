@@ -1,10 +1,13 @@
-import {Vector3 as V,type Scene} from 'three'
+import {terrain} from './terrain.ts'
+import {Quaternion as Q,Matrix4,Vector3 as V,type Scene} from 'three'
 import {dt,freeze,type Handle} from '../physics-and-ragdoll/body.ts'
 import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {gauge,up} from './pose.ts'
 
 type Vec=[number,number,number]
-type Rig={asset:string,position:Vec,yaw:number,support?:Vec,platform?:Handle,gate?:Promise<void>,atGate?:()=>void,duplicate?:boolean,
+type Water={height:number,depth:number,current?:Vec,frozen?:boolean}
+type Grip={body:Handle,part:string,normal:Vec,tangent:Vec}
+type Rig={terrain?:boolean,water?:(at:Vec)=>Water|undefined,swim?:boolean,grip?:Grip,asset:string,position:Vec,yaw:number,support?:Vec,platform?:Handle,gate?:Promise<void>,atGate?:()=>void,duplicate?:boolean,
   skin?:Awaited<ReturnType<typeof gauge>>,accept?:(from:Vec,to:Vec)=>number}
 const wrap=(x:number)=>x-Math.floor(x+1e-10)
 const smooth=(x:number)=>x*x*(3-2*x)
@@ -17,6 +20,7 @@ export function service(scene:Scene,physics:PhysicsService){
     const token=++generation,abort=new AbortController(),listeners=new Set<(e:unknown)=>void>()
     let live=false,serial=0,time=0,phase=0,gait='rest',yaw=rig.yaw,goal=yaw,lead='right',mix=0,run=0,blocked=false
     const support=new V(...(rig.support??[0,0,0])),velocity=support.clone(),position=new V(...rig.position)
+    let mode='ground',hop=false,grip=rig.grip
     let state:ReturnType<typeof readState>|null=null
     let stop=physics.afterStep(()=>{if((time+=dt)>=30){emit('failed','timeout',time);release()}})
     let dispose=()=>{}
@@ -27,12 +31,18 @@ export function service(scene:Scene,physics:PhysicsService){
       if(active.get(id)===release)active.delete(id)
     }
     pending.set(id,release)
+    const staged:unknown[]=[]
+    function publish(event:unknown){for(const cb of listeners)cb(event)}
     function emit(kind:string,part:string,at:number,point?:V){
-      const event=freeze({kind,id,generation:token,serial,time:at,part,point:point?.toArray(),normal:[0,1,0],material:'hard',supportVelocity:support.toArray()})
-      for(const cb of listeners)cb(event)
+      const face=point&&!grip&&(kind==='contact'||kind==='support')?
+        physics.ray(point.clone().addScaledVector(up,.01).toArray(),point.clone().addScaledVector(up,-.01).toArray())[0]:undefined
+      const event=freeze({kind,id,generation:token,serial,time:at,part,point:point?.toArray(),
+        normal:grip?.normal.slice()??face?.normal??[0,1,0],material:face?.material??'hard',supportVelocity:support.toArray()})
+      if(kind==='failed'||state&&state.time===time)publish(event)
+      else staged.push(event)
     }
     function readState(locks:Record<string,Vec>,sockets:Record<string,{position:Vec,orientation:number[],velocity:Vec}>){
-      return freeze({id,generation:token,owner:id,mass,position:position.toArray(),velocity:velocity.toArray(),yaw,time,phase,gait,lead,mode:'ground',locks,sockets})
+      return freeze({id,generation:token,owner:id,mass,position:position.toArray(),velocity:velocity.toArray(),yaw,time,phase,gait,lead,mode,locks,sockets})
     }
     async function load(){
       const skin=rig.skin??await gauge(rig.asset,abort.signal,rig.duplicate)
@@ -42,7 +52,184 @@ export function service(scene:Scene,physics:PhysicsService){
       dispose=()=>{root.removeFromParent();skin.release()}
       const base=rig.platform&&physics.read(rig.platform)?.position
       if(rig.platform&&!base){skin.release();throw Error('Missing platform')}
-      const carried=new V(),feet=legs.map(leg=>({...leg,lock:true,at:new V(),start:new V(),progress:0,liftAt:Infinity}))
+      const carried=new V(),feet=legs.map(leg=>({...leg,lock:true,normal:up.clone(),at:new V(),start:new V(),progress:0,liftAt:Infinity}))
+      const {H,B}=p,{probe,fit}=terrain(physics,H)
+      const tracking=rig.terrain??(!rig.platform&&!!probe(position))
+      let foreY=position.y,hindY=position.y
+      let elapsed=0,launch=0,rise=0,head=0,turnTime=0,turnStart=yaw,turnAngle=0
+      const flight=new V(),axis=new V(0,0,1)
+      function unlock(){
+        for(const f of feet)if(f.lock){f.lock=false;emit('lift',f.id,time,f.at)}
+      }
+      function place(f:typeof feet[number],point:V,lock:boolean,frame=root.quaternion){
+        if(lock!==f.lock){
+          if(lock)emit('support',f.id,time,point)
+          emit(lock?'contact':'lift',f.id,time,lock?point:f.at)
+        }
+        f.at.copy(point);f.lock=lock;f.solve(point,0,frame)
+      }
+      function basePose(){
+        root.position.copy(position);root.quaternion.setFromAxisAngle(up,yaw)
+        body(phase,0,0,head)
+      }
+      function settle(){
+        foreY=hindY=position.y;mode='ground';gait='rest';phase=elapsed=head=0;grip=undefined;hop=false
+        basePose()
+        for(const f of feet){
+          const point=f.offset.clone().applyQuaternion(root.quaternion).add(position)
+          const face=probe(point)
+          f.liftAt=Infinity;f.progress=0;f.start.copy(point)
+          place(f,face?.point??point,!!face?.walkable)
+        }
+      }
+      function fall(v:V){
+        unlock();flight.copy(v);grip=undefined;hop=false;head=elapsed=phase=0
+        mode=gait='fall';emit('miss','support',time,position)
+      }
+      function falling(){
+        const old=position.y
+        position.addScaledVector(flight,dt);position.y-=4.905*dt*dt;flight.y-=9.81*dt
+        const floor=probe(position,Math.max(.4*H,Math.abs(position.y-old)+.001))
+        if(floor?.walkable&&flight.y<=0&&floor.point.y>=position.y-1e-8&&floor.point.y<=old+1e-8){
+          position.y=floor.point.y;velocity.set(0,0,0);settle();emit('landed','ground',time,position)
+        }else{
+          basePose()
+          for(const f of feet)place(f,f.offset.clone().applyQuaternion(root.quaternion).add(position).addScaledVector(up,.08*H),false)
+        }
+      }
+      function bound(){
+        if(mode!=='hop'){mode=gait='hop';elapsed=0}
+        if(!hop&&elapsed<.05-1e-8){settle();emit('cancelled','hop',time);return}
+        elapsed+=dt;phase=elapsed/.3
+        if(elapsed<=.05+1e-8){
+          flight.copy(velocity).setY(0);launch=position.y
+          const end=probe(position.clone().addScaledVector(flight,.25))
+          rise=end?.walkable?end.point.y-launch:0
+        }
+        const t=Math.min(.2,Math.max(0,elapsed-.05))
+        const next=position.clone().addScaledVector(flight,dt)
+        next.y=launch+4.905*t*(.2-t)+rise*t/.2
+        const centre=(v:V)=>({position:v.clone().addScaledVector(up,H).toArray(),orientation:root.quaternion.toArray()})
+        const hit=physics.sweep({kind:'box',half:[p.W/2,H*.24,B/2]},centre(position),centre(next))[0]
+        if(hit){next.lerpVectors(position,next,hit.fraction);flight.x=flight.z=0;emit('blocked','hop',time,next)}
+        position.copy(next)
+        const catchNow=elapsed>=.25-1e-8
+        if(catchNow&&elapsed<.25+dt/2){
+          const face=probe(position)
+          if(!face?.walkable||Math.abs(face.point.y-position.y)>.01*H){
+            fall(flight.setY(-.981+rise/.2));return
+          }
+        }
+        basePose()
+        const tuck=Math.max(0,1-Math.min(elapsed,.3-elapsed)/.05)
+        root.position.y-=H*.15*tuck
+        for(const f of feet){
+          const fore=f.offset.z>0||!!p.scores.waddle
+          const lock=fore?catchNow:elapsed<.05-1e-8||elapsed>=.3-1e-8
+          const point=f.offset.clone().applyQuaternion(root.quaternion).add(position)
+          if(!lock){
+            const stretch=Math.sin(Math.PI*Math.min(1,t/.2))
+            point.addScaledVector(axis.clone().applyQuaternion(root.quaternion),(fore?1:-1)*H*.42*stretch)
+            point.y+=H*.14*Math.sin(Math.PI*Math.min(1,elapsed/.3))
+          }else if(f.lock)point.copy(f.at)
+          else point.y=probe(point)?.point.y??point.y
+          place(f,point,lock)
+        }
+        if(catchNow&&!hop){velocity.set(0,0,0);settle();return}
+        if(elapsed>=.3-1e-8){elapsed=phase=0;emit('end','hop',time)}
+      }
+      function paddle(w:Water){
+        if(mode!=='swim'){unlock();phase=turnTime=turnAngle=0;mode=gait='swim'}
+        if(!turnAngle){
+          turnStart=yaw
+          turnAngle=Math.max(-Math.PI/2,Math.min(Math.PI/2,Math.atan2(Math.sin(goal-yaw),Math.cos(goal-yaw))))
+        }
+        if(turnAngle){
+          turnTime+=dt
+          const follow=smooth(Math.max(0,Math.min(1,(turnTime-.27)/.45)))
+          head=turnAngle*.5*smooth(Math.min(1,turnTime/.27))*(1-follow)
+          yaw=turnStart+turnAngle*follow
+          if(turnTime>=.72){turnAngle=turnTime=0}
+        }
+        const next=position.clone().addScaledVector(velocity,dt).addScaledVector(new V(...(w.current??[0,0,0])),dt)
+        const water=rig.water!(next.toArray())
+        const centre=(v:V)=>({position:v.clone().addScaledVector(up,H).toArray(),orientation:root.quaternion.toArray()})
+        const solid=physics.sweep({kind:'box',half:[p.W/2,H*.24,B/2]},centre(position),centre(next))[0]
+        if(water&&!water.frozen&&!solid){position.copy(next);blocked=false}
+        else if(!blocked){blocked=true;emit('blocked','bank',time,position)}
+        position.y=(blocked?w.height:water?.height??w.height)-.88*H
+        phase=wrap(phase+dt/.5);basePose()
+        for(const [i,f] of feet.entries()){
+          const a=2*Math.PI*phase+((p.scores.waddle?i:i===1||i===2)?Math.PI:0)
+          const point=f.offset.clone().add(new V(0,H*(.39-.09*Math.sin(a)),.42*H*Math.cos(a)))
+          place(f,point.applyQuaternion(root.quaternion).add(position),false)
+        }
+      }
+      let lastGripVelocity=new V()
+      function climbStep(g:Grip){
+        const wall=physics.read(g.body)
+        if(!wall||!wall.parts.includes(g.part)){fall(lastGripVelocity);return}
+        lastGripVelocity.set(...wall.velocity)
+        const normal=new V(...g.normal),along=new V(...g.tangent)
+        const rotation=new Q().setFromRotationMatrix(new Matrix4().makeBasis(normal.clone().cross(along),normal,along))
+        const speed=Math.max(0,velocity.dot(along)),period=Math.min(.35,.8*B/speed)
+        const step=speed*period
+        const shift=lastGripVelocity.clone().multiplyScalar(dt)
+        if(mode!=='climb'){
+          mode=gait='climb';elapsed=phase=0;unlock()
+          for(const f of feet)f.at.copy(f.offset).applyQuaternion(rotation).add(position)
+        }
+        const next=position.clone().add(shift).addScaledVector(along,speed*dt)
+        const torso=(point:V)=>({position:point.clone().addScaledVector(normal,H).toArray(),orientation:rotation.toArray()})
+        if(physics.sweep({kind:'box',half:[p.W/2,H*.25,B/2]},torso(position),torso(next))[0]){
+          if(!blocked){emit('blocked','clearance',time);emit('routeRequired','clearance',time)}
+          blocked=true;return
+        }
+        const progress=speed?wrap(phase+dt/period):phase
+        const targets=feet.map(f=>{
+          const front=f.offset.z>0
+          const hold=!speed||(front?progress>=3/7:progress<3/7)
+          const target=f.offset.clone().applyQuaternion(rotation).add(next)
+          const point=f.at.clone().add(shift)
+          if(!hold||!f.lock){
+            const end=front?3/7:1
+            const remain=hold?0:end-progress
+            target.addScaledVector(along,step*(remain+(front?2/7:3/14)))
+            point.lerp(target,dt/(dt+remain*period))
+          }
+          const hit=physics.ray(point.clone().addScaledVector(normal,.4*H).toArray(),point.clone().addScaledVector(normal,-.4*H).toArray())[0]
+          const valid=hit?.body===g.body&&hit.part===g.part&&normal.dot(new V(...hit.normal))>.99
+          if(valid)point.set(...hit.point)
+          if(!hold)point.addScaledVector(normal,.08*H*Math.sin(Math.PI*(front?progress*7/3:(progress-3/7)*7/4)))
+          return {f,point,hold,valid}
+        })
+        if(targets.some(t=>t.hold&&!t.valid)){
+          if(!targets.some(t=>t.valid&&t.f.lock))fall(lastGripVelocity)
+          else if(!blocked){blocked=true;emit('blocked','grip',time);emit('routeRequired','grip',time)}
+          return
+        }
+        blocked=false;position.copy(next);phase=progress
+        root.position.copy(position);root.quaternion.copy(rotation);body(phase,0)
+        for(const {f,point,hold} of targets)place(f,point,hold)
+      }
+      function special(){
+        const w=rig.water?.(position.toArray())
+        if(mode==='fall'){falling();return true}
+        if(mode==='climb'&&!grip){fall(lastGripVelocity);return true}
+        if(grip){climbStep(grip);return true}
+        if(hop||mode==='hop'){bound();return true}
+        if(rig.swim&&w&&!w.frozen&&(w.depth>=.9*H-1e-9||mode==='swim'&&w.depth>.65*H+1e-9)){
+          paddle(w);return true
+        }
+        if(mode==='swim'){
+          const bank=probe(position,H)
+          if(bank?.walkable){position.y=bank.point.y;settle()}
+          else if(w&&!w.frozen)paddle(w)
+          else fall(velocity)
+          return true
+        }
+        return false
+      }
       function commit(){
         const locks:Record<string,Vec>={}
         for(const f of feet)if(f.lock)locks[f.id]=f.at.toArray()
@@ -51,6 +238,7 @@ export function service(scene:Scene,physics:PhysicsService){
           return [k,{...v,velocity:new V(...v.position).sub(new V(...last)).divideScalar(dt).toArray()}]
         }))
         state=readState(locks,sockets)
+        for(const event of staged.splice(0))publish(event)
       }
       root.position.copy(position);root.quaternion.setFromAxisAngle(up,yaw)
       body(0,0)
@@ -58,12 +246,18 @@ export function service(scene:Scene,physics:PhysicsService){
         f.at.copy(f.offset).applyQuaternion(root.quaternion).add(position)
         f.solve(f.at)
       }
+      if(grip)climbStep(grip)
       commit()
       active.get(id)?.();pending.delete(id);active.set(id,release);scene.add(root);live=true
       stop=physics.afterStep(()=>{
+        if(mode!=='ground'||hop||grip||rig.water){
+          time+=dt
+          if(special()){commit();return}
+          time-=dt
+        }
         if(rig.platform&&base){
           const deck=physics.read(rig.platform)
-          if(!deck){if(!blocked)emit('routeRequired','support',time);blocked=true;return}
+          if(!deck){time+=dt;fall(support);commit();return}
           const displacement=new V(...deck.position).sub(new V(...base)).sub(carried)
           support.copy(displacement).divideScalar(dt)
         }
@@ -82,6 +276,17 @@ export function service(scene:Scene,physics:PhysicsService){
           const at=(point:V)=>({position:point.clone().addScaledVector(up,p.H).toArray(),orientation:root.quaternion.toArray()})
           const hit=physics.sweep({kind:'box',half},at(position),at(proposed))[0]
           fraction=Math.max(0,Math.min(1,fraction,hit?.fraction??1))
+        }
+        const heading=new Q().setFromAxisAngle(up,yaw+delta)
+        if(tracking){
+          const floor=probe(proposed)
+          if(!floor){time+=dt;fall(velocity);commit();return}
+          if(!floor.walkable||Math.abs(floor.point.y-position.y)>.35*H+1e-7)fraction=0
+          for(const f of feet){
+            const limb=f.offset.clone().applyQuaternion(heading).add(proposed)
+            const ahead=probe(limb.addScaledVector(travel.clone().normalize(),.065*H),.7*H)
+            if(ahead&&(!ahead.walkable||Math.abs(ahead.point.y-position.y)>.35*H+1e-7&&ahead.normal.y>.999&&floor.normal.y>.999))fraction=0
+          }
         }
         const moving=speed>1e-8&&fraction>0
         gait=!moving?'rest':p.scores.waddle?'waddle':speed<=p.walk?'walk':speed<=2*p.walk?'trot':
@@ -102,6 +307,7 @@ export function service(scene:Scene,physics:PhysicsService){
         yaw+=delta
         carried.addScaledVector(support,dt)
         position.addScaledVector(support,dt).addScaledVector(travel,dt*fraction)
+        if(tracking)position.y=probe(position)?.point.y??position.y
         root.position.copy(position);root.quaternion.setFromAxisAngle(up,yaw)
         mix=Math.max(0,Math.min(1,mix+(moving?10:-10)*dt))
         const target=gait==='gallop'?1:gait==='canter'?.7:gait==='trot'?.32:0
@@ -110,6 +316,18 @@ export function service(scene:Scene,physics:PhysicsService){
         const events:{kind:string,part:string,at:number,point:V}[]=[]
         for(const [i,f] of feet.entries()){
           const origin=f.offset.clone().applyQuaternion(root.quaternion).add(position).sub(carried)
+          function fitted(point:V){
+            if(tracking){
+              const face=fit(point,origin,heading)
+              if(face){point.copy(face.point);f.normal.copy(face.normal)}
+              else{
+                const fallback=fit(origin,origin.clone().addScaledVector(axis.clone().applyQuaternion(heading),-.2*H),heading)
+                if(fallback){point.copy(fallback.point);f.normal.copy(fallback.normal)}
+                else point.copy(f.start)
+              }
+            }
+            return point
+          }
           const beat=beats[lead==='left'?(i+feet.length/2)%feet.length:i]
           const age=wrap(phase-beat)
           const midway=origin.clone()
@@ -135,7 +353,7 @@ export function service(scene:Scene,physics:PhysicsService){
               if(touch>before+1e-10&&!f.lock){
                 const lag=(before+stride-touch)*period
                 f.at.copy(origin).addScaledVector(travel,period*duty/2-lag)
-                plant(time+dt-lag/fraction)
+                fitted(f.at);plant(time+dt-lag/fraction)
               }
               if(end>before+1e-10&&end<=before+stride+1e-10&&f.liftAt<=time+dt+1e-10)lift(time+(end-before)*period/fraction)
             }
@@ -144,19 +362,49 @@ export function service(scene:Scene,physics:PhysicsService){
               const remaining=(1-age)*period
               f.progress+=Math.min(1,dt*fraction/(remaining+dt*fraction))*(1-f.progress)
               const t=f.progress
-              f.at.lerpVectors(f.start,midway.addScaledVector(travel,period),smooth(t))
+              const end=fitted(midway.addScaledVector(travel,period))
+              const height=end.y-f.start.y
+              const edge=tracking&&Math.abs(height)>.12*H
+              f.at.lerpVectors(f.start,end,smooth(edge?Math.max(0,Math.min(1,(t-.25)*2)):t))
+              if(edge)f.at.y=f.start.y+height*smooth(height>0?Math.min(1,t*4):Math.max(0,t*4-3))
               f.at.y+=.1*p.H*16*t*t*(1-t)*(1-t)
             }
           }else{
             if(previous!=='rest'&&!f.lock){f.start.copy(f.at);f.progress=0}
             if(f.at.distanceTo(origin)>.15*p.H&&Math.abs(delta)>1e-10)lift(time+dt)
             if(!f.lock){
+              fitted(origin)
               f.progress=Math.min(1,f.progress+dt*10)
               f.at.lerpVectors(f.start,origin,smooth(f.progress))
               if(f.progress>=1-1e-9){f.at.copy(origin);plant(time+dt)}
             }
           }
-          f.solve(f.at.clone().add(carried),f.lock?0:Math.sin(Math.PI*f.progress))
+        }
+        if(tracking){
+          // Fit the trunk between the loaded girdles, rotating about shoulder height.
+          const height=(front:boolean)=>{
+            const pair=feet.filter(f=>(f.offset.z>0)===front)
+            const locked=pair.filter(f=>f.lock)
+            const group=locked.length?locked:pair
+            return group.length?group.reduce((sum,f)=>sum+f.at.y-(f.lock?0:.05*H),0)/group.length:position.y
+          }
+          // A pair can straddle a riser. Limit the change when a loaded foot lifts.
+          const follow=(y:number,target:number)=>y+Math.max(-H*dt*3,Math.min(H*dt*3,target-y))
+          const fore=foreY=follow(foreY,height(true)),hind=hindY=follow(hindY,height(false))
+          const pitch=Math.max(-Math.PI/6,Math.min(Math.PI/6,Math.atan2(fore-hind,B)))
+          root.rotateX(-pitch)
+          root.position.y=(fore+hind)/2+H
+          root.position.addScaledVector(up.clone().applyQuaternion(root.quaternion),-H)
+          let lower=0
+          for(const f of feet){
+            const d=f.anchor().sub(f.at)
+            lower=Math.max(lower,d.y-Math.sqrt(Math.max(0,f.reach**2-d.x**2-d.z**2)))
+          }
+          root.position.y-=Math.min(.2*H,lower)
+        }
+        for(const f of feet){
+          const frame=new Q().setFromUnitVectors(up,f.normal).multiply(heading)
+          f.solve(f.at.clone().add(carried),f.lock?0:Math.sin(Math.PI*f.progress),frame)
         }
         time+=dt;commit()
         if(fraction<1&&!blocked){emit('blocked','body',time,position);emit('routeRequired','body',time,position)}
@@ -169,13 +417,28 @@ export function service(scene:Scene,physics:PhysicsService){
     function refuse(){return {status:'refused',serial,reason:live?'unsupported':'unavailable'}}
     function move(v:Vec,y=goal){
       if(!live||![...v,y].every(Number.isFinite)||Math.hypot(...v)>100)return refuse()
+      if(!Math.hypot(...v))hop=false
       velocity.set(...v);goal=y
       return {status:'accepted',serial:++serial}
     }
     return {ready,release,read:()=>state,snapshot:()=>state,move,socket:(key:string)=>state?.sockets[key]??null,
-      cancel:(n:number)=>n===serial?move(support.toArray(),yaw):refuse(),
+      cancel(n:number){
+        if(n!==serial)return refuse()
+        if(grip)grip=undefined
+        return move(support.toArray(),yaw)
+      },
       subscribe(cb:(e:unknown)=>void){if(!abort.signal.aborted)listeners.add(cb);return ()=>listeners.delete(cb)},
-      look:refuse,play:refuse,climb:refuse,fly:refuse,knockDown:refuse,recover:refuse,claim:refuse}
+      look:refuse,
+      play(action:string){
+        if(!live||action!=='hop'||!['small','bird'].includes(rig.asset)||mode!=='ground'||grip)return refuse()
+        hop=true;return {status:'accepted',serial:++serial}
+      },
+      climb(path:Grip){
+        if(!live||!path?.body||!path.normal||!path.tangent||mode!=='ground'||hop||!['small','cat'].includes(rig.asset)||!physics.read(path.body)?.parts.includes(path.part))return refuse()
+        const normal=new V(...path.normal),along=new V(...path.tangent)
+        if(![normal.length(),along.length()].every(n=>Math.abs(n-1)<1e-6)||Math.abs(normal.dot(along))>1e-6)return refuse()
+        grip=path;return {status:'accepted',serial:++serial}
+      },fly:refuse,knockDown:refuse,recover:refuse,claim:refuse}
   }
   return {bind,count:()=>active.size,pending:()=>pending.size,dispose(){for(const close of [...pending.values(),...active.values()])close()}}
 }

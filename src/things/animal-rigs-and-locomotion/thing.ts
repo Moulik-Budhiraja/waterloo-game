@@ -1,3 +1,4 @@
+import {fixture} from './fixtures.ts'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {Mesh} from 'three'
 import type {Thing,Context} from '../feature-modules/index.ts'
@@ -8,6 +9,7 @@ import {service} from './service.ts'
 export const labs=new WeakMap<object,ReturnType<typeof lab>>()
 function lab(ctx:Context){
   let solver=new PhysicsService(),animals=service(ctx.scene,solver)
+  let labCase:ReturnType<typeof fixture>|undefined,kind=''
   let platform:Handle|undefined
   let current:ReturnType<typeof animals.bind>|undefined,deck:Awaited<ReturnType<GLTFLoader['loadAsync']>>|undefined
   let pending:Promise<unknown>=Promise.resolve(),events:unknown[]=[],south=0,origin=[0,0,0]
@@ -15,19 +17,23 @@ function lab(ctx:Context){
   const masses:Record<string,number>={dog:20,cat:4,hoof:450,bird:3,small:.5}
   function dispose(){
     unlock?.();unlock=gate=undefined
+    labCase?.dispose();labCase=undefined;platform=undefined;kind=''
     animals.dispose();solver.dispose();current=undefined
     deck?.scene.removeFromParent()
     deck?.scene.traverse(o=>{if(o instanceof Mesh){o.geometry.dispose();for(const m of [o.material].flat())m.dispose()}})
     deck=undefined;events=[];south=0
   }
-  async function reset(n:number,seed=138){
-    if(![1,2].includes(n)||seed!==138)throw Error('Unknown case')
+  async function reset(n:number,seed=138,scenario=""){
+    if(![1,2,3,4,5].includes(n)||seed!==138)throw Error('Unknown case')
     dispose()
     solver=new PhysicsService();animals=service(ctx.scene,solver)
     const {x,y,z}=ctx.player
     origin=[x,y,z]
     deck=await new GLTFLoader().loadAsync('/assets/things/animal-rigs-and-locomotion/deck.glb')
     deck.scene.position.set(x,y+.25,z-5.5);ctx.scene.add(deck.scene)
+    if(n>2){
+      kind=scenario;labCase=fixture(solver,deck.scene,origin,kind);pending=Promise.resolve();return
+    }
     const r=solver.registerBody({owner:'animal-lab',id:'deck',mode:'driven',position:[x,y+.20,z-5.5],
       parts:[{id:'slate',shape:{kind:'box',half:[6,.05,3.5]}}]})
     if(!r.ok)throw Error(r.reason)
@@ -43,7 +49,7 @@ function lab(ctx:Context){
   }
   function bindGauge(asset:string,duplicate=false){
     const [x,y,z]=origin
-    current=animals.bind('gauge',{asset,position:[x-1,y+.25,z-5],yaw:Math.PI/2,support:[0,0,south],platform,gate,atGate,duplicate},masses[asset])
+    current=animals.bind('gauge',labCase?{asset,...labCase.rig}:{asset,position:[x-1,y+.25,z-5],yaw:Math.PI/2,support:[0,0,south],platform,gate,atGate,duplicate},masses[asset])
     current.subscribe(e=>events.push(e))
     pending=current.ready
     pending.catch(()=>{})
@@ -52,12 +58,21 @@ function lab(ctx:Context){
     const state=current?.read()
     const contacts=Object.keys(state?.locks??{}).map(id=>{
       const [x,y,z]=state!.sockets[id].position
-      return {id,face:solver.ray([x,y+.04,z],[x,y-.04,z])[0]}
+      const H=state!.mass===20?.5:.25
+      const edges=['east','west','steep'].includes(kind)?[[.06,0],[-.06,0],[0,.04],[0,-.04]].map(([dx,dz])=>
+        solver.ray([x+dx*H,y+.04,z+dz*H],[x+dx*H,y-.04,z+dz*H])[0]?.point):undefined
+      return {id,edges,face:state?.mode==='climb'?solver.ray([x-.04,y,z],[x+.04,y,z])[0]:solver.ray([x,y+.04,z],[x,y-.04,z])[0]}
     })
     return {state,events:events.splice(0),origin,contacts,deck:deck?.scene.position.toArray(),count:animals.count(),pending:animals.pending()}
   }
   return {reset,bindGauge,ready:()=>pending,dispose,observe,surface:(v:number)=>south=v,
-    request:(east:number,yaw=Math.PI/2)=>current?.move([east,0,south],yaw),
+    request(east:number,yaw=kind==='west'?-Math.PI/2:Math.PI/2,depth?:number){
+      if(depth!==undefined)labCase?.depth(depth)
+      if(kind==='drop'&&east===0)labCase?.remove()
+      if(kind==='climb'||kind==='drop')return current?.move([0,east,0],yaw)
+      if((kind==='hop'||kind==='cancel')&&east)current?.play('hop')
+      return current?.move([east,0,south],yaw)
+    },
     release:()=>current?.release(),
     forceFailure(which:string){
       if(which==='file'){
@@ -72,7 +87,8 @@ function lab(ctx:Context){
     record(view:string,t=0){
       const [x,y,z]=origin,c=ctx.camera
       if(view==='wide'){c.position.set(x+6+t,y+6,z+5);c.fov=64;c.lookAt(x,y+.6,z-5)}
-      if(view==='close'){c.position.set(x-.5,y+.79,z-3.25);c.fov=35;c.lookAt(x-.45,y+.58,z-5)}
+      if(view==='close'&&labCase){c.position.set(x+1.12,y+1.24,z-3.05);c.fov=42;c.lookAt(x+1.45,y+.99,z-5)}
+      else if(view==='close'){c.position.set(x-.5,y+.79,z-3.25);c.fov=35;c.lookAt(x-.45,y+.58,z-5)}
       c.updateProjectionMatrix()
       return {position:c.position.toArray(),orientation:c.quaternion.toArray(),fov:c.fov}
     }}
