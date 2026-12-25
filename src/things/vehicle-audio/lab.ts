@@ -1,3 +1,4 @@
+import {bench,rush,providers} from './rush.ts'
 import {session} from '../subtitles-and-captions/session.ts'
 import type {TextService} from '../localized-text-system/index.ts'
 import type {Signal} from './events.ts'
@@ -109,7 +110,7 @@ async function offline(text:TextService,events:Input[],duration:number,open=true
   return {trace,cues,notices,handles,pcm:[0,1].map(i=>encode(pcm.getChannelData(i)))}
 }
 export const vehicleAudioLabs=new WeakMap<object,unknown>()
-export function install(ctx:Context,service:VehicleAudio){
+export function install(ctx:Context,service:VehicleAudio,inventory:()=>unknown){
   const render=offline.bind(null,ctx.get<TextService>('localized-text-system'))
   const markers:unknown[]=[]
   ctx.onCleanup(service.observe(e=>{
@@ -121,7 +122,7 @@ export function install(ctx:Context,service:VehicleAudio){
   const lab=()=>vehicleLabs.get(ctx.city)!
   let queue:Input[]=[],open=true,fail=false
   vehicleAudioLabs.set(ctx.city,{
-    reset:(p:'A'|'C')=>{markers.length=0;queue=[];open=true;fail=false;return lab().reset(p)},wait:()=>lab().wait('ready'),
+    inventory,providers:()=>providers(fixture()({time:0})),pool:(mode:Parameters<typeof rush>[1])=>rush(fixture()({time:0}),mode,encode),performance:(now:()=>number)=>bench(fixture()({time:0}),now),reset:(p:'A'|'C')=>{markers.length=0;queue=[];open=true;fail=false;return lab().reset(p)},wait:()=>lab().wait('ready'),
     get record(){return lab().record},feed:(v:Input)=>queue.push(structuredClone(v)),
     step:(duration:number)=>render(queue,duration,open,fail),offline:render,markers:()=>markers.slice(),trace:service.trace,
     gate:(v:boolean)=>open=v,fault:(v=true)=>fail=v,bench:(samples:Input[])=>{

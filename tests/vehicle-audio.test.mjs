@@ -157,3 +157,55 @@ test('an interrupted hold cannot return on repeat or a retired binding',()=>{
   assert.equal(port.signal({...e,serial:6}),'stale')
   service.dispose();a.dispose()
 })
+
+import {equipment} from '../src/things/vehicle-audio/fleet.ts'
+import {providers} from '../src/things/vehicle-audio/rush.ts'
+test('installed fuel, hybrids, inferred horns and unpowered sections',()=>{
+  assert.equal(equipment('truck','g').profile,'v8')
+  assert.equal(equipment('grt','d').profile,'diesel')
+  assert.equal(equipment('grt','b').warning,false)
+  assert.equal(equipment('grt','unknown').profile,undefined)
+  assert.equal(equipment('pickup','petrol').horn,'van')
+  assert.equal(equipment('motorcycle','petrol').horn,undefined)
+  assert.equal(equipment('trailer','none').profile,undefined)
+  for(const f of ['h','p']){
+    assert.equal(equipment('sedan',f).profile,undefined)
+    assert(equipment('sedan',f,false,{electric:true}).electric)
+    assert.equal(equipment('utility',f,false,{profile:'v6'}).profile,'v6')
+  }
+})
+test('ports unwind, crew owns a single occurrence and page leases share a motor',()=>{
+  const r=providers(s)
+  assert(r.braking&&!r.cleared&&r.pump.sockets.pump.x===3&&!r.dry)
+  close(r.cabin,.09);close(r.full,.18)
+  assert.deepEqual([r.crew,r.stock,r.regular,r.one,r.none],[1,0,1,['motor'],0])
+})
+test('cabin filters independent motor, tread, skid and warning groups',()=>{
+  const q=targets({...s,electric:true,warning:true,profile:undefined,speed:4},contact(wheels,4),{motor:0,tread:0,warning:.25})
+  close(q.motor,0);close(q.hum,.02)
+})
+test('stale page cannot remove or overwrite a newer binding',()=>{
+  const audio=new AudioService(),v=createAudio(audio),a=v.register('first',1),b=v.register('second',1)
+  a.sample(s);b.sample({...s,generation:2})
+  assert.equal(a.sample({...s,serial:2}),'stale')
+  a.dispose();assert.equal(v.read(s.id).generation,2)
+  b.dispose();assert.equal(v.read(s.id),null)
+  v.dispose();audio.dispose()
+})
+test('pinned catalogue keeps controller choices and trailer roll has no engine',()=>{
+  const audio=new AudioService()
+  const catalogue={model(id,revision,release){
+    assert.equal(revision,3);assert.equal(release,4)
+    return {body:id,fuel:id==='trailer'?'passive':'diesel'}
+  },binding(){return null}}
+  const v=createAudio(audio,undefined,false,undefined,undefined,catalogue)
+  const a=v.register('work',1),{profile,...sample}=s
+  a.sample({...sample,model:{id:'truck',revision:3,release:4}})
+  assert.equal(v.read(s.id).profile,'diesel')
+  a.sample({...s,serial:2,model:{id:'truck',revision:3,release:4}})
+  assert.equal(v.read(s.id).profile,profile)
+  a.sample({...sample,serial:3,speed:7,model:{id:'trailer',revision:3,release:4}})
+  assert.equal(v.trace()[0].q.engine,0)
+  assert(v.trace()[0].q.motor>0)
+  v.dispose();audio.dispose()
+})

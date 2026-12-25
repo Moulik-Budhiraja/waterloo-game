@@ -1,12 +1,14 @@
 import type {AudioService,Handle,Point} from '../audio-system/index.ts'
 import type {Captions,Lease} from '../subtitles-and-captions/index.ts'
-import {advance,contact,programme,targets,type Sample,type Targets,type Phase} from './model.ts'
+import {advance,contact,programme,targets,type Sample,type Targets,type Phase,type Cabin} from './model.ts'
 import {createSkid} from '../ground-material-behaviour/skid.ts'
 import {instrument,type Kind} from './instruments.ts'
 import {signals} from './signals.ts'
+import type {VehicleCatalogue} from '../vehicle-catalogue/index.ts'
+import {installed} from './fleet.ts'
 import type {Signal} from './events.ts'
 export type {Sample,Signal}
-type Voice={failed?:{device:unknown},unit:Unit,handle:Handle,live?:ReturnType<typeof instrument>,description?:Lease,sequence?:number,key:string}
+type Voice={occupied:boolean,failed?:{device:unknown},unit:Unit,handle:Handle,live?:ReturnType<typeof instrument>,description?:Lease,sequence?:number,key:string}
 type Unit={sample:Sample,q:Targets,phase:Phase,voices:Map<Kind,Voice>}
 const owner='vehicle-audio'
 const kinds:Kind[]=['motor','hum','skid']
@@ -19,12 +21,18 @@ function position(s:Sample,kind:Kind):Point{
 }
 type Event={phase:'committed'|'started'|'changed'|'ended',id:string,pose:Point,programme:Phase,
   occurrence?:string,gain:number,reason:string,sequence?:number}
-export function createAudio(audio:AudioService,captions?:Captions,isolated=false,clock=()=>0,device:()=>unknown=()=>undefined){
+export function createAudio(audio:AudioService,captions?:Captions,isolated=false,clock=()=>0,device:()=>unknown=()=>undefined,catalogue?:VehicleCatalogue){
   const units=new Map<string,Unit>(),voices=new Map<string,Voice>()
   let serial=0,closed=false
   const listeners=new Set<(event:Event)=>void>()
   function emit(event:Event){
     for(const fn of listeners)try{fn(structuredClone(event))}catch{listeners.delete(fn)}
+  }
+  const cabins=new Map<string,(sample:Sample)=>Cabin>()
+  function cabin(id:string,provider:(sample:Sample)=>Cabin){
+    if(closed||cabins.has(id))throw Error('Cabin unavailable')
+    cabins.set(id,provider)
+    return ()=>{if(cabins.get(id)===provider)cabins.delete(id)}
   }
   const events=signals(audio,captions,isolated,clock,e=>{
     if(listeners.size)emit({...e,programme:units.get(e.id)?.phase??programme(e.id)})
@@ -65,7 +73,7 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
         v.live=node
         return {ended:node.ended,stop:()=>{node.stop();if(v.live===node)v.live=undefined}}
       }}})
-    const v:Voice={unit:u,handle,key}
+    const v:Voice={unit:u,handle,key,occupied:!!player}
     if(kind==='skid'||textKey)v.description=captions?.attach(owner,key,{channel:'sound',category:textKey?'other':'skid',eventId:key,closingSpeed:s.closing})
     voices.set(key,v)
     handle.start({loop:true,programme:()=>u.phase.elapsed})
@@ -75,7 +83,10 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
     if(closed)return
     let u=units.get(s.id)
     if(u&&u.sample.generation!==s.generation){remove(s.id);u=undefined}
-    const q=targets(s,road)
+    const provider=cabins.get(s.id)
+    let mix:Cabin|undefined
+    if(provider)try{mix=provider(structuredClone(s))}catch{cabins.delete(s.id)}
+    const q=targets(s,road,mix)
     if(!u){
       u={sample:s,q,phase:programme(s.id,isolated),voices:new Map()}
       units.set(s.id,u)
@@ -85,9 +96,14 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
     }
     if(listeners.size)emit({phase:'committed',id:s.id,pose:s.point,programme:u.phase,
       gain:Math.max(q.motor,q.hum,q.skid),reason:'sample'})
-    events.sample(s)
+    events.sample(s,mix?.warning)
     for(const kind of kinds){
       const v=u.voices.get(kind)
+      if(v&&v.occupied!==!!s.occupied){
+        drop(v);u.voices.delete(kind)
+        if(q[kind])u.voices.set(kind,start(u,kind,position(s,kind)))
+        continue
+      }
       if(!q[kind]){
         if(!v)continue
         // Zero excess is silent but the ground owner can still be in
@@ -117,8 +133,12 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
     }
     return q
   }
+  // Multiple pages may publish the same binding. Only the last release
+  // retires it. A late release must never tear down a newer generation.
+  const leases=new Map<string,Set<object>>()
   const producers=new Map<string,{generation:number,dispose:()=>void}>()
   function register(name:string,generation:number){
+    const token={}
     const owned=new Map<string,number>(),retired=new Map<string,number>()
     const detectors=new Map<string,ReturnType<typeof createSkid>[]>()
     const previous=producers.get(name)
@@ -132,7 +152,10 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
       const binding=owned.get(id)
       if(done||binding===undefined)return
       retired.set(id,binding);owned.delete(id);detectors.delete(id)
-      if(units.get(id)?.sample.generation===binding)remove(id)
+      const group=leases.get(id)
+      if(units.get(id)?.sample.generation!==binding)return
+      group?.delete(token)
+      if(!group?.size){leases.delete(id);remove(id)}
     }
     function dispose(){for(const id of owned.keys())release(id);done=true}
     return {
@@ -143,6 +166,11 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
           ![s.rpm,s.speed,s.load,s.time,s.yaw,s.halfLength,s.closing??0,s.regen??0].every(Number.isFinite)||
           [s.point,s.contact,s.bumper,s.velocity].some(p=>p&&![p.x,p.y,p.z].every(Number.isFinite))||
           s.wheels.some(w=>!Number.isFinite(w.slip)||w.feel&&![w.feel.slush,w.feel.ice,w.feel.wetness,w.feel.cover,w.feel.soft].every(Number.isFinite)))return 'invalid'
+        const current=units.get(s.id)?.sample
+        if(current&&(s.generation<current.generation||s.generation===current.generation&&s.time<current.time))return 'stale'
+        if(current?.generation!==s.generation)leases.delete(s.id)
+        if(!leases.has(s.id))leases.set(s.id,new Set())
+        leases.get(s.id)!.add(token)
         if(s.generation!==owned.get(s.id))detectors.delete(s.id)
         last=s.serial;owned.set(s.id,s.generation)
         const copy=structuredClone(s)
@@ -156,7 +184,8 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
           detector.step(w.down?w.slip:undefined)
           return {...w,skidding:detector.active}
         })
-        audio.batchLevels(()=>feed({...copy,wheels}))
+        const sample={...copy,wheels}
+        audio.batchLevels(()=>feed(catalogue?installed(catalogue,sample):sample))
         return 'accepted'
       },
       signal(e:Signal){
@@ -169,7 +198,7 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
       remove:release,dispose
     }
   }
-  return {feed,register,remove,signal:events.signal,sweep:events.sweep,interrupt:events.interrupt,endEpisode:events.endEpisode,
+  return {feed,register,cabin,crew:events.crew,remove,signal:events.signal,sweep:events.sweep,interrupt:events.interrupt,endEpisode:events.endEpisode,
     observe(fn:(event:Event)=>void){if(!closed)listeners.add(fn);return ()=>listeners.delete(fn)},
     motion(id:string){
       const s=units.get(id)?.sample
@@ -177,6 +206,6 @@ export function createAudio(audio:AudioService,captions?:Captions,isolated=false
     },
     read:(id:string)=>structuredClone(units.get(id)?.sample??null),
     trace:()=>Array.from(units,([id,u])=>({id,q:u.q,phase:{...u.phase},occupied:u.sample.occupied,voices:[...u.voices.keys()]})),
-    dispose(){closed=true;unwatch();events.dispose();for(const v of voices.values())drop(v);units.clear();producers.clear();listeners.clear()}}
+    dispose(){closed=true;unwatch();events.dispose();for(const v of voices.values())drop(v);units.clear();leases.clear();cabins.clear();producers.clear();listeners.clear()}}
 }
 export type VehicleAudio=ReturnType<typeof createAudio>

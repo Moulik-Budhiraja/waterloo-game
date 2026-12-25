@@ -14,6 +14,8 @@ export type Drive={
 }
 export type Sample=Drive & import('./events.ts').Equipment & {
   id:string,generation:number,time:number,serial:number,point:Point,yaw:number,halfLength:number,
+  braking?:boolean,duty?:number,sockets?:Record<string,Point>,model?:{id:string,revision:number,release?:number},
+  openings?:readonly number[],glass?:readonly string[],inferred?:boolean,
   occupied?:boolean,wheels:readonly Tyre[],contact?:Point,bumper?:Point,velocity?:Point
 }
 const unit=(x:number)=>Math.max(0,Math.min(1,x))
@@ -26,17 +28,20 @@ export function contact(wheels:readonly Tyre[],speed:number,base=roll(wheels,spe
   const slush=wheels.reduce((sum,w)=>sum+(w.down&&w.feel?w.feel.slush*(1-w.feel.ice):0),0)
   return {...base,hiss:base.hiss+.6*slush/(wheels.length||1)*unit(Math.abs(speed)/14)}
 }
-export function targets(d:Drive,road:Roll){
+export type Cabin={motor?:number,tread?:number,warning?:number}
+export function multiplier(x?:number){return x!==undefined&&Number.isFinite(x)?unit(x):1}
+export function targets(d:Drive,road:Roll,cabin?:Cabin){
+  const motor=multiplier(cabin?.motor)
   const {profile,ready,gear}=d,v=Math.abs(d.speed),p=unit(v/14),q=unit(v/40)
   const ratio=343/(343-Math.max(-70,Math.min(70,d.closing??0)))
   const l=d.shifting?0:unit(d.load),[n,idle,...row]=bank[profile??'four']
   const firing=ready&&profile?Math.min(9600,Math.abs(d.rpm))*(profile==='diesel'?d.cylinders??n:n)/120:0
-  const engine=firing?idle*(1+3*l):0,sum=row.reduce((s,x)=>s+x)
+  const engine=firing?motor*idle*(1+3*l):0,sum=row.reduce((s,x)=>s+x)
   const harmonics=row.map((x,i)=>engine*x*(i<3?1:.25+.75*l)/sum)
-  const turbo=firing&&d.turbo?.035*l*l:0
-  const ev=ready&&d.electric,whine=ev?q*(.04+.08*unit(Math.abs(d.regen??d.load))):0
-  const hum=ev&&!firing&&d.warning&&(gear==='drive'||gear==='reverse')?.08*unit((8-v)/3):0
-  const b=.042+.156*p,tread=b*Math.max(road.gain,road.hiss,road.grit.rate?1:0)
+  const turbo=firing&&d.turbo?.035*l*l*motor:0
+  const ev=ready&&d.electric,whine=ev?motor*q*(.04+.08*unit(Math.abs(d.regen??d.load))):0
+  const hum=ev&&!firing&&d.warning&&(gear==='drive'||gear==='reverse')?.08*multiplier(cabin?.warning)*unit((8-v)/3):0
+  const b=(.042+.156*p)*multiplier(cabin?.tread),tread=b*Math.max(road.gain,road.hiss,road.grit.rate?1:0)
   return {firing:firing*ratio,harmonics,engine,turbo,turboHz:(700+1800*l)*ratio,
     whine,whineHz:(300+2100*q)*ratio,hum,humHz:(220+10*Math.min(8,v))*ratio,
     motor:Math.max(engine,turbo,whine,tread),skid:b*(road.skid?.gain??0),b,rate:(.617+.847*p)*ratio,road}

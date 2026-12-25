@@ -65,7 +65,8 @@ export function contacts(ctx:Context,fleet:VehicleService,service:VehicleAudio){
   }))
   function latch(car:Car,sign:number){
     if(car.build)return
-    const row=byAlias.get(car.parking?.key??''),id=row?idOf(row):'cabin/'+car.body
+    const alias=car.parking?.key??'',row=byAlias.get(alias)
+    const id=row?idOf(row):alias.startsWith('driver/')?fleet.identify(alias):'cabin/'+car.body
     const state=row?fleet.read(id):null,side=sign<0?'front-left':'front-right'
     if(state&&fleet.part(id,'door-'+side)?.broken)return
     const socket=state&&fleet.definition(state.model)?.sockets.find(s=>s.key==='handle-'+side)

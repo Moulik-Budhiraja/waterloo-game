@@ -1,14 +1,24 @@
 import type {AudioService,Handle,Point} from '../audio-system/index.ts'
 import type {Captions,Lease} from '../subtitles-and-captions/index.ts'
-import type {Sample} from './model.ts'
+import {multiplier,type Sample} from './model.ts'
 import {horns,play,score,tier,type Signal,type SoundName} from './events.ts'
 
 type Voice={closing:number,id:string,key:string,kind:SoundName,handle:Handle,description?:Lease,sequence?:number,live?:ReturnType<typeof play>}
-type State={time:number,generation:number,lit?:boolean,due?:number,horn?:{start:number,double:boolean,end:number,danger:boolean,beat:number,voice?:Voice}}
+type State={warning?:number,time:number,generation:number,lit?:boolean,due?:number,horn?:{start:number,double:boolean,end:number,danger:boolean,beat:number,claimed?:boolean,voice?:Voice}}
 type Notice={id:string,phase:'committed'|'started'|'changed'|'ended',pose:Point,occurrence:string,gain:number,reason:string,sequence?:number}
 const owner='vehicle-audio'
 export function signals(audio:AudioService,captions:Captions|undefined,isolated:boolean,clock:()=>number,emit:(e:Notice)=>void){
   const states=new Map<string,State>(),voices=new Map<string,Voice>()
+  type Override=(event:{receipt:string,point:Point,closing:number,time:number,duration?:number})=>boolean
+  const overrides=new Map<string,Override>()
+  function crew(id:string,provider:Override){
+    if(overrides.has(id))throw Error('Crew already assigned')
+    overrides.set(id,provider)
+    return ()=>{if(overrides.get(id)===provider)overrides.delete(id)}
+  }
+  function front(s:Sample){
+    return s.bumper??{x:s.point.x-s.halfLength*Math.sin(s.yaw),y:s.point.y+.5,z:s.point.z-s.halfLength*Math.cos(s.yaw)}
+  }
   const history=new Set<string>()
   let serial=0
   const unwatch=audio.observe(e=>{
@@ -33,7 +43,7 @@ export function signals(audio:AudioService,captions:Captions|undefined,isolated:
     const textKey=kind==='belt'?'vehicle-audio.sound.belt':undefined
     const role=danger?'danger':damage&&occupied?'addressed':occupied?'player':door?'ordinary':'environment'
     const priority={danger:40,addressed:30,player:25,ordinary:10,environment:15}[role]
-    const notes=score(kind,s.horn),gain=notes.gain
+    const notes=score(kind,s.horn),gain=notes.gain*(horn?multiplier(states.get(id)?.warning):1)
     const handle=audio.register(owner,key,{bus:'vehicles',kind,point,textKey,r:dash?2:4.2,R:dash?32:door?41:64,
       send:isolated||dash?0:1,priority,mix:{role},gain,asset:{instrument:(c,input,t,offset)=>{
         try{return v.live=play(c,input,t,key,notes,v.closing,offset)}
@@ -71,19 +81,21 @@ export function signals(audio:AudioService,captions:Captions|undefined,isolated:
       drop(h.voice);u.horn=undefined;return
     }
     const beat=!h.double||t<.18?1:t<.32?0:2
-    const d=s.halfLength,point=s.bumper??{x:s.point.x-d*Math.sin(s.yaw),y:s.point.y+.5,z:s.point.z-d*Math.cos(s.yaw)}
+    if(h.claimed)return
+    const point=front(s)
     if(h.beat!==beat){
       drop(h.voice);h.beat=beat
       h.voice=beat?start(s,'horn',point,h.danger):undefined
     }else if(h.voice){
       const v=h.voice
-      v.closing=s.closing??0;v.handle.move(point);v.live?.move(v.closing)
+      v.closing=s.closing??0;v.handle.move(point);v.handle.setGain(.32*multiplier(u.warning));v.live?.move(v.closing)
       if(v.sequence)v.description?.update(v.sequence,{closingSpeed:s.closing??0})
     }
   }
-  function sample(s:Sample){
+  function sample(s:Sample,warning?:number){
     if(!s.occupied&&!states.has(s.id))return
     const u=state(s),jump=s.time-u.time>1
+    u.warning=warning
     u.time=s.time
     command(s,u)
     const lit=s.occupied&&s.supply?s.flasher:undefined
@@ -120,7 +132,12 @@ export function signals(audio:AudioService,captions:Captions|undefined,isolated:
           if(!s.authorized||!s.supply||!s.horn||!Object.hasOwn(horns,s.horn)||
             e.duration!==undefined&&(!Number.isFinite(e.duration)||e.duration<=0))return 'refused'
           const double=e.edge==='double'
-          u.horn={start:e.time,end:e.time+(double?.5:e.duration??Infinity),double,danger:!!e.imminent,beat:0}
+          const override=overrides.get(s.id)
+          let claimed=false
+          if(override)try{
+            claimed=override({receipt:e.receipt,time:e.time,duration:e.duration,point:{...front(s)},closing:s.closing??0})
+          }catch{overrides.delete(s.id)}
+          u.horn={claimed,start:e.time,end:e.time+(double?.5:e.duration??Infinity),double,danger:!!e.imminent,beat:0}
           command({...s,time:e.time},u)
         }
       }else{
@@ -138,5 +155,5 @@ export function signals(audio:AudioService,captions:Captions|undefined,isolated:
     if(kind)start(current,kind,point,false,token)
     return 'accepted'
   }
-  return {sample,signal,remove,sweep,interrupt,endEpisode,dispose(){unwatch();for(const v of voices.values())drop(v);states.clear();history.clear()}}
+  return {crew,sample,signal,remove,sweep,interrupt,endEpisode,dispose(){unwatch();for(const v of voices.values())drop(v);states.clear();overrides.clear();history.clear()}}
 }

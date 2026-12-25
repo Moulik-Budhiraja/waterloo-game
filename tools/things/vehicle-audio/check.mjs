@@ -11,7 +11,7 @@ import {shells} from '../../../src/things/vehicle-framework/models.ts'
 import {createHash} from 'node:crypto'
 
 const n=process.argv[2]==='all'?0:Number(process.argv[2]),out=resolve(process.argv[3])
-assert([0,1,2,3,4,5,6,7,8].includes(n))
+assert([0,1,2,3,4,5,6,7,8,9,10].includes(n))
 assert(!(out+sep).startsWith(process.cwd()+sep))
 mkdirSync(out,{recursive:true})
 const when='2026-06-16T12:00:00-04:00'
@@ -76,13 +76,14 @@ await withViewBuild(out,async root=>{
     }
 
     const {checks}=await import('./checks.mjs')
-    for(const number of n?[n]:[1,2,3,5,6,7,8,4]){
-      await page.evaluate(p=>walk.vehicleLab.reset(p),[2,4,5,8].includes(number)?'A':'C')
+    for(const number of n?[n]:[1,2,3,5,6,7,8,9,10,4]){
+      await page.evaluate(p=>walk.vehicleLab.reset(p),[2,4,5,8,9,10].includes(number)?'A':'C')
       if(number===4||number===7||number===8){
         const {game}=await import('./game.mjs')
         await game(page,number,out)
       }
-      await checks(page,number,out)
+      if(number>=9)await (await import('./rush.mjs')).verify(page,number,out)
+      else await checks(page,number,out)
     }
     await page.evaluate(()=>walk.vehicleLab.reset('A'))
     const advance=n=>page.evaluate(n=>walk.vehicleLab.advance(n),n)
