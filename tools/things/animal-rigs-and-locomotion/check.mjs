@@ -11,7 +11,7 @@ import {mkdirSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 const args=process.argv.slice(2),which=args[args.indexOf('--case')+1]
-if(!args.includes('--out')||!['1','2','3','4','5','all'].includes(which))throw Error('--case 1|2|3|4|5|all --out PATH')
+if(!args.includes('--out')||!['1','2','3','4','5','6','all'].includes(which))throw Error('--case 1|2|3|4|5|6|all --out PATH')
 const out=resolve(args[args.indexOf('--out')+1])
 mkdirSync(out,{recursive:true})
 await withGame(out,async root=>{
@@ -22,6 +22,8 @@ await withGame(out,async root=>{
  browser=await chromium.launch({executablePath:chromium.executablePath(),timeout:120000,headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
  const page=await browser.newPage({viewport:{width:960,height:600},timezoneId:'America/Toronto'})
  page.on('pageerror',e=>console.error(e))
+ const {prime}=await import(resolve('src/things/capture-harness/browser.mjs'))
+ await page.addInitScript(prime,{seed:138,when:'2026-06-16T12:00:00-04:00',sky:'Clear'})
  await page.clock.setFixedTime(new Date('2026-06-16T16:00:00Z'))
  await page.addInitScript(()=>{let seed=138;Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)})
  await page.route('**/conditions',r=>r.fulfill({json:{report:null}}))
@@ -56,6 +58,11 @@ await withGame(out,async root=>{
  }))cases.push([4,'small',steps,0,kind])
  if(['5','all'].includes(which))for(const kind of ['swim','ice','turn'])
    cases.push([5,'bird',kind==='turn'?[[0,87,Math.PI,.225]]:[[.5,120,null,.225],[0,30,null,.20],[0,1,null,.1625]],0,kind])
+ if(['6','all'].includes(which))for(const [kind,steps] of Object.entries({
+   flight:[['fly',168]],early:[['fly',3],['cancel',15]],late:[['fly',12],['cancel',156]],
+   buffer:[['fly',96],[.5,80]],pane:[['fly',91],['pane',77]],open:[['fly',168]],
+   splash:[['fly',168]],roost:[['fly',36]]
+ }))cases.push([6,'bird',steps,0,kind])
  const jpg=(name,data)=>writeFileSync(resolve(out,name+'.jpg'),Buffer.from(data.split(',')[1],'base64'))
  const near=(a,b,tol=.00001)=>assert.ok(Math.abs(a-b)<tol,a+' != '+b)
  for(const [index,scenario] of cases.entries()){
@@ -69,19 +76,23 @@ await withGame(out,async root=>{
        const shot=()=>{walk.render();return walk.renderer.domElement.toDataURL('image/jpeg',.93)}
        let close
        try{
-         await q.reset(n,138,kind);q.surface(south);q.bindGauge(asset)
+         if(n===6){
+           await capture.prepare({'animal-rigs-and-locomotion':{scenario:kind}},138)
+           await capture.ready(['animal-rigs-and-locomotion/bird'])
+         }else{await q.reset(n,138,kind);q.surface(south);q.bindGauge(asset)}
          const cost=await q.ready()
          for(const [v,t,yaw,depth] of steps){
-           q.request(v,yaw??undefined,depth)
+           const result=typeof v==='string'?q.flight(v):q.request(v,yaw??undefined,depth)
+           if(result?.status==='refused')throw Error(JSON.stringify(result))
            for(let j=0;j<t;j++){
              q.advance(1/120)
              const sample=q.observe()
-             trace.push({v,...sample})
-             if(trace.length===1||trace.length%12===0||trace.length===total){
+             trace.push({v,result,...sample})
+             if(trace.length===1||trace.length%(n===6?6:12)===0||trace.length===total){
                q.record(view,(trace.length-1)/(total-1))
                frames.push(shot())
              }
-             if(view==='normal'&&(n===3&&kind==='east'&&asset==='dog'&&trace.length===588||n===1&&v===1.5&&trace.length===36)){
+             if(view==='normal'&&(n===6&&kind==='flight'&&trace.length===54||n===3&&kind==='east'&&asset==='dog'&&trace.length===588||n===1&&v===1.5&&trace.length===36)){
                q.record('close');close=shot();c.copy(original)
              }
            }
@@ -93,7 +104,7 @@ await withGame(out,async root=>{
      frames.forEach((f,i)=>jpg(key+'-'+i,f))
      if(close)jpg('close',close)
      if(view==='wide'&&asset==='dog'&&steps[0][0]===1.5)jpg('wide',frames[3])
-     execFileSync('ffmpeg',['-loglevel','error','-y','-framerate','10','-i',resolve(out,key+'-%d.jpg'),'-pix_fmt','yuv420p','-threads','2',resolve(out,key+'.mp4')])
+     execFileSync('ffmpeg',['-loglevel','error','-y','-framerate',n===6?'20':'10','-i',resolve(out,key+'-%d.jpg'),'-pix_fmt','yuv420p','-threads','2',resolve(out,key+'.mp4')])
      const end=trace.at(-1),[x,y,z]=end.origin
      if(n===3&&asset==='dog'&&kind==='east'&&view==='wide')jpg('wide',frames[49])
      if(n>2){
@@ -111,7 +122,33 @@ await withGame(out,async root=>{
          delete face.body.generation
        }
        assert.ok(error<.003,key+' error '+error)
-       if(n===3){
+       if(n===6){
+         const at=t=>trace[Math.round(t*120)-1].state
+         const event=k=>events.find(e=>e.kind===k)
+         if(kind==='flight'&&view==='wide')jpg('wide',frames[9])
+         if(kind==='early'){
+           near(event('cancelled').time,.025);near(event('end').time,.025)
+           assert.equal(state.mode,'ground');assert.ok(!event('contact'))
+         }else if(kind==='roost'){
+           assert.deepEqual(trace[0].state.locks,{})
+           assert.equal(events.filter(e=>e.kind==='lift'&&e.time===0).length,2)
+           near(state.position[1]-y,1)
+         }else{
+           near(event('lift').time,.05);near(event('flare').time,.76)
+           assert.equal(trace.slice(6,54).filter((s,i)=>s.state.phase<trace[i+5].state.phase).length,2)
+           assert.equal(at(.5).mode,'glide')
+           near(at(.5).sockets.ltip.position[1]-y,1.5+.7*Math.sin(Math.PI/36))
+           if(kind==='pane'){
+             assert.ok(event('miss')&&event('routeRequired')&&!event('contact')&&!event('end'))
+             assert.ok(trace.every(s=>s.state.mode!=='fold'&&Object.values(s.state.sockets).every(o=>o.position[0]-x<1.84)))
+           }else{
+             near(event('contact').time,1);near(event('landed').time,1);near(event('end').time,1.36)
+             assert.equal(at(1).mode,'fold');assert.equal(state.mode,kind==='splash'?'swim':'ground')
+             if(kind==='buffer')assert.equal(trace[96].result.status,'buffered')
+             near(state.position[0]-x,kind==='buffer'?2.05:2)
+           }
+         }
+       }else if(n===3){
          if(asset==='cat'||kind==='steep'){
            assert.ok(events.some(e=>e.kind==='blocked'));assert.ok(state.position[0]-x<(asset==='cat'?1.5:0))
          }else{

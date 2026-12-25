@@ -46,11 +46,23 @@ export function pose(root:Object3D,p:Profile){
   for(const [key,id] of Object.entries({eyes:'head',mouth:'jaw',sternum:'chest',pelvis:'pelvis',back:'spine',neck:'neck0'}))
     sockets.set(key,bone(id))
   const chest=bone('chest'),rest=chest.position.clone()
+  let span=0
+  const tails=p.scores.waddle?['l','r'].map(s=>{
+    const o=bone(s+'tail'),bind=rot(o)
+    return (angle:number)=>orient(o,root.quaternion.clone().multiply(new Q().setFromAxisAngle(up,angle)).multiply(bind))
+  }):[]
   const wings=p.scores.waddle?['l','r'].map((s,i)=>{
     sockets.set(s+'tip',bone(s+'fan'))
+    span=Math.max(span,Math.abs(pos(bone(s+'fan')).x))
     return [bone(s+'wing'),bone(s+'forewing'),bone(s+'wrist')].map((o,j)=>{
       const q=rot(o)
-      return ()=>orient(o,new Q().setFromAxisAngle(up,(i?-1:1)*[1.6,-1.3,1.65][j]).multiply(root.quaternion).multiply(q))
+      sockets.set(o.name,o)
+      return (open=0,upper=0,wrist=0)=>{
+        const sign=i?-1:1
+        const fold=new Q().setFromAxisAngle(up,sign*[1.6,-1.3,1.65][j]*(1-open))
+        const flap=new Q().setFromAxisAngle(new V(0,0,1),sign*[upper,(upper+wrist)/2,wrist][j]*open)
+        orient(o,root.quaternion.clone().multiply(fold).multiply(flap).multiply(q))
+      }
     })
   }):[]
   const legs=p.legs.map(({chain,id,pole,reach})=>{
@@ -104,10 +116,20 @@ export function pose(root:Object3D,p:Profile){
     const sway=Math.cos(2*Math.PI*(phase-.275))*mix
     chest.position.copy(rest).addScaledVector(new V(1,0,0),.08*p.W*sway)
     chest.rotation.z=-Math.PI/30*sway
-    for(const wing of wings)for(const fold of wing)fold()
+    spread(0,0,0,0)
+  }
+  const throat=bone('neck0'),neckBind=rot(throat)
+  function spread(open:number,upper:number,wrist:number,fan:number,reach=0){
+    if(wings.length){
+      const extend=new Q().setFromAxisAngle(new V(1,0,0),reach*.74)
+      orient(throat,root.quaternion.clone().multiply(extend).multiply(neckBind))
+      head.rotateX(-reach*.74)
+    }
+    for(const wing of wings)for(const set of wing)set(open,upper,wrist)
+    tails.forEach((set,i)=>set((i?1:-1)*fan/2))
   }
   function sample(){
     return Object.fromEntries([...sockets].map(([id,o])=>[id,{position:pos(o).toArray(),orientation:rot(o).toArray()}]))
   }
-  return {root,p,legs,body,sample}
+  return {root,p,legs,body,sample,span,spread}
 }
