@@ -1,0 +1,755 @@
+{
+  "log": {
+    "chair": {
+      "travel": 0.3184284840007081,
+      "firstBlocked": null,
+      "pose": [
+        236.80740433588397,
+        -699.4523751927479,
+        2.0418605395909353,
+        0.14
+      ],
+      "local": [
+        2.6589999999999594,
+        -1.3260000000000332
+      ],
+      "offered": "Sit down",
+      "target": "life/undefined%401%3A235.87138241303288%3A8.23%3A-698.9756541422979%3A0.4996278706348103%3Asit%3A/sit",
+      "point": [
+        235.87138241303288,
+        -698.9756541422979
+      ],
+      "trials": 114,
+      "hits": 54,
+      "offers": 43,
+      "hitOffers": 0,
+      "player": {
+        "info": {
+          "x": 236.80740433588397,
+          "y": 8.23,
+          "z": -699.4523751927479,
+          "arm": 2.7,
+          "yaw": 2.0418605395909353,
+          "pitch": 0.14,
+          "inside": "City Style Salon & Barber Shop",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 133,
+          "calls": 282,
+          "triangles": 1928335,
+          "points": 8552,
+          "lines": 0,
+          "geometries": 980,
+          "textures": 100
+        },
+        "level": 1,
+        "eye": [
+          238.95842411838362,
+          10.531370243297529,
+          -701.0192363289326
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "info": {
+          "x": 236.80740433588397,
+          "y": 8.23,
+          "z": -699.4523751927479,
+          "arm": 2.7,
+          "yaw": 2.0418605395909353,
+          "pitch": 0.14,
+          "inside": "City Style Salon & Barber Shop",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 142,
+          "calls": 400,
+          "triangles": 1773337,
+          "points": 8552,
+          "lines": 0,
+          "geometries": 1011,
+          "textures": 100
+        },
+        "level": 1,
+        "eye": [
+          230.75430991404244,
+          11.030000000000001,
+          -700.8866711595103
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "down": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "contact",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": [
+          235.87138241303288,
+          -698.9756541422979
+        ],
+        "spin": 0
+      },
+      "again": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": null,
+        "spin": 0
+      }
+    },
+    "nails": {
+      "travel": 0.476163068463874,
+      "firstBlocked": 0.17169821336642838,
+      "pose": [
+        376.4434043840389,
+        871.3175977135462,
+        -2.420710320819436,
+        0.14
+      ],
+      "local": [
+        -0.22000000000007347,
+        0.3234999999999606
+      ],
+      "offered": "Sit down",
+      "target": "life/undefined%401%3A377.2408497087349%3A-0.598%3A872.2251983713911%3A2.247796326794897%3Asit%3A/sit",
+      "point": [
+        377.2408497087349,
+        872.2251983713911
+      ],
+      "trials": 137,
+      "hits": 47,
+      "offers": 69,
+      "hitOffers": 0,
+      "player": {
+        "info": {
+          "x": 376.4434043840389,
+          "y": -0.598,
+          "z": 871.3175977135462,
+          "arm": 2.7,
+          "yaw": -2.420710320819436,
+          "pitch": 0.14,
+          "inside": "Pedi N Nails",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 173,
+          "calls": 285,
+          "triangles": 1752751,
+          "points": 4115,
+          "lines": 0,
+          "geometries": 818,
+          "textures": 103
+        },
+        "level": 1,
+        "eye": [
+          374.39339094923207,
+          1.7033702432975282,
+          869.6207226910703
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "info": {
+          "x": 376.4434043840389,
+          "y": -0.598,
+          "z": 871.3175977135462,
+          "arm": 2.7,
+          "yaw": -2.420710320819436,
+          "pitch": 0.14,
+          "inside": "Pedi N Nails",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 182,
+          "calls": 290,
+          "triangles": 2136078,
+          "points": 4115,
+          "lines": 0,
+          "geometries": 828,
+          "textures": 103
+        },
+        "level": 1,
+        "eye": [
+          372.61853269079245,
+          2.202,
+          872.1080461813175
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "down": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "cancel",
+            "blocked"
+          ]
+        ],
+        "seat": null
+      },
+      "again": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "cancel",
+            "blocked"
+          ]
+        ],
+        "seat": null
+      }
+    },
+    "bath": {
+      "travel": 0.3184284840007452,
+      "firstBlocked": 0.2904786484144729,
+      "pose": [
+        375.38988576650394,
+        867.4950382277425,
+        2.2192326689561988,
+        0.14
+      ],
+      "local": [
+        -3.8595000000001036,
+        -1.250000000000072
+      ],
+      "offered": "Sit down",
+      "target": "life/undefined%401%3A374.55266366639535%3A-0.598%3A868.1294349136496%3A0.6770000000000006%3Asit%3A/sit",
+      "point": [
+        374.55266366639535,
+        868.1294349136496
+      ],
+      "trials": 116,
+      "hits": 0,
+      "offers": 106,
+      "hitOffers": 0,
+      "player": {
+        "info": {
+          "x": 375.38988576650394,
+          "y": -0.598,
+          "z": 867.4950382277425,
+          "arm": 2.7,
+          "yaw": 2.2192326689561988,
+          "pitch": 0.14,
+          "inside": "Pedi N Nails",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 213,
+          "calls": 219,
+          "triangles": 1899918,
+          "points": 4139,
+          "lines": 0,
+          "geometries": 832,
+          "textures": 104
+        },
+        "level": 1,
+        "eye": [
+          377.23069515485696,
+          1.7033702432975282,
+          865.573226394981
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "info": {
+          "x": 375.38988576650394,
+          "y": -0.598,
+          "z": 867.4950382277425,
+          "arm": 2.7,
+          "yaw": 2.2192326689561988,
+          "pitch": 0.14,
+          "inside": "Pedi N Nails",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 243,
+          "calls": 516,
+          "triangles": 2557973,
+          "points": 4139,
+          "lines": 0,
+          "geometries": 832,
+          "textures": 104
+        },
+        "level": 1,
+        "eye": [
+          374.16793007713716,
+          2.202,
+          873.5569656888085
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "down": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "cancel",
+            "blocked"
+          ]
+        ],
+        "seat": null
+      },
+      "again": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "cancel",
+            "blocked"
+          ]
+        ],
+        "seat": null
+      }
+    },
+    "pole": {
+      "travel": 0.30994433632513463,
+      "firstBlocked": null,
+      "pose": [
+        229.58736348062726,
+        -698.5579244962729,
+        -2.401641579677074,
+        0.14
+      ],
+      "local": [
+        -0.014999999999988134,
+        5.440000000000023
+      ],
+      "offered": "Start the barber pole",
+      "target": "life/undefined%401%3A230.28989630451798%3A8.23%3A-697.7884469908472%3A%3Aoperate%3A/operate",
+      "point": [
+        230.28989630451798,
+        -697.7884469908472
+      ],
+      "trials": 208,
+      "hits": 78,
+      "offers": 86,
+      "hitOffers": 0,
+      "player": {
+        "info": {
+          "x": 229.58736348062726,
+          "y": 8.23,
+          "z": -698.5579244962729,
+          "arm": 2.7,
+          "yaw": -2.401641579677074,
+          "pitch": 0.14,
+          "inside": "City Style Salon & Barber Shop",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 295,
+          "calls": 689,
+          "triangles": 1917273,
+          "points": 8586,
+          "lines": 0,
+          "geometries": 989,
+          "textures": 104
+        },
+        "level": 1,
+        "eye": [
+          227.50536743463195,
+          10.531370243297529,
+          -700.2154022153542
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "info": {
+          "x": 229.58736348062726,
+          "y": 8.23,
+          "z": -698.5579244962729,
+          "arm": 2.7,
+          "yaw": -2.401641579677074,
+          "pitch": 0.14,
+          "inside": "City Style Salon & Barber Shop",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 325,
+          "calls": 666,
+          "triangles": 2365042,
+          "points": 8586,
+          "lines": 0,
+          "geometries": 990,
+          "textures": 104
+        },
+        "level": 1,
+        "eye": [
+          231.01728590824968,
+          10.88,
+          -702.2833971979555
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "down": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": null,
+        "spin": 3.231800000000004
+      },
+      "again": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": null,
+        "spin": 3.231800000000004
+      }
+    },
+    "lights": {
+      "travel": 0.31738076978757745,
+      "firstBlocked": null,
+      "pose": [
+        532.6328379148824,
+        -569.7586875832056,
+        -2.7789432882672402,
+        0.14
+      ],
+      "local": [
+        2.8170000000000286,
+        2.140999999999954
+      ],
+      "offered": "Switch the mirror lights",
+      "target": "life/undefined%401%3A533.0051083943665%3A14.798%3A-568.7775582899396%3A%3Aoperate%3A/operate",
+      "point": [
+        533.0051083943665,
+        -568.7775582899396
+      ],
+      "trials": 153,
+      "hits": 0,
+      "offers": 153,
+      "hitOffers": 0,
+      "player": {
+        "info": {
+          "x": 532.6328379148824,
+          "y": 14.798,
+          "z": -569.7586875832056,
+          "arm": 2.7,
+          "yaw": -2.7789432882672402,
+          "pitch": 0.14,
+          "inside": "Skin 101 Medical Spa",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 377,
+          "calls": 406,
+          "triangles": 1651162,
+          "points": 7784,
+          "lines": 0,
+          "geometries": 1148,
+          "textures": 105
+        },
+        "level": 1,
+        "eye": [
+          531.3079219477348,
+          17.09937024329753,
+          -572.0666168725878
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "info": {
+          "x": 532.6328379148824,
+          "y": 14.798,
+          "z": -569.7586875832056,
+          "arm": 2.7,
+          "yaw": -2.7789432882672402,
+          "pitch": 0.14,
+          "inside": "Skin 101 Medical Spa",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 386,
+          "calls": 314,
+          "triangles": 1412728,
+          "points": 7784,
+          "lines": 0,
+          "geometries": 1135,
+          "textures": 105
+        },
+        "level": 1,
+        "eye": [
+          528.978689564677,
+          17.448,
+          -571.5516097328515
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "down": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": null,
+        "lit": true
+      },
+      "again": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": null,
+        "lit": false
+      }
+    },
+    "studio": {
+      "travel": 0.31842848400072277,
+      "firstBlocked": null,
+      "pose": [
+        657.3953096320296,
+        -266.2069944764765,
+        2.2723599846336624,
+        0.14
+      ],
+      "local": [
+        3.0679999999999814,
+        -15.167000000000003
+      ],
+      "offered": "Sit down",
+      "target": "life/undefined%402%3A656.5929567289564%3A12.303%3A-265.5290344341951%3A0.6729999999999996%3Asit%3A/sit",
+      "point": [
+        656.5929567289564,
+        -265.5290344341951
+      ],
+      "trials": 110,
+      "hits": 53,
+      "offers": 36,
+      "hitOffers": 0,
+      "player": {
+        "info": {
+          "x": 657.3953096320296,
+          "y": 12.303,
+          "z": -266.2069944764765,
+          "arm": 2.7,
+          "yaw": 2.2723599846336624,
+          "pitch": 0.14,
+          "inside": "Linden Square",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 459,
+          "calls": 702,
+          "triangles": 2536840,
+          "points": 8233,
+          "lines": 0,
+          "geometries": 1109,
+          "textures": 113
+        },
+        "level": 2,
+        "eye": [
+          659.1314690977547,
+          14.604370243297529,
+          -268.2238460412586
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "info": {
+          "x": 657.3953096320296,
+          "y": 12.303,
+          "z": -266.2069944764765,
+          "arm": 2.7,
+          "yaw": 2.2723599846336624,
+          "pitch": 0.14,
+          "inside": "Linden Square",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 468,
+          "calls": 302,
+          "triangles": 2135578,
+          "points": 8233,
+          "lines": 0,
+          "geometries": 1061,
+          "textures": 114
+        },
+        "level": 2,
+        "eye": [
+          655.7916227939567,
+          15.303,
+          -271.53641297434206
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "down": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "contact",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": [
+          656.5929567289564,
+          -265.5290344341951
+        ],
+        "spin": 0
+      },
+      "again": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": null,
+        "spin": 0
+      }
+    }
+  },
+  "errors": []
+}
