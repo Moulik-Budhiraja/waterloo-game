@@ -1,3 +1,4 @@
+import {windows,type Sight} from './window-view.ts'
 import {Mesh,Group} from 'three'
 import {loadLevel,costFor} from '../asset-pipeline/index.ts'
 import {freeze} from '../inventory-and-ownership/graph.ts'
@@ -22,6 +23,7 @@ export function accepts(x:unknown):x is Saved{
 }
 type Event={event:'ready'|'changed'|'removed'|'failed',id:string,cause:string,old:number,revision:number,receipt:string}
 export function furnishings(api:Furniture,open:()=>Materials,signal:AbortSignal,saved:Saved=[],checkpoint=()=>{}){
+ const openings=windows(api,open,signal)
  const defs=new Map(models.map(m=>[m,stock(api,m)]))
  const overrides=new Map(saved)
  const listeners=new Set<{event:string,fn:(e:Event)=>void}>()
@@ -135,12 +137,12 @@ export function furnishings(api:Furniture,open:()=>Materials,signal:AbortSignal,
  function clear(){
   for(const c of pending.values())c.abort()
   for(const t of [...staged,...active.values()])release(t)
-  listeners.clear()
+  openings.clear();listeners.clear()
  }
- return {plan,stage,publish,release,apply,clear,
+ return {openings,plan,stage,publish,release,apply,clear,
   catalogue:(filter?:Parameters<Furniture['catalogue']>[0])=>api.catalogue({...filter,family:'soft-furnishings'}),
   read:(id:string,observer:(id:string)=>boolean)=>observer?.(id)?active.get(id)?.record:undefined,
-  sample:(id:string,_ray:unknown)=>active.has(id)?{direct:1,diffuse:1}:undefined,
+  sample:(id:string,ray:Sight)=>active.has(id)?{direct:1,diffuse:1}:openings.sample(id,ray),
   audit:(city:string)=>freeze([...active.values()].map(t=>t.record).filter(r=>r.city===city).sort((a,b)=>a.id.localeCompare(b.id))),
   stats:()=>({active:active.size,pending:pending.size,listeners:listeners.size}),
   on(event:Event['event'],fn:(e:Event)=>void){const l={event,fn};listeners.add(l);return ()=>listeners.delete(l)},

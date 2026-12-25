@@ -24,7 +24,7 @@ await withViewBuild(out,async root=>{
   const [line]=await once(server.stdout,'data')
   const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
   browser=await chromium.launch({channel:'chrome',timeout:240000,headless:true,args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-  for(const mode of ['room']){
+  for(const mode of [4,5,45].includes(n)?(n===5?['night']:['day','night']):['room']){
    const room=mode==='room',night=mode==='night'
    const sky=night?'Rain':'Clear',minute=night?1260:room?720:780
    const clock=Date.parse(room?'2026-12-19T17:00:00Z':night?'2026-10-07T01:00:00Z':'2026-10-06T17:00:00Z')
@@ -130,6 +130,71 @@ await withViewBuild(out,async root=>{
      console.log(name,report[name])
     }
    }
+   if(!room){
+    const lab=(method,...args)=>page.evaluate(([method,args])=>window.windowLab[method](...args),[method,args])
+    const act=(...args)=>lab('act',...args)
+    async function record(label,detail=true){
+     for(const camera of detail?['H','HW','HD','inside']:['H','HW']){
+      const name=mode+'-'+label+'-'+camera
+      const result=await page.evaluate(camera=>{
+       const w=walk,c=w.chase.camera,old=c.clone(),shown=w.avatar.model.visible
+       if(w.info().blocked||Math.abs(w.p.y-4.76105)>.001)throw Error('Invalid arrival '+w.p.y)
+       if(camera==='H'&&c.position.distanceTo(c.position.clone().set(-245.867612,6.426465,560.246788))>.001)throw Error('Chase pose')
+       if(camera!=='H'){
+        w.avatar.model.visible=false
+        if(camera==='HW'){c.position.set(-252,13,566);c.lookAt(-240,6,550)}
+        if(camera==='HD'){c.position.set(-243.8,6.5,550.7);c.lookAt(-243.1,6.55,548.84)}
+        if(camera==='inside'){c.position.set(-243.094784+26.24/22.436007,6.55,548.840903-36.4/22.436007);c.lookAt(-243.094784,6.55,548.840903)}
+       }
+       c.fov=55;c.updateProjectionMatrix();c.updateMatrixWorld()
+       w.render();w.render()
+       const a=w.renderer.domElement.toDataURL().split(',')[1]
+       w.render()
+       const equal=w.renderer.domElement.toDataURL().split(',')[1]===a
+       w.avatar.model.visible=shown;c.copy(old);c.updateMatrixWorld()
+       return {a,equal}
+      },camera)
+      writeFileSync(join(out,name+'.png'),Buffer.from(result.a,'base64'))
+      assert(result.equal,name)
+      copyFileSync(join(out,name+'.png'),join(out,name+'-auto.png'))
+      copyFileSync(join(out,'zero.png'),join(out,name+'-delta.png'))
+      report[name]={equal:true}
+     }
+     console.log(mode,label)
+    }
+    await record('control')
+    await lab('prepare')
+    if(n!==5)for(const kind of ['lined','lace','vertical','venetian','roller','flag','foil']){
+     await lab('stage',kind)
+     for(const f of [0,.5,1]){
+      const state=await act('force',f)
+      if(kind==='flag'||kind==='foil')assert.equal(state,false)
+      else assert.equal(state.fraction,f)
+      await record(kind+'-'+f)
+     }
+     for(const power of [0,60]){await act('light',power);await record(kind+'-lamp'+power)}
+    }
+    if(night&&n!==4){
+     await lab('stage','roller');await record('start',false)
+     const steps=['request','cancel','contact','request','contact','half','obstruct','close','close','clear','request','contact','close','close','reload','break','repair','fault','repair','floor','request','pane','rain']
+     for(const [i,step] of steps.entries()){
+      const result=await act(step),state=await lab('state')
+      console.log(step,result,state)
+      if(typeof result==='boolean')assert.equal(result,![2,7,8,20].includes(i))
+      assert.equal(state.fraction,i<5?0:i<12?.5:1)
+      assert.equal(state.visible,i!==15)
+      assert.equal(state.pane,i<21)
+      assert.equal(state.size,1)
+      assert.equal(state.coverage.direct,i<5||i===15?1:0)
+      await record('step'+i+'-'+step,i>=21)
+     }
+    }
+    if(night&&n!==4){
+     const hd=label=>readFileSync(join(out,'night-step'+label+'-HD.png'))
+     assert(!hd('21-pane').equals(hd('22-rain')),'Wet fabric should respond to the weather receipt')
+    }
+    await lab('reset');await page.close();assert.deepEqual(errors,[]);continue
+   }
    async function inspect(label){
     const png=await page.evaluate(label=>{
      const w=walk,c=w.chase.camera,old=c.clone(),shown=w.avatar.model.visible
@@ -158,7 +223,7 @@ await withViewBuild(out,async root=>{
     },kind)
     await shoot(kind+'-'+Object.keys(report).length)
    }
-   if(n===4){
+   if(n===9){
     await kit('bed')
     await call('stage','single',0);await inspect('single')
     await call('stage','double')
