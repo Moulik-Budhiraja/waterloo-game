@@ -1,3 +1,5 @@
+import {stageView} from './view.ts'
+import {levels,grid} from './measure.ts'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
@@ -7,14 +9,14 @@ import {graphics} from '../material-library/bridge.ts'
 import {openMaterials} from '../material-library/index.ts'
 import {type Frame,type Seating,type Obstacle} from './index.ts'
 import {records} from './generated.ts'
-import {fixture,furnished} from './room.ts'
+import {fixture,furnished,programmes} from './room.ts'
 import {upholster,type Cover} from './fabric.ts'
 
 import {createResolver} from '../interaction-arbitration/index.ts'
 import {controls} from './controls.ts'
 import {settle} from './pose.ts'
 import type {Receipt} from './history.ts'
-export function laboratory(ctx:Context,service:Seating){
+export function laboratory(ctx:Context,service:Seating,registration:(enabled:boolean)=>void){
  const renderer=graphics.get(ctx.gfx)!.renderer
  const scene=new T.Scene(),camera=ctx.camera.clone()
  const sun=new T.DirectionalLight(0xffb46b,1.45)
@@ -109,7 +111,10 @@ export function laboratory(ctx:Context,service:Seating){
   resolver?.dispose();resolver=undefined
   residents.forEach(r=>{r.removeFromParent();r.traverse(o=>{if(o instanceof T.SkinnedMesh)o.skeleton.dispose()})});residents.clear()
   binding?.dispose();binding=undefined
-  if(seat){seat.mesh.removeFromParent();seat.release();seat=undefined}
+  held?.();held=undefined;failed=false
+  service.stream.evict(slot)
+  if(seat?.mesh.parent){seat.mesh.removeFromParent();seat.release()}
+  seat=undefined
   actor?.traverse(o=>{if(o instanceof T.SkinnedMesh)o.skeleton.dispose()})
   actor?.removeFromParent();actor=undefined
   pressure=undefined;tables=[];input={recipe:0,colour:0,wear:0}
@@ -201,7 +206,89 @@ export function laboratory(ctx:Context,service:Seating){
   renderer.render(scene,camera)
   return renderer.domElement.toDataURL('image/jpeg',.96).split(',')[1]
  }
- return {reset,prepare,pose,record,obstacle,inspect,dispose,
+ async function measure(stress=false){
+  pose('W')
+  const original=camera.clone(),ticket=generation
+  const models=[seat!],hidden:T.Object3D[]=[]
+  try{
+   for(const lod of [1,2]){
+    const model=await loadLevel(service.definition(frame).asset,'home',lod,ctx.signal)
+    try{
+     if(ticket!==generation)throw Error('Obsolete')
+     const item=upholster(model,materials!,input)
+     models.push(item)
+     item.mesh.position.copy(seat!.mesh.position)
+     item.animate(input,binding!.history(),binding!.motion.snapshot());scene.add(item.mesh)
+    }finally{model.release()}
+   }
+   if(stress){
+    hidden.push(room!,actor!,...models.map(m=>m.mesh))
+   }else room!.traverse(o=>{if(o.name.startsWith('wall')&&o.visible)hidden.push(o)})
+   hidden.forEach(o=>o.visible=false)
+   camera.far=1000;camera.updateProjectionMatrix()
+   const view={renderer,scene,camera,models,frame}
+   return stress?grid(view):levels(view)
+  }finally{
+   camera.copy(original)
+   hidden.forEach(o=>o.visible=true)
+   models[0].mesh.visible=true
+   for(const item of models.slice(1)){item.mesh.removeFromParent();item.release()}
+  }
+ }
+ let held:(()=>void)|undefined,failed=false
+ const slot='qa/track'
+ function replace(stall=false){
+  const old=seat!,b=binding!
+  return new Promise<void>((resolve,reject)=>{
+   let done=false
+   const off=service.stream.on(e=>{
+    if(e.id!==slot||done)return
+    done=true;off()
+    if(e.reason==='ready')resolve()
+    else reject(Error(e.reason))
+   })
+   stageView(service,materials!,{id:slot,frame,cover:input,width:960,scene,
+    refresh:failed?async()=>false:undefined,
+    afterDecode:stall?()=>new Promise<void>(resume=>{held=resume;resolve()}):undefined,
+    clear:()=>!b.motion.snapshot().actors.length,
+    prepare(next){next.mesh.position.copy(old.mesh.position);next.animate(input,b.history(),b.motion.snapshot())},
+    installed(next){
+     if(old.mesh.parent===scene&&!service.stats().loaded){old.mesh.removeFromParent();old.release()}
+     seat=next
+    }})
+  })
+ }
+ async function programme(city:'Waterloo'|'Kitchener'){
+  const demo=programmes()
+  try{
+   const rows=demo.tile().filter(r=>r.city===city)
+   await prepare(rows[0].frame)
+   input=rows[0].cover
+   obstacle(city==='Waterloo'?demo.tables:[])
+   for(const row of rows.slice(1)){
+    await new Promise<void>((resolve,reject)=>{
+     const id=row.handle.id
+     const off=demo.owner.stream.on(e=>{
+      if(e.id!==id)return
+      off()
+      if(e.reason==='ready')resolve()
+      else reject(Error(e.reason))
+     })
+     stageView(demo.owner,materials!,{id,frame:row.frame,cover:row.cover,width:960,scene,
+      clear:()=>true,installed(){},prepare(model){
+       model.mesh.position.fromArray(row.pose.center)
+       model.mesh.quaternion.fromArray(row.pose.rotation)
+      }})
+    })
+   }
+   const images=['C','W','detail'].map(record)
+   return {images,audit:demo.owner.audit(city)}
+  }finally{demo.dispose()}
+ }
+ return {programme,replace,resume(){held?.();held=undefined},registration,audit:service.audit,levels:()=>measure(),stress:()=>measure(true),
+  stats:()=>({...service.stats(),memory:{...renderer.info.memory},materials:materials?.stats()}),
+  delay:(ms:number)=>service.stream.advance(ms),fail:(value:boolean)=>{failed=value},
+  reset,prepare,pose,record,obstacle,inspect,dispose,
   force(change:Partial<Cover>){input={...input,...change};return pressure=seat!.update(input)},
   aim(key:string){target=key;pose();const p=at(key==='lie'?'aim':key==='operate'?'handle':key+'-pelvis').project(camera);return [p.x,p.y]},
   touch(x:number,y:number){resolver!.tap(x,y,'finger','screen')?.(x,y)},

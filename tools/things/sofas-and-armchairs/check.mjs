@@ -1,10 +1,12 @@
+import {records} from '../../../src/things/sofas-and-armchairs/generated.ts'
+import {execFileSync} from 'node:child_process'
 import {play} from './play.mjs'
 // Reproduce the RSH sofa control with the Dining baseline clock and seed.
 import {withViewBuild} from '../../build.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {chromium} from 'playwright-core'
-import {writeFileSync} from 'node:fs'
+import {readFileSync,writeFileSync} from 'node:fs'
 import {join,resolve,sep} from 'node:path'
 import assert from 'node:assert/strict'
 import {mkdirSync} from 'node:fs'
@@ -15,6 +17,7 @@ const cases=option('--case').split(',').map(Number)
 const out=resolve(option('--out'))
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
+if(cases.some(n=>n===9||n===10))execFileSync(process.execPath,['--test','tools/things/sofas-and-armchairs/publication.test.mjs'],{stdio:'inherit'})
 for(const n of cases)if(n<4)verify(n)
 if(cases.includes(2))await import('../../world/findings/spec-sofas-and-armchairs/fit.mjs')
 await withViewBuild(out,async root=>{
@@ -91,7 +94,23 @@ await withViewBuild(out,async root=>{
     report[key]=result
    }
   }
-  await views('room')
+  async function paired(name){
+   if(!cases.includes(12))return views(name)
+   await views(name+'-warm')
+   await page.evaluate(()=>walk.softSeatingQA.registration(false))
+   await views(name+'-off')
+   await page.evaluate(()=>walk.softSeatingQA.registration(true))
+   await views(name)
+   for(const suffix of ['-follow','-wide']){
+    const a=name+'-off'+suffix,b=name+suffix
+    const matches=readFileSync(join(out,a+'.png')).equals(readFileSync(join(out,b+'.png')))
+    console.log('paired',b,matches,report[b].median-report[a].median)
+    assert(matches)
+    for(const key of ['calls','triangles','textures'])assert.equal(report[a].info[key],report[b].info[key])
+    assert(report[b].median-report[a].median<=2)
+   }
+  }
+  await paired('room')
   await page.evaluate(async()=>{
    const w=walk,f=w.furnitureQA
    f.reset()
@@ -99,13 +118,96 @@ await withViewBuild(out,async root=>{
    w.chase.place(-.836163,.23);w.update(0,true)
    await f.stage('sofa');f.record()
   })
-  await views('staged')
+  await paired('staged')
   await page.evaluate(()=>{walk.furnitureQA.reset();walk.update(0,true)})
   async function snap(key,view){
    const data=await page.evaluate(view=>walk.softSeatingQA.record(view),view)
    writeFileSync(join(out,key+'.jpg'),Buffer.from(data,'base64'))
   }
   for(const n of cases){
+   if(n===9||n===10){
+    const audit=await page.evaluate(()=>['Waterloo','Kitchener'].map(city=>walk.softSeatingQA.audit(city)))
+    console.log('live',audit)
+    report[n]={audit}
+    if(n===9)for(const city of ['Waterloo','Kitchener']){
+     const {images,audit}=await page.evaluate(city=>walk.softSeatingQA.programme(city),city)
+     assert.equal(audit.places,city==='Waterloo'?5:3)
+     report[n][city]=audit
+     images.forEach((data,i)=>writeFileSync(join(out,'9-'+city+'-'+['C','W','detail'][i]+'.jpg'),Buffer.from(data,'base64')))
+    }
+    if(n===10){
+     const replacement=await page.evaluate(async()=>{
+      const s=walk.softSeatingQA
+      await s.prepare()
+      s.aim('bay2')
+      if(!s.actor('resident','bay1'))throw Error('No resident')
+      s.advance(750)
+      await s.replace(true)
+      s.delay(45000)
+      const occupied=s.inspect().state.occupants
+      const next=s.replace()
+      s.interrupt('resident');s.advance(350);s.delay(350)
+      await next
+      s.resume()
+      s.fail(true)
+      const failed=s.replace().catch(e=>e.message)
+      s.delay(8000);s.delay(2000);s.delay(8000)
+      const reason=await failed
+      s.fail(false)
+      return {occupied,reason,actors:s.inspect().state.occupants,stats:s.stats(),events:s.inspect().motion.events}
+     })
+     console.log('replacement',replacement)
+     assert.deepEqual(replacement.occupied,['bay1'])
+     assert.deepEqual(replacement.actors,[])
+     assert.equal(replacement.reason,'materials failed')
+     assert.equal(replacement.stats.loaded,1)
+     assert.equal(replacement.stats.listeners,0)
+     report[n].replacement=replacement
+     const cycles=await page.evaluate(async()=>{
+      const s=walk.softSeatingQA
+      await s.prepare();s.record();s.dispose()
+      const before=s.stats()
+      for(let i=0;i<10;i++){await s.prepare();s.record();s.dispose()}
+      return {before,after:s.stats()}
+     })
+     console.log('cycles',cycles)
+     report[n].cycles=cycles
+     assert.deepEqual(cycles.before,cycles.after)
+    }
+    continue
+   }
+   if(n===11){
+    report[n]={}
+    for(const frame of frames){
+     const x=records[frame].parts.pad0[1]
+     await page.evaluate(async({frame,x})=>{
+      const s=walk.softSeatingQA
+      await s.prepare(frame)
+      s.force({recipe:frame==='floral'?3:frame==='recliner'?24:0,wear:16})
+      if(!s.receipt({serial:1,part:'pad0',kind:'tea',amount:50,x:x-100})||
+       !s.receipt({serial:2,part:'pad0',kind:'heat',amount:1,x:x+100}))throw Error('marks')
+     },{frame,x})
+     for(const v of ['C','W','detail'])await snap('11-'+frame+'-'+v,v)
+     const result=await page.evaluate(()=>walk.softSeatingQA.levels())
+     const {thresholds,flight}=result
+     console.log(frame,thresholds,Math.max(...flight.map(p=>p.trialError)))
+     writeFileSync(join(out,frame+'.json'),JSON.stringify(result))
+     assert.deepEqual(thresholds.map(p=>p.attempt),[0,0,1,1,1,2])
+     assert(thresholds.every((p,i)=>Math.abs(p.width-[101,100,99,25,24,23][i])<.01))
+     assert.equal(flight.length,204)
+     assert([...thresholds,...flight].every(p=>p.error<=2))
+     report[n][frame]=result
+    }
+    continue
+   }
+   if(n===12){
+    await page.evaluate(async()=>{await walk.softSeatingQA.prepare('right');walk.softSeatingQA.advance(1000)})
+    const result=await page.evaluate(()=>walk.softSeatingQA.stress())
+    console.log('grid',result)
+    report[n]=result
+    for(const p of result)assert(p.calls<=80&&p.triangles<=72960&&p.roots===56&&!p.textures&&p.error<=2)
+    continue
+   }
    if(n>=4){report[n]=await play(n,page,snap);continue}
    for(const name of n===1?frames:n===2?['track','right']:['recliner','futon']){
     for(const lod of n===1?[2,1,0]:[0]){

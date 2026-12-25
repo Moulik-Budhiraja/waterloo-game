@@ -82,8 +82,36 @@ export function furnished(frame:Frame,obstacles:()=>Obstacle[],saved?:Save,sound
   const preview=inventory.preview(q)
   return preview.status==='valid'&&inventory.commit({...q,expected:preview.expected}).status!=='refused'
  }
- return {id,activity,flags,motion,decisions,receipt,move,wake:()=>wake?.(),requests:()=>requests,history:()=>owner.history(id)!,
+ return {collision:()=>owner.collision(id),id,activity,flags,motion,decisions,receipt,move,wake:()=>wake?.(),requests:()=>requests,history:()=>owner.history(id)!,
   checkpoint:()=>structuredClone({inventory:inventory.save(),damage:damage.save(),history:owner.save()}),
   read:()=>owner.read(id,'player'),seams:()=>owner.crevices(id,'player'),
   dispose(){decisions.dispose();owner.release(handle);activity.dispose();api.clear()}}
+}
+
+// Two explicitly supplied programmes. Nothing here is an address or a
+// household inferred from the population. Replaying a tile shares its keys.
+import {permanent,type City} from './demand.ts'
+export function programmes(){
+ const inventory=createInventory(),damage=new DamageModel()
+ damage.bindOwner('soft-seating')
+ const api=furniture(new AbortController().signal,{inventory,damage}),owner=seating(api)
+ const specs:[Frame,number,number,number][]=[['floral',4,3,0],['wing',1.3,4,1],['wing',6.6,4,-1],['track',4,3,0]]
+ const tables=[box('coffee',4000,4450,1050,550,420),box('end',5600,3000,550,550,510)]
+ function tile(){
+  return specs.map(([frame,x,z,sign],i)=>{
+   const city:City=i===3?'Kitchener':'Waterloo',unit=i===3?'three':'clv'
+   const slot={city,unit,room:'living',slot:String(i),kind:'lounge',mandatory:true}
+   const others=specs.slice(0,3).flatMap(([,a,b,j],k)=>k===i?[]:[box('other'+k,a*1000,b*1000,j?900:2337,j?850:889,1020)])
+   const q=fixture(frame,i===3?[]:[...tables,...others])
+   q.pose={center:[x,0,z],rotation:[0,Math.sin(sign*Math.PI/4),0,Math.cos(sign*Math.PI/4)]}
+   q.revision=i+1
+   const cover=owner.finish(frame,2,k=>k==='colour'?[9,5,14,3][i]/24:0)
+   const handle=owner.enroll(slot,q,{provider:'soft-seating',key:permanent(slot),owner:'player',revision:q.revision,
+    place:{city,room:'living',level:0,anchor:'floor',support:'floor',xyz:q.pose.center,q:q.pose.rotation}},
+    {room:()=>q.room,dismount(){}},cover)
+   if(!handle)throw Error('Unfitted '+slot.slot+': '+owner.candidate(q).blocking.join(','))
+   return {handle,frame,pose:q.pose,cover,city}
+  })
+ }
+ return {api,owner,tile,tables,dispose(){owner.clear();api.clear()}}
 }

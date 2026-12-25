@@ -3,7 +3,7 @@ import {records} from './generated.ts'
 import type {Joint} from './motion.ts'
 
 export type Mark={part:string,x:number,z:number,radius:number,burn:boolean,inferred:boolean}
-export type History={frame:Frame,joint:Joint,marks:Mark[],serial:number,last:string,revision:Record<string,number>}
+export type History={cover?:import("./fabric.ts").Cover,frame:Frame,joint:Joint,marks:Mark[],serial:number,last:string,revision:Record<string,number>}
 export type Receipt={serial:number,part:string,kind:'tea'|'heat'|'clean'|'replace',amount:number,x?:number,z?:number,authorized?:boolean}
 export function blank(frame:Frame):History{
  return {frame,joint:{stroke:0,goal:0},marks:[],serial:0,last:'',revision:{}}
@@ -16,6 +16,7 @@ export function accepts(data:unknown){
   seen.add(row[0])
   const r:History=row[1]
   if(!r?.joint||!Object.hasOwn(records,r.frame)||!Number.isSafeInteger(r.serial)||r.serial<0||typeof r.last!=='string'||!r.revision)return false
+  if(r.cover&&![r.cover.recipe,r.cover.colour,r.cover.wear].every((n,i)=>Number.isInteger(n)&&n>=0&&n<=(i?23:24)))return false
   const max=r.frame==='futon'?800:r.frame==='recliner'?1140:0
   return Number.isInteger(r.joint.stroke)&&r.joint.stroke>=0&&r.joint.stroke<=max&&[0,r.frame==='futon'?800:0].includes(r.joint.goal)&&
    Object.entries(r.revision).every(([k,n])=>Object.hasOwn(records[r.frame].parts,k)&&Number.isSafeInteger(n)&&n>=0)&&

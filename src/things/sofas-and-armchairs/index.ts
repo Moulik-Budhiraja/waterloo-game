@@ -1,3 +1,8 @@
+import {survey,permanent,plan,finish,type Slot} from './demand.ts'
+import {streaming} from './stream.ts'
+import {cover as describeCover,type Cover} from './fabric.ts'
+import {tracks} from './motion.ts'
+import {itemId} from '../inventory-and-ownership/index.ts'
 import {records} from './generated.ts'
 import type {Furniture,Vec,Definition,Room,Pose,Placement,Providers,Filter} from '../furniture-asset-contract/index.ts'
 import {matrix,overlaps,solid} from '../furniture-asset-contract/geometry.ts'
@@ -99,6 +104,15 @@ import type {InteractionArbitration} from '../interaction-arbitration/index.ts'
 import {controls} from './controls.ts'
 import {blank,mark,type History,type Receipt} from './history.ts'
 export function seating(api:Furniture,saved:[string,History][]=[],checkpoint=()=>{},resolver?:InteractionArbitration){
+ const census=survey(),stream=streaming()
+ type Change={event:'ready'|'changed'|'removed'|'failed',id:string,reason:string,part?:string,before:number,after:number}
+ const changes=new Set<(e:Change)=>void>()
+ function publishChange(change:Change){
+  const was=changing;changing=true
+  try{for(const listener of changes)try{listener(freeze(change))}catch{/* observers do not own the transaction */}}
+  finally{changing=was}
+ }
+ const enrolled=new Map<string,ReturnType<Furniture['bind']>>()
  let changing=false
  const histories=new Map(saved)
  const unbind=new Map<string,()=>void>()
@@ -151,9 +165,11 @@ export function seating(api:Furniture,saved:[string,History][]=[],checkpoint=()=
  // The room owner supplies an issued identity and authoritative callbacks.
  const live=new Map<string,{frame:Frame,handle:ReturnType<Furniture['bind']>}>()
  function publish(request:Request,placement:Placement,providers:Providers){
-  if(placement.revision!==request.revision||placement.place.support!==request.room.support.id||
+  if(changing||placement.revision!==request.revision||placement.place.support!==request.room.support.id||
     placement.place.xyz.some((v,i)=>v!==request.pose.center[i])||placement.place.q.some((v,i)=>v!==request.pose.rotation[i])||
     !candidate(request).ok)return
+  const key=itemId(placement.provider,placement.key,placement.issue)
+  if(histories.has(key)&&histories.get(key)!.frame!==request.frame)return
   let id=''
   const handle=api.bind(definition(request.frame),placement,{...providers,ready:target=>{
    const r=histories.get(id)
@@ -166,10 +182,13 @@ export function seating(api:Furniture,saved:[string,History][]=[],checkpoint=()=
   return handle
  }
  function release(handle:ReturnType<Furniture['bind']>){
-  if(live.get(handle.id)?.handle!==handle)return
+  if(changing||live.get(handle.id)?.handle!==handle)return
   unbind.get(handle.id)?.();unbind.delete(handle.id)
   sessions.get(handle.id)?.dispose();sessions.delete(handle.id)
   handle.release();live.delete(handle.id)
+  stream.evict(handle.id)
+  publishChange({event:'removed',id:handle.id,reason:'evicted',before:handle.generation,after:0})
+  for(const [key,value] of enrolled)if(value===handle)enrolled.delete(key)
  }
  function read(id:string,observer:string){
   const item=live.get(id)
@@ -185,19 +204,61 @@ export function seating(api:Furniture,saved:[string,History][]=[],checkpoint=()=
    return freeze({socket:s,spaces,free:spaces.every(k=>state.available.includes(k))})
   })
  }
- return {connect,save:()=>structuredClone([...histories]),history:(id:string)=>structuredClone(histories.get(id)),
+ function enroll(slot:Slot,request:Request,placement:Placement,providers:Providers,cover:Cover){
+  const key=permanent(slot)
+  const existing=enrolled.get(key)
+  if(existing)return existing.id===itemId(placement.provider,placement.key,placement.issue)&&histories.get(existing.id)?.frame===request.frame?existing:undefined
+  if(changing)return
+  describeCover(cover)
+  if(placement.place.city!==slot.city||placement.place.room!==slot.room||placement.key!==key)return
+  const handle=publish(request,placement,providers)
+  if(!handle){
+   const reason=!request.permitted||!request.room.connected?'inaccessible':'undersized'
+   census.include(slot,{reason})
+   publishChange({event:'failed',id:key,reason,before:0,after:0})
+   return
+  }
+  const r=histories.get(handle.id)!
+  r.cover??=structuredClone(cover)
+  enrolled.set(key,handle)
+  const places=read(handle.id,placement.owner)!.available.filter(p=>p.startsWith('bay')||p==='chaise').length
+  census.include(slot,{id:handle.id,frame:request.frame,cover:r.cover,places})
+  checkpoint()
+  publishChange({event:'ready',id:handle.id,reason:'published',before:0,after:handle.generation})
+  return handle
+ }
+ function display(frame:Frame){
+  const def=definition(frame)
+  return freeze({tag:def.asset.sockets.find(s=>s.id==='tag')!,cents:def.data.cents,trial:'use',sale:'transfer'})
+ }
+ function collision(id:string){
+  const r=histories.get(id)
+  if(!r)return
+  const {slide,angle,extension}=tracks(r.frame,r.joint)
+  const [w,d,h]=records[r.frame].params
+  const extra=r.frame==='futon'?slide:extension,side=r.frame==='left'?-1:r.frame==='right'?1:0
+  return freeze({slide,angle,extension,front:d/2+extra,envelope:box('assembly',0,extra/2,w,d+extra,h),
+   chaise:side?box('chaise',side*1550,340,900,1630,h):undefined})
+ }
+ return {enroll,plan,finish,display,collision,audit:census.audit,unmet:(slot:Slot,reason:'missing source'|'undersized'|'inaccessible'|'incompatible')=>census.include(slot,{reason}),
+  stream,on(fn:(change:Change)=>void){changes.add(fn);return ()=>changes.delete(fn)},connect,save:()=>structuredClone([...histories]),history:(id:string)=>structuredClone(histories.get(id)),
   mark(id:string,q:Receipt,confirm:()=>boolean){
    const r=histories.get(id)
    if(!r||changing)return false
    changing=true
    try{
+    const before=r.serial
     if(!mark(r,q,confirm))return false
-    checkpoint();return true
+    if(before!==r.serial){
+     checkpoint()
+     publishChange({event:'changed',id,part:q.part,reason:q.kind,before,after:r.serial})
+    }
+    return true
    }finally{changing=false}
   },definition,candidate,preview:candidate,propose,publish,release,read,crevices,
   rests:(id:string,actor:string)=>read(id,actor)?.available.filter(p=>p==='lie')??[],
   catalogue:(filter?:Filter)=>catalogue(frames.map(definition),filter),
-  stats:()=>({roots:live.size,definitions:definitions.size}),
-  clear(){for(const {handle} of live.values())release(handle);definitions.clear()}}
+  stats:()=>({...stream.stats(),roots:live.size,definitions:definitions.size}),
+  clear(){changes.clear();stream.dispose();for(const {handle} of live.values())release(handle);definitions.clear()}}
 }
 export type Seating=ReturnType<typeof seating>
