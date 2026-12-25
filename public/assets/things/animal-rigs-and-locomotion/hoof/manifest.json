@@ -1,0 +1,328 @@
+{
+  "version": 1,
+  "item": "animal-rigs-and-locomotion",
+  "model": "hoof",
+  "reference": "dog",
+  "origin": "support",
+  "seed": 138,
+  "budget": "body",
+  "inputs": [],
+  "sources": [
+    {
+      "url": "https://media1.tenor.com/m/RfsbEvg-OEEAAAAC/walk-walking-dog.gif",
+      "date": "2022-08-09",
+      "dimensions": [
+        0.6489999890327454,
+        2.5579714477062225,
+        2.590042471885681
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.6489999890327454,
+        2.5579714477062225,
+        2.590042471885681
+      ],
+      "maxInstances": 1,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.6489999890327454,
+        2.5579714477062225,
+        2.590042471885681
+      ],
+      "maxInstances": 1,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.6489999890327454,
+        2.5579714477062225,
+        2.590042471885681
+      ],
+      "maxInstances": 1,
+      "eligible": true
+    }
+  ],
+  "variants": [
+    {
+      "id": "hoof",
+      "outputs": [
+        "hoof-l0.glb",
+        "hoof-l1.glb",
+        "hoof-l2.glb"
+      ],
+      "tint": {}
+    }
+  ],
+  "parts": [
+    {
+      "id": "body",
+      "parent": null,
+      "slots": [
+        "fur"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "rigid",
+      "status": "decorative",
+      "reason": "QA skin, solver owns support",
+      "shapes": [],
+      "intact": "body",
+      "replacement": null
+    }
+  ],
+  "files": {
+    "hoof-l0.glb": {
+      "bytes": 45232,
+      "sha256": "4cddc0e0d646ba0e96cbc53632139db5c06f0e3e206526ac90ca34375cca1203",
+      "textureBytes": 0,
+      "parts": {
+        "body": {
+          "triangles": 1110,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "hoof-l1.glb": {
+      "bytes": 45232,
+      "sha256": "52ccb80927ae1f265d1f6384cdf99f70d2a11becc2e0a45043999c1f279619b8",
+      "textureBytes": 0,
+      "parts": {
+        "body": {
+          "triangles": 1110,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    },
+    "hoof-l2.glb": {
+      "bytes": 45232,
+      "sha256": "4486d2499ac6456c3274aa99b01c1fc04f99ebe23d799d0abc5f76f8e47e66b8",
+      "textureBytes": 0,
+      "parts": {
+        "body": {
+          "triangles": 1110,
+          "colourDraws": 1,
+          "shadowDraws": 1
+        }
+      }
+    }
+  },
+  "slots": [
+    {
+      "id": "fur"
+    }
+  ],
+  "sockets": [],
+  "clips": [],
+  "joints": [
+    {
+      "id": "root"
+    },
+    {
+      "id": "pelvis"
+    },
+    {
+      "id": "spine"
+    },
+    {
+      "id": "chest"
+    },
+    {
+      "id": "neck0"
+    },
+    {
+      "id": "head"
+    },
+    {
+      "id": "jaw"
+    },
+    {
+      "id": "tail0"
+    },
+    {
+      "id": "tail1"
+    },
+    {
+      "id": "tail2"
+    },
+    {
+      "id": "lear"
+    },
+    {
+      "id": "lhthigh"
+    },
+    {
+      "id": "lhshin"
+    },
+    {
+      "id": "lhpastern"
+    },
+    {
+      "id": "lhhoof"
+    },
+    {
+      "id": "lhtoe0"
+    },
+    {
+      "id": "lfscapula"
+    },
+    {
+      "id": "lfarm"
+    },
+    {
+      "id": "lfforearm"
+    },
+    {
+      "id": "lfpastern"
+    },
+    {
+      "id": "lfhoof"
+    },
+    {
+      "id": "lftoe0"
+    },
+    {
+      "id": "rear"
+    },
+    {
+      "id": "rhthigh"
+    },
+    {
+      "id": "rhshin"
+    },
+    {
+      "id": "rhpastern"
+    },
+    {
+      "id": "rhhoof"
+    },
+    {
+      "id": "rhtoe0"
+    },
+    {
+      "id": "rfscapula"
+    },
+    {
+      "id": "rfarm"
+    },
+    {
+      "id": "rfforearm"
+    },
+    {
+      "id": "rfpastern"
+    },
+    {
+      "id": "rfhoof"
+    },
+    {
+      "id": "rftoe0"
+    }
+  ],
+  "animal": {
+    "version": 1,
+    "topology": "hoof",
+    "H": 1.5,
+    "B": 1.35,
+    "W": 0.55,
+    "mass": 450,
+    "walk": 1.6,
+    "legs": [
+      {
+        "id": "lh",
+        "chain": [
+          "lhthigh",
+          "lhshin",
+          "lhpastern",
+          "lhhoof"
+        ],
+        "pole": 1,
+        "reach": 1.83
+      },
+      {
+        "id": "lf",
+        "chain": [
+          "lfarm",
+          "lfforearm",
+          "lfpastern",
+          "lfhoof"
+        ],
+        "pole": -1,
+        "reach": 1.83
+      },
+      {
+        "id": "rh",
+        "chain": [
+          "rhthigh",
+          "rhshin",
+          "rhpastern",
+          "rhhoof"
+        ],
+        "pole": 1,
+        "reach": 1.83
+      },
+      {
+        "id": "rf",
+        "chain": [
+          "rfarm",
+          "rfforearm",
+          "rfpastern",
+          "rfhoof"
+        ],
+        "pole": -1,
+        "reach": 1.83
+      }
+    ],
+    "scores": {
+      "walk": [
+        [
+          0,
+          0.25,
+          0.5,
+          0.75
+        ],
+        0.6,
+        0.7
+      ],
+      "trot": [
+        [
+          0,
+          0.5,
+          0.5,
+          0
+        ],
+        0.4,
+        0.48
+      ],
+      "canter": [
+        [
+          0,
+          0.3,
+          0.3,
+          0.56
+        ],
+        0.32,
+        0.6
+      ],
+      "gallop": [
+        [
+          0,
+          0.38,
+          0.14,
+          0.54
+        ],
+        0.21,
+        0.55
+      ]
+    }
+  }
+}
