@@ -43,7 +43,7 @@ export default {
       if(q.snap)reset()
       // The Head joint is at the neck (1.537 m). Centre the probes on the
       // animated 1.67 m section of the authored head in tools/models.py.
-      const car=ctx.city.drive.car
+      const car=ctx.city.drive.car??ctx.city.passage?.passengerCar
       const head=car?q.anchor:ctx.avatar.bones?.Head?.localToWorld(q.head.clone().set(0,.133,-.014))
         ??q.anchor.clone().setY(q.anchor.y+.22)
       const bus=riderFrames.get(ctx.physics)??cabinAt(q.anchor)

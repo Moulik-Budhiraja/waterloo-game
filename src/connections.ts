@@ -994,8 +994,10 @@ export class Connections {
   canDrive(){
     return this.allows('enter','transport')&&!this.out&&!this.crowd.phys.current&&this.p.grounded
   }
-  vehicle(c:Car){
-    if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p)!==c)return
+  canApproach?:()=>boolean
+  passage?:import('./things/vehicle-enter-and-exit/entry.ts').Entry
+  vehicle(c:Car,selected=this.passage?.preview(c)){
+    if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p,c)!==c)return
     const id=c.parking!.key,d=this.state.data
     if(trafficKey(id))return
     const seated=()=>{
@@ -1012,15 +1014,21 @@ export class Connections {
       }
       return
     }
+    if(selected?.locked){this.passage?.start(selected,()=>false);return}
     const start=(pay:boolean)=>{
       const theft=!pay&&!d.keys.includes(id)&&!d.taken.includes(id)
-      if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p)!==c||d.custody||
+      if(!this.canDrive()||this.drive.operable?.(c)===false||this.drive.nearby(this.p,c)!==c||d.custody||
         pay&&!d.keys.includes(id)&&!d.taken.includes(id)&&(d.reports||d.cash<12)){
         this.close();this.notify(d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'));return
       }
       const evidence=theft?this.perception?.entry(c):undefined
       this.close()
-      if(!this.boardCar(c,()=>this.state.access(id,pay,theft?evidence?.()??this.witnesses():[]))){
+      const authorize=()=>this.state.access(id,pay,theft?evidence?.()??this.witnesses():[])
+      if(this.passage?.bound(c)){
+        if(selected)this.passage.start(selected,authorize,seated)
+        return
+      }
+      if(!this.boardCar(c,authorize)){
         this.notify(d.reports?label('connections.notice.settle-reports-in-your-wallet'):label('connections.notice.car-access-costs-12'))
         return
       }

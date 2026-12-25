@@ -69,7 +69,7 @@ export class Driving {
   }
   powered?:(c:Car)=>boolean
   operable?:(c:Car)=>boolean
-  enter(c:Car,p:Walker,cam:Chase,authorize?:()=>boolean){
+  enter(c:Car,p:Walker,cam:Chase,authorize?:()=>boolean,blend=false){
     if(this.car||!c.parking||this.operable&&!this.operable(c)||this.nearby(p,c)!==c)return false
     if(!this.unstore(c))return false
     if(authorize&&!authorize()){this.store(c);return false}
@@ -77,14 +77,13 @@ export class Driving {
     this.profile=handling(c)
     this.touching.clear()
     this.car=c;this.braking=false
-    this.zoom=cam.distance;cam.distance=7.15;cam.place(c.a,.31)
+    this.zoom=cam.distance;if(!blend){cam.distance=7.15;cam.place(c.a,.31)}
     this.moving={...c,priority:0,blinker:0,rx:-Math.sin(c.a),rz:-Math.cos(c.a),half:c.parking.len,gap:0,forward:21,brake:0,wheel:0}
     p.teleport(c.x,c.y,c.z,c.a)
     this.phys.bodies?.cars?.enter(c)
     return true
   }
-  landing(side?:number){
-    const c=this.car
+  landing(side?:number,c=this.car){
     if(!c)return
     const {x,y,z,a}=c
     for(const sign of side?[side]:[-1,1]){

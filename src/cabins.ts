@@ -39,23 +39,25 @@ export class Cabins {
     return true
   }
   private doors=new Map<number,ReturnType<typeof opening>>()
-  showDoor(motors:Motors,time:number){
+  showDoor(motors:Motors,time:number,entry?:{car:Car,sign:number,fraction:number,tug:number}){
     for(const d of this.doors.values())d.root.visible=false
-    const driver=this.exiting?.car||this.returning?.car||this.pulling?.driver
+    const driver=entry?.car||this.exiting?.car||this.returning?.car||this.pulling?.driver
     // An open frame has no door to swing.
     if(!driver||driver.build)return
-    const side=this.exiting?.sign??-1,key=driver.body+(side>0?4:0)
+    const side=entry?.sign??this.exiting?.sign??-1,key=driver.body+(side>0?4:0)
     let d=this.doors.get(key)
     if(!d){
       d=opening(driver,motors,side)
       this.doors.set(key,d)
       motors.group.add(d.root)
     }
-    const age=this.exiting?time-this.exiting.start:this.returning?time-this.returning.start:this.elapsed(time)
+    const age=entry?0:this.exiting?time-this.exiting.start:this.returning?time-this.returning.start:this.elapsed(time)
+    d.tug.value=entry?.tug??0
     d.root.matrix.copy(driver.matrix);d.root.matrixWorldNeedsUpdate=true
     d.root.visible=true;d.paint.setHex(driver.coat)
     d.conditionMask.copy(mask(driver.matrix))
     d.travel.fromArray(driver.suspension??[0,0,0,0])
+    if(entry){d.hinge.rotation.y=side*1.14*entry.fraction;return driver}
     if(this.exiting){
       d.hinge.rotation.y=side*1.14*smooth(0,.34,age)*smooth(1.3,.92,age)
       return driver
@@ -352,7 +354,7 @@ export class Cabins {
     if(q&&!q.car)show(q.driver,800000+q.driver.id,q.phase==='remove'?this.elapsed(p.elapsed):0)
     for(const d of near.slice(0,mobile?5:10))if(d!==q?.driver)show(d,800000+d.id)
     if(q?.phase==='enter'&&q.car)show(q.car,undefined,.84-this.elapsed(p.elapsed))
-    if(city.drive.car)show(city.drive.car,undefined,this.exiting?p.elapsed-this.exiting.start-.21:0)
+    if(city.drive.car&&!city.passage?.active)show(city.drive.car,undefined,this.exiting?p.elapsed-this.exiting.start-.21:0)
     for(const list of this.pool.values())for(const person of list)if(!person.group.visible&&person.body)person.releaseRig()
   }
 }
@@ -364,7 +366,7 @@ function opening(car:Car,motors:Motors,side:number){
   root.matrixAutoUpdate=false
   hinge.position.set(side*widths[k],0,-.92)
   root.add(hinge)
-  const belt=[.944,1.089,.972,.917][k]
+  const tug={value:0},belt=[.944,1.089,.972,.917][k]
   const conditionMask=new Vector4(),paint=new Color(car.coat),travel=new Vector4(0,0,0,0)
   for(const leaf of [false,true])for(const glass of [false,true]){
     const geometry=(glass?motors.panes:motors.bins)[k].geometry
@@ -380,10 +382,14 @@ function opening(car:Car,motors:Motors,side:number){
       shader.uniforms.travel={value:travel}
       shader.uniforms.coat={value:paint}
       shader.uniforms.belt={value:belt}
-      shader.uniforms.roof={value:roofs[k]-.105}
-      shader.vertexShader=surface+'varying vec3 panelPos; '+(glass?'':'attribute float _surface; attribute vec2 _axle; uniform vec3 coat; uniform vec4 travel; ')+'\n'+shader.vertexShader
+      // Keep the underside of the Blender roof loft on the fixed shell.
+      shader.uniforms.roof={value:[1.473,1.772,1.574,1.421][k]-.084}
+      shader.uniforms.handleTug=tug
+      shader.vertexShader=surface+'varying vec3 panelPos; '+(glass?'':'attribute float _surface; attribute vec2 _axle; uniform vec3 coat; uniform vec4 travel; uniform float handleTug,belt; ')+'\n'+shader.vertexShader
         .replace('#include <begin_vertex>','#include <begin_vertex>\npanelPos=position;'+(glass?'':`
           typeID=_surface;
+          if (_surface==3. && abs(position.z-.033)<.10 && abs(position.y-belt+.124)<.025)
+            transformed.x+=sign(position.x)*handleTug;
           if(_axle.x>0.){
             vec2 pairTravel=_axle.y<0.?travel.xy:travel.zw;
             transformed.y+=position.x<0.?pairTravel.x:pairTravel.y;
@@ -403,5 +409,5 @@ function opening(car:Car,motors:Motors,side:number){
     if(leaf)part.position.copy(hinge.position).negate()
     ;(leaf?hinge:root).add(part)
   }
-  return {root,hinge,paint,travel,conditionMask}
+  return {root,hinge,paint,travel,conditionMask,tug}
 }

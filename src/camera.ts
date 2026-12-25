@@ -15,6 +15,8 @@ export const chases=new WeakMap<T.PerspectiveCamera,Chase>()
 export class Chase {
   constructor(){chases.set(this.camera,this)}
   follow?:{look:Look,emit:(name:string)=>void,present:()=>void}
+  transportPivot?:()=>number|undefined
+  transport?: (frame:{yaw:number,pitch:number,distance:number,side:number,field:number})=>void
   ordinary=false
   get bearing(){
     const m=this.camera.matrixWorld.elements
@@ -120,7 +122,7 @@ export class Chase {
     const aboard=cabin||physics.riding
     const follow=this.ordinary=!!look&&(!aboard||!!this.safety.resolver)&&focusY===undefined&&!p.swimming&&!this.table&&!this.lawn&&
       (!!aboard||!sitting&&this.sit<.001)&&!passing&&!this.orbit&&this.encounter<.001&&!this.detail.blend&&!this.detail.dismiss
-    const y=base+(follow?1.60:1.38)+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
+    const y=this.transportPivot?.()??base+(follow?1.60:1.38)+.06*p.running-.375*this.sit+(cabin?.366:.297)*this.sit*this.inside
     // Orbit only the boom. Input yaw still steers the player and can turn
     // the view throughout the exchange. Pick a clear arc once per return.
     if(snap){this.handoff=undefined;this.orbit=0}
@@ -200,6 +202,7 @@ export class Chase {
     const pitch=clamp(Math.max(shore<4?0:-.38,(look?.b??this.pitch)+.245*blend,standPitch(p.x,p.z,this.yaw),this.incline>.001?this.incline-.034:-.38,close>.01?.179*close:-.38),-.38,1.22)
     const field=lerp(follow?this.options.field:55,68,this.inside)+portrait*5+p.running*4
     const frame={yaw,pitch,field,distance:desired,side:this.framing.side.value*(1-portrait*.535)}
+    this.transport?.(frame)
     const view=follow?this.views.compose(frame,dt,!!look?.reduced):frame
     desired=view.distance
     const dy=Math.sin(view.pitch),cp=Math.cos(view.pitch)

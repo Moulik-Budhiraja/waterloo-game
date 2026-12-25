@@ -345,7 +345,7 @@ async function start(){
   const learning=city.learning=new Learning(city,rooms)
   city.atTill=()=>servicePoint()?.till==='biryani'
   const recovery=new Recovery(city,()=>waterloo.value.sky==='Snow',async()=>{
-    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
+    if(!controls.activity?.can('travel',{owner:'recovery'}).allowed||travelling||city.out||detained()||city.passage?.active||cabins.pulling||cabins.exiting||city.satchels.move||pets.s.phase!=='idle'||life.product||life.seat||life.motion||city.otherDuty()||crowd.encounters.carrying!==undefined)return false
     release()
     travelling=true
     sound.travel(true,{x:-908.63092,z:-118.15566})
@@ -374,7 +374,7 @@ async function start(){
       train?{role:'passenger',id:'train-'+transit.trains.indexOf(train)}:
       shift?.aboard?{role:'passenger',id:'bus-'+shift.aboard}:
       fleet.moving?{role:'passenger',id:'fleet'}:undefined
-    const support=legacyRide&&city.transfers?{...legacyRide,id:city.transfers.identify(legacyRide.id)}:legacyRide
+    const support=city.passage?.support??(legacyRide&&city.transfers?{...legacyRide,id:city.transfers.identify(legacyRide.id)}:legacyRide)
     const chair=life.seat?.point,bag=crowd.encounters.carrying
     const hands:Snapshot['hands']=city.propHands?.()??(homes.carrying?{owner:'household',id:'books',kind:'books',hands:2}:
       pets.s.phase==='walking'?{owner:'pets',id:'lead/'+pets.s.index,kind:'prop',hands:1}:
@@ -436,7 +436,7 @@ async function start(){
   const free=()=>!controls.blocked&&!onDuty&&!paused&&!travelling&&!lift.visible&&!city.open&&!city.out&&!fleet.moving&&!cabins.exiting&&
     !cycles.mounted&&!cycles.takingKey&&!(cycles.helmet&&cycles.near()>=0)
   const world=()=>free()&&!dishDrop.playing&&!account.custody&&!city.satchels.move&&controls.permits('interact')
-  const ordinary=()=>world()&&!drive.car&&!cabins.pulling&&!homes.carrying&&!homes.busy
+  const ordinary=()=>!city.passage?.support&&!city.passage?.active&&world()&&!drive.car&&!cabins.pulling&&!homes.carrying&&!homes.busy
   const use=(q:import('./life.ts').Offer,h:import('./things/interaction-arbitration/index.ts').Handle)=>{
     const a=controls.activity
     if(!a||!life.permits())return false
@@ -478,6 +478,7 @@ async function start(){
       return !!ok
     }catch(error){a.cancel(token,'interrupted');throw error}
   }
+  city.canApproach=()=>ordinary()&&!cabins.returning&&city.canDrive()
   controls.sources={
     custody:()=>free()&&account.custody?[actionOffer('property','review',fixed(account.custody.escaped?'interaction.custody.check':'interaction.custody.review'),240,()=>city.review(),
       {intent:'review',context:{owner:'custody'}})]:[],
@@ -545,7 +546,9 @@ async function start(){
         return [actionOffer('cycle-0',verb,label,riding?240:185,()=>cycles.act(),
           {intent:riding?brake?'control':'exit':'enter',context:{owner:'transport',speed:cycles.speed}})]
       }
-      if(!world())return []
+      if(!world()||city.passage?.active)return []
+      if(city.passage?.support)return [actionOffer(city.passage.support.id,'exit',fixed('interaction.car.exit'),240,
+        ()=>city.passage?.leave(false),{intent:'exit',context:{owner:'transport',speed:0}})]
       if(drive.car){
         const speed=drive.exitSpeed,brake=drive.brakeBeforeExit
         return [actionOffer(drive.car.parking?.key??'traffic',brake?'brake':'exit',brake?ref('interaction.car.brake',{speed:Math.round(speed*3.6)}):fixed('interaction.car.exit'),240,
@@ -559,7 +562,7 @@ async function start(){
       if(!ordinary()||!city.canDrive())return []
       const doors=[...cabins.eligibleDoors(traffic,p,phys)].map(q=>actionOffer('driver-'+q.driver.id,'open',fixed('interaction.car.open'),180,
         ()=>cabins.start(traffic,p,phys,q.driver),{intent:'enter',context:{owner:'transport'},space:space(q,4,.8,1)}))
-      if(!cabins.returning)drive.nearby(p,undefined,(car,x,z)=>doors.push(actionOffer(car.parking!.key,'enter',fixed('interaction.car.enter'),180,
+      if(!cabins.returning)drive.nearby(p,undefined,(car,x,z)=>!city.passage?.bound(car)&&doors.push(actionOffer(car.parking!.key,'enter',fixed('interaction.car.enter'),180,
         ()=>{if(!cabins.resume(car,city))city.vehicle(car)},{intent:'enter',context:{owner:'transport'},space:space(car,2.41,.54,1,.484,{x,y:car.y+1,z})})))
       return doors
     },
@@ -662,7 +665,8 @@ async function start(){
   addEventListener('resize',resize)
   function toggle(){
     if(run||travelling)return
-    if(city.open)city.close()
+    if(city.passage?.active){city.passage.cancel();return}
+    if(city.open){city.close();return}
     if(lift.visible)lift.close()
     closeWeather()
     release()
@@ -857,6 +861,7 @@ async function start(){
       for(let i=0;i<n;i++){
         if(phys.bodies?.falls?.player){p.elapsed+=dt/n;continue}
         if(fleet.step(dt/n)||cycles.step(dt/n,input))continue
+        if(city.passage?.step(dt/n))continue
         if(cabins.exiting){p.elapsed+=dt/n;continue}
         if(drive.car)drive.step(dt/n,p,input,chase,crowd.selected,traffic.visible,sample)
         else if(pets.step(dt/n,p,input.forward,waterloo.value.minute)){
@@ -934,9 +939,9 @@ async function start(){
     motors.weather(gfx.air.twilight.value,gfx.air.wetness.value,gfx.air.toSun.value,drive.moving,drive.road?.wetness)
     // The solver commits traffic, passengers and the chase target together.
     const presentCars=()=>{
-      const opening=cabins.showDoor(motors,p.elapsed)
+      const opening=cabins.showDoor(motors,p.elapsed,city.passage?.door)
       const moving=opening?traffic.visible.filter(d=>d!==opening):traffic.visible
-      const playerCar=drive.moving&&!cabins.exiting?drive.moving:undefined
+      const playerCar=drive.moving&&!cabins.exiting&&!city.passage?.door?drive.moving:undefined
       motors.drive(playerCar?[playerCar,...moving]:moving,p.x,p.z,p.elapsed,
         playerCar?[playerCar,...traffic.cars]:traffic.cars)
     }
@@ -1077,6 +1082,7 @@ async function start(){
       }
     }
     presentations.get(city)?.()
+    city.passage?.pose(avatar)
     finishResidents(avatar,p.elapsed)
     restWorlds.get(life)?.player.draw()
     restWorlds.get(life)?.work.player.draw()
@@ -1150,6 +1156,7 @@ async function start(){
     cabins.cancel(city)
     pets.leave()
     city.close()
+    city.passage?.leave(true)
     if(drive.car)city.leave(true)
     release()
     if(life.product&&city.state.property&&!city.state.property.equip(false))return false
@@ -1375,6 +1382,7 @@ async function start(){
     get jumpTest(){return jumpTests.get(p)},
     get controllerTest(){return controllerTests.get(p)},
     get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
+    get passageLab(){return city.passage?.lab},
     get vehicleLab(){return vehicleLabs.get(city)},
     get catalogueLab(){return catalogueLabs.get(city)},
     get bodyLab(){return bodyLabs.get(phys)},
