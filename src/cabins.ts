@@ -29,7 +29,7 @@ export class Cabins {
     city.drive.speed=0
     this.exiting={car,start:city.p.elapsed,...landing}
   }
-  private clearExit(city:Connections,car:Car,exit:{sign:number,v:number}){
+  clearExit(city:Connections,car:Car,exit:{sign:number,v:number}){
     // Include people on foot in the sweep and sill check, even when
     // their traffic driver has already been removed from the queue.
     for(const f of city.crowd?.encounters.active.values()??[]){

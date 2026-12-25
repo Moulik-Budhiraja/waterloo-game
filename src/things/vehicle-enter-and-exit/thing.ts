@@ -15,8 +15,11 @@ export default {
     let selected:Action|undefined
     const cancel=()=>{selected=undefined;service.cancel(true)}
     window.addEventListener('blur',cancel,{signal})
+    window.addEventListener('pagehide',cancel,{signal})
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()},{signal})
+    document.getElementById('act')?.addEventListener('pointercancel',cancel,{signal})
     window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&service.active)service.cancel()},{signal})
-    ctx.onCleanup(()=>{cancel();service.leave(true);if(city.passage===service)city.passage=undefined})
+    ctx.onCleanup(()=>{cancel();service.releaseForTravel();if(city.passage===service)city.passage=undefined})
     ctx.onCleanup(resolver.register({
       id:ctx.id,
       query(){

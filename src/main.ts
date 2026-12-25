@@ -385,7 +385,7 @@ async function start(){
       account.picnic?.bag?{owner:'picnic',id:'picnic',kind:'picnic',hands:1}:undefined)
     reconcile(a,support,support?.seat??life.bench?.key??(chair?[chair.x,chair.y,chair.z].join('/'):undefined),hands,{
       duty:!!run,shift:day.owner==='driver',receipt:!!account.custody,down:city.out,injured:city.out,
-      moving:!!(drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
+      moving:!!(city.passage?.passengerSpeed||drive.speed||cycles.speed||train?.state.speed||fleet.moving||run),household:homes.busy||homes.carrying,
       working:!!account.work,wanted:response.active?.state==='follow',sliding:!!chair?.slide,equipped:!!life.product
     },detained()?'detained':'free')
     const use=dishDrop.playing?'return':homes.busy?'books':cabins.pulling?'door':
@@ -555,13 +555,20 @@ async function start(){
         return [actionOffer('cycle-0',verb,label,riding?240:185,()=>cycles.act(),
           {intent:riding?brake?'control':'exit':'enter',context:{owner:'transport',speed:cycles.speed}})]
       }
+      const continuation=city.passage?.continuation
+      if(continuation&&free())return [actionOffer(continuation.id,'hurry',continuation.prompt,240,
+        h=>city.passage?.hurry(h.device),{intent:'exit',context:{owner:'transport',token:continuation.token}})]
       if(!world()||city.passage?.active)return []
       if(city.passage?.support)return [actionOffer(city.passage.support.id,'exit',fixed('interaction.car.exit'),240,
-        ()=>city.passage?.leave(false),{intent:'exit',context:{owner:'transport',speed:0}})]
+        h=>city.passage?.beginExit(city.passage.passengerCar!,cabins,h.device),{intent:'exit',context:{owner:'transport',speed:city.passage.passengerSpeed}})]
       if(drive.car){
         const speed=drive.exitSpeed,brake=drive.brakeBeforeExit
         return [actionOffer(drive.car.parking?.key??'traffic',brake?'brake':'exit',brake?ref('interaction.car.brake',{speed:Math.round(speed*3.6)}):fixed('interaction.car.exit'),240,
-          ()=>{if(brake)drive.braking=true;else cabins.exit(city)},{intent:brake?'control':'exit',context:{owner:'transport',speed}})]
+          h=>{
+            if(brake)drive.braking=true
+            else if(drive.car&&city.passage?.bound(drive.car))return city.passage.beginExit(drive.car,cabins,h.device)
+            else cabins.exit(city)
+          },{intent:brake?'control':'exit',context:{owner:'transport',speed:brake?speed:Math.min(speed,.55)}})]
       }
       if(cabins.pulling){
         const a=controls.activity?.read().action,label=cabins.prompt(p.elapsed)
@@ -870,7 +877,7 @@ async function start(){
       }
       controller?.frame(separate)
       for(let i=0;i<n;i++){
-        if(phys.bodies?.falls?.player){p.elapsed+=dt/n;continue}
+        if(phys.bodies?.falls?.player){if(city.passage?.active)city.passage.cancel(true);p.elapsed+=dt/n;continue}
         if(fleet.step(dt/n)||cycles.step(dt/n,input))continue
         if(city.passage?.step(dt/n))continue
         if(cabins.exiting){p.elapsed+=dt/n;continue}
@@ -924,6 +931,7 @@ async function start(){
     skyView.draw()
     traffic.clock(local.minute/60,local.dayOfWeek)
     cabins.step(traffic,p,city)
+    city.passage?.presentExit()
     traffic.playerCar=drive.car
     junction(city)?.contact(cycles.mounted)
     if(!audioFixture)traffic.tick(snap?0:dt,p,transit,[...crowd.selected,...homes.walkers,...crowd.encounters.active.values()])
@@ -1135,7 +1143,7 @@ async function start(){
   }
   async function go(x:number,z:number,yaw:number,pitch=.18,pin=false,token?:string){
     const a=controls.activity
-    if(![x,z,yaw,pitch].every(Number.isFinite))return false
+    if(city.passage?.active||![x,z,yaw,pitch].every(Number.isFinite))return false
     if(!a||a.read().action?.kind==='travel'&&a.read().action?.token!==token)return false
     const valid=()=>a===controls.activity&&(!token||a.read().action?.token===token)
     if(life.product&&city.state.property&&!city.state.property.storage())return false
@@ -1154,7 +1162,7 @@ async function start(){
     // pages before consuming the activity ticket or giving up the origin.
     const movement=controllers.get(p)
     const validate=(token||!qa)&&movement
-    const arrival=validate?movement.arrivalY(x,z):undefined
+    const arrival=validate&&!city.passage?.rejectArrival()?movement.arrivalY(x,z):undefined
     if(validate&&arrival===undefined){
       await session.move(p,'restore')
       if(valid())await terrain.loadStart(p.x,p.z,410)
@@ -1168,7 +1176,7 @@ async function start(){
     cabins.cancel(city)
     pets.leave()
     city.close()
-    city.passage?.leave(true)
+    city.passage?.releaseForTravel()
     if(drive.car)city.leave(true)
     release()
     if(life.product&&city.state.property&&!city.state.property.equip(false))return false

@@ -20,7 +20,7 @@ await withViewBuild(out,async root=>{
     const [line]=await once(server.stdout,'data')
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({executablePath:chromium.executablePath(),args:['--disable-gpu-watchdog','--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
+    const page=await browser.newPage({hasTouch:process.argv[3]==='touch',viewport:{width:960,height:600},deviceScaleFactor:1,timezoneId:'America/Toronto'})
     const errors=[]
     page.setDefaultTimeout(90000)
     page.on('console',m=>{if(m.type()==='error'){console.error(m.text().slice(0,1200));if(m.text().includes('Shader Error'))errors.push(m.text())}})
@@ -42,7 +42,7 @@ await withViewBuild(out,async root=>{
         const entry=city.passage.attempt
         const hand=entry&&walk.avatar.bones[entry.choice.sign<0?'HandL':'HandR']
         const error=hand?.getWorldPosition(walk.avatar.group.position.clone()).distanceTo(entry.choice.grip)
-        return {error,speed:city.drive.speed,wheel:city.drive.moving?.wheel,engine:unit.condition?.engine,arm:chase.arm,time,cash,offer,grants,driving,bodies,draws,activity,held:unit.held,seats:unit.occupants,fixture,
+        return {...l.snapshot(),error,speed:city.drive.speed,wheel:city.drive.moving?.wheel,engine:unit.condition?.engine,arm:chase.arm,view:window.indoorCameraQA?.observe(0).view,time,cash,offer,grants,driving,bodies,draws,activity,held:unit.held,seats:unit.occupants,fixture,
           winner:controls.arbitration.service.current().interact?.label,x:p.x,y:p.y,z:p.z,elapsed:p.elapsed,
           track:city.passage.readPassage('player'),trace:walk.passageLab.trace(),distance:chase.requested?.distance,
           angle:[...cabins.doors.values()].find(d=>d.root.visible)?.hinge.rotation.y}
@@ -56,6 +56,12 @@ await withViewBuild(out,async root=>{
       return s
     }
     const reset=()=>page.evaluate(()=>walk.passageLab.reset())
+    if(process.argv[3]){
+      const {exits}=await import('./exits.mjs')
+      await exits({page,shot,advance,tap,reset,mode:process.argv[3],settle:()=>page.evaluate(settle,c)})
+      assert.deepEqual(errors,[])
+      return
+    }
     await reset()
     await page.evaluate(()=>walk.city.state.money.adjust(1100))
     await advance(.1);await tap('e');await advance(.1);await tap('1')
@@ -155,7 +161,9 @@ await withViewBuild(out,async root=>{
           fleet.collide=fleet.draw=()=>{}
           const i=motors.group.children.indexOf(fleet.seller.group)
           for(const obj of motors.group.children.slice(i-2,i+1))obj.visible=false
-          crowd.tick=()=>{};crowd.reserved=43
+          for(const f of crowd.selected)if(Math.hypot(f.x-c.x,f.z-c.z)<6)f.actor.person.group.visible=false
+          crowd.selected=crowd.selected.filter(f=>Math.hypot(f.x-c.x,f.z-c.z)>=6)
+          crowd.tick=()=>{}
           walk.update(0,true)
           const l=city.drive.landing(1,c)
           if(!l)throw Error('No right landing')
@@ -190,7 +198,7 @@ await withViewBuild(out,async root=>{
         assert(!s.driving&&!s.held.length&&s.grants===1&&s.cash===45)
         if(key==='w'){
           assert(s.seats.length===1&&s.seats[0].place==='passenger'&&!s.speed&&!s.wheel&&s.arm>3)
-          await tap('e');await advance(.1)
+          await tap('e');await advance(1.3)
           assert(!(await shot('rightExit')).seats.length)
         }else assert(!s.track&&s.activity.body==='walking')
       }

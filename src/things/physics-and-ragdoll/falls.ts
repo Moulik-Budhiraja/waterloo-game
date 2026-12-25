@@ -82,7 +82,7 @@ export class Falls {
   }
   private seated(r?:Resident){
     const {city,player}=this.ctx
-    return r?!!r.seat||r.action==='seated':!!(city.drive.car||city.life.seat||city.state.data.custody||player.swimming)
+    return r?!!r.seat||r.action==='seated':!!(city.drive.car||city.passage?.support||city.life.seat||city.state.data.custody||player.swimming)
   }
   private register(a:Actor){
     for(const b of a.rig.list)this.space.bodies.set(b.key,b)

@@ -1,3 +1,5 @@
+import {action,caption} from '../localized-text-system/controls.ts'
+import {literal,ref} from '../localized-text-system/index.ts'
 import {Vector3 as V} from 'three'
 import type {Room} from '../../room.ts'
 import type {ActionPoint} from '../../actions.ts'
@@ -95,7 +97,7 @@ export function callButtons(room:Room,lift:{x:number,z:number,name?:string},x:nu
   const row=calls.get(lift)??[]
   calls.set(lift,row)
   for(const y of heights){
-    const point={x:lift.x,z:lift.z,y:room.y+grade,radius:1.82,label:lift.name||'Lift'}
+    const point={x:lift.x,z:lift.z,y:room.y+grade,radius:1.82,...(lift.name?caption(ref('map.location.name',{name:literal(lift.name)})):action('lift.picker.name'))}
     machine(room,point,x,z,a,u,grade+y,v,width,height,{owner:'lift'})
     row.push(point)
   }
