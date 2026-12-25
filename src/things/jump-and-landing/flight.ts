@@ -25,7 +25,7 @@ export type FlightEvent=Readonly<Pick<Sample,'session'|'generation'|'step'|'flig
 }>
 type Stamp=Pick<AirMove,'session'|'generation'|'step'|'flight'|'edge'>
 type Grip=(request:Readonly<AirMove>)=>Stamp&{
-  token:string,tx:number,ty:number,tz:number
+  stroke?:NonNullable<Walker["mantle"]>["stroke"],token:string,tx:number,ty:number,tz:number
 }|undefined
 
 type Dive=(request:Readonly<AirMove>)=>Stamp&{
@@ -45,6 +45,7 @@ export class JumpFlight {
   private layer?:ReturnType<typeof airborne>
   private carry:Vec=zero
   private departure?:Vec
+  private managed=false
   private grip?:Grip
   private dive?:Dive
   private current?:FlightEvent
@@ -67,7 +68,7 @@ export class JumpFlight {
   bind(){
     if(this.remove||this.stopped)throw Error('Inactive jump binding')
     const unbind=this.controller.bindFlight('jump-and-landing',{
-      beforeMove:this.plan,reset:this.reset,
+      managed:()=>this.managed,beforeMove:this.plan,reset:this.reset,
       beforeSupport:this.resolve,commit:this.commit,groundMove:this.motor
     })
     try{
@@ -96,10 +97,11 @@ export class JumpFlight {
     this.listeners.add(fn)
     return ()=>{this.listeners.delete(fn)}
   }
-  registerGrip(test:Grip){
+  registerGrip(test:Grip,managed=false){
     if(this.stopped||this.grip)throw Error('Grip unavailable')
+    this.managed=managed
     this.grip=test
-    return ()=>{if(this.grip===test)this.grip=undefined}
+    return ()=>{if(this.grip===test){this.grip=undefined;this.managed=false}}
   }
   registerDive(test:Dive){
     if(this.stopped||this.dive)throw Error('Dive unavailable')
@@ -232,12 +234,13 @@ export class JumpFlight {
     if(!reply?.token||reply.generation!==q.generation||reply.session!==q.session||
         reply.flight!==q.flight||reply.edge!==q.edge||reply.step!==q.step)return
     const [x,y,z]=q.feet,{tx,ty,tz}=reply
-    if(![tx,ty,tz].every(Number.isFinite)||ty-y<.13||ty-y>1.84||Math.hypot(tx-x,tz-z)>1.2)return
-    const above:Vec=[x,ty,z]
+    if(![tx,ty,tz].every(Number.isFinite)||ty-y<(this.managed ? .13-1e-9 : .13)||ty-y>(this.managed&&reply.stroke?2.30+1e-9:1.84)||Math.hypot(tx-x,tz-z)>1.2)return
+    const stroke=this.managed?reply.stroke:undefined
+    const above:Vec=[x,ty+(stroke ? .085 : 0),z]
     if(!this.controller.canStand([tx,ty,tz]).clear||
        !this.controller.probeMove(capsule,q.feet,above,filter(false)).clear||
-       !this.controller.probeMove(capsule,above,[tx,ty,tz],filter(false)).clear)return
-    return {x,y,z,tx,ty,tz,start:q.time}
+       !this.controller.probeMove(capsule,above,[tx,above[1],tz],filter(false)).clear)return
+    return {x,y,z,tx,ty,tz,start:q.time,stroke,grip:stroke?.gap}
   }
   private plan=(q:Readonly<AirMove>):AirTarget=>{
     const {session,generation,step,edge,flight}=q

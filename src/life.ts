@@ -1,3 +1,4 @@
+import {poseStroke} from './things/ledge-grab-and-mantle/stroke.ts'
 import {carry as carryFromContact} from './things/reach-and-press/carry.ts'
 import {fixed} from './things/localized-text-system/screen.ts'
 import {action,caption,type Caption} from './things/localized-text-system/controls.ts'
@@ -603,6 +604,8 @@ export class Life{
           b['Shin'+side].rotation.x=lerp(-.84+.38*Math.sin(beat),-.26-.22*Math.sin(kick-.85),k)
           b['Foot'+side].rotation.set(-.64+.12*Math.sin(kick),0,0)
         }
+      }else if(p.mantle?.stroke){
+        poseStroke(actor,p,p.mantle.stroke)
       }else if(p.mantle){
         const m=p.mantle,t=(p.elapsed-m.start)/.52,k=Math.sin(Math.PI*t)
         const press=smooth(0,.14,t)*(1-smooth(.45,.77,t))

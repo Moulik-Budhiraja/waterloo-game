@@ -107,7 +107,7 @@ export function fixture(ctx:Context,c:PlayerController,flight:JumpFlight){
     if(!active||signal.aborted)return false
     const input=controls.tick(seconds,city.cam)
     if(lab.service.falls?.input(input,city.cam.yaw))return false
-    if(p.mantle||p.swimming)p.tick(seconds,input,city.cam.yaw,physics)
+    if(p.mantle&&!p.mantle.stroke||p.swimming)p.tick(seconds,input,city.cam.yaw,physics)
     else city.life.step(seconds,p,input,city.cam,physics,c.collect)
     return true
   }

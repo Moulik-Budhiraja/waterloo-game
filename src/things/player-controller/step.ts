@@ -1,3 +1,4 @@
+import {advanceStroke} from '../ledge-grab-and-mantle/stroke.ts'
 import {lerp,smooth} from '../../geo.ts'
 import {Walker,supported,type Input,type Physics} from '../../physics.ts'
 import {coveClearance} from '../../park-lake-plan.ts'
@@ -12,7 +13,7 @@ import {steep,type Floor} from './support.ts'
 export type Intent={input:Input,yaw:number,edge:number,pressed?:number}
 type Decision={session:number,generation:number,step:number,flight:number,edge:number}
 export type AirMove=Decision&{
-  time:number,pressed:number,lastGround:number,velocity:Vec,input:Input,launchAllowed:boolean,target:Vector,
+  airOrigin:number,time:number,pressed:number,lastGround:number,velocity:Vec,input:Input,launchAllowed:boolean,target:Vector,
   grounded:boolean,feet:Vec,heading:number,reach:boolean,shape:Posture
 }
 // Like travel(), a flight sweep operates only on the disposable proposal.
@@ -22,7 +23,7 @@ export type AirSweep=(p:Walker,phys:Physics,service:PhysicsService,target:Vector
 export type AirTarget=Decision&{lift?:number,target?:Vector,sweep?:AirSweep,grip?:Walker['mantle']}
 export type GroundMove=Vector&{heading:number,interrupted?:boolean}
 export type FlightPlan=Decision&{
-  beforeMove:(request:Readonly<AirMove>)=>AirTarget|undefined,
+  managed?:boolean,beforeMove:(request:Readonly<AirMove>)=>AirTarget|undefined,
   groundMove?:(time:number)=>GroundMove|undefined
 }
 type Landing={speed:number,origin:number,floor:number,hard:boolean,fraction:number}
@@ -52,6 +53,24 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   const p=Object.assign(new Walker(),player,{elapsed:time})
   const {input,yaw,edge}=intent
   const result:Candidate={p,outgoing,edge,contacts:[],distance:0,launch:false,floor:null}
+  function climb(){
+    if(advanceStroke(p,time+dt)){
+      // Finish inside this solve. Only continuous drive survives the stroke.
+      const rest=Math.max(0,time+dt-p.lastGround)
+      const floor=floorAt(phys,service,p)
+      const drive=target(p,{...input,jump:false},yaw,rest,gaits)
+      const path=travel(p,phys,service,drive.want,drive.full,outgoing,rest,floor,shape,gaits.acceleration,gaits.stride)
+      result.ground=path.floor??floor
+      result.floor=result.ground.hit
+      result.contacts=path.contacts;result.outgoing=path.outgoing
+      result.request=drive.request;result.distance=path.distance
+      result.attempt=path.attempt;result.driven=path.driven;result.metres=path.metres
+      p.speed=Math.hypot(p.vx,p.vz);p.moving=smooth(.04,1.28,p.speed)
+      p.phase+=2*Math.PI*(gaits.stride?path.cycles:path.distance/(gaits.walkSpan??1.62))
+    }
+    return result
+  }
+  if(p.mantle?.stroke)return climb()
   let ground=p.grounded||sliding?floorAt(phys,service,p):undefined
   result.initial=ground
   if(ground&&p.y-ground.y>.2+1e-9){
@@ -84,14 +103,14 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
   }
   if(p.grounded){p.lastGround=time;p.catchUntil=-1}
   const reach=!p.grounded&&!skidding&&(time<=p.catchUntil||!!input.jumpHeld&&Math.hypot(input.right,input.forward)>.1)
-  if(reach&&p.grab(phys)){p.lastGround=-1;return result}
+  if(reach&&!plan?.managed&&p.grab(phys)){p.lastGround=-1;return result}
   const launchAllowed=!phys.riding&&validAge(time,p.lastJump,.15)&&validAge(time,p.lastGround,.09)&&headroom(phys,service,p)
   let lift=5.55,drive=want,sweep:AirSweep|undefined
   // A door can restage this pure query. The owner may select a lift
   // and air target, but cannot grant a denied press or bypass a sweep.
   if(plan&&!skidding&&(launchAllowed||!p.grounded)){
     const {session,generation,step,flight}=plan,edge=p.lastJump<0?0:plan.edge
-    const answer=plan.beforeMove(freeze<AirMove>({session,generation,step,flight,edge,time,
+    const answer=plan.beforeMove(freeze<AirMove>({session,generation,step,flight,edge,time,airOrigin:p.launchY,
       feet:[p.x,p.y,p.z],heading:p.heading,grounded:p.grounded,reach,shape,
       pressed:p.lastJump,lastGround:p.lastGround,velocity:[p.vx,p.vy,p.vz],input:{...input},launchAllowed,target:want}))
     if(answer&&answer.session===session&&answer.generation===generation&&answer.step===step&&
@@ -100,7 +119,7 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
         p.mantle=answer.grip
         p.vx=p.vy=p.vz=p.speed=p.moving=0
         p.lastJump=p.lastGround=p.catchUntil=-1
-        return result
+        return p.mantle.stroke?climb():result
       }
       sweep=answer.sweep
       const {target,lift:requested}=answer

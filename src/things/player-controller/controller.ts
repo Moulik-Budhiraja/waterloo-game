@@ -22,7 +22,7 @@ export type LandingResolved=Pick<Touchdown,'generation'|'step'|'flight'|'contact
   outcome:'soft'|'crouch'|'roll'|'hard'|'injury'|'down',consumed?:boolean,edge?:number,session?:number
 }
 type FlightOwner={
-  beforeMove?:FlightPlan['beforeMove'],groundMove?:FlightPlan['groundMove'],reset?:()=>void,
+  managed?:()=>boolean,beforeMove?:FlightPlan['beforeMove'],groundMove?:FlightPlan['groundMove'],reset?:()=>void,
   beforeSupport:(event:Readonly<Touchdown>)=>LandingResolved|undefined,
   commit?:(answer:LandingResolved)=>void,discard?:(answer:LandingResolved)=>void
 }
@@ -217,7 +217,7 @@ export class PlayerController {
   get pending(){return this.active}
   private allowed(){
     return this.active&&!this.stopped&&this.phys.bodies===this.service&&
-      !this.service.falls?.player&&!this.p.mantle&&!this.p.swimming
+      !this.service.falls?.player&&(!this.p.mantle||!!this.p.mantle.stroke)&&!this.p.swimming
   }
   private stage(step:number){
     if(!this.allowed())return
@@ -225,7 +225,7 @@ export class PlayerController {
     const owner=this.resolver
     const plan:FlightPlan|undefined=owner?.beforeMove?{
       session:this.session,generation:this.generation,step,flight:this.flight,edge:this.intent.edge||this.buffered,
-      beforeMove:request=>owner.beforeMove!(request),groundMove:owner.groundMove
+      managed:owner.managed?.(),beforeMove:request=>owner.beforeMove!(request),groundMove:owner.groundMove
     }:undefined
     const p=this.p
     let source=p

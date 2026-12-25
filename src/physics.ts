@@ -483,7 +483,7 @@ export class Walker {
   standY?:(x:number,y:number,z:number)=>number|undefined
   clearEdges(){this.lastJump=this.catchUntil=-1;this.onClearEdges?.()}
   support?:Ledge
-  mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge,grip?:number}
+  mantle?:{start:number,x:number,y:number,z:number,tx:number,ty:number,tz:number,ledge?:Ledge,grip?:number,stroke?:import("./things/ledge-grab-and-mantle/stroke.ts").Stroke}
   grab(phys:Physics){
     for(const angle of [0,-.36,.36,-.74,.74])for(const dist of [.56,.72,.88,1.04,1.2]){
       const [tx,tz]=local(this.x,this.z,this.heading+angle,0,-dist)

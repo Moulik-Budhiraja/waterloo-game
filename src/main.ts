@@ -54,6 +54,7 @@ import {ephemerisQA} from './things/sun-moon-ephemeris/thing.ts'
 import {createView,views} from './things/sun-moon-ephemeris/live.ts'
 import {timetableQA} from './things/uw-course-timetable/qa.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
+import {mantleTests} from './things/ledge-grab-and-mantle/thing.ts'
 import {jumpTests} from './things/jump-and-landing/thing.ts'
 import {gaitTests} from './things/locomotion-gaits/thing.ts'
 import {controllers,controllerTests} from './things/player-controller/thing.ts'
@@ -857,7 +858,7 @@ async function start(){
       if(chase.ordinary&&Math.hypot(input.right,input.forward)>.075)
         input.facing=crowd.encounters.swing?.yaw??chase.yaw
       else delete input.facing
-      const walk=controller&&!p.swimming&&!p.mantle?controller.collect:undefined
+      const walk=controller&&!p.swimming&&(!p.mantle||p.mantle.stroke)?controller.collect:undefined
       if(door?.isolated||test?.isolated()){
         if(input.jump)test?.effect(controls.activity?.read().body==='swimming'?'dive':'jump')
         if(controls.synthetic){p.elapsed+=dt;input.jump=false}
@@ -1432,6 +1433,7 @@ async function start(){
   let last=performance.now(),avg=16.7
   if(qa)Object.assign(window,{walk:{
     checkoutCase,
+    get mantleTest(){return mantleTests.get(p)},
     get jumpTest(){return jumpTests.get(p)},
     get gaitTest(){return gaitTests.get(p)},
     get controllerTest(){return controllerTests.get(p)},
