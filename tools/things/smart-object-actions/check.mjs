@@ -1,3 +1,4 @@
+import {recovery} from './recovery.mjs'
 import {exercise} from './cases.mjs'
 import {chromium} from 'playwright-core'
 import {withViewBuild} from '../../build.mjs'
@@ -33,7 +34,7 @@ await withViewBuild(out,async root=>{
       const raf=requestAnimationFrame.bind(window)
       window.requestAnimationFrame=f=>raf(t=>{if(window.walk)walk.freeze();f(t)})
     },epoch)
-    assert.equal(process.argv[2],'1')
+    assert(['1','2'].includes(process.argv[2]))
     await page.goto(url+'?qa')
     await page.waitForFunction(()=>window.walk&&walk.things.ready&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0',null,{timeout:420000})
     async function setup(e,disabled=false){
@@ -66,7 +67,12 @@ await withViewBuild(out,async root=>{
         await page.evaluate(wide=>{
           const c=walk.smartQA.camera,prev=c.clone()
           if(wide){
-            c.position.set(29.992016,9.655,86.840918);c.fov=66;c.lookAt(24.992016,6.255,80.840918)
+            c.fov=66
+            if(Math.abs(walk.p.z-62.45)<.01){
+              c.position.set(23.505117,9.631825,64.864043);c.lookAt(18.505117,6.231825,58.864043)
+            }else{
+              c.position.set(29.992016,9.655,86.840918);c.lookAt(24.992016,6.255,80.840918)
+            }
             c.updateProjectionMatrix();c.updateMatrixWorld()
           }
           walk.render()
@@ -78,6 +84,7 @@ await withViewBuild(out,async root=>{
       }
       await page.evaluate(()=>walk.render())
     }
+    if(process.argv[2]==='2')await recovery(page,setup,views)
     let trace
     for(const branch of ['ba','ab','partial','invalid','front']){
       await setup(branch==='front')
@@ -120,6 +127,7 @@ await withViewBuild(out,async root=>{
       console.log('free point',w.site.furniture.items[31].seats.indexOf(point))
       return !w.life.seat&&w.site.furniture.items[31].seats.includes(point)
     }))
+    console.log('E middle sight',await page.evaluate(()=>walk.smartQA.sight()))
     const free=await press(100)
     await views('held-after')
     await setup(true,true);await views('control-before')
@@ -127,6 +135,47 @@ await withViewBuild(out,async root=>{
     await views('control-after')
     console.log({held,free,control})
     assert.deepEqual(free,control)
+    if(process.argv[2]==='2'){
+      // Exercise the unmodified resolver on an adjacent backless bench.
+      await setup(true)
+      const selected=await page.evaluate(async()=>{
+        const w=walk
+        for(const f of w.site.furniture.items.filter(f=>f.model==='Backless').sort((a,b)=>Math.hypot(a.x-26,a.z-81)-Math.hypot(b.x-26,b.z-81))){
+          const q=f.seats[1],x=q.x+Math.sin(f.yaw)*1.2,z=q.z+Math.cos(f.yaw)*1.2
+          if(w.phys.blocked(x,w.plan.floor(x,z)+.11,z,.25,1.56))continue
+          await w.go(x,z,f.yaw,.4)
+          for(const pitch of [.33,.45,.55,.65]){
+            w.chase.place(f.yaw,pitch);w.update(.001)
+            if(w.controls.arbitration.service.current().interact?.verb==='sit')return [f.id,x,z,f.yaw,pitch]
+          }
+        }
+      })
+      console.log('keyboard approach',selected)
+      assert(selected)
+      if(selected){
+        const key=JSON.stringify(['smart-object-actions/furniture',selected[0],0,'seat'])
+        await page.evaluate(key=>{
+          window.release=walk.smartQA.service.occupy(key,['0','1','2'],'patrons','all')
+          if(!release)throw Error('Backless bench unavailable')
+        },key)
+        assert((await press(0)).every(r=>!r[2]))
+        await page.evaluate(()=>{release();walk.update(.016);if(walk.life.seat)throw Error('Buffered E')})
+        const down=await press(100)
+        console.log('keyboard seated',down)
+        assert(down.every(r=>r[2]))
+        const slot=await page.evaluate(({id,key})=>{
+          const index=walk.site.furniture.items[id].seats.indexOf(walk.life.seat.point)
+          return {index,excluded:walk.smartQA.service.inspect(key).excluded}
+        },{id:selected[0],key})
+        console.log('keyboard slot',slot)
+        assert(slot.index>=0);assert.deepEqual(slot.excluded,[String(slot.index)])
+        await views('keyboard-seated')
+        const up=await press(200)
+        assert(up.every(r=>!r[2]))
+        assert.deepEqual(await page.evaluate(k=>walk.smartQA.service.inspect(k).excluded,key),[])
+        await views('keyboard-standing')
+      }
+    }
     // In addition to the isolated front fixture, inspect the actual student under load.
     await setup(true)
     const seated=await page.evaluate(async()=>{

@@ -1,19 +1,22 @@
+import {timeline,type Save,type Receipt} from './run.ts'
+import type {Residents} from '../resident-model/index.ts'
+export type {Sample,Driver,Save,Receipt} from './run.ts'
 type ID=number|string
 export type Frame={x:number,y:number,z:number,yaw:number}
 export type Slot={id:string,frame:Frame,approaches:Record<string,Frame>,exits:Frame[],clearance:number,resources:string[]}
 export type Placement={id:ID,level:ID,part:string,revision:number,tags:string[],slots:Slot[],verbs:string[]}
 export type Track={ms:number,markers:Record<string,number>,sample?:(ms:number)=>void}
 export type Action={id:string,sets?:string[][],resources?:string[],stay:[number,number],entry:Track,loop:Track,exit:Track,
-  permit:(q:Query)=>boolean|undefined,continue?:(q:Query)=>boolean,result?:(token:string)=>void,prop?:(token:string)=>void}
+  permit:(q:Query)=>boolean|undefined,continue?:(q:Query)=>boolean,result?:(token:string,mode:'commit'|'query')=>Receipt,prop?:(token:string)=>void}
 export type Query={actor:string,origin:Frame,level:ID,radius:number,destination?:string,verb?:string,tags?:string[],
-  access?:boolean,hands?:number,book?:string,portion?:string,consume?:boolean,stay?:number,windowMs?:number,group?:string[],
+  access?:boolean,hands?:number,book?:string,portion?:string,consume?:boolean,stay?:number,windowMs?:number,group?:string[],deadlineMinute?:number,fallback?:boolean,
   route:(slot:Slot,approach:Frame,level:ID)=>number|undefined}
 export type Geometry={ready:()=>boolean,clear:(slots:string[],approach:string,phase:'approach'|'contact'|'exit')=>boolean}
 export type Offer={generation:number,key:string,revision:number,registration:number,definition:number,slots:string[],verb:string,approach:string,frame:Frame,
   distance:number,resources:string[],stay:number,total:number,access:true}
 export type Decision={query:Query,choice:Offer,producer:string,serial:number,tick:number,appointment?:boolean}
 type Event={generation:number,sequence:number,tick:number,ms:number,phase:string,key:string,revision:number,slots:string[],
-  actor?:string,verb?:string,attempt?:string,reason?:string}
+  actor?:string,verb?:string,attempt?:string,reason?:string,marker?:string,cycle?:number,receipt?:string}
 type Site={data:Placement,registration:number,geometry?:Geometry,owner:string}
 const cmp=(a:string,b:string)=>a<b?-1:a>b?1:0
 const valid=(x:ID)=>typeof x==='string'?!!x.trim():Number.isSafeInteger(x)
@@ -33,7 +36,7 @@ function validate(p:Placement,key:string,actions:Map<string,Action>){
   for(const v of p.verbs)requireKey(actions.get(v)?.sets?.every(set=>set.every(id=>ids.includes(id)))??true,key)
 }
 let generation=0
-export function createActions(alive:(actor:string)=>boolean){
+export function createActions(alive:(actor:string)=>boolean,residents?:Residents,checkpoint:()=>void|boolean=()=>{}){
   const world=++generation,sites=new Map<string,Site>(),actions=new Map<string,Action>(),locks=new Map<string,string>()
   const definitions=new WeakMap<Action,number>()
   const cells=new Map<string,Set<string>>(),listeners=new Set<(e:Event)=>void>()
@@ -42,6 +45,38 @@ export function createActions(alive:(actor:string)=>boolean){
   let registration=0,sequence=0,tick=0,ms=0,physical=0,stopped=false,dispatching=false
   let notifying=false
   const deferred:(()=>void)[]=[]
+  const streamToken=(stream:string,n:number)=>JSON.stringify([stream,n])
+  const runner=residents?timeline(residents,checkpoint,{
+    alive,action:o=>actions.get(o.verb),
+    geometry:o=>{const s=sites.get(o.key);return s?.data.revision===o.revision?s.geometry:undefined},
+    publish(r,phase,time,detail){
+      const {key,revision,slots,verb}=r.offer
+      states.set(r.token,{phase,reason:detail?.reason})
+      emit(phase,key,slots,{ms:time,revision,verb,attempt:r.token,actor:r.query.actor,...detail})
+    },
+    release(token,time){release(token,time)},
+    acquire(r){
+      const o=r.offer,s=sites.get(o.key),a=actions.get(o.verb),actor=r.query.actor
+      if(!alive(actor)||!s?.geometry?.ready()||!a||!s.data.verbs.includes(o.verb)||s.data.revision!==o.revision)return false
+      const slots=s.data.slots.filter(slot=>o.slots.includes(slot.id))
+      const keys=resources(o.key,slots,[...a.resources??[],...(r.query.group??[actor]).map(id=>JSON.stringify(['actor',id]))])
+      if(o.stay<a.stay[0]||o.stay>a.stay[1]||o.total!==Math.max(300,Math.ceil(1000*o.distance/1.28))+a.entry.ms+o.stay+a.exit.ms||
+        !sets(s.data,a).some(set=>JSON.stringify(set)===JSON.stringify(o.slots))||!slots.every(slot=>Object.hasOwn(slot.approaches,o.approach))||
+        !slots.length||slots.length!==o.slots.length||JSON.stringify(keys)!==JSON.stringify(o.resources)||keys.some(k=>locks.has(k)))return false
+      for(const k of keys)locks.set(k,r.token)
+      holds.set(r.token,{offer:o,actor});states.set(r.token,{phase:r.phase})
+      return true
+    }
+  }):undefined
+  function save():Save{
+    return JSON.parse(JSON.stringify({time:ms,runs:runner?.snapshot()??[],streams:[...serials].map(([k,n])=>[k,n,states.get(streamToken(k,n))?.phase??'duplicate'])}))
+  }
+  function restore(data:Save){
+    if(serials.size||stopped)throw Error('Already running')
+    ms=data.time
+    for(const [k,n,phase] of data.streams){serials.set(k,n);states.set(streamToken(k,n),{phase})}
+    runner?.restore(data)
+  }
   function emit(phase:string,key:string,slots:string[]=[],extra:Partial<Event>={}){
     const event={generation:world,sequence:++sequence,tick,ms,phase,key,revision:sites.get(key)?.data.revision??0,slots,...extra}
     notifying=true
@@ -155,6 +190,7 @@ export function createActions(alive:(actor:string)=>boolean){
     const result:Offer[]=[],{radius:r,origin:o}=q
     requireKey(Number.isFinite(r)&&r>=0&&frame(o)&&valid(q.level),'query')
     const group=q.group??[q.actor]
+    if(q.deadlineMinute!==undefined&&(!Number.isSafeInteger(q.deadlineMinute)||!residents||residents.minute()>=q.deadlineMinute))return []
     if(stopped||!group.includes(q.actor)||!distinct(group)||!group.every(alive)||q.access!==true)return []
     const keys=q.destination?[q.destination]:nearby(q.level,o,r)
     for(const key of keys){
@@ -186,14 +222,15 @@ export function createActions(alive:(actor:string)=>boolean){
     }
     return result.sort((a,b)=>a.distance-b.distance||cmp(a.key,b.key)||cmp(JSON.stringify(a.slots),JSON.stringify(b.slots))||cmp(a.verb,b.verb)||cmp(a.approach,b.approach))
   }
-  function release(token:string){
+  function release(token:string,time=ms){
     const h=holds.get(token)
     if(!h)return
     holds.delete(token)
     for(const k of h.offer.resources)if(locks.get(k)===token)locks.delete(k)
     const {key,slots,verb,revision}=h.offer
-    emit('released',key,slots,{actor:h.actor,attempt:token,verb,revision})
-    if(slots.some(id=>free(key,[id])))emit('available',key,slots)
+    if(runner&&verb!=='physical')states.set(token,{phase:'released'})
+    emit('released',key,slots,{ms:time,actor:h.actor,attempt:token,verb,revision})
+    if(slots.some(id=>free(key,[id])))emit('available',key,slots,{ms:time})
   }
   function occupy(key:string,ids:string[],actor:string,token:string){
     if(notifying||!valid(actor)||!valid(token)||!free(key,ids))return
@@ -206,16 +243,18 @@ export function createActions(alive:(actor:string)=>boolean){
   }
   function request(d:Decision){
     requireKey(Number.isSafeInteger(d.tick)&&d.tick>=0&&valid(d.query.actor),d.producer)
-    const stream=JSON.stringify([d.producer,d.query.actor]),token=JSON.stringify([world,stream,d.serial])
+    const stream=JSON.stringify([d.producer,d.query.actor]),token=streamToken(stream,d.serial)
     if(states.has(token))return token
+    if(d.serial>0&&d.serial<=(serials.get(stream)??0)){states.set(token,{phase:'duplicate'});return token}
     requireKey(!stopped&&valid(d.producer)&&Number.isSafeInteger(d.serial)&&d.serial===(serials.get(stream)??0)+1,token)
     serials.set(stream,d.serial)
     queue.set(token,{...d,query:{...d.query,origin:{...d.query.origin},group:d.query.group?.slice(),tags:d.query.tags?.slice()},choice:structuredClone(d.choice)})
     states.set(token,{phase:'queued'})
     return token
   }
-  function cancel(token:string,reason:string){
+  function cancel(token:string,reason='cancel',time=ms){
     if(notifying){deferred.push(()=>cancel(token,reason));return true}
+    if(runner?.cancel(token,time,reason))return true
     if(!queue.has(token)&&!holds.has(token))return false
     if(holds.get(token)?.offer.verb==='physical')return false
     queue.delete(token)
@@ -227,10 +266,11 @@ export function createActions(alive:(actor:string)=>boolean){
     dispatching=true;tick=at;ms=time
     try{
       for(const apply of deferred.splice(0))apply()
+      runner?.update(time)
       const batch=[...queue].filter(([,d])=>d.tick<=at).sort(([ka,a],[kb,b])=>a.tick-b.tick||Number(!!b.appointment)-Number(!!a.appointment)||cmp(a.query.actor,b.query.actor)||cmp(ka,kb))
       for(const [token,d] of batch){
         if(!queue.delete(token))continue
-        const alternatives=offers(d.query)
+        const alternatives=runner?.busy(d.query.actor)?[]:offers(d.query)
         const choice=alternatives.find(o=>matches(o,d.choice)&&o.distance<=1.77&&o.resources.every(k=>!locks.has(k))&&
           definitions.get(actions.get(o.verb)!)===o.definition&&sites.get(o.key)?.registration===o.registration&&sites.get(o.key)?.data.revision===o.revision)
         const actor=d.query.actor,{key,slots,verb,revision}=d.choice
@@ -241,12 +281,14 @@ export function createActions(alive:(actor:string)=>boolean){
         }
         states.set(token,choice?{phase}:{phase,reason,alternatives})
         emit(phase,key,slots,{actor,attempt:token,verb,reason,revision})
+        if(choice)runner?.start(token,d,choice,time)
+        else if(runner)checkpoint()
       }
     }finally{dispatching=false}
   }
   function stop(){
-    stopped=true;deferred.length=0;listeners.clear();queue.clear();states.clear();sites.clear();cells.clear();actions.clear();locks.clear();holds.clear();serials.clear()
+    stopped=true;runner?.stop();deferred.length=0;listeners.clear();queue.clear();states.clear();sites.clear();cells.clear();actions.clear();locks.clear();holds.clear();serials.clear()
   }
-  return {define,place,bind,replace,withdraw,offers,inspect,request,status:(token:string)=>structuredClone(states.get(token)),cancel,occupy,subscribe,dispatch,free,stop}
+  return {save,restore,attach:runner?.attach,reconcile:runner?.reconcile,settle:runner?.settle,cleared:runner?.cleared,define,place,bind,replace,withdraw,offers,inspect,request,status:(token:string)=>structuredClone(states.get(token)),cancel,occupy,subscribe,dispatch,free,stop}
 }
-export type SmartActions=ReturnType<typeof createActions>
+export type SmartActions=ReturnType<typeof import('./benches.ts').connect>['service']

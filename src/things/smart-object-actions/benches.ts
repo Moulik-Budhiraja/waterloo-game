@@ -1,5 +1,7 @@
 import type {ActionPoint} from '../../actions.ts'
-import {places} from '../../arts-furniture.ts'
+import {seatDriver} from './seat.ts'
+import type {Person} from '../../people.ts'
+import {places,type Furnishing} from '../../arts-furniture.ts'
 import {local} from '../../geo.ts'
 import type {Context} from '../feature-modules/index.ts'
 import type {Residents} from '../resident-model/index.ts'
@@ -9,11 +11,20 @@ export const owner='smart-object-actions'
 export function benchAction(name:string,stay:number,permit:Action['permit']):Action{
   return {id:owner+'/'+name,stay:[stay,stay],permit,entry:{ms:450,markers:{contact:250}},loop:{ms:1600,markers:{}},exit:{ms:350,markers:{unload:150}}}
 }
-export function connect(ctx:Context,residents:Residents,extra:Action[]=[]){
-  const service=createActions(id=>{
+export function connect(ctx:Context,residents:Residents,extra:Action[]=[],checkpoint:(()=>void|boolean)|null=ctx.checkpoint,gate?:(phase:string)=>boolean){
+  const core=createActions(id=>{
     const person=residents.get(id)
     return !!person&&person.death===undefined&&!person.conditions.some(c=>c.key==='unconscious'&&c.end===null)
-  })
+  },checkpoint?residents:undefined,checkpoint??undefined)
+  const pieces=new Map<string,Furnishing>()
+  function attachSeat(actor:string,key:string,person:Person){
+    const f=pieces.get(key)
+    if(!f||!person.body||!person.npc||residents.forBody(person)!==actor||!core.attach)throw Error('Unbound seat actor '+actor)
+    const rig=seatDriver(person,f,(x,z)=>ctx.plan.floor(x,z))
+    const off=core.attach(actor,{...rig.driver,sample:pose=>pose.offer.key===key&&residents.forBody(person)===actor&&rig.driver.sample(pose)})
+    return {...rig,dispose(){off();rig.dispose()}}
+  }
+  const service={...core,attachSeat}
   const actions=[benchAction('sit',30000,q=>q.hands!==undefined&&Number.isInteger(q.hands)&&q.hands>=0&&q.hands<=2),
     benchAction('read',60000,q=>!!q.book&&q.hands===2),
     benchAction('eat',45000,q=>!!q.portion&&(q.hands===1||q.hands===2)&&q.consume===true),...extra]
@@ -32,12 +43,12 @@ export function connect(ctx:Context,residents:Residents,extra:Action[]=[]){
       })
       const data={id:f.id,level:0,part:'seat',revision:1,tags:['bench'],slots,verbs:actions.map(a=>a.id)}
       const provider=owner+'/'+source,key=keyOf(provider,data)
-      rows.set(key,data)
+      rows.set(key,data);pieces.set(key,f)
       service.place(provider,[data])
       f.seats.forEach((q,i)=>points.set(q,{key,id:String(i)}))
       service.bind(key,1,{
         ready:()=>f.present&&f.timber,
-        clear:(ids,_,phase)=>ids.every(id=>{
+        clear:(ids,_,phase)=>gate?.(phase)!==false&&ids.every(id=>{
           const i=Number(id),q=f.seats[i] as ActionPoint,mark=slots[i].approaches.front
           if(!furniture.surface(f.id,places[i])||q.y<=-9999||life.usable&&!life.usable(q))return false
           if(phase!=='contact'){
