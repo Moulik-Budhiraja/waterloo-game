@@ -89,6 +89,10 @@ export class Connections {
   message=''
   until=0
   exchange?:{id:number,kind:'message'|'lunch'|'gift',job:CityState['data']['work'],start:number,item:CityState['data']['item'],unpack:boolean,stamp?:string}
+  melee?:import('./things/melee-punching/thing.ts').Melee
+  meleeAvailable?:()=>boolean
+  isolatedCombat?:()=>boolean
+  get boundMelee(){return this.isolatedCombat?.()?undefined:this.melee}
   strike=-10
   strikeReport?:import("./things/interaction-arbitration/index.ts").Handle
   strikeToken?:string
@@ -824,6 +828,7 @@ export class Connections {
   }
   punch(aim:Aim,bearing=this.cam.yaw){
     const {p,life,crowd,cam}=this,e=crowd.encounters
+    if(this.boundMelee&&!this.satchels.move)return this.boundMelee.tap(aim,bearing)
     if(!this.enabled()||!this.allows('fight','combat',1)||!p.grounded||p.elapsed-this.strike<.48)return
     // Click toward a person, or swing into empty space. Contact is decided
     // at extension, after the target has had time to move away.
@@ -900,12 +905,12 @@ export class Connections {
     }
     return true
   }
-  hit(r:Resident,impact?:{x:number,y:number,z:number},thrown?:ThrownContact){
+  hit(r:Resident,impact?:{x:number,y:number,z:number},thrown?:ThrownContact,knuckle?:import("./encounters.ts").FistContact){
     if(impact&&!thrown&&this.thrownContact){this.thrownContact(r,impact);return true}
-    const evidence=this.perception?.prepare(impact?'projectile':'strike',r,impact)
+    const evidence=this.perception?.prepare(impact?'projectile':'strike',r,impact??(knuckle&&new Vector3(...knuckle.point)))
     const {crowd,p}=this,e=crowd.encounters
     const dog=crowd.dogs.visible.has(r.id)
-    const f=e.strike(r,p.elapsed,dog,p,false,thrown)
+    const f=e.strike(r,p.elapsed,dog,p,false,thrown,knuckle)
     if(!f)return false
     if(f.mode==='down'&&crowd.phys?.bodies?.falls?.residentDown(r))this.damage?.holdPhysical(e.register(r.id))
     this.state.incident('Assault',25,evidence?.()??this.witnesses(r.id),r.id)
@@ -915,14 +920,14 @@ export class Connections {
     this.notify(ref('connections.event.combat',{name:literal(firstName(r.id)),state:f.mode==='down'?'down':f.mode==='run'?'run':'fight'}))
     return true
   }
-  private clearStrike(target:{x:number,y:number,z:number},height=1.34){
+  clearStrike(target:{x:number,y:number,z:number},height=1.34){
     const p=this.p,phys=this.crowd.phys
     if(!this.life.visible(p,phys,target.x,target.y,target.z))return false
     // The camera visibility check alone can pass transparent solids.
     return !phys?.bodies?.ray?.([p.x,p.y+height,p.z],[target.x,target.y+height,target.z],
       {actors:false,sensors:false,accepts:['world','solid','car','home']}).length
   }
-  private solidStrike(avatar:Person,right:boolean){
+  solidStrike(avatar:Person,right:boolean){
     const solver=this.crowd.phys?.bodies,model=this.damage,p=this.p
     const hand=right?avatar.bones?.HandR:avatar.bones?.HandL
     if(!model||!solver?.sweep||!hand)return
@@ -939,6 +944,7 @@ export class Connections {
       normal:first.normal,zone:right?'rightArm':'leftArm'})
   }
   resolveStrike(avatar:Person,isolated=false,contact=touches){
+    if(this.boundMelee&&!isolated)return
     const token=this.strikeToken,a=this.activity
     if(a&&(!token||a.read().action?.token!==token))return
     const {p,crowd}=this,e=crowd.encounters,t=p.elapsed,s=e.swing
@@ -998,11 +1004,14 @@ export class Connections {
       const pending=this.satchels.buffered(move,t)
       if(pending&&!this.out&&e.hurt<move.start&&!this.open&&!this.drive.car&&p.grounded){
         const {yaw}=pending
-        this.strikeToken=this.activity?.begin('fight',{owner:'combat',target:'aim'})
-        if(this.activity&&!this.strikeToken)return
-        this.strike=t
-        e.swing={start:t,yaw,connected:false,turning:true}
-        this.perception?.prepare('swing')()
+        if(this.boundMelee)this.boundMelee.tap({x:0,y:0,pad:0},yaw)
+        else{
+          this.strikeToken=this.activity?.begin('fight',{owner:'combat',target:'aim'})
+          if(this.activity&&!this.strikeToken)return
+          this.strike=t
+          e.swing={start:t,yaw,connected:false,turning:true}
+          this.perception?.prepare('swing')()
+        }
       }
     }
     if(result?.returned){
@@ -1158,7 +1167,7 @@ export class Connections {
       p.heading+=turn
       avatar.group.rotation.y=p.heading
     }
-    if(!avatar.body?.controlled&&p.elapsed-this.strike<.46){
+    if(!avatar.body?.controlled&&this.boundMelee?.owns(this.strike)!==true&&p.elapsed-this.strike<.46){
       const t=p.elapsed-this.strike,style=swing?.start===this.strike?swing.style??0:0
       const right=style%2===0,sign=right?1:-1
       const k=smooth(.012,[.225,.213,.237,.22][style],t)*smooth(.47,.235,t)

@@ -23,6 +23,16 @@ export async function approachBag(page,step){
     await hold('w',Math.round((start.distance-.47)*60/1.93)+2)
     await step(20)
   }
+  // A longer pursuit can leave the player facing across the path. Correct
+  // the heading from the actual displacement before the final look down.
+  for(let n=0;n<8;n++){
+    const here=await read()
+    if(process.env.SATCHEL_TRACE)console.log('bag approach',here)
+    if(here.distance<=.76)break
+    await hold(here.turn>0?'ArrowLeft':'ArrowRight',Math.round(Math.abs(here.turn)/.036))
+    await hold('w',Math.min(50,Math.round((here.distance-.5)*60/1.93)))
+    await step(15)
+  }
   const aim=await read()
   await hold(aim.turn>0?'ArrowLeft':'ArrowRight',Math.round(Math.abs(aim.turn)/.036))
   await hold(aim.pitch<1.125?'ArrowUp':'ArrowDown',Math.round(Math.abs(1.125-aim.pitch)*60/1.36))
@@ -145,22 +155,51 @@ export async function contact(p,advance,screens,interrupt=false){
   assert.equal((await state()).mode,undefined)
   await go(45.899,42.648,5.342)
   const bound=await p.evaluate(()=>!!walk.city.impact)
+  await p.evaluate(()=>{
+    window.stopContactLog?.()
+    window.contactLog=[]
+    window.stopContactLog=walk.city.melee?.subscribe(e=>contactLog.push(e))
+  })
   await click()
   let i=0
   if(bound){
-    const frames=await trace(8,'release')
-    assert.equal(frames.findIndex(q=>q.loose),8)
-    i=8
+    const frames=await trace(9,'release')
+    const first=await p.evaluate(()=>contactLog.find(e=>e.event==='contact'))
+    assert.equal(first?.target,100064)
+    const release=frames.findIndex(q=>q.loose)
+    assert(release>0&&release<=9)
+    i=9
   }else while(i<25&&!(await state()).mode){await step(1);i++}
   assert.equal((await state()).mode,'fight')
   await shot('contact')
   if(bound)await trace(30-i,'landing')
   else await step(30-i)
-  for(let i=0;i<3;i++){await click();await step(30)}
+  const ready=()=>p.evaluate(()=>{
+    for(let n=0;walk.city.melee?.active&&n<45;n++)walk.update(1/60)
+    if(walk.city.melee?.active)throw Error('No return to guard')
+  })
+  for(let i=0;i<3;i++){await ready();await click();await step(30)}
+  await ready()
   assert.equal((await state()).mode,'run')
   // It takes .30 s to reach full speed. Close the gap before the last swing.
   await p.keyboard.down('Shift');await p.keyboard.down('w')
-  await step(30);await click()
+  if(bound){
+    // Follow the actual escape bearing after the stagger. The hook has a
+    // longer recovery, so the runner is no longer at the old frame-30 mark.
+    for(let frame=0;frame<150;frame++){
+      const {gap,turn}=await p.evaluate(()=>{
+        const {p,chase,crowd}=walk,f=crowd.encounters.active.get(100064)
+        const a=Math.atan2(p.x-f.x,p.z-f.z)-chase.yaw
+        return {gap:Math.hypot(f.x-p.x,f.z-p.z),turn:Math.atan2(Math.sin(a),Math.cos(a))}
+      })
+      if(gap<.92&&Math.abs(turn)<.12)break
+      const key=turn>0?'ArrowLeft':'ArrowRight'
+      if(Math.abs(turn)>.018)await p.keyboard.down(key)
+      await p.evaluate(()=>walk.update(1/60))
+      if(Math.abs(turn)>.018)await p.keyboard.up(key)
+    }
+  }else await step(30)
+  await click()
   async function motion(phase){
     const {key,frame}=interrupt
     const label=phase+'-'+key+'-'+frame
@@ -242,14 +281,17 @@ export async function contact(p,advance,screens,interrupt=false){
     await trace(frames-1,label)
     assert.ok(await p.evaluate(prior=>walk.city.strike>prior,prior))
   }
-  if(bound)await step(30)
-  else await trace(30,'release')
+  if(bound){
+    // Release movement at impact instead of sprinting over the falling runner.
+    await p.evaluate(()=>{
+      for(let n=0;n<14&&walk.crowd.encounters.active.get(100064)?.mode!=='down';n++)walk.update(1/60)
+    })
+  }else await trace(30,'release')
   await p.keyboard.up('w');await p.keyboard.up('Shift')
-  await step(25)
+  await step(bound?45:25)
   assert.equal((await state()).mode,'down')
   const fees=await assaultFees(p)
-  await shot('ground',true)
-  const bottom=await p.evaluate(()=>{
+  const clearance=()=>p.evaluate(()=>{
     const a=walk.crowd.selected.find(r=>r.id===100064).actor.person,v=a.group.position.clone()
     let min=Infinity
     a.model.traverseVisible(m=>{
@@ -261,7 +303,15 @@ export async function contact(p,advance,screens,interrupt=false){
     })
     return min
   })
+  // A glancing blow can start a different fall. Wait for ground contact
+  // under the physics owner instead of assuming one fixed fall duration.
+  let bottom=await clearance()
+  for(let n=0;bound&&Math.abs(bottom)>=.025&&n<20;n++){
+    await step(6);bottom=await clearance()
+  }
+  console.log('ground clearance',bottom)
   assert.ok(Math.abs(bottom)<.025)
+  await shot('ground',true)
   await approachBag(p,step)
   const lastStrike=await p.evaluate(()=>walk.city.strike)
   await key('e');await step(14);await click();await step(32)
@@ -302,7 +352,18 @@ export async function contact(p,advance,screens,interrupt=false){
   }
   await give();await step(70)
   assert.equal((await state()).carry,100064)
-  await p.keyboard.down('w');await step(30);await p.keyboard.up('w');await step(20)
+  await p.keyboard.down('w')
+  try{
+    if(bound)await p.evaluate(()=>{
+      for(let n=0;n<90;n++){
+        const r=walk.crowd.selected.find(r=>r.id===100064)
+        if(r&&Math.hypot(walk.p.x-r.x,walk.p.z-r.z)<=1.01)break
+        walk.update(1/60)
+      }
+    })
+    else await step(30)
+  }finally{await p.keyboard.up('w')}
+  await step(20)
   await aimOwner(p)
   await key('e');await give()
   if(interrupt?.phase==='return')return motion('return')
@@ -313,7 +374,26 @@ export async function contact(p,advance,screens,interrupt=false){
   assert.equal((await state()).loose,false)
   if(interrupt)return
   await go(45.899,42.648,5.342)
-  await click();await step(120)
+  await click()
+  if(bound){
+    // After staggering, the resident stops moving at 1.05 m. Close to
+    // boxing range during the counter and allow both alternating hands.
+    await step(24)
+    for(let n=0;n<4;n++){
+      const gap=await p.evaluate(()=>{
+        const f=walk.crowd.encounters.active.get(100064)
+        return f&&Math.hypot(f.x-walk.p.x,f.z-walk.p.z)
+      })
+      if(!gap||gap<=.88)break
+      await p.keyboard.down('w')
+      try{await step(3)}finally{await p.keyboard.up('w')}
+    }
+    await p.evaluate(()=>{
+      const e=walk.crowd.encounters
+      for(let n=0;n<210&&e.health===5;n++)walk.update(1/60)
+      walk.render()
+    })
+  }else await step(120)
   assert.equal((await state()).mode,'fight')
   assert.ok(await p.evaluate(()=>walk.crowd.encounters.health<5))
 }

@@ -159,9 +159,10 @@ export function wrist(actor:Person,right:boolean,pitch:number,yaw:number,k=1){
   actor.group.getWorldQuaternion(Q).multiply(q)
   bone.quaternion.slerp(bone.parent!.getWorldQuaternion(q).invert().multiply(Q),k)
 }
-export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:number,elbowDrop=.55,elbowOut=.49){
+export function reach(actor:Person,right:boolean,x:number,y:number,z:number,k:number,elbowDrop=.55,elbowOut=.49,layer?:import('./things/character-animation/layers.ts').Layer){
   const b=actor.bones,side=right?'R':'L',a=b['Arm'+side],f=b['Fore'+side],h=b['Hand'+side]
-  if(owns(actor.body,'Arm'+side))return actor.group.worldToLocal(h.getWorldPosition(V))
+  const reserved=layer&&!layer.ended&&layer.body===actor.body&&layer.mask['Arm'+side]&&!layer.body.controlled
+  if(!reserved&&owns(actor.body,'Arm'+side))return actor.group.worldToLocal(h.getWorldPosition(V))
   actor.group.localToWorld(H.set(x,y,z))
   const S=a.getWorldPosition(new T.Vector3())
   const length=f.position.length(),r=h.position.length()

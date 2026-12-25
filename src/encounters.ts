@@ -15,7 +15,9 @@ export function character(id:number){
   const dice=random(Math.imul(id+173,90421))
   return {resolve:dice(),stamina:3+Math.floor(dice()*3),bag:dice()<.34,protective:dice()<.68,interest:dice()}
 }
+export type FistContact={point:Vec,normal:Vec,zone:'head'|'torso',bare:boolean}
 export type Reaction=Point&{
+  recoil?:{start:number,dx:number,dz:number,travel:number},
   vehicle?:Car, walking?:number, detour?:Point[], retry?:number,
   bodyKey?:string,recovering?:boolean,crash?:{vx:number,vz:number,vy:number,lift:number,spin:number,force:number},fatal?:boolean,
   id:number,a:number,home:Point,route?:Resident['route'],mode:'fight'|'run'|'down'|'return',
@@ -127,13 +129,13 @@ export class Encounters {
   set nextBite(t:number){for(const id of this.bites.keys())this.bites.set(id,t)}
   get nextBite(){return Math.max(0,...this.bites.values())}
   swing?:{style?:number,start:number,yaw:number,connected:boolean,turning?:boolean}
-  strike(r:Resident,t:number,dog:boolean,source?:Point,extraction=false,thrown?:ThrownContact){
+  strike(r:Resident,t:number,dog:boolean,source?:Point,extraction=false,thrown?:ThrownContact,fist?:FistContact){
     this.sample(t)
     if(this.active.get(r.id)?.mode==='down'||this.unavailable?.(r.id))return
     const key=this.register(r.id)
     if(this.model.stateOf(key)!=='standing')return
     if(!extraction){
-      const hit=thrown?this.model.contact(key,'player','impact',thrown):this.model.contact(key,'player','fist',contactLine(source??r,r))
+      const hit=thrown?this.model.contact(key,'player','impact',thrown):this.model.contact(key,'player','fist',fist??contactLine(source??r,r))
       if(!hit)return
     }
     return this.respond(r,t,dog,key,!extraction)
@@ -150,7 +152,7 @@ export class Encounters {
     }
     f.bodyKey=key
     if(blow)f.hits++
-    f.impact=t
+    f.impact=t;f.recoil=undefined
     // Standalone satchel previews can seed a fall pose via the legacy hit
     // count. It has no health effect and a bound world only reads body state.
     const previewFall=!this.bound&&blow&&f.hits>=trait.stamina
@@ -303,6 +305,17 @@ export class Encounters {
       const a=Math.atan2(f.x-q.x,f.z-q.z)+(running?Math.PI:0)
       f.a+=wrap(a-f.a)*Math.min(1,dt*12)
       f.speed=0
+      if(f.recoil&&t-f.recoil.start>=.35)f.recoil=undefined
+      if(f.recoil&&f.recoil.travel<.22&&t>=f.recoil.start){
+        const a=f.recoil,travel=.22*smooth(0,.22,t-a.start)
+        const x=f.x+a.dx*(travel-a.travel),z=f.z+a.dz*(travel-a.travel)
+        const y=phys.height(x,z)
+        if(Math.abs(y-f.y)<.18&&!phys.wet(x,z)&&!phys.blocked(x,y+.12,z,.29,1.54)){
+          f.x=x;f.z=z;f.y=y
+        }else{a.dx=0;a.dz=0}
+        a.travel=travel
+        if(t-a.start<.22)continue
+      }
       if(t-f.impact<.26)continue
       if(f.mode==='fight'&&d<1.05){
         if(t>=f.counter+.08&&t<=f.counter+.27&&!f.swung&&contact(f)){
@@ -349,7 +362,7 @@ export function reactionPose(npc:Person,f:Reaction,t:number){
     fall(npc,smooth(0,c?.31:.53,t-f.impact)*smooth(0,.74,f.until-t))
     return
   }
-  const recoil=1-smooth(0,.34,t-f.impact),side=(f.hits%2?1:-1)
+  const recoil=f.recoil?0:1-smooth(0,.34,t-f.impact),side=(f.hits%2?1:-1)
   npc.bones.Chest.rotation.x+=(f.hits%3===0?-.41:.29)*recoil
   npc.bones.Head.rotation.y+=side*.46*recoil
   npc.bones.Spine.rotation.z+=side*.24*recoil

@@ -662,7 +662,7 @@ async function start(){
       }
       const pickup=pickups.get(city),load=pickup?.held("player")
       if(pickup&&load)return [actionOffer(load.id,"use","Use",0,()=>pickup.use(),{slot:"primary",item:v.item,intent:"use",context:{owner:"pick-up-and-hold",target:load.id}})]
-      if(life.seat||p.elapsed-city.strike<.48)return []
+      if(life.seat||city.boundMelee&&!city.satchels.move||p.elapsed-city.strike<.48)return []
       if(v.item!=='fists'&&controls.activity?.read().hands?.kind!=='satchel')return []
       return [actionOffer('fists','swing',fixed('interaction.action.punch'),0,h=>{
         const before=city.strike
@@ -676,6 +676,9 @@ async function start(){
       },{slot:'primary',item:v.item,intent:'fight',context:{owner:'combat',target:'aim'}})]
     }
   }
+  city.isolatedCombat=()=>!!test?.isolated()
+  city.meleeAvailable=()=>free()&&!pickups.get(city)?.held("player")&&!(repairs.inside&&repairs.closed)&&!life.motion&&!life.reading&&!life.seat&&!life.product&&
+    !city.satchels.move&&!test?.isolated()&&!controls.arbitration?.qa?.isolated
   controls.afterAction=()=>{controls.reconcile?.();dirty=true}
   controls.overridden=()=>!!lift.override?.()
   controls.display=(w)=>{
@@ -1049,7 +1052,9 @@ async function start(){
     cycles.resetPose()
     // A door reach owns the contact pose before the hinge decision.
     // Ordinary gait instead consumes this frame's solved motion below.
-    const poseAfterSolve=controller?.pending&&!door?.reaching
+    // A satchel reversal needs the posed wrist before it can release a
+    // buffered punch. Reposing after the solver would erase that reach.
+    const poseAfterSolve=controller?.pending&&!door?.reaching&&!transfer
     if(!poseAfterSolve)life.pose(p,avatar,phys,chase)
     if(placedView)chase.tick(dt,p,phys,true,false)
     fleet.handoff()
@@ -1134,6 +1139,7 @@ async function start(){
     }
     presentations.get(city)?.()
     city.passage?.pose(avatar)
+    city.melee?.step()
     finishResidents(avatar,p.elapsed)
     restWorlds.get(life)?.player.draw()
     restWorlds.get(life)?.work.player.draw()
@@ -1216,6 +1222,7 @@ async function start(){
     life.reset()
     rooms.reset()
     controls.clear()
+    city.melee?.travel()
     resetTravel(avatar)
     ground.surfaces?.commitContact(p,null,p.elapsed)
     p.teleport(x,arrival??phys.height(x,z),z,yaw)
@@ -1498,6 +1505,7 @@ async function start(){
     get materialQA(){return materialGraphics.get(gfx)?.qa},
     get pickupQA(){return pickupQA.get(city)},
     get gripQA(){return gripQA(city,render)},
+    get meleeQA(){return city.melee?.qa},
     get inventoryQA(){return inventoryQA(city,render)},
     get clockQA(){return clockQA(city)},
     get timetableQA(){return timetableQA(city,camera,render)},
