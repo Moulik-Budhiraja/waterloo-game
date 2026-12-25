@@ -1,6 +1,7 @@
 import {admissions} from './things/smart-object-actions/city.ts'
 import {worlds as restWorlds,labs as restLabs} from './things/furniture-interactions/thing.ts'
 import {smartCourts} from './things/smart-object-actions/thing.ts'
+import {catalogueLabs} from './things/vehicle-catalogue/lab.ts'
 import {vehicleLabs} from './things/vehicle-framework/lab.ts'
 import {ambientView} from './things/ambient-light-and-occlusion/view.ts'
 import {drawNight} from './things/night-light-rendering/view.ts'
@@ -1306,6 +1307,7 @@ async function start(){
     get controllerTest(){return controllerTests.get(p)},
     get doorQA(){return doorWorlds.get(phys)?.qa?.attach({update,render,renderer})},
     get vehicleLab(){return vehicleLabs.get(city)},
+    get catalogueLab(){return catalogueLabs.get(city)},
     get bodyLab(){return bodyLabs.get(phys)},
     get sportLab(){return sportLabs.get(phys)},
     get breakageLab(){return breakageLabs.get(phys)?.attach(render,renderer)},
