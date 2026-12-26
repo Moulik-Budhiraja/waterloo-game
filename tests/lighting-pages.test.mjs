@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {Bounds} from '../src/physics.ts'
 import {Optics} from '../src/things/night-light-rendering/occlusion.ts'
 import {source} from '../src/things/night-light-rendering/photometry.ts'
-import {pack} from '../src/things/night-light-rendering/field.ts'
+import {pack,coarse} from '../src/things/night-light-rendering/field.ts'
 import {directions} from '../src/things/night-light-rendering/rays.ts'
 import {refine} from '../src/things/night-light-rendering/cells.ts'
 
@@ -119,5 +119,39 @@ test('dense lamp columns keep the exact vertical range and daylight order on bot
    const {s}=samples[k/4]
    return s.gate==='owner'&&s.effectiveCandela>0
   }))
+ }
+})
+
+test('static cells keep the first encounter, padding and signed wall links when a survey grows',()=>{
+ const physics={walls:new Bounds(),outdoor:new Bounds(),headers:new Bounds()},optics=new Optics()
+ for(let i=0;i<13;i++)physics.walls.line([.25+i/10,-1],[.25+i/10,1],.02,0,3)
+ const slab=[[[-5,-5],[5,-5],[5,5],[-5,5]]]
+ optics.slabs.addBox({slab,a:[-5,-5],b:[5,5],base:1,top:1,r:0,camera:false},[-5,-5,5,5])
+ const centres=[20,...Array(17).fill(0),10,40]
+ const lamps=centres.map((x,i)=>source('test',{id:String(i),key:String(i),world:'waterloo',level:0,
+   position:{x,y:2,z:0},kind:'point',gate:i===1?'owner':'automatic',candela:80,rangeM:3,
+   kelvin:3000,evidence:{position:'survey'}},1))
+ const field=pack(lamps,physics,undefined,optics)
+ const {data,headers,grid}=field
+ assert.deepEqual(grid,[-3,-3,5,1])
+ assert.equal(field.links,17*14)
+ let address=headers+5
+ for(const key of [2,0,1,4]){
+   const list=centres.flatMap((x,i)=>x===key*10?[4*i]:[])
+   const h=4*(headers+key)
+   assert.equal(data[h],address)
+   assert.equal(data[h+1],list.length)
+   assert.equal(data[h+2]>0,key===0)
+   assert.equal(data[h+3],Number(key===0))
+   while(list.length%4)list.push(0)
+   assert.deepEqual(Array.from(data.subarray(4*address,4*address+list.length)),list)
+   address+=list.length/4
+ }
+ coarse(field)
+ for(let i=1;i<=17;i++){
+   const start=Math.abs(data[i*16+13])
+   assert.equal(data[i*16+14],14)
+   assert.equal(Math.trunc(data[start]),-address)
+   for(let j=1;j<=13;j++)assert.equal(Math.trunc(data[start+j]),address+2*j)
  }
 })

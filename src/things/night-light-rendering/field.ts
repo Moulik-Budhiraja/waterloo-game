@@ -183,7 +183,25 @@ function touchesBoundary(rings:NonNullable<Obstacle['slab']>,x:number,z:number,r
   return false
 }
 
-function link(w:Obstacle,p:Source['position'],r:number,mobile:boolean,barriers:Map<Obstacle,number>,references:number[],beam?:Beam){
+// A survey can have hundreds of thousands of signed wall references.
+// Release the work column after writing the page. Moving lights already
+// have their own reusable, much smaller list.
+class WallLinks {
+  length=0
+  data:Int32Array<ArrayBuffer>
+  constructor(count:number){this.data=new Int32Array(count)}
+  push(value:number){
+    if(this.length===this.data.length){
+      const next=new Int32Array(Math.max(1024,this.length*2))
+      next.set(this.data)
+      this.data.buffer.transfer?.(0)
+      this.data=next
+    }
+    this.data[this.length++]=value
+  }
+}
+
+function link(w:Obstacle,p:Source['position'],r:number,mobile:boolean,barriers:Map<Obstacle,number>,references:number[]|WallLinks,beam?:Beam){
   if(beam&&(Math.max(w.a[0],w.b[0])+w.r<beam.left||Math.min(w.a[0],w.b[0])-w.r>beam.right||
     Math.max(w.a[1],w.b[1])+w.r<beam.front||Math.min(w.a[1],w.b[1])-w.r>beam.back))return
   if(w.slab){
@@ -272,9 +290,11 @@ function haloData(sources:readonly Source[]){
   }
   return new Float32Array(size)
 }
+
 export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods,
   buffers?:MotionBuffers,focus?:Focus,tail=0){
-  const samples=buffers?.samples??[],barriers=new Map<Obstacle,number>(),references=buffers?.refs??[]
+  const samples=buffers?.samples??[],barriers=new Map<Obstacle,number>()
+  const references=buffers?.refs??new WallLinks(physics?8*sources.length:0)
   const glows=buffers?.energy??haloData(sources),ids:string[]=[]
   let count=0,glow=0
   references.length=0
@@ -355,20 +375,14 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   if(!samples.length&&!moving?.length)left=right=front=back=0
   const cell=Math.max(10,Math.ceil(Math.max(right-left,back-front)/256))
   const nx=1+Math.floor((right-left)/cell),nz=1+Math.floor((back-front)/cell)
-  const bins=new Map<number,number[]>()
-  const mobile=moving?buffers?.cells??new MovingCells():undefined
-  mobile?.begin(nx,nz,samples.length+moving!.length)
+  const cells=moving&&buffers?buffers.cells:new MovingCells()
+  const mobile=moving?cells:undefined
+  cells.begin(nx,nz,samples.length+(moving?.length??0))
   for(let i=0;i<samples.length;i++){
     const {s,p,beam}=samples[i],r=reach(s)
     const x0=Math.floor(((beam?.left??p.x-r)-left)/cell),x1=Math.floor(((beam?.right??p.x+r)-left)/cell)
     const z0=Math.floor(((beam?.front??p.z-r)-front)/cell),z1=Math.floor(((beam?.back??p.z+r)-front)/cell)
-    if(mobile)mobile.add(x0,x1,z0,z1,i*4,false)
-    else for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
-      const key=z*nx+x
-      let row=bins.get(key)
-      if(!row)bins.set(key,row=[])
-      row.push(i*4)
-    }
+    cells.add(x0,x1,z0,z1,i*4,false)
   }
   // Store moving occluders once in every cell their cross-section touches.
   // A receiver traces its segment across these cells, including offscreen ones.
@@ -380,8 +394,9 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   }
   const offset=4*page*Math.max(1,Math.ceil(samples.length/page))
   const {headers,lists}=mobile?.layout(4*samples.length)??{headers:offset,lists:offset+nx*nz}
-  let walls=lists+(mobile?.texels??0)
-  bins.forEach(list=>{walls+=Math.ceil(list.length/4)})
+  const walls=lists+cells.texels
+  requireLight(walls<=16384*width)
+  const bins=mobile?undefined:cells.fixed()
   let refs=walls+barriers.size*2
   const masksByWall=new Map<Obstacle,ReturnType<typeof sections>>()
   barriers.forEach((_,w)=>{
@@ -394,14 +409,15 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const end=refs+Math.ceil(links/4)
   // Bound the extra index to two MiB. Spend it on nearby tiles and rays
   // first. A lamp outside these lists still uses the exact coarse search.
-  const fine=moving?undefined:refine(bins,samples,left,front,nx,cell,end,Math.min(end+65536,16384*width),focus)
+  const fine=bins?refine(bins,samples,left,front,nx,cell,end,Math.min(end+65536,16384*width),focus):undefined
   // Use only space already reserved for the moving page. The original
   // list remains available if the static page grows to the texture limit.
   const capacity=Math.min(16384,motionRows(Math.ceil(end/width)))*width
   const tables=mobile&&cell<=1000&&Math.max(Math.abs(left),Math.abs(front),Math.abs(right),Math.abs(back))<=1e5?
     Math.min(mobile.dense,Math.max(0,Math.floor((capacity-end)/maskStride))):0
   const rayStart=(end+tables*maskStride)*4+(fine?.extra.length??0)
-  const rays=moving?undefined:directions(samples,barriers,references,walls,rayStart,Math.min(rayStart+262144,16384*width*4),focus)
+  const linksBySample=references instanceof WallLinks?references.data.subarray(0,references.length):references
+  const rays=moving?undefined:directions(samples,barriers,linksBySample,walls,rayStart,Math.min(rayStart+262144,16384*width*4),focus)
   const height=Math.ceil((rayStart+(rays?.data.length??0))/(4*width))
   requireLight(height<=16384)
   const length=width*height*4
@@ -425,16 +441,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     data.set(rays.data,rayStart)
     rays.offsets.forEach((offset,i)=>{data[16*i+14]=-offset})
   }
-  let next=lists
-  bins.forEach((list,k)=>{
-    data[4*(headers+k)]=next;data[4*(headers+k)+1]=list.length
-    if(fine){
-      data[4*(headers+k)+2]=fine.cells.get(k)??0
-      data[4*(headers+k)+3]=+list.some(k=>data[k*4+7]<0)
-    }
-    data.set(list,next*4)
-    next+=Math.ceil(list.length/4)
-  })
+  if(bins&&fine)bins.write(data,headers,lists,fine.cells)
   let nextMask=walls+barriers.size*2
   barriers.forEach((i,w)=>{
     const a=4*(walls+2*i)
@@ -443,20 +450,23 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     const section=masksByWall.get(w)
     if(section){
       const {rows,start,scale}=section
-      data.set([start,scale,rows.length-1],4*nextMask++)
+      const meta=4*nextMask++
+      data[meta]=start;data[meta+1]=scale;data[meta+2]=rows.length-1
       const head=nextMask
       nextMask+=rows.length
-      for(const [i,row] of rows.entries()){
-        data.set([nextMask,row.length/4],4*(head+i))
+      for(let i=0;i<rows.length;i++){
+        const row=rows[i],a=4*(head+i)
+        data[a]=nextMask;data[a+1]=row.length/4
         data.set(row,4*nextMask)
         nextMask+=row.length/4
       }
     }
   })
-  for(let i=0;i<references.length;i++){
-    const k=references[i]
+  for(let i=0;i<linksBySample.length;i++){
+    const k=linksBySample[i]
     data[4*refs+i]=k<0?-(walls+2*(~k)):walls+2*k
   }
+  if(references instanceof WallLinks)references.data.buffer.transfer?.(0)
   if(rays){
     indexReach(data,samples.length,walls,barriers.size,rayStart,rays)
     rays.data.buffer.transfer?.(0)

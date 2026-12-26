@@ -1,8 +1,9 @@
+import {refinable} from './cells.ts'
 import {buildMasks,maskStride} from './mask-intervals.ts'
 
-// Moving lights and occluders cover a few streets of a campus-wide grid.
-// Count the incidences, then fill contiguous lists in source order. The
-// counters double as write cursors and belong to the builder, never the page.
+// Count the lights in each cell, then fill contiguous lists in source
+// order. Moving pages also need a second set of counters for occluders.
+// All counters belong to the builder, never the published page.
 export class MovingCells {
   private nx=0
   private size=0
@@ -48,6 +49,48 @@ export class MovingCells {
         if(mask)keys[base+this.masks++]=key
         else keys[this.bins++]=key
         if(!mask||!starts[key])this.cells++
+      }
+    }
+  }
+
+  // A fixed page uses the same source order and padding. The mask
+  // counters are free here, so they can hold the lengths as we write.
+  fixed(){
+    const {size,bins,keys,starts,spans,nx}=this,entries=new Uint32Array(this.texels*4)
+    let offset=0
+    for(let i=0;i<bins;i++){
+      const key=keys[i],count=starts[key]
+      starts[key+size]=count
+      starts[key]=offset
+      offset+=(count+3)&~3
+    }
+    for(let i=0;i<this.spanEnd;i+=4){
+      const end=spans[i+1],width=spans[i+2],value=spans[i+3]
+      for(let row=spans[i];row<=end;row+=nx)
+        for(let k=row;k<=row+width;k++)entries[starts[k]++]=value
+    }
+    spans.buffer.transfer?.(0)
+    return {
+      forEach(visit:(row:Uint32Array,key:number)=>void){
+        for(let i=0;i<bins;i++){
+          const key=keys[i],end=starts[key],n=starts[key+size]
+          if(refinable(n))visit(entries.subarray(end-n,end),key)
+        }
+      },
+      write(data:Float32Array,headers:number,lists:number,fine:Map<number,number>){
+        data.set(entries,4*lists)
+        for(let i=0;i<bins;i++){
+          const key=keys[i],end=starts[key],n=starts[key+size],h=4*(headers+key)
+          data[h]=lists+(end-n)/4
+          data[h+1]=n
+          data[h+2]=fine.get(key)??0
+          let day=0
+          for(let j=end-n;j<end;j++)if(data[4*entries[j]+7]<0){day=1;break}
+          data[h+3]=day
+        }
+        entries.buffer.transfer?.(0)
+        keys.buffer.transfer?.(0)
+        starts.buffer.transfer?.(0)
       }
     }
   }

@@ -59,7 +59,7 @@ function wedges(w:Obstacle,p:Source['position'],extent:number,local:number,masks
   return length
 }
 
-export function directions(samples:Sample[],barriers:Map<Obstacle,number>,references:number[],walls:number,base:number,limit:number,
+export function directions(samples:Sample[],barriers:Map<Obstacle,number>,references:ArrayLike<number>,walls:number,base:number,limit:number,
   focus?:Focus){
   const offsets=new Map<number,number>()
   let data=new Float32Array(0),used=0

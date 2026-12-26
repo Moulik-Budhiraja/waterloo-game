@@ -8,7 +8,7 @@ type Spot={s:Source,p:Source['position']}
 export type Focus={x:number,z:number}
 const rise=4,lensRadius=5
 type Tile={ox:number,oz:number,across:number,stride:number,bottom:number}
-function markSpans(tile:Tile,samples:Spot[],list:number[],daytime:Uint8Array,pad:number,
+function markSpans(tile:Tile,samples:Spot[],list:ArrayLike<number>,daytime:Uint8Array,pad:number,
   counts:Int32Array,spans:Uint16Array,remaining:number){
   const {ox,oz,across,stride,bottom}=tile,layer=across*across
   let span=0
@@ -51,7 +51,10 @@ function markSpans(tile:Tile,samples:Spot[],list:number[],daytime:Uint8Array,pad
   return span
 }
 
-export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,front:number,nx:number,cell:number,
+export const refinable=(n:number)=>n>=16&&n<=4096
+
+type Bins={forEach(visit:(row:ArrayLike<number>,key:number)=>void):void}
+export function refine(bins:Bins,samples:Spot[],left:number,front:number,nx:number,cell:number,
     start:number,limit:number,focus?:Focus){
   const cells=new Map<number,number>()
   const extent=Math.max(Math.abs(left),Math.abs(front),cell*257)
@@ -61,9 +64,9 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
   // the GPU. Include cells on both sides of a possible rounded boundary.
   const pad=.005+extent*1e-6
   let daytime=new Uint8Array(0)
-  const dense:{key:number,list:number[],d:number,priority:number}[]=[]
+  const dense:{key:number,list:ArrayLike<number>,d:number,priority:number}[]=[]
   bins.forEach((list,key)=>{
-    if(list.length<16||list.length>4096)return
+    if(!refinable(list.length))return
     if(!daytime.length){
       daytime=new Uint8Array(samples.length)
       for(let i=0;i<samples.length;i++){
