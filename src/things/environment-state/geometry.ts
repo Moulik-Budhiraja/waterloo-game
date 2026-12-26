@@ -1,4 +1,5 @@
-import {Box3,Matrix4,Mesh,InstancedMesh,Vector3,type Object3D,type BufferAttribute} from 'three'
+import {Grid} from '../../geo.ts'
+import {Box3,Matrix4,Mesh,InstancedMesh,Vector3,type Object3D,type BufferAttribute,type InterleavedBufferAttribute} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Room} from '../../room.ts'
 import type {Terrain} from '../../terrain.ts'
@@ -8,84 +9,135 @@ import {ground,type Point,type Site} from './local.ts'
 
 export type World={terrain:Terrain,groups:Set<Object3D>,grass:Object3D}
 export const worlds=new WeakMap<object,World>()
-const cell=(n:number)=>Math.floor(n/4)
-const key=(x:number,z:number)=>x*100000+z
-type Patch={bounds:Box3,cells?:Map<number,number[]>,stamp:string}
-function stamp(m:Mesh){
-  return [m.geometry.id,(m.geometry.attributes.position as BufferAttribute)?.version,m.geometry.index?.version,
-    m instanceof InstancedMesh?m.instanceMatrix.version:0,m instanceof InstancedMesh?m.count:0,...m.matrixWorld.elements].join(',')
-}
-// Compact world-space triangles per horizontal cell. Build a mesh's cells only
-// on its first contact, so distant terrain never needs a second full copy.
-function index(m:Mesh){
-  const cells=new Map<number,number[]>(),g=m.geometry,pos=g.attributes.position
+// Keep one integer per triangle reference, shared with the drawing geometry.
+// A height bound answers most outdoor queries without touching any vertices.
+function index(mesh:Mesh,bounds:Box3){
+  const geometry=mesh.geometry,position=geometry.attributes.position,ix=geometry.index
+  const {start,count}=geometry.drawRange,end=Math.min(ix?.count??position.count,start+count)
+  const perInstance=Math.max(0,Math.floor((end-start)/3))
+  const {min,max}=bounds
+  const spacing=Math.max(4,(max.x-min.x)/128,(max.z-min.z)/128)
+  const cell=(n:number)=>Math.floor(n/spacing)
+  const left=cell(min.x),front=cell(min.z)
+  const cols=cell(max.x)-left+1,rows=cell(max.z)-front+1
+  const size=cols*rows,top=new Float64Array(size).fill(-Infinity)
+  const offsets=new Uint32Array(size+1)
   const a=new Vector3(),b=new Vector3(),c=new Vector3(),matrix=new Matrix4()
-  const glass=+(Array.isArray(m.material)?m.material.every(v=>v.transparent):m.material.transparent)
-  const end=Math.min(g.index?.count??pos.count,g.drawRange.start+g.drawRange.count)
-  function vertex(v:Vector3,i:number){v.fromBufferAttribute(pos,g.index?g.index.getX(i):i).applyMatrix4(matrix)}
-  for(let n=0;n<(m instanceof InstancedMesh?m.count:1);n++){
-    if(m instanceof InstancedMesh){m.getMatrixAt(n,matrix);matrix.premultiply(m.matrixWorld)}
-    else matrix.copy(m.matrixWorld)
-    for(let i=g.drawRange.start;i+2<end;i+=3){
-      vertex(a,i);vertex(b,i+1);vertex(c,i+2)
-      const u=b.x-a.x,v=b.z-a.z,w=c.x-a.x,t=c.z-a.z,det=u*t-v*w
+  const instances=mesh instanceof InstancedMesh?mesh.count:1
+  const transforms:Matrix4[]=[]
+  function vertex(v:Vector3,i:number){
+    v.fromBufferAttribute(position,ix?ix.getX(i):i).applyMatrix4(matrix)
+  }
+  function face(i:number){vertex(a,i);vertex(b,i+1);vertex(c,i+2)}
+  // Store the cell rectangle temporarily, so the second pass can fill
+  // contiguous spans without transforming any vertex twice.
+  const rectangles=new Uint32Array(instances*perInstance)
+  for(let n=0;n<instances;n++){
+    if(mesh instanceof InstancedMesh){mesh.getMatrixAt(n,matrix);matrix.premultiply(mesh.matrixWorld)}
+    else matrix.copy(mesh.matrixWorld)
+    transforms.push(matrix.clone())
+    for(let j=0;j<perInstance;j++){
+      face(start+3*j)
+      const det=(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x)
       if(Math.abs(det)<1e-9)continue
-      const X=cell(Math.max(a.x,b.x,c.x)),Z=cell(Math.max(a.z,b.z,c.z))
-      for(let x=cell(Math.min(a.x,b.x,c.x));x<=X;x++)for(let z=cell(Math.min(a.z,b.z,c.z));z<=Z;z++){
-        const k=key(x,z)
-        let list=cells.get(k)
-        if(!list)cells.set(k,list=[])
-        list.push(a.x,a.z,a.y,t/det,-w/det,-v/det,u/det,b.y-a.y,c.y-a.y,glass)
+      const x0=cell(Math.min(a.x,b.x,c.x))-left,x1=cell(Math.max(a.x,b.x,c.x))-left
+      const z0=cell(Math.min(a.z,b.z,c.z))-front,z1=cell(Math.max(a.z,b.z,c.z))-front
+      // One-based final column reserves zero for a vertical or degenerate face.
+      rectangles[n*perInstance+j]=x0|((x1+1)<<8)|(z0<<16)|(z1<<24)
+      const y=Math.max(a.y,b.y,c.y)
+      for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<=z*cols+x1;k++){
+        top[k]=Math.max(top[k],y)
+        offsets[k+1]++
       }
     }
   }
-  return cells
+  for(let i=1;i<=size;i++)offsets[i]+=offsets[i-1]
+  const ids=new Uint32Array(offsets[size]),cursor=offsets.slice()
+  for(let i=0;i<rectangles.length;i++){
+    const rect=rectangles[i]
+    if(!rect)continue
+    const x0=rect&255,endX=(rect>>>8)&255,z0=(rect>>>16)&255,z1=rect>>>24
+    for(let z=z0;z<=z1;z++)for(let k=z*cols+x0;k<z*cols+endX;k++)ids[cursor[k]++]=i
+  }
+  // Include the edge tolerance of the barycentric test in height rejection.
+  const slack=(max.y-min.y)*2e-8+1e-8
+  return (x:number,y:number,z:number)=>{
+    const col=cell(x)-left,row=cell(z)-front
+    if(col<0||col>=cols||row<0||row>=rows)return false
+    const k=row*cols+col
+    if(top[k]+slack<=y)return false
+    let previous=-1
+    for(let i=offsets[k];i<offsets[k+1];i++){
+      const id=ids[i],n=Math.floor(id/perInstance)
+      if(n!==previous){matrix.copy(transforms[n]);previous=n}
+      face(start+3*(id-n*perInstance))
+      const u=b.x-a.x,v=b.z-a.z,w=c.x-a.x,t=c.z-a.z,det=u*t-v*w
+      const dx=x-a.x,dz=z-a.z
+      const r=dx*(t/det)+dz*(-w/det),s=dx*(-v/det)+dz*(u/det)
+      if(r< -1e-8||s< -1e-8||r+s>1.00000001)continue
+      if(a.y+r*(b.y-a.y)+s*(c.y-a.y)>y)return true
+    }
+    return false
+  }
+}
+
+type Patch={
+  bounds:Box3,hit?:ReturnType<typeof index>,matrix:Matrix4,mesh:Mesh,
+  position:BufferAttribute|InterleavedBufferAttribute,version:number,indices:BufferAttribute|null,order?:number,
+  poses?:BufferAttribute,instances:number,count:number,start:number,length:number,glass:boolean,seen:number
 }
 export function roofs(groups:Set<Object3D>,ignore?:Object3D){
-  const meshes=new Map<Mesh,Patch>()
-  let revision=0
+  const meshes=new Map<Mesh,Patch>(),regions=new Grid<Patch>(32)
+  let revision=0,cycle=0
+  const d=96/448
+  function visit(m:Object3D){
+    if(m===ignore||!(m instanceof Mesh)||!m.geometry.attributes.position)return
+    const p=meshes.get(m),g=m.geometry,position=g.attributes.position
+    const version='data' in position?position.data.version:position.version
+    const poses=m instanceof InstancedMesh?m.instanceMatrix:undefined
+    const instances=poses?.version??0,count=m instanceof InstancedMesh?m.count:1
+    const glass=Array.isArray(m.material)?m.material.every(v=>v.transparent):m.material.transparent
+    if(p&&p.position===position&&p.version===version&&p.indices===g.index&&p.order===g.index?.version&&
+      p.start===g.drawRange.start&&p.length===g.drawRange.count&&p.poses===poses&&p.instances===instances&&p.count===count&&
+      p.glass===glass&&p.matrix.equals(m.matrixWorld)){p.seen=cycle;return}
+    const source=m instanceof InstancedMesh?m:g
+    if(poses&&(!p||p.position!==position||version!==p.version))g.computeBoundingBox()
+    source.computeBoundingBox()
+    meshes.set(m,{mesh:m,bounds:source.boundingBox!.clone().applyMatrix4(m.matrixWorld),matrix:m.matrixWorld.clone(),
+      position,version,indices:g.index,order:g.index?.version,poses,instances,count,glass,
+      start:g.drawRange.start,length:g.drawRange.count,seen:cycle})
+    revision++
+  }
   function sync(){
-    const seen=new Set<Mesh>()
+    const before=revision
+    cycle++
     for(const root of groups){
       root.updateWorldMatrix(true,true)
-      root.traverse(m=>{
-        if(m===ignore||!(m instanceof Mesh)||!m.geometry.attributes.position)return
-        seen.add(m)
-        const id=stamp(m)
-        if(meshes.get(m)?.stamp===id)return
-        const source=m instanceof InstancedMesh?m:m.geometry
-        source.computeBoundingBox()
-        meshes.set(m,{bounds:source.boundingBox!.clone().applyMatrix4(m.matrixWorld),stamp:id})
-        revision++
-      })
+      root.traverse(visit)
     }
-    for(const m of meshes.keys())if(!seen.has(m)){meshes.delete(m);revision++}
+    for(const [m,p] of meshes)if(p.seen!==cycle){meshes.delete(m);revision++}
+    if(revision!==before){
+      regions.cells.clear()
+      for(const p of meshes.values()){
+        const {min,max}=p.bounds
+        regions.addBox(p,[min.x,min.z,max.x,max.z],d)
+      }
+    }
     return revision
   }
   function sample({x,y,z}:Point){
-    const d=96/448
-    const nearby:Map<number,number[]>[]=[]
-    for(const [m,p] of meshes){
-      const {min,max}=p.bounds
-      if(max.y<=y+.35||x+d<min.x||x-d>max.x||z+d<min.z||z-d>max.z)continue
-      nearby.push(p.cells??=index(m))
-    }
-    function hit(x:number,z:number){
-      let top=-Infinity,opaque=false
-      for(const cells of nearby){
-        const row=cells.get(key(cell(x),cell(z)))
-        if(!row)continue
-        for(let i=0;i<row.length;i+=10){
-          const dx=x-row[i],dz=z-row[i+1]
-          const u=dx*row[i+3]+dz*row[i+4],v=dx*row[i+5]+dz*row[i+6]
-          if(u< -1e-8||v< -1e-8||u+v>1.00000001)continue
-          const h=row[i+2]+u*row[i+7]+v*row[i+8]
-          if(h<=y+.35)continue
-          top=Math.max(top,h)
-          if(!row[i+9])opaque=true
+    const candidates=regions.at(x,z)
+    function hit(px:number,pz:number){
+      let clear=0
+      if(candidates)for(const p of candidates){
+        const {min,max}=p.bounds
+        if(max.y<=y+.35||x+d<min.x||x-d>max.x||z+d<min.z||z-d>max.z)continue
+        if((p.hit??=index(p.mesh,p.bounds))(px,y+.35,pz)){
+          if(!p.glass)return 2
+          clear=1
         }
       }
-      return top===-Infinity?0:opaque?2:1
+      return clear
     }
     const centre=hit(x,z)
     if(centre)for(const a of [-d,d])for(const b of [-d,d]){
@@ -93,7 +145,7 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     }
     return {exposure:'open' as const,clearSky:true}
   }
-  return {sync,sample,evict(){for(const p of meshes.values())p.cells=undefined},stop(){meshes.clear()}}
+  return {sync,sample,evict(){for(const p of meshes.values())p.hit=undefined},stop(){meshes.clear();regions.cells.clear()}}
 }
 export function roomPoint(p:Point,r?:Room):Point{
   if(!r)return {x:p.x,y:p.y,z:p.z}
