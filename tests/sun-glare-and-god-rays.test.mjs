@@ -68,3 +68,41 @@ test('timeout, stale completion, duplicate subscriptions and stop',async()=>{
   off();off();life.stop();life.stop();life.start()
   assert.equal(count,0);assert.equal(disposed,2);assert.equal(callback,null)
 })
+
+test('shaft coverage excludes partial, displaced and lunar shadow maps',async()=>{
+  const {OrthographicCamera}=await import('three')
+  const {covers}=await import('../src/things/sun-glare-and-god-rays/casters.ts')
+  const c=new OrthographicCamera(-42,42,42,-42,.5,245)
+  const eye=new Vector3(164.31,8,-369.23)
+  const light=new Vector3(.912492,.204102,-.354544).normalize()
+  c.position.copy(eye).addScaledVector(light,116)
+  c.lookAt(eye)
+  c.updateMatrixWorld()
+  assert(covers(c,eye,light))
+  assert(!covers(c,eye,light.clone().negate()))
+  assert(!covers(c,eye.clone().add(new Vector3(0,14,0)),light))
+  assert(!covers(c,eye.clone().addScaledVector(light,100),light))
+  c.left=-28
+  assert(!covers(c,eye,light))
+})
+
+test('avenue elevated observer reuses the visible shadow frustum until tilted out of bounds',async()=>{
+  const {OrthographicCamera}=await import('three')
+  const {covers}=await import('../src/things/sun-glare-and-god-rays/casters.ts')
+  const sun=[-.791792,.098589,.602782]
+  const c=camera(),light=new Vector3(...sun).normalize()
+  c.position.set(410.23,32,-207.55)
+  const map=new OrthographicCamera(-42,42,42,-42,.5,245)
+  const target=new Vector3(410,8,-208)
+  map.position.copy(target).addScaledVector(light,116)
+  map.lookAt(target)
+  map.updateMatrixWorld()
+  function contained(){
+    c.updateMatrixWorld()
+    const view=optics(c.matrixWorldInverse,c.projectionMatrix,sun,white)
+    return covers(map,view.eye,view.light,view)
+  }
+  assert(contained())
+  c.rotation.x+=.2
+  assert(!contained())
+})

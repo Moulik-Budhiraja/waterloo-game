@@ -1,0 +1,141 @@
+import {solarPath} from '../sky-and-atmosphere/shader.ts'
+import {bankShader} from '../fog-and-mist/column.ts'
+
+export type Column={end:number,albedo:number,pane:number,neighbours:number[],centre:number,U:number}
+
+// Borrow the dome's optical coefficients and residual grid. The aperture
+// already contains cloud opacity, but a shaft has its own sun path even
+// when no part of the disc projects into the frame.
+export const column=`
+#include <packing>
+${solarPath}
+${bankShader}
+uniform highp sampler2D depth,casters,skyTex,sheets;
+uniform mat4 inverseProjection,world,toCaster;
+uniform vec3 light;
+uniform vec2 wind,metre;
+uniform float time,replaceClouds,cloudiness,H;
+uniform bool march,forced,diagnostic,hasGlass;
+uniform int columnEdges;
+uniform vec4 columnWall[64];
+uniform vec2 columnFloor;
+float outside(vec3 eye,vec3 ray,float lengthM){
+  if(columnEdges==0)return 0.;
+  float t=lengthM;
+  if(abs(ray.y)>.00001)t=min(t,((ray.y>0.?columnFloor.y:columnFloor.x)-eye.y)/ray.y);
+  for(int i=0;i<columnEdges;i++){
+    vec4 wall=columnWall[i];
+    vec2 a=wall.xy-eye.xz,n=vec2(wall.w,-wall.z);
+    float det=dot(ray.xz,n);
+    if(abs(det)<1.e-8)continue;
+    float s=dot(a,n)/det,u=dot(a,vec2(ray.z,-ray.x))/det;
+    if(s>=0.&&u>=0.&&u<=1.)t=min(t,s);
+  }
+  return max(0.,t);
+}
+uniform vec4 pocket,adjacent;
+uniform float openCentre;
+uniform vec2 probe;
+varying vec3 direction,energy;
+varying float columnGain;
+
+vec2 cloudUV(vec3 r){
+  float bearing=dot(r.xz,r.xz)<1.e-12?0.:atan(r.z,r.x);
+  return vec2(bearing*.15915494+.5,asin(clamp(r.y,-.9999,.9999))*.31831+.5);
+}
+vec3 clouds(float speed,vec2 offset){
+  vec3 shift=speed*light.y*vec3(wind.x,0.,wind.y);
+  float t=fract(time/480.);
+  return mix(textureLod(skyTex,cloudUV(normalize(light-shift*t))+offset,0.).rgb,
+             textureLod(skyTex,cloudUV(normalize(light+shift*(1.-t)))+offset,0.).rgb,smoothstep(0.,1.,t));
+}
+float weather(){
+  if(forced)return pocket.w;
+  if(cloudiness<=.06||replaceClouds>.5)return 1.;
+  vec3 photo=clouds(.0576,vec2(0.));
+  float shape=smoothstep(.19,.64,photo.r+.06-photo.b*.09);
+  float blanket=smoothstep(.48,1.,cloudiness);
+  float density=mix(shape*smoothstep(.06,.51,cloudiness),.68+.39*clouds(.0336,vec2(.421,0.)).r+.26*shape,blanket);
+  return (1.-min(density,.994))*(1.-blanket);
+}
+float visibleAt(vec3 p,vec2 delta){
+  return step(p.z,unpackRGBAToDepth(textureLod(casters,p.xy+metre*delta,0.)));
+}
+float squareAt(vec3 p,vec2 delta){
+  return .25*(visibleAt(p,delta+vec2(.025,.025))+visibleAt(p,delta+vec2(.025,-.025))
+             +visibleAt(p,delta+vec2(-.025,.025))+visibleAt(p,delta-vec2(.025)));
+}
+vec2 visibility(vec3 p){
+  if(forced)return vec2(openCentre,dot(adjacent,vec4(.25)));
+  vec3 margin=vec3(.776*metre,0.);
+  if(any(lessThan(p,margin))||any(greaterThan(p,1.-margin)))return vec2(0.);
+  float s=squareAt(p,vec2(0.));
+  if(s==0.&&!diagnostic)return vec2(0.);
+  float n=.25*(squareAt(p,vec2(.75,0.))+squareAt(p,vec2(-.75,0.))
+               +squareAt(p,vec2(0.,.75))+squareAt(p,vec2(0.,-.75)));
+  return vec2(s,n);
+}
+float localPass(vec3 p){
+  if(bankStrength<=0.)return 1.;
+  vec2 span=bankSpan(p,light,0.,100000.);
+  float ds=(span.y-span.x)/clamp(ceil((span.y-span.x)/5.),1.,104.);
+  float tau=0.;
+  for(int j=0;j<104;j++){
+    float at=span.x+(float(j)+.5)*ds;
+    if(at>=span.y)break;
+    tau+=bankAt(p+light*at)*ds;
+  }
+  return exp(-tau);
+}
+vec3 incident(vec3 p){
+  if(forced)return vec3(1.);
+  vec3 t=sqrt(sunlightAt(max(p.y,0.),light.y));
+  return H*(.4*max(t.r,max(t.g,t.b))+.6*t)*localPass(p);
+}
+void main(){
+  vec2 uv=diagnostic?probe:gl_FragCoord.xy/vec2(textureSize(depth,0));
+  float z=textureLod(depth,uv,0.).r;
+  vec4 hit=inverseProjection*vec4(uv*2.-1.,2.*z-1.,1.);
+  vec3 ray=diagnostic?normalize(mat3(world)*hit.xyz):normalize(direction);
+  if(forced)ray=light;
+  float cosine=clamp(dot(ray,light),-1.,1.);
+  if(!diagnostic&&cosine<=.5)discard;
+  float d=degrees(atan(length(cross(ray,light)),cosine));
+  vec2 k=max(vec2(0.),1.-d/vec2(4.,16.));
+  vec3 lens=energy*dot(k*k,vec2(.65,.35));
+  float L=forced?pocket.x:(z>=1.?32.:min(32.,length(hit.xyz)/abs(hit.w)));
+  float ds=L/32.,pass=1.,cloud=weather();
+  vec3 sum=vec3(0.),eye=world[3].xyz;
+  float start=forced?0.:outside(eye,ray,L);
+  vec2 sheet=hasGlass?textureLod(sheets,uv,0.).ra:vec2(1.);
+  sheet.x*=32.;
+  vec3 origin=(toCaster*vec4(eye+.01*light,1.)).xyz;
+  vec3 slope=mat3(toCaster)*ray;
+  vec4 record=vec4(0.);
+  if(march&&L>0.&&(diagnostic||cloud>0.)){
+    for(int i=0;i<32;i++){
+      float a=max(start,float(i)*ds),b=float(i+1)*ds;
+      if(forced){a=max(a,4.);b=min(b,8.);}
+      if(b<=a)continue;
+      float at=.5*(a+b);
+      vec3 p=eye+ray*at;
+      vec2 mask=visibility(origin+slope*at);
+      float h=max(0.,p.y);
+      float mol=airR.g*exp(-h/8000.),dust=airM*exp(-h/1200.);
+      float fog=bankStrength>0.?bankAt(p):0.;
+      float ext=forced?-log(.875)/4.:mol+dust+fog;
+      float albedo=forced?pocket.y:(mol+.9*dust+.98*fog)/max(ext,1.e-20);
+      float tau=max(0.,b-a)*ext;
+      float w=pass*(tau<.001?tau*(1.-.5*tau):1.-exp(-tau));
+      pass=max(0.,pass-w);
+      float contrast=max(0.,mask.x-mask.y);
+      float pane=forced?pocket.z:mix(sheet.y,1.,clamp((sheet.x-a)/(b-a),0.,1.));
+      if(contrast>0.&&w>0.)sum+=incident(p)*(w*albedo*contrast*pane);
+      if(diagnostic&&i==int(gl_FragCoord.x))record=vec4(w,mask,L);
+    }
+  }
+  float angular=max(0.,1.-d/60.);
+  vec3 shaft=.45*angular*angular*clamp(8.*cloud*sum,0.,1.);
+  gl_FragColor=diagnostic?(gl_FragCoord.y<1.?record:vec4(shaft,d)):vec4(lens+shaft*columnGain,0.);
+}
+`
