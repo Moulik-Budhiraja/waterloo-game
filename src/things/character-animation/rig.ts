@@ -119,11 +119,15 @@ export function subscribeBody(h:Body,listener:(event:Marker)=>void){
   if(h.released)throw Error('released')
   h.listeners.add(listener);return ()=>h.listeners.delete(listener)
 }
-export function sampleBody(h:Body,time:number){
+export function sampleBody(h:Body,time:number,includeRoot=false){
   if(h.released||!Number.isFinite(time))throw Error('invalid sample')
-  h.model.updateWorldMatrix(true,true)
-  const pose=Object.fromEntries(Object.entries(h.bones).map(([name,b])=>[name,b.matrixWorld.clone()]))
-  pose.Actor=(h.root??h.model).matrixWorld.clone()
+  // A physics commit moves the actor and any props outside the skinned model.
+  const root=includeRoot?h.root:undefined
+  root?.updateWorldMatrix(true,true)
+  if(!root||root!==h.model&&root!==h.model.parent)h.model.updateWorldMatrix(true,true)
+  const pose:Pose={}
+  for(const name in h.bones)pose[name]=new Matrix4().copy(h.bones[name].matrixWorld)
+  pose.Actor=new Matrix4().copy((h.root??h.model).matrixWorld)
   const last=h.history.at(-1)
   if(last&&time<last.time)h.history.length=0
   if(last?.time===time)h.history.pop()
