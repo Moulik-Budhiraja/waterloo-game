@@ -1,6 +1,6 @@
 import {Matrix4 as M,Quaternion as Q,Vector3 as V} from 'three'
 import {attachments,revoke,smoothWeight} from './layers.ts'
-import {sampleBody,type Body,type Pose} from './rig.ts'
+import {recordPhysics,type Body,type Pose} from './rig.ts'
 
 export type Token={id:string}
 export type Frame={actor:string,generation:number,time:number,world:Record<string,readonly number[]>}
@@ -13,7 +13,7 @@ export type Candidate={
 }
 type Local={p:V,q:Q,s:V}
 type Locals=Record<string,Local>
-type Transfer={body:Body,token:Token,frame:Frame,locals:Locals,stage?:Stage,committed?:Record<string,number[]>,
+type Transfer={body:Body,token:Token,frame:Pick<Frame,'time'|'world'>,locals:Locals,stage?:Stage,
   recovery?:{candidate:Candidate,start:Locals,end:Locals,duration:number}}
 const pending=new WeakMap<Body,Transfer>(),active=new WeakMap<Body,Transfer>()
 const requests=new WeakMap<Token,Transfer>(),used=new WeakSet<Token>()
@@ -33,15 +33,24 @@ function freezeFrame(h:Body,time:number,pose:Pose):Frame{
   return Object.freeze({actor:h.id,generation:h.generation,time,
     world:Object.freeze(entries(Object.keys(pose),n=>Object.freeze(pose[n].toArray())))})
 }
-type Stage={names:string[],world:Pose,m:M,check:M,armature:M,locals:Locals}
+type Joint={name:string,world:M,inverse?:M,parent?:M}
+type Stage={names:string[],joints:Joint[],m:M,check:M,armature:M,locals:Locals}
 function staging(h:Body):Stage{
-  return {names:['Actor',...Object.keys(h.bones)],world:{},m:new M(),check:new M(),armature:new M(),locals:{}}
+  const names=['Actor',...Object.keys(h.bones)]
+  const byName=entries<Joint>(names,name=>({name,world:new M()}))
+  const joints=names.map(n=>byName[n])
+  // Siblings share one inverse of their parent's world transform.
+  for(const joint of joints){
+    const parent=byName[h.description.parents[joint.name]]
+    if(parent)joint.parent=parent.inverse??=new M()
+  }
+  return {names,joints,m:new M(),check:new M(),armature:new M(),locals:{}}
 }
 function localize(h:Body,f:Frame,stage?:Stage){
   if(!f||f.actor!==h.id||f.generation!==h.generation||!Number.isFinite(f.time)||!f.world)return
-  const {names,world,m,check,armature,locals}=stage??staging(h)
-  for(let i=0;i<names.length;i++){
-    const n=names[i],row=f.world[n],entry=world[n]??=new M()
+  const {joints,m,check,armature,locals}=stage??staging(h)
+  for(let i=0;i<joints.length;i++){
+    const {name,world:entry,inverse}=joints[i],row=f.world[name]
     if(row?.length!==16)return
     // V8 boxes the numbers if the solver loop also reads the frozen
     // takeover arrays. Keep those copies separate and validate both.
@@ -49,6 +58,7 @@ function localize(h:Body,f:Frame,stage?:Stage){
       for(let j=0;j<16;j++)entry.elements[j]=row[j]
     }else entry.fromArray(row)
     if(!valid(entry))return
+    if(inverse)inverse.copy(entry).invert()
   }
   const root=h.root??h.model,adapter=h.bones.Root.parent!
   // On a new physics sample the whole subtree will be updated after the
@@ -58,12 +68,14 @@ function localize(h:Body,f:Frame,stage?:Stage){
   else root.updateWorldMatrix(true,true)
   // Keep the armature's fixed export transform, including any model adapter.
   armature.copy(root.matrixWorld).invert().multiply(adapter.matrixWorld)
-  for(let i=0;i<names.length;i++){
-    const n=names[i]
-    if(n==='Actor')root.parent?m.copy(root.parent.matrixWorld):m.identity()
-    else if(n==='Root')m.copy(world.Actor).multiply(armature)
-    else m.copy(world[h.description.parents[n]])
-    m.invert().multiply(world[n])
+  for(let i=0;i<joints.length;i++){
+    const {name:n,world,parent}=joints[i]
+    if(parent)m.multiplyMatrices(parent,world)
+    else{
+      if(n==='Actor')root.parent?m.copy(root.parent.matrixWorld):m.identity()
+      else m.copy(joints[0].world).multiply(armature)
+      m.invert().multiply(world)
+    }
     const {p,q,s}=locals[n]??={p:new V(),q:new Q(),s:new V()}
     m.decompose(p,q,s);q.normalize()
     if(!representable(m,check,p,q,s)){
@@ -159,20 +171,31 @@ export function acceptPhysics(token:Token,frame:Frame|null){
   publish(a,'takeover',frame.time)
   return true
 }
+// Only duplicate checks, recovery and resync events need the frame as
+// separate columns. Keep those independent of the public history matrices.
+class RecordedFrame{
+  time:number
+  private names:readonly string[]
+  private rows:readonly number[]
+  private columns?:Frame['world']
+  constructor(time:number,names:string[],rows:number[]){
+    this.time=time;this.names=names;this.rows=rows
+  }
+  get world(){
+    if(this.columns)return this.columns
+    const world:Frame['world']={}
+    for(let i=1;i<this.names.length;i++)world[this.names[i]]=this.rows.slice(i*16,i*16+16)
+    world.Actor=this.rows.slice(0,16)
+    return this.columns=world
+  }
+}
 function commit(a:Transfer,locals:Locals,time:number,stage?:Stage){
   // Preserve the start of a recovery even when the next sample is invalid.
   if(stage)stage.locals=a.locals===a.recovery?.start?{}:a.locals
   a.locals=locals
   apply(a.body,locals)
-  const pose=sampleBody(a.body,time,true)
-  // Keep the duplicate-frame check independent of mutable history and of
-  // the immutable takeover frame held by the caller.
-  const world=a.committed??={}
-  for(const n in pose){
-    const dst=world[n]??=[],src=pose[n].elements
-    for(let i=0;i<16;i++)dst[i]=src[i]
-  }
-  a.frame={actor:a.body.id,generation:a.body.generation,time,world}
+  const names=stage?.names??['Actor',...Object.keys(a.body.bones)]
+  a.frame=new RecordedFrame(time,names,recordPhysics(a.body,time,names))
 }
 export function supplyPhysics(token:Token,frame:Frame){
   const a=requests.get(token)
@@ -182,7 +205,10 @@ export function supplyPhysics(token:Token,frame:Frame){
   const stage=a.stage??=staging(a.body)
   const locals=localize(a.body,frame,same?undefined:stage)
   if(!locals)return invalid(a)
-  if(same)return Object.keys(a.frame.world).every(n=>a.frame.world[n].every((v,i)=>v===frame.world[n][i]))
+  if(same){
+    const world=a.frame.world
+    return Object.keys(world).every(n=>world[n].every((v,i)=>v===frame.world[n][i]))
+  }
   commit(a,locals,frame.time,stage)
   return true
 }

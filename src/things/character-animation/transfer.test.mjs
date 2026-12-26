@@ -123,6 +123,29 @@ test('floor veto, shutdown during marked return and clean release',async()=>{
   assert(!supplyPhysics(next,{...snap,time:1}))
   assert(!h.controlled)
 })
+
+test('a retained history sample can first be read after the rig moves and is released',async()=>{
+  const {h,root,token,pool}=await bind()
+  sampleBody(h,0)
+  const initial=requestPhysics(h,token,0)
+  assert(acceptPhysics(token,initial))
+  const next=translated(initial,1,2,.4,-.7)
+  assert(supplyPhysics(token,next))
+  const saved=h.history.at(-1)
+  const expected=Object.fromEntries(Object.entries(h.bones).map(([name,b])=>[name,b.matrixWorld.clone()]))
+  expected.Actor=root.matrixWorld.clone()
+  next.world.Head.fill(0)
+  for(let i=2;i<=4;i++)assert(supplyPhysics(token,translated(initial,i,-i,.1*i,i)))
+  assert(!h.history.includes(saved))
+  pool.releaseBody(h)
+  assert.deepEqual(Object.keys(saved),['time','pose','breath'])
+  const pose=saved.pose
+  assert.deepEqual(Object.keys(pose),Object.keys(expected))
+  assert.deepEqual(pose,expected)
+  assert.equal(saved.pose,pose)
+  pose.Head.elements[12]++
+  assert.equal(saved.pose.Head.elements[12],expected.Head.elements[12]+1)
+})
 test('a marked rise keeps its last planted pose across an invalid track sample',async()=>{
   const {h,root,token,events}=await bind()
   sampleBody(h,0)
