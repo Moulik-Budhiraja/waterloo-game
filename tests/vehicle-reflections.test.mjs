@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Motors} from '../src/motors.ts'
-import {reflectedPeople,reflectedProps} from '../src/vehicle-reflections.ts'
+import {carriedBy,reflectedPeople,reflectedProps} from '../src/vehicle-reflections.ts'
 import {Bone,BoxGeometry,CubeCamera,Group,Mesh,Scene,Vector3,WebGLCoordinateSystem,WebGLCubeRenderTarget} from 'three'
 
 function street(){
@@ -258,6 +258,54 @@ test('a moving bicycle redraws the helmet through the outer two metres on the ph
   group.position.z=-30;bike.position.copy(group.position)
   assert.deepEqual(draw(50),[0])
   assert.deepEqual(draw(51),[])
+})
+
+test('a stationary rider can put on and return a helmet before boarding',()=>{
+  const {draw,person}=crossing(128)
+  const helmet=new Group()
+  helmet.name='PlayerHelmet'
+  helmet.visible=false
+  person.bones.Head.add(helmet)
+  assert.equal(draw().length,6)
+  for(const worn of [true,false]){
+    assert.deepEqual(draw(),[])
+    helmet.visible=worn
+    assert.deepEqual(draw(),[5])
+  }
+})
+
+test('the bag and walker cross the reflection boundary as one silhouette',()=>{
+  const {person,scene,group,draw,cube,renderer}=crossing(128)
+  const bag=new Mesh(new BoxGeometry(.45,.4,.25))
+  reflectedProps.add(bag);carriedBy.set(bag,person)
+  scene.add(bag)
+  const move=i=>{
+    group.position.set(277.9-257.45,0,-248.825+246.19-i*1.25/60)
+    bag.position.copy(group.position).add(new Vector3(-.45,.8,-.1))
+  }
+  const render=renderer.render
+  let rect
+  renderer.render=function(...args){
+    if(cube.renderTarget.scissorTest&&this.getActiveCubeFace()===0)rect=cube.renderTarget.viewport.clone()
+    render.apply(this,args)
+  }
+  move(0)
+  assert.equal(draw().length,6)
+  for(let i=1;i<=49;++i){
+    move(i);rect=undefined
+    assert.deepEqual(draw(i),[0])
+    const {x,y,z,w}=rect
+    for(const point of [group.position.clone(),group.position.clone().add(new Vector3(0,1.9,0)),bag.position.clone()]){
+      const p=point.project(cube.children[0])
+      assert(x<=(p.x+1)*64&&x+z>=(p.x+1)*64&&y<=(p.y+1)*64&&y+w>=(p.y+1)*64)
+    }
+  }
+  group.position.set(22.55,0,0);bag.position.set(22.1,.8,0)
+  assert.deepEqual(draw(50),[0])
+  bag.position.z+=.1
+  assert.deepEqual(draw(51),[])
+  carriedBy.delete(bag)
+  assert.deepEqual(draw(52),[0])
 })
 
 test('scene-level carried objects update both faces, including release, removal and reuse',()=>{

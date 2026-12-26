@@ -1,4 +1,4 @@
-import {reflectedProps} from './vehicle-reflections.ts'
+import {carriedBy,reflectedProps} from './vehicle-reflections.ts'
 import {smooth,wrap} from "./geo.ts"
 import {Vector3,MeshStandardMaterial,type Mesh,type Quaternion,type Scene} from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
@@ -84,9 +84,11 @@ export class Satchels {
     const e=crowd.encounters,t=p.elapsed,m=this.move
     this.onDraw?.(t)
     const held:typeof this.last=new Map()
-    const show=(pos:Vector3,yaw:number)=>{
+    const show=(pos:Vector3,yaw:number,carrier?:Person)=>{
       const bag=this.next()
       if(bag.parent!==scene){scene.add(bag);reflectedProps.add(bag)}
+      if(carrier)carriedBy.set(bag,carrier)
+      else carriedBy.delete(bag)
       bag.position.copy(pos)
       bag.rotation.set(0,yaw,0)
       return bag
@@ -179,7 +181,7 @@ export class Satchels {
       }
       this.air.delete(id)
       held.set(id,{pos,yaw,time:t,velocity,spin})
-      const mesh=show(pos,yaw)
+      const mesh=show(pos,yaw,person)
       if(adopted)mesh.quaternion.copy(adopted.rotation)
     }
     for(const r of crowd.selected){
@@ -233,7 +235,10 @@ export class Satchels {
     }
     if(e.carrying!==undefined&&!this.falling?.(e.carrying)&&!driving&&hand)hold(e.carrying,avatar,hand,weight)
     this.last=held
-    for(let i=this.count;i<this.pool.length;i++)this.pool[i].visible=false
+    for(let i=this.count;i<this.pool.length;i++){
+      this.pool[i].visible=false
+      carriedBy.delete(this.pool[i])
+    }
     return result
   }
 }
