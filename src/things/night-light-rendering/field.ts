@@ -211,21 +211,50 @@ function link(w:Obstacle,p:Source['position'],r:number,mobile:boolean,barriers:M
 export class Neighbourhoods {
   private rows=new Map<string,Neighbours>()
   private generation=0
-  clear(){this.rows.clear()}
+  private seen=new WeakMap<Obstacle,number>()
+  private visit=0
+  clear(){this.rows.clear();this.seen=new WeakMap();this.visit=0}
   begin(){this.generation++}
   end(){
     this.rows.forEach((value,id)=>{if(value.generation!==this.generation)this.rows.delete(id)})
+  }
+  // A blocker can occupy several cells. Keep its first encounter in the
+  // same order as Grid.around. Separate visits preserve repeats across
+  // different grids. A weak key cannot hold a removed barrier in memory.
+  private append(grid:Grid<Obstacle>,p:Source['position'],range:number,near:Obstacle[],optics?:Optics,radius?:number){
+    const {size,cells}=grid,{x,z}=p,visit=++this.visit,seen=this.seen
+    const right=Math.floor((x+range)/size),back=Math.floor((z+range)/size),front=Math.floor((z-range)/size)
+    for(let i=Math.floor((x-range)/size);i<=right;i++)for(let j=front;j<=back;j++){
+      const row=cells.get(i*16384+j)
+      if(!row)continue
+      for(let k=0;k<row.length;k++){
+        const w=row[k]
+        if(seen.get(w)===visit)continue
+        seen.set(w,visit)
+        if(radius===undefined||distSq(x,z,w.a,w.b)<=(radius+w.r+3)**2)near.push(optics?.wall(w)??w)
+      }
+    }
+  }
+  // The four samples of a moving window share a fixture id. Each keeps
+  // its exact search box and the original floor-first ordering.
+  exact(p:Source['position'],r:number,enabled:boolean,physics:Physics,optics?:Optics){
+    const near:Obstacle[]=[]
+    if(optics)this.append(optics.slabs,p,r,near)
+    if(enabled){
+      this.append(physics.walls.grid,p,r,near,optics)
+      this.append(physics.headers.grid,p,r,near,optics)
+      this.append(physics.outdoor.grid,p,r,near,optics)
+    }
+    return near
   }
   candidates(id:string,p:Source['position'],r:number,physics:Physics,optics?:Optics){
     let row=this.rows.get(id)
     if(!row||row.r!==r||Math.abs(p.x-row.x)>2||Math.abs(p.z-row.z)>2){
       const near:Obstacle[]=[]
-      for(const b of [physics.walls,physics.headers,physics.outdoor]){
-        for(const w of new Set(b.grid.around(p.x,p.z,r+2))){
-          if(distSq(p.x,p.z,w.a,w.b)<=(r+w.r+3)**2)near.push(optics?.wall(w)??w)
-        }
-      }
-      if(optics)for(const w of new Set(optics.slabs.around(p.x,p.z,r+2)))near.push(w)
+      this.append(physics.walls.grid,p,r+2,near,optics,r)
+      this.append(physics.headers.grid,p,r+2,near,optics,r)
+      this.append(physics.outdoor.grid,p,r+2,near,optics,r)
+      if(optics)this.append(optics.slabs,p,r+2,near)
       row={x:p.x,z:p.z,r,near,generation:this.generation}
       this.rows.set(id,row)
     }
@@ -276,6 +305,9 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
           const near=cache.candidates(s.key,p,r,physics,optics)
           for(let i=0;i<near.length;i++)link(near[i],p,r,!!moving,barriers,references,beam)
         }
+      }else if(local&&moving&&physics&&cache){
+        const near=cache.exact(p,r,s.enabled,physics,optics)
+        for(let i=0;i<near.length;i++)link(near[i],p,r,true,barriers,references,beam)
       }else{
         if(optics&&local){
           if(floors){
