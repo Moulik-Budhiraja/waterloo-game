@@ -1,6 +1,7 @@
 import {observerDraw} from './things/third-person-camera/observer.ts'
 import {reflectionMasks} from './things/ground-surfaces/reflections.ts'
 import {clipSurfaces} from './things/level-of-detail/clip.ts'
+import {depthBatch} from './things/level-of-detail/depth.ts'
 import {bindInstances} from './things/level-of-detail/instances.ts'
 import {bindFurniture} from './things/level-of-detail/furnishings.ts'
 import {fleetViews} from './things/level-of-detail/fleet.ts'
@@ -252,6 +253,7 @@ async function start(){
   const motors=new Motors(site.cars,vehicles,mobile,ground)
   bindInstances(renderer,scene,camera,[...fleetViews(motors),...plantViews(woods,grass.mesh)])
   bindFurniture(renderer,scene,rooms.group,camera,sun)
+  depthBatch(renderer,scene,camera,gfx.walls,[arch.group,site.group])
   const masks=reflectionMasks(renderer,terrain,motors.sky)
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver){scene.add(silver);lake(gfx,silver)}
