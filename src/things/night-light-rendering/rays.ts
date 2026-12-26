@@ -9,6 +9,56 @@ import type {Focus} from './cells.ts'
 const sides=4,slopes=8,rows=4*sides*slopes
 const band=(s:number)=>Math.max(0,Math.min(7,Math.floor(s*4+4)))
 type Sample={p:Source['position'],start:number,count:number}
+function wedges(w:Obstacle,p:Source['position'],extent:number,local:number,masks:Uint32Array,counts:Int16Array){
+  const px=p.x,py=p.y,pz=p.z
+  let length=0
+  const slab=!!w.slab
+  const word=(local>>>5)*(rows+1),bit=1<<(local&31)
+  const x=w.a[0]-px,z=w.a[1]-pz,X=w.b[0]-px,Z=w.b[1]-pz
+  // Expand to cover rounding in texture storage, ray subtraction,
+  // division and bin selection. A floor uses its whole bounding box.
+  const pad=.002+.000001*Math.max(extent,Math.abs(x),Math.abs(z),Math.abs(X),Math.abs(Z),Math.abs(w.base),Math.abs(w.top))
+  const r=w.r+pad,lo=w.base-py-pad,hi=w.top-py+pad
+  for(let f=0;f<4;f++){
+    const sign=f%2?-1:1
+    const a=sign*(f<2?x:z),b=sign*(f<2?X:Z),u=f<2?z:x,v=f<2?Z:X
+    if(Math.max(a,b)< -r)continue
+    for(let col=0;col<sides;col++){
+      const left=col*.5-1,right=left+.5
+      let near=0,far=Math.max(a,b)+r
+      if(!slab){
+        // Clip the centre segment against the wedge's two sides.
+        // Moving each plane out by the radius contains the capsule.
+        const l=r*Math.sqrt(1+left*left),h=r*Math.sqrt(1+right*right)
+        const al=u-a*left+l,bl=v-b*left+l,ah=right*a-u+h,bh=right*b-v+h
+        if(al<0&&bl<0||ah<0&&bh<0)continue
+        const t0=Math.max(al<0?al/(al-bl):0,ah<0?ah/(ah-bh):0)
+        const t1=Math.min(bl<0?al/(al-bl):1,bh<0?ah/(ah-bh):1)
+        if(t1<t0)continue
+        const d0=a+(b-a)*t0,d1=a+(b-a)*t1
+        near=Math.max(0,Math.min(d0,d1)-r)
+        far=Math.max(d0,d1)+r
+      }else{
+        near=Math.max(0,Math.min(a,b)-r)
+        if(Math.max(u,v)+r<Math.min(left*near,left*far)||Math.min(u,v)-r>Math.max(right*near,right*far))continue
+      }
+      if(far<=0)continue
+      const first=lo<=0&&near===0?0:band(lo/(lo<0?near:far))
+      const last=hi>=0&&near===0?7:band(hi/(hi>0?near:far))
+      const begin=(f*sides+col)*slopes
+      if(first>last)continue
+      // Toggle only the ends. Adjacent spans of the same obstacle
+      // cancel at their common boundary, including across wedges.
+      masks[word+begin+first]^=bit
+      masks[word+begin+last+1]^=bit
+      counts[begin+first]++
+      counts[begin+last+1]--
+      length+=last+1-first
+    }
+  }
+  return length
+}
+
 export function directions(samples:Sample[],barriers:Map<Obstacle,number>,references:number[],walls:number,base:number,limit:number,
   focus?:Focus){
   const offsets=new Map<number,number>()
@@ -41,54 +91,10 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
     const words=(count+31)>>>5
     masks.fill(0,0,(rows+1)*words)
     counts.fill(0)
-    const px=p.x,py=p.y,pz=p.z
     for(let j=start;j<start+count;j++){
       const ref=references[j],id=ref<0?~ref:ref,k=(ref<0?-1:1)*(walls+2*id)
-      const w=shapes[id],slab=!!w.slab
-      const local=j-start,word=(local>>>5)*(rows+1),bit=1<<(local&31)
-      keys[local]=k
-      const x=w.a[0]-px,z=w.a[1]-pz,X=w.b[0]-px,Z=w.b[1]-pz
-      // Expand to cover rounding in texture storage, ray subtraction,
-      // division and bin selection. A floor uses its whole bounding box.
-      const pad=.002+.000001*Math.max(extent,Math.abs(x),Math.abs(z),Math.abs(X),Math.abs(Z),Math.abs(w.base),Math.abs(w.top))
-      const r=w.r+pad,lo=w.base-py-pad,hi=w.top-py+pad
-      for(let f=0;f<4;f++){
-        const sign=f%2?-1:1
-        const a=sign*(f<2?x:z),b=sign*(f<2?X:Z),u=f<2?z:x,v=f<2?Z:X
-        if(Math.max(a,b)< -r)continue
-        for(let col=0;col<sides;col++){
-          const left=col*.5-1,right=left+.5
-          let near=0,far=Math.max(a,b)+r
-          if(!slab){
-            // Clip the centre segment against the wedge's two sides.
-            // Moving each plane out by the radius contains the capsule.
-            const l=r*Math.sqrt(1+left*left),h=r*Math.sqrt(1+right*right)
-            const al=u-a*left+l,bl=v-b*left+l,ah=right*a-u+h,bh=right*b-v+h
-            if(al<0&&bl<0||ah<0&&bh<0)continue
-            const t0=Math.max(al<0?al/(al-bl):0,ah<0?ah/(ah-bh):0)
-            const t1=Math.min(bl<0?al/(al-bl):1,bh<0?ah/(ah-bh):1)
-            if(t1<t0)continue
-            const d0=a+(b-a)*t0,d1=a+(b-a)*t1
-            near=Math.max(0,Math.min(d0,d1)-r)
-            far=Math.max(d0,d1)+r
-          }else{
-            near=Math.max(0,Math.min(a,b)-r)
-            if(Math.max(u,v)+r<Math.min(left*near,left*far)||Math.min(u,v)-r>Math.max(right*near,right*far))continue
-          }
-          if(far<=0)continue
-          const first=lo<=0&&near===0?0:band(lo/(lo<0?near:far))
-          const last=hi>=0&&near===0?7:band(hi/(hi>0?near:far))
-          const begin=(f*sides+col)*slopes
-          if(first>last)continue
-          // Toggle only the ends. Adjacent spans of the same obstacle
-          // cancel at their common boundary, including across wedges.
-          masks[word+begin+first]^=bit
-          masks[word+begin+last+1]^=bit
-          counts[begin+first]++
-          counts[begin+last+1]--
-          length+=last+1-first
-        }
-      }
+      keys[j-start]=k
+      length+=wedges(shapes[id],p,extent,j-start,masks,counts)
     }
     let size=0
     for(let j=0;j<rows;j++){
@@ -163,6 +169,28 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
   return {offsets,data:data.subarray(0,used)}
 }
 
+// Keep one compiled inner loop across the repeated district surveys.
+function mark(data:Float32Array,bounds:Uint8Array,walls:number,i:number,n:number,dense:boolean){
+  const x=data[i],y=data[i+1],z=data[i+2]
+  const magnitude=Math.max(Math.abs(x),Math.abs(y),Math.abs(z))
+  // Allow for float32 interpolation and the radius addition at either
+  // endpoint. A zero code leaves the original intersection test in charge.
+  const pad=.01+magnitude*.000002
+  for(let k=Math.abs(data[i+13]),end=k+n;k<end;k++){
+    const address=data[k],wall=Math.abs(address),p=4*wall
+    const a=data[p]-x,b=data[p+1]-z,c=data[p+2]-x,d=data[p+3]-z
+    // A negative address tests only height. For ordinary walls, expand
+    // the same box as nightMask by its radius before rounding down.
+    const horizontal=address<0||data[p+6]>1e5?0:
+      Math.max(Math.min(a,c),-Math.max(a,c),Math.min(b,d),-Math.max(b,d))-data[p+6]
+    const vertical=Math.max(data[p+4]-y,y-data[p+5])
+    const step=Math.min(31,Math.floor(4*(Math.max(horizontal,vertical)-pad)))
+    const code=step>0&&wall<262144&&magnitude<=1e5?step+(vertical>horizontal?32:0):0
+    if(dense)bounds[(wall-walls)>>1]=code
+    else data[k]=address+(address<0?-code:code)/64
+  }
+}
+
 // A signed blocker address below 2^18 has six spare fractional bits in
 // float32. Store a lower bound on horizontal or vertical reach in quarter
 // metres. The integer part remains the original signed texel address.
@@ -177,33 +205,13 @@ export function indexReach(data:Float32Array,samples:number,walls:number,count:n
   const bounds=scratch.byteLength>=seen.byteLength+count?
     new Uint8Array(scratch.buffer,seen.byteLength,count):new Uint8Array(rays.offsets.size?count:0)
   let visit=0
-  function mark(i:number,n:number,dense:boolean){
-    const x=data[i],y=data[i+1],z=data[i+2]
-    const magnitude=Math.max(Math.abs(x),Math.abs(y),Math.abs(z))
-    // Allow for float32 interpolation and the radius addition at either
-    // endpoint. A zero code leaves the original intersection test in charge.
-    const pad=.01+magnitude*.000002
-    for(let k=Math.abs(data[i+13]),end=k+n;k<end;k++){
-      const address=data[k],wall=Math.abs(address),p=4*wall
-      const a=data[p]-x,b=data[p+1]-z,c=data[p+2]-x,d=data[p+3]-z
-      // A negative address tests only height. For ordinary walls, expand
-      // the same box as nightMask by its radius before rounding down.
-      const horizontal=address<0||data[p+6]>1e5?0:
-        Math.max(Math.min(a,c),-Math.max(a,c),Math.min(b,d),-Math.max(b,d))-data[p+6]
-      const vertical=Math.max(data[p+4]-y,y-data[p+5])
-      const step=Math.min(31,Math.floor(4*(Math.max(horizontal,vertical)-pad)))
-      const code=step>0&&wall<262144&&magnitude<=1e5?step+(vertical>horizontal?32:0):0
-      if(dense)bounds[(wall-walls)>>1]=code
-      else data[k]=address+(address<0?-code:code)/64
-    }
-  }
   // Leave singletons and the coarse backups of indexed lights intact.
-  for(let i=0;i<samples*16;i+=16)if(data[i+14]>1)mark(i,data[i+14],false)
+  for(let i=0;i<samples*16;i+=16)if(data[i+14]>1)mark(data,bounds,walls,i,data[i+14],false)
   // Visit in publication order. References to a row before this header
   // are shared with earlier lamps. Keep only a bound valid for all of them.
   rays.offsets.forEach((start,i)=>{
     visit++
-    mark(16*i,data[start-1],true)
+    mark(data,bounds,walls,16*i,data[start-1],true)
     for(let j=0;j<rows;j++){
       const row=data[start+j]
       if(!row||seen[row-first]===visit)continue

@@ -7,6 +7,50 @@ import type {Source} from './photometry.ts'
 type Spot={s:Source,p:Source['position']}
 export type Focus={x:number,z:number}
 const rise=4,lensRadius=5
+type Tile={ox:number,oz:number,across:number,stride:number,bottom:number}
+function markSpans(tile:Tile,samples:Spot[],list:number[],daytime:Uint8Array,pad:number,
+  counts:Int32Array,spans:Uint16Array,remaining:number){
+  const {ox,oz,across,stride,bottom}=tile,layer=across*across
+  let span=0
+  for(let i=0;i<list.length;i++){
+    const k=list[i],{p,s}=samples[k/4],r=Math.max(lensRadius,reach(s))+pad
+    const add=1+(daytime[k/4]<<16)
+    const cx=p.x-ox,cz=p.z-oz
+    const xmin=Math.max(0,Math.floor((cx-r)/stride)),xmax=Math.min(across-1,Math.floor((cx+r)/stride))
+    const zmin=Math.max(0,Math.floor((cz-r)/stride)),zmax=Math.min(across-1,Math.floor((cz+r)/stride))
+    const low=Math.floor((p.y-r)/rise),high=Math.floor((p.y+r)/rise),rr=r*r
+    for(let z=zmin;z<=zmax;z++){
+      const dz=Math.max(0,z*stride-cz,cz-(z+1)*stride),zz=dz*dz
+      for(let x=xmin;x<=xmax;x++){
+        const dx=Math.max(0,x*stride-cx,cx-(x+1)*stride),xx=dx*dx
+        if(xx>rr-zz)continue
+        // A sphere reaches consecutive storeys in each column. Trim
+        // both ends with the original distance test, in the same order
+        // of operations even at a rounded boundary.
+        let a=low,b=high
+        while(a<=b){
+          const dy=Math.max(0,a*rise-p.y,p.y-(a+1)*rise)
+          if(xx<=rr-dy*dy-zz)break
+          a++
+        }
+        while(b>a){
+          const dy=Math.max(0,b*rise-p.y,p.y-(b+1)*rise)
+          if(xx<=rr-dy*dy-zz)break
+          b--
+        }
+        if(b<a)continue
+        const first=(a-bottom)*layer+z*across+x,end=(b+1-bottom)*layer+z*across+x
+        counts[first]+=add
+        counts[end]-=add
+        spans[span++]=i;spans[span++]=first;spans[span++]=end
+        remaining-=b-a+1
+        if(remaining<0)return -1
+      }
+    }
+  }
+  return span
+}
+
 export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,front:number,nx:number,cell:number,
     start:number,limit:number,focus?:Focus){
   const cells=new Map<number,number>()
@@ -42,7 +86,7 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
   // The extra storey marks the end of spans through the top of the tile.
   const counts=new Int32Array(65*16),full=new Uint32Array(64*16),lit=new Uint32Array(64*16)
   let spans=new Uint16Array(0)
-  candidate:for(const {key,list,d} of dense){
+  for(const {key,list,d} of dense){
     const across=d<=1600?4:2,stride=cell/across
     if(start+used+64>=limit)break
     let bottom=Infinity,top=-Infinity
@@ -60,43 +104,8 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
     const capacity=3*layer*list.length
     if(capacity>spans.length)spans=new Uint16Array(Math.min(3*16*4096,Math.max(capacity,2*spans.length)))
     counts.fill(0,0,n+layer)
-    let span=0,remaining=(limit-start-required)*4
-    for(let i=0;i<list.length;i++){
-      const k=list[i],{p,s}=samples[k/4],r=Math.max(lensRadius,reach(s))+pad
-      const add=1+(daytime[k/4]<<16)
-      const cx=p.x-ox,cz=p.z-oz
-      const xmin=Math.max(0,Math.floor((cx-r)/stride)),xmax=Math.min(across-1,Math.floor((cx+r)/stride))
-      const zmin=Math.max(0,Math.floor((cz-r)/stride)),zmax=Math.min(across-1,Math.floor((cz+r)/stride))
-      const low=Math.floor((p.y-r)/rise),high=Math.floor((p.y+r)/rise),rr=r*r
-      for(let z=zmin;z<=zmax;z++){
-        const dz=Math.max(0,z*stride-cz,cz-(z+1)*stride),zz=dz*dz
-        for(let x=xmin;x<=xmax;x++){
-          const dx=Math.max(0,x*stride-cx,cx-(x+1)*stride),xx=dx*dx
-          if(xx>rr-zz)continue
-          // A sphere reaches consecutive storeys in each column. Trim
-          // both ends with the original distance test, in the same order
-          // of operations even at a rounded boundary.
-          let a=low,b=high
-          while(a<=b){
-            const dy=Math.max(0,a*rise-p.y,p.y-(a+1)*rise)
-            if(xx<=rr-dy*dy-zz)break
-            a++
-          }
-          while(b>a){
-            const dy=Math.max(0,b*rise-p.y,p.y-(b+1)*rise)
-            if(xx<=rr-dy*dy-zz)break
-            b--
-          }
-          if(b<a)continue
-          const first=(a-bottom)*layer+z*across+x,end=(b+1-bottom)*layer+z*across+x
-          counts[first]+=add
-          counts[end]-=add
-          spans[span++]=i;spans[span++]=first;spans[span++]=end
-          remaining-=b-a+1
-          if(remaining<0)continue candidate
-        }
-      }
-    }
+    const span=markSpans({ox,oz,across,stride,bottom},samples,list,daytime,pad,counts,spans,(limit-start-required)*4)
+    if(span<0)continue
     // Sum the starts and ends in each column to size all lists before
     // publishing the tile, including the padding on each list.
     for(let j=0;j<n;j++){

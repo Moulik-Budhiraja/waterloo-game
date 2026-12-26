@@ -34,7 +34,9 @@ export function falling(seeds:ArrayLike<number>,observer?:Observer){
     const ox=offset[j]+=dx,oz=offset[j+1]+=dz
     data[i]=ox>=-21.5&&ox<21.5?ox:wrap(ox,-21.5,43)
     data[i+1]=oz>=-21.5&&oz<21.5?oz:wrap(oz,-21.5,43)
-    maxStep=Math.max(maxStep,dx*dx+dz*dz)
+    // Avoid boxing an unchanged maximum for every drop. Let Math.max propagate NaN.
+    const d2=dx*dx+dz*dz
+    if(!(d2<=maxStep))maxStep=Math.max(maxStep,d2)
   }
   // An empty volume between fronts, or a pin, has the same velocity at
   // every height. Preserve the previous velocity on entry to the volume.
