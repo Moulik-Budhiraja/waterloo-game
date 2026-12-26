@@ -66,8 +66,8 @@ export async function costs(page,c,triangles){
     await page.evaluate(()=>walk.snowQA.mute(true))
     const b=await page.evaluate(draw,opts)
     await page.evaluate(()=>walk.snowQA.mute(false))
-    assert.equal(a.calls-b.calls,1)
-    assert.equal(a.triangles-b.triangles,triangles)
+    assert.equal(a.calls-b.calls,view.id==='flight'?0:1)
+    assert.equal(a.triangles-b.triangles,view.id==='flight'?0:triangles)
     pairs.push([a,b])
   }
   return pairs

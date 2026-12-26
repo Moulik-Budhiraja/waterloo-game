@@ -1,3 +1,4 @@
+import {lamp,lighting,manifest,column,checkColumn,compare} from './coverage.mjs'
 import {profiles,recovery,costs} from './probes.mjs'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -10,7 +11,8 @@ import {select} from '../capture-harness/schema.mjs'
 import {prime,settle,boundary,draw} from '../../../src/things/capture-harness/browser.mjs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 
-assert.equal(process.argv[2],'1')
+assert(['1','2'].includes(process.argv[2]))
+const second=process.argv[2]==='2'
 const out=resolve(process.argv[3])
 assert(out!==process.cwd()&&!out.startsWith(process.cwd()+sep))
 mkdirSync(out)
@@ -18,18 +20,21 @@ const near=(a,b,t=.0001)=>assert(Math.abs(a-b)<=t,a+' != '+b)
 const Q=[[46.24,44.16,.644,.19],[46.24,11.4864,53.16],[0,.5]]
 const E=[[165.0124,-371.311,1.4,.16],[169.0124,13.002,-366.311],[.59,.47]]
 const G=[[379.68,-977.52,.456,-.15],[400,75,-936],[.456,.84]]
-const presets={F:[Q,'Snow','snow',.25,-6,3000],W:[E,'Snow','snow',4,-1,1200],
+const presets={N:[Q,'Snow','snow',4,-1,1200],F:[Q,'Snow','snow',.25,-6,3000],W:[E,'Snow','snow',4,-1,1200],
   B:[G,'Snow','snow',4,-6,350],D:[Q,'Overcast','none',0,-6,3000],R:[Q,'Rain','rain',1,5,4000]}
-function setup(id){
+function setup(id,on){
   const [[pose,at,angles],sky,precipitation,rateMmH,celsius,visibilityM]=presets[id]
   const c=select('design/specs/capture-harness.md','quad')
-  const when='2026-01-16T12:00:00-05:00',instant=Date.parse(when)
+  const when=id==='N'?'2026-01-16T20:00:00-05:00':'2026-01-16T12:00:00-05:00',instant=Date.parse(when)
   const global={sky,precipitation,rateMmH,celsius,visibilityM,cloud:1,snowDepthM:0,wetness:0,storm:false}
   const wind={source:'report',base:id==='B'?[4.4,8.98]:[0,0],pulse:{origin:pose.slice(0,2),startMs:instant,amplitude:0}}
   c.wait.push('environment-state/published','wind-field/published','snowfall-rendering/bound')
+  if(id==='N')c.wait.push('night-light-rendering/applied')
+  const cameras=[{id:'close',type:'player'},{id:'wide',type:'fixed',at,angles}]
+  if(second&&id==='B')cameras.push({id:'flight',type:'fixed',at:[400,160,-936],angles:[.456,1.32]})
   return Object.assign(c,{when,sky,pose,ticks:2,seed:17,inputs:[],stills:[0],level:'ground',video:false,
-    fixtures:{'game-clock':{instant},'environment-state':{global},'wind-field':wind,'snowfall-rendering':id},
-    cameras:[{id:'close',type:'player'},{id:'wide',type:'fixed',at,angles}]})
+    fixtures:{'game-clock':{instant},'environment-state':{global},'wind-field':wind,'snowfall-rendering':id,
+      ...(id==='N'?{'night-light-rendering':{switches:{[lamp]:on}}}:{})},cameras})
 }
 // Keep the harness's region, observer, actor and camera calculations. Unrelated
 // adapters may not support serialization, so read the affected services directly.
@@ -60,6 +65,7 @@ async function render(page,view,label,mute=false){
     }
   },mute)
   const result=await page.evaluate(draw,{view,tick:0,control:true})
+  const air=second?await page.evaluate(column):null
   const {png,trace}=await page.evaluate(()=>{
     walk.render=previousRender
     walk.snowQA.mute(false)
@@ -67,26 +73,32 @@ async function render(page,view,label,mute=false){
   })
   const data=Buffer.from(png,'base64')
   writeFileSync(join(out,label+'.png'),data)
-  if(label==='F-0-close'||label==='F-0-wide'){
+  if(/^[FN]-0-(close|wide)$/.test(label)){
     const canvas=createCanvas(960,540)
     canvas.getContext('2d').drawImage(await loadImage(data),0,0)
     writeFileSync(join(out,label+'.jpg'),canvas.toBuffer('image/jpeg',96))
   }
-  return {...result,instances:trace.instances}
+  return {...result,column:air,instances:trace.instances}
 }
 async function check(page,name,c){
   const start=await page.evaluate(settle,c)
   await page.evaluate(async()=>{await walk.skyQA.settled();await __take.drain()
     walk.atmosphere.view(walk.renderer,walk.chase.camera,true)})
-  // The tower occlusion atlas may still be baking after the network
+  // The occlusion atlas may still be baking after the network
   // drain. Let it commit before freezing the first shadow comparison.
-  if(name==='B')await page.evaluate(()=>capture.ready(['ambient-light-and-occlusion/applied']))
+  if(second||name==='B')await page.evaluate(()=>capture.ready(['ambient-light-and-occlusion/applied']))
   const result={start,frames:[]}
   const save=()=>writeFileSync(join(out,name+'.json'),JSON.stringify(result,null,2))
   try{await page.evaluate(()=>{capture.observe(0)})}catch(e){result.aggregate=e.message}
   await page.evaluate(snapshot,{views:c.cameras,tick:0})
   for(const view of c.cameras)await page.evaluate(draw,{view,tick:0,control:true})
   await page.evaluate(async()=>{await walk.skyQA.settled();await __take.drain()})
+  if(second&&name==='F')result.manifest=await manifest(page)
+  if(name.startsWith('N')){
+    result.lamp=await page.evaluate(id=>walk.snowQA.lamp(id),lamp)
+    save()
+    lighting(result.lamp,name!=='Noff')
+  }
   let actors,player,cameras
   for(const ms of ['D','R'].includes(name)?[0]:[0,500,1000]){
     await page.evaluate(ms=>walk.snowQA.stepTo(ms),ms)
@@ -111,12 +123,18 @@ async function check(page,name,c){
         if(!ms&&!reversed)await page.evaluate(draw,{view,tick:0,control:true})
         const sample=await render(page,view,label)
         f.views.push(sample)
-        if(!ms&&!reversed&&['F','W'].includes(name)){
+        if(second&&!['D','R'].includes(name)){
+          assert(f.trace.lighting)
+          checkColumn(sample.column,c.fixtures['environment-state'].global.visibilityM)
+          sample.detail=await compare(page,view)
+        }
+        if(!ms&&!reversed&&(['F','W'].includes(name)||second&&['N','B'].includes(name))){
           const muted=await render(page,view,label+'-mute',true)
           sample.muted=muted
           save()
-          assert.equal(sample.calls-muted.calls,1)
-          assert.equal(sample.triangles-muted.triangles,name==='F'?4650:37200)
+          if(second)assert.deepEqual(sample.column,muted.column)
+          assert.equal(sample.calls-muted.calls,view.id==='flight'?0:1)
+          assert.equal(sample.triangles-muted.triangles,view.id==='flight'?0:name==='F'?4650:37200)
         }
       }
       save()
@@ -126,6 +144,27 @@ async function check(page,name,c){
     console.log(name,ms,'captured')
   }
   validate(name,result)
+  if(second&&['F','N','B'].includes(name)){
+    await page.evaluate(name=>{walk.snowQA.reset(name);walk.snowQA.stop();walk.snowQA.restart()},name)
+    if(name==='F'){
+      result.loss=await page.evaluate(()=>{
+        const q=walk.snowQA,states=[q.trace()]
+        for(const stage of ['loss','restore','restore','late']){
+          q.fault(stage)
+          states.push(q.trace())
+        }
+        return states
+      })
+      const [before,lost,restored,again,late]=result.loss
+      assert(!lost.reading.ready&&restored.reading.ready)
+      assert.equal(restored.generation,before.generation+1)
+      assert.deepEqual(restored,again)
+      assert.deepEqual(again,late)
+      assert.deepEqual(restored.receipts,before.receipts)
+    }
+    result.restart=await costs(page,c,name==='F'?4650:37200)
+    save()
+  }
   if(name==='W'){
     await page.evaluate(()=>{
       walk.snowQA.reset('W')
@@ -184,7 +223,7 @@ async function run(root,name){
       '--disable-accelerated-2d-canvas','--disable-gpu-rasterization',...process.platform==='darwin'?['--use-angle=metal']:[]]})
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,locale:'en-CA',
       timezoneId:'America/Toronto',reducedMotion:'reduce'})
-    const c=setup(name==='F2'?'F':name)
+    const c=setup(name[0],name!=='Noff')
     page.on('pageerror',e=>errors.push(String(e)))
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(c.when),report:null}}))
@@ -216,11 +255,17 @@ async function run(root,name){
 }
 await withViewBuild(out,async root=>{
   const cases=process.argv.slice(4)
-  let first
+  let first,night
   const failures=[]
-  for(const name of cases.length?cases:['F','W','B','D','R','F2']){
+  for(const name of cases.length?cases:['F','W','B','D','R','F2',...second?['N','Noff','N2']:[]]){
     try{
       const result=await run(root,name)
+      if(name.startsWith('N')){
+        const history=result.frames.map(({trace:t})=>[
+          t.receipts.map(({point,offset,velocity})=>({point,offset,velocity})),t.snowpack,t.reading.M])
+        night??=history
+        assert.deepEqual(history,night)
+      }
       if(name==='F')first=result
       if(name==='F2'&&first)assert.deepEqual(result.frames[0].trace.receipts,first.frames[0].trace.receipts)
     }catch(error){failures.push(error);console.error(name,error.message)}

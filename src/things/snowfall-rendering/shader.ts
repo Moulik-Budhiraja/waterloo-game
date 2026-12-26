@@ -11,8 +11,8 @@ float snowFade(float d,float y,float eye){
   return smoothstep(.8,2.,d)*(1.-smoothstep(14.,21.,d))*
     smoothstep(-8.,-6.5,y)*(1.-smoothstep(13.5,15.,y))*(1.-smoothstep(112.,160.,eye));
 }
-vec3 snowColour(float night){
-  return mix(vec3(.834,.914,.977),vec3(.045,.062,.090),night);
+vec3 snowColour(float night,vec3 light){
+  return mix(vec3(.834,.914,.977),vec3(.045,.062,.090),night)+.8*night*(light/(1.+light));
 }
 `
 export const contour=`
@@ -27,6 +27,7 @@ const shared=`
 uniform float snowCount;
 varying vec3 snowWorld;
 varying vec3 snowShape;
+varying vec3 snowLight;
 `
 export const maxEdges=96
 const rooms=`
@@ -47,12 +48,16 @@ bool indoors(vec3 p){
 }
 `
 const vertex=`
+  snowLight=vec3(0.);
   snowWorld=pos;
   snowShape=vec3(0.);
   if(snowCount>0.){
     float weight=clamp(snowCount-float(gl_InstanceID),0.,1.);
     strength=weight*snowpack*(.42+.42*id)*snowFade(d,pos.y-cameraPosition.y,cameraPosition.y);
     if(pos.y<floorY||strength<=0.||indoors(pos))strength=0.;
+    #ifdef NIGHT_LIGHTS
+      if(strength>0.&&twilight>0.)snowLight=nightIrradiance(pos,vec3(0.));
+    #endif
     float r=snowRadius(id,d,snowTemperature,length(vel.xz)/.415);
     vel.xz+=vec2(.7866*cos(time*1.38+id*100.),-.5529*sin(time*.97+seeds.y*50.));
     vec2 velocity=(viewMatrix*vec4(vel,0.)).xy;
@@ -71,7 +76,7 @@ const fragment=`
     if(strength<=0.||snowWorld.y<roofAt(snowWorld.xz)+.05)discard;
     float area=.25*(snowTap(st+dx+dy,snowShape.xy,snowShape.z)+snowTap(st+dx-dy,snowShape.xy,snowShape.z)
       +snowTap(st-dx+dy,snowShape.xy,snowShape.z)+snowTap(st-dx-dy,snowShape.xy,snowShape.z));
-    gl_FragColor=vec4(snowColour(twilight),strength*area);
+    gl_FragColor=vec4(snowColour(twilight,snowLight),strength*area);
   }
 `
 export function extend(s:Parameters<Material['onBeforeCompile']>[0]){

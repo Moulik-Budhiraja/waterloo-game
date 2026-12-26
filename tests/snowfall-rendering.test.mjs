@@ -50,11 +50,11 @@ test('wind owner supplies hidden seed zero and repeated phase at 500 ms',()=>{
   near(c.x-a.x,-.463016);near(c.y-a.y,-.720916);near(c.z-a.z,.376366)
 })
 test('effective edges, owner ordering, removal, local overrides and stale handles',()=>{
-  let revision=0,rateMmH=0,notify
-  const env={current:()=>({revision,rateMmH,precipitation:'snow',origins:{}}),
+  let revision=0,rateMmH=0,notify,instant=0,preview=false
+  const env={current:()=>({instant,revision,rateMmH,precipitation:rateMmH?'snow':'none',origins:{}}),
     at:({exposure})=>({...env.current(),exposure})}
   const weather={current:()=>({natural:{}}),subscribe(_,fn){notify=fn;return ()=>{notify=null}}}
-  const {service:s,stop}=publish(env,weather,{sample:()=>({wind:[1,2]})},()=>true)
+  const {service:s,stop}=publish(env,weather,{sample:()=>({wind:[1,2]})},()=>true,()=>preview)
   const seen=[]
   let remove
   s.subscribe('error',()=>{remove();throw Error()})
@@ -63,11 +63,21 @@ test('effective edges, owner ordering, removal, local overrides and stale handle
     s.subscribe(id,(old,next)=>seen.push([id,old.active,next.active])))
   assert.equal(s.current(),s.current())
   assert(Object.isFrozen(s.current()))
-  rateMmH=.25;revision++;notify();notify()
+  preview=true
+  rateMmH=.25;revision++;notify()
+  preview=false
+  rateMmH=0;revision++;notify()
+  assert.deepEqual(seen,[])
+  rateMmH=.25;revision++;notify()
+  const onset=s.current()
+  instant=500;notify()
+  assert.equal(seen.length,3)
+  assert.equal(s.current(),onset)
   assert.equal(s.at({exposure:'inside'}).rateMmH,0)
   assert.equal(s.at({exposure:'unknown'}).reach,null)
   assert.equal(s.at({exposure:'open'}).reach,true)
-  rateMmH=0;revision++;notify()
+  instant=1000;rateMmH=0;revision++;notify()
+  near(onset.rateMmH*(s.current().instant-onset.instant)/3600000,.000069444,1e-9)
   for(const fn of off){fn();fn()}
   rateMmH=.25;revision++;notify()
   assert.equal(seen.length,6)
@@ -97,4 +107,81 @@ test('one reversible variant retains mobile rain, suppresses zero and flight, re
   for(precipitation of ['rain','icePellets'])assert.equal(draw(2),8300)
   b.release();b.release()
   assert.deepEqual([m.onBeforeCompile,m.customProgramCacheKey,drops.onBeforeRender,drops.onAfterRender],prior)
+})
+
+test('omnidirectional lamp response preserves coverage and attenuates before the shoulder',()=>{
+  const light=[3.569503,2.480805,1.399245]
+  const night=probe({twilight:1,light})
+  for(const [i,v] of [.669926,.632168,.556562].entries())near(night.colour[i],v)
+  near(night.alpha,probe().alpha)
+  assert.deepEqual(probe({light}).colour,probe().colour)
+  for(const [i,v] of [.4395,.488,.5335].entries())near(probe({twilight:.5,light:[1,1,1]}).colour[i],v+.2)
+  for(const light of [[0,1],[-1,0,0],[0,0,NaN],[Infinity,1,0]])assert.throws(()=>probe({light}),RangeError)
+})
+
+test('travel preview is private, rollback silent, interruption resumes and jump resets drift',async()=>{
+  const {transport}=await import('../src/things/wind-field/transport.ts')
+  const {bind:connect}=await import('../src/things/wind-field/motion.ts')
+  const {Vector3,InstancedBufferAttribute}=await import('three')
+  function emitter(){
+    const geometry=new InstancedBufferGeometry(),rng=random(41210071)
+    geometry.setAttribute('seeds',new InstancedBufferAttribute(Float32Array.from({length:152},()=>rng()),4))
+    return new Mesh(geometry,new ShaderMaterial({uniforms:{time:{value:0},snowpack:{value:1},strength:{value:0}}}))
+  }
+  function world(){
+    const gfx={time:{value:0}},camera={position:new Vector3()},drops=emitter(),plume=emitter()
+    plume.visible=false
+    transport(gfx,drops,plume)
+    let frame
+    const handle=connect(gfx,{current:()=>frame},()=>0,camera)
+    function step(t,instant,gap){
+      camera.position.set(...gap?[379.68,13.1136,-977.52]:[46.24,5.4864,44.16])
+      const m=gap?Math.hypot(4.4,8.98):0
+      frame={instant,m,steady:true,still:!gap,east:m?4.4/m:0,south:m?8.98/m:0,gain:()=>1,at:()=>frame}
+      handle.update(t)
+      return handle.receipts()
+    }
+    return {step,stop:handle.release}
+  }
+  const a=world(),b=world()
+  try{
+    const start=a.step(0,0,false)
+    b.step(0,86400000,true)
+    assert.deepEqual(a.step(0,0,false),start)
+    const arrival=a.step(0,86400000,true)
+    assert.deepEqual(arrival,b.step(0,86400000,true))
+    assert.deepEqual(arrival[0].offset,[0,0])
+    const pause=a.step(.5,86400500,true)
+    assert.deepEqual(a.step(.5,86400500,true),pause)
+    assert.deepEqual(a.step(1,86401000,true),b.step(1,86401000,true))
+    assert.deepEqual(a.step(1,172800000,false)[0].offset,[0,0])
+  }finally{a.stop();b.stop()}
+})
+
+test('the vertex receiver follows attachment and removal without changing shared uniforms',async()=>{
+  const {bindMaterials,uniforms}=await import('../src/things/night-light-rendering/material.ts')
+  const air={},geometry=new InstancedBufferGeometry()
+  geometry.attributes={seeds:{count:18600},fallingWind:{}}
+  const m=new ShaderMaterial({vertexShader:'// snowfall:vertex',fragmentShader:'// snowfall:fragment'})
+  const drops=new Mesh(geometry,m),first=uniforms(),next=uniforms()
+  const hook=bind({air,drops},{live:new Map()},{},{},1,assert.fail)
+  function program(){
+    const s={vertexShader:m.vertexShader,fragmentShader:m.fragmentShader,uniforms:{}}
+    m.onBeforeCompile(s,{})
+    return [m.customProgramCacheKey(),s.uniforms.nightData,s.vertexShader.includes('#define NIGHT_LIGHTS')]
+  }
+  const base=program()
+  assert.equal(base[2],false)
+  bindMaterials(air,first)
+  const lit=program()
+  assert.equal(lit[2],true)
+  assert.equal(lit[1],first.nightData)
+  assert.notEqual(lit[0],base[0])
+  bindMaterials(air,next)
+  assert.equal(program()[1],next.nightData)
+  assert.notEqual(program()[0],lit[0])
+  bindMaterials(air)
+  assert.equal(program()[2],false)
+  hook.release()
+  assert.deepEqual(m.uniforms,{})
 })

@@ -1,3 +1,5 @@
+import {Material} from 'three'
+import {receiver} from '../night-light-rendering/material.ts'
 import type {Atmosphere} from '../../atmosphere.ts'
 import type {Interiors} from '../../interiors.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
@@ -14,7 +16,13 @@ export function bind(scene:Atmosphere,rooms:Interiors,env:EnvironmentState,servi
   const walls=new Float32Array(4*maxEdges),levels=new Float32Array(3*maxEdges)
   const uniforms={snowWalls:{value:walls},snowLevels:{value:levels},snowEdges:{value:0},
     snowCount:{value:0},snowTemperature:{value:0}}
-  const state={mute:false,detail:'automatic',instances:0,draws:0}
+  // Use the night owner's vertex receiver on a disposable hook carrier.
+  // No GPU material is submitted for it. Disposing it unregisters just
+  // this binding, leaving the shared rain material and its hooks intact.
+  const light=new Material()
+  if(scene.air)receiver(scene.air,light,'spray')
+  let version=light.version
+  const state={lighting:false,mute:false,detail:'automatic',instances:0,draws:0}
   function volumes(){
     let n=0
     for(const room of rooms.live.values()){
@@ -36,15 +44,21 @@ export function bind(scene:Atmosphere,rooms:Interiors,env:EnvironmentState,servi
     compile.call(m,s,renderer)
     s.uniforms={...s.uniforms,...uniforms}
     extend(s)
+    light.onBeforeCompile(s,renderer)
+    state.lighting=!!s.uniforms.nightData
   }
   function cache(){
     m.onBeforeCompile=compile
-    try{return key.call(m)+'-snowfall-'+generation}finally{m.onBeforeCompile=variant}
+    try{return key.call(m)+'-snowfall-'+generation+'-'+light.version}finally{m.onBeforeCompile=variant}
   }
   let active=true,failed=false
   const prepare:typeof before=function(...args){
     before.apply(mesh,args)
     if(!active)return
+    if(version!==light.version){
+      version=light.version
+      m.needsUpdate=true
+    }
     const [renderer,,camera]=args,s=service.current()
     const snow=env.current().precipitation==='snow'
     const M=snow&&m.uniforms.snowpack.value>0?s.M:0
@@ -80,6 +94,7 @@ export function bind(scene:Atmosphere,rooms:Interiors,env:EnvironmentState,servi
   return {state,release(){
     if(!active)return
     active=false
+    light.dispose()
     if(mesh.onBeforeRender===prepare)mesh.onBeforeRender=before
     if(mesh.onAfterRender===finish)mesh.onAfterRender=after
     if(m.onBeforeCompile===variant)m.onBeforeCompile=compile

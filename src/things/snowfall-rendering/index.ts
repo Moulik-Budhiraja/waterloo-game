@@ -75,13 +75,14 @@ export type Snowfall=ReturnType<typeof publish>['service']
 
 type Input={family?:string,rate?:number,gain?:number,temperature?:number,speed?:number,index?:number,
   seed?:number[],position?:number[],eye?:number[],exposure?:string,roof?:number,map?:boolean,twilight?:number,
-  coverage?:number,time?:number,snowDepthM?:number}
+  light?:number[],coverage?:number,time?:number,snowDepthM?:number}
 export function probe(input:Input={}){
   requireValid(input&&typeof input==='object'&&Object.getPrototypeOf(input)===Object.prototype&&
     Object.keys(input).every(k=>['family','rate','gain','temperature','speed','index','seed','position','eye',
-      'exposure','roof','map','twilight','coverage','time','snowDepthM'].includes(k)))
+      'exposure','roof','map','twilight','coverage','light','time','snowDepthM'].includes(k)))
   const {family='snow',rate=.25,gain=1,temperature=-6,speed=0,index=0,seed=[0,0,0,.5],
-    position=[0,0,-10],eye=[0,0,0],exposure='open',roof=-36,map=true,twilight=0,coverage=1,time=0,snowDepthM=0}=input
+    position=[0,0,-10],eye=[0,0,0],exposure='open',roof=-36,map=true,twilight=0,light=[0,0,0],coverage=1,time=0,snowDepthM=0}=input
+  requireValid(Array.isArray(light)&&light.length===3&&Array.from(light).every(v=>Number.isFinite(v)&&v>=0))
   validate({precipitation:family,rateMmH:rate,celsius:temperature,wind:[speed,0],snowDepthM})
   requireValid([seed,position,eye].every((v,i)=>Array.isArray(v)&&v.length===(i?3:4)&&Array.from(v).every(Number.isFinite)))
   requireValid([gain,twilight,coverage,...seed].every(x=>x>=0&&x<=1&&Number.isFinite(x))&&
@@ -98,6 +99,6 @@ export function probe(input:Input={}){
   const vertical=smooth((y+8)/1.5)*smooth((15-y)/1.5)
   const exposed=map&&y+eye[1]>=roof+.05&&(exposure==='open'||exposure==='unknown')
   const alpha=exposed?coverage*weight*f.A*(.42+.42*u)*near*far*vertical*flight:0
-  const colour=[.834,.914,.977].map((v,i)=>v*(1-twilight)+twilight*[.045,.062,.09][i])
+  const colour=[.834,.914,.977].map((v,i)=>v*(1-twilight)+twilight*([.045,.062,.09][i]+.8*(light[i]/(1+light[i]))))
   return {...f,wrapped,weight,dry,wet,fine:B,radius,stretch,near,far,flight,vertical,exposed,alpha,colour,drift}
 }

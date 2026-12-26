@@ -8,6 +8,9 @@ import type {WeatherSystem} from '../weather-system/index.ts'
 import type {WindField} from '../wind-field/index.ts'
 import {windQA} from '../wind-field/thing.ts'
 import {publish,probe} from './index.ts'
+import type {Status} from '../sky-and-atmosphere/recovery.ts'
+import type {NightLights} from '../night-light-rendering/index.ts'
+import {detached} from '../night-light-rendering/fixture.ts'
 import {readback} from './readback.ts'
 import {bind} from './bind.ts'
 
@@ -20,13 +23,17 @@ export default {
   setup(ctx){
     const env=ctx.get<EnvironmentState>('environment-state'),weather=ctx.get<WeatherSystem>('weather-system')
     const wind=ctx.get<WindField>('wind-field'),scene=lightingScenes.get(ctx.city)
+    const sky=ctx.get<{subscribe:(fn:(s:Status)=>void)=>()=>void}>('sky-and-atmosphere')
+    let optical=false
+    if(sky)ctx.onCleanup(sky.subscribe(s=>{optical=s.mode!=='original'}))
+    const lights=ctx.get<NightLights>('night-light-rendering')
     const canvas=graphics.get(ctx.gfx)?.renderer.domElement
     let binding:ReturnType<typeof bind>|undefined,lost=false,enabled=true
     const errors:string[]=[]
     const clock=bridge(ctx.city)?.service,link=links.get(ctx.city)
     // The time slider projects a future instant before the clock commits.
     // Duty, scenario and recording clocks have their own accepted projections.
-    const run=publish(env,weather,wind,()=>!!binding,()=>!!clock&&!!link&&!link.qa&&!link.duty&&!link.scenario&&
+    const run=publish(env,weather,wind,()=>!!binding&&optical,()=>!!clock&&!!link&&!link.qa&&!link.duty&&!link.scenario&&
       link.weather.choice.minute!==undefined&&clock.now().instant!==env.current().instant)
     ctx.onCleanup(run.stop)
     function release(){binding?.release();binding=undefined}
@@ -45,8 +52,10 @@ export default {
         })
       }catch(error){errors.push(String(error))}
     }
-    canvas?.addEventListener('webglcontextlost',()=>{lost=true;release()},{signal:ctx.signal})
-    canvas?.addEventListener('webglcontextrestored',()=>{lost=false;attach()},{signal:ctx.signal})
+    function lose(){lost=true;release()}
+    function restore(){lost=false;attach()}
+    canvas?.addEventListener('webglcontextlost',lose,{signal:ctx.signal})
+    canvas?.addEventListener('webglcontextrestored',restore,{signal:ctx.signal})
     attach()
     const qa=windQA(ctx.city)
     if(scene&&qa&&links.get(ctx.city)?.qa&&['localhost','127.0.0.1'].includes(location.hostname)){
@@ -68,11 +77,29 @@ export default {
         const {seeds,fallingWind}=geometry.attributes
         const {snowpack,wetness,time}=material.uniforms
         return {reading:run.service.current(),preset,generation,elapsed,phase:time.value,snowpack:snowpack.value,
-          wetness:wetness.value,subscriptions:1,assets:0,errors:[...errors],instances:binding?.state.instances??0,
+          lighting:binding?.state.lighting??false,wetness:wetness.value,subscriptions:1,assets:0,errors:[...errors],instances:binding?.state.instances??0,
           draws:binding?.state.draws??0,seeds:seeds.count,bytes:[seeds.array.byteLength,fallingWind?.array.byteLength??0],
           receipts:qa!.trace().receipts.filter(r=>(r as {owner:string}).owner==='snowfall-rendering')}
       }
       const api={...run.service,trace,probe,
+        lamp(id:string){
+          ctx.signal.throwIfAborted()
+          const {sources,twilight}=lights.current()
+          const source=sources.find(s=>s.owner==='air'&&s.id===id)
+          requireValid(source)
+          const {x,y,z}=source.position
+          const take=(window as unknown as {__take:{seed:number}}).__take,seed=take.seed
+          try{
+            const samples=['open','wall','clear','range'].map(kind=>{
+              const position=kind==='range'?{x,y:y-source.rangeM,z}:{x:x+1,y:y-2,z}
+              const renderer=graphics.get(ctx.gfx)!.renderer
+              const light=detached(renderer,[source],{position,
+                layers:kind==='wall'||kind==='clear'?[{id:'panel',kind}]:[]})
+              return {kind,light,flake:readback(renderer,{twilight,light:light.shader,rate:4,temperature:-1})}
+            })
+            return {count:sources.length,twilight,candela:source.effectiveCandela,samples}
+          }finally{take.seed=seed}
+        },
         readback(input:Parameters<typeof readback>[1]){
           ctx.signal.throwIfAborted()
           const take=(window as unknown as {__take?:{seed:number}}).__take,seed=take?.seed
@@ -98,6 +125,13 @@ export default {
         fault(stage:string){
           ctx.signal.throwIfAborted()
           if(stage==='late'){late?.();return}
+          if(stage==='restore'){restore();return}
+          if(stage==='loss'){
+            const pending=generation
+            late=()=>{if(!lost&&generation===pending)release()}
+            lose()
+            return
+          }
           requireValid(stage==='attach')
           const token=generation
           late=()=>{if(token===generation)release()}
