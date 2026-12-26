@@ -167,7 +167,10 @@ test('land that is not loaded casts no shadow until it arrives',()=>{
     else assert.throws(()=>land.at(x,z),/Missing height query/)
   }
   const ctx={city:{},ground:land,physics:{},rooms:{live:new Map()},clock:{current:()=>({})}}
-  const {shadow}=geometry(ctx,{groups:new Set()}),p={x:250,y:0,z:100},low=[.96,.28,0]
+  const {shadow,site}=geometry(ctx,{groups:new Set(),terrain:{tiles:new Set(['0_0','2_0'])}}),p={x:250,y:0,z:100},low=[.96,.28,0]
+  // A teleport can publish new collision pages before the outgoing
+  // terrain tile disappears. The sky can still sample that observer.
+  assert.deepEqual(site({x:600,y:0,z:100}),{exposure:'unknown'})
   assert.equal(shadow(p,low),false)
   land.pages.set('1_0',page(1000))
   assert.equal(shadow(p,low),true)

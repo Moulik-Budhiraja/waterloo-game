@@ -313,7 +313,10 @@ export function geometry(ctx:Context,w:World){
       return {exposure:'inside',surface:roomPoint(p,r).surface,light:atlas(ctx,r,p)}
     }
     const {x,y,z}=p
-    if(!w.terrain.tiles.has(Math.floor(x/256)+'_'+Math.floor(z/256)))return {exposure:'unknown'}
+    // During travel the old terrain can still be on screen after its
+    // height page has retired. Sky lighting still needs the current weather.
+    if(!w.terrain.tiles.has(Math.floor(x/256)+'_'+Math.floor(z/256))||!ctx.ground.known(x,z))
+      return {exposure:'unknown'}
     const cover=roof.sample(p)
     const height=ctx.ground.at(x,z)
     return {...cover,surface:Math.abs(y-height)<=.65?ground(x,z):undefined,
