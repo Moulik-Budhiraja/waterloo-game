@@ -1,3 +1,4 @@
+import type {Columns} from './columns.ts'
 import type {BufferGeometry} from 'three'
 import type {Faces} from './faces.ts'
 
@@ -20,7 +21,8 @@ export function borders(g:BufferGeometry,x:number,z:number){
 
 // A temporary cut used to resolve the interior of one page can reach a
 // shared edge. Split the neighbour there without changing its plane or UVs.
-export function joinBorders(splits:Splits,x:number,z:number,faces:Faces,ix:number[],pos:number[],nor:number[],tex:number[],codes:number[]){
+export function joinBorders(splits:Splits,x:number,z:number,faces:Faces,ix:number[],data:Columns,codes:number[]){
+ let pos=data.pos
  const f=Math.fround
  for(let side=0;side<4;side++){
   const axis=side%2?2:0,other=2-axis,base=axis?z:x
@@ -37,9 +39,12 @@ export function joinBorders(splits:Splits,x:number,z:number,faces:Faces,ix:numbe
      const s=f(pos[3*a+axis]),e=f(pos[3*b+axis])
      if((s-at)*(e-at)>=0)continue
      const t=(at-s)/(e-s),p=codes.length
-     for(const values of [pos,nor,tex]){
+     data.ensure(p+1)
+     pos=data.pos
+     const tex=data.uv
+     for(const values of [pos,data.nor,tex]){
       const d=values===tex?2:3
-      for(let j=0;j<d;j++)values.push(values[a*d+j]*(1-t)+values[b*d+j]*t)
+      for(let j=0;j<d;j++)values[p*d+j]=values[a*d+j]*(1-t)+values[b*d+j]*t
      }
      pos[3*p+axis]=at;pos[3*p+other]=fixed;codes.push(codes[a])
      ix[k]=a;ix[k+1]=p;ix[k+2]=c

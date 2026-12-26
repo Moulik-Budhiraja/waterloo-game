@@ -1,3 +1,4 @@
+import {columns} from './columns.ts'
 import {joinBorders} from './borders.ts'
 import {deckAt} from './decks.ts'
 import {expose,removeBuried} from './envelope.ts'
@@ -12,6 +13,7 @@ import {survey} from './survey.ts'
 
 import {stageGround,type Change} from './refresh.ts'
 import type {Terrain} from '../../terrain.ts'
+import {Fragments} from './fragments.ts'
 import {Faces} from './faces.ts'
 import {writeGround} from './vertices.ts'
 import type {WorldStreaming} from '../world-streaming/index.ts'
@@ -87,30 +89,6 @@ function winner(c:Cell,x:number,z:number){
 }
 type V=number[]
 function cross(a:V,b:V,x:number,z:number){return (b[0]-a[0])*(z-a[2])-(b[2]-a[2])*(x-a[0])}
-// Clip a convex fragment only when the finite survey segment meets it.
-// Each new vertex interpolates all attributes of its original terrain facet.
-function cut(poly:V[],[a,b]:Edge){
- let lo=0,hi=1
- for(let i=0;i<poly.length;i++){
-  const p=poly[i],q=poly[(i+1)%poly.length],u=cross(p,q,...a),v=cross(p,q,...b)
-  if(u>1e-10&&v>1e-10)return [poly]
-  if(u>0&&v<0)lo=Math.max(lo,u/(u-v))
-  if(v>0&&u<0)hi=Math.min(hi,u/(u-v))
- }
- if(lo>=hi-1e-10)return [poly]
- const side=(p:V)=>(b[0]-a[0])*(p[2]-a[1])-(b[1]-a[1])*(p[0]-a[0])
- const left:V[]=[],right:V[]=[]
- for(let i=0;i<poly.length;i++){
-  const p=poly[i],q=poly[(i+1)%poly.length],u=side(p),v=side(q)
-  if(u<=1e-10)left.push(p)
-  if(u>=-1e-10)right.push(p)
-  if((u>1e-10&&v< -1e-10)||(v>1e-10&&u< -1e-10)){
-   const point=p.map((n,j)=>n+(q[j]-n)*u/(u-v))
-   left.push(point);right.push(point)
-  }
- }
- return left.length>=3&&right.length>=3?[left,right]:[poly]
-}
 type ContactChange={previous:ReturnType<Surfaces['groundAt']>,current:ReturnType<Surfaces['groundAt']>,body:object,tick:number}
 export class Surfaces{
  ring?:Corridor
@@ -293,8 +271,9 @@ export class Surfaces{
   const stone=ring?.sections(this.base!,x,z,this.overrides,this.original)
   g.userData.profiles=stone?.profiles
   const {position:p,normal:n,uv:t}=g.attributes,indices=g.index!.array
-  const pos=Array.from(p.array),nor=Array.from(n.array),tex=Array.from(t.array),codes=Array(p.count).fill(0),out:number[]=[]
-  const vertex=(i:number)=>[p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),t.getX(i),t.getY(i)]
+  const data=columns(p.array,n.array,t.array),codes=Array(p.count).fill(0),out:number[]=[]
+  const fragments=new Fragments()
+  const {polygons,regions}=fragments
   function projected(a:V,b:V,c:V){
    const f=Math.fround,x=f(a[0]),z=f(a[2])
    return (f(b[0])-x)*(f(c[2])-z)-(f(b[2])-z)*(f(c[0])-x)
@@ -312,7 +291,7 @@ export class Surfaces{
    let id=assigned.get(k)
    if(id!==undefined)return id
    id=codes.length
-   pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));tex.push(t.getX(i),t.getY(i))
+   data.put(id,p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),t.getX(i),t.getY(i))
    codes.push(code);assigned.set(k,id)
    return id
   }
@@ -334,41 +313,30 @@ export class Surfaces{
     out.push(use(a,part.code),use(b,part.code),use(d,part.code))
     continue
    }
-   const polygons=[[vertex(a),vertex(b),vertex(d)]]
-   const cuts:[number,number,V[]][]=[]
-   for(const list of [edges,walk,curb])if(list)for(const e of list){
-    // Reuse uncut polygons, without allocating a flatMap for every edge.
-    const count=polygons.length
-    for(let k=0;k<count;k++){
-     const split=cut(polygons[k],e)
-     if(split.length>1){cuts.push([k,polygons.length,polygons[k]]);polygons[k]=split[0];polygons.push(split[1])}
-    }
+   fragments.begin(g,i)
+   fragments.split(edges)
+   fragments.split(walk)
+   fragments.split(curb)
+   for(let k=0;k<fragments.count;k++){
+    const poly=polygons[k]
+    let cx=0,cz=0
+    for(let j=0;j<poly.length;j++){cx+=poly[j][0];cz+=poly[j][2]}
+    cx/=poly.length;cz/=poly.length
+    regions[k]=covered(cx,cz)?null:resolve(cx,cz)
    }
-   const regions=polygons.map(poly=>{
-    const cx=poly.reduce((s,q)=>s+q[0],0)/poly.length,cz=poly.reduce((s,q)=>s+q[2],0)/poly.length
-    return covered(cx,cz)?null:resolve(cx,cz)
-   })
-   // A finite edge may have needed a temporary extension through a facet.
-   // Dissolve that cut if its entire subtree has the same winning source.
-   const mixed=new Set<number>()
-   for(let j=cuts.length-1;j>=0;j--){
-    const [left,right,whole]=cuts[j]
-    if(regions[left]===regions[right]&&!mixed.has(left)&&!mixed.has(right)){
-     polygons[left]=whole;regions[right]=null
-    }else mixed.add(left)
-   }
-   for(let k=0;k<polygons.length;k++){
+   fragments.dissolve()
+   for(let k=0;k<fragments.count;k++){
     const poly=polygons[k],part=regions[k]
     if(part===null)continue
     if(part?.code===8)continue
     const start=codes.length
     for(const q of poly){
-     pos.push(q[0],q[1],q[2]);nor.push(q[3],q[4],q[5]);tex.push(q[6],q[7]);codes.push(part?.code??0)
+     data.put(codes.length,q[0],q[1],q[2],q[3],q[4],q[5],q[6],q[7]);codes.push(part?.code??0)
     }
     for(let j=2;j<poly.length;j++){
-     const tri=[poly[0],poly[j-1],poly[j]]
-     if(projected(tri[0],tri[1],tri[2])>=0)continue
-     if(part)faces.add(key(u,v),out.length/3,part,tri)
+     const a=poly[0],b=poly[j-1],c=poly[j]
+     if(projected(a,b,c)>=0)continue
+     if(part)faces.add(key(u,v),out.length/3,part,this.ring?undefined:[a.slice(),b.slice(),c.slice()])
      out.push(start,start+j-1,start+j)
     }
    }
@@ -376,9 +344,33 @@ export class Surfaces{
   const before=out.length
   g.userData.sideStart=before
   const sides=g.userData.sides=new Set<number>()
-  const emit=(tri:V[],part:Part,side=false)=>{
-   let poly=tri
-   for(const [axis,bound,sign] of [[0,x,1],[0,x+256,-1],[2,z,1],[2,z+256,-1]]){
+  const normal=new T.Vector3(),edge=new T.Vector3()
+  const corner=(p:V)=>{
+   data.put(codes.length,p[0],p[1],p[2],normal.x,normal.y,normal.z,(p[0]-x)/256,1-(p[2]-z)/256)
+   out.push(codes.length);codes.push(3)
+  }
+  const triangle=(a:V,b:V,d:V,part:Part,side:boolean)=>{
+   const area=projected(a,b,d)
+   if(!side&&Math.abs(area)<1e-13)return
+   if(area>0){const last=d;d=a;a=last}
+   normal.set(b[0]-a[0],b[1]-a[1],b[2]-a[2])
+   normal.cross(edge.set(d[0]-a[0],d[1]-a[1],d[2]-a[2])).normalize()
+   const id=out.length/3
+   corner(a);corner(b);corner(d)
+   if(side){sides.add(id);return}
+   if(this.original)return
+   const right=Math.floor(Math.max(a[0],b[0],d[0])/2),bottom=Math.floor(Math.max(a[2],b[2],d[2])/2)
+   const top=Math.floor(Math.min(a[2],b[2],d[2])/2)
+   for(let j=Math.floor(Math.min(a[0],b[0],d[0])/2);j<=right;j++)
+    for(let k=top;k<=bottom;k++)faces.add(j+256*k,id,part)
+  }
+  const planes=[[0,x,1],[0,x+256,-1],[2,z,1],[2,z+256,-1]]
+  const inside=(p:V)=>p[0]>=x&&p[0]<=x+256&&p[2]>=z&&p[2]<=z+256
+  const emit=(a:V,b:V,d:V,part:Part,side=false)=>{
+   // Only curb triangles at tile seams need a polygon and clipping planes.
+   if(inside(a)&&inside(b)&&inside(d))return triangle(a,b,d,part,side)
+   let poly=[a,b,d]
+   for(const [axis,bound,sign] of planes){
     if(poly.every(p=>(p[axis]-bound)*sign>=0))continue
     const result:V[]=[]
     for(let i=0;i<poly.length;i++){
@@ -389,24 +381,7 @@ export class Surfaces{
     if(result.length<3)return
     poly=result
    }
-   for(let i=2;i<poly.length;i++){
-    const v=[poly[0],poly[i-1],poly[i]],area=projected(v[0],v[1],v[2])
-    if(!side&&Math.abs(area)<1e-13)continue
-    if(area>0)v.reverse()
-    const [a,b,d]=v,normal=new T.Vector3().fromArray(b).sub(new T.Vector3().fromArray(a)).cross(new T.Vector3().fromArray(d).sub(new T.Vector3().fromArray(a))).normalize()
-    const face={v,part,id:out.length/3}
-    for(const [u,h,w] of v){
-     out.push(codes.length);codes.push(3);pos.push(u,h,w);nor.push(...normal.toArray());tex.push((u-x)/256,1-(w-z)/256)
-    }
-    if(side)sides.add(face.id)
-    if(side||this.original)continue
-    const xs=v.map(q=>q[0]),zs=v.map(q=>q[2])
-    for(let j=Math.floor(Math.min(...xs)/2);j<=Math.floor(Math.max(...xs)/2);j++)
-     for(let k=Math.floor(Math.min(...zs)/2);k<=Math.floor(Math.max(...zs)/2);k++){
-      const id=j+256*k
-      faces.add(id,face.id,part,v)
-     }
-   }
+   for(let i=2;i<poly.length;i++)triangle(poly[0],poly[i-1],poly[i],part,side)
   }
   // Where the return meets the base, follow both lattice axes and the
   // original terrain diagonal. Interpolate the toe wall on the same grid.
@@ -417,28 +392,30 @@ export class Surfaces{
    let prev:V|undefined
    for(const t of [...breaks].sort((a,b)=>a-b)){
     const x=a[0]+t*(b[0]-a[0]),z=a[2]+t*(b[2]-a[2]),q=[x,this.base!.at(x,z),z]
-    if(prev)emit([prev,q,opposite],part,side)
+    if(prev)emit(prev,q,opposite,part,side)
     prev=q
    }
   }
   for(const {a,b,part} of stone?.all??[]){
    for(let i=0;i<5;i++){
     if(i===4&&!this.original)boundary(a[5],b[5],b[4],part,false)
-    else emit([a[i+1],b[i+1],b[i]],part)
-    emit([a[i+1],b[i],a[i]],part)
+    else emit(a[i+1],b[i+1],b[i],part)
+    emit(a[i+1],b[i],a[i],part)
    }
    if(this.original)continue
    const toe=(p:V)=>[p[0],this.base!.at(p[0],p[2]),p[2]]
-   emit([a[0],b[0],toe(b[0])],part,true);boundary(b[0],a[0],a[0],part,true)
+   emit(a[0],b[0],toe(b[0]),part,true);boundary(b[0],a[0],a[0],part,true)
   }
   g.userData.curb=(out.length-before)/3
   if(!this.original&&stone?.all.length){
-   expose(faces,before/3,out,pos,nor,tex,codes,sides)
+   expose(faces,before/3,out,data,codes,sides)
    g.userData.sideStart=0
   }
-  if(page&&!this.original)removeBuried(faces,out,pos,sides)
-  if(page?.splits&&!this.original)joinBorders(page.splits,x,z,faces,out,pos,nor,tex,codes)
-  writeGround(g,x,z,out,pos,nor,tex,codes)
+  if(page&&!this.original)removeBuried(faces,out,data.pos,sides)
+  if(page?.splits&&!this.original)joinBorders(page.splits,x,z,faces,out,data,codes)
+  const n3=codes.length*3
+  writeGround(g,x,z,out,data.pos.subarray(0,n3),data.nor.subarray(0,n3),data.uv.subarray(0,codes.length*2),codes)
+  data.release()
   faces.seal()
   g.userData.extra=(out.length-indices.length)/3-(stone?.all.filter(({a})=>a[0][0]>=x&&a[0][0]<x+256&&a[0][2]>=z&&a[0][2]<z+256).length??0)*10
   this.tiles.set(tile,faces)
