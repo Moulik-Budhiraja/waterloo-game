@@ -35,6 +35,7 @@ import {drawFlight} from './things/time-of-day-lighting/flight.ts'
 import {receiver} from './things/night-light-rendering/material.ts'
 import {lightingScenes} from './things/time-of-day-lighting/thing.ts'
 import {aerialSky,prepareSky,skyQA} from './things/sky-and-atmosphere/thing.ts'
+import {fogQA} from './things/fog-and-mist/thing.ts'
 import {junction} from './things/junction-control-and-signal-timing/thing.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {primaryText,caption} from './things/localized-text-system/controls.ts'
@@ -48,6 +49,7 @@ import {worlds,roomPoint} from './things/environment-state/geometry.ts'
 import {environmentQA,readers} from "./things/environment-state/thing.ts"
 import {groundFeelQA} from './things/ground-material-behaviour/thing.ts'
 import {forests} from "./things/surface-weather-layer/render.ts"
+import {morningQA} from "./things/frost-and-dew/thing.ts"
 import {surfaceWeatherQA} from "./things/surface-weather-layer/thing.ts"
 import {weatherQA} from "./things/weather-system/thing.ts"
 import {phenologyQA} from './things/seasonal-phenology/thing.ts'
@@ -118,7 +120,9 @@ import {meadow} from './grass.ts'
 import {lake} from './things/wind-field/water.ts'
 import {mapWalls} from './things/wind-field/walls.ts'
 import {advanceWind} from './things/wind-field/motion.ts'
+import {snowQA} from './things/snowfall-rendering/thing.ts'
 import {windQA} from './things/wind-field/thing.ts'
+import {rainQA} from './things/rain-rendering/thing.ts'
 import {Repairs,shop as repairShop} from './repairs.ts'
 import {prices} from './city-state.ts'
 import {Connections} from './connections.ts'
@@ -1338,6 +1342,7 @@ async function start(){
           await aerial.fly(renderer,camera,start,q,gfx.air.twilight.value,!!rooms.active,
             ()=>{
               gfx.sky.position.copy(camera.position)
+              if(atmosphere.drops.visible&&camera.position.y<160)atmosphere.view(renderer,camera)
               // Keep the edge of the on-foot shadow map outside the flight view.
               const light=sun.shadow.camera,centre=sun.target.position
               const radius=Math.max(extent,camera.position.distanceTo(centre)*Math.hypot(camera.aspect,1)*.72)
@@ -1542,10 +1547,13 @@ async function start(){
       chase.distance=2.7;chase.place(-.32,.17);update(0,true);render()
     },residentQA(city,camera,render,()=>{freeze=true},async()=>{host.stop();await host.start()}))},
     get environmentQA(){return environmentQA(city)},
+    get morningQA(){return morningQA(city)},
     get surfaceWeatherQA(){return surfaceWeatherQA(city)},
     get weatherQA(){return weatherQA(city)},
     get phenologyQA(){return phenologyQA(city)},
+    get snowQA(){return snowQA(city)},
     get windQA(){return windQA(city)},
+    get rainQA(){return rainQA(city)},
     get comfortQA(){return comfortQA(city)},
     get relationshipProbe(){
       const api=socialProbes.get(city)
@@ -1555,6 +1563,7 @@ async function start(){
     get groundQA(){return groundQA.get(ground)},
     get groundFeel(){return groundFeelQA(city)},
     get skyQA(){return skyQA(gfx)},
+    get fogQA(){return fogQA(gfx)},
     get plateQA(){return plateProbes.get(rooms)},
     get materialQA(){return materialGraphics.get(gfx)?.qa},
     get pickupQA(){return pickupQA.get(city)},

@@ -53,7 +53,7 @@ function particles(air:Air,mobile:boolean,time:{value:number}){
   const geo=new T.InstancedBufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
   geo.setIndex([0,1,2,2,1,3])
-  geo.setAttribute('seeds',new T.InstancedBufferAttribute(Float32Array.from({length:4*count},()=>rng()),4))
+  geo.setAttribute('seeds',new T.InstancedBufferAttribute(Float32Array.from({length:4*18600},()=>rng()),4))
   geo.instanceCount=count
   const material=new T.ShaderMaterial({
     uniforms:{...air.uniforms,time,wetness:{value:0},snowpack:{value:0}},
@@ -88,6 +88,7 @@ function particles(air:Air,mobile:boolean,time:{value:number}){
         vec2 direction=normalize((viewMatrix*vec4(vel,0.)).xy+vec2(.000001,0.));
         vec2 offset=vec2(direction.y,-direction.x)*position.x*(.007+d*.00048)+direction*position.y*(.057+.076*id);
         p.xy+=mix(offset,position.xy*(.009+id*.018+d*.00048),flake);
+        // snowfall:vertex
         gl_Position=projectionMatrix*p;
       }`,
     fragmentShader:`
@@ -97,6 +98,7 @@ function particles(air:Air,mobile:boolean,time:{value:number}){
       void main(){
         float a=(1.-smoothstep(.26,1.,dot(st,st)))*strength;
         gl_FragColor=vec4(vec3(.834,.914,.977)*(1.-.38*twilight),a);
+        // snowfall:fragment
         #include <colorspace_fragment>
       }`,
     transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true
@@ -191,7 +193,9 @@ export class Atmosphere {
     this.flares.visible=!a.transport&&night>.001
     a.skyChanged?.()
   }
+  fallingEye?:T.Camera
   view(renderer:T.WebGLRenderer,camera:T.Camera,force=false){
+    this.fallingEye=camera
     viewWind(this.gfx,camera)
     if(this.drops.visible||this.air.wetness.value||this.air.snowpack.value||this.coatings?.needsShelter?.())this.roof.update(renderer,camera,force)
   }

@@ -1,3 +1,4 @@
+import {bankInputs,bankShader,type Bank} from '../fog-and-mist/column.ts'
 import * as T from 'three'
 import type {Interiors} from '../../interiors.ts'
 import {inRing} from '../../geo.ts'
@@ -28,7 +29,7 @@ export function incident(model:Model,eye:number,field:Float32Array){
 }
 
 const vertex='varying vec3 columnDelta;\n'
-const shader=vertex+`
+const shader=vertex+bankShader+`
 uniform vec3 columnLight[8],columnSun;
 uniform float columnPlane;
 uniform int columnEdges;
@@ -66,6 +67,24 @@ vec3 throughAir(vec3 light){
   vec3 ext=mix(columnLight[0],columnLight[4],f);
   vec3 tau=ext*(d*(1.-t));
   vec3 pass=exp(-min(tau,vec3(80.)));
+  if(bankStrength>0.&&d>.00001){
+    vec3 dir=v/d;
+    vec2 span=bankSpan(cameraPosition,dir,t*d,d);
+    if(span.y>span.x){
+      float cosine=clamp(dot(dir,columnSun),-1.,1.);
+      float lob=inversesqrt(1.64-1.6*cosine);
+      vec3 phase=vec3(1.+cosine*cosine,lob*lob*lob,1.);
+      vec3 base=mat3(columnLight[1],columnLight[2],columnLight[3])*phase;
+      vec3 T=exp(-ext*(span.x-t*d)),I=(1.-T)*base;
+      bankMarch(cameraPosition,dir,span,ext,base,T,I);
+      vec3 tail=exp(-ext*(d-span.y));
+      #ifdef COLUMN_ADDITIVE
+        return T*tail*light;
+      #else
+        return I+T*((1.-tail)*base+tail*light);
+      #endif
+    }
+  }
   #ifdef COLUMN_ADDITIVE
     return pass*light;
   #else
@@ -107,7 +126,8 @@ export function extendColumn(s:Program,additive:boolean){
 }
 
 export function columnUniforms(rooms:Interiors){
-  const uniforms={
+  const bank=bankInputs()
+  const uniforms={...bank.uniforms,
     columnSun:{value:new T.Vector3()},
     columnLight:{value:new Float32Array(24)},columnEdges:{value:0},
     columnWall:{value:new Float32Array(4*edges)},columnFloor:{value:new T.Vector2()},
@@ -135,17 +155,17 @@ export function columnUniforms(rooms:Interiors){
       uniforms.columnWall.value.set([x,z,u-x,v-z],4*uniforms.columnEdges.value++)
     }
   }
-  return {uniforms,prepare}
+  return {uniforms,prepare,bank}
 }
 
 // Scope the compiler to this renderer and this world. Install it for the
 // duration of a draw only, so late imports and replaced owner compilers
 // are covered without becoming part of their own saved hook chains.
 export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms:Interiors){
-  const {uniforms,prepare}=columnUniforms(rooms)
+  const {uniforms,prepare,bank}=columnUniforms(rooms)
   const worlds=new WeakSet([scene])
   const direct=renderer.renderBufferDirect
-  const tag='-view-column-v2'
+  const tag='-view-column-v3'
   const seen=new WeakSet<T.Material>(),compiled=new Set<WeakRef<T.Material>>()
   let active=false
   const probe={value:0}
@@ -214,7 +234,8 @@ export function surfaces(renderer:T.WebGLRenderer,scene:T.Scene,sky:T.Mesh,rooms
   }
   renderer.renderBufferDirect=draw
   return {worlds,uniforms,inspection,
-    bind(model?:Model,p?:Point){
+    bind(model?:Model,p?:Point,medium?:Bank){
+      bank.bind(medium,model,p)
       active=!!model
       if(model&&p)prepare(model,p)
     },

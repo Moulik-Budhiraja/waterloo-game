@@ -1,0 +1,71 @@
+import {Frustum,Matrix4,Vector3} from 'three'
+import type {Observer,Step} from '../wind-field/transport.ts'
+import type {Cover} from './cover.ts'
+import type {batch} from './shader.ts'
+import {count,length} from './profile.ts'
+
+const wrap=(v:number,size:number)=>v-size*Math.floor(v/size)
+export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:ReturnType<typeof batch>,
+  profile:()=>{D:number,weight:number},isolated:()=>boolean){
+  const points=new Float64Array(count*3),vel=new Float32Array(count*2)
+  const dead=new Uint8Array(count),life=new Uint32Array(count)
+  const frustum=new Frustum(),matrix=new Matrix4(),a=new Vector3(),b=new Vector3()
+  let last:Step|undefined,index:Cover|undefined,masked=0,wraps=0,stops=0
+  const observer:Observer={
+    step(next,offset,data){
+      const {x,y,z,time}=next
+      const grid=cover(x,z)
+      const dt=last?time-last.time:0
+      const n=isolated()?1:count
+      masked=0
+      for(let i=0;i<n;i++){
+        const k=i*4,j=i*2,h=i*3,fall=11+seed[k+3]*4
+        b.set(x-21.5+wrap(seed[k]*43+offset[j]-x+21.5,43),
+          y-8+wrap(seed[k+1]*23-time*fall-y+8,23),
+          z-21.5+wrap(seed[k+2]*43+offset[j+1]-z+21.5,43))
+        a.fromArray(points,h)
+        const vertical=b.y-a.y>11.5
+        const restart=!last||vertical||Math.abs(b.y-a.y)>11.5||Math.abs(b.x-a.x)>21.5||Math.abs(b.z-a.z)>21.5
+        if(restart){
+          if(last){wraps++;if(vertical&&dt>0&&a.y-dt*fall<last.y-8)life[i]++}
+          a.copy(b)
+          dead[i]=0
+        }
+        if(!dead[i]&&grid.blocked(a,b,i,life[i])){
+          dead[i]=1
+          if(!restart&&dt>0)stops++
+        }
+        masked+=dead[i]
+        b.toArray(points,h)
+        vel[j]=data[k+2];vel[j+1]=data[k+3]
+      }
+      index=grid
+      last=next
+    },
+    view(cam){
+      if(!last)return
+      const {D,weight}=profile()
+      const grid=cover(last.x,last.z)
+      cam.updateMatrixWorld()
+      frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+      const n=isolated()?Math.min(1,Math.ceil(weight)):Math.ceil(weight)
+      let size=0
+      for(let i=0;i<n;i++){
+        if(dead[i])continue
+        b.fromArray(points,i*3)
+        if(grid!==index&&grid.blocked(b,b,i,life[i])){dead[i]=1;masked++;continue}
+        const d=b.distanceToSquared(cam.position)
+        if(d<=.64||d>=441||frustum.planes.some(p=>p.distanceToPoint(b)<-.29))continue
+        const w=seed[4*i+3],u=vel[2*i],v=vel[2*i+1],span=length(w,D)
+        a.set(-u,11+4*w,-v).setLength(span).add(b)
+        if(grid.blocked(b,a,i,life[i]))continue
+        render.tip.setXYZW(size,b.x,b.y,b.z,w)
+        render.motion.setXYZW(size++,u,v,span,Math.min(1,weight-i))
+      }
+      index=grid
+      render.display(size,D,cam)
+    }
+  }
+  return {observer,trace:()=>({time:last?.time??null,masked,wraps,stops,
+    slot:{seed:Array.from(seed.slice(0,4)),tip:Array.from(points.slice(0,3)),velocity:[vel[0],-11-4*seed[3],vel[1]],life:life[0],dead:!!dead[0]}})}
+}

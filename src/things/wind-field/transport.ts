@@ -6,13 +6,20 @@ import {attribute} from './water.ts'
 
 type Frame=Outdoor
 type Emitter=T.Mesh<T.InstancedBufferGeometry,T.ShaderMaterial>
-type Step={time:number,frame:Frame,snow:boolean,strength:number,x:number,y:number,z:number}
+export type Step={time:number,frame:Frame,snow:boolean,strength:number,x:number,y:number,z:number}
 export const lag=(age:number)=>Math.max(0,age-1.45*(1-Math.exp(-.69*age)))
 const wrap=(n:number,lo:number,length:number)=>n-Math.floor((n-lo)/length)*length
 
 // State is per seed, not per view-space pixel. Only the representative
 // within a camera's periodic volume changes when that camera moves.
-export function falling(seeds:ArrayLike<number>){
+export type Observer={
+  step:(frame:Step,offset:Float64Array,data:Float32Array)=>void
+  view:(camera:T.Camera)=>void
+}
+export type RainSink={seeds:Float32Array,create:(secondary:boolean)=>Observer,restore:()=>void}
+export const rainSinks=new WeakMap<Graphics,RainSink>()
+
+export function falling(seeds:ArrayLike<number>,observer?:Observer){
   const n=seeds.length/4,offset=new Float64Array(2*n),data=new Float32Array(4*n)
   const bands=new Uint8Array(11*11)
   // Factor the fixed seed phases out of the per-step trigonometry.
@@ -93,6 +100,7 @@ export function falling(seeds:ArrayLike<number>){
       const speed=rate*Math.min(25,exposed(qx,qz)*local(qx,y,qz))
       data[i+2]=ux*speed;data[i+3]=uz*speed
     }
+    observer?.step(next,offset,data)
     if(dt)steps++
     previous=next
   }
@@ -106,7 +114,7 @@ export function falling(seeds:ArrayLike<number>){
     return {owner:snow?'snowfall-rendering':'rain-rendering',point:{x,y,z},revision:frame.revision,i,
       phase:time,count:n,velocity,wind:velocity.map(v=>v/rate),offset:[offset[2*i],offset[2*i+1]],steps,maxStep:Math.sqrt(maxStep)}
   }
-  return {advance,data,receipt}
+  return {advance,data,receipt,observer}
 }
 
 // Each puff is born at the stack. The shader keeps lift, noise, expansion,
@@ -170,18 +178,24 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
     let last:Step|undefined,primary:ReturnType<typeof falling>|undefined,steam:ReturnType<typeof vapour>|undefined
     let secondary:typeof primary,shown:typeof primary,cursor=0
     const eye=new T.Vector3(),other=new T.Vector3()
-    function reset(){
+    let sink:RainSink|undefined
+    function resetRain(){
+      sink?.restore()
       history.length=cursor=0
-      secondary=primary=shown=steam=last=undefined
+      secondary=primary=shown=undefined
+    }
+    function reset(){
+      resetRain()
+      steam=last=undefined
     }
     function display(state:ReturnType<typeof falling>){
-      flow.array.set(state.data)
+      flow.array.set(state.data.subarray(0,flow.array.length))
       flow.needsUpdate=true
       shown=state
     }
     function step(next:Step){
       if(drops.visible){
-        primary??=falling(seeds)
+        primary??=falling(sink?.seeds??seeds,sink?.create(false))
         primary.advance(next)
         if(typeof window!=='undefined'&&'__take' in window)history.push(next)
       }else{
@@ -199,13 +213,18 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
       reset,
       update(time){
         const frame=field.current(),snow=rain.snowpack.value>0,strength=cloud.strength.value
+        const current=snow||!drops.visible?undefined:rainSinks.get(gfx)
+        const changed=current!==sink
+        if(changed){resetRain();sink=current}
         const {x,y,z}=eye.copy(camera?.position??eye)
         phase.value=time
         if(last&&(time<last.time||Math.abs(frame.instant-last.frame.instant)>1000*(time-last.time)+2))reset()
         const before=last,dt=before?time-before.time:0
-        if(before&&!dt&&before.frame===frame&&before.x===x&&before.y===y&&before.z===z&&before.strength===strength&&before.snow===snow)return
+        const moved=before&&sink&&Math.hypot(before.x-x,before.y-y,before.z-z)>12
+        if(moved)resetRain()
+        if(!changed&&!moved&&before&&!dt&&before.frame===frame&&before.x===x&&before.y===y&&before.z===z&&before.strength===strength&&before.snow===snow)return
         const count=Math.max(1,Math.ceil(dt*60-1e-8))
-        if(before)for(let i=1;i<count;i++){
+        if(before&&!moved)for(let i=1;i<count;i++){
           const t=i/count
           step({time:before.time+dt*t,frame:frame.at(Math.round(before.frame.instant+(frame.instant-before.frame.instant)*t)),
             snow,strength:before.strength+(strength-before.strength)*t,
@@ -216,15 +235,28 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
         if(steam){drift.array.set(steam.offsets);drift.needsUpdate=true}
       },
       view(cam){
-        if(!primary||!history.length)return
+        if(!primary)return
+        if(!history.length){
+          if(!primary.observer||!last)return
+          if(cam.position.distanceToSquared(eye)<16){primary.observer.view(cam);return}
+          // A flight can move the eye without advancing simulation time.
+          if(!secondary||!other.equals(cam.position)){
+            other.copy(cam.position)
+            secondary=falling(sink!.seeds,sink!.create(true))
+            secondary.advance({...last,x:other.x,y:other.y,z:other.z})
+          }
+          secondary.observer?.view(cam)
+          return
+        }
         if(eye.equals(cam.position)){
           if(shown!==primary)display(primary)
+          primary.observer?.view(cam)
           return
         }
         // A second fixed camera replays the same accepted intervals into
         // private offsets. Redraws at either pose do not consume a step.
         if(!secondary||!other.equals(cam.position)){
-          secondary=falling(seeds);cursor=0
+          secondary=falling(sink?.seeds??seeds,sink?.create(true));cursor=0
           other.copy(cam.position)
         }
         const changed=cursor<history.length
@@ -233,6 +265,7 @@ export function transport(gfx:Graphics,drops:Emitter,plume:Emitter){
           secondary.advance({...item,x:other.x,y:other.y,z:other.z})
         }
         if(changed||shown!==secondary)display(secondary)
+        secondary.observer?.view(cam)
       },
       receipts(){
         return [...primary?[primary.receipt(0),primary.receipt(37)]:[],...steam?[steam.receipt(0),steam.receipt(21)]:[]]

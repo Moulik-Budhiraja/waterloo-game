@@ -1,3 +1,4 @@
+import {bankInputs} from '../fog-and-mist/column.ts'
 import * as T from 'three'
 import type {Graphics} from '../../graphics.ts'
 import {size} from './diffuse.ts'
@@ -47,7 +48,8 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
   const photo=gfx.textures.sky
   const geometry=triangle(),camera=new T.OrthographicCamera()
   const diffuse=texture(size,size)
-  const uniforms={
+  const bank=bankInputs()
+  const uniforms={...bank.uniforms,
     ...legacy.uniforms,toSun:air.toSun,airDiffuse:{value:diffuse},airTable:{value:null as T.Texture|null},
     airM:{value:0},airGain:{value:new T.Vector3()},airHeight:{value:0},airFill:{value:new T.Vector3()},airGround:{value:new T.Vector3()},
     species:{value:new T.Vector2(1,1)},isolateSky:{value:0},replaceClouds:{value:0}
@@ -165,6 +167,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     air.highSky.value.fromArray(frame.zenith);air.lowSky.value.fromArray(frame.horizon)
     air.sunGlow.value.fromArray(frame.direct)
     upload(model,origin.y)
+    bank.bind(world.providers.bank,model,origin)
     air.reflectionKey=[frame.generation,...sun,...frame.moonDirection,frame.moonPhase,frame.cloud,
       model.m,world.providers.version,air.flash.value].join('/')
     air.vehicleSky={
@@ -175,7 +178,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     uniforms.replaceClouds.value=Number(world.providers.has('clouds'))
     const output=life.resource?.output
     let map:T.Texture|undefined
-    if(!world.providers.count&&layerMap){layerMap.dispose();layerMap=undefined}
+    if(!world.providers.cpuCount&&layerMap){layerMap.dispose();layerMap=undefined}
     if(output){
       // With no azimuthal layers the air column is symmetric about the
       // solar meridian. Fold the lookup there without moving any samples.
@@ -192,7 +195,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
         ...(world.providers.count?[frame.revision,origin.x,origin.z]:[])].join('/')
       try{
         if(key!==next){
-          if(world.providers.count)layered(world,frame,model)
+          if(world.providers.cpuCount)layered(world,frame,model)
           else {renderTo(output,mesh);draws++}
           key=next;refreshes++
         }
