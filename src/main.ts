@@ -63,6 +63,7 @@ import {timetableQA} from './things/uw-course-timetable/qa.ts'
 import {clockQA,bridge,links} from './things/game-clock/thing.ts'
 import {mantleTests} from './things/ledge-grab-and-mantle/thing.ts'
 import {jumpTests} from './things/jump-and-landing/thing.ts'
+import {staminaTests} from './things/sprint-and-stamina/thing.ts'
 import {gaitTests} from './things/locomotion-gaits/thing.ts'
 import {rideTests} from './things/moving-platform-riding/thing.ts'
 import {controllers,controllerTests} from './things/player-controller/thing.ts'
@@ -1465,6 +1466,7 @@ async function start(){
     checkoutCase,
     get mantleTest(){return mantleTests.get(p)},
     get jumpTest(){return jumpTests.get(p)},
+    get staminaTest(){return staminaTests.get(p)},
     get gaitTest(){return gaitTests.get(p)},
     get rideTest(){return rideTests.get(p)},
     get controllerTest(){return controllerTests.get(p)},

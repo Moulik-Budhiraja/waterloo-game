@@ -4,6 +4,7 @@ import {clamp,lerp,smooth} from '../../geo.ts'
 import {seatLift} from '../../study-terrace.ts'
 import type {Person,Pose} from '../../people.ts'
 import type {Physics} from '../../physics.ts'
+export const chestEffort=new WeakMap<Person,()=>number>()
 const PI=Math.PI
 export function evaluate(this:Person,p:Pose,floor:(x:number,z:number)=>number,detail:boolean,activity:string,terrace:boolean,flight?:ReturnType<Physics['flightAt']>){
     const fit=this.body&&!this.body.released&&activity==='walk'&&!terrace&&!flight?.stair.treads
@@ -131,6 +132,11 @@ export function evaluate(this:Person,p:Pose,floor:(x:number,z:number)=>number,de
       this.shadow[j].visible=detail&&p.grounded&&lift*gait<.15
     }
     if(this.feet)this.feet.plan=fit&&p.grounded?this.feet.gait?.():undefined
+    if(!this.npc&&body&&!body.controlled){
+      const weight=chestEffort.get(this)?.()??0
+      b.Chest.rotation.x-=.035*weight
+      b.Chest.scale.y+=.015*weight
+    }
     if(body)applyLayers(body,t)
     if(fit)this.feet.fit(this,p,floor)
     else if(this.feet?.last)this.feet.reset()

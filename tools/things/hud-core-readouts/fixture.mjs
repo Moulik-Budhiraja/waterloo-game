@@ -255,5 +255,5 @@ export function inject(items){
       return {}
     }
   }
-  return [...items.map(item=>item.id===id?{...item,setup:bind}:item),probe]
+  return [...items.filter(item=>item.id!==owners.stamina).map(item=>item.id===id?{...item,setup:bind}:item),probe]
 }
