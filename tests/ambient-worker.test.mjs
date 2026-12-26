@@ -72,6 +72,33 @@ test('streamed faces preserve transforms, colours, cutouts, draw ranges and orde
   assert.deepEqual(packets,before)
 })
 
+test('packed city colours and cutouts survive a recycled worker buffer without expanding the mesh',()=>{
+  const raw=fixture()[3],packet=structuredClone(raw)
+  for(const [key,Index] of [['col',Uint8Array],['uv',Uint16Array]]){
+    const c=packet[key],ids=new Index([3,0,2,1]),data=c.data.slice()
+    for(let i=0;i<4;i++)data.set(c.data.subarray(i*c.stride,(i+1)*c.stride),ids[i]*c.stride)
+    packet[key]={...c,data,ids}
+  }
+  const first=transport([packet])()
+  const {objects,masks}=structuredClone(first,{transfer:[first.buffer]})
+  for(const item of objects)item.mask=masks[item.mask]
+  assert.equal(packet.uv.ids.length,4)
+  assert.equal(packet.col.ids.length,4)
+  assert.deepEqual(objects[0].uv.ids,packet.uv.ids)
+  const expected=collect([raw],centre,80,true).faces
+  function compare({covered,...face},i){
+    const {covered:reference,...rest}=expected[i]
+    assert.deepEqual(face,rest)
+    for(let j=0;j<=10;j++)for(let k=0;k<=10-j;k++)assert.equal(covered(j/10,k/10),reference(j/10,k/10))
+  }
+  collect(objects,centre,80,true).faces.forEach(compare)
+  const builder=pageBuilder(centre,80)
+  builder.add(objects)
+  let count=0
+  eachFace(builder.finish(),face=>compare(face,count++))
+  assert.equal(count,expected.length)
+})
+
 test('dense overlapping spans retain the first primitive across packed block boundaries',()=>{
   const n=capacity+3
   const ix=new Uint16Array(n*3)

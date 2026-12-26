@@ -15,6 +15,7 @@ function covered(mask:Mask,u:number,v:number){
 export function maskAt({uv,mask}:Packet,i:number,j:number,k:number){
   if(!uv||!mask)return
   const {data,stride,offset}=uv
+  if(uv.ids){i=uv.ids[i];j=uv.ids[j];k=uv.ids[k]}
   return (s:number,t:number)=>{
     const read=(d:number)=>((1-s-t)*data[i*stride+offset+d]+s*data[j*stride+offset+d]+t*data[k*stride+offset+d])*uv.scale
     return covered(mask,read(0),read(1))
@@ -62,7 +63,7 @@ function scanner(centre:Point,radius:number,coarse:boolean,visit:Visit,progress?
         Math.max(Math.abs(a.x-x),Math.abs(a.z-z))>30)&&!packet.mask)continue
       const code=surface?surface.data[i*surface.stride+surface.offset]:0
       const d=codes[code]==='metals'?0:1-packet.metal
-      const start=col?i*col.stride+col.offset:0
+      const start=col?(col.ids?col.ids[i]:i)*col.stride+col.offset:0
       const r=packet.ground?pavers[0]:col?col.data[start]*col.scale:1
       const g=packet.ground?pavers[1]:col?col.data[start+1]*col.scale:1
       const blue=packet.ground?pavers[2]:col?col.data[start+2]*col.scale:1
@@ -115,7 +116,7 @@ export function pageBuilder(centre:Point,radius:number,progress?:(stage:string)=
     points.fill(0);colours.fill(0)
   }
   function vertex({x,y,z}:Vector3,index:number){
-    const at=uv?index*uv.stride+uv.offset:0
+    const at=uv?(uv.ids?uv.ids[index]:index)*uv.stride+uv.offset:0
     // Hashes are only hints. Check all components before sharing a vertex,
     // including UV seams, so collisions never approximate the geometry.
     const slot=(Math.imul(x*65536,73856093)^Math.imul(y*65536,19349663)^Math.imul(z*65536,83492791))>>>17

@@ -16,7 +16,7 @@ export function transport(objects:Packet[]){
   const masks:Mask[]=[],ids=new Map<Mask,number>()
   const bytes=(data?:ArrayData)=>data?Math.ceil(data.byteLength/8)*8:0
   function size(p:Packet,copied?:Map<ArrayData,ArrayData>){
-    const channels=[p.pos.data,p.ix,p.col?.data,p.surface?.data,p.uv?.data]
+    const channels=[p.pos.data,p.ix,p.col?.data,p.col?.ids,p.surface?.data,p.uv?.data,p.uv?.ids]
     let total=0
     for(let i=0;i<channels.length;i++){
       const data=channels[i]
@@ -49,7 +49,8 @@ export function transport(objects:Packet[]){
       offset+=bytes(data)
       return value
     }
-    const channel=(v:Channel)=>({...v,data:copy(v.data)})
+    const channel=(v:Channel)=>v.ids?
+      {...v,data:copy(v.data),ids:copy(v.ids) as typeof v.ids}:{...v,data:copy(v.data)}
     while(index<objects.length){
       const p=objects[index]
       if(offset+size(p,arrays)>buffer.byteLength)break

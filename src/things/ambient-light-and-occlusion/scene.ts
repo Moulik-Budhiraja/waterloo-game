@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {readBatchAttribute} from '../../mesh-attributes.ts'
 import {tracked} from '../material-library/world.ts'
 import {surfaceAt} from '../material-library/index.ts'
 import type {Point} from './index.ts'
@@ -34,8 +35,10 @@ function coverage(material:Mesh['material']){
   }
   return mask
 }
-type Channel={data:T.TypedArray,stride:number,offset:number,scale:number}
+type Channel={data:T.TypedArray,stride:number,offset:number,scale:number,ids?:Uint8Array|Uint16Array}
 function channel(a:T.BufferAttribute|T.InterleavedBufferAttribute):Channel{
+  const packed=readBatchAttribute(a)
+  if(packed)return {...packed,stride:a.itemSize,offset:0,scale:1}
   const scale=!a.normalized?1:a.array instanceof Uint8Array?1/255:1/65535
   return a instanceof T.InterleavedBufferAttribute?{data:a.data.array,stride:a.data.stride,offset:a.offset,scale}:
     {data:a.array,stride:a.itemSize,offset:0,scale}
