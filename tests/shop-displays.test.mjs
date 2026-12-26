@@ -1,10 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runInNewContext} from 'node:vm'
-import {BufferGeometry} from 'three'
 import {prime} from '../src/things/capture-harness/browser.mjs'
 import {displayModels} from '../src/things/food-and-drink-items/display-models.ts'
-import {anchors,shareSockets,socketGeometry} from '../src/things/night-light-rendering/anchors.ts'
 
 test('shop display copies share reads, retain row order and release only after the last room',async()=>{
  const jobs=new Map(),calls=[],freed=[]
@@ -61,18 +59,6 @@ test('cancelling a shared load does not abort a neighbour, and a stale completio
  assert.deepEqual(freed,[1,2])
  active.release()
  assert.deepEqual(freed,[1,2,3])
-})
-
-test('replacing display indices preserves the original light sockets and room revision',()=>{
- const original=new BufferGeometry(),copy=new BufferGeometry(),plain=new BufferGeometry()
- anchors.set(original,[5,2,12,8])
- shareSockets(original,copy)
- assert.equal(anchors.get(copy),anchors.get(original))
- assert.equal(socketGeometry(copy),original.id)
- const bare=new BufferGeometry()
- shareSockets(plain,bare)
- assert.ok(!anchors.has(bare))
- assert.equal(socketGeometry(bare),bare.id)
 })
 
 test('observer boundaries include all newly opened room layers and later generation replacements',async()=>{

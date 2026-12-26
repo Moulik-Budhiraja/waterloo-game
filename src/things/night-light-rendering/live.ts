@@ -6,7 +6,7 @@ import type {Room} from '../../room.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {links} from '../game-clock/live.ts'
 import {circuit,receiver,releaseCircuit} from './material.ts'
-import {anchors,animated,buildings,socketGeometry,socketsByOwner} from './anchors.ts'
+import {anchors,animated,buildings,socketsByOwner} from './anchors.ts'
 import {hue,junctions,signalOn,sockets,type Signal} from './surfaces.ts'
 import {Sockets,lens,head} from './vehicles.ts'
 import {source,world,type Fixture,type Source} from './photometry.ts'
@@ -132,7 +132,7 @@ export function collect(ctx:Context,host:ReturnType<typeof registry>,scene:Rende
         if(visible(o))mobile.push(o)
         return
       }
-      components.push(socketGeometry(o.geometry))
+      components.push(o.geometry.id)
       fixed.push(o)
     })
     const key=components.join(',')

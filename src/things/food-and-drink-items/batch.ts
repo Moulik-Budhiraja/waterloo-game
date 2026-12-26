@@ -1,7 +1,6 @@
 import {BufferAttribute,BufferGeometry,Group,InstancedMesh,Matrix4,Mesh} from 'three'
 import type {Context} from '../feature-modules/index.ts'
 import type {Room} from '../../room.ts'
-import {shareSockets} from '../night-light-rendering/anchors.ts'
 import type {Materials} from '../material-library/resources.ts'
 import {Generation} from './generation.ts'
 import {illustrations,type Display} from './placements.ts'
@@ -46,7 +45,6 @@ function assemble(room:Room,rows:Display[],models:Map<string,Serving>,placements
  // Share the room vertex buffers. Physics, glass, room lights and the
  // camera mesh continue reading their original, unmodified geometry.
  for(const [name,attr] of Object.entries(body.attributes))masked.setAttribute(name,attr)
- shareSockets(body,masked)
  const keep=idx.array.slice(0,idx.count-rows.reduce((n,r)=>n+r.end-r.start,0))
  let at=0,start=0
  for(const r of rows){
