@@ -1,3 +1,4 @@
+import {coverage,occlusion,type Coverage} from './occlusion.ts'
 import {BufferAttribute,DynamicDrawUsage,Frustum,Matrix4,MeshDepthMaterial,SkinnedMesh,StaticDrawUsage,
   type BufferGeometry,type Material,type WebGLRenderer} from 'three'
 import {outsidePose} from './skin.ts'
@@ -38,7 +39,8 @@ function blocks(index:ArrayIndex,position:BufferAttribute){
   }
   const frustum=new Frustum(),planes=frustum.planes
   let low=0,high=0,selected:number[]=[]
-  function visit(node:number,from:number,to:number,mask:number){
+  let planesAt:Float64Array
+  function visit(node:number,from:number,to:number,mask:number,cover:number){
     if(from>=high||to<=low)return
     const b=6*node
     for(let i=0;i<6;i++){
@@ -47,22 +49,30 @@ function blocks(index:ArrayIndex,position:BufferAttribute){
       if(x*boxes[x>0?b+3:b]+y*boxes[y>0?b+4:b+1]+z*boxes[z>0?b+5:b+2]+constant<0)return
       if(x*boxes[x>0?b:b+3]+y*boxes[y>0?b+1:b+4]+z*boxes[z>0?b+2:b+5]+constant>=0)mask&=~(1<<i)
     }
-    if(mask&&node<leaves){
+    if(cover){
+      cover=occlusion(boxes,b,cover,planesAt)
+      if(cover===-1)return
+      // Keep small straddling blocks whole to bound CPU work.
+      if(to-from<=span*4)cover=0
+    }
+    if((mask||cover)&&node<leaves){
       const mid=(from+to)/2
-      visit(node*2,from,mid,mask)
-      visit(node*2+1,mid,to,mask)
+      visit(node*2,from,mid,mask,cover)
+      visit(node*2+1,mid,to,mask,cover)
       return
     }
     const start=Math.max(low,from),end=Math.min(high,to)
     if(selected[selected.length-1]===start)selected[selected.length-1]=end
     else selected.push(start,end)
   }
-  return (view:View,matrix:Matrix4,start:number,end:number)=>{
-    if(start===view.low&&end===view.high&&view.projection.equals(matrix))return
+  return (view:View,matrix:Matrix4,start:number,end:number,cover?:Coverage)=>{
+    if(start===view.low&&end===view.high&&view.cover===cover&&view.projection.equals(matrix))return
+    view.cover=cover
+    if(cover)planesAt=cover.planes
     frustum.setFromProjectionMatrix(view.projection.copy(matrix))
     low=view.low=start;high=view.high=end
     selected.length=0
-    visit(1,0,leaves*span,63)
+    visit(1,0,leaves*span,63,cover?.mask??0)
     const previous=view.ranges
     if(previous.length===selected.length&&previous.every((v,i)=>v===selected[i]))return
     view.ranges=selected
@@ -74,7 +84,7 @@ function blocks(index:ArrayIndex,position:BufferAttribute){
 }
 
 function view(){
-  return {projection:new Matrix4(),low:-1,high:-1,ranges:[] as number[],resident:false,start:0,count:0}
+  return {cover:undefined as Coverage|undefined,projection:new Matrix4(),low:-1,high:-1,ranges:[] as number[],resident:false,start:0,count:0}
 }
 type View=ReturnType<typeof view>
 type Stream={
@@ -230,7 +240,7 @@ export function clipSurfaces(renderer:WebGLRenderer){
     }
     matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld)
     const current=material instanceof MeshDepthMaterial?s.shadow:s.eye
-    s.select(current,matrix,start,end)
+    s.select(current,matrix,start,end,coverage(renderer,scene,camera,mesh,material))
     if(!current.count)return
     if(!current.resident)refresh(s,index,current)
     const count=range.count,usage=index.usage

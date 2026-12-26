@@ -1,3 +1,4 @@
+import {panels} from './occlusion.ts'
 import {BufferAttribute,BufferGeometry,DynamicDrawUsage,FrontSide,LessEqualDepth,Matrix4,Mesh,ShaderMaterial,Sphere,Vector3,
   type Camera,type Group,type MeshLambertMaterial,type Object3D,type Scene,type WebGLRenderer} from 'three'
 import {sourceVersion} from './clip.ts'
@@ -56,6 +57,7 @@ export function depthBatch(renderer:WebGLRenderer,world:Scene,eye:Camera,materia
   const sources=new WeakMap<BufferGeometry,Source>(),entries:Entry[]=[],work:{o:Mesh,d:number}[]=[]
   const identity=new Matrix4(),centre=new Vector3(),anchor=new Vector3(Infinity,0,0)
   const vertices=new Float32Array(16384*9)
+  const cover=panels(renderer,world,eye,vertices)
   const positions=new BufferAttribute(vertices,3).setUsage(DynamicDrawUsage)
   const geometry=new BufferGeometry().setAttribute('position',positions)
   const depth=new ShaderMaterial({
@@ -72,6 +74,9 @@ export function depthBatch(renderer:WebGLRenderer,world:Scene,eye:Camera,materia
   mesh.renderOrder=-Infinity
   mesh.matrixAutoUpdate=mesh.frustumCulled=mesh.visible=false
   mesh.raycast=()=>{}
+  mesh.onAfterRender=(r,s,c,g,m)=>{
+    if(r===renderer&&s===world&&c===eye&&g===geometry&&m===depth&&mesh.visible)cover.activate()
+  }
   const bounds=geometry.boundingSphere=new Sphere()
   geometry.setDrawRange(0,0)
   world.add(mesh)
@@ -127,6 +132,7 @@ export function depthBatch(renderer:WebGLRenderer,world:Scene,eye:Camera,materia
     work.length=0
     bounds.set(centre,radius)
     geometry.setDrawRange(0,cursor/3)
+    cover.rebuild(cursor)
     if(cursor){
       positions.clearUpdateRanges();positions.addUpdateRange(0,cursor)
       positions.needsUpdate=true
@@ -136,6 +142,7 @@ export function depthBatch(renderer:WebGLRenderer,world:Scene,eye:Camera,materia
   let retry=0
   world.onBeforeRender=function(r,scene,c,g,m,k){
     before.call(this,r,scene,c,g,m,k)
+    cover.clear()
     mesh.visible=false
     if(r!==renderer||c!==eye||world.overrideMaterial||r.xr.isPresenting||'isArrayCamera' in c||
       !material.visible||material.transparent||!material.depthWrite||!material.depthTest||material.depthFunc!==LessEqualDepth||
@@ -152,6 +159,7 @@ export function depthBatch(renderer:WebGLRenderer,world:Scene,eye:Camera,materia
     mesh.visible=!!entries.length
   }
   world.onAfterRender=function(...args){
+    cover.clear()
     mesh.visible=false
     after.apply(this,args)
   }

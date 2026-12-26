@@ -1,3 +1,4 @@
+import {clipSurfaces,rigidSurface} from '../src/things/level-of-detail/clip.ts'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
@@ -166,4 +167,123 @@ test('large neighbourhoods cap the upload at whole triangles and leave room for 
   for(let i=0;i<30;i++)draw()
   assert.equal(draw(),300)
   assert.deepEqual(v.updateRanges,[{start:0,count:900}])
+})
+
+function coveredStreet(){
+  const {scene,camera,material,building,source,proxy,renderer,g}=fixture()
+  const position=g.attributes.position,backdrop=g.attributes.surface
+  // Two triangles form a wall in the centre of the view. Keep the
+  // remaining triangles in this buffer too small for the depth batch.
+  position.array.fill(0)
+  position.array.set([-2,-2,-6,2,-2,-6,2,2,-6,-2,-2,-6,2,2,-6,-2,2,-6])
+  g.boundingSphere=new T.Sphere(new T.Vector3(0,0,-6),5)
+  camera.fov=70;camera.aspect=2;camera.near=.052;camera.far=200;camera.updateProjectionMatrix()
+  const positions=[],index=[]
+  // A near block, one behind the panel, one next to it and a grazing edge.
+  for(const [x,z] of [[0,-3],[0,-24],[13,-24],[7.7,-24]]){
+    for(let i=0;i<512;i++){
+      const j=positions.length/3,y=(i%8)*.05
+      positions.push(x,y,z,x+.02,y,z,x+.02,y+.02,z)
+      index.push(j,j+1,j+2)
+    }
+  }
+  const body=new T.BufferGeometry()
+  body.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  body.setIndex(index)
+  const mesh=new T.Mesh(body,material)
+  scene.add(mesh)
+  rigidSurface(material)
+  let submitted
+  renderer.renderBufferDirect=(_c,_scene,geometry)=>{
+    const {start,count}=geometry.drawRange
+    submitted=Array.from(geometry.index.array.subarray(start,start+count))
+  }
+  clipSurfaces(renderer)
+  function draw({eye=camera,pass=material,complete=true,after=()=>{}}={}){
+    scene.updateMatrixWorld();camera.updateMatrixWorld();eye.updateMatrixWorld()
+    scene.onBeforeRender(renderer,scene,camera)
+    if(proxy.visible&&complete)proxy.onAfterRender(renderer,scene,camera,proxy.geometry,proxy.material,null)
+    after()
+    submitted=[]
+    renderer.renderBufferDirect(eye,scene,body,pass,mesh,null)
+    scene.onAfterRender(renderer,scene,camera)
+    assert.deepEqual(Array.from(body.index.array),index)
+    assert.deepEqual(body.drawRange,{start:0,count:Infinity})
+    return submitted
+  }
+  return {draw,renderer,camera,scene,body,mesh,source,material,building,g,backdrop,position,
+    full:index,trimmed:index.slice(0,1536).concat(index.slice(3072))}
+}
+
+test('an opaque depth draw rejects only blocks entirely behind a complete wall',()=>{
+  const {draw,full,trimmed,source,g,position,backdrop,camera}=coveredStreet()
+  assert.deepEqual(draw({complete:false}),full)
+  assert.deepEqual(draw(),trimmed)
+  assert.deepEqual(draw(),trimmed)
+  assert.deepEqual(draw({complete:false}),full)
+  for(const code of [24,170,172,256]){
+    backdrop.setX(0,code);backdrop.needsUpdate=true
+    assert.deepEqual(draw(),full)
+    backdrop.setX(0,0);backdrop.needsUpdate=true
+    assert.deepEqual(draw(),trimmed)
+  }
+  position.setX(3,-1.96);position.needsUpdate=true
+  assert.deepEqual(draw(),full,'two triangles with an open diagonal')
+  position.setX(3,-2);position.needsUpdate=true
+  assert.deepEqual(draw(),trimmed)
+  g.setDrawRange(3,g.index.count-3)
+  assert.deepEqual(draw(),full)
+  g.setDrawRange(0,Infinity)
+  assert.deepEqual(draw(),trimmed)
+  camera.position.x=4
+  assert.equal(draw().length,full.length)
+  camera.position.x=0
+  assert.deepEqual(draw(),trimmed)
+  source.visible=false
+  assert.deepEqual(draw(),full)
+})
+
+test('camera, target and material changes never borrow the player occlusion decision',()=>{
+  const {draw,full,trimmed,camera,mesh,scene,material}=coveredStreet()
+  assert.deepEqual(draw(),trimmed)
+  assert.deepEqual(draw({eye:camera.clone()}),full)
+  assert.deepEqual(draw({pass:new T.MeshDepthMaterial()}),full)
+  assert.deepEqual(draw({after(){camera.position.x=.001;camera.updateMatrixWorld()}}),full)
+  camera.position.x=0
+  mesh.position.x=.001
+  assert.deepEqual(draw(),full)
+  mesh.position.x=0
+  scene.overrideMaterial=new T.MeshNormalMaterial()
+  assert.deepEqual(draw(),full)
+  scene.overrideMaterial=null
+  material.transparent=true
+  assert.deepEqual(draw(),full)
+  material.transparent=false
+  assert.deepEqual(draw(),trimmed)
+})
+
+test('reflected, oblique and near-clipped walls provide no occlusion',()=>{
+  const {draw,full,trimmed,camera,position}=coveredStreet()
+  assert.deepEqual(draw(),trimmed)
+  camera.projectionMatrix.elements[0]*=-1
+  assert.deepEqual(draw(),full)
+  camera.updateProjectionMatrix()
+  camera.projectionMatrix.elements[2]=.00001
+  assert.deepEqual(draw(),full)
+  camera.updateProjectionMatrix()
+  camera.scale.x=-1
+  assert.deepEqual(draw(),full)
+  camera.scale.x=1
+  assert.deepEqual(draw(),trimmed)
+  // Keep the wall itself in front of the original near plane, while the
+  // updated projection clips it. Only the near object leaves the view.
+  camera.near=7
+  camera.updateProjectionMatrix()
+  camera.near=.052
+  assert.deepEqual(draw(),full.slice(1536))
+  camera.updateProjectionMatrix()
+  assert.deepEqual(draw(),trimmed)
+  for(let i=0;i<6;i++)position.setX(i,-position.getX(i))
+  position.needsUpdate=true
+  assert.deepEqual(draw(),full)
 })
