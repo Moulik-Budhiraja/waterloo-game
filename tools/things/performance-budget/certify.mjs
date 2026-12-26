@@ -76,6 +76,7 @@ export async function audit(dir,job,accepted){
      const get=k=>read(join(path,k+i+'.json'))
      const time=get('time'),draw=get('draw'),mem=get('memory')
      assert.ok(mem.generation&&!generations.has(mem.generation))
+     assert.ok(Array.isArray(mem.disposals),'Missing worker lifetime records')
      generations.add(mem.generation)
      assert.equal(time.renderer,draw.renderer)
      const list=draw.inventory??[]

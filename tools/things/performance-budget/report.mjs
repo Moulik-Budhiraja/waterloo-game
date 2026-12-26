@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import {percentile,heapBytes,comparePixels} from './passes.mjs'
+import {percentile,comparePixels} from './passes.mjs'
+import {heapPeak} from './workers.mjs'
 import {Storage,bytes,natural} from './account.mjs'
 
 export function fixtures(){
@@ -43,11 +44,10 @@ export function summary(c,runs){
      record(2,tick,natural(raw.calls));record(3,tick,natural(raw.triangles))
    }
    assert.equal(mem.samples.length,123)
-   const heap=mem.samples.map((s,j)=>{
+   for(const [j,s] of mem.samples.entries()){
      assert.equal(s.tick,j===0?'ready':j===122?'drain':j-1)
-     return heapBytes(s.data)
-   })
-   const peak=Math.max(...heap)
+   }
+   const {peak,tick}=heapPeak(mem)
    assert.equal(peak,mem.heap)
    let live=0,max=0,graphicsTick
    for(const [tick,,old,size,value] of mem.graphics.events){
@@ -58,7 +58,7 @@ export function summary(c,runs){
    assert.ok(max>0&&peak>0)
    assert.equal(max,mem.graphics.peak)
    assert.equal(mem.bytes,natural(max+peak))
-   records[4].push({run:i+1,tick:mem.samples[heap.indexOf(peak)].tick,graphicsTick,heap:peak,graphics:max,value:mem.bytes})
+   records[4].push({run:i+1,tick,graphicsTick,heap:peak,graphics:max,value:mem.bytes})
  }
  return metrics.map((metric,i)=>{
    const list=records[i],limit=limits[i]

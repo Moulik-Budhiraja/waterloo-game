@@ -4,13 +4,12 @@ import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {natural} from './account.mjs'
+import {heapPeak} from './workers.mjs'
+export {heapBytes} from './workers.mjs'
 
 export function percentile(values){
  if(!values.length||!values.every(n=>Number.isFinite(n)&&n>0))throw Error('Invalid intervals')
  return values.toSorted((a,b)=>a-b)[Math.ceil(values.length*.95)-1]
-}
-export function heapBytes(h){
- return natural(natural(h.usedSize)+natural(h.embedderHeapUsedSize)+natural(h.backingStorageSize))
 }
 export async function frames({page,c},mode){
  return page.evaluate(async({c,mode})=>{
@@ -67,14 +66,9 @@ export async function frames({page,c},mode){
    return {entries,rows,frozen,renderer,inventory:meter?.inventory?.()}
  },{c,mode})
 }
-export async function memory({page,cdp,generation,c,gate},lost,stale){
- const samples=[]
- async function sample(tick){
-   const {id}=await gate(cdp.send('Runtime.getIsolateId'))
-   const data=await gate(cdp.send('Runtime.getHeapUsage'))
-   samples.push({tick,id,data,bytes:heapBytes(data)})
- }
- await sample('ready')
+export async function memory({page,heap:meter,generation,c,gate},lost,stale){
+ const {samples,disposals}=meter
+ await gate(meter.sample('ready'))
  if(stale)await gate(page.evaluate(old=>{
    const s=budgetMeter.storage,before=s.live
    s.put(old,{},'late',123456)
@@ -96,16 +90,16 @@ export async function memory({page,cdp,generation,c,gate},lost,stale){
      walk.render()
      __take.seed=seed
    },{tick,lost}))
-   await sample(tick)
+   await gate(meter.sample(tick))
  }
  await gate(page.evaluate(async()=>{window.pair?.finish();await __take.drain();walk.controls.clear();__take.close();capture.dispose()}))
- await sample('drain')
+ await gate(meter.sample('drain'))
  const graphics=await gate(page.evaluate(()=>{
    const {peak,live,events}=budgetMeter.storage
    return {peak,live,events}
  }))
- const heap=Math.max(...samples.map(s=>s.bytes))
- return {generation,samples,heap,graphics,bytes:natural(heap+graphics.peak)}
+ const {peak:heap}=heapPeak({samples,disposals})
+ return {generation,samples,disposals,heap,graphics,bytes:natural(heap+graphics.peak)}
 }
 
 export function comparePixels(a,b,tolerance=0,previous){
