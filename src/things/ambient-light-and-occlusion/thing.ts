@@ -1,4 +1,5 @@
-import {leaves} from './doors.ts'
+import {fieldDoors,leaves} from './doors.ts'
+import {geometryKey} from './geometry-key.ts'
 import {referenceCube} from './cube.ts'
 import {controls as reflectionControls} from './diagnostics.ts'
 import type {Atmosphere} from '../sky-and-atmosphere/service.ts'
@@ -8,7 +9,8 @@ import {fraction,probeRay,reach,type Cast} from './probe.ts'
 import {scenery} from './scenery.ts'
 import {transport} from './transport.ts'
 import {roles} from '../surface-weather-layer/shader.ts'
-import {fleets} from '../surface-weather-layer/vehicles.ts'
+import {fleets,travellers} from '../surface-weather-layer/vehicles.ts'
+import {links} from '../game-clock/live.ts'
 import {detached,layer,type Control} from './fixture.ts'
 import * as T from 'three'
 import {explicit} from '../material-library/world.ts'
@@ -16,19 +18,21 @@ import {graphics} from '../material-library/bridge.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import type {Thing} from '../feature-modules/index.ts'
 import type {TimeOfDayLighting} from '../time-of-day-lighting/index.ts'
-import {bind,scope,registerCost} from '../performance-budget/index.ts'
+import {bind,scope,registerCost,startup} from '../performance-budget/index.ts'
 import {views,type Draw} from './view.ts'
 import {texture,span,type Atlas} from './atlas.ts'
-import {bindMaterial,substrates,uniforms} from './shader.ts'
+import {bindMaterial,materialBinding,substrates,uniforms} from './shader.ts'
 import {sample} from './read.ts'
-import {actors,moving,separation,type Segment} from './motion.ts'
-import {request,type Result} from './request.ts'
+import {actors,contactWriter,separation,type Segment} from './motion.ts'
+import {request,standby,type Result} from './request.ts'
 import {collect} from './triangles.ts'
 import {hierarchy} from './trace.ts'
 import {eligible,fixed,kindOf,snapshot,type Mesh} from './scene.ts'
 import {contact,diffuse,requirePoint,type Point} from './index.ts'
 
 const id='ambient-light-and-occlusion'
+const pageRadius=span/2+32
+const pawName=/^Paw(?:00[1-3])?$/
 const now=()=>Performance.prototype.now.call(performance)
 export default {
   id:'ambient-light-and-occlusion',requires:['time-of-day-lighting','material-library','sky-and-atmosphere','surface-weather-layer','night-light-rendering'],
@@ -40,26 +44,35 @@ export default {
     const weather=ctx.get<ReturnType<typeof install>['service']>('surface-weather-layer')
     const night=ctx.get<NightLights>('night-light-rendering')
     const recording='__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
+    const replay=recording?startup(id):undefined
+    if(replay?.control)return replay.suppressAmbient({ctx,renderer,registerCost,registerCapture,views,nightLights:night,weather})
     const u=uniforms(),canvas=renderer.domElement
     const releases=new Map<T.Material,()=>void>(),listeners=new Map<string,(revision:number)=>void>()
     let cache:Atlas|undefined,segments:Segment[]=[],dirty=true,closed=false,lost=false,busy=false
-    let geometry='',revision=0,commit='',failure='',generation=0,cost=0,peak=0
+    let contacts:ReturnType<typeof contactWriter>|undefined
+    const geometry=geometryKey(),localGeometry=geometryKey(),parking=geometryKey()
+    let revision=0,commit='',failure='',generation=0,cost=0,peak=0
     let mode='active',debug=0,started=0,fault=''
     let pending:ReturnType<typeof request>|undefined,staged:Result|undefined
+    const idle=standby()
     let delayed:(()=>boolean)|undefined
     const parked=new Map<Mesh,number>()
+    const moving=new Set<T.Matrix4>(),rolling=new Map<Mesh,Set<number>>()
+    let fleetRows:readonly number[]|undefined
     let cast:Cast|undefined,invalidations=0
     let resident:Mesh[]=[],stages:Record<string,number>={}
     let lightRevision=0,finishRevision=0
     ctx.onCleanup(night.subscribe(id,notice=>{lightRevision=notice.revision}))
     ctx.onCleanup(weather.subscribe(id,notice=>{finishRevision=notice.revision}))
     function cancel(){
-      pending?.cancel();pending=undefined;staged=undefined
+      pending?.cancel();pending=undefined;staged=undefined;idle.clear()
     }
     function refresh(objects:Mesh[],centre:Point,dynamic:Set<Mesh>){
-      cancel();failure='';cast=undefined
+      staged=undefined;failure='';cast=undefined
       const start=now()
-      const item=pending=request(snapshot(objects,centre,span/2+32,parked,dynamic),centre,fault==='stall')
+      let item:ReturnType<typeof request>
+      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic,rolling,!!cache),centre,fault==='stall',pending,idle,!!cache)}
+      catch(error){cancel();throw error}
       started=now()-start
       function publish(result:Result){
         if(item!==pending)return false
@@ -82,25 +95,104 @@ export default {
       return (cache?.data.byteLength??0)+(u.ambientSoil.value?4194300:0)
     }
     function release(){
-      cancel();cast=undefined;resident=[];parked.clear();generation++;dirty=true;geometry=commit=''
-      cache?.map.dispose();cache=undefined;segments=[];u.probeDoorCount.value=0
+      cancel();cast=undefined;resident=[];objects=[];parked.clear();generation++;dirty=true;commit=''
+      transient.length=0;trains.clear()
+      moving.clear();rolling.clear()
+      geometry.clear();localGeometry.clear();parking.clear();fleetRows=undefined
+      cache?.map.dispose();cache=undefined;contacts=undefined;segments=[];u.probeDoorCount.value=0
       u.ambientSoil.value?.dispose();u.ambientSoil.value=u.ambientMap.value=null
       for(const free of releases.values())free()
       releases.clear()
     }
     function attach(m:T.Material){
-      if(releases.has(m))return
+      if(!releases.has(m))attachPermanent(m)
+    }
+    function attachPermanent(m:T.Material){
       const restore=bindMaterial(m,u,recording,ctx.gfx.air)
       function free(){m.removeEventListener('dispose',free);restore();releases.delete(m)}
       m.addEventListener('dispose',free)
       releases.set(m,free)
     }
+    // A nested view bypasses this owner while busy. Reuse the discovery
+    // lists across views and classify shared materials once per traversal.
+    // Hooks and tracking may change between views, even on the same mesh.
+    const panes:Mesh[]=[],vehicles:T.InstancedMesh[]=[],paws:T.Mesh[]=[],people:typeof ctx.avatar[]=[]
+    const planes=new Map<T.Material,boolean>(),scoped:(()=>void)[]=[]
+    const materials=new WeakMap<T.Material,{
+      draw:number,lit:boolean,kind:ReturnType<typeof kindOf>,binding?:ReturnType<typeof materialBinding>
+    }>()
+    let objects:Mesh[]=[],visible=0,view=0,sheet=false
+    // Coaches and train sections share the wall material with buildings.
+    // Their direct reflections follow them. They must never become part of
+    // the permanent light map, even when stopped at a platform.
+    const trains=new Set<T.Object3D>(),transient:Mesh[]=[]
+    function inTransit(mesh:Mesh){
+      for(let p:T.Object3D|null=mesh;p;p=p.parent)
+        if(travellers.has(p)||trains.has(p))return true
+      return false
+    }
+    function forProbes(){return transient.length?resident.concat(transient):resident}
+    function discover(o:T.Object3D){
+      if(!sheet){
+        const person=actors.get(o)
+        if(person)people.push(person)
+      }
+      if(!(o instanceof T.Mesh))return
+      const m=o.material
+      if(!m)return
+      if(o.userData.contactPlane)planes.set(m,m.colorWrite)
+      if(Array.isArray(m)){
+        for(const part of m)if(part instanceof T.MeshLambertMaterial||part instanceof T.MeshPhongMaterial||
+          part instanceof T.MeshStandardMaterial)attach(part)
+        return
+      }
+      let info=materials.get(m)
+      if(!info){
+        info={draw:0,lit:eligible(o),kind:undefined}
+        materials.set(m,info)
+      }
+      if(info.draw!==view){
+        info.draw=view
+        const role=roles.get(m)
+        if(role==='rail')attach(m)
+        if(info.lit){
+          info.kind=kindOf(o as Mesh)
+          if(role!=='ignore'){
+            // SurfaceStage checks the identity of an explicit material's
+            // hook between views. Restore it before the next discovery.
+            if(explicit.has(m)){
+              const air=ctx.gfx.air
+              if(!info.binding?.matches(air))info.binding=materialBinding(m,u,recording,air)
+              scoped.push(info.binding.attach())
+            }else{
+              info.binding=undefined
+              attach(m)
+            }
+          }
+        }
+      }
+      if(sheet||!info.lit)return
+      if(o instanceof T.InstancedMesh&&o.geometry.userData.contactAxle)vehicles.push(o)
+      if(pawName.test(o.name))paws.push(o)
+      const mesh=o as Mesh,kind=info.kind
+      if(!kind||!fixed(mesh))return
+      if(inTransit(mesh)){transient.push(mesh);return}
+      objects[visible++]=mesh
+      if(kind==='door')panes.push(mesh)
+      if(kind==='built'&&!mesh.geometry.attributes.bough||kind==='door')geometry.part(mesh,kind==='door')
+    }
     const draw:Draw=(world,lens,camera,run,flight)=>{
+      if(mode==='control'){
+        // Keep the lens on the same pass schedule as the live field.
+        // Legacy mode would add a different full-screen obscurance pass.
+        const previous=lens.localContacts
+        if(cache&&lens.enabled&&!lost)lens.localContacts=true
+        try{return run()}finally{lens.localContacts=previous}
+      }
       if(busy||closed||lost||mode==='legacy'||!lens.enabled)return run()
-      const sheet=world!==ctx.scene
-      const objects:Mesh[]=[],panes:Mesh[]=[],vehicles:T.InstancedMesh[]=[],paws:T.Mesh[]=[],people:typeof ctx.avatar[]=[]
-      const planes=new Map<T.Material,boolean>()
-      const scoped=new Map<T.Material,()=>void>()
+      sheet=world!==ctx.scene
+      replay?.begin('ambient',[sheet,!!flight])
+      view++;visible=0
       const local=lens.localContacts,previous=renderer.getRenderTarget()
       let applied=false
       busy=true
@@ -109,36 +201,14 @@ export default {
           const sample=flight??clock.current()
           if(![...sample.skyRGB,...sample.groundRGB].every(v=>Number.isFinite(v)&&v>=0))throw Error('Invalid hemisphere')
           const p=ctx.player,X=Math.round(p.x/16)*16,Z=Math.round(p.z/16)*16
-          let signature=X+'/'+Z+'/'+ctx.ground.surfaces?.revision
-          world.traverseVisible(o=>{
-            const person=actors.get(o)
-            if(person)people.push(person)
-            if(o instanceof T.Mesh&&o.userData.contactPlane)planes.set(o.material,o.material.colorWrite)
-            if(o instanceof T.Mesh){
-              if(roles.get(o.material)==='rail')attach(o.material)
-              if(Array.isArray(o.material))for(const m of o.material)
-                if(m instanceof T.MeshLambertMaterial||m instanceof T.MeshPhongMaterial||m instanceof T.MeshStandardMaterial)attach(m)
-            }
-            if(!eligible(o))return
-            const kind=kindOf(o)
-            if(roles.get(o.material)!=='ignore'){
-              // SurfaceStage uses identity to detect a released explicit
-              // material handle. Leave its hook on top between views or
-              // discover() will install a second weather shader on restore.
-              if(explicit.has(o.material)){
-                if(!scoped.has(o.material))scoped.set(o.material,bindMaterial(o.material,u,recording,ctx.gfx.air))
-              }else attach(o.material)
-            }
-            if(o instanceof T.InstancedMesh&&o.geometry.userData.contactAxle)vehicles.push(o)
-            if(/^Paw(?:00[1-3])?$/.test(o.name))paws.push(o)
-            if(!sheet&&fixed(o)){
-              objects.push(o)
-              if(kind==='door')panes.push(o)
-              if(kind==='built'&&!o.geometry.attributes.bough||kind==='door')
-                signature+='/'+o.geometry.id+':'+o.position.x+':'+o.parent?.rotation.y+':'+o.geometry.drawRange.count
-              if(kind==='door')signature+=':'+o.parent?.position.x+':'+o.parent?.position.z+':'+o.material.opacity
-            }
-          })
+          if(!sheet){
+            geometry.begin(X,Z,ctx.ground.surfaces?.revision)
+            if(transient.length)cast=undefined
+            transient.length=0;trains.clear()
+            const transit=links.get(ctx.city)?.transit
+            if(transit)for(const train of transit.trains)trains.add(train.group)
+          }
+          world.traverseVisible(discover)
           if(fault==='link')throw Error('Rejected reflection program')
           if(fault==='provider')throw Error('Bad ambient provider')
           if(!u.ambientSoil.value){
@@ -148,20 +218,55 @@ export default {
           }
           if(!sheet){
             const dynamic=leaves(panes,p,u)
+            const buildingsChanged=dirty||geometry.changed()
+            if(buildingsChanged||transient.length)cast=undefined
             const fleet=fleets.get(ctx.ground)
-            parked.clear()
-            if(fleet)for(const [i,count] of fleet.parked.entries()){
+            // Direct probe rays reach beyond the baked page. Rebuild
+            // their index whenever the fleet publishes a new placement.
+            if(fleetRows!==fleet?.parked){fleetRows=fleet?.parked;cast=undefined}
+            parked.clear();moving.clear();rolling.clear()
+            // The parking list also contains unattended cars that physics
+            // has woken. Keep their current wheel contacts and direct rays,
+            // but add them back to the broad field only when they settle.
+            if(fleet)ctx.physics?.bodies?.cars?.movingParked(moving)
+            parking.begin(X,Z,undefined)
+            if(fleet)for(let i=0;i<fleet.parked.length;i++){
+              const count=fleet.parked[i]
               if(!count)continue
-              for(const m of [fleet.bins[i],fleet.panes[i]])if(m&&eligible(m)&&m.visible&&fleet.group.visible){
-                parked.set(m,count);objects.push(m)
+              let skip:Set<number>|undefined
+              if(moving.size)for(let j=0;j<count;j++)
+                if(moving.has(fleet.receivers[i][j]))(skip??=new Set()).add(j)
+              if(fleet.group.visible)for(let part=0;part<2;part++){
+                const m=part?fleet.panes[i]:fleet.bins[i]
+                if(m&&eligible(m)&&m.visible){
+                  parked.set(m,count);objects[visible++]=m
+                  if(skip)rolling.set(m,skip)
+                  parking.vehicles(m,count,X,Z,pageRadius,skip)
+                }
               }
-              signature+='/p'+i+':'+count
+              if(!fleet.bins[i])parking.parked(i,count)
             }
-            resident=objects
-            if(dirty||geometry!==signature){
-              scope(id,'surfaces',()=>refresh(objects,{x:X,z:Z,y:p.y},dynamic))
-              geometry=signature;dirty=false
+            objects.length=visible
+            const last=resident
+            resident=objects;objects=last
+            const carsChanged=parking.changed()
+            if(buildingsChanged||carsChanged){
+              const field=fieldDoors(ctx.sound?.architecture,resident,X,Z,span/2,pageRadius)
+              if(buildingsChanged){
+                localGeometry.begin(X,Z,ctx.ground.surfaces?.revision)
+                for(const m of field){
+                  if(parked.has(m))continue
+                  const kind=kindOf(m)
+                  if(kind==='built'&&!m.geometry.attributes.bough||kind==='door')
+                    localGeometry.localPart(m,kind==='door',X,Z,pageRadius)
+                }
+              }
+              if(dirty||carsChanged||localGeometry.changed()){
+                scope(id,'surfaces',()=>refresh(field,{x:X,z:Z,y:p.y},dynamic))
+                parking.commit();dirty=false
+              }
             }
+            if(buildingsChanged){geometry.commit();localGeometry.commit()}
           }
           // The sheet is drawn first during an aerial cross-fade. Commit
           // before either pass, so both see the same completed generation.
@@ -175,7 +280,7 @@ export default {
           // During a staged jump do not suppress fallback shadows until
           // the destination actually has a compatible contact map.
           if(cache&&p.x>=cache.x&&p.x<cache.x+span&&p.z>=cache.z&&p.z<cache.z+span){
-            if(!sheet)segments=moving(cache,people,vehicles,paws)
+            if(!sheet)segments=(contacts??=contactWriter())(cache,people,vehicles,paws,renderer)
             u.ambientMap.value=cache.map
             u.ambientOrigin.value.set(cache.x,cache.z)
             u.ambientSky.value.fromArray(sample.skyRGB);u.ambientGround.value.fromArray(sample.groundRGB)
@@ -199,6 +304,7 @@ export default {
           if(failure!==String(e))console.warn(id,'binding',e)
           failure=String(e)
         }
+        replay?.end('ambient',applied)
         try{
           if(fault==='draw')throw Error('Interrupted auxiliary view')
           run()
@@ -207,8 +313,9 @@ export default {
           throw e
         }
       }finally{
-        for(const free of scoped.values())free()
+        for(const free of scoped)free()
         if(applied)for(const [plane,flag] of planes)plane.colorWrite=flag
+        planes.clear();scoped.length=panes.length=vehicles.length=paws.length=people.length=0
         u.ambientMode.value=u.ambientDebug.value=0
         lens.localContacts=local;busy=false
       }
@@ -229,7 +336,7 @@ export default {
     }
     function provider(p:Point){
       const known=nearby(p)
-      if(known&&!cast)cast=scenery(snapshot(resident,{x:cache!.x+span/2,y:cache!.y,z:cache!.z+span/2},reach+span,parked))
+      if(known&&!cast)cast=scenery(snapshot(forProbes(),{x:cache!.x+span/2,y:cache!.y,z:cache!.z+span/2},reach+span,parked))
       return transport(p,known?clock.current():clock.at(p),atmosphere,night,known?cast:undefined)
     }
     function probe(p:Point,d:Point,r:number){
@@ -268,18 +375,19 @@ export default {
     }}
     ctx.onCleanup(registerCost(id,{
       cases:['budget-quad','budget-shops'],resources:['substrates','field'],batches:[],
-      get peak(){return Math.max(1,peak)},
+      // Population counts resident resources. The QA byte peak is separate.
+      peak:2,
       active:()=>cache?['substrates','field']:u.ambientSoil.value?['substrates']:[],
       control(){
         const previous=mode
-        mode='legacy'
+        mode='control'
         return ()=>{mode=previous}
       },
       // Lighting has no simulation outputs to feed back to a replay.
       replay(){}
     }))
     function suspend(){lost=true;delayed=undefined;release()}
-    function resume(){if(!closed)lost=false}
+    function resume(){if(lost&&!closed){lost=false;idle.warm()}}
     canvas.addEventListener('webglcontextlost',suspend,true)
     canvas.addEventListener('webglcontextrestored',resume)
     views.set(ctx.city,draw)
@@ -323,6 +431,7 @@ export default {
           return state()
         },
         async ready(name:string){
+          replay?.gate(name)
           const {walk}=window as unknown as {walk:{render():void}}
           walk.render()
           if(pending){await pending.ready.catch(()=>{});walk.render()}
@@ -334,12 +443,25 @@ export default {
           if(name==='failed'&&!failure)throw Error('Missing injected failure')
           if(name==='applied'&&mode!=='legacy'&&(!cache||failure||pending))throw Error(failure||'No surfaces')
           if(renderer.getContext().isContextLost()||renderer.info.programs?.some(p=>!renderer.getContext().getProgramParameter(p.program,renderer.getContext().LINK_STATUS)))throw Error('Program unavailable')
+          replay?.applied()
         },
         observe:state,
         dispose(){restoreDetail?.();restoreDetail=undefined;delayed=undefined;mode='active';debug=0;fault='';inputs={};fixture=null;Reflect.deleteProperty(window,'ambientQA')}
       }
-      const unregister=registerCapture(id,adapter)
+      // The replay trace is deterministic. Real worker and submission times
+      // stay available through ambientQA for the separate timing passes.
+      function observation(){
+        const {cost,stages,started,...value}=state()
+        return value
+      }
+      const unregister=registerCapture(id,{...adapter,observe:observation,
+        prepare(params){adapter.prepare(params);return observation()}})
       Object.assign(window,{ambientQA:{...service,...adapter,reflectionControls,
+        async drain(){
+          // Wait only in paused evidence captures. The next normal draw
+          // publishes the finished page, just as during play.
+          if(pending&&!fault)await pending.ready
+        },
         inspect(camera:T.PerspectiveCamera,lens:Parameters<Draw>[1],channel:number,contacts=true,disable=0){
           const saved=debug,previous=mode
           try{
@@ -357,7 +479,7 @@ export default {
           const result=referenceCube(point,d,r,field)
           const radius=reach,v=new T.Vector3().copy(d)
           const ray=new T.Ray(new T.Vector3().copy(point),v)
-          const tree=hierarchy(collect(snapshot(resident,point,radius,parked),point,radius,false,undefined,ray).faces)
+          const tree=hierarchy(collect(snapshot(forProbes(),point,radius,parked),point,radius,false,undefined,ray).faces)
           const hit=tree.first(point,v,radius)
           let blocker=hit,skyFraction=1
           while(blocker){
@@ -393,7 +515,7 @@ export default {
         },
         reference(point:Point,n:Point){
           check();requirePoint(point);requirePoint(n,true)
-          const field=hierarchy(collect(snapshot(resident,point,32,parked),point,32).faces)
+          const field=hierarchy(collect(snapshot(resident,point,32,parked,undefined,rolling),point,32).faces)
           const {A,P,rays}=field.trace(point,n)
           const C=contact(Math.min(field.gap(point,n),n.y>.6?separation(point,segments):.24))
           return {A,P,C,inferred:[...new Set(rays.flat().map(hit=>hit.part))]}
@@ -408,6 +530,7 @@ export default {
       }})
       ctx.onCleanup(()=>{unregister();adapter.dispose()})
     }
+    idle.warm()
     return {service}
   }
 } satisfies Thing

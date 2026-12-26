@@ -1,7 +1,9 @@
+import {trackLighting} from './lighting.mjs'
 import {Storage,bytes,natural,triangles} from './account.mjs'
 
 export function install(generation,memory){
  const storage=new Storage(generation),undo=[],contexts=new Set()
+ const lighting=memory?trackLighting(storage):undefined
  let fixture,signal,attached=false,raw={calls:0,triangles:0},extra=0
  function hook(obj,key,fn){
    const original=obj[key],own=Object.hasOwn(obj,key)
@@ -41,7 +43,7 @@ export function install(generation,memory){
    }
    on('bufferData',(t,data,...args)=>{
      const h=buffer(t),src=typeof data==='number'?null:slice(data,args[1],args[2])
-     if(memory)put(h,'buffer',src?.byteLength??data)
+     if(memory){put(h,'buffer',src?.byteLength??data);lighting.upload(h,data)}
      else if(t===element)indices.set(h,{data:src?.slice()??new Uint8Array(data),cache:new Map()})
    })
    on('bufferSubData',(t,at,data,offset,length)=>{
@@ -86,11 +88,14 @@ export function install(generation,memory){
        const n=1+Math.floor(Math.log2(Math.max(w,h,t===g.TEXTURE_3D?d:1)))
        levels(t,n,f,w,h,d,type)
      })
+     const upload=(target,...args)=>lighting.upload(texture(target),args.find(ArrayBuffer.isView))
+     on('texSubImage2D',upload);on('texSubImage3D',upload)
      on('texImage2D',(t,l,f,...a)=>{
        if(a.length===3)image(t,l,f,a[2].videoWidth||a[2].naturalWidth||a[2].width,a[2].videoHeight||a[2].naturalHeight||a[2].height,1,a[1])
        else image(t,l,f,a[0],a[1],1,a[4])
+       upload(t,...a)
      })
-     on('texImage3D',(t,l,f,w,h,d,b,fmt,type)=>image(t,l,f,w,h,d,type))
+     on('texImage3D',(t,l,f,w,h,d,b,fmt,type,src)=>{image(t,l,f,w,h,d,type);upload(t,src)})
      on('compressedTexImage2D',(t,l,f,w,h)=>image(t,l,f,w,h))
      on('compressedTexImage3D',(t,l,f,w,h,d)=>image(t,l,f,w,h,d))
      on('copyTexImage2D',(t,l,f,x,y,w,h)=>image(t,l,f,w,h))
@@ -155,7 +160,7 @@ export function install(generation,memory){
    contexts.clear()
  }
  window.budgetMeter={
-   storage,close,get subscriptions(){return undo.length+Number(attached)},
+   storage,close,lighting,get subscriptions(){return undo.length+Number(attached)},
    attach(id,s,fn){
      if(attached||id!=='performance-budget')throw Error('Invalid meter binding')
      attached=true;fixture=fn;signal=s

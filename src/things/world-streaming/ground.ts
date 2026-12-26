@@ -4,6 +4,7 @@ import {validReceipt} from '../../custody.ts'
 import {clamp,insideWorld} from '../../geo.ts'
 import {Ground} from '../../height.ts'
 import {header,key,select,WorldStreaming,type AreaKey,type Ticket,type Position,type Page} from './index.ts'
+import {consumeJSON} from './input.ts'
 import type {Plan} from '../../layout.ts'
 import {Texture} from 'three'
 import type {Terrain} from '../../terrain.ts'
@@ -109,8 +110,10 @@ export class Session{
   private warm=new Map<AreaKey,Texture>()
   private async image(world:WorldStreaming,page:Page,signal:AbortSignal){
     const bytes=await world.payload(page.land,signal)
+    const blob=new Blob([bytes],{type:'image/png'})
+    bytes.transfer?.(0)
     return world.decode(signal,async()=>{
-      const img=new Image(),url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}))
+      const img=new Image(),url=URL.createObjectURL(blob)
       try{
         img.src=url;await img.decode()
         signal.throwIfAborted()
@@ -301,8 +304,8 @@ export async function bootstrap(target:Position){
   const temp=new WorldStreaming(h.version)
   const ctrl=new AbortController()
   const [queries,cast,chart]=await Promise.all([temp.payload(h.queries,ctrl.signal),temp.payload(h.cast,ctrl.signal),temp.payload(h.chart,ctrl.signal)])
-  const session=new Session(h.version,queries,new LocalScene(JSON.parse(new TextDecoder().decode(cast))))
-  await session.chart(chart)
+  const session=new Session(h.version,queries,new LocalScene(consumeJSON(cast)))
+  try{await session.chart(chart)}finally{chart.transfer?.(0)}
   await session.move(target,'start')
   return session
 }

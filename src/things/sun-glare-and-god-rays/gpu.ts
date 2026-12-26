@@ -63,16 +63,15 @@ export function pipeline(host:Host,source:()=>Source,fixture?:Fixture){
     inverseProjection:{value:new T.Matrix4()},world:{value:new T.Matrix4()},power:{value:new T.Vector3()},light:{value:new T.Vector3()}}
   const gather=new T.ShaderMaterial({uniforms:u,vertexShader:lens.grade.vertexShader,fragmentShader:aperture,
     depthWrite:false,depthTest:false,toneMapped:false})
-  const add=new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:column,
-    depthWrite:false,depthTest:false,toneMapped:false,transparent:true,blending:T.CustomBlending,
-    blendSrc:T.OneFactor,blendDst:T.OneFactor})
+  // Both passes read the same live aperture texture. Cloning the material
+  // would try to clone a render target and discard its texture binding.
+  const shaft=(blending:T.Blending)=>new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:column,
+    depthWrite:false,depthTest:false,toneMapped:false,transparent:true,blending,blendSrc:T.OneFactor,blendDst:T.OneFactor})
+  const add=shaft(T.CustomBlending),diagnostic=shaft(T.NoBlending)
   const mesh=new T.Mesh(lens.pass.geometry,gather)
   mesh.frustumCulled=false
   const shadows=casters(host,mesh),windows=panes(host)
   let trace:T.WebGLRenderTarget|undefined
-  const diagnostic=add.clone()
-  diagnostic.uniforms=u
-  diagnostic.blending=T.NoBlending
   const before=renderer.getRenderTarget()
   function dispose(){windows.dispose();shadows.dispose();trace?.dispose();diagnostic.dispose();map.dispose();gather.dispose();add.dispose()}
   try{

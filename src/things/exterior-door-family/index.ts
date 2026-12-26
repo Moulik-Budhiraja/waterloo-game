@@ -1,7 +1,7 @@
 import type {Context} from '../feature-modules/index.ts'
 import type {DoorHandling} from '../door-handling/thing.ts'
 import type {PhysicsService} from '../physics-and-ragdoll/service.ts'
-import type {Volume} from '../door-handling/hinge.ts'
+import {doorwayBounds,type Volume} from '../door-handling/hinge.ts'
 import {Bounds} from '../../physics.ts'
 import {select,fit,id,type Cut} from './fit.ts'
 import {Mechanism,accepts,type Pose,type Saved} from './mechanism.ts'
@@ -33,9 +33,16 @@ export class ExteriorDoors {
   private generation=0
   private serial=0
   private noise=0
-  private masks=new Map<string,{count:number,remove:()=>void}>()
-  private mask(id:string){
-    const mask=this.masks.get(id)??{count:0,remove:this.solver.replaceWorld(id)}
+  private masks=new Map<string,{count:number,bounds:ReturnType<typeof doorwayBounds>,remove:()=>void}>()
+  private mask(id:string,cut:Cut){
+    const bounds=doorwayBounds(cut.frame,cut.width)
+    const mask=this.masks.get(id)??{count:0,bounds,remove:this.solver.replaceWorld(id,bounds)}
+    // The next building revision can take over a key before the previous
+    // lease ends. Cover both positions through the final restoration.
+    if(!mask.bounds.containsBox(bounds)){
+      mask.remove()
+      mask.remove=this.solver.replaceWorld(id,mask.bounds.union(bounds))
+    }
     mask.count++;this.masks.set(id,mask)
     return ()=>{if(!--mask.count){mask.remove();this.masks.delete(id)}}
   }
@@ -100,7 +107,7 @@ export class ExteriorDoors {
     this.clearSight??=sight(physics,this.solver)
     this.unsubscribe??=this.solver.beforeStep((_,tick)=>{
       for(const {bodies,manual} of this.live())if(!manual)bodies.step(tick)
-    })
+    },'tick')
     const grid=new Bounds()
     for(const {bodies} of rows)bodies.project(grid,sound.service)
     physics.homeDoors=this.previous=grid
@@ -228,7 +235,7 @@ export class ExteriorDoors {
         releases.push(binding.release)
         await binding.ready
         signal.throwIfAborted()
-        for(const c of cuts)if(c.legacy)releases.push(this.mask(c.legacy.mask),c.legacy.restore)
+        for(const c of cuts)if(c.legacy)releases.push(this.mask(c.legacy.mask,c),c.legacy.restore)
         this.active.set(owner,{records:next,revision,release})
         for(const r of next)this.ctx.scene.add(r.model.parent)
         prior?.release()

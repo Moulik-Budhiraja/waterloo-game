@@ -73,7 +73,7 @@ export function bodies(ctx:Context,r:Residents,traits:(id:string)=>readonly stri
   }
   const ground=(s:Resident,x:number,z:number)=>({x,z,y:indoors(s)?s.y:plan.floor(x,z)})
   function* dogs(s:Resident){
-    const own=crowd.encounters.companion?.(s.id),bodies=physics.bodies?.states()
+    const own=crowd.encounters.companion?.(s.id),bodies=physics.bodies?.states('animals')
     if(bodies){
       for(const b of bodies)if(b.owner==='animals'&&b.id!==own){
         const [x,y,z]=b.position

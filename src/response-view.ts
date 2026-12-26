@@ -1,3 +1,4 @@
+import {reflectedProps} from './vehicle-reflections.ts'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import * as T from 'three'
 import {reach} from './gestures.ts'
@@ -18,6 +19,7 @@ export async function responseView(scene:T.Scene,models:T.Group[],avatar:Person,
   })
   for(const bag of bags){
     scene.add(bag)
+    reflectedProps.add(bag)
     bag.traverse(o=>{o.castShadow=true;o.receiveShadow=true})
   }
   return (p:Walker)=>{

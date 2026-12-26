@@ -5,7 +5,7 @@ import type {Residents} from '../resident-model/index.ts'
 import {connect} from './benches.ts'
 import {court} from './court.ts'
 
-export const smartCourts=new WeakMap<object,ReturnType<typeof court>>()
+export const smartCourts=new WeakMap<object,ReturnType<typeof court>&{syncRooms():void}>()
 export default {
   id:'smart-object-actions',version:1,accepts,requires:['resident-model','character-animation','save-state'],
   setup(ctx){
@@ -16,7 +16,8 @@ export default {
     })
     ctx.onCleanup(live.dispose)
     if(['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')){
-      const qa=court(ctx)
+      // A capture can load a new room while the host clock is still frozen.
+      const qa=Object.assign(court(ctx),{syncRooms:()=>live.sync?.()})
       smartCourts.set(ctx.city,qa)
       ctx.onCleanup(()=>{qa.stop();smartCourts.delete(ctx.city)})
     }

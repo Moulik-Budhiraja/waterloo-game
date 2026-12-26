@@ -2,7 +2,7 @@ import {dt} from '../physics-and-ragdoll/body.ts'
 import type {Vec} from '../physics-and-ragdoll/service.ts'
 import {cast,span,type Contact} from '../player-controller/cast.ts'
 import {project,type Vector} from '../player-controller/drive.ts'
-import {filter,floorAt,roof} from '../player-controller/support.ts'
+import {filter,floorAt,roof,same} from '../player-controller/support.ts'
 import {atFlight,fence} from '../player-controller/sweep.ts'
 import type {AirMove,AirSweep} from '../player-controller/step.ts'
 
@@ -32,7 +32,7 @@ function crossing(speed:number,normalY:number,offset:number,limit:number){
 }
 
 export function trajectory(carriage:Vec=zero,vertical=0):AirSweep{
-  return (p,phys,service,target,shape)=>{
+  return (p,phys,service,target,shape,walkOff)=>{
     const contacts:Contact[]=[]
     const planes:Vector[]=[]
     const k=1-Math.exp(-4*dt)
@@ -42,7 +42,8 @@ export function trajectory(carriage:Vec=zero,vertical=0):AirSweep{
     velocity.z+=(target.z-velocity.z)*k
     p.vy+=vertical
     const height=span(shape)
-    let elapsed=0,lip=false
+    const startY=p.y,startVy=p.vy
+    let elapsed=0,lip=false,clearedRim=false
     // Never steer twice. Split at apex and re-sweep only the remaining
     // time after a wall, lip or soffit. Cap each chord's sag below 0.04 mm.
     for(let i=0;i<8&&elapsed<dt-1e-12;i++){
@@ -109,7 +110,12 @@ export function trajectory(carriage:Vec=zero,vertical=0):AirSweep{
         }
         // Continue out over the convex upper edge without planting or
         // re-arming grace while the sole pivot is beyond its footprint.
-        if(a*vx+c*vz>0){p.vy+=inward/b;lip=true;continue}
+        if(a*vx+c*vz>0){
+          if(walkOff&&same(face,walkOff)&&Math.abs(face.point[1]-p.launchY)<1e-6){
+            if(inward>0)clearedRim=true
+          }else walkOff=undefined
+          p.vy+=inward/b;lip=true;continue
+        }
       }
       contacts.push({...face,at:[p.x,p.y,p.z],fraction:elapsed/dt,speed:inward,blocked:inward*(dt-elapsed)})
       if(Math.abs(b)>.999999){
@@ -121,6 +127,10 @@ export function trajectory(carriage:Vec=zero,vertical=0):AirSweep{
         velocity.x+=inward*a;velocity.z+=inward*c;p.vy+=inward*b
       }
     }
+    // The outgoing tangent clears the old static rim. It must not give
+    // the next solve a lift or store gravity for distance we never fell.
+    if(clearedRim&&walkOff&&!contacts.length&&startVy<=0&&p.y<=startY)
+      p.vy=-Math.sqrt(startVy*startVy+2*g*(startY-p.y))
     p.vx=velocity.x+drift.x;p.vz=velocity.z+drift.z
     return {contacts}
   }

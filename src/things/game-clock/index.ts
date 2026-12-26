@@ -62,11 +62,28 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
   fault?:(phase:string,owner:string)=>void,calendarId?:string}={}){
   const saved=structuredClone(options.saved)
   if(saved&&!accepts(saved))throw TypeError('Invalid clock save')
-  const book=calendarBook(),at=(t:number,id=options.calendarId??'uw')=>book.at(t,id)
+  const book=calendarBook()
+  let recent:Civil|undefined
+  function copyList<T>(items:T[]){
+    const copy=items.length?items.slice():[]
+    Object.freeze(copy)
+    return copy
+  }
+  function at(t:number,id=options.calendarId??'uw'):Civil{
+    // Environment readers often project the same instant dozens of times.
+    // Reuse the Toronto offset and calendar calculation, but keep each
+    // caller's frozen record and lists independent.
+    if(recent&&recent.instant===t&&recent.calendarId===id){
+      const {holidays,observances,extra}=recent
+      return Object.freeze({...recent,holidays:copyList(holidays),observances:copyList(observances),extra:copyList(extra)})
+    }
+    return recent=book.at(t,id)
+  }
   let current=at(saved?.cursor??initial),revision=saved?.revision??0,residual=saved?.residual??0
   let transaction=saved?.transaction??0,busy=false,closed=false,exhausted=current.instant===max
   let pending:Event[]=structuredClone(saved?.pending??[]).map(freeze)
   const registrations=new Map<string,ReturnType<typeof schedule>>()
+  const precise=new Set<ReturnType<typeof schedule>>(),seconds=new Set<ReturnType<typeof schedule>>()
   const savedOnce=new Map(saved?.once)
   const participants=new Map<string,Participant<any>>()
   const listeners=new Map<string,(message:Event|Receipt)=>void>()
@@ -81,7 +98,7 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
     if(closed||busy)throw Error(closed?'Stopped clock':'Reentrant clock operation')
   }
   let inputs=0
-  function change(){revision++;inputs++;current=at(current.instant)}
+  function change(){revision++;inputs++;recent=undefined;current=at(current.instant)}
   function install<T>(map:Map<string,T>,id:string,value:T,onChange=change){
     guard()
     if(map.has(id))throw TypeError('Duplicate registration '+id)
@@ -103,6 +120,12 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
     const q=name(owner)+'/'+name(id)
     const entry=schedule(book,owner,id,{...rules,once:rules.once??savedOnce.get(q)})
     return install(registrations,q,entry,()=>{
+      if(registrations.has(q)){
+        if(entry.resolution<60000)seconds.add(entry)
+        if(entry.resolution===1)precise.add(entry)
+      }else{
+        seconds.delete(entry);precise.delete(entry)
+      }
       if(registrations.has(q)&&entry.once.length)savedOnce.set(q,entry.once)
       else savedOnce.delete(q)
       change()
@@ -150,8 +173,14 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
         const original=structuredClone(p.snapshot())
         originals.set(who,original);drafts.set(who,structuredClone(original))
       }
-      // The fixed stream is already ordered. Only participant deadlines can change during a reduction.
-      const queue=[...registrations.values()].flatMap(s=>s.between(old,requested)).sort(order)
+      // Most frames stay inside one second. Appointments and opening
+      // hours cannot fire there, but predicates and absolute deadlines
+      // can. Use the same alignment rules as a single schedule query.
+      const schedules=book.additions.size||Math.floor(old/60000)!==Math.floor(requested/60000)?
+        registrations.values():Math.floor(old/1000)!==Math.floor(requested/1000)?seconds:precise
+      const queue:Event[]=[]
+      for(const s of schedules)for(const e of s.between(old,requested))queue.push(e)
+      queue.sort(order)
       let future=pending.slice(),index=0,cursor=old,now=current
       const crossed:Event[]=[],reasons:string[]=[]
       const seen=new Set<string>()
@@ -297,7 +326,8 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
     },
     stop(){
       if(closed)return
-      guard();closed=true;listeners.clear();participants.clear();registrations.clear();previews.clear();book.clear()
+      guard();closed=true;listeners.clear();participants.clear();registrations.clear();seconds.clear();precise.clear();previews.clear();book.clear()
+      recent=undefined
     }}
 }
 export type GameClock=ReturnType<typeof createClock>

@@ -1,6 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Walker,Bounds} from '../../physics.ts'
+import {Matrix3,Vector3} from 'three'
+import {Walker,Bounds,Physics} from '../../physics.ts'
+import {Body} from '../physics-and-ragdoll/body.ts'
+import {capsule,height} from '../player-controller/cast.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {liveWorld} from '../physics-and-ragdoll/world.ts'
 import {PlayerController} from '../player-controller/controller.ts'
@@ -10,7 +13,7 @@ import {createActivity} from '../player-activity-state/index.ts'
 import {registerOwners} from '../player-activity-state/live.ts'
 import {direction,grade,producer,stable,turn} from './landing.ts'
 import {JumpFlight} from './flight.ts'
-import {rise,descent,liftFor} from './arc.ts'
+import {rise,descent,liftFor,trajectory} from './arc.ts'
 
 const dt=1/120,walk={forward:1},run={...walk,run:true}
 const near=(actual,expected,tolerance=1e-6)=>assert(Math.abs(actual-expected)<tolerance,actual+' != '+expected)
@@ -43,6 +46,56 @@ function fixture(plate=true,services){
   }
   return {p,s,controller,phys,events,trace,box,step,flight,of:kind=>events.filter(e=>e.kind===kind)}
 }
+
+test('the underside of a stair landing stops a jump even within one capsule radius of the ramp',()=>{
+  const y=2.85,vertices=[new Vector3(-2,0,-2),new Vector3(2,0,-2),new Vector3(0,0,2)]
+  const landing=new Body({owner:'world',id:'landing',mode:'static',group:'world',parts:[],position:[0,y,0]},0,
+    {center:new Vector3(),tensor:new Matrix3(),lobes:[{id:'room',vertices,faces:[new Vector3(0,-1,0)],
+      reach:3,radius:0,material:'wall',edges:[[0,1],[1,2],[2,0]]}]})
+  const s=new PhysicsService(()=>[landing])
+  const stair={bottom:[-6,0],top:[0,0],width:2,lower:1,y:0,rise:3,landing:0,entryRiser:.15}
+  const phys={current:true,stairs:[stair],flightAt:()=>undefined,roof:()=>Infinity,height:()=>0,swimmable:()=>false}
+  try{
+    for(const x of [.32,.15]){
+      const p={x,y:y-height-.01,z:0,vx:0,vy:4,vz:0}
+      const {contacts}=trajectory()(p,phys,s,{x:0,z:0},capsule)
+      assert.equal(contacts.length,1,'distance past ramp '+x)
+      assert.equal(contacts[0].part,'room')
+      assert.equal(contacts[0].normal[1],-1)
+      near(contacts[0].at[1]+height,y)
+      assert(p.y+height<=y&&p.vy<=0)
+    }
+  }finally{s.dispose()}
+})
+
+test('sprinting into a stair landing edge stops horizontal motion and leaves the jumper free to fall',()=>{
+  for(const [d,sign] of [[3.92,1],[5.38,-1]]){
+    const rise=2.58
+    const landing=new Body({owner:'world',id:'landing',mode:'static',group:'world',position:[0,rise-.1,-d-.1],
+      parts:[{id:'room',shape:{kind:'box',half:[1,.1,.1]}}]},0)
+    const stair={bottom:[0,-d-6.08],top:[0,-d-.08],width:2,lower:1,y:0,rise,landing:0,entryRiser:.15,treads:16}
+    const s=new PhysicsService(()=>[landing])
+    const phys={current:true,plan:{terrain:{}},bodies:s,stairs:[stair],flightAt:Physics.prototype.flightAt,
+      roof:()=>Infinity,height:()=>0,swimmable:()=>false,wet:()=>false}
+    const p=new Walker(),c=new PlayerController(p,phys,s,()=>{}),flight=new JumpFlight(c,p,phys),trace=[]
+    c.onMotion(e=>trace.push(e))
+    try{
+      p.teleport(0,0,0,0)
+      for(let i=0;i<180;i++){
+        c.frame();c.collect(dt,{...run,right:0,jump:i===60},0);s.advance(dt)
+      }
+      const hit=trace.find(e=>e.kind==='contact')
+      assert.equal(hit?.contact.body.id,'landing')
+      near(hit.contact.at[2],-d+capsule.radius)
+      near(hit.after.velocity[2],0)
+      assert(hit.after.velocity[1]*sign>0)
+      assert(!trace.some(e=>e.kind==='repair'))
+      assert.equal(trace.filter(e=>e.kind==='landing').length,1)
+      assert(p.grounded)
+      near(p.y,0)
+    }finally{flight.stop();c.dispose();s.dispose()}
+  }
+})
 
 test('flat walk and sprint solve exact flight time, range and incoming velocity independent of outer frequency',()=>{
   for(const hz of [30,60,120,144])for(const input of [walk,run]){
@@ -127,6 +180,95 @@ test('one metre lip permits ten unsupported ticks but not eleven, without refres
     assert.equal(of('landingResolved').length,1)
     assert(!trace.some(e=>e.kind==='repair'))
   }
+})
+test('a static rim clears the capsule without lifting the next arc or losing travel at touchdown',()=>{
+  for(const [drop,reference] of [[1.171,126],[1.223115,127]])for(const hz of [30,144]){
+    const {p,box,step,of,trace}=fixture()
+    const y=.4+drop
+    box('lip',[0,y-.06,0],[2,.06,1])
+    p.teleport(0,y,0,0)
+    step(144,walk,hz)
+    const air=trace.filter(e=>e.kind==='motion'&&e.after.state==='airborne')
+    assert.equal(air[0].after.step,81)
+    assert.equal(of('edgeLeave').length,1)
+    for(const {before,after} of air.slice(1)){
+      const d=-after.feet[2]-1
+      if(d<.29)assert(after.feet[1]>=y-.29+Math.sqrt(.29**2-d*d)-1e-6)
+      near(after.velocity[1]**2,before.velocity[1]**2+31.6*(before.feet[1]-after.feet[1]))
+    }
+    const [touch]=of('landingResolved')
+    assert.equal(of('landingResolved').length,1)
+    assert(Math.abs(touch.step-reference)<=1)
+    assert.equal(touch.outcome,'crouch')
+    near(-touch.feet[2],1.93*((touch.step-1+touch.fraction)*dt-.15))
+    const landing=trace.find(e=>e.kind==='landing').after
+    near(landing.stride,1.93*dt*(1-touch.fraction))
+    near(-p.z,1.93*(144*dt-.15))
+    assert(!trace.some(e=>e.kind==='repair'||e.kind==='contact'))
+  }
+})
+test('the remaining stride uses one air steering impulse and only credits drive in the requested direction',()=>{
+  for(const forward of [1,0,-1]){
+    const {p,box,step,controller,trace,of}=fixture()
+    controller.bindGaits('locomotion-gaits',{walk:1.93,run:5.8,stride:()=>1.6})
+    box('lip',[0,1.25,0],[2,.05,1])
+    p.teleport(0,1.3,0,0)
+    step(120,walk);step(5,{forward})
+    const [touch]=of('landingResolved')
+    const {before,after,metres,driven}=trace.find(e=>e.kind==='landing')
+    const speed=1.93*(forward+(1-forward)*Math.exp(-4*(touch.step-120)*dt))
+    const rest=(1-touch.fraction)*dt
+    assert(speed>0&&rest>0)
+    near(-after.velocity[2],speed)
+    near(after.stride,speed*rest)
+    near(after.phase-before.phase,2*Math.PI*after.stride/1.6)
+    near(driven,forward>0?rest:0)
+    near(metres,forward>0?after.stride:0)
+  }
+})
+test('the remaining stride sweeps to a pane after a soft landing and records the time within the whole step',()=>{
+  const {p,box,step,trace,of}=fixture()
+  const stop=1.36
+  box('lip',[0,.6,0],[2,.05,1])
+  box('pane',[0,1.4,-stop-.29-.005],[1,1,.005])
+  p.teleport(0,.65,0,0)
+  step(110,walk)
+  const [touch]=of('landingResolved')
+  const hit=trace.find(e=>e.kind==='contact')
+  assert.equal(touch.outcome,'soft')
+  assert.equal(hit.after.step,touch.step)
+  assert.equal(hit.contact.part,'pane')
+  assert(hit.contact.fraction>touch.fraction)
+  near((hit.after.step-1+hit.contact.fraction)*dt,stop/1.93+.15)
+  near(hit.after.stride,stop+touch.feet[2])
+  near(-p.z,stop);near(p.vz,0)
+  assert(!trace.some(e=>e.kind==='repair'))
+})
+test('a hard fall off a static lip stops at the first contact and keeps the incoming impact',()=>{
+  const {p,box,step,of,trace}=fixture()
+  box('lip',[0,4.35,0],[2,.05,1])
+  p.teleport(0,4.4,0,0)
+  step(180,walk)
+  const [touch]=of('landingResolved')
+  assert.equal(touch.outcome,'hard')
+  near(touch.closing,Math.sqrt(31.6*4),.001)
+  near(touch.velocity[2],-1.93)
+  near(p.z,touch.feet[2]);near(p.vz,0)
+  near(trace.find(e=>e.kind==='landing').after.stride,0)
+})
+test('a driven lip retains its own release time, carriage and sole path',()=>{
+  const {p,s,controller,box,step,of,trace}=fixture()
+  const deck=box('lip',[0,.75,0],[2,.05,1],'driven')
+  const from=s.read(deck.handle)
+  assert(s.drive(deck.handle,from,{position:[2.9,.75,0]},2).ok)
+  p.teleport(0,.8,0,0)
+  step(84,walk)
+  const elapsed=(1.93*(84*dt-.15)-1)/1.93
+  assert.equal(of('edgeLeave').length,1)
+  near(p.x,1.45*84*dt);near(p.vx,1.45)
+  near(controller.readMotion().sole,.8-7.9*elapsed**2,.00001)
+  near(p.y,.8-.29+Math.sqrt(.29**2-(1.93*elapsed)**2),.0001)
+  assert(!trace.some(e=>e.kind==='repair'))
 })
 test('17-tick tap buffers after soft contact, 18 expires, a spent jump cannot relaunch in air',()=>{
   for(const ticks of [17,18]){

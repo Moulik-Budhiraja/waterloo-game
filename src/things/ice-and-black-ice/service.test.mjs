@@ -91,6 +91,25 @@ test('a continuous strip across a signed page seam populates both gutters before
   assert.equal(data[4*(264+65)+1],128)
   assert.equal(data[4*(264+66)+1],255)
   assert.equal(map.bytes(),264*264*4)
+  const before=swLocal.value
+  let releases=0
+  before.addEventListener('dispose',()=>releases++)
+  const edge=Object.values(s.cells).find(c=>c.x===centre(0))
+  edge.pool='puddle'
+  edge.crack={x:.0625,z:edge.z,yaw:Math.PI}
+  map.publish(s)
+  const packed=swLocal.value
+  assert.equal(releases,1)
+  assert.equal(map.bytes(),2*264*264*4)
+  assert.equal(packed.image.height,528)
+  assert.deepEqual(packed.image.data.subarray(0,data.length),data)
+  const ray=x=>packed.image.data.slice(data.length+4*(264+x),data.length+4*(264+x+1))
+  for(const x of [65,67])assert.deepEqual([...ray(x)],[64,128,128,255])
+  delete edge.crack
+  map.publish(s)
+  assert.equal(swLocal.value,packed)
+  assert.equal(packed.image.data.subarray(data.length).some(Boolean),false)
+  assert.deepEqual(packed.image.data.subarray(0,data.length),data)
   map.stop();map.stop()
   assert.equal(map.bytes(),0)
 })

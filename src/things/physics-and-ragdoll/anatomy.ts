@@ -28,11 +28,12 @@ export function localPose(h:Binding,world:Pose){
   }
   return local
 }
-export function worldPose(h:Binding,local:Skeleton){
-  const world:Pose={}
-  for(const n of ['Actor',...Object.keys(h.description.parents)]){
-    const {p,q,s}=local[n],m=new M().compose(p,q,s)
-    world[n]=n==='Actor'?m:m.premultiply(world[h.description.parents[n]||'Actor'])
+export function worldPose(h:Binding,local:Skeleton,world:Pose={}){
+  const actor=world.Actor??=new M(),parents=h.description.parents
+  actor.compose(local.Actor.p,local.Actor.q,local.Actor.s)
+  for(const n in parents){
+    const {p,q,s}=local[n],m=world[n]??=new M()
+    m.compose(p,q,s).premultiply(world[parents[n]||'Actor'])
   }
   return world
 }
@@ -92,6 +93,10 @@ function placed(pose:Pose,name:string,offset:V){
   return {p:offset.clone().applyQuaternion(q).add(point(pose[name])),q}
 }
 let serial=0
+// These intermediate transforms are consumed synchronously. Only the
+// caller's pose and its own matrices ever reach the animation handoff.
+const modelOffset=new V(),hipShift=new V(),localHip=new V(),chest=new Q()
+const actorFrame=new M(),rootFrame=new M(),shift=new V(),anchor=new V()
 export class Anatomy {
   h:Binding
   id:string
@@ -159,25 +164,26 @@ export class Anatomy {
       }
     }
   }
-  root(name:string){
+  root(name:string,out=new V()){
     const b=this.parts[name]
-    return b.p.clone().sub(this.offsets[name].clone().applyQuaternion(b.q))
+    return out.copy(b.p).sub(modelOffset.copy(this.offsets[name]).applyQuaternion(b.q))
   }
   // Apply rotations down the hierarchy instead of stretching bones to
   // absorb a solver residual. Preserve the two separate trunk transforms.
-  solved(){
+  solved(out?:Pose){
     const {parts,local,h}=this
-    const hip=this.root('Hips')
-    const parent=new M().compose(local.Actor.p,local.Actor.q,local.Actor.s)
-      .multiply(new M().compose(local.Root.p,local.Root.q,local.Root.s))
-    local.Actor.p.add(delta(hip,local.Hips.p.clone().applyMatrix4(parent)))
+    const hip=this.root('Hips',hipShift)
+    const parent=actorFrame.compose(local.Actor.p,local.Actor.q,local.Actor.s)
+      .multiply(rootFrame.compose(local.Root.p,local.Root.q,local.Root.s))
+    local.Actor.p.add(hip.sub(localHip.copy(local.Hips.p).applyMatrix4(parent)))
     local.Hips.q.copy(local.Actor.q).multiply(local.Root.q).invert().multiply(parts.Hips.q)
-    for(const n of names.slice(1)){
+    for(let i=1;i<names.length;i++){
+      const n=names[i]
       const parent=h.description.parents[n]
-      const q=parent==='Chest'?parts.Spine.q.clone().multiply(local.Chest.q):parts[parent].q
+      const q=parent==='Chest'?chest.copy(parts.Spine.q).multiply(local.Chest.q):parts[parent].q
       local[n].q.copy(q).invert().multiply(parts[n].q).normalize()
     }
-    return worldPose(h,local)
+    return worldPose(h,local,out)
   }
   get drift(){
     let error=0
@@ -186,9 +192,9 @@ export class Anatomy {
   }
   // Eliminate the residual of a long chain without moving its mass centre.
   align(){
-    const shift=new V()
+    shift.setScalar(0)
     for(const j of this.joints){
-      const d=j.offset()
+      const d=j.offset(anchor)
       shift.addScaledVector(d,j.b.mass/this.mass)
       j.b.p.sub(d)
     }

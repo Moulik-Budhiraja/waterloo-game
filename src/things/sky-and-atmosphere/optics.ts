@@ -52,18 +52,23 @@ export function column(a:number,b:number,H:number){
 export const transmit=(tau:number)=>Math.exp(-Math.min(80,tau))
 // Integrate the quadratic expansion h(s) = h + u*s + (1-u²)*s²/2r.
 // Rational scaled erfc fit, with exact vertical and tangent limits.
-function slant(h:number,u:number,H:number){
+function slant(h:number,u:number,H:number,local:number){
   const a=Math.sqrt(Math.max(0,(1-u*u)*H/(2*(earth+h))))
   const x=Math.abs(u),t=a/(a+.16379555*x)
   const fit=t*(.254829592+t*(-.284496736+t*(1.421413741+t*(-1.453152027+1.061405429*t))))
   const v=a/Math.max(x,1e-9)
-  const outward=H*density(h,H)*(x>10*a?(1-v*v*(2-12*v*v))/x:.886226925*fit/a)
+  const outward=H*local*(x>10*a?(1-v*v*(2-12*v*v))/x:.886226925*fit/a)
   if(u>=0)return outward
   const tangent=heightAt(h,u,-u*(earth+h))
   return Math.sqrt(2*Math.PI*(earth+tangent)*H)*density(tangent,H)-outward
 }
-export function sunlight(h:number,u:number,m:number):RGB{
+// Quadrature callers can reuse a result and the local densities. Below
+// the horizon the ray returns black without touching the scratch colour.
+export function sunlight(h:number,u:number,m:number,out:[number,number,number]=[0,0,0],air?:number,haze?:number):RGB{
   if(u<0&&(earth+h)**2*u*u>h*(2*earth+h))return black
-  const r=slant(h,u,scaleR),a=m*slant(h,u,scaleM)
-  return rgb(i=>transmit(R[i]*r+a))
+  const r=slant(h,u,scaleR,air??density(h,scaleR)),a=m*slant(h,u,scaleM,haze??density(h,scaleM))
+  out[0]=transmit(R[0]*r+a)
+  out[1]=transmit(R[1]*r+a)
+  out[2]=transmit(R[2]*r+a)
+  return out
 }

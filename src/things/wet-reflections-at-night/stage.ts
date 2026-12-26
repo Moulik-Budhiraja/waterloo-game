@@ -47,7 +47,7 @@ float wetSocket(vec3 hit,vec3 p,out float amount){
   int matches=0;
   for(int page=0;page<2;page++){
     bool moving=page==1;
-    ivec2 bin=nightBin(hit,moving);
+    ivec2 bin=nightBin(hit,moving,false,1.);
     for(int i=0;i<bin.y;i++){
       int k=nightIndex(bin,i,moving);
       vec3 L=nightRead(k,moving).xyz;

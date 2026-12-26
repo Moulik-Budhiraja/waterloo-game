@@ -3,6 +3,7 @@ export type Descriptor={
  cases:readonly string[], peak:number, resources:readonly string[], batches:readonly string[]
  active():readonly string[]
  control():()=>void
+ sampleOutput?(tick:number):unknown
  replay(tick:number,outputs:unknown):void
 }
 export type Observation={
@@ -31,6 +32,18 @@ export function registerCost(owner:string,descriptor:Descriptor){
 }
 export function inventory(){
  return Array.from(owners,([owner,d])=>({owner,cases:d.cases,peak:d.peak,active:d.active(),resources:d.resources,batches:d.batches}))
+}
+// A capture can include diagnostic readings unrelated to the provider's
+// public outputs. Record only its control inputs, including explicit nulls
+// for owners without a simulation output at this boundary.
+export function recordOutputs(tick:number){
+ const values:Record<string,unknown>=Object.create(null)
+ for(const [owner,d] of owners){
+   const value=d.sampleOutput?d.sampleOutput(tick):null
+   if(value===undefined)throw Error('Missing cost output '+owner+' '+tick)
+   values[owner]=value
+ }
+ return values
 }
 export function observe(listener:(event:Observation)=>void){
  listeners.add(listener)
@@ -63,23 +76,48 @@ export function deferred<T extends unknown[]>(owner:string,fn:(...args:T)=>void)
  const session=active
  return (...args:T)=>{if(session===active)scope(owner,'job',()=>fn(...args))}
 }
+// Memory passes install this bridge before navigation, ahead of startup uploads.
+type LightingMeter={budgetMeter?:{lighting?:{bind(owner:string,resource:object,key:string):void}}}
+const lightingMeter=typeof window==='undefined'||!('__take' in window)?undefined:(window as LightingMeter).budgetMeter?.lighting
+// The paired runner provides these methods before any feature starts.
+// Loading an ordinary game, demo or capture never installs a replay.
+export type Startup={
+  owner:string,control:boolean,setup():void,
+  begin(key:string,input?:unknown):void,end(key:string,result?:unknown):unknown,
+  run<T>(key:string,input:unknown,fn:()=>T):T,
+  deliver(key:string,value:unknown,fn:()=>void):void,
+  read(point:unknown,value?:number|null):{light:number}|undefined,
+  publicLights<T>(service:T):T,
+  nightFixture<T>(adapter:T):T,
+  pages(stream:unknown,provider:unknown):()=>void,
+  gate(name:string):void,applied():void,
+  suppressAmbient(input:object):{service:unknown},suppressNight(input:object):{service:unknown}
+}
+export function startup(owner:string){
+  if(typeof window==='undefined'||!('__take' in window)||!('budgetMeter' in window)||
+     !['localhost','127.0.0.1'].includes(location.hostname)||!new URLSearchParams(location.search).has('qa'))return
+  const plan=(window as Window & {budgetStartup?:Startup}).budgetStartup
+  if(plan?.owner===owner){plan.setup();return plan}
+}
 export function bind(owner:string,resource:object,key:string){
  active?.bind(owner,resource,key)
+ lightingMeter?.bind(owner,resource,key)
 }
 
 // A control lives for one take. Refuse missing or out-of-order outputs before
 // advancing the simulation, and never dispatch into a replacement registration.
-export function control(owner:string,outputs:readonly unknown[]){
+export function control(owner:string,outputs:readonly unknown[],suppress=true){
  const descriptor=owners.get(owner)
  if(!descriptor||!outputs.length)throw Error('Missing replay for '+owner)
  const records=structuredClone(outputs)
- const restore=descriptor.control()
+ // Keep the same output copy and boundary checks in both timed arms.
+ const restore=suppress?descriptor.control():()=>{}
  let next=0,closed=false
  return {
    advance(tick:number){
-     if(closed||owners.get(owner)!==descriptor||tick!==next||tick>=records.length||!(tick in records))
+     if(closed||owners.get(owner)!==descriptor||tick!==next||tick>=records.length||!Object.hasOwn(records,tick)||records[tick]===undefined)
        throw Error('Invalid control boundary '+owner+' '+tick)
-     descriptor.replay(tick,records[tick])
+     if(suppress)descriptor.replay(tick,records[tick])
      next++
    },
    finish(){

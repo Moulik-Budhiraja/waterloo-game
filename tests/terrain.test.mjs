@@ -2,9 +2,36 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
-import {data,venues,ground,phys,site,where} from './world.mjs'
+import {data,venues,ground,phys,plan,site,where} from './world.mjs'
 import {bounds,local,segments,inRing,distSq} from '../src/geo.ts'
 import {footprint,insideDistance} from '../src/layout.ts'
+import {graduateFloor} from '../src/graduate-steps.ts'
+import {envGround} from '../src/environment-plan.ts'
+import {mlGround} from '../src/languages-plan.ts'
+import {porterFloor} from '../src/porter-plan.ts'
+import {stepHeight} from '../src/math-plan.ts'
+import {redFloor} from '../src/union-plan.ts'
+import {westLanding} from '../src/west-plan.ts'
+import {couttsTread} from '../src/coutts-steps.ts'
+import {stadiumFloor} from '../src/grounds.ts'
+import {plazaFloor,platforms} from '../src/rail-line.ts'
+import {m3Apron} from '../src/m3-plan.ts'
+import {healthCourt} from '../src/health-plan.ts'
+
+test('floor queries keep each surveyed approach, court and transit platform above or below the terrain',()=>{
+  const approaches=[
+    [96.5,29,graduateFloor],[-32.5,202,envGround],[-46.5,105.5,mlGround],[-20.5,22.5,porterFloor],
+    [-157.5,-186.5,stepHeight],[-316.5,-193.5,redFloor],[-358,216,westLanding],[113,-5.5,couttsTread],
+    [-630,-470,stadiumFloor],[149,-472.5,plazaFloor],[-164.5,-329.5,m3Apron],[-317,-404,healthCourt]
+  ]
+  for(const [x,z,survey] of approaches){
+    const base=ground.finished(x,z)
+    const y=survey(x,z,survey===m3Apron||survey===healthCourt?base:ground)
+    assert.ok(Number.isFinite(y)&&y!==base,survey.name)
+    assert.equal(plan.floor(x,z),y,survey.name)
+  }
+  for(const s of platforms)assert.equal(plan.floor(s.cx,s.cz),s.deck(0),s.name)
+})
 
 test('the ground is cut away under public floors across tile boundaries',async()=>{
   const byTile=new Map()

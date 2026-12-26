@@ -119,7 +119,7 @@ export function terminal(ctx:Context,clock:GameClock,get:()=>GRT|undefined,manua
     if(enabled&&shift){shift.network=undefined;active=undefined}
   }
   ctx.onCleanup(stop)
-  return {start,stop,display,publish,
+  return {start,stop,display,publish,enabled,
     assignment:(block:string,date:string)=>active&&active.calls[0].block===block&&active.calls[0].date===date?
       {vehicle:active.vehicle,run:active.calls[0].run,generation:active.generation,distance:active.distance,
         speed:active.speed,phase:active.phase,delay:active.delay,prediction:forecast(active)}:undefined,

@@ -52,7 +52,7 @@ export function stageGround(index:Surfaces,t:Terrain,revision:number,parts:Chang
   for(const [key,{mesh,g}] of entries){
    const faces=next.tiles.get(key)!
    mesh.geometry=g;index.tiles.set(key,faces)
-   g.addEventListener('dispose',()=>{if(index.tiles.get(key)===faces)index.tiles.delete(key)})
+   faces.retireWithGeometry(index.tiles,key)
   }
   index.overrides=next.overrides
   index.revision++

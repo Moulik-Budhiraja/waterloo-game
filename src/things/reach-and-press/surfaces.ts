@@ -34,8 +34,8 @@ export function counters(room:Room){
   const points=[...new Set([...room.activity.points.cells.values()].flat())]
     .filter(q=>(q.product||q.refill)&&!parts.has(q))
   if(!points.length)return
-  const {positions:p,normals:n,indices:f}=room.m
-  const faces=[]
+  const {positions:p,normals:n}=room.m.coordinates('scan'),f=room.m.indices
+  const faces=[],inset=.06
   for(let i=0;i+5<f.length;i+=3){
     const j=f[i]*3
     if(f[i+3]!==f[i]||f[i+4]!==f[i+2]||f[i+5]!==f[i]+3)continue
@@ -74,7 +74,7 @@ export function counters(room:Room){
       const dx=x-u,dz=z-v
       if(Math.abs(dx)+Math.abs(dz)>w+h+1.2)continue
       const co=(p[j+3]-p[j])/w,si=(p[j+5]-p[j+2])/w
-      const clamp=(t:number,d:number)=>Math.max(-d/2+.06,Math.min(d/2-.06,t))
+      const clamp=(t:number,d:number)=>Math.max(-d/2+inset,Math.min(d/2-inset,t))
       const side=flat?clamp(dx*co+dz*si,w):0,depth=flat?clamp(dz*co-dx*si,h):0
       const cx=u+side*co-depth*si,cz=v+side*si+depth*co
       const distance=Math.hypot(x-cx,z-cz)
@@ -86,7 +86,15 @@ export function counters(room:Room){
     }
     if(hit){
       const {cx,cz,y,a,w,h,flat}=hit
-      surface(room,point,cx,y,cz,a,flat?.12:w,flat?.12:h,{flat}).inferred=true
+      const part=surface(room,point,cx,y,cz,a,flat?2*inset:w,flat?2*inset:h,{flat})
+      part.inferred=true
+      if(flat&&!part.terminal){
+        // The contact patch is inset from the worktop edge. Match its own
+        // movement rail at the lip, leaving the mesh and other rails solid.
+        const [u,v]=local(part.center.x,part.center.z,part.yaw,0,inset)
+        part.terminal=room.barriers.grid.at(u,v)?.find(w=>w.partition&&
+          Math.abs(w.top-part.center.y)<.02&&distSq(u,v,w.a,w.b)<1e-8)
+      }
     }
   }
 }

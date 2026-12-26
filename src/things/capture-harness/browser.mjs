@@ -56,10 +56,22 @@ export function prime(c){
  window.__take={
   get seed(){return seed},
   set seed(value){seed=value},
+  async rooms(){
+   // A view through a shop window can open rooms during the draw itself.
+   // Wait for the first display and light map before sampling another view.
+   const ready=[]
+   for(const base of walk.rooms.live.values()){
+    if(base.layers)for(const r of base.layers)ready.push(r.ready)
+    else ready.push(base.ready)
+   }
+   await Promise.all(ready)
+  },
   async drain(){
+   await this.rooms()
    while(loading||pending.size||walk.terrain.pending.size){
     await Promise.all([loading,...walk.terrain.pending.values(),...Array.from(pending,j=>j.result)])
    }
+   await window.ambientQA?.drain?.()
    if(failed)throw Error('Asset failed: '+failed)
    await document.fonts.ready
   },
@@ -134,6 +146,13 @@ export async function settle(c){
  await __take.drain()
  walk.update(0,true)
  await capture.ready(c.wait)
+ // A worker can finish between two observer draws. Publish the initial
+ // lighting page before tick zero unless the case drives a fault itself.
+ const ambient='ambient-light-and-occlusion'
+ if(window.ambientQA&&!c.wait.some(g=>g.startsWith(ambient+'/'))&&!c.fixtures?.[ambient]?.fault){
+  const seed=__take.seed
+  try{await capture.ready([ambient+'/applied'])}finally{__take.seed=seed}
+ }
  await __take.drain()
  // A live warmup is not a ninth camera in an eight-observer take.
  lens.exposure?.cut()
@@ -146,6 +165,25 @@ export async function settle(c){
 }
 export async function boundary({tick,views}){
  const {p,chase,traffic,crowd,waterloo,controls,life}=walk
+ // A WASD press or scene click after the previous sample can request a
+ // browser lock. Let Controls receive the result before presenting the next
+ // camera pose. The game clock (including its timers) is frozen here.
+ if(controls.pointerState()==='pending'){
+  const deadline=AbortSignal.timeout(1000)
+  await new Promise((resolve,reject)=>{
+   const wait=new AbortController()
+   function settled(){
+    const pending=controls.pointerState()==='pending'
+    if(pending&&!deadline.aborted)return
+    wait.abort()
+    if(pending)reject(Error('Pointer lock still pending before tick '+tick))
+    else resolve()
+   }
+   document.addEventListener('pointerlockchange',settled,{signal:wait.signal})
+   document.addEventListener('pointerlockerror',settled,{signal:wait.signal})
+   deadline.addEventListener('abort',settled,{signal:wait.signal})
+  })
+ }
  if(tick)__take.advance(tick)
  await capture.region()
  await __take.drain()

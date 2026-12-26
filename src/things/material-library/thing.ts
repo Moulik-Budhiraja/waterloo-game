@@ -46,6 +46,9 @@ export default {
    ctx.gfx.finishes.update();clear();sub?.();ref?.release();second?.release();ref=second=undefined
   }
   open()
+  const reset=()=>ctx.gfx.finishes.update()
+  renderer.domElement.addEventListener('webglcontextlost',reset)
+  ctx.onCleanup(()=>renderer.domElement.removeEventListener('webglcontextlost',reset))
   ctx.onCleanup(close)
   if(!local)return {service}
   const qa={

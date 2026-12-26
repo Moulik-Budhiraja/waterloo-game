@@ -279,8 +279,8 @@ test('projected view survives restart and rejects a second producer without repl
   const clock=createClock(J),city={},player={...E}
   const env=sandbox(J,{sky:'Clear'}),change=()=>{}
   const weather={onChange:change,projection:()=>J,get value(){return env.conditions()}}
-  let applied,service
-  const view=createView(weather,player,c=>applied=c)
+  let applied,service,observer
+  const view=createView(weather,player,(c,p)=>{applied=c;observer=p})
   views.set(city,view)
   const host=createHost([{id:'game-clock',setup:()=>({service:clock})},{id:'environment-state',setup:()=>({service:env})},thing,
     {id:'observer',requires:[owner],setup(ctx){service=ctx.get(owner);return {}}}],{city})
@@ -293,9 +293,17 @@ test('projected view survives restart and rejects a second producer without repl
   const initial=applied,stale=weather.onChange
   assert.notEqual(initial,weather.value)
   assert.deepEqual(initial,project(weather.value,env.at(E),minutes(clock)(E,'2026-06-21')))
-  view.draw({...K,y:400})
+  const camera={...K,y:400}
+  view.draw(camera)
   assert.equal(service.current().longitude,service.at(K).longitude)
+  // A weather refresh can run between draws while the flight is held.
+  // Its lighting observer must still match the projected sky.
+  observer=undefined
+  weather.onChange()
+  assert.equal(observer,camera)
+  assert.deepEqual([applied.east,applied.up,applied.south],env.skyAt(camera).sun)
   view.draw()
+  assert.equal(observer,player)
   assert.deepEqual(applied,initial)
   host.stop();host.stop()
   assert.equal(weather.onChange,change)

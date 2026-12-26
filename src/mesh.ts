@@ -1,5 +1,7 @@
 import {eligible} from './things/camera-collision-indoors/mask.ts'
 import {anchors,panel} from './things/night-light-rendering/anchors.ts'
+import {batchAttribute} from './mesh-attributes.ts'
+import {VertexBuffer} from './mesh-vertices.ts'
 import * as T from 'three'
 import type {Pt,Ring} from './geo.ts'
 import {local} from './geo.ts'
@@ -20,19 +22,79 @@ function getColor(v:Color) {
   return c
 }
 const tmp1=new T.Vector3(),tmp2=new T.Vector3(),tmp3=new T.Vector3()
-function faceNormal(a:V,b:V,c:V) {
+function faceNormal(a:V,b:V,c:V,out?:V) {
   tmp1.fromArray(a)
-  return tmp2.fromArray(b).sub(tmp1).cross(tmp3.fromArray(c).sub(tmp1)).normalize().toArray() as V
+  return tmp2.fromArray(b).sub(tmp1).cross(tmp3.fromArray(c).sub(tmp1)).normalize().toArray(out) as V
 }
 function length(a:V,b:V){return Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])}
+
+function point(x:number,y:number,z:number,out?:V):V{
+  if(!out)return [x,y,z]
+  out[0]=x;out[1]=y;out[2]=z
+  return out
+}
 export class Batch {
-  positions:number[]=[]
-  normals:number[]=[]
-  colors:number[]=[]
-  uvs:number[]=[]
+  declare positions:number[]
+  declare normals:number[]
+  declare colors:number[]
+  declare uvs:number[]
   kinds:number[]=[]
   indices:number[]=[]
   readonly sockets:number[]=[]
+  #vertices?:VertexBuffer
+  // Editing tools and builders can retain, splice or replace any of these
+  // arrays. The first such access switches all four back to ordinary arrays.
+  private static fields=['positions','normals','colors','uvs'] as const
+  private static arrays=Object.fromEntries(Batch.fields.map(key=>[key,{
+    configurable:true,enumerable:true,
+    get(this:Batch){this.materialize();return this[key]},
+    set(this:Batch,v:number[]){this.materialize();this[key]=v}
+  }]))
+  constructor(buffered=false){
+    if(buffered)this.#vertices=VertexBuffer.create()
+    if(this.#vertices)Object.defineProperties(this,Batch.arrays)
+    else{this.positions=[];this.normals=[];this.colors=[];this.uvs=[]}
+  }
+  private materialize(){
+    const vertices=this.#vertices!
+    for(const key of Batch.fields)Object.defineProperty(this,key,{
+      value:Array.from(vertices.attribute(key)),configurable:true,writable:true,enumerable:true
+    })
+    this.#vertices=undefined
+    // A custom facade may switch to raw arrays midway through a build.
+    if(!vertices.view)vertices.discard()
+  }
+  // A scan borrows the columns until render. Moving doors keep their own
+  // copies. An unscoped view can outlive the builder and must stay valid.
+  coordinates(start?:number|'scan'){
+    const positions=this.#vertices?.attribute('positions')??this.positions
+    const normals=this.#vertices?.attribute('normals')??this.normals
+    if(typeof start==='number')return {positions:positions.slice(3*start),normals:normals.slice(3*start)}
+    if(this.#vertices&&this.#vertices.view!=='retained')this.#vertices.view=start??'retained'
+    return {positions,normals}
+  }
+  // Clipping interpolates completed vertices in batch coordinates. Applying
+  // the current frame or colour transform again would move the cut edge.
+  positionComponent(vertex:number,axis:0|1|2){
+    return (this.#vertices?.positions??this.positions)[3*vertex+axis]
+  }
+  splitEdge(left:number,right:number,t:number){
+    const i=this.kinds.length
+    const at=this.#vertices?.reserve()??-1
+    if(at===-1&&this.#vertices)this.materialize()
+    const data=this.#vertices??this
+    for(const key of Batch.fields){
+      const a=data[key],width=key==='uvs'?2:3,k=at<0?a.length:at*width
+      for(let j=0;j<width;j++)a[k+j]=a[left*width+j]*(1-t)+a[right*width+j]*t
+    }
+    this.kinds.push(this.kinds[left])
+    return i
+  }
+  // Only for a retired builder. The mesh owns its attributes. Its sockets
+  // and any writable arrays already handed to callers must stay intact.
+  discardVertices(){
+    this.#vertices?.discard()
+  }
   glazing=false
   private shell=false
   emitters:[number,number,number,number,number][]=[]
@@ -56,24 +118,27 @@ export class Batch {
   }
   add(p:V,n:V,c:Color,style:number,u:number,v:number,ao=1){
     const {co,si}=this
-    this.positions.push(this.ox+p[0]*co+p[2]*si,this.oy+p[1],this.oz+p[2]*co-p[0]*si)
-    this.normals.push(n[0]*co+n[2]*si,n[1],n[2]*co-n[0]*si)
-    const color=getColor(c)
-    this.colors.push(color.r*ao,color.g*ao,color.b*ao)
-    this.uvs.push(u,v)
+    const x=this.ox+p[0]*co+p[2]*si,y=this.oy+p[1],z=this.oz+p[2]*co-p[0]*si
+    const nx=n[0]*co+n[2]*si,ny=n[1],nz=n[2]*co-n[0]*si
+    const color=getColor(c),r=color.r*ao,g=color.g*ao,b=color.b*ao
+    if(!this.#vertices?.add(x,y,z,nx,ny,nz,r,g,b,u,v)){
+      if(this.#vertices)this.materialize()
+      this.positions.push(x,y,z);this.normals.push(nx,ny,nz)
+      this.colors.push(r,g,b);this.uvs.push(u,v)
+    }
     this.kinds.push(style)
   }
   quad(a:V,b:V,c:V,d:V,col:Color,kind=0,uv?:Uv,normal?:V,ao=1,topAO=1) {
     const i=this.kinds.length
-    const n=normal||faceNormal(a,b,d)
+    const n=normal||faceNormal(a,b,d,this.add===nativeAdd?this.#vertices?.normal:undefined)
     if(!this.shell&&(this.glazing||kind===LIGHT||kind===145||panel(kind)))this.sockets.push(i,4)
-    const [u,v,r,s]=uv||[0,0,length(a,b),length(a,d)]
+    const u=uv?uv[0]:0,v=uv?uv[1]:0,r=uv?uv[2]:length(a,b),s=uv?uv[3]:length(a,d)
     this.add(a,n,col,kind,u,v,ao);this.add(b,n,col,kind,r,v,ao)
     this.add(c,n,col,kind,r,s,topAO);this.add(d,n,col,kind,u,s,topAO)
     this.indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   tri(a:V,b:V,c:V,col:Color,kind=0) {
-    const i=this.kinds.length,n=faceNormal(a,b,c)
+    const i=this.kinds.length,n=faceNormal(a,b,c,this.add===nativeAdd?this.#vertices?.normal:undefined)
     this.add(a,n,col,kind,0,0);this.add(b,n,col,kind,length(a,b),0);this.add(c,n,col,kind,0,length(a,c))
     this.indices.push(i,i+1,i+2)
   }
@@ -94,11 +159,16 @@ export class Batch {
     if(this.shell)this.sockets.push(this.kinds.length,24)
     const u=Math.cos(yaw)*w*.5,v=-Math.sin(yaw)*w*.5,s=Math.sin(yaw)*d*.5,t=Math.cos(yaw)*d*.5
     const b=y-h*.5,f=y+h*.5
-    const p:V[]=[[x-u+s,b,z-v+t],[x+u+s,b,z+v+t],[x+u-s,b,z+v-t],[x-u-s,b,z-v-t]]
-    const q=p.map(a=>[a[0],f,a[2]] as V)
+    // Custom emitters can retain their arguments after a call.
+    const cache=this.quad===nativeQuad&&this.add===nativeAdd?this.#vertices:undefined
+    const p=cache?.bottom??[],q=cache?.top??[]
+    p[0]=point(x-u+s,b,z-v+t,p[0]);p[1]=point(x+u+s,b,z+v+t,p[1])
+    p[2]=point(x+u-s,b,z+v-t,p[2]);p[3]=point(x-u-s,b,z-v-t,p[3])
+    for(let j=0;j<4;j++)q[j]=point(p[j][0],f,p[j][2],q[j])
     for(let j=0;j<4;j++){
-      const k=(j+1)%4
-      this.quad(p[j],p[k],q[k],q[j],col,kind,[0,0,j%2?d:w,h],undefined,ao)
+      const k=(j+1)%4,uv:Uv=cache?.uv??[0,0,0,0]
+      uv[2]=j%2?d:w;uv[3]=h
+      this.quad(p[j],p[k],q[k],q[j],col,kind,uv,undefined,ao)
     }
     this.quad(q[0],q[1],q[2],q[3],col,kind,[0,0,w,d],[0,1,0])
     this.quad(p[3],p[2],p[1],p[0],col,kind,[0,0,w,d],[0,-1,0],ao,ao)
@@ -121,12 +191,13 @@ export class Batch {
     const e1=new T.Vector3(Math.abs(axis.y)>.85?1:0,Math.abs(axis.y)>.85?0:1,0).cross(axis).normalize()
     const e2=axis.clone().cross(e1)
     const i=this.kinds.length
+    const cache=this.add===nativeAdd?this.#vertices:undefined
     for(let j=0;j<=n;j++){
       const a0=Math.PI*2*j/n, c=Math.cos(a0),s=Math.sin(a0)
       const x=e1.x*c+e2.x*s,y=e1.y*c+e2.y*s,z=e1.z*c+e2.z*s
-      const normal:V=[x,y,z], u=r*2*Math.PI*j/n
-      this.add([a[0]+x*r,a[1]+y*r,a[2]+z*r],normal,col,kind,u,0,.8)
-      this.add([b[0]+x*end,b[1]+y*end,b[2]+z*end],normal,col,kind,u,h)
+      const normal=point(x,y,z,cache?.normal), u=r*2*Math.PI*j/n
+      this.add(point(a[0]+x*r,a[1]+y*r,a[2]+z*r,cache?.bottom[0]),normal,col,kind,u,0,.8)
+      this.add(point(b[0]+x*end,b[1]+y*end,b[2]+z*end,cache?.top[0]),normal,col,kind,u,h)
       if(j){
         const k=i+j*2
         this.indices.push(k-2,k,k-1,k,k+1,k-1)
@@ -149,12 +220,12 @@ export class Batch {
     }
     for(const [a,b,c] of faces)this.indices.push(start+a,start+(flip?b:c),start+(flip?c:b))
   }
-  geometry(){
+  geometry(compact=false){
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
-    g.setAttribute('normal',new T.Float32BufferAttribute(this.normals,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
-    g.setAttribute('uv',new T.Float32BufferAttribute(this.uvs,2))
+    g.setAttribute('position',new T.Float32BufferAttribute(this.#vertices?.attribute('positions')??this.positions,3))
+    g.setAttribute('normal',batchAttribute(this.#vertices?.attribute('normals')??this.normals,3,compact?'normal':undefined))
+    g.setAttribute('color',batchAttribute(this.#vertices?.attribute('colors')??this.colors,3,compact?'color':undefined))
+    g.setAttribute('uv',batchAttribute(this.#vertices?.attribute('uvs')??this.uvs,2))
     const surface=this.spans?new T.Uint16BufferAttribute(this.kinds,1):new T.Uint8BufferAttribute(this.kinds,1)
     if(this.spans)for(let i=0;i<this.spans.length;i+=2)
       for(let j=this.spans[i];j<this.spans[i+1];j++)surface.array[j]+=256
@@ -165,11 +236,12 @@ export class Batch {
     return g
   }
   mesh(mat:T.Material,shadow=true){
-    const obj=new T.Mesh(this.geometry(),mat)
+    const obj=new T.Mesh(this.geometry(mat?.vertexColors),mat)
     obj.castShadow=shadow;obj.receiveShadow=true
     return obj
   }
 }
+const nativeAdd=Batch.prototype.add,nativeQuad=Batch.prototype.quad
 export function clearGroup(g:T.Object3D){
   g.traverse(o=>{
     if(o instanceof T.Mesh&&!o.userData.shared)o.geometry.dispose()

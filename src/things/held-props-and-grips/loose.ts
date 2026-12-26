@@ -1,3 +1,4 @@
+import {reflectedProps} from '../../vehicle-reflections.ts'
 // Unmarked loose pickup. Issuers retain their own placements (in particular
 // the library phone). Adopt only matching world drops and their hand holds.
 import {Group,Mesh,Matrix4 as M,Quaternion as Q,Vector3 as V} from 'three'
@@ -59,6 +60,7 @@ export function bindLoose(ctx:Context,inventory:Inventory,grips:Grips,sweep:Swee
       else{obj.rotation.set(0,0,0);obj.position.setScalar(0);obj.scale.setScalar(1)}
       obj.visible=true
       group.add(obj);scene.add(group)
+      reflectedProps.add(group)
     }
     group.position.copy(point(m));group.quaternion.copy(rotation(m))
     group.visible=true

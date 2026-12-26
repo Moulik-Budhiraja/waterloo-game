@@ -1,12 +1,15 @@
 import {Vector3 as V} from 'three'
-import {Body,angular,compare,dt,freeze,idOf,keyOrder,type Handle,type Support} from './body.ts'
+import {Body,angular,compare,dt,freeze,freezeSupport,idOf,type Handle,type Support} from './body.ts'
 import {at,manifold,sensor,sweepTime,tolerance,type Pair} from './collision.ts'
-import {centredFace,constraints,defaults,mix,separate,solve,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
+import {centredFace,constraints,defaults,mix,prepareContact,separate,solveRows,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
 import {delta,type Vec} from './shapes.ts'
 import {islands} from './islands.ts'
 import {Space} from './space.ts'
 
-type Episode={pair:Pair,id:string,clear:number,hit:boolean,resting:boolean,exit?:number}
+const restSpeed=1e-8
+
+type StepContact=Cache&{load?:number}
+type Episode={pair:Pair,id:string,clear:number,last?:number,hit:boolean,resting:boolean,exit?:number}
 export type EventKind='release'|'contactBegin'|'contactEnd'|'impact'|'support'|'supportChange'|'slide'|'roll'|
   'sleep'|'wake'|'jointBreak'|'removed'|'fault'|'down'|'brace'|'lift'|'low'|'recovered'|'interrupted'|'regionMissing'
 export type Event=Readonly<{
@@ -18,7 +21,17 @@ export type Event=Readonly<{
     incoming:[Vec,Vec],outgoing:[Vec,Vec],closing:number,slip:number,impulse:number,energy:number,friction:Vec}[],
   reason?:string,transaction?:string,support?:Support|null
 }>
-export const surfaceKey=(a:string,b:string)=>JSON.stringify([a,b].sort())
+export const surfaceKey=(a:string,b:string)=>JSON.stringify(a<b?[a,b]:[b,a])
+const firstVelocity=new V(),secondVelocity=new V(),reversed=new V(),lever=new V()
+function supportPose(b:Body,previous?:Support){
+  if(b.mode==='static'&&previous?.body===b.handle){
+    const {position:p,orientation:q}=previous.transform
+    if(q&&Object.is(p[0],b.p.x)&&Object.is(p[1],b.p.y)&&Object.is(p[2],b.p.z)&&
+      Object.is(q[0],b.q.x)&&Object.is(q[1],b.q.y)&&Object.is(q[2],b.q.z)&&Object.is(q[3],b.q.w))
+      return previous.transform
+  }
+  return b.pose()
+}
 export class Solver {
   observed?:(kind:EventKind)=>boolean
   contact?:(p:Pair,s:ReturnType<typeof at>,material:Material,joints:Joint[])=>void
@@ -32,10 +45,11 @@ export class Solver {
   cache=new Map<string,Cache>()
   private sequence=0
   private previous=new Map<Body,Set<Body>>()
-  private next=new Map<string,Cache>()
+  private next=new Map<string,StepContact>()
   private used=new Set<string>()
   private counts=new Map<string,number>()
   private commanded=new Set<Body>()
+  readonly passive=new WeakSet<object>()
   command(b:Body){this.commanded.add(b);this.wake(b)}
   constructor(space:Space){this.space=space}
   emit(kind:EventKind,a:Body,rest:Omit<Event,'kind'|'step'|'substep'|'time'|'a'>&{time?:number}={}){
@@ -44,6 +58,12 @@ export class Solver {
       time:kind==='release'?this.tick*dt:Math.max(0,this.tick-1)*dt+this.substep,...rest}))
   }
   wake(start:Body){
+    if(!start.mobile)return
+    if(!this.previous.has(start)){
+      if(start.mode==='sleeping'){start.mode='awake';this.emit('wake',start)}
+      start.quiet=0
+      return
+    }
     const group=new Set([start])
     for(const a of group){
       if(!a.mobile)continue
@@ -92,12 +112,12 @@ export class Solver {
     // A pair initially at rest carries weight without starting a crash.
     // Re-arm it for new external motion, not for numerical settling.
     if(e.resting&&!a.drive&&!b.drive&&!this.commanded.has(a)&&!this.commanded.has(b))return
-    if(c.closing<1e-8){e.resting=true;return}
+    if(c.closing<restSpeed){e.resting=true;return}
     const impulse=cs.reduce((s,k)=>s+Math.max(0,k.impulse-k.warm),0)
     if(!impulse)return
-    const friction=new V(),j=new V(),point=new V()
+    const friction=new V(),j=new V(),point=new V(),incoming=c.incoming!
     for(const k of cs){
-      friction.add(delta(k.friction,k.warmFriction))
+      friction.add(delta(k.friction,k.incoming!.warmFriction))
       const amount=Math.max(0,k.impulse-k.warm)
       j.addScaledVector(k.n,amount)
       point.addScaledVector(k.point,amount/impulse)
@@ -106,63 +126,90 @@ export class Solver {
     e.hit=true
     const contributions=new Map(cs.map(k=>[k.pair.key,[k.pair.x.id,k.pair.y.id] as [string,string]]))
     this.emit('impact',a,{b:b.handle,episode:e.id,point:point.toArray(),normal:c.n.toArray(),
-      parts:[...contributions.values()],materials:[x.material,y.material],closing:c.closing,slip:c.slip,
-      incoming:[c.va.toArray(),c.vb.toArray()],outgoing:[a.pointVelocity(c.point).toArray(),b.pointVelocity(c.point).toArray()],
-      impulse,energy:c.energy,friction:friction.toArray(),reaction:[j.clone().negate().toArray(),j.toArray()],
-      contacts:cs.map(k=>({parts:[k.pair.x.id,k.pair.y.id],materials:[k.pair.x.material,k.pair.y.material],
-        point:k.point.toArray(),normal:k.n.toArray(),incoming:[k.va.toArray(),k.vb.toArray()],
-        outgoing:[a.pointVelocity(k.point).toArray(),b.pointVelocity(k.point).toArray()],
-        closing:k.closing,slip:k.slip,impulse:Math.max(0,k.impulse-k.warm),
-        energy:k.energy,friction:delta(k.friction,k.warmFriction).toArray()})),
+      parts:[...contributions.values()],materials:[x.material,y.material],closing:c.closing,slip:incoming.slip,
+      incoming:[incoming.va.toArray(),incoming.vb.toArray()],outgoing:[a.pointVelocity(c.point).toArray(),b.pointVelocity(c.point).toArray()],
+      impulse,energy:incoming.energy,friction:friction.toArray(),reaction:[j.clone().negate().toArray(),j.toArray()],
+      contacts:cs.map(k=>{
+        const {va,vb,slip,energy,warmFriction}=k.incoming!
+        return {parts:[k.pair.x.id,k.pair.y.id],materials:[k.pair.x.material,k.pair.y.material],
+          point:k.point.toArray(),normal:k.n.toArray(),incoming:[va.toArray(),vb.toArray()],
+          outgoing:[a.pointVelocity(k.point).toArray(),b.pointVelocity(k.point).toArray()],
+          closing:k.closing,slip,impulse:Math.max(0,k.impulse-k.warm),
+          energy,friction:delta(k.friction,warmFriction).toArray()}
+      }),
       instigator:a.instigator??b.instigator})
   }
   private margin(p:Pair){
     return this.episodes.has(p.parent)&&!sensor(p) ? .001 : tolerance*2
   }
-  private resolve(pairs:Pair[],joints:Joint[],warm:boolean){
-    const rows:Contact[]=[],parents=new Map<string,Contact[]>(),active:Pair[]=[]
-    for(const p of pairs){
-      const {a,b,x,y}=p
+  private resolve(pairs:Pair[],joints:Joint[],warm:boolean,slots:Contact[]){
+    if(!pairs.length&&!joints.length)return
+    const rows:Contact[]=[],active:Pair[]=[]
+    let parents:Map<string,Contact[]>|undefined
+    for(let i=0;i<pairs.length;i++){
+      const p=pairs[i],{a,b,x,y}=p
       const s=at(p)
       if(s.gap>this.margin(p))continue
-      this.begin(p)
+      const episode=this.begin(p)
       if(sensor(p)||!(a.im+b.im)||!a.moving&&!b.moving)continue
-      const material=this.surfaces.get(surfaceKey(x.material,y.material))??
-        mix(this.materials.get(x.material)!,this.materials.get(y.material)!)
+      const left=x.material,right=y.material
+      const material=(this.surfaces.size?this.surfaces.get(surfaceKey(left,right)):undefined)??
+        mix(this.materials.get(left)!,this.materials.get(right)!)
       // Change mass and inertia at time of impact, before computing K.
       if(this.contact&&(a.group==='actor'||b.group==='actor'))this.contact(p,s,material,joints)
-      const points=constraints(p,s,material)
-      if(points.some(c=>c.closing>1e-6)||a.drive||b.drive){
-        if(a.mode==='sleeping')this.wake(a)
-        if(b.mode==='sleeping')this.wake(b)
+      // Chassis need the incoming state for a centred face. A resting
+      // pair can cause another impact only after new external motion.
+      const report=a.group==='car'&&b.group==='car'||!episode.hit&&(!episode.resting||
+        !!a.drive||!!b.drive||this.commanded.has(a)||this.commanded.has(b))
+      const first=rows.length
+      constraints(p,s,material,report,rows,slots)
+      if(a.mode==='sleeping'||b.mode==='sleeping'){
+        for(let i=first;i<rows.length;i++)if(a.drive||b.drive||rows[i].closing>1e-6){
+          if(a.mode==='sleeping')this.wake(a)
+          if(b.mode==='sleeping')this.wake(b)
+          break
+        }
       }
       const advances=this.counts.get(p.key)??0
-      if(advances>=7)for(const c of points)c.rebound=0
+      if(advances>=7)for(let i=first;i<rows.length;i++)rows[i].rebound=0
       this.counts.set(p.key,advances+1)
       active.push(p)
-      if(!parents.has(p.parent))parents.set(p.parent,[])
-      parents.get(p.parent)!.push(...points)
-      rows.push(...points)
+      if(report){
+        const group=(parents??=new Map()).get(p.parent)
+        if(group)for(let i=first;i<rows.length;i++)group.push(rows[i])
+        else parents.set(p.parent,rows.slice(first))
+      }
     }
     // Capture every incoming velocity before seeding any simultaneous hit.
-    for(const cs of parents.values())if(this.counts.get(cs[0].pair.key)===1)centredFace(cs)
+    if(parents)for(const cs of parents.values())if(this.counts.get(cs[0].pair.key)===1)centredFace(cs)
     for(const c of rows){
+      prepareContact(c)
       if(warm&&!c.impulse&&!this.used.has(c.key))warmStart(c,this.cache.get(c.key))
       this.used.add(c.key)
     }
     if(!rows.length&&!joints.length)return
-    for(const j of joints)j.prepare?.()
-    for(let i=0;i<12;i++){
-      for(let j=0;j<rows.length;j++)solve(rows[i&1?rows.length-j-1:j])
-      for(const j of joints)j.solve()
+    for(let i=0;i<joints.length;i++)joints[i].prepare?.()
+    if(!joints.length)solveRows(rows,0,12)
+    else for(let i=0;i<12;i++){
+      solveRows(rows,i)
+      for(let j=0;j<joints.length;j++)joints[j].solve()
     }
-    for(const cs of parents.values())this.impact(cs)
+    if(parents)for(const cs of parents.values())this.impact(cs)
     for(const j of joints)if(j.broken)this.endJoint(j,'limit')
-    for(const c of rows)if(c.impulse||!this.next.has(c.key))
-      this.next.set(c.key,{normal:c.n,impulse:c.impulse,friction:c.friction})
+    for(const c of rows)if(c.impulse||!this.next.has(c.key)){
+      const contact:StepContact={normal:c.n,impulse:c.impulse,friction:c.friction}
+      const {a,b}=c.pair
+      // Keep the last impulse for warm starts. A passive rig's load also
+      // includes earlier solves of the same contact in this step.
+      if(!warm&&c.impulse&&(a.rig&&this.passive.has(a.rig)||b.rig&&this.passive.has(b.rig))){
+        const prior=this.next.get(c.key)
+        if(prior&&prior.normal.dot(c.n)>=.99)contact.load=c.impulse+(prior.load??prior.impulse)
+      }
+      this.next.set(c.key,contact)
+    }
     for(let i=0;i<4;i++){
-      for(const p of active)separate(p)
-      for(const j of joints)j.correct()
+      for(let j=0;j<active.length;j++)separate(active[j])
+      for(let j=0;j<joints.length;j++)joints[j].correct()
     }
   }
   // A streamed face or a driven support can be replaced between frames.
@@ -187,7 +234,7 @@ export class Solver {
     }
     return blocked
   }
-  private integrate(bodies:Body[],joints:Joint[]){
+  private integrate(bodies:Body[],joints:Joint[],slots:Contact[]){
     let time=0
     const record=()=>{
       for(const b of bodies)b.samples.push(b.sample(time))
@@ -218,7 +265,10 @@ export class Solver {
     const handled=new Set<string>()
     while(time<dt-1e-12){
       const left=dt-time,pairs=this.space.pairs(left,undefined,bodies,joints)
-      let first=left
+      // A new joint island resolves at the start pose. Once any row
+      // fixes the split at zero, later sweeps cannot shorten it. Still
+      // visit all overlaps, including sensor exits and handled pairs.
+      let first=start&&joints.length?0:left
       for(const b of bodies)if(b.drive)first=Math.min(first,Math.max(0,b.drive.to.t-(this.tick-1)*dt-time))
       for(const p of pairs){
         const {a,b}=p
@@ -237,32 +287,48 @@ export class Solver {
           }
           continue
         }
+        if(!first)continue
         const hit=sweepTime(p,left,false,initial)
         if(hit!==undefined)first=Math.min(first,hit)
       }
-      for(const j of joints){
+      if(first)for(const j of joints){
         const taut=j.taut(left)
         if(taut!==undefined)first=Math.min(first,taut)
       }
-      if(start&&joints.length)first=0
       if(first>0){
         for(const b of bodies)b.advance(first)
         time+=first
         this.substep=time
-        record()
+        // The end pose is recorded after the last resolution, including
+        // drive endpoints and penetration correction.
+        if(time<dt-1e-12)record()
       }
-      this.resolve(pairs,joints,start)
+      this.resolve(pairs,joints,start,slots)
       for(const b of bodies)if(b.drive&&b.drive.to.t<=(this.tick-1)*dt+time+1e-10){
         b.p.copy(b.drive.to.p);b.q.copy(b.drive.to.q);b.drive=undefined
         b.v.setScalar(0);b.w.setScalar(0)
       }
       start=false
     }
-    for(const b of bodies)b.samples[b.samples.length-1]=b.sample(dt)
+    for(const b of bodies)b.samples.push(b.sample(dt))
+  }
+  private sleep(b:Body){
+    if(b.mode==='sleeping')return
+    b.mode='sleeping';b.v.setScalar(0);b.setSpin(new V());this.emit('sleep',b)
+  }
+  // Match only the solved points on this face in the current step.
+  private normalImpulse(p:Pair,s:ReturnType<typeof at>){
+    let impulse=0
+    for(const {id} of manifold(p,s)){
+      const contact=this.next.get(p.witness?.keys?.get(id)??p.key+'/'+id)
+      if(contact&&contact.normal.dot(s.n)>=.99)impulse+=contact.load??contact.impulse
+    }
+    return impulse
   }
   private groups(bodies:Body[],pairs:Pair[]){
     const graph=new Map<Body,Set<Body>>(),anchors=new Set<Body>()
     const supports=new Map<Body,Support>()
+    let drag:Map<object,{impulse:number,limit:number}>|undefined
     for(const b of bodies)if(b.wheelGrounded)anchors.add(b)
     const link=(a:Body,b:Body)=>{
       if(!a.im||!b.im)return
@@ -270,35 +336,83 @@ export class Solver {
       if(!graph.has(b))graph.set(b,new Set())
       graph.get(a)!.add(b);graph.get(b)!.add(a)
     }
-    const close=new Set<string>()
-    const report=!this.observed||this.observed('support')||this.observed('slide')||this.observed('roll')
+    const supportEvents=!this.observed||this.observed('support')
+    const slideEvents=!this.observed||this.observed('slide'),rollEvents=!this.observed||this.observed('roll')
+    const report=supportEvents||slideEvents||rollEvents
     for(const p of pairs){
       const {a,b,x,y}=p,s=at(p)
       if(s.gap>.002)continue
-      close.add(p.parent)
+      const episode=this.episodes.get(p.parent)
+      if(episode)episode.last=this.tick
       if(s.gap>.0011||sensor(p))continue
       link(a,b)
-      if(!report&&(a.rig&&a.rig===b.rig||Math.abs(s.n.y)<.5))continue
-      const {point}=manifold(p,s)[0]
-      const support=(body:Body,below:Body,normal:V,part:string)=>{
-        if(!body.mobile||normal.y<.5||body.rig&&body.rig===below.rig)return
-        if(!below.mobile&&!below.moving)anchors.add(body)
-        if((supports.get(body)?.normal[1]??-1)>=normal.y)return
-        supports.set(body,freeze({body:below.handle,part,normal:normal.toArray(),point:point.toArray(),
-          velocity:below.pointVelocity(point).toArray(),transform:below.pose()}))
+      // Only one of the two opposite normals can support weight. Keep
+      // the same contact point for the support and all its reports.
+      const vertical=Math.abs(s.n.y)>=.5
+      if(!report&&(!vertical||a.rig&&a.rig===b.rig))continue
+      let hit:Vec|undefined,point:V|undefined
+      if(vertical&&(!a.rig||a.rig!==b.rig)){
+        const down=s.n.y<0,body=down?a:b,below=down?b:a
+        if(body.mobile){
+          if(!below.mobile&&!below.moving){
+            anchors.add(body)
+            const rig=body.rig
+            if(rig&&this.passive.has(rig)){
+              // Weight each face's contribution by its share of the load.
+              // Frictionless contacts still carry part of the rig's weight.
+              const impulse=this.normalImpulse(p,s)
+              if(impulse*body.im>=restSpeed){
+                drag??=new Map()
+                // Use the evaluated surface pair, including live overrides.
+                const a=x.material,b=y.material
+                const mu=this.surfaces.get(surfaceKey(a,b))?.friction??
+                  Math.sqrt(this.materials.get(a)!.friction*this.materials.get(b)!.friction)
+                const limit=Math.min(6,9.81*mu*Math.abs(s.n.y))
+                const load=drag.get(rig)
+                if(load){
+                  load.impulse+=impulse
+                  load.limit+=(limit-load.limit)*(impulse/load.impulse)
+                }else drag.set(rig,{impulse,limit})
+              }
+            }
+          }
+          if((supports.get(body)?.normal[1]??-1)<Math.abs(s.n.y)){
+            const normal=down?reversed.copy(s.n).negate():s.n
+            point=manifold(p,s)[0].point
+            hit=point.toArray()
+            supports.set(body,freezeSupport({body:below.handle,part:down?y.id:x.id,normal:normal.toArray(),point:hit,
+              velocity:below.pointVelocity(point,firstVelocity).toArray(),transform:supportPose(below,body.support)}))
+          }
+        }
       }
-      support(a,b,s.n.clone().negate(),y.id);support(b,a,s.n,x.id)
       if(!report)continue
-      const fields={b:b.handle,materials:[x.material,y.material] as [string,string],parts:[[x.id,y.id]] as [string,string][],point:point.toArray(),normal:s.n.toArray()}
-      const slip=delta(a.pointVelocity(point),b.pointVelocity(point)).projectOnPlane(s.n).length()
-      if(Math.abs(s.n.y)>=.5)this.emit('support',a,fields)
-      if(slip>1e-5)this.emit('slide',a,{...fields,slip})
-      if(delta(a.w,b.w).projectOnPlane(s.n).length()>1e-5)this.emit('roll',a,fields)
+      point??=manifold(p,s)[0].point
+      const left=x.material,right=y.material
+      const slip=slideEvents?a.pointVelocity(point,firstVelocity).sub(b.pointVelocity(point,secondVelocity)).projectOnPlane(s.n).length():0
+      const supported=supportEvents&&vertical
+      const rolling=rollEvents&&firstVelocity.subVectors(a.w,b.w).projectOnPlane(s.n).length()>1e-5
+      if(!supported&&!(slip>1e-5)&&!rolling)continue
+      // Parts are stable across solves, but a live ground material can
+      // change on the same face. Recheck it before sharing frozen arrays.
+      let tag=p.witness?.tag
+      if(!tag||tag.materials[0]!==left||tag.materials[1]!==right||tag.parts[0][0]!==x.id||tag.parts[0][1]!==y.id){
+        const parts:[string,string][]=[[x.id,y.id]],materials:[string,string]=[left,right]
+        Object.freeze(materials);Object.freeze(parts[0]);Object.freeze(parts)
+        tag={materials,parts}
+        if(p.witness)p.witness.tag=tag
+      }
+      if(!hit){hit=point.toArray();Object.freeze(hit)}
+      const normal=s.n.toArray()
+      Object.freeze(normal)
+      const {materials,parts}=tag,step=this.tick,substep=this.substep,time=Math.max(0,step-1)*dt+substep
+      if(supported)this.events.push(Object.freeze({kind:'support',a:a.handle,step,substep,time,b:b.handle,materials,parts,point:hit,normal}))
+      if(slip>1e-5)this.events.push(Object.freeze({kind:'slide',a:a.handle,step,substep,time,b:b.handle,materials,parts,point:hit,normal,slip}))
+      if(rolling)this.events.push(Object.freeze({kind:'roll',a:a.handle,step,substep,time,b:b.handle,materials,parts,point:hit,normal}))
     }
     for(const j of this.space.joints.values())if(!j.a.suspended&&!j.b.suspended)link(j.a,j.b)
     for(const [key,e] of this.episodes){
       if(e.pair.a.suspended||e.pair.b.suspended)continue
-      if(close.has(key))e.clear=0
+      if(e.last===this.tick)e.clear=0
       else if(++e.clear>=2)this.close(key)
     }
     for(const [b,neighbours] of this.previous)if(b.suspended)graph.set(b,neighbours)
@@ -317,12 +431,40 @@ export class Solver {
       const resistance=b.rig&&!planted?Math.min(3,b.resistance):b.resistance
       b.setSpin(b.w.clone().multiplyScalar(Math.max(0,1-resistance*dt/speed)))
     }
+    // Once a passive rig has rested for half a second, the simultaneous
+    // joint corrections can still rock a light hand enough to keep the
+    // whole island awake. Apply bounded drag only on stationary ground.
+    // Leave the ordinary 60 quiet steps and wake checks below intact.
+    if(drag){
+      for(const {a,b} of pairs)if(a.rig!==b.rig){
+        if(a.rig&&(b.mobile||b.drive))drag.delete(a.rig)
+        if(b.rig&&(a.mobile||a.drive))drag.delete(b.rig)
+      }
+      for(const b of bodies)if(b.rig&&drag.has(b.rig)&&(
+        b.v.lengthSq()>.15*.15||b.w.lengthSq()>1||b.drive||this.commanded.has(b)||
+        supports.has(b)&&!anchors.has(b)))drag.delete(b.rig)
+      for(const b of bodies)if(b.mode==='awake'&&b.rig){
+        const limit=drag.get(b.rig)?.limit
+        if(!limit)continue
+        const speed=b.v.length(),spin=b.w.length()
+        // Apply the same limit at a 5 cm contact radius.
+        if(speed)b.v.multiplyScalar(Math.max(0,1-limit*dt/speed))
+        if(spin)b.setSpin(b.w.clone().multiplyScalar(Math.max(0,1-limit*dt/(.05*spin))))
+      }
+    }
     const visited=new Set<Body>()
     for(const a of bodies)if(a.mobile){
       const support=supports.get(a)
       if(a.support?.body.id!==support?.body.id||a.support?.body.owner!==support?.body.owner||a.support?.part!==support?.part)
         this.emit('supportChange',a,{support:support??null})
       a.support=support
+      // Cars supported only by their own tyres are one-body islands.
+      // They have the same sleep threshold without a graph traversal.
+      if(!graph.has(a)){
+        if(!anchors.has(a)||a.v.length()>=.03||a.w.length()>=.05||a.loads.length)this.wake(a)
+        else if(++a.quiet>=60)this.sleep(a)
+        continue
+      }
       if(visited.has(a))continue
       const group=new Set([a])
       let supported=false,slow=true
@@ -332,34 +474,45 @@ export class Solver {
         if(anchors.has(item))supported=true
         if(item.v.length()>=.03||item.w.length()>=.05||item.loads.length)slow=false
       }
-      if(!supported||!slow){this.wake(a);continue}
+      if(!supported||!slow){
+        // This is the same breadth-first order as wake(a). Reuse the
+        // island we just visited instead of traversing it a second time.
+        for(const b of group){
+          if(b.mode==='sleeping'){b.mode='awake';this.emit('wake',b)}
+          b.quiet=0
+        }
+        continue
+      }
       let quiet=Infinity
       for(const b of group)quiet=Math.min(quiet,++b.quiet)
-      if(quiet>=60)for(const b of group)if(b.mode!=='sleeping'){
-        b.mode='sleeping';b.v.setScalar(0);b.setSpin(new V());this.emit('sleep',b)
-      }
+      if(quiet>=60)for(const b of group)this.sleep(b)
     }
   }
   step(){
     this.tick++
     this.substep=0
-    const bodies=[...this.space.bodies.values()].filter(b=>!b.suspended).sort(keyOrder)
+    const bodies=this.space.bodies.ordered().filter(b=>!b.suspended)
     if(!bodies.length){this.next.clear();this.cache.clear();return}
     this.space.beginStep(bodies)
-    const initial=this.space.pairs(0)
+    const initial=this.space.opening(bodies)
     const restored=this.checkStart(initial)
-    const present=new Set<string>()
-    for(const p of initial)if((p.a.support||p.b.support)&&at(p).gap<=.002){
-      present.add(p.parent)
+    // An arm near several limbs and floor triangles only has to confirm
+    // its actual support. World faces can be republished with a new handle.
+    const present=new Set<Body>()
+    const on=(support:Support|undefined,h:Handle)=>support&&
+      (support.body===h||support.body.id===h.id&&support.body.owner===h.owner)
+    for(const p of initial){
+      const {a,b}=p,above=on(a.support,b.handle),below=on(b.support,a.handle)
+      if((above||below)&&at(p).gap<=.002){
+        if(above)present.add(a)
+        if(below)present.add(b)
+      }
     }
     for(const b of bodies){
-      if(b.support){
-        const k=idOf(b.support.body)
-        if(!present.has(JSON.stringify([b.key,k]))&&!present.has(JSON.stringify([k,b.key]))){
-          b.support=undefined
-          this.wake(b)
-          this.emit('supportChange',b,{support:null})
-        }
+      if(b.support&&!present.has(b)){
+        b.support=undefined
+        this.wake(b)
+        this.emit('supportChange',b,{support:null})
       }
       if(!restored.has(b))b.clear=b.sample(0)
     }
@@ -367,7 +520,7 @@ export class Solver {
     for(const j of joints)j.reset()
     this.used.clear();this.counts.clear();this.next.clear()
     for(const b of bodies){
-      b.samples=[b.sample(0)]
+      b.samples=[restored.has(b)?b.sample(0):b.clear]
       b.acceleration.setScalar(0);b.torque.setScalar(0)
       if(b.drive){
         const {from,to}=b.drive
@@ -378,14 +531,18 @@ export class Solver {
       if(b.mode!=='awake')continue
       if(b.gravity)b.acceleration.y=-9.81
       if(b.loads.length)this.commanded.add(b)
-      for(const load of b.loads){
+      // Wheel forces normally last one tick. Only filter the list if a
+      // longer command is still active, keeping its original ordering.
+      let sustained=false
+      for(let i=0;i<b.loads.length;i++){
+        const load=b.loads[i]
         if(load.point){
           b.acceleration.addScaledVector(load.v,b.im)
-          b.torque.add(delta(load.point,b.p).cross(load.v))
+          b.torque.add(lever.subVectors(load.point,b.p).cross(load.v))
         }else b.torque.add(load.v)
-        load.steps--
+        if(--load.steps>0)sustained=true
       }
-      b.loads=b.loads.filter(f=>f.steps>0)
+      if(b.loads.length)b.loads=sustained?b.loads.filter(f=>f.steps>0):[]
       if(!b.finite()){
         b.acceleration.setScalar(0);b.torque.setScalar(0);b.loads=[]
         b.v.setScalar(0);b.setSpin(new V());b.restore()
@@ -395,7 +552,8 @@ export class Solver {
     // A sustained normal load is an impulse on the supporting island. Free
     // flight keeps exact constant-acceleration displacement, even on a split.
     const grounded=new Set<Body>()
-    for(const b of bodies){
+    for(const b of bodies)if(b.support){
+      if(b.support.body.owner==='world'){grounded.add(b);continue}
       const chain=new Set<Body>()
       let current:Body|undefined=b
       while(current?.support&&!chain.has(current)){
@@ -415,19 +573,21 @@ export class Solver {
       b.v.y-=9.81*dt
       b.acceleration.y+=9.81
     }
-    const independent=islands(bodies,joints)
+    // Once a split finishes, the next split or island can use its
+    // contact rows. Drop the scratch references at the end of the step.
+    const slots:Contact[]=[],independent=islands(bodies,joints)
     if(independent){
       const first=this.events.length
       for(const group of independent){
         this.substep=0
-        this.integrate(group.bodies,group.joints)
+        this.integrate(group.bodies,group.joints,slots)
       }
       if(this.events.length>first+1){
         const ordered=this.events.splice(first).sort((l,r)=>l.substep-r.substep||
           compare(l.a.owner,r.a.owner)||compare(l.a.id,r.a.id))
         this.events.push(...ordered)
       }
-    }else this.integrate(bodies,joints)
+    }else this.integrate(bodies,joints,slots)
     for(const b of bodies){
       if(!b.finite()){
         b.p.copy(b.samples[0].p);b.q.copy(b.samples[0].q)

@@ -32,24 +32,24 @@ export function evaluate(this:Person,p:Pose,floor:(x:number,z:number)=>number,de
     const study=activity==='study'||activity==='dining'
     const scale=this.group.scale.y
     this.group.position.set(p.x,p.y,p.z);this.group.rotation.y=p.heading
-    b.Hips.position.y=.948+bob
+    // Each Euler write also updates the joint quaternion. Build the final
+    // angles first, including seated and talking overrides.
+    const ca=Math.cos(a),sa=Math.sin(a)
+    b.Hips.position.y=sit?(.461+(terrace?seatLift:0))/scale+.098:.948+bob
     b.Hips.position.z=0
     b.Hips.position.x=Math.sin(a-.3)*gait*.028+Math.sin(idleTime*.93)*.005*(1-gait)
-    b.Hips.rotation.set(-.03*run,.137*Math.cos(a)*gait,-.034*Math.sin(a)*gait)
-    b.Spine.rotation.set(-.03-.18*run-.045*gait-.12*air+.01*breathe,-.118*Math.cos(a)*gait,.024*Math.sin(a)*gait)
-    b.Chest.rotation.set(.016+.01*breathe,-(.12+.13*run)*Math.cos(a)*gait,.04*Math.sin(a)*gait+(style?.lean??0)*(1-gait))
-    b.Chest.scale.y=1+.012*breathe
-    b.Head.rotation.set(.035+.14*run+Math.sin(t*1.25)*.017,.084*Math.cos(a)*gait+.12*(1-gait)*Math.sin(t*.74),.019*Math.cos(t*.76))
-    if(sit){
-      b.Hips.position.y=(.461+(terrace?seatLift:0))/scale+.098
-      b.Hips.rotation.x=.012
-      b.Spine.rotation.x=study?-.131:-.024
-      b.Chest.rotation.x= -.042+.024*breathe
-      b.Head.rotation.x=study?-.071-.062*Math.cos(t*1.3):-.14+.04*breathe
-    }else if(chat){
-      b.Head.rotation.x-=.05+.043*Math.cos(t*2.031)
-      b.Chest.rotation.y+=.088*Math.cos(t*.94)
+    b.Hips.rotation.set(sit?.012:-.03*run,.137*ca*gait,-.034*sa*gait)
+    const spine=sit?(study?-.131:-.024):-.03-.18*run-.045*gait-.12*air+.01*breathe
+    b.Spine.rotation.set(spine,-.118*ca*gait,.024*sa*gait)
+    let turn=-(.12+.13*run)*ca*gait,head=.035+.14*run+Math.sin(t*1.25)*.017
+    if(sit)head=study?-.071-.062*Math.cos(t*1.3):-.14+.04*breathe
+    else if(chat){
+      head-=.05+.043*Math.cos(t*2.031)
+      turn+=.088*Math.cos(t*.94)
     }
+    b.Chest.rotation.set(sit?-.042+.024*breathe:.016+.01*breathe,turn,.04*sa*gait+(style?.lean??0)*(1-gait))
+    b.Chest.scale.y=1+.012*breathe
+    b.Head.rotation.set(head,.084*ca*gait+.12*(1-gait)*Math.sin(t*.74),.019*Math.cos(t*.76))
     const gy=floor(p.x,p.z)
     // Only opted-in straight aisles use discrete support. Keep the walker
     // and chase camera on the continuous ramp. Ease the standing footprint
@@ -93,38 +93,44 @@ export function evaluate(this:Person,p:Pose,floor:(x:number,z:number)=>number,de
       const step=planted?lerp(.45,-.58,u):lerp(-.58,.45,smooth(.16,.92,u))
       const z=-lerp(forward,step,run)*gait+.008
       const lift=planted?Math.max(0,(u-.76)*.31):.072*(1-u)+Math.sin(u*PI)*(.13+.32*run)
-      let heel=planted?(1-smooth(0,.22,u))*.175-smooth(.74,1,u)*.43:-.42-.36*Math.sin(u*PI)+.59*smooth(.49,.95,u)
-      heel*=gait
-      const fx=s*.106, dx=Math.cos(p.heading)*fx+Math.sin(p.heading)*z,dz=Math.cos(p.heading)*z-Math.sin(p.heading)*fx
-      const ground=!fit&&detail&&p.grounded?clamp(floor(p.x+dx,p.z+dz)-p.y,-.13,.13):0
-      const dy=.834+bob-ground-lift*gait-.04*p.land
-      const length=clamp(Math.hypot(dy,z),.28,.836)
-      const bend=Math.acos(clamp(length/.837,-1,1))
-      let hip=Math.atan2(-z,dy)+bend-.057, knee=-bend*2+.074
-      hip=lerp(hip,s<0?.57:1.12,air);knee=lerp(knee,s<0?-1.3:-1.03,air)
-      b['Thigh'+suffix].rotation.set(hip+.022*run,-.10*Math.cos(a)*gait,-.031*Math.sin(a)*gait+s*.03*(1-m))
-      b['Shin'+suffix].rotation.set(knee,0,0)
-      b['Foot'+suffix].rotation.set(heel-hip-knee-air*.48,-s*.065,0)
-      const swing=Math.cos(angle-.23)*(.37+.46*run)*gait*(style?.gain??1)
-      b['Arm'+suffix].rotation.set(-swing-.10-.24*run-armAir*.79,0,s*(.015+.063*run+.045*gait+.46*armAir+.007*breathe))
-      b['Fore'+suffix].rotation.x=.145+(.225+.77*run)*gait-.12*Math.cos(angle)*gait+.47*armAir
-      b['Hand'+suffix].rotation.set(0,0,-s*(.083+.04*Math.cos(angle)))
+      const fx=s*.106
+      let ground=0
+      if(!fit&&detail&&p.grounded){
+        const ch=Math.cos(p.heading),sh=Math.sin(p.heading)
+        const dx=ch*fx+sh*z,dz=ch*z-sh*fx
+        ground=clamp(floor(p.x+dx,p.z+dz)-p.y,-.13,.13)
+      }
+      const swingPhase=Math.cos(angle)
+      b['Hand'+suffix].rotation.set(0,0,-s*(.083+.04*swingPhase))
       if(sit){
         const hip=.5*PI-.087-(scale-.96)*.43+s*.019
         const shin=-hip-.039-s*.086
         b['Thigh'+suffix].rotation.set(hip,-s*.094,s*.025)
-        b['Shin'+suffix].rotation.x=shin
+        b['Shin'+suffix].rotation.set(shin,0,0)
         b['Foot'+suffix].rotation.set(-hip-shin,-s*.089,0)
         b['Arm'+suffix].rotation.set(study?.628:.29,s*.113,s*.026)
         b['Fore'+suffix].rotation.set(study?1.029+.074*breathe:.907,0,-s*.24)
         this.shadow[j].position.set(s*.149,.023/scale,-.501-s*.039)
       }else{
-        b['Fore'+suffix].rotation.set(b['Fore'+suffix].rotation.x,0,0)
+        let heel=planted?(1-smooth(0,.22,u))*.175-smooth(.74,1,u)*.43:-.42-.36*Math.sin(u*PI)+.59*smooth(.49,.95,u)
+        heel*=gait
+        const dy=.834+bob-ground-lift*gait-.04*p.land
+        const length=clamp(Math.hypot(dy,z),.28,.836)
+        const bend=Math.acos(clamp(length/.837,-1,1))
+        const hip=lerp(Math.atan2(-z,dy)+bend-.057,s<0?.57:1.12,air)
+        const knee=lerp(-bend*2+.074,s<0?-1.3:-1.03,air)
+        b['Thigh'+suffix].rotation.set(hip+.022*run,-.10*ca*gait,-.031*sa*gait+s*.03*(1-m))
+        b['Shin'+suffix].rotation.set(knee,0,0)
+        b['Foot'+suffix].rotation.set(heel-hip-knee-air*.48,-s*.065,0)
+        const spread=s*(.015+.063*run+.045*gait+.46*armAir+.007*breathe)
         if(chat){
           const talk=activity==='counter'?.33+.17*Math.sin(t*2.15+s):.77*Math.max(0,Math.sin(t*1.371+s*2.))
-          b['Fore'+suffix].rotation.x=.304+talk*1.044
-          b['Arm'+suffix].rotation.x=.016+talk*.219
-          b['Arm'+suffix].rotation.z+=s*talk*.128
+          b['Arm'+suffix].rotation.set(.016+talk*.219,0,spread+s*talk*.128)
+          b['Fore'+suffix].rotation.set(.304+talk*1.044,0,0)
+        }else{
+          const swing=Math.cos(angle-.23)*(.37+.46*run)*gait*(style?.gain??1)
+          b['Arm'+suffix].rotation.set(-swing-.10-.24*run-armAir*.79,0,spread)
+          b['Fore'+suffix].rotation.set(.145+(.225+.77*run)*gait-.12*swingPhase*gait+.47*armAir,0,0)
         }
         this.shadow[j].position.set(fx,ground+.024,z-.034)
         if(shift)this.shadow[j].position.add(shift)

@@ -164,11 +164,10 @@ vec3 swLocalAt(vec2 p,float y){
   if(swPage(page,y,origin)){
     // The raised plaza slab sits 0.131 m above its indexed support.
     // Exclude unrelated paving on higher floors and roofs.
-
     vec2 uv=q-page*64.;
     vec2 a=floor(uv+.5);
     vec2 edge=clamp((uv-a)/width,-.5,.5);
-    return texture2D(swLocal,(origin+a+edge+1.)/float(textureSize(swLocal,0).x)).rgb;
+    return texture2D(swLocal,(origin+a+edge+1.)/vec2(textureSize(swLocal,0))).rgb;
   }
   return vec3(0.);
 }
@@ -472,34 +471,37 @@ export class SurfaceStage{
   discover(root:Object3D,grass?:Object3D,canopy?:Texture){
     this.moving.clear()
     for(const [m,h] of this.handles)if(!explicit.has(m)||m.onBeforeCompile!==h.hook)h.restore()
+    const add=(node:Mesh,m:Material)=>{
+      if(explicit.has(m)){
+        // Terrain's explicit binding is the material calibration override.
+        if(!this.handles.has(m)&&tracked.get(m)?.kind!=='fields')this.track(m,'bound')
+        return
+      }
+      if(this.members.has(m))return
+      const role=roles.get(m)??tracked.get(m)?.kind
+      if(role==='ignore')return
+      if(role){this.track(m,role);return}
+      if(!(m instanceof MeshLambertMaterial||m instanceof MeshPhongMaterial||m instanceof MeshStandardMaterial))return
+      if(node===grass)this.track(m,'grass')
+      else if(canopy&&m.map===canopy)this.track(m,'plant')
+      else if(node.geometry.hasAttribute('_cruise'))this.track(m,'motor')
+      else if(node.geometry.hasAttribute('swRide'))this.track(m,'window')
+      else if(m.transparent&&m.opacity<.7)this.track(m,'pane')
+      else if('isSkinnedMesh' in node)this.track(m,'fabric')
+      else this.track(m,m instanceof MeshStandardMaterial&&m.metalness>.15?'metal':'generic')
+    }
     root.traverseVisible(node=>{
-      if(travellers.has(node))this.moving.add(node)
+      const moving=travellers.has(node)
+      if(moving)this.moving.add(node)
       if(!(node instanceof Mesh))return
-      if('isSkinnedMesh' in node){
-        if(!travellers.has(node))travel(node,0,1.6,0)
+      if(!moving&&'isSkinnedMesh' in node){
+        travel(node,0,1.6,0)
         this.moving.add(node)
       }
-      const add=(m:Material)=>{
-        if(explicit.has(m)){
-          // Terrain's explicit binding is the material calibration override.
-          if(!this.handles.has(m)&&tracked.get(m)?.kind!=='fields')this.track(m,'bound')
-          return
-        }
-        if(this.members.has(m))return
-        const role=roles.get(m)??tracked.get(m)?.kind
-        if(role==='ignore')return
-        if(role){this.track(m,role);return}
-        if(!(m instanceof MeshLambertMaterial||m instanceof MeshPhongMaterial||m instanceof MeshStandardMaterial))return
-        if(node===grass)this.track(m,'grass')
-        else if(canopy&&m.map===canopy)this.track(m,'plant')
-        else if(node.geometry.hasAttribute('_cruise'))this.track(m,'motor')
-        else if(node.geometry.hasAttribute('swRide'))this.track(m,'window')
-        else if(m.transparent&&m.opacity<.7)this.track(m,'pane')
-        else if('isSkinnedMesh' in node)this.track(m,'fabric')
-        else this.track(m,m instanceof MeshStandardMaterial&&m.metalness>.15?'metal':'generic')
-      }
-      if(Array.isArray(node.material))node.material.forEach(add)
-      else add(node.material)
+      const material=node.material
+      if(Array.isArray(material)){
+        for(let i=0,n=material.length;i<n;i++)if(i in material)add(node,material[i])
+      }else add(node,material)
     })
   }
   track(m:Material,kind:Role|boolean){

@@ -46,9 +46,13 @@ export function choices(){
       const priority=seat?120:service?150:q.inspect||q.book!==undefined?130:160
       const height=seat?.616:service?1.048:q.book!==undefined?1.298:q.hotSauce?1.689:.922
       const id=pointKey(q,c.scope)
+      const target=space(q,touch&&seat?2.344:q.radius,.79,height,seat?.317:.484,q.inspect)
+      // During a rally the camera frames the table. Keep the contact
+      // and reach at the player's paddle and aim over the net.
+      if(c.rally){target.contact=target.aim;target.aim=c.rally}
       return action(id,verb,c.label,priority,run,{text:c.text,generation:generation(q),revision:[q.run?generation(q.run):0,c.label,q.radius].join(':'),
         intent:verb==='sit'?'sit':'use',context:{owner:'life',target:id},
-        space:space(q,touch&&seat?2.344:q.radius,.79,height,seat?.317:.484,q.inspect)})
+        space:target})
     }
     const verb=folding?'stop':c.pet??(c.dismiss?'dismiss':c.removeFrames?'remove':c.consume?'eat':c.read?'read':'stand')
     return action('player',verb,c.label,c.pet?210:standing||folding||c.dismiss?240:80,run,{

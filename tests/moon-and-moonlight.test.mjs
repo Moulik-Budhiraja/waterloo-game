@@ -51,9 +51,159 @@ test('failure unwinds, duplicates reject, loss invalidates before cleanup and la
   assert.equal(removed,3)
 })
 
-import {beam,publication,reader} from '../src/things/moon-and-moonlight/index.ts'
+import {beam,publication,reader,viewLight} from '../src/things/moon-and-moonlight/index.ts'
 import {fixture,input} from '../src/things/time-of-day-lighting/fixture.ts'
 import {resolveLighting} from '../src/things/time-of-day-lighting/index.ts'
+
+import {DirectionalLight,HemisphereLight,Mesh,PerspectiveCamera,PlaneGeometry,Scene,ShaderMaterial} from 'three'
+import {Air} from '../src/horizon.ts'
+import {Waterloo} from '../src/weather.ts'
+import {createClock} from '../src/things/game-clock/index.ts'
+import {createEnvironment} from '../src/things/environment-state/service.ts'
+import {createEphemeris} from '../src/things/sun-moon-ephemeris/index.ts'
+import {createView,orbitalReader,owner,views} from '../src/things/sun-moon-ephemeris/live.ts'
+import {graphics} from '../src/things/material-library/bridge.ts'
+import ephemerisThing from '../src/things/sun-moon-ephemeris/thing.ts'
+import skyThing,{prepareSky} from '../src/things/sky-and-atmosphere/thing.ts'
+import lightingThing,{lightingScenes} from '../src/things/time-of-day-lighting/thing.ts'
+import moonThing from '../src/things/moon-and-moonlight/thing.ts'
+import {atmosphere} from '../src/things/sky-and-atmosphere/service.ts'
+import {bindLights} from '../src/things/time-of-day-lighting/binding.ts'
+
+test('frozen redraws and flight use the applied lunar beam when roof geometry changes',t=>{
+  let instant=Date.UTC(2026,11,24),roof=1,writes=0,notifications=0
+  const clock=createClock(instant),weather=new Waterloo(true),signal=new AbortController().signal
+  weather.choice={sky:'Clear'}
+  weather.projection=()=>instant
+  const env=createEnvironment(clock,()=>weather.value,weather,{version:()=>roof})
+  const orbit=createEphemeris(clock,signal,'live',undefined,true)
+  env.register(owner,owner,orbitalReader(orbit.service))
+  const player={...point},camera={x:510,y:400,z:425}
+  const world=atmosphere({environment:env,ephemeris:orbit.service,instant:weather.projection,observer:()=>player,
+    status:()=>({generation:1,event:'skyReady',mode:'analytic',reason:null})})
+  const lights={sun:new DirectionalLight(),dome:new HemisphereLight(),air:new Air()}
+  const {service,stop}=bindLights(lights,{environment:env,player,instant:weather.projection,inside:()=>0,sky:world.service})
+  const view=createView(weather,player,(c,p)=>{if(lights.lighting){writes++;assert(lights.lighting(c,0,p))}})
+  const session=view.bind(clock,env,orbit,signal)
+  t.after(()=>{stop();session.stop();world.stop();orbit.stop();env.stop();clock.stop()})
+  service.bindMoon('moon-and-moonlight',reader(orbit.service))
+  service.subscribe('test',()=>notifications++)
+  const frame=p=>world.service.frame({position:p},p)
+  function draw(p){
+    const f=frame(p)
+    view.sync(f.instant,f.revision)
+    const light=viewLight(service,lights.lighting.flight(),f,p,instant)
+    assert.deepEqual(light.point,p)
+    assert.equal(light.environmentRevision,env.current().revision)
+    assert.equal(light.instant,instant)
+    return light
+  }
+  view.draw()
+  const original=draw(player)
+  assert.ok(original.moonStrength>0)
+  assert.equal(draw(player),original)
+  assert.deepEqual([writes,notifications],[1,1])
+
+  // The weather poll still runs while paused. A new roof revision at the
+  // same minute does not trigger the panel's onChange callback.
+  roof++;weather.project(instant)
+  assert.equal(service.current(),original)
+  assert.throws(()=>viewLight(service,undefined,frame(player),player,instant),/Stale lunar frame/)
+  const ground=draw(player)
+  assert.notEqual(ground,original)
+  assert.equal(draw(player),ground)
+  assert.deepEqual([writes,notifications],[2,2])
+
+  view.draw(camera)
+  roof++;weather.project(instant)
+  const flight=draw(camera)
+  assert.equal(flight,lights.lighting.flight())
+  assert.equal(draw(camera),flight)
+  assert.equal(service.current(),ground)
+  assert.deepEqual([writes,notifications],[4,2])
+  const f=frame(camera)
+  assert.throws(()=>viewLight(service,undefined,f,camera,instant),/Stale lunar frame/)
+  assert.throws(()=>viewLight(service,flight,f,camera,instant+1),/Stale lunar frame/)
+  assert.throws(()=>viewLight(service,flight,{...f,generation:2},camera,instant),/Stale lunar lighting/)
+  view.draw()
+  assert.equal(lights.lighting.flight(),undefined)
+  assert.equal(draw(player),service.current())
+  assert.deepEqual([writes,notifications],[5,3])
+
+  // A separate eye can read this instant without moving the player's beam.
+  const held=service.current()
+  assert.deepEqual(draw(camera),service.at(camera))
+  assert.equal(service.current(),held)
+  assert.deepEqual([writes,notifications],[5,3])
+  instant++
+  weather.project(instant)
+  assert.equal(draw(player).instant,instant)
+  assert.equal(draw(player),service.current())
+  assert.deepEqual([writes,notifications],[6,4])
+})
+
+test('sky retries refresh a paused or flying Moon once without a clock or weather change',async t=>{
+  const instant=Date.UTC(2026,11,24),clock=createClock(instant),weather=new Waterloo(true)
+  weather.choice={sky:'Clear'}
+  weather.projection=()=>instant
+  const env=createEnvironment(clock,()=>weather.value,weather)
+  const camera=new PerspectiveCamera(),player={...point},city={}
+  camera.position.set(510,400,425)
+  const gfx={air:new Air(),inside:{value:0},sky:new Mesh(new PlaneGeometry(),new ShaderMaterial()),textures:{sky:null}}
+  const lights={sun:new DirectionalLight(),dome:new HemisphereLight(),air:gfx.air}
+  // The analytic renderer needs a successful program link, but no framebuffer.
+  const renderer={domElement:new EventTarget(),extensions:{has:()=>false},compile(){},
+    getContext:()=>({getProgramParameter:()=>true}),properties:{get:()=>({currentProgram:{program:{}}})}}
+  let writes=0,coating={}
+  const view=createView(weather,player,(c,p)=>{if(lights.lighting){writes++;assert(lights.lighting(c,0,p))}})
+  lightingScenes.set(city,lights);graphics.set(gfx,{renderer});views.set(city,view)
+  const services={'game-clock':clock,'environment-state':env,
+    'material-library':{surfaceAt:()=>({coating}),setEnvironment:value=>{coating=value}}}
+  const ctrl=new AbortController(),cleanup=[],prior=globalThis.location
+  const ctx={city,camera,gfx,player,scene:new Scene(),rooms:{},signal:ctrl.signal,
+    onCleanup:fn=>cleanup.push(fn),get:id=>services[id]}
+  const warn=t.mock.method(console,'warn')
+  globalThis.location={hostname:'example.org'}
+  t.after(()=>{
+    ctrl.abort()
+    for(const fn of cleanup.reverse())fn()
+    env.stop();clock.stop()
+    if(prior===undefined)delete globalThis.location
+    else globalThis.location=prior
+  })
+  for(const module of [ephemerisThing,skyThing,lightingThing,moonThing]){
+    services[module.id]=(await module.setup({...ctx,id:module.id})).service
+  }
+  const sky=services['sky-and-atmosphere'],lighting=services['time-of-day-lighting']
+  for(const flight of [false,true]){
+    const draw=()=>view.draw(flight?camera.position:undefined)
+    const beam=()=>flight?lights.lighting.flight():lighting.current()
+    const render=()=>{prepareSky(gfx,camera,flight);return gfx.air.lunar.lunarRadius.value}
+    draw()
+    const radius=render(),before=beam(),main=lighting.current(),start=writes
+    assert.ok(radius>0)
+    sky.retry()
+    assert.equal(render(),radius)
+    const refreshed=beam()
+    assert.equal(refreshed.skyGeneration,before.skyGeneration+1)
+    assert.equal(refreshed.environmentRevision,before.environmentRevision)
+    assert.equal(refreshed.instant,before.instant)
+    assert.deepEqual(refreshed.point,before.point)
+    await Promise.resolve()
+    assert.equal(render(),radius)
+    assert.equal(beam(),refreshed)
+    assert.equal(writes,start+1)
+
+    // An ordinary update can apply the new beam before the first redraw.
+    sky.retry()
+    draw()
+    assert.equal(render(),radius)
+    assert.equal(beam().skyGeneration,refreshed.skyGeneration+1)
+    assert.equal(writes,start+2)
+    if(flight)assert.equal(lighting.current(),main)
+  }
+  assert.equal(warn.mock.callCount(),0)
+})
 
 test('direct normal phase, distance, horizon and cloud factors before twilight',()=>{
   for(const [f,expected] of [[0,0],[.25,.00266],[.5,.0266],[1,.266]])near(beam(f,55,1,0),expected)

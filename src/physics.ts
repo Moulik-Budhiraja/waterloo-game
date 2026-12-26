@@ -38,7 +38,7 @@ export function supported(q:Ledge,x:number,z:number,pad=0){
   return Math.abs(u)<=q.w/2-pad&&Math.abs(v)<=q.d/2-pad
 }
 export type Barrier={segment?:number,placement?:string,breached?:boolean,railCabin?:boolean,partition?:{w:number,d:number},ledge?:Ledge,traffic?:boolean,slender?:boolean,a:Pt,b:Pt,r:number,base:number,top:number,camera:boolean,owner?:Layout}
-export type Flight={treads?:number,bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,split?:number,level?:number,
+export type Flight={treads?:number,entryRiser?:number,bottom:Pt,top:Pt,width:number,endWidth?:number,lower:number,upper?:number,y:number,rise:number,landing:number,split?:number,level?:number,
   arc?:{center:Pt,radius:number,start:number,sweep:number}}
 export function stairLength(s:Flight){
   return s.arc?s.arc.radius*Math.abs(s.arc.sweep):Math.hypot(s.top[0]-s.bottom[0],s.top[1]-s.bottom[1])

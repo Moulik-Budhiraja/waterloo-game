@@ -1,0 +1,83 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {outlook,waterlooSun} from '../src/weather.ts'
+import {createClock} from '../src/things/game-clock/index.ts'
+import {createEnvironment} from '../src/things/environment-state/service.ts'
+import {ground} from '../src/things/environment-state/local.ts'
+import {install} from '../src/things/surface-weather-layer/service.ts'
+import {SurfaceStage} from '../src/things/surface-weather-layer/shader.ts'
+import {film} from '../src/things/temperature-and-comfort/film.ts'
+import ice from '../src/things/ice-and-black-ice/thing.ts'
+
+function street(t){
+  const instant=1768500000000,clock=createClock(instant)
+  const env=createEnvironment(clock,()=>outlook(waterlooSun(clock.now().instant),null,'Clear'))
+  const player={x:165.0124,y:5,z:-371.311},surface=ground(player.x,player.z)
+  env.supply(surface,{exposure:'open'})
+  env.replacePins('air',{celsius:-4,precipitation:'none',rateMmH:0})
+  const ctrl=new AbortController(),weather=new AbortController(),cleanup=[]
+  const index={groundAt(x,z,level='ground'){return {x,y:5,z,normal:[0,1,0],level,code:4,part:'walk'}},
+    groundChanged:()=>()=>{},groundReady:async()=>{},supportsAt:()=>[]}
+  const layer=install(env,index,()=>[],weather.signal,()=>clock.now().instant,async()=>{})
+  const samples=t.mock.method(layer.service,'sample')
+  const deps={'game-clock':clock,'environment-state':env,'ground-surfaces':index,
+    'surface-weather-layer':layer.service,'temperature-and-comfort':{film}}
+  const prior=globalThis.location
+  globalThis.location={hostname:'example.org'}
+  t.after(()=>{
+    ctrl.abort()
+    for(const fn of cleanup.reverse())fn()
+    weather.abort();layer.stop();env.stop();clock.stop()
+    if(prior===undefined)delete globalThis.location
+    else globalThis.location=prior
+  })
+  const {qa,service}=ice.setup({city:{},player,signal:ctrl.signal,gfx:{surfaceStage:new SurfaceStage()},
+    get:id=>deps[id],onCleanup:f=>cleanup.push(f),checkpoint(){}})
+  // Placing the actor clears its motion cache, as after a transfer.
+  const probe=()=>{
+    const before=samples.mock.callCount()
+    qa.placeActor('player')
+    return samples.mock.callCount()-before
+  }
+  return {qa,service,probe,player,env,clock,instant,layer,surface,samples}
+}
+
+test('a known bare path skips repeat weather queries but still samples every plant',t=>{
+  const {qa,env,layer,surface,probe,player,samples}=street(t)
+  assert.equal(probe(),1)
+  assert.equal(probe(),0)
+  const count=samples.mock.callCount()
+  qa.strike([{actor:'player',step:1,foot:'left',point:player,yaw:1,speed:1}])
+  assert.equal(samples.mock.callCount(),count+1)
+  env.replacePins('patch',{local:[{surface,values:{ice:1}}]})
+  assert.equal(probe(),1)
+  env.clearPins('patch')
+  assert.equal(probe(),0)
+  layer.service.correct([{surface,values:{ice:.8}}])
+  assert.equal(probe(),1)
+  layer.service.correct([{surface,values:null}])
+  const remove=layer.service.contribute('snow','snowDepthM',()=>.01)
+  assert.equal(probe(),1)
+  remove()
+  assert.equal(probe(),0)
+})
+
+test('frozen deposits, local meltwater and explicit zero overrides take the full footing path',t=>{
+  const {env,probe,layer,instant,player,service}=street(t)
+  probe()
+  assert.equal(probe(),0)
+  env.replacePins('storm',{precipitation:'freezingRain',rateMmH:3})
+  layer.reset()
+  assert.equal(probe(),1)
+  env.clearPins('storm')
+  layer.reset()
+  assert.equal(probe(),0)
+  assert.equal(service.acceptMelt({id:'a',instant,point:player,phase:'solid',part:'walk',
+    material:'pavers',level:'ground',litres:.015625}),'accepted')
+  assert.equal(probe(),1)
+  assert.equal(service.sample(player).H,1)
+  player.x+=.3
+  assert.equal(probe(),0)
+  env.replacePins('safe',{ice:0})
+  assert.equal(probe(),1)
+})

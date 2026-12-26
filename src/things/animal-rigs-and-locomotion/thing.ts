@@ -104,7 +104,7 @@ function lab(ctx:Context){
       const from=solver.read(r.handle)!
       const result=solver.drive(r.handle,from,{position:[x,y+.2,z-5.5+south*(solver.tick+1)*dt]},(solver.tick+1)*dt)
       if(!result.ok)throw Error(result.reason)
-    })
+    },'tick')
     if(n<7)solver.afterStep(()=>{deck!.scene.position.z=solver.read(r.handle)!.position[2]})
     if(!solver.ray([x,y+.4,z-5],[x,y,z-5]).length)throw Error('Missing deck')
     pending=Promise.resolve()

@@ -2,15 +2,36 @@ import type {Context} from '../feature-modules/index.ts'
 import type {PlacementService,Placement,PlacementHandle} from './index.ts'
 import {insideWorld} from '../../geo.ts'
 import {bounds,intersects,side} from './spatial.ts'
-import {key,freeze,manifest,cellRows} from './decode.ts'
+import {key,freeze,manifest,cellRows,type CellRow} from './decode.ts'
 
-type Entry<T>={ctrl:AbortController,promise:Promise<T>,refs:number,pending:boolean}
+type Entry<T>={ctrl:AbortController,promise:Promise<T>,refs:number,pending:boolean,drop?:()=>void}
 type Headers=Awaited<ReturnType<typeof manifest>>
-type Rows=Awaited<ReturnType<typeof cellRows>>
-type Layer={name:string,generation:number,close:Set<()=>void>,files:Map<string,Entry<Rows>>,headers:Map<string,Entry<Headers>>}
+type Rows=CellRow[]
+type Pool=Map<string,{record:CellRow,refs:number}>
+type Layer={name:string,generation:number,close:Set<()=>void>,files:Map<string,Entry<Rows>>,headers:Map<string,Entry<Headers>>,pool:Pool}
 const aborted=()=>new DOMException('Placement read cancelled','AbortError')
 
-function acquire<T>(cache:Map<string,Entry<T>>,layer:string,file:string,decode:(bytes:ArrayBuffer)=>Promise<T>,keep=false){
+// A road spanning twelve cells still has one immutable placement. Different
+// versions stay separate so a query spanning both will detect the conflict.
+function share(rows:Rows,pool:Pool){
+  for(let i=0;i<rows.length;i++){
+    const record=rows[i],id=record.value.id,prior=pool.get(id)
+    if(!prior)pool.set(id,{record,refs:1})
+    else if(record.identical(prior.record)){
+      rows[i]=prior.record
+      prior.refs++
+    }
+  }
+  return ()=>{
+    for(const record of rows){
+      const id=record.value.id,prior=pool.get(id)
+      if(prior?.record===record&&--prior.refs===0)pool.delete(id)
+    }
+  }
+}
+
+function acquire<T>(cache:Map<string,Entry<T>>,layer:string,file:string,decode:(bytes:ArrayBuffer)=>Promise<T>,
+    {keep,retain}:{keep?:boolean,retain?:(value:T)=>()=>void}){
   let entry=cache.get(file)
   if(!entry){
     const ctrl=new AbortController()
@@ -19,7 +40,9 @@ function acquire<T>(cache:Map<string,Entry<T>>,layer:string,file:string,decode:(
     const load=async()=>{
       const response=await fetch(url,{signal:ctrl.signal,cache:'no-store'})
       if(!response.ok)throw Error('HTTP '+response.status)
-      return decode(await response.arrayBuffer())
+      const value=await decode(await response.arrayBuffer())
+      if(retain&&cache.get(file)===created)created.drop=retain(value)
+      return value
     }
     const created:Entry<T>={ctrl,pending:true,refs:0,promise:load().catch(error=>{
       if(cache.get(file)===created)cache.delete(file)
@@ -33,6 +56,7 @@ function acquire<T>(cache:Map<string,Entry<T>>,layer:string,file:string,decode:(
   return {promise:current.promise,release(){
     if(--current.refs===0&&(!keep||current.pending)){
       if(cache.get(file)===current)cache.delete(file)
+      current.drop?.()
       if(current.pending)current.ctrl.abort()
     }
   }}
@@ -85,12 +109,12 @@ export function createService(ctx:Pick<Context,'signal'|'plan'|'ground'>){
     return l
   }
   const file='manifest.json'
-  const header=(l:Layer)=>acquire(l.headers,l.name,file,b=>manifest(b,l.name),true)
+  const header=(l:Layer)=>acquire(l.headers,l.name,file,b=>manifest(b,l.name),{keep:true})
   const service:PlacementService={
     register(owner,family){
       const name=owner+'/'+family
       if(disposed||ctx.signal.aborted||!key(owner)||!key(family)||layers.has(name))throw Error('Invalid or duplicate placement layer '+name)
-      const layer:Layer={name,generation:++generation,close:new Set(),files:new Map(),headers:new Map()}
+      const layer:Layer={name,generation:++generation,close:new Set(),files:new Map(),headers:new Map(),pool:new Map()}
       layers.set(name,layer)
       return ()=>remove(layer)
     },
@@ -113,12 +137,14 @@ export function createService(ctx:Pick<Context,'signal'|'plan'|'ground'>){
           r.check()
           try{
             const selected=a===c||b===d?[]:cells.filter(({x,z})=>x*side<c&&z*side<d&&(x+1)*side>a&&(z+1)*side>b)
-            const batches=await Promise.all(selected.map(cell=>r.take(acquire(l.files,name,cell.file,bytes=>cellRows(bytes,name,cell)))))
+            const batches=await Promise.all(selected.map(cell=>r.take(acquire(l.files,name,cell.file,
+              bytes=>cellRows(bytes,name,cell,id=>l.pool.get(id)?.record),{retain:rows=>share(rows,l.pool)}))))
             r.check()
-            const seen=new Map<string,string>(),results=new Map<string,Placement>()
-            for(const batch of batches)for(const {raw,value,signature} of batch){
-              if(seen.has(value.id)&&seen.get(value.id)!==signature)throw Error(name+' inconsistent '+value.id)
-              seen.set(value.id,signature)
+            const seen=new Map<string,CellRow>(),results=new Map<string,Placement>()
+            for(const batch of batches)for(const record of batch){
+              const {raw,value}=record,prior=seen.get(value.id)
+              if(prior&&prior!==record&&prior.signature!==record.signature)throw Error(name+' inconsistent '+value.id)
+              seen.set(value.id,record)
               if(intersects(raw,box))results.set(value.id,value)
             }
             let rows=freeze([...results.keys()].sort().map(id=>results.get(id)!))

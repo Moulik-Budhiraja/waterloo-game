@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Vector3} from 'three'
-import {duration,turn,valid,frame} from './fit.ts'
+import {duration,turn,valid,frame,parts} from './fit.ts'
 
 test('signed alignment, half-turn tie and short step',()=>{
   assert.equal(turn(-Math.PI),Math.PI)
@@ -27,7 +27,13 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {clone} from 'three/addons/utils/SkeletonUtils.js'
 import {Bindings,sampleBody} from '../character-animation/rig.ts'
 import {applyLayers,fitLayers} from '../character-animation/layers.ts'
-import {Walker,Bounds} from '../../physics.ts'
+import {Walker,Bounds,Physics} from '../../physics.ts'
+import {local} from '../../geo.ts'
+import {SimulatedRooms} from '../../../tests/routes.mjs'
+import {ground,plan,where,labels} from '../../../tests/world.mjs'
+import {PhysicsService} from '../physics-and-ragdoll/service.ts'
+import {liveWorld} from '../physics-and-ragdoll/world.ts'
+import {PlayerController} from '../player-controller/controller.ts'
 import {controllers} from '../player-controller/thing.ts'
 import {createActivity} from '../player-activity-state/index.ts'
 import {createReach} from './service.ts'
@@ -66,6 +72,37 @@ function fixture(effect=()=>true,options={}){
   }
   return {life,part,begin,advance,events,abort,service,activity,remove,p,body}
 }
+test('the HLTH coffee counter admits a hand, but a screen in front of it blocks the reach',()=>{
+  const physics=new Physics(plan),rooms=new SimulatedRooms(physics,labels),p=new Walker()
+  const room=rooms.load(where('HLTH'),1)
+  room.body=room.m.geometry()
+  rooms.enter(room)
+  const solver=physics.bodies=new PhysicsService(liveWorld({physics,ground,plan,rooms,sound:{}}))
+  const controller=new PlayerController(p,physics,solver,()=>{})
+  controllers.set(p,controller)
+  const activity=createActivity()
+  activity.register('life',{use:1})
+  const model=clone(scene),body=new Bindings().attach('student',1,model,37),group=new Group()
+  group.add(model);body.root=group
+  const service=createReach({city:{life:{}},player:p,avatar:{body,bones:body.bones,feet:{}},controls:{activity},
+    physics,get:()=>({held:()=>[]}),rooms,sound:{}})
+  try{
+    const point=[...room.activity.points.cells.values()].flat().find(q=>q.product==='coffee')
+    const part=parts.get(point),{center,yaw}=part
+    service.registerPart('coffee',part)
+    const at=(u,v)=>local(center.x,center.z,yaw,u,v)
+    const [x,z]=at(-.19,.42)
+    p.teleport(x,room.y,z,yaw)
+    group.position.set(p.x,p.y,p.z);group.rotation.y=p.heading
+    applyLayers(body,p.elapsed);fitLayers(body,p.elapsed);sampleBody(body,p.elapsed)
+    assert(service.preview('player','coffee'))
+    physics.walls.line(at(-1,.16),at(1,.16),.012,room.y+.91,room.y+1.35)
+    p.elapsed+=.01
+    assert.equal(service.preview('player','coffee'),undefined)
+  }finally{
+    service.stop();controllers.delete(p);controller.dispose();solver.dispose()
+  }
+})
 test('rapid presses, pause, withdrawal, late removal and disposal',()=>{
   const f=fixture()
   assert(f.begin());f.advance(300);assert(!f.begin())

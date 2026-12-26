@@ -7,6 +7,7 @@ import {readdirSync,readFileSync,realpathSync,existsSync,mkdtempSync,rmSync,rena
 import {join,resolve,dirname,basename,sep} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright-core'
+import {chrome} from './chrome.mjs'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {withViewBuild} from '../../build.mjs'
 import {select,validate} from './schema.mjs'
@@ -116,7 +117,7 @@ export async function run(caseData,out,{control=false,rejectGround=false,hold=fa
     server.once('exit',()=>{if(!closing)abort('Server exited')})
     const [line]=await gate('server',once(server.stdout,'data'))
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-    browser=await chromium.launch({channel:'chrome',headless:true,timeout:90000,args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
+    browser=await chromium.launch({...chrome(),headless:true,timeout:90000,args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
     const context=await browser.newContext({viewport:{width,height},isMobile:phone,hasTouch:phone,deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto'})
     page=await context.newPage()
     const bitrate=Math.round(4000000*width*height/(960*540))
@@ -238,6 +239,7 @@ export async function run(caseData,out,{control=false,rejectGround=false,hold=fa
        stats.peakBytes=stats.peakFrames*width*height*4
        if(!hold||queue.length===2)await consume()
       }
+      await gate('rooms',page.evaluate(()=>__take.rooms()))
      }
      row.inputs=[]
      while(c.inputs[index]?.[0]===tick)row.inputs.push(c.inputs[index++])

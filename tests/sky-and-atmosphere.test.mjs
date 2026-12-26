@@ -1,5 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import * as T from 'three'
+import {Air} from '../src/horizon.ts'
+import {rendererSky} from '../src/things/sky-and-atmosphere/renderer.ts'
 import {aerosol,black,column,density,earth,join,limits,phase,R,sunlight,top,unit,white} from '../src/things/sky-and-atmosphere/optics.ts'
 import {atmosphere,materialInputs} from '../src/things/sky-and-atmosphere/service.ts'
 import {recovery} from '../src/things/sky-and-atmosphere/recovery.ts'
@@ -19,6 +22,42 @@ function fixture(){
   return {...world,...world.service,weather(v){visibilityM=v;revision++},lose(){missing=true}}
 }
 
+test('the sky checks each framebuffer allocation once, including resize, probes and recovery',async t=>{
+  const world=fixture(),clock=manualClock(),canvas=new EventTarget()
+  let queries=0,draws=0,valid=true,bound=null
+  const gl={FRAMEBUFFER_COMPLETE:1,checkFramebufferStatus(){queries++;return Number(valid)},getProgramParameter:()=>true}
+  const renderer={domElement:canvas,extensions:{has:()=>true},compile(){},initRenderTarget(){},
+    properties:{get:()=>({currentProgram:{program:{}}})},getContext:()=>gl,
+    getRenderTarget:()=>bound,setRenderTarget(next){bound=next},getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,
+    render(){draws++},readRenderTargetPixels(){}}
+  const gfx={air:new Air(),sky:{material:new T.ShaderMaterial()},textures:{sky:null}}
+  const view=rendererSky(renderer,gfx,new T.Scene(),clock)
+  t.after(view.stop)
+  await Promise.resolve()
+  const render=y=>view.bind(world,{...world.sample({...from,y}),zenith:white,horizon:white,direct:white})
+  render(1);render(2);render(3)
+  assert.deepEqual([draws,queries],[3,1])
+  view.select('full')
+  render(4);render(5)
+  assert.deepEqual([draws,queries],[5,2])
+  const model=world.profile(world.sample(from))
+  for(let i=0;i<2;i++)view.probe(model,ray(74,sun))
+  render(6)
+  assert.deepEqual([draws,queries],[8,4])
+  canvas.dispatchEvent(new Event('webglcontextlost'))
+  canvas.dispatchEvent(new Event('webglcontextrestored'))
+  await Promise.resolve()
+  valid=false
+  render(7)
+  assert.equal(bound,null)
+  assert.match(view.life.status.reason,/incomplete/)
+  assert.deepEqual([draws,queries],[8,5])
+  valid=true
+  clock.advance(2)
+  await Promise.resolve()
+  render(8);render(9)
+  assert.deepEqual([draws,queries],[10,6])
+})
 test('sphere roots, shell, inward shadow and density scales',()=>{
   const tangent=Math.sqrt(top*(2*earth+top))
   close(limits(0,1).end,top)

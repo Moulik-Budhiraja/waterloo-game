@@ -90,7 +90,7 @@ export class Connections {
   tracking=new Map<number,number>()
   message=''
   until=0
-  exchange?:{id:number,kind:'message'|'lunch'|'gift',job:CityState['data']['work'],start:number,item:CityState['data']['item'],unpack:boolean,stamp?:string}
+  exchange?:{id:number,kind:'message'|'lunch'|'gift',job:CityState['data']['work'],start:number,item:CityState['data']['item'],unpack:boolean,stamp?:string,from?:Vector3}
   melee?:import('./things/melee-punching/thing.ts').Melee
   meleeAvailable?:()=>boolean
   isolatedCombat?:()=>boolean
@@ -101,6 +101,13 @@ export class Connections {
   swingStarted?:(token?:string)=>void
   combination=0
   meals=new Map<number,{type:Product,start:number,interval:number,hands:Gestures,receipt?:{point:Vector3,yaw:number}}>()
+  get presentingOrder(){
+    if(this.exchange&&this.exchange.kind!=='message')return true
+    if(this.meals.size)for(const meal of this.meals.values()){
+      if(meal.receipt&&this.p.elapsed-meal.start<.34)return true
+    }
+    return false
+  }
   projectile?:{mesh:Mesh,v:Vector3,end:number,mass?:number}
   thrownContact?:(r:Resident,point:{x:number,y:number,z:number})=>void
   life:Life
@@ -697,7 +704,8 @@ export class Connections {
           if(range(this.p,r)>1.12){this.close();this.notify(label('connections.notice.step-closer-to-hand-over-the-order'));return}
           this.equip()
         }
-        this.exchange={id,kind:w.kind,job:w,start:this.p.elapsed,item:d.item,unpack,stamp:this.state.food?.stamp()}
+        const from=unpack||w.kind==='message'?undefined:this.life.hands.held?.getWorldPosition(new Vector3())
+        this.exchange={id,kind:w.kind,job:w,start:this.p.elapsed,item:d.item,unpack,from,stamp:this.state.food?.stamp()}
         if(w.kind==='message')this.crowd.greeting={id,time:this.p.elapsed}
         this.show(firstName(id),
           w.from?ref('connections.line.meeting-confirmed',
@@ -728,7 +736,8 @@ export class Connections {
         }
         const unpack=!this.life.product
         this.equip()
-        this.exchange={id,kind:'gift',job:w,start:this.p.elapsed,item,unpack,stamp:this.state.food?.stamp()}
+        const from=unpack?undefined:this.life.hands.held?.getWorldPosition(new Vector3())
+        this.exchange={id,kind:'gift',job:w,start:this.p.elapsed,item,unpack,from,stamp:this.state.food?.stamp()}
         this.show(firstName(id),label('connections.dialogue.for-me-i-d-love-that'),[choice(label('connections.choice.leave'),()=>this.close())])
       }))
     }
@@ -1145,7 +1154,8 @@ export class Connections {
       const {hands,type,start,interval}=meal,r=crowd.selected.find(r=>r.id===id)
       const elapsed=p.elapsed-start
       const paused=crowd.encounters.active.has(id)||(crowd.flee.get(id)??0)>p.elapsed
-      const eating=state.food?.meal(id,dt,!paused&&!!r?.actor?.person.group.visible)
+      const receiving=meal.receipt&&elapsed<.65
+      const eating=state.food?.meal(id,dt,!receiving&&!paused&&!!r?.actor?.person.group.visible)
       const left=eating?.left??portions[type]-Math.floor(elapsed/interval)
       const held=hands.held
       if(held)held.visible=false
@@ -1157,7 +1167,7 @@ export class Connections {
       const person=r.actor.person
       if(held&&held.parent!==person.group)person.group.add(held)
       const receipt=meal.receipt
-      if(receipt&&elapsed<.65){
+      if(receipt&&receiving){
         if(elapsed<.34&&!life.product&&!life.motion)life.hands.present(avatar,receipt.point,1-smooth(0,.34,elapsed))
         person.group.rotation.y+=wrap(receipt.yaw-person.group.rotation.y)*(1-smooth(.36,.65,elapsed))
         hands.pose(person,undefined,0,type)
@@ -1227,6 +1237,10 @@ export class Connections {
           const lift=smooth(0,.36,t)
           life.hands.present(avatar,avatar.group.localToWorld(new Vector3(.26,.88,-.12)),1-lift,obj)
           obj.scale.setScalar(smooth(0,.13,t))
+        }else if(exchange.from&&t<.36){
+          // The walking grip can differ from the offer pose. Begin at the
+          // actual order, keeping the wrist attached during the transition.
+          life.hands.present(avatar,exchange.from,1-smooth(0,.36,t),obj)
         }
         const offered=life.hands.present(avatar,point,smooth(.36,1.18,t),obj)
         const received=life.hands.present(person,point,smooth(.74,1.44,t))

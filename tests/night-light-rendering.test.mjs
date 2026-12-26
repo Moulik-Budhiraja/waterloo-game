@@ -4,6 +4,7 @@ import {Air} from '../src/horizon.ts'
 import {registry} from '../src/things/night-light-rendering/index.ts'
 import {attenuation,colour,legacyPower,overhead,source,transmit,resolve} from '../src/things/night-light-rendering/photometry.ts'
 import {pack,page} from '../src/things/night-light-rendering/field.ts'
+import {lamp} from '../src/things/wet-reflections-at-night/kernel.ts'
 import {MeshStandardMaterial} from 'three'
 import {bindMaterials,receiver,uniforms} from '../src/things/night-light-rendering/material.ts'
 
@@ -58,6 +59,32 @@ test('transaction rejects malformed, duplicate, nonfinite and stale records befo
   assert(Object.isFrozen(before.sources[0].position)&&Object.isFrozen(before.sources[0].tint))
   owner.patch(2,[],['missing'])
   assert.equal(service.current(),before)
+})
+test('point probes use the last committed survey across replacements, cell edges and rejected stages',()=>{
+  let reject=false
+  const {service}=registry({stage:()=>()=>{
+    if(reject){
+      assert.ok(service.at(p).lux>0)
+      throw Error('reject')
+    }
+  }})
+  const owner=service.register('street')
+  const lamp=(id,x,z,rangeM=16)=>({...point,id,key:id,rangeM,position:{x,y:4,z}})
+  owner.replace(1,[lamp('a',64,48)])
+  owner.replace(2,[lamp('b',-64,-48)])
+  owner.replace(3,[lamp('c',0,0),lamp('edge',-16.5,16.5),lamp('far',1e11,1e11),lamp('wide',16,16,300)])
+  const samples=[p,{x:-16,y:0,z:15.9},{x:-16.1,y:0,z:16},{x:1e11,y:0,z:1e11}]
+  const compare=()=>{
+    for(const q of samples)assert.deepEqual(service.at(q),resolve(service.current().sources,q))
+  }
+  compare()
+  reject=true
+  assert.throws(()=>owner.replace(4,[]),/reject/)
+  compare()
+  reject=false
+  owner.replace(4,[])
+  compare()
+  near(service.at(p).lux,0)
 })
 test('clock changes, observer order, override disposal, restart and failed staging',()=>{
   const order=[]
@@ -213,6 +240,41 @@ test('road, rail and weather use the active route pose without a near mesh or ra
   beams.mesh.geometry.dispose();beams.mesh.material.dispose()
 })
 
+test('the street lamp count follows fixture edits, moving owners, overrides and twilight',()=>{
+  const host=registry(),{service}=host
+  const check=n=>{
+    const {revision,instant,twilight,sources}=service.current()
+    const summary=service.streetLamps()
+    assert(Object.isFrozen(summary))
+    assert.deepEqual(summary,{revision,instant,twilight,sources:sources.filter(lamp).length})
+    assert.equal(summary.sources,n)
+    return summary
+  }
+  const street={...point,face:'lamp'}
+  const moving=(id,face)=>source('motion',{...point,id,key:id,face,inferred:true},1)
+  const owner=service.register('lamps')
+  check(0)
+  owner.replace(0,[street])
+  const saved=check(1)
+  host.motion([moving('a','lamp'),moving('b','head')])
+  check(2)
+  host.project({instant:1234,twilight:.25})
+  check(2)
+  host.motion([moving('a','head'),moving('b','head')])
+  check(1)
+  host.motion([moving('a','lamp'),moving('b','lamp')])
+  check(3)
+  owner.patch(1,[{...point,id:'override',key:'b'}],[])
+  check(2)
+  owner.dispose()
+  check(2)
+  host.motion([])
+  check(0)
+  assert.equal(saved.sources,1)
+  host.stop()
+  assert.throws(()=>service.streetLamps())
+})
+
 test('motion index and GPU stage retire both previous footprints, explicit suppression survives repair and disposal',()=>{
   let submitted=[]
   const host=registry({stageMotion:s=>()=>{submitted=s}})
@@ -341,6 +403,48 @@ import {renderBinding} from '../src/things/night-light-rendering/renderer.ts'
 import {Neighbourhoods,glowStride} from '../src/things/night-light-rendering/field.ts'
 import {consumers} from '../tools/things/night-light-rendering/city.mjs'
 
+test('consecutive surveys verify ordered wall memberships and reread shape, glass and group changes',()=>{
+  const walls=new Bounds(),headers=new Bounds(),outdoor=new Bounds()
+  const physics={walls,headers,outdoor}
+  const a=walls.line([-4,2],[4,2],.1,0,7,true,{b:{id:8}})
+  const b=walls.line([-4,3],[4,3],.08,0,6)
+  const lamp=source('test',point,1),current=new Optics(),panes=new Map()
+  const compare=()=>{
+    const run=optics=>{
+      optics.reset(panes,[])
+      return pack([lamp],physics,undefined,optics)
+    }
+    const reused=run(current)
+    assert.deepEqual(reused,run(new Optics()))
+    return reused
+  }
+  assert.equal(compare().links,2)
+  assert.equal(compare().links,2)
+  panes.set(8,[{a:[-1,2],b:[1,2],base:1,top:3}])
+  const glass=compare()
+  panes.get(8)[0].top=4
+  assert.notDeepEqual(compare().data,glass.data)
+  a.base=20
+  assert.equal(compare().links,1)
+  a.base=0
+  for(const row of walls.grid.cells.values())row.reverse()
+  assert.equal(compare().links,2)
+  walls.grid.cells.clear()
+  walls.grid.cells.set(0,[a,b,b])
+  assert.equal(compare().links,2)
+  walls.grid.cells.set(0,[a,b])
+  headers.grid.cells.set(0,[b])
+  assert.equal(compare().links,3)
+  const c={...b,base:40}
+  headers.grid.cells.get(0)[0]=c
+  assert.equal(compare().links,2)
+  headers.grid.size=5
+  headers.grid.cells.set(0,[a])
+  assert.equal(compare().links,3)
+  walls.grid.cells.clear()
+  assert.equal(compare().links,1)
+})
+
 test('tickets keep the last published footprints across a seam and revoke abandoned generations',()=>{
   let provider,removed=0
   const stream={register(value){provider=value;return ()=>removed++}}
@@ -396,6 +500,29 @@ test('a failed flight view leaves the street attached, releases the borrowed nod
   assert.equal(street.children.length,0)
   binding.resume()
   assert.equal(binding.stats().points,1)
+  binding.suspend()
+})
+
+test('replacing a light page retains the moving tail and the last complete restoration copy',()=>{
+  const physics={walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()}
+  const binding=renderBinding(new Scene(),physics,{initTexture(){}})
+  const fixed=source('street',point,1)
+  const moving=source('car',{...point,position:{x:33,y:2,z:40}},1)
+  const page=()=>binding.values.nightData.value.image.data
+  binding.stage([fixed])()
+  binding.stageMotion([moving])()
+  const prior=page(),expected=prior.slice()
+  for(let i=0;i<3;i++){
+    const commit=binding.stage([fixed])
+    assert.deepEqual(page(),expected)
+    commit()
+    assert.deepEqual(page(),expected)
+  }
+  if(ArrayBuffer.prototype.transfer)assert.equal(prior.byteLength,0)
+  binding.resume()
+  binding.suspend()
+  binding.resume()
+  assert.deepEqual(page(),expected)
   binding.suspend()
 })
 

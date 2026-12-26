@@ -96,9 +96,13 @@ export function laboratory(ctx:Context,service:HomeDesks,w:Interactions){
     refresh?.(cam.yaw,true)
   }
   function inspect(){
-    const actor=mode==='resident'?other:p
-    return {clearances:clearances(),loadHeight:load?Math.round(load.position.y*1000):null,inventory:inventory?.inspect(),work:st?.work.inspect(),now,mode,revision,contacts:contacts??null,trace:[...trace],seat:!!life.seat,resident:!!routine.seat,
-      pos:[actor.x,actor.y,actor.z],fit:st?.fit??null,station:st?.read()??null,
+    const actor=mode==='resident'?other:p,stock=inventory?.inspect(),work=st?.work.inspect(),station=st?.read()
+    return {clearances:clearances()??null,loadHeight:load?Math.round(load.position.y*1000):null,
+      inventory:stock?{...stock,store:stock.store??null,letter:stock.letter??null}:null,
+      work:work?{...work,device:work.device??null,motion:work.motion??null}:null,
+      now,mode,revision,contacts:contacts??null,trace:[...trace],seat:!!life.seat,resident:!!routine.seat,
+      pos:[actor.x,actor.y,actor.z],fit:st?.fit??null,
+      station:station&&'condition' in station?{...station,condition:station.condition.map(c=>({...c,cause:c.cause??null}))}:station??null,
       winner:w.arbitration.current().interact?.label??null}
   }
   async function fixture(desk:Desk='full',chair:Chair='task',who='player',bench=false,initial?:State,damage?:import('../damage-model/model.ts').Saved){

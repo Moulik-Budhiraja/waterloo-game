@@ -45,7 +45,7 @@ export function coat(shader:Parameters<T.Material['onBeforeCompile']>[0],rendere
       iceAmount=fogIce.x*(.25+max(0.,dot(iceNormal.xz,fogIce.yz)))*${wood?'mix(.2,.8,fineWood)':'.8'}*(1.-fogIce.w);`)
   shader.fragmentShader=varying+shader.fragmentShader.replace('#include <lights_lambert_fragment>',`
       vec3 iceTexel=vec3(1.);
-      ${wood?'iceTexel=texture2D(barkTex,vMeter*vec2(.77,.42)).rgb;':`
+      ${wood?'iceTexel=barkAt(vMeter*vec2(.77,.42)).rgb;':`
       #ifdef USE_MAP
         iceTexel=texture2D(map,vMapUv).rgb;
       #endif`}

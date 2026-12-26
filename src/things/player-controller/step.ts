@@ -19,18 +19,18 @@ export type AirMove=Decision&{carriage?:Vec,
 }
 // Like travel(), a flight sweep operates only on the disposable proposal.
 // Support, transfers, validation and publication stay in the controller.
-export type AirSweep=(p:Walker,phys:Physics,service:PhysicsService,target:Vector,shape:Posture)=>
+export type AirSweep=(p:Walker,phys:Physics,service:PhysicsService,target:Vector,shape:Posture,walkOff?:Hit)=>
   {contacts:Contact[],fraction?:number}
 export type AirTarget=Decision&{carriage?:Vec,lift?:number,target?:Vector,sweep?:AirSweep,grip?:Walker['mantle']}
 export type GroundMove=Vector&{heading:number,interrupted?:boolean}
 export type FlightPlan=Decision&{
-  managed?:boolean,beforeMove:(request:Readonly<AirMove>)=>AirTarget|undefined,
+  walkOff?:Hit,managed?:boolean,beforeMove:(request:Readonly<AirMove>)=>AirTarget|undefined,
   groundMove?:(time:number)=>GroundMove|undefined
 }
 type Landing={speed:number,origin:number,floor:number,hard:boolean,fraction:number}
 export type Candidate={startDrift?:Drift,drift?:Drift,carriage?:Vec,split?:number,abort?:string,request?:ReturnType<typeof target>['request'],attempt?:Vector,driven?:number,metres?:number,
   initial?:Floor,p:Walker,outgoing:number,contacts:Contact[],distance:number,launch:boolean,lift?:number,
-  interrupted?:boolean,landing?:Landing,floor:Hit|null,edge:number,ground?:Floor,sliding?:boolean,slip?:number
+  interrupted?:boolean,landing?:Landing,coast?:{gaits:Gaits,drive:Vector},floor:Hit|null,edge:number,ground?:Floor,sliding?:boolean,slip?:number
 }
 
 function roof(phys:Physics,p:Walker){
@@ -147,7 +147,8 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
     p.grounded=false;ground=undefined;result.launch=true;result.lift=lift
   }
   const stride=p.grounded
-  const arc=!ground&&sweep?.(p,phys,service,drive,shape)
+  const walkOff=result.launch?undefined:plan?.walkOff
+  const arc=!ground&&sweep?.(p,phys,service,drive,shape,walkOff)
   const path:{drift?:Drift,floor?:Floor,distance:number,contacts:Contact[],outgoing:number,cycles?:number,attempt?:Vector,driven?:number,metres?:number}=arc?{floor:undefined,contacts:arc.contacts,outgoing,distance:0}:skidding?slide(p,phys,service,want,full,outgoing,dt,ground!,shape):
     travel(p,phys,service,ground?want:drive,full,outgoing,dt,ground,shape,gaits.acceleration,gaits.stride,ground&&!motor?drift:undefined)
   result.drift=path.drift
@@ -212,6 +213,7 @@ export function propose(player:Walker,phys:Physics,service:PhysicsService,time:n
     }else if(p.y<=support.y+1e-9&&dy<0&&!water&&'normal' in support&&steep(support)){
       p.y=support.y;p.lastGround=p.lastJump=p.catchUntil=-1;result.sliding=true
     }else if(p.y<=support.y+1e-9&&dy<0){
+      if(walkOff&&arc&&arc.fraction!==undefined&&arc.fraction<1&&(p.vx||p.vz))result.coast={gaits,drive}
       result.landing={speed:p.vy,origin:p.launchY,floor:support.y,fraction:(arc?arc.fraction:undefined)??Math.max(0,Math.min(1,(support.y-from)/dy)),
         hard:!phys.riding&&p.launchY-support.y>=1.5&&p.vy<=-7}
       p.grounded=true;p.y=support.y;p.lastGround=time+dt;p.catchUntil=-1

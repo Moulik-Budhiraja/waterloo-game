@@ -10,6 +10,25 @@ import {URL_BASE} from './graphics.ts'
 import {fleets} from './things/surface-weather-layer/vehicles.ts'
 import type {Ground} from './height.ts'
 import {Beams} from './streets-beams.ts'
+import type {Air} from './horizon.ts'
+import type {reflectedPeople} from './vehicle-reflections.ts'
+
+type Sky=NonNullable<Air['vehicleSky']>
+function drift(a:readonly number[],b:readonly number[]){
+  return (a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2
+}
+
+// Compare with the last completed cube, never with the preceding frame.
+// At 256 pixels per face a second of ordinary sky motion shifts a highlight
+// by less than 0.02 pixels. Weather fronts interpolate every tick. Limit
+// drift in cloud cover and relative visibility against the captured sky,
+// with no tolerance on a paused clock, flash or provider change.
+function sameSky(a:Sky|undefined,b:Sky|undefined){
+  return a&&b&&a.state===b.state&&b.instant>=a.instant&&b.instant-a.instant<1000&&
+    (a.cloud===b.cloud&&a.visibility===b.visibility||b.instant>a.instant&&
+      Math.abs(a.cloud-b.cloud)<.0002&&Math.abs(a.visibility-b.visibility)<.00025*Math.min(a.visibility,b.visibility))&&
+    drift(a.sun,b.sun)<1e-8&&drift(a.moon,b.moon)<1e-8&&Math.abs(a.phase-b.phase)<1e-5
+}
 
 export async function motorModels(){
   const loader=new GLTFLoader()
@@ -371,21 +390,31 @@ export class Motors {
     this.group.visible=active||this.parked.some(n=>n>0)
   }
   private reflected=''
-  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:import('./horizon.ts').Air){
+  private skyAtCapture?:Sky
+  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:Air,capture?:(draw:()=>void)=>void,people?:ReturnType<typeof reflectedPeople>){
     const skyKey=air?.reflectionKey??''
-    if(!this.moved&&this.reflected===skyKey)return
+    const sky=air?.vehicleSky
     if(!this.group.visible&&!skyKey)return
+    const scheduled=this.moved||this.reflected!==skyKey&&!sameSky(this.skyAtCapture,sky)
+    const dirty=people?.changed(scheduled)
+    const full=scheduled||dirty==='full'
+    if(!full&&!dirty)return
     const visible=this.group.visible
     this.group.visible=false
     const auto=renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate=false
-    const render=()=>this.sky.update(renderer,scene)
+    const update=()=>people?people.snapshot(renderer):this.sky.update(renderer,scene)
+    const render=!full?()=>people!.draw(renderer):capture?()=>capture(update):update
+    this.moved=true
     try{
       if(air?.reflectionPass)air.reflectionPass(this.sky.position,render)
       else render()
     }
     finally{renderer.shadowMap.autoUpdate=auto;this.group.visible=visible}
-    this.reflected=skyKey
+    if(full){
+      this.reflected=skyKey
+      this.skyAtCapture=sky
+    }
     this.moved=false
   }
 }

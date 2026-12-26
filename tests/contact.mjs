@@ -8,7 +8,13 @@ export async function approachBag(page,step){
     if(!city.impact)return null
     if(!b||city.satchels.falling(b.id))throw Error('No settled satchel')
     const dx=p.x-b.x,dz=p.z-b.z,delta=Math.atan2(dx,dz)-chase.yaw
-    return {distance:Math.hypot(dx,dz),turn:Math.atan2(Math.sin(delta),Math.cos(delta)),
+    // Approach the near strap from its end so the left palm can fit
+    // the grip while the body stays clear of the bag.
+    const side=b.angle+1.06
+    const u=dx-.73*Math.sin(side),v=dz-.73*Math.cos(side)
+    const steer=Math.atan2(u,v)-chase.yaw
+    return {gap:Math.hypot(u,v),steer:Math.atan2(Math.sin(steer),Math.cos(steer)),
+      distance:Math.hypot(dx,dz),turn:Math.atan2(Math.sin(delta),Math.cos(delta)),
       pitch:chase.pitch,prompt:document.querySelector('#act').innerText}
   })
   async function hold(k,n){
@@ -16,28 +22,26 @@ export async function approachBag(page,step){
     await page.keyboard.down(k)
     try{await step(n)}finally{await page.keyboard.up(k)}
   }
-  const start=await read()
-  if(!start)return
-  await hold(start.turn>0?'ArrowLeft':'ArrowRight',Math.round(Math.abs(start.turn)/.036))
-  if(start.distance>.72){
-    await hold('w',Math.round((start.distance-.47)*60/1.93)+2)
-    await step(20)
-  }
-  // A longer pursuit can leave the player facing across the path. Correct
-  // the heading from the actual displacement before the final look down.
+  if(!await read())return
+  await page.evaluate(()=>walk.chase.zoom(-800))
   for(let n=0;n<8;n++){
     const here=await read()
     if(process.env.SATCHEL_TRACE)console.log('bag approach',here)
-    if(here.distance<=.76)break
-    await hold(here.turn>0?'ArrowLeft':'ArrowRight',Math.round(Math.abs(here.turn)/.036))
-    await hold('w',Math.min(50,Math.round((here.distance-.5)*60/1.93)))
-    await step(15)
+    if(here.gap<.035)break
+    await hold(here.steer>0?'ArrowLeft':'ArrowRight',Math.round(Math.abs(here.steer)/.036))
+    // At 1.4 m/s, accelerating for .3 s then braking for .2 s covers
+    // .35 m. A shorter approach needs only part of that ramp.
+    const ticks=here.gap<.35?18*Math.sqrt(here.gap/.35):here.gap*60/1.4+3
+    await hold('w',Math.round(ticks))
+    await step(18)
   }
   const aim=await read()
-  await hold(aim.turn>0?'ArrowLeft':'ArrowRight',Math.round(Math.abs(aim.turn)/.036))
-  await hold(aim.pitch<1.125?'ArrowUp':'ArrowDown',Math.round(Math.abs(1.125-aim.pitch)*60/1.36))
-  await step(8)
+  const turn=aim.turn+Math.asin((await page.evaluate(()=>walk.chase.shoulder))/.86)
+  await hold(turn>0?'ArrowLeft':'ArrowRight',Math.round(Math.abs(turn)/.036))
+  await hold('ArrowUp',Math.ceil((1.22-aim.pitch)*60/1.36))
+  await step(16)
   const end=await read()
+  if(process.env.SATCHEL_TRACE)console.log('bag aim',end)
   assert(end.distance<=.94)
   assert.match(end.prompt,/Pick up satchel/)
 }
@@ -54,6 +58,14 @@ export async function assaultFees(page){
   assert.equal(rows.length,hits)
   for(const row of rows)assert.equal(row.fine,row.witnesses.length?25:0)
   return rows.reduce((total,row)=>total+row.fine,0)
+}
+async function pickupFee(page,taken){
+  const rows=await page.evaluate(()=>walk.city.state.data.incidents.filter(i=>i.description==='Bag taken'))
+  assert.equal(rows.length,Number(taken))
+  if(!taken)return 0
+  const expected=rows[0].witnesses.length?18:0
+  assert.equal(rows[0].fine,expected)
+  return expected
 }
 export async function returnStart(page){
   // Restore the recorded approach to the owner for the refusal and both
@@ -83,6 +95,37 @@ export async function aimOwner(page){
     }finally{await page.keyboard.up(key)}
   }
   assert(await aimed(),'Aim at the owner to return the satchel')
+}
+
+function ready(p){
+  return p.evaluate(()=>{
+    for(let n=0;walk.city.melee?.active&&n<45;n++)walk.update(1/60)
+    if(walk.city.melee?.active)throw Error('No return to guard')
+  })
+}
+export async function finishCombination(p,click,step){
+  for(let i=0;i<3;i++){await ready(p);await click();await step(30)}
+  await ready(p)
+}
+export async function pursue(p,bound,step){
+  // It takes .30 s to reach full speed. Close the gap before the last swing.
+  await p.keyboard.down('Shift');await p.keyboard.down('w')
+  if(bound){
+    // Follow the actual escape bearing after the stagger. The hook has a
+    // longer recovery, so the runner is no longer at the old frame-30 mark.
+    for(let frame=0;frame<150;frame++){
+      const {gap,turn}=await p.evaluate(()=>{
+        const {p,chase,crowd}=walk,f=crowd.encounters.active.get(100064)
+        const a=Math.atan2(p.x-f.x,p.z-f.z)-chase.yaw
+        return {gap:Math.hypot(f.x-p.x,f.z-p.z),turn:Math.atan2(Math.sin(a),Math.cos(a))}
+      })
+      if(gap<.92&&Math.abs(turn)<.12)break
+      const key=turn>0?'ArrowLeft':'ArrowRight'
+      if(Math.abs(turn)>.018)await p.keyboard.down(key)
+      await p.evaluate(()=>walk.update(1/60))
+      if(Math.abs(turn)>.018)await p.keyboard.up(key)
+    }
+  }else await step(30)
 }
 
 // Free-roam replay. Only the inspection camera is moved outside gameplay.
@@ -174,31 +217,9 @@ export async function contact(p,advance,screens,interrupt=false){
   await shot('contact')
   if(bound)await trace(30-i,'landing')
   else await step(30-i)
-  const ready=()=>p.evaluate(()=>{
-    for(let n=0;walk.city.melee?.active&&n<45;n++)walk.update(1/60)
-    if(walk.city.melee?.active)throw Error('No return to guard')
-  })
-  for(let i=0;i<3;i++){await ready();await click();await step(30)}
-  await ready()
+  await finishCombination(p,click,step)
   assert.equal((await state()).mode,'run')
-  // It takes .30 s to reach full speed. Close the gap before the last swing.
-  await p.keyboard.down('Shift');await p.keyboard.down('w')
-  if(bound){
-    // Follow the actual escape bearing after the stagger. The hook has a
-    // longer recovery, so the runner is no longer at the old frame-30 mark.
-    for(let frame=0;frame<150;frame++){
-      const {gap,turn}=await p.evaluate(()=>{
-        const {p,chase,crowd}=walk,f=crowd.encounters.active.get(100064)
-        const a=Math.atan2(p.x-f.x,p.z-f.z)-chase.yaw
-        return {gap:Math.hypot(f.x-p.x,f.z-p.z),turn:Math.atan2(Math.sin(a),Math.cos(a))}
-      })
-      if(gap<.92&&Math.abs(turn)<.12)break
-      const key=turn>0?'ArrowLeft':'ArrowRight'
-      if(Math.abs(turn)>.018)await p.keyboard.down(key)
-      await p.evaluate(()=>walk.update(1/60))
-      if(Math.abs(turn)>.018)await p.keyboard.up(key)
-    }
-  }else await step(30)
+  await pursue(p,bound,step)
   await click()
   async function motion(phase){
     const {key,frame}=interrupt
@@ -240,9 +261,10 @@ export async function contact(p,advance,screens,interrupt=false){
     assert.equal(changes('returns'),Number(!pickup&&committed),label)
 
     assert.equal(changes('carry'),Number(committed))
-    assert.equal(changes('owed'),Number(pickup&&committed))
+    const fee=pickup?await pickupFee(p,committed):0
+    assert.equal(changes('owed'),Number(fee>0))
     const end=await state()
-    assert.equal(end.owed,first[0].owed+(pickup&&committed?18:0))
+    assert.equal(end.owed,first[0].owed+fee)
     const playerHolds=pickup?committed:!committed
     assert.equal(end.carry,playerHolds?100064:undefined)
     assert.equal(end.loose,pickup&&!committed)
@@ -278,8 +300,15 @@ export async function contact(p,advance,screens,interrupt=false){
     assert.equal(after.carry,before.carry)
     assert.equal(after.owed,before.owed)
     assert.equal(await p.evaluate(()=>walk.city.strike),prior)
-    await trace(frames-1,label)
+    const recovery=await trace(frames-1,label)
+    // The queued punch can turn at most 540 degrees/s, even when the
+    // camera is still looking past the shoulder at the pickup point.
+    for(let i=1;i<recovery.length;i++){
+      const delta=recovery[i].heading-recovery[i-1].heading
+      assert.ok(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<=Math.PI/20+1e-7)
+    }
     assert.ok(await p.evaluate(prior=>walk.city.strike>prior,prior))
+    await ready(p)
   }
   if(bound){
     // Release movement at impact instead of sprinting over the falling runner.
@@ -327,19 +356,44 @@ export async function contact(p,advance,screens,interrupt=false){
     await approachBag(p,step)
   }
   assert.equal((await state()).owed,fees)
+  await pickupFee(p,false)
   await key('e')
   if(interrupt?.phase==='pickup')return motion('pickup')
   await trace(32,'reach');await shot('reach')
   if(interrupt===true){await trace(4,'grasp');await lateClick('pickup',38)}
   else await trace(42,'lift')
   assert.equal((await state()).carry,100064)
-  assert.equal((await state()).owed,fees+18)
+  assert.equal((await state()).owed,fees+await pickupFee(p,true))
   if(!interrupt?.phase){
     await key('t');await trace(24,'drop')
     assert.equal((await state()).loose,true)
     await approachBag(p,step)
-    await key('e');await trace(72,'retake')
-    assert.equal((await state()).carry,100064)
+    // Replay the same transfer with a resident facing the player, then
+    // with a wall between them. Perception and the city ledger must agree.
+    const clear=!interrupt
+    const before=await p.evaluate(mode=>{
+      const d=walk.city.state.data
+      walk.pickupQA.witness(mode)
+      return {owed:d.owed,reports:d.reports,count:d.incidents.length}
+    },clear?'clear':'wall')
+    try{
+      await key('e')
+      const frames=await trace(72,'retake'),fine=clear?18:0
+      assert.equal(frames.findIndex(q=>q.carry===100064),34)
+      assert.ok(Math.cos(frames[34].heading)>.5,'Player must face the observer')
+      for(const [i,q] of frames.entries()){
+        assert.equal(q.carry,i<34?undefined:100064)
+        assert.equal(q.owed,before.owed+(i<34?0:fine))
+      }
+      const result=await p.evaluate(count=>{
+        const d=walk.city.state.data
+        return {sight:walk.pickupQA.trace().sight,reports:d.reports,
+          rows:d.incidents.slice(count).map(({description,fine,witnesses})=>({description,fine,witnesses}))}
+      },before.count)
+      assert.deepEqual(result.sight,{ok:true,duplicate:false,transfer:clear,face:clear})
+      assert.equal(result.reports,before.reports+Number(clear))
+      assert.deepEqual(result.rows,[{description:'Bag taken',fine,witnesses:clear?[100065]:[]}])
+    }finally{await p.evaluate(()=>walk.pickupQA.witness('live'))}
   }
   await returnStart(p)
   await step(1300);await p.keyboard.down('ArrowLeft');await step(87);await p.keyboard.up('ArrowLeft')

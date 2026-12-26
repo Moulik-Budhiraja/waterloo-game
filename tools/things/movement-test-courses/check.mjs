@@ -137,7 +137,7 @@ export async function check({out,case:id,video=false,compare:incoming}){
   const all=courses(),base=reviewed(catalog()),sites=anchors(all)
   const caps=coverage(all.map(c=>c.id))
   const conditional=caps.integrations.find(c=>c.id===id)
-  const selected=all.filter(c=>!id||c.id===id||conditional?.controls.includes(c.id))
+  const selected=all.filter(c=>!id||c.id===id||id==='mc-occupied'&&c.id==='mc-chair'||conditional?.controls.includes(c.id))
   const work=mkdtempSync(join(dirname(dest),'.courses-'))
   try{
     const result={version:2,milestone:2,mode:incoming?'compare':'record',coverage:id?'partial':'incomplete',inherited,

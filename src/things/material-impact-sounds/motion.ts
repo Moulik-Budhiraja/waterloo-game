@@ -11,7 +11,7 @@ export function validateMotion(){
   }
 }
 export function motion(m:number,s:number,u:number){
-  if(![m,s,u].every(Number.isFinite)||m<=0||s<0||u<0||Math.max(s,u)<.15)return
+  if(!Number.isFinite(m)||!Number.isFinite(s)||!Number.isFinite(u)||m<=0||s<0||u<0||Math.max(s,u)<.15)return
   const scrape=s>=.15&&s>=u/2,v=scrape?s:u
   return {family:scrape?'scrape' as const:'roll' as const,
     gain:.4*Math.min(1,(m/8)**.25)*Math.min(1,Math.sqrt(v/4)),

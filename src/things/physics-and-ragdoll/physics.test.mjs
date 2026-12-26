@@ -16,6 +16,26 @@ function trace(s,kind){
   s.on(kind,e=>events.push(e))
   return events
 }
+test('single-tick forces expire without dropping or reordering longer forces and torques',()=>{
+  const sustained=new PhysicsService(),single=new PhysicsService()
+  const a=placed(sustained,'body',[0,0,0],box(),{mass:13}).handle
+  const b=placed(single,'body',[0,0,0],box(),{mass:13}).handle
+  const commands=[
+    [1,[0,1,0],[3,-2,5]],
+    [4,[.2,-.5,0],[3.5,2,-1]],
+    [2,null,[.1,.2,-.3]],
+    [1,null,[0,.1,0]],
+    [3,[.2,1,0],[0,.1,0]]
+  ]
+  const submit=(s,h,steps,point,v)=>point?s.forceAt(h,point,v,steps):s.torque(h,v,steps)
+  for(const c of commands)assert.ok(submit(sustained,a,...c).ok)
+  for(let tick=0;tick<7;tick++){
+    for(const [duration,p,v] of commands)if(tick<duration)assert.ok(submit(single,b,1,p,v).ok)
+    sustained.advance(dt)
+    single.advance(dt)
+    assert.deepEqual(sustained.read(a),{...single.read(b),generation:a.generation})
+  }
+})
 function pair(speed=4,mass=2,hz=60,mode='awake'){
   const s=new PhysicsService(),events=trace(s,'*')
   assert.ok(s.surface('hard','hard',{friction:0,restitution:.5}).ok)
@@ -164,6 +184,87 @@ test('all force owners observe one start state and no airborne sleep',()=>{
   s.advance(dt);off();stop()
   assert.deepEqual(other,[0,0])
   near(s.read(h).velocity[0],1)
+})
+test('event listeners share one frozen motion until the next step',()=>{
+  const s=new PhysicsService(),samples=[]
+  placed(s,'wall',[0,1,0],box(),{mode:'static'})
+  const h=placed(s,'ball',[-1.4,1,0],ball(),{mass:2,velocity:[4,0,0]}).handle
+  s.on('impact',()=>{
+    samples.push(s.motion(h))
+    s.impulseAt(h,s.read(h).position,[0,4,0])
+    s.on('*',e=>{if(e.kind==='impact')samples.push(s.motion(h))})
+  })
+  s.advance(.25)
+  const {mode,mass,level,revision,velocity}=s.read(h)
+  assert.equal(samples.length,2)
+  assert.equal(samples[0],samples[1])
+  assert.deepEqual(samples[0],{mode,mass,level,revision,velocity})
+  assert.ok(Object.isFrozen(samples[0])&&Object.isFrozen(samples[0].velocity))
+  s.advance(dt)
+  near(samples[0].velocity[1],0)
+  near(s.motion(h).velocity[1],2)
+})
+test('sorted state and motion reads track removals and replacement generations',()=>{
+  const s=new PhysicsService()
+  const first=placed(s,'b',[0,1,0]).handle
+  const ids=()=>s.states().map(state=>state.id)
+  assert.deepEqual(ids(),['b'])
+  placed(s,'a',[3,1,0])
+  assert.deepEqual(ids(),['a','b'])
+  assert.equal(s.motion({...first}),null)
+  assert.equal(s.read({...first}),null)
+  assert.ok(s.remove(first).ok)
+  assert.deepEqual(ids(),['a'])
+  const next=placed(s,'b',[0,1,0],ball(),{mass:3}).handle
+  assert.deepEqual(ids(),['a','b'])
+  assert.equal(s.motion(first),null)
+  assert.equal(s.motion(next).mass,3)
+  s.dispose()
+  assert.deepEqual(ids(),[])
+  assert.equal(s.motion(next),null)
+})
+test('support, slide and roll share a frozen contact and respect listener changes',()=>{
+  const s=new PhysicsService(),events=[]
+  placed(s,'floor',[0,-.1,0],box(5,.1,5),{mode:'static'})
+  placed(s,'ball',[0,.2,0],ball(),{gravity:true,velocity:[3,0,0],spin:[1,0,0]})
+  const names=['support','slide','roll']
+  const stop=s.on('*',e=>{if(names.includes(e.kind))events.push(e)})
+  s.advance(dt)
+  assert.deepEqual(events.map(e=>e.kind),names)
+  assert.ok(events[1].slip>0)
+  for(const e of events){
+    assert.ok(Object.isFrozen(e)&&Object.isFrozen(e.parts[0]))
+    for(const field of ['parts','materials','normal','point','a','b']){
+      assert.ok(Object.isFrozen(e[field]))
+      assert.equal(e[field],events[0][field])
+    }
+  }
+  stop()
+  const roll=trace(s,'roll')
+  s.advance(dt)
+  assert.equal(roll.length,1)
+  assert.notDeepEqual(roll[0].point,events[0].point)
+  assert.equal(events.length,3)
+})
+test('a new impulse on a resting pair still reports the full incoming contact',()=>{
+  const s=new PhysicsService(),impacts=trace(s,'impact'),begins=trace(s,'contactBegin')
+  placed(s,'floor',[0,-.1,0],box(5,.1,5),{mode:'static'})
+  const {handle}=placed(s,'ball',[0,.2,0],ball(),{gravity:true})
+  s.advance(12*dt)
+  assert.equal(impacts.length,0)
+  assert.equal(begins.length,1)
+  assert.ok(s.impulseAt(handle,s.read(handle).position,[1,-3,0]).ok)
+  s.advance(dt)
+  assert.equal(impacts.length,1)
+  const [hit]=impacts
+  assert.equal(hit.episode,begins[0].episode)
+  assert.equal(hit.contacts.length,1)
+  const [contact]=hit.contacts
+  assert.deepEqual(contact.incoming,hit.incoming)
+  assert.deepEqual(contact.friction,hit.friction)
+  assert.equal(contact.energy,hit.energy)
+  assert.equal(contact.slip,hit.slip)
+  assert.ok(contact.closing>=3&&contact.energy>0&&contact.slip>0)
 })
 test('swept rotating tip, query order, smooth recovery after changing the surface',()=>{
   const s=new PhysicsService()

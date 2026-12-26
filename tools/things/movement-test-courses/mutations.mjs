@@ -16,6 +16,17 @@ export function siteMutations(c,original){
   }
   alter(1,'wrong floor',q=>{q.level++})
   if(c.id==='mc-chair')alter(12,'chair identity',q=>{q.seat[0]+=.002})
+  if(c.id==='mc-occupied'){
+    alter(6,'unavailable chairs',q=>{q.choice='sit'})
+    alter(6,'chair reservation',q=>{q.chairs[0].locked=false})
+    alter(7,'occupied E',q=>{q.events.find(e=>e.kind==='dispatch').seat=q.chairs[0].point},12)
+    alter(13,'conversation focus',q=>{q.focus='phone'})
+    alter(35,'chair occupant',q=>{q.chairs[0].actor.feet[0]+=.002})
+    alter(36,'chair reservation',q=>{q.chairs.find(a=>!a.actor).locked=true})
+    alter(49,'released E',q=>{q.events.find(e=>e.kind==='dispatch').seat=q.chairs.find(a=>a.actor).point},96)
+    alter(49,'chair identity',q=>{q.seat[0]+=.002})
+    alter(90,'chair occupant',q=>{q.chairs.find(a=>a.actor).actor=null})
+  }
   if(c.id.startsWith('ion-')){
     alter(12,'leaf',q=>{q.train.anchor[0]+=.01})
     if(c.id!=='ion-shut'){

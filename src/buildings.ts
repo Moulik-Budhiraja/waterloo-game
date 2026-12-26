@@ -549,18 +549,24 @@ export class Architecture {
     if(terminal(l.b.id)||isCage(l.b))return {group,panels,near}
     const panes:Drawn[]=[]
     exterior.set(group,panes)
-    const b=l.b,m=new Envelope(panes),windows=new Display(panes,true),st=style(b)
+    const b=l.b,m=new Envelope(panes,false,true),windows=new Display(panes,true),st=style(b)
     windows.glazing=true
     const H=storyHeight(b)
+    // Only the wall batch grows large. The mesh, panes and mounts own their
+    // finished data before we release its temporary vertex columns.
+    const finish=(glass?:T.Material):Model=>{
+      group.add(m.mesh(this.gfx.walls))
+      m.discardVertices()
+      if(glass&&windows.indices.length)group.add(windows.mesh(glass,false))
+      return {group,panels,near}
+    }
     if(b.ref==='CSB'){
       districtPlant(m,l,near)
-      group.add(m.mesh(this.gfx.walls))
-      return {group,panels,near}
+      return finish()
     }
     if(b.ref==='M4'){
       mathematics4(m,near)
-      group.add(m.mesh(this.gfx.walls))
-      return {group,panels,near}
+      return finish()
     }
     if(eastSection(b)){
       const compose=eastSection(b)===museum?museumSkin:eastSection(b)===physics?physicsSkin:sciencesSkin
@@ -576,9 +582,7 @@ export class Architecture {
         const e=l.edges[d.edge]
         m.frame(e.x,d.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,d,panels))
       }
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(engineeringMapped(l)||sixMapped(l)||b.ref==='ECH'||b.ref==='EC5'){
       if(b.ref==='EC5')enterpriseShell(m,l,near)
@@ -586,9 +590,7 @@ export class Architecture {
       else if(sixMapped(l))sixSkin(m,windows,l,this.plan,near)
       else engineeringSkin(m,windows,l,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(ecThree(b)||clinicPublic(b)||m3Place(b)||optometry(b)||b.ref==='PI'||galleryPublic(b)||wmrcPublic(b)||revPublic(b)||b.id===mkvCentre&&b.visit||westPlace(b.id)||clubPlace(b.id)||b.ref==='FH'||b.ref==='CIF'||slcPublic(b.ref)||dcPlace(b.ref)||b.ref==='MC'||healthPlace(b.ref)||b.ref==='QNC'||b.ref==='AL'||b.ref==='RCH'||b.ref==='LIB'||b.ref==='ML'||b.ref==='PAS'||environment(b)){
       const compose=ecThree(b)?ecThreeSkin:clinicPublic(b)?clinicSkin:m3Place(b)?mathThreeSkin:optometry(b)?optSkin:b.ref==='PI'?instituteSkin:galleryPublic(b)?gallerySkin:wmrcPublic(b)?wmrcSkin:revPublic(b)?revSkin:b.id===mkvCentre?mkvSkin:environment(b)?envSkin:b.ref==='ML'?languagesSkin:b.ref==='PAS'?psychologySkin:b.ref==='LIB'?porterSkin:westPlace(b.id)?westSkin:b.ref==='RCH'?couttsSkin:b.ref==='AL'?artsSkin:clubPlace(b.id)?clubSkin:healthPlace(b.ref)?healthSkin:b.ref==='QNC'?quantumSkin:b.ref==='MC'?mathSkin:dcPlace(b.ref)?davisSkin:slcPublic(b.ref)?unionSkin:b.ref==='FH'?fieldHouseFacade:iceFacade
@@ -599,28 +601,21 @@ export class Architecture {
         const e=l.edges[p.edge]
         m.frame(e.x,p.y,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,p,panels))
       }
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(b.id===craftsId){
       windows.edge=l.doors[0]?.edge??-1
       craftsExterior(m,windows,l,this.gfx,near)
       for(const e of l.edges)if(e.door)m.frame(e.x,b.base,e.z,e.yaw,()=>portal(m,this.gfx.poster,l,e,e.door!,panels))
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.displayGlass,false))
-      return {group,panels,near}
+      return finish(this.displayGlass)
     }
     if(parkSkin(m,windows,l,this.gfx,near)){
-      group.add(m.mesh(this.gfx.walls))
-      if(windows.indices.length)group.add(windows.mesh(this.glazing,false))
-      return {group,panels,near}
+      return finish(this.glazing)
     }
     if(b.city){
       citySkin(m,l,this.plan,this.gfx,near)
       transfer(m,group)
-      group.add(m.mesh(this.gfx.walls))
-      return {group,panels,near}
+      return finish()
     }
 
     const hall=isHall(b)
@@ -713,14 +708,14 @@ export class Architecture {
     if(b.holes)for(const hole of b.holes)for(const [a,c,len,yaw] of segments(hole,true)){
       m.face((a[0]+c[0])/2,b.base+b.h/2,(a[1]+c[1])/2,len,b.h,st.wall,OFFICE,yaw+pi)
     }
-    group.add(m.mesh(this.gfx.walls))
-    if(windows.indices.length)group.add(windows.mesh(storefront.fits(l)?this.shopGlass.material:b.shop?this.displayGlass:this.glazing,false))
-    if(!hall)return {group,panels,near}
+    const model=finish(windows.indices.length&&storefront.fits(l)?this.shopGlass.material:b.shop?this.displayGlass:this.glazing)
+    if(!hall)return model
     const open=new Batch(),shut=new Batch()
     hallBay(open,l,near);hallSide(shut,l,near)
     const recess=open.mesh(this.gfx.walls)
     group.add(recess,shut.mesh(this.gfx.walls))
-    return {group,panels,near,recess}
+    model.recess=recess
+    return model
   }
   // The walls around a low roof cut through the plan of the floors above it.
   // Hide them while the player stands on one of those floors.
@@ -797,74 +792,98 @@ export class Architecture {
       }
     }
   }
+  // The light map can need the closed leaves before anyone has seen
+  // this doorway. Keep them off the scene and out of door handling until
+  // the normal detail switch. Reuse the same meshes and their identities.
+  private prepared?:WeakMap<Panel,T.Group[]>
+  closedLeaves(d:Panel){
+    if(d.open!==0||d.parts)return
+    const cache=this.prepared??=new WeakMap<Panel,T.Group[]>()
+    let parts=cache.get(d)
+    if(!parts){
+      parts=this.makeLeaves(d)
+      this.positionLeaves(d,parts,Infinity)
+      cache.set(d,parts)
+    }
+    return parts
+  }
+  private makeLeaves(d:Panel){
+    const parts:T.Group[]=[]
+    for(let j=0;j<(d.telescoping?4:d.single?1:2);j++){
+      const half=d.leftSwingWidth?(j?d.width-d.leftSwingWidth:d.leftSwingWidth):d.width/(d.single?1:2),m=new Batch(),leaf=new T.Group(),frame=d.light?0xe4dfd4:dark
+      if(d.storefront){
+        const fitted=storefront.leaf(this.gfx.walls,this.shopGlass.material,d.notice?m=>d.notice!(m,this.gfx.poster):undefined)
+        fitted.rotation.y=d.yaw
+        parts.push(fitted)
+        continue
+      }
+      if(d.telescoping){
+        const w=northLeafWidth(d.width),h=d.height
+        northFrame(m,w,h)
+        const glass=new T.Mesh(new T.PlaneGeometry(w-.06,h-.08),this.doorGlass)
+        glass.position.y=h/2
+        leaf.add(m.mesh(this.gfx.walls),glass)
+        leaf.rotation.y=d.yaw
+        parts.push(leaf)
+        continue
+      }
+      if(d.timber||d.arts){
+        if(d.arts)artsLeaf(m,half,j===0?1:-1)
+        else visitorLeaf(m,half,j===0?1:-1)
+        leaf.add(m.mesh(this.gfx.walls))
+        leaf.rotation.y=d.yaw
+        parts.push(leaf)
+        continue
+      }
+      if(d.graduate){
+        m.box(0,.526,0,half-.03,1.032,.084,0x44332d,WOOD)
+        for(const side of [-1,1]){
+          m.box(0,.53,.045*side,half-.22,.76,.021,0x59443a,WOOD)
+          m.box(0,2.44,.045*side,half-.03,.49,.021,0x44332d,WOOD)
+        }
+      }
+      if(d.light){
+        m.box(0,1.341,0,.087,2.69,.095,frame,STEEL)
+        m.box(0,1.037,0,half,.143,.068,frame,STEEL)
+        m.box(0,2.49,0,half,.101,.082,frame,STEEL)
+        m.box(0,.144,0,half,.263,.069,frame,STEEL)
+        m.post((j===0?1:-1)*.129,.916,-.071,.51,.022,aluminum,8,.023,STEEL)
+      }
+      for(let k of [-1,1]){
+        m.box(k*(half/2-.026),1.345,0,.057,2.69,.075,frame)
+        m.box(0,1.34+k*1.316,0,half,.074,.081,frame)
+        m.box(0,1.03,k*.041,half,.062,.021,0xb2b9b5)
+      }
+      const dir=j===0&&!d.rightHinge?1:-1
+      d.notice?.(m,this.gfx.poster,2.74/d.height)
+      if(d.leftSwingWidth&&j===0)this.gfx.poster.sign(m,'Unit C',0,2.246,.062,.59,.191,0,0x394140,0xffffff)
+      m.post((half/2-.125)*dir,.82,.071,.63,.023,aluminum,8,.023,STEEL)
+      m.box(0,.136,0,half,.183,.062,d.light?frame:0x424949)
+      const glass=new T.Mesh(new T.PlaneGeometry(half,2.62),this.doorGlass)
+      glass.position.y=1.34
+      leaf.add(m.mesh(this.gfx.walls),glass);leaf.rotation.y=d.yaw;leaf.scale.y=d.height/2.74
+      parts.push(leaf)
+    }
+    return parts
+  }
   private moveDoor(d:Panel,item:Model,p:Walker,dt:number,forced?:boolean,layout?:Layout){
     const dist=Math.abs(d.y-p.y)<2.321?Math.hypot(p.x-d.center[0],p.z-d.center[1]):Infinity
     const fresh=!d.parts
     if(!d.parts){
-      d.parts=[]
-      for(let j=0;j<(d.telescoping?4:d.single?1:2);j++){
-        const half=d.leftSwingWidth?(j?d.width-d.leftSwingWidth:d.leftSwingWidth):d.width/(d.single?1:2),m=new Batch(),leaf=new T.Group(),frame=d.light?0xe4dfd4:dark
-        if(d.storefront){
-          const fitted=storefront.leaf(this.gfx.walls,this.shopGlass.material,d.notice?m=>d.notice!(m,this.gfx.poster):undefined)
-          fitted.rotation.y=d.yaw
-          item.group.add(fitted);d.parts.push(fitted)
-          continue
-        }
-        if(d.telescoping){
-          const w=northLeafWidth(d.width),h=d.height
-          northFrame(m,w,h)
-          const glass=new T.Mesh(new T.PlaneGeometry(w-.06,h-.08),this.doorGlass)
-          glass.position.y=h/2
-          leaf.add(m.mesh(this.gfx.walls),glass)
-          leaf.rotation.y=d.yaw
-          item.group.add(leaf);d.parts.push(leaf)
-          continue
-        }
-        if(d.timber||d.arts){
-          if(d.arts)artsLeaf(m,half,j===0?1:-1)
-          else visitorLeaf(m,half,j===0?1:-1)
-          leaf.add(m.mesh(this.gfx.walls))
-          leaf.rotation.y=d.yaw
-          item.group.add(leaf);d.parts.push(leaf)
-          continue
-        }
-        if(d.graduate){
-          m.box(0,.526,0,half-.03,1.032,.084,0x44332d,WOOD)
-          for(const side of [-1,1]){
-            m.box(0,.53,.045*side,half-.22,.76,.021,0x59443a,WOOD)
-            m.box(0,2.44,.045*side,half-.03,.49,.021,0x44332d,WOOD)
-          }
-        }
-        if(d.light){
-          m.box(0,1.341,0,.087,2.69,.095,frame,STEEL)
-          m.box(0,1.037,0,half,.143,.068,frame,STEEL)
-          m.box(0,2.49,0,half,.101,.082,frame,STEEL)
-          m.box(0,.144,0,half,.263,.069,frame,STEEL)
-          m.post((j===0?1:-1)*.129,.916,-.071,.51,.022,aluminum,8,.023,STEEL)
-        }
-        for(let k of [-1,1]){
-          m.box(k*(half/2-.026),1.345,0,.057,2.69,.075,frame)
-          m.box(0,1.34+k*1.316,0,half,.074,.081,frame)
-          m.box(0,1.03,k*.041,half,.062,.021,0xb2b9b5)
-        }
-        const dir=j===0&&!d.rightHinge?1:-1
-        d.notice?.(m,this.gfx.poster,2.74/d.height)
-        if(d.leftSwingWidth&&j===0)this.gfx.poster.sign(m,'Unit C',0,2.246,.062,.59,.191,0,0x394140,0xffffff)
-        m.post((half/2-.125)*dir,.82,.071,.63,.023,aluminum,8,.023,STEEL)
-        m.box(0,.136,0,half,.183,.062,d.light?frame:0x424949)
-        const glass=new T.Mesh(new T.PlaneGeometry(half,2.62),this.doorGlass)
-        glass.position.y=1.34
-        leaf.add(m.mesh(this.gfx.walls),glass);leaf.rotation.y=d.yaw;leaf.scale.y=d.height/2.74
-        item.group.add(leaf);d.parts.push(leaf)
-      }
+      d.parts=this.prepared?.get(d)??this.makeLeaves(d)
+      this.prepared?.delete(d)
+      item.group.add(...d.parts)
     }
     if(d.telescoping&&forced===undefined&&this.telescope?.(d))return
     if(!d.telescoping&&layout&&this.operate?.(layout,item,d,forced))return
     const step=dt*3.9,old=d.open
     d.open=clamp(d.open+((forced??dist<3.65)?step:-step),0,1)
     if(!fresh&&old===0&&d.open===0)return
+    this.positionLeaves(d,d.parts,dist)
+  }
+  private positionLeaves(d:Panel,parts:T.Group[],dist:number){
     if(d.telescoping){
-      for(const [i,part] of d.parts.entries()){
+      for(const [i,part] of parts.entries()){
         const [x,z]=local(...d.center,d.yaw,...northTrack(d.width,i,d.open))
         part.position.set(x,d.y,z)
       }
@@ -874,7 +893,7 @@ export class Architecture {
       const side=d.rightHinge?-1:1
       const swing=-d.open*1.531*side
       const [x,z]=local(...d.center,d.yaw,(Math.cos(swing)-1)*d.width*.5*side,-Math.sin(swing)*d.width*.5*side+.011)
-      d.parts[0].rotation.y=d.yaw+swing;d.parts[0].position.set(x,d.y,z)
+      parts[0].rotation.y=d.yaw+swing;parts[0].position.set(x,d.y,z)
       return
     }
     for(let i=0;i<2;i++){
@@ -885,12 +904,12 @@ export class Architecture {
         const side=i?1:-1,swing=d.open*1.554*wide
         const width=d.leftSwingWidth?(i?d.width-d.leftSwingWidth:d.leftSwingWidth):d.width*.5
         const [x,z]=local(...d.center,d.yaw,side*(d.width-width*Math.cos(swing))*.5,.5*width*Math.sin(swing)+.012)
-        d.parts[i].rotation.y=d.yaw+side*swing
-        d.parts[i].position.set(x,d.y,z)
+        parts[i].rotation.y=d.yaw+side*swing
+        parts[i].position.set(x,d.y,z)
         continue
       }
       const [x,z]=local(...d.center,d.yaw,(i?1:-1)*(.25+d.open*.51)*d.width,.024)
-      d.parts[i].position.set(x,d.y,z)
+      parts[i].position.set(x,d.y,z)
     }
   }
   detailAt?:(x:number,z:number)=>boolean

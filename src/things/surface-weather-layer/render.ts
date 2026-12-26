@@ -1,4 +1,4 @@
-import {InstancedMesh,Mesh,Vector3,type Object3D,type BufferAttribute} from 'three'
+import {InstancedMesh,Mesh,Vector3,type Object3D,type BufferAttribute,type Matrix4} from 'three'
 import type {Woods} from '../../trees.ts'
 import type {EnvironmentState} from '../environment-state/index.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -16,12 +16,13 @@ type Panel={x:number,z:number,width:number,depth:number,row:number[]}
 // Cache projected edges by geometry revision, never by the observer's
 // frustum. Flat glass is often one city-wide batch containing many roofs.
 function glassIndex(){
-  const cache=new WeakMap<Mesh,{stamp:string,panels:Panel[]}>()
+  const cache=new WeakMap<Mesh,{id:number,version:number,order?:number,matrix:Matrix4,panels:Panel[]}>()
   function project(m:Mesh){
     const g=m.geometry,p=g.attributes.position as BufferAttribute,ix=g.index
-    const stamp=[g.id,p.version,ix?.version,...m.matrixWorld.elements].join(',')
+    const id=g.id,version=p.version,order=ix?.version
     const old=cache.get(m)
-    if(old?.stamp===stamp)return old.panels
+    if(old&&old.id===id&&old.version===version&&old.order===order&&old.matrix.equals(m.matrixWorld))return old.panels
+    const matrix=m.matrixWorld.clone()
     const panels:Panel[]=[]
     const a=new Vector3(),b=new Vector3(),c=new Vector3()
     const vertex=(v:Vector3,i:number)=>v.fromBufferAttribute(p,ix?ix.getX(i):i).applyMatrix4(m.matrixWorld)
@@ -36,7 +37,7 @@ function glassIndex(){
       const x=(left+right)/2,z=(near+far)/2,width=(right-left)/2,depth=(far-near)/2
       panels.push({x,z,width,depth,row:[a.x,a.z,a.y,a.y,x,z,width,depth,t/det,-w/det,-v/det,u/det]})
     }
-    cache.set(m,{stamp,panels})
+    cache.set(m,{id,version,order,matrix,panels})
     return panels
   }
   return (groups:Set<Object3D>,p:Position)=>{

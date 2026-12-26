@@ -175,6 +175,18 @@ export function install(env:EnvironmentState,index:Surfaces,crowns:(p:Point)=>It
   })
   const service={
     sample,
+    // Only a previously sampled, stationary patch can skip the full
+    // environment query. The open horizontal surface bounds all winter ice.
+    // The owner still has to check its own local ice before using this.
+    baseIceFree(owner:string,p:Hit){
+      check()
+      if(p.level!=='ground'||p.object||p.surface||p.rest||writers.get('ice')?.owner!==owner)return false
+      const surface=ground(p.x,p.z)
+      if(!known.has(surface)||contacts.has(surface)||snow.sample(1,1).ice||env.hasIceOverride(surface))return false
+      if(paths.size&&paths.has(pathKey(surface,[p.x,p.y,p.z])))return false
+      for(const writer of writers.values())if(!writer.field)return false
+      return true
+    },
     // Called by a transform owner after motion, never by an observer.
     move(p:Hit,options:{parent?:string,fracture?:boolean}={}){
       check()

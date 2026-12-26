@@ -4,7 +4,7 @@ import type {Resident} from '../../crowd.ts'
 import type {Input} from '../../physics.ts'
 import type {Context} from '../feature-modules/index.ts'
 import {readSocket,sampleBody,subscribeBody,type Body as Binding,type Pose} from '../character-animation/rig.ts'
-import {acceptPhysics,requestPhysics,supplyPhysics,recover,returnBody,type Token} from '../character-animation/transfer.ts'
+import {acceptPhysics,requestPhysics,supplyPhysics,recover,returnBody,type Frame,type Token} from '../character-animation/transfer.ts'
 import {Anatomy,frame} from './anatomy.ts'
 import {Body,accepts,angular,dt,freeze,type Handle,type Support} from './body.ts'
 import {at,manifold,pair,sweepTime} from './collision.ts'
@@ -19,6 +19,7 @@ type Actor={rig:Anatomy,person:Person,resident?:Resident,remove:()=>void,fall?:F
 type Owner={person:Person,resident?:Resident,mass:number}
 type Fall={
   token:Token,time:number,phase:Phase,still:number,supported:number,elapsed:number,safe:V,
+  staged?:{world:Pose,sample:Frame},
   reserve?:Body,low?:ReturnType<typeof lowTrack>,support?:Support,site?:Site,side?:'up'|'down',retry:number,protected:boolean,reason:string
 }
 export function offered(closing:number,mass:number,inverse:number,restitution:number){
@@ -182,7 +183,8 @@ export class Falls {
     if(f?.phase==='brace'&&f.site){
       for(const name of ['palmL','palmR','ballL','ballR']){
         const at=readSocket(h,name).position
-        const y=f.site.p.y+(name.startsWith('ball')?f.site.feet[name.endsWith('L')?0:1]:0)
+        const offsets=name.startsWith('ball')?f.site.feet:f.site.palms
+        const y=f.site.p.y+(offsets?.[name.endsWith('L')?0:1]??0)
         if(at&&Math.abs(at.y-y)<.025)plants.push({name,point:at.toArray(),support:f.site.support})
       }
     }
@@ -322,8 +324,16 @@ export class Falls {
   private free(a:Actor,f:Fall){
     const {rig,resident}=a,h=rig.h,{Hips:hips,Spine:trunk}=rig.parts
     rig.align()
-    const world=rig.solved()
-    supplyPhysics(f.token,frame(h,world,f.time))
+    // supplyPhysics validates and copies these matrices synchronously.
+    // Reuse them only for this fall. Recovery tracks keep their own frames.
+    const world=rig.solved(f.staged?.world)
+    if(!f.staged){
+      const columns:Frame['world']={}
+      for(const name in world)columns[name]=world[name].elements
+      f.staged={world,sample:{actor:h.id,generation:h.generation,time:f.time,world:columns}}
+    }
+    f.staged.sample.time=f.time
+    supplyPhysics(f.token,f.staged.sample)
     if(!resident){
       const p=this.ctx.player,at=rig.root('Hips')
       if(p.acceptSwim(this.ctx.physics,at.x,at.y-.948,at.z,hips.v.x,hips.v.z)){
@@ -340,9 +350,14 @@ export class Falls {
     if(any)f.supported+=dt
     const forced=!resident&&f.supported>=1.65-1e-9
     if(forced&&!f.protected){f.protected=true;f.retry=0}
-    f.still=support&&settled(delta(hips.v,vec(support.velocity)).length(),trunk.w.length())?f.still+dt:0
-    if(!any||!forced&&f.still<.2-1e-9)return
     const r=resident&&this.ctx.people.encounters.active.get(resident.id)
+    // A passive body can rest on its limbs. A rising actor still needs
+    // the original chest or pelvis contact before starting the return.
+    const base=r?.fatal?any:support
+    f.still=base&&settled(delta(hips.v,vec(base.velocity)).length(),trunk.w.length())?f.still+dt:0
+    if(r?.fatal&&f.still>=.5)this.solver.passive.add(rig)
+    else this.solver.passive.delete(rig)
+    if(!any||!forced&&f.still<.2-1e-9)return
     if(r&&(r.fatal||this.ctx.player.elapsed-this.service.remaining<r.until))return
     if(f.retry>0){f.retry--;return}
     const {p,side,direction,heading}=approach(rig,this.service,any,resident?.a??this.ctx.player.heading)

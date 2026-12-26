@@ -65,7 +65,6 @@ export function natatorium(r:Room){
     m.box(39.323,2.45,10.677,32.374,4.896,.251,0xe4e4dd,TILE)
     r.block(39.33,10.671,32.388,.268,0,4.947)
     r.label('POOL',23.664,2.934,3.879,1.419,.446,-half,0x235279,ivory)
-    r.carpet(39.867,-4.511,33.662,27.174,0xe2e1db,0,TILE,.023)
     tank(r,mid,axis,length,6*pitch,59)
     tank(r,44.998,-12.333,11.777,6.87,61)
     for(let j=0;j<6;j++){

@@ -83,10 +83,65 @@ export class Bodies {
       this.rows.set(p,{center,handle:row.handle,remove:row.remove})
     }
   }
+  // A wall can touch a jamb and still project into the swing. These are
+  // candidates for trim contact, not whole surfaces to omit from a sweep.
+  private jambs?:Set<string>
+  private cacheJambs(){
+    const {bank,solver}=this,{cut}=bank.assembly
+    if(!cut.legacy||this.jambs)return
+    this.jambs=new Set()
+    const leaf=bank.named('main')!,{y}=bank.frame
+    const {width,height}=bank.assembly.options
+    let mat=false
+    for(const {id,center,size:[w,h,d]} of leaf.m.boxes){
+      // Probe the two closed stiles. A wall just outside one can still
+      // block the door once it starts turning.
+      if(id!=='frame/0'&&id!=='frame/1')continue
+      const hits=solver.overlap({kind:'box',half:[w/2,h/2,d/2]},transform(bank,leaf,0,center),
+        {owner:'world',test:(b,part)=>part==='walls'||part==='glass'||part==='outdoor'||
+          part==='room'&&b.id.startsWith('room/'+cut.building+'/'+cut.level+'/')})
+      for(const hit of hits){
+        if(hit.part==='room'){
+          if(hit.point[1]>y+.038001)continue
+          mat=true
+        }
+        this.jambs.add(hit.body.id)
+      }
+    }
+    // The latch moves through its cap on the very first step. A strip
+    // running forward past that cap is an obstruction, even when its
+    // first point of contact is identical to the end of a glass panel.
+    const latch=-Math.sign(leaf.m.pivot[0])*(width/2-.06)
+    const forward=solver.overlap({kind:'box',half:[.12,height/2,.06]},
+      transform(bank,leaf,0,[latch,height/2,.18]),
+      {owner:'world',test:b=>this.jambs!.has(b.id)})
+    for(const hit of forward)this.jambs.delete(hit.body.id)
+    if(mat){
+      // A low mat may touch the closed stile from behind. Check the
+      // exterior half separately so a projecting step still blocks it.
+      const front=solver.overlap({kind:'box',half:[width/2,.02,.019]},
+        transform(bank,leaf,0,[0,.02,.02]),
+        {owner:'world',test:(b,part)=>part==='room'&&this.jambs!.has(b.id)})
+      for(const hit of front)this.jambs.delete(hit.body.id)
+    }
+  }
+  // A sweep reports just the first contact with each wall. If that
+  // contact stays in the hinge cap, test the rest of the same rail
+  // independently. Otherwise a long wall can disappear behind the cap.
+  private beyondHinge(p:Pose,box:Box,from:number,to:number,wall:string){
+    const {center:[x,y,z],size:[w,h,d]}=box,hinge=p.m.pivot[0]
+    const side=Math.sign(hinge),limit=side*(hinge-x)-.12
+    if(limit<=-w/2||limit>=w/2)return false
+    const width=limit+w/2,center:Vec=[x-side*(w-width)/2,y,z]
+    return this.solver.sweep({kind:'box',half:[width/2,h/2,d/2]},
+      transform(this.bank,p,from,center),transform(this.bank,p,to,center),
+      {owner:'world',test:b=>b.id===wall}).length>0
+  }
   // Use a single conservative leaf envelope for the intact infill and
   // test the projections separately. The solver retains each rail and light.
   private cast(p:Pose,from:number,to:number){
     const {bank,solver}=this
+    this.cacheJambs()
     const slide=!!p.m.track,storm=p.m.name==='storm'
     const face:Box={id:'body',part:'body',center:[0,slide?.97:1.025,0],
       size:slide?[.88,1.94,.04]:[.9144,2.032,storm?.03175:.04445]}
@@ -94,10 +149,29 @@ export class Bodies {
     for(const box of bank.operator||p.missing.size?p.m.boxes:[face,...projections]){
       if(box.part==='wire')continue
       const {size:[w,h,d],center}=box
-      const hit=solver.sweep({kind:'box',half:[w/2,h/2,d/2]},transform(bank,p,from,center),transform(bank,p,to,center),{
+      const hits=solver.sweep({kind:'box',half:[w/2,h/2,d/2]},transform(bank,p,from,center),transform(bank,p,to,center),{
         actors:false,sensors:false,accepts:this.fixture?['door-stop']:['solid','thrown','car','door-stop','world','home'],
-        test:(b,part)=>this.external(b)&&!(b.owner==='world'&&(part==='terrain'||part==='plan'))})[0]
-      if(hit)return hit.body.id
+        // Arcade headers are camera guards.
+        test:(b,part)=>this.external(b)&&!(b.owner==='world'&&(part==='terrain'||part==='plan'||
+          this.jambs&&part==='headers'))})
+      for(const hit of hits){
+        if(this.jambs&&hit.body.owner==='world'){
+          const {x,y,z,yaw}=bank.frame,[px,py,pz]=hit.point
+          // Only flush contact with the sill is harmless. A sloped deck
+          // can start below the door and rise into the outer stile.
+          if(hit.part==='floor'&&hit.body.id.startsWith('plan/')&&py<=y+.00001)continue
+          if(this.jambs.has(hit.body.id)){
+            const [across,depth]=local(0,0,-yaw,px-x,pz-z)
+            // A shop's interior mat can be 38 mm above the exterior
+            // floor. It already touches the closed frame from behind.
+            if(hit.part==='room'&&depth<=0&&py<=y+.038001&&hit.normal[1]>1-1e-8)continue
+            // Wall strips end in 105 mm caps, 11 mm behind the glass.
+            if(Math.hypot(Math.abs(across)-bank.assembly.options.width/2,depth)<=.12&&
+              (across*p.m.pivot[0]<=0||!this.beyondHinge(p,box,from,to,hit.body.id)))continue
+          }
+        }
+        return hit.body.id
+      }
     }
   }
   occupied(){

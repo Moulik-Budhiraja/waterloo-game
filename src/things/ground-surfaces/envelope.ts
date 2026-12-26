@@ -1,3 +1,5 @@
+/// <reference lib="es2024.arraybuffer" />
+import type {Columns} from './columns.ts'
 import type {Faces} from './faces.ts'
 
 // A taper can cross an adjoining mitre, even within one polyline. Subtract
@@ -41,7 +43,8 @@ function subtract(subject:V[],mask:V[],tie:boolean){
  }
  return pieces
 }
-export function expose(faces:Faces,first:number,ix:number[],pos:number[],nor:number[],uv:number[],code:number[],sides:Set<number>){
+export function expose(faces:Faces,first:number,ix:number[],data:Columns,code:number[],sides:Set<number>){
+ const {pos,nor,uv}=data
  const hidden=new Map<number,Set<number>>()
  const vertex=(i:number)=>[pos[i*3],pos[i*3+1],pos[i*3+2],nor[i*3],nor[i*3+1],nor[i*3+2],uv[i*2],uv[i*2+1]]
  const tri=(i:number)=>[vertex(ix[3*i]),vertex(ix[3*i+1]),vertex(ix[3*i+2])]
@@ -97,7 +100,7 @@ export function expose(faces:Faces,first:number,ix:number[],pos:number[],nor:num
   for(const poly of polys){
    const offset=code.length
    for(const p of poly){
-    pos.push(p[0],p[1],p[2]);nor.push(p[3],p[4],p[5]);uv.push(p[6],p[7]);code.push(material)
+    data.put(code.length,p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7]);code.push(material)
    }
    for(let i=2;i<poly.length;i++){
     const f=Math.fround,a=poly[0],b=poly[i-1],c=poly[i]
@@ -108,6 +111,7 @@ export function expose(faces:Faces,first:number,ix:number[],pos:number[],nor:num
  }
  start[ix.length/3]=result.length/3
  faces.remap(start)
+ start.buffer.transfer?.(0)
  sides.clear()
  for(const id of walls)sides.add(id)
  ix.length=0
@@ -117,7 +121,7 @@ export function expose(faces:Faces,first:number,ix:number[],pos:number[],nor:num
 // At upload a narrow triangle can fold entirely into an adjacent triangle
 // across a T junction. Check all three vertices against the same convex
 // neighbour and plane. A narrow exposed wedge must survive this pass.
-export function removeBuried(faces:Faces,ix:number[],pos:number[],sides:Set<number>){
+export function removeBuried(faces:Faces,ix:number[],pos:ArrayLike<number>,sides:Set<number>){
  const f=Math.fround
  const removed=new Set<number>()
  const inside=(a:number,b:number,c:number,v:number,area:number)=>{
@@ -160,4 +164,5 @@ export function removeBuried(faces:Faces,ix:number[],pos:number[],sides:Set<numb
  const walls=Array.from(sides)
  sides.clear()
  for(const id of walls)sides.add(start[id])
+ start.buffer.transfer?.(0)
 }

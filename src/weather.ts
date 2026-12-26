@@ -10,7 +10,13 @@ type Snapshot={clock:number,report:Report|null,stale:boolean}
 type Preference={minute?:number,sky?:Sky}
 
 const day=86400000,lat=43.4704*deg,lon=-80.5429
-export function waterlooSun(epoch:number,manual?:number){
+function crossings(midnight:number){
+  const noonOffset=eastMinutes(midnight+17*3600000)
+  const crossing=(side:-1|1)=>solarEstimate(midnight,lat,lon,side,-.833)+noonOffset
+  return {midnight,sunrise:crossing(-1),sunset:crossing(1)}
+}
+let today:ReturnType<typeof crossings>|undefined
+function calculateSun(epoch:number,manual?:number){
   const live=eastMinutes(epoch),local=epoch+live*60000
   const midnight=Math.floor(local/day)*day,d=new Date(midnight)
   let minute=(local-midnight)/60000,offset=live,moment=epoch
@@ -26,10 +32,18 @@ export function waterlooSun(epoch:number,manual?:number){
   }
   const [east,up,south]=sunDirection(moment,lat,lon)
   const lunar=lunarDirection(moment,lat,lon)
-  const noonOffset=eastMinutes(midnight+17*3600000)
-  const crossing=(side:-1|1)=>solarEstimate(midnight,lat,lon,side,-.833)+noonOffset
+  if(today?.midnight!==midnight)today=crossings(midnight)
   return {minute,dayOfWeek:d.getUTCDay(),year:d.getUTCFullYear(),month:d.getUTCMonth()+1,day:d.getUTCDate(),
-    offset,sunrise:crossing(-1),sunset:crossing(1),east,up,south,altitude:altitude(up),moon:lunar.phase,lunar}
+    offset,sunrise:today.sunrise,sunset:today.sunset,east,up,south,altitude:altitude(up),moon:lunar.phase,lunar}
+}
+// A clock tick and a later scene change can project the same instant.
+// Keep the calculation private. Callers can modify either returned object.
+let latest:{epoch:number,sun:ReturnType<typeof calculateSun>}|undefined
+export function waterlooSun(epoch:number,manual?:number){
+  if(manual!==undefined||!Number.isFinite(epoch))return calculateSun(epoch,manual)
+  if(!latest||!Object.is(latest.epoch,epoch))latest={epoch,sun:calculateSun(epoch)}
+  const {sun}=latest
+  return {...sun,lunar:{...sun.lunar}}
 }
 export function formatTime(m:number){
   const t=(Math.floor(m)+1440)%1440

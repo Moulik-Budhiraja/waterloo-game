@@ -56,7 +56,7 @@ export class Room {
   repair?:import('./repairs.ts').Phase|'alarm'
   fitted=false
   panes:Drawn[]=[]
-  m:Batch=new Envelope(this.panes)
+  m:Batch
   glass:Batch=new Envelope(this.panes,true)
   items=new Furnishings()
   group=new T.Group()
@@ -184,6 +184,7 @@ export class Room {
   constructor(l:Layout,plan:Plan,gfx:Graphics,floor=entranceLevel(l)) {
     this.l=l;this.plan=plan;this.gfx=gfx;this.level=floor
     const b=l.b,ref=b.ref
+    this.m=new Envelope(this.panes,false,!!b.shop)
     this.ground=floor===entranceLevel(l)
     this.origin=l.origin
     this.y=stopHeight(l,floor)+b.base+.025

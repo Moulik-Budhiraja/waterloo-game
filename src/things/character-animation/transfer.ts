@@ -1,6 +1,6 @@
 import {Matrix4 as M,Quaternion as Q,Vector3 as V} from 'three'
 import {attachments,revoke,smoothWeight} from './layers.ts'
-import {sampleBody,type Body,type Pose} from './rig.ts'
+import {recordPhysics,type Body,type Pose} from './rig.ts'
 
 export type Token={id:string}
 export type Frame={actor:string,generation:number,time:number,world:Record<string,readonly number[]>}
@@ -13,7 +13,7 @@ export type Candidate={
 }
 type Local={p:V,q:Q,s:V}
 type Locals=Record<string,Local>
-type Transfer={body:Body,token:Token,frame:Frame,locals:Locals,
+type Transfer={body:Body,token:Token,frame:Pick<Frame,'time'|'world'>,locals:Locals,stage?:Stage,
   recovery?:{candidate:Candidate,start:Locals,end:Locals,duration:number}}
 const pending=new WeakMap<Body,Transfer>(),active=new WeakMap<Body,Transfer>()
 const requests=new WeakMap<Token,Transfer>(),used=new WeakSet<Token>()
@@ -22,37 +22,80 @@ function forget(a?:Transfer){
 }
 const position=(m:M)=>new V().setFromMatrixPosition(m)
 const rotation=(m:M)=>new Q().setFromRotationMatrix(new M().extractRotation(m)).normalize()
-const valid=(a:readonly number[])=>a?.length===16&&a.every(Number.isFinite)&&a[3]===0&&a[7]===0&&a[11]===0&&
-  Math.abs(a[15]-1)<1e-8&&new M().fromArray(a).determinant()>0
+function valid(m:M){
+  const a=m.elements
+  if(a[3]!==0||a[7]!==0||a[11]!==0)return false
+  for(let i=0;i<16;i++)if(!Number.isFinite(a[i]))return false
+  return Math.abs(a[15]-1)<1e-8&&m.determinant()>0
+}
 const entries=<T>(names:string[],fn:(name:string)=>T):Record<string,T>=>Object.fromEntries(names.map(n=>[n,fn(n)]))
 function freezeFrame(h:Body,time:number,pose:Pose):Frame{
   return Object.freeze({actor:h.id,generation:h.generation,time,
     world:Object.freeze(entries(Object.keys(pose),n=>Object.freeze(pose[n].toArray())))})
 }
-function localize(h:Body,f:Frame){
-  if(!f||f.actor!==h.id||f.generation!==h.generation||!Number.isFinite(f.time)||!f.world)return
+type Joint={name:string,world:M,inverse?:M,parent?:M}
+type Stage={names:string[],joints:Joint[],m:M,check:M,armature:M,locals:Locals}
+function staging(h:Body):Stage{
   const names=['Actor',...Object.keys(h.bones)]
-  if(names.some(n=>!valid(f.world[n])))return
-  const world=entries(names,n=>new M().fromArray(f.world[n]))
-  const root=h.root??h.model
-  root.updateWorldMatrix(true,true)
+  const byName=entries<Joint>(names,name=>({name,world:new M()}))
+  const joints=names.map(n=>byName[n])
+  // Siblings share one inverse of their parent's world transform.
+  for(const joint of joints){
+    const parent=byName[h.description.parents[joint.name]]
+    if(parent)joint.parent=parent.inverse??=new M()
+  }
+  return {names,joints,m:new M(),check:new M(),armature:new M(),locals:{}}
+}
+function localize(h:Body,f:Frame,stage?:Stage){
+  if(!f||f.actor!==h.id||f.generation!==h.generation||!Number.isFinite(f.time)||!f.world)return
+  const {joints,m,check,armature,locals}=stage??staging(h)
+  for(let i=0;i<joints.length;i++){
+    const {name,world:entry,inverse}=joints[i],row=f.world[name]
+    if(row?.length!==16)return
+    // V8 boxes the numbers if the solver loop also reads the frozen
+    // takeover arrays. Keep those copies separate and validate both.
+    if(stage){
+      for(let j=0;j<16;j++)entry.elements[j]=row[j]
+    }else entry.fromArray(row)
+    if(!valid(entry))return
+    if(inverse)inverse.copy(entry).invert()
+  }
+  const root=h.root??h.model,adapter=h.bones.Root.parent!
+  // On a new physics sample the whole subtree will be updated after the
+  // write. Only its ancestor chain contributes to the export transform.
+  const partial=stage&&(root===h.model||root===h.model.parent)
+  if(partial)adapter.updateWorldMatrix(true,false)
+  else root.updateWorldMatrix(true,true)
   // Keep the armature's fixed export transform, including any model adapter.
-  const armature=root.matrixWorld.clone().invert().multiply(h.bones.Root.parent!.matrixWorld)
-  const locals:Locals={}
-  for(const n of names){
-    const parent=n==='Actor'?root.parent?.matrixWorld??new M():
-      n==='Root'?world.Actor.clone().multiply(armature):world[h.description.parents[n]]
-    const m=parent.clone().invert().multiply(world[n])
-    const p=new V(),q=new Q(),s=new V()
+  armature.copy(root.matrixWorld).invert().multiply(adapter.matrixWorld)
+  for(let i=0;i<joints.length;i++){
+    const {name:n,world,parent}=joints[i]
+    if(parent)m.multiplyMatrices(parent,world)
+    else{
+      if(n==='Actor')root.parent?m.copy(root.parent.matrixWorld):m.identity()
+      else m.copy(joints[0].world).multiply(armature)
+      m.invert().multiply(world)
+    }
+    const {p,q,s}=locals[n]??={p:new V(),q:new Q(),s:new V()}
     m.decompose(p,q,s);q.normalize()
-    if(![...p,...q,...s].every(Number.isFinite)||Math.min(...s.toArray())<=0)return
-    if(new M().compose(p,q,s).elements.some((v,i)=>Math.abs(v-m.elements[i])>1e-5))return
-    locals[n]={p,q,s}
+    if(!representable(m,check,p,q,s)){
+      if(partial)root.updateWorldMatrix(true,true)
+      return
+    }
   }
   return locals
 }
-function write(h:Body,locals:Locals){
-  for(const [n,{p,q,s}] of Object.entries(locals)){
+function representable(m:M,check:M,p:V,q:Q,s:V){
+  if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)||
+    !Number.isFinite(q.x)||!Number.isFinite(q.y)||!Number.isFinite(q.z)||!Number.isFinite(q.w)||
+    !Number.isFinite(s.x)||!Number.isFinite(s.y)||!Number.isFinite(s.z)||Math.min(s.x,s.y,s.z)<=0)return false
+  check.compose(p,q,s)
+  for(let i=0;i<16;i++)if(Math.abs(check.elements[i]-m.elements[i])>1e-5)return false
+  return true
+}
+function apply(h:Body,locals:Locals){
+  for(const n in locals){
+    const {p,q,s}=locals[n]
     const node=n==='Actor'?h.root??h.model:h.bones[n]
     node.position.copy(p);node.quaternion.copy(q);node.scale.copy(s)
     // Walker updates only Euler Y. Three can represent an upright turn
@@ -60,6 +103,9 @@ function write(h:Body,locals:Locals){
     if(n==='Actor'&&Math.abs(q.x)+Math.abs(q.z)<1e-12)
       node.rotation.set(0,Math.atan2(2*q.w*q.y,1-2*q.y*q.y),0)
   }
+}
+function write(h:Body,locals:Locals){
+  apply(h,locals)
   const root=h.root??h.model
   root.updateWorldMatrix(true,true)
 }
@@ -125,18 +171,45 @@ export function acceptPhysics(token:Token,frame:Frame|null){
   publish(a,'takeover',frame.time)
   return true
 }
-function commit(a:Transfer,locals:Locals,time:number){
+// Only duplicate checks, recovery and resync events need the frame as
+// separate columns. Keep those independent of the public history matrices.
+class RecordedFrame{
+  time:number
+  private names:readonly string[]
+  private rows:readonly number[]
+  private columns?:Frame['world']
+  constructor(time:number,names:string[],rows:number[]){
+    this.time=time;this.names=names;this.rows=rows
+  }
+  get world(){
+    if(this.columns)return this.columns
+    const world:Frame['world']={}
+    for(let i=1;i<this.names.length;i++)world[this.names[i]]=this.rows.slice(i*16,i*16+16)
+    world.Actor=this.rows.slice(0,16)
+    return this.columns=world
+  }
+}
+function commit(a:Transfer,locals:Locals,time:number,stage?:Stage){
+  // Preserve the start of a recovery even when the next sample is invalid.
+  if(stage)stage.locals=a.locals===a.recovery?.start?{}:a.locals
   a.locals=locals
-  write(a.body,locals)
-  a.frame=freezeFrame(a.body,time,sampleBody(a.body,time))
+  apply(a.body,locals)
+  const names=stage?.names??['Actor',...Object.keys(a.body.bones)]
+  a.frame=new RecordedFrame(time,names,recordPhysics(a.body,time,names))
 }
 export function supplyPhysics(token:Token,frame:Frame){
   const a=requests.get(token)
   if(!a||active.get(a.body)!==a||a.recovery||frame?.time<a.frame.time)return false
-  const locals=localize(a.body,frame)
+  const same=frame?.time===a.frame.time
+  // Validate into the spare pose. A bad joint must leave restore() intact.
+  const stage=a.stage??=staging(a.body)
+  const locals=localize(a.body,frame,same?undefined:stage)
   if(!locals)return invalid(a)
-  if(frame.time===a.frame.time)return Object.keys(a.frame.world).every(n=>a.frame.world[n].every((v,i)=>v===frame.world[n][i]))
-  commit(a,locals,frame.time)
+  if(same){
+    const world=a.frame.world
+    return Object.keys(world).every(n=>world[n].every((v,i)=>v===frame.world[n][i]))
+  }
+  commit(a,locals,frame.time,stage)
   return true
 }
 export function returnBody(token:Token,c:Candidate){
@@ -155,15 +228,16 @@ export function recover(token:Token,time:number){
   const {candidate:c,start,duration}=r,elapsed=Math.min(duration,time-c.time)
   const w=smoothWeight(elapsed/duration)
   const track=c.sample?.(elapsed,c.side)
-  const end=c.sample?track?.time===time&&localize(a.body,track):r.end
+  const stage=c.marked&&c.sample?(a.stage??=staging(a.body)):undefined
+  const end=c.sample?track?.time===time&&localize(a.body,track,stage):r.end
   if(!end){invalid(a);return}
   // Ease the world root (heading and translation) and pelvis offsets
   // together. Interpolating descendants in world space shortens limbs.
-  const locals=c.marked&&c.sample?end:entries(Object.keys(start),n=>{
+  const locals=stage?end:entries(Object.keys(start),n=>{
     const x=start[n],y=end[n]
     return {p:x.p.clone().lerp(y.p,w),q:x.q.clone().slerp(y.q,w),s:x.s.clone().lerp(y.s,w)}
   })
-  commit(a,locals,time)
+  commit(a,locals,time,stage)
   if(w===1){
     const h=a.body
     clear(h);h.history.splice(0,h.history.length-1)

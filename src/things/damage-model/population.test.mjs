@@ -170,6 +170,25 @@ function linked(registry,saved){
   model.storage='durable'
   return {model,sync,e,stop:()=>cleanup.reverse().forEach(fn=>fn())}
 }
+test('a fatal car contact finishes its incident after death closes the resident to further hits',()=>{
+  const registry=createResidents(900),id=registry.role('walk','east')
+  registry.alias(321,id)
+  const {e,model,stop}=linked(registry)
+  const r={id:321,x:0,y:0,z:-6,a:Math.PI},key=e.register(r.id)
+  const impact={impact:{mass:1500,speed:25,down:true},point:[0,.7,-6],normal:[0,0,-1]}
+  const result=model.contact(key,'cars:driver','impact',impact)
+  assert.equal(result.state,'dead')
+  assert(e.unavailable(r.id))
+  const report=(actor='cars:driver',receipt=result)=>e.vehicleHit(r,0,0,-25,1500,impact,actor,receipt)
+  assert.equal(report('cars:other'),undefined)
+  assert.equal(report('cars:driver',{...result,event:'earlier'}),undefined)
+  const f=report()
+  assert(f.fatal&&f.mode==='down'&&f.until===Infinity)
+  assert.equal(report(),undefined)
+  assert.equal(e.vehicleHit(r,1,0,-25),undefined)
+  assert.equal(model.readBody(key).revision,1)
+  stop()
+})
 test('registry waits for durable adoption, retains prior intervals, and ignores a replacement traffic slot',()=>{
   const r=createResidents(900),driver=r.driver(800001)
   assert.equal(r.commit('clinic',1,{[driver]:0},[{kind:'condition',id:driver,key:'cast',end:1100}]).status,'committed')

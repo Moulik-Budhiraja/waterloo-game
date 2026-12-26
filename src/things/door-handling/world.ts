@@ -251,7 +251,7 @@ export class DoorWorld {
         this.index.put(leaf,leaf.at,3)
       }
       this.leaves=records;this.generation++
-      this.stopStep=this.solver.beforeStep((_,tick)=>this.step(tick))
+      this.stopStep=this.solver.beforeStep((_,tick)=>this.step(tick),'tick')
       this.publish()
       for(const leaf of records)this.emit('ready',leaf)
     }catch(e){release();throw e}
@@ -294,7 +294,7 @@ export class DoorWorld {
       this.castAt(slide.at,4)
       this.stopSlide=this.solver.beforeStep((_,tick)=>{
         if(this.slide===slide)slide.step(tick,this.volumes())
-      })
+      },'tick')
       this.emit('ready',{key:slideKey,q:d.open,revision:slide.revision})
       return true
     }catch(error){console.error('AL binding',error);return false}

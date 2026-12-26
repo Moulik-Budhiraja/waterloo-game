@@ -1,3 +1,4 @@
+import {originalGroundEdge} from '../ground-surfaces/vertices.ts'
 import {Box3,Frustum,Matrix4,Vector3,type BufferGeometry,type Camera,type Mesh} from 'three'
 
 // Preserve the original order and every attribute. Only omit whole runs
@@ -20,6 +21,7 @@ export function range(blocks:ReturnType<typeof runs>,eye:Camera){
   const start=blocks[first].start
   return {start,count:blocks[last].end-start}
 }
+type Edge=number[][]&{survey?:number[][]}
 export function edge(g:BufferGeometry,x:number){
   const {position:p,normal:n,uv}=g.attributes
   const points=new Map<number,number[]>()
@@ -27,9 +29,12 @@ export function edge(g:BufferGeometry,x:number){
     const z=p.getZ(i)
     points.set(z,[x,p.getY(i),z,n.getX(i),n.getY(i),n.getZ(i),uv.getX(i)%1,uv.getY(i)])
   }
-  return [...points.values()].sort((a,b)=>a[2]-b[2])
+  const visible:Edge=[...points.values()].sort((a,b)=>a[2]-b[2])
+  const survey=originalGroundEdge(g,x)
+  if(survey)visible.survey=survey
+  return visible
 }
-export function compatible(a:number[][],b:number[][]){
+export function compatible(a:Edge,b:Edge){
   // The fine grid can have extra vertices along a coarse facet. Test the
   // union of knots in both directions. Normals are normalized per vertex,
   // so compare them exactly at common knots. Both levels use the very
@@ -47,7 +52,10 @@ export function compatible(a:number[][],b:number[][]){
       return [0,1,6,7].every(k=>Math.abs(row[k]-start[k]-t*(end[k]-start[k]))<1e-6)
     })
   }
-  return follows(a,b)&&follows(b,a)
+  if(!follows(a,b)||!follows(b,a))return false
+  if(!a.survey&&!b.survey)return true
+  const left=a.survey??a,right=b.survey??b
+  return follows(left,right)&&follows(right,left)
 }
 export function tile(mesh:Mesh,camera:Camera){
   const g=mesh.geometry,blocks=runs(g),before=mesh.onBeforeRender,after=mesh.onAfterRender

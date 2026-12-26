@@ -25,7 +25,7 @@ export const commonsSample=`
   vec2 quadX=dFdx(dp),quadY=dFdy(dp);
   if(all(lessThan(abs(uvQuad-.5),vec2(.5)))) {
     vec4 paint=textureGrad(commonsTex,uvQuad,ddx,ddy);
-    vec3 relief=texture2D(paverTex,dp*vec2(.363,.213)).rgb;
+    vec3 relief=paversAt(dp*vec2(.363,.213)).rgb;
     vec3 paved=paint.rgb*clamp(.608+1.218*relief.g,.57,1.34);
     vec2 court=mat2(${num(pu)},${num(pv)},${num(-pv)},${num(pu)})*(dp-vec2(${pride.p.map(num).join(',')}));
     if(court.x>-3.8&&court.x<6.3&&court.y>-12.7&&court.y<22.9) {

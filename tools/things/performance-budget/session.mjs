@@ -4,8 +4,10 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
+import {chrome} from '../capture-harness/chrome.mjs'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle,boundary,draw} from '../../../src/things/capture-harness/browser.mjs'
+import {measureWorkers} from './workers.mjs'
 
 export async function game(out,fn){
  const script=(await build({entryPoints:['tools/things/performance-budget/meter.mjs'],bundle:true,write:false,format:'iife',globalName:'budget'})).outputFiles[0].text
@@ -15,8 +17,8 @@ export async function game(out,fn){
    try{
      const [line]=await once(server.stdout,'data',{signal:AbortSignal.timeout(90000)})
      const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-     browser=await chromium.launch({channel:'chrome',headless:true,timeout:90000,args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
-     return await fn((c,mode,job)=>session(browser,url,script,c,mode,job),root)
+     browser=await chromium.launch({...chrome(),headless:true,timeout:90000,args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
+     return await fn((c,mode,job,init)=>session(browser,url,script,c,mode,job,init),root)
    }finally{
      try{await browser?.close()}finally{
        if(server.exitCode===null&&!server.signalCode){const done=once(server,'exit');server.kill();await done}
@@ -25,10 +27,10 @@ export async function game(out,fn){
  })
 }
 
-async function session(browser,url,script,c,mode,job){
+async function session(browser,url,script,c,mode,job,init){
  const [width,height]=c.viewport,phone=c.device==='phone',generation=randomUUID()
  const ctx=await browser.newContext({viewport:{width,height},isMobile:phone,hasTouch:phone,deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto'})
- let page,cdp,abort,timer,error,closing=false,opened=false
+ let page,cdp,heap,abort,timer,error,closing=false,opened=false
  const failure=new Promise((_,reject)=>{abort=e=>{if(!closing){error??=new Error(String(e));reject(error)}}})
  failure.catch(()=>{})
  function gate(p){
@@ -44,7 +46,9 @@ async function session(browser,url,script,c,mode,job){
    page.setDefaultTimeout(90000)
    page.on('pageerror',abort)
    page.on('crash',()=>abort('Crash'))
-   page.on('worker',()=>abort('Unexpected worker isolate without heap sampling'))
+   const worker=new URL('/assets/things/ambient-light-and-occlusion/worker.js',url).href
+   page.on('worker',w=>{if(w.url()!==worker)abort('Unexpected worker '+w.url())})
+   if(mode==='memory'||mode==='fault')heap=await gate(measureWorkers(page,cdp,worker,abort))
    page.on('requestfailed',r=>abort('Failed '+r.url()))
    page.on('response',r=>{if(r.status()>=400)abort(r.url())})
    page.on('framenavigated',f=>{if(f===page.mainFrame()){if(opened)abort('Reload');opened=true}})
@@ -58,6 +62,7 @@ async function session(browser,url,script,c,mode,job){
      document.addEventListener('visibilitychange',()=>{if(document.hidden)throw Error('Hidden page')})
      ${instrument?script+';budget.install("'+generation+'",'+['memory','fault'].includes(mode)+')':''}
    `})
+   if(init)await page.addInitScript(init)
    await gate(page.goto(url))
    await gate(page.waitForFunction(()=>{
      if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
@@ -70,15 +75,17 @@ async function session(browser,url,script,c,mode,job){
        matchMedia('(pointer:coarse)').matches!==phone||walk.rooms.active||gl.isContextLost())throw Error('Invalid player profile')
      if(instrument)await capture.ready(['performance-budget/meter'])
    },{width,height,phone,instrument}))
-   const result=await gate(job({page,cdp,gate,generation,start,c}))
+   const result=await gate(job({page,cdp,heap,gate,generation,start,c}))
    if(error)throw error
    return result
  }finally{
    clearTimeout(timer);closing=true
+   heap?.close()
    process.off('SIGTERM',cancel);process.off('SIGINT',cancel)
    try{
      if(page&&!page.isClosed()){
        const remaining=await Promise.race([page.evaluate(()=>{
+         window.budgetWorkers?.close()
          window.walk?.controls.clear()
          window.__take?.close?.()
          window.budgetMeter?.close()

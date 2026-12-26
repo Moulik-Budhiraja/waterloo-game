@@ -151,8 +151,9 @@ export async function coverage(page,c,name,t,out){
     assert.equal(s.resources.blocks,blocks.length)
     assert.equal(s.resources.registrations,1)
     assert.equal(s.instant,t+ms)
-    assert.equal(new Set([...s.installed,...s.absent]).size,17)
-    assert.equal(s.installed.length+s.absent.length,17)
+    assert.equal(new Set([...s.installed,...s.absent]).size,18)
+    assert.equal(s.installed.length+s.absent.length,18)
+    assert(s.absent.includes('trick-throws'))
     if(ms===500&&name==='flakes'){
       const {at,sites}=await import('../../world/findings/weather-tree-clearance/sweep.mjs')
       sweep=await page.evaluate(crowns,sites.map(site=>{

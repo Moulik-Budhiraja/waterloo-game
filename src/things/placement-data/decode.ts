@@ -93,17 +93,70 @@ function validate(row:Placement,sources:Record<string,Source>,layer:string){
       text(src.publisher)&&text(src.locator)&&text(src.credit)&&new URL(src.url).protocol==='https:','source evidence')
   }
 }
-export async function cellRows(bytes:ArrayBuffer,layer:string,c:Cell){
+// A survey often repeats the same attributes in the placement, observed
+// fields and source properties. Share frozen copies only when every value
+// and the key order agree, including the sign of zero.
+function same(a:unknown,b:unknown):boolean{
+  if(Object.is(a,b))return true
+  if(!a||!b||typeof a!=='object'||typeof b!=='object')return false
+  if(Array.isArray(a)){
+    if(!Array.isArray(b)||a.length!==b.length)return false
+    for(let i=0;i<a.length;i++)if(!same(a[i],b[i]))return false
+    return true
+  }
+  if(Array.isArray(b))return false
+  const left=a as Record<string,unknown>,right=b as Record<string,unknown>
+  const keys=Object.keys(left),other=Object.keys(right)
+  if(keys.length!==other.length)return false
+  for(let i=0;i<keys.length;i++)if(keys[i]!==other[i]||!same(left[keys[i]],right[keys[i]]))return false
+  return true
+}
+
+class CellRow {
+  readonly value:Placement
+  private readonly row:Placement
+  private readonly cited:Source[]
+  constructor(row:Placement,sources:Record<string,Source>,shape:Geometry,anchor:Pair){
+    for(const e of row.evidence)for(const data of [e.fields,e.properties]){
+      if(!data)continue
+      for(const field of ['geometry','anchor','attributes','support'] as const){
+        if(same(data[field],row[field]))data[field]=row[field]
+      }
+    }
+    this.row=row
+    this.cited=row.evidence.map(e=>sources[e.source])
+    this.value=freeze({...row,source:sources[row.positionSource],geometry:shape,anchor})
+  }
+  get raw(){return this.row.geometry}
+  matches(row:Placement,sources:Record<string,Source>){
+    return same(this.row,row)&&this.cited.every((src,i)=>same(src,sources[row.evidence[i].source]))
+  }
+  identical(other:CellRow){
+    return this===other||same(this.row,other.row)&&same(this.cited,other.cited)
+  }
+  // Compare the exact wire record and every cited source only when two
+  // loaded cells actually claim the same placement.
+  get signature(){return JSON.stringify([this.row,this.cited])}
+}
+export type {CellRow}
+export async function cellRows(bytes:ArrayBuffer,layer:string,c:Cell,lookup?:(id:string)=>CellRow|undefined){
   requireValid(await digest(bytes)===c.digest,'digest')
   const data=parse(bytes,layer),{x,z}=c
   requireValid(data.x===x&&data.z===z&&Array.isArray(data.rows)&&data.rows.length,'cell membership')
-  const ids=new Set<string>()
-  return (data.rows as Placement[]).map(row=>{
+  const ids=new Set<string>(),rows=data.rows as Placement[]
+  return rows.map((row,i)=>{
     validate(row,data.sources,layer)
-    const shape=geometry(row.geometry),anchor=metres(row.anchor)
+    const prior=lookup?.(row.id)
+    const shared=prior?.matches(row,data.sources)?prior:undefined
+    const shape=shared?.value.geometry??geometry(row.geometry),anchor=shared?.value.anchor??metres(row.anchor)
     requireValid(typeof anchor[0]==='number'&&!ids.has(row.id)&&intersects(row.geometry,[x*side,z*side,(x+1)*side,(z+1)*side]),'cell row')
     ids.add(row.id)
-    const value=freeze({...row,source:data.sources[row.positionSource],geometry:shape,anchor})
-    return {value,raw:row.geometry,signature:JSON.stringify([row,row.evidence.map(e=>data.sources[e.source])])}
+    if(shared)return shared
+    const last=rows[i-1]
+    if(last){
+      if(same(last.fieldEvidence,row.fieldEvidence))row.fieldEvidence=last.fieldEvidence
+      if(same(last.support,row.support))row.support=last.support
+    }
+    return new CellRow(row,data.sources,shape,anchor)
   })
 }

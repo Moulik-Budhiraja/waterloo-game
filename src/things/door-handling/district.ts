@@ -9,7 +9,7 @@ import type {AudioService,Shape,Material} from '../audio-system/index.ts'
 import type {Receipt} from './providers.ts'
 import {dt} from '../physics-and-ragdoll/body.ts'
 import {mounts,shell,type Mount} from './mounts.ts'
-import {owner,bindPhysics,drive,sweep,type Leaf,type Volume} from './hinge.ts'
+import {owner,bindPhysics,doorwayBounds,drive,sweep,type Leaf,type Volume} from './hinge.ts'
 import {Operator,MotorSound,protectedBy} from './operator.ts'
 import {approach} from './telescope.ts'
 import type {DoorWorld} from './world.ts'
@@ -168,7 +168,7 @@ export class District {
         }
         if(m.mode==='fixed')continue
         const mask=m.mask?.(i)
-        if(mask)a.release.push(w.solver.replaceWorld(mask))
+        if(mask)a.release.push(w.solver.replaceWorld(mask,doorwayBounds(m.at,m.width)))
         bindPhysics(w.solver,q);a.release.push(()=>q.dispose())
       }
       if(m.gate&&this.nav)a.release.push(this.nav.registerGate(owner,m.gate,(actor,_,edge)=>{
@@ -192,7 +192,7 @@ export class District {
         this.byKey.set(q.key,a)
         if(q.enabled)w.index.put(q,q.at,m.width+1.2)
       }
-      if(!this.stop)this.stop=w.solver.beforeStep((_,tick)=>this.step(tick))
+      if(!this.stop)this.stop=w.solver.beforeStep((_,tick)=>this.step(tick),'tick')
       this.publish(a);this.flush()
       for(const q of m.leaves)w.emit('ready',q,{generation})
     }catch(error){

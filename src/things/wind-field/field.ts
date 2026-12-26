@@ -47,33 +47,56 @@ function smooth(u:number){
 export const envelope=(age:number)=>age<=.5?smooth(age/.5):1-smooth((age-.5)/1.7)
 
 const sectors=Array.from({length:16},(_,i)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8)])
-// A batch normally crosses only one or two cycles. Cache the cycle parameters,
-// never a random cursor or a sample taken at the camera.
+// A stand can straddle several cycles in arbitrary draw order. Only the
+// two deterministic draws depend on the cycle, independent of the season.
+type Event={n:number,onset:number,draw:number}
+const events:Event[]=[]
+function eventAt(n:number){
+  const i=n&15,event=events[i]
+  if(event?.n===n)return event
+  const draw=random((n>>>0)^17)
+  return events[i]={n,onset:1+6*draw(),draw:draw()}
+}
+type Bounds=(x0:number,z0:number,x1:number,z1:number)=>boolean
+// Project the two extreme corners with exactly the same arithmetic as a
+// point query. A negative result merely falls back to evaluating each gust.
+function quietBox(east:number,south:number,phase:(x:number,z:number)=>number,outside:(a:number,b:number)=>boolean):Bounds{
+  return (x0,z0,x1,z1)=>outside(phase(east>0?x1:x0,south>0?z1:z0),phase(east>0?x0:x1,south>0?z0:z1))
+}
 function band([east,south]:number[],instant:number,winter:boolean){
-  let last=NaN,onset=0,amplitude=0
-  return (x:number,z:number)=>{
-    const q=instant/1000-(x*east+z*south)/10,n=Math.floor(q/12)
-    if(n!==last){
-      const draw=random((n>>>0)^17)
-      onset=1+6*draw()
-      const b=draw()
-      amplitude=winter&&b>=.8?1:.5+.5*b
-      last=n
-    }
+  const phase=(x:number,z:number)=>instant/1000-(x*east+z*south)/10
+  const quiet=quietBox(east,south,phase,(a,b)=>{
+    const first=Math.floor(a/12),last=Math.floor(b/12)
+    if(!Number.isSafeInteger(first)||last-first>1)return false
+    const before=b-12*last-eventAt(last).onset<=0
+    const after=a-12*first-eventAt(first).onset>=2.2
+    return first===last?before||after:before&&after
+  })
+  const gust=(x:number,z:number)=>{
+    const q=phase(x,z),n=Math.floor(q/12)
+    const {onset,draw:b}=eventAt(n)
+    const amplitude=winter&&b>=.8?1:.5+.5*b
     return amplitude*envelope(q-12*n-onset)
   }
+  return {gust,quiet}
 }
-export function schedule(time:Pick<Civil,'instant'|'month'>,east:number,south:number,pulse?:Pulse){
+function front(time:Pick<Civil,'instant'|'month'>,east:number,south:number,pulse?:Pulse){
   if(pulse){
     const {origin:[x0,z0],amplitude,startMs}=pulse,age=(time.instant-startMs)/1000
-    return (x:number,z:number)=>amplitude*envelope(age-((x-x0)*east+(z-z0)*south)/10)
+    const phase=(x:number,z:number)=>age-((x-x0)*east+(z-z0)*south)/10
+    return {gust:(x:number,z:number)=>amplitude*envelope(phase(x,z)),
+      quiet:quietBox(east,south,phase,(a,b)=>b<=0||a>=2.2)}
   }
   const angle=Math.atan2(south,east)*8/Math.PI,first=Math.floor(angle),weight=smooth(angle-first)
   const winter=time.month===12||time.month<=2
   const a=band(sectors[first&15],time.instant,winter)
   if(!weight)return a
   const b=band(sectors[(first+1)&15],time.instant,winter)
-  return (x:number,z:number)=>a(x,z)*(1-weight)+b(x,z)*weight
+  return {gust:(x:number,z:number)=>a.gust(x,z)*(1-weight)+b.gust(x,z)*weight,
+    quiet:(x0:number,z0:number,x1:number,z1:number)=>a.quiet(x0,z0,x1,z1)&&b.quiet(x0,z0,x1,z1)}
+}
+export function schedule(time:Pick<Civil,'instant'|'month'>,east:number,south:number,pulse?:Pulse){
+  return front(time,east,south,pulse).gust
 }
 
 const calm:Vector=Object.freeze([0,0])
@@ -98,7 +121,7 @@ function outdoors(time:Civil,s:Environment,f:Fixture,walls?:Walls){
   const mean=baseline(time,s,f),m=Math.hypot(...mean),still=!m||s.origins.wind==='pin'
   const east=m?mean[0]/m:0,south=m?mean[1]/m:0
   const steady=still||f.pulse?.amplitude===0
-  const gust=steady?()=>0:schedule(time,east,south,f.pulse)
+  const {gust,quiet}=steady?{gust:()=>0,quiet:()=>true}:front(time,east,south,f.pulse)
   const headroom=Math.min(25-m,17*m/18)
   const gain=(x:number,y:number,z:number,report?:Exposure)=>still||!walls?1:walls.gain(x,y,z,east,south,report)
   const speed=(x:number,y:number,z:number)=>Math.min(25,(m+headroom*gust(x,z))*gain(x,y,z))
@@ -110,7 +133,7 @@ function outdoors(time:Civil,s:Environment,f:Fixture,walls?:Walls){
   // The sky sees the published input before the near-ground dawn adjustment.
   const sky=s.origins.wind==='pin'?s.wind:f.base??s.wind
   return Object.freeze({instant:time.instant,revision:s.revision,mean:Object.freeze(mean),m,east,south,headroom,sky,city:s.wind,
-    gain,gust,vector,speed,steady,walls,still})
+    gain,gust,quiet,vector,speed,steady,walls,still})
 }
 export type Outdoor=ReturnType<typeof outdoors>
 export function snapshot(time:Civil,s:Environment,f:Fixture,walls?:Walls){

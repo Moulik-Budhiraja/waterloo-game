@@ -4,6 +4,8 @@ import {readFileSync} from 'node:fs'
 import {strength,material,MaterialImpacts} from './index.ts'
 import {validate,rows} from './bank.ts'
 import {Variations} from '../sound-asset-pipeline/variations.ts'
+import {install} from './qa.ts'
+import {labs} from '../physics-and-ragdoll/lab.ts'
 import {classify,negativeRoutes} from '../../../tools/things/subtitles-and-captions/inventory.mjs'
 import report from '../../../tools/things/material-impact-sounds/report.json' with {type:'json'}
 
@@ -90,8 +92,9 @@ test('real long frame retains two episodes while closed, stale binding cannot er
   const s=new PhysicsService(),audio=new AudioService()
   const service=new MaterialImpacts(audio,new Variations(),()=>0)
   service.connect(s,138)
-  const trace=[]
+  const trace=[],other=[]
   service.observe(e=>trace.push(e))
+  service.observe(e=>other.push(e))
   s.surface('hard','hard',{friction:0,restitution:.5})
   for(const z of [-2,-4])for(const side of [0,1]){
     const result=s.registerBody({id:z+'-'+side,owner:'lab',gravity:false,position:[side?0:-1.4,1,z],
@@ -106,6 +109,36 @@ test('real long frame retains two episodes while closed, stale binding cannot er
   s.advance(.4);service.flush()
   assert.deepEqual(trace.filter(e=>e.phase==='resolved').map(e=>e.pair),[['pipe','concrete'],['pipe','concrete']])
   assert.equal(trace.filter(e=>e.phase==='suppressed').length,2)
+  assert.deepEqual(trace,other)
+  for(const [i,e] of trace.entries()){
+    for(const v of [e,e.point,e.pair,e.normal,e.parts,e.handles,...e.handles,e.inferred,e.raw])assert(Object.isFrozen(v))
+    assert.notEqual(e.handles[0],other[i].handles[0])
+    assert.equal(s.read(e.handles[0]),null)
+  }
   assert.equal(audio.stats().handles,0)
   service.dispose();s.dispose();audio.dispose()
+})
+
+test('the impact lab stops observing at its trace limit and records again after reset',async t=>{
+  const physics={},listeners=new Set(),cleanup=[],previous=globalThis.window
+  globalThis.window={__take:{drain:async()=>{}}}
+  t.after(()=>{
+    if(previous===undefined)delete globalThis.window
+    else globalThis.window=previous
+    labs.delete(physics)
+  })
+  labs.set(physics,{ready:true,tick:0,reset:async()=>{},service:{surface(){}}})
+  const lab=install({physics,player:{grounded:true},signal:new AbortController().signal,onCleanup:f=>cleanup.push(f)},
+    {observe(fn){listeners.add(fn);return ()=>listeners.delete(fn)},connect(){}})
+  const send=key=>{for(const fn of listeners)fn({key})}
+  for(let i=0;i<2050;i++)send(i)
+  assert.equal(listeners.size,0)
+  assert.deepEqual(lab.trace().map(e=>e.key),Array.from({length:2048},(_,i)=>i))
+  await lab.reset('empty')
+  send('old')
+  await lab.reset('empty')
+  send('new')
+  assert.deepEqual(lab.trace(),[{key:'new'}])
+  for(const fn of cleanup)fn()
+  assert.equal(listeners.size,0)
 })

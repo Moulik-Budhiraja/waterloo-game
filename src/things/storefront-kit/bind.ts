@@ -1,3 +1,4 @@
+import {rigidFacets} from '../level-of-detail/facets.ts'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {readAsset,loadLevel} from '../asset-pipeline/index.ts'
@@ -88,6 +89,7 @@ export async function build(host:Host,glass:T.Material,signal:AbortSignal,partie
       const g=mergeGeometries(geometries)
       owned.add(g)
       const mesh=new T.Mesh(g,pane?glass:metal)
+      if(!pane)rigidFacets(mesh)
       mesh.castShadow=!pane
       mesh.receiveShadow=!pane
       parent.add(mesh)

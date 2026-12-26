@@ -1,15 +1,56 @@
 import {lamp,reach} from '../wet-reflections-at-night/kernel.ts'
+import {maskLookup,maskStride,restoreMasks} from './mask-intervals.ts'
+import {MovingCells,movingLookup} from './moving-cells.ts'
+import {directions,indexReach,rayLookup} from './rays.ts'
+import {refine,lookup,type Focus} from './cells.ts'
 import type {Obstacle,Optics} from './occlusion.ts'
 import type {Physics} from '../../physics.ts'
-import {distSq,inRing} from '../../geo.ts'
+import {distSq,inRing,type Grid} from '../../geo.ts'
 import {requireLight,world,type Source} from './photometry.ts'
 
 // The first four texels of each entry hold one physical sample. Bin headers,
 // lists of sample offsets and static barriers share the same nearest sampler.
 // Grow by whole 8192-sample pages, never by dropping entries from a full bin.
 export const page=8192,width=256,glowStride=12
-type Sample={s:Source,p:Source['position'],start:number,count:number}
+type Beam={left:number,right:number,front:number,back:number}
+type Sample={s:Source,p:Source['position'],start:number,count:number,beam?:Beam}
 export type Field=ReturnType<typeof pack>
+
+// A displayed page lives in the texture's restoration copy. Recycle the
+// outgoing work array only after publication, never during a staged update.
+export class MotionBuffers {
+  spare?:Float32Array<ArrayBuffer>
+  readonly cells=new MovingCells()
+  readonly samples:Sample[]=[]
+  readonly refs:number[]=[]
+  readonly energy:number[]=[]
+  acquire(length:number){
+    const previous=this.spare
+    this.spare=undefined
+    if(!previous||previous.buffer.byteLength<length*4)return new Float32Array(length)
+    return new Float32Array(previous.buffer,0,length).fill(0)
+  }
+}
+
+// Reserve the moving tail when writing the stationary page so the renderer
+// can use the same allocation for the WebGL context restoration copy.
+export function motionRows(height:number){return Math.ceil(height/64)*64}
+
+// A unit ray at angle t from the beam axis differs from that axis by at
+// most 2*sin(t/2) in each component. Pad the angle and origin for highp
+// rounding and keep the full five-metre lens search around the emitter.
+function footprint(s:Source,p:Source['position'],reuse?:Beam){
+  const {axis,outer,rangeM:r}=s
+  if(s.kind!=='spot'||!axis||!outer||outer>45||r<6||r>512||
+    Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))>1e5)return
+  const spread=2*Math.sin((outer+1)*Math.PI/360)
+  const beam=reuse??{left:0,right:0,front:0,back:0}
+  beam.left=p.x+Math.max(-r,Math.min(-5.2,r*(axis.x-spread)-.2))
+  beam.right=p.x+Math.min(r,Math.max(5.2,r*(axis.x+spread)+.2))
+  beam.front=p.z+Math.max(-r,Math.min(-5.2,r*(axis.z-spread)-.2))
+  beam.back=p.z+Math.min(r,Math.max(5.2,r*(axis.z+spread)+.2))
+  return beam
+}
 
 // Index slab edges by south coordinate and apertures by distance along
 // their wall. A horizontal parity ray needs only edges crossing its row.
@@ -40,24 +81,198 @@ function sections(w:Obstacle){
 // frames. Reuse the broad phase only. Re-test its exact distance and height
 // against every candidate, and always rebuild the moving body mask.
 type Neighbours={x:number,z:number,r:number,near:Obstacle[],generation:number}
+type Tile={x:number,z:number,endX:number,endZ:number,list:Obstacle[],input?:Uint16Array|Uint32Array}
+// Consecutive district surveys usually see the same outdoor walls. Retain
+// at most one survey of raw references. Geometry, pane cuts and distance
+// are checked anew, including changes made to a wall in place.
+const previous=new WeakMap<Optics,Map<number,Tile>>()
+function unchanged(grids:Grid<Obstacle>[],tile:Tile){
+  const {input,x,z,endX,endZ}=tile
+  if(!input)return false
+  let n=0
+  for(let g=0;g<grids.length;g++){
+    const grid=grids[g]
+    for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
+      const row=grid.cells.get(i*16384+j)
+      if(row)for(let k=0;k<row.length;k++)if(tile.list[input[n++]-1]!==row[k])return false
+    }
+    // Duplicates are removed within each grid only. A move across the
+    // boundary can change the result even when the order stays the same.
+    if(input[n++]!==0)return false
+  }
+  return n===input.length
+}
+function wallTiles(grids:Grid<Obstacle>[],optics?:Optics){
+  if(grids.length&&grids.every(g=>g.size===grids[0].size))return [tiles(grids,optics)]
+  if(optics)previous.delete(optics)
+  return grids.map(grid=>tiles([grid]))
+}
+function tiles(grids:Grid<Obstacle>[],optics?:Optics){
+  const size=grids[0].size
+  const cache=new Map<number,Tile>(),prior=optics&&previous.get(optics)
+  // Larger surveys still get a complete lookup within this build.
+  let room=optics?262144:0
+  if(optics)previous.set(optics,cache)
+  // Number each distinct wall once per grid. A tile stores the original
+  // sequence as one-based indices into its list, with zero between grids.
+  // The serial lets a new grid reuse the map without clearing it.
+  const seen=new Map<Obstacle,number>(),indices:number[]=[]
+  let serial=0
+  return (p:Source['position'],r:number)=>{
+    const x=Math.floor((p.x-r)/size),z=Math.floor((p.z-r)/size)
+    const endX=Math.floor((p.x+r)/size),endZ=Math.floor((p.z+r)/size)
+    const key=((x*16384+z)*64+endX-x)*64+endZ-z
+    const old=cache.get(key)
+    if(old&&old.x===x&&old.z===z&&old.endX===endX&&old.endZ===endZ)return old.list
+    if(optics&&cache.size>=8192){previous.delete(optics);room=0}
+    const tile=prior?.get(key)
+    if(tile?.input&&tile.input.length<=room&&tile.x===x&&tile.z===z&&tile.endX===endX&&tile.endZ===endZ&&unchanged(grids,tile)){
+      room-=tile.input.length
+      cache.set(key,tile)
+      return tile.list
+    }
+    const first=serial
+    let record=room>=grids.length,n=0
+    const list:Obstacle[]=[]
+    for(let g=0;g<grids.length;g++){
+      const grid=grids[g]
+      const begin=serial
+      for(let i=x;i<=endX;i++)for(let j=z;j<=endZ;j++){
+        const row=grid.cells.get(i*16384+j)
+        if(!row)continue
+        if(record&&n+row.length+grids.length>room)record=false
+        for(let k=0;k<row.length;k++){
+          const w=row[k]
+          let id=seen.get(w)
+          if(id===undefined||id<=begin){
+            list.push(w)
+            id=++serial
+            seen.set(w,id)
+          }
+          if(record)indices[n++]=id-first
+        }
+      }
+      if(record)indices[n++]=0
+    }
+    let input:Uint16Array|Uint32Array|undefined
+    if(record){
+      input=list.length>65535?new Uint32Array(n):new Uint16Array(n)
+      for(let i=0;i<n;i++)input[i]=indices[i]
+      room-=n
+    }else if(optics){previous.delete(optics);room=0}
+    cache.set(key,{x,z,endX,endZ,list,input})
+    return list
+  }
+}
+// An obstacle may be shared by hundreds of lights in the frame.
+function numberOf(barriers:Map<Obstacle,number>,w:Obstacle){
+  let k=barriers.get(w)
+  if(k===undefined){k=barriers.size;barriers.set(w,k)}
+  return k
+}
+
+function wallInRange(w:Obstacle,p:Source['position'],r:number){
+  if(w.base>=p.y+r||w.top<=p.y-r||w.top<=w.base)return false
+  const d=distSq(p.x,p.z,w.a,w.b),dy=Math.max(0,w.base-p.y,p.y-w.top)
+  return d<=(Math.sqrt(r*r-dy*dy)+w.r)**2&&(d>w.r*w.r||!!dy)
+}
+
+function touchesBoundary(rings:NonNullable<Obstacle['slab']>,x:number,z:number,radiusSq:number){
+  for(const ring of rings)for(let i=0;i<ring.length;i++)
+    if(distSq(x,z,ring[i],ring[(i+1)%ring.length])<=radiusSq)return true
+  return false
+}
+
+// A survey can have hundreds of thousands of signed wall references.
+// Release the work column after writing the page. Moving lights already
+// have their own reusable, much smaller list.
+class WallLinks {
+  length=0
+  data:Int32Array<ArrayBuffer>
+  constructor(count:number){this.data=new Int32Array(count)}
+  push(value:number){
+    if(this.length===this.data.length){
+      const next=new Int32Array(Math.max(1024,this.length*2))
+      next.set(this.data)
+      this.data.buffer.transfer?.(0)
+      this.data=next
+    }
+    this.data[this.length++]=value
+  }
+}
+
+function link(w:Obstacle,p:Source['position'],r:number,mobile:boolean,barriers:Map<Obstacle,number>,references:number[]|WallLinks,beam?:Beam){
+  if(beam&&(Math.max(w.a[0],w.b[0])+w.r<beam.left||Math.min(w.a[0],w.b[0])-w.r>beam.right||
+    Math.max(w.a[1],w.b[1])+w.r<beam.front||Math.min(w.a[1],w.b[1])-w.r>beam.back))return
+  if(w.slab){
+    const dy=p.y-w.base
+    if(Math.abs(dy)>=r)return
+    // A cone of possible ray hits cuts a disk on this floor. If the
+    // disk is entirely outside its polygon (including voids), no ray
+    // can encounter it. Reject only when no boundary enters the disk.
+    const radiusSq=r*r-dy*dy+.001
+    const dx=Math.max(w.a[0]-p.x,0,p.x-w.b[0]),dz=Math.max(w.a[1]-p.z,0,p.z-w.b[1])
+    if(dx*dx+dz*dz>radiusSq)return
+    if(!mobile&&!touchesBoundary(w.slab,p.x,p.z,radiusSq)){
+      let covered=false
+      for(const ring of w.slab)if(inRing(p.x,p.z,ring))covered=!covered
+      if(!covered)return
+      // Negative references mark a completely covered disk. A height
+      // test alone is exact here, even at the edge of the light pool.
+      references.push(~numberOf(barriers,w))
+      return
+    }
+  }else if(!wallInRange(w,p,r))return
+  references.push(numberOf(barriers,w))
+}
+
 export class Neighbourhoods {
   private rows=new Map<string,Neighbours>()
   private generation=0
-  clear(){this.rows.clear()}
+  private seen=new WeakMap<Obstacle,number>()
+  private visit=0
+  clear(){this.rows.clear();this.seen=new WeakMap();this.visit=0}
   begin(){this.generation++}
   end(){
-    for(const [id,value] of this.rows)if(value.generation!==this.generation)this.rows.delete(id)
+    this.rows.forEach((value,id)=>{if(value.generation!==this.generation)this.rows.delete(id)})
+  }
+  // A blocker can occupy several cells. Keep its first encounter in the
+  // same order as Grid.around. Separate visits preserve repeats across
+  // different grids. A weak key cannot hold a removed barrier in memory.
+  private append(grid:Grid<Obstacle>,p:Source['position'],range:number,near:Obstacle[],optics?:Optics,radius?:number){
+    const {size,cells}=grid,{x,z}=p,visit=++this.visit,seen=this.seen
+    const right=Math.floor((x+range)/size),back=Math.floor((z+range)/size),front=Math.floor((z-range)/size)
+    for(let i=Math.floor((x-range)/size);i<=right;i++)for(let j=front;j<=back;j++){
+      const row=cells.get(i*16384+j)
+      if(!row)continue
+      for(let k=0;k<row.length;k++){
+        const w=row[k]
+        if(seen.get(w)===visit)continue
+        seen.set(w,visit)
+        if(radius===undefined||distSq(x,z,w.a,w.b)<=(radius+w.r+3)**2)near.push(optics?.wall(w)??w)
+      }
+    }
+  }
+  // The four samples of a moving window share a fixture id. Each keeps
+  // its exact search box and the original floor-first ordering.
+  exact(p:Source['position'],r:number,enabled:boolean,physics:Physics,optics?:Optics){
+    const near:Obstacle[]=[]
+    if(optics)this.append(optics.slabs,p,r,near)
+    if(enabled){
+      this.append(physics.walls.grid,p,r,near,optics)
+      this.append(physics.headers.grid,p,r,near,optics)
+      this.append(physics.outdoor.grid,p,r,near,optics)
+    }
+    return near
   }
   candidates(id:string,p:Source['position'],r:number,physics:Physics,optics?:Optics){
     let row=this.rows.get(id)
     if(!row||row.r!==r||Math.abs(p.x-row.x)>2||Math.abs(p.z-row.z)>2){
       const near:Obstacle[]=[]
-      for(const b of [physics.walls,physics.headers,physics.outdoor]){
-        for(const w of new Set(b.grid.around(p.x,p.z,r+2))){
-          if(distSq(p.x,p.z,w.a,w.b)<=(r+w.r+3)**2)near.push(optics?.wall(w)??w)
-        }
-      }
-      if(optics)for(const w of new Set(optics.slabs.around(p.x,p.z,r+2)))near.push(w)
+      this.append(physics.walls.grid,p,r+2,near,optics,r)
+      this.append(physics.headers.grid,p,r+2,near,optics,r)
+      this.append(physics.outdoor.grid,p,r+2,near,optics,r)
+      if(optics)this.append(optics.slabs,p,r+2,near)
       row={x:p.x,z:p.z,r,near,generation:this.generation}
       this.rows.set(id,row)
     }
@@ -65,60 +280,78 @@ export class Neighbourhoods {
     return row.near
   }
 }
-export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods){
-  const samples:Sample[]=[],barriers=new Map<Obstacle,number>(),references:number[]=[]
-  const glows:number[]=[],ids:string[]=[]
+// Static surveys can fill thousands of halos. Write straight into their
+// final float buffer instead of growing a temporary array of doubles.
+function haloData(sources:readonly Source[]){
+  let size=0
+  for(let i=0;i<sources.length;i++){
+    const s=sources[i]
+    if(s.world===world&&s.halo&&s.enabled&&s.candela*s.dimmer>0)size+=glowStride
+  }
+  return new Float32Array(size)
+}
+
+export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods,
+  buffers?:MotionBuffers,focus?:Focus,tail=0){
+  const samples=buffers?.samples??[],barriers=new Map<Obstacle,number>()
+  const references=buffers?.refs??new WallLinks(physics?8*sources.length:0)
+  const glows=buffers?.energy??haloData(sources),ids:string[]=[]
+  let count=0,glow=0
+  references.length=0
   let switched=false,switchedGlow=false
   let left=Infinity,front=Infinity,right=-Infinity,back=-Infinity
+  const floors=!moving&&optics?tiles([optics.slabs]):undefined
+  const groups=physics?[physics.walls,physics.headers,physics.outdoor]:[]
+  const fixed=!moving?wallTiles(groups.map(b=>b.grid),optics):undefined
   cache?.begin()
-  for(const s of sources){
+  for(let source=0;source<sources.length;source++){
+    const s=sources[source]
     if(s.world!==world)continue
     const r=reach(s)
     if(s.gate==='owner'&&s.effectiveCandela>0){
       switched=true
       if(s.halo)switchedGlow=true
     }
-    for(const p of s.samples){
+    for(let j=0;j<s.samples.length;j++){
+      const p=s.samples[j]
       left=Math.min(left,p.x-r);right=Math.max(right,p.x+r)
       front=Math.min(front,p.z-r);back=Math.max(back,p.z+r)
       const start=references.length
-      function link(w:Obstacle){
-        if(w.slab){
-          const dy=p.y-w.base
-          if(Math.abs(dy)>=r)return
-          // A cone of possible ray hits cuts a disk on this floor. If the
-          // disk is entirely outside its polygon (including voids), no ray
-          // can encounter it. Reject only when no boundary enters the disk.
-          const radiusSq=r*r-dy*dy+.001
-          const dx=Math.max(w.a[0]-p.x,0,p.x-w.b[0]),dz=Math.max(w.a[1]-p.z,0,p.z-w.b[1])
-          if(dx*dx+dz*dz>radiusSq)return
-          if(!moving&&!w.slab.some(ring=>ring.some((a,i)=>distSq(p.x,p.z,a,ring[(i+1)%ring.length])<=radiusSq))){
-            if(!w.slab.reduce((odd,ring)=>odd!==inRing(p.x,p.z,ring),false))return
-            // Negative references mark a completely covered disk. A height
-            // test alone is exact here, even at the edge of the light pool.
-            if(!barriers.has(w))barriers.set(w,barriers.size)
-            references.push(~barriers.get(w)!)
-            return
-          }
-        }else{
-          if(w.base>=p.y+r||w.top<=p.y-r||w.top<=w.base)return
-          const d=distSq(p.x,p.z,w.a,w.b),dy=Math.max(0,w.base-p.y,p.y-w.top)
-          if(d>(Math.sqrt(r*r-dy*dy)+w.r)**2||d<=w.r*w.r&&!dy)return
-        }
-        if(!barriers.has(w))barriers.set(w,barriers.size)
-        references.push(barriers.get(w)!)
-      }
       const local=r<=512&&Math.max(Math.abs(p.x),Math.abs(p.z))<1e12
+      const old=samples[count]
+      const beam=moving&&s.kind==='spot'&&!lamp(s)?footprint(s,p,old?.beam):undefined
       if(local&&physics&&cache&&s.samples.length===1){
-        if(s.enabled)for(const w of cache.candidates(s.key,p,r,physics,optics))link(w)
+        if(s.enabled){
+          const near=cache.candidates(s.key,p,r,physics,optics)
+          for(let i=0;i<near.length;i++)link(near[i],p,r,!!moving,barriers,references,beam)
+        }
+      }else if(local&&moving&&physics&&cache){
+        const near=cache.exact(p,r,s.enabled,physics,optics)
+        for(let i=0;i<near.length;i++)link(near[i],p,r,true,barriers,references,beam)
       }else{
-        if(optics&&local)for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w)
-        if(physics&&s.enabled)for(const bounds of [physics.walls,physics.headers,physics.outdoor]){
+        if(optics&&local){
+          if(floors){
+            const near=floors(p,r)
+            for(let i=0;i<near.length;i++)link(near[i],p,r,!!moving,barriers,references,beam)
+          }else for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w,p,r,!!moving,barriers,references,beam)
+        }
+        if(local&&fixed&&s.enabled){
+          for(let group=0;group<fixed.length;group++){
+            const list=fixed[group](p,r)
+            for(let i=0;i<list.length;i++){
+              const w=list[i]
+              if(w.slab)link(optics?.wall(w)??w,p,r,false,barriers,references)
+              else if(wallInRange(w,p,r))references.push(numberOf(barriers,optics?.wall(w)??w))
+            }
+          }
+        }else if(physics&&s.enabled)for(const bounds of groups){
           const near=local?new Set(bounds.grid.around(p.x,p.z,r)):new Set(Array.from(bounds.grid.cells.values()).flat())
-          for(const w of near)link(optics?.wall(w)??w)
+          for(const w of near)link(optics?.wall(w)??w,p,r,!!moving,barriers,references,beam)
         }
       }
-      samples.push({s,p,start,count:references.length-start})
+      if(old){old.s=s;old.p=p;old.start=start;old.count=references.length-start;old.beam=beam}
+      else samples.push({s,p,start,count:references.length-start,beam})
+      count++
     }
     ids.push(s.owner+'/'+s.id)
     if(s.halo&&s.enabled&&s.candela*s.dimmer>0){
@@ -126,11 +359,14 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       // its beam. An aperture can only be seen from its front half-space.
       const axis=s.kind==='rectangle'?s.axis:undefined
       const area=axis?s.width!*s.height!:s.face==='head'?.04:s.face==='tail'?.025:0
-      glows.push(s.position.x,s.position.y,s.position.z,...s.tint,
-        Math.min(1,s.candela/80)*s.dimmer,s.gate==='automatic'?1:0,
-        axis?.x??0,axis?.y??0,axis?.z??0,area*s.dimmer)
+      glows[glow++]=s.position.x;glows[glow++]=s.position.y;glows[glow++]=s.position.z
+      glows[glow++]=s.tint[0];glows[glow++]=s.tint[1];glows[glow++]=s.tint[2]
+      glows[glow++]=Math.min(1,s.candela/80)*s.dimmer;glows[glow++]=s.gate==='automatic'?1:0
+      glows[glow++]=axis?.x??0;glows[glow++]=axis?.y??0;glows[glow++]=axis?.z??0;glows[glow++]=area*s.dimmer
     }
   }
+  if(Array.isArray(glows))glows.length=glow
+  samples.length=count
   cache?.end()
   if(moving)for(const w of moving){
     left=Math.min(left,w.a[0]-w.r,w.b[0]-w.r);right=Math.max(right,w.a[0]+w.r,w.b[0]+w.r)
@@ -139,85 +375,122 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   if(!samples.length&&!moving?.length)left=right=front=back=0
   const cell=Math.max(10,Math.ceil(Math.max(right-left,back-front)/256))
   const nx=1+Math.floor((right-left)/cell),nz=1+Math.floor((back-front)/cell)
-  const bins=new Map<number,number[]>()
-  for(const [i,{s,p}] of samples.entries()){
-    const r=reach(s)
-    for(let z=Math.floor((p.z-r-front)/cell);z<=Math.floor((p.z+r-front)/cell);z++)
-      for(let x=Math.floor((p.x-r-left)/cell);x<=Math.floor((p.x+r-left)/cell);x++){
-        const key=z*nx+x
-        if(!bins.has(key))bins.set(key,[])
-        bins.get(key)!.push(i*4)
-      }
+  const cells=moving&&buffers?buffers.cells:new MovingCells()
+  const mobile=moving?cells:undefined
+  cells.begin(nx,nz,samples.length+(moving?.length??0))
+  for(let i=0;i<samples.length;i++){
+    const {s,p,beam}=samples[i],r=reach(s)
+    const x0=Math.floor(((beam?.left??p.x-r)-left)/cell),x1=Math.floor(((beam?.right??p.x+r)-left)/cell)
+    const z0=Math.floor(((beam?.front??p.z-r)-front)/cell),z1=Math.floor(((beam?.back??p.z+r)-front)/cell)
+    cells.add(x0,x1,z0,z1,i*4,false)
   }
   // Store moving occluders once in every cell their cross-section touches.
   // A receiver traces its segment across these cells, including offscreen ones.
-  const masks=new Map<number,number[]>()
-  if(moving)for(const w of moving){
-    if(!barriers.has(w))barriers.set(w,barriers.size)
+  if(moving&&mobile)for(const w of moving){
+    const id=numberOf(barriers,w)
     const [a,b]=w.a,[c,d]=w.b
-    for(let z=Math.floor((Math.min(b,d)-w.r-front)/cell);z<=Math.floor((Math.max(b,d)+w.r-front)/cell);z++)
-      for(let x=Math.floor((Math.min(a,c)-w.r-left)/cell);x<=Math.floor((Math.max(a,c)+w.r-left)/cell);x++){
-        const key=z*nx+x
-        if(!masks.has(key))masks.set(key,[])
-        masks.get(key)!.push(barriers.get(w)!)
-      }
+    mobile.add(Math.floor((Math.min(a,c)-w.r-left)/cell),Math.floor((Math.max(a,c)+w.r-left)/cell),
+      Math.floor((Math.min(b,d)-w.r-front)/cell),Math.floor((Math.max(b,d)+w.r-front)/cell),id,true)
   }
-  const headers=moving?4*samples.length:4*page*Math.max(1,Math.ceil(samples.length/page))
-  const lists=headers+nx*nz
-  const walls=lists+Array.from(bins.values()).reduce((n,list)=>n+Math.ceil(list.length/4),0)
+  const offset=4*page*Math.max(1,Math.ceil(samples.length/page))
+  const {headers,lists}=mobile?.layout(4*samples.length)??{headers:offset,lists:offset+nx*nz}
+  const walls=lists+cells.texels
+  requireLight(walls<=16384*width)
+  const bins=mobile?undefined:cells.fixed()
   let refs=walls+barriers.size*2
   const masksByWall=new Map<Obstacle,ReturnType<typeof sections>>()
-  for(const w of barriers.keys())if(w.apertures||w.slab){
+  barriers.forEach((_,w)=>{
+    if(!w.apertures&&!w.slab)return
     const mask=sections(w)
     masksByWall.set(w,mask)
     refs+=1+mask.rows.length+mask.rows.reduce((n,row)=>n+row.length/4,0)
-  }
-  const links=references.length
-  for(const list of masks.values())references.push(...list)
-  const height=Math.ceil((refs+Math.ceil(references.length/4))/width)
+  })
+  const links=references.length+(mobile?.links??0)
+  const end=refs+Math.ceil(links/4)
+  // Bound the extra index to two MiB. Spend it on nearby tiles and rays
+  // first. A lamp outside these lists still uses the exact coarse search.
+  const fine=bins?refine(bins,samples,left,front,nx,cell,end,Math.min(end+65536,16384*width),focus):undefined
+  // Use only space already reserved for the moving page. The original
+  // list remains available if the static page grows to the texture limit.
+  const capacity=Math.min(16384,motionRows(Math.ceil(end/width)))*width
+  const tables=mobile&&cell<=1000&&Math.max(Math.abs(left),Math.abs(front),Math.abs(right),Math.abs(back))<=1e5?
+    Math.min(mobile.dense,Math.max(0,Math.floor((capacity-end)/maskStride))):0
+  const rayStart=(end+tables*maskStride)*4+(fine?.extra.length??0)
+  const linksBySample=references instanceof WallLinks?references.data.subarray(0,references.length):references
+  const rays=moving?undefined:directions(samples,barriers,linksBySample,walls,rayStart,Math.min(rayStart+262144,16384*width*4),focus)
+  const height=Math.ceil((rayStart+(rays?.data.length??0))/(4*width))
   requireLight(height<=16384)
-  const data=new Float32Array(width*height*4)
-  for(const [i,{s,p,start,count}] of samples.entries()){
+  const length=width*height*4
+  const data=buffers?.acquire(length)??(tail?new Float32Array(width*Math.min(16384,height+motionRows(tail))*4)
+    .subarray(0,length):new Float32Array(length))
+  for(let i=0;i<samples.length;i++){
+    const {s,p,start,count}=samples[i],a=i*16
     const axis=s.axis,gate=s.gate==='automatic'?1:-1
-    data.set([p.x,p.y,p.z,s.rangeM*s.rangeM,
-      ...s.tint,gate*s.effectiveCandela/(20*s.samples.length),
-      axis?.x??0,axis?.y??0,axis?.z??0,s.inner??0,
-      s.kind==='spot'?s.outer!:s.kind==='rectangle'?-1:0,(lamp(s)?-1:1)*(refs*4+start),count,
-      gate*(faceClass(s.face)*2+(s.enabled?s.dimmer:0))],16*i)
+    data[a]=p.x;data[a+1]=p.y;data[a+2]=p.z;data[a+3]=s.rangeM*s.rangeM
+    data[a+4]=s.tint[0];data[a+5]=s.tint[1];data[a+6]=s.tint[2];data[a+7]=gate*s.effectiveCandela/(20*s.samples.length)
+    data[a+8]=axis?.x??0;data[a+9]=axis?.y??0;data[a+10]=axis?.z??0;data[a+11]=s.inner??0
+    data[a+12]=s.kind==='spot'?s.outer!:s.kind==='rectangle'?-1:0
+    data[a+13]=(lamp(s)?-1:1)*(refs*4+start);data[a+14]=count
+    data[a+15]=gate*(faceClass(s.face)*2+(s.enabled?s.dimmer:0))
   }
-  let next=lists
-  for(const [k,list] of bins){
-    data.set([next,list.length],4*(headers+k))
-    data.set(list,next*4)
-    next+=Math.ceil(list.length/4)
+  if(fine){
+    data.set(fine.extra,end*4)
+    fine.extra.buffer.transfer?.(0)
   }
-  let mask=4*refs+links
-  for(const [key,list] of masks){
-    data.set([mask,list.length],4*(headers+key)+2)
-    mask+=list.length
+  if(rays){
+    data.set(rays.data,rayStart)
+    rays.offsets.forEach((offset,i)=>{data[16*i+14]=-offset})
   }
+  if(bins&&fine)bins.write(data,headers,lists,fine.cells)
   let nextMask=walls+barriers.size*2
-  for(const [w,i] of barriers){
-    data.set([...w.a,...w.b,w.base,w.top,w.r,w.slab?-nextMask:w.apertures?nextMask:0],4*(walls+2*i))
+  barriers.forEach((i,w)=>{
+    const a=4*(walls+2*i)
+    data[a]=w.a[0];data[a+1]=w.a[1];data[a+2]=w.b[0];data[a+3]=w.b[1]
+    data[a+4]=w.base;data[a+5]=w.top;data[a+6]=w.r;data[a+7]=w.slab?-nextMask:w.apertures?nextMask:0
     const section=masksByWall.get(w)
     if(section){
       const {rows,start,scale}=section
-      data.set([start,scale,rows.length-1],4*nextMask++)
+      const meta=4*nextMask++
+      data[meta]=start;data[meta+1]=scale;data[meta+2]=rows.length-1
       const head=nextMask
       nextMask+=rows.length
-      for(const [i,row] of rows.entries()){
-        data.set([nextMask,row.length/4],4*(head+i))
+      for(let i=0;i<rows.length;i++){
+        const row=rows[i],a=4*(head+i)
+        data[a]=nextMask;data[a+1]=row.length/4
         data.set(row,4*nextMask)
         nextMask+=row.length/4
       }
     }
-  }
-  for(let i=0;i<references.length;i++){
-    const k=references[i]
+  })
+  for(let i=0;i<linksBySample.length;i++){
+    const k=linksBySample[i]
     data[4*refs+i]=k<0?-(walls+2*(~k)):walls+2*k
   }
-  return {data,height,headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
-    samples:samples.length,barriers:barriers.size,links:references.length}
+  if(references instanceof WallLinks)references.data.buffer.transfer?.(0)
+  if(rays){
+    indexReach(data,samples.length,walls,barriers.size,rayStart,rays)
+    rays.data.buffer.transfer?.(0)
+  }
+  mobile?.write(data,headers,lists,4*refs+references.length,walls,end,tables,cell,left,front)
+  return {data,height,tables,tableStart:end,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,
+    glows:glows instanceof Float32Array?glows:new Float32Array(glows),ids,samples:samples.length,barriers:barriers.size,links}
+}
+
+export function coarse(field:Field){
+  const {baseHeight,grid,headers,samples,data}=field
+  if(field.height===baseHeight)return
+  if(field.tables){
+    restoreMasks(data,field.tableStart,field.tables)
+    field.tables=0
+  }else{
+    for(let j=0;j<grid[2]*grid[3];j++)data[4*(headers+j)+2]=0
+    for(let j=0;j<samples;j++){
+      const k=j*16+14
+      if(data[k]<0)data[k]=data[-data[k]-1]
+    }
+  }
+  field.height=baseHeight
+  field.data=data.subarray(0,baseHeight*width*4)
 }
 
 // Face tags distinguish coincident lenses (e.g. indicator and headlight).
@@ -239,13 +512,8 @@ vec4 nightRead(int i,bool moving){
   if(moving)uv.y+=motionOffset;
   return texelFetch(nightData,uv,0);
 }
-ivec2 nightBin(vec3 p,bool moving){
-  vec4 grid=moving?motionGrid:nightGrid;
-  vec2 coord=(p.xz-grid.xy)/(moving?motionCell:nightCell);
-  vec2 tile=floor(coord);
-  if(any(lessThan(tile,vec2(0.)))||any(greaterThanEqual(tile,grid.zw)))return ivec2(0);
-  return ivec2(nightRead((moving?motionHeaders:nightHeaders)+int(tile.y)*int(grid.z)+int(tile.x),moving).xy);
-}
+${movingLookup}
+${lookup}
 ivec2 nightSection(int base,float point,bool moving){
   vec3 index=nightRead(base,moving).xyz;
   int row=int(clamp(floor((point-index.x)*index.y),0.,index.z));
@@ -260,11 +528,21 @@ float nightDist(vec2 p,vec2 a,vec2 b){
   return dot(v,v);
 }
 float nightCross(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
+${rayLookup}
 float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
+  if(!moving&&refs.y<0.)refs=rayList(delta,int(-refs.y));
+  // The lower five fractional bits store quarter metres. Compare in
+  // units of 1/64, with bit 5 selecting vertical instead of XZ reach.
+  vec2 reach=vec2(max(abs(delta.x),abs(delta.z)),abs(delta.y))*.0625+vec2(0.,.5);
   float gain=1.;
   for(int i=0;i<int(refs.y);i++){
     int j=int(abs(refs.x))+i;
-    int k=int(nightRead(j>>2,moving)[j&3]);
+    float entry=nightRead(j>>2,moving)[j&3];
+    if(!moving){
+      float bound=fract(abs(entry));
+      if(bound>(bound<.5?reach.x:reach.y))continue;
+    }
+    int k=int(entry);
     if(k<0){
       float height=nightRead(1-k,moving).x;
       if(abs(delta.y)>=1.e-7){
@@ -319,14 +597,29 @@ float nightMask(vec3 a,vec3 delta,vec2 refs,bool moving){
   }
   return gain;
 }
+${maskLookup}
 float movingMask(vec3 a,vec3 delta){
+  vec3 endPoint=a+delta;
+  bool local=all(lessThan(max(abs(a),abs(endPoint)),vec3(1.e5)));
   vec2 start=(a.xz-motionGrid.xy)/motionCell;
   vec2 finish=start+delta.xz/motionCell;
   ivec2 lo=max(ivec2(0),ivec2(floor(min(start,finish))));
   ivec2 hi=min(ivec2(motionGrid.zw)-1,ivec2(floor(max(start,finish))));
   for(int z=lo.y;z<=hi.y;z++)for(int x=lo.x;x<=hi.x;x++){
-    vec2 refs=nightRead(motionHeaders+z*int(motionGrid.z)+x,true).zw;
-    if(refs.y>0.&&nightMask(a,delta,refs,true)==0.)return 0.;
+    vec2 refs=movingBin(ivec2(x,z)).zw;
+    if(refs.y<0.&&local){
+      int bits=movingCandidates(int(-refs.y),start,finish,ivec2(x,z),vec2(a.y,endPoint.y));
+      while(bits!=0){
+        // Visit set bits in source order. WebGL 2 has no findLSB.
+        int bit=bits&-bits;
+        float index=floor(log2(float(bit))+.5);
+        if(nightMask(a,delta,vec2(refs.x+index,1.),true)==0.)return 0.;
+        bits-=bit;
+      }
+    }else{
+      if(refs.y<0.)refs.y=nightRead(int(-refs.y),true).z;
+      if(refs.y>0.&&nightMask(a,delta,refs,true)==0.)return 0.;
+    }
   }
   return 1.;
 }
@@ -337,7 +630,7 @@ vec4 nightLens(vec3 p,int tag,float radius){
   vec4 face=vec4(0.);
   for(int page=0;page<2;page++){
     bool moving=page==1;
-    ivec2 bin=nightBin(p,moving);
+    ivec2 bin=nightBin(p,moving,false,radius);
     for(int i=0;i<bin.y;i++){
       int k=nightIndex(bin,i,moving);
       vec3 delta=nightRead(k,moving).xyz-p;
@@ -367,7 +660,7 @@ vec3 nightLocal(vec3 p,vec3 n,vec3 albedo,vec3 eye,float rough,float metal){
   vec3 sum=vec3(0.);
   for(int page=0;page<2;page++){
   bool moving=page==1;
-  ivec2 bin=nightBin(p,moving);
+  ivec2 bin=nightBin(p,moving,true,0.);
   for(int i=0;i<bin.y;i++){
     int k=nightIndex(bin,i,moving);
     vec4 origin=nightRead(k,moving);

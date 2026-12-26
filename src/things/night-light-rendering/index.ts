@@ -1,4 +1,5 @@
 import type {Vec} from '../perception/senses.ts'
+import {lamp} from '../wet-reflections-at-night/kernel.ts'
 import {name,point,requireLight,resolve,source,unit,type Fixture,type Point,type Source,type Trace} from './photometry.ts'
 export type {Fixture,Point,Source,RGB} from './photometry.ts'
 
@@ -6,6 +7,7 @@ type Row=Map<string,Source>
 type Change=Readonly<{revision:number,added:readonly string[],changed:readonly string[],removed:readonly string[]}>
 type Snapshot=Readonly<{revision:number,instant:number,twilight:number,sources:readonly Source[]}>
 type Bounds={min:Vec,max:Vec}
+const same=(a:Vec,b:Vec)=>a.x===b.x&&a.y===b.y&&a.z===b.z
 type Listener=(change:Change)=>void
 type Handle={
   replace(revision:number,records:readonly Fixture[]):void
@@ -15,6 +17,7 @@ type Handle={
 export type NightLights=Readonly<{
   register(owner:string):Handle
   current():Snapshot
+  streetLamps():Readonly<Omit<Snapshot,'sources'>&{sources:number}>
   at(p:Point,normal?:Vec):ReturnType<typeof resolve>
   query(bounds:Bounds,world:string):readonly Source[]
   subscribe(owner:string,fn:Listener):()=>void
@@ -29,36 +32,198 @@ type Inputs={
 const cmp=(a:string,b:string)=>a===b?0:a<b?-1:1
 export const identity=(s:Source)=>s.owner+'/'+s.id
 function intersects(s:Source,{min,max}:Bounds){
-  const outside=(v:number,k:keyof Vec)=>Math.max(min[k]-v,0,v-max[k])
-  return s.samples.some(p=>outside(p.x,'x')**2+outside(p.y,'y')**2+outside(p.z,'z')**2<=s.rangeM**2)
+  const rr=s.rangeM*s.rangeM
+  for(let i=0;i<s.samples.length;i++){
+    const p=s.samples[i],x=Math.max(min.x-p.x,0,p.x-max.x)
+    if(x*x>rr)continue
+    const z=Math.max(min.z-p.z,0,p.z-max.z)
+    if(z*z>rr)continue
+    const y=Math.max(min.y-p.y,0,p.y-max.y)
+    if(x*x+y*y+z*z<=rr)return true
+  }
+  return false
 }
 
 // CPU probes use the same physical footprints as the shader. Broad lights
 // stay in an overflow list so a finite but enormous reach cannot hang setup.
+const cell=(n:number)=>Math.floor(n/16)
+const reach=(s:Source)=>s.rangeM+(s.width||s.height?Math.hypot(s.width??0,s.height??0)/4:0)
+const overflow=(p:Vec,r:number)=>r>256||Math.max(Math.abs(p.x),Math.abs(p.z))>1e12
 function index(sources:readonly Source[]){
-  const bins=new Map<string,Source[]>(),broad:Source[]=[]
-  const cell=(n:number)=>Math.floor(n/16)
-  for(const s of sources){
-    const r=s.rangeM+Math.hypot(s.width??0,s.height??0)/4,p=s.position
-    if(r>256||Math.max(Math.abs(p.x),Math.abs(p.z))>1e12){broad.push(s);continue}
-    for(let x=cell(p.x-r);x<=cell(p.x+r);x++)for(let z=cell(p.z-r);z<=cell(p.z+r);z++){
-      const key=x+','+z
-      if(!bins.has(key))bins.set(key,[])
-      bins.get(key)!.push(s)
+  // Keep the ordered east-west columns, but store the north-south span
+  // only once per source. Most occupied cells never receive a CPU probe.
+  type Column={ids:number[],hits?:Map<number,Source[]>}
+  const columns=new Map<number,Column>(),broad:Source[]=[]
+  const spans=new Float64Array(2*sources.length)
+  for(let i=0;i<sources.length;i++){
+    const s=sources[i],r=reach(s),p=s.position
+    if(overflow(p,r)){broad.push(s);continue}
+    spans[2*i]=cell(p.z-r)
+    spans[2*i+1]=cell(p.z+r)
+    for(let x=cell(p.x-r),end=cell(p.x+r);x<=end;x++){
+      const column=columns.get(x)
+      if(column)column.ids.push(i)
+      else columns.set(x,{ids:[i]})
     }
   }
+  let x=NaN,z=NaN,last:Sources=[]
   return (p:Point)=>{
-    const nearby=bins.get(cell(p.x)+','+cell(p.z))??[]
-    return broad.length?[...nearby,...broad].sort(compare):nearby
+    const i=cell(p.x),j=cell(p.z)
+    if(x===i&&z===j)return last
+    x=i;z=j
+    const column=columns.get(i)
+    if(!column)return last=broad
+    let nearby=column.hits?.get(j)
+    if(!nearby){
+      nearby=[]
+      for(let k=0;k<column.ids.length;k++){
+        const n=column.ids[k]
+        if(spans[2*n]<=j&&j<=spans[2*n+1])nearby.push(sources[n])
+      }
+      if(nearby.length)(column.hits??=new Map()).set(j,nearby)
+    }
+    return last=merge(nearby,broad)
   }
 }
 const compare=(a:Source,b:Source)=>cmp(a.owner,b.owner)||cmp(a.id,b.id)
+type Sources=readonly Source[]
+
+// Both stages publish in owner/id order. Stable ties keep the fixed source
+// first, as in the original concatenation followed by a stable sort.
+function merge(fixed:Sources,moving:Sources):Sources{
+  if(!moving.length)return fixed
+  if(!fixed.length)return moving
+  const result=new Array<Source>(fixed.length+moving.length)
+  let i=0,j=0,k=0
+  while(i<fixed.length&&j<moving.length)
+    result[k++]=compare(fixed[i],moving[j])<=0?fixed[i++]:moving[j++]
+  while(i<fixed.length)result[k++]=fixed[i++]
+  while(j<moving.length)result[k++]=moving[j++]
+  return result
+}
+function effective(s:Source,twilight:number):Source{
+  if(s.gate!=='automatic'||twilight===1)return s
+  return Object.freeze({...s,effectiveCandela:s.effectiveCandela*twilight})
+}
+function projected(rows:Sources,twilight:number):Sources{
+  if(twilight===1)return rows
+  let scaled:Source[]|undefined
+  for(let i=0;i<rows.length;i++)if(rows[i].gate==='automatic'){
+    scaled??=[...rows]
+    scaled[i]=effective(rows[i],twilight)
+  }
+  return scaled??rows
+}
+
+// Page revision reads do not need a city-wide light list. Capture the
+// committed arrays and gate here, so even an unread snapshot can outlive
+// the registry. Moving lights share the same fixed projection until dusk,
+// dawn or a new survey actually changes its values.
+type Layer={rows:Sources,values?:Sources,split?:[Sources,Sources],lamps?:number}
+type View={fixed:Layer,moving:Layer,twilight:number,all?:Sources}
+// The reflection status only needs a count. The owner's light classification
+// is independent of the twilight projection and of the merged display order.
+function lampCount(layer:Layer){
+  if(layer.lamps===undefined){
+    let count=0
+    for(const s of layer.rows)if(lamp(s))count++
+    layer.lamps=count
+  }
+  return layer.lamps
+}
+function values(layer:Layer,twilight:number){
+  return layer.values??=projected(layer.rows,twilight)
+}
+function assemble({fixed,moving,twilight}:View):Sources{
+  const a=values(fixed,twilight),b=values(moving,twilight)
+  if(!a.length||!b.length)return a.length?a:b
+  // Vehicle and signal ids normally occupy a single owner interval.
+  // Reuse the two spans so subsequent poses only copy references.
+  const parts=fixed.split
+  if(parts&&(!parts[0].length||compare(parts[0].at(-1)!,b[0])<=0)&&
+    (!parts[1].length||compare(b[b.length-1],parts[1][0])<0))return parts[0].concat(b,parts[1])
+  let lo=0,hi=a.length
+  while(lo<hi){
+    const mid=Math.floor((lo+hi)/2)
+    if(compare(a[mid],b[0])<=0)lo=mid+1
+    else hi=mid
+  }
+  if(lo<a.length&&compare(b[b.length-1],a[lo])>=0)return merge(a,b)
+  const before=a.slice(0,lo),after=a.slice(lo)
+  fixed.split=[before,after]
+  return before.concat(b,after)
+}
+function reading(revision:number,instant:number,view:View):Snapshot{
+  const {twilight}=view
+  if(view.all)return Object.freeze({revision,instant,twilight,sources:view.all})
+  let pending:View|undefined=view,rows:Sources
+  return Object.freeze({revision,instant,twilight,
+    get sources(){
+      if(pending){
+        rows=pending.all??=Object.freeze(assemble(pending))
+        // A retained snapshot only needs its final array, not the staging
+        // lists or the old projection cache as well.
+        pending=undefined
+      }
+      return rows
+    }
+  })
+}
+
+// A few CPU readers can cross several city blocks in one update. Building
+// thousands of short-lived buckets for those queries costs more than a scan
+// through the ordered cell extents. Project lazily, only on the first query
+// of the committed pose. Failed staging leaves the previous lookup intact.
+function mobileIndex(){
+  let rows:Sources|undefined,ranges=new Float64Array(0)
+  let last:Source[]=[],x=NaN,z=NaN
+  return (list:Sources,p:Point)=>{
+    const i=cell(p.x),j=cell(p.z)
+    if(rows!==list){
+      if(ranges.length<4*list.length)ranges=new Float64Array(4*list.length)
+      for(let n=0,k=0;n<list.length;n++,k+=4){
+        const s=list[n],q=s.position,r=reach(s)
+        if(overflow(q,r)){
+          ranges[k]=ranges[k+2]=-Infinity
+          ranges[k+1]=ranges[k+3]=Infinity
+        }else{
+          ranges[k]=cell(q.x-r);ranges[k+1]=cell(q.x+r)
+          ranges[k+2]=cell(q.z-r);ranges[k+3]=cell(q.z+r)
+        }
+      }
+      rows=list
+    }else if(x===i&&z===j)return last
+    x=i;z=j
+    last=[]
+    for(let n=0,k=0;n<list.length;n++,k+=4)
+      if(ranges[k]<=i&&ranges[k+1]>=i&&ranges[k+2]<=j&&ranges[k+3]>=j)last.push(list[n])
+    return last
+  }
+}
 
 export function registry(options:Inputs={}){
   const suppressed=new Map<string,Set<string>>()
   const owners=new Map<string,Row>(),listeners=new Map<string,Listener>()
   let stopped=false,committing=false,revision=0,instant=0,twilight=0
-  let rows:readonly Source[]=Object.freeze([]),near=index(rows),snapshot:Snapshot|undefined
+  let rows:Sources=Object.freeze([]),near:ReturnType<typeof index>|undefined,snapshot:Snapshot|undefined
+  let moving:Sources=Object.freeze([]),view:View|undefined,stationary:Layer|undefined
+  let projectedFaces:WeakMap<Source,Source>|undefined
+  let lastProbe:{fixed:Sources,moving:Sources,lights:Sources}|undefined
+  const regions:(Bounds & {world:string,lights:Sources})[]=[]
+  let cachedLights=0
+  function reset(){
+    view=undefined;stationary=undefined;lastProbe=undefined;projectedFaces=undefined
+    regions.length=0;cachedLights=0
+  }
+  function local(s:Source):Source{
+    if(twilight===1||s.gate!=='automatic')return s
+    const cache=projectedFaces??=new WeakMap<Source,Source>()
+    const prior=cache.get(s)
+    if(prior)return prior
+    const value=effective(s,twilight)
+    cache.set(s,value)
+    return value
+  }
   let automatic:readonly string[]=[]
   function check(){
     if(stopped)throw new DOMException('Night lights stopped','AbortError')
@@ -66,6 +231,7 @@ export function registry(options:Inputs={}){
   function publish(added:readonly string[],changed:readonly string[],removed:readonly string[]){
     revision++
     snapshot=undefined
+    if(view&&view.moving.rows!==moving)view=undefined
     const change=Object.freeze({revision,added:Object.freeze(added),changed:Object.freeze(changed),removed:Object.freeze(removed)})
     if(added.length||changed.length||removed.length)options.invalidate?.()
     for(const [owner,fn] of [...listeners]){
@@ -73,30 +239,96 @@ export function registry(options:Inputs={}){
       if(listeners.get(owner)===fn)try{fn(change)}catch(error){console.warn('Night light subscriber',owner,error)}
     }
   }
-  function effective(s:Source):Source{
-    if(s.gate!=='automatic'||twilight===1)return s
-    return Object.freeze({...s,effectiveCandela:s.effectiveCandela*twilight})
-  }
   // Moving inference has its own small spatial index and GPU batch. Rebuilding
   // the street survey on every wheel turn would dominate the presentation.
-  let motion:Row=new Map(),active:Row=new Map(),movingNear=index([])
+  let motion:Row=new Map(),active:Row=new Map(),movingNear=mobileIndex()
   let overrides=new Set<string>(),fixed:Row=new Map()
-  function stageMotion(next:Row,excluded:Set<string>,added:string[],changed:string[],removed:string[]){
-    const visible=new Map<string,Source>()
-    for(const [key,s] of next)if(!excluded.has(key)){
-      visible.set(key,s)
-      const prior=active.get(key)
-      if(!prior)added.push(identity(s))
-      else if(prior!==s)changed.push(identity(s))
+  // Keep the sorted survivors when a car or indicator enters or leaves.
+  // Reordered or equal identities need the original stable submission order.
+  function priorOrder(next:Row){
+    if(!moving.length||!next.size)return
+    const list=new Array<Source>(Math.min(next.size,moving.length))
+    let n=0
+    for(let i=0;i<moving.length;i++){
+      const value=next.get(moving[i].key)
+      if(!value)continue
+      if(n&&compare(list[n-1],value)>=0)return
+      list[n++]=value
     }
-    for(const [key,s] of active)if(!visible.has(key))removed.push(identity(s))
-    const list=[...visible.values()].sort(compare)
+    list.length=n
+    return list
+  }
+  // After two identical key sequences, remember each submitted row's
+  // position in the sorted list. Keep the original key order for notices.
+  let slots:Int32Array|undefined
+  function remap(list:Sources,visible:Row){
+    if(visible.size!==active.size)return
+    const keys=visible.keys()
+    for(const key of active.keys())if(keys.next().value!==key)return
+    const byKey=new Map<string,number>(),order=new Int32Array(list.length)
+    for(let i=0;i<list.length;i++){
+      if(!Object.isFrozen(list[i]))return
+      byKey.set(list[i].key,i)
+    }
+    let i=0
+    for(const key of visible.keys())order[i++]=byKey.get(key)!
+    return order
+  }
+  function stageList(list:Source[],next:Row,visible:Row,excluded:Set<string>,order?:Int32Array,pose=false){
     const commit=options.stageMotion?.(list)
-    const bins=index(list)
     return ()=>{
       commit?.()
-      motion=next;active=visible;movingNear=bins;overrides=excluded
+      // No reader can see a new pose until staging and its commit succeed.
+      // A nested publication may have replaced the active map meanwhile.
+      if(pose)for(let i=0;i<list.length;i++){
+        const s=list[i]
+        if(s!==moving[i]||next!==active)next.set(s.key,s)
+      }
+      motion=next;active=visible;overrides=excluded;slots=order
+      if(moving.length!==list.length||list.some((s,i)=>s!==moving[i])){
+        moving=list;lastProbe=undefined
+      }
     }
+  }
+  function pose(records:Sources){
+    const order=slots
+    if(!order||records.length!==order.length||records.length!==moving.length||active!==motion)return false
+    const list=new Array<Source>(records.length),changed:string[]=[]
+    for(let i=0;i<records.length;i++){
+      const rank=order[i],s=records[i],prior=moving[rank]
+      if(prior!==s){
+        if(!s.inferred||s.key!==prior.key||s.owner!==prior.owner||s.id!==prior.id||!Object.isFrozen(s))return false
+        changed.push(identity(s))
+      }
+      list[rank]=s
+    }
+    stageList(list,active,active,overrides,order,true)()
+    if(changed.length)publish([],changed,[])
+    return true
+  }
+  function stageMotion(next:Row,excluded:Set<string>,added:string[],changed:string[],removed:string[]){
+    // Only a suppressed moving inference needs a separate visible map.
+    let visible=next
+    let ordered=excluded===overrides?priorOrder(next):undefined
+    const retained=ordered?.length
+    for(const s of next.values()){
+      const key=s.key
+      if(retained!==next.size&&excluded.has(key)){
+        if(visible===next)visible=new Map(next)
+        visible.delete(key)
+        continue
+      }
+      const prior=active.get(key)
+      if(!prior){added.push(identity(s));ordered?.push(s)}
+      else if(prior!==s)changed.push(identity(s))
+    }
+    if(retained!==moving.length)for(const s of active.values())if(!visible.has(s.key))removed.push(identity(s))
+    if(ordered&&retained!==ordered.length){
+      ordered.sort(compare)
+      for(let i=1;i<ordered.length;i++)if(!compare(ordered[i-1],ordered[i])){ordered=undefined;break}
+    }
+    const list=ordered??[...visible.values()].sort(compare)
+    return stageList(list,next,visible,excluded,ordered&&visible===next?remap(list,visible):undefined)
   }
   function swap(owner:string,next?:Row){
     requireLight(!committing)
@@ -109,37 +341,46 @@ export function registry(options:Inputs={}){
     }
     const hidden=new Set(next?retired:[])
     for(const [name,keys] of suppressed)if(name!==owner)for(const key of keys)hidden.add(key)
-    const winners=new Map<string,Source>(),physical=new Set<string>()
-    for(const [key,row] of owners)for(const s of (key===owner?next?.values()??[]:row.values())){
-      const kind=(s.inferred?'inferred/':'explicit/')+s.key
-      requireLight(!physical.has(kind))
-      physical.add(kind)
+    const winners=new Map<string,Source>(),inferred=new Set<string>(),explicit=new Set<string>()
+    function take(s:Source){
+      const keys=s.inferred?inferred:explicit
+      requireLight(!keys.has(s.key))
+      keys.add(s.key)
       if(!s.inferred||!hidden.has(s.key)&&!winners.has(s.key))winners.set(s.key,s)
     }
-    for(const key of winners.keys())hidden.add(key)
+    for(const [key,row] of owners)(key===owner?next:row)?.forEach(take)
+    // Keep the two uniqueness checks separate until every owner passes.
+    // Their union and the retired keys hide exactly the same moving lamps.
+    const excluded=inferred
+    explicit.forEach(key=>excluded.add(key))
+    hidden.forEach(key=>excluded.add(key))
     const sorted=Object.freeze([...winners.values()].sort(compare))
-    const before=new Map(rows.map(s=>[identity(s),s]))
-    const added:string[]=[],changed:string[]=[]
-    for(const s of sorted){
-      const id=identity(s),prior=before.get(id)
-      if(!prior)added.push(id)
-      else if(prior!==s)changed.push(id)
-      before.delete(id)
+    // A survey replacement can touch thousands of lamps. Both snapshots
+    // are already sorted and each owner publishes at most one row per id.
+    const added:string[]=[],changed:string[]=[],removed:string[]=[],switched:string[]=[]
+    let i=0
+    for(let j=0;j<sorted.length;j++){
+      const s=sorted[j]
+      while(i<rows.length&&compare(rows[i],s)<0)removed.push(identity(rows[i++]))
+      const key=identity(s)
+      if(i===rows.length||compare(rows[i],s)>0)added.push(key)
+      else if(rows[i++]!==s)changed.push(key)
+      if(s.gate==='automatic'&&s.effectiveCandela>0)switched.push(key)
     }
-    const removed=[...before.keys()]
-    const update=stageMotion(motion,hidden,added,changed,removed)
+    while(i<rows.length)removed.push(identity(rows[i++]))
+    // Hold a separate map across survey callbacks, which may submit poses.
+    const update=stageMotion(new Map(motion),excluded,added,changed,removed)
     if(added.length||changed.length||removed.length){
-      const bins=index(sorted)
       const commit=options.stage?.(sorted)
       committing=true
       try{
         commit?.()
         update()
-        rows=sorted;fixed=winners
-        near=bins
-        automatic=sorted.filter(s=>s.gate==='automatic'&&s.effectiveCandela>0).map(identity)
+        rows=sorted;fixed=winners;reset()
+        near=undefined
+        automatic=switched
       }finally{committing=false}
-    }else overrides=hidden
+    }else overrides=excluded
     if(next){
       owners.set(owner,next)
       suppressed.set(owner,retired)
@@ -185,26 +426,57 @@ export function registry(options:Inputs={}){
       }
     }
   }
+  function selection(){
+    return view??={fixed:stationary??={rows},moving:{rows:moving},twilight}
+  }
   function current():Snapshot{
     check()
-    if(snapshot)return snapshot
-    const all=active.size?Object.freeze([...rows,...active.values()].sort(compare)):rows
-    return snapshot=Object.freeze({revision,instant,twilight,sources:twilight===1?all:Object.freeze(all.map(effective))})
+    return snapshot??=reading(revision,instant,selection())
   }
   const service:NightLights=Object.freeze({
     register,current,
+    streetLamps(){
+      check()
+      const v=selection()
+      return Object.freeze({revision,instant,twilight,sources:lampCount(v.fixed)+lampCount(v.moving)})
+    },
     at(p:Point,normal?:Vec){
       check()
       point(p)
       requireLight((p.world===undefined||name(p.world))&&(p.level===undefined||Number.isSafeInteger(p.level)))
-      return resolve([...near(p),...movingNear(p)].sort(compare).map(effective),p,normal,options.trace)
+      // Only point probes need this index. A survey can be replaced several
+      // times while the renderer and area queries use their own lookups.
+      const fixed=(near??=index(rows))(p),localRows=movingNear(moving,p)
+      if(lastProbe?.fixed!==fixed||lastProbe.moving!==localRows){
+        const lights:Source[]=[]
+        for(const s of merge(fixed,localRows))if(s.effectiveCandela&&(twilight||s.gate!=='automatic'))lights.push(local(s))
+        lastProbe={fixed,moving:localRows,lights}
+      }
+      // Only the candidate set is reusable. A point, normal, projector or
+      // occluder can change even between two reads of the same cell.
+      return resolve(lastProbe.lights,p,normal,options.trace)
     },
     query(box:Bounds,world:string){
       check()
       requireLight(box&&name(world))
-      const a=point(box.min),b=point(box.max)
-      requireLight(a.x<=b.x&&a.y<=b.y&&a.z<=b.z)
-      return Object.freeze(current().sources.filter(s=>s.world===world&&s.effectiveCandela>0&&intersects(s,box)))
+      const min=point(box.min),max=point(box.max)
+      requireLight(min.x<=max.x&&min.y<=max.y&&min.z<=max.z)
+      const {fixed,moving}=selection()
+      const bounds={min,max}
+      // In daylight an automatic source cannot appear in this query. A
+      // page lease need not instantiate thousands of zero-power copies.
+      const hit=(s:Source)=>s.world===world&&s.effectiveCandela>0&&(twilight!==0||s.gate!=='automatic')&&intersects(s,bounds)
+      const select=(layer:Layer)=>(twilight?values(layer,twilight):layer.rows).filter(hit)
+      let region=regions.find(r=>world===r.world&&same(min,r.min)&&same(max,r.max))
+      if(!region){
+        region={world,min,max,lights:select(fixed)}
+        // Overlapping queries can cover the whole world. Cache at most
+        // one survey's worth of references, including repeated entries.
+        cachedLights+=region.lights.length
+        while(regions.length>=32||cachedLights>rows.length)cachedLights-=regions.shift()!.lights.length
+        regions.push(region)
+      }
+      return Object.freeze(merge(region.lights,select(moving)))
     },
     subscribe(owner:string,fn:Listener){
       check()
@@ -217,10 +489,11 @@ export function registry(options:Inputs={}){
   return {service,
     face(key:string){
       const light=active.get(key)??fixed.get(key)
-      return light&&effective(light)
+      return light&&local(light)
     },
     motion(records:readonly Source[]){
       check()
+      if(pose(records))return
       const next:Row=new Map()
       for(const s of records){
         requireLight(s.inferred&&!next.has(s.key))
@@ -235,6 +508,7 @@ export function registry(options:Inputs={}){
       requireLight(Number.isSafeInteger(sample.instant)&&unit(sample.twilight))
       if(sample.instant===instant&&sample.twilight===twilight)return
       const changed=sample.twilight!==twilight
+      if(!Object.is(sample.twilight,twilight))reset()
       instant=sample.instant
       twilight=sample.twilight
       options.apply?.(twilight)
@@ -248,8 +522,9 @@ export function registry(options:Inputs={}){
     stop(){
       if(stopped)return
       stopped=true
-      rows=[];near=index(rows);snapshot=undefined;automatic=[]
-      fixed.clear();active.clear();motion.clear();movingNear=index([]);overrides.clear()
+      rows=[];moving=[];near=undefined;snapshot=undefined;reset();automatic=[]
+      slots=undefined
+      fixed.clear();active.clear();motion.clear();movingNear=mobileIndex();overrides.clear()
       owners.clear();suppressed.clear();listeners.clear()
     }
   }

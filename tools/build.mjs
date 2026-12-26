@@ -55,6 +55,20 @@ function clonePublic(out){
   execFileSync('/bin/cp',['-cRp','public',out],{stdio:'pipe'})
 }
 
+// Loading a texture or a buffer must not advance the simulation's random
+// stream. Use the platform UUID generator when available. Three keeps its
+// own implementation for contexts without the native API.
+export function resourceIds(){
+  return {name:'resource-ids',setup(build){
+    build.onLoad({filter:/three\/build\/three\.core\.js$/},({path})=>{
+      const source=readFileSync(path,'utf8')
+      const declaration='function generateUUID() {'
+      if(!source.includes(declaration))throw Error('Check the Three.js resource identity adapter')
+      return {contents:source.replace(declaration,declaration+'\n if(globalThis.crypto?.randomUUID)return globalThis.crypto.randomUUID()\n'),loader:'js'}
+    })
+  }}
+}
+
 async function build(out,view=false,verifyCopy){
   // The standalone view fixture copies only this bundler and a minimal shell.
   if(existsSync('src/things')||existsSync('package.json'))
@@ -76,11 +90,16 @@ async function build(out,view=false,verifyCopy){
   if(existsSync('src/things')||existsSync(out+'/assets/sound')||existsSync(out+'/assets/things/sound-asset-pipeline'))
     (await import('./things/sound-asset-pipeline/pack.mjs')).pack(out,view)
   const plugins=existsSync('src/things/feature-modules/catalog.ts')?[(await import('./things/feature-modules/catalog.mjs')).catalogPlugin()]:[]
+  if(plugins.length)plugins.push(resourceIds(),(await import('./three-disposals.mjs')).contextDisposals())
   // Synchronized sources link dependencies outside the build root. Keep resolution local.
   const preserveSymlinks=lstatSync("node_modules").isSymbolicLink()
   // Supply only the missing wall metadata for the map sheets already
   // loaded on startup. Keep streaming and placement page versions intact.
   const define={}
+  if(existsSync(out+'/assets/astc/manifest.json')){
+    const {inventory}=await import('./texture-blocks.mjs')
+    define.__TEXTURE_BLOCKS__=JSON.stringify(inventory(out+'/assets'))
+  }
   if(existsSync('src/things/wind-field/walls.ts')){
     const {blocks}=JSON.parse(readFileSync(out+'/assets/campus.json','utf8'))
     define.__WIND_HEIGHTS__=JSON.stringify(blocks.map(b=>b.ref||b.shop||b.visit||b.h>=12?null:

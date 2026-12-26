@@ -20,6 +20,13 @@ const sizes:Record<string,[Point,number,number,number]>={
 }
 type Walk={update:(dt:number,snap?:boolean)=>void,render:()=>void,chase:{distance:number,place:(yaw:number,pitch:number)=>void}}
 const game=()=>(window as unknown as {walk:Walk}).walk
+// A missing or retired rig has no measured palm transform. The solver uses
+// Infinity to reject that fit. Keep the status and any actual measurements.
+function fitTrace(f:NonNullable<Pickup['lastFit']>){
+  if(f.status!=='missing'&&f.status!=='stale')return f
+  const measured=(n:number)=>n===Infinity?null:n
+  return {...f,position:measured(f.position),angle:measured(f.angle),gap:measured(f.gap)}
+}
 export function fixture(ctx:Context,service:Pickup){
   const {player:p,scene,camera}=ctx
   let uses=0,left=false,gen=0,start=0,remove:(()=>void)|undefined,allowed=true,revision=1,fault=0,kind='',id=''
@@ -126,11 +133,13 @@ export function fixture(ctx:Context,service:Pickup){
     return trace()
   }
   function trace(){
-    const u=graph.get(id)
-    return {kind,uses,thefts:u?.thefts,loss:u?.loss,owner:u?.owner,sight,strike:ctx.city.strike,seat:!!ctx.city.life.seat,running:p.running,speed:p.speed,arm:ctx.avatar.bones.ArmL.quaternion.toArray(),
-      fits:service.fits,gross:u?.gross,held:graph.held('player').map(v=>[v.id,v.grip]),time:p.elapsed-start,events:[...events],fit:service.lastFit,pose:root?.matrixWorld.toArray(),feet:[p.x,p.y,p.z],
-      revision:u?.revision,place:u?.place,grip:u?.grip,selection:graph.selection('player'),hands:ctx.controls.activity?.read().hands,
-      winner:ctx.controls.arbitration?.service.current().interact?.key,action:ctx.controls.activity?.read().action}
+    const u=graph.get(id),activity=ctx.controls.activity?.read()
+    return {kind,uses,thefts:u?.thefts??null,loss:u?.loss??null,owner:u?.owner??null,sight:sight??null,
+      strike:ctx.city.strike,seat:!!ctx.city.life.seat,running:p.running,speed:p.speed,arm:ctx.avatar.bones.ArmL.quaternion.toArray(),
+      fits:service.fits.map(fitTrace),gross:u?.gross??null,held:graph.held('player').map(v=>[v.id,v.grip]),time:p.elapsed-start,events:[...events],
+      fit:service.lastFit?fitTrace(service.lastFit):null,pose:root?.matrixWorld.toArray()??null,feet:[p.x,p.y,p.z],
+      revision:u?.revision??null,place:u?.place??null,grip:u?.grip??null,selection:graph.selection('player'),hands:activity?.hands??null,
+      winner:ctx.controls.arbitration?.service.current().interact?.key??null,action:activity?.action??null}
   }
   function gait(){
     const {phase,moving,running}=p

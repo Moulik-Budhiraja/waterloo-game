@@ -10,6 +10,9 @@ export function inventory(){
   const paths=readdirSync('public',{recursive:true}).filter(p=>p.endsWith('.glb')).sort()
   const bodies=[]
   for(const path of paths){
+    // The locomotion library has its own rig and transfer checks. Keep
+    // requiring compatibility records for every newly discovered human.
+    if(path.startsWith('assets/things/animal-rigs-and-locomotion/'))continue
     const bytes=readFileSync('public/'+path)
     const g=JSON.parse(bytes.subarray(20,20+bytes.readUInt32LE(12)))
     if(!g.skins?.length)continue

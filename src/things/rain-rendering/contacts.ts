@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import type {Cover} from './cover.ts'
+import {Cover} from './cover.ts'
 import type {Position} from '../surface-weather-layer/film.ts'
 
 const hard=new Set(['asphalt','concrete','pavers','wood','steel','ice','tile'])
@@ -16,15 +16,22 @@ export type Contact={
   slot:number,w:number,strength:number,boundary?:Boundary,valid?:()=>boolean,blocked?:number
 }
 export const capacity=2048
+const hardLife=.2-1e-8,liquidLife=.3-1e-8
 export function shape(kind:Contact['kind'],age:number){
   return kind==='hard'?{height:.981*age-4.905*age*age,radius:.45*age,alpha:Math.min(1,2-10*age)}:
     {height:0,radius:.012+.56*age,alpha:1-age/.3}
 }
+function basis(n:Vector3,u:Vector3,v:Vector3){
+  u.set(1,0,0).addScaledVector(n,-n.x).normalize()
+  v.crossVectors(n,u)
+}
+function along(p:Vector3,n:Vector3,u:Vector3,v:Vector3,s:ReturnType<typeof shape>,cos:number,sin:number){
+  return p.addScaledVector(n,s.height).addScaledVector(u,s.radius*cos).addScaledVector(v,s.radius*sin)
+}
 export function bead(c:Contact,i:number,age:number){
-  const n=c.normal,u=new Vector3(1,0,0).addScaledVector(n,-n.x).normalize()
-  const v=new Vector3().crossVectors(n,u),angle=2*Math.PI*(c.w+i/3)
-  const {height,radius}=shape('hard',age)
-  return c.point.clone().addScaledVector(n,height).addScaledVector(u,radius*Math.cos(angle)).addScaledVector(v,radius*Math.sin(angle))
+  const u=new Vector3(),v=new Vector3(),angle=2*Math.PI*(c.w+i/3)
+  basis(c.normal,u,v)
+  return along(c.point.clone(),c.normal,u,v,shape('hard',age),Math.cos(angle),Math.sin(angle))
 }
 export function receipt(c:Contact,time:number){
   const {id,receiver,kind,point,normal,birth,strength}=c
@@ -44,26 +51,66 @@ export class Queue {
     this.origin={x:eye.x,y:eye.y,z:eye.z}
     this.instant=instant
   }
+  // Account for every admission, including effects gone by the end of
+  // this step. Each departure frees a slot at the first eligible arrival.
+  // Keep subtraction in the original order at exact expiry boundaries.
+  private burst(time:number,hits:Contact[]){
+    const due=new Uint16Array(hits.length)
+    let used=this.active.length
+    const keep=(c:Contact)=>{
+      const life=c.kind==='hard'?hardLife:liquidLife
+      if(time-c.birth<life)return true
+      let lo=0,hi=hits.length
+      while(lo<hi){
+        const mid=(lo+hi)>>>1
+        if(hits[mid].birth-c.birth<life)lo=mid+1
+        else hi=mid
+      }
+      if(lo<hits.length)due[lo]++
+      return false
+    }
+    this.active=this.active.filter(keep)
+    for(let i=0;i<hits.length;i++){
+      used-=due[i]
+      if(used===capacity){this.overflow++;continue}
+      used++
+      if(keep(hits[i]))this.active.push(hits[i])
+    }
+  }
   private expire(time:number){
-    this.active=this.active.filter(c=>time-c.birth<(c.kind==='hard'?.2:.3)-1e-8)
+    this.active=this.active.filter(c=>time-c.birth<(c.kind==='hard'?hardLife:liquidLife))
   }
   advance(time:number,hits:Contact[],grid?:Cover){
     if(time<this.time)this.active=[]
     this.active=this.active.filter(c=>!c.valid||c.valid())
     hits.sort((a,b)=>a.birth-b.birth||a.slot-b.slot)
-    for(const c of hits){
-      if(this.active.length===capacity)this.expire(c.birth)
-      if(this.active.length===capacity)this.overflow++
-      else this.active.push(c)
+    if(this.active.length+hits.length>capacity&&hits.every(c=>Number.isFinite(c.birth)&&c.birth<=time))
+      this.burst(time,hits)
+    else{
+      for(const c of hits){
+        if(this.active.length===capacity)this.expire(c.birth)
+        if(this.active.length===capacity)this.overflow++
+        else this.active.push(c)
+      }
+      this.expire(time)
     }
-    this.expire(time)
-    if(grid&&time>this.time)for(const c of this.active)if(c.kind==='hard'){
-      const age=Math.max(0,time-c.birth),start=Math.max(0,this.time-c.birth)
-      for(let i=0;i<3;i++)if(!((c.blocked??0)&1<<i)){
-        const a=bead(c,i,start),b=bead(c,i,age)
-        // Clear the receiver's own render bias on the outward crossing.
-        if(start===0&&age>.003)a.addScaledVector(c.normal,.0021)
-        if(grid.first(a,b))c.blocked=(c.blocked??0)|1<<i
+    if(grid&&this.active.length&&time>this.time){
+      // Trace the three arcs in the same tangent plane. The grid consumes
+      // each segment synchronously, so the endpoints stay local to this step.
+      const u=new Vector3(),v=new Vector3(),from=new Vector3(),to=new Vector3()
+      const reusable=grid.first===Cover.prototype.first
+      for(const c of this.active)if(c.kind==='hard'&&c.blocked!==7){
+        const age=Math.max(0,time-c.birth),start=Math.max(0,this.time-c.birth)
+        basis(c.normal,u,v)
+        const first=shape('hard',start),last=shape('hard',age)
+        for(let i=0;i<3;i++)if(!((c.blocked??0)&1<<i)){
+          const angle=2*Math.PI*(c.w+i/3),cos=Math.cos(angle),sin=Math.sin(angle)
+          const a=reusable?along(from.copy(c.point),c.normal,u,v,first,cos,sin):bead(c,i,start)
+          const b=reusable?along(to.copy(c.point),c.normal,u,v,last,cos,sin):bead(c,i,age)
+          // Clear the receiver's own render bias on the outward crossing.
+          if(start===0&&age>.003)a.addScaledVector(c.normal,.0021)
+          if(grid.first(a,b))c.blocked=(c.blocked??0)|1<<i
+        }
       }
     }
     this.time=time

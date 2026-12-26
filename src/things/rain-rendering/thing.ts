@@ -62,16 +62,20 @@ function install(ctx:Context){
     queues={primary:new Queue(),secondary:new Queue()}
     display(ctx.camera,queues.primary)
   }
-  function invalidate(){
-    grids=[]
-    air.roof.centre.value.set(1e8,1e8)
+  const dirty=new WeakSet<Cover>()
+  function invalidate(refresh=false){
+    if(refresh)for(const grid of grids)dirty.add(grid)
+    else grids=[]
+    air.roof.invalidate(refresh)
   }
   function cover(x:number,z:number){
     const cached=grids.find(g=>Math.abs(x-g.x)<=9&&Math.abs(z-g.z)<=9)
-    if(cached)return cached
-    const next=new Cover(x,z).load(world.groups,world.grass,woods?.grid.around(x,z,64)??[],ctx.rooms.live.values())
+    if(cached&&!dirty.has(cached))return cached
+    const next=cached??new Cover(x,z)
     const silver=ctx.scene.getObjectByName('Silver Lake')
-    if(silver instanceof Mesh){silver.updateWorldMatrix(true,false);next.mesh(silver)}
+    next.load(world.groups,world.grass,woods?.grid.around(next.x,next.z,64)??[],ctx.rooms.live.values(),
+      silver instanceof Mesh?silver:undefined)
+    if(cached){dirty.delete(cached);return cached}
     grids.unshift(next)
     if(grids.length>3)grids.pop()
     return next
@@ -137,15 +141,20 @@ function install(ctx:Context){
     start().catch(e=>{if(!ctx.signal.aborted)failed=String(e)})
   }
   ctx.onCleanup(()=>{detach();listeners.clear()})
-  ctx.onCleanup(ground.groundChanged(invalidate))
+  ctx.onCleanup(ground.groundChanged(()=>invalidate()))
   ctx.onCleanup(()=>{water.readers.clear();water.owners.clear();shaders.clear();ringOwners.clear()})
   ctx.onCleanup(weather.subscribe(id,publish))
   ctx.onCleanup(surface.subscribe(id,event=>{
-    if(event.changed.some(k=>['geometry','surface','season'].includes(k)))invalidate()
+    if(event.changed.includes('geometry'))invalidate()
+    else if(event.changed.includes('surface')||event.changed.includes('season'))invalidate(true)
   }))
   const canvas=renderer.domElement
   canvas.addEventListener('webglcontextlost',lost,{signal:ctx.signal})
-  canvas.addEventListener('webglcontextrestored',retry,{signal:ctx.signal})
+  canvas.addEventListener('webglcontextrestored',()=>{
+    // The height texture is empty even when the same roofs are in view.
+    invalidate()
+    retry()
+  },{signal:ctx.signal})
   retry()
   function sample(p:{x:number,y:number,z:number}){
     live()
@@ -192,6 +201,7 @@ function install(ctx:Context){
   }
   function finish(time:number){
     if(!air.drops.visible||air.drops.material.uniforms.snowpack.value>0||current().kind==='hail'){
+      if(primary){primary=undefined;grids=[]}
       const q=queues.primary
       q.begin(ctx.camera.position,time,current().instant)
       q.advance(time,[])
