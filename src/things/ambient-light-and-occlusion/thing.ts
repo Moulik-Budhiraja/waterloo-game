@@ -56,6 +56,7 @@ export default {
     const idle=standby()
     let delayed:(()=>boolean)|undefined
     const parked=new Map<Mesh,number>()
+    const moving=new Set<T.Matrix4>(),rolling=new Map<Mesh,Set<number>>()
     let fleetRows:readonly number[]|undefined
     let cast:Cast|undefined,invalidations=0
     let resident:Mesh[]=[],stages:Record<string,number>={}
@@ -69,7 +70,7 @@ export default {
       staged=undefined;failure='';cast=undefined
       const start=now()
       let item:ReturnType<typeof request>
-      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic),centre,fault==='stall',pending,cache?idle:undefined)}
+      try{item=pending=request(snapshot(objects,centre,pageRadius,parked,dynamic,rolling),centre,fault==='stall',pending,cache?idle:undefined)}
       catch(error){cancel();throw error}
       started=now()-start
       function publish(result:Result){
@@ -94,6 +95,7 @@ export default {
     }
     function release(){
       cancel();cast=undefined;resident=[];objects=[];parked.clear();generation++;dirty=true;commit=''
+      moving.clear();rolling.clear()
       geometry.clear();localGeometry.clear();parking.clear();fleetRows=undefined
       cache?.map.dispose();cache=undefined;contacts=undefined;segments=[];u.probeDoorCount.value=0
       u.ambientSoil.value?.dispose();u.ambientSoil.value=u.ambientMap.value=null
@@ -211,16 +213,24 @@ export default {
             // Direct probe rays reach beyond the baked page. Rebuild
             // their index whenever the fleet publishes a new placement.
             if(fleetRows!==fleet?.parked){fleetRows=fleet?.parked;cast=undefined}
-            parked.clear()
+            parked.clear();moving.clear();rolling.clear()
+            // The parking list also contains unattended cars that physics
+            // has woken. Keep their current wheel contacts and direct rays,
+            // but add them back to the broad field only when they settle.
+            if(fleet)ctx.physics?.bodies?.cars?.movingParked(moving)
             parking.begin(X,Z,undefined)
             if(fleet)for(let i=0;i<fleet.parked.length;i++){
               const count=fleet.parked[i]
               if(!count)continue
+              let skip:Set<number>|undefined
+              if(moving.size)for(let j=0;j<count;j++)
+                if(moving.has(fleet.receivers[i][j]))(skip??=new Set()).add(j)
               if(fleet.group.visible)for(let part=0;part<2;part++){
                 const m=part?fleet.panes[i]:fleet.bins[i]
                 if(m&&eligible(m)&&m.visible){
                   parked.set(m,count);objects[visible++]=m
-                  parking.vehicles(m,count,X,Z,pageRadius)
+                  if(skip)rolling.set(m,skip)
+                  parking.vehicles(m,count,X,Z,pageRadius,skip)
                 }
               }
               if(!fleet.bins[i])parking.parked(i,count)
@@ -481,7 +491,7 @@ export default {
         },
         reference(point:Point,n:Point){
           check();requirePoint(point);requirePoint(n,true)
-          const field=hierarchy(collect(snapshot(resident,point,32,parked),point,32).faces)
+          const field=hierarchy(collect(snapshot(resident,point,32,parked,undefined,rolling),point,32).faces)
           const {A,P,rays}=field.trace(point,n)
           const C=contact(Math.min(field.gap(point,n),n.y>.6?separation(point,segments):.24))
           return {A,P,C,inferred:[...new Set(rays.flat().map(hit=>hit.part))]}

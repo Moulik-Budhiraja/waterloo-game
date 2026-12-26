@@ -55,13 +55,14 @@ export function geometryKey(){
     // A parked row is eligible over a much smaller distance than the
     // fleet streams. Use the same world sphere as snapshot, conservatively
     // admitting every height. Traffic occupies the tail after count.
-    vehicles(mesh:Mesh,count:number,x:number,z:number,radius:number){
+    vehicles(mesh:Mesh,count:number,x:number,z:number,radius:number,moving?:ReadonlySet<number>){
       if(!(mesh instanceof InstancedMesh)||!mesh.material.visible||mesh.material.opacity<=0)return
       const g=mesh.geometry
       mesh.updateWorldMatrix(true,false)
       if(!g.boundingSphere)g.computeBoundingSphere()
       rows.length=0
       for(let i=0;i<count;i++){
+        if(moving?.has(i))continue
         mesh.getMatrixAt(i,instance)
         world.multiplyMatrices(mesh.matrixWorld,instance)
         if(within(mesh,x,z,radius))rows.push(i)

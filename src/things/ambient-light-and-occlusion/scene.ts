@@ -50,7 +50,8 @@ export type Packet={
 
 // Snapshot the transforms, but retain the live read-only attributes here.
 // Only the worker transport's private staging buffer crosses ownership.
-export function snapshot(objects:Mesh[],centre:Point,radius:number,parked?:Map<Mesh,number>,dynamic?:Set<Mesh>){
+export function snapshot(objects:Mesh[],centre:Point,radius:number,parked?:Map<Mesh,number>,dynamic?:Set<Mesh>,
+  moving?:ReadonlyMap<Mesh,ReadonlySet<number>>){
   const packets:Packet[]=[]
   const area=new T.Box3().setFromCenterAndSize(new T.Vector3().copy(centre),new T.Vector3(radius*2,Math.max(80,radius*2),radius*2))
   const sphere=new T.Sphere(),matrix=new T.Matrix4(),instance=new T.Matrix4(),tint=new T.Color()
@@ -64,7 +65,9 @@ export function snapshot(objects:Mesh[],centre:Point,radius:number,parked?:Map<M
     if(kind==='fields'&&g.boundingBox&&!area.intersectsBox(g.boundingBox))continue
     const family=surfaceAt({object:mesh}).family
     const mask=coverage(m)
+    const skip=moving?.get(mesh)
     for(let index=0;index<(mesh instanceof T.InstancedMesh?(parked?.get(mesh)??mesh.count):1);index++){
+      if(skip?.has(index))continue
       matrix.copy(mesh.matrixWorld);tint.copy(m.color)
       if(mesh instanceof T.InstancedMesh){
         mesh.getMatrixAt(index,instance)

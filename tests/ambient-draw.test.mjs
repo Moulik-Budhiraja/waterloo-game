@@ -10,6 +10,7 @@ import {graphics} from '../src/things/material-library/bridge.ts'
 import {tracked,explicit} from '../src/things/material-library/world.ts'
 import {roles} from '../src/things/surface-weather-layer/shader.ts'
 import {fleets} from '../src/things/surface-weather-layer/vehicles.ts'
+import {Cars} from '../src/things/physics-and-ragdoll/cars.ts'
 import {control} from '../src/things/performance-budget/index.ts'
 
 function page(x=-48,z=-48){
@@ -57,7 +58,7 @@ test('moving feet, paws and wheels preserve packed row contents, upload ranges a
 
 // Exercise the live draw owner and its real discovery, invalidation and
 // cleanup paths. Only the detached worker, canvas and GL driver are stubs.
-function setup(t){
+function setup(t,physics={}){
   const restore=[],batches=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(),city={}
   const globals={window:{__take:{seed:1}},location:{hostname:'localhost',search:'?qa'},
     document:{createElement:()=>({getContext:()=>({drawImage(){},scale(){},translate(){},
@@ -83,7 +84,7 @@ function setup(t){
     getRenderTarget:()=>target,setRenderTarget:t=>assert.equal(t,target),getContext:()=>({isContextLost:()=>false})}
   graphics.set(gfx,{renderer,camera})
   const ground={surfaces:{revision:1}},player={x:0,y:0,z:0},lens={localContacts:false,enabled:true}
-  ambient.setup({gfx,city,ground,player,scene,rooms:{},signal:new AbortController().signal,
+  ambient.setup({gfx,city,ground,player,scene,physics,rooms:{},signal:new AbortController().signal,
     get:k=>k==='time-of-day-lighting'?{current:()=>light}:{subscribe:()=>()=>{}},
     onCleanup:free=>restore.push(free)})
   const render=(run=()=>{},world=scene)=>views.get(city)(world,lens,camera,run)
@@ -224,6 +225,40 @@ test('the parked fleet only invalidates lighting when the local rows change',asy
   await check(9,2)
   body.setColorAt(1,b)
   await check(10,2)
+})
+
+test('an unattended car settling on its springs keeps four contacts without restarting the broad field',async t=>{
+  const cars=Object.create(Cars.prototype)
+  const car={matrix:new T.Matrix4()},b={moving:false,suspended:false}
+  cars.rows=new Map([[car,{parked:true,car,b}]])
+  const {scene,ground,batches,render,qa}=setup(t,{bodies:{cars}})
+  const group=new T.Group(),part=()=>new T.InstancedMesh(new T.BoxGeometry(2,2,4),new T.MeshLambertMaterial(),2)
+  const body=part(),glass=part()
+  body.geometry.userData.contactAxle={axle:1.4,moving:false}
+  glass.instanceMatrix=body.instanceMatrix
+  const other=new T.Matrix4().makeTranslation(-6,0,0)
+  body.setMatrixAt(1,other)
+  group.add(body,glass)
+  scene.add(group)
+  fleets.set(ground,{group,bins:[body],panes:[glass],receivers:[[car.matrix,other]],parked:[2]})
+  const draw=async x=>{
+    body.setMatrixAt(0,car.matrix.makeTranslation(x,0,0))
+    body.instanceMatrix.needsUpdate=true
+    render()
+    await qa.ready('applied')
+    assert.equal(qa.observe().segments,8)
+    return batches.at(-1).map(p=>p.transform[12])
+  }
+  assert.deepEqual(await draw(2),[2,-6,2,-6])
+  b.moving=true
+  for(let i=1;i<=55;i++)assert.deepEqual(await draw(2+i/5000),[-6,-6])
+  assert.equal(batches.length,2)
+  b.moving=false
+  assert.deepEqual(await draw(2.125),[2.125,-6,2.125,-6])
+  assert.equal(batches.length,3)
+  b.moving=true;b.suspended=true
+  assert.deepEqual(await draw(3),[3,-6,3,-6])
+  assert.equal(batches.length,4)
 })
 
 test('shared material hooks, local contacts, nested views and paired control survive cleanup and context loss',async t=>{

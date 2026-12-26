@@ -69,6 +69,12 @@ export class Cars{
   }
   fixture(){this.trial=true}
   owns(car:Car){return this.rows.has(car)}
+  // An unattended chassis can still be rolling or settling on its springs.
+  // Motors uses the matrix as the shared identity of body and glass.
+  movingParked(out:Set<Car['matrix']>){
+    for(const {car,b,parked} of this.rows.values())
+      if(parked&&b.moving&&!b.suspended)out.add(car.matrix)
+  }
   handle(car:Car){return this.rows.get(car)?.b.handle}
   wheels(car:Car){
     return freeze((this.rows.get(car)?.wheels??[]).map(w=>({
