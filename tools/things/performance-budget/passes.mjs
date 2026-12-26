@@ -33,6 +33,14 @@ export async function frames({page,c},mode){
    }
    window.pair?.before(0)
    await sampleBoundary({tick:0,views:[]})
+   if(mode==='fixture'){
+     // The first presentation at this boundary settles the exposure
+     // meter. Compare two repeats of the same pose so its one-time draw
+     // doesn't mask one of the injected calls. Keep it in all real runs.
+     const seed=__take.seed
+     walk.render()
+     __take.seed=seed
+   }
    meter?.begin()
    draw(0)
    if(mode==='fixture'){
