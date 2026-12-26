@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {describe} from '../material-library/catalog.ts'
 import type {Species} from './species.ts'
 
-export type Figure={r:Species,x:number,y:number,z:number,yaw:number,state:string,sector?:number}
+export type Figure={r:Species,x:number,y:number,z:number,yaw:number,state:string,hidden?:boolean,sector?:number}
 async function geometry(){
  const {scene}=await new GLTFLoader().loadAsync('/assets/things/animal-behaviour-framework/gauge.glb')
  scene.updateMatrixWorld()

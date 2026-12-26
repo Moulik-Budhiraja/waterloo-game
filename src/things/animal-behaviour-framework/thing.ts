@@ -10,13 +10,19 @@ import {catalogue,decide,flight,footsteps,hearing,normal,nerves,sense,pressure,t
 import {gauges,type Figure} from './gauge.ts'
 import {Vector3,type BufferGeometry} from 'three'
 
+import {Escape,type Refuge} from './escape.ts'
+import {terrain,crossing,type Panel,type Provider} from './habitat.ts'
 type Point=[number,number,number]
 type Options={id?:string,state?:string,night?:number,sight?:boolean,wariness?:number,memory?:number,seed?:number,pathDistance?:number,level?:number}
-type Animal=Figure & {id:string,options:Options,ready:boolean,until:number,waryUntil:number,next:number,target?:string,history:object[],sound?:number}
+type Body={ready:Promise<unknown>,read():{position:readonly number[],yaw:number}|null,
+ move(v:Point,yaw:number):unknown,play(action:string):unknown,release():void}
+type Animal=Figure & {body?:Body,escape:Escape,id:string,options:Options,ready:boolean,until:number,waryUntil:number,next:number,target?:string,history:object[],sound?:number}
 type Source=Partial<Presence>&{looking?:boolean,yaw?:number}
 const world='waterloo',revision=0
 export const labs=new WeakMap<object,ReturnType<typeof controls>>()
 function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType<typeof catalogue>){
+ const nearby=new Set<Provider<Presence>>()
+ const walls:Panel[]=[],occupied=new Set<string>(),refuges=new Set<Provider<Refuge>>()
  const ground=ctx.get<GroundMaterials>('ground-material-behaviour')
  const figures=gauges(ctx.scene),animals=new Map<string,Animal>(),providers=new Map<string,()=>Presence>()
  const overrides=new Map<string,number>(),delays=new Map<string,'late'|'fail'>(),held=new Map<string,()=>void>()
@@ -31,6 +37,7 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
   return {...scene,light:light!==undefined?()=>light!:sun!==undefined?()=>Math.max(0,Math.min(1,(sun!+6)/16)):scene.light,
    hits(a,b){
     const hits=scene.hits(a,b)
+    for(const w of walls)if(crossing(w,a,b))hits.push({kind:'wall',id:'box'})
     if(panel){
      const {kind,axis,at}=panel
      if(at===undefined||(a[axis]-at)*(b[axis]-at)<0)hits.push({kind,id:'qa'})
@@ -38,8 +45,8 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
     return hits
    }}
  })
- const active=()=>panel||light!==undefined||sun!==undefined?test:live
- function draw(){if(base)figures.draw([...animals.values()].filter(a=>a.ready),base)}
+ const active=()=>walls.length||panel||light!==undefined||sun!==undefined?test:live
+ function draw(){if(base)figures.draw([...animals.values()].filter(a=>a.ready&&!a.hidden&&!a.body),base)}
  function pose(a:Animal):Pose{
   const {x,y,z,yaw,r,options}=a
   return {x,y,z,yaw,world,revision,eye:{x,y:y+.88*r.height,z},level:options.level,
@@ -61,7 +68,10 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
  }
  function player(){
   const p=ctx.player,v=ctx.camera.getWorldDirection(new Vector3())
-  const speed=Math.hypot(p.vx,p.vz)
+  const drive=ctx.city.drive
+  if(drive.car)return source('player','car',drive.car.x,drive.car.z,{y:drive.car.y,speed:Math.abs(drive.speed),yaw:drive.car.a+(drive.speed<0?Math.PI:0)})
+  // On an incline the controller splits ground speed across all three axes.
+  const speed=Math.hypot(p.vx,p.vz,p.grounded?p.vy:0)
   const feel=ground.at({x:p.x,y:p.y,z:p.z,room:ctx.rooms.active})
   const onPath=!!ctx.rooms.active||['asphalt','concrete','pavers','stoneDust'].includes(feel.kind)
   return source('player','adult',p.x,p.z,{y:p.y,speed,onPath,R:p.grounded?footsteps(speed)*feel.loudness:0,yaw:Math.atan2(-v.x,-v.z)})
@@ -87,12 +97,12 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
   const miss=p.miss??(cosine<0?Infinity:d*Math.sqrt(Math.max(0,1-cosine*cosine)))
   const wary=a.options.wariness??overrides.get('wariness')??nerves(normal(a.options.seed??seed))
   const distances=flight(a.r,{...p,gaze,miss,pathDistance:a.options.pathDistance??p.pathDistance,
-   wariness:wary*(now<a.waryUntil?2:1),memory:a.options.memory??overrides.get('memory')})
-  return {...result,...distances,d,id:p.id,x:dx,z:dz}
+   wariness:wary*(now<a.waryUntil?2:1),memory:a.options.memory??overrides.get('memory')??a.escape.memory.read(p.kind,now)})
+  return {...result,...distances,d,p,id:p.id,x:dx,z:dz}
  }
- function observe(a:Animal,samples:ReturnType<typeof sample>[]){
+ function observe(a:Animal,samples:ReturnType<typeof sample>[],advance=false){
   const visible=samples.filter(s=>s.F&&(s.seen||s.touched))
-  const {id}=pressure(visible,a.target)
+  const {id,x,z}=pressure(visible,a.target)
   const chosen=visible.find(s=>s.id===id)
   a.target=id
   const scent=samples.find(s=>s.F&&s.scent)?.scent
@@ -108,11 +118,16 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
    stand:['display','charge','strike','standoff'].includes(state??''),follow:['follow','come','stay'].includes(state??''),
    hunt:['stalk','rush','pounce'].includes(state??''),alert:now<a.until,flight:!!chosen&&chosen.canFlee&&chosen.d<=chosen.F,sound:a.sound})
   a.sound=undefined
-  a.state=a.options.state??(decision.act==='routine'?'calm':decision.act==='flight'?'flee':decision.act)
+  if(advance&&!['disabled','claimed','stand'].includes(decision.act)){
+   const rows=visible.map(v=>({...v,...v.p,F:v.F,A:v.A}))
+   a.escape.observe(rows,rows.find(v=>v.id===id),Math.atan2(z,x),now,overrides.get('reaction')??(.1+.1*a.escape.env.random()))
+  }
+  if(a.escape.phase==='idle'&&!['feed','calm'].includes(a.state))a.state=a.options.state??(decision.act==='routine'?'calm':decision.act)
+  if(a.escape.phase==='idle'&&a.sector!==undefined&&!a.escape.ignored)a.state='alert'
   const {d,F,A}=chosen??{d:Infinity,F:0,A:0}
   a.history.push(Object.freeze({time:now,d,F,A,P:0,cause,state:a.state,sector:a.sector,...decision}))
   if(a.history.length>2048)a.history.shift()
-  a.next=now+(full||samples.some(v=>v.d<=1.5*v.A)?.1:.5)
+  a.next=now+(full||a.escape.phase==='alert'||samples.some(v=>v.d<=1.5*v.A)?.1:.5)
  }
  function sound(e:Readonly<Event>){
   if(!enabled||!e.sound)return
@@ -128,25 +143,39 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
  let unsubscribe=live.onEvent(sound)
  function reset(value=73){
   for(const resume of held.values())resume()
-  held.clear();delays.clear();animals.clear();providers.clear();overrides.clear();figures.clear()
-  seed=value;count=now=elapsed=probes=0;air=allowed=panel=light=sun=undefined;full=false
+  for(const a of animals.values())a.body?.release()
+  nearby.clear();held.clear();delays.clear();animals.clear();providers.clear();overrides.clear();figures.clear()
+  walls.length=0;occupied.clear();refuges.clear();seed=value;count=now=elapsed=probes=0;air=allowed=panel=light=sun=undefined;full=false
   providers.set('player',player)
  }
  reset()
- function spawn(kind:string,x:number,z:number,yaw:number,options:Options={}){
+ function spawn(kind:string,x:number,z:number,yaw:number,options:Options={},body?:Body){
   const r=registry.species(kind),id=options.id??kind+'-'+ ++count
   if(!enabled||!r||animals.has(id)||animals.size>=120)throw Error('Unavailable animal '+id)
-  const a:Animal={id,r,x,y:floor(x,z),z,yaw,state:'loading',options:{seed:seed+animals.size,pathDistance:pathEdge(x,z),...options},ready:false,history:[],until:0,waryUntil:0,next:0}
+  const a:Animal={escape:null!,body,id,r,x,y:floor(x,z),z,yaw,state:'loading',options:{seed:seed+animals.size,pathDistance:pathEdge(x,z),...options},ready:false,history:[],until:0,waryUntil:0,next:0}
+  let n=a.options.seed!
+  a.escape=new Escape(a,{...terrain(ctx,a,walls,occupied,refuges),feel:()=>ground.at(a),
+   random(){n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296},
+   event(type,extra){
+    const t=a.escape.target
+    const e=Object.freeze({type,id,species:kind,x:a.x,y:a.y,z:a.z,time:type==='flee'?a.escape.since:now,
+     cause:t?.id,d:t?.d,F:t?.F,A:t?.A,P:type==='cornered'&&r.stands.includes('cornered')?100:0,state:a.state,...extra})
+    if(type==="load"||type==="alert"||type==="hide")body?.play(type)
+    a.history.push(e)
+    for(const fn of listeners)fn(e)
+   }})
   animals.set(id,a)
-  const release=()=>{if(animals.get(id)===a){animals.delete(id);held.get(id)?.();held.delete(id);draw()}}
+  const release=()=>{if(animals.get(id)===a){animals.delete(id);body?.release();held.get(id)?.();held.delete(id);draw()}}
   const ready=(async()=>{
    try{
-    const model=await figures.load()
+    const model=body?undefined:await figures.load()
+    if(body)await body.ready
     if(animals.get(id)!==a)return false
     if(delays.get(id)==='late')await new Promise<void>(resolve=>held.set(id,resolve))
     if(animals.get(id)!==a)return false
     if(delays.get(id)==='fail')throw Error('Body failed')
-    base=model;a.ready=true;a.state=options.state??'calm';draw();return true
+    if(model)base=model
+    a.ready=true;a.state=options.state??'calm';draw();return true
    }catch{
     if(animals.get(id)===a){
      release()
@@ -155,15 +184,31 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
     return false
    }
   })()
-  return {id,ready,release,read:()=>animals.get(id)===a?Object.freeze({id,x,y:a.y,z,state:a.state,sector:a.sector}):null}
+  return {id,ready,release,read:()=>animals.get(id)===a?Object.freeze({id,x:a.x,y:a.y,z:a.z,phase:a.escape.phase,speed:a.escape.speed,state:a.state,sector:a.sector}):null}
  }
  function update(dt:number){
   if(!enabled||!animals.size)return
   const start=performance.now()
-  now+=Math.min(4/30,dt);probes=0
+  const steps=Math.max(1,Math.min(4,Math.ceil(dt*30)))
+  dt=Math.min(dt/steps,1/30);probes=0
+  for(let i=0;i<steps;i++){
+  now+=dt
   const sources=[...providers].filter(([id])=>!allowed||allowed.has(id)).map(([,read])=>read())
-  for(const a of animals.values())if(a.ready&&now+1e-8>=a.next&&probes+2*sources.length<=16)
-   observe(a,sources.map(p=>sample(a,p)))
+  for(const a of [...animals.values()].sort((a,b)=>a.next-b.next)){
+   if(!a.ready)continue
+   const actual=a.body?.read()
+   if(actual)[a.x,a.y,a.z,a.yaw]=[...actual.position,actual.yaw] as [number,number,number,number]
+   if(now+1e-8>=a.next&&probes<=14){
+    const local=[...sources]
+    for(const provider of nearby)for(const p of provider.near(a.x,a.z,60))if(!allowed||allowed.has(p.id))local.push(p)
+    const d=(p:Presence)=>Math.hypot(p.x-a.x,p.z-a.z)
+    observe(a,local.sort((p,q)=>d(p)-d(q)).slice(0,Math.floor((16-probes)/2)).map(p=>sample(a,p)),true)
+   }
+   const {x,y,z}=a
+   a.escape.tick(now,dt)
+   if(a.body&&dt)a.body.move([(a.x-x)/dt,(a.y-y)/dt,(a.z-z)/dt],a.yaw)
+  }
+  }
   draw();elapsed=performance.now()-start
  }
  function enable(on:boolean){
@@ -173,7 +218,18 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
   else{unsubscribe();reset()}
  }
  return {update,dispose(){enable(false);listeners.clear();test.stop();figures.dispose()},api:{
-  reset,spawn,threat,enable,only(ids:string[]){allowed=new Set(ids)},
+  reset,spawn,threat,enable,step:update,
+  presence(p:Provider<Presence>){nearby.add(p);return ()=>nearby.delete(p)},
+  bind({id,species,pose,body,seed}:{id:string,species:string,pose:{x:number,z:number,yaw:number},body:Body,seed:number}){
+   return spawn(species,pose.x,pose.z,pose.yaw,{id,seed},body)
+  },
+  refuge(p:Provider<Refuge>){refuges.add(p);return ()=>refuges.delete(p)},
+  taken(id:string,on=true){if(on)occupied.add(id);else occupied.delete(id)},
+  wall(axis:'x'|'z',at:number,lo:number,hi:number){walls.push({axis,at,lo,hi})},
+  memory(id:string,kind:string){return animals.get(id)?.escape.memory.read(kind,now)},
+  feed(id:string){animals.get(id)?.escape.memory.change('adult',now,.81)},
+  hit(id:string,kind:string){animals.get(id)?.escape.memory.change(kind,now,1.25)},
+  only(ids:string[]){allowed=new Set(ids)},
   wind(speed:number,dx:number,dz:number){const f=speed/(Math.hypot(dx,dz)||1);air=[dx*f,dz*f]},
   sun(value?:number){sun=value},light(value?:number){light=value},
   panel(kind?:Layer['kind']|'pane',axis:'x'|'z'='z',at?:number){panel=kind?{kind:kind==='pane'?'clear':kind,axis,at}:undefined},
@@ -195,13 +251,15 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
  }}
 }
 export default {
- id:'animal-behaviour-framework',requires:['perception','wind-field','ground-material-behaviour'],
+ id:'animal-behaviour-framework',requires:['navigation','perception','wind-field','ground-material-behaviour'],
  setup(ctx){
   const registry=catalogue(),service={...registry,decide,sense,flight}
   const live=ctx.get<Perception>('perception')
-  if(!['localhost','127.0.0.1'].includes(location.hostname)||!new URLSearchParams(location.search).has('qa'))return {service}
+  const qa=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   const lab=controls(ctx,live,ctx.get<WindField>('wind-field'),registry)
-  labs.set(ctx.city,lab)
+  if(qa)labs.set(ctx.city,lab)
+  const {bind:spawn,presence,refuge,subscribe,feed,hit}=lab.api
+  Object.assign(service,{spawn,presence,refuge,subscribe,feed,hit})
   ctx.onCleanup(()=>{lab.dispose();labs.delete(ctx.city)})
   return {service,update:frame=>lab.update(frame.dt)}
  }
