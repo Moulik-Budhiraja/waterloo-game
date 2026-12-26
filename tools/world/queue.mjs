@@ -127,7 +127,7 @@ export function apply(state,op,payload={},admin=false,now=Date.now(),actor){
   requireThat(allowedId(machine)&&Number.isSafeInteger(slots)&&slots>=1&&slots<=capacity,'Invalid machine or slot count')
   const running=state.tasks.filter(({lease})=>lease?.admin===admin&&(admin||(lease.actor===actor&&lease.machine===machine)))
   const free=Math.max(0,slots-running.length)
-  if(op==='offers')return offers(board(state),admin,free,payload.models)
+  if(op==='offers')return offers(board(state),admin,free,payload.models,payload.astraProvider)
   requireThat(!state.world||payload.protocol===1,'Update the Waterloo Walk helper from GitHub before claiming work',409)
   if(!free)return []
   const {byId}=graph(state.tasks)

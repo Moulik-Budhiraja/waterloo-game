@@ -111,6 +111,46 @@ test('T3 offers fill free slots, respect pools, and only unlock a completed join
  for(const job of take(s))done(s,job)
  assert.deepEqual(offer().map(t=>t.id),['join'])
 })
+test('Pi is an opt-in Astra target, not a new model or a different queue',()=>{
+ const s=fresh(),worker='guest'
+ add(s,task('build-bench',[],{role:'build'}),task('spec-gym',[],{role:'plan',models:['astra','opus']}),
+  task('other',[],{model:'fable'}),task('private',[],{pool:'host'}))
+ const list=opts=>apply(s,'offers',{worker,...opts},false)
+ const defaults=list()
+ assert.deepEqual(list({astraProvider:'codex'}),defaults)
+ assert.deepEqual(defaults[0].target,{providerInstanceId:'codex',model:'gpt-6.3-astra',options:{reasoningEffort:'medium'}})
+ const pi={astraProvider:'pi'}
+ const target=thinking=>({providerInstanceId:'pi',model:'openai-codex/gpt-6.3-astra',options:{thinking}})
+ assert.deepEqual(list(pi),[{id:'build-bench',target:target('medium')},{id:'spec-gym',target:target('high')},defaults[2]])
+ assert.deepEqual(list({...pi,models:['opus']}),list({models:['opus']}))
+ assert.deepEqual(list(),defaults)
+ for(const astraProvider of ['unknown',null,{}])assert.throws(()=>list({astraProvider}),{status:400})
+ const [job]=apply(s,'claim',{worker,id:'build-bench',models:['astra']},false)
+ assert.equal(job.model,'astra')
+ assert.equal(job.effort,'medium')
+ assert.deepEqual(list({...pi,slots:1}),[])
+})
+test('the signed helper requests Pi explicitly and refuses a legacy Codex reply',t=>{
+ const {file}=identity(t)
+ const s=fresh()
+ add(s,task('build-bench',[],{role:'build'}))
+ const run=(preference,legacy=false)=>{
+  const reply=apply(s,'offers',{worker:'guest',astraProvider:legacy?undefined:preference},false)
+  const stub=`globalThis.fetch=async(url,{body})=>{
+   const payload=JSON.parse(body)
+   if(new URL(url).pathname!=='/v1/offers'||payload.astraProvider!==process.env.WORLD_ASTRA_PROVIDER||payload.models.join(',')!=='astra')throw Error('Unexpected offer request')
+   return Response.json(${JSON.stringify(reply)})
+  }`
+  const env={...process.env,WORLD_URL:'http://127.0.0.1:1',WORLD_SIGNING_KEY:file,WORLD_MODELS:'astra'}
+  delete env.WORLD_KEY_FILE
+  delete env.WORLD_ASTRA_PROVIDER
+  if(preference)env.WORLD_ASTRA_PROVIDER=preference
+  return JSON.parse(execFileSync(process.execPath,['--import','data:text/javascript,'+encodeURIComponent(stub),'tools/world/cli.mjs','work'],{env,encoding:'utf8',stdio:'pipe'}))
+ }
+ assert.equal(run()[0].target.providerInstanceId,'codex')
+ assert.equal(run('pi')[0].target.providerInstanceId,'pi')
+ assert.throws(()=>run('pi',true),/Board returned Codex/)
+})
 test('the reserve prioritizes real repairs, bounds planning and never repeats a task',async()=>{
  const {reserve}=await import('../tools/world/frontier.mjs')
  const place={name:'Campus',x:0,z:0}

@@ -168,7 +168,14 @@ async function main(){
   remove(job)
   return print(result)
  }
- case 'work':return print(await call('offers',{...await device(),models:process.env.WORLD_MODELS?models:undefined}))
+ case 'work':{
+  const astraProvider=process.env.WORLD_ASTRA_PROVIDER
+  if(astraProvider!==undefined&&!['codex','pi'].includes(astraProvider))throw Error('WORLD_ASTRA_PROVIDER must be codex or pi')
+  const jobs=await call('offers',{...await device(),models:process.env.WORLD_MODELS?models:undefined,astraProvider})
+  // Older boards ignore the preference. Never silently launch the other provider.
+  if(astraProvider==='pi'&&jobs.some(job=>job.target.providerInstanceId==='codex'))throw Error('Board returned Codex instead of the requested Pi Astra target. Update the board before dispatching.')
+  return print(jobs)
+ }
  case 'add':return print(await call(op,{tasks:JSON.parse(readFileSync(0,'utf8'))}))
  case 'depends':return print(await call(op,{id:args[0],deps:args.slice(1)}))
  case 'audit':case 'inspect':return print(await call(op,{id:args[0]}))

@@ -71,11 +71,18 @@ function dispatch(tasks,ready,count,repairTurn){
  }
  return result
 }
-export function offers({tasks,hostLimit,repairTurn=0},host=false,available=host?hostLimit:tasks.length,models){
+// Provider selection only changes how an eligible board model is launched in T3.
+function target(role,model,astraProvider){
+ const level=effort(role,model)
+ if(model!=='astra')return {providerInstanceId:'claudeAgent',model:model==='fable'?'claude-fable-5-2':'claude-opus-5-6',options:{effort:level}}
+ const id='gpt-6.3-astra'
+ return astraProvider==='pi'
+  ?{providerInstanceId:'pi',model:'openai-codex/'+id,options:{thinking:level}}
+  :{providerInstanceId:'codex',model:id,options:{reasoningEffort:level}}
+}
+export function offers({tasks,hostLimit,repairTurn=0},host=false,available=host?hostLimit:tasks.length,models,astraProvider='codex'){
+ if(!['codex','pi'].includes(astraProvider))throw Object.assign(Error('Invalid Astra provider: expected codex or pi'),{status:400})
  const ready=tasks.filter(t=>t.ready&&t.pool!==(host?'community':'host')&&['astra','opus','fable'].includes(pick(t,models)))
  const selected=host?dispatch(tasks,ready,available,repairTurn):ready.slice(0,available)
- return selected.map(t=>[t.id,t.role,pick(t,models)]).map(([id,role,model])=>({
-   id,target:model==='astra'?{providerInstanceId:'codex',model:'gpt-6.3-astra',options:{reasoningEffort:effort(role,model)}}
-    :{providerInstanceId:'claudeAgent',model:model==='fable'?'claude-fable-5-2':'claude-opus-5-6',options:{effort:effort(role,model)}}
-  }))
+ return selected.map(t=>({id:t.id,target:target(t.role,pick(t,models),astraProvider)}))
 }
