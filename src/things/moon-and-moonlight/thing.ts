@@ -4,9 +4,10 @@ import {graphics} from '../material-library/bridge.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {bindSkyView,skyQA} from '../sky-and-atmosphere/thing.ts'
 import type {TimeOfDayLighting} from '../time-of-day-lighting/index.ts'
+import {lightingScenes} from '../time-of-day-lighting/thing.ts'
 import type {Ephemeris} from '../sun-moon-ephemeris/index.ts'
 import {views} from '../sun-moon-ephemeris/live.ts'
-import {lifetime,publication,reader,type MoonAndMoonlight,type MoonSample} from './index.ts'
+import {lifetime,publication,reader,viewLight,type MoonAndMoonlight,type MoonSample} from './index.ts'
 import {controls} from './qa.ts'
 
 export const moonQA=new WeakMap<object,ReturnType<typeof controls>>()
@@ -17,6 +18,7 @@ export default {
     if(!bridge||!view)return {}
     const orbit=ctx.get<Ephemeris>('sun-moon-ephemeris')
     const lighting=ctx.get<TimeOfDayLighting>('time-of-day-lighting')
+    const scene=lightingScenes.get(ctx.city)
     const {air}=gfx,u=air.lunar,life=lifetime(),canvas=bridge.renderer.domElement
     let active=false,replacement=false,sample:MoonSample|undefined,warned=-1
     function guard(){
@@ -42,13 +44,8 @@ export default {
           replacement=clouds
           if(!frame)return
           try{
-            if(frame.instant!==view!.weather.projection!()||frame.revision!==lighting.current().environmentRevision)
-              throw Error('Stale lunar frame')
-            const main=lighting.current()
-            if(main.providers.lunar==='invalid')return
-            const here=main.point
-            const light=p.x===here.x&&p.y===here.y&&p.z===here.z?main:lighting.at(p)
-            if(light.instant!==frame.instant||light.skyGeneration!==frame.generation)throw Error('Stale lunar lighting')
+            const light=viewLight(lighting,scene?.lighting?.flight(),frame,p,view!.weather.projection!())
+            if(!light)return
             const s=publication(orbit,light,clouds)
             u.lunarRight.value.fromArray(s.right)
             u.lunarNorth.value.fromArray(s.north)

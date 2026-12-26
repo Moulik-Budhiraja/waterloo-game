@@ -33,8 +33,9 @@ export function prepareSky(gfx:object,camera:PerspectiveCamera,flight=false){
 export default {
   id:'sky-and-atmosphere',requires:['environment-state','sun-moon-ephemeris','material-library'],
   setup(ctx){
-    const bridge=graphics.get(ctx.gfx),weather=views.get(ctx.city)?.weather
-    if(!bridge||!weather)return {}
+    const bridge=graphics.get(ctx.gfx),view=views.get(ctx.city)
+    if(!bridge||!view)return {}
+    const {weather}=view
     const {renderer}=bridge
     if(bindings.has(ctx.gfx))throw Error('Duplicate atmosphere')
     const environment=ctx.get<EnvironmentState>('environment-state')
@@ -84,6 +85,7 @@ export default {
     bindings.set(ctx.gfx,{qa,draw(c,flight){
       anchor=flight||c!==ctx.camera?c.position:ctx.player
       const frame=world.service.frame(c,anchor)
+      view.sync(frame.instant,frame.revision)
       ctx.gfx.sky.position.copy(c.position)
       const active=gpu.bind(world,frame)
       current=active?frame:undefined

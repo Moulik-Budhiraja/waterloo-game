@@ -80,6 +80,11 @@ export function createView(w:Waterloo,player:Site,set:(value:Conditions,observer
         anchor=p
         if(apply()&&!p)previous()
       },
+      // A weather tick can see newly streamed roof geometry while simulation
+      // is paused. Keep the held observer, including an active flight camera.
+      sync(instant:number,revision:number){
+        if(!last||last.t!==instant||last.revision!==revision)apply()
+      },
       times:()=>last?.value??w.value,
       westOpen(){
         const city=env.current(),t=w.projection!()
@@ -98,5 +103,6 @@ export function createView(w:Waterloo,player:Site,set:(value:Conditions,observer
     return session
   }
   return {bind,weather:w,draw(p?:Site){if(binding)binding.draw(p);else set(w.value,p??player)},
+    sync(instant:number,revision:number){binding?.sync(instant,revision)},
     times:()=>binding?.times()??w.value,westOpen:()=>binding?.westOpen()??open(w.value.minute,w.value)}
 }
