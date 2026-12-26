@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "item": "alarm-and-security-hardware",
+  "model": "single",
+  "budget": "section",
+  "seed": 37,
+  "reference": "campus-bench",
+  "origin": "support",
+  "sources": [
+    {
+      "url": "https://mircom.com/wp-content/uploads/product_documents/CAT-5100_MPS-800U_Conventional_Manual_Station.pdf",
+      "date": "2026-12-26",
+      "dimensions": [
+        0.095,
+        0.145,
+        0.06
+      ]
+    }
+  ],
+  "inputs": [
+    {
+      "path": "../hardware.py",
+      "sha256": "de096e0120922f4a79780a432cb08e0dfdbd7e3cdc9ba8158a2391501d185490"
+    }
+  ],
+  "variants": [
+    {
+      "id": "standard",
+      "tint": {},
+      "outputs": [
+        "standard-l0.glb",
+        "standard-l1.glb",
+        "standard-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.095,
+        0.145,
+        0.06
+      ],
+      "eligible": true,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.095,
+        0.145,
+        0.06
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    },
+    {
+      "bounds": [
+        0.095,
+        0.145,
+        0.06
+      ],
+      "eligible": false,
+      "maxInstances": 1
+    }
+  ],
+  "parts": [
+    {
+      "id": "housing",
+      "parent": null,
+      "slots": [
+        "housing"
+      ],
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "intact": "housing",
+      "replacement": null,
+      "status": "solid",
+      "reason": "Within assembly envelope",
+      "shapes": [
+        {
+          "type": "box",
+          "id": "case",
+          "center": [
+            0,
+            0,
+            0.03
+          ],
+          "size": [
+            0.095,
+            0.145,
+            0.06
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "id": "handle",
+      "parent": "housing",
+      "slots": [
+        "handle"
+      ],
+      "pivot": [
+        0,
+        0.012,
+        0.04
+      ],
+      "mass": 0,
+      "anchor": "bolted",
+      "intact": "handle",
+      "replacement": null,
+      "status": "decorative",
+      "reason": "Within assembly envelope",
+      "shapes": []
+    }
+  ],
+  "slots": [
+    {
+      "id": "housing",
+      "source": "housing"
+    },
+    {
+      "id": "handle",
+      "source": "handle"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "mount",
+      "part": "housing",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.002,
+        0.002,
+        0.002
+      ]
+    },
+    {
+      "id": "handle",
+      "part": "handle",
+      "center": [
+        0,
+        -0.028,
+        0.06
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "size": [
+        0.002,
+        0.002,
+        0.002
+      ]
+    }
+  ],
+  "clips": [],
+  "joints": []
+}
