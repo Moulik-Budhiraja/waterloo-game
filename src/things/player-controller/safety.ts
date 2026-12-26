@@ -18,7 +18,7 @@ export function ready(s:PhysicsService,x:number,z:number,request=false){
 // Ground faces are already checked by the swept lower hemisphere, including
 // the rounded edge witness. Keep the same ramp exemption as the path sweep.
 export function obstruction(phys:Physics,s:PhysicsService,at:Vec,shape:Posture,floor?:Floor){
-  return cast(s,at,at,filter(false),shape).find(h=>!floor?.flight||!atFlight(phys,h))
+  return cast(s,at,at,filter(false),shape).find(h=>!floor?.flight&&!floor?.approach||!atFlight(phys,h))
 }
 export function inspect(phys:Physics,s:PhysicsService,at:Vec,shape:Posture,grounded:boolean,level?:number){
   const [x,y,z]=at

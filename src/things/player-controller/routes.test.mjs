@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {ground,plan,phys,data} from '../../../tests/world.mjs'
-import {Walker} from '../../physics.ts'
+import {ground,plan,phys,data,labels,where} from '../../../tests/world.mjs'
+import {SimulatedRooms,floor} from '../../../tests/routes.mjs'
+import {Physics,Walker} from '../../physics.ts'
 import {kerbs,stepTop} from '../../arts-steps.ts'
 import {Terrain} from '../../terrain.ts'
 import {Surfaces} from '../ground-surfaces/index.ts'
@@ -9,6 +10,45 @@ import {Refresh} from '../ground-surfaces/refresh.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 import {liveWorld} from '../physics-and-ragdoll/world.ts'
 import {PlayerController} from './controller.ts'
+
+test('the PSE red stair clears both runs and the landing in either direction, but not a barrier at the foot',()=>{
+  const l=where('PSE'),lower=floor(l,1),upper=floor(l,2)
+  for(const r of [lower,upper])r.body=r.m.geometry()
+  for(const [up,blocked] of [[true,false],[false,false],[true,true]]){
+    const phys=new Physics(plan),rooms=new SimulatedRooms(phys,labels),p=new Walker()
+    const r=rooms.load(l,up?1:2),start=up?-17.796:-4.45,end=up?-4.45:-17.796
+    if(blocked){
+      // An extra piece of room geometry at the first nosing exceeds the step limit.
+      r.m.box(-16.99,.16,31.154,.03,.32,1,0)
+      r.body=r.m.geometry()
+      r.lens=undefined
+    }
+    rooms.enter(r)
+    const service=phys.bodies=new PhysicsService(liveWorld({physics:phys,plan,ground,rooms,sound:{}}))
+    const controller=new PlayerController(p,phys,service,()=>{})
+    try{
+      const [x,z]=r.world(start,31.154),yaw=r.yaw+(up?-1:1)*Math.PI/2
+      p.teleport(x,r.y,z,yaw)
+      rooms.scan(p)
+      let u=start
+      for(let i=0;i<(blocked?48:210);i++){
+        controller.frame()
+        controller.collect(1/60,{forward:1,right:0,run:true,jump:false},yaw)
+        service.advance(1/60)
+        rooms.scan(p)
+        assert(p.grounded,'Lost the stair at '+u)
+        u=r.toRoom([p.x,p.z])[0]
+        if(up?u>=end:u<=end)break
+      }
+      if(blocked)assert(u>start+.25&&u< -17.27,'Barrier at '+u)
+      else{
+        assert(up?u>=end:u<=end,'Stopped at '+u+' on the way to '+end)
+        assert.equal(rooms.active.level,up?2:1)
+        assert(Math.abs(p.y-rooms.active.y)<.02)
+      }
+    }finally{controller.dispose();service.dispose()}
+  }
+})
 
 function cross(start,end,seconds){
   const p=new Walker(),[x,z]=start,yaw=Math.atan2(x-end[0],z-end[1])

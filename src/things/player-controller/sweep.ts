@@ -4,7 +4,7 @@ import type {Physics,Walker} from '../../physics.ts'
 import type {Hit,PhysicsService,Vec} from '../physics-and-ragdoll/service.ts'
 import {dot,hitTime,length,project,scale,segment,type Vector} from './drive.ts'
 import {capsule,cast,span,type Posture,type Contact} from './cast.ts'
-import {alongPlane,artsSide,filter,floorAt,pitch,roof,same,steep,stepLimit,walkable,type Floor} from './support.ts'
+import {alongPlane,artsSide,filter,floorAt,pitch,roof,same,stairEnd,steep,stepLimit,walkable,type Floor} from './support.ts'
 export {capsule,cast,height,solid,type Contact} from './cast.ts'
 export {floorAt} from './support.ts'
 
@@ -88,7 +88,7 @@ export function atFlight(phys:Physics,hit:Hit){
   if(hit.body.owner!=='world'||hit.part!=='room')return false
   const [x,y,z]=hit.point
   const run=phys.flightAt(x,z,y)
-  if(!run||!run.stair.rise)return false
+  if(!run||!run.stair.rise)return stairEnd(phys,x,y,z)||!!run&&y>=run.y-stepLimit&&y<=run.y+.01
   const h=run.stair.treads?Math.abs(run.stair.rise/run.stair.treads):stepLimit
   return h<=stepLimit&&Math.abs(y-run.y)<=h+1e-5
 }
@@ -100,7 +100,7 @@ function path(p:Walker,phys:Physics,service:PhysicsService,move:Vector,q:Floor|u
   const drop=q&&dest&&q.sole-dest.sole>stepLimit
   const endY=!dest||drop?y:dest.y
   const mask=filter(!!q?.terrain&&!!dest?.terrain)
-  const flight=q?.flight||dest?.flight
+  const flight=q?.flight||dest?.flight||q?.approach||dest?.approach
   // A triangle can give a grazing wall normal exactly at a seam. Use
   // the sphere witness for support, not a second horizontal constraint.
   const bearing=(h:Hit)=>q&&dest&&h.body.owner==='world'&&h.body.id.startsWith('terrain/')&&

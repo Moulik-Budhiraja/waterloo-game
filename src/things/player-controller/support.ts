@@ -11,7 +11,7 @@ export const walkable=(ny:number)=>ny>=Math.cos(40*Math.PI/180)-1e-12
 const up:Vec=[0,1,0],r=capsule.radius
 const ball={kind:'sphere',radius:r} as const
 export type Floor={
-  y:number,sole:number,normal:Vec,hit:Hit|null,terrain:boolean,flight:boolean,
+  y:number,sole:number,normal:Vec,hit:Hit|null,terrain:boolean,flight:boolean,approach?:boolean,
   contact?:Hit,edge?:Hit,invalid?:boolean,stone?:number
 }
 export const steep=(q:Floor)=>q.normal[1]>1e-8&&!walkable(q.normal[1])
@@ -41,6 +41,29 @@ export function artsSide(x:number,z:number){
   if(base===undefined)return
   const a=k.at(s,0),b=k.at(s,i?-1:1)
   return {d,top:k.top(s),base,n:{x:b[0]-a[0],z:b[1]-a[1]}}
+}
+
+// The first riser projects past the start of the walking ramp. The
+// capsule meets it before its centre crosses the line. At the other
+// end it meets the landing while still climbing the last tread.
+export function stairEnd(phys:Physics,x:number,y:number,z:number,approach=false){
+  const lip=.022 // 21.5 mm of trim on the front of the riser
+  for(const s of phys.stairs){
+    const rise=s.entryRiser
+    if(!rise||rise<=0||rise>stepLimit)continue
+    const upper=!approach&&y>=s.y+s.rise-stepLimit&&y<=s.y+s.rise+.011
+    if(!upper&&(y<s.y-.01||y>s.y+rise+.01))continue
+    const [u,v]=upper?s.top:s.bottom,dx=x-u,dz=z-v
+    if(Math.abs(dx)>s.width/2+r+lip||Math.abs(dz)>s.width/2+r+lip)continue
+    const length=stairLength(s),span=length-s.landing
+    if(!walkable(span/Math.hypot(span,s.rise)))continue
+    const a=(s.top[0]-s.bottom[0])/length,b=(s.top[1]-s.bottom[1])/length
+    if(Math.abs(dx*b-dz*a)>s.width/2)continue
+    const d=dx*a+dz*b
+    // During overlap the reported contact can fall just outside the face.
+    if(approach?d>=-r-lip&&d<=0:d>=(upper?0:-2*lip)&&d<=r)return true
+  }
+  return false
 }
 
 function planAt(phys:Physics,p:Walker,x:number,z:number):Floor{
@@ -108,10 +131,13 @@ function planAt(phys:Physics,p:Walker,x:number,z:number):Floor{
 // Contact with a convex edge need not put the sole on the upper level.
 export function floorAt(phys:Physics,service:PhysicsService,p:Walker,x=p.x,z=p.z):Floor{
   const q=planAt(phys,p,x,z)
+  if(!q.flight&&!p.support&&phys.stairs?.length&&stairEnd(phys,x,q.y,z,true))q.approach=true
+  const support=(h:Hit)=>h.normal[1]>1e-7&&(!q.approach||h.body.owner!=='world'||h.part!=='room'||
+    h.point[1]<=q.y+.01||!stairEnd(phys,...h.point))
   const from=p.y+.062,to=Math.max(Math.min(p.y-.001,q.y-.002),p.y-1.8)
   const local:Filter={...solid,test:(b,id)=>b.owner!=='world'||id==='room'&&!q.flight}
   const selectTop=()=>{
-    const hit=service.ray([x,from,z],[x,to,z],local).find(h=>h.normal[1]>1e-7)
+    const hit=service.ray([x,from,z],[x,to,z],local).find(support)
     if(hit&&hit.point[1]>q.sole+1e-7){
       q.sole=q.y=hit.point[1];q.normal=hit.normal;q.hit=hit
       q.terrain=q.flight=q.invalid=false;q.stone=undefined
@@ -132,7 +158,7 @@ export function floorAt(phys:Physics,service:PhysicsService,p:Walker,x=p.x,z=p.z
     return q.terrain&&b.id.startsWith('terrain/')
   }},ball)
   if(terrain&&nearby)selectTop()
-  const foot=hits.find(h=>h.normal[1]>1e-7&&(q.terrain||!h.body.id.startsWith('terrain/')||h.body.owner!=='world'))
+  const foot=hits.find(h=>support(h)&&(q.terrain||!h.body.id.startsWith('terrain/')||h.body.owner!=='world'))
   if(foot){
     const bottom=high+(low-high)*foot.fraction
     if(Math.abs(bottom-q.y)<1e-8)q.contact=foot
