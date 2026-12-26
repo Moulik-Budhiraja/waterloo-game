@@ -4,6 +4,7 @@ import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {build} from 'esbuild'
 import {chromium} from 'playwright-core'
+import {chrome} from '../capture-harness/chrome.mjs'
 import {withViewBuild} from '../../build.mjs'
 import {prime,settle,boundary,draw} from '../../../src/things/capture-harness/browser.mjs'
 import {measureWorkers} from './workers.mjs'
@@ -16,7 +17,7 @@ export async function game(out,fn){
    try{
      const [line]=await once(server.stdout,'data',{signal:AbortSignal.timeout(90000)})
      const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-     browser=await chromium.launch({channel:'chrome',headless:true,timeout:90000,args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
+     browser=await chromium.launch({...chrome(),headless:true,timeout:90000,args:['--mute-audio','--enable-gpu','--disable-accelerated-2d-canvas','--disable-gpu-rasterization',...(process.platform==='darwin'?['--use-angle=metal']:[])]})
      return await fn((c,mode,job,init)=>session(browser,url,script,c,mode,job,init),root)
    }finally{
      try{await browser?.close()}finally{

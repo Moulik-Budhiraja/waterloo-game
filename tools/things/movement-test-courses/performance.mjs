@@ -4,6 +4,7 @@ import {cpus,totalmem,platform,loadavg} from 'node:os'
 import {join} from 'node:path'
 import {writeFileSync} from 'node:fs'
 import {chromium} from 'playwright-core'
+import {chrome} from '../capture-harness/chrome.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 import {json} from './evidence.mjs'
 
@@ -67,7 +68,7 @@ export async function walking(root,out){
   try{
     const [line]=await gate(once(server.stdout,'data'))
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
-    browser=await chromium.launch({channel:'chrome',headless:true,timeout:90000,
+    browser=await chromium.launch({...chrome(),headless:true,timeout:90000,
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
     page=await browser.newPage({viewport:{width:640,height:400},deviceScaleFactor:1,timezoneId:'America/Toronto'})
     page.on('pageerror',e=>{error??=e})
