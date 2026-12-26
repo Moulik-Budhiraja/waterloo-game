@@ -11,6 +11,7 @@ import {ground,type Point,type Site} from './local.ts'
 export type World={terrain:Terrain,groups:Set<Object3D>,grass:Object3D}
 export const worlds=new WeakMap<object,World>()
 const identity=new Matrix4()
+const cloneBox=Box3.prototype.clone,cloneMatrix=Matrix4.prototype.clone,copyMatrix=Matrix4.prototype.copy
 // Keep one integer per triangle reference, shared with the drawing geometry.
 // A height bound answers most outdoor queries without touching any vertices.
 function index(mesh:Mesh,bounds:Box3){
@@ -96,9 +97,19 @@ function index(mesh:Mesh,bounds:Box3){
 type Patch={
   bounds:Box3,hit?:ReturnType<typeof index>,matrix:Matrix4,mesh:Mesh,
   position:BufferAttribute|InterleavedBufferAttribute,version:number,indices:BufferAttribute|null,order?:number,
-  poses?:BufferAttribute,instances:number,count:number,start:number,length:number,glass:boolean,seen:number
+  poses?:BufferAttribute,instances:number,count:number,start:number,length:number,glass:boolean,seen:number,owned:boolean
 }
 type Entry={node:Object3D,parent:Object3D|null,slot:number,children:number,flat:boolean,world:boolean,patch?:Patch}
+// Reset both matrices in place even if a caller edited their elements.
+// Keep the renderer dirty flag and preserve the order of Matrix4.copy.
+function reset(m:Matrix4){
+  if(Matrix4.prototype.copy!==copyMatrix){Matrix4.prototype.copy.call(m,identity);return}
+  const e=m.elements
+  e[0]=1;e[1]=0;e[2]=0;e[3]=0
+  e[4]=0;e[5]=1;e[6]=0;e[7]=0
+  e[8]=0;e[9]=0;e[10]=1;e[11]=0
+  e[12]=0;e[13]=0;e[14]=0;e[15]=1
+}
 function plain(node:Object3D){
   return node.updateWorldMatrix===Object3D.prototype.updateWorldMatrix&&node.updateMatrix===Object3D.prototype.updateMatrix&&
     node.traverse===Object3D.prototype.traverse&&node.matrix.compose===Matrix4.prototype.compose&&
@@ -112,6 +123,7 @@ function untransformed(node:Object3D){
 }
 export function roofs(groups:Set<Object3D>,ignore?:Object3D){
   const meshes=new Map<Mesh,Patch>(),regions=new Grid<Patch>(32)
+  let spareBounds:Box3|undefined,spareMatrix:Matrix4|undefined
   let revision=0,cycle=0,seen=0,rebuild=false
   const d=96/448
   const offsets=[-d,d]
@@ -140,20 +152,43 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     source.computeBoundingBox()
     // A swinging door usually stays in the same broad-phase cells. Replace
     // its bounds and triangle index without re-inserting every city mesh.
-    const bounds=source.boundingBox!.clone().applyMatrix4(m.matrixWorld)
+    // Only recycle our own copies. A custom clone can return a shared
+    // object or run a hook, so always invoke it and keep its result separate.
+    const box=source.boundingBox!
+    const owned=box.constructor===Box3&&box.clone===cloneBox&&m.matrixWorld.clone===cloneMatrix&&Matrix4.prototype.copy===copyMatrix
+    const oldBox=owned&&spareBounds,oldMatrix=owned&&spareMatrix
+    if(owned){spareBounds=undefined;spareMatrix=undefined}
+    const bounds=(oldBox?oldBox.copy(box):box.clone()).applyMatrix4(m.matrixWorld)
     if(!p||cell(p.bounds.min.x-d)!==cell(bounds.min.x-d)||cell(p.bounds.min.z-d)!==cell(bounds.min.z-d)||
       cell(p.bounds.max.x+d)!==cell(bounds.max.x+d)||cell(p.bounds.max.z+d)!==cell(bounds.max.z+d))rebuild=true
-    const next={mesh:m,bounds,matrix:m.matrixWorld.clone(),hit:undefined,
-      position,version,indices:g.index,order:sourceVersion(g.index),poses,instances,count,glass,
-      start:g.drawRange.start,length:g.drawRange.count,seen:cycle}
-    if(p)Object.assign(p,next)
-    else meshes.set(m,next)
+    const matrix=oldMatrix?oldMatrix.copy(m.matrixWorld):m.matrixWorld.clone()
+    const indices=g.index,order=sourceVersion(g.index),start=g.drawRange.start,length=g.drawRange.count
+    if(p){
+      if(p.owned){spareBounds=p.bounds;spareMatrix=p.matrix}
+      p.bounds=bounds;p.matrix=matrix
+      p.owned=owned;p.hit=undefined
+      p.position=position;p.version=version;p.indices=indices;p.order=order
+      p.poses=poses;p.instances=instances;p.count=count;p.glass=glass
+      p.start=start;p.length=length;p.seen=cycle
+    }else meshes.set(m,{mesh:m,bounds,matrix,owned,hit:undefined,
+      position,version,indices,order,poses,instances,count,glass,start,length,seen:cycle})
     revision++
   }
   // Repeated projections usually see the same terrain and building batches.
   // Verify membership, order, transforms and every drawing input before
   // reusing the survey. Custom scene graph hooks retain Three's traversal.
   let roots:Object3D[]=[],entries:Entry[]=[],ready=false
+  // Most entries are world-space batches. Check them separately from
+  // roots and animated models, and hand a changed pose to Three immediately.
+  function worldSpace(row:Entry,node:Object3D){
+    if(node.parent!==row.parent||node.children.length!==row.children||row.parent!.children[row.slot]!==node||
+      !plain(node))return false
+    if(untransformed(node)){
+      reset(node.matrix);reset(node.matrixWorld)
+      node.matrixWorldNeedsUpdate=true
+    }else row.flat=false
+    return true
+  }
   function stable(){
     if(!ready||groups.size!==roots.length)return false
     let i=0
@@ -161,31 +196,27 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
       if(root!==roots[i++]||!plain(root))return false
       for(let p=root.parent;p;p=p.parent)if(!plain(p))return false
     }
-    let changed:Mesh[]|undefined
+    let first:Mesh|undefined,changed:Mesh[]|undefined
     for(let j=0;j<entries.length;j++){
-      const row=entries[j],{node,parent,slot,children,world,patch}=row
-      if(node.parent!==parent||node.children.length!==children||slot>=0&&parent!.children[slot]!==node||!plain(node))return false
-      if(row.flat&&untransformed(node)){
-        // A world-space batch with its default pose under an identity parent
-        // still needs both matrices reset and the usual renderer dirty flag.
-        Matrix4.prototype.copy.call(node.matrix,identity)
-        Matrix4.prototype.copy.call(node.matrixWorld,identity)
-        node.matrixWorldNeedsUpdate=true
-      }else{
-        row.flat=false
-        node.updateWorldMatrix(slot<0,false)
-        if(children&&node.matrixWorld.equals(identity)!==world)return false
+      const row=entries[j],node=row.node,patch=row.patch
+      if(row.flat){
+        if(!worldSpace(row,node))return false
+      }else if(node.parent!==row.parent||node.children.length!==row.children||
+        row.slot>=0&&row.parent!.children[row.slot]!==node||!plain(node))return false
+      if(!row.flat){
+        node.updateWorldMatrix(row.slot<0,false)
+        if(row.children&&node.matrixWorld.equals(identity)!==row.world)return false
       }
       if(node instanceof Mesh&&node!==ignore&&node.geometry.attributes.position){
         if(!patch)return false
-        if(!unchanged(patch,node,row.flat)){
-          if(node.geometry.computeBoundingBox!==BufferGeometry.prototype.computeBoundingBox||
-            node instanceof InstancedMesh&&node.computeBoundingBox!==InstancedMesh.prototype.computeBoundingBox)return false
-          changed??=[]
-          changed.push(node)
-        }
+        if(unchanged(patch,node,row.flat))continue
+        if(node.geometry.computeBoundingBox!==BufferGeometry.prototype.computeBoundingBox||
+          node instanceof InstancedMesh&&node.computeBoundingBox!==InstancedMesh.prototype.computeBoundingBox)return false
+        if(!first)first=node
+        else (changed??=[]).push(node)
       }else if(patch)return false
     }
+    if(first)visit(first)
     if(changed)for(const mesh of changed)visit(mesh)
     return true
   }
@@ -243,6 +274,7 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
   }
   return {sync,sample,evict(){for(const p of meshes.values())p.hit=undefined},stop(){
     ready=false;entries=[];roots=[];meshes.clear();regions.cells.clear()
+    spareBounds=undefined;spareMatrix=undefined
   }}
 }
 export function roomPoint(p:Point,r?:Room):Point{
