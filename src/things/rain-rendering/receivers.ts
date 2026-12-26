@@ -3,18 +3,26 @@ import type {Context} from '../feature-modules/index.ts'
 import type {Surfaces} from '../ground-surfaces/index.ts'
 import type {SurfaceWeather} from '../surface-weather-layer/service.ts'
 import {createResolver} from '../ground-material-behaviour/resolve.ts'
-import type {Cover} from './cover.ts'
+import {Cover} from './cover.ts'
 import {nearby,splashes,type registry,type Contact} from './contacts.ts'
 
 type Landing=Pick<Contact,'point'|'normal'|'kind'|'receiver'|'boundary'|'valid'>&{drawY?:number}
-export function receivers(ctx:Context,ground:Surfaces,surface:SurfaceWeather,water:ReturnType<typeof registry>){
+type Land={
+  (grid:Cover,a:Vector3,b:Vector3):Landing|null
+  clear?:(grid:Cover,a:Vector3,b:Vector3,extension:number)=>boolean
+}
+export function receivers(ctx:Context,ground:Surfaces,surface:SurfaceWeather,water:ReturnType<typeof registry>):Land{
   const materials=createResolver({index:ground,data:()=>ctx.plan.data,surface:(x,z)=>ctx.ground.surface(x,z)})
-  return (grid:Cover,a:Vector3,b:Vector3):Landing|null=>{
+  // Only a real intersection needs to retain a page and revision.
+  function land(grid:Cover,a:Vector3,b:Vector3):Landing|null{
     if(!water.readers.size&&grid.above(a,b))return null
     const revision=ground.revision
     const face=grid.first(a,b)
     const supplied=water.readers.size?water.query(a,b,revision):null
-    if(!face&&!supplied)return null
+    return face||supplied?resolve(grid,a,b,revision,face,supplied):null
+  }
+  function resolve(grid:Cover,a:Vector3,b:Vector3,revision:number,face:ReturnType<Cover['first']>,
+    supplied:ReturnType<typeof water.query>):Landing|null{
     const p=a.clone().lerp(b,face?.t??1)
     const key=Math.floor(p.x/256)+'_'+Math.floor(p.z/256)
     const page=ground.tiles.get(key)
@@ -55,4 +63,14 @@ export function receivers(ctx:Context,ground:Surfaces,surface:SurfaceWeather,wat
     if(!splashes(kind,normal.y,film.snowDepthM))return null
     return {point:p,drawY:y,normal,kind:'hard',receiver:level+'/'+part,valid}
   }
+  // The same open cell clears both the real segment and its extended
+  // endpoint. Room bounds are live, so still ask blocked in those cells.
+  function clear(grid:Cover,a:Vector3,b:Vector3,extension:number){
+    if(water.readers.size||grid.blocked!==Cover.prototype.blocked||grid.above!==Cover.prototype.above)return false
+    const x=Math.floor(b.x),z=Math.floor(b.z)
+    if(x!==Math.floor(a.x)||z!==Math.floor(a.z))return false
+    const cell=grid.cells.get(x*100000+z)
+    return !cell?.rooms&&(cell?.high??-Infinity)<Math.min(a.y,b.y-extension)
+  }
+  return Object.assign(land,{clear})
 }

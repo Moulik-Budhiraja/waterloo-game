@@ -160,3 +160,66 @@ test('held and cancelled views retain age, a committed seek discards the queue',
   queue.begin(eye,1.1,18000)
   assert.equal(queue.active.length,0)
 })
+
+test('full queues free slots at each lifetime boundary even inside one update',()=>{
+  for(const separate of [true,false]){
+    const q=new Queue(),hard=.2-1e-8,liquid=.3-1e-8
+    const initial=Array.from({length:2048},(_,slot)=>({...hit,birth:0,slot,kind:slot?'liquid':'hard'}))
+    if(separate)q.advance(0,initial)
+    const batch=[{...hit,birth:liquid,slot:2052},{...hit,birth:hard,slot:2051},
+      {...hit,birth:hard,slot:2050},{...hit,birth:hard-1e-9,slot:2049}]
+    q.advance(liquid,separate?batch:[...batch,...initial])
+    assert.equal(q.overflow,2)
+    assert.deepEqual(q.active.map(c=>c.slot),[2050,2052])
+  }
+})
+
+test('each bead follows its own swept arc and retires after its first obstacle',()=>{
+  const q=new Queue(),c={...hit,birth:0,normal:point(.2,.86,-.4).normalize()},segments=[]
+  const grid={first(a,b){segments.push([a,b]);return segments.length===2}}
+  q.advance(.06,[c],grid)
+  q.advance(.13,[],grid)
+  assert.equal(c.blocked,2)
+  const launch=i=>bead(c,i,0).addScaledVector(c.normal,.0021)
+  assert.deepEqual(segments,[
+    ...[0,1,2].map(i=>[launch(i),bead(c,i,.06)]),
+    ...[0,2].map(i=>[bead(c,i,.06),bead(c,i,.13)])
+  ])
+})
+
+test('open air still checks newly registered water readers and moving room bounds',()=>{
+  const {g,water,land}=rig(),seed=seeds(),queue=new Queue()
+  const room={outer:[[-2,-2],[2,-2],[2,2],[-2,2]],world:(x,z)=>[x,z],toRoom:p=>p,
+    y:0,h:.5,inside:()=>true}
+  seed.set([0,1.3/23,0,.5])
+  const state=lines(seed,()=>g,{},()=>profile('rain',4,1),()=>true,{queue,land,id:'1/primary'})
+  const step=time=>state.observer.step({time,x:0,y:0,z:0},new Float64Array(2),new Float32Array(4))
+  step(0)
+  let calls=0
+  const remove=water.register('pool',(a,b)=>{
+    assert(Object.isFrozen(a)&&Object.isFrozen(b))
+    calls++
+    return null
+  })
+  step(.01)
+  assert.equal(calls,1)
+  assert(!state.trace().slot.dead)
+  remove()
+  g.load(new Set(),null,[],[room])
+  room.y=.7
+  step(.02)
+  assert(state.trace().slot.dead)
+  assert.equal(calls,1)
+})
+
+test('a drop just above the surface uses the same endpoint tolerance for cover and landing',()=>{
+  for(const gap of [.000002,.000008]){
+    const {g,land}=rig(),seed=seeds(),queue=new Queue()
+    seed.set([0,(1.3+gap)/23,0,.5])
+    const state=lines(seed,()=>g,{},()=>profile('rain',4,1),()=>true,{queue,land,id:'1/primary'})
+    for(const time of [0,.1])state.observer.step({time,x:0,y:0,z:0},new Float64Array(2),new Float32Array(4))
+    assert(state.trace().slot.tip[1]>0)
+    assert.equal(state.trace().slot.dead,gap<.000005)
+    assert.equal(queue.active.length,Number(gap<.000005))
+  }
+})

@@ -6,6 +6,8 @@ import type {receivers} from './receivers.ts'
 import {Queue,type Contact} from './contacts.ts'
 import {count,length} from './profile.ts'
 
+// Extend over Float32 seed quantization at exact frame endpoints.
+const extension=.000005
 const wrap=(v:number,size:number)=>v-size*Math.floor(v/size)
 export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:ReturnType<typeof batch>,
   profile:()=>{D:number,weight:number,F:number},isolated:()=>boolean,
@@ -39,12 +41,13 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
           a.copy(b)
           dead[i]=0
         }
-        let blocked=!dead[i]&&grid.blocked(a,b,i,life[i])
-        if(contacts&&!dead[i]&&!restart&&dt>0){
-          // Extend over Float32 seed quantization at exact frame endpoints.
+        const contact=!dead[i]&&!restart&&dt>0?contacts:undefined
+        const clear=contact?.land.clear?.(grid,a,b,extension)
+        let blocked=!dead[i]&&!clear&&grid.blocked(a,b,i,life[i])
+        if(contact&&!clear){
           end.copy(b)
-          end.y-=.000005
-          const hit=contacts.land(grid,a,end)
+          end.y-=extension
+          const hit=contact.land(grid,a,end)
           if(hit){
             const {point}=hit
             const approach=point.clone()
@@ -53,7 +56,7 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
               blocked=true
               if(i<weight&&F>0&&point.distanceToSquared(eye)<441){
                 const birth=time-dt*Math.max(0,(point.y-b.y)/(a.y-b.y))
-                hits.push({...hit,id:contacts.id+'/'+life[i]+'/'+i,slot:i,birth,w:seed[k+3],strength:F*Math.min(1,weight-i)})
+                hits.push({...hit,id:contact.id+'/'+life[i]+'/'+i,slot:i,birth,w:seed[k+3],strength:F*Math.min(1,weight-i)})
               }
             }
           }
