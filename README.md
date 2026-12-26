@@ -46,7 +46,9 @@ Run `node tools/measure-play.mjs` to start a fresh local test build and play 120
 
 For a comparison, pass `--build /path/to/staged/game` for each version. Use the same Chrome version, device, layout, route, `--warmup` and `--frames`. Run one browser at a time, then repeat in reverse order. Longer runs reduce the effect of loading and compilation. A faster game can cover less distance in a fixed number of frames. Use the recorded courses for exact route comparisons.
 
-The JSON reports the drawing buffer size, frame intervals in milliseconds, submitted triangles and draw calls. Compare runs at the same buffer size. CPU milliseconds per frame include Chrome's renderer, browser and other processes. The GPU process figure measures CPU work submitting graphics. Heap readings cover the main page before and after garbage collection. The separate performance budget measures graphics storage and checks recorded play.
+The JSON reports the drawing buffer size, frame intervals in milliseconds, submitted triangles and draw calls. For Shops, `travel.mapMs` runs from selecting the destination until the map closes. The game can keep drawing with the old lighting. The `travel.readyMs` and `travel.cpuMs` readings include the whole trip through the first upload of the new lighting. A trip that never gets its lighting fails the run.
+
+Compare runs at the same buffer size. CPU milliseconds per frame include Chrome's renderer, browser and other processes. The GPU process figure measures CPU work submitting graphics. Heap readings cover the main page before and after garbage collection. The separate performance budget measures graphics storage and checks recorded play.
 
 ## Reconstruction
 

@@ -213,17 +213,23 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,s
     await page.waitForFunction(()=>window.appliedFields>0,undefined,{timeout:60000})
       .catch(()=>{throw Error(errors.join('\n')||'No lighting field reached the scene')})
     const lightingMs=performance.now()-start
+    let travel
     if(shops){
       await page.click('#map')
       await page.waitForSelector('body.paused')
+      const first=await processes(),depart=performance.now()
       await page.keyboard.press('Digit2')
       await page.waitForSelector('#overlay',{state:'hidden',timeout:90000})
+      const mapMs=performance.now()-depart
       // The old field remains available until the new page is actually
       // uploaded. Wait for the 96 m field covering the Shops landing.
+      // Older builds can spend over a minute restarting this bake.
       await page.waitForFunction(()=>{
         const {x,z}=window.fieldOrigin
         return x<=268.4&&x+96>268.4&&z<=-239.2&&z+96> -239.2
-      },undefined,{timeout:90000}).catch(()=>{throw Error(errors.join('\n')||'No lighting field at Shops')})
+      },undefined,{timeout:180000}).catch(()=>{throw Error(errors.join('\n')||'No lighting field at Shops')})
+      const readyMs=performance.now()-depart
+      travel={mapMs,readyMs,cpuMs:cpuCosts(first,await processes(),1)}
     }
     const buffer=()=>page.locator('#scene').evaluate(c=>[c.width,c.height])
     const size=await buffer()
@@ -248,7 +254,7 @@ async function measure(root,{frames,warmup,phone=false,night=false,shops=false,s
     const end=await buffer()
     if(!size[0]||!size[1]||end.some((v,i)=>v!==size[i]))throw Error('Drawing buffer changed during measurement')
     const summary=Object.fromEntries(['interval','calls','triangles'].map(k=>[k,distribution(rows.map(r=>r[k]))]))
-    return {revision,browser:browser.version(),viewport,buffer:size,phone,night,shops,seed,route,frames,warmup,startupMs,lightingMs,
+    return {revision,browser:browser.version(),viewport,buffer:size,phone,night,shops,seed,route,frames,warmup,startupMs,lightingMs,travel,
       cpuMsPerFrame:cpuCosts(before,after,frames),...summary,heap,retained}
   }finally{
     try{await browser?.close()}finally{

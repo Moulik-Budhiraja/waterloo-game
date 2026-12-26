@@ -12,6 +12,7 @@ test('ordinary play reports frame percentiles and process CPU deltas per frame',
   const gpu={id:20,type:'GPU',cpuTime:.25}
   const before=[a,b],after=[{...a,cpuTime:103},{...b,cpuTime:104},gpu]
   assert.deepEqual(cpuCosts(before,after,100),{total:22.5,byProcessType:{renderer:20,gpu:2.5}})
+  assert.deepEqual(cpuCosts(before,after,1),{total:2250,byProcessType:{renderer:2000,gpu:250}})
   assert.throws(()=>cpuCosts(before,[b],100),/process changed/)
   assert.throws(()=>cpuCosts(before,[{...a,type:'utility'},b],100),/process changed/)
   assert.throws(()=>cpuCosts(before,[a,{...b,cpuTime:1}],100),/process changed/)
