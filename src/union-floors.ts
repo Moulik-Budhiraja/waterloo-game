@@ -119,7 +119,15 @@ function floors(r:Room,pac:boolean) {
   const mat=(level===2&&!pac)||level===3?CARPET:TILE
   const cut=!pac&&level<2?ringSlabs(outer):undefined
   const ground=cut&&level===1?cut.hall:r.outer
-  lifePlate(m,ground,0,level===0?0x777873:level===3?0x75726d:level===2?(pac?0x999a99:0x8c8982):pac?0xd1d0c9:0x837974,mat,r.floorVoids,pac?0:level)
+  let cuts=r.floorVoids
+  if(pac&&level===1){
+    // Inlay the tile at foot height. Cut only the mesh so the whole
+    // deck stays walkable without a second surface inside the capsule.
+    const x=39.867,z=-4.511,w=33.662,d=27.174
+    cuts=[...cuts,boxRing(x,z,w,d,0)]
+    m.horizontal(x,0,z,w,d,0xe2e1db,TILE)
+  }
+  lifePlate(m,ground,0,level===0?0x777873:level===3?0x75726d:level===2?(pac?0x999a99:0x8c8982):pac?0xd1d0c9:0x837974,mat,cuts,pac?0:level)
   if(!pac&&level>=1)r.decks.push((x,z)=>lifeDeck(x,z,level)||undefined)
   const openHall=!pac&&level===2
   const canopy=!pac&&level===1
