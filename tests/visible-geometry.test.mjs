@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  Bone,BufferGeometry,Float32BufferAttribute,Frustum,Matrix4,Mesh,MeshBasicMaterial,
+  Bone,BufferGeometry,DynamicDrawUsage,Float32BufferAttribute,Frustum,Matrix4,Mesh,MeshBasicMaterial,StaticDrawUsage,StreamDrawUsage,
   MeshDepthMaterial,OrthographicCamera,PerspectiveCamera,Skeleton,SkinnedMesh,Uint16BufferAttribute,Uint32BufferAttribute,Vector3
 } from 'three'
 import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
@@ -125,6 +125,31 @@ test('successive compact draws share staging and restore the right bytes on a ca
   assert.equal(new Set(submitted.map(v=>v.storage)).size,1)
   assert.notDeepEqual(submitted[0].copy,submitted[2].copy)
   assert.deepEqual(submitted[0].copy,submitted[3].copy)
+})
+
+test('clipped elements use a dynamic upload without overwriting the source usage',()=>{
+  const mesh=street(),g=mesh.geometry,eye=new OrthographicCamera(-8,8,10,-10,.1,110)
+  eye.position.z=50;eye.updateMatrixWorld()
+  const usage=[]
+  const gl={createBuffer:()=>({}),bindBuffer(){},bufferSubData(){},bufferData(_,data,hint){usage.push(hint)}}
+  let gpu
+  const target={renderBufferDirect(c,s,g,m){
+    if(m.name==='reject')throw Error('rejected draw')
+    gpu.update(g.index,0x8893)
+  }}
+  clipSurfaces(target)
+  const draw=(m=mesh.material)=>target.renderBufferDirect(eye,null,g,m,mesh,null)
+  for(let i=0;i<2;i++){
+    gpu=WebGLAttributes(gl)
+    draw();draw()
+    assert.equal(g.index.usage,StaticDrawUsage)
+  }
+  assert.throws(()=>draw(new MeshDepthMaterial({name:'reject'})),/rejected draw/)
+  assert.equal(g.index.usage,StaticDrawUsage)
+  g.index.setUsage(StreamDrawUsage)
+  gpu=WebGLAttributes(gl);draw()
+  assert.equal(g.index.usage,StreamDrawUsage)
+  assert.deepEqual(usage,[DynamicDrawUsage,DynamicDrawUsage,StreamDrawUsage])
 })
 
 test('the shadow and player share one upload until their visible ranges change or overlap',()=>{

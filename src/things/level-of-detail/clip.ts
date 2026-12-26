@@ -1,4 +1,5 @@
-import {BufferAttribute,Frustum,Matrix4,MeshDepthMaterial,SkinnedMesh,type BufferGeometry,type Material,type WebGLRenderer} from 'three'
+import {BufferAttribute,DynamicDrawUsage,Frustum,Matrix4,MeshDepthMaterial,SkinnedMesh,StaticDrawUsage,
+  type BufferGeometry,type Material,type WebGLRenderer} from 'three'
 import {outsidePose} from './skin.ts'
 
 // Only the city and ground materials promise that their vertices remain
@@ -232,7 +233,7 @@ export function clipSurfaces(renderer:WebGLRenderer){
     s.select(current,matrix,start,end)
     if(!current.count)return
     if(!current.resident)refresh(s,index,current)
-    const count=range.count
+    const count=range.count,usage=index.usage
     if(s.packed){
       s.stage=stage
       Object.defineProperty(index,'array',staged)
@@ -240,6 +241,9 @@ export function clipSurfaces(renderer:WebGLRenderer){
     const partial=index.updateRanges.length>0&&index.onUploadCallback===BufferAttribute.prototype.onUploadCallback
     g.setDrawRange(current.start,current.count)
     try{
+      // Three reads this hint when it creates or restores the GL buffer.
+      // The clipped index stream changes as the camera turns.
+      if(usage===StaticDrawUsage)index.setUsage(DynamicDrawUsage)
       const result=draw.call(renderer,camera,scene,g,material,o,group)
       if(s.staged&&(!partial||index.updateRanges.length)){
         retainViews(s)
@@ -257,6 +261,7 @@ export function clipSurfaces(renderer:WebGLRenderer){
       s.reset=true
       throw error
     }finally{
+      if(usage===StaticDrawUsage)index.setUsage(usage)
       if(s.packed){
         Object.defineProperty(index,'array',s.descriptor)
         s.stage=s.staged=undefined
