@@ -1,3 +1,4 @@
+import {Guard,type Nest} from './guard.ts'
 import {distSq} from '../../geo.ts'
 import type {Thing,Context} from '../feature-modules/index.ts'
 import {Perception,type Pose,type Layer,type Event} from '../perception/index.ts'
@@ -10,22 +11,24 @@ import {catalogue,decide,flight,footsteps,hearing,normal,nerves,sense,pressure,t
 import {gauges,type Figure} from './gauge.ts'
 import {Vector3,type BufferGeometry} from 'three'
 
-import {Escape,type Refuge} from './escape.ts'
+import {Escape,distance,along,heading,type Refuge} from './escape.ts'
 import {terrain,crossing,type Panel,type Provider} from './habitat.ts'
 type Point=[number,number,number]
 type Options={id?:string,state?:string,night?:number,sight?:boolean,wariness?:number,memory?:number,seed?:number,pathDistance?:number,level?:number}
 type Body={ready:Promise<unknown>,read():{position:readonly number[],yaw:number}|null,
  move(v:Point,yaw:number):unknown,play(action:string):unknown,release():void}
-type Animal=Figure & {body?:Body,escape:Escape,id:string,options:Options,ready:boolean,until:number,waryUntil:number,next:number,target?:string,history:object[],sound?:number}
+type Animal=Figure & {guard:Guard,body?:Body,escape:Escape,id:string,options:Options,ready:boolean,until:number,waryUntil:number,next:number,target?:string,history:object[],sound?:number}
 type Source=Partial<Presence>&{looking?:boolean,yaw?:number}
 const world='waterloo',revision=0
 export const labs=new WeakMap<object,ReturnType<typeof controls>>()
 function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType<typeof catalogue>){
+ const nests=new Map<string,Nest>()
  const nearby=new Set<Provider<Presence>>()
  const walls:Panel[]=[],occupied=new Set<string>(),refuges=new Set<Provider<Refuge>>()
  const ground=ctx.get<GroundMaterials>('ground-material-behaviour')
  const figures=gauges(ctx.scene),animals=new Map<string,Animal>(),providers=new Map<string,()=>Presence>()
  const overrides=new Map<string,number>(),delays=new Map<string,'late'|'fail'>(),held=new Map<string,()=>void>()
+ const soundSerial=new Map<string,number>()
  const listeners=new Set<(event:object)=>void>()
  let base:BufferGeometry|undefined,enabled=true,seed=73,now=0,count=0,full=false,elapsed=0,probes=0,serial=0
  let allowed:Set<string>|undefined,air:number[]|undefined,sun:number|undefined,light:number|undefined
@@ -98,13 +101,17 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
   const wary=a.options.wariness??overrides.get('wariness')??nerves(normal(a.options.seed??seed))
   const distances=flight(a.r,{...p,gaze,miss,pathDistance:a.options.pathDistance??p.pathDistance,
    wariness:wary*(now<a.waryUntil?2:1),memory:a.options.memory??overrides.get('memory')??a.escape.memory.read(p.kind,now)})
-  return {...result,...distances,d,p,id:p.id,x:dx,z:dz}
+  return {...result,...distances,gaze,d,p,id:p.id,x:dx,z:dz}
  }
  function observe(a:Animal,samples:ReturnType<typeof sample>[],advance=false){
   const visible=samples.filter(s=>s.F&&(s.seen||s.touched))
   const {id,x,z}=pressure(visible,a.target)
   const chosen=visible.find(s=>s.id===id)
-  a.target=id
+  if(advance&&(a.guarding||a.r.stands.includes('cornered')||a.guard.phase!=='idle')){
+   for(const v of visible)if((v.p.level??0)===(a.options.level??0))a.guard.observe(v.p,v.gaze,now)
+   for(const [key,t] of a.guard.tracks)if(now-t.seen>5&&!t.P)a.guard.tracks.delete(key)
+  }
+  if(advance)a.target=id
   const scent=samples.find(s=>s.F&&s.scent)?.scent
   const heard=samples.find(s=>s.F&&s.heard)?.heard
   const cause=chosen&&chosen.d<=chosen.A?chosen.id:scent?.class??heard?.kind
@@ -115,26 +122,33 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
   }else if(now>=a.until)a.sector=undefined
   const state=a.options.state
   const decision=decide({disabled:['dead','down','carried','vehicle'].includes(state??''),claimed:state==='claimed',
-   stand:['display','charge','strike','standoff'].includes(state??''),follow:['follow','come','stay'].includes(state??''),
+   stand:a.guarding||['display','charge','strike','standoff'].includes(state??''),follow:['follow','come','stay'].includes(state??''),
    hunt:['stalk','rush','pounce'].includes(state??''),alert:now<a.until,flight:!!chosen&&chosen.canFlee&&chosen.d<=chosen.F,sound:a.sound})
   a.sound=undefined
-  if(advance&&!['disabled','claimed','stand'].includes(decision.act)){
+  if(advance&&!a.guarding&&a.guard.phase==="idle"&&!['disabled','claimed','stand'].includes(decision.act)){
    const rows=visible.map(v=>({...v,...v.p,F:v.F,A:v.A}))
    a.escape.observe(rows,rows.find(v=>v.id===id),Math.atan2(z,x),now,overrides.get('reaction')??(.1+.1*a.escape.env.random()))
   }
-  if(a.escape.phase==='idle'&&!['feed','calm'].includes(a.state))a.state=a.options.state??(decision.act==='routine'?'calm':decision.act)
-  if(a.escape.phase==='idle'&&a.sector!==undefined&&!a.escape.ignored)a.state='alert'
+  if(!a.guarding&&a.guard.phase==='idle'&&a.escape.phase==='idle'&&!['feed','calm'].includes(a.state))a.state=a.options.state??(decision.act==='routine'?'calm':decision.act)
+  if(!a.guarding&&a.guard.phase==='idle'&&a.escape.phase==='idle'&&a.sector!==undefined&&!a.escape.ignored)a.state='alert'
   const {d,F,A}=chosen??{d:Infinity,F:0,A:0}
-  a.history.push(Object.freeze({time:now,d,F,A,P:0,cause,state:a.state,sector:a.sector,...decision}))
+  a.history.push(Object.freeze({time:now,d,F,A,P:a.guard.P,cause,state:a.state,sector:a.sector,...decision}))
   if(a.history.length>2048)a.history.shift()
-  a.next=now+(full||a.escape.phase==='alert'||samples.some(v=>v.d<=1.5*v.A)?.1:.5)
+  a.next=now+(full||a.guarding||a.escape.phase==='alert'||samples.some(v=>v.d<=1.5*v.A)?.1:.5)
  }
  function sound(e:Readonly<Event>){
-  if(!enabled||!e.sound)return
+  if(!enabled||!e.sound||e.owner.startsWith("animal:"))return
   for(const a of animals.values())if(a.ready){
    const heard=active().probe(pose(a),{world:e.world,revision:e.revision,points:[],sound:hearing(a.r,e.sound)},e.time).heard
    if(!heard)continue
-   a.sound=range(e.sound);a.until=now+4;a.sector=heard.sector
+   a.sound=range(e.sound)
+   if(a.sound>=256||a.r.id==='coyote'&&e.sound.kind==='shout'){
+    a.guard=new Guard();a.guard.panic=now+6
+    if(a.r.id==='coyote')a.escape.memory.change('adult',now,1.25)
+    const p=e.sound,d=distance(a,p),v={...p,id:e.owner,d,speed:0,F:d+1,A:d+1,canFlee:true}
+    a.escape.observe([v],v,heading(p,a),now,0)
+   }
+   a.until=now+4;a.sector=heard.sector
    observe(a,[])
    a.history[a.history.length-1]=Object.freeze({...a.history.at(-1),cause:heard.kind,heard})
   }
@@ -144,7 +158,7 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
  function reset(value=73){
   for(const resume of held.values())resume()
   for(const a of animals.values())a.body?.release()
-  nearby.clear();held.clear();delays.clear();animals.clear();providers.clear();overrides.clear();figures.clear()
+  nests.clear();nearby.clear();held.clear();delays.clear();animals.clear();providers.clear();overrides.clear();figures.clear()
   walls.length=0;occupied.clear();refuges.clear();seed=value;count=now=elapsed=probes=0;air=allowed=panel=light=sun=undefined;full=false
   providers.set('player',player)
  }
@@ -152,7 +166,7 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
  function spawn(kind:string,x:number,z:number,yaw:number,options:Options={},body?:Body){
   const r=registry.species(kind),id=options.id??kind+'-'+ ++count
   if(!enabled||!r||animals.has(id)||animals.size>=120)throw Error('Unavailable animal '+id)
-  const a:Animal={escape:null!,body,id,r,x,y:floor(x,z),z,yaw,state:'loading',options:{seed:seed+animals.size,pathDistance:pathEdge(x,z),...options},ready:false,history:[],until:0,waryUntil:0,next:0}
+  const a:Animal={guard:new Guard(),escape:null!,body,id,r,x,y:floor(x,z),z,yaw,state:'loading',options:{seed:seed+animals.size,pathDistance:pathEdge(x,z),...options},ready:false,history:[],until:0,waryUntil:0,next:0}
   let n=a.options.seed!
   a.escape=new Escape(a,{...terrain(ctx,a,walls,occupied,refuges),feel:()=>ground.at(a),
    random(){n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296},
@@ -160,7 +174,15 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
     const t=a.escape.target
     const e=Object.freeze({type,id,species:kind,x:a.x,y:a.y,z:a.z,time:type==='flee'?a.escape.since:now,
      cause:t?.id,d:t?.d,F:t?.F,A:t?.A,P:type==='cornered'&&r.stands.includes('cornered')?100:0,state:a.state,...extra})
-    if(type==="load"||type==="alert"||type==="hide")body?.play(type)
+    if(['display','charge','strike','half','neckLow','standoff','calm','return','lunge'].includes(type))body?.play(type)
+    const noises:Record<string,string[]>={display:['hiss'],charge:['honk','charge'],strike:['strike'],flee:['flush']}
+    for(const sound of noises[type]??[]){
+     const serial=(soundSerial.get(id)??0)+1
+     const receipt=live.emit({world,revision,owner:'animal:'+id,time:ctx.player.elapsed,serial,points:[],
+      sound:{kind:sound,R:sound==='honk'?32:12,x:a.x,y:a.y+.45*r.height,z:a.z}})
+     if(receipt.status==='committed')soundSerial.set(id,serial)
+    }
+    if(type==="load" ||type==="alert"||type==="hide")body?.play(type)
     a.history.push(e)
     for(const fn of listeners)fn(e)
    }})
@@ -184,7 +206,7 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
     return false
    }
   })()
-  return {id,ready,release,read:()=>animals.get(id)===a?Object.freeze({id,x:a.x,y:a.y,z:a.z,phase:a.escape.phase,speed:a.escape.speed,state:a.state,sector:a.sector}):null}
+  return {id,ready,release,read:()=>animals.get(id)===a?Object.freeze({id,x:a.x,y:a.y,z:a.z,P:a.guard.P,phase:a.guard.phase==="idle"?a.escape.phase:a.guard.phase,speed:a.guard.phase==="idle"?a.escape.speed:a.guard.speed,state:a.state,sector:a.sector}):null}
  }
  function update(dt:number){
   if(!enabled||!animals.size)return
@@ -198,14 +220,72 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
    if(!a.ready)continue
    const actual=a.body?.read()
    if(actual)[a.x,a.y,a.z,a.yaw]=[...actual.position,actual.yaw] as [number,number,number,number]
-   if(now+1e-8>=a.next&&probes<=14){
-    const local=[...sources]
+   const families=[...nests.values()]
+   const family=families.find(n=>n.young?.includes(a.id))
+   const nest=families.find(n=>n.species===a.r.id&&n.parents.includes(a.id))
+   const young=nest?.young?.map(k=>animals.get(k)).find(b=>b?.ready&&distance(a,b)<=5)
+   const mate=nest?.parents.find(k=>k!==a.id&&animals.get(k)?.ready)
+   const sitter=nest&&nest.eggs&&mate&&nest.parents[0]===a.id
+   const home=young&&a.r.stands.includes('young')?young:nest&&(!nest.young?.length||nest.eggs>0)&&a.r.stands.some(k=>k==='nest'||k==='den'||a.r.id==='raccoon')?nest:undefined
+   a.guarding=!!home&&now>=a.guard.panic
+   const due=now+1e-8>=a.next&&probes<=14
+   const local=[...sources]
+   if(due||home||family||a.guard.phase!=='idle'||a.r.id==='coyote'||a.escape.phase==='cornered'||a.guard.forced){
+
     for(const provider of nearby)for(const p of provider.near(a.x,a.z,60))if(!allowed||allowed.has(p.id))local.push(p)
     const d=(p:Presence)=>Math.hypot(p.x-a.x,p.z-a.z)
-    observe(a,local.sort((p,q)=>d(p)-d(q)).slice(0,Math.floor((16-probes)/2)).map(p=>sample(a,p)),true)
+    if(due)observe(a,local.sort((p,q)=>d(p)-d(q)).slice(0,Math.floor((16-probes)/2)).map(p=>sample(a,p)),true)
    }
    const {x,y,z}=a
-   a.escape.tick(now,dt)
+   const g=a.guard
+   if(!home&&!family&&g.phase==='idle'&&!g.forced&&a.r.id!=='coyote'&&a.escape.phase!=='cornered'){
+    a.escape.tick(now,dt)
+    if(a.body&&dt)a.body.move([(a.x-x)/dt,(a.y-y)/dt,(a.z-z)/dt],a.yaw)
+    continue
+   }
+   const clear=(q:{x:number,z:number},radius:number)=>{
+    if(walls.some(w=>crossing(w,a,q,radius)))return false
+    if(panel&&!['open','leaves','person'].includes(panel.kind)&&
+      (panel.at===undefined||crossing({...panel,at:panel.at,lo:-Infinity,hi:Infinity},a,q,radius)))return false
+    const n=Math.ceil(distance(a,q)/.05)
+    for(let j=1;j<=n;j++){
+     const u=along(a,heading(a,q),distance(a,q)*j/n)
+     if(ctx.physics.blocked(u.x,a.y+.1,u.z,radius,a.r.height*.75))return false
+    }
+    return true
+   }
+   const hurt=(p:Presence)=>{
+    const model=ctx.people.encounters.model,b=model?.readBody(p.id)
+    if(!b||!a.r.damage)return 0
+    model.contact(p.id,'animal:'+a.id,'bite',{zone:'leftLeg',dose:a.r.damage,point:[p.x,p.y+.4,p.z]})
+    return b.hp-(model.readBody(p.id)?.hp??b.hp)
+   }
+   const canCharge=(id:string)=>!sitter&&[...animals.values()].filter(b=>b!==a&&b.guard.target===id&&['charge','strike'].includes(b.guard.phase)).length<2
+   const c=ctx.clock.current()
+   const epoch=Date.UTC(c.year,c.month-1,c.day,0,0,0,c.minute*60000)-c.offset*60000
+   const incubation=nest?.eggs?overrides.get('incubation')??Math.max(0,Math.min(1,(epoch-nest.laidAt)/Math.max(1,nest.hatchAt-nest.laidAt))):0
+   const parent=family?.parents.map(k=>animals.get(k)).find(b=>b?.ready&&b.guard.P>=30)
+   const threat=local.find(v=>v.id===parent?.guard.target)
+   if(['dead','down','vehicle','carried','claimed'].includes(a.options.state??''))continue
+   if(nest&&mate&&!sitter&&nest.eggs&&g.phase==='idle'&&distance(a,nest)>6){
+    const q=along(a,heading(a,nest),Math.min(distance(a,nest)-6,a.r.walk*dt))
+    if(a.escape.env.clear(a,q,'walk',0)&&clear(q,a.r.length*.28)){
+     a.yaw=Math.atan2(a.x-q.x,a.z-q.z);a.x=q.x;a.z=q.z;a.y=floor(q.x,q.z);a.state='return'
+    }
+   }else if(parent&&family&&threat){
+    const angle=heading(threat,parent),i=family.young!.indexOf(a.id)
+    const goal=along(along(parent,angle,.5),angle+Math.PI/2,.35*i)
+    const q=along(a,heading(a,goal),Math.min(distance(a,goal),a.r.sprint*dt))
+    if(a.escape.env.clear(a,q,'walk',0)&&clear(q,a.r.length*.28)){
+     a.yaw=Math.atan2(a.x-q.x,a.z-q.z);a.x=q.x;a.z=q.z;a.y=floor(q.x,q.z);a.state='follow'
+    }
+   }else if(!g.tick(a.escape,local,a.target,home,3*(1-.5*incubation),now,dt,overrides,canCharge,clear,hurt))a.escape.tick(now,dt)
+   a.wings=g.half
+   if(g.phase==='display'&&!a.r.refuge.includes('air')){
+    const cycle=(now-g.since)%2
+    a.lunge=Math.max(0,1-Math.abs(cycle-.2)*5)
+    if(cycle<dt)a.body?.play('lunge')
+   }else a.lunge=0
    if(a.body&&dt)a.body.move([(a.x-x)/dt,(a.y-y)/dt,(a.z-z)/dt],a.yaw)
   }
   }
@@ -219,6 +299,9 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
  }
  return {update,dispose(){enable(false);listeners.clear();test.stop();figures.dispose()},api:{
   reset,spawn,threat,enable,step:update,
+  nest(n:Nest){nests.set(n.id,n);return ()=>{if(nests.get(n.id)===n)nests.delete(n.id)}},
+  read(id:string){const a=animals.get(id);return a&&Object.freeze({id,x:a.x,y:a.y,z:a.z,state:a.state,P:a.guard.P,target:a.guard.target})},
+  charge(id:string,target='player'){const a=animals.get(id);if(a)a.guard.forced=target},
   presence(p:Provider<Presence>){nearby.add(p);return ()=>nearby.delete(p)},
   bind({id,species,pose,body,seed}:{id:string,species:string,pose:{x:number,z:number,yaw:number},body:Body,seed:number}){
    return spawn(species,pose.x,pose.z,pose.yaw,{id,seed},body)
@@ -228,7 +311,11 @@ function controls(ctx:Context,live:Perception,wind:WindField,registry:ReturnType
   wall(axis:'x'|'z',at:number,lo:number,hi:number){walls.push({axis,at,lo,hi})},
   memory(id:string,kind:string){return animals.get(id)?.escape.memory.read(kind,now)},
   feed(id:string){animals.get(id)?.escape.memory.change('adult',now,.81)},
-  hit(id:string,kind:string){animals.get(id)?.escape.memory.change(kind,now,1.25)},
+  hit(id:string,kind:string,target='player'){
+   const a=animals.get(id)
+   a?.escape.memory.change(kind,now,1.25)
+   if(a?.r.stands.length&&a.r.damage&&(a.guarding||a.escape.phase==='cornered'||!['coyote','fox','raccoon'].includes(a.r.id)))a.guard.forced=target
+  },
   only(ids:string[]){allowed=new Set(ids)},
   wind(speed:number,dx:number,dz:number){const f=speed/(Math.hypot(dx,dz)||1);air=[dx*f,dz*f]},
   sun(value?:number){sun=value},light(value?:number){light=value},
@@ -258,8 +345,8 @@ export default {
   const qa=['localhost','127.0.0.1'].includes(location.hostname)&&new URLSearchParams(location.search).has('qa')
   const lab=controls(ctx,live,ctx.get<WindField>('wind-field'),registry)
   if(qa)labs.set(ctx.city,lab)
-  const {bind:spawn,presence,refuge,subscribe,feed,hit}=lab.api
-  Object.assign(service,{spawn,presence,refuge,subscribe,feed,hit})
+  const {bind:spawn,presence,refuge,subscribe,feed,hit,nest,read}=lab.api
+  Object.assign(service,{spawn,presence,refuge,subscribe,feed,hit,nest,read})
   ctx.onCleanup(()=>{lab.dispose();labs.delete(ctx.city)})
   return {service,update:frame=>lab.update(frame.dt)}
  }

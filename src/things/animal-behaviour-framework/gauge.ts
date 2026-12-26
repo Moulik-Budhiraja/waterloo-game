@@ -3,7 +3,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {describe} from '../material-library/catalog.ts'
 import type {Species} from './species.ts'
 
-export type Figure={r:Species,x:number,y:number,z:number,yaw:number,state:string,hidden?:boolean,sector?:number}
+export type Figure={r:Species,x:number,y:number,z:number,yaw:number,state:string,guarding?:boolean,wings?:boolean,lunge?:number,hidden?:boolean,sector?:number}
 async function geometry(){
  const {scene}=await new GLTFLoader().loadAsync('/assets/things/animal-behaviour-framework/gauge.glb')
  scene.updateMatrixWorld()
@@ -56,7 +56,7 @@ export function gauges(scene:Scene){
  const temp=new Object3D()
  function draw(rows:Figure[],base:BufferGeometry){
   for(const mesh of batches.values())mesh.count=0
-  for(const {r,x,y,z,yaw,state,sector} of rows){
+  for(const {r,x,y,z,yaw,state,sector,wings:half,lunge} of rows){
    let mesh=batches.get(r.id)
    if(!mesh){
     const g=base.clone()
@@ -66,9 +66,9 @@ export function gauges(scene:Scene){
    }
    const i=mesh.count++,pose=mesh.geometry.getAttribute('posture')
    const bend=state==='feed'||state==='headDown'?2.03:state==='display'||state==='neckLow'?1.35:state==='load'?.95:0
-   const wings=state==='charge'||state==='full'?1:state==='half'?.5:0
+   const wings=r.refuge.includes('air')?(['charge','strike','standoff','full'].includes(state)?1:state==='half'||half?.5:0):0
    const height=state==='lying'||state==='sleep'?.31:state==='sitting'?.72:state==='load'||state==='crouched'?.52:1
-   pose.setXYZW(i,bend,sector===undefined?0:-sector*Math.PI/4-yaw,wings,height);pose.needsUpdate=true
+   pose.setXYZW(i,bend+(lunge??0)*.55,sector===undefined?0:-sector*Math.PI/4-yaw,wings,height);pose.needsUpdate=true
    temp.position.set(x,y,z);temp.rotation.y=yaw;temp.scale.set(r.length,r.height,r.length);temp.updateMatrix()
    mesh.setMatrixAt(i,temp.matrix);mesh.instanceMatrix.needsUpdate=true
   }
