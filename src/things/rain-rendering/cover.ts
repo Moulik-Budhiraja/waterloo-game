@@ -2,13 +2,58 @@ import {Box3,InstancedMesh,Matrix4,Mesh,Ray,Vector3,type Object3D} from 'three'
 import {ellipse,type Crown,type Position} from '../surface-weather-layer/film.ts'
 import type {Room} from '../../room.ts'
 import {hash} from '../material-library/catalog.ts'
+import {sourceVersion} from '../level-of-detail/clip.ts'
 
-type Face={id:string,a:Vector3,b:Vector3,c:Vector3,low:number,high:number}
+type Face={owner:number,id:string,a:Vector3,b:Vector3,c:Vector3,low:number,high:number}
 type Tree=NonNullable<ReturnType<typeof ellipse>>&{row:number,f:number}
-type Cell={high:number,faces:Face[],trees:Tree[],rooms?:Room[]}
+type Cell={high:number,roof:number,faces:Face[],trees:Tree[],rooms?:Room[]}
 const key=(x:number,z:number)=>Math.floor(x)*100000+Math.floor(z)
 const pitch=96/448
 const ray=new Ray(),hit=new Vector3()
+
+// Most drop queries are vertical. Project the two edge tests onto XZ
+// before reading heights. Retain the ray's operation order at shared edges
+// and the exact 35 cm clearance boundary, including for sloping roofs.
+function heightAt(cell:Cell,x:number,z:number){
+  const origin=cell.high+1
+  let y=-Infinity
+  for(const f of cell.faces){
+    if(f.high<=y)continue
+    const {a,b,c}=f
+    const bx=b.x-a.x,bz=b.z-a.z,cx=c.x-a.x,cz=c.z-a.z
+    const normal=bz*cx-bx*cz
+    if(normal===0)continue
+    const dx=x-a.x,dz=z-a.z,sign=normal<0?1:-1
+    const u=sign*(dx*cz-dz*cx)
+    if(u<0)continue
+    const v=sign*(bx*dz-bz*dx)
+    if(v<0||u+v>Math.abs(normal))continue
+    const by=b.y-a.y,cy=c.y-a.y
+    const distance=-sign*(dx*(by*cz-bz*cy)+(origin-a.y)*normal+dz*(bx*cy-by*cx))
+    if(distance>=0)y=Math.max(y,origin-distance/Math.abs(normal))
+  }
+  return y
+}
+
+// A surface notification can come from a distant door, or just from the
+// weather changing on a surface. Keep each mesh's occupied cells so only
+// changed or retired meshes have to leave and re-enter the rain index.
+function patch(m:Mesh,seen:number){
+  const g=m.geometry,p=g.attributes.position,index=g.index
+  const poses=m instanceof InstancedMesh?m.instanceMatrix:undefined
+  return {seen,keys:new Set<number>(),name:m.name,matrix:m.matrixWorld.clone(),g,p,array:p.array,
+    version:'data' in p?p.data.version:p.version,index,order:sourceVersion(index),indices:index?.array,
+    start:g.drawRange.start,length:g.drawRange.count,poses,instances:poses?.version,count:m instanceof InstancedMesh?m.count:1}
+}
+type Patch=ReturnType<typeof patch>
+function unchanged(r:Patch,m:Mesh){
+  const g=m.geometry,p=g.attributes.position,index=g.index
+  return r.g===g&&r.name===m.name&&r.p===p&&r.array===p.array&&
+    r.version===('data' in p?p.data.version:p.version)&&r.index===index&&r.indices===index?.array&&
+    r.order===sourceVersion(index)&&r.start===g.drawRange.start&&r.length===g.drawRange.count&&
+    r.matrix.equals(m.matrixWorld)&&(!(m instanceof InstancedMesh)||
+    (r.poses===m.instanceMatrix&&r.instances===m.instanceMatrix.version&&r.count===m.count))
+}
 
 // Intersect the open ellipse with the part of the segment below its lid.
 // Tangencies are outside, including a point exactly at the rim.
@@ -24,21 +69,28 @@ export function enters(e:Tree,p:Position,q:Position){
 
 export class Cover {
   cells=new Map<number,Cell>()
+  private patches=new Map<Mesh,Patch>()
+  private overlay=new Set<number>()
+  revision=0
   readonly x:number
   readonly z:number
   readonly radius:number
   constructor(x:number,z:number,radius=32){
     this.x=x;this.z=z;this.radius=radius
   }
-  private insert(x:number,z:number,X:number,Z:number,high:number,face?:Face,tree?:Tree,room?:Room){
+  private insert(x:number,z:number,X:number,Z:number,high:number,face?:Face,tree?:Tree,room?:Room,keys?:Set<number>){
     const r=this.radius
     for(let i=Math.floor(Math.max(this.x-r,x));i<=Math.min(this.x+r,X);i++)
       for(let j=Math.floor(Math.max(this.z-r,z));j<=Math.min(this.z+r,Z);j++){
         const k=key(i,j)
         let cell=this.cells.get(k)
-        if(!cell)this.cells.set(k,cell={high,faces:[],trees:[]})
+        if(!cell)this.cells.set(k,cell={high,roof:-Infinity,faces:[],trees:[]})
         cell.high=Math.max(cell.high,high)
-        if(face)cell.faces.push(face)
+        if(face){
+          cell.faces.push(face)
+          cell.roof=Math.max(cell.roof,high)
+          keys?.add(k)
+        }else this.overlay.add(k)
         if(tree)cell.trees.push(tree)
         if(room)(cell.rooms??=[]).push(room)
       }
@@ -49,7 +101,7 @@ export class Cover {
     const r=Math.max(t.crown?.rx??3*t.sx,t.crown?.rz??3*t.sz)
     this.insert(t.x-r,t.z-r,t.x+r,t.z+r,e.top,undefined,{...e,row:t.row,f:t.foliage??1})
   }
-  mesh(m:Mesh){
+  mesh(m:Mesh,keys?:Set<number>){
     const g=m.geometry,pos=g.attributes.position
     if(!pos)return
     const a=new Vector3(),b=new Vector3(),c=new Vector3(),matrix=new Matrix4(),box=new Box3()
@@ -70,11 +122,46 @@ export class Cover {
         if(Z<n||z>s)continue
         const high=Math.max(a.y,b.y,c.y)
         this.insert(x,z,X,Z,high,{a:a.clone(),b:b.clone(),c:c.clone(),low:Math.min(a.y,b.y,c.y),high,
-          id:(m.name||m.id)+'/'+j+'/'+i/3})
+          owner:m.id,id:(m.name||m.id)+'/'+j+'/'+i/3},undefined,undefined,keys)
       }
     }
   }
+  private remove(m:Mesh,prior:Patch){
+    for(const k of prior.keys){
+      const cell=this.cells.get(k)!
+      let n=0,high=-Infinity
+      for(const f of cell.faces)if(f.owner!==m.id){
+        cell.faces[n++]=f;high=Math.max(high,f.high)
+      }
+      if(!n)this.cells.delete(k)
+      else{cell.faces.length=n;cell.high=cell.roof=high}
+    }
+    this.patches.delete(m)
+  }
   load(groups:Set<Object3D>,ignore:Object3D,trees:Iterable<Crown>,rooms:Iterable<Room>=[]){
+    ++this.revision
+    // Canopies and interiors are cheap to re-read, including changing
+    // foliage, annexes and storeys. Remove them before editing roof cells.
+    for(const k of this.overlay){
+      const cell=this.cells.get(k)!
+      if(!cell.faces.length)this.cells.delete(k)
+      else{cell.high=cell.roof;cell.trees.length=0;cell.rooms=undefined}
+    }
+    this.overlay.clear()
+    const visit=(m:Object3D)=>{
+      if(!(m instanceof Mesh)||m===ignore||!m.geometry.attributes.position)return
+      const prior=this.patches.get(m)
+      if(prior&&unchanged(prior,m)){prior.seen=this.revision;return}
+      if(prior)this.remove(m,prior)
+      const row=patch(m,this.revision)
+      this.mesh(m,row.keys)
+      this.patches.set(m,row)
+    }
+    for(const root of groups){
+      root.updateWorldMatrix(true,true)
+      root.traverse(visit)
+    }
+    for(const [m,r] of this.patches)if(r.seen!==this.revision)this.remove(m,r)
     for(const base of rooms)for(const r of base.layers??[base]){
       let l=Infinity,n=Infinity,h=-Infinity,s=-Infinity
       for(const ring of [r.outer,...r.annexes??[]])for(const point of ring){
@@ -83,29 +170,22 @@ export class Cover {
       }
       this.insert(l,n,h,s,r.y+r.h,undefined,undefined,r)
     }
-    for(const root of groups){
-      root.updateWorldMatrix(true,true)
-      root.traverse(m=>{if(m instanceof Mesh&&m!==ignore)this.mesh(m)})
-    }
     for(const t of trees)this.tree(t)
     return this
   }
   top(x:number,z:number){
-    let y=-Infinity
     const cell=this.cells.get(key(x,z))
-    if(cell){
-      ray.origin.set(x,cell.high+1,z)
-      ray.direction.set(0,-1,0)
-      for(const f of cell.faces)if(f.high>y&&ray.intersectTriangle(f.a,f.b,f.c,false,hit))y=Math.max(y,hit.y)
-    }
-    return y
+    return cell?heightAt(cell,x,z):-Infinity
+  }
+  private quadrant(x:number,z:number,h:number){
+    const west=this.top(x-pitch,z)>h,east=this.top(x+pitch,z)>h
+    if(!west&&!east)return false
+    for(const v of [-pitch,pitch])if(this.top(x,z+v)>h&&
+      (west&&this.top(x-pitch,z+v)>h||east&&this.top(x+pitch,z+v)>h))return true
+    return false
   }
   covered({x,y,z}:Position){
-    const top=this.top(x,z)
-    if(top<=y+.35)return false
-    for(const u of [-pitch,pitch])for(const v of [-pitch,pitch])
-      if(this.top(x+u,z)>y+.35&&this.top(x,z+v)>y+.35&&this.top(x+u,z+v)>y+.35)return true
-    return false
+    return this.top(x,z)>y+.35&&this.quadrant(x,z,y+.35)
   }
   transmission(p:Position){
     let value=1
@@ -123,7 +203,7 @@ export class Cover {
     for(let x=Math.floor(Math.min(p.x,q.x));x<=Math.max(p.x,q.x);x++)
       for(let z=Math.floor(Math.min(p.z,q.z));z<=Math.max(p.z,q.z);z++){
         const cell=this.cells.get(key(x,z))
-        if(!cell||cell.high<low)continue
+        if(!cell||cell.roof<low)continue
         for(const f of cell.faces){
           if(f.high<low||f.low>high||!ray.intersectTriangle(f.a,f.b,f.c,false,hit))continue
           const u=hit.sub(ray.origin).dot(ray.direction)/len
@@ -138,15 +218,18 @@ export class Cover {
     if(end?.rooms)for(const r of end.rooms)
       if(q.y>=r.y-.05&&q.y<r.y+r.h&&r.inside(...r.toRoom([q.x,q.z])))return true
     if(key(p.x,p.z)===key(q.x,q.z)&&(!end||end.high<low))return false
+    let faces=false
     for(let x=Math.floor(Math.min(p.x,q.x));x<=Math.max(p.x,q.x);x++)
       for(let z=Math.floor(Math.min(p.z,q.z));z<=Math.max(p.z,q.z);z++){
         const cell=this.cells.get(key(x,z))
         if(!cell||cell.high<low)continue
+        if(cell.roof>=low)faces=true
         for(const e of cell.trees)if(e.f>0&&enters(e,p,q)&&(e.f>=1||(draw??hash(e.row,i,life)/4294967296)<e.f))return true
       }
+    if(!faces)return false
     if(this.first(p,q))return true
-    if(!end||end.high<q.y)return false
-    const h=this.top(q.x,q.z)
-    return h>=q.y&&(h<=q.y+.35||this.covered(q))
+    if(!end||end.roof<q.y)return false
+    const h=heightAt(end,q.x,q.z)
+    return h>=q.y&&(h<=q.y+.35||this.quadrant(q.x,q.z,q.y+.35))
   }
 }

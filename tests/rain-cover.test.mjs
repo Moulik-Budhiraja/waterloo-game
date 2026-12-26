@@ -1,0 +1,120 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {BufferGeometry,Float32BufferAttribute,Group,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,
+  PerspectiveCamera,PlaneGeometry,Ray,Vector3} from 'three'
+import {Cover} from '../src/things/rain-rendering/cover.ts'
+import {lines} from '../src/things/rain-rendering/lines.ts'
+import {seeds} from '../src/things/rain-rendering/profile.ts'
+
+const point=(x,y,z)=>({x,y,z})
+function panel(y){
+  const m=new Mesh(new PlaneGeometry(5,5))
+  m.rotation.x=-Math.PI/2
+  m.position.y=y
+  return m
+}
+const tree={x:0,y:0,z:0,sx:1,sz:1,type:1,row:16018,h:6,turn:0,foliage:.5}
+
+test('vertical rain coverage matches exact ray hits at facets, seams, slopes and clearance limits',()=>{
+  let state=17
+  const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/2**32)
+  const grid=new Cover(293,-298)
+  const vertices=[]
+  for(let i=0;i<230;i++){
+    const x=292+4*random(),y=1+8*random(),z=-299+4*random()
+    vertices.push(x,y,z,x+random(),y+random(),z,x,y+random(),z+(i%8?random():0))
+  }
+  const g=new BufferGeometry()
+  g.setAttribute('position',new Float32BufferAttribute(vertices,3))
+  grid.mesh(new Mesh(g))
+  grid.tree({...tree,x:293,z:-298,h:22})
+  const ray=new Ray(),out=new Vector3(),step=96/448
+  function top(x,z){
+    const c=grid.cells.get(Math.floor(x)*100000+Math.floor(z))
+    let y=-Infinity
+    if(!c)return y
+    ray.origin.set(x,c.high+1,z)
+    ray.direction.set(0,-1,0)
+    for(const f of c.faces)if(f.high>y&&ray.intersectTriangle(f.a,f.b,f.c,false,out))y=Math.max(y,out.y)
+    return y
+  }
+  for(let i=0;i<8000;i++){
+    const k=i%g.attributes.position.count
+    const x=i%4?292+4*random():g.attributes.position.getX(k)
+    const z=i%4?-299+4*random():g.attributes.position.getZ(k)
+    const h=top(x,z)
+    assert.equal(grid.top(x,z),h)
+    if(!Number.isFinite(h))continue
+    const y=h-(i%2?.35:.351)
+    const over=(u,v)=>top(x+u,z+v)>y+.35
+    const expected=h>y+.35&&[-step,step].some(u=>[-step,step].some(v=>over(u,0)&&over(0,v)&&over(u,v)))
+    assert.equal(grid.covered(point(x,y,z)),expected)
+  }
+})
+
+test('local rain edits agree with a fresh load, including removals, instance changes and overlapping rooms',()=>{
+  const group=new Group(),a=panel(2),b=panel(3),parent=new Group()
+  const copies=new InstancedMesh(new PlaneGeometry(2,2).rotateX(-Math.PI/2),new MeshBasicMaterial(),2)
+  copies.setMatrixAt(0,new Matrix4().makeTranslation(1,5,0))
+  copies.setMatrixAt(1,new Matrix4().makeTranslation(-1,4,0))
+  const pane=new Mesh(new PlaneGeometry(4,5))
+  pane.position.y=2
+  group.add(a,parent,copies);parent.add(b,pane)
+  const roots=new Set([group]),map=new Cover(0,0),trees=[{...tree}]
+  const rooms=[{outer:[[-2,-2],[2,-2],[2,2],[-2,2]],world:(x,z)=>[x,z],toRoom:p=>p,
+    y:6,h:3,inside:(x,z)=>x<1&&Math.abs(z)<2}]
+  function compare(ignore){
+    map.load(roots,ignore,trees,rooms)
+    const reference=new Cover(0,0).load(roots,ignore,trees,rooms)
+    assert.equal(map.cells.size,reference.cells.size)
+    for(let i=-18;i<=18;i++)for(let j=-9;j<=9;j++){
+      const x=i/5,z=j/3,p=point(x,11,z),q=point(x+.03,.7,z-.02)
+      assert.equal(map.top(x,z),reference.top(x,z))
+      assert.equal(map.transmission(q),reference.transmission(q))
+      assert.deepEqual(map.first(p,q),reference.first(p,q))
+      assert.equal(map.blocked(p,q,i,j),reference.blocked(p,q,i,j))
+      assert.equal(map.blocked(point(x,8,z),point(x,7,z),i,j),reference.blocked(point(x,8,z),point(x,7,z),i,j))
+    }
+  }
+  compare()
+  const face=map.cells.get(0).faces.find(f=>f.owner===a.id)
+  assert.ok(face)
+  compare()
+  assert.ok(map.cells.get(0).faces.includes(face))
+  parent.position.y=2;pane.rotation.y=.74;b.name='canopy'
+  trees[0].foliage=1;rooms[0].y=2
+  compare()
+  copies.setMatrixAt(0,new Matrix4().makeTranslation(-1,7,-1))
+  copies.instanceMatrix.needsUpdate=true
+  compare()
+  copies.count=1;trees.length=0;rooms.length=0
+  compare(a)
+  b.geometry.setDrawRange(3,3);group.remove(copies);parent.remove(pane)
+  compare()
+  const {position}=b.geometry.attributes
+  position.setZ(2,2);position.needsUpdate=true
+  b.geometry.computeBoundingBox()
+  compare()
+  b.geometry.index.setX(4,0);b.geometry.index.needsUpdate=true
+  compare()
+  group.remove(parent)
+  compare()
+  roots.clear()
+  compare()
+  assert.equal(map.cells.size,0)
+})
+
+test('a roof placed between an update and a view masks the same drop until wrap',()=>{
+  const grid=new Cover(0,0),roots=new Set(),seed=seeds(),camera=new PerspectiveCamera()
+  seed.set([0,1/23,0,.5])
+  grid.load(roots,null,[])
+  const rain=lines(seed,()=>grid,{display(){}},()=>({D:1,weight:1}),()=>true)
+  rain.observer.step({x:0,y:0,z:0,time:0},new Float64Array(2),new Float32Array(4))
+  assert.equal(rain.trace().slot.dead,false)
+  roots.add(panel(2));grid.load(roots,null,[])
+  rain.observer.view(camera)
+  assert.equal(rain.trace().slot.dead,true)
+  roots.clear();grid.load(roots,null,[])
+  rain.observer.view(camera)
+  assert.equal(rain.trace().slot.dead,true)
+})

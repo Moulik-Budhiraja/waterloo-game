@@ -34,14 +34,18 @@ function install(ctx:Context){
   let render:ReturnType<typeof batch>|undefined,sink:RainSink|undefined
   let mode='automatic',elapsed=ctx.player.elapsed
   const seed=seeds()
-  function invalidate(){
-    grids=[]
+  const dirty=new WeakSet<Cover>()
+  function invalidate(refresh=false){
+    if(refresh)for(const grid of grids)dirty.add(grid)
+    else grids=[]
     air.roof.centre.value.set(1e8,1e8)
   }
   function cover(x:number,z:number){
     const cached=grids.find(g=>Math.abs(x-g.x)<=9&&Math.abs(z-g.z)<=9)
-    if(cached)return cached
-    const next=new Cover(x,z).load(world.groups,world.grass,woods?.grid.around(x,z,64)??[],ctx.rooms.live.values())
+    if(cached&&!dirty.has(cached))return cached
+    const next=cached??new Cover(x,z)
+    next.load(world.groups,world.grass,woods?.grid.around(next.x,next.z,64)??[],ctx.rooms.live.values())
+    if(cached){dirty.delete(cached);return cached}
     grids.unshift(next)
     if(grids.length>3)grids.pop()
     return next
@@ -99,7 +103,8 @@ function install(ctx:Context){
   ctx.onCleanup(()=>{detach();listeners.clear()})
   ctx.onCleanup(weather.subscribe(id,publish))
   ctx.onCleanup(surface.subscribe(id,event=>{
-    if(event.changed.some(k=>['geometry','surface','season'].includes(k)))invalidate()
+    if(event.changed.includes('geometry'))invalidate()
+    else if(event.changed.includes('surface')||event.changed.includes('season'))invalidate(true)
   }))
   const canvas=renderer.domElement
   canvas.addEventListener('webglcontextlost',lost,{signal:ctx.signal})

@@ -10,7 +10,7 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
   const points=new Float64Array(count*3),vel=new Float32Array(count*2)
   const dead=new Uint8Array(count),life=new Uint32Array(count)
   const frustum=new Frustum(),matrix=new Matrix4(),a=new Vector3(),b=new Vector3()
-  let last:Step|undefined,index:Cover|undefined,masked=0,wraps=0,stops=0
+  let last:Step|undefined,index:Cover|undefined,revision=0,masked=0,wraps=0,stops=0
   const observer:Observer={
     step(next,offset,data){
       const {x,y,z,time}=next
@@ -39,13 +39,14 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
         b.toArray(points,h)
         vel[j]=data[k+2];vel[j+1]=data[k+3]
       }
-      index=grid
+      index=grid;revision=grid.revision
       last=next
     },
     view(cam){
       if(!last)return
       const {D,weight}=profile()
       const grid=cover(last.x,last.z)
+      const changed=grid!==index||revision!==grid.revision
       cam.updateMatrixWorld()
       frustum.setFromProjectionMatrix(matrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
       const n=isolated()?Math.min(1,Math.ceil(weight)):Math.ceil(weight)
@@ -53,7 +54,7 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
       for(let i=0;i<n;i++){
         if(dead[i])continue
         b.fromArray(points,i*3)
-        if(grid!==index&&grid.blocked(b,b,i,life[i])){dead[i]=1;masked++;continue}
+        if(changed&&grid.blocked(b,b,i,life[i])){dead[i]=1;masked++;continue}
         const d=b.distanceToSquared(cam.position)
         if(d<=.64||d>=441||frustum.planes.some(p=>p.distanceToPoint(b)<-.29))continue
         const w=seed[4*i+3],u=vel[2*i],v=vel[2*i+1],span=length(w,D)
@@ -62,7 +63,7 @@ export function lines(seed:Float32Array,cover:(x:number,z:number)=>Cover,render:
         render.tip.setXYZW(size,b.x,b.y,b.z,w)
         render.motion.setXYZW(size++,u,v,span,Math.min(1,weight-i))
       }
-      index=grid
+      index=grid;revision=grid.revision
       render.display(size,D,cam)
     }
   }
