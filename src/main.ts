@@ -213,7 +213,7 @@ async function start(){
   const origin=startTarget(places[0],onDuty)
   const [session,models,vehicles,returnAsset]=await Promise.all([
     bootstrap(origin),
-    getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
+    getModels(),motorModels(),new GLTFLoader().loadAsync(URL_BASE+'exchange.glb'),gfx.load(renderer),loadFountain(),loadLounge(),document.fonts.load('700 44px "Barlow Condensed"'),document.fonts.load('700 15px Inter')
   ])
   status.textContent=copy('shell.boot.trees')
   const data:Campus=session.campus

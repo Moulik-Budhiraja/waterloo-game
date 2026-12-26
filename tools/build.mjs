@@ -96,6 +96,10 @@ async function build(out,view=false,verifyCopy){
   // Supply only the missing wall metadata for the map sheets already
   // loaded on startup. Keep streaming and placement page versions intact.
   const define={}
+  if(existsSync(out+'/assets/astc/manifest.json')){
+    const {inventory}=await import('./texture-blocks.mjs')
+    define.__TEXTURE_BLOCKS__=JSON.stringify(inventory(out+'/assets'))
+  }
   if(existsSync('src/things/wind-field/walls.ts')){
     const {blocks}=JSON.parse(readFileSync(out+'/assets/campus.json','utf8'))
     define.__WIND_HEIGHTS__=JSON.stringify(blocks.map(b=>b.ref||b.shop||b.visit||b.h>=12?null:
