@@ -353,6 +353,7 @@ export class Crowd {
           if(!this.phys.blocked(x,plan.terrain.finished(x,z)+.22,z,.27)&&!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z}
         }else this.passing.delete(s.id)
         for(const [x,z] of occupied){
+          if(Math.abs(s.x-x)>=.52||Math.abs(s.z-z)>=.52)continue
           const gap=Math.hypot(s.x-x,s.z-z)
           if(gap>=.52)continue
           const scale=.52/(gap||1)
@@ -362,7 +363,8 @@ export class Crowd {
         s.y=plan.floor(s.x,s.z)
         const cars=npc.body&&this.phys.bodies?.falls?this.phys.bodies.cars:undefined
         const [x,z]=this.phys.vehicles.adjust(s.x,s.y+.12,s.z,.3,1.61,cars?w=>cars.proxy(w):undefined)
-        if(!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z;s.y=plan.floor(x,z)}
+        const moved=!Object.is(x,s.x)||!Object.is(z,s.z)
+        if(moved&&!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z;s.y=plan.floor(x,z)}
       }
       npc.group.visible=true
       occupied.push([s.x,s.z])
@@ -375,7 +377,14 @@ export class Crowd {
       if(guided){q.phase=guided.phase;q.moving=guided.moving;q.running=guided.running??0}
       if(s.evacuating){q.phase=elapsed*6;q.moving=1}
       if(f){q.phase=f.phase;q.moving=f.speed;q.running=+(f.mode==='run'||f.mode==='fight')}
-      npc.pose(q,m?(x,z)=>plan.floor(x,z):()=>s.y,!!this.detailAt?.(s.x,s.z)||d<19,f||guided?'walk':s.action,!f&&s.terrace!==undefined)
+      // The route has already sampled the floor under the walker.
+      // Encounter heights and individual foot probes still need the terrain.
+      const floor=(x:number,z:number)=>{
+        if(!m)return s.y
+        if(!f&&Object.is(x,q.x)&&Object.is(z,q.z))return q.y
+        return plan.floor(x,z)
+      }
+      npc.pose(q,floor,!!this.detailAt?.(s.x,s.z)||d<19,f||guided?'walk':s.action,!f&&s.terrace!==undefined)
       if(!f&&!guided&&!m){
         const profile=s.seat?8:s.action==='seated'?1:s.action==='study'||s.action==='dining'?9:0
         if(profile)importSeat(npc,profile,elapsed,s.terrace!==undefined)

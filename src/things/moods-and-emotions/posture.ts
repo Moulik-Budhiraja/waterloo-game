@@ -176,8 +176,8 @@ export function motion(lead:(id:string)=>Lead,seed:(text:string)=>number){
       }
       turn+=.35*b.side*smooth(b.glance)
       if(!own(2)){
-        bones.Head.rotation.x+=v[2]*gain(b,2)
-        bones.Head.rotation.y+=turn
+        const head=bones.Head.rotation
+        head.set(head.x+v[2]*gain(b,2),head.y+turn,head.z)
       }
       if(s.seated){
         const angle=own(1)?0:v[1]*gain(b,1)
@@ -272,5 +272,5 @@ function restore({bones:b}:Person,side:'L'|'R'){
   }
   C.copy(hand.position).applyQuaternion(fore.quaternion).add(fore.position).applyQuaternion(arm.quaternion).normalize()
   arm.quaternion.premultiply(Q.setFromUnitVectors(C,at.normalize()))
-  hand.quaternion.copy(P.copy(arm.quaternion).multiply(fore.quaternion).invert()).multiply(turn)
+  hand.quaternion.copy(P.copy(arm.quaternion).multiply(fore.quaternion).invert().multiply(turn))
 }
