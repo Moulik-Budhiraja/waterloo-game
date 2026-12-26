@@ -379,6 +379,38 @@ test('correction planes and predicted poses never replace the exact contact witn
   space.endStep()
 })
 
+test('opening checks retain actor supports on replaced faces, other actors and moving bodies',()=>{
+  const floor=id=>body(id,[0,-.5,0],{owner:'world',group:'world',mode:'static'})
+  const old=floor('ground'),fresh=floor('ground'),other=floor('other')
+  const actor=id=>{
+    const b=body(id,[0,0,0],{group:'actor'})
+    b.rig={}
+    return b
+  }
+  const free=actor('free'),standing=actor('standing'),base=actor('base'),rider=actor('rider')
+  const cart=body('cart',[0,0,0]),crate=body('crate',[0,0,0])
+  const space=new Space(()=>[other,fresh])
+  for(const b of [standing,free,base,cart,rider,crate])space.bodies.set(b.key,b)
+  const bodies=space.bodies.ordered()
+  const rests=(body,below)=>{body.support={body:below.handle}}
+  rests(standing,old);rests(rider,cart);rests(crate,base)
+  const touches=(p,h)=>h&&p.handle.id===h.id&&p.handle.owner===h.owner
+  for(let i=0;i<3;i++){
+    if(i===1){standing.accepts=new Set(['car']);rests(rider,base)}
+    if(i===2){crate.support=undefined;rider.support=undefined}
+    space.beginStep(bodies)
+    const opening=space.opening(bodies),full=space.pairs(0)
+    const contacts=pairs=>pairs.filter(({a,b})=>a.group!=='actor'&&b.group!=='actor').map(p=>p.key)
+    const supports=pairs=>pairs.filter(({a,b})=>touches(a,b.support?.body)||touches(b,a.support?.body)).map(p=>p.key).sort()
+    assert.deepEqual(contacts(opening),contacts(full))
+    assert.deepEqual(supports(opening),supports(full))
+    assert.ok(opening.every(p=>p.a!==free&&p.b!==free))
+    assert.ok(full.some(p=>p.a===free&&p.b===fresh))
+    if(!i)assert.ok(opening.some(p=>p.a===standing&&p.b===fresh))
+    space.endStep()
+  }
+})
+
 test('world faces retain pair order across limb, chassis and single-body sweeps',()=>{
   const terrain=['right','left'].map(id=>body(id,[0,0,0],{owner:'world',mode:'static',group:'world'}))
   const space=new Space(()=>terrain)

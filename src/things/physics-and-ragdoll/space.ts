@@ -1,5 +1,5 @@
 import {Vector3 as V,type Box3} from 'three'
-import {Body,accepts,angular,compare,currentBounds,dt,keyOrder,type Handle} from './body.ts'
+import {Body,accepts,angular,compare,currentBounds,dt,idOf,keyOrder,type Handle} from './body.ts'
 import {at,manifold,pair,pairOrder,probe,sweepTime,tolerance,type Pair} from './collision.ts'
 import {check,compound,rotation,vec,type Lobe,type Pose,type Shape,type Vec} from './shapes.ts'
 import type {Joint} from './impulses.ts'
@@ -186,6 +186,42 @@ export class Space {
   }
   world:World
   constructor(world:World){this.world=world}
+  // The opening overlap check excludes actors. Only their existing
+  // supports need confirmation here. The full sweep and final contacts
+  // still include every limb, including new contacts made this tick.
+  opening(bodies:Body[]){
+    if(!bodies.some(b=>b.group==='actor'&&b.mobile&&b.rig))return this.pairs(0)
+    const needed=new Set<Body>()
+    for(const b of bodies){
+      const h=b.support?.body
+      if(!h||h.owner==='world')continue
+      const target=this.bodies.registered(h)??this.bodies.get(idOf(h))
+      if(target)needed.add(target)
+    }
+    const solids:Body[]=[],standing:Pair[]=[]
+    for(const a of bodies){
+      const h=a.support?.body
+      const row=a.rig&&a.group==='actor'&&a.mobile?this.nearby.get(a.rig):undefined
+      if(!row||needed.has(a)||h&&h.owner!=='world'){
+        solids.push(a)
+        continue
+      }
+      if(!h||a.accepts&&!a.accepts.has('world'))continue
+      // beginStep's rig envelope contains every limb's opening box.
+      // A reloaded floor may have a new handle for the same face.
+      for(const x of a.lobes){
+        const box=currentBounds(a,x)
+        for(let i=0;i<row.faces.length;i++){
+          const {body:b,box:bounds}=row.faces[i]
+          if(b.handle.owner===h.owner&&b.handle.id===h.id&&bounds.intersectsBox(box))
+            for(const y of b.lobes)standing.push(this.candidate(a,b,x,y))
+        }
+      }
+    }
+    const initial=this.pairs(0,undefined,solids)
+    for(let i=0;i<standing.length;i++)initial.push(standing[i])
+    return initial
+  }
   pairs(time:number,extra?:Body,bodies:Iterable<Body>=this.bodies.values(),joints=[...this.joints.values()]){
     const result:Pair[]=[]
     if(time&&!extra&&Array.isArray(bodies)&&bodies.length===1){

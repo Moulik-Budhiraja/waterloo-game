@@ -442,7 +442,7 @@ export class Solver {
     const bodies=this.space.bodies.ordered().filter(b=>!b.suspended)
     if(!bodies.length){this.next.clear();this.cache.clear();return}
     this.space.beginStep(bodies)
-    const initial=this.space.pairs(0)
+    const initial=this.space.opening(bodies)
     const restored=this.checkStart(initial)
     // An arm near several limbs and floor triangles only has to confirm
     // its actual support. World faces can be republished with a new handle.
