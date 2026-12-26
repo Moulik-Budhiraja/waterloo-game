@@ -130,7 +130,7 @@ await game(out,async fresh=>{
       save('timing',{timed,intervals,p95,max})
     })
     if(process.argv.includes('--paired')){
-      const rows=full.outputs.map(sample=>({observations:{[id]:sample}}))
+      const rows=full.outputs.map((sample,tick)=>({tick,observations:{'performance-budget':{outputs:{[id]:sample}}}}))
       const pairs=await paired((mode,job)=>session(c,mode,job),c,rows,id,scene)
       save('pairs',pairs)
       const charge=contribution(pairs)

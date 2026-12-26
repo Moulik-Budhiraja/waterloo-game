@@ -3,7 +3,7 @@ export type Descriptor={
  cases:readonly string[], peak:number, resources:readonly string[], batches:readonly string[]
  active():readonly string[]
  control():()=>void
- record?(tick:number):unknown
+ sampleOutput?(tick:number):unknown
  replay(tick:number,outputs:unknown):void
 }
 export type Observation={
@@ -39,7 +39,7 @@ export function inventory(){
 export function recordOutputs(tick:number){
  const values:Record<string,unknown>=Object.create(null)
  for(const [owner,d] of owners){
-   const value=d.record?d.record(tick):null
+   const value=d.sampleOutput?d.sampleOutput(tick):null
    if(value===undefined)throw Error('Missing cost output '+owner+' '+tick)
    values[owner]=value
  }
@@ -82,17 +82,18 @@ export function bind(owner:string,resource:object,key:string){
 
 // A control lives for one take. Refuse missing or out-of-order outputs before
 // advancing the simulation, and never dispatch into a replacement registration.
-export function control(owner:string,outputs:readonly unknown[]){
+export function control(owner:string,outputs:readonly unknown[],suppress=true){
  const descriptor=owners.get(owner)
  if(!descriptor||!outputs.length)throw Error('Missing replay for '+owner)
  const records=structuredClone(outputs)
- const restore=descriptor.control()
+ // Keep the same output copy and boundary checks in both timed arms.
+ const restore=suppress?descriptor.control():()=>{}
  let next=0,closed=false
  return {
    advance(tick:number){
-     if(closed||owners.get(owner)!==descriptor||tick!==next||tick>=records.length||!(tick in records))
+     if(closed||owners.get(owner)!==descriptor||tick!==next||tick>=records.length||!Object.hasOwn(records,tick)||records[tick]===undefined)
        throw Error('Invalid control boundary '+owner+' '+tick)
-     descriptor.replay(tick,records[tick])
+     if(suppress)descriptor.replay(tick,records[tick])
      next++
    },
    finish(){

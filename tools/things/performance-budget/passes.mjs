@@ -19,8 +19,8 @@ export async function frames({page,c},mode){
      for(const [at,op,code] of c.inputs)if(at===tick)window.dispatchEvent(new KeyboardEvent('key'+op,{code}))
    }
    function draw(tick){
-     window.pair?.before(tick)
      if(tick){
+       window.pair?.before(tick)
        input(tick-1)
        __take.advance(tick)
      }
@@ -31,6 +31,7 @@ export async function frames({page,c},mode){
      window.pair?.after(tick)
      rows.push({tick,yaw:walk.chase.yaw,calls,triangles,...(meter?{raw:meter.finish()}:{} )})
    }
+   window.pair?.before(0)
    await sampleBoundary({tick:0,views:[]})
    meter?.begin()
    draw(0)
@@ -75,7 +76,7 @@ export async function memory({page,heap:meter,generation,c,gate},lost,stale){
    if(s.live!==before)throw Error('Stale allocation accepted')
  },stale))
  for(let tick=0;tick<=c.ticks;tick++){
-   await gate(page.evaluate(async({tick,lost})=>{
+   await gate(page.evaluate(async({tick,lost,inputs})=>{
      window.pair?.before(tick)
      budgetMeter.storage.tick=tick
      if(lost&&tick===15){
@@ -84,12 +85,12 @@ export async function memory({page,heap:meter,generation,c,gate},lost,stale){
        await new Promise(resolve=>gl.canvas.addEventListener('webglcontextlost',resolve,{once:true}))
        throw Error('Lost WebGL context')
      }
-     if(tick===1||tick===16)window.dispatchEvent(new KeyboardEvent(tick===1?'keydown':'keyup',{code:'ArrowLeft'}))
+     for(const [at,op,code] of inputs)if(at===tick-1)window.dispatchEvent(new KeyboardEvent('key'+op,{code}))
      await sampleBoundary({tick,views:[]})
      const seed=__take.seed
      walk.render()
      __take.seed=seed
-   },{tick,lost}))
+   },{tick,lost,inputs:c.inputs}))
    await gate(meter.sample(tick))
  }
  await gate(page.evaluate(async()=>{window.pair?.finish();await __take.drain();walk.controls.clear();__take.close();capture.dispose()}))

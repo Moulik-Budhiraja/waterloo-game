@@ -174,13 +174,15 @@ export function lab(ctx:Context){
   }}
  }
  ctx.onCleanup(clear)
+ const output=()=>control?replay:fight?fight.snapshot():trial?JSON.parse(JSON.stringify(trial.snapshot())):null
  ctx.onCleanup(registerCapture(id,{
   prepare:async params=>{await reset((params??{}) as Options);return params??{}},
   async ready(){if(!trial&&!fight)throw Error('field not ready')},
-  observe:()=>control?replay:fight?fight.snapshot():trial?JSON.parse(JSON.stringify(trial.snapshot())):null,dispose:clear
+  observe:output,dispose:clear
  }))
  ctx.onCleanup(registerCost(id,{cases:['field'],peak:64,resources:['timber','finish','field'],batches:['field'],
   active:()=>fight?fight.snapshot().pieces.map(p=>p.id):[...objects].filter(([,m])=>m.visible).map(([name])=>name),
+  sampleOutput:output,
   control(){control=true;group.visible=false;return ()=>{control=false;group.visible=true;replay=undefined}},
   replay(_,data){replay=data}
  }))
