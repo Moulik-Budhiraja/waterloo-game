@@ -5,6 +5,29 @@ const nearPoint=(point,target,tolerance=.001)=>point?.length===3&&target.every((
 const magnitude=(a,b)=>Math.hypot(a[0]-b[0],a[2]-b[2])
 const island=[53.841045,6.133774,-376.384712]
 
+// Read both the physical reservation and Life's view of the seat. Geometry
+// alone can keep a seat unavailable without a reservation or an occupant.
+export function checkChairs(s,check){
+  const rows=s[0].chairs
+  const valid=Array.isArray(rows)&&rows.length>1&&rows.filter(r=>nearPoint(r?.point,chair)).length===1&&
+    rows.every((r,i)=>r?.id&&(!i||rows[i-1].id<r.id)&&r.actor?.id===JSON.stringify(['chair-fixture',r.id])&&
+      r.point?.length===3&&nearPoint(r.actor.feet,r.point)&&Math.abs(r.actor.hip-(.461+.098))<=.001)
+  check(0,'chair inventory',valid,'distinct seated occupants in seat order',rows)
+  if(!valid)return
+  for(const [t,q] of s.entries()){
+    const current=q.chairs
+    check(t,'chair inventory',current?.length===rows.length,rows.length,current?.length)
+    for(const [i,r] of rows.entries()){
+      const a=current?.[i],released=nearPoint(r.point,chair)&&t>=36
+      const locked=!released||t>48&&t<=72
+      check(t,'chair reservation',a?.id===r.id&&same(a.point,r.point)&&a.locked===locked&&a.free===!locked,
+        {id:r.id,locked,free:!locked},a)
+      check(t,'chair occupant',same(a?.actor,released?null:r.actor),released?null:r.actor,a?.actor)
+    }
+  }
+  return rows
+}
+
 // The pad face is tessellated. The vertical line of the capsule can touch
 // several distinct triangles in the same instant. Keep the raw events, but
 // count one refusal only for coincident witnesses on the same vertical face.
@@ -136,23 +159,36 @@ export function assertRoute({id,c,states:s,solves,all,owners,wall,check,near,fai
     }
     check(178,'controlled retreat',signed(s[178].feet,s[105].feet,c.pose[2])>.1&&s[178].grounded,'back on paving',s[178].feet)
     check(204,'fresh W',signed(s[178].feet,end.feet,c.pose[2])>=.1,'forward after reversal',end.feet)
-  }else if(id==='mc-chair'){
+  }else if(id==='mc-chair'||id==='mc-occupied'){
+    const occupied=id==='mc-occupied',sit=occupied?48:6,stand=occupied?72:48
     transitions('seat','walker')
     interval('occupied',...owners)
-    const presses=events('dispatch').filter(e=>e.op==='down')
+    const presses=events('dispatch').filter(e=>e.op==='down'&&e.code==='KeyE')
     facts.presses=presses.map(e=>[e.boundary,e.seat])
     facts.pressSeconds=(presses[1]?.boundary-presses[0]?.boundary)/60
-    check(6,'first E',nearPoint(presses[0]?.seat,chair),chair,presses[0]?.seat)
-    check(48,'stand E',presses[1]?.seat===null,null,presses[1]?.seat)
-    for(let t=0;t<=64;t++){
-      const q=s[t],seated=t>6&&t<=48
+    if(occupied){
+      facts.chairs=checkChairs(s,check)
+      facts.sitToStandSeconds=(presses[2]?.boundary-presses[1]?.boundary)/60
+      check(6,'unavailable chairs',s[6].choice==='talk','talk',s[6].choice)
+      check(48,'available chair',s[48].choice==='sit','sit',s[48].choice)
+      check(6,'occupied E',presses[0]?.seat===null,null,presses[0]?.seat)
+    }
+    const selected=presses[occupied?1:0]?.seat,returned=presses[occupied?2:1]?.seat
+    check(sit,occupied?'released E':'first E',nearPoint(selected,chair),chair,selected)
+    check(stand,'stand E',returned===null,null,returned)
+    for(let t=0;t<=c.ticks;t++){
+      const q=s[t],seated=t>sit&&t<=stand
+      if(occupied){
+        const focus=t>6&&t<=12?'phone':null
+        check(t,'conversation focus',q.focus===focus,focus,q.focus)
+      }
       check(t,'MC 2066',q.building==='MC'&&q.level===2,'MC 2',q.building)
       if(seated){
-        check(t,'chair identity',q.activity==='seated'&&nearPoint(q.seat,chair)&&nearPoint(q.feet,chair),chair,q.seat)
-      }else check(t,'clear aisle',!q.seat&&q.stand&&nearPoint(q.feet,start.feet),start.feet,q.feet)
+        check(t,'chair identity',q.owner==='seat'&&q.activity==='seated'&&nearPoint(q.seat,chair)&&nearPoint(q.feet,chair),chair,q.seat)
+      }else check(t,'clear aisle',q.owner==='walker'&&!q.seat&&q.stand&&nearPoint(q.feet,start.feet),start.feet,q.feet)
     }
     near(0,'aisle',start.feet[1],3.973)
-    near(48,'chair distance',magnitude(start.feet,chair),1.4055)
+    near(stand,'chair distance',magnitude(start.feet,chair),1.4055)
   }else if(id.startsWith('ion-')){
     const depart=id==='ion-depart',shut=id==='ion-shut'
     transitions(...(shut?[]:depart?['passenger']:['passenger','walker']))

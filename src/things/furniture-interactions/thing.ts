@@ -292,6 +292,9 @@ export function setup(ctx:Context){
       const tv=q&&televisions.get(q)
       if(tv)return work.player.begin(tv,'toggle',h,target)
       if(h.winner.verb==='stand')return player.stand(h)
+      // Unconverted fixed rows have an aisle transfer and linked seats in
+      // Life. A freestanding chair's approach can land inside the row rail.
+      if(q&&(q.left||q.right)&&!places.has(q))return
       if(q?.seat!==undefined&&!q.aisle&&!q.slide&&!q.motion&&!q.run&&!c.perform&&rooms.active)return player.begin(q,h,target)
     }}
   ctx.onCleanup(()=>{if(city.life.furnitureFree===free)city.life.furnitureFree=undefined;player.cancel();off();for(const b of bindings.values())b.release();worlds.delete(city.life)})

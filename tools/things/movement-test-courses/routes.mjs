@@ -11,6 +11,7 @@ const hop=[...hold(0,45).slice(0,1),...hold(17,17,'Space'),...hold(20,22,'Space'
   ...reverse(105,147),...hold(178,190)]
 const pad=[...hold(0,60),...reverse(78,102)]
 const chair=[...tap(6),...tap(48)]
+const aisle=[[-140.108052,-201.946689,2.034950,.18],[-139.4,6.05,-199.9],[-140.75,4.68,-201.8]]
 const door=[...hold(0,60),...reverse(96,156)]
 const drop=[...hold(0,96),...hold(120,150)]
 const swim=[...hold(0,180),...reverse(210,450)]
@@ -21,7 +22,10 @@ const routes=[
   ['slc-ledge',patio,204,hop,'inferred-bounds'],
   ['slc-miss',patio,204,hop,'world'],
   ['pac-pad',[[-314.791618,-315.740331,2.850396,.18],[-317.3,4.7,-317.9],[-315.18,2.22,-314.25]],120,pad,'world','1'],
-  ['mc-chair',[[-140.108052,-201.946689,2.034950,.18],[-139.4,6.05,-199.9],[-140.75,4.68,-201.8]],64,chair,'life','2'],
+  ['mc-chair',aisle,64,chair,'life','2'],
+  // When every chair is occupied, E talks to a studying patron. Close that
+  // conversation through the UI before the next prescribed seat attempt.
+  ['mc-occupied',aisle,90,[...tap(6),...hold(12,14,'Escape'),...tap(48),...tap(72)],'sit-anywhere','2'],
   ['ion-depart',station,1440,hold(0,60),'transit'],
   ['ion-open',station,180,door,'transit'],
   ['ion-shut',station,180,door,'transit'],
@@ -39,7 +43,6 @@ const pending=[
   ['pac-swim','surface-swimming','lane four entry, depth and deck exit',480,swim,['pac-pad','lake-return']],
   ['pac-interrupt','surface-swimming','verified buoyant hold and return',480,[[0,'down','KeyW'],[120,'clear'],...reverse(210,450)],['pac-pad','lake-return']],
   ['pac-closed','surface-swimming','registered shut entry barrier',120,pad,['pac-pad','lake-return']],
-  ['mc-occupied','sit-anywhere','all reachable chair reservations and release at 36',90,[...chair,...tap(72)],['mc-chair']],
   ['dock-open','west-dock','surveyed unobstructed lip and apron',162,drop,['dock-rail','dock-lip','field-drop','field-step']]
 ]
 export const inventory=[...required,...pending.map(([id])=>id)]
@@ -63,7 +66,8 @@ export function registry(items=families){
   })
 }
 export function coverage(available,previous=required,installed=id=>existsSync('src/things/'+id+'/thing.ts')){
-  const lost=previous.filter(id=>!available.includes(id))
+  const lost=previous.filter(id=>!available.includes(id)||
+    id==='mc-occupied'&&(!installed('sit-anywhere')||!installed('smart-object-actions')))
   const integrations=pending.map(([id,owner,missing,ticks,inputs,controls])=>({
     id,owner,missing,ticks,inputs,controls,result:lost.includes(id)?'regression':
       installed(owner)?'needs site review':'unavailable'
@@ -82,6 +86,6 @@ export function courses(){
     return validate(structuredClone({version,id,device,viewport,when,seed,wait,sky:'Clear',pose,...(level?{level}:{}),ticks,inputs,
       cameras:[{id:'player',type:'player'},{id:'wide',type:'fixed',at,angles}],fixtures,stills:[0],video:false}))
   })
-  if(required.length!==16||new Set(inventory).size!==22)throw Error('Incomplete movement inventory')
+  if(required.length!==17||new Set(inventory).size!==22)throw Error('Incomplete movement inventory')
   return [...arts,...other]
 }

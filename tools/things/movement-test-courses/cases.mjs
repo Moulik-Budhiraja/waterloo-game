@@ -25,6 +25,7 @@ export function schedule(c,rows){
   let stone=null,moving=false,owner
   const arts=ids.includes(c.id)
   if(c.id==='ion-depart'){stills.add(96);stills.add(1320)}
+  if(c.id==='mc-occupied'){stills.add(7);stills.add(35);stills.add(36)}
   for(const row of rows){
     const observation=row.observations[adapter]
     if(owner!==undefined&&owner!==observation.owner){
