@@ -14,8 +14,10 @@ const run=5.8,none=1e3
 type Controller=Pick<PlayerController,'session'|'generation'|'coating'|'coated'|'uncoat'|'onMotion'>
 type World={at(contact:Contact):Feel,carried():boolean,contact():Pick<Contact,'room'|'body'>&{time:number}}
 
+// Optional local coating boundaries inside one ground part.
+export const footingBoundary=new WeakMap<Controller,(x:number,z:number)=>string>()
 export function createFooting(controller:Controller,{at,carried,contact}:World){
-  let key='',response=1,cap=none,x=0,z=0,time=0,serial=0,active=false
+  let key='',boundary='',response=1,cap=none,x=0,z=0,time=0,serial=0,active=false
   function drop(){
     key=''
     if(!active)return
@@ -31,18 +33,19 @@ export function createFooting(controller:Controller,{at,carried,contact}:World){
     const other=controller.coated?.owner
     if(other&&other!==owner)return drop()
     const here=contact(),now=[controller.generation,on.part,on.revision].join('/'),fresh=now!==key
-    if(!fresh&&(px-x)**2+(pz-z)**2<(active?held:stride)**2&&here.time>=time&&here.time-time<wait)return
+    const next=footingBoundary.get(controller)?.(px,pz)??'',crossed=boundary!==next
+    if(!fresh&&!crossed&&(px-x)**2+(pz-z)**2<(active?held:stride)**2&&here.time>=time&&here.time-time<wait)return
     const feel=at({x:px,y:py,z:pz,...here,moving:after.speed>.04})
     // The old part's coating ended with its contact.
     if(fresh){response=1;cap=none;active=false}
-    key=now;x=px;z=pz;time=here.time
+    key=now;boundary=next;x=px;z=pz;time=here.time
     const r=feel.response,limit=feel.cap!==null&&feel.cap<run?feel.cap:none
     if(r===1&&limit===none){
       if(active)controller.uncoat(owner)
       active=false;response=1;cap=none
       return
     }
-    if(active&&Math.abs(r-response)<=.02&&Math.abs(limit-cap)<=.02*run)return
+    if(active&&!crossed&&Math.abs(r-response)<=.02&&Math.abs(limit-cap)<=.02*run)return
     const {part,revision}=on
     const sent=controller.coating({owner,token:'ground/'+ ++serial,session:controller.session,generation:controller.generation,step:after.step,
       id:'ground',part,revision,acceleration:r,traction:1,cap:limit})

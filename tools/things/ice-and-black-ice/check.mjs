@@ -1,4 +1,5 @@
 // Use a fresh output directory outside source and one location per process (E or P).
+import {pedestrians,recovery} from './pedestrians.mjs'
 import {withViewBuild} from '../../build.mjs'
 import {select} from '../capture-harness/schema.mjs'
 import {prime,settle,draw} from '../../../src/things/capture-harness/browser.mjs'
@@ -42,18 +43,25 @@ await withViewBuild(dir,async root=>{
   let browser
   try{
     const [line]=await once(server.stdout,'data')
-    browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu']})
+    browser=await chromium.launch({channel:'chrome',headless:true,args:['--mute-audio','--enable-gpu','--js-flags=--expose-gc','--disable-dev-shm-usage']})
     const page=await browser.newPage({viewport:{width:960,height:540},deviceScaleFactor:1,locale:'en-CA',timezoneId:'America/Toronto'})
     const errors=[]
     page.on('pageerror',e=>{console.error(e);errors.push(String(e))})
     page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,1200))})
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(c.when),report:null}}))
     await page.addInitScript(prime,c)
+    console.log('Opening game view',Date.now())
     await page.goto(line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa')
+    console.log('Waiting for ready',Date.now())
+    const status=setInterval(()=>page.evaluate(()=>[document.body.className,document.querySelector('#status')?.textContent])
+      .then(state=>console.log('Loading',state)).catch(()=>{}),15000)
+    status.unref()
     await page.waitForFunction(()=>{
       if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
       return window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
     },null,{timeout:120000})
+    clearInterval(status)
+    console.log('Ready',Date.now())
     for(const [id,pose,at,angles] of rows){
       if(process.argv[3]!==id)continue
       const start=await page.evaluate(settle,{...c,pose})
@@ -63,7 +71,7 @@ await withViewBuild(dir,async root=>{
       if(id==='E')views.push({id:'high',type:'fixed',at:[165.0124,126.002,-356.311],angles:[0,1.44]})
 
       const checks=[]
-      for(const rain of id==='E'?[true,false]:[false]){
+      for(const rain of id==='E'&&process.argv[4]!=='recovery'?(process.argv[4]==='pedestrians'?[false,true]:[true,false]):[false]){
         const label=id+(rain?'Glaze':'Clear')
         const samples=await page.evaluate(async({id,rain})=>{
           const env=walk.environmentQA
@@ -97,6 +105,10 @@ await withViewBuild(dir,async root=>{
         const out={samples,frame,draws:{}}
         const save=()=>writeFileSync(join(dir,label+'.json'),JSON.stringify(out,null,2)+'\n')
         save()
+        if(process.argv[4]==='recovery'){
+          await recovery(page,dir,pose,views)
+          break
+        }
         if(id==='E'&&!rain){
           out.pool=await page.evaluate(async()=>{
             const q=walk.iceQA,p=walk.plan.terrain.surfaces.groundAt(165.0124,-371.311)
@@ -147,6 +159,10 @@ await withViewBuild(dir,async root=>{
           })
           console.log('outlet',out.outlet.flow,out.outlet.ice.I,out.outlet.receipts)
           save()
+        }
+        if(id==='E'&&!rain&&process.argv[4]==='pedestrians'){
+          await page.evaluate(()=>window.gc?.())
+          await pedestrians(page,dir,pose,views)
         }
         for(const view of views){
           const records={}
@@ -236,7 +252,7 @@ await withViewBuild(dir,async root=>{
           }
         })
       }
-      if(id==='P'){
+      if(id==='P'||process.argv[4]==='pedestrians'){
         const {png,records}=await page.evaluate(()=>walk.surfaceWeatherQA.rig())
         writeFileSync(join(dir,'bench.png'),Buffer.from(png,'base64'))
         writeFileSync(join(dir,'bench.json'),JSON.stringify(records,null,2)+'\n')

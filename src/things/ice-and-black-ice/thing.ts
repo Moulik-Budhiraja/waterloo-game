@@ -7,6 +7,7 @@ import type {SurfaceWeather,Hit} from '../surface-weather-layer/service.ts'
 import type {film} from '../temperature-and-comfort/film.ts'
 import {registerCapture} from '../capture-harness/thing.ts'
 import {settle,winter} from '../surface-weather-layer/winter.ts'
+import {motion,type Event} from './motion.ts'
 import {field} from './map.ts'
 import {apply,type Row} from './sources.ts'
 import {receivers,shoe} from './receiver.ts'
@@ -15,7 +16,7 @@ import {accept,balance,capacity,cell,empty,fields,hour,integrate,key,rain,valid,
 const id='ice-and-black-ice'
 const local=new WeakMap<object,ReturnType<typeof install>['qa']>()
 export const iceQA=(city:object)=>local.get(city)
-type Notice={type:'changed',id:string,revision:number,instant:number}
+type Notice=({type:'changed'}|Event)&{id:string,revision:number,instant:number}
 type Reader=(request:Readonly<{instant:number,bounds:readonly number[]}>)=>readonly Row[]
 type Force=Partial<Row>&{reserve?:number,roofC?:number,connected?:boolean,air?:Partial<Environment>,bare?:boolean,
   catchment?:number,roofA?:number,pin?:number|null}
@@ -39,13 +40,38 @@ function install(ctx:Context){
     ctx.signal.throwIfAborted()
     if(!active)throw new DOMException('Stopped ice service','AbortError')
   }
+  function notify(event:Notice){
+    for(const [owner,fn] of [...listeners])if(listeners.get(owner)===fn)try{fn(event)}catch{report(owner)}
+  }
+  let weatherRevision=0,serial=0,unbind:(()=>void)|undefined
+  const movement=motion(ctx,ground,{
+    fixture:()=>fixture,revision:()=>revision+weatherRevision,
+    boundary:(x,z)=>{
+      const k=key(x,z),c=state.cells[k]
+      return c?k+'/'+c.I+'/'+c.T+'/'+c.L:String(air.ice)
+    },
+    sample(hit){const h=weather.sample(hit);return h?{H:h.ice}:null},
+    breakAt(hit,yaw){
+      const c=lookup(hit.x,hit.z,hit.level,hit.part)
+      if(!c?.pool||c.crack||c.I<.25)return false
+      c.crack={x:hit.x,z:hit.z,yaw}
+      map.publish(state)
+      start=state;dirty=true;revision++
+      if(!fixture)ctx.checkpoint()
+      return true
+    },
+    send(events){
+      const records=events.map(e=>freeze({...e,id:generation+'/step/'+ ++serial,instant:state.instant,revision}))
+      for(const record of records)notify(record)
+    }
+  })
   function publish(next:State,independent=true){
     live()
     if(enabled)map.publish(next)
     state=next
     const event=freeze({type:'changed' as const,id:generation+'/'+(++revision),instant:state.instant,revision})
     if(independent)weather.invalidate()
-    for(const [owner,fn] of [...listeners])if(listeners.get(owner)===fn)try{fn(event)}catch{report(owner)}
+    notify(event)
   }
   function write(next:State){
     if(!valid(next))throw RangeError('Invalid water ledger')
@@ -75,6 +101,7 @@ function install(ctx:Context){
           }catch(error){if(channel==='ice')throw error;report('wetness contributor unavailable')}
         }
         map.publish(state)
+        unbind=movement.bind()
         active=true
         return true
       }catch(error){stop();report(String(error));return false}
@@ -84,6 +111,7 @@ function install(ctx:Context){
   function stop(){
     if(!active&&!off.length)return
     generation++;active=false
+    unbind?.();unbind=undefined;movement.reset()
     map.stop()
     for(const dispose of off.splice(0).reverse())dispose()
   }
@@ -103,7 +131,7 @@ function install(ctx:Context){
     if(!h)return null
     const c=lookup(p.x,p.z,h.level,h.part)
     return freeze({...h,L:c?.L??0,I:c?.I??0,G:h.baseIce,J:c?fields(c,h.baseIce,0).J:0,H:h.ice,
-      contactC:c?.contactC??input.contactC??air.celsius,source:[...c?.source??[]],pool:c?.pool??null,crack:null,
+      contactC:c?.contactC??input.contactC??air.celsius,source:[...c?.source??[]],pool:c?.pool??null,crack:c?.crack?{...c.crack}:null,
       treatment:c?.T??0,branch:h.ice?h.wetness?'mixed':'frozen':h.wetness?'wet':'dry',
       origin:{temperature:c?.contactC!=null?'measured':'inferred',water:c?.source.length?[...c.source]:'inferred'},
       revision,instant:state.instant})
@@ -163,7 +191,9 @@ function install(ctx:Context){
     publish(next,false);start=next
   }
   function update(){
-    if(!active||fixture)return
+    if(!active)return
+    movement.update()
+    if(fixture)return
     const current=env.current()
     if(current.instant!==clock.now().instant)return
     if(current.instant<state.instant){start=empty(current.instant);publish(start,false);geometry=true}
@@ -192,7 +222,7 @@ function install(ctx:Context){
   bind()()
   ctx.onCleanup(()=>{stop();listeners.clear();sources.clear()})
   ctx.onCleanup(ground.groundChanged(()=>{geometry=true}))
-  ctx.onCleanup(weather.subscribe(id,event=>{if(event.changed.includes('geometry'))geometry=true}))
+  ctx.onCleanup(weather.subscribe(id,event=>{weatherRevision++;if(event.changed.includes('geometry'))geometry=true}))
   ctx.onCleanup(env.subscribe(id,event=>{if(event.changed.includes('exposure'))geometry=true}))
   function stats(){
     return {active,enabled,generation,revision,detail,bytes:map.bytes(),channels:off.length,
@@ -205,6 +235,7 @@ function install(ctx:Context){
     live()
     if(!['E','P'].includes(letter)||!['Clear','Glaze'].includes(weatherName)||seed!==17)throw RangeError('Ice fixture')
     if(!fixture)backup=state
+    movement.reset()
     fixture=true;enabled=true;connected=true;fault='';dirty=false;checkpoint=''
     point=letter==='P'?shoe:E
     air=env.current()
@@ -268,7 +299,7 @@ function install(ctx:Context){
     dirty=false;publish(next);start=next
     return true
   }
-  const qa={reset,source,force,advanceFilm,probe:sample,trace,saveReload,acceptMelt,stats,ready,stop,
+  const qa={...movement.qa,reset,source,force,advanceFilm,probe:sample,trace,saveReload,acceptMelt,stats,ready,stop,
     restart(){ctx.signal.throwIfAborted();return bind()()},
     fault(stage:string){
       if(stage==='bind'){deferred=bind();return false}
@@ -285,6 +316,7 @@ function install(ctx:Context){
     if(!fixture||ctx.signal.aborted)return
     if(!active)bind()()
     env.replacePins(id,null)
+    movement.reset()
     fixture=false;enabled=true;input={path:[]};geometry=true;connected=true
     air=env.current();start=backup!;backup=undefined;publish(start)
   }

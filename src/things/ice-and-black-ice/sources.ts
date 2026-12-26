@@ -21,7 +21,7 @@ export function apply(s:State,row:Row,resolve:Resolve){
     const site=resolve(x,z)
     if(!site)continue
     const c=cell(s,site)
-    if(row.pool)c.pool=row.pool
+    if(row.pool&&row.pool!==c.pool){delete c.crack;c.pool=row.pool}
     if(depth!==undefined)c.capacity=depth
     if(row.drain){s.drain+=(c.L+c.I)*c.area;delete s.cells[key(x,z)];continue}
     const before=c.L+c.I
@@ -35,6 +35,7 @@ export function apply(s:State,row:Row,resolve:Resolve){
     if(change>0)s.received+=change
     else s.exported-=change
     if(clear){const removed=Math.min(c.I,clear);s.exported+=removed*c.area;c.I-=removed}
+    if(!c.I)delete c.crack
     if(row.id&&!c.source.includes(row.id))c.source.push(row.id)
   }
 }

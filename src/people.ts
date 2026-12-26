@@ -175,6 +175,7 @@ function updateBones(this:T.Skeleton){
 }
 
 export class Person {
+  balancePose?:()=>void
   private generation=0
   private identity?:string
   private failed=false
@@ -358,6 +359,7 @@ export class Person {
       this.desk.position.set(0,tabletop/size.y,-(typing?.52:.49)/size.z)
       studyPose(this,typing,t)
     }
+    if(activity==='walk'&&p.grounded)this.balancePose?.()
   }
 }
 function TWO(){return [contact(.265,.465),contact(.265,.465)]}

@@ -12,7 +12,8 @@ export function capacity(rim:number[],drain=false){
 }
 export const rain=(s:Environment)=>['rain','drizzle','mixed'].includes(s.precipitation)?s.rateMmH:0
 export type Site={x:number,y:number,z:number,part:string,level:string,A:number,area:number,capacity:number}
-export type Cell=Site & {L:number,I:number,T:number,pool:string|null,source:string[],contactC:number|null,until:number|null}
+export type Crack={x:number,z:number,yaw:number}
+export type Cell=Site & {crack?:Crack,L:number,I:number,T:number,pool:string|null,source:string[],contactC:number|null,until:number|null}
 export type State={instant:number,cells:Record<string,Cell>,reserve:number,received:number,drain:number,dried:number,
   exported:number,receipts:Record<string,{instant:number,ids:string[]}>}
 export function empty(instant:number):State{
@@ -27,6 +28,8 @@ export function valid(s:unknown){
       c.area>0&&c.area<=area&&positive(c.L)&&positive(c.I)&&c.capacity>0&&c.capacity<=1000&&c.I+c.L<=c.capacity+1e-10&&
       [c.T,c.A].every(n=>unit(n)===n)&&(c.pool===null||typeof c.pool==='string')&&
       (c.contactC===null||Number.isFinite(c.contactC)&&Math.abs(c.contactC)<=70)&&(c.until===null||Number.isSafeInteger(c.until))&&
+      (c.crack===undefined||!!c.crack&&!!c.pool&&c.I>0&&[c.crack.x,c.crack.z,c.crack.yaw].every(Number.isFinite)&&
+        key(c.crack.x,c.crack.z,c.level)===k)&&
       Array.isArray(c.source)&&c.source.every(id=>typeof id==='string'))&&
     !!v.receipts&&typeof v.receipts==='object'&&!Array.isArray(v.receipts)&&Object.values(v.receipts).every(r=>
       !!r&&Number.isSafeInteger(r.instant)&&Array.isArray(r.ids)&&r.ids.every(id=>typeof id==='string'))
@@ -90,6 +93,7 @@ export function integrate(s:State,end:number,air:Environment,input:Supply,transf
       const contactC=c.contactC??input.contactC??air.celsius
       const next=transfer(air,{liquidMm:c.L,iceMm:c.I,contactC,hours})
       c.I=next.iceMm;c.L=next.liquidMm
+      if(!c.I)delete c.crack
       s.dried+=next.driedMm*c.area
       if(c.until!==null&&to>=c.until){c.T=0;c.until=null}
     }
