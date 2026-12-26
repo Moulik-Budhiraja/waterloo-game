@@ -60,6 +60,7 @@ export function prime(c){
    while(loading||pending.size||walk.terrain.pending.size){
     await Promise.all([loading,...walk.terrain.pending.values(),...Array.from(pending,j=>j.result)])
    }
+   await window.ambientQA?.drain?.()
    if(failed)throw Error('Asset failed: '+failed)
    await document.fonts.ready
   },
@@ -134,6 +135,13 @@ export async function settle(c){
  await __take.drain()
  walk.update(0,true)
  await capture.ready(c.wait)
+ // A worker can finish between two observer draws. Publish the initial
+ // lighting page before tick zero unless the case drives a fault itself.
+ const ambient='ambient-light-and-occlusion'
+ if(window.ambientQA&&!c.wait.some(g=>g.startsWith(ambient+'/'))&&!c.fixtures?.[ambient]?.fault){
+  const seed=__take.seed
+  try{await capture.ready([ambient+'/applied'])}finally{__take.seed=seed}
+ }
  await __take.drain()
  // A live warmup is not a ninth camera in an eight-observer take.
  lens.exposure?.cut()

@@ -175,7 +175,7 @@ export default {
           // During a staged jump do not suppress fallback shadows until
           // the destination actually has a compatible contact map.
           if(cache&&p.x>=cache.x&&p.x<cache.x+span&&p.z>=cache.z&&p.z<cache.z+span){
-            if(!sheet)segments=moving(cache,people,vehicles,paws)
+            if(!sheet)segments=moving(cache,people,vehicles,paws,renderer)
             u.ambientMap.value=cache.map
             u.ambientOrigin.value.set(cache.x,cache.z)
             u.ambientSky.value.fromArray(sample.skyRGB);u.ambientGround.value.fromArray(sample.groundRGB)
@@ -338,8 +338,20 @@ export default {
         observe:state,
         dispose(){restoreDetail?.();restoreDetail=undefined;delayed=undefined;mode='active';debug=0;fault='';inputs={};fixture=null;Reflect.deleteProperty(window,'ambientQA')}
       }
-      const unregister=registerCapture(id,adapter)
+      // The replay trace is deterministic. Real worker and submission times
+      // stay available through ambientQA for the separate timing passes.
+      function observation(){
+        const {cost,stages,started,...value}=state()
+        return value
+      }
+      const unregister=registerCapture(id,{...adapter,observe:observation,
+        prepare(params){adapter.prepare(params);return observation()}})
       Object.assign(window,{ambientQA:{...service,...adapter,reflectionControls,
+        async drain(){
+          // Wait only in paused evidence captures. The next normal draw
+          // publishes the finished page, just as during play.
+          if(pending&&!fault)await pending.ready
+        },
         inspect(camera:T.PerspectiveCamera,lens:Parameters<Draw>[1],channel:number,contacts=true,disable=0){
           const saved=debug,previous=mode
           try{

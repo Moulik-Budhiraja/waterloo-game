@@ -1,4 +1,5 @@
-import {Matrix4,Vector3,type InstancedMesh,type Mesh,type Object3D} from 'three'
+import {uploadRows} from '../../texture-rows.ts'
+import {Matrix4,Vector3,type InstancedMesh,type Mesh,type Object3D,type WebGLRenderer} from 'three'
 import {sides,sole} from '../character-animation/rig.ts'
 import type {Person} from '../../people.ts'
 import {half,span,width,cells,height,type Atlas} from './atlas.ts'
@@ -22,7 +23,7 @@ export function separation(p:Point,segments:Segment[]){
 // All coordinates are relative to the bin to preserve millimetre precision
 // in binary16. Only dirty rows are uploaded, including vacated bins.
 const bins=span/2,start=(width+cells)*width
-export function moving(atlas:Atlas,people:Person[],vehicles:InstancedMesh[],paws:Mesh[]=[]){
+export function moving(atlas:Atlas,people:Person[],vehicles:InstancedMesh[],paws:Mesh[]=[],renderer?:WebGLRenderer){
   const {x,z,data,map}=atlas
   const byCell=new Map<number,Segment[]>(),all:Segment[]=[]
   function add(a:Vector3,b:Vector3,r:number){
@@ -73,13 +74,12 @@ export function moving(atlas:Atlas,people:Person[],vehicles:InstancedMesh[],paws
       }
     }
   }
-  let cursor=bins*bins,changed=false
-  const rows=new Set<number>()
+  let cursor=bins*bins,first=height,end=0
   const write=(k:number,u:number,v:number,w:number,r:number)=>{
     const offset=(start+k)*4
     if(data[offset]===u&&data[offset+1]===v&&data[offset+2]===w&&data[offset+3]===r)return
-    changed=true
-    rows.add(Math.floor(k/width))
+    const row=Math.floor((start+k)/width)
+    first=Math.min(first,row);end=Math.max(end,row+1)
     data[offset]=u;data[offset+1]=v;data[offset+2]=w;data[offset+3]=r
   }
   for(let i=0;i<bins*bins;i++){
@@ -94,9 +94,9 @@ export function moving(atlas:Atlas,people:Person[],vehicles:InstancedMesh[],paws
       write(cursor++,half(b.x-X),half(b.y),half(b.z-Z),0)
     }
   }
-  if(changed&&map.version>1){
-    for(const row of rows)map.addUpdateRange((start+row*width)*4,width*4)
+  if(end>first){
+    if(renderer)uploadRows(renderer,map,first,end)
+    else map.needsUpdate=true
   }
-  if(changed||map.version===1)map.needsUpdate=true
   return all
 }

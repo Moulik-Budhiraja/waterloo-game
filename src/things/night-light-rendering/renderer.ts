@@ -1,3 +1,4 @@
+import {uploadRows} from '../../texture-rows.ts'
 import * as T from 'three'
 import type {Physics} from '../../physics.ts'
 import {bind,scope} from '../performance-budget/index.ts'
@@ -89,7 +90,6 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   }
   // The built-material shader already uses all 16 fragment samplers on
   // WebGL 2. Append the moving page and upload only that sub-rectangle.
-  const dest=new T.Vector2(),upload=new T.DataTexture(null,1,1,T.RGBAFormat,T.FloatType)
   let packed=new Float32Array(0)
   function publish(mobile:boolean){
     if(!field)return
@@ -108,10 +108,8 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       old?.dispose()
     }else if(dynamic){
       packed.set(dynamic.data,field.data.length)
-      if(active&&!control){
-        upload.image={data:dynamic.data,width,height:used}
-        renderer.copyTextureToTexture(upload,old,null,dest.set(0,height))
-      }else old.needsUpdate=true
+      if(active&&!control)uploadRows(renderer,old,height,height+used)
+      else old.needsUpdate=true
     }
   }
   // The meter replays the clock while simulation and CPU readers stay live.
@@ -222,7 +220,6 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
       batch.geometry.dispose()
       batch.material.dispose()
     }
-    upload.dispose()
     values.nightData.value?.dispose()
   }
   return {optics,view,stage,stageMotion,obstacles:(list:readonly Obstacle[])=>{obstacles=list},values,apply,resume,suspend,resources,
@@ -256,7 +253,6 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
         }
       }
       for(const f of [field,dynamic])if(f){allocated.add(f.glows);allocated.add(f.data)}
-      if(upload.image.data)allocated.add(upload.image.data)
       const cpuCopy=[...new Set([...allocated].map(a=>a.buffer))].reduce((sum,a)=>sum+a.byteLength,0)
       return {version,bindings:+active,samples:(field?.samples??0)+(dynamic?.samples??0),
         barriers:(field?.barriers??0)+(dynamic?.barriers??0),links:(field?.links??0)+(dynamic?.links??0),
