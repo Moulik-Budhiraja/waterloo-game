@@ -62,7 +62,23 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
   fault?:(phase:string,owner:string)=>void,calendarId?:string}={}){
   const saved=structuredClone(options.saved)
   if(saved&&!accepts(saved))throw TypeError('Invalid clock save')
-  const book=calendarBook(),at=(t:number,id=options.calendarId??'uw')=>book.at(t,id)
+  const book=calendarBook()
+  let recent:Civil|undefined
+  function copyList<T>(items:T[]){
+    const copy=items.length?items.slice():[]
+    Object.freeze(copy)
+    return copy
+  }
+  function at(t:number,id=options.calendarId??'uw'):Civil{
+    // Environment readers often project the same instant dozens of times.
+    // Reuse the Toronto offset and calendar calculation, but keep each
+    // caller's frozen record and lists independent.
+    if(recent&&recent.instant===t&&recent.calendarId===id){
+      const {holidays,observances,extra}=recent
+      return Object.freeze({...recent,holidays:copyList(holidays),observances:copyList(observances),extra:copyList(extra)})
+    }
+    return recent=book.at(t,id)
+  }
   let current=at(saved?.cursor??initial),revision=saved?.revision??0,residual=saved?.residual??0
   let transaction=saved?.transaction??0,busy=false,closed=false,exhausted=current.instant===max
   let pending:Event[]=structuredClone(saved?.pending??[]).map(freeze)
@@ -81,7 +97,7 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
     if(closed||busy)throw Error(closed?'Stopped clock':'Reentrant clock operation')
   }
   let inputs=0
-  function change(){revision++;inputs++;current=at(current.instant)}
+  function change(){revision++;inputs++;recent=undefined;current=at(current.instant)}
   function install<T>(map:Map<string,T>,id:string,value:T,onChange=change){
     guard()
     if(map.has(id))throw TypeError('Duplicate registration '+id)
@@ -298,6 +314,7 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
     stop(){
       if(closed)return
       guard();closed=true;listeners.clear();participants.clear();registrations.clear();previews.clear();book.clear()
+      recent=undefined
     }}
 }
 export type GameClock=ReturnType<typeof createClock>
