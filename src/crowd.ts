@@ -39,6 +39,13 @@ export type Guidance={inLift?:boolean,x:number,y:number,z:number,a:number,phase:
 const place=(r:Resident,{x,y,z,a}:Guidance)=>Object.assign(r,{x,y,z,a})
 const guided=(id:number,{x,y,z,a,action='walk'}:Guidance,rank:number):Resident=>({id,x,y,z,a,action,rank})
 export class Crowd {
+  footing?:{
+    begin(selected:Resident[],time:number):void
+    pace(s:Resident,m:Stroll,time:number,extra:number):number
+    accept(s:Resident,m:Stroll,time:number):void
+    pose(s:Resident,npc:Person):void
+    cancel(id:number):void
+  }
   detailAt?:(x:number,z:number)=>boolean
   detailResidents?: (remaining:Resident[])=>void
   guidance=new Map<number,Guidance>()
@@ -309,24 +316,28 @@ export class Crowd {
     const dir=camera.getWorldDirection(look)
     const plan=this.phys.plan
     this.dogs.reset()
+    this.footing?.begin(this.selected,p.elapsed)
     const occupied:Pt[]=[]
     if(this.station)for(const r of this.station.residents){
       if(r!==this.station.officer||this.station.onFoot)occupied.push([r.x,r.z])
     }
     for(const s of this.selected){
       const npc=s.actor!.person
-      if(this.encounters.unavailable?.(s.id)&&!npc.body?.controlled){npc.group.visible=false;continue}
+      if(this.encounters.unavailable?.(s.id)&&!npc.body?.controlled){this.footing?.cancel(s.id);npc.group.visible=false;continue}
       npc.ambient.value=s.id>=200000?1:(this.air?.person(s.x,s.z)??0)
       if(s.evacuating)this.evacuate?.(s,s.id-312941944880)
       if(s.seat)ride(s)
       const guided=this.guidance.get(s.id)
       const m=guided?undefined:s.route,f=this.encounters.active.get(s.id)
+      const walking=m&&!f&&!s.seat&&!s.evacuating&&!npc.body?.controlled&&this.hold!==s.id&&(this.flee.get(s.id)??0)<=p.elapsed
+      if(!walking)this.footing?.cancel(s.id)
       if(guided?.inLift){npc.group.visible=false;continue}
       if(guided)place(s,guided)
       if(f){
         s.x=f.x;s.y=f.y;s.z=f.z;s.a=f.a
       }else if(m){
-        const extra=this.mood?.pace(s,m,p.elapsed)??0
+        let extra=this.mood?.pace(s,m,p.elapsed)??0
+        if(walking&&this.footing)extra=this.footing.pace(s,m,p.elapsed,extra)
         if(extra)m.time+=extra
         sample(m,p.elapsed)
         const b=this.coach
@@ -364,6 +375,7 @@ export class Crowd {
         const [x,z]=this.phys.vehicles.adjust(s.x,s.y+.12,s.z,.3,1.61,cars?w=>cars.proxy(w):undefined)
         if(!plan.at(x,z)&&!this.phys.wet(x,z)){s.x=x;s.z=z;s.y=plan.floor(x,z)}
       }
+      if(walking&&m)this.footing?.accept(s,m,p.elapsed)
       npc.group.visible=true
       occupied.push([s.x,s.z])
       const elapsed=p.elapsed+(s.id%71)*1.9643
@@ -394,6 +406,7 @@ export class Crowd {
         npc.bones.Head.rotation.y+=clamp(wrap(Math.atan2(dx,dz)-s.a),-.364,.364)*v
       }
       this.tell?.(s,npc,p.elapsed)
+      if(walking)this.footing?.pose(s,npc)
       if(m&&d<42)this.dogs.show(this.phys,npc,m,hour,p.elapsed,occupied,this.mobile,
         f?.dog&&character(s.id).protective&&f.mode!=='return'?p:undefined)
       npc.footShade.visible=d<52&&!s.seat&&f?.mode!=='down'

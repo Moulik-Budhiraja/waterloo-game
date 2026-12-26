@@ -385,6 +385,16 @@ export class SurfaceStage{
   private members=new Map<Material,{role:Role,level:{value:number},restore:()=>void}>()
   private handles=new Map<Material,{hook:Material['onBeforeCompile'],restore:()=>void}>()
   private binding?:Binding
+  private paving?:{version:string,compile:(s:Program,role:'fields'|'built')=>void}
+  pavingFinish(finish:NonNullable<SurfaceStage['paving']>){
+    if(this.paving)throw Error('Paving finish already bound')
+    const refresh=()=>{
+      for(const [m,{role}] of this.members)if(role==='fields'||role==='built')m.needsUpdate=true
+    }
+    this.paving=finish
+    refresh()
+    return ()=>{if(this.paving===finish){this.paving=undefined;refresh()}}
+  }
   private finish?:{version:string,compile:(s:Program,role:ReceiverRole)=>void}
   lawnFinish(finish:NonNullable<SurfaceStage['finish']>){
     if(this.finish)throw Error('Lawn finish already bound')
@@ -483,6 +493,7 @@ export class SurfaceStage{
           if(role!=='fields')shader.vertexShader=motionVertex+shader.vertexShader.replace(
             '#include <project_vertex>','swCargo=swCarried();\n#include <project_vertex>')
         }else specialist(shader,role)
+        if(role==='fields'||role==='built')this.paving?.compile(shader,role)
         if(receiver(role))this.finish?.compile(shader,role)
       }catch(e){this.binding.report(role+' '+String(e))}
     }
@@ -490,6 +501,7 @@ export class SurfaceStage{
     else this.members.set(m,{role,level,restore})
     m.addEventListener('dispose',restore)
     m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-1-'+role+
+      ((role==='fields'||role==='built')&&this.paving?'-'+this.paving.version:'')+
       (receiver(role)&&this.finish?'-'+this.finish.version:''):'')
     m.onBeforeCompile=hook
     if(enabled())m.needsUpdate=true

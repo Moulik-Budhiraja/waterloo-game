@@ -94,3 +94,53 @@ test('a continuous strip across a signed page seam populates both gutters before
   map.stop();map.stop()
   assert.equal(map.bytes(),0)
 })
+
+test('a plant commits before notification, retries and mute leave the same fracture',t=>{
+  const {qa,service}=scene(t)
+  const row={actor:'player',point:hit,yaw:1.4,step:1,foot:'left',speed:2}
+  const seen=[]
+  service.subscribe('first',e=>{
+    if(e.type==='crack')assert.ok(service.sample(hit).crack)
+    seen.push(e.type)
+  })
+  for(const I of [.24999,.25]){
+    qa.reset('E','Clear')
+    qa.force({pool:'melt',depth:1,I})
+    qa.mute()
+    seen.length=0
+    qa.strike([{...row,miss:true}])
+    assert.deepEqual(seen,[])
+    qa.strike([{...row,foot:'right'},row])
+    assert.equal(qa.motion().events[0].foot,'left')
+    assert.equal(seen.filter(e=>e==='crack').length,+(I>=.25))
+    const first=service.sample(hit).crack
+    assert.equal(!!first,I===.25)
+    assert.ok(qa.saveReload())
+    qa.strike([row,row,{...row,step:2}])
+    assert.deepEqual(service.sample(hit).crack,first)
+    assert.equal(seen.filter(e=>e==='crack').length,+(I>=.25))
+  }
+})
+
+test('adjacent cells can break independently but glaze, black ice and treated pools cannot',t=>{
+  const {qa,service}=scene(t)
+  qa.reset('E','Clear')
+  const other={...hit,x:hit.x-.25}
+  qa.force({I:.25})
+  const row={actor:'player',foot:'right',point:hit,step:0,speed:2,yaw:0}
+  qa.strike([row])
+  assert.equal(service.sample(hit).crack,null)
+  qa.force({pool:'pool',T:.50001})
+  qa.strike([{...row,step:1}])
+  assert.equal(service.sample(hit).crack,null)
+  qa.force({T:.5})
+  qa.force({...other,I:.25,pool:'pool'})
+  qa.strike([{...row,step:2},{...row,point:other,step:3}])
+  assert.equal(qa.motion().events.filter(e=>e.type==='crack').length,2)
+  const loc=service.sample(hit).crack
+  assert.equal(loc.x,hit.x)
+  assert.equal(service.sample(other).crack.x,other.x)
+  qa.force({drain:true,I:0})
+  assert.equal(service.sample(hit).crack,null)
+  assert.equal(service.sample(other).crack.x,other.x)
+})
