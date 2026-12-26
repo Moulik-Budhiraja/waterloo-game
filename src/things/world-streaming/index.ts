@@ -1,4 +1,5 @@
 import {insideWorld} from '../../geo.ts'
+import {consumeJSON} from './input.ts'
 export type AreaKey=`${number}_${number}`
 export type Position={x:number,z:number,y?:number,level?:number,interior?:string}
 type Reason='start'|'move'|'flight'|'pin'|'restore'|'preview'
@@ -152,16 +153,16 @@ export class WorldStreaming{
   decode<T>(signal:AbortSignal,job:()=>Promise<T>){return this.decodes.run(signal,job)}
   async roles(k:number,signal:AbortSignal){
     const bytes=await this.jobs.run(signal,()=>read('roles-'+k+'.json',signal))
-    const {version,ref}=JSON.parse(new TextDecoder().decode(bytes))
+    const {version,ref}=consumeJSON(bytes)
     if(version!==this.version)throw Error('Role version')
-    return JSON.parse(new TextDecoder().decode(await this.payload(ref,signal))) as Record<number,[string,string,number]>
+    return consumeJSON(await this.payload(ref,signal)) as Record<number,[string,string,number]>
   }
   async identity(id:string,signal:AbortSignal){
     if(!/^p[0-9]+$/.test(id))throw Error('Invalid identity')
     const bytes=await this.jobs.run(signal,()=>read('identity-'+Math.floor(Number(id.slice(1))/64)+'.json',signal))
-    const {version,ref}=JSON.parse(new TextDecoder().decode(bytes))
+    const {version,ref}=consumeJSON(bytes)
     if(version!==this.version)throw Error('Identity version')
-    const rows=JSON.parse(new TextDecoder().decode(await this.payload(ref,signal))) as import('../../household.ts').Town[]
+    const rows=consumeJSON(await this.payload(ref,signal)) as import('../../household.ts').Town[]
     const batch=rows.find(row=>row.people.some(p=>p.id===id))
     if(signal.aborted)throw abort()
     if(!batch)throw Error('Identity mismatch')
@@ -169,7 +170,7 @@ export class WorldStreaming{
   }
   private async sheet(k:string,signal:AbortSignal){
     const b=await this.jobs.run(signal,()=>read('view-'+k+'.json',signal))
-    const page=JSON.parse(new TextDecoder().decode(b))
+    const page=consumeJSON(b)
     if(page.version!==this.version||page.key!==k)throw Error('Invalid overview '+k)
     return page
   }
@@ -181,7 +182,7 @@ export class WorldStreaming{
     this.viewPeak=Math.max(this.viewPeak,++this.views)
     try{
       const page=await this.sheet(k,signal)
-      return JSON.parse(new TextDecoder().decode(await this.payload(page[layer],signal)))
+      return consumeJSON(await this.payload(page[layer],signal))
     }finally{this.views--}
   }
   async payload(ref:Ref,signal:AbortSignal){
@@ -190,7 +191,8 @@ export class WorldStreaming{
     this.reservePeak=Math.max(this.reservePeak,this.reserved)
     try{
       const b=await this.jobs.run(signal,()=>read(ref.url,signal))
-      return await this.decodes.run(signal,()=>verify(ref,b))
+      try{return await this.decodes.run(signal,()=>verify(ref,b))}
+      catch(error){b.transfer?.(0);throw error}
     }finally{this.reserved-=ref.bytes}
   }
   // Isolated single-sheet audit includes non-playable survey margins.
@@ -285,8 +287,9 @@ export class WorldStreaming{
       const cost=(p:Page)=>p.ground.bytes+(p.records?.bytes??0)+(visible(p)?p.land.bytes:0)
       const pages=await Promise.all(missing.map(async k=>{
         const bytes=await this.jobs.run(signal,()=>read(k+'.json',signal))
+        if(signal.aborted)bytes.transfer?.(0)
         check()
-        const page:Page=JSON.parse(new TextDecoder().decode(bytes))
+        const page:Page=consumeJSON(bytes)
         if(page.schema!==1||page.version!==this.version||page.key!==k||typeof page.covered!=='boolean')throw Error('directory '+k)
         if((page.namespace||page.dx)&&(!single||!page.dx||page.namespace!==page.dx/32768+'/'))throw Error('Invalid preview instance')
         if(page.covered)total+=cost(page)
@@ -323,7 +326,7 @@ export class WorldStreaming{
 }
 export async function header(){
   const b=await read('start.json',new AbortController().signal)
-  const h=JSON.parse(new TextDecoder().decode(b))
-  if(b.byteLength>4096||h.schema!==1||h.width!==1825||!/^\w{64}$/.test(h.version))throw Error('Area header')
+  const size=b.byteLength,h=consumeJSON(b)
+  if(size>4096||h.schema!==1||h.width!==1825||!/^\w{64}$/.test(h.version))throw Error('Area header')
   return h as {version:string,chart:Ref,queries:Ref,cast:Ref}
 }

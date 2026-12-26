@@ -1,6 +1,7 @@
 import type {Placement} from '../placement-data/index.ts'
 import {cellRows,type CellRow} from '../placement-data/decode.ts'
 import type {AreaKey,Page,Provider,WorldStreaming} from '../world-streaming/index.ts'
+import {consumeJSON} from '../world-streaming/input.ts'
 
 const fields=['type','era','style','storeys','roof','cladding','unitCount'] as const
 type Field=typeof fields[number]
@@ -33,10 +34,11 @@ async function read(page:Page,signal:AbortSignal,records:Map<string,Member>){
   const response=await fetch(root+file,{signal,cache:'no-cache'})
   if(!response.ok)throw Error(file+' HTTP '+response.status)
   const data=await response.arrayBuffer()
+  if(signal.aborted)data.transfer?.(0)
   signal.throwIfAborted()
   return data
  }
- const {payload,digest}=JSON.parse(new TextDecoder().decode(await bytes('pages/'+page.key+'.json')))
+ const {payload,digest}=consumeJSON(await bytes('pages/'+page.key+'.json'))
  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)+'\n'))
  const {key,version,revision,cell}=payload
  if(Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')!==digest||
@@ -44,9 +46,11 @@ async function read(page:Page,signal:AbortSignal,records:Map<string,Member>){
  if(cell===null&&payload.bytes===0)return {revision,rows:[]}
  if(cell.x+'_'+cell.z!==key||!/^[a-f0-9]{64}$/.test(cell.digest)||cell.file!==key+'_'+cell.digest+'.json')throw Error('Cell mismatch')
  const data=await bytes(cell.file)
- if(data.byteLength!==payload.bytes)throw Error('Payload size')
- const rows=await cellRows(data,family,cell,id=>records.get(id)?.record)
- return {revision,rows}
+ try{
+  if(data.byteLength!==payload.bytes)throw Error('Payload size')
+  const rows=await cellRows(data,family,cell,id=>records.get(id)?.record)
+  return {revision,rows}
+ }finally{data.transfer?.(0)}
 }
 type Member={row:BuildingRecord,record:CellRow,refs:number}
 export function buildings(stream:WorldStreaming,session:AbortSignal){

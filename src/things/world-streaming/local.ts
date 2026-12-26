@@ -18,6 +18,7 @@ import type {Woods} from '../../trees.ts'
 import type {Stroll} from '../../paths.ts'
 import {bounds,Grid,type Rect} from '../../geo.ts'
 import type {WorldStreaming} from './index.ts'
+import {consumeJSON} from './input.ts'
 
 type Walk={path:Stroll,dog?:{chance:number,scale:number,lead:number}}
 type RecordRow={id:string,row:number,value:{id:number,file:string}|Tree|Walk|Resident|Assembly|Mark|{id:number}|Parked,offset?:number}
@@ -296,7 +297,7 @@ export class LocalScene {
     for(const [layer,filter] of layers)world.register({id:layer,layer,stage:async(page,signal,local)=>{
       if(layer==='shells'){
         const bytes=page.records&&await world.payload(page.records,signal)
-        const records:RecordRow[]=bytes?JSON.parse(new TextDecoder().decode(bytes)):[]
+        const records:RecordRow[]=bytes?consumeJSON(bytes):[]
         // Instanced preview sheets share immutable geometry in local coordinates.
         // The directory supplies the world translation and distinct owner IDs.
         data.set(page,records)
