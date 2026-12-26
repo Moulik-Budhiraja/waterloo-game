@@ -28,7 +28,12 @@ add(recovery,'exchange practice trail watcard')
 export {recipes}
 // Files an item exports outside the pipeline, with the arguments for each one.
 const held='assets/things/held-props-and-grips/',loads='tools/things/held-props-and-grips/loads.py'
+const gym='tools/things/gym-equipment/'
 export const loose=new Map([
+  ...['treadmill','elliptical','bike','rower','power-rack','bench','dumbbell-rack','cable-machine'].map(name=>[
+    'assets/things/gym-equipment/'+name+'.glb',
+    {script:gym+'build.py',args:['--',name],inputs:[gym+'models/'+name+'.py']}
+  ]),
   ['assets/things/door-handling/belt.glb',{script:'tools/things/door-handling/belt.py',args:[]}],
   [held+'cup-qa.glb',{script:'tools/things/held-props-and-grips/cup.py',args:[]}],
   [held+'loads-qa.glb',{script:loads,args:[]}],
@@ -39,9 +44,9 @@ export async function rebuild(out,signal){
   const results={}
   const jobs=Array.from(new Set(recipes.values()),script=>({script,dir:script.slice(6,-3),
     args:script.endsWith('/make.py')?['--',null]:[],paths:Array.from(recipes).filter(([,s])=>s===script).map(([p])=>p)}))
-  for(const [path,{script,args}] of loose)jobs.push({script,args,dir:path.slice(7,-4),paths:[path]})
-  for(const {script,dir,args,paths} of jobs){
-    const inputs=[script]
+  for(const [path,recipe] of loose)jobs.push({...recipe,dir:path.slice(7,-4),paths:[path]})
+  for(const {script,dir,args,paths,inputs:extra=[]} of jobs){
+    const inputs=[script,...extra]
     const archived=script==='tools/'+recovery+'.py'
     if(archived)inputs.push(...paths.map(p=>'public/'+p))
     if(script==='tools/arts-steps.py')inputs.push('src/arts-steps.ts')
