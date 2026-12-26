@@ -59,3 +59,23 @@ test('dense pages fall back intact at a full index and keep the day list in orig
  assert.deepEqual(build(100+all.extra.length/4),all)
  assert.equal(build(99+all.extra.length/4).cells.size,0)
 })
+
+test('shared ray lists verify every signed barrier before using a previous address',()=>{
+ const p={x:0,y:1,z:0},barriers=new Map(),refs=[]
+ for(let i=0;i<12;i++){
+  barriers.set({a:[1,-1],b:[1,1],base:0,top:2,r:.02},i)
+  refs.push(i)
+ }
+ // The last address, ±8192, lands in the same slot with either sign.
+ // A negative address tests an entire floor.
+ const samples=[0,0,12].map(start=>({p,start,count:12}))
+ const {data,offsets}=directions(samples,barriers,[...refs,...refs.slice(0,-1),~11],8170,10000,20000)
+ const address=i=>data[offsets.get(i)-10000+4]-10000
+ const row=i=>Array.from(data.subarray(address(i)+1,address(i)+1+data[address(i)]))
+ assert.equal(offsets.size,3)
+ assert.equal(address(0),address(1))
+ assert.notEqual(address(0),address(2))
+ const positive=refs.map(i=>8170+2*i)
+ assert.deepEqual(row(0),positive)
+ assert.deepEqual(row(2),[...positive.slice(0,-1),-positive.at(-1)])
+})

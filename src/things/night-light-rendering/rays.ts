@@ -13,6 +13,10 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
   focus?:Focus){
   const shapes=Array.from(barriers.keys()),rows=4*sides*slopes
   const counts=new Uint16Array(rows)
+  // Many neighbouring directions meet exactly the same walls. A slot
+  // points at a previous ordered row. Reuse it only after comparing every
+  // signed reference, so collisions simply cost a little more space.
+  const dictionary=new Uint32Array(16384)
   let entries=new Int32Array(0)
   const offsets=new Map<number,number>()
   let data=new Float32Array(0),used=0
@@ -71,31 +75,47 @@ export function directions(samples:Sample[],barriers:Map<Obstacle,number>,refere
           for(let y=first;y<=last;y++){
             const row=begin+y,at=counts[row]++
             length+=at===0?2:1
-            if(length>available)continue candidate
             entries[row*count+at]=k
           }
         }
       }
     }
-    if(used+length>data.length){
+    if(Math.min(limit-base,used+length)>data.length){
       const next=new Float32Array(Math.min(limit-base,Math.max(used+length,4096,data.length*2)))
       next.set(data)
       if(data.length)data.buffer.transfer?.(0)
       data=next
     }
-    // Keep the original reference count so all extra tables can be
-    // reclaimed if the moving page needs the texture's final rows.
+    // The leading count can restore the coarse list if the moving
+    // lights ever need the last rows of the texture.
+    const mark=used
     data[used++]=count
-    offsets.set(i,base+used)
     const header=used
     used+=rows
     for(let j=0;j<rows;j++){
-      const n=counts[j]
-      if(!n)continue
+      const n=counts[j],first=j*count
+      if(!n){data[header+j]=0;continue}
+      let hash=n
+      for(let k=first;k<first+n;k++)hash=(Math.imul(hash,16777619)^entries[k])|0
+      const slot=hash&16383
+      const prior=dictionary[slot]
+      if(prior&&prior+n<used&&data[prior]===n){
+        let k=0
+        while(k<n&&entries[first+k]===data[prior+1+k])k++
+        if(k===n){data[header+j]=base+prior;continue}
+      }
+      // Never publish half a table. Keep the coarse list for this light.
+      if(used+n+1>limit-base){
+        used=mark
+        dictionary.fill(0)
+        continue candidate
+      }
+      dictionary[slot]=used
       data[header+j]=base+used
       data[used++]=n
-      for(let k=j*count,end=k+n;k<end;k++)data[used++]=entries[k]
+      for(let k=first;k<first+n;k++)data[used++]=entries[k]
     }
+    offsets.set(i,base+header)
   }
   return {offsets,data:data.subarray(0,used)}
 }
