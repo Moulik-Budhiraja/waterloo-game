@@ -368,8 +368,32 @@ export async function contact(p,advance,screens,interrupt=false){
     await key('t');await trace(24,'drop')
     assert.equal((await state()).loose,true)
     await approachBag(p,step)
-    await key('e');await trace(72,'retake')
-    assert.equal((await state()).carry,100064)
+    // Replay the same transfer with a resident facing the player, then
+    // with a wall between them. Perception and the city ledger must agree.
+    const clear=!interrupt
+    const before=await p.evaluate(mode=>{
+      const d=walk.city.state.data
+      walk.pickupQA.witness(mode)
+      return {owed:d.owed,reports:d.reports,count:d.incidents.length}
+    },clear?'clear':'wall')
+    try{
+      await key('e')
+      const frames=await trace(72,'retake'),fine=clear?18:0
+      assert.equal(frames.findIndex(q=>q.carry===100064),34)
+      assert.ok(Math.cos(frames[34].heading)>.5,'Player must face the observer')
+      for(const [i,q] of frames.entries()){
+        assert.equal(q.carry,i<34?undefined:100064)
+        assert.equal(q.owed,before.owed+(i<34?0:fine))
+      }
+      const result=await p.evaluate(count=>{
+        const d=walk.city.state.data
+        return {sight:walk.pickupQA.trace().sight,reports:d.reports,
+          rows:d.incidents.slice(count).map(({description,fine,witnesses})=>({description,fine,witnesses}))}
+      },before.count)
+      assert.deepEqual(result.sight,{ok:true,duplicate:false,transfer:clear,face:clear})
+      assert.equal(result.reports,before.reports+Number(clear))
+      assert.deepEqual(result.rows,[{description:'Bag taken',fine,witnesses:clear?[100065]:[]}])
+    }finally{await p.evaluate(()=>walk.pickupQA.witness('live'))}
   }
   await returnStart(p)
   await step(1300);await p.keyboard.down('ArrowLeft');await step(87);await p.keyboard.up('ArrowLeft')

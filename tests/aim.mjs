@@ -37,7 +37,7 @@ export async function pullFrontDoor(page,key){
     await walk.go(x+sin*back+cos*across,z+cos*back-sin*across,yaw,.62)
     await walk.streaming.drain()
     for(let i=0;i<10;i++)walk.update(1/60)
-    return {x,z,shop,id:JSON.stringify(String(l.b.id))}
+    return {x,z,yaw,side,shop,id:JSON.stringify(String(l.b.id))}
   },key)
   // A freshly streamed shop hands its front door to the fitted shop
   // hardware. Wait for that handoff and an advancing physics clock.
@@ -47,27 +47,36 @@ export async function pullFrontDoor(page,key){
     return solver.time>before&&(!shop||walk.doorQA.pose().leaves.some(l=>
       l.owner==='exterior-door-family'&&l.key.includes(id)))
   },door)
-  const target=await page.evaluate(({x,z,shop,id})=>{
-    const {chase,controls,doorQA}=walk
-    for(let i=0;i<4;i++)walk.update(1/60)
-    const leaves=doorQA.pose().leaves.filter(l=>l.key.includes(id)&&(!l.at||Math.hypot(l.at.x-x,l.at.z-z)<.2))
-    if(shop){
+  // Look over the shoulder closest to the bar. Let the chase camera
+  // resolve the awning and publish a fresh prompt at every angle.
+  const swap=door.shop&&door.side<0
+  if(swap)await page.keyboard.press('x')
+  try{
+    const target=await page.evaluate(({x,z,yaw,side,shop,id})=>{
+      const {chase,controls,doorQA}=walk
+      const offer=()=>controls.arbitration.service.current().interact
+      for(let i=0;i<4;i++)walk.update(1/60)
+      const leaves=doorQA.pose().leaves.filter(l=>l.q===0&&l.key.includes(id)&&(!l.at||Math.hypot(l.at.x-x,l.at.z-z)<.2))
+      if(!shop)return {keys:leaves.map(l=>l.key),label:offer()?.label}
       const leaf=leaves.find(l=>l.key.includes('"right"'))??leaves[0]
-      const grip=leaf.sockets.find(s=>s.id==='grip-out')
-      chase.camera.lookAt(...grip.center)
-      chase.camera.updateMatrixWorld(true)
-      controls.arbitration.present(chase.bearing,true)
-    }
-    return {keys:leaves.filter(l=>l.q===0).map(l=>l.key),label:controls.arbitration.service.current().interact?.label}
-  },door)
-  assert.equal(target.label,'Pull','Missing door pull at '+key)
-  await page.keyboard.press('e')
-  const opened=await page.evaluate(keys=>{
-    for(let i=0;i<67;i++)walk.update(1/60)
-    const {chase,doorQA}=walk
-    chase.rotate(0,(.146-chase.pitch)/.0036)
-    return doorQA.pose().leaves.some(l=>keys.includes(l.key)&&l.q===1)
-  },target.keys)
-  assert(opened,'Front door did not open at '+key)
+      const grip='exterior-door-family/'+encodeURIComponent(leaf.key+'/grip-out')+'/Pull'
+      for(const [turn,pitch] of [[0,.62],[0,1.1],[.34,1.16],[-.34,1.16],[.64,.96],[-.64,.96]]){
+        chase.rotate((chase.yaw-yaw-side*turn)/.004,(pitch-chase.pitch)/.0036)
+        for(let i=0;i<8;i++)walk.update(1/60)
+        if(offer()?.key===grip)return {keys:[leaf.key],label:offer().label}
+      }
+    },door)
+    assert.equal(target?.label,'Pull','Missing door pull at '+key)
+    await page.keyboard.press('e')
+    const opened=await page.evaluate(({keys,yaw})=>{
+      const {chase,doorQA}=walk
+      for(let i=0;i<67;i++){
+        if(i===60)chase.rotate((chase.yaw-yaw)/.004,(.146-chase.pitch)/.0036)
+        walk.update(1/60)
+      }
+      return doorQA.pose().leaves.some(l=>keys.includes(l.key)&&l.q===1)
+    },{keys:target.keys,yaw:door.yaw})
+    assert(opened,'Front door did not open at '+key)
+  }finally{if(swap)await page.keyboard.press('x')}
   return door.shop
 }

@@ -62,23 +62,87 @@ async function advance(p,n){
     return walk.info()
   },n)
 }
-async function approachCounter(p,type,travel=true){
-  await p.evaluate(async({type,travel})=>{
-    const w=walk,bowl=type==='bowl'
-    if(travel){
-      const l=w.plan.layouts.find(l=>bowl?l.b.id===39606053:l.b.ref==='HLTH')
-      const target=w.rooms.load(l,1)
-      await w.go(...(bowl?target.world(7.92,9):target.world(30.4,51.7)),target.yaw,.36)
+// Walk a level aisle from rest. Sample the turn, W movement and braking
+// in the same room so a snap across a partition cannot pass as a route.
+async function walkAisle(page,goal){
+  const leg=await page.evaluateHandle(([x,z])=>{
+    const {p,rooms,chase}=walk,room=rooms.active
+    const advance=n=>{
+      for(let i=0;i<n;i++){
+        const {x,y,z}=p
+        walk.update(1/60)
+        if(rooms.active!==room||!p.grounded||Math.hypot(p.x-x,p.y-y,p.z-z)>.025)
+          throw Error('Discontinuous indoor walk on floor '+room.level)
+      }
+      return Math.hypot(p.x-x,p.z-z)
     }
-    const r=w.rooms.active
-    await r.ready
-    // Stand at the public side of each counter with the ordering
-    // surface in front of the right hand.
-    const [x,z]=bowl?r.world(10.763,7.456):r.world(26.109,45.04)
-    w.p.teleport(x,r.y,z,r.yaw)
-    w.chase.place(r.yaw,.36)
-    w.update(0,true);w.render()
-  },{type,travel})
+    const yaw=Math.atan2(p.x-x,p.z-z)
+    chase.rotate((chase.yaw-yaw)/.004,(.35-chase.pitch)/.0036)
+    return advance
+  },goal)
+  try{
+    const gap=await leg.evaluate(advance=>advance(8))
+    // All legs are long enough to accelerate for .30 s and brake for .20 s.
+    assert.ok(gap>.35&&gap<3,'Unexpected aisle length '+gap)
+    await page.keyboard.down('w')
+    try{await leg.evaluate((advance,n)=>advance(n),Math.round(gap*60/1.4+3))}
+    finally{await page.keyboard.up('w')}
+    const miss=await leg.evaluate(advance=>advance(18))
+    assert.ok(miss<.025,'Missed aisle target by '+miss+' metres')
+  }finally{await leg.dispose()}
+}
+async function approachLift(page){
+  const route=await page.evaluate(()=>{
+    const {p,rooms}=walk,r=rooms.active
+    const [x,z]=r.toRoom([p.x,p.z])
+    // Dana Porter lets riders off in the centre aisle or at the doors.
+    // Walk straight out of the centre aisle before turning along the bank.
+    // Cutting the corner on the upper floors runs into the shelving.
+    const bank=r.level===1?1.617:1.435
+    return {ref:r.l.b.ref,arrival:Math.hypot(Math.min(Math.abs(x+4.601),Math.abs(x+3.011)),z-.654),
+      aisle:x> -4?r.world(-4.601,.654):null,turn:r.world(-4.601,bank+.547),
+      stand:r.world(-5.078,bank+.547),plate:r.world(-5.578,bank+.357)}
+  })
+  assert.equal(route.ref,'LIB')
+  assert.ok(route.arrival<.025,'Unexpected elevator arrival '+route.arrival)
+  if(route.aisle)await walkAisle(page,route.aisle)
+  await walkAisle(page,route.turn)
+  await walkAisle(page,route.stand)
+  await page.evaluate(()=>{
+    const {chase,rooms}=walk
+    chase.rotate((chase.yaw-rooms.active.lift.angle)/.004,0)
+    for(let i=0;i<8;i++)walk.update(1/60)
+    walk.render()
+    document.exitPointerLock()
+  })
+  await page.waitForFunction(()=>!document.pointerLockElement)
+  const button=await page.evaluate(()=>{
+    const {rooms,controls}=walk,o=controls.arbitration.service.current().interact
+    if(o?.point)return {key:o.key,x:o.point.x,z:o.point.z,height:o.point.y-rooms.active.y}
+  })
+  assert.match(button?.key??'',/^lift\//,'No reachable lift button')
+  assert.ok(Math.hypot(button.x-route.plate[0],button.z-route.plate[1])<.001)
+  assert.ok([1.089,1.186].some(y=>Math.abs(button.height-y)<.001))
+  assert.ok(!await page.evaluate(()=>walk.info().blocked))
+}
+async function approachCounter(p,type){
+  // Start in the public queue, then walk up to the ordering surface.
+  const stand=await p.evaluate(async type=>{
+    const w=walk,bowl=type==='bowl'
+    const l=w.plan.layouts.find(l=>bowl?l.b.id===39606053:l.b.ref==='HLTH')
+    if(w.rooms.active?.l!==l)await w.go(...l.origin,l.yaw,.13)
+    const target=w.rooms.load(l,1)
+    const [x,z]=bowl?[10.763,7.456]:[26.109,45.04]
+    await w.go(...target.world(x,z+.56),target.yaw,.36)
+    const room=w.rooms.active
+    await room.ready
+    if(room.l!==l||room.level!==1)throw Error('Wrong food counter')
+    return room.world(x,z)
+  },type)
+  await walkAisle(p,stand)
+  await p.evaluate(()=>{walk.render();document.exitPointerLock()})
+  await p.waitForFunction(()=>!document.pointerLockElement)
+  assert.ok(!await p.evaluate(()=>walk.info().blocked))
 }
 // Talking advances the resident log. Presenting a packed order also
 // records a hold, and cancelling a gift returns it to the same slot.
@@ -654,16 +718,13 @@ async function desktop(p){
   console.log('Stair and bridge crossings passed')
   await p.evaluate(async()=>{
     const l=walk.plan.layouts.find(l=>l.b.ref==='LIB')
-    await walk.go(...l.origin,0)
-    const r=walk.rooms.load(l)
-    walk.rooms.enter(r)
-    walk.p.teleport(r.lift.x,r.y,r.lift.z,r.lift.angle)
-    walk.chase.place(r.lift.angle,.063)
-    await r.ready;walk.update(0,true);walk.render()
+    const {x,z,angle}=walk.rooms.load(l).lift
+    await walk.go(x,z,angle,.35)
+    await walk.rooms.active.ready
   })
+  await p.keyboard.press('BracketLeft')
+  await approachLift(p)
   const callLift=async keyboard=>{
-    const approach=await p.evaluate(()=>walk.reachQA.approach('lift'))
-    assert.match(approach.offer?.key??'',/^lift\//,'No reachable lift button')
     if(keyboard)await p.keyboard.press('e')
     else await p.click('#act')
     await p.evaluate(()=>{
@@ -676,6 +737,9 @@ async function desktop(p){
   await screens(p,'elevator')
   await p.keyboard.press('Escape')
   await p.waitForSelector('#lift',{state:'hidden'})
+  // The replay owns the clock. Let the next frame offer the call button
+  // again after the floor picker releases keyboard focus.
+  await advance(p,1)
   for(const stop of [1,2,3,6,7,8,9,10,2]){
     await callLift(false)
     if(stop===10)await p.keyboard.press('0')
@@ -686,7 +750,11 @@ async function desktop(p){
     const q=await advance(p,6)
     assert.ok(!q.blocked&&q.inside,'Bad elevator stop '+stop)
     if(stop===10)await screens(p,'stacks')
+    await approachLift(p)
   }
+  await callLift(false)
+  await p.keyboard.press('Escape')
+  await p.waitForSelector('#lift',{state:'hidden'})
   console.log('All Dana Porter elevator stops passed')
   await p.evaluate(async()=>{
     const t=walk.transit.trains[0]
@@ -755,6 +823,8 @@ async function desktop(p){
   await p.click('#audio')
   await p.evaluate(async()=>{
     const w=walk,l=w.plan.layouts.find(l=>l.b.ref==='HLTH')
+    // The train leaves this floor plan outside the resident neighbourhood.
+    await w.go(...l.origin,l.yaw,.13)
     const room=w.rooms.load(l,1)
     const [x,z]=room.world(30.4,51.7)
     await w.go(x,z,room.yaw+3.67,.4)
@@ -772,7 +842,7 @@ async function desktop(p){
   assert.match(await p.locator('#act').textContent(),/stand up/i)
   await p.click('#act')
   assert.equal((await advance(p,22)).blocked,false)
-  await approachCounter(p,'coffee',false)
+  await approachCounter(p,'coffee')
   assert.match(await p.locator('#act').textContent(),/coffee/i)
   await p.keyboard.press('e')
   await advance(p,53)
@@ -919,6 +989,12 @@ async function lectureHall(p,touch=false){
   else {
     const publish=()=>p.evaluate(()=>walk.controls.arbitration.present(walk.chase.yaw,true))
     await publish()
+    // The first click after unlocking only recaptures the pointer.
+    if(await p.evaluate(()=>walk.controls.pointerState()==='free')){
+      await p.mouse.click(spot.x,spot.y)
+      await p.waitForFunction(()=>walk.controls.pointerState()==='locked')
+      assert.ok(await p.evaluate(()=>!walk.life.seat&&!walk.crowd.encounters.swing))
+    }
     await p.mouse.click(spot.x,spot.y)
     // Melee timestamps are quantized to nanoseconds at the input edge.
     assert(await p.evaluate(()=>!walk.life.seat&&
