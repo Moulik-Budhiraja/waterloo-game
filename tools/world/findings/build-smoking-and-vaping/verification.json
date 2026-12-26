@@ -1,0 +1,221 @@
+{
+  "date": "2026-12-26",
+  "spec": "design/specs/smoking-and-vaping.md",
+  "milestone": 3,
+  "verification": "Linux Chromium, 960 by 540. Current source with read-only diagnostic assets from 07195079be. Locally regenerated campus registry due to missing stock pack. Separate localization inventory failure in hobby-and-sports-gear-home/activity.ts line 21. Travel warned of missing buildings -2_-4, -1_-4 and -3_-2. No stock build or release result.",
+  "comparison": "Physics, camera, layout, arcade, campus, catalogue, tags, animation, grip, motion, residents, inventory, navigation, game clock and environment matched. Differences in people, crowd, main and wind transport.",
+  "reproduce": "node tools/things/smoking-and-vaping/check.mjs --case 7 --all-city --live --root PREPARED_VIEW_ROOT --out NEW_EXTERNAL_DIRECTORY. On constrained hosts run case 5 with --split --live and --campus in separate processes.",
+  "assumptions": "Closed court and releases are synthetic. Live action probes use an isolated inventory and seeded actor with the crowd phase offset. Only bound residents at actual exits can use the live adapter. Audit missing support denotes absence of a mapped block and entrance unless a successful trip was observed. Queues and land control need owner information. No spontaneous break observed.",
+  "legs": [
+    {
+      "role": "office",
+      "out": {
+        "x": 269.398729,
+        "y": 7.457220167057275,
+        "z": -252.094449,
+        "metres": 4.400000940707284,
+        "frames": 220,
+        "arrived": true
+      },
+      "litBeforeArrival": false,
+      "priorEvents": 0,
+      "lipMaxMetres": 0.00011004739233590844,
+      "angleMaxRadians": 0.00163588605,
+      "filters": 1,
+      "hot": 1,
+      "back": {
+        "x": 267.289256,
+        "y": 7.659799910784841,
+        "z": -255.955813,
+        "metres": 4.400000940707283,
+        "frames": 220,
+        "arrived": true
+      }
+    },
+    {
+      "role": "bar",
+      "out": {
+        "x": 269.398729,
+        "y": 7.457220167057275,
+        "z": -252.094449,
+        "metres": 4.400000940707284,
+        "frames": 220,
+        "arrived": true
+      },
+      "litBeforeArrival": false,
+      "priorEvents": 0,
+      "lipMaxMetres": 0.00011004739233590844,
+      "angleMaxRadians": 0.00163588605,
+      "filters": 1,
+      "hot": 1,
+      "back": {
+        "x": 267.289256,
+        "y": 7.659799910784841,
+        "z": -255.955813,
+        "metres": 4.400000940707283,
+        "frames": 220,
+        "arrived": true
+      }
+    },
+    {
+      "role": "restaurant",
+      "out": {
+        "x": 269.398729,
+        "y": 7.457220167057275,
+        "z": -252.094449,
+        "metres": 4.400000940707284,
+        "frames": 220,
+        "arrived": true
+      },
+      "litBeforeArrival": false,
+      "priorEvents": 0,
+      "lipMaxMetres": 0.00011004739233590844,
+      "angleMaxRadians": 0.00163588605,
+      "filters": 1,
+      "hot": 1,
+      "back": {
+        "x": 267.289256,
+        "y": 7.659799910784841,
+        "z": -255.955813,
+        "metres": 4.400000940707283,
+        "frames": 220,
+        "arrived": true
+      }
+    }
+  ],
+  "refusals": {
+    "denials": [
+      "on duty",
+      "closed entrance",
+      "age",
+      "attendance",
+      "cooldown"
+    ],
+    "patio": {
+      "b": "patio",
+      "bBlocked": false,
+      "u": "campus",
+      "u7": true,
+      "buffer": [
+        "patio",
+        null
+      ],
+      "court": "restricted",
+      "x": 380.838714,
+      "y": 9.216273393823624,
+      "z": -319.202281,
+      "active": false
+    },
+    "campus": {
+      "b": "patio",
+      "bBlocked": false,
+      "u": "campus",
+      "u7": true,
+      "buffer": [
+        "patio",
+        null
+      ],
+      "court": "restricted",
+      "x": 16.597688,
+      "y": 5.697056911145879,
+      "z": 67.970882,
+      "active": false
+    }
+  },
+  "movement": {
+    "result": {
+      "counts": [
+        {
+          "paper": 94,
+          "pod": 35,
+          "both": 16,
+          "neither": 855
+        },
+        {
+          "paper": 161,
+          "pod": 10,
+          "both": 21,
+          "neither": 808
+        }
+      ],
+      "x": 270.18978071320765,
+      "z": -250.64643813991668,
+      "yaw": 0.49999999999999784
+    },
+    "after": {
+      "x": 270.1450742980914,
+      "z": -250.72827268386905,
+      "yaw": 0.49999999999999784,
+      "state": null
+    }
+  },
+  "audit": {
+    "counts": {
+      "Kitchener/bar": 12,
+      "Waterloo/bar": 24,
+      "Waterloo/office": 114,
+      "Kitchener/office": 83,
+      "Waterloo/restaurant": 224,
+      "Kitchener/restaurant": 127
+    },
+    "firstGate": {
+      "missing support": 315,
+      "unconfirmed use": 189,
+      "restricted": 8,
+      "missing people": 72
+    },
+    "pendingPeople": 584
+  },
+  "live": [
+    {
+      "pod": false,
+      "elapsed": 37.21666666666667,
+      "reason": "complete",
+      "held": 0,
+      "consumed": 4,
+      "pulls": 0,
+      "charges": 99
+    },
+    {
+      "pod": true,
+      "elapsed": 26.966666666666665,
+      "reason": "complete",
+      "held": 0,
+      "consumed": 3,
+      "pulls": 27,
+      "charges": 0
+    }
+  ],
+  "comparisonFrames": 16,
+  "peakRGB": 0,
+  "stress": {
+    "origins": 40,
+    "calls": 2,
+    "triangles": 15584,
+    "width": 512,
+    "height": 512,
+    "levels": 10,
+    "bytes": 349552,
+    "format": "BC7",
+    "off": {
+      "calls": 1272,
+      "triangles": 5973829,
+      "textures": 137
+    },
+    "on": {
+      "calls": 1274,
+      "triangles": 5989413,
+      "textures": 137
+    },
+    "cleanup": {
+      "generation": 6,
+      "attempt": 1,
+      "pending": false,
+      "liveLeases": 0,
+      "active": false,
+      "calls": 1272,
+      "triangles": 5973829,
+      "textures": 135
+    }
+  }
+}

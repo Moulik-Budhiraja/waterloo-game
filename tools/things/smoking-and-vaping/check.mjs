@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto'
+import {digest,revision} from '../../../src/things/smoking-and-vaping/origins.ts'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {readFileSync,mkdirSync,realpathSync,writeFileSync} from 'node:fs'
@@ -8,7 +10,7 @@ import assert from 'node:assert/strict'
 import {withViewBuild} from '../../build.mjs'
 const args=process.argv.slice(2),option=name=>args.includes(name)?args[args.indexOf(name)+1]:undefined
 const n=Number(option('--case')),out=option('--out')
-assert([1,2,3,4].includes(n)&&out)
+assert([1,2,3,4,5,6,7].includes(n)&&out)
 if(option('--root'))await run(option('--root'))
 else await withViewBuild(resolve(out,'..'),run)
 async function run(root){
@@ -78,6 +80,11 @@ try{
          const [d,r,h]=key==='W'?[6,7,5]:[2,3,1.5]
          cam.position.set(x+d*s+r*c,y+h,z+d*c-r*s)
          cam.lookAt(x-2*s,y+1,z-2*c)
+       }else if(key==='T'){
+         const [u,v,p]=trace.end
+         cam.position.set(u+.059*c,v+.025,p-.059*s)
+         cam.lookAt(u,v,p)
+         cam.near=.002
        }else if(key==='P'){
          const [u,v,p]=trace.mouth
          cam.position.set(u-.58*c-.16*s,v+.14,p+.58*s-.16*c)
@@ -88,7 +95,7 @@ try{
          cam.position.set(u+side*c+dist*s,v+.07,p-side*s+dist*c)
          cam.lookAt(u,v-.025,p)
        }
-       if(key!=='C'){cam.fov=55;cam.updateProjectionMatrix()}
+       if(key!=='C'){cam.fov=key==='T'?28:55;cam.updateProjectionMatrix()}
        cam.updateMatrixWorld(true);w.render()
        frames.push({key,eye:cam.position.toArray(),data:w.renderer.domElement.toDataURL('image/jpeg',.96).split(',')[1]})
      }
@@ -109,7 +116,30 @@ try{
    assert.equal(data.data.court.hot,1)
    await page.addInitScript(data=>localStorage.setItem('waterloo.thing.1.smoking-and-vaping',JSON.stringify(data)),data)
  }
- await start();await travel()
+ async function checkCampus(){
+   const campus=await page.evaluate(async()=>{
+     breakQA.reset()
+     if(!await walk.go(17.65,66.70,2.45,.38))throw Error('campus travel')
+     walk.update(0,true)
+     walk.environmentQA.capture({celsius:15,wind:[0,0],precipitation:'none',sky:'Clear'})
+     walk.environmentQA.refresh()
+     const {celsius,wind}=walk.environmentQA.current()
+     if(celsius!==15||wind.some(v=>v!==0))throw Error('campus weather')
+     return breakQA.refusalAt('U')
+   })
+   assert(!campus.active);assert.equal(campus.u,'campus');assert(campus.u7);assert.equal(campus.court,'restricted')
+   await shot('campus','C')
+   return campus
+ }
+ await start()
+ if(n===5&&args.includes('--campus')){
+   const campus=await checkCampus()
+   record('campus',campus)
+   await page.evaluate(()=>{walk.environmentQA.release();breakQA.dispose();breakQA.dispose()})
+   console.log('PASS 5 U',campus)
+   return
+ }
+ await travel()
  if(resume){
    const result=await page.evaluate(async()=>{await breakQA.restore();return breakQA.trace()})
    record('restored',result)
@@ -329,6 +359,157 @@ try{
      }
    }
    await complete(150);console.log('PASS',2)
+ }
+ if(n===7){
+   for(const pod of [true,false]){
+     await stage(pod?{pod,direct:true}:{})
+     for(const t of pod?[3.64]:[1.08,43,43.2]){
+       const state=await step(t)
+       if(pod)assert.equal(state.lobes,4)
+       if(t===1.08)assert(state.lit)
+       if(t===43.2)assert.equal(state.filters,1)
+       const label=String(t)
+       await shot(label,t===43.2?'CWSFT':t===43?'CWS':'CWSML')
+       const rows=await page.evaluate(()=>{
+         const w=walk,cam=w.chase.camera,orig=cam.clone(),{x,y,z}=w.info(),s=Math.sin(.5),c=Math.cos(.5)
+         const gl=w.renderer.getContext(),width=gl.drawingBufferWidth,height=gl.drawingBufferHeight
+         const frame=mode=>{
+           breakQA.detail(mode);w.render()
+           const {calls,triangles,textures}=w.info()
+           const bytes=new Uint8Array(4*width*height)
+           gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+           if(gl.getError()!==gl.NO_ERROR)throw Error('framebuffer')
+           return {bytes,calls,triangles,textures}
+         }
+         const rows=[]
+         for(const [key,d,r,h] of [['C',0,0,0],['W',6,7,5],['S',2,3,1.5],['F',0,0,96]]){
+           cam.copy(orig)
+           if(key!=='C'){
+             cam.position.set(x+d*s+r*c,y+h,z+d*c-r*s);cam.lookAt(x-2*s,y+1,z-2*c)
+             cam.fov=55;cam.updateProjectionMatrix()
+           }
+           cam.updateMatrixWorld(true)
+           frame('auto')
+           const off=frame('hidden'),a=frame('auto'),b=frame('full')
+           let peak=0,changed=0
+           for(let i=0;i<a.bytes.length;i++)if(i%4!==3){
+             peak=Math.max(peak,Math.abs(a.bytes[i]-b.bytes[i]))
+             if(a.bytes[i]!==off.bytes[i])changed++
+           }
+           rows.push({key,peak,changed,calls:a.calls-off.calls,triangles:a.triangles-off.triangles})
+         }
+         cam.copy(orig);cam.updateMatrixWorld(true)
+         return rows
+       })
+       console.log(label,rows);record('rgb-'+label,rows)
+       assert(rows.every(row=>row.peak<=1))
+     }
+   }
+   const stress=await page.evaluate(()=>{
+     const w=walk,q=breakQA
+     const read=()=>{w.render();const {calls,triangles,textures}=w.info();return {calls,triangles,textures}}
+     const geometry=q.detail('stress');read();q.detail('hidden');read()
+     const off=read();q.detail('stress');read();const on=read()
+     return {geometry,off,on}
+   })
+   await shot('stress','CS')
+   const cleanup=await page.evaluate(()=>{
+     breakQA.dispose();breakQA.dispose();walk.render()
+     const {calls,triangles,textures}=walk.info()
+     return {...breakQA.loading(),calls,triangles,textures}
+   })
+   record('stress',{stress,cleanup})
+   const {geometry:g,off,on}=stress
+   console.log(g.calls,g.triangles,g.bytes,off,on,cleanup)
+   assert(g.calls<=4&&g.triangles<=18272&&g.origins.length===40)
+   assert(on.calls-off.calls<=48&&on.triangles-off.triangles<=18272&&on.textures-off.textures<=1)
+   assert(g.levels===10&&[349552,1398100].includes(g.bytes))
+   assert(!cleanup.active&&!cleanup.pending&&!cleanup.liveLeases&&cleanup.calls===off.calls)
+ }
+ if(n===6||args.includes('--all-city')){
+   if(n!==6)await page.evaluate(()=>breakQA.reset())
+
+   const audit=await page.evaluate(revision=>breakQA.breaks.audit(revision),revision)
+   record('coverage',audit)
+   console.log('awaiting people',audit.filter(r=>r.failed.includes('missing people')).length)
+   const count=rows=>Object.fromEntries(Object.entries(rows).map(([k,v])=>[k,v.length]))
+   console.log('audit',count(Object.groupBy(audit,r=>r.city+'/'+r.family)),count(Object.groupBy(audit,r=>r.status)))
+   const ids=audit.map(r=>[r.id,r.city,r.family]).sort(([a],[b])=>a.localeCompare(b,'en'))
+   assert.equal(createHash('sha256').update(JSON.stringify(ids)).digest('hex'),digest)
+   assert.equal(audit.length,584);assert.equal(new Set(audit.map(r=>r.id)).size,584)
+   assert.equal(audit.find(r=>r.id==='site-way-92888296').status,'restricted')
+
+   const result=await page.evaluate(()=>{
+     breakQA.reset();breakQA.pin()
+     const counts=breakQA.eligibility()
+     for(let i=0;i<30;i++)walk.update(1/60)
+     const {x,z}=walk.info()
+     return {counts,x,z,yaw:walk.chase.yaw}
+   })
+   await page.keyboard.down('w')
+   await page.evaluate(()=>{for(let i=0;i<12;i++)walk.update(1/60)})
+   await page.keyboard.up('w')
+   const after=await page.evaluate(()=>{const {x,z}=walk.info();return {x,z,yaw:walk.chase.yaw,state:breakQA.trace()}})
+   record('movement',{result,after});console.log(result,after)
+   assert.deepEqual(result.counts,[{paper:94,pod:35,both:16,neither:855},{paper:161,pod:10,both:21,neither:808}])
+   assert(Math.hypot(after.x-result.x,after.z-result.z)>.01)
+   assert.equal(after.state,null);assert.equal(after.yaw,result.yaw)
+ }
+ if(n===5||args.includes('--all-city')){
+   if(n!==5)await travel()
+
+   for(const service of ['office','restaurant','bar']){
+     const initial=await page.evaluate(async service=>{
+       const q=breakQA;q.reset();q.pin();q.place()
+       const state=structuredClone(await q.depart(service))
+       if(q.send('press')!=='started')throw Error('start')
+       return state
+     },service)
+     console.log(service,initial.outbound,initial.lit,initial.events.length)
+     assert(initial.outbound.arrived&&Math.abs(initial.outbound.metres-4.4)<.001&&!initial.lit&&!initial.events.length)
+     if(service==='office'){
+       const flame=await step(.99)
+       assert(flame.flame&&!flame.lit)
+       await shot('shield','MLSW')
+     }
+     const lit=await step(1.08)
+     assert(lit.lit,lit.failure)
+     if(service==='office')await shot('office-light','CWSM')
+     const completed=await step(44)
+     assert.equal(completed.filters,1)
+     const back=await page.evaluate(()=>breakQA.returnToExit(4.4/1.2))
+     assert(back.arrived&&Math.abs(back.metres-4.4)<.001)
+     record(service,{initial,completed,back})
+     if(service==='office')await shot('return','CWS')
+   }
+   if(args.includes('--live')){
+     for(const pod of [false,true]){
+       const probe=await page.evaluate(pod=>breakQA.liveProbe(pod),pod)
+       console.log('live',probe);record('live-'+pod,probe)
+       assert.equal(probe.reason,'complete');assert.equal(probe.held,0)
+       assert.equal(probe.events.filter(m=>m==='consumed').length,pod?3:4)
+     }
+   }
+   const denials=await page.evaluate(()=>{
+     const q=breakQA;q.reset()
+     return [{released:false},{open:false},{age:18},{attendance:400},{previous:Date.UTC(2026,9,6,17)-89*60000}].map(p=>q.shift(p))
+   })
+   assert.deepEqual(denials,['on duty','closed entrance','age','attendance','cooldown'])
+   await travel(39606016)
+   const patio=await page.evaluate(()=>breakQA.refusalAt('B'))
+   assert(!patio.active)
+   console.log({patio})
+   assert.equal(patio.b,'patio');assert.equal(patio.bBlocked,false)
+   assert.deepEqual(patio.buffer,['patio',undefined])
+   await shot('patio','C')
+   if(args.includes('--split')){
+     record('denials',{denials,patio})
+     await page.evaluate(()=>{walk.environmentQA.release();breakQA.dispose();breakQA.dispose()})
+     console.log('PASS 5 A/B. Run --case 5 --campus independently.')
+     return
+   }
+   const campus=await checkCampus()
+   record('denials',{denials,patio,campus})
  }
  if(n===1){
    const first=await complete()
