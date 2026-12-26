@@ -124,3 +124,51 @@ test('motion scratch respects uncommitted pages and probes across cell boundarie
     }
   }
 })
+
+test('sparse moving lighting preserves ordered beams and blockers at odd grid edges and after reuse',()=>{
+  const scratch=new MotionBuffers(),rng=random()
+  const lights=Array.from({length:330},(_,i)=>lamp(i,{x:2140*rng()-1070,y:2,z:1620*rng()-810},
+    {rangeM:i%7?9:35}))
+  const blockers=Array.from({length:181},(_,i)=>{
+    const x=i===0?-1110:2120*rng()-1060,z=i===0?830:1640*rng()-820
+    return {a:[x,z],b:[x+6,z+.25],r:.3,base:0,top:3}
+  })
+  for(const [sources,walls] of [[lights,blockers],[[],blockers],[lights.slice(-80),[]],[lights,blockers]]){
+    const {data,headers,cell,grid:[left,front,nx,nz]}=pack(sources,undefined,walls,undefined,undefined,scratch)
+    assert(headers<0)
+    const expected=new Map()
+    function add(x0,x1,z0,z1,r,mask,value){
+      for(let z=Math.floor((z0-r-front)/cell);z<=Math.floor((z1+r-front)/cell);z++)
+        for(let x=Math.floor((x0-r-left)/cell);x<=Math.floor((x1+r-left)/cell);x++){
+          const key=z*nx+x
+          if(!expected.has(key))expected.set(key,[[],[]])
+          expected.get(key)[mask].push(value)
+        }
+    }
+    sources.forEach(({position:{x,z},rangeM},i)=>add(x,x,z,z,rangeM,0,i*4))
+    walls.forEach(({a,b,r},i)=>add(a[0],b[0],a[1],b[1],r,1,i))
+    const stride=Math.ceil(nx/4),directory=~headers
+    const first=directory+Math.ceil(stride*Math.ceil(nz/2)/4)
+    const barrierBase=first+expected.size+[...expected.values()].reduce((n,[a])=>n+Math.ceil(a.length/4),0)
+    assert(first+expected.size-directory<nx*nz/5)
+    const seen=new Set()
+    for(let z=0;z<nz;z++)for(let x=0;x<nx;x++){
+      const group=Math.floor(z/2)*stride+Math.floor(x/4),bit=2**((z%2)*4+x%4)
+      const entry=data[directory*4+group]
+      const row=expected.get(z*nx+x)
+      assert.equal(!!(entry&bit),!!row)
+      if(!row)continue
+      const rank=(entry&(bit-1)).toString(2).replaceAll('0','').length
+      const i=4*(first+Math.floor(entry/256)+rank)
+      assert(!seen.has(i));seen.add(i)
+      const [a,n,b,m]=data.slice(i,i+4)
+      assert.deepEqual(Array.from(data.slice(4*a,4*a+n)),row[0])
+      assert.deepEqual(Array.from(data.slice(b,b+m)),row[1].map(k=>barrierBase+2*k))
+    }
+    assert.equal(seen.size,expected.size)
+    scratch.spare=data
+  }
+  const empty=pack([],undefined,[],undefined,undefined,scratch)
+  assert.equal(empty.headers,0)
+  assert(empty.data.every(n=>!n))
+})

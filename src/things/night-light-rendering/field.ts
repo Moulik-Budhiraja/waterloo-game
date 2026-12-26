@@ -1,3 +1,4 @@
+import {MovingCells,movingLookup} from './moving-cells.ts'
 import {directions,rayLookup} from './rays.ts'
 import {refine,lookup,type Focus} from './cells.ts'
 import type {Obstacle,Optics} from './occlusion.ts'
@@ -16,14 +17,7 @@ export type Field=ReturnType<typeof pack>
 // outgoing work array only after publication, never during a staged update.
 export class MotionBuffers {
   spare?:Float32Array
-  private rows:number[][]=[]
-  private used=0
-  begin(){this.used=0}
-  row(){
-    const list=this.rows[this.used++]??=[]
-    list.length=0
-    return list
-  }
+  readonly cells=new MovingCells()
   acquire(length:number){
     const previous=this.spare
     this.spare=undefined
@@ -123,7 +117,6 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const groups=physics?[physics.walls,physics.headers,physics.outdoor]:[]
   const fixed=!moving?groups.map(b=>tiles(b.grid,optics)):undefined
   cache?.begin()
-  buffers?.begin()
   for(const s of sources){
     if(s.world!==world)continue
     const r=s.rangeM
@@ -198,34 +191,31 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const cell=Math.max(10,Math.ceil(Math.max(right-left,back-front)/256))
   const nx=1+Math.floor((right-left)/cell),nz=1+Math.floor((back-front)/cell)
   const bins=new Map<number,number[]>()
+  const mobile=moving?buffers?.cells??new MovingCells():undefined
+  mobile?.begin(nx,nz,samples.length+moving!.length)
   for(let i=0;i<samples.length;i++){
-    const {s,p}=samples[i]
-    const r=s.rangeM
-    for(let z=Math.floor((p.z-r-front)/cell);z<=Math.floor((p.z+r-front)/cell);z++)
-      for(let x=Math.floor((p.x-r-left)/cell);x<=Math.floor((p.x+r-left)/cell);x++){
-        const key=z*nx+x
-        let row=bins.get(key)
-        if(!row)bins.set(key,row=buffers?.row()??[])
-        row.push(i*4)
-      }
+    const {s,p}=samples[i],r=s.rangeM
+    const x0=Math.floor((p.x-r-left)/cell),x1=Math.floor((p.x+r-left)/cell)
+    const z0=Math.floor((p.z-r-front)/cell),z1=Math.floor((p.z+r-front)/cell)
+    if(mobile)mobile.add(x0,x1,z0,z1,i*4,false)
+    else for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+      const key=z*nx+x
+      let row=bins.get(key)
+      if(!row)bins.set(key,row=[])
+      row.push(i*4)
+    }
   }
   // Store moving occluders once in every cell their cross-section touches.
   // A receiver traces its segment across these cells, including offscreen ones.
-  const masks=new Map<number,number[]>()
-  if(moving)for(const w of moving){
+  if(moving&&mobile)for(const w of moving){
     if(!barriers.has(w))barriers.set(w,barriers.size)
     const [a,b]=w.a,[c,d]=w.b
-    for(let z=Math.floor((Math.min(b,d)-w.r-front)/cell);z<=Math.floor((Math.max(b,d)+w.r-front)/cell);z++)
-      for(let x=Math.floor((Math.min(a,c)-w.r-left)/cell);x<=Math.floor((Math.max(a,c)+w.r-left)/cell);x++){
-        const key=z*nx+x
-        let row=masks.get(key)
-        if(!row)masks.set(key,row=buffers?.row()??[])
-        row.push(barriers.get(w)!)
-      }
+    mobile.add(Math.floor((Math.min(a,c)-w.r-left)/cell),Math.floor((Math.max(a,c)+w.r-left)/cell),
+      Math.floor((Math.min(b,d)-w.r-front)/cell),Math.floor((Math.max(b,d)+w.r-front)/cell),barriers.get(w)!,true)
   }
-  const headers=moving?4*samples.length:4*page*Math.max(1,Math.ceil(samples.length/page))
-  const lists=headers+nx*nz
-  let walls=lists
+  const offset=4*page*Math.max(1,Math.ceil(samples.length/page))
+  const {headers,lists}=mobile?.layout(4*samples.length)??{headers:offset,lists:offset+nx*nz}
+  let walls=lists+(mobile?.texels??0)
   for(const list of bins.values())walls+=Math.ceil(list.length/4)
   let refs=walls+barriers.size*2
   const masksByWall=new Map<Obstacle,ReturnType<typeof sections>>()
@@ -234,9 +224,8 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     masksByWall.set(w,mask)
     refs+=1+mask.rows.length+mask.rows.reduce((n,row)=>n+row.length/4,0)
   }
-  const links=references.length
-  for(const list of masks.values())references.push(...list)
-  const end=refs+Math.ceil(references.length/4)
+  const links=references.length+(mobile?.links??0)
+  const end=refs+Math.ceil(links/4)
   // Bound the extra index to two MiB. Spend it on nearby tiles and rays
   // first. A lamp outside these lists still uses the exact coarse search.
   const fine=moving?undefined:refine(bins,samples,left,front,nx,cell,end,Math.min(end+65536,16384*width),focus)
@@ -270,11 +259,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     data.set(list,next*4)
     next+=Math.ceil(list.length/4)
   }
-  let mask=4*refs+links
-  for(const [key,list] of masks){
-    data[4*(headers+key)+2]=mask;data[4*(headers+key)+3]=list.length
-    mask+=list.length
-  }
+  mobile?.write(data,headers,lists,4*refs+references.length,walls)
   let nextMask=walls+barriers.size*2
   for(const [w,i] of barriers){
     const a=4*(walls+2*i)
@@ -298,7 +283,7 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     data[4*refs+i]=k<0?-(walls+2*(~k)):walls+2*k
   }
   return {data,height,baseHeight:Math.ceil(end/width),headers,switched,switchedGlow,grid:[left,front,nx,nz],cell,glows:new Float32Array(glows),ids,
-    samples:samples.length,barriers:barriers.size,links:references.length}
+    samples:samples.length,barriers:barriers.size,links}
 }
 
 export function coarse(field:Field){
@@ -332,6 +317,7 @@ vec4 nightRead(int i,bool moving){
   if(moving)uv.y+=motionOffset;
   return texelFetch(nightData,uv,0);
 }
+${movingLookup}
 ${lookup}
 ivec2 nightSection(int base,float point,bool moving){
   vec3 index=nightRead(base,moving).xyz;
@@ -414,7 +400,7 @@ float movingMask(vec3 a,vec3 delta){
   ivec2 lo=max(ivec2(0),ivec2(floor(min(start,finish))));
   ivec2 hi=min(ivec2(motionGrid.zw)-1,ivec2(floor(max(start,finish))));
   for(int z=lo.y;z<=hi.y;z++)for(int x=lo.x;x<=hi.x;x++){
-    vec2 refs=nightRead(motionHeaders+z*int(motionGrid.z)+x,true).zw;
+    vec2 refs=movingBin(ivec2(x,z)).zw;
     if(refs.y>0.&&nightMask(a,delta,refs,true)==0.)return 0.;
   }
   return 1.;

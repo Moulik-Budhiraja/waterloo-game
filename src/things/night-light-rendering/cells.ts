@@ -104,8 +104,8 @@ ivec2 nightBin(vec3 p,bool moving,bool lighting,float radius){
   vec2 coord=(p.xz-grid.xy)/(moving?motionCell:nightCell);
   vec2 tile=floor(coord);
   if(any(lessThan(tile,vec2(0.)))||any(greaterThanEqual(tile,grid.zw)))return ivec2(0);
-  vec4 bin=nightRead((moving?motionHeaders:nightHeaders)+int(tile.y)*int(grid.z)+int(tile.x),moving);
-  if(moving)return ivec2(bin.xy);
+  if(moving)return ivec2(movingBin(ivec2(tile)).xy);
+  vec4 bin=nightRead(nightHeaders+int(tile.y)*int(grid.z)+int(tile.x),false);
   bool day=lighting&&nightGate==0.;
   if(day&&bin.w==0.)return ivec2(0);
   if(bin.z==0.||radius>${lensRadius}.)return ivec2(bin.xy);
