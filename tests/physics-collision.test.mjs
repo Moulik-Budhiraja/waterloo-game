@@ -428,6 +428,21 @@ test('saved contact points stay independent across face clips of different sizes
   assert.deepEqual(many.map(c=>c.point.toArray()),saved)
 })
 
+test('prediction callers keep independent poses as moving bodies advance in place',()=>{
+  const b=body('box',[.5,-1,2],{velocity:[2,-.25,.3],spin:[.5,-.8,2]})
+  b.torque.set(.5,-.3,.75)
+  b.acceleration.set(.2,-9.81,1)
+  const t=1/120,pose=b.predicted(t),held={p:pose.p.clone(),q:pose.q.clone()}
+  const expected=b.predicted(t*2)
+  b.advance(t)
+  assert.deepEqual(b.p,held.p)
+  assert.deepEqual(b.q.toArray(),held.q.toArray())
+  b.advance(t)
+  assert.deepEqual(pose,held)
+  assert.notEqual(expected.p,pose.p)
+  assert.notEqual(expected.q,pose.q)
+})
+
 test('correction planes and predicted poses never replace the exact contact witness',()=>{
   const space=new Space(()=>[])
   const a=body('a',[0,0,0]),b=body('b',[1.9994,.5004,0],{mode:'static'})

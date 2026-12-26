@@ -197,6 +197,7 @@ function distanceAlongAxes(a:Geometry,b:Geometry,n:V,cutoff:number){
   return gap
 }
 
+const trialA={p:new V(),q:new Q()},trialB={p:new V(),q:new Q()}
 const origin=new V(),displacement=new V()
 // Keep trial sweeps separate from the solved geometry referenced by
 // constraints. A solver witness belongs to exactly one pair of lobes.
@@ -204,7 +205,7 @@ export function at({a,b,x,y,witness,fixed}:Sweep,t=0,correction=false):Gap{
   const offset=a.overlap&&a.rig===b.rig?a.overlap.get(b)??0:0
   if(!t&&witness?.result&&(!witness.partial||correction)&&witness.offset===offset&&a.p.equals(witness.pa)&&b.p.equals(witness.pb)&&
     a.q.equals(witness.qa)&&b.q.equals(witness.qb))return witness.result
-  const left=t?a.predicted(t):a,right=t&&!fixed?b.predicted(t):b
+  const left=t?a.predicted(t,trialA):a,right=t&&!fixed?b.predicted(t,trialB):b
   const prior=t?witness?.prediction:witness?.result
   const l=!t&&prior&&a.q.equals(witness!.qa)?prior.l:world(x,origin,left.q,prior?.l)
   const r=world(y,displacement.subVectors(right.p,left.p),right.q,prior?.r)
@@ -231,8 +232,11 @@ export function probe(a:Body,b:Body,x:Lobe,y:Lobe):Sweep{return {a,b,x,y,fixed:t
 export function sweepTime(p:Sweep,end:number,reverse=false,start?:ReturnType<typeof at>){
   const {a,b,x,y,fixed}=p
   const spin=a.angularSpeed(end)*(x.reach-x.radius)+(fixed?0:b.angularSpeed(end)*(y.reach-y.radius))
-  const acceleration=fixed?a.acceleration:delta(a.acceleration,b.acceleration)
-  const relative=fixed?a.v:delta(a.v,b.v)
+  let {x:ax,y:ay,z:az}=a.acceleration,{x:vx,y:vy,z:vz}=a.v
+  if(!fixed){
+    ax-=b.acceleration.x;ay-=b.acceleration.y;az-=b.acceleration.z
+    vx-=b.v.x;vy-=b.v.y;vz-=b.v.z
+  }
   let t=reverse?end:0
   // The current separating plane cannot close any faster than translation
   // along its normal plus the maximum arc length of the two rotating cores.
@@ -243,8 +247,9 @@ export function sweepTime(p:Sweep,end:number,reverse=false,start?:ReturnType<typ
       return t
     }
     const left=reverse?t:end-t
-    const speed=(reverse?-1:1)*(relative.dot(n)+acceleration.dot(n)*t)+spin
-    const bound=speed+Math.max(0,acceleration.dot(n))*left*.5
+    const along=ax*n.x+ay*n.y+az*n.z
+    const speed=(reverse?-1:1)*(vx*n.x+vy*n.y+vz*n.z+along*t)+spin
+    const bound=speed+Math.max(0,along)*left*.5
     if(bound<=0||gap>bound*left+tolerance)return
     const h=Math.min(left,gap/bound)
     if(!h)return

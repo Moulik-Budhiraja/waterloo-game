@@ -33,6 +33,7 @@ export function freezeSupport(s:Support){
   frozen(s.transform)
   return frozen(s)
 }
+const spin=new V()
 const rotated=new M()
 // Apply the axis-angle increment before the old pose. Read the input
 // quaternion completely so a joint can write the result in place.
@@ -232,10 +233,11 @@ export class Body {
     const l=a[i-1],r=a[i],f=l.t===r.t?1:(t-l.t)/(r.t-l.t)
     return transform(l.p.clone().lerp(r.p,f),l.q.clone().slerp(r.q,f))
   }
-  predicted(t:number){
-    const p=this.p.clone().addScaledVector(this.v,t).addScaledVector(this.acceleration,t*t/2)
-    const w=this.torque.lengthSq()?this.torque.clone().applyMatrix3(this.inverse).multiplyScalar(t/2).add(this.w):this.w
-    return {p,q:turn(this.q,w,t)}
+  predicted(t:number,out={p:new V(),q:new Q()}){
+    out.p.copy(this.p).addScaledVector(this.v,t).addScaledVector(this.acceleration,t*t/2)
+    const w=this.torque.lengthSq()?spin.copy(this.torque).applyMatrix3(this.inverse).multiplyScalar(t/2).add(this.w):this.w
+    turn(this.q,w,t,out.q)
+    return out
   }
   advance(t:number){
     if(!this.moving||!t)return
@@ -244,9 +246,7 @@ export class Body {
       this.v.addScaledVector(this.acceleration,t)
       return
     }
-    const {p,q}=this.predicted(t)
-    this.p.copy(p)
-    this.q.copy(q)
+    this.predicted(t,this)
     this.v.addScaledVector(this.acceleration,t)
     if(this.im){
       this.momentum.addScaledVector(this.torque,t)
@@ -274,7 +274,7 @@ export class Body {
     }
     return box
   }
-  angularSpeed(time:number){return this.w.length()+(time&&this.torque.lengthSq()?this.torque.clone().applyMatrix3(this.inverse).length()*time:0)}
+  angularSpeed(time:number){return this.w.length()+(time&&this.torque.lengthSq()?spin.copy(this.torque).applyMatrix3(this.inverse).length()*time:0)}
 }
 // The camera and controller can cast many times against the same solved
 // scene. Keep one box per lobe for read-only broad-phase tests. Part
