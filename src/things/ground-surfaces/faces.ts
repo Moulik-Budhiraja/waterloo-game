@@ -20,12 +20,12 @@ const band=(axis:number)=>Math.max(0,Math.min(7,Math.floor(axis*4)))
 // A 2 m cell can contain hundreds of cut faces. Index those cells on
 // demand at 25 cm. Keep triangle order and leave the barycentric test
 // below as the sole authority for contact, including shared boundaries.
-function subdivide(g:BufferGeometry,ids:Uint32Array,start:number,end:number,x:number,z:number){
+function subdivide(g:BufferGeometry,ids:Uint32Array|undefined,start:number,end:number,x:number,z:number){
  const rows=Array.from({length:64},()=>[] as number[])
  const p=g.attributes.position.array,ix=g.index!.array
  let count=65
  for(let i=start;i<end;i++){
-  const id=ids[i],j=id*3,a=ix[j]*3,b=ix[j+1]*3,c=ix[j+2]*3
+  const id=ids?ids[i]:i,j=id*3,a=ix[j]*3,b=ix[j+1]*3,c=ix[j+2]*3
   const ax=p[a]-x,az=p[a+2]-z,bx=p[b]-x,bz=p[b+2]-z,cx=p[c]-x,cz=p[c+2]-z
   const area=(bx-ax)*(cz-az)-(cx-ax)*(bz-az)
   // One millimetre exceeds the 1e-7 barycentric margin. Always test thin
@@ -48,24 +48,42 @@ function subdivide(g:BufferGeometry,ids:Uint32Array,start:number,end:number,x:nu
  return {x,z,list}
 }
 
-// A published tile spans 128 rows of 128 cells, plus its border. The
-// compiler can split and append faces until publication. Store the final
-// lists in a single buffer, keeping the original bucket and face order.
+// Most cells contain consecutive triangles. Store their first ID and
+// length together as a negative entry. Reserve zero for a missing cell
+// and positive entries for offsets into the scattered ID lists.
+const shift=11,mask=(1<<shift)-1
+function packRun(list:number[]){
+ const start=list[0],count=list.length
+ if(!count||count>mask||start<0||start>(0x7fffffff>>>shift)||list[count-1]!==start+count-1)return 0
+ for(let i=1;i<count-1;i++)if(list[i]!==start+i)return 0
+ return -(start<<shift|count)
+}
+
+// A tile spans 128 rows of 128 cells, plus its border. Store keys
+// relative to the first cell and preserve their insertion order.
 class Cells {
- readonly offset:Uint32Array
+ readonly offset:Int32Array
  readonly ids:Uint32Array
  readonly first:number
  private fine=new Map<number,ReturnType<typeof subdivide>>()
- private order:Int32Array
+ private order:Uint16Array|Uint32Array
  constructor(rows:Map<number,number[]>){
-  let first=Infinity,last=-Infinity,count=0
-  for(const [k,list] of rows){first=Math.min(first,k);last=Math.max(last,k);count+=list.length}
+  let first=Infinity,last=-Infinity
+  for(const k of rows.keys()){first=Math.min(first,k);last=Math.max(last,k)}
   this.first=first
-  this.order=Int32Array.from(rows.keys())
-  this.offset=new Uint32Array(last-first+1)
-  this.ids=new Uint32Array(rows.size+count)
+  this.order=last-first<65536?new Uint16Array(rows.size):new Uint32Array(rows.size)
+  this.offset=new Int32Array(last-first+1)
+  let count=0,at=0
+  for(const [k,list] of rows){
+   const run=packRun(list)
+   this.order[at++]=k-first
+   if(run)this.offset[k-first]=run
+   else count+=list.length+1
+  }
+  this.ids=new Uint32Array(count)
   let i=0
   for(const [k,list] of rows){
+   if(this.offset[k-first])continue
    this.ids[i++]=list.length
    this.offset[k-first]=i
    this.ids.set(list,i)
@@ -74,20 +92,25 @@ class Cells {
  }
  get(k:number){
   const start=this.offset[k-this.first]
+  if(start<0){
+   const first=-start>>>shift,ids=new Uint32Array(-start&mask)
+   for(let i=0;i<ids.length;i++)ids[i]=first+i
+   return ids
+  }
   if(start)return this.ids.subarray(start,start+this.ids[start-1])
  }
  get size(){return this.order.length}
  has(k:number){return !!this.offset[k-this.first]}
- keys(){return this.order.values()}
- *values(){for(const k of this.order)yield this.get(k)!}
- *entries(){for(const k of this.order)yield [k,this.get(k)!] as const}
+ *keys(){for(const i of this.order)yield i+this.first}
+ *values(){for(const k of this.keys())yield this.get(k)!}
+ *entries(){for(const k of this.keys())yield [k,this.get(k)!] as const}
  [Symbol.iterator](){return this.entries()}
- detail(g:BufferGeometry,k:number,x:number,z:number,start:number,end:number){
+ detail(g:BufferGeometry,k:number,x:number,z:number,ids:Uint32Array|undefined,start:number,end:number){
   const i=Math.floor(x/2),j=Math.floor(z/2)
   if(i+256*j!==k)return // A neighbour owns the closed rim.
   let sub=this.fine.get(k)
   if(sub===undefined){
-   sub=subdivide(g,this.ids,start,end,i*2,j*2)
+   sub=subdivide(g,ids,start,end,i*2,j*2)
    this.fine.set(k,sub)
   }
   if(sub&&sub.x===i*2&&sub.z===j*2)return sub
@@ -196,15 +219,19 @@ export class Faces {
  // Placing grass probes thousands of roots per step. Skip lawn faces by
  // owner before materializing any vertices, and stop at the first edge.
  rootClear(k:number,x:number,z:number,r:number){
-  const ids=this.buckets.get(k)
-  if(!ids)return true
-  for(let i=0;i<ids.length;i++){
-   const id=ids[i]
+  const slot=this.cells?.offset[k-this.cells.first]??0
+  const ids=slot<0?undefined:this.buckets.get(k)
+  const count=ids?.length??(-slot&mask)
+  for(let i=0;i<count;i++){
+   const id=ids?ids[i]:(-slot>>>shift)+i
    if(this.part(id).code===1)continue
-   const {v}=this.face(id)
-   for(let j=0;j<3;j++){
-    const a=v[j],b=v[(j+1)%3]
-    if(distSq(x,z,[a[0],a[2]],[b[0],b[2]])<=r*r)return false
+   const p=this.geometry.attributes.position,ix=this.geometry.index!.array,j=3*id
+   const v=this.precise?.get(id)
+   let ax=v?v[0][0]:p.getX(ix[j]),az=v?v[0][2]:p.getZ(ix[j])
+   for(let edge=1;edge<=3;edge++){
+    const b=edge%3,bx=v?v[b][0]:p.getX(ix[j+b]),bz=v?v[b][2]:p.getZ(ix[j+b])
+    if(distSq(x,z,[ax,az],[bx,bz])<=r*r)return false
+    ax=bx;az=bz
    }
   }
   return true
@@ -236,13 +263,20 @@ export class Faces {
   return hit
  }
  private inside(k:number,x:number,z:number):Hit|undefined{
-  let start=0,end:number,ids:Uint32Array|number[]
+  let start=0,end:number,ids:Uint32Array|number[]|undefined
   if(this.cells){
-   start=this.cells.offset[k-this.cells.first]
-   if(!start)return
-   ids=this.cells.ids
-   end=start+ids[start-1]
-   const sub=end-start>=96&&this.cells.detail(this.geometry,k,x,z,start,end)
+   const entry=this.cells.offset[k-this.cells.first]
+   if(!entry)return
+   if(entry<0){
+    ids=undefined
+    start=-entry>>>shift
+    end=start+(-entry&mask)
+   }else{
+    start=entry
+    ids=this.cells.ids
+    end=start+ids[start-1]
+   }
+   const sub=end-start>=96&&this.cells.detail(this.geometry,k,x,z,ids,start,end)
    if(sub){
     ids=sub.list
     const slot=band(x-sub.x)+8*band(z-sub.z)
@@ -256,7 +290,7 @@ export class Faces {
   const ix=this.geometry.index!.array,p=this.geometry.attributes.position.array
   let found=-1,y=-Infinity
   for(let j=start;j<end;j++){
-   const id=ids[j]
+   const id=ids?ids[j]:j
    const a=ix[3*id]*3,b=ix[3*id+1]*3,c=ix[3*id+2]*3,v=this.precise?.get(id)
    const ax=v?v[0][0]:p[a],az=v?v[0][2]:p[a+2],bx=v?v[1][0]:p[b],bz=v?v[1][2]:p[b+2],cx=v?v[2][0]:p[c],cz=v?v[2][2]:p[c+2]
    const area=(bx-ax)*(cz-az)-(cx-ax)*(bz-az)

@@ -62,20 +62,17 @@ export function originalGroundEdge(g:BufferGeometry,x:number){
  return [...points.values()].sort((a,b)=>a[2]-b[2])
 }
 
-function groundAttribute(values:Float32Array,width:2|3){
+// Hash the exact words Three will upload, leaving a column wide if any
+// retained value needs it. An unused cut must not change the upload type.
+function encode(values:Float32Array,words:Int32Array,width:2|3,keep:Uint32Array){
  // Clipping at the tile origin can leave a tiny negative UV residue.
  const lo=width===3?-1:-Number.EPSILON
  const scale=width===3?32767:65535
- const data=new Uint16Array(values.length)
  for(let i=0;i<values.length;i++){
-  const value=values[i]
-  if(!(value>=lo&&value<=1)){
-   data.buffer.transfer?.(0)
-   return batchAttribute(values,width)
-  }
-  data[i]=Math.round(value*scale)
+  if(!(values[i]>=lo&&values[i]<=1)&&keep[Math.floor(i/width)])return false
  }
- return new BufferAttribute(width===3?new Int16Array(data.buffer):data,width,true)
+ for(let i=0;i<values.length;i++)words[i]=Math.floor(values[i]*scale+.5)
+ return true
 }
 
 // Clipping emits a separate vertex per fragment. Share only bit-identical
@@ -100,12 +97,19 @@ export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],
  remap.fill(0);table.fill(0)
  referenced(positions,indices,remap)
  const rim:number[]=[]
+ // Preserve every border vertex and save its survey values before rounding.
+ for(let i=0;i<codes.length;i++){
+  const a=3*i,u=2*i,side=positions[a]===x||positions[a]===x+256
+  if(side||positions[a+2]===z||positions[a+2]===z+256)remap[i]=2
+  if(compact&&side)rim.push(positions[a],positions[a+1],positions[a+2],normals[a],normals[a+1],normals[a+2],texture[u],texture[u+1])
+ }
+ const shortNormal=compact&&encode(normals,n,3,remap)
+ const shortUV=compact&&encode(texture,t,2,remap)
  let count=0
  for(let i=0;i<codes.length;i++){
+  if(!remap[i])continue
   const a=3*i,u=2*i
-  // The seam verifier reads the border vertices in their original order.
-  if(positions[a]!==x&&positions[a]!==x+256&&positions[a+2]!==z&&positions[a+2]!==z+256){
-   if(!remap[i])continue
+  if(remap[i]!==2){
    // Several curb faces share a point but have different normals.
    const first=Math.imul(p[a]^n[a],0x85ebca77)
    const hash=Math.imul(first^p[a+1]^p[a+2]^n[a+2]^codes[i],0x9e3779b1)
@@ -118,8 +122,6 @@ export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],
    }
    if(table[slot]){remap[i]=table[slot]-1;continue}
    table[slot]=count+1
-  }else if(compact&&(positions[a]===x||positions[a]===x+256)){
-   rim.push(positions[a],positions[a+1],positions[a+2],normals[a],normals[a+1],normals[a+2],texture[u],texture[u+1])
   }
   const b=count*3,v=count*2
   p[b]=p[a];p[b+1]=p[a+1];p[b+2]=p[a+2]
@@ -131,13 +133,14 @@ export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],
  codes.length=count
  g.setIndex(indices)
  g.setAttribute('position',new Float32BufferAttribute(positions.subarray(0,count*3),3))
- const attribute=compact?groundAttribute:batchAttribute
- g.setAttribute('normal',attribute(normals.subarray(0,count*3),3))
- g.setAttribute('uv',attribute(texture.subarray(0,count*2),2))
+ g.setAttribute('normal',shortNormal?new BufferAttribute(new Int16Array(n.subarray(0,count*3)),3,true):
+  batchAttribute(normals.subarray(0,count*3),3))
+ g.setAttribute('uv',shortUV?new BufferAttribute(new Uint16Array(t.subarray(0,count*2)),2,true):
+  batchAttribute(texture.subarray(0,count*2),2))
  g.setAttribute('surface',new Uint8BufferAttribute(codes,1))
  if(compact)edges.set(g,{west:x,rows:new Float32Array(rim)})
  else edges.delete(g)
- // All four attribute constructors copy their inputs. Keep this checked out
+ // All four attributes own their storage. Keep this buffer checked out
  // until every copy finishes, even if setting an attribute builds another tile.
  spare=buffer
 }

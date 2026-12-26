@@ -60,6 +60,55 @@ test('packing keeps every indexed attribute, including seams and hard edges',()=
  assert.throws(()=>pack([0,,2]),/Invalid ground vertex/)
 })
 
+test('equal short uploads share a vertex and can keep a large tile on 16-bit indices',()=>{
+ const n=65538,g=new BufferGeometry(),indices=[],positions=[],normals=[],uv=[]
+ for(let i=0;i<n;i++){
+  const j=i>>1,d=(i&1)*1e-7
+  positions.push(1+j%192,2,1+Math.floor(j/192))
+  normals.push(-.125+d,.9,-d)
+  uv.push(.25+d,.75-d)
+  indices.push(i)
+ }
+ writeGround(g,0,0,indices,positions,normals,uv,Array(n).fill(3),true)
+ assert.equal(g.attributes.position.count,n/2)
+ assert.deepEqual(g.index.array,Uint16Array.from({length:n},(_,i)=>i>>1))
+ for(const [name,input,scale] of [['normal',normals,32767],['uv',uv,65535]]){
+  const {array,itemSize}=g.attributes[name]
+  for(let i=0;i<n;i++)for(let j=0;j<itemSize;j++){
+   const word=Math.round(Math.fround(input[i*itemSize+j])*scale)|0
+   assert.equal(array[g.index.array[i]*itemSize+j],word)
+  }
+ }
+ g.dispose()
+})
+
+test('packing respects different codes, distinct short words and per-column float fallback',()=>{
+ const positions=Array(7).fill([1,2,1]).flat()
+ const normals=[0,1e-7,1/32767,0,0,0,2].flatMap(n=>[n,1,0])
+ const uv=[.25,.25+1e-7,.25,.25+1/65535,.25,.25,2].flatMap(u=>[u,.5])
+ function tile(indices){
+  const g=new BufferGeometry()
+  writeGround(g,0,0,indices,positions,normals,uv,[1,1,1,1,3,1,1],true)
+  return g
+ }
+ // The outlier at the final vertex was cut away.
+ const packed=tile([0,1,2,3,4,5])
+ assert.deepEqual([...packed.index.array],[0,0,1,2,3,0])
+ assert(packed.attributes.uv.array instanceof Uint16Array)
+ assert(packed.attributes.normal.array instanceof Int16Array)
+ // Keep the outlier in one column at a time.
+ uv[12]=.25
+ const wideNormal=tile([0,1,6])
+ assert.deepEqual([...wideNormal.index.array],[0,1,2])
+ assert(wideNormal.attributes.uv.array instanceof Uint16Array)
+ assert.equal(wideNormal.attributes.normal.getX(1),Math.fround(1e-7))
+ normals[18]=0;uv[12]=2
+ const wideUV=tile([0,1,6])
+ assert.deepEqual([...wideUV.index.array],[0,1,2])
+ assert(wideUV.attributes.normal.array instanceof Int16Array)
+ assert.equal(wideUV.attributes.uv.getX(1),Math.fround(.25+1e-7))
+})
+
 test('discarded cuts leave the original bounds, border order and a narrow index',()=>{
  const n=65540,positions=[]
  for(let i=0;i<n;i++)positions.push(64+i/1024,0,140)
@@ -183,6 +232,24 @@ test('packed contacts keep insertion order, holes, adjacent support and exact ti
  assert.throws(()=>sheet.remap(new Int32Array()),/published tile/)
 })
 
+test('cell runs preserve scattered IDs, wide keys and the longest contiguous lists',()=>{
+ const sheet=new Faces(new BufferGeometry()),part={id:'walk',code:3,ring:[]}
+ const run=(first,count)=>Uint32Array.from({length:count},(_,i)=>first+i)
+ const cells=new Map([
+  [7,run(0,1)],[-65537,run(17,2047)],[1,run(9,2048)],
+  [-3,new Uint32Array([7,9,8,10])],[0,new Uint32Array([6,6,8])]
+ ])
+ for(const [k,list] of cells)for(const id of list)sheet.add(k,id,part)
+ sheet.seal()
+ assert.equal(sheet.buckets.size,cells.size)
+ assert.deepEqual([...sheet.buckets],[...cells])
+ assert.deepEqual([...sheet.buckets.values()],[...cells.values()])
+ assert.deepEqual([...sheet.buckets.keys()],[...cells.keys()])
+ assert.equal(sheet.buckets.has(-65537),true)
+ assert.equal(sheet.buckets.has(-1),false)
+ assert.equal(sheet.buckets.get(-1),undefined)
+})
+
 test('dense cell lookup retains thin faces and closed rims on negative coordinates',()=>{
  const g=new BufferGeometry(),raw=new Faces(g),packed=new Faces(g),pos=[]
  function add(x,z,y,h,w=h){
@@ -227,6 +294,17 @@ test('grass checks include the neighbouring edge and follow stream replacement',
  assert.equal(index.rootClear(-.2,.5),false)
  tile(0,3)
  assert.equal(index.rootClear(.2,.5),false)
+})
+
+test('grass probes use the precise closing edge when a cut has survey coordinates',()=>{
+ const g=new BufferGeometry(),sheet=new Faces(g,true),part={id:'cut',code:3,ring:[]}
+ g.setIndex([0,1,2])
+ g.setAttribute('position',new Float32BufferAttribute([0,0,0,0,0,2,2,0,0],3))
+ const z=1e-8
+ sheet.add(0,0,part,[[0,0,z],[0,0,2],[2,0,z]])
+ sheet.seal()
+ assert.equal(sheet.rootClear(0,1,0,z/2),true)
+ assert.equal(sheet.rootClear(0,1,z,z/2),false)
 })
 
 test('live terrain releases compiler inputs before the tile retires',()=>{
