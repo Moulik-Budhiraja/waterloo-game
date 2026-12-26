@@ -239,6 +239,7 @@ export async function run(caseData,out,{control=false,rejectGround=false,hold=fa
        stats.peakBytes=stats.peakFrames*width*height*4
        if(!hold||queue.length===2)await consume()
       }
+      await gate('rooms',page.evaluate(()=>__take.rooms()))
      }
      row.inputs=[]
      while(c.inputs[index]?.[0]===tick)row.inputs.push(c.inputs[index++])

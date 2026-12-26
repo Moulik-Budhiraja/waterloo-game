@@ -56,7 +56,18 @@ export function prime(c){
  window.__take={
   get seed(){return seed},
   set seed(value){seed=value},
+  async rooms(){
+   // A view through a shop window can open rooms during the draw itself.
+   // Wait for the first display and light map before sampling another view.
+   const ready=[]
+   for(const base of walk.rooms.live.values()){
+    if(base.layers)for(const r of base.layers)ready.push(r.ready)
+    else ready.push(base.ready)
+   }
+   await Promise.all(ready)
+  },
   async drain(){
+   await this.rooms()
    while(loading||pending.size||walk.terrain.pending.size){
     await Promise.all([loading,...walk.terrain.pending.values(),...Array.from(pending,j=>j.result)])
    }

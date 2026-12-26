@@ -146,6 +146,7 @@ export async function images({page,c,gate},out,rows){
      comparePixels(a,b)
      previous[v.id]=comparePixels(a,b,1,previous[v.id])
      observations.push({tick,view:v.id,meshes:result.meshes,raw:result.raw,pixels:w*h,changed:0})
+     await gate(page.evaluate(()=>__take.rooms()))
    }
    for(const [,op,key] of rows[tick].inputs)await gate(page.keyboard[op](key))
  }
