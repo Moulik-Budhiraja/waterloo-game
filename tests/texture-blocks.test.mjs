@@ -8,7 +8,7 @@ import {inventory,reduce} from '../tools/texture-blocks.mjs'
 import {blockTexture,loadSheet} from '../src/texture-blocks.ts'
 
 const root='public/assets',sheets=inventory(root)
-const enabled={extensions:{has:name=>name==='WEBGL_compressed_texture_astc'}}
+const enabled={extensions:{has:name=>name==='WEBGL_compressed_texture_astc'},capabilities:{maxTextureSize:4096}}
 
 test('device sheets retain every source level down to the single block tail',()=>{
  assert.deepEqual(Object.keys(sheets),['signs','posters','sky'])
@@ -46,6 +46,17 @@ test('a stale or missing device sheet falls back before the first request',t=>{
  assert.deepEqual(inventory(dir),{})
  writeFileSync(join(dir,'signs.webp'),readFileSync(join(root,'signs.webp')))
  assert.throws(()=>inventory(dir),/Damaged texture/)
+})
+
+test('both dimensions must fit before requesting compressed data',async t=>{
+ const reply=t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:404}))
+ const phone={...enabled,capabilities:{maxTextureSize:2048}}
+ for(const name in sheets)assert.equal(await loadSheet(name,'/',phone,sheets),undefined)
+ const tall={...sheets.sky,width:2048,height:4096}
+ assert.equal(await loadSheet('sky','/',phone,{sky:tall}),undefined)
+ assert.equal(reply.mock.callCount(),0)
+ await loadSheet('sky','/',enabled,{sky:tall})
+ assert.equal(reply.mock.callCount(),1)
 })
 
 test('other GPUs, missing assets and incomplete downloads use the regular image loader',async t=>{

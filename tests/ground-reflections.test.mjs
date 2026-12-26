@@ -23,7 +23,36 @@ function setup(){
  const terrain={tiles:new Map([[tile.key,tile]])}
  let target=null,query=null
  const queries=new Set(),released=[],copies=[],uploaded=[],drawn=[]
+ const prior={read:{},binding:{}},frames=new Set()
+ let read=prior.read,binding=prior.binding
  const gl={
+  READ_FRAMEBUFFER:5,READ_FRAMEBUFFER_BINDING:6,TEXTURE_2D:7,TEXTURE_BINDING_2D:8,COLOR_ATTACHMENT0:9,FRAMEBUFFER_COMPLETE:10,
+  getParameter(p){assert([6,8].includes(p));return p===6?read:binding},
+  createFramebuffer(){const f={};frames.add(f);return f},
+  deleteFramebuffer(f){
+   assert(frames.delete(f))
+   assert.equal(binding,prior.binding)
+   assert.equal(read,prior.read)
+  },
+  bindFramebuffer(kind,f){assert.equal(kind,5);assert(f===prior.read||frames.has(f));read=f},
+  bindTexture(kind,t){assert.equal(kind,7);binding=t},
+  framebufferTexture2D(kind,slot,type,tex,i){
+   assert.deepEqual([kind,slot,type],[5,9,7])
+   assert(frames.has(read))
+   assert.equal(tex,properties.get(image).__webglTexture)
+   read.level=i
+  },
+  checkFramebufferStatus(kind){assert.equal(kind,5);return gl.incomplete?0:10},
+  copyTexSubImage2D(kind,j,x,y,u,v,w,h){
+   const b=binding.owner,i=read.level
+   assert.deepEqual([kind,x,y,u,v,w,h],[7,0,0,0,0,image.image.width>>i,image.image.height>>i])
+   assert.equal(w,b.image.width>>j)
+   assert.equal(b.anisotropy,4)
+   assert.equal(b.minFilter,image.minFilter)
+   assert.equal(b.magFilter,image.magFilter)
+   assert.equal(b.generateMipmaps,false)
+   copies.push([i,j])
+  },
   ANY_SAMPLES_PASSED:1,QUERY_RESULT_AVAILABLE:2,QUERY_RESULT:3,CURRENT_QUERY:4,available:true,result:0,lost:false,
   createQuery(){const q={};queries.add(q);return q},
   beginQuery(_,q){assert(!query);query=q},
@@ -46,20 +75,12 @@ function setup(){
   getRenderTarget:()=>target,setRenderTarget(rt){target=rt},getActiveCubeFace:()=>0,getActiveMipmapLevel:()=>0,
   initTexture(t){
    if(properties.get(t).__webglTexture)return
-   properties.get(t).__webglTexture={}
+   properties.get(t).__webglTexture={owner:t}
    uploaded.push(t)
    function retire(){released.push(t);properties.remove(t);t.removeEventListener('dispose',retire)}
    t.addEventListener('dispose',retire)
   },
-  copyTextureToTexture(a,b,src,dst,i,j){
-   assert.equal(a,image)
-   assert.equal(a.image.width>>i,b.image.width>>j)
-   assert.equal(b.anisotropy,4)
-   assert.equal(b.minFilter,a.minFilter)
-   assert.equal(b.magFilter,a.magFilter)
-   assert.equal(b.generateMipmaps,false)
-   copies.push([i,j])
-  },
+  copyTextureToTexture(){assert.fail('renderer retains framebuffers from the original context')},
   render(mesh,camera){
    if(mesh===tile.mesh){
     properties.get(mesh.material).uniforms={maskTex:uniform}
@@ -81,7 +102,7 @@ function setup(){
  }
  const masks=reflectionMasks(renderer,terrain,sky)
  const render=()=>masks.capture(eye,()=>sky.update(renderer,tile.mesh))
- return {masks,render,renderer,sky,eye,tile,image,uniform,copies,queries,uploaded,drawn,released,gl,terrain}
+ return {masks,render,renderer,sky,eye,tile,image,uniform,copies,queries,uploaded,drawn,released,gl,terrain,frames}
 }
 
 test('a new shader variant sees the current mask only during a real reflection update',()=>{
@@ -153,12 +174,13 @@ for(const [name,change] of Object.entries(changes))test('full resolution survive
  f.masks.dispose()
 })
 
-for(const mode of ['empty','broken','visible','near'])test('skip unusable comparison when '+mode,()=>{
+for(const mode of ['empty','broken','visible','near','incomplete'])test('skip unusable comparison when '+mode,()=>{
  const f=setup()
  if(mode==='visible')f.eye.rotation.y=Math.PI
  else if(mode==='near')f.sky.position.z=200
  else f.gl[mode]=true
  f.render()
+ assert.equal(f.frames.size,0)
  assert.equal(f.queries.size,0)
  assert(!f.released.includes(f.image))
  f.masks.dispose()
@@ -171,6 +193,7 @@ for(const active of [false,true])test('context loss with '+(active?'active':'pen
  const released=new Set()
  for(const resource of [f.gl.probe,f.gl.testMaterial])resource.addEventListener('dispose',()=>released.add(resource))
  f.gl.lost=true
+ assert.equal(f.frames.size,0)
  f.renderer.domElement.dispatchEvent(new Event('webglcontextlost'))
  f.queries.clear()
  f.renderer.properties.dispose()
@@ -179,6 +202,8 @@ for(const active of [false,true])test('context loss with '+(active?'active':'pen
  f.gl.lost=false
  f.renderer.domElement.dispatchEvent(new Event('webglcontextrestored'))
  f.render()
+ assert.equal(f.frames.size,0)
+ assert.equal(f.copies.length,18)
  assert.equal(f.drawn.at(-1),f.image)
  assert.equal(f.queries.size,1)
  f.gl.result=1

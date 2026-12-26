@@ -48,6 +48,33 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
  const frustum=new T.Frustum(),matrix=new T.Matrix4(),box=new T.Box3()
  let tried=new WeakSet<T.Texture>(),disposed=false
 
+ // Three's copyTextureToTexture retains its original framebuffer handles
+ // across context loss. Use one short-lived read framebuffer from the
+ // current context instead. Restore the actual bindings Three cached.
+ function copyLevels(texture:T.Texture,small:T.Texture){
+  const source=properties(texture).__webglTexture,destination=properties(small).__webglTexture
+  if(!source||!destination)return false
+  const read=gl.createFramebuffer()
+  if(!read)return false
+  const previous=gl.getParameter(gl.READ_FRAMEBUFFER_BINDING)
+  const binding=gl.getParameter(gl.TEXTURE_BINDING_2D)
+  try{
+   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,read)
+   gl.bindTexture(gl.TEXTURE_2D,destination)
+   for(let level=2;level<=10;level++){
+    gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,source,level)
+    if(gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)return false
+    const size=1540>>level
+    gl.copyTexSubImage2D(gl.TEXTURE_2D,level-2,0,0,0,0,size,size)
+   }
+   return !gl.isContextLost()
+  }finally{
+   gl.bindTexture(gl.TEXTURE_2D,binding)
+   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,previous)
+   gl.deleteFramebuffer(read)
+  }
+ }
+
  function compare(tile:Tile,uniform:Uniform){
   const {texture,mesh}=tile,{geometry:g,material}=mesh
   const {position,uv}=g.attributes,index=g.index
@@ -62,7 +89,7 @@ export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:Readonly
   let kept=false
   try{
    renderer.initTexture(small)
-   for(let level=2;level<=10;level++)renderer.copyTextureToTexture(texture,small,undefined,undefined,level,level-2)
+   if(!copyLevels(texture,small))return
    renderer.setRenderTarget(probe)
    test.uniforms.maskTex.value=texture
    test.uniforms.small.value=small

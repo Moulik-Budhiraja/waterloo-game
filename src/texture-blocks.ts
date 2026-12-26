@@ -34,6 +34,10 @@ export function blockTexture(bytes:Uint8Array,sheet:Sheet){
 export async function loadSheet(name:string,base:string,renderer?:WebGLRenderer,inventory=sheets){
  const sheet=inventory[name]
  if(!sheet||!renderer?.extensions.has('WEBGL_compressed_texture_astc'))return
+ // Three can resize an image before upload. A pre-encoded block chain
+ // must fit as supplied, including the largest level.
+ const limit=renderer.capabilities.maxTextureSize
+ if(!(sheet.width<=limit&&sheet.height<=limit))return
  try{
   const response=await fetch(base+'astc/'+name+'.bin?v='+sheet.version)
   if(response.ok)return blockTexture(new Uint8Array(await response.arrayBuffer()),sheet)
