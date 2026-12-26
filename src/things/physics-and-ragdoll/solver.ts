@@ -139,7 +139,7 @@ export class Solver {
   private margin(p:Pair){
     return this.episodes.has(p.parent)&&!sensor(p) ? .001 : tolerance*2
   }
-  private resolve(pairs:Pair[],joints:Joint[],warm:boolean){
+  private resolve(pairs:Pair[],joints:Joint[],warm:boolean,slots:Contact[]){
     if(!pairs.length&&!joints.length)return
     const rows:Contact[]=[],active:Pair[]=[]
     let parents:Map<string,Contact[]>|undefined
@@ -158,21 +158,24 @@ export class Solver {
       // pair can cause another impact only after new external motion.
       const report=a.group==='car'&&b.group==='car'||!episode.hit&&(!episode.resting||
         !!a.drive||!!b.drive||this.commanded.has(a)||this.commanded.has(b))
-      const points=constraints(p,s,material,report)
-      if((a.mode==='sleeping'||b.mode==='sleeping')&&(a.drive||b.drive||points.some(c=>c.closing>1e-6))){
-        if(a.mode==='sleeping')this.wake(a)
-        if(b.mode==='sleeping')this.wake(b)
+      const first=rows.length
+      constraints(p,s,material,report,rows,slots)
+      if(a.mode==='sleeping'||b.mode==='sleeping'){
+        for(let i=first;i<rows.length;i++)if(a.drive||b.drive||rows[i].closing>1e-6){
+          if(a.mode==='sleeping')this.wake(a)
+          if(b.mode==='sleeping')this.wake(b)
+          break
+        }
       }
       const advances=this.counts.get(p.key)??0
-      if(advances>=7)for(const c of points)c.rebound=0
+      if(advances>=7)for(let i=first;i<rows.length;i++)rows[i].rebound=0
       this.counts.set(p.key,advances+1)
       active.push(p)
       if(report){
         const group=(parents??=new Map()).get(p.parent)
-        if(group)group.push(...points)
-        else parents.set(p.parent,points)
+        if(group)for(let i=first;i<rows.length;i++)group.push(rows[i])
+        else parents.set(p.parent,rows.slice(first))
       }
-      rows.push(...points)
     }
     // Capture every incoming velocity before seeding any simultaneous hit.
     if(parents)for(const cs of parents.values())if(this.counts.get(cs[0].pair.key)===1)centredFace(cs)
@@ -219,7 +222,7 @@ export class Solver {
     }
     return blocked
   }
-  private integrate(bodies:Body[],joints:Joint[]){
+  private integrate(bodies:Body[],joints:Joint[],slots:Contact[]){
     let time=0
     const record=()=>{
       for(const b of bodies)b.samples.push(b.sample(time))
@@ -288,7 +291,7 @@ export class Solver {
         // drive endpoints and penetration correction.
         if(time<dt-1e-12)record()
       }
-      this.resolve(pairs,joints,start)
+      this.resolve(pairs,joints,start,slots)
       for(const b of bodies)if(b.drive&&b.drive.to.t<=(this.tick-1)*dt+time+1e-10){
         b.p.copy(b.drive.to.p);b.q.copy(b.drive.to.q);b.drive=undefined
         b.v.setScalar(0);b.w.setScalar(0)
@@ -523,19 +526,21 @@ export class Solver {
       b.v.y-=9.81*dt
       b.acceleration.y+=9.81
     }
-    const independent=islands(bodies,joints)
+    // Once a split finishes, the next split or island can use its
+    // contact rows. Drop the scratch references at the end of the step.
+    const slots:Contact[]=[],independent=islands(bodies,joints)
     if(independent){
       const first=this.events.length
       for(const group of independent){
         this.substep=0
-        this.integrate(group.bodies,group.joints)
+        this.integrate(group.bodies,group.joints,slots)
       }
       if(this.events.length>first+1){
         const ordered=this.events.splice(first).sort((l,r)=>l.substep-r.substep||
           compare(l.a.owner,r.a.owner)||compare(l.a.id,r.a.id))
         this.events.push(...ordered)
       }
-    }else this.integrate(bodies,joints)
+    }else this.integrate(bodies,joints,slots)
     for(const b of bodies){
       if(!b.finite()){
         b.p.copy(b.samples[0].p);b.q.copy(b.samples[0].q)

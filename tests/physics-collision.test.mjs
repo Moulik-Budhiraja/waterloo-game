@@ -6,7 +6,7 @@ import {angular,Body,currentBounds,spinFromMomentum,turn} from '../src/things/ph
 import {anatomicalJoint,bounded} from '../src/things/physics-and-ragdoll/articulation.ts'
 import {at,manifold,pair,separation,world} from '../src/things/physics-and-ragdoll/collision.ts'
 import {rotateTensor,solid} from '../src/things/physics-and-ragdoll/shapes.ts'
-import {k,solve,solveRows,transfer} from '../src/things/physics-and-ragdoll/impulses.ts'
+import {constraints,k,solve,solveRows,transfer} from '../src/things/physics-and-ragdoll/impulses.ts'
 import {nearbySupports,Road} from '../src/things/physics-and-ragdoll/road.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {Space} from '../src/things/physics-and-ragdoll/space.ts'
@@ -224,6 +224,28 @@ test('an off-centre joint transfers the same impulse and torque at each sweep',(
       assert.deepEqual(b[key],r[key])
     }
   }
+})
+
+test('contact scratch is distinct within a split and leaves earlier warm starts untouched',()=>{
+  const floor=body('floor',[0,-.5,0],{mode:'static'})
+  const contact=id=>{
+    const box=body(id,[0,0,0],{velocity:[.8,-1,0]})
+    return pair(box,floor,box.lobes[0],floor.lobes[0])
+  }
+  const first=contact('one'),second=contact('two'),surface={friction:.8,restitution:.25}
+  const slots=[],rows=[]
+  constraints(first,at(first),surface,true,rows,slots)
+  constraints(second,at(second),surface,true,rows,slots)
+  assert.equal(rows.length,8)
+  assert.equal(new Set(rows).size,8)
+  const row=rows[0]
+  row.impulse=3;row.warm=.2
+  const held=row.friction.set(1,2,3)
+  rows.length=0
+  constraints(second,at(second),surface,false,rows,slots)
+  assert.equal(row,rows[0])
+  assert.deepEqual(rows,constraints(second,at(second),surface,false))
+  assert.deepEqual(held.toArray(),[1,2,3])
 })
 
 test('twelve friction sweeps match the vector equations for fixed and moving contacts',()=>{

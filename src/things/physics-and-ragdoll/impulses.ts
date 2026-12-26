@@ -25,11 +25,17 @@ export function transfer(a:Body,b:Body,pointA:V,pointB:V,j:V){
   a.apply(j.clone().negate(),pointA)
 }
 export type Cache={normal:V,impulse:number,friction:V}
-export function constraints(pair:Pair,s:ReturnType<typeof at>,m:Material,report=true){
+export type Contact={pair:Pair,point:V,n:V,armA:V,armB:V,imA:number,imB:number,
+  closing:number,K:number,rebound:number,key:string,mu:number,friction:V,impulse:number,warm:number,
+  incoming?:{va:V,vb:V,warmFriction:V,slip:number,energy:number}}
+export function constraints(pair:Pair,s:ReturnType<typeof at>,m:Material,report=true,rows:Contact[]=[],slots:Contact[]=[]){
   const {a,b,witness}=pair,{n}=s
   const keys=witness&&(witness.keys??=new Map())
-  return manifold(pair,s).map(({point,id})=>{
-    const armA=delta(point,a.p),armB=delta(point,b.p)
+  const points=manifold(pair,s)
+  for(let i=0;i<points.length;i++){
+    const {point,id}=points[i]
+    const row=slots[rows.length]
+    const armA=(row?.armA??new V()).subVectors(point,a.p),armB=(row?.armB??new V()).subVectors(point,b.p)
     const u=a.w,v=b.w
     const ax=u.y*armA.z-u.z*armA.y+a.v.x,ay=u.z*armA.x-u.x*armA.z+a.v.y,az=u.x*armA.y-u.y*armA.x+a.v.z
     const bx=v.y*armB.z-v.z*armB.y+b.v.x,by=v.z*armB.x-v.x*armB.z+b.v.y,bz=v.x*armB.y-v.y*armB.x+b.v.z
@@ -48,11 +54,22 @@ export function constraints(pair:Pair,s:ReturnType<typeof at>,m:Material,report=
     // impact needs its original velocities after other rows have run.
     const incoming=report?{va:new V(ax,ay,az),vb:new V(bx,by,bz),warmFriction:new V(),
       slip:rel.set(x,y,z).addScaledVector(n,-speed).length(),energy:K?closing*closing/(2*K):0}:undefined
-    return {pair,point,n,armA,armB,imA:a.im,imB:b.im,closing,K,rebound,key,mu:m.friction,
-      friction:new V(),impulse:0,warm:0,incoming}
-  })
+    // The warm-start cache retains the normal and friction after the
+    // row is recycled. Give each new solve its own friction vector.
+    if(row){
+      row.pair=pair;row.point=point;row.n=n;row.imA=a.im;row.imB=b.im
+      row.closing=closing;row.K=K;row.rebound=rebound;row.key=key;row.mu=m.friction
+      row.friction=new V();row.impulse=row.warm=0;row.incoming=incoming
+      rows.push(row)
+    }else{
+      const fresh={pair,point,n,armA,armB,imA:a.im,imB:b.im,closing,K,rebound,key,mu:m.friction,
+        friction:new V(),impulse:0,warm:0,incoming}
+      slots[rows.length]=fresh
+      rows.push(fresh)
+    }
+  }
+  return rows
 }
-export type Contact=ReturnType<typeof constraints>[number]
 // A later contact can release the whole skeleton, changing other rows'
 // moment arms and inverse masses. From here through all twelve sweeps
 // only velocities and momentum change.
