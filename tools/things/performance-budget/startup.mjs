@@ -215,7 +215,36 @@ export function installStartup({owner,control,rows}){
      }
    }})
  }
- function suppressNight({ctx,clock,environment,perception,world,sight,air,flares,presentations,registerCost,
+ // Ring Road adds emitters after the player has settled. Validate the
+ // same grid and readiness calls in both arms. Only the full arm owns
+ // the renderer, keeps the records or reports a light population.
+ let clearGrid
+ function nightFixture(adapter,anchor){
+   check(owner===night&&control===!adapter,'unexpected night fixture')
+   function dispose(){
+     if(clearGrid!==dispose)return
+     clearGrid=undefined
+     run('clearGrid',null,()=>{adapter.dispose()})
+   }
+   return {...adapter,
+     prepare(input){
+       check(input&&Object.keys(input).length===1&&Array.isArray(input.records),'unexpected light grid')
+       run('grid',input,()=>{adapter.prepare(input)})
+       clearGrid=dispose
+       return input
+     },
+     dispose,
+     async ready(name){
+       check(name==='applied','unexpected night gate')
+       // Read the clock at the actual player position in either arm.
+       // The full adapter does this while checking the applied revision.
+       if(adapter)await adapter.ready(name)
+       else await anchor()
+       event('nightReady',name)
+     }
+   }
+ }
+ function suppressNight({ctx,clock,environment,perception,world,sight,air,flares,presentations,registerCost,registerCapture,
    stream,links,animated,roomResponses,refreshFloors}){
    check(control&&owner===night,'unexpected night control')
    const hidden=new Map()
@@ -258,6 +287,7 @@ export function installStartup({owner,control,rows}){
    run('fixtures')
    if(stream)ctx.onCleanup(pages(stream))
    arm(ctx,registerCost,clock)
+   ctx.onCleanup(registerCapture(owner,nightFixture(undefined,()=>clock.at(ctx.player))))
    const clockChange=({instant,twilight})=>{run('project',[instant,twilight])}
    clockChange(clock.current())
    ctx.onCleanup(clock.subscribe(owner,clockChange))
@@ -295,7 +325,7 @@ export function installStartup({owner,control,rows}){
  }
  let count=0
  window.budgetStartup={owner,control,setup,begin,end,run,deliver,event,read,publicLights,pages,
-   suppressAmbient,suppressNight,gate,applied,
+   suppressAmbient,suppressNight,nightFixture,gate,applied,
    start(){
      check(claimed&&(owner!==ambient||ready),'missing setup or ready')
      event('settled',owner)
@@ -313,6 +343,9 @@ export function installStartup({owner,control,rows}){
    },
    finish(ticks){
      if(failure)throw failure
+     // Memory measurement drains the capture first. Draw measurement
+     // closes it later, so record the same removal before sealing the tape.
+     clearGrid?.()
      flushStages()
      check(count===ticks+1&&cursor===rows.length&&!complete,'incomplete replay')
      complete=true

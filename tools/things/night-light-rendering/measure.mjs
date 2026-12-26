@@ -20,7 +20,14 @@ assert(['ordinary','grid','peak'].includes(population))
 assert(!option('device')||['phone','desktop'].includes(option('device')))
 const levels=population==='grid'?1:population==='peak'?4:0
 await game(out,async fresh=>{
-  const session=(c,mode,run)=>fresh(c,mode,async s=>{
+  const session=(c,mode,run,init)=>fresh(c,mode,async s=>{
+    // Wait for window displays before either arm starts. Their models
+    // replace the plain shelves and change both draw and triangle counts.
+    await s.page.evaluate(async()=>{
+      const displays=await foodLab.displays()
+      if(displays.some(d=>!d.ready))throw Error('Unsettled food display')
+      await __take.drain()
+    })
     if(levels){
       await s.page.evaluate('window.gridNight=('+grid+')')
       await s.page.evaluate(async({id,levels,wait,seed})=>{
@@ -30,7 +37,11 @@ await game(out,async fresh=>{
         await capture.ready(wait)
         await __take.drain()
         const reading=capture.observe(0).observations[id]
-        if(reading.count<2931+levels*4096||reading.costs.points<levels*4096)throw Error('Missing stress population')
+        if(window.budgetStartup?.control){
+          if(reading!==undefined)throw Error('Control retained the night light renderer')
+        }else if(!(reading?.count>=2931+levels*4096&&reading.costs.points>=levels*4096)){
+          throw Error('Missing stress population')
+        }
       },{id,levels,wait:c.wait,seed:c.seed})
     }
     if(mode==='memory'){
@@ -43,7 +54,7 @@ await game(out,async fresh=>{
       })
     }
     return run(s)
-  })
+  },init)
   for(const phone of [false,true]){
     const c=Object.assign(select('design/specs/capture-harness.md','quad'),{
       id:'night-ring-road',device:phone?'phone':'desktop',viewport:phone?[844,390]:[1280,720],
@@ -68,6 +79,7 @@ await game(out,async fresh=>{
       assert.equal(start.twilight,1)
       await trace(s.page)
       const stats=await frames(s,'draw')
+      stats.glows=await s.page.evaluate(()=>glows)
       const {samples:spans,outputs}=await s.page.evaluate(()=>pair.done())
       const poses=await s.page.evaluate(()=>window.poses)
       const inventory=stats.inventory.find(item=>item.owner===id)
@@ -88,10 +100,26 @@ await game(out,async fresh=>{
     })
     async function trace(page){
       await page.evaluate(()=>{
+        // Static and moving glows have one point batch each. A reflection
+        // can submit both batches again on any of the six cube faces.
+        const renderer=walk.renderer,direct=renderer.renderBufferDirect
+        const counts=new Map()
+        window.glows=[]
+        renderer.renderBufferDirect=function(camera,scene,geometry,material,object,group){
+          if(object.name!=='Night light lenses')return direct.apply(this,arguments)
+          const info=this.info.render,{calls,triangles,points}=info
+          const result=direct.apply(this,arguments)
+          if(!object.isPoints||info.triangles!==triangles||info.calls!==calls+1||info.points<=points)
+            throw Error('Invalid glow submission')
+          counts.set(camera,(counts.get(camera)??0)+1)
+          return result
+        }
         const after=pair.after
         window.poses=[]
         pair.after=tick=>{
           after(tick)
+          glows.push([...counts.values()])
+          counts.clear()
           const {p,chase,crowd,traffic}=walk
           poses.push([tick,p.x,p.y,p.z,chase.yaw,chase.pitch,__take.seed,
             crowd.selected.map(a=>[a.id,a.x,a.y,a.z,a.a,a.action,a.route?.tag,a.route?.phase,a.route?.time]),
@@ -112,6 +140,7 @@ await game(out,async fresh=>{
       },{id,outputs:full.outputs})
       await trace(s.page)
       const stats=await frames(s,'draw')
+      stats.glows=await s.page.evaluate(()=>glows)
       const poses=await s.page.evaluate(()=>pair.done())
       for(const [tick,row] of poses.entries())assert.deepEqual(row,full.poses[tick])
       const delta=stats.rows.map(({raw},i)=>[full.stats.rows[i].raw.calls-raw.calls,
@@ -120,7 +149,13 @@ await game(out,async fresh=>{
       console.log(c.device,population,'control p95/max',percentile(intervals),Math.max(...intervals))
       save('control',{stats,delta,intervals})
       console.log(c.device,poses.length,'equal actor boundaries, extra calls/triangles',...new Set(delta.map(v=>v.join('/'))))
-      assert(delta.every(([calls,triangles])=>calls>=0&&calls<=2&&triangles===0))
+      for(const [i,[calls,triangles]] of delta.entries()){
+        const batches=full.stats.glows[i]
+        assert.deepEqual(stats.glows[i],[])
+        assert(batches.length>0&&batches.every(n=>n>0&&n<=2))
+        assert.equal(calls,batches.reduce((total,n)=>total+n,0),'Unattributed draws at tick '+i)
+        assert.equal(triangles,0,'Unattributed triangles at tick '+i)
+      }
     })
     await session(c,'timing',async s=>{
       const timed=await frames(s,'timing')
@@ -131,7 +166,7 @@ await game(out,async fresh=>{
     })
     if(process.argv.includes('--paired')){
       const rows=full.outputs.map((sample,tick)=>({tick,observations:{'performance-budget':{outputs:{[id]:sample}}}}))
-      const pairs=await paired((mode,job)=>session(c,mode,job),c,rows,id,scene)
+      const pairs=await paired((mode,job,init)=>session(c,mode,job,init),c,rows,id,scene)
       save('pairs',pairs)
       const charge=contribution(id,pairs)
       const limits=ownerLimits(phone?'phone':'laptop',scene)

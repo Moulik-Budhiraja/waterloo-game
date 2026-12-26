@@ -108,8 +108,10 @@ function nightCall(control,rows,mutate){
    ctx.scene.getObjectByProperty=(_key,id)=>id===spill.uuid?spill:undefined
    const output={instant:6400,twilight:.38}
    if(control){
-     service=tape.suppressNight({ctx,clock,environment,perception,air,flares,presentations,registerCost,stream,
+     service=tape.suppressNight({ctx,clock,environment,perception,air,flares,presentations,registerCost,stream,registerCapture:h.registerCapture,
        links,animated,roomResponses,refreshFloors(){log.push('refresh')}}).service
+     assert.equal(typeof h.adapter.ready,'function')
+     assert.equal(h.adapter.observe,undefined)
      assert.ok(road.shared&&rail.shared)
      road.shared.road();rail.shared.train()
      assert.ok(!road.mesh.visible&&!rail.mesh.visible&&!flares.visible)
@@ -165,6 +167,41 @@ test('night control routes beams, replays actual probes, pages and events with n
  const stale=structuredClone(rows)
  stale.find(row=>row[1]==='light')[3]='0.5'
  assert.throws(()=>nightCall(false,stale),/different output/)
+})
+
+test('Ring Road validates the injected grid and readiness without allocating lights in the control',async()=>{
+ async function run(control,rows,change){
+   const h=harness(night,control,rows)
+   try{
+     const {tape}=h
+     let lights,ready=false
+     const anchor=()=>tape.read({x:2,y:3,z:4},control?undefined:.2)
+     const adapter=tape.nightFixture(control?undefined:{
+       prepare(input){Math.random();lights=input.records},
+       dispose(){Math.random();lights=undefined},
+       async ready(){anchor();ready=true},
+       observe(){return lights.length}
+     },anchor)
+     await adapter.ready('applied')
+     const input={records:[{id:'grid/0/0/0',candela:change==='grid'?81:80}]}
+     assert.deepEqual(adapter.prepare(input),input)
+     await adapter.ready(change==='gate'?'unsupported':'applied')
+     assert.equal(adapter.observe?.(),control?undefined:1)
+     assert.equal(ready,!control)
+     tape.start();tape.before(0);tape.after(0)
+     if(control)adapter.dispose()
+     const result=tape.finish(0)
+     adapter.dispose()
+     assert.equal(lights,undefined)
+     return {seed:h.globals.__take.seed,...result}
+   }finally{h.done()}
+ }
+ const {rows}=await run(false)
+ const full=await run(false,rows),control=await run(true,rows)
+ assert.equal(full.seed,control.seed)
+ assert.equal(control.count,rows.length)
+ await assert.rejects(run(true,rows,'grid'),/expected begin\/grid/)
+ await assert.rejects(run(true,rows,'gate'),/unexpected night gate/)
 })
 
 test('parallel light pages may finish in either order but must agree before publication',()=>{

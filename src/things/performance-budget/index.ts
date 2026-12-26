@@ -88,6 +88,7 @@ export type Startup={
   deliver(key:string,value:unknown,fn:()=>void):void,
   read(point:unknown,value?:number|null):{light:number}|undefined,
   publicLights<T>(service:T):T,
+  nightFixture<T>(adapter:T):T,
   pages(stream:unknown,provider:unknown):()=>void,
   gate(name:string):void,applied():void,
   suppressAmbient(input:object):{service:unknown},suppressNight(input:object):{service:unknown}

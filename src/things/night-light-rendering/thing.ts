@@ -71,7 +71,7 @@ export default {
     const sight=()=>liveScene(ctx,ctx.clock.current(),cabins,floors.floors)
     const replay=startup(id),stream=sessions.get(ctx.plan)?.world
     if(replay?.control)return replay.suppressNight({ctx,clock,environment,perception,world,sight,air,flares,presentations,
-      registerCost,stream,links,animated,roomResponses,refreshFloors:()=>floors.refresh()})
+      registerCost,registerCapture,stream,links,animated,roomResponses,refreshFloors:()=>floors.refresh()})
     replay?.begin('create')
     const scene=renderBinding(ctx.scene,ctx.physics,renderer,ctx.player)
     const atlas=fixedRooms(ctx,key=>!!host.face(key)?.effectiveCandela)
@@ -173,7 +173,7 @@ export default {
         }))
         cleanup.push(perception.registerScene(e=>e.world===world&&e.revision===0?
           {...sight(),light:p=>environment.at(p).light}:undefined))
-        if(adapter)cleanup.push(registerCapture(id,adapter))
+        if(adapter)cleanup.push(registerCapture(id,replay?replay.nightFixture(adapter):adapter))
         inputs.attach()
         cleanup.push(inputs.detach)
         presentations.set(ctx.city,()=>scope(id,'fixtures',()=>{
