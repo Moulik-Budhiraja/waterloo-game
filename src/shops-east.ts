@@ -1,3 +1,4 @@
+import {capture as captureBar} from './things/bar-counters-and-taps/room.ts'
 import {tableGroup} from './things/restaurant-seating/groups.ts'
 import {label as words} from './things/localized-text-system/city.ts'
 import {Batch,BOARD,BRICK,GLASS,LIGHT,PAINT,PANEL,PLASTER,SLATS,STEEL,STONE,TILE,WOOD,UPHOLSTERY} from './mesh.ts'
@@ -435,7 +436,7 @@ function molly(r:Room,t:Tenant){
     m.box(left+.205,1.531,z,.162,.136,1.534,copper,WOOD)
     if(j>0&&j<7)board(r,t.sign+' wall '+j%3,left+.229,2.231,z,.814,1.081,half)
   }
-  const x=3.861
+  const x=3.861,legacy=captureBar(r)
   service(r,x,.103,9.269,-half,bar,walnut)
   for(let k=0;k<17;k++)m.box(x-.445,.467,-4.264+k*.548,.118,.831,.099,copper,WOOD)
   for(let k=0;k<6;k++){
@@ -452,14 +453,16 @@ function molly(r:Room,t:Tenant){
       }
     }
     m.box(right-.668,2.296,z,.043,.092,1.369,0xffcb75,LIGHT)
-    if(k%2)board(r,t.sign+' wall 0',right-.677,2.747,z,1.093,.661,-half)
+    if(k%2)legacy.keep(()=>board(r,t.sign+' wall 0',right-.677,2.747,z,1.093,.661,-half))
   }
   for(const z of [-2.69,1.734])m.frame(x,1.008,z,-half,()=>tapware(m,-.491,0,0,5,brass))
+  legacy.end()
   r.prop('register',x-.048,3.921,-half,.983,.84)
   r.patron('counter',4.794,3.391,-half)
   r.patron('counter',4.868,-1.162,-half+.234)
   r.counter(words('shops-east.counter.order-fish-and-chips'),x-.629,3.867,'meal')
   r.counter(words('shops-east.counter.order-a-ginger-ale'),x-.609,-1.328,'drink')
+  legacy.resume()
   const finishPubRail=tableGroup(r,'pubRail',x,-.493,-half)
   for(let k=0;k<9;k++){
     if(k===3)continue
@@ -471,6 +474,8 @@ function molly(r:Room,t:Tenant){
     if(k===5||k===1)r.patron('dining',2.991,z,half,.215)
     else r.seat(2.991,z,half,.215)
   }
+  legacy.end()
+  legacy.finish()
   finishPubRail()
   const style:Style={...dark,back:'cross',dish:'pub',top:0x75412a,seat:walnut,detail:'placard'}
   for(const x of [-4.736,-1.445])for(let j=0;j<3;j++){
