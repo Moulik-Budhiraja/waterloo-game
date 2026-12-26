@@ -1073,7 +1073,7 @@ async function start(){
     const immediateView=!ridingBike&&!controller?.pending&&(!solving||!drive.car)
     // A level placement can move the feet a whole storey before the rig.
     // Resolve a standing snap after posing, once, against the new head.
-    const placedView=immediateView&&snap&&!life.seat&&!passing&&!!chase.safety.resolver
+    const placedView=immediateView&&snap&&!life.seat&&life.reading?.opened===undefined&&!passing&&!!chase.safety.resolver
     if(immediateView&&!placedView)chase.tick(dt,p,phys,snap,!!life.seat,passing)
     avatar.ambient.value=gfx.inside.value+(1-gfx.inside.value)*gfx.air.person(p.x,p.z)
     cycles.resetPose()
@@ -1152,11 +1152,15 @@ async function start(){
       recovery.step(dt,oldX,oldZ)
       sound.tick(p,ground,rooms.active,chase.yaw,snap,sample)
       const pose=controller.presentation()
+      // An open book eases the lens from the chase view to the pages.
+      // Resolve that starting view before posing the reader.
+      const reading=life.reading?.opened!==undefined
+      if(reading)chase.tick(dt,pose,phys,false,!!life.seat,passing)
       if(poseAfterSolve&&!phys.bodies?.falls?.player){
         if(pose!==p)pose.land=Math.max(pose.land,city.boundMelee?.plant()??0)
         life.pose(pose,avatar,phys,chase)
       }
-      chase.tick(dt,pose,phys,false,!!life.seat,passing)
+      if(!reading)chase.tick(dt,pose,phys,false,!!life.seat,passing)
       gfx.sky.position.copy(camera.position)
     }
     if(solving){
