@@ -400,9 +400,19 @@ export class Cars{
       if(b.suspended)continue
       if(parked){
         const point=reference(frame(car),b.p,b.q,b)
-        if(Math.hypot(point.x-car.x,point.y-car.y,point.z-car.z)<1e-7&&b.mode==='sleeping')continue
-        if(!drive.unstore(car))continue
-        pose(car,b);drive.store(car)
+        if(Math.hypot(point.x-car.x,point.y-car.y,point.z-car.z)<1e-7&&b.mode==='sleeping'){
+          // The parking survey sinks tyres 12 mm until we know the actual
+          // wheel contacts. On ordinary grades, show the same stance as an
+          // awake chassis without moving its walls or saving a new pose.
+          if(car.suspension||car.build||car.matrix.elements[13]!==car.y-.012||
+            (car.x-p.x)**2+(car.z-p.z)**2>=43**2||
+            car.matrix.elements[5]<.99||row.wheels.length!==4||
+            row.wheels.some(w=>!w.world||Math.abs(w.compression-.2)>.025))continue
+          this.dirty=true
+        }else{
+          if(!drive.unstore(car))continue
+          pose(car,b);drive.store(car)
+        }
       }
       project(car,b.interpolate(this.service.remaining),b)
       const travel=car.suspension??=[0,0,0,0]

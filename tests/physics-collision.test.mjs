@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Box3,BufferGeometry,Float32BufferAttribute,Matrix3,Matrix4,Quaternion,Vector3 as V} from 'three'
+import {Driving} from '../src/driving.ts'
+import {Bounds} from '../src/physics.ts'
 import {Grid} from '../src/geo.ts'
 import {exterior} from '../src/things/audio-system/panes.ts'
 import {Faces} from '../src/things/ground-surfaces/faces.ts'
@@ -12,7 +14,7 @@ import {constraints,k,solve,solveRows,transfer} from '../src/things/physics-and-
 import {nearbySupports,pavement,Road} from '../src/things/physics-and-ragdoll/road.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {Space} from '../src/things/physics-and-ragdoll/space.ts'
-import {TyreScratch,centre,suspension,tyreForces} from '../src/things/physics-and-ragdoll/wheels.ts'
+import {TyreScratch,centre,chassis,suspension,tyreForces} from '../src/things/physics-and-ragdoll/wheels.ts'
 import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
 import {doorwayBounds} from '../src/things/door-handling/hinge.ts'
 
@@ -368,6 +370,91 @@ const part={id:'frame',shape:{kind:'box',half:[1,.25,.5]}}
 function body(id,position,extra={}){
   return new Body({id,owner:'cars',group:'car',position,parts:[part],...extra},1)
 }
+
+function parking(floor=()=>.4,adjust=()=>{}){
+  const ctx=scene(),service=ctx.physics.bodies=new PhysicsService()
+  ctx.plan.floor=floor
+  ctx.physics.outdoor=new Bounds()
+  const drive=new Driving(new Grid(52),ctx.physics)
+  const car={x:0,y:.4,z:.1,a:0,body:0,coat:123,matrix:new Matrix4().makeTranslation(0,.4-.012,.1),
+    parking:{key:'0/0.1/0',half:.907,len:2.368,top:1.493,walls:[]}}
+  let updates=0
+  ctx.player={x:0,z:0}
+  ctx.city={drive,motors:{update(){updates++}}}
+  ctx.checkpoint=()=>{}
+  adjust(car,ctx)
+  drive.store(car)
+  const cars=service.connectCars(ctx)
+  service.ray([-5,1,.1],[5,1,.1])
+  const step=()=>{cars.prepare(1/60);service.advance(1/60);cars.finish(1/60)}
+  return {service,drive,car,cars,step,updates:()=>updates,player:ctx.player}
+}
+
+test('a nearby survey car settles on its four tyre contacts once and wakes without a visual jump',()=>{
+  const {service,car,cars,step,updates}=parking((x,z)=>.4+.006*x+.003*z)
+  const h=cars.handle(car),walls=car.parking.walls,matrix=car.matrix
+  step()
+  assert.equal(service.read(h).mode,'sleeping')
+  assert.equal(updates(),1)
+  assert.equal(car.matrix,matrix)
+  assert(Math.abs(matrix.elements[13]-.4)<1e-9)
+  assert.deepEqual(car.suspension,cars.wheels(car).map(w=>w.compression-.2))
+  assert.equal(new Set(car.suspension).size,4)
+  const travel=car.suspension.slice()
+  service.replaceWorld('remote',bounds([40,0,40],[41,2,41]))()
+  for(let i=0;i<30;i++)step()
+  assert.equal(updates(),1)
+  assert.equal(car.parking.walls,walls)
+  assert.deepEqual(cars.save(),[])
+  assert.equal(service.read(h).mode,'sleeping')
+  assert(service.wake(h).ok)
+  step()
+  assert.equal(cars.handle(car),h)
+  for(let i=0;i<4;i++)assert(Math.abs(car.suspension[i]-travel[i])<.0001)
+  assert(Math.abs(matrix.elements[13]-.4)<.0001)
+})
+
+test('a moving chassis still wakes, moves and saves a settled survey car',()=>{
+  const {service,drive,car,cars,step}=parking()
+  const h=cars.handle(car),walls=car.parking.walls
+  step()
+  assert.equal(service.read(h).mode,'sleeping')
+  const hits=[]
+  service.on('impact',e=>hits.push(e))
+  const moving=service.registerBody({...chassis('moving',0,[0,1.2265,5.836],0),gravity:false,velocity:[0,0,-10]})
+  assert(moving.ok)
+  for(let i=0;i<12;i++)step()
+  assert.equal(hits.filter(e=>e.a===h||e.b===h).length,1)
+  assert.equal(service.read(h).mode,'awake')
+  assert.equal(cars.handle(car),h)
+  assert(car.z<0)
+  assert.notEqual(car.parking.walls,walls)
+  assert.equal(drive.map.at(car.x,car.z).filter(c=>c===car).length,1)
+  assert.equal(cars.save()[0].key,car.parking.key)
+})
+
+test('a partial, steep or custom stance keeps its authored pose and distant cars wait for detail range',()=>{
+  const checks=[
+    parking((x,z)=>x>0&&z>0?-1:.4),
+    parking((x,z)=>x>0&&z>0?.44:.4),
+    parking((x,z)=>.4-.2*(z-.1),c=>c.matrix.makeRotationX(Math.atan(.2)).setPosition(0,.4-.012,.1)),
+    parking(undefined,c=>{c.matrix.elements[13]=.39}),
+    parking(undefined,c=>{c.suspension=[.01,.02,.03,.04]}),
+    parking(undefined,(c,ctx)=>{ctx.player.x=100})
+  ]
+  for(const {car,cars,service,step,updates} of checks){
+    const before=car.matrix.clone(),travel=car.suspension?.slice()
+    step()
+    assert.equal(service.read(cars.handle(car)).mode,'sleeping')
+    assert.equal(updates(),0)
+    assert.equal(car.matrix.equals(before),true)
+    assert.deepEqual(car.suspension,travel)
+  }
+  const distant=checks.at(-1)
+  distant.player.x=5
+  distant.step()
+  assert.equal(distant.updates(),1)
+})
 
 test('door handoffs wake overlapping lobes, supported bodies and their islands without disturbing the street',()=>{
   const service=new PhysicsService()
