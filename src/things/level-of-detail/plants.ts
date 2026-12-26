@@ -35,7 +35,7 @@ function tuft(planes:T.Plane[],x:number,y:number,z:number,extent:number){
 
 function stream(mesh:T.InstancedMesh,kind:Kind,fit=0){
   const {cy,h2,r2}=curve(mesh.geometry,kind)
-  const radius=Math.fround(fit)+.02,limit=h2+Math.max(r2,radius*radius)
+  const radius=Math.fround(fit)+.02,sphere={cy,r2:h2+Math.max(r2,radius*radius)}
   // Dense lawns can have 14k potential roots. Bound the staging space
   // and use the full original draw if more than 4096 are visible.
   const capacity=Math.min(mesh.instanceMatrix.count,4096)
@@ -68,7 +68,7 @@ function stream(mesh:T.InstancedMesh,kind:Kind,fit=0){
     }else for(let i=0,k=0;i<n;i++,k+=16){
       // Crown motion ends within the fitted cylinder, or at its original
       // radius if the rest vertex starts outside the fit.
-      if((!wind||Math.abs(wind[i*3+2])<=radius)&&!inView(fr.planes,m,k,cy,limit))continue
+      if((!wind||Math.abs(wind[i*3+2])<=radius)&&!inView(fr.planes,m,k,sphere))continue
       if(kept===capacity)return
       ids[kept++]=i
     }

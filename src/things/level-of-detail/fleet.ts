@@ -25,7 +25,7 @@ const layout={instanceMatrix:16,instanceColor:3,_condition:4,_cruise:4,_steer:3,
 export function fleetViews(fleet:Pick<Motors,'bins'|'panes'|'group'>){
   return fleet.bins.map((body,i)=>{
     const g=body.geometry,axle=g.attributes._axle,source='data' in axle?axle.data:axle,version=source.version
-    const bounds=envelope(g)
+    const bounds=envelope(g),sphere={cy:0,r2:bounds.body**2}
     const {state,ids,values,read,submit}=instanceRows(body,layout,{
       pane:fleet.panes[i],shared:['_condition','swRide'],optional:'swRide'
     })
@@ -37,7 +37,8 @@ export function fleetViews(fleet:Pick<Motors,'bins'|'panes'|'group'>){
         const j=i*4,pivot=rack[i*3+1],gain=cruise[j]*cruise[j]+cruise[j+1]*cruise[j+1]
         const displacement=Math.max(Math.abs(travel[j]),Math.abs(travel[j+1]),Math.abs(travel[j+2]),Math.abs(travel[j+3]))
         const r=Math.max(bounds.body,bounds.wheel+displacement)+.01
-        if(!(pivot>=0&&pivot<=1&&gain<=1.001)||inView(frustum.planes,m,i*16,0,r*r))ids[kept++]=i
+        sphere.r2=r*r
+        if(!(pivot>=0&&pivot<=1&&gain<=1.001)||inView(frustum.planes,m,i*16,sphere))ids[kept++]=i
       }
       submit(kept)
     }

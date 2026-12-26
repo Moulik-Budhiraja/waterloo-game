@@ -8,7 +8,7 @@ const slot='_visibleInstances'
 
 // Pull the eye planes through each affine instance. Local normal lengths
 // account for scale and shear, even on banked or airborne cars.
-export function inView(planes:T.Plane[],m:Float32Array,k:number,cy:number,r2:number){
+export function inView(planes:T.Plane[],m:Float32Array,k:number,{cy,r2}:{cy:number,r2:number}){
   if(m[k+3]!==0||m[k+7]!==0||m[k+11]!==0||m[k+15]!==1)return true
   const x=m[k+12]+cy*m[k+4],y=m[k+13]+cy*m[k+5],z=m[k+14]+cy*m[k+6]
   for(let i=0;i<6;i++){
