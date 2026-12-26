@@ -131,6 +131,7 @@ export class Interiors {
   live=new Map<Layout,Room>()
   active?:Room
   detailRooms=new Set<Layout>()
+  private recentViews=new WeakMap<Room,{until:number,x:number,z:number}>()
   nextScan=0
   blank=new Bounds()
   phys:Physics;gfx:Graphics
@@ -398,9 +399,28 @@ export class Interiors {
         const from=path.ends.find(e=>e.owner===this.active?.l&&e.level===this.active?.level)
         return from&&Math.hypot(from.x-x,from.z-z)<9&&path.ends.some(e=>e.owner===l&&e.level===r.level)
       })
+      // A turn in the plaza can hide fourteen window views, including the
+      // opening into Pearl Sullivan. Allow one turn to look back before
+      // rebuilding a distant room. Visibility and entrance ranges stay put.
+      const outside=!snap&&!this.active&&!this.phys.passage
+      if(!outside)this.recentViews=new WeakMap()
+      let retained=0
       for(const [l,r] of this.live){
-        if(this.detailRooms.has(l)||r===this.active||r===this.active?.joined||adjacent(l,r))continue
-        if((!r.ground&&!r.layers)||!nearby.has(l)||range(l)>reach(l)+13)this.unload(r)
+        if(this.detailRooms.has(l)){
+          const throughGlass=l.b.shop&&r.ground&&!r.layers||l.b.ref==='PSE'&&r.level===1
+          if(outside&&throughGlass&&!r.joined)this.recentViews.set(r,{until:p.elapsed+3.25,x,z})
+          continue
+        }
+        if(r===this.active||r===this.active?.joined||adjacent(l,r))continue
+        const d=range(l),far=d>reach(l)+13
+        if((!r.ground&&!r.layers)||!nearby.has(l)||far){
+          const view=this.recentViews.get(r)
+          if(far&&view&&!r.joined&&retained<14&&d<137&&p.elapsed<view.until&&(view.x-x)**2+(view.z-z)**2<16){
+            retained++
+            continue
+          }
+          this.unload(r)
+        }
       }
       const queue=Array.from(nearby).filter(l=>l.b.visit&&!this.live.has(l)).map(l=>({l,d:range(l)})).filter(({l,d})=>d<reach(l))
       queue.sort((a,b)=>a.d-b.d)

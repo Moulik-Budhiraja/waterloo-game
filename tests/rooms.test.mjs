@@ -12,6 +12,59 @@ import {Walker,Physics} from '../src/physics.ts'
 import {local} from '../src/geo.ts'
 import {northRow,westRow,EAST_FRONT} from '../src/plaza.ts'
 
+test('turning back to a shop can reuse a hidden room briefly without delaying travel or a floor change',()=>{
+  for(const mobile of [false,true]){
+    const fixture=(n=1)=>{
+      const plan={paths:[],at:()=>undefined,blocks:{around:()=>[]}}
+      const rooms=new Interiors({plan},{},mobile),list=[]
+      rooms.unload=r=>{rooms.live.delete(r.l);r.released=true}
+      for(let i=0;i<n;i++){
+        const l={b:{id:800000+i,shop:'Shop'},doors:[{x:100,z:0}]}
+        const r={l,ground:true,level:1,setVisible(value){this.visible=value}}
+        rooms.live.set(l,r)
+        rooms.detailRooms.add(l)
+        list.push(r)
+      }
+      const scan=(elapsed,x=0,snap=false)=>rooms.scan({x,y:0,z:0,elapsed},snap)
+      return {rooms,list,scan}
+    }
+    const {rooms,list,scan}=fixture(16)
+    list[1].l.b={id:382735686,ref:'PSE'}
+    list[1].layers=[list[1]]
+    scan(1)
+    assert.ok(list.every(r=>r.visible))
+    rooms.detailRooms.clear()
+    scan(1.2)
+    assert.equal(rooms.live.size,14)
+    assert.equal(rooms.live.get(list[1].l),list[1])
+    assert.ok([...rooms.live.values()].every(r=>!r.visible))
+    const first=list[0]
+    assert.equal(rooms.load(first.l,1),first)
+    rooms.detailRooms.add(first.l)
+    scan(3.5)
+    assert.equal(first.visible,true)
+    rooms.detailRooms.clear()
+    scan(4.3)
+    assert.deepEqual([...rooms.live.values()],[first])
+    assert.equal(first.visible,false)
+    scan(6.9)
+    assert.equal(rooms.live.size,0)
+    for(const action of ['walk','travel','snap while visible','upper floor','connected floors','joined','ordinary building','distant']){
+      const {rooms,list:[r],scan}=fixture()
+      if(action==='upper floor')r.ground=false
+      if(action==='connected floors')r.layers=[r]
+      if(action==='ordinary building')delete r.l.b.shop
+      if(action==='distant')r.l.doors[0].x=150
+      scan(1)
+      if(action==='snap while visible')scan(1.01,0,true)
+      if(action==='joined')r.joined={l:{}}
+      rooms.detailRooms.clear()
+      scan(1.2,action==='walk'?4:0,action==='travel')
+      assert.equal(r.released,true,action)
+    }
+  }
+})
+
 test('shop loading frees temporary columns while preserving meshes, moving parts and retained views',t=>{
   if(!ArrayBuffer.prototype.resize)return t.skip('Resizable buffers unavailable')
   for(const access of ['scan','view','arrays']){
