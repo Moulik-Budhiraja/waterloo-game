@@ -118,6 +118,9 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
           if((data.job??0)!==job)return
           if(data.stage)deadline(data.stage)
           else if(data.buffer){
+            // Returning the staging buffer confirms a complete batch of
+            // geometry, even below the worker's triangle reporting interval.
+            deadline('batch')
             if(data.more)try{send(data.buffer)}catch(error){reject(error)}
           }else{completed=true;resolve(data)}
         }

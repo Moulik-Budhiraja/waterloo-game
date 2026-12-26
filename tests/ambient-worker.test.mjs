@@ -214,6 +214,42 @@ test('cancelling a partially sent page ends its worker without detaching any sce
   for(const p of packets)assert.equal(p.pos.data.length,175000)
 })
 
+test('only completed batches from the current page restart the two-second stall clock',async t=>{
+  const prior=globalThis.Worker,timers=[],sent=Promise.withResolvers()
+  t.after(()=>{if(prior)globalThis.Worker=prior;else delete globalThis.Worker})
+  t.mock.method(AbortSignal,'timeout',ms=>{
+    assert.equal(ms,2000)
+    const ctrl=new AbortController()
+    timers.push(ctrl)
+    return ctrl.signal
+  })
+  let worker,terminated=0
+  const batches=[]
+  globalThis.Worker=class{
+    constructor(){worker=this}
+    postMessage(batch,options){
+      batches.push(structuredClone(batch,options))
+      sent.resolve()
+    }
+    terminate(){terminated++}
+  }
+  const packets=[0,1].map(i=>packet('part'+i,[],{pos:channel(new Float32Array(175000),3)}))
+  const work=request(packets,centre)
+  await sent.promise
+  worker.onmessage({data:{job:0,stage:'received'}})
+  assert.ok(batches[0].more)
+  worker.onmessage({data:batches[0]})
+  assert.equal(batches[1].more,false)
+  timers[1].abort()
+  worker.onmessage({data:batches[1]})
+  timers[2].abort()
+  worker.onmessage({data:{job:1,buffer:new ArrayBuffer(8)}})
+  assert.equal(timers.length,4)
+  timers[3].abort()
+  await assert.rejects(work.ready,/two seconds after batch/)
+  assert.equal(terminated,1)
+})
+
 test('an immediate replacement takes over the worker and rejects late batches, timers and results',async t=>{
   const prior=globalThis.Worker
   t.after(()=>{if(prior)globalThis.Worker=prior;else delete globalThis.Worker})
