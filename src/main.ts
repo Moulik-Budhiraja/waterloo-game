@@ -1080,7 +1080,8 @@ async function start(){
     // Ordinary gait instead consumes this frame's solved motion below.
     // Satchel contact and reversal need the posed wrist before a buffered
     // punch. Reposing after the solver also erases the free-arm carry.
-    const poseAfterSolve=controller?.pending&&!door?.reaching&&!transfer&&crowd.encounters.carrying===undefined
+    // Present and withdraw the order after gait, so both wrists stay in contact.
+    const poseAfterSolve=controller?.pending&&!door?.reaching&&!transfer&&!city.presentingOrder&&crowd.encounters.carrying===undefined
     if(!poseAfterSolve)life.pose(p,avatar,phys,chase)
     if(placedView)chase.tick(dt,p,phys,true,false)
     fleet.handoff()
