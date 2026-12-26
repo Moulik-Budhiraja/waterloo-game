@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import * as T from 'three'
+import {Architecture} from '../src/buildings.ts'
 import ambient from '../src/things/ambient-light-and-occlusion/thing.ts'
 import {views} from '../src/things/ambient-light-and-occlusion/view.ts'
 import {actors,contactWriter,separation} from '../src/things/ambient-light-and-occlusion/motion.ts'
@@ -92,6 +93,55 @@ function setup(t,physics={}){
   window.walk={render}
   return {render,scene,ground,player,lens,batches,architecture,qa:window.ambientQA}
 }
+
+test('the first look at a distant door reuses the closed leaves without activating it during the bake',async t=>{
+  const {scene,architecture,batches,qa}=setup(t)
+  const walls=new T.MeshLambertMaterial(),doorGlass=new T.MeshPhongMaterial({opacity:.28,transparent:true})
+  tracked.set(walls,{kind:'built',active:()=>true,compile:walls.onBeforeCompile})
+  tracked.set(doorGlass,{kind:'door',active:()=>true,compile:doorGlass.onBeforeCompile})
+  let handled=0
+  Object.setPrototypeOf(architecture,Architecture.prototype)
+  Object.assign(architecture,{gfx:{walls},doorGlass,operate(){handled++;return false}})
+  function model(x){
+    const group=new T.Group(),bank=new T.Group(),layout={}
+    const panel={center:[x,0],width:2,open:0,y:0,yaw:.8,height:2.4,single:false}
+    const back=new T.Mesh(new T.PlaneGeometry(2,2),walls)
+    back.position.x=x
+    group.add(bank);bank.add(back);scene.add(group)
+    architecture.live.set(layout,{group,bank,panels:[panel]})
+    return {group,bank,panel,layout,back}
+  }
+  const {group,bank,panel,layout,back}=model(61),near=model(46),far=model(95),shifted=model(67)
+  shifted.group.position.z=1
+  await qa.ready('applied')
+  const parts=architecture.prepared.get(panel)
+  assert.equal(handled,0)
+  assert.equal(parts.length,2)
+  assert.equal(panel.parts,undefined)
+  assert.deepEqual(group.children,[bank])
+  assert(parts.every(p=>!p.parent))
+  for(const other of [near,far,shifted])assert.equal(architecture.prepared.has(other.panel),false)
+  assert.equal(batches.length,1)
+  const ids=batches[0].map(o=>o.part)
+  assert(!ids.includes('built/'+back.id+'/0'))
+  for(const leaf of parts)assert(ids.includes('door/'+leaf.children[1].id+'/0'))
+  const p={x:0,y:0,z:0}
+  architecture.doors(p,1/60,l=>l===layout)
+  assert.equal(handled,1)
+  assert.equal(panel.parts,parts)
+  assert(parts.every(part=>part.parent===group&&part.visible))
+  assert(!bank.visible)
+  await qa.ready('applied')
+  assert.equal(batches.length,1)
+  architecture.doors(p,1/60,()=>false)
+  assert(bank.visible)
+  await qa.ready('applied')
+  assert.equal(batches.length,1)
+  architecture.doors({x:61,y:0,z:0},1/60,l=>l===layout)
+  assert(panel.open>0)
+  await qa.ready('applied')
+  assert.equal(batches.length,2)
+})
 
 test('the light field keeps the closed door in the ray margin when only the camera turns',async t=>{
   const {scene,player,architecture,batches,render,qa}=setup(t)

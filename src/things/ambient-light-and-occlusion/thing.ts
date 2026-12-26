@@ -232,7 +232,7 @@ export default {
             resident=objects;objects=last
             const carsChanged=parking.changed()
             if(buildingsChanged||carsChanged){
-              const field=fieldDoors(ctx.sound?.architecture,resident,X,Z,span/2)
+              const field=fieldDoors(ctx.sound?.architecture,resident,X,Z,span/2,pageRadius)
               if(buildingsChanged){
                 localGeometry.begin(X,Z,ctx.ground.surfaces?.revision)
                 for(const m of field){
