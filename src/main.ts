@@ -1,4 +1,5 @@
 import {observerDraw} from './things/third-person-camera/observer.ts'
+import {reflectionMasks} from './things/ground-surfaces/reflections.ts'
 import {clipSurfaces} from './things/level-of-detail/clip.ts'
 import {shareSceneUniforms} from './scene-uniforms.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
@@ -245,6 +246,7 @@ async function start(){
   lawnPartner(models.street[4])
   const site=new CampusProps(phys,gfx,models.sign,undefined,!!session.local)
   const motors=new Motors(site.cars,vehicles,mobile,ground)
+  const masks=reflectionMasks(renderer,terrain,motors.sky)
   const silver=silverMirror(plan,camera,mobile,motors.sky.renderTarget.texture,gfx.time,gfx.air)
   if(silver){scene.add(silver);lake(gfx,silver)}
   addPorcellino(site,models.statue,motors.sky.renderTarget.texture)
@@ -1191,7 +1193,7 @@ async function start(){
     transit.group.visible=false
     if(silver)silver.visible=false
     presentDetail(scene,{arch,woods,terrain,site,grass},renderer)
-    motors.reflect(renderer,scene,gfx.air)
+    motors.reflect(renderer,scene,gfx.air,draw=>masks.capture(eye,draw))
     if(silver)silver.visible=terrain.group.visible
     transit.group.visible=true
     if(atrium)atrium.visible=!rooms.active&&camera.position.distanceToSquared(atrium.position)<(mobile?65:138)**2

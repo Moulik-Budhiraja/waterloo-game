@@ -1,0 +1,199 @@
+import * as T from 'three'
+import {rigidSurface,sourceVersion} from '../level-of-detail/clip.ts'
+
+type Tile={key:string,texture:T.Texture,mesh:T.Mesh<T.BufferGeometry,T.Material>}
+type Uniform=T.IUniform<T.Texture>
+type Saved={
+ original:T.Texture,uniform:Uniform,small:T.FramebufferTexture,query?:WebGLQuery,
+ current:()=>boolean,release:()=>void
+}
+type Properties={__webglTexture?:WebGLTexture,uniforms?:{maskTex?:Uniform},currentProgram?:{diagnostics?:{runnable:boolean}}}
+
+function ordinary(t:T.Texture){
+ return t.image?.width===1540&&t.image.height===1540&&t.format===T.RGBAFormat&&t.type===T.UnsignedByteType&&
+  t.colorSpace===T.NoColorSpace&&t.generateMipmaps&&t.minFilter===T.LinearMipmapLinearFilter&&
+  t.magFilter===T.LinearFilter&&t.wrapS===T.ClampToEdgeWrapping&&t.wrapT===T.ClampToEdgeWrapping
+}
+
+// The vehicle camera sees terrain behind the player. Keep levels 2 through 10
+// only when the same UVs, derivatives and filtering gave exactly the same
+// samples on all six faces. Every other camera still uses the original image.
+export function reflectionMasks(renderer:T.WebGLRenderer,terrain:{tiles:ReadonlyMap<string,Tile>},cube:T.CubeCamera){
+ const gl=renderer.getContext() as WebGL2RenderingContext
+ const target=cube.renderTarget,side=target.width
+ const probe=new T.WebGLRenderTarget(side,side,{depthBuffer:false})
+ const test=new T.ShaderMaterial({
+  uniforms:{maskTex:{value:null},small:{value:null}},
+  vertexShader:`varying vec2 vMeter;
+   void main(){
+    vec3 transformed=position;
+    vMeter=uv;
+    #include <project_vertex>
+   }`,
+  fragmentShader:`varying vec2 vMeter;
+   uniform sampler2D maskTex,small;
+   void main(){
+    vec2 coord=(vMeter*1536.+2.)/1540.;
+    vec4 a=texture2D(maskTex,coord),b=texture2D(small,coord);
+    if(all(equal(a,b)))discard;
+    gl_FragColor=vec4(1.);
+   }`,
+  depthTest:false,depthWrite:false,blending:T.NoBlending
+ })
+ rigidSurface(test)
+ const properties=(o:T.Texture|T.Material)=>renderer.properties.get(o) as Properties
+ const uploaded=(t:T.Texture)=>renderer.properties.has(t)&&!!properties(t).__webglTexture
+ const views=cube.children.map(c=>({camera:c as T.Camera,view:new T.Matrix4(),projection:new T.Matrix4(),layers:0}))
+ const candidates=new Set<Saved>()
+ const frustum=new T.Frustum(),matrix=new T.Matrix4(),box=new T.Box3()
+ let tried=new WeakSet<T.Texture>(),disposed=false
+
+ function compare(tile:Tile,uniform:Uniform){
+  const {texture,mesh}=tile,{geometry:g,material}=mesh
+  const {position,uv}=g.attributes,index=g.index
+  if(!(position instanceof T.BufferAttribute)||!(uv instanceof T.BufferAttribute)||!index||
+     material.side!==T.FrontSide||g.morphAttributes.position||!mesh.frustumCulled)return
+  const query=gl.createQuery()
+  if(!query)return
+  const small=new T.FramebufferTexture(385,385)
+  small.magFilter=texture.magFilter
+  small.minFilter=texture.minFilter
+  small.anisotropy=texture.anisotropy
+  let kept=false
+  try{
+   renderer.initTexture(small)
+   for(let level=2;level<=10;level++)renderer.copyTextureToTexture(texture,small,undefined,undefined,level,level-2)
+   renderer.setRenderTarget(probe)
+   test.uniforms.maskTex.value=texture
+   test.uniforms.small.value=small
+   const copy=new T.Mesh(g,test)
+   copy.matrixAutoUpdate=false
+   copy.matrix.copy(mesh.matrixWorld)
+   copy.matrixWorldNeedsUpdate=true
+   copy.layers.mask=mesh.layers.mask
+   const calls=renderer.info.render.calls
+   gl.beginQuery(gl.ANY_SAMPLES_PASSED,query)
+   try{for(const {camera} of views)renderer.render(copy,camera)}
+   finally{gl.endQuery(gl.ANY_SAMPLES_PASSED)}
+   const program=properties(test).currentProgram
+   if(gl.isContextLost()||renderer.info.render.calls<=calls||!program||program.diagnostics?.runnable===false)return
+
+   const version=texture.version,source=texture.source,revision=source.version,image=texture.image
+   const indices=sourceVersion(index),positions=position.version,coords=uv.version
+   const {start,count}=g.drawRange
+   const entry:Saved={original:texture,uniform,small,query,
+    current(){
+     mesh.updateWorldMatrix(true,false)
+     return terrain.tiles.get(tile.key)===tile&&tile.texture===texture&&tile.mesh===mesh&&
+      mesh.material===material&&material.side===T.FrontSide&&mesh.geometry===g&&!g.morphAttributes.position&&
+      mesh.frustumCulled&&mesh.layers.mask===copy.layers.mask&&
+      mesh.matrixWorld.equals(copy.matrix)&&g.index===index&&sourceVersion(index)===indices&&
+      g.drawRange.start===start&&g.drawRange.count===count&&g.attributes.position===position&&
+      g.attributes.uv===uv&&position.version===positions&&uv.version===coords&&
+      texture.version===version&&texture.source===source&&source.version===revision&&texture.image===image&&ordinary(texture)&&
+      texture.anisotropy===small.anisotropy&&uniform.value===texture&&properties(material).uniforms?.maskTex===uniform&&
+      uploaded(small)&&!uploaded(texture)
+    },
+    release(){
+     if(!candidates.delete(entry))return
+     if(uniform.value===small)uniform.value=texture
+     texture.removeEventListener('dispose',entry.release)
+     g.removeEventListener('dispose',entry.release)
+     if(entry.query&&!gl.isContextLost())gl.deleteQuery(entry.query)
+     small.dispose()
+    }
+   }
+   // The first capture and comparison have already submitted the full image.
+   // Three can upload it again immediately if any subsequent view needs it.
+   texture.dispose()
+   candidates.add(entry)
+   texture.addEventListener('dispose',entry.release)
+   g.addEventListener('dispose',entry.release)
+   kept=true
+  }finally{
+   test.uniforms.maskTex.value=test.uniforms.small.value=null
+   renderer.setRenderTarget(null)
+   if(!kept){small.dispose();if(!gl.isContextLost())gl.deleteQuery(query)}
+  }
+ }
+
+ function matches(entry:Saved){
+  if(!entry.current())return false
+  const q=entry.query
+  if(!q)return true
+  // Never block a frame for a result. Use the full image if it is still pending.
+  if(!gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE))return false
+  const result=gl.getQueryParameter(q,gl.QUERY_RESULT)
+  gl.deleteQuery(q)
+  entry.query=undefined
+  return result===0||result===false
+ }
+ function reset(){
+  for(const entry of candidates)entry.release()
+ }
+ function capture(eye:T.PerspectiveCamera,draw:()=>void){
+  if(disposed||!gl.createQuery||gl.isContextLost()||renderer.xr.enabled||renderer.info.autoReset||
+    renderer.getRenderTarget()||target!==cube.renderTarget||target.width!==side||target.height!==side||
+    target.samples||target.scissorTest||!target.viewport.equals(probe.viewport)||cube.activeMipmapLevel||
+    cube.parent||cube.children.length!==6||views.some(({camera},i)=>cube.children[i]!==camera)||
+    gl.getQuery(gl.ANY_SAMPLES_PASSED,gl.CURRENT_QUERY)){
+   reset()
+   return draw()
+  }
+  if(candidates.size){
+   cube.updateMatrixWorld()
+   if(cube.coordinateSystem!==renderer.coordinateSystem||
+    views.some(({camera,view,projection,layers})=>!view.equals(camera.matrixWorldInverse)||
+    !projection.equals(camera.projectionMatrix)||camera.layers.mask!==layers))reset()
+  }
+  try{
+   for(const entry of candidates){
+    if(!matches(entry)){entry.release();continue}
+    entry.uniform.value=entry.small
+   }
+   draw()
+  }finally{
+   for(const {uniform,original} of candidates)uniform.value=original
+  }
+  if(disposed||gl.isContextLost())return
+  for(const v of views){
+   v.view.copy(v.camera.matrixWorldInverse)
+   v.projection.copy(v.camera.projectionMatrix)
+   v.layers=v.camera.layers.mask
+  }
+  eye.updateMatrixWorld()
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
+  for(const tile of terrain.tiles.values()){
+   const {texture,mesh}=tile
+   if(tried.has(texture)||!ordinary(texture)||!uploaded(texture))continue
+   const uniform=properties(mesh.material).uniforms?.maskTex
+   if(uniform?.value!==texture)continue
+   const g=mesh.geometry
+   if(!g.boundingBox)g.computeBoundingBox()
+   box.copy(g.boundingBox!).applyMatrix4(mesh.matrixWorld)
+   if(box.distanceToPoint(cube.position)<=180||frustum.intersectsBox(box.expandByScalar(8)))continue
+   // At most one comparison and one re-upload per resident mask, even if
+   // the player keeps turning or the reflection camera moves every frame.
+   tried.add(texture)
+   compare(tile,uniform)
+  }
+ }
+ function lost(){
+  reset()
+  tried=new WeakSet()
+  test.dispose()
+  probe.dispose()
+ }
+ function dispose(){
+  if(disposed)return
+  disposed=true
+  renderer.domElement.removeEventListener('webglcontextlost',lost)
+  target.removeEventListener('dispose',dispose)
+  reset()
+  test.dispose()
+  probe.dispose()
+ }
+ renderer.domElement.addEventListener('webglcontextlost',lost)
+ target.addEventListener('dispose',dispose)
+ return {capture,dispose}
+}

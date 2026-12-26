@@ -1239,12 +1239,14 @@ export class Graphics {
   }
   material(control?:T.Texture,interior?:ReturnType<LightPool['acquire']>){
     const m=new T.MeshLambertMaterial({vertexColors:!control,side:T.FrontSide})
+    const mask=control&&{value:control}
     const t=this.textures
     m.customProgramCacheKey=()=>control?'fields':interior?'rooms':'built'
     m.onBeforeCompile=s=>{
       const un:Tex={oakTex:t.oak,clothTex:t.weave,tableTex:t.counter,terrazzoTex:t.terrazzo,stoneTex:t.cement,brickTex:t.wall,barkTex:t.bark,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
-      if(control)Object.assign(un,{commonsTex:t.commons,maskTex:control,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
+      if(control)Object.assign(un,{commonsTex:t.commons,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
       for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
+      if(mask)s.uniforms.maskTex=mask
       s.uniforms.followLens=this.followMask.lens
       s.uniforms.followHead=this.followMask.subject
       s.uniforms.followPrevious=this.followMask.previous

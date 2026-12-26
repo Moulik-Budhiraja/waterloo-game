@@ -387,7 +387,7 @@ export class Motors {
   }
   private reflected=''
   private skyAtCapture?:Sky
-  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:Air){
+  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:Air,capture?:(draw:()=>void)=>void){
     const skyKey=air?.reflectionKey??''
     const sky=air?.vehicleSky
     if(!this.moved&&(this.reflected===skyKey||sameSky(this.skyAtCapture,sky)))return
@@ -396,7 +396,8 @@ export class Motors {
     this.group.visible=false
     const auto=renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate=false
-    const render=()=>this.sky.update(renderer,scene)
+    const update=()=>this.sky.update(renderer,scene)
+    const render=capture?()=>capture(update):update
     try{
       if(air?.reflectionPass)air.reflectionPass(this.sky.position,render)
       else render()
