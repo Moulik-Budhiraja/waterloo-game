@@ -30,7 +30,9 @@ const shared=120
 // is slow, so distant traffic takes turns and rolls as on dry road until then.
 const turns=2
 type Listener={owner:string,fn(event:TyreEvent):void}
+export type Patch={key:(wheel:Wheel)=>string,target:(wheel:Wheel,feel:Feel,vehicle:Handle)=>number}
 type Tyre={
+  patch?:string
   feel:Feel|null,down:boolean,grip:number,drag:number,goal:Tread,x:number,z:number,age:number
   slip:number,slipSpeed:number,skid:ReturnType<typeof createSkid>,last?:TyreEvent
   spot:Spot
@@ -49,6 +51,7 @@ const toward=(a:number,b:number)=>a+clamp(b-a,-most,most)
 export const rubbing=(slip:number,speed:number)=>slip>1?(1-1/slip)*speed:0
 
 export function createTyres({at,report,close=()=>true}:World){
+  let patch:Patch|undefined
   const rigs=new Map<Handle,Rig>(),listeners:Listener[]=[],queue:TyreEvent[]=[]
   let model:{owner:string,source:Handling}|undefined,count=0,clock=0,asked=0
   const far=new Map<string,{feel:Feel,until:number}>()
@@ -71,7 +74,7 @@ export function createTyres({at,report,close=()=>true}:World){
   }
   function read(t:Tyre,w:Wheel){
     const {x,y,z}=w.point,ask=()=>at({x,y,z,body:t,time:clock*dt,moving:true})
-    if(close(x,z))return ask()
+    if(close(x,z)||t.patch)return ask()
     // Bridges and decks have no part of their own, so they go by place.
     const key=w.part==='floor'?w.world??w.part:w.part
     let row=far.get(key)
@@ -83,7 +86,7 @@ export function createTyres({at,report,close=()=>true}:World){
     }
     return row.feel
   }
-  function ground(r:Rig,wheels:readonly Wheel[]){
+  function ground(r:Rig,wheels:readonly Wheel[],supplied=false){
     r.step++;r.seen=true
     const due=r.step>=r.read
     if(due)r.read=r.step+every
@@ -97,14 +100,18 @@ export function createTyres({at,report,close=()=>true}:World){
         continue
       }
       const landed=!t.feel,{x,z}=w.point
-      if(!landed&&!due)continue
-      if(!landed&&++t.age<rest&&(x-t.x)**2+(z-t.z)**2<still**2)continue
+      const key=patch?.key(w),crossed=t.patch!==key
+      t.patch=key
+      if(!landed&&!crossed&&!due)continue
+      if(!landed&&!crossed&&++t.age<rest&&(x-t.x)**2+(z-t.z)**2<still**2)continue
       const feel=read(t,w)
       t.down=true
       if(!feel)continue
       t.feel=feel
       t.x=x;t.z=z;t.age=0
-      t.goal={grip:t.feel.tyre,drag:t.feel.drag}
+      // The fitted model has already asked the grip owner before solving.
+      const grip=supplied?feel.tyre:patch?.target(w,feel,r.vehicle)??feel.tyre
+      t.goal={grip,drag:t.feel.drag}
       if(landed)Object.assign(t,t.goal)
     }
     for(const t of r.tyres)if(t.feel){t.grip=toward(t.grip,t.goal.grip);t.drag=toward(t.drag,t.goal.drag)}
@@ -125,11 +132,16 @@ export function createTyres({at,report,close=()=>true}:World){
     }
   }
   return {
+    patch(reader:Patch){
+      if(patch)throw Error('Tread reader already bound')
+      patch=reader
+      return ()=>{if(patch===reader)patch=undefined}
+    },
     treads(vehicle:Handle,wheels:readonly Wheel[]):readonly Tread[]{return ground(rig(vehicle),wheels).tyres},
     rolled(vehicle:Handle,wheels:readonly Wheel[]){
       const r=rig(vehicle)
       // Tyre forces that came from elsewhere have not asked for a tread.
-      if(!r.seen)ground(r,wheels)
+      if(!r.seen)ground(r,wheels,true)
       const theirs=decided(vehicle)
       for(const w of wheels){
         const t=r.tyres[w.index]

@@ -15,7 +15,8 @@ export type Event={type:Action|'strike'|'crack',actor:string,hit?:Point,reason?:
 type Strike={actor:string,step:number,foot:Foot,point:Point,yaw:number,speed:number,miss?:boolean}
 type Hit=NonNullable<ReturnType<Surfaces['groundAt']>>
 type World={
-  sample:(p:Hit)=>{H:number}|null
+  request:import('./roads.ts').Response
+  sample:(p:Hit)=>{H:number,snowDepthM:number,treatment:number}|null
   revision:()=>number
   breakAt:(p:Hit,yaw:number)=>boolean
   send:(events:Event[])=>void
@@ -39,7 +40,8 @@ export function motion(ctx:Context,ground:Surfaces,world:World){
   }
   const player=make('player')
   function hit(point:Point){
-    const h=ground.groundAt(point.x,point.z)
+    const deck=ground.deck?.(point.x,point.z)
+    const h=deck&&Math.abs(deck.y-point.y)<.45?deck:ground.groundAt(point.x,point.z)
     return h&&Math.abs(h.y-point.y)<.45?h:null
   }
   // Motion probes share the field revision. A plant always resolves the
@@ -76,6 +78,9 @@ export function motion(ctx:Context,ground:Surfaces,world:World){
       if(!silent)try{voice=sounds.play('crack/'+ ++serial,h)}catch{ /* An unavailable mixer cannot undo a fracture. */ }
       emit({...base,type:'crack',voice})
     }
+    const owned=world.request(actor==='player'?'player':'resident',{...base,...sample,speed,yaw,
+      velocity:Object.freeze([-speed*Math.sin(yaw),-speed*Math.cos(yaw)])})
+    if(owned){b.cancel('response accepted');if(own)flush();return}
     b.enter(sample.H>=.5,speed)
     b.plant(foot,speed,yaw,actor!=='player')
     if(own)flush()

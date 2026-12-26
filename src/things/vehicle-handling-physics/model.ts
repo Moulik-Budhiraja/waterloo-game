@@ -27,7 +27,7 @@ export function initial(r:HandlingRow,speed:number){
   return {gear,driveTorque:0,rpm:Math.max(r.idle,Math.abs(speed)*r.final*r.gears[gear-1]*30/(Math.PI*r.R)),shifting:0,
     steerAngle:0,rack:0,still:0,held:false,airborne:false,slideAngle:0,throttle:0,brake:1,hand:0,speed,
     wheels:Array.from({length:4},()=>({load:0,z:0,landing:false,slip:0,slipAlong:0,slipAcross:0,omega:speed/r.R,
-      surface:1,point:[0,0,0] as Vec,locked:false}))}
+      surface:1,target:1,point:[0,0,0] as Vec,locked:false}))}
 }
 const curves={
   ice:[[0,.55],[.25,.8],[.5,.96],[.62,1],[.8,.97],[1,.86],[1.02,0]],
@@ -44,18 +44,25 @@ function power(r:HandlingRow,rpm:number){
   return 0
 }
 export const dry:Surface={kind:'asphalt',wetness:0,snowDepthM:0,ice:0}
+export type RoadReader=(point:V,load:number,index:number,body:Body)=>number|undefined
+export const roads=new WeakMap<object,RoadReader>()
+export const approach=(previous:number,target:number,landed:boolean)=>
+  landed?target:previous+clamp(target-previous,-4*dt,4*dt)
+
 type State=ReturnType<typeof initial>
 type Sample=Parameters<WheelModel>[1]
 // Sweep all four corners before evaluating either end of a bar.
-function suspension(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,surface:Surface){
+function suspension(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,surface:Surface,road?:RoadReader){
   const upright=new V(0,1,0).applyQuaternion(b.q).y>0
+  const down=s.wheels.map(w=>w.load>0)
   const hits=s.wheels.map((w,i)=>{
     const hub=new V((i%2?.5:-.5)*r.track,0,(i<2?-.5:.5)*r.wb).sub(new V(...cg)).applyQuaternion(b.q).add(b.p)
     hub.y+=r.R
     const hit=upright?sample(hub,r.R):undefined
     w.z=hit?clamp(hit.compression-.2,-r.droop,r.bump):-r.droop
     w.load=w.slip=w.slipAlong=w.slipAcross=0
-    w.surface=friction(surface)
+    w.target=friction(surface)
+    if(!road)w.surface=w.target
     return hit&&hit.compression>=.2-r.droop?hit:undefined
   })
   const spring=r.f.map((f,i)=>(2*Math.PI*f)**2*r.m*(i?1-r.front:r.front)/2)
@@ -78,6 +85,11 @@ function suspension(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,surface:Su
     const n=mc*g+k*w.z+damping*u+bar*(front?.58:.42)*(w.z-s.wheels[i^1].z)+stop
     w.load=clamp(n,0,5*mc*g)
     if(w.z>=r.bump-1e-8&&u>0)w.load=Math.max(w.load,Math.min(12*mc*g,u*mc/dt))
+    if(road&&w.load>0){
+      const target=!support?road(point,w.load,i,b):undefined
+      if(target!==undefined&&Number.isFinite(target)&&target>=.05&&target<=1.2)w.target=target
+      w.surface=approach(w.surface,w.target,!down[i]||!!support)
+    }
     return {hit,vel,mc,front,w}
   })
 }
@@ -104,9 +116,9 @@ function capacity(r:HandlingRow,{w,front,mc}:NonNullable<ReturnType<typeof suspe
 }
 
 // The longitudinal request remains until the drivetrain takes over.
-export function requested(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,request:Request,surface=dry,steer=0){
+export function requested(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,request:Request,surface=dry,steer=0,road?:RoadReader){
   s.brake=0;s.still=0
-  const contacts=suspension(r,cg,s,b,sample,surface)
+  const contacts=suspension(r,cg,s,b,sample,surface,road)
   const forward=new V(0,0,-1).applyQuaternion(b.q),right=new V(1,0,0).applyQuaternion(b.q)
   const speed=b.v.dot(forward)
   turn(r,s,speed,steer)
@@ -146,7 +158,7 @@ export function requested(r:HandlingRow,cg:Vec,s:State,b:Body,sample:Sample,requ
 }
 // Same four contact queries on the analytic pad and the QA chassis.
 export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,sample:Parameters<WheelModel>[1],
-  input:Control,surface=dry,wind=[0,0],guide?:Request){
+  input:Control,surface=dry,wind=[0,0],guide?:Request,reader?:RoadReader){
   const forward=new V(0,0,-1).applyQuaternion(b.q),right=new V(1,0,0).applyQuaternion(b.q)
   const speed=b.v.dot(forward),side=b.v.dot(right),v=Math.abs(speed)
   s.speed=speed;s.slideAngle=Math.atan2(side,v)
@@ -180,7 +192,7 @@ export function solve(r:HandlingRow,cg:Vec,s:ReturnType<typeof initial>,b:Body,s
     s.throttle*power(r,s.rpm)*converter*ratio*r.eff*(reverse&&motor?.6:1)
   // Both differential reactions use the same pre-step wheel speeds.
   const delta=[s.wheels[1].omega-s.wheels[0].omega,s.wheels[3].omega-s.wheels[2].omega]
-  const contacts=suspension(r,cg,s,b,sample,surface)
+  const contacts=suspension(r,cg,s,b,sample,surface,reader)
   const normalSum=new V()
   let loaded=0
   for(const c of contacts)if(c?.w.load){

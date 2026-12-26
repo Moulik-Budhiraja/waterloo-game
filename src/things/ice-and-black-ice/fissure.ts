@@ -29,15 +29,15 @@ vec3 iceScatter(vec3 base,vec3 p,float H){
   float width=max(.0001,max(length(dFdx(p.xz)),length(dFdy(p.xz))));
   if(iceBroken==0||H<=0.)return base;
   vec2 q=p.xz*4.,page=floor(q/64.);
-  for(int i=0;i<swCount;i++){
-    vec4 e=swPages[i];
-    if(any(notEqual(e.xy,page))||p.y<swHeights[i].x-.05||p.y>swHeights[i].y+.2)continue;
-    vec2 uv=e.zw+floor(q)-page*64.+1.5;
-    if(texture2D(iceStrikes,uv/264.).a<.25)return base;
+  vec2 origin;
+  if(swPage(page,p.y,origin)){
+    float side=float(textureSize(iceStrikes,0).x);
+    vec2 uv=origin+floor(q)-page*64.+1.5;
+    if(texture2D(iceStrikes,uv/side).a<.25)return base;
     float mask=0.;
     for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){
       vec2 delta=vec2(float(j),float(k));
-      vec4 r=texture2D(iceStrikes,(uv+delta)/264.);
+      vec4 r=texture2D(iceStrikes,(uv+delta)/side);
       if(r.a<.9)continue;
       vec2 d=(fract(q)-delta-r.xy)*.25;
       if(length(d)<.111+width)mask=max(mask,iceStar(d,r.z*6.2831853072,width));
@@ -48,10 +48,10 @@ vec3 iceScatter(vec3 base,vec3 p,float H){
 }
 `
 export function paving(stage:SurfaceStage,iceStrikes:{value:DataTexture|null},iceBroken:{value:number}){
-  return stage.pavingFinish({version:'fissure-1',compile(shader,role){
+  return stage.pavingFinish({version:'fissure-2',compile(shader,role){
     Object.assign(shader.uniforms,{iceStrikes,iceBroken})
     const base=role==='fields'?'value':'diffuseColor.rgb'
-    const h=role==='fields'?'swRaw.y':'swPaving?swRaw.y:0.'
+    const h=role==='fields'?'swRaw.y':'(swPaving||swDeck)?swRaw.y:0.'
     shader.fragmentShader=shader.fragmentShader.replace('void main() {',code+'\nvoid main() {')
       .replace('swColour('+base+',','swColour(iceScatter('+base+',vPoint,'+h+'),')
   }})

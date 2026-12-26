@@ -10,8 +10,11 @@ import {settle,winter} from '../surface-weather-layer/winter.ts'
 import {motion,type Event} from './motion.ts'
 import {field} from './map.ts'
 import {apply,type Row} from './sources.ts'
-import {receivers,shoe} from './receiver.ts'
-import {accept,balance,capacity,cell,empty,fields,hour,integrate,key,rain,valid,type Receipt,type State,type Supply} from './water.ts'
+import {bindRoad,cooling,opaque,responses} from './roads.ts'
+import {handlingLabs} from '../vehicle-handling-physics/lab.ts'
+import {scan} from './scan.ts'
+import {hard,receivers,shoe} from './receiver.ts'
+import {accept,balance,capacity,cell,empty,fields,temperature,hour,integrate,key,rain,valid,type Receipt,type State,type Supply} from './water.ts'
 
 const id='ice-and-black-ice'
 const local=new WeakMap<object,ReturnType<typeof install>['qa']>()
@@ -27,6 +30,8 @@ function install(ctx:Context){
   const weather=ctx.get<SurfaceWeather>('surface-weather-layer'),ground=ctx.get<Surfaces>('ground-surfaces')
   const thermal=ctx.get<{film:typeof film}>('temperature-and-comfort')
   const map=field(ctx.gfx.surfaceStage),surface=receivers(ground,weather)
+  const road=cooling(ctx,ground),response=responses()
+  let shade:boolean|undefined
   let air=env.current(),start=valid(ctx.saved)?ctx.saved as State:empty(air.instant),state=start
   let input:Supply={path:[]},geometry=true,revision=0,generation=0,active=false,fixture=false,enabled=true
   let backup:State|undefined,point=E,detail='auto',fault='',deferred:(()=>boolean)|undefined
@@ -45,12 +50,13 @@ function install(ctx:Context){
   }
   let weatherRevision=0,serial=0,unbind:(()=>void)|undefined
   const movement=motion(ctx,ground,{
+    request:response.request,
     fixture:()=>fixture,revision:()=>revision+weatherRevision,
     boundary:(x,z)=>{
-      const k=key(x,z),c=state.cells[k]
-      return c?k+'/'+c.I+'/'+c.T+'/'+c.L:String(air.ice)
+      const k=key(x,z,ground.deck?.(x,z)?.level),c=state.cells[k]
+      return c?k+'/'+c.I+'/'+c.T+'/'+c.L:state.films?k:String(air.ice)
     },
-    sample(hit){const h=weather.sample(hit);return h?{H:h.ice}:null},
+    sample(hit){const h=weather.sample(hit);return h?{H:h.ice,snowDepthM:h.snowDepthM,treatment:lookup(hit.x,hit.z,hit.level,hit.part)?.T??0}:null},
     breakAt(hit,yaw){
       const c=lookup(hit.x,hit.z,hit.level,hit.part)
       if(!c?.pool||c.crack||c.I<.25)return false
@@ -83,6 +89,15 @@ function install(ctx:Context){
     const c=state.cells[key(x,z,level)]
     if(c&&c.part===part)return c
   }
+  function estimate(h:{world:readonly number[],class:number,level:string,part:string,A:number,exposure:string}){
+    const [x,y,z]=h.world
+    const c=lookup(x,z,h.level,h.part)
+    if(c||!enabled||!state.films||!hard.has(h.class)||h.exposure==='inside'||
+      h.level!=='ground'&&!h.level.startsWith('deck-'))return c
+    const offset=road.offset({x,y,z},h.level,h.part,air,state.sun,shade)
+    const f=state.films[offset]
+    return {I:f.I*h.A,L:f.L*h.A,T:0,cooling:offset,source:['rain'],contactC:null,pool:null,crack:undefined}
+  }
   function bind(){
     const ticket=++generation
     const page=ground.revision,instant=state.instant
@@ -93,7 +108,7 @@ function install(ctx:Context){
         for(const channel of ['ice','wetness'] as const){
           try{
             off.push(weather.contribute(id,channel,h=>{
-              const c=lookup(h.world[0],h.world[2],h.level,h.part)
+              const c=estimate(h)
               if(!c)return null
               const result=fields(c,h.ice,h.wetness)
               return channel==='ice'?result.H:result.wetness
@@ -101,6 +116,8 @@ function install(ctx:Context){
           }catch(error){if(channel==='ice')throw error;report('wetness contributor unavailable')}
         }
         map.publish(state)
+        bindRoad(ctx,ground,response,()=>enabled&&(fixture||!!state.films||!!air.ice||!!ctx.gfx.surfaceStage.uniforms.swCount.value||
+          air.precipitation==='freezingRain'||response.has('wheel')),()=>revision+weatherRevision,off)
         unbind=movement.bind()
         active=true
         return true
@@ -112,7 +129,7 @@ function install(ctx:Context){
     if(!active&&!off.length)return
     generation++;active=false
     unbind?.();unbind=undefined;movement.reset()
-    map.stop()
+    map.stop();response.clear();sources.clear();listeners.clear()
     for(const dispose of off.splice(0).reverse())dispose()
   }
   async function ready(keys:string[]=[],expected=revision){
@@ -129,9 +146,10 @@ function install(ctx:Context){
     if(!face&&!p.object&&!(p.normal&&p.part))return null
     const h=weather.sample(p)
     if(!h)return null
-    const c=lookup(p.x,p.z,h.level,h.part)
+    const c=estimate(h)
     return freeze({...h,L:c?.L??0,I:c?.I??0,G:h.baseIce,J:c?fields(c,h.baseIce,0).J:0,H:h.ice,
-      contactC:c?.contactC??input.contactC??air.celsius,source:[...c?.source??[]],pool:c?.pool??null,crack:c?.crack?{...c.crack}:null,
+      blackIce:!!c?.I&&!c.pool&&(h.class===5||h.level.startsWith("deck-")),
+      contactC:c?.contactC??input.contactC??temperature(air.celsius,c?.cooling),source:[...c?.source??[]],pool:c?.pool??null,crack:c?.crack?{...c.crack}:null,
       treatment:c?.T??0,branch:h.ice?h.wetness?'mixed':'frozen':h.wetness?'wet':'dry',
       origin:{temperature:c?.contactC!=null?'measured':'inferred',water:c?.source.length?[...c.source]:'inferred'},
       revision,instant:state.instant})
@@ -146,7 +164,7 @@ function install(ctx:Context){
     live()
     const next=structuredClone(state)
     const result=accept(next,r,({point:p})=>{
-      const q=surface.site(p.x,p.z)
+      const q=surface.site(p.x,p.z,false,r.level)
       return q?[q]:[]
     })
     if(result==='accepted')write(next)
@@ -158,22 +176,35 @@ function install(ctx:Context){
     map.set(owner,fn)
     return ()=>{if(map.get(owner)===fn)map.delete(owner)}
   }
-  const service=Object.freeze({sample,contact:(body:object)=>sample(ground.groundContact(body)),ready,acceptMelt,
+  const service=Object.freeze({sample,claimResponse:response.claimResponse,contact:(body:object)=>sample(ground.groundContact(body)),ready,acceptMelt,
     subscribe:(owner:string,fn:(event:Notice)=>void)=>subscribe(listeners,owner,fn),
     registerSource(owner:string,reader:Reader){const remove=subscribe(sources,owner,reader);geometry=true;return remove}})
   function refresh(){
     input.path=connected?surface.physics():[]
+    input.paths=surface.paths()
+    for(const path of [input.path,...input.paths.values()])for(const site of path)
+      site.cooling=road.offset(site,site.level,site.part,air,state.sun)
     const next=structuredClone(state)
     for(const [k,c] of Object.entries(next.cells)){
       const hit=ground.groundAt(c.x,c.z,c.level)
       if(hit&&hit.part!==c.part){next.drain+=(c.I+c.L)*c.area;delete next.cells[k]}
       else if(hit)c.A=weather.sample(hit)?.A??0
     }
-    // Seed the two approach catchments on wet intervals only. Neither
-    // camera motion nor a contact query creates a water record.
-    for(const {x,z} of [E,shoe,{x:160.98249,z:-378.7517}]){
-      const bounds=[x-2,z-2,x+2,z+2] as const
-      if(rain(air)&&ground.groundAt(x,z))apply(next,{x,z,bounds:[...bounds]},surface.site)
+    // Keep measured depressions at the original approaches. Ordinary
+    // surrounding paving now shares the city film instead of a fixed box.
+    if(rain(air))for(const {x,z} of [E,shoe,{x:160.98249,z:-378.7517}]){
+      if(!ground.groundAt(x,z))continue
+      for(let i=-8;i<=8;i++)for(let j=-8;j<=8;j++){
+        const site=surface.site(x+i*.25,z+j*.25)
+        if(site&&site.capacity>=2)cell(next,site)
+      }
+    }
+    // Query source owners by loaded page, including places outside campus.
+    const pages=ground.tiles?[...ground.tiles.keys()]:['0_-2']
+    for(const page of pages){
+      if(!sources.size)break
+      const [x,z]=page.split('_').map(v=>256*Number(v))
+      const bounds=[x,z,x+256,z+256] as const
       for(const [owner,read] of sources){
         try{
           const rows=read(freeze({instant:next.instant,bounds}))
@@ -187,6 +218,7 @@ function install(ctx:Context){
     if(!rain(air))for(const [k,c] of Object.entries(next.cells)){
       if(!c.L&&!c.I&&!c.T&&!c.pool)delete next.cells[k]
     }
+    for(const c of Object.values(next.cells))if(c.contactC===null)c.cooling=road.offset(c,c.level,c.part,air,next.sun)
     geometry=false
     publish(next,false);start=next
   }
@@ -203,9 +235,10 @@ function install(ctx:Context){
       const boundary=current.instant-current.instant%hour
       if(boundary>start.instant)start=integrate(structuredClone(start),boundary,air,input,thermal.film)
       const next=integrate(structuredClone(start),current.instant,air,input,thermal.film)
-      if(Object.keys(next.cells).length||next.reserve)publish(next,false)
+      if(Object.keys(next.cells).length||next.reserve||state.films||next.films)publish(next,false)
       else state=next
     }
+    if(Math.floor(current.instant/hour)!==Math.floor(air.instant/hour)||(current.sun[1]>0)!==(air.sun[1]>0))geometry=true
     if(current.precipitation!==air.precipitation||current.rateMmH!==air.rateMmH)geometry=true
     if(geometry||current.celsius!==air.celsius||current.humidityPct!==air.humidityPct||sources.size&&air.instant!==current.instant){
       start=state
@@ -233,11 +266,12 @@ function install(ctx:Context){
   }
   function reset(letter:string,weatherName:string,seed=17){
     live()
-    if(!['E','P'].includes(letter)||!['Clear','Glaze'].includes(weatherName)||seed!==17)throw RangeError('Ice fixture')
+    if(!['E','P','R','D'].includes(letter)||!['Clear','Glaze'].includes(weatherName)||seed!==17)throw RangeError('Ice fixture')
     if(!fixture)backup=state
     movement.reset()
     fixture=true;enabled=true;connected=true;fault='';dirty=false;checkpoint=''
-    point=letter==='P'?shoe:E
+    shade=undefined
+    point=letter==='P'?shoe:letter==='R'?{x:76,z:-300}:letter==='D'?{x:960,z:474}:E
     air=env.current()
     input={path:letter==='P'?surface.physics():[]}
     glaze=weatherName==='Glaze'?1:0;covered=0
@@ -257,6 +291,7 @@ function install(ctx:Context){
       c.pool=c.capacity>=2?key(at.x,at.z):null
     }
     if([f.depth,f.bounds,f.T,f.I,f.L,f.clear,f.residual,f.pool].some(v=>v!==undefined))apply(next,at,surface.site)
+    for(const c of Object.values(next.cells))if(c.contactC===null)c.cooling=road.offset(c,c.level,c.part,air,next.sun,shade)
     if(!valid(next))throw RangeError('Invalid ice fixture')
     if(f.bare)glaze=covered=0
     if(f.air)air={...air,...f.air}
@@ -299,7 +334,23 @@ function install(ctx:Context){
     dirty=false;publish(next);start=next
     return true
   }
-  const qa={...movement.qa,reset,source,force,advanceFilm,probe:sample,trace,saveReload,acceptMelt,stats,ready,stop,
+  const qa={...movement.qa,
+    shadeRay(mode:'opaque'|'glass'|'clear'|'world'){
+      live()
+      shade=mode==='world'?undefined:opaque(mode==='glass'?'clear':mode==='opaque'?'wall':'open')
+      force({})
+    },
+    scan:(reverse=false)=>scan(ctx,ground,reverse),
+    bindings:()=>({owners:response.bindings(),sources:[...sources.keys()],listeners:[...listeners.keys()]}),
+    claimResponse:response.claimResponse,registerSource:service.registerSource,subscribe:service.subscribe,
+    car(traffic=false){
+      live()
+      const h=handlingLabs.get(ctx.physics)
+      if(!h)throw Error('Handling lab unavailable')
+      h.place({id:'ice-car',row:'sedan',speed:4,yaw:.68,seat:!traffic,traffic})
+      h.script('ice-car',[[0,1,{brake:1}]])
+    },
+    reset,source,force,advanceFilm,probe:sample,trace,saveReload,acceptMelt,stats,ready,stop,
     restart(){ctx.signal.throwIfAborted();return bind()()},
     fault(stage:string){
       if(stage==='bind'){deferred=bind();return false}
@@ -317,7 +368,7 @@ function install(ctx:Context){
     if(!active)bind()()
     env.replacePins(id,null)
     movement.reset()
-    fixture=false;enabled=true;input={path:[]};geometry=true;connected=true
+    shade=undefined;fixture=false;enabled=true;input={path:[]};geometry=true;connected=true
     air=env.current();start=backup!;backup=undefined;publish(start)
   }
   return {service,update,save,qa,adapter:{

@@ -6,7 +6,7 @@ import {tracked} from '../material-library/world.ts'
 export const intervals=64,crowns=64,panes=20,edits=24
 const array=(n:number)=>({value:new Float32Array(n)})
 export function uniforms(){
-  return {swLocal:{value:null as DataTexture|null},swCount:{value:0},swPages:array(16*4),swHeights:array(16*2),swHistory:array(4*intervals),swStart:array(4),swTest:array(4),swPatch:array(4),swOrigin:array(3),
+  return {swThin:array(9),swFilmActive:{value:0},swLocal:{value:null as DataTexture|null},swCount:{value:0},swPages:array(16*4),swHeights:array(16*2),swHistory:array(4*intervals),swStart:array(4),swTest:array(4),swPatch:array(4),swOrigin:array(3),
     swCanopy:array(8*crowns),swPlanes:array(12*panes),swEdits:array(8*edits),
     swCold:array(4*intervals),swWinter:array(4),swFrozenPins:array(2),swNeeded:{value:0},swTravel:{value:0},swMoving:{value:0},swMotion:array(8*32),
     swPin:{value:-1},swTrees:{value:0},swRoofs:{value:0},swChanges:{value:0}}
@@ -126,9 +126,33 @@ export const stage=equations+`
 // Optional quarter-metre surface field. Each 64-cell page has a
 // one-texel gutter copied from its neighbours before publication.
 uniform sampler2D swLocal;
+uniform float swFilmActive;
+uniform float swThin[9];
 uniform int swCount;
 uniform vec4 swPages[16];
 uniform vec2 swHeights[16];
+vec2 swPair(int i){
+  vec4 v=round(texelFetch(swLocal,ivec2(i,1023),0)*255.);
+  return v.xz*256.+v.yw-32768.;
+}
+bool swPage(vec2 page,float y,out vec2 origin){
+  bool large=textureSize(swLocal,0).x>264;
+  int lo=0,hi=swCount;
+  if(large)for(int j=0;j<8&&lo<hi;j++){
+    int mid=(lo+hi)/2;
+    vec2 k=swPair(2*mid);
+    if(k.x<page.x||(k.x==page.x&&k.y<page.y))lo=mid+1;else hi=mid;
+  }
+  for(int i=lo;i<swCount;i++){
+    vec2 k=large?swPair(2*i):swPages[i].xy;
+    if(any(notEqual(k,page))){if(large)break;continue;}
+    vec2 h=large?.01*swPair(2*i+1):swHeights[i];
+    if(y<h.x-.05||y>h.y+.2)continue;
+    origin=large?66.*vec2(float(i%15),float(i/15)):swPages[i].zw;
+    return true;
+  }
+  return false;
+}
 vec3 swLocalAt(vec2 p,float y){
   vec2 q=p*4.;
   vec2 page=floor(q/64.);
@@ -136,16 +160,15 @@ vec3 swLocalAt(vec2 p,float y){
   #ifndef SW_VERTEX
     width=clamp(fwidth(q),vec2(.001),vec2(1.));
   #endif
-  for(int i=0;i<swCount;i++){
-    vec4 entry=swPages[i];
-    if(any(notEqual(page,entry.xy)))continue;
+  vec2 origin;
+  if(swPage(page,y,origin)){
     // The raised plaza slab sits 0.131 m above its indexed support.
     // Exclude unrelated paving on higher floors and roofs.
-    if(y<swHeights[i].x-.05||y>swHeights[i].y+.2)continue;
+
     vec2 uv=q-page*64.;
     vec2 a=floor(uv+.5);
     vec2 edge=clamp((uv-a)/width,-.5,.5);
-    return texture2D(swLocal,(entry.zw+a+edge+1.)/264.).rgb;
+    return texture2D(swLocal,(origin+a+edge+1.)/float(textureSize(swLocal,0).x)).rgb;
   }
   return vec3(0.);
 }
@@ -161,21 +184,30 @@ vec4 swLayer(vec3 p,float up,vec2 rest,float level,vec2 self){
   vec2 offset=p.xz-swPatch.xy;
   if(level==0.&&swPatch.z>0.&&max(abs(offset.x),abs(offset.y))<=swPatch.z)
     return vec4(swIntegrate(swTest,offset+swOrigin.xy,swPatch.w,swOrigin.z>0.),0.,0.,0.);
-  if(swNeeded==0.&&swCount==0)return vec4(0.);
+  if(swNeeded==0.&&swCount==0&&swFilmActive==0.)return vec4(0.);
   float E=level>0.?0.:level== -2.?1.:swExposure(p,self);
   float A=E*clamp(.25+.75*up,0.,1.);
   float B=E*clamp((up-.2)/.6,0.,1.);
   vec2 solid=swSolids(A,B);
   vec4 deposits=vec4(swIntegrate(swStart,rest,A,false),solid.y,A*swWinter.w,solid.x);
-  if(swCount>0&&(level==0.||level== -3.)&&up>0.){
+  if(swFilmActive>0.&&up>0.&&(level==0.||level== -3.||level== -4.)){
+    int k=level== -4.?4:0;
+    vec3 sun=vec3(swThin[6],swThin[7],swThin[8]);
+    if(k==0&&sun.y>0.)for(int i=1;i<=12;i++){
+      vec3 a=p+sun*float(i);
+      if(max(abs(a.x-roofCentre.x),abs(a.z-roofCentre.y))<48.&&roofAt(a.xz)>a.y+.01){k=2;break;}
+    }
+    deposits.xy=max(deposits.xy,A*vec2(swThin[k],swThin[k+1]));
+  }
+  if(swCount>0&&(level==0.||level== -3.||level== -4.)&&up>0.){
     vec3 patchValues=swLocalAt(p.xz,p.y);
     deposits.xy=max(deposits.xy,patchValues.xy);
     deposits.y*=1.-patchValues.z;
   }
   vec3 pins=vec3(swPin,swFrozenPins);
-  if(level>=0.)for(int i=0;i<swChanges;i++){
+  if(level>=0.||level== -5.)for(int i=0;i<swChanges;i++){
     vec4 cell=swEdits[2*i];
-    if(cell.z!=level||any(notEqual(floor(2.*p.xz),cell.xy)))continue;
+    if(cell.z!=max(0.,level)||any(notEqual(floor(2.*p.xz),cell.xy)))continue;
     vec4 values=swEdits[2*i+1];
     pins=mix(pins,values.xyz,greaterThanEqual(values.xyz,vec3(0.)));
     if(values.w>=0.)deposits.z=values.w;
@@ -201,7 +233,7 @@ export function grain(source:string){
 }
 const field=`
 float baseWet=0.;
-vec4 swRaw=swLayer(vPoint,swSlope(vPoint,vObjectNormal),vPoint.xz,0.,vec2(1.e6))*(1.-water);
+vec4 swRaw=swLayer(vPoint,swSlope(vPoint,vObjectNormal),vPoint.xz,swFilmActive>0.&&(vSurface<3.||vSurface>5.)?-5.:0.,vec2(1.e6))*(1.-water);
 vec4 swWater=swWeights(swRaw.x,swRaw.y,swRaw.z,swRaw.w,swGrain);
 float swK=mix(.37,.28,grassWeight);
 vec3 coat=swColour(value,swK,swWater);
@@ -231,7 +263,8 @@ float swK=finishId==4||finishId==5||finishId==8?.12:
 float swUp=swSlope(vPoint,vObjectNormal);
 bool swPaving=swLevel<0.&&(m==2.||m==43.||m==44.||m==45.||m==46.||m==74.||m==168.||m==171.);
 if(!swPaving&&finishId>=0)swSeed=mlSeed;
-vec4 swRaw=swLayer(vPoint,swUp,swPaving?vPoint.xz:cityUV,swPaving?-3.:swLevel,vec2(1.e6));
+bool swDeck=swLevel<0.&&m==7.&&vPoint.x>=878.&&vPoint.x<=1306.&&vPoint.z>=420.&&vPoint.z<=500.;
+vec4 swRaw=swLayer(vPoint,swUp,swPaving?vPoint.xz:cityUV,swDeck?-4.:swPaving?-3.:swLevel,vec2(1.e6));
 ${motionFragment}
 vec4 swWater=swWeights(swRaw.x,swRaw.y,swRaw.z,swRaw.w,swGrain);
 diffuseColor.rgb=swColour(diffuseColor.rgb,swK,swWater);
@@ -500,7 +533,7 @@ export class SurfaceStage{
     if(role==='bound')this.handles.set(m,{hook,restore})
     else this.members.set(m,{role,level,restore})
     m.addEventListener('dispose',restore)
-    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-1-'+role+
+    m.customProgramCacheKey=()=>(tracked.has(m)?key.call(m):base)+(enabled()?'-surface-2-local-2-'+role+
       ((role==='fields'||role==='built')&&this.paving?'-'+this.paving.version:'')+
       (receiver(role)&&this.finish?'-'+this.finish.version:''):'')
     m.onBeforeCompile=hook
