@@ -61,6 +61,26 @@ test('a failed growth after a partial resize preserves the completed prefix',t=>
   assert.equal(calls,6)
 })
 
+test('only a retired builder shrinks its columns and a refused shrink cannot invalidate a mesh',t=>{
+  const resize=ArrayBuffer.prototype.resize
+  if(!resize)return t.skip('Resizable buffers unavailable')
+  const m=build(new Batch(true)),original=build(new Batch()).geometry()
+  const mesh=m.geometry(),borrowed=m.coordinates('scan')
+  assert.equal(borrowed.positions.length,3*mesh.attributes.position.count)
+  let calls=0
+  t.mock.method(ArrayBuffer.prototype,'resize',function(size){
+    assert.equal(size,0)
+    if(++calls===2)throw new RangeError('Shrink refused')
+    return resize.call(this,size)
+  })
+  m.discardVertices()
+  m.discardVertices()
+  assert.equal(calls,4)
+  assert.deepEqual(mesh.index.array,original.index.array)
+  assert.deepEqual(anchors.get(mesh),anchors.get(original))
+  for(const key of Object.keys(original.attributes))assert.deepEqual(mesh.attributes[key].array,original.attributes[key].array)
+})
+
 test('older runtimes and direct edits retain writable, independent arrays',()=>{
   const descriptor=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'resize')
   try{

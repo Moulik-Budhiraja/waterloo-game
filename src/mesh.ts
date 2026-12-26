@@ -62,12 +62,19 @@ export class Batch {
     })
     this.#vertices=undefined
   }
-  // Counter scans only read the current geometry. A moving door takes its own
-  // copy of the vertices after its start marker, before the batch is discarded.
-  coordinates(start?:number){
+  // A scan borrows the columns until render. Moving doors keep their own
+  // copies. An unscoped view can outlive the builder and must stay valid.
+  coordinates(start?:number|'scan'){
     const positions=this.#vertices?.attribute('positions')??this.positions
     const normals=this.#vertices?.attribute('normals')??this.normals
-    return start===undefined?{positions,normals}:{positions:positions.slice(3*start),normals:normals.slice(3*start)}
+    if(typeof start==='number')return {positions:positions.slice(3*start),normals:normals.slice(3*start)}
+    if(start===undefined&&this.#vertices)this.#vertices.exposed=true
+    return {positions,normals}
+  }
+  // Only for a retired builder. The mesh owns its attributes. Its sockets
+  // and any writable arrays already handed to callers must stay intact.
+  discardVertices(){
+    this.#vertices?.discard()
   }
   glazing=false
   private shell=false

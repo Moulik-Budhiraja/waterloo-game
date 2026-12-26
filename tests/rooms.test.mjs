@@ -2,14 +2,39 @@ import {servedComponents} from '../tools/survey/egress.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {plan,phys,where,venues,interior,navigation} from './world.mjs'
+import {MeshBasicMaterial} from 'three'
+import {plan,phys,where,venues,interior,navigation,labels} from './world.mjs'
 import {walk} from './routes.mjs'
 import {Room,storeys} from '../src/room.ts'
-import {buildInterior} from '../src/interiors.ts'
+import {buildInterior,Interiors} from '../src/interiors.ts'
 import {Chase} from '../src/camera.ts'
 import {Walker,Physics} from '../src/physics.ts'
 import {local} from '../src/geo.ts'
 import {northRow,westRow,EAST_FRONT} from '../src/plaza.ts'
+
+test('shop loading frees temporary columns while preserving meshes, moving parts and retained views',t=>{
+  if(!ArrayBuffer.prototype.resize)return t.skip('Resizable buffers unavailable')
+  for(const access of ['scan','view','arrays']){
+    let live,copy
+    const rooms=new Interiors(phys,{...labels,material:()=>new MeshBasicMaterial(),lights:{acquire({m}){
+      copy=m.coordinates(0)
+      live=access==='arrays'?{positions:m.positions,normals:m.normals}:m.coordinates(access==='scan'?'scan':undefined)
+      return {ready:Promise.resolve(),release(){}}
+    }}})
+    const r=rooms.load(where('Lazeez Shawarma'))
+    const {position,normal}=r.body.attributes
+    if(access==='scan'){
+      assert.equal(live.positions.buffer.byteLength,0)
+      assert.equal(live.normals.buffer.byteLength,0)
+    }
+    assert.ok(copy.positions.length>6144)
+    assert.deepEqual(position.array,new Float32Array(copy.positions))
+    assert.deepEqual(normal.array,new Float32Array(copy.normals))
+    rooms.unload(r)
+    rooms.glass.dispose()
+    if(access!=='scan')for(const key of ['positions','normals'])assert.deepEqual(Array.from(live[key]),Array.from(copy[key]))
+  }
+})
 
 // Some vestibules turn before the end of the 2.2 m clearance probe.
 // Trace each branch in coordinates relative to the sill. Require both

@@ -149,7 +149,9 @@ export class Interiors {
       const r=new Room(l,this.phys.plan,this.gfx,floor)
       if(l.b.id===2100280112){r.repair=this.repair?.();r.fitted=!!this.fitted?.()}
       buildInterior(r)
-      this.group.add(r.render(this.glass))
+      const builder=r.m,group=r.render(this.glass)
+      if(l.b.shop&&r.m!==builder)builder.discardVertices()
+      this.group.add(group)
       for(const onRender of this.rendered)onRender(r)
       if(r.repair==='alarm'||r.repair==='fire')kitchenFire(r)
       if(r.repair&&['secured','offer','contractor'].includes(r.repair))barricade(r)

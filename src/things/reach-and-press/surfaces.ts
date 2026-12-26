@@ -34,7 +34,7 @@ export function counters(room:Room){
   const points=[...new Set([...room.activity.points.cells.values()].flat())]
     .filter(q=>(q.product||q.refill)&&!parts.has(q))
   if(!points.length)return
-  const {positions:p,normals:n}=room.m.coordinates(),f=room.m.indices
+  const {positions:p,normals:n}=room.m.coordinates('scan'),f=room.m.indices
   const faces=[]
   for(let i=0;i+5<f.length;i+=3){
     const j=f[i]*3

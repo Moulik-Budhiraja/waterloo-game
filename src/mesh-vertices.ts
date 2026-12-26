@@ -13,6 +13,7 @@ export class VertexBuffer {
   private colors=column(3)
   private uvs=column(2)
   private count=0
+  exposed=false
   readonly bottom:V[]=Array.from({length:4},()=>[0,0,0])
   readonly top:V[]=Array.from({length:4},()=>[0,0,0])
   readonly normal:V=[0,0,0]
@@ -49,5 +50,16 @@ export class VertexBuffer {
   }
   attribute(key:'positions'|'normals'|'colors'|'uvs'){
     return this[key].subarray(0,this.count*(key==='uvs'?2:3))
+  }
+  discard(){
+    if(this.exposed||!this.count)return
+    this.count=0
+    for(const column of [this.positions,this.normals,this.colors,this.uvs]){
+      try{column.buffer.resize(0)}
+      catch(error){
+        // If resizing is refused, collection still releases the old backing.
+        if(!(error instanceof RangeError))throw error
+      }
+    }
   }
 }
