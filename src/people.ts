@@ -38,6 +38,102 @@ const original=[0xd96e34,0x273445,0xc58a64,0x241a17,0x273237]
 /** An official's plain black and white striped shirt over black trousers. The shader finds the shirt by this blue-green, which no other cloth has. */
 export const uniform=1000
 const official=[0x00ffff,0x15161a,0xc58a64,0x241a17,0x101114]
+
+// Actors have their own skeleton, bounds, draw range and colour upload.
+// Immutable vertex and index buffers belong to the decoded model, so a
+// crowd needs only one of each for a given skin.
+type Attribute=T.BufferAttribute|T.InterleavedBufferAttribute
+function shades(color:Attribute){
+  const shade=new Float32Array(color.count)
+  for(let i=0;i<color.count;i++){
+    const r=color.getX(i),g=color.getY(i),b=color.getZ(i)
+    shade[i]=(Math.max(r,g,b)+Math.min(r,g,b))*.5
+  }
+  return shade
+}
+function dye(color:Attribute,regions:Attribute,shade:Float32Array,index:number){
+  const pal=(index===uniform?official:palettes[index%palettes.length]).map((c,i)=>
+    new T.Color(c).multiplyScalar(1/Math.max(.002,new T.Color(original[i]).getHSL({h:0,s:0,l:0}).l)))
+  for(let i=0;i<color.count;i++){
+    const key=Math.round(regions.getX(i))-1
+    if(key<0)continue
+    const c=pal[key],k=shade[i]
+    color.setXYZ(i,c.r*k,c.g*k,c.b*k)
+  }
+}
+const wardrobes=new WeakMap<T.BufferGeometry,ReturnType<typeof wardrobe>>()
+function wardrobe(source:T.BufferGeometry){
+  // Share the source arrays, but give the crowd its own WebGL handles.
+  // Disposing a player or fixture supplied as a template cannot remove them.
+  function view(a:T.BufferAttribute){
+    const copy=new T.BufferAttribute(a.array,a.itemSize,a.normalized)
+    copy.name=a.name;copy.usage=a.usage;copy.gpuType=a.gpuType
+    return copy
+  }
+  const attributes:Record<string,T.BufferAttribute>={}
+  for(const [name,a] of Object.entries(source.attributes)){
+    if(a.constructor!==T.BufferAttribute)return
+    attributes[name]=view(a as T.BufferAttribute)
+  }
+  const index=source.index&&view(source.index)
+  const {color,_part:regions}=attributes,shade=shades(color)
+  // Swap the actor's array on a costume change. Reuse a palette while it
+  // is worn without pinning every shade ever requested for this model.
+  const tints=new Map<number,WeakRef<T.TypedArray>>()
+  function fabric(n:number){
+    const id=n===uniform?uniform:n%palettes.length,ready=tints.get(id)?.deref()
+    if(ready)return ready
+    const dyed=color.clone()
+    dye(dyed,regions,shade,id)
+    tints.set(id,new WeakRef(dyed.array))
+    return dyed.array
+  }
+  let uploads=0
+  return (g:T.BufferGeometry)=>{
+    g.name=source.name
+    g.userData=source.userData
+    g.setDrawRange(source.drawRange.start,source.drawRange.count)
+    g.boundingBox=source.boundingBox?.clone()??null
+    g.boundingSphere=source.boundingSphere?.clone()??null
+    g.index=index
+    const outfit=view(color)
+    g.attributes={...attributes,color:outfit}
+    // Three releases every attribute on geometry disposal. Count uploaded
+    // actors (including reuploads after disposal), not invisible clones.
+    let live=false
+    outfit.onUpload(()=>{if(!live){uploads++;live=true}})
+    const dispose=g.dispose
+    g.dispose=()=>{
+      if(live){live=false;uploads--}
+      if(!uploads)return dispose.call(g)
+      const {attributes,index}=g
+      g.index=null;g.attributes={color:outfit}
+      try{dispose.call(g)}finally{g.index=index;g.attributes=attributes}
+    }
+    return (palette:number)=>{
+      outfit.array=fabric(palette)
+      outfit.needsUpdate=true
+    }
+  }
+}
+function costume(mesh:T.Mesh){
+  const source:T.BufferGeometry=mesh.geometry
+  const original=source.attributes.color
+  if(mesh instanceof T.SkinnedMesh&&source.constructor===T.BufferGeometry&&
+    original instanceof T.BufferAttribute&&!original.version&&source.attributes._part&&
+    !source.groups.length&&!Object.keys(source.morphAttributes).length){
+    let bind=wardrobes.get(source)
+    if(!bind)wardrobes.set(source,bind=wardrobe(source))
+    if(bind)return bind(mesh.geometry=new T.BufferGeometry())
+  }
+  // Keep arbitrary props, edited models and interleaved assets private.
+  const g=mesh.geometry=source.clone()
+  const {color,_part:regions}=g.attributes
+  if(!regions)return
+  const shade=shades(color)
+  return (index:number)=>{dye(color,regions,shade,index);color.needsUpdate=true}
+}
+
 const spotCanvas=()=>{
   const c=document.createElement('canvas');c.width=c.height=96
   const g=c.getContext('2d')!,f=g.createRadialGradient(48,48,0,48,48,48)
@@ -170,23 +266,8 @@ export class Person {
       o.frustumCulled=false;o.castShadow=true;o.receiveShadow=true
       o.material=this.material
       if(palette>=0){
-        const geo=o.geometry=o.geometry.clone()
-        const color=geo.getAttribute('color'),regions=geo.getAttribute('_part')
-        if(!regions)return
-        const shade=new Float32Array(color.count)
-        for(let i=0;i<color.count;i++){
-          shade[i]=(Math.max(color.getX(i),color.getY(i),color.getZ(i))+Math.min(color.getX(i),color.getY(i),color.getZ(i)))*.5
-        }
-        this.dyes.push(index=>{
-          const pal=(index===uniform?official:palettes[index%palettes.length]).map((c,i)=>new T.Color(c).multiplyScalar(1/Math.max(.002,new T.Color(original[i]).getHSL({h:0,s:0,l:0}).l)))
-          for(let i=0;i<color.count;i++){
-            const key=Math.round(regions.getX(i))-1
-            if(key<0)continue
-            const c=pal[key],k=shade[i]
-            color.setXYZ(i,c.r*k,c.g*k,c.b*k)
-          }
-          color.needsUpdate=true
-        })
+        const apply=costume(o)
+        if(apply)this.dyes.push(apply)
       }
     })
     if(this.npc)this.outfit(palette)
