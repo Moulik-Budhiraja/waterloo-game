@@ -10,6 +10,21 @@ import {URL_BASE} from './graphics.ts'
 import {fleets} from './things/surface-weather-layer/vehicles.ts'
 import type {Ground} from './height.ts'
 import {Beams} from './streets-beams.ts'
+import type {Air} from './horizon.ts'
+
+type Sky=NonNullable<Air['vehicleSky']>
+function drift(a:readonly number[],b:readonly number[]){
+  return (a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2
+}
+
+// Compare with the last completed cube, never with the preceding frame.
+// At 256 pixels per face a second of ordinary sky motion shifts a highlight
+// by less than 0.02 pixels. Keep the planet, weather and flash tests separate
+// so even a small time jump or a sudden change of sky can refresh all faces.
+function sameSky(a:Sky|undefined,b:Sky|undefined){
+  return a&&b&&a.state===b.state&&b.instant>=a.instant&&b.instant-a.instant<1000&&
+    drift(a.sun,b.sun)<1e-8&&drift(a.moon,b.moon)<1e-8&&Math.abs(a.phase-b.phase)<1e-5
+}
 
 export async function motorModels(){
   const loader=new GLTFLoader()
@@ -371,9 +386,11 @@ export class Motors {
     this.group.visible=active||this.parked.some(n=>n>0)
   }
   private reflected=''
-  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:import('./horizon.ts').Air){
+  private skyAtCapture?:Sky
+  reflect(renderer:T.WebGLRenderer,scene:T.Scene,air?:Air){
     const skyKey=air?.reflectionKey??''
-    if(!this.moved&&this.reflected===skyKey)return
+    const sky=air?.vehicleSky
+    if(!this.moved&&(this.reflected===skyKey||sameSky(this.skyAtCapture,sky)))return
     if(!this.group.visible&&!skyKey)return
     const visible=this.group.visible
     this.group.visible=false
@@ -386,6 +403,7 @@ export class Motors {
     }
     finally{renderer.shadowMap.autoUpdate=auto;this.group.visible=visible}
     this.reflected=skyKey
+    this.skyAtCapture=sky
     this.moved=false
   }
 }

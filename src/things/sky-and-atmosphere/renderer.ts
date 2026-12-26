@@ -65,6 +65,7 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
   const bytes=()=>8*(size*size+height*(columns*allocated+width*Number(!!layerMap)))
   function legacyView(){
     air.reflectionKey=''
+    air.vehicleSky=undefined
     sky.material=legacy
     if(fog)fog.color.copy(backup.fog)
     air.toSun.value.copy(backup.sun);air.toMoon.value.copy(backup.moon)
@@ -157,6 +158,10 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     upload(model,origin.y)
     air.reflectionKey=[frame.generation,...sun,...frame.moonDirection,frame.moonPhase,frame.cloud,
       model.m,world.providers.version,air.flash.value].join('/')
+    air.vehicleSky={
+      state:[frame.generation,frame.cloud,model.m,world.providers.version,air.flash.value].join('/'),
+      instant:frame.instant,sun,moon:frame.moonDirection,phase:frame.moonPhase
+    }
     uniforms.replaceClouds.value=Number(world.providers.has('clouds'))
     const output=life.resource?.output
     let map:T.Texture|undefined
