@@ -101,6 +101,18 @@ export class Bodies {
       for(const h of hits)this.jambs.add(h.body.id)
     }
   }
+  // A sweep reports just the first contact with each wall. If that
+  // contact stays in the hinge cap, test the rest of the same rail
+  // independently. Otherwise a long wall can disappear behind the cap.
+  private beyondHinge(p:Pose,box:Box,from:number,to:number,wall:string){
+    const {center:[x,y,z],size:[w,h,d]}=box,hinge=p.m.pivot[0]
+    const side=Math.sign(hinge),limit=side*(hinge-x)-.12
+    if(limit<=-w/2||limit>=w/2)return false
+    const width=limit+w/2,center:Vec=[x-side*(w-width)/2,y,z]
+    return this.solver.sweep({kind:'box',half:[width/2,h/2,d/2]},
+      transform(this.bank,p,from,center),transform(this.bank,p,to,center),
+      {owner:'world',test:b=>b.id===wall}).length>0
+  }
   // Use a single conservative leaf envelope for the intact infill and
   // test the projections separately. The solver retains each rail and light.
   private cast(p:Pose,from:number,to:number){
@@ -126,8 +138,12 @@ export class Bodies {
           if(hit.part==='floor'&&hit.body.id.startsWith('plan/')&&py<=y+.00001)continue
           if(this.jambs.has(hit.body.id)){
             const [across,depth]=local(0,0,-yaw,px-x,pz-z)
+            // A shop's interior mat can be 38 mm above the exterior
+            // floor. It already touches the closed frame from behind.
+            if(hit.part==='room'&&depth<=0&&py<=y+.038001&&hit.normal[1]>1-1e-8)continue
             // Wall strips end in 105 mm caps, 11 mm behind the glass.
-            if(Math.hypot(Math.abs(across)-bank.assembly.options.width/2,depth)<=.12)continue
+            if(Math.hypot(Math.abs(across)-bank.assembly.options.width/2,depth)<=.12&&
+              (across*p.m.pivot[0]<=0||!this.beyondHinge(p,box,from,to,hit.body.id)))continue
           }
         }
         return hit.body.id

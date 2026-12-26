@@ -7,6 +7,8 @@ import {Mechanism} from './mechanism.ts'
 import {Bodies} from './bodies.ts'
 import {ExteriorDoors} from './index.ts'
 import {Bounds} from '../../physics.ts'
+import {arcadeProps} from '../../arcade.ts'
+import {CLINIC} from '../../plaza.ts'
 import {liveWorld} from '../physics-and-ragdoll/world.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
 
@@ -14,11 +16,11 @@ test('a storefront clears the sill and wall caps but stops at a diagonal wall or
   const cut={city:'Waterloo',building:'101',unit:'shell',level:0,opening:'test',height:2.284,width:1.09,
     role:'shop',hand:1,recess:0,trim:.045,source:'fixture',confidence:'high',floor:'ground',ready:true,route:'door',
     frame:{x:0,y:0,z:0,yaw:0},legacy:{key:'shop',arc:-1.531,scale:2.284/2.74,valid:()=>true}}
-  function open(start,floor=()=>0){
+  function open(start,floor=()=>0,end=[-.12,.8],hand=1){
     const walls=new Bounds()
     for(const s of [-1,1])walls.line([s*.545,0],[s*3,0],.105,-1,5)
-    if(start)walls.line(start,[-.12,.8],.02,.1,.8)
-    const bank=new Mechanism(fit(cut,new Map()),1)
+    if(start)walls.line(start,end,.02,.1,.8)
+    const bank=new Mechanism(fit({...cut,hand},new Map()),1)
     const solver=new PhysicsService(liveWorld({physics:{walls},ground:{},rooms:{live:new Map()},sound:{},
       plan:{floor,blocks:{around:()=>[]}}}))
     const bodies=new Bodies(bank,solver,false),leaf=bank.named('main')
@@ -39,10 +41,41 @@ test('a storefront clears the sill and wall caps but stops at a diagonal wall or
   const through=open([-.543,.04])
   assert.match(through.blocked,/^walls\//)
   assert(through.q>0&&through.q<.8)
+  // The first contact stays at the hinge while the rest of the wall
+  // runs almost parallel to the open door. Check both hinge directions.
+  for(const side of [-1,1]){
+    const along=open([-.543*side,.0575],undefined,[-.51*side,.8],side)
+    assert.match(along.blocked,/^walls\//)
+    assert(along.q>0&&along.q<1)
+  }
   const rising=open(undefined,(_,z)=>-.02+.075*Math.max(0,z))
   assert.match(rising.blocked,/^plan\//)
   assert(Math.abs(rising.q-5/36)<1e-6)
   assert.equal(open(undefined,()=>.01).q,0)
+})
+
+test('shop hardware clears the clinic divider and the interior mat at Lazeez',()=>{
+  const layout={b:{id:CLINIC,base:-.04,visit:true},doors:[{edge:0}],edges:[{x:0,z:0,yaw:0,length:10.127}]}
+  function sweep(width,x,hand,mat){
+    const cut={city:'Waterloo',building:String(layout.b.id),unit:'shell',level:1,opening:'test',height:2.284,width,
+      role:'shop',hand,recess:0,trim:.045,source:'fixture',confidence:'high',floor:'ground',ready:true,route:'door',
+      frame:{x,y:0,z:.011,yaw:0},legacy:{key:'shop',arc:-1.531,scale:2.284/2.74,valid:()=>true}}
+    const live=new Map(),physics={walls:new Bounds(),outdoor:new Bounds()}
+    if(mat===undefined)arcadeProps(physics,layout)
+    else live.set(layout,{l:layout,level:1,y:0,bounds:[-2,-2,2,2],toRoom:p=>p,world:(x,z)=>[x,z],
+      group:{children:[]},body:{index:{array:[0,1,2]},attributes:{position:{array:[
+        -.647,mat,-.012,.647,mat,-.012,.647,mat,-1.251
+      ]}}}})
+    const bank=new Mechanism(fit(cut,new Map()),1)
+    const solver=new PhysicsService(liveWorld({physics,ground:{},rooms:{live},sound:{},
+      plan:{floor:()=>0,blocks:{around:()=>[layout]}}}))
+    const bodies=new Bodies(bank,solver,false)
+    try{return bank.sweep('shop',0,1)}
+    finally{bodies.dispose();bank.dispose();solver.dispose()}
+  }
+  assert.equal(sweep(1.256,.4475,1),undefined)
+  assert.equal(sweep(.944,0,-1,.038),undefined)
+  assert.match(sweep(.944,0,-1,.11),/^room\//)
 })
 
 test('overlapping storefront leases wake both positions when a doorway moves',()=>{
