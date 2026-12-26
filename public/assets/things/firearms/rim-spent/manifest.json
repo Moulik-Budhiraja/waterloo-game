@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "item": "firearms",
+  "model": "rim-spent",
+  "origin": "grip",
+  "reference": "campus-bench",
+  "seed": 37,
+  "budget": "small",
+  "inputs": [
+    {
+      "path": "../studio.py",
+      "sha256": "bc1b00f841494768c00b41b7f78555dc6b951129113c1bf73775a6cff1b0d257"
+    },
+    {
+      "path": "../export.py",
+      "sha256": "f39bd76ef1a77ade7ae0af19f7789087aa5aa65c26fc99f18de1006a60028809"
+    }
+  ],
+  "sources": [
+    {
+      "date": "2026-12-26",
+      "url": "https://www.siu.on.ca/en/directors_report_details.php?drid=3741",
+      "dimensions": [
+        0.008,
+        0.012,
+        0.016
+      ]
+    }
+  ],
+  "variants": [
+    {
+      "id": "base",
+      "tint": {},
+      "outputs": [
+        "base-l0.glb",
+        "base-l1.glb",
+        "base-l2.glb"
+      ]
+    }
+  ],
+  "levels": [
+    {
+      "bounds": [
+        0.008,
+        0.012,
+        0.016
+      ],
+      "maxInstances": 12,
+      "eligible": true
+    },
+    {
+      "bounds": [
+        0.008,
+        0.012,
+        0.016
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    },
+    {
+      "bounds": [
+        0.008,
+        0.012,
+        0.016
+      ],
+      "maxInstances": 12,
+      "eligible": false
+    }
+  ],
+  "parts": [
+    {
+      "id": "token",
+      "parent": null,
+      "slots": [
+        "finish"
+      ],
+      "anchor": "free",
+      "mass": 0.003,
+      "status": "solid",
+      "intact": "token",
+      "replacement": null,
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "shapes": [
+        {
+          "id": "zone-0",
+          "type": "box",
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "center": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            0.007,
+            0.012,
+            0.016
+          ]
+        }
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "id": "finish"
+    }
+  ],
+  "sockets": [
+    {
+      "id": "grip",
+      "part": "token",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "size": [
+        0.012,
+        0.012,
+        0.012
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ]
+    }
+  ],
+  "joints": [],
+  "clips": [],
+  "files": {
+    "base-l0.glb": {
+      "sha256": "a3f4bd0bd38c134b6b5278222a4fabd87f42d5360be28994d36b0728e35b8efd",
+      "canonical": "d0e082556f0fd20d1daf9d6e2ddfdd0fb386a759919994bf67674e588e85a52d",
+      "bytes": 9892,
+      "textureBytes": 0,
+      "dimensions": [
+        0.00800000037997961,
+        0.012000000104308128,
+        0.01600000075995922
+      ],
+      "contacts": [],
+      "parts": {
+        "token": {
+          "triangles": 116,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 348
+            }
+          ]
+        }
+      },
+      "triangles": 116,
+      "colourDraws": 1
+    },
+    "base-l1.glb": {
+      "sha256": "132b5b58782615c37eb62923ec5e996a401e0568d86693a8bc9e9b60322157a1",
+      "canonical": "40dbca6f9aa9d77ee045ac532049870303c6479851a0462f5225beee6281fdd8",
+      "bytes": 9892,
+      "textureBytes": 0,
+      "dimensions": [
+        0.00800000037997961,
+        0.012000000104308128,
+        0.01600000075995922
+      ],
+      "contacts": [],
+      "parts": {
+        "token": {
+          "triangles": 116,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 348
+            }
+          ]
+        }
+      },
+      "triangles": 116,
+      "colourDraws": 1
+    },
+    "base-l2.glb": {
+      "sha256": "4d8368d46e5247a58785e308125fb148d4b673a7f1ce75f7bb33cc0a46e9e034",
+      "canonical": "5468909accbc56d68c4ed6a87cd3153e09503a761645a1326e498ff33ee32892",
+      "bytes": 7492,
+      "textureBytes": 0,
+      "dimensions": [
+        0.00800000037997961,
+        0.012000000104308128,
+        0.01600000075995922
+      ],
+      "contacts": [],
+      "parts": {
+        "token": {
+          "triangles": 76,
+          "colourDraws": 1,
+          "shadowDraws": 1,
+          "ranges": [
+            {
+              "slot": "finish",
+              "first": 0,
+              "count": 228
+            }
+          ]
+        }
+      },
+      "triangles": 76,
+      "colourDraws": 1
+    }
+  },
+  "peak": {
+    "base": {
+      "triangles": 3696,
+      "colourDraws": 36,
+      "shadowDraws": 36,
+      "uniqueTextureBytes": 0,
+      "coldTextureBytes": 0
+    }
+  }
+}
