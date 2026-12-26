@@ -1,7 +1,7 @@
 import {mounted,layoutCode,localLabel} from './things/campus-building-registry/presentation.ts'
 import {ref,literal,type Reference} from './things/localized-text-system/index.ts'
 import {copy,fixed,english,phrase,revision,scale} from './things/localized-text-system/screen.ts'
-import {CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,type Pt,type Ring} from './geo.ts'
+import {CENTER,RADIUS,edgeRadius,insideWorld,PARK_REACH,clamp,midpoint,distSq,type Pt,type Ring} from './geo.ts'
 import {mapAreas,type Campus} from './data.ts'
 import type {Plan} from './layout.ts'
 import type {Room} from './room.ts'
@@ -37,6 +37,16 @@ for(let i=0;i<512;){
   i+=(i>=18&&i<25)||(i>=491&&i<496) ? .125 : 1
 }
 const ink='#1c2928',yellow='#ffcf36'
+const innerRadius=Math.sqrt(Math.min(...outline.map((point,i)=>distSq(0,0,point,outline[(i+1)%outline.length]))))
+type Label={p:Pt,text:string}
+function sameLabels(a:Label[],b:Label[]){
+  if(a.length!==b.length)return false
+  for(let i=0;i<a.length;i++){
+    const {text,p}=a[i],old=b[i]
+    if(text!==old.text||p[0]!==old.p[0]||p[1]!==old.p[1])return false
+  }
+  return true
+}
 export function line(g:CanvasRenderingContext2D,p:Ring,closed=false) {
   g.beginPath();g.moveTo(p[0][0],p[0][1])
   for(let i=1;i<p.length;i++)g.lineTo(p[i][0],p[i][1])
@@ -80,7 +90,7 @@ export class Hud {
   chart=el('chart')
   full=el<HTMLCanvasElement>('full')
   name=document.querySelector('h1')!
-  labels:{p:Pt,text:string}[]=[]
+  labels:Label[]=[]
   cam=0
   paused=false
   title=''
@@ -96,6 +106,10 @@ export class Hud {
   private titleRevision=-1
   private titleText?:Reference
   private radar?:{p:Walker,room?:Room,onBridge:boolean}
+  private outdoor?:{x:number,z:number,yaw:number,span:number,labels:Label[],version:number,size:number,
+    context:CanvasRenderingContext2D,width:number,height:number,atlas:HTMLCanvasElement,sourceWidth:number,sourceHeight:number,
+    fonts?:Promise<FontFaceSet>}
+  private canvasChanges?:MutationObserver
   controlsText?:()=>void
   private writePin(){
     if(!this.pinText)return
@@ -129,6 +143,7 @@ export class Hud {
     if(this.radar){
       this.writeTitle()
       const {p,room,onBridge}=this.radar
+      this.outdoor=undefined
       this.drawRadar(p,this.cam,room,onBridge)
     }
     this.lift?.refreshText()
@@ -147,16 +162,13 @@ export class Hud {
   private permitted:()=>boolean
   private teleport:(i:number,destination?:Destination)=>void
   campusLabels(plan?:Plan){
-    const labels:{p:Pt,text:string}[]=[]
+    const labels:Label[]=[]
     for(const b of this.data.blocks){
       if(!b.ref||b.ref.length>=5||b.lifted&&b.ref!=='M4')continue
       const record=plan&&localLabel(plan,b)
       labels.push({p:midpoint(b.p),text:record?.code??layoutCode(b.ref)})
     }
-    if(labels.length!==this.labels.length||labels.some(({p,text},i)=>{
-      const old=this.labels[i]
-      return old.text!==text||p[0]!==old.p[0]||p[1]!==old.p[1]
-    }))this.labels=labels
+    if(!sameLabels(labels,this.labels))this.labels=labels
   }
   constructor(data:Campus,teleport:(i:number,destination?:Destination)=>void,show:()=>void,permitted=()=>true,mapBlocks=data.blocks) {
     this.permitted=permitted
@@ -164,6 +176,13 @@ export class Hud {
     this.data=data
     this.atlas.width=this.atlas.height=4096
     drawMap(this.atlas,{...data,blocks:mapBlocks})
+    // Assigning the same backing dimensions also clears a canvas.
+    const reset=()=>{this.outdoor=undefined}
+    if(typeof MutationObserver!=='undefined')this.canvasChanges=new MutationObserver(reset)
+    for(const canvas of [this.mini,this.atlas]){
+      canvas.addEventListener('contextrestored',reset)
+      this.canvasChanges?.observe(canvas,{attributes:true,attributeFilter:['width','height']})
+    }
     this.campusLabels()
     el('pause').onclick=el('map').onclick=el('resume').onclick=show
     el('clearPin').onclick=()=>{if(permitted()){this.clearPin();this.mapEvent?.('clear')}}
@@ -330,7 +349,18 @@ export class Hud {
     this.drawRadar(p,yaw,room,onBridge)
   }
   private drawRadar(p:Walker,yaw:number,room:Room|undefined,onBridge:boolean){
-    const g=this.mini.getContext('2d')!,w=this.mini.width,s=w/this.mapProjection.radarWidth
+    const g=this.mini.getContext('2d')!,w=this.mini.width,span=this.mapProjection.radarWidth,s=w/span
+    const old=this.canvasChanges?.takeRecords().length?undefined:this.outdoor
+    const atlas=this.atlas,version=revision(),size=scale(),fonts=document.fonts?.ready
+    // Rooms and passages can change under a stationary player. Outside, the
+    // atlas is drawn once, but streamed labels and loaded fonts can change.
+    const cacheable=!room&&!onBridge&&document.fonts?.status!=='loading'&&!g.isContextLost?.()
+    const labels=cacheable&&old&&sameLabels(this.labels,old.labels)?old.labels:undefined
+    if(labels&&old&&old.context===g&&old.width===w&&old.height===this.mini.height&&old.span===span&&
+      old.atlas===atlas&&old.sourceWidth===atlas.width&&old.sourceHeight===atlas.height&&
+      old.version===version&&old.size===size&&old.fonts===fonts&&old.x===p.x&&old.z===p.z&&old.yaw===yaw)
+      return this.publishRadar(p,yaw,false)
+    this.outdoor=undefined
     g.save()
     g.fillStyle=ink;g.fillRect(0,0,w,w)
     g.translate(w/2,w/2);g.scale(s,s)
@@ -341,7 +371,12 @@ export class Hud {
     // Crop the source before rotating so a moving map is a small canvas blit.
     const u=p.x-CENTER[0],v=p.z-CENTER[1],f=this.atlas.width/atlasWidth
     g.drawImage(this.atlas,(u+atlasWidth/2-156)*f,(v+atlasWidth/2-156)*f,312*f,312*f,u-156,v-156,312,312)
-    g.strokeStyle=yellow;g.lineWidth=1.6;line(g,outline,true);g.stroke()
+    // Bound the entire rotated square, including the longest miter and
+    // two pixels of antialiasing, against the nearest boundary segment.
+    const reach=span*Math.SQRT1_2+.8*Math.max(1,g.miterLimit)+2/s
+    if(this.mini.height!==w||s<=0||!(Math.hypot(u,v)+reach<innerRadius)){
+      g.strokeStyle=yellow;g.lineWidth=1.6;line(g,outline,true);g.stroke()
+    }
     g.fillStyle='white';g.textAlign='center';g.textBaseline='middle';g.font='700 '+13*scale()+'px Inter,sans-serif';g.strokeStyle=ink;g.lineWidth=3
     for(const {p:pt,text} of this.labels){
       const d=Math.hypot(pt[0]-p.x,pt[1]-p.z)
@@ -355,7 +390,12 @@ export class Hud {
     g.rotate(yaw);g.translate(0,-(101-10*scale()));g.rotate(-yaw)
     g.beginPath();g.arc(0,0,9.65*scale(),0,Math.PI*2);g.fillStyle=ink;g.fill();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.font='700 '+12*scale()+'px Inter,sans-serif';g.fillText(copy('map.radar.north'),0,0)
     g.restore()
-    this.mapPose={x:p.x,z:p.z,yaw,indoors:!!room||onBridge}
+    if(cacheable)this.outdoor={x:p.x,z:p.z,yaw,span,version,size,fonts,context:g,width:w,height:this.mini.height,
+      atlas,sourceWidth:atlas.width,sourceHeight:atlas.height,labels:labels??this.labels.map(({p,text})=>({p:[...p],text}))}
+    this.publishRadar(p,yaw,!!room||onBridge)
+  }
+  private publishRadar(p:Walker,yaw:number,indoors:boolean){
+    this.mapPose={x:p.x,z:p.z,yaw,indoors}
     this.mapDraw?.()
   }
   indoor(g:CanvasRenderingContext2D,p:Walker,yaw:number,r:Room,onBridge:boolean){
