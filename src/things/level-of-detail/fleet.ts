@@ -80,6 +80,12 @@ function stream(body:T.InstancedMesh,pane?:T.InstancedMesh){
   g.setAttribute(slot,shell.instanceMatrix)
   const state={body,pane,shell,glass,kept:-1,total:0,channel,uploaded:-1,ids}
   channel.onUpload(()=>{state.uploaded=channel.version;range.count=0;channel.clearUpdateRanges()})
+  g.addEventListener('dispose',()=>{
+    state.uploaded=-1
+    // Three drops the body's buffer but retains the pane's vertex bindings.
+    // A fresh view makes the pane bind the replacement buffer on reuse.
+    if(glass)glass.instanceMatrix=new T.InterleavedBufferAttribute(channel,16,0)
+  })
   function prepare(frustum:T.Frustum,camera:T.Camera){
     const count=body.count
     state.kept=count===0?0:-1;state.total=count
