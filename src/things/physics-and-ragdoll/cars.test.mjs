@@ -244,6 +244,22 @@ test('each loaded tyre delivers its equal opposite reaction to a mobile platform
 })
 
 
+test('fallback suspension follows a wheel model that moves a chassis before declining it',()=>{
+  for(const delta of [0,10]){
+    const {s,enter,cars,c,plate}=setup()
+    try{
+      const start=plate(),next=fixed(s,'next',[10,.35,-5],[3,.05,9])
+      enter()
+      cars.useWheels(body=>{body.p.x+=delta})
+      cars.prepare(1/120)
+      s.advance(1/120)
+      const wheels=cars.wheels(c)
+      assert.equal(wheels.length,4)
+      for(const w of wheels)assert.deepEqual(w.body,delta?next:start)
+    }finally{s.dispose()}
+  }
+})
+
 test('per-step wheel takeover is atomic and rejects stale supports',()=>{
   const {s,c,enter,cars,plate}=setup()
   const body=plate()

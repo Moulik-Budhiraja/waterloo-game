@@ -110,6 +110,9 @@ class Cells {
   if(i+256*j!==k)return // A neighbour owns the closed rim.
   let sub=this.fine.get(k)
   if(sub===undefined){
+   // Medium cells get this index only for moving wheel probes. Keep
+   // their footprint bounded even when an entire district is driven.
+   if(end-start<96&&this.fine.size>=64)return
    sub=subdivide(g,ids,start,end,i*2,j*2)
    this.fine.set(k,sub)
   }
@@ -248,13 +251,13 @@ export class Faces {
  }
  // Compare the actual height at overlaps. At equal heights keep the higher
  // survey rank and then the earlier stable part. Sides have no standing area.
- locate(k:number,x:number,z:number){
+ locate(k:number,x:number,z:number,wheel=false){
   // Wheels ask for the support and then the fitted floor at the same
   // point. Cache scalars on the immutable tile, never a caller's object.
   const last=this.recent
   if(last&&last.x===x&&last.z===z&&last.k===k)return {id:last.id,y:last.y,part:this.part(last.id)}
   const mid=last&&Number.isInteger(x)&&(x&1)&&Number.isInteger(z)&&(z&1)
-  let hit=mid?this.centre(k,x,z):this.inside(k,x,z)
+  let hit=mid?this.centre(k,x,z):this.inside(k,x,z,wheel)
   // An open stair or excavation can own the positive side of a grid
   // line. Its closed rim still belongs to the adjacent supporting face.
   const west=Number.isInteger(x)&&!(x&1),north=Number.isInteger(z)&&!(z&1)
@@ -282,7 +285,7 @@ export class Faces {
   table[i+3]=hit?hit.id:-1;table[i+4]=hit?hit.y:0
   return hit
  }
- private inside(k:number,x:number,z:number):Hit|undefined{
+ private inside(k:number,x:number,z:number,wheel=false):Hit|undefined{
   let start=0,end:number,ids:Uint32Array|number[]|undefined
   if(this.cells){
    const entry=this.cells.offset[k-this.cells.first]
@@ -296,7 +299,7 @@ export class Faces {
     ids=this.cells.ids
     end=start+ids[start-1]
    }
-   const sub=end-start>=96&&this.cells.detail(this.geometry,k,x,z,ids,start,end)
+   const sub=(end-start>=96||wheel&&end-start>=16)&&this.cells.detail(this.geometry,k,x,z,ids,start,end)
    if(sub){
     ids=sub.list
     const slot=band(x-sub.x)+8*band(z-sub.z)

@@ -306,9 +306,9 @@ export class Cars{
     for(const row of this.rows.values()){
       const {b,car}=row
       if(b.suspended)continue
-      let supplied=row.supplied,request:Request|undefined
+      let supplied=row.supplied,request:Request|undefined,neighbours:Body[]|undefined
       if(!supplied&&this.model&&b.mode==='awake'){
-        const near=supports(b)
+        const {x,y,z}=b.p,near=supports(b)
         request=this.request(row)
         try{
           const result=this.model(b,(hub,r)=>this.road.sample(hub,near,r??car.build?.radius),{...request},car)
@@ -319,6 +319,9 @@ export class Cars{
             if(torque.lengthSq())b.loads.push({v:torque,steps:1})
           }
         }catch{ /* Reject the whole step before applying any model load. */ }
+        // A model can decline the car or move its centre while fitting it.
+        // Both suspension paths use the same support snapshot at a given point.
+        if(x===b.p.x&&y===b.p.y&&z===b.p.z)neighbours=near
       }
       if(supplied){
         row.supplied=undefined
@@ -355,7 +358,7 @@ export class Cars{
         if(!throttle&&!changed&&row.wheels.length)continue
         if(throttle||changed)solver.wake(b)
       }
-      const near=supports(b)
+      const near=neighbours??supports(b)
       b.wheelPlane=undefined
       row.wheels=suspension(b,frame(car),hub=>this.road.sample(hub,near,car.build?.radius),this.tyres)
       b.wheelGrounded=row.wheels.some(w=>w.load>0&&!w.support?.mobile&&!w.support?.moving)

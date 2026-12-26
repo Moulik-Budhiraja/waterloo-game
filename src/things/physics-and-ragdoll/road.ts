@@ -15,7 +15,7 @@ type Floor=Pick<Context,'ground'|'plan'>
 export function pavement({ground,plan}:Floor,x:number,z:number){
   const tile=Math.floor(x/256)+'_'+Math.floor(z/256)
   const sheet=ground.surfaces?.tiles.get(tile)
-  const hit=sheet?.locate(Math.floor(x/2)+256*Math.floor(z/2),x,z)
+  const hit=sheet?.locate(Math.floor(x/2)+256*Math.floor(z/2),x,z,true)
   const y=plan.floor(x,z)
   if(sheet&&hit&&Math.abs(y-hit.y)<1e-5){
     const revision=ground.surfaces?.revision

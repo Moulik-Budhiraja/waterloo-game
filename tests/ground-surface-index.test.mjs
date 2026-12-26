@@ -312,26 +312,27 @@ test('cell runs preserve scattered IDs, wide keys and the longest contiguous lis
  assert.equal(sheet.buckets.get(-1),undefined)
 })
 
-test('dense cell lookup retains thin faces and closed rims on negative coordinates',()=>{
+for(const n of [4,8])test('dense cell lookup retains thin faces and closed rims on negative coordinates ('+n+'x'+n+')',()=>{
  const g=new BufferGeometry(),raw=new Faces(g),packed=new Faces(g),pos=[]
  function add(x,z,y,h,w=h){
   const id=pos.length/9,part={id:'walk-'+id,rank:id,code:3,ring:[]}
   for(const sheet of [raw,packed])sheet.add(-257,id,part)
   pos.push(x,y,z,x,y,z+h,x+w,y,z)
  }
- for(let j=0;j<8;j++)for(let i=0;i<8;i++){
-  const x=-2+i*.25,z=-2+j*.25,y=i+8*j
-  add(x,z,y,.25)
-  add(x+.25,z+.25,y,-.25)
+ const step=2/n,wheel=n===4
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const x=-2+i*step,z=-2+j*step,y=i+n*j
+  add(x,z,y,step)
+  add(x+step,z+step,y,-step)
  }
  add(-1,-1,70,.25,2**-22)
  g.setIndex(Array.from({length:pos.length/3},(_,i)=>i))
  g.setAttribute('position',new Float32BufferAttribute(pos,3))
  packed.seal()
- assert.equal(packed.locate(-257,-1,-.875).y,70)
+ assert.equal(packed.locate(-257,-1,-.875,wheel).y,70)
  for(let j=0;j<=32;j++)for(let i=0;i<=32;i++)for(const dx of [0,-1e-8,1e-8]){
   const x=-2+i/16+dx,z=-2+j/16,k=Math.floor(x/2)+256*Math.floor(z/2)
-  assert.deepEqual(packed.locate(k,x,z),raw.locate(k,x,z))
+  assert.deepEqual(packed.locate(k,x,z,wheel),raw.locate(k,x,z))
  }
 })
 
