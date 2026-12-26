@@ -5,13 +5,12 @@ import type {Source} from './photometry.ts'
 // order for ties, large lens searches, and any tile we can't subdivide.
 type Spot={s:Source,p:Source['position']}
 export type Focus={x:number,z:number}
-const across=4,rise=4,lensRadius=5
+const rise=4,lensRadius=5
 export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,front:number,nx:number,cell:number,
     start:number,limit:number,focus?:Focus){
   const cells=new Map<number,number>()
   const extent=Math.max(Math.abs(left),Math.abs(front),cell*257)
   if(extent>1e5||start>=limit)return {cells,extra:new Float32Array()}
-  const stride=cell/across
   let extra=new Float32Array(0),used=0
   // Positions, radii and grid coordinates are rounded to highp floats on
   // the GPU. Include cells on both sides of a possible rounded boundary.
@@ -19,10 +18,19 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
   const dense=[]
   for(const [key,list] of bins)if(list.length>=16&&list.length<=4096){
     const x=left+(key%nx+.5)*cell,z=front+(Math.floor(key/nx)+.5)*cell
-    dense.push({key,list,d:focus?(x-focus.x)**2+(z-focus.z)**2:0})
+    let day=0
+    for(const i of list){
+      const s=samples[i/4].s
+      if(s.gate==='owner'&&s.effectiveCandela>0)day++
+    }
+    const d=focus?(x-focus.x)**2+(z-focus.z)**2:0
+    // Rank by the approximate screen area of a tile and the number of
+    // candidates it covers. Unswitched lamps also compete for daylight.
+    dense.push({key,list,d,priority:(list.length+3*day)/(d+1024)})
   }
-  dense.sort((a,b)=>a.d-b.d)
-  candidate:for(const {key,list} of dense){
+  dense.sort((a,b)=>b.priority-a.priority)
+  candidate:for(const {key,list,d} of dense){
+    const across=d<=1600?4:2,stride=cell/across
     if(start+used+64>=limit)break
     let bottom=Infinity,top=-Infinity
     for(const k of list){
@@ -74,6 +82,7 @@ export function refine(bins:Map<number,number[]>,samples:Spot[],left:number,fron
     cells.set(key,start+used)
     extra[used*4]=bottom
     extra[used*4+1]=height
+    extra[used*4+2]=across
     let header=4*(++used)
     used+=groups.length
     for(let j=0;j<groups.length;j++){
@@ -110,11 +119,12 @@ ivec2 nightBin(vec3 p,bool moving,bool lighting,float radius){
   if(day&&bin.w==0.)return ivec2(0);
   if(bin.z==0.||radius>${lensRadius}.)return ivec2(bin.xy);
   int base=int(bin.z);
-  vec2 stack=nightRead(base,false).xy;
+  vec3 stack=nightRead(base,false).xyz;
   float level=floor(p.y/${rise}.)-stack.x;
   if(level<0.||level>=stack.y)return ivec2(0);
-  ivec2 cell=ivec2((coord-tile)*${across}.);
-  vec4 row=nightRead(base+1+(int(level)*${across}+cell.y)*${across}+cell.x,false);
+  int span=int(stack.z);
+  ivec2 cell=ivec2((coord-tile)*stack.z);
+  vec4 row=nightRead(base+1+(int(level)*span+cell.y)*span+cell.x,false);
   return ivec2(day?row.zw:row.xy);
 }
 `

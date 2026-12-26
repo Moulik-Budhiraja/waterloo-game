@@ -18,6 +18,9 @@ export type Field=ReturnType<typeof pack>
 export class MotionBuffers {
   spare?:Float32Array
   readonly cells=new MovingCells()
+  readonly samples:Sample[]=[]
+  readonly refs:number[]=[]
+  readonly energy:number[]=[]
   acquire(length:number){
     const previous=this.spare
     this.spare=undefined
@@ -25,6 +28,10 @@ export class MotionBuffers {
     return new Float32Array(previous.buffer,0,length).fill(0)
   }
 }
+
+// Reserve the moving tail when writing the stationary page so the renderer
+// can use the same allocation for the WebGL context restoration copy.
+export function motionRows(height:number){return Math.ceil(height/64)*64}
 
 // Index slab edges by south coordinate and apertures by distance along
 // their wall. A horizontal parity ray needs only edges crossing its row.
@@ -82,6 +89,48 @@ function tiles(grid:Grid<Obstacle>,optics?:Optics){
     return list
   }
 }
+// An obstacle may be shared by hundreds of lights in the frame.
+function numberOf(barriers:Map<Obstacle,number>,w:Obstacle){
+  let k=barriers.get(w)
+  if(k===undefined){k=barriers.size;barriers.set(w,k)}
+  return k
+}
+
+function wallInRange(w:Obstacle,p:Source['position'],r:number){
+  if(w.base>=p.y+r||w.top<=p.y-r||w.top<=w.base)return false
+  const d=distSq(p.x,p.z,w.a,w.b),dy=Math.max(0,w.base-p.y,p.y-w.top)
+  return d<=(Math.sqrt(r*r-dy*dy)+w.r)**2&&(d>w.r*w.r||!!dy)
+}
+
+function touchesBoundary(rings:NonNullable<Obstacle['slab']>,x:number,z:number,radiusSq:number){
+  for(const ring of rings)for(let i=0;i<ring.length;i++)
+    if(distSq(x,z,ring[i],ring[(i+1)%ring.length])<=radiusSq)return true
+  return false
+}
+
+function link(w:Obstacle,p:Source['position'],r:number,mobile:boolean,barriers:Map<Obstacle,number>,references:number[]){
+  if(w.slab){
+    const dy=p.y-w.base
+    if(Math.abs(dy)>=r)return
+    // A cone of possible ray hits cuts a disk on this floor. If the
+    // disk is entirely outside its polygon (including voids), no ray
+    // can encounter it. Reject only when no boundary enters the disk.
+    const radiusSq=r*r-dy*dy+.001
+    const dx=Math.max(w.a[0]-p.x,0,p.x-w.b[0]),dz=Math.max(w.a[1]-p.z,0,p.z-w.b[1])
+    if(dx*dx+dz*dz>radiusSq)return
+    if(!mobile&&!touchesBoundary(w.slab,p.x,p.z,radiusSq)){
+      let covered=false
+      for(const ring of w.slab)if(inRing(p.x,p.z,ring))covered=!covered
+      if(!covered)return
+      // Negative references mark a completely covered disk. A height
+      // test alone is exact here, even at the edge of the light pool.
+      references.push(~numberOf(barriers,w))
+      return
+    }
+  }else if(!wallInRange(w,p,r))return
+  references.push(numberOf(barriers,w))
+}
+
 export class Neighbourhoods {
   private rows=new Map<string,Neighbours>()
   private generation=0
@@ -108,9 +157,11 @@ export class Neighbourhoods {
   }
 }
 export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly Obstacle[],optics?:Optics,cache?:Neighbourhoods,
-  buffers?:MotionBuffers,focus?:Focus){
-  const samples:Sample[]=[],barriers=new Map<Obstacle,number>(),references:number[]=[]
-  const glows:number[]=[],ids:string[]=[]
+  buffers?:MotionBuffers,focus?:Focus,tail=0){
+  const samples=buffers?.samples??[],barriers=new Map<Obstacle,number>(),references=buffers?.refs??[]
+  const glows=buffers?.energy??[],ids:string[]=[]
+  let count=0,glow=0
+  references.length=0
   let switched=false,switchedGlow=false
   let left=Infinity,front=Infinity,right=-Infinity,back=-Infinity
   const floors=!moving&&optics?tiles(optics.slabs):undefined
@@ -128,48 +179,25 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       left=Math.min(left,p.x-r);right=Math.max(right,p.x+r)
       front=Math.min(front,p.z-r);back=Math.max(back,p.z+r)
       const start=references.length
-      function link(w:Obstacle){
-        if(w.slab){
-          const dy=p.y-w.base
-          if(Math.abs(dy)>=r)return
-          // A cone of possible ray hits cuts a disk on this floor. If the
-          // disk is entirely outside its polygon (including voids), no ray
-          // can encounter it. Reject only when no boundary enters the disk.
-          const radiusSq=r*r-dy*dy+.001
-          const dx=Math.max(w.a[0]-p.x,0,p.x-w.b[0]),dz=Math.max(w.a[1]-p.z,0,p.z-w.b[1])
-          if(dx*dx+dz*dz>radiusSq)return
-          if(!moving&&!w.slab.some(ring=>ring.some((a,i)=>distSq(p.x,p.z,a,ring[(i+1)%ring.length])<=radiusSq))){
-            if(!w.slab.reduce((odd,ring)=>odd!==inRing(p.x,p.z,ring),false))return
-            // Negative references mark a completely covered disk. A height
-            // test alone is exact here, even at the edge of the light pool.
-            if(!barriers.has(w))barriers.set(w,barriers.size)
-            references.push(~barriers.get(w)!)
-            return
-          }
-        }else{
-          if(w.base>=p.y+r||w.top<=p.y-r||w.top<=w.base)return
-          const d=distSq(p.x,p.z,w.a,w.b),dy=Math.max(0,w.base-p.y,p.y-w.top)
-          if(d>(Math.sqrt(r*r-dy*dy)+w.r)**2||d<=w.r*w.r&&!dy)return
-        }
-        if(!barriers.has(w))barriers.set(w,barriers.size)
-        references.push(barriers.get(w)!)
-      }
       const local=r<=512&&Math.max(Math.abs(p.x),Math.abs(p.z))<1e12
       if(local&&physics&&cache&&s.samples.length===1){
-        if(s.enabled)for(const w of cache.candidates(s.key,p,r,physics,optics))link(w)
+        if(s.enabled)for(const w of cache.candidates(s.key,p,r,physics,optics))link(w,p,r,!!moving,barriers,references)
       }else{
         if(optics&&local){
-          if(floors)for(const w of floors(p,r))link(w)
-          else for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w)
+          if(floors)for(const w of floors(p,r))link(w,p,r,!!moving,barriers,references)
+          else for(const w of new Set(optics.slabs.around(p.x,p.z,r)))link(w,p,r,!!moving,barriers,references)
         }
         if(local&&fixed&&s.enabled){
-          for(const candidates of fixed)for(const w of candidates(p,r))link(w)
+          for(const candidates of fixed)for(const w of candidates(p,r))link(w,p,r,!!moving,barriers,references)
         }else if(physics&&s.enabled)for(const bounds of groups){
           const near=local?new Set(bounds.grid.around(p.x,p.z,r)):new Set(Array.from(bounds.grid.cells.values()).flat())
-          for(const w of near)link(optics?.wall(w)??w)
+          for(const w of near)link(optics?.wall(w)??w,p,r,!!moving,barriers,references)
         }
       }
-      samples.push({s,p,start,count:references.length-start})
+      const old=samples[count]
+      if(old){old.s=s;old.p=p;old.start=start;old.count=references.length-start}
+      else samples.push({s,p,start,count:references.length-start})
+      count++
     }
     ids.push(s.owner+'/'+s.id)
     if(s.halo&&s.enabled&&s.candela*s.dimmer>0){
@@ -177,11 +205,14 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
       // its beam. An aperture can only be seen from its front half-space.
       const axis=s.kind==='rectangle'?s.axis:undefined
       const area=axis?s.width!*s.height!:s.face==='head'?.04:s.face==='tail'?.025:0
-      glows.push(s.position.x,s.position.y,s.position.z,s.tint[0],s.tint[1],s.tint[2],
-        Math.min(1,s.candela/80)*s.dimmer,s.gate==='automatic'?1:0,
-        axis?.x??0,axis?.y??0,axis?.z??0,area*s.dimmer)
+      glows[glow++]=s.position.x;glows[glow++]=s.position.y;glows[glow++]=s.position.z
+      glows[glow++]=s.tint[0];glows[glow++]=s.tint[1];glows[glow++]=s.tint[2]
+      glows[glow++]=Math.min(1,s.candela/80)*s.dimmer;glows[glow++]=s.gate==='automatic'?1:0
+      glows[glow++]=axis?.x??0;glows[glow++]=axis?.y??0;glows[glow++]=axis?.z??0;glows[glow++]=area*s.dimmer
     }
   }
+  glows.length=glow
+  samples.length=count
   cache?.end()
   if(moving)for(const w of moving){
     left=Math.min(left,w.a[0]-w.r,w.b[0]-w.r);right=Math.max(right,w.a[0]+w.r,w.b[0]+w.r)
@@ -208,10 +239,10 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   // Store moving occluders once in every cell their cross-section touches.
   // A receiver traces its segment across these cells, including offscreen ones.
   if(moving&&mobile)for(const w of moving){
-    if(!barriers.has(w))barriers.set(w,barriers.size)
+    const id=numberOf(barriers,w)
     const [a,b]=w.a,[c,d]=w.b
     mobile.add(Math.floor((Math.min(a,c)-w.r-left)/cell),Math.floor((Math.max(a,c)+w.r-left)/cell),
-      Math.floor((Math.min(b,d)-w.r-front)/cell),Math.floor((Math.max(b,d)+w.r-front)/cell),barriers.get(w)!,true)
+      Math.floor((Math.min(b,d)-w.r-front)/cell),Math.floor((Math.max(b,d)+w.r-front)/cell),id,true)
   }
   const offset=4*page*Math.max(1,Math.ceil(samples.length/page))
   const {headers,lists}=mobile?.layout(4*samples.length)??{headers:offset,lists:offset+nx*nz}
@@ -233,7 +264,9 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
   const rays=moving?undefined:directions(samples,barriers,references,walls,rayStart,Math.min(rayStart+262144,16384*width*4),focus)
   const height=Math.ceil((rayStart+(rays?.data.length??0))/(4*width))
   requireLight(height<=16384)
-  const data=buffers?.acquire(width*height*4)??new Float32Array(width*height*4)
+  const length=width*height*4
+  const data=buffers?.acquire(length)??(tail?new Float32Array(width*Math.min(16384,height+motionRows(tail))*4)
+    .subarray(0,length):new Float32Array(length))
   for(let i=0;i<samples.length;i++){
     const {s,p,start,count}=samples[i],a=i*16
     const axis=s.axis,gate=s.gate==='automatic'?1:-1
@@ -244,9 +277,13 @@ export function pack(sources:readonly Source[],physics?:Physics,moving?:readonly
     data[a+13]=refs*4+start;data[a+14]=count
     data[a+15]=gate*(faceClass(s.face)*2+(s.enabled?s.dimmer:0))
   }
-  if(fine)data.set(fine.extra,end*4)
+  if(fine){
+    data.set(fine.extra,end*4)
+    fine.extra.buffer.transfer?.(0)
+  }
   if(rays){
     data.set(rays.data,rayStart)
+    rays.data.buffer.transfer?.(0)
     for(const [i,offset] of rays.offsets)data[16*i+14]=-offset
   }
   let next=lists

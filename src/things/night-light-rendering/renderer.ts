@@ -3,7 +3,7 @@ import * as T from 'three'
 import type {Physics} from '../../physics.ts'
 import {bind,scope} from '../performance-budget/index.ts'
 import {Optics,type Obstacle} from './occlusion.ts'
-import {coarse,MotionBuffers,Neighbourhoods,pack,width,glowStride,type Field} from './field.ts'
+import {coarse,MotionBuffers,motionRows,Neighbourhoods,pack,width,glowStride,type Field} from './field.ts'
 import type {Focus} from './cells.ts'
 import {uniforms} from './material.ts'
 import {requireLight,type Source} from './photometry.ts'
@@ -91,7 +91,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
   }
   // The built-material shader already uses all 16 fragment samplers on
   // WebGL 2. Append the moving page and upload only that sub-rectangle.
-  let packed=new Float32Array(0)
+  let packed:Float32Array=new Float32Array(0)
   function publish(mobile:boolean){
     if(!field)return
     const used=dynamic?.height??0
@@ -99,9 +99,14 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
     const height=field.height
     const old=values.nightData.value
     if(!mobile||!old||height!==values.motionOffset.value||height+used>old.image.height){
-      const rows=height+Math.min(16384-height,Math.ceil(used/64)*64)
-      packed=new Float32Array(width*rows*4)
-      packed.set(field.data)
+      const rows=Math.min(16384,height+motionRows(used))
+      const length=width*rows*4
+      if(!field.data.byteOffset&&field.data.buffer.byteLength===length*4){
+        packed=new Float32Array(field.data.buffer)
+      }else{
+        packed=new Float32Array(length)
+        packed.set(field.data)
+      }
       if(dynamic)packed.set(dynamic.data,field.data.length)
       // Keep a single CPU backing store for the immutable page and the
       // restoration copy. A moving upload never overwrites its prefix.
@@ -129,7 +134,7 @@ export function renderBinding(scene:T.Scene,physics:Physics,renderer:T.WebGLRend
     }
     if(!mobile)neighbours.clear()
     const next=scope(id,'index',()=>mobile?pack(sources,physics,obstacles,optics,neighbours,buffers):
-      pack(sources,physics,undefined,optics,undefined,undefined,focus))
+      pack(sources,physics,undefined,optics,undefined,undefined,focus,dynamic?.height))
     const target=mobile?moving:points
     requireLight(next.baseHeight+((mobile?field:dynamic)?.baseHeight??0)<=16384)
     return ()=>{

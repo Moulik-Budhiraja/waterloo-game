@@ -14,7 +14,7 @@ function random(){
 const lamp=(id,position,overrides={})=>source('motion',{id:String(id),key:'lamp/'+id,position,kind:'point',
   level:0,world:'waterloo',inferred:true,rangeM:9,candela:45,kelvin:4300,evidence:{test:'light'},...overrides},1)
 
-test('dense lighting cells preserve every lit sample and every lens tie in source order',()=>{
+for(const span of [4,2])test(`dense lighting cells preserve every lit sample and lens tie across ${span} columns`,()=>{
   const rng=random(),left=-717,front=250,stride=17,base=6501
   const samples=Array.from({length:220},(_,i)=>{
     const p={x:left-3+23*rng(),y:13*rng()-4,z:front-3+23*rng()}
@@ -23,17 +23,19 @@ test('dense lighting cells preserve every lit sample and every lens tie in sourc
   })
   const bins=new Map([[0,samples.map((_,i)=>i*4)]])
   assert.equal(refine(bins,samples,left,front,1,stride,base,base+1).cells.size,0)
-  const {extra,cells}=refine(bins,samples,left,front,1,stride,base,base+65536)
+  const focus={x:left+(span===2?75:0),z:front}
+  const {extra,cells}=refine(bins,samples,left,front,1,stride,base,base+65536,focus)
   assert.equal(cells.get(0),base)
   const [bottom,levels]=extra
+  assert.equal(extra[2],span)
   let checked=0
   for(let i=0;i<800;i++){
     const x=Math.fround(left+(i%8?stride*rng():stride*(i%3+1)/4))
     const z=Math.fround(front+stride*rng()),y=Math.fround(i%7?20*rng()-6:4)
-    const col=Math.floor((x-left)*4/stride),row=Math.floor((z-front)*4/stride),floor=Math.floor(y/4)-bottom
+    const col=Math.floor((x-left)*span/stride),row=Math.floor((z-front)*span/stride),floor=Math.floor(y/4)-bottom
     assert(floor>=0&&floor<levels)
     for(const day of [true,false]){
-      const at=4*(1+(floor*4+row)*4+col)+(day?2:0),first=(extra[at]-base)*4
+      const at=4*(1+(floor*span+row)*span+col)+(day?2:0),first=(extra[at]-base)*4
       const ids=Array.from(extra.subarray(first,first+extra[at+1]))
       const match=k=>{
         const {s,p}=samples[k/4]
@@ -45,6 +47,19 @@ test('dense lighting cells preserve every lit sample and every lens tie in sourc
     }
   }
   assert(checked>1000&&checked<800*220)
+})
+
+test('the motion upload occupies only the spare rows beyond the fixed lighting page',()=>{
+  const lights=Array.from({length:200},(_,i)=>lamp(i,{x:i%7,y:i%4,z:i%6}))
+  const fixed=pack(lights)
+  for(const height of [0,1,63,64,65,256]){
+    const page=pack(lights,undefined,undefined,undefined,undefined,undefined,undefined,height)
+    assert.deepEqual(page,fixed)
+    const full=new Float32Array(page.data.buffer)
+    assert.equal(full.length,page.data.length+Math.ceil(height/64)*64*1024)
+    full.fill(5,page.data.length)
+    assert.deepEqual(page.data,fixed.data)
+  }
 })
 
 test('angular light index keeps every reachable slab and capsule, including vertical rays and wedge boundaries',()=>{
@@ -111,11 +126,13 @@ test('motion scratch respects uncommitted pages and probes across cell boundarie
   const lights=Array.from({length:120},(_,i)=>lamp(i,{x:160*rng()-80,y:2,z:160*rng()-80},{rangeM:i===0?300:16}))
   const blockers=[{a:[-10,0],b:[20,4],r:.3,base:0,top:3}]
   const prior=pack(lights,undefined,blockers,undefined,undefined,scratch)
-  const bytes=prior.data.slice()
+  const bytes=prior.data.slice(),energy=prior.glows.slice(),ids=prior.ids.slice()
   for(const subset of [lights.slice(0,20),[],lights.slice(-3),lights,lights.slice(4)]){
     const field=pack(subset,undefined,blockers,undefined,undefined,scratch)
     assert.deepEqual(field,pack(subset,undefined,blockers))
     assert.deepEqual(prior.data,bytes)
+    assert.deepEqual(prior.glows,energy)
+    assert.deepEqual(prior.ids,ids)
     scratch.spare=field.data
     host.motion(subset)
     for(const x of [-16.1,-16,-15,0,16,16.01,32,48,60]){
