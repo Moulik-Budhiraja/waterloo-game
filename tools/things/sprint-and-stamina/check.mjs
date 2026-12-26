@@ -8,7 +8,7 @@ import {withViewBuild} from '../../build.mjs'
 import {prime,settle} from '../../../src/things/capture-harness/browser.mjs'
 
 const [, ,milestone,destination]=process.argv
-assert(['1','2'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1 or 2 and an absolute output directory')
+assert(['1','2','3'].includes(milestone)&&destination&&isAbsolute(destination),'Pass 1, 2 or 3 and an absolute output directory')
 const out=resolve(destination)
 assert(!(out+sep).startsWith(resolve('.')+sep),'Output must be outside source')
 mkdirSync(out,{recursive:true})
@@ -100,6 +100,11 @@ await withViewBuild(out,async root=>{
     }
     const sprint=['Shift','w']
     try{
+      if(milestone==='3'){
+        await (await import('./training.mjs')).training({page,out,save,near,reset,sample,down,up,settle,config})
+        assert.deepEqual(errors,[])
+        return
+      }
       if(milestone==='2'){
         await (await import('./shared.mjs')).shared({page,out,save,near,reset,sample,down,up})
         assert.deepEqual(errors,[])

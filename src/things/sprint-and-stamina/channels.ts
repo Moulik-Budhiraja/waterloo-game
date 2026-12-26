@@ -7,7 +7,7 @@ const permissions=new Map([
   ['ledge-hang-and-shimmy','climb:hang climb'],['climb-onto-vehicles','climb:mantle climb'],
   ['carry-heavy-objects','load:heavy'],['wall-scramble','powered:wall-kick scramble'],
   ['melee-punching','combat:punch'],['kicks','kick:kick'],['block-and-dodge','defence:dodge block'],
-  ['break-free','escape:escape'],['food-and-drink-effects','food:portion dip']
+  ['fitness-skills','fitness:practice'],['break-free','escape:escape'],['food-and-drink-effects','food:portion dip']
 ])
 const prices=new Map([['punch',6],['kick',10],['dodge',4],['block',4],['escape',4],['wall-kick',15],['scramble',15]])
 const valid=(n:number)=>Number.isSafeInteger(n)&&n>=0
@@ -15,7 +15,7 @@ const positive=(n:number)=>Number.isFinite(n)&&n>=0
 export class Channels {
   private active=new Map<string,Sample[]>()
   private receipts=new Map<string,number>()
-  private read:()=>{session:number,generation:number,time:number,current:number,gate:boolean}
+  private read:()=>{session:number,generation:number,time:number,current:number,gate:boolean,practiceMetres:number}
   private change:(cost:number,kind:string,token:Token)=>boolean
   constructor(read:Channels['read'],change:Channels['change']){this.read=read;this.change=change}
   clear(){this.active.clear();this.receipts.clear()}
@@ -35,15 +35,15 @@ export class Channels {
     function mass(s:Sample){return s.share??(s.total===undefined?10:s.total/(s.carriers??1))}
     const pay=(kind:string,cost:number,t:Token)=>{
       if(!accepts(t)||!kinds.includes(kind)||t.sequence<=(this.receipts.get(owner)??-1))return {reason:'invalid'}
-      const before=this.read().current
+      const before=this.read()
       if(!this.change(cost,kind,t))return {reason:'inactive'}
       last=t.sequence;this.receipts.set(owner,last)
       if(channel==='powered'){powered=last;generation=t.generation;end=0;queue.length=0}
-      return {amount:before-this.read().current}
+      return {amount:channel==='fitness'?(this.read().practiceMetres-before.practiceMetres)/175:before.current-this.read().current}
     }
     return {release:()=>{if(live())this.active.delete(channel)},quote,
       spend:(kind:string,t:Token)=>quote(kind).eligible?pay(kind,prices.get(kind)!,t):{reason:'denied'},
-      adjust:(kind:string,n:number,t:Token)=>channel==='food'&&Number.isFinite(n)?pay(kind,-n,t):{reason:'invalid'},
+      adjust:(kind:string,n:number,t:Token)=>Number.isFinite(n)&&['food','fitness'].includes(channel)?pay(kind,channel==='fitness'?n:-n,t):{reason:'invalid'},
       sample:(s:Sample)=>{
         const fresh=generation!==this.read().generation
         if(!accepts(s)||!['water','climb','load','powered'].includes(channel)||!kinds.includes(s.mode)||
