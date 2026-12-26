@@ -98,12 +98,24 @@ export function collect(packets:Packet[],centre:Point,radius:number,coarse=false
 // three shared vertex indices, a material index and a source primitive.
 // The source order still breaks ties between coincident panes.
 export const capacity=2048
+export type Extent={x0:number,x1:number,y0:number,y1:number,z0:number,z1:number}
 export type Block=Pick<Packet,'part'|'transmission'|'ground'|'dynamic'|'mask'>&{
-  positions:Float32Array|Float64Array,indices:Uint16Array,materials:Float64Array,
+  extent?:Extent,positions:Float32Array|Float64Array,indices:Uint16Array,materials:Float64Array,
   uv?:Float32Array|Float64Array,scale:number,first:number
 }
 export type PageFaces={blocks:Block[],length:number,ground:number,inferred:string[]}
 
+// Four raster passes share these exact world bounds. A distant or
+// elevated block can often be skipped without opening any of its faces.
+export function extent(v:Float32Array|Float64Array):Extent{
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity
+  for(let i=0;i<v.length;i+=3){
+    x0=Math.min(x0,v[i]);x1=Math.max(x1,v[i])
+    y0=Math.min(y0,v[i+1]);y1=Math.max(y1,v[i+1])
+    z0=Math.min(z0,v[i+2]);z1=Math.max(z1,v[i+2])
+  }
+  return {x0,x1,y0,y1,z0,z1}
+}
 export function pageBuilder(centre:Point,radius:number,progress?:(stage:string)=>void,history?:ReturnType<typeof overlap>){
   const blocks:Block[]=[],inferred=new Set<string>()
   const indices=new Uint16Array(capacity*5),positions=new Float64Array(capacity*9)
@@ -117,7 +129,7 @@ export function pageBuilder(centre:Point,radius:number,progress?:(stage:string)=
     // Store 32-bit values only where the original bits survive a round trip.
     const xyz=positions.subarray(0,3*vertices)
     const tex=uv&&texels.subarray(0,2*vertices)
-    blocks.push({part,transmission,dynamic,ground:terrain,mask:uv&&packet.mask,first,
+    blocks.push({extent:extent(xyz),part,transmission,dynamic,ground:terrain,mask:uv&&packet.mask,first,
       positions:compact?new Float32Array(xyz):xyz.slice(),indices:indices.slice(0,5*size),
       materials:materials.slice(0,4*palette),scale:uv?.scale??1,
       uv:tex&&(uv?.data instanceof Float32Array?new Float32Array(tex):tex.slice())})
@@ -195,13 +207,13 @@ export function cursor(){
     return face
   }
 }
-export function eachFace(faces:PageFaces|Face[],visit:(face:Face)=>void,terrain?:boolean){
+export function eachFace(faces:PageFaces|Face[],visit:(face:Face)=>void,terrain?:boolean,skip?:(block:Block)=>boolean){
   if(Array.isArray(faces)){
     for(const face of faces)if(terrain===undefined||!!face.terrain===terrain)visit(face)
   }else{
     const read=cursor()
     for(const block of faces.blocks){
-      if(terrain!==undefined&&block.ground!==terrain)continue
+      if(terrain!==undefined&&block.ground!==terrain||skip?.(block))continue
       for(let i=0;i<block.indices.length;i+=5)visit(read(block,i))
     }
   }

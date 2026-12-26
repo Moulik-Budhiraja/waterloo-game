@@ -25,8 +25,6 @@ function floorImage(faces:PageFaces,floor:Float32Array,x:number,z:number){
     if(Math.abs(det)<1e-10)return
     // Resolve the exact plane at each ray origin. Rounding to a height
     // texel can start every ray beneath the surface on an incline.
-    tri.set(a,b,c).getNormal(n)
-    if(n.y<0)n.negate()
     const z1=Math.min(cells-1,Math.floor((Math.max(a.z,b.z,c.z)-z)/step))
     const x1=Math.min(cells-1,Math.floor((Math.max(a.x,b.x,c.x)-x)/step))
     for(let j=Math.max(0,Math.floor((Math.min(a.z,b.z,c.z)-z)/step));j<=z1;j++){
@@ -35,7 +33,11 @@ function floorImage(faces:PageFaces,floor:Float32Array,x:number,z:number){
         const s=(dx*vz-dz*vx)/det,t=(ux*dz-uz*dx)/det
         if(s<0||t<0||s+t>1.0000001)continue
         const k=4*(j*cells+i),y=a.y+s*(b.y-a.y)+t*(c.y-a.y)
-        if(!anchors[k+2]||y>anchors[k]){anchors[k]=y;n.toArray(anchors,k+1)}
+        if(!anchors[k+2]||y>anchors[k]){
+          tri.set(a,b,c).getNormal(n)
+          if(n.y<0)n.negate()
+          anchors[k]=y;n.toArray(anchors,k+1)
+        }
       }
     }
     const end=far(Math.max(a.x,b.x,c.x)-x),bottom=far(Math.max(a.z,b.z,c.z)-z)
@@ -51,13 +53,20 @@ function floorImage(faces:PageFaces,floor:Float32Array,x:number,z:number){
         }
       }
     }
-  },true)
+  },true,({extent:e})=>!!e&&(e.x1<x||e.z1<z||e.x0-x>=span||e.z0-z>=span))
   // Extend only the floor reference across clipped building footprints.
   // This avoids interpolation against a sentinel at the facade. The
   // original triangles and their holes are retained for ray intersections.
-  for(let pass=0;pass<4;pass++){
-    for(let i=2*(width+1);i<floor.length-2*(width+1);i+=2)if(!Number.isFinite(floor[i]))
+  // Once a texel is finite it never changes in a later pass. Keep
+  // scanning the unresolved interval in the original raster order.
+  let left=2*(width+1),end=floor.length-left
+  for(let pass=0;pass<4&&left<end;pass++){
+    let first=end,last=0
+    for(let i=left;i<end;i+=2)if(!Number.isFinite(floor[i])){
       floor[i]=Math.max(floor[i-2*width],floor[i+2*width],floor[i-2],floor[i+2])
+      if(!Number.isFinite(floor[i])){first=Math.min(first,i);last=i+2}
+    }
+    left=first;end=last
   }
   for(let j=0;j<cells;j++)for(let i=0;i<cells;i++){
     const k=4*(j*cells+i)
@@ -118,8 +127,9 @@ function distances(faces:PageFaces,floor:Float32Array,x:number,z:number,progress
   eachFace(faces,({a,b,c,transmission,covered})=>{
     if(++count%60000===0)progress('blocker'+count)
     if(transmission||covered)return
-    const left=near(Math.min(a.x,b.x,c.x)-x-.24),right=far(Math.max(a.x,b.x,c.x)-x+.24)
-    const top=near(Math.min(a.z,b.z,c.z)-z-.24),bottom=far(Math.max(a.z,b.z,c.z)-z+.24)
+    const west=Math.min(a.x,b.x,c.x),east=Math.max(a.x,b.x,c.x),north=Math.min(a.z,b.z,c.z),south=Math.max(a.z,b.z,c.z)
+    const left=near(west-x-.24),right=far(east-x+.24)
+    const top=near(north-z-.24),bottom=far(south-z+.24)
     if(right<left||bottom<top)return
     const lo=Math.min(a.y,b.y,c.y),hi=Math.max(a.y,b.y,c.y)
     if(lo>high+.24||hi<low+.002)return
@@ -137,14 +147,21 @@ function distances(faces:PageFaces,floor:Float32Array,x:number,z:number,progress
     if(Math.abs(n.y)>.97&&((right-left)*(bottom-top)>256))return
     ab.subVectors(b,a);ac.subVectors(c,a);bc.subVectors(c,b)
     const horizontal=Math.abs(n.y)>.9
+    // Both the box and plane distances are lower bounds. Include the
+    // residual of each corner on the computed plane and leave skinny
+    // triangles to the original closest-point test.
+    const scale=ab.lengthSq()*ac.lengthSq(),dot=ab.dot(ac)
+    const slack=scale-dot*dot>scale*1e-9?1e-7:Infinity
+    const error=slack+Math.max(Math.abs(ab.dot(n)),Math.abs(ac.dot(n)))
+    const clip=Math.abs(n.x)>.01,margin=clip ? .24/Math.abs(n.x):0
+    const rise=clip?(high-low)*n.y/n.x:0,offset=(low-a.y)*n.y
     for(let j=top;j<=bottom;j++){
-      const pz=z+at(j)
+      const pz=z+at(j),dz0=Math.max(0,north-pz,pz-south),planeZ=(pz-a.z)*n.z
       // Clip long diagonal facades to the strip within 24 cm of
       // their plane before invoking the full closest-point query.
       let begin=left,end=right
-      if(Math.abs(n.x)>.01){
-        const u=a.x-x-((pz-a.z)*n.z+(low-a.y)*n.y)/n.x
-        const v=u-(high-low)*n.y/n.x,margin=.24/Math.abs(n.x)
+      if(clip){
+        const u=a.x-x-(planeZ+offset)/n.x,v=u-rise
         begin=Math.max(left,near(Math.min(u,v)-margin))
         end=Math.min(right,far(Math.max(u,v)+margin))
       }
@@ -152,13 +169,25 @@ function distances(faces:PageFaces,floor:Float32Array,x:number,z:number,progress
         const k=2*(j*width+i),y=floor[k],gap=floor[k+1]
         if(lo>y+gap||hi<y+.002)continue
         const px=x+at(i)
+        const dx0=Math.max(0,west-px,px-east),dy0=Math.max(0,lo-y,y-hi)
+        if(dx0*dx0+dy0*dy0+dz0*dz0>gap*gap+slack)continue
+        if(Math.abs((px-a.x)*n.x+(y-a.y)*n.y+planeZ)>gap+error)continue
         closest(a,b,c,ab,ac,bc,px,y,pz,q)
         if(q.y<y+.002&&horizontal)continue
         const dx=px-q.x,dy=y-q.y,dz=pz-q.z,d=dx*dx+dy*dy+dz*dz
         if(d<gap*gap)floor[k+1]=Math.sqrt(d)
       }
     }
-  },false)
+  },false,block=>{
+    const e=block.extent
+    const outside=e&&(e.y0>high+.24||e.y1<low+.002||e.x1-x<-.24||e.x0-x-.24>=span||e.z1-z<-.24||e.z0-z-.24>=span)
+    if(!block.transmission&&!block.mask&&!outside)return false
+    const before=count
+    count+=block.indices.length/5
+    const mark=Math.floor(count/60000)*60000
+    if(mark>before)progress('blocker'+mark)
+    return true
+  })
   ranges.fill(0)
 }
 

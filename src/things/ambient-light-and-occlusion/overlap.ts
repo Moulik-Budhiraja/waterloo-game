@@ -1,7 +1,7 @@
 import {Vector3} from 'three'
 import {cells,span} from './atlas.ts'
 import type {Point} from './index.ts'
-import type {PageFaces} from './triangles.ts'
+import {extent,type PageFaces} from './triangles.ts'
 import type {Packet} from './scene.ts'
 
 type Part={revision:number[],x0:number,x1:number,y0:number,y1:number,z0:number,z1:number}
@@ -59,13 +59,11 @@ export function overlap(centre:Point,old?:Saved){
   function finish(faces:PageFaces){
     if(!valid)return
     for(const block of faces.blocks){
-      const p=parts.get(block.part),v=block.positions
+      const p=parts.get(block.part),v=block.extent??extent(block.positions)
       if(!p){valid=false;return}
-      for(let i=0;i<v.length;i+=3){
-        p.x0=Math.min(p.x0,v[i]);p.x1=Math.max(p.x1,v[i])
-        p.y0=Math.min(p.y0,v[i+1]);p.y1=Math.max(p.y1,v[i+1])
-        p.z0=Math.min(p.z0,v[i+2]);p.z1=Math.max(p.z1,v[i+2])
-      }
+      p.x0=Math.min(p.x0,v.x0);p.x1=Math.max(p.x1,v.x1)
+      p.y0=Math.min(p.y0,v.y0);p.y1=Math.max(p.y1,v.y1)
+      p.z0=Math.min(p.z0,v.z0);p.z1=Math.max(p.z1,v.z1)
       if(!Number.isFinite(p.x0+p.x1+p.y0+p.y1+p.z0+p.z1)){valid=false;return}
     }
     if(!old)return
