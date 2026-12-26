@@ -307,6 +307,7 @@ export class Solver {
   private groups(bodies:Body[],pairs:Pair[]){
     const graph=new Map<Body,Set<Body>>(),anchors=new Set<Body>()
     const supports=new Map<Body,Support>()
+    let drag:Map<object,number>|undefined
     for(const b of bodies)if(b.wheelGrounded)anchors.add(b)
     const link=(a:Body,b:Body)=>{
       if(!a.im||!b.im)return
@@ -332,7 +333,22 @@ export class Solver {
       if(vertical&&(!a.rig||a.rig!==b.rig)){
         const down=s.n.y<0,body=down?a:b,below=down?b:a
         if(body.mobile){
-          if(!below.mobile&&!below.moving)anchors.add(body)
+          if(!below.mobile&&!below.moving){
+            anchors.add(body)
+            const rig=body.rig
+            if(rig&&this.passive.has(rig)){
+              // Use the evaluated surface pair, including live overrides.
+              // A free slide cannot be damped away as joint jitter.
+              const a=x.material,b=y.material
+              const mu=this.surfaces.get(surfaceKey(a,b))?.friction??
+                Math.sqrt(this.materials.get(a)!.friction*this.materials.get(b)!.friction)
+              const limit=Math.min(6,9.81*mu*Math.abs(s.n.y))
+              if(limit>0){
+                drag??=new Map()
+                drag.set(rig,Math.max(drag.get(rig)??0,limit))
+              }
+            }
+          }
           if((supports.get(body)?.normal[1]??-1)<Math.abs(s.n.y)){
             const normal=down?reversed.copy(s.n).negate():s.n
             point=manifold(p,s)[0].point
@@ -392,21 +408,21 @@ export class Solver {
     // joint corrections can still rock a light hand enough to keep the
     // whole island awake. Apply bounded drag only on stationary ground.
     // Leave the ordinary 60 quiet steps and wake checks below intact.
-    resting.clear()
-    for(const b of anchors)if(b.rig&&this.passive.has(b.rig))resting.add(b.rig)
-    if(resting.size){
+    if(drag){
       for(const {a,b} of pairs)if(a.rig!==b.rig){
-        if(a.rig&&(b.mobile||b.drive))resting.delete(a.rig)
-        if(b.rig&&(a.mobile||a.drive))resting.delete(b.rig)
+        if(a.rig&&(b.mobile||b.drive))drag.delete(a.rig)
+        if(b.rig&&(a.mobile||a.drive))drag.delete(b.rig)
       }
-      for(const b of bodies)if(b.rig&&resting.has(b.rig)&&(
+      for(const b of bodies)if(b.rig&&drag.has(b.rig)&&(
         b.v.lengthSq()>.15*.15||b.w.lengthSq()>1||b.drive||this.commanded.has(b)||
-        supports.has(b)&&!anchors.has(b)))resting.delete(b.rig)
-      for(const b of bodies)if(b.mode==='awake'&&b.rig&&resting.has(b.rig)){
+        supports.has(b)&&!anchors.has(b)))drag.delete(b.rig)
+      for(const b of bodies)if(b.mode==='awake'&&b.rig){
+        const limit=drag.get(b.rig)
+        if(!limit)continue
         const speed=b.v.length(),spin=b.w.length()
-        // 6 m/s² of friction at a 5 cm contact radius.
-        if(speed)b.v.multiplyScalar(Math.max(0,1-6*dt/speed))
-        if(spin)b.setSpin(b.w.clone().multiplyScalar(Math.max(0,1-120*dt/spin)))
+        // Apply the same limit at a 5 cm contact radius.
+        if(speed)b.v.multiplyScalar(Math.max(0,1-limit*dt/speed))
+        if(spin)b.setSpin(b.w.clone().multiplyScalar(Math.max(0,1-limit*dt/(.05*spin))))
       }
     }
     const visited=new Set<Body>()

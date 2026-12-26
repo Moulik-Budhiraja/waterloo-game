@@ -307,3 +307,28 @@ test('A descending driven door cannot pinch the last supported crawl space',asyn
   advance(1.15)
   assert(!falls.player)
 })
+
+test('passive joints cannot stop a skeleton sliding on frictionless ground',()=>{
+  for(const override of [false,true]){
+    const s=new PhysicsService()
+    try{
+      if(override)assert.ok(s.surface('flesh','hard',()=>({friction:0,restitution:0})).ok)
+      else assert.ok(s.material('slick',{friction:0,restitution:0}).ok)
+      assert.ok(s.registerBody({id:'plate',owner:'test',mode:'static',material:override?'hard':'slick',position:[0,-.1,0],
+        parts:[{id:'floor',shape:{kind:'box',half:[10,.1,10]}}]}).ok)
+      const hip=s.registerBody({id:'hip',owner:'rig/Hips',resistance:0,position:[0,.2,0],velocity:[.04,0,0],
+        material:'flesh',parts:[{id:'hip',shape:{kind:'sphere',radius:.2}}]})
+      assert.ok(hip.ok,hip.reason)
+      const body=s.space.bodies.registered(hip.handle)
+      body.rig={}
+      s.solver.passive.add(body.rig)
+      for(let i=0;i<75;i++){
+        s.advance(dt)
+        near(body.v.x,.04,1e-10)
+        assert.equal(body.mode,'awake')
+      }
+      assert.equal(body.support.body.id,'plate')
+      near(body.p.x,.04*75*dt)
+    }finally{s.dispose()}
+  }
+})
