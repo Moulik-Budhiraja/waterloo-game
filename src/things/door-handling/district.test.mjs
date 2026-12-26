@@ -6,6 +6,25 @@ import {fixture} from './district-fixture.mjs'
 import {Stager} from './stage.ts'
 import {Bounds} from '../../physics.ts'
 import {publish} from './collision.ts'
+import {Architecture} from '../../buildings.ts'
+import {shell} from './mounts.ts'
+
+test('closed panels retain exactly the same transform through a handoff and after a swing',()=>{
+  for(const options of [{single:true},{single:true,rightHinge:true},{},{leftSwingWidth:1.24},{sliding:true}]){
+    const {layout,item,panel,close}=fixture({center:[270.57,-239.73],yaw:.507433,width:1.896,open:.125,...options})
+    try{
+      for(const part of panel.parts)part.rotation.y=panel.yaw
+      Architecture.prototype.moveDoor.call({},panel,item,{x:0,y:0,z:0},1,false)
+      const pose=()=>panel.parts.map(part=>{part.updateMatrix();return part.matrix.toArray()})
+      const closed=pose(),mount=shell(layout,item,panel)
+      for(const q of [0,.7,0]){
+        mount.leaves.forEach((leaf,i)=>{leaf.q=q;mount.draw(leaf,i)})
+        if(q)assert.notDeepEqual(pose(),closed)
+        else assert.deepEqual(pose(),closed)
+      }
+    }finally{close()}
+  }
+})
 
 test('a right-hung single stays seated at proximity, refuses a closed policy, rotates from its jamb and freezes a closer over unload',()=>{
   const f=fixture({single:true,rightHinge:true,width:.9})
