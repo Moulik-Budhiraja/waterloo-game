@@ -1,5 +1,5 @@
 import {Matrix4} from 'three'
-import {Bounds} from '../../physics.ts'
+import {Bounds,type Barrier} from '../../physics.ts'
 import type {Car,Mark} from '../../stalls.ts'
 import type {Motors} from '../../motors.ts'
 import type {Traffic} from '../../traffic.ts'
@@ -22,41 +22,71 @@ import type {WorldStreaming} from './index.ts'
 type Walk={path:Stroll,dog?:{chance:number,scale:number,lead:number}}
 type RecordRow={id:string,row:number,value:{id:number,file:string}|Tree|Walk|Resident|Assembly|Mark|{id:number}|Parked,offset?:number}
 type Parked=Omit<Car,'matrix'|'parking'>&{matrix:number[],key?:string}
-type Member={refs:number,row:RecordRow,release?:()=>void}
-function index<T>(grid:Grid<T>,item:T,box:Rect,pad:number,order:(t:T)=>number){
+type Member={id:string,refs:number,row?:RecordRow,release?:()=>void}
+function remove<T>(grid:Grid<T>,key:number,item:T){
+  const list=grid.cells.get(key)
+  if(!list)return
+  const i=list.indexOf(item)
+  if(i>=0)list.splice(i,1)
+  if(!list.length)grid.cells.delete(key)
+}
+// Walks and road segments have a single writer. Insert after any ties,
+// just like a stable sort, without sorting every resident again.
+function placeLast<T>(list:T[],order:(t:T)=>number){
+  const last=list.length-1
+  if(last<1)return
+  const item=list[last],rank=order(item)
+  if(order(list[last-1])<=rank)return
+  let lo=0,hi=last-1
+  while(lo<hi){
+    const mid=(lo+hi)>>>1
+    if(order(list[mid])<=rank)lo=mid+1
+    else hi=mid
+  }
+  list.copyWithin(lo+1,lo,last)
+  list[lo]=item
+}
+function compareBy<T>(order:(t:T)=>number){return (a:T,b:T)=>order(a)-order(b)}
+function index<T>(grid:Grid<T>,item:T,box:Rect,pad:number,order:(t:T)=>number,ordered=false){
   grid.addBox(item,box,pad)
-  const keys:number[]=[]
-  for(let i=Math.floor((box[0]-pad)/grid.size);i<=Math.floor((box[2]+pad)/grid.size);i++)
-    for(let j=Math.floor((box[1]-pad)/grid.size);j<=Math.floor((box[3]+pad)/grid.size);j++){
-      const k=i*16384+j
-      keys.push(k)
-      grid.cells.get(k)!.sort((a,b)=>order(a)-order(b))
+  const left=Math.floor((box[0]-pad)/grid.size),right=Math.floor((box[2]+pad)/grid.size)
+  const top=Math.floor((box[1]-pad)/grid.size),bottom=Math.floor((box[3]+pad)/grid.size)
+  const compare=ordered?undefined:compareBy(order)
+  for(let i=left;i<=right;i++)
+    for(let j=top;j<=bottom;j++){
+      const list=grid.cells.get(i*16384+j)!
+      if(ordered)placeLast(list,order)
+      else if(list.length>1)list.sort(compare)
     }
   return ()=>{
-    for(const k of keys){
-      const list=grid.cells.get(k)!
-      const i=list.indexOf(item)
-      if(i>=0)list.splice(i,1)
-      if(!list.length)grid.cells.delete(k)
-    }
+    for(let i=left;i<=right;i++)for(let j=top;j<=bottom;j++)remove(grid,i*16384+j,item)
   }
 }
-function walls(target:Bounds,source:Bounds){
+// Transfer the private grid's lists into empty cells. Keep the original
+// memberships separately because a car can move or replace its walls.
+function publishWalls(target:Bounds,source:Bounds){
+  let count=0
+  for(const items of source.grid.cells.values())count+=items.length
+  if(!count)return
+  const refs=new Array<number|Barrier>(count*2)
+  let i=0
   for(const [k,items] of source.grid.cells){
-    const list=target.grid.cells.get(k)??[]
-    list.push(...items);target.grid.cells.set(k,list)
-  }
-  return ()=>{
-    for(const [k,items] of source.grid.cells){
-      const list=target.grid.cells.get(k)
-      if(!list)continue
-      for(const wall of items){
-        const i=list.indexOf(wall)
-        if(i>=0)list.splice(i,1)
-      }
-      if(!list.length)target.grid.cells.delete(k)
+    const list=target.grid.cells.get(k)
+    if(list)list.push(...items)
+    else target.grid.cells.set(k,items)
+    for(const item of items){
+      refs[i++]=k
+      refs[i++]=item
     }
   }
+  return refs
+}
+function dropWalls(target:Bounds,refs:ReturnType<typeof publishWalls>){
+  if(refs)for(let i=0;i<refs.length;i+=2)remove(target.grid,refs[i] as number,refs[i+1] as Barrier)
+}
+function walls(target:Bounds,source:Bounds){
+  const refs=publishWalls(target,source)
+  return ()=>dropWalls(target,refs)
 }
 export class LocalScene {
   readonly town:Town&{riderStart:number,routeLimit:number}
@@ -133,7 +163,10 @@ export class LocalScene {
       bed.publish();this.rails.set(k,bed)
     }
     this.crowd=crowd;this.woods=woods
-    for(const member of this.members.values())member.release??=this.attach(member.row)
+    for(const member of this.members.values())if(member.row){
+      member.release=this.attach(member.row)
+      if(member.release)member.row=undefined
+    }
   }
   private attach({id,row,value,offset}:RecordRow){
     if(id.startsWith('assembly:')){
@@ -147,7 +180,7 @@ export class LocalScene {
     if(id.startsWith('roadSegment:')){
       const {lane,i}=value as unknown as {lane:number,i:number}
       const road=this.traffic!.lanes[lane]
-      return index(this.traffic!.routes,{lane:road,i},bounds(road.line.p.slice(i,i+2)),1.45,q=>q.lane.index*1000000+q.i)
+      return index(this.traffic!.routes,{lane:road,i},bounds(road.line.p.slice(i,i+2)),1.45,q=>q.lane.index*1000000+q.i,true)
     }
     if(id.startsWith('blocks:')){
       const block=value as Block,plan=site.plan
@@ -169,16 +202,17 @@ export class LocalScene {
       }
       const temp=Object.assign(Object.create(phy),{raisedParking:false,walls:new Bounds(),headers:new Bounds(),outdoor:new Bounds()})
       temp.shells([l])
-      if(temp.raisedParking)phy.raisedParking=true
+      const raised=temp.raisedParking
+      if(raised)phy.raisedParking=true
       const drop=[...release,index(site.plan.sceneBlocks!,l,bounds(l.b.p),1,l=>this.blockOrder.get(l)!),walls(phy.walls,temp.walls),walls(phy.headers,temp.headers),walls(phy.outdoor,temp.outdoor)]
-      return ()=>{drop.forEach(f=>f());if(temp.raisedParking)phy.raisedParking=false}
+      return ()=>{drop.forEach(f=>f());if(raised)phy.raisedParking=false}
     }
     if(id.startsWith('trees:')){
       const tree=value as Tree,[x,z,h]=tree,b=new Bounds()
       if(!cleared(x,z)&&!site.plan.nearEntrance(x,z,.55))b.circle(x,z,trunkRadius(tree),site.plan.terrain.at(x,z)-1,h,true).slender=young(tree)
-      const free=this.woods!.attach(tree,offset!,row),drop=walls(phy.outdoor,b)
+      const outdoor=phy.outdoor,free=this.woods!.attach(tree,offset!,row),refs=publishWalls(outdoor,b)
       site.plan.data.trees.push(tree)
-      return ()=>{site.plan.data.trees.splice(site.plan.data.trees.indexOf(tree),1);drop();free()}
+      return ()=>{site.plan.data.trees.splice(site.plan.data.trees.indexOf(tree),1);dropWalls(outdoor,refs);free()}
     }
     if(id.startsWith('parked:')){
       if(this.moved.has(id))return
@@ -189,12 +223,12 @@ export class LocalScene {
       const car:Car={x,y,z,a,body,coat,matrix:new Matrix4().fromArray(matrix),parking:key?{key,half,len,top,walls:sides}:undefined}
       this.carOrder.set(car,row)
       const map=this.motors!.map
-      const detach=index(map,car,[x,z,x,z],0,c=>this.carOrder.get(c)??Infinity),drop=walls(phy.outdoor,b)
+      const outdoor=phy.outdoor,detach=index(map,car,[x,z,x,z],0,c=>this.carOrder.get(c)??Infinity),refs=publishWalls(outdoor,b)
       site.cars.push(car)
       return ()=>{
         site.cars.splice(site.cars.indexOf(car),1)
         if(car.parking&&car.parking.walls!==sides||!map.at(x,z)?.includes(car)){this.moved.add(id);return}
-        detach();drop()
+        detach();dropWalls(outdoor,refs)
       }
     }
     if(id.startsWith('streetSpan:')){
@@ -228,8 +262,8 @@ export class LocalScene {
     this.order.set(path,row)
     const order=(p:Stroll)=>this.order.get(p)!
     c.walks.paths.push(path)
-    c.walks.paths.sort((a,b)=>order(a)-order(b))
-    const drop=index(c.walks.grid,path,bounds(path.path),112,order)
+    placeLast(c.walks.paths,order)
+    const drop=index(c.walks.grid,path,bounds(path.path),112,order,true)
     if(dog)c.dogs.routes.set(path,dog)
     return ()=>{
       if(path.time!==initial)this.delays.set(path.tag,path.time)
@@ -268,7 +302,7 @@ export class LocalScene {
         data.set(page,records)
         if(!signal.aborted){
           this.staged.set(page.key,page)
-          this.pendingRows.set(page,records)
+          this.pendingRows.set(page,records.filter(r=>/^(blocks|trees|parked):/.test(r.id)))
           local.onCleanup(()=>{if(this.staged.get(page.key)===page)this.staged.delete(page.key);this.pendingRows.delete(page)})
         }
         local.onCleanup(()=>data.delete(page))
@@ -291,11 +325,18 @@ export class LocalScene {
         if(ready.length)await this.hold?.('light',page.key,signal)
       }
       if(layer==='people')data.delete(page)
+      // A page only needs the shared members after publication. Drop the
+      // decoded records, including duplicate payloads from neighbouring pages.
       const held:Member[]=[]
+      let attached=0
       const release=()=>{
-        for(const member of held.splice(0).reverse())if(!--member.refs){
-          this.members.delete(member.row.id)
-          member.release?.()
+        while(attached){
+          const member=held[--attached]
+          if(!--member.refs){
+            this.members.delete(member.id)
+            member.release?.()
+            member.release=member.row=undefined
+          }
         }
       }
       return {publish:()=>{
@@ -306,12 +347,14 @@ export class LocalScene {
         for(const row of rows){
           let m=this.members.get(row.id)
           if(!m){
-            m={refs:0,row,release:this.attach(row)}
+            const release=this.attach(row)
+            m={refs:0,id:row.id,row:release?undefined:row,release}
             this.members.set(row.id,m)
           }
-          m.refs++;held.push(m)
+          m.refs++;held[attached++]=m
         }
-      },rollback:release,dispose:release,snapshot:()=>rows.map(r=>(page.namespace??"")+r.id)}
+        rows.length=0
+      },rollback:release,dispose:release,snapshot:()=>(rows.length?rows:held).map(r=>(page.namespace??"")+r.id)}
     }})
   }
 }
