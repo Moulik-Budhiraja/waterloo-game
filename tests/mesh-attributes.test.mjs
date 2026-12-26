@@ -12,17 +12,17 @@ import {sockets} from '../src/things/night-light-rendering/surfaces.ts'
 // Use Three's upload, version and disposal paths. Copy at the GL boundary
 // so a subsequent CPU write cannot change the evidence of an earlier draw.
 function renderer(){
-  const uploads=[],edits=[],live=new Set()
+  const uploads=[],backing=[],edits=[],live=new Set()
   const gl={
     createBuffer(){const b={};live.add(b);return b},
     deleteBuffer(b){assert(live.delete(b))},bindBuffer(_,b){assert(live.has(b))},
-    bufferData(_,data){uploads.push(data.slice())},
+    bufferData(_,data){uploads.push(data.slice());backing.push(data.buffer)},
     bufferSubData(_,offset,data,start=0,count=data.length){edits.push([offset,data.slice(start,start+count)])}
   }
   const buffers=WebGLAttributes(gl)
   const geometries=WebGLGeometries(gl,buffers,{memory:{geometries:0}},{releaseStatesOfGeometry(){}})
   const draw=mesh=>geometries.update(geometries.get(mesh,mesh.geometry))
-  return {uploads,edits,live,draw,upload:a=>buffers.update(a)}
+  return {uploads,backing,edits,live,draw,upload:a=>buffers.update(a)}
 }
 
 function station(){
@@ -36,6 +36,10 @@ test('the Shops forecourt keeps exact lighting, picking, collision and uploads a
   const m=station(),mesh=m.mesh(new T.MeshLambertMaterial()),g=mesh.geometry
   const {position,normal,color,uv}=g.attributes
   const expected=[m.normals,m.colors,m.uvs].map(a=>new Float32Array(a))
+  const initial=[normal,color,uv].map(readBatchAttribute)
+  for(const [i,{ids,data}] of initial.entries()){
+    assert(ids.byteLength+data.byteLength<expected[i].byteLength/3)
+  }
   const inspect=()=>{
     const ray=new T.Raycaster(new T.Vector3(0,12,11),new T.Vector3(0,-1,0))
     const hits=ray.intersectObject(mesh).map(({point,normal,uv})=>[point,normal,uv])
@@ -48,13 +52,19 @@ test('the Shops forecourt keeps exact lighting, picking, collision and uploads a
   const r=renderer()
   r.draw(mesh)
   assert.deepEqual(r.uploads.slice(1,4),expected)
+  assert.equal(r.backing[1],r.backing[2])
+  if(ArrayBuffer.prototype.transfer){
+    assert.equal(r.backing[2].byteLength,0)
+    assert.equal(r.backing[3].byteLength,0)
+  }
   for(let i=0;i<60;i++)r.draw(mesh)
   assert.equal(r.uploads.length,5)
   assert.deepEqual(r.edits,[])
   assert.deepEqual(inspect(),before)
   for(const [i,a] of [normal,color,uv].entries()){
     const {data,ids}=readBatchAttribute(a)
-    assert(ids.byteLength+data.byteLength<expected[i].byteLength/3)
+    assert.equal(data,initial[i].data)
+    assert.equal(ids,initial[i].ids)
     for(let v=0;v<a.count;v++)for(let d=0;d<4;d++){
       const scalar=expected[i][v*a.itemSize+d]
       assert.equal(a.getComponent(v,d),scalar)
@@ -102,6 +112,41 @@ test('palette widths, signed zeros, NaN payloads and dense fallback preserve the
 })
 
 const values=Float32Array.from({length:8192},(_,i)=>i%14-6.5)
+test('a raw read before upload pins the exact array even while another mesh reuses staging',()=>{
+  const r=renderer(),first=batchAttribute(values,2)
+  const alias=first.array
+  alias[11]=31
+  assert.equal(first.getY(5),31)
+  const other=station().mesh(new T.MeshLambertMaterial())
+  r.draw(other)
+  r.upload(first)
+  assert.equal(r.backing.at(-1),alias.buffer)
+  assert.equal(r.uploads.at(-1)[11],31)
+  assert.equal(first.array,alias)
+  other.geometry.dispose();other.material.dispose()
+})
+
+test('large views publish independent bytes with or without native buffer transfer',()=>{
+  const descriptor=Object.getOwnPropertyDescriptor(ArrayBuffer.prototype,'transfer')
+  try{
+    if(descriptor)Object.defineProperty(ArrayBuffer.prototype,'transfer',{...descriptor,value:undefined})
+    const r=renderer(),count=131073
+    const source=Float32Array.from({length:3*count+4},(_,i)=>i%899)
+    const input=source.subarray(4),expected=input.slice()
+    const a=batchAttribute(input,3)
+    source.fill(0)
+    const b=batchAttribute(new Float64Array(expected).fill(-1),3)
+    r.upload(a);r.upload(b)
+    assert.notEqual(r.backing[0],r.backing[1])
+    assert.deepEqual(r.uploads[0],expected)
+    assert.equal(r.uploads[1][0],-1)
+    assert.deepEqual(a.array,expected)
+    assert.equal(b.getZ(count-1),-1)
+  }finally{
+    if(descriptor)Object.defineProperty(ArrayBuffer.prototype,'transfer',descriptor)
+  }
+})
+
 test('direct references stay writable and dynamic or externally managed arrays stay dense',()=>{
   const r=renderer(),a=batchAttribute(values,2),alias=a.array
   r.upload(a)
