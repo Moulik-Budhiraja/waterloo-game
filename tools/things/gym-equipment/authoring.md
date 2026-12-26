@@ -1,5 +1,19 @@
 # Gym station models
 
+## Board status
+
+As of 26 December 2026, `build-gym-equipment-m1` is Blocked and needs a maintainer to reopen it. Contributors cannot claim it until then.
+
+Reuse the eight GLBs in `public/assets/things/gym-equipment/` instead of remodelling them. They do not complete the milestone. The kettlebell, mat and punching bag are not on `main`.
+
+The previous worker reported 11 GLBs and working station interactions in `gym-equipment-repair.tar.gz`, stored beside that run's source. Recover it before starting and compare its models with these. Its report lists full contact and collision checks, an animated resident competing for equipment, belt and cable motion, sound, wear, damage and save coverage as unfinished.
+
+Save the board notes and both demo images before reopening because the reset clears them. A maintainer can then run:
+
+```sh
+echo "Reuse the 8 GLBs on main. Recover gym-equipment-repair.tar.gz. See the board status in tools/things/gym-equipment/authoring.md for remaining work." | npm run -s world -- review build-gym-equipment-m1 Pending
+```
+
 These are local rest-pose assets, not a replacement for the live room builders in `src/fitness.ts`. Rebuild and check all eight from the repository root:
 
 ```sh
