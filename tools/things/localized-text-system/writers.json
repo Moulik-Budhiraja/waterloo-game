@@ -285,6 +285,7 @@
     "src/things/settings-menu/screen.ts | title | list.ariaLabel=title",
     "src/things/settings-menu/thing.ts | label | literal('English','en-CA')",
     "src/things/settings-menu/thing.ts | label | literal('Français','fr-CA')",
+    "src/things/smoking-and-vaping/perform.ts | bindLines | original(line)",
     "src/things/subtitles-and-captions/band.ts | present | Object.freeze({title,revision:++revision})",
     "src/things/subtitles-and-captions/band.ts | textContent | run.text",
     "src/things/subtitles-and-captions/menu.ts | aria-valuetext | text.format('percent',s.subtitle)",
