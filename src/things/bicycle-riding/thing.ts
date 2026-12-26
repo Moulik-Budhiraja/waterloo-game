@@ -216,7 +216,13 @@ export default {
   if('__take' in window&&['localhost','127.0.0.1'].includes(location.hostname)){
    const qa=probe(c,ctx.people,fleet,seats,()=>hosts.get(ctx.city)!.site.parking.bikes.size),people=c.people
    probes.set(c,qa)
-   ctx.onCleanup(registerCapture(ctx.id,{observe:qa.read,ready:async()=>{await qa.settled()}}))
+   ctx.onCleanup(registerCapture(ctx.id,{
+    observe(){
+     const state=qa.read()
+     return {...state,sound:{...state.sound,skid:state.sound.skid??null}}
+    },
+    ready:async()=>{await qa.settled()}
+   }))
    ctx.onCleanup(()=>{probes.delete(c);c.people=people;c.landingBlocked=()=>false;c.bike.onSolve=undefined;c.bike.bench=false})
   }
   return {save(){if(!c.bike.air)safe=snapshot(c);return safe},service:fleet}
