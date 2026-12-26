@@ -224,6 +224,8 @@ test('the phone capture clears the waiting passenger at the edge of the Shops re
   assert.equal(draw().length,6)
   assert.deepEqual(draw(),[])
   waiting.visible=false
+  assert.equal(draw().length,6)
+  waiting.visible=true
   assert.deepEqual(draw(),[0])
   assert.deepEqual(draw(),[])
 })
@@ -235,6 +237,10 @@ test('a cycle covers both wheel positions and a boarding guest, including a face
   const {draw,renderer,cube,full}=crossing(256,[cycle])
   assert.equal(draw().length,6)
   assert.deepEqual(draw(),[])
+  guest.visible=true
+  assert.equal(draw().length,6)
+  guest.visible=false
+  assert.deepEqual(draw(),[5])
   const render=renderer.render
   const rects=[]
   renderer.render=function(...args){rects.push(cube.renderTarget.viewport.clone());render.apply(this,args)}
@@ -259,7 +265,7 @@ test('a cycle covers both wheel positions and a boarding guest, including a face
   cycle.visible=false
   assert.deepEqual(draw(),[0])
   assert.deepEqual(draw(),[])
-  assert.equal(full(),1)
+  assert.equal(full(),2)
 })
 
 test('moving figures and their bikes reuse the solid depth, preserving material groups and foreground glazing',()=>{
@@ -311,7 +317,13 @@ test('moving figures and their bikes reuse the solid depth, preserving material 
   renderer.initRenderTarget(target)
   draw()
   assert.equal(records.length,6)
-  for(const row of records)assert.deepEqual(row,['frame','top','save','person','wheel','glass'])
+  for(const row of records)assert.deepEqual(row,['frame','wheel','top','save','person','glass'])
+  hand.position.z+=.2
+  draw()
+  assert.deepEqual(records.at(-1),['load','person','glass'])
+  bike.position.x=group.position.x=.03
+  assert.equal(draw().length,6)
+  for(const row of records.slice(-6))assert.deepEqual(row,['frame','top','save','person','wheel','glass'])
   assert(!Object.hasOwn(wall,'onAfterRender'))
   bike.position.x=group.position.x=.55
   draw()

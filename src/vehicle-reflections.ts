@@ -119,8 +119,7 @@ function street(cube:CubeCamera,scene:Scene,roots:Set<Object3D>){
 }
 
 // The rider, vehicle and boarding passenger are siblings in the scene.
-// Keep each rig out of the saved street even before anyone mounts it.
-// Check articulated parts too, e.g. the stand and passenger can change
+// Check articulated parts too. The stand and passenger can change
 // visibility while the motorcycle itself is parked.
 function rig(root:Object3D){
   const parts:{node:Object3D,matrix:Matrix4,visible:boolean}[]=[]
@@ -140,7 +139,7 @@ function rig(root:Object3D){
     }
     return dirty
   }
-  return {root,changed,bounds:new Box3()}
+  return {root,changed,bounds:new Box3(),moving:false,separate:false}
 }
 
 export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<WeakRef<Person>>,vehicles:readonly Object3D[]=[]){
@@ -183,8 +182,9 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
     ++tick
     roots.clear()
     for(const box of regions)box.makeEmpty()
-    for(const {root,bounds,changed} of rigs){
-      roots.add(root)
+    const scheduled=full
+    for(const rig of rigs){
+      const {root,bounds,changed}=rig
       root.getWorldPosition(centre)
       // The hose is drawn in world coordinates, unlike the vehicle groups.
       const g=(root as Mesh).geometry
@@ -196,14 +196,25 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
       // whole rig where it straddles the cutoff, including a boarding hand.
       const nearby=visible(root)&&centre.distanceTo(cube.position)<=side*.16+2
       if(nearby){
-        if(!changed()&&!bounds.isEmpty()&&!full)continue
-        if(!full&&!bounds.isEmpty())mark(bounds)
-        bounds.setFromObject(root)
-        if(!full&&!bounds.isEmpty())mark(bounds)
-      }else if(!bounds.isEmpty()){
-        if(!full)mark(bounds)
-        bounds.makeEmpty()
+        if(!changed()&&!bounds.isEmpty())continue
+      }else if(bounds.isEmpty())continue
+      // Leave parked cycles in the saved street. The first motion needs
+      // a clean background, then only the old and new regions change.
+      if(!scheduled||!bounds.isEmpty()){
+        rig.moving=true
+        if(!rig.separate)full=true
       }
+      if(!full&&!bounds.isEmpty())mark(bounds)
+      if(!nearby)bounds.makeEmpty()
+      else bounds.setFromObject(root)
+      if(!full&&!bounds.isEmpty())mark(bounds)
+    }
+    for(const rig of rigs){
+      if(full){
+        rig.separate=rig.moving
+        rig.moving=false
+      }
+      if(rig.separate)roots.add(rig.root)
     }
     for(const ref of actors){
       const person=ref.deref()
@@ -238,7 +249,7 @@ export function reflectedPeople(cube:CubeCamera,scene:Scene,actors:Iterable<Weak
       if(!full)mark(saved.bounds)
       last.delete(person)
     }
-    return regions.some(box=>!box.isEmpty())
+    return full?'full':regions.some(box=>!box.isEmpty())
   }
   // Redraw the old and new footprints with the original scene. This keeps
   // depth, windows, shadows and objects in front of the figure in order.

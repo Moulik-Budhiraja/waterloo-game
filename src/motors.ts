@@ -395,8 +395,9 @@ export class Motors {
     const skyKey=air?.reflectionKey??''
     const sky=air?.vehicleSky
     if(!this.group.visible&&!skyKey)return
-    const full=this.moved||this.reflected!==skyKey&&!sameSky(this.skyAtCapture,sky)
-    const dirty=people?.changed(full)
+    const scheduled=this.moved||this.reflected!==skyKey&&!sameSky(this.skyAtCapture,sky)
+    const dirty=people?.changed(scheduled)
+    const full=scheduled||dirty==='full'
     if(!full&&!dirty)return
     const visible=this.group.visible
     this.group.visible=false
