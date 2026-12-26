@@ -1,5 +1,5 @@
 /// <reference lib="es2024.arraybuffer" />
-import {Float32BufferAttribute,Uint8BufferAttribute,type BufferGeometry} from 'three'
+import {BufferAttribute,Float32BufferAttribute,Uint8BufferAttribute,type BufferGeometry} from 'three'
 import {batchAttribute} from '../../mesh-attributes.ts'
 
 // The ready tiles in a load finish in sibling promise callbacks. Let them
@@ -50,9 +50,34 @@ function referenced(positions:Float32Array,indices:number[],mark:Uint32Array){
  mark[farthest]=1
 }
 
+// The seam proof compares both rendered vertices and the original survey.
+// Rounding two distinct normals to the same short must not qualify a seam.
+const edges=new WeakMap<BufferGeometry,{west:number,rows:Float32Array}>()
+export function originalGroundEdge(g:BufferGeometry,x:number){
+ const saved=edges.get(g)
+ if(!saved||x!==saved.west&&x!==saved.west+256)return
+ const points=new Map<number,number[]>(),a=saved.rows
+ for(let i=0;i<a.length;i+=8)if(a[i]===x)
+  points.set(a[i+2],[x,a[i+1],a[i+2],a[i+3],a[i+4],a[i+5],a[i+6]%1,a[i+7]])
+ return [...points.values()].sort((a,b)=>a[2]-b[2])
+}
+
+function groundAttribute(values:Float32Array,width:2|3){
+ // Clipping at the tile origin can leave a tiny negative UV residue.
+ const lo=width===3?-1:-Number.EPSILON
+ const scale=width===3?32767:65535
+ const data=new Uint16Array(values.length)
+ for(let i=0;i<values.length;i++){
+  const value=values[i]
+  if(!(value>=lo&&value<=1))return batchAttribute(values,width)
+  data[i]=Math.round(value*scale)
+ }
+ return new BufferAttribute(width===3?new Int16Array(data.buffer):data,width,true)
+}
+
 // Clipping emits a separate vertex per fragment. Share only bit-identical
 // uploads, preserving the index order used by contacts, sides and draw runs.
-export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],pos:ArrayLike<number>,nor:ArrayLike<number>,uv:ArrayLike<number>,codes:number[]){
+export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],pos:ArrayLike<number>,nor:ArrayLike<number>,uv:ArrayLike<number>,codes:number[],compact=false){
  let size=1
  // Leave at least one fifth of the slots open even if every vertex is unique.
  while(size<1.25*codes.length)size*=2
@@ -71,6 +96,7 @@ export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],
  const table=new Uint32Array(buffer,offset+remap.byteLength,size),mask=size-1
  remap.fill(0);table.fill(0)
  referenced(positions,indices,remap)
+ const rim:number[]=[]
  let count=0
  for(let i=0;i<codes.length;i++){
   const a=3*i,u=2*i
@@ -89,6 +115,8 @@ export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],
    }
    if(table[slot]){remap[i]=table[slot]-1;continue}
    table[slot]=count+1
+  }else if(compact&&(positions[a]===x||positions[a]===x+256)){
+   rim.push(positions[a],positions[a+1],positions[a+2],normals[a],normals[a+1],normals[a+2],texture[u],texture[u+1])
   }
   const b=count*3,v=count*2
   p[b]=p[a];p[b+1]=p[a+1];p[b+2]=p[a+2]
@@ -100,9 +128,12 @@ export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],
  codes.length=count
  g.setIndex(indices)
  g.setAttribute('position',new Float32BufferAttribute(positions.subarray(0,count*3),3))
- g.setAttribute('normal',batchAttribute(normals.subarray(0,count*3),3))
- g.setAttribute('uv',batchAttribute(texture.subarray(0,count*2),2))
+ const attribute=compact?groundAttribute:batchAttribute
+ g.setAttribute('normal',attribute(normals.subarray(0,count*3),3))
+ g.setAttribute('uv',attribute(texture.subarray(0,count*2),2))
  g.setAttribute('surface',new Uint8BufferAttribute(codes,1))
+ if(compact)edges.set(g,{west:x,rows:new Float32Array(rim)})
+ else edges.delete(g)
  // All four attribute constructors copy their inputs. Keep this checked out
  // until every copy finishes, even if setting an attribute builds another tile.
  spare=buffer

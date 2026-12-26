@@ -7,6 +7,7 @@ import {Batch} from '../src/mesh.ts'
 import {batchAttribute,readBatchAttribute} from '../src/mesh-attributes.ts'
 import {CameraMesh} from '../src/camera-mesh.ts'
 import {stationProps} from '../src/shops-station.ts'
+import {snapshot} from '../src/things/ambient-light-and-occlusion/scene.ts'
 import {sockets} from '../src/things/night-light-rendering/surfaces.ts'
 
 // Use Three's upload, version and disposal paths. Copy at the GL boundary
@@ -202,4 +203,74 @@ test('writes, partial GPU updates, clone, copy and serialization work after comp
   const plain=new T.Float32BufferAttribute(values,2)
   assert.deepEqual(packed().toJSON(),plain.toJSON())
   assert.deepEqual(structuredClone(packed()),structuredClone(plain))
+})
+
+test('vertex-coloured Shops batches retain precise lighting and picking across short uploads',()=>{
+  const b=station(),mesh=b.mesh(new T.MeshLambertMaterial({vertexColors:true})),g=mesh.geometry
+  const {position,normal,color,uv}=g.attributes
+  const ray=new T.Raycaster(new T.Vector3(0,12,11),new T.Vector3(0,-1,0))
+  const inspect=()=>({
+    hits:ray.intersectObject(mesh).map(({point,normal,uv})=>[point,normal,uv]),
+    fixtures:sockets(mesh,{building:1,level:0,room:false,glazing:false},()=>true)
+  })
+  const original=inspect(),palette=readBatchAttribute(color)
+  assert(original.hits.length&&original.fixtures.records.length)
+  for(let pass=0;pass<2;pass++){
+    const r=renderer()
+    r.draw(mesh)
+    assert.deepEqual(r.uploads[0],new Float32Array(b.positions))
+    assert.deepEqual(r.uploads[3],new Float32Array(b.uvs))
+    assert.equal(r.backing[1],r.backing[2])
+    assert.equal(position.normalized||uv.normalized,false)
+    for(const [attr,data,values,type,scale] of [[normal,r.uploads[1],b.normals,Int16Array,32767],[color,r.uploads[2],b.colors,Uint16Array,65535]]){
+      assert(attr.normalized&&data instanceof type)
+      assert.equal(data.byteLength,2*values.length)
+      for(let i=0;i<values.length;i++){
+        const value=Math.fround(values[i])
+        assert.equal(attr.getComponent(Math.floor(i/3),i%3),value)
+        assert(Math.abs(value-data[i]/scale)<=.5/scale)
+      }
+    }
+    const [packet]=snapshot([mesh],ray.ray.origin,64)
+    assert.equal(packet.col.scale,1)
+    assert.equal(packet.col.data,palette.data)
+    assert.equal(packet.col.ids,palette.ids)
+    assert.deepEqual(inspect(),original)
+    g.dispose()
+    assert.equal(r.live.size,0)
+  }
+  mesh.material.dispose()
+})
+
+test('short attributes keep raw aliases, partial edits and copies in the same units',()=>{
+  const b=station(),mesh=b.mesh(new T.MeshLambertMaterial({vertexColors:true}))
+  const {normal,color}=mesh.geometry.attributes,r=renderer()
+  const alias=normal.array
+  alias[1]=-314
+  r.draw(mesh)
+  assert.equal(alias,normal.array)
+  assert.equal(r.uploads[1][1],-314)
+  const saved=color.array
+  color.setXYZ(5,.7,.3,.4).addUpdateRange(15,3)
+  color.needsUpdate=true
+  r.draw(mesh)
+  assert.equal(color.array,saved)
+  assert.deepEqual(r.edits,[[30,Uint16Array.from([.7,.3,.4],v=>Math.round(v*65535))]])
+  assert.equal(color.getY(5),saved[16]/65535)
+  const clone=color.clone()
+  clone.setX(5,.2)
+  assert.notEqual(color.getX(5),clone.getX(5))
+  assert.deepEqual(clone.toJSON(),new T.Uint16BufferAttribute(clone.array,3,true).toJSON())
+  mesh.geometry.dispose();mesh.material.dispose()
+})
+
+test('a nonfinite, overbright or out-of-range component keeps the entire column in floats',()=>{
+  for(const [channel,value] of [['normal',-1.01],['normal',NaN],['color',1.21],['color',-.001],['color',Infinity]]){
+    const data=new Float32Array(6144).fill(.5)
+    data[data.length-1]=value
+    const a=batchAttribute(data,3,channel),r=renderer()
+    r.upload(a)
+    assert.equal(a.normalized,false)
+    assert.deepEqual(r.uploads[0],data)
+  }
 })

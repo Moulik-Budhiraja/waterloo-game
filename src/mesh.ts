@@ -220,11 +220,11 @@ export class Batch {
     }
     for(const [a,b,c] of faces)this.indices.push(start+a,start+(flip?b:c),start+(flip?c:b))
   }
-  geometry(){
+  geometry(compact=false){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.#vertices?.attribute('positions')??this.positions,3))
-    g.setAttribute('normal',batchAttribute(this.#vertices?.attribute('normals')??this.normals,3))
-    g.setAttribute('color',batchAttribute(this.#vertices?.attribute('colors')??this.colors,3))
+    g.setAttribute('normal',batchAttribute(this.#vertices?.attribute('normals')??this.normals,3,compact?'normal':undefined))
+    g.setAttribute('color',batchAttribute(this.#vertices?.attribute('colors')??this.colors,3,compact?'color':undefined))
     g.setAttribute('uv',batchAttribute(this.#vertices?.attribute('uvs')??this.uvs,2))
     const surface=this.spans?new T.Uint16BufferAttribute(this.kinds,1):new T.Uint8BufferAttribute(this.kinds,1)
     if(this.spans)for(let i=0;i<this.spans.length;i+=2)
@@ -236,7 +236,7 @@ export class Batch {
     return g
   }
   mesh(mat:T.Material,shadow=true){
-    const obj=new T.Mesh(this.geometry(),mat)
+    const obj=new T.Mesh(this.geometry(mat?.vertexColors),mat)
     obj.castShadow=shadow;obj.receiveShadow=true
     return obj
   }

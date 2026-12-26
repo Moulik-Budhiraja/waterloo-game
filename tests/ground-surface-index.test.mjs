@@ -7,6 +7,7 @@ import {readBatchAttribute} from '../src/mesh-attributes.ts'
 import {Terrain} from '../src/terrain.ts'
 import {Faces} from '../src/things/ground-surfaces/faces.ts'
 import {Surfaces} from '../src/things/ground-surfaces/index.ts'
+import {compatible,edge} from '../src/things/level-of-detail/ground.ts'
 import {writeGround} from '../src/things/ground-surfaces/vertices.ts'
 
 test('terrain normals reuse the unrounded survey under a grade, including the tile rim',()=>{
@@ -257,4 +258,32 @@ test('live terrain releases compiler inputs before the tile retires',()=>{
   next.g.dispose()
   assert.equal(sheet.tiles.size,0)
  `],{cwd:new URL('../',import.meta.url)})
+})
+
+test('tile shading keeps the index, bounds and both full and rendered seam checks',()=>{
+ function tile(x,dx=0,u=.5,compact=true){
+  const g=new BufferGeometry(),nx=.121+dx
+  writeGround(g,x,0,[0,1,2],[0,1,1,0,1,2,x+128,3,1],
+    [nx,.99,.041,nx,.99,.041,0,1,0],[0,u,0,1,.5,.25],[2,2,2],compact)
+  g.computeBoundingBox();g.computeBoundingSphere()
+  return g
+ }
+ const west=tile(-256),east=tile(0),wide=tile(-256,0,.5,false)
+ assert.deepEqual(west.index.array,wide.index.array)
+ assert.deepEqual(west.boundingBox,wide.boundingBox)
+ assert.deepEqual(west.boundingSphere,wide.boundingSphere)
+ for(const [name,type,scale] of [['normal',Int16Array,32767],['uv',Uint16Array,65535]]){
+  const a=west.attributes[name],expected=wide.attributes[name]
+  assert(a.normalized&&a.array instanceof type)
+  for(let v=0;v<a.count;v++)for(let c=0;c<a.itemSize;c++)
+   assert(Math.abs(a.getComponent(v,c)-expected.getComponent(v,c))<=.5/scale)
+ }
+ assert(compatible(edge(west,0),edge(east,0)))
+ const rounded=tile(0,1e-7)
+ assert.deepEqual(rounded.attributes.normal.array,east.attributes.normal.array)
+ assert(!compatible(edge(west,0),edge(rounded,0)))
+ east.attributes.uv.setY(0,.8)
+ assert(!compatible(edge(west,0),edge(east,0)))
+ assert(tile(0,1).attributes.normal.array instanceof Float32Array)
+ assert(tile(0,0,-.0001).attributes.uv.array instanceof Float32Array)
 })

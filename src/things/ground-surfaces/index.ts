@@ -414,7 +414,7 @@ export class Surfaces{
   if(page&&!this.original)removeBuried(faces,out,data.pos,sides)
   if(page?.splits&&!this.original)joinBorders(page.splits,x,z,faces,out,data,codes)
   const n3=codes.length*3
-  writeGround(g,x,z,out,data.pos.subarray(0,n3),data.nor.subarray(0,n3),data.uv.subarray(0,codes.length*2),codes)
+  writeGround(g,x,z,out,data.pos.subarray(0,n3),data.nor.subarray(0,n3),data.uv.subarray(0,codes.length*2),codes,true)
   data.release()
   faces.seal()
   g.userData.extra=(out.length-indices.length)/3-(stone?.all.filter(({a})=>a[0][0]>=x&&a[0][0]<x+256&&a[0][2]>=z&&a[0][2]<z+256).length??0)*10

@@ -1,10 +1,47 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,BoxGeometry,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,PerspectiveCamera,Vector3} from 'three'
+import {Box3,BoxGeometry,BufferGeometry,InstancedMesh,Matrix4,Mesh,MeshBasicMaterial,PerspectiveCamera,Vector3} from 'three'
 import {Detail,partKey} from '../src/things/level-of-detail/index.ts'
 import {Street} from '../src/things/level-of-detail/street.ts'
+import {writeGround} from '../src/things/ground-surfaces/vertices.ts'
 
 const view=()=>({camera:new PerspectiveCamera(60,1,.1,500),width:844,height:390,pass:'eye',profile:'touch',signature:'walk'})
+
+test('a ground refresh replaces the seam proof, bounds and clipped ranges on the same mesh',()=>{
+  function sheet(x,width,dx=0){
+    const g=new BufferGeometry(),indices=width>2?[0,1,2,0,2,1]:[0,1,2]
+    writeGround(g,x,0,indices,[0,1,1,0,1,2,width,1,1],[dx,1,0,0,1,0,0,1,0],[0,.5,0,1,.5,.25],[2,2,2],true)
+    return g
+  }
+  const detail=new Detail(),eye=view()
+  eye.camera.position.z=12;eye.camera.updateMatrixWorld()
+  const material=new MeshBasicMaterial(),west=new Mesh(sheet(-256,-2),material),east=new Mesh(sheet(0,2),material)
+  const before=east.onBeforeRender,after=east.onAfterRender
+  const street=new Street(detail,{camera:eye.camera,player:{x:0,z:12,elapsed:0},rooms:{live:new Map()},people:{selected:[]}})
+  const sources={arch:{live:new Map()},site:{cells:new Map()},woods:{layers:[[]]},grass:{mesh:new Mesh(new BoxGeometry(),material)},
+    terrain:{tiles:new Map([['-1_0',{mesh:west}],['0_0',{mesh:east}]])}}
+  function present(){
+    street.present(sources,eye)
+    const part=street.records.get('ground/0_0/body').part
+    assert.equal(part.levels[1].proof(eye),street.edges().valid)
+    return part
+  }
+  const first=present()
+  assert(street.edges().valid)
+  assert.equal(present(),first)
+  east.geometry=sheet(0,4,1e-7)
+  const next=present()
+  assert(!street.edges().valid)
+  assert.equal(next.bounds.max.x,4)
+  assert.equal(next.levels[1].triangles,2)
+  east.geometry=sheet(0,4)
+  present()
+  assert(street.edges().valid)
+  street.dispose()
+  assert.equal(east.onBeforeRender,before)
+  assert.equal(east.onAfterRender,after)
+  assert.deepEqual(detail.snapshot(),[])
+})
 
 test('batch changes preserve registration order, pass proofs and earlier snapshots',()=>{
   const detail=new Detail(),eye=view(),calls=[]

@@ -1,5 +1,5 @@
 import {residents} from './residents.ts'
-import {Box3,Matrix4,Mesh,Vector3,type Object3D} from 'three'
+import {Box3,Matrix4,Mesh,Vector3,type BufferGeometry,type Object3D} from 'three'
 import type {Architecture} from '../../buildings.ts'
 import type {Woods} from '../../trees.ts'
 import type {CampusProps} from '../../site.ts'
@@ -14,7 +14,7 @@ import type {Detail,Part} from './index.ts'
 import type {View} from './policy.ts'
 
 export type Sources={arch:Architecture,woods:Woods,site:CampusProps,terrain:Terrain,grass:{mesh:Mesh}}
-type Binding={part:Part,node:Object3D,frame:number,x:number,z:number,remove:()=>void}
+type Binding={part:Part,node:Object3D,geometry?:BufferGeometry,frame:number,x:number,z:number,remove:()=>void}
 export class Street{
   records=new Map<string,Binding>()
   entrance?:Vector3[]
@@ -24,7 +24,7 @@ export class Street{
   private previous:Binding[]=[]
   private cursor=0
   private sources?:Sources
-  private seam?:{west:Mesh,east:Mesh,a:number[][],b:number[][],valid:boolean}
+  private seam?:{west:BufferGeometry,east:BufferGeometry,a:number[][],b:number[][],valid:boolean}
   force?:string
   extras:ReturnType<typeof residents>
   private service:Detail
@@ -38,19 +38,23 @@ export class Street{
     // Most frames visit the same objects in order. Only skip the key lookup
     // when both the source and its placement are still identical.
     const index=this.cursor++,last=this.previous[index]
-    if(last?.node===node&&last.frame===this.frame-1&&last.x===x&&last.z===z&&
+    // A ground refresh replaces the geometry on a live tile mesh. Its
+    // bounds and clipped draw ranges still belong to the old geometry.
+    const geometry=owner==='ground'&&node instanceof Mesh?node.geometry:undefined
+    if(last?.node===node&&last.geometry===geometry&&last.frame===this.frame-1&&last.x===x&&last.z===z&&
       last.part.owner===owner&&last.part.instance===id&&last.part.part===part){
       last.frame=this.frame
       return last.part
     }
     const label=owner+'/'+id+'/'+part
     const old=this.records.get(label)
-    if(old?.node===node&&old.part.area===key(x,z)){
+    if(old?.node===node&&old.geometry===geometry&&old.part.area===key(x,z)){
       old.frame=this.frame;old.x=x;old.z=z;this.previous[index]=old
       return old.part
     }
     old?.remove()
     const binding=this.register(label,owner,id,node,x,z,part,roomBounds)
+    if(geometry)binding.geometry=geometry
     this.records.set(label,binding)
     this.previous[index]=binding
     return binding.part
@@ -162,9 +166,9 @@ export class Street{
     this.bind('grass','meadow',grass.mesh,this.ctx.player.x,this.ctx.player.z)
     const west=terrain.tiles.get('-1_0')?.mesh,east=terrain.tiles.get('0_0')?.mesh
     if(!west||!east)this.seam=undefined
-    else if(this.seam?.west!==west||this.seam.east!==east){
+    else if(this.seam?.west!==west.geometry||this.seam.east!==east.geometry){
       const a=edge(west.geometry,0),b=edge(east.geometry,0)
-      this.seam={west,east,a,b,valid:compatible(a,b)}
+      this.seam={west:west.geometry,east:east.geometry,a,b,valid:compatible(a,b)}
     }
     for(const [id,{mesh}] of terrain.tiles){
       const [x,z]=id.split('_').map(Number)
@@ -192,6 +196,6 @@ export class Street{
     this.ctx.people.detailAt=undefined
     for(const off of this.panes.values())off()
     for(const r of this.records.values())r.remove()
-    this.records.clear();this.panes.clear();this.previous.length=0
+    this.records.clear();this.panes.clear();this.previous.length=0;this.seam=undefined
   }
 }

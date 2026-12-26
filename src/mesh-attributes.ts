@@ -1,6 +1,6 @@
 /// <reference lib="es2024.arraybuffer" />
-import {Float32BufferAttribute,StaticDrawUsage} from 'three'
-import type {BufferAttribute,InterleavedBufferAttribute,TypedArray} from 'three'
+import {BufferAttribute,Float32BufferAttribute,StaticDrawUsage} from 'three'
+import type {InterleavedBufferAttribute,TypedArray} from 'three'
 
 type View={readonly data:Float32Array,readonly ids:Uint8Array|Uint16Array}
 
@@ -13,7 +13,8 @@ function workspace(){
   // The palette grows by at most one tuple per input vertex, so it can
   // overwrite the already consumed prefix of the conversion buffer.
   const values=new Float32Array(3*capacity)
-  return {slots:new Uint16Array(capacity),indices:new Uint16Array(capacity),values,words:new Uint32Array(values.buffer)}
+  return {slots:new Uint16Array(capacity),indices:new Uint16Array(capacity),values,
+    words:new Uint32Array(values.buffer),shorts:new Uint16Array(values.buffer)}
 }
 let scratch:ReturnType<typeof workspace>|undefined
 function pack(values:ArrayLike<number>,width:number){
@@ -59,19 +60,38 @@ function pack(values:ArrayLike<number>,width:number){
   return {ids:indices,data:new Float32Array(words.slice(0,size*width).buffer)}
 }
 
-// Normals and colours upload consecutively and have equal lengths. Reuse
-// one private buffer across the pair and release it after bufferData copies
-// the bytes. Older engines can reclaim the backing store at their next GC.
-let spare:Float32Array<ArrayBuffer>|undefined
-function release(array:Float32Array<ArrayBuffer>,width:number){
-  spare?.buffer.transfer?.(0)
-  if(width===3&&array.length<=3*capacity)spare=array
+type Scale=32767|65535
+type Column=Int16Array<ArrayBuffer>|Uint16Array<ArrayBuffer>|Float32Array<ArrayBuffer>
+function fits(data:Float32Array,scale:Scale){
+  const min=scale===32767?-1:0
+  for(let i=0;i<data.length;i++)if(!(data[i]>=min&&data[i]<=1))return false
+  return true
+}
+// Normals and colours upload consecutively. Reuse their backing buffer
+// across signed and unsigned views after WebGL has copied the bytes.
+let spare:ArrayBuffer|undefined
+function release(array:Column,width:number){
+  spare?.transfer?.(0)
+  if(width===3&&array.length<=3*capacity)spare=array.buffer
   else{spare=undefined;array.buffer.transfer?.(0)}
 }
-function expand({data,ids}:View,width:number){
+function expand({data,ids}:View,width:number,scale?:Scale):Column{
   const length=ids.length*width
-  const array=spare?.length===length?spare:new Float32Array(length)
-  if(array===spare)spare=undefined
+  const bytes=length*(scale?2:4)
+  const buffer=spare?.byteLength===bytes?spare:new ArrayBuffer(bytes)
+  if(buffer===spare)spare=undefined
+  if(scale){
+    // Round only the palette. Copy the same 16-bit words for both channels
+    // and give WebGL a signed view of the normal components.
+    const array=new Uint16Array(buffer),words=scratch!.shorts
+    for(let i=0;i<data.length;i++)words[i]=Math.round(data[i]*scale)
+    for(let i=0,k=0;i<ids.length;i++,k+=3){
+      const p=ids[i]*3
+      array[k]=words[p];array[k+1]=words[p+1];array[k+2]=words[p+2]
+    }
+    return scale===32767?new Int16Array(buffer):array
+  }
+  const array=new Float32Array(buffer)
   const src=new Uint32Array(data.buffer),dst=new Uint32Array(array.buffer)
   if(width===3){
     for(let i=0,k=0;i<ids.length;i++,k+=3){
@@ -87,13 +107,15 @@ function expand({data,ids}:View,width:number){
   return array
 }
 
-class BatchAttribute extends Float32BufferAttribute {
+class BatchAttribute extends BufferAttribute {
   #view?:View
   #width=this.itemSize
-  #staged?:Float32Array<ArrayBuffer>
-  #uploaded=false
-  static create(view:View,width:number){
-    const attribute=new BatchAttribute(0,width)
+  #staged?:Column
+  #scale?:Scale
+  #floatUploaded=false
+  static create(view:View,width:number,scale?:Scale){
+    const attribute=new BatchAttribute(new Float32Array(0),width,!!scale)
+    attribute.#scale=scale
     attribute.#view=view
     Object.defineProperties(attribute,{
       count:{value:view.ids.length},
@@ -104,13 +126,13 @@ class BatchAttribute extends Float32BufferAttribute {
   }
   // WebGLAttributes reads .array once for bufferData, then calls onUpload.
   // An earlier read could have handed out a mutable alias. Keep it live.
-  // After upload, a raw read (including a context restore) expands once
-  // and returns the attribute to Three's ordinary writable storage.
+  // Keep the original palette for short uploads on context restore.
+  // For floats the ordinary writable array already has full precision.
   #array(){
     if(this.#staged)return this.#keep(this.#staged)
-    const array=expand(this.#view!,this.#width)
-    if(this.#uploaded||this.onUploadCallback!==this.#upload||this.usage!==StaticDrawUsage||
-      this.version||this.updateRanges.length||this.itemSize!==this.#width||this.normalized)return this.#keep(array)
+    const array=expand(this.#view!,this.#width,this.#scale)
+    if(this.#floatUploaded||this.onUploadCallback!==this.#upload||this.usage!==StaticDrawUsage||
+      this.version||this.updateRanges.length||this.itemSize!==this.#width||this.normalized!==!!this.#scale)return this.#keep(array)
     return this.#staged=array
   }
   #keep(array:TypedArray){
@@ -123,10 +145,10 @@ class BatchAttribute extends Float32BufferAttribute {
     if(!this.#staged)return
     release(this.#staged,this.#width)
     this.#staged=undefined
-    this.#uploaded=true
+    this.#floatUploaded=!this.#scale
   }
   snapshot(){
-    if(!this.#staged&&this.itemSize===this.#width&&!this.normalized)return this.#view
+    if(!this.#staged&&this.itemSize===this.#width&&this.normalized===!!this.#scale)return this.#view
   }
   getComponent(i:number,d:number){
     const view=this.snapshot()
@@ -146,9 +168,13 @@ class BatchAttribute extends Float32BufferAttribute {
   getW(i:number){return this.getComponent(i,3)}
 }
 
-export function batchAttribute(values:ArrayLike<number>,width:2|3):Float32BufferAttribute{
+export function batchAttribute(values:ArrayLike<number>,width:2|3,channel?:'normal'|'color'):BufferAttribute{
   const packed=values.length>=2048*width&&values.length%width===0&&pack(values,width)
-  return packed?BatchAttribute.create(packed,width):new Float32BufferAttribute(values,width)
+  if(!packed)return new Float32BufferAttribute(values,width)
+  // Preserve the Float32 palette for CPU lighting, snapshots and picking.
+  // A single HDR colour or invalid component keeps the whole column wide.
+  const scale=channel==='normal'?32767:65535
+  return BatchAttribute.create(packed,width,channel&&width===3&&fits(packed.data,scale)?scale:undefined)
 }
 
 // Read-only snapshot for CPU consumers. Never mutate or transfer its arrays.
