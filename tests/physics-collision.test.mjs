@@ -181,6 +181,20 @@ test('round contacts match every separating axis at faces, corners and the seam 
   }
 })
 
+test('a lone contact on a face keeps both points when the opposite edge tips away',()=>{
+  const p={a:{p:new V(3,2,1)}}
+  const l={vertices:[new V(.5,0,.25)],radius:.25}
+  const r={vertices:[new V(-1,0,0),new V(1,0,0)],radius:0}
+  for(const d of [0,.001-1e-12,.001,.001+1e-12]){
+    r.vertices[1].y=d
+    const contact=manifold(p,{l,r,n:new V(0,1,0),gap:-.25})
+    assert.deepEqual(contact.map(c=>c.id),d<.001?['a0']:['a0','b0'])
+    assert.deepEqual(contact[0].point.toArray(),[3.5,2.125,1.25])
+    if(d>=.001)assert.deepEqual(contact[1].point.toArray(),[2,2.125,1])
+    assert.deepEqual(l.vertices[0].toArray(),[.5,0,.25])
+  }
+})
+
 test('correction planes and predicted poses never replace the exact contact witness',()=>{
   const space=new Space(()=>[])
   const a=body('a',[0,0,0]),b=body('b',[1.9994,.5004,0],{mode:'static'})

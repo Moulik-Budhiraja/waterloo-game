@@ -78,7 +78,14 @@ test('9. Moving scaled rig keeps the full pose, mass shares, inherited spin and 
     const actual=n==='Actor'?avatar.group:h.bones[n]
     actual.matrixWorld.elements.forEach((v,i)=>near(v,m.elements[i]))
   }
-  advance(.025)
+  advance(dt)
+  const first=h.history.at(-1).pose
+  const snapshot=Object.fromEntries(Object.entries(first).map(([n,m])=>[n,m.toArray()]))
+  advance(2*dt)
+  // The physics scratch pose is rewritten every tick. Neither the
+  // animation history nor a previously read pose may alias its matrices.
+  assert.notDeepEqual(h.history.at(-1).pose.Hips.toArray(),snapshot.Hips)
+  for(const [n,m] of Object.entries(first))assert.deepEqual(m.toArray(),snapshot[n])
   assert.equal(markers.filter(m=>m.type==='takeover').length,1)
   assert.equal(events.filter(e=>e.kind==='down').length,1)
   assert(s.pose(h).error<.01)

@@ -191,6 +191,18 @@ export function sweepTime(p:Sweep,end:number,reverse=false,start?:ReturnType<typ
   // Grazing or very fast spinning pair. Stop short instead of skipping it.
   return t
 }
+// If a single vertex faces a segment or polygon, only that vertex
+// contributes to the manifold. The second-lowest projection tells us
+// whether the other side is also a lone point and needs a separate test.
+function multiple(g:Geometry,n:V){
+  let low=Infinity,second=Infinity
+  for(const v of g.vertices){
+    const d=v.dot(n)
+    if(d<low){second=low;low=d}
+    else if(d<second)second=d
+  }
+  return second-low<.001
+}
 function extreme(g:Geometry,n:V){
   let depth=-Infinity
   for(const p of g.vertices)depth=Math.max(depth,p.dot(n))
@@ -205,10 +217,22 @@ function extreme(g:Geometry,n:V){
 type Point={v:V,i:number}
 const sideA=new V(),sideB=new V(),sideC=new V()
 const orient=(a:V,b:V,c:V,n:V)=>sideC.crossVectors(sideA.subVectors(b,a),sideB.subVectors(c,a)).dot(n)
+const uAxis=new V(),vAxis=new V()
+function order(a:Point,b:Point){
+  return a.v.dot(uAxis)-b.v.dot(uAxis)||a.v.dot(vAxis)-b.v.dot(vAxis)
+}
 function outline(points:Point[],n:V){
   if(points.length<=2)return points
-  const u=cross(n,Math.abs(n.x)<.8?axes[0]:axes[1]).normalize(),v=cross(n,u)
-  points.sort((a,b)=>a.v.dot(u)-b.v.dot(u)||a.v.dot(v)-b.v.dot(v))
+  uAxis.crossVectors(n,Math.abs(n.x)<.8?axes[0]:axes[1]).normalize()
+  vAxis.crossVectors(n,uAxis)
+  if(points.length<=4){
+    for(let i=1;i<points.length;i++){
+      const a=points[i]
+      let j=i
+      while(j>0&&order(a,points[j-1])<0){points[j]=points[j-1];j--}
+      points[j]=a
+    }
+  }else points.sort(order)
   if(points.length===3){
     const [a,b,c]=points
     const ascending=orient(a.v,b.v,c.v,n)>1e-12,descending=orient(c.v,b.v,a.v,n)>1e-12
@@ -242,8 +266,13 @@ export function manifold(p:Sweep,s:ReturnType<typeof at>){
 }
 function contacts(p:Sweep,s:Gap){
   const {l,r,n,gap}=s
-  const a=outline(extreme(l,n),n),b=outline(extreme(r,n.clone().negate()),n)
+  const a=outline(extreme(l,n),n)
   const depth=a[0].v.dot(n)+gap*.5
+  if(a.length===1&&multiple(r,n)){
+    const {v,i}=a[0]
+    return [{point:v.addScaledVector(n,depth-v.dot(n)).add(p.a.p),id:'a'+i}]
+  }
+  const b=outline(extreme(r,n.clone().negate()),n)
   const candidates:{point:V,id:string}[]=[]
   function add(v:V,id:string){
     const point=v.clone().addScaledVector(n,depth-v.dot(n)).add(p.a.p)
