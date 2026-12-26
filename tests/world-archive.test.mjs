@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {execFileSync,spawn,spawnSync} from 'node:child_process'
+import cp,{execFileSync,spawn,spawnSync} from 'node:child_process'
+import {syncBuiltinESMExports} from 'node:module'
 import {createHash,randomBytes} from 'node:crypto'
 import {chmodSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,readlinkSync,renameSync,rmSync,symlinkSync,writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -15,6 +16,30 @@ function snapshot(root){
   return [name,info.mode,info.isDirectory()?null:info.isSymbolicLink()?readlinkSync(path):createHash('sha256').update(readFileSync(path)).digest('hex')]
  })
 }
+
+test('a fresh claim extracts a Git archive larger than the child process buffer',t=>{
+ const root=mkdtempSync(join(tmpdir(),'world claim ')),cwd=join(root,'repo'),source=join(root,'source')
+ const cache=process.env.WORLD_CACHE,run=cp.execFileSync
+ t.after(()=>{
+  cp.execFileSync=run
+  syncBuiltinESMExports()
+  if(cache===undefined)delete process.env.WORLD_CACHE
+  else process.env.WORLD_CACHE=cache
+  rmSync(root,{recursive:true,force:true})
+ })
+ delete process.env.WORLD_CACHE
+ execFileSync('git',['init','-q',cwd])
+ const repo=repository(cwd),asset=randomBytes(64*1024)
+ writeFileSync(join(cwd,'asset.bin'),asset)
+ repo.git(['add','-f','asset.bin'])
+ repo.git(['-c','user.name=Fixture','-c','user.email=test@example.invalid','-c','commit.gpgsign=false','commit','-qm','fixture'])
+ // Scale down the stdout limit so the test doesn't need a 512 MiB fixture.
+ cp.execFileSync=(cmd,args,options)=>run(cmd,args,
+  cmd==='git'&&args.includes('archive')?{...options,maxBuffer:1024}:options)
+ syncBuiltinESMExports()
+ repo.materialize(repo.text('rev-parse','HEAD'),source)
+ assert.deepEqual(readFileSync(join(source,'asset.bin')),asset)
+})
 
 test('worker archive refresh shares changed assets and survives interrupted publication',{skip:process.platform!=='darwin'},async t=>{
  const root=mkdtempSync(join(tmpdir(),'world archive ')),cwd=join(root,'repo'),cache=join(root,'archive')
