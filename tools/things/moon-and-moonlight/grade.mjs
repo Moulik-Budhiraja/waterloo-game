@@ -61,7 +61,8 @@ export function grade({day,night,below,snow,covered,recovery}){
   assert.equal(rejected,2)
   assert.ok(restart.failed&&restart.retained===0&&restart.live===1&&restart.accepted===0)
   assert.deepEqual(restart.sample,before.sample)
-  for(const {auto,off,full,unfolded,max} of Object.values(snow)){
+  for(const {auto,off,full,unfolded,max} of [snow.player,snow.wide,snow.sky,snow.feet]){
+    for(const frame of [auto,off,full,unfolded])assert.equal(frame.draws,1)
     assert.equal(auto.calls,off.calls)
     assert.equal(auto.triangles,off.triangles)
     assert.ok(max<=1)

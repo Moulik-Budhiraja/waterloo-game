@@ -130,6 +130,7 @@ export async function flight(page,id,dir,c,draw,winter){
     assert.ok(handoffs.length>=2&&frames.some(f=>f.mix===1))
     assert.ok(frames.every(f=>f.mean>1&&f.mean<230&&f.mist<=.42))
     for(const f of frames){
+      assert.equal(f.sample.providers.lunar,route.origin.sample.providers.lunar)
       near([f.sample.point.x,f.sample.point.y,f.sample.point.z],f.pose.slice(0,3))
       assert.equal(f.local.instant,route.origin.sample.instant)
       assert.equal(f.sample.instant,f.local.instant)

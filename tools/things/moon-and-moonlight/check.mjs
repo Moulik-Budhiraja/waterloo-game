@@ -12,7 +12,9 @@ import assert from 'node:assert/strict'
 import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {grade,probes} from './grade.mjs'
 
-assert.equal(process.argv[2],'1')
+import {survey,gradeLight} from './light.mjs'
+assert.ok(['1','2'].includes(process.argv[2]))
+const second=process.argv[2]==='2'
 const out=resolve(process.argv[3])
 async function pixels(png){
   const image=await loadImage(png)
@@ -85,7 +87,7 @@ await withViewBuild(out,async root=>{
         const {chase,waterloo,sun,dome}=walk
         const {year,month,day,minute}=waterloo.value
         return {environment:{year,month,day,minute},eye:chase.camera.position.toArray(),
-          fov:chase.camera.fov,beam:sun.color.clone().multiplyScalar(sun.intensity).toArray(),
+          fov:chase.camera.fov,power:sun.intensity,beam:sun.color.clone().multiplyScalar(sun.intensity).toArray(),
           ground:dome.groundColor.toArray(),axis:sun.position.clone().sub(sun.target.position).normalize().toArray()}
       },c.cameras)
       const data=await page.evaluate(({instant,tiles})=>{
@@ -106,6 +108,7 @@ await withViewBuild(out,async root=>{
       assert.equal(state.environment.minute,Number(date.slice(3,5))*60+Number(date.slice(6)))
       assert.equal(state.environment.day,Number(date.slice(0,2)))
       const views=results[id]={}
+      const extra={light:state}
       for(const view of c.cameras){
         const name=id+'-'+view.id
         async function take(label,mode,enabled,mask){
@@ -131,6 +134,17 @@ await withViewBuild(out,async root=>{
           },view)
         }
         const a=await take('','automatic',true,id==='snow'||view.id==='sky'||view.id==='player')
+        if(second&&view.id==='feet'){
+          function mean(x,y,w,h){
+            let total=0
+            for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)total+=a.image[4*(960*j+i)+1]
+            return total/(w*h)
+          }
+          extra.field=mean(100,100,64,64)
+          extra.contrast=mean(421,225,12,8)-mean(421,325,12,8)
+          if(id==='snow'||id==='recovery')extra.visibility=await page.evaluate(v=>walk.moonQA.visibility(v),view)
+          console.log('field',extra.field,'contrast',extra.contrast,'power',state.power,'edge',new Set(extra.visibility).size)
+        }
         if(!view.at)await page.screenshot({path:join(out,name+'-hud.png')})
         const v=views[view.id]={auto:a.record}
         if(id==='snow'||view.id==='sky'){
@@ -161,9 +175,14 @@ await withViewBuild(out,async root=>{
         console.log(name,a.record.calls,a.record.triangles,v.green,v.max,a.record.mask?.rows.length)
       }
       if(id==='below'||id==='recovery')views.probes=await page.evaluate(probes,id)
+      if(second){
+        Object.assign(views,extra)
+        if(id==='snow')await survey(page,tiles,c.cameras[2],out,pixels)
+      }
       writeFileSync(join(out,id+'.json'),JSON.stringify({c,fixtures,data,state,views},null,2)+'\n')
     }
     grade(results)
+    if(second)gradeLight(results)
     assert.deepEqual(errors,[])
     await page.evaluate(()=>{__take.close();capture.dispose()})
   }finally{

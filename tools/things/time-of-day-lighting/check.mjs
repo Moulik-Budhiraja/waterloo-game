@@ -16,7 +16,7 @@ import {grade,extras} from './grade.mjs'
 import {trip,budget,watchSnap} from './live.mjs'
 import {coverage,restoreContext} from './coverage.mjs'
 
-const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},trip:{type:'boolean'}}})
+const {values}=parseArgs({options:{case:{type:'string'},out:{type:'string'},trip:{type:'boolean'},unbound:{type:'boolean'}}})
 assert(/^(all|[1-8])$/.test(values.case)&&values.out,'--case 1..8 or all --out DIR')
 const out=resolve(values.out),id='time-of-day-lighting'
 assert(!out.startsWith(process.cwd()+sep)&&out!==process.cwd())
@@ -68,6 +68,7 @@ async function replay(browser,url,station){
       if(!document.querySelector('#retry').hidden)throw Error(document.querySelector('#status').textContent)
       return window.walk&&document.body.classList.contains('ready')&&getComputedStyle(document.querySelector('#loading')).opacity==='0'
     },null,{timeout:120000})
+    if(values.unbound)await page.evaluate(()=>walk.moonQA.bind(false))
     const rows=[]
     const which=n=>values.case==='all'||+values.case===n
     for(const [i,setting] of cases.entries()){
@@ -108,7 +109,7 @@ async function replay(browser,url,station){
       console.log(i,setting,sample.altitudeDeg,sample.D,sample.K,sample.G,actual.power,sample.providers)
     }
     writeFileSync(join(dir,'trace.json'),JSON.stringify({c,rows},null,2))
-    grade(rows,station)
+    grade(rows,station,values.unbound)
     if(!station&&which(6))await coverage(page,id,dir,c.cameras,draw,true)
     if(!station&&which(7)){
       await coverage(page,id,dir,c.cameras,draw,false)

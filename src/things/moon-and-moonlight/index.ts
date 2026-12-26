@@ -1,6 +1,6 @@
 import {freeze,integer} from '../game-clock/calendar.ts'
 import {clamp,dot,point,rgb,unit,type Point,type RGB} from '../sky-and-atmosphere/optics.ts'
-import type {LightingSample} from '../time-of-day-lighting/index.ts'
+import type {LightingSample,MoonReader} from '../time-of-day-lighting/index.ts'
 import type {Ephemeris} from '../sun-moon-ephemeris/index.ts'
 
 type Input=Pick<LightingSample,'point'|'instant'|'sun'|'moonDirection'|'moonPhase'|'cloud'|'environmentRevision'|'skyGeneration'>
@@ -42,7 +42,28 @@ export function readMoon(ephemeris:Pick<Ephemeris,'at'>,input:Input,replacement=
     moonDiameterDeg,moonPhase,cloud,point:p,instant,revision:input.environmentRevision,generation:input.skyGeneration,
     transmissionSource:replacement?'cloud² approximation':'procedural'})
 }
-export type MoonSample=ReturnType<typeof readMoon>
+// Direct normal radiance. Lighting owns the one twilight gate and receiver cosine.
+const tint:RGB=[.32777810,.49693300,.82278575]
+export function beam(illuminated:number,distance:number,up:number,cloud:number){
+  if(!Number.isFinite(distance)||distance<=.2723993||!Number.isFinite(up)||Math.abs(up)>1.000001)
+    throw RangeError('Invalid lunar beam')
+  const t=clamp(up/.41)
+  return .266*fraction(illuminated)**Math.log2(10)*Math.min(1,(55/distance)**2)*t*t*(3-2*t)*(1-fraction(cloud)**2)
+}
+export function reader(orbit:Pick<Ephemeris,'at'>):MoonReader{
+  return input=>{
+    const {moonDistanceEarthRadii:r,moonDiameterDeg:d,latitude}=orbit.at(input.point,input.instant)
+    if(!Number.isFinite(d)||d<=0||d>=180||!Number.isFinite(latitude)||Math.abs(latitude)>90)
+      throw RangeError('Invalid lunar orbit')
+    const power=beam(input.illuminated,r,input.moonDirection[1],input.cloud)
+    return rgb(i=>power*tint[i])
+  }
+}
+export function publication(orbit:Pick<Ephemeris,'at'>,s:LightingSample,replacement:boolean){
+  if(s.providers.lunar==='invalid')throw RangeError('Invalid lunar provider')
+  return freeze({...readMoon(orbit,s,replacement),moonRGB:s.moonRGB,incomingRay:s.incomingRay})
+}
+export type MoonSample=ReturnType<typeof publication>
 export type MoonAndMoonlight=Readonly<{current():MoonSample,at(point:Point):MoonSample}>
 
 // A failed installation must unwind even if registration succeeded before refresh failed.
