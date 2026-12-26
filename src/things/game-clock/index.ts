@@ -83,6 +83,7 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
   let transaction=saved?.transaction??0,busy=false,closed=false,exhausted=current.instant===max
   let pending:Event[]=structuredClone(saved?.pending??[]).map(freeze)
   const registrations=new Map<string,ReturnType<typeof schedule>>()
+  const precise=new Set<ReturnType<typeof schedule>>(),seconds=new Set<ReturnType<typeof schedule>>()
   const savedOnce=new Map(saved?.once)
   const participants=new Map<string,Participant<any>>()
   const listeners=new Map<string,(message:Event|Receipt)=>void>()
@@ -119,6 +120,12 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
     const q=name(owner)+'/'+name(id)
     const entry=schedule(book,owner,id,{...rules,once:rules.once??savedOnce.get(q)})
     return install(registrations,q,entry,()=>{
+      if(registrations.has(q)){
+        if(entry.resolution<60000)seconds.add(entry)
+        if(entry.resolution===1)precise.add(entry)
+      }else{
+        seconds.delete(entry);precise.delete(entry)
+      }
       if(registrations.has(q)&&entry.once.length)savedOnce.set(q,entry.once)
       else savedOnce.delete(q)
       change()
@@ -166,8 +173,14 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
         const original=structuredClone(p.snapshot())
         originals.set(who,original);drafts.set(who,structuredClone(original))
       }
-      // The fixed stream is already ordered. Only participant deadlines can change during a reduction.
-      const queue=[...registrations.values()].flatMap(s=>s.between(old,requested)).sort(order)
+      // Most frames stay inside one second. Appointments and opening
+      // hours cannot fire there, but predicates and absolute deadlines
+      // can. Use the same alignment rules as a single schedule query.
+      const schedules=book.additions.size||Math.floor(old/60000)!==Math.floor(requested/60000)?
+        registrations.values():Math.floor(old/1000)!==Math.floor(requested/1000)?seconds:precise
+      const queue:Event[]=[]
+      for(const s of schedules)for(const e of s.between(old,requested))queue.push(e)
+      queue.sort(order)
       let future=pending.slice(),index=0,cursor=old,now=current
       const crossed:Event[]=[],reasons:string[]=[]
       const seen=new Set<string>()
@@ -313,7 +326,7 @@ export function createClock(initial:number,options:{saved?:Saved,checkpoint?:(re
     },
     stop(){
       if(closed)return
-      guard();closed=true;listeners.clear();participants.clear();registrations.clear();previews.clear();book.clear()
+      guard();closed=true;listeners.clear();participants.clear();registrations.clear();seconds.clear();precise.clear();previews.clear();book.clear()
       recent=undefined
     }}
 }

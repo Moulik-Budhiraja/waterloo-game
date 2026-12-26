@@ -174,5 +174,6 @@ export function schedule(book:ReturnType<typeof calendarBook>,owner:string,id:st
     }
     return fixedNext??null
   }
-  return {between,next,active:(t:number)=>freeze(range(t,t).filter(w=>w.start<=t&&t<w.end)),once}
+  return {between,next,active:(t:number)=>freeze(range(t,t).filter(w=>w.start<=t&&t<w.end)),once,
+    resolution:aligned?step:1}
 }
