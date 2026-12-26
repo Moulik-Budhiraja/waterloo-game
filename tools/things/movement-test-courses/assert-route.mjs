@@ -42,6 +42,15 @@ export function padEpisode(list){
   })
 }
 
+// The two W holds each spend 0.15 s accelerating and gain 0.10 s
+// of travel while braking. Check the intermediate stop independently.
+export function fieldStops(near,first,last){
+  const walk=ticks=>1.93*(ticks/60-.15+.10)
+  const firstZ=172.3-walk(96)
+  near(120,'first stop z',first,firstZ)
+  near(162,'finish z',last,firstZ-walk(30))
+}
+
 // These checks stand on their own even when the previous build failed.
 // Never select the next reachable seat, vehicle, or obstacle as a fallback.
 export function assertRoute({id,c,states:s,solves,all,owners,wall,check,near,fail,contact,stop,intervals,signed}){
@@ -256,7 +265,7 @@ export function assertRoute({id,c,states:s,solves,all,owners,wall,check,near,fai
       near(162,'renewed walk',signed(s[120].feet,end.feet,c.pose[2]),.8685)
       if(field){
         near(162,'plate height',end.feet[1],-1.7355)
-        near(162,'finish z',end.feet[2],168.633)
+        fieldStops(near,s[120].feet[2],end.feet[2])
       }
     }
   }

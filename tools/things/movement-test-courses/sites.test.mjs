@@ -6,7 +6,7 @@ import {courses,required,inventory,coverage,registry} from './routes.mjs'
 import {withdrawal,approach} from './check.mjs'
 import {progress} from './measure.mjs'
 import {walkingGrade,physicsGrade} from './performance.mjs'
-import {checkChairs,padEpisode} from './assert-route.mjs'
+import {checkChairs,padEpisode,fieldStops} from './assert-route.mjs'
 import {preflight} from '../../../src/things/movement-test-courses/sites.ts'
 
 test('all seven sites retain their controls and distinct conditional schedules',()=>{
@@ -142,6 +142,17 @@ test('a moving module does not provide progress, the second window catches backt
   for(const row of rows)row.observations[adapter].train.v=0
   run()
   assert.equal(failures[0][0],120)
+})
+
+test('the field route counts both braking intervals and cannot hide a missed stop',()=>{
+  const stops=[]
+  fieldStops((t,_,actual,z)=>{stops.push(t);assert.ok(Math.abs(z-actual)<1e-9)},169.3085,168.44)
+  assert.deepEqual(stops,[120,162])
+  for(const [a,b] of [[169.3085,168.633],[169.5,168.44]]){
+    const failed=[]
+    fieldStops((t,_,actual,z)=>{if(Math.abs(z-actual)>.001)failed.push(t)},a,b)
+    assert.equal(failed.length,1)
+  }
 })
 
 function timer(excess=30){
