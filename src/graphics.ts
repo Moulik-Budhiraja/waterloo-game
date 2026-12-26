@@ -96,7 +96,8 @@ uniform highp sampler2DArray finishMaps;
 vec4 clothAt(vec2 p){return texture(finishMaps,vec3(p,0.));}
 vec4 counterAt(vec2 p){return texture(finishMaps,vec3(p,1.));}
 vec4 terrazzoAt(vec2 p){return texture(finishMaps,vec3(p,2.));}
-uniform sampler2D stoneTex,brickTex,barkTex,streetTex,skyTex,labelsTex,artTex;
+vec4 barkAt(vec2 p){return texture(finishMaps,vec3(p,3.));}
+uniform sampler2D stoneTex,brickTex,streetTex,skyTex,labelsTex,artTex;
 uniform float time;
 uniform float junctionLens[198];
 uniform float inside;
@@ -207,7 +208,7 @@ if(m==1.) {
   diffuseColor.rgb*=texture2D(streetTex,p*(m==9.?.95:.19)).rgb*3.1;
 
 } else if(m==5.) {
-  diffuseColor.rgb*=texture2D(barkTex,p*vec2(.77,.42)).rgb*4.4;
+  diffuseColor.rgb*=barkAt(p*vec2(.77,.42)).rgb*4.4;
 } else if(m==6.){
   vec2 s=fract(p*1.64);
   float dark=smoothstep(.0,.019,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
@@ -1247,9 +1248,9 @@ export class Graphics {
     })])
     // Leave room for the lighting, frost and ice maps on 16-unit GPUs.
     const t=this.textures
-    t.finishMaps=surfaceLayers(t.weave,t.counter,t.terrazzo)
+    t.finishMaps=surfaceLayers(t.weave,t.counter,t.terrazzo,t.bark)
     t.pavingMaps=surfaceLayers(t.asphalt,t.pavers,t.walk)
-    for(const name of ['weave','counter','terrazzo','asphalt','pavers','walk'])delete t[name]
+    for(const name of ['weave','counter','terrazzo','bark','asphalt','pavers','walk'])delete t[name]
     this.textures.commons=commonsTexture()
     this.air.reflectionMap.value=this.textures.sky
     this.walls=this.material()
@@ -1261,7 +1262,7 @@ export class Graphics {
     const t=this.textures
     m.customProgramCacheKey=()=>control?'fields':interior?'rooms':'built'
     m.onBeforeCompile=s=>{
-      const un:Tex={oakTex:t.oak,finishMaps:t.finishMaps,stoneTex:t.cement,brickTex:t.wall,barkTex:t.bark,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
+      const un:Tex={oakTex:t.oak,finishMaps:t.finishMaps,stoneTex:t.cement,brickTex:t.wall,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
       if(control)Object.assign(un,{commonsTex:t.commons,pavingMaps:t.pavingMaps,grassTex:t.lawn,earthTex:t.earth,wearTex:t.wear})
       for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
       if(mask)s.uniforms.maskTex=mask

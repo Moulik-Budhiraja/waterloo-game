@@ -4,6 +4,7 @@ import {createCanvas,loadImage} from '@napi-rs/canvas'
 import {RepeatWrapping,SRGBColorSpace,Texture,ShaderLib} from 'three'
 import {Graphics} from '../src/graphics.ts'
 import {surfaceLayers} from '../src/surface-layers.ts'
+import {bindMaterial,uniforms} from '../src/things/ambient-light-and-occlusion/shader.ts'
 
 function canvas(t){
   const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
@@ -45,12 +46,12 @@ test('incompatible images and sampling settings cannot silently share a sampler'
   }
 })
 
-test('the nine shipped maps retain resolution, color, filtering and independent wrapping',async t=>{
+test('the shipped maps retain resolution, color, filtering and independent wrapping',async t=>{
   canvas(t)
-  for(const [edge,aniso,...names] of [[1024,8,'asphalt','pavers','walk'],[512,4,'weave','counter','terrazzo'],[512,4,'gravel','earth','cement']]){
+  for(const [edge,aniso,...names] of [[1024,8,'asphalt','pavers','walk'],[512,4,'weave','counter','terrazzo','bark'],[512,4,'gravel','earth','cement']]){
     const maps=await Promise.all(names.map(async name=>map(await loadImage('public/assets/'+name+'.webp'),aniso)))
     const packed=surfaceLayers(...maps)
-    assert.deepEqual([packed.image.width,packed.image.height,packed.image.depth],[edge,edge,3])
+    assert.deepEqual([packed.image.width,packed.image.height,packed.image.depth],[edge,edge,names.length])
     for(const k of ['wrapS','wrapT','colorSpace','minFilter','magFilter','generateMipmaps','anisotropy'])assert.equal(packed[k],maps[0][k])
     const ctx=createCanvas(edge,edge).getContext('2d')
     for(const [i,source] of maps.entries()){
@@ -74,9 +75,18 @@ test('terrain and wall variants use one sampler per set of compatible surfaces',
     material.onBeforeCompile(shader)
     assert.equal(shader.uniforms.finishMaps.value,gfx.textures.finishMaps)
     assert.equal(shader.uniforms.pavingMaps?.value,ground?gfx.textures.pavingMaps:undefined)
-    assert.doesNotMatch(shader.fragmentShader,/\b(road|paver|walk|cloth|table|terrazzo)Tex\b/)
+    assert.doesNotMatch(shader.fragmentShader,/\b(road|paver|walk|cloth|table|terrazzo|bark)Tex\b/)
     assert.equal(shader.fragmentShader.match(/sampler2DArray finishMaps/g)?.length,1)
     assert.equal(shader.fragmentShader.match(/sampler2DArray pavingMaps/g)?.length??0,ground?1:0)
+    // The exterior variant also needs slots for both frost and the fog
+    // coating on trees, even when the ground plane isn't being drawn.
+    const release=bindMaterial(material,uniforms(),false)
+    const lit={...ShaderLib.lambert,uniforms:{}}
+    material.onBeforeCompile(lit)
+    assert.match(lit.fragmentShader,/sampler2DArray ambientSoil/)
+    assert.doesNotMatch(lit.fragmentShader,/texture2D\((street|earth|stone|bark)Tex,/)
+    assert.match(lit.fragmentShader,/barkAt\(vec2 p\).*finishMaps,vec3\(p,3\./)
+    release()
     material.dispose()
   }
 })

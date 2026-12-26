@@ -119,7 +119,8 @@ export function materialBinding(m:T.Material,values:Uniforms,qa:boolean,air?:Gra
     if(!rail&&!s.fragmentShader.includes('#include <lights_fragment_begin>'))return
     if(air)Object.assign(s.uniforms,{skyTex:air.reflectionMap,airBasis:air.airBasis,physicalSky:air.physicalSky,airFold:air.airFold})
     Object.assign(s.uniforms,values)
-    if(ground||tracked.get(m)?.kind==='rooms'){
+    const kind=tracked.get(m)?.kind
+    if(ground||kind==='rooms'||kind==='built'){
       s.fragmentShader=`uniform highp sampler2DArray ambientSoil;
         vec4 ambientAggregate(vec2 p){return texture(ambientSoil,vec3(p,0.));}
         vec4 ambientCement(vec2 p){return texture(ambientSoil,vec3(p,2.));}
