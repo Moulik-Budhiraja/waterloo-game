@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto'
 import {Group,Matrix4} from 'three'
 import {Grid} from '../src/geo.ts'
 import {Bounds} from '../src/physics.ts'
+import {accessMark,paint} from '../src/streets-paint.ts'
 import {WorldStreaming} from '../src/things/world-streaming/index.ts'
 import {LocalScene} from '../src/things/world-streaming/local.ts'
 
@@ -113,4 +114,49 @@ test('a moved car keeps its new walls and is never restored at the old parking s
   assert.equal(motors.map.at(220,100)[0],moved)
   assert.equal(outdoor.grid.at(100,100),undefined)
   assert.deepEqual([...outdoor.grid.cells],original)
+})
+
+test('a delayed light keeps the active scene intact and both kinds of marking draw in survey order',async t=>{
+  const line=[[379,101],[381,99],.106,0xfabcde],access=[378,103,.23]
+  const {move,bind,site,local,world}=scene(t,{'-2_0':[],'3_0':[
+    {id:'marking:8',row:8,value:{x:380,z:100,line}},
+    {id:'streets:7',row:7,value:{}},
+    {id:'assembly:test',value:{room:42}},
+    {id:'lights:42',value:{id:42,file:'42_0.webp'}},
+    {id:'marking:1',row:1,value:{x:378,z:103,access}}
+  ]})
+  const draws=new Map(),started=Promise.withResolvers(),ready=Promise.withResolvers()
+  let released=0
+  site.plan.layouts.push({b:{id:42},doors:[{x:375,z:100}]})
+  site.plan.terrain.at=(x,z)=>x*.02-z*.03
+  site.addOwned=(x,z,draw)=>{draws.set(draw,[x,z]);return ()=>draws.delete(draw)}
+  site.gfx={lights:{reserve(file){
+    started.resolve(file)
+    return {ready:ready.promise,release(){released++}}
+  }}}
+  const previous=await move(100).commit()
+  bind()
+  const ticket=move(375)
+  assert.equal(await started.promise,'42_0')
+  assert.equal(world.current(),previous)
+  assert.equal(draws.size,0)
+  assert.equal(local.assembly.test,undefined)
+  ready.resolve()
+  await ticket.staged
+  assert.deepEqual(ticket.sample('3_0','props'),['marking:8','marking:1'])
+  await ticket.commit()
+  assert.deepEqual(local.assembly.test,{room:42})
+  assert.deepEqual([...draws.values()],[[380,100],[378,103]])
+  const commands=draw=>{
+    const operations=[]
+    draw({quad:(...args)=>operations.push(['quad',...args]),tri:(...args)=>operations.push(['tri',...args])})
+    return operations
+  }
+  const [stripe,accessibility]=draws.keys()
+  assert.deepEqual(commands(stripe),commands(m=>paint(m,site.plan.terrain,...line)))
+  assert.deepEqual(commands(accessibility),commands(m=>accessMark(m,site.plan.terrain,...access)))
+  await move(100).commit()
+  assert.equal(draws.size,0)
+  assert.equal(released,1)
+  assert.equal(local.assembly.test,undefined)
 })
