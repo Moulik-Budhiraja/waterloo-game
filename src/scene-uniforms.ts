@@ -3,7 +3,9 @@ import type {WebGLRenderer} from 'three'
 // Three caches individual uniforms but sends flat arrays on every material
 // change. The room materials share these inputs, often hundreds of times per
 // frame. Each linked program owns its own copy, including after context loss.
-const shared=['swCanopy','swHistory','swCold','swMotion','swPlanes','swEdits','probeDoors','junctionLens']
+const shared=['swCanopy','swHistory','swCold','swMotion','swPlanes','swEdits','swPages','swHeights',
+  'probeDoors','junctionLens','bankGrid','columnLight','columnWall','mlRecipes','mlMeans','mlSeeds']
+const float=0x1406,vec2=0x8b50,vec3=0x8b51,vec4=0x8b52,uint=0x1405,uvec4=0x8dc8
 
 type Uniform={
   type:number,size:number,
@@ -14,17 +16,20 @@ type Properties={currentProgram?:Program}
 
 function remember(u:Uniform){
   const send=u.setValue
-  let input:Float32Array|undefined,words:Uint32Array|undefined,previous:Uint32Array|undefined
-  const length=u.size*(u.type===0x8b52?4:1)
+  const components=u.type===vec4||u.type===uvec4?4:u.type===vec3?3:u.type===vec2?2:u.type===float||u.type===uint?1:0
+  if(!components)return
+  const length=u.size*components
+  const ArrayType=u.type===uint||u.type===uvec4?Uint32Array:Float32Array
+  let input:Float32Array|Uint32Array|undefined,words:Uint32Array|undefined,previous:Uint32Array|undefined
   u.setValue=function(gl,data,textures){
     // Foreign materials can bind vectors or a different array view. Always
     // let the renderer handle those and drop the last known value.
-    if(!(data instanceof Float32Array)||data.length!==length){
+    if(!(data instanceof ArrayType)||data.length!==length){
       previous=input=words=undefined
       return send.call(this,gl,data,textures)
     }
     if(input!==data){
-      words=new Uint32Array(data.buffer,data.byteOffset,length)
+      words=data instanceof Uint32Array?data:new Uint32Array(data.buffer,data.byteOffset,length)
       input=data
     }
     // Compare bits, including signed zero. Array identity alone is not
@@ -51,7 +56,7 @@ export function shareSceneUniforms(renderer:WebGLRenderer){
       const table=program.getUniforms().map
       for(const name of shared){
         const u=table?.[name]
-        if(u?.size>1&&(u.type===0x8b52||u.type===0x1406)&&typeof u.setValue==='function')remember(u)
+        if(u?.size>1&&typeof u.setValue==='function')remember(u)
       }
     }
     return result
