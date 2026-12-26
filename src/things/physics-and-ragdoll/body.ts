@@ -279,7 +279,7 @@ export class Body {
 // The camera and controller can cast many times against the same solved
 // scene. Keep one box per lobe for read-only broad-phase tests. Part
 // replacement gives a new lobe and recentring shifts the existing vertices.
-type Bounds={core:Box3,box:Box3,p:V,q:Q,center:V}
+type Bounds={core:Box3,entry:{body:Body,lobe:Lobe,box:Box3},p:V,q:Q,center:V}
 const current=new WeakMap<Lobe,Bounds>()
 function samePose(b:Body,row:Bounds){return b.center===row.center&&b.p.equals(row.p)&&b.q.equals(row.q)}
 function coreBounds(b:Body,l:Lobe,box:Box3){
@@ -295,17 +295,20 @@ function coreBounds(b:Body,l:Lobe,box:Box3){
   box.min.set(lx,ly,lz);box.max.set(hx,hy,hz)
   return box
 }
-export function currentBounds(b:Body,l:Lobe){
+export function currentBounds(b:Body,l:Lobe){return currentEntry(b,l).box}
+// Publish a new entry with each box. A callback may be partway through
+// an earlier scan when it moves a body or queries shared geometry.
+export function currentEntry(b:Body,l:Lobe){
   const prior=current.get(l)
-  if(prior&&samePose(b,prior))return prior.box
+  if(prior?.entry.body===b&&samePose(b,prior))return prior.entry
   // The solver checks the current pose, then sweeps from it. Keep the
   // unpadded box so each query applies its own margin exactly once.
   const core=coreBounds(b,l,prior?.core??new Box3())
-  const box=core.clone().expandByScalar(l.radius+.0021)
+  const entry={body:b,lobe:l,box:core.clone().expandByScalar(l.radius+.0021)}
   if(prior){
-    prior.box=box;prior.center=b.center;prior.p.copy(b.p);prior.q.copy(b.q)
-  }else current.set(l,{core,box,p:b.p.clone(),q:b.q.clone(),center:b.center})
-  return box
+    prior.entry=entry;prior.center=b.center;prior.p.copy(b.p);prior.q.copy(b.q)
+  }else current.set(l,{core,entry,p:b.p.clone(),q:b.q.clone(),center:b.center})
+  return entry
 }
 export type State=ReturnType<Body['snapshot']>
 export function accepts(a:Body,b:Body){

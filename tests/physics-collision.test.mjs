@@ -1113,3 +1113,52 @@ test('fleet support queries preserve order across negative strip edges, compound
     }
   }
 })
+
+test('warm fleet sweeps retain the stable lobe and world order after ties, teleports and nested scans',()=>{
+  const fleet=Array.from({length:48},(_,i)=>body(String(i),[i,0,i/100],{group:'cargo',
+    parts:[{...part,id:'tail',offset:[0,0,1.5]},{...part,id:'front',offset:[0,0,-1.5]}]}))
+  const other=Array.from({length:35},(_,i)=>body('post'+i,[i,0,0],{mode:'static'}))
+  let nest=false
+  const visits=[],space=new Space(box=>{
+    visits.push(Math.round((box.min.z+box.max.z)*50))
+    if(nest){nest=false;space.pairs(0,undefined,other)}
+    return []
+  })
+  for(const b of fleet)space.bodies.set(b.key,b)
+  function check(nested=false){
+    for(const time of [0,1/120]){
+      const read=()=>{
+        visits.length=0
+        const pairs=space.pairs(time,undefined,fleet)
+        return [pairs.map(p=>p.key),visits.slice()]
+      }
+      // Outside the solver, the registry uses its ordinary stable sort.
+      const expected=read()
+      space.beginStep(fleet)
+      nest=nested&&!time
+      try{assert.deepEqual(read(),expected)}finally{space.endStep()}
+    }
+  }
+  for(const b of fleet)b.q.setFromAxisAngle(new V(0,1,0),.25)
+  check()
+  for(const b of fleet){b.q.identity();b.v.x=-1}
+  check()
+  for(const b of fleet)b.p.x=-b.p.x
+  check()
+  fleet[2].suspended=true
+  check()
+  fleet[3].suspended=true;fleet[2].suspended=false
+  fleet.reverse()
+  check(true)
+})
+
+test('coincident bodies using the same geometry keep their own collision identities',()=>{
+  const space=new Space(()=>[]),a=body('a',[0,0,0]),probe=body('z',[1,0,0])
+  const b=new Body({id:'b',owner:'cars',group:'car',position:[0,0,0],parts:[part]},2,
+    {lobes:a.lobes,tensor:a.tensor,center:a.center})
+  for(const target of [a,b,a]){
+    const [hit]=space.pairs(0,undefined,[target,probe])
+    assert.equal(hit.a,target)
+    assert.equal(hit.b,probe)
+  }
+})

@@ -1,5 +1,5 @@
 import {Vector3 as V,Quaternion as Q,Box3} from 'three'
-import {Body,accepts,angular,compare,currentBounds,dt,idOf,keyOrder,type Handle} from './body.ts'
+import {Body,accepts,angular,compare,currentBounds,currentEntry,dt,idOf,keyOrder,type Handle} from './body.ts'
 import {at,manifold,pair,pairOrder,probe,sweepTime,tolerance,type Pair} from './collision.ts'
 import {check,compound,rotation,vec,type Lobe,type Pose,type Shape,type Vec} from './shapes.ts'
 import type {Joint} from './impulses.ts'
@@ -13,7 +13,7 @@ export type Filter={
   refine?:(fraction:number,sample:(t:number)=>{gap:number,normal:Vec})=>number|undefined
 }
 export type Hit={body:Handle,part:string,point:Vec,normal:Vec,material:string,level:number,fraction:number}
-type Entry={body:Body,lobe:Lobe,box:Box3}
+type Entry=ReturnType<typeof currentEntry>
 // A sweep ends as soon as the pair list is built. The solver can reuse
 // that scratch box on the next impulse split, leaving solved bounds intact.
 const sweeps=new WeakMap<Lobe,Entry>()
@@ -26,7 +26,7 @@ function swept(body:Body,lobe:Lobe,time:number){
 function entries(bodies:Iterable<Body>,time:number){
   const result:Entry[]=[]
   for(const body of bodies)if(!body.suspended)for(const lobe of body.lobes){
-    result.push(time?swept(body,lobe,time):{body,lobe,box:currentBounds(body,lobe)})
+    result.push(time?swept(body,lobe,time):currentEntry(body,lobe))
   }
   return result
 }
@@ -131,6 +131,36 @@ function byStart(a:Entry,b:Entry){
   const x=a.box.min.x,y=b.box.min.x
   return x<y?-1:x>y?1:keyOrder(a.body,b.body)
 }
+// Consecutive solver passes usually see the same fleet in nearly the same
+// order. Keep only source indices. Every box and comparison is current,
+// and the input index resolves ties between lobes as in a stable sort.
+function sweepOrder(all:Entry[],order:number[]){
+  const n=all.length
+  for(let i=0;i<n;i++)if(Number.isNaN(all[i].box.min.x))return all.sort(byStart)
+  let rebuild=order.length!==n
+  if(rebuild){
+    order.length=0
+    for(let i=0;i<n;i++)order.push(i)
+  }else{
+    // Bound the insertion work when a teleport or new island changes order.
+    let budget=n
+    for(let i=1;i<n;i++){
+      const index=order[i],entry=all[index]
+      let j=i
+      while(j){
+        const previous=order[j-1]
+        if((byStart(entry,all[previous])||index-previous)>=0)break
+        order[j--]=previous
+      }
+      order[j]=index
+      budget-=i-j
+      if(budget<0){rebuild=true;break}
+    }
+  }
+  if(rebuild)order.sort((a,b)=>byStart(all[a],all[b])||a-b)
+  // Nested world queries may update the hint while these entries are in use.
+  return order.map(i=>all[i])
+}
 function sortedPair(l:Pair,r:Pair){return l.a.rank-r.a.rank||pairOrder(l,r)}
 export class Space {
   reach?:(box:Box3)=>void
@@ -158,6 +188,8 @@ export class Space {
   }
   private nearby=new Map<object,{bounds:Box3,faces:Entry[]}>()
   private order?:Body[]
+  private poseOrder:number[]=[]
+  private sweptOrder:number[]=[]
   // Solved bounds survive registration, and sweep boxes are reused. Only
   // providers that borrow read-only inputs may see the solver's own objects.
   private queryFaces(bounds:Box3,planes?:Plane[],moving?:Body){
@@ -298,7 +330,7 @@ export class Space {
       for(const x of a.lobes)this.addFaces(result,a,x,swept(a,x,time).box,time)
       return result.length>1?result.sort(pairOrder):result
     }
-    const all=entries(bodies,time)
+    let all=entries(bodies,time)
     if(extra)all.push(...entries([extra],time))
     // A small island often arrives in body order with one lobe each.
     // Check those boxes directly and sort just the hits for each body.
@@ -311,7 +343,10 @@ export class Space {
       if(direct&&i&&all[i-1].body.rank>=b.rank)direct=false
     }
     let sorted=direct
-    if(!direct)all.sort(byStart)
+    if(!direct){
+      if(this.solving&&!extra&&!order&&all.length>=32)all=sweepOrder(all,time?this.sweptOrder:this.poseOrder)
+      else all.sort(byStart)
+    }
     for(let i=0;i<all.length;i++){
       const {body:a,lobe:x,box}=all[i]
       const start=result.length
