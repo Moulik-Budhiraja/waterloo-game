@@ -1,3 +1,4 @@
+import {names,revision} from './source.ts'
 import type {Point} from './index.ts'
 import type {Packet} from './scene.ts'
 import type {bake} from './atlas.ts'
@@ -9,7 +10,8 @@ type ArrayData=Channel['data']
 type Mask=NonNullable<Packet['mask']>
 type Item=Omit<Packet,'mask'>&{mask?:number}
 export type Batch={objects:Item[],masks?:Mask[],buffer:ArrayBuffer,more:boolean}
-type Lease={worker:Worker,job:number}
+type Names=ReturnType<typeof names>
+type Lease={worker:Worker,job:number,source?:Names}
 
 // Walking often crosses several page boundaries in quick succession.
 // Give the next page a chance to reuse the compiled lighting code. Never
@@ -39,7 +41,7 @@ export function standby(){
 
 // A single staging buffer cycles between the threads. The scene keeps
 // every original attribute intact, including shared and interleaved views.
-export function transport(objects:Packet[]){
+export function transport(objects:Packet[],source?:Names){
   const masks:Mask[]=[],ids=new Map<Mask,number>()
   const bytes=(data?:ArrayData)=>data?Math.ceil(data.byteLength/8)*8:0
   function size(p:Packet,copied?:Map<ArrayData,ArrayData>){
@@ -81,7 +83,7 @@ export function transport(objects:Packet[]){
     while(index<objects.length){
       const p=objects[index]
       if(offset+size(p,arrays)>buffer.byteLength)break
-      batch.push({...p,pos:channel(p.pos),ix:p.ix&&copy(p.ix),col:p.col&&channel(p.col),
+      batch.push({...p,...(source?{revision:revision(source,p)}:{}),pos:channel(p.pos),ix:p.ix&&copy(p.ix),col:p.col&&channel(p.col),
         uv:p.uv&&channel(p.uv),surface:p.surface&&channel(p.surface),mask:p.mask&&ids.get(p.mask)})
       index++
     }
@@ -95,6 +97,7 @@ export function transport(objects:Packet[]){
 export function request(objects:Packet[],centre:Point,stall=false,previous?:{handoff:()=>Lease|undefined},idle?:ReturnType<typeof standby>){
   const {port1,port2}=new MessageChannel()
   const prior=previous?.handoff()??idle?.take(),job=prior?prior.job+1:0
+  const source=prior?.source??(idle?names():undefined)
   let completed=false,aborted=false
   let worker=prior?.worker,cancel=()=>{},disarm=()=>{}
   const ready=new Promise<Result>((resolve,reject)=>{
@@ -109,10 +112,10 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
     port1.onmessage=()=>{
       try{
         worker??=new Worker('/assets/things/ambient-light-and-occlusion/worker.js',{type:'module'})
-        const next=transport(objects)
+        const next=transport(objects,source)
         function send(recycled?:ArrayBuffer){
           const batch=next(recycled)
-          worker!.postMessage({...batch,centre,job},{transfer:[batch.buffer]})
+          worker!.postMessage({...batch,centre,job,reuse:!!source},{transfer:[batch.buffer]})
         }
         worker.onmessage=({data})=>{
           if((data.job??0)!==job)return
@@ -133,7 +136,7 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
     port2.postMessage(null)
   }).finally(()=>{
     port1.close();port2.close();disarm()
-    if(worker&&completed&&!aborted&&idle)idle.keep({worker,job})
+    if(worker&&completed&&!aborted&&idle)idle.keep({worker,job,source})
     else worker?.terminate()
     worker=undefined
   })
@@ -142,7 +145,7 @@ export function request(objects:Packet[],centre:Point,stall=false,previous?:{han
   function handoff(){
     cancel()
     if(!worker)return
-    const lease={worker,job}
+    const lease={worker,job,source}
     worker.onmessage=worker.onmessageerror=worker.onerror=null
     worker=undefined
     return lease

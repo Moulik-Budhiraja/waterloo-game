@@ -1,3 +1,4 @@
+import {watch} from './source.ts'
 import * as T from 'three'
 import {readBatchAttribute} from '../../mesh-attributes.ts'
 import {tracked} from '../material-library/world.ts'
@@ -44,6 +45,7 @@ function channel(a:T.BufferAttribute|T.InterleavedBufferAttribute):Channel{
     {data:a.array,stride:a.itemSize,offset:0,scale}
 }
 export type Packet={
+  revision?:number[]
   pos:Channel,ix?:T.TypedArray,tint:number[],col?:Channel,uv?:Channel,surface?:Channel,mask?:Mask,
   first:number,end:number,transform:number[],part:string,ground:boolean,room:boolean,metal:number,transmission:number,bounds:number[],dynamic?:boolean
 }
@@ -51,7 +53,7 @@ export type Packet={
 // Snapshot the transforms, but retain the live read-only attributes here.
 // Only the worker transport's private staging buffer crosses ownership.
 export function snapshot(objects:Mesh[],centre:Point,radius:number,parked?:Map<Mesh,number>,dynamic?:Set<Mesh>,
-  moving?:ReadonlyMap<Mesh,ReadonlySet<number>>){
+  moving?:ReadonlyMap<Mesh,ReadonlySet<number>>,reuse=false){
   const packets:Packet[]=[]
   const area=new T.Box3().setFromCenterAndSize(new T.Vector3().copy(centre),new T.Vector3(radius*2,Math.max(80,radius*2),radius*2))
   const sphere=new T.Sphere(),matrix=new T.Matrix4(),instance=new T.Matrix4(),tint=new T.Color()
@@ -75,14 +77,15 @@ export function snapshot(objects:Mesh[],centre:Point,radius:number,parked?:Map<M
         if(mesh.instanceColor)tint.multiply(new T.Color().fromBufferAttribute(mesh.instanceColor,index))
       }
       if(!area.intersectsSphere(sphere.copy(g.boundingSphere!).applyMatrix4(matrix)))continue
-      packets.push({
+      const packet={
         part:[mesh.name||kind||m.type,mesh.id,index].join('/'),ground:kind==='fields',room:kind==='rooms',
         dynamic:dynamic?.has(mesh),bounds:[...sphere.center.toArray(),sphere.radius],transform:matrix.toArray(),tint:tint.toArray(),transmission:m.transparent?1-m.opacity:0,
         metal:family==='metals'?1:'metalness' in m?m.metalness:0,
         pos:channel(pos),ix:ix?.array,col:color&&channel(color),surface:surface&&channel(surface),
         uv:mask&&uv?channel(uv):undefined,mask,first:g.drawRange.start,
         end:Math.min(ix?.count??pos.count,g.drawRange.start+g.drawRange.count)
-      })
+      }
+      packets.push(reuse?watch(packet,pos,ix??undefined,color,surface,mask?uv:undefined):packet)
     }
   }
   return packets

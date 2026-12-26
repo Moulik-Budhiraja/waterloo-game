@@ -1,3 +1,4 @@
+import type {overlap} from './overlap.ts'
 import {Box3,Ray,Sphere,Vector3} from 'three'
 import type {Packet} from './scene.ts'
 import type {Face} from './trace.ts'
@@ -30,7 +31,8 @@ type Visit=(packet:Packet,f:number,i:number,j:number,k:number,a:Vector3,b:Vector
 
 // The point probes and the atlas share the same selection, transforms and
 // materials. Only point probes need independently owned Three.js faces.
-function scanner(centre:Point,radius:number,coarse:boolean,visit:Visit,progress?:(stage:string)=>void,ray?:Ray){
+function scanner(centre:Point,radius:number,coarse:boolean,visit:Visit,progress?:(stage:string)=>void,ray?:Ray,history?:ReturnType<typeof overlap>){
+  const old=history?.prior
   const {x,y,z}=centre
   const left=x-radius,right=x+radius,near=z-radius,far=z+radius
   const top=y+(ray?radius:36),bottom=y-(ray?radius:32)
@@ -62,8 +64,14 @@ function scanner(centre:Point,radius:number,coarse:boolean,visit:Visit,progress?
       if(area<1e-16)continue
       // Keep thin near-grade contacts. Sub-texel trim and indoor fittings
       // do not warrant separate broad samples on the street atlas.
-      if(coarse&&area<.0016&&!packet.ground&&(packet.room||Math.min(a.y,b.y,c.y)>y+.6||
-        Math.max(Math.abs(a.x-x),Math.abs(a.z-z))>30)&&!packet.mask)continue
+      if(coarse&&area<.0016&&!packet.ground&&!packet.mask){
+        if(packet.room)continue
+        const low=Math.min(a.y,b.y,c.y)
+        const exclude=low>y+.6||Math.max(Math.abs(a.x-x),Math.abs(a.z-z))>30
+        if(old&&exclude!==(low>old.y+.6||Math.max(Math.abs(a.x-old.x),Math.abs(a.z-old.z))>30))
+          history!.change(a,b,c)
+        if(exclude)continue
+      }
       const code=surface?surface.data[i*surface.stride+surface.offset]:0
       const d=codes[code]==='metals'?0:1-packet.metal
       const start=col?colourOffset(col,i):0
@@ -96,7 +104,7 @@ export type Block=Pick<Packet,'part'|'transmission'|'ground'|'dynamic'|'mask'>&{
 }
 export type PageFaces={blocks:Block[],length:number,ground:number,inferred:string[]}
 
-export function pageBuilder(centre:Point,radius:number,progress?:(stage:string)=>void){
+export function pageBuilder(centre:Point,radius:number,progress?:(stage:string)=>void,history?:ReturnType<typeof overlap>){
   const blocks:Block[]=[],inferred=new Set<string>()
   const indices=new Uint16Array(capacity*5),positions=new Float64Array(capacity*9)
   const materials=new Float64Array(capacity*4),texels=new Float64Array(capacity*6)
@@ -147,9 +155,10 @@ export function pageBuilder(centre:Point,radius:number,progress?:(stage:string)=
     const t=5*size++
     indices[t]=vertex(a,i);indices[t+1]=vertex(b,j);indices[t+2]=vertex(c,k)
     indices[t+3]=material;indices[t+4]=(f-first)/3
-  },progress)
+  },progress,undefined,history)
   function add(packets:Packet[]){
     for(const packet of packets){
+      history?.record(packet)
       inferred.add(packet.part)
       uv=packet.mask&&packet.uv
       scan(packet)

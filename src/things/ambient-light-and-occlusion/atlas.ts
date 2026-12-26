@@ -1,3 +1,4 @@
+import type {overlap} from './overlap.ts'
 import {detail,district,volume,type VoxelStorage} from './volume.ts'
 import * as T from 'three'
 import {directions,contact,requirePoint,type Point,type RGB} from './index.ts'
@@ -176,7 +177,7 @@ export function bakePage(faces:PageFaces,centre:Point,progress:(stage:string)=>v
 
 // The worker returns to its message queue between passes and bands.
 // Synchronous fixture bakes exhaust the same iterator in one call.
-export function* bakeSteps(faces:PageFaces,centre:Point,progress:(stage:string)=>void){
+export function* bakeSteps(faces:PageFaces,centre:Point,progress:(stage:string)=>void,history?:ReturnType<typeof overlap>){
   const x=centre.x-span/2,z=centre.z-span/2
   progress('faces')
   // Until the final half-float encoding each pixel is two floats: height
@@ -235,6 +236,7 @@ export function* bakeSteps(faces:PageFaces,centre:Point,progress:(stage:string)=
     }
     store(k,A,[r,g,b])
   }
+  const reuse=history?.reader(anchors,vertical)
   // Three oriented layers. Use the actual downward-facing surface and
   // wall normals, so a canopy and the paving below never share a sample.
   for(let j=0;j<cells;j++)for(let i=0;i<cells;i++){
@@ -250,7 +252,7 @@ export function* bakeSteps(faces:PageFaces,centre:Point,progress:(stage:string)=
     point.set(x+X,y,z+Z)
     if(anchors[index+2])normal.fromArray(anchors,index+1).normalize()
     else normal.copy(up)
-    resolve(k,point,normal.y>.999999?up:normal)
+    if(!reuse?.(point,normal,data,k,index))resolve(k,point,normal.y>.999999?up:normal)
     point.y+=.5
     const above=field.first(point,up,10)
     if(above&&!above.face.transmission){
@@ -281,6 +283,7 @@ export function* bakeSteps(faces:PageFaces,centre:Point,progress:(stage:string)=
       store(k+8*cells,from(3)*.5,[from(0)*.5+.135,from(1)*.5+.125,from(2)*.5+.11])
     }
   }
+  history?.save(data,samples,row,anchors)
   progress("near")
   yield
   // Restore the shader's original row stride and clear all scratch words.

@@ -7,6 +7,8 @@ import {
 import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
 import {clipSurfaces,rigidSurface,sourceVersion} from '../src/things/level-of-detail/clip.ts'
 import {outsidePose,actorSurface} from '../src/things/level-of-detail/skin.ts'
+import {names,revision} from '../src/things/ambient-light-and-occlusion/source.ts'
+import {snapshot} from '../src/things/ambient-light-and-occlusion/scene.ts'
 
 function street(){
   const material=new MeshBasicMaterial(),g=new BufferGeometry()
@@ -37,6 +39,25 @@ function renderer(){
     return submitted[0]
   }}
 }
+test('lighting distinguishes an index edit from a clipped camera or shadow upload',()=>{
+  const mesh=street(),index=mesh.geometry.index,ids=names(),{draw}=renderer()
+  const eye=new PerspectiveCamera(52,1.6,.1,85),depth=new MeshDepthMaterial()
+  const capture=()=>revision(ids,snapshot([mesh],new Vector3(),80,undefined,undefined,undefined,true)[0])
+  const start=capture()
+  for(const [x,m] of [[1,mesh.material],[19,depth],[-15,mesh.material]]){
+    eye.position.set(x,5,10);eye.lookAt(0,0,0);eye.updateMatrixWorld()
+    draw(mesh,eye,m)
+    assert.deepEqual(capture(),start)
+  }
+  assert.ok(index.version>0)
+  index.array[0]=index.array[1]
+  index.needsUpdate=true
+  const changed=capture()
+  assert.notDeepEqual(changed,start)
+  draw(mesh,eye)
+  assert.deepEqual(capture(),changed)
+})
+
 test('city, terrain and shadow draws retain the source order and every intersecting triangle',()=>{
   const mesh=street(),g=mesh.geometry,raw=g.index.array,p=g.attributes.position
   const {draw}=renderer(),depth=new MeshDepthMaterial()
