@@ -36,6 +36,7 @@ export class Solver {
   private used=new Set<string>()
   private counts=new Map<string,number>()
   private commanded=new Set<Body>()
+  readonly passive=new WeakSet<object>()
   command(b:Body){this.commanded.add(b);this.wake(b)}
   constructor(space:Space){this.space=space}
   emit(kind:EventKind,a:Body,rest:Omit<Event,'kind'|'step'|'substep'|'time'|'a'>&{time?:number}={}){
@@ -316,6 +317,27 @@ export class Solver {
       const planted=b.rig&&resting.has(b.rig)&&supports.has(b)&&b.v.lengthSq()<.03*.03&&speed<.15
       const resistance=b.rig&&!planted?Math.min(3,b.resistance):b.resistance
       b.setSpin(b.w.clone().multiplyScalar(Math.max(0,1-resistance*dt/speed)))
+    }
+    // Once a passive rig has rested for half a second, the simultaneous
+    // joint corrections can still rock a light hand enough to keep the
+    // whole island awake. Apply bounded drag only on stationary ground.
+    // Leave the ordinary 60 quiet steps and wake checks below intact.
+    resting.clear()
+    for(const b of anchors)if(b.rig&&this.passive.has(b.rig))resting.add(b.rig)
+    if(resting.size){
+      for(const {a,b} of pairs)if(a.rig!==b.rig){
+        if(a.rig&&(b.mobile||b.drive))resting.delete(a.rig)
+        if(b.rig&&(a.mobile||a.drive))resting.delete(b.rig)
+      }
+      for(const b of bodies)if(b.rig&&resting.has(b.rig)&&(
+        b.v.lengthSq()>.15*.15||b.w.lengthSq()>1||b.drive||this.commanded.has(b)||
+        supports.has(b)&&!anchors.has(b)))resting.delete(b.rig)
+      for(const b of bodies)if(b.mode==='awake'&&b.rig&&resting.has(b.rig)){
+        const speed=b.v.length(),spin=b.w.length()
+        // 6 m/s² of friction at a 5 cm contact radius.
+        if(speed)b.v.multiplyScalar(Math.max(0,1-6*dt/speed))
+        if(spin)b.setSpin(b.w.clone().multiplyScalar(Math.max(0,1-120*dt/spin)))
+      }
     }
     const visited=new Set<Body>()
     for(const a of bodies)if(a.mobile){

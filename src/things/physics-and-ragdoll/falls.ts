@@ -341,9 +341,14 @@ export class Falls {
     if(any)f.supported+=dt
     const forced=!resident&&f.supported>=1.65-1e-9
     if(forced&&!f.protected){f.protected=true;f.retry=0}
-    f.still=support&&settled(delta(hips.v,vec(support.velocity)).length(),trunk.w.length())?f.still+dt:0
-    if(!any||!forced&&f.still<.2-1e-9)return
     const r=resident&&this.ctx.people.encounters.active.get(resident.id)
+    // A passive body can rest on its limbs. A rising actor still needs
+    // the original chest or pelvis contact before starting the return.
+    const base=r?.fatal?any:support
+    f.still=base&&settled(delta(hips.v,vec(base.velocity)).length(),trunk.w.length())?f.still+dt:0
+    if(r?.fatal&&f.still>=.5)this.solver.passive.add(rig)
+    else this.solver.passive.delete(rig)
+    if(!any||!forced&&f.still<.2-1e-9)return
     if(r&&(r.fatal||this.ctx.player.elapsed-this.service.remaining<r.until))return
     if(f.retry>0){f.retry--;return}
     const {p,side,direction,heading}=approach(rig,this.service,any,resident?.a??this.ctx.player.heading)

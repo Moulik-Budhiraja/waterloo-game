@@ -182,7 +182,10 @@ test('Seat refuses transfer. Moving support lost during a rise returns the same 
 })
 
 test('10. A moving chassis hits visible skin once and a fatal reaction stays down without the legacy arc',async()=>{
-  const {s,ctx,falls,advance,times}=await setup()
+  const {s,ctx,falls,advance,times,plate,place,events}=await setup()
+  plate.remove()
+  // Keep the entire flight and slide over the road after removing the car.
+  place('road',[0,-.05,-65],[30,.05,85])
   ctx.city.drive.car={}
   const npc=await loaded('pedestrian')
   npc.group.rotation.y=Math.PI
@@ -215,6 +218,15 @@ test('10. A moving chassis hits visible skin once and a fatal reaction stays dow
   s.remove(car.handle);advance(.2)
   assert(!f.crash&&f.mode==='down'&&falls.owns(321))
   assert(s.pose(npc.body).parts.every(b=>b.position.every(Number.isFinite)&&b.spin.every(Number.isFinite)))
+  while(s.tick<3600&&s.pose(npc.body).parts.some(b=>b.mode!=='sleeping'))advance(.25)
+  const parts=s.pose(npc.body).parts
+  assert.equal(parts.filter(b=>b.mode==='sleeping').length,15)
+  const hips=parts.find(b=>b.owner==='rig/Hips')
+  assert(s.impulseAt(events.find(e=>e.kind==='down').a,hips.position,[0,120,0]).ok)
+  assert(s.pose(npc.body).parts.every(b=>b.mode==='awake'))
+  advance(.1)
+  assert(s.pose(npc.body).parts.find(b=>b.owner==='rig/Hips').position[1]>hips.position[1])
+  assert.equal(applied.length,1)
 })
 
 test('A borrowed actor handle survives an idle interval and a query has one readable generation',async()=>{
