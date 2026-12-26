@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {Matrix3,Vector3} from 'three'
-import {Walker,Bounds} from '../../physics.ts'
+import {Walker,Bounds,Physics} from '../../physics.ts'
 import {Body} from '../physics-and-ragdoll/body.ts'
 import {capsule,height} from '../player-controller/cast.ts'
 import {PhysicsService} from '../physics-and-ragdoll/service.ts'
@@ -66,6 +66,35 @@ test('the underside of a stair landing stops a jump even within one capsule radi
       assert(p.y+height<=y&&p.vy<=0)
     }
   }finally{s.dispose()}
+})
+
+test('sprinting into a stair landing edge stops horizontal motion and leaves the jumper free to fall',()=>{
+  for(const [d,sign] of [[3.92,1],[5.38,-1]]){
+    const rise=2.58
+    const landing=new Body({owner:'world',id:'landing',mode:'static',group:'world',position:[0,rise-.1,-d-.1],
+      parts:[{id:'room',shape:{kind:'box',half:[1,.1,.1]}}]},0)
+    const stair={bottom:[0,-d-6.08],top:[0,-d-.08],width:2,lower:1,y:0,rise,landing:0,entryRiser:.15,treads:16}
+    const s=new PhysicsService(()=>[landing])
+    const phys={current:true,plan:{terrain:{}},bodies:s,stairs:[stair],flightAt:Physics.prototype.flightAt,
+      roof:()=>Infinity,height:()=>0,swimmable:()=>false,wet:()=>false}
+    const p=new Walker(),c=new PlayerController(p,phys,s,()=>{}),flight=new JumpFlight(c,p,phys),trace=[]
+    c.onMotion(e=>trace.push(e))
+    try{
+      p.teleport(0,0,0,0)
+      for(let i=0;i<180;i++){
+        c.frame();c.collect(dt,{...run,right:0,jump:i===60},0);s.advance(dt)
+      }
+      const hit=trace.find(e=>e.kind==='contact')
+      assert.equal(hit?.contact.body.id,'landing')
+      near(hit.contact.at[2],-d+capsule.radius)
+      near(hit.after.velocity[2],0)
+      assert(hit.after.velocity[1]*sign>0)
+      assert(!trace.some(e=>e.kind==='repair'))
+      assert.equal(trace.filter(e=>e.kind==='landing').length,1)
+      assert(p.grounded)
+      near(p.y,0)
+    }finally{flight.stop();c.dispose();s.dispose()}
+  }
 })
 
 test('flat walk and sprint solve exact flight time, range and incoming velocity independent of outer frequency',()=>{

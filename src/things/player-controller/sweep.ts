@@ -84,12 +84,17 @@ function boundary(p:Walker,move:Vector,q:Floor,dest:Floor):Hit|undefined{
 
 // Only substitute a registered ramp for its own underlying treads.
 // Walls, rails, other floors and soffits still participate.
-export function atFlight(phys:Physics,hit:Hit){
+export function atFlight(phys:Physics,hit:Hit,sole?:number){
   // The same triangle is a tread from above and a ceiling from below.
   if(hit.body.owner!=='world'||hit.part!=='room'||hit.normal[1]< -1e-7)return false
   const [x,y,z]=hit.point
+  // An airborne sweep can land on the ramp but must hit its sides.
+  if(sole===undefined&&hit.normal[1]<=1e-7)return false
   const run=phys.flightAt(x,z,y)
-  if(!run||!run.stair.rise)return stairEnd(phys,x,y,z)||!!run&&y>=run.y-stepLimit&&y<=run.y+.01
+  if(!run||!run.stair.rise){
+    if(sole!==undefined&&Math.abs(y-sole)>stepLimit)return false
+    return sole!==undefined&&stairEnd(phys,x,y,z)||!!run&&y>=run.y-stepLimit&&y<=run.y+.01
+  }
   const h=run.stair.treads?Math.abs(run.stair.rise/run.stair.treads):stepLimit
   return h<=stepLimit&&Math.abs(y-run.y)<=h+1e-5
 }
@@ -107,7 +112,7 @@ function path(p:Walker,phys:Physics,service:PhysicsService,move:Vector,q:Floor|u
   const bearing=(h:Hit)=>q&&dest&&h.body.owner==='world'&&h.body.id.startsWith('terrain/')&&
     h.normal[1]>1e-7&&h.point[1]-q.sole<=stepLimit&&
     (walkable(h.normal[1])||h.part.startsWith('curb-')||steep(q)||steep(dest))
-  const sweep=(a:Vec,b:Vec)=>cast(service,a,b,mask,shape).filter(h=>!bearing(h)&&(!flight||!atFlight(phys,h)))
+  const sweep=(a:Vec,b:Vec)=>cast(service,a,b,mask,shape).filter(h=>!bearing(h)&&(!flight||!atFlight(phys,h,y)))
   const from:Vec=[x,y,z]
   // Cast along the current plane first. Never turn a steep face into a
   // staircase by fitting the endpoint before checking the incoming path.
