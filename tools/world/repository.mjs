@@ -152,7 +152,7 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
       .some(name=>name==='.gitattributes'||name.endsWith('/.gitattributes'))
      if(sha(base)&&has(base)&&!attributes(base)&&!attributes(head)){
       clone(next)
-      applyPatch(next,diff(base,head))
+      applyPatch(next,base,head)
      }else extract(next)
      writeFileSync(join(stage,'base'),head)
      if(original)renameSync(cache,previous)
@@ -180,10 +180,17 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
    return tree===text('rev-parse',job.base+'^{tree}')?job.base:text('commit-tree',tree,'-p',job.base,'-m',job.title)
   }finally{rmSync(tmp,{recursive:true,force:true})}
  }
- const diff=(a,b)=>git(['diff','--binary','--no-ext-diff','--no-renames',a,b])
- function applyPatch(source,patch){
-  if(patch.length)execFileSync('git',['apply','--whitespace=nowarn','-'],{...options,cwd:source,input:patch,
-   env:{...process.env,GIT_CEILING_DIRECTORIES:dirname(source)}})
+ const diff=(a,b,...args)=>git(['diff','--binary','--no-ext-diff','--no-renames',...args,a,b])
+ function applyPatch(source,a,b){
+  // With large binary patches the synchronous stdin writer and git apply
+  // can both stall waiting for the other end of the pipe on macOS.
+  const temp=mkdtempSync(resolve(tmpdir(),'world-diff-'))
+  try{
+   const patch=join(temp,'changes.patch')
+   diff(a,b,'--output='+patch)
+   if(lstatSync(patch).size)execFileSync('git',['apply','--whitespace=nowarn',patch],{...options,cwd:source,
+    env:{...process.env,GIT_CEILING_DIRECTORIES:dirname(source)}})
+  }finally{rmSync(temp,{recursive:true,force:true})}
  }
  async function refresh(call,job,save,resolveConflict=false){
   if(!job.source){
@@ -226,7 +233,7 @@ export function repository(root=process.env.WORLD_SOURCE||process.cwd(),ref='ref
     writeFileSync(join(job.output,'incoming.patch'),diff(job.base,head))
    }
   }
-  applyPatch(job.source,diff(own,tree))
+  applyPatch(job.source,own,tree)
   job.base=head
   job.conflict=conflict
   save(job)
