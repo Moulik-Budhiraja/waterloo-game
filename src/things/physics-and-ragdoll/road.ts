@@ -1,9 +1,14 @@
 import {Box3,Vector3 as V} from 'three'
 import type {Context} from '../feature-modules/index.ts'
+import type {Faces} from '../ground-surfaces/faces.ts'
 import {Body,currentBounds} from './body.ts'
 import {at,probe,sweepTime} from './collision.ts'
 import {radius as standard,type Contact} from './wheels.ts'
 
+// The axle point and deck precedence stay live. Only the indexed triangle's
+// normal and name are constant for the lifetime of a published sheet.
+type TyreFace={normal:V,world:string}
+const wheelFaces=new WeakMap<Faces,{tile:string,revision:number,faces:Map<number,TyreFace>}>()
 type Floor=Pick<Context,'ground'|'plan'>
 // Intersect the vertical axle path with the same indexed triangles as the
 // terrain draw. Deck and custom Plan surfaces take precedence at their sites.
@@ -13,11 +18,24 @@ export function pavement({ground,plan}:Floor,x:number,z:number){
   const hit=sheet?.locate(Math.floor(x/2)+256*Math.floor(z/2),x,z)
   const y=plan.floor(x,z)
   if(sheet&&hit&&Math.abs(y-hit.y)<1e-5){
+    const revision=ground.surfaces?.revision
+    let recent=revision===undefined?undefined:wheelFaces.get(sheet)
+    if(revision!==undefined&&(recent?.revision!==revision||recent.tile!==tile)){
+      recent={tile,revision,faces:new Map()}
+      wheelFaces.set(sheet,recent)
+    }
+    const cached=recent?.faces.get(hit.id)
+    if(cached)return {point:new V(x,y,z),normal:cached.normal.clone(),part:hit.part.id,world:cached.world}
     const [a,b,c]=sheet.face(hit.id).v
     const p=new V().fromArray(a)
     const normal=new V().fromArray(b).sub(p).cross(new V().fromArray(c).sub(p)).normalize()
     if(normal.y<0)normal.negate()
-    return {point:new V(x,y,z),normal,part:hit.part.id,world:'terrain/'+tile+'/'+hit.id}
+    const world='terrain/'+tile+'/'+hit.id
+    if(recent){
+      if(recent.faces.size>=1024)recent.faces.clear()
+      recent.faces.set(hit.id,{normal:normal.clone(),world})
+    }
+    return {point:new V(x,y,z),normal,part:hit.part.id,world}
   }
   const normal=new V(plan.floor(x-.05,z)-plan.floor(x+.05,z),.1,
     plan.floor(x,z-.05)-plan.floor(x,z+.05)).normalize()
@@ -48,6 +66,7 @@ export class Road {
       const compression=.2+ground.point.y+radius-hub.y
       if(compression>=-1e-7&&compression<.4+radius)best={...ground,compression:Math.max(0,compression)}
     }
+    if(!supports.length)return best
     tyre.p.copy(hub);tyre.p.y+=.2
     for(const b of supports)for(const l of b.lobes){
       const {min,max}=currentBounds(b,l)

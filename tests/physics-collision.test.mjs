@@ -7,7 +7,7 @@ import {anatomicalJoint,bounded} from '../src/things/physics-and-ragdoll/articul
 import {at,manifold,pair,separation,world} from '../src/things/physics-and-ragdoll/collision.ts'
 import {rotateTensor,solid} from '../src/things/physics-and-ragdoll/shapes.ts'
 import {constraints,k,solve,solveRows,transfer} from '../src/things/physics-and-ragdoll/impulses.ts'
-import {nearbySupports,Road} from '../src/things/physics-and-ragdoll/road.ts'
+import {nearbySupports,pavement,Road} from '../src/things/physics-and-ragdoll/road.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {Space} from '../src/things/physics-and-ragdoll/space.ts'
 import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
@@ -24,6 +24,41 @@ function sheet(faces,rows){
 }
 const triangle=(y,code=5)=>({v:[[0,y,0],[0,y,2],[2,y,0]],part:{id:'road',code}})
 const region=bounds([.1,-1,.1],[1.9,1,1.9])
+
+test('wheels share a terrain normal only within a published sheet and sample decks at every hub',()=>{
+  const ctx=scene(),surfaces=ctx.ground.surfaces
+  const surface=slope=>{
+    const face=triangle(0),tile=sheet([face],[[0,[0]]])
+    face.v[1][1]=2*slope
+    tile.locate=(_,x,z)=>({id:0,y:z*face.v[1][1]/2,part:face.part})
+    return {tile,face}
+  }
+  const {tile,face}=surface(1)
+  surfaces.tiles.set('0_0',tile)
+  ctx.plan.floor=(x,z)=>surfaces.tiles.get('0_0').locate(0,x,z).y
+  const first=pavement(ctx,.1,.2)
+  first.normal.set(1,0,0)
+  const second=pavement(ctx,.3,.4)
+  assert.equal(tile.reads,1)
+  assert.deepEqual(second.normal,new V(0,1,-1).normalize())
+  assert.deepEqual(second.point,new V(.3,.4,.4))
+  assert.equal(second.world,'terrain/0_0/0')
+  face.v[1][1]=-2
+  surfaces.revision++
+  assert.equal(pavement(ctx,.3,.4).normal.distanceTo(new V(0,1,1).normalize()),0)
+  const replacement=surface(0)
+  surfaces.tiles.set('0_0',replacement.tile)
+  assert.deepEqual(pavement(ctx,.3,.4).normal,new V(0,1,0))
+  delete surfaces.revision
+  replacement.face.v[1][1]=2
+  assert.deepEqual(pavement(ctx,.3,.4).normal,new V(0,1,-1).normalize())
+  replacement.face.v[1][1]=-2
+  assert.equal(pavement(ctx,.3,.4).normal.distanceTo(new V(0,1,1).normalize()),0)
+  ctx.plan.floor=()=>1.5
+  const deck=pavement(ctx,.3,.4)
+  assert.equal(deck.part,'floor')
+  assert.equal(deck.point.y,1.5)
+})
 
 test('terrain bounds and oriented planes keep the same ordered faces as testing every vertex',()=>{
   const ctx=scene(),world=liveWorld(ctx)
