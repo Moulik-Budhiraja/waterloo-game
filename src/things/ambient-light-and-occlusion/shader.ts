@@ -1,3 +1,4 @@
+import {surfaceLayers} from '../../surface-layers.ts'
 import {leafUniforms} from './doors.ts'
 import {radiance} from './radiance.ts'
 import {receivers} from './receivers.ts'
@@ -7,29 +8,9 @@ import * as T from 'three'
 import type {Graphics} from '../../graphics.ts'
 import {width,height,cells,span,scale,step} from './atlas.ts'
 
-// The terrain shader already occupies all 16 fragment samplers. These three
-// source maps share dimensions, wrapping, filtering, transfer and anisotropy.
-// Keep their original pixels, mip chains and coordinates on separate layers.
 export function substrates(gfx:Graphics){
-  const {gravel,earth,cement}=gfx.textures,images=[gravel.image,earth.image,cement.image]
-  const {width:w,height:h}=images[0]
-  if(images.some(img=>!img||img.width!==w||img.height!==h))throw Error('Mismatched ground layers')
-  const canvas=document.createElement('canvas')
-  canvas.width=w;canvas.height=h
-  const ctx=canvas.getContext('2d',{willReadFrequently:true})!
-  ctx.translate(0,h);ctx.scale(1,-1)
-  const pixels=new Uint8Array(4*images.length*w*h)
-  for(const [i,img] of images.entries()){
-    ctx.drawImage(img,0,0)
-    pixels.set(ctx.getImageData(0,0,w,h).data,i*w*h*4)
-  }
-  const texture=new T.DataArrayTexture(pixels,w,h,images.length)
-  texture.wrapS=texture.wrapT=T.RepeatWrapping
-  texture.colorSpace=gravel.colorSpace
-  texture.generateMipmaps=true
-  texture.minFilter=gravel.minFilter;texture.magFilter=gravel.magFilter
-  texture.anisotropy=gravel.anisotropy;texture.needsUpdate=true
-  return texture
+  const {gravel,earth,cement}=gfx.textures
+  return surfaceLayers(gravel,earth,cement)
 }
 
 export const response=`

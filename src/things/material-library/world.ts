@@ -120,12 +120,12 @@ function mapped(source:string,kind:Kind){
   // Keep surveyed patterns and the large-scale colour passes. Replace
   // legacy fine noise with its linear mean, measured from the source maps.
   .replace('texture2D(stoneTex,p*1.7).r','.52')
-  .replace('texture2D(roadTex,roadP).rgb','vec3(.130685,.126418,.122787)')
+  .replace('asphaltAt(roadP).rgb','vec3(.130685,.126418,.122787)')
   .replace('vec2 roadP=p*.216;', 'if(r*g*b==0.)lawn=vec3(.132567,.204791,.048033)*(.69+macro*vec3(1.62,1.35,4.));\nvec2 roadP=p*.216;')
  else source=source.replace('diffuseColor.rgb*=texture2D(brickTex,p*.26).rgb*1.90;','')
   .replace('diffuseColor.rgb*=texture2D(barkTex,p*vec2(.77,.42)).rgb*4.4;','')
   .replace('diffuseColor.rgb*=.33+1.61*grain;','')
-  .replace('diffuseColor.rgb*=texture2D(clothTex,p*(m==9.?.76:1.72)).rgb*2.57;','')
+  .replace('diffuseColor.rgb*=clothAt(p*(m==9.?.76:1.72)).rgb*2.57;','')
   .replace('(.62+.9*grain)*(.8+.4*cloud)','1.')
   .replace('m==11.||m==14.','m==11.')
   .replace(/else if\(m==180\.\) \{[\s\S]*?else if\(m==13\.\)/,'else if(m==13.)')

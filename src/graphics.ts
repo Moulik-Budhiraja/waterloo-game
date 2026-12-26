@@ -1,3 +1,4 @@
+import {surfaceLayers} from './surface-layers.ts'
 import {loadSheet} from './texture-blocks.ts'
 import {rigidSurface} from './things/level-of-detail/clip.ts'
 import {Mask,maskHeader,maskFragment} from './things/camera-collision-indoors/mask.ts'
@@ -89,7 +90,11 @@ varying vec2 vMeter;
 flat varying float vSurface;
 // The model's own width axis in the world, for finishes with a direction.
 flat varying vec3 vAcross;
-uniform sampler2D oakTex,clothTex,tableTex,terrazzoTex;
+uniform sampler2D oakTex;
+uniform highp sampler2DArray finishMaps;
+vec4 clothAt(vec2 p){return texture(finishMaps,vec3(p,0.));}
+vec4 counterAt(vec2 p){return texture(finishMaps,vec3(p,1.));}
+vec4 terrazzoAt(vec2 p){return texture(finishMaps,vec3(p,2.));}
 uniform sampler2D stoneTex,brickTex,barkTex,streetTex,skyTex,labelsTex,artTex;
 uniform float time;
 uniform float junctionLens[198];
@@ -205,13 +210,13 @@ if(m==1.) {
 } else if(m==6.){
   vec2 s=fract(p*1.64);
   float dark=smoothstep(.0,.019,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
-  diffuseColor.rgb*=texture2D(terrazzoTex,p*.59).rgb*2.32*(.80+.20*dark)*(.92+.12*noise21(floor(p*1.64)));
+  diffuseColor.rgb*=terrazzoAt(p*.59).rgb*2.32*(.80+.20*dark)*(.92+.12*noise21(floor(p*1.64)));
   totalEmissiveRadiance+=.039*tint+.031*fresnel;
 } else if(m==7.){
-  float grain=texture2D(tableTex,p.yx*vec2(.97,.43)).g;
+  float grain=counterAt(p.yx*vec2(.97,.43)).g;
   diffuseColor.rgb*=.33+1.61*grain;
 } else if(m==9.||m==22.) {
-  diffuseColor.rgb*=texture2D(clothTex,p*(m==9.?.76:1.72)).rgb*2.57;
+  diffuseColor.rgb*=clothAt(p*(m==9.?.76:1.72)).rgb*2.57;
   if(m==9.) {
     float plank=noise21(floor(p*2.));
     diffuseColor.rgb*=.83+.25*plank;
@@ -322,7 +327,7 @@ if(m==1.) {
   // plaster panel. Only the letters are illuminated after dark.
   vec3 decal=texture2D(labelsTex,p).rgb;
   float redInk=smoothstep(.049,.339,decal.r-decal.g);
-  vec3 plaster=diffuseColor.rgb*(.624+.729*texture2D(terrazzoTex,vPoint.xy*.39).rgb);
+  vec3 plaster=diffuseColor.rgb*(.624+.729*terrazzoAt(vPoint.xy*.39).rgb);
   vec3 letters=vec3(.457,.008,.017);
   diffuseColor.rgb=mix(plaster,letters,redInk);
   #ifdef NIGHT_LIGHTS
@@ -426,9 +431,9 @@ if(m==1.) {
   vec2 unit=fract(p*vec2(.828,1.655));
   float edge=min(min(unit.x,1.-unit.x),min(unit.y,1.-unit.y));
   diffuseColor.rgb*=.5+.52*smoothstep(.0,.012,edge);
-  diffuseColor.rgb*=texture2D(terrazzoTex,p*.37).rgb*.72+.69;
+  diffuseColor.rgb*=terrazzoAt(p*.37).rgb*.72+.69;
 } else if(m==20.) {
-  diffuseColor.rgb*=.68+.78*texture2D(terrazzoTex,p*.41).rgb;
+  diffuseColor.rgb*=.68+.78*terrazzoAt(p*.41).rgb;
 } else if(m==23.) {
   vec2 u=fract(p);
   float text=step(.27,fract(u.y*22.))*step(.24,noise21(floor(u*vec2(72.,22.))))*step(.26,u.x)*step(u.x,.91);
@@ -453,7 +458,7 @@ if(m==1.) {
   totalEmissiveRadiance+=tint*.28*fresnel;
 } else if(m==26.) {
   float key=noise21(vec2(floor(p.x*52.),23.));
-  float grain=texture2D(tableTex,p.yx*vec2(.56,2.76)).g;
+  float grain=counterAt(p.yx*vec2(.56,2.76)).g;
   diffuseColor.rgb*=mix(vec3(.086,.046,.023),vec3(.913,.753,.521),key*key)*(.714+.774*grain);
 } else if(m==27.) {
   float speck=texture2D(streetTex,p*3.12).r;
@@ -620,7 +625,7 @@ if(m==1.) {
 } else if(m==35.){
   vec2 uv=p*vec2(.724,1.01);
   float grain=texture2D(stoneTex,uv*1.02).g;
-  float band=texture2D(tableTex,uv*.314).r;
+  float band=counterAt(uv*.314).r;
   diffuseColor.rgb*=.57+grain*.76+.67*band;
   totalEmissiveRadiance+=tint*fresnel*.276;
 } else if(m==36.) {
@@ -629,7 +634,7 @@ if(m==1.) {
   float design=abs(contour-.222-.088*cos(atan(point.y,point.x)*6.));
   float flower=1.-smoothstep(.023,.041,design);
   diffuseColor.rgb=mix(tint,vec3(.767,.355,.065),flower);
-  diffuseColor.rgb*=texture2D(clothTex,p*2.4).rgb*2.37*mix(.72,1.25,smoothstep(.0,.39,abs(point.x)));
+  diffuseColor.rgb*=clothAt(p*2.4).rgb*2.37*mix(.72,1.25,smoothstep(.0,.39,abs(point.x)));
 } else if(m==37.) {
   vec2 uv=p*vec2(2.71,8.35);
   uv.x+=.5*mod(floor(uv.y),2.);
@@ -672,7 +677,7 @@ if(m==1.) {
 } else if(m==57.) {
   // Looped yarn pattern in the SLC hall and multipurpose room.
   vec2 q=p*2.556;
-  float grain=texture2D(clothTex,p*1.61).g;
+  float grain=clothAt(p*1.61).g;
   float wave=.159*sin(6.283*q.y)+.071*sin(12.566*q.x);
   vec2 st=fract(q+vec2(wave,.188*cos(q.x*6.283)))-.5;
   float loop=abs(length(st)-.381);
@@ -789,13 +794,13 @@ if(m==1.) {
   float run=noise21(vec2(floor(p.x*.641+fract(.736*floor(y))),floor(y)));
   vec3 carpet=mix(tint,vec3(.344,.227,.085),smoothstep(.935,.949,run));
   carpet=mix(carpet,vec3(.54,.512,.461),step(.93,fract(y)));
-  diffuseColor.rgb=carpet*(.347+.914*run+.827*texture2D(clothTex,p*1.936).r);
+  diffuseColor.rgb=carpet*(.347+.914*run+.827*clothAt(p*1.936).r);
 } else if(m==58.) {
   vec2 q=p*vec2(10.,9.);
   q.x+=.5*mod(floor(q.y),2.);
   float point=length(fract(q)-.5);
   float dotPrint=1.-smoothstep(.029,.103+fwidth(point),point);
-  diffuseColor.rgb*=.477+texture2D(clothTex,p*1.944).rgb*1.495;
+  diffuseColor.rgb*=.477+clothAt(p*1.944).rgb*1.495;
   diffuseColor.rgb+=vec3(.059,.078,.085)*dotPrint*(1.-smoothstep(.29,.788,fwidth(point)));
 } else if(m==53.) {
   vec2 lines=p*vec2(9.4,.17);
@@ -822,7 +827,7 @@ if(m==1.) {
     paint=mix(art,tint,mask);
   }
   float wear=texture2D(streetTex,turf*.077).g;
-  float blades=texture2D(clothTex,turf*.231).r;
+  float blades=clothAt(turf*.231).r;
   float strands=texture2D(stoneTex,turf*.952).b;
   float brushed=.977+.081*step(.5,fract(dot(vec2(.899,-.439),turf)/9.141));
   diffuseColor.rgb=paint*brushed*(.464+.281*wear+.72*strands+.664*blades);
@@ -833,7 +838,7 @@ if(m==1.) {
   diffuseColor.rgb*=mix(.831,.095,shade);
 } else if(m==48.) {
   float weave=sin(p.x*544.+p.y*21.);
-  diffuseColor.rgb*=.614+.524*texture2D(clothTex,p*3.).r+.164*weave;
+  diffuseColor.rgb*=.614+.524*clothAt(p*3.).r+.164*weave;
   totalEmissiveRadiance+=tint*(.16+.17*weave);
 } else if(m==47.) {
   diffuseColor.rgb*=.52;
@@ -919,7 +924,7 @@ if(m==1.) {
   float block=mix(.417,.934,light);
   float contrast=mix(block,1.174-block*.761,thin)+feature*.354;
   float grout=smoothstep(.459,.503,max(abs(fract(tile)-.5).x,abs(fract(tile)-.5).y));
-  diffuseColor.rgb*=contrast*texture2D(terrazzoTex,p*.64).rgb*2.39*(.976+.095*noise21(cell))*(1.-.126*grout);
+  diffuseColor.rgb*=contrast*terrazzoAt(p*.64).rgb*2.39*(.976+.095*noise21(cell))*(1.-.126*grout);
   totalEmissiveRadiance+=vec3(.032+.033*fresnel);
 } else if(m>=90.&&m<=98.) {
 ${cityWindows}
@@ -986,6 +991,13 @@ if(max(wetness,snowpack)>.001&&n.y>.62){
     diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.37*wet),vec3(.89,.92,.96),snow*(.805+.516*mottling.g));
   }
 }
+`
+const pavingMaps=`
+uniform sampler2D commonsTex,maskTex,grassTex,earthTex,wearTex;
+uniform highp sampler2DArray pavingMaps;
+vec4 asphaltAt(vec2 p){return texture(pavingMaps,vec3(p,0.));}
+vec4 paversAt(vec2 p){return texture(pavingMaps,vec3(p,1.));}
+vec4 walkAt(vec2 p){return texture(pavingMaps,vec3(p,2.));}
 `
 const ground=`
 vec2 p=vPoint.xz;
@@ -1117,12 +1129,12 @@ vec3 lawn=texture2D(grassTex,grassP).rgb;
 vec3 macro=texture2D(grassTex,mat2(.72,.69,-.69,.72)*grassP*.14).rgb;
 lawn*=(.69+macro*vec3(1.62,1.35,4.));
 vec2 roadP=p*.216;
-vec3 road=texture2D(roadTex,roadP).rgb;
-road*=.85+texture2D(roadTex,roadP*.18).g*1.33;
+vec3 road=asphaltAt(roadP).rgb;
+road*=.85+asphaltAt(roadP*.18).g*1.33;
 road*=.387+.994*texture2D(wearTex,p*.0687).g;
 road=road*vec3(1.2,1.159,1.091)+vec3(.018,.017,.016);
 vec2 stones=axis*vec2(.213,.363);
-vec3 pavers=texture2D(paverTex,stones).rgb;
+vec3 pavers=paversAt(stones).rgb;
 vec2 brick=stones*vec2(10.,20.);
 float row=floor(brick.y);
 float tileId=noise21(vec2(floor(brick.x+mod(row,2.)*.5),row));
@@ -1131,7 +1143,7 @@ vec3 warmGray=mix(vec3(.922,.936,1.02),vec3(1.11,1.007,.931),noise21(vec2(row,21
 pavers*=mix(vec3(1.03),warmGray*(.796+.462*tileId),.38+.62*distanceRatio);
 ${rackCourses}
 ${courtPaving}
-vec3 walk=texture2D(walkTex,mat2(.89,-.45,.45,.89)*p*.413).rgb;
+vec3 walk=walkAt(mat2(.89,-.45,.45,.89)*p*.413).rgb;
 ${commonsSample}
 ${pathPaving}
 // A nonzero flat attribute selects the resolved terrain facet. The original
@@ -1167,7 +1179,7 @@ vec3 soil=texture2D(earthTex,grassP).rgb;
 vec3 lake=vec3(.025,.112,.139);
 vec3 ball=mix(vec3(.08,.285,.067)*clamp(.84+1.45*lawn,.72,1.23),lawn,.25);
 ball*=.902+.098*smoothstep(.38,.61,fract(p.x*.084));
-float wave=texture2D(roadTex,p*vec2(.12,.46)+time*vec2(.008,.014)).g;
+float wave=asphaltAt(p*vec2(.12,.46)+time*vec2(.008,.014)).g;
 vec3 viewDir=normalize(cameraPosition-vPoint);
 vec3 reflected=reflect(-viewDir,normalize(vec3((wave-.13)*1.45,1.,(wave-.13)*1.98)));
 float water=(1.-r)*g*b;
@@ -1232,6 +1244,11 @@ export class Graphics {
       t.anisotropy=['pavers','walk','asphalt'].includes(name)?8:4
       this.textures[name]=t
     })])
+    // Leave room for the lighting, frost and ice maps on 16-unit GPUs.
+    const t=this.textures
+    t.finishMaps=surfaceLayers(t.weave,t.counter,t.terrazzo)
+    t.pavingMaps=surfaceLayers(t.asphalt,t.pavers,t.walk)
+    for(const name of ['weave','counter','terrazzo','asphalt','pavers','walk'])delete t[name]
     this.textures.commons=commonsTexture()
     this.air.reflectionMap.value=this.textures.sky
     this.walls=this.material()
@@ -1243,8 +1260,8 @@ export class Graphics {
     const t=this.textures
     m.customProgramCacheKey=()=>control?'fields':interior?'rooms':'built'
     m.onBeforeCompile=s=>{
-      const un:Tex={oakTex:t.oak,clothTex:t.weave,tableTex:t.counter,terrazzoTex:t.terrazzo,stoneTex:t.cement,brickTex:t.wall,barkTex:t.bark,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
-      if(control)Object.assign(un,{commonsTex:t.commons,roadTex:t.asphalt,grassTex:t.lawn,paverTex:t.pavers,walkTex:t.walk,earthTex:t.earth,wearTex:t.wear})
+      const un:Tex={oakTex:t.oak,finishMaps:t.finishMaps,stoneTex:t.cement,brickTex:t.wall,barkTex:t.bark,streetTex:t.gravel,skyTex:t.sky,labelsTex:t.signs,artTex:t.posters}
+      if(control)Object.assign(un,{commonsTex:t.commons,pavingMaps:t.pavingMaps,grassTex:t.lawn,earthTex:t.earth,wearTex:t.wear})
       for(const [k,v] of Object.entries(un))s.uniforms[k]={value:v}
       if(mask)s.uniforms.maskTex=mask
       s.uniforms.followLens=this.followMask.lens
@@ -1264,7 +1281,7 @@ export class Graphics {
           float elevation=max(0.,vPoint.y-min(cameraPosition.y,8.));
           vFogDepth*=.445+.555/(1.+.068*elevation);
         #endif`)
-      s.fragmentShader=maskHeader+shared+(interior?roomInputs:precipitation)+'\n'+(control?'uniform sampler2D commonsTex,maskTex,roadTex,grassTex,paverTex,walkTex,earthTex,wearTex;\n'+mallShader:'')+s.fragmentShader
+      s.fragmentShader=maskHeader+shared+(interior?roomInputs:precipitation)+'\n'+(control?pavingMaps+mallShader:'')+s.fragmentShader
         .replace('#include <color_fragment>','#include <color_fragment>\n'+maskFragment+(control?ground:interior?surface:surface+raisedPaving))
         .replace('#include <opaque_fragment>',(interior?roomShade:control?'':`
           if(twilight>.001){
