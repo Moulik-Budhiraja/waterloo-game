@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as T from 'three'
+import {batchAttribute,readBatchAttribute} from '../src/mesh-attributes.ts'
 import {links} from '../src/things/game-clock/live.ts'
 import {anchors,animated,socketsByOwner} from '../src/things/night-light-rendering/anchors.ts'
 import {collect} from '../src/things/night-light-rendering/live.ts'
@@ -41,6 +42,32 @@ function cycle(name){
   return mesh
 }
 const ids=rows=>rows.map(row=>row.id)
+
+test('a mounted light survey keeps packed storefronts packed across GPU upload and observes edits',()=>{
+  const g=glass(),mesh=new T.Mesh(g),read=mountedSockets()
+  const survey=()=>read(mesh,{building:4,level:0,room:false,glazing:false},0,0)
+  anchors.set(g,[0,1])
+  const colour=batchAttribute(Array(2048).fill([1,.2,.1]).flat(),3,'color')
+  const normal=batchAttribute(Array(2048).fill([0,0,1]).flat(),3,'normal')
+  const uv=batchAttribute(new Float32Array(2048*2),2)
+  g.setAttribute('color',colour).setAttribute('normal',normal).setAttribute('uv',uv)
+  const packed=[colour,normal,uv].map(a=>[a,readBatchAttribute(a)])
+  const initial=survey()
+  for(const [a,v] of packed){
+    assert.ok(v)
+    assert.equal(readBatchAttribute(a),v)
+    assert.equal(a.array.length,2048*a.itemSize)
+    a.onUploadCallback()
+  }
+  assert.equal(survey(),initial)
+  for(const [a,v] of packed)assert.equal(readBatchAttribute(a),v)
+  colour.setXYZ(0,.05,.05,1)
+  colour.needsUpdate=true
+  const edited=survey()
+  assert.equal(edited.records[0].linearRGB[2],1)
+  assert.notEqual(initial.records[0].linearRGB[2],1)
+  assert.equal(survey(),edited)
+})
 
 test('a fixed socket reuses only the same survey, wall, transform, attributes and anchors',()=>{
   const g=glass(),mesh=new T.Mesh(g),read=mountedSockets()

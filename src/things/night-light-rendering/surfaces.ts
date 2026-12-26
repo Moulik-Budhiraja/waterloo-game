@@ -1,5 +1,6 @@
 import {Color,Vector3,type Mesh} from 'three'
 import {smooth} from '../../geo.ts'
+import {readBatchAttribute} from '../../mesh-attributes.ts'
 import {fixedSocket,world,type RGB,type Fixture} from './photometry.ts'
 import {head,lens} from './vehicles.ts'
 import {anchors} from './anchors.ts'
@@ -63,7 +64,9 @@ export function mountedSockets(){
       const attribute=g.attributes[key]
       if(!attribute){keys.push(null);continue}
       const data='isInterleavedBufferAttribute' in attribute?attribute.data:attribute
-      keys.push(attribute,data.array,data.version)
+      // Reading .array hands out a writable column. Key the survey by the
+      // immutable palette until a real writer replaces it.
+      keys.push(attribute,readBatchAttribute(attribute)??data.array,data.version)
     }
     const ids=anchors.get(g)
     if(ids)for(const n of ids)keys.push(n)
