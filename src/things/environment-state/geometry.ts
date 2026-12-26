@@ -1,3 +1,4 @@
+import {sourceVersion} from '../level-of-detail/clip.ts'
 import {Grid} from '../../geo.ts'
 import {Box3,Matrix4,Mesh,InstancedMesh,Vector3,type Object3D,type BufferAttribute,type InterleavedBufferAttribute} from 'three'
 import type {Context} from '../feature-modules/index.ts'
@@ -97,14 +98,14 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     const poses=m instanceof InstancedMesh?m.instanceMatrix:undefined
     const instances=poses?.version??0,count=m instanceof InstancedMesh?m.count:1
     const glass=Array.isArray(m.material)?m.material.every(v=>v.transparent):m.material.transparent
-    if(p&&p.position===position&&p.version===version&&p.indices===g.index&&p.order===g.index?.version&&
+    if(p&&p.position===position&&p.version===version&&p.indices===g.index&&p.order===sourceVersion(g.index)&&
       p.start===g.drawRange.start&&p.length===g.drawRange.count&&p.poses===poses&&p.instances===instances&&p.count===count&&
       p.glass===glass&&p.matrix.equals(m.matrixWorld)){p.seen=cycle;return}
     const source=m instanceof InstancedMesh?m:g
     if(poses&&(!p||p.position!==position||version!==p.version))g.computeBoundingBox()
     source.computeBoundingBox()
     meshes.set(m,{mesh:m,bounds:source.boundingBox!.clone().applyMatrix4(m.matrixWorld),matrix:m.matrixWorld.clone(),
-      position,version,indices:g.index,order:g.index?.version,poses,instances,count,glass,
+      position,version,indices:g.index,order:sourceVersion(g.index),poses,instances,count,glass,
       start:g.drawRange.start,length:g.drawRange.count,seen:cycle})
     revision++
   }

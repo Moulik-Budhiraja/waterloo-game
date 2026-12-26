@@ -1,3 +1,4 @@
+import {clipSurfaces} from './things/level-of-detail/clip.ts'
 import {labs as timetableLabs} from './things/grt-network-and-timetables/thing.ts'
 import {labs as grtLabs} from './things/grt-bus-fleet/thing.ts'
 import {checkoutCase} from './things/checkout-counters-and-tills/view.ts'
@@ -189,6 +190,7 @@ async function start(){
   scene.fog=new T.FogExp2(0xb4cbde,.002865)
   const canvas=el<HTMLCanvasElement>('scene')
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+  clipSurfaces(renderer)
   const mobile=matchMedia('(pointer:coarse)').matches
   renderer.shadowMap.enabled=true
   renderer.shadowMap.type=T.PCFSoftShadowMap

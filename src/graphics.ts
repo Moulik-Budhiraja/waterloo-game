@@ -1,3 +1,4 @@
+import {rigidSurface} from './things/level-of-detail/clip.ts'
 import {Mask,maskHeader,maskFragment} from './things/camera-collision-indoors/mask.ts'
 import {sampleSky} from './things/sky-and-atmosphere/shader.ts'
 import {tileKey} from './things/campus-building-registry/presentation.ts'
@@ -1274,6 +1275,7 @@ export class Graphics {
     this.finishes?.track(m,control?'fields':interior?'rooms':'built')
     this.surfaceStage?.track(m,interior?'rooms':!!control)
     if(this.air)receiver(this.air,m,'surface')
+    rigidSurface(m)
     m.shadowSide=control?T.FrontSide:T.DoubleSide
     return m
   }

@@ -1,3 +1,4 @@
+import {actorSurface} from './things/level-of-detail/skin.ts'
 import {unload as unloadRest} from './things/sitting-leaning-lying-poses/pads.ts'
 import {actors as contactActors} from './things/ambient-light-and-occlusion/motion.ts'
 import {stableSeed,variation} from './things/character-animation/layers.ts'
@@ -244,6 +245,7 @@ export class Person {
     const person=clone(originalModel)
     this.model=person
     this.material=new T.MeshStandardMaterial({vertexColors:true,roughness:.81,metalness:.018})
+    actorSurface(this.material)
     this.material.onBeforeCompile=s=>{
       s.vertexShader='varying vec3 vFabric; varying float handView;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFabric=position;\n#ifdef USE_SKINNING\n handView=step(3.5,skinIndex.x)*step(skinIndex.x,9.5);\n#else\n handView=0.;\n#endif\n')
       s.fragmentShader='uniform float pageView,roomLight; varying float handView; varying vec3 vFabric;\n'+s.fragmentShader.replace('#include <color_fragment>',`
