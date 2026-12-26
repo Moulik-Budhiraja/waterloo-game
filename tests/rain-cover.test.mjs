@@ -51,6 +51,80 @@ test('a late shelter refresh keeps the published texture aligned and retries a f
   assert.equal(draws,4)
 })
 
+test('city surface changes redraw only the affected shelter projection',()=>{
+  const scene=new Scene(),eye=new PerspectiveCamera(),root=new Group(),outside=new Group()
+  const door=panel(4),swap=panel(6),far=panel(5),excluded=panel(3)
+  const panes=new InstancedMesh(new PlaneGeometry(4,4),new MeshBasicMaterial(),2)
+  panes.setMatrixAt(0,new Matrix4().makeTranslation(1,2,3))
+  panes.setMatrixAt(1,new Matrix4().makeTranslation(4,2,3))
+  far.position.x=150
+  root.add(door,panes,far)
+  outside.add(excluded)
+  scene.add(root,outside)
+  const air=new Air(),roof=new Shelter(air,scene,[root],true)
+  let draws=0
+  const renderer={
+    shadowMap:{enabled:false},getRenderTarget:()=>null,setRenderTarget(){},
+    getClearColor:c=>c,getClearAlpha:()=>1,setClearColor(){},clear(){},
+    render(o,c){
+      if(o!==scene)return
+      o.updateMatrixWorld()
+      c.updateMatrixWorld()
+      draws++
+    }
+  }
+  const draw=(expected,force=false)=>{
+    const before=draws
+    roof.invalidate(true)
+    roof.update(renderer,eye,force)
+    assert.equal(draws-before,Number(expected))
+  }
+  draw(true)
+  for(let i=0;i<10;i++){
+    far.position.x++
+    excluded.position.y++
+    draw(false)
+  }
+  eye.position.x=.51
+  draw(true)
+  assert.equal(air.roofCentre.value.x,1)
+  draw(false)
+  root.position.z=1
+  draw(true)
+  door.rotation.z=.2
+  draw(true)
+  door.geometry.attributes.position.needsUpdate=true
+  draw(true)
+  door.geometry.index.needsUpdate=true
+  draw(true)
+  door.geometry.setDrawRange(0,3)
+  draw(true)
+  panes.count=1
+  draw(true)
+  panes.setMatrixAt(0,new Matrix4().makeTranslation(3,2,4))
+  panes.instanceMatrix.needsUpdate=true
+  draw(true)
+  draw(false)
+  far.position.x=10
+  draw(true)
+  far.visible=false
+  draw(true)
+  door.visible=false
+  root.add(swap)
+  draw(true)
+  swap.visible=false
+  door.visible=true
+  draw(true)
+  draw(false)
+  door.material.visible=false
+  draw(true)
+  draw(false)
+  roof.invalidate()
+  draw(true)
+  draw(true,true)
+  draw(false)
+})
+
 test('vertical rain coverage matches exact ray hits at facets, seams, slopes and clearance limits',()=>{
   let state=17
   const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/2**32)

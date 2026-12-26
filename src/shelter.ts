@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {Air} from './horizon.ts'
+import {sourceVersion} from './things/level-of-detail/clip.ts'
 
 // Projection along gravity, with the same direction and encoding in the
 // particle shader, paving shader and the readback used by the survey tests.
@@ -12,6 +13,59 @@ float roofAt(vec2 p){
   return (v.r*255.+v.g)*.75-36.;
 }
 `
+
+// A surface notice covers the whole city. The height pass only reads
+// positions, the original triangle order and poses in this camera's box.
+// Keep no strong reference to a tile after it leaves the scene.
+function heights(){
+  const frustum=new T.Frustum(),projection=new T.Matrix4()
+  function snapshot(mesh:T.Mesh,rank:number){
+    const g=mesh.geometry,index=g.index,p=g.attributes.position
+    const poses=mesh instanceof T.InstancedMesh?mesh.instanceMatrix:undefined
+    return {rank,cycle,g,index,indices:index?.array,order:sourceVersion(index),p,points:p.array,
+      version:'data' in p?p.data.version:p.version,start:g.drawRange.start,length:g.drawRange.count,
+      matrix:mesh.matrixWorld.clone(),poses,instances:poses?.version,count:mesh instanceof T.InstancedMesh?mesh.count:1}
+  }
+  const previous=new WeakMap<T.Mesh,ReturnType<typeof snapshot>>()
+  let camera:T.OrthographicCamera,count=-1,seen=0,cycle=0,same=false,supported=false
+  function visit(o:T.Object3D){
+    if(!supported||!o.layers.test(camera.layers))return
+    if(!(o instanceof T.Mesh)){
+      if(o instanceof T.LOD||o instanceof T.Sprite||o instanceof T.Line||o instanceof T.Points)supported=false
+      return
+    }
+    if(o.frustumCulled&&!frustum.intersectsObject(o))return
+    const g=o.geometry,p=g.attributes.position,m=o.material
+    if(!p||Array.isArray(m)||!m.allowOverride||o instanceof T.SkinnedMesh||o instanceof T.BatchedMesh){
+      supported=false
+      return
+    }
+    if(!m.visible)return
+    const old=previous.get(o),rank=seen++
+    if(old&&old.cycle===cycle-1&&old.rank===rank&&old.g===g&&old.p===p&&old.points===p.array&&
+      old.version===('data' in p?p.data.version:p.version)&&old.index===g.index&&old.indices===g.index?.array&&
+      old.order===sourceVersion(g.index)&&old.start===g.drawRange.start&&old.length===g.drawRange.count&&
+      old.matrix.equals(o.matrixWorld)&&(!(o instanceof T.InstancedMesh)||
+        old.poses===o.instanceMatrix&&old.instances===o.instanceMatrix.version&&old.count===o.count)){
+      old.cycle=cycle
+      return
+    }
+    same=false
+    previous.set(o,snapshot(o,rank))
+  }
+  return (scene:T.Scene,groups:Set<T.Object3D>,eye:T.OrthographicCamera)=>{
+    camera=eye
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse),
+      eye.coordinateSystem,eye.reversedDepth)
+    cycle++
+    seen=0
+    same=supported=true
+    if(scene.visible)for(const root of scene.children)if(groups.has(root))root.traverseVisible(visit)
+    const match=supported&&same&&seen===count
+    count=supported?seen:-1
+    return match
+  }
+}
 
 // Use actual external geometry for precipitation. The glass over a bus
 // stop, the gap between two wings and an elevated bridge can share a
@@ -45,6 +99,8 @@ export class Shelter {
   scene:T.Scene
   groups:Set<T.Object3D>
   private dirty=true
+  private check=false
+  private unchanged=heights()
   constructor(air:Air,scene:T.Scene,groups:T.Object3D[],mobile:boolean){
     this.scene=scene
     this.groups=new Set(groups)
@@ -80,12 +136,25 @@ export class Shelter {
   }
   // Surface notifications can arrive after the roof pass. Keep its centre
   // paired with the last completed texture until we draw the replacement.
-  invalidate(){this.dirty=true}
+  invalidate(surfaceOnly=false){
+    if(surfaceOnly)this.check=true
+    else this.dirty=true
+  }
   update(renderer:T.WebGLRenderer,camera:T.Camera,force=false){
     const {x,z}=camera.position
-    if(!force&&!this.dirty&&Math.max(Math.abs(x-this.centre.value.x),Math.abs(z-this.centre.value.y))<13)return
+    if(!force&&!this.dirty&&!this.check&&Math.max(Math.abs(x-this.centre.value.x),Math.abs(z-this.centre.value.y))<13)return
     const X=Math.round(x),Z=Math.round(z)
     const old=renderer.getRenderTarget(),scene=this.scene
+    const compare=!force&&!this.dirty&&X===this.centre.value.x&&Z===this.centre.value.y
+    if(compare){
+      // Match the matrix update Three would do before culling the scene.
+      if(scene.matrixWorldAutoUpdate)scene.updateMatrixWorld()
+      if(this.unchanged(scene,this.groups,this.camera)){
+        this.check=false
+        return
+      }
+    }
+    this.check=false
     const hidden=scene.children.filter(o=>o.visible&&!this.groups.has(o))
     const color=renderer.getClearColor(new T.Color()),alpha=renderer.getClearAlpha()
     const shadow=renderer.shadowMap.enabled,background=scene.background,override=scene.overrideMaterial
@@ -101,6 +170,7 @@ export class Shelter {
       renderer.setRenderTarget(this.surface)
       renderer.clear()
       renderer.render(scene,this.camera)
+      if(!compare)this.unchanged(scene,this.groups,this.camera)
       renderer.setRenderTarget(this.target)
       renderer.render(this.filter,this.screen)
       this.centre.value.set(X,Z)
