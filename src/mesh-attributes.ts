@@ -19,10 +19,21 @@ function workspace(){
 let scratch:ReturnType<typeof workspace>|undefined
 function pack(values:ArrayLike<number>,width:number){
   const work=scratch??=workspace()
+  if(values instanceof Float32Array)return palette(work,values,width)
+  // A few large streets exceed the shared workspace. Only the palette and
+  // its indices escape, so release the conversion copy even on dense fallback.
+  if(values.length>work.values.length){
+    const copy=new Float32Array(values.length)
+    copy.set(values)
+    try{return palette(work,copy,width)}
+    finally{copy.buffer.transfer?.(0)}
+  }
+  const array=work.values.subarray(0,values.length)
+  array.set(values)
+  return palette(work,array,width)
+}
+function palette(work:ReturnType<typeof workspace>,array:Float32Array,width:number){
   const {slots,words}=work
-  const array=values instanceof Float32Array?values:
-    values.length<=work.values.length?work.values.subarray(0,values.length):new Float32Array(values.length)
-  if(array!==values)array.set(values)
   const bits=new Uint32Array(array.buffer,array.byteOffset,array.length)
   const count=bits.length/width
   // Stop at half as many tuples as vertices or the 16-bit table limit.
@@ -57,6 +68,7 @@ function pack(values:ArrayLike<number>,width:number){
     }
   }
   const indices=size<=256?new Uint8Array(ids):count<=capacity?ids.slice():ids
+  if(count>capacity&&indices!==ids)ids.buffer.transfer?.(0)
   return {ids:indices,data:new Float32Array(words.slice(0,size*width).buffer)}
 }
 

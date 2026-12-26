@@ -274,3 +274,20 @@ test('a nonfinite, overbright or out-of-range component keeps the entire column 
     assert.deepEqual(r.uploads[0],data)
   }
 })
+
+test('oversized conversions preserve caller storage, packed columns and dense fallback',()=>{
+  const count=(1<<17)+11
+  const raw=Float64Array.from({length:3*count},(_,i)=>i%3===1?-0:i%15)
+  const words=Float32Array.from(raw)
+  for(const input of [raw,words]){
+    const attribute=batchAttribute(input,3)
+    assert.equal(input.length,count*3)
+    assert.ok(readBatchAttribute(attribute).ids instanceof Uint8Array)
+    assert.deepEqual(attribute.array,words)
+  }
+  const dense=Float64Array.from({length:count*3},(_,i)=>i/7)
+  const attribute=batchAttribute(dense,3)
+  assert.equal(dense.length,count*3)
+  assert.equal(readBatchAttribute(attribute),undefined)
+  assert.deepEqual(attribute.array,Float32Array.from(dense))
+})
