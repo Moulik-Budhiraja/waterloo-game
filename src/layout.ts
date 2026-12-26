@@ -237,7 +237,11 @@ export class Plan {
     }
   }
   at(x:number,z:number){
-    return this.blocks.at(x,z)?.find(l=>!l.b.lifted&&footprint(l.b,x,z))
+    const row=this.blocks.at(x,z)
+    if(row)for(let i=0;i<row.length;i++){
+      const l=row[i]
+      if(!l.b.lifted&&footprint(l.b,x,z))return l
+    }
   }
   private planEntries(l:Layout){
     if(clinicEntries(l,this)||ecThreeEntries(l,this)||optEntries(l,this)||envEntries(l,this))return
@@ -361,8 +365,8 @@ export class Plan {
       const step=stepWalk(x,z)
       if(step!==undefined)return step
     }
-    const west=westLanding(x,z)??couttsTread(x,z)
-    if(west!==undefined)return west
+    const landing=x<0?westLanding(x,z):couttsTread(x,z)
+    if(landing!==undefined)return landing
     const site=this.at(x,z)
     if(site?.b.ref==='CPH'&&eastSection(site.b))return site.b.base+poetsRise(...earthLocal(x,z))
     if(site?.b.ref==='E2'&&eastSection(site.b))return site.b.base+vestibule(...earthLocal(x,z))
@@ -376,30 +380,30 @@ export class Plan {
       const entry=terraceApproach(this.terrace,x,z,(a,b)=>this.terrain.at(a,b))
       if(entry!==undefined)return entry
     }
-    const steps=graduateFloor(x,z)
-    if(steps!==undefined)return steps
-    const porch=envGround(x,z)
-    if(porch!==undefined)return porch
-    const terrace=mlGround(x,z)
-    if(terrace!==undefined)return terrace
-    const library=porterFloor(x,z)
-    if(library!==undefined)return library
-    const stair=stepHeight(x,z)
-    if(stair!==undefined)return stair
-    const court=redFloor(x,z,this.terrain)
-    if(court!==undefined)return court
-    const field=stadiumFloor(x,z)
-    if(field!==undefined)return field
-    const plaza=plazaFloor(x,z,this.terrain)
-    if(plaza!==undefined)return boardingFloor(x,z)??plaza
-    const platform=stationAt(x,z)
-    if(platform)return platform.station.deck(platform.u)
+    // Every axle checks the floor. Group these central campus approaches
+    // by their combined survey area and keep their original priority.
+    if(x>=-400&&x<=125&&z>=-310&&z<=300){
+      const campus=graduateFloor(x,z)??envGround(x,z)??mlGround(x,z)??
+        porterFloor(x,z)??stepHeight(x,z)??redFloor(x,z,this.terrain)
+      if(campus!==undefined)return campus
+    }
+    if(x<0){
+      const field=stadiumFloor(x,z)
+      if(field!==undefined)return field
+    }else{
+      const plaza=plazaFloor(x,z,this.terrain)
+      if(plaza!==undefined)return boardingFloor(x,z)??plaza
+      const platform=stationAt(x,z)
+      if(platform)return platform.station.deck(platform.u)
+    }
     if(this.engineering&&x>86&&x<202&&z> -408&&z< -224){
       const y=exteriorFloor(this.engineering,x,z)
       if(y!==undefined)return y
     }
     let y=this.terrain.finished(x,z)
-    for(const e of this.entries.at(x,z)||[]){
+    const entries=this.entries.at(x,z)
+    if(entries)for(let i=0;i<entries.length;i++){
+      const e=entries[i]
       const [u,v]=local(0,0,-e.yaw,x-e.x,z-e.z)
       if(Math.abs(u)>e.w*.5+1.25||v>2.5||v<-.2)continue
       // These walks already climb to the sill in the terrain mesh.
@@ -410,6 +414,7 @@ export class Plan {
       if(room)y+=(room.b.base+(e.rise||0)-y)*clamp(1-v/2.5,0,1)*clamp(1+e.w*.5-Math.abs(u),0,1)
     }
     if(this.pollock&&x>188&&x<256&&z> -98&&z< -33)return pollockCourt(...earthLocal(x,z),y)
+    if(x>=0||z>=0)return y
     return m3Apron(x,z,y)??healthCourt(x,z,y)
   }
 }
