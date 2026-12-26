@@ -11,6 +11,7 @@ import {constraints,k,solve,solveRows,transfer} from '../src/things/physics-and-
 import {nearbySupports,pavement,Road} from '../src/things/physics-and-ragdoll/road.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {Space} from '../src/things/physics-and-ragdoll/space.ts'
+import {TyreScratch,centre,suspension,tyreForces} from '../src/things/physics-and-ragdoll/wheels.ts'
 import {liveWorld} from '../src/things/physics-and-ragdoll/world.ts'
 
 const bounds=(a,b)=>new Box3(new V(...a),new V(...b))
@@ -269,6 +270,28 @@ const part={id:'frame',shape:{kind:'box',half:[1,.25,.5]}}
 function body(id,position,extra={}){
   return new Body({id,owner:'cars',group:'car',position,parts:[part],...extra},1)
 }
+
+test('shared axle calculations leave each contact, force and custom sweep independent',()=>{
+  const road=new Road(scene()),scratch=new TyreScratch(),car=body('car',[0,centre(0),0])
+  const run=storage=>{
+    const wheels=suspension(car,0,hub=>road.sample(hub,[]),storage)
+    const forces=[]
+    tyreForces(car,wheels,{acceleration:2,yaw:.5,grip:1.2},(_,v,p)=>forces.push({v,p}),
+      wheels.map(()=>({grip:1.1,drag:.02})),storage)
+    return {wheels,forces}
+  }
+  const first=run(scratch),reference=run()
+  assert.equal(first.wheels.length,4)
+  assert.deepEqual(first,reference)
+  car.q.setFromAxisAngle(new V(0,1,0),1.2)
+  car.p.x=6;car.v.set(3,0,1)
+  assert.deepEqual(run(scratch),run())
+  assert.deepEqual(first,reference)
+  const hubs=[]
+  suspension(car,0,hub=>{hubs.push(hub)})
+  assert.equal(new Set(hubs).size,4)
+  assert.equal(new Set(hubs.map(h=>h.x)).size,4)
+})
 
 test('in-place turns, relative angular velocities and hinge stops match quaternion operations',()=>{
   const axis=new V(1,0,0),limits={elbow:2,knee:1.9}

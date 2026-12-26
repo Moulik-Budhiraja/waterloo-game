@@ -64,7 +64,10 @@ export class Road {
     if(this.floor){
       const ground=pavement(this.floor,hub.x,hub.z)
       const compression=.2+ground.point.y+radius-hub.y
-      if(compression>=-1e-7&&compression<.4+radius)best={...ground,compression:Math.max(0,compression)}
+      if(compression>=-1e-7&&compression<.4+radius){
+        const {point,normal,part,world}=ground
+        best={point,normal,part,world,compression:Math.max(0,compression)}
+      }
     }
     if(!supports.length)return best
     tyre.p.copy(hub);tyre.p.y+=.2

@@ -19,7 +19,7 @@ export type Event=Readonly<{
   reason?:string,transaction?:string,support?:Support|null
 }>
 export const surfaceKey=(a:string,b:string)=>JSON.stringify(a<b?[a,b]:[b,a])
-const firstVelocity=new V(),secondVelocity=new V(),reversed=new V()
+const firstVelocity=new V(),secondVelocity=new V(),reversed=new V(),lever=new V()
 function supportPose(b:Body,previous?:Support){
   if(b.mode==='static'&&previous?.body===b.handle){
     const {position:p,orientation:q}=previous.transform
@@ -488,14 +488,18 @@ export class Solver {
       if(b.mode!=='awake')continue
       if(b.gravity)b.acceleration.y=-9.81
       if(b.loads.length)this.commanded.add(b)
-      for(const load of b.loads){
+      // Wheel forces normally last one tick. Only filter the list if a
+      // longer command is still active, keeping its original ordering.
+      let sustained=false
+      for(let i=0;i<b.loads.length;i++){
+        const load=b.loads[i]
         if(load.point){
           b.acceleration.addScaledVector(load.v,b.im)
-          b.torque.add(delta(load.point,b.p).cross(load.v))
+          b.torque.add(lever.subVectors(load.point,b.p).cross(load.v))
         }else b.torque.add(load.v)
-        load.steps--
+        if(--load.steps>0)sustained=true
       }
-      if(b.loads.length)b.loads=b.loads.filter(f=>f.steps>0)
+      if(b.loads.length)b.loads=sustained?b.loads.filter(f=>f.steps>0):[]
       if(!b.finite()){
         b.acceleration.setScalar(0);b.torque.setScalar(0);b.loads=[]
         b.v.setScalar(0);b.setSpin(new V());b.restore()

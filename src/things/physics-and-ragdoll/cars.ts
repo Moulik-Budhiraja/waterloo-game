@@ -11,7 +11,7 @@ import type {PhysicsService} from './service.ts'
 import type {Space} from './space.ts'
 import type {Parked} from './product.ts'
 import {clamp,vec,type Vec,type Pose} from './shapes.ts'
-import {centre,chassis,masses,radius,suspension,tyreForces,wheelSet,wheelSupport,type Frame,type Supplied,type WheelInput,type Wheel,type Request} from './wheels.ts'
+import {TyreScratch,centre,chassis,masses,radius,suspension,tyreForces,wheelSet,wheelSupport,type Frame,type Supplied,type WheelInput,type Wheel,type Request} from './wheels.ts'
 import {nearbySupports,Road} from './road.ts'
 import {progress,steer} from './lane.ts'
 
@@ -47,6 +47,7 @@ export class Cars{
   private service:PhysicsService
   private space:Space
   private road:Road
+  private tyres=new TyreScratch()
   private rows=new Map<Car,Row>()
   private handles=new Map<Handle,Row>()
   private walls=new WeakSet<Barrier>()
@@ -350,13 +351,13 @@ export class Cars{
       }
       const near=supports(b)
       b.wheelPlane=undefined
-      row.wheels=suspension(b,frame(car),hub=>this.road.sample(hub,near,car.build?.radius))
+      row.wheels=suspension(b,frame(car),hub=>this.road.sample(hub,near,car.build?.radius),this.tyres)
       b.wheelGrounded=row.wheels.some(w=>w.load>0&&!w.support?.mobile&&!w.support?.moving)
       if(b.mode==='sleeping'){
         if(b.wheelGrounded||b.support)continue
         solver.wake(b)
       }
-      tyreForces(b,row.wheels,request??this.request(row),apply,ground?.treads(b.handle,row.wheels))
+      tyreForces(b,row.wheels,request??this.request(row),apply,ground?.treads(b.handle,row.wheels),this.tyres)
       ground?.rolled(b.handle,row.wheels)
     }
   }

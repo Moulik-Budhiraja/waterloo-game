@@ -16,6 +16,26 @@ function trace(s,kind){
   s.on(kind,e=>events.push(e))
   return events
 }
+test('single-tick forces expire without dropping or reordering longer forces and torques',()=>{
+  const sustained=new PhysicsService(),single=new PhysicsService()
+  const a=placed(sustained,'body',[0,0,0],box(),{mass:13}).handle
+  const b=placed(single,'body',[0,0,0],box(),{mass:13}).handle
+  const commands=[
+    [1,[0,1,0],[3,-2,5]],
+    [4,[.2,-.5,0],[3.5,2,-1]],
+    [2,null,[.1,.2,-.3]],
+    [1,null,[0,.1,0]],
+    [3,[.2,1,0],[0,.1,0]]
+  ]
+  const submit=(s,h,steps,point,v)=>point?s.forceAt(h,point,v,steps):s.torque(h,v,steps)
+  for(const c of commands)assert.ok(submit(sustained,a,...c).ok)
+  for(let tick=0;tick<7;tick++){
+    for(const [duration,p,v] of commands)if(tick<duration)assert.ok(submit(single,b,1,p,v).ok)
+    sustained.advance(dt)
+    single.advance(dt)
+    assert.deepEqual(sustained.read(a),{...single.read(b),generation:a.generation})
+  }
+})
 function pair(speed=4,mass=2,hz=60,mode='awake'){
   const s=new PhysicsService(),events=trace(s,'*')
   assert.ok(s.surface('hard','hard',{friction:0,restitution:.5}).ok)
