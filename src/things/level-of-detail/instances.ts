@@ -2,9 +2,9 @@ import * as T from 'three'
 
 type Attributes=T.BufferGeometry['attributes']
 type Rows={
-  pane?:T.InstancedMesh,shared?:string[],optional?:string,limit?:number
+  pane?:T.InstancedMesh,shared?:string[],optional?:string,limit?:number,shadow?:boolean
 }
-const slot='_visibleInstances'
+const eyeSlot='_visibleInstances',shadowSlot='_shadowInstances'
 
 // Pull the eye planes through each affine instance. Local normal lengths
 // account for scale and shear, even on banked or airborne cars.
@@ -26,7 +26,7 @@ export function inView(planes:T.Plane[],m:Float32Array,k:number,{cy,r2}:{cy:numb
 function supported(a:Attributes,keys:string[]){
   for(const key in a){
     const field=a[key]
-    if(key===slot)continue
+    if(key===eyeSlot||key===shadowSlot)continue
     if('isInstancedBufferAttribute' in field){
       if(!keys.includes(key))return false
     }else if('data' in field&&'isInstancedInterleavedBuffer' in field.data)return false
@@ -38,6 +38,7 @@ function supported(a:Attributes,keys:string[]){
 // attributes and instance order remain available to picking and simulation.
 export function instanceRows(body:T.InstancedMesh,layout:Record<string,number>,options:Rows={}){
   const {pane,shared=[],optional,limit=body.instanceMatrix.count}=options
+  const slot=options.shadow?shadowSlot:eyeSlot
   const keys=Object.keys(layout),sizes=Object.values(layout),stride=sizes.reduce((a,b)=>a+b,0)
   const g=body.geometry,a=g.attributes,p=a.position,source='data' in p?p.data:p,version=source.version
   const paint=body.material,glazing=pane?.material,glassGeometry=pane?.geometry,glassSource=glassGeometry?.attributes
@@ -54,7 +55,8 @@ export function instanceRows(body:T.InstancedMesh,layout:Record<string,number>,o
   }
   // Let Three upload, dispose and restore this buffer as part of its owner.
   g.setAttribute(slot,shell.instanceMatrix)
-  const state={body,pane,shell,glass,kept:-1,total:0,channel,uploaded:-1,ids}
+  const cached=new T.Matrix4()
+  const state={body,pane,shell,glass,kept:-1,total:0,channel,uploaded:-1,ids,cached}
   channel.onUpload(()=>{state.uploaded=channel.version;range.count=0;channel.clearUpdateRanges()})
   g.addEventListener('dispose',()=>{
     state.uploaded=-1
@@ -62,7 +64,6 @@ export function instanceRows(body:T.InstancedMesh,layout:Record<string,number>,o
     // A fresh view makes the pane bind the replacement buffer on reuse.
     if(glass)glass.instanceMatrix=new T.InterleavedBufferAttribute(channel,16,0)
   })
-  const cached=new T.Matrix4()
   let ready=false
   function read(camera:T.Camera,matrix:T.Matrix4,eligible=true){
     const n=body.count,last=state.kept
@@ -130,37 +131,51 @@ type Stream={
   prepare(frustum:T.Frustum,camera:T.Camera,matrix:T.Matrix4):void
 }
 
-// Prepare after the camera moves, before Three uploads visible geometry.
-// Shadow, reflection and override passes keep all the original instances.
-export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camera,streams:Stream[]){
+// Three uploads each geometry once before either pass. The sun needs its
+// own rows, since a car behind the player can cast a shadow in front.
+export function bindInstances(renderer:T.WebGLRenderer,world:T.Scene,eye:T.Camera,streams:Stream[],
+  shadows?:{sun:T.DirectionalLight,streams:Stream[]}){
   const views=new WeakMap<T.Object3D,typeof streams[number]['state']>()
   for(const {state} of streams){
     views.set(state.body,state)
     if(state.pane)views.set(state.pane,state)
   }
+  const depth=new WeakMap<T.Object3D,Stream['state']>()
+  for(const {state} of shadows?.streams??[])depth.set(state.body,state)
+  const sun=shadows?.sun,light=sun?.shadow.camera
   const frustum=new T.Frustum(),view=new T.Matrix4(),matrix=new T.Matrix4()
   const prior=world.onBeforeRender,direct=renderer.renderBufferDirect
   const control={enabled:true,streams}
-  let prepared=false
-  world.onBeforeRender=function(r,s,c,g,m,k){
-    prior.call(this,r,s,c,g,m,k)
-    if(c!==eye||r!==renderer)return
-    prepared=false
-    if(!control.enabled||world.overrideMaterial||r.xr?.isPresenting||'isArrayCamera' in c)return
+  let prepared=false,casting=false
+  function prepare(c:T.Camera,list:Stream[]){
     view.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
-    for(let i=0;i<streams.length;i++){
-      const entry=streams[i]
+    for(const entry of list){
       matrix.multiplyMatrices(view,entry.state.body.matrixWorld)
       frustum.setFromProjectionMatrix(matrix,T.WebGLCoordinateSystem,c.reversedDepth)
       entry.prepare(frustum,c,matrix)
+    }
+  }
+  world.onBeforeRender=function(r,s,c,g,m,k){
+    prior.call(this,r,s,c,g,m,k)
+    if(c!==eye||r!==renderer)return
+    prepared=casting=false
+    if(!control.enabled||world.overrideMaterial||r.xr?.isPresenting||'isArrayCamera' in c)return
+    prepare(c,streams)
+    if(shadows&&sun&&light&&r.shadowMap.enabled&&sun.castShadow&&sun.visible&&
+      (sun.shadow.autoUpdate||sun.shadow.needsUpdate)){
+      sun.shadow.updateMatrices(sun)
+      prepare(light,shadows.streams)
+      casting=true
     }
     prepared=true
   }
   renderer.renderBufferDirect=function(camera,scene,g,material,o,group){
     const mesh=o as T.InstancedMesh
-    const s=mesh.isInstancedMesh&&prepared&&control.enabled&&scene===world&&camera===eye&&
-      !scene.overrideMaterial&&!group&&views.get(o)
-    if(!s||s.kept<0||g!==mesh.geometry||s.total!==mesh.count||material!==mesh.material||
+    const shadow=casting&&camera===light&&!scene&&material instanceof T.MeshDepthMaterial&&!mesh.customDepthMaterial
+    const s=mesh.isInstancedMesh&&prepared&&control.enabled&&!world.overrideMaterial&&!group&&
+      (shadow?depth.get(o):scene===world&&camera===eye&&material===mesh.material&&views.get(o))
+    if(!s||s.kept<0||g!==mesh.geometry||s.total!==mesh.count||
+      (shadow&&!matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(o.matrixWorld).equals(s.cached))||
       (s.kept>0&&s.uploaded!==s.channel.version))return direct.call(renderer,camera,scene,g,material,o,group)
     if(!s.kept)return
     const attributes=g.attributes

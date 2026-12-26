@@ -22,12 +22,12 @@ function envelope(g:T.BufferGeometry){
 }
 
 const layout={instanceMatrix:16,instanceColor:3,_condition:4,_cruise:4,_steer:3,_travel:4,swRide:3}
-export function fleetViews(fleet:Pick<Motors,'bins'|'panes'|'group'>){
-  return fleet.bins.map((body,i)=>{
+export function fleetViews(fleet:Pick<Motors,'bins'|'panes'|'group'>,shadow=false){
+  return fleet.bins.filter(body=>!shadow||body.castShadow).map((body,i)=>{
     const g=body.geometry,axle=g.attributes._axle,source='data' in axle?axle.data:axle,version=source.version
     const bounds=envelope(g),sphere={cy:0,r2:bounds.body**2}
     const {state,ids,values,read,submit}=instanceRows(body,layout,{
-      pane:fleet.panes[i],shared:['_condition','swRide'],optional:'swRide'
+      shadow,pane:shadow?undefined:fleet.panes[i],shared:['_condition','swRide'],optional:'swRide'
     })
     function prepare(frustum:T.Frustum,camera:T.Camera,matrix:T.Matrix4){
       if(!read(camera,matrix,fleet.group.visible&&g.attributes._axle===axle&&source.version===version))return

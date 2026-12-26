@@ -18,14 +18,20 @@ const models=await Promise.all(['sedan','utility','hatch','sport'].map(async nam
 }))
 const all=[0,1,2,3,4,5],front=[1,3,4]
 
-function fixture(){
+function fixture(casting=false){
   const scene=new T.Scene(),eye=new T.PerspectiveCamera(55,1.5,.1,1200)
   const motors=new Motors([],models.map(g=>g.clone()),true)
   scene.add(motors.group)
   eye.position.y=1.65
   let draws=0,output
-  const renderer={renderBufferDirect(...args){draws++;output(...args)}}
-  const clip=bindInstances(renderer,scene,eye,fleetViews(motors))
+  const renderer={shadowMap:{enabled:true},renderBufferDirect(...args){draws++;output(...args)}}
+  const sun=new T.DirectionalLight()
+  sun.position.set(0,60,11);sun.target.position.set(0,0,11)
+  sun.shadow.camera.up.set(0,0,-1)
+  sun.castShadow=true
+  if(casting)scene.add(sun,sun.target)
+  const clip=bindInstances(renderer,scene,eye,fleetViews(motors),
+    casting?{sun,streams:fleetViews(motors,true)}:undefined)
   weather(motors,{})
   const cars=[]
   for(let body=0;body<4;body++)for(const scale of [1,9]){
@@ -59,8 +65,38 @@ function fixture(){
     for(const m of meshes)renderer.renderBufferDirect(camera,world,m.geometry,material??m.material,m,null)
     return draws
   }
-  return {scene,eye,clip,motors,meshes,prepare,draw}
+  return {scene,eye,clip,motors,meshes,prepare,draw,sun}
 }
+
+test('sun and player keep independent car rows, even when the only shadow comes from behind the camera',()=>{
+  const {sun,prepare,draw,meshes}=fixture(true)
+  const light=sun.shadow.camera,depth=new T.MeshDepthMaterial()
+  const gpu=context(meshes),selected=(gpu,rows)=>(...args)=>gpu.check(args[4].castShadow?rows:all)(...args)
+  gpu.upload();prepare()
+  draw(gpu.check(all),light,null,depth)
+  gpu.upload()
+  draw(selected(gpu,[0]),light,null,depth)
+  draw(gpu.check(front))
+  draw(selected(gpu,[0]),light,null,depth)
+  draw(gpu.check(all),light.clone(),null,depth)
+  light.right=42
+  light.updateProjectionMatrix()
+  draw(gpu.check(all),light,null,depth)
+  light.right=5
+  light.updateProjectionMatrix()
+  sun.target.position.z=sun.position.z=-14
+  prepare()
+  draw(gpu.check(all),light,null,depth)
+  gpu.upload()
+  draw(selected(gpu,[1,3,4]),light,null,depth)
+  const fresh=context(meshes)
+  prepare();fresh.upload()
+  draw(selected(fresh,[1,3,4]),light,null,depth)
+  draw(fresh.check(front))
+  sun.shadow.autoUpdate=false
+  prepare()
+  draw(fresh.check(all),light,null,depth)
+})
 
 test('moving cars and glass keep each lamp, steering, suspension and weather row through a context reset',()=>{
   const {prepare,draw,meshes,eye,scene,motors}=fixture(),gpu=context(meshes)
