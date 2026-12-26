@@ -32,6 +32,7 @@ export function interior(r:Room){
     const key=prefix+(w.owner?'/bay/':'/fixture/')+w.segment
     const def:Def=w.partition||w.top-r.y<1.55?furniture(key,'room'):
       {key,owner:'room',kind:'wall',profile:w.owner?'drywall':'masonry',removable:true,source}
+    if(w.casing)def.profile="metal"
     groups.set(group,{def,walls:[w]})
   }
   return [...groups.values()]

@@ -22,3 +22,21 @@ test('contact uses the posed triangle interior before a renderer has touched the
   assert.equal(probe(),undefined)
   mesh.skeleton.dispose();geometry.dispose();mesh.material.dispose()
 })
+
+import {readFileSync} from 'node:fs'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {separatePack} from '../held-props-and-grips/pack.ts'
+import {topology} from './skin.ts'
+
+test('daypack mask preserves the validated hand layout but unrelated triangle edits fail closed',async()=>{
+  const load=async name=>(await new GLTFLoader().parseAsync(new Uint8Array(readFileSync('public/assets/'+name+'.glb')).buffer,'')).scene
+  const actor=await load('student'),kit=await load('things/held-props-and-grips/pack-student')
+  const m=actor.getObjectByProperty('isSkinnedMesh',true),undo=[]
+  const verify=()=>topology(m.geometry,1513920845)
+  verify()
+  assert.equal(separatePack(actor,kit,undo),2940)
+  verify()
+  m.geometry.index.array[0]^=1
+  assert.throws(verify,/Unmatched/)
+  undo.pop()();verify()
+})

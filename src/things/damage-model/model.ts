@@ -423,7 +423,7 @@ export class DamageModel{
         if(hit&&before===p.cp)continue
         materials.set(q.target,p)
         resolve(q,before,p.cp,partView(p).state,dose,q.cause)
-        if(hit&&before&&!p.cp&&glass(p.profile)&&q.bare!==false&&['counter','fist','runningPunch'].includes(q.cause)){
+        if(hit&&before&&!p.cp&&glass(p.profile)&&q.bare!==false&&['counter','fist','runningPunch','charged'].includes(q.cause)){
           const source=drafts.get(q.actor)??this.body(q.actor)
           if(!source||!count(source.revision+1))return rejected('hand')
           const hand=structuredClone(source),hp=hand.hp

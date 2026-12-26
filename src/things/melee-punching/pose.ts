@@ -6,7 +6,7 @@ import {skin} from './skin.ts'
 import type {Resident} from '../../crowd.ts'
 
 export const ease=(t:number)=>{const u=Math.max(0,Math.min(1,t));return u*u*(3-2*u)}
-export function aim(v:View,people:Resident[]){
+export function aim(v:View,people:Resident[],surface?:(a:Vector3,b:Vector3)=>Vector3|undefined){
   const origin=new Vector3().copy(v.lens),dir=new Vector3().copy(v.ray)
   if(v.touch)dir.set(v.touch.x,v.touch.y,.5).applyMatrix4(new Matrix4().fromArray(v.matrix).invert()).sub(origin).normalize()
   const yaw=Math.hypot(dir.x,dir.z)<1e-6?v.yaw:Math.atan2(-dir.x,-dir.z)
@@ -21,7 +21,9 @@ export function aim(v:View,people:Resident[]){
     return [m]
   })
   const hit=ray.intersectObjects(meshes,false)[0]
-  const line=hit?hit.point.clone().sub(feet).sub(new Vector3(0,1.42,0)):dir
+  const wall=surface?.(ray.ray.at(ray.near,new Vector3()),ray.ray.at(ray.far,new Vector3()))
+  const point=wall&&(!hit||wall.distanceTo(origin)<hit.distance)?wall:hit?.point
+  const line=point?point.clone().sub(feet).sub(new Vector3(0,1.42,0)):dir
   const horizontal=Math.max(.001,Math.hypot(line.x,line.z))
   line.y=Math.min(horizontal,Math.max(-horizontal,line.y))
   return {yaw,line:line.normalize()}

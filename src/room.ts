@@ -313,12 +313,13 @@ export class Room {
   }
   block(x:number,z:number,w:number,d:number,a=0,h=1.06,camera=h>1.17){
     const p=this.world(x,z)
-    this.barriers.box(...p,w,d,a+this.yaw,this.y-.21,h+.21,camera,this.l)
+    const sides=this.barriers.box(...p,w,d,a+this.yaw,this.y-.21,h+.21,camera,this.l)
     if(h>1.46||w>1.14){
       const s=w>d?w:d
       const angle=w>d?this.yaw+a:this.yaw+a+half
       this.marks.push([...local(...p,angle,-s/2,0),...local(...p,angle,s/2,0),Math.min(h,2.27)])
     }
+    return sides
   }
   prop(name:string,x:number,z:number,a=0,y=0,s=1,owner?:string,auto=true){
     const matrix=this.items.add(name,x,y,z,a,s)
@@ -413,7 +414,8 @@ export class Room {
   bench(name:string,x:number,z:number,a=0){
     this.prop(name,x,z,a)
     const dims=name==='carrel'?[1.03,1.17,1.29]:name==='workstation'?[1.31,1.25,1.26]:name.startsWith('vend')||name==='drinks'?[1.09,.82,1.93]:name.startsWith('seat')?[.92,.85,.89]:[1.63,.86,.97]
-    this.block(x,z,dims[0],dims[1],a,dims[2],dims[2]>1.5)
+    const sides=this.block(x,z,dims[0],dims[1],a,dims[2],dims[2]>1.5)
+    if(name.startsWith('vend')||name==='drinks')for(const side of sides)side.casing=true
   }
   divider(x:number,z:number,w:number,a=0,c=ivory,door=NaN,window=false,height=this.h,caption=''){
     const m=this.m,th=.14,wide=1.55

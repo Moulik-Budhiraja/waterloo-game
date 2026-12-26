@@ -112,6 +112,8 @@ export function bindMaterials(ctx:Context,model:DamageModel,solver:PhysicsServic
       }
       removed=broken
     }
+    // Preserve damage terms on cabinets saved before casing tags existed.
+    if(def.owner==='room'&&def.profile==='metal'&&model.readPart(key)?.profile==='wood')def={...def,profile:'wood'}
     const detach=model.registerPart(def,{
       clear:clear??(()=>bounds.every(w=>unoccupied(w,w.r))),
       project:p=>change(p.broken)

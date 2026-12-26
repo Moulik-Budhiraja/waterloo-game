@@ -22,12 +22,21 @@ await withViewBuild(out,async root=>{
     const url=line.toString().match(/http:\/\/127\.0\.0\.1:\d+\//)[0]+'?qa'
     browser=await chromium.launch({executablePath:chromium.executablePath(),headless:true,timeout:180000,
       args:['--mute-audio','--enable-gpu','--use-angle=metal','--ignore-gpu-blocklist']})
-    async function fresh(viewport={width:960,height:540}){
-    const page=await browser.newPage({viewport,deviceScaleFactor:1,
+    async function fresh(viewport={width:960,height:540},hasTouch=false){
+    const page=await browser.newPage({viewport,hasTouch,deviceScaleFactor:1,
       locale:'en-CA',timezoneId:'America/Toronto',reducedMotion:'reduce'})
     page.on('pageerror',e=>errors.push(e.message))
     page.setDefaultTimeout(300000)
-    await page.clock.setFixedTime(new Date(utc))
+    // Playwright's virtual clock quantizes performance.now to integer
+    // milliseconds. Freeze only the calendar for the sub-ms cost court.
+    if(process.env.MELEE_CITY)await page.addInitScript(stamp=>{
+      const NativeDate=Date
+      window.Date=class extends NativeDate {
+        constructor(...args){super(...(args.length?args:[stamp]))}
+        static now(){return stamp}
+      }
+    },Date.parse(utc))
+    else await page.clock.setFixedTime(new Date(utc))
     await page.route('**/conditions',r=>r.fulfill({json:{clock:Date.parse(utc),report:null}}))
     await page.addInitScript(()=>{
       let s=421
@@ -55,6 +64,7 @@ await withViewBuild(out,async root=>{
         })
       })
     }
+    if(!process.env.ONLY_CONTACT){
     page.on('pageerror',e=>console.error(e))
     page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,350))})
     await page.goto(url);await ready()
@@ -81,6 +91,7 @@ await withViewBuild(out,async root=>{
       await page.evaluate(w=>q.record(w),wide)
       await page.screenshot({path:resolve(out,name+'.jpg'),quality:94})
     }
+    if(process.env.MELEE_CITY){await (await import('./city.mjs')).city(page,capture,r=>{actions.push(r);save()},ready);assert.deepEqual(errors,[]);return}
     const {heavy,verify}=await import('./heavy.mjs')
     const traces=await heavy(page,capture,row=>{actions.push(row);save()})
     verify(traces)
@@ -191,6 +202,7 @@ await withViewBuild(out,async root=>{
       assert.equal(peak.events.filter(e=>e.event==='swing').at(-1)?.kind,'run')
       assert(Math.abs(step.z-start.z-start.speed*.2-.4)<.04&&Math.abs(peak.z-start.z-start.speed*.3-.4)<.04)
     }
+    }
     if(process.env.MELEE_OWNERS){
       await page.close()
       page=await fresh()
@@ -204,13 +216,15 @@ await withViewBuild(out,async root=>{
     }
     if(process.env.MELEE_CONTACT){
       await page.close()
-      page=await fresh({width:1200,height:750})
+      const direct=!process.env.MELEE_ASSISTED
+      page=await fresh({width:1200,height:750},direct)
       await page.goto(url);await ready()
+      if(!direct)await page.evaluate(()=>walk.pickupQA.assisted(true))
       const {contact}=await import('../../../tests/contact.mjs')
       const advance=(p,n)=>p.evaluate(n=>{for(let i=0;i<n;i++)walk.update(1/60);walk.render()},n)
       try{await contact(page,advance,async(p,name)=>{
         if(name==='ground')await p.screenshot({path:resolve(out,'ground.jpg'),quality:94})
-      })}
+      },false,direct)}
       finally{console.log('free roam',await page.evaluate(()=>window.contactLog?.map(e=>[e.event,e.time,e.target,e.hp,e.style,e.line])))}
     }
     assert.deepEqual(errors,[])

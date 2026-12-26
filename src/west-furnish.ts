@@ -48,7 +48,7 @@ export function vend(r:Room,x:number,z:number,a:number,both=true){
   for(const s of both?[-1,1]:[1]){
     const [u,v]=local(x,z,a,both?s*.598:0,0)
     r.prop(s>0?'drinks':'vend',u,v,a)
-    r.block(u,v,1.128,.855,a,1.938)
+    for(const side of r.block(u,v,1.128,.855,a,1.938))side.casing=true
     r.counter(s>0?boardText('city.counter.buy-a-drink'):boardText('city.counter.buy-a-snack'),...local(u,v,a,0,.588),s>0?'drink':'snack')
   }
 }

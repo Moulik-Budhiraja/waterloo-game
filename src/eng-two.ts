@@ -91,7 +91,7 @@ function fittings(r:Room){
     // University access guide locates the machines beside 2352A.
     for(const [i,x] of [62.386,61.147].entries()){
       r.prop(i?'drinks':'vend',x,179.989,pi)
-      r.block(x,179.989,1.132,.839,pi,1.945)
+      for(const side of r.block(x,179.989,1.132,.839,pi,1.945))side.casing=true
       r.counter(i?words('eng-two.counter.get-a-drink'):words('eng-two.counter.get-a-snack'),x,179.318,i?'drink':'snack')
     }
   }

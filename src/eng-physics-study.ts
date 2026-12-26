@@ -276,7 +276,7 @@ function vending(r:Room,z:number,drinks:boolean){
     m.box(-.113,.406,.45,.733,.283,.046,0x4e4944,STEEL)
     m.box(-.113,.409,.483,.607,.152,.032,ink,STEEL)
   })
-  r.block(-40.921,z,1.129,.924,-half,1.967)
+  for(const side of r.block(-40.921,z,1.129,.924,-half,1.967))side.casing=true
   const purchase=r.counter(drinks?words('eng-physics-study.counter.get-a-drink'):words('eng-physics-study.counter.get-a-snack'),-41.589,z,drinks?'drink':'snack')
   bindMachine(r,purchase,-40.921,z,-half,.424,1.382,.486,.031,.031)
 }

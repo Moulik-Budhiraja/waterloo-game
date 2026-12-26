@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 // On a bound route the first strike leaves the bag behind when the
 // resident flees. Walk back to its measured landing and aim with the keys.
-export async function approachBag(page,step){
+export async function approachBag(page,step,touch=false){
   const read=()=>page.evaluate(()=>{
     const {city,crowd,chase,p}=walk,b=crowd.encounters.bags.get(100064)
     if(!city.impact)return null
@@ -28,7 +28,7 @@ export async function approachBag(page,step){
   for(let n=0;n<8;n++){
     const here=await read()
     if(process.env.SATCHEL_TRACE)console.log('bag approach',here)
-    if(here.distance<=.76)break
+    if(here.distance<=(touch?.55:.76))break
     await hold(here.turn>0?'ArrowLeft':'ArrowRight',Math.round(Math.abs(here.turn)/.036))
     await hold('w',Math.min(50,Math.round((here.distance-.5)*60/1.93)))
     await step(15)
@@ -39,7 +39,7 @@ export async function approachBag(page,step){
   await step(8)
   const end=await read()
   assert(end.distance<=.94)
-  assert.match(end.prompt,/Pick up satchel/)
+  if(!touch)assert.match(end.prompt,/Pick up satchel/)
 }
 // Perception may leave a strike unwitnessed. Require the full fine for
 // each reported incident and zero for an unwitnessed incident.
@@ -86,7 +86,7 @@ export async function aimOwner(page){
 }
 
 // Free-roam replay. Only the inspection camera is moved outside gameplay.
-export async function contact(p,advance,screens,interrupt=false){
+export async function contact(p,advance,screens,interrupt=false,touchBag=false){
   await p.evaluate(()=>walk.freeze())
   const go=(x,z,yaw)=>p.evaluate(a=>walk.go(...a,.22),[x,z,yaw])
   const click=()=>p.mouse.click(600,360)
@@ -316,18 +316,38 @@ export async function contact(p,advance,screens,interrupt=false){
   console.log('ground clearance',bottom)
   assert.ok(Math.abs(bottom)<.025)
   await shot('ground',true)
-  await approachBag(p,step)
+  await approachBag(p,step,touchBag)
+  // Direct pickup needs a mesh hit. A scene tap can reach the strap
+  // inside the blind spot of the over-shoulder centre ray.
+  const take=async()=>{
+    if(!touchBag)return key('e')
+    await p.evaluate(()=>document.exitPointerLock())
+    await step(2)
+    const xy=await p.evaluate(()=>{
+      const {chase,crowd}=walk,b=crowd.encounters.bags.get(100064)
+      const v=chase.camera.position.clone().set(b.x,b.y+.18,b.z).project(chase.camera)
+      const r=document.querySelector('#scene').getBoundingClientRect()
+      return [r.left+(1+v.x)*r.width/2,r.top+(1-v.y)*r.height/2]
+    })
+    if(process.env.SATCHEL_TRACE)console.log('bag tap',xy,await p.evaluate(([x,y])=>[document.elementFromPoint(x,y)?.id,document.pointerLockElement?.id],xy))
+    await p.touchscreen.tap(...xy)
+    if(process.env.SATCHEL_TRACE)console.log('bag actions',await p.evaluate(()=>window.logUse?.slice(-5)))
+    assert(await p.evaluate(()=>!!walk.city.satchels.move),'touch selected satchel')
+  }
   const lastStrike=await p.evaluate(()=>walk.city.strike)
-  await key('e');await step(14);await click();await step(32)
+  await take();await step(14)
+  if(touchBag)await p.locator('#primary').tap()
+  else await click()
+  await step(32)
   assert.equal((await state()).carry,undefined)
   if(bound){
     assert(await p.evaluate(t=>walk.city.strike>t,lastStrike))
     // The delayed punch owns the action until its own cooldown finishes.
     await step(15)
-    await approachBag(p,step)
+    await approachBag(p,step,touchBag)
   }
   assert.equal((await state()).owed,fees)
-  await key('e')
+  await take()
   if(interrupt?.phase==='pickup')return motion('pickup')
   await trace(32,'reach');await shot('reach')
   if(interrupt===true){await trace(4,'grasp');await lateClick('pickup',38)}
@@ -337,8 +357,8 @@ export async function contact(p,advance,screens,interrupt=false){
   if(!interrupt?.phase){
     await key('t');await trace(24,'drop')
     assert.equal((await state()).loose,true)
-    await approachBag(p,step)
-    await key('e');await trace(72,'retake')
+    await approachBag(p,step,touchBag)
+    await take();await trace(72,'retake')
     assert.equal((await state()).carry,100064)
   }
   await returnStart(p)

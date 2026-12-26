@@ -216,7 +216,7 @@ function sideEntry(r:Room){
   m.horizontal(u,.012,v,1.357,1.964,0x555457,CARPET,officeYaw)
   for(const [j,x] of [43.974,45.086].entries()){
     r.prop(j?'drinks':'vend',x,50.347,pi)
-    r.block(x,50.347,1.087,.817,pi,1.913)
+    for(const side of r.block(x,50.347,1.087,.817,pi,1.913))side.casing=true
     r.counter(j?words('health-commons.counter.get-a-drink'):words('health-commons.counter.vending-machine'),x,49.911,j?'drink':'snack')
   }
 }

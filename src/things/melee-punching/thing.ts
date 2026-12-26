@@ -19,6 +19,8 @@ import {sounds} from './sound.ts'
 import {playLayer,stopLayer,masks,type Layer} from '../character-animation/layers.ts'
 import {readSocket,sampleBody} from '../character-animation/rig.ts'
 import type {Perception} from '../perception/index.ts'
+import {adoption,type ContactCue} from './adoption.ts'
+import {owners} from './owners.ts'
 import {fixture} from './fixture.ts'
 
 type Intent={down:number,up?:number,h?:Handle,yaw:number,line:Vector3}
@@ -33,12 +35,19 @@ async function bind(ctx:Context){
   const gait=ctx.get<{readGait():{limit:number}|undefined}>('locomotion-gaits')
   const perception=ctx.get<Perception>('perception')
   const resolver=ctx.get<InteractionArbitration>('interaction-arbitration')
+  const world=owners(ctx)
   const shape=await hands(avatar,ctx.signal)
   ctx.onCleanup(shape.dispose)
   const sound=sounds(ctx.get<AudioService>('audio-system'))
   ctx.onCleanup(sound.dispose)
   await sound.ready
+  const adopted=adoption()
+  ctx.onCleanup(adopted.dispose)
+  function impact(s:Stroke,point:Vector3,cue:ContactCue){
+    return adopted.play(cue,point,gain[s.style],s.right)||sound.play(point,cue,gain[s.style])
+  }
   const listeners=new Set<Listener>()
+  const extraReactions=new Map<import('../../people.ts').Person,{id:string,start:number,down:boolean,stagger:boolean}>()
   const reactions=new Map<number,{start:number,stagger:boolean}>()
   let active:Stroke|undefined,pending:Intent|undefined,last=-Infinity,style=0,dispatching=false
   let delayed:{move:NonNullable<typeof city.satchels.move>,intent:Intent}|undefined
@@ -57,7 +66,7 @@ async function bind(ctx:Context){
   ctx.onCleanup(activity.subscribe(({current,previous})=>{
     if(current.hands?.id!==previous.hands?.id||current.focus||current.status.down)last=-Infinity
   }))
-  const qa=controls.capture?fixture(ctx,subscribe,reset,step,stride):undefined
+  const qa=controls.capture?fixture(ctx,subscribe,reset,step,stride,shape):undefined
   const adapters=new Map<string,()=>Resident[]>()
   function targets(){
     if(qa?.isolated)return qa.targets()
@@ -67,7 +76,7 @@ async function bind(ctx:Context){
     return [...all.values()]
   }
   const bag=()=>activity.read().hands?.kind==='satchel'
-  const allowed=()=>city.enabled()&&p.grounded&&!p.swimming&&!p.mantle&&!city.out&&!city.drive.car&&
+  const allowed=()=>qa?.enabled!==false&&city.enabled()&&p.grounded&&!p.swimming&&!p.mantle&&!city.out&&!city.drive.car&&
     !avatar.body?.controlled&&!!avatar.body&&city.fistsReady?.()!==false&&!!city.meleeAvailable?.()
   function progress(s:Stroke,t:number){
     if(s.drive!==undefined)return
@@ -83,7 +92,7 @@ async function bind(ctx:Context){
     if(s.h){
       const view=s.h.view,delta=new Vector3().copy(p).sub(view.feet)
       const translated={...view,feet:p,lens:new Vector3().copy(view.lens).add(delta)}
-      const captured=aim(translated,targets());s.line=captured.line;s.yaw=captured.yaw
+      const captured=aim(translated,targets(),(a,b)=>cast(a,b)?.point);s.line=captured.line;s.yaw=captured.yaw
     }
     s.drive=last=time
     remember(s)
@@ -94,12 +103,14 @@ async function bind(ctx:Context){
     let witnesses:number[]=[]
     if(qa?.isolated)witnesses=qa.witness('swing',hand)
     else{
+      const shoulder=avatar.bones[s.right?'ArmR':'ArmL'].getWorldPosition(new Vector3())
       const pending=perception.prepare({world:'waterloo',revision:0,actor:'player',action:'swing',required:['torso','hand'],
-        points:[{role:'torso',x:p.x,y:p.y+1.38,z:p.z},{role:'hand',x:hand.x,y:hand.y,z:hand.z,detail:'action'},
+        points:[{role:'shoulder',detail:'action',x:shoulder.x,y:shoulder.y,z:shoulder.z},{role:'torso',x:p.x,y:p.y+1.38,z:p.z},{role:'hand',x:hand.x,y:hand.y,z:hand.z,detail:'action'},
           {role:'face',detail:'face',x:p.x,y:p.y+1.58,z:p.z,normal:{x:-Math.sin(p.heading),y:0,z:-Math.cos(p.heading)}}]},undefined,p.elapsed)
       if(pending.commit())for(const [id,f] of pending.facts){
         const n=pending.numbers.get(id)
-        if(n!==undefined&&f.visible?.action)witnesses.push(n)
+        const roles=f.visible?.points.map(v=>v.role)??[]
+        if(n!==undefined&&(f.visible?.action||roles.includes('torso')&&roles.includes('shoulder')))witnesses.push(n)
       }
     }
     if(end===s.down+660)emit('breath',time,{played:sound.play(hand,'breath')})
@@ -162,18 +173,69 @@ async function bind(ctx:Context){
     if(active)end(active,now(),reason)
     last=-Infinity
   }
-  function reset(){cancel('reset');reactions.clear();city.strike=-10}
+  function reset(){cancel('reset');reactions.clear();extraReactions.clear();city.strike=-10}
+  const filter={group:'thrown',sensors:false,accepts:['world','solid','home','car','actor'],
+    test:(h:{owner:string})=>!h.owner.startsWith('rig/')&&!['throw-target','player','crowd','character-animation'].includes(h.owner)}
+  function cast(a:Vector3,b:Vector3){
+    if(qa?.isolated)return qa.cast(a,b)
+    const h=ctx.physics.bodies?.ray(a.toArray(),b.toArray(),filter)[0]
+    if(!h)return
+    const surface=e.model.surface(h.body,h.part,h.point)
+    const animal=h.body.owner==='animals'?h.body.id:undefined
+    return {point:new Vector3(...h.point),normal:new Vector3(...h.normal),key:animal??surface?.key,
+      local:surface?.local?.(h.point),animal,part:h.part}
+  }
+  function solid(s:Stroke,h:NonNullable<ReturnType<typeof cast>>,time:number,other?:ReturnType<typeof world.nearby>[number]){
+    const {point,normal,key}=h,model=qa?.isolated?qa.model:e.model
+    const part=key?model.readPart(key):undefined
+    const profile=part?.profile
+    const cue=other?'body':'animal' in h&&h.animal?'body':profile==='metal'||profile==='steel'?'metal':
+      profile==='glass'||profile==='tempered'||profile==='laminated'?'glass':
+      profile==='wood'||profile==='plastic'?profile:'solid'
+    const sample=qa?.isolated?undefined:perception.prepare({world:'waterloo',revision:0,actor:'player',action:'strike',
+      points:[{role:'other',x:other?.at.x??point.x,y:other?other.at.y+1.38:point.y,z:other?.at.z??point.z},{role:'torso',x:p.x,y:p.y+1.38,z:p.z},{role:'contact',x:point.x,y:point.y,z:point.z,detail:'action'},
+        {role:'face',detail:'face',x:p.x,y:p.y+1.58,z:p.z,normal:{x:-Math.sin(p.heading),y:0,z:-Math.cos(p.heading)}}],
+      participants:other?.id?[other.id]:[],required:['torso','contact'],sound:{kind:'impact',x:point.x,y:point.y,z:point.z}},undefined,p.elapsed)
+    const witnesses:number[]=[]
+    let result:ReturnType<typeof model.contact>
+    const effect=()=>{
+      if(qa?.isolated)witnesses.push(...qa.witness('surface',point))
+      if(other&&key&&!model.hasBody(key))model.registerBody({key,owner:'resident',kind:'resident',maximum:80})
+      if(key&&(!other||model.stateOf(key)==='standing'))result=model.contact(key,'player',cause(s.style),{
+        point:('local' in h&&h.local)||point.toArray(),normal:normal.toArray(),bare:qa?.isolated?qa.bare:adopted.bare(s.right),
+        zone:other||'animal' in h&&h.animal?'torso':s.right?'rightArm':'leftArm'})
+      if(sample?.commit())for(const [id,f] of sample.facts){
+        const n=sample.numbers.get(id)
+        if(n!==undefined&&f.visible?.action&&f.visible.points.some(v=>v.role==='face'))witnesses.push(n)
+      }
+      return true
+    }
+    if(!activity.commit(s.token,{effect}))return cancel('unavailable')
+    if(other&&result?.loss){
+      city.state.incident('Assault',25,witnesses)
+      const body=model.readBody(result.target)!
+      if(body.state!=='standing')adopted.release(other.id!,result.event)
+      extraReactions.set(other.person,{start:time,id:other.id!,down:body.state!=='standing',stagger:s.style===2||body.hp<=body.maximum/2})
+    }
+    s.done=true;s.hit=time-s.drive!;s.stop=s.style===3?80:other&&s.style<2?40:60
+    if(e.swing)e.swing.connected=true
+    s.h?.report('contact');s.h?.report('commit')
+    emit('contact',time,{surface:key??'unbound',profile,cue,witnesses,point:point.toArray(),normal:normal.toArray(),
+      receipt:result?.event,dose:result?.dose,after:result?.after,stop:s.stop,knock:impact(s,point,cue)})
+    emit('commit',time);activity.recover(s.token);emit('recovery',time)
+  }
   function contact(s:Stroke,r:Resident,time:number,point:Vector3,gap:number,normal?:Vector3){
     // Physics must inherit this posed frame, including locomotion, before
     // damage callbacks can take control of the receiver.
     const rig=r.actor?.person.body
     if(rig&&!rig.controlled&&!rig.released)sampleBody(rig,p.elapsed)
     const effect=()=>qa?.isolated?qa.hit(r,point,cause(s.style)):city.hit(r,undefined,undefined,{
-      cause:cause(s.style),point:point.toArray(),normal:(normal??s.line.clone().negate()).toArray(),zone:point.y-r.y>1.54?'head':'torso',bare:true})
+      cause:cause(s.style),point:point.toArray(),normal:(normal??s.line.clone().negate()).toArray(),zone:point.y-r.y>1.54?'head':'torso',bare:adopted.bare(s.right)})
     if(!activity.commit(s.token,{effect}))return false
     const body=qa?.isolated?qa.body(r):e.model.readBody(e.register(r.id))!
     s.hit=time-s.drive!;s.done=true;s.stop=s.style===3?80:s.style>=2?60:40
     if(e.swing)e.swing.connected=true
+    if(body.state!=='standing'&&body.last)adopted.release(body.key,body.last.event)
     const stagger=s.style===2||body.maximum===60||body.hp<=body.maximum/2
     const f=qa?.isolated?undefined:e.active.get(r.id)
     if(f&&body.state==='standing'){
@@ -185,7 +247,7 @@ async function bind(ctx:Context){
     else reactions.delete(r.id)
     s.h?.report('contact');s.h?.report('commit')
     emit('contact',time,{target:r.id,gap,point:point.toArray(),normal:normal?.toArray(),stop:s.stop,hp:body.hp,
-      downMs:body.due===null?undefined:body.due-(qa?.isolated?qa.clock():e.model.now),receipt:body.last?.event,zone:body.last?.zone,dose:body.last?.dose,reaction,thud:sound.play(point,body.last?.zone==='head'?'head':'body',gain[s.style])})
+      downMs:body.due===null?undefined:body.due-(qa?.isolated?qa.clock():e.model.now),receipt:body.last?.event,zone:body.last?.zone,dose:body.last?.dose,reaction,thud:impact(s,point,body.last?.zone==='head'?'head':'body')})
     emit('commit',time);activity.recover(s.token);emit('recovery',time)
     return true
   }
@@ -219,6 +281,14 @@ async function bind(ctx:Context){
   }
   function step(){
     const t=now()
+    if(extraReactions.size){
+      const near=world.nearby(targets())
+      for(const [person,r] of extraReactions){
+        const age=t-r.start
+        if(!near.some(a=>a.person===person&&a.id===r.id)||age>=(r.down?2400:r.stagger?420:240)){extraReactions.delete(person);continue}
+        if(!person.body?.controlled)person.bones.Chest.rotation.x+=ease(age/120)*ease(((r.down?2400:r.stagger?420:240)-age)/120)*(r.down?1:r.stagger?.42:.21)
+      }
+    }
     if(delayed&&city.satchels.move!==delayed.move)cancel('transfer')
     for(const [id,a] of reactions){
       const age=t-a.start,duration=a.stagger?420:240,peak=a.stagger?120:80
@@ -253,19 +323,41 @@ async function bind(ctx:Context){
     }
     const d=t-s.drive,limit=guard[s.style]
     if(!s.done&&d>=peakAt-50&&s.last<peakAt+50&&d>s.last){
-      const candidates=targets().filter(r=>r.actor?.person.group.visible&&!r.seat&&inReach(p,s.yaw,r)&&
-        (qa?.isolated||city.clearStrike(r))).sort((a,b)=>a.id-b.id).map(r=>({
+      const population=targets()
+      const others=qa?.isolated?[]:world.nearby(population).map(a=>({...a,test:receiver(a.person)}))
+      const candidates=population.filter(r=>r.actor?.person.group.visible&&(r.seat?Math.hypot(r.x-p.x,r.z-p.z)<1.28:inReach(p,s.yaw,r))&&
+        (qa?.isolated||city.life.visible(p,ctx.physics,r.x,r.y,r.z))).sort((a,b)=>a.id-b.id).map(r=>({
           r,test:receiver(r.actor!.person),travel:relative(r).sub(s.previous.get(r.id)??relative(r))
         }))
-      if(candidates.length||qa?.isolated&&qa.hasSurface)for(const sample of samples(s.last,d,peakAt)){
+      if(candidates.length||!qa?.isolated||qa.hasSurface)for(const sample of samples(s.last,d,peakAt)){
         strike(sample)
         const patch=shape.patch(s.right)
-        if(qa?.isolated&&qa.blocked(patch)){
-          s.done=true;s.hit=sample;s.stop=60
-          activity.commit(s.token,{success:false});s.h?.report('miss')
-          emit('blocked',s.drive+sample);emit('recovery',s.drive+sample)
+        const start=new Vector3(p.x,p.y+1.38,p.z)
+        // Reject clear space once before refining individual knuckles.
+        let first:ReturnType<typeof cast>
+        const center=new Vector3()
+        for(const v of patch)center.add(v)
+        center.divideScalar(patch.length)
+        const radius=Math.sqrt(Math.max(...patch.map(v=>v.distanceToSquared(center))))
+        const near=qa?.isolated?qa.hasSurface:ctx.physics.bodies?.sweep({kind:'sphere',radius},
+          {position:start.toArray()},{position:center.toArray()},filter).length
+        if(near)
+        for(const v of patch){
+          if(Math.hypot(v.x-p.x,v.z-p.z)>1.28)continue
+          const h=cast(start,v)
+          if(h&&(!first||start.distanceToSquared(h.point)<start.distanceToSquared(first.point)))first=h
+        }
+        if(first){
+          solid(s,first,s.drive+sample)
           break
         }
+        for(const other of others){
+          const hit=other.test?.(patch)
+          if(!hit||Math.hypot(hit.point.x-p.x,hit.point.z-p.z)>1.28)continue
+          solid(s,{...hit,normal:hit.normal??s.line.clone().negate(),key:other.id?'resident:'+other.id:undefined,local:undefined,animal:undefined,part:'skin'},s.drive+sample,other)
+          break
+        }
+        if(s.done||!active)break
         for(const {r,test,travel} of candidates){
           const u=(d-sample)/(d-Math.max(0,s.last))
           for(const v of patch)v.addScaledVector(travel,u)
@@ -280,19 +372,6 @@ async function bind(ctx:Context){
       }
     }
     if(!active)return
-    // Keep the damage owner's existing surface sweep until layered parts
-    // replace it. A material hit consumes this stroke even without a victim.
-    if(!s.done&&!qa?.isolated&&s.last<peakAt&&d>=peakAt&&e.swing){
-      strike(peakAt)
-      const effect=city.solidStrike(avatar,s.right,cause(s.style))
-      if(effect&&activity.commit(s.token,{effect})){
-        s.done=true;s.hit=peakAt;s.stop=s.style===3?80:60;e.swing.connected=true
-        s.h?.report('contact');s.h?.report('commit')
-        const hand=avatar.bones[s.right?'HandR':'HandL'].getWorldPosition(new Vector3())
-        emit('contact',s.drive+peakAt,{surface:'solid',stop:s.stop,knock:sound.play(hand,'solid',gain[s.style])})
-        emit('commit',s.drive+peakAt);activity.recover(s.token);emit('recovery',s.drive+peakAt)
-      }
-    }
     if(!s.done&&d>=peakAt+50){
       s.done=true;activity.commit(s.token,{success:false});s.h?.report('miss')
       emit('miss',s.drive+peakAt+50);emit('recovery',s.drive+peakAt+50)
@@ -322,7 +401,7 @@ async function bind(ctx:Context){
     controls.afterAction?.()
     return ok?'pending' as const:false
   }
-  const service={version:1,qa,step,stride,plant,travel:reset,
+  const service={version:1,qa,audit:world.audit,registerOwner:adopted.register,step,stride,plant,travel:reset,
     resume(move:NonNullable<typeof city.satchels.move>,yaw:number){
       if(!delayed||delayed.move!==move){
         return service.tap({x:0,y:0,pad:0},yaw)
@@ -364,4 +443,4 @@ async function bind(ctx:Context){
   city.melee=service
   return {service}
 }
-export default {id:'melee-punching',requires:['player-activity-state','interaction-arbitration','character-animation','damage-model','audio-system','perception','locomotion-gaits'],setup:bind} satisfies Thing
+export default {id:'melee-punching',requires:['resident-model','player-activity-state','interaction-arbitration','character-animation','damage-model','audio-system','perception','locomotion-gaits'],setup:bind} satisfies Thing

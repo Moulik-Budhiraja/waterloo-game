@@ -1,6 +1,6 @@
 import type {AudioService,Instrument,Point} from '../audio-system/index.ts'
 
-const lengths={breath:.12,cloth:.09,body:.13,head:.1,solid:.09}
+const lengths={breath:.12,cloth:.09,body:.13,head:.1,solid:.09,metal:.24,glass:.18,wood:.16,plastic:.12,guard:.11}
 type Cue=keyof typeof lengths
 function voice(cue:Cue):Instrument{
   return (ctx,input,at)=>{
@@ -12,9 +12,9 @@ function voice(cue:Cue):Instrument{
       const t=i/rate,u=i/data.length
       seed=(Math.imul(seed,1664525)+1013904223)>>>0
       low+=(seed/2147483648-1-low)*(cue==='body'?.11:.42)
-      const wave=cue==='solid'?363:cue==='head'?202:138-420*t
+      const wave=cue==='metal'?757:cue==='glass'?1950:cue==='wood'?305:cue==='plastic'?590:cue==='solid'?363:cue==='head'?202:138-420*t
       data[i]=cue==='breath'?low*Math.sin(Math.PI*u)**3:cue==='cloth'?low*Math.sin(Math.PI*u)**2:
-        ((cue==='head'?.3:.7)*Math.sin(2*Math.PI*t*wave)+(cue==='head'?1:.55)*low)*Math.exp(-6*u)
+        ((cue==='head'?.3:.7)*Math.sin(2*Math.PI*t*wave)+(cue==='head'?1:.55)*low)*Math.exp((cue==='metal'?-4:-6)*u)
     }
     src.buffer=buffer;src.connect(input)
     const ended=new Promise<void>(resolve=>src.onended=()=>resolve())

@@ -179,9 +179,19 @@ test('audit human constructors and all direct provider notifications',()=>{
   const fixture=readFileSync('src/'+desk+'.ts','utf8')
   assert.equal(fixture.match(/new Person\(/g)?.length,1)
   assert.match(fixture,/new Person\(avatar\.model,2\)\.identify\('electronics-fixture','A'\)/)
+  const melee='things/melee-punching/fixture',bus='things/grt-bus-fleet/assisted'
+  const replay=readFileSync('src/'+melee+'.ts','utf8'),rider=readFileSync('src/'+bus+'.ts','utf8')
+  assert.equal(replay.match(/new Person\(/g)?.length,1)
+  assert.match(replay,/new Person\(model,1\)\.identify\('melee',id\)/)
+  assert.doesNotMatch(replay,/\.resident\(|\.canonical\(/)
+  assert.match(replay,/local=new Encounters\(\)/)
+  // The assisted boarding replay supplies a temporary rider, never a resident.
+  assert.equal(rider.match(/new Person\(/g)?.length,1)
+  assert.match(rider,/new Person\(model,4\)/)
+  assert.doesNotMatch(rider,/\.resident\(|\.canonical\(/)
   const visitor='things/door-handling/visitors-qa'
   assert.match(readFileSync('src/'+visitor+'.ts','utf8'),/\.identify\('door-fixture',id\)/)
-  assert.deepEqual(files.sort(),['cabins','crowd','eng-ping','fleet-world','home-life','main','neighbours','pet-walk','picnic-view','porter-practice','response-view','shift',visitor,desk,'trail','west-lawn-game','yard-life'].map(f=>f+'.ts').sort())
+  assert.deepEqual(files.sort(),['cabins','crowd','eng-ping','fleet-world','home-life','main','neighbours','pet-walk','picnic-view','porter-practice','response-view','shift',visitor,desk,melee,bus,'trail','west-lawn-game','yard-life'].map(f=>f+'.ts').sort())
   const r=reset(),id='p0003',providers=load().filter(i=>i.deps.includes('resident-model'))
   assert.ok(providers.length>=56)
   for(const {id:provider} of providers){
