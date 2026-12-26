@@ -1,7 +1,7 @@
 import {Vector3 as V} from 'three'
 import {Falls} from './falls.ts'
 import {Cars} from './cars.ts'
-import {Body,dt,freeze,idOf,type Handle,type Definition,type State} from './body.ts'
+import {Body,dt,freeze,idOf,spinFromMomentum,type Handle,type Definition,type State} from './body.ts'
 import {at,pair,sensor} from './collision.ts'
 import {joint,valid,separate,type JointDef,type Material,type Surface} from './impulses.ts'
 import {check,compound,rotation,vec,type Pose,type Part,type Shape,type Vec} from './shapes.ts'
@@ -217,7 +217,7 @@ export class PhysicsService {
       this.validate(test)
       this.solver.retire(b,false)
       Object.assign(b,geometry,{revision,p:test.p,support:undefined})
-      b.inertia();b.w.copy(b.momentum).applyMatrix3(b.inverse);b.seed()
+      b.inertia();spinFromMomentum(b);b.seed()
       this.solver.wake(b)
     })
   }

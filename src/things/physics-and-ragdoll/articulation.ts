@@ -1,5 +1,5 @@
 import {Vector3 as V,Quaternion as Q,Matrix3 as M} from 'three'
-import {Body,angular,dt,turn} from './body.ts'
+import {Body,angular,dt,spinFromMomentum,turn} from './body.ts'
 import {axes,clamp,delta} from './shapes.ts'
 import type {JointDef} from './impulses.ts'
 
@@ -33,7 +33,7 @@ function sum(a:M,b:M,m:M){
 const skew=new M(),other=new M()
 function effective(b:Body,r:V,m:M){
   skew.set(0,-r.z,r.y,r.z,0,-r.x,-r.y,r.x,0)
-  m.copy(skew).multiply(b.inverse).multiply(skew).multiplyScalar(-1)
+  m.multiplyMatrices(skew,b.inverse).multiply(skew).multiplyScalar(-1)
   const e=m.elements,im=b.im
   e[0]+=im;e[4]+=im;e[8]+=im
   return m
@@ -69,10 +69,13 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
   }
   function reset(){
     if(!a.im||!b.im||!a.moving&&!b.moving||!drive&&a.w.equals(b.w))return
-    prepare()
+    // Damping only needs the rotational block. Prepare the anchor rows
+    // once, at the pose where the first velocity sweep actually runs.
+    sum(a.inverse,b.inverse,rotational).invert()
     const damping=relative.subVectors(a.w,b.w).multiplyScalar(.02)
     if(drive){
-      damping.add(angular(here,drive,1).applyQuaternion(a.q).multiplyScalar(.6).clampLength(0,.35))
+      here.copy(a.q).invert().multiply(b.q)
+      damping.add(angular(here,drive,1,change).applyQuaternion(a.q).multiplyScalar(.6).clampLength(0,.35))
       drive=undefined
     }
     couple(damping)
@@ -99,7 +102,7 @@ export function anatomicalJoint(a:Body,b:Body,name:string,anchor:V,limits:Limits
       for(let i=0;i<2;i++){
         const body=i?b:a
         body.q.copy(turn(body.q,j.copy(torque).applyMatrix3(body.inverse),body===a?-1:1,predicted))
-        body.inertia();body.w.copy(body.momentum).applyMatrix3(body.inverse)
+        body.inertia();spinFromMomentum(body)
       }
     }
     const d=offset(j).multiplyScalar(.25/(a.im+b.im))

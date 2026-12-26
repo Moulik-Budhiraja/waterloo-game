@@ -1,10 +1,11 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {Box3,Quaternion,Vector3 as V} from 'three'
+import {Box3,Matrix3,Matrix4,Quaternion,Vector3 as V} from 'three'
 import {Grid} from '../src/geo.ts'
-import {Body,currentBounds} from '../src/things/physics-and-ragdoll/body.ts'
+import {Body,currentBounds,spinFromMomentum} from '../src/things/physics-and-ragdoll/body.ts'
 import {at,manifold,pair,separation,world} from '../src/things/physics-and-ragdoll/collision.ts'
-import {solid} from '../src/things/physics-and-ragdoll/shapes.ts'
+import {rotateTensor,solid} from '../src/things/physics-and-ragdoll/shapes.ts'
+import {k,solve,transfer} from '../src/things/physics-and-ragdoll/impulses.ts'
 import {nearbySupports,Road} from '../src/things/physics-and-ragdoll/road.ts'
 import {PhysicsService} from '../src/things/physics-and-ragdoll/service.ts'
 import {Space} from '../src/things/physics-and-ragdoll/space.ts'
@@ -125,6 +126,57 @@ const part={id:'frame',shape:{kind:'box',half:[1,.25,.5]}}
 function body(id,position,extra={}){
   return new Body({id,owner:'cars',group:'car',position,parts:[part],...extra},1)
 }
+
+test('world inertia and spin match full rotations, including in-place tensor updates',()=>{
+  const b=body('ball',[0,0,0]),tensor=new Matrix3().set(4,.7,-.3,.7,5,.9,-.3,.9,6)
+  b.momentum.set(.2,-.7,1.4)
+  for(const angle of [0,.81,-.428,Math.PI]){
+    const q=new Quaternion().setFromAxisAngle(new V(2,-5,3).normalize(),angle)
+    const r=new Matrix3().setFromMatrix4(new Matrix4().makeRotationFromQuaternion(q))
+    const expected=tensor.clone().premultiply(r).multiply(r.transpose())
+    b.inverse.copy(tensor)
+    assert.deepEqual(rotateTensor(b.inverse,q,b.inverse),expected)
+    b.inverse.invert()
+    spinFromMomentum(b)
+    assert.deepEqual(b.w,b.momentum.clone().applyMatrix3(b.inverse))
+  }
+})
+
+test('twelve friction sweeps match the vector equations for fixed and moving contacts',()=>{
+  function reference(c){
+    const {pair:{a,b},point:p,n}=c
+    const velocity=()=>a.pointVelocity(p).sub(b.pointVelocity(p))
+    const next=Math.max(0,c.impulse+(velocity().dot(n)+c.rebound)/c.K)
+    if(next!==c.impulse)transfer(a,b,p,p,n.clone().multiplyScalar(next-c.impulse))
+    c.impulse=next
+    const slip=velocity().projectOnPlane(n),speed=slip.length()
+    if(!c.mu||speed<1e-12)return
+    slip.divideScalar(speed)
+    const K=k(a,p,slip)+k(b,p,slip)
+    const f=c.friction.clone().addScaledVector(slip,speed/K).clampLength(0,c.mu*next)
+    transfer(a,b,p,p,f.clone().sub(c.friction))
+    c.friction.copy(f)
+  }
+  for(const mode of ['static','awake','driven'])for(const mu of [0,.17,.8]){
+    function contact(){
+      const a=body('a',[-1,0,0],{mass:3,velocity:[5,.2,-2],spin:[-.7,.1,1]})
+      const b=body('b',[1,0,0],{mass:7,mode})
+      if(mode!=='static'){b.v.set(-.5,1.2,.15);b.setSpin(new V(.4,0,.82))}
+      const point=new V(.01,.23,-.42),n=new V(1,.1,.03).normalize()
+      return {pair:{a,b},point,n,armA:point.clone().sub(a.p),armB:point.clone().sub(b.p),
+        imA:a.im,imB:b.im,K:k(a,point,n)+k(b,point,n),impulse:0,friction:new V(),mu,rebound:.25}
+    }
+    const row=contact(),expected=contact()
+    for(let i=0;i<12;i++){
+      solve(row);reference(expected)
+      assert.equal(row.impulse,expected.impulse)
+      assert.deepEqual(row.friction,expected.friction)
+      for(const side of ['a','b'])for(const key of ['v','w','momentum'])
+        assert.deepEqual(row.pair[side][key],expected.pair[side][key])
+    }
+  }
+})
+
 test('pose bounds refresh on movement, rotation and recentering while public swept boxes stay independent',()=>{
   const b=body('one',[0,0,0]),l=b.lobes[0]
   const first=currentBounds(b,l)

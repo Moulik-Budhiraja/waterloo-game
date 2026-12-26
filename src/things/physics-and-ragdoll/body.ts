@@ -43,6 +43,12 @@ export function angular(from:Q,to:Q,time:number,out=new V()){
   return out.set(q.x,q.y,q.z).normalize().multiplyScalar(Math.sign(q.w||1)*2*Math.acos(Math.min(1,Math.abs(q.w)))/time)
 }
 export function transform(p:V,q:Q):Pose{return {position:p.toArray(),orientation:q.toArray()}}
+// Recompute angular velocity after an impulse or a change of orientation.
+// The inverse tensor is in world coordinates and stored column-major.
+export function spinFromMomentum(b:Body){
+  const e=b.inverse.elements,{x,y,z}=b.momentum
+  b.w.set(e[0]*x+e[3]*y+e[6]*z,e[1]*x+e[4]*y+e[7]*z,e[2]*x+e[5]*y+e[8]*z)
+}
 export class Body {
   handle:Handle
   key:string
@@ -171,14 +177,14 @@ export class Body {
   twist(j:V){
     if(!this.im)return
     this.momentum.add(j)
-    this.w.copy(this.momentum).applyMatrix3(this.inverse)
+    spinFromMomentum(this)
   }
   sample(t:number):Sample{return {p:this.p.clone(),q:this.q.clone(),t}}
   seed(){this.samples=[this.sample(0),this.sample(dt)];this.clear=this.sample(0)}
   restore(){
     this.p.copy(this.clear.p);this.q.copy(this.clear.q)
     this.inertia()
-    if(this.im)this.w.copy(this.momentum).applyMatrix3(this.inverse)
+    if(this.im)spinFromMomentum(this)
     this.seed()
   }
   finite(){
@@ -226,7 +232,7 @@ export class Body {
     if(this.im){
       this.momentum.addScaledVector(this.torque,t)
       this.inertia()
-      this.w.copy(this.momentum).applyMatrix3(this.inverse)
+      spinFromMomentum(this)
     }
   }
   swept(l:Lobe,time:number,box=new Box3()){

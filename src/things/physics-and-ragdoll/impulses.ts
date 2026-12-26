@@ -1,6 +1,6 @@
 import {Vector3 as V} from 'three'
 import {axes,check,clamp,cross,delta,vec} from './shapes.ts'
-import {angular,Body,dt,type State} from './body.ts'
+import {angular,Body,dt,spinFromMomentum,type State} from './body.ts'
 import {at,manifold,type Pair} from './collision.ts'
 
 export type Material={friction:number,restitution:number}
@@ -79,52 +79,71 @@ export function warmStart(c:Contact,cache?:Cache){
 }
 // Contact rows are solved serially. Reuse scratch vectors in the twelve
 // sweeps without retaining mutable references in the cache or event.
-const rel=new V(),vb=new V(),work=new V(),opposite=new V()
-function relative(c:Contact,a:Body,b:Body){
-  rel.crossVectors(a.w,c.armA).add(a.v)
-  return b.mode==='static'?rel:rel.sub(vb.crossVectors(b.w,c.armB).add(b.v))
-}
+const rel=new V(),work=new V()
 // Apply each component in place. The two moment arms have opposite
 // signs, and each row must see the preceding row's new angular speed.
-function push(c:Contact,a:Body,b:Body,x:number,y:number,z:number){
+function push(c:Contact,a:Body,b:Body,impulse:V){
+  const {x,y,z}=impulse
   if(c.imB){
     const {v,momentum:m}=b,r=c.armB
     v.x+=x*c.imB;v.y+=y*c.imB;v.z+=z*c.imB
     m.x+=r.y*z-r.z*y;m.y+=r.z*x-r.x*z;m.z+=r.x*y-r.y*x
-    b.w.copy(m).applyMatrix3(b.inverse)
+    spinFromMomentum(b)
   }
   if(c.imA){
     const {v,momentum:m}=a,r=c.armA
     v.x+=x*-c.imA;v.y+=y*-c.imA;v.z+=z*-c.imA
     m.x+=y*r.z-z*r.y;m.y+=z*r.x-x*r.z;m.z+=x*r.y-y*r.x
-    a.w.copy(m).applyMatrix3(a.inverse)
+    spinFromMomentum(a)
   }
 }
 function tangentK(b:Body,arm:V,n:V,im:number){
   if(!im)return 0
-  work.crossVectors(arm,n)
-  return im+work.dot(opposite.copy(work).applyMatrix3(b.inverse))
+  const x=arm.y*n.z-arm.z*n.y,y=arm.z*n.x-arm.x*n.z,z=arm.x*n.y-arm.y*n.x
+  const e=b.inverse.elements
+  return im+(x*(e[0]*x+e[3]*y+e[6]*z)+y*(e[1]*x+e[4]*y+e[7]*z)+z*(e[2]*x+e[5]*y+e[8]*z))
 }
 export function solve(c:Contact){
   if(!c.K)return
-  const {a,b}=c.pair,{n}=c
-  const speed=relative(c,a,b).dot(n)
+  const {a,b}=c.pair,{n,armA:r,armB:s,friction:f}=c,{v,w}=a
+  const dynamic=b.mode!=='static'
+  // Relative velocity at the contact, including each rotating moment arm.
+  let x=w.y*r.z-w.z*r.y+v.x,y=w.z*r.x-w.x*r.z+v.y,z=w.x*r.y-w.y*r.x+v.z
+  if(dynamic){
+    x-=b.w.y*s.z-b.w.z*s.y+b.v.x
+    y-=b.w.z*s.x-b.w.x*s.z+b.v.y
+    z-=b.w.x*s.y-b.w.y*s.x+b.v.z
+  }
+  const speed=x*n.x+y*n.y+z*n.z
   const next=Math.max(0,c.impulse+(speed+c.rebound)/c.K)
   if(next!==c.impulse){
-    const change=next-c.impulse
-    push(c,a,b,n.x*change,n.y*change,n.z*change)
-    if(c.mu)relative(c,a,b)
+    push(c,a,b,work.copy(n).multiplyScalar(next-c.impulse))
+    // Friction uses the velocity after the normal impulse.
+    x=w.y*r.z-w.z*r.y+v.x;y=w.z*r.x-w.x*r.z+v.y;z=w.x*r.y-w.y*r.x+v.z
+    if(dynamic){
+      x-=b.w.y*s.z-b.w.z*s.y+b.v.x
+      y-=b.w.z*s.x-b.w.x*s.z+b.v.y
+      z-=b.w.x*s.y-b.w.y*s.x+b.v.z
+    }
   }
   c.impulse=next
   if(!c.mu)return
-  const slip=rel.addScaledVector(n,-n.dot(rel)/n.lengthSq()),length=slip.length()
+  const d=(n.x*x+n.y*y+n.z*z)/n.lengthSq()
+  x-=n.x*d;y-=n.y*d;z-=n.z*d
+  const length=Math.sqrt(x*x+y*y+z*z)
   if(length<1e-12)return
-  slip.divideScalar(length)
-  const K=tangentK(a,c.armA,slip,c.imA)+tangentK(b,c.armB,slip,c.imB)
-  const tangent=work.copy(c.friction).addScaledVector(slip,length/K)
-  tangent.clampLength(0,c.mu*next)
-  push(c,a,b,tangent.x-c.friction.x,tangent.y-c.friction.y,tangent.z-c.friction.z)
-  c.friction.copy(tangent)
+  const scale=1/length
+  x*=scale;y*=scale;z*=scale
+  rel.set(x,y,z)
+  const K=tangentK(a,r,rel,c.imA)+tangentK(b,s,rel,c.imB)
+  const change=length/K
+  x=f.x+x*change;y=f.y+y*change;z=f.z+z*change
+  // Keep normalization and the Coulomb clamp separate so the rounding
+  // of every sweep matches Vector3.clampLength.
+  const size=Math.sqrt(x*x+y*y+z*z),unit=1/(size||1),force=Math.max(0,Math.min(c.mu*next,size))
+  x=x*unit*force;y=y*unit*force;z=z*unit*force
+  push(c,a,b,work.set(x-f.x,y-f.y,z-f.z))
+  f.set(x,y,z)
 }
 export function separate(p:Pair,initial=false){
   const {a,b,witness:w}=p

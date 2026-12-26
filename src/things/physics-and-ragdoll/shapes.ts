@@ -1,4 +1,4 @@
-import {Vector3 as V, Quaternion as Q, Matrix3 as M, Matrix4} from 'three'
+import {Vector3 as V, Quaternion as Q, Matrix3 as M} from 'three'
 import {ConvexHull} from 'three/addons/math/ConvexHull.js'
 
 export type Vec=[number,number,number]
@@ -29,10 +29,14 @@ export function rotation(a:Rotation=[0,0,0,1]){
   check(a.length===4&&a.every(Number.isFinite)&&Math.hypot(...a)>1e-12,'invalid rotation')
   return new Q(...a).normalize()
 }
-const basis=new M(),rotationMatrix=new Matrix4()
+const basis=new M()
 export function rotateTensor(m:M,q:Q,out=new M()){
-  const r=basis.setFromMatrix4(rotationMatrix.makeRotationFromQuaternion(q))
-  return out.copy(m).premultiply(r).multiply(r.transpose())
+  // R I Rᵀ only needs the rotational 3 by 3 basis.
+  const {x,y,z,w}=q,x2=x+x,y2=y+y,z2=z+z
+  const xx=x*x2,xy=x*y2,xz=x*z2,yy=y*y2,yz=y*z2,zz=z*z2
+  const wx=w*x2,wy=w*y2,wz=w*z2
+  const r=basis.set(1-(yy+zz),xy-wz,xz+wy,xy+wz,1-(xx+zz),yz-wx,xz-wy,yz+wx,1-(xx+yy))
+  return out.multiplyMatrices(r,m).multiply(r.transpose())
 }
 function diagonal(x:number,y:number,z:number){return new M().set(x,0,0,0,y,0,0,0,z)}
 function add(m:M,n:M,scale:number){
