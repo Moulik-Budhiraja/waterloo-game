@@ -1,3 +1,4 @@
+import {facets,facetVersion} from './facets.ts'
 import {coverage,occlusion,type Coverage} from './occlusion.ts'
 import {BufferAttribute,DynamicDrawUsage,Frustum,Matrix4,MeshDepthMaterial,SkinnedMesh,StaticDrawUsage,
   type BufferGeometry,type Material,type WebGLRenderer} from 'three'
@@ -97,7 +98,7 @@ const streams=new WeakMap<BufferAttribute,Stream>()
 // alone doesn't change which triangles provide weather cover.
 export function sourceVersion(index:BufferAttribute|null){
   const entry=index&&streams.get(index)
-  return entry&&entry.upload===index?.version?entry.source:index?.version
+  return entry&&entry.upload===index?.version?entry.source:facetVersion(index)
 }
 
 function writeBlockOrder(order:ArrayIndex,ranges:number[],at:number){
@@ -204,6 +205,8 @@ export function clipSurfaces(renderer:WebGLRenderer){
   const draw=renderer.renderBufferDirect,matrix=new Matrix4(),stage=staging(),refresh=packing(),owner={}
   renderer.renderBufferDirect=function(camera,scene,g:BufferGeometry,material,o,group){
     if(o instanceof SkinnedMesh&&outsidePose(o,camera))return
+    const part=facets.get(g)
+    if(part)return part(renderer,draw,camera,scene,g,material,o,group)
     const index=g.index,position=g.attributes.position,range=g.drawRange
     const start=range.start,end=index?Math.min(index.count,start+range.count):0
     const stream=index&&streams.get(index)
