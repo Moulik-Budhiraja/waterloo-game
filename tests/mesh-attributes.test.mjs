@@ -1,0 +1,160 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from 'three'
+import {WebGLAttributes} from 'three/src/renderers/webgl/WebGLAttributes.js'
+import {WebGLGeometries} from 'three/src/renderers/webgl/WebGLGeometries.js'
+import {Batch} from '../src/mesh.ts'
+import {batchAttribute,readBatchAttribute} from '../src/mesh-attributes.ts'
+import {CameraMesh} from '../src/camera-mesh.ts'
+import {stationProps} from '../src/shops-station.ts'
+import {sockets} from '../src/things/night-light-rendering/surfaces.ts'
+
+// Use Three's upload, version and disposal paths. Copy at the GL boundary
+// so a subsequent CPU write cannot change the evidence of an earlier draw.
+function renderer(){
+  const uploads=[],edits=[],live=new Set()
+  const gl={
+    createBuffer(){const b={};live.add(b);return b},
+    deleteBuffer(b){assert(live.delete(b))},bindBuffer(_,b){assert(live.has(b))},
+    bufferData(_,data){uploads.push(data.slice())},
+    bufferSubData(_,offset,data,start=0,count=data.length){edits.push([offset,data.slice(start,start+count)])}
+  }
+  const buffers=WebGLAttributes(gl)
+  const geometries=WebGLGeometries(gl,buffers,{memory:{geometries:0}},{releaseStatesOfGeometry(){}})
+  const draw=mesh=>geometries.update(geometries.get(mesh,mesh.geometry))
+  return {uploads,edits,live,draw,upload:a=>buffers.update(a)}
+}
+
+function station(){
+  const m=new Batch()
+  for(const x of [0,24])m.frame(x,0,0,x/12,()=>stationProps({},{},{},undefined,m))
+  m.face(0,1,0,3,3,0xffffff,98,0,[0,0,1,1])
+  return m
+}
+
+test('the Shops forecourt keeps exact lighting, picking, collision and uploads across disposal and context loss',()=>{
+  const m=station(),mesh=m.mesh(new T.MeshLambertMaterial()),g=mesh.geometry
+  const {position,normal,color,uv}=g.attributes
+  const expected=[m.normals,m.colors,m.uvs].map(a=>new Float32Array(a))
+  const inspect=()=>{
+    const ray=new T.Raycaster(new T.Vector3(0,12,11),new T.Vector3(0,-1,0))
+    const hits=ray.intersectObject(mesh).map(({point,normal,uv})=>[point,normal,uv])
+    const fixtures=sockets(mesh,{building:1,level:0,room:false,glazing:false},()=>true)
+    const arm=new CameraMesh(position.array,g.index.array).cast(0,12,11,0,0,11)
+    return {hits,fixtures,arm}
+  }
+  const before=inspect()
+  assert(before.hits.length&&before.fixtures.records.length&&before.arm<1)
+  const r=renderer()
+  r.draw(mesh)
+  assert.deepEqual(r.uploads.slice(1,4),expected)
+  for(let i=0;i<60;i++)r.draw(mesh)
+  assert.equal(r.uploads.length,5)
+  assert.deepEqual(r.edits,[])
+  assert.deepEqual(inspect(),before)
+  for(const [i,a] of [normal,color,uv].entries()){
+    const {data,ids}=readBatchAttribute(a)
+    assert(ids.byteLength+data.byteLength<expected[i].byteLength/3)
+    for(let v=0;v<a.count;v++)for(let d=0;d<4;d++){
+      const scalar=expected[i][v*a.itemSize+d]
+      assert.equal(a.getComponent(v,d),scalar)
+      if(d<a.itemSize)assert.equal(data[ids[v]*a.itemSize+d],scalar)
+    }
+    assert.equal(readBatchAttribute(a).ids,ids)
+  }
+  g.dispose()
+  assert.equal(r.live.size,0)
+  const restored=renderer()
+  restored.draw(mesh)
+  assert.deepEqual(restored.uploads,r.uploads)
+  const array=normal.array
+  g.dispose()
+  restored.draw(mesh)
+  assert.equal(normal.array,array)
+  assert.deepEqual(restored.uploads.slice(5),r.uploads)
+  g.dispose()
+  mesh.material.dispose()
+})
+
+test('palette widths, signed zeros, NaN payloads and dense fallback preserve the source words',()=>{
+  const mixed=new Uint32Array(4096)
+  for(let i=0;i<mixed.length;i+=8)mixed.set([0,0,0,0x80000000,0,0x7fc00123,0,0x7fc00456],i)
+  const uv=batchAttribute(new Float32Array(mixed.buffer),2)
+  renderer().upload(uv)
+  assert.equal(readBatchAttribute(uv).data.length,8)
+  assert.deepEqual(new Uint32Array(uv.array.buffer),mixed)
+  for(const unique of [256,257,65535,65536]){
+    const count=Math.max(2048,2*unique),bits=new Uint32Array(3*count)
+    for(let i=0;i<count;i++){
+      bits[i*3]=0x3f000000+(i%unique)
+      bits[i*3+1]=i%unique%2?0:0x80000000
+      bits[i*3+2]=0x7fc00123
+    }
+    const a=batchAttribute(new Float32Array(bits.buffer),3)
+    renderer().upload(a)
+    const view=readBatchAttribute(a)
+    if(unique>65535)assert.equal(view,undefined)
+    else assert.equal(view.ids.BYTES_PER_ELEMENT,unique<=256?1:2)
+    assert.equal(a.getY(0),-0)
+    assert.equal(a.getY(1),0)
+    assert.deepEqual(new Uint32Array(a.array.buffer),bits)
+  }
+})
+
+const values=Float32Array.from({length:8192},(_,i)=>i%14-6.5)
+test('direct references stay writable and dynamic or externally managed arrays stay dense',()=>{
+  const r=renderer(),a=batchAttribute(values,2),alias=a.array
+  r.upload(a)
+  alias[3]=11
+  assert.equal(a.getY(1),11)
+  assert.equal(a.array,alias)
+  for(const change of [
+    a=>a.setUsage(T.DynamicDrawUsage),a=>{a.needsUpdate=true},a=>a.addUpdateRange(1,2),
+    a=>{a.array=values.slice()},a=>{a.normalized=true}
+  ]){
+    const a=batchAttribute(values,2)
+    change(a)
+    r.upload(a)
+    assert.equal(readBatchAttribute(a),undefined)
+    assert.deepEqual(a.array,values)
+  }
+  const custom=batchAttribute(values,2)
+  let called=0
+  custom.onUpload(()=>called++)
+  r.upload(custom)
+  assert.equal(called,1)
+  assert.deepEqual(custom.array,values)
+  assert.equal(readBatchAttribute(batchAttribute([1,2],2)),undefined)
+})
+
+test('writes, partial GPU updates, clone, copy and serialization work after compaction',()=>{
+  const r=renderer()
+  function packed(){
+    const a=batchAttribute(values,2)
+    r.upload(a)
+    assert(readBatchAttribute(a).ids)
+    return a
+  }
+  const a=packed()
+  a.setXY(5,9,11).addUpdateRange(10,2)
+  a.needsUpdate=true
+  r.upload(a)
+  assert.deepEqual(r.edits,[[40,new Float32Array([9,11])]])
+  const alias=a.array
+  alias[11]=23
+  assert.equal(a.getY(5),23)
+  assert.equal(a.array,alias)
+  const replaced=packed()
+  replaced.array=values.slice()
+  assert.equal(readBatchAttribute(replaced),undefined)
+  assert.equal(replaced.getX(1),values[2])
+  const source=packed(),clone=source.clone()
+  clone.setX(0,77)
+  assert.deepEqual(source.array,values)
+  const copy=packed().copy(clone)
+  assert.deepEqual(copy.array,clone.array)
+  assert.notEqual(copy.array,clone.array)
+  const plain=new T.Float32BufferAttribute(values,2)
+  assert.deepEqual(packed().toJSON(),plain.toJSON())
+  assert.deepEqual(structuredClone(packed()),structuredClone(plain))
+})

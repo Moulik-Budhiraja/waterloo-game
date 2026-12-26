@@ -1,5 +1,6 @@
 import {eligible} from './things/camera-collision-indoors/mask.ts'
 import {anchors,panel} from './things/night-light-rendering/anchors.ts'
+import {batchAttribute} from './mesh-attributes.ts'
 import * as T from 'three'
 import type {Pt,Ring} from './geo.ts'
 import {local} from './geo.ts'
@@ -152,9 +153,9 @@ export class Batch {
   geometry(){
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
-    g.setAttribute('normal',new T.Float32BufferAttribute(this.normals,3))
-    g.setAttribute('color',new T.Float32BufferAttribute(this.colors,3))
-    g.setAttribute('uv',new T.Float32BufferAttribute(this.uvs,2))
+    g.setAttribute('normal',batchAttribute(this.normals,3))
+    g.setAttribute('color',batchAttribute(this.colors,3))
+    g.setAttribute('uv',batchAttribute(this.uvs,2))
     const surface=this.spans?new T.Uint16BufferAttribute(this.kinds,1):new T.Uint8BufferAttribute(this.kinds,1)
     if(this.spans)for(let i=0;i<this.spans.length;i+=2)
       for(let j=this.spans[i];j<this.spans[i+1];j++)surface.array[j]+=256
