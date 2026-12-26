@@ -1,16 +1,33 @@
+/// <reference lib="es2024.arraybuffer" />
 import {Float32BufferAttribute,Uint8BufferAttribute,type BufferGeometry} from 'three'
 import {batchAttribute} from '../../mesh-attributes.ts'
 
+// The ready tiles in a load finish in sibling promise callbacks. Let them
+// reuse one buffer, then release its backing store before the next task.
+let spare:ArrayBuffer|undefined
+function borrow(bytes:number){
+ const cached=spare
+ spare=undefined
+ if(cached&&cached.byteLength>=bytes)return cached
+ cached?.transfer?.(0)
+ const buffer=new ArrayBuffer(bytes)
+ queueMicrotask(()=>{
+  if(spare===buffer)spare=undefined
+  if(buffer.byteLength)buffer.transfer?.(0)
+ })
+ return buffer
+}
+function bits(column:Float32Array){return new Int32Array(column.buffer,column.byteOffset,column.length)}
+
 // Clipping and excavation discard entire triangles. Three still uses all
 // positions for its box and sphere, so retain their extrema even in holes.
-function referenced(positions:Float32Array,indices:number[]){
- const mark=new Uint32Array(positions.length/3)
+function referenced(positions:Float32Array,indices:number[],mark:Uint32Array){
  for(let i=0;i<indices.length;i++){
   const id=indices[i]
   if(!Number.isInteger(id)||id<0||id>=mark.length)throw Error('Invalid ground vertex')
   mark[id]=1
  }
- if(!mark.length)return mark
+ if(!mark.length)return
  const centre=[0,0,0]
  for(let k=0;k<3;k++){
   let lo=k,hi=k,low=positions[k],high=positions[k]
@@ -31,18 +48,29 @@ function referenced(positions:Float32Array,indices:number[]){
   if(!Number.isFinite(d))mark[i]=1 // Staged tile validation must still see bad inputs.
  }
  mark[farthest]=1
- return mark
 }
 
 // Clipping emits a separate vertex per fragment. Share only bit-identical
 // uploads, preserving the index order used by contacts, sides and draw runs.
-export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],pos:number[],nor:number[],uv:number[],codes:number[]){
- const positions=new Float32Array(pos),normals=new Float32Array(nor),texture=new Float32Array(uv)
- const p=new Int32Array(positions.buffer),n=new Int32Array(normals.buffer),t=new Int32Array(texture.buffer)
- const remap=referenced(positions,indices)
+export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],pos:ArrayLike<number>,nor:ArrayLike<number>,uv:ArrayLike<number>,codes:number[]){
  let size=1
- while(size<2*codes.length)size*=2
- const table=new Uint32Array(size),mask=size-1
+ // Leave at least one fifth of the slots open even if every vertex is unique.
+ while(size<1.25*codes.length)size*=2
+ const rows=Math.floor(pos.length/3)
+ const buffer=borrow(4*(pos.length+nor.length+uv.length+rows+size))
+ let offset=0
+ function column(values:ArrayLike<number>){
+  const a=new Float32Array(buffer,offset,values.length)
+  a.set(values)
+  offset+=a.byteLength
+  return a
+ }
+ const positions=column(pos),normals=column(nor),texture=column(uv)
+ const p=bits(positions),n=bits(normals),t=bits(texture)
+ const remap=new Uint32Array(buffer,offset,rows)
+ const table=new Uint32Array(buffer,offset+remap.byteLength,size),mask=size-1
+ remap.fill(0);table.fill(0)
+ referenced(positions,indices,remap)
  let count=0
  for(let i=0;i<codes.length;i++){
   const a=3*i,u=2*i
@@ -75,4 +103,7 @@ export function writeGround(g:BufferGeometry,x:number,z:number,indices:number[],
  g.setAttribute('normal',batchAttribute(normals.subarray(0,count*3),3))
  g.setAttribute('uv',batchAttribute(texture.subarray(0,count*2),2))
  g.setAttribute('surface',new Uint8BufferAttribute(codes,1))
+ // All four attribute constructors copy their inputs. Keep this checked out
+ // until every copy finishes, even if setting an attribute builds another tile.
+ spare=buffer
 }

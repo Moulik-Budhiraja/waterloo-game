@@ -106,6 +106,43 @@ test('ground normals and UVs upload bit for bit after a context restore',()=>{
  assert.deepEqual(upload(),expected)
 })
 
+test('sibling terrain loads reuse scratch and release it without changing published tiles',async t=>{
+ const release=ArrayBuffer.prototype.transfer&&t.mock.method(ArrayBuffer.prototype,'transfer')
+ function tile(height,centre,g=new BufferGeometry()){
+  const positions=new Float64Array([1,height,1,1,height,3,3,height,1,3,height,3,2,height,2])
+  const normals=new Float64Array(15).fill(height/7),uv=new Float32Array(10).fill(height/8)
+  const ids=centre?[0,1,4,1,3,4,3,2,4,2,0,4]:[0,1,2,1,3,2]
+  writeGround(g,0,0,ids,positions,normals,uv,Array(5).fill(height))
+  return g
+ }
+ const outer=new BufferGeometry()
+ let nested
+ outer.setIndex=function(ids){
+  nested=tile(4,true)
+  return BufferGeometry.prototype.setIndex.call(this,ids)
+ }
+ const [first,second,third]=await Promise.all([
+  Promise.resolve().then(()=>tile(1,true)),
+  Promise.resolve().then(()=>tile(2,false)),
+  Promise.resolve().then(()=>tile(3,false,outer))
+ ])
+ // The nested build needs its own storage until the outer copy finishes.
+ if(release){
+  assert.equal(release.mock.callCount(),2)
+  for(const call of release.mock.calls)assert.equal(call.this.byteLength,0)
+ }
+ for(const [i,g] of [first,second,third,nested].entries()){
+  const {position,normal,uv,surface}=g.attributes
+  assert.equal(position.count,i===0||i===3?5:4)
+  assert.equal(position.getY(0),i+1)
+  assert.equal(normal.getX(0),Math.fround((i+1)/7))
+  assert.equal(uv.getY(0),(i+1)/8)
+  assert.equal(surface.getX(0),i+1)
+  assert.equal(g.index.getX(2),position.count===5?4:2)
+  g.dispose()
+ }
+})
+
 test('packed contacts keep insertion order, holes, adjacent support and exact tie breaks',()=>{
  const g=new BufferGeometry(),sheet=new Faces(g),pos=[],parts=[]
  function add(cell,id,rank,y,vertical=false){
