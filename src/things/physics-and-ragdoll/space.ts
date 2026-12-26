@@ -34,9 +34,30 @@ function entries(bodies:Iterable<Body>,time:number){
 // frame. Group only on request, preserving the registry's insertion order.
 class Bodies extends Map<string,Body>{
   private groups?:Map<string,Body[]>
-  set(key:string,b:Body){this.groups=undefined;return super.set(key,b)}
-  delete(key:string){this.groups=undefined;return super.delete(key)}
-  clear(){this.groups=undefined;super.clear()}
+  private sorted?:Body[]
+  private handles=new Map<Handle,Body>()
+  ordered(){return this.sorted??=[...this.values()].sort(keyOrder)}
+  registered(handle:Handle){return this.handles.get(handle)}
+  set(key:string,b:Body){
+    const previous=this.get(key)
+    if(previous===b)return this
+    if(previous)this.handles.delete(previous.handle)
+    this.handles.set(b.handle,b)
+    this.groups=undefined;this.sorted=undefined
+    return super.set(key,b)
+  }
+  delete(key:string){
+    const b=this.get(key)
+    if(!b)return false
+    this.handles.delete(b.handle)
+    this.groups=undefined;this.sorted=undefined
+    return super.delete(key)
+  }
+  clear(){
+    this.handles.clear()
+    this.groups=undefined;this.sorted=undefined
+    super.clear()
+  }
   owned(owner:string){
     if(!this.groups){
       this.groups=new Map()

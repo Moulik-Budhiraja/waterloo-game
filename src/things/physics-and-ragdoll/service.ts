@@ -1,7 +1,7 @@
 import {Vector3 as V} from 'three'
 import {Falls} from './falls.ts'
 import {Cars} from './cars.ts'
-import {Body,dt,freeze,idOf,keyOrder,type Handle,type Definition,type State} from './body.ts'
+import {Body,dt,freeze,idOf,type Handle,type Definition,type State} from './body.ts'
 import {at,pair,sensor} from './collision.ts'
 import {joint,valid,separate,type JointDef,type Material,type Surface} from './impulses.ts'
 import {check,compound,rotation,vec,type Pose,type Part,type Shape,type Vec} from './shapes.ts'
@@ -19,6 +19,7 @@ export type {Hit,Filter} from './space.ts'
 
 type Result<T>={ok:true}&T|{ok:false,reason:string}
 type Listener=(e:Event)=>void
+type Motion=Pick<State,'mode'|'mass'|'level'|'velocity'|'revision'>
 type Step=(states:readonly State[],tick:number)=>void
 type Launch=Pose & {transaction:string,velocity:Vec,spin:Vec}
 function attempt<T extends object>(fn:()=>T):Result<T>{
@@ -67,6 +68,7 @@ export class PhysicsService {
   private overrides=new Map<string,{a:string,b:string,value:Surface}>()
   private queue:(()=>void)[]=[]
   private publishing=false
+  private motions?:Map<Body,Motion>
   private stopped=false
   private lifetime=new AbortController()
   private pending=new Set<string>()
@@ -89,24 +91,30 @@ export class PhysicsService {
   get remaining(){return this.remainder}
   get time(){return this.tick*dt+this.remainder}
   private body(h:Handle){
-    const b=this.space.bodies.get(idOf(h))
-    check(b&&b.handle===h,'stale handle')
+    const b=this.space.bodies.registered(h)
+    check(b,'stale handle')
     return b
   }
+  private notify(kind:string,e:Event){
+    const listeners=this.listeners.get(kind)
+    if(listeners)for(const fn of listeners){
+      try{fn(e)}catch(error){console.error('physics listener',error)}
+    }
+  }
   private publish(){
-    if(this.publishing)return
+    if(this.publishing||!this.solver.events.length)return
     this.publishing=true
+    this.motions=new Map()
     try{
       for(const e of this.solver.events.splice(0)){
         if(e.kind==='removed'){
           const release=this.borrowed.get(e.a)
           this.borrowed.delete(e.a);if(release)returnResource(release)
         }
-        for(const kind of [e.kind,'*'])for(const fn of this.listeners.get(kind)??[]){
-          try{fn(e)}catch(error){console.error('physics listener',error)}
-        }
+        this.notify(e.kind,e)
+        this.notify('*',e)
       }
-    }finally{this.publishing=false}
+    }finally{this.motions=undefined;this.publishing=false}
   }
   private write(action:()=>void){
     return attempt(()=>{
@@ -170,16 +178,34 @@ export class PhysicsService {
     })
   }
   read(h:Handle){
-    const b=this.space.bodies.get(idOf(h))
-    return b?.handle===h?b.snapshot():this.falls?.read(h)??null
+    return this.space.bodies.registered(h)?.snapshot()??this.falls?.read(h)??null
+  }
+  // Roll and slide listeners often read the same motion several times.
+  // Writes queue until after publication, so a single frozen value lasts
+  // for the batch. A new tick or a replacement handle gets a fresh read.
+  motion(h:Handle):Motion|null{
+    const b=this.space.bodies.registered(h)
+    if(!b){
+      const state=this.falls?.read(h)
+      if(!state)return null
+      const {mode,mass,level,revision,velocity}=state
+      return Object.freeze({mode,mass,level,revision,velocity})
+    }
+    const previous=this.motions?.get(b)
+    if(previous)return previous
+    const velocity=b.v.toArray()
+    Object.freeze(velocity)
+    const result=Object.freeze({mode:b.mode,mass:b.mass,level:b.level,revision:b.revision,velocity})
+    this.motions?.set(b,result)
+    return result
   }
   location(h:Handle){
-    const b=this.space.bodies.get(idOf(h))
-    if(b?.handle!==h||!this.regions)return
+    const b=this.space.bodies.registered(h)
+    if(!b||!this.regions)return
     return {suspended:b.suspended,room:b.room?.id,level:b.level}
   }
   support(h:Handle){return this.read(h)?.support??null}
-  states(){return Object.freeze([...this.space.bodies.values()].sort(keyOrder).map(b=>b.snapshot()))}
+  states(){return Object.freeze(this.space.bodies.ordered().map(b=>b.snapshot()))}
   private change(h:Handle,action:(b:Body)=>void){
     return this.write(()=>action(this.body(h)))
   }

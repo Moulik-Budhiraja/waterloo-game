@@ -165,6 +165,44 @@ test('all force owners observe one start state and no airborne sleep',()=>{
   assert.deepEqual(other,[0,0])
   near(s.read(h).velocity[0],1)
 })
+test('event listeners share one frozen motion until the next step',()=>{
+  const s=new PhysicsService(),samples=[]
+  placed(s,'wall',[0,1,0],box(),{mode:'static'})
+  const h=placed(s,'ball',[-1.4,1,0],ball(),{mass:2,velocity:[4,0,0]}).handle
+  s.on('impact',()=>{
+    samples.push(s.motion(h))
+    s.impulseAt(h,s.read(h).position,[0,4,0])
+    s.on('*',e=>{if(e.kind==='impact')samples.push(s.motion(h))})
+  })
+  s.advance(.25)
+  const {mode,mass,level,revision,velocity}=s.read(h)
+  assert.equal(samples.length,2)
+  assert.equal(samples[0],samples[1])
+  assert.deepEqual(samples[0],{mode,mass,level,revision,velocity})
+  assert.ok(Object.isFrozen(samples[0])&&Object.isFrozen(samples[0].velocity))
+  s.advance(dt)
+  near(samples[0].velocity[1],0)
+  near(s.motion(h).velocity[1],2)
+})
+test('sorted state and motion reads track removals and replacement generations',()=>{
+  const s=new PhysicsService()
+  const first=placed(s,'b',[0,1,0]).handle
+  const ids=()=>s.states().map(state=>state.id)
+  assert.deepEqual(ids(),['b'])
+  placed(s,'a',[3,1,0])
+  assert.deepEqual(ids(),['a','b'])
+  assert.equal(s.motion({...first}),null)
+  assert.equal(s.read({...first}),null)
+  assert.ok(s.remove(first).ok)
+  assert.deepEqual(ids(),['a'])
+  const next=placed(s,'b',[0,1,0],ball(),{mass:3}).handle
+  assert.deepEqual(ids(),['a','b'])
+  assert.equal(s.motion(first),null)
+  assert.equal(s.motion(next).mass,3)
+  s.dispose()
+  assert.deepEqual(ids(),[])
+  assert.equal(s.motion(next),null)
+})
 test('swept rotating tip, query order, smooth recovery after changing the surface',()=>{
   const s=new PhysicsService()
   const wall=placed(s,'wall',[.7,0,-.7],box(.025,.2,.025),{mode:'static'})

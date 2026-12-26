@@ -1,5 +1,5 @@
 import {Vector3 as V} from 'three'
-import {Body,angular,compare,dt,freeze,freezeSupport,idOf,keyOrder,type Handle,type Support} from './body.ts'
+import {Body,angular,compare,dt,freeze,freezeSupport,idOf,type Handle,type Support} from './body.ts'
 import {at,manifold,sensor,sweepTime,tolerance,type Pair} from './collision.ts'
 import {centredFace,constraints,defaults,mix,prepareContact,separate,solve,warmStart,type Cache,type Contact,type Material,type Joint} from './impulses.ts'
 import {delta,type Vec} from './shapes.ts'
@@ -404,7 +404,7 @@ export class Solver {
   step(){
     this.tick++
     this.substep=0
-    const bodies=[...this.space.bodies.values()].filter(b=>!b.suspended).sort(keyOrder)
+    const bodies=this.space.bodies.ordered().filter(b=>!b.suspended)
     if(!bodies.length){this.next.clear();this.cache.clear();return}
     this.space.beginStep(bodies)
     const initial=this.space.pairs(0)
