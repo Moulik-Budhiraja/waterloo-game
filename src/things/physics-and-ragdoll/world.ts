@@ -1,6 +1,6 @@
 import {Box3,Vector3 as V,Matrix3} from 'three'
 import {CameraMesh} from '../../camera-mesh.ts'
-import {along,distSq,lerp,local,segments} from '../../geo.ts'
+import {Grid,along,distSq,lerp,local,segments} from '../../geo.ts'
 import type {Barrier,Bounds} from '../../physics.ts'
 import type {Room} from '../../room.ts'
 import type {Context} from '../feature-modules/index.ts'
@@ -15,6 +15,30 @@ export type Plane={axis:V,min:number,max:number}
 export type World=(swept:Box3,planes?:Plane[],moving?:Body)=>Body[]
 type Named=string|(()=>string)
 type Span=Pick<Barrier,'a'|'b'|'r'|'base'|'top'>
+
+// Match Grid.around's cell and insertion order without creating a generator
+// and iterators per layer of every vehicle sweep. Honour custom providers.
+function visit<T>(grid:Grid<T>,center:V,r:number,accept:(item:T)=>void){
+  if(grid.around!==Grid.prototype.around){
+    for(const item of grid.around(center.x,center.z,r))accept(item)
+    return
+  }
+  if(!grid.cells.size)return
+  const {x,z}=center,size=grid.size
+  const right=Math.floor((x+r)/size),first=Math.floor((z-r)/size),last=Math.floor((z+r)/size)
+  for(let i=Math.floor((x-r)/size);i<=right;i++)for(let j=first;j<=last;j++){
+    const row=grid.cells.get(i*16384+j)
+    if(row)for(let k=0;k<row.length;k++)accept(row[k])
+  }
+}
+function nearby<T>(grid:Grid<T>,center:V,r:number){
+  let found:Set<T>|undefined
+  visit(grid,center,r,item=>{
+    found??=new Set()
+    found.add(item)
+  })
+  return found??[]
+}
 
 function staticBody(id:string,part:string,g:Geometry,level:number,material:Named){
   const p=g.vertices[0]
@@ -155,18 +179,18 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
     }
     function grid(name:string,bounds?:Bounds,level=0){
       if(!bounds||bounds.grid.cells?.size===0)return
-      for(const line of bounds.grid.around(center.x,center.z,extent)){
-        if(seen?.has(line)||physics.bodies?.cars?.proxy(line,moving))continue
+      visit(bounds.grid,center,extent,line=>{
+        if(seen?.has(line)||physics.bodies?.cars?.proxy(line,moving))return
         seen??=new Set()
         seen.add(line)
         span(name,line,level)
-      }
+      })
     }
     for(const name of ['walls','headers','closure','parcels','coach','outdoor','vehicles'] as const)grid(name,physics[name])
     grid('furniture',physics.furniture,rooms.active?.level)
     // Retain Driving's dry boundary without making a water surface solid
     // to thrown props. Physics.wet owns bridge and cove exclusions.
-    if(planes&&physics.streams)for(const water of new Set(physics.streams.around(center.x,center.z,extent))){
+    if(planes&&physics.streams)for(const water of nearby(physics.streams,center,extent)){
       const stream='w' in water,r=stream?water.w*.44:0
       for(const ring of stream?[water.p]:[water.p,...water.holes??[]])for(const [a,b,len] of segments(ring,!stream)){
         if(distSq(center.x,center.z,a,b)>(extent*1.42+r)**2)continue
@@ -308,7 +332,7 @@ export function liveWorld(ctx:Pick<Context,'physics'|'ground'|'plan'|'rooms'|'so
         }
       }
     }
-    const candidates=new Set(plan.blocks.around(center.x,center.z,extent+4))
+    const candidates=nearby(plan.blocks,center,extent+4)
     for(const layout of candidates){
       const room=rooms.live.get(layout)
       if(room)for(const layer of room.layers??[room])roomFaces(layer)

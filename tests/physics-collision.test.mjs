@@ -234,6 +234,37 @@ test('cached barriers still follow live grids, proxy filters, room levels and in
   assert.deepEqual(world(box),[])
 })
 
+test('barriers, waterlines and layouts follow grid order across negative cells and custom providers',()=>{
+  const ctx=scene(),walls=new Grid(.75),streams=new Grid(1),blocks=new Grid(2)
+  const lines=[1,-1,0,.25].map(x=>({a:[x,-1],b:[x,1],base:0,top:2,r:.01}))
+  for(const line of lines){
+    walls.addBox(line,[line.a[0],-1,line.b[0],1])
+    blocks.add(line,line.a[0],0,2)
+  }
+  streams.addBox({p:[[-.5,0],[.5,0]],w:.25},[-.5,-.1,.5,.1])
+  ctx.physics.walls={grid:walls}
+  ctx.physics.streams=streams
+  ctx.plan.blocks=blocks
+  let trace=[]
+  ctx.physics.bodies={cars:{proxy:line=>{trace.push(['proxy',lines.indexOf(line)]);return line===lines[0]}}}
+  ctx.physics.wet=(x,z)=>{trace.push(['wet',x,z]);return true}
+  ctx.rooms.live.get=line=>{trace.push(['room',lines.indexOf(line)])}
+  const world=liveWorld(ctx)
+  function query(){
+    trace=[]
+    const hits=ids(world(bounds([-1.5,.1,-1.5],[1.5,.8,1.5]),[]))
+    return {hits,trace}
+  }
+  const direct=query()
+  assert.equal(direct.hits.length,4)
+  assert.equal(direct.trace.filter(([kind])=>kind==='room').length,4)
+  assert.equal(direct.trace.filter(([kind])=>kind==='wet').length,1)
+  for(const grid of [walls,streams,blocks])grid.around=grid.around.bind(grid)
+  assert.deepEqual(query(),direct)
+  walls.around=function*(){yield lines[2]}
+  assert.deepEqual(query().hits,['walls/0/-1/0/1/0.01/0/2',direct.hits.at(-1)])
+})
+
 const part={id:'frame',shape:{kind:'box',half:[1,.25,.5]}}
 function body(id,position,extra={}){
   return new Body({id,owner:'cars',group:'car',position,parts:[part],...extra},1)
