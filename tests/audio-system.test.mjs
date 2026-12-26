@@ -133,3 +133,49 @@ test('a broken span does not erase a neighbouring wall or another shell',async()
   near(g.trace(ear,end),1)
   pane.remove();near(g.trace(ear,end),1)
 })
+
+test('moving and removing barriers updates only their cells and preserves fresh ray results',()=>{
+  const audio=new AudioService(),grid=audio.geometry.extra,reference=new AudioService().geometry
+  const active=new Map()
+  function move(id,shape,kind){
+    const material={kind}
+    const old=active.get(id)
+    if(old)old.handle.update(shape,material)
+    const handle=old?.handle??audio.surface('door-bank',String(id),shape,material)
+    active.set(id,{shape,material,handle})
+  }
+  const box=(x,z,r=.2)=>({a:{x,y:0,z:z-5},b:{x,y:0,z:z+5},base:-1,top:2,radius:r})
+  const plate={polygon:[[-12,-12],[12,-12],[12,12],[-12,12]].map(([x,z])=>({x,y:1,z}))}
+  function compare(){
+    reference.rebuild(active.values())
+    assert.equal(audio.geometry.extra,grid)
+    assert.deepEqual([...grid.cells.keys()].sort(),[...reference.extra.cells.keys()].sort())
+    const paths=audio.geometry.paths(ear)
+    for(let i=-31;i<=31;i++){
+      const target={x:i,y:i%3,z:-i/4}
+      assert.equal(paths(target),reference.trace(ear,target))
+    }
+  }
+  for(let i=0;i<25;i++)move(i,box(i-12,0),i%2?'glass':'solid door')
+  compare()
+  for(let i=0;i<120;i++){
+    const id=i%25,previous=active.get(id).shape
+    if(i%4===0)move(id,plate,'floor')
+    else if(i%3===0&&'a' in previous){
+      previous.a.x+=18
+      move(id,previous,'glass')
+    }else move(id,box((i%9-4)*10,(i%7-3)*10,1.2),'opening')
+    compare()
+  }
+  const first=active.get(1).handle
+  first.remove()
+  active.delete(1)
+  move(1,box(-10,0),'glass')
+  first.remove();first.update(plate,{kind:'floor'})
+  compare()
+  for(const [id,{handle}] of active){
+    handle.remove();active.delete(id);compare()
+  }
+  assert.equal(grid.cells.size,0)
+  audio.dispose()
+})
