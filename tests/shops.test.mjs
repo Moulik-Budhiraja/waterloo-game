@@ -212,10 +212,11 @@ test('plaza · carry a meal out to the walk and reach the outdoor dining areas',
 
 test('shops · every pane is in its own storefront, including distant views',()=>{
   const architecture=new Architecture(plan,{walls:new MeshLambertMaterial(),poster:{sign(){}}})
+  const paneMaterials=new Set([architecture.glazing,architecture.displayGlass,architecture.shopGlass.material])
   const misplaced=[]
   for(const l of shops)for(const near of [true,false]){
     const {group}=architecture.make(l,near)
-    const glazing=group.children.filter(mesh=>mesh.material===architecture.glazing)
+    const glazing=group.children.filter(mesh=>paneMaterials.has(mesh.material))
     const projected=new Set()
     for(const mesh of glazing){
       const p=mesh.geometry.attributes.position
