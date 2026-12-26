@@ -288,3 +288,46 @@ test('a roof placed between an update and a view masks the same drop until wrap'
   rain.observer.view(camera)
   assert.equal(rain.trace().slot.dead,true)
 })
+
+test('dense rain cells keep exact hits across height bands, negative seams and edits',()=>{
+  const vertices=[]
+  for(let i=0;i<=64;i++){
+    const y=i/16
+    vertices.push(-1,y,-1,0,y,-1,-1,y,0)
+  }
+  function panel(points){
+    const g=new BufferGeometry()
+    g.setAttribute('position',new Float32BufferAttribute(points,3))
+    return new Mesh(g)
+  }
+  const grid=new Cover(0,0),layers=panel(vertices),roots=new Set([layers])
+  grid.load(roots,null,[])
+  const drop=(a,b)=>grid.first(point(-.75,a,-.75),point(-.74,b,-.75))
+  for(let i=0;i<=64;i++){
+    const y=i/16
+    for(const d of [-1/64,1/64]){
+      const hit=drop(y+d,y-d)
+      assert.equal(hit.face.a.y,y)
+      assert.equal(hit.t,.5)
+    }
+  }
+  assert.equal(drop(4,-1).face.a.y,63/16)
+  assert.equal(grid.top(-.75,-.75),4)
+  // The last covered x rounds up to the next quarter if converted to a
+  // fraction of the cell before scaling. Keep both sides of the seam.
+  const edge=panel([-.5,5,-.75,-.25,5,-.75,-.25,5,-.5])
+  edge.position.x=-(2**-54)
+  roots.add(edge)
+  grid.load(roots,null,[])
+  assert.equal(grid.top(-.25+edge.position.x,-.625),5)
+  assert.equal(grid.top(-.25,-.625),-Infinity)
+  roots.delete(edge)
+  layers.position.y=-1
+  grid.load(roots,null,[])
+  assert.equal(grid.top(-.25+edge.position.x,-.625),-Infinity)
+  assert.equal(grid.top(-.75,-.75),3)
+  assert.equal(drop(3.01,2.99).face.a.y,3)
+  grid.mesh(panel([-1,6,-1,0,6,-1,-1,6,0]))
+  assert.equal(grid.top(-.75,-.75),6)
+  assert.equal(drop(6.01,5.99).face.a.y,6)
+})

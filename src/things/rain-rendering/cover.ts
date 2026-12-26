@@ -6,10 +6,66 @@ import {sourceVersion} from '../level-of-detail/clip.ts'
 
 export type Face={owner:number,code?:number,silver:boolean,id:string,a:Vector3,b:Vector3,c:Vector3,low:number,high:number}
 type Tree=NonNullable<ReturnType<typeof ellipse>>&{row:number,f:number}
-type Cell={high:number,roof:number,faces:Face[],trees:Tree[],rooms?:Room[]}
+type Cell={mask?:Mask,high:number,roof:number,faces:Face[],trees:Tree[],rooms?:Room[]}
 const key=(x:number,z:number)=>Math.floor(x)*100000+Math.floor(z)
 const pitch=96/448
 const ray=new Ray(),hit=new Vector3()
+
+// A dense cell can contain thousands of faces. The first 16 rows of bits
+// index their height intervals. The other 16 cover quarter-metre squares
+// for vertical tests. A set bit always gets the original exact check.
+// Keep only numbers here so a survey can release its meshes and rooms.
+type Mask={bits:Uint32Array,width:number,x:number,z:number,low:number,scale:number}
+const bands=16
+function band(y:number,low:number,scale:number){
+  return Math.max(0,Math.min(bands-1,Math.floor((y-low)*scale)))
+}
+// The edge expressions are monotone in each coordinate. Test the
+// extrema on the whole cell first, then on each quarter-metre square.
+function overlaps(x:number,z:number,size:number,a:Vector3,ux:number,uz:number,vx:number,vz:number,area:number){
+  const l=x-a.x,r=x+size-a.x,n=z-a.z,s=z+size-a.z
+  const maxU=(ux>0?r:l)*ux+(uz>0?s:n)*uz
+  if(maxU<0)return false
+  const maxV=(vx>0?r:l)*vx+(vz>0?s:n)*vz
+  if(maxV<0)return false
+  const minU=(ux>0?l:r)*ux+(uz>0?n:s)*uz
+  const minV=(vx>0?l:r)*vx+(vz>0?n:s)*vz
+  return !(minU+minV>area)
+}
+function mask(cell:Cell,x:number,z:number){
+  // Below half a word, scan directly. The table costs at most eight
+  // bytes per face reference, including padding in the last word.
+  if(cell.faces.length<16)return
+  if(cell.mask)return cell.mask
+  x=Math.floor(x);z=Math.floor(z)
+  // Each square's bounds must be exactly representable.
+  if(!Number.isSafeInteger((Math.abs(x)+1)*4)||!Number.isSafeInteger((Math.abs(z)+1)*4))return
+  let low=Infinity
+  for(const f of cell.faces)low=Math.min(low,f.low)
+  const span=cell.roof-low,scale=span>0?bands/span:0
+  if(!Number.isFinite(span)||!Number.isFinite(scale))return
+  const width=Math.ceil(cell.faces.length/32),bits=new Uint32Array(width*(bands+16))
+  for(let i=0;i<cell.faces.length;i++){
+    const f=cell.faces[i],word=i>>>5,bit=1<<(i&31)
+    const lo=band(f.low,low,scale),hi=band(f.high,low,scale)
+    for(let j=lo;j<=hi;j++)bits[j*width+word]|=bit
+
+    const {a,b,c}=f,bx=b.x-a.x,bz=b.z-a.z,cx=c.x-a.x,cz=c.z-a.z
+    const normal=bz*cx-bx*cz
+    if(normal===0)continue
+    const sign=normal<0?1:-1,ux=sign*cz,uz=-sign*cx,vx=-sign*bz,vz=sign*bx
+    const area=Math.abs(normal)
+    if(!overlaps(x,z,1,a,ux,uz,vx,vz,area))continue
+    for(let j=0;j<16;j++)if(overlaps(x+(j%4)/4,z+Math.floor(j/4)/4,.25,a,ux,uz,vx,vz,area))
+      bits[(bands+j)*width+word]|=bit
+  }
+  return cell.mask={x,z,width,bits,low,scale}
+}
+
+// Consume each word from its low bit so ties retain survey order.
+function nextFace(i:number,bits:number){
+  return (i&~31)+31-Math.clz32(bits&-bits)
+}
 
 // Most drop queries are vertical. Project the two edge tests onto XZ
 // before reading heights. Retain the ray's operation order at shared edges
@@ -17,7 +73,18 @@ const ray=new Ray(),hit=new Vector3()
 function heightAt(cell:Cell,x:number,z:number){
   const origin=cell.high+1
   let y=-Infinity
-  for(const f of cell.faces){
+  const m=mask(cell,x,z)
+  // Scale before subtracting the cell origin, including just west of zero.
+  const row=m&&m.x===Math.floor(x)&&m.z===Math.floor(z)?
+    m.width*(bands+(Math.floor(x*4)-m.x*4)+4*(Math.floor(z*4)-m.z*4)):-1
+  for(let i=0,bits=0;i<cell.faces.length;i++){
+    if(m&&row>=0){
+      if(!(i&31))bits=m.bits[row+(i>>>5)]
+      if(!bits){i|=31;continue}
+      i=nextFace(i,bits)
+      bits&=bits-1
+    }
+    const f=cell.faces[i]
     if(f.high<=y)continue
     const {a,b,c}=f
     const bx=b.x-a.x,bz=b.z-a.z,cx=c.x-a.x,cz=c.z-a.z
@@ -96,6 +163,7 @@ export class Cover {
         if(!cell)this.cells.set(k,cell={high,roof:-Infinity,faces:[],trees:[]})
         cell.high=Math.max(cell.high,high)
         if(face){
+          cell.mask=undefined
           cell.faces.push(face)
           cell.roof=Math.max(cell.roof,high)
           keys?.add(k)
@@ -151,6 +219,7 @@ export class Cover {
   private remove(id:number,prior:Patch){
     for(const k of prior.keys){
       const cell=this.cells.get(k)!
+      cell.mask=undefined
       let n=0,high=-Infinity
       for(const f of cell.faces)if(f.owner!==id){
         cell.faces[n++]=f;high=Math.max(high,f.high)
@@ -252,7 +321,19 @@ export class Cover {
       for(let z=Math.floor(Math.min(p.z,q.z));z<=Math.max(p.z,q.z);z++){
         const cell=this.cells.get(key(x,z))
         if(!cell||cell.roof<low)continue
-        for(const f of cell.faces){
+        const m=mask(cell,x,z)
+        if(m&&high<m.low)continue
+        const start=m?band(low,m.low,m.scale):0,stop=m?band(high,m.low,m.scale):0
+        // Short drops touch one or two adjacent bands. Scan longer rays
+        // in full so the middle of a segment never falls through a gap.
+        for(let i=0,bits=0;i<cell.faces.length;i++){
+          if(m&&stop<=start+1){
+            if(!(i&31))bits=m.bits[start*m.width+(i>>>5)]|m.bits[stop*m.width+(i>>>5)]
+            if(!bits){i|=31;continue}
+            i=nextFace(i,bits)
+            bits&=bits-1
+          }
+          const f=cell.faces[i]
           if(f.high<low||f.low>high||!ray.intersectTriangle(f.a,f.b,f.c,false,hit))continue
           const u=hit.sub(ray.origin).dot(ray.direction)/len
           if(u>0&&u<=1+1e-10&&(u<t||u===t&&face&&this.earlier(f,face))){t=u;face=f}
