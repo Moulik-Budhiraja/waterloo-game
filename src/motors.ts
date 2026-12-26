@@ -19,10 +19,13 @@ function drift(a:readonly number[],b:readonly number[]){
 
 // Compare with the last completed cube, never with the preceding frame.
 // At 256 pixels per face a second of ordinary sky motion shifts a highlight
-// by less than 0.02 pixels. Keep the planet, weather and flash tests separate
-// so even a small time jump or a sudden change of sky can refresh all faces.
+// by less than 0.02 pixels. Weather fronts interpolate every tick. Limit
+// drift in cloud cover and relative visibility against the captured sky,
+// with no tolerance on a paused clock, flash or provider change.
 function sameSky(a:Sky|undefined,b:Sky|undefined){
   return a&&b&&a.state===b.state&&b.instant>=a.instant&&b.instant-a.instant<1000&&
+    (a.cloud===b.cloud&&a.visibility===b.visibility||b.instant>a.instant&&
+      Math.abs(a.cloud-b.cloud)<.0002&&Math.abs(a.visibility-b.visibility)<.00025*Math.min(a.visibility,b.visibility))&&
     drift(a.sun,b.sun)<1e-8&&drift(a.moon,b.moon)<1e-8&&Math.abs(a.phase-b.phase)<1e-5
 }
 

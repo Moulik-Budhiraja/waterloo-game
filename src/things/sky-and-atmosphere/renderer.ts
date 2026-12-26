@@ -168,8 +168,9 @@ export function rendererSky(renderer:T.WebGLRenderer,gfx:Graphics,scene:T.Scene,
     air.reflectionKey=[frame.generation,...sun,...frame.moonDirection,frame.moonPhase,frame.cloud,
       model.m,world.providers.version,air.flash.value].join('/')
     air.vehicleSky={
-      state:[frame.generation,frame.cloud,model.m,world.providers.version,air.flash.value].join('/'),
-      instant:frame.instant,sun,moon:frame.moonDirection,phase:frame.moonPhase
+      state:[frame.generation,world.providers.version,air.flash.value].join('/'),
+      instant:frame.instant,sun,moon:frame.moonDirection,phase:frame.moonPhase,
+      cloud:frame.cloud,visibility:frame.visibilityM
     }
     uniforms.replaceClouds.value=Number(world.providers.has('clouds'))
     const output=life.resource?.output

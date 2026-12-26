@@ -17,9 +17,9 @@ function street(){
   const air={reflectionPass(origin,run){assert.equal(origin,motors.sky.position);run()}}
   function draw(instant,overrides={}){
     const a=instant*7.3e-8
-    const sky=air.vehicleSky={instant,state:'clear',sun:[Math.sin(a),Math.cos(a),0],
+    const sky=air.vehicleSky={instant,state:'clear',cloud:.4,visibility:4000,sun:[Math.sin(a),Math.cos(a),0],
       moon:[Math.cos(a),0,Math.sin(a)],phase:.5+a/100,...overrides}
-    air.reflectionKey=[sky.state,...sky.sun,...sky.moon,sky.phase].join('/')
+    air.reflectionKey=[sky.state,sky.cloud,sky.visibility,...sky.sun,...sky.moon,sky.phase].join('/')
     motors.reflect(renderer,scene,air)
     assert.equal(motors.group.visible,true)
     assert.equal(renderer.shadowMap.autoUpdate,true)
@@ -51,6 +51,18 @@ test('movement, weather, provider changes, flash and a jump in either orbit refr
     assert.equal(draw(20),++n)
     assert.equal(draw(21,change),++n)
   }
+})
+
+test('a weather front accumulates drift from the captured sky and a paused edit is immediate',()=>{
+  const {draw}=street()
+  assert.equal(draw(0),1)
+  for(let i=1;i<20;i++)assert.equal(draw(i*30,{cloud:.4+i*.000009,visibility:4000+i*.05}),1)
+  assert.equal(draw(600,{cloud:.40018,visibility:4001.1}),2)
+  assert.equal(draw(610,{cloud:.40039,visibility:4001.1}),3)
+  assert.equal(draw(610,{cloud:.4004,visibility:4001.1}),4)
+  assert.equal(draw(620,{cloud:.4004,visibility:2000}),5)
+  assert.equal(draw(630,{cloud:.4004,visibility:2000.6}),6)
+  assert.equal(draw(640,{cloud:1,visibility:2000.6}),7)
 })
 
 test('a failed reflection restores the scene and retries the next draw',()=>{
