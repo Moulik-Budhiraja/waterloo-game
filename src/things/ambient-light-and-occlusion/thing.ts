@@ -9,7 +9,8 @@ import {fraction,probeRay,reach,type Cast} from './probe.ts'
 import {scenery} from './scenery.ts'
 import {transport} from './transport.ts'
 import {roles} from '../surface-weather-layer/shader.ts'
-import {fleets} from '../surface-weather-layer/vehicles.ts'
+import {fleets,travellers} from '../surface-weather-layer/vehicles.ts'
+import {links} from '../game-clock/live.ts'
 import {detached,layer,type Control} from './fixture.ts'
 import * as T from 'three'
 import {explicit} from '../material-library/world.ts'
@@ -95,6 +96,7 @@ export default {
     }
     function release(){
       cancel();cast=undefined;resident=[];objects=[];parked.clear();generation++;dirty=true;commit=''
+      transient.length=0;trains.clear()
       moving.clear();rolling.clear()
       geometry.clear();localGeometry.clear();parking.clear();fleetRows=undefined
       cache?.map.dispose();cache=undefined;contacts=undefined;segments=[];u.probeDoorCount.value=0
@@ -120,6 +122,16 @@ export default {
       draw:number,lit:boolean,kind:ReturnType<typeof kindOf>,binding?:ReturnType<typeof materialBinding>
     }>()
     let objects:Mesh[]=[],visible=0,view=0,sheet=false
+    // Coaches and train sections share the wall material with buildings.
+    // Their direct reflections follow them. They must never become part of
+    // the permanent light map, even when stopped at a platform.
+    const trains=new Set<T.Object3D>(),transient:Mesh[]=[]
+    function inTransit(mesh:Mesh){
+      for(let p:T.Object3D|null=mesh;p;p=p.parent)
+        if(travellers.has(p)||trains.has(p))return true
+      return false
+    }
+    function forProbes(){return transient.length?resident.concat(transient):resident}
     function discover(o:T.Object3D){
       if(!sheet){
         const person=actors.get(o)
@@ -164,6 +176,7 @@ export default {
       if(pawName.test(o.name))paws.push(o)
       const mesh=o as Mesh,kind=info.kind
       if(!kind||!fixed(mesh))return
+      if(inTransit(mesh)){transient.push(mesh);return}
       objects[visible++]=mesh
       if(kind==='door')panes.push(mesh)
       if(kind==='built'&&!mesh.geometry.attributes.bough||kind==='door')geometry.part(mesh,kind==='door')
@@ -188,7 +201,13 @@ export default {
           const sample=flight??clock.current()
           if(![...sample.skyRGB,...sample.groundRGB].every(v=>Number.isFinite(v)&&v>=0))throw Error('Invalid hemisphere')
           const p=ctx.player,X=Math.round(p.x/16)*16,Z=Math.round(p.z/16)*16
-          if(!sheet)geometry.begin(X,Z,ctx.ground.surfaces?.revision)
+          if(!sheet){
+            geometry.begin(X,Z,ctx.ground.surfaces?.revision)
+            if(transient.length)cast=undefined
+            transient.length=0;trains.clear()
+            const transit=links.get(ctx.city)?.transit
+            if(transit)for(const train of transit.trains)trains.add(train.group)
+          }
           world.traverseVisible(discover)
           if(fault==='link')throw Error('Rejected reflection program')
           if(fault==='provider')throw Error('Bad ambient provider')
@@ -200,7 +219,7 @@ export default {
           if(!sheet){
             const dynamic=leaves(panes,p,u)
             const buildingsChanged=dirty||geometry.changed()
-            if(buildingsChanged)cast=undefined
+            if(buildingsChanged||transient.length)cast=undefined
             const fleet=fleets.get(ctx.ground)
             // Direct probe rays reach beyond the baked page. Rebuild
             // their index whenever the fleet publishes a new placement.
@@ -317,7 +336,7 @@ export default {
     }
     function provider(p:Point){
       const known=nearby(p)
-      if(known&&!cast)cast=scenery(snapshot(resident,{x:cache!.x+span/2,y:cache!.y,z:cache!.z+span/2},reach+span,parked))
+      if(known&&!cast)cast=scenery(snapshot(forProbes(),{x:cache!.x+span/2,y:cache!.y,z:cache!.z+span/2},reach+span,parked))
       return transport(p,known?clock.current():clock.at(p),atmosphere,night,known?cast:undefined)
     }
     function probe(p:Point,d:Point,r:number){
@@ -460,7 +479,7 @@ export default {
           const result=referenceCube(point,d,r,field)
           const radius=reach,v=new T.Vector3().copy(d)
           const ray=new T.Ray(new T.Vector3().copy(point),v)
-          const tree=hierarchy(collect(snapshot(resident,point,radius,parked),point,radius,false,undefined,ray).faces)
+          const tree=hierarchy(collect(snapshot(forProbes(),point,radius,parked),point,radius,false,undefined,ray).faces)
           const hit=tree.first(point,v,radius)
           let blocker=hit,skyFraction=1
           while(blocker){

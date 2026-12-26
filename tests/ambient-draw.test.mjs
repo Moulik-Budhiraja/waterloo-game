@@ -10,7 +10,8 @@ import {width,height,cells,span} from '../src/things/ambient-light-and-occlusion
 import {graphics} from '../src/things/material-library/bridge.ts'
 import {tracked,explicit} from '../src/things/material-library/world.ts'
 import {roles} from '../src/things/surface-weather-layer/shader.ts'
-import {fleets} from '../src/things/surface-weather-layer/vehicles.ts'
+import {fleets,travel} from '../src/things/surface-weather-layer/vehicles.ts'
+import {links} from '../src/things/game-clock/live.ts'
 import {Cars} from '../src/things/physics-and-ragdoll/cars.ts'
 import {control} from '../src/things/performance-budget/index.ts'
 
@@ -87,12 +88,44 @@ function setup(t,physics={}){
   const ground={surfaces:{revision:1}},player={x:0,y:0,z:0},lens={localContacts:false,enabled:true}
   const architecture={live:new Map()}
   ambient.setup({gfx,city,ground,player,scene,physics,sound:{architecture},rooms:{},signal:new AbortController().signal,
-    get:k=>k==='time-of-day-lighting'?{current:()=>light}:{subscribe:()=>()=>{}},
+    get:k=>k==='time-of-day-lighting'?{current:()=>light}:{subscribe:()=>()=>{},
+      frame:()=>({sampleSky:()=>light.skyRGB}),segment:()=>({I:[0,0,0],T:[1,1,1]}),at:()=>({linearRGB:[0,0,0]})},
     onCleanup:free=>restore.push(free)})
   const render=(run=()=>{},world=scene)=>views.get(city)(world,lens,camera,run)
   window.walk={render}
-  return {render,scene,ground,player,lens,batches,architecture,qa:window.ambientQA}
+  return {render,city,scene,ground,player,lens,batches,architecture,qa:window.ambientQA}
 }
+
+test('trains and coaches sharing the station material follow probe rays without restarting the light map',async t=>{
+  const {city,scene,batches,qa,render}=setup(t)
+  const walls=new T.MeshLambertMaterial()
+  tracked.set(walls,{kind:'built',active:()=>true,compile:walls.onBeforeCompile})
+  const panel=z=>{
+    const wall=new T.Mesh(new T.PlaneGeometry(2,2),walls)
+    wall.position.z=z
+    return wall
+  }
+  const station=panel(-14),car=panel(-6),joint=panel(-8),bus=panel(-4)
+  const coach=new T.Group(),train=new T.Group(),section=new T.Group()
+  section.add(car);train.add(section,joint);coach.add(bus);scene.add(train,coach,station)
+  travel(section,0,3.5,0);travel(coach,0,3.3,0)
+  links.set(city,{transit:{trains:[{group:train}]}})
+  const see=distance=>assert.equal(qa.referenceProbe({x:0,y:0,z:0},{x:0,y:0,z:-1},0).distance,distance)
+  await qa.ready('applied')
+  assert.deepEqual(batches[0].map(o=>o.part),['built/'+station.id+'/0'])
+  see(4)
+  for(let i=0;i<65;i++){coach.position.x+=.1;section.position.z-=.01;render()}
+  section.position.z=0
+  await qa.ready('applied');see(6)
+  section.position.x=5
+  await qa.ready('applied');see(8)
+  train.visible=coach.visible=false
+  await qa.ready('applied');see(14)
+  assert.equal(batches.length,1)
+  station.position.z=-15
+  await qa.ready('applied')
+  assert.equal(batches.length,2)
+})
 
 test('the first look at a distant door reuses the closed leaves without activating it during the bake',async t=>{
   const {scene,architecture,batches,qa}=setup(t)
