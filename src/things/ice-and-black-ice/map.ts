@@ -6,13 +6,14 @@ import {index,unit,type State} from './water.ts'
 // One world allocation shared by both approaches, including their seams.
 // RGBA8 linear data, no mipmaps. Keep the texture alive between revisions.
 const side=264
+const pageBytes=side*side*4
 export function field(stage:SurfaceStage){
   const u=stage.uniforms
-  const strikes={value:null as DataTexture|null},broken={value:0}
+  const broken={value:0}
   let release:(()=>void)|undefined
   let texture:DataTexture|undefined
   function publish(s:State){
-    release??=paving(stage,strikes,broken)
+    release??=paving(stage,broken)
     const pages=new Map<string,[number,number]>()
     const active=Object.values(s.cells).filter(c=>c.level==='ground'&&(c.I||c.L||c.T))
     for(const c of active){
@@ -21,17 +22,19 @@ export function field(stage:SurfaceStage){
     }
     if(pages.size>16)throw RangeError('Surface field page overflow')
     broken.value=+active.some(c=>c.crack)
-    if(broken.value&&!strikes.value)strikes.value=new DataTexture(new Uint8Array(side*side*4),side,side)
-    const rays=strikes.value?.image.data
-    rays?.fill(0)
     if(!pages.size){u.swCount.value=0;return}
-    if(!texture){
-      texture=new DataTexture(new Uint8Array(side*side*4),side,side)
+    // A second sampler would put the terrain over WebGL's 16-unit limit.
+    // Grow once at the first crack and read the extra rows with texelFetch.
+    if(!texture||broken.value&&texture.image.height===side){
+      texture?.dispose()
+      const layers=broken.value?2:1
+      texture=new DataTexture(new Uint8Array(layers*pageBytes),side,side*layers)
       texture.minFilter=texture.magFilter=LinearFilter
       texture.generateMipmaps=false
     }
     const data=texture.image.data
     data.fill(0)
+    const rays=broken.value?data.subarray(pageBytes):null
     let n=0
     for(const [i,j] of pages.values()){
       const x=n%4*66,y=Math.floor(n/4)*66
@@ -58,15 +61,14 @@ export function field(stage:SurfaceStage){
       }
       u.swHeights.value.set([low,high],2*(n-1))
     }
-    if(strikes.value)strikes.value.needsUpdate=true
     texture.needsUpdate=true
     u.swLocal.value=texture
     u.swCount.value=n
   }
-  return {publish,bytes:()=>(+!!texture+ +!!strikes.value)*side*side*4,stop(){
+  return {publish,bytes:()=>texture?.image.data.byteLength??0,stop(){
     u.swCount.value=0;u.swLocal.value=null
     release?.();release=undefined
-    broken.value=0;strikes.value?.dispose();strikes.value=null
+    broken.value=0
     texture?.dispose();texture=undefined
   }}
 }

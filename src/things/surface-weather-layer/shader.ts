@@ -145,7 +145,7 @@ vec3 swLocalAt(vec2 p,float y){
     vec2 uv=q-page*64.;
     vec2 a=floor(uv+.5);
     vec2 edge=clamp((uv-a)/width,-.5,.5);
-    return texture2D(swLocal,(entry.zw+a+edge+1.)/264.).rgb;
+    return texture2D(swLocal,(entry.zw+a+edge+1.)/vec2(textureSize(swLocal,0))).rgb;
   }
   return vec3(0.);
 }

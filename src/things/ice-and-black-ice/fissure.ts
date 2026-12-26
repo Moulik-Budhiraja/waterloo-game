@@ -1,10 +1,8 @@
 import type {SurfaceStage} from '../surface-weather-layer/shader.ts'
-import type {DataTexture} from 'three'
 
 // Records are nearest sampled. Each page gutter includes the adjoining
 // page's strikes so a ray crossing an edge still has exactly one origin.
 const code=`
-uniform sampler2D iceStrikes;
 uniform int iceBroken;
 float iceLine(vec2 p,vec2 a,vec2 b,float width,float start){
   vec2 v=b-a;
@@ -32,12 +30,12 @@ vec3 iceScatter(vec3 base,vec3 p,float H){
   for(int i=0;i<swCount;i++){
     vec4 e=swPages[i];
     if(any(notEqual(e.xy,page))||p.y<swHeights[i].x-.05||p.y>swHeights[i].y+.2)continue;
-    vec2 uv=e.zw+floor(q)-page*64.+1.5;
-    if(texture2D(iceStrikes,uv/264.).a<.25)return base;
+    ivec2 uv=ivec2(e.zw+floor(q)-page*64.)+ivec2(1,265);
+    if(texelFetch(swLocal,uv,0).a<.25)return base;
     float mask=0.;
     for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++){
       vec2 delta=vec2(float(j),float(k));
-      vec4 r=texture2D(iceStrikes,(uv+delta)/264.);
+      vec4 r=texelFetch(swLocal,uv+ivec2(j,k),0);
       if(r.a<.9)continue;
       vec2 d=(fract(q)-delta-r.xy)*.25;
       if(length(d)<.111+width)mask=max(mask,iceStar(d,r.z*6.2831853072,width));
@@ -47,9 +45,9 @@ vec3 iceScatter(vec3 base,vec3 p,float H){
   return base;
 }
 `
-export function paving(stage:SurfaceStage,iceStrikes:{value:DataTexture|null},iceBroken:{value:number}){
-  return stage.pavingFinish({version:'fissure-1',compile(shader,role){
-    Object.assign(shader.uniforms,{iceStrikes,iceBroken})
+export function paving(stage:SurfaceStage,iceBroken:{value:number}){
+  return stage.pavingFinish({version:'fissure-2',compile(shader,role){
+    Object.assign(shader.uniforms,{iceBroken})
     const base=role==='fields'?'value':'diffuseColor.rgb'
     const h=role==='fields'?'swRaw.y':'swPaving?swRaw.y:0.'
     shader.fragmentShader=shader.fragmentShader.replace('void main() {',code+'\nvoid main() {')
