@@ -1,0 +1,397 @@
+{
+  "log": {
+    "chair": {
+      "travel": 0.3184284840007081,
+      "firstBlocked": null,
+      "pose": [
+        236.80740433588397,
+        -699.4523751927479,
+        2.0418605395909353,
+        0.14
+      ],
+      "local": [
+        2.6589999999999594,
+        -1.3260000000000332
+      ],
+      "offered": "Sit down",
+      "target": "life/undefined%401%3A235.87138241303288%3A8.23%3A-698.9756541422979%3A0.4996278706348103%3Asit%3A/sit",
+      "point": [
+        235.87138241303288,
+        -698.9756541422979
+      ],
+      "trials": 114,
+      "hits": 54,
+      "offers": 43,
+      "hitOffers": 0,
+      "player": {
+        "info": {
+          "x": 236.80740433588397,
+          "y": 8.23,
+          "z": -699.4523751927479,
+          "arm": 2.7,
+          "yaw": 2.0418605395909353,
+          "pitch": 0.14,
+          "inside": "City Style Salon & Barber Shop",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 133,
+          "calls": 289,
+          "triangles": 1922779,
+          "points": 8534,
+          "lines": 0,
+          "geometries": 992,
+          "textures": 104
+        },
+        "level": 1,
+        "eye": [
+          238.95842411838362,
+          10.531370243297529,
+          -701.0192363289326
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "info": {
+          "x": 236.80740433588397,
+          "y": 8.23,
+          "z": -699.4523751927479,
+          "arm": 2.7,
+          "yaw": 2.0418605395909353,
+          "pitch": 0.14,
+          "inside": "City Style Salon & Barber Shop",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 142,
+          "calls": 400,
+          "triangles": 1773297,
+          "points": 8534,
+          "lines": 0,
+          "geometries": 1023,
+          "textures": 104
+        },
+        "level": 1,
+        "eye": [
+          230.75430991404244,
+          11.030000000000001,
+          -700.8866711595103
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "down": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "contact",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": [
+          235.87138241303288,
+          -698.9756541422979
+        ],
+        "spin": 0
+      },
+      "again": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": null,
+        "spin": 0
+      }
+    },
+    "pole": {
+      "travel": 0.30994433632513463,
+      "firstBlocked": null,
+      "pose": [
+        229.58736348062726,
+        -698.5579244962729,
+        -2.401641579677074,
+        0.14
+      ],
+      "local": [
+        -0.014999999999988134,
+        5.440000000000023
+      ],
+      "offered": "Start the barber pole",
+      "target": "life/undefined%401%3A230.28989630451798%3A8.23%3A-697.7884469908472%3A%3Aoperate%3A/operate",
+      "point": [
+        230.28989630451798,
+        -697.7884469908472
+      ],
+      "trials": 208,
+      "hits": 78,
+      "offers": 86,
+      "hitOffers": 0,
+      "player": {
+        "info": {
+          "x": 229.58736348062726,
+          "y": 8.23,
+          "z": -698.5579244962729,
+          "arm": 2.7,
+          "yaw": -2.401641579677074,
+          "pitch": 0.14,
+          "inside": "City Style Salon & Barber Shop",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 194,
+          "calls": 726,
+          "triangles": 1949750,
+          "points": 8430,
+          "lines": 0,
+          "geometries": 1029,
+          "textures": 106
+        },
+        "level": 1,
+        "eye": [
+          227.50536743463195,
+          10.531370243297529,
+          -700.2154022153542
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "info": {
+          "x": 229.58736348062726,
+          "y": 8.23,
+          "z": -698.5579244962729,
+          "arm": 2.7,
+          "yaw": -2.401641579677074,
+          "pitch": 0.14,
+          "inside": "City Style Salon & Barber Shop",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 224,
+          "calls": 712,
+          "triangles": 2400243,
+          "points": 8430,
+          "lines": 0,
+          "geometries": 1032,
+          "textures": 106
+        },
+        "level": 1,
+        "eye": [
+          231.01728590824968,
+          10.88,
+          -702.2833971979555
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "down": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": null,
+        "spin": 3.231800000000004
+      },
+      "again": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": null,
+        "spin": 3.231800000000004
+      }
+    },
+    "studio": {
+      "travel": 0.31842848400072277,
+      "firstBlocked": null,
+      "pose": [
+        657.3953096320296,
+        -266.2069944764765,
+        2.2723599846336624,
+        0.14
+      ],
+      "local": [
+        3.0679999999999814,
+        -15.167000000000003
+      ],
+      "offered": "Sit down",
+      "target": "life/undefined%402%3A656.5929567289564%3A12.303%3A-265.5290344341951%3A0.6729999999999996%3Asit%3A/sit",
+      "point": [
+        656.5929567289564,
+        -265.5290344341951
+      ],
+      "trials": 110,
+      "hits": 53,
+      "offers": 36,
+      "hitOffers": 0,
+      "player": {
+        "info": {
+          "x": 657.3953096320296,
+          "y": 12.303,
+          "z": -266.2069944764765,
+          "arm": 2.7,
+          "yaw": 2.2723599846336624,
+          "pitch": 0.14,
+          "inside": "Linden Square",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 297,
+          "calls": 709,
+          "triangles": 2513845,
+          "points": 8199,
+          "lines": 0,
+          "geometries": 1139,
+          "textures": 118
+        },
+        "level": 2,
+        "eye": [
+          659.1314690977547,
+          14.604370243297529,
+          -268.2238460412586
+        ],
+        "fov": 68,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "wide": {
+        "info": {
+          "x": 657.3953096320296,
+          "y": 12.303,
+          "z": -266.2069944764765,
+          "arm": 2.7,
+          "yaw": 2.2723599846336624,
+          "pitch": 0.14,
+          "inside": "Linden Square",
+          "blocked": false,
+          "wet": false,
+          "ms": 17,
+          "frame": 306,
+          "calls": 302,
+          "triangles": 2105958,
+          "points": 8199,
+          "lines": 0,
+          "geometries": 1101,
+          "textures": 118
+        },
+        "level": 2,
+        "eye": [
+          655.7916227939567,
+          15.303,
+          -271.53641297434206
+        ],
+        "fov": 70,
+        "year": 2026,
+        "month": 10,
+        "day": 6,
+        "minute": 780,
+        "sky": "Clear"
+      },
+      "down": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "contact",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": [
+          656.5929567289564,
+          -265.5290344341951
+        ],
+        "spin": 0
+      },
+      "again": {
+        "events": [
+          [
+            "begin",
+            ""
+          ],
+          [
+            "commit",
+            ""
+          ],
+          [
+            "finish",
+            ""
+          ]
+        ],
+        "seat": null,
+        "spin": 0
+      }
+    }
+  },
+  "errors": []
+}
