@@ -80,3 +80,53 @@ test('tilted nonindexed roofs respect the local height, seams, transforms and ig
  assert.deepEqual(index.sample(here),open)
  index.stop()
 })
+
+test('repacked sites use the instance and drawing buffers at the next weather query',()=>{
+ const g=new PlaneGeometry(2,2).rotateX(-Math.PI/2).translate(0,3,0)
+ const m=new InstancedMesh(g,new MeshBasicMaterial(),3)
+ const place=x=>new Matrix4().makeTranslation(x,0,0)
+ m.setMatrixAt(0,place(-16))
+ m.setMatrixAt(1,place(0))
+ m.setMatrixAt(2,place(16))
+ const scene=roofs(new Set([m]))
+ let revision=scene.sync()
+ const read=x=>scene.sample({x,y:1,z:0})
+ const upload=()=>{
+  m.instanceMatrix.needsUpdate=true
+  assert.equal(scene.sync(),++revision)
+ }
+ assert.deepEqual(read(0),cover)
+ upload()
+ assert.deepEqual(read(0),cover)
+ // Moving the middle copy leaves the overall bounds unchanged.
+ upload()
+ m.setMatrixAt(1,place(4))
+ assert.deepEqual(read(0),open)
+ assert.deepEqual(read(4),cover)
+ const positions=g.attributes.position
+ upload()
+ for(let i=0;i<positions.count;i++)positions.setX(i,positions.getX(i)+5)
+ assert.deepEqual(read(9),cover)
+ const indices=g.index.array.slice()
+ upload()
+ g.index.array.fill(0)
+ assert.deepEqual(read(9),open)
+ upload()
+ g.index.array.set(indices)
+ assert.deepEqual(read(9),cover)
+ upload()
+ g.setDrawRange(0,0)
+ assert.deepEqual(read(9),open)
+ upload()
+ g.setDrawRange(0,Infinity)
+ assert.deepEqual(read(9),cover)
+ upload()
+ const original=m.getMatrixAt
+ m.getMatrixAt=function(i,out){original.call(this,i,out);if(i===1)out.elements[12]-=5}
+ assert.deepEqual(read(4),cover)
+ m.getMatrixAt=original
+ upload()
+ scene.evict()
+ assert.deepEqual(read(9),cover)
+ scene.stop()
+})

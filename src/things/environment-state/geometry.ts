@@ -12,10 +12,41 @@ export type World={terrain:Terrain,groups:Set<Object3D>,grass:Object3D}
 export const worlds=new WeakMap<object,World>()
 const identity=new Matrix4()
 const cloneBox=Box3.prototype.clone,cloneMatrix=Matrix4.prototype.clone,copyMatrix=Matrix4.prototype.copy
+
+const {getX,getY,getZ}=BufferAttribute.prototype
+const {getMatrixAt}=InstancedMesh.prototype
+function buffer(a:BufferAttribute){return Object.getOwnPropertyDescriptor(a,'array')?.value}
+// Walking repacks distant bikes, racks and bins even when they stay in
+// place. Keep a bounded copy of small, ordinary batches and compare it
+// at the first query after an upload. The arrays can still change between
+// the survey and that query, even without another version bump.
+function repack(mesh:Mesh){
+  if(!(mesh instanceof InstancedMesh)||mesh.count<2||!Number.isSafeInteger(mesh.count))return
+  const g=mesh.geometry,p=g.attributes.position,i=g.index,m=mesh.instanceMatrix,n=mesh.count
+  if(!(p instanceof BufferAttribute)||!i)return
+  const standard=()=>mesh.getMatrixAt===getMatrixAt&&p.getX===getX&&p.getY===getY&&p.getZ===getZ&&i.getX===getX&&
+    p.itemSize===3&&!p.normalized&&i.itemSize===1&&!i.normalized&&
+    buffer(p) instanceof Float32Array&&p.count*3===p.array.length&&buffer(i) instanceof Uint16Array&&i.count===i.array.length&&
+    buffer(m) instanceof Float32Array&&m.array.length>=16*n
+  if(!standard()||p.array.byteLength+i.array.byteLength+n*64>65536)return
+  const vertices=new Float32Array(p.array),indices=new Uint16Array(i.array)
+  const poses=m.array.slice(0,16*n),world=mesh.matrixWorld.elements.slice()
+  const {start,count}=g.drawRange
+  return ()=>mesh.geometry===g&&g.attributes.position===p&&g.index===i&&g.drawRange.start===start&&g.drawRange.count===count&&
+    mesh.instanceMatrix===m&&mesh.count===n&&standard()&&p.array.length===vertices.length&&i.array.length===indices.length&&
+    same(world,mesh.matrixWorld.elements)&&same(poses,m.array)&&same(vertices,p.array)&&same(indices,i.array)
+}
+function same(snapshot:ArrayLike<number>,current:ArrayLike<number>){
+  for(let i=0;i<snapshot.length;i++)if(!Object.is(snapshot[i],current[i]))return false
+  return true
+}
+
 // Keep one integer per triangle reference, shared with the drawing geometry.
 // A height bound answers most outdoor queries without touching any vertices.
-function index(mesh:Mesh,bounds:Box3){
+type Hit=((x:number,y:number,z:number)=>boolean)&{repacked?:()=>boolean}
+function index(mesh:Mesh,bounds:Box3):Hit{
   const geometry=mesh.geometry,position=geometry.attributes.position,ix=geometry.index
+  const repacked=repack(mesh)
   const {start,count}=geometry.drawRange,end=Math.min(ix?.count??position.count,start+count)
   const perInstance=Math.max(0,Math.floor((end-start)/3))
   const {min,max}=bounds
@@ -74,7 +105,7 @@ function index(mesh:Mesh,bounds:Box3){
   }
   // Include the edge tolerance of the barycentric test in height rejection.
   const slack=(max.y-min.y)*2e-8+1e-8
-  return (x:number,y:number,z:number)=>{
+  const hit:Hit=(x,y,z)=>{
     const col=cell(x)-left,row=cell(z)-front
     if(col<0||col>=cols||row<0||row>=rows)return false
     const k=row*cols+col
@@ -92,12 +123,20 @@ function index(mesh:Mesh,bounds:Box3){
     }
     return false
   }
+  if(repacked)hit.repacked=repacked
+  return hit
 }
 
 type Patch={
-  bounds:Box3,hit?:ReturnType<typeof index>,matrix:Matrix4,mesh:Mesh,
+  bounds:Box3,hit?:Hit,matrix:Matrix4,mesh:Mesh,
   position:BufferAttribute|InterleavedBufferAttribute,version:number,indices:BufferAttribute|null,order?:number,
   poses?:BufferAttribute,instances:number,count:number,start:number,length:number,glass:boolean,seen:number,owned:boolean
+}
+function recheck(p:Patch,previous:Hit):Hit{
+  return (x,y,z)=>{
+    p.hit=previous.repacked?.()?previous:index(p.mesh,p.bounds)
+    return p.hit(x,y,z)
+  }
 }
 type Entry={node:Object3D,parent:Object3D|null,slot:number,children:number,flat:boolean,world:boolean,patch?:Patch}
 // Reset both matrices in place even if a caller edited their elements.
@@ -165,8 +204,10 @@ export function roofs(groups:Set<Object3D>,ignore?:Object3D){
     const indices=g.index,order=sourceVersion(g.index),start=g.drawRange.start,length=g.drawRange.count
     if(p){
       if(p.owned){spareBounds=p.bounds;spareMatrix=p.matrix}
-      p.bounds=bounds;p.matrix=matrix
-      p.owned=owned;p.hit=undefined
+      p.hit=poses&&p.hit?.repacked&&p.poses===poses&&p.instances!==instances&&p.count===count&&
+        p.position===position&&p.version===version&&p.indices===indices&&p.order===order&&
+        p.owned&&owned&&p.bounds.equals(bounds)?recheck(p,p.hit):undefined
+      p.bounds=bounds;p.matrix=matrix;p.owned=owned
       p.position=position;p.version=version;p.indices=indices;p.order=order
       p.poses=poses;p.instances=instances;p.count=count;p.glass=glass
       p.start=start;p.length=length;p.seen=cycle
